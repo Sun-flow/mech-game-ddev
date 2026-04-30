@@ -34,7 +34,7 @@ pub fn update(ctx: &mut GameContext, battle: &mut BattleState) -> bool {
             ctx.units.sort_unstable_by_key(|u| u.id);
 
             macroquad::rand::srand(ctx.progress.round as u64);
-            battle.reset();
+            battle.reset(ctx.progress.round as u64);
             n.clear_battle_sync_state();
 
             for unit in ctx.units.iter_mut() {

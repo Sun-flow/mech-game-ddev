@@ -19,6 +19,7 @@ use crate::match_progress::PlayerState;
 use crate::pack::{all_packs, spawn_pack_units};
 use crate::projectile::Projectile;
 use crate::rendering::SplashEffect;
+use crate::rng::BattleRng;
 use crate::sync::compute_state_hash;
 use crate::tech::TechId;
 use crate::terrain::{NavGrid, Obstacle};
@@ -97,7 +98,7 @@ impl BattleState {
 // Frame runner
 // ============================================================================
 
-fn run_one_frame(state: &mut BattleState, nav_grid: &NavGrid) {
+fn run_one_frame(state: &mut BattleState, nav_grid: &NavGrid, rng: &mut BattleRng) {
     update_targeting(&mut state.units, &state.obstacles, &state.players);
     update_movement(
         &mut state.units,
@@ -122,6 +123,7 @@ fn run_one_frame(state: &mut BattleState, nav_grid: &NavGrid) {
         &mut state.obstacles,
         &mut state.splash_effects,
         &state.players,
+        rng,
     );
     // Death animation timer decrement (matches battle_phase.rs)
     for u in state.units.iter_mut() {
@@ -250,18 +252,18 @@ fn find_divergence(
     }
 
     // Run A fully with seeded RNG, capturing snapshots
-    macroquad::rand::srand(SEED);
+    let mut rng_a = BattleRng::seed_from_u64(SEED);
     let mut a_snapshots = Vec::with_capacity(max_frames);
     for _ in 0..max_frames {
-        run_one_frame(&mut a, nav_grid);
+        run_one_frame(&mut a, nav_grid, &mut rng_a);
         a_snapshots.push(a.clone());
     }
 
     // Re-seed and run B identically, comparing against A's snapshots
-    macroquad::rand::srand(SEED);
+    let mut rng_b = BattleRng::seed_from_u64(SEED);
     #[allow(clippy::needless_range_loop)]
     for frame in 0..max_frames {
-        run_one_frame(&mut b, nav_grid);
+        run_one_frame(&mut b, nav_grid, &mut rng_b);
         let diffs = diff_states(&a_snapshots[frame], &b);
         if !diffs.is_empty() {
             return Some((frame + 1, diffs));
@@ -388,11 +390,11 @@ fn entrench_lone_unit_accumulates() {
     state.place_pack(UnitKind::Skirmisher, vec2(200.0, 480.0), 1);
 
     let nav_grid = fresh_nav_grid(&state.obstacles);
-    macroquad::rand::srand(SEED);
+    let mut rng = BattleRng::seed_from_u64(SEED);
 
     // Run for 2 seconds (120 frames)
     for _ in 0..120 {
-        run_one_frame(&mut state, &nav_grid);
+        run_one_frame(&mut state, &nav_grid, &mut rng);
     }
 
     // Every unit in the pack should have stationary_timer ~= 2.0 seconds
@@ -420,11 +422,11 @@ fn entrench_packed_units_accumulate() {
     state.place_pack(UnitKind::Skirmisher, vec2(400.0, 480.0), 1);
 
     let nav_grid = fresh_nav_grid(&state.obstacles);
-    macroquad::rand::srand(SEED);
+    let mut rng = BattleRng::seed_from_u64(SEED);
 
     // Run for 3 seconds
     for _ in 0..180 {
-        run_one_frame(&mut state, &nav_grid);
+        run_one_frame(&mut state, &nav_grid, &mut rng);
     }
 
     let max_timer = state
@@ -453,11 +455,11 @@ fn entrench_stacked_during_combat() {
     state.place_pack(UnitKind::Chaff, vec2(700.0, 480.0), 2);
 
     let nav_grid = fresh_nav_grid(&state.obstacles);
-    macroquad::rand::srand(SEED);
+    let mut rng = BattleRng::seed_from_u64(SEED);
 
     // Run for 2 seconds
     for _ in 0..120 {
-        run_one_frame(&mut state, &nav_grid);
+        run_one_frame(&mut state, &nav_grid, &mut rng);
     }
 
     let max_timer = state
@@ -523,6 +525,8 @@ struct PendingStateSync {
 struct MultiplayerSim {
     host: BattleState,
     guest: BattleState,
+    host_rng: BattleRng,
+    guest_rng: BattleRng,
     host_frame: u32,
     guest_frame: u32,
     latency: u32,
@@ -552,6 +556,13 @@ impl MultiplayerSim {
         Self {
             host,
             guest,
+            // Both sides seed identically. Phase 1 doesn't restore RNG state
+            // on rollback+replay — Phase 2 will add that to the snapshot
+            // payload. Existing tests don't use Scout (the only unit with
+            // evasion), so the rngs are never advanced and divergence-on-replay
+            // doesn't surface here.
+            host_rng: BattleRng::seed_from_u64(SEED),
+            guest_rng: BattleRng::seed_from_u64(SEED),
             host_frame: 0,
             guest_frame: 0,
             latency,
@@ -570,8 +581,8 @@ impl MultiplayerSim {
     /// sync messages that have arrived this frame.
     fn step(&mut self, nav_grid: &NavGrid) {
         // 1. Both sides simulate one frame
-        run_one_frame(&mut self.host, nav_grid);
-        run_one_frame(&mut self.guest, nav_grid);
+        run_one_frame(&mut self.host, nav_grid, &mut self.host_rng);
+        run_one_frame(&mut self.guest, nav_grid, &mut self.guest_rng);
         self.host_frame += 1;
         self.guest_frame += 1;
         self.events.push(SyncEvent::FrameAdvanced { frame: self.host_frame });
@@ -685,10 +696,13 @@ impl MultiplayerSim {
             self.guest = ps.state;
             self.guest_frame = snapshot_frame;
 
-            // Replay forward to catch up to target_frame
+            // Replay forward to catch up to target_frame. Note: guest_rng
+            // is NOT restored from the snapshot here (Phase 2 will add that),
+            // so it advances independently. Existing tests don't exercise
+            // evasion, so this doesn't manifest as desync today.
             let mut frames_replayed = 0u32;
             while self.guest_frame < target_frame {
-                run_one_frame(&mut self.guest, nav_grid);
+                run_one_frame(&mut self.guest, nav_grid, &mut self.guest_rng);
                 self.guest_frame += 1;
                 frames_replayed += 1;
             }
@@ -767,7 +781,6 @@ fn mp_no_drift_stays_synced() {
     initial.place_pack(UnitKind::Ranger, vec2(1350.0, 480.0), 2);
 
     let nav_grid = fresh_nav_grid(&initial.obstacles);
-    macroquad::rand::srand(SEED);
 
     let mut sim = MultiplayerSim::new(initial, 4);
     for _ in 0..300 {
@@ -802,7 +815,6 @@ fn mp_injected_drift_is_detected() {
     initial.place_pack(UnitKind::Dragoon, vec2(1200.0, 480.0), 2);
 
     let nav_grid = fresh_nav_grid(&initial.obstacles);
-    macroquad::rand::srand(SEED);
 
     let mut sim = MultiplayerSim::new(initial, 4);
     for _ in 0..20 {
@@ -838,7 +850,6 @@ fn mp_sync_mechanism_recovery() {
     initial.place_pack(UnitKind::Chaff, vec2(1200.0, 480.0), 2);
 
     let nav_grid = fresh_nav_grid(&initial.obstacles);
-    macroquad::rand::srand(SEED);
 
     let mut sim = MultiplayerSim::new(initial, 4);
     for _ in 0..30 {
@@ -879,7 +890,6 @@ fn mp_high_latency_stress() {
     initial.place_pack(UnitKind::Bruiser, vec2(1250.0, 480.0), 2);
 
     let nav_grid = fresh_nav_grid(&initial.obstacles);
-    macroquad::rand::srand(SEED);
 
     let mut sim = MultiplayerSim::new(initial, 20);
     for _ in 0..30 {
@@ -938,7 +948,6 @@ fn mp_complex_battle_early_drift() {
     // Drift at frame 20, before major combat kicks in.
     let initial = build_complex_battle();
     let nav_grid = fresh_nav_grid(&initial.obstacles);
-    macroquad::rand::srand(SEED);
 
     let mut sim = MultiplayerSim::new(initial, 4);
     // Verify initial setup has 18 units total
@@ -971,7 +980,6 @@ fn mp_complex_battle_midcombat_drift() {
     // Then inject drift and verify recovery still works under active combat state.
     let initial = build_complex_battle();
     let nav_grid = fresh_nav_grid(&initial.obstacles);
-    macroquad::rand::srand(SEED);
 
     let mut sim = MultiplayerSim::new(initial, 4);
     // Run long enough for units to close distance and engage.
@@ -1020,7 +1028,6 @@ fn mp_complex_battle_critical_unit_drift() {
     initial.add_tech(2, UnitKind::Berserker, TechId::BerserkerLifesteal);
 
     let nav_grid = fresh_nav_grid(&initial.obstacles);
-    macroquad::rand::srand(SEED);
 
     let mut sim = MultiplayerSim::new(initial, 4);
     // Wait for combat to engage
@@ -1057,7 +1064,6 @@ fn mp_multiple_drifts_recover() {
     initial.place_pack(UnitKind::Skirmisher, vec2(1250.0, 480.0), 2);
 
     let nav_grid = fresh_nav_grid(&initial.obstacles);
-    macroquad::rand::srand(SEED);
 
     let mut sim = MultiplayerSim::new(initial, 4);
     for _ in 0..20 { sim.step(&nav_grid); }

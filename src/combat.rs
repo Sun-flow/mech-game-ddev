@@ -1,6 +1,7 @@
 use macroquad::prelude::*;
 
 use crate::projectile::Projectile;
+use crate::rng::BattleRng;
 use crate::tech::{TechId, TechState};
 use crate::terrain::Obstacle;
 use crate::unit::{Unit, UnitKind};
@@ -16,6 +17,7 @@ pub fn run_one_frame(
     nav_grid: Option<&crate::terrain::NavGrid>,
     players: &mut [crate::match_progress::PlayerState],
     splash_effects: &mut Vec<crate::rendering::SplashEffect>,
+    rng: &mut BattleRng,
     dt: f32,
     arena_w: f32,
     arena_h: f32,
@@ -30,7 +32,7 @@ pub fn run_one_frame(
     update_targeting(units, obstacles, players);
     update_movement(units, dt, arena_w, arena_h, obstacles, nav_grid, players);
     update_attacks(units, projectiles, dt, players, splash_effects);
-    update_projectiles(projectiles, units, dt, obstacles, splash_effects, players);
+    update_projectiles(projectiles, units, dt, obstacles, splash_effects, players, rng);
     // Death animation timer (kept identical to the old battle_phase inline code)
     for unit in units.iter_mut() {
         if !unit.alive && unit.death_timer > 0.0 {
@@ -779,6 +781,7 @@ pub fn update_attacks(
 }
 
 /// Update projectiles with shield interception, evasion, pierce, and slow.
+#[allow(clippy::too_many_arguments)]
 pub fn update_projectiles(
     projectiles: &mut Vec<Projectile>,
     units: &mut [Unit],
@@ -786,6 +789,7 @@ pub fn update_projectiles(
     obstacles: &mut [Obstacle],
     splash_effects: &mut Vec<crate::rendering::SplashEffect>,
     players: &[crate::match_progress::PlayerState],
+    rng: &mut BattleRng,
 ) {
     let shields: Vec<(u64, u16, Vec2, f32, bool)> = units
         .iter()
@@ -877,9 +881,11 @@ pub fn update_projectiles(
             }
             let dist = proj.pos.distance(unit.pos);
             if dist < unit.stats.size + crate::projectile::PROJECTILE_RADIUS {
-                // Evasion check
+                // Evasion check — uses battle-local RNG (snapshotted by sync
+                // in Phase 2). Do NOT use macroquad::rand here: it's a
+                // process-global stream shared with non-combat callers.
                 if unit.evasion_chance > 0.0 {
-                    let roll = macroquad::rand::gen_range(0.0f32, 1.0);
+                    let roll = rng.gen_f32();
                     if roll < unit.evasion_chance {
                         continue;
                     }
