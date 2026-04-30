@@ -222,6 +222,17 @@ pub fn compute_state_hash(
         u.has_charged.hash(&mut hasher);
         u.expendable_stacks.hash(&mut hasher);
         u.expendable_timer.to_bits().hash(&mut hasher);
+        // Cached pathfinding state. Without this, two clients can have
+        // identical positions but stale-vs-fresh waypoints, then diverge
+        // on the next movement frame. SyncUnit already carries `path`/
+        // `path_age` so corrections restore them — hashing here makes
+        // detection happen at the frame the cache drifts, not later.
+        u.path.len().hash(&mut hasher);
+        for waypoint in &u.path {
+            waypoint.x.to_bits().hash(&mut hasher);
+            waypoint.y.to_bits().hash(&mut hasher);
+        }
+        u.path_age.to_bits().hash(&mut hasher);
     }
 
     // Sort projectiles by a deterministic key for hashing. Projectiles don't
