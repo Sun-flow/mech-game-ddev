@@ -303,6 +303,7 @@ pub fn apply_and_fast_forward(
     players: &mut [crate::match_progress::PlayerState],
     splash_effects: &mut Vec<crate::rendering::SplashEffect>,
     rng: &mut crate::rng::BattleRng,
+    rng_state: [u64; 4],
     units_data: &[u8],
     projectiles_data: &[u8],
     obstacles_data: &[u8],
@@ -393,6 +394,13 @@ pub fn apply_and_fast_forward(
 
     // ---- Clear visual-only splash effects (they don't affect gameplay state) ----
     splash_effects.clear();
+
+    // ---- Restore combat PRNG to host's snapshot-frame state ----
+    // Without this, the guest's local rng (which advanced through the
+    // diverged simulation) would replay catch-up frames using the wrong
+    // stream, so any evasion roll during replay would mismatch the host's
+    // recorded frames and re-introduce drift.
+    *rng = crate::rng::BattleRng::from_state(rng_state);
 
     // ---- Rollback + fast-forward ----
     *current_frame = snapshot_frame;

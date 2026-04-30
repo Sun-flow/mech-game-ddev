@@ -328,6 +328,7 @@ pub fn update(ctx: &mut GameContext, battle: &mut BattleState, _ms: &crate::inpu
                 if debounce_ok {
                     let (units_data, projectiles_data, obstacles_data) =
                         sync::serialize_state(&ctx.units, &battle.projectiles, &ctx.obstacles);
+                    let rng_state = battle.rng.state();
                     info!(
                         "[SYNC] Host pushing state correction at frame {} ({} + {} + {} bytes)",
                         battle.frame,
@@ -340,6 +341,7 @@ pub fn update(ctx: &mut GameContext, battle: &mut BattleState, _ms: &crate::inpu
                         units_data,
                         projectiles_data,
                         obstacles_data,
+                        rng_state,
                     });
                     battle.last_state_send_frame = Some(battle.frame);
                 }
@@ -364,6 +366,7 @@ pub fn update(ctx: &mut GameContext, battle: &mut BattleState, _ms: &crate::inpu
                         &mut ctx.progress.players,
                         &mut battle.splash_effects,
                         &mut battle.rng,
+                        sync_data.rng_state,
                         &sync_data.units_data,
                         &sync_data.projectiles_data,
                         &sync_data.obstacles_data,

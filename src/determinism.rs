@@ -519,6 +519,9 @@ struct PendingHash {
 struct PendingStateSync {
     snapshot_frame: u32,
     state: BattleState,
+    /// Host's combat-PRNG state at the moment the snapshot was taken.
+    /// Mirrors the `rng_state` field on the prod `NetMessage::StateSync`.
+    rng_state: [u64; 4],
     arrives_at: u32,
 }
 
@@ -556,11 +559,9 @@ impl MultiplayerSim {
         Self {
             host,
             guest,
-            // Both sides seed identically. Phase 1 doesn't restore RNG state
-            // on rollback+replay — Phase 2 will add that to the snapshot
-            // payload. Existing tests don't use Scout (the only unit with
-            // evasion), so the rngs are never advanced and divergence-on-replay
-            // doesn't surface here.
+            // Both sides seed identically. Rollback+replay restores
+            // guest_rng from the snapshot (see `step` below), so evasion
+            // rolls during catch-up match the host's recorded outcomes.
             host_rng: BattleRng::seed_from_u64(SEED),
             guest_rng: BattleRng::seed_from_u64(SEED),
             host_frame: 0,
@@ -674,6 +675,7 @@ impl MultiplayerSim {
                 self.h_to_g_snapshots.push_back(PendingStateSync {
                     snapshot_frame: now,
                     state: self.host.clone(),
+                    rng_state: self.host_rng.state(),
                     arrives_at: now + self.latency,
                 });
                 self.events.push(SyncEvent::StateSent { snapshot_frame: now });
@@ -692,14 +694,15 @@ impl MultiplayerSim {
             let snapshot_frame = ps.snapshot_frame;
             let target_frame = self.guest_frame;
 
-            // Rollback
+            // Rollback state, frame counter, and RNG together. Restoring the
+            // RNG is what makes evasion rolls during catch-up reproduce the
+            // host's recorded outcomes — without it the replay would drift
+            // on the first evasion roll and immediately re-desync.
             self.guest = ps.state;
             self.guest_frame = snapshot_frame;
+            self.guest_rng = BattleRng::from_state(ps.rng_state);
 
-            // Replay forward to catch up to target_frame. Note: guest_rng
-            // is NOT restored from the snapshot here (Phase 2 will add that),
-            // so it advances independently. Existing tests don't exercise
-            // evasion, so this doesn't manifest as desync today.
+            // Replay forward to catch up to target_frame.
             let mut frames_replayed = 0u32;
             while self.guest_frame < target_frame {
                 run_one_frame(&mut self.guest, nav_grid, &mut self.guest_rng);
@@ -1088,4 +1091,116 @@ fn mp_multiple_drifts_recover() {
     }
     assert!(applies >= 3, "Expected at least 3 state corrections for 3 drift injections, got {}", applies);
     assert!(sim.states_match(), "Must converge after multiple drifts");
+}
+
+#[test]
+fn mp_evasion_recovery_restores_rng() {
+    // Regression test for the Phase 2 RNG-restore-on-rollback fix.
+    //
+    // Scout with ScoutEvasion has evasion_chance 0.25, so each projectile
+    // impact triggers a `BattleRng::gen_f32` call. After a state correction:
+    //   - WITHOUT rng restore: guest_rng has advanced through the buggy
+    //     simulation and is at a different point than host's was at
+    //     snapshot_frame. Replay produces different evasion outcomes,
+    //     guest diverges from host.
+    //   - WITH rng restore (apply_and_fast_forward): guest_rng is reset
+    //     to host's snapshot-frame state, replay reproduces evasion rolls,
+    //     final state matches.
+    //
+    // The drift kills the guest's Scout, which on guest stops all evasion
+    // rolls — so by the time the host's correction arrives, guest_rng is
+    // measurably behind host_rng. The post-correction replay then exercises
+    // evasion rolls again, and the test asserts states converge.
+    let mut initial = BattleState::new();
+    // Scouts (with ScoutEvasion + HardenedFrame so they survive long enough
+    // to take many evasion rolls) on player 1; a single Striker pack on
+    // player 2. The goal is to keep Scouts alive across the snapshot
+    // window so post-rollback replay frames actually fire evasion rolls.
+    initial.place_pack(UnitKind::Scout, vec2(700.0, 380.0), 1);
+    initial.place_pack(UnitKind::Scout, vec2(700.0, 580.0), 1);
+    initial.add_tech(1, UnitKind::Scout, TechId::ScoutEvasion);
+    initial.add_tech(1, UnitKind::Scout, TechId::HardenedFrame);
+    initial.place_pack(UnitKind::Striker, vec2(950.0, 480.0), 2);
+
+    let nav_grid = fresh_nav_grid(&initial.obstacles);
+
+    let mut sim = MultiplayerSim::new(initial, 4);
+    let initial_rng_state = BattleRng::seed_from_u64(SEED).state();
+
+    // Run 60 frames (1 sim second). With the buffed Scouts and a single
+    // Striker pack, several evasion rolls fire by f=60 but Scouts remain
+    // alive both at drift time AND across the snapshot+replay window.
+    for _ in 0..60 { sim.step(&nav_grid); }
+
+    let scouts_alive_pre_drift = sim.host.units
+        .iter()
+        .filter(|u| u.kind == UnitKind::Scout && u.alive)
+        .count();
+    println!(
+        "[mp_evasion_recovery] before drift: scouts_alive={} host_rng_advanced={}",
+        scouts_alive_pre_drift,
+        sim.host_rng.state() != initial_rng_state
+    );
+
+    // Sanity: at least one evasion roll has happened (rngs advanced past
+    // the seeded initial state). If this fails, the test scenario isn't
+    // actually exercising evasion and the regression coverage is moot.
+    assert_ne!(
+        sim.host_rng.state(),
+        initial_rng_state,
+        "test scenario didn't trigger evasion rolls — projectiles likely \
+         haven't hit Scouts yet. Increase frame count or move units closer."
+    );
+    assert!(
+        scouts_alive_pre_drift > 0,
+        "all scouts died before drift was injected — test can't exercise \
+         post-correction evasion if guest has no live scouts to evade with."
+    );
+
+    // Kill all of the guest's Scouts. From this point on, guest gets zero
+    // evasion rolls (no live Scout to be hit), while host keeps rolling.
+    // This guarantees the rngs would diverge without the Phase 2 restore.
+    sim.inject_drift_on_guest("kill all scouts on guest", |s| {
+        for u in s.units.iter_mut() {
+            if u.kind == UnitKind::Scout {
+                u.hp = 0.0;
+                u.alive = false;
+            }
+        }
+    });
+
+    // Long enough for host to detect, push state, and for guest to apply
+    // the rollback+replay. Then more frames so post-correction evasion
+    // rolls fire and any drift would surface.
+    for _ in 0..200 { sim.step(&nav_grid); }
+
+    let applies = sim.event_count(|e| matches!(e, SyncEvent::StateApplied { .. }));
+    let diverges = sim.event_count(|e| matches!(e, SyncEvent::StatesDiverged { .. }));
+    let converges = sim.event_count(|e| matches!(e, SyncEvent::StatesConverged { .. }));
+
+    println!(
+        "[mp_evasion_recovery] applies={} diverges={} converges={} final_match={} \
+         host_rng={:?} guest_rng={:?}",
+        applies, diverges, converges, sim.states_match(),
+        sim.host_rng.state(), sim.guest_rng.state(),
+    );
+
+    if !sim.states_match() {
+        sim.print_events(120);
+    }
+    assert!(applies >= 1, "expected at least one state correction");
+    assert!(
+        sim.states_match(),
+        "post-correction state must converge — if this fails, the rng was \
+         likely not restored on rollback (regression on Phase 2 fix)"
+    );
+    // Strict check: rngs must be in identical state, otherwise any future
+    // evasion roll would diverge. State equality alone can be coincidental
+    // (e.g. all evading units already dead) — rng equality is the proof
+    // that rollback+replay correctly resynchronized the random stream.
+    assert_eq!(
+        sim.host_rng.state(), sim.guest_rng.state(),
+        "host and guest combat RNGs diverged after rollback+replay — \
+         the snapshot's rng_state was not restored"
+    );
 }

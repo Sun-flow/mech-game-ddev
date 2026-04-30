@@ -881,9 +881,11 @@ pub fn update_projectiles(
             }
             let dist = proj.pos.distance(unit.pos);
             if dist < unit.stats.size + crate::projectile::PROJECTILE_RADIUS {
-                // Evasion check — uses battle-local RNG (snapshotted by sync
-                // in Phase 2). Do NOT use macroquad::rand here: it's a
-                // process-global stream shared with non-combat callers.
+                // Evasion check — uses battle-local RNG. Snapshotted by
+                // sync into the StateSync payload and restored on rollback,
+                // so post-correction replay reproduces host's rolls. Do NOT
+                // use macroquad::rand here: it's a process-global stream
+                // shared with non-combat callers (UI, lobby, AI economy).
                 if unit.evasion_chance > 0.0 {
                     let roll = rng.gen_f32();
                     if roll < unit.evasion_chance {
