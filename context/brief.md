@@ -2,7 +2,9 @@
 
 **The brief is law.** Where any other document, design, habit or idea disagrees with the brief, the brief wins. Only Mae can approve a departure from it.
 
-**Approved departures:** none yet.
+**Approved departures:**
+
+1. 2026-12-09, Mae (B0.2): three commits to the old prototype's `src/`, made on 2026-04-29 and never pushed, are published to GitHub after the kickoff began (PR 2). Rule B10.1.3 would otherwise forbid any change to `src/` before `SPECS.md`. They are treated as part of the baseline; see [the decision note](decisions/2026-12-09-local-prototype-commits.md).
 
 [How to read this file: it is a faithful transcription of every brief source, in the client's wording. My own notes are in square brackets. The source for B0 to B10 is Mae's kickoff message in the project thread, 2026-12-09 UTC. The same prompt, before its fields were filled in, lives in Sun-flow/spec-kickoff-prompt; where the two differ, Mae's message is authoritative. Reference games are not part of the brief (B2.2).]
 
@@ -11,6 +13,14 @@
 > Hi Claude. I was working on a project with you a while ago, but you have grown a lot in the time since we last worked on it. I'd like you to do some overhaul passes on the games and system, with the goal of designing a spec for the game. Included is the prompt for doing so, and we can remote connect for any game files that need to be read or tests that need to be run.
 
 [Sent with a link to Sun-flow/spec-kickoff-prompt and the filled-in prompt transcribed below. Later context messages from Mae are added here, dated, as B0.1, B0.2 and so on.]
+
+B0.1 (2026-12-09 UTC, project thread):
+
+> also, you should look at the local commits for the game. there might be new files for context.
+
+B0.2 (2026-12-09 UTC, project thread, about the three local commits found under B0.1):
+
+> feel free to push those commits to mech-game-dev, as well.
 
 ## B1. The project
 
