@@ -1,0 +1,20 @@
+[package]
+name = "spike-render-speed"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+wgpu = "=30.0.2"
+winit = "=0.30.13"
+pollster = "1"
+bytemuck = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+naga = { version = "=30.0.2", features = ["wgsl-in"] }
+
+[profile.release]
+opt-level = 3
+debug = false
