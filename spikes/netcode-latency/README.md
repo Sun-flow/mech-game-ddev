@@ -60,6 +60,10 @@ Bandwidth per client during battle, bytes per second of payload:
 - Streaming state costs 400 KB to 1 MB per second per client at these unit counts, and puts the outcome in one machine's hands, which works against "the same winner on all clients, for the same reasons, confirmable" (hard rule B4.1).
 - Sending a hash every tick, as the old prototype does, buys nothing over one a second except earlier detection, at 30 times the traffic.
 
+### Second machine
+
+The same program on a Windows 11 laptop, Intel Core Ultra 9 285H (16 cores), rustc 1.94.1 with the MSVC toolchain, run through a Remote Control session on 2026-12-09 gave the same picture, somewhat faster. The model printed identical figures there, as expected.
+
 ## Limits
 
 A model with assumed jitter and retransmission behaviour, not a measurement on a real network. Bandwidth excludes transport overhead. Model 1 depends completely on a deterministic simulation (see the fixed-vs-float spike).

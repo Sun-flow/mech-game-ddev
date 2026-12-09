@@ -33,6 +33,10 @@ Two arena sizes on a 10-unit grid: 168 x 96 cells (the old arena, 16,128 cells) 
 - For 8 separate teams on the larger arena the fields cost about 5 ms per tick as measured; a coarser grid, a longer re-flood interval or a bucket queue would lower it. That belongs to the later milestone.
 - Integer costs make the field identical on every machine by construction.
 
+### Second machine
+
+The same program on a Windows 11 laptop, Intel Core Ultra 9 285H (16 cores), rustc 1.94.1 with the MSVC toolchain, run through a Remote Control session on 2026-12-09 gave the same picture, somewhat faster. At 5,000 units in the old arena: A* 15.3 ms per tick, one flood 1.43 ms, fields 0.29 ms per tick for 2 teams; larger arena: A* 72.0 ms, one flood 5.66 ms, fields 4.52 ms per tick for 8 teams.
+
 ## Limits
 
 One machine, one wall layout, single-threaded. The field gives "towards the nearest enemy", which is the old targeting rule; it does not by itself handle Taunt, minimum-range retreat or line of sight, which stay per-unit checks. Units larger than one cell need clearance handling that this spike does not model.
