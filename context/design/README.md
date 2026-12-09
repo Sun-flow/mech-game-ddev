@@ -66,8 +66,10 @@ These rows have no separate design note, either because the brief fixes the answ
 | Float add, subtract, multiply, divide and square root matched bit for bit between Linux and Windows; sine, cosine, logarithm and power did not. Fixed-point matched everywhere at 0.23 ms per tick | [fixed-vs-float](../../spikes/fixed-vs-float/README.md) |
 | With inputs exchanged before the battle, latency and loss cause no stall; all digests arrive within 846 ms at worst (8 players, 300 ms round trip, 2% loss) | [netcode-latency](../../spikes/netcode-latency/README.md) |
 | Unit and pack numbers in the code match the balance document; five tech differences | [balance-parity.md](balance-parity.md) |
+| Drawing 5,000 units and their projectiles with wgpu takes 2.7 ms per frame on a laptop's integrated graphics and 0.7 ms on its discrete graphics, at 1920 x 1080 | [render-speed](../../spikes/render-speed/README.md) |
+| iroh on Windows, both ends on one PC: connected in 88 ms, direct path after 180 ms. Two different networks: not run yet | [transport-connect](../../spikes/transport-connect/README.md) |
 
-Not measured anywhere yet: rendering speed (the cloud machine has no graphics device), connecting two real home networks, and a whole simulation tick rather than separate kernels. Each note says so under Evidence.
+Not measured anywhere yet: a connection between two different networks, drawing speed on the reference machine of the performance budget, and a whole simulation tick rather than separate kernels. Each note says so under Evidence.
 
 ## First milestone, in one place
 

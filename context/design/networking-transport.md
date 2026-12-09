@@ -87,7 +87,7 @@ A transport interface, with iroh as the first implementation and the relay addre
 
 ## Decision
 
-treemom, 2026-12-09: option A, a transport interface with iroh as the first implementation and the relay address in settings. More than two players connect as a star through the host; the lobby, the protocol and the tests handle up to 8 players from the first milestone, though only the two-player board ships. Not yet tested: a connection between two real home networks.
+treemom, 2026-12-09: option A, a transport interface with iroh as the first implementation and the relay address in settings. More than two players connect as a star through the host; the lobby, the protocol and the tests handle up to 8 players from the first milestone, though only the two-player board ships. Tested so far ([transport-connect spike](../../spikes/transport-connect/README.md), 2026-12-09): both ends on one Windows PC connected in 88 ms and moved to a direct path after 180 ms, with both ends reaching a public relay. Not yet tested: a connection between two different networks.
 
 Recorded in [the decision note](../decisions/2026-12-09-design-choices-and-answers.md).
 

@@ -12,7 +12,7 @@ status: stable
 
 ## Summary
 
-The game draws a few thousand flat shapes, some lines and an interface; nothing depends on advanced graphics. The choice is between a low-level graphics library with our own small 2D renderer (wgpu), the old all-in-one library (macroquad), and a full engine (Bevy). The recommendation is wgpu with a small instanced shape renderer of our own, because it is the only option of the three that leaves window and display-mode control with us, which the settings requirement needs, and it pairs with the recommended UI library. Rendering speed was not measured: the cloud machine has no graphics device, so the first measurement must be on treemom's machine.
+The game draws a few thousand flat shapes, some lines and an interface; nothing depends on advanced graphics. The choice is between a low-level graphics library with our own small 2D renderer (wgpu), the old all-in-one library (macroquad), and a full engine (Bevy). The recommendation is wgpu with a small instanced shape renderer of our own, because it is the only option of the three that leaves window and display-mode control with us, which the settings requirement needs, and it pairs with the recommended UI library. Rendering speed was measured on treemom's laptop on 2026-12-09: 2.7 ms per frame for 5,000 units and their projectiles on integrated graphics (see Evidence).
 
 ## What it must do
 
@@ -62,7 +62,8 @@ All checked 2026-12-09.
 - `bevy` 0.20.1, 2026-10-28, MIT or Apache-2.0. Minor versions by date: 0.17.0 2025-09-30, 0.18.0 2026-01-13, 0.19.0 2026-06-19, 0.20.0 2026-10-08. https://crates.io/crates/bevy.
 - The old game's own logs show render frames averaging about 10 ms with at most 90 units (legacy row L61), so it gives no evidence about 1000s of units.
 - egui on macroquad (checked 2026-12-09 after treemom asked why option B puts the interface library out of reach): a community bridge exists, `egui-macroquad` 0.17.3 of 2025-05-21, which requires `egui ^0.31.1` (current is 0.38). So with option B the interface library is available only in an old version; whether its test harness works there was not checked. The display-mode limit above is the firmer reason. https://crates.io/crates/egui-macroquad
-- **Not measured:** frame time for 2,000 to 5,000 instanced shapes. The cloud container has no graphics device. Drawing a few thousand instanced quads is ordinary work for any graphics card, but that is reasoning, not a measurement; a short render spike on treemom's machine, or the build's benchmark (DV3), must confirm it.
+- Measured 2026-12-09 on treemom's Windows laptop ([render-speed spike](../../spikes/render-speed/README.md)): wgpu 30.0.2, one instanced pipeline, 1920 x 1080, vertical sync off, each unit plus one projectile. Integrated graphics: 2.3 ms per frame at 2,000 units, 2.7 ms at 5,000 (99% of frames under 7.3 ms), 5.4 ms at 20,000, 9.9 ms at 50,000. Discrete graphics: 0.7 ms up to 10,000 units, 1.8 ms at 50,000. The CPU side is about 0.2 ms per frame at 5,000 units.
+- **Not measured:** the reference machine of the performance budget (the laptop's integrated graphics are newer), Direct3D 12, Linux, and a frame that also holds the interface and effects.
 
 ## Recommendation
 
@@ -70,7 +71,7 @@ Option A, pinned to the wgpu version the UI library supports. The deciding facto
 
 ## Decision
 
-treemom, 2026-12-09: option A, wgpu with our own small renderer. She asked whether this would hold back unit models and a 3D look later, and agreed to two cheap protections: how each unit kind looks sits in a small per-kind table, so a flat shape can later become a model without changes outside the renderer, and the camera is designed as an orbit (see [camera.md](camera.md)). Her words: "i agree with your proposals regarding camera and unit drawing, we can use a simple layer for now in that regard too." Teams: a colour-blind-friendly palette plus a pattern or marker; she prefers patterns and wants markers explored only if they fit on the unit. Not yet measured: rendering speed on a real graphics card.
+treemom, 2026-12-09: option A, wgpu with our own small renderer. She asked whether this would hold back unit models and a 3D look later, and agreed to two cheap protections: how each unit kind looks sits in a small per-kind table, so a flat shape can later become a model without changes outside the renderer, and the camera is designed as an orbit (see [camera.md](camera.md)). Her words: "i agree with your proposals regarding camera and unit drawing, we can use a simple layer for now in that regard too." Teams: a colour-blind-friendly palette plus a pattern or marker; she prefers patterns and wants markers explored only if they fit on the unit. Rendering speed was measured afterwards (see Evidence); the reference machine itself was not.
 
 Recorded in [the decision note](../decisions/2026-12-09-design-choices-and-answers.md).
 
