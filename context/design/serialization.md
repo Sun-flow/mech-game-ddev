@@ -5,7 +5,7 @@ sources:
   - Brief B4.1, B5.2, B8; definition of done HR2, HR3, NE5, DV4, CQ9, LG3; legacy.md rows L30, L32, L39 and Lessons 6, 11, 24
   - RUSTSEC-2025-0141 (bincode); READMEs of postcard and bitcode; crates.io API. All checked 2026-12-09
 updated: 2026-12-09
-status: draft
+status: stable
 ---
 
 # Design note: serialization and the state digest
@@ -52,7 +52,7 @@ Three things are turned into bytes: network messages, recorded match files for r
 - **How it works.** Each message type has explicit write and read functions.
 - **Costs.** More code and more tests; full control and no dependency.
 - **Risks.** Mistakes in hand-written decoders are a classic source of crashes on bad input; needs fuzz or property tests either way (CQ9).
-- **Rules out.** Nothing. Reasonable if Mae prefers no dependency here; the message set is small.
+- **Rules out.** Nothing. Reasonable if treemom prefers no dependency here; the message set is small.
 
 ## Options: the state digest
 
@@ -87,11 +87,13 @@ All checked 2026-12-09.
 
 ## Recommendation
 
-postcard in a versioned envelope for messages and match files, and an explicit BLAKE3 digest. The trade-off Mae is choosing between is two small, maintained dependencies with a published format (A) against hand-written encoders with no dependency and more of our own code to test (D).
+postcard in a versioned envelope for messages and match files, and an explicit BLAKE3 digest. The trade-off treemom is choosing between is two small, maintained dependencies with a published format (A) against hand-written encoders with no dependency and more of our own code to test (D).
 
 ## Decision
 
-(empty until Mae decides)
+treemom, 2026-12-09: option A, postcard in a versioned envelope, with the explicit field-by-field BLAKE3 digest.
+
+Recorded in [the decision note](../decisions/2026-12-09-design-choices-and-answers.md).
 
 ## Open questions
 

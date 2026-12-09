@@ -5,7 +5,7 @@ sources:
   - Brief B7.4, B4.1, B4.3; definition of done ST1 to ST5, W5, W7, W10, LG4, HR7; legacy.md rows L24, L26, L58 and Lesson 15
   - winit source (window.rs, v0.30.x); crates.io API for toml, ron, serde_json and directories. All checked 2026-12-09
 updated: 2026-12-09
-status: draft
+status: stable
 ---
 
 # Design note: settings and display modes
@@ -87,11 +87,13 @@ All checked 2026-12-09.
 
 ## Recommendation
 
-Three display modes with the revert prompt, and a TOML settings file. The trade-off Mae is choosing between is the full set of modes with per-platform differences to test (A) against a smaller set that behaves the same everywhere (B).
+Three display modes with the revert prompt, and a TOML settings file. The trade-off treemom is choosing between is the full set of modes with per-platform differences to test (A) against a smaller set that behaves the same everywhere (B).
 
 ## Decision
 
-(empty until Mae decides)
+treemom, 2026-12-09: option A, three display modes with a safe-revert prompt, and settings in a TOML file in the per-user configuration folder.
+
+Recorded in [the decision note](../decisions/2026-12-09-design-choices-and-answers.md).
 
 ## Open questions
 

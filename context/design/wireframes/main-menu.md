@@ -18,7 +18,7 @@
 
 - **Default:** focus starts on Play online.
 - **First run:** the display-name field is empty and shows a generated placeholder ("Player 4821"); the game is fully usable without typing a name.
-- **Play vs AI hidden** if Mae leaves the AI opponent (legacy row L12) out of the first milestone.
+- **Play vs AI hidden** if treemom leaves the AI opponent (legacy row L12) out of the first milestone.
 
 ## Controls
 

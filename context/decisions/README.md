@@ -7,4 +7,4 @@ One note per decision or batch of answers from treemom, in treemom's words, sayi
 - A note that replaces an earlier one says so, and the old note's status becomes `superseded by <file>`.
 - Only treemom's own words count: a message treemom wrote, or an option treemom picked. A proposed default that was not answered is not a decision.
 
-The choices Mae made in the kickoff prompt itself are in [the brief](../brief.md), sections B3.1 to B3.4.
+The choices treemom made in the kickoff prompt itself are in [the brief](../brief.md), sections B3.1 to B3.4.

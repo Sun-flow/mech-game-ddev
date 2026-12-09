@@ -5,7 +5,7 @@ sources:
   - Brief B5.2; definition of done TC2; open question Q20
   - crates.io API for kira, rodio, cpal and macroquad, checked 2026-12-09
 updated: 2026-12-09
-status: draft
+status: stable
 ---
 
 # Design note: audio
@@ -54,11 +54,13 @@ The old game has no sound, and the first milestone does not list any. The brief 
 
 ## Recommendation
 
-Option A: ship the first milestone silent, keep the event hook, and re-check libraries when audio is scheduled. The trade-off Mae is choosing between is a silent first milestone (A) against spending first-milestone time on sound that the brief does not ask for yet.
+Option A: ship the first milestone silent, keep the event hook, and re-check libraries when audio is scheduled. The trade-off treemom is choosing between is a silent first milestone (A) against spending first-milestone time on sound that the brief does not ask for yet.
 
 ## Decision
 
-(empty until Mae decides)
+treemom, 2026-12-09: option A, no sound in the first milestone; an event hook is kept, and `kira` is the library when sound is scheduled.
+
+Recorded in [the decision note](../decisions/2026-12-09-design-choices-and-answers.md).
 
 ## Open questions
 

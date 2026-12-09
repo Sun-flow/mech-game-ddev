@@ -5,7 +5,7 @@ sources:
   - Brief B4.2, B5.3, B8; definition of done HR4, TC3, TC7, CQ11; legacy.md rows L10, L35, L52
   - spikes/pathfinding, run on Linux and on Windows, 2026-12-09
 updated: 2026-12-09
-status: draft
+status: stable
 ---
 
 # Design note: pathfinding
@@ -17,7 +17,7 @@ The old game runs one A* search per unit, which the spike measured at 21.5 ms pe
 ## What it must do
 
 - Move 1000s of units around walls towards enemies without a per-unit search (HR4, TC7). Replaces per-unit A* on a 10-unit grid (L35, L52).
-- Work with terrain walls if Mae keeps them (L10), and with layouts for up to 8 players ([arena-and-player-layout.md](arena-and-player-layout.md)).
+- Work with terrain walls if treemom keeps them (L10), and with layouts for up to 8 players ([arena-and-player-layout.md](arena-and-player-layout.md)).
 - Be researched and measured before adoption (CQ11, TC3).
 
 ## Constraints
@@ -65,11 +65,13 @@ The spike's stated limits: one wall layout, single-threaded, no handling of unit
 
 ## Recommendation
 
-Option A. It removes the unit count from the cost, it is exact on every machine by construction, and it hands targeting a nearest enemy for free. Eight separate teams in a large arena cost about 5 ms per tick as measured, which fits a 33 ms tick but is the first thing to tune when larger matches arrive (coarser grid, longer refresh interval). The trade-off Mae is choosing between is group movement that follows shared fields (A) against individual paths that cannot be afforded at this scale (B).
+Option A. It removes the unit count from the cost, it is exact on every machine by construction, and it hands targeting a nearest enemy for free. Eight separate teams in a large arena cost about 5 ms per tick as measured, which fits a 33 ms tick but is the first thing to tune when larger matches arrive (coarser grid, longer refresh interval). The trade-off treemom is choosing between is group movement that follows shared fields (A) against individual paths that cannot be afforded at this scale (B).
 
 ## Decision
 
-(empty until Mae decides)
+treemom, 2026-12-09: option A, one distance field per team. Walls are in the first milestone as a host option; destructible cover waits.
+
+Recorded in [the decision note](../decisions/2026-12-09-design-choices-and-answers.md).
 
 ## Open questions
 

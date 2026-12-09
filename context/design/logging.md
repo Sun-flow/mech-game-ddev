@@ -6,7 +6,7 @@ sources:
   - reference-mechabellum.md (its logs as a counter-example for privacy)
   - README of tracing-appender; crates.io API for tracing, tracing-subscriber, tracing-appender, tracing-log, log, simplelog, serde_json. All checked 2026-12-09
 updated: 2026-12-09
-status: draft
+status: stable
 ---
 
 # Design note: logging
@@ -68,11 +68,13 @@ All checked 2026-12-09.
 
 ## Recommendation
 
-Option A. The typed event list is what makes a match traceable and what the spec can define and test; `tracing` underneath is the cheapest way to keep dependency diagnostics available without letting them into the event file. The trade-off Mae is choosing between is a defined event list plus a general logging library (A) against the smallest possible dependency set with no view into dependencies when something fails (C).
+Option A. The typed event list is what makes a match traceable and what the spec can define and test; `tracing` underneath is the cheapest way to keep dependency diagnostics available without letting them into the event file. The trade-off treemom is choosing between is a defined event list plus a general logging library (A) against the smallest possible dependency set with no view into dependencies when something fails (C).
 
 ## Decision
 
-(empty until Mae decides)
+treemom, 2026-12-09: option A, a defined list of game events written as JSON lines, plus `tracing` for diagnostics. Logs identify players by per-match ID only and never hold display names, addresses, user names, home paths or chat text (Q12).
+
+Recorded in [the decision note](../decisions/2026-12-09-design-choices-and-answers.md).
 
 ## Open questions
 

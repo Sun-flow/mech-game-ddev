@@ -10,9 +10,9 @@ Read these in order before doing anything.
 2. [definition-of-done.md](definition-of-done.md): every requirement as a checkable item.
 3. [todo.md](todo.md): the plan; the first unticked box is the next action.
 4. [setup.md](setup.md): the session routine, the rules that are easy to break, which source wins.
-5. [open-questions.md](open-questions.md) and [decisions/](decisions/README.md): what is unclear, and what Mae has decided.
+5. [open-questions.md](open-questions.md) and [decisions/](decisions/README.md): what is unclear, and what treemom has decided.
 6. [legacy.md](legacy.md): what the old repository contains and what it learned.
-7. [design/README.md](design/README.md): the design index, one row per system with the options, recommendation and Mae's decision. A recommendation is not a decision.
+7. [design/README.md](design/README.md): the design index, one row per system with the options, recommendation and treemom's decision. A recommendation is not a decision.
 8. The deliverable checklist in hand: [deliverables/specs.md](deliverables/specs.md) until `SPECS.md` merges.
 
 Then run `python3 context/check.py`.
@@ -26,7 +26,7 @@ Then run `python3 context/check.py`.
 | `legacy.md` | Audit of the repository at the baseline: rows L1 onward with proposed fates and treemom's decisions, and the Lessons list |
 | `definition-of-done.md` | Numbered, checkable requirements with source and check |
 | `open-questions.md` | Open questions with proposed defaults; answered questions |
-| `decisions/` | One note per decision or batch of answers from Mae |
+| `decisions/` | One note per decision or batch of answers from treemom |
 | `reference-mechabellum.md` | Reference note on Mechabellum: what its install folder and public sources show, in our own words |
 | `design/` | The design index (`design/README.md`), one design note per system, the balance parity note, and `design/wireframes/` with a text wireframe per core screen |
 | `domain.md` | Entities, relationships and data consistency rules |

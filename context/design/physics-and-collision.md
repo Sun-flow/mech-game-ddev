@@ -6,7 +6,7 @@ sources:
   - spikes/neighbour-queries and spikes/pathfinding, 2026-12-09
   - Rapier determinism guide and crates.io API for rapier2d and parry2d, checked 2026-12-09
 updated: 2026-12-09
-status: draft
+status: stable
 ---
 
 # Design note: physics, collision and targeting queries
@@ -33,7 +33,7 @@ status: draft
 - **How it works.** Each tick, units are bucketed into grid cells by a counting sort in ID order. Separation looks at the 3 by 3 cells around a unit and pushes overlapping circles apart. Walls are boxes; a unit overlapping one is pushed out. Projectiles are tested against the cells they pass through in the tick (a swept test, so fast shots cannot skip a small unit). Splash damage visits the cells its circle covers.
 - **Targeting.** A unit keeps its target until the target dies or a rule overrides it (Taunt). A unit without a target, and a share of all units each tick, searches the grid exactly within its attack range plus a margin, preferring line of sight, ties to the lower ID. If nothing is in that radius it takes the nearest enemy recorded in its pathfinding cell and walks.
 - **Costs.** Separation 0.94 ms and grid build included, at 5,000 units. An exact nearest-enemy search for every unit every tick would cost 4.19 ms; searching a bounded radius for a share of units costs a fraction of that (to be fixed by the build's benchmark).
-- **Risks.** Dense clumps resolve over several ticks, as they do today. The targeting rule differs slightly from the old one for distant enemies behind walls (walking distance, not straight line): a visible behaviour change Mae should know about.
+- **Risks.** Dense clumps resolve over several ticks, as they do today. The targeting rule differs slightly from the old one for distant enemies behind walls (walking distance, not straight line): a visible behaviour change treemom should know about.
 - **Rules out.** Nothing.
 
 ### B. A physics engine: Rapier or Parry
@@ -68,11 +68,13 @@ Both methods chose identical targets; the largest difference in push was 0.00000
 
 ## Recommendation
 
-Option A. The game needs circles pushed apart and a few radius queries, the grid makes those linear, and writing them ourselves keeps order and number format under the spec's control. The trade-off Mae is choosing between is a small amount of our own geometry code (A) against a general physics engine whose determinism conditions conflict with the rest of the design (B).
+Option A. The game needs circles pushed apart and a few radius queries, the grid makes those linear, and writing them ourselves keeps order and number format under the spec's control. The trade-off treemom is choosing between is a small amount of our own geometry code (A) against a general physics engine whose determinism conditions conflict with the rest of the design (B).
 
 ## Decision
 
-(empty until Mae decides)
+treemom, 2026-12-09: option A, our own uniform grid with simple shape tests.
+
+Recorded in [the decision note](../decisions/2026-12-09-design-choices-and-answers.md).
 
 ## Open questions
 

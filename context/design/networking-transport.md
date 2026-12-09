@@ -6,7 +6,7 @@ sources:
   - spikes/netcode-latency, 2026-12-09
   - READMEs of iroh, iroh-relay, matchbox, quinn, renet and steamworks; iroh documentation pages on relays; crates.io API. All checked 2026-12-09
 updated: 2026-12-09
-status: draft
+status: stable
 ---
 
 # Design note: networking transport and topology
@@ -79,15 +79,17 @@ All checked 2026-12-09.
 - quinn README: "a pure-Rust, async-compatible implementation of the IETF QUIC transport protocol", tested on Linux, macOS and Windows. https://github.com/quinn-rs/quinn. `quinn` 0.11.12, 2026-09-14.
 - renet README: https://github.com/lucaspoffo/renet. steamworks README: https://github.com/Noxime/steamworks-rs. `laminar` 0.5.0: https://crates.io/crates/laminar.
 - Traffic figures: [netcode-latency spike](../../spikes/netcode-latency/README.md).
-- Not verified: the exact text length of an iroh invite (derived from a 32-byte key), who else runs public relays, and connection success on real home networks. A connection test between Mae's machine and a second network would settle the last point before the spec fixes the choice.
+- Not verified: the exact text length of an iroh invite (derived from a 32-byte key), who else runs public relays, and connection success on real home networks. A connection test between treemom's machine and a second network would settle the last point before the spec fixes the choice.
 
 ## Recommendation
 
-A transport interface, with iroh as the first implementation and the relay address in settings. It is the only option that lets two players connect today without anyone hosting anything, which matters most for a project with one developer and occasional playtests. If Mae would rather have short typed room codes, hide players' addresses from each other, or avoid the dependency weight, option C is the alternative, at the cost of running a server. The trade-off Mae is choosing between is no server to run and a pasted invite (A) against a server to run and a short code (C).
+A transport interface, with iroh as the first implementation and the relay address in settings. It is the only option that lets two players connect today without anyone hosting anything, which matters most for a project with one developer and occasional playtests. If treemom would rather have short typed room codes, hide players' addresses from each other, or avoid the dependency weight, option C is the alternative, at the cost of running a server. The trade-off treemom is choosing between is no server to run and a pasted invite (A) against a server to run and a short code (C).
 
 ## Decision
 
-(empty until Mae decides)
+treemom, 2026-12-09: option A, a transport interface with iroh as the first implementation and the relay address in settings. More than two players connect as a star through the host; the lobby, the protocol and the tests handle up to 8 players from the first milestone, though only the two-player board ships. Not yet tested: a connection between two real home networks.
+
+Recorded in [the decision note](../decisions/2026-12-09-design-choices-and-answers.md).
 
 ## Open questions
 

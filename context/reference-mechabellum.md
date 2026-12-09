@@ -2,7 +2,7 @@
 title: Reference note on Mechabellum
 topic: reference
 sources:
-  - Mechabellum install folder on Mae's PC (Steam, read through approved read-only folder access, 2026-12-09). Files are cited by their path inside the install folder.
+  - Mechabellum install folder on treemom's PC (Steam, read through approved read-only folder access, 2026-12-09). Files are cited by their path inside the install folder.
   - Public sources are added to the Details section with a link and the date checked.
 updated: 2026-12-09
 status: draft
@@ -14,7 +14,7 @@ Mechabellum is a reference to learn from, not a game to clone, and nothing here 
 
 ## Summary
 
-What the install folder shows is mostly about **how the game keeps players in step**, which is the part our hard rule B4.1 cares about. Planning-phase choices travel as small, named player actions; each round has a logged seed; the fight is then run on each client from the same actions and seed; an end-of-round record and a hash-like value are logged; and the client has a dedicated window for a battle-sync error. Replays are stored as local files that replay recorded actions. The folder does not show how the camera or the settings menu feel: those need Mae's own description or a look at the running game.
+What the install folder shows is mostly about **how the game keeps players in step**, which is the part our hard rule B4.1 cares about. Planning-phase choices travel as small, named player actions; each round has a logged seed; the fight is then run on each client from the same actions and seed; an end-of-round record and a hash-like value are logged; and the client has a dedicated window for a battle-sync error. Replays are stored as local files that replay recorded actions. The folder does not show how the camera or the settings menu feel: those need treemom's own description or a look at the running game.
 
 ## Details
 
@@ -55,12 +55,12 @@ What the install folder shows is mostly about **how the game keeps players in st
 
 ### Camera, settings and lobby flow
 
-Not visible from the files: the logs and file names say nothing about camera behaviour, the settings menu or the lobby screens. Two web searches on 2026-12-09 for the game's camera controls returned nothing about it (one result was about a different game), so no public source is cited. What Mae finds "crisp and intuitive" about the camera is asked as Q25, and the camera note ([design/camera.md](design/camera.md)) proposes behaviours without copying any. Watching the running game on Mae's machine, if Mae offers it, would fill this section.
+Not visible from the files: the logs and file names say nothing about camera behaviour, the settings menu or the lobby screens. Two web searches on 2026-12-09 for the game's camera controls returned nothing about it (one result was about a different game), so no public source is cited. What treemom finds "crisp and intuitive" about the camera is asked as Q25, and the camera note ([design/camera.md](design/camera.md)) proposes behaviours without copying any. Watching the running game on treemom's machine, if treemom offers it, would fill this section.
 
 ## Open questions
 
 - Q13 (how the install folder may be read) and Q10 (commands during battle) bear on this note.
-- Q25: what exactly Mae finds "crisp and intuitive" about the camera (B7.2).
+- Q25: what exactly treemom finds "crisp and intuitive" about the camera (B7.2).
 
 ## Related
 

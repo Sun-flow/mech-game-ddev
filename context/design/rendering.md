@@ -5,14 +5,14 @@ sources:
   - Brief B5.2, B5.5, B5.6, B5.7, B7.4; definition of done TC5 to TC7, CA3, ST2, W3, W4; legacy.md rows L15, L27, L28
   - READMEs of wgpu, macroquad and bevy; miniquad source (conf.rs, lib.rs); crates.io API. All checked 2026-12-09
 updated: 2026-12-09
-status: draft
+status: stable
 ---
 
 # Design note: rendering
 
 ## Summary
 
-The game draws a few thousand flat shapes, some lines and an interface; nothing depends on advanced graphics. The choice is between a low-level graphics library with our own small 2D renderer (wgpu), the old all-in-one library (macroquad), and a full engine (Bevy). The recommendation is wgpu with a small instanced shape renderer of our own, because it is the only option of the three that leaves window and display-mode control with us, which the settings requirement needs, and it pairs with the recommended UI library. Rendering speed was not measured: the cloud machine has no graphics device, so the first measurement must be on Mae's machine.
+The game draws a few thousand flat shapes, some lines and an interface; nothing depends on advanced graphics. The choice is between a low-level graphics library with our own small 2D renderer (wgpu), the old all-in-one library (macroquad), and a full engine (Bevy). The recommendation is wgpu with a small instanced shape renderer of our own, because it is the only option of the three that leaves window and display-mode control with us, which the settings requirement needs, and it pairs with the recommended UI library. Rendering speed was not measured: the cloud machine has no graphics device, so the first measurement must be on treemom's machine.
 
 ## What it must do
 
@@ -61,15 +61,18 @@ All checked 2026-12-09.
 - miniquad source: `Conf` has `pub fullscreen: bool` ("If `true`, create the window in fullscreen mode") and the window module has `set_fullscreen(fullscreen: bool)` and `set_window_size`; a search of `src/conf.rs` and `src/lib.rs` for "borderless" and "exclusive" finds nothing. https://github.com/not-fl3/miniquad/blob/master/src/conf.rs
 - `bevy` 0.20.1, 2026-10-28, MIT or Apache-2.0. Minor versions by date: 0.17.0 2025-09-30, 0.18.0 2026-01-13, 0.19.0 2026-06-19, 0.20.0 2026-10-08. https://crates.io/crates/bevy.
 - The old game's own logs show render frames averaging about 10 ms with at most 90 units (legacy row L61), so it gives no evidence about 1000s of units.
-- **Not measured:** frame time for 2,000 to 5,000 instanced shapes. The cloud container has no graphics device. Drawing a few thousand instanced quads is ordinary work for any graphics card, but that is reasoning, not a measurement; a short render spike on Mae's machine, or the build's benchmark (DV3), must confirm it.
+- egui on macroquad (checked 2026-12-09 after treemom asked why option B puts the interface library out of reach): a community bridge exists, `egui-macroquad` 0.17.3 of 2025-05-21, which requires `egui ^0.31.1` (current is 0.38). So with option B the interface library is available only in an old version; whether its test harness works there was not checked. The display-mode limit above is the firmer reason. https://crates.io/crates/egui-macroquad
+- **Not measured:** frame time for 2,000 to 5,000 instanced shapes. The cloud container has no graphics device. Drawing a few thousand instanced quads is ordinary work for any graphics card, but that is reasoning, not a measurement; a short render spike on treemom's machine, or the build's benchmark (DV3), must confirm it.
 
 ## Recommendation
 
-Option A, pinned to the wgpu version the UI library supports. The deciding factor is not speed but control: display modes, monitor choice and a UI library with keyboard focus and accessibility hooks are all available on this path and not on the old one. The trade-off Mae is choosing between is writing a small renderer and owning it (A) against the least code now with display modes and UI the brief asks for out of reach (B).
+Option A, pinned to the wgpu version the UI library supports. The deciding factor is not speed but control: display modes, monitor choice and a UI library with keyboard focus and accessibility hooks are all available on this path and not on the old one. The trade-off treemom is choosing between is writing a small renderer and owning it (A) against the least code now with display modes and UI the brief asks for out of reach (B).
 
 ## Decision
 
-(empty until Mae decides)
+treemom, 2026-12-09: option A, wgpu with our own small renderer. She asked whether this would hold back unit models and a 3D look later, and agreed to two cheap protections: how each unit kind looks sits in a small per-kind table, so a flat shape can later become a model without changes outside the renderer, and the camera is designed as an orbit (see [camera.md](camera.md)). Her words: "i agree with your proposals regarding camera and unit drawing, we can use a simple layer for now in that regard too." Teams: a colour-blind-friendly palette plus a pattern or marker; she prefers patterns and wants markers explored only if they fit on the unit. Not yet measured: rendering speed on a real graphics card.
+
+Recorded in [the decision note](../decisions/2026-12-09-design-choices-and-answers.md).
 
 ## Open questions
 

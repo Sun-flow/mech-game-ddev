@@ -25,7 +25,7 @@ Players watch; nothing they do here changes the fight (Q10). Numbers are today's
 - **Mismatch detected:** the line changes to "Results differ" with an icon; the battle plays to the end and the Round result screen explains what happens.
 - **Other player disconnected:** banner "The other player disconnected"; the battle continues locally.
 - **Unit hovered or focused:** a small card shows its kind, HP and owner.
-- **Speed buttons** appear only if Mae wants a battle speed control; in an online match both players would have to agree, so the first milestone may offer it offline only.
+- **Speed buttons** appear only if treemom wants a battle speed control; in an online match both players would have to agree, so the first milestone may offer it offline only.
 
 ## Controls
 

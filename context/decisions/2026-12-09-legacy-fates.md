@@ -1,22 +1,22 @@
 ---
-title: Mae's decisions on every legacy row
+title: treemom's decisions on every legacy row
 topic: decision
 sources:
-  - Mae, choices picked one by one on a private decision page, 2026-12-09 06:11 to 07:32 UTC
-  - Mae, project thread, 2026-12-09 UTC ("finished with the approvals on legacy decisions")
+  - treemom, choices picked one by one on a private decision page, 2026-12-09 06:11 to 07:32 UTC
+  - treemom, project thread, 2026-12-09 UTC ("finished with the approvals on legacy decisions")
 updated: 2026-12-09
 status: stable
 ---
 
-# Mae's decisions on every legacy row
+# treemom's decisions on every legacy row
 
 ## Summary
 
-Mae decided the fate of every undecided row of [the legacy audit](../legacy.md) on 2026-12-09, by picking keep, change or drop and a milestone for each row on a private decision page, with a note in her own words on six rows. Seven rows differ from what was proposed or carry a note that changes the work: chat and key rebinding join the first milestone, the AI opponent is kept as it is, the camera zooms about its ground focus point, team identity uses colour-blind-friendly palettes, the bigger board waits while the networking must already handle more than two connections, and the menu flow stays close to the old game's. The Decision column of `legacy.md` now holds every choice, and each row decided as keep or change maps to a definition-of-done item listed below.
+treemom decided the fate of every undecided row of [the legacy audit](../legacy.md) on 2026-12-09, by picking keep, change or drop and a milestone for each row on a private decision page, with a note in her own words on six rows. Seven rows differ from what was proposed or carry a note that changes the work: chat and key rebinding join the first milestone, the AI opponent is kept as it is, the camera zooms about its ground focus point, team identity uses colour-blind-friendly palettes, the bigger board waits while the networking must already handle more than two connections, and the menu flow stays close to the old game's. The Decision column of `legacy.md` now holds every choice, and each row decided as keep or change maps to a definition-of-done item listed below.
 
 ## Details
 
-### Mae's notes, in her words
+### treemom's notes, in her words
 
 - L11 (**change**, later):
 
@@ -47,7 +47,7 @@ Mae decided the fate of every undecided row of [the legacy audit](../legacy.md) 
 | Row | Proposed | Decided | What it means |
 | --- | --- | --- | --- |
 | L11 | change, M1 | change, later | The layout for more than two players waits. The networking layer supports up to 8 connections now (new item NE6); the two-player assumption rule stays (TC4). |
-| L12 | change, M1 (random builder only) | keep, M1 | The AI opponent comes over as it behaves today, which includes the counter-picking builder. Mae is asked to confirm that reading in the design index row for the AI opponent. |
+| L12 | change, M1 (random builder only) | keep, M1 | The AI opponent comes over as it behaves today, which includes the counter-picking builder. treemom is asked to confirm that reading in the design index row for the AI opponent. |
 | L13 | change, later | keep, M1 | Text chat is in the first milestone (new item NE7). Its privacy rules are proposed in the design index row for chat and wait for her choice. |
 | L15 | change, M1 (colour plus another marker) | keep, M1 | Colour choice stays; the palette is colour-blind-friendly (new item UN14). Whether teams also carry a marker, which W4 as written requires, is asked in the design index row for visual style. W4 is not changed until she answers. |
 
@@ -134,7 +134,7 @@ Notes on rows decided as proposed: L17 (the spec carries a flow design for the b
 
 ## Open questions
 
-Q25 (the remaining camera feel details). The readings of L12 and L15 described above are asked through the design index.
+Q25 (the remaining camera feel details) and the readings of L12 and L15 described above were open when this note was written. All three were answered later the same day: see [2026-12-09-design-choices-and-answers.md](2026-12-09-design-choices-and-answers.md).
 
 ## Related
 

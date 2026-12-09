@@ -6,14 +6,14 @@ sources:
   - balance/units.md, balance/techs.md and balance/design-notes.md at the same commit
   - Compared by script (unit stats, pack sizes, tech lists) and by reading (tech effects) on 2026-12-09
 updated: 2026-12-09
-status: draft
+status: stable
 ---
 
 # Reference note: code numbers against the balance documents
 
 ## Summary
 
-Open question Q3 asks which numbers are "current": the code or the tables in `balance/`. This note is the comparison promised there. Unit statistics and pack sizes agree completely: the code holds the "Proposed" column of `balance/units.md` for all 13 kinds. The tech documents differ from the code in five places, two of which change what a player can do (Chaff cannot buy the armour tech in the code; the Sentinel Barrier tech appears to do nothing in the code). The rest are gaps and inconsistencies inside the documents. Under Q3's proposed default the code wins and these become notes for Mae; each one is hers to rule on.
+Open question Q3 asks which numbers are "current": the code or the tables in `balance/`. This note is the comparison promised there. Unit statistics and pack sizes agree completely: the code holds the "Proposed" column of `balance/units.md` for all 13 kinds. The tech documents differ from the code in five places, two of which change what a player can do (Chaff cannot buy the armour tech in the code; the Sentinel Barrier tech appears to do nothing in the code). The rest are gaps and inconsistencies inside the documents. Under Q3's proposed default the code wins and these become notes for treemom; each one is hers to rule on.
 
 ## Details
 
@@ -57,7 +57,8 @@ Tech cost (200 plus 200 per tech already owned for that kind); Range +40; Armour
 
 ## Open questions
 
-- Q3: with the proposed default (the code wins), rows 1 and 2 above carry over as they behave today: no armour tech for Chaff, and a Sentinel Barrier tech that does nothing. Mae may prefer the document's intent for those two.
+- Q3: with the proposed default (the code wins), rows 1 and 2 above carry over as they behave today: no armour tech for Chaff, and a Sentinel Barrier tech that does nothing. treemom may prefer the document's intent for those two.
+- Decided by treemom, 2026-12-09 ([decision note](../decisions/2026-12-09-design-choices-and-answers.md)): the code's numbers carry over; Chaff cannot buy the armour tech (as the code); the Sentinel Barrier tech works as the document says (radius 40, 1,500 HP).
 - Q24.
 
 ## Related

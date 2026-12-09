@@ -5,7 +5,7 @@ sources:
   - Brief B1, B8, B9, B10.6; definition of done DV1 to DV6, CQ1 to CQ6, CQ9, HR1, TC7, W8; legacy.md rows L12, L44 and Lessons 12, 13, 20, 25
   - egui_kittest documentation; crates.io API for criterion, divan, proptest, insta. All checked 2026-12-09
 updated: 2026-12-09
-status: draft
+status: stable
 ---
 
 # Design note: dev tools and test environment
@@ -63,11 +63,13 @@ All checked 2026-12-09.
 
 ## Recommendation
 
-Option A. Every tool on the list checks a definition-of-done item directly, and most of them are thin programs over the simulation library. The trade-off Mae is choosing between is a few extra small programs in the workspace (A) against keeping everything inside the game binary and losing the headless paths (B).
+Option A. Every tool on the list checks a definition-of-done item directly, and most of them are thin programs over the simulation library. The trade-off treemom is choosing between is a few extra small programs in the workspace (A) against keeping everything inside the game binary and losing the headless paths (B).
 
 ## Decision
 
-(empty until Mae decides)
+treemom, 2026-12-09: option A, tools as small programs beside the game. The AI opponent comes over with both builders, the random one and the counter-picking one.
+
+Recorded in [the decision note](../decisions/2026-12-09-design-choices-and-answers.md).
 
 ## Open questions
 

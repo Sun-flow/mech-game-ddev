@@ -7,7 +7,7 @@ sources:
   - Rust standard library documentation for f32, checked 2026-12-09
   - crates.io API for fixed and cordic; README of the fixed crate, checked 2026-12-09
 updated: 2026-12-09
-status: draft
+status: stable
 ---
 
 # Design note: number representation in the simulation
@@ -70,11 +70,13 @@ Spike [fixed-vs-float](../../spikes/fixed-vs-float/README.md), 2026-12-09, 5,000
 
 ## Recommendation
 
-Option A with our own type. The cost is measured and small; the benefit is that the hard rule "the same winner on all clients, for the same reasons" stops depending on every future contributor remembering a rule about floats. The trade-off Mae is choosing between is a guarantee enforced by the type (A) against a tenfold cheaper arithmetic that relies on discipline and on platforms we have not tested (B).
+Option A with our own type. The cost is measured and small; the benefit is that the hard rule "the same winner on all clients, for the same reasons" stops depending on every future contributor remembering a rule about floats. The trade-off treemom is choosing between is a guarantee enforced by the type (A) against a tenfold cheaper arithmetic that relies on discipline and on platforms we have not tested (B).
 
 ## Decision
 
-(empty until Mae decides)
+treemom, 2026-12-09: option A, fixed-point everywhere in the simulation, with our own small type; floats only for drawing.
+
+Recorded in [the decision note](../decisions/2026-12-09-design-choices-and-answers.md).
 
 ## Open questions
 

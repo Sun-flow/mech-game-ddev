@@ -8,7 +8,7 @@ sources:
   - reference-mechabellum.md
   - "1500 Archers on a 28.8" (Game Developer, 2001) and the GGRS README, checked 2026-12-09
 updated: 2026-12-09
-status: draft
+status: stable
 ---
 
 # Design note: netcode model, match flow and outcome confirmation
@@ -63,7 +63,7 @@ Rollback netcode in the GGPO style (for example the `ggrs` crate) is not listed 
 
 ### When digests differ
 
-Proposed rule, for Mae to change: the round is marked "not verified" on every client, with a clear message; each client logs every digest it holds and writes its recorded inputs to a file, so the round can be re-run offline and the first differing tick and entity found (LG3). The round does not count: no life points change, and it is replayed once from the same builds with a new seed. A second mismatch ends the match as "not verified", with no winner recorded. With three or more players the same rule applies; a majority does not overrule a minority.
+Proposed rule, for treemom to change: the round is marked "not verified" on every client, with a clear message; each client logs every digest it holds and writes its recorded inputs to a file, so the round can be re-run offline and the first differing tick and entity found (LG3). The round does not count: no life points change, and it is replayed once from the same builds with a new seed. A second mismatch ends the match as "not verified", with no winner recorded. With three or more players the same rule applies; a majority does not overrule a minority.
 
 ### Disconnects (proposed for the first milestone)
 
@@ -96,16 +96,18 @@ Bandwidth per client during battle (payload only): option A 24 B/s (2 players) a
 
 ## Recommendation
 
-Option A with commit-then-reveal. It is the only option that makes every client reach the result itself and then prove agreement; it is also the cheapest and the least sensitive to bad connections. The trade-off Mae is choosing between is surfacing a disagreement and voiding the round (A) against quietly repairing it from one player's copy (B).
+Option A with commit-then-reveal. It is the only option that makes every client reach the result itself and then prove agreement; it is also the cheapest and the least sensitive to bad connections. The trade-off treemom is choosing between is surfacing a disagreement and voiding the round (A) against quietly repairing it from one player's copy (B).
 
 ## Decision
 
-(empty until Mae decides)
+treemom, 2026-12-09: option A, exchange plans (commit, then reveal), simulate locally, compare digests. When digests differ: the round is not verified, does not count and is replayed once; a second mismatch ends the match with no winner (Q26). Disconnects: forfeit rules as proposed, no reconnect in the first milestone (Q27). No commands during battle in the first milestone (Q10).
+
+Recorded in [the decision note](../decisions/2026-12-09-design-choices-and-answers.md).
 
 ## Open questions
 
-- Q7 (how agreement is confirmed and shown) and Q10 (commands during battle) are answered by this note's recommendation if Mae accepts it.
-- Q26 (what happens on a mismatch) and Q27 (what happens on a disconnect): the rules above are proposals and need Mae's choice.
+- Q7 (how agreement is confirmed and shown) and Q10 (commands during battle) are answered by this note's recommendation if treemom accepts it.
+- Q26 (what happens on a mismatch) and Q27 (what happens on a disconnect): the rules above are proposals and need treemom's choice.
 
 ## Related
 

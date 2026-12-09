@@ -5,7 +5,7 @@ sources:
   - Brief B5.2, B7.4, B8; definition of done W1 to W10, ST1, ST3, VZ1; legacy.md rows L17 to L24, L26 and Lessons 15, 17
   - egui README, accessibility guide and source (memory/mod.rs, context.rs); egui_kittest documentation; crates.io API. All checked 2026-12-09
 updated: 2026-12-09
-status: draft
+status: stable
 ---
 
 # Design note: UI library and accessibility approach
@@ -65,6 +65,7 @@ The interface has menus, a lobby, a shop, a tech panel, settings and result scre
 
 All checked 2026-12-09.
 
+- With macroquad as renderer, egui is available only through `egui-macroquad` 0.17.3 (2025-05-21, `egui ^0.31.1`); see [rendering.md](rendering.md). Checked 2026-12-09.
 - egui README: "simple, fast, and highly portable immediate mode GUI library"; features include "Accessibility via AccessKit"; "egui includes optional support for AccessKit, which currently implements the native accessibility APIs on Windows and macOS"; on immediate mode, "easier to use, but less powerful", with layout named as "the main disadvantage". https://github.com/emilk/egui. Note the README names Windows and macOS for AccessKit, not Linux.
 - egui source, `crates/egui/src/memory/mod.rs`: focus moves with `Key::Tab` (next), Shift+Tab (previous) and the four arrow keys (`FocusDirection::Up`, `Right`, `Down`, `Left`). `crates/egui/src/context.rs` has `set_zoom_factor`, `set_pixels_per_point` and `set_visuals`. https://github.com/emilk/egui/tree/main/crates/egui/src
 - egui accessibility guide: https://github.com/emilk/egui/blob/main/docs/accessibility.md. It covers labels and AccessKit; it does not describe keyboard navigation, which is why the source was read.
@@ -76,11 +77,13 @@ All checked 2026-12-09.
 
 ## Recommendation
 
-Option A. The accessibility rules are the expensive part of this UI, and egui supplies focus handling, scaling, OS accessibility hooks and a test harness that turn several of them into configuration and tests instead of new code. The trade-off Mae is choosing between is a library's look and layout quirks with accessibility mostly provided (A) against full control of appearance with every accessibility behaviour written by hand (B).
+Option A. The accessibility rules are the expensive part of this UI, and egui supplies focus handling, scaling, OS accessibility hooks and a test harness that turn several of them into configuration and tests instead of new code. The trade-off treemom is choosing between is a library's look and layout quirks with accessibility mostly provided (A) against full control of appearance with every accessibility behaviour written by hand (B).
 
 ## Decision
 
-(empty until Mae decides)
+treemom, 2026-12-09: option A, egui, themed. No screen-reader support in the first milestone (Q16).
+
+Recorded in [the decision note](../decisions/2026-12-09-design-choices-and-answers.md).
 
 ## Open questions
 

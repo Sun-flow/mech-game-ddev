@@ -5,7 +5,7 @@ sources:
   - Brief B5.4, B4.2; definition of done TC4, HR4; open question Q9; legacy.md rows L11, L33 and Lessons 1 to 3, 16
   - spikes/pathfinding, 2026-12-09
 updated: 2026-12-09
-status: draft
+status: stable
 ---
 
 # Design note: arena and player layout for up to 8 players
@@ -24,7 +24,7 @@ The first milestone is a duel, but nothing may assume exactly two players. This 
 
 - Pathfinding cost grows with the number of teams and the number of grid cells ([pathfinding.md](pathfinding.md)).
 - Fixed-point coordinates cover about plus or minus 32,767 units ([number-representation.md](number-representation.md)); every arena considered is far inside that.
-- Which larger modes ship is Mae's choice at a later milestone (Q9); this note must not close any of them off.
+- Which larger modes ship is treemom's choice at a later milestone (Q9); this note must not close any of them off.
 
 ## Options
 
@@ -66,11 +66,13 @@ Spike [pathfinding](../../spikes/pathfinding/README.md), 2026-12-09, 5,000 units
 
 ## Recommendation
 
-Option A: layout as data now, the duel as the only row in the first milestone, and "two sides" proposed as the first larger mode when Mae opens that milestone. The trade-off Mae is choosing between is settling only the data shape now and the modes later (A) against committing the design to free-for-all or paired duels today (B, C).
+Option A: layout as data now, the duel as the only row in the first milestone, and "two sides" proposed as the first larger mode when treemom opens that milestone. The trade-off treemom is choosing between is settling only the data shape now and the modes later (A) against committing the design to free-for-all or paired duels today (B, C).
 
 ## Decision
 
-(empty until Mae decides)
+treemom, 2026-12-09: option A, layout as data; the duel is the only layout in the first milestone, and two teams facing each other is the first larger mode proposed for later.
+
+Recorded in [the decision note](../decisions/2026-12-09-design-choices-and-answers.md).
 
 ## Open questions
 

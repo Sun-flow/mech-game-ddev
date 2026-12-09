@@ -5,14 +5,14 @@ sources:
   - Brief B5.1, B5.6, B8, B9, B10.6; definition of done TC1, TC6, TC8, S10, DV6, CQ1, CQ14; legacy.md rows L28, L40 and Lessons 13, 22
   - Rust stable channel manifest; cargo-dist README; wgpu README; crates.io API for cargo-dist and cargo-deny. All checked 2026-12-09
 updated: 2026-12-09
-status: draft
+status: stable
 ---
 
 # Design note: build and packaging
 
 ## Summary
 
-Three things are decided here: how the code is split into crates, which Rust toolchain everyone uses, and how a playtester gets a runnable game. The recommendation is a Cargo workspace with the simulation as its own dependency-free library, a toolchain pinned in the repository so Mae's machine, the cloud machine and any CI build with the same compiler, and for the first milestone a plain release build zipped per platform. A release tool that builds installers can come later.
+Three things are decided here: how the code is split into crates, which Rust toolchain everyone uses, and how a playtester gets a runnable game. The recommendation is a Cargo workspace with the simulation as its own dependency-free library, a toolchain pinned in the repository so treemom's machine, the cloud machine and any CI build with the same compiler, and for the first milestone a plain release build zipped per platform. A release tool that builds installers can come later.
 
 ## What it must do
 
@@ -24,7 +24,7 @@ Three things are decided here: how the code is split into crates, which Rust too
 
 - No file under `src/`, no `Cargo.toml` and no `Cargo.lock` changes until `SPECS.md` is merged; this note only proposes.
 - Dependency licences must fit Q14 (permissive only).
-- The machines seen so far have different compilers: the cloud machine has Rust 1.97.0, Mae's Windows machine has 1.94.1, and current stable is 1.100.1.
+- The machines seen so far have different compilers: the cloud machine has Rust 1.97.0, treemom's Windows machine has 1.94.1, and current stable is 1.100.1.
 
 ## Options: workspace layout
 
@@ -66,7 +66,7 @@ Three things are decided here: how the code is split into crates, which Rust too
 
 ### A. Release build, zipped per platform (recommended for the first milestone)
 
-- **How it works.** `cargo build --release --locked` on Windows and on Linux; the binary and a short README go in a zip. On Windows the C runtime is linked statically so no extra installer is needed. If Mae accepts a CI workflow (Q15), it builds both zips on every tagged commit and attaches them to a GitHub release.
+- **How it works.** `cargo build --release --locked` on Windows and on Linux; the binary and a short README go in a zip. On Windows the C runtime is linked statically so no extra installer is needed. If treemom accepts a CI workflow (Q15), it builds both zips on every tagged commit and attaches them to a GitHub release.
 - **Costs.** A small script or workflow.
 - **Risks.** A Linux binary built on a new distribution may not run on an older one; building on an older base image is the usual answer. Not tested.
 
@@ -93,11 +93,13 @@ All checked 2026-12-09.
 
 ## Recommendation
 
-A workspace with `sim` as a dependency-free library, a pinned toolchain, and zipped release builds for the first milestone. The trade-off Mae is choosing between is a little workspace ceremony with boundaries the compiler enforces (A) against one crate where boundaries are kept by care (B).
+A workspace with `sim` as a dependency-free library, a pinned toolchain, and zipped release builds for the first milestone. The trade-off treemom is choosing between is a little workspace ceremony with boundaries the compiler enforces (A) against one crate where boundaries are kept by care (B).
 
 ## Decision
 
-(empty until Mae decides)
+treemom, 2026-12-09: option A, a workspace of small crates, one pinned Rust version, a zip per platform. A GitHub Actions workflow is added with the first build pull request (Q15). Dependencies carry permissive licences only; no licence file until she chooses one (Q14).
+
+Recorded in [the decision note](../decisions/2026-12-09-design-choices-and-answers.md).
 
 ## Open questions
 

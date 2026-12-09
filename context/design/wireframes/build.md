@@ -41,6 +41,7 @@ The planning half of each round (legacy rows L7, L19, L20). Numbers are today's:
 | Shop item | Tab to the shop, arrow keys, Enter | Placing state |
 | Placement cursor | Arrow keys move by one grid step; Enter places; Escape cancels | Pack placed, gold reduced |
 | Select a pack | Click, or Tab cycles through this round's packs | Selected-pack panel |
+| Select several packs | Drag a box over them, as on a desktop (treemom, 2026-12-09); keyboard: hold Shift while moving between packs (proposed) | The boxed packs are selected |
 | Move a pack | Drag, or select then arrow keys | Pack moved (this round's packs only) |
 | Rotate | R | Rotates the ghost or the selected pack |
 | Sell | Delete | Refunds an unlocked pack |

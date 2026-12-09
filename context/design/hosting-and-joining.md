@@ -5,7 +5,7 @@ sources:
   - Brief B7.3, B4.3; definition of done NE1, NE2, NE5, HR7, W1; legacy.md rows L14, L17, L29, L54 and Lessons 15, 18
   - networking-transport.md; crates.io API for arboard, checked 2026-12-09
 updated: 2026-12-09
-status: draft
+status: stable
 ---
 
 # Design note: hosting and joining
@@ -19,7 +19,7 @@ This note is about what the player does to get into a match, whatever transport 
 - Host and join over the internet from the main menu, in the few steps the spec lists, without editing files or configuring a router (NE1). Replaces the old lobby's room-code screens (L17).
 - Show a clear message and return to a usable screen for a wrong code, a host that has gone, a timeout and a version mismatch (NE2, NE5).
 - Be fully usable by keyboard (W1).
-- Keep match settings with the host in the lobby (Lesson 15); keep surrender and rematch if Mae keeps L14 (Lesson 18).
+- Keep match settings with the host in the lobby (Lesson 15); keep surrender and rematch if treemom keeps L14 (Lesson 18).
 
 ## Constraints
 
@@ -70,11 +70,13 @@ This note is about what the player does to get into a match, whatever transport 
 
 ## Recommendation
 
-Option A, with the code's length following the transport decision. It asks nothing of the player beyond pasting, it works with either transport, and every failure has a written message. The trade-off Mae is choosing between is a pasted invite with no service to run (A) against a short typed code that needs one (B).
+Option A, with the code's length following the transport decision. It asks nothing of the player beyond pasting, it works with either transport, and every failure has a written message. The trade-off treemom is choosing between is a pasted invite with no service to run (A) against a short typed code that needs one (B).
 
 ## Decision
 
-(empty until Mae decides)
+treemom, 2026-12-09: option A, an invite code that is copied and pasted. Identity is a typed display name saved locally; no accounts (Q11).
+
+Recorded in [the decision note](../decisions/2026-12-09-design-choices-and-answers.md).
 
 ## Open questions
 

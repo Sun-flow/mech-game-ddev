@@ -7,7 +7,7 @@ sources:
   - spikes/neighbour-queries, spikes/pathfinding, spikes/fixed-vs-float (2026-12-09)
   - crates.io API for hecs and bevy_ecs, checked 2026-12-09
 updated: 2026-12-09
-status: draft
+status: stable
 ---
 
 # Design note: simulation structure
@@ -74,11 +74,13 @@ The question is how the battle simulation is laid out in code: where it lives, h
 
 ## Recommendation
 
-Option A, at 30 ticks per second, single-threaded. It is the smallest thing that satisfies TC8 and HR1, it puts iteration order in our hands, and the spike figures leave room: the measured kernels add up to a few milliseconds of a 33 ms tick at 5,000 units. The trade-off Mae is choosing between is owning a little storage code (A) against adopting a library's storage and then working around its ordering (B).
+Option A, at 30 ticks per second, single-threaded. It is the smallest thing that satisfies TC8 and HR1, it puts iteration order in our hands, and the spike figures leave room: the measured kernels add up to a few milliseconds of a 33 ms tick at 5,000 units. The trade-off treemom is choosing between is owning a little storage code (A) against adopting a library's storage and then working around its ordering (B).
 
 ## Decision
 
-(empty until Mae decides)
+treemom, 2026-12-09: option A, our own dependency-free library with arrays in ID order, single-threaded, at 30 ticks per second with drawing smoothed between ticks. Randomness as proposed: one generator in the simulation state, seeded per round from a shared seed and included in the digest.
+
+Recorded in [the decision note](../decisions/2026-12-09-design-choices-and-answers.md).
 
 ## Open questions
 

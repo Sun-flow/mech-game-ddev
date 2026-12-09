@@ -8,7 +8,7 @@ Every expectation in [the brief](brief.md) as a numbered, checkable item. A piec
 
 **M1** marks items the first milestone must pass. Items without it apply to planning, or wait.
 
-Mae decided the legacy rows on 2026-12-09 ([decision note](decisions/2026-12-09-legacy-fates.md)). Each row decided as keep or change is an item of its own below, with the source `legacy <ID>`, or is named in the Source column of the item that already covers it (B10.5). The decision note maps every row to its item.
+treemom decided the legacy rows on 2026-12-09 ([decision note](decisions/2026-12-09-legacy-fates.md)). Each row decided as keep or change is an item of its own below, with the source `legacy <ID>`, or is named in the Source column of the item that already covers it (B10.5). The decision note maps every row to its item.
 
 ## P. Process
 
@@ -72,7 +72,7 @@ Mae decided the legacy rows on 2026-12-09 ([decision note](decisions/2026-12-09-
 | HR2 | M1: clients agree "for the same reasons": the final simulation state behind the result is identical, not only the winner. | B4.1; legacy L32 | State hashes at the end of every round match on all clients |
 | HR3 | M1: agreement is confirmable: each client can show, and the logs record, that all clients held the same result, and a mismatch is surfaced, never silently resolved in one client's favour. | B4.1; legacy L31 | Result screen and log show the confirmation; an injected mismatch is reported on every client |
 | HR4 | M1: pathfinding and all physics (movement, collision, targeting queries, projectiles) are designed and measured for 1000s of simultaneous entities; no per-tick step grows with the square of the entity count. | B4.2; legacy L35, L36 | Spike and benchmark results; review of the per-tick algorithms |
-| HR5 | No personal information of the developer, playtesters or users is in the repository or its history: no real names beyond the reviewer's first name as given in the brief, no email addresses, account names, machine names, IP addresses or home paths. | B4.3 | Search the diff before each push; final review search |
+| HR5 | No personal information of the developer, playtesters or users is in the repository or its history: no real names (the reviewer is referred to only as treemom, the handle she chose), no email addresses, account names, machine names, IP addresses or home paths. | B4.3; decision 2026-12-09-reviewer-name.md | Search the diff before each push; final review search |
 | HR6 | Feedback and information gained from playtesters or users is anonymized before it is written anywhere in the repository. | B4.3 | Read any feedback note |
 | HR7 | M1: the game writes no personal information into logs or network messages beyond the display name a player typed, and that name is not written to log files. | derived from B4.3 | Read a log from a two-client match |
 | HR8 | No Mechabellum file, asset or extracted data is committed; reference notes are in our own words and cite the file they came from. | B2.3 | Review `context/` reference notes; search for binary or data files |
@@ -85,27 +85,28 @@ Mae decided the legacy rows on 2026-12-09 ([decision note](decisions/2026-12-09-
 | --- | --- | --- | --- |
 | UN1 | M1: all 13 unit kinds enabled at the baseline exist: Striker, Sentinel, Ranger, Scout, Bruiser, Artillery, Chaff, Sniper, Skirmisher, Dragoon, Berserker, Shield, Interceptor. | B3.2, B7.1; legacy L2 | Data table in the spec; each can be bought and fielded |
 | UN2 | M1: each of the 13 kinds functions in battle: it moves, picks targets, attacks and can be destroyed, and its defining behaviour (as specified) works. | B7.1; legacy L4 | One test per kind written from the spec; play a battle with every kind |
-| UN3 | M1: every other section of the original game that Mae decides joins the first milestone is present and works as specified. | B7.6 | The decision note lists them; each has acceptance criteria |
+| UN3 | M1: every other section of the original game that treemom decides joins the first milestone is present and works as specified. | B7.6 | The decision note lists them; each has acceptance criteria |
 | UN4 | M1: a match moves through the phases of legacy row L1 (lobby, draft/ban when enabled, build, battle, round result, game over) as an explicit state machine; the spec gives each phase its timer and the actions allowed in it. | legacy L1 | State table in the spec; a scripted match walks every transition |
 | UN5 | M1: units are obtained only as packs; the 13 packs of legacy row L3 exist with the baseline's sizes, costs and tiers, held in the data tables. | legacy L3 | Data table in the spec; buy each pack |
-| UN6 | M1: the 31 techs of legacy row L5 exist, stat techs and behavioural techs alike, bought per unit kind in the build phase at the baseline's costs. | legacy L5 | Data table in the spec; one test per tech written from the spec |
+| UN6 | M1: the 31 techs of legacy row L5 exist, stat techs and behavioural techs alike, bought per unit kind in the build phase at the baseline's costs. Chaff cannot buy the armour tech; the Sentinel Barrier tech gives a working barrier of radius 40 with 1,500 HP. | legacy L5; decision 2026-12-09-design-choices-and-answers.md | Data table in the spec; one test per tech written from the spec |
 | UN7 | M1: the economy and scoring of legacy row L6 work as at the baseline (life points, gold per round, packs per round, damage to the round loser, round end and timeout), with the numbers held in the data tables. | legacy L6 | A hand-computed match in the spec; test |
 | UN8 | M1: the build phase of legacy row L7 works as at the baseline: within the timer a player buys, places, moves, rotates and sells packs, with undo, locked packs from earlier rounds, and the overlap and deploy-zone checks. | legacy L7 | Walkthrough; a test of each action and check |
 | UN9 | M1: the battle rules of legacy row L8 are specified and rebuilt in the new simulation: same rules, sized for 1000s of units and kept apart from rendering and I/O. | legacy L8 | Worked examples in the spec; tests written from them |
 | UN10 | M1: draft/ban works as in legacy row L9: a host option; each player bans up to 2 unit kinds before round 1; banned kinds are hidden from the shop for both players. | legacy L9 | Play a match with it on and with it off |
 | UN11 | M1: terrain walls exist as a host option and block movement, line of sight and projectiles; the layouts are data. Destructible cover is not in the first milestone. | legacy L10 | Play each layout; pathfinding and line-of-sight tests |
-| UN12 | M1: a player can play alone against an AI opponent from the main menu, with the builders of legacy row L12. | legacy L12 | Play a full match against it |
+| UN12 | M1: a player can play alone against an AI opponent from the main menu, with both builders of legacy row L12: the random one and the counter-picking one. | legacy L12; decision 2026-12-09-design-choices-and-answers.md | Play a full match against it |
 | UN13 | M1: surrender from the escape menu ends the match for both players, and a rematch can be requested from the game-over screen. | legacy L14 | Do both in a two-client match |
-| UN14 | M1: each player picks a team colour in the lobby, from a colour-blind-friendly palette; units and projectiles are tinted with it. | legacy L15 (Mae's note, 2026-12-09) | Pick each colour; palette check under simulated colour-vision deficiencies |
+| UN14 | M1: each player picks a team colour in the lobby, from a colour-blind-friendly palette; units and projectiles are tinted with it, and each team also carries a pattern, or a marker that fits on the unit, so that teams never differ by colour alone (W4) and each unit kind stays recognisable by shape and size. | legacy L15 (treemom's note, 2026-12-09); decision 2026-12-09-design-choices-and-answers.md | Pick each colour; palette check under simulated colour-vision deficiencies |
 | UN15 | M1: damage dealt, damage soaked and kills are recorded per unit and per pack, per round and in total, and shown to the player. | legacy L16 | Compare the panel with a hand-counted battle |
+| UN16 | M1: packs are selected with a desktop-style drag box, as well as one at a time, with a keyboard equivalent (W1). | decision 2026-12-09-design-choices-and-answers.md | Walkthrough with mouse and with keyboard |
 
 ## UI. Screens and interface
 
-Each screen of the old game that Mae decided to bring over, redesigned. Layout and controls are specified from the wireframes in `design/wireframes/` once Mae decides the screens row of the design index.
+Each screen of the old game that treemom decided to bring over, redesigned. Layout and controls are specified from the wireframes in `design/wireframes/` once treemom decides the screens row of the design index.
 
 | ID | Requirement | Source | How a reviewer checks it |
 | --- | --- | --- | --- |
-| UI1 | M1: the main menu and lobby cover what legacy row L17 covers (play online, play against the AI, settings, name entry, hosting or joining, the host's match settings, colour pick, ready), with a menu flow close to the old game's; the spec includes the flow design. | legacy L17 (Mae's note, 2026-12-09) | Walk the flow diagram in the spec |
+| UI1 | M1: the main menu and lobby cover what legacy row L17 covers (play online, play against the AI, settings, name entry, hosting or joining, the host's match settings, colour pick, ready), with a streamlined, user-friendly menu flow that the spec proposes, starting from the old game's. | legacy L17 (treemom's note, 2026-12-09); decision 2026-12-09-design-choices-and-answers.md | Walk the flow diagram in the spec |
 | UI2 | M1: a draft/ban screen (legacy row L18). | legacy L18 | Walkthrough with draft/ban on |
 | UI3 | M1: a build screen with the content of legacy row L19: shop, gold, timer, army value, both players' life points, placement overlays. | legacy L19 | Walkthrough |
 | UI4 | M1: a tech panel for the selected pack (legacy row L20): its stats, its techs and its combat statistics. | legacy L20 | Walkthrough |
@@ -113,15 +114,17 @@ Each screen of the old game that Mae decided to bring over, redesigned. Layout a
 | UI6 | M1: round result and game over screens (legacy row L22), which also show that all clients agree on the result. | legacy L22 | Finish a round and a match on two clients |
 | UI7 | M1: an escape menu (legacy row L23) with resume, settings and surrender; it blocks other input while open. | legacy L23 | Open it in every phase |
 | UI8 | M1: every unit kind is drawn as its own flat shape (legacy row L27). | legacy L27 | Field all 13 kinds |
+| UI9 | M1: how each unit kind looks is defined in one small table read by the renderer, so a flat shape can later be replaced by a model without changes outside the renderer. | decision 2026-12-09-design-choices-and-answers.md | Change one kind's look in the table only |
 
 ## CA. Camera
 
 | ID | Requirement | Source | How a reviewer checks it |
 | --- | --- | --- | --- |
-| CA1 | M1: the camera pans by mouse and by keyboard, smoothly, at any zoom level and rotation. | B7.2; legacy L25 | Manual walkthrough; camera maths unit tests |
-| CA2 | M1: the camera zooms smoothly between its limits about its focus point: the point on the ground at the centre of the view, which is also the point the camera rotates around, stays fixed while zooming. | B7.2; legacy L25 (Mae's note, 2026-12-09) | Manual walkthrough; unit test of the zoom maths |
+| CA1 | M1: the camera pans by mouse (the point of ground that was grabbed stays under the cursor) and by keyboard, smoothly, at any zoom level and rotation. | B7.2; legacy L25; decision 2026-12-09-design-choices-and-answers.md | Manual walkthrough; camera maths unit tests |
+| CA2 | M1: the camera zooms smoothly between its limits about its focus point: the point on the ground at the centre of the view, which is also the point the camera rotates around, stays fixed while zooming. | B7.2; legacy L25 (treemom's note, 2026-12-09) | Manual walkthrough; unit test of the zoom maths |
 | CA3 | M1: camera motion is independent of the simulation rate and holds the frame budget with the full M1 entity count on screen. | B7.2, B4.2 | Frame-time capture during the benchmark battle |
 | CA4 | M1: camera controls never affect simulation state. | derived from B4.1 | Determinism test with and without camera input |
+| CA5 | M1: the camera is modelled as an orbit about a focus point on the ground: zoom and rotation are about that point, and top-down is its starting angle, so that tilt can be added later as a setting without a redesign. | decision 2026-12-09-design-choices-and-answers.md | Camera maths unit tests; spec section on the camera |
 
 ## NE. Hosting, joining and state sync
 
@@ -132,19 +135,19 @@ Each screen of the old game that Mae decided to bring over, redesigned. Layout a
 | NE3 | M1: both clients stay in sync through a full match under the latency and loss the spec names; state sync needs no action from the player. | B7, B1; legacy L31 | Scripted two-client match under simulated latency and loss; hash log |
 | NE4 | M1: a disconnect has a defined, logged outcome on the remaining client. | derived from B7.3, B7.5; legacy L55 | Kill one client mid-battle and mid-build |
 | NE5 | M1: network messages carry a protocol version; clients with different versions refuse to pair with a clear message. | derived from B7.3; legacy L30 | Test with a bumped version |
-| NE6 | M1: the networking layer supports more than two simultaneous connections in one match, up to 8, proven by an automated test, although only the two-player board ships. | legacy L11 (Mae's note, 2026-12-09) | Automated test with 8 simulated clients |
-| NE7 | M1: players in a match can send each other text chat, as in legacy row L13. | legacy L13 (Mae's note, 2026-12-09) | Send messages both ways in a two-client match |
+| NE6 | M1: the networking layer supports more than two simultaneous connections in one match, up to 8, connected as a star through the host; the lobby, the protocol and an automated test handle 8 players, although only the two-player board ships. | legacy L11 (treemom's note, 2026-12-09); decision 2026-12-09-design-choices-and-answers.md | Automated test with 8 simulated clients |
+| NE7 | M1: players in a match can send each other text chat, as in legacy row L13. Messages go only to the players in that match, are limited to 200 characters and are never written to log files; a player can mute another player. | legacy L13 (treemom's note, 2026-12-09); decision 2026-12-09-design-choices-and-answers.md | Send messages both ways in a two-client match |
 
 ## ST. Settings and display
 
 | ID | Requirement | Source | How a reviewer checks it |
 | --- | --- | --- | --- |
 | ST1 | M1: the settings menu is reachable from the main menu and from inside a match, and shows the same client settings in both places. | B7.4 | Open it from both |
-| ST2 | M1: display modes: at least windowed, borderless fullscreen and exclusive fullscreen (or the set Mae decides), switchable without restarting. | B7.4 | Switch through each on Windows and Linux |
+| ST2 | M1: display modes: at least windowed, borderless fullscreen and exclusive fullscreen (or the set treemom decides), switchable without restarting. | B7.4 | Switch through each on Windows and Linux |
 | ST3 | M1: settings are grouped (for example display, controls, interface, accessibility, audio if any), each with a visible current value and a way back to defaults. | B7.4; legacy L24 | Walk the menu |
 | ST4 | M1: settings persist between runs. | derived from B7.4; legacy L24 | Change, quit, relaunch |
 | ST5 | M1: changing a client setting never changes simulation state or the match outcome. | derived from B4.1 | Determinism test with different settings on each client |
-| ST6 | M1: every control is a named action in one input table, the table is shown in settings, and the player can rebind keys. | legacy L42 (Mae's note, 2026-12-09) | Rebind a key, relaunch, use it |
+| ST6 | M1: every control is a named action in one input table, the table is shown in settings, and the player can rebind keys. | legacy L42 (treemom's note, 2026-12-09) | Rebind a key, relaunch, use it |
 
 ## LG. Logging
 

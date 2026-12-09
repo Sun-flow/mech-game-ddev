@@ -5,7 +5,7 @@ sources:
   - Brief B5.2, B5.6, B7.4, B8; definition of done TC6, ST2, W1, W6, W7, CA4; legacy.md rows L28, L42 and Lesson 17
   - winit source (window.rs on the v0.30.x branch), miniquad source, crates.io API. All checked 2026-12-09
 updated: 2026-12-09
-status: draft
+status: stable
 ---
 
 # Design note: windowing and input
@@ -51,7 +51,7 @@ The window layer decides which display modes are possible; the input layer decid
 
 ### The input map
 
-One table lists every action with its default keys and mouse buttons. The settings screen shows it (W7). Key rebinding is in the first milestone (Mae's decision on L42, 2026-12-09; ST6), and the table is what makes it a small addition: a settings page that edits the table and saves it. Planning-phase actions that today need a mouse (placing and moving packs) get keyboard equivalents through a movable placement cursor; the wireframes show the keys.
+One table lists every action with its default keys and mouse buttons. The settings screen shows it (W7). Key rebinding is in the first milestone (treemom's decision on L42, 2026-12-09; ST6), and the table is what makes it a small addition: a settings page that edits the table and saves it. Planning-phase actions that today need a mouse (placing and moving packs) get keyboard equivalents through a movable placement cursor; the wireframes show the keys.
 
 ## Evidence
 
@@ -61,15 +61,17 @@ All checked 2026-12-09.
 - `winit` 0.30.13, released 2026-03-02, Apache-2.0, about 20.9 million downloads; newest pre-release 0.31.0-beta.5, 2026-12-08: https://crates.io/crates/winit. `egui-winit` 0.38.0 depends on `winit ^0.30.13`: https://crates.io/crates/egui-winit.
 - miniquad: `pub fullscreen: bool` in `Conf`, `set_fullscreen(fullscreen: bool)` in the window module, no borderless or exclusive distinction found. https://github.com/not-fl3/miniquad/blob/master/src/conf.rs and https://github.com/not-fl3/miniquad/blob/master/src/lib.rs
 - `sdl3` 0.23.0, released 2026-11-28, MIT: https://crates.io/crates/sdl3. `gilrs` 0.11.2 (game controllers, if ever wanted): https://crates.io/crates/gilrs.
-- Not tested: actual mode switching on Mae's Windows machine or on a Linux desktop. The final review walks each mode on both (ST2).
+- Not tested: actual mode switching on treemom's Windows machine or on a Linux desktop. The final review walks each mode on both (ST2).
 
 ## Recommendation
 
-Option A. It is by far the most used of the window libraries checked, it has the display modes the brief asks for, and the UI library integrates with it directly. The trade-off Mae is choosing between is handling a few documented platform differences ourselves (A) against a simpler layer that cannot do the display modes (B) or a C dependency (C).
+Option A. It is by far the most used of the window libraries checked, it has the display modes the brief asks for, and the UI library integrates with it directly. The trade-off treemom is choosing between is handling a few documented platform differences ourselves (A) against a simpler layer that cannot do the display modes (B) or a C dependency (C).
 
 ## Decision
 
-(empty until Mae decides)
+treemom, 2026-12-09: option A, winit with our own table of input actions. Key rebinding is in the first milestone. Selection uses a desktop-style drag box (her note on the camera row).
+
+Recorded in [the decision note](../decisions/2026-12-09-design-choices-and-answers.md).
 
 ## Open questions
 
