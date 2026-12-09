@@ -15,7 +15,7 @@ Every stage: tests first, from the spec (CQ2, CQ3, CQ4, CQ5, CQ6); the spec lead
 ## 2. Feature areas
 
 - [ ] Units and combat: the 13 kinds, movement, pathfinding, collision, targeting, projectiles, sized for 1000s of entities (UN1, UN2, HR4)
-- [ ] The other sections of the original game that Mae decided join the milestone (UN3), each legacy row covered by a test before old code is removed (P16)
+- [ ] The other sections of the original game that treemom decided join the milestone (UN3), each legacy row covered by a test before old code is removed (P16)
 - [ ] Networking: hosting, joining, state sync, result confirmation, disconnects, protocol version (NE1, NE2, NE3, NE4, NE5, HR3, LG3, TC4)
 - [ ] Camera (CA1, CA2, CA3, CA4)
 - [ ] Settings and display modes (ST1, ST2, ST3, ST4, ST5)

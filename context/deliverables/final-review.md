@@ -5,11 +5,11 @@ Mirrors how the work will be evaluated: the brief's hard rules (B4), the first-m
 ## A. Repository and process
 
 - [ ] `git fetch origin --prune` then `python3 context/check.py` passes (P2, P4, P8)
-- [ ] History: every change reached `main` by a pull request Mae merged; no shared branch was force-pushed (P1, P15)
+- [ ] History: every change reached `main` by a pull request treemom merged; no shared branch was force-pushed (P1, P15)
 - [ ] `SPECS.md` was committed alone and the build matches it; spec changes preceded build changes (P3, P11)
 - [ ] Search the repository and its new history for personal information and reference-game material (HR5, HR6, HR8)
 - [ ] `cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test` passes; report the test count and what was not run (CQ1, CQ6)
-- [ ] Nothing beyond the first milestone was built (P13); the report to Mae follows B10.9 (P14)
+- [ ] Nothing beyond the first milestone was built (P13); the report to treemom follows B10.9 (P14)
 
 ## B. Hard rules
 
@@ -25,7 +25,7 @@ Mirrors how the work will be evaluated: the brief's hard rules (B4), the first-m
 - [ ] B7.3 hosting and joining: step count, and every failure case (NE1, NE2, NE4, NE5)
 - [ ] B7.4 settings: every group, every display mode, persistence, no effect on the outcome (ST1, ST2, ST3, ST4, ST5)
 - [ ] B7.5 logging: one match traced end to end across both clients' logs; mismatch report; two clients on one machine (LG1, LG2, LG3, LG4)
-- [ ] B7.6 the other sections Mae chose (UN3, P16)
+- [ ] B7.6 the other sections treemom chose (UN3, P16)
 
 ## D. Technical constraints and tools
 

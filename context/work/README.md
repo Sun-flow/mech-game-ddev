@@ -16,5 +16,5 @@ One file per branch in flight. It tells the next session what the branch is for 
     - State: <what is done>
     - Next action: <the one next step>
     - Tried and ruled out: <approaches that failed, and why>
-    - Waiting on Mae: <questions or decisions, or "nothing">
+    - Waiting on treemom: <questions or decisions, or "nothing">
     - Last verified: <command, result, UTC date>

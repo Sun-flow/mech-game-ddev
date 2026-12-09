@@ -9,23 +9,23 @@ The plan, top to bottom. The first unticked box is the next action. Tick a box i
 - [x] `legacy.md`: audit of the repository at the baseline, with Lessons
 - [x] Rule book: `README.md`, `definition-of-done.md`, `open-questions.md`, `decisions/`, `domain.md`, `deliverables/`, `todo.md`, `setup.md`, `work/`, `log/`, `_templates/`, `check.py` and its test
 - [x] Root `AGENTS.md` and `CLAUDE.md`; retire the old `.claude/` files named in B3.4
-- [x] **Gate 1:** open the rule-book pull request; list every open question and legacy row for Mae
-- [ ] Mae merges the Gate 1 pull request
-- [ ] Record Mae's answers in `decisions/`, move questions to Answered, update the definition of done first where a requirement changed
+- [x] **Gate 1:** open the rule-book pull request; list every open question and legacy row for treemom
+- [ ] treemom merges the Gate 1 pull request
+- [ ] Record treemom's answers in `decisions/`, move questions to Answered, update the definition of done first where a requirement changed
 
-## Phase 3: design, with Mae
+## Phase 3: design, with treemom
 
 - [ ] `context/design/README.md`: index with one row per system and feature area
-- [ ] Reference note on Mechabellum (camera, lobby, settings, match flow), from a remote session on Mae's machine and public sources, in our own words
+- [ ] Reference note on Mechabellum (camera, lobby, settings, match flow), from a remote session on treemom's machine and public sources, in our own words
 - [ ] Diff the baseline code's numbers against `balance/` and list mismatches (Q3)
 - [ ] Spikes: collision and neighbour queries at 1000s of units; pathfinding at 1000s of units; fixed-point against float (speed and cross-platform determinism); netcode under latency
 - [ ] Design notes: simulation structure and number representation; pathfinding; physics and collision; netcode model and networking transport; hosting and joining; rendering; windowing and input; UI; camera; settings and display modes; serialization; logging; dev tools and test environment; audio; build and packaging; arena and player layout for up to 8
 - [ ] Wireframes of each core screen in `context/design/wireframes/`
 - [ ] First-milestone column of the index filled in; proposals from `legacy.md` for B7.6
-- [ ] **Gate 2:** open the design pull request; summarize each system and every undecided legacy row for Mae
-- [ ] Discuss with Mae; revise notes; record every choice in `decisions/` and in each note's Decision section
+- [ ] **Gate 2:** open the design pull request; summarize each system and every undecided legacy row for treemom
+- [ ] Discuss with treemom; revise notes; record every choice in `decisions/` and in each note's Decision section
 - [ ] Turn every legacy row decided as keep or change into a definition-of-done item
-- [ ] Mae merges the Gate 2 pull request
+- [ ] treemom merges the Gate 2 pull request
 
 ## Phase 4: SPECS.md
 
@@ -33,7 +33,7 @@ The plan, top to bottom. The first unticked box is the next action. Tick a box i
 - [ ] Cross-check data against `domain.md`; recompute derived numbers by hand
 - [ ] Cold-read test until the question list is empty
 - [ ] Commit `SPECS.md` alone, in its own pull request
-- [ ] **Gate 3:** Mae merges it; `check.py` passes on a fresh fetch
+- [ ] **Gate 3:** treemom merges it; `check.py` passes on a fresh fetch
 - [ ] Follow-up pull request: tick boxes, log entry
 
 ## Phase 4b: visual proposals
@@ -49,11 +49,11 @@ The plan, top to bottom. The first unticked box is the next action. Tick a box i
 ## Phase 6: final review and handoff
 
 - [ ] Run `deliverables/final-review.md` on Windows and Linux; fix and re-run failures
-- [ ] Close out: tick boxes, log entry, report to Mae with pull request links
+- [ ] Close out: tick boxes, log entry, report to treemom with pull request links
 
 ## Later
 
-Beyond the first milestone. Nothing here is started until Mae opens the next milestone.
+Beyond the first milestone. Nothing here is started until treemom opens the next milestone.
 
 - Matches of 3 to 8 players; team modes
 - Chat between players

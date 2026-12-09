@@ -1,16 +1,16 @@
 # Project context
 
-**Mech Game Dev** is the skeleton of a Mechabellum-like auto-battler RTS in Rust: players plan in turns, then armies fight automatically, in online matches of 2 to 8 players (2 in the first milestone) that must end with the same, confirmable result on every client. This repository holds a working 2-player prototype from April 2026, which is being overhauled into a new implementation: first a brief and rule book (this folder), then design decisions made with Mae, then `SPECS.md`, then the build. This folder is the project's memory: a new session knows only what is written here and in git.
+**Mech Game Dev** is the skeleton of a Mechabellum-like auto-battler RTS in Rust: players plan in turns, then armies fight automatically, in online matches of 2 to 8 players (2 in the first milestone) that must end with the same, confirmable result on every client. This repository holds a working 2-player prototype from April 2026, which is being overhauled into a new implementation: first a brief and rule book (this folder), then design decisions made with treemom, then `SPECS.md`, then the build. This folder is the project's memory: a new session knows only what is written here and in git.
 
 ## Start here
 
 Read these in order before doing anything.
 
-1. [brief.md](brief.md): what Mae asked for. The brief is law.
+1. [brief.md](brief.md): what treemom asked for. The brief is law.
 2. [definition-of-done.md](definition-of-done.md): every requirement as a checkable item.
 3. [todo.md](todo.md): the plan; the first unticked box is the next action.
 4. [setup.md](setup.md): the session routine, the rules that are easy to break, which source wins.
-5. [open-questions.md](open-questions.md) and [decisions/](decisions/README.md): what is unclear, and what Mae has decided.
+5. [open-questions.md](open-questions.md) and [decisions/](decisions/README.md): what is unclear, and what treemom has decided.
 6. [legacy.md](legacy.md): what the old repository contains and what it learned. The design index (`design/README.md`) joins this list in Phase 3.
 7. The deliverable checklist in hand: [deliverables/specs.md](deliverables/specs.md) until `SPECS.md` merges.
 
@@ -22,10 +22,10 @@ Then run `python3 context/check.py`.
 | --- | --- |
 | `README.md` | This file: what the project is, the reading list, the index |
 | `brief.md` | Transcription of every brief source, numbered B0 to B10 |
-| `legacy.md` | Audit of the repository at the baseline: rows L1 onward with proposed fates and Mae's decisions, and the Lessons list |
+| `legacy.md` | Audit of the repository at the baseline: rows L1 onward with proposed fates and treemom's decisions, and the Lessons list |
 | `definition-of-done.md` | Numbered, checkable requirements with source and check |
 | `open-questions.md` | Open questions with proposed defaults; answered questions |
-| `decisions/` | One note per decision or batch of answers from Mae |
+| `decisions/` | One note per decision or batch of answers from treemom |
 | `domain.md` | Entities, relationships and data consistency rules |
 | `deliverables/` | One checklist per deliverable (`specs.md`, `mockups.md`, `prototype.md`) and the final review script (`final-review.md`) |
 | `todo.md` | The plan as phases with checkboxes; "Later" at the bottom |

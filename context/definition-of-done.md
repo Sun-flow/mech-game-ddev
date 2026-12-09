@@ -8,26 +8,26 @@ Every expectation in [the brief](brief.md) as a numbered, checkable item. A piec
 
 **M1** marks items the first milestone must pass. Items without it apply to planning, or wait.
 
-Legacy rows that Mae decides as keep or change at Gate 2 are added to the feature groups below at that point (B10.5). Until then the feature groups hold only what the brief itself states.
+Legacy rows that treemom decides as keep or change at Gate 2 are added to the feature groups below at that point (B10.5). Until then the feature groups hold only what the brief itself states.
 
 ## P. Process
 
 | ID | Requirement | Source | How a reviewer checks it |
 | --- | --- | --- | --- |
-| P1 | Nothing is committed to `main` directly. Every change arrives by a pull request that Mae merges; no pull request is merged by its author. | B10.1 rule 2 | `git log --first-parent main`: every commit after the baseline is a merge or squash of a pull request; `check.py` check 7 |
+| P1 | Nothing is committed to `main` directly. Every change arrives by a pull request that treemom merges; no pull request is merged by its author. | B10.1 rule 2 | `git log --first-parent main`: every commit after the baseline is a merge or squash of a pull request; `check.py` check 7 |
 | P2 | No file matching `src/**`, `**/*.rs`, `Cargo.toml`, `Cargo.lock`, `build.rs` is created, changed or deleted, outside `spikes/`, until `SPECS.md` has been committed alone and is on `main`. | B10.1 rule 3 | `python3 context/check.py` check 1 |
 | P3 | `SPECS.md` is committed alone, in its own pull request holding only that commit. | B10.6 | `git show --stat` of the commit lists one file |
 | P4 | Each branch has a work file from its first commit; each merged pull request closes it with a log entry. No work file is on `main`. | B10.4 | `check.py` check 6; `ls context/log` |
 | P5 | Every unclear point is recorded as an open question with a proposed default; none is guessed silently. | B10.1 rule 6 | [open-questions.md](open-questions.md); `check.py` check 5 |
-| P6 | No design choice, and no fate of anything in the repository at the baseline, is settled without Mae's own choice, recorded in `decisions/`. | B10.1 rule 7, B10.5 | Every row of the design index and of `legacy.md` has a decision before `SPECS.md` exists; `check.py` check 8 |
-| P7 | Departures from the brief are approved by Mae and listed at the top of `brief.md`. | B10.1 rule 1 | Read the top of `brief.md` |
+| P6 | No design choice, and no fate of anything in the repository at the baseline, is settled without treemom's own choice, recorded in `decisions/`. | B10.1 rule 7, B10.5 | Every row of the design index and of `legacy.md` has a decision before `SPECS.md` exists; `check.py` check 8 |
+| P7 | Departures from the brief are approved by treemom and listed at the top of `brief.md`. | B10.1 rule 1 | Read the top of `brief.md` |
 | P8 | `python3 context/check.py` passes before every push. | B10.4 | Run it |
 | P9 | Design choices rest on current evidence: versions, maintenance, licences and limits cited with a link and the date checked; any choice that turns on a number is measured with a spike. | B10.5, B5.3 | Each design note has an Evidence section with dated links and, where needed, a quoted spike result |
 | P10 | Nothing outside `spikes/` depends on a spike, and no spike code is copied into the build. | B10.5 | `check.py` check 9; review |
 | P11 | The build follows `SPECS.md`. If the build must differ, `SPECS.md` changes first, in a commit of its own. | B10.7 | Pull request history |
 | P12 | Each build pull request names the spec sections and definition-of-done IDs it covers and how they were verified. | B10.7 | Read the pull request |
 | P13 | The first build stops at the first milestone. Later work stays under "Later" in `todo.md`. | B7, B10.7 | `todo.md`; diff against the milestone list in `SPECS.md` |
-| P14 | Reports to Mae lead with the outcome or the question, name each open question with its default, back each "done" with the command and its result, and say what was not run. | B10.9 | Read the report |
+| P14 | Reports to treemom lead with the outcome or the question, name each open question with its default, back each "done" with the command and its result, and say what was not run. | B10.9 | Read the report |
 | P15 | Shared branches are never force-pushed. | B8 agent rules | Branch history on GitHub |
 | P16 | Each legacy row decided as keep or change is covered by a test written from the spec before the old code that implemented it is removed. | B10.7 | Pull request that removes old code lists the tests |
 
@@ -67,7 +67,7 @@ Legacy rows that Mae decides as keep or change at Gate 2 are added to the featur
 | HR2 | M1: clients agree "for the same reasons": the final simulation state behind the result is identical, not only the winner. | B4.1 | State hashes at the end of every round match on all clients |
 | HR3 | M1: agreement is confirmable: each client can show, and the logs record, that all clients held the same result, and a mismatch is surfaced, never silently resolved in one client's favour. | B4.1 | Result screen and log show the confirmation; an injected mismatch is reported on every client |
 | HR4 | M1: pathfinding and all physics (movement, collision, targeting queries, projectiles) are designed and measured for 1000s of simultaneous entities; no per-tick step grows with the square of the entity count. | B4.2 | Spike and benchmark results; review of the per-tick algorithms |
-| HR5 | No personal information of the developer, playtesters or users is in the repository or its history: no real names beyond the reviewer's first name as given in the brief, no email addresses, account names, machine names, IP addresses or home paths. | B4.3 | Search the diff before each push; final review search |
+| HR5 | No personal information of the developer, playtesters or users is in the repository or its history: no real names (the reviewer is referred to only as treemom, the handle she chose), no email addresses, account names, machine names, IP addresses or home paths. | B4.3; decision 2026-12-09-reviewer-name.md | Search the diff before each push; final review search |
 | HR6 | Feedback and information gained from playtesters or users is anonymized before it is written anywhere in the repository. | B4.3 | Read any feedback note |
 | HR7 | M1: the game writes no personal information into logs or network messages beyond the display name a player typed, and that name is not written to log files. | derived from B4.3 | Read a log from a two-client match |
 | HR8 | No Mechabellum file, asset or extracted data is committed; reference notes are in our own words and cite the file they came from. | B2.3 | Review `context/` reference notes; search for binary or data files |
@@ -78,7 +78,7 @@ Legacy rows that Mae decides as keep or change at Gate 2 are added to the featur
 | --- | --- | --- | --- |
 | UN1 | M1: all 13 unit kinds enabled at the baseline exist: Striker, Sentinel, Ranger, Scout, Bruiser, Artillery, Chaff, Sniper, Skirmisher, Dragoon, Berserker, Shield, Interceptor. | B3.2, B7.1 | Data table in the spec; each can be bought and fielded |
 | UN2 | M1: each of the 13 kinds functions in battle: it moves, picks targets, attacks and can be destroyed, and its defining behaviour (as specified) works. | B7.1 | One test per kind written from the spec; play a battle with every kind |
-| UN3 | M1: every other section of the original game that Mae decides joins the first milestone is present and works as specified. | B7.6 | The decision note lists them; each has acceptance criteria |
+| UN3 | M1: every other section of the original game that treemom decides joins the first milestone is present and works as specified. | B7.6 | The decision note lists them; each has acceptance criteria |
 
 ## CA. Camera
 
@@ -104,7 +104,7 @@ Legacy rows that Mae decides as keep or change at Gate 2 are added to the featur
 | ID | Requirement | Source | How a reviewer checks it |
 | --- | --- | --- | --- |
 | ST1 | M1: the settings menu is reachable from the main menu and from inside a match, and shows the same client settings in both places. | B7.4 | Open it from both |
-| ST2 | M1: display modes: at least windowed, borderless fullscreen and exclusive fullscreen (or the set Mae decides), switchable without restarting. | B7.4 | Switch through each on Windows and Linux |
+| ST2 | M1: display modes: at least windowed, borderless fullscreen and exclusive fullscreen (or the set treemom decides), switchable without restarting. | B7.4 | Switch through each on Windows and Linux |
 | ST3 | M1: settings are grouped (for example display, controls, interface, accessibility, audio if any), each with a visible current value and a way back to defaults. | B7.4 | Walk the menu |
 | ST4 | M1: settings persist between runs. | derived from B7.4 | Change, quit, relaunch |
 | ST5 | M1: changing a client setting never changes simulation state or the match outcome. | derived from B4.1 | Determinism test with different settings on each client |
@@ -147,7 +147,7 @@ Reused from past builds (B8), translated to Rust. They apply to every new or rew
 | CQ1 | `cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test` passes on every new or rewritten file before a task is called done. | B9; B3.4 | Run it; the pull request quotes the result |
 | CQ2 | Tests are written from the spec before the code and seen failing for the expected reason first. | B8 testing (AgentHub-Dashboard and TrackFlow-Company-Overhaul `docs/testing/GUIDELINES.md`) | Commit order; pull request notes the failing run |
 | CQ3 | Expected values in tests come from the spec or a hand calculation, never from running the code. | B8 testing | Review test constants against the spec tables |
-| CQ4 | No existing test is weakened, skipped or deleted to get a green run. A test that looks wrong is reported to Mae. | B8 testing | Diff of test files |
+| CQ4 | No existing test is weakened, skipped or deleted to get a green run. A test that looks wrong is reported to treemom. | B8 testing | Diff of test files |
 | CQ5 | Unit tests use no real clock, network or randomness; any randomness is seeded. | B8 testing | Review; tests pass offline and repeatedly |
 | CQ6 | Each change states its risk tier, and test reports give the exact command, the test count and what was not run. | B8 testing | Read the pull request |
 | CQ7 | Names are descriptive. Each function has one responsibility. Repeated logic has its own function. | B8 code quality (TrackFlow-Company-Overhaul `docs/milestones/milestone-2/guidelines.md`) | Code review |
