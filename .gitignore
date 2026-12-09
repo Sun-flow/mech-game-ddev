@@ -1,2 +1,4 @@
 /target
 __pycache__/
+spikes/**/target*/
+spikes/**/Cargo.lock
