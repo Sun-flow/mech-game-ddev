@@ -4,6 +4,8 @@ Rough layouts of each core screen (brief B10.5, definition of done VZ1): boxes a
 
 Written 2026-12-09 against the recommendations in the [design index](../README.md). If treemom decides differently on hosting ([hosting-and-joining.md](../hosting-and-joining.md)), draft/ban (legacy row L9), techs (L5) or the AI opponent (L12), the affected screens change.
 
+**Changed by treemom's answers of 2026-12-09** ([decision note](../../decisions/2026-12-09-rule-questions.md)): the streamlined menu flow (Q39) replaces the separate Play online screen. The main menu has Host match, Join match and Play against the AI; hosting opens the Lobby at once with the invite shown, and joining is a small panel with one field. The battle screen gains speed buttons (Q38). `SPECS.md` section 10 carries the screens as decided; the files here stay as the record of what was discussed.
+
 ## Screens
 
 | Screen | File | Replaces (legacy row) |

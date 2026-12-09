@@ -1,5 +1,7 @@
 # Wireframe: play online (host or join)
 
+**Replaced on 2026-12-09.** treemom chose the streamlined flow (Q39, [decision note](../../decisions/2026-12-09-rule-questions.md)): there is no separate Play online screen. The Host panel's content moves into the Lobby and the Join panel becomes a small panel opened from the main menu. The states and messages below still apply to those two places.
+
 Drawn for the recommended invite flow ([hosting-and-joining.md](../hosting-and-joining.md), option A). With a short room code instead, the code box shrinks and nothing else changes.
 
 ```

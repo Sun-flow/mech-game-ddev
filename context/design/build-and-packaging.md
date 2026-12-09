@@ -104,7 +104,7 @@ Recorded in [the decision note](../decisions/2026-12-09-design-choices-and-answe
 
 ## Open questions
 
-- Q8 (platforms), Q14 (licences), Q15 (CI), all answered. Q28 (signing Windows builds) is open.
+- Q8 (platforms), Q14 (licences), Q15 (CI), all answered. Q28 (signing Windows builds) is answered: unsigned in the first milestone, decided again before builds go to playtesters beyond treemom's own machines.
 
 ## Related
 
