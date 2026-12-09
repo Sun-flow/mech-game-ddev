@@ -17,6 +17,7 @@ mod net;
 mod pack;
 mod projectile;
 mod rendering;
+mod rng;
 mod round_result;
 mod settings;
 mod shop;

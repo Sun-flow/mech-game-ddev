@@ -9,6 +9,7 @@ use crate::match_progress::MatchProgress;
 use crate::net;
 use crate::projectile::Projectile;
 use crate::rendering::SplashEffect;
+use crate::rng::BattleRng;
 use crate::sync;
 
 pub const FIXED_DT: f32 = 1.0 / 60.0;
@@ -124,6 +125,10 @@ pub struct BattleState {
     /// update() call in the multiplayer branch. Used for per-render-frame
     /// diagnostics (dt logging) to correlate render cadence vs sim stepping.
     pub render_frames: u32,
+    /// Battle-local PRNG used by combat (currently: evasion rolls). Replaces
+    /// the process-global `macroquad::rand` so the stream is isolated from
+    /// non-combat callers. Reseeded by `reset(seed)` at battle start.
+    pub rng: BattleRng,
 }
 
 impl BattleState {
@@ -140,10 +145,14 @@ impl BattleState {
             projectiles: Vec::new(),
             splash_effects: Vec::new(),
             render_frames: 0,
+            rng: BattleRng::seed_from_u64(0),
         }
     }
 
-    pub fn reset(&mut self) {
+    /// Clear all per-battle state and reseed the combat PRNG. Call at every
+    /// battle-start boundary with the round number (or any other agreed
+    /// per-battle value identical on both clients).
+    pub fn reset(&mut self, seed: u64) {
         self.accumulator = 0.0;
         self.timer = 0.0;
         self.frame = 0;
@@ -155,6 +164,7 @@ impl BattleState {
         self.projectiles.clear();
         self.splash_effects.clear();
         self.render_frames = 0;
+        self.rng = BattleRng::seed_from_u64(seed);
     }
 }
 
@@ -207,6 +217,7 @@ pub fn update(ctx: &mut GameContext, battle: &mut BattleState, _ms: &crate::inpu
                 ctx.nav_grid.as_ref(),
                 &mut ctx.progress.players,
                 &mut battle.splash_effects,
+                &mut battle.rng,
                 FIXED_DT,
                 ARENA_W,
                 ARENA_H,
@@ -317,6 +328,7 @@ pub fn update(ctx: &mut GameContext, battle: &mut BattleState, _ms: &crate::inpu
                 if debounce_ok {
                     let (units_data, projectiles_data, obstacles_data) =
                         sync::serialize_state(&ctx.units, &battle.projectiles, &ctx.obstacles);
+                    let rng_state = battle.rng.state();
                     info!(
                         "[SYNC] Host pushing state correction at frame {} ({} + {} + {} bytes)",
                         battle.frame,
@@ -329,6 +341,7 @@ pub fn update(ctx: &mut GameContext, battle: &mut BattleState, _ms: &crate::inpu
                         units_data,
                         projectiles_data,
                         obstacles_data,
+                        rng_state,
                     });
                     battle.last_state_send_frame = Some(battle.frame);
                 }
@@ -352,6 +365,8 @@ pub fn update(ctx: &mut GameContext, battle: &mut BattleState, _ms: &crate::inpu
                         ctx.nav_grid.as_ref(),
                         &mut ctx.progress.players,
                         &mut battle.splash_effects,
+                        &mut battle.rng,
+                        sync_data.rng_state,
                         &sync_data.units_data,
                         &sync_data.projectiles_data,
                         &sync_data.obstacles_data,
@@ -384,6 +399,7 @@ pub fn update(ctx: &mut GameContext, battle: &mut BattleState, _ms: &crate::inpu
             ctx.nav_grid.as_ref(),
             &mut ctx.progress.players,
             &mut battle.splash_effects,
+            &mut battle.rng,
             dt,
             ARENA_W,
             ARENA_H,

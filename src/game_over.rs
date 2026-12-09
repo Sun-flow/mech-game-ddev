@@ -49,7 +49,9 @@ pub fn update(
         ctx.obstacles.clear();
         ctx.nav_grid = None;
         ctx.chat = chat::ChatState::new();
-        battle.reset();
+        // Game restart — next battle will reseed via waiting_phase or
+        // build_phase based on the new round number, so any value works here.
+        battle.reset(0);
         if let Some(ref mut n) = ctx.net { n.clear_battle_sync_state(); }
         ctx.phase = if ctx.game_settings.draft_ban_enabled {
             GamePhase::DraftBan { bans: Vec::new(), confirmed: false, peer_bans: None }

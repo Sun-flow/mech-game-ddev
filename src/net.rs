@@ -43,11 +43,14 @@ pub enum NetMessage {
     StateHash { frame: u32, hash: u64 },
     /// Host proactively sends full authoritative state to guest on mismatch
     /// (no request needed — host detects via guest's incoming hash).
+    /// `rng_state` is the host's combat-PRNG state at `frame` — the guest
+    /// restores it before replay so evasion rolls during catch-up match.
     StateSync {
         frame: u32,
         units_data: Vec<u8>,
         projectiles_data: Vec<u8>,
         obstacles_data: Vec<u8>,
+        rng_state: [u64; 4],
     },
 }
 
@@ -72,6 +75,9 @@ pub struct StateSyncData {
     pub units_data: Vec<u8>,
     pub projectiles_data: Vec<u8>,
     pub obstacles_data: Vec<u8>,
+    /// Host's combat-PRNG state at `frame`. Restored by the guest before
+    /// rollback+replay so evasion rolls during catch-up reproduce host's.
+    pub rng_state: [u64; 4],
 }
 
 pub struct NetState {
@@ -213,9 +219,9 @@ impl NetState {
                         NetMessage::StateHash { frame, hash } => {
                             self.received_state_hashes.push((frame, hash));
                         }
-                        NetMessage::StateSync { frame, units_data, projectiles_data, obstacles_data } => {
+                        NetMessage::StateSync { frame, units_data, projectiles_data, obstacles_data, rng_state } => {
                             self.received_state_sync = Some(StateSyncData {
-                                frame, units_data, projectiles_data, obstacles_data,
+                                frame, units_data, projectiles_data, obstacles_data, rng_state,
                             });
                         }
                     },
