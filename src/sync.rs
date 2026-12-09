@@ -222,6 +222,17 @@ pub fn compute_state_hash(
         u.has_charged.hash(&mut hasher);
         u.expendable_stacks.hash(&mut hasher);
         u.expendable_timer.to_bits().hash(&mut hasher);
+        // Cached pathfinding state. Without this, two clients can have
+        // identical positions but stale-vs-fresh waypoints, then diverge
+        // on the next movement frame. SyncUnit already carries `path`/
+        // `path_age` so corrections restore them — hashing here makes
+        // detection happen at the frame the cache drifts, not later.
+        u.path.len().hash(&mut hasher);
+        for waypoint in &u.path {
+            waypoint.x.to_bits().hash(&mut hasher);
+            waypoint.y.to_bits().hash(&mut hasher);
+        }
+        u.path_age.to_bits().hash(&mut hasher);
     }
 
     // Sort projectiles by a deterministic key for hashing. Projectiles don't
@@ -302,6 +313,8 @@ pub fn apply_and_fast_forward(
     nav_grid: Option<&crate::terrain::NavGrid>,
     players: &mut [crate::match_progress::PlayerState],
     splash_effects: &mut Vec<crate::rendering::SplashEffect>,
+    rng: &mut crate::rng::BattleRng,
+    rng_state: [u64; 4],
     units_data: &[u8],
     projectiles_data: &[u8],
     obstacles_data: &[u8],
@@ -393,6 +406,13 @@ pub fn apply_and_fast_forward(
     // ---- Clear visual-only splash effects (they don't affect gameplay state) ----
     splash_effects.clear();
 
+    // ---- Restore combat PRNG to host's snapshot-frame state ----
+    // Without this, the guest's local rng (which advanced through the
+    // diverged simulation) would replay catch-up frames using the wrong
+    // stream, so any evasion roll during replay would mismatch the host's
+    // recorded frames and re-introduce drift.
+    *rng = crate::rng::BattleRng::from_state(rng_state);
+
     // ---- Rollback + fast-forward ----
     *current_frame = snapshot_frame;
     let mut frames_replayed = 0u32;
@@ -404,6 +424,7 @@ pub fn apply_and_fast_forward(
             nav_grid,
             players,
             splash_effects,
+            rng,
             dt,
             arena_w,
             arena_h,

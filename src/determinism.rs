@@ -19,6 +19,7 @@ use crate::match_progress::PlayerState;
 use crate::pack::{all_packs, spawn_pack_units};
 use crate::projectile::Projectile;
 use crate::rendering::SplashEffect;
+use crate::rng::BattleRng;
 use crate::sync::compute_state_hash;
 use crate::tech::TechId;
 use crate::terrain::{NavGrid, Obstacle};
@@ -97,7 +98,7 @@ impl BattleState {
 // Frame runner
 // ============================================================================
 
-fn run_one_frame(state: &mut BattleState, nav_grid: &NavGrid) {
+fn run_one_frame(state: &mut BattleState, nav_grid: &NavGrid, rng: &mut BattleRng) {
     update_targeting(&mut state.units, &state.obstacles, &state.players);
     update_movement(
         &mut state.units,
@@ -122,6 +123,7 @@ fn run_one_frame(state: &mut BattleState, nav_grid: &NavGrid) {
         &mut state.obstacles,
         &mut state.splash_effects,
         &state.players,
+        rng,
     );
     // Death animation timer decrement (matches battle_phase.rs)
     for u in state.units.iter_mut() {
@@ -250,18 +252,18 @@ fn find_divergence(
     }
 
     // Run A fully with seeded RNG, capturing snapshots
-    macroquad::rand::srand(SEED);
+    let mut rng_a = BattleRng::seed_from_u64(SEED);
     let mut a_snapshots = Vec::with_capacity(max_frames);
     for _ in 0..max_frames {
-        run_one_frame(&mut a, nav_grid);
+        run_one_frame(&mut a, nav_grid, &mut rng_a);
         a_snapshots.push(a.clone());
     }
 
     // Re-seed and run B identically, comparing against A's snapshots
-    macroquad::rand::srand(SEED);
+    let mut rng_b = BattleRng::seed_from_u64(SEED);
     #[allow(clippy::needless_range_loop)]
     for frame in 0..max_frames {
-        run_one_frame(&mut b, nav_grid);
+        run_one_frame(&mut b, nav_grid, &mut rng_b);
         let diffs = diff_states(&a_snapshots[frame], &b);
         if !diffs.is_empty() {
             return Some((frame + 1, diffs));
@@ -388,11 +390,11 @@ fn entrench_lone_unit_accumulates() {
     state.place_pack(UnitKind::Skirmisher, vec2(200.0, 480.0), 1);
 
     let nav_grid = fresh_nav_grid(&state.obstacles);
-    macroquad::rand::srand(SEED);
+    let mut rng = BattleRng::seed_from_u64(SEED);
 
     // Run for 2 seconds (120 frames)
     for _ in 0..120 {
-        run_one_frame(&mut state, &nav_grid);
+        run_one_frame(&mut state, &nav_grid, &mut rng);
     }
 
     // Every unit in the pack should have stationary_timer ~= 2.0 seconds
@@ -420,11 +422,11 @@ fn entrench_packed_units_accumulate() {
     state.place_pack(UnitKind::Skirmisher, vec2(400.0, 480.0), 1);
 
     let nav_grid = fresh_nav_grid(&state.obstacles);
-    macroquad::rand::srand(SEED);
+    let mut rng = BattleRng::seed_from_u64(SEED);
 
     // Run for 3 seconds
     for _ in 0..180 {
-        run_one_frame(&mut state, &nav_grid);
+        run_one_frame(&mut state, &nav_grid, &mut rng);
     }
 
     let max_timer = state
@@ -453,11 +455,11 @@ fn entrench_stacked_during_combat() {
     state.place_pack(UnitKind::Chaff, vec2(700.0, 480.0), 2);
 
     let nav_grid = fresh_nav_grid(&state.obstacles);
-    macroquad::rand::srand(SEED);
+    let mut rng = BattleRng::seed_from_u64(SEED);
 
     // Run for 2 seconds
     for _ in 0..120 {
-        run_one_frame(&mut state, &nav_grid);
+        run_one_frame(&mut state, &nav_grid, &mut rng);
     }
 
     let max_timer = state
@@ -517,12 +519,17 @@ struct PendingHash {
 struct PendingStateSync {
     snapshot_frame: u32,
     state: BattleState,
+    /// Host's combat-PRNG state at the moment the snapshot was taken.
+    /// Mirrors the `rng_state` field on the prod `NetMessage::StateSync`.
+    rng_state: [u64; 4],
     arrives_at: u32,
 }
 
 struct MultiplayerSim {
     host: BattleState,
     guest: BattleState,
+    host_rng: BattleRng,
+    guest_rng: BattleRng,
     host_frame: u32,
     guest_frame: u32,
     latency: u32,
@@ -552,6 +559,11 @@ impl MultiplayerSim {
         Self {
             host,
             guest,
+            // Both sides seed identically. Rollback+replay restores
+            // guest_rng from the snapshot (see `step` below), so evasion
+            // rolls during catch-up match the host's recorded outcomes.
+            host_rng: BattleRng::seed_from_u64(SEED),
+            guest_rng: BattleRng::seed_from_u64(SEED),
             host_frame: 0,
             guest_frame: 0,
             latency,
@@ -570,8 +582,8 @@ impl MultiplayerSim {
     /// sync messages that have arrived this frame.
     fn step(&mut self, nav_grid: &NavGrid) {
         // 1. Both sides simulate one frame
-        run_one_frame(&mut self.host, nav_grid);
-        run_one_frame(&mut self.guest, nav_grid);
+        run_one_frame(&mut self.host, nav_grid, &mut self.host_rng);
+        run_one_frame(&mut self.guest, nav_grid, &mut self.guest_rng);
         self.host_frame += 1;
         self.guest_frame += 1;
         self.events.push(SyncEvent::FrameAdvanced { frame: self.host_frame });
@@ -663,6 +675,7 @@ impl MultiplayerSim {
                 self.h_to_g_snapshots.push_back(PendingStateSync {
                     snapshot_frame: now,
                     state: self.host.clone(),
+                    rng_state: self.host_rng.state(),
                     arrives_at: now + self.latency,
                 });
                 self.events.push(SyncEvent::StateSent { snapshot_frame: now });
@@ -681,14 +694,18 @@ impl MultiplayerSim {
             let snapshot_frame = ps.snapshot_frame;
             let target_frame = self.guest_frame;
 
-            // Rollback
+            // Rollback state, frame counter, and RNG together. Restoring the
+            // RNG is what makes evasion rolls during catch-up reproduce the
+            // host's recorded outcomes — without it the replay would drift
+            // on the first evasion roll and immediately re-desync.
             self.guest = ps.state;
             self.guest_frame = snapshot_frame;
+            self.guest_rng = BattleRng::from_state(ps.rng_state);
 
-            // Replay forward to catch up to target_frame
+            // Replay forward to catch up to target_frame.
             let mut frames_replayed = 0u32;
             while self.guest_frame < target_frame {
-                run_one_frame(&mut self.guest, nav_grid);
+                run_one_frame(&mut self.guest, nav_grid, &mut self.guest_rng);
                 self.guest_frame += 1;
                 frames_replayed += 1;
             }
@@ -767,7 +784,6 @@ fn mp_no_drift_stays_synced() {
     initial.place_pack(UnitKind::Ranger, vec2(1350.0, 480.0), 2);
 
     let nav_grid = fresh_nav_grid(&initial.obstacles);
-    macroquad::rand::srand(SEED);
 
     let mut sim = MultiplayerSim::new(initial, 4);
     for _ in 0..300 {
@@ -802,7 +818,6 @@ fn mp_injected_drift_is_detected() {
     initial.place_pack(UnitKind::Dragoon, vec2(1200.0, 480.0), 2);
 
     let nav_grid = fresh_nav_grid(&initial.obstacles);
-    macroquad::rand::srand(SEED);
 
     let mut sim = MultiplayerSim::new(initial, 4);
     for _ in 0..20 {
@@ -838,7 +853,6 @@ fn mp_sync_mechanism_recovery() {
     initial.place_pack(UnitKind::Chaff, vec2(1200.0, 480.0), 2);
 
     let nav_grid = fresh_nav_grid(&initial.obstacles);
-    macroquad::rand::srand(SEED);
 
     let mut sim = MultiplayerSim::new(initial, 4);
     for _ in 0..30 {
@@ -879,7 +893,6 @@ fn mp_high_latency_stress() {
     initial.place_pack(UnitKind::Bruiser, vec2(1250.0, 480.0), 2);
 
     let nav_grid = fresh_nav_grid(&initial.obstacles);
-    macroquad::rand::srand(SEED);
 
     let mut sim = MultiplayerSim::new(initial, 20);
     for _ in 0..30 {
@@ -938,7 +951,6 @@ fn mp_complex_battle_early_drift() {
     // Drift at frame 20, before major combat kicks in.
     let initial = build_complex_battle();
     let nav_grid = fresh_nav_grid(&initial.obstacles);
-    macroquad::rand::srand(SEED);
 
     let mut sim = MultiplayerSim::new(initial, 4);
     // Verify initial setup has 18 units total
@@ -971,7 +983,6 @@ fn mp_complex_battle_midcombat_drift() {
     // Then inject drift and verify recovery still works under active combat state.
     let initial = build_complex_battle();
     let nav_grid = fresh_nav_grid(&initial.obstacles);
-    macroquad::rand::srand(SEED);
 
     let mut sim = MultiplayerSim::new(initial, 4);
     // Run long enough for units to close distance and engage.
@@ -1020,7 +1031,6 @@ fn mp_complex_battle_critical_unit_drift() {
     initial.add_tech(2, UnitKind::Berserker, TechId::BerserkerLifesteal);
 
     let nav_grid = fresh_nav_grid(&initial.obstacles);
-    macroquad::rand::srand(SEED);
 
     let mut sim = MultiplayerSim::new(initial, 4);
     // Wait for combat to engage
@@ -1057,7 +1067,6 @@ fn mp_multiple_drifts_recover() {
     initial.place_pack(UnitKind::Skirmisher, vec2(1250.0, 480.0), 2);
 
     let nav_grid = fresh_nav_grid(&initial.obstacles);
-    macroquad::rand::srand(SEED);
 
     let mut sim = MultiplayerSim::new(initial, 4);
     for _ in 0..20 { sim.step(&nav_grid); }
@@ -1082,4 +1091,116 @@ fn mp_multiple_drifts_recover() {
     }
     assert!(applies >= 3, "Expected at least 3 state corrections for 3 drift injections, got {}", applies);
     assert!(sim.states_match(), "Must converge after multiple drifts");
+}
+
+#[test]
+fn mp_evasion_recovery_restores_rng() {
+    // Regression test for the Phase 2 RNG-restore-on-rollback fix.
+    //
+    // Scout with ScoutEvasion has evasion_chance 0.25, so each projectile
+    // impact triggers a `BattleRng::gen_f32` call. After a state correction:
+    //   - WITHOUT rng restore: guest_rng has advanced through the buggy
+    //     simulation and is at a different point than host's was at
+    //     snapshot_frame. Replay produces different evasion outcomes,
+    //     guest diverges from host.
+    //   - WITH rng restore (apply_and_fast_forward): guest_rng is reset
+    //     to host's snapshot-frame state, replay reproduces evasion rolls,
+    //     final state matches.
+    //
+    // The drift kills the guest's Scout, which on guest stops all evasion
+    // rolls — so by the time the host's correction arrives, guest_rng is
+    // measurably behind host_rng. The post-correction replay then exercises
+    // evasion rolls again, and the test asserts states converge.
+    let mut initial = BattleState::new();
+    // Scouts (with ScoutEvasion + HardenedFrame so they survive long enough
+    // to take many evasion rolls) on player 1; a single Striker pack on
+    // player 2. The goal is to keep Scouts alive across the snapshot
+    // window so post-rollback replay frames actually fire evasion rolls.
+    initial.place_pack(UnitKind::Scout, vec2(700.0, 380.0), 1);
+    initial.place_pack(UnitKind::Scout, vec2(700.0, 580.0), 1);
+    initial.add_tech(1, UnitKind::Scout, TechId::ScoutEvasion);
+    initial.add_tech(1, UnitKind::Scout, TechId::HardenedFrame);
+    initial.place_pack(UnitKind::Striker, vec2(950.0, 480.0), 2);
+
+    let nav_grid = fresh_nav_grid(&initial.obstacles);
+
+    let mut sim = MultiplayerSim::new(initial, 4);
+    let initial_rng_state = BattleRng::seed_from_u64(SEED).state();
+
+    // Run 60 frames (1 sim second). With the buffed Scouts and a single
+    // Striker pack, several evasion rolls fire by f=60 but Scouts remain
+    // alive both at drift time AND across the snapshot+replay window.
+    for _ in 0..60 { sim.step(&nav_grid); }
+
+    let scouts_alive_pre_drift = sim.host.units
+        .iter()
+        .filter(|u| u.kind == UnitKind::Scout && u.alive)
+        .count();
+    println!(
+        "[mp_evasion_recovery] before drift: scouts_alive={} host_rng_advanced={}",
+        scouts_alive_pre_drift,
+        sim.host_rng.state() != initial_rng_state
+    );
+
+    // Sanity: at least one evasion roll has happened (rngs advanced past
+    // the seeded initial state). If this fails, the test scenario isn't
+    // actually exercising evasion and the regression coverage is moot.
+    assert_ne!(
+        sim.host_rng.state(),
+        initial_rng_state,
+        "test scenario didn't trigger evasion rolls — projectiles likely \
+         haven't hit Scouts yet. Increase frame count or move units closer."
+    );
+    assert!(
+        scouts_alive_pre_drift > 0,
+        "all scouts died before drift was injected — test can't exercise \
+         post-correction evasion if guest has no live scouts to evade with."
+    );
+
+    // Kill all of the guest's Scouts. From this point on, guest gets zero
+    // evasion rolls (no live Scout to be hit), while host keeps rolling.
+    // This guarantees the rngs would diverge without the Phase 2 restore.
+    sim.inject_drift_on_guest("kill all scouts on guest", |s| {
+        for u in s.units.iter_mut() {
+            if u.kind == UnitKind::Scout {
+                u.hp = 0.0;
+                u.alive = false;
+            }
+        }
+    });
+
+    // Long enough for host to detect, push state, and for guest to apply
+    // the rollback+replay. Then more frames so post-correction evasion
+    // rolls fire and any drift would surface.
+    for _ in 0..200 { sim.step(&nav_grid); }
+
+    let applies = sim.event_count(|e| matches!(e, SyncEvent::StateApplied { .. }));
+    let diverges = sim.event_count(|e| matches!(e, SyncEvent::StatesDiverged { .. }));
+    let converges = sim.event_count(|e| matches!(e, SyncEvent::StatesConverged { .. }));
+
+    println!(
+        "[mp_evasion_recovery] applies={} diverges={} converges={} final_match={} \
+         host_rng={:?} guest_rng={:?}",
+        applies, diverges, converges, sim.states_match(),
+        sim.host_rng.state(), sim.guest_rng.state(),
+    );
+
+    if !sim.states_match() {
+        sim.print_events(120);
+    }
+    assert!(applies >= 1, "expected at least one state correction");
+    assert!(
+        sim.states_match(),
+        "post-correction state must converge — if this fails, the rng was \
+         likely not restored on rollback (regression on Phase 2 fix)"
+    );
+    // Strict check: rngs must be in identical state, otherwise any future
+    // evasion roll would diverge. State equality alone can be coincidental
+    // (e.g. all evading units already dead) — rng equality is the proof
+    // that rollback+replay correctly resynchronized the random stream.
+    assert_eq!(
+        sim.host_rng.state(), sim.guest_rng.state(),
+        "host and guest combat RNGs diverged after rollback+replay — \
+         the snapshot's rng_state was not restored"
+    );
 }
