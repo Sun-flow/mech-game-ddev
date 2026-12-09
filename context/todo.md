@@ -9,11 +9,11 @@ The plan, top to bottom. The first unticked box is the next action. Tick a box i
 - [x] `legacy.md`: audit of the repository at the baseline, with Lessons
 - [x] Rule book: `README.md`, `definition-of-done.md`, `open-questions.md`, `decisions/`, `domain.md`, `deliverables/`, `todo.md`, `setup.md`, `work/`, `log/`, `_templates/`, `check.py` and its test
 - [x] Root `AGENTS.md` and `CLAUDE.md`; retire the old `.claude/` files named in B3.4
-- [x] **Gate 1:** open the rule-book pull request; list every open question and legacy row for Mae
-- [ ] Mae merges the Gate 1 pull request
-- [ ] Record Mae's answers in `decisions/`, move questions to Answered, update the definition of done first where a requirement changed
+- [x] **Gate 1:** open the rule-book pull request; list every open question and legacy row for treemom
+- [ ] treemom merges the Gate 1 pull request
+- [ ] Record treemom's answers in `decisions/`, move questions to Answered, update the definition of done first where a requirement changed
 
-## Phase 3: design, with Mae
+## Phase 3: design, with treemom
 
 - [x] `context/design/README.md`: index with one row per system and feature area
 - [x] Reference note on Mechabellum (camera, lobby, settings, match flow), from a remote session on Mae's machine and public sources, in our own words (match flow and logging found; camera, lobby and settings are not visible in the files or public sources: Q25)
@@ -33,7 +33,7 @@ The plan, top to bottom. The first unticked box is the next action. Tick a box i
 - [ ] Cross-check data against `domain.md`; recompute derived numbers by hand
 - [ ] Cold-read test until the question list is empty
 - [ ] Commit `SPECS.md` alone, in its own pull request
-- [ ] **Gate 3:** Mae merges it; `check.py` passes on a fresh fetch
+- [ ] **Gate 3:** treemom merges it; `check.py` passes on a fresh fetch
 - [ ] Follow-up pull request: tick boxes, log entry
 
 ## Phase 4b: visual proposals
@@ -49,11 +49,11 @@ The plan, top to bottom. The first unticked box is the next action. Tick a box i
 ## Phase 6: final review and handoff
 
 - [ ] Run `deliverables/final-review.md` on Windows and Linux; fix and re-run failures
-- [ ] Close out: tick boxes, log entry, report to Mae with pull request links
+- [ ] Close out: tick boxes, log entry, report to treemom with pull request links
 
 ## Later
 
-Beyond the first milestone. Nothing here is started until Mae opens the next milestone.
+Beyond the first milestone. Nothing here is started until treemom opens the next milestone.
 
 - Matches of 3 to 8 players; team modes
 - Destructible cover; the smart counter-picking AI

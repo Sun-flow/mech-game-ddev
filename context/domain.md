@@ -50,4 +50,4 @@ Any data, example or fixture must satisfy all of these.
 17. **For the same inputs, every client's simulation state and result are identical** at every tick. Anything that is not part of the inputs or the simulation state (camera, settings, frame rate, wall-clock time) must not change it.
 18. **No example uses a real person's name or details.** Use "Player 1", "Player 2" or obviously invented names.
 
-Rules 5, 6, 8 and 12 to 14 state the baseline values; if Mae changes a number, the rule's form stays and the number follows the data table.
+Rules 5, 6, 8 and 12 to 14 state the baseline values; if treemom changes a number, the rule's form stays and the number follows the data table.

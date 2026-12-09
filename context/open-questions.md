@@ -1,8 +1,8 @@
 # Open questions
 
-Every gap, ambiguity, unstated format and conflict between sources, each with a proposed default that stays within [the brief](brief.md). Work continues on the default until Mae answers (B10.1 rule 6). A default never settles a design choice or the fate of anything in [legacy.md](legacy.md): those go through the design gate (B10.1 rule 7).
+Every gap, ambiguity, unstated format and conflict between sources, each with a proposed default that stays within [the brief](brief.md). Work continues on the default until treemom answers (B10.1 rule 6). A default never settles a design choice or the fate of anything in [legacy.md](legacy.md): those go through the design gate (B10.1 rule 7).
 
-When Mae answers: record the answer in `decisions/`, move the row to Answered with a link to the note, and change the definition of done first if a requirement changed.
+When treemom answers: record the answer in `decisions/`, move the row to Answered with a link to the note, and change the definition of done first if a requirement changed.
 
 ## Open
 
@@ -20,7 +20,7 @@ When Mae answers: record the answer in `decisions/`, move the row to Answered wi
 | Q11 | Player identity: are there accounts or only a typed name? | A display name typed by the player and saved locally. No accounts, no login, no telemetry, nothing sent anywhere except to the other players in the match. | HR7, NE1 |
 | Q12 | What may log files contain (B4.3 and B7.5 pull against each other)? | Logs stay on the player's machine. They identify players by per-match player ID only: no display names, IP addresses, OS user names or home paths. A player who shares a log shares no personal information. | HR7, LG1, LG2 |
 | Q13 | Reading the Mechabellum install (B2.3): which files may I open, and how? | Through folder access to that one folder, read-only. I list the folder, read only what bears on a design question (camera, settings, lobby flow, unit data layout), and write notes in my own words citing file names. Nothing is copied into the repository, and I do not decompile code. | HR8, reference notes |
-| Q14 | Licences: the repository has no LICENSE. May dependencies carry any licence? | Only permissive licences (MIT, Apache-2.0, Zlib, BSD, ISC, and MPL-2.0 for unmodified crates); no GPL-family code. No LICENSE file is added until Mae chooses one. | P9, S10 |
+| Q14 | Licences: the repository has no LICENSE. May dependencies carry any licence? | Only permissive licences (MIT, Apache-2.0, Zlib, BSD, ISC, and MPL-2.0 for unmodified crates); no GPL-family code. No LICENSE file is added until treemom chooses one. | P9, S10 |
 | Q15 | The repository has no CI. Should one be added to run `check.py` (and later the test command) on every pull request? | Not in this pull request (the brief asks for it only "if the repository has CI"). I propose adding a GitHub Actions workflow with the first build pull request, running `check.py` and the test command on Windows and Linux. | P8, CQ1, TC6 |
 | Q16 | Accessibility beyond the brief's list: is screen-reader support expected? | Not in M1. The carried-over rules are keyboard use, contrast, not-by-colour-alone, reduced motion, and the automated and manual checks. | W group |
 | Q17 | B6.2 mockups: what format and size? | One PNG per core screen at 1920 x 1080 under `design/`, with its SVG source beside it. | VZ2 |

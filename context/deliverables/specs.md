@@ -6,8 +6,8 @@ The checklist for brief B6.1. Tick a box in the commit that finishes it. IDs ref
 
 - [ ] Every system in B5.2 has a design note or a "fixed by the brief" row in the design index (TC2), with dated evidence (P9) and spikes where a number decides (TC3, P10, CQ11)
 - [ ] A wireframe exists for each core screen (VZ1)
-- [ ] Every open question is answered or its default accepted by Mae (P5)
-- [ ] Every row of the design index and of `legacy.md` has Mae's decision, recorded in `decisions/` (P6); every keep or change row is a definition-of-done item
+- [ ] Every open question is answered or its default accepted by treemom (P5)
+- [ ] Every row of the design index and of `legacy.md` has treemom's decision, recorded in `decisions/` (P6); every keep or change row is a definition-of-done item
 - [ ] Any departure from the brief is approved and listed at the top of `brief.md` (P7)
 - [ ] The Gate 2 pull request is merged
 
@@ -35,5 +35,5 @@ The checklist for brief B6.1. Tick a box in the commit that finishes it. IDs ref
 - [ ] Every spec and criterion is marked first milestone or later (S4); the out-of-scope list has every legacy row decided as drop (S5)
 - [ ] Data cross-checked against `domain.md`, every derived number recomputed by hand (S7)
 - [ ] Cold-read test: a fresh agent given only `SPECS.md` lists no questions (S8); result recorded in the log entry
-- [ ] `SPECS.md` committed alone, in its own pull request holding only that commit (P3); Mae asked not to squash it with anything else
-- [ ] Gate 3: Mae merges it; `python3 context/check.py` passes on a fresh fetch
+- [ ] `SPECS.md` committed alone, in its own pull request holding only that commit (P3); treemom asked not to squash it with anything else
+- [ ] Gate 3: treemom merges it; `python3 context/check.py` passes on a fresh fetch

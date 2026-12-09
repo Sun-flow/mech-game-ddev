@@ -4,7 +4,7 @@ The checklist for brief B6.2: a static mockup image of each core screen proposed
 
 The list of core screens is fixed by section 10 of `SPECS.md`. Expected, from the legacy audit: main menu, host and join, draft/ban, build (with shop and tech panel), battle, round result, game over, settings, escape menu.
 
-- [ ] One mockup image per screen section of the spec, in the format Mae chooses (Q17), committed under `design/` (VZ2)
+- [ ] One mockup image per screen section of the spec, in the format treemom chooses (Q17), committed under `design/` (VZ2)
 - [ ] Each mockup's palette passes the contrast rule, and nothing in it is shown by colour alone (VZ3)
 - [ ] Each mockup names the spec section it illustrates
 - [ ] During the build, each divergence from a mockup is recorded and adopted through a spec change or rejected in writing (VZ4)

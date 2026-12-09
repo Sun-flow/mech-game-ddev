@@ -4,7 +4,7 @@ An inventory of the repository at the baseline commit `9c2f526` (main, 2026-12-0
 
 **Basis** says how each row was established: `read` means from reading the code or document; `run` means I also ran it (only `cargo test`, `cargo fmt --check` and `cargo clippy` were run, in a cloud container with no display). The game itself was not launched, so no row's on-screen behaviour was observed directly.
 
-**Fates:** **keep** = bring it into the new game as it behaves today (rebuilt from the spec); **change** = bring it in, but redesigned; **drop** = leave it out (it goes on the out-of-scope list in `SPECS.md`). "M1" marks rows I propose for the first milestone under B7 item 6; that is a separate choice from the fate, and is also Mae's.
+**Fates:** **keep** = bring it into the new game as it behaves today (rebuilt from the spec); **change** = bring it in, but redesigned; **drop** = leave it out (it goes on the out-of-scope list in `SPECS.md`). "M1" marks rows I propose for the first milestone under B7 item 6; that is a separate choice from the fate, and is also treemom's.
 
 Numbers quoted here are from the code, which differs in places from the old `.claude/GUIDELINES.md` (for example it lists 12 unit kinds and 15 techs; the code has 13 and 31).
 
@@ -92,9 +92,9 @@ Numbers quoted here are from the code, which differs in places from the old `.cl
 | L58 | Settings and player name are not saved | Every launch starts from defaults. | read | **drop** the behaviour: fixed by L24 | **drop** |
 | L59 | Player-facing text mixes rule numbers and code | For example draft/ban count, timers and limits are constants spread across files. | read | **drop** the approach: every number comes from one data source (B8) | **drop** |
 
-## Found only in Mae's local clone
+## Found only in treemom's local clone
 
-Read through approved folder access on 2026-12-09 (brief B0.1). The three commits are published as PR 2 at Mae's request (B0.2); the untracked files are not in the repository.
+Read through approved folder access on 2026-12-09 (brief B0.1). The three commits are published as PR 2 at treemom's request (B0.2); the untracked files are not in the repository.
 
 | ID | What it is and where | How it behaves today | Basis | Proposed fate, with reason | Decision |
 | --- | --- | --- | --- | --- | --- |
@@ -105,7 +105,7 @@ Read through approved folder access on 2026-12-09 (brief B0.1). The three commit
 
 ## Lessons
 
-What the old work learned the hard way. Each should survive into the design notes and `SPECS.md` unless Mae decides otherwise.
+What the old work learned the hard way. Each should survive into the design notes and `SPECS.md` unless treemom decides otherwise.
 
 1. **Game code never computes "who is the other player".** Player IDs are canonical; perspective words (local/peer, host/guest, mine/theirs) stay out of game logic. The only places that need "which player am I" are the default camera angle, the win/lose headline and HUD ordering. Source: `.claude/GUIDELINES.md` "Architecture Principles"; `docs/superpowers/specs/2026-04-08-canonical-playerid-camera-rotation-design.md`.
 2. **Each network message carries its sender's player ID.** No `1 - local` derivation. Source: `.claude/GUIDELINES.md`; `.claude/CHANGELOG.md` 2026-04-08.
@@ -133,7 +133,7 @@ What the old work learned the hard way. Each should survive into the design note
 23. **The random generator is simulation state.** It must be owned by the battle, seeded at battle start, snapshotted with any state transfer and restored before any replay; a global generator shared with UI and AI code cannot be made deterministic. Source: unpushed commits of 2026-04-29 (PR 2), `src/rng.rs`.
 24. **Hash derived and cached state too, not only positions.** Two clients with equal positions but different cached paths diverge a frame later; hashing the cache finds the drift on the frame it happens. Source: unpushed commit "hash unit path and path_age" (PR 2).
 25. **A regression test must fail before the fix.** The evasion-recovery test was confirmed to fail without the generator restore and pass with it. Source: commit message of "snapshot and restore PRNG state" (PR 2).
-26. **Dependency debug logging floods the game's own log.** In the local session logs most lines came from the WebRTC stack, not the game, and such lines can carry network details. Game events need their own channel and third-party output its own level. Source: Mae's local `outputs/` logs (not committed).
+26. **Dependency debug logging floods the game's own log.** In the local session logs most lines came from the WebRTC stack, not the game, and such lines can carry network details. Game events need their own channel and third-party output its own level. Source: treemom's local `outputs/` logs (not committed).
 
 ### Old backlog and roadmap, for the record
 
