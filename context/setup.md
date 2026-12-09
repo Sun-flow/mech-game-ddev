@@ -86,11 +86,11 @@ Reference games and the old code are evidence for design notes, never rules.
 
 Filled in when the build starts (B10.7): the marked region each feature area owns, and what counts as shared code.
 
-The build plan is in `SPECS.md` section 15 (S12): work packages, what each needs, what runs in parallel, and an effort tier per package. The spec names the tiers; this is what each tier means in practice, and it is updated here when models change. The Standard and Light rows are treemom's choice of 2026-12-09 ([decision note](decisions/2026-12-09-effort-tier-models.md)); the Deep row and the move-up rule below the table are proposals she has not yet confirmed:
+The build plan is in `SPECS.md` section 15 (S12): work packages, what each needs, what runs in parallel, and an effort tier per package. The spec names the tiers; this is what each tier means in practice, and it is updated here when models change. The table is treemom's choice of 2026-12-09 ([decision note](decisions/2026-12-09-effort-tier-models.md)); the move-up rule below it is a proposal she has not yet confirmed:
 
 | Tier | Agent | Review |
 | --- | --- | --- |
-| Deep | the strongest model available to the session, at high effort | a second agent reads the diff against the package's spec sections |
+| Deep | Fable at high or medium effort, chosen per package by the agent that starts it, by how subtle the package's topic is | a second agent reads the diff against the package's spec sections |
 | Standard | Opus at high effort | the package's own tests |
 | Light | Sonnet | the package's own tests |
 
