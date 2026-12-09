@@ -4,12 +4,12 @@ The checklist for brief B6.1. Tick a box in the commit that finishes it. IDs ref
 
 ## Before writing (design gate)
 
-- [ ] Every system in B5.2 has a design note or a "fixed by the brief" row in the design index (TC2), with dated evidence (P9) and spikes where a number decides (TC3, P10, CQ11)
-- [ ] A wireframe exists for each core screen (VZ1)
-- [ ] Every open question is answered or its default accepted by treemom (P5)
-- [ ] Every row of the design index and of `legacy.md` has treemom's decision, recorded in `decisions/` (P6); every keep or change row is a definition-of-done item
-- [ ] Any departure from the brief is approved and listed at the top of `brief.md` (P7)
-- [ ] The Gate 2 pull request is merged
+- [x] Every system in B5.2 has a design note or a "fixed by the brief" row in the design index (TC2), with dated evidence (P9) and spikes where a number decides (TC3, P10, CQ11)
+- [x] A wireframe exists for each core screen (VZ1)
+- [ ] Every open question is answered or its default accepted by treemom (P5): Q1 to Q27 are answered; Q28, raised on 2026-12-09, is open
+- [x] Every row of the design index and of `legacy.md` has treemom's decision, recorded in `decisions/` (P6); every keep or change row is a definition-of-done item
+- [x] Any departure from the brief is approved and listed at the top of `brief.md` (P7)
+- [x] The Gate 2 pull request is merged
 
 ## Required outline (S1)
 
