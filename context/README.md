@@ -26,6 +26,7 @@ Then run `python3 context/check.py`.
 | `definition-of-done.md` | Numbered, checkable requirements with source and check |
 | `open-questions.md` | Open questions with proposed defaults; answered questions |
 | `decisions/` | One note per decision or batch of answers from Mae |
+| `reference-mechabellum.md` | Reference note on Mechabellum: what its install folder and public sources show, in our own words |
 | `domain.md` | Entities, relationships and data consistency rules |
 | `deliverables/` | One checklist per deliverable (`specs.md`, `mockups.md`, `prototype.md`) and the final review script (`final-review.md`) |
 | `todo.md` | The plan as phases with checkboxes; "Later" at the bottom |
