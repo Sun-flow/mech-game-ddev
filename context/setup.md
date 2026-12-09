@@ -38,7 +38,7 @@ How to work in this repository. One set of rules is in force: this folder. The o
 3. **`SPECS.md` is committed alone,** in a pull request holding only that commit.
 4. **A default is not a decision.** Design choices and the fate of every legacy row need treemom's own choice, recorded in `decisions/`.
 5. **Never change the brief** except to add a dated context message from treemom (B0) or an approved departure.
-6. **Nothing private in a public repository:** no email addresses, surnames, account names, machine names, IP addresses or home paths; feedback is anonymized before it is written down (B4.3). The reviewer is named by first name only, as in the brief.
+6. **Nothing private in a public repository:** no email addresses, surnames, account names, machine names, IP addresses or home paths; feedback is anonymized before it is written down (B4.3). The reviewer is named only by the handle treemom (Q19).
 7. **Nothing from the reference game is committed:** no files, assets or extracted data; notes are in our own words and cite the file (B2.3).
 8. **Nothing outside `spikes/` and `context/` may mention or depend on a path inside `spikes/`.** Nothing is copied from a spike into the build.
 9. **Verify with the test command before saying done.** A written file is not a compiled file. (Carried from the old `.claude/CLAUDE.md`, B3.4.)
@@ -95,4 +95,6 @@ Filled in when the build starts (B10.7): the marked region each feature area own
 - 2026-12-09: treemom's local clone of this repository can hold work that GitHub does not (it had three unpushed commits and untracked logs and mockups). Ask before assuming GitHub is complete. Its untracked `outputs/` logs include third-party network debug lines and must never be committed.
 - 2026-12-09: GitHub declines a push whose commits carry a private author address. Commits made for treemom use the GitHub no-reply identity; never work around the block any other way.
 - 2026-12-09: treemom's answer to Q13 allows decompiling the reference game's code to understand how it works. It has not been used. Before using it, check the game's licence terms and tell treemom what they say; whatever is learned goes into notes in our own words, and nothing from it is copied or committed (HR8).
+- 2026-12-09: treemom merged the Gate 1 and Gate 2 pull requests together, with merge commits, in the same minute as a push to the second branch; that last commit was left out and needed its own pull request. After any merge, compare `origin/main` with the branch head before assuming everything landed, and never leave a temporary file on a branch that is ready to merge.
+- 2026-12-09: A workflow file added on a branch runs on GitHub's runners when its trigger names that branch, and a running job's log cannot be read through the API. It was used once to host the connection spike and removed. CI proper arrives with the first build pull request (Q15).
 - 2026-12-09: Ideas ruled out for good: none yet.

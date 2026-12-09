@@ -43,7 +43,7 @@ Any data, example or fixture must satisfy all of these.
 10. **Melee means projectile speed 0.** A kind with a minimum range has minimum range < attack range.
 11. **HP is between 0 and max HP.** A unit with 0 HP is not alive. A dead unit never acts.
 12. **Gold never goes negative.** Gold at the start of round n = unspent gold + 200 x n.
-13. **LP starts at 3,000 and only falls.** A player with LP at or below 0 is out; the match ends when one team remains.
+13. **LP starts at 3,000 and only falls.** A player with LP at or below 0 is out; the match ends when one team remains. When every remaining team reaches 0 in the same round, the match is a draw: no winner is recorded (Q35).
 14. **Round damage:** the losing side loses LP equal to the summed unit value (rule 6) of the winner's surviving units.
 15. **Every placed pack lies wholly inside its owner's deploy zone** and overlaps no other pack of that player.
 16. **A banned kind is absent from every player's purchases** in that match.

@@ -10,7 +10,7 @@ The plan, top to bottom. The first unticked box is the next action. Tick a box i
 - [x] Rule book: `README.md`, `definition-of-done.md`, `open-questions.md`, `decisions/`, `domain.md`, `deliverables/`, `todo.md`, `setup.md`, `work/`, `log/`, `_templates/`, `check.py` and its test
 - [x] Root `AGENTS.md` and `CLAUDE.md`; retire the old `.claude/` files named in B3.4
 - [x] **Gate 1:** open the rule-book pull request; list every open question and legacy row for treemom
-- [ ] treemom merges the Gate 1 pull request
+- [x] treemom merges the Gate 1 pull request
 - [x] Record treemom's answers in `decisions/`, move questions to Answered, update the definition of done first where a requirement changed
 
 ## Phase 3: design, with treemom
@@ -25,7 +25,7 @@ The plan, top to bottom. The first unticked box is the next action. Tick a box i
 - [x] **Gate 2:** open the design pull request; summarize each system and every undecided legacy row for treemom
 - [x] Discuss with treemom; revise notes; record every choice in `decisions/` and in each note's Decision section
 - [x] Turn every legacy row decided as keep or change into a definition-of-done item
-- [ ] treemom merges the Gate 2 pull request
+- [x] treemom merges the Gate 2 pull request
 
 ## Phase 4: SPECS.md
 

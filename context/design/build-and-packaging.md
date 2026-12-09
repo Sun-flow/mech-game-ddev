@@ -90,6 +90,7 @@ All checked 2026-12-09.
 - `cargo-deny` 0.22.3, 2026-12-03 (a tool that can check dependency licences against a list, which is how Q14 would be enforced): https://crates.io/crates/cargo-deny.
 - The old crate is a single binary on edition 2021 with six direct dependencies (`Cargo.toml` at the baseline); the old async runtime exists only to poll the socket (L40).
 - Not tested: a packaged build on a second Linux distribution, and static linking of the C runtime on Windows.
+- Unsigned programs and Smart App Control (found 2026-12-09 with the [transport-connect spike](../../spikes/transport-connect/README.md)): a second Windows 11 laptop refused to start the unsigned spike program, offering only "OK" and a link to the store. Microsoft's FAQ: "If the app has a valid signature, Smart App Control will let it run"; "There is currently no way to bypass Smart App Control protection for individual apps". https://support.microsoft.com/windows/smart-app-control-faq-285ea03d-fa88-4d56-882e-6698afdb7003. So an unsigned zip (option A) will not start on such a PC. Whether and when to sign is Q28. Not checked: what signing costs and which services an individual developer can use.
 
 ## Recommendation
 
@@ -103,7 +104,7 @@ Recorded in [the decision note](../decisions/2026-12-09-design-choices-and-answe
 
 ## Open questions
 
-- Q8 (platforms), Q14 (licences), Q15 (CI).
+- Q8 (platforms), Q14 (licences), Q15 (CI), all answered. Q28 (signing Windows builds) is answered: unsigned in the first milestone, decided again before builds go to playtesters beyond treemom's own machines.
 
 ## Related
 

@@ -25,7 +25,7 @@ Mirrors how the work will be evaluated: the brief's hard rules (B4), the first-m
 - [ ] B7.3 hosting and joining: step count, and every failure case (NE1, NE2, NE4, NE5)
 - [ ] B7.4 settings: every group, every display mode, persistence, no effect on the outcome (ST1, ST2, ST3, ST4, ST5)
 - [ ] B7.5 logging: one match traced end to end across both clients' logs; mismatch report; two clients on one machine (LG1, LG2, LG3, LG4)
-- [ ] B7.6 the other sections treemom chose (UN3, P16)
+- [ ] B7.6 the other sections treemom chose (UN3, P16), with the rulings of 2026-12-09 on battle rules, rule-breaking plans and battle speed (UN17-UN19)
 
 ## D. Technical constraints and tools
 
