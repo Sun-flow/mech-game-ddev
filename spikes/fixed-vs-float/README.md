@@ -2,7 +2,7 @@
 
 - **Question:** for the simulation's arithmetic, what do 32-bit floats and Q16.16 fixed-point cost, and does each give bit-identical results across builds and machines?
 - **Date:** 2026-12-09
-- **Machine:** Linux cloud container, 4 virtual cores of an Intel Xeon at 2.30 GHz, 15 GB RAM, rustc 1.97.0, `cargo run --release`. Second machine: a Windows 11 laptop, Intel Core Ultra 9 285H (16 cores), rustc 1.94.1 with the MSVC toolchain, run through a Remote Control session on 2026-12-09.
+- **Machine:** Linux cloud container, 4 virtual cores of an Intel Xeon at 2.30 GHz, 15 GB RAM, rustc 1.97.0, `cargo run --release`. Second machine: a Windows 11 laptop (16-core x86-64 processor; model not recorded here, to keep machine details out of the repository), rustc 1.94.1 with the MSVC toolchain, run through a Remote Control session on 2026-12-09.
 - **Run:** `cargo run --release` in this folder; also `cargo run` (debug) and `RUSTFLAGS="-C target-cpu=native" cargo run --release --target-dir target-native`. No dependencies.
 
 ## Method

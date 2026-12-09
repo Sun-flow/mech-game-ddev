@@ -62,7 +62,7 @@ Bandwidth per client during battle, bytes per second of payload:
 
 ### Second machine
 
-The same program on a Windows 11 laptop, Intel Core Ultra 9 285H (16 cores), rustc 1.94.1 with the MSVC toolchain, run through a Remote Control session on 2026-12-09 gave the same picture, somewhat faster. The model printed identical figures there, as expected.
+The same program on a Windows 11 laptop (16-core x86-64 processor; model not recorded here, to keep machine details out of the repository), rustc 1.94.1 with the MSVC toolchain, run through a Remote Control session on 2026-12-09 gave the same picture, somewhat faster. The model printed identical figures there, as expected.
 
 ## Limits
 

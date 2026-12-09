@@ -36,7 +36,7 @@ Targets were identical in every case; the largest push difference was 0.000008.
 
 ### Second machine
 
-The same program on a Windows 11 laptop, Intel Core Ultra 9 285H (16 cores), rustc 1.94.1 with the MSVC toolchain, run through a Remote Control session on 2026-12-09 gave the same picture, somewhat faster. At 5,000 units: all pairs 33.1 ms, grid 3.9 ms (separation 0.82 ms, exact nearest enemy 3.18 ms).
+The same program on a Windows 11 laptop (16-core x86-64 processor; model not recorded here, to keep machine details out of the repository), rustc 1.94.1 with the MSVC toolchain, run through a Remote Control session on 2026-12-09 gave the same picture, somewhat faster. At 5,000 units: all pairs 33.1 ms, grid 3.9 ms (separation 0.82 ms, exact nearest enemy 3.18 ms).
 
 ## Limits
 

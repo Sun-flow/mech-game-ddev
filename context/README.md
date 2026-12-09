@@ -11,8 +11,9 @@ Read these in order before doing anything.
 3. [todo.md](todo.md): the plan; the first unticked box is the next action.
 4. [setup.md](setup.md): the session routine, the rules that are easy to break, which source wins.
 5. [open-questions.md](open-questions.md) and [decisions/](decisions/README.md): what is unclear, and what Mae has decided.
-6. [legacy.md](legacy.md): what the old repository contains and what it learned. The design index (`design/README.md`) joins this list in Phase 3.
-7. The deliverable checklist in hand: [deliverables/specs.md](deliverables/specs.md) until `SPECS.md` merges.
+6. [legacy.md](legacy.md): what the old repository contains and what it learned.
+7. [design/README.md](design/README.md): the design index, one row per system with the options, recommendation and Mae's decision. A recommendation is not a decision.
+8. The deliverable checklist in hand: [deliverables/specs.md](deliverables/specs.md) until `SPECS.md` merges.
 
 Then run `python3 context/check.py`.
 
@@ -27,6 +28,7 @@ Then run `python3 context/check.py`.
 | `open-questions.md` | Open questions with proposed defaults; answered questions |
 | `decisions/` | One note per decision or batch of answers from Mae |
 | `reference-mechabellum.md` | Reference note on Mechabellum: what its install folder and public sources show, in our own words |
+| `design/` | The design index (`design/README.md`), one design note per system, the balance parity note, and `design/wireframes/` with a text wireframe per core screen |
 | `domain.md` | Entities, relationships and data consistency rules |
 | `deliverables/` | One checklist per deliverable (`specs.md`, `mockups.md`, `prototype.md`) and the final review script (`final-review.md`) |
 | `todo.md` | The plan as phases with checkboxes; "Later" at the bottom |

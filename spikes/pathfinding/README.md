@@ -35,7 +35,7 @@ Two arena sizes on a 10-unit grid: 168 x 96 cells (the old arena, 16,128 cells) 
 
 ### Second machine
 
-The same program on a Windows 11 laptop, Intel Core Ultra 9 285H (16 cores), rustc 1.94.1 with the MSVC toolchain, run through a Remote Control session on 2026-12-09 gave the same picture, somewhat faster. At 5,000 units in the old arena: A* 15.3 ms per tick, one flood 1.43 ms, fields 0.29 ms per tick for 2 teams; larger arena: A* 72.0 ms, one flood 5.66 ms, fields 4.52 ms per tick for 8 teams.
+The same program on a Windows 11 laptop (16-core x86-64 processor; model not recorded here, to keep machine details out of the repository), rustc 1.94.1 with the MSVC toolchain, run through a Remote Control session on 2026-12-09 gave the same picture, somewhat faster. At 5,000 units in the old arena: A* 15.3 ms per tick, one flood 1.43 ms, fields 0.29 ms per tick for 2 teams; larger arena: A* 72.0 ms, one flood 5.66 ms, fields 4.52 ms per tick for 8 teams.
 
 ## Limits
 

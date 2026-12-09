@@ -1,0 +1,83 @@
+# Design index
+
+One row per system or feature area of the game (brief B10.5). Each row names the question to settle, the note that lays out the options and evidence, my recommendation, what the first milestone (M1) needs from it, and Mae's decision. **A recommendation is only a proposal.** Nothing here is settled until Mae fills in the decision, in her own words, and it is recorded in `../decisions/` and in the note's Decision section (B10.1 rule 7). `SPECS.md` is written only from decided rows.
+
+All notes are dated 2026-12-09 and written against the proposed defaults in [open-questions.md](../open-questions.md), because the Gate 1 questions were still open. Where an answer from Mae changes a default, the note is revised first.
+
+## How to read a note
+
+Each note has: Summary, What it must do (definition-of-done IDs and legacy rows), Constraints, Options (how it works, costs, risks, what it rules out), Evidence (links with the date checked, spike results quoted, and what was not measured), Recommendation (with the trade-off being chosen), and an empty Decision.
+
+## Systems
+
+| ID | System | Question to settle | Note | Recommendation | M1 needs | Mae's decision |
+| --- | --- | --- | --- | --- | --- | --- |
+| D1 | Simulation structure | How is the battle simulation laid out, stored and stepped? | [simulation-structure.md](simulation-structure.md) | A dependency-free library crate, arrays in ID order, 30 ticks per second with interpolated drawing, single-threaded | All of it | |
+| D2 | Number representation | Floats or fixed-point inside the simulation? | [number-representation.md](number-representation.md) | 32-bit fixed-point (16.16), our own small type; floats only for drawing | All of it | |
+| D3 | Pathfinding | How do 1000s of units find their way? | [pathfinding.md](pathfinding.md) | One whole-number distance field per team, refreshed a few times a second | Two teams, today's arena, walls if terrain is kept | |
+| D4 | Physics, collision and targeting | How are separation, hits, splash and target search done without all-pairs loops? | [physics-and-collision.md](physics-and-collision.md) | Our own uniform grid with circle and box tests; bounded, staggered target search backed by the distance field | All of it | |
+| D5 | Netcode model, match flow and outcome confirmation | How do clients stay aligned and prove it? | [netcode-model.md](netcode-model.md) | Exchange planning inputs (commit, then reveal), simulate locally, compare digests; a mismatch is shown and voids the round, never silently repaired | All of it, for 2 players; no reconnect | |
+| D6 | Networking transport and topology | What carries the messages, and who runs any server? | [networking-transport.md](networking-transport.md) | A small transport interface; iroh as the first implementation, relay address in settings; star through the host for more than 2 | Two players; in-memory transport for tests | |
+| D7 | Hosting and joining | What does the player do to get into a match? | [hosting-and-joining.md](hosting-and-joining.md) | Host copies an invite code, joiner pastes it, both land in a lobby; written failure messages | All of it | |
+| D8 | Rendering | What draws the game? | [rendering.md](rendering.md) | wgpu 30 with our own small instanced shape renderer | Shapes per unit kind, team markers, effects, interpolation | |
+| D9 | Windowing and input | What opens the window and reads input? | [windowing-and-input.md](windowing-and-input.md) | winit 0.30 with our own table of named input actions | All of it; rebinding later | |
+| D10 | UI library and accessibility approach | What builds the menus, and how are the accessibility rules met? | [ui.md](ui.md) | egui 0.38, themed, with its test harness for the automated check | Every screen in the wireframes; no screen reader | |
+| D11 | Camera | How does the camera move and feel? | [camera.md](camera.md) | Target-and-follow camera: zoom about the cursor, one-to-one drag, short tunable easing | All of it | |
+| D12 | Settings and display modes | Which display modes and settings, stored how? | [settings-and-display.md](settings-and-display.md) | Windowed, borderless and exclusive (where the platform has it) with a revert prompt; grouped settings in a TOML file | All groups except Audio | |
+| D13 | Serialization and state digest | How are messages, match files and digests encoded? | [serialization.md](serialization.md) | postcard in a versioned envelope; explicit field-by-field BLAKE3 digest | All of it | |
+| D14 | Logging | What is logged, in what format, with what identifiers? | [logging.md](logging.md) | Typed game events as JSON lines plus `tracing` for diagnostics; players identified by per-match ID only | All of it | |
+| D15 | Dev tools and test environment | Which tools prove determinism and performance? | [dev-tools-and-testing.md](dev-tools-and-testing.md) | Headless harness, golden digests, in-process two-client test, budget benchmark, debug overlay | All of it | |
+| D16 | Audio | Is there sound, and with what? | [audio.md](audio.md) | None in M1; keep an event hook; `kira` when audio is scheduled | Nothing | |
+| D17 | Build and packaging | How is the code split, built and handed to players? | [build-and-packaging.md](build-and-packaging.md) | A workspace with `sim` as its own library, a pinned toolchain, zipped release builds | Workspace, pinned toolchain, a zip per platform | |
+| D18 | Arena and player layout to 8 | What does "up to 8 players" look like on the field? | [arena-and-player-layout.md](arena-and-player-layout.md) | Layout as data; the duel is the only row in M1; "two sides" proposed as the first larger mode | The duel layout, read from data | |
+
+## Feature areas without a note of their own
+
+These rows have no separate design note, either because the brief fixes the answer or because the choice is a legacy fate that Mae decides in [legacy.md](../legacy.md).
+
+| ID | Area | Question to settle | Where it is covered | Recommendation | M1 needs | Mae's decision |
+| --- | --- | --- | --- | --- | --- | --- |
+| D19 | Language | Which language? | Brief B5.1 | Rust | Rust | fixed by brief B5.1 |
+| D20 | Platforms | Which operating systems? | Brief B5.6; open question Q8 for versions | Windows 10 and 11, Linux x86-64 on X11 and Wayland (Q8 default) | Both platforms | fixed by brief B5.6; versions wait on Q8 |
+| D21 | Test command and code rules | What gates a change? | Brief B8, B9; definition of done CQ1 to CQ15 | As the brief states | As the brief states | fixed by brief B8 and B9 |
+| D22 | Units, packs, techs, economy and match rules | Which of the old game's content carries over, with which numbers? | Legacy rows L2 to L7, L9, L14, L16; Q1, Q2, Q3, Q24; [balance-parity.md](balance-parity.md) | Carry all 13 kinds and the rows marked M1 in the legacy audit, with the code's numbers; rule on the two tech differences the parity note found | The 13 kinds (brief B3.2) plus whatever Mae picks under B7.6 | |
+| D23 | Terrain | Do walls and cover exist? | Legacy row L10; [pathfinding.md](pathfinding.md) | Walls in M1 (they are what pathfinding is for); destructible cover later | Walls, if Mae agrees | |
+| D24 | AI opponent | Is there an offline opponent? | Legacy row L12; [dev-tools-and-testing.md](dev-tools-and-testing.md) | A minimal one that issues planning actions like a player, mainly as a test tool; the counter-picking one later | Minimal opponent, if Mae agrees | |
+| D25 | Randomness | Where do random numbers come from? | Legacy rows L38, L51, L60 and Lesson 23; [simulation-structure.md](simulation-structure.md) | A generator owned by the simulation state, seeded per round from a shared seed, included in the digest | All of it | |
+| D26 | Visual style and team identity | How do units and teams look? | Legacy rows L15, L27; [rendering.md](rendering.md), [ui.md](ui.md) | Flat shapes, one per unit kind; teams differ by colour and by a marker or pattern | All of it | |
+| D27 | Screens and flow | What is on each screen and where does each control lead? | [wireframes/](wireframes/README.md); legacy rows L17 to L24 | The ten screens in the wireframes | All ten | |
+| D28 | Chat | Can players send text? | Legacy row L13 | Not in M1; needs a moderation and privacy decision first | Nothing | |
+
+## How the choices depend on each other
+
+- **Fixed-point (D2) rules out a float physics engine (D4)** and makes canonical digest bytes simple (D13).
+- **The netcode (D5) depends completely on a deterministic simulation (D1, D2)** and needs only reliable ordered messages, which is why the transport (D6) can be chosen for convenience rather than speed.
+- **Rendering, windowing and UI (D8, D9, D10) are one set.** egui 0.38 needs winit 0.30 and wgpu 30. Choosing macroquad for any one of them changes all three, and puts the display modes (D12) and the automated accessibility check out of reach as written.
+- **The invite's form (D7) follows the transport (D6):** a long pasted code with iroh, a short typed one with a relay of our own.
+- **Team count and arena size (D18) set the cost of pathfinding (D3).**
+- **Dev tools (D15) assume the simulation is a library (D1, D17) and the transport is behind an interface (D6).**
+
+## What the spikes and checks found
+
+| Finding | Source |
+| --- | --- |
+| All-pairs separation and targeting: 45.7 ms per tick at 5,000 units. Grid: 5.0 ms, of which separation is 0.94 ms | [neighbour-queries](../../spikes/neighbour-queries/README.md) |
+| A* per unit: 21.5 ms per tick at 5,000 units. Distance fields: 0.33 ms per tick for two teams | [pathfinding](../../spikes/pathfinding/README.md) |
+| Float add, subtract, multiply, divide and square root matched bit for bit between Linux and Windows; sine, cosine, logarithm and power did not. Fixed-point matched everywhere at 0.23 ms per tick | [fixed-vs-float](../../spikes/fixed-vs-float/README.md) |
+| With inputs exchanged before the battle, latency and loss cause no stall; all digests arrive within 846 ms at worst (8 players, 300 ms round trip, 2% loss) | [netcode-latency](../../spikes/netcode-latency/README.md) |
+| Unit and pack numbers in the code match the balance document; five tech differences | [balance-parity.md](balance-parity.md) |
+
+Not measured anywhere yet: rendering speed (the cloud machine has no graphics device), connecting two real home networks, and a whole simulation tick rather than separate kernels. Each note says so under Evidence.
+
+## First milestone, in one place
+
+Needed: D1 to D15, D17, D18 (duel only), D25 to D27, the 13 unit kinds, and whichever of D22 to D24 Mae picks under brief B7.6. Waiting: audio (D16), chat (D28), matches of more than two players, reconnect, key rebinding, screen-reader support, destructible cover, the counter-picking AI.
+
+One proposal beyond the legacy audit's M1 marks (B10.5 "if `legacy.md` holds something that should join the first milestone and is not named there, propose it"): none. The rows already marked M1 there are the ones these notes assume.
+
+## Other files here
+
+| File | What it holds |
+| --- | --- |
+| [balance-parity.md](balance-parity.md) | Reference: the code's numbers compared with `balance/` (Q3) |
+| [wireframes/](wireframes/README.md) | A text wireframe of each core screen and the flow between them |
