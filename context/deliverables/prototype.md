@@ -1,0 +1,33 @@
+# Deliverable 3: the overhauled prototype (first milestone)
+
+The checklist for brief B6.3 and B7. It starts only after `SPECS.md` is on `main`. Build order follows B10.7: shared foundation, then feature areas, then cross-cutting passes, then the final review. The section list is refined from `SPECS.md` once it exists; the IDs below are the ones each stage must satisfy. IDs refer to [the definition of done](../definition-of-done.md).
+
+Every stage: tests first, from the spec (CQ2, CQ3, CQ4, CQ5, CQ6); the spec leads (P11); each pull request names its spec sections and IDs (P12); the test command passes (CQ1); the code rules hold (CQ7, CQ8, CQ9, CQ10, CQ12, CQ13, CQ14, CQ15); no personal information or reference-game material is committed (HR5, HR6, HR8).
+
+## 1. Shared foundation
+
+- [ ] Project layout in Rust with the simulation as a separate, headless module (TC1, TC8, DV6)
+- [ ] Simulation core: tick, number representation, ordering, randomness, entity IDs, state digest (HR1, HR2)
+- [ ] Determinism harness and the two-client test rig without a real network (DV1, DV2)
+- [ ] Structured logging (LG1, LG2, LG4, HR7)
+- [ ] Benchmarks for each performance budget (DV3, TC7)
+
+## 2. Feature areas
+
+- [ ] Units and combat: the 13 kinds, movement, pathfinding, collision, targeting, projectiles, sized for 1000s of entities (UN1, UN2, HR4)
+- [ ] The other sections of the original game that Mae decided join the milestone (UN3), each legacy row covered by a test before old code is removed (P16)
+- [ ] Networking: hosting, joining, state sync, result confirmation, disconnects, protocol version (NE1, NE2, NE3, NE4, NE5, HR3, LG3, TC4)
+- [ ] Camera (CA1, CA2, CA3, CA4)
+- [ ] Settings and display modes (ST1, ST2, ST3, ST4, ST5)
+- [ ] Screens and simple visuals (TC5)
+- [ ] Replay and debug tools (DV4, DV5)
+
+## 3. Cross-cutting passes
+
+- [ ] Display modes and interface scale on every screen (W10)
+- [ ] Accessibility: keyboard, focus, contrast, not by colour alone, reduced motion, Escape, labels, automated check (W1, W2, W3, W4, W5, W6, W7, W8)
+- [ ] Windows and Linux builds (TC6)
+
+## 4. Final review
+
+- [ ] Run [final-review.md](final-review.md) (W9); stop at the first milestone (P13)
