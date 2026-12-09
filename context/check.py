@@ -1,0 +1,410 @@
+#!/usr/bin/env python3
+"""Rule-book check for this repository.
+
+Needs only Python 3 and git. Changes nothing. Exits 1 on any failure.
+Run from anywhere inside the repository:  python3 context/check.py
+The checks are numbered as in brief B10.4.
+"""
+
+import os
+import re
+import subprocess
+import sys
+
+SPEC_FILE = "SPECS.md"
+CODE_BASENAMES = {"Cargo.toml", "Cargo.lock", "build.rs"}
+SPIKES_PREFIX = "spikes/"
+CONTEXT = "context"
+ID_SCAN_SKIP = {"context/brief.md", "context/check.py", "context/test_check.py"}
+LOG_NAME = re.compile(r"^\d{4}-\d{2}-\d{2}-\d{4}-[a-z0-9]+(?:-[a-z0-9]+)*\.md$")
+WORK_NAME = re.compile(r"^[A-Za-z0-9._-]+\.md$")
+MD_LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
+ROW_ID = re.compile(r"^\|\s*([A-Z]{1,2}\d+)\s*\|")
+
+
+# ---------------------------------------------------------------- pure logic
+
+
+def is_code_path(path):
+    """True for a path the spec-before-code rule protects."""
+    if path.startswith(SPIKES_PREFIX):
+        return False
+    base = path.rsplit("/", 1)[-1]
+    return path.startswith("src/") or path.endswith(".rs") or base in CODE_BASENAMES
+
+
+def commit_order_violations(commits):
+    """Check 1, on plain data so it can be tested.
+
+    `commits` is a list of dicts in topological order (parents first), each
+    with `sha`, `parents` (list of shas) and `changes` (list of
+    (status, path) pairs; empty for merge commits). Parents that are not in
+    the list are the baseline or older and count as "no spec yet".
+
+    A commit may touch a protected path only if one of its ancestors added
+    SPECS.md in a commit that touched nothing else. Returns a list of
+    human-readable violations.
+    """
+    spec_ok = {}
+    violations = []
+    for commit in commits:
+        sha = commit["sha"]
+        inherited = any(spec_ok.get(parent, False) for parent in commit["parents"])
+        paths = [path for _status, path in commit["changes"]]
+        code_paths = [path for path in paths if is_code_path(path)]
+        adds_spec = any(
+            status.startswith("A") and path == SPEC_FILE
+            for status, path in commit["changes"]
+        )
+        if code_paths and not inherited:
+            violations.append(
+                "%s touches %s before %s was committed alone"
+                % (sha[:9], ", ".join(sorted(code_paths)[:3]), SPEC_FILE)
+            )
+        if adds_spec and not inherited:
+            if len(paths) == 1:
+                spec_ok[sha] = True
+                continue
+            violations.append(
+                "%s adds %s together with %d other file(s); it must be committed alone"
+                % (sha[:9], SPEC_FILE, len(paths) - 1)
+            )
+        spec_ok[sha] = inherited
+    return violations
+
+
+def sanitize_branch(branch):
+    """A branch's work-file stem: other characters become '-'."""
+    return re.sub(r"[^A-Za-z0-9._-]", "-", branch)
+
+
+def expand_ids(text, id_pattern):
+    """All IDs in `text`, with ranges such as UN1-UN3 expanded."""
+    found = set(id_pattern.findall(text))
+    range_pattern = re.compile(
+        r"\b([A-Z]{1,2})(\d+)\s*(?:-|\u2013|to)\s*([A-Z]{1,2})(\d+)\b"
+    )
+    for first_prefix, low, second_prefix, high in range_pattern.findall(text):
+        if first_prefix == second_prefix and id_pattern.fullmatch(first_prefix + low):
+            for number in range(int(low), int(high) + 1):
+                found.add("%s%d" % (first_prefix, number))
+    return found
+
+
+def strip_code(text):
+    """Remove fenced and indented code blocks and inline code spans."""
+    kept = []
+    in_fence = False
+    for line in text.splitlines():
+        if line.lstrip().startswith("```"):
+            in_fence = not in_fence
+            continue
+        if in_fence or line.startswith("    "):
+            continue
+        kept.append(re.sub(r"`[^`]*`", "", line))
+    return "\n".join(kept)
+
+
+def rows_missing_decision(text):
+    """IDs of table rows whose table has a Decision column that is empty."""
+    missing = []
+    decision_index = None
+    for line in text.splitlines():
+        if not line.startswith("|"):
+            decision_index = None
+            continue
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if decision_index is None:
+            lowered = [cell.lower() for cell in cells]
+            hits = [i for i, cell in enumerate(lowered) if "decision" in cell]
+            decision_index = hits[-1] if hits else -1
+            continue
+        if decision_index < 0 or set(cells[0]) <= set("-: "):
+            continue
+        if decision_index >= len(cells) or not cells[decision_index]:
+            missing.append(cells[0])
+    return missing
+
+
+# ------------------------------------------------------------------ git glue
+
+
+def git(*args, check=True):
+    result = subprocess.run(
+        ["git"] + list(args), capture_output=True, text=True, check=False
+    )
+    if check and result.returncode != 0:
+        raise RuntimeError("git %s failed: %s" % (" ".join(args), result.stderr.strip()))
+    return result.stdout
+
+
+def read(path):
+    with open(path, encoding="utf-8") as handle:
+        return handle.read()
+
+
+def setup_fact(label):
+    match = re.search(r"%s:\s*`([^`]+)`" % re.escape(label), read("context/setup.md"))
+    return match.group(1) if match else None
+
+
+def extra_baselines():
+    """Commits that setup.md lists as 'Also treated as baseline'."""
+    found = re.findall(r"Also treated as baseline:\s*`([0-9a-f]{7,40})`", read("context/setup.md"))
+    known = []
+    for sha in found:
+        exists = subprocess.run(
+            ["git", "cat-file", "-e", sha + "^{commit}"], capture_output=True, check=False
+        ).returncode == 0
+        if exists:
+            known.append(sha)
+    return known
+
+
+def load_commits(baseline):
+    refs = ["HEAD", "--remotes=origin"]
+    excluded = ["^" + sha for sha in [baseline] + extra_baselines()]
+    lines = git(
+        "rev-list", "--topo-order", "--reverse", "--parents", *refs, *excluded
+    ).splitlines()
+    commits = []
+    for line in lines:
+        sha, *parents = line.split()
+        changes = []
+        if len(parents) <= 1:
+            out = git(
+                "diff-tree", "--no-commit-id", "--name-status", "-r", "--root",
+                "--no-renames", sha,
+            )
+            for row in out.splitlines():
+                status, path = row.split("\t", 1)
+                changes.append((status, path))
+        commits.append({"sha": sha, "parents": parents, "changes": changes})
+    return commits
+
+
+def tracked_and_new_files(prefix=None):
+    out = git("ls-files", "--cached", "--others", "--exclude-standard")
+    files = [path for path in out.splitlines() if os.path.exists(path)]
+    if prefix:
+        files = [path for path in files if path.startswith(prefix)]
+    return sorted(files)
+
+
+def is_text(path):
+    try:
+        read(path)
+        return True
+    except (UnicodeDecodeError, OSError):
+        return False
+
+
+# -------------------------------------------------------------------- checks
+
+
+def check_commit_order(baseline, default_remote, failures):
+    commits = load_commits(baseline)
+    for violation in commit_order_violations(commits):
+        failures.append("(1) " + violation)
+    spec_on_default = (
+        subprocess.run(
+            ["git", "cat-file", "-e", "%s:%s" % (default_remote, SPEC_FILE)],
+            capture_output=True, check=False,
+        ).returncode == 0
+    )
+    head_has_spec = os.path.exists(SPEC_FILE) and bool(
+        git("ls-files", SPEC_FILE).strip()
+    )
+    if not (spec_on_default and head_has_spec):
+        for row in git("status", "--porcelain", "--untracked-files=all").splitlines():
+            path = row[3:].split(" -> ")[-1].strip('"')
+            if is_code_path(path):
+                failures.append(
+                    "(1) uncommitted change to %s before %s is on %s"
+                    % (path, SPEC_FILE, default_remote)
+                )
+
+
+def check_links(failures):
+    for path in tracked_and_new_files(CONTEXT + "/"):
+        if not path.endswith(".md"):
+            continue
+        folder = os.path.dirname(path)
+        for target in MD_LINK.findall(strip_code(read(path))):
+            if re.match(r"^[a-z][a-z0-9+.-]*:", target) or target.startswith("#"):
+                continue
+            resolved = os.path.normpath(os.path.join(folder, target.split("#")[0]))
+            if not os.path.exists(resolved):
+                failures.append("(2) %s links to missing %s" % (path, target))
+    for agent_file in ("AGENTS.md", "CLAUDE.md"):
+        if not os.path.exists(agent_file):
+            failures.append("(2) root %s is missing" % agent_file)
+            continue
+        for line in read(agent_file).splitlines():
+            if line.startswith("@"):
+                target = line[1:].strip()
+                if not os.path.exists(target):
+                    failures.append("(2) %s imports missing %s" % (agent_file, target))
+
+
+def check_index(failures):
+    readme = read("context/README.md")
+    entries = set()
+    for line in readme.splitlines():
+        if line.startswith("|"):
+            first_cell = line.strip().strip("|").split("|")[0]
+            entries.update(re.findall(r"`([^`]+)`", first_cell))
+    for path in tracked_and_new_files(CONTEXT + "/"):
+        relative = path[len(CONTEXT) + 1:]
+        covered = relative in entries or any(
+            entry.endswith("/") and relative.startswith(entry) for entry in entries
+        )
+        if not covered:
+            failures.append("(3) %s is not in the context/README.md index" % path)
+
+
+def scanned_files():
+    files = tracked_and_new_files(CONTEXT + "/") + tracked_and_new_files("design/")
+    files += [name for name in ("AGENTS.md", "CLAUDE.md", SPEC_FILE) if os.path.exists(name)]
+    return [path for path in files if path not in ID_SCAN_SKIP and is_text(path)]
+
+
+def check_ids(failures):
+    dod_path = "context/definition-of-done.md"
+    defined = {}
+    for line in read(dod_path).splitlines():
+        match = ROW_ID.match(line)
+        if match:
+            defined[match.group(1)] = defined.get(match.group(1), 0) + 1
+    for item, count in sorted(defined.items()):
+        if count > 1:
+            failures.append("(4) %s is defined %d times in %s" % (item, count, dod_path))
+    prefixes = sorted({re.match(r"[A-Z]+", item).group(0) for item in defined}, key=len, reverse=True)
+    if not prefixes:
+        failures.append("(4) no definition-of-done IDs found")
+        return
+    id_pattern = re.compile(r"\b(?:%s)\d+\b" % "|".join(prefixes))
+    covered = set()
+    for path in scanned_files():
+        mentioned = expand_ids(read(path), id_pattern)
+        for item in sorted(mentioned - set(defined)):
+            failures.append("(4) %s mentions %s, which is not defined" % (path, item))
+        if path.startswith("context/deliverables/"):
+            covered |= mentioned
+    for item in sorted(set(defined) - covered):
+        failures.append("(4) %s is not covered by any deliverable checklist" % item)
+
+
+def check_numbered_rows(failures, letter, home, check_number):
+    home_rows = set()
+    if os.path.exists(home):
+        for line in read(home).splitlines():
+            match = ROW_ID.match(line)
+            if match and match.group(1).startswith(letter):
+                home_rows.add(match.group(1))
+    pattern = re.compile(r"\b%s\d+\b" % letter)
+    for path in scanned_files():
+        for item in sorted(set(pattern.findall(read(path))) - home_rows):
+            failures.append(
+                "(%s) %s mentions %s, which has no row in %s" % (check_number, path, item, home)
+            )
+
+
+def check_names(default_remote, failures):
+    for path in tracked_and_new_files("context/log/"):
+        name = os.path.basename(path)
+        if name != "README.md" and not LOG_NAME.match(name):
+            failures.append("(6) log entry %s is not named YYYY-MM-DD-HHMM-<slug>.md" % path)
+    for path in tracked_and_new_files("context/work/"):
+        name = os.path.basename(path)
+        if name != "README.md" and not WORK_NAME.match(name):
+            failures.append("(6) work file %s has characters outside letters, digits, . _ -" % path)
+    listing = git("ls-tree", "--name-only", default_remote, "context/work/", check=False)
+    for path in listing.splitlines():
+        if os.path.basename(path) != "README.md":
+            failures.append("(6) work file %s survives on %s" % (path, default_remote))
+
+
+def check_local_default(default_branch, default_remote, failures):
+    exists = subprocess.run(
+        ["git", "rev-parse", "--verify", "--quiet", "refs/heads/" + default_branch],
+        capture_output=True, check=False,
+    ).returncode == 0
+    if exists:
+        ahead = git("rev-list", "%s..%s" % (default_remote, default_branch)).split()
+        if ahead:
+            failures.append(
+                "(7) local %s has %d commit(s) that are not on %s"
+                % (default_branch, len(ahead), default_remote)
+            )
+
+
+def check_decisions(failures):
+    if not os.path.exists(SPEC_FILE):
+        return
+    for path in ("context/legacy.md", "context/design/README.md"):
+        if not os.path.exists(path):
+            failures.append("(8) %s exists but %s does not" % (SPEC_FILE, path))
+            continue
+        for row in rows_missing_decision(read(path)):
+            failures.append("(8) %s row %s has no decision" % (path, row))
+
+
+def check_spike_mentions(failures):
+    for path in tracked_and_new_files():
+        if path.startswith(SPIKES_PREFIX) or path.startswith(CONTEXT + "/"):
+            continue
+        if is_text(path) and SPIKES_PREFIX in read(path):
+            failures.append("(9) %s mentions a path inside %s" % (path, SPIKES_PREFIX))
+
+
+def branches_in_flight(default_branch, default_remote):
+    lines = []
+    out = git("for-each-ref", "--format=%(refname:short)", "refs/remotes/origin",
+              "--no-merged", default_remote)
+    for ref in out.splitlines():
+        branch = ref[len("origin/"):]
+        if branch in ("HEAD", default_branch) or ref == "origin":
+            continue
+        work_file = "context/work/%s.md" % sanitize_branch(branch)
+        shown = git("show", "%s:%s" % (ref, work_file), check=False)
+        goal = shown.splitlines()[0].lstrip("# ").strip() if shown else "(no work file)"
+        lines.append("  %s: %s" % (branch, goal))
+    return lines
+
+
+def main():
+    os.chdir(git("rev-parse", "--show-toplevel").strip())
+    failures = []
+    baseline = setup_fact("Baseline commit")
+    default_branch = setup_fact("Default branch") or "main"
+    default_remote = "origin/" + default_branch
+    if not baseline:
+        failures.append("(1) context/setup.md has no 'Baseline commit: `<sha>`' line")
+    else:
+        check_commit_order(baseline, default_remote, failures)
+    check_links(failures)
+    check_index(failures)
+    check_ids(failures)
+    check_numbered_rows(failures, "Q", "context/open-questions.md", "5")
+    check_numbered_rows(failures, "L", "context/legacy.md", "5b")
+    check_names(default_remote, failures)
+    check_local_default(default_branch, default_remote, failures)
+    check_decisions(failures)
+    check_spike_mentions(failures)
+
+    print("Unmerged remote branches (as of the last fetch):")
+    in_flight = branches_in_flight(default_branch, default_remote)
+    print("\n".join(in_flight) if in_flight else "  none")
+    print()
+    if failures:
+        print("FAIL: %d problem(s)" % len(failures))
+        for failure in failures:
+            print("  " + failure)
+        return 1
+    print("OK: all checks passed")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,8 @@
+# Design choices and answers recorded
+
+- Date and who: 2026-12-09 UTC, Claude (cloud session), for treemom
+- PR and branch: https://github.com/Sun-flow/mech-game-ddev/pull/3, `claude/design-phase` (the Gate 1 branch was merged in first, to bring the reviewer's handle)
+- Input: treemom chose on every design index row and answered every open question on a private decision page (08:05 to 08:55 UTC), and in the project thread.
+- Changed: added `context/decisions/2026-12-09-design-choices-and-answers.md`. Filled the decision column of the design index and the Decision section of all 18 design notes (now marked stable). Moved Q1 to Q27 to Answered. Definition of done: added CA5, UN16, UI9; changed HR5, CA1, UN6, UN12, UN14, UI1, NE6, NE7. Camera note models the camera as an orbit about a ground focus point; rendering and interface notes record the check of the interface library on the old stack; the build wireframe gains drag-box selection; the balance parity note records the two tech rulings. Ticked the Phase 3 "discuss and record" box and the Gate 1 "record answers" box. Every file refers to the reviewer as treemom.
+- Verified: `python3 context/check.py` exit 0; `python3 -m unittest context/test_check.py` OK; a search of the tracked files for the reviewer's earlier name finds nothing. Not run: `cargo test` (no code changed).
+- Open: treemom merges PR 1, then PR 3 (retarget PR 3 to the default branch after PR 1 merges). Only then does `SPECS.md` start. Evidence gaps to close on her machine before the spec fixes those choices: rendering speed on a real graphics card, and a connection between two real home networks. Earlier commits on both branches keep their original text; squash merging with an edited message keeps it off the default branch.

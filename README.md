@@ -2,6 +2,8 @@
 
 A 2-player RTS arena auto-battler built in Rust with macroquad.
 
+> **This prototype is being overhauled.** The plan, the rules for working here and the audit of this code are in [`context/`](context/README.md). The rest of this file describes the April 2026 prototype and will be rewritten with the new implementation.
+
 ## Overview
 
 Players draft and ban units, build armies by placing unit packs in a deploy zone, then watch real-time combat play out over multiple rounds. Supports single-player (vs AI) and peer-to-peer multiplayer via WebRTC.
@@ -36,10 +38,8 @@ Lobby → Draft/Ban → Build → Battle → Round Result → (next round or Gam
 
 ## Claude Code Skills
 
-This project uses Claude Code with custom skills in `.claude/skills/`:
+One skill is kept in `.claude/skills/` for cleanup passes; the rest of the old agent setup was replaced by `context/`:
 
 | Skill | Description |
 |-------|-------------|
 | `/condense-repo` | Identify duplicate code, unused files, and consolidation opportunities |
-| `/update-docs` | Sync context documents (TASKS.md, PLANNING.md, CLAUDE.md, README.md) |
-| `/handoff` | Session handoff — sync docs, summarize work, prepare context for next session |

@@ -1,0 +1,15 @@
+[package]
+name = "spike-transport-connect"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+iroh = "=1.6.0"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time"] }
+
+[profile.release]
+opt-level = 3
+debug = false
