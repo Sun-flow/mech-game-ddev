@@ -119,7 +119,7 @@ pub fn update(
                 &ctx.game_settings,
                 ai_pid,
             );
-            battle.reset();
+            battle.reset(ctx.progress.round as u64);
             if let Some(ref mut n) = ctx.net { n.clear_battle_sync_state(); }
         }
         return;
@@ -438,7 +438,7 @@ pub fn update(
                 &ctx.game_settings,
                 ai_pid,
             );
-            battle.reset();
+            battle.reset(ctx.progress.round as u64);
             if let Some(ref mut n) = ctx.net { n.clear_battle_sync_state(); }
         }
     }

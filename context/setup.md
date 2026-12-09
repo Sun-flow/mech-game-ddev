@@ -14,14 +14,12 @@ How to work in this repository. One set of rules is in force: this folder. The o
 ## Repository facts
 
 - Repository: `Sun-flow/mech-game-ddev`, public. Default branch: `main`.
-- Baseline commit: `9c2f5266242eac198ed6bdc926ef53c7d54fdbb3` (`main` when the kickoff began, 2026-12-09). `check.py` reads this line.
-- Also treated as baseline: `fe237733828fe0aa12d7603ef3f5e69dc471e371` (three prototype commits from 2026-04-29 that existed only in Mae's local clone, published as PR 2 at Mae's request; see `decisions/2026-12-09-local-prototype-commits.md`). Once PR 2 is merged, replace the baseline line above with the resulting `main` commit and delete this line.
+- Baseline commit: `e3d2a0f9df007d6b3daad2470d4c38c52e78891a` (`main` after PR 2 merged on 2026-12-09). `check.py` reads this line. The kickoff began at `9c2f526`; PR 2 then added three prototype commits from April 2026 that had existed only in Mae's local clone, at Mae's request (see `decisions/2026-12-09-local-prototype-commits.md`). Everything up to this commit is the old prototype.
 - Reviewer: Mae. Only Mae answers questions, makes design choices, approves exceptions and merges pull requests.
 - Baseline test results, run 2026-12-09 in a Linux cloud container (cargo 1.97.0):
-  - `cargo test --locked`: 18 passed, 0 failed.
+  - `cargo test --locked`: 24 passed, 0 failed (18 at `9c2f526`, before PR 2).
   - `cargo fmt --check`: fails (known; old code is exempt, B9).
   - `cargo clippy --locked --all-targets -- -D warnings`: fails with 6 errors (known; three `too_many_arguments` in `src/ui.rs`, `src/settings.rs`, `src/phase_ui.rs`; three `type_complexity` in `src/net.rs`).
-  - With the three local commits (PR 2): `cargo test --locked` 24 passed, 0 failed; `cargo fmt --check` and clippy fail the same way.
   - Do not change old files to make these pass.
 - No CI exists (Q15).
 - The old code in `src/`, `Cargo.toml` and `Cargo.lock` stays untouched until `SPECS.md` is on `main`.
