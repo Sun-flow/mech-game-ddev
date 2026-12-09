@@ -148,10 +148,24 @@ def setup_fact(label):
     return match.group(1) if match else None
 
 
+def extra_baselines():
+    """Commits that setup.md lists as 'Also treated as baseline'."""
+    found = re.findall(r"Also treated as baseline:\s*`([0-9a-f]{7,40})`", read("context/setup.md"))
+    known = []
+    for sha in found:
+        exists = subprocess.run(
+            ["git", "cat-file", "-e", sha + "^{commit}"], capture_output=True, check=False
+        ).returncode == 0
+        if exists:
+            known.append(sha)
+    return known
+
+
 def load_commits(baseline):
     refs = ["HEAD", "--remotes=origin"]
+    excluded = ["^" + sha for sha in [baseline] + extra_baselines()]
     lines = git(
-        "rev-list", "--topo-order", "--reverse", "--parents", *refs, "^" + baseline
+        "rev-list", "--topo-order", "--reverse", "--parents", *refs, *excluded
     ).splitlines()
     commits = []
     for line in lines:

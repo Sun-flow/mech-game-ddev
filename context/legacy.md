@@ -1,6 +1,6 @@
 # Legacy audit
 
-An inventory of the repository at the baseline commit `9c2f526` (main, 2026-12-09), required by brief B10.3. The old code is a reference, not a base to patch (B3). Nothing here is carried over or dropped until Mae fills in the Decision column: a proposed fate is only a proposal.
+An inventory of the repository at the baseline commit `9c2f526` (main, 2026-12-09), required by brief B10.3, plus what existed only in Mae's local clone on that date (rows L60 to L63, added after brief B0.1). The old code is a reference, not a base to patch (B3). Nothing here is carried over or dropped until Mae fills in the Decision column: a proposed fate is only a proposal.
 
 **Basis** says how each row was established: `read` means from reading the code or document; `run` means I also ran it (only `cargo test`, `cargo fmt --check` and `cargo clippy` were run, in a cloud container with no display). The game itself was not launched, so no row's on-screen behaviour was observed directly.
 
@@ -59,7 +59,7 @@ Numbers quoted here are from the code, which differs in places from the old `.cl
 | L35 | Pathfinding: A* on a 10 px grid in `src/terrain.rs` | Each unit runs its own A* to its target, re-planned every 0.5 s, with path smoothing; falls back to walking straight. | read | **change**, M1: per-unit A* will not scale to 1000s of units (B4.2); method chosen by spike | |
 | L36 | Movement and collision: `update_movement` in `src/combat.rs` | Units push apart by comparing every unit with every other unit each frame; walls push units out; positions clamp to the arena. | read | **change**, M1: the all-pairs loop is the main scaling limit (see L52); method chosen by spike | |
 | L37 | Number representation: `f32` throughout the simulation | All positions, HP, timers and damage are 32-bit floats; hashes compare their exact bits. | read | **change**, M1: fixed-point or float is a design choice to be measured (B5.3) | |
-| L38 | Randomness: macroquad's global generator | Seeded with the round number at battle start. Used in battle for Scout evasion rolls, and outside battle for AI choices and room codes. | read | **change**, M1: the simulation gets its own seeded generator, held in the simulation state (see L51) | |
+| L38 | Randomness: macroquad's global generator | Seeded with the round number at battle start. Used in battle for Scout evasion rolls, and outside battle for AI choices and room codes. | read | **change**, M1: the simulation gets its own seeded generator, held in the simulation state (see L51; the unpushed commits in L60 already did this for the old code) | |
 | L39 | Serialization: serde + bincode 1 | Used for all network messages and the full-state snapshot. | read | **change**: one option; settled by the serialization design note | |
 | L40 | Async runtime: tokio and futures-lite | Only used to poll the matchbox socket once per frame. | read | **change**: depends on the networking choice | |
 | L41 | Logging: `src/logging.rs` (log + simplelog) | Debug builds write `outputs/game-<time>-<name>.log` and warnings to the terminal; release builds compile all logging out. Battle logs are free-text lines such as `[DESYNC]`, `[SYNC]` and per-frame dumps for the first 30 frames. | read | **change**, M1 (B7.5): structured, traceable events for battles, matches and connections, available in release builds too | |
@@ -82,7 +82,7 @@ Numbers quoted here are from the code, which differs in places from the old `.cl
 | ID | What it is and where | How it behaves today | Basis | Proposed fate, with reason | Decision |
 | --- | --- | --- | --- | --- | --- |
 | L50 | Round result is decided by the host: `src/battle_phase.rs` | The host sends `RoundEnd`; the guest applies the host's winner and LP damage even when its own count of survivors differs, and only logs a warning. If no `RoundEnd` arrives it falls back to local values. | read | **drop** the behaviour: B4.1 needs every client to reach the same result for the same reasons and confirm it, not adopt one client's answer | |
-| L51 | Random generator state is outside the synced state | The state snapshot and hash do not include the generator, so after a rollback and replay the guest's evasion rolls can differ from the host's. | read (not reproduced) | **drop** the behaviour: fixed by L38 | |
+| L51 | Random generator state is outside the synced state | The state snapshot and hash do not include the generator, so after a rollback and replay the guest's evasion rolls can differ from the host's. | read (not reproduced by me; fixed in the old code by the unpushed commits in L60, whose regression test passes) | **drop** the behaviour: fixed by L38 | |
 | L52 | All-pairs loops in targeting and separation: `src/combat.rs` | Work grows with the square of the unit count; fine for the old pack sizes, not for 1000s of entities. Target lookup also scans the unit list per unit. | read (not measured) | **drop** the approach: replaced under L35 and L36, measured by spike | |
 | L53 | Single-player uses a variable time step | Without a network the battle advances by the frame's real duration, so the same battle is not repeatable offline. | read | **drop** the behaviour: one fixed-step simulation path for every mode | |
 | L54 | Hard-coded third-party signalling server: `src/net.rs` | Hosting depends on a public demo server the project does not control. | read | **drop** the dependency: settled by the networking design note | |
@@ -91,6 +91,17 @@ Numbers quoted here are from the code, which differs in places from the old `.cl
 | L57 | The old code fails the new test command | `cargo fmt --check` fails; clippy with `-D warnings` reports 6 errors (three "too many arguments", three "very complex type"). | run | **drop**: the old code is exempt (B9) and is replaced, not fixed | |
 | L58 | Settings and player name are not saved | Every launch starts from defaults. | read | **drop** the behaviour: fixed by L24 | |
 | L59 | Player-facing text mixes rule numbers and code | For example draft/ban count, timers and limits are constants spread across files. | read | **drop** the approach: every number comes from one data source (B8) | |
+
+## Found only in Mae's local clone
+
+Read through approved folder access on 2026-12-09 (brief B0.1). The three commits are published as PR 2 at Mae's request (B0.2); the untracked files are not in the repository.
+
+| ID | What it is and where | How it behaves today | Basis | Proposed fate, with reason | Decision |
+| --- | --- | --- | --- | --- | --- |
+| L60 | Three unpushed commits of 2026-04-29 (PR 2): `src/rng.rs`, changes in `src/sync.rs`, `src/net.rs`, `src/combat.rs`, `src/battle_phase.rs`, `src/determinism.rs` | Evasion rolls use a battle-owned generator (xoshiro256++ seeded through SplitMix64) reseeded at each battle start; its state travels in `StateSync` and is restored before rollback and replay; the state hash includes each unit's cached path and path age. | read, run (`cargo test --locked`: 24 passed) | **change**, M1: the behaviour (generator inside the simulation state, everything outcome-relevant hashed) is carried into the new design under L32 and L38; the code is replaced with the rest | |
+| L61 | Local game logs: untracked `outputs/game-*.log` (13 files, about 28 MB) | Debug logs of two-client sessions on 2026-04-14 and 2026-04-16. In the 2026-04-16 sessions I sampled: no desync warnings, time dilation engaged a few dozen times per session, at most 90 units in a battle, render frames averaging about 10 ms with spikes capped at 50 ms. Most lines are third-party WebRTC debug output. | read (sampled with searches, not line by line) | **drop**: never committed. They carry dependency debug output that can include network details, and the new logging replaces the format (L41). The observations above are kept as evidence | |
+| L62 | Local reports and mockups: untracked `outputs/condensation-report-2026-04-03.md` and `-04-08.md`, `.superpowers/brainstorm/` | Two duplicate-code reports (their findings were applied in April) and HTML layout options for the tech panel (the chosen layout is in `docs/superpowers/specs/2026-04-13-tech-panel-rework-design.md`). | read (headings and first lines) | **drop**: stay local; their results are already in the code and documents | |
+| L63 | Local-only branches `refactor/decompose-main`, `refactor/extract-phase-logic`, and a local tool settings file | Both branches are fully merged into `main`. The settings file was not read. | read (`git branch --merged`) | **drop**: nothing to carry | |
 
 ## Lessons
 
@@ -118,6 +129,11 @@ What the old work learned the hard way. Each should survive into the design note
 20. **Balance documents and code drift without an automatic check.** Source: `.claude/TASKS.md` backlog ("Balance docs → implementation parity check").
 21. **Ecosystem logging crates captured dependency logs for free;** logs need an instance name when two clients run on one machine (`MECH_LOG_NAME`). Source: `.claude/CHANGELOG.md` 2026-04-13; `src/logging.rs`.
 22. **Parallel agents in separate worktrees caused merge conflicts on tightly coupled tasks.** Source: `.claude/CHANGELOG.md` 2026-04-05. This is one reason each feature area will own a marked region (B10.7).
+
+23. **The random generator is simulation state.** It must be owned by the battle, seeded at battle start, snapshotted with any state transfer and restored before any replay; a global generator shared with UI and AI code cannot be made deterministic. Source: unpushed commits of 2026-04-29 (PR 2), `src/rng.rs`.
+24. **Hash derived and cached state too, not only positions.** Two clients with equal positions but different cached paths diverge a frame later; hashing the cache finds the drift on the frame it happens. Source: unpushed commit "hash unit path and path_age" (PR 2).
+25. **A regression test must fail before the fix.** The evasion-recovery test was confirmed to fail without the generator restore and pass with it. Source: commit message of "snapshot and restore PRNG state" (PR 2).
+26. **Dependency debug logging floods the game's own log.** In the local session logs most lines came from the WebRTC stack, not the game, and such lines can carry network details. Game events need their own channel and third-party output its own level. Source: Mae's local `outputs/` logs (not committed).
 
 ### Old backlog and roadmap, for the record
 
