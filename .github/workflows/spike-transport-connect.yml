@@ -29,7 +29,17 @@ jobs:
           nohup ./target/release/spike-transport-connect host --once > host.log 2>&1 &
           for i in $(seq 1 60); do grep -q '|' host.log && break; sleep 1; done
           cat host.log
-          echo "::notice title=invite::$(grep '|' host.log | head -1)"
+          # A running job's log cannot be read from outside, so the invite code
+          # is published as the name of a small artifact: "invite-<id>-<relay host>".
+          code=$(grep '|' host.log | head -1)
+          relay_host=$(echo "${code#*|}" | sed -E 's#https://([^/,]*)/.*#\1#; s#\.$##')
+          echo "INVITE_NAME=invite-${code%%|*}-${relay_host}" >> "$GITHUB_ENV"
+          echo invite > invite.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.INVITE_NAME }}
+          path: spikes/transport-connect/invite.txt
+          retention-days: 1
       - name: Wait for one joiner (up to 15 minutes), then print the host's side
         run: |
           for i in $(seq 1 180); do grep -q 'session ended' host.log && break; sleep 5; done
