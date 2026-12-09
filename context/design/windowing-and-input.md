@@ -51,7 +51,7 @@ The window layer decides which display modes are possible; the input layer decid
 
 ### The input map
 
-One table lists every action with its default keys and mouse buttons. The settings screen shows it (W7). Rebinding is "Later" in the plan, but the table is what makes it a small change. Planning-phase actions that today need a mouse (placing and moving packs) get keyboard equivalents through a movable placement cursor; the wireframes show the keys.
+One table lists every action with its default keys and mouse buttons. The settings screen shows it (W7). Key rebinding is in the first milestone (Mae's decision on L42, 2026-12-09; ST6), and the table is what makes it a small addition: a settings page that edits the table and saves it. Planning-phase actions that today need a mouse (placing and moving packs) get keyboard equivalents through a movable placement cursor; the wireframes show the keys.
 
 ## Evidence
 

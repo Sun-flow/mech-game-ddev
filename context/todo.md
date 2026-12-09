@@ -24,7 +24,7 @@ The plan, top to bottom. The first unticked box is the next action. Tick a box i
 - [x] First-milestone column of the index filled in; proposals from `legacy.md` for B7.6
 - [x] **Gate 2:** open the design pull request; summarize each system and every undecided legacy row for Mae
 - [ ] Discuss with Mae; revise notes; record every choice in `decisions/` and in each note's Decision section
-- [ ] Turn every legacy row decided as keep or change into a definition-of-done item
+- [x] Turn every legacy row decided as keep or change into a definition-of-done item
 - [ ] Mae merges the Gate 2 pull request
 
 ## Phase 4: SPECS.md
@@ -56,10 +56,9 @@ The plan, top to bottom. The first unticked box is the next action. Tick a box i
 Beyond the first milestone. Nothing here is started until Mae opens the next milestone.
 
 - Matches of 3 to 8 players; team modes
-- Chat between players
 - Destructible cover; the smart counter-picking AI
 - Player commands during battle
-- Key rebinding; more customization than team colour
+- More customization than team colour
 - Audio
 - Other languages; screen-reader support
 - Old backlog items listed at the end of `legacy.md`

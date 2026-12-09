@@ -13,11 +13,11 @@ status: draft
 
 ## Summary
 
-The brief asks for "fluid camera control ... crisp and intuitive like in Mechabellum". The old camera applies input instantly in fixed steps and zooms about the screen centre. The recommendation is a target-and-follow camera: input moves a target (position, zoom, rotation), the visible camera eases towards it over about a tenth of a second in real time, zoom keeps the point under the cursor fixed, and dragging the ground moves it exactly with the mouse. I could not find a public description of Mechabellum's camera controls and the install folder does not show them, so what "crisp" means to Mae is asked as Q25.
+The brief asks for "fluid camera control ... crisp and intuitive like in Mechabellum". The old camera applies input instantly in fixed steps and zooms about the screen centre. The recommendation is a target-and-follow camera: input moves a target (position, zoom, rotation), the visible camera eases towards it over about a tenth of a second in real time, zoom is about the camera's focus point on the ground (the point it rotates around), and dragging the ground moves it exactly with the mouse. I could not find a public description of Mechabellum's camera controls and the install folder does not show them; Mae described its zoom on 2026-12-09 (see Evidence), and the remaining feel details are asked as Q25.
 
 ## What it must do
 
-- Pan by mouse and keyboard, smoothly, at any zoom and rotation (CA1); zoom smoothly between limits with the point under the cursor staying put (CA2). Replaces the camera in L25.
+- Pan by mouse and keyboard, smoothly, at any zoom and rotation (CA1); zoom smoothly between limits about the camera's ground focus point (CA2, as changed by Mae's note on L25). Replaces the camera in L25.
 - Run independently of the simulation rate and hold the frame budget with every unit on screen (CA3); never touch simulation state (CA4).
 - Stop responding while a menu is open (W6, Lesson 17); drop easing when reduced motion is on (W5).
 
@@ -31,7 +31,7 @@ The brief asks for "fluid camera control ... crisp and intuitive like in Mechabe
 
 ### A. Target-and-follow camera (recommended)
 
-- **How it works.** The camera is a small value: centre, zoom, rotation, and a target for each. Keys and edge scrolling move the target at a speed that scales with zoom, so the ground moves at the same apparent speed at every zoom level. The scroll wheel changes the target zoom by a fixed ratio per notch, about the cursor. Each frame the visible camera moves a fraction of the way to the target, computed from real elapsed time so it behaves the same at any frame rate. Dragging with the middle button moves the ground one-to-one with no easing, because a grabbed thing should not lag. Bounds are soft: the camera can overshoot the arena edge slightly and settles back.
+- **How it works.** The camera is a small value: centre, zoom, rotation, and a target for each. Keys and edge scrolling move the target at a speed that scales with zoom, so the ground moves at the same apparent speed at every zoom level. The scroll wheel changes the target zoom by a fixed ratio per notch, about the camera's focus point on the ground, which is also the point it rotates around. Each frame the visible camera moves a fraction of the way to the target, computed from real elapsed time so it behaves the same at any frame rate. Dragging with the middle button moves the ground one-to-one with no easing, because a grabbed thing should not lag. Bounds are soft: the camera can overshoot the arena edge slightly and settles back.
 - **Costs.** A little maths, all testable without a window (world-to-screen and back, zoom about a point, clamping).
 - **Risks.** Easing that is too slow feels floaty, the opposite of crisp. The easing time is a setting with a short default, and reduced motion sets it to zero.
 - **Rules out.** Nothing.
@@ -40,8 +40,8 @@ The brief asks for "fluid camera control ... crisp and intuitive like in Mechabe
 
 - **How it works.** Each input changes the camera at once: scroll zoom of 4% per tick about the screen centre, key pan at a fixed rate, rotation at 90 degrees per second (L25).
 - **Costs.** Nothing new.
-- **Risks.** Zoom is tied to the tick rate and ignores the cursor; steps are visible. It is what the brief asks to improve.
-- **Rules out.** CA2 as written.
+- **Risks.** Zoom is tied to the tick rate; steps are visible. It is what the brief asks to improve.
+- **Rules out.** Smooth zoom (CA2).
 
 ### C. Follow-and-frame camera
 
@@ -57,7 +57,7 @@ The brief asks for "fluid camera control ... crisp and intuitive like in Mechabe
 | Rotation | Free, Q and E at 90 degrees per second | Keep Q and E, with easing; add a key to return to the starting angle |
 | Edge scrolling (mouse at the screen edge pans) | None | Off by default, a setting |
 | Zoom limits | 0.3x to 5x | Furthest: the whole arena fits with a margin; closest: about 5x. Set from the arena size |
-| Zoom anchor | Screen centre | The cursor (a setting can switch to centre) |
+| Zoom anchor | Screen centre | The camera's focus point on the ground, the point it rotates around (Mae's note on L25). Zoom towards the cursor is not proposed |
 | Keys | WASD and arrows pan, Q and E rotate | Same, plus Home to recentre and fit the arena |
 | Easing time | None | About 100 ms, a setting; zero under reduced motion |
 | Bounds | Hard clamp at 140% of the arena | Soft clamp at about the same extent |
@@ -66,7 +66,8 @@ The brief asks for "fluid camera control ... crisp and intuitive like in Mechabe
 
 - The old values come from reading `src/main.rs` (legacy row L25); the game was not run, so its feel was not observed.
 - Mechabellum: the install folder's logs and file names say nothing about the camera ([reference-mechabellum.md](../reference-mechabellum.md)). Two web searches on 2026-12-09 for its camera controls returned nothing about the game (one result was about a different game). This note therefore copies nothing from it.
-- Zoom about the cursor and one-to-one drag are stated as requirements in CA2 and kept from L25 respectively; the easing default is a starting value to tune by hand, not a measured number.
+- Mae, on legacy row L25, 2026-12-09: "mechabellum does not zoom towards cursor, it zooms towards the fixed point of reference on the ground it is rotating around." CA2 was changed to match, and this note with it ([decision note](../decisions/2026-12-09-legacy-fates.md)).
+- One-to-one drag is kept from L25; the easing default is a starting value to tune by hand, not a measured number.
 - Not measured: frame time while panning with the full unit count (CA3). That is a build benchmark.
 
 ## Recommendation

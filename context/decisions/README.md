@@ -7,4 +7,4 @@ One note per decision or batch of answers from Mae, in Mae's words, saying what 
 - A note that replaces an earlier one says so, and the old note's status becomes `superseded by <file>`.
 - Only Mae's own words count: a message Mae wrote, or an option Mae picked. A proposed default that was not answered is not a decision.
 
-No decisions yet. The choices Mae made in the kickoff prompt itself are in [the brief](../brief.md), sections B3.1 to B3.4.
+The choices Mae made in the kickoff prompt itself are in [the brief](../brief.md), sections B3.1 to B3.4.

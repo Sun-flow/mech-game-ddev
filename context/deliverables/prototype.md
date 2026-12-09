@@ -7,19 +7,19 @@ Every stage: tests first, from the spec (CQ2, CQ3, CQ4, CQ5, CQ6); the spec lead
 ## 1. Shared foundation
 
 - [ ] Project layout in Rust with the simulation as a separate, headless module (TC1, TC8, DV6)
-- [ ] Simulation core: tick, number representation, ordering, randomness, entity IDs, state digest (HR1, HR2)
+- [ ] Simulation core: tick, number representation, ordering, randomness, entity IDs, state digest (HR1, HR2, HR9, HR10, TC9, TC10)
 - [ ] Determinism harness and the two-client test rig without a real network (DV1, DV2)
 - [ ] Structured logging (LG1, LG2, LG4, HR7)
 - [ ] Benchmarks for each performance budget (DV3, TC7)
 
 ## 2. Feature areas
 
-- [ ] Units and combat: the 13 kinds, movement, pathfinding, collision, targeting, projectiles, sized for 1000s of entities (UN1, UN2, HR4)
-- [ ] The other sections of the original game that Mae decided join the milestone (UN3), each legacy row covered by a test before old code is removed (P16)
-- [ ] Networking: hosting, joining, state sync, result confirmation, disconnects, protocol version (NE1, NE2, NE3, NE4, NE5, HR3, LG3, TC4)
+- [ ] Units and combat: the 13 kinds, movement, pathfinding, collision, targeting, projectiles, sized for 1000s of entities (UN1, UN2, UN9, HR4)
+- [ ] The other sections of the original game that Mae decided join the milestone (UN3, UN4-UN8, UN10-UN15), each legacy row covered by a test before old code is removed (P16)
+- [ ] Networking: hosting, joining, state sync, result confirmation, disconnects, protocol version and chat (NE1, NE2, NE3, NE4, NE5, NE6, NE7, HR3, LG3, TC4)
 - [ ] Camera (CA1, CA2, CA3, CA4)
-- [ ] Settings and display modes (ST1, ST2, ST3, ST4, ST5)
-- [ ] Screens and simple visuals (TC5)
+- [ ] Settings and display modes and the input table with rebinding (ST1, ST2, ST3, ST4, ST5, ST6)
+- [ ] Screens and simple visuals (TC5, UI1-UI8)
 - [ ] Replay and debug tools (DV4, DV5)
 
 ## 3. Cross-cutting passes
@@ -27,6 +27,7 @@ Every stage: tests first, from the spec (CQ2, CQ3, CQ4, CQ5, CQ6); the spec lead
 - [ ] Display modes and interface scale on every screen (W10)
 - [ ] Accessibility: keyboard, focus, contrast, not by colour alone, reduced motion, Escape, labels, automated check (W1, W2, W3, W4, W5, W6, W7, W8)
 - [ ] Windows and Linux builds (TC6)
+- [ ] Root `README.md` rewritten, `balance/` removed, the `condense-repo` skill still present (P17, P18, S11)
 
 ## 4. Final review
 

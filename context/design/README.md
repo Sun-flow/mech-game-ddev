@@ -2,7 +2,7 @@
 
 One row per system or feature area of the game (brief B10.5). Each row names the question to settle, the note that lays out the options and evidence, my recommendation, what the first milestone (M1) needs from it, and Mae's decision. **A recommendation is only a proposal.** Nothing here is settled until Mae fills in the decision, in her own words, and it is recorded in `../decisions/` and in the note's Decision section (B10.1 rule 7). `SPECS.md` is written only from decided rows.
 
-All notes are dated 2026-12-09 and written against the proposed defaults in [open-questions.md](../open-questions.md), because the Gate 1 questions were still open. Where an answer from Mae changes a default, the note is revised first.
+Mae decided the legacy rows on 2026-12-09 ([decision note](../decisions/2026-12-09-legacy-fates.md)); the rows below that depend on them say so. All notes are dated 2026-12-09 and written against the proposed defaults in [open-questions.md](../open-questions.md), because the Gate 1 questions were still open. Where an answer from Mae changes a default, the note is revised first.
 
 ## How to read a note
 
@@ -20,9 +20,9 @@ Each note has: Summary, What it must do (definition-of-done IDs and legacy rows)
 | D6 | Networking transport and topology | What carries the messages, and who runs any server? | [networking-transport.md](networking-transport.md) | A small transport interface; iroh as the first implementation, relay address in settings; star through the host for more than 2 | Two players; in-memory transport for tests | |
 | D7 | Hosting and joining | What does the player do to get into a match? | [hosting-and-joining.md](hosting-and-joining.md) | Host copies an invite code, joiner pastes it, both land in a lobby; written failure messages | All of it | |
 | D8 | Rendering | What draws the game? | [rendering.md](rendering.md) | wgpu 30 with our own small instanced shape renderer | Shapes per unit kind, team markers, effects, interpolation | |
-| D9 | Windowing and input | What opens the window and reads input? | [windowing-and-input.md](windowing-and-input.md) | winit 0.30 with our own table of named input actions | All of it; rebinding later | |
+| D9 | Windowing and input | What opens the window and reads input? | [windowing-and-input.md](windowing-and-input.md) | winit 0.30 with our own table of named input actions | All of it, including key rebinding (Mae's decision on L42) | |
 | D10 | UI library and accessibility approach | What builds the menus, and how are the accessibility rules met? | [ui.md](ui.md) | egui 0.38, themed, with its test harness for the automated check | Every screen in the wireframes; no screen reader | |
-| D11 | Camera | How does the camera move and feel? | [camera.md](camera.md) | Target-and-follow camera: zoom about the cursor, one-to-one drag, short tunable easing | All of it | |
+| D11 | Camera | How does the camera move and feel? | [camera.md](camera.md) | Target-and-follow camera: zoom about the camera's ground focus point (Mae's note on L25), one-to-one drag, short tunable easing | All of it | |
 | D12 | Settings and display modes | Which display modes and settings, stored how? | [settings-and-display.md](settings-and-display.md) | Windowed, borderless and exclusive (where the platform has it) with a revert prompt; grouped settings in a TOML file | All groups except Audio | |
 | D13 | Serialization and state digest | How are messages, match files and digests encoded? | [serialization.md](serialization.md) | postcard in a versioned envelope; explicit field-by-field BLAKE3 digest | All of it | |
 | D14 | Logging | What is logged, in what format, with what identifiers? | [logging.md](logging.md) | Typed game events as JSON lines plus `tracing` for diagnostics; players identified by per-match ID only | All of it | |
@@ -42,11 +42,11 @@ These rows have no separate design note, either because the brief fixes the answ
 | D21 | Test command and code rules | What gates a change? | Brief B8, B9; definition of done CQ1 to CQ15 | As the brief states | As the brief states | fixed by brief B8 and B9 |
 | D22 | Units, packs, techs, economy and match rules | Which of the old game's content carries over, with which numbers? | Legacy rows L2 to L7, L9, L14, L16; Q1, Q2, Q3, Q24; [balance-parity.md](balance-parity.md) | Carry all 13 kinds and the rows marked M1 in the legacy audit, with the code's numbers; rule on the two tech differences the parity note found | The 13 kinds (brief B3.2) plus whatever Mae picks under B7.6 | |
 | D23 | Terrain | Do walls and cover exist? | Legacy row L10; [pathfinding.md](pathfinding.md) | Walls in M1 (they are what pathfinding is for); destructible cover later | Walls, if Mae agrees | |
-| D24 | AI opponent | Is there an offline opponent? | Legacy row L12; [dev-tools-and-testing.md](dev-tools-and-testing.md) | A minimal one that issues planning actions like a player, mainly as a test tool; the counter-picking one later | Minimal opponent, if Mae agrees | |
+| D24 | AI opponent | Is there an offline opponent? | Legacy row L12; [dev-tools-and-testing.md](dev-tools-and-testing.md) | Mae decided keep, M1 for L12: the opponent as it behaves today, with both builders, issuing planning actions like a player. To confirm: whether the counter-picking builder is in M1 | The opponent of L12 | |
 | D25 | Randomness | Where do random numbers come from? | Legacy rows L38, L51, L60 and Lesson 23; [simulation-structure.md](simulation-structure.md) | A generator owned by the simulation state, seeded per round from a shared seed, included in the digest | All of it | |
-| D26 | Visual style and team identity | How do units and teams look? | Legacy rows L15, L27; [rendering.md](rendering.md), [ui.md](ui.md) | Flat shapes, one per unit kind; teams differ by colour and by a marker or pattern | All of it | |
+| D26 | Visual style and team identity | How do units and teams look? | Legacy rows L15, L27; [rendering.md](rendering.md), [ui.md](ui.md) | Flat shapes, one per unit kind. Mae's note on L15: colour-blind-friendly palettes for now. To confirm: colour only, or colour plus a marker so that W4 holds as written | All of it | |
 | D27 | Screens and flow | What is on each screen and where does each control lead? | [wireframes/](wireframes/README.md); legacy rows L17 to L24 | The ten screens in the wireframes | All ten | |
-| D28 | Chat | Can players send text? | Legacy row L13 | Not in M1; needs a moderation and privacy decision first | Nothing | |
+| D28 | Chat | Can players send text? | Legacy row L13 | Mae decided keep, M1 for L13. Proposed rules: chat as in the old game, in the lobby and in a match; sent only to the players in that match; never written to log files; 200-character limit; a per-player mute; no word filter | Text chat | |
 
 ## How the choices depend on each other
 
@@ -71,7 +71,7 @@ Not measured anywhere yet: rendering speed (the cloud machine has no graphics de
 
 ## First milestone, in one place
 
-Needed: D1 to D15, D17, D18 (duel only), D25 to D27, the 13 unit kinds, and whichever of D22 to D24 Mae picks under brief B7.6. Waiting: audio (D16), chat (D28), matches of more than two players, reconnect, key rebinding, screen-reader support, destructible cover, the counter-picking AI.
+Needed: D1 to D15, D17, D18 (duel only), D22 to D28 as Mae decided them in the legacy audit ([decision note](../decisions/2026-12-09-legacy-fates.md)): the 13 unit kinds, techs, economy, build phase, draft/ban, walls, the AI opponent, chat, key rebinding. Waiting: audio (D16), matches of more than two players (the networking already supports them), reconnect, screen-reader support, destructible cover.
 
 One proposal beyond the legacy audit's M1 marks (B10.5 "if `legacy.md` holds something that should join the first milestone and is not named there, propose it"): none. The rows already marked M1 there are the ones these notes assume.
 
