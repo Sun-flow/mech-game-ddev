@@ -22,7 +22,7 @@ The plan, top to bottom. The first unticked box is the next action. Tick a box i
 - [x] Design notes: simulation structure and number representation; pathfinding; physics and collision; netcode model and networking transport; hosting and joining; rendering; windowing and input; UI; camera; settings and display modes; serialization; logging; dev tools and test environment; audio; build and packaging; arena and player layout for up to 8
 - [x] Wireframes of each core screen in `context/design/wireframes/`
 - [x] First-milestone column of the index filled in; proposals from `legacy.md` for B7.6
-- [ ] **Gate 2:** open the design pull request; summarize each system and every undecided legacy row for Mae
+- [x] **Gate 2:** open the design pull request; summarize each system and every undecided legacy row for Mae
 - [ ] Discuss with Mae; revise notes; record every choice in `decisions/` and in each note's Decision section
 - [ ] Turn every legacy row decided as keep or change into a definition-of-done item
 - [ ] Mae merges the Gate 2 pull request
