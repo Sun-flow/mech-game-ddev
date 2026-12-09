@@ -79,7 +79,7 @@ All checked 2026-12-09.
 - quinn README: "a pure-Rust, async-compatible implementation of the IETF QUIC transport protocol", tested on Linux, macOS and Windows. https://github.com/quinn-rs/quinn. `quinn` 0.11.12, 2026-09-14.
 - renet README: https://github.com/lucaspoffo/renet. steamworks README: https://github.com/Noxime/steamworks-rs. `laminar` 0.5.0: https://crates.io/crates/laminar.
 - Traffic figures: [netcode-latency spike](../../spikes/netcode-latency/README.md).
-- Not verified: the exact text length of an iroh invite (derived from a 32-byte key), who else runs public relays, and connection success on real home networks. A connection test between treemom's machine and a second network would settle the last point before the spec fixes the choice.
+- Not verified: the exact text length of an iroh invite (derived from a 32-byte key), who else runs public relays, and connection success between two home networks. Measured on 2026-12-09 ([transport-connect spike](../../spikes/transport-connect/README.md)): treemom's PC on her home network joined a host on a cloud runner in a data centre; connected through the relay in 79 ms, direct path in use after 336 ms, 150 of 150 pings echoed, median round trip 26.8 ms. Two home routers facing each other are the harder case and were not run; the first build's two-network match (NE1) checks it.
 
 ## Recommendation
 
@@ -87,7 +87,7 @@ A transport interface, with iroh as the first implementation and the relay addre
 
 ## Decision
 
-treemom, 2026-12-09: option A, a transport interface with iroh as the first implementation and the relay address in settings. More than two players connect as a star through the host; the lobby, the protocol and the tests handle up to 8 players from the first milestone, though only the two-player board ships. Tested so far ([transport-connect spike](../../spikes/transport-connect/README.md), 2026-12-09): both ends on one Windows PC connected in 88 ms and moved to a direct path after 180 ms, with both ends reaching a public relay. Not yet tested: a connection between two different networks.
+treemom, 2026-12-09: option A, a transport interface with iroh as the first implementation and the relay address in settings. More than two players connect as a star through the host; the lobby, the protocol and the tests handle up to 8 players from the first milestone, though only the two-player board ships. Tested so far ([transport-connect spike](../../spikes/transport-connect/README.md), 2026-12-09): both ends on one Windows PC connected in 88 ms and moved to a direct path after 180 ms, with both ends reaching a public relay; and her PC on a home network joined a host on a cloud machine in a data centre in 79 ms through the relay, moving to a direct path after 336 ms, median round trip 26.8 ms. Not yet tested: two home networks, each behind its own router; the first build's two-network match (NE1) covers it.
 
 Recorded in [the decision note](../decisions/2026-12-09-design-choices-and-answers.md).
 

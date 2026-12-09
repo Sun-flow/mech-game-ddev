@@ -6,10 +6,11 @@ When treemom answers: record the answer in `decisions/`, move the row to Answere
 
 ## Open
 
-None. Every question so far was answered on 2026-12-09.
+One, raised on 2026-12-09 after the questions before it were all answered.
 
 | # | Question | Proposed default | Affects |
 | --- | --- | --- | --- |
+| Q28 | Windows builds are unsigned. A PC with Smart App Control switched on refuses an unsigned program with no "run anyway" (seen on 2026-12-09 with the connection spike on a second laptop; Microsoft's FAQ says there is no bypass for a single app). Are builds signed, and from when? | The first milestone ships unsigned zips, and the README in the zip says that a PC with Smart App Control on will refuse the game and that Windows may show a warning elsewhere. Signing is decided before a build goes to playtesters beyond treemom's own machines; the ways to sign and what they cost are researched then, not assumed now. Nothing in the build depends on the answer. | Build and packaging ([design/build-and-packaging.md](design/build-and-packaging.md)); the playtest README |
 
 ## Answered
 
