@@ -86,6 +86,16 @@ Reference games and the old code are evidence for design notes, never rules.
 
 Filled in when the build starts (B10.7): the marked region each feature area owns, and what counts as shared code.
 
+The build plan is in `SPECS.md` section 15 (S12): work packages, what each needs, what runs in parallel, and an effort tier per package. The spec names the tiers; this is what each tier means in practice, and it is updated here when models change (proposed 2026-12-09, treemom may change it):
+
+| Tier | Agent | Review |
+| --- | --- | --- |
+| Deep | the strongest model available to the session, at high effort | a second agent reads the diff against the package's spec sections |
+| Standard | a mid-range model at medium effort | the package's own tests |
+| Light | the smallest model that passes the package's tests | the package's own tests |
+
+To conserve tokens, an agent is given its package row, the spec sections that row lists and the interfaces it uses, not the whole spec; and no more agents are started than there are packages whose needs are met.
+
 ## Gotchas and preferences
 
 - 2026-12-09: A cloud session cannot open a game window, so it cannot observe on-screen behaviour. Anything about feel (camera, menus) needs a session on treemom's machine or treemom's own report.

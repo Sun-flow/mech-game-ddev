@@ -6,7 +6,7 @@ The checklist for brief B6.1. Tick a box in the commit that finishes it. IDs ref
 
 - [x] Every system in B5.2 has a design note or a "fixed by the brief" row in the design index (TC2), with dated evidence (P9) and spikes where a number decides (TC3, P10, CQ11)
 - [x] A wireframe exists for each core screen (VZ1)
-- [x] Every open question is answered or its default accepted by treemom (P5): Q1 to Q43 are answered
+- [x] Every open question is answered or its default accepted by treemom (P5): Q1 to Q44 are answered
 - [x] Every row of the design index and of `legacy.md` has treemom's decision, recorded in `decisions/` (P6); every keep or change row is a definition-of-done item
 - [x] Any departure from the brief is approved and listed at the top of `brief.md` (P7)
 - [x] The Gate 2 pull request is merged
@@ -27,11 +27,12 @@ The checklist for brief B6.1. Tick a box in the commit that finishes it. IDs ref
 12. Data: the complete unit, tech and economy tables written out, plus derived values, satisfying every rule in `domain.md`.
 13. Dev tools, logging and test environment: log events and their format, how a battle or match is traced end to end, the determinism harness, and debug tools.
 14. Acceptance criteria: a numbered list of verifiable conditions, at least one per interactive behaviour, per hard rule and per performance budget (S3).
-15. Milestones and out of scope (S4, S5).
+15. Milestones and out of scope (S4, S5), with the build plan: packages, dependencies, what runs in parallel, effort tiers (S12).
 
 ## After writing
 
 - [ ] Every definition-of-done item maps to a section (S6)
+- [ ] Section 15 has the build plan (S12)
 - [ ] Every spec and criterion is marked first milestone or later (S4); the out-of-scope list has every legacy row decided as drop (S5)
 - [ ] Data cross-checked against `domain.md`, every derived number recomputed by hand (S7)
 - [ ] Cold-read test: a fresh agent given only `SPECS.md` lists no questions (S8); result recorded in the log entry

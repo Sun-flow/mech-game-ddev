@@ -48,6 +48,7 @@ treemom decided the legacy rows on 2026-12-09 ([decision note](decisions/2026-12
 | S9 | `SPECS.md` is written only from recorded decisions. | B10.1 rule 7 | Each A-number cites a question, legacy row or design note that has a decision |
 | S10 | Section 2 gives exact toolchain and crate versions, target platforms and banned tools, each citing its design decision. | B10.6; legacy L28, L39, L40 | Read section 2 |
 | S11 | The numbers in `balance/` live in the `SPECS.md` data tables, the reasoning is kept as a reference note in `context/`, and the `balance/` folder is removed when the rewrite lands. | legacy L45 | Compare the tables; the reference note exists; the folder is gone after the build |
+| S12 | `SPECS.md` has a build plan for the first milestone: the work packages, what each needs before it can start, which can be built at the same time, and the effort tier each needs, so that the right agent can be given to each. | decision 2026-12-09-build-plan.md | Read the plan in section 15; every crate of section 5 is covered and no package needs a later one |
 
 ## TC. Technical constraints
 
