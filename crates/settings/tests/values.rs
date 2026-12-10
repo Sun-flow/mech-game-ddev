@@ -1,0 +1,184 @@
+//! The settings and their ranges of SPECS.md section 12.11.
+
+use settings::values::{FILE_VERSION, range};
+use settings::{
+    Bindings, DiagLevel, DisplayMode, EventLevel, HealthBars, NumberSetting, Settings,
+    TeamPatterns, ValueRange,
+};
+
+fn expected(min: u32, max: u32, step: u32, default: u32) -> ValueRange {
+    ValueRange {
+        min,
+        max,
+        step,
+        default,
+    }
+}
+
+#[test]
+fn every_range_matches_the_table() {
+    assert_eq!(range(NumberSetting::FrameCap), expected(30, 360, 1, 0));
+    assert_eq!(
+        range(NumberSetting::InterfaceScale),
+        expected(75, 200, 5, 100)
+    );
+    assert_eq!(range(NumberSetting::PanSpeed), expected(25, 300, 1, 100));
+    assert_eq!(range(NumberSetting::ZoomSpeed), expected(25, 300, 1, 100));
+    assert_eq!(
+        range(NumberSetting::RotationSpeed),
+        expected(30, 180, 1, 90)
+    );
+    assert_eq!(
+        range(NumberSetting::CameraEasingMs),
+        expected(0, 300, 1, 100)
+    );
+}
+
+#[test]
+fn the_file_version_is_one() {
+    assert_eq!(FILE_VERSION, 1);
+}
+
+#[test]
+fn the_defaults_are_those_of_the_spec() {
+    let settings = Settings::default();
+    let display = &settings.display;
+    assert_eq!(display.mode, DisplayMode::Windowed);
+    assert_eq!((display.window_width, display.window_height), (1280, 720));
+    assert_eq!(display.monitor, "");
+    assert_eq!(display.exclusive_width, 0);
+    assert_eq!(display.exclusive_height, 0);
+    assert_eq!(display.exclusive_refresh_mhz, 0);
+    assert!(display.vsync);
+    assert_eq!(display.frame_cap, 0);
+    assert_eq!(display.interface_scale, 100);
+    let controls = &settings.controls;
+    assert_eq!(controls.pan_speed, 100);
+    assert_eq!(controls.zoom_speed, 100);
+    assert_eq!(controls.rotation_speed, 90);
+    assert!(!controls.edge_scrolling);
+    assert_eq!(controls.camera_easing_ms, 100);
+    assert_eq!(controls.bindings, Bindings::defaults());
+    let interface = &settings.interface;
+    assert!(!interface.reduced_motion);
+    assert_eq!(interface.team_patterns, TeamPatterns::Normal);
+    assert_eq!(interface.health_bars, HealthBars::Damaged);
+    assert!(!interface.damage_numbers);
+    assert_eq!(settings.network.display_name, "");
+    assert_eq!(settings.network.relay, "");
+    let logging = &settings.logging;
+    assert_eq!(logging.event_level, EventLevel::Normal);
+    assert_eq!(logging.diag_level, DiagLevel::Warn);
+    assert_eq!(logging.log_dir, "");
+    assert!(!logging.network_diagnostics);
+}
+
+#[test]
+fn the_defaults_are_inside_their_ranges() {
+    let mut settings = Settings::default();
+    let before = settings.clone();
+    settings.clamp();
+    assert_eq!(settings, before);
+}
+
+fn clamped_frame_cap(value: u32) -> u32 {
+    let mut settings = Settings::default();
+    settings.display.frame_cap = value;
+    settings.clamp();
+    settings.display.frame_cap
+}
+
+fn clamped_scale(value: u32) -> u32 {
+    let mut settings = Settings::default();
+    settings.display.interface_scale = value;
+    settings.clamp();
+    settings.display.interface_scale
+}
+
+#[test]
+fn the_frame_cap_is_off_or_30_to_360() {
+    for (given, wanted) in [
+        (0, 0),
+        (1, 30),
+        (29, 30),
+        (30, 30),
+        (144, 144),
+        (360, 360),
+        (361, 360),
+        (u32::MAX, 360),
+    ] {
+        assert_eq!(clamped_frame_cap(given), wanted, "{given}");
+    }
+}
+
+#[test]
+fn the_interface_scale_is_75_to_200_in_steps_of_5() {
+    for (given, wanted) in [
+        (0, 75),
+        (74, 75),
+        (75, 75),
+        (77, 75),
+        (78, 80),
+        (100, 100),
+        (198, 200),
+        (200, 200),
+        (201, 200),
+        (500, 200),
+        (u32::MAX, 200),
+    ] {
+        assert_eq!(clamped_scale(given), wanted, "{given}");
+    }
+}
+
+#[test]
+fn the_speeds_and_the_easing_are_clamped() {
+    let mut settings = Settings::default();
+    settings.controls.pan_speed = 24;
+    settings.controls.zoom_speed = 301;
+    settings.controls.rotation_speed = 29;
+    settings.controls.camera_easing_ms = 301;
+    settings.clamp();
+    assert_eq!(settings.controls.pan_speed, 25);
+    assert_eq!(settings.controls.zoom_speed, 300);
+    assert_eq!(settings.controls.rotation_speed, 30);
+    assert_eq!(settings.controls.camera_easing_ms, 300);
+
+    settings.controls.pan_speed = 0;
+    settings.controls.zoom_speed = 25;
+    settings.controls.rotation_speed = 181;
+    settings.controls.camera_easing_ms = 0;
+    settings.clamp();
+    assert_eq!(settings.controls.pan_speed, 25);
+    assert_eq!(settings.controls.zoom_speed, 25);
+    assert_eq!(settings.controls.rotation_speed, 180);
+    assert_eq!(settings.controls.camera_easing_ms, 0);
+}
+
+#[test]
+fn the_display_name_is_cut_to_24_characters_not_bytes() {
+    let mut settings = Settings::default();
+    settings.network.display_name = "a".repeat(30);
+    settings.clamp();
+    assert_eq!(settings.network.display_name, "a".repeat(24));
+
+    settings.network.display_name = "\u{e9}\u{4e2d}".repeat(15);
+    settings.clamp();
+    assert_eq!(settings.network.display_name, "\u{e9}\u{4e2d}".repeat(12));
+    assert_eq!(settings.network.display_name.chars().count(), 24);
+
+    settings.network.display_name = "b".repeat(24);
+    settings.clamp();
+    assert_eq!(settings.network.display_name, "b".repeat(24));
+}
+
+#[test]
+fn clamping_changes_nothing_else() {
+    let mut settings = Settings::default();
+    settings.display.window_width = 99_999;
+    settings.display.monitor = "Monitor 1".to_string();
+    settings.network.relay = "https://relay.example".to_string();
+    settings.logging.log_dir = "x".repeat(500);
+    let before = settings.clone();
+    settings.clamp();
+    assert_eq!(settings, before);
+}

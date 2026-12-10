@@ -73,6 +73,13 @@ impl GameLog {
         todo!()
     }
 
+    /// As [`GameLog::start`], in the folders given instead of the per-user
+    /// ones; `config.log_dir` is not read. For tests and the harness, which
+    /// must not write into the real data folder.
+    pub fn start_in(folders: DataFolders, config: LogConfig) -> std::io::Result<GameLog> {
+        todo!()
+    }
+
     /// The instance name this copy ended up with: the one in its file names
     /// and its events (LG4).
     pub fn instance(&self) -> &str {

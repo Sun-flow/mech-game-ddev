@@ -1,10 +1,5 @@
 //! The client settings and their ranges (SPECS.md section 12.11).
 
-#![expect(
-    unused_variables,
-    reason = "the bodies are placeholders until package 6 fills them"
-)]
-
 use crate::bindings::Bindings;
 
 /// The `version` of the settings file this game writes. A file with a higher
@@ -193,13 +188,72 @@ pub struct ValueRange {
 /// The range of a number setting, from the table of section 12.11. The
 /// settings screen and the loader read the same row.
 pub fn range(setting: NumberSetting) -> ValueRange {
-    todo!()
+    let (min, max, step, default) = match setting {
+        NumberSetting::FrameCap => (30, 360, 1, 0),
+        NumberSetting::InterfaceScale => (75, 200, 5, 100),
+        NumberSetting::PanSpeed | NumberSetting::ZoomSpeed => (25, 300, 1, 100),
+        NumberSetting::RotationSpeed => (30, 180, 1, 90),
+        NumberSetting::CameraEasingMs => (0, 300, 1, 100),
+    };
+    ValueRange {
+        min,
+        max,
+        step,
+        default,
+    }
+}
+
+/// The longest display name, in characters.
+const DISPLAY_NAME_MAX_CHARS: usize = 24;
+
+impl ValueRange {
+    /// The value, brought inside the range.
+    fn clamp(self, value: u32) -> u32 {
+        value.clamp(self.min, self.max)
+    }
 }
 
 /// The defaults of section 12.11: the file a first start writes.
 impl Default for Settings {
     fn default() -> Settings {
-        todo!()
+        Settings {
+            display: DisplaySettings {
+                mode: DisplayMode::Windowed,
+                window_width: 1280,
+                window_height: 720,
+                monitor: String::new(),
+                exclusive_width: 0,
+                exclusive_height: 0,
+                exclusive_refresh_mhz: 0,
+                vsync: true,
+                frame_cap: range(NumberSetting::FrameCap).default,
+                interface_scale: range(NumberSetting::InterfaceScale).default,
+            },
+            controls: ControlSettings {
+                pan_speed: range(NumberSetting::PanSpeed).default,
+                zoom_speed: range(NumberSetting::ZoomSpeed).default,
+                rotation_speed: range(NumberSetting::RotationSpeed).default,
+                edge_scrolling: false,
+                camera_easing_ms: range(NumberSetting::CameraEasingMs).default,
+                bindings: Bindings::defaults(),
+            },
+            interface: InterfaceSettings {
+                reduced_motion: false,
+                team_patterns: TeamPatterns::Normal,
+                health_bars: HealthBars::Damaged,
+                damage_numbers: false,
+            },
+            network: NetworkSettings {
+                display_name: String::new(),
+                relay: String::new(),
+            },
+            logging: LoggingSettings {
+                event_level: EventLevel::Normal,
+                diag_level: DiagLevel::Warn,
+                log_dir: String::new(),
+                network_diagnostics: false,
+            },
+        }
     }
 }
 
@@ -208,6 +262,25 @@ impl Settings {
     /// it; a frame cap of 1 to 29 becomes 30; the interface scale goes to a
     /// step of 5.
     pub fn clamp(&mut self) {
-        todo!()
+        let display = &mut self.display;
+        if display.frame_cap != 0 {
+            display.frame_cap = range(NumberSetting::FrameCap).clamp(display.frame_cap);
+        }
+        let scale = range(NumberSetting::InterfaceScale);
+        let step = scale.step;
+        display.interface_scale = (scale.clamp(display.interface_scale) + step / 2) / step * step;
+
+        let controls = &mut self.controls;
+        controls.pan_speed = range(NumberSetting::PanSpeed).clamp(controls.pan_speed);
+        controls.zoom_speed = range(NumberSetting::ZoomSpeed).clamp(controls.zoom_speed);
+        controls.rotation_speed =
+            range(NumberSetting::RotationSpeed).clamp(controls.rotation_speed);
+        controls.camera_easing_ms =
+            range(NumberSetting::CameraEasingMs).clamp(controls.camera_easing_ms);
+
+        let name = &mut self.network.display_name;
+        if let Some((end, _)) = name.char_indices().nth(DISPLAY_NAME_MAX_CHARS) {
+            name.truncate(end);
+        }
     }
 }

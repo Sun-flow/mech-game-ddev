@@ -4,14 +4,51 @@
 //! A settings file is input from a file: nothing here may panic on its
 //! contents (R5.5).
 
-#![expect(
-    unused_variables,
-    reason = "the bodies are placeholders until package 6 fills them"
-)]
-
+use std::fs;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
-use crate::values::Settings;
+use directories::ProjectDirs;
+use toml::{Table, Value};
+
+use crate::actions::Action;
+use crate::bindings::{Bindings, KeyChord};
+use crate::values::{
+    DiagLevel, DisplayMode, EventLevel, FILE_VERSION, HealthBars, Settings, TeamPatterns,
+};
+
+/// The name of the temporary file a save is written to before it replaces the
+/// settings file.
+const TEMPORARY_FILE_NAME: &str = "settings.toml.tmp";
+
+/// The column the comment of a line starts in, in the layout of section 12.11.
+const COMMENT_COLUMN: usize = 29;
+
+/// The names of an enum setting's values in the file.
+const DISPLAY_MODES: [(&str, DisplayMode); 3] = [
+    ("windowed", DisplayMode::Windowed),
+    ("borderless", DisplayMode::Borderless),
+    ("exclusive", DisplayMode::Exclusive),
+];
+const TEAM_PATTERNS: [(&str, TeamPatterns); 2] = [
+    ("normal", TeamPatterns::Normal),
+    ("bold", TeamPatterns::Bold),
+];
+const HEALTH_BARS: [(&str, HealthBars); 3] = [
+    ("always", HealthBars::Always),
+    ("damaged", HealthBars::Damaged),
+    ("never", HealthBars::Never),
+];
+const EVENT_LEVELS: [(&str, EventLevel); 2] = [
+    ("normal", EventLevel::Normal),
+    ("detail", EventLevel::Detail),
+];
+const DIAG_LEVELS: [(&str, DiagLevel); 4] = [
+    ("error", DiagLevel::Error),
+    ("warn", DiagLevel::Warn),
+    ("info", DiagLevel::Info),
+    ("debug", DiagLevel::Debug),
+];
 
 /// The settings file's name.
 pub const FILE_NAME: &str = "settings.toml";
@@ -60,14 +97,382 @@ pub struct Loaded {
 /// its range is clamped; a value of the wrong type, or a missing key, takes
 /// its default; unknown keys are ignored.
 pub fn parse(text: &str) -> Result<Settings, FileError> {
-    todo!()
+    let root: Table = text.parse().map_err(|_| FileError::NotToml)?;
+    if let Some(Value::Integer(version)) = root.get("version")
+        && *version > i64::from(FILE_VERSION)
+    {
+        return Err(FileError::NewerVersion);
+    }
+    let mut settings = Settings::default();
+    read_display(&group(&root, "display"), &mut settings);
+    read_controls(&group(&root, "controls"), &mut settings);
+    read_interface(&group(&root, "interface"), &mut settings);
+    read_network(&group(&root, "network"), &mut settings);
+    read_logging(&group(&root, "logging"), &mut settings);
+    settings.clamp();
+    Ok(settings)
+}
+
+/// The table of a group, or an empty one when it is missing or not a table.
+fn group(table: &Table, name: &str) -> Table {
+    table
+        .get(name)
+        .and_then(Value::as_table)
+        .cloned()
+        .unwrap_or_default()
+}
+
+/// An integer read as a `u32`: below 0 is 0 and above `u32::MAX` is
+/// `u32::MAX`. Any other type takes the default.
+fn read_u32(table: &Table, key: &str, default: u32) -> u32 {
+    match table.get(key) {
+        Some(Value::Integer(value)) => {
+            u32::try_from((*value).clamp(0, i64::from(u32::MAX))).unwrap_or(default)
+        }
+        _ => default,
+    }
+}
+
+fn read_bool(table: &Table, key: &str, default: bool) -> bool {
+    table.get(key).and_then(Value::as_bool).unwrap_or(default)
+}
+
+fn read_string(table: &Table, key: &str, default: &str) -> String {
+    table
+        .get(key)
+        .and_then(Value::as_str)
+        .unwrap_or(default)
+        .to_string()
+}
+
+/// A string naming one of the values of an enum setting; anything else takes
+/// the default.
+fn read_choice<T: Copy>(table: &Table, key: &str, names: &[(&str, T)], default: T) -> T {
+    let Some(text) = table.get(key).and_then(Value::as_str) else {
+        return default;
+    };
+    names
+        .iter()
+        .find(|(name, _)| *name == text)
+        .map_or(default, |&(_, value)| value)
+}
+
+fn read_display(table: &Table, settings: &mut Settings) {
+    let display = &mut settings.display;
+    display.mode = read_choice(table, "mode", &DISPLAY_MODES, display.mode);
+    display.window_width = read_u32(table, "window_width", display.window_width);
+    display.window_height = read_u32(table, "window_height", display.window_height);
+    display.monitor = read_string(table, "monitor", &display.monitor);
+    display.exclusive_width = read_u32(table, "exclusive_width", display.exclusive_width);
+    display.exclusive_height = read_u32(table, "exclusive_height", display.exclusive_height);
+    display.exclusive_refresh_mhz = read_u32(
+        table,
+        "exclusive_refresh_mhz",
+        display.exclusive_refresh_mhz,
+    );
+    display.vsync = read_bool(table, "vsync", display.vsync);
+    display.frame_cap = read_u32(table, "frame_cap", display.frame_cap);
+    display.interface_scale = read_u32(table, "interface_scale", display.interface_scale);
+}
+
+fn read_controls(table: &Table, settings: &mut Settings) {
+    let controls = &mut settings.controls;
+    controls.pan_speed = read_u32(table, "pan_speed", controls.pan_speed);
+    controls.zoom_speed = read_u32(table, "zoom_speed", controls.zoom_speed);
+    controls.rotation_speed = read_u32(table, "rotation_speed", controls.rotation_speed);
+    controls.edge_scrolling = read_bool(table, "edge_scrolling", controls.edge_scrolling);
+    controls.camera_easing_ms = read_u32(table, "camera_easing_ms", controls.camera_easing_ms);
+    read_bindings(&group(table, "bindings"), &mut controls.bindings);
+}
+
+fn read_interface(table: &Table, settings: &mut Settings) {
+    let interface = &mut settings.interface;
+    interface.reduced_motion = read_bool(table, "reduced_motion", interface.reduced_motion);
+    interface.team_patterns = read_choice(
+        table,
+        "team_patterns",
+        &TEAM_PATTERNS,
+        interface.team_patterns,
+    );
+    interface.health_bars = read_choice(table, "health_bars", &HEALTH_BARS, interface.health_bars);
+    interface.damage_numbers = read_bool(table, "damage_numbers", interface.damage_numbers);
+}
+
+fn read_network(table: &Table, settings: &mut Settings) {
+    let network = &mut settings.network;
+    network.display_name = read_string(table, "display_name", &network.display_name);
+    network.relay = read_string(table, "relay", &network.relay);
+}
+
+fn read_logging(table: &Table, settings: &mut Settings) {
+    let logging = &mut settings.logging;
+    logging.event_level = read_choice(table, "event_level", &EVENT_LEVELS, logging.event_level);
+    logging.diag_level = read_choice(table, "diag_level", &DIAG_LEVELS, logging.diag_level);
+    logging.log_dir = read_string(table, "log_dir", &logging.log_dir);
+    logging.network_diagnostics =
+        read_bool(table, "network_diagnostics", logging.network_diagnostics);
+}
+
+/// One slot as the file writes it: `""` is an empty slot. `None` for text
+/// that is neither.
+fn read_slot(value: &Value) -> Option<Option<KeyChord>> {
+    let text = value.as_str()?;
+    if text.is_empty() {
+        return Some(None);
+    }
+    KeyChord::parse(text).map(Some)
+}
+
+/// The two slots of one `[controls.bindings]` entry: an array of exactly two
+/// strings, each empty or a chord.
+fn read_slot_pair(value: &Value) -> Option<[Option<KeyChord>; 2]> {
+    let [first, second] = value.as_array()?.as_slice() else {
+        return None;
+    };
+    Some([read_slot(first)?, read_slot(second)?])
+}
+
+fn read_bindings(table: &Table, bindings: &mut Bindings) {
+    for (name, value) in table {
+        let (Some(action), Some(pair)) = (Action::from_name(name), read_slot_pair(value)) else {
+            continue;
+        };
+        bindings.slots[action as usize] = pair;
+    }
+    empty_unusable_slots(bindings);
+}
+
+/// Visits every slot in table order and empties a fixed key alone and a key
+/// that conflicts with a slot visited earlier.
+fn empty_unusable_slots(bindings: &mut Bindings) {
+    for action in Action::ALL {
+        for slot in 0..2 {
+            let Some(chord) = bindings.of(action)[slot].clone() else {
+                continue;
+            };
+            let unusable =
+                chord.is_fixed_alone() || bindings.find_conflict(action, &chord, true).is_some();
+            if unusable {
+                bindings.slots[action as usize][slot] = None;
+            }
+        }
+    }
+}
+
+/// A string as a TOML value, with the escaping the format needs.
+fn quoted(text: &str) -> String {
+    Value::String(text.to_string()).to_string()
+}
+
+/// A name from a table of an enum setting's values, quoted.
+fn quoted_choice<T: Copy + PartialEq>(names: &[(&str, T)], value: T) -> String {
+    let name = names
+        .iter()
+        .find(|(_, candidate)| *candidate == value)
+        .map_or("", |&(name, _)| name);
+    quoted(name)
+}
+
+/// One line of the file: `key = value`, and the comment from its column, or
+/// after one space when the value is too long for that.
+fn setting_line(key: &str, value: &str, comment: &str) -> String {
+    let assignment = format!("{key} = {value}");
+    let padding = COMMENT_COLUMN
+        .saturating_sub(assignment.chars().count())
+        .max(1);
+    format!("{assignment}{}{comment}\n", " ".repeat(padding))
+}
+
+/// A line with no comment.
+fn plain_line(key: &str, value: &str) -> String {
+    format!("{key} = {value}\n")
+}
+
+/// The binding entries: one line per action that differs from its default,
+/// in table order.
+fn binding_lines(bindings: &Bindings) -> String {
+    let defaults = Bindings::defaults();
+    let mut text = String::new();
+    for action in Action::ALL {
+        if bindings.of(action) == defaults.of(action) {
+            continue;
+        }
+        let slots: Vec<String> = bindings
+            .of(action)
+            .iter()
+            .map(|slot| quoted(&slot.as_ref().map(KeyChord::to_text).unwrap_or_default()))
+            .collect();
+        text.push_str(&format!(
+            "{} = [{}]\n",
+            quoted(action.name()),
+            slots.join(", ")
+        ));
+    }
+    text
+}
+
+fn display_lines(settings: &Settings) -> String {
+    let display = &settings.display;
+    let mut text = String::from("[display]\n");
+    text.push_str(&setting_line(
+        "mode",
+        &quoted_choice(&DISPLAY_MODES, display.mode),
+        "# \"windowed\", \"borderless\", \"exclusive\"",
+    ));
+    text.push_str(&plain_line(
+        "window_width",
+        &display.window_width.to_string(),
+    ));
+    text.push_str(&plain_line(
+        "window_height",
+        &display.window_height.to_string(),
+    ));
+    text.push_str(&setting_line(
+        "monitor",
+        &quoted(&display.monitor),
+        "# the monitor's name as the system reports it; \"\" is the primary one",
+    ));
+    text.push_str(&setting_line(
+        "exclusive_width",
+        &display.exclusive_width.to_string(),
+        "# 0 in all three: the monitor's current mode",
+    ));
+    text.push_str(&plain_line(
+        "exclusive_height",
+        &display.exclusive_height.to_string(),
+    ));
+    text.push_str(&plain_line(
+        "exclusive_refresh_mhz",
+        &display.exclusive_refresh_mhz.to_string(),
+    ));
+    text.push_str(&plain_line("vsync", &display.vsync.to_string()));
+    text.push_str(&setting_line(
+        "frame_cap",
+        &display.frame_cap.to_string(),
+        "# 0 is off; otherwise 30 to 360 (1 to 29 are read as 30)",
+    ));
+    text.push_str(&setting_line(
+        "interface_scale",
+        &display.interface_scale.to_string(),
+        "# per cent, 75 to 200, in steps of 5",
+    ));
+    text
+}
+
+fn controls_lines(settings: &Settings) -> String {
+    let controls = &settings.controls;
+    let mut text = String::from("[controls]\n");
+    text.push_str(&setting_line(
+        "pan_speed",
+        &controls.pan_speed.to_string(),
+        "# per cent, 25 to 300",
+    ));
+    text.push_str(&setting_line(
+        "zoom_speed",
+        &controls.zoom_speed.to_string(),
+        "# per cent, 25 to 300",
+    ));
+    text.push_str(&setting_line(
+        "rotation_speed",
+        &controls.rotation_speed.to_string(),
+        "# degrees per second, 30 to 180",
+    ));
+    text.push_str(&plain_line(
+        "edge_scrolling",
+        &controls.edge_scrolling.to_string(),
+    ));
+    text.push_str(&setting_line(
+        "camera_easing_ms",
+        &controls.camera_easing_ms.to_string(),
+        "# 0 to 300",
+    ));
+    text.push('\n');
+    text.push_str(&format!(
+        "{:<COMMENT_COLUMN$}# one entry per action that differs from its default\n",
+        "[controls.bindings]"
+    ));
+    text.push_str("# \"build.rotate\" = [\"KeyR\", \"\"]\n");
+    text.push_str(&binding_lines(&settings.controls.bindings));
+    text
+}
+
+fn interface_lines(settings: &Settings) -> String {
+    let interface = &settings.interface;
+    let mut text = String::from("[interface]\n");
+    text.push_str(&plain_line(
+        "reduced_motion",
+        &interface.reduced_motion.to_string(),
+    ));
+    text.push_str(&setting_line(
+        "team_patterns",
+        &quoted_choice(&TEAM_PATTERNS, interface.team_patterns),
+        "# \"normal\", \"bold\"",
+    ));
+    text.push_str(&setting_line(
+        "health_bars",
+        &quoted_choice(&HEALTH_BARS, interface.health_bars),
+        "# \"always\", \"damaged\", \"never\"",
+    ));
+    text.push_str(&plain_line(
+        "damage_numbers",
+        &interface.damage_numbers.to_string(),
+    ));
+    text
+}
+
+fn network_lines(settings: &Settings) -> String {
+    let network = &settings.network;
+    let mut text = String::from("[network]\n");
+    text.push_str(&setting_line(
+        "display_name",
+        &quoted(&network.display_name),
+        "# the first start fills in \"Player\" and four digits",
+    ));
+    text.push_str(&setting_line(
+        "relay",
+        &quoted(&network.relay),
+        "# \"\" is the library's public relays; otherwise a relay URL",
+    ));
+    text
+}
+
+fn logging_lines(settings: &Settings) -> String {
+    let logging = &settings.logging;
+    let mut text = String::from("[logging]\n");
+    text.push_str(&setting_line(
+        "event_level",
+        &quoted_choice(&EVENT_LEVELS, logging.event_level),
+        "# \"normal\", \"detail\"",
+    ));
+    text.push_str(&setting_line(
+        "diag_level",
+        &quoted_choice(&DIAG_LEVELS, logging.diag_level),
+        "# \"error\", \"warn\", \"info\", \"debug\"",
+    ));
+    text.push_str(&setting_line(
+        "log_dir",
+        &quoted(&logging.log_dir),
+        "# \"\" is the default folder",
+    ));
+    text.push_str(&plain_line(
+        "network_diagnostics",
+        &logging.network_diagnostics.to_string(),
+    ));
+    text
 }
 
 /// The text of the settings file for these settings, in the layout of
 /// section 12.11. `[controls.bindings]` holds one entry per action that
 /// differs from its default.
 pub fn to_toml(settings: &Settings) -> String {
-    todo!()
+    let groups = [
+        display_lines(settings),
+        controls_lines(settings),
+        interface_lines(settings),
+        network_lines(settings),
+        logging_lines(settings),
+    ];
+    format!("version = {FILE_VERSION}\n\n{}", groups.join("\n"))
 }
 
 /// Where `settings.toml` lives: the per-user configuration folder for the
@@ -75,17 +480,74 @@ pub fn to_toml(settings: &Settings) -> String {
 /// The path contains the user's name, so it is never logged, sent or shown
 /// (HR7).
 pub fn default_path() -> Option<PathBuf> {
-    todo!()
+    let directories = ProjectDirs::from("", "", APPLICATION_NAME)?;
+    Some(directories.config_dir().join(FILE_NAME))
+}
+
+/// The defaults after a file that cannot be used was set aside.
+fn reset_to_defaults(path: &Path, reason: ResetReason) -> Loaded {
+    set_aside(path);
+    Loaded {
+        settings: Settings::default(),
+        first_start: false,
+        reset: Some(reason),
+    }
+}
+
+/// Renames the unusable file to `settings.toml.bad` in its folder, replacing
+/// an older one. A failure is only a warning, which names no path (HR7).
+fn set_aside(path: &Path) {
+    let bad_path = path.with_file_name(BAD_FILE_NAME);
+    let _ = fs::remove_file(&bad_path);
+    if fs::rename(path, &bad_path).is_err() {
+        tracing::warn!("the unusable settings file could not be set aside");
+    }
 }
 
 /// Loads the settings at start. A missing file gives the defaults and
 /// `first_start`. A file that cannot be used is renamed `settings.toml.bad`
 /// (replacing an older one) and gives the defaults and the reason.
 pub fn load(path: &Path) -> Loaded {
-    todo!()
+    let bytes = match fs::read(path) {
+        Ok(bytes) => bytes,
+        Err(error) if error.kind() == ErrorKind::NotFound => {
+            return Loaded {
+                settings: Settings::default(),
+                first_start: true,
+                reset: None,
+            };
+        }
+        Err(_) => return reset_to_defaults(path, ResetReason::Unreadable),
+    };
+    let Ok(text) = String::from_utf8(bytes) else {
+        return reset_to_defaults(path, ResetReason::Unreadable);
+    };
+    match parse(&text) {
+        Ok(settings) => Loaded {
+            settings,
+            first_start: false,
+            reset: None,
+        },
+        Err(FileError::NotToml) => reset_to_defaults(path, ResetReason::Unreadable),
+        Err(FileError::NewerVersion) => reset_to_defaults(path, ResetReason::NewerVersion),
+    }
 }
 
-/// Writes the settings file, creating its folder if needed.
+/// Writes the settings file, creating its folder if needed. The text goes to
+/// a temporary file next to it, which then replaces it, so that a crash
+/// leaves no half a file.
 pub fn save(settings: &Settings, path: &Path) -> std::io::Result<()> {
-    todo!()
+    if let Some(folder) = path
+        .parent()
+        .filter(|folder| !folder.as_os_str().is_empty())
+    {
+        fs::create_dir_all(folder)?;
+    }
+    let temporary_path = path.with_file_name(TEMPORARY_FILE_NAME);
+    fs::write(&temporary_path, to_toml(settings))?;
+    let renamed = fs::rename(&temporary_path, path);
+    if renamed.is_err() {
+        let _ = fs::remove_file(&temporary_path);
+    }
+    renamed
 }
