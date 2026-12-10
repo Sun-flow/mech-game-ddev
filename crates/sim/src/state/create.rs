@@ -7,18 +7,28 @@ use crate::num::{Fx, PackId, Rng, Slot, UnitId, Vec2};
 use crate::rules::{MatchState, PlacedPack, PlayerState};
 
 /// R8.14: creates the battle state from the match state (the layout, the
-/// wall layout in use, and every player's slot, team, placed packs from every
-/// round so far and techs) and the round seed. Every placed pack's units are
-/// created at the positions of R8.23 with the IDs of R8.22; the unit list is
-/// sorted by ID; the generator is seeded (R6.23); every team's distance field
-/// is built; `tick` is 0.
+/// wall layout in use, and the slot, team, placed packs from every round so
+/// far and techs of every player who is not out) and the round seed. Every
+/// placed pack's units are created at the positions of R8.23 with the IDs of
+/// R8.22; the unit list is sorted by ID; the generator is seeded (R6.23);
+/// every team's distance field is built; `tick` is 0.
+///
+/// A player who is out has no units in the battle and is not one of its
+/// players (Q77): the battle is the one the match would give without them.
+/// So the battle's player list can skip slots; [`BattleState::player`] finds
+/// a player by slot.
 pub fn create_battle(match_state: &MatchState, round_seed: u64) -> BattleState {
     let layout = layout(match_state.layout);
     let walls =
         wall_layout(match_state.wall_layout).map_or_else(Vec::new, |row| row.walls.to_vec());
 
-    // "For each player" is ascending slot (R6.5).
-    let mut match_players: Vec<&PlayerState> = match_state.players.iter().collect();
+    // "For each player" is ascending slot (R6.5). A player who is out takes
+    // no part in the battle.
+    let mut match_players: Vec<&PlayerState> = match_state
+        .players
+        .iter()
+        .filter(|player| !player.out)
+        .collect();
     match_players.sort_by_key(|player| player.slot);
     let players: Vec<BattlePlayer> = match_players.iter().map(|p| battle_player(p)).collect();
 
@@ -532,5 +542,167 @@ mod tests {
             assert_eq!(unit.team, TeamId(slot));
             assert_eq!(state.fields[usize::from(slot)].team, TeamId(slot));
         }
+    }
+
+    /// A match on the test layout with one Sniper pack and one tech for each
+    /// of the given slots; every player is a team of their own.
+    fn sniper_match(slots: &[u8]) -> MatchState {
+        let players = slots
+            .iter()
+            .map(|&slot| {
+                let x = 420 * i32::from(slot % 4) + 210;
+                let y = 480 * i32::from(slot / 4) + 240;
+                let first = u32::from(slot) << 24 | 1;
+                match_player(
+                    slot,
+                    vec![placed(UnitKind::Sniper, point(x, y), false, first)],
+                    vec![OwnedTech {
+                        kind: UnitKind::Sniper,
+                        tech: Tech::HardenedFrame,
+                    }],
+                )
+            })
+            .collect();
+        MatchState {
+            layout: LayoutId::Test8,
+            wall_layout: WallLayoutId::NONE,
+            banned: Vec::new(),
+            round: 3,
+            players,
+            pack_totals: Vec::new(),
+        }
+    }
+
+    /// R8.14 (Q77): the battle is created from the players who are not out.
+    /// A player who is out has no units in it and is not one of its players.
+    #[test]
+    fn r8_14_a_player_who_is_out_has_no_units_in_the_battle() {
+        let mut state = sniper_match(&[0, 1, 2]);
+        state.players[1].out = true;
+        let battle = create_battle(&state, 5);
+
+        let owners: Vec<Slot> = battle.units.iter().map(|unit| unit.owner).collect();
+        assert_eq!(owners, [Slot(0), Slot(2)]);
+        let ids: Vec<u32> = battle.units.iter().map(|unit| unit.id.0).collect();
+        assert_eq!(ids, [1, 2 << 24 | 1]);
+
+        let slots: Vec<Slot> = battle.players.iter().map(|player| player.slot).collect();
+        assert_eq!(slots, [Slot(0), Slot(2)]);
+        assert!(battle.player(Slot(0)).is_some());
+        assert!(battle.player(Slot(1)).is_none());
+        assert_eq!(
+            battle.player(Slot(2)).map(|player| player.team),
+            Some(TeamId(2))
+        );
+        // Every unit still finds its owner's stats.
+        for unit in &battle.units {
+            assert_eq!(
+                battle.stats_of(unit),
+                &effective_stats(UnitKind::Sniper, &[Tech::HardenedFrame])
+            );
+        }
+
+        // Only the teams of the players who are not out get a field.
+        let teams: Vec<TeamId> = battle.fields.iter().map(|field| field.team).collect();
+        assert_eq!(teams, [TeamId(0), TeamId(2)]);
+        assert_eq!(battle.spawn_count, [0; 8]);
+    }
+
+    /// The battle is the one the same match gives without that player:
+    /// nothing of a player who is out reaches the battle state or its digest.
+    #[test]
+    fn r8_14_a_player_who_is_out_changes_nothing_in_the_battle() {
+        let mut with_out = sniper_match(&[0, 1, 2, 5]);
+        with_out.players[1].out = true;
+        with_out.players[3].out = true;
+        let without = sniper_match(&[0, 2]);
+        let battle = create_battle(&with_out, 11);
+        assert_eq!(battle, create_battle(&without, 11));
+        assert_eq!(battle.units.len(), 2);
+
+        // Whatever order the match lists its players in.
+        with_out.players.reverse();
+        assert_eq!(create_battle(&with_out, 11), battle);
+    }
+
+    /// In a duel this never arises in play, because the match ends when a
+    /// player is out; the rule holds there all the same.
+    #[test]
+    fn r8_14_a_duel_player_marked_out_has_no_units() {
+        let mut state = two_armies();
+        state.players[1].out = true;
+        let battle = create_battle(&state, 1);
+        assert_eq!(battle.units.len(), 5);
+        assert!(battle.units.iter().all(|unit| unit.owner == Slot(0)));
+        assert_eq!(battle.players.len(), 1);
+        assert_eq!(battle.players[0].slot, Slot(0));
+        assert_eq!(battle.fields.len(), 1);
+        assert_eq!(battle.fields[0].team, TeamId(0));
+
+        // The units that are there are the ones the whole match gives.
+        let whole = create_battle(&two_armies(), 1);
+        assert_eq!(battle.units, whole.units[..5]);
+        assert_eq!(battle.players[0], whole.players[0]);
+    }
+
+    /// A team whose other player is still in the match keeps its field and
+    /// that player's units.
+    #[test]
+    fn r8_14_a_team_fights_on_with_the_players_who_are_not_out() {
+        let mut state = sniper_match(&[0, 1, 2, 3]);
+        for (player, team) in state.players.iter_mut().zip([0, 0, 1, 1]) {
+            player.team = TeamId(team);
+        }
+        state.players[0].out = true;
+        let battle = create_battle(&state, 2);
+        let owners: Vec<(Slot, TeamId)> = battle
+            .units
+            .iter()
+            .map(|unit| (unit.owner, unit.team))
+            .collect();
+        assert_eq!(
+            owners,
+            [
+                (Slot(1), TeamId(0)),
+                (Slot(2), TeamId(1)),
+                (Slot(3), TeamId(1))
+            ]
+        );
+        let slots: Vec<Slot> = battle.players.iter().map(|player| player.slot).collect();
+        assert_eq!(slots, [Slot(1), Slot(2), Slot(3)]);
+        let teams: Vec<TeamId> = battle.fields.iter().map(|field| field.team).collect();
+        assert_eq!(teams, [TeamId(0), TeamId(1)]);
+    }
+
+    #[test]
+    fn r8_14_when_every_player_is_out_the_battle_is_empty() {
+        let mut state = sniper_match(&[0, 1, 2]);
+        for player in &mut state.players {
+            player.out = true;
+        }
+        let battle = create_battle(&state, 4);
+        assert!(battle.units.is_empty());
+        assert!(battle.players.is_empty());
+        assert!(battle.fields.is_empty());
+    }
+
+    /// A battle without the player of a middle slot runs: its ticks find
+    /// every unit's owner by slot, not by place in the list.
+    #[test]
+    fn r8_14_a_battle_without_a_player_who_is_out_runs() {
+        use crate::state::{TickFrame, step};
+
+        let mut state = sniper_match(&[0, 1, 2]);
+        state.players[1].out = true;
+        let mut battle = create_battle(&state, 5);
+        let mut same = create_battle(&sniper_match(&[0, 2]), 5);
+        let mut frame = TickFrame::default();
+        let mut same_frame = TickFrame::default();
+        for _ in 0..60 {
+            let status = step(&mut battle, &mut frame);
+            assert_eq!(status, step(&mut same, &mut same_frame));
+        }
+        assert_eq!(battle, same);
+        assert_eq!(battle.tick, 60);
     }
 }
