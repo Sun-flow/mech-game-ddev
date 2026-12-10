@@ -21,7 +21,7 @@ fn cameras() -> Vec<(Camera, ViewRect)> {
     let mut cameras = Vec::new();
     for view in [WINDOW, DOCKED_VIEW, view(0.0, 0.0, 600.0, 1200.0)] {
         for rotation in ROTATIONS {
-            for view_height in [300.0, 933.0, 1866.0] {
+            for view_height in [300.0, 1050.0, 1066.0] {
                 let camera = at_rest(
                     &duel_scene(0),
                     view,
@@ -40,10 +40,10 @@ fn cameras() -> Vec<(Camera, ViewRect)> {
 fn world_to_screen_and_back_returns_the_same_point() {
     let points = [
         world(0.0, 0.0),
-        world(1680.0, 960.0),
+        world(960.0, 1680.0),
         world(700.0, 350.0),
         world(-200.0, 1100.0),
-        world(1234.5, 67.8),
+        world(67.8, 1234.5),
     ];
     for (camera, view) in cameras() {
         for point in points {
@@ -135,7 +135,7 @@ fn a_positive_rotation_turns_the_field_counter_clockwise() {
 fn the_transform_draws_what_world_to_screen_draws() {
     for (camera, view) in cameras() {
         let transform = world_to_screen_transform(&camera, view);
-        for point in [world(0.0, 0.0), world(1680.0, 960.0), world(-30.0, 500.0)] {
+        for point in [world(0.0, 0.0), world(960.0, 1680.0), world(-30.0, 500.0)] {
             let by_numbers = ScreenPoint {
                 x: transform.xx * point.x + transform.xy * point.y + transform.tx,
                 y: transform.yx * point.x + transform.yy * point.y + transform.ty,
@@ -159,7 +159,7 @@ fn the_start_rotation_puts_the_seat_direction_up_the_screen() {
     assert_same_angle(start_rotation(&upright_scene()), 0.0, "upright");
 
     for scene in [duel_scene(0), duel_scene(1), upright_scene()] {
-        let focus = world(840.0, 480.0);
+        let focus = world(480.0, 840.0);
         let camera = at_rest(&scene, WINDOW, focus, 1000.0, start_rotation(&scene));
         let ahead = world(focus.x + scene.up.x * 100.0, focus.y + scene.up.y * 100.0);
         let drawn = world_to_screen(&camera, WINDOW, ahead);
@@ -172,8 +172,8 @@ fn the_start_rotation_puts_the_seat_direction_up_the_screen() {
 fn each_player_starts_with_their_own_half_at_the_bottom() {
     for slot in [0, 1] {
         let scene = duel_scene(slot);
-        let arena_centre = world(840.0, 480.0);
-        let camera = at_rest(&scene, WINDOW, arena_centre, 1866.0, start_rotation(&scene));
+        let arena_centre = world(480.0, 840.0);
+        let camera = at_rest(&scene, WINDOW, arena_centre, 1066.0, start_rotation(&scene));
         let zone_centre = world(
             (scene.zone.min.x + scene.zone.max.x) / 2.0,
             (scene.zone.min.y + scene.zone.max.y) / 2.0,
@@ -185,56 +185,59 @@ fn each_player_starts_with_their_own_half_at_the_bottom() {
 }
 
 /// Hand calculation for a 1,280 x 720 view: 90% of it is 1,152 x 648. Turned
-/// a quarter, the arena spans 960 across the screen and 1,680 up it: 1,680 /
-/// 0.9 = 1,866.67 by the height; 960 x 720 / 1,152 = 600 by the width. Seat
-/// 0's zone spans 960 across and 840 up: 840 / 0.9 = 933.33 by the height;
-/// 600 by the width.
+/// a quarter, the arena spans 1,680 across the screen and 960 up it: 960 /
+/// 0.9 = 1,066.67 by the height; 1,680 x 720 / 1,152 = 1,050 by the width.
+/// Seat 0's zone spans 1,680 across and 480 up: 480 / 0.9 = 533.33 by the
+/// height; 1,050 by the width.
 #[test]
 fn fit_heights_of_the_duel_seats_by_hand() {
     for slot in [0, 1] {
         let scene = duel_scene(slot);
-        assert_near(arena_fit(&scene, WINDOW), 1866.667, 0.01, "arena fit");
-        assert_near(zone_fit(&scene, WINDOW), 933.333, 0.01, "zone fit");
+        assert_near(arena_fit(&scene, WINDOW), 1066.667, 0.01, "arena fit");
+        assert_near(zone_fit(&scene, WINDOW), 1050.0, 0.01, "zone fit");
     }
 
-    // A tall 600 x 1,200 view: 960 x 1,200 / 540 = 2,133.33 by the width,
-    // more than 1,866.67 by the height. The zone: 2,133.33 and 933.33.
+    // A tall 600 x 1,200 view: 1,680 x 1,200 / 540 = 3,733.33 by the width,
+    // more than 1,066.67 by the height. The zone: 3,733.33 and 533.33.
     let tall = view(0.0, 0.0, 600.0, 1200.0);
     assert_near(
         arena_fit(&duel_scene(0), tall),
-        2133.333,
+        3733.333,
         0.01,
         "tall arena fit",
     );
     assert_near(
         zone_fit(&duel_scene(0), tall),
-        2133.333,
+        3733.333,
         0.01,
         "tall zone fit",
     );
 
-    // The docked 1,080 x 640 view: 1,680 / 0.9 = 1,866.67 by the height;
-    // 960 x 640 / 972 = 632.1 by the width.
+    // The docked 1,080 x 640 view: 960 / 0.9 = 1,066.67 by the height;
+    // 1,680 x 640 / 972 = 1,106.17 by the width.
     assert_near(
         arena_fit(&duel_scene(1), DOCKED_VIEW),
-        1866.667,
+        1106.173,
         0.01,
         "docked",
     );
 }
 
-/// Unturned, the arena spans 1,680 across and 960 up. In 1,280 x 720:
-/// 1,680 x 720 / 1,152 = 1,050 by the width, 960 / 0.9 = 1,066.67 by the
-/// height. In 1,000 x 1,000: 1,680 x 1,000 / 900 = 1,866.67 by the width.
-/// The zone, 840 across and 960 up: 1,066.67 in both views (840 x 1,000 /
-/// 900 = 933.33 by the width).
+/// Unturned, the arena spans 960 across and 1,680 up: 1,680 / 0.9 =
+/// 1,866.67 by the height in every view. In 1,280 x 720: 960 x 720 / 1,152 =
+/// 600 by the width, so 1,866.67. In 1,000 x 1,000: 960 x 1,000 / 900 =
+/// 1,066.67 by the width, so 1,866.67. In a tall 500 x 1,000 view the width
+/// decides: 960 x 1,000 / 450 = 2,133.33. The zone, 480 across and 1,680 up:
+/// 1,866.67 by the height in all three views (by the width 480 x 720 / 1,152
+/// = 300, 480 x 1,000 / 900 = 533.33 and 480 x 1,000 / 450 = 1,066.67).
 #[test]
 fn fit_heights_of_an_unturned_seat_by_hand() {
     let scene = upright_scene();
     let square = view(0.0, 0.0, 1000.0, 1000.0);
+    let tall = view(0.0, 0.0, 500.0, 1000.0);
     assert_near(
         arena_fit(&scene, WINDOW),
-        1066.667,
+        1866.667,
         0.01,
         "arena, wide view",
     );
@@ -244,13 +247,15 @@ fn fit_heights_of_an_unturned_seat_by_hand() {
         0.01,
         "arena, square view",
     );
-    assert_near(zone_fit(&scene, WINDOW), 1066.667, 0.01, "zone, wide view");
+    assert_near(arena_fit(&scene, tall), 2133.333, 0.01, "arena, tall view");
+    assert_near(zone_fit(&scene, WINDOW), 1866.667, 0.01, "zone, wide view");
     assert_near(
         zone_fit(&scene, square),
-        1066.667,
+        1866.667,
         0.01,
         "zone, square view",
     );
+    assert_near(zone_fit(&scene, tall), 1866.667, 0.01, "zone, tall view");
 }
 
 /// At the fit, with the rectangle centred, every corner lies inside the
