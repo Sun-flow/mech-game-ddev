@@ -230,6 +230,9 @@ mod tests {
             (9_223_372_030_926_249_001, 3_037_000_499),
             (9_223_372_030_926_249_000, 3_037_000_498),
             (i64::MAX, 3_037_000_499),
+            // Outside the rule (n is zero or positive): no panic.
+            (-1, 0),
+            (i64::MIN, 0),
         ];
         for (n, root) in expected {
             assert_eq!(isqrt(n), root, "isqrt({n})");
@@ -275,6 +278,21 @@ mod tests {
         assert_eq!(
             step_towards(point(0, 0), point(9, 0), Fx::from_decimal(8, 10)),
             raw_point(52_429, 0)
+        );
+    }
+
+    #[test]
+    fn r6_14_a_step_across_the_whole_arena() {
+        // The diagonal to (1,680, 1,680): dx = dy = 110,100,480 raw and
+        // l = 155,705,592. One unit: 110,100,480 x 65,536 / l = 46,340.9;
+        // 0.8 of a unit: 110,100,480 x 52,429 / l = 37,072.9.
+        assert_eq!(
+            step_towards(point(0, 0), point(1_680, 1_680), Fx::ONE),
+            raw_point(46_340, 46_340)
+        );
+        assert_eq!(
+            step_towards(point(1_680, 1_680), point(0, 0), Fx::from_decimal(8, 10)),
+            raw_point(-37_072, -37_072)
         );
     }
 

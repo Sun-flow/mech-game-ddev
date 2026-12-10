@@ -106,6 +106,16 @@ mod tests {
             s: [u64::MAX, 0, 0, 1],
         };
         assert_eq!(rng.next_u64(), u64::MAX);
+        // s = [2^64 - 1, 2^63, 0, 2]: s0 + s3 wraps to 1; rotl(1, 23) + s0 =
+        // 2^23 + 2^64 - 1 wraps to 2^23 - 1; and t = 2^63 << 17 loses its
+        // only bit, so s2 = (0 ^ s0) ^ 0 = 2^64 - 1. s3 = 2 ^ 2^63, then
+        // s1 = 2^63 ^ (2^64 - 1) = 2^63 - 1, s0 = (2^64 - 1) ^ s3 = 2^63 - 3,
+        // and s3 = rotl(2^63 + 2, 45) = 2^44 + 2^46.
+        let mut rng = Rng {
+            s: [u64::MAX, top, 0, 2],
+        };
+        assert_eq!(rng.next_u64(), (1 << 23) - 1);
+        assert_eq!(rng.s, [top - 3, top - 1, u64::MAX, (1 << 44) + (1 << 46)]);
     }
 
     #[test]
@@ -170,5 +180,7 @@ mod tests {
         assert!(!copy.chance(Rng::CHANCE_DENOMINATOR - 1));
         let mut copy = all_ones;
         assert!(copy.chance(Rng::CHANCE_DENOMINATOR));
+        let mut copy = all_ones;
+        assert!(copy.chance(u32::MAX));
     }
 }

@@ -59,7 +59,7 @@ impl Fx {
         // floor(n / d x 65,536 + 1/2) = floor((2 x n x 65,536 + d) / (2 x d)).
         // In `i128`, so that no numerator or denominator can overflow.
         let scaled = ((numerator as i128) << (Fx::FRACTION_BITS + 1)) + denominator as i128;
-        Fx::saturating_from_wide(scaled / (2 * denominator as i128))
+        Fx::saturating_from_wide(scaled.div_euclid(2 * denominator as i128))
     }
 
     /// The `Fx` of a raw value computed in `i64`, saturated at the `i32`
@@ -206,6 +206,8 @@ mod tests {
         // 1/131,072 x 65,536 is exactly one half: floor(1/2 + 1/2) = 1.
         assert_eq!(Fx::from_decimal(1, 131_072).raw(), 1);
         assert_eq!(Fx::from_decimal(1, 131_073).raw(), 0);
+        // Floor, also below zero: floor(-21,845.33 + 1/2) = -21,845.
+        assert_eq!(Fx::from_decimal(-1, 3).raw(), -21_845);
     }
 
     #[test]

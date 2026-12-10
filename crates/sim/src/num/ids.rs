@@ -42,8 +42,10 @@ impl UnitId {
     }
 
     /// The ID of the `n`-th unit (from 1) spawned for `owner` in a battle:
-    /// counter `0x800000 + n`. `n` is at most `0x7FFFFF`.
+    /// counter `0x800000 + n`.
     pub fn spawned(owner: Slot, n: u32) -> UnitId {
+        // R6.19 leaves `n` above `0x7FFFFF` undefined: the counter then wraps
+        // inside its 24 bits, the same in debug and release builds.
         UnitId::from_parts(owner, UnitId::SPAWN_BASE.wrapping_add(n))
     }
 
@@ -124,6 +126,17 @@ mod tests {
         assert_eq!(UnitId::spawned(Slot(1), 300), UnitId(0x0180_012C));
         assert_eq!(UnitId::spawned(Slot(2), 2).counter(), 8_388_610);
         assert_eq!(UnitId::spawned(Slot(2), 2).owner(), Slot(2));
+    }
+
+    #[test]
+    fn r6_19_a_counter_never_reaches_the_slot_bits() {
+        assert_eq!(
+            UnitId::from_parts(Slot(2), 0x0100_0005),
+            UnitId(0x0200_0005)
+        );
+        assert_eq!(UnitId::spawned(Slot(2), 0x7F_FFFF), UnitId(0x02FF_FFFF));
+        assert_eq!(UnitId::spawned(Slot(2), 0x80_0001).owner(), Slot(2));
+        assert_eq!(UnitId::spawned(Slot(2), u32::MAX).owner(), Slot(2));
     }
 
     #[test]
