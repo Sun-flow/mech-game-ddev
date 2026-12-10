@@ -20,14 +20,15 @@ use settings::TeamPatterns;
 use sim::Slot;
 
 use super::settings::shared::{
-    Step, dialog, invite_job, paint_padlock, paint_tick, paint_underline, step_choice, stepper,
+    Step, invite_job, paint_padlock, paint_tick, paint_underline, step_choice, stepper,
     success_line,
 };
 use crate::Screen;
 use crate::base::context::{ScreenContext, text};
 use crate::base::focus::{self, Group, GroupAxis};
 use crate::base::pieces::{
-    CANCEL, Looks, NUMBER, TEAM_NAMES, display_name, fill, paint_swatch, team_swatch,
+    Answer, Looks, NUMBER, TEAM_NAMES, confirmation_dialog, display_name, fill, paint_swatch,
+    team_swatch,
 };
 use crate::base::text::TextEntry;
 use crate::base::theme::{
@@ -160,14 +161,13 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
         };
         // A confirmation (section 10.10): the action, then Cancel, with
         // focus on Cancel and Escape as Cancel.
-        let buttons = [text(&LEAVE), text(&CANCEL)];
-        match dialog(context, "lobby_leave", text(question), &buttons, 1) {
-            Some(0) => {
+        match confirmation_dialog(context, "lobby_leave", text(question), text(&LEAVE)) {
+            Answer::Confirmed => {
                 state.confirm_leave = false;
                 context.out.commands.push(Command::Leave);
             }
-            Some(_) => state.confirm_leave = false,
-            None => {}
+            Answer::Cancelled => state.confirm_leave = false,
+            Answer::Waiting => {}
         }
     } else if focus::take_escape(context.egui) {
         // Section 10.3: Escape is Leave, which then asks.
