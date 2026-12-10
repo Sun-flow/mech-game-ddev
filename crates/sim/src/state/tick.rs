@@ -174,7 +174,7 @@ mod tests {
         vec![
             unit(1, 0, UnitKind::Striker, point(200, 480)),
             unit(2, 0, UnitKind::Striker, point(200, 520)),
-            unit(SLOT_1 | 1, 1, UnitKind::Striker, point(1_400, 480)),
+            unit(SLOT_1 | 1, 1, UnitKind::Striker, point(900, 480)),
         ]
     }
 
@@ -298,7 +298,7 @@ mod tests {
         // Everyone moves, so both fields are out of date.
         state.units[0].pos = point(300, 100);
         state.units[1].pos = point(300, 800);
-        state.units[2].pos = point(1_000, 700);
+        state.units[2].pos = point(700, 700);
         let new = [fresh_field(&state, 0), fresh_field(&state, 1)];
         assert_ne!(old[0], new[0]);
         assert_ne!(old[1], new[1]);
@@ -346,7 +346,7 @@ mod tests {
                     id,
                     slot,
                     UnitKind::Sniper,
-                    point(100 + 200 * i32::from(slot), 480),
+                    point(100 + 100 * i32::from(slot), 480),
                 )
             })
             .collect();

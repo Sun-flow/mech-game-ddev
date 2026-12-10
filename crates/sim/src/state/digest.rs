@@ -390,8 +390,8 @@ mod tests {
         };
         state.next_projectile_id = 0x0506_0708;
         state.spawn_count = [10, 11, 12, 13, 14, 15, 16, 0x1718_191A];
-        state.arena_width = Fx::from_int(1_680);
-        state.arena_height = Fx::from_int(960);
+        state.arena_width = Fx::from_int(960);
+        state.arena_height = Fx::from_int(1_680);
         state
     }
 
@@ -408,8 +408,8 @@ mod tests {
             b.extend([n, 0, 0, 0]); // 4 spawn_count: eight u32, no count
         }
         b.extend([0x1A, 0x19, 0x18, 0x17]);
-        b.extend([0x00, 0x00, 0x90, 0x06]); // 5 arena_width 1,680 = 0x0690 whole
-        b.extend([0x00, 0x00, 0xC0, 0x03]); //   arena_height 960 = 0x03C0 whole
+        b.extend([0x00, 0x00, 0xC0, 0x03]); // 5 arena_width 960 = 0x03C0 whole
+        b.extend([0x00, 0x00, 0x90, 0x06]); //   arena_height 1,680 = 0x0690 whole
         b.extend([0, 0, 0, 0]); // 6 walls: count 0
         b.extend([0, 0, 0, 0]); // 7 players: count 0
         b.extend([0, 0, 0, 0]); // units: count 0
@@ -479,7 +479,7 @@ mod tests {
         let mut state = bare_state();
         state.walls = vec![
             Wall {
-                centre: point(840, 288),
+                centre: point(480, 504),
                 half_width: Fx::from_int(30),
                 half_height: Fx::from_int(60),
             },
@@ -492,8 +492,8 @@ mod tests {
         let bytes = bytes_of(&state);
         let mut expected = bare_state_bytes();
         let mut walls = vec![2, 0, 0, 0];
-        walls.extend([0, 0, 0x48, 0x03]); // 840 = 0x0348
-        walls.extend([0, 0, 0x20, 0x01]); // 288 = 0x0120
+        walls.extend([0, 0, 0xE0, 0x01]); // 480 = 0x01E0
+        walls.extend([0, 0, 0xF8, 0x01]); // 504 = 0x01F8
         walls.extend([0, 0, 30, 0]);
         walls.extend([0, 0, 60, 0]);
         walls.extend([0, 0, 1, 0, 0, 0, 2, 0, 3, 0, 0, 0, 4, 0, 0, 0]);
@@ -614,8 +614,8 @@ mod tests {
         };
         let bytes = bytes_of(&state);
         // 111 for the bare state, two players, two units, one projectile and
-        // two fields of 168 x 96 cells.
-        let cells = 168 * 96 * 6;
+        // two fields of 96 x 168 cells.
+        let cells = 96 * 168 * 6;
         assert_eq!(
             bytes.len(),
             111 + 2 * 678 + 2 * 80 + 53 + 2 * (1 + 4 + cells)

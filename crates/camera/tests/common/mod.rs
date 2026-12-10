@@ -12,8 +12,8 @@ use camera::{
     WorldPoint, WorldRect,
 };
 
-/// The `duel` arena: 1,680 x 960 (section 12.5).
-pub const ARENA: WorldRect = rect(0.0, 1680.0, 0.0, 960.0);
+/// The `duel` arena: 960 along x by 1,680 along y (section 12.5).
+pub const ARENA: WorldRect = rect(0.0, 960.0, 0.0, 1680.0);
 
 /// The window of the tests, in logical pixels: the default window size of
 /// section 12.11, with nothing docked.
@@ -66,12 +66,12 @@ pub fn duel_scene(slot: u8) -> Scene {
     match slot {
         0 => Scene {
             arena: ARENA,
-            zone: rect(0.0, 840.0, 0.0, 960.0),
+            zone: rect(0.0, 480.0, 0.0, 1680.0),
             up: world(1.0, 0.0),
         },
         _ => Scene {
             arena: ARENA,
-            zone: rect(840.0, 1680.0, 0.0, 960.0),
+            zone: rect(480.0, 960.0, 0.0, 1680.0),
             up: world(-1.0, 0.0),
         },
     }
@@ -82,7 +82,7 @@ pub fn duel_scene(slot: u8) -> Scene {
 pub fn upright_scene() -> Scene {
     Scene {
         arena: ARENA,
-        zone: rect(0.0, 840.0, 0.0, 960.0),
+        zone: rect(0.0, 480.0, 0.0, 1680.0),
         up: world(0.0, -1.0),
     }
 }

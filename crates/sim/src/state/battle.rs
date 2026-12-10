@@ -313,8 +313,9 @@ pub(super) mod testing {
         }
     }
 
-    /// A battle in an arena of the duel's size with one player per entry of
-    /// `teams` (slot 0 first), no projectiles and no fields.
+    /// A battle in an arena of the duel's size (960 along x by 1,680 along
+    /// y) with one player per entry of `teams` (slot 0 first), no projectiles
+    /// and no fields.
     pub fn battle(teams: &[u8], walls: Vec<Wall>, units: Vec<Unit>) -> BattleState {
         assert!(units.is_sorted_by_key(|unit| unit.id));
         BattleState {
@@ -322,8 +323,8 @@ pub(super) mod testing {
             rng: Rng::from_seed(1),
             next_projectile_id: 1,
             spawn_count: [0; Slot::COUNT],
-            arena_width: Fx::from_int(1_680),
-            arena_height: Fx::from_int(960),
+            arena_width: Fx::from_int(960),
+            arena_height: Fx::from_int(1_680),
             walls,
             players: teams
                 .iter()

@@ -197,8 +197,8 @@ pub(super) mod testing {
             rng: Rng::from_seed(1),
             next_projectile_id: 1,
             spawn_count: [0; Slot::COUNT],
-            arena_width: Fx::from_int(1_680),
-            arena_height: Fx::from_int(960),
+            arena_width: Fx::from_int(960),
+            arena_height: Fx::from_int(1_680),
             walls,
             players: vec![player(0), player(1)],
             units,
@@ -360,13 +360,13 @@ mod tests {
 
     #[test]
     fn r8_3_a_candidate_in_line_of_sight_is_preferred_to_a_nearer_one_behind_a_wall() {
-        // Wall layout 1 is the block x 800 to 880, y 400 to 560. The enemy at
-        // (900, 480) is 140 away behind it; the one at (760, 300) is 180 away
+        // Wall layout 1 is the block x 440 to 520, y 760 to 920. The enemy at
+        // (540, 840) is 140 away behind it; the one at (400, 660) is 180 away
         // in the open.
         let units = vec![
-            unit(1, UnitKind::Striker, point(760, 480)),
-            unit(ENEMY_1, UnitKind::Chaff, point(900, 480)),
-            unit(ENEMY_2, UnitKind::Chaff, point(760, 300)),
+            unit(1, UnitKind::Striker, point(400, 840)),
+            unit(ENEMY_1, UnitKind::Chaff, point(540, 840)),
+            unit(ENEMY_2, UnitKind::Chaff, point(400, 660)),
         ];
         let mut state = battle(layout_walls(1), units.clone());
         run(&mut state);
@@ -377,9 +377,10 @@ mod tests {
         run(&mut state);
         assert_eq!(target_of(&state, 1), UnitId(ENEMY_1));
 
-        // If no candidate is in sight, the nearest candidate is taken.
+        // If no candidate is in sight, the nearest candidate is taken: the
+        // second enemy is now 180 away behind the block too.
         let mut state = battle(layout_walls(1), units);
-        state.units[2].pos = point(940, 480);
+        state.units[2].pos = point(580, 840);
         run(&mut state);
         assert_eq!(target_of(&state, 1), UnitId(ENEMY_1));
     }
@@ -457,7 +458,7 @@ mod tests {
             Vec::new(),
             vec![
                 unit(1, UnitKind::Striker, point(100, 100)),
-                unit(ENEMY_1, UnitKind::Chaff, point(1_500, 900)),
+                unit(ENEMY_1, UnitKind::Chaff, point(900, 1_500)),
             ],
         );
         state.units[0].target = UnitId(ENEMY_1);
@@ -474,13 +475,16 @@ mod tests {
             Vec::new(),
             vec![
                 unit(1, UnitKind::Striker, point(100, 100)),
-                unit(ENEMY_1, UnitKind::Chaff, point(1_500, 900)),
-                unit(ENEMY_2, UnitKind::Chaff, point(1_000, 100)),
+                unit(ENEMY_1, UnitKind::Chaff, point(900, 1_500)),
+                unit(ENEMY_2, UnitKind::Chaff, point(900, 100)),
             ],
         );
         build_fields(&mut state);
         run(&mut state);
-        // The nearest source of team 0's field from the cell of (100, 100).
+        // The nearest source of team 0's field from the cell of (100, 100),
+        // cell (10, 10): ENEMY_2 in cell (90, 10) is 80 straight steps away,
+        // 800; ENEMY_1 in cell (90, 150) is 80 diagonal steps and 60
+        // straight, 1,720.
         assert_eq!(target_of(&state, 1), UnitId(ENEMY_2));
         // Each Chaff is led to the only unit of team 0.
         assert_eq!(target_of(&state, ENEMY_1), UnitId(1));
@@ -493,8 +497,8 @@ mod tests {
             Vec::new(),
             vec![
                 unit(1, UnitKind::Striker, point(100, 100)),
-                unit(ENEMY_1, UnitKind::Chaff, point(1_500, 900)),
-                unit(ENEMY_2, UnitKind::Chaff, point(1_000, 100)),
+                unit(ENEMY_1, UnitKind::Chaff, point(900, 1_500)),
+                unit(ENEMY_2, UnitKind::Chaff, point(900, 100)),
             ],
         );
         build_fields(&mut state);
@@ -510,8 +514,8 @@ mod tests {
             Vec::new(),
             vec![
                 unit(1, UnitKind::Striker, point(100, 100)),
-                unit(ENEMY_1, UnitKind::Chaff, point(1_500, 900)),
-                unit(ENEMY_2, UnitKind::Chaff, point(1_000, 100)),
+                unit(ENEMY_1, UnitKind::Chaff, point(900, 1_500)),
+                unit(ENEMY_2, UnitKind::Chaff, point(900, 100)),
             ],
         );
         build_fields(&mut state);
@@ -671,8 +675,8 @@ mod tests {
                     let kind = kinds[(rng.next_u64() % 6) as usize];
                     // On a lattice of 7 so that ties in distance are common.
                     let pos = Vec2 {
-                        x: Fx::from_int(21 + 7 * (rng.next_u64() % 234) as i32),
-                        y: Fx::from_int(21 + 7 * (rng.next_u64() % 132) as i32),
+                        x: Fx::from_int(21 + 7 * (rng.next_u64() % 132) as i32),
+                        y: Fx::from_int(21 + 7 * (rng.next_u64() % 234) as i32),
                     };
                     let mut unit = unit(slot_bits | n, kind, pos);
                     unit.alive = !rng.next_u64().is_multiple_of(10);

@@ -80,9 +80,9 @@ pub struct LayoutRow {
     pub id: LayoutId,
     /// Its fixed name: "duel" or "test-8".
     pub name: &'static str,
-    /// The arena's width.
+    /// The arena's width: its extent along x.
     pub arena_width: Fx,
-    /// The arena's height.
+    /// The arena's height: its extent along y.
     pub arena_height: Fx,
     /// The seats, in slot order.
     pub seats: &'static [SeatRow],
@@ -173,8 +173,8 @@ const fn wall(centre_x: i32, centre_y: i32, half_width: i32, half_height: i32) -
 }
 
 static DUEL_SEATS: [SeatRow; 2] = [
-    seat(0, Direction { x: 1, y: 0 }, 0, 840, 0, 960),
-    seat(1, Direction { x: -1, y: 0 }, 840, 1680, 0, 960),
+    seat(0, Direction { x: 1, y: 0 }, 0, 480, 0, 1680),
+    seat(1, Direction { x: -1, y: 0 }, 480, 960, 0, 1680),
 ];
 
 static TEST_8_SEATS: [SeatRow; 8] = [
@@ -201,8 +201,8 @@ static LAYOUTS: [LayoutRow; 2] = [
     LayoutRow {
         id: LayoutId::Duel,
         name: "duel",
-        arena_width: whole(1680),
-        arena_height: whole(960),
+        arena_width: whole(960),
+        arena_height: whole(1680),
         seats: &DUEL_SEATS,
         walls_allowed: &DUEL_WALLS_ALLOWED,
         offered_in_lobby: true,
@@ -222,27 +222,27 @@ static LAYOUTS: [LayoutRow; 2] = [
 static WALL_LAYOUTS: [WallLayoutRow; 5] = [
     WallLayoutRow {
         id: WallLayoutId(1),
-        walls: &[wall(840, 480, 40, 80)],
+        walls: &[wall(480, 840, 40, 80)],
     },
     WallLayoutRow {
         id: WallLayoutId(2),
-        walls: &[wall(840, 288, 30, 60), wall(840, 672, 30, 60)],
+        walls: &[wall(480, 504, 30, 60), wall(480, 1176, 30, 60)],
     },
     WallLayoutRow {
         id: WallLayoutId(3),
         walls: &[
-            wall(840, 240, 50, 40),
-            wall(840, 480, 50, 40),
-            wall(840, 720, 50, 40),
+            wall(480, 420, 50, 40),
+            wall(480, 840, 50, 40),
+            wall(480, 1260, 50, 40),
         ],
     },
     WallLayoutRow {
         id: WallLayoutId(4),
-        walls: &[wall(810, 384, 20, 60), wall(870, 576, 20, 60)],
+        walls: &[wall(450, 672, 20, 60), wall(510, 1008, 20, 60)],
     },
     WallLayoutRow {
         id: WallLayoutId(5),
-        walls: &[wall(840, 192, 60, 30), wall(840, 768, 60, 30)],
+        walls: &[wall(480, 336, 60, 30), wall(480, 1344, 60, 30)],
     },
 ];
 
@@ -291,8 +291,8 @@ mod tests {
         let row = layout(LayoutId::Duel);
         assert_eq!(row.id, LayoutId::Duel);
         assert_eq!(row.name, "duel");
-        assert_eq!(row.arena_width, whole(1680));
-        assert_eq!(row.arena_height, whole(960));
+        assert_eq!(row.arena_width, whole(960));
+        assert_eq!(row.arena_height, whole(1680));
         assert!(row.offered_in_lobby);
         assert_eq!(
             row.walls_allowed,
@@ -306,8 +306,8 @@ mod tests {
         );
         assert_eq!(row.seats.len(), 2);
         let expected = [
-            (0, 0, zone(0, 840, 0, 960), Direction { x: 1, y: 0 }),
-            (1, 1, zone(840, 1680, 0, 960), Direction { x: -1, y: 0 }),
+            (0, 0, zone(0, 480, 0, 1680), Direction { x: 1, y: 0 }),
+            (1, 1, zone(480, 960, 0, 1680), Direction { x: -1, y: 0 }),
         ];
         for (seat, (slot, team, deploy_zone, camera_up)) in row.seats.iter().zip(expected) {
             assert_eq!(seat.slot, Slot(slot));
@@ -371,18 +371,18 @@ mod tests {
     #[test]
     fn wall_layouts_match_section_12_5() {
         let expected: [(u8, Vec<Wall>); 5] = [
-            (1, vec![wall(840, 480, 40, 80)]),
-            (2, vec![wall(840, 288, 30, 60), wall(840, 672, 30, 60)]),
+            (1, vec![wall(480, 840, 40, 80)]),
+            (2, vec![wall(480, 504, 30, 60), wall(480, 1176, 30, 60)]),
             (
                 3,
                 vec![
-                    wall(840, 240, 50, 40),
-                    wall(840, 480, 50, 40),
-                    wall(840, 720, 50, 40),
+                    wall(480, 420, 50, 40),
+                    wall(480, 840, 50, 40),
+                    wall(480, 1260, 50, 40),
                 ],
             ),
-            (4, vec![wall(810, 384, 20, 60), wall(870, 576, 20, 60)]),
-            (5, vec![wall(840, 192, 60, 30), wall(840, 768, 60, 30)]),
+            (4, vec![wall(450, 672, 20, 60), wall(510, 1008, 20, 60)]),
+            (5, vec![wall(480, 336, 60, 30), wall(480, 1344, 60, 30)]),
         ];
         for (number, walls) in expected {
             let row = wall_layout(WallLayoutId(number)).expect("wall layout 1 to 5 exists");

@@ -9,18 +9,18 @@ use sim::{
 
 use crate::draft::{DraftEdit, DraftPlan, EditRefusal, check_edit};
 
-/// Wall layout 1, "Centre block": one wall at (840, 480), half width 40, half
+/// Wall layout 1, "Centre block": one wall at (480, 840), half width 40, half
 /// height 80 (section 12.5). Its blocked rectangle (R8.2), by hand: the wall
-/// grown by 15 spans x 785 to 895 and y 385 to 575; the cells whose centres
-/// (10 c + 5) lie in it are columns 78 to 89 and rows 38 to 57, so the
-/// rectangle runs from (780, 380) to (900 less raw 1, 580 less raw 1).
+/// grown by 15 spans x 425 to 535 and y 745 to 935; the cells whose centres
+/// (10 c + 5) lie in it are columns 42 to 53 and rows 74 to 93, so the
+/// rectangle runs from (420, 740) to (540 less raw 1, 940 less raw 1).
 pub(crate) const CENTRE_BLOCK: WallLayoutId = WallLayoutId(1);
 
-/// The player of slot 0, whose deploy zone in the duel layout is x 0 to 840,
-/// y 0 to 960 (section 12.5).
+/// The player of slot 0, whose deploy zone in the duel layout is x 0 to 480,
+/// y 0 to 1,680 (section 12.5).
 pub(crate) const PLAYER_0: Slot = Slot(0);
 
-/// The player of slot 1, whose deploy zone is x 840 to 1,680, y 0 to 960.
+/// The player of slot 1, whose deploy zone is x 480 to 960, y 0 to 1,680.
 pub(crate) const PLAYER_1: Slot = Slot(1);
 
 /// The point (x, y) in whole world units.
@@ -202,12 +202,12 @@ fn counter_of_next_buy(draft: &DraftPlan, state: &MatchState) -> Option<u32> {
             .collect();
         copy.apply(&rich, &sell(&own)).ok()?;
     }
-    // The bottom corner of the zone at the centre line: no test places a
-    // pack there.
+    // A bottom corner of the zone (for player 0 the one at the centre line,
+    // for player 1 the one at the back edge): no test places a pack there.
     let free_corner = if copy.slot() == PLAYER_0 {
-        point(830, 950)
+        point(470, 1670)
     } else {
-        point(1670, 950)
+        point(950, 1670)
     };
     let edit = DraftEdit::Buy {
         kind: UnitKind::Sniper,

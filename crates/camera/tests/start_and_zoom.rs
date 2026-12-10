@@ -19,10 +19,10 @@ use common::{
 fn start_shows_the_local_zone_at_the_zone_fit() {
     let camera = Camera::start(&duel_scene(0), WINDOW);
     for focus in [camera.focus.current, camera.focus.target] {
-        assert_world_near(focus, world(420.0, 480.0), 1e-3, "seat 0 focus");
+        assert_world_near(focus, world(240.0, 840.0), 1e-3, "seat 0 focus");
     }
     for view_height in [camera.view_height.current, camera.view_height.target] {
-        assert_near(view_height, 933.333, 0.01, "zone fit");
+        assert_near(view_height, 1050.0, 0.01, "zone fit");
     }
     for rotation in [camera.rotation.current, camera.rotation.target] {
         assert_same_angle(rotation, FRAC_PI_2, "seat 0 rotation");
@@ -33,7 +33,7 @@ fn start_shows_the_local_zone_at_the_zone_fit() {
     let camera = Camera::start(&duel_scene(1), WINDOW);
     assert_world_near(
         camera.focus.current,
-        world(1260.0, 480.0),
+        world(720.0, 840.0),
         1e-3,
         "seat 1 focus",
     );
@@ -47,11 +47,11 @@ fn recentre_shows_the_whole_field_and_keeps_the_rotation() {
     camera.recentre(&scene, WINDOW);
     assert_world_near(
         camera.focus.target,
-        world(840.0, 480.0),
+        world(480.0, 840.0),
         1e-3,
         "focus target",
     );
-    assert_near(camera.view_height.target, 1866.667, 0.01, "arena fit");
+    assert_near(camera.view_height.target, 1066.667, 0.01, "arena fit");
     assert_eq!(camera.rotation.target, 1.0);
     assert_eq!(camera.rotation.current, 1.0);
 
@@ -62,14 +62,14 @@ fn recentre_shows_the_whole_field_and_keeps_the_rotation() {
         ..no_input()
     };
     camera.update(&input, &frame(scene, WINDOW, no_easing(), 0.016));
-    assert_world_near(camera.focus.current, world(840.0, 480.0), 1e-3, "focus");
-    assert_near(camera.view_height.current, 1866.667, 0.01, "view height");
+    assert_world_near(camera.focus.current, world(480.0, 840.0), 1e-3, "focus");
+    assert_near(camera.view_height.current, 1066.667, 0.01, "view height");
     assert_near(camera.rotation.current, 1.0, 1e-6, "rotation");
 }
 
 fn zoomed(input: CameraInput, settings_zoom_speed: f32) -> Camera {
     let scene = duel_scene(0);
-    let mut camera = at_rest(&scene, WINDOW, world(840.0, 480.0), 1000.0, FRAC_PI_2);
+    let mut camera = at_rest(&scene, WINDOW, world(480.0, 840.0), 500.0, FRAC_PI_2);
     let settings = camera::CameraSettings {
         zoom_speed: settings_zoom_speed,
         ..no_easing()
@@ -85,26 +85,30 @@ fn notches(count: f32) -> CameraInput {
     }
 }
 
-/// From a view height of 1,000: in 4/5, out 5/4, raised to the zoom speed.
+/// From a view height of 500 (every result is inside the limits 213.33 and
+/// 1,066.67): in 4/5, out 5/4, raised to the zoom speed.
 #[test]
 fn each_notch_or_press_multiplies_the_view_height() {
     let cases = [
-        (notches(1.0), 1.0, 800.0),
-        (notches(-1.0), 1.0, 1250.0),
-        (notches(2.0), 1.0, 640.0),
-        // A touchpad's 100 pixels: 2.5 notches, 0.8^2.5 = 0.572433.
-        (notches(2.5), 1.0, 572.433),
-        (notches(1.0), 2.0, 640.0),
-        (notches(-1.0), 2.0, 1562.5),
-        // 0.8^0.5 = 0.894427.
-        (notches(1.0), 0.5, 894.427),
+        // 500 x 0.8 = 400; 500 x 1.25 = 625; 500 x 0.64 = 320.
+        (notches(1.0), 1.0, 400.0),
+        (notches(-1.0), 1.0, 625.0),
+        (notches(2.0), 1.0, 320.0),
+        // A touchpad's 100 pixels: 2.5 notches, 0.8^2.5 = 0.572433; 500 x
+        // 0.572433 = 286.217.
+        (notches(2.5), 1.0, 286.217),
+        // Zoom speed 200%: 500 x 0.8^2 = 320; 500 x 1.25^2 = 781.25.
+        (notches(1.0), 2.0, 320.0),
+        (notches(-1.0), 2.0, 781.25),
+        // 0.8^0.5 = 0.894427; 500 x 0.894427 = 447.214.
+        (notches(1.0), 0.5, 447.214),
         (
             CameraInput {
                 zoom_in: true,
                 ..no_input()
             },
             1.0,
-            800.0,
+            400.0,
         ),
         (
             CameraInput {
@@ -112,7 +116,7 @@ fn each_notch_or_press_multiplies_the_view_height() {
                 ..no_input()
             },
             1.0,
-            1250.0,
+            625.0,
         ),
     ];
     for (input, zoom_speed, expected) in cases {
@@ -136,7 +140,8 @@ fn zoom_keeps_the_focus_point_fixed() {
         for rotation in [0.0, 0.7, FRAC_PI_2, -2.4] {
             let scene = duel_scene(0);
             let focus = world(700.0, 300.0);
-            let mut camera = at_rest(&scene, view, focus, 1000.0, rotation);
+            // From 500: 400, 625, 320, all inside the limits of both views.
+            let mut camera = at_rest(&scene, view, focus, 500.0, rotation);
             for (count, settings) in [
                 (1.0, default_settings()),
                 (-2.0, default_settings()),
@@ -152,20 +157,20 @@ fn zoom_keeps_the_focus_point_fixed() {
     }
 }
 
-/// The arena fit in 1,280 x 720 is 1,866.67, so the limits are 373.33 and
-/// 1,866.67.
+/// The arena fit in 1,280 x 720 is 1,066.67, so the limits are 213.33 and
+/// 1,066.67.
 #[test]
 fn the_view_height_stays_between_a_fifth_of_the_arena_fit_and_the_arena_fit() {
     let fully_in = zoomed(notches(30.0), 1.0);
-    assert_near(fully_in.view_height.target, 373.333, 0.01, "closest");
+    assert_near(fully_in.view_height.target, 213.333, 0.01, "closest");
     assert_near(
         fully_in.view_height.current,
-        373.333,
+        213.333,
         0.01,
         "closest, current",
     );
     let fully_out = zoomed(notches(-30.0), 1.0);
-    assert_near(fully_out.view_height.target, 1866.667, 0.01, "farthest");
+    assert_near(fully_out.view_height.target, 1066.667, 0.01, "farthest");
 
     let mut camera = Camera::start(&duel_scene(0), WINDOW);
     let held_in = CameraInput {
@@ -178,10 +183,10 @@ fn the_view_height_stays_between_a_fifth_of_the_arena_fit_and_the_arena_fit() {
             &frame(duel_scene(0), WINDOW, default_settings(), 0.02),
         );
     }
-    assert_near(camera.view_height.target, 373.333, 0.01, "held in");
+    assert_near(camera.view_height.target, 213.333, 0.01, "held in");
     assert_near(
         camera.view_height.current,
-        373.333,
+        213.333,
         0.01,
         "held in, current",
     );
@@ -212,7 +217,7 @@ fn steps_while_held(frames: usize, camera: &mut Camera) -> f32 {
 fn a_held_zoom_key_repeats_eight_times_a_second() {
     let scene = duel_scene(0);
     let fit = arena_fit(&scene, WINDOW);
-    let fresh = || at_rest(&scene, WINDOW, world(840.0, 480.0), fit, FRAC_PI_2);
+    let fresh = || at_rest(&scene, WINDOW, world(480.0, 840.0), fit, FRAC_PI_2);
 
     let mut camera = fresh();
     assert_near(steps_while_held(1, &mut camera), 1.0, 1e-3, "one frame");
@@ -232,49 +237,50 @@ fn update_in_view(camera: &mut Camera, scene: Scene, view: ViewRect) {
     camera.update(&no_input(), &frame(scene, view, default_settings(), 0.016));
 }
 
-/// Unturned, the arena fit is 1,866.67 in a 1,000 x 1,000 view (limits
-/// 373.33 and 1,866.67) and 1,066.67 in 1,280 x 720 (limits 213.33 and
-/// 1,066.67).
+/// Unturned, the arena (960 across, 1,680 up) fits by its width in a tall
+/// 500 x 1,000 view: 960 x 1,000 / 450 = 2,133.33 (limits 426.67 and
+/// 2,133.33). In 1,280 x 720 it fits by its height: 1,680 / 0.9 = 1,866.67
+/// (limits 373.33 and 1,866.67).
 #[test]
 fn a_changed_view_keeps_the_view_height_and_only_clamps_it() {
     let scene = upright_scene();
-    let square = view(0.0, 0.0, 1000.0, 1000.0);
+    let tall = view(0.0, 0.0, 500.0, 1000.0);
 
-    let mut camera = at_rest(&scene, square, world(840.0, 480.0), 1500.0, 0.0);
-    update_in_view(&mut camera, scene, square);
-    assert_eq!(camera.view_height.target, 1500.0, "inside the limits: kept");
-    assert_eq!(camera.view_height.current, 1500.0);
+    let mut camera = at_rest(&scene, tall, world(480.0, 840.0), 2000.0, 0.0);
+    update_in_view(&mut camera, scene, tall);
+    assert_eq!(camera.view_height.target, 2000.0, "inside the limits: kept");
+    assert_eq!(camera.view_height.current, 2000.0);
 
     update_in_view(&mut camera, scene, WINDOW);
     assert_near(
         camera.view_height.target,
-        1066.667,
+        1866.667,
         0.01,
         "clamped to the new fit",
     );
     assert_near(
         camera.view_height.current,
-        1066.667,
+        1866.667,
         0.01,
         "current clamped",
     );
 
-    update_in_view(&mut camera, scene, square);
+    update_in_view(&mut camera, scene, tall);
     assert_near(
         camera.view_height.target,
-        1066.667,
+        1866.667,
         0.01,
         "kept, not restored",
     );
 
-    let mut camera = at_rest(&scene, WINDOW, world(840.0, 480.0), 250.0, 0.0);
+    let mut camera = at_rest(&scene, WINDOW, world(480.0, 840.0), 400.0, 0.0);
     update_in_view(&mut camera, scene, WINDOW);
-    assert_eq!(camera.view_height.target, 250.0, "inside the limits: kept");
-    update_in_view(&mut camera, scene, square);
-    assert_near(camera.view_height.target, 373.333, 0.01, "clamped up");
+    assert_eq!(camera.view_height.target, 400.0, "inside the limits: kept");
+    update_in_view(&mut camera, scene, tall);
+    assert_near(camera.view_height.target, 426.667, 0.01, "clamped up");
     assert_near(
         camera.view_height.current,
-        373.333,
+        426.667,
         0.01,
         "current clamped up",
     );
