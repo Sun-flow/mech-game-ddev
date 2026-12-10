@@ -51,7 +51,7 @@ She reviewed every image and finding ([decision note](../../decisions/2026-12-10
 - Game over: no "Verified" line, and match statistics (army value, tech share, damage by unit kind and round).
 - Look: the Ranger is a narrow diamond and the Interceptor a three-armed shape; every shape keeps a rim in its team colour; patterns turn with the unit and differ by what is drawn (solid, stripes, dots, one band, cross-hatch, half, quarters, rings); no team marker.
 
-Still open: **Q62**, the shape of the board in a wide window. Until she answers, the Build, Battle and Result images keep the arena of section 12.5 with the player's half at the bottom. The redrawn images have not been reviewed again.
+**Q62**, the shape of the board in a wide window, she answered later the same day: "Widen the board, keep units facing up" ([decision](../../decisions/2026-12-10-board-shape.md)). The duel arena is now 960 from back edge to back edge and 1,680 across (section 12.5), and the Build, Battle and Round result images are redrawn on it: Build at the camera's start (the zone fit of section 10.12), Battle and Round result with the whole field in view. The redrawn images have not been reviewed again.
 
 ## What the mockups add that the spec does not give
 

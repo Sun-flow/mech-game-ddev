@@ -510,8 +510,9 @@ def scrollbar(S, x, y, h, frac_start, frac_len):
 
 # --------------------------------------------------------------------- arena
 
-ARENA_W, ARENA_H = 1680, 960  # section 12.5, layout `duel`
-WALL_LAYOUTS = {2: [(840, 288, 30, 60), (840, 672, 30, 60)]}  # "Two pillars"
+ARENA_W, ARENA_H = 960, 1680  # section 12.5, layout `duel`: extent along x (towards the opponent), then along y (across)
+CENTRE_X = ARENA_W // 2  # the centre line; seat 0 deploys below it
+WALL_LAYOUTS = {2: [(480, 504, 30, 60), (480, 1176, 30, 60)]}  # "Two pillars"
 
 
 class View:
@@ -523,6 +524,12 @@ class View:
     def __init__(self, rect, focus, scale):
         self.rect, self.focus, self.s = rect, focus, scale
         self.cx, self.cy = rect[0] + rect[2] / 2, rect[1] + rect[3] / 2
+
+    @staticmethod
+    def fit(rect, wx0, wx1, wy0, wy1):
+        """The fit of section 10.12: the scale at which a world rectangle fits the view
+        with a margin of 5% of the view's size on every side."""
+        return min(rect[2] * 0.9 / (wy1 - wy0), rect[3] * 0.9 / (wx1 - wx0))
 
     def p(self, wx, wy):
         return (self.cx + (wy - self.focus[1]) * self.s, self.cy - (wx - self.focus[0]) * self.s)
@@ -548,10 +555,10 @@ def arena(S, v, walls=2, grid=False, zone=True):
         for gy in range(0, ARENA_H + 1, 10):
             a, b = v.p(0, gy), v.p(ARENA_W, gy)
             S.line(a[0], a[1], b[0], b[1], "#262B33", 1)
-    a, b = v.p(840, 0), v.p(840, ARENA_H)
+    a, b = v.p(CENTRE_X, 0), v.p(CENTRE_X, ARENA_H)
     S.line(a[0], a[1], b[0], b[1], ZONE, 1.5, dash="14 8")
     if zone:
-        S.rect(*v.box(0, 840, 0, ARENA_H), "none", stroke=ZONE, sw=2)
+        S.rect(*v.box(0, CENTRE_X, 0, ARENA_H), "none", stroke=ZONE, sw=2)
     for wx, wy, hw, hh in WALL_LAYOUTS.get(walls, []):
         bx = v.box(wx - hw, wx + hw, wy - hh, wy + hh)
         S.rect(*bx, WALL)

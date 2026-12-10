@@ -340,16 +340,18 @@ def pack_panel(S):
 
 
 def build_field(S, placing=False):
-    v = View(BUILD_VIEW_WIDE if placing else BUILD_VIEW, (545, 480), 0.86)
+    # the camera's start (section 10.12): the focus is the centre of the local deploy zone, zoomed to the zone fit
+    rect = BUILD_VIEW_WIDE if placing else BUILD_VIEW
+    v = View(rect, (CENTRE_X / 2, ARENA_H / 2), View.fit(rect, 0, CENTRE_X, 0, ARENA_H))
     arena(S, v)
-    for pack, wx, wy in [("Chaff", 905, 300), ("Scouts", 960, 660), ("Artillery", 1060, 470)]:
+    for pack, wx, wy in [("Chaff", 545, 660), ("Scouts", 600, 1020), ("Artillery", 700, 830)]:
         draw_pack(S, v, pack, wx, wy, FOE, facing=180)
-    sel = draw_pack(S, v, "Strikers", 600, 380, ME)
-    draw_pack(S, v, "Rangers", 430, 600, ME)
-    draw_pack(S, v, "Bruisers", 700, 540, ME, "movable")
+    sel = draw_pack(S, v, "Strikers", 240, 740, ME)
+    draw_pack(S, v, "Rangers", 70, 960, ME)
+    draw_pack(S, v, "Bruisers", 340, 900, ME, "movable")
     if placing:
-        draw_pack(S, v, "Sentinels", 640, 760, ME, "movable")
-        draw_pack(S, v, "Chaff", 445, 640, ME, ghost=True, invalid=True)
+        draw_pack(S, v, "Sentinels", 280, 1120, ME, "movable")
+        draw_pack(S, v, "Chaff", 85, 1000, ME, ghost=True, invalid=True)
     else:
         selection_outline(S, *sel)
     end_arena(S)
@@ -404,7 +406,8 @@ def status_row(S, tick="690"):
 
 
 def battle_field(S, ended=False, card=True):
-    v = View(BATTLE_VIEW, (840, 480), 1.5)
+    # the whole field (camera.recentre, section 10.12): the focus is the arena's centre, zoomed to the arena fit
+    v = View(BATTLE_VIEW, (CENTRE_X, ARENA_H / 2), View.fit(BATTLE_VIEW, 0, ARENA_W, 0, ARENA_H))
     arena(S, v, zone=False)
     rnd = random.Random(3)
     s = v.s
@@ -426,7 +429,7 @@ def battle_field(S, ended=False, card=True):
         S.text(x, y - r * 1.5 - max(r / 4, 3) - 8 - rise, n, 16, TEXT, anchor="middle", bg=GROUND, halo=INK)
 
     # the barrier of the two Shields: a ring at its radius, a second arc for its remaining HP
-    shields = [(975, 430, 0.66), (975, 560, 1.0 if ended else 0.4)]
+    shields = [(615, 790, 0.66), (615, 920, 1.0 if ended else 0.4)]
     for wx, wy, frac in shields:
         x, y = v.p(wx, wy)
         R = 80 * s
@@ -436,62 +439,62 @@ def battle_field(S, ended=False, card=True):
         ex, ey = x + (R + 5) * _m.sin(a), y - (R + 5) * _m.cos(a)
         S.path(f"M{f(x)} {f(y - R - 5)} A{f(R + 5)} {f(R + 5)} 0 {1 if frac > 0.5 else 0} 1 {f(ex)} {f(ey)}", stroke=TEXT, sw=3)
 
-    foe_chaff = [(852 + rnd.uniform(0, 62), 368 + rnd.uniform(0, 228)) for _ in range(11)]
+    foe_chaff = [(492 + rnd.uniform(0, 62), 728 + rnd.uniform(0, 228)) for _ in range(11)]
     if ended:
         for i, (wx, wy) in enumerate(foe_chaff[:6]):
-            u("Chaff", FOE, 760 - i * 9 + rnd.uniform(-20, 20), 380 + i * 42, facing=180 + rnd.uniform(-30, 30))
-        u("Shield", FOE, 975, 430, 0.67)
-        u("Shield", FOE, 975, 560)
-        u("Artillery", FOE, 1090, 420)
-        u("Artillery", FOE, 1090, 530)
-        u("Sniper", FOE, 1135, 640)
+            u("Chaff", FOE, 400 - i * 9 + rnd.uniform(-20, 20), 740 + i * 42, facing=180 + rnd.uniform(-30, 30))
+        u("Shield", FOE, 615, 790, 0.67)
+        u("Shield", FOE, 615, 920)
+        u("Artillery", FOE, 730, 780)
+        u("Artillery", FOE, 730, 890)
+        u("Sniper", FOE, 775, 1000)
         end_arena(S)
         return v
 
     # the local army (bottom): Sentinels and Bruisers in front, Strikers and Rangers behind
-    sen = u("Sentinel", ME, 800, 395, 0.34, facing=12)
-    u("Sentinel", ME, 805, 475, 0.62, facing=-8)
-    u("Bruiser", ME, 795, 548, 0.81, facing=20)
-    bru = u("Bruiser", ME, 782, 610, 0.45, facing=-15, flash=True)
-    u("Striker", ME, 715, 372, facing=8)
-    stk = u("Striker", ME, 708, 520, 0.7, facing=-4)
-    u("Ranger", ME, 640, 470, facing=10)
-    u("Ranger", ME, 646, 600, facing=-12)
-    death(712, 440, "Striker")
-    death(650, 535, "Ranger")
+    sen = u("Sentinel", ME, 440, 755, 0.34, facing=12)
+    u("Sentinel", ME, 445, 835, 0.62, facing=-8)
+    u("Bruiser", ME, 435, 908, 0.81, facing=20)
+    bru = u("Bruiser", ME, 422, 970, 0.45, facing=-15, flash=True)
+    u("Striker", ME, 355, 732, facing=8)
+    stk = u("Striker", ME, 348, 880, 0.7, facing=-4)
+    u("Ranger", ME, 280, 830, facing=10)
+    u("Ranger", ME, 286, 960, facing=-12)
+    death(352, 800, "Striker")
+    death(290, 895, "Ranger")
     # the other army (top)
     for wx, wy in foe_chaff:
         u("Chaff", FOE, wx, wy, facing=180 + rnd.uniform(-35, 35))
-    for wx, wy in [(888, 300), (902, 326), (886, 350), (905, 660)]:
+    for wx, wy in [(528, 660), (542, 686), (526, 710), (545, 1020)]:
         u("Scout", FOE, wx, wy, 0.57 if wy == 326 else 1.0)
-    fb = u("Bruiser", FOE, 850, 578, 0.52, facing=170)
-    u("Bruiser", FOE, 898, 630, 0.9, facing=195)
-    sh = u("Shield", FOE, 975, 430, 0.67)
-    u("Shield", FOE, 975, 560)
-    u("Artillery", FOE, 1100, 420)
-    u("Artillery", FOE, 1100, 530)
-    u("Sniper", FOE, 1140, 640)
-    for wx, wy, k in [(884, 372, "Scout"), (860, 392, "Scout"), (842, 452, "Chaff"), (838, 505, "Chaff"), (832, 530, "Chaff"), (828, 590, "Chaff")]:
+    fb = u("Bruiser", FOE, 490, 938, 0.52, facing=170)
+    u("Bruiser", FOE, 538, 990, 0.9, facing=195)
+    sh = u("Shield", FOE, 615, 790, 0.67)
+    u("Shield", FOE, 615, 920)
+    u("Artillery", FOE, 740, 780)
+    u("Artillery", FOE, 740, 890)
+    u("Sniper", FOE, 780, 1000)
+    for wx, wy, k in [(524, 732, "Scout"), (500, 752, "Scout"), (482, 812, "Chaff"), (478, 865, "Chaff"), (472, 890, "Chaff"), (468, 950, "Chaff")]:
         death(wx, wy, k)
 
     # projectiles (12.9): bullets are dots, lasers lines, rockets diamonds, tinted with the team colour
     oc, bc = TEAMS[ME][1], TEAMS[FOE][1]
-    for wx, wy in [(760, 380), (805, 388), (770, 522), (826, 530)]:
+    for wx, wy in [(400, 740), (445, 748), (410, 882), (466, 890)]:
         x, y = v.p(wx, wy)
         S.circle(x, y, 2 * s, oc)
-    for wx, wy in [(720, 478), (745, 592)]:
+    for wx, wy in [(360, 838), (385, 952)]:
         x, y = v.p(wx, wy)
         S.line(x, y, x + 3, y - 12 * s, oc, 1.5 * s, cap="butt")
-    for wx, wy in [(985, 424), (900, 512)]:
+    for wx, wy in [(625, 784), (540, 872)]:
         x, y = v.p(wx, wy)
         S.path(f"M{f(x)} {f(y + 4 * s)} L{f(x + 2 * s)} {f(y)} L{f(x)} {f(y - 4 * s)} L{f(x - 2 * s)} {f(y)} Z", fill=bc, stroke=INK, sw=1)
-    x, y = v.p(1000, 610)
+    x, y = v.p(640, 970)
     S.line(x, y, x - 4, y + 12 * s, bc, 1.5 * s)
-    for wx, wy in [(880, 380), (872, 600)]:
+    for wx, wy in [(520, 740), (512, 960)]:
         x, y = v.p(wx - 40, wy + 4)
         S.circle(x, y, 2 * s, bc)
     # a splash ring where a shell just landed, at the Artillery's splash radius of 45
-    x, y = v.p(790, 420)
+    x, y = v.p(430, 780)
     S.circle(x, y, 45 * s, stroke=TEXT, sw=1.5)
     # damage numbers (the setting is on in this image)
     dmg(*sen, "390")
