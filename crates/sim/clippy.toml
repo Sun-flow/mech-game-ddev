@@ -1,0 +1,14 @@
+# Lint settings for `sim` only (SPECS.md section 6.1). `src/lib.rs` denies
+# `clippy::disallowed_types`, so each of these is an error in this crate.
+disallowed-types = [
+    { path = "f32", reason = "R6.1: sim contains no floats" },
+    { path = "f64", reason = "R6.1: sim contains no floats" },
+    { path = "std::collections::HashMap", reason = "R6.3: no unordered containers; use a vector sorted by ID" },
+    { path = "std::collections::HashSet", reason = "R6.3: no unordered containers; use a vector sorted by ID" },
+    { path = "std::cell::Cell", reason = "R6.2: no interior mutability" },
+    { path = "std::cell::RefCell", reason = "R6.2: no interior mutability" },
+    { path = "std::sync::Mutex", reason = "R6.2: no interior mutability, no threads" },
+    { path = "std::sync::RwLock", reason = "R6.2: no interior mutability, no threads" },
+    { path = "std::time::Instant", reason = "R6.2: sim reads no clock" },
+    { path = "std::time::SystemTime", reason = "R6.2: sim reads no clock" },
+]

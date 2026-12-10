@@ -1,0 +1,21 @@
+[package]
+name = "gamelog"
+description = "Everything written to the data folder: game events, diagnostics, match files, mismatch reports (SPECS.md section 13)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+sim.workspace = true
+protocol.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+tracing-appender.workspace = true
+tracing-log.workspace = true
+directories.workspace = true
+
+[lints]
+workspace = true

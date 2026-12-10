@@ -1,0 +1,245 @@
+//! Match, economy and rule constants (SPECS.md section 12.4).
+
+use crate::num::{Fx, Ratio};
+
+/// The game's own constants of section 12.4, from "Starting life points" down
+/// to "Scavenge". Every rule and the interface read them from here (CQ12).
+///
+/// The timers and limits of the match flow and the network, from "Ban phase"
+/// on, are not game numbers: the simulation never reads them, and they are
+/// one table in `session`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct RuleConstants {
+    /// Starting life points: 3,000 (R8.20).
+    pub starting_life_points: i32,
+    /// Gold granted at the start of round n is this times n: 200 (R8.20).
+    pub gold_per_round: u32,
+    /// Packs a player may buy per round: 3 (R8.22).
+    pub packs_per_round: u32,
+    /// Cost of a kind's first tech: 200 (R8.22).
+    pub tech_cost_base: u32,
+    /// Added to the cost for each tech already owned for that kind: 200.
+    pub tech_cost_step: u32,
+    /// Bans per player: 2 (R8.29).
+    pub bans_per_player: u32,
+    /// Ticks per second: 30 (R6.4).
+    pub ticks_per_second: u32,
+    /// The longest battle: 2,700 ticks (R8.15).
+    pub longest_battle_ticks: u32,
+    /// Side of a distance-field cell: 10 (R8.2).
+    pub field_cell: Fx,
+    /// A team's distance field is rebuilt every this many ticks: 6, team t on
+    /// ticks where T % 6 = t % 6 (section 6.6).
+    pub field_refresh_ticks: u32,
+    /// Wall growth for paths: 15 (R8.2).
+    pub wall_growth_paths: Fx,
+    /// Wall growth for line of sight and projectiles: 3 (R8.13, R8.8).
+    pub wall_growth_sight: Fx,
+    /// A projectile hits a unit within its radius plus this: 3 (R8.8).
+    pub projectile_hit_margin: Fx,
+    /// A projectile may travel this fraction of the distance to its target
+    /// when fired: 11/10 (R8.8).
+    pub projectile_travel_limit: Ratio,
+    /// The target search radius is the attack range plus this: 50 (R8.3).
+    pub target_search_margin: Fx,
+    /// A unit searches again on ticks where (T + unit ID) % this = 0: 6
+    /// (R8.3).
+    pub target_research_ticks: u32,
+    /// A unit retreats below this fraction of its minimum range: 4/5 (R8.4).
+    pub retreat_below: Ratio,
+    /// A unit advances beyond this fraction of its attack range: 9/10 (R8.4).
+    pub advance_beyond: Ratio,
+    /// Units separate below this fraction of their two radii added: 21/20
+    /// (R8.4).
+    pub separation: Ratio,
+    /// A slowed unit's speed is multiplied by this: 1/2 (R8.5).
+    pub slow_speed: Ratio,
+    /// Slow lasts this many ticks: 60 (R8.5).
+    pub slow_ticks: u16,
+    /// A unit holds position while within this distance of its anchor: 10
+    /// (R8.6).
+    pub hold_distance: Fx,
+    /// Ticks of holding per Entrench stack: 30 (R8.6).
+    pub entrench_ticks_per_stack: u16,
+    /// The most Entrench stacks: 4 (R8.6).
+    pub entrench_max_stacks: u16,
+    /// Attack rate added per Entrench stack: 3/25 (section 8.5).
+    pub entrench_rate_per_stack: Ratio,
+    /// Taunt Aura radius: 120 (R8.3).
+    pub taunt_radius: Fx,
+    /// Overwhelm: damage added per counted Chaff: 3 (R8.11).
+    pub overwhelm_damage: Fx,
+    /// Overwhelm: the radius in which Chaff are counted: 50.
+    pub overwhelm_radius: Fx,
+    /// Overwhelm: the most Chaff counted: 10.
+    pub overwhelm_max_counted: u32,
+    /// Charge: the least distance from the start position: 100 (R8.11).
+    pub charge_distance: Fx,
+    /// Charge: the damage multiplier: 2/1.
+    pub charge_damage: Ratio,
+    /// Lifesteal: the fraction of the HP removed, before the missing-HP
+    /// fraction: 3/10 (R8.11).
+    pub lifesteal: Ratio,
+    /// Berserker rage: the rate gained at 0 HP, as a fraction of the rate:
+    /// 3/2 (section 8.5).
+    pub berserker_rage: Ratio,
+    /// Unstoppable applies below this fraction of maximum HP: 1/2 (R8.4).
+    pub unstoppable_below: Ratio,
+    /// Unstoppable: the speed multiplier: 6/5.
+    pub unstoppable_speed: Ratio,
+    /// Evasion: the chance out of 16,777,216: 4,194,304, which is 25%
+    /// (R8.8, R6.25).
+    pub evasion_chance: u32,
+    /// Reflective Barrier: the fraction of the projectile's damage returned:
+    /// 3/20 (R8.9).
+    pub reflective_barrier: Ratio,
+    /// Death Throes: the damage: 150 (R8.10).
+    pub death_throes_damage: Fx,
+    /// Death Throes: the radius: 40.
+    pub death_throes_radius: Fx,
+    /// Expendable: the radius: 40 (R8.10).
+    pub expendable_radius: Fx,
+    /// Expendable: the most stacks: 3.
+    pub expendable_max_stacks: u8,
+    /// Expendable: how long the stacks last: 90 ticks.
+    pub expendable_ticks: u16,
+    /// Expendable: attack rate added per stack: 3/20 (section 8.5).
+    pub expendable_rate_per_stack: Ratio,
+}
+
+/// The constants of section 12.4.
+pub fn rule_constants() -> &'static RuleConstants {
+    &RULE_CONSTANTS
+}
+
+const fn ratio(n: i64, d: i64) -> Ratio {
+    Ratio { n, d }
+}
+
+static RULE_CONSTANTS: RuleConstants = RuleConstants {
+    starting_life_points: 3000,
+    gold_per_round: 200,
+    packs_per_round: 3,
+    tech_cost_base: 200,
+    tech_cost_step: 200,
+    bans_per_player: 2,
+    ticks_per_second: 30,
+    longest_battle_ticks: 2700,
+    field_cell: Fx::from_int(10),
+    field_refresh_ticks: 6,
+    wall_growth_paths: Fx::from_int(15),
+    wall_growth_sight: Fx::from_int(3),
+    projectile_hit_margin: Fx::from_int(3),
+    projectile_travel_limit: ratio(11, 10),
+    target_search_margin: Fx::from_int(50),
+    target_research_ticks: 6,
+    retreat_below: ratio(4, 5),
+    advance_beyond: ratio(9, 10),
+    separation: ratio(21, 20),
+    slow_speed: ratio(1, 2),
+    slow_ticks: 60,
+    hold_distance: Fx::from_int(10),
+    entrench_ticks_per_stack: 30,
+    entrench_max_stacks: 4,
+    entrench_rate_per_stack: ratio(3, 25),
+    taunt_radius: Fx::from_int(120),
+    overwhelm_damage: Fx::from_int(3),
+    overwhelm_radius: Fx::from_int(50),
+    overwhelm_max_counted: 10,
+    charge_distance: Fx::from_int(100),
+    charge_damage: ratio(2, 1),
+    lifesteal: ratio(3, 10),
+    berserker_rage: ratio(3, 2),
+    unstoppable_below: ratio(1, 2),
+    unstoppable_speed: ratio(6, 5),
+    evasion_chance: 4_194_304,
+    reflective_barrier: ratio(3, 20),
+    death_throes_damage: Fx::from_int(150),
+    death_throes_radius: Fx::from_int(40),
+    expendable_radius: Fx::from_int(40),
+    expendable_max_stacks: 3,
+    expendable_ticks: 90,
+    expendable_rate_per_stack: ratio(3, 20),
+};
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ratio(n: i64, d: i64) -> Ratio {
+        Ratio { n, d }
+    }
+
+    #[test]
+    fn economy_and_match_constants_match_section_12_4() {
+        let constants = rule_constants();
+        assert_eq!(constants.starting_life_points, 3000);
+        assert_eq!(constants.gold_per_round, 200);
+        assert_eq!(constants.packs_per_round, 3);
+        assert_eq!(constants.tech_cost_base, 200);
+        assert_eq!(constants.tech_cost_step, 200);
+        assert_eq!(constants.bans_per_player, 2);
+        assert_eq!(constants.ticks_per_second, 30);
+        assert_eq!(constants.longest_battle_ticks, 2700);
+    }
+
+    #[test]
+    fn field_and_wall_constants_match_section_12_4() {
+        let constants = rule_constants();
+        assert_eq!(constants.field_cell, Fx::from_int(10));
+        assert_eq!(constants.field_refresh_ticks, 6);
+        assert_eq!(constants.wall_growth_paths, Fx::from_int(15));
+        assert_eq!(constants.wall_growth_sight, Fx::from_int(3));
+    }
+
+    #[test]
+    fn projectile_and_targeting_constants_match_section_12_4() {
+        let constants = rule_constants();
+        assert_eq!(constants.projectile_hit_margin, Fx::from_int(3));
+        assert_eq!(constants.projectile_travel_limit, ratio(11, 10));
+        assert_eq!(constants.target_search_margin, Fx::from_int(50));
+        assert_eq!(constants.target_research_ticks, 6);
+        assert_eq!(constants.retreat_below, ratio(4, 5));
+        assert_eq!(constants.advance_beyond, ratio(9, 10));
+        assert_eq!(constants.separation, ratio(21, 20));
+    }
+
+    #[test]
+    fn slow_entrench_and_taunt_constants_match_section_12_4() {
+        let constants = rule_constants();
+        assert_eq!(constants.slow_speed, ratio(1, 2));
+        assert_eq!(constants.slow_ticks, 60);
+        assert_eq!(constants.hold_distance, Fx::from_int(10));
+        assert_eq!(constants.entrench_ticks_per_stack, 30);
+        assert_eq!(constants.entrench_max_stacks, 4);
+        assert_eq!(constants.entrench_rate_per_stack, ratio(3, 25));
+        assert_eq!(constants.taunt_radius, Fx::from_int(120));
+    }
+
+    #[test]
+    fn tech_constants_match_section_12_4() {
+        let constants = rule_constants();
+        assert_eq!(constants.overwhelm_damage, Fx::from_int(3));
+        assert_eq!(constants.overwhelm_radius, Fx::from_int(50));
+        assert_eq!(constants.overwhelm_max_counted, 10);
+        assert_eq!(constants.charge_distance, Fx::from_int(100));
+        assert_eq!(constants.charge_damage, ratio(2, 1));
+        assert_eq!(constants.lifesteal, ratio(3, 10));
+        assert_eq!(constants.berserker_rage, ratio(3, 2));
+        assert_eq!(constants.unstoppable_below, ratio(1, 2));
+        assert_eq!(constants.unstoppable_speed, ratio(6, 5));
+        assert_eq!(constants.evasion_chance, 4_194_304);
+        assert_eq!(constants.reflective_barrier, ratio(3, 20));
+        assert_eq!(constants.death_throes_damage, Fx::from_int(150));
+        assert_eq!(constants.death_throes_radius, Fx::from_int(40));
+        assert_eq!(constants.expendable_radius, Fx::from_int(40));
+        assert_eq!(constants.expendable_max_stacks, 3);
+        assert_eq!(constants.expendable_ticks, 90);
+        assert_eq!(constants.expendable_rate_per_stack, ratio(3, 20));
+    }
+
+    #[test]
+    fn evasion_is_a_quarter_of_two_to_the_24th() {
+        assert_eq!(rule_constants().evasion_chance * 4, 16_777_216);
+    }
+}

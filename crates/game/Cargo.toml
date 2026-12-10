@@ -1,0 +1,33 @@
+[package]
+name = "game"
+description = "The game program: window, event loop, input, frame loop (SPECS.md section 5)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "mech-game"
+path = "src/main.rs"
+
+[dependencies]
+sim.workspace = true
+protocol.workspace = true
+net.workspace = true
+ai.workspace = true
+session.workspace = true
+gamelog.workspace = true
+settings.workspace = true
+camera.workspace = true
+render.workspace = true
+ui.workspace = true
+winit.workspace = true
+egui-winit.workspace = true
+egui-wgpu.workspace = true
+arboard.workspace = true
+pollster.workspace = true
+getrandom.workspace = true
+tracing.workspace = true
+
+[lints]
+workspace = true
