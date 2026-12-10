@@ -15,11 +15,12 @@ use sim::{BattleEvent, BattleState, RoundResult, Slot, Unit, UnitId, Vec2};
 
 use super::Ctx;
 use super::game::{Match, MatchPhase, timer_ms};
+use super::statistics;
 use crate::constants::FLOW_CONSTANTS;
 use crate::match_flow::fault::corrupt_if_due;
 use crate::match_flow::pacing::BattlePacer;
 use crate::output::PresentationEvent;
-use crate::view::{MatchEnd, PlayMode, RoundSummary, TickDigest};
+use crate::view::{DamageRow, MatchEnd, PlayMode, RoundCheck, RoundSummary, TickDigest};
 
 /// R6.28: a digest is taken after every tick whose new tick value is a
 /// multiple of this.
@@ -56,6 +57,8 @@ pub(super) struct Ended {
     pub(super) result: RoundResult,
     /// Each player's life points before the round and as they stand.
     pub(super) lp: Vec<LpChange>,
+    /// "Damage this round" (UI10), from this client's own final state.
+    pub(super) damage: Vec<DamageRow>,
     /// This client's final digest.
     pub(super) digest: StateDigest,
     /// How the confirmation ended; `None` while it is awaited.
@@ -173,6 +176,13 @@ impl Match {
             // The replay of a round takes the place of its first battle.
             Some(summary) if summary.round == round => *summary = unfinished,
             _ => self.summaries.push(unfinished),
+        }
+        // Section 10.8: "a round that was replayed has one entry, for its
+        // last attempt".
+        let points = statistics::at_battle_start(&self.state, round);
+        match self.statistics.last_mut() {
+            Some(entry) if entry.round == round => *entry = points,
+            _ => self.statistics.push(points),
         }
         let digest = digest_of(&battle);
         let units = count_per_player(&battle, |_| true);
@@ -315,11 +325,9 @@ impl Match {
             summary.outcome = Some(result.outcome);
             summary.winner_team = result.winner_team;
         }
-        // "The match code: the final digest of the last round"; `None` only
-        // "when no battle finished".
-        self.match_code = Some(digest);
         fight.ended = Some(Ended {
             result,
+            damage: statistics::damage_rows(&self.state, &fight.battle),
             lp: self
                 .state
                 .players
@@ -364,6 +372,11 @@ impl Match {
         // R8.30: a match that is decided stays decided.
         if status == AttemptStatus::Verified && self.decided.is_none() {
             record_statistics(&mut self.state, &fight.battle);
+            // Section 10.8: only a round that counts has its damage in the
+            // match statistics; any other "shows as a gap".
+            if let Some(entry) = self.statistics.last_mut() {
+                entry.damage = Some(ended.damage.clone());
+            }
             apply_round_result(&mut self.state, &ended.result);
             for change in &mut ended.lp {
                 if let Some(player) = self.state.player(change.player) {
@@ -401,6 +414,13 @@ impl Match {
         }
         self.record
             .finish_attempt(fight.battle.tick, ended.digest, status);
+        // Section 13.7: "the last round whose status became final".
+        self.last_check = Some(RoundCheck {
+            round: fight.round,
+            attempt: fight.attempt,
+            status,
+            digest: ended.digest,
+        });
         if let Some(summary) = self.summaries.last_mut() {
             summary.status = status;
         }

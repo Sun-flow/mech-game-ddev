@@ -1,5 +1,5 @@
 //! The shape of the interface of `session`, fixed against SPECS.md sections
-//! 4, 5, 7.5 to 7.7, 10, 12.4 and 13.4. These tests call no placeholder: they
+//! 4, 5, 7.5 to 7.7, 10, 12.4, 13.4 and 13.7. These tests call no placeholder: they
 //! build values of the interface's plain types, check the numbers the spec
 //! gives, and check that the entry points have the signatures the frame loop
 //! of section 5.4 needs.
@@ -15,17 +15,19 @@ use session::match_flow::BattlePacer;
 use session::report::ReportRequest;
 use session::view::{
     BanStage, BanView, Banner, BattleView, BuildStage, BuildView, ChatLine, ChatView, Confirmation,
-    ConnectionStatus, EscapeOptions, GameOverView, HostingState, JoinState, LobbyView, MatchEnd,
-    MatchView, OnlineView, PhaseView, Place, PlayMode, PlayerView, ResultClock, ResultView,
-    RevealedBan, RoundSummary, SyncLine, TickDigest, TickFraction, View,
+    ConnectionStatus, DamageRow, EscapeOptions, GameOverView, HostingState, JoinState, LobbyView,
+    MatchCheck, MatchEnd, MatchView, OnlineView, PackDamage, PhaseView, Place, PlayMode,
+    PlayerRoundStatistics, PlayerView, ResultClock, ResultView, RevealedBan, RoundCheck,
+    RoundStatistics, RoundSummary, SyncLine, TickDigest, TickFraction, View,
 };
 use session::{
     Command, CommandOwner, FLOW_CONSTANTS, Output, PresentationEvent, RandomSource, Refusal,
     Session, SessionConfig, StartBlocked, SurrenderBlocked, TransportInput, TransportRequest,
 };
 use sim::{
-    BattleEvent, BattleState, Fx, LayoutId, MatchState, PackId, PlacementFault, Rng, RoundOutcome,
-    RoundPlan, RoundResult, Slot, TeamId, Tech, TechFault, UnitId, UnitKind, Vec2, WallLayoutId,
+    BattleEvent, BattleState, Fx, LayoutId, MatchState, PackId, PlacedPack, PlacementFault,
+    PlannedPack, Rng, RoundOutcome, RoundPlan, RoundResult, Slot, TeamId, Tech, TechFault, UnitId,
+    UnitKind, Vec2, WallLayoutId,
 };
 
 // ---------------------------------------------------------------------------
@@ -130,7 +132,38 @@ fn match_view<'a>(state: &'a MatchState, phase: PhaseView<'a>) -> MatchView<'a> 
             tick: 30,
             digest: StateDigest([0; 16]),
         }),
+        last_round: None,
+        match_check: None,
     }
+}
+
+/// Section 10.7, "Damage this round": two rows of one battle. Player 1's
+/// Strikers come from two packs, in purchase order.
+fn damage_rows() -> Vec<DamageRow> {
+    vec![
+        DamageRow {
+            owner: Slot(0),
+            kind: UnitKind::Striker,
+            packs: vec![
+                PackDamage {
+                    pack: PackId(1),
+                    damage_dealt: 900,
+                },
+                PackDamage {
+                    pack: PackId(9),
+                    damage_dealt: 300,
+                },
+            ],
+        },
+        DamageRow {
+            owner: Slot(1),
+            kind: UnitKind::Chaff,
+            packs: vec![PackDamage {
+                pack: PackId(0x0100_0001),
+                damage_dealt: 450,
+            }],
+        },
+    ]
 }
 
 // ---------------------------------------------------------------------------
@@ -353,7 +386,9 @@ fn r8_25_the_draft_edits() {
 }
 
 /// Section 10.5: each reason the Build screen shows for a refused edit has a
-/// value, so the screen can say why (R8.25).
+/// value, so the screen can say why (R8.25). A placement that is not valid
+/// is the exception: the ghost, or the dragged packs, turn to the warning
+/// colour and carry a cross, and "no sentence is shown".
 #[test]
 fn section_10_5_every_reason_for_a_refused_edit_has_a_value() {
     let reasons = [
@@ -364,23 +399,25 @@ fn section_10_5_every_reason_for_a_refused_edit_has_a_value() {
             "You need a pack of this kind",
         ),
         (
-            EditRefusal::Placement(PlacementFault::OverlapsPack),
-            "Overlaps another pack",
-        ),
-        (
-            EditRefusal::Placement(PlacementFault::OverlapsWall),
-            "Too close to a wall",
-        ),
-        (
-            EditRefusal::Placement(PlacementFault::OutsideDeployZone),
-            "Outside your deploy zone",
-        ),
-        (
             EditRefusal::TechNeedsPack,
             "A tech bought this round needs this pack",
         ),
-        // Not shown as a sentence: the tech card reads "Owned", a banned kind
-        // is absent from the shop, and Undo is disabled.
+        // Not shown as a sentence. The three placement faults stay apart for
+        // the rules and the tests; the screen shows all of them alike.
+        (
+            EditRefusal::Placement(PlacementFault::OverlapsPack),
+            "warning colour and a cross: it overlaps another pack",
+        ),
+        (
+            EditRefusal::Placement(PlacementFault::OverlapsWall),
+            "warning colour and a cross: it overlaps a wall's blocked rectangle",
+        ),
+        (
+            EditRefusal::Placement(PlacementFault::OutsideDeployZone),
+            "warning colour and a cross: a move that leaves the deploy zone",
+        ),
+        // Not shown as a sentence either: the tech card reads "Owned", a
+        // banned kind is absent from the shop, and Undo is disabled.
         (EditRefusal::Tech(TechFault::AlreadyOwned), "Owned"),
         (EditRefusal::KindBanned, "absent from the shop (R8.29)"),
         (EditRefusal::NothingToUndo, "Undo with no step left"),
@@ -615,6 +652,7 @@ fn section_4_1_every_state_of_the_state_machine_has_a_view() {
         },
         speed_in_use: BattleSpeed::X1,
     });
+    let rows = damage_rows();
     let outcome = PhaseView::Result(ResultView {
         round: 1,
         attempt: 0,
@@ -622,7 +660,7 @@ fn section_4_1_every_state_of_the_state_machine_has_a_view() {
         result: &result,
         lp: &[],
         confirmation: Confirmation::ComputedLocally,
-        digest: StateDigest([0; 16]),
+        damage: Some(&rows),
         clock: ResultClock::Running { left_ms: 4_000 },
     });
     let over = PhaseView::GameOver(GameOverView {
@@ -635,7 +673,7 @@ fn section_4_1_every_state_of_the_state_machine_has_a_view() {
             round: 3,
         },
         rounds: &[],
-        match_code: None,
+        statistics: &[],
         rematch_available: true,
     });
 
@@ -733,26 +771,37 @@ fn section_10_4_the_states_of_the_ban_phase() {
     }
 }
 
-/// Section 10.7, "States of the confirmation block" (UI6, HR3): checking,
-/// verified, not verified, not confirmed, and against the AI; and the three
-/// states of the screen's clock (R7.22).
+/// Section 10.7, "States of the status line" (UI6, HR3): checking, verified,
+/// not verified, not confirmed, and against the AI; and the three states of
+/// the screen's clock (R7.22). "Verified, and against the AI: nothing is
+/// shown"; the other three each have their words, and not verified and not
+/// confirmed a warning icon.
 #[test]
-fn section_10_7_the_states_of_the_confirmation_block() {
+fn section_10_7_the_states_of_the_status_line() {
     let states = [
-        Confirmation::Checking,
-        Confirmation::Verified,
-        Confirmation::NotVerified,
-        Confirmation::NotConfirmed,
-        Confirmation::ComputedLocally,
+        (
+            Confirmation::Checking,
+            Some("Checking with the other player..."),
+        ),
+        (Confirmation::Verified, None),
+        (
+            Confirmation::NotVerified,
+            Some("The two games computed different results. ..."),
+        ),
+        (
+            Confirmation::NotConfirmed,
+            Some("The other player disconnected before confirming."),
+        ),
+        (Confirmation::ComputedLocally, None),
     ];
-    for state in states {
-        match state {
-            Confirmation::Checking
-            | Confirmation::Verified
-            | Confirmation::NotVerified
-            | Confirmation::NotConfirmed
-            | Confirmation::ComputedLocally => {}
-        }
+    for (state, line) in states {
+        let silent = match state {
+            Confirmation::Checking | Confirmation::NotVerified | Confirmation::NotConfirmed => {
+                false
+            }
+            Confirmation::Verified | Confirmation::ComputedLocally => true,
+        };
+        assert_eq!(line.is_none(), silent, "{state:?}");
     }
     for clock in [
         ResultClock::NotStarted,
@@ -767,7 +816,9 @@ fn section_10_7_the_states_of_the_confirmation_block() {
 }
 
 /// Section 10.7: each player's line shows LP before and after; section 10.8:
-/// the table of rounds with each round's winner and status.
+/// the table of rounds with each round's winner, and each round's status,
+/// from which the screen names the rounds that were not verified or not
+/// confirmed, and says nothing when every round was verified.
 #[test]
 fn sections_10_7_and_10_8_the_lines_of_the_result_screens() {
     let line = LpChange {
@@ -776,13 +827,210 @@ fn sections_10_7_and_10_8_the_lines_of_the_result_screens() {
         after: 2_868,
     };
     assert_eq!(line.before - line.after, 132);
-    let round = RoundSummary {
-        round: 1,
-        outcome: Some(RoundOutcome::Win),
-        winner_team: Some(TeamId(0)),
-        status: AttemptStatus::Verified,
+    let rounds = [
+        RoundSummary {
+            round: 1,
+            outcome: Some(RoundOutcome::Win),
+            winner_team: Some(TeamId(0)),
+            status: AttemptStatus::Verified,
+        },
+        RoundSummary {
+            round: 2,
+            outcome: Some(RoundOutcome::Win),
+            winner_team: Some(TeamId(1)),
+            status: AttemptStatus::NotConfirmed,
+        },
+    ];
+    let named: Vec<u32> = rounds
+        .iter()
+        .filter(|round| round.status != AttemptStatus::Verified)
+        .map(|round| round.round)
+        .collect();
+    assert_eq!(named, [2]);
+}
+
+/// Section 10.7, "Damage this round" (UI10): one row for each unit kind each
+/// player fielded, with the owner and the kind; a row's bar is divided into
+/// one segment per pack of that kind, in purchase order; the number beside
+/// the bar is the row's total. The chart "is not shown when the round is not
+/// verified or not confirmed, because those statistics are discarded".
+#[test]
+fn section_10_7_the_damage_of_a_round_by_kind_owner_and_pack() {
+    let rows = damage_rows();
+    assert_eq!(rows[0].owner, Slot(0));
+    assert_eq!(rows[0].kind, UnitKind::Striker);
+    assert_eq!(
+        rows[0]
+            .packs
+            .iter()
+            .map(|part| part.pack)
+            .collect::<Vec<_>>(),
+        [PackId(1), PackId(9)],
+        "segments in purchase order"
+    );
+    assert_eq!(rows[0].total(), 1_200);
+    assert_eq!(rows[1].total(), 450);
+    // Ranked by the damage the kind dealt, highest first.
+    assert!(rows[0].total() >= rows[1].total());
+
+    let battle = battle_state();
+    let result = RoundResult {
+        outcome: RoundOutcome::Draw,
+        winner_team: None,
+        lp_losses: Vec::new(),
     };
-    assert_eq!(round.status, AttemptStatus::Verified);
+    let screen = |confirmation, damage| ResultView {
+        round: 2,
+        attempt: 0,
+        battle: &battle,
+        result: &result,
+        lp: &[],
+        confirmation,
+        damage,
+        clock: ResultClock::NotStarted,
+    };
+    assert!(screen(Confirmation::Verified, Some(&rows)).damage.is_some());
+    assert!(screen(Confirmation::NotVerified, None).damage.is_none());
+    assert!(screen(Confirmation::NotConfirmed, None).damage.is_none());
+}
+
+/// Section 10.8, "Match statistics" (UI11): per round and player, the army
+/// value at the start of the round's battle and the gold spent on techs up
+/// to and including that round (the tech share is that gold as a percentage
+/// of that gold plus the army value); and the damage each kind dealt in the
+/// round. "A round that did not count has no statistics and shows as a gap."
+#[test]
+fn section_10_8_the_match_statistics_by_round() {
+    let standing = |slot, army_value, tech_gold| PlayerRoundStatistics {
+        slot: Slot(slot),
+        army_value,
+        tech_gold,
+    };
+    let statistics = [
+        RoundStatistics {
+            round: 1,
+            players: vec![standing(0, 200, 0), standing(1, 200, 0)],
+            damage: Some(damage_rows()),
+        },
+        RoundStatistics {
+            round: 2,
+            players: vec![standing(0, 400, 200), standing(1, 600, 0)],
+            // Not verified or not confirmed: the round did not count.
+            damage: None,
+        },
+    ];
+    // Tech share of player 1 in round 2: 200 of 200 + 400, a third.
+    let player = statistics[1].players[0];
+    assert_eq!(
+        player.tech_gold * 100 / (player.tech_gold + player.army_value),
+        33
+    );
+    // Damage by unit kind: the kind's damage in a round is its row's total.
+    let strikers = statistics[0].damage.as_ref().and_then(|rows| {
+        rows.iter()
+            .find(|row| row.owner == Slot(0) && row.kind == UnitKind::Striker)
+    });
+    assert_eq!(strikers.map(DamageRow::total), Some(1_200));
+    assert!(statistics[1].damage.is_none(), "a gap");
+
+    let over = GameOverView {
+        end: MatchEnd {
+            outcome: MatchOutcome::Won,
+            winner_team: Some(TeamId(0)),
+            reason: FileEndReason::Forfeit,
+            out_slot: Some(Slot(1)),
+            out_reason: OutReason::ConnectionLost,
+            round: 2,
+        },
+        rounds: &[],
+        statistics: &statistics,
+        rematch_available: false,
+    };
+    assert_eq!(over.statistics.len(), 2);
+}
+
+/// Section 13.7, "Overlay": "the status (verified, not verified, not
+/// confirmed) and result code of the last finished round and of the match".
+/// They are in the view of the match, not in the views of the result
+/// screens, which show neither (R6.27, section 7.5).
+#[test]
+fn section_13_7_the_status_and_result_code_for_the_debug_overlay() {
+    let state = match_state();
+    let picks = [];
+    let mut view = match_view(
+        &state,
+        PhaseView::Ban(BanView {
+            timer_left_ms: 30_000,
+            picks: &picks,
+            stage: BanStage::Choosing,
+        }),
+    );
+    // Before any battle has finished there is nothing to show.
+    assert_eq!(view.last_round, None);
+    assert_eq!(view.match_check, None);
+
+    let digest = StateDigest([0x9F; 16]);
+    view.last_round = Some(RoundCheck {
+        round: 2,
+        attempt: 1,
+        status: AttemptStatus::Verified,
+        digest,
+    });
+    view.match_check = Some(MatchCheck {
+        status: AttemptStatus::Verified,
+        digest,
+    });
+    for status in [
+        AttemptStatus::Verified,
+        AttemptStatus::NotVerified,
+        AttemptStatus::NotConfirmed,
+    ] {
+        let check = MatchCheck { status, digest };
+        assert_eq!(check.digest, digest, "{status:?}");
+    }
+}
+
+/// Section 10.5: "above each pack's box a label ... with the pack's name and
+/// the round it was bought, as "Strikers · R2"". The view carries both parts
+/// for every pack: a pack of an earlier round has its round in the match
+/// state (R8.17); a pack of the draft was bought in the round being planned.
+/// The same view says which packs are marked as movable: the draft's, while
+/// the player is planning.
+#[test]
+fn section_10_5_the_view_has_each_packs_kind_and_round() {
+    let earlier = PlacedPack {
+        kind: UnitKind::Striker,
+        centre: Vec2::ZERO,
+        rotated: true,
+        first_unit_id: UnitId(1),
+        round: 2,
+    };
+    assert_eq!((earlier.kind, earlier.round), (UnitKind::Striker, 2));
+
+    let plan = RoundPlan {
+        packs: vec![PlannedPack {
+            kind: UnitKind::Chaff as u8,
+            centre: Vec2::ZERO,
+            rotated: true,
+            first_unit_id: UnitId(7),
+        }],
+        techs: Vec::new(),
+    };
+    let build = BuildView {
+        round: 3,
+        timer_left_ms: Some(60_000),
+        stage: BuildStage::Planning,
+        plan: &plan,
+        can_undo: true,
+    };
+    let labels: Vec<(Option<UnitKind>, u32)> = build
+        .plan
+        .packs
+        .iter()
+        .map(|pack| (UnitKind::from_number(pack.kind), build.round))
+        .collect();
+    assert_eq!(labels, [(Some(UnitKind::Chaff), 3)]);
+    assert_eq!(build.stage, BuildStage::Planning);
 }
 
 /// Section 7.5, "The sync line", and section 10.1, "Banner".
@@ -846,6 +1094,15 @@ fn the_online_part_of_the_view_when_there_is_a_network() {
         text: "Good Luck!".to_string(),
         at_ms: 12_000,
     }];
+    // Section 10.11: the Mute button of a muted player "stays drawn pressed
+    // in": the view says, per player, whether they are muted.
+    let mut muted = [false; Slot::COUNT];
+    muted[1] = true;
+    let chat = ChatView {
+        lines: &lines,
+        muted,
+    };
+    assert!(chat.muted[1] && !chat.muted[0]);
     let online = OnlineView {
         hosting: HostingState::Failed,
         joining: JoinState::Failed {

@@ -78,7 +78,7 @@ mod tests {
     fn r8_31_below_n_is_the_next_value_modulo_n() {
         let mut expected = reference();
         let mut draws = draws();
-        for n in [1, 2, 13, 101, 941] {
+        for n in [1, 2, 13, 101, 1_661] {
             assert_eq!(draws.below(n), Some(expected.next_u64() % n));
         }
     }

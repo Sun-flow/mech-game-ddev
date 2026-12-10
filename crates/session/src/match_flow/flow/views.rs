@@ -8,7 +8,8 @@ use super::game::{BanPhase, BuildPhase, Match, MatchPhase};
 use super::lobby::Lobby;
 use crate::view::{
     BanStage, BanView, BattleView, BuildStage, BuildView, Confirmation, EscapeOptions,
-    GameOverView, LobbyView, MatchView, PhaseView, PlayMode, PlayerView, ResultClock, ResultView,
+    GameOverView, LobbyView, MatchCheck, MatchView, PhaseView, PlayMode, PlayerView, ResultClock,
+    ResultView,
 };
 
 impl Lobby {
@@ -49,7 +50,33 @@ impl Match {
             escape: self.escape_options(),
             paused: self.paused,
             last_digest: self.last_digest,
+            last_round: self.last_check,
+            match_check: self.match_check(),
         }
+    }
+
+    /// Section 13.7: how the match so far was confirmed: "verified while
+    /// every finished round was; otherwise not verified if the last attempt
+    /// of some round was not verified, and not confirmed if none was but one
+    /// was not confirmed". Its digest is that of the last finished round.
+    fn match_check(&self) -> Option<MatchCheck> {
+        let last = self.last_check?;
+        // While a round is replayed its summary reads "not finished" again,
+        // so the status of the attempt that just finished counts too.
+        let any = |status| {
+            last.status == status || self.summaries.iter().any(|round| round.status == status)
+        };
+        let status = if any(AttemptStatus::NotVerified) {
+            AttemptStatus::NotVerified
+        } else if any(AttemptStatus::NotConfirmed) {
+            AttemptStatus::NotConfirmed
+        } else {
+            AttemptStatus::Verified
+        };
+        Some(MatchCheck {
+            status,
+            digest: last.digest,
+        })
     }
 
     /// The phase the match is in, with what its screen shows.
@@ -61,7 +88,7 @@ impl Match {
             MatchPhase::GameOver(end) => PhaseView::GameOver(GameOverView {
                 end: *end,
                 rounds: &self.summaries,
-                match_code: self.match_code,
+                statistics: &self.statistics,
                 rematch_available: self.rematch_available(),
             }),
         }
@@ -133,6 +160,13 @@ impl Match {
                 left_ms: ended.left_ms,
             }
         };
+        // Section 10.7: the chart "is not shown when the round is not
+        // verified or not confirmed, because those statistics are
+        // discarded".
+        let damage = match ended.status {
+            Some(AttemptStatus::NotVerified | AttemptStatus::NotConfirmed) => None,
+            _ => Some(ended.damage.as_slice()),
+        };
         PhaseView::Result(ResultView {
             round: fight.round,
             attempt: fight.attempt,
@@ -140,7 +174,7 @@ impl Match {
             result: &ended.result,
             lp: &ended.lp,
             confirmation,
-            digest: ended.digest,
+            damage,
             clock,
         })
     }

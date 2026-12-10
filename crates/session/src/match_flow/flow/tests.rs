@@ -28,8 +28,11 @@ use sim::{
     Fx, LayoutId, PlannedPack, RoundOutcome, RoundPlan, Slot, TeamId, UnitId, UnitKind, Vec2,
 };
 
-use super::{player_gone, receive, settle_round};
-use crate::command::{Command, Refusal, SurrenderBlocked};
+use super::{
+    MatchPhase, Stage, open_online_lobby, open_online_lobby_on, player_gone, receive, seat_joiner,
+    settle_round,
+};
+use crate::command::{Command, Refusal, StartBlocked, SurrenderBlocked};
 use crate::constants::FLOW_CONSTANTS;
 use crate::draft::DraftEdit;
 use crate::match_flow::{advance, match_file};
@@ -37,7 +40,8 @@ use crate::output::Output;
 use crate::random::RandomSource;
 use crate::session::{Session, SessionConfig};
 use crate::view::{
-    BuildStage, Confirmation, MatchEnd, MatchView, PhaseView, Place, PlayMode, ResultClock,
+    BuildStage, Confirmation, DamageRow, MatchEnd, MatchView, PackDamage, PhaseView, Place,
+    PlayMode, PlayerRoundStatistics, ResultClock, RoundStatistics,
 };
 
 /// The match ID the host's `Start` carries in these tests.
@@ -1857,6 +1861,16 @@ fn not_verified_twice() -> Client {
     assert_eq!(client.phase(), PhaseName::Result);
     settle_round(&mut client.session, AttemptStatus::NotVerified);
     client.step(0);
+    // Section 13.7: the match so far is "not verified if the last attempt
+    // of some round was not verified".
+    client.in_match(|view| {
+        let round = view.last_round.expect("a round has finished");
+        assert_eq!((round.round, round.attempt), (1, 1));
+        assert_eq!(round.status, AttemptStatus::NotVerified);
+        let whole = view.match_check.expect("a round has finished");
+        assert_eq!(whole.status, AttemptStatus::NotVerified);
+        assert_eq!(whole.digest, round.digest);
+    });
     client
 }
 
@@ -1901,4 +1915,887 @@ fn section_7_6_a_player_gone_after_a_round_not_verified_twice_does_not_forfeit()
         let file = output.match_files.last().expect("a file at the end");
         assert_eq!(outcome(file), NOT_VERIFIED, "{slot:?} gone");
     }
+}
+
+// ---------------------------------------------------------------------------
+// Section 7.3: the lobby of a host.
+// ---------------------------------------------------------------------------
+
+/// A host whose lobby is open, under the name "Player 1".
+fn hosting() -> Client {
+    let mut client = Client::new();
+    open_online_lobby(&mut client.session, "Player 1");
+    client
+}
+
+/// The lobby the view shows, with the local slot, the mode and Start.
+fn lobby_shown(client: &Client) -> (LobbyState, Slot, PlayMode, Result<(), StartBlocked>) {
+    match client.session.view().place {
+        Place::Lobby(view) => (view.lobby.clone(), view.local_slot, view.mode, view.start),
+        other => panic!("not in a lobby: {other:?}"),
+    }
+}
+
+/// A seat nobody sits in (section 7.2): no name, colour 0.
+fn empty_seat(slot: u8) -> Seat {
+    Seat {
+        slot,
+        kind: SeatKind::Empty,
+        name: String::new(),
+        colour: 0,
+        ready: false,
+    }
+}
+
+/// Section 7.3, Hosting: "the client starts a session, opens the lobby with
+/// the host in seat 0". The duel layout has two seats, so the other is
+/// empty, and Start waits for it (section 10.3). Opening it says nothing on
+/// the wire: nobody is connected yet.
+#[test]
+fn section_7_3_hosting_opens_the_lobby_with_the_host_in_seat_0() {
+    let client = hosting();
+    let (lobby, local_slot, mode, start) = lobby_shown(&client);
+    assert_eq!(mode, PlayMode::Online);
+    assert_eq!(local_slot, Slot(0));
+    assert_eq!(
+        lobby,
+        LobbyState {
+            layout: LayoutId::Duel as u8,
+            settings: MatchSettings {
+                walls: 0,
+                draft_ban: false,
+                ai_builder: AiBuilder::Random,
+            },
+            seats: vec![
+                Seat {
+                    slot: 0,
+                    kind: SeatKind::Person,
+                    name: "Player 1".to_string(),
+                    colour: 1,
+                    ready: false,
+                },
+                empty_seat(1),
+            ],
+        }
+    );
+    assert_eq!(lobby.seats.len(), layout(LayoutId::Duel).seats.len());
+    assert_eq!(start, Err(StartBlocked::SeatsNotFilled));
+    assert!(client.said().is_empty());
+}
+
+/// The lobby opens from the main menu only: in a lobby or a match the call
+/// changes nothing.
+#[test]
+fn section_7_3_hosting_does_not_replace_a_lobby_or_a_match() {
+    let mut client = Client::joined();
+    let before = lobby_shown(&client);
+    open_online_lobby(&mut client.session, "Player 1");
+    assert_eq!(lobby_shown(&client), before);
+
+    let mut client = Client::in_build_1();
+    let before = client.in_match(|view| view.state.clone());
+    open_online_lobby(&mut client.session, "Player 1");
+    assert_eq!(client.phase(), PhaseName::Build);
+    assert_eq!(client.in_match(|view| view.state.clone()), before);
+    assert!(client.said().is_empty());
+
+    // A host's own lobby, with a joiner seated, is not opened afresh.
+    let mut client = hosting();
+    assert_eq!(seat_joiner(&mut client.session, "Player 2"), Some(Slot(1)));
+    client.step(0);
+    let before = lobby_shown(&client);
+    open_online_lobby(&mut client.session, "NAME");
+    assert_eq!(lobby_shown(&client), before);
+    assert!(client.said().is_empty());
+}
+
+/// Section 10.2: "A player who empties the field is shown to others as
+/// "Player" and their seat number (R7.6)": the host too.
+#[test]
+fn section_10_2_a_host_without_a_name_is_player_1() {
+    let mut client = Client::new();
+    open_online_lobby(&mut client.session, " \n ");
+    assert_eq!(lobby_shown(&client).0.seats[0].name, "Player 1");
+}
+
+/// Section 7.12: "8 simulated clients ... join a lobby on the test layout
+/// `test-8`": a lobby hosted on that layout has its eight seats, and seven
+/// joiners get slots 1 to 7 and the entries 2 to 8 in order (section 12.6:
+/// "On joining, a player gets the lowest-numbered free entry"). An eighth
+/// finds no seat.
+#[test]
+fn section_7_12_a_lobby_on_test_8_seats_seven_joiners() {
+    let mut client = Client::new();
+    open_online_lobby_on(&mut client.session, "Player 1", LayoutId::Test8);
+    let (lobby, ..) = lobby_shown(&client);
+    assert_eq!(lobby.layout, LayoutId::Test8 as u8);
+    assert_eq!(lobby.seats.len(), layout(LayoutId::Test8).seats.len());
+    assert_eq!(lobby.seats.len(), 8);
+    assert!(
+        lobby.seats[1..]
+            .iter()
+            .all(|seat| seat.kind == SeatKind::Empty)
+    );
+
+    for slot in 1..8u8 {
+        assert_eq!(seat_joiner(&mut client.session, ""), Some(Slot(slot)));
+        let (lobby, ..) = lobby_shown(&client);
+        let seat = &lobby.seats[usize::from(slot)];
+        assert_eq!(seat.slot, slot);
+        assert_eq!(seat.colour, slot + 1);
+        assert_eq!(seat.name, format!("Player {}", slot + 1));
+    }
+    assert_eq!(seat_joiner(&mut client.session, ""), None);
+}
+
+/// R7.6: "`Welcome` with the lowest empty slot and the lowest free colour
+/// entry, then `Lobby` to every other client." "The name is trimmed and
+/// stripped of control characters". The flow answers the slot and says the
+/// `Lobby`; `Refuse` 2 "if no seat is empty" is the `None`.
+#[test]
+fn r7_6_a_joiner_gets_the_lowest_empty_slot_and_the_lowest_free_colour() {
+    let mut client = hosting();
+    assert_eq!(
+        seat_joiner(&mut client.session, "  NA\u{7}ME \n"),
+        Some(Slot(1))
+    );
+    let (lobby, ..) = lobby_shown(&client);
+    assert_eq!(
+        lobby.seats[1],
+        Seat {
+            slot: 1,
+            kind: SeatKind::Person,
+            name: "NAME".to_string(),
+            // The host holds entry 1.
+            colour: 2,
+            ready: false,
+        }
+    );
+    assert_eq!(
+        client.said(),
+        vec![Message::Lobby(Lobby {
+            from: 0,
+            lobby: lobby.clone(),
+        })]
+    );
+
+    // No seat is empty now.
+    client.step(0);
+    assert_eq!(seat_joiner(&mut client.session, "Player 3"), None);
+    assert_eq!(lobby_shown(&client).0, lobby);
+    assert!(client.said().is_empty());
+}
+
+/// R7.6: the lowest free entry is 1 when the host moved off it, and "an
+/// empty name becomes "Player" and the slot number plus 1".
+#[test]
+fn r7_6_the_lowest_free_colour_and_the_name_of_a_nameless_joiner() {
+    let mut client = hosting();
+    client.ok(Command::SetColour(2));
+    assert_eq!(seat_joiner(&mut client.session, " \t "), Some(Slot(1)));
+    let (lobby, ..) = lobby_shown(&client);
+    assert_eq!(lobby.seats[0].colour, 2);
+    assert_eq!(lobby.seats[1].colour, 1);
+    assert_eq!(lobby.seats[1].name, "Player 2");
+}
+
+/// Only a host's lobby seats anyone: not the main menu, a lobby against the
+/// AI, a joiner's lobby or a match.
+#[test]
+fn r7_6_only_a_hosts_lobby_seats_a_joiner() {
+    let mut at_menu = Client::new();
+    assert_eq!(seat_joiner(&mut at_menu.session, "Player 2"), None);
+    assert_eq!(at_menu.session.view().place, Place::Menu);
+
+    let mut against_ai = Client::new();
+    against_ai.ok(Command::PlayAgainstAi {
+        name: "Player 1".to_string(),
+    });
+    assert_eq!(seat_joiner(&mut against_ai.session, "Player 2"), None);
+
+    // A joiner's copy of a lobby that has an empty seat: the seat is the
+    // host's to give.
+    let mut theirs = lobby_of_two();
+    theirs.layout = LayoutId::Test8 as u8;
+    theirs.seats.extend((2..8).map(empty_seat));
+    let mut joiner = Client::new();
+    joiner.hear(Message::Welcome(Welcome {
+        from: 0,
+        your_slot: 1,
+        lobby: theirs,
+    }));
+    let before = lobby_shown(&joiner);
+    assert_eq!(before.1, Slot(1));
+    assert_eq!(seat_joiner(&mut joiner.session, "NAME"), None);
+    assert_eq!(lobby_shown(&joiner), before);
+    assert!(joiner.said().is_empty());
+
+    let mut in_match = Client::in_build_1();
+    assert_eq!(seat_joiner(&mut in_match.session, "Player 2"), None);
+}
+
+/// Section 7.3: "The host's client owns the lobby: it applies `SetColour`
+/// (only an entry no other seat holds) and `SetReady`, and sends `Lobby`
+/// after every change".
+#[test]
+fn section_7_3_the_host_applies_a_joiners_colour_and_ready() {
+    let mut client = hosting();
+    assert_eq!(seat_joiner(&mut client.session, "Player 2"), Some(Slot(1)));
+    client.step(0);
+
+    // Entry 1 is the host's: nothing changes and nothing is said.
+    client.hear(Message::SetColour(SetColour { from: 1, colour: 1 }));
+    assert_eq!(lobby_shown(&client).0.seats[1].colour, 2);
+    assert!(client.said().is_empty());
+
+    client.hear(Message::SetColour(SetColour { from: 1, colour: 5 }));
+    let (lobby, ..) = lobby_shown(&client);
+    assert_eq!(lobby.seats[1].colour, 5);
+    assert_eq!(
+        client.said(),
+        vec![Message::Lobby(Lobby {
+            from: 0,
+            lobby: lobby.clone(),
+        })]
+    );
+    client.step(0);
+
+    client.hear(Message::SetReady(SetReady {
+        from: 1,
+        ready: true,
+    }));
+    let (lobby, ..) = lobby_shown(&client);
+    assert!(lobby.seats[1].ready);
+    assert_eq!(
+        client.said(),
+        vec![Message::Lobby(Lobby {
+            from: 0,
+            lobby: lobby.clone(),
+        })]
+    );
+}
+
+/// Section 7.3: "Start is possible when every seat of the layout is filled
+/// and ready, the host's own included. `Start` carries a fresh `match_id`
+/// ... and is followed at once by the first `Phase`".
+#[test]
+fn section_7_3_a_host_starts_when_every_seat_is_filled_and_ready() {
+    let mut client = hosting();
+    assert_eq!(
+        client.session.command(Command::StartMatch),
+        Err(Refusal::Start(StartBlocked::SeatsNotFilled))
+    );
+    assert_eq!(seat_joiner(&mut client.session, "Player 2"), Some(Slot(1)));
+    assert_eq!(lobby_shown(&client).3, Err(StartBlocked::NotAllReady));
+    client.hear(Message::SetReady(SetReady {
+        from: 1,
+        ready: true,
+    }));
+    assert_eq!(
+        client.session.command(Command::StartMatch),
+        Err(Refusal::Start(StartBlocked::NotAllReady))
+    );
+    client.ok(Command::SetReady(true));
+    let (lobby, _, _, start) = lobby_shown(&client);
+    assert_eq!(start, Ok(()));
+    client.step(0);
+
+    client.ok(Command::StartMatch);
+    // The match ID is the first 16 bytes the session draws (R5.3).
+    let match_id = MatchId(std::array::from_fn(|i| i as u8));
+    assert_eq!(
+        client.said(),
+        vec![
+            Message::Start(Start {
+                from: 0,
+                match_id,
+                lobby,
+            }),
+            Message::Phase(Phase {
+                from: 0,
+                round: 1,
+                attempt: 0,
+                phase: PhaseKind::Build,
+            }),
+        ]
+    );
+    client.in_match(|view| {
+        assert_eq!(view.mode, PlayMode::Online);
+        assert_eq!(view.local_slot, Slot(0));
+        assert_eq!(view.match_id, match_id);
+        assert_eq!(view.players[0].name, "Player 1");
+        assert_eq!(view.players[1].name, "Player 2");
+    });
+    assert_eq!(client.phase(), PhaseName::Build);
+}
+
+/// Section 7.3, Leaving: "the host empties the seat and sends `Lobby`"; the
+/// seat can then be taken again, with its colour free again.
+#[test]
+fn section_7_3_the_host_empties_the_seat_of_a_player_who_is_gone() {
+    let mut client = hosting();
+    assert_eq!(seat_joiner(&mut client.session, "Player 2"), Some(Slot(1)));
+    client.step(0);
+
+    player_gone(&mut client.session, Slot(1), OutReason::Left);
+    let (lobby, ..) = lobby_shown(&client);
+    assert_eq!(lobby.seats[1], empty_seat(1));
+    assert_eq!(
+        client.said(),
+        vec![Message::Lobby(Lobby {
+            from: 0,
+            lobby: lobby.clone(),
+        })]
+    );
+    client.step(0);
+
+    assert_eq!(seat_joiner(&mut client.session, "NAME"), Some(Slot(1)));
+    let (lobby, ..) = lobby_shown(&client);
+    assert_eq!(lobby.seats[1].name, "NAME");
+    assert_eq!(lobby.seats[1].colour, 2);
+}
+
+// ---------------------------------------------------------------------------
+// R8.30: both players out in the same round. Section 13.7: a replay under
+// fault injection.
+// ---------------------------------------------------------------------------
+
+/// R8.16: when the time runs out "the round is a draw, and every player
+/// loses 1 LP for each living enemy unit". R8.30: "a player whose LP is 0
+/// or less is out", and with no team left the match is a draw.
+///
+/// No match played by the rules gets two players to 1 LP in a few rounds,
+/// so this test sets the life points, and the tick just before the time
+/// limit, by hand: one Sniper each, still alive when the time runs out.
+#[test]
+fn r8_30_both_players_at_0_lp_in_the_same_round_make_the_match_a_draw() {
+    let mut client = Client::in_build_1();
+    let corner = layout(LayoutId::Duel).seats[1].deploy_zone.min;
+    client.ok(Command::Draft(DraftEdit::Buy {
+        kind: UnitKind::Sniper,
+        centre: Vec2 {
+            x: corner.x + Fx::from_int(100),
+            y: corner.y + Fx::from_int(100),
+        },
+        rotated: false,
+    }));
+    let host_corner = layout(LayoutId::Duel).seats[0].deploy_zone.min;
+    let host_plan = encode_round_plan(&RoundPlan {
+        packs: vec![PlannedPack {
+            kind: UnitKind::Sniper as u8,
+            centre: Vec2 {
+                x: host_corner.x + Fx::from_int(100),
+                y: host_corner.y + Fx::from_int(100),
+            },
+            rotated: false,
+            first_unit_id: UnitId::from_parts(Slot(0), 1),
+        }],
+        techs: Vec::new(),
+    });
+    client.exchange(1, &host_plan);
+    client.step(0);
+    assert_eq!(client.phase(), PhaseName::Battle);
+
+    let time_limit = sim::data::rule_constants().longest_battle_ticks;
+    {
+        let Stage::Match(game) = &mut client.session.flow.stage else {
+            panic!("not in a match");
+        };
+        for player in &mut game.state.players {
+            player.lp = 1;
+        }
+        let MatchPhase::Fight(fight) = &mut game.phase else {
+            panic!("not in a battle");
+        };
+        assert!(fight.battle.units.iter().all(|unit| unit.alive));
+        fight.battle.tick = time_limit - 1;
+    }
+    let output = client.step(34);
+    assert_eq!(output.ticks_run, 1);
+    assert_eq!(client.phase(), PhaseName::Result);
+
+    settle_round(&mut client.session, AttemptStatus::Verified);
+    let output = client.step(0);
+    assert_eq!(
+        kinds(&output.game_events),
+        vec![EventKind::RoundResult {
+            outcome: RoundOutcome::Timeout,
+            winner_team: None,
+            lp: vec![
+                LpChange {
+                    player: Slot(0),
+                    before: 1,
+                    after: 0,
+                },
+                LpChange {
+                    player: Slot(1),
+                    before: 1,
+                    after: 0,
+                },
+            ],
+            status: AttemptStatus::Verified,
+        }]
+    );
+    assert_eq!(client.lp(), [0, 0]);
+
+    let output = client.step(RESULT_MS);
+    let (end, _) = client.game_over();
+    assert_eq!(
+        end,
+        MatchEnd {
+            outcome: MatchOutcome::Draw,
+            winner_team: None,
+            reason: FileEndReason::BothOut,
+            out_slot: None,
+            out_reason: OutReason::None,
+            round: 1,
+        }
+    );
+    assert_eq!(
+        kinds(&output.game_events).last(),
+        Some(&EventKind::MatchEnded {
+            outcome: MatchOutcome::Draw,
+            winner_team: None,
+            reason: MatchEndReason::BothOut,
+            rounds: 1,
+        })
+    );
+    let file = output.match_files.last().expect("a file at Game over");
+    assert_eq!(
+        outcome(file),
+        (
+            MatchOutcome::Draw,
+            NOBODY,
+            FileEndReason::BothOut,
+            NOBODY,
+            OutReason::None
+        )
+    );
+}
+
+/// The tick-0 digest of the battle that starts in `output`.
+fn tick_0_digest(output: &Output) -> StateDigest {
+    output
+        .game_events
+        .iter()
+        .find_map(|event| match event.kind {
+            EventKind::BattleStarted { digest, .. } => Some(digest),
+            _ => None,
+        })
+        .expect("a battle_started event")
+}
+
+/// A joiner started with `--debug-corrupt` `corrupt_tick`, through round 1
+/// with one Sniper of its own, a round not verified, and into the replay:
+/// the tick-0 digests of attempt 0 and of attempt 1.
+fn replay_digests(corrupt_tick: Option<u32>) -> (StateDigest, StateDigest) {
+    let mut client = Client::in_build_1();
+    client.session.config.corrupt_tick = corrupt_tick;
+    let corner = layout(LayoutId::Duel).seats[1].deploy_zone.min;
+    client.ok(Command::Draft(DraftEdit::Buy {
+        kind: UnitKind::Sniper,
+        centre: Vec2 {
+            x: corner.x + Fx::from_int(100),
+            y: corner.y + Fx::from_int(100),
+        },
+        rotated: false,
+    }));
+    client.exchange(1, &empty_plan());
+    let first = tick_0_digest(&client.step(0));
+    client.step(34);
+    assert_eq!(client.phase(), PhaseName::Result);
+    settle_round(&mut client.session, AttemptStatus::NotVerified);
+    client.step(RESULT_MS);
+    client.hear_phase(1, 1, PhaseKind::Replay);
+    let second = tick_0_digest(&client.step(0));
+    (first, second)
+}
+
+/// Section 13.7: "adds 1 raw unit to the HP of the lowest-ID living unit in
+/// every battle on this client, replays ... included". With TICK 0 the one unit's HP is 1
+/// raw unit higher when the replay's tick-0 digest is taken, as it was in
+/// the first attempt, so both digests differ from a clean client's.
+#[test]
+fn section_13_7_a_replay_goes_through_the_fault_hook_too() {
+    let (clean_first, clean_replay) = replay_digests(None);
+    let (faulty_first, faulty_replay) = replay_digests(Some(0));
+    assert_ne!(faulty_first, clean_first);
+    assert_ne!(faulty_replay, clean_replay);
+    // A tick the short battle never reaches changes nothing.
+    assert_eq!(replay_digests(Some(2_000)), (clean_first, clean_replay));
+}
+
+/// Section 13.7, the debug overlay's match line: "verified while every
+/// finished round was; otherwise not verified if the last attempt of some
+/// round was not verified". While a round that was not verified is being
+/// replayed, its last finished attempt is the one that was not verified;
+/// once the replay is verified, the match is.
+#[test]
+fn section_13_7_the_match_status_follows_the_last_attempt_of_each_round() {
+    let mut client = Client::in_build_1();
+    client.in_match(|view| assert_eq!((view.last_round, view.match_check), (None, None)));
+    client.play_an_empty_round_to_its_result();
+    client.in_match(|view| {
+        assert_eq!(view.last_round, None, "the status is not final yet");
+        assert_eq!(view.match_check, None);
+    });
+    settle_round(&mut client.session, AttemptStatus::NotVerified);
+    client.step(RESULT_MS);
+    client.hear_phase(1, 1, PhaseKind::Replay);
+    client.step(0);
+    assert_eq!(client.phase(), PhaseName::Battle);
+    client.in_match(|view| {
+        let round = view.last_round.expect("attempt 0 has finished");
+        assert_eq!((round.round, round.attempt), (1, 0));
+        assert_eq!(round.status, AttemptStatus::NotVerified);
+        let whole = view.match_check.expect("attempt 0 has finished");
+        assert_eq!(whole.status, AttemptStatus::NotVerified);
+        assert_eq!(whole.digest, round.digest);
+    });
+
+    client.step(34);
+    assert_eq!(client.phase(), PhaseName::Result);
+    settle_round(&mut client.session, AttemptStatus::Verified);
+    client.in_match(|view| {
+        let round = view.last_round.expect("attempt 1 has finished");
+        assert_eq!((round.round, round.attempt), (1, 1));
+        assert_eq!(round.status, AttemptStatus::Verified);
+        let whole = view.match_check.expect("attempt 1 has finished");
+        assert_eq!(whole.status, AttemptStatus::Verified);
+        assert_eq!(whole.digest, round.digest);
+    });
+}
+
+// ---------------------------------------------------------------------------
+// Section 10.7, "Damage this round" (UI10), and section 10.8, the match
+// statistics (UI11).
+// ---------------------------------------------------------------------------
+
+/// A point `dx`, `dy` in from the top-left corner of the deploy zone of the
+/// player in `slot`, read from the layout data.
+fn in_zone(slot: u8, dx: i32, dy: i32) -> Vec2 {
+    let corner = layout(LayoutId::Duel).seats[usize::from(slot)]
+        .deploy_zone
+        .min;
+    Vec2 {
+        x: corner.x + Fx::from_int(dx),
+        y: corner.y + Fx::from_int(dy),
+    }
+}
+
+/// The local player buys a pack of `kind` at a point of its zone.
+fn buy(kind: UnitKind, dx: i32, dy: i32) -> Command {
+    Command::Draft(DraftEdit::Buy {
+        kind,
+        centre: in_zone(1, dx, dy),
+        rotated: false,
+    })
+}
+
+/// The host's plan of round 1 in these tests: one pack of Strikers.
+fn one_pack_of_strikers() -> Vec<u8> {
+    encode_round_plan(&RoundPlan {
+        packs: vec![PlannedPack {
+            kind: UnitKind::Striker as u8,
+            centre: in_zone(0, 200, 200),
+            rotated: false,
+            first_unit_id: UnitId::from_parts(Slot(0), 1),
+        }],
+        techs: Vec::new(),
+    })
+}
+
+/// A joiner on the Result screen of round 1, status still awaited: its two
+/// packs of one Sniper each against the host's pack of Strikers.
+fn after_a_fought_round() -> Client {
+    let mut client = Client::in_build_1();
+    client.ok(buy(UnitKind::Sniper, 100, 100));
+    client.ok(buy(UnitKind::Sniper, 200, 100));
+    client.exchange(1, &one_pack_of_strikers());
+    for _ in 0..2_000 {
+        if client.phase() == PhaseName::Result {
+            break;
+        }
+        client.step(250);
+    }
+    assert_eq!(client.phase(), PhaseName::Result);
+    client
+}
+
+/// What the Result view shows of the round's damage, and the damage each
+/// pack's units dealt, summed here from the final state the view shows.
+fn damage_shown(client: &Client) -> (Option<Vec<DamageRow>>, impl Fn(Slot, u32) -> PackDamage) {
+    client.in_match(|view| match &view.phase {
+        PhaseView::Result(result) => {
+            let units = result.battle.units.clone();
+            let of_pack = move |slot: Slot, counter: u32| {
+                let pack = sim::PackId(UnitId::from_parts(slot, counter).0);
+                PackDamage {
+                    pack,
+                    damage_dealt: units
+                        .iter()
+                        .filter(|unit| unit.pack_id == pack)
+                        .map(|unit| unit.damage_dealt)
+                        .sum(),
+                }
+            };
+            (result.damage.map(<[DamageRow]>::to_vec), of_pack)
+        }
+        other => panic!("not on the Result screen: {other:?}"),
+    })
+}
+
+/// The rows of round 1 of [`after_a_fought_round`], worked out from the
+/// final state: one row per kind each player fielded, a segment per pack in
+/// purchase order, the higher total first and on a tie the lower slot.
+fn rows_expected(client: &Client) -> Vec<DamageRow> {
+    let (_, of_pack) = damage_shown(client);
+    let strikers = DamageRow {
+        owner: Slot(0),
+        kind: UnitKind::Striker,
+        packs: vec![of_pack(Slot(0), 1)],
+    };
+    let snipers = DamageRow {
+        owner: Slot(1),
+        kind: UnitKind::Sniper,
+        packs: vec![of_pack(Slot(1), 1), of_pack(Slot(1), 2)],
+    };
+    if snipers.total() > strikers.total() {
+        vec![snipers, strikers]
+    } else {
+        vec![strikers, snipers]
+    }
+}
+
+/// Section 10.7: "One row for each unit kind each player fielded in the
+/// battle, ranked by the damage that kind dealt in the round, highest first
+/// ... A bar is divided into one segment per pack of that kind, in purchase
+/// order". The view: "While the status is being checked these are the rows
+/// this client computed from its own final state."
+#[test]
+fn ui10_the_damage_rows_come_from_the_clients_own_final_state() {
+    let mut client = after_a_fought_round();
+    assert_eq!(client.result().0, Confirmation::Checking);
+    let expected = rows_expected(&client);
+    assert!(
+        expected.iter().any(|row| row.total() > 0),
+        "somebody was hit"
+    );
+    // A unit that fell still counts towards its pack.
+    client.in_match(|view| match &view.phase {
+        PhaseView::Result(result) => assert!(
+            result
+                .battle
+                .units
+                .iter()
+                .any(|unit| !unit.alive && unit.damage_dealt > 0),
+            "a unit that dealt damage fell"
+        ),
+        other => panic!("not on the Result screen: {other:?}"),
+    });
+    assert_eq!(damage_shown(&client).0, Some(expected.clone()));
+
+    // A verified round keeps them.
+    settle_round(&mut client.session, AttemptStatus::Verified);
+    assert_eq!(damage_shown(&client).0, Some(expected));
+}
+
+/// Section 10.7: the chart "is not shown when the round is not verified or
+/// not confirmed, because those statistics are discarded."
+#[test]
+fn ui10_a_round_that_does_not_count_has_no_damage_rows() {
+    for status in [AttemptStatus::NotVerified, AttemptStatus::NotConfirmed] {
+        let mut client = after_a_fought_round();
+        settle_round(&mut client.session, status);
+        assert_eq!(damage_shown(&client).0, None, "{status:?}");
+    }
+}
+
+/// The match statistics of the Game over view.
+fn statistics_shown(client: &Client) -> Vec<RoundStatistics> {
+    client.in_match(|view| match &view.phase {
+        PhaseView::GameOver(over) => over.statistics.to_vec(),
+        other => panic!("not on Game over: {other:?}"),
+    })
+}
+
+/// The host surrenders, which ends a duel (R7.21).
+fn host_surrenders(client: &mut Client) {
+    client.hear(Message::Surrender(Surrender { from: 0 }));
+    client.step(0);
+    assert_eq!(client.phase(), PhaseName::GameOver);
+}
+
+/// Section 10.8: the statistics have "one entry per round that reached a
+/// battle", with each player's army value (R8.26) "at the start of each
+/// round's battle" and the damage rows of a counted round.
+#[test]
+fn ui11_a_counted_round_has_its_army_values_and_its_damage() {
+    let mut client = after_a_fought_round();
+    let rows = rows_expected(&client);
+    settle_round(&mut client.session, AttemptStatus::Verified);
+    host_surrenders(&mut client);
+    assert_eq!(
+        statistics_shown(&client),
+        vec![RoundStatistics {
+            round: 1,
+            players: vec![
+                PlayerRoundStatistics {
+                    slot: Slot(0),
+                    army_value: sim::data::pack(UnitKind::Striker).cost,
+                    tech_gold: 0,
+                },
+                PlayerRoundStatistics {
+                    slot: Slot(1),
+                    army_value: 2 * sim::data::pack(UnitKind::Sniper).cost,
+                    tech_gold: 0,
+                },
+            ],
+            damage: Some(rows),
+        }]
+    );
+}
+
+/// Section 10.8: "A round that did not count has no statistics and shows as
+/// a gap", and "a round that was replayed has one entry, for its last
+/// attempt". Tech share: "the gold the player has spent on techs up to and
+/// including that round"; a kind's second tech costs more than its first
+/// (R8.22).
+#[test]
+fn ui11_gaps_replays_and_the_gold_spent_on_techs() {
+    let sniper = sim::data::pack(UnitKind::Sniper).cost;
+    let techs = sim::data::techs_for(UnitKind::Sniper);
+    let points = |army_value: u32, tech_gold: u32| {
+        vec![
+            PlayerRoundStatistics {
+                slot: Slot(0),
+                army_value: 0,
+                tech_gold: 0,
+            },
+            PlayerRoundStatistics {
+                slot: Slot(1),
+                army_value,
+                tech_gold,
+            },
+        ]
+    };
+    // The one Sniper of the local player meets nobody: its row reads 0.
+    let no_damage = |packs: &[u32]| {
+        Some(vec![DamageRow {
+            owner: Slot(1),
+            kind: UnitKind::Sniper,
+            packs: packs
+                .iter()
+                .map(|counter| PackDamage {
+                    pack: sim::PackId(UnitId::from_parts(Slot(1), *counter).0),
+                    damage_dealt: 0,
+                })
+                .collect(),
+        }])
+    };
+
+    // Round 1: not verified, replayed, verified.
+    let mut client = Client::in_build_1();
+    client.ok(buy(UnitKind::Sniper, 100, 100));
+    client.play_an_empty_round_to_its_result();
+    settle_round(&mut client.session, AttemptStatus::NotVerified);
+    client.step(RESULT_MS);
+    client.hear_phase(1, 1, PhaseKind::Replay);
+    client.step(34);
+    assert_eq!(client.phase(), PhaseName::Result);
+    settle_round(&mut client.session, AttemptStatus::Verified);
+    client.step(RESULT_MS);
+
+    // Round 2: the first tech for Snipers; verified.
+    client.hear_phase(2, 0, PhaseKind::Build);
+    client.ok(Command::Draft(DraftEdit::BuyTech {
+        kind: UnitKind::Sniper,
+        tech: techs[0],
+    }));
+    client.exchange(2, &empty_plan());
+    client.step(34);
+    settle_round(&mut client.session, AttemptStatus::Verified);
+    client.step(RESULT_MS);
+
+    // Round 3: a second Sniper and a second tech; not confirmed.
+    client.hear_phase(3, 0, PhaseKind::Build);
+    client.ok(buy(UnitKind::Sniper, 200, 100));
+    client.ok(Command::Draft(DraftEdit::BuyTech {
+        kind: UnitKind::Sniper,
+        tech: techs[1],
+    }));
+    client.exchange(3, &empty_plan());
+    client.step(34);
+    assert_eq!(client.phase(), PhaseName::Result);
+    settle_round(&mut client.session, AttemptStatus::NotConfirmed);
+    host_surrenders(&mut client);
+
+    let first = sim::rules::tech_cost(0);
+    let second = sim::rules::tech_cost(1);
+    assert!(second > first);
+    assert_eq!(
+        statistics_shown(&client),
+        vec![
+            RoundStatistics {
+                round: 1,
+                players: points(sniper, 0),
+                damage: no_damage(&[1]),
+            },
+            RoundStatistics {
+                round: 2,
+                players: points(sniper, first),
+                damage: no_damage(&[1]),
+            },
+            RoundStatistics {
+                round: 3,
+                players: points(2 * sniper, first + second),
+                damage: None,
+            },
+        ]
+    );
+}
+
+/// Section 10.8: a match that ends before any battle has no statistics.
+#[test]
+fn ui11_a_match_without_a_battle_has_no_statistics() {
+    let mut client = Client::in_build_1();
+    host_surrenders(&mut client);
+    assert!(statistics_shown(&client).is_empty());
+}
+
+/// Section 7.5: only a verified round counts. A match that ends while the
+/// round's status is still awaited leaves that round a gap (section 10.8).
+#[test]
+fn ui11_a_round_still_being_checked_when_the_match_ends_is_a_gap() {
+    let mut client = after_a_fought_round();
+    assert_eq!(client.result().0, Confirmation::Checking);
+    host_surrenders(&mut client);
+    let statistics = statistics_shown(&client);
+    assert_eq!(statistics.len(), 1);
+    assert_eq!(statistics[0].round, 1);
+    assert_eq!(statistics[0].damage, None);
+}
+
+/// R7.12: a round not verified on the replay too ends the match, and "its
+/// statistics are discarded": one entry for the round, a gap.
+#[test]
+fn ui11_a_round_not_verified_twice_is_a_gap() {
+    let mut client = after_a_fought_round();
+    settle_round(&mut client.session, AttemptStatus::NotVerified);
+    client.step(RESULT_MS);
+    client.hear_phase(1, 1, PhaseKind::Replay);
+    for _ in 0..2_000 {
+        client.step(250);
+        if client.phase() == PhaseName::Result {
+            break;
+        }
+    }
+    assert_eq!(client.phase(), PhaseName::Result);
+    settle_round(&mut client.session, AttemptStatus::NotVerified);
+    client.step(RESULT_MS);
+    assert_eq!(client.phase(), PhaseName::GameOver);
+    let statistics = statistics_shown(&client);
+    assert_eq!(statistics.len(), 1);
+    assert_eq!(statistics[0].round, 1);
+    assert_eq!(statistics[0].damage, None);
 }

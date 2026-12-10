@@ -5,8 +5,9 @@
 //! hands it, and draws everything that lives in the world: ground, grid,
 //! centre and deploy-zone lines, walls, units with their patterns, health
 //! bars, barrier rings, projectiles, splash and death marks, hit flashes,
-//! pack outlines and padlocks, the selection, the placement ghost, and the
-//! debug views. What lives on the screen (panels, cards, text) is `ui`'s.
+//! the mark of a pack that can still be moved, the selection, the placement
+//! ghost, and the debug views. What lives on the screen (panels, cards,
+//! text, the labels of packs) is `ui`'s.
 //!
 //! It knows `sim` (read-only types), `camera` and `settings`, and neither
 //! `session` nor `protocol`: each frame `game` hands it the battle state and
@@ -25,6 +26,7 @@
 //! | [`frame`] | What the renderer is handed each frame: plain data | 2 |
 //! | [`look`] | The look table (section 12.9): its types here, its rows in `look/rows.rs` | 2, rows 11 |
 //! | [`team`] | The team table (section 12.6): its types here, its rows in `team/rows.rs` | 2, rows 11 |
+//! | `mesh` | Triangles from outlines: the building blocks of both tables' shapes, patterns and rims | 11 |
 //! | `device` | The graphics device and surface, and the frame that is drawn into | 11 |
 //! | `world` | Drawing the world | 28 |
 //!
@@ -38,6 +40,7 @@
 mod device;
 pub mod frame;
 pub mod look;
+mod mesh;
 pub mod team;
 mod world;
 

@@ -1,6 +1,10 @@
 //! The debug overlay (SPECS.md section 13.7, `debug.overlay`): tick time,
-//! unit and projectile counts, the current tick, the last digest, frame
-//! time, the connection path and the round trip of the last `Ping`.
+//! unit and projectile counts, the current tick, the last digest, the status
+//! (verified, not verified, not confirmed) and result code of the last
+//! finished round and of the match, frame time, the connection path and the
+//! round trip of the last `Ping`. The statuses and result codes come from
+//! the view of the match (`MatchView::last_round` and
+//! `MatchView::match_check`); the result screens show neither.
 //!
 //! Owned by package 31, which fills in this file and chooses the fields of
 //! [`State`].

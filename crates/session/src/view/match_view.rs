@@ -2,6 +2,7 @@
 //! (SPECS.md sections 4.1 and 10).
 
 use protocol::event::PhaseName;
+use protocol::match_file::AttemptStatus;
 use protocol::message::{BattleSpeed, SeatKind};
 use protocol::{MatchId, StateDigest};
 use sim::{MatchState, Slot, TeamId};
@@ -43,6 +44,47 @@ pub struct MatchView<'a> {
     /// The latest state digest this client computed in the current battle,
     /// with its tick, for the debug overlay (section 13.7).
     pub last_digest: Option<TickDigest>,
+    /// For the debug overlay (section 13.7): the status and the result code
+    /// of the last finished round, which is the last round whose status
+    /// became final. `None` until there is one. The result screens show
+    /// neither (section 7.5).
+    pub last_round: Option<RoundCheck>,
+    /// For the debug overlay (section 13.7): the status and the result code
+    /// of the match so far. `None` until a round has finished.
+    pub match_check: Option<MatchCheck>,
+}
+
+/// How the last finished round was confirmed, for the debug overlay (section
+/// 13.7). The same status is in the `round_result` event of the log, and the
+/// digest in `battle_ended` (section 13.2).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct RoundCheck {
+    /// The round.
+    pub round: u32,
+    /// The attempt the status is of: 0, or 1 for the replay of a round that
+    /// was not verified.
+    pub attempt: u8,
+    /// Verified, not verified or not confirmed. Against the AI a finished
+    /// battle is verified (section 4.3).
+    pub status: AttemptStatus,
+    /// This client's final digest of that battle. Its first 8 hexadecimal
+    /// digits, as two groups of four with a hyphen between them, are the
+    /// round's result code (R6.27).
+    pub digest: StateDigest,
+}
+
+/// How the match so far was confirmed, for the debug overlay (section 13.7).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct MatchCheck {
+    /// Verified while every finished round was; otherwise not verified if
+    /// the last attempt of some round was not verified, and not confirmed if
+    /// none was but one was not confirmed.
+    pub status: AttemptStatus,
+    /// The final digest of the last finished round: its first 8 digits are
+    /// the result code of the match. It equals [`RoundCheck::digest`] of
+    /// [`MatchView::last_round`] by definition; it is kept here so the
+    /// overlay's match line reads from one place.
+    pub digest: StateDigest,
 }
 
 /// One player of a match: what the screens show next to the numbers of

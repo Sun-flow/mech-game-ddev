@@ -18,7 +18,10 @@ pub struct OnlineView<'a> {
     /// lobby." and [`JoinFailure::Lost`] is "Connection lost.". Cleared by
     /// [`crate::Command::DismissNotice`].
     pub notice: Option<JoinFailure>,
-    /// The invite text, on the host of an online lobby (R7.5).
+    /// The invite text, on the host of an online lobby (R7.5). The lobby
+    /// draws it as the Join panel draws its field: in the monospace font, in
+    /// the accent colour, at heading size, on an underline, wrapped onto a
+    /// second line where it does not fit (sections 10.2 and 10.3).
     pub invite: Option<&'a str>,
     /// Chat, in the lobby and in every state of an online match (NE7).
     pub chat: Option<ChatView<'a>>,
@@ -109,7 +112,10 @@ pub struct ChatView<'a> {
     /// among them (R7.15).
     pub lines: &'a [ChatLine],
     /// Per slot, whether the local player has muted that player. A mute
-    /// lasts as long as the session with that player and is not saved.
+    /// lasts as long as the session with that player and is not saved. The
+    /// Mute button of a muted player is drawn pressed in, with its speaker
+    /// slashed and in the warning colour, and its tooltip reads "Unmute
+    /// NAME"; the player's name is marked "muted".
     pub muted: [bool; Slot::COUNT],
 }
 

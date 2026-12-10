@@ -14,8 +14,10 @@
 //! the host, or plays against the AI, the flow also paces the match: it
 //! writes the host's `Lobby`, `Start` and `Phase` messages (R7.1, R7.7).
 //!
-//! Package 23 builds on this file once it is filled in: it may call anything
-//! `pub(crate)` here and changes nothing here.
+//! Package 23 builds on this file: it may call anything `pub(crate)` here
+//! and changes nothing here. That includes the two functions of a host's
+//! lobby, [`open_online_lobby`] and [`seat_joiner`], which are written here
+//! because the lobby is this module's (treemom, 2026-12-10).
 
 use protocol::match_file::{AttemptStatus, OutReason};
 use protocol::message::{self as wire, AiBuilder, PhaseKind};
@@ -37,6 +39,7 @@ mod fight;
 mod game;
 mod lobby;
 mod outcome;
+mod statistics;
 #[cfg(test)]
 mod tests;
 mod views;
@@ -350,92 +353,45 @@ pub(crate) fn start_ai_only_match(
 }
 
 /// Opens the lobby of an online session the local client hosts, with the
-/// host in seat 0 under `name` (section 7.3). [`crate::online`] calls it
-/// once hosting has started.
+/// host in seat 0 under `name` (section 7.3), on the `duel` layout, the one
+/// the first milestone ships (section 7.12). [`crate::online`] calls it once
+/// hosting has started. Nothing is said on the wire: nobody has joined yet.
+/// The lobby opens from the main menu only; anywhere else the call changes
+/// nothing.
 #[allow(dead_code, reason = "called from package 23 on")]
 pub(crate) fn open_online_lobby(session: &mut Session, name: &str) {
-    if !matches!(session.flow.stage, Stage::Menu) {
-        return;
+    open_online_lobby_on(session, name, LayoutId::Duel);
+}
+
+/// [`open_online_lobby`] on a layout of the caller's choice: the eight-client
+/// test of section 7.12 hosts its lobby on `test-8` through this.
+#[allow(dead_code, reason = "called from package 23 on")]
+pub(crate) fn open_online_lobby_on(session: &mut Session, name: &str, layout: LayoutId) {
+    if matches!(session.flow.stage, Stage::Menu) {
+        session.flow.stage = Stage::Lobby(Lobby::hosted(name, layout));
     }
-    // The first milestone offers the duel; a test can ask for the test
-    // layout (section 7.12).
-    let layout = session.online.host_layout.unwrap_or(LayoutId::Duel);
-    let seats = (0u8..)
-        .zip(sim::data::layout(layout).seats)
-        .map(|(slot, _)| wire::Seat {
-            slot,
-            // Section 7.2: an empty seat has no name and colour 0.
-            kind: wire::SeatKind::Empty,
-            name: String::new(),
-            colour: 0,
-            ready: false,
-        })
-        .collect();
-    let mut lobby = Lobby {
-        mode: crate::view::PlayMode::Online,
-        local_slot: Slot(0),
-        state: wire::LobbyState {
-            layout: layout as u8,
-            // As against the AI, each setting opens at the first value its
-            // control lists (section 10.3): walls off, draft/ban off, the
-            // random builder.
-            settings: wire::MatchSettings {
-                walls: wire::WALLS_OFF,
-                draft_ban: false,
-                ai_builder: AiBuilder::Random,
-            },
-            seats,
-        },
-        starting: None,
-    };
-    if let Some(seat) = lobby.state.seats.first_mut() {
-        *seat = wire::Seat {
-            slot: 0,
-            kind: wire::SeatKind::Person,
-            name: lobby::display_name(name),
-            colour: 1,
-            ready: false,
-        };
-    }
-    session.flow.stage = Stage::Lobby(lobby);
 }
 
 /// Seats a player who said `Hello` to the host's lobby: the lowest empty
-/// slot and the lowest free colour entry (R7.6). Answers the slot, which
-/// [`crate::online`] puts in `Welcome` and ties to the connection, or `None`
-/// when no seat is empty. Whether the joiner is let in at all (version,
+/// slot and the lowest free colour entry (R7.6), and says the `Lobby` that
+/// follows. Answers the slot, which [`crate::online`] puts in `Welcome` and
+/// ties to the connection, or `None` when no seat is empty or the session is
+/// not in a lobby it hosts. Whether the joiner is let in at all (version,
 /// match already started) is checked by [`crate::online`] before the call.
+///
+/// The `Lobby` goes into `Session::outgoing` like every message of the flow,
+/// with no addressee. R7.6 wants "`Welcome` ..., then `Lobby` to every other
+/// client", and a `Lobby` before `Welcome` is a protocol error at the joiner
+/// (R7.19): [`crate::online`] sends the `Welcome`, which carries the same
+/// lobby, to the joiner first, and leaves the joiner out of this one `Lobby`
+/// or sends it after the `Welcome`.
 #[allow(dead_code, reason = "called from package 23 on")]
 pub(crate) fn seat_joiner(session: &mut Session, name: &str) -> Option<Slot> {
-    let Stage::Lobby(lobby) = &mut session.flow.stage else {
+    let (flow, mut ctx, _) = parts(session);
+    let Stage::Lobby(lobby) = &mut flow.stage else {
         return None;
     };
-    if lobby.mode != crate::view::PlayMode::Online || !lobby.paces() {
-        return None;
-    }
-    let seats = &mut lobby.state.seats;
-    // The team entries of section 12.6 are numbered 1 to 8.
-    let colour = (1..=8u8).find(|colour| {
-        !seats
-            .iter()
-            .any(|seat| seat.kind != wire::SeatKind::Empty && seat.colour == *colour)
-    })?;
-    let seat = seats
-        .iter_mut()
-        .find(|seat| seat.kind == wire::SeatKind::Empty)?;
-    // "An empty name becomes 'Player' and the slot number plus 1."
-    let mut shown = lobby::display_name(name);
-    if shown.is_empty() {
-        shown = format!("Player {}", u32::from(seat.slot) + 1);
-    }
-    *seat = wire::Seat {
-        slot: seat.slot,
-        kind: wire::SeatKind::Person,
-        name: shown,
-        colour,
-        ready: false,
-    };
-    Some(Slot(seat.slot))
+    lobby.seat_joiner(&mut ctx, name)
 }
 
 /// Section 5.4, steps 2 and 3: advances the state machine and its timers to
