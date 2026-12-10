@@ -53,6 +53,8 @@ She reviewed every image and finding ([decision note](../../decisions/2026-12-10
 
 **Q62**, the shape of the board in a wide window, she answered later the same day: "Widen the board, keep units facing up" ([decision](../../decisions/2026-12-10-board-shape.md)). The duel arena is now 960 from back edge to back edge and 1,680 across (section 12.5), and the Build, Battle and Round result images are redrawn on it: Build at the camera's start (the zone fit of section 10.12), Battle and Round result with the whole field in view. The redrawn images have not been reviewed again.
 
+Later again that day, after looking at screenshots of the pre-overhaul prototype with treemom, five things from its look were drawn in ([decision](../../decisions/2026-12-10-old-prototype-look.md), Q82): a tier stripe on each shop item, a name-and-round label on each pack of the Build screen, a line of control hints in the Build toolbar, bars one line high with the living-unit counts at the lower left of the battle, and the invite code drawn large in the monospace font and the accent colour (main menu and lobby). treemom reviews these images once more.
+
 ## What the mockups add that the spec does not give
 
 - Headings and column labels: "Shop", "Players", "Match settings", "Team colour and pattern", "Chat", "Menu", "Rounds", "Statistics", "Techs for Striker", "Before / Change / After", "First key / Second key", "Damage this round", "Match statistics", and readable names for the actions of 12.10.

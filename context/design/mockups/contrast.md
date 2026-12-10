@@ -9,12 +9,14 @@ Every text colour on the surface it is drawn on. The rule is 4.5 : 1, or 3 : 1 f
 | Mockup | Text colour | Surface | Smallest size | Ratio | Rule | Result |
 | --- | --- | --- | --- | --- | --- | --- |
 | `10-02-main-menu` | `#14171C` | `#5AB0FF` | 16 | 7.8 : 1 | 4.5 : 1 | pass |
+| `10-02-main-menu` | `#5AB0FF` | `#1E232B` | 22 | 6.8 : 1 | 4.5 : 1 | pass |
 | `10-02-main-menu` | `#A9B4C2` | `#14171C` | 13 | 8.5 : 1 | 4.5 : 1 | pass |
 | `10-02-main-menu` | `#A9B4C2` | `#1E232B` | 13 | 7.5 : 1 | 4.5 : 1 | pass |
 | `10-02-main-menu` | `#E8ECF1` | `#14171C` | 16 | 15.1 : 1 | 4.5 : 1 | pass |
 | `10-02-main-menu` | `#E8ECF1` | `#1E232B` | 22 | 13.3 : 1 | 4.5 : 1 | pass |
 | `10-02-main-menu` | `#E8ECF1` | `#2A313B` | 16 | 11.1 : 1 | 4.5 : 1 | pass |
 | `10-03-lobby` | `#14171C` | `#E8ECF1` | 16 | 15.1 : 1 | 4.5 : 1 | pass |
+| `10-03-lobby` | `#5AB0FF` | `#14171C` | 22 | 7.8 : 1 | 4.5 : 1 | pass |
 | `10-03-lobby` | `#7BD88F` | `#14171C` | 16 | 10.3 : 1 | 4.5 : 1 | pass |
 | `10-03-lobby` | `#7BD88F` | `#1E232B` | 16 | 9.1 : 1 | 4.5 : 1 | pass |
 | `10-03-lobby` | `#A9B4C2` | `#14171C` | 13 | 8.5 : 1 | 4.5 : 1 | pass |
@@ -30,21 +32,27 @@ Every text colour on the surface it is drawn on. The rule is 4.5 : 1, or 3 : 1 f
 | `10-04-draft-ban` | `#FF8A80` | `#1E232B` | 13 | 6.9 : 1 | 4.5 : 1 | pass |
 | `10-05-build` | `#14171C` | `#5AB0FF` | 16 | 7.8 : 1 | 4.5 : 1 | pass |
 | `10-05-build` | `#7BD88F` | `#2A313B` | 13 | 7.5 : 1 | 4.5 : 1 | pass |
+| `10-05-build` | `#A9B4C2` | `#1B1E24` | 13 | 7.9 : 1 | 4.5 : 1 | pass |
 | `10-05-build` | `#A9B4C2` | `#1E232B` | 13 | 7.5 : 1 | 4.5 : 1 | pass |
 | `10-05-build` | `#A9B4C2` | `#2A313B` | 13 | 6.2 : 1 | 4.5 : 1 | pass |
 | `10-05-build` | `#E8ECF1` | `#1E232B` | 16 | 13.3 : 1 | 4.5 : 1 | pass |
 | `10-05-build` | `#E8ECF1` | `#2A313B` | 13 | 11.1 : 1 | 4.5 : 1 | pass |
 | `10-05-build-placing` | `#14171C` | `#5AB0FF` | 16 | 7.8 : 1 | 4.5 : 1 | pass |
+| `10-05-build-placing` | `#A9B4C2` | `#1B1E24` | 13 | 7.9 : 1 | 4.5 : 1 | pass |
 | `10-05-build-placing` | `#A9B4C2` | `#1E232B` | 13 | 7.5 : 1 | 4.5 : 1 | pass |
 | `10-05-build-placing` | `#A9B4C2` | `#2A313B` | 13 | 6.2 : 1 | 4.5 : 1 | pass |
 | `10-05-build-placing` | `#E8ECF1` | `#1E232B` | 16 | 13.3 : 1 | 4.5 : 1 | pass |
 | `10-05-build-placing` | `#E8ECF1` | `#2A313B` | 16 | 11.1 : 1 | 4.5 : 1 | pass |
+| `10-06-battle` | `#A9B4C2` | `#14171C` | 13 | 8.5 : 1 | 4.5 : 1 | pass |
 | `10-06-battle` | `#A9B4C2` | `#1E232B` | 13 | 7.5 : 1 | 4.5 : 1 | pass |
+| `10-06-battle` | `#E8ECF1` | `#14171C` | 16 | 15.1 : 1 | 4.5 : 1 | pass |
 | `10-06-battle` | `#E8ECF1` | `#1B1E24` | 16 | 14.1 : 1 | 4.5 : 1 | pass |
 | `10-06-battle` | `#E8ECF1` | `#1E232B` | 16 | 13.3 : 1 | 4.5 : 1 | pass |
 | `10-06-battle` | `#E8ECF1` | `#2A313B` | 16 | 11.1 : 1 | 4.5 : 1 | pass |
 | `10-07-round-result` | `#14171C` | `#5AB0FF` | 16 | 7.8 : 1 | 4.5 : 1 | pass |
+| `10-07-round-result` | `#A9B4C2` | `#14171C` | 13 | 8.5 : 1 | 4.5 : 1 | pass |
 | `10-07-round-result` | `#A9B4C2` | `#1E232B` | 13 | 7.5 : 1 | 4.5 : 1 | pass |
+| `10-07-round-result` | `#E8ECF1` | `#14171C` | 16 | 15.1 : 1 | 4.5 : 1 | pass |
 | `10-07-round-result` | `#E8ECF1` | `#1E232B` | 16 | 13.3 : 1 | 4.5 : 1 | pass |
 | `10-07-round-result` | `#E8ECF1` | `#2A313B` | 16 | 11.1 : 1 | 4.5 : 1 | pass |
 | `10-08-game-over` | `#14171C` | `#5AB0FF` | 16 | 7.8 : 1 | 4.5 : 1 | pass |
@@ -62,10 +70,12 @@ Every text colour on the surface it is drawn on. The rule is 4.5 : 1, or 3 : 1 f
 | `10-09-settings` | `#E8ECF1` | `#2A313B` | 16 | 11.1 : 1 | 4.5 : 1 | pass |
 | `10-10-escape-menu` | `#14171C` | `#5AB0FF` | 16 | 7.8 : 1 | 4.5 : 1 | pass |
 | `10-10-escape-menu` | `#7BD88F` | `#2A313B` | 13 | 7.5 : 1 | 4.5 : 1 | pass |
+| `10-10-escape-menu` | `#A9B4C2` | `#1B1E24` | 13 | 7.9 : 1 | 4.5 : 1 | pass |
 | `10-10-escape-menu` | `#A9B4C2` | `#1E232B` | 13 | 7.5 : 1 | 4.5 : 1 | pass |
 | `10-10-escape-menu` | `#A9B4C2` | `#2A313B` | 13 | 6.2 : 1 | 4.5 : 1 | pass |
 | `10-10-escape-menu` | `#E8ECF1` | `#1E232B` | 16 | 13.3 : 1 | 4.5 : 1 | pass |
 | `10-10-escape-menu` | `#E8ECF1` | `#2A313B` | 13 | 11.1 : 1 | 4.5 : 1 | pass |
+| `10-11-chat` | `#A9B4C2` | `#14171C` | 13 | 8.5 : 1 | 4.5 : 1 | pass |
 | `10-11-chat` | `#A9B4C2` | `#1E232B` | 13 | 7.5 : 1 | 4.5 : 1 | pass |
 | `10-11-chat` | `#E8ECF1` | `#14171C` | 16 | 15.1 : 1 | 4.5 : 1 | pass |
 | `10-11-chat` | `#E8ECF1` | `#1B1E24` | 16 | 14.1 : 1 | 4.5 : 1 | pass |
@@ -97,6 +107,7 @@ Every text colour on the surface it is drawn on. The rule is 4.5 : 1, or 3 : 1 f
 | Success | `#7BD88F` | `#1E232B` | 9.1 : 1 | 4.5 : 1 | pass |
 | Success | `#7BD88F` | `#2A313B` | 7.5 : 1 | 4.5 : 1 | pass |
 | Text on the accent fill | `#14171C` | `#5AB0FF` | 7.8 : 1 | 4.5 : 1 | pass |
+| Tier 3 stripe | `#E8B84A` | `#2A313B` | 7.1 : 1 | 3 : 1 | pass |
 | Team 1 Orange | `#E69F00` | `#1B1E24` | 7.4 : 1 | 3 : 1 | pass |
 | Team 1 Orange | `#E69F00` | `#14171C` | 8.0 : 1 | 3 : 1 | pass |
 | Team 1 Orange | `#E69F00` | `#1E232B` | 7.0 : 1 | 3 : 1 | pass |
