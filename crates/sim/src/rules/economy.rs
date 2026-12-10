@@ -76,6 +76,16 @@ mod tests {
     }
 
     #[test]
+    fn r8_20_gold_at_the_top_of_its_range_saturates() {
+        // A state made by hand: no match reaches this much gold.
+        let mut state = new_match(LayoutId::Duel, WallLayoutId::NONE);
+        state.players[0].gold = u32::MAX - 100;
+        begin_round(&mut state);
+        assert_eq!(state.players[0].gold, u32::MAX);
+        assert_eq!(state.players[1].gold, 200);
+    }
+
+    #[test]
     fn r8_20_a_new_round_changes_only_the_round_number_and_the_gold() {
         let mut state = new_match(LayoutId::Test8, WallLayoutId::NONE);
         state.players[5].lp = 12;

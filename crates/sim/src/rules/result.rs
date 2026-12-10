@@ -417,6 +417,24 @@ mod tests {
     }
 
     #[test]
+    fn r8_30_a_player_who_was_put_out_stays_out_after_later_rounds() {
+        // Slot 3 surrenders with all their LP. A later round that costs them
+        // nothing does not bring them back.
+        let mut state = new_match(LayoutId::Test8, WallLayoutId::NONE);
+        put_out(&mut state, Slot(3));
+        apply_round_result(&mut state, &timeout(&[1, 1, 1, 0, 1, 1, 1, 1]));
+        assert_eq!(
+            lp(&state),
+            [2_999, 2_999, 2_999, 3_000, 2_999, 2_999, 2_999, 2_999]
+        );
+        assert_eq!(
+            out(&state),
+            [false, false, false, true, false, false, false, false]
+        );
+        assert_eq!(match_decision(&state), MatchDecision::Undecided);
+    }
+
+    #[test]
     fn r8_30_when_every_player_forfeits_the_match_is_a_draw() {
         // R7.11: both plans of a duel were invalid.
         let mut state = open_duel();

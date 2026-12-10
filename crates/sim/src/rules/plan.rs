@@ -577,6 +577,13 @@ mod tests {
     }
 
     #[test]
+    fn r8_24_a_wall_layout_number_outside_the_table_has_no_walls() {
+        // A state made by hand: section 12.5 has the wall layouts 1 to 5.
+        let state = duel(WallLayoutId(6), 0);
+        assert_eq!(place(&state, 0, UnitKind::Sniper, point(800, 480)), Ok(()));
+    }
+
+    #[test]
     fn r8_24_the_zone_is_named_before_a_pack_and_a_pack_before_a_wall() {
         let mut state = duel(WallLayoutId(1), 0);
         // Strikers at (735, 480): x 700 to 770, clear of the wall at 780.
@@ -962,6 +969,44 @@ mod tests {
         assert_eq!(
             validate_plan(&state, Slot(0), &plan(&[sniper(1, point(770, 480))], &[])),
             Ok(900)
+        );
+    }
+
+    #[test]
+    fn r8_22_step_3_a_rotated_pack_is_checked_with_its_swapped_box() {
+        // Dragoons (4 units, cost 200) are 142.5 wide and 30 high. Centred 15
+        // from the left edge they fit only when rotated.
+        let state = open_duel(1_000);
+        let mut dragoons = planned_pack(UnitKind::Dragoon, 0, 1, point(15, 480));
+        assert_eq!(
+            validate_plan(&state, Slot(0), &plan(&[dragoons], &[])),
+            rejected(
+                PlanFault::Placement(PlacementFault::OutsideDeployZone),
+                Some(0)
+            )
+        );
+        dragoons.rotated = true;
+        assert_eq!(
+            validate_plan(&state, Slot(0), &plan(&[dragoons], &[])),
+            Ok(800)
+        );
+        // Rotated, their box is x 0 to 30: a later pack of the plan may touch
+        // it at x 30 but not reach into it.
+        assert_eq!(
+            validate_plan(
+                &state,
+                Slot(0),
+                &plan(&[dragoons, sniper(5, point(40, 480))], &[])
+            ),
+            Ok(700)
+        );
+        assert_eq!(
+            validate_plan(
+                &state,
+                Slot(0),
+                &plan(&[dragoons, sniper(5, point(20, 480))], &[])
+            ),
+            rejected(PlanFault::Placement(PlacementFault::OverlapsPack), Some(1))
         );
     }
 
