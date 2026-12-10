@@ -1,13 +1,722 @@
 //! Tick step 2: choosing targets (SPECS.md rule R8.3).
 
-#![expect(
-    unused_variables,
-    reason = "the step is empty until package 16 fills it"
-)]
-
-use crate::state::{BattleState, TickFrame};
+use crate::data::{Tech, UnitKind, rule_constants};
+use crate::field::{field_cell, has_line_of_sight};
+use crate::num::{UnitId, dist_sq};
+use crate::state::{BattleState, TickFrame, UniformGrid, Unit};
 
 /// Step 2, targets: every living unit chooses its target (R8.3), reading
 /// positions as they are at the start of the step. The search uses
 /// `frame.grid`, which holds those positions.
-pub fn choose_targets(state: &mut BattleState, frame: &mut TickFrame) {}
+pub fn choose_targets(state: &mut BattleState, frame: &mut TickFrame) {
+    // Step 1 of the rule is skipped for everyone when no player has the tech.
+    let taunt_in_play = state
+        .players
+        .iter()
+        .any(|player| player.techs[UnitKind::Sentinel as usize].has(Tech::TauntAura));
+    // The rule reads positions, who is alive and the unit's own old target,
+    // and step 2 changes targets only, so writing each target as it is chosen
+    // cannot change another unit's choice.
+    let mut nearby = Vec::new();
+    for index in 0..state.units.len() {
+        let unit = state.units[index];
+        if !unit.alive {
+            continue;
+        }
+        let target = choose_target(state, &frame.grid, &unit, taunt_in_play, &mut nearby);
+        state.units[index].target = target;
+    }
+}
+
+/// R8.3 for the living unit `unit`: the target it has after this tick's
+/// choice. `nearby` is working memory.
+fn choose_target(
+    state: &BattleState,
+    grid: &UniformGrid,
+    unit: &Unit,
+    taunt_in_play: bool,
+    nearby: &mut Vec<usize>,
+) -> UnitId {
+    let constants = rule_constants();
+
+    // 1. Taunt.
+    if taunt_in_play {
+        grid.units_within(state, unit.pos, constants.taunt_radius, nearby);
+        if let Some(sentinel) = nearest_taunting_sentinel(state, unit, nearby) {
+            return sentinel;
+        }
+    }
+
+    // 2. Keep. The sum is taken in `u64` so that it cannot wrap.
+    let old_target_alive = is_living(state, unit.target);
+    let ticks_and_id = u64::from(state.tick) + u64::from(unit.id.0);
+    if old_target_alive && ticks_and_id % u64::from(constants.target_research_ticks) != 0 {
+        return unit.target;
+    }
+
+    // 3. Search.
+    let reach = state.stats_of(unit).attack_range + constants.target_search_margin;
+    grid.units_within(state, unit.pos, reach, nearby);
+    if let Some(found) = nearest_candidate(state, unit, nearby) {
+        return found;
+    }
+    if old_target_alive {
+        return unit.target;
+    }
+
+    // 4. Fall back to the field.
+    let label = field_cell(state, unit.team, unit.pos).map_or(UnitId::NONE, |cell| cell.label);
+    if is_living(state, label) {
+        label
+    } else {
+        UnitId::NONE
+    }
+}
+
+/// Whether `id` names a living unit.
+fn is_living(state: &BattleState, id: UnitId) -> bool {
+    state.unit(id).is_some_and(|unit| unit.alive)
+}
+
+/// R8.3 step 1: the nearest living enemy Sentinel whose owner has Taunt Aura,
+/// among the units at `nearby` (places in `state.units`, in ascending ID
+/// order, all within the Taunt radius of `unit`).
+fn nearest_taunting_sentinel(state: &BattleState, unit: &Unit, nearby: &[usize]) -> Option<UnitId> {
+    let mut nearest: Option<(i64, UnitId)> = None;
+    for other in nearby.iter().filter_map(|&index| state.units.get(index)) {
+        let taunts = other.alive
+            && other.team != unit.team
+            && other.kind == UnitKind::Sentinel
+            && state.has_tech(other.owner, other.kind, Tech::TauntAura);
+        if !taunts {
+            continue;
+        }
+        let distance = dist_sq(unit.pos, other.pos);
+        // Only a strictly nearer unit replaces an earlier one, so the lower
+        // ID wins a tie (R6.5).
+        if nearest.is_none_or(|(best, _)| distance < best) {
+            nearest = Some((distance, other.id));
+        }
+    }
+    nearest.map(|(_, id)| id)
+}
+
+/// R8.3 step 3: among the living enemies at `nearby` (places in
+/// `state.units`, in ascending ID order, all within the search radius of
+/// `unit`), the nearest one in line of sight, or, if none is in sight, the
+/// nearest one.
+fn nearest_candidate(state: &BattleState, unit: &Unit, nearby: &[usize]) -> Option<UnitId> {
+    let mut nearest: Option<(i64, UnitId)> = None;
+    let mut nearest_in_sight: Option<(i64, UnitId)> = None;
+    for other in nearby.iter().filter_map(|&index| state.units.get(index)) {
+        if !other.alive || other.team == unit.team {
+            continue;
+        }
+        let distance = dist_sq(unit.pos, other.pos);
+        // Only a strictly nearer unit replaces an earlier one, so the lower
+        // ID wins a tie (R6.5).
+        if nearest.is_none_or(|(best, _)| distance < best) {
+            nearest = Some((distance, other.id));
+        }
+        // Line of sight is tested only for a unit that would become the
+        // nearest one in sight.
+        if nearest_in_sight.is_none_or(|(best, _)| distance < best)
+            && has_line_of_sight(&state.walls, unit.pos, other.pos)
+        {
+            nearest_in_sight = Some((distance, other.id));
+        }
+    }
+    nearest_in_sight.or(nearest).map(|(_, id)| id)
+}
+
+/// Builders the tests of this folder share.
+#[cfg(test)]
+pub(super) mod testing {
+    use crate::data::{Tech, UnitKind, Wall, WallLayoutId, wall_layout};
+    use crate::num::{Fx, PackId, Rng, Slot, TeamId, UnitId, Vec2};
+    use crate::state::{BattlePlayer, BattleState, TickFrame, Unit, effective_stats, tech_mask};
+
+    /// Added to a counter, it gives a unit ID of slot 1. It leaves 4 when
+    /// divided by 6, so the ID `SLOT_1 | n` leaves (4 + n) % 6.
+    pub const SLOT_1: u32 = 0x0100_0000;
+
+    /// The smallest step an `Fx` can make.
+    pub const RAW_1: Fx = Fx::from_raw(1);
+
+    /// The point (`x`, `y`) in whole arena units.
+    pub fn point(x: i32, y: i32) -> Vec2 {
+        Vec2 {
+            x: Fx::from_int(x),
+            y: Fx::from_int(y),
+        }
+    }
+
+    /// A living unit at full HP of its kind without techs, with no target.
+    /// Its owner is the slot in the ID's top bits and its team is that slot,
+    /// as in the duel.
+    pub fn unit(id: u32, kind: UnitKind, pos: Vec2) -> Unit {
+        let id = UnitId(id);
+        Unit {
+            id,
+            owner: id.owner(),
+            team: TeamId(id.owner().0),
+            kind,
+            pack_id: PackId(id.0),
+            alive: true,
+            pos,
+            start_pos: pos,
+            hp: effective_stats(kind, &[]).max_hp,
+            barrier_hp: Fx::ZERO,
+            target: UnitId::NONE,
+            cooldown: Fx::ZERO,
+            slow_ticks: 0,
+            still_ticks: 0,
+            anchor: pos,
+            expendable_stacks: 0,
+            expendable_ticks: 0,
+            charge_used: false,
+            damage_dealt: 0,
+            damage_soaked: 0,
+            kills: 0,
+        }
+    }
+
+    /// A battle of two players (slot 0 on team 0, slot 1 on team 1) without
+    /// techs, in an arena of the duel's size, at tick 0, with no projectiles
+    /// and no distance fields.
+    pub fn battle(walls: Vec<Wall>, units: Vec<Unit>) -> BattleState {
+        assert!(units.is_sorted_by_key(|unit| unit.id));
+        let player = |slot: u8| BattlePlayer {
+            slot: Slot(slot),
+            team: TeamId(slot),
+            stats: UnitKind::ALL.map(|kind| effective_stats(kind, &[])),
+            techs: UnitKind::ALL.map(|_| tech_mask(&[])),
+        };
+        BattleState {
+            tick: 0,
+            rng: Rng::from_seed(1),
+            next_projectile_id: 1,
+            spawn_count: [0; Slot::COUNT],
+            arena_width: Fx::from_int(1_680),
+            arena_height: Fx::from_int(960),
+            walls,
+            players: vec![player(0), player(1)],
+            units,
+            projectiles: Vec::new(),
+            fields: Vec::new(),
+        }
+    }
+
+    /// Gives the player in `slot` the techs `techs` for `kind`: the stats and
+    /// the mask, as creating a battle does (R8.1).
+    pub fn give_techs(state: &mut BattleState, slot: u8, kind: UnitKind, techs: &[Tech]) {
+        let player = &mut state.players[usize::from(slot)];
+        player.stats[kind as usize] = effective_stats(kind, techs);
+        player.techs[kind as usize] = tech_mask(techs);
+    }
+
+    /// The walls of wall layout `number` (section 12.5).
+    pub fn layout_walls(number: u8) -> Vec<Wall> {
+        wall_layout(WallLayoutId(number)).unwrap().walls.to_vec()
+    }
+
+    /// A frame whose grid holds the positions of `state`, as the tick hands
+    /// it to steps 2 and 3.
+    pub fn frame_for(state: &BattleState) -> TickFrame {
+        let mut frame = TickFrame::default();
+        frame.grid.rebuild(state);
+        frame
+    }
+
+    /// The place in `state.units` of the unit with ID `id`.
+    pub fn at(state: &BattleState, id: u32) -> usize {
+        state.unit_index(UnitId(id)).unwrap()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::choose_targets;
+    use super::testing::{
+        RAW_1, SLOT_1, at, battle, frame_for, give_techs, layout_walls, point, unit,
+    };
+    use crate::data::{Tech, UnitKind};
+    use crate::field::{build_fields, has_line_of_sight};
+    use crate::num::{Fx, Rng, UnitId, Vec2, dist_sq, within};
+    use crate::state::BattleState;
+
+    /// Runs step 2 on `state` as the tick does.
+    fn run(state: &mut BattleState) {
+        let mut frame = frame_for(state);
+        choose_targets(state, &mut frame);
+        assert!(frame.events.is_empty(), "step 2 causes no event of R6.6");
+    }
+
+    fn target_of(state: &BattleState, id: u32) -> UnitId {
+        state.units[at(state, id)].target
+    }
+
+    const ENEMY_1: u32 = SLOT_1 | 1;
+    const ENEMY_2: u32 = SLOT_1 | 2;
+    const ENEMY_3: u32 = SLOT_1 | 3;
+
+    // ---- Step 3 of R8.3: the search ----
+
+    #[test]
+    fn r8_3_a_unit_without_a_target_takes_the_nearest_enemy_in_search_range() {
+        let mut state = battle(
+            Vec::new(),
+            vec![
+                unit(1, UnitKind::Striker, point(100, 100)),
+                unit(2, UnitKind::Striker, point(150, 100)),
+                unit(ENEMY_1, UnitKind::Chaff, point(300, 100)),
+                unit(ENEMY_2, UnitKind::Chaff, point(250, 100)),
+                unit(ENEMY_3, UnitKind::Chaff, point(280, 100)),
+            ],
+        );
+        run(&mut state);
+        // Allies are never candidates, however near.
+        assert_eq!(target_of(&state, 1), UnitId(ENEMY_2));
+        assert_eq!(target_of(&state, 2), UnitId(ENEMY_2));
+        // A Chaff searches within 30 + 50 = 80: nothing is that near, and
+        // there is no field to fall back to.
+        assert_eq!(target_of(&state, ENEMY_1), UnitId::NONE);
+        assert_eq!(target_of(&state, ENEMY_3), UnitId::NONE);
+    }
+
+    #[test]
+    fn r8_3_the_search_reaches_attack_range_plus_50_and_no_further() {
+        // A Striker's range is 200: an enemy at exactly 250 is a candidate.
+        let mut state = battle(
+            Vec::new(),
+            vec![
+                unit(1, UnitKind::Striker, point(100, 100)),
+                unit(ENEMY_1, UnitKind::Chaff, point(350, 100)),
+            ],
+        );
+        run(&mut state);
+        assert_eq!(target_of(&state, 1), UnitId(ENEMY_1));
+
+        // One raw unit further it is not.
+        let mut state = battle(
+            Vec::new(),
+            vec![
+                unit(1, UnitKind::Striker, point(100, 100)),
+                unit(ENEMY_1, UnitKind::Chaff, point(350, 100)),
+            ],
+        );
+        state.units[1].pos.x += RAW_1;
+        run(&mut state);
+        assert_eq!(target_of(&state, 1), UnitId::NONE);
+
+        // With the Range tech the range is 240 and the search reaches 290.
+        give_techs(&mut state, 0, UnitKind::Striker, &[Tech::RangeBoost]);
+        state.units[1].pos = point(390, 100);
+        run(&mut state);
+        assert_eq!(target_of(&state, 1), UnitId(ENEMY_1));
+        state.units[0].target = UnitId::NONE;
+        state.units[1].pos.x += RAW_1;
+        run(&mut state);
+        assert_eq!(target_of(&state, 1), UnitId::NONE);
+    }
+
+    #[test]
+    fn r6_5_of_two_equally_near_enemies_the_lower_id_wins() {
+        let mut state = battle(
+            Vec::new(),
+            vec![
+                unit(1, UnitKind::Striker, point(500, 500)),
+                unit(ENEMY_1, UnitKind::Chaff, point(600, 500)),
+                unit(ENEMY_2, UnitKind::Chaff, point(400, 500)),
+                unit(ENEMY_3, UnitKind::Chaff, point(500, 400)),
+            ],
+        );
+        run(&mut state);
+        assert_eq!(target_of(&state, 1), UnitId(ENEMY_1));
+        // Without the lowest ID the next one wins.
+        state.units[1].alive = false;
+        state.units[0].target = UnitId::NONE;
+        run(&mut state);
+        assert_eq!(target_of(&state, 1), UnitId(ENEMY_2));
+    }
+
+    #[test]
+    fn r8_3_dead_units_are_not_candidates_and_choose_nothing() {
+        let mut state = battle(
+            Vec::new(),
+            vec![
+                unit(1, UnitKind::Striker, point(100, 100)),
+                unit(ENEMY_1, UnitKind::Striker, point(150, 100)),
+                unit(ENEMY_2, UnitKind::Striker, point(200, 100)),
+            ],
+        );
+        state.units[1].alive = false;
+        state.units[1].target = UnitId(77);
+        run(&mut state);
+        assert_eq!(target_of(&state, 1), UnitId(ENEMY_2));
+        assert_eq!(target_of(&state, ENEMY_1), UnitId(77));
+        assert_eq!(target_of(&state, ENEMY_2), UnitId(1));
+    }
+
+    #[test]
+    fn r8_3_a_candidate_in_line_of_sight_is_preferred_to_a_nearer_one_behind_a_wall() {
+        // Wall layout 1 is the block x 800 to 880, y 400 to 560. The enemy at
+        // (900, 480) is 140 away behind it; the one at (760, 300) is 180 away
+        // in the open.
+        let units = vec![
+            unit(1, UnitKind::Striker, point(760, 480)),
+            unit(ENEMY_1, UnitKind::Chaff, point(900, 480)),
+            unit(ENEMY_2, UnitKind::Chaff, point(760, 300)),
+        ];
+        let mut state = battle(layout_walls(1), units.clone());
+        run(&mut state);
+        assert_eq!(target_of(&state, 1), UnitId(ENEMY_2));
+
+        // With walls off every unit sees every other: the nearer one wins.
+        let mut state = battle(Vec::new(), units.clone());
+        run(&mut state);
+        assert_eq!(target_of(&state, 1), UnitId(ENEMY_1));
+
+        // If no candidate is in sight, the nearest candidate is taken.
+        let mut state = battle(layout_walls(1), units);
+        state.units[2].pos = point(940, 480);
+        run(&mut state);
+        assert_eq!(target_of(&state, 1), UnitId(ENEMY_1));
+    }
+
+    // ---- Step 2 of R8.3: keeping a target ----
+
+    #[test]
+    fn r8_3_a_living_target_is_kept_except_on_the_units_search_tick() {
+        let mut state = battle(
+            Vec::new(),
+            vec![
+                unit(1, UnitKind::Striker, point(100, 100)),
+                unit(ENEMY_1, UnitKind::Chaff, point(300, 100)),
+                unit(ENEMY_2, UnitKind::Chaff, point(150, 100)),
+            ],
+        );
+        state.units[0].target = UnitId(ENEMY_1);
+        // Unit 1 searches when (T + 1) % 6 = 0: at T = 5, 11, ...
+        for tick in [0, 1, 2, 3, 4, 6, 10] {
+            state.tick = tick;
+            run(&mut state);
+            assert_eq!(target_of(&state, 1), UnitId(ENEMY_1), "tick {tick}");
+        }
+        state.tick = 5;
+        run(&mut state);
+        assert_eq!(target_of(&state, 1), UnitId(ENEMY_2));
+
+        state.units[0].target = UnitId(ENEMY_1);
+        state.tick = 11;
+        run(&mut state);
+        assert_eq!(target_of(&state, 1), UnitId(ENEMY_2));
+    }
+
+    #[test]
+    fn r8_3_the_search_tick_depends_on_the_whole_unit_id() {
+        // The ID SLOT_1 | 3 leaves 1 when divided by 6, so that unit searches
+        // at T = 5 and keeps its target at T = 3.
+        let mut state = battle(
+            Vec::new(),
+            vec![
+                unit(1, UnitKind::Chaff, point(300, 100)),
+                unit(2, UnitKind::Chaff, point(150, 100)),
+                unit(ENEMY_3, UnitKind::Striker, point(100, 100)),
+            ],
+        );
+        state.units[2].target = UnitId(1);
+        state.tick = 3;
+        run(&mut state);
+        assert_eq!(target_of(&state, ENEMY_3), UnitId(1));
+        state.tick = 5;
+        run(&mut state);
+        assert_eq!(target_of(&state, ENEMY_3), UnitId(2));
+    }
+
+    #[test]
+    fn r8_3_a_unit_whose_target_died_searches_at_once() {
+        let mut state = battle(
+            Vec::new(),
+            vec![
+                unit(1, UnitKind::Striker, point(100, 100)),
+                unit(ENEMY_1, UnitKind::Chaff, point(150, 100)),
+                unit(ENEMY_2, UnitKind::Chaff, point(300, 100)),
+            ],
+        );
+        state.units[0].target = UnitId(ENEMY_1);
+        state.units[1].alive = false;
+        state.tick = 0; // not unit 1's search tick
+        run(&mut state);
+        assert_eq!(target_of(&state, 1), UnitId(ENEMY_2));
+    }
+
+    #[test]
+    fn r8_3_with_no_candidates_a_living_old_target_is_kept_on_the_search_tick() {
+        let mut state = battle(
+            Vec::new(),
+            vec![
+                unit(1, UnitKind::Striker, point(100, 100)),
+                unit(ENEMY_1, UnitKind::Chaff, point(1_500, 900)),
+            ],
+        );
+        state.units[0].target = UnitId(ENEMY_1);
+        state.tick = 5;
+        run(&mut state);
+        assert_eq!(target_of(&state, 1), UnitId(ENEMY_1));
+    }
+
+    // ---- Step 4 of R8.3: the field ----
+
+    #[test]
+    fn r8_3_with_nothing_in_reach_the_target_is_the_fields_label() {
+        let mut state = battle(
+            Vec::new(),
+            vec![
+                unit(1, UnitKind::Striker, point(100, 100)),
+                unit(ENEMY_1, UnitKind::Chaff, point(1_500, 900)),
+                unit(ENEMY_2, UnitKind::Chaff, point(1_000, 100)),
+            ],
+        );
+        build_fields(&mut state);
+        run(&mut state);
+        // The nearest source of team 0's field from the cell of (100, 100).
+        assert_eq!(target_of(&state, 1), UnitId(ENEMY_2));
+        // Each Chaff is led to the only unit of team 0.
+        assert_eq!(target_of(&state, ENEMY_1), UnitId(1));
+        assert_eq!(target_of(&state, ENEMY_2), UnitId(1));
+    }
+
+    #[test]
+    fn r8_3_a_dead_old_target_gives_way_to_the_fields_label() {
+        let mut state = battle(
+            Vec::new(),
+            vec![
+                unit(1, UnitKind::Striker, point(100, 100)),
+                unit(ENEMY_1, UnitKind::Chaff, point(1_500, 900)),
+                unit(ENEMY_2, UnitKind::Chaff, point(1_000, 100)),
+            ],
+        );
+        build_fields(&mut state);
+        state.units[0].target = UnitId(ENEMY_1);
+        state.units[1].alive = false;
+        run(&mut state);
+        assert_eq!(target_of(&state, 1), UnitId(ENEMY_2));
+    }
+
+    #[test]
+    fn r8_3_a_label_that_has_died_since_the_field_was_built_gives_no_target() {
+        let mut state = battle(
+            Vec::new(),
+            vec![
+                unit(1, UnitKind::Striker, point(100, 100)),
+                unit(ENEMY_1, UnitKind::Chaff, point(1_500, 900)),
+                unit(ENEMY_2, UnitKind::Chaff, point(1_000, 100)),
+            ],
+        );
+        build_fields(&mut state);
+        // The field still names ENEMY_2 until its next rebuild.
+        state.units[2].alive = false;
+        state.units[0].target = UnitId(ENEMY_2);
+        run(&mut state);
+        assert_eq!(target_of(&state, 1), UnitId::NONE);
+    }
+
+    // ---- Step 1 of R8.3: Taunt Aura ----
+
+    #[test]
+    fn r8_3_taunt_forces_the_target_whatever_else_is_near_or_kept() {
+        let mut state = battle(
+            Vec::new(),
+            vec![
+                unit(1, UnitKind::Striker, point(100, 100)),
+                unit(ENEMY_1, UnitKind::Chaff, point(110, 100)),
+                unit(ENEMY_2, UnitKind::Sentinel, point(220, 100)),
+            ],
+        );
+        give_techs(&mut state, 1, UnitKind::Sentinel, &[Tech::TauntAura]);
+        // The Sentinel is exactly 120 away, which is within 120. Unit 1 has a
+        // living target and it is not its search tick: Taunt still wins.
+        state.units[0].target = UnitId(ENEMY_1);
+        state.tick = 0;
+        run(&mut state);
+        assert_eq!(target_of(&state, 1), UnitId(ENEMY_2));
+
+        // One raw unit further the Sentinel no longer taunts, and the search
+        // of tick 5 takes the nearest enemy.
+        state.units[2].pos.x += RAW_1;
+        state.tick = 5;
+        run(&mut state);
+        assert_eq!(target_of(&state, 1), UnitId(ENEMY_1));
+    }
+
+    #[test]
+    fn r8_3_taunt_takes_the_nearest_taunting_sentinel_lower_id_on_a_tie() {
+        let mut state = battle(
+            Vec::new(),
+            vec![
+                unit(1, UnitKind::Striker, point(500, 500)),
+                unit(ENEMY_1, UnitKind::Sentinel, point(600, 500)),
+                unit(ENEMY_2, UnitKind::Sentinel, point(500, 590)),
+                unit(ENEMY_3, UnitKind::Sentinel, point(410, 500)),
+            ],
+        );
+        give_techs(&mut state, 1, UnitKind::Sentinel, &[Tech::TauntAura]);
+        run(&mut state);
+        assert_eq!(target_of(&state, 1), UnitId(ENEMY_2));
+        state.units[2].alive = false;
+        run(&mut state);
+        assert_eq!(target_of(&state, 1), UnitId(ENEMY_3));
+    }
+
+    #[test]
+    fn r8_3_only_a_living_enemy_sentinel_whose_owner_has_the_tech_taunts() {
+        let units = vec![
+            unit(1, UnitKind::Striker, point(500, 500)),
+            unit(2, UnitKind::Sentinel, point(520, 500)),
+            unit(ENEMY_1, UnitKind::Chaff, point(700, 500)),
+            unit(ENEMY_2, UnitKind::Sentinel, point(560, 500)),
+            unit(ENEMY_3, UnitKind::Bruiser, point(540, 500)),
+        ];
+        // Unit 1 keeps ENEMY_1 at tick 0 unless something taunts it.
+        let kept = |state: &mut BattleState| {
+            state.units[0].target = UnitId(ENEMY_1);
+            state.tick = 0;
+            run(state);
+            target_of(state, 1)
+        };
+
+        // The enemy Sentinel's owner does not have the tech.
+        let mut state = battle(Vec::new(), units.clone());
+        assert_eq!(kept(&mut state), UnitId(ENEMY_1));
+
+        // An allied Sentinel with the tech does not taunt its own side.
+        give_techs(&mut state, 0, UnitKind::Sentinel, &[Tech::TauntAura]);
+        assert_eq!(kept(&mut state), UnitId(ENEMY_1));
+        // It does taunt the other side: the Chaff is 180 from it, the Bruiser
+        // 20.
+        assert_eq!(target_of(&state, ENEMY_3), UnitId(2));
+        assert_ne!(target_of(&state, ENEMY_1), UnitId(2));
+
+        // With the tech the enemy Sentinel taunts; the nearer Bruiser of the
+        // same owner never does.
+        give_techs(&mut state, 1, UnitKind::Sentinel, &[Tech::TauntAura]);
+        assert_eq!(kept(&mut state), UnitId(ENEMY_2));
+
+        // A dead Sentinel taunts nobody.
+        state.units[3].alive = false;
+        assert_eq!(kept(&mut state), UnitId(ENEMY_1));
+    }
+
+    // ---- The grid against every pair (HR4) ----
+
+    /// R8.3 for one unit, written from the rule with a search over every
+    /// unit.
+    fn target_by_the_rule(state: &BattleState, index: usize) -> UnitId {
+        let u = &state.units[index];
+        let nearest = |candidates: &mut dyn Iterator<Item = &crate::state::Unit>| {
+            candidates
+                .min_by_key(|v| (dist_sq(u.pos, v.pos), v.id))
+                .map(|v| v.id)
+        };
+        let enemies = || state.units.iter().filter(|v| v.alive && v.team != u.team);
+        let mut taunting = enemies().filter(|v| {
+            v.kind == UnitKind::Sentinel
+                && state.has_tech(v.owner, v.kind, Tech::TauntAura)
+                && within(u.pos, v.pos, Fx::from_int(120))
+        });
+        if let Some(target) = nearest(&mut taunting) {
+            return target;
+        }
+        let old_alive = state.unit(u.target).is_some_and(|t| t.alive);
+        if old_alive && (u64::from(state.tick) + u64::from(u.id.0)) % 6 != 0 {
+            return u.target;
+        }
+        let reach = state.stats_of(u).attack_range + Fx::from_int(50);
+        let candidates = || enemies().filter(|v| within(u.pos, v.pos, reach));
+        let mut in_sight = candidates().filter(|v| has_line_of_sight(&state.walls, u.pos, v.pos));
+        if let Some(target) = nearest(&mut in_sight) {
+            return target;
+        }
+        if let Some(target) = nearest(&mut candidates()) {
+            return target;
+        }
+        if old_alive {
+            return u.target;
+        }
+        let label =
+            crate::field::field_cell(state, u.team, u.pos).map_or(UnitId::NONE, |c| c.label);
+        if state.unit(label).is_some_and(|t| t.alive) {
+            label
+        } else {
+            UnitId::NONE
+        }
+    }
+
+    #[test]
+    fn r8_3_the_grid_search_gives_what_a_search_over_every_unit_gives() {
+        let mut rng = Rng::from_seed(16);
+        let kinds = [
+            UnitKind::Striker,
+            UnitKind::Sentinel,
+            UnitKind::Chaff,
+            UnitKind::Sniper,
+            UnitKind::Artillery,
+            UnitKind::Scout,
+        ];
+        for walls in [Vec::new(), layout_walls(3)] {
+            let mut units = Vec::new();
+            for n in 1..=200u32 {
+                for slot_bits in [0, SLOT_1] {
+                    let kind = kinds[(rng.next_u64() % 6) as usize];
+                    // On a lattice of 7 so that ties in distance are common.
+                    let pos = Vec2 {
+                        x: Fx::from_int(21 + 7 * (rng.next_u64() % 234) as i32),
+                        y: Fx::from_int(21 + 7 * (rng.next_u64() % 132) as i32),
+                    };
+                    let mut unit = unit(slot_bits | n, kind, pos);
+                    unit.alive = !rng.next_u64().is_multiple_of(10);
+                    units.push(unit);
+                }
+            }
+            units.sort_by_key(|unit| unit.id);
+            // Some targets to keep: living, dead and missing ones.
+            for index in 0..units.len() {
+                let other = units[(rng.next_u64() % 400) as usize].id;
+                units[index].target = match rng.next_u64() % 4 {
+                    0 => UnitId::NONE,
+                    1 => UnitId(9_999),
+                    _ => other,
+                };
+            }
+            let mut state = battle(walls, units);
+            give_techs(&mut state, 1, UnitKind::Sentinel, &[Tech::TauntAura]);
+            build_fields(&mut state);
+            for tick in 0..6 {
+                state.tick = tick;
+                let expected: Vec<UnitId> = (0..state.units.len())
+                    .map(|index| {
+                        if state.units[index].alive {
+                            target_by_the_rule(&state, index)
+                        } else {
+                            state.units[index].target
+                        }
+                    })
+                    .collect();
+                let mut after = state.clone();
+                run(&mut after);
+                let got: Vec<UnitId> = after.units.iter().map(|unit| unit.target).collect();
+                assert_eq!(got, expected, "tick {tick}");
+                // Step 2 changes targets and nothing else.
+                for unit in &mut after.units {
+                    unit.target = UnitId::NONE;
+                }
+                let mut before = state.clone();
+                for unit in &mut before.units {
+                    unit.target = UnitId::NONE;
+                }
+                assert_eq!(after, before);
+            }
+        }
+    }
+}
