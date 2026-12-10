@@ -75,7 +75,7 @@ Told to treemom in the thread on 2026-12-10; she can overrule any of it.
 
 ## Open questions
 
-Q62.
+Q62, answered later the same day: [the board is wider than deep](2026-12-10-board-shape.md).
 
 ## Related
 
