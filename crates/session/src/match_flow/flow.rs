@@ -32,6 +32,9 @@ use crate::draft::DraftPlan;
 use crate::session::Session;
 use crate::view::Place;
 
+#[cfg(test)]
+mod tests;
+
 /// The state of the lobby and the match of one client. Its default is a
 /// session with no lobby and no match. Its private fields are package 21's.
 #[derive(Debug, Default)]
