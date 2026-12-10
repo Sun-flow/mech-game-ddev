@@ -16,7 +16,7 @@ The first build packages raised seven questions, and treemom answered them on a 
 
 ## Details
 
-The page called its last three rows Q58, Q59 and Q60. Those numbers were taken in the repository by questions from the review of the mockups, so they are recorded here as Q71, Q72 and Q73.
+The page numbered its last three rows 58, 59 and 60. Those numbers were taken in the repository by questions from the review of the mockups, so the three are recorded here as Q71, Q72 and Q73.
 
 | Question | Row | Her choice | Against the proposal | Her note |
 | --- | --- | --- | --- | --- |
