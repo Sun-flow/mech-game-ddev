@@ -538,8 +538,9 @@ pub struct Looks {
     /// The row of a team entry 1 to 8; `None` for any other number.
     pub team: fn(u8) -> Option<&'static TeamRow>,
     /// The ink of a pattern, in the square from (-1, -1) to (1, 1), in the
-    /// frame of a unit facing +x.
-    pub pattern: fn(Pattern, TeamPatterns) -> Vec<Triangle>,
+    /// frame of a unit facing +x, for a square whose half side is the last
+    /// argument in pixels (so a line is at least one pixel wide, 12.6).
+    pub pattern: fn(Pattern, TeamPatterns, f32) -> Vec<Triangle>,
     /// The shape of a kind inside the circle of radius 1, facing +x.
     pub kind: fn(UnitKind) -> Vec<Triangle>,
 }
@@ -626,7 +627,11 @@ pub fn team_swatch(ui: &mut Ui, looks: &Looks, entry: u8, weight: TeamPatterns) 
                 ui.painter(),
                 rect,
                 team,
-                &(looks.pattern)(team.pattern, weight),
+                &(looks.pattern)(
+                    team.pattern,
+                    weight,
+                    rect.width() / 2.0 * ui.ctx().pixels_per_point(),
+                ),
             ),
             None => paint_empty_swatch(ui.painter(), rect),
         }
