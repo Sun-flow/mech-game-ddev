@@ -1,0 +1,13 @@
+# treemom's answers on package 21's gaps recorded and written into the spec (Q86 to Q94)
+
+- Date and who: 2026-12-10 UTC, Claude (an Opus agent, cloud session), for treemom
+- PR and branch: pull request not opened yet, `claude/project-thread-rq6hjq`
+- Input: treemom's answers on the decision page "Package 21: open gaps", nine rows from pull request 38 (package 21, a match against the AI, headless), read at 10:31 UTC. Seven rows approved as proposed; for rows 1 and 3 she wrote her own answer.
+- Changed:
+  - `context/decisions/2026-12-10-package-21-gaps.md`: new note with her nine answers, her two notes quoted as she wrote them, and what follows from each; it says which statements are our reading of her words (row 1: "kicked" read as a player the rules remove, and the match going on to the next build phase; row 3: where the spec puts the two functions of a host's lobby).
+  - `context/open-questions.md`: rows Q86 to Q94 added to Answered; the sentence above the Open table now says everything up to Q94 apart from Q81 and Q83 to Q85 is answered. Those four stay open.
+  - `SPECS.md`, in a commit of its own: with three or more players a player who leaves or forfeits is out like a player at 0 LP and the match goes on while two teams are left (4.1 Ban, Build, Reveal and Result rows and the Forfeit rule, R7.7, R7.11, R7.13, R7.22; Q86); a joiner's match begins with its first `Phase` (7.3, 13.2; Q87); package 21's row names the host's lobby (15.6; Q88); Leave on the Result screen against the AI is a forfeit (R7.21; Q89); the lobby's starting settings against the AI (4.3, 10.3; Q90); speed only during a battle, dropped time beyond 8 ticks, 1x and an instant Result screen with no person in the match (5.4, R7.18, 13.5; Q91); one save at the end and `match_file_saved` written by `game` (13.2, 13.3; Q92); the other readings of pull request 38 (5.4, R7.7, R7.22, 13.2, 13.7; Q94). Decision A101 and the index by source. Two errata: section 5.1's `render` row no longer mentions padlocks, and 10.8 cites section 8.8 for the statistics where it said R8.8. No rule renumbered; no wave or package number changed.
+  - No definition-of-done item changed: the first milestone is a duel, where the case of Q86 never arises.
+- Verified: `python3 context/check.py`, all checks passed, after each of the four commits. The cargo gate was not run: documents only, no Rust file changed. Drafted by one Opus agent, with no second reader.
+- Correction to an earlier entry: the readings write-up logged in `2026-12-10-1004-readings-written-into-spec.md`, which says its pull request was not opened yet, was merged as pull request 37.
+- Open: Q81 and Q83 to Q85, as before. Pull request 38 itself is not merged yet; its code already follows these answers.
