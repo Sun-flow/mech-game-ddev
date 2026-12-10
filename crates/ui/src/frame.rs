@@ -1,0 +1,245 @@
+//! What the interface is given each frame and what it returns (SPECS.md
+//! section 5.4, steps 1, 2 and 5).
+//!
+//! Written by package 2: plain data, with no behaviour. `game` builds a
+//! [`UiInput`] from the session's view, the settings, the camera and what
+//! only it knows, calls [`crate::Ui::frame`], and carries out the
+//! [`UiOutput`]: commands go to `session`, requests are `game`'s own to
+//! answer, the camera input is merged with the keys and the mouse, and the
+//! world overlay is handed on to `render` with the rest of the frame.
+
+use camera::{Camera, CameraInput, ViewRect};
+use session::view::View;
+use session::{Command, PresentationEvent};
+use settings::{Action, KeyChord, Settings};
+use sim::{PackId, UnitKind, Vec2};
+
+use crate::debug::{DebugRequest, DebugViewChoices};
+
+/// What the interface is given for one frame. Pointer and text input reach
+/// the screens through the interface library's context; what is here is
+/// everything else.
+#[derive(Clone, Copy, Debug)]
+pub struct UiInput<'a> {
+    /// The session's view of this frame: where the session is, the match as
+    /// it stands, and which player is the local one. In a replay and in the
+    /// sandbox `game` builds the view itself (sections 13.3 and 13.7), with
+    /// `PlayMode::Replay` or `PlayMode::Sandbox`.
+    pub view: &'a View<'a>,
+    /// The client settings in effect (ST1). The Settings screen stages its
+    /// changes from these and sends them back whole with
+    /// [`AppRequest::ApplySettings`] (ST4).
+    pub settings: &'a Settings,
+    /// The camera as it stands, for turning a pointer position into a world
+    /// position (section 10.5) and for the screens that show what it does.
+    pub camera: &'a Camera,
+    /// The rebindable actions (section 12.10) that began this frame, already
+    /// resolved from keys by `game` in the order of section 5.4, step 1. The
+    /// fixed keys (Enter, Escape, Tab, arrows) come through the interface
+    /// library.
+    pub actions: &'a [Action],
+    /// The presentation events `session` returned this frame (section 5.4,
+    /// step 2): damage numbers and the like are started from them.
+    pub events: &'a [PresentationEvent],
+    /// Real time in milliseconds on `game`'s clock, the same value it gave
+    /// `session`: the interface never reads a clock (R5.3).
+    pub now_ms: u64,
+    /// What only `game` knows.
+    pub app: &'a AppStatus<'a>,
+}
+
+/// What only `game` knows and a screen shows or needs (sections 10.2, 10.8,
+/// 10.9 and 13.7). None of it is match data.
+#[derive(Clone, Copy, Debug)]
+pub struct AppStatus<'a> {
+    /// The game version, shown in a corner of the main menu (section 10.2).
+    pub game_version: &'a str,
+    /// Whether the debug tools are on (section 13.7, DV5): with them the
+    /// main menu offers the Sandbox, and the overlay and the debug panel
+    /// can be opened.
+    pub debug_tools: bool,
+    /// The clipboard's text, present in the frames after
+    /// [`AppRequest::ReadClipboard`] was answered. It is outside input: a
+    /// screen treats it as untrusted text (R5.5).
+    pub clipboard: Option<&'a str>,
+    /// The key pressed while `game` was capturing one for rebinding
+    /// (section 10.9, "Waiting for a key"), present for one frame.
+    pub captured_key: Option<&'a KeyChord>,
+    /// The monitors and their modes, read again when monitors change
+    /// (section 10.9, ST2).
+    pub monitors: &'a [Monitor],
+    /// Whether exclusive fullscreen exists on this display system; where it
+    /// does not, the option is not offered (section 10.9).
+    pub exclusive_available: bool,
+    /// The seconds left of "Keep these settings?" after an Apply changed the
+    /// display (section 10.9); `None` when no such change waits for an
+    /// answer. `game` counts it down and reverts at zero.
+    pub display_confirmation_s: Option<u32>,
+    /// Whether the log folder is a custom one: the Logging page says "Log
+    /// folder: default" or "Log folder: custom" and never shows the path
+    /// (section 10.9).
+    pub log_dir_custom: bool,
+    /// The file name, never the full path, of this match's kept file, once
+    /// [`AppRequest::KeepMatchFile`] was carried out (section 10.8).
+    pub kept_match_file: Option<&'a str>,
+    /// Whether the player was just brought back to the main menu because a
+    /// match file could not be read (section 10.2); cleared by
+    /// [`AppRequest::DismissNotice`].
+    pub match_file_unreadable: bool,
+    /// The timings of the debug overlay (section 13.7).
+    pub timings: DebugTimings,
+}
+
+/// A monitor as the system reports it (section 10.9, "Display").
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Monitor {
+    /// The monitor's name, the value of the `display.monitor` setting.
+    pub name: String,
+    /// The modes it offers for exclusive fullscreen.
+    pub modes: Vec<VideoMode>,
+}
+
+/// A resolution and refresh rate of a monitor.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct VideoMode {
+    /// Width in physical pixels.
+    pub width: u32,
+    /// Height in physical pixels.
+    pub height: u32,
+    /// Refresh rate in millihertz, as `display.exclusive_refresh_mhz`.
+    pub refresh_mhz: u32,
+}
+
+/// The times only `game` can measure, for the debug overlay (section 13.7):
+/// the rest of the overlay comes from the session's view.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct DebugTimings {
+    /// The time the last tick took, in microseconds.
+    pub tick_last_us: u32,
+    /// The average tick time, in microseconds.
+    pub tick_average_us: u32,
+    /// The time the last frame took, in microseconds.
+    pub frame_us: u32,
+}
+
+/// What a frame of the interface returns. The default is a frame in which
+/// nothing was asked.
+#[derive(Clone, PartialEq, Debug, Default)]
+pub struct UiOutput {
+    /// The commands for `session`, in the order they were given (section
+    /// 5.4, step 1). A command the session refuses is not reported back:
+    /// every refusal can be told beforehand from the view and from
+    /// `session::draft::check_edit`, which is how a screen disables a
+    /// control and says why.
+    pub commands: Vec<Command>,
+    /// What the screens ask of `game`, in the order they were asked.
+    pub requests: Vec<AppRequest>,
+    /// The camera actions the interface asks for itself: on the Build
+    /// screen the arrow keys pan the camera while nothing is being placed
+    /// or selected (section 10.5). `game` adds the keys and the mouse
+    /// (section 10.12).
+    pub camera: CameraInput,
+    /// The arena view: the space the docked panels leave, in logical pixels
+    /// (section 10.13).
+    pub arena_view: ViewRect,
+    /// Whether a menu or a dialog is open: it swallows every action but
+    /// `display.toggle_fullscreen` (section 5.4, step 1; W6).
+    pub menu_open: bool,
+    /// Whether a text field has focus: then no action at all is produced,
+    /// `display.toggle_fullscreen` included, and every key belongs to the
+    /// field (section 5.4, step 1; section 10.9).
+    pub text_field_focused: bool,
+    /// What the Build screen wants drawn in the world.
+    pub world: WorldOverlay,
+    /// The debug views that are switched on (section 13.7).
+    pub debug_views: DebugViewChoices,
+}
+
+/// What the Build screen holds and the world's drawing shows (section 10.5):
+/// the selection, the placement ghost and the grid. `game` hands it on to
+/// `render`.
+#[derive(Clone, PartialEq, Debug, Default)]
+pub struct WorldOverlay {
+    /// The selected packs: any pack on the field can be selected (section
+    /// 10.5, "Select").
+    pub selection: Vec<PackId>,
+    /// The pack being placed, if one is.
+    pub ghost: Option<GhostPack>,
+    /// The packs being dragged with the mouse, if a drag is under way.
+    pub drag: Option<DragPreview>,
+    /// Whether the placement grid is shown.
+    pub grid: bool,
+}
+
+/// A pack that is being placed and is not yet in the draft plan (section
+/// 10.5).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct GhostPack {
+    /// Its kind.
+    pub kind: UnitKind,
+    /// Where its centre would land.
+    pub centre: Vec2,
+    /// Whether it is turned a quarter.
+    pub rotated: bool,
+    /// Whether it may be placed there (R8.24): an invalid ghost is drawn as
+    /// one.
+    pub valid: bool,
+}
+
+/// Placed packs of this round that are being dragged with the mouse and
+/// have not moved yet (section 10.5, "Move"). The Build screen holds the
+/// drag and sends one `DraftEdit::Move` when the button is released, so a
+/// drag is one step of the undo history (R8.25); until then the world's
+/// drawing shows the packs at their place plus the offset.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct DragPreview {
+    /// The packs that move together.
+    pub packs: Vec<PackId>,
+    /// The offset so far, in whole world units; a multiple of 10 while the
+    /// grid is shown.
+    pub delta: Vec2,
+    /// Whether the move would be accepted if the button were released now
+    /// (R8.24). A refused move is not applied, and its reason is shown as
+    /// for placing.
+    pub valid: bool,
+}
+
+/// What a screen asks of `game`, which alone touches the window, the
+/// clipboard, the settings file and the data folder (R5.3).
+#[derive(Clone, PartialEq, Debug)]
+pub enum AppRequest {
+    /// Section 10.2, Quit: close the game.
+    Quit,
+    /// Section 10.3, Copy: put this text, an invite, on the clipboard.
+    CopyToClipboard(String),
+    /// Section 10.2, Paste, and the opening of the Join panel: read the
+    /// clipboard; the text arrives in [`AppStatus::clipboard`].
+    ReadClipboard,
+    /// Section 10.2, Display name: save the name in the settings file at
+    /// once.
+    SaveDisplayName(String),
+    /// Section 10.2: the next key press or click clears the main menu's
+    /// message line. `game` forgets its own notice; the session's is
+    /// cleared with `Command::DismissNotice`.
+    DismissNotice,
+    /// Section 10.9, Apply: put every staged change into effect and write
+    /// the settings file (ST4). It carries the whole staged settings.
+    ApplySettings(Box<Settings>),
+    /// Section 10.8, Save match file: keep this match's file (section 13.3).
+    KeepMatchFile,
+    /// Section 10.9, Keep: keep the display settings just applied.
+    KeepDisplay,
+    /// Section 10.9, Revert: go back to the display settings from before
+    /// the Apply.
+    RevertDisplay,
+    /// Section 10.9, Change: capture the next key for a key slot; it
+    /// arrives in [`AppStatus::captured_key`].
+    CaptureKey,
+    /// Section 10.9: Escape cancels the wait for a key.
+    CancelKeyCapture,
+    /// Section 10.9, Open data folder: open the folder that holds `logs`,
+    /// `matches` and `reports`.
+    OpenDataFolder,
+    /// Section 13.7: a request of the debug tools.
+    Debug(DebugRequest),
+}

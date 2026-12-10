@@ -1,0 +1,110 @@
+//! Ban, build and battle (SPECS.md sections 10.4 to 10.6).
+
+use protocol::message::BattleSpeed;
+use sim::{BattleState, RoundPlan, Slot, UnitId, UnitKind, Vec2};
+
+/// The Ban state (section 10.4).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct BanView<'a> {
+    /// What is left of the phase's 30 s, in milliseconds. When it ends the
+    /// current picks are confirmed.
+    pub timer_left_ms: u32,
+    /// The local player's picks, in the order picked: at most 2 (R8.29).
+    pub picks: &'a [UnitKind],
+    /// Where the phase stands.
+    pub stage: BanStage<'a>,
+}
+
+/// Where the ban phase stands (section 10.4, "States").
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum BanStage<'a> {
+    /// Choosing: a card toggles between normal and banned.
+    Choosing,
+    /// Confirmed: the cards are locked, waiting for the other players'
+    /// picks.
+    Confirmed,
+    /// Revealed: every player's bans, in slot order, shown for 2 s before
+    /// Build 1 opens.
+    Revealed(&'a [RevealedBan]),
+}
+
+/// One revealed ban: the kind and the player who banned it.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct RevealedBan {
+    /// The banning player.
+    pub slot: Slot,
+    /// The banned kind.
+    pub kind: UnitKind,
+}
+
+/// The Build and Reveal states (section 10.5).
+///
+/// The draft plan is a `sim` type, so the renderer is handed it as it is
+/// (section 5.4, step 5). Its packs are this round's own packs; each pack's
+/// ID is its `first_unit_id` (R6.20). The player's gold after the draft, what
+/// can be bought and where a pack would land are answered by the functions
+/// of [`crate::draft`] from this plan and the match state.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct BuildView<'a> {
+    /// The round being planned.
+    pub round: u32,
+    /// What is left of the build timer's 60 s, in milliseconds; `None` once
+    /// every commitment is in, when no timer runs (section 4.1, Reveal).
+    pub timer_left_ms: Option<u32>,
+    /// Where the phase stands.
+    pub stage: BuildStage,
+    /// The local player's draft plan as it stands: valid after every edit
+    /// (R8.25).
+    pub plan: &'a RoundPlan,
+    /// Whether Undo has a step to revert (R8.25).
+    pub can_undo: bool,
+}
+
+/// Where a build phase stands (sections 4.1 and 10.5).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum BuildStage {
+    /// Planning: the build controls edit the draft plan.
+    Planning,
+    /// Locked in: every control but the camera and chat is disabled; other
+    /// players' commitments are still awaited and the timer runs.
+    LockedIn,
+    /// The Reveal state: every commitment is in and the plans are awaited.
+    /// The screen is as "Locked in".
+    WaitingForPlans,
+}
+
+/// The Battle state (section 10.6).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct BattleView<'a> {
+    /// The round.
+    pub round: u32,
+    /// The attempt: 0, or 1 for the replay of a round that was not verified.
+    pub attempt: u8,
+    /// The battle state after the latest tick. The battle clock, the counts
+    /// of living units and each unit's card follow from it.
+    pub battle: &'a BattleState,
+    /// Section 6.8: where each unit stood one tick before `battle`, in
+    /// ascending ID order, for blending between ticks. A unit that is not
+    /// listed (it was spawned in the latest tick, or no tick has run) is
+    /// drawn where it is.
+    pub previous_positions: &'a [(UnitId, Vec2)],
+    /// Section 6.8: the fraction of a tick that has passed in real time
+    /// since `battle`.
+    pub tick_fraction: TickFraction,
+    /// The speed the battle is paced at: the lowest any player has chosen
+    /// (R7.18). Each player's own choice is in their
+    /// [`crate::view::PlayerView`].
+    pub speed_in_use: BattleSpeed,
+}
+
+/// A fraction of a tick, as two whole numbers: `numerator / denominator`, at
+/// least 0 and below 1. The session keeps no floats; whoever draws divides
+/// (section 6.8).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct TickFraction {
+    /// The real time since the latest tick, in any unit.
+    pub numerator: u32,
+    /// The real time one tick takes at the speed in use, in the same unit;
+    /// above zero.
+    pub denominator: u32,
+}

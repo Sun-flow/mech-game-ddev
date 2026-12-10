@@ -2,14 +2,19 @@
 //!
 //! `sim` writes the bytes; hashing them into a digest with BLAKE3 is done by
 //! `protocol` (section 5.1).
+//!
+//! Every writer here takes its structure apart by field name with no `..`,
+//! so a field added to a structure of section 6.5 does not compile until it
+//! is written too (HR9).
 
-#![expect(
-    unused_variables,
-    clippy::ptr_arg,
-    reason = "the bodies are placeholders until package 14 fills them; each appends to its vector"
-)]
+use super::{
+    BattlePlayer, BattleState, DistanceField, EffectiveStats, FieldCell, Projectile, TechMask, Unit,
+};
+use crate::data::Wall;
+use crate::num::{Fx, Rng, Vec2};
 
-use super::{BattleState, Projectile, Unit};
+/// The text every digest input begins with (R6.26).
+const STATE_TEXT: &[u8] = b"mgd/state/1";
 
 /// R6.26: appends the digest input of `state` to `out`: the ASCII text
 /// `mgd/state/1` followed by the state's fields in the order of section 6.5.
@@ -17,18 +22,776 @@ use super::{BattleState, Projectile, Unit};
 /// `i32`; a list is a `u32` count followed by its items; a group whose size
 /// the rules fix is written with no count; nothing else is written.
 pub fn write_state_bytes(state: &BattleState, out: &mut Vec<u8>) {
-    todo!()
+    let BattleState {
+        tick,
+        rng: Rng { s: rng_words },
+        next_projectile_id,
+        spawn_count,
+        arena_width,
+        arena_height,
+        walls,
+        players,
+        units,
+        projectiles,
+        fields,
+    } = state;
+    out.extend_from_slice(STATE_TEXT);
+
+    // The header.
+    put_u32(out, *tick);
+    for word in rng_words {
+        out.extend_from_slice(&word.to_le_bytes());
+    }
+    put_u32(out, *next_projectile_id);
+    for count in spawn_count {
+        put_u32(out, *count);
+    }
+    put_fx(out, *arena_width);
+    put_fx(out, *arena_height);
+    put_list(out, walls, write_wall_bytes);
+    put_list(out, players, write_player_bytes);
+
+    put_list(out, units, write_unit_bytes);
+    put_list(out, projectiles, write_projectile_bytes);
+    put_list(out, fields, write_field_bytes);
 }
 
 /// Appends the canonical bytes of one unit to `out`: its fields in the order
 /// of section 6.5, written as R6.26 says. The mismatch report hashes each
 /// entity from these (section 13.4).
 pub fn write_unit_bytes(unit: &Unit, out: &mut Vec<u8>) {
-    todo!()
+    let Unit {
+        id,
+        owner,
+        team,
+        kind,
+        pack_id,
+        alive,
+        pos,
+        start_pos,
+        hp,
+        barrier_hp,
+        target,
+        cooldown,
+        slow_ticks,
+        still_ticks,
+        anchor,
+        expendable_stacks,
+        expendable_ticks,
+        charge_used,
+        damage_dealt,
+        damage_soaked,
+        kills,
+    } = unit;
+    put_u32(out, id.0);
+    out.push(owner.0);
+    out.push(team.0);
+    out.push(*kind as u8);
+    put_u32(out, pack_id.0);
+    out.push(u8::from(*alive));
+    put_vec2(out, *pos);
+    put_vec2(out, *start_pos);
+    put_fx(out, *hp);
+    put_fx(out, *barrier_hp);
+    put_u32(out, target.0);
+    put_fx(out, *cooldown);
+    put_u16(out, *slow_ticks);
+    put_u16(out, *still_ticks);
+    put_vec2(out, *anchor);
+    out.push(*expendable_stacks);
+    put_u16(out, *expendable_ticks);
+    out.push(u8::from(*charge_used));
+    out.extend_from_slice(&damage_dealt.to_le_bytes());
+    out.extend_from_slice(&damage_soaked.to_le_bytes());
+    put_u32(out, *kills);
 }
 
 /// Appends the canonical bytes of one projectile to `out`, as
 /// [`write_unit_bytes`] does for a unit.
 pub fn write_projectile_bytes(projectile: &Projectile, out: &mut Vec<u8>) {
-    todo!()
+    let Projectile {
+        id,
+        team,
+        attacker,
+        kind,
+        pos,
+        step,
+        travel_left,
+        damage,
+        splash_radius,
+        armour_pierce,
+        slows,
+        pierce_left,
+        tested,
+    } = projectile;
+    put_u32(out, id.0);
+    out.push(team.0);
+    put_u32(out, attacker.0);
+    out.push(*kind as u8);
+    put_vec2(out, *pos);
+    put_vec2(out, *step);
+    put_fx(out, *travel_left);
+    put_fx(out, *damage);
+    put_fx(out, *splash_radius);
+    out.push(u8::from(*armour_pierce));
+    out.push(u8::from(*slows));
+    out.push(*pierce_left);
+    put_list(out, tested, |unit, out| put_u32(out, unit.0));
+}
+
+/// A wall: centre x, centre y, half width, half height.
+fn write_wall_bytes(wall: &Wall, out: &mut Vec<u8>) {
+    let Wall {
+        centre,
+        half_width,
+        half_height,
+    } = wall;
+    put_vec2(out, *centre);
+    put_fx(out, *half_width);
+    put_fx(out, *half_height);
+}
+
+/// A player of the header: slot, team, the effective stats of each of the 13
+/// kinds, then the tech mask of each of the 13 kinds. Both groups have a
+/// size the rules fix, so neither has a count.
+fn write_player_bytes(player: &BattlePlayer, out: &mut Vec<u8>) {
+    let BattlePlayer {
+        slot,
+        team,
+        stats,
+        techs,
+    } = player;
+    out.push(slot.0);
+    out.push(team.0);
+    for kind_stats in stats {
+        write_stats_bytes(kind_stats, out);
+    }
+    for TechMask(mask) in techs {
+        put_u32(out, *mask);
+    }
+}
+
+/// The effective stats of one kind: twelve `Fx` in the order of section 6.5.
+fn write_stats_bytes(stats: &EffectiveStats, out: &mut Vec<u8>) {
+    let EffectiveStats {
+        max_hp,
+        damage,
+        attack_range,
+        min_range,
+        attacks_per_second,
+        projectile_speed_per_tick,
+        move_speed_per_tick,
+        radius,
+        armour,
+        splash_radius,
+        barrier_radius,
+        barrier_hp,
+    } = stats;
+    for value in [
+        max_hp,
+        damage,
+        attack_range,
+        min_range,
+        attacks_per_second,
+        projectile_speed_per_tick,
+        move_speed_per_tick,
+        radius,
+        armour,
+        splash_radius,
+        barrier_radius,
+        barrier_hp,
+    ] {
+        put_fx(out, *value);
+    }
+}
+
+/// A distance field: the team, then the list of its cells, each `dist` then
+/// `label`.
+fn write_field_bytes(field: &DistanceField, out: &mut Vec<u8>) {
+    let DistanceField { team, cells } = field;
+    out.push(team.0);
+    out.reserve(cells.len() * 6);
+    put_list(out, cells, |cell, out| {
+        let FieldCell { dist, label } = cell;
+        put_u16(out, *dist);
+        put_u32(out, label.0);
+    });
+}
+
+/// A list: a `u32` count followed by its items.
+fn put_list<T>(out: &mut Vec<u8>, items: &[T], write_item: impl Fn(&T, &mut Vec<u8>)) {
+    // No list of a battle comes near `u32::MAX` items (section 9.2).
+    put_u32(out, u32::try_from(items.len()).unwrap_or(u32::MAX));
+    for item in items {
+        write_item(item, out);
+    }
+}
+
+fn put_u16(out: &mut Vec<u8>, value: u16) {
+    out.extend_from_slice(&value.to_le_bytes());
+}
+
+fn put_u32(out: &mut Vec<u8>, value: u32) {
+    out.extend_from_slice(&value.to_le_bytes());
+}
+
+/// An `Fx` is its raw `i32`.
+fn put_fx(out: &mut Vec<u8>, value: Fx) {
+    out.extend_from_slice(&value.raw().to_le_bytes());
+}
+
+/// A point or a vector: x, then y.
+fn put_vec2(out: &mut Vec<u8>, value: Vec2) {
+    let Vec2 { x, y } = value;
+    put_fx(out, x);
+    put_fx(out, y);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::data::{ProjectileKind, UnitKind, Wall};
+    use crate::num::{Fx, PackId, ProjectileId, Rng, Slot, TeamId, UnitId, Vec2};
+    use crate::state::battle::testing::{battle, player, point, unit};
+    use crate::state::{DistanceField, FieldCell};
+
+    /// A unit in which every field has a value of its own.
+    fn sample_unit() -> Unit {
+        Unit {
+            id: UnitId(0x0200_0007),
+            owner: Slot(2),
+            team: TeamId(3),
+            kind: UnitKind::Dragoon,
+            pack_id: PackId(0x0200_0005),
+            alive: true,
+            pos: Vec2 {
+                x: Fx::from_raw(0x0102_0304),
+                y: Fx::from_raw(-2),
+            },
+            start_pos: Vec2 {
+                x: Fx::from_raw(11),
+                y: Fx::from_raw(12),
+            },
+            hp: Fx::from_raw(13),
+            barrier_hp: Fx::from_raw(14),
+            target: UnitId(0x0100_0009),
+            cooldown: Fx::from_raw(-15),
+            slow_ticks: 0x1617,
+            still_ticks: 0x1819,
+            anchor: Vec2 {
+                x: Fx::from_raw(20),
+                y: Fx::from_raw(21),
+            },
+            expendable_stacks: 3,
+            expendable_ticks: 0x2223,
+            charge_used: true,
+            damage_dealt: 0x0102_0304_0506_0708,
+            damage_soaked: -3,
+            kills: 0x2425_2627,
+        }
+    }
+
+    /// The bytes of [`sample_unit`], field by field in the order and at the
+    /// widths of the Units table of section 6.5.
+    fn sample_unit_bytes() -> Vec<u8> {
+        let mut b = Vec::new();
+        b.extend([0x07, 0x00, 0x00, 0x02]); // 1 id, u32
+        b.push(2); // 2 owner, u8
+        b.push(3); // 3 team, u8
+        b.push(9); // 4 kind, u8: Dragoon is number 9
+        b.extend([0x05, 0x00, 0x00, 0x02]); // 5 pack_id, u32
+        b.push(1); // 6 alive, u8
+        b.extend([0x04, 0x03, 0x02, 0x01]); // 7 pos x
+        b.extend([0xFE, 0xFF, 0xFF, 0xFF]); //   pos y = -2
+        b.extend([11, 0, 0, 0, 12, 0, 0, 0]); // 8 start_pos
+        b.extend([13, 0, 0, 0]); // 9 hp
+        b.extend([14, 0, 0, 0]); // 10 barrier_hp
+        b.extend([0x09, 0x00, 0x00, 0x01]); // 11 target, u32
+        b.extend([0xF1, 0xFF, 0xFF, 0xFF]); // 12 cooldown = -15
+        b.extend([0x17, 0x16]); // 13 slow_ticks, u16
+        b.extend([0x19, 0x18]); // 14 still_ticks, u16
+        b.extend([20, 0, 0, 0, 21, 0, 0, 0]); // 15 anchor
+        b.push(3); // 16 expendable_stacks, u8
+        b.extend([0x23, 0x22]); // 17 expendable_ticks, u16
+        b.push(1); // 18 charge_used, u8
+        b.extend([0x08, 0x07, 0x06, 0x05, 0x04, 0x03, 0x02, 0x01]); // 19 damage_dealt, i64
+        b.extend([0xFD, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF]); // 20 damage_soaked = -3
+        b.extend([0x27, 0x26, 0x25, 0x24]); // 21 kills, u32
+        b
+    }
+
+    fn sample_projectile() -> Projectile {
+        Projectile {
+            id: ProjectileId(0x0A0B_0C0D),
+            team: TeamId(1),
+            attacker: UnitId(0x0100_0002),
+            kind: ProjectileKind::Rocket,
+            pos: Vec2 {
+                x: Fx::from_raw(-1),
+                y: Fx::from_raw(2),
+            },
+            step: Vec2 {
+                x: Fx::from_raw(3),
+                y: Fx::from_raw(-4),
+            },
+            travel_left: Fx::from_raw(5),
+            damage: Fx::from_raw(6),
+            splash_radius: Fx::from_raw(7),
+            armour_pierce: false,
+            slows: true,
+            pierce_left: 2,
+            tested: vec![UnitId(0x0000_0031), UnitId(0x0000_0030)],
+        }
+    }
+
+    fn sample_projectile_bytes() -> Vec<u8> {
+        let mut b = Vec::new();
+        b.extend([0x0D, 0x0C, 0x0B, 0x0A]); // 1 id
+        b.push(1); // 2 team
+        b.extend([0x02, 0x00, 0x00, 0x01]); // 3 attacker
+        b.push(3); // 4 kind: rocket
+        b.extend([0xFF, 0xFF, 0xFF, 0xFF, 2, 0, 0, 0]); // 5 pos
+        b.extend([3, 0, 0, 0, 0xFC, 0xFF, 0xFF, 0xFF]); // 6 step
+        b.extend([5, 0, 0, 0]); // 7 travel_left
+        b.extend([6, 0, 0, 0]); // 8 damage
+        b.extend([7, 0, 0, 0]); // 9 splash_radius
+        b.push(0); // 10 armour_pierce
+        b.push(1); // 11 slows
+        b.push(2); // 12 pierce_left
+        b.extend([2, 0, 0, 0]); // 13 tested: count, then IDs in the order tested
+        b.extend([0x31, 0, 0, 0, 0x30, 0, 0, 0]);
+        b
+    }
+
+    fn bytes_of(state: &BattleState) -> Vec<u8> {
+        let mut out = Vec::new();
+        write_state_bytes(state, &mut out);
+        out
+    }
+
+    fn unit_bytes(unit: &Unit) -> Vec<u8> {
+        let mut out = Vec::new();
+        write_unit_bytes(unit, &mut out);
+        out
+    }
+
+    fn projectile_bytes(projectile: &Projectile) -> Vec<u8> {
+        let mut out = Vec::new();
+        write_projectile_bytes(projectile, &mut out);
+        out
+    }
+
+    /// A state with nothing in any list.
+    fn bare_state() -> BattleState {
+        let mut state = battle(&[], Vec::new(), Vec::new());
+        state.tick = 0x0102_0304;
+        state.rng = Rng {
+            s: [1, 0x0202_0202_0202_0202, 3, u64::MAX],
+        };
+        state.next_projectile_id = 0x0506_0708;
+        state.spawn_count = [10, 11, 12, 13, 14, 15, 16, 0x1718_191A];
+        state.arena_width = Fx::from_int(1_680);
+        state.arena_height = Fx::from_int(960);
+        state
+    }
+
+    fn bare_state_bytes() -> Vec<u8> {
+        let mut b = Vec::new();
+        b.extend(b"mgd/state/1");
+        b.extend([0x04, 0x03, 0x02, 0x01]); // 1 tick
+        b.extend([1, 0, 0, 0, 0, 0, 0, 0]); // 2 rng: four u64, no count
+        b.extend([2; 8]);
+        b.extend([3, 0, 0, 0, 0, 0, 0, 0]);
+        b.extend([0xFF; 8]);
+        b.extend([0x08, 0x07, 0x06, 0x05]); // 3 next_projectile_id
+        for n in 10u8..17 {
+            b.extend([n, 0, 0, 0]); // 4 spawn_count: eight u32, no count
+        }
+        b.extend([0x1A, 0x19, 0x18, 0x17]);
+        b.extend([0x00, 0x00, 0x90, 0x06]); // 5 arena_width 1,680 = 0x0690 whole
+        b.extend([0x00, 0x00, 0xC0, 0x03]); //   arena_height 960 = 0x03C0 whole
+        b.extend([0, 0, 0, 0]); // 6 walls: count 0
+        b.extend([0, 0, 0, 0]); // 7 players: count 0
+        b.extend([0, 0, 0, 0]); // units: count 0
+        b.extend([0, 0, 0, 0]); // projectiles: count 0
+        b.extend([0, 0, 0, 0]); // distance fields: count 0
+        b
+    }
+
+    #[test]
+    fn r6_26_a_units_bytes_are_its_fields_in_table_order() {
+        let bytes = unit_bytes(&sample_unit());
+        assert_eq!(bytes.len(), 80);
+        assert_eq!(bytes, sample_unit_bytes());
+    }
+
+    #[test]
+    fn r6_26_a_dead_unit_and_an_unused_charge_write_zero() {
+        let mut unit = sample_unit();
+        unit.alive = false;
+        unit.charge_used = false;
+        let bytes = unit_bytes(&unit);
+        let mut expected = sample_unit_bytes();
+        expected[11] = 0;
+        expected[59] = 0;
+        assert_eq!(bytes, expected);
+    }
+
+    #[test]
+    fn r6_26_a_projectiles_bytes_are_its_fields_in_table_order() {
+        let bytes = projectile_bytes(&sample_projectile());
+        assert_eq!(bytes.len(), 41 + 4 + 8);
+        assert_eq!(bytes, sample_projectile_bytes());
+
+        let mut untested = sample_projectile();
+        untested.tested.clear();
+        untested.kind = ProjectileKind::Bullet;
+        untested.armour_pierce = true;
+        untested.slows = false;
+        let bytes = projectile_bytes(&untested);
+        assert_eq!(bytes.len(), 45);
+        assert_eq!(bytes[9], 1);
+        assert_eq!(bytes[38..], [1, 0, 2, 0, 0, 0, 0]);
+    }
+
+    #[test]
+    fn the_writers_append_and_keep_what_is_there() {
+        let mut out = vec![0xAA, 0xBB];
+        write_unit_bytes(&sample_unit(), &mut out);
+        write_projectile_bytes(&sample_projectile(), &mut out);
+        write_state_bytes(&bare_state(), &mut out);
+        let mut expected = vec![0xAA, 0xBB];
+        expected.extend(sample_unit_bytes());
+        expected.extend(sample_projectile_bytes());
+        expected.extend(bare_state_bytes());
+        assert_eq!(out, expected);
+    }
+
+    #[test]
+    fn r6_26_the_header_follows_the_text_and_empty_lists_are_a_zero_count() {
+        let bytes = bytes_of(&bare_state());
+        assert_eq!(bytes.len(), 111);
+        assert_eq!(bytes, bare_state_bytes());
+    }
+
+    #[test]
+    fn r6_26_walls_are_a_counted_list_of_four_fx_each() {
+        let mut state = bare_state();
+        state.walls = vec![
+            Wall {
+                centre: point(840, 288),
+                half_width: Fx::from_int(30),
+                half_height: Fx::from_int(60),
+            },
+            Wall {
+                centre: point(1, 2),
+                half_width: Fx::from_raw(3),
+                half_height: Fx::from_raw(4),
+            },
+        ];
+        let bytes = bytes_of(&state);
+        let mut expected = bare_state_bytes();
+        let mut walls = vec![2, 0, 0, 0];
+        walls.extend([0, 0, 0x48, 0x03]); // 840 = 0x0348
+        walls.extend([0, 0, 0x20, 0x01]); // 288 = 0x0120
+        walls.extend([0, 0, 30, 0]);
+        walls.extend([0, 0, 60, 0]);
+        walls.extend([0, 0, 1, 0, 0, 0, 2, 0, 3, 0, 0, 0, 4, 0, 0, 0]);
+        // The walls replace the zero count that follows the arena size.
+        let at = 11 + 4 + 32 + 4 + 32 + 8;
+        expected.splice(at..at + 4, walls);
+        assert_eq!(bytes, expected);
+    }
+
+    #[test]
+    fn r6_26_a_player_is_slot_team_156_stats_and_13_masks() {
+        let mut state = bare_state();
+        let mut p = player(4, 5);
+        // Give every stat of every kind, and every mask, a value of its own.
+        for (kind, stats) in (0i32..).zip(p.stats.iter_mut()) {
+            let v = |n: i32| Fx::from_raw(kind * 100 + n);
+            *stats = crate::state::EffectiveStats {
+                max_hp: v(1),
+                damage: v(2),
+                attack_range: v(3),
+                min_range: v(4),
+                attacks_per_second: v(5),
+                projectile_speed_per_tick: v(6),
+                move_speed_per_tick: v(7),
+                radius: v(8),
+                armour: v(9),
+                splash_radius: v(10),
+                barrier_radius: v(11),
+                barrier_hp: v(12),
+            };
+        }
+        for (kind, mask) in (0u32..).zip(p.techs.iter_mut()) {
+            mask.0 = 0x4000_0000 | kind;
+        }
+        state.players = vec![p];
+
+        let mut players = vec![1, 0, 0, 0, 4, 5];
+        for kind in 0i32..13 {
+            for n in 1..=12 {
+                players.extend((kind * 100 + n).to_le_bytes());
+            }
+        }
+        for kind in 0u8..13 {
+            players.extend([kind, 0, 0, 0x40]);
+        }
+        assert_eq!(players.len(), 4 + 2 + 13 * 12 * 4 + 13 * 4);
+
+        let mut expected = bare_state_bytes();
+        let at = 11 + 4 + 32 + 4 + 32 + 8 + 4;
+        expected.splice(at..at + 4, players);
+        assert_eq!(bytes_of(&state), expected);
+    }
+
+    #[test]
+    fn r6_26_units_projectiles_and_fields_are_counted_lists_in_that_order() {
+        let mut state = bare_state();
+        let second = Unit {
+            id: UnitId(0x0200_0008),
+            ..sample_unit()
+        };
+        state.units = vec![sample_unit(), second];
+        state.projectiles = vec![sample_projectile()];
+        state.fields = vec![
+            DistanceField {
+                team: TeamId(0),
+                cells: vec![
+                    FieldCell {
+                        dist: 0x0A0B,
+                        label: UnitId(0x0100_0002),
+                    },
+                    FieldCell {
+                        dist: 65_535,
+                        label: UnitId::NONE,
+                    },
+                ],
+            },
+            DistanceField {
+                team: TeamId(6),
+                cells: Vec::new(),
+            },
+        ];
+
+        let mut tail = vec![2, 0, 0, 0];
+        tail.extend(sample_unit_bytes());
+        let mut second_bytes = sample_unit_bytes();
+        second_bytes[0] = 8;
+        tail.extend(second_bytes);
+        tail.extend([1, 0, 0, 0]);
+        tail.extend(sample_projectile_bytes());
+        tail.extend([2, 0, 0, 0]); // two fields
+        tail.push(0); // team 0
+        tail.extend([2, 0, 0, 0]); // its cells are a counted list too
+        tail.extend([0x0B, 0x0A, 0x02, 0x00, 0x00, 0x01]); // dist u16, label u32
+        tail.extend([0xFF, 0xFF, 0, 0, 0, 0]);
+        tail.push(6); // team 6
+        tail.extend([0, 0, 0, 0]);
+
+        let mut expected = bare_state_bytes();
+        let at = expected.len() - 12;
+        expected.splice(at.., tail);
+        assert_eq!(bytes_of(&state), expected);
+    }
+
+    #[test]
+    fn r6_26_the_state_writes_each_entity_as_its_own_writer_does() {
+        let state = {
+            let mut state = battle(
+                &[0, 1],
+                Vec::new(),
+                vec![
+                    unit(1, 0, UnitKind::Striker, point(100, 100)),
+                    unit(0x0100_0001, 1, UnitKind::Chaff, point(900, 100)),
+                ],
+            );
+            state.projectiles.push(sample_projectile());
+            crate::field::build_fields(&mut state);
+            state
+        };
+        let bytes = bytes_of(&state);
+        // 111 for the bare state, two players, two units, one projectile and
+        // two fields of 168 x 96 cells.
+        let cells = 168 * 96 * 6;
+        assert_eq!(
+            bytes.len(),
+            111 + 2 * 678 + 2 * 80 + 53 + 2 * (1 + 4 + cells)
+        );
+        let units_at = 11 + 4 + 32 + 4 + 32 + 8 + 4 + 4 + 2 * 678 + 4;
+        assert_eq!(bytes[units_at..units_at + 80], unit_bytes(&state.units[0]));
+        assert_eq!(
+            bytes[units_at + 80..units_at + 160],
+            unit_bytes(&state.units[1])
+        );
+        assert_eq!(
+            bytes[units_at + 164..units_at + 164 + 53],
+            projectile_bytes(&state.projectiles[0])
+        );
+    }
+
+    /// HR9: every field of the state changes the bytes. The writers take
+    /// each struct apart by name with no `..`, so a field added to a
+    /// structure of section 6.5 without being written does not compile; this
+    /// test checks that each field that is taken apart is also written.
+    #[test]
+    fn hr9_changing_any_field_changes_the_bytes() {
+        let unit = sample_unit();
+        let base = unit_bytes(&unit);
+        let changes: [fn(&mut Unit); 23] = [
+            |u| u.id.0 += 1,
+            |u| u.owner.0 += 1,
+            |u| u.team.0 += 1,
+            |u| u.kind = UnitKind::Shield,
+            |u| u.pack_id.0 += 1,
+            |u| u.alive = !u.alive,
+            |u| u.pos.x += Fx::from_raw(1),
+            |u| u.pos.y += Fx::from_raw(1),
+            |u| u.start_pos.x += Fx::from_raw(1),
+            |u| u.start_pos.y += Fx::from_raw(1),
+            |u| u.hp += Fx::from_raw(1),
+            |u| u.barrier_hp += Fx::from_raw(1),
+            |u| u.target.0 += 1,
+            |u| u.cooldown += Fx::from_raw(1),
+            |u| u.slow_ticks += 1,
+            |u| u.still_ticks += 1,
+            |u| u.anchor.x += Fx::from_raw(1),
+            |u| u.anchor.y += Fx::from_raw(1),
+            |u| u.expendable_stacks += 1,
+            |u| u.expendable_ticks += 1,
+            |u| u.charge_used = !u.charge_used,
+            |u| u.damage_dealt += 1 << 40,
+            |u| u.damage_soaked -= 1 << 40,
+        ];
+        let mut seen = vec![base.clone()];
+        for change in changes {
+            let mut changed = unit;
+            change(&mut changed);
+            let bytes = unit_bytes(&changed);
+            assert_eq!(bytes.len(), base.len());
+            assert!(!seen.contains(&bytes), "two changes gave the same bytes");
+            seen.push(bytes);
+        }
+        let mut more_kills = unit;
+        more_kills.kills += 1;
+        assert!(!seen.contains(&unit_bytes(&more_kills)));
+
+        let projectile = sample_projectile();
+        let base = projectile_bytes(&projectile);
+        let changes: [fn(&mut Projectile); 16] = [
+            |p| p.id.0 += 1,
+            |p| p.team.0 += 1,
+            |p| p.attacker.0 += 1,
+            |p| p.kind = ProjectileKind::Laser,
+            |p| p.pos.x += Fx::from_raw(1),
+            |p| p.pos.y += Fx::from_raw(1),
+            |p| p.step.x += Fx::from_raw(1),
+            |p| p.step.y += Fx::from_raw(1),
+            |p| p.travel_left += Fx::from_raw(1),
+            |p| p.damage += Fx::from_raw(1),
+            |p| p.splash_radius += Fx::from_raw(1),
+            |p| p.armour_pierce = !p.armour_pierce,
+            |p| p.slows = !p.slows,
+            |p| p.pierce_left += 1,
+            |p| p.tested.swap(0, 1),
+            |p| p.tested.push(UnitId(9)),
+        ];
+        let mut seen = vec![base];
+        for change in changes {
+            let mut changed = projectile.clone();
+            change(&mut changed);
+            let bytes = projectile_bytes(&changed);
+            assert!(!seen.contains(&bytes), "two changes gave the same bytes");
+            seen.push(bytes);
+        }
+
+        let state = {
+            let mut state = bare_state();
+            state.walls.push(Wall {
+                centre: point(1, 2),
+                half_width: Fx::from_int(3),
+                half_height: Fx::from_int(4),
+            });
+            state.players.push(player(0, 0));
+            state.units.push(sample_unit());
+            state.projectiles.push(sample_projectile());
+            state.fields.push(DistanceField {
+                team: TeamId(0),
+                cells: vec![FieldCell {
+                    dist: 7,
+                    label: UnitId(1),
+                }],
+            });
+            state
+        };
+        let changes: [fn(&mut BattleState); 26] = [
+            |s| s.tick += 1,
+            |s| s.rng.s[0] += 1,
+            |s| s.rng.s[3] -= 1,
+            |s| s.next_projectile_id += 1,
+            |s| s.spawn_count[0] += 1,
+            |s| s.spawn_count[7] += 1,
+            |s| s.arena_width += Fx::from_raw(1),
+            |s| s.arena_height += Fx::from_raw(1),
+            |s| s.walls[0].centre.x += Fx::from_raw(1),
+            |s| s.walls[0].centre.y += Fx::from_raw(1),
+            |s| s.walls[0].half_width += Fx::from_raw(1),
+            |s| s.walls[0].half_height += Fx::from_raw(1),
+            |s| s.walls.clear(),
+            |s| s.players[0].slot.0 += 1,
+            |s| s.players[0].team.0 += 1,
+            |s| s.players[0].stats[0].max_hp += Fx::from_raw(1),
+            |s| s.players[0].stats[12].barrier_hp += Fx::from_raw(1),
+            |s| s.players[0].techs[0].0 += 1,
+            |s| s.players[0].techs[12].0 += 1,
+            |s| s.units[0].kills += 1,
+            |s| s.units.clear(),
+            |s| s.projectiles[0].damage += Fx::from_raw(1),
+            |s| s.fields[0].team.0 += 1,
+            |s| s.fields[0].cells[0].dist += 1,
+            |s| s.fields[0].cells[0].label.0 += 1,
+            |s| s.fields[0].cells.clear(),
+        ];
+        let mut seen = vec![bytes_of(&state)];
+        for change in changes {
+            let mut changed = state.clone();
+            change(&mut changed);
+            let bytes = bytes_of(&changed);
+            assert!(!seen.contains(&bytes), "two changes gave the same bytes");
+            seen.push(bytes);
+        }
+    }
+
+    #[test]
+    fn hr9_each_of_the_twelve_stats_of_a_kind_is_written() {
+        let mut state = bare_state();
+        state.players.push(player(0, 0));
+        let base = bytes_of(&state);
+        let raw_1 = Fx::from_raw(1);
+        let changes: [fn(&mut crate::state::EffectiveStats, Fx); 12] = [
+            |s, d| s.max_hp += d,
+            |s, d| s.damage += d,
+            |s, d| s.attack_range += d,
+            |s, d| s.min_range += d,
+            |s, d| s.attacks_per_second += d,
+            |s, d| s.projectile_speed_per_tick += d,
+            |s, d| s.move_speed_per_tick += d,
+            |s, d| s.radius += d,
+            |s, d| s.armour += d,
+            |s, d| s.splash_radius += d,
+            |s, d| s.barrier_radius += d,
+            |s, d| s.barrier_hp += d,
+        ];
+        // Stat n of kind 5 is the only `Fx` that differs, at its own place.
+        let stats_at = 11 + 4 + 32 + 4 + 32 + 8 + 4 + 4 + 2;
+        for (n, change) in changes.into_iter().enumerate() {
+            let mut changed = state.clone();
+            change(&mut changed.players[0].stats[5], raw_1);
+            let bytes = bytes_of(&changed);
+            let differing: Vec<usize> = (0..base.len()).filter(|&i| bytes[i] != base[i]).collect();
+            assert_eq!(differing, [stats_at + (5 * 12 + n) * 4], "stat {n}");
+        }
+    }
 }
