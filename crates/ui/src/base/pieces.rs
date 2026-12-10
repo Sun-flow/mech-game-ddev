@@ -6,23 +6,1067 @@
 //! Owned by package 12, which writes the pieces and fills in [`TEXT`]. The
 //! swatch and the icon are painted from `render`'s team and look tables
 //! (UI8, UI9).
+//!
+//! # Using the pieces
+//!
+//! - A team is always a swatch next to the player's name in normal text
+//!   (section 12.6): [`team_swatch`] then a label, or [`player_label`] for
+//!   both.
+//! - A kind is its shape: [`kind_icon`], filled with the colour asked for
+//!   (the local player's team colour in the shop, the text colour where no
+//!   team is meant).
+//! - Every match screen starts with [`match_top_bar`]: the screen's own items
+//!   at the left, the banner line of section 10.1 at the top centre, the LP
+//!   strip at the right. It is one line high (section 10.1, "Bars").
+//! - A question that guards an action is [`confirmation_dialog`], with focus
+//!   on Cancel (section 10.10).
+//! - Chat (section 10.11) is drawn by the router over every screen where the
+//!   view has it; a screen does nothing for it.
+//! - Texts: [`fill`] puts a name or a number in place of a placeholder,
+//!   [`clock`] writes a time as M:SS, [`thousands`] a number as "2,602",
+//!   [`display_name`] a player's name or "Player 2", and [`key_label`] a
+//!   key.
+//!
+//! Where the swatches and icons come from is [`Looks`], handed to every
+//! screen in its context: `render`'s tables in the game, rows built by hand
+//! in the tests.
 
-#![expect(
-    unused_variables,
-    reason = "the bodies are placeholders until package 12 fills them"
-)]
+mod chat;
 
-use settings::KeyChord;
+#[cfg(test)]
+mod tests;
 
+pub use chat::{ChatPlayer, ChatState, chat_players, show_chat};
+
+use egui::epaint::Mesh;
+use egui::{
+    Align, Color32, Id, Layout, Painter, Pos2, Rect, Response, RichText, Sense, Stroke, StrokeKind,
+    TextStyle, Ui, UiBuilder, Vec2,
+};
+use render::look::{Rgb, Triangle};
+use render::team::{Pattern, TeamRow};
+use session::view::{Banner, MatchView, Place, View};
+use settings::{KeyChord, TeamPatterns};
+use sim::{Slot, UnitKind};
+
+use super::context::{ScreenContext, text};
+use super::focus;
+use super::scale::MATCH_BAR_HEIGHT_POINTS;
 use super::text::TextEntry;
+use super::theme::{BODY_POINTS, COLOURS, ITEM_SPACING_POINTS, OUTLINE_POINTS, colour, font};
+
+// ---------------------------------------------------------------------------
+// The base's texts.
+// ---------------------------------------------------------------------------
+
+/// The placeholder of a player's name in a text: "NAME disconnected".
+pub const NAME: &str = "NAME";
+
+/// The placeholder of a number in a text: "N LP".
+pub const NUMBER: &str = "N";
+
+/// The placeholder of a time in minutes and seconds: "Waiting for NAME
+/// (M:SS)". Section 10 writes an example time, such as "0:43", where the
+/// table writes this.
+pub const TIME: &str = "M:SS";
+
+/// Section 10.1, "Names": "Before a name is known the seat shows "Player"
+/// and the slot number plus 1."
+pub const PLAYER_FALLBACK: TextEntry = TextEntry {
+    key: "base.player_fallback",
+    english: "Player N",
+};
+
+/// The LP strip: a player's life points, "2,602 LP".
+pub const LIFE_POINTS: TextEntry = TextEntry {
+    key: "base.life_points",
+    english: "N LP",
+};
+
+/// Section 10.1, "Banner".
+pub const BANNER_WAITING_FOR_OTHERS: TextEntry = TextEntry {
+    key: "base.banner.waiting_for_others",
+    english: "Waiting for the other player",
+};
+
+/// Section 10.1, "Banner": a player late for 2 s, with the seconds of their
+/// allowance left (R7.14).
+pub const BANNER_WAITING_FOR: TextEntry = TextEntry {
+    key: "base.banner.waiting_for",
+    english: "Waiting for NAME (M:SS)",
+};
+
+/// Section 10.1, "Banner".
+pub const BANNER_DISCONNECTED: TextEntry = TextEntry {
+    key: "base.banner.disconnected",
+    english: "NAME disconnected",
+};
+
+/// Section 10.1, "Banner".
+pub const BANNER_CONNECTION_LOST: TextEntry = TextEntry {
+    key: "base.banner.connection_lost",
+    english: "Connection lost",
+};
+
+/// Section 10.10: a confirmation's second button.
+pub const CANCEL: TextEntry = TextEntry {
+    key: "base.cancel",
+    english: "Cancel",
+};
+
+/// Section 10.11: the open chat panel's heading.
+pub const CHAT_TITLE: TextEntry = TextEntry {
+    key: "base.chat.title",
+    english: "Chat",
+};
+
+/// Section 10.11: the name of the list of messages, a stop of its own.
+pub const CHAT_MESSAGES: TextEntry = TextEntry {
+    key: "base.chat.messages",
+    english: "Messages",
+};
+
+/// Section 10.11: the name of the input field, shown in it while it is
+/// empty.
+pub const CHAT_FIELD: TextEntry = TextEntry {
+    key: "base.chat.field",
+    english: "Message",
+};
+
+/// Section 10.11: "The field accepts 200 characters and shows the count
+/// from 180 on."
+pub const CHAT_COUNT: TextEntry = TextEntry {
+    key: "base.chat.count",
+    english: "N / 200",
+};
+
+/// Section 10.11: the Mute button's tooltip.
+pub const CHAT_MUTE: TextEntry = TextEntry {
+    key: "base.chat.mute",
+    english: "Mute NAME",
+};
+
+/// Section 10.11: the Mute button's tooltip while that player is muted.
+pub const CHAT_UNMUTE: TextEntry = TextEntry {
+    key: "base.chat.unmute",
+    english: "Unmute NAME",
+};
+
+/// Section 10.11: "their name is marked "muted"".
+pub const CHAT_MUTED: TextEntry = TextEntry {
+    key: "base.chat.muted",
+    english: "muted",
+};
+
+/// The names of the team entries of section 12.6, in the order of the
+/// table: `TEAM_NAMES[n - 1]` names entry n. They are text, so they live
+/// here and not in `render`'s team table (section 5.5).
+pub const TEAM_NAMES: [TextEntry; 8] = [
+    TextEntry {
+        key: "base.team.1",
+        english: "Orange",
+    },
+    TextEntry {
+        key: "base.team.2",
+        english: "Sky blue",
+    },
+    TextEntry {
+        key: "base.team.3",
+        english: "Green",
+    },
+    TextEntry {
+        key: "base.team.4",
+        english: "Yellow",
+    },
+    TextEntry {
+        key: "base.team.5",
+        english: "Blue",
+    },
+    TextEntry {
+        key: "base.team.6",
+        english: "Vermilion",
+    },
+    TextEntry {
+        key: "base.team.7",
+        english: "Purple",
+    },
+    TextEntry {
+        key: "base.team.8",
+        english: "Grey",
+    },
+];
+
+/// The words for the keys that are named by a word, for [`key_label`]:
+/// each a physical key name (section 12.10) and its text. Letters, digits,
+/// marks and function keys are written as they are printed on the key.
+pub const KEY_NAMES: [(&str, TextEntry); 15] = [
+    (
+        "Delete",
+        TextEntry {
+            key: "base.key.delete",
+            english: "Delete",
+        },
+    ),
+    (
+        "Insert",
+        TextEntry {
+            key: "base.key.insert",
+            english: "Insert",
+        },
+    ),
+    (
+        "Home",
+        TextEntry {
+            key: "base.key.home",
+            english: "Home",
+        },
+    ),
+    (
+        "End",
+        TextEntry {
+            key: "base.key.end",
+            english: "End",
+        },
+    ),
+    (
+        "PageUp",
+        TextEntry {
+            key: "base.key.page_up",
+            english: "Page Up",
+        },
+    ),
+    (
+        "PageDown",
+        TextEntry {
+            key: "base.key.page_down",
+            english: "Page Down",
+        },
+    ),
+    (
+        "Enter",
+        TextEntry {
+            key: "base.key.enter",
+            english: "Enter",
+        },
+    ),
+    (
+        "Space",
+        TextEntry {
+            key: "base.key.space",
+            english: "Space",
+        },
+    ),
+    (
+        "Escape",
+        TextEntry {
+            key: "base.key.escape",
+            english: "Escape",
+        },
+    ),
+    (
+        "Tab",
+        TextEntry {
+            key: "base.key.tab",
+            english: "Tab",
+        },
+    ),
+    (
+        "Backspace",
+        TextEntry {
+            key: "base.key.backspace",
+            english: "Backspace",
+        },
+    ),
+    (
+        "ArrowUp",
+        TextEntry {
+            key: "base.key.up",
+            english: "Up",
+        },
+    ),
+    (
+        "ArrowDown",
+        TextEntry {
+            key: "base.key.down",
+            english: "Down",
+        },
+    ),
+    (
+        "ArrowLeft",
+        TextEntry {
+            key: "base.key.left",
+            english: "Left",
+        },
+    ),
+    (
+        "ArrowRight",
+        TextEntry {
+            key: "base.key.right",
+            english: "Right",
+        },
+    ),
+];
+
+/// "Ctrl", in front of a key held with Ctrl.
+pub const KEY_CTRL: TextEntry = TextEntry {
+    key: "base.key.ctrl",
+    english: "Ctrl",
+};
+
+/// "Alt", in front of a key held with Alt.
+pub const KEY_ALT: TextEntry = TextEntry {
+    key: "base.key.alt",
+    english: "Alt",
+};
+
+/// A key of the number pad: "Numpad 5", "Numpad +".
+pub const KEY_NUMPAD: TextEntry = TextEntry {
+    key: "base.key.numpad",
+    english: "Numpad N",
+};
+
+/// The base's part of the text table: the texts several screens share.
+pub const TEXT: &[TextEntry] = &[
+    PLAYER_FALLBACK,
+    LIFE_POINTS,
+    BANNER_WAITING_FOR_OTHERS,
+    BANNER_WAITING_FOR,
+    BANNER_DISCONNECTED,
+    BANNER_CONNECTION_LOST,
+    CANCEL,
+    CHAT_TITLE,
+    CHAT_MESSAGES,
+    CHAT_FIELD,
+    CHAT_COUNT,
+    CHAT_MUTE,
+    CHAT_UNMUTE,
+    CHAT_MUTED,
+    TEAM_NAMES[0],
+    TEAM_NAMES[1],
+    TEAM_NAMES[2],
+    TEAM_NAMES[3],
+    TEAM_NAMES[4],
+    TEAM_NAMES[5],
+    TEAM_NAMES[6],
+    TEAM_NAMES[7],
+    KEY_NAMES[0].1,
+    KEY_NAMES[1].1,
+    KEY_NAMES[2].1,
+    KEY_NAMES[3].1,
+    KEY_NAMES[4].1,
+    KEY_NAMES[5].1,
+    KEY_NAMES[6].1,
+    KEY_NAMES[7].1,
+    KEY_NAMES[8].1,
+    KEY_NAMES[9].1,
+    KEY_NAMES[10].1,
+    KEY_NAMES[11].1,
+    KEY_NAMES[12].1,
+    KEY_NAMES[13].1,
+    KEY_NAMES[14].1,
+    KEY_CTRL,
+    KEY_ALT,
+    KEY_NUMPAD,
+];
+
+// ---------------------------------------------------------------------------
+// Words and numbers.
+// ---------------------------------------------------------------------------
+
+/// A text of the table with its placeholders filled in: each
+/// `(placeholder, value)` replaces the placeholder wherever it stands as a
+/// word of its own, so "N" fills "N LP" but not the N of "Numpad".
+/// `fill(&BANNER_DISCONNECTED, &[(NAME, "Halcyon")])` is "Halcyon
+/// disconnected". A value is put in as it is, and never searched for
+/// placeholders itself.
+pub fn fill(entry: &TextEntry, values: &[(&str, &str)]) -> String {
+    let mut out = String::new();
+    let mut rest = text(entry);
+    while let Some((at, placeholder, value)) = next_placeholder(rest, values) {
+        out.push_str(&rest[..at]);
+        out.push_str(value);
+        rest = &rest[at + placeholder.len()..];
+    }
+    out.push_str(rest);
+    out
+}
+
+/// The first placeholder of `values` that stands as a word of its own in
+/// `text`: where, which and its value. Of two at the same place the longer
+/// wins.
+fn next_placeholder<'v>(
+    text: &str,
+    values: &[(&'v str, &'v str)],
+) -> Option<(usize, &'v str, &'v str)> {
+    let is_word = |c: char| c.is_alphanumeric();
+    values
+        .iter()
+        .filter(|(placeholder, _)| !placeholder.is_empty())
+        .filter_map(|&(placeholder, value)| {
+            text.match_indices(placeholder)
+                .find(|(at, _)| {
+                    let before = text[..*at].chars().next_back();
+                    let after = text[at + placeholder.len()..].chars().next();
+                    !before.is_some_and(is_word) && !after.is_some_and(is_word)
+                })
+                .map(|(at, _)| (at, placeholder, value))
+        })
+        .min_by_key(|(at, placeholder, _)| (*at, usize::MAX - placeholder.len()))
+}
+
+/// A whole number with a comma between each group of three digits, as the
+/// mockups write life points and gold: 2602 is "2,602", -1250 is "-1,250".
+pub fn thousands(value: i64) -> String {
+    let digits = value.unsigned_abs().to_string();
+    let mut out = String::new();
+    for (index, digit) in digits.chars().enumerate() {
+        if index > 0 && (digits.len() - index) % 3 == 0 {
+            out.push(',');
+        }
+        out.push(digit);
+    }
+    if value < 0 {
+        out.insert(0, '-');
+    }
+    out
+}
+
+/// A time as minutes and seconds, "0:43", from milliseconds. A part second
+/// counts as a whole one, so the time shows 0:00 only when nothing is left.
+pub fn clock(ms: u64) -> String {
+    let seconds = ms.div_ceil(1000);
+    format!("{}:{:02}", seconds / 60, seconds % 60)
+}
+
+/// A player's name as it is shown (section 10.1, "Names"): as received,
+/// with control characters removed and at most 24 characters; an empty one
+/// is "Player" and the slot number plus 1.
+pub fn display_name(name: &str, slot: Slot) -> String {
+    let cleaned: String = name
+        .chars()
+        .filter(|c| !c.is_control())
+        .take(MAX_NAME_CHARS)
+        .collect();
+    if cleaned.trim().is_empty() {
+        fill(
+            &PLAYER_FALLBACK,
+            &[(NUMBER, &(u32::from(slot.0) + 1).to_string())],
+        )
+    } else {
+        cleaned
+    }
+}
+
+/// R7.3: a display name is never longer than 24 characters.
+const MAX_NAME_CHARS: usize = 24;
 
 /// The label of a key chord as a player reads it, for the Build screen's hint
 /// line and tooltips (section 10.5) and the Controls page (section 10.9):
 /// "R" for `KeyR`, "Ctrl+Z" for `Ctrl+KeyZ`. One function, so every screen
 /// names a key the same way.
 pub fn key_label(chord: &KeyChord) -> String {
-    todo!()
+    let mut label = String::new();
+    if chord.ctrl {
+        label.push_str(text(&KEY_CTRL));
+        label.push('+');
+    }
+    if chord.alt {
+        label.push_str(text(&KEY_ALT));
+        label.push('+');
+    }
+    label.push_str(&key_name(&chord.key));
+    label
 }
 
-/// The base's part of the text table: the texts several screens share.
-pub const TEXT: &[TextEntry] = &[];
+/// The label of one physical key name.
+fn key_name(key: &str) -> String {
+    if let Some((_, entry)) = KEY_NAMES.iter().find(|(name, _)| *name == key) {
+        return text(entry).to_string();
+    }
+    if let Some(letter) = key.strip_prefix("Key").filter(|rest| rest.len() == 1) {
+        return letter.to_string();
+    }
+    if let Some(digit) = key.strip_prefix("Digit").filter(|rest| rest.len() == 1) {
+        return digit.to_string();
+    }
+    if let Some(symbol) = mark(key) {
+        return symbol.to_string();
+    }
+    if let Some(rest) = key.strip_prefix("Numpad") {
+        let on_pad = match rest {
+            "Add" => "+".to_string(),
+            "Subtract" => "-".to_string(),
+            "Multiply" => "*".to_string(),
+            "Divide" => "/".to_string(),
+            "Decimal" => ".".to_string(),
+            "Enter" => key_name("Enter"),
+            other => other.to_string(),
+        };
+        return fill(&KEY_NUMPAD, &[(NUMBER, &on_pad)]);
+    }
+    key.to_string()
+}
+
+/// The mark printed on a punctuation key, by its physical name.
+fn mark(key: &str) -> Option<&'static str> {
+    Some(match key {
+        "Equal" => "=",
+        "Minus" => "-",
+        "Period" => ".",
+        "Comma" => ",",
+        "BracketLeft" => "[",
+        "BracketRight" => "]",
+        "Semicolon" => ";",
+        "Quote" => "'",
+        "Backquote" => "`",
+        "Backslash" | "IntlBackslash" => "\\",
+        "Slash" => "/",
+        _ => return None,
+    })
+}
+
+// ---------------------------------------------------------------------------
+// Swatches and icons.
+// ---------------------------------------------------------------------------
+
+/// Where the swatches and the kind icons come from. The interface paints a
+/// team and a kind from the same rows the world is drawn from (UI8, UI9):
+/// [`Looks::RENDER`] in the game. A test builds its own, so a screen can be
+/// tested on rows made by hand.
+#[derive(Clone, Copy, Debug)]
+pub struct Looks {
+    /// The row of a team entry 1 to 8; `None` for any other number.
+    pub team: fn(u8) -> Option<&'static TeamRow>,
+    /// The ink of a pattern, in the square from (-1, -1) to (1, 1), in the
+    /// frame of a unit facing +x.
+    pub pattern: fn(Pattern, TeamPatterns) -> Vec<Triangle>,
+    /// The shape of a kind inside the circle of radius 1, facing +x.
+    pub kind: fn(UnitKind) -> Vec<Triangle>,
+}
+
+impl Looks {
+    /// `render`'s team and look tables.
+    pub const RENDER: Looks = Looks {
+        team: render::team::team,
+        pattern: render::team::pattern_mesh,
+        kind: render::look::kind_mesh,
+    };
+}
+
+impl Default for Looks {
+    /// `render`'s tables, [`Looks::RENDER`].
+    fn default() -> Looks {
+        Looks::RENDER
+    }
+}
+
+/// The size of a swatch beside body text, in points: one body line.
+pub const SWATCH_POINTS: f32 = BODY_POINTS;
+
+/// A point of a unit's own frame (facing +x, y down) turned so the unit
+/// faces up the screen, scaled by `half` about `centre`: +x becomes up and
+/// -y, the unit's left, becomes the screen's left (section 12.6: "In a
+/// swatch the same patterns are drawn in that position").
+fn facing_up(point: [f32; 2], centre: Pos2, half: f32) -> Pos2 {
+    let [x, y] = point;
+    centre + egui::vec2(y, -x) * half
+}
+
+/// Triangles in a unit's frame as a mesh of one colour, turned to face up
+/// and scaled into `rect`.
+fn mesh_in(triangles: &[Triangle], rect: Rect, fill: Color32) -> Mesh {
+    let mut mesh = Mesh::default();
+    let half = rect.width().min(rect.height()) / 2.0;
+    for triangle in triangles {
+        let first = u32::try_from(mesh.vertices.len()).unwrap_or(u32::MAX);
+        for corner in triangle {
+            mesh.colored_vertex(facing_up(*corner, rect.center(), half), fill);
+        }
+        mesh.add_triangle(first, first + 1, first + 2);
+    }
+    mesh
+}
+
+/// Paints a team swatch into `rect` (section 12.6): the team's colour,
+/// its pattern in the ink colour turned as on a unit facing up, clipped to
+/// the swatch, and a one-pixel outline in the text colour.
+pub fn paint_swatch(painter: &Painter, rect: Rect, team: &TeamRow, ink: &[Triangle]) {
+    let painter = painter.with_clip_rect(painter.clip_rect().intersect(rect));
+    painter.rect_filled(rect, 0, colour(team.colour));
+    painter.add(mesh_in(ink, rect, colour(INK)));
+    painter.rect_stroke(
+        rect,
+        0,
+        Stroke::new(OUTLINE_POINTS, colour(COLOURS.text)),
+        StrokeKind::Inside,
+    );
+}
+
+/// The ink colour of section 12.6, `#14171C`.
+const INK: Rgb = Rgb::hex(0x14171C);
+
+/// Paints an empty seat's swatch: the outline alone.
+fn paint_empty_swatch(painter: &Painter, rect: Rect) {
+    painter.rect_stroke(
+        rect,
+        0,
+        Stroke::new(OUTLINE_POINTS, colour(COLOURS.muted_text)),
+        StrokeKind::Inside,
+    );
+}
+
+/// Adds the swatch of team entry `entry` (1 to 8; any other number is an
+/// empty seat's outline), one body line high, with the weight of the Team
+/// patterns setting. It takes no input.
+pub fn team_swatch(ui: &mut Ui, looks: &Looks, entry: u8, weight: TeamPatterns) -> Response {
+    let (rect, response) = ui.allocate_exact_size(Vec2::splat(SWATCH_POINTS), Sense::hover());
+    if ui.is_rect_visible(rect) {
+        match (looks.team)(entry) {
+            Some(team) => paint_swatch(
+                ui.painter(),
+                rect,
+                team,
+                &(looks.pattern)(team.pattern, weight),
+            ),
+            None => paint_empty_swatch(ui.painter(), rect),
+        }
+    }
+    response
+}
+
+/// Adds a team swatch and the player's name beside it in normal text: how a
+/// team is shown in the interface (section 12.6; W4: never by colour
+/// alone).
+pub fn player_label(
+    ui: &mut Ui,
+    looks: &Looks,
+    entry: u8,
+    weight: TeamPatterns,
+    name: &str,
+) -> Response {
+    ui.horizontal(|ui| {
+        team_swatch(ui, looks, entry, weight);
+        ui.label(name);
+    })
+    .response
+}
+
+/// Paints a kind's shape into `rect`, filled with `fill`, turned to face up
+/// the screen and as large as the rectangle allows (section 12.9: every
+/// shape is drawn inside the circle of its radius).
+pub fn paint_kind_icon(painter: &Painter, rect: Rect, shape: &[Triangle], fill: Color32) {
+    painter.add(mesh_in(shape, rect, fill));
+}
+
+/// Adds the icon of a kind, one body line high, filled with `fill`. It
+/// takes no input.
+pub fn kind_icon(ui: &mut Ui, looks: &Looks, kind: UnitKind, fill: Color32) -> Response {
+    let (rect, response) = ui.allocate_exact_size(Vec2::splat(BODY_POINTS), Sense::hover());
+    if ui.is_rect_visible(rect) {
+        paint_kind_icon(ui.painter(), rect, &(looks.kind)(kind), fill);
+    }
+    response
+}
+
+// ---------------------------------------------------------------------------
+// The top bar of a match screen: the banner line and the LP strip.
+// ---------------------------------------------------------------------------
+
+/// Section 10.1, "Banner": the words of a banner, with the names of the
+/// players it names from `name_of`.
+pub fn banner_text(banner: &Banner, name_of: impl Fn(Slot) -> String) -> String {
+    match *banner {
+        Banner::WaitingForOthers => text(&BANNER_WAITING_FOR_OTHERS).to_string(),
+        Banner::WaitingFor {
+            slot,
+            allowance_left_ms,
+        } => fill(
+            &BANNER_WAITING_FOR,
+            &[
+                (NAME, &name_of(slot)),
+                (TIME, &clock(u64::from(allowance_left_ms))),
+            ],
+        ),
+        Banner::Disconnected { slot } => fill(&BANNER_DISCONNECTED, &[(NAME, &name_of(slot))]),
+        Banner::ConnectionLost => text(&BANNER_CONNECTION_LOST).to_string(),
+    }
+}
+
+/// Whether a banner is an alert: a player gone or the connection lost.
+/// R11.4: "Alerts carry an icon and words", so these are drawn in the
+/// warning colour with a warning sign.
+pub fn banner_is_alert(banner: &Banner) -> bool {
+    matches!(banner, Banner::Disconnected { .. } | Banner::ConnectionLost)
+}
+
+/// The name of the player in `slot` of a match, as it is shown.
+pub fn match_name(view: &MatchView<'_>, slot: Slot) -> String {
+    let name = view
+        .players
+        .iter()
+        .find(|player| player.slot == slot)
+        .map_or("", |player| player.name);
+    display_name(name, slot)
+}
+
+/// The players of a match in the order the heads-up display shows them:
+/// the local player first, then the others in slot order (section 5.4,
+/// "The local player").
+pub fn hud_order<'v>(view: &'v MatchView<'v>) -> Vec<&'v session::view::PlayerView<'v>> {
+    let mut players: Vec<_> = view.players.iter().collect();
+    players.sort_by_key(|player| (player.slot != view.local_slot, player.slot));
+    players
+}
+
+/// Adds the LP strip: for each player, local first, the swatch, the name
+/// and the life points ("Kestrel 2,602 LP"), laid out in the direction of
+/// `ui`'s layout.
+pub fn lp_strip(
+    ui: &mut Ui,
+    looks: &Looks,
+    view: &MatchView<'_>,
+    weight: TeamPatterns,
+) -> Response {
+    let players = hud_order(view);
+    let right_to_left = !ui.layout().prefer_right_to_left();
+    let order: Vec<_> = if right_to_left {
+        players
+    } else {
+        players.into_iter().rev().collect()
+    };
+    ui.scope(|ui| {
+        for player in order {
+            let lp = view
+                .state
+                .players
+                .iter()
+                .find(|state| state.slot == player.slot)
+                .map_or(0, |state| state.lp);
+            let lp_text = fill(&LIFE_POINTS, &[(NUMBER, &thousands(i64::from(lp)))]);
+            let name = display_name(player.name, player.slot);
+            ui.scope(|ui| {
+                ui.spacing_mut().item_spacing.x = ITEM_SPACING_POINTS;
+                if ui.layout().prefer_right_to_left() {
+                    ui.label(lp_text);
+                    ui.label(name);
+                    team_swatch(ui, looks, player.colour, weight);
+                } else {
+                    team_swatch(ui, looks, player.colour, weight);
+                    ui.label(name);
+                    ui.label(lp_text);
+                }
+            });
+            ui.add_space(ITEM_SPACING_POINTS * 3.0);
+        }
+    })
+    .response
+}
+
+/// Paints the warning sign that goes with an alert: a triangle with an
+/// exclamation mark, in the warning colour, one body line high.
+fn warning_sign(ui: &mut Ui) {
+    let (rect, _) = ui.allocate_exact_size(Vec2::splat(BODY_POINTS), Sense::hover());
+    let warning = colour(COLOURS.warning);
+    let stroke = Stroke::new(1.5, warning);
+    let top = egui::pos2(rect.center().x, rect.top() + 1.0);
+    let left = egui::pos2(rect.left() + 1.0, rect.bottom() - 1.0);
+    let right = egui::pos2(rect.right() - 1.0, rect.bottom() - 1.0);
+    let painter = ui.painter();
+    painter.add(egui::Shape::closed_line(vec![top, right, left], stroke));
+    let x = rect.center().x;
+    painter.line_segment(
+        [
+            egui::pos2(x, rect.top() + 5.0),
+            egui::pos2(x, rect.bottom() - 6.0),
+        ],
+        stroke,
+    );
+    painter.circle_filled(egui::pos2(x, rect.bottom() - 3.5), 1.0, warning);
+}
+
+/// The top bar of a match screen (section 10.1, "Bars" and "Banner"), one
+/// line high: `left` adds the screen's own items from the left edge (the
+/// round, the timer, gold ...); the banner line, when the view has one, is
+/// at the top centre, and the LP strip at the right. Where the bar is too
+/// narrow the banner moves left of the LP strip and the left items are cut
+/// off before either, so nothing overlaps.
+pub fn match_top_bar(context: &mut ScreenContext<'_, '_>, left: impl FnOnce(&mut Ui)) -> Response {
+    let view = context.input.view;
+    let looks = context.looks;
+    let weight = context.input.settings.interface.team_patterns;
+    let frame = egui::Frame::new()
+        .fill(colour(COLOURS.panel))
+        .inner_margin(egui::Margin::symmetric(16, 0));
+    egui::Panel::top("match_top_bar")
+        .exact_size(MATCH_BAR_HEIGHT_POINTS)
+        .resizable(false)
+        .show_separator_line(false)
+        .frame(frame)
+        .show(context.ui, |ui| {
+            let bar = ui.max_rect();
+            let mut free_right = bar.right();
+            if let Place::Match(in_match) = &view.place {
+                let strip = ui
+                    .scope_builder(
+                        UiBuilder::new()
+                            .max_rect(bar)
+                            .layout(Layout::right_to_left(Align::Center)),
+                        |ui| lp_strip(ui, &looks, in_match, weight),
+                    )
+                    .response;
+                free_right = strip.rect.left() - ITEM_SPACING_POINTS;
+            }
+            let banner = match (&view.place, &view.online.banner) {
+                (Place::Match(in_match), Some(banner)) => Some((
+                    banner_text(banner, |slot| match_name(in_match, slot)),
+                    banner_is_alert(banner),
+                )),
+                _ => None,
+            };
+            if let Some((words, alert)) = banner {
+                let galley = ui.painter().layout_no_wrap(
+                    words.clone(),
+                    font(&TextStyle::Body),
+                    colour(COLOURS.text),
+                );
+                let sign = if alert {
+                    BODY_POINTS + ITEM_SPACING_POINTS
+                } else {
+                    0.0
+                };
+                let width = galley.size().x + sign;
+                let centred_left = bar.center().x - width / 2.0;
+                let banner_left = centred_left.min(free_right - width).max(bar.left());
+                let banner_rect = Rect::from_min_max(
+                    egui::pos2(banner_left, bar.top()),
+                    egui::pos2(free_right.max(banner_left), bar.bottom()),
+                );
+                ui.scope_builder(
+                    UiBuilder::new()
+                        .max_rect(banner_rect)
+                        .layout(Layout::left_to_right(Align::Center)),
+                    |ui| {
+                        ui.set_clip_rect(banner_rect);
+                        let colour_of_words = if alert {
+                            warning_sign(ui);
+                            colour(COLOURS.warning)
+                        } else {
+                            colour(COLOURS.text)
+                        };
+                        ui.label(RichText::new(words).color(colour_of_words));
+                    },
+                );
+                free_right = banner_left - ITEM_SPACING_POINTS;
+            }
+            let left_rect = Rect::from_min_max(
+                bar.min,
+                egui::pos2(free_right.max(bar.left()), bar.bottom()),
+            );
+            ui.scope_builder(
+                UiBuilder::new()
+                    .max_rect(left_rect)
+                    .layout(Layout::left_to_right(Align::Center)),
+                |ui| {
+                    ui.set_clip_rect(left_rect);
+                    left(ui);
+                },
+            );
+        })
+        .response
+}
+
+// ---------------------------------------------------------------------------
+// The confirmation dialog.
+// ---------------------------------------------------------------------------
+
+/// What the player answered a confirmation.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum Answer {
+    /// Not yet: show the dialog again next frame.
+    Waiting,
+    /// The action's button.
+    Confirmed,
+    /// Cancel, or Escape.
+    Cancelled,
+}
+
+/// What a dialog remembers between frames: what had focus when it opened,
+/// and the last frame it was shown in.
+#[derive(Clone, Copy, Debug)]
+struct DialogMemory {
+    opener: Option<Id>,
+    last_frame: u64,
+}
+
+/// Whether the dialog or panel `id` is opening this frame (it was not shown
+/// in the frame before), remembering what had focus when it did, and the
+/// opener it remembers.
+pub(crate) fn opening(ctx: &egui::Context, id: Id) -> (bool, Option<Id>) {
+    let frame = ctx.cumulative_frame_nr();
+    let memory = ctx.data(|data| data.get_temp::<DialogMemory>(id));
+    let continuing = memory.is_some_and(|memory| memory.last_frame + 1 >= frame);
+    let opener = match memory {
+        Some(memory) if continuing => memory.opener,
+        _ => focus::focused(ctx),
+    };
+    ctx.data_mut(|data| {
+        data.insert_temp(
+            id,
+            DialogMemory {
+                opener,
+                last_frame: frame,
+            },
+        );
+    });
+    (!continuing, opener)
+}
+
+/// Forgets a dialog or panel that has closed and gives focus back to what
+/// opened it (R11.6).
+pub(crate) fn closed(ctx: &egui::Context, id: Id, opener: Option<Id>) {
+    ctx.data_mut(|data| data.remove::<DialogMemory>(id));
+    focus::restore(ctx, opener);
+}
+
+/// A confirmation over the screen (section 10.10, "Confirming"): the
+/// question, the action's button and Cancel, with focus on Cancel when it
+/// opens. Tab stays inside it, the screen behind is dimmed and takes no
+/// input, and Escape cancels (W6). A screen calls it every frame while its
+/// confirmation is open, with an `id_salt` of its own, and stops when the
+/// answer is not [`Answer::Waiting`]; focus then goes back to what opened
+/// it. It sets the frame's `menu_open`, so no action reaches the game.
+pub fn confirmation_dialog(
+    context: &mut ScreenContext<'_, '_>,
+    id_salt: impl std::hash::Hash + std::fmt::Debug,
+    question: &str,
+    action: &str,
+) -> Answer {
+    let ctx = context.egui.clone();
+    let id = Id::unique(("confirmation_dialog", id_salt));
+    let (opens, opener) = opening(&ctx, id);
+    context.out.menu_open = true;
+    let escape = focus::take_escape(&ctx);
+    let modal = egui::Modal::new(id).show(&ctx, |ui| {
+        ui.set_max_width(480.0);
+        ui.label(question);
+        ui.add_space(ITEM_SPACING_POINTS);
+        ui.horizontal(|ui| {
+            let confirm = ui.button(action);
+            let cancel = ui.button(text(&CANCEL));
+            if opens {
+                cancel.request_focus();
+            }
+            (confirm.clicked(), cancel.clicked())
+        })
+        .inner
+    });
+    let (confirmed, cancelled) = modal.inner;
+    let answer = if confirmed {
+        Answer::Confirmed
+    } else if cancelled || escape {
+        Answer::Cancelled
+    } else {
+        Answer::Waiting
+    };
+    if answer != Answer::Waiting {
+        closed(&ctx, id, opener);
+    }
+    answer
+}
+
+/// The size of an icon button, such as Mute, in points: square, as high as
+/// a control.
+pub const ICON_BUTTON_POINTS: f32 = super::theme::CONTROL_HEIGHT_POINTS;
+
+/// Section 10.11: the Mute button, an icon button showing a speaker. While
+/// `muted` it is drawn pressed in (sunk to the background colour), its
+/// speaker in the warning colour and slashed, so the state does not rest on
+/// colour (W4); otherwise raised, with the speaker's sound waves in the
+/// text colour. `tooltip` names it ("Mute NAME" or "Unmute NAME") on hover
+/// and on keyboard focus.
+pub fn mute_button(ui: &mut Ui, sense: Sense, muted: bool, tooltip: &str) -> Response {
+    let (rect, response) = ui.allocate_exact_size(Vec2::splat(ICON_BUTTON_POINTS), sense);
+    response.widget_info(|| {
+        egui::WidgetInfo::selected(egui::accesskit::Role::Button, true, muted, tooltip)
+    });
+    if ui.is_rect_visible(rect) {
+        let painter = ui.painter();
+        let (fill, outline) = if muted {
+            (colour(COLOURS.background), colour(COLOURS.muted_text))
+        } else {
+            (
+                colour(COLOURS.raised),
+                colour(super::theme::CONTROL_OUTLINE),
+            )
+        };
+        let corners = super::theme::CORNER_RADIUS_POINTS;
+        painter.rect_filled(rect, corners, fill);
+        painter.rect_stroke(
+            rect,
+            corners,
+            Stroke::new(OUTLINE_POINTS, outline),
+            StrokeKind::Inside,
+        );
+        paint_speaker(painter, rect, muted);
+    }
+    focus::tooltip(response, tooltip)
+}
+
+/// The speaker of the Mute button: a box and a cone; with sound waves when
+/// not muted, slashed and in the warning colour when muted.
+fn paint_speaker(painter: &Painter, rect: Rect, muted: bool) {
+    let c = rect.center();
+    let s = rect.height() / 32.0;
+    let ink = if muted {
+        colour(COLOURS.warning)
+    } else {
+        colour(COLOURS.text)
+    };
+    let body = vec![
+        c + egui::vec2(-9.0, -4.0) * s,
+        c + egui::vec2(-5.0, -4.0) * s,
+        c + egui::vec2(1.0, -9.0) * s,
+        c + egui::vec2(1.0, 9.0) * s,
+        c + egui::vec2(-5.0, 4.0) * s,
+        c + egui::vec2(-9.0, 4.0) * s,
+    ];
+    painter.add(egui::Shape::convex_polygon(body, ink, Stroke::NONE));
+    let stroke = Stroke::new(1.5 * s, ink);
+    if muted {
+        painter.line_segment(
+            [
+                c + egui::vec2(-10.0, 10.0) * s,
+                c + egui::vec2(10.0, -10.0) * s,
+            ],
+            Stroke::new(2.0 * s, ink),
+        );
+    } else {
+        for radius in [5.0, 9.0] {
+            let points: Vec<Pos2> = (-3..=3)
+                .map(|step| {
+                    let angle = step as f32 * 0.25;
+                    c + egui::vec2(2.0 + radius * angle.cos(), radius * angle.sin()) * s
+                })
+                .collect();
+            painter.add(egui::Shape::line(points, stroke));
+        }
+    }
+}
+
+/// The name of the player in `slot` in a lobby or a match, as shown; in a
+/// view with no players, "Player" and the slot number plus 1.
+pub fn name_in_view(view: &View<'_>, slot: Slot) -> String {
+    match &view.place {
+        Place::Match(in_match) => match_name(in_match, slot),
+        Place::Lobby(lobby) => {
+            let name = lobby
+                .lobby
+                .seats
+                .iter()
+                .find(|seat| seat.slot == slot.0)
+                .map_or("", |seat| seat.name.as_str());
+            display_name(name, slot)
+        }
+        Place::Menu => display_name("", slot),
+    }
+}

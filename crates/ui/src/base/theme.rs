@@ -6,7 +6,14 @@
 //! [`COLOURS`], belongs to the interface: its values are those of section
 //! 12.12, a test compares them, and a colour changes only together with
 //! that section.
+//!
+//! The router sets the theme on the interface library's context with
+//! [`apply`] whenever the context does not hold it yet, so a screen draws
+//! with these colours and sizes without asking. A screen that paints by
+//! hand takes its colours from [`COLOURS`] through [`colour`] and its sizes
+//! from the constants here.
 
+use egui::{Color32, CornerRadius, FontFamily, FontId, Margin, Shadow, Stroke, TextStyle};
 use render::look::Rgb;
 
 /// The theme's colours: the table of section 12.12. Every pair used for
@@ -76,3 +83,183 @@ pub const COLOURS: Colours = Colours {
     text_on_accent: Rgb::hex(0x14171C),
     tier_stripes: [MUTED_TEXT, ACCENT, Rgb::hex(0xE8B84A)],
 };
+
+/// Section 10.13: body text, in points.
+pub const BODY_POINTS: f32 = 16.0;
+
+/// Section 10.13: small text, in points.
+pub const SMALL_POINTS: f32 = 13.0;
+
+/// Section 10.13: headings, in points.
+pub const HEADING_POINTS: f32 = 22.0;
+
+/// The outline of a control on a panel: `#6B7686`. It is not in section
+/// 12.12; the approved mockups add it ("a control outline colour, the wall
+/// colour; 3.4 : 1 on a panel"), and a test checks it against the 3 : 1 a
+/// control's boundary needs on the background and on a panel.
+pub const CONTROL_OUTLINE: Rgb = Rgb::hex(0x6B7686);
+
+/// A divider line between parts of a panel: `#3A424E`. Decoration only, as
+/// the mockups use it: nothing is told apart by it, so it has no contrast
+/// rule.
+pub const DIVIDER: Rgb = Rgb::hex(0x3A424E);
+
+/// The space between two neighbouring controls or lines, in points.
+pub const ITEM_SPACING_POINTS: f32 = 8.0;
+
+/// The space between a button's edge and its label, across and down, in
+/// points.
+pub const BUTTON_PADDING_POINTS: [f32; 2] = [12.0, 6.0];
+
+/// The inner margin of a panel or a dialog, in points.
+pub const PANEL_MARGIN_POINTS: f32 = 16.0;
+
+/// The height of a control (a button, a text field, a row of a list), in
+/// points. With body text it leaves room inside a bar of
+/// [`crate::base::scale::MATCH_BAR_HEIGHT_POINTS`].
+pub const CONTROL_HEIGHT_POINTS: f32 = 32.0;
+
+/// The rounding of a control's corners, in points.
+pub const CORNER_RADIUS_POINTS: u8 = 4;
+
+/// The rounding of a panel's or a dialog's corners, in points.
+pub const PANEL_CORNER_RADIUS_POINTS: u8 = 6;
+
+/// The width of a control's outline, in points.
+pub const OUTLINE_POINTS: f32 = 1.0;
+
+/// A colour of the theme as the interface library takes it.
+pub const fn colour(rgb: Rgb) -> Color32 {
+    Color32::from_rgb(rgb.r, rgb.g, rgb.b)
+}
+
+/// The font of a text style of section 10.13: one of the interface
+/// library's built-in fonts at the size of that style.
+pub fn font(style: &TextStyle) -> FontId {
+    match style {
+        TextStyle::Small => FontId::new(SMALL_POINTS, FontFamily::Proportional),
+        TextStyle::Heading => FontId::new(HEADING_POINTS, FontFamily::Proportional),
+        TextStyle::Monospace => FontId::new(BODY_POINTS, FontFamily::Monospace),
+        TextStyle::Body | TextStyle::Button | TextStyle::Name(_) => {
+            FontId::new(BODY_POINTS, FontFamily::Proportional)
+        }
+    }
+}
+
+/// The whole style of the interface: the colours of [`COLOURS`] on the
+/// library's widgets, the type sizes of section 10.13 and the spacing
+/// above. Built from the library's dark style, so whatever is not set here
+/// keeps the library's dark value.
+pub fn style() -> egui::Style {
+    let mut style = egui::Style {
+        visuals: egui::Visuals::dark(),
+        ..egui::Style::default()
+    };
+    style.text_styles = [
+        TextStyle::Small,
+        TextStyle::Body,
+        TextStyle::Monospace,
+        TextStyle::Button,
+        TextStyle::Heading,
+    ]
+    .into_iter()
+    .map(|text_style| {
+        let font = font(&text_style);
+        (text_style, font)
+    })
+    .collect();
+    set_spacing(&mut style.spacing);
+    set_visuals(&mut style.visuals);
+    // Section 11: a label is text, not a control. It takes no click, so it
+    // is never mistaken for a stop or a target.
+    style.interaction.selectable_labels = false;
+    style
+}
+
+/// Puts the theme on the interface library's context, for both of its
+/// light and dark styles, and chooses the dark one, so the system's theme
+/// changes nothing. The router calls it when the context does not hold the
+/// theme yet ([`is_applied`]); `game` may call it once at start.
+pub fn apply(ctx: &egui::Context) {
+    let style = std::sync::Arc::new(style());
+    ctx.set_style_of(egui::Theme::Dark, std::sync::Arc::clone(&style));
+    ctx.set_style_of(egui::Theme::Light, style);
+    ctx.set_theme(egui::ThemePreference::Dark);
+}
+
+/// Whether the context already holds the theme of [`apply`].
+pub fn is_applied(ctx: &egui::Context) -> bool {
+    let style = ctx.global_style();
+    style.visuals.panel_fill == colour(COLOURS.panel)
+        && style.text_styles.get(&TextStyle::Body) == Some(&font(&TextStyle::Body))
+}
+
+fn set_spacing(spacing: &mut egui::style::Spacing) {
+    let [padding_x, padding_y] = BUTTON_PADDING_POINTS;
+    spacing.item_spacing = egui::vec2(ITEM_SPACING_POINTS, ITEM_SPACING_POINTS);
+    spacing.button_padding = egui::vec2(padding_x, padding_y);
+    spacing.interact_size.y = CONTROL_HEIGHT_POINTS;
+    spacing.window_margin = margin(PANEL_MARGIN_POINTS);
+    spacing.menu_margin = margin(ITEM_SPACING_POINTS);
+}
+
+/// A margin of whole points on every side.
+fn margin(points: f32) -> Margin {
+    // The margins of this file are small whole numbers, well inside an `i8`.
+    Margin::same(points as i8)
+}
+
+fn set_visuals(visuals: &mut egui::Visuals) {
+    let text = colour(COLOURS.text);
+    let outline = Stroke::new(OUTLINE_POINTS, colour(CONTROL_OUTLINE));
+    let raised = colour(COLOURS.raised);
+    let control_corners = CornerRadius::same(CORNER_RADIUS_POINTS);
+
+    visuals.dark_mode = true;
+    visuals.override_text_color = None;
+    visuals.weak_text_color = Some(colour(COLOURS.muted_text));
+    visuals.hyperlink_color = colour(COLOURS.accent);
+    visuals.warn_fg_color = colour(COLOURS.warning);
+    visuals.error_fg_color = colour(COLOURS.warning);
+    visuals.panel_fill = colour(COLOURS.panel);
+    visuals.window_fill = colour(COLOURS.panel);
+    visuals.window_stroke = outline;
+    visuals.window_corner_radius = CornerRadius::same(PANEL_CORNER_RADIUS_POINTS);
+    visuals.window_shadow = Shadow::NONE;
+    visuals.popup_shadow = Shadow::NONE;
+    visuals.menu_corner_radius = control_corners;
+    visuals.faint_bg_color = colour(COLOURS.panel);
+    // A text field is sunk into the surface: the background colour.
+    visuals.extreme_bg_color = colour(COLOURS.background);
+    visuals.text_edit_bg_color = Some(colour(COLOURS.background));
+    visuals.selection.bg_fill = colour(COLOURS.accent);
+    visuals.selection.stroke = Stroke::new(OUTLINE_POINTS, colour(COLOURS.text_on_accent));
+    visuals.text_cursor.stroke = Stroke::new(2.0, text);
+
+    let widgets = &mut visuals.widgets;
+    widgets.noninteractive.bg_fill = colour(COLOURS.panel);
+    widgets.noninteractive.weak_bg_fill = colour(COLOURS.panel);
+    widgets.noninteractive.bg_stroke = Stroke::new(OUTLINE_POINTS, colour(DIVIDER));
+    widgets.noninteractive.fg_stroke = Stroke::new(OUTLINE_POINTS, text);
+    widgets.noninteractive.corner_radius = control_corners;
+    for state in [
+        &mut widgets.inactive,
+        &mut widgets.hovered,
+        &mut widgets.active,
+        &mut widgets.open,
+    ] {
+        state.bg_fill = raised;
+        state.weak_bg_fill = raised;
+        state.bg_stroke = outline;
+        state.fg_stroke = Stroke::new(OUTLINE_POINTS, text);
+        state.corner_radius = control_corners;
+        state.expansion = 0.0;
+    }
+    // Hovered and pressed are told by a brighter outline; focus has its own
+    // ring (section 11, R11.2), drawn by `focus`.
+    widgets.hovered.bg_stroke = Stroke::new(OUTLINE_POINTS, text);
+    widgets.active.bg_stroke = Stroke::new(OUTLINE_POINTS, text);
+}
+
+#[cfg(test)]
+mod tests;

@@ -6,29 +6,98 @@
 //! screen is open over which (Settings and the Escape menu, the Sandbox),
 //! and what the base keeps between frames. It registers every screen
 //! module, each of which is empty until its own package fills it.
+//!
+//! # What the router does each frame
+//!
+//! 1. Puts the theme and the interface scale on the context.
+//! 2. Closes what no longer applies: the Escape menu when the session's
+//!    place is no longer Ban, Build, Battle or Result (section 10.10: "If
+//!    the match reaches Game over while the menu is open, the menu ... close";
+//!    an open Settings stays, and its Back then leads to whatever screen the
+//!    session is on).
+//! 3. Opens chat on `chat.open`, or on Enter while no control has focus
+//!    (section 10.11).
+//! 4. Shows the screen on top: Settings alone when it is open; otherwise the
+//!    screen of the session's place, then the Escape menu over it when that
+//!    is open; then chat. A screen under an open menu, dialog or panel is
+//!    drawn without the frame's keys, wheel and actions, so nothing reaches
+//!    it (W6).
+//! 5. Gives focus to the first control of a screen that has just opened, or
+//!    back to the control that opened what has just closed (section 10.1).
+//! 6. Opens the Escape menu with a press of Escape that no match screen took,
+//!    and closes Settings or the Escape menu with one that they did not
+//!    take.
+//! 7. Carries out what the screens asked (`ScreenContext::open` and
+//!    `close`), from the next frame, and paints the focus ring.
 
-#![expect(
-    unused_variables,
-    reason = "the bodies are placeholders until package 12 fills them"
-)]
+use egui::{Id, Key, Modifiers};
+use session::Command;
+use session::view::{Place, PlayMode};
+use settings::Action;
 
+use super::context::{ScreenContext, ScreenRequest};
+use super::pieces::{ChatState, Looks, show_chat};
+use super::{focus, scale, theme};
+use crate::Screen;
+use crate::debug;
 use crate::frame::{UiInput, UiOutput};
+use crate::screens;
+
+#[cfg(test)]
+mod tests;
 
 /// The interface: every screen's state between frames. `game` makes one at
-/// start and calls [`Ui::frame`] once a frame.
-#[derive(Debug)]
+/// start and calls [`Ui::frame`] once a frame. The default is the interface
+/// as it is at start, the same as [`Ui::new`].
+#[derive(Debug, Default)]
 pub struct Ui {
-    _private: (),
+    states: States,
+    /// Settings is open, over whatever screen it was opened from.
+    settings: Option<Opened>,
+    /// The Escape menu is open, over a match screen.
+    escape_menu: Option<Opened>,
+    /// The Sandbox is open, from the main menu.
+    sandbox: Option<Opened>,
+    /// The debug overlay and the debug panel are shown (section 13.7).
+    debug_overlay: bool,
+    debug_panel: bool,
+    chat: ChatState,
+    /// The screen that was on top in the last frame.
+    top: Option<Screen>,
+    /// Focus was just given back to what opened a screen that closed, so the
+    /// screen now on top does not start on its first control.
+    focus_restored: bool,
+    looks: Looks,
+}
+
+/// The state of every screen module, kept while the screen is not shown.
+#[derive(Debug, Default)]
+struct States {
+    main_menu: screens::main_menu::State,
+    lobby: screens::lobby::State,
+    draft_ban: screens::draft_ban::State,
+    build: screens::build::State,
+    battle: screens::battle::State,
+    round_result: screens::round_result::State,
+    game_over: screens::game_over::State,
+    settings: screens::settings::State,
+    escape_menu: screens::escape_menu::State,
+    sandbox: screens::sandbox::State,
+    debug_overlay: debug::overlay::State,
+    debug_panel: debug::panel::State,
+}
+
+/// A screen open over another, with the control that opened it, to which
+/// focus returns when it closes (R11.6).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+struct Opened {
+    opener: Option<Id>,
 }
 
 impl Ui {
     /// The interface as it is at start: the main menu, with nothing open.
-    #[expect(
-        clippy::new_without_default,
-        reason = "package 12 decides whether the interface has a default"
-    )]
     pub fn new() -> Ui {
-        todo!()
+        Ui::default()
     }
 
     /// Section 5.4, step 5: one frame of the interface, drawn into `ctx`
@@ -39,6 +108,314 @@ impl Ui {
     /// state: the match changes only through the commands it returns (CA4,
     /// ST5).
     pub fn frame(&mut self, ctx: &egui::Context, input: &UiInput<'_>) -> UiOutput {
-        todo!()
+        ctx.root_ui(|ui| self.frame_in(ui, input))
+    }
+
+    /// The same frame, drawn into `ui`, a region as large as the window: for
+    /// a caller that already holds the library's root region, such as the
+    /// interface library's test harness.
+    pub fn frame_in(&mut self, ui: &mut egui::Ui, input: &UiInput<'_>) -> UiOutput {
+        let ctx = ui.ctx().clone();
+        if !theme::is_applied(&ctx) {
+            theme::apply(&ctx);
+        }
+        scale::apply(&ctx, input.settings.display.interface_scale);
+
+        let base = Screen::for_place(&input.view.place);
+        let against_ai = is_against_ai(input);
+        self.close_what_no_longer_applies(base);
+        self.toggle_debug_tools(input);
+
+        let mut out = UiOutput::default();
+        let mut requests = Vec::new();
+        let top = self.top_screen(base);
+        let opened = self.top != Some(top);
+        let start_focus = opened && !std::mem::take(&mut self.focus_restored);
+
+        let chat_shown = input.view.online.chat.is_some()
+            && self.settings.is_none()
+            && self.escape_menu.is_none();
+        if chat_shown {
+            self.open_chat_when_asked(&ctx, input);
+        } else {
+            self.chat.close(&ctx);
+        }
+
+        let quiet = UiInput {
+            actions: &[],
+            ..*input
+        };
+        let mut frame = Frame {
+            ctx: &ctx,
+            ui,
+            out: &mut out,
+            requests: &mut requests,
+            looks: self.looks,
+        };
+
+        if self.settings.is_some() {
+            if start_focus {
+                focus::start_on_first_control(&ctx);
+            }
+            frame.show(&mut self.states, Screen::Settings, input, opened);
+            frame.close_on_free_escape();
+        } else if self.escape_menu.is_some() {
+            without_keys(&ctx, || {
+                frame.show(&mut self.states, base, &quiet, false);
+            });
+            if start_focus {
+                focus::start_on_first_control(&ctx);
+            }
+            frame.show(&mut self.states, Screen::EscapeMenu, input, opened);
+            frame.close_on_free_escape();
+        } else {
+            let under_chat = self.chat.is_open();
+            if start_focus {
+                focus::start_on_first_control(&ctx);
+            }
+            if under_chat {
+                without_keys(&ctx, || {
+                    frame.show(&mut self.states, top, &quiet, opened);
+                });
+            } else {
+                frame.show(&mut self.states, top, input, opened);
+            }
+            if chat_shown {
+                frame.chat(&mut self.chat, input);
+            }
+            if top == base && Screen::ESCAPE_MENU_OVER.contains(&base) && focus::take_escape(&ctx) {
+                frame.requests.push(ScreenRequest::Open(Screen::EscapeMenu));
+            } else if top == Screen::Sandbox {
+                frame.close_on_free_escape();
+            }
+        }
+        if input.app.debug_tools {
+            if self.debug_overlay {
+                frame.show_debug_overlay(&mut self.states, input);
+            }
+            if self.debug_panel {
+                frame.show_debug_panel(&mut self.states, input);
+            }
+        }
+
+        out.menu_open |=
+            self.settings.is_some() || self.escape_menu.is_some() || self.chat.is_open();
+        self.top = Some(top);
+        for request in requests {
+            self.carry_out(&ctx, request, base, top, input, against_ai, &mut out);
+        }
+        focus::paint_ring(&ctx);
+        out.text_field_focused = ctx.text_edit_focused();
+        out
+    }
+
+    /// The screen on top: Settings, the Escape menu, the Sandbox, or the
+    /// screen of the session's place.
+    fn top_screen(&self, base: Screen) -> Screen {
+        if self.settings.is_some() {
+            Screen::Settings
+        } else if self.escape_menu.is_some() {
+            Screen::EscapeMenu
+        } else if self.sandbox.is_some() {
+            Screen::Sandbox
+        } else {
+            base
+        }
+    }
+
+    /// Section 10.10: the Escape menu, and any confirmation in it, closes
+    /// when the match leaves Ban, Build, Battle and Result; Settings stays.
+    fn close_what_no_longer_applies(&mut self, base: Screen) {
+        if self.escape_menu.is_some() && !Screen::ESCAPE_MENU_OVER.contains(&base) {
+            self.escape_menu = None;
+            self.states.escape_menu = screens::escape_menu::State::default();
+        }
+    }
+
+    /// Section 13.7: `debug.overlay` and `debug.panel` show and hide the
+    /// debug tools. `game` produces them only with the debug tools on.
+    fn toggle_debug_tools(&mut self, input: &UiInput<'_>) {
+        for action in input.actions {
+            match action {
+                Action::DebugOverlay => self.debug_overlay = !self.debug_overlay,
+                Action::DebugPanel => self.debug_panel = !self.debug_panel,
+                _ => {}
+            }
+        }
+    }
+
+    /// Section 10.11: `chat.open`, or the Enter key while no control of the
+    /// interface has keyboard focus, opens the panel with focus in the field.
+    fn open_chat_when_asked(&mut self, ctx: &egui::Context, input: &UiInput<'_>) {
+        if self.chat.is_open() {
+            return;
+        }
+        let asked = input.actions.contains(&Action::ChatOpen);
+        let enter = focus::focused(ctx).is_none()
+            && ctx.input_mut(|keys| keys.consume_key(Modifiers::NONE, Key::Enter));
+        if asked || enter {
+            self.chat.open(ctx);
+        }
+    }
+
+    /// Carries out one screen request, where section 10.1's flow allows it.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the frame's facts a request is checked against"
+    )]
+    fn carry_out(
+        &mut self,
+        ctx: &egui::Context,
+        request: ScreenRequest,
+        base: Screen,
+        top: Screen,
+        input: &UiInput<'_>,
+        against_ai: bool,
+        out: &mut UiOutput,
+    ) {
+        let opener = Opened {
+            opener: focus::focused(ctx),
+        };
+        match request {
+            ScreenRequest::Open(Screen::Settings)
+                if self.settings.is_none() && Screen::SETTINGS_FROM.contains(&top) =>
+            {
+                self.settings = Some(opener);
+            }
+            ScreenRequest::Open(Screen::EscapeMenu)
+                if self.escape_menu.is_none()
+                    && self.settings.is_none()
+                    && top == base
+                    && Screen::ESCAPE_MENU_OVER.contains(&base) =>
+            {
+                self.escape_menu = Some(opener);
+                if against_ai {
+                    out.commands.push(Command::SetPaused(true));
+                }
+            }
+            ScreenRequest::Open(Screen::Sandbox)
+                if self.sandbox.is_none() && top == Screen::MainMenu && input.app.debug_tools =>
+            {
+                self.sandbox = Some(opener);
+            }
+            ScreenRequest::Close => {
+                let closed = if let Some(settings) = self.settings.take() {
+                    Some(settings)
+                } else if let Some(menu) = self.escape_menu.take() {
+                    self.states.escape_menu = screens::escape_menu::State::default();
+                    if against_ai {
+                        out.commands.push(Command::SetPaused(false));
+                    }
+                    Some(menu)
+                } else {
+                    self.sandbox.take()
+                };
+                if let Some(closed) = closed {
+                    focus::restore(ctx, closed.opener);
+                    self.focus_restored = true;
+                }
+            }
+            ScreenRequest::Open(screen) => {
+                tracing::debug!(?screen, ?top, "a screen asked for a screen it cannot open");
+            }
+        }
+    }
+}
+
+/// Whether the session is in a match against the AI, where the Escape menu
+/// pauses (section 4.1).
+fn is_against_ai(input: &UiInput<'_>) -> bool {
+    matches!(&input.view.place, Place::Match(in_match) if in_match.mode == PlayMode::AgainstAi)
+}
+
+/// Runs `draw` with the frame's keys, text and wheel taken away, and puts
+/// them back after: a screen under an open menu, dialog or panel gets no
+/// input (W6).
+fn without_keys(ctx: &egui::Context, draw: impl FnOnce()) {
+    let (events, keys_down, scroll) = ctx.input_mut(|input| {
+        (
+            std::mem::take(&mut input.events),
+            std::mem::take(&mut input.keys_down),
+            std::mem::take(&mut input.smooth_scroll_delta),
+        )
+    });
+    draw();
+    ctx.input_mut(|input| {
+        input.events = events;
+        input.keys_down = keys_down;
+        input.smooth_scroll_delta = scroll;
+    });
+}
+
+/// What one frame draws with: the context, the region, the output being
+/// gathered and the screens' requests.
+struct Frame<'f> {
+    ctx: &'f egui::Context,
+    ui: &'f mut egui::Ui,
+    out: &'f mut UiOutput,
+    requests: &'f mut Vec<ScreenRequest>,
+    looks: Looks,
+}
+
+impl Frame<'_> {
+    /// A screen's context for this frame.
+    fn context<'a, 'b>(
+        &'a mut self,
+        input: &'a UiInput<'b>,
+        opened: bool,
+    ) -> ScreenContext<'a, 'b> {
+        ScreenContext {
+            egui: self.ctx,
+            input,
+            out: self.out,
+            ui: self.ui,
+            opened,
+            screen_requests: self.requests,
+            looks: self.looks,
+        }
+    }
+
+    /// Shows one screen: every screen module is registered here.
+    fn show(&mut self, states: &mut States, screen: Screen, input: &UiInput<'_>, opened: bool) {
+        let mut context = self.context(input, opened);
+        let context = &mut context;
+        match screen {
+            Screen::MainMenu => screens::main_menu::show(context, &mut states.main_menu),
+            Screen::Lobby => screens::lobby::show(context, &mut states.lobby),
+            Screen::DraftBan => screens::draft_ban::show(context, &mut states.draft_ban),
+            Screen::Build => screens::build::show(context, &mut states.build),
+            Screen::Battle => screens::battle::show(context, &mut states.battle),
+            Screen::RoundResult => screens::round_result::show(context, &mut states.round_result),
+            Screen::GameOver => screens::game_over::show(context, &mut states.game_over),
+            Screen::Settings => screens::settings::show(context, &mut states.settings),
+            Screen::EscapeMenu => screens::escape_menu::show(context, &mut states.escape_menu),
+            Screen::Sandbox => screens::sandbox::show(context, &mut states.sandbox),
+        }
+    }
+
+    /// Chat over the screen (section 10.11).
+    fn chat(&mut self, chat: &mut ChatState, input: &UiInput<'_>) {
+        let mut context = self.context(input, false);
+        show_chat(&mut context, chat);
+    }
+
+    /// The debug overlay (section 13.7).
+    fn show_debug_overlay(&mut self, states: &mut States, input: &UiInput<'_>) {
+        let mut context = self.context(input, false);
+        debug::overlay::show(&mut context, &mut states.debug_overlay);
+    }
+
+    /// The debug panel (section 13.7).
+    fn show_debug_panel(&mut self, states: &mut States, input: &UiInput<'_>) {
+        let mut context = self.context(input, false);
+        debug::panel::show(&mut context, &mut states.debug_panel);
+    }
+
+    /// Section 10.1: Escape "goes back": a press the open screen did not
+    /// take closes it.
+    fn close_on_free_escape(&mut self) {
+        if focus::take_escape(self.ctx) {
+            self.requests.push(ScreenRequest::Close);
+        }
     }
 }

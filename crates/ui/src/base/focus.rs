@@ -4,3 +4,235 @@
 //!
 //! Owned by package 12, which writes this file. Package 2 only made its
 //! place, so that a screen package finds the base where the layout says.
+
+use egui::{
+    Context, EventFilter, FocusDirection, Id, Key, Modifiers, Rect, Response, Sense, Stroke,
+    StrokeKind, Ui,
+};
+
+use super::theme::{COLOURS, CORNER_RADIUS_POINTS, colour};
+
+/// Section 10.1 (W2) and R11.2: the width of the focus ring, in points, so
+/// it scales with the interface: 2 pixels at 100%.
+pub const RING_WIDTH_POINTS: f32 = 2.0;
+
+/// R11.2: the ring is drawn around the control, one pixel away from it.
+pub const RING_GAP_POINTS: f32 = 1.0;
+
+/// The rectangle the focus ring is drawn on the outside of: the control's
+/// own rectangle grown by the gap. The ring then covers the band from 1 to
+/// 3 points outside the control.
+pub fn ring_rect(control: Rect) -> Rect {
+    control.expand(RING_GAP_POINTS)
+}
+
+/// Paints the focus ring around the control that has keyboard focus, in the
+/// focus colour, on the layer the control is on, so it is never hidden by
+/// what is under the control and never shows through a dialog over it. The
+/// router calls it once a frame, after every screen and panel has drawn. A
+/// screen never draws a ring of its own.
+pub fn paint_ring(ctx: &Context) {
+    let Some(id) = ctx.memory(|memory| memory.focused()) else {
+        return;
+    };
+    let Some(response) = ctx.read_response(id) else {
+        return;
+    };
+    if !response.rect.is_positive() {
+        return;
+    }
+    let reach = RING_GAP_POINTS + RING_WIDTH_POINTS;
+    let painter = ctx
+        .layer_painter(response.layer_id)
+        .with_clip_rect(response.interact_rect.expand(reach));
+    painter.rect_stroke(
+        ring_rect(response.rect),
+        CORNER_RADIUS_POINTS + 1,
+        Stroke::new(RING_WIDTH_POINTS, colour(COLOURS.focus_ring)),
+        StrokeKind::Outside,
+    );
+}
+
+/// The control that has keyboard focus, if one has.
+pub fn focused(ctx: &Context) -> Option<Id> {
+    ctx.memory(|memory| memory.focused())
+}
+
+/// Section 10.1, "Focus": "When a screen opens, focus is on its first
+/// control unless stated." Takes focus from whatever had it and gives it to
+/// the first control that is added after this call in this frame, in
+/// reading order. The router calls it when a screen, a dialog or a panel
+/// opens, just before drawing it.
+pub fn start_on_first_control(ctx: &Context) {
+    clear(ctx);
+    ctx.memory_mut(|memory| memory.move_focus(FocusDirection::Next));
+}
+
+/// For a screen that opens with no control focused (section 12.10: the
+/// Battle screen). Called by the screen in the frame it opens, before it
+/// adds its first control, it undoes [`start_on_first_control`].
+pub fn start_on_nothing(ctx: &Context) {
+    clear(ctx);
+    ctx.memory_mut(|memory| memory.move_focus(FocusDirection::None));
+}
+
+/// Takes keyboard focus from whatever control has it.
+pub fn clear(ctx: &Context) {
+    ctx.memory_mut(|memory| {
+        if let Some(id) = memory.focused() {
+            memory.surrender_focus(id);
+        }
+    });
+}
+
+/// R11.6 (W6): Escape closes the open menu, panel or dialog "and returns
+/// focus to the control it came from". What opened it remembers
+/// [`focused`] when it opens and hands it back here when it closes. With
+/// `None` (nothing was focused, or it was opened by a key) focus is cleared.
+pub fn restore(ctx: &Context, opener: Option<Id>) {
+    match opener {
+        Some(id) => ctx.memory_mut(|memory| memory.request_focus(id)),
+        None => clear(ctx),
+    }
+}
+
+/// Whether Escape was pressed this frame, taking the press so nothing drawn
+/// after the caller sees it. Escape "goes back, cancels, or opens the
+/// escape menu" (section 10.1): whatever uses a press for itself takes it,
+/// and the router opens the escape menu, closes Settings or the escape menu,
+/// with a press nothing took.
+pub fn take_escape(ctx: &Context) -> bool {
+    ctx.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Escape))
+}
+
+/// Whether Escape was pressed this frame and nothing has taken it yet. It
+/// does not take the press.
+pub fn escape_pressed(ctx: &Context) -> bool {
+    ctx.input(|input| input.key_pressed(Key::Escape))
+}
+
+/// Brings a control that has just been given keyboard focus into view, in
+/// the list that scrolls around it (section 10.13: a list that does not fit
+/// "scrolls, by wheel and by arrow keys"). A screen calls it for each
+/// control of a scrolling list.
+pub fn scroll_into_view(response: &Response) {
+    if response.gained_focus() {
+        response.scroll_to_me(None);
+    }
+}
+
+/// Section 10.1 (W7) and R11.7: a control without a visible text label
+/// names itself with a tooltip, and the tooltip "also appears when the
+/// control has keyboard focus". The text is also the control's name for the
+/// accessibility checks (R11.8 c). A disabled control shows it on hover.
+pub fn tooltip(response: Response, text: &str) -> Response {
+    let response = response.on_hover_text(text).on_disabled_hover_text(text);
+    if response.has_focus() && !response.hovered() {
+        response.show_tooltip_text(text);
+    }
+    response
+}
+
+/// How the arrow keys move inside a group.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum GroupAxis {
+    /// Left and Right: a row of cards or swatches.
+    Horizontal,
+    /// Up and Down: a list.
+    Vertical,
+}
+
+/// Section 10.1, "Keyboard": a group is a single stop. "Inside a group the
+/// arrow keys move between its items or change its value, and Tab leaves
+/// it." A screen keeps one in its state per group and adds every item
+/// through [`Group::item`]; only the current item is a stop, so Tab lands
+/// on it and leaves after it, and the arrows move the current item and its
+/// focus along the group. A click makes the clicked item current.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+pub struct Group {
+    current: usize,
+    pending_focus: bool,
+}
+
+impl Group {
+    /// A group whose current item is `current`.
+    pub fn starting_at(current: usize) -> Group {
+        Group {
+            current,
+            pending_focus: false,
+        }
+    }
+
+    /// The current item: the one Tab lands on.
+    pub fn current(&self) -> usize {
+        self.current
+    }
+
+    /// Makes `index` the current item without moving focus.
+    pub fn set_current(&mut self, index: usize) {
+        self.current = index;
+    }
+
+    /// Adds item `index` of `count`. `add` adds the item's control with the
+    /// sense it is given: a stop for the current item, clickable only for
+    /// the others. Returns the control's response.
+    pub fn item(
+        &mut self,
+        ui: &mut Ui,
+        index: usize,
+        count: usize,
+        axis: GroupAxis,
+        add: impl FnOnce(&mut Ui, Sense) -> Response,
+    ) -> Response {
+        let is_current = index == self.current.min(count.saturating_sub(1));
+        let sense = if is_current {
+            Sense::click()
+        } else {
+            Sense::CLICK
+        };
+        let response = add(ui, sense);
+        if is_current && self.pending_focus {
+            response.request_focus();
+            self.pending_focus = false;
+        }
+        if response.clicked() && !is_current {
+            self.current = index;
+            self.pending_focus = true;
+        }
+        if is_current && response.has_focus() {
+            self.follow_arrows(ui.ctx(), response.id, count, axis);
+        }
+        scroll_into_view(&response);
+        response
+    }
+
+    /// Keeps the arrow keys of `axis` for the group while its current item
+    /// has focus, and moves the current item by them.
+    fn follow_arrows(&mut self, ctx: &Context, id: Id, count: usize, axis: GroupAxis) {
+        let filter = EventFilter {
+            horizontal_arrows: axis == GroupAxis::Horizontal,
+            vertical_arrows: axis == GroupAxis::Vertical,
+            ..EventFilter::default()
+        };
+        ctx.memory_mut(|memory| memory.set_focus_lock_filter(id, filter));
+        let (back, forward) = match axis {
+            GroupAxis::Horizontal => (Key::ArrowLeft, Key::ArrowRight),
+            GroupAxis::Vertical => (Key::ArrowUp, Key::ArrowDown),
+        };
+        let take = |key| ctx.input_mut(|input| input.consume_key(Modifiers::NONE, key));
+        let last = count.saturating_sub(1);
+        let before = self.current;
+        if take(back) {
+            self.current = self.current.saturating_sub(1);
+        }
+        if take(forward) {
+            self.current = (self.current + 1).min(last);
+        }
+        if self.current != before {
+            self.pending_focus = true;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;
