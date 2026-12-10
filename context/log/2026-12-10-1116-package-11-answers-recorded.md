@@ -1,0 +1,12 @@
+# treemom's answers on package 11's readings recorded and written into the spec (Q100 to Q104)
+
+- Date and who: 2026-12-10 UTC, Claude (an Opus agent, cloud session), for treemom
+- PR and branch: pull request not opened yet, `claude/project-thread-rq6hjq`
+- Input: treemom's answers on the decision page "Package 11: choices the spec left open", five rows from pull request 42 (package 11, the renderer base), read at 11:12 UTC. Rows 2 to 5 approved as proposed, with no notes. Row 1, how bold team patterns are spaced: neither option, with her note "the bolds look good too, i like them all. the last three look the same in normal and in bold."
+- Changed:
+  - `context/decisions/2026-12-10-package-11-readings.md`: new note with her five answers and what follows from each. Row 1 is marked as our reading: nothing changes and the spec's bold spacing stays; whether bold should also change half, quarters and rings is not decided, and was offered to her.
+  - `context/open-questions.md`: rows Q100 to Q104 added to Answered; the sentence above the Open table now says everything up to Q104 apart from Q81 and Q83 to Q85 is answered. Those four stay open.
+  - `SPECS.md`, in a commit of its own: bold changes nothing but the width of the lines, no number changed (12.6; Q100); which polygons and the star have a corner or a side at the front (12.9; Q101); the trapezoid's corners and the flat ends of the arms on the circle, no shape outside its circle (12.9; Q102); one feature level, the OpenGL fallback's, on every graphics interface, with instancing (2.3; Q103); spacing measured centre to centre, a line through the centre for stripes and cross-hatch, the direction of the stripes, the dots' grid along and across the facing, a swatch filled to its edge, a lost device and a surface error as reported (2.3, 12.6; Q104). Decision A103 and the index by source. No rule renumbered; no wave or package number changed.
+  - No definition-of-done item changed: UN14, UI8, UI9 and W4 ask for nothing these answers alter.
+- Verified: `python3 context/check.py`, all checks passed, after each of the four commits. The cargo gate was not run: documents only, no Rust file changed. Drafted by one Opus agent, with no second reader.
+- Open: Q81 and Q83 to Q85, as before. Whether bold should also change half, quarters and rings waits on treemom, who was offered it on package 11's thread. Pull request 42 is merged; its code already follows these answers.

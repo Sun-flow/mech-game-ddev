@@ -529,3 +529,39 @@ fn section_5_4_a_frame_with_renders_tables() {
     harness.run();
     assert_eq!(top(&harness), Some(Screen::DraftBan));
 }
+
+/// Section 10.11: Enter while a control has keyboard focus belongs to that
+/// control and does not open chat. The match screens are empty until their
+/// packages, so the test draws one button of its own before the frame.
+#[test]
+fn section_10_11_enter_on_a_focused_control_does_not_open_chat() {
+    let sample = SampleMatch::new();
+    let driver = Driver::new(sample.view(ban_phase(), with_chat(&[])));
+    let mut harness = Harness::builder()
+        .with_size(scale::window_in_points(SMALLEST_WINDOW, 100))
+        .with_accessibility_check(false)
+        .build_ui_state(
+            |ui, driver: &mut Driver<'_>| {
+                let button = ui.button("Ban");
+                if !button.has_focus() {
+                    button.request_focus();
+                }
+                let input = UiInput {
+                    view: &driver.view,
+                    settings: &driver.fixture.settings,
+                    camera: &driver.fixture.camera,
+                    actions: &driver.fixture.actions,
+                    events: &[],
+                    now_ms: driver.fixture.now_ms,
+                    app: &driver.fixture.app,
+                };
+                let out = driver.ui.frame_in(ui, &input);
+                driver.outputs.push(out);
+            },
+            driver,
+        );
+    harness.run_ok();
+    assert!(focus::focused(&harness.ctx).is_some());
+    press(&mut harness, Modifiers::NONE, Key::Enter);
+    assert!(!harness.state().ui.chat.is_open());
+}
