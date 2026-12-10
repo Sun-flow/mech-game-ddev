@@ -1,26 +1,1003 @@
-//! The Battle screen (SPECS.md section 10.6).
+//! The Battle screen (SPECS.md sections 10.6 and 7.5 to 7.7).
 //!
 //! Owned by package 27, which fills in this file: the fields of [`State`],
 //! the body of [`show`] and the entries of [`TEXT`].
+//!
+//! `render` draws the world: units, bars, barriers, projectiles and marks
+//! (package 28). This screen draws what is text or a control: the top bar
+//! with the round and the battle clock, each player's count of living
+//! units, the status row with the sync line and the speed control, the card
+//! of a hovered or inspected unit, and the damage numbers, which it starts
+//! from the simulation's `Hit` events. It reports the arena view, the space
+//! between the top bar and the status row.
+//!
+//! The Round result screen shows the same top bar and unit counts around
+//! its panel, through [`top_bar`], [`unit_counts`] and [`report_arena`].
 
-#![expect(
-    unused_variables,
-    reason = "the body is a placeholder until package 27 fills it"
-)]
+use camera::{Camera, ScreenPoint, ViewRect, WorldPoint, screen_to_world, world_to_screen};
+use egui::accesskit::Role;
+use egui::{
+    Align, Align2, Color32, Id, Layout, Order, Pos2, Rect, Response, RichText, Sense, Stroke,
+    StrokeKind, TextStyle, Ui, UiBuilder, WidgetInfo,
+};
+use protocol::message::{BattleSpeed, SeatKind};
+use session::view::{BattleView, MatchView, PhaseView, Place, PlayMode, SyncLine};
+use session::{Command, PresentationEvent};
+use settings::Action;
+use sim::{BattleEvent, BattleState, Fx, Unit, UnitId};
 
-use crate::base::context::ScreenContext;
+use super::draft_ban::kind_name;
+use crate::base::context::{ScreenContext, text};
+use crate::base::focus::{self, Group, GroupAxis};
+use crate::base::pieces::{
+    NAME, NUMBER, clock, fill, hud_order, match_name, match_top_bar, team_swatch, thousands,
+};
+use crate::base::scale::{self, MATCH_BAR_HEIGHT_POINTS};
 use crate::base::text::TextEntry;
+use crate::base::theme::{
+    BODY_POINTS, COLOURS, CONTROL_OUTLINE, CORNER_RADIUS_POINTS, ITEM_SPACING_POINTS,
+    PANEL_MARGIN_POINTS, colour, font,
+};
 
-/// What the screen keeps from one frame to the next: the damage
-/// numbers that are still shown.
+#[cfg(test)]
+mod tests;
+
+/// What the screen keeps from one frame to the next: the damage numbers
+/// that are still shown, the unit whose card was asked for by key, and where
+/// focus is in the speed control.
 #[derive(Debug, Default)]
 pub struct State {
-    _private: (),
+    /// The speed buttons, one stop (section 10.1).
+    speed: Group,
+    /// The unit whose card `battle.inspect_next` or `inspect_previous`
+    /// showed, with the camera as it was then.
+    inspected: Option<Inspected>,
+    /// The damage numbers being shown.
+    numbers: Vec<DamageNumber>,
+    /// The round and attempt of the battle shown: a new battle starts with
+    /// no numbers and no card.
+    battle: Option<(u32, u8)>,
 }
+
+/// A card asked for by key (section 10.6): it closes on Escape and on any
+/// camera movement.
+#[derive(Clone, Copy, PartialEq, Debug)]
+struct Inspected {
+    unit: UnitId,
+    camera: CameraMark,
+}
+
+/// The camera's targets: when one changes, the camera has moved.
+#[derive(Clone, Copy, PartialEq, Debug)]
+struct CameraMark {
+    focus: (f32, f32),
+    view_height: f32,
+    rotation: f32,
+}
+
+impl CameraMark {
+    fn of(camera: &Camera) -> CameraMark {
+        CameraMark {
+            focus: (camera.focus.target.x, camera.focus.target.y),
+            view_height: camera.view_height.target,
+            rotation: camera.rotation.target,
+        }
+    }
+}
+
+/// A damage number (section 10.6): the HP one hit removed, above the unit
+/// for 0.6 s.
+#[derive(Clone, PartialEq, Debug)]
+struct DamageNumber {
+    /// Where the victim stood, in world units.
+    at: WorldPoint,
+    /// The victim's radius, in world units: the number stands above it.
+    radius: f32,
+    /// The words: the HP removed.
+    words: String,
+    /// When it appeared, on `game`'s clock.
+    since_ms: u64,
+}
+
+/// Section 10.6: how long a damage number is shown.
+pub const DAMAGE_NUMBER_MS: u64 = 600;
+
+/// How far a damage number rises while it is shown, in points; without
+/// reduced motion only (R11.5).
+const DAMAGE_NUMBER_RISE_POINTS: f32 = 16.0;
+
+/// Section 10.6: the top bar's round.
+pub const ROUND: TextEntry = TextEntry {
+    key: "battle.round",
+    english: "Round N",
+};
+
+/// Section 10.6: the name beside the battle clock (the mockup's label).
+pub const BATTLE_CLOCK: TextEntry = TextEntry {
+    key: "battle.clock",
+    english: "Battle clock",
+};
+
+/// Section 10.6: a player's count of living units.
+pub const UNITS: TextEntry = TextEntry {
+    key: "battle.units",
+    english: "N units",
+};
+
+/// The count when it is one.
+pub const ONE_UNIT: TextEntry = TextEntry {
+    key: "battle.one_unit",
+    english: "1 unit",
+};
+
+/// Section 7.5: the sync line.
+pub const IN_SYNC: TextEntry = TextEntry {
+    key: "battle.sync.in_sync",
+    english: "In sync (tick N)",
+};
+
+/// Section 7.5: the sync line while another player's digests lag.
+pub const WAITING_FOR_CHECK: TextEntry = TextEntry {
+    key: "battle.sync.waiting",
+    english: "Waiting for the other player's check",
+};
+
+/// Section 7.5: the sync line from the first mismatch on.
+pub const RESULTS_DIFFER: TextEntry = TextEntry {
+    key: "battle.sync.differ",
+    english: "Results differ",
+};
+
+/// R7.18: the speed control's name.
+pub const SPEED: TextEntry = TextEntry {
+    key: "battle.speed",
+    english: "Speed",
+};
+
+/// R7.18: the speeds' names, in the order of [`SPEEDS`].
+pub const SPEED_NAMES: [TextEntry; 3] = [
+    TextEntry {
+        key: "battle.speed.x1",
+        english: "1x",
+    },
+    TextEntry {
+        key: "battle.speed.x2",
+        english: "2x",
+    },
+    TextEntry {
+        key: "battle.speed.x4",
+        english: "4x",
+    },
+];
+
+/// R7.18: the player's own choice.
+pub const YOUR_CHOICE: TextEntry = TextEntry {
+    key: "battle.speed.choice",
+    english: "Your choice: SPEED.",
+};
+
+/// R7.18: the speed in use.
+pub const IN_USE: TextEntry = TextEntry {
+    key: "battle.speed.in_use",
+    english: "In use: SPEED.",
+};
+
+/// R7.18: who has chosen the slower speed.
+pub const CHOSE: TextEntry = TextEntry {
+    key: "battle.speed.chose",
+    english: "NAME chose SPEED.",
+};
+
+/// Section 10.6: a unit's card, its HP.
+pub const CARD_HP: TextEntry = TextEntry {
+    key: "battle.card.hp",
+    english: "HP N of MAX",
+};
+
+/// Section 10.6: a unit's card, its barrier HP.
+pub const CARD_BARRIER: TextEntry = TextEntry {
+    key: "battle.card.barrier",
+    english: "Barrier N of MAX",
+};
+
+/// Section 10.6: a unit's card, the heading of its statistics.
+pub const CARD_THIS_ROUND: TextEntry = TextEntry {
+    key: "battle.card.this_round",
+    english: "This round",
+};
+
+/// Section 10.6: a unit's card, its statistics this round.
+pub const CARD_STATISTICS: TextEntry = TextEntry {
+    key: "battle.card.statistics",
+    english: "dealt DEALT · soaked SOAKED · kills KILLS",
+};
+
+/// The screen's part of the text table.
+pub const TEXT: &[TextEntry] = &[
+    ROUND,
+    BATTLE_CLOCK,
+    UNITS,
+    ONE_UNIT,
+    IN_SYNC,
+    WAITING_FOR_CHECK,
+    RESULTS_DIFFER,
+    SPEED,
+    SPEED_NAMES[0],
+    SPEED_NAMES[1],
+    SPEED_NAMES[2],
+    YOUR_CHOICE,
+    IN_USE,
+    CHOSE,
+    CARD_HP,
+    CARD_BARRIER,
+    CARD_THIS_ROUND,
+    CARD_STATISTICS,
+];
+
+/// The placeholder of a speed in a text: "In use: SPEED.".
+const SPEED_PLACEHOLDER: &str = "SPEED";
+
+/// The placeholder of a maximum: "HP N of MAX".
+const MAX: &str = "MAX";
+
+/// The speeds of the control, slowest first (R7.18).
+pub const SPEEDS: [BattleSpeed; 3] = [BattleSpeed::X1, BattleSpeed::X2, BattleSpeed::X4];
+
+// ---------------------------------------------------------------------------
+// Numbers.
+// ---------------------------------------------------------------------------
+
+/// A value of the simulation as a float, for drawing.
+fn float(value: Fx) -> f32 {
+    value.raw() as f32 / Fx::ONE.raw() as f32
+}
+
+/// A summed statistic, a raw `Fx` sum, as a whole number cut down: "2,930".
+pub fn raw_sum(raw: i64) -> String {
+    thousands(raw >> Fx::FRACTION_BITS)
+}
+
+/// HP as the card shows it: rounded up, so a living unit never shows 0.
+pub fn hp(value: Fx) -> String {
+    let one = i64::from(Fx::ONE.raw());
+    thousands((i64::from(value.raw()) + one - 1).div_euclid(one))
+}
+
+/// Section 10.6: the battle clock counts down from 1:30 in battle time:
+/// what is left of the longest battle after `tick` ticks, in milliseconds.
+pub fn battle_clock_ms(tick: u32) -> u64 {
+    let constants = sim::data::rule_constants();
+    let left = u64::from(constants.longest_battle_ticks.saturating_sub(tick));
+    left * 1000 / u64::from(constants.ticks_per_second.max(1))
+}
+
+/// The words of a speed: "2x".
+pub fn speed_words(speed: BattleSpeed) -> String {
+    let index = SPEEDS.iter().position(|each| *each == speed).unwrap_or(0);
+    text(&SPEED_NAMES[index]).to_string()
+}
+
+/// R7.18: the speed one step faster or slower than `speed`, if there is one.
+pub fn step_speed(speed: BattleSpeed, faster: bool) -> Option<BattleSpeed> {
+    let index = SPEEDS.iter().position(|each| *each == speed)?;
+    let next = if faster {
+        index.checked_add(1)?
+    } else {
+        index.checked_sub(1)?
+    };
+    SPEEDS.get(next).copied()
+}
+
+/// R7.18: the sentence beside the speed buttons: the player's own choice,
+/// the speed in use, and, when the two differ, who has chosen the slower
+/// speed: "Your choice: 2x. In use: 1x. Halcyon chose 1x."
+pub fn speed_sentence(in_match: &MatchView<'_>, in_use: BattleSpeed) -> String {
+    let own = own_speed(in_match);
+    let mut words = vec![
+        fill(&YOUR_CHOICE, &[(SPEED_PLACEHOLDER, &speed_words(own))]),
+        fill(&IN_USE, &[(SPEED_PLACEHOLDER, &speed_words(in_use))]),
+    ];
+    if own != in_use {
+        for player in &in_match.players {
+            let out = in_match
+                .state
+                .players
+                .iter()
+                .any(|state| state.slot == player.slot && state.out);
+            let counts = player.slot != in_match.local_slot
+                && player.kind == SeatKind::Person
+                && !player.gone
+                && !out;
+            if counts && player.speed == in_use {
+                words.push(fill(
+                    &CHOSE,
+                    &[
+                        (NAME, &match_name(in_match, player.slot)),
+                        (SPEED_PLACEHOLDER, &speed_words(in_use)),
+                    ],
+                ));
+            }
+        }
+    }
+    words.join("  ")
+}
+
+/// The local player's chosen speed.
+fn own_speed(in_match: &MatchView<'_>) -> BattleSpeed {
+    in_match
+        .players
+        .iter()
+        .find(|player| player.slot == in_match.local_slot)
+        .map_or(BattleSpeed::X1, |player| player.speed)
+}
+
+/// Section 7.5: the words of the sync line, and whether it is an alert.
+pub fn sync_words(line: SyncLine) -> (String, bool) {
+    match line {
+        SyncLine::InSync { tick } => (
+            fill(&IN_SYNC, &[(NUMBER, &thousands(i64::from(tick)))]),
+            false,
+        ),
+        SyncLine::WaitingForCheck => (text(&WAITING_FOR_CHECK).to_string(), false),
+        SyncLine::ResultsDiffer => (text(&RESULTS_DIFFER).to_string(), true),
+    }
+}
+
+/// Section 10.6: a count of living units, "8 units".
+pub fn units_words(count: usize) -> String {
+    if count == 1 {
+        text(&ONE_UNIT).to_string()
+    } else {
+        fill(&UNITS, &[(NUMBER, &count.to_string())])
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Pieces the Round result screen shares.
+// ---------------------------------------------------------------------------
+
+/// The top bar of the Battle and Round result screens: "Round n" and the
+/// battle clock at the left (section 10.6), the banner and the LP strip of
+/// the base.
+pub fn top_bar(context: &mut ScreenContext<'_, '_>, round: u32, tick: u32) {
+    match_top_bar(context, |ui| {
+        ui.label(fill(&ROUND, &[(NUMBER, &round.to_string())]));
+        ui.add_space(ITEM_SPACING_POINTS * 2.0);
+        ui.label(
+            RichText::new(text(&BATTLE_CLOCK))
+                .small()
+                .color(colour(COLOURS.muted_text)),
+        );
+        ui.label(clock(battle_clock_ms(tick)));
+    });
+}
+
+/// Reports the arena view, `arena` in points, as the frame's output wants
+/// it: in logical pixels (section 10.13).
+pub fn report_arena(context: &mut ScreenContext<'_, '_>, arena: Rect) -> ViewRect {
+    let view = scale::view_rect(arena, context.egui.zoom_factor());
+    context.out.arena_view = view;
+    view
+}
+
+/// The id of the closed chat lines' area, which the base draws at the
+/// lower left (section 10.11).
+fn chat_lines_id() -> Id {
+    Id::unique("chat_closed")
+}
+
+/// Section 10.6: at the lower left of the arena view, above the chat lines,
+/// each player's swatch, name and count of living units, "8 units".
+pub fn unit_counts(context: &mut ScreenContext<'_, '_>, battle: &BattleState, arena: Rect) {
+    let Place::Match(in_match) = &context.input.view.place else {
+        return;
+    };
+    let ctx = context.egui.clone();
+    let chat_top = ctx.memory(|memory| {
+        let layer = egui::LayerId::new(Order::Middle, chat_lines_id());
+        if memory.areas().visible_last_frame(&layer) {
+            memory.area_rect(chat_lines_id()).map(|rect| rect.top())
+        } else {
+            None
+        }
+    });
+    let bottom =
+        chat_top.map_or(arena.bottom(), |top| top.min(arena.bottom())) - ITEM_SPACING_POINTS;
+    let looks = context.looks;
+    let weight = context.input.settings.interface.team_patterns;
+    egui::Area::new(Id::unique("battle_unit_counts"))
+        .order(Order::Middle)
+        .pivot(Align2::LEFT_BOTTOM)
+        .fixed_pos(egui::pos2(arena.left() + PANEL_MARGIN_POINTS, bottom))
+        .interactable(false)
+        .show(&ctx, |ui| {
+            egui::Frame::new()
+                .fill(colour(COLOURS.panel))
+                .inner_margin(egui::Margin::symmetric(8, 4))
+                .corner_radius(CORNER_RADIUS_POINTS)
+                .show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        for player in hud_order(in_match) {
+                            let living = battle
+                                .units
+                                .iter()
+                                .filter(|unit| unit.alive && unit.owner == player.slot)
+                                .count();
+                            team_swatch(ui, &looks, player.colour, weight);
+                            ui.label(match_name(in_match, player.slot));
+                            ui.label(
+                                RichText::new(units_words(living))
+                                    .color(colour(COLOURS.muted_text)),
+                            );
+                            ui.add_space(ITEM_SPACING_POINTS * 2.0);
+                        }
+                    });
+                });
+        });
+}
+
+/// Paints the warning sign that goes with an alert (R11.4): a triangle with
+/// an exclamation mark in the warning colour, one body line high.
+pub fn warning_sign(ui: &mut Ui) -> Response {
+    let (rect, response) = ui.allocate_exact_size(egui::Vec2::splat(BODY_POINTS), Sense::hover());
+    let warning = colour(COLOURS.warning);
+    let stroke = Stroke::new(1.5, warning);
+    let top = egui::pos2(rect.center().x, rect.top() + 1.0);
+    let left = egui::pos2(rect.left() + 1.0, rect.bottom() - 1.0);
+    let right = egui::pos2(rect.right() - 1.0, rect.bottom() - 1.0);
+    let painter = ui.painter();
+    painter.add(egui::Shape::closed_line(vec![top, right, left], stroke));
+    let x = rect.center().x;
+    painter.line_segment(
+        [
+            egui::pos2(x, rect.top() + 5.0),
+            egui::pos2(x, rect.bottom() - 6.0),
+        ],
+        stroke,
+    );
+    painter.circle_filled(egui::pos2(x, rect.bottom() - 3.5), 1.0, warning);
+    response
+}
+
+// ---------------------------------------------------------------------------
+// The screen.
+// ---------------------------------------------------------------------------
 
 /// Shows the screen for one frame: draws it from the frame's input and
 /// pushes what the player asks onto the frame's output.
-pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {}
+pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
+    let view = context.input.view;
+    let Place::Match(in_match) = &view.place else {
+        return;
+    };
+    let PhaseView::Battle(battle) = &in_match.phase else {
+        return;
+    };
+    if context.opened {
+        // Section 12.10: the Battle screen opens with no control focused.
+        focus::start_on_nothing(context.egui);
+    }
+    if state.battle != Some((battle.round, battle.attempt)) {
+        *state = State {
+            speed: state.speed,
+            battle: Some((battle.round, battle.attempt)),
+            ..State::default()
+        };
+    }
 
-/// The screen's part of the text table.
-pub const TEXT: &[TextEntry] = &[];
+    top_bar(context, battle.round, battle.battle.tick);
+    let area = context.ui.available_rect_before_wrap();
+    let status_top = (area.bottom() - MATCH_BAR_HEIGHT_POINTS).max(area.top());
+    let arena = Rect::from_min_max(area.min, egui::pos2(area.right(), status_top));
+    let status = Rect::from_min_max(egui::pos2(area.left(), status_top), area.max);
+    let arena_view = report_arena(context, arena);
+
+    status_row(context, in_match, battle, status, state);
+    unit_counts(context, battle.battle, arena);
+    let world = World {
+        camera: context.input.camera,
+        view: arena_view,
+        zoom: context.egui.zoom_factor(),
+        battle,
+    };
+    inspect(context, &world, state);
+    damage_numbers(context, &world, arena, state);
+    let hovered = hovered_unit(context, &world, arena);
+    let carded = hovered.or_else(|| state.inspected.map(|inspected| inspected.unit));
+    if let Some(unit) = carded.and_then(|id| battle.battle.unit(id)) {
+        unit_card(context, in_match, &world, arena, unit);
+    }
+    context.ui.advance_cursor_after_rect(area);
+}
+
+/// The status row: the sync line at the left, the speed control at the
+/// right (section 10.6), one line high (section 10.1).
+fn status_row(
+    context: &mut ScreenContext<'_, '_>,
+    in_match: &MatchView<'_>,
+    battle: &BattleView<'_>,
+    rect: Rect,
+    state: &mut State,
+) {
+    context
+        .ui
+        .painter()
+        .rect_filled(rect, 0, colour(COLOURS.panel));
+    let sync = match in_match.mode {
+        PlayMode::Online => context.input.view.online.sync,
+        PlayMode::AgainstAi | PlayMode::Replay | PlayMode::Sandbox => None,
+    };
+    let with_speed = in_match.mode != PlayMode::Sandbox;
+    let own = own_speed(in_match);
+    for action in context.input.actions {
+        let faster = match action {
+            Action::BattleSpeedUp => true,
+            Action::BattleSpeedDown => false,
+            _ => continue,
+        };
+        if let Some(speed) = step_speed(own, faster).filter(|_| with_speed) {
+            context.out.commands.push(Command::SetSpeed(speed));
+        }
+    }
+    let sentence = speed_sentence(in_match, battle.speed_in_use);
+    let commands = &mut context.out.commands;
+    context.ui.scope_builder(
+        UiBuilder::new()
+            .max_rect(rect.shrink2(egui::vec2(PANEL_MARGIN_POINTS, 0.0)))
+            .layout(Layout::left_to_right(Align::Center)),
+        |ui| {
+            ui.set_clip_rect(rect);
+            if let Some(line) = sync {
+                let (words, alert) = sync_words(line);
+                if alert {
+                    warning_sign(ui);
+                    ui.label(RichText::new(words).color(colour(COLOURS.warning)));
+                } else {
+                    ui.label(words);
+                }
+            }
+            if !with_speed {
+                return;
+            }
+            let label = text(&SPEED);
+            let body = font(&TextStyle::Body);
+            let width_of = |ui: &Ui, words: &str| {
+                ui.painter()
+                    .layout_no_wrap(words.to_string(), body.clone(), Color32::WHITE)
+                    .size()
+                    .x
+            };
+            let spacing = ui.spacing().item_spacing.x;
+            let block = width_of(ui, label)
+                + 3.0 * (SPEED_BUTTON.x + spacing)
+                + width_of(ui, &sentence)
+                + 2.0 * spacing;
+            let room = ui.available_width() - block;
+            if room > 0.0 {
+                ui.add_space(room);
+            }
+            ui.label(label);
+            if !ui.memory(|memory| {
+                memory
+                    .focused()
+                    .is_some_and(|id| SPEEDS.iter().any(|s| id == speed_id(*s)))
+            }) {
+                let chosen = SPEEDS.iter().position(|speed| *speed == own).unwrap_or(0);
+                state.speed.set_current(chosen);
+            }
+            for (index, speed) in SPEEDS.iter().enumerate() {
+                let response = state.speed.item(
+                    ui,
+                    index,
+                    SPEEDS.len(),
+                    GroupAxis::Horizontal,
+                    |ui, sense| speed_button(ui, sense, *speed, *speed == own),
+                );
+                if response.clicked() && *speed != own {
+                    commands.push(Command::SetSpeed(*speed));
+                }
+            }
+            ui.add(egui::Label::new(sentence.as_str()).truncate());
+        },
+    );
+}
+
+/// The size of a speed button, in points.
+const SPEED_BUTTON: egui::Vec2 = egui::vec2(44.0, 28.0);
+
+/// The id of a speed button.
+fn speed_id(speed: BattleSpeed) -> Id {
+    Id::unique(("battle_speed", speed as u8))
+}
+
+/// One speed button. The player's own choice has a heavier frame and a
+/// tick (R11.4: not by colour alone).
+fn speed_button(ui: &mut Ui, sense: Sense, speed: BattleSpeed, chosen: bool) -> Response {
+    let (rect, _) = ui.allocate_exact_size(SPEED_BUTTON, Sense::hover());
+    let response = ui.interact(rect, speed_id(speed), sense);
+    let words = speed_words(speed);
+    response.widget_info(|| WidgetInfo::selected(Role::Button, true, chosen, &words));
+    if ui.is_rect_visible(rect) {
+        let painter = ui.painter();
+        painter.rect_filled(rect, CORNER_RADIUS_POINTS, colour(COLOURS.raised));
+        let (width, outline) = if chosen {
+            (2.0, colour(COLOURS.text))
+        } else if response.hovered() {
+            (1.0, colour(COLOURS.text))
+        } else {
+            (1.0, colour(CONTROL_OUTLINE))
+        };
+        painter.rect_stroke(
+            rect,
+            CORNER_RADIUS_POINTS,
+            Stroke::new(width, outline),
+            StrokeKind::Inside,
+        );
+        let centre = if chosen {
+            rect.center() + egui::vec2(6.0, 0.0)
+        } else {
+            rect.center()
+        };
+        painter.text(
+            centre,
+            Align2::CENTER_CENTER,
+            &words,
+            font(&TextStyle::Body),
+            colour(COLOURS.text),
+        );
+        if chosen {
+            let at = egui::pos2(rect.left() + 7.0, rect.center().y);
+            painter.add(egui::Shape::line(
+                vec![
+                    at + egui::vec2(0.0, 0.0),
+                    at + egui::vec2(3.0, 3.5),
+                    at + egui::vec2(8.0, -4.0),
+                ],
+                Stroke::new(2.0, colour(COLOURS.success)),
+            ));
+        }
+    }
+    response
+}
+
+/// What a frame needs to place things in the world on the screen.
+struct World<'w, 'v> {
+    camera: &'w Camera,
+    /// The arena view, in logical pixels.
+    view: ViewRect,
+    /// Logical pixels per point.
+    zoom: f32,
+    battle: &'w BattleView<'v>,
+}
+
+impl World<'_, '_> {
+    /// Where a unit is drawn this frame: between its place one tick before
+    /// and its place now, by the fraction of the tick that has passed
+    /// (section 6.8).
+    fn unit_at(&self, unit: &Unit) -> WorldPoint {
+        let now = (float(unit.pos.x), float(unit.pos.y));
+        let before = self
+            .battle
+            .previous_positions
+            .binary_search_by_key(&unit.id, |(id, _)| *id)
+            .ok()
+            .and_then(|index| self.battle.previous_positions.get(index))
+            .map_or(now, |(_, pos)| (float(pos.x), float(pos.y)));
+        let fraction = self.battle.tick_fraction;
+        let t = if fraction.denominator == 0 {
+            1.0
+        } else {
+            (fraction.numerator as f32 / fraction.denominator as f32).clamp(0.0, 1.0)
+        };
+        WorldPoint {
+            x: before.0 + (now.0 - before.0) * t,
+            y: before.1 + (now.1 - before.1) * t,
+        }
+    }
+
+    /// A world point on the screen, in points.
+    fn to_points(&self, at: WorldPoint) -> Pos2 {
+        let screen = world_to_screen(self.camera, self.view, at);
+        egui::pos2(screen.x / self.zoom, screen.y / self.zoom)
+    }
+
+    /// A screen point, in points, in the world.
+    fn to_world(&self, at: Pos2) -> WorldPoint {
+        screen_to_world(
+            self.camera,
+            self.view,
+            ScreenPoint {
+                x: at.x * self.zoom,
+                y: at.y * self.zoom,
+            },
+        )
+    }
+
+    /// Points per world unit at the camera's current zoom.
+    fn points_per_unit(&self) -> f32 {
+        let height = self.camera.view_height.current;
+        if height > 0.0 {
+            self.view.height / height / self.zoom
+        } else {
+            0.0
+        }
+    }
+
+    /// A unit's radius, in world units.
+    fn radius(&self, unit: &Unit) -> f32 {
+        float(self.battle.battle.stats_of(unit).radius)
+    }
+
+    /// The living units, in ID order.
+    fn living(&self) -> impl Iterator<Item = &Unit> {
+        self.battle.battle.units.iter().filter(|unit| unit.alive)
+    }
+}
+
+/// Section 10.6: the living unit under the pointer, when the pointer is over
+/// the arena view and nothing drawn over it: the one whose centre is
+/// nearest, the lower ID on a tie.
+fn hovered_unit(
+    context: &ScreenContext<'_, '_>,
+    world: &World<'_, '_>,
+    arena: Rect,
+) -> Option<UnitId> {
+    let ctx = context.egui;
+    let pointer = ctx.pointer_hover_pos().filter(|at| arena.contains(*at))?;
+    let on_top = ctx.layer_id_at(pointer);
+    if on_top.is_some_and(|layer| layer.order != Order::Background) {
+        return None;
+    }
+    let at = world.to_world(pointer);
+    world
+        .living()
+        .filter_map(|unit| {
+            let pos = world.unit_at(unit);
+            let distance = (pos.x - at.x).hypot(pos.y - at.y);
+            (distance <= world.radius(unit)).then_some((distance, unit.id))
+        })
+        .min_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal))
+        .map(|(_, id)| id)
+}
+
+/// Section 10.6: `battle.inspect_next` and `battle.inspect_previous`. The
+/// first press shows the card of the living unit nearest the centre of the
+/// view (the lower ID on a tie); further presses step through the living
+/// units inside the view in the order of their IDs. Escape or any camera
+/// movement closes the card, and so does the unit's death.
+fn inspect(context: &mut ScreenContext<'_, '_>, world: &World<'_, '_>, state: &mut State) {
+    let mark = CameraMark::of(world.camera);
+    if let Some(inspected) = state.inspected {
+        let alive = world
+            .battle
+            .battle
+            .unit(inspected.unit)
+            .is_some_and(|unit| unit.alive);
+        if inspected.camera != mark || !alive {
+            state.inspected = None;
+        } else if focus::take_escape(context.egui) {
+            state.inspected = None;
+            return;
+        }
+    }
+    for action in context.input.actions {
+        let forward = match action {
+            Action::BattleInspectNext => true,
+            Action::BattleInspectPrevious => false,
+            _ => continue,
+        };
+        let next = match state.inspected {
+            None => nearest_to_centre(world),
+            Some(inspected) => step_in_view(world, inspected.unit, forward),
+        };
+        state.inspected = next.map(|unit| Inspected { unit, camera: mark });
+    }
+}
+
+/// The living unit nearest the centre of the view, the lower ID on a tie.
+fn nearest_to_centre(world: &World<'_, '_>) -> Option<UnitId> {
+    let centre = world.camera.focus.current;
+    world
+        .living()
+        .map(|unit| {
+            let pos = world.unit_at(unit);
+            ((pos.x - centre.x).hypot(pos.y - centre.y), unit.id)
+        })
+        .min_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal))
+        .map(|(_, id)| id)
+}
+
+/// The next (or previous) living unit inside the view after `from`, in ID
+/// order, going round at the end.
+fn step_in_view(world: &World<'_, '_>, from: UnitId, forward: bool) -> Option<UnitId> {
+    let view = Rect::from_min_size(
+        egui::pos2(world.view.x, world.view.y),
+        egui::vec2(world.view.width, world.view.height),
+    );
+    let inside: Vec<UnitId> = world
+        .living()
+        .filter(|unit| {
+            let screen = world_to_screen(world.camera, world.view, world.unit_at(unit));
+            view.contains(egui::pos2(screen.x, screen.y))
+        })
+        .map(|unit| unit.id)
+        .collect();
+    if forward {
+        inside
+            .iter()
+            .find(|id| **id > from)
+            .or(inside.first())
+            .copied()
+    } else {
+        inside
+            .iter()
+            .rev()
+            .find(|id| **id < from)
+            .or(inside.last())
+            .copied()
+    }
+}
+
+/// Section 10.6: with the Damage numbers setting on, the HP each hit removed
+/// as a number above the unit for 0.6 s, from the simulation's `Hit` events;
+/// with reduced motion they appear and disappear without moving or fading.
+fn damage_numbers(
+    context: &mut ScreenContext<'_, '_>,
+    world: &World<'_, '_>,
+    arena: Rect,
+    state: &mut State,
+) {
+    let interface = &context.input.settings.interface;
+    let now = context.input.now_ms;
+    if !interface.damage_numbers {
+        state.numbers.clear();
+        return;
+    }
+    for event in context.input.events {
+        let PresentationEvent::Battle(BattleEvent::Hit {
+            victim,
+            removed,
+            pos,
+            ..
+        }) = event
+        else {
+            continue;
+        };
+        if *removed <= Fx::ZERO {
+            continue;
+        }
+        let radius = world
+            .battle
+            .battle
+            .unit(*victim)
+            .map_or(0.0, |unit| world.radius(unit));
+        state.numbers.push(DamageNumber {
+            at: WorldPoint {
+                x: float(pos.x),
+                y: float(pos.y),
+            },
+            radius,
+            words: hp(*removed),
+            since_ms: now,
+        });
+    }
+    state
+        .numbers
+        .retain(|number| now.saturating_sub(number.since_ms) < DAMAGE_NUMBER_MS);
+    if state.numbers.is_empty() {
+        return;
+    }
+    let reduced = interface.reduced_motion;
+    let painter = context
+        .egui
+        .layer_painter(egui::LayerId::new(
+            Order::Middle,
+            Id::unique("battle_damage_numbers"),
+        ))
+        .with_clip_rect(arena);
+    let scale = world.points_per_unit();
+    for number in &state.numbers {
+        let (rise, alpha) = number_motion(now.saturating_sub(number.since_ms), reduced);
+        let at = world.to_points(number.at)
+            - egui::vec2(
+                0.0,
+                number.radius * scale + ITEM_SPACING_POINTS / 2.0 + rise,
+            );
+        painter.text(
+            at,
+            Align2::CENTER_BOTTOM,
+            &number.words,
+            font(&TextStyle::Body),
+            colour(COLOURS.text).gamma_multiply(alpha),
+        );
+    }
+    if !reduced {
+        context.egui.request_repaint();
+    }
+}
+
+/// How far a damage number has risen, in points, and how opaque it is,
+/// `age_ms` after it appeared. With reduced motion it neither moves nor
+/// fades (section 10.6, R11.5).
+pub fn number_motion(age_ms: u64, reduced_motion: bool) -> (f32, f32) {
+    if reduced_motion {
+        return (0.0, 1.0);
+    }
+    let age = (age_ms.min(DAMAGE_NUMBER_MS) as f32) / DAMAGE_NUMBER_MS as f32;
+    (DAMAGE_NUMBER_RISE_POINTS * age, 1.0 - age)
+}
+
+/// Section 10.6: the card of a unit: its kind, HP of maximum, barrier HP if
+/// it has a barrier, the owner's swatch and name, and its damage dealt,
+/// soaked and kills this round. It stands beside the unit, inside the arena
+/// view.
+fn unit_card(
+    context: &mut ScreenContext<'_, '_>,
+    in_match: &MatchView<'_>,
+    world: &World<'_, '_>,
+    arena: Rect,
+    unit: &Unit,
+) {
+    let stats = world.battle.battle.stats_of(unit);
+    let at = world.to_points(world.unit_at(unit))
+        + egui::vec2(
+            world.radius(unit) * world.points_per_unit() + ITEM_SPACING_POINTS * 2.0,
+            0.0,
+        );
+    let entry = in_match
+        .players
+        .iter()
+        .find(|player| player.slot == unit.owner)
+        .map_or(0, |player| player.colour);
+    let owner = match_name(in_match, unit.owner);
+    let looks = context.looks;
+    let weight = context.input.settings.interface.team_patterns;
+    let ctx = context.egui.clone();
+    egui::Area::new(Id::unique("battle_unit_card"))
+        .order(Order::Foreground)
+        .pivot(Align2::LEFT_CENTER)
+        .fixed_pos(at)
+        .constrain_to(arena)
+        .interactable(false)
+        .show(&ctx, |ui| {
+            egui::Frame::new()
+                .fill(colour(COLOURS.panel))
+                .stroke(Stroke::new(1.0, colour(CONTROL_OUTLINE)))
+                .inner_margin(egui::Margin::same(ITEM_SPACING_POINTS as i8))
+                .corner_radius(CORNER_RADIUS_POINTS)
+                .show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new(kind_name(unit.kind)).strong());
+                        ui.add_space(ITEM_SPACING_POINTS);
+                        team_swatch(ui, &looks, entry, weight);
+                        ui.label(owner);
+                    });
+                    ui.horizontal(|ui| {
+                        ui.label(fill(
+                            &CARD_HP,
+                            &[(NUMBER, &hp(unit.hp)), (MAX, &hp(stats.max_hp))],
+                        ));
+                        if stats.barrier_hp > Fx::ZERO {
+                            ui.add_space(ITEM_SPACING_POINTS);
+                            ui.label(fill(
+                                &CARD_BARRIER,
+                                &[(NUMBER, &hp(unit.barrier_hp)), (MAX, &hp(stats.barrier_hp))],
+                            ));
+                        }
+                    });
+                    ui.label(
+                        RichText::new(text(&CARD_THIS_ROUND))
+                            .small()
+                            .color(colour(COLOURS.muted_text)),
+                    );
+                    ui.label(fill(
+                        &CARD_STATISTICS,
+                        &[
+                            ("DEALT", &raw_sum(unit.damage_dealt)),
+                            ("SOAKED", &raw_sum(unit.damage_soaked)),
+                            ("KILLS", &thousands(i64::from(unit.kills))),
+                        ],
+                    ));
+                });
+        });
+}

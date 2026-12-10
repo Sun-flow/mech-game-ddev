@@ -35,7 +35,7 @@ use crate::base::theme::{
 };
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 /// What the screen keeps from one frame to the next: where focus is among
 /// the cards, and whether a third pick was just refused.
