@@ -18,7 +18,7 @@
 //! | `lobby.rs` | The lobby (section 10.3) | `match_flow`, package 21 |
 //! | `match_view.rs` | What every match screen shows; the phases as one enum | `match_flow`, package 21 |
 //! | `phases.rs` | Ban, build and battle (sections 10.4 to 10.6) | `match_flow`, package 21 |
-//! | `result.rs` | Round result and game over (sections 10.7 and 10.8) | `match_flow`, package 21 |
+//! | `result.rs` | Round result and game over (sections 10.7 and 10.8), with the damage chart and the match statistics | `match_flow`, package 21 |
 //! | `online.rs` | What only an online session shows: hosting and joining, the invite, chat, the banner, the sync line, connections | `online`, package 23 |
 
 mod lobby;
@@ -28,12 +28,17 @@ mod phases;
 mod result;
 
 pub use lobby::LobbyView;
-pub use match_view::{EscapeOptions, MatchView, PhaseView, PlayerView, TickDigest};
+pub use match_view::{
+    EscapeOptions, MatchCheck, MatchView, PhaseView, PlayerView, RoundCheck, TickDigest,
+};
 pub use online::{
     Banner, ChatLine, ChatView, ConnectionStatus, HostingState, JoinState, OnlineView, SyncLine,
 };
 pub use phases::{BanStage, BanView, BattleView, BuildStage, BuildView, RevealedBan, TickFraction};
-pub use result::{Confirmation, GameOverView, MatchEnd, ResultClock, ResultView, RoundSummary};
+pub use result::{
+    Confirmation, DamageRow, GameOverView, MatchEnd, PackDamage, PlayerRoundStatistics,
+    ResultClock, ResultView, RoundStatistics, RoundSummary,
+};
 
 /// The whole view: where the session is, and what an online session adds.
 #[derive(Clone, PartialEq, Eq, Debug)]
