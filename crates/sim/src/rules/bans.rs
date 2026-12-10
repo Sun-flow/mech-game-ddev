@@ -1,30 +1,40 @@
 //! Draft and ban (SPECS.md rule R8.29).
 
-#![expect(
-    unused_variables,
-    reason = "the bodies are placeholders until package 15 fills them"
-)]
-
-use super::{MatchState, PlanError};
-use crate::data::UnitKind;
+use super::{MatchState, PlanError, PlanFault};
+use crate::data::{UnitKind, rule_constants};
 
 /// R8.29: checks one player's revealed pick list, given as kind numbers. A
 /// list with more than 2 entries, a repeated kind or an unknown kind is an
 /// invalid plan (R7.11): the error's fault is `BanList`.
 pub fn validate_ban_list(picks: &[u8]) -> Result<Vec<UnitKind>, PlanError> {
-    todo!()
+    let most_picks = rule_constants().bans_per_player;
+    if u32::try_from(picks.len()).map_or(true, |count| count > most_picks) {
+        return Err(PlanError::of_whole_plan(PlanFault::BanList));
+    }
+    let mut kinds = Vec::with_capacity(picks.len());
+    for (index, &number) in picks.iter().enumerate() {
+        let kind = UnitKind::from_number(number)
+            .filter(|kind| !kinds.contains(kind))
+            .ok_or_else(|| PlanError::at_entry(PlanFault::BanList, index))?;
+        kinds.push(kind);
+    }
+    Ok(kinds)
 }
 
 /// R8.29: adds one player's valid picks to the banned set of the match, which
 /// is the union of all players' picks.
 pub fn apply_bans(state: &mut MatchState, picks: &[UnitKind]) {
-    todo!()
+    for pick in picks {
+        if let Err(place) = state.banned.binary_search(pick) {
+            state.banned.insert(place, *pick);
+        }
+    }
 }
 
 /// Whether `kind` is banned in this match: it cannot be bought by anyone and
 /// is absent from every shop (domain rule 16).
 pub fn is_banned(state: &MatchState, kind: UnitKind) -> bool {
-    todo!()
+    state.banned.contains(&kind)
 }
 
 #[cfg(test)]

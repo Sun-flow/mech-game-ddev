@@ -1,14 +1,10 @@
 //! The round result and the end of the match (SPECS.md rules R8.16 and
 //! R8.30).
 
-#![expect(
-    unused_variables,
-    reason = "the bodies are placeholders until package 15 fills them"
-)]
-
-use super::MatchState;
+use super::{MatchState, StatTotals};
+use crate::data::{UnitKind, pack};
 use crate::num::{Slot, TeamId};
-use crate::state::BattleState;
+use crate::state::{BattlePlayer, BattleState, Unit};
 
 /// How a round ended (R8.16). The event log writes `win`, `draw` and
 /// `timeout` (section 13.2).
@@ -58,31 +54,147 @@ pub enum MatchDecision {
 
 /// R8.16: the round result of a battle that is over.
 pub fn round_result(battle: &BattleState) -> RoundResult {
-    todo!()
+    match teams_with_a_living_unit(&battle.units).as_slice() {
+        [] => RoundResult {
+            outcome: RoundOutcome::Draw,
+            winner_team: None,
+            lp_losses: lp_losses(battle, |_| 0),
+        },
+        [winner] => {
+            let survivors_value = living_units_value(&battle.units, *winner);
+            RoundResult {
+                outcome: RoundOutcome::Win,
+                winner_team: Some(*winner),
+                lp_losses: lp_losses(battle, |player| {
+                    if player.team == *winner {
+                        0
+                    } else {
+                        survivors_value
+                    }
+                }),
+            }
+        }
+        _ => RoundResult {
+            outcome: RoundOutcome::Timeout,
+            winner_team: None,
+            lp_losses: lp_losses(battle, |player| {
+                living_enemy_units(&battle.units, player.team)
+            }),
+        },
+    }
+}
+
+/// The teams that have a living unit, in ascending order, each once.
+fn teams_with_a_living_unit(units: &[Unit]) -> Vec<TeamId> {
+    let mut teams: Vec<TeamId> = units
+        .iter()
+        .filter(|unit| unit.alive)
+        .map(|unit| unit.team)
+        .collect();
+    teams.sort_unstable();
+    teams.dedup();
+    teams
+}
+
+/// What every player of the battle loses, in the battle's order of players
+/// (slot order), where `loss_of` gives one player's loss.
+fn lp_losses(battle: &BattleState, loss_of: impl Fn(&BattlePlayer) -> i32) -> Vec<LpLoss> {
+    battle
+        .players
+        .iter()
+        .map(|player| LpLoss {
+            slot: player.slot,
+            loss: loss_of(player),
+        })
+        .collect()
+}
+
+/// R8.16: the summed unit values of the living units of `team`.
+fn living_units_value(units: &[Unit], team: TeamId) -> i32 {
+    let value = units
+        .iter()
+        .filter(|unit| unit.alive && unit.team == team)
+        .map(unit_value)
+        .fold(0, u32::saturating_add);
+    i32::try_from(value).unwrap_or(i32::MAX)
+}
+
+/// R8.16: the unit value of a unit; one spawned by Scavenge counts as Chaff.
+fn unit_value(unit: &Unit) -> u32 {
+    let counted_as = if unit.id.is_spawned() {
+        UnitKind::Chaff
+    } else {
+        unit.kind
+    };
+    pack(counted_as).unit_value
+}
+
+/// R8.16: how many living units are enemies of `team`.
+fn living_enemy_units(units: &[Unit], team: TeamId) -> i32 {
+    let enemies = units
+        .iter()
+        .filter(|unit| unit.alive && unit.team != team)
+        .count();
+    i32::try_from(enemies).unwrap_or(i32::MAX)
 }
 
 /// R8.16 and R8.30, for a round that counts (R7.12): subtracts the LP losses,
 /// then puts out every player whose LP is 0 or less.
 pub fn apply_round_result(state: &mut MatchState, result: &RoundResult) {
-    todo!()
+    for lost in &result.lp_losses {
+        if let Some(player) = state.player_mut(lost.slot) {
+            player.lp = player.lp.saturating_sub(lost.loss);
+        }
+    }
+    for player in &mut state.players {
+        if player.lp <= 0 {
+            player.out = true;
+        }
+    }
 }
 
 /// R8.16, statistics (UN15), for a round that counts: each unit's damage
 /// dealt, damage soaked and kills are added to its pack's totals for the
 /// round and for the match.
 pub fn record_statistics(state: &mut MatchState, battle: &BattleState) {
-    todo!()
+    for totals in &mut state.pack_totals {
+        totals.last_round = StatTotals::default();
+    }
+    for unit in &battle.units {
+        if let Some(totals) = state.pack_totals_mut(unit.pack_id) {
+            add_unit_statistics(&mut totals.last_round, unit);
+            add_unit_statistics(&mut totals.whole_match, unit);
+        }
+    }
+}
+
+/// Adds one unit's statistics of a battle to `totals`.
+fn add_unit_statistics(totals: &mut StatTotals, unit: &Unit) {
+    totals.damage_dealt = totals.damage_dealt.saturating_add(unit.damage_dealt);
+    totals.damage_soaked = totals.damage_soaked.saturating_add(unit.damage_soaked);
+    totals.kills = totals.kills.saturating_add(unit.kills);
 }
 
 /// R8.30: whether the match is decided.
 pub fn match_decision(state: &MatchState) -> MatchDecision {
-    todo!()
+    let mut teams_still_in = state
+        .players
+        .iter()
+        .filter(|player| !player.out)
+        .map(|player| player.team);
+    match teams_still_in.next() {
+        None => MatchDecision::Draw,
+        Some(team) if teams_still_in.all(|other| other == team) => MatchDecision::Won(team),
+        Some(_) => MatchDecision::Undecided,
+    }
 }
 
 /// R8.30: puts out a player who surrenders or forfeits, whatever their LP.
 /// The caller then asks [`match_decision`].
 pub fn put_out(state: &mut MatchState, slot: Slot) {
-    todo!()
+    if let Some(player) = state.player_mut(slot) {
+        player.out = true;
+    }
 }
 
 #[cfg(test)]

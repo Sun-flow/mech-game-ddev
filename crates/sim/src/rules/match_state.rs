@@ -1,12 +1,10 @@
 //! The match state (SPECS.md rule R8.17).
 
-#![expect(
-    unused_variables,
-    reason = "the bodies are placeholders until package 15 fills them"
-)]
-
-use crate::data::{LayoutId, Tech, UnitKind, WallLayoutId};
+use crate::data::{self, LayoutId, SeatRow, Tech, UnitKind, WallLayoutId, rule_constants};
 use crate::num::{PackId, Slot, TeamId, UnitId, Vec2};
+
+/// R6.19: the counter of the first unit a player buys in a match.
+const FIRST_UNIT_COUNTER: u32 = 1;
 
 /// R8.17: what the rules of sections 8.9 and 8.11 read and change. `session`
 /// keeps it. All of it follows from the match's inputs (the lobby settings,
@@ -103,18 +101,67 @@ pub struct StatTotals {
 /// with the starting life points, no gold, no packs, no techs and unit
 /// counter 1; nothing banned; round 0.
 pub fn new_match(layout: LayoutId, wall_layout: WallLayoutId) -> MatchState {
-    todo!()
+    MatchState {
+        layout,
+        wall_layout,
+        banned: Vec::new(),
+        round: 0,
+        players: data::layout(layout)
+            .seats
+            .iter()
+            .map(starting_player)
+            .collect(),
+        pack_totals: Vec::new(),
+    }
+}
+
+/// R8.20: the player of `seat` as a match starts them.
+fn starting_player(seat: &SeatRow) -> PlayerState {
+    PlayerState {
+        slot: seat.slot,
+        team: seat.team,
+        lp: rule_constants().starting_life_points,
+        gold: 0,
+        out: false,
+        packs: Vec::new(),
+        techs: Vec::new(),
+        next_unit_counter: FIRST_UNIT_COUNTER,
+    }
 }
 
 impl MatchState {
     /// The player in `slot`.
     pub fn player(&self, slot: Slot) -> Option<&PlayerState> {
-        todo!()
+        self.players.iter().find(|player| player.slot == slot)
     }
 
     /// The player in `slot`, for changing.
     pub fn player_mut(&mut self, slot: Slot) -> Option<&mut PlayerState> {
-        todo!()
+        self.players.iter_mut().find(|player| player.slot == slot)
+    }
+
+    /// The totals of `pack`, for changing. A pack without totals gets them
+    /// first, at zero, at its place in the ascending order of pack IDs.
+    pub(super) fn pack_totals_mut(&mut self, pack: PackId) -> Option<&mut PackTotals> {
+        let found = self
+            .pack_totals
+            .binary_search_by_key(&pack, |totals| totals.pack);
+        let index = found.unwrap_or_else(|place| {
+            self.pack_totals.insert(place, PackTotals::at_zero(pack));
+            place
+        });
+        self.pack_totals.get_mut(index)
+    }
+}
+
+impl PackTotals {
+    /// The totals of a pack that has not fought yet.
+    fn at_zero(pack: PackId) -> PackTotals {
+        PackTotals {
+            pack,
+            last_round: StatTotals::default(),
+            whole_match: StatTotals::default(),
+        }
     }
 }
 

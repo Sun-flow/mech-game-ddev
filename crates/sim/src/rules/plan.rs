@@ -1,14 +1,10 @@
 //! The round plan: validating, applying and placing (SPECS.md rules R8.21 to
 //! R8.24).
 
-#![expect(
-    unused_variables,
-    reason = "the bodies are placeholders until package 15 fills them"
-)]
-
-use super::MatchState;
-use crate::data::UnitKind;
-use crate::num::{Rect, Slot, UnitId, Vec2};
+use super::{MatchState, OwnedTech, PlacedPack, PlayerState, is_banned, tech_cost};
+use crate::data::{Tech, UnitKind, WallLayoutId, layout, pack, rule_constants, wall_layout};
+use crate::field::blocked_rect;
+use crate::num::{Fx, PackId, Rect, Slot, UnitId, Vec2};
 
 /// R8.21: what a player does in a build phase.
 ///
@@ -107,7 +103,7 @@ pub enum TechFault {
 /// it returns the player's gold after the round. An empty plan is valid. The
 /// state is not changed.
 pub fn validate_plan(state: &MatchState, slot: Slot, plan: &RoundPlan) -> Result<u32, PlanError> {
-    todo!()
+    check_plan(state, slot, plan).map(|accepted| accepted.gold_after)
 }
 
 /// R8.22: validates the plan as [`validate_plan`] does and, if it is valid,
@@ -115,19 +111,257 @@ pub fn validate_plan(state: &MatchState, slot: Slot, plan: &RoundPlan) -> Result
 /// are owned, the gold is spent and the unit counter moves on. Returns the
 /// player's gold after the round. On failure the state is not changed.
 pub fn apply_plan(state: &mut MatchState, slot: Slot, plan: &RoundPlan) -> Result<u32, PlanError> {
-    todo!()
+    let accepted = check_plan(state, slot, plan)?;
+    let player = state.player_mut(slot).ok_or(NO_PLAYER_IN_SLOT)?;
+    player.gold = accepted.gold_after;
+    player.next_unit_counter = accepted.next_unit_counter;
+    player.techs.extend_from_slice(&accepted.techs);
+    player.packs.extend_from_slice(&accepted.packs);
+    for placed in &accepted.packs {
+        // Looking the totals up is what creates them, at zero.
+        state.pack_totals_mut(PackId(placed.first_unit_id.0));
+    }
+    Ok(accepted.gold_after)
+}
+
+/// A plan for a slot that has no player: no unit ID can carry that player's
+/// slot (R8.22 step 2), and no entry is at fault.
+const NO_PLAYER_IN_SLOT: PlanError = PlanError::of_whole_plan(PlanFault::UnitId);
+
+impl PlanError {
+    /// A failure of the entry at `index` of the list being checked.
+    pub(super) fn at_entry(fault: PlanFault, index: usize) -> PlanError {
+        PlanError {
+            fault,
+            index: u32::try_from(index).ok(),
+        }
+    }
+
+    /// A failure that is not about one entry.
+    pub(super) const fn of_whole_plan(fault: PlanFault) -> PlanError {
+        PlanError { fault, index: None }
+    }
+}
+
+/// A plan that passed every check of R8.22: what applying it changes.
+struct AcceptedPlan {
+    /// The plan's packs as the match state keeps them, in purchase order.
+    packs: Vec<PlacedPack>,
+    /// The plan's techs as the match state keeps them, in purchase order.
+    techs: Vec<OwnedTech>,
+    /// The player's next free unit counter after the plan's packs.
+    next_unit_counter: u32,
+    /// The player's gold after the round.
+    gold_after: u32,
+}
+
+/// R8.22: the five checks, in the rule's order.
+fn check_plan(state: &MatchState, slot: Slot, plan: &RoundPlan) -> Result<AcceptedPlan, PlanError> {
+    let player = state.player(slot).ok_or(NO_PLAYER_IN_SLOT)?;
+    let kinds = check_pack_count_and_kinds(state, &plan.packs)?;
+    let next_unit_counter = check_unit_ids(player, &plan.packs, &kinds)?;
+    check_placements(state, slot, &plan.packs, &kinds)?;
+    let techs = check_techs(player, &kinds, &plan.techs)?;
+    let gold_after = gold_after_buying(player, &kinds, &techs)
+        .ok_or(PlanError::of_whole_plan(PlanFault::Gold))?;
+    let packs = plan
+        .packs
+        .iter()
+        .zip(&kinds)
+        .map(|(planned, &kind)| PlacedPack {
+            kind,
+            centre: planned.centre,
+            rotated: planned.rotated,
+            first_unit_id: planned.first_unit_id,
+            round: state.round,
+        })
+        .collect();
+    Ok(AcceptedPlan {
+        packs,
+        techs,
+        next_unit_counter,
+        gold_after,
+    })
+}
+
+/// R8.22 step 1: at most 3 packs, each of a kind that exists and is not
+/// banned. Returns the kinds of the packs, in the plan's order.
+fn check_pack_count_and_kinds(
+    state: &MatchState,
+    packs: &[PlannedPack],
+) -> Result<Vec<UnitKind>, PlanError> {
+    let most_packs = rule_constants().packs_per_round;
+    if u32::try_from(packs.len()).map_or(true, |count| count > most_packs) {
+        return Err(PlanError::of_whole_plan(PlanFault::PackCount));
+    }
+    packs
+        .iter()
+        .enumerate()
+        .map(|(index, planned)| {
+            UnitKind::from_number(planned.kind)
+                .filter(|&kind| !is_banned(state, kind))
+                .ok_or_else(|| PlanError::at_entry(PlanFault::Kind, index))
+        })
+        .collect()
+}
+
+/// R8.22 step 2: every pack's unit IDs belong to the player and are free.
+/// Returns the player's next free counter after the last pack.
+fn check_unit_ids(
+    player: &PlayerState,
+    packs: &[PlannedPack],
+    kinds: &[UnitKind],
+) -> Result<u32, PlanError> {
+    let mut next_free = player.next_unit_counter;
+    for (index, (planned, &kind)) in packs.iter().zip(kinds).enumerate() {
+        next_free = counter_after_pack(player.slot, next_free, planned.first_unit_id, kind)
+            .ok_or_else(|| PlanError::at_entry(PlanFault::UnitId, index))?;
+    }
+    Ok(next_free)
+}
+
+/// R8.22 step 2 for one pack of `kind` whose first unit is `first_unit_id`:
+/// the ID carries the player's slot, its counter is at least `next_free`,
+/// and the pack's last unit stays within the counters of bought packs
+/// (R6.19). Returns the next free counter after the pack, or `None` when
+/// the ID is not valid.
+fn counter_after_pack(
+    slot: Slot,
+    next_free: u32,
+    first_unit_id: UnitId,
+    kind: UnitKind,
+) -> Option<u32> {
+    let first = first_unit_id.counter();
+    let last = first.checked_add(pack(kind).size.checked_sub(1)?)?;
+    let valid =
+        first_unit_id.owner() == slot && first >= next_free && last <= UnitId::MAX_PACK_COUNTER;
+    if valid { last.checked_add(1) } else { None }
+}
+
+/// R8.22 step 3: every pack's placement is valid against what the player
+/// placed in earlier rounds and the packs before it in the plan.
+fn check_placements(
+    state: &MatchState,
+    slot: Slot,
+    packs: &[PlannedPack],
+    kinds: &[UnitKind],
+) -> Result<(), PlanError> {
+    for (index, (planned, &kind)) in packs.iter().zip(kinds).enumerate() {
+        let earlier = packs.get(..index).unwrap_or_default();
+        check_placement(state, slot, earlier, kind, planned.centre, planned.rotated)
+            .map_err(|fault| PlanError::at_entry(PlanFault::Placement(fault), index))?;
+    }
+    Ok(())
+}
+
+/// R8.22 step 4: every tech can be bought, given what the player owns, the
+/// kinds of the plan's packs (`bought_kinds`) and the techs before it in the
+/// plan. Returns the techs, in the plan's order.
+fn check_techs(
+    player: &PlayerState,
+    bought_kinds: &[UnitKind],
+    techs: &[PlannedTech],
+) -> Result<Vec<OwnedTech>, PlanError> {
+    let mut bought = Vec::new();
+    for (index, planned) in techs.iter().enumerate() {
+        let tech = check_tech(player, bought_kinds, &bought, planned)
+            .map_err(|fault| PlanError::at_entry(PlanFault::Tech(fault), index))?;
+        bought.push(tech);
+    }
+    Ok(bought)
+}
+
+/// R8.22 step 4 for one tech: it applies to its kind, the player does not
+/// own it for that kind (`bought` holds the plan's earlier techs), and the
+/// player has a placed pack of that kind.
+fn check_tech(
+    player: &PlayerState,
+    bought_kinds: &[UnitKind],
+    bought: &[OwnedTech],
+    planned: &PlannedTech,
+) -> Result<OwnedTech, TechFault> {
+    let wanted = tech_for_kind(planned).ok_or(TechFault::NotForKind)?;
+    if player.techs.contains(&wanted) || bought.contains(&wanted) {
+        return Err(TechFault::AlreadyOwned);
+    }
+    let has_pack_of_kind = bought_kinds.contains(&wanted.kind)
+        || player.packs.iter().any(|placed| placed.kind == wanted.kind);
+    if !has_pack_of_kind {
+        return Err(TechFault::NoPackOfKind);
+    }
+    Ok(wanted)
+}
+
+/// The tech and kind a plan's entry names, when both numbers exist and the
+/// tech applies to the kind (section 12.3).
+fn tech_for_kind(planned: &PlannedTech) -> Option<OwnedTech> {
+    let kind = UnitKind::from_number(planned.kind)?;
+    let tech = Tech::from_number(planned.tech)?;
+    tech.applies_to(kind).then_some(OwnedTech { kind, tech })
+}
+
+/// R8.22 step 5: the player's gold less the cost of the plan's packs and
+/// techs, or `None` when they cost more than the player has.
+fn gold_after_buying(
+    player: &PlayerState,
+    bought_kinds: &[UnitKind],
+    bought_techs: &[OwnedTech],
+) -> Option<u32> {
+    let mut cost = 0u32;
+    for &kind in bought_kinds {
+        cost = cost.checked_add(pack(kind).cost)?;
+    }
+    for (index, tech) in bought_techs.iter().enumerate() {
+        let owned_for_kind = player
+            .techs
+            .iter()
+            .chain(bought_techs.iter().take(index))
+            .filter(|owned| owned.kind == tech.kind)
+            .count();
+        let owned_for_kind = u32::try_from(owned_for_kind).unwrap_or(u32::MAX);
+        cost = cost.checked_add(tech_cost(owned_for_kind))?;
+    }
+    player.gold.checked_sub(cost)
 }
 
 /// R8.24: the box of a pack: the rectangle centred on `centre` with the width
 /// and height of section 12.2, swapped when rotated.
 pub fn pack_box(kind: UnitKind, centre: Vec2, rotated: bool) -> Rect {
-    todo!()
+    let row = pack(kind);
+    let (width, height) = if rotated {
+        (row.height, row.width)
+    } else {
+        (row.width, row.height)
+    };
+    let half = Vec2 {
+        x: width.div_int(2),
+        y: height.div_int(2),
+    };
+    Rect {
+        min: centre - half,
+        max: centre + half,
+    }
 }
 
 /// R8.24: whether two rectangles overlap: their interiors intersect; touching
 /// edges do not overlap.
 pub fn rects_overlap(a: &Rect, b: &Rect) -> bool {
-    todo!()
+    spans_overlap(a.min.x, a.max.x, b.min.x, b.max.x)
+        && spans_overlap(a.min.y, a.max.y, b.min.y, b.max.y)
+}
+
+/// Whether the spans `a_from` to `a_to` and `b_from` to `b_to` share more
+/// than a point: a span without a length shares nothing.
+fn spans_overlap(a_from: Fx, a_to: Fx, b_from: Fx, b_to: Fx) -> bool {
+    a_from.max(b_from) < a_to.min(b_to)
+}
+
+/// Whether `inner` lies wholly inside `outer`; touching its edge is allowed.
+fn rect_inside(inner: &Rect, outer: &Rect) -> bool {
+    inner.min.x >= outer.min.x
+        && inner.min.y >= outer.min.y
+        && inner.max.x <= outer.max.x
+        && inner.max.y <= outer.max.y
 }
 
 /// R8.24: whether the player in `slot` may place a pack of `kind` at
@@ -142,7 +376,60 @@ pub fn check_placement(
     centre: Vec2,
     rotated: bool,
 ) -> Result<(), PlacementFault> {
-    todo!()
+    let placed = pack_box(kind, centre, rotated);
+    if !inside_deploy_zone(state, slot, &placed) {
+        return Err(PlacementFault::OutsideDeployZone);
+    }
+    if overlaps_own_pack(state, slot, earlier, &placed) {
+        return Err(PlacementFault::OverlapsPack);
+    }
+    if overlaps_wall(state.wall_layout, &placed) {
+        return Err(PlacementFault::OverlapsWall);
+    }
+    Ok(())
+}
+
+/// Whether `placed` lies wholly inside the deploy zone of the seat of
+/// `slot`. A slot without a seat in the layout has no zone.
+fn inside_deploy_zone(state: &MatchState, slot: Slot, placed: &Rect) -> bool {
+    layout(state.layout)
+        .seats
+        .iter()
+        .find(|seat| seat.slot == slot)
+        .is_some_and(|seat| rect_inside(placed, &seat.deploy_zone))
+}
+
+/// Whether `placed` overlaps the box of a pack the player in `slot` placed
+/// in an earlier round, or of one of the `earlier` packs of this plan. An
+/// entry of `earlier` whose kind does not exist has no box.
+fn overlaps_own_pack(
+    state: &MatchState,
+    slot: Slot,
+    earlier: &[PlannedPack],
+    placed: &Rect,
+) -> bool {
+    let from_earlier_rounds = state
+        .player(slot)
+        .into_iter()
+        .flat_map(|player| &player.packs)
+        .map(|earlier| pack_box(earlier.kind, earlier.centre, earlier.rotated));
+    let from_this_plan = earlier.iter().filter_map(|planned| {
+        let kind = UnitKind::from_number(planned.kind)?;
+        Some(pack_box(kind, planned.centre, planned.rotated))
+    });
+    from_earlier_rounds
+        .chain(from_this_plan)
+        .any(|other| rects_overlap(placed, &other))
+}
+
+/// Whether `placed` overlaps the blocked rectangle (R8.2) of a wall of the
+/// wall layout in use.
+fn overlaps_wall(wall_layout_in_use: WallLayoutId, placed: &Rect) -> bool {
+    wall_layout(wall_layout_in_use).is_some_and(|row| {
+        row.walls
+            .iter()
+            .any(|wall| rects_overlap(placed, &blocked_rect(wall)))
+    })
 }
 
 #[cfg(test)]
