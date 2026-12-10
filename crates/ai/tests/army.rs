@@ -35,8 +35,8 @@ fn battle() -> BattleState {
         pack(0, UnitKind::Shield, 24, 100, 700),
     ];
     state.players[1].packs = vec![
-        pack(1, UnitKind::Dragoon, 1, 1_500, 100),
-        pack(1, UnitKind::Sniper, 5, 1_500, 300),
+        pack(1, UnitKind::Dragoon, 1, 860, 100),
+        pack(1, UnitKind::Sniper, 5, 860, 300),
     ];
     create_battle(&state, 1)
 }
