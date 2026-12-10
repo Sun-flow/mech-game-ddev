@@ -81,7 +81,9 @@ pub(super) fn connect_started(
         }
         // "A relay address the network library then refuses when connecting
         // is shown with the same message as an invalid code" (R7.5).
-        Err(ConnectError::RelayRefused) => {
+        // An endpoint ID that is not a valid key gets the same message
+        // (R7.5, Q72).
+        Err(ConnectError::RelayRefused | ConnectError::InvalidKey) => {
             fail_join(online, session, JoinFailure::InvalidInvite, None);
         }
         Err(_) => fail_join(online, session, JoinFailure::Unreachable, None),
