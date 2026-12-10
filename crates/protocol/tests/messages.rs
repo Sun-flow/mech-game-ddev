@@ -843,55 +843,109 @@ fn section_7_2_versions_are_ascii_and_at_most_32_bytes() {
     }));
 }
 
-#[test]
-fn section_7_2_a_name_over_24_characters_is_cut_not_refused() {
-    let long_name: String = "é".repeat(30);
-    let decoded = decode_message(&encode_message(&Message::Hello(Hello {
+fn hello_named(name: String) -> Message {
+    Message::Hello(Hello {
         from: 255,
         game_version: "0.2.0".to_string(),
-        name: long_name,
-    })))
-    .unwrap();
-    let Message::Hello(hello) = decoded else {
-        panic!("not a Hello");
-    };
-    assert_eq!(hello.name, "é".repeat(24));
+        name,
+    })
+}
 
+fn assert_round_trips(message: &Message) {
+    assert_eq!(
+        decode_message(&encode_message(message)).as_ref(),
+        Ok(message),
+        "{message:?}"
+    );
+}
+
+/// R7.3 (Q74): a `name` of more than 24 characters is a value outside its
+/// field's range. Characters are Unicode scalar values, not bytes; nothing
+/// is cut.
+#[test]
+fn r7_3_a_name_over_24_characters_is_refused() {
+    // Exactly 24 characters, whatever their size in bytes, is in range and
+    // arrives whole.
     let exactly: String = "ab✓".repeat(8);
     assert_eq!(exactly.chars().count(), 24);
-    let message = Message::Hello(Hello {
-        from: 255,
-        game_version: "0.2.0".to_string(),
-        name: exactly,
-    });
-    assert_eq!(decode_message(&encode_message(&message)), Ok(message));
+    assert_eq!(exactly.len(), 40);
+    assert_round_trips(&hello_named(exactly));
+    assert_round_trips(&hello_named("é".repeat(24)));
+    assert_round_trips(&hello_named("🙂".repeat(24)));
+    assert_round_trips(&hello_named("a".repeat(24)));
+    assert_round_trips(&hello_named(String::new()));
+
+    // One more is refused, in one-byte and in multi-byte characters alike.
+    assert_out_of_range(&hello_named("a".repeat(25)));
+    assert_out_of_range(&hello_named("é".repeat(25)));
+    assert_out_of_range(&hello_named(format!("{}✓", "a".repeat(24))));
+    assert_out_of_range(&hello_named("é".repeat(30)));
 }
 
+/// The seats of `Lobby`, `Welcome` and `Start` carry names under the same
+/// limit.
 #[test]
-fn section_7_2_seat_names_over_24_characters_are_cut() {
-    let mut lobby = two_seat_lobby();
-    lobby.seats[0].name = "x".repeat(40);
-    let decoded = decode_message(&encode_message(&lobby_message(lobby))).unwrap();
-    let Message::Lobby(decoded) = decoded else {
-        panic!("not a Lobby");
+fn r7_3_seat_names_over_24_characters_are_refused() {
+    let lobby_with = |name: String| {
+        let mut lobby = two_seat_lobby();
+        lobby.seats[0].name = name;
+        lobby
     };
-    assert_eq!(decoded.lobby.seats[0].name, "x".repeat(24));
+    let in_each = |lobby: LobbyState| {
+        [
+            lobby_message(lobby.clone()),
+            Message::Welcome(Welcome {
+                from: 0,
+                your_slot: 1,
+                lobby: lobby.clone(),
+            }),
+            Message::Start(Start {
+                from: 0,
+                match_id: MatchId([0; 16]),
+                lobby,
+            }),
+        ]
+    };
+    for name in ["x".repeat(24), "✓".repeat(24)] {
+        for message in in_each(lobby_with(name.clone())) {
+            assert_round_trips(&message);
+        }
+    }
+    for name in ["x".repeat(25), "✓".repeat(25), "x".repeat(40)] {
+        for message in in_each(lobby_with(name.clone())) {
+            assert_out_of_range(&message);
+        }
+    }
+
+    // Every seat is checked, not only the first.
+    let mut lobby = two_seat_lobby();
+    lobby.seats[1] = Seat {
+        slot: 1,
+        kind: SeatKind::Ai,
+        name: "y".repeat(25),
+        colour: 4,
+        ready: true,
+    };
+    for message in in_each(lobby) {
+        assert_out_of_range(&message);
+    }
 }
 
+/// R7.3 and R7.15 (Q74): a `Chat` text of more than 200 characters is a
+/// value outside its field's range; nothing is cut.
 #[test]
-fn section_7_2_chat_over_200_characters_is_cut_not_refused() {
-    let decoded = decode_message(&encode_message(&Message::Chat(Chat {
-        from: 1,
-        text: "✓".repeat(250),
-    })))
-    .unwrap();
-    assert_eq!(
-        decoded,
-        Message::Chat(Chat {
-            from: 1,
-            text: "✓".repeat(200),
-        })
-    );
+fn r7_3_chat_over_200_characters_is_refused() {
+    let chat = |text: String| Message::Chat(Chat { from: 1, text });
+    let exactly = "✓".repeat(200);
+    assert_eq!(exactly.len(), 600);
+    assert_round_trips(&chat(exactly));
+    assert_round_trips(&chat("a".repeat(200)));
+    assert_round_trips(&chat(String::new()));
+
+    assert_out_of_range(&chat("a".repeat(201)));
+    assert_out_of_range(&chat("✓".repeat(201)));
+    assert_out_of_range(&chat(format!("{}é", "a".repeat(200))));
+    assert_out_of_range(&chat("✓".repeat(250)));
 }
 
 // ---------------------------------------------------------------------------
@@ -1039,5 +1093,51 @@ proptest! {
     fn chat_round_trips(from in 0_u8..8, text in "\\PC{0,200}") {
         let message = Message::Chat(Chat { from, text });
         prop_assert_eq!(decode_message(&encode_message(&message)), Ok(message));
+    }
+
+    /// R7.3 (Q74): a chat text decodes exactly when it has at most 200
+    /// characters, and then arrives whole.
+    #[test]
+    fn chat_decodes_exactly_when_at_most_200_characters(
+        from in 0_u8..8,
+        text in "\\PC{0,260}",
+    ) {
+        let in_range = text.chars().count() <= 200;
+        let message = Message::Chat(Chat { from, text });
+        let decoded = decode_message(&encode_message(&message));
+        if in_range {
+            prop_assert_eq!(decoded, Ok(message));
+        } else {
+            prop_assert_eq!(decoded, Err(DecodeError::OutOfRange));
+        }
+    }
+
+    /// R7.3 (Q74): a `Hello` decodes exactly when its name has at most 24
+    /// characters, and then the name arrives whole.
+    #[test]
+    fn hello_decodes_exactly_when_the_name_has_at_most_24_characters(name in "\\PC{0,40}") {
+        let in_range = name.chars().count() <= 24;
+        let message = hello_named(name);
+        let decoded = decode_message(&encode_message(&message));
+        if in_range {
+            prop_assert_eq!(decoded, Ok(message));
+        } else {
+            prop_assert_eq!(decoded, Err(DecodeError::OutOfRange));
+        }
+    }
+
+    /// The same for a seat's name in `Lobby`.
+    #[test]
+    fn lobby_decodes_exactly_when_seat_names_have_at_most_24_characters(name in "\\PC{0,40}") {
+        let in_range = name.chars().count() <= 24;
+        let mut lobby = two_seat_lobby();
+        lobby.seats[0].name = name;
+        let message = lobby_message(lobby);
+        let decoded = decode_message(&encode_message(&message));
+        if in_range {
+            prop_assert_eq!(decoded, Ok(message));
+        } else {
+            prop_assert_eq!(decoded, Err(DecodeError::OutOfRange));
+        }
     }
 }
