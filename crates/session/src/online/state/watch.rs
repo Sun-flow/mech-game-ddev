@@ -479,3 +479,58 @@ impl Watch {
             .map(|(slot, allowance)| (Slot(slot), allowance.left_ms))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use protocol::MatchId;
+    use sim::Slot;
+
+    use super::{Lateness, Watch};
+
+    /// R7.14: "While a player is late their allowance decreases in real
+    /// time ... When it reaches 0 the player is gone". The allowance is 60 s
+    /// (section 12.4). A player late from 5 s on, who is found not late any
+    /// more at 65 s, was late for all of it: gone, not "no longer late".
+    #[test]
+    fn r7_14_an_allowance_that_reaches_0_as_the_lateness_ends_is_overdue() {
+        let player = Slot(1);
+        let mut watch = Watch::new(MatchId([0; 16]), 0);
+        assert_eq!(
+            watch.count_allowance(player, Some(5_000), 5_100),
+            Lateness::Began(59_900)
+        );
+        watch.counted(5_100);
+        assert_eq!(
+            watch.count_allowance(player, Some(5_000), 35_000),
+            Lateness::Unchanged
+        );
+        watch.counted(35_000);
+        assert_eq!(
+            watch.count_allowance(player, None, 65_000),
+            Lateness::Overdue
+        );
+    }
+
+    /// R7.14: "It only runs down, and only while the match is waiting on
+    /// that player": a player who stops being late with allowance left
+    /// keeps what is left.
+    #[test]
+    fn r7_14_a_lateness_that_ends_with_allowance_left_is_not_overdue() {
+        let player = Slot(1);
+        let mut watch = Watch::new(MatchId([0; 16]), 0);
+        assert_eq!(
+            watch.count_allowance(player, Some(5_000), 5_100),
+            Lateness::Began(59_900)
+        );
+        watch.counted(5_100);
+        assert_eq!(
+            watch.count_allowance(player, None, 64_999),
+            Lateness::Ended(1)
+        );
+        watch.counted(64_999);
+        assert_eq!(
+            watch.count_allowance(player, None, 90_000),
+            Lateness::Unchanged
+        );
+    }
+}

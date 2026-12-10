@@ -861,3 +861,152 @@ fn section_7_6_in_a_match_the_host_tells_the_others_who_is_gone_and_why() {
         assert_eq!(slots, vec![1, 3, 6, 7]);
     });
 }
+
+/// The slots a client shows as muted (section 10.11).
+fn muted_on(table: &Table, client: usize) -> Vec<u8> {
+    table.online(client, |online| {
+        let muted = online.chat.expect("chat").muted;
+        (0u8..)
+            .zip(muted)
+            .filter(|(_, muted)| *muted)
+            .map(|(slot, _)| slot)
+            .collect()
+    })
+}
+
+/// The client mutes the players in `slots`.
+fn mute(table: &mut Table, client: usize, slots: &[u8]) {
+    for slot in slots {
+        table.ok(
+            client,
+            Command::SetMuted {
+                slot: Slot(*slot),
+                muted: true,
+            },
+        );
+    }
+}
+
+/// A session (client 0) in the lobby of a bare host on `test-8`, in slot 1,
+/// with "Player 1" to "Player n" in the first `people` seats.
+fn test_8_lobby_of_wire_host(people: u8) -> (Table, Wire) {
+    let mut table = Table::new(0x3B);
+    let (mut host, invite) = Wire::host(&table.network);
+    let joiner = table.add();
+    table.ok(
+        joiner,
+        Command::Join {
+            invite,
+            name: "Player 2".to_string(),
+        },
+    );
+    table.run(FRAME_MS, 3 * FRAME_MS);
+    assert!(!host.take().is_empty());
+    host.say(Message::Welcome(wire::Welcome {
+        from: 0,
+        your_slot: 1,
+        lobby: lobby_of(people, false),
+    }));
+    table.step(FRAME_MS);
+    assert_eq!(table.lobby(0), Some((Slot(1), lobby_of(people, false))));
+    (table, host)
+}
+
+/// Section 10.11: "A mute lasts as long as the session with that player
+/// (the lobby, the match and its rematches)". On a client in the lobby the
+/// host's `Lobby` says who left (section 7.6): the mute of a player whose
+/// seat is emptied ends there, and the next player in that seat is muted by
+/// nobody. A `Lobby` that says something else leaves a mute as it is.
+#[test]
+fn section_10_11_on_a_client_a_mute_ends_when_the_lobby_shows_the_seat_emptied() {
+    let (mut table, invite) = test_8_lobby(0x3A, 2);
+    mute(&mut table, 1, &[0, 2]);
+
+    table.ok(2, Command::SetReady(true));
+    table.until(FRAME_MS, 1_000, "the ready on client 1", |table| {
+        table
+            .lobby(1)
+            .is_some_and(|(_, lobby)| lobby.seats[2].ready)
+    });
+    assert_eq!(muted_on(&table, 1), vec![0, 2]);
+
+    table.ok(2, Command::Leave);
+    table.until(FRAME_MS, 1_000, "the empty seat on client 1", |table| {
+        table
+            .lobby(1)
+            .is_some_and(|(_, lobby)| lobby.seats[2].kind == SeatKind::Empty)
+    });
+    assert_eq!(muted_on(&table, 1), vec![0]);
+
+    // The next player in seat 2 is heard.
+    let next = table.add();
+    table.join(next, &invite, "Player 4");
+    assert_eq!(table.lobby(next).map(|(slot, _)| slot), Some(Slot(2)));
+    table.ok(next, Command::SendChat("hello".to_string()));
+    table.run(FRAME_MS, 3 * FRAME_MS);
+    assert_eq!(table.chat(1), vec![(2, "hello".to_string())]);
+    assert_eq!(muted_on(&table, 1), vec![0]);
+}
+
+/// Section 10.11: the session with a player is over, too, when one `Lobby`
+/// shows another player in their seat: the mute does not pass to whoever
+/// sits there next. A seat whose player only changed colour and ready keeps
+/// its mute.
+#[test]
+fn section_10_11_on_a_client_a_mute_ends_when_the_lobby_shows_another_player_in_the_seat() {
+    let (mut table, mut host) = test_8_lobby_of_wire_host(4);
+    mute(&mut table, 0, &[2, 3]);
+    let mut lobby = lobby_of(4, false);
+    lobby.seats[2].name = "Player 9".to_string();
+    lobby.seats[3].colour = 8;
+    lobby.seats[3].ready = true;
+    host.say(Message::Lobby(wire::Lobby {
+        from: 0,
+        lobby: lobby.clone(),
+    }));
+    table.step(FRAME_MS);
+    assert_eq!(table.lobby(0), Some((Slot(1), lobby)));
+    assert_eq!(muted_on(&table, 0), vec![3]);
+}
+
+/// Section 10.11 in a match: the host's `Gone` says whose session is over
+/// (section 7.6), and that player's mute ends on a client as it does on the
+/// host. When the host itself is gone, "a client ... treats every other
+/// player as gone": no mute is left.
+#[test]
+fn section_10_11_on_a_client_a_mute_ends_when_the_player_is_gone_from_the_match() {
+    let (mut table, mut host) = test_8_lobby_of_wire_host(SEATS);
+    host.say(Message::Start(wire::Start {
+        from: 0,
+        match_id: MatchId([0x4D; 16]),
+        lobby: lobby_of(SEATS, true),
+    }));
+    host.say(Message::Phase(wire::Phase {
+        from: 0,
+        round: 1,
+        attempt: 0,
+        phase: PhaseKind::Build,
+    }));
+    table.step(FRAME_MS);
+    assert_eq!(table.phase(0), Some(PhaseName::Build));
+    mute(&mut table, 0, &[0, 2, 3]);
+
+    host.say(Message::Gone(wire::Gone {
+        from: 0,
+        slot: 2,
+        reason: GoneReason::Left,
+    }));
+    table.step(FRAME_MS);
+    table.in_match(0, |view| assert!(view.players[2].gone));
+    assert_eq!(muted_on(&table, 0), vec![0, 3]);
+
+    host.say(Message::Gone(wire::Gone {
+        from: 0,
+        slot: 0,
+        reason: GoneReason::Left,
+    }));
+    host.close(protocol::CloseCode::Normal);
+    table.run(FRAME_MS, 2 * FRAME_MS);
+    table.in_match(0, |view| assert!(view.players[0].gone));
+    assert_eq!(muted_on(&table, 0), Vec::<u8>::new());
+}

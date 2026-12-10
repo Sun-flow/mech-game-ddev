@@ -2070,6 +2070,61 @@ fn r7_18_speed_changes_reach_the_other_client_and_the_round_is_verified() {
     }
 }
 
+/// Section 13.8: "speed changes", "with the delays of section 7.8". R7.18
+/// under the first run's delays: each change applies where it arrives, and
+/// the round is verified.
+#[test]
+fn r7_18_speed_changes_reach_the_other_client_under_delay_and_loss() {
+    let mut table = long_battle(0x56, LOSSY);
+    let speeds = |table: &Table, client: usize| {
+        table.in_match(client, |view| {
+            let in_use = match &view.phase {
+                PhaseView::Battle(battle) => battle.speed_in_use,
+                other => panic!("not in a battle: {other:?}"),
+            };
+            (view.players[0].speed, view.players[1].speed, in_use)
+        })
+    };
+    use BattleSpeed::{X1, X4};
+
+    table.ok(1, Command::SetSpeed(X4));
+    assert_eq!(speeds(&table, 1), (X1, X4, X1));
+    table.until(FRAME_MS, 5_000, "the joiner's speed on the host", |table| {
+        speeds(table, 0) == (X1, X4, X1)
+    });
+
+    table.ok(0, Command::SetSpeed(X4));
+    assert_eq!(speeds(&table, 0), (X4, X4, X4));
+    table.until(FRAME_MS, 5_000, "the host's speed on the joiner", |table| {
+        speeds(table, 1) == (X4, X4, X4)
+    });
+    // 4 x 30 ticks per second.
+    let before = table.battle_tick(1).expect("a battle");
+    table.run(FRAME_MS, 60 * FRAME_MS);
+    let after = table.battle_tick(1).expect("a battle");
+    assert!(
+        (110..=116).contains(&(after - before)),
+        "{}",
+        after - before
+    );
+
+    // "Any player can bring it back to 1x at once."
+    table.ok(1, Command::SetSpeed(X1));
+    assert_eq!(speeds(&table, 1), (X4, X1, X1));
+    table.until(FRAME_MS, 5_000, "1x on the host", |table| {
+        speeds(table, 0) == (X4, X1, X1)
+    });
+
+    table.until_results_final(200_000);
+    for client in 0..2 {
+        assert_eq!(table.statuses(client), vec![AttemptStatus::Verified]);
+        let names = table.clients[client].event_names();
+        assert!(!names.contains(&"mismatch"), "client {client}");
+        assert!(!names.contains(&"player_late"), "client {client}");
+        assert!(!names.contains(&"connection_lost"), "client {client}");
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Mismatch (R7.12) and an invalid plan (R7.11).
 // ---------------------------------------------------------------------------
@@ -2079,7 +2134,21 @@ fn r7_18_speed_changes_reach_the_other_client_and_the_round_is_verified() {
 /// no winner; "no LP changes"; a mismatch report per attempt (section 13.4).
 #[test]
 fn r7_12_a_corrupted_client_gives_a_replay_and_then_a_match_that_cannot_be_completed() {
-    let mut table = Table::new(10);
+    a_corrupted_client_gives_a_replay_and_then_no_result(10, NONE);
+}
+
+/// Section 13.8: "a corrupted client", "with the delays of section 7.8".
+/// R7.12 under the first run's delays.
+#[test]
+fn r7_12_a_corrupted_client_gives_a_replay_and_then_no_result_under_delay_and_loss() {
+    a_corrupted_client_gives_a_replay_and_then_no_result(0x57, LOSSY);
+}
+
+/// A duel under `delay` whose joiner's battle is corrupted at tick 0
+/// (section 13.7), from its lobby to Game over.
+fn a_corrupted_client_gives_a_replay_and_then_no_result(seed: u64, delay: net::DelayModel) {
+    let mut table = Table::new(seed);
+    table.network.set_delay(delay);
     let host = table.add();
     let joiner = table.add_with(SessionConfig {
         corrupt_tick: Some(0),
@@ -2302,6 +2371,99 @@ fn r7_21_both_players_surrendering_at_once_agree_on_the_first_one() {
     }
 }
 
+/// What a duel shows and wrote once it ended on one surrender, on both
+/// clients: one `surrender`, one `match_ended`, and nobody late or lost.
+fn assert_ended_on_one_surrender(table: &Table, out: u8) {
+    for client in 0..2 {
+        assert_eq!(
+            table.end(client),
+            Some(surrendered(out, 1)),
+            "client {client}"
+        );
+        assert_eq!(
+            events_named(table, client, "surrender"),
+            vec![&EventKind::Surrender { player: Slot(out) }],
+            "client {client}"
+        );
+        assert_eq!(events_named(table, client, "match_ended").len(), 1);
+        let names = table.clients[client].event_names();
+        assert!(!names.contains(&"player_late"), "client {client}");
+        assert!(!names.contains(&"connection_lost"), "client {client}");
+        assert!(table.rematch_available(client));
+    }
+}
+
+/// Section 13.8: the two-client test runs "with the delays of section 7.8",
+/// and its "variants cover a surrender". R7.21 under the first run's delays:
+/// 20 to 150 ms per message, 2% delayed by a further 200 to 1,000 ms.
+#[test]
+fn r7_21_a_surrender_takes_effect_when_it_comes_back_from_the_host_under_delay_and_loss() {
+    let mut table = Table::duel(0x51, LOSSY, PLAIN);
+    table.ok(1, Command::Surrender);
+    // No message is under way for less than 20 ms, there or back.
+    table.step(FRAME_MS);
+    assert_eq!(table.phase(1), Some(PhaseName::Build));
+    table.until(FRAME_MS, 5_000, "game over", |table| {
+        table.end(0).is_some() && table.end(1).is_some()
+    });
+    assert_ended_on_one_surrender(&table, 1);
+    // The host passed it on to every client, the sender included.
+    assert!(
+        table.clients[0]
+            .sent
+            .contains(&Message::Surrender(wire::Surrender { from: 1 }))
+    );
+
+    // The host's own takes effect when it sends it.
+    let mut table = Table::duel(0x52, LOSSY, PLAIN);
+    table.ok(0, Command::Surrender);
+    assert_eq!(table.end(0), Some(surrendered(0, 1)));
+    assert_eq!(table.end(1), None);
+    table.until(FRAME_MS, 5_000, "game over on the joiner", |table| {
+        table.end(1).is_some()
+    });
+    assert_ended_on_one_surrender(&table, 0);
+}
+
+/// Section 13.8: "both players surrendering at once", "with the delays of
+/// section 7.8". R7.21 under the first run's delays: both clients keep the
+/// surrender the host took first.
+#[test]
+fn r7_21_both_players_surrendering_at_once_agree_on_the_first_one_under_delay_and_loss() {
+    let mut table = Table::duel(0x53, LOSSY, PLAIN);
+    table.ok(1, Command::Surrender);
+    table.ok(0, Command::Surrender);
+    table.until(FRAME_MS, 5_000, "game over", |table| {
+        table.end(0).is_some() && table.end(1).is_some()
+    });
+    // What is still under way arrives: the joiner's own surrender, which
+    // the host ignores.
+    table.run(FRAME_MS, 3_000);
+    // The host made its own before the joiner's arrived.
+    assert_ended_on_one_surrender(&table, 0);
+    assert!(
+        !table.clients[0]
+            .sent
+            .contains(&Message::Surrender(wire::Surrender { from: 1 }))
+    );
+
+    // The other way round: the joiner's arrives before the host presses.
+    let mut table = Table::duel(0x54, LOSSY, PLAIN);
+    table.ok(1, Command::Surrender);
+    table.until(
+        FRAME_MS,
+        5_000,
+        "the joiner's surrender at the host",
+        |table| table.end(0).is_some(),
+    );
+    assert_eq!(table.refused(0, Command::Surrender), Refusal::NotNow);
+    table.until(FRAME_MS, 5_000, "game over on the joiner", |table| {
+        table.end(1).is_some()
+    });
+    table.run(FRAME_MS, 3_000);
+    assert_ended_on_one_surrender(&table, 1);
+}
+
 /// R7.21: "On the Result screen the escape menu's Surrender is disabled,
 /// because the round is being confirmed."
 #[test]
@@ -2474,6 +2636,65 @@ fn r7_16_a_rematch_returns_both_clients_to_the_lobby_and_a_new_start_a_new_match
     for client in 0..2 {
         assert_eq!(table.banner(client), None);
         assert_eq!(table.sync(client), None);
+    }
+
+    table.start();
+    assert_ne!(table.match_id(0), first_id);
+    assert_eq!(table.match_id(0), table.match_id(1));
+    assert_eq!(table.phase(1), Some(PhaseName::Ban));
+}
+
+/// Section 13.8: "a rematch", "with the delays of section 7.8". R7.16 under
+/// the first run's delays.
+#[test]
+fn r7_16_a_rematch_returns_both_clients_to_the_lobby_under_delay_and_loss() {
+    let mut table = Table::duel_lobby(0x55, LOSSY);
+    table.ok(1, Command::SetColour(5));
+    table.set_settings(WITH_BANS);
+    table.start();
+    let first_id = table.match_id(0);
+    table.ok(0, Command::Surrender);
+    table.until(FRAME_MS, 5_000, "game over on the joiner", |table| {
+        table.end(1).is_some()
+    });
+
+    let wants = |table: &Table, client: usize| {
+        table.in_match(client, |view| {
+            (view.players[0].wants_rematch, view.players[1].wants_rematch)
+        })
+    };
+    table.ok(0, Command::SetRematch(true));
+    table.until(FRAME_MS, 5_000, "the host's wish on the joiner", |table| {
+        wants(table, 1) == (true, false)
+    });
+    assert_eq!(wants(&table, 0), (true, false));
+    // Taken back before the other asks: no rematch.
+    table.ok(0, Command::SetRematch(false));
+    table.ok(1, Command::SetRematch(true));
+    table.until(FRAME_MS, 5_000, "both wishes on both", |table| {
+        wants(table, 0) == (false, true) && wants(table, 1) == (false, true)
+    });
+    // Nothing more is under way.
+    table.run(FRAME_MS, 3_000);
+    assert_eq!(wants(&table, 0), (false, true));
+    assert_eq!(wants(&table, 1), (false, true));
+
+    table.ok(0, Command::SetRematch(true));
+    table.until(FRAME_MS, 5_000, "both back in the lobby", |table| {
+        table.lobby(0).is_some() && table.lobby(1).is_some()
+    });
+    let mut lobby = joined_lobby(false);
+    lobby.settings = WITH_BANS;
+    lobby.seats[1].colour = 5;
+    assert_eq!(table.lobby(0), Some((Slot(0), lobby.clone())));
+    assert_eq!(table.lobby(1), Some((Slot(1), lobby)));
+    for client in 0..2 {
+        assert_eq!(table.banner(client), None);
+        assert_eq!(table.sync(client), None);
+        let names = table.clients[client].event_names();
+        assert!(!names.contains(&"player_late"), "client {client}");
+        assert!(!names.contains(&"connection_lost"), "client {client}");
+        assert!(!names.contains(&"protocol_error"), "client {client}");
     }
 
     table.start();
@@ -2686,6 +2907,57 @@ fn section_7_6_a_client_told_it_is_gone_forfeits_with_that_reason() {
     assert_eq!(events_named(&table, 0, "forfeit").len(), 1);
 }
 
+/// Section 7.6, Outcome: "Every case shows a banner naming what happened and
+/// writes a connection_lost or player_late event and, where they forfeit, a
+/// forfeit event." A client that is told it is gone itself writes
+/// `connection_lost` about its own slot with the reason it was given, as the
+/// host and every other client do, and writes it once: "the close that
+/// follows" is expected and adds nothing.
+#[test]
+fn section_7_6_a_client_told_it_is_gone_writes_connection_lost_once() {
+    for (reason, lost, out) in [
+        (
+            GoneReason::Overdue,
+            ConnectionLostReason::Overdue,
+            OutReason::Overdue,
+        ),
+        (
+            GoneReason::ProtocolError,
+            ConnectionLostReason::ProtocolError,
+            OutReason::ProtocolError,
+        ),
+    ] {
+        let (mut table, mut host, _) = match_of_wire_host();
+        let gone = Message::Gone(wire::Gone {
+            from: 0,
+            slot: 1,
+            reason,
+        });
+        host.say(gone.clone());
+        table.step(FRAME_MS);
+        let written = EventKind::ConnectionLost {
+            player: Some(Slot(1)),
+            reason: lost,
+        };
+        assert_eq!(
+            events_named(&table, 0, "connection_lost"),
+            vec![&written],
+            "{reason:?}"
+        );
+        // Said twice, it is still written once.
+        host.say(gone);
+        host.close(CloseCode::Normal);
+        table.run(FRAME_MS, 3 * FRAME_MS);
+        assert_eq!(
+            events_named(&table, 0, "connection_lost"),
+            vec![&written],
+            "{reason:?}"
+        );
+        assert_eq!(table.end(0), Some(forfeited(1, out, 1)));
+        assert_eq!(events_named(&table, 0, "forfeit").len(), 1);
+    }
+}
+
 // ---------------------------------------------------------------------------
 // The waiting allowance (R7.14).
 // ---------------------------------------------------------------------------
@@ -2828,6 +3100,58 @@ fn r7_14_the_allowance_only_runs_down_while_a_player_is_late() {
     let late = late_events(&table, 0, 1);
     assert_eq!(late.len(), 3);
     assert!(late[2].0);
+}
+
+/// R7.14: "While a player is late their allowance decreases in real time
+/// ... When it reaches 0 the player is gone: they forfeit." That holds too
+/// when the last of the allowance is counted in the very update in which the
+/// player is heard again: the time they were late for is charged, it brings
+/// the allowance to 0, and they are gone.
+///
+/// The player is late for silence only: after a digest of theirs differed,
+/// their last one is not missed for 95 s (case 4), and the plans are in.
+#[test]
+fn r7_14_an_allowance_that_reaches_0_as_the_player_is_heard_again_makes_them_gone() {
+    let (mut table, mut wire, match_id) = match_with_wire(PLAIN);
+    exchange_nothing(&mut table, &mut wire, &match_id, 1);
+    wire.say(digest(1, 0, false, 0xEE));
+    table.until(100, 66_000, "200 ms of allowance left", |table| {
+        matches!(
+            table.banner(0),
+            Some(Banner::WaitingFor { slot: Slot(1), allowance_left_ms }) if allowance_left_ms <= 200
+        )
+    });
+    wire.poll();
+    assert_eq!(wire.closed, None);
+    assert_eq!(late_events(&table, 0, 1).len(), 1);
+
+    // Heard again, 500 ms later: more than what was left.
+    wire.take();
+    wire.ping(1);
+    table.step(500);
+    assert_eq!(
+        wire.take().last(),
+        Some(&Message::Gone(wire::Gone {
+            from: 0,
+            slot: 1,
+            reason: GoneReason::Overdue,
+        }))
+    );
+    assert_eq!(wire.closed_with(), Some(0));
+    assert!(table.clients[0].wrote(&EventKind::ConnectionLost {
+        player: Some(Slot(1)),
+        reason: ConnectionLostReason::Overdue,
+    }));
+    // Gone, not "no longer late with nothing left".
+    assert_eq!(late_events(&table, 0, 1).len(), 1);
+    // R7.13: gone before their last digest, they forfeit when the Result
+    // screen ends.
+    assert_eq!(
+        table.result(0).map(|(confirmation, _)| confirmation),
+        Some(Confirmation::NotConfirmed)
+    );
+    table.run(500, 4_500);
+    assert_eq!(table.end(0), Some(forfeited(1, OutReason::Overdue, 1)));
 }
 
 /// R7.14, case 2: "their Commit is missing and the phase's timer ended more
@@ -3612,6 +3936,39 @@ fn r7_19_lobby_before_welcome_is_a_protocol_error_of_the_host() {
         assert_ne!(online.joining, JoinState::Connecting);
     });
     assert!(table.clients[0].event_names().contains(&"protocol_error"));
+}
+
+/// R7.19: "a host-only type whose from is not the host's slot 0" is a
+/// protocol error, and `Refuse` is a host-only type: before `Welcome` too, a
+/// `Refuse` that does not come from slot 0 is not the host's answer to
+/// `Hello`. The joiner closes with code 1 and is not told "That match is
+/// full."
+#[test]
+fn r7_19_a_refuse_before_welcome_whose_from_is_not_0_is_a_protocol_error_of_the_host() {
+    let (mut table, mut host) = joiner_with_wire_host();
+    host.say(Message::Refuse(wire::Refuse {
+        from: 3,
+        reason: RefuseReason::MatchFull,
+        host_version: VERSION.to_string(),
+    }));
+    table.step(FRAME_MS);
+    assert_eq!(host.closed_with(), Some(1));
+    assert!(table.at_menu(0));
+    table.online(0, |online| {
+        assert!(
+            matches!(
+                online.joining,
+                JoinState::Failed { failure, .. } if failure != JoinFailure::Full
+            ),
+            "{:?}",
+            online.joining
+        );
+    });
+    let me = &table.clients[0];
+    assert_eq!(events_named(&table, 0, "protocol_error").len(), 1);
+    assert!(!me.wrote(&EventKind::JoinFailed {
+        reason: JoinFailure::Full,
+    }));
 }
 
 /// R7.19 at a client in the lobby: a client-only type, a second Welcome, a
