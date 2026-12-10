@@ -31,10 +31,10 @@ The checklist for brief B6.1. Tick a box in the commit that finishes it. IDs ref
 
 ## After writing
 
-- [ ] Every definition-of-done item maps to a section (S6)
-- [ ] Section 15 has the build plan (S12)
-- [ ] Every spec and criterion is marked first milestone or later (S4); the out-of-scope list has every legacy row decided as drop (S5)
-- [ ] Data cross-checked against `domain.md`, every derived number recomputed by hand (S7)
-- [ ] Cold-read test: a fresh agent given only `SPECS.md` lists no questions (S8); result recorded in the log entry
-- [ ] `SPECS.md` committed alone, in its own pull request holding only that commit (P3); treemom asked not to squash it with anything else
-- [ ] Gate 3: treemom merges it; `python3 context/check.py` passes on a fresh fetch
+- [x] Every definition-of-done item maps to a section (S6)
+- [x] Section 15 has the build plan (S12)
+- [x] Every spec and criterion is marked first milestone or later (S4); the out-of-scope list has every legacy row decided as drop (S5)
+- [x] Data cross-checked against `domain.md`, every derived number recomputed by hand (S7)
+- [x] Cold-read test: a fresh agent given only `SPECS.md` lists no questions (S8); result recorded in the log entry
+- [x] `SPECS.md` committed alone, in its own pull request holding only that commit (P3); treemom asked not to squash it with anything else
+- [x] Gate 3: treemom merges it; `python3 context/check.py` passes on a fresh fetch
