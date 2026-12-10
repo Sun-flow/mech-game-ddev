@@ -105,11 +105,11 @@ Shared code, changed only by a pull request of its own that touches signatures a
 
 A body not yet written is `todo!()` under a file-level `#![expect(unused_variables, reason = ...)]`; the package that fills a file removes that line (the lint then insists). Tick steps 2 to 8 are empty functions, not `todo!()`, so a battle with no units already runs. Cargo's unused-dependency lint is off in the root manifest until every crate is built; package 33 turns it back on.
 
-The build plan is in `SPECS.md` section 15 (S12): work packages, what each needs, what runs in parallel, and an effort tier per package. The spec names the tiers; this is what each tier means in practice, and it is updated here when models change. The table is treemom's choice of 2026-12-09 ([decision note](decisions/2026-12-09-effort-tier-models.md)); the rule below it for a failing package is her choice of 2026-12-10 ([decision note](decisions/2026-12-10-before-the-spec-merges.md)):
+The build plan is in `SPECS.md` section 15 (S12): work packages, what each needs, what runs in parallel, and an effort tier per package. The spec names the tiers; this is what each tier means in practice, and it is updated here when models change. The table is treemom's choice of 2026-12-09 ([decision note](decisions/2026-12-09-effort-tier-models.md)); the rule below it for a failing package is her choice of 2026-12-10 ([decision note](decisions/2026-12-10-before-the-spec-merges.md)); who does the second reading is her rule of 2026-12-10 ([decision note](decisions/2026-12-10-second-reader-model.md)):
 
 | Tier | Agent | Review |
 | --- | --- | --- |
-| Deep | Fable at high or medium effort, chosen per package by the agent that starts it, by how subtle the package's topic is | a second agent reads the diff against the package's spec sections |
+| Deep | Fable at high or medium effort, chosen per package by the agent that starts it, by how subtle the package's topic is | a second agent of a lower tier than the writer, Opus at high effort, reads the diff against the package's spec sections |
 | Standard | Opus at high effort | the package's own tests |
 | Light | Sonnet | the package's own tests |
 
