@@ -18,7 +18,8 @@ use protocol::match_file::{
 };
 use protocol::message::{
     AiBuilder, BattleSpeed, Commit, Continue, Digest, Lobby, LobbyState, MatchSettings, Phase,
-    PhaseKind, Rematch, Reveal, Seat, SeatKind, Speed, Start, Surrender, Welcome,
+    PhaseKind, Rematch, Reveal, Seat, SeatKind, SetColour, SetReady, Speed, Start, Surrender,
+    Welcome,
 };
 use protocol::plan::encode_round_plan;
 use protocol::{GameEvent, MatchFile, MatchId, Message, Nonce, StateDigest};
@@ -240,7 +241,7 @@ impl Client {
 
     /// From Build 1 to the Result screen of round 1 with nothing bought on
     /// either side: a battle with no units, over after one tick, a draw.
-    fn to_result_of_an_empty_round(&mut self) {
+    fn play_an_empty_round_to_its_result(&mut self) {
         self.exchange(1, &empty_plan());
         self.step(34);
         assert_eq!(self.phase(), PhaseName::Result);
@@ -550,6 +551,64 @@ fn section_7_3_a_joiner_follows_the_hosts_lobby_start_and_phase() {
     );
 }
 
+/// Section 7.3: "The host's client owns the lobby: it applies SetColour
+/// (only an entry no other seat holds) and SetReady": a joiner's choices are
+/// said to the host and take effect when the host's `Lobby` comes back.
+/// Section 7.6: "if the host is gone, the joiner returns to the main menu".
+#[test]
+fn section_7_3_a_joiners_lobby_choices_go_to_the_host() {
+    let mut client = Client::joined();
+    // The host holds entry 1.
+    assert_eq!(
+        client.session.command(Command::SetColour(1)),
+        Err(Refusal::ColourTaken)
+    );
+    assert_eq!(
+        client.session.command(Command::SetColour(0)),
+        Err(Refusal::NotNow)
+    );
+    client.ok(Command::SetColour(4));
+    client.ok(Command::SetReady(false));
+    assert_eq!(
+        client.said(),
+        vec![
+            Message::SetColour(SetColour { from: 1, colour: 4 }),
+            Message::SetReady(SetReady {
+                from: 1,
+                ready: false
+            }),
+        ]
+    );
+    // Nothing changed yet: the host's `Lobby` says how the lobby stands.
+    {
+        let Place::Lobby(view) = client.session.view().place else {
+            panic!("not in the lobby");
+        };
+        assert_eq!(view.lobby, &lobby_of_two());
+    }
+    let mut applied = lobby_of_two();
+    applied.seats[1].colour = 4;
+    applied.seats[1].ready = false;
+    client.hear(Message::Lobby(Lobby {
+        from: 0,
+        lobby: applied.clone(),
+    }));
+    {
+        let Place::Lobby(view) = client.session.view().place else {
+            panic!("not in the lobby");
+        };
+        assert_eq!(view.lobby, &applied);
+    }
+
+    // Another joiner gone changes nothing here; the host gone closes the
+    // lobby.
+    player_gone(&mut client.session, Slot(1), OutReason::ConnectionLost);
+    assert!(matches!(client.session.view().place, Place::Lobby(_)));
+    player_gone(&mut client.session, Slot(0), OutReason::Left);
+    assert_eq!(client.session.view().place, Place::Menu);
+    assert_eq!(client.step(0), Output::default());
+}
+
 // ---------------------------------------------------------------------------
 // Section 7.4: the plan exchange between two clients.
 // ---------------------------------------------------------------------------
@@ -691,6 +750,11 @@ fn r7_9_a_client_reveals_only_when_every_commitment_is_in() {
     assert_eq!(file.outcome, MatchOutcome::NotFinished);
 }
 
+/// One way a revealed plan is invalid: what it is called, the bytes the host
+/// committed to and revealed, the nonce it revealed them with, and the
+/// reason and index the log names.
+type InvalidCase = (&'static str, Vec<u8>, Nonce, PlanInvalidReason, Option<u32>);
+
 /// R7.11: "A revealed plan is invalid if it does not match its commitment,
 /// does not decode, leaves bytes over, or fails validation ... every player
 /// whose plan is invalid forfeits, with the reason sent a plan that breaks
@@ -714,7 +778,7 @@ fn r7_11_a_plan_that_breaks_the_rules_forfeits_the_match() {
     });
     let mut left_over = empty_plan();
     left_over.push(0);
-    let cases: [(&str, Vec<u8>, Nonce, PlanInvalidReason, Option<u32>); 4] = [
+    let cases: [InvalidCase; 4] = [
         (
             "does not match its commitment",
             empty_plan(),
@@ -834,6 +898,108 @@ fn r7_11_a_plan_that_breaks_the_rules_forfeits_the_match() {
         );
         assert!(client.in_match(|view| view.state.players[0].out), "{case}");
     }
+}
+
+/// R7.11: "If that leaves no team in the match (both plans of a duel were
+/// invalid), the match is a draw." Section 13.3: "With reason 5 (both plans
+/// invalid), out_slot is 255 and out_reason 0."
+///
+/// The local player's own plan is always valid, so the second invalid plan
+/// is handed in as messages that name slot 1, before the local player locks
+/// in: every client reaches its verdict from the bytes it holds, whoever
+/// they came from.
+#[test]
+fn r7_11_two_invalid_plans_make_the_match_a_draw() {
+    let mut client = Client::in_build_1();
+    let junk = vec![0xFF];
+    let own_nonce = Nonce([3; 32]);
+    client.hear(Message::Commit(Commit {
+        from: 1,
+        round: 1,
+        attempt: 0,
+        phase: PhaseKind::Build,
+        commitment: plan_commitment(&ID, 1, 0, PhaseKind::Build, 1, &own_nonce, &junk),
+    }));
+    // The commitment stands: the local player can no longer lock in.
+    assert_eq!(
+        client.session.command(Command::LockIn),
+        Err(Refusal::NotNow)
+    );
+    client.hear_commit(1, &junk);
+    assert_eq!(client.phase(), PhaseName::Reveal);
+    client.hear(Message::Reveal(Reveal {
+        from: 1,
+        round: 1,
+        attempt: 0,
+        phase: PhaseKind::Build,
+        nonce: own_nonce,
+        plan: junk.clone(),
+    }));
+    client.step(0);
+    client.hear_reveal(1, HOST_NONCE, &junk);
+    let output = client.step(0);
+
+    assert_eq!(
+        kinds(&output.game_events),
+        vec![
+            EventKind::PlanInvalid {
+                player: Slot(0),
+                reason: PlanInvalidReason::Decode,
+                index: None,
+            },
+            EventKind::PlanInvalid {
+                player: Slot(1),
+                reason: PlanInvalidReason::Decode,
+                index: None,
+            },
+            EventKind::Forfeit {
+                player: Slot(0),
+                reason: OutReason::InvalidPlan,
+            },
+            EventKind::Forfeit {
+                player: Slot(1),
+                reason: OutReason::InvalidPlan,
+            },
+            EventKind::PhaseStarted {
+                phase: PhaseName::GameOver,
+            },
+            EventKind::MatchEnded {
+                outcome: MatchOutcome::Draw,
+                winner_team: None,
+                reason: MatchEndReason::BothInvalid,
+                rounds: 0,
+            },
+        ]
+    );
+    assert_eq!(output.ticks_run, 0, "the battle is not run");
+    assert_eq!(output.match_files.len(), 1);
+    let file = &output.match_files[0];
+    assert_eq!(
+        outcome(file),
+        (
+            MatchOutcome::Draw,
+            NOBODY,
+            FileEndReason::BothInvalid,
+            NOBODY,
+            OutReason::None
+        )
+    );
+    assert!(file.rounds[0].attempts.is_empty());
+    let bytes = encode_match_file(file);
+    assert_eq!(decode_match_file(&bytes).as_ref(), Ok(file));
+    let (end, _) = client.game_over();
+    assert_eq!(
+        end,
+        MatchEnd {
+            outcome: MatchOutcome::Draw,
+            winner_team: None,
+            reason: FileEndReason::BothInvalid,
+            out_slot: None,
+            out_reason: OutReason::None,
+            round: 1,
+        }
+    );
+    assert!(client.in_match(|view| view.state.players.iter().all(|player| player.out)));
 }
 
 // ---------------------------------------------------------------------------
@@ -963,7 +1129,7 @@ fn r7_22_the_result_screen_waits_for_the_confirmation_and_then_for_the_host() {
 fn r7_22_the_result_screen_ends_early_on_the_hosts_phase_or_when_all_continue() {
     // The host's `Phase` during the countdown.
     let mut client = Client::in_build_1();
-    client.to_result_of_an_empty_round();
+    client.play_an_empty_round_to_its_result();
     settle_round(&mut client.session, AttemptStatus::Verified);
     client.step(1_000);
     client.hear_phase(2, 0, PhaseKind::Build);
@@ -974,7 +1140,7 @@ fn r7_22_the_result_screen_ends_early_on_the_hosts_phase_or_when_all_continue() 
 
     // Both players continue.
     let mut client = Client::in_build_1();
-    client.to_result_of_an_empty_round();
+    client.play_an_empty_round_to_its_result();
     settle_round(&mut client.session, AttemptStatus::Verified);
     client.step(0);
     client.ok(Command::Continue);
@@ -998,6 +1164,32 @@ fn r7_22_the_result_screen_ends_early_on_the_hosts_phase_or_when_all_continue() 
     assert_eq!(client.result().1, ResultClock::WaitingForHost);
     // A draw with no units: nobody lost LP (R8.16).
     assert_eq!(client.lp(), [3_000, 3_000]);
+}
+
+/// R7.22: a `Continue` "for this round and attempt" that arrives while the
+/// local battle still runs is kept: the other client's battle ended first.
+#[test]
+fn r7_22_a_continue_that_arrives_during_the_local_battle_is_kept() {
+    let mut client = Client::in_build_1();
+    client.exchange(1, &empty_plan());
+    assert_eq!(client.phase(), PhaseName::Battle);
+    // One for another attempt is of no use.
+    client.hear(Message::Continue(Continue {
+        from: 0,
+        round: 1,
+        attempt: 1,
+    }));
+    client.hear(Message::Continue(Continue {
+        from: 0,
+        round: 1,
+        attempt: 0,
+    }));
+    client.step(34);
+    assert_eq!(client.phase(), PhaseName::Result);
+    settle_round(&mut client.session, AttemptStatus::Verified);
+    assert!(matches!(client.result().1, ResultClock::Running { .. }));
+    client.ok(Command::Continue);
+    assert_eq!(client.result().1, ResultClock::WaitingForHost);
 }
 
 /// R7.12: a round that is not verified does not count: "no LP changes and

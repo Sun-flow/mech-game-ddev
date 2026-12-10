@@ -1,0 +1,306 @@
+//! The Lobby state (SPECS.md sections 4.1, 4.3, 7.3 and 10.3).
+
+use protocol::message::{
+    self as wire, AiBuilder, LobbyState, MatchSettings, Seat, SeatKind, WALLS_OFF, WALLS_RANDOM,
+};
+use protocol::{MatchId, Message};
+use sim::{LayoutId, Slot};
+
+use super::Ctx;
+use crate::command::{Command, Refusal, StartBlocked};
+use crate::constants::FLOW_CONSTANTS;
+use crate::view::PlayMode;
+
+/// The team entries of section 12.6 are numbered 1 to this.
+const TEAM_ENTRIES: u8 = 8;
+
+/// A lobby on one client.
+#[derive(Debug)]
+pub(super) struct Lobby {
+    /// Online, or against the AI.
+    pub(super) mode: PlayMode,
+    /// The local player's slot. Slot 0 is the host.
+    pub(super) local_slot: Slot,
+    /// The lobby as it stands; on a joiner, the host's values.
+    pub(super) state: LobbyState,
+    /// On a joiner: the match ID of the host's `Start`, until the first
+    /// `Phase` that follows it "at once" arrives and the match begins.
+    pub(super) starting: Option<MatchId>,
+}
+
+/// What a command of the lobby leaves the session in.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum LobbyStep {
+    /// The lobby stays open.
+    Stay,
+    /// The player left: the main menu.
+    Leave,
+    /// The host starts the match.
+    Start,
+}
+
+/// R7.6 and section 10.1: a display name as it is shown: control characters
+/// removed, trimmed, cut to 24 characters.
+///
+/// An empty name stays empty here: the view says the interface shows it as
+/// "Player" and the slot number plus 1.
+pub(super) fn display_name(text: &str) -> String {
+    let most = usize::try_from(FLOW_CONSTANTS.display_name_max_chars).unwrap_or(usize::MAX);
+    let stripped: String = text.chars().filter(|c| !c.is_control()).collect();
+    let cut: String = stripped.trim().chars().take(most).collect();
+    cut.trim_end().to_string()
+}
+
+impl Lobby {
+    /// Section 4.3: the lobby of "Play against the AI": the local player in
+    /// seat 0 under `name`, the AI in the second seat, always ready.
+    ///
+    /// The spec does not say which match settings a lobby opens with: here
+    /// each is at the first value its control lists (section 10.3): walls
+    /// off, draft/ban off, the random builder.
+    pub(super) fn against_ai(name: &str) -> Lobby {
+        Lobby {
+            mode: PlayMode::AgainstAi,
+            local_slot: Slot(0),
+            state: LobbyState {
+                layout: LayoutId::Duel as u8,
+                settings: MatchSettings {
+                    walls: WALLS_OFF,
+                    draft_ban: false,
+                    ai_builder: AiBuilder::Random,
+                },
+                seats: vec![
+                    Seat {
+                        slot: 0,
+                        kind: SeatKind::Person,
+                        name: display_name(name),
+                        colour: 1,
+                        ready: false,
+                    },
+                    Seat {
+                        slot: 1,
+                        kind: SeatKind::Ai,
+                        name: String::new(),
+                        colour: 2,
+                        ready: true,
+                    },
+                ],
+            },
+            starting: None,
+        }
+    }
+
+    /// Section 13.5: the lobby a match between two AI seats starts from:
+    /// the `duel` layout, walls random, no draft/ban. The file's
+    /// `ai_builder` setting holds slot 0's builder.
+    pub(super) fn of_two_ai_seats(builders: [AiBuilder; 2]) -> Lobby {
+        let seat = |slot: u8| Seat {
+            slot,
+            kind: SeatKind::Ai,
+            name: String::new(),
+            colour: slot.saturating_add(1),
+            ready: true,
+        };
+        Lobby {
+            mode: PlayMode::AgainstAi,
+            local_slot: Slot(0),
+            state: LobbyState {
+                layout: LayoutId::Duel as u8,
+                settings: MatchSettings {
+                    walls: WALLS_RANDOM,
+                    draft_ban: false,
+                    ai_builder: builders[0],
+                },
+                seats: vec![seat(0), seat(1)],
+            },
+            starting: None,
+        }
+    }
+
+    /// Section 7.3: the lobby a joiner opens "on Welcome".
+    pub(super) fn joined(welcome: &wire::Welcome) -> Lobby {
+        Lobby {
+            mode: PlayMode::Online,
+            local_slot: Slot(welcome.your_slot),
+            state: welcome.lobby.clone(),
+            starting: None,
+        }
+    }
+
+    /// The lobby a rematch returns to (R7.16): "the same seats, colours and
+    /// settings and every ready cleared". The AI's seat reads READY whatever
+    /// happens (section 10.3).
+    pub(super) fn after_rematch(mode: PlayMode, local_slot: Slot, mut state: LobbyState) -> Lobby {
+        for seat in &mut state.seats {
+            seat.ready = seat.kind == SeatKind::Ai;
+        }
+        Lobby {
+            mode,
+            local_slot,
+            state,
+            starting: None,
+        }
+    }
+
+    /// Whether this client owns the lobby: it is the host, or plays against
+    /// the AI (section 7.3).
+    pub(super) fn paces(&self) -> bool {
+        self.mode == PlayMode::AgainstAi || self.local_slot == Slot(0)
+    }
+
+    /// Section 10.3: whether Start is possible, or why not.
+    pub(super) fn start_blocked(&self) -> Result<(), StartBlocked> {
+        let seats = &self.state.seats;
+        let seats_of_layout = LayoutId::from_number(self.state.layout)
+            .map_or(0, |layout| sim::data::layout(layout).seats.len());
+        if seats.len() < seats_of_layout || seats.iter().any(|seat| seat.kind == SeatKind::Empty) {
+            return Err(StartBlocked::SeatsNotFilled);
+        }
+        if seats.iter().any(|seat| !seat.ready) {
+            return Err(StartBlocked::NotAllReady);
+        }
+        Ok(())
+    }
+
+    /// "Sends Lobby after every change" (section 7.3): the owner of the
+    /// lobby says how it stands now.
+    pub(super) fn say_lobby(&self, ctx: &mut Ctx<'_>) {
+        ctx.outgoing.push(Message::Lobby(wire::Lobby {
+            from: self.local_slot.0,
+            lobby: self.state.clone(),
+        }));
+    }
+
+    /// Why the player in `slot` cannot pick the team entry `colour`, if so:
+    /// it is not one of the entries, or "another seat holds it".
+    fn colour_refused(&self, slot: Slot, colour: u8) -> Option<Refusal> {
+        if !(1..=TEAM_ENTRIES).contains(&colour) {
+            return Some(Refusal::NotNow);
+        }
+        let taken = self.state.seats.iter().any(|seat| {
+            seat.slot != slot.0 && seat.kind != SeatKind::Empty && seat.colour == colour
+        });
+        taken.then_some(Refusal::ColourTaken)
+    }
+
+    /// The owner of the lobby applies a seat's choice of team entry, "only
+    /// an entry no other seat holds", and says the lobby if it changed.
+    pub(super) fn set_colour(
+        &mut self,
+        ctx: &mut Ctx<'_>,
+        slot: Slot,
+        colour: u8,
+    ) -> Result<(), Refusal> {
+        if let Some(refusal) = self.colour_refused(slot, colour) {
+            return Err(refusal);
+        }
+        let Some(seat) = self.person_seat_mut(slot) else {
+            return Err(Refusal::NotNow);
+        };
+        if seat.colour != colour {
+            seat.colour = colour;
+            self.say_lobby(ctx);
+        }
+        Ok(())
+    }
+
+    /// The owner of the lobby applies a seat's ready flag, and says the
+    /// lobby if it changed.
+    pub(super) fn set_ready(&mut self, ctx: &mut Ctx<'_>, slot: Slot, ready: bool) {
+        let Some(seat) = self.person_seat_mut(slot) else {
+            return;
+        };
+        if seat.ready != ready {
+            seat.ready = ready;
+            self.say_lobby(ctx);
+        }
+    }
+
+    /// The seat in `slot`, if a person sits in it.
+    fn person_seat_mut(&mut self, slot: Slot) -> Option<&mut Seat> {
+        self.state
+            .seats
+            .iter_mut()
+            .find(|seat| seat.slot == slot.0 && seat.kind == SeatKind::Person)
+    }
+
+    /// Section 7.6: a player is gone from the host's lobby: "the seat is
+    /// emptied", and the new `Lobby` says it.
+    pub(super) fn empty_seat(&mut self, ctx: &mut Ctx<'_>, slot: Slot) {
+        let Some(seat) = self.person_seat_mut(slot) else {
+            return;
+        };
+        // Section 7.2: an empty seat has no name and colour 0.
+        *seat = Seat {
+            slot: slot.0,
+            kind: SeatKind::Empty,
+            name: String::new(),
+            colour: 0,
+            ready: false,
+        };
+        self.say_lobby(ctx);
+    }
+
+    /// Carries out one command of the local player in the lobby, or refuses
+    /// it (section 10.3).
+    ///
+    /// The owner of the lobby applies its own choices at once. A joiner's
+    /// colour and ready go to the host as `SetColour` and `SetReady` and
+    /// take effect when the host's `Lobby` comes back.
+    pub(super) fn command(
+        &mut self,
+        ctx: &mut Ctx<'_>,
+        command: Command,
+    ) -> Result<LobbyStep, Refusal> {
+        let local = self.local_slot;
+        match command {
+            Command::SetColour(colour) => {
+                if self.paces() {
+                    self.set_colour(ctx, local, colour)?;
+                } else if let Some(refusal) = self.colour_refused(local, colour) {
+                    return Err(refusal);
+                } else {
+                    ctx.outgoing.push(Message::SetColour(wire::SetColour {
+                        from: local.0,
+                        colour,
+                    }));
+                }
+            }
+            Command::SetReady(ready) => {
+                if self.paces() {
+                    self.set_ready(ctx, local, ready);
+                } else {
+                    ctx.outgoing.push(Message::SetReady(wire::SetReady {
+                        from: local.0,
+                        ready,
+                    }));
+                }
+            }
+            Command::SetMatchSettings(settings) => {
+                // The host's edit; the walls setting is 0 to 6 (section
+                // 7.2).
+                if !self.paces() || settings.walls > WALLS_RANDOM {
+                    return Err(Refusal::NotNow);
+                }
+                if self.state.settings != settings {
+                    self.state.settings = settings;
+                    // "Changing a setting clears every ready."
+                    for seat in &mut self.state.seats {
+                        seat.ready = seat.kind == SeatKind::Ai;
+                    }
+                    self.say_lobby(ctx);
+                }
+            }
+            Command::StartMatch => {
+                if !self.paces() {
+                    return Err(Refusal::NotNow);
+                }
+                self.start_blocked().map_err(Refusal::Start)?;
+                return Ok(LobbyStep::Start);
+            }
+            Command::Leave => return Ok(LobbyStep::Leave),
+            _ => return Err(Refusal::NotNow),
+        }
+        Ok(LobbyStep::Stay)
+    }
+}

@@ -697,6 +697,39 @@ fn section_7_3_start_draws_the_match_id_and_opens_build_1() {
     );
 }
 
+/// R5.3: the session is told the time by its updates and reads no clock.
+/// Before the first update it has been told none, so that update only sets
+/// the clock: whatever a command started before it has all of its time
+/// left, however late the first update comes.
+#[test]
+fn r5_3_time_is_counted_from_one_update_to_the_next() {
+    let config = SessionConfig {
+        game_version: VERSION.to_string(),
+        corrupt_tick: None,
+    };
+    let mut session = Session::new(config, Box::new(CountingSource(0)));
+    for command in [
+        Command::PlayAgainstAi {
+            name: "Player 1".to_string(),
+        },
+        Command::SetReady(true),
+        Command::StartMatch,
+    ] {
+        assert_eq!(session.command(command), Ok(()));
+    }
+    let timer = |session: &Session| match session.view().place {
+        Place::Match(view) => match &view.phase {
+            PhaseView::Build(build) => build.timer_left_ms,
+            other => panic!("not in a build phase: {other:?}"),
+        },
+        other => panic!("not in a match: {other:?}"),
+    };
+    session.update(1_000_000, Vec::new());
+    assert_eq!(timer(&session), Some(FLOW_CONSTANTS.build_phase_ms));
+    session.update(1_000_250, Vec::new());
+    assert_eq!(timer(&session), Some(FLOW_CONSTANTS.build_phase_ms - 250));
+}
+
 /// R7.10: the `walls` setting is off, one of the five layouts, or random;
 /// with random the match uses layout 1 + (v % 5) from the match ID.
 #[test]
@@ -1429,7 +1462,7 @@ fn r6_28_a_digest_at_tick_0_every_30th_tick_and_the_final_state() {
             over = step(&mut beside, &mut frame) == BattleStatus::Over;
             expected_presentation
                 .extend(frame.events.iter().copied().map(PresentationEvent::Battle));
-            if over || beside.tick % 30 == 0 {
+            if over || beside.tick.is_multiple_of(30) {
                 expected_digests.push((beside.tick, over, digest_of(&beside)));
             }
         }
@@ -2178,6 +2211,58 @@ fn r7_21_leaving_a_match_is_a_surrender_followed_by_leaving() {
         name: "Player 1".to_string(),
     });
     assert!(matches!(run.session.view().place, Place::Lobby(_)));
+}
+
+/// R7.21: "On the Result screen, where there is no surrender, it sends
+/// Leave only and the rules for a gone player apply": the player who leaves
+/// forfeits, having left (section 7.6), unless the round already settled
+/// the match.
+#[test]
+fn r7_21_leaving_on_the_result_screen_forfeits_as_a_player_who_left() {
+    let mut run = Run::started();
+    run.ok(Command::LockIn);
+    run.step(0);
+    run.step(34);
+    assert_eq!(run.phase(), Some(PhaseName::Result));
+    assert!(run.in_match(|view| view.escape.leaving_forfeits));
+    run.ok(Command::Leave);
+    assert_eq!(run.session.view().place, Place::Menu);
+    let output = run.step(0);
+    assert_eq!(
+        output
+            .game_events
+            .iter()
+            .map(|event| event.kind.clone())
+            .collect::<Vec<_>>(),
+        vec![
+            EventKind::Forfeit {
+                player: Slot(0),
+                reason: OutReason::Left,
+            },
+            EventKind::PhaseStarted {
+                phase: PhaseName::GameOver
+            },
+            EventKind::MatchEnded {
+                outcome: MatchOutcome::Won,
+                winner_team: Some(TeamId(1)),
+                reason: protocol::event::MatchEndReason::Forfeit,
+                rounds: 1,
+            },
+        ]
+    );
+    assert_eq!(output.match_files.len(), 1);
+    let file = &output.match_files[0];
+    assert_eq!(
+        (file.outcome, file.reason, file.out_slot, file.out_reason),
+        (
+            MatchOutcome::Won,
+            FileEndReason::Forfeit,
+            0,
+            OutReason::Left
+        )
+    );
+    // The round itself was finished and counted.
+    assert_eq!(file.rounds[0].attempts[0].status, AttemptStatus::Verified);
 }
 
 // ---------------------------------------------------------------------------
