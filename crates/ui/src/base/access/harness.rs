@@ -101,7 +101,7 @@ fn test_team_row(number: u8) -> Option<&'static TeamRow> {
 
 /// A stand-in for a pattern's ink: none for solid, else one triangle in the
 /// unit's left half, so a test can see where the ink goes.
-fn test_pattern(pattern: Pattern, _weight: TeamPatterns) -> Vec<Triangle> {
+fn test_pattern(pattern: Pattern, _weight: TeamPatterns, _radius_px: f32) -> Vec<Triangle> {
     match pattern {
         Pattern::Solid => Vec::new(),
         _ => vec![[[-1.0, -1.0], [1.0, -1.0], [0.0, 0.0]]],

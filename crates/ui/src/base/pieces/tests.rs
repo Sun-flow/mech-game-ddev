@@ -194,7 +194,7 @@ fn section_12_9_an_icon_fits_its_square_and_points_up() {
     for vertex in &icon.vertices {
         assert!(rect.expand(0.01).contains(vertex.pos), "{:?}", vertex.pos);
     }
-    let pattern = (looks.pattern)(Pattern::Stripes, TeamPatterns::Normal);
+    let pattern = (looks.pattern)(Pattern::Stripes, TeamPatterns::Normal, 8.0);
     let ink = mesh_in(&pattern, rect, colour(INK));
     let xs: Vec<f32> = ink.vertices.iter().map(|vertex| vertex.pos.x).collect();
     assert!(xs.iter().all(|x| *x <= 8.0 + 0.01), "{xs:?}");
