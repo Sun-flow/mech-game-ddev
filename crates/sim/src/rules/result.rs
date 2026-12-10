@@ -369,6 +369,30 @@ mod tests {
     }
 
     #[test]
+    fn r8_16_the_outcome_follows_the_teams_alive_not_the_tick() {
+        // Two teams alive before the time limit is still a timeout, and no
+        // team alive at the time limit is still a draw.
+        let both = [
+            living(0, UnitKind::Sniper, 1, 1),
+            living(1, UnitKind::Sniper, 1, 2),
+        ]
+        .concat();
+        assert_eq!(
+            round_result(&battle(TIME_LIMIT - 1, &[0, 1], both)),
+            timeout(&[2, 1])
+        );
+        let nobody = [
+            dead(0, UnitKind::Sniper, 1, 1),
+            dead(1, UnitKind::Sniper, 1, 1),
+        ]
+        .concat();
+        let result = round_result(&battle(TIME_LIMIT, &[0, 1], nobody));
+        assert_eq!(result.outcome, RoundOutcome::Draw);
+        assert_eq!(result.winner_team, None);
+        assert_eq!(result.lp_losses, losses(&[0, 0]));
+    }
+
+    #[test]
     fn example_16_time_limit() {
         // At tick 2,700 player 0 has 4 living units and player 1 has 7: a
         // draw; player 0 loses 7 LP and player 1 loses 4.
@@ -618,6 +642,20 @@ mod tests {
         );
     }
 
+    #[test]
+    fn r8_30_a_player_at_0_lp_is_put_out_even_if_the_result_does_not_name_them() {
+        let mut state = open_duel();
+        state.players[1].lp = 0;
+        let result = RoundResult {
+            outcome: RoundOutcome::Draw,
+            winner_team: None,
+            lp_losses: losses(&[0]),
+        };
+        apply_round_result(&mut state, &result);
+        assert_eq!(out(&state), [false, true]);
+        assert_eq!(match_decision(&state), MatchDecision::Won(TeamId(0)));
+    }
+
     // Statistics (UN15).
 
     fn totals(damage_dealt: i64, damage_soaked: i64, kills: u32) -> StatTotals {
@@ -733,6 +771,23 @@ mod tests {
                 pack: PackId(4),
                 last_round: totals(360, 40, 3),
                 whole_match: totals(360, 40, 3),
+            }]
+        );
+    }
+
+    #[test]
+    fn un15_totals_at_the_top_of_their_range_stay_there() {
+        let mut state = open_duel();
+        let most = totals(i64::MAX, i64::MAX, u32::MAX);
+        let fight = battle(500, &[0, 1], vec![fighter(0, 1, 1, true, most)]);
+        record_statistics(&mut state, &fight);
+        record_statistics(&mut state, &fight);
+        assert_eq!(
+            state.pack_totals,
+            vec![PackTotals {
+                pack: PackId(1),
+                last_round: most,
+                whole_match: most,
             }]
         );
     }

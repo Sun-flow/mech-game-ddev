@@ -870,6 +870,66 @@ mod tests {
     }
 
     #[test]
+    fn r8_24_walls_that_are_not_mirrored_block_each_side_differently() {
+        // Offset pair: (810, 384, 20, 60) blocks x 770 to 850, y 310 to 460;
+        // (870, 576, 20, 60) blocks x 830 to 910, y 500 to 660 (each far
+        // edge raw 1 short). Both reach across the centre line at x 840.
+        let state = duel(WallLayoutId(4), 0);
+        // Player 0, left of the upper wall: the box ends at x 770.
+        assert_eq!(place(&state, 0, UnitKind::Sniper, point(760, 384)), Ok(()));
+        assert_eq!(
+            place(&state, 0, UnitKind::Sniper, nudged(point(760, 384), 1, 0)),
+            Err(PlacementFault::OverlapsWall)
+        );
+        // Above the upper wall: the box ends at y 310.
+        assert_eq!(place(&state, 0, UnitKind::Sniper, point(800, 300)), Ok(()));
+        assert_eq!(
+            place(&state, 0, UnitKind::Sniper, nudged(point(800, 300), 0, 1)),
+            Err(PlacementFault::OverlapsWall)
+        );
+        // Player 0, left of the lower wall, which starts at x 830.
+        assert_eq!(place(&state, 0, UnitKind::Sniper, point(820, 576)), Ok(()));
+        assert_eq!(
+            place(&state, 0, UnitKind::Sniper, nudged(point(820, 576), 1, 0)),
+            Err(PlacementFault::OverlapsWall)
+        );
+        // Player 1: the upper wall reaches raw 1 short of x 850 in their half.
+        assert_eq!(
+            place(&state, 1, UnitKind::Sniper, point(850, 384)),
+            Err(PlacementFault::OverlapsWall)
+        );
+        assert_eq!(place(&state, 1, UnitKind::Sniper, point(860, 384)), Ok(()));
+        assert_eq!(
+            place(&state, 1, UnitKind::Sniper, nudged(point(860, 384), -2, 0)),
+            Err(PlacementFault::OverlapsWall)
+        );
+        // Between the two walls (y 460 to 500) and right of the upper one.
+        assert_eq!(place(&state, 1, UnitKind::Sniper, point(860, 480)), Ok(()));
+        // Right of the lower wall: the box starts at x 910.
+        assert_eq!(place(&state, 1, UnitKind::Sniper, point(920, 576)), Ok(()));
+    }
+
+    #[test]
+    fn r8_24_a_box_with_a_fractional_half_width_may_touch_the_zone_edge() {
+        // Chaff are 72.5 x 35: centred on (36.25, 17.5) the box touches the
+        // left and the top edge of player 0's zone.
+        let state = open_duel(0);
+        let corner = Vec2 {
+            x: Fx::from_raw(36 * 65_536 + 16_384),
+            y: Fx::from_raw(17 * 65_536 + 32_768),
+        };
+        assert_eq!(place(&state, 0, UnitKind::Chaff, corner), Ok(()));
+        assert_eq!(
+            place(&state, 0, UnitKind::Chaff, nudged(corner, -1, 0)),
+            Err(PlacementFault::OutsideDeployZone)
+        );
+        assert_eq!(
+            place(&state, 0, UnitKind::Chaff, nudged(corner, 0, -1)),
+            Err(PlacementFault::OutsideDeployZone)
+        );
+    }
+
+    #[test]
     fn r8_24_without_a_wall_layout_no_wall_is_in_the_way() {
         let state = open_duel(0);
         assert_eq!(place(&state, 0, UnitKind::Sniper, point(800, 480)), Ok(()));
