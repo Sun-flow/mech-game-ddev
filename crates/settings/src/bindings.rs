@@ -1,6 +1,8 @@
 //! Keys and key bindings (SPECS.md section 12.10).
 
-use crate::actions::{Action, InputContext, action_table, is_active, share_a_state};
+use crate::actions::{
+    Action, InputContext, action_table, is_active, needs_debug_tools, share_a_state,
+};
 
 /// The number of key slots of an action.
 const SLOTS_PER_ACTION: usize = 2;
@@ -92,7 +94,8 @@ impl KeyChord {
 pub enum BindError {
     /// Another action holds the same key with the same modifiers and shares
     /// a state with this one. The settings screen names it and offers Swap
-    /// or Cancel.
+    /// or Cancel. An action that is active only when debug tools are on
+    /// conflicts with nothing while that setting is off (Q75).
     Conflict {
         /// The other action.
         with: Action,
@@ -128,11 +131,16 @@ impl Bindings {
 
     /// Puts a key in a slot (0 or 1) of an action, or empties the slot with
     /// `None`. Refused, with nothing changed, on a conflict or a fixed key.
+    ///
+    /// `debug_tools` is the debug tools setting (section 13.7): while it is
+    /// off, an action that is active only when debug tools are on takes part
+    /// in no conflict, so its keys are free for other actions (Q75).
     pub fn set(
         &mut self,
         action: Action,
         slot: usize,
         chord: Option<KeyChord>,
+        debug_tools: bool,
     ) -> Result<(), BindError> {
         if slot >= SLOTS_PER_ACTION {
             return Ok(());
@@ -141,7 +149,8 @@ impl Bindings {
             if new_chord.is_fixed_alone() {
                 return Err(BindError::FixedKey);
             }
-            if let Some((with, other_slot)) = self.find_conflict(action, new_chord, false) {
+            let conflict = self.find_conflict(action, new_chord, debug_tools, |_| true);
+            if let Some((with, other_slot)) = conflict {
                 return Err(BindError::Conflict {
                     with,
                     slot: other_slot,
@@ -153,8 +162,16 @@ impl Bindings {
     }
 
     /// Swap, the answer to a conflict: the slot gets the key, and the other
-    /// action's slot gets the key this slot held before.
-    pub fn set_swapping(&mut self, action: Action, slot: usize, chord: KeyChord) {
+    /// action's slot gets the key this slot held before. `debug_tools` is
+    /// the debug tools setting, as in [`Bindings::set`]: the actions that
+    /// conflict under it are the ones swapped with.
+    pub fn set_swapping(
+        &mut self,
+        action: Action,
+        slot: usize,
+        chord: KeyChord,
+        debug_tools: bool,
+    ) {
         if chord.is_fixed_alone() {
             return;
         }
@@ -168,7 +185,7 @@ impl Bindings {
         let previous = previous.clone();
         let wanted = Some(chord);
         for other in Action::ALL {
-            if other == action || !share_a_state(action, other) {
+            if other == action || !share_a_state(action, other, debug_tools) {
                 continue;
             }
             for other_slot in 0..SLOTS_PER_ACTION {
@@ -178,6 +195,33 @@ impl Bindings {
             }
         }
         self.put(action, slot, wanted);
+    }
+
+    /// The debug tools setting was switched on (section 12.10, Q75): every
+    /// slot of an action that is active only when debug tools are on, whose
+    /// key another action holds in a state the two share, is emptied; the
+    /// other action keeps the key. Of two such debug actions that hold one
+    /// key, the earlier in the table keeps it. Nothing else changes.
+    /// Afterwards no debug action conflicts with any action.
+    ///
+    /// `game` calls this when the debug tools come on, which includes a
+    /// start with them on after the settings file was loaded: the file does
+    /// not hold that setting, so loading leaves these keys alone.
+    pub fn debug_tools_switched_on(&mut self) {
+        for action in Action::ALL.into_iter().filter(|&a| needs_debug_tools(a)) {
+            for slot in 0..SLOTS_PER_ACTION {
+                let Some(chord) = self.of(action)[slot].clone() else {
+                    continue;
+                };
+                let keeps_the_key = |other: Action| !needs_debug_tools(other) || other < action;
+                if self
+                    .find_conflict(action, &chord, true, keeps_the_key)
+                    .is_some()
+                {
+                    self.put(action, slot, None);
+                }
+            }
+        }
     }
 
     /// "Reset this page": every action back to its default keys.
@@ -206,18 +250,19 @@ impl Bindings {
     }
 
     /// The first other action, in table order, and its lowest slot that holds
-    /// this key and shares a state with `action`. With `earlier_only`, only
-    /// actions before `action` count.
+    /// this key and shares a state with `action` under the debug tools
+    /// setting. Only the actions for which `counts` holds are looked at.
     pub(crate) fn find_conflict(
         &self,
         action: Action,
         chord: &KeyChord,
-        earlier_only: bool,
+        debug_tools: bool,
+        counts: impl Fn(Action) -> bool,
     ) -> Option<(Action, usize)> {
         Action::ALL
             .into_iter()
-            .filter(|&other| other != action && (!earlier_only || other < action))
-            .filter(|&other| share_a_state(action, other))
+            .filter(|&other| other != action && counts(other))
+            .filter(|&other| share_a_state(action, other, debug_tools))
             .find_map(|other| {
                 self.of(other)
                     .iter()

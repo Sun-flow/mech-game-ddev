@@ -608,8 +608,9 @@ pub fn encode_message(message: &Message) -> Vec<u8> {
 /// that does not decode, bytes left over, or a value outside the range its
 /// field allows. It never panics (CQ9).
 ///
-/// A `name` or chat `text` over its limit is cut to the limit, not refused
-/// (section 7.2).
+/// A `name` of more than 24 characters and a chat `text` of more than 200
+/// are values outside their fields' ranges (Q74): the message is refused,
+/// and no text is ever cut.
 pub fn decode_message(bytes: &[u8]) -> Result<Message, DecodeError> {
     let (header, rest) = split_header(bytes)?;
     if header.version != PROTOCOL_VERSION {
@@ -622,9 +623,8 @@ pub fn decode_message(bytes: &[u8]) -> Result<Message, DecodeError> {
             found: header.message_type,
         })?;
     let payload = take_payload(header, rest, MAX_PAYLOAD_LEN)?;
-    let mut message = decode_payload(message_type, payload)?;
+    let message = decode_payload(message_type, payload)?;
     check_ranges(&message)?;
-    cut_texts(&mut message);
     Ok(message)
 }
 
@@ -688,6 +688,22 @@ fn is_game_version(text: &str) -> bool {
     text.len() <= MAX_VERSION_BYTES && text.is_ascii()
 }
 
+/// Whether `text` has at most `limit` characters (Unicode scalar values,
+/// section 7.2).
+fn has_at_most_chars(text: &str, limit: usize) -> bool {
+    text.chars().nth(limit).is_none()
+}
+
+/// Whether `text` is a display name: at most 24 characters (R7.3).
+fn is_name(text: &str) -> bool {
+    has_at_most_chars(text, MAX_NAME_CHARS)
+}
+
+/// Whether `text` is a chat text: at most 200 characters (R7.3, R7.15).
+fn is_chat_text(text: &str) -> bool {
+    has_at_most_chars(text, MAX_CHAT_CHARS)
+}
+
 /// R7.3: every field that allows only some values holds one of them. The
 /// choices that travel as a number were checked as they were read; this
 /// checks the rest.
@@ -695,7 +711,7 @@ fn check_ranges(message: &Message) -> Result<(), DecodeError> {
     match message {
         Message::Hello(m) => {
             require(m.from == FROM_NOBODY)?;
-            require(is_game_version(&m.game_version))
+            require(is_game_version(&m.game_version) && is_name(&m.name))
         }
         Message::Welcome(m) => {
             require(is_slot(m.from) && is_slot(m.your_slot))?;
@@ -714,6 +730,7 @@ fn check_ranges(message: &Message) -> Result<(), DecodeError> {
         Message::Commit(m) => require(is_slot(m.from) && m.phase != PhaseKind::Replay),
         Message::Reveal(m) => require(is_slot(m.from) && m.phase != PhaseKind::Replay),
         Message::Gone(m) => require(is_slot(m.from) && is_slot(m.slot)),
+        Message::Chat(m) => require(is_slot(m.from) && is_chat_text(&m.text)),
         other => require(is_slot(other.sender())),
     }
 }
@@ -730,39 +747,12 @@ fn check_lobby(lobby: &LobbyState) -> Result<(), DecodeError> {
 }
 
 /// An empty seat has no name and colour 0; any other seat has a colour 1 to
-/// 8.
+/// 8 and a name of at most 24 characters.
 fn check_seat(seat: &Seat) -> Result<(), DecodeError> {
     if seat.kind == SeatKind::Empty {
         require(seat.colour == 0 && seat.name.is_empty())
     } else {
-        require(is_colour(seat.colour))
-    }
-}
-
-/// Section 7.2: a receiver cuts a `name` or a chat `text` over its limit to
-/// the limit.
-fn cut_texts(message: &mut Message) {
-    match message {
-        Message::Hello(m) => cut_to_chars(&mut m.name, MAX_NAME_CHARS),
-        Message::Welcome(m) => cut_seat_names(&mut m.lobby),
-        Message::Lobby(m) => cut_seat_names(&mut m.lobby),
-        Message::Start(m) => cut_seat_names(&mut m.lobby),
-        Message::Chat(m) => cut_to_chars(&mut m.text, MAX_CHAT_CHARS),
-        _ => {}
-    }
-}
-
-/// Cuts every seat's name to the limit of a display name.
-fn cut_seat_names(lobby: &mut LobbyState) {
-    for seat in &mut lobby.seats {
-        cut_to_chars(&mut seat.name, MAX_NAME_CHARS);
-    }
-}
-
-/// Keeps the first `limit` characters (Unicode scalar values) of `text`.
-fn cut_to_chars(text: &mut String, limit: usize) {
-    if let Some((byte_index, _)) = text.char_indices().nth(limit) {
-        text.truncate(byte_index);
+        require(is_colour(seat.colour) && is_name(&seat.name))
     }
 }
 

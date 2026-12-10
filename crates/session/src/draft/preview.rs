@@ -15,11 +15,13 @@ use super::plan::edits::{centre_in_zone, check_on_plan};
 #[cfg(test)]
 mod tests;
 
-/// Whether `edit` would be accepted now, and why not if not: what the screen
-/// shows on a disabled shop item or tech card and next to a refused move
-/// (section 10.5, "Cannot buy"). It answers as [`super::DraftPlan::apply`]
-/// would for every edit but Undo, which depends on the history
-/// ([`crate::view::BuildView::can_undo`]) and is always accepted here.
+/// Whether `edit` would be accepted now, and why not if not: the reason the
+/// screen shows on a disabled shop item or tech card (section 10.5, "Cannot
+/// buy"), and whether a move would be refused, which the screen shows by the
+/// warning colour and a cross, without a sentence. It answers as
+/// [`super::DraftPlan::apply`] would for every edit but Undo, which depends
+/// on the history ([`crate::view::BuildView::can_undo`]) and is always
+/// accepted here.
 pub fn check_edit(
     state: &MatchState,
     slot: Slot,

@@ -44,9 +44,17 @@ pub struct RevealedBan {
 /// ID is its `first_unit_id` (R6.20). The player's gold after the draft, what
 /// can be bought and where a pack would land are answered by the functions
 /// of [`crate::draft`] from this plan and the match state.
+///
+/// What the screen marks and labels follows from here and from the match
+/// state. The packs of the plan are the ones the player can still move, and
+/// carry that mark, while the stage is [`BuildStage::Planning`]; the packs of
+/// the match state are locked and carry none. The label above a pack's box
+/// names its kind and the round it was bought in: `round` for a pack of the
+/// plan, and the pack's own `round` in the match state for an earlier one.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct BuildView<'a> {
-    /// The round being planned.
+    /// The round being planned: also the round in the label of every pack
+    /// of the plan.
     pub round: u32,
     /// What is left of the build timer's 60 s, in milliseconds; `None` once
     /// every commitment is in, when no timer runs (section 4.1, Reveal).
@@ -66,7 +74,8 @@ pub enum BuildStage {
     /// Planning: the build controls edit the draft plan.
     Planning,
     /// Locked in: every control but the camera and chat is disabled; other
-    /// players' commitments are still awaited and the timer runs.
+    /// players' commitments are still awaited and the timer runs. No pack
+    /// can be moved any more, so none is marked as movable.
     LockedIn,
     /// The Reveal state: every commitment is in and the plans are awaited.
     /// The screen is as "Locked in".
@@ -80,8 +89,9 @@ pub struct BattleView<'a> {
     pub round: u32,
     /// The attempt: 0, or 1 for the replay of a round that was not verified.
     pub attempt: u8,
-    /// The battle state after the latest tick. The battle clock, the counts
-    /// of living units and each unit's card follow from it.
+    /// The battle state after the latest tick. The battle clock, each
+    /// player's count of living units (shown at the lower left of the arena
+    /// view, not in the top bar) and each unit's card follow from it.
     pub battle: &'a BattleState,
     /// Section 6.8: where each unit stood one tick before `battle`, in
     /// ascending ID order, for blending between ticks. A unit that is not
