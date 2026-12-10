@@ -172,12 +172,13 @@ Every decision this spec is written from, with its source: an answered question 
 | A95 | The Round result panel is centred and shows the round's damage as a ranked bar chart, by unit kind and owner, each bar divided by pack. | Q68 | 10.7 |
 | A96 | Game over shows post-match statistics: army value by round, tech share by round, and damage by unit kind and round. | Q69 | 10.8 |
 | A97 | Mute in the chat panel is an icon button that looks pressed in and changes colour while a player is muted. | Q70 | 10.11 |
+| A98 | The duel arena is wider than deep: 960 from one player's back edge to the other's and 1,680 across, with each player's half at the bottom of their screen and units facing up. As first specified it was 1,680 deep and 960 across, and stood upright in a wide window. treemom: "Widen the board, keep units facing up". The zone, wall and scenario numbers that follow are a reading of that choice. | Q62 | 8.2, 9.3, 12.5 |
 
 Approved departures from the brief: (1) the three unpushed prototype commits were published after the kickoff began and count as baseline; (2) the repository uses the handle treemom in place of the reviewer's name.
 
 **Index by source.** Every answered question, legacy row and design row, with the decision that carries it.
 
-- Questions: Q1: A1, Q2: A7, Q3: A4, Q4: A14 A29, Q5: A55, Q6: A23, Q7: A32, Q8: A53, Q9: A13, Q10: A56, Q11: A57, Q12: A44, Q13: A58, Q14: A59, Q15: A52, Q16: A60, Q17: A61, Q18: A62, Q19: A63, Q20: A51, Q21: A64, Q22: A19, Q23: A65, Q24: A5, Q25: A24 A25, Q26: A33, Q27: A34, Q28: A66, Q29: A67, Q30: A68, Q31: A69, Q32: A70, Q33: A71, Q34: A12, Q35: A72, Q36: A16, Q37: A73, Q38: A74, Q39: A22, Q40: A27, Q41: A75, Q42: A76, Q43: A80, Q44: A81, Q45: A79, Q46: A82, Q47: A79, Q48: A79, Q49: A83, Q50: A84, Q51: A85, Q52: A79, Q53: A79, Q58: A86, Q59: A87, Q60: A88, Q61: A89, Q63: A90, Q64: A91, Q65: A92, Q66: A93, Q67: A94, Q68: A95, Q69: A96, Q70: A97.
+- Questions: Q1: A1, Q2: A7, Q3: A4, Q4: A14 A29, Q5: A55, Q6: A23, Q7: A32, Q8: A53, Q9: A13, Q10: A56, Q11: A57, Q12: A44, Q13: A58, Q14: A59, Q15: A52, Q16: A60, Q17: A61, Q18: A62, Q19: A63, Q20: A51, Q21: A64, Q22: A19, Q23: A65, Q24: A5, Q25: A24 A25, Q26: A33, Q27: A34, Q28: A66, Q29: A67, Q30: A68, Q31: A69, Q32: A70, Q33: A71, Q34: A12, Q35: A72, Q36: A16, Q37: A73, Q38: A74, Q39: A22, Q40: A27, Q41: A75, Q42: A76, Q43: A80, Q44: A81, Q45: A79, Q46: A82, Q47: A79, Q48: A79, Q49: A83, Q50: A84, Q51: A85, Q52: A79, Q53: A79, Q58: A86, Q59: A87, Q60: A88, Q61: A89, Q62: A98, Q63: A90, Q64: A91, Q65: A92, Q66: A93, Q67: A94, Q68: A95, Q69: A96, Q70: A97.
 - Legacy rows: L1: A8, L2: A1, L3: A2, L4: A3, L5: A4, L6: A5, L7: A6, L8: A9 A79, L9: A10, L10: A11, L11: A13 A14, L12: A15, L13: A17, L14: A18, L15: A19, L16: A20, L17: A21 A22, L18: A21, L19: A21, L20: A21, L21: A21, L22: A21, L23: A21, L24: A23, L25: A24, L26: A26, L27: A27, L28: A28, L29: A29 A30, L30: A31, L31: A32, L32: A35, L33: A36, L34: A37, L35: A38, L36: A39, L37: A40, L38: A41, L39: A31, L40: A43, L41: A44, L42: A45, L43: A77, L44: A46, L45: A48, L46: A77, L47: A49, L48: A50, L49: A50 A62, L50: A77, L51: A77, L52: A77, L53: A77, L54: A77, L55: A34, L56: A77, L57: A77, L58: A77, L59: A77, L60: A35 A41 A78, L61: A77 A78, L62: A77 A78, L63: A77 A78.
 - Design rows: D1: A37 A42 A79, D2: A40, D3: A38 A79, D4: A39 A79, D5: A32, D6: A14 A29, D7: A30, D8: A27 A28, D9: A25 A28 A45, D10: A28, D11: A24 A25 A79, D12: A23, D13: A31 A35, D14: A44, D15: A46 A47, D16: A51, D17: A52, D18: A13, D19: A53, D20: A53, D21: A54, D22: A1 A2 A4 A5, D23: A11, D24: A15, D25: A41, D26: A19, D27: A21, D28: A17.
 
@@ -606,7 +607,7 @@ The numbers these rules use are in section 12. The rules are numbered R8.1 onwar
 
 ### 8.2 Finding the way: one distance field per team
 
-- **R8.2 Distance field.** The arena is divided into square cells of side 10: `cols = arena width / 10`, `rows = arena height / 10` (168 x 96 in the duel layout). The cell of a point (x, y) is column `min(cols - 1, floor(x / 10))`, row `min(rows - 1, floor(y / 10))`. Row 0 is at y = 0, the top (section 12.5: y grows downward), so "top" and "north" both mean the smaller y. A neighbour that would lie outside the grid does not exist: it is skipped in the search and when following the field.
+- **R8.2 Distance field.** The arena is divided into square cells of side 10: `cols = arena width / 10`, `rows = arena height / 10` (96 x 168 in the duel layout). The cell of a point (x, y) is column `min(cols - 1, floor(x / 10))`, row `min(rows - 1, floor(y / 10))`. Row 0 is at y = 0, the top (section 12.5: y grows downward), so "top" and "north" both mean the smaller y. A neighbour that would lie outside the grid does not exist: it is skipped in the search and when following the field.
   - A cell is **blocked** when its centre lies inside (edges included) a wall rectangle grown by 15 on every side. The cells one wall blocks form a rectangle of cells, the wall's **blocked rectangle**: its corners are (xl, yt) and (xr, yb), where xl and yt are the left edge of its leftmost blocked column and the top edge of its first blocked row, and xr and yb are the right edge of its rightmost blocked column and the bottom edge of its last blocked row, each less raw 1 (the largest `Fx` value below that edge). A point lies in it, edges included, exactly when the point's cell is blocked by that wall. No living unit's centre is ever in a blocked cell: a pack cannot be placed there (R8.24), a unit that appears during a battle is moved out (R8.10), and the movement step moves out any unit that a step or a push would carry in (R8.4 step 4).
   - The field of team t holds, for every cell, `dist` (a `u16`) and `label` (a unit ID). Its **sources** are the cells that contain at least one living enemy of team t. A source cell has `dist` 0 and `label` = the lowest ID among those enemies; it is never a blocked cell, because no unit stands in one.
   - A step from a cell to one of its 8 neighbours costs 10 straight and 14 diagonally. A step may not enter a blocked cell. A diagonal step is allowed only if both cells it passes between (the two straight neighbours shared by the two cells) are not blocked.
@@ -796,7 +797,7 @@ A real duel reaches a few hundred units; the benchmark scenarios are built direc
 
 Scenarios. They are built directly as battle states by a module of `sim`, so the benchmark, the harness and the game's bench scene all use the same ones. The state is built exactly as written, without the checks of placement, with one limit: no scenario puts a unit in a blocked cell (R8.2). A unit that starts closer to a wall than its radius, or outside the bounds of R8.4, is moved by the first tick's movement step like any other.
 
-- **`duel-2000`:** the `duel` layout with wall layout 2. Each of the two players has 1,000 units, in this order: 400 Chaff, 150 Skirmisher, 100 Scout, 60 Striker, 60 Ranger, 50 Bruiser, 40 Sentinel, 40 Dragoon, 40 Berserker, 20 Interceptor, 20 Artillery, 10 Shield, 10 Sniper. Number a player's units p = 0 to 999 in that order. Unit p stands at x = 36 + 24 x (p % 32) for slot 0 and at x = 1,644 - 24 x (p % 32) for slot 1, the mirror image, and at y = 96 + 24 x (p / 32) (whole-number division) for both; that keeps every unit out of the blocked cells of both pillars. Unit p of slot s has the ID with slot s and counter p + 1, and is its own pack (`pack_id` = its ID). Both players own every tech of every kind, applied in the order of section 12.3. Round seed 1. The run is 900 ticks, or until the battle ends.
+- **`duel-2000`:** the `duel` layout with wall layout 2. Each of the two players has 1,000 units, in this order: 400 Chaff, 150 Skirmisher, 100 Scout, 60 Striker, 60 Ranger, 50 Bruiser, 40 Sentinel, 40 Dragoon, 40 Berserker, 20 Interceptor, 20 Artillery, 10 Shield, 10 Sniper. Number a player's units p = 0 to 999 in that order. Unit p stands at x = 36 + 24 x (p / 64) (whole-number division) for slot 0 and at x = 924 - 24 x (p / 64) for slot 1, the mirror image, and at y = 84 + 24 x (p % 64) for both; that keeps every unit out of the blocked cells of both pillars. Unit p of slot s has the ID with slot s and counter p + 1, and is its own pack (`pack_id` = its ID). Both players own every tech of every kind, applied in the order of section 12.3. Round seed 1. The run is 900 ticks, or until the battle ends.
 - **`ffa-5000`:** the `test-8` layout without walls. Each of the eight players has 625 units, in this order: 254 Chaff, 93 Skirmisher, 62 Scout, 37 Striker, 37 Ranger, 31 Bruiser, 25 Sentinel, 25 Dragoon, 25 Berserker, 12 Interceptor, 12 Artillery, 6 Shield, 6 Sniper. Unit p of slot s stands at x = (the zone's lowest x) + 18 + 16 x (p % 25), y = (the zone's lowest y) + 48 + 16 x (p / 25), with IDs as above. No techs. Round seed 1. 900 ticks.
 
 **`mech-bench`** first runs 30 ticks that are not timed and do not count towards the 900, then times every tick with the standard library's monotonic clock. It prints one line per budget (the name, the measured value, the limit, and "ok" or "over") and exits with a non-zero status if a first-milestone limit is exceeded (DV3).
@@ -1234,21 +1235,21 @@ Every number below lives once and is read from there by rules and interface alik
 
 ### 12.5 Layouts, deploy zones and walls
 
-A layout is a row of data: the arena size, the seats, and the wall layouts it allows (TC4). Coordinates: x grows to the right and y grows downward in the layout's own frame; (0, 0) is one corner of the arena.
+A layout is a row of data: the arena size (its extent along x, then along y), the seats, and the wall layouts it allows (TC4). Coordinates: x grows to the right and y grows downward in the layout's own frame; (0, 0) is one corner of the arena.
 
 | Layout | Number | Arena | Seats | Walls allowed | Offered in the lobby |
 | --- | --- | --- | --- | --- | --- |
-| `duel` | 0 | 1,680 x 960 | 2 | layouts 1 to 5 | yes |
+| `duel` | 0 | 960 x 1,680 | 2 | layouts 1 to 5 | yes |
 | `test-8` | 1 | 1,680 x 960 | 8 | none | no: automated tests only |
 
 Seats of `duel`:
 
 | Slot | Team | Deploy zone (x from, x to, y from, y to) | Camera start: the world direction that points up the screen |
 | --- | --- | --- | --- |
-| 0 | 0 | 0, 840, 0, 960 | (+1, 0) |
-| 1 | 1 | 840, 1,680, 0, 960 | (-1, 0) |
+| 0 | 0 | 0, 480, 0, 1,680 | (+1, 0) |
+| 1 | 1 | 480, 960, 0, 1,680 | (-1, 0) |
 
-Each player therefore starts with their own half at the bottom of the screen and the opponent's at the top, by rotating the camera; the world is never mirrored.
+Each player therefore starts with their own half at the bottom of the screen and the opponent's at the top, by rotating the camera; the world is never mirrored. The duel arena is wider than it is deep (A98): seen this way it is 1,680 across the screen and 960 from the player's back edge to the opponent's, so the whole field fills a wide window.
 
 Seats of `test-8`: slot s (0 to 7) has team s and the deploy zone x from 420 x (s % 4) to 420 x (s % 4) + 420, y from 480 x (s / 4) to 480 x (s / 4) + 480 (whole-number division).
 
@@ -1256,11 +1257,11 @@ Wall layouts. Each wall is an axis-aligned rectangle given as centre x, centre y
 
 | Number | Name in the lobby | Walls |
 | --- | --- | --- |
-| 1 | Centre block | (840, 480, 40, 80) |
-| 2 | Two pillars | (840, 288, 30, 60), (840, 672, 30, 60) |
-| 3 | Three blocks | (840, 240, 50, 40), (840, 480, 50, 40), (840, 720, 50, 40) |
-| 4 | Offset pair | (810, 384, 20, 60), (870, 576, 20, 60) |
-| 5 | Two bars | (840, 192, 60, 30), (840, 768, 60, 30) |
+| 1 | Centre block | (480, 840, 40, 80) |
+| 2 | Two pillars | (480, 504, 30, 60), (480, 1,176, 30, 60) |
+| 3 | Three blocks | (480, 420, 50, 40), (480, 840, 50, 40), (480, 1,260, 50, 40) |
+| 4 | Offset pair | (450, 672, 20, 60), (510, 1,008, 20, 60) |
+| 5 | Two bars | (480, 336, 60, 30), (480, 1,344, 60, 30) |
 
 ### 12.6 Team colours and patterns
 
