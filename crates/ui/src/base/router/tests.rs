@@ -690,8 +690,8 @@ fn r11_8_the_lobby_with_docked_chat_passes_the_checks() {
 }
 
 /// Escape in the docked field gives focus back to the control that had it
-/// before `chat.open` moved it, and the panel stays. The lobby is empty
-/// until its package, so the test draws one button of its own.
+/// before `chat.open` moved it, and the panel stays. The test draws one
+/// button of its own, so it does not depend on the lobby's layout.
 #[test]
 fn section_10_11_lobby_escape_gives_focus_back() {
     let driver = Driver::new(lobby(PlayMode::Online, lobby_chat()));
@@ -700,7 +700,7 @@ fn section_10_11_lobby_escape_gives_focus_back() {
         .with_accessibility_check(false)
         .build_ui_state(
             |ui, driver: &mut Driver<'_>| {
-                let _ = ui.button("Ready");
+                let _ = ui.button("Stand-in");
                 let input = UiInput {
                     view: &driver.view,
                     settings: &driver.fixture.settings,
@@ -716,15 +716,15 @@ fn section_10_11_lobby_escape_gives_focus_back() {
             driver,
         );
     harness.run_ok();
-    harness.get_by_label("Ready").focus();
+    harness.get_by_label("Stand-in").focus();
     harness.run_ok();
-    assert_eq!(focused_name(&harness).as_deref(), Some("Ready"));
+    assert_eq!(focused_name(&harness).as_deref(), Some("Stand-in"));
     harness.state_mut().fixture.actions = vec![Action::ChatOpen];
     harness.step();
     harness.state_mut().fixture.actions.clear();
     harness.run_ok();
     assert_eq!(focused_name(&harness).as_deref(), Some("Message"));
     press(&mut harness, Modifiers::NONE, Key::Escape);
-    assert_eq!(focused_name(&harness).as_deref(), Some("Ready"));
+    assert_eq!(focused_name(&harness).as_deref(), Some("Stand-in"));
     assert!(harness.query_by_label("Message").is_some());
 }
