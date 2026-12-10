@@ -63,8 +63,8 @@ The three graphics and interface libraries are one set: egui 0.38 needs winit 0.
 - The old stack: `macroquad`, `matchbox_socket`, `bincode` 1, `simplelog`, and any global random generator (L28, L29, L38, L39, L41).
 - Inside `sim`: any dependency; floats; `HashMap` and `HashSet`; clocks; threads; input or output (section 6.1).
 - `unsafe` in our own crates; `unwrap`, `expect` or unchecked indexing on input from the network, files or the clipboard (CQ9).
-- Dependencies under a GPL-family licence. Only MIT, Apache-2.0, Zlib, BSD, ISC, and MPL-2.0 for unmodified crates (Q14); the list applies to every crate in the dependency tree. Should the tree hold a crate or a bundled font under another permissive licence (for example the Unicode licence of Unicode data tables, the Boost licence, or an open font licence), the first build pull request lists each one for treemom to accept or refuse, and is not merged before she has. No licence file is added to the repository until treemom chooses one.
-- Accounts, logins, telemetry, analytics, or any network traffic other than to the players of a match, and to the relay and the address lookup of the network library that connect them (Q11; section 7.11).
+- Dependencies under a GPL-family licence. Only MIT, Apache-2.0, Zlib, BSD, ISC, and MPL-2.0 for unmodified crates (Q14); the list applies to every crate in the dependency tree. Should the tree hold a crate or a bundled font under another permissive licence (for example the Unicode licence of Unicode data tables, the Boost licence, or an open font licence), the first build pull request lists each one for treemom to accept or refuse, and is not merged before she has. Accepted by treemom for the tree as first resolved (Q54), in the uses named: Unicode-3.0 (the Unicode data tables used by the network library's address handling and the interface library's text layout), the SIL Open Font License 1.1 with the Ubuntu Font Licence 1.0 (the fonts bundled with the interface library), the Boost Software License 1.0 (the Windows clipboard), CDLA-Permissive-2.0 (the list of root certificates) and the Unlicense (crates in the lock file for the web only, never compiled). A crate under any other licence, or under one of these five in a new use, is listed for her again. No licence file is added to the repository until treemom chooses one.
+- Accounts, logins, telemetry, analytics, or any network traffic other than to the players of a match, to the relay and the address lookup of the network library that connect them, and the network library's request to the player's own router to open a port for the match (Q11, Q71; section 7.11).
 - Any file, asset or extracted data from Mechabellum or another game (HR8).
 - Real names, email addresses, account, machine or user names, network addresses or home paths anywhere in the repository, its examples, logs or tests; examples use slot numbers ("player 0", "player 1"), "Player 1" and "Player 2", or the placeholder NAME (HR5, HR6; domain rule 18).
 - Copying code from the design phase's throwaway experiments into the build (P10).
@@ -557,7 +557,7 @@ The transport delivers every message, in order, or reports the connection closed
 
 ### 7.11 What leaves the machine
 
-- **R7.17** The only things a client sends are the messages above. Of personal information they carry the display name the player typed, and nothing else (HR7): no account, no machine or user name, no path. A direct connection lets the other player's machine see this machine's network address, and the relay and the network library's address lookup see it too; with the relay setting empty these are the library's public services. The game never displays or logs an address unless the player turns on network diagnostics (section 13.2).
+- **R7.17** The only things a client sends are the messages above. Of personal information they carry the display name the player typed, and nothing else (HR7): no account, no machine or user name, no path. A direct connection lets the other player's machine see this machine's network address, and the relay and the network library's address lookup see it too; with the relay setting empty these are the library's public services. The network library also asks the router of the player's own network to open a port (port mapping), which lets more matches connect directly; the request does not leave that network, and where the router does not answer the connection is made as before (Q71). The game never displays or logs an address unless the player turns on network diagnostics (section 13.2).
 
 ### 7.12 Reaching eight players
 
@@ -1231,7 +1231,7 @@ Seats of `duel`:
 
 Each player therefore starts with their own half at the bottom of the screen and the opponent's at the top, by rotating the camera; the world is never mirrored.
 
-Seats of `test-8`: slot s (0 to 7) has team s and the deploy zone x from 420 x (s % 4) to 420 x (s % 4) + 420, y from 480 x (s / 4) to 480 x (s / 4) + 480 (whole-number division).
+Seats of `test-8`: slot s (0 to 7) has team s and the deploy zone x from 420 x (s % 4) to 420 x (s % 4) + 420, y from 480 x (s / 4) to 480 x (s / 4) + 480 (whole-number division). Camera start, the world direction that points up the screen: (0, +1) for slots 0 to 3 and (0, -1) for slots 4 to 7, so that each seat starts with its own zone at the bottom of the screen, as in `duel` (Q56).
 
 Wall layouts. Each wall is an axis-aligned rectangle given as centre x, centre y, half width, half height. Walls block movement (R8.4), paths (R8.2), line of sight (R8.13) and projectiles (R8.8), and a pack cannot be placed on one or in the blocked cells around it (R8.24). They cannot be damaged. In every wall layout the blocked rectangles of the walls (R8.2) are at least 40 apart and at least 40 from the arena's edge. [Later: destructible cover.]
 
@@ -1861,20 +1861,20 @@ Which model and effort setting each tier means is recorded in `context/setup.md`
 | 12 | Interface base: theme, text table, scale, focus and keyboard rules, the screen router with every screen registered as an empty module, and the pieces several screens share (team swatch, kind icon, LP strip, the banner line with its texts, confirmation dialog, chat panel); the accessibility checks as a harness every screen plugs into | `ui` | 7.6, 10.1, 10.11, 10.13, 11, 12.6, 12.9, 12.12 | 2, 11 | Standard |
 | 13 | Distance fields and line of sight | `sim` | 6.2, 8.2, 8.3, 12.5 | 3, 4 | Deep |
 | 14 | Battle state: effective stats, creating a battle with its pack positions and unit IDs, canonical bytes and the digest input, the uniform grid, and the frame of the tick with its end test; worked examples 6 and 13 | `sim` | 6.3, 6.5 to 6.8, 8.1, 8.4, 8.8, 8.9, 8.13, 12.3 | 13 | Deep |
-| 15 | Match rules: match state, economy, plan validation, bans, round result, match end; worked examples 14 to 17 and 19 | `sim` | 6.3, 8.8 to 8.11, 8.13, 12.2, 12.4, 12.8 | 3, 4 | Deep |
+| 15 | Match rules: match state, economy, plan validation, bans, round result, match end; worked examples 14 to 17 and 19 | `sim` | 6.3, 8.2, 8.8 to 8.11, 8.13, 12.2, 12.4, 12.8 | 3, 4, 13 | Deep |
 | 16 | Targeting, movement, separation, walls, holding position | `sim` | 6.2, 8.3, 8.4, 12.3, 12.4 | 14 | Deep |
 | 17 | Attacks and damage: timers, the attack list, damage, interception, the techs that change them, and creating a projectile; worked examples 1 to 5, 7, 8 and 18 | `sim` | 6.2, 6.4, 8.3 to 8.6, 8.13, 12.3, 12.4 | 14 | Deep |
 | 18 | Projectiles in flight, barriers, kill effects and the techs that change them; worked examples 9 to 12 | `sim` | 6.2, 6.4, 8.4, 8.6, 8.7, 8.13, 12.3, 12.4, 12.7 | 17 | Deep |
 | 19 | Proof of the simulation: determinism tests, the scenarios, whole-battle tests, golden digests with their CI step, `mech-bench`, and the `scenario` command of `mech-harness` | `sim`, `bench`, `harness` | 9, 13.5, 13.6, 13.8, 13.9 | 15, 16, 18 | Standard |
 | 20 | The AI's two builders | `ai` | 6.4, 8.9, 8.12, 12.1 to 12.3 | 5, 15 | Standard |
-| 21 | A match against the AI, headless: the lobby, the state machine, timers, the plan exchange (nonce, commitment, seed, validation), battle pacing and speed, events, the match file's contents, and the fault-injection hook | `session` | 4, 5.3, 5.4, 6.7, 7.4, 7.5, 7.7, 8.9, 8.10, 12.4, 13.2, 13.3, 13.7 | 2, 14, 20 | Deep |
+| 21 | A match against the AI, headless: the lobby, the state machine, timers, the plan exchange (nonce, commitment, seed, validation), battle pacing and speed, events, the match file's contents, and the fault-injection hook | `session` | 4, 5.3, 5.4, 6.7, 7.4, 7.5, 7.7, 8.9, 8.10, 12.4, 13.2, 13.3, 13.7 | 2, 14, 20, 22 | Deep |
 | 22 | The draft plan: buy, place, move, rotate, sell, undo, moves of several packs, and the reason for each refusal | `session` | 6.3, 8.9, 10.5 | 2, 15 | Standard |
 | 23 | An online match, headless: lobby messages, relaying, confirmation between clients, late and gone players, surrender, leaving, rematch, chat; the two-client and eight-client tests | `session` | 7.1 to 7.3, 7.5, 7.6, 7.8 to 7.12, 13.8 | 9, 21 | Deep |
 | 24 | The mismatch-report re-run and the rest of `mech-harness` | `session`, `harness` | 6.5, 13.3 to 13.5, 13.7 | 8, 19, 23 | Standard |
 | 25 | Screens outside a match: main menu, Join panel, lobby, settings with staging and rebinding | `ui` | 7.3, 10.2, 10.3, 10.9, 12.10, 12.11 | 6, 12 | Standard |
 | 26 | The Build screen | `ui` | 8.9, 10.5, 12.2, 12.3 | 12, 22 | Standard |
 | 27 | The other match screens: draft/ban, battle, round result, game over, escape menu | `ui` | 7.5, 7.7, 10.4, 10.6 to 10.8, 10.10 | 12 | Standard |
-| 28 | Drawing the world: arena, walls, units between ticks, bars, barriers, projectiles, marks, selection and ghost, debug views | `render` | 6.8, 10.5, 10.6, 10.12, 10.13, 11, 12.9, 13.7 | 7, 11, 14 | Standard |
+| 28 | Drawing the world: arena, walls, units between ticks, bars, barriers, projectiles, marks, selection and ghost, debug views | `render` | 6.8, 10.5, 10.6, 10.12, 10.13, 11, 12.9, 13.7 | 7, 11, 14, 15 | Standard |
 | 29 | The game program: window, event loop, input order, frame loop, display modes, clock and random source, clipboard, first-run name, worker thread, command line; a whole match against the AI on screen | `game` | 4.1, 5.3, 5.4, 10.2, 10.9, 10.10, 10.12, 12.10, 13.1 to 13.3, 13.7 | 7, 8, 21, 22, 25, 26, 27, 28 | Deep |
 | 30 | Online play in the game: the transport wired in, hosting and joining, network diagnostics | `game` | 7.1, 7.3, 7.6, 7.11, 10.9, 12.11, 13.2 | 10, 23, 29 | Standard |
 | 31 | Debug tools, the sandbox, the bench scene, replay, and the fault-injection option | `game`, `ui` | 9.3, 13.3, 13.7 | 24, 30 | Standard |
@@ -1890,12 +1890,12 @@ Which model and effort setting each tier means is recorded in `context/setup.md`
 | 1 | 1 | 1 |
 | 2 | 2, 3, 5 to 7, 9 | 6 |
 | 3 | 4, 8, 10, 11 | 4 |
-| 4 | 12, 13, 15 | 3 |
-| 5 | 14, 20, 22, 25, 27 | 5 |
-| 6 | 16, 17, 21, 26, 28 | 5 |
-| 7 | 18, 23, 29 | 3 |
-| 8 | 19, 30 | 2 |
-| 9 | 24 | 1 |
+| 4 | 12, 13 | 2 |
+| 5 | 14, 15, 25, 27 | 4 |
+| 6 | 16, 17, 20, 22, 28 | 5 |
+| 7 | 18, 21, 26 | 3 |
+| 8 | 19, 23, 29 | 3 |
+| 9 | 24, 30 | 2 |
 | 10 | 31 | 1 |
 | 11 | 32 | 1 |
 | 12 | 33 | 1 |
