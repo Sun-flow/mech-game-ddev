@@ -2,12 +2,7 @@
 //!
 //! Owned by package 21, which fills in the body in this file.
 
-#![expect(
-    unused_variables,
-    reason = "the body is a placeholder until package 21 fills it"
-)]
-
-use sim::BattleState;
+use sim::{BattleState, Fx};
 
 /// Section 13.7, "Fault injection": if `battle.tick` equals `corrupt_tick`,
 /// adds 1 raw unit to the HP of the lowest-ID living unit; if no unit is
@@ -20,5 +15,12 @@ use sim::BattleState;
 /// `--debug-corrupt` goes through it: the match, a replay, and the re-run
 /// for a mismatch report.
 pub fn corrupt_if_due(battle: &mut BattleState, corrupt_tick: u32) {
-    todo!()
+    if battle.tick != corrupt_tick {
+        return;
+    }
+    // The units are kept in ascending ID order (section 6.5), so the first
+    // living one has the lowest ID.
+    if let Some(unit) = battle.units.iter_mut().find(|unit| unit.alive) {
+        unit.hp = Fx::from_raw(unit.hp.raw().saturating_add(1));
+    }
 }
