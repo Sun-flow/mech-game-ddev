@@ -3,15 +3,13 @@
 //! Owned by package 22, which fills in every body in this file and chooses
 //! the private fields of [`DraftPlan`].
 
-#![expect(
-    unused_variables,
-    reason = "the bodies are placeholders until package 22 fills them"
-)]
-
 use sim::{MatchState, RoundPlan, Slot};
 
 use super::edit::{DraftEdit, EditRefusal};
+use history::History;
 
+pub(super) mod edits;
+mod history;
 #[cfg(test)]
 pub(super) mod test_support;
 #[cfg(test)]
@@ -22,36 +20,48 @@ mod tests;
 /// and locked in as [`DraftPlan::plan`] (R8.28).
 #[derive(Clone, Debug)]
 pub struct DraftPlan {
-    _private: (),
+    /// The player whose draft this is.
+    slot: Slot,
+    /// The round plan as it stands.
+    plan: RoundPlan,
+    /// The steps Undo can revert and the unit counters given out.
+    history: History,
 }
 
 impl DraftPlan {
     /// An empty draft for the player in `slot`: no packs, no techs, nothing
     /// to undo.
     pub fn new(slot: Slot) -> DraftPlan {
-        todo!()
+        DraftPlan {
+            slot,
+            plan: RoundPlan::default(),
+            history: History::default(),
+        }
     }
 
     /// The player whose draft this is.
     pub fn slot(&self) -> Slot {
-        todo!()
+        self.slot
     }
 
     /// The round plan as it stands (R8.21). It is valid for `slot` against
     /// the match state after every edit (R8.25).
     pub fn plan(&self) -> &RoundPlan {
-        todo!()
+        &self.plan
     }
 
     /// Whether Undo has a step to revert.
     pub fn can_undo(&self) -> bool {
-        todo!()
+        self.history.can_undo()
     }
 
     /// Applies one edit, or refuses it and changes nothing. `state` is the
     /// match state of this build phase: the player's gold, earlier packs and
     /// techs, next free unit counter, deploy zone, the walls and the bans.
     pub fn apply(&mut self, state: &MatchState, edit: &DraftEdit) -> Result<(), EditRefusal> {
-        todo!()
+        let outcome = edits::outcome(state, self.slot, &self.plan, &self.history, edit)?;
+        self.history.record(outcome.record, &outcome.plan);
+        self.plan = outcome.plan;
+        Ok(())
     }
 }

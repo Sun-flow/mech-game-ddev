@@ -5,14 +5,12 @@
 //! round plan as it stands, which is what the view hands the screen
 //! ([`crate::view::BuildView`]).
 
-#![expect(
-    unused_variables,
-    reason = "the bodies are placeholders until package 22 fills them"
-)]
-
+use sim::data::{pack, rule_constants};
+use sim::rules::{check_placement, is_banned, validate_plan};
 use sim::{MatchState, RoundPlan, Slot, UnitKind, Vec2};
 
 use super::edit::{DraftEdit, EditRefusal, Landing};
+use super::plan::edits::{centre_in_zone, check_on_plan};
 
 #[cfg(test)]
 mod tests;
@@ -28,7 +26,10 @@ pub fn check_edit(
     plan: &RoundPlan,
     edit: &DraftEdit,
 ) -> Result<(), EditRefusal> {
-    todo!()
+    match edit {
+        DraftEdit::Undo => Ok(()),
+        _ => check_on_plan(state, slot, plan, edit),
+    }
 }
 
 /// Whether a pack of `kind` could be bought now, wherever it is placed, and
@@ -41,7 +42,19 @@ pub fn can_buy(
     plan: &RoundPlan,
     kind: UnitKind,
 ) -> Result<(), EditRefusal> {
-    todo!()
+    // In the order of R8.22: the number of packs (step 1), the kind (step
+    // 1), the gold (step 5).
+    let packs_per_round = rule_constants().packs_per_round;
+    if u32::try_from(plan.packs.len()).map_or(true, |bought| bought >= packs_per_round) {
+        return Err(EditRefusal::PackLimit);
+    }
+    if is_banned(state, kind) {
+        return Err(EditRefusal::KindBanned);
+    }
+    if gold_left(state, slot, plan) < pack(kind).cost {
+        return Err(EditRefusal::NotEnoughGold);
+    }
+    Ok(())
 }
 
 /// Where a pack of `kind` would land if the player placed it with its centre
@@ -56,11 +69,17 @@ pub fn landing(
     wanted: Vec2,
     rotated: bool,
 ) -> Landing {
-    todo!()
+    let centre = centre_in_zone(state, slot, kind, wanted, rotated);
+    Landing {
+        centre,
+        fault: check_placement(state, slot, &plan.packs, kind, centre, rotated).err(),
+    }
 }
 
 /// The player's gold after everything in the plan is paid for: the gold the
 /// Build screen's top bar shows (R8.22, step 5).
 pub fn gold_left(state: &MatchState, slot: Slot, plan: &RoundPlan) -> u32 {
-    todo!()
+    // The plan is valid after every edit (R8.25); one `sim` rejects leaves
+    // nothing to spend.
+    validate_plan(state, slot, plan).unwrap_or(0)
 }
