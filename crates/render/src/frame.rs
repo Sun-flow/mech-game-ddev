@@ -1,0 +1,135 @@
+//! What the renderer is handed each frame (SPECS.md section 5.4, step 5).
+//!
+//! Plain data: this file has no behaviour. Everything about the match in it
+//! is a `sim` value, so this crate does not know `session`: `game` copies
+//! the references out of the session's view, and builds the same input for
+//! a replay, the sandbox and the bench scene. Nothing here says which player
+//! is the local one; where the picture depends on it (whose deploy zone is
+//! outlined, whose draft is drawn), `game` names the slot.
+
+use camera::{Camera, ViewRect};
+use settings::InterfaceSettings;
+use sim::{
+    BattleEvent, BattleState, LayoutId, MatchState, PackId, RoundPlan, Slot, TeamId, UnitId,
+    UnitKind, Vec2, WallLayoutId,
+};
+
+/// Everything one frame of the world is drawn from.
+#[derive(Clone, PartialEq, Debug)]
+pub struct FrameInput<'a> {
+    /// The camera (section 10.12). Its current values are what is drawn.
+    pub camera: &'a Camera,
+    /// The arena view: the rectangle of the window that the screen's docked
+    /// panels leave free, in logical pixels, as `ui` reports it. The world
+    /// is drawn inside it, with the camera's focus point at its centre.
+    pub view: ViewRect,
+    /// Physical pixels per logical pixel: the operating system's scale
+    /// factor. Sizes the spec gives in pixels (a line one pixel wide, a
+    /// health bar at least 3 pixels high) are physical pixels.
+    pub scale_factor: f32,
+    /// The Interface page of the client settings: reduced motion, team
+    /// patterns, health bars (sections 10.6, 11 and 12.11). A setting never
+    /// changes the simulation (ST5).
+    pub settings: &'a InterfaceSettings,
+    /// The time since the program started, in milliseconds, from the clock
+    /// `game` reads: marks that last a set time (a splash ring, a death
+    /// mark, a hit flash) are timed by it.
+    pub now_ms: u64,
+    /// The world to draw; `None` on a screen that shows no arena.
+    pub world: Option<World<'a>>,
+    /// The debug views that are switched on (section 13.7).
+    pub debug: DebugViews,
+}
+
+/// The arena and what is in it.
+#[derive(Clone, PartialEq, Debug)]
+pub struct World<'a> {
+    /// The layout: the arena's size, its centre line and the deploy zones
+    /// (section 12.5).
+    pub layout: LayoutId,
+    /// The wall layout in use, or none.
+    pub wall_layout: WallLayoutId,
+    /// Per slot, the team entry 1 to 8 of section 12.6 that slot's units and
+    /// projectiles are drawn with; 0 for a slot with no player.
+    pub team_entries: [u8; Slot::COUNT],
+    /// The slot whose deploy zone is outlined (section 10.5), if any.
+    pub outlined_zone: Option<Slot>,
+    /// What is in the arena.
+    pub scene: Scene<'a>,
+}
+
+/// What is in the arena: packs being planned, or a battle.
+#[derive(Clone, PartialEq, Debug)]
+pub enum Scene<'a> {
+    /// The Build screen (section 10.5).
+    Planning(PlanningScene<'a>),
+    /// The Battle screen, and the final state behind the Result screen
+    /// (sections 10.6 and 10.7).
+    Battle(BattleScene<'a>),
+}
+
+/// The arena of the Build screen (section 10.5).
+#[derive(Clone, PartialEq, Debug)]
+pub struct PlanningScene<'a> {
+    /// The match state: every player's packs from earlier rounds, which are
+    /// locked and carry a padlock, and their techs.
+    pub match_state: &'a MatchState,
+    /// The player whose draft plan is drawn.
+    pub owner: Slot,
+    /// That player's draft plan: this round's own packs, drawn with a dashed
+    /// outline. A pack's ID is its `first_unit_id` (R6.20).
+    pub draft: &'a RoundPlan,
+    /// The selected packs: any pack on the field can be selected.
+    pub selection: &'a [PackId],
+    /// The placement ghost, while a pack is being placed.
+    pub ghost: Option<Ghost>,
+    /// Whether the grid is shown: lines every 10.
+    pub grid: bool,
+}
+
+/// The placement ghost (section 10.5, "Placing").
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct Ghost {
+    /// The kind of the pack being placed.
+    pub kind: UnitKind,
+    /// Where the pack would land.
+    pub centre: Vec2,
+    /// Whether it is rotated.
+    pub rotated: bool,
+    /// Whether it can be placed there; if not, the ghost carries a cross
+    /// (R11.4). The reason is text, which `ui` draws next to it.
+    pub valid: bool,
+}
+
+/// The arena of a battle (sections 6.8 and 10.6).
+#[derive(Clone, PartialEq, Debug)]
+pub struct BattleScene<'a> {
+    /// The battle state after the latest tick.
+    pub state: &'a BattleState,
+    /// Section 6.8: where each unit stood one tick before `state`, in
+    /// ascending ID order. A unit that is not listed is drawn where it is.
+    pub previous_positions: &'a [(UnitId, Vec2)],
+    /// Section 6.8: the fraction of a tick that has passed in real time
+    /// since `state`, from 0 up to but not including 1. Each unit is drawn
+    /// between its two positions blended by it, in floats, outside `sim`.
+    pub tick_fraction: f32,
+    /// R6.6: the presentation events of the ticks run since the previous
+    /// frame, in order: where a splash landed, where a unit died, which unit
+    /// was hit.
+    pub events: &'a [BattleEvent],
+}
+
+/// The views of the debug panel (section 13.7). All are off by default.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+pub struct DebugViews {
+    /// The distance field of a chosen team, as shaded cells.
+    pub distance_field: Option<TeamId>,
+    /// The uniform grid.
+    pub uniform_grid: bool,
+    /// Unit IDs.
+    pub unit_ids: bool,
+    /// Targets: a line from each unit to its target.
+    pub targets: bool,
+    /// Hit discs.
+    pub hit_discs: bool,
+}
