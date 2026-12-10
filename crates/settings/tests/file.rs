@@ -1,0 +1,637 @@
+//! `settings.toml` of SPECS.md sections 12.11 and 13.1.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use settings::file::{BAD_FILE_NAME, FILE_NAME, default_path, load, parse, save, to_toml};
+use settings::{
+    Action, Bindings, DiagLevel, DisplayMode, EventLevel, FileError, HealthBars, KeyChord,
+    ResetReason, Settings, TeamPatterns,
+};
+
+fn chord(text: &str) -> KeyChord {
+    KeyChord::parse(text).expect("a valid chord in a test")
+}
+
+fn parsed(text: &str) -> Settings {
+    parse(text).expect("usable text")
+}
+
+/// A unique empty folder for one test, removed when dropped.
+struct TempFolder(PathBuf);
+
+impl TempFolder {
+    fn new(test: &str) -> TempFolder {
+        let path = std::env::temp_dir().join(format!("settings-{}-{test}", std::process::id()));
+        let _ = fs::remove_dir_all(&path);
+        fs::create_dir_all(&path).expect("temp folder");
+        TempFolder(path)
+    }
+
+    fn file(&self) -> PathBuf {
+        self.0.join(FILE_NAME)
+    }
+
+    fn bad_file(&self) -> PathBuf {
+        self.0.join(BAD_FILE_NAME)
+    }
+}
+
+impl Drop for TempFolder {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn spec_default_file() -> String {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../SPECS.md");
+    let text = fs::read_to_string(path).expect("SPECS.md");
+    let mut lines = text.lines();
+    lines
+        .by_ref()
+        .find(|line| line.starts_with("### 12.11 Client settings"))
+        .expect("heading of section 12.11");
+    lines
+        .by_ref()
+        .find(|line| *line == "```toml")
+        .expect("opening fence");
+    let mut block = String::new();
+    for line in lines {
+        if line == "```" {
+            return block;
+        }
+        block.push_str(line);
+        block.push('\n');
+    }
+    panic!("no closing fence");
+}
+
+#[test]
+fn the_default_file_is_the_block_of_the_spec_byte_for_byte() {
+    let expected = spec_default_file();
+    assert!(expected.starts_with("version = 1\n"));
+    assert!(expected.contains("# \"build.rotate\" = [\"KeyR\", \"\"]\n"));
+    assert_eq!(to_toml(&Settings::default()), expected);
+}
+
+#[test]
+fn the_default_file_parses_to_the_defaults() {
+    assert_eq!(parse(&spec_default_file()), Ok(Settings::default()));
+}
+
+#[test]
+fn empty_text_gives_the_defaults() {
+    assert_eq!(parse(""), Ok(Settings::default()));
+    assert_eq!(parse("\n\n# only a comment\n"), Ok(Settings::default()));
+}
+
+#[test]
+fn every_value_is_read() {
+    let text = r#"
+version = 1
+[display]
+mode = "exclusive"
+window_width = 1920
+window_height = 1080
+monitor = "Monitor 2"
+exclusive_width = 2560
+exclusive_height = 1440
+exclusive_refresh_mhz = 143998
+vsync = false
+frame_cap = 144
+interface_scale = 125
+[controls]
+pan_speed = 150
+zoom_speed = 80
+rotation_speed = 120
+edge_scrolling = true
+camera_easing_ms = 0
+[interface]
+reduced_motion = true
+team_patterns = "bold"
+health_bars = "never"
+damage_numbers = true
+[network]
+display_name = "Player 1"
+relay = "https://relay.example/"
+[logging]
+event_level = "detail"
+diag_level = "debug"
+log_dir = "C:\\logs\\mech"
+network_diagnostics = true
+"#;
+    let settings = parsed(text);
+    assert_eq!(settings.display.mode, DisplayMode::Exclusive);
+    assert_eq!(settings.display.window_width, 1920);
+    assert_eq!(settings.display.window_height, 1080);
+    assert_eq!(settings.display.monitor, "Monitor 2");
+    assert_eq!(settings.display.exclusive_width, 2560);
+    assert_eq!(settings.display.exclusive_height, 1440);
+    assert_eq!(settings.display.exclusive_refresh_mhz, 143_998);
+    assert!(!settings.display.vsync);
+    assert_eq!(settings.display.frame_cap, 144);
+    assert_eq!(settings.display.interface_scale, 125);
+    assert_eq!(settings.controls.pan_speed, 150);
+    assert_eq!(settings.controls.zoom_speed, 80);
+    assert_eq!(settings.controls.rotation_speed, 120);
+    assert!(settings.controls.edge_scrolling);
+    assert_eq!(settings.controls.camera_easing_ms, 0);
+    assert!(settings.interface.reduced_motion);
+    assert_eq!(settings.interface.team_patterns, TeamPatterns::Bold);
+    assert_eq!(settings.interface.health_bars, HealthBars::Never);
+    assert!(settings.interface.damage_numbers);
+    assert_eq!(settings.network.display_name, "Player 1");
+    assert_eq!(settings.network.relay, "https://relay.example/");
+    assert_eq!(settings.logging.event_level, EventLevel::Detail);
+    assert_eq!(settings.logging.diag_level, DiagLevel::Debug);
+    assert_eq!(settings.logging.log_dir, "C:\\logs\\mech");
+    assert!(settings.logging.network_diagnostics);
+    assert_eq!(settings.controls.bindings, Bindings::defaults());
+}
+
+#[test]
+fn a_wrong_typed_value_resets_that_key_only() {
+    let text = r#"
+[display]
+mode = 3
+window_width = "wide"
+window_height = 900
+monitor = 5
+vsync = "yes"
+frame_cap = 1.5
+interface_scale = 150
+[controls]
+pan_speed = "fast"
+zoom_speed = 200
+edge_scrolling = 1
+[interface]
+reduced_motion = "no"
+team_patterns = ["bold"]
+health_bars = "never"
+[network]
+display_name = 12
+relay = "r"
+[logging]
+event_level = true
+diag_level = "info"
+log_dir = 1
+"#;
+    let settings = parsed(text);
+    let defaults = Settings::default();
+    assert_eq!(settings.display.mode, defaults.display.mode);
+    assert_eq!(settings.display.window_width, 1280);
+    assert_eq!(settings.display.window_height, 900);
+    assert_eq!(settings.display.monitor, "");
+    assert!(settings.display.vsync);
+    assert_eq!(settings.display.frame_cap, 0);
+    assert_eq!(settings.display.interface_scale, 150);
+    assert_eq!(settings.controls.pan_speed, 100);
+    assert_eq!(settings.controls.zoom_speed, 200);
+    assert!(!settings.controls.edge_scrolling);
+    assert!(!settings.interface.reduced_motion);
+    assert_eq!(settings.interface.team_patterns, TeamPatterns::Normal);
+    assert_eq!(settings.interface.health_bars, HealthBars::Never);
+    assert_eq!(settings.network.display_name, "");
+    assert_eq!(settings.network.relay, "r");
+    assert_eq!(settings.logging.event_level, EventLevel::Normal);
+    assert_eq!(settings.logging.diag_level, DiagLevel::Info);
+    assert_eq!(settings.logging.log_dir, "");
+}
+
+#[test]
+fn a_wrong_typed_group_takes_the_defaults_of_the_group() {
+    let text = "display = 5\ncontrols = \"x\"\n[interface]\ndamage_numbers = true\n";
+    let settings = parsed(text);
+    assert_eq!(settings.display, Settings::default().display);
+    assert_eq!(settings.controls, Settings::default().controls);
+    assert!(settings.interface.damage_numbers);
+
+    let settings = parsed("[display]\nwindow_width = 800\n[controls]\nbindings = 3\n");
+    assert_eq!(settings.display.window_width, 800);
+    assert_eq!(settings.controls.bindings, Bindings::defaults());
+}
+
+#[test]
+fn an_unknown_enum_string_takes_the_default() {
+    let settings = parsed(
+        "[display]\nmode = \"fullscreen\"\n[interface]\nhealth_bars = \"Always\"\n[logging]\ndiag_level = \"trace\"\n",
+    );
+    assert_eq!(settings.display.mode, DisplayMode::Windowed);
+    assert_eq!(settings.interface.health_bars, HealthBars::Damaged);
+    assert_eq!(settings.logging.diag_level, DiagLevel::Warn);
+}
+
+#[test]
+fn out_of_range_values_are_clamped() {
+    let text = r#"
+[display]
+frame_cap = 10
+interface_scale = 77
+[controls]
+pan_speed = 1000
+zoom_speed = 0
+rotation_speed = 500
+camera_easing_ms = 301
+[network]
+display_name = "abcdefghijklmnopqrstuvwxyz0123"
+"#;
+    let settings = parsed(text);
+    assert_eq!(settings.display.frame_cap, 30);
+    assert_eq!(settings.display.interface_scale, 75);
+    assert_eq!(settings.controls.pan_speed, 300);
+    assert_eq!(settings.controls.zoom_speed, 25);
+    assert_eq!(settings.controls.rotation_speed, 180);
+    assert_eq!(settings.controls.camera_easing_ms, 300);
+    assert_eq!(settings.network.display_name, "abcdefghijklmnopqrstuvwx");
+}
+
+#[test]
+fn negative_and_huge_integers_are_read_as_the_nearest_value() {
+    let text = r#"
+[display]
+window_width = -5
+window_height = 99999999999
+frame_cap = -1
+interface_scale = 99999999999999
+exclusive_width = 4294967296
+exclusive_height = 4294967295
+[controls]
+pan_speed = -100
+camera_easing_ms = 9223372036854775807
+"#;
+    let settings = parsed(text);
+    assert_eq!(settings.display.window_width, 0);
+    assert_eq!(settings.display.window_height, u32::MAX);
+    assert_eq!(settings.display.frame_cap, 0);
+    assert_eq!(settings.display.interface_scale, 200);
+    assert_eq!(settings.display.exclusive_width, u32::MAX);
+    assert_eq!(settings.display.exclusive_height, u32::MAX);
+    assert_eq!(settings.controls.pan_speed, 25);
+    assert_eq!(settings.controls.camera_easing_ms, 300);
+}
+
+#[test]
+fn unknown_keys_and_groups_are_ignored() {
+    let text = "future = 1\n[display]\nrefresh = 5\nvsync = false\n[extra]\na = 1\n";
+    let settings = parsed(text);
+    let mut expected = Settings::default();
+    expected.display.vsync = false;
+    assert_eq!(settings, expected);
+}
+
+#[test]
+fn text_that_is_not_toml_is_refused() {
+    for bad in [
+        "[display",
+        "a = ",
+        "= 1",
+        "not toml at all",
+        "[[[",
+        "a = 1\na = 2\n",
+    ] {
+        assert_eq!(parse(bad), Err(FileError::NotToml), "{bad:?}");
+    }
+}
+
+#[test]
+fn a_newer_version_is_refused_and_a_bad_version_counts_as_one() {
+    assert_eq!(parse("version = 2\n"), Err(FileError::NewerVersion));
+    assert_eq!(
+        parse("version = 99999999999\n[display]\nvsync = false\n"),
+        Err(FileError::NewerVersion)
+    );
+    assert!(parse("version = 1\n").is_ok());
+    assert!(parse("version = 0\n").is_ok());
+    assert!(parse("version = -3\n").is_ok());
+    assert_eq!(parse("version = \"x\"\n"), Ok(Settings::default()));
+    assert_eq!(parse("version = 2.5\n"), Ok(Settings::default()));
+    assert_eq!(parse("version = true\n"), Ok(Settings::default()));
+    assert_eq!(
+        parse("[display]\nvsync = false\nversion = 7\n").map(|_| ()),
+        Ok(())
+    );
+}
+
+fn bindings_of(text: &str) -> Bindings {
+    parsed(&format!("[controls.bindings]\n{text}"))
+        .controls
+        .bindings
+}
+
+#[test]
+fn a_good_binding_entry_replaces_both_slots() {
+    let bindings = bindings_of("\"build.rotate\" = [\"KeyF\", \"Ctrl+Alt+KeyH\"]\n");
+    assert_eq!(
+        bindings.of(Action::BuildRotate),
+        &[Some(chord("KeyF")), Some(chord("Ctrl+Alt+KeyH"))]
+    );
+    let bindings = bindings_of("\"build.rotate\" = [\"\", \"\"]\n");
+    assert_eq!(bindings.of(Action::BuildRotate), &[None, None]);
+    let mut expected = Bindings::defaults();
+    expected.set(Action::BuildRotate, 0, None).unwrap();
+    assert_eq!(bindings, expected);
+}
+
+#[test]
+fn bad_binding_entries_are_ignored_and_the_action_keeps_its_defaults() {
+    let entries = [
+        "\"no.such_action\" = [\"KeyF\", \"\"]\n",
+        "\"build.rotate\" = [\"KeyF\"]\n",
+        "\"build.rotate\" = [\"KeyF\", \"\", \"\"]\n",
+        "\"build.rotate\" = []\n",
+        "\"build.rotate\" = \"KeyF\"\n",
+        "\"build.rotate\" = [1, 2]\n",
+        "\"build.rotate\" = [\"KeyF\", 2]\n",
+        "\"build.rotate\" = [\"Shift+KeyF\", \"\"]\n",
+        "\"build.rotate\" = [\"KeyF\", \"Ctrl+\"]\n",
+        "\"build.rotate\" = 5\n",
+    ];
+    for entry in entries {
+        assert_eq!(bindings_of(entry), Bindings::defaults(), "{entry}");
+    }
+}
+
+#[test]
+fn a_bad_entry_does_not_spoil_its_neighbours() {
+    let bindings =
+        bindings_of("\"build.rotate\" = [\"KeyF\"]\n\"build.sell\" = [\"KeyX\", \"\"]\n");
+    assert_eq!(bindings.of(Action::BuildRotate)[0], Some(chord("KeyR")));
+    assert_eq!(bindings.of(Action::BuildSell)[0], Some(chord("KeyX")));
+}
+
+#[test]
+fn a_fixed_key_alone_is_emptied() {
+    let bindings = bindings_of("\"build.sell\" = [\"Escape\", \"Ctrl+Tab\"]\n");
+    assert_eq!(
+        bindings.of(Action::BuildSell),
+        &[None, Some(chord("Ctrl+Tab"))]
+    );
+}
+
+#[test]
+fn a_conflicting_slot_is_emptied_in_table_order() {
+    // build.sell comes after camera.pan_up, so it loses KeyW; pan_up keeps it.
+    let bindings = bindings_of("\"build.sell\" = [\"KeyW\", \"KeyX\"]\n");
+    assert_eq!(bindings.of(Action::CameraPanUp)[0], Some(chord("KeyW")));
+    assert_eq!(bindings.of(Action::BuildSell), &[None, Some(chord("KeyX"))]);
+
+    // A later action that gives its key away to an earlier one is emptied too:
+    // build.rotate takes KeyG, which build.toggle_grid (later) also holds.
+    let bindings = bindings_of("\"build.rotate\" = [\"KeyG\", \"\"]\n");
+    assert_eq!(bindings.of(Action::BuildRotate)[0], Some(chord("KeyG")));
+    assert_eq!(bindings.of(Action::BuildToggleGrid)[0], None);
+
+    // Two swapped actions keep a conflict-free result.
+    let bindings = bindings_of(
+        "\"build.rotate\" = [\"KeyG\", \"\"]\n\"build.toggle_grid\" = [\"KeyR\", \"\"]\n",
+    );
+    assert_eq!(bindings.of(Action::BuildRotate)[0], Some(chord("KeyG")));
+    assert_eq!(bindings.of(Action::BuildToggleGrid)[0], Some(chord("KeyR")));
+}
+
+#[test]
+fn the_same_key_in_actions_that_share_no_state_is_kept() {
+    let bindings = bindings_of("\"battle.speed_up\" = [\"KeyR\", \"\"]\n");
+    assert_eq!(bindings.of(Action::BattleSpeedUp)[0], Some(chord("KeyR")));
+    assert_eq!(bindings.of(Action::BuildRotate)[0], Some(chord("KeyR")));
+}
+
+#[test]
+fn garbage_never_panics() {
+    let long_key = format!("a = {}\n", "9".repeat(5000));
+    let deep = "[a".repeat(200);
+    let nasty: Vec<&str> = vec![
+        "",
+        "\u{0}",
+        "\u{feff}version = 1",
+        "version = 1\r\n[display]\r\nvsync = false\r\n",
+        "[display]\nwindow_width = 1e400\n",
+        "[display]\nwindow_width = nan\nframe_cap = inf\n",
+        "[controls.bindings]\n\"\" = [\"\", \"\"]\n",
+        "[controls.bindings]\n\"build.undo\" = [\"Ctrl+\\u0000\", \"\\ud7ff\"]\n",
+        "[controls]\nbindings = [[1]]\n",
+        "[display]\nmonitor = \"\\u00e9\\u4e2d\"\n",
+        "display = { mode = 1 }\n[display.x]\n",
+        &long_key,
+        &deep,
+        "a = [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[1]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]",
+        "[network]\ndisplay_name = \"\u{1f600}\u{1f600}\u{1f600}\u{1f600}\u{1f600}\u{1f600}\u{1f600}\u{1f600}\u{1f600}\u{1f600}\u{1f600}\u{1f600}\u{1f600}\u{1f600}\u{1f600}\u{1f600}\u{1f600}\u{1f600}\u{1f600}\u{1f600}\u{1f600}\u{1f600}\u{1f600}\u{1f600}\u{1f600}\u{1f600}\"\n",
+    ];
+    for text in nasty {
+        let _ = parse(text);
+    }
+}
+
+fn busy_settings() -> Settings {
+    let mut settings = Settings::default();
+    settings.display.mode = DisplayMode::Borderless;
+    settings.display.window_width = 1600;
+    settings.display.window_height = 900;
+    settings.display.monitor = "Monitor \"A\" \u{e9}\u{4e2d}".to_string();
+    settings.display.exclusive_width = 1920;
+    settings.display.exclusive_height = 1080;
+    settings.display.exclusive_refresh_mhz = 59_940;
+    settings.display.vsync = false;
+    settings.display.frame_cap = 240;
+    settings.display.interface_scale = 175;
+    settings.controls.pan_speed = 40;
+    settings.controls.zoom_speed = 250;
+    settings.controls.rotation_speed = 45;
+    settings.controls.edge_scrolling = true;
+    settings.controls.camera_easing_ms = 0;
+    settings.interface.reduced_motion = true;
+    settings.interface.team_patterns = TeamPatterns::Bold;
+    settings.interface.health_bars = HealthBars::Always;
+    settings.interface.damage_numbers = true;
+    settings.network.display_name = "Player 1 \u{e9}".to_string();
+    settings.network.relay = "https://relay.example/a?b=\"c\"".to_string();
+    settings.logging.event_level = EventLevel::Detail;
+    settings.logging.diag_level = DiagLevel::Error;
+    settings.logging.log_dir = "C:\\logs\\mech".to_string();
+    settings.logging.network_diagnostics = true;
+    let bindings = &mut settings.controls.bindings;
+    bindings
+        .set(Action::BuildRotate, 0, Some(chord("KeyF")))
+        .unwrap();
+    bindings
+        .set(Action::BuildUndo, 1, Some(chord("Ctrl+Alt+KeyU")))
+        .unwrap();
+    bindings.set(Action::CameraPanUp, 0, None).unwrap();
+    bindings.set(Action::DebugPanel, 0, None).unwrap();
+    bindings
+        .set(Action::DebugPanel, 1, Some(chord("F9")))
+        .unwrap();
+    settings
+}
+
+#[test]
+fn settings_round_trip_through_the_file() {
+    let settings = busy_settings();
+    let text = to_toml(&settings);
+    assert_eq!(parse(&text), Ok(settings.clone()), "{text}");
+    assert_eq!(parse(&to_toml(&parse(&text).unwrap())), Ok(settings));
+}
+
+#[test]
+fn the_file_lists_changed_bindings_only_in_table_order() {
+    let text = to_toml(&busy_settings());
+    let after_comments = text
+        .split("# \"build.rotate\" = [\"KeyR\", \"\"]\n")
+        .nth(1)
+        .expect("bindings comment");
+    let entries: Vec<&str> = after_comments
+        .lines()
+        .take_while(|line| !line.is_empty())
+        .collect();
+    assert_eq!(
+        entries,
+        [
+            "\"camera.pan_up\" = [\"\", \"\"]",
+            "\"build.rotate\" = [\"KeyF\", \"\"]",
+            "\"build.undo\" = [\"Ctrl+KeyZ\", \"Ctrl+Alt+KeyU\"]",
+            "\"debug.panel\" = [\"\", \"F9\"]",
+        ]
+    );
+}
+
+#[test]
+fn a_changed_value_keeps_its_line_and_comment() {
+    let mut settings = Settings::default();
+    settings.display.mode = DisplayMode::Exclusive;
+    settings.display.frame_cap = 144;
+    let text = to_toml(&settings);
+    let expected_lines = [
+        "mode = \"exclusive\"          # \"windowed\", \"borderless\", \"exclusive\"",
+        "frame_cap = 144             # 0 is off; otherwise 30 to 360 (1 to 29 are read as 30)",
+    ];
+    for line in expected_lines {
+        assert!(text.lines().any(|found| found == line), "{line}\n{text}");
+    }
+    assert_eq!(
+        text.lines().count(),
+        to_toml(&Settings::default()).lines().count()
+    );
+}
+
+#[test]
+fn strings_are_escaped() {
+    let mut settings = Settings::default();
+    settings.logging.log_dir = "C:\\logs\\mech".to_string();
+    settings.display.monitor = "a \"b\"\nc".to_string();
+    let text = to_toml(&settings);
+    let table: toml::Table = text.parse().expect("valid TOML");
+    assert_eq!(table["logging"]["log_dir"].as_str(), Some("C:\\logs\\mech"));
+    assert_eq!(table["display"]["monitor"].as_str(), Some("a \"b\"\nc"));
+}
+
+#[test]
+fn the_default_path_is_a_settings_file_in_a_mech_game_folder() {
+    if let Some(path) = default_path() {
+        assert_eq!(
+            path.file_name().and_then(|name| name.to_str()),
+            Some("settings.toml")
+        );
+        let parent = path.parent().expect("a parent folder");
+        let folder = parent
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or("");
+        assert!(folder.contains("mech-game"), "{folder}");
+    }
+}
+
+#[test]
+fn a_missing_file_is_a_first_start() {
+    let folder = TempFolder::new("missing");
+    let loaded = load(&folder.file());
+    assert_eq!(loaded.settings, Settings::default());
+    assert!(loaded.first_start);
+    assert_eq!(loaded.reset, None);
+    assert!(!folder.bad_file().exists());
+}
+
+#[test]
+fn a_good_file_is_loaded() {
+    let folder = TempFolder::new("good");
+    fs::write(folder.file(), "[display]\nvsync = false\nframe_cap = 5\n").unwrap();
+    let loaded = load(&folder.file());
+    let mut expected = Settings::default();
+    expected.display.vsync = false;
+    expected.display.frame_cap = 30;
+    assert_eq!(loaded.settings, expected);
+    assert!(!loaded.first_start);
+    assert_eq!(loaded.reset, None);
+    assert!(folder.file().exists());
+    assert!(!folder.bad_file().exists());
+}
+
+#[test]
+fn a_file_that_is_not_toml_is_set_aside() {
+    let folder = TempFolder::new("not-toml");
+    fs::write(folder.file(), "this is [not toml").unwrap();
+    let loaded = load(&folder.file());
+    assert_eq!(loaded.settings, Settings::default());
+    assert!(!loaded.first_start);
+    assert_eq!(loaded.reset, Some(ResetReason::Unreadable));
+    assert!(!folder.file().exists());
+    assert_eq!(
+        fs::read_to_string(folder.bad_file()).unwrap(),
+        "this is [not toml"
+    );
+}
+
+#[test]
+fn an_older_bad_file_is_replaced() {
+    let folder = TempFolder::new("older-bad");
+    fs::write(folder.bad_file(), "old").unwrap();
+    fs::write(folder.file(), "new = [").unwrap();
+    let loaded = load(&folder.file());
+    assert_eq!(loaded.reset, Some(ResetReason::Unreadable));
+    assert_eq!(fs::read_to_string(folder.bad_file()).unwrap(), "new = [");
+    assert!(!folder.file().exists());
+}
+
+#[test]
+fn a_newer_version_is_set_aside() {
+    let folder = TempFolder::new("newer");
+    fs::write(folder.file(), "version = 2\n[display]\nvsync = false\n").unwrap();
+    let loaded = load(&folder.file());
+    assert_eq!(loaded.settings, Settings::default());
+    assert!(!loaded.first_start);
+    assert_eq!(loaded.reset, Some(ResetReason::NewerVersion));
+    assert!(!folder.file().exists());
+    assert!(folder.bad_file().exists());
+}
+
+#[test]
+fn bytes_that_are_not_utf8_are_set_aside() {
+    let folder = TempFolder::new("not-utf8");
+    fs::write(folder.file(), [0x76, 0xff, 0xfe, 0x00, 0x80]).unwrap();
+    let loaded = load(&folder.file());
+    assert_eq!(loaded.settings, Settings::default());
+    assert!(!loaded.first_start);
+    assert_eq!(loaded.reset, Some(ResetReason::Unreadable));
+    assert_eq!(
+        fs::read(folder.bad_file()).unwrap(),
+        [0x76, 0xff, 0xfe, 0x00, 0x80]
+    );
+}
+
+#[test]
+fn saving_creates_the_folder_and_loading_reads_the_same_settings() {
+    let folder = TempFolder::new("save");
+    let path = folder.0.join("nested").join("deeper").join(FILE_NAME);
+    let settings = busy_settings();
+    save(&settings, &path).expect("save");
+    assert!(path.exists());
+    assert!(!path.with_file_name("settings.toml.tmp").exists());
+    let loaded = load(&path);
+    assert_eq!(loaded.settings, settings);
+    assert!(!loaded.first_start);
+    assert_eq!(loaded.reset, None);
+    save(&Settings::default(), &path).expect("save again");
+    assert_eq!(
+        fs::read_to_string(&path).unwrap(),
+        to_toml(&Settings::default())
+    );
+}
