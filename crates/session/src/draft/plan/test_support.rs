@@ -1,0 +1,246 @@
+//! Builders shared by the tests of the draft plan and of its previews. Every
+//! state is built through `sim`'s public interface.
+
+use sim::rules::{apply_plan, begin_round, new_match, validate_plan};
+use sim::{
+    Fx, LayoutId, MatchState, PackId, PlannedPack, PlannedTech, RoundPlan, Slot, Tech, UnitId,
+    UnitKind, Vec2, WallLayoutId,
+};
+
+use crate::draft::{DraftEdit, DraftPlan, EditRefusal, check_edit};
+
+/// Wall layout 1, "Centre block": one wall at (840, 480), half width 40, half
+/// height 80 (section 12.5). Its blocked rectangle (R8.2), by hand: the wall
+/// grown by 15 spans x 785 to 895 and y 385 to 575; the cells whose centres
+/// (10 c + 5) lie in it are columns 78 to 89 and rows 38 to 57, so the
+/// rectangle runs from (780, 380) to (900 less raw 1, 580 less raw 1).
+pub(crate) const CENTRE_BLOCK: WallLayoutId = WallLayoutId(1);
+
+/// The player of slot 0, whose deploy zone in the duel layout is x 0 to 840,
+/// y 0 to 960 (section 12.5).
+pub(crate) const PLAYER_0: Slot = Slot(0);
+
+/// The player of slot 1, whose deploy zone is x 840 to 1,680, y 0 to 960.
+pub(crate) const PLAYER_1: Slot = Slot(1);
+
+/// The point (x, y) in whole world units.
+pub(crate) fn point(x: i32, y: i32) -> Vec2 {
+    Vec2 {
+        x: Fx::from_int(x),
+        y: Fx::from_int(y),
+    }
+}
+
+/// The ID of the pack whose first unit has `counter` and belongs to `slot`.
+pub(crate) fn pack_id(slot: Slot, counter: u32) -> PackId {
+    PackId(UnitId::from_parts(slot, counter).0)
+}
+
+/// The first unit ID of the pack whose first unit has `counter` and belongs
+/// to `slot`.
+pub(crate) fn unit_id(slot: Slot, counter: u32) -> UnitId {
+    UnitId::from_parts(slot, counter)
+}
+
+/// A duel in the build phase of round 1, with `wall_layout`, in which every
+/// player holds `gold`.
+pub(crate) fn round_one(wall_layout: WallLayoutId, gold: u32) -> MatchState {
+    let mut state = new_match(LayoutId::Duel, wall_layout);
+    begin_round(&mut state);
+    set_gold(&mut state, gold);
+    state
+}
+
+/// A duel without walls in the build phase of round 1, every player holding
+/// `gold`.
+pub(crate) fn open_round_one(gold: u32) -> MatchState {
+    round_one(WallLayoutId::NONE, gold)
+}
+
+/// A duel without walls in the build phase of round 2, after player 0 locked
+/// in `earlier` in round 1; every player holds `gold`.
+pub(crate) fn round_two_after(earlier: &RoundPlan, gold: u32) -> MatchState {
+    let mut state = open_round_one(100_000);
+    apply_plan(&mut state, PLAYER_0, earlier).expect("the round 1 plan of the test is valid");
+    begin_round(&mut state);
+    set_gold(&mut state, gold);
+    state
+}
+
+/// Every player of `state` holds `gold`.
+fn set_gold(state: &mut MatchState, gold: u32) {
+    for player in &mut state.players {
+        player.gold = gold;
+    }
+}
+
+/// A pack of player 0's plan, in the form of R8.21.
+pub(crate) fn planned(kind: UnitKind, counter: u32, centre: Vec2, rotated: bool) -> PlannedPack {
+    PlannedPack {
+        kind: kind as u8,
+        centre,
+        rotated,
+        first_unit_id: unit_id(PLAYER_0, counter),
+    }
+}
+
+/// A tech purchase in the form of R8.21.
+pub(crate) fn planned_tech(kind: UnitKind, tech: Tech) -> PlannedTech {
+    PlannedTech {
+        kind: kind as u8,
+        tech: tech as u8,
+    }
+}
+
+/// The edit that buys an unrotated pack of `kind` centred at (x, y).
+pub(crate) fn buy(kind: UnitKind, x: i32, y: i32) -> DraftEdit {
+    DraftEdit::Buy {
+        kind,
+        centre: point(x, y),
+        rotated: false,
+    }
+}
+
+/// The edit that buys a rotated pack of `kind` centred at (x, y).
+pub(crate) fn buy_rotated(kind: UnitKind, x: i32, y: i32) -> DraftEdit {
+    DraftEdit::Buy {
+        kind,
+        centre: point(x, y),
+        rotated: true,
+    }
+}
+
+/// The edit that moves `packs` by (dx, dy).
+pub(crate) fn move_by(packs: &[PackId], dx: i32, dy: i32) -> DraftEdit {
+    DraftEdit::Move {
+        packs: packs.to_vec(),
+        delta: point(dx, dy),
+    }
+}
+
+/// The edit that rotates `packs`.
+pub(crate) fn rotate(packs: &[PackId]) -> DraftEdit {
+    DraftEdit::Rotate {
+        packs: packs.to_vec(),
+    }
+}
+
+/// The edit that sells `packs`.
+pub(crate) fn sell(packs: &[PackId]) -> DraftEdit {
+    DraftEdit::Sell {
+        packs: packs.to_vec(),
+    }
+}
+
+/// The edit that buys `tech` for `kind`.
+pub(crate) fn buy_tech(kind: UnitKind, tech: Tech) -> DraftEdit {
+    DraftEdit::BuyTech { kind, tech }
+}
+
+/// Applies `edit`, which the test expects to be accepted. Before, the preview
+/// must give the same answer (Undo excepted); after, `sim`'s validator must
+/// accept the draft's plan (R8.25).
+pub(crate) fn accept(draft: &mut DraftPlan, state: &MatchState, edit: DraftEdit) {
+    if edit != DraftEdit::Undo {
+        assert_eq!(
+            check_edit(state, draft.slot(), draft.plan(), &edit),
+            Ok(()),
+            "the preview of {edit:?}"
+        );
+    }
+    assert_eq!(draft.apply(state, &edit), Ok(()), "applying {edit:?}");
+    assert_valid(draft, state);
+}
+
+/// Applies `edit`, which the test expects to be refused with `refusal`, and
+/// checks that the preview agrees (Undo excepted) and that nothing changed:
+/// the plan, whether Undo has a step, and the counter the next buy takes.
+pub(crate) fn refuse(
+    draft: &mut DraftPlan,
+    state: &MatchState,
+    edit: DraftEdit,
+    refusal: EditRefusal,
+) {
+    if edit != DraftEdit::Undo {
+        assert_eq!(
+            check_edit(state, draft.slot(), draft.plan(), &edit),
+            Err(refusal),
+            "the preview of {edit:?}"
+        );
+    }
+    let before = draft.clone();
+    assert_eq!(draft.apply(state, &edit), Err(refusal), "applying {edit:?}");
+    assert_eq!(
+        draft.plan(),
+        before.plan(),
+        "the plan after refusing {edit:?}"
+    );
+    assert_eq!(draft.can_undo(), before.can_undo());
+    assert_eq!(
+        counter_of_next_buy(draft, state),
+        counter_of_next_buy(&before, state),
+        "the next free counter after refusing {edit:?}"
+    );
+    assert_valid(draft, state);
+}
+
+/// The counter a Sniper bought next by a copy of `draft` would take, with
+/// all the gold it needs, or `None` if the copy cannot buy one.
+fn counter_of_next_buy(draft: &DraftPlan, state: &MatchState) -> Option<u32> {
+    let mut rich = state.clone();
+    set_gold(&mut rich, 1_000_000);
+    rich.banned.clear();
+    let mut copy = draft.clone();
+    // At the pack limit, selling the copy's packs makes room; the counters
+    // they used stay taken.
+    if copy.plan().packs.len() >= 3 {
+        let own: Vec<PackId> = copy
+            .plan()
+            .packs
+            .iter()
+            .map(|planned| PackId(planned.first_unit_id.0))
+            .collect();
+        copy.apply(&rich, &sell(&own)).ok()?;
+    }
+    // The bottom corner of the zone at the centre line: no test places a
+    // pack there.
+    let free_corner = if copy.slot() == PLAYER_0 {
+        point(830, 950)
+    } else {
+        point(1670, 950)
+    };
+    let edit = DraftEdit::Buy {
+        kind: UnitKind::Sniper,
+        centre: free_corner,
+        rotated: false,
+    };
+    copy.apply(&rich, &edit).ok()?;
+    copy.plan()
+        .packs
+        .last()
+        .map(|planned| planned.first_unit_id.counter())
+}
+
+/// `sim`'s validator accepts the draft's plan (R8.22).
+pub(crate) fn assert_valid(draft: &DraftPlan, state: &MatchState) {
+    assert!(
+        validate_plan(state, draft.slot(), draft.plan()).is_ok(),
+        "sim rejects the draft plan {:?}",
+        draft.plan()
+    );
+}
+
+/// The centre of the pack with `id` in the draft's plan.
+pub(crate) fn centre_of(draft: &DraftPlan, id: PackId) -> Option<Vec2> {
+    pack_of(draft, id).map(|planned| planned.centre)
+}
+
+/// The pack with `id` in the draft's plan.
+pub(crate) fn pack_of(draft: &DraftPlan, id: PackId) -> Option<PlannedPack> {
+    draft
+        .plan()
+        .packs
+        .iter()
+        .copied()
+        .find(|planned| planned.first_unit_id.0 == id.0)
+}
