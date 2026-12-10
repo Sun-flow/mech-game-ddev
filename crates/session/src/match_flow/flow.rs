@@ -39,6 +39,7 @@ mod fight;
 mod game;
 mod lobby;
 mod outcome;
+mod statistics;
 #[cfg(test)]
 mod tests;
 mod views;
