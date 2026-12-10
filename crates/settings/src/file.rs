@@ -91,6 +91,11 @@ pub struct Loaded {
     /// `settings.toml.bad` and these are the defaults. `game` writes the
     /// `settings_reset` event.
     pub reset: Option<ResetReason>,
+    /// Set when the file held a display name of more than 24 characters
+    /// (section 12.11, Q74): the name was replaced by the default, which is
+    /// empty here, and `game` fills in a fresh "Player" and four digits and
+    /// writes the file, as on a first start.
+    pub display_name_replaced: bool,
 }
 
 /// Section 12.11, loading: reads the text of a settings file. A value outside
@@ -491,6 +496,7 @@ fn reset_to_defaults(path: &Path, reason: ResetReason) -> Loaded {
         settings: Settings::default(),
         first_start: false,
         reset: Some(reason),
+        display_name_replaced: false,
     }
 }
 
@@ -515,6 +521,7 @@ pub fn load(path: &Path) -> Loaded {
                 settings: Settings::default(),
                 first_start: true,
                 reset: None,
+                display_name_replaced: false,
             };
         }
         Err(_) => return reset_to_defaults(path, ResetReason::Unreadable),
@@ -527,6 +534,7 @@ pub fn load(path: &Path) -> Loaded {
             settings,
             first_start: false,
             reset: None,
+            display_name_replaced: false,
         },
         Err(FileError::NotToml) => reset_to_defaults(path, ResetReason::Unreadable),
         Err(FileError::NewerVersion) => reset_to_defaults(path, ResetReason::NewerVersion),
