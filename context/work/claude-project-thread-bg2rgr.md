@@ -1,8 +1,8 @@
 # Build package 8: files in the data folder
 
 - Branch: `claude/project-thread-bg2rgr`. PR: not opened yet.
-- State: branch cut from `claude/project-thread-y2tf55` (package 5, PR 19, not merged yet), which is itself stacked on package 1 (PR 14). Nothing written yet.
-- Next action: write the tests for `crates/gamelog` from `SPECS.md` sections 13.1 to 13.4, see them fail, then fill the bodies in `folders.rs`, `json.rs` and `log.rs` (tier Standard).
-- Tried and ruled out: nothing yet.
+- State: branch cut from `claude/project-thread-y2tf55` (package 5, PR 19, not merged yet), which is itself stacked on package 1 (PR 14). No code or tests written: the package is stopped on an interface gap. `gamelog` may depend only on `protocol` (`SPECS.md` section 5.1), but the event and report types it must write and read are built from `sim` types (`Slot`, `TeamId`, `UnitId`, `UnitKind`, `RoundOutcome`, `RoundPlan`), and `protocol` does not re-export them. Without `sim`, `gamelog` cannot write a unit kind's name or a tech's identifier (`UnitKind::NAMES`, `Tech::IDENTIFIERS`), cannot match on `RoundOutcome`, cannot build a `Slot` when reading a report, and its tests cannot build most events. Second gap: `LogConfig` can move only the log folder, so tests of `matches/` and `reports/` would write to the real per-user data folder on Windows.
+- Next action: wait for the interface pull request from the build thread (section 5.1 row of `gamelog` gains `sim`; `crates/gamelog/Cargo.toml` and `Cargo.lock` follow; a way for tests to move the data folder), merge it in, then write the tests for `crates/gamelog` from `SPECS.md` sections 13.1 to 13.4, see them fail, then fill the bodies in `folders.rs`, `json.rs` and `log.rs` (tier Standard).
+- Tried and ruled out: copying the 13 kind names and 31 tech identifiers into `gamelog` (copied shared data that can drift); lower-casing `Debug` output; reading plans through `protocol::plan`. None gives the tests `sim` values.
 - Waiting on treemom: nothing. PR 14 and PR 19 merge before this one.
 - Last verified: `python3 context/check.py`, all checks passed, 2026-12-10.
