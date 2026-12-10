@@ -802,7 +802,7 @@ def chat():
     battle_field(S, card=False)
     top_bar_battle(S, "1:07", "8 units", "22 units")
     status_row(S)
-    chat_open(S, 16, 596, 500, 424)
+    chat_open(S, 16, 566, 500, 424)  # above the unit counts
     return "10-11-chat", S
 
 
