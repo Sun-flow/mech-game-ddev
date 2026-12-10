@@ -9,6 +9,8 @@
 
 use camera::{Camera, ViewRect};
 use settings::InterfaceSettings;
+
+use crate::look::Rgb;
 use sim::{
     BattleEvent, BattleState, LayoutId, MatchState, PackId, RoundPlan, Slot, TeamId, UnitId,
     UnitKind, Vec2, WallLayoutId,
@@ -69,17 +71,28 @@ pub enum Scene<'a> {
 }
 
 /// The arena of the Build screen (section 10.5).
+///
+/// The label above each pack's box (its name and the round it was bought) is
+/// text, which `ui` draws; nothing of it is here.
 #[derive(Clone, PartialEq, Debug)]
 pub struct PlanningScene<'a> {
-    /// The match state: every player's packs from earlier rounds, which are
-    /// locked and carry a padlock, and their techs.
+    /// The match state: every player's packs from earlier rounds, and their
+    /// techs. Those packs are locked and carry no mark at all.
     pub match_state: &'a MatchState,
     /// The player whose draft plan is drawn.
     pub owner: Slot,
-    /// That player's draft plan: this round's own packs, drawn with a dashed
-    /// outline. A pack's ID is its `first_unit_id` (R6.20).
+    /// That player's draft plan: this round's own packs. A pack's ID is its
+    /// `first_unit_id` (R6.20).
     pub draft: &'a RoundPlan,
-    /// The selected packs: any pack on the field can be selected.
+    /// Whether the packs of the draft can still be moved: while the player
+    /// plans, and no longer once the plan is locked in. While they can, each
+    /// is marked by an outline around its box and a tint on the ground
+    /// inside it, both in [`PlanningColours::movable`]; otherwise they are
+    /// drawn like locked packs, without a mark. The presence of the mark,
+    /// not its colour, tells the two apart (R11.4).
+    pub draft_movable: bool,
+    /// The selected packs, each shown by corner brackets around its box: any
+    /// pack on the field can be selected.
     pub selection: &'a [PackId],
     /// The placement ghost, while a pack is being placed.
     pub ghost: Option<Ghost>,
@@ -87,9 +100,25 @@ pub struct PlanningScene<'a> {
     pub drag: Option<Drag<'a>>,
     /// Whether the grid is shown: lines every 10.
     pub grid: bool,
+    /// The interface colours this scene is drawn with.
+    pub colours: PlanningColours,
 }
 
-/// The placement ghost (section 10.5, "Placing").
+/// The two colours of the interface's theme that the Build screen's world is
+/// drawn with (sections 10.5 and 12.12). They are roles of the `ui` theme,
+/// not world colours of the look table, so `game` hands them in each frame
+/// and they are kept in one place.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct PlanningColours {
+    /// The success colour: the outline and the ground tint of a pack that
+    /// can still be moved.
+    pub movable: Rgb,
+    /// The warning colour: an invalid ghost, and packs dragged over an
+    /// invalid spot.
+    pub invalid: Rgb,
+}
+
+/// The placement ghost (section 10.5, "Placing"). It has no label.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Ghost {
     /// The kind of the pack being placed.
@@ -98,8 +127,9 @@ pub struct Ghost {
     pub centre: Vec2,
     /// Whether it is rotated.
     pub rotated: bool,
-    /// Whether it can be placed there; if not, the ghost carries a cross
-    /// (R11.4). The reason is text, which `ui` draws next to it.
+    /// Whether it can be placed there. If not, the ghost is drawn in
+    /// [`PlanningColours::invalid`], outline and units, and carries a cross,
+    /// so the state does not rest on colour (R11.4). No sentence says why.
     pub valid: bool,
 }
 
@@ -111,8 +141,9 @@ pub struct Drag<'a> {
     pub packs: &'a [PackId],
     /// The offset so far, in world units.
     pub delta: Vec2,
-    /// Whether the move would be accepted; if not, the dragged packs carry
-    /// the cross of an invalid ghost (R11.4).
+    /// Whether the move would be accepted; if not, the dragged packs are
+    /// drawn as an invalid ghost is: in [`PlanningColours::invalid`], with a
+    /// cross (R11.4).
     pub valid: bool,
 }
 

@@ -7,10 +7,10 @@
 
 use camera::{Camera, ViewRect};
 use render::frame::{
-    BattleScene, DebugViews, Drag, FrameInput, Ghost, PlanningScene, Scene, World,
+    BattleScene, DebugViews, Drag, FrameInput, Ghost, PlanningColours, PlanningScene, Scene, World,
 };
 use render::look::{LookRow, Proportions, Rgb, Shape, Triangle, WorldColours};
-use render::team::{Pattern, TEAM_ENTRY_COUNT, TeamRow};
+use render::team::{Pattern, PatternProportions, TEAM_ENTRY_COUNT, TeamRow};
 use render::{Frame, Renderer, RendererError, SurfaceSize, WorldPainter};
 use settings::{HealthBars, InterfaceSettings, TeamPatterns};
 use sim::{
@@ -76,13 +76,16 @@ fn section_12_9_a_row_of_the_look_table_has_the_tables_columns() {
 }
 
 /// Section 12.9 and UI8: thirteen shapes, one per kind, in the order of the
-/// table's rows, and no two the same.
+/// table's rows, and no two the same. "No two kinds are the same shape
+/// turned": the Ranger is a narrow diamond, not the Sentinel's square on its
+/// corner, and the Interceptor has three arms, not the Sniper's plus sign
+/// turned.
 #[test]
 fn section_12_9_there_is_one_shape_per_kind_in_table_order() {
     let table = [
         (UnitKind::Striker, Shape::Triangle),
         (UnitKind::Sentinel, Shape::Square),
-        (UnitKind::Ranger, Shape::Diamond),
+        (UnitKind::Ranger, Shape::NarrowDiamond),
         (UnitKind::Scout, Shape::Ring),
         (UnitKind::Bruiser, Shape::Hexagon),
         (UnitKind::Artillery, Shape::Pentagon),
@@ -92,7 +95,7 @@ fn section_12_9_there_is_one_shape_per_kind_in_table_order() {
         (UnitKind::Dragoon, Shape::Octagon),
         (UnitKind::Berserker, Shape::Star),
         (UnitKind::Shield, Shape::Trapezoid),
-        (UnitKind::Interceptor, Shape::XShape),
+        (UnitKind::Interceptor, Shape::ThreeArms),
     ];
     assert_eq!(Shape::COUNT, 13);
     assert_eq!(Shape::COUNT, UnitKind::COUNT);
@@ -111,7 +114,12 @@ fn section_12_9_there_is_one_shape_per_kind_in_table_order() {
 #[test]
 fn section_12_9_the_proportions_and_times_are_part_of_the_table() {
     let spec = Proportions {
+        // "the narrow diamond is 2 r long and 11/10 r wide".
+        narrow_diamond_length: 2.0,
+        narrow_diamond_width: 1.1,
         ring_hole: 0.5,
+        // "the arms of the plus sign and of the three-armed shape are r / 3
+        // wide and reach from the centre to the circle".
         arm_width: 1.0 / 3.0,
         star_inner: 0.5,
         trapezoid_top: 0.5,
@@ -134,6 +142,10 @@ fn section_12_9_the_proportions_and_times_are_part_of_the_table() {
         rocket_width: 4.0,
     };
     assert_eq!(spec.damage_number_ms - spec.damage_number_fade_ms, 400);
+    // The narrow diamond's long corners are on the circle of radius r, like
+    // every polygon's, and it is narrower than it is long.
+    assert_eq!(spec.narrow_diamond_length, 2.0);
+    assert!(spec.narrow_diamond_width < spec.narrow_diamond_length);
 }
 
 /// Section 12.12: "These world colours, and the death mark's, are held in
@@ -189,6 +201,7 @@ fn ui9_the_tables_hand_out_what_an_icon_and_a_swatch_are_painted_from() {
     let _proportions: fn() -> &'static Proportions = render::look::proportions;
     let _icon: fn(UnitKind) -> Vec<Triangle> = render::look::kind_mesh;
     let _swatch: fn(Pattern, TeamPatterns) -> Vec<Triangle> = render::team::pattern_mesh;
+    let _measures: fn() -> &'static PatternProportions = render::team::pattern_proportions;
     let _triangle: Triangle = [[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]];
 }
 
@@ -208,7 +221,11 @@ fn section_12_6_there_are_eight_team_entries() {
 }
 
 /// Section 12.6: a row is a number, a colour and a pattern, so teams never
-/// differ by colour alone (W4); the eight patterns in the order of the table.
+/// differ by colour alone (W4); the eight patterns in the order of the table:
+/// solid, stripes, dots, one band, cross-hatch, half, quarters, rings. The
+/// pattern turns with the unit, so no two differ only by the direction of
+/// their lines. There is no team marker: a row has these three columns and
+/// nothing else.
 #[test]
 fn section_12_6_a_row_of_the_team_table_is_a_number_a_colour_and_a_pattern() {
     let TeamRow {
@@ -226,21 +243,56 @@ fn section_12_6_a_row_of_the_team_table_is_a_number_a_colour_and_a_pattern() {
     );
 
     let patterns = [
-        Pattern::Solid,
-        Pattern::DiagonalStripes,
-        Pattern::Dots,
-        Pattern::HorizontalStripes,
-        Pattern::CrossHatch,
-        Pattern::VerticalStripes,
-        Pattern::Checks,
-        Pattern::Rings,
+        (1, Pattern::Solid, "solid"),
+        (2, Pattern::Stripes, "stripes"),
+        (3, Pattern::Dots, "dots"),
+        (4, Pattern::OneBand, "one band"),
+        (5, Pattern::CrossHatch, "cross-hatch"),
+        (6, Pattern::Half, "half"),
+        (7, Pattern::Quarters, "quarters"),
+        (8, Pattern::Rings, "rings"),
     ];
-    assert_eq!(Pattern::ALL, patterns);
     assert_eq!(Pattern::ALL.len(), TEAM_ENTRY_COUNT);
-    for (index, pattern) in patterns.iter().enumerate() {
-        let first = patterns.iter().position(|other| other == pattern);
-        assert_eq!(first, Some(index), "{pattern:?} is listed twice");
+    for (index, (entry, pattern, name)) in patterns.into_iter().enumerate() {
+        assert_eq!(entry, index + 1, "{name} is the pattern of entry {entry}");
+        assert_eq!(Pattern::ALL[index], pattern, "entry {entry}: {name}");
+        let first = Pattern::ALL.iter().position(|other| *other == pattern);
+        assert_eq!(first, Some(index), "{name} is listed twice");
     }
+}
+
+/// Section 12.6, "How they are used": the measures of the eight patterns and
+/// of the rim, with r the unit's radius. The values here are the spec's; the
+/// test pins the fields, and package 11 compares its table with them.
+#[test]
+fn section_12_6_the_measures_of_the_patterns_and_the_rim_are_part_of_the_table() {
+    let spec = PatternProportions {
+        // "The pattern's lines are 1/5 of the unit's radius wide (2/5 with
+        // the Team patterns setting on "bold") ... a line that would be
+        // thinner than one pixel is drawn one pixel wide."
+        line_width: 0.2,
+        line_width_bold: 0.4,
+        line_min_px: 1.0,
+        // "stripes, parallel lines r / 2 apart".
+        stripe_spacing: 0.5,
+        // "dots, discs of radius 4/25 r on a square grid r / 2 apart, one at
+        // the centre".
+        dot_radius: 0.16,
+        dot_spacing: 0.5,
+        // "one band, a single band r / 2 wide through the centre".
+        band_width: 0.5,
+        // "cross-hatch, two sets of parallel lines at right angles, 3/4 r
+        // apart".
+        cross_hatch_spacing: 0.75,
+        // "rings, two circles about the centre with radii 7/20 r and 3/4 r".
+        ring_radii: [0.35, 0.75],
+        // "A rim in the team's colour, r / 10 wide and never less than one
+        // pixel, runs just inside the shape's edge".
+        rim_width: 0.1,
+        rim_min_px: 1.0,
+    };
+    assert_eq!(spec.line_width_bold, 2.0 * spec.line_width);
+    assert!(spec.ring_radii[0] < spec.ring_radii[1]);
 }
 
 // ---------------------------------------------------------------------------
@@ -260,11 +312,15 @@ fn section_5_4_a_frame_is_handed_sim_values_the_camera_and_the_settings() {
     let events = [BattleEvent::BarrierBroken { unit: UnitId(5) }];
 
     // Section 10.5: the build phase. Every player's packs from earlier
-    // rounds, this round's own packs, the selection, the ghost, the grid.
+    // rounds, which carry no mark; this round's own packs, marked while they
+    // can still be moved by an outline and a ground tint in the success
+    // colour; the selection; the ghost, in the warning colour with a cross
+    // on an invalid spot; the grid.
     let planning = Scene::Planning(PlanningScene {
         match_state: &state,
         owner: Slot(0),
         draft: &plan,
+        draft_movable: true,
         selection: &[PackId(1)],
         ghost: Some(Ghost {
             kind: UnitKind::Sentinel,
@@ -273,13 +329,20 @@ fn section_5_4_a_frame_is_handed_sim_values_the_camera_and_the_settings() {
             valid: false,
         }),
         // Section 10.5, "Move": "drag a selected pack; all selected packs
-        // move together".
+        // move together"; over a spot that would make the plan invalid they
+        // "are drawn as an invalid ghost is".
         drag: Some(Drag {
             packs: &[PackId(1)],
             delta: Vec2::ZERO,
             valid: true,
         }),
         grid: true,
+        // Section 12.12: the success and the warning colour are the
+        // interface theme's, so they are handed in, not kept twice.
+        colours: PlanningColours {
+            movable: Rgb::hex(0x7BD88F),
+            invalid: Rgb::hex(0xFF8A80),
+        },
     });
     // Sections 6.8 and 10.6: the battle. Each unit is blended between its
     // position at the previous tick and at the current one.
