@@ -213,22 +213,24 @@ mod tests {
 
     #[test]
     fn r8_4_step_4_uses_the_blocked_rectangle_of_the_wall_that_blocks_the_cell() {
-        // Wall layout 2, "Two pillars": (840, 288, 30, 60) and (840, 672, 30,
-        // 60). The second blocks x 800 to 880 and y 600 to 750 (cell centres
-        // 795 to 885 by 597 to 747 lie in the wall grown by 15).
+        // Wall layout 2, "Two pillars": (480, 504, 30, 60) and (480, 1,176,
+        // 30, 60). The second, grown by 15, is x 435 to 525 and y 1,101 to
+        // 1,251: it holds the cell centres 435 to 525 by 1,105 to 1,245, so
+        // its blocked rectangle is x 430 to 530 and y 1,100 to 1,250. (442,
+        // 1,176) is 12 from its left side and (480, 1,103) is 3 from its top.
         let pillar = |y: i32| Wall {
-            centre: point(840, y),
+            centre: point(480, y),
             half_width: Fx::from_int(30),
             half_height: Fx::from_int(60),
         };
-        let state = battle(&[0, 1], vec![pillar(288), pillar(672)], Vec::new());
+        let state = battle(&[0, 1], vec![pillar(504), pillar(1_176)], Vec::new());
         assert_eq!(
-            confine_position(&state, point(802, 672), fx(5)),
-            at(fx(790) - RAW_1, fx(672))
+            confine_position(&state, point(442, 1_176), fx(5)),
+            at(fx(430) - RAW_1, fx(1_176))
         );
         assert_eq!(
-            confine_position(&state, point(840, 603), fx(5)),
-            at(fx(840), fx(600) - RAW_1)
+            confine_position(&state, point(480, 1_103), fx(5)),
+            at(fx(480), fx(1_100) - RAW_1)
         );
     }
 
@@ -375,27 +377,30 @@ mod tests {
 
     #[test]
     fn r8_4_step_6_the_position_is_clamped_to_the_arena_less_the_radius() {
+        // The arena is 960 along x by 1,680 along y: a radius of 10 keeps x
+        // in 10 to 950 and y in 10 to 1,670; a radius of 15, x in 15 to 945;
+        // a radius of 5, y up to 1,675.
         let state = battle(&[0, 1], Vec::new(), Vec::new());
         assert_eq!(
             confine_position(&state, point(-5, 2_000), fx(10)),
-            point(10, 950)
+            point(10, 1_670)
         );
         assert_eq!(
             confine_position(&state, point(1_700, -3), fx(15)),
-            point(1_665, 15)
+            point(945, 15)
         );
         assert_eq!(
-            confine_position(&state, point(3, 955), fx(5)),
-            point(5, 955)
+            confine_position(&state, point(3, 1_675), fx(5)),
+            point(5, 1_675)
         );
         // On the limit it stays.
         assert_eq!(
-            confine_position(&state, point(10, 950), fx(10)),
-            point(10, 950)
+            confine_position(&state, point(10, 1_670), fx(10)),
+            point(10, 1_670)
         );
         assert_eq!(
-            confine_position(&state, point(1_670, 10), fx(10)),
-            point(1_670, 10)
+            confine_position(&state, point(950, 10), fx(10)),
+            point(950, 10)
         );
     }
 

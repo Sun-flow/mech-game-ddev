@@ -166,18 +166,18 @@ mod tests {
     #[test]
     fn a_wall_grows_by_the_same_amount_on_every_side() {
         // Centre block of section 12.5, grown by 3 and by 15.
-        let centre_block = wall(840, 480, 40, 80);
+        let centre_block = wall(480, 840, 40, 80);
         assert_eq!(
             grown_wall(&centre_block, Fx::from_int(3)),
-            rect(797, 397, 883, 563)
+            rect(437, 757, 523, 923)
         );
         assert_eq!(
             grown_wall(&centre_block, Fx::from_int(15)),
-            rect(785, 385, 895, 575)
+            rect(425, 745, 535, 935)
         );
         assert_eq!(
             grown_wall(&centre_block, Fx::ZERO),
-            rect(800, 400, 880, 560)
+            rect(440, 760, 520, 920)
         );
     }
 
@@ -320,62 +320,76 @@ mod tests {
         // A wall rectangle in the far corner and segments across the whole
         // duel arena, and from beyond its edge (R6.16: a projectile can fly
         // past the edge): the raw products are near 2 to the power 55.
-        let r = rect(1_600, 900, 1_660, 940);
-        assert!(touches(point(0, 0), point(1_680, 960), &r));
-        assert!(!touches(point(0, 0), point(1_680, 800), &r));
-        assert!(!touches(point(-168, -96), point(1_848, 880), &r));
-        assert!(touches(point(-168, -96), point(1_848, 1_056), &r));
+        // The arena is 960 along x by 1,680 along y. The diagonal from (0, 0)
+        // to (960, 1,680) is y = 1.75 x: at x = 920 it is at y 1,610, inside
+        // the rectangle. The segment to (800, 1,680) is at x 790.5 at most
+        // while y is 1,660 or less, left of the rectangle.
+        let r = rect(900, 1_600, 940, 1_660);
+        assert!(touches(point(0, 0), point(960, 1_680), &r));
+        assert!(!touches(point(0, 0), point(800, 1_680), &r));
+        assert!(!touches(point(-96, -168), point(880, 1_848), &r));
+        assert!(touches(point(-96, -168), point(1_056, 1_848), &r));
     }
 
     #[test]
     fn r8_13_with_no_walls_there_is_always_line_of_sight() {
-        assert!(has_line_of_sight(&[], point(0, 0), point(1_680, 960)));
-        assert!(has_line_of_sight(&[], point(840, 480), point(840, 480)));
+        assert!(has_line_of_sight(&[], point(0, 0), point(960, 1_680)));
+        assert!(has_line_of_sight(&[], point(480, 840), point(480, 840)));
     }
 
     #[test]
     fn r8_13_a_wall_grown_by_3_blocks_line_of_sight() {
-        // Centre block: the wall is x 800 to 880, y 400 to 560; grown by 3 it
-        // is x 797 to 883, y 397 to 563.
-        let walls = [wall(840, 480, 40, 80)];
+        // Centre block: the wall is x 440 to 520, y 760 to 920; grown by 3 it
+        // is x 437 to 523, y 757 to 923.
+        let walls = [wall(480, 840, 40, 80)];
         // Straight through.
-        assert!(!has_line_of_sight(&walls, point(700, 480), point(980, 480)));
-        assert!(!has_line_of_sight(&walls, point(980, 480), point(700, 480)));
-        // Past the wall itself but through its grown rectangle (y = 398).
-        assert!(!has_line_of_sight(&walls, point(700, 398), point(980, 398)));
+        assert!(!has_line_of_sight(&walls, point(340, 840), point(620, 840)));
+        assert!(!has_line_of_sight(&walls, point(620, 840), point(340, 840)));
+        // Past the wall itself but through its grown rectangle (y = 758).
+        assert!(!has_line_of_sight(&walls, point(340, 758), point(620, 758)));
         // Along the grown rectangle's top edge: touching counts.
-        assert!(!has_line_of_sight(&walls, point(700, 397), point(980, 397)));
+        assert!(!has_line_of_sight(&walls, point(340, 757), point(620, 757)));
         // Raw 1 above that edge: clear.
-        let y = Fx::from_int(397) - RAW_ONE;
+        let y = Fx::from_int(757) - RAW_ONE;
         let a = Vec2 {
-            x: Fx::from_int(700),
+            x: Fx::from_int(340),
             y,
         };
         let b = Vec2 {
-            x: Fx::from_int(980),
+            x: Fx::from_int(620),
             y,
         };
         assert!(has_line_of_sight(&walls, a, b));
         // Both on the same side of the wall.
-        assert!(has_line_of_sight(&walls, point(700, 300), point(700, 700)));
-        // Exactly through the grown corner (797, 397): x + y = 1,194.
-        assert!(!has_line_of_sight(&walls, point(787, 407), point(807, 387)));
+        assert!(has_line_of_sight(
+            &walls,
+            point(340, 660),
+            point(340, 1_060)
+        ));
+        // Exactly through the grown corner (437, 757): x + y = 1,194.
+        assert!(!has_line_of_sight(&walls, point(427, 767), point(447, 747)));
         // Diagonally past that corner: x + y = 1,184.
-        assert!(has_line_of_sight(&walls, point(787, 397), point(797, 387)));
+        assert!(has_line_of_sight(&walls, point(427, 757), point(437, 747)));
     }
 
     #[test]
     fn r8_13_any_wall_of_the_layout_can_block() {
-        // Three blocks (wall layout 3): the third wall is (840, 720, 50, 40).
+        // Three blocks (wall layout 3): the third wall is (480, 1,260, 50,
+        // 40).
         let walls = wall_layout(WallLayoutId(3))
             .expect("wall layout 3 exists")
             .walls;
-        assert!(!has_line_of_sight(walls, point(700, 720), point(980, 720)));
-        assert!(!has_line_of_sight(walls, point(700, 240), point(980, 240)));
-        // Between the first and second wall: grown, they end at y 283 and
-        // begin at y 437.
-        assert!(has_line_of_sight(walls, point(700, 360), point(980, 360)));
-        // From the top left to the bottom right, through the middle wall.
-        assert!(!has_line_of_sight(walls, point(0, 0), point(1_680, 960)));
+        assert!(!has_line_of_sight(
+            walls,
+            point(340, 1_260),
+            point(620, 1_260)
+        ));
+        assert!(!has_line_of_sight(walls, point(340, 420), point(620, 420)));
+        // Between the first and second wall: grown, they end at y 463 and
+        // begin at y 797.
+        assert!(has_line_of_sight(walls, point(340, 630), point(620, 630)));
+        // From the top left to the bottom right, through the middle wall
+        // (its centre, (480, 840), is on that line).
+        assert!(!has_line_of_sight(walls, point(0, 0), point(960, 1_680)));
     }
 }

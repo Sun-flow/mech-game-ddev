@@ -62,7 +62,7 @@ fn r8_20_no_fourth_pack_can_be_bought() {
     let state = open_round_one(1_000);
     let mut plan = sniper_and_strikers();
     plan.packs
-        .push(planned(UnitKind::Sniper, 5, point(500, 100), false));
+        .push(planned(UnitKind::Sniper, 5, point(100, 300), false));
     assert_eq!(
         can_buy(&state, PLAYER_0, &plan, UnitKind::Sniper),
         Err(EditRefusal::PackLimit)
@@ -104,11 +104,12 @@ fn r8_29_a_banned_kind_cannot_be_bought() {
 
 #[test]
 fn can_buy_never_answers_with_a_placement_fault() {
-    // A Sniper placed at the zone's centre would land on the Strikers, but
-    // whether it can be bought is a question of the shop, not of the field.
+    // A Sniper placed at the zone's centre, (240, 840), would land on the
+    // Strikers, but whether it can be bought is a question of the shop, not
+    // of the field.
     let state = open_round_one(1_000);
     let plan = RoundPlan {
-        packs: vec![planned(UnitKind::Striker, 1, point(420, 480), false)],
+        packs: vec![planned(UnitKind::Striker, 1, point(240, 840), false)],
         techs: Vec::new(),
     };
     assert_eq!(
@@ -117,7 +118,7 @@ fn can_buy_never_answers_with_a_placement_fault() {
             PLAYER_0,
             &plan,
             UnitKind::Sniper,
-            point(420, 480),
+            point(240, 840),
             false
         )
         .fault,
@@ -151,27 +152,28 @@ fn place_a_spot_inside_the_zone_lands_where_it_is_wanted() {
 fn place_a_spot_outside_the_zone_is_moved_the_least_distance_into_it() {
     let state = open_round_one(1_000);
     let empty = RoundPlan::default();
-    // Dragoons are 142.5 x 30 (half 71.25 x 15). Player 1's zone is x 840 to
-    // 1,680, y 0 to 960: the centre must lie in x 911.25 to 1,608.75, y 15
-    // to 945.
-    let wanted = point(700, 1_000);
+    // Dragoons are 142.5 x 30 (half 71.25 x 15). Player 1's zone is x 480 to
+    // 960, y 0 to 1,680: the centre must lie in x 551.25 to 888.75, y 15 to
+    // 1,665. The spot wanted is 140 short of the zone in x and 40 past it in
+    // y.
+    let wanted = point(340, 1_720);
     assert_eq!(
         landing(&state, PLAYER_1, &empty, UnitKind::Dragoon, wanted, false),
         Landing {
             centre: Vec2 {
-                x: Fx::from_decimal(91_125, 100),
-                y: Fx::from_int(945),
+                x: Fx::from_decimal(55_125, 100),
+                y: Fx::from_int(1_665),
             },
             fault: None,
         }
     );
-    // Rotated they are 30 x 142.5: x 855 to 1,665, y 71.25 to 888.75.
+    // Rotated they are 30 x 142.5: x 495 to 945, y 71.25 to 1,608.75.
     assert_eq!(
         landing(&state, PLAYER_1, &empty, UnitKind::Dragoon, wanted, true),
         Landing {
             centre: Vec2 {
-                x: Fx::from_int(855),
-                y: Fx::from_decimal(88_875, 100),
+                x: Fx::from_int(495),
+                y: Fx::from_decimal(160_875, 100),
             },
             fault: None,
         }
@@ -223,19 +225,19 @@ fn place_a_spot_on_an_earlier_rounds_pack_carries_the_fault() {
 #[test]
 fn place_a_spot_by_a_wall_carries_the_fault_after_the_move_into_the_zone() {
     let state = round_one(CENTRE_BLOCK, 1_000);
-    // Wanted at x 900: moved to x 830 (box 820 to 840), which lies on the
-    // blocked rectangle (x 780 to 900, y 380 to 580).
+    // Wanted at x 540: moved to x 470 (box 460 to 480), which lies on the
+    // blocked rectangle (x 420 to 540, y 740 to 940).
     assert_eq!(
         landing(
             &state,
             PLAYER_0,
             &RoundPlan::default(),
             UnitKind::Sniper,
-            point(900, 480),
+            point(540, 840),
             false
         ),
         Landing {
-            centre: point(830, 480),
+            centre: point(470, 840),
             fault: Some(PlacementFault::OverlapsWall),
         }
     );
@@ -275,10 +277,10 @@ fn check_edit_names_the_reasons_of_the_screen() {
     let plan = sniper_and_strikers();
     let cases = [
         (
-            buy(UnitKind::Striker, 600, 100),
+            buy(UnitKind::Striker, 400, 100),
             Err(EditRefusal::NotEnoughGold),
         ),
-        (buy(UnitKind::Sniper, 600, 100), Ok(())),
+        (buy(UnitKind::Sniper, 400, 100), Ok(())),
         (
             buy(UnitKind::Sniper, 110, 100),
             Err(EditRefusal::Placement(PlacementFault::OverlapsPack)),
@@ -314,8 +316,8 @@ fn check_edit_answers_as_apply_does() {
     let state = round_one(CENTRE_BLOCK, 700);
     let mut draft = DraftPlan::new(PLAYER_0);
     let edits = [
-        buy(UnitKind::Sniper, 770, 480),
-        buy(UnitKind::Sniper, 775, 480),
+        buy(UnitKind::Sniper, 410, 840),
+        buy(UnitKind::Sniper, 415, 840),
         buy(UnitKind::Striker, 400, 10),
         rotate(&[pack_id(PLAYER_0, 2)]),
         move_by(&[pack_id(PLAYER_0, 1), pack_id(PLAYER_0, 2)], 0, -10),

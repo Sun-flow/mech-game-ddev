@@ -144,12 +144,12 @@ mod tests {
         // Shields 300, Dragoons 200 and Sniper 100 are 1,100.
         let mut player = fresh_player(1, 1);
         player.packs = vec![
-            placed_pack(UnitKind::Chaff, 1, 1, point(1_200, 100), 1),
-            placed_pack(UnitKind::Scout, 1, 19, point(1_200, 200), 1),
-            placed_pack(UnitKind::Artillery, 1, 25, point(1_200, 300), 2),
-            placed_pack(UnitKind::Shield, 1, 27, point(1_200, 400), 3),
-            placed_pack(UnitKind::Dragoon, 1, 29, point(1_200, 500), 3),
-            placed_pack(UnitKind::Sniper, 1, 33, point(1_200, 600), 3),
+            placed_pack(UnitKind::Chaff, 1, 1, point(700, 100), 1),
+            placed_pack(UnitKind::Scout, 1, 19, point(700, 200), 1),
+            placed_pack(UnitKind::Artillery, 1, 25, point(700, 300), 2),
+            placed_pack(UnitKind::Shield, 1, 27, point(700, 400), 3),
+            placed_pack(UnitKind::Dragoon, 1, 29, point(700, 500), 3),
+            placed_pack(UnitKind::Sniper, 1, 33, point(700, 600), 3),
         ];
         assert_eq!(army_value(&player), 1_100);
     }

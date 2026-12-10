@@ -871,33 +871,33 @@ mod tests {
 
     #[test]
     fn r8_10_a_new_chaff_is_kept_inside_the_arena_by_its_radius() {
-        // The arena is 1,680 by 960 and a Chaff's radius is 5, so its centre
-        // stays within x = 1,675 and y = 955. A tier 3 victim in the corner
-        // at (1,670, 950), nearer the edges than its own radius lets it
-        // stand, so that both limits are met: its three Chaff would appear
-        // at x = 1,680 and y = 950; x = 1,665 and y = 958.66; x = 1,665 and
-        // y = 941.34.
+        // The arena is 960 along x by 1,680 along y and a Chaff's radius is
+        // 5, so its centre stays within x = 955 and y = 1,675. A tier 3
+        // victim in the corner at (950, 1,670), nearer the edges than its
+        // own radius lets it stand, so that both limits are met: its three
+        // Chaff would appear at x = 960 and y = 1,670; x = 945 and y =
+        // 1,678.66; x = 945 and y = 1,661.34.
         let mut state = scavenged(UnitKind::Artillery, Vec::new());
-        state.units[1].pos = point(1_670, 950);
+        state.units[1].pos = point(950, 1_670);
 
         run(&mut state, vec![death(FOE, SCAVENGER)]);
 
-        assert_eq!(of(&state, SPAWN_1).pos, point(1_675, 950));
-        assert_eq!(of(&state, SPAWN_2).pos, point(1_665, 955));
+        assert_eq!(of(&state, SPAWN_1).pos, point(955, 1_670));
+        assert_eq!(of(&state, SPAWN_2).pos, point(945, 1_675));
         assert_eq!(
             of(&state, 0x0080_0003).pos,
             Vec2 {
-                x: whole(1_665),
-                y: whole(950) - Fx::from_raw(567_558),
+                x: whole(945),
+                y: whole(1_670) - Fx::from_raw(567_558),
             }
         );
 
-        // A Sniper at the right edge (x = 1,670): its Chaff would appear at
-        // x = 1,680 and is brought back to 1,675.
+        // A Sniper at the right edge (x = 950): its Chaff would appear at
+        // x = 960 and is brought back to 955.
         let mut state = scavenged(UnitKind::Sniper, Vec::new());
-        state.units[1].pos = point(1_670, 480);
+        state.units[1].pos = point(950, 480);
         run(&mut state, vec![death(FOE, SCAVENGER)]);
-        assert_eq!(of(&state, SPAWN_1).pos, point(1_675, 480));
+        assert_eq!(of(&state, SPAWN_1).pos, point(955, 480));
     }
 
     // ---- Spawned units and the deaths after them ----

@@ -149,7 +149,7 @@ mod tests {
     }
 
     fn gun() -> Unit {
-        unit(GUN, UnitKind::Artillery, point(1_500, 500))
+        unit(GUN, UnitKind::Artillery, point(900, 1_500))
     }
 
     /// The guard and the gun, plus `more` units, with a rocket of the gun at
