@@ -1,0 +1,540 @@
+//! The shape of the interface of `ui`, fixed against SPECS.md sections 5.1,
+//! 5.4, 10 and 13.7. These tests call no placeholder: they check the screen
+//! list against section 10, build values of the interface's plain types, and
+//! check that the entry point and every screen module have the signatures
+//! the frame loop and the router need.
+
+use camera::{Camera, CameraInput, ViewRect};
+use protocol::event::PhaseName;
+use session::view::{LobbyView, OnlineView, Place, PlayMode, View};
+use session::{Command, PresentationEvent, StartBlocked};
+use settings::{Action, KeyChord, Settings};
+use sim::{PackId, Slot, TechMask, UnitKind, Vec2, WallLayoutId};
+use ui::base::context::ScreenContext;
+use ui::base::text::{TextEntry, TextOwner, parts};
+use ui::debug::{
+    DebugRequest, DebugViewChoices, SandboxRequest, SandboxSetup, SandboxSide, SandboxSpeed,
+};
+use ui::frame::{
+    AppRequest, AppStatus, DebugTimings, GhostPack, Monitor, UiInput, UiOutput, VideoMode,
+    WorldOverlay,
+};
+use ui::{Screen, Ui};
+
+// ---------------------------------------------------------------------------
+// The screen list (section 10).
+// ---------------------------------------------------------------------------
+
+/// Sections 10.2 to 10.10: the nine screens, in the order of the sections.
+/// (10.11 chat is a panel, 10.12 the camera and 10.13 the layout rules.)
+#[test]
+fn section_10_the_screen_list_is_the_screens_of_sections_10_2_to_10_10() {
+    let screens = [
+        (Screen::MainMenu, "10.2 Main menu and the Join panel"),
+        (Screen::Lobby, "10.3 Lobby"),
+        (Screen::DraftBan, "10.4 Draft/ban"),
+        (Screen::Build, "10.5 Build"),
+        (Screen::Battle, "10.6 Battle"),
+        (Screen::RoundResult, "10.7 Round result"),
+        (Screen::GameOver, "10.8 Game over"),
+        (Screen::Settings, "10.9 Settings and display modes"),
+        (Screen::EscapeMenu, "10.10 Escape menu"),
+    ];
+    assert_eq!(Screen::SECTION_10.len(), 9);
+    for (index, (screen, section)) in screens.into_iter().enumerate() {
+        assert_eq!(Screen::SECTION_10[index], screen, "{section}");
+        assert!(!screen.is_debug(), "{section} is not a debug screen");
+    }
+}
+
+/// Sections 10.1 and 13.7: with debug tools on the main menu also offers the
+/// Sandbox, a debug screen outside the text table and the accessibility
+/// checks. It is the only screen besides those of section 10.
+#[test]
+fn section_13_7_the_sandbox_is_the_one_debug_screen() {
+    assert_eq!(Screen::ALL.len(), 10);
+    assert_eq!(Screen::ALL[..9], Screen::SECTION_10);
+    assert_eq!(Screen::ALL[9], Screen::Sandbox);
+    assert!(Screen::Sandbox.is_debug());
+    for (index, screen) in Screen::ALL.iter().enumerate() {
+        let first = Screen::ALL.iter().position(|other| other == screen);
+        assert_eq!(first, Some(index), "{screen:?} is listed twice");
+        // Every screen is one of these, with no wildcard: a screen added
+        // later must be added to the list too.
+        match screen {
+            Screen::MainMenu
+            | Screen::Lobby
+            | Screen::DraftBan
+            | Screen::Build
+            | Screen::Battle
+            | Screen::RoundResult
+            | Screen::GameOver
+            | Screen::Settings
+            | Screen::EscapeMenu
+            | Screen::Sandbox => {}
+        }
+    }
+}
+
+/// Section 10.1: "Escape menu: over Ban, Build, Battle and Result";
+/// "Settings: from the Main menu, the Lobby, the Escape menu and Game over".
+#[test]
+fn section_10_1_where_the_escape_menu_and_the_settings_open() {
+    assert_eq!(
+        Screen::ESCAPE_MENU_OVER,
+        [
+            Screen::DraftBan,
+            Screen::Build,
+            Screen::Battle,
+            Screen::RoundResult
+        ]
+    );
+    assert_eq!(
+        Screen::SETTINGS_FROM,
+        [
+            Screen::MainMenu,
+            Screen::Lobby,
+            Screen::EscapeMenu,
+            Screen::GameOver
+        ]
+    );
+}
+
+/// Sections 4.1 and 10.1: each state of the match has its screen; the wait
+/// for the other player's plan (the Reveal state) keeps the Build screen up.
+#[test]
+fn section_4_1_each_state_of_the_match_has_its_screen() {
+    let table = [
+        (PhaseName::Ban, Screen::DraftBan),
+        (PhaseName::Build, Screen::Build),
+        (PhaseName::Reveal, Screen::Build),
+        (PhaseName::Battle, Screen::Battle),
+        (PhaseName::Result, Screen::RoundResult),
+        (PhaseName::GameOver, Screen::GameOver),
+    ];
+    for (phase, screen) in table {
+        assert_eq!(Screen::for_phase(phase), screen, "{phase:?}");
+        assert!(Screen::SECTION_10.contains(&screen));
+    }
+}
+
+/// Section 10.1: with no lobby and no match the session is at the main
+/// menu; in a lobby it is on the Lobby screen.
+#[test]
+fn section_10_1_the_places_outside_a_match_have_their_screens() {
+    assert_eq!(Screen::for_place(&Place::Menu), Screen::MainMenu);
+
+    let lobby = protocol::message::LobbyState {
+        layout: 0,
+        settings: protocol::message::MatchSettings {
+            walls: 0,
+            draft_ban: false,
+            ai_builder: protocol::message::AiBuilder::Random,
+        },
+        seats: Vec::new(),
+    };
+    let place = Place::Lobby(LobbyView {
+        mode: PlayMode::Online,
+        local_slot: Slot(1),
+        lobby: &lobby,
+        start: Err(StartBlocked::SeatsNotFilled),
+    });
+    assert_eq!(Screen::for_place(&place), Screen::Lobby);
+}
+
+// ---------------------------------------------------------------------------
+// The text table (section 10: "Every piece of player-facing text comes from
+// the `ui` text table").
+// ---------------------------------------------------------------------------
+
+/// Section 15.6: one module per screen, each with its own part of the text
+/// table, and the base with the texts several screens share. The debug
+/// screens are not in the text table (section 13.7).
+#[test]
+fn section_15_6_each_screen_has_its_own_part_of_the_text_table() {
+    let parts = parts();
+    assert_eq!(
+        parts.len(),
+        10,
+        "the base and the nine screens of section 10"
+    );
+    assert_eq!(parts[0].owner, TextOwner::Base);
+    for (index, screen) in Screen::SECTION_10.iter().enumerate() {
+        assert_eq!(
+            parts[index + 1].owner,
+            TextOwner::Screen(*screen),
+            "the part of {screen:?}"
+        );
+    }
+    assert!(
+        parts
+            .iter()
+            .all(|part| part.owner != TextOwner::Screen(Screen::Sandbox)),
+        "section 13.7: the debug screens are not in the text table"
+    );
+    // A key names one text, in whichever part it is.
+    let mut keys: Vec<&str> = parts
+        .iter()
+        .flat_map(|part| part.entries.iter().map(|entry| entry.key))
+        .collect();
+    let count = keys.len();
+    keys.sort_unstable();
+    keys.dedup();
+    assert_eq!(keys.len(), count, "two texts share a key");
+}
+
+/// An entry is a key and its English text, the quoted texts of section 10.
+#[test]
+fn a_text_entry_is_a_key_and_its_english_text() {
+    let entry = TextEntry {
+        key: "lobby.ready",
+        english: "READY",
+    };
+    assert_eq!(entry.english, "READY");
+}
+
+// ---------------------------------------------------------------------------
+// Every screen module (section 15.6: "a screen package changes only its own
+// module").
+// ---------------------------------------------------------------------------
+
+/// Checks that a screen module has the three things the router and the text
+/// table need: its state between frames, which starts as the screen's
+/// default state; its `show` function; and its part of the text table.
+macro_rules! assert_screen_module {
+    ($module:ident) => {{
+        fn starts_in_its_default_state<T: Default>() {}
+        starts_in_its_default_state::<ui::screens::$module::State>();
+        let _show: for<'a, 'b> fn(&mut ScreenContext<'a, 'b>, &mut ui::screens::$module::State) =
+            ui::screens::$module::show;
+        let _text: &[TextEntry] = ui::screens::$module::TEXT;
+    }};
+}
+
+#[test]
+fn every_screen_of_section_10_is_a_module_with_the_same_shape() {
+    assert_screen_module!(main_menu);
+    assert_screen_module!(lobby);
+    assert_screen_module!(draft_ban);
+    assert_screen_module!(build);
+    assert_screen_module!(battle);
+    assert_screen_module!(round_result);
+    assert_screen_module!(game_over);
+    assert_screen_module!(settings);
+    assert_screen_module!(escape_menu);
+}
+
+/// Section 13.7: the debug screens are built from the same controls, outside
+/// the text table.
+#[test]
+fn the_debug_tools_are_modules_of_the_same_shape_without_texts() {
+    fn starts_in_its_default_state<T: Default>() {}
+    starts_in_its_default_state::<ui::screens::sandbox::State>();
+    let _sandbox: for<'a, 'b> fn(&mut ScreenContext<'a, 'b>, &mut ui::screens::sandbox::State) =
+        ui::screens::sandbox::show;
+    starts_in_its_default_state::<ui::debug::overlay::State>();
+    let _overlay: for<'a, 'b> fn(&mut ScreenContext<'a, 'b>, &mut ui::debug::overlay::State) =
+        ui::debug::overlay::show;
+    starts_in_its_default_state::<ui::debug::panel::State>();
+    let _panel: for<'a, 'b> fn(&mut ScreenContext<'a, 'b>, &mut ui::debug::panel::State) =
+        ui::debug::panel::show;
+}
+
+// ---------------------------------------------------------------------------
+// The entry point `game` calls each frame (section 5.4).
+// ---------------------------------------------------------------------------
+
+/// What the interface is given: the session's view, the settings, the
+/// camera, the actions and presentation events of the frame, the time, and
+/// what only `game` knows. Never called: it passes by compiling.
+#[allow(dead_code, reason = "a shape check, never called")]
+fn what_the_interface_is_given<'a>(
+    view: &'a View<'a>,
+    settings: &'a Settings,
+    camera: &'a Camera,
+    actions: &'a [Action],
+    events: &'a [PresentationEvent],
+    app: &'a AppStatus<'a>,
+) -> UiInput<'a> {
+    UiInput {
+        view,
+        settings,
+        camera,
+        actions,
+        events,
+        now_ms: 0,
+        app,
+    }
+}
+
+/// R5.3: the interface never reads a clock, so the time is handed in; the
+/// frame is drawn into the interface library's context.
+#[test]
+fn section_5_4_the_entry_point_of_a_frame() {
+    let _new: fn() -> Ui = Ui::new;
+    let _frame: for<'a> fn(&mut Ui, &egui::Context, &UiInput<'a>) -> UiOutput = Ui::frame;
+}
+
+/// What only `game` knows (sections 10.2, 10.8, 10.9 and 13.7): the version,
+/// whether debug tools are on, the clipboard's text when asked for, a key
+/// captured for rebinding, the monitors and their modes, the keep-or-revert
+/// countdown, whether the log folder is a custom one, the name of a kept
+/// match file, and the timings of the debug overlay.
+#[test]
+fn what_only_game_knows_is_handed_in() {
+    let key = KeyChord {
+        key: "KeyR".to_string(),
+        ctrl: false,
+        alt: false,
+    };
+    let monitors = [Monitor {
+        name: "Monitor 1".to_string(),
+        modes: vec![VideoMode {
+            width: 1920,
+            height: 1080,
+            refresh_mhz: 60_000,
+        }],
+    }];
+    let app = AppStatus {
+        game_version: "0.2.0",
+        debug_tools: false,
+        clipboard: Some("MG1"),
+        captured_key: Some(&key),
+        monitors: &monitors,
+        exclusive_available: true,
+        display_confirmation_s: Some(10),
+        log_dir_custom: false,
+        kept_match_file: Some("match-20261210-120000-0a1b2c3d.mgm"),
+        match_file_unreadable: false,
+        timings: DebugTimings::default(),
+    };
+    assert_eq!(app.monitors.len(), 1);
+
+    // The view of a session at the main menu, as `session` gives it.
+    let view = View {
+        place: Place::Menu,
+        online: OnlineView::default(),
+    };
+    assert_eq!(Screen::for_place(&view.place), Screen::MainMenu);
+}
+
+/// What the interface returns: commands for `session`, requests for `game`,
+/// the camera actions it asks for itself, the arena view (section 10.12),
+/// whether a menu blocks the game's input (W6), and what the Build screen
+/// wants drawn in the world. A frame in which nothing was asked returns
+/// nothing.
+#[test]
+fn section_5_4_what_a_frame_returns() {
+    let UiOutput {
+        commands,
+        requests,
+        camera,
+        arena_view,
+        menu_open,
+        world,
+        debug_views,
+    } = UiOutput::default();
+    let _: &Vec<Command> = &commands;
+    let _: &Vec<AppRequest> = &requests;
+    assert!(commands.is_empty());
+    assert!(requests.is_empty());
+    assert_eq!(camera, CameraInput::default());
+    assert_eq!(arena_view, ViewRect::default());
+    assert!(!menu_open);
+    assert_eq!(world, WorldOverlay::default());
+    assert_eq!(debug_views, DebugViewChoices::default());
+
+    // Section 10.5: the selection, the placement ghost and the grid.
+    let overlay = WorldOverlay {
+        selection: vec![PackId(1)],
+        ghost: Some(GhostPack {
+            kind: UnitKind::Chaff,
+            centre: Vec2::ZERO,
+            rotated: true,
+            valid: true,
+        }),
+        grid: true,
+    };
+    assert_ne!(overlay, WorldOverlay::default());
+}
+
+/// Sections 10.2, 10.3, 10.8, 10.9 and 13.7: everything a screen asks of
+/// `game`, which alone touches the window, the clipboard, the settings file
+/// and the data folder (R5.3).
+#[test]
+fn every_request_a_screen_makes_of_game() {
+    let requests = [
+        (AppRequest::Quit, "10.2 Quit"),
+        (AppRequest::CopyToClipboard("MG1".to_string()), "10.3 Copy"),
+        (AppRequest::ReadClipboard, "10.2 Paste"),
+        (
+            AppRequest::SaveDisplayName("Player 1".to_string()),
+            "10.2 Display name",
+        ),
+        (AppRequest::DismissNotice, "10.2 message line"),
+        (AppRequest::KeepMatchFile, "10.8 Save match file"),
+        (AppRequest::KeepDisplay, "10.9 Keep"),
+        (AppRequest::RevertDisplay, "10.9 Revert"),
+        (AppRequest::CaptureKey, "10.9 Change (rebinding)"),
+        (AppRequest::CancelKeyCapture, "10.9 Escape cancels"),
+        (AppRequest::OpenDataFolder, "10.9 Open data folder"),
+        (
+            AppRequest::Debug(DebugRequest::Sandbox(SandboxRequest::Step)),
+            "13.7 debug tools",
+        ),
+    ];
+    for (request, _named_in) in &requests {
+        match request {
+            AppRequest::Quit
+            | AppRequest::CopyToClipboard(_)
+            | AppRequest::ReadClipboard
+            | AppRequest::SaveDisplayName(_)
+            | AppRequest::DismissNotice
+            | AppRequest::ApplySettings(_)
+            | AppRequest::KeepMatchFile
+            | AppRequest::KeepDisplay
+            | AppRequest::RevertDisplay
+            | AppRequest::CaptureKey
+            | AppRequest::CancelKeyCapture
+            | AppRequest::OpenDataFolder
+            | AppRequest::Debug(_) => {}
+        }
+    }
+    // 10.9 Apply carries the whole staged settings.
+    let _apply: fn(Box<Settings>) -> AppRequest = AppRequest::ApplySettings;
+}
+
+/// Section 13.7, "Sandbox": for each of the two sides a count from 0 to 10
+/// for each pack kind and a check box for each tech of each kind; a seed, a
+/// wall layout; Run, Pause, Step, Reset; speeds 1x, 2x, 4x, 8x and 16x.
+#[test]
+fn section_13_7_the_sandbox_requests() {
+    let side = SandboxSide {
+        packs: [0; UnitKind::COUNT],
+        techs: [TechMask(0); UnitKind::COUNT],
+    };
+    let setup = SandboxSetup {
+        sides: [side, side],
+        seed: 7,
+        wall_layout: WallLayoutId(2),
+    };
+    let requests = [
+        SandboxRequest::Run(setup),
+        SandboxRequest::Pause,
+        SandboxRequest::Step,
+        SandboxRequest::Reset,
+        SandboxRequest::SetSpeed(SandboxSpeed::X16),
+    ];
+    assert_eq!(requests.len(), 5);
+    let speeds = [
+        (SandboxSpeed::X1, 1),
+        (SandboxSpeed::X2, 2),
+        (SandboxSpeed::X4, 4),
+        (SandboxSpeed::X8, 8),
+        (SandboxSpeed::X16, 16),
+    ];
+    for (speed, factor) in speeds {
+        assert_eq!(speed as u32, factor, "{speed:?}");
+    }
+    // "Debug panel": a check box for each view.
+    let views = DebugViewChoices {
+        distance_field: Some(sim::TeamId(0)),
+        uniform_grid: true,
+        unit_ids: true,
+        targets: true,
+        hit_discs: true,
+    };
+    assert_ne!(views, DebugViewChoices::default());
+}
+
+// ---------------------------------------------------------------------------
+// The module layout (section 15.6, "One package, one place").
+// ---------------------------------------------------------------------------
+
+/// Packages 12, 25, 26, 27 and 31 each have files of their own, and each of
+/// those files says which package fills it in.
+#[test]
+fn section_15_6_each_package_of_ui_has_files_of_its_own() {
+    let layout = [
+        ("base/theme.rs", 12),
+        ("base/scale.rs", 12),
+        ("base/focus.rs", 12),
+        ("base/router.rs", 12),
+        ("base/context.rs", 12),
+        ("base/pieces.rs", 12),
+        ("base/access.rs", 12),
+        ("screens/main_menu.rs", 25),
+        ("screens/lobby.rs", 25),
+        ("screens/settings.rs", 25),
+        ("screens/build.rs", 26),
+        ("screens/draft_ban.rs", 27),
+        ("screens/battle.rs", 27),
+        ("screens/round_result.rs", 27),
+        ("screens/game_over.rs", 27),
+        ("screens/escape_menu.rs", 27),
+        ("screens/sandbox.rs", 31),
+        ("debug/overlay.rs", 31),
+        ("debug/panel.rs", 31),
+    ];
+    let packages = [12, 25, 26, 27, 31];
+    let src = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src");
+    for (file, package) in layout {
+        let text = std::fs::read_to_string(src.join(file))
+            .unwrap_or_else(|e| panic!("cannot read src/{file}: {e}"));
+        let owner = format!("Owned by package {package}");
+        assert!(text.contains(&owner), "src/{file} does not say `{owner}`");
+        for other in packages {
+            if other != package {
+                assert!(
+                    !text.contains(&format!("Owned by package {other}")),
+                    "src/{file} names two owners"
+                );
+            }
+        }
+    }
+}
+
+/// R5.3: `ui` never reads a clock or a random source of its own. The search
+/// covers the code of every source file, comments left out.
+#[test]
+fn r5_3_ui_reads_no_clock_and_no_random_source_of_its_own() {
+    let banned = [
+        "Instant",
+        "SystemTime",
+        "UNIX_EPOCH",
+        "getrandom",
+        "thread_rng",
+        "RandomState",
+        "sleep",
+    ];
+    let mut files = Vec::new();
+    rust_files(
+        &std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src"),
+        &mut files,
+    );
+    assert!(files.len() > 10, "the source files were not found");
+    for path in files {
+        let text = std::fs::read_to_string(&path).expect("a readable source file");
+        for line in text.lines() {
+            let code = line.split("//").next().unwrap_or("");
+            for word in code.split(|c: char| !(c.is_alphanumeric() || c == '_')) {
+                assert!(
+                    !banned.contains(&word),
+                    "R5.3: `{word}` appears in {path:?}"
+                );
+            }
+        }
+    }
+}
+
+fn rust_files(dir: &std::path::Path, found: &mut Vec<std::path::PathBuf>) {
+    let entries = std::fs::read_dir(dir).unwrap_or_else(|e| panic!("cannot list {dir:?}: {e}"));
+    for entry in entries {
+        let path = entry.expect("a directory entry").path();
+        if path.is_dir() {
+            rust_files(&path, found);
+        } else if path.extension().is_some_and(|ext| ext == "rs") {
+            found.push(path);
+        }
+    }
+}
