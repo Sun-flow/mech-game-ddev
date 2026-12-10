@@ -1,0 +1,346 @@
+//! The Build screen's arena: packs, the mark of a pack that can still be
+//! moved, the selection, the placement ghost and dragged packs (section
+//! 10.5 and R11.4).
+
+use sim::data::pack;
+use sim::rules::pack_box;
+use sim::state::pack_unit_positions;
+use sim::{MatchState, PlacedPack, PlannedPack, PlayerState, RoundPlan};
+
+use super::*;
+use crate::frame::{Drag, Ghost, PlanningColours, PlanningScene};
+use crate::look::Rgb;
+use crate::world::canvas::{Bounds, point};
+use crate::world::palette::{LIGHT, SELECTION};
+
+const COLOURS: PlanningColours = PlanningColours {
+    movable: Rgb::hex(0x7BD88F),
+    invalid: Rgb::hex(0xFF8A80),
+};
+
+fn player_with(slot: u8, packs: Vec<PlacedPack>) -> PlayerState {
+    PlayerState {
+        slot: Slot(slot),
+        team: TeamId(slot),
+        lp: 3_000,
+        gold: 0,
+        out: false,
+        packs,
+        techs: Vec::new(),
+        next_unit_counter: 10,
+    }
+}
+
+fn placed(kind: UnitKind, centre: [f32; 2], first_unit_id: UnitId) -> PlacedPack {
+    PlacedPack {
+        kind,
+        centre: at(centre[0], centre[1]),
+        rotated: false,
+        first_unit_id,
+        round: 1,
+    }
+}
+
+/// Slot 0 owns a locked pack of Strikers at (240, 300) and plans a pack of
+/// Bruisers at (240, 700); slot 1 owns a locked pack of Sentinels at
+/// (720, 300).
+struct Build {
+    match_state: MatchState,
+    draft: RoundPlan,
+}
+
+const STRIKERS: [f32; 2] = [240.0, 300.0];
+const BRUISERS: [f32; 2] = [240.0, 700.0];
+const SENTINELS: [f32; 2] = [720.0, 300.0];
+
+fn bruisers_id() -> UnitId {
+    id(0, 4)
+}
+
+fn sentinels_id() -> UnitId {
+    id(1, 1)
+}
+
+impl Build {
+    fn new() -> Build {
+        Build {
+            match_state: MatchState {
+                layout: LayoutId::Duel,
+                wall_layout: WallLayoutId::NONE,
+                banned: Vec::new(),
+                round: 2,
+                players: vec![
+                    player_with(0, vec![placed(UnitKind::Striker, STRIKERS, id(0, 1))]),
+                    player_with(
+                        1,
+                        vec![placed(UnitKind::Sentinel, SENTINELS, sentinels_id())],
+                    ),
+                ],
+                pack_totals: Vec::new(),
+            },
+            draft: RoundPlan {
+                packs: vec![PlannedPack {
+                    kind: UnitKind::Bruiser as u8,
+                    centre: at(BRUISERS[0], BRUISERS[1]),
+                    rotated: false,
+                    first_unit_id: bruisers_id(),
+                }],
+                techs: Vec::new(),
+            },
+        }
+    }
+
+    fn scene<'a>(&'a self, selection: &'a [PackId]) -> PlanningScene<'a> {
+        PlanningScene {
+            match_state: &self.match_state,
+            owner: Slot(0),
+            draft: &self.draft,
+            draft_movable: true,
+            selection,
+            ghost: None,
+            drag: None,
+            grid: false,
+            colours: COLOURS,
+        }
+    }
+}
+
+fn frame_of(scene: PlanningScene<'_>) -> DrawList {
+    let (camera, settings) = (identity_camera(), settings());
+    paint_once(&input(
+        &camera,
+        &settings,
+        Some(duel_world(Scene::Planning(scene))),
+    ))
+}
+
+fn units_of(kind: UnitKind, centre: [f32; 2]) -> Vec<[f32; 2]> {
+    pack_unit_positions(kind, at(centre[0], centre[1]), false)
+        .into_iter()
+        .map(point)
+        .collect()
+}
+
+fn box_of(kind: UnitKind, centre: [f32; 2]) -> Bounds {
+    Bounds::of_rect(&pack_box(kind, at(centre[0], centre[1]), false))
+}
+
+fn shifted(p: [f32; 2], by: [f32; 2]) -> [f32; 2] {
+    [p[0] + by[0], p[1] + by[1]]
+}
+
+/// Section 10.5: every player's packs from earlier rounds and this round's
+/// own packs are drawn as their units, each in its owner's team entry.
+#[test]
+fn section_10_5_packs_are_drawn_as_their_units_in_their_owners_colours() {
+    let build = Build::new();
+    let list = frame_of(build.scene(&[]));
+    for p in units_of(UnitKind::Striker, STRIKERS) {
+        assert_eq!(top_rgb_at(&list, p), Some(entry_colour(1)), "{p:?}");
+    }
+    for p in units_of(UnitKind::Bruiser, BRUISERS) {
+        assert_eq!(top_rgb_at(&list, p), Some(entry_colour(1)), "{p:?}");
+    }
+    for p in units_of(UnitKind::Sentinel, SENTINELS) {
+        assert!(
+            painted_at(&list, shifted(p, [3.0, 0.0]), entry_colour(2)),
+            "{p:?}"
+        );
+    }
+    assert_eq!(
+        units_of(UnitKind::Striker, STRIKERS).len(),
+        pack(UnitKind::Striker).size as usize
+    );
+}
+
+/// Section 12.9: before a battle a unit faces the centre of the arena, the
+/// duel's (480, 840); the middle Striker of the pack at (240, 300) points
+/// that way.
+#[test]
+fn section_12_9_a_planned_unit_faces_the_centre_of_the_arena() {
+    let build = Build::new();
+    let list = frame_of(build.scene(&[]));
+    let (dx, dy) = (480.0 - STRIKERS[0], 840.0 - STRIKERS[1]);
+    let length = f32::hypot(dx, dy);
+    let ahead = [
+        STRIKERS[0] + 9.0 * dx / length,
+        STRIKERS[1] + 9.0 * dy / length,
+    ];
+    let behind = [
+        STRIKERS[0] - 9.0 * dx / length,
+        STRIKERS[1] - 9.0 * dy / length,
+    ];
+    assert_eq!(top_rgb_at(&list, ahead), Some(entry_colour(1)));
+    assert_ne!(top_rgb_at(&list, behind), Some(entry_colour(1)));
+}
+
+/// Section 10.5 and R11.4: this round's own packs, while they can be moved,
+/// are "each marked by an outline in the success colour around its box and
+/// a tint of that colour on the ground inside it (locked packs carry no
+/// mark at all)". The outline runs 5 pixels outside the box, as in the
+/// mockups.
+#[test]
+fn section_10_5_a_movable_pack_has_an_outline_and_a_ground_tint() {
+    let build = Build::new();
+    let movable = COLOURS.movable;
+    let list = frame_of(build.scene(&[]));
+    let bruisers = box_of(UnitKind::Bruiser, BRUISERS);
+    let outline = [bruisers.max[0] + 5.0, BRUISERS[1]];
+    assert!(colours_at(&list, outline).contains(&Rgba::opaque(movable)));
+    let inside = [bruisers.min[0] + 1.0, bruisers.min[1] + 1.0];
+    let tint = colours_at(&list, inside);
+    assert!(
+        tint.iter().any(|c| c.rgb() == movable && c.a < 255),
+        "{tint:?}"
+    );
+    // A locked pack has no mark.
+    let strikers = box_of(UnitKind::Striker, STRIKERS);
+    assert!(!painted_at(
+        &list,
+        [strikers.max[0] + 5.0, STRIKERS[1]],
+        movable
+    ));
+    assert!(!painted_at(
+        &list,
+        [strikers.min[0] + 1.0, strikers.min[1] + 1.0],
+        movable
+    ));
+
+    // Once the plan is locked in, the draft's packs carry no mark either.
+    let mut locked = build.scene(&[]);
+    locked.draft_movable = false;
+    assert!(!painted(&frame_of(locked), movable));
+}
+
+/// Section 10.5: "the selection, as corner brackets around the pack's box";
+/// "any pack on the field can be selected", another player's included. The
+/// brackets stand 10 pixels outside the box with arms 12 pixels long, as in
+/// the mockups.
+#[test]
+fn section_10_5_the_selection_is_corner_brackets_around_the_box() {
+    let build = Build::new();
+    let selection = [PackId(sentinels_id().0)];
+    let list = frame_of(build.scene(&selection));
+    let sentinels = box_of(UnitKind::Sentinel, SENTINELS);
+    let corner = [sentinels.max[0] + 10.0, sentinels.min[1] - 10.0];
+    assert!(painted_at(&list, [corner[0] - 6.0, corner[1]], SELECTION));
+    assert!(painted_at(&list, [corner[0], corner[1] + 6.0], SELECTION));
+    assert!(
+        !painted_at(&list, [SENTINELS[0], corner[1]], SELECTION),
+        "only at the corners"
+    );
+    // Packs that are not selected carry none.
+    let strikers = box_of(UnitKind::Striker, STRIKERS);
+    assert!(!painted_at(
+        &list,
+        [strikers.max[0] + 4.0, strikers.min[1] - 10.0],
+        SELECTION
+    ));
+    assert!(!painted(&frame_of(build.scene(&[])), SELECTION));
+}
+
+/// Section 10.5, Placing: the ghost is drawn where the pack would land; "on
+/// an invalid spot ... the ghost is drawn in the warning colour, outline
+/// and units, and carries a cross" (R11.4). A valid ghost is the pack in
+/// its team's colour, translucent, without a cross.
+#[test]
+fn section_10_5_an_invalid_ghost_is_in_the_warning_colour_with_a_cross() {
+    let build = Build::new();
+    let centre = [240.0, 850.0];
+    let ghost = |valid| Ghost {
+        kind: UnitKind::Striker,
+        centre: at(centre[0], centre[1]),
+        rotated: false,
+        valid,
+    };
+
+    let mut scene = build.scene(&[]);
+    scene.ghost = Some(ghost(true));
+    let list = frame_of(scene);
+    for p in units_of(UnitKind::Striker, centre) {
+        let colours = colours_at(&list, p);
+        assert!(
+            colours
+                .iter()
+                .any(|c| c.rgb() == entry_colour(1) && c.a < 255),
+            "{colours:?}"
+        );
+    }
+    assert!(
+        !colours_at(&list, centre).contains(&Rgba::opaque(LIGHT)),
+        "no cross"
+    );
+    assert!(!painted(&list, COLOURS.invalid));
+
+    let mut scene = build.scene(&[]);
+    scene.ghost = Some(ghost(false));
+    let list = frame_of(scene);
+    for p in units_of(UnitKind::Striker, centre) {
+        let colours = colours_at(&list, shifted(p, [4.0, 0.0]));
+        assert!(
+            colours.iter().any(|c| c.rgb() == COLOURS.invalid),
+            "{colours:?}"
+        );
+        assert!(
+            !colours.iter().any(|c| c.rgb() == entry_colour(1)),
+            "{colours:?}"
+        );
+    }
+    assert_eq!(
+        top_at(&list, centre),
+        Some(Rgba::opaque(LIGHT)),
+        "the cross"
+    );
+    let striker_box = box_of(UnitKind::Striker, centre);
+    assert!(
+        painted_at(
+            &list,
+            [striker_box.max[0] + 5.0, centre[1]],
+            COLOURS.invalid
+        ),
+        "outline"
+    );
+}
+
+/// Section 10.5, Move: dragged packs "are drawn at their place plus the
+/// offset"; "while a drag is over such a spot the dragged packs are drawn
+/// as an invalid ghost is, in the warning colour with a cross".
+#[test]
+fn section_10_5_dragged_packs_are_drawn_at_their_place_plus_the_offset() {
+    let build = Build::new();
+    let dragged = [PackId(bruisers_id().0)];
+    let offset = [0.0, 60.0];
+    let drag = |valid| Drag {
+        packs: &dragged,
+        delta: at(offset[0], offset[1]),
+        valid,
+    };
+
+    let mut scene = build.scene(&[]);
+    scene.drag = Some(drag(true));
+    let list = frame_of(scene);
+    for p in units_of(UnitKind::Bruiser, BRUISERS) {
+        assert_eq!(top_rgb_at(&list, shifted(p, offset)), Some(entry_colour(1)));
+        assert!(!painted_at(&list, p, entry_colour(1)), "{p:?} is left");
+    }
+
+    let mut scene = build.scene(&[]);
+    scene.drag = Some(drag(false));
+    let list = frame_of(scene);
+    for p in units_of(UnitKind::Bruiser, BRUISERS) {
+        let colours = colours_at(&list, shifted(shifted(p, offset), [6.0, 0.0]));
+        assert!(
+            colours.iter().any(|c| c.rgb() == COLOURS.invalid),
+            "{colours:?}"
+        );
+        assert!(
+            !colours.iter().any(|c| c.rgb() == entry_colour(1)),
+            "{colours:?}"
+        );
+    }
+    assert_eq!(
+        top_at(&list, shifted(BRUISERS, offset)),
+        Some(Rgba::opaque(LIGHT)),
+        "the cross"
+    );
+}

@@ -1,0 +1,8 @@
+# Interface base: dialog focus after a click, and 50% disabled opacity
+
+- Date and who: 2026-12-10 UTC, Claude (cloud session) for treemom.
+- PR and branch: opened with this commit (the pull request "Interface base: dialog focus after a click, 50% disabled opacity"), `claude/project-thread-996qjh`
+- Input: the build thread passed on three findings of package 25 about `crates/ui/src/base/`: the confirmation dialog lost its first focus when opened by a click; the theme did not set section 10.1's 50% disabled opacity (Q107); closed chat at the lower left covers the lobby's bottom row.
+- Changed: `base/pieces.rs`: `hold_first_focus` asks for focus on a dialog's safe control each frame until it has held it once, used by `confirmation_dialog`; its marker is forgotten when the dialog closes. `base/theme.rs`: `DISABLED_OPACITY` (0.5) set as the library's disabled opacity. Tests: a dialog opened by a real mouse click starts on Cancel and Tab stays inside it (failed before the fix); the closed chat opened by a click puts focus in the field; the theme's disabled opacity. Chat placement unchanged: section 10.11 places closed chat at the lower left on every screen, which the router follows.
+- Verified: `cargo fmt --check`, clean; `cargo clippy --all-targets --locked -- -D warnings`, clean; `cargo test --workspace --locked`, 1497 passed, 0 failed; `python3 context/check.py`, all checks passed. Linux, headless.
+- Open: the lobby's own dialog in package 25 can be replaced by `confirmation_dialog` (package 25's file). Whether closed chat on the lobby keeps the lower left (section 10.11) or docks on the right as the lobby mockup draws it is a question for treemom, sent to the build thread.
