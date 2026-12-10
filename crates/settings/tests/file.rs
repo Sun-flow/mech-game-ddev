@@ -367,7 +367,7 @@ fn a_good_binding_entry_replaces_both_slots() {
     let bindings = bindings_of("\"build.rotate\" = [\"\", \"\"]\n");
     assert_eq!(bindings.of(Action::BuildRotate), &[None, None]);
     let mut expected = Bindings::defaults();
-    expected.set(Action::BuildRotate, 0, None).unwrap();
+    expected.set(Action::BuildRotate, 0, None, false).unwrap();
     assert_eq!(bindings, expected);
 }
 
@@ -435,6 +435,74 @@ fn the_same_key_in_actions_that_share_no_state_is_kept() {
     assert_eq!(bindings.of(Action::BuildRotate)[0], Some(chord("KeyR")));
 }
 
+/// Section 12.10 (Q75): the file does not hold the debug tools setting, so
+/// loading reads the bindings as with the setting off: a key that a debug
+/// action and another action both hold is kept by both.
+#[test]
+fn loading_leaves_the_keys_of_the_debug_actions_free() {
+    let bindings = bindings_of("\"build.sell\" = [\"F3\", \"F4\"]\n");
+    assert_eq!(
+        bindings.of(Action::BuildSell),
+        &[Some(chord("F3")), Some(chord("F4"))]
+    );
+    assert_eq!(bindings.of(Action::DebugOverlay)[0], Some(chord("F3")));
+    assert_eq!(bindings.of(Action::DebugPanel)[0], Some(chord("F4")));
+
+    let bindings =
+        bindings_of("\"debug.overlay\" = [\"F11\", \"KeyW\"]\n\"debug.panel\" = [\"F11\", \"\"]\n");
+    assert_eq!(
+        bindings.of(Action::DebugOverlay),
+        &[Some(chord("F11")), Some(chord("KeyW"))]
+    );
+    assert_eq!(bindings.of(Action::DebugPanel), &[Some(chord("F11")), None]);
+    assert_eq!(
+        bindings.of(Action::DisplayToggleFullscreen)[0],
+        Some(chord("F11"))
+    );
+    assert_eq!(bindings.of(Action::CameraPanUp)[0], Some(chord("KeyW")));
+
+    // A fixed key alone is emptied on a debug action as on any other.
+    let bindings = bindings_of("\"debug.overlay\" = [\"Escape\", \"F3\"]\n");
+    assert_eq!(
+        bindings.of(Action::DebugOverlay),
+        &[None, Some(chord("F3"))]
+    );
+}
+
+/// When the debug tools are then on, the other action keeps the key and the
+/// debug action's slot is emptied (Q75).
+#[test]
+fn switching_debug_tools_on_after_loading_empties_the_debug_slots() {
+    let mut bindings =
+        bindings_of("\"build.sell\" = [\"F3\", \"\"]\n\"debug.panel\" = [\"F11\", \"F4\"]\n");
+    bindings.debug_tools_switched_on();
+    assert_eq!(bindings.of(Action::BuildSell)[0], Some(chord("F3")));
+    assert_eq!(bindings.of(Action::DebugOverlay), &[None, None]);
+    assert_eq!(bindings.of(Action::DebugPanel), &[None, Some(chord("F4"))]);
+    assert_eq!(
+        bindings.of(Action::DisplayToggleFullscreen)[0],
+        Some(chord("F11"))
+    );
+}
+
+/// Bindings made while the debug tools were off, sharing a debug key, are
+/// the same after a save and a load.
+#[test]
+fn a_shared_debug_key_survives_the_file() {
+    let mut settings = Settings::default();
+    settings
+        .controls
+        .bindings
+        .set(Action::BuildSell, 1, Some(chord("F3")), false)
+        .unwrap();
+    settings
+        .controls
+        .bindings
+        .set(Action::ChatOpen, 0, Some(chord("F4")), false)
+        .unwrap();
+    assert_eq!(parsed(&to_toml(&settings)), settings);
+}
+
 #[test]
 fn garbage_never_panics() {
     let long_key = format!("a = {}\n", "9".repeat(5000));
@@ -490,15 +558,15 @@ fn busy_settings() -> Settings {
     settings.logging.network_diagnostics = true;
     let bindings = &mut settings.controls.bindings;
     bindings
-        .set(Action::BuildRotate, 0, Some(chord("KeyF")))
+        .set(Action::BuildRotate, 0, Some(chord("KeyF")), false)
         .unwrap();
     bindings
-        .set(Action::BuildUndo, 1, Some(chord("Ctrl+Alt+KeyU")))
+        .set(Action::BuildUndo, 1, Some(chord("Ctrl+Alt+KeyU")), false)
         .unwrap();
-    bindings.set(Action::CameraPanUp, 0, None).unwrap();
-    bindings.set(Action::DebugPanel, 0, None).unwrap();
+    bindings.set(Action::CameraPanUp, 0, None, false).unwrap();
+    bindings.set(Action::DebugPanel, 0, None, false).unwrap();
     bindings
-        .set(Action::DebugPanel, 1, Some(chord("F9")))
+        .set(Action::DebugPanel, 1, Some(chord("F9")), false)
         .unwrap();
     settings
 }

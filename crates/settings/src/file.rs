@@ -275,14 +275,23 @@ fn read_bindings(table: &Table, bindings: &mut Bindings) {
 
 /// Visits every slot in table order and empties a fixed key alone and a key
 /// that conflicts with a slot visited earlier.
+///
+/// The file does not hold the debug tools setting (it is a command-line
+/// option and the kind of build, section 13.7), so conflicts are read as with
+/// the setting off: a key of an action that is active only when debug tools
+/// are on conflicts with nothing here (section 12.10, Q75). When the tools
+/// are on, `game` then calls [`Bindings::debug_tools_switched_on`].
 fn empty_unusable_slots(bindings: &mut Bindings) {
     for action in Action::ALL {
         for slot in 0..2 {
             let Some(chord) = bindings.of(action)[slot].clone() else {
                 continue;
             };
-            let unusable =
-                chord.is_fixed_alone() || bindings.find_conflict(action, &chord, true).is_some();
+            let earlier = |other: Action| other < action;
+            let unusable = chord.is_fixed_alone()
+                || bindings
+                    .find_conflict(action, &chord, false, earlier)
+                    .is_some();
             if unusable {
                 bindings.slots[action as usize][slot] = None;
             }
