@@ -482,9 +482,9 @@ pub(super) mod testing {
         }
     }
 
-    /// A duel in an arena of 1,680 by 960: player 0 on team 0 and player 1 on
-    /// team 1, neither with techs, no projectiles and no fields. The round
-    /// seed is 1.
+    /// A duel in an arena of 960 along x by 1,680 along y: player 0 on team
+    /// 0 and player 1 on team 1, neither with techs, no projectiles and no
+    /// fields. The round seed is 1.
     pub fn battle(walls: Vec<Wall>, mut units: Vec<Unit>) -> BattleState {
         units.sort_by_key(|unit| unit.id);
         BattleState {
@@ -492,8 +492,8 @@ pub(super) mod testing {
             rng: Rng::from_seed(1),
             next_projectile_id: 1,
             spawn_count: [0; Slot::COUNT],
-            arena_width: Fx::from_int(1_680),
-            arena_height: Fx::from_int(960),
+            arena_width: Fx::from_int(960),
+            arena_height: Fx::from_int(1_680),
             walls,
             players: vec![player(0, 0), player(1, 1)],
             units,
@@ -767,19 +767,19 @@ mod tests {
 
     #[test]
     fn r8_8_a_projectile_is_not_held_inside_the_arena() {
-        // The arena is 1,680 wide.
+        // The arena is 960 along x.
         let mut state = scene(Vec::new());
-        state.projectiles.push(bullet(1, 1_670, 500, 20));
+        state.projectiles.push(bullet(1, 950, 500, 20));
         state
             .projectiles
             .push(shot(2, GUN, point(5, 5), point(-20, -20), 1_000, 220));
 
         run(&mut state);
 
-        assert_eq!(state.projectiles[0].pos, point(1_690, 500));
+        assert_eq!(state.projectiles[0].pos, point(970, 500));
         assert_eq!(state.projectiles[1].pos, point(-15, -15));
         run(&mut state);
-        assert_eq!(state.projectiles[0].pos, point(1_710, 500));
+        assert_eq!(state.projectiles[0].pos, point(990, 500));
         assert_eq!(state.projectiles[1].pos, point(-35, -35));
     }
 

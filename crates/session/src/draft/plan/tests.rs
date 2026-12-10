@@ -66,13 +66,13 @@ fn r8_25_buying_appends_the_pack_with_the_next_free_counter_as_its_id() {
     // A Sniper pack has 1 unit, so the next free counter is 1 + 1 = 2.
     accept(&mut draft, &state, buy(UnitKind::Striker, 300, 100));
     // Strikers have 3 units: 2 + 3 = 5.
-    accept(&mut draft, &state, buy_rotated(UnitKind::Chaff, 500, 300));
+    accept(&mut draft, &state, buy_rotated(UnitKind::Chaff, 400, 300));
     assert_eq!(
         draft.plan().packs,
         vec![
             planned(UnitKind::Sniper, 1, point(100, 100), false),
             planned(UnitKind::Striker, 2, point(300, 100), false),
-            planned(UnitKind::Chaff, 5, point(500, 300), true),
+            planned(UnitKind::Chaff, 5, point(400, 300), true),
         ]
     );
     assert!(draft.plan().techs.is_empty());
@@ -82,7 +82,7 @@ fn r8_25_buying_appends_the_pack_with_the_next_free_counter_as_its_id() {
 fn r6_19_a_packs_id_carries_the_slot_in_its_top_8_bits() {
     let state = open_round_one(1_000);
     let mut draft = DraftPlan::new(PLAYER_1);
-    accept(&mut draft, &state, buy(UnitKind::Sniper, 1_000, 100));
+    accept(&mut draft, &state, buy(UnitKind::Sniper, 700, 100));
     // Slot 1 in the top 8 bits, counter 1: 1 x 2^24 + 1 = 16,777,217.
     assert_eq!(draft.plan().packs[0].first_unit_id.0, 16_777_217);
 }
@@ -100,18 +100,18 @@ fn r8_22_the_first_counter_of_a_round_is_the_players_next_free_counter() {
 fn place_the_centre_is_moved_the_least_distance_that_puts_the_box_in_the_zone() {
     let state = open_round_one(1_000);
     let mut draft = DraftPlan::new(PLAYER_0);
-    // Sniper box 20 x 20 in zone x 0 to 840, y 0 to 960: the centre must lie
-    // in x 10 to 830, y 10 to 950.
+    // Sniper box 20 x 20 in zone x 0 to 480, y 0 to 1,680: the centre must
+    // lie in x 10 to 470, y 10 to 1,670.
     accept(&mut draft, &state, buy(UnitKind::Sniper, -50, 2_000));
     assert_eq!(
         centre_of(&draft, pack_id(PLAYER_0, 1)),
-        Some(point(10, 950))
+        Some(point(10, 1_670))
     );
-    // Rotated Strikers have a 20 x 70 box: x 10 to 830, y 35 to 925.
+    // Rotated Strikers have a 20 x 70 box: x 10 to 470, y 35 to 1,645.
     accept(&mut draft, &state, buy_rotated(UnitKind::Striker, 900, 0));
     assert_eq!(
         centre_of(&draft, pack_id(PLAYER_0, 2)),
-        Some(point(830, 35))
+        Some(point(470, 35))
     );
     // Chaff are 72.5 x 35: the smallest x is 72.5 / 2 = 36.25.
     accept(&mut draft, &state, buy(UnitKind::Chaff, 0, 480));
@@ -128,11 +128,11 @@ fn place_the_centre_is_moved_the_least_distance_that_puts_the_box_in_the_zone() 
 fn place_player_1_lands_in_its_own_zone() {
     let state = open_round_one(1_000);
     let mut draft = DraftPlan::new(PLAYER_1);
-    // Zone x 840 to 1,680: a Sniper's centre is at least 850.
-    accept(&mut draft, &state, buy(UnitKind::Sniper, 800, 480));
+    // Zone x 480 to 960: a Sniper's centre is at least 490.
+    accept(&mut draft, &state, buy(UnitKind::Sniper, 440, 480));
     assert_eq!(
         centre_of(&draft, pack_id(PLAYER_1, 1)),
-        Some(point(850, 480))
+        Some(point(490, 480))
     );
 }
 
@@ -229,27 +229,28 @@ fn r8_24_a_bought_pack_may_not_overlap_an_own_pack_of_an_earlier_round() {
 fn r8_24_a_bought_pack_may_not_overlap_a_walls_blocked_rectangle() {
     let state = round_one(CENTRE_BLOCK, 1_000);
     let mut draft = DraftPlan::new(PLAYER_0);
-    // Box x 761 to 781 crosses the blocked rectangle's left edge at x = 780.
+    // Box x 401 to 421, y 830 to 850, crosses the blocked rectangle's left
+    // edge at x = 420.
     refuse(
         &mut draft,
         &state,
-        buy(UnitKind::Sniper, 771, 480),
+        buy(UnitKind::Sniper, 411, 840),
         overlaps_wall(),
     );
-    // Box x 760 to 780 touches it.
-    accept(&mut draft, &state, buy(UnitKind::Sniper, 770, 480));
+    // Box x 400 to 420 touches it.
+    accept(&mut draft, &state, buy(UnitKind::Sniper, 410, 840));
 }
 
 #[test]
 fn r8_24_a_bought_pack_on_a_pack_and_a_wall_overlaps_the_pack_first() {
     let state = round_one(CENTRE_BLOCK, 1_000);
     let mut draft = DraftPlan::new(PLAYER_0);
-    accept(&mut draft, &state, buy(UnitKind::Sniper, 770, 480));
-    // Box x 765 to 785 overlaps the Sniper (to 780) and the wall (from 780).
+    accept(&mut draft, &state, buy(UnitKind::Sniper, 410, 840));
+    // Box x 405 to 425 overlaps the Sniper (to 420) and the wall (from 420).
     refuse(
         &mut draft,
         &state,
-        buy(UnitKind::Sniper, 775, 480),
+        buy(UnitKind::Sniper, 415, 840),
         overlaps_pack(),
     );
 }
@@ -289,8 +290,8 @@ fn a_move_of_several_packs_applies_to_all_or_to_none() {
     let state = open_round_one(1_000);
     let mut draft = DraftPlan::new(PLAYER_0);
     accept(&mut draft, &state, buy(UnitKind::Sniper, 100, 100));
-    accept(&mut draft, &state, buy(UnitKind::Sniper, 800, 100));
-    // The second Sniper's box would run to x 860, past the zone's 840.
+    accept(&mut draft, &state, buy(UnitKind::Sniper, 440, 100));
+    // The second Sniper's box would run to x 500, past the zone's 480.
     let both = [pack_id(PLAYER_0, 1), pack_id(PLAYER_0, 2)];
     refuse(&mut draft, &state, move_by(&both, 50, 0), outside_zone());
     assert_eq!(centre_of(&draft, both[0]), Some(point(100, 100)));
@@ -331,13 +332,13 @@ fn a_move_onto_another_own_pack_is_refused() {
 fn r8_24_a_move_onto_a_later_pack_and_a_wall_reports_the_pack() {
     let state = round_one(CENTRE_BLOCK, 1_000);
     let mut draft = DraftPlan::new(PLAYER_0);
-    // First pack: box x 760 to 780, y 630 to 650. Second: y 590 to 610. Both
-    // are below the blocked rectangle, which ends just above y = 580.
-    accept(&mut draft, &state, buy(UnitKind::Sniper, 770, 640));
-    accept(&mut draft, &state, buy(UnitKind::Sniper, 770, 600));
-    // The first moves to (775, 585): box x 765 to 785, y 575 to 595. It
-    // overlaps the second pack (x 765 to 780, y 590 to 595) and the blocked
-    // rectangle (x 780 to 785, y 575 to 580).
+    // First pack: box x 400 to 420, y 990 to 1,010. Second: y 950 to 970.
+    // Both are below the blocked rectangle, which ends just above y = 940.
+    accept(&mut draft, &state, buy(UnitKind::Sniper, 410, 1_000));
+    accept(&mut draft, &state, buy(UnitKind::Sniper, 410, 960));
+    // The first moves to (415, 945): box x 405 to 425, y 935 to 955. It
+    // overlaps the second pack (x 405 to 420, y 950 to 955) and the blocked
+    // rectangle (x 420 to 425, y 935 to 940).
     refuse(
         &mut draft,
         &state,
@@ -352,9 +353,9 @@ fn r8_24_a_move_of_several_reports_the_zone_before_an_overlap() {
     let mut draft = DraftPlan::new(PLAYER_0);
     accept(&mut draft, &state, buy(UnitKind::Sniper, 100, 100));
     accept(&mut draft, &state, buy(UnitKind::Sniper, 130, 300));
-    accept(&mut draft, &state, buy(UnitKind::Sniper, 815, 100));
+    accept(&mut draft, &state, buy(UnitKind::Sniper, 415, 100));
     // Moving the second and third by (-25, -200): the second's box becomes
-    // x 95 to 115, y 90 to 110, over the first; the third's x 780 to 800,
+    // x 95 to 115, y 90 to 110, over the first; the third's x 380 to 400,
     // y -110 to -90, outside the zone.
     let group = [pack_id(PLAYER_0, 2), pack_id(PLAYER_0, 3)];
     refuse(
@@ -458,9 +459,10 @@ fn r8_25_a_rotation_that_would_overlap_is_refused() {
 fn r8_25_a_rotation_onto_a_wall_is_refused() {
     let state = round_one(CENTRE_BLOCK, 1_000);
     let mut draft = DraftPlan::new(PLAYER_0);
-    // Rotated Strikers at (770, 480): box x 760 to 780, touching the blocked
-    // rectangle. Unrotated, the box is x 735 to 805: over it.
-    accept(&mut draft, &state, buy_rotated(UnitKind::Striker, 770, 480));
+    // Rotated Strikers at (410, 840): box x 400 to 420, y 805 to 875,
+    // touching the blocked rectangle. Unrotated, the box is x 375 to 445, y
+    // 830 to 850: over it, and inside the zone, so the centre is not moved.
+    accept(&mut draft, &state, buy_rotated(UnitKind::Striker, 410, 840));
     refuse(
         &mut draft,
         &state,
@@ -474,9 +476,9 @@ fn rotating_several_packs_applies_to_all_or_to_none() {
     let state = open_round_one(1_000);
     let mut draft = DraftPlan::new(PLAYER_0);
     accept(&mut draft, &state, buy(UnitKind::Striker, 400, 480));
-    accept(&mut draft, &state, buy(UnitKind::Striker, 600, 480));
+    accept(&mut draft, &state, buy(UnitKind::Striker, 200, 480));
     // Under the second Strikers: it cannot rotate.
-    accept(&mut draft, &state, buy(UnitKind::Sniper, 600, 510));
+    accept(&mut draft, &state, buy(UnitKind::Sniper, 200, 510));
     let both = [pack_id(PLAYER_0, 1), pack_id(PLAYER_0, 4)];
     refuse(&mut draft, &state, rotate(&both), overlaps_pack());
     assert!(!pack_of(&draft, both[0]).is_some_and(|planned| planned.rotated));
@@ -487,14 +489,14 @@ fn rotating_several_packs_rotates_each() {
     let state = open_round_one(1_000);
     let mut draft = DraftPlan::new(PLAYER_0);
     accept(&mut draft, &state, buy(UnitKind::Striker, 400, 480));
-    accept(&mut draft, &state, buy(UnitKind::Striker, 600, 480));
+    accept(&mut draft, &state, buy(UnitKind::Striker, 200, 480));
     let both = [pack_id(PLAYER_0, 1), pack_id(PLAYER_0, 4)];
     accept(&mut draft, &state, rotate(&both));
     assert_eq!(
         draft.plan().packs,
         vec![
             planned(UnitKind::Striker, 1, point(400, 480), true),
-            planned(UnitKind::Striker, 4, point(600, 480), true),
+            planned(UnitKind::Striker, 4, point(200, 480), true),
         ]
     );
 }
@@ -529,10 +531,10 @@ fn r6_19_selling_a_pack_in_the_middle_keeps_the_plan_valid_and_the_counters_unus
     // Counters 1, then 2 to 4, then 5.
     accept(&mut draft, &state, buy(UnitKind::Sniper, 100, 100));
     accept(&mut draft, &state, buy(UnitKind::Striker, 300, 100));
-    accept(&mut draft, &state, buy(UnitKind::Sniper, 500, 100));
+    accept(&mut draft, &state, buy(UnitKind::Sniper, 100, 300));
     accept(&mut draft, &state, sell(&[pack_id(PLAYER_0, 2)]));
     assert_eq!(counters(&draft), vec![1, 5]);
-    accept(&mut draft, &state, buy(UnitKind::Sniper, 700, 100));
+    accept(&mut draft, &state, buy(UnitKind::Sniper, 300, 300));
     assert_eq!(counters(&draft), vec![1, 5, 6]);
 }
 
@@ -542,7 +544,7 @@ fn selling_several_packs_sells_each() {
     let mut draft = DraftPlan::new(PLAYER_0);
     accept(&mut draft, &state, buy(UnitKind::Sniper, 100, 100));
     accept(&mut draft, &state, buy(UnitKind::Striker, 300, 100));
-    accept(&mut draft, &state, buy(UnitKind::Sniper, 500, 100));
+    accept(&mut draft, &state, buy(UnitKind::Sniper, 100, 300));
     let first_and_last = [pack_id(PLAYER_0, 1), pack_id(PLAYER_0, 5)];
     accept(&mut draft, &state, sell(&first_and_last));
     assert_eq!(counters(&draft), vec![2]);
@@ -861,7 +863,7 @@ fn undo_reverts_a_group_rotation_as_one_step() {
     let state = open_round_one(1_000);
     let mut draft = DraftPlan::new(PLAYER_0);
     accept(&mut draft, &state, buy(UnitKind::Striker, 400, 10));
-    accept(&mut draft, &state, buy(UnitKind::Striker, 600, 480));
+    accept(&mut draft, &state, buy(UnitKind::Striker, 200, 480));
     let both = [pack_id(PLAYER_0, 1), pack_id(PLAYER_0, 4)];
     accept(&mut draft, &state, rotate(&both));
     accept(&mut draft, &state, DraftEdit::Undo);
@@ -869,7 +871,7 @@ fn undo_reverts_a_group_rotation_as_one_step() {
         draft.plan().packs,
         vec![
             planned(UnitKind::Striker, 1, point(400, 10), false),
-            planned(UnitKind::Striker, 4, point(600, 480), false),
+            planned(UnitKind::Striker, 4, point(200, 480), false),
         ]
     );
 }
@@ -945,7 +947,7 @@ fn a_refused_edit_leaves_the_undo_history_as_it_was() {
 fn the_first_unit_id_of_a_bought_pack_is_its_pack_id() {
     let state = open_round_one(1_000);
     let mut draft = DraftPlan::new(PLAYER_1);
-    accept(&mut draft, &state, buy(UnitKind::Sniper, 1_000, 100));
+    accept(&mut draft, &state, buy(UnitKind::Sniper, 700, 100));
     accept(&mut draft, &state, move_by(&[pack_id(PLAYER_1, 1)], 5, 5));
     assert_eq!(
         pack_of(&draft, pack_id(PLAYER_1, 1)).map(|planned| planned.first_unit_id),

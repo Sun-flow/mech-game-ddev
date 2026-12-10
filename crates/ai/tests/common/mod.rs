@@ -1,8 +1,8 @@
 //! Shared values for the tests of the AI's builders (SPECS.md section 8.12).
 //!
 //! Every test plays a duel without walls (section 12.5) in which the AI is
-//! player 1: its deploy zone runs from x 840 to 1,680 and from y 0 to 960,
-//! so R8.34's random x is 1,260 + (`next value % 101`) - 50.
+//! player 1: its deploy zone runs from x 480 to 960 and from y 0 to 1,680,
+//! so R8.34's random x is 720 + (`next value % 101`) - 50.
 //!
 //! Expected plans are worked out by hand from the generator's values: a test
 //! takes those values from `sim`'s generator seeded with `protocol`'s AI

@@ -79,6 +79,9 @@ pub enum ConnectError {
     /// The invite's relay address is one the network library refuses; the
     /// player sees the message of an invalid code (R7.5).
     RelayRefused,
+    /// The invite's endpoint ID is not a valid key, so no host can have it;
+    /// the player sees the message of an invalid code (R7.5, Q72).
+    InvalidKey,
     /// The transport could not open a session.
     Unavailable,
 }

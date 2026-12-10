@@ -19,8 +19,9 @@ pub struct LobbyView<'a> {
     /// The lobby as it stands: the layout, the match settings and one seat
     /// per seat of the layout in slot order, each with its kind, name, team
     /// entry and ready flag. On a joiner these are the host's values. A name
-    /// is as it is shown: cut to 24 characters, control characters removed
-    /// (section 10.1); an empty one is shown as "Player" and the slot number
+    /// is as it is shown: never longer than 24 characters (a longer one is
+    /// refused on arrival, R7.3), control characters removed (section
+    /// 10.1); an empty one is shown as "Player" and the slot number
     /// plus 1.
     pub lobby: &'a LobbyState,
     /// Whether Start is possible, or the reason it is disabled (section

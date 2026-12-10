@@ -864,8 +864,8 @@ mod tests {
             apply_plan(&mut state, Slot(0), &plan(&[strikers], &[])),
             Ok(0)
         );
-        let chaff = planned_pack(UnitKind::Chaff, 1, 1, point(1_200, 100));
-        let scouts = planned_pack(UnitKind::Scout, 1, 19, point(1_200, 200));
+        let chaff = planned_pack(UnitKind::Chaff, 1, 1, point(700, 100));
+        let scouts = planned_pack(UnitKind::Scout, 1, 19, point(700, 200));
         assert_eq!(
             apply_plan(&mut state, Slot(1), &plan(&[chaff, scouts], &[])),
             Ok(0)
@@ -896,7 +896,7 @@ mod tests {
             apply_plan(&mut state, Slot(0), &plan(&[sentinels], &[range])),
             Ok(0)
         );
-        let artillery = planned_pack(UnitKind::Artillery, 1, 25, point(1_200, 300));
+        let artillery = planned_pack(UnitKind::Artillery, 1, 25, point(700, 300));
         assert_eq!(
             apply_plan(&mut state, Slot(1), &plan(&[artillery], &[])),
             Ok(100)
@@ -932,10 +932,10 @@ mod tests {
             apply_plan(&mut state, Slot(0), &plan(&[rangers], &[armour])),
             Ok(0)
         );
-        let shields = planned_pack(UnitKind::Shield, 1, 27, point(1_200, 400));
-        let dragoons = planned_pack(UnitKind::Dragoon, 1, 29, point(1_200, 500));
-        let sniper = planned_pack(UnitKind::Sniper, 1, 33, point(1_200, 600));
-        let fourth = planned_pack(UnitKind::Sniper, 1, 34, point(1_200, 700));
+        let shields = planned_pack(UnitKind::Shield, 1, 27, point(700, 400));
+        let dragoons = planned_pack(UnitKind::Dragoon, 1, 29, point(700, 500));
+        let sniper = planned_pack(UnitKind::Sniper, 1, 33, point(700, 600));
+        let fourth = planned_pack(UnitKind::Sniper, 1, 34, point(700, 700));
         assert_eq!(
             validate_plan(
                 &state,

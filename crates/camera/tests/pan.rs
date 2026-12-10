@@ -12,7 +12,7 @@ use common::{
     duel_scene, frame, length, no_easing, no_input, screen, view_centre, world,
 };
 
-const START: WorldPoint = world(840.0, 480.0);
+const START: WorldPoint = world(480.0, 840.0);
 
 fn pan_input(up: bool, down: bool, left: bool, right: bool) -> CameraInput {
     CameraInput {
@@ -161,17 +161,18 @@ fn the_pan_speed_follows_the_current_view_height() {
     );
     assert_world_near(
         camera.focus.target,
-        world(880.0, 480.0),
+        world(520.0, 840.0),
         0.01,
         "target focus",
     );
 }
 
 /// The ground moves at the same apparent speed at every zoom and rotation:
-/// 0.8 x 720 pixels a second, 28.8 pixels in 0.05 s.
+/// 0.8 x 720 pixels a second, 28.8 pixels in 0.05 s. The view heights lie
+/// between the limits of the 1,280 x 720 view, 213.33 and 1,066.67.
 #[test]
 fn the_ground_moves_at_the_same_apparent_speed() {
-    for view_height in [400.0, 1000.0, 1800.0] {
+    for view_height in [250.0, 600.0, 1050.0] {
         for rotation in [0.0, 0.9, -2.2] {
             let scene = duel_scene(0);
             let mut camera = at_rest(&scene, WINDOW, START, view_height, rotation);
@@ -253,15 +254,16 @@ fn a_key_and_the_edge_together_pan_once() {
     assert_world_near(moved, world(-40.0, 0.0), 0.01, "key and edge");
 }
 
-/// The arena 1,680 x 960 grown by 20% of its size on each side: x from -336
-/// to 2,016, y from -192 to 1,152.
+/// The arena 960 x 1,680 grown by 20% of its size on each side (192 along
+/// x, 336 along y): x from -192 to 1,152, y from -336 to 2,016. At rotation
+/// 0, screen-right is +x and screen-up is -y.
 #[test]
 fn the_target_focus_stays_inside_the_grown_arena() {
     let cases = [
-        (RIGHT, world(2016.0, 480.0)),
-        (LEFT, world(-336.0, 480.0)),
-        (UP, world(840.0, -192.0)),
-        (DOWN, world(840.0, 1152.0)),
+        (RIGHT, world(1152.0, 840.0)),
+        (LEFT, world(-192.0, 840.0)),
+        (UP, world(480.0, -336.0)),
+        (DOWN, world(480.0, 2016.0)),
     ];
     for (keys, expected) in cases {
         let scene = duel_scene(0);
@@ -279,10 +281,11 @@ fn a_started_camera_pans_from_its_zone() {
     let scene = duel_scene(1);
     let mut camera = Camera::start(&scene, WINDOW);
     camera.update(&held(UP), &frame(scene, WINDOW, no_easing(), 0.05));
-    // Seat 1 looks along -x; 0.8 x 933.33 x 0.05 = 37.33.
+    // Seat 1 starts at (720, 840) and looks along -x; 0.8 x 1,050 x 0.05 =
+    // 42.
     assert_world_near(
         camera.focus.target,
-        world(1260.0 - 37.333, 480.0),
+        world(720.0 - 42.0, 840.0),
         0.01,
         "seat 1",
     );

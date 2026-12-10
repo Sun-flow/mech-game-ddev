@@ -31,7 +31,7 @@ fn rotate_left_increases_the_target_and_rotate_right_decreases_it() {
         (turning(true, true), 0.0),
     ];
     for (input, expected) in cases {
-        let mut camera = at_rest(&scene, WINDOW, world(840.0, 480.0), 1000.0, 0.0);
+        let mut camera = at_rest(&scene, WINDOW, world(480.0, 840.0), 1000.0, 0.0);
         camera.update(&input, &frame(scene, WINDOW, no_easing(), 0.5));
         assert_near(camera.rotation.target, expected, 1e-5, "target");
         assert_near(camera.rotation.current, expected, 1e-5, "current");
@@ -41,7 +41,7 @@ fn rotate_left_increases_the_target_and_rotate_right_decreases_it() {
         rotation_speed: 180_f32.to_radians(),
         ..no_easing()
     };
-    let mut camera = at_rest(&scene, WINDOW, world(840.0, 480.0), 1000.0, 0.0);
+    let mut camera = at_rest(&scene, WINDOW, world(480.0, 840.0), 1000.0, 0.0);
     camera.update(&turning(true, false), &frame(scene, WINDOW, settings, 0.5));
     assert_near(
         camera.rotation.target,
@@ -80,7 +80,7 @@ fn rotation_turns_the_field_counter_clockwise_about_the_focus() {
 /// the target moves, and returns the target minus the current value.
 fn reset_turn(rotation: f32) -> f32 {
     let scene = duel_scene(0);
-    let mut camera = at_rest(&scene, WINDOW, world(840.0, 480.0), 1000.0, rotation);
+    let mut camera = at_rest(&scene, WINDOW, world(480.0, 840.0), 1000.0, rotation);
     let input = CameraInput {
         reset_rotation: true,
         ..no_input()
@@ -130,7 +130,7 @@ fn reset_rotation_turns_back_by_the_shorter_way() {
 #[test]
 fn targets_move_first_and_the_current_value_eases_by_the_fraction() {
     let scene = duel_scene(0);
-    let mut camera = at_rest(&scene, WINDOW, world(840.0, 480.0), 1000.0, FRAC_PI_2);
+    let mut camera = at_rest(&scene, WINDOW, world(480.0, 840.0), 1000.0, FRAC_PI_2);
     let input = CameraInput {
         zoom_notches: 1.0,
         ..no_input()
@@ -145,8 +145,8 @@ fn targets_move_first_and_the_current_value_eases_by_the_fraction() {
 }
 
 /// Easing 300 ms: tau = 0.1 s. In 0.05 s the fraction is 1 - exp(-0.5) =
-/// 0.393469. Recentring from (420, 480) moves the focus to 420 + 420 x
-/// 0.393469 = 585.257.
+/// 0.393469. Recentring from seat 0's start at (240, 840) towards the arena
+/// centre (480, 840) moves the focus to 240 + 240 x 0.393469 = 334.433.
 #[test]
 fn the_focus_eases_by_the_same_fraction() {
     let scene = duel_scene(0);
@@ -160,9 +160,10 @@ fn the_focus_eases_by_the_same_fraction() {
         ..no_input()
     };
     camera.update(&input, &frame(scene, WINDOW, settings, 0.05));
-    assert_world_near(camera.focus.current, world(585.257, 480.0), 1e-3, "focus");
-    // The view height: 933.333 + 933.333 x 0.393469 = 1,300.571.
-    assert_near(camera.view_height.current, 1300.571, 0.01, "view height");
+    assert_world_near(camera.focus.current, world(334.433, 840.0), 1e-3, "focus");
+    // The view height, from the zone fit 1,050 towards the arena fit
+    // 1,066.667: 1,050 + 16.667 x 0.393469 = 1,056.558.
+    assert_near(camera.view_height.current, 1056.558, 0.01, "view height");
 }
 
 /// The target turns first by 90 degrees a second x 0.01 s = 0.0157080, then
@@ -170,7 +171,7 @@ fn the_focus_eases_by_the_same_fraction() {
 #[test]
 fn the_rotation_eases_by_the_same_fraction() {
     let scene = duel_scene(0);
-    let mut camera = at_rest(&scene, WINDOW, world(840.0, 480.0), 1000.0, 0.0);
+    let mut camera = at_rest(&scene, WINDOW, world(480.0, 840.0), 1000.0, 0.0);
     camera.update(
         &turning(true, false),
         &frame(scene, WINDOW, default_settings(), 0.01),
