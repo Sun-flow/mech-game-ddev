@@ -26,7 +26,7 @@ pub struct BattleState {
     pub arena_height: Fx,
     /// The walls, in layout order.
     pub walls: Vec<Wall>,
-    /// The players of the match, in slot order.
+    /// The players of the match who are not out (R8.14), in slot order.
     pub players: Vec<BattlePlayer>,
     /// The units, in ascending ID order. Dead units stay in the list until
     /// the battle ends.
