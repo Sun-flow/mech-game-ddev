@@ -5,6 +5,7 @@
 
 use egui::{Event, Key, Modifiers};
 use egui_kittest::Harness;
+use egui_kittest::kittest::Queryable;
 use protocol::match_file::{FileEndReason, MatchOutcome, OutReason};
 use session::view::{
     ChatLine, ChatView, GameOverView, MatchEnd, OnlineView, PhaseView, Place, View,
@@ -564,4 +565,126 @@ fn section_10_11_enter_on_a_focused_control_does_not_open_chat() {
     assert!(focus::focused(&harness.ctx).is_some());
     press(&mut harness, Modifiers::NONE, Key::Enter);
     assert!(!harness.state().ui.chat.is_open());
+}
+
+// ---------------------------------------------------------------------------
+// Chat docked in the lobby.
+// ---------------------------------------------------------------------------
+
+/// A lobby of two people, as the view lends it, kept for the whole test.
+fn lobby(mode: PlayMode, online: OnlineView<'static>) -> View<'static> {
+    use protocol::message::{AiBuilder, LobbyState, MatchSettings, Seat, SeatKind};
+    let seat = |slot: u8, name: &str| Seat {
+        slot,
+        kind: SeatKind::Person,
+        name: name.to_string(),
+        colour: slot + 1,
+        ready: false,
+    };
+    let state: &'static LobbyState = Box::leak(Box::new(LobbyState {
+        layout: 1,
+        settings: MatchSettings {
+            walls: 0,
+            draft_ban: false,
+            ai_builder: AiBuilder::Random,
+        },
+        seats: vec![seat(0, "Kestrel"), seat(1, "Halcyon")],
+    }));
+    View {
+        place: Place::Lobby(session::view::LobbyView {
+            mode,
+            local_slot: Slot(0),
+            lobby: state,
+            start: Ok(()),
+        }),
+        online,
+    }
+}
+
+fn lobby_chat() -> OnlineView<'static> {
+    with_chat(&[])
+}
+
+fn focused_name(harness: &Harness<'_, Driver<'_>>) -> Option<String> {
+    crate::base::access::harness::focused_stop(harness).map(|stop| stop.label)
+}
+
+/// Section 10.3 (treemom, 2026-12-10): in the lobby chat is a panel docked
+/// on the right and always open, with the players and the field; it is
+/// not a menu, so the lobby keeps its input.
+#[test]
+fn section_10_3_lobby_chat_is_docked_on_the_right_and_open() {
+    let mut harness = harness(Driver::new(lobby(PlayMode::Online, lobby_chat())));
+    harness.run_ok();
+    assert_eq!(top(&harness), Some(Screen::Lobby));
+    let field = harness.get_by_label("Message").rect();
+    let window = harness.ctx.content_rect();
+    assert!(
+        window.right() - field.right() < 40.0,
+        "{field:?} in {window:?}"
+    );
+    assert!(field.left() > window.center().x, "{field:?} in {window:?}");
+    assert!(harness.query_all_by_label("Mute Halcyon").next().is_some());
+    assert!(!harness.state().ui.chat.is_open());
+    let out = last(&harness);
+    assert!(!out.menu_open && !out.text_field_focused);
+}
+
+/// `chat.open` or Enter with nothing focused puts focus in the field; Enter
+/// sends and keeps it there; Escape leaves the field and nothing else.
+#[test]
+fn section_10_3_lobby_chat_keys() {
+    let mut harness = harness(Driver::new(lobby(PlayMode::Online, lobby_chat())));
+    harness.run_ok();
+    focus::clear(&harness.ctx);
+    harness.run_ok();
+    press(&mut harness, Modifiers::NONE, Key::Enter);
+    assert_eq!(focused_name(&harness).as_deref(), Some("Message"));
+    assert!(last(&harness).text_field_focused);
+    harness.event(Event::Text("gg".to_string()));
+    press(&mut harness, Modifiers::NONE, Key::Enter);
+    assert_eq!(commands(&harness), [Command::SendChat("gg".to_string())]);
+    assert_eq!(focused_name(&harness).as_deref(), Some("Message"));
+    press(&mut harness, Modifiers::NONE, Key::Escape);
+    assert_eq!(focused_name(&harness), None);
+    assert_eq!(top(&harness), Some(Screen::Lobby));
+    assert!(harness.query_by_label("Message").is_some());
+
+    harness.state_mut().fixture.actions = vec![Action::ChatOpen];
+    harness.step();
+    harness.state_mut().fixture.actions.clear();
+    harness.run_ok();
+    assert_eq!(focused_name(&harness).as_deref(), Some("Message"));
+}
+
+/// Chat is hidden while Settings is open over the lobby (Q110), and there
+/// is none in a lobby against the AI.
+#[test]
+fn section_10_3_lobby_chat_hidden_under_settings_and_against_the_ai() {
+    let mut harness = harness(Driver::new(lobby(PlayMode::Online, lobby_chat())));
+    harness.run_ok();
+    ask(&mut harness, ScreenRequest::Open(Screen::Settings));
+    assert_eq!(top(&harness), Some(Screen::Settings));
+    assert!(harness.query_by_label("Message").is_none());
+
+    let mut harness = self::harness(Driver::new(lobby(
+        PlayMode::AgainstAi,
+        OnlineView::default(),
+    )));
+    harness.run_ok();
+    assert!(harness.query_by_label("Message").is_none());
+}
+
+/// The docked panel passes the accessibility checks at every scale.
+#[test]
+fn r11_8_the_lobby_with_docked_chat_passes_the_checks() {
+    let view = lobby(PlayMode::Online, lobby_chat());
+    check_screen(
+        &view,
+        || (),
+        |context: &mut ScreenContext<'_, '_>, _: &mut ()| {
+            let mut chat = ChatState::default();
+            crate::base::pieces::show_docked_chat(context, &mut chat);
+        },
+    );
 }
