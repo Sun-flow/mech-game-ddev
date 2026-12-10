@@ -1,0 +1,68 @@
+# Continuous integration (SPECS.md section 13.9; section 15.6, "Continuous
+# integration"): on every pull request, on a current Windows runner and a
+# current Ubuntu runner, the rule-book check, the format check, the lints,
+# the build and the tests. The lints, the build and the tests use `--locked`.
+#
+# The golden-scenario step is added by the package that adds the scenarios
+# (package 19), when the command it calls exists.
+#
+# System packages on Linux: none. The pinned crates need a C compiler, which
+# the runner has, and nothing else to build or to run these tests: the window
+# and graphics libraries (Wayland, X11, xkbcommon, Vulkan or OpenGL) are
+# loaded when a window opens, not linked. A package whose tests open a window
+# or a graphics device adds what they need here, and lists it.
+
+name: CI
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  # Python on Windows reads and prints text as UTF-8, as on Linux.
+  PYTHONUTF8: "1"
+
+jobs:
+  check:
+    name: Check (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            python: python3
+          # The Windows runner calls Python 3 `python`.
+          - os: windows-latest
+            python: python
+    steps:
+      - name: Check out, with the history the rule-book check reads
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Rule-book check
+        run: ${{ matrix.python }} context/check.py
+
+      # The version and the components come from rust-toolchain.toml.
+      - name: Install the pinned toolchain
+        run: rustup toolchain install
+
+      - name: Format check
+        run: cargo fmt --check
+
+      - name: Lints
+        run: cargo clippy --all-targets --locked -- -D warnings
+
+      - name: Build
+        run: cargo build --workspace --all-targets --locked
+
+      - name: Tests
+        run: cargo test --workspace --locked
