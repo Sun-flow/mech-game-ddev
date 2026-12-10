@@ -352,14 +352,22 @@ pub(crate) fn start_ai_only_match(
 }
 
 /// Opens the lobby of an online session the local client hosts, with the
-/// host in seat 0 under `name` (section 7.3). [`crate::online`] calls it
-/// once hosting has started. Nothing is said on the wire: nobody has joined
-/// yet. The lobby opens from the main menu only; anywhere else the call
-/// changes nothing.
+/// host in seat 0 under `name` (section 7.3), on the `duel` layout, the one
+/// the first milestone ships (section 7.12). [`crate::online`] calls it once
+/// hosting has started. Nothing is said on the wire: nobody has joined yet.
+/// The lobby opens from the main menu only; anywhere else the call changes
+/// nothing.
 #[allow(dead_code, reason = "called from package 23 on")]
 pub(crate) fn open_online_lobby(session: &mut Session, name: &str) {
+    open_online_lobby_on(session, name, LayoutId::Duel);
+}
+
+/// [`open_online_lobby`] on a layout of the caller's choice: the eight-client
+/// test of section 7.12 hosts its lobby on `test-8` through this.
+#[allow(dead_code, reason = "called from package 23 on")]
+pub(crate) fn open_online_lobby_on(session: &mut Session, name: &str, layout: LayoutId) {
     if matches!(session.flow.stage, Stage::Menu) {
-        session.flow.stage = Stage::Lobby(Lobby::hosted(name));
+        session.flow.stage = Stage::Lobby(Lobby::hosted(name, layout));
     }
 }
 
@@ -369,6 +377,13 @@ pub(crate) fn open_online_lobby(session: &mut Session, name: &str) {
 /// ties to the connection, or `None` when no seat is empty or the session is
 /// not in a lobby it hosts. Whether the joiner is let in at all (version,
 /// match already started) is checked by [`crate::online`] before the call.
+///
+/// The `Lobby` goes into `Session::outgoing` like every message of the flow,
+/// with no addressee. R7.6 wants "`Welcome` ..., then `Lobby` to every other
+/// client", and a `Lobby` before `Welcome` is a protocol error at the joiner
+/// (R7.19): [`crate::online`] sends the `Welcome`, which carries the same
+/// lobby, to the joiner first, and leaves the joiner out of this one `Lobby`
+/// or sends it after the `Welcome`.
 #[allow(dead_code, reason = "called from package 23 on")]
 pub(crate) fn seat_joiner(session: &mut Session, name: &str) -> Option<Slot> {
     let (flow, mut ctx, _) = parts(session);

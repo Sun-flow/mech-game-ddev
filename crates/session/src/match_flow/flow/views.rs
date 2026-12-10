@@ -61,7 +61,11 @@ impl Match {
     /// was not confirmed". Its digest is that of the last finished round.
     fn match_check(&self) -> Option<MatchCheck> {
         let last = self.last_check?;
-        let any = |status| self.summaries.iter().any(|round| round.status == status);
+        // While a round is replayed its summary reads "not finished" again,
+        // so the status of the attempt that just finished counts too.
+        let any = |status| {
+            last.status == status || self.summaries.iter().any(|round| round.status == status)
+        };
         let status = if any(AttemptStatus::NotVerified) {
             AttemptStatus::NotVerified
         } else if any(AttemptStatus::NotConfirmed) {

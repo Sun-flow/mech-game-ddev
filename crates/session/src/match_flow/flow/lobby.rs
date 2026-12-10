@@ -51,6 +51,17 @@ pub(super) fn display_name(text: &str) -> String {
     cut.trim_end().to_string()
 }
 
+/// R7.6: the name of a player of an online lobby as the host seats it: the
+/// display name, and for an empty one "Player" and the slot number plus 1.
+fn name_in_seat(name: &str, slot: u8) -> String {
+    let name = display_name(name);
+    if name.is_empty() {
+        format!("Player {}", u32::from(slot) + 1)
+    } else {
+        name
+    }
+}
+
 /// Section 7.2: a seat nobody sits in has no name and colour 0.
 fn empty(slot: u8) -> Seat {
     Seat {
@@ -129,15 +140,15 @@ impl Lobby {
     }
 
     /// Section 7.3, Hosting: the lobby of an online session this client
-    /// hosts: "the host in seat 0" under `name`, and every other seat of the
-    /// layout empty. The first milestone hosts the `duel` layout only
-    /// (section 7.12); the match settings start as against the AI.
-    pub(super) fn hosted(name: &str) -> Lobby {
-        let layout = LayoutId::Duel;
+    /// hosts on `layout`: "the host in seat 0" under `name`, and every other
+    /// seat of the layout empty. The match settings start as against the AI.
+    /// A host who emptied the name field "is shown to others as "Player" and
+    /// their seat number" (section 10.2), as a joiner is (R7.6).
+    pub(super) fn hosted(name: &str, layout: LayoutId) -> Lobby {
         let mut seats = vec![Seat {
             slot: 0,
             kind: SeatKind::Person,
-            name: display_name(name),
+            name: name_in_seat(name, 0),
             colour: 1,
             ready: false,
         }];
@@ -181,15 +192,11 @@ impl Lobby {
             .iter_mut()
             .filter(|seat| seat.kind == SeatKind::Empty)
             .min_by_key(|seat| seat.slot)?;
-        let mut name = display_name(name);
-        if name.is_empty() {
-            name = format!("Player {}", u32::from(seat.slot) + 1);
-        }
         let slot = Slot(seat.slot);
         *seat = Seat {
             slot: slot.0,
             kind: SeatKind::Person,
-            name,
+            name: name_in_seat(name, slot.0),
             colour,
             ready: false,
         };

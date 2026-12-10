@@ -29,7 +29,8 @@ use sim::{
 };
 
 use super::{
-    MatchPhase, Stage, open_online_lobby, player_gone, receive, seat_joiner, settle_round,
+    MatchPhase, Stage, open_online_lobby, open_online_lobby_on, player_gone, receive, seat_joiner,
+    settle_round,
 };
 use crate::command::{Command, Refusal, StartBlocked, SurrenderBlocked};
 use crate::constants::FLOW_CONSTANTS;
@@ -1919,10 +1920,10 @@ fn section_7_6_a_player_gone_after_a_round_not_verified_twice_does_not_forfeit()
 // Section 7.3: the lobby of a host.
 // ---------------------------------------------------------------------------
 
-/// A host whose lobby is open, under the name "Ada".
+/// A host whose lobby is open, under the name "Player 1".
 fn hosting() -> Client {
     let mut client = Client::new();
-    open_online_lobby(&mut client.session, "Ada");
+    open_online_lobby(&mut client.session, "Player 1");
     client
 }
 
@@ -1968,7 +1969,7 @@ fn section_7_3_hosting_opens_the_lobby_with_the_host_in_seat_0() {
                 Seat {
                     slot: 0,
                     kind: SeatKind::Person,
-                    name: "Ada".to_string(),
+                    name: "Player 1".to_string(),
                     colour: 1,
                     ready: false,
                 },
@@ -1987,12 +1988,63 @@ fn section_7_3_hosting_opens_the_lobby_with_the_host_in_seat_0() {
 fn section_7_3_hosting_does_not_replace_a_lobby_or_a_match() {
     let mut client = Client::joined();
     let before = lobby_shown(&client);
-    open_online_lobby(&mut client.session, "Ada");
+    open_online_lobby(&mut client.session, "Player 1");
     assert_eq!(lobby_shown(&client), before);
 
     let mut client = Client::in_build_1();
-    open_online_lobby(&mut client.session, "Ada");
+    let before = client.in_match(|view| view.state.clone());
+    open_online_lobby(&mut client.session, "Player 1");
     assert_eq!(client.phase(), PhaseName::Build);
+    assert_eq!(client.in_match(|view| view.state.clone()), before);
+    assert!(client.said().is_empty());
+
+    // A host's own lobby, with a joiner seated, is not opened afresh.
+    let mut client = hosting();
+    assert_eq!(seat_joiner(&mut client.session, "Player 2"), Some(Slot(1)));
+    client.step(0);
+    let before = lobby_shown(&client);
+    open_online_lobby(&mut client.session, "NAME");
+    assert_eq!(lobby_shown(&client), before);
+    assert!(client.said().is_empty());
+}
+
+/// Section 10.2: "A player who empties the field is shown to others as
+/// "Player" and their seat number (R7.6)": the host too.
+#[test]
+fn section_10_2_a_host_without_a_name_is_player_1() {
+    let mut client = Client::new();
+    open_online_lobby(&mut client.session, " \n ");
+    assert_eq!(lobby_shown(&client).0.seats[0].name, "Player 1");
+}
+
+/// Section 7.12: "8 simulated clients ... join a lobby on the test layout
+/// `test-8`": a lobby hosted on that layout has its eight seats, and seven
+/// joiners get slots 1 to 7 and the entries 2 to 8 in order (section 12.6:
+/// "On joining, a player gets the lowest-numbered free entry"). An eighth
+/// finds no seat.
+#[test]
+fn section_7_12_a_lobby_on_test_8_seats_seven_joiners() {
+    let mut client = Client::new();
+    open_online_lobby_on(&mut client.session, "Player 1", LayoutId::Test8);
+    let (lobby, ..) = lobby_shown(&client);
+    assert_eq!(lobby.layout, LayoutId::Test8 as u8);
+    assert_eq!(lobby.seats.len(), layout(LayoutId::Test8).seats.len());
+    assert_eq!(lobby.seats.len(), 8);
+    assert!(
+        lobby.seats[1..]
+            .iter()
+            .all(|seat| seat.kind == SeatKind::Empty)
+    );
+
+    for slot in 1..8u8 {
+        assert_eq!(seat_joiner(&mut client.session, ""), Some(Slot(slot)));
+        let (lobby, ..) = lobby_shown(&client);
+        let seat = &lobby.seats[usize::from(slot)];
+        assert_eq!(seat.slot, slot);
+        assert_eq!(seat.colour, slot + 1);
+        assert_eq!(seat.name, format!("Player {}", slot + 1));
+    }
+    assert_eq!(seat_joiner(&mut client.session, ""), None);
 }
 
 /// R7.6: "`Welcome` with the lowest empty slot and the lowest free colour
@@ -2003,7 +2055,7 @@ fn section_7_3_hosting_does_not_replace_a_lobby_or_a_match() {
 fn r7_6_a_joiner_gets_the_lowest_empty_slot_and_the_lowest_free_colour() {
     let mut client = hosting();
     assert_eq!(
-        seat_joiner(&mut client.session, "  Gra\u{7}ce \n"),
+        seat_joiner(&mut client.session, "  NA\u{7}ME \n"),
         Some(Slot(1))
     );
     let (lobby, ..) = lobby_shown(&client);
@@ -2012,7 +2064,7 @@ fn r7_6_a_joiner_gets_the_lowest_empty_slot_and_the_lowest_free_colour() {
         Seat {
             slot: 1,
             kind: SeatKind::Person,
-            name: "Grace".to_string(),
+            name: "NAME".to_string(),
             // The host holds entry 1.
             colour: 2,
             ready: false,
@@ -2028,7 +2080,7 @@ fn r7_6_a_joiner_gets_the_lowest_empty_slot_and_the_lowest_free_colour() {
 
     // No seat is empty now.
     client.step(0);
-    assert_eq!(seat_joiner(&mut client.session, "Linus"), None);
+    assert_eq!(seat_joiner(&mut client.session, "Player 3"), None);
     assert_eq!(lobby_shown(&client).0, lobby);
     assert!(client.said().is_empty());
 }
@@ -2051,23 +2103,34 @@ fn r7_6_the_lowest_free_colour_and_the_name_of_a_nameless_joiner() {
 #[test]
 fn r7_6_only_a_hosts_lobby_seats_a_joiner() {
     let mut at_menu = Client::new();
-    assert_eq!(seat_joiner(&mut at_menu.session, "Grace"), None);
+    assert_eq!(seat_joiner(&mut at_menu.session, "Player 2"), None);
     assert_eq!(at_menu.session.view().place, Place::Menu);
 
     let mut against_ai = Client::new();
     against_ai.ok(Command::PlayAgainstAi {
-        name: "Ada".to_string(),
+        name: "Player 1".to_string(),
     });
-    assert_eq!(seat_joiner(&mut against_ai.session, "Grace"), None);
+    assert_eq!(seat_joiner(&mut against_ai.session, "Player 2"), None);
 
-    let mut joiner = Client::joined();
+    // A joiner's copy of a lobby that has an empty seat: the seat is the
+    // host's to give.
+    let mut theirs = lobby_of_two();
+    theirs.layout = LayoutId::Test8 as u8;
+    theirs.seats.extend((2..8).map(empty_seat));
+    let mut joiner = Client::new();
+    joiner.hear(Message::Welcome(Welcome {
+        from: 0,
+        your_slot: 1,
+        lobby: theirs,
+    }));
     let before = lobby_shown(&joiner);
-    assert_eq!(seat_joiner(&mut joiner.session, "Grace"), None);
+    assert_eq!(before.1, Slot(1));
+    assert_eq!(seat_joiner(&mut joiner.session, "NAME"), None);
     assert_eq!(lobby_shown(&joiner), before);
     assert!(joiner.said().is_empty());
 
     let mut in_match = Client::in_build_1();
-    assert_eq!(seat_joiner(&mut in_match.session, "Grace"), None);
+    assert_eq!(seat_joiner(&mut in_match.session, "Player 2"), None);
 }
 
 /// Section 7.3: "The host's client owns the lobby: it applies `SetColour`
@@ -2076,7 +2139,7 @@ fn r7_6_only_a_hosts_lobby_seats_a_joiner() {
 #[test]
 fn section_7_3_the_host_applies_a_joiners_colour_and_ready() {
     let mut client = hosting();
-    assert_eq!(seat_joiner(&mut client.session, "Grace"), Some(Slot(1)));
+    assert_eq!(seat_joiner(&mut client.session, "Player 2"), Some(Slot(1)));
     client.step(0);
 
     // Entry 1 is the host's: nothing changes and nothing is said.
@@ -2121,7 +2184,7 @@ fn section_7_3_a_host_starts_when_every_seat_is_filled_and_ready() {
         client.session.command(Command::StartMatch),
         Err(Refusal::Start(StartBlocked::SeatsNotFilled))
     );
-    assert_eq!(seat_joiner(&mut client.session, "Grace"), Some(Slot(1)));
+    assert_eq!(seat_joiner(&mut client.session, "Player 2"), Some(Slot(1)));
     assert_eq!(lobby_shown(&client).3, Err(StartBlocked::NotAllReady));
     client.hear(Message::SetReady(SetReady {
         from: 1,
@@ -2159,8 +2222,8 @@ fn section_7_3_a_host_starts_when_every_seat_is_filled_and_ready() {
         assert_eq!(view.mode, PlayMode::Online);
         assert_eq!(view.local_slot, Slot(0));
         assert_eq!(view.match_id, match_id);
-        assert_eq!(view.players[0].name, "Ada");
-        assert_eq!(view.players[1].name, "Grace");
+        assert_eq!(view.players[0].name, "Player 1");
+        assert_eq!(view.players[1].name, "Player 2");
     });
     assert_eq!(client.phase(), PhaseName::Build);
 }
@@ -2170,7 +2233,7 @@ fn section_7_3_a_host_starts_when_every_seat_is_filled_and_ready() {
 #[test]
 fn section_7_3_the_host_empties_the_seat_of_a_player_who_is_gone() {
     let mut client = hosting();
-    assert_eq!(seat_joiner(&mut client.session, "Grace"), Some(Slot(1)));
+    assert_eq!(seat_joiner(&mut client.session, "Player 2"), Some(Slot(1)));
     client.step(0);
 
     player_gone(&mut client.session, Slot(1), OutReason::Left);
@@ -2185,9 +2248,9 @@ fn section_7_3_the_host_empties_the_seat_of_a_player_who_is_gone() {
     );
     client.step(0);
 
-    assert_eq!(seat_joiner(&mut client.session, "Linus"), Some(Slot(1)));
+    assert_eq!(seat_joiner(&mut client.session, "NAME"), Some(Slot(1)));
     let (lobby, ..) = lobby_shown(&client);
-    assert_eq!(lobby.seats[1].name, "Linus");
+    assert_eq!(lobby.seats[1].name, "NAME");
     assert_eq!(lobby.seats[1].colour, 2);
 }
 
@@ -2347,8 +2410,8 @@ fn replay_digests(corrupt_tick: Option<u32>) -> (StateDigest, StateDigest) {
     (first, second)
 }
 
-/// Section 13.7: "Every battle on a client started with `--debug-corrupt`
-/// goes through it: the match, a replay". With TICK 0 the one unit's HP is 1
+/// Section 13.7: "adds 1 raw unit to the HP of the lowest-ID living unit in
+/// every battle on this client, replays ... included". With TICK 0 the one unit's HP is 1
 /// raw unit higher when the replay's tick-0 digest is taken, as it was in
 /// the first attempt, so both digests differ from a clean client's.
 #[test]
@@ -2359,4 +2422,45 @@ fn section_13_7_a_replay_goes_through_the_fault_hook_too() {
     assert_ne!(faulty_replay, clean_replay);
     // A tick the short battle never reaches changes nothing.
     assert_eq!(replay_digests(Some(2_000)), (clean_first, clean_replay));
+}
+
+/// Section 13.7, the debug overlay's match line: "verified while every
+/// finished round was; otherwise not verified if the last attempt of some
+/// round was not verified". While a round that was not verified is being
+/// replayed, its last finished attempt is the one that was not verified;
+/// once the replay is verified, the match is.
+#[test]
+fn section_13_7_the_match_status_follows_the_last_attempt_of_each_round() {
+    let mut client = Client::in_build_1();
+    client.in_match(|view| assert_eq!((view.last_round, view.match_check), (None, None)));
+    client.play_an_empty_round_to_its_result();
+    client.in_match(|view| {
+        assert_eq!(view.last_round, None, "the status is not final yet");
+        assert_eq!(view.match_check, None);
+    });
+    settle_round(&mut client.session, AttemptStatus::NotVerified);
+    client.step(RESULT_MS);
+    client.hear_phase(1, 1, PhaseKind::Replay);
+    client.step(0);
+    assert_eq!(client.phase(), PhaseName::Battle);
+    client.in_match(|view| {
+        let round = view.last_round.expect("attempt 0 has finished");
+        assert_eq!((round.round, round.attempt), (1, 0));
+        assert_eq!(round.status, AttemptStatus::NotVerified);
+        let whole = view.match_check.expect("attempt 0 has finished");
+        assert_eq!(whole.status, AttemptStatus::NotVerified);
+        assert_eq!(whole.digest, round.digest);
+    });
+
+    client.step(34);
+    assert_eq!(client.phase(), PhaseName::Result);
+    settle_round(&mut client.session, AttemptStatus::Verified);
+    client.in_match(|view| {
+        let round = view.last_round.expect("attempt 1 has finished");
+        assert_eq!((round.round, round.attempt), (1, 1));
+        assert_eq!(round.status, AttemptStatus::Verified);
+        let whole = view.match_check.expect("attempt 1 has finished");
+        assert_eq!(whole.status, AttemptStatus::Verified);
+        assert_eq!(whole.digest, round.digest);
+    });
 }
