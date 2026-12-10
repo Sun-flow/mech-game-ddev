@@ -1,8 +1,139 @@
 //! `mech-harness`: the headless command-line harness (SPECS.md section 13.5).
 //!
-//! This program is an empty shell: package 1 of the build plan (SPECS.md
-//! section 15.6) created it with its dependency list, and packages 19 and 24 fill it.
+//! The first word of the command line names a command; each command has
+//! one function here that reads the rest of the line and returns the exit
+//! status: 0 on success, 1 when a check fails or a file cannot be read, and
+//! 2, after the usage text, for arguments it does not understand (section
+//! 13.1). Package 19 wrote `scenario`; package 24 adds `run`, `verify`,
+//! `compare` and `play` beside it.
 
 #![forbid(unsafe_code)]
 
-fn main() {}
+use std::io::{self, Write};
+use std::process::ExitCode;
+
+use protocol::hash::{state_digest, to_hex};
+use sim::BattleState;
+use sim::rules::{RoundOutcome, round_result};
+use sim::scenario::{self, Scenario};
+use sim::state::{BattleStatus, TickFrame, step, write_state_bytes};
+
+/// The usage text, printed with status 2 for arguments that are not
+/// understood. Console output of the tools is outside the interface's text
+/// table (section 13.5).
+const USAGE: &str = "\
+usage:
+  mech-harness scenario NAME     run a golden scenario and print its digests
+  mech-harness scenario --list   print the names of the golden scenarios
+";
+
+/// Section 13.8: the benchmark scenarios of section 9.3 run 900 ticks, but
+/// their golden digests cover only the first 300 ticks of each.
+const BENCHMARK_GOLDEN_TICKS: u32 = 300;
+
+/// The scenarios whose golden run is cut at [`BENCHMARK_GOLDEN_TICKS`].
+const BENCHMARK_SCENARIOS: [&str; 2] = ["duel-2000", "ffa-5000"];
+
+/// R6.28: a digest is taken after every tick whose new tick count is a
+/// multiple of this.
+const DIGEST_EVERY: u32 = 30;
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let status = match args.split_first() {
+        Some((command, rest)) if command == "scenario" => scenario_command(rest),
+        _ => usage(),
+    };
+    ExitCode::from(status)
+}
+
+/// Prints the usage text to the error stream and gives status 2.
+fn usage() -> u8 {
+    eprint!("{USAGE}");
+    2
+}
+
+/// `mech-harness scenario NAME` and `mech-harness scenario --list`.
+fn scenario_command(args: &[String]) -> u8 {
+    let lines = match args {
+        [flag] if flag == "--list" => scenario::names().join("\n") + "\n",
+        [name] => match scenario::build(name) {
+            Some(scenario) => golden_lines(scenario),
+            None => return usage(),
+        },
+        _ => return usage(),
+    };
+    print_all(&lines)
+}
+
+/// Writes `text` to standard output: status 0, or 1 if it cannot be written.
+fn print_all(text: &str) -> u8 {
+    let mut out = io::stdout().lock();
+    match out.write_all(text.as_bytes()).and_then(|()| out.flush()) {
+        Ok(()) => 0,
+        Err(_) => 1,
+    }
+}
+
+/// How many ticks the golden run of `scenario` lasts at most.
+fn golden_ticks(scenario: &Scenario) -> u32 {
+    if BENCHMARK_SCENARIOS.contains(&scenario.name) {
+        scenario.ticks.min(BENCHMARK_GOLDEN_TICKS)
+    } else {
+        scenario.ticks
+    }
+}
+
+/// Runs `scenario` and returns the lines `mech-harness scenario` prints:
+///
+/// - `digest NAME TICK HEX` for the state at tick 0, after every tick whose
+///   new count is a multiple of 30, and for the final state, once for a tick
+///   that is both (the ticks of R6.28);
+/// - a last line `result NAME TICK OUTCOME WINNER_TEAM`: TICK is the final
+///   tick; OUTCOME is `win`, `draw` or `timeout` (R8.16, the words of the
+///   event log) when the battle is over, or `stopped` when the run reached
+///   its tick limit first; WINNER_TEAM is the winning team's number, or `-`.
+fn golden_lines(scenario: Scenario) -> String {
+    let limit = golden_ticks(&scenario);
+    let name = scenario.name;
+    let mut state = scenario.state;
+    let mut frame = TickFrame::default();
+    let mut bytes = Vec::new();
+    let mut lines = digest_line(name, &state, &mut bytes);
+    let mut over = false;
+    while state.tick < limit && !over {
+        over = step(&mut state, &mut frame) == BattleStatus::Over;
+        let last = over || state.tick >= limit;
+        if last || state.tick.is_multiple_of(DIGEST_EVERY) {
+            lines.push_str(&digest_line(name, &state, &mut bytes));
+        }
+    }
+    let (outcome, winner) = if over {
+        let result = round_result(&state);
+        let outcome = match result.outcome {
+            RoundOutcome::Win => "win",
+            RoundOutcome::Draw => "draw",
+            RoundOutcome::Timeout => "timeout",
+        };
+        let winner = result
+            .winner_team
+            .map_or_else(|| "-".to_string(), |team| team.0.to_string());
+        (outcome, winner)
+    } else {
+        ("stopped", "-".to_string())
+    };
+    lines.push_str(&format!(
+        "result {name} {} {outcome} {winner}\n",
+        state.tick
+    ));
+    lines
+}
+
+/// The line `digest NAME TICK HEX` for `state`, its digest taken as R6.27
+/// says. `bytes` is reused for the canonical bytes.
+fn digest_line(name: &str, state: &BattleState, bytes: &mut Vec<u8>) -> String {
+    bytes.clear();
+    write_state_bytes(state, bytes);
+    let digest = state_digest(bytes);
+    format!("digest {name} {} {}\n", state.tick, to_hex(&digest.0))
+}
