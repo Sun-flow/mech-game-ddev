@@ -167,3 +167,23 @@ fn a_table_colour_converts_exactly() {
         Color32::from_rgb(0xFF, 0xD2, 0x3F)
     );
 }
+
+/// Section 10.1, "Disabled controls" (Q107): the theme draws a disabled
+/// control whole at 50% opacity, so every screen gets it from the theme;
+/// a screen that disables a control does not fade it again.
+#[test]
+fn section_10_1_a_disabled_control_is_drawn_at_half_opacity() {
+    assert_eq!(DISABLED_OPACITY, 0.5);
+    assert_eq!(style().visuals.disabled_alpha, DISABLED_OPACITY);
+    let ctx = egui::Context::default();
+    apply(&ctx);
+    let mut faded = None;
+    let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+        ui.add_enabled_ui(false, |ui| {
+            let painter = ui.painter();
+            faded = Some(painter.opacity());
+        });
+    });
+    output.textures_delta.clear();
+    assert_eq!(faded, Some(DISABLED_OPACITY));
+}

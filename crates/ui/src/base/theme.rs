@@ -114,6 +114,14 @@ pub const BUTTON_PADDING_POINTS: [f32; 2] = [12.0, 6.0];
 /// The inner margin of a panel or a dialog, in points.
 pub const PANEL_MARGIN_POINTS: f32 = 16.0;
 
+/// Section 10.1, "Disabled controls" (Q107): a disabled control is drawn
+/// whole at this opacity, with no colour of its own. The theme sets it on
+/// the library's style, so a control a screen disables (with the library's
+/// `add_enabled` or `disable`) is faded once, by the library; a screen that
+/// paints a disabled control of its own outside a disabled region fades it
+/// by this number, and never both.
+pub const DISABLED_OPACITY: f32 = 0.5;
+
 /// The height of a control (a button, a text field, a row of a list), in
 /// points. With body text it leaves room inside a bar of
 /// [`crate::base::scale::MATCH_BAR_HEIGHT_POINTS`].
@@ -210,6 +218,7 @@ fn margin(points: f32) -> Margin {
 }
 
 fn set_visuals(visuals: &mut egui::Visuals) {
+    visuals.disabled_alpha = DISABLED_OPACITY;
     let text = colour(COLOURS.text);
     let outline = Stroke::new(OUTLINE_POINTS, colour(CONTROL_OUTLINE));
     let raised = colour(COLOURS.raised);
