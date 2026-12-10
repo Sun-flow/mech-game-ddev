@@ -1,0 +1,1043 @@
+//! The twenty messages of section 7.2: their bytes, their round trip, and
+//! every failure of R7.3. Expected bytes are written out by hand from the
+//! field encodings of section 7.2.
+
+use proptest::prelude::*;
+use protocol::envelope::{
+    DecodeError, HEADER_LEN, Header, MAX_PAYLOAD_LEN, MAX_VERSION_BYTES, encode_header,
+};
+use protocol::hash::{Commitment, MatchId, Nonce, StateDigest};
+use protocol::message::{
+    AiBuilder, BattleSpeed, Chat, Commit, Continue, Digest, ForeignRefuse, Gone, GoneReason, Hello,
+    Leave, Lobby, LobbyState, MatchSettings, Message, MessageType, Phase, PhaseKind, Ping, Pong,
+    Refuse, RefuseReason, Rematch, Reveal, Seat, SeatKind, SetColour, SetReady, Speed, Start,
+    Surrender, Welcome, decode_foreign_refuse, decode_message, encode_message,
+};
+
+fn header_bytes(version: u16, message_type: u8, payload_len: usize) -> Vec<u8> {
+    encode_header(Header {
+        version,
+        message_type,
+        payload_len: u32::try_from(payload_len).unwrap(),
+    })
+    .to_vec()
+}
+
+/// A whole message of protocol version 1 with a hand-written payload.
+fn raw_message(message_type: u8, payload: &[u8]) -> Vec<u8> {
+    let mut bytes = header_bytes(1, message_type, payload.len());
+    bytes.extend_from_slice(payload);
+    bytes
+}
+
+fn two_seat_lobby() -> LobbyState {
+    LobbyState {
+        layout: 0,
+        settings: MatchSettings {
+            walls: 6,
+            draft_ban: true,
+            ai_builder: AiBuilder::CounterPicking,
+        },
+        seats: vec![
+            Seat {
+                slot: 0,
+                kind: SeatKind::Person,
+                name: "Player 1".to_string(),
+                colour: 3,
+                ready: true,
+            },
+            Seat {
+                slot: 1,
+                kind: SeatKind::Empty,
+                name: String::new(),
+                colour: 0,
+                ready: false,
+            },
+        ],
+    }
+}
+
+/// One message of each of the twenty types, in type order.
+fn one_of_each() -> Vec<Message> {
+    vec![
+        Message::Hello(Hello {
+            from: 255,
+            game_version: "0.2.0".to_string(),
+            name: "NAME".to_string(),
+        }),
+        Message::Welcome(Welcome {
+            from: 0,
+            your_slot: 1,
+            lobby: two_seat_lobby(),
+        }),
+        Message::Refuse(Refuse {
+            from: 0,
+            reason: RefuseReason::MatchFull,
+            host_version: "0.2.0".to_string(),
+        }),
+        Message::Lobby(Lobby {
+            from: 0,
+            lobby: two_seat_lobby(),
+        }),
+        Message::SetColour(SetColour { from: 1, colour: 8 }),
+        Message::SetReady(SetReady {
+            from: 1,
+            ready: true,
+        }),
+        Message::Start(Start {
+            from: 0,
+            match_id: MatchId([0xA5; 16]),
+            lobby: two_seat_lobby(),
+        }),
+        Message::Phase(Phase {
+            from: 0,
+            round: 3,
+            attempt: 1,
+            phase: PhaseKind::Replay,
+        }),
+        Message::Commit(Commit {
+            from: 1,
+            round: 0,
+            attempt: 0,
+            phase: PhaseKind::Ban,
+            commitment: Commitment([0x11; 32]),
+        }),
+        Message::Reveal(Reveal {
+            from: 1,
+            round: 2,
+            attempt: 0,
+            phase: PhaseKind::Build,
+            nonce: Nonce([0x22; 32]),
+            plan: vec![1, 2, 3, 0, 255],
+        }),
+        Message::Digest(Digest {
+            from: 0,
+            round: 2,
+            attempt: 0,
+            tick: 2_700,
+            last: true,
+            digest: StateDigest([0x33; 16]),
+        }),
+        Message::Continue(Continue {
+            from: 1,
+            round: 2,
+            attempt: 1,
+        }),
+        Message::Surrender(Surrender { from: 1 }),
+        Message::Chat(Chat {
+            from: 0,
+            text: "gg, é ✓".to_string(),
+        }),
+        Message::Rematch(Rematch {
+            from: 1,
+            wanted: false,
+        }),
+        Message::Leave(Leave { from: 1 }),
+        Message::Gone(Gone {
+            from: 0,
+            slot: 1,
+            reason: GoneReason::Overdue,
+        }),
+        Message::Ping(Ping {
+            from: 1,
+            n: u32::MAX,
+        }),
+        Message::Pong(Pong { from: 0, n: 0 }),
+        Message::Speed(Speed {
+            from: 1,
+            speed: BattleSpeed::X4,
+        }),
+    ]
+}
+
+// ---------------------------------------------------------------------------
+// Round trips and types
+
+#[test]
+fn section_13_8_every_message_round_trips() {
+    let messages = one_of_each();
+    assert_eq!(messages.len(), 20);
+    for message in messages {
+        let bytes = encode_message(&message);
+        assert_eq!(decode_message(&bytes), Ok(message.clone()), "{message:?}");
+    }
+}
+
+#[test]
+fn message_types_and_header_types_agree() {
+    for (index, message) in one_of_each().into_iter().enumerate() {
+        let number = u8::try_from(index + 1).unwrap();
+        assert_eq!(message.message_type().number(), number);
+        assert_eq!(
+            MessageType::from_number(number),
+            Some(message.message_type())
+        );
+        let bytes = encode_message(&message);
+        assert_eq!(bytes[6], number, "{message:?}");
+        assert_eq!(&bytes[0..6], &[0x4D, 0x47, 0x44, 0x31, 0x01, 0x00]);
+        assert_eq!(bytes[7], 0);
+        let payload_len = u32::from_le_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]);
+        assert_eq!(payload_len as usize, bytes.len() - HEADER_LEN);
+    }
+}
+
+#[test]
+fn message_type_numbers_outside_1_to_20_are_none() {
+    assert_eq!(MessageType::from_number(0), None);
+    assert_eq!(MessageType::from_number(21), None);
+    assert_eq!(MessageType::from_number(100), None);
+    assert_eq!(MessageType::from_number(255), None);
+    for n in 1..=20 {
+        assert_eq!(
+            MessageType::from_number(n).map(MessageType::number),
+            Some(n)
+        );
+    }
+}
+
+#[test]
+fn field_choice_numbers_convert_both_ways() {
+    assert_eq!(
+        RefuseReason::from_number(4),
+        Some(RefuseReason::LobbyClosed)
+    );
+    assert_eq!(RefuseReason::from_number(0), None);
+    assert_eq!(RefuseReason::from_number(5), None);
+    assert_eq!(SeatKind::from_number(2), Some(SeatKind::Empty));
+    assert_eq!(SeatKind::from_number(3), None);
+    assert_eq!(AiBuilder::from_number(1), Some(AiBuilder::CounterPicking));
+    assert_eq!(AiBuilder::from_number(2), None);
+    assert_eq!(PhaseKind::from_number(3), Some(PhaseKind::Replay));
+    assert_eq!(PhaseKind::from_number(0), None);
+    assert_eq!(GoneReason::from_number(4), Some(GoneReason::ProtocolError));
+    assert_eq!(GoneReason::from_number(5), None);
+    assert_eq!(BattleSpeed::from_number(2), Some(BattleSpeed::X2));
+    assert_eq!(BattleSpeed::from_number(3), None);
+    assert_eq!(BattleSpeed::X4.number(), 4);
+}
+
+#[test]
+fn r7_4_sender_is_the_from_field() {
+    let senders: Vec<u8> = one_of_each().iter().map(Message::sender).collect();
+    assert_eq!(
+        senders,
+        vec![255, 0, 0, 0, 1, 1, 0, 0, 1, 1, 0, 1, 1, 0, 1, 1, 0, 1, 0, 1]
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Exact bytes
+
+#[test]
+fn ping_bytes() {
+    // from 1; n 300 as a variable-length integer: AC 02.
+    let bytes = encode_message(&Message::Ping(Ping { from: 1, n: 300 }));
+    assert_eq!(
+        bytes,
+        vec![
+            0x4D, 0x47, 0x44, 0x31, 0x01, 0x00, 18, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0xAC, 0x02
+        ]
+    );
+}
+
+#[test]
+fn hello_bytes() {
+    let bytes = encode_message(&Message::Hello(Hello {
+        from: 255,
+        game_version: "0.2.0".to_string(),
+        name: "NAME".to_string(),
+    }));
+    let payload = [
+        0xFF, 5, b'0', b'.', b'2', b'.', b'0', 4, b'N', b'A', b'M', b'E',
+    ];
+    assert_eq!(bytes, raw_message(1, &payload));
+}
+
+#[test]
+fn lobby_bytes() {
+    let bytes = encode_message(&Message::Lobby(Lobby {
+        from: 0,
+        lobby: two_seat_lobby(),
+    }));
+    let mut payload = vec![0, 0, 6, 1, 1, 2, 0, 0, 8];
+    payload.extend_from_slice(b"Player 1");
+    payload.extend_from_slice(&[3, 1, 1, 2, 0, 0, 0]);
+    assert_eq!(bytes, raw_message(4, &payload));
+}
+
+#[test]
+fn start_bytes_put_the_match_id_before_the_lobby() {
+    let bytes = encode_message(&Message::Start(Start {
+        from: 0,
+        match_id: MatchId([0xA5; 16]),
+        lobby: two_seat_lobby(),
+    }));
+    let mut payload = vec![0];
+    payload.extend_from_slice(&[0xA5; 16]);
+    payload.extend_from_slice(&[0, 6, 1, 1, 2, 0, 0, 8]);
+    payload.extend_from_slice(b"Player 1");
+    payload.extend_from_slice(&[3, 1, 1, 2, 0, 0, 0]);
+    assert_eq!(bytes, raw_message(7, &payload));
+}
+
+#[test]
+fn commit_bytes_hold_the_commitment_without_a_length() {
+    let bytes = encode_message(&Message::Commit(Commit {
+        from: 0,
+        round: 1,
+        attempt: 0,
+        phase: PhaseKind::Build,
+        commitment: Commitment([7; 32]),
+    }));
+    let mut payload = vec![0, 1, 0, 2];
+    payload.extend_from_slice(&[7; 32]);
+    assert_eq!(bytes, raw_message(9, &payload));
+}
+
+#[test]
+fn reveal_bytes_hold_the_plan_as_a_byte_string() {
+    let bytes = encode_message(&Message::Reveal(Reveal {
+        from: 1,
+        round: 200,
+        attempt: 0,
+        phase: PhaseKind::Build,
+        nonce: Nonce([9; 32]),
+        plan: vec![0xDE, 0xAD],
+    }));
+    // round 200 as a variable-length integer: C8 01.
+    let mut payload = vec![1, 0xC8, 0x01, 0, 2];
+    payload.extend_from_slice(&[9; 32]);
+    payload.extend_from_slice(&[2, 0xDE, 0xAD]);
+    assert_eq!(bytes, raw_message(10, &payload));
+}
+
+#[test]
+fn digest_bytes() {
+    let bytes = encode_message(&Message::Digest(Digest {
+        from: 1,
+        round: 1,
+        attempt: 0,
+        tick: 2_700,
+        last: true,
+        digest: StateDigest([0xCD; 16]),
+    }));
+    // tick 2,700 = 0xA8C: 8C 15.
+    let mut payload = vec![1, 1, 0, 0x8C, 0x15, 1];
+    payload.extend_from_slice(&[0xCD; 16]);
+    assert_eq!(bytes, raw_message(11, &payload));
+}
+
+#[test]
+fn small_message_bytes() {
+    let cases: Vec<(Message, u8, Vec<u8>)> = vec![
+        (
+            Message::Refuse(Refuse {
+                from: 0,
+                reason: RefuseReason::VersionDiffers,
+                host_version: "1".to_string(),
+            }),
+            3,
+            vec![0, 1, 1, b'1'],
+        ),
+        (
+            Message::Welcome(Welcome {
+                from: 0,
+                your_slot: 1,
+                lobby: LobbyState {
+                    layout: 0,
+                    settings: MatchSettings {
+                        walls: 0,
+                        draft_ban: false,
+                        ai_builder: AiBuilder::Random,
+                    },
+                    seats: vec![],
+                },
+            }),
+            2,
+            vec![0, 1, 0, 0, 0, 0, 0],
+        ),
+        (
+            Message::SetColour(SetColour { from: 1, colour: 5 }),
+            5,
+            vec![1, 5],
+        ),
+        (
+            Message::SetReady(SetReady {
+                from: 1,
+                ready: false,
+            }),
+            6,
+            vec![1, 0],
+        ),
+        (
+            Message::Phase(Phase {
+                from: 0,
+                round: 0,
+                attempt: 0,
+                phase: PhaseKind::Ban,
+            }),
+            8,
+            vec![0, 0, 0, 1],
+        ),
+        (
+            Message::Continue(Continue {
+                from: 1,
+                round: 128,
+                attempt: 1,
+            }),
+            12,
+            vec![1, 0x80, 0x01, 1],
+        ),
+        (Message::Surrender(Surrender { from: 1 }), 13, vec![1]),
+        (
+            Message::Chat(Chat {
+                from: 0,
+                text: "é".to_string(),
+            }),
+            14,
+            vec![0, 2, 0xC3, 0xA9],
+        ),
+        (
+            Message::Rematch(Rematch {
+                from: 0,
+                wanted: true,
+            }),
+            15,
+            vec![0, 1],
+        ),
+        (Message::Leave(Leave { from: 1 }), 16, vec![1]),
+        (
+            Message::Gone(Gone {
+                from: 0,
+                slot: 1,
+                reason: GoneReason::Left,
+            }),
+            17,
+            vec![0, 1, 1],
+        ),
+        (Message::Pong(Pong { from: 0, n: 127 }), 19, vec![0, 127]),
+        (
+            Message::Speed(Speed {
+                from: 1,
+                speed: BattleSpeed::X2,
+            }),
+            20,
+            vec![1, 2],
+        ),
+    ];
+    for (message, message_type, payload) in cases {
+        assert_eq!(
+            encode_message(&message),
+            raw_message(message_type, &payload),
+            "{message:?}"
+        );
+        assert_eq!(
+            decode_message(&raw_message(message_type, &payload)),
+            Ok(message)
+        );
+    }
+}
+
+// ---------------------------------------------------------------------------
+// R7.3: bad input
+
+#[test]
+fn r7_3_fewer_bytes_than_the_header_is_truncated() {
+    for len in 0..HEADER_LEN {
+        let bytes = vec![0x4D; len];
+        assert_eq!(decode_message(&bytes), Err(DecodeError::Truncated), "{len}");
+    }
+}
+
+#[test]
+fn r7_3_fewer_bytes_than_the_header_says_is_truncated() {
+    let mut bytes = header_bytes(1, 18, 3);
+    bytes.extend_from_slice(&[1, 0xAC]);
+    assert_eq!(decode_message(&bytes), Err(DecodeError::Truncated));
+}
+
+#[test]
+fn r7_3_every_prefix_of_every_message_is_an_error() {
+    for message in one_of_each() {
+        let bytes = encode_message(&message);
+        for len in 0..bytes.len() {
+            assert!(decode_message(&bytes[..len]).is_err(), "{message:?} {len}");
+        }
+    }
+}
+
+#[test]
+fn r7_3_wrong_magic() {
+    let mut bytes = raw_message(18, &[1, 0]);
+    bytes[0] = b'X';
+    assert_eq!(decode_message(&bytes), Err(DecodeError::Magic));
+}
+
+#[test]
+fn r7_3_different_protocol_version_has_close_code_2() {
+    for version in [0_u16, 2, 0x0100, u16::MAX] {
+        let mut bytes = header_bytes(version, 18, 2);
+        bytes.extend_from_slice(&[1, 0]);
+        let error = decode_message(&bytes);
+        assert_eq!(error, Err(DecodeError::Version { found: version }));
+        assert_eq!(error.unwrap_err().close_code().number(), 2);
+    }
+}
+
+#[test]
+fn r7_3_reserved_byte_not_zero() {
+    let mut bytes = raw_message(18, &[1, 0]);
+    bytes[7] = 0x80;
+    assert_eq!(decode_message(&bytes), Err(DecodeError::Reserved));
+}
+
+#[test]
+fn r7_3_unknown_type() {
+    for message_type in [0_u8, 21, 99, 100, 255] {
+        assert_eq!(
+            decode_message(&raw_message(message_type, &[1])),
+            Err(DecodeError::UnknownType {
+                found: message_type
+            })
+        );
+    }
+}
+
+#[test]
+fn r7_3_length_over_the_limit() {
+    let mut bytes = header_bytes(1, 14, MAX_PAYLOAD_LEN + 1);
+    bytes.extend_from_slice(&[0, 0]);
+    assert_eq!(decode_message(&bytes), Err(DecodeError::TooLong));
+
+    let huge = encode_header(Header {
+        version: 1,
+        message_type: 14,
+        payload_len: u32::MAX,
+    });
+    assert_eq!(decode_message(&huge), Err(DecodeError::TooLong));
+}
+
+#[test]
+fn r7_2_payload_of_exactly_the_limit_is_read() {
+    // A Reveal whose payload is exactly 65,536 bytes.
+    // from, round, attempt, phase: 4 bytes; nonce 32; plan length 3 bytes
+    // (65,497 = 0xFFD9: D9 FF 03); then 65,497 plan bytes.
+    let plan_len = MAX_PAYLOAD_LEN - 4 - 32 - 3;
+    assert_eq!(plan_len, 65_497);
+    let mut payload = vec![0, 1, 0, 2];
+    payload.extend_from_slice(&[0; 32]);
+    payload.extend_from_slice(&[0xD9, 0xFF, 0x03]);
+    payload.extend(std::iter::repeat_n(0xAB, plan_len));
+    assert_eq!(payload.len(), MAX_PAYLOAD_LEN);
+    let decoded = decode_message(&raw_message(10, &payload)).unwrap();
+    let Message::Reveal(reveal) = decoded else {
+        panic!("not a Reveal");
+    };
+    assert_eq!(reveal.plan.len(), plan_len);
+}
+
+#[test]
+fn r7_3_more_bytes_than_the_header_says_are_left_over() {
+    let mut bytes = raw_message(18, &[1, 0]);
+    bytes.push(0);
+    assert_eq!(decode_message(&bytes), Err(DecodeError::Leftover));
+}
+
+#[test]
+fn r7_3_payload_bytes_left_over_after_decoding() {
+    // A Ping payload with one byte too many.
+    assert_eq!(
+        decode_message(&raw_message(18, &[1, 0, 0])),
+        Err(DecodeError::Leftover)
+    );
+    // Surrender and Leave have only `from`.
+    assert_eq!(
+        decode_message(&raw_message(13, &[1, 1])),
+        Err(DecodeError::Leftover)
+    );
+    assert_eq!(
+        decode_message(&raw_message(16, &[1, 0])),
+        Err(DecodeError::Leftover)
+    );
+}
+
+#[test]
+fn r7_3_payload_that_does_not_decode() {
+    let cases: Vec<(u8, Vec<u8>)> = vec![
+        // An empty payload.
+        (18, vec![]),
+        // A Ping without its n.
+        (18, vec![1]),
+        // A yes/no that is 2.
+        (6, vec![1, 2]),
+        // A variable-length integer that never ends.
+        (18, vec![1, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF]),
+        // A u32 over its width: 2^32 as five bytes.
+        (18, vec![1, 0x80, 0x80, 0x80, 0x80, 0x10]),
+        // Text that is not UTF-8.
+        (14, vec![0, 2, 0xC3, 0x28]),
+        // Text longer than the payload.
+        (14, vec![0, 50, b'a']),
+        // A plan whose length says more than there is.
+        (10, {
+            let mut payload = vec![0, 1, 0, 2];
+            payload.extend_from_slice(&[0; 32]);
+            payload.extend_from_slice(&[0xFF, 0xFF, 0xFF, 0xFF, 0x0F]);
+            payload
+        }),
+        // A seat list that says more seats than there are.
+        (4, vec![0, 0, 0, 0, 0, 200]),
+    ];
+    for (message_type, payload) in cases {
+        assert_eq!(
+            decode_message(&raw_message(message_type, &payload)),
+            Err(DecodeError::Payload),
+            "type {message_type} {payload:?}"
+        );
+    }
+}
+
+fn assert_out_of_range(message: &Message) {
+    assert_eq!(
+        decode_message(&encode_message(message)),
+        Err(DecodeError::OutOfRange),
+        "{message:?}"
+    );
+}
+
+#[test]
+fn r7_3_choice_numbers_the_field_does_not_allow() {
+    let cases: Vec<(u8, Vec<u8>)> = vec![
+        // Refuse reason 0 and 5.
+        (3, vec![0, 0, 0]),
+        (3, vec![0, 5, 0]),
+        // Phase 0 and 4.
+        (8, vec![0, 1, 0, 0]),
+        (8, vec![0, 1, 0, 4]),
+        // Gone reason 0 and 5.
+        (17, vec![0, 1, 0]),
+        (17, vec![0, 1, 5]),
+        // Speed 0, 3 and 8.
+        (20, vec![1, 0]),
+        (20, vec![1, 3]),
+        (20, vec![1, 8]),
+        // A lobby whose ai_builder is 2.
+        (4, vec![0, 0, 0, 0, 2, 0]),
+        // A lobby whose seat kind is 3.
+        (4, vec![0, 0, 0, 0, 0, 1, 0, 3, 0, 0, 0]),
+    ];
+    for (message_type, payload) in cases {
+        assert_eq!(
+            decode_message(&raw_message(message_type, &payload)),
+            Err(DecodeError::OutOfRange),
+            "type {message_type} {payload:?}"
+        );
+    }
+}
+
+#[test]
+fn r7_3_commit_and_reveal_never_carry_phase_3() {
+    assert_out_of_range(&Message::Commit(Commit {
+        from: 1,
+        round: 1,
+        attempt: 0,
+        phase: PhaseKind::Replay,
+        commitment: Commitment([0; 32]),
+    }));
+    assert_out_of_range(&Message::Reveal(Reveal {
+        from: 1,
+        round: 1,
+        attempt: 0,
+        phase: PhaseKind::Replay,
+        nonce: Nonce([0; 32]),
+        plan: vec![],
+    }));
+}
+
+#[test]
+fn r7_4_from_is_255_in_hello_and_a_slot_0_to_7_elsewhere() {
+    for from in [0_u8, 7, 8, 254] {
+        assert_out_of_range(&Message::Hello(Hello {
+            from,
+            game_version: "0.2.0".to_string(),
+            name: "NAME".to_string(),
+        }));
+    }
+    for from in [8_u8, 100, 255] {
+        assert_out_of_range(&Message::Ping(Ping { from, n: 0 }));
+        assert_out_of_range(&Message::Surrender(Surrender { from }));
+        assert_out_of_range(&Message::Lobby(Lobby {
+            from,
+            lobby: two_seat_lobby(),
+        }));
+    }
+    let seven = Message::Ping(Ping { from: 7, n: 0 });
+    assert_eq!(decode_message(&encode_message(&seven)), Ok(seven));
+}
+
+#[test]
+fn slot_fields_are_0_to_7() {
+    assert_out_of_range(&Message::Welcome(Welcome {
+        from: 0,
+        your_slot: 8,
+        lobby: two_seat_lobby(),
+    }));
+    assert_out_of_range(&Message::Gone(Gone {
+        from: 0,
+        slot: 8,
+        reason: GoneReason::Left,
+    }));
+    let gone = Message::Gone(Gone {
+        from: 0,
+        slot: 7,
+        reason: GoneReason::Left,
+    });
+    assert_eq!(decode_message(&encode_message(&gone)), Ok(gone));
+}
+
+#[test]
+fn set_colour_is_1_to_8() {
+    assert_out_of_range(&Message::SetColour(SetColour { from: 1, colour: 0 }));
+    assert_out_of_range(&Message::SetColour(SetColour { from: 1, colour: 9 }));
+    for colour in 1..=8 {
+        let message = Message::SetColour(SetColour { from: 1, colour });
+        assert_eq!(decode_message(&encode_message(&message)), Ok(message));
+    }
+}
+
+fn lobby_message(lobby: LobbyState) -> Message {
+    Message::Lobby(Lobby { from: 0, lobby })
+}
+
+#[test]
+fn lobby_walls_setting_is_0_to_6() {
+    for walls in 0..=6 {
+        let mut lobby = two_seat_lobby();
+        lobby.settings.walls = walls;
+        let message = lobby_message(lobby);
+        assert_eq!(decode_message(&encode_message(&message)), Ok(message));
+    }
+    let mut lobby = two_seat_lobby();
+    lobby.settings.walls = 7;
+    assert_out_of_range(&lobby_message(lobby));
+}
+
+#[test]
+fn lobby_layout_is_a_layout_of_section_12_5() {
+    let mut lobby = two_seat_lobby();
+    lobby.layout = 1;
+    let message = lobby_message(lobby);
+    assert_eq!(decode_message(&encode_message(&message)), Ok(message));
+    let mut lobby = two_seat_lobby();
+    lobby.layout = 2;
+    assert_out_of_range(&lobby_message(lobby));
+}
+
+#[test]
+fn lobby_seat_colour_is_1_to_8_and_0_for_an_empty_seat() {
+    let mut lobby = two_seat_lobby();
+    lobby.seats[0].colour = 0;
+    assert_out_of_range(&lobby_message(lobby));
+
+    let mut lobby = two_seat_lobby();
+    lobby.seats[0].colour = 9;
+    assert_out_of_range(&lobby_message(lobby));
+
+    let mut lobby = two_seat_lobby();
+    lobby.seats[1].colour = 2;
+    assert_out_of_range(&lobby_message(lobby));
+
+    let mut lobby = two_seat_lobby();
+    lobby.seats[1].kind = SeatKind::Ai;
+    lobby.seats[1].name = "AI".to_string();
+    lobby.seats[1].colour = 8;
+    let message = lobby_message(lobby);
+    assert_eq!(decode_message(&encode_message(&message)), Ok(message));
+}
+
+#[test]
+fn lobby_empty_seat_has_an_empty_name() {
+    let mut lobby = two_seat_lobby();
+    lobby.seats[1].name = "NAME".to_string();
+    assert_out_of_range(&lobby_message(lobby));
+}
+
+#[test]
+fn lobby_seats_are_in_slot_order_one_per_slot() {
+    let mut lobby = two_seat_lobby();
+    lobby.seats[1].slot = 0;
+    assert_out_of_range(&lobby_message(lobby));
+
+    let mut lobby = two_seat_lobby();
+    lobby.seats.swap(0, 1);
+    assert_out_of_range(&lobby_message(lobby));
+
+    let mut lobby = two_seat_lobby();
+    lobby.seats[1].slot = 2;
+    assert_out_of_range(&lobby_message(lobby));
+
+    // Nine seats cannot all have a slot 0 to 7.
+    let mut lobby = two_seat_lobby();
+    lobby.seats = (0..9)
+        .map(|slot| Seat {
+            slot,
+            kind: SeatKind::Empty,
+            name: String::new(),
+            colour: 0,
+            ready: false,
+        })
+        .collect();
+    assert_out_of_range(&lobby_message(lobby.clone()));
+    lobby.seats.truncate(8);
+    let message = lobby_message(lobby);
+    assert_eq!(decode_message(&encode_message(&message)), Ok(message));
+}
+
+#[test]
+fn the_lobby_checks_hold_in_welcome_and_start_too() {
+    let mut lobby = two_seat_lobby();
+    lobby.seats[0].colour = 9;
+    assert_out_of_range(&Message::Welcome(Welcome {
+        from: 0,
+        your_slot: 1,
+        lobby: lobby.clone(),
+    }));
+    assert_out_of_range(&Message::Start(Start {
+        from: 0,
+        match_id: MatchId([0; 16]),
+        lobby,
+    }));
+}
+
+#[test]
+fn section_7_2_versions_are_ascii_and_at_most_32_bytes() {
+    let longest = "v".repeat(MAX_VERSION_BYTES);
+    let hello = Message::Hello(Hello {
+        from: 255,
+        game_version: longest.clone(),
+        name: "NAME".to_string(),
+    });
+    assert_eq!(decode_message(&encode_message(&hello)), Ok(hello));
+    let refuse = Message::Refuse(Refuse {
+        from: 0,
+        reason: RefuseReason::VersionDiffers,
+        host_version: longest,
+    });
+    assert_eq!(decode_message(&encode_message(&refuse)), Ok(refuse));
+
+    let too_long = "v".repeat(MAX_VERSION_BYTES + 1);
+    assert_out_of_range(&Message::Hello(Hello {
+        from: 255,
+        game_version: too_long.clone(),
+        name: "NAME".to_string(),
+    }));
+    assert_out_of_range(&Message::Refuse(Refuse {
+        from: 0,
+        reason: RefuseReason::VersionDiffers,
+        host_version: too_long,
+    }));
+    assert_out_of_range(&Message::Hello(Hello {
+        from: 255,
+        game_version: "0.2.0-é".to_string(),
+        name: "NAME".to_string(),
+    }));
+}
+
+#[test]
+fn section_7_2_a_name_over_24_characters_is_cut_not_refused() {
+    let long_name: String = "é".repeat(30);
+    let decoded = decode_message(&encode_message(&Message::Hello(Hello {
+        from: 255,
+        game_version: "0.2.0".to_string(),
+        name: long_name,
+    })))
+    .unwrap();
+    let Message::Hello(hello) = decoded else {
+        panic!("not a Hello");
+    };
+    assert_eq!(hello.name, "é".repeat(24));
+
+    let exactly: String = "ab✓".repeat(8);
+    assert_eq!(exactly.chars().count(), 24);
+    let message = Message::Hello(Hello {
+        from: 255,
+        game_version: "0.2.0".to_string(),
+        name: exactly,
+    });
+    assert_eq!(decode_message(&encode_message(&message)), Ok(message));
+}
+
+#[test]
+fn section_7_2_seat_names_over_24_characters_are_cut() {
+    let mut lobby = two_seat_lobby();
+    lobby.seats[0].name = "x".repeat(40);
+    let decoded = decode_message(&encode_message(&lobby_message(lobby))).unwrap();
+    let Message::Lobby(decoded) = decoded else {
+        panic!("not a Lobby");
+    };
+    assert_eq!(decoded.lobby.seats[0].name, "x".repeat(24));
+}
+
+#[test]
+fn section_7_2_chat_over_200_characters_is_cut_not_refused() {
+    let decoded = decode_message(&encode_message(&Message::Chat(Chat {
+        from: 1,
+        text: "✓".repeat(250),
+    })))
+    .unwrap();
+    assert_eq!(
+        decoded,
+        Message::Chat(Chat {
+            from: 1,
+            text: "✓".repeat(200),
+        })
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Section 7.3: a Refuse of another protocol version
+
+fn foreign_refuse_bytes(version: u16, reason: u8, host_version: &str) -> Vec<u8> {
+    let mut payload = vec![0, reason, u8::try_from(host_version.len()).unwrap()];
+    payload.extend_from_slice(host_version.as_bytes());
+    let mut bytes = header_bytes(version, 3, payload.len());
+    bytes.extend_from_slice(&payload);
+    bytes
+}
+
+#[test]
+fn section_7_3_refuse_of_another_version_is_read() {
+    assert_eq!(
+        decode_foreign_refuse(&foreign_refuse_bytes(2, 1, "0.3.0")),
+        Some(ForeignRefuse {
+            protocol_version: 2,
+            reason: 1,
+            host_version: "0.3.0".to_string(),
+        })
+    );
+    // A reason this version does not know stays a number.
+    assert_eq!(
+        decode_foreign_refuse(&foreign_refuse_bytes(7, 9, "1.0.0")),
+        Some(ForeignRefuse {
+            protocol_version: 7,
+            reason: 9,
+            host_version: "1.0.0".to_string(),
+        })
+    );
+}
+
+#[test]
+fn section_7_3_the_same_message_is_a_version_error_to_decode_message() {
+    assert_eq!(
+        decode_message(&foreign_refuse_bytes(2, 1, "0.3.0")),
+        Err(DecodeError::Version { found: 2 })
+    );
+}
+
+#[test]
+fn section_7_3_foreign_refuse_is_none_for_anything_else() {
+    // This client's own version.
+    assert_eq!(
+        decode_foreign_refuse(&foreign_refuse_bytes(1, 1, "0.2.0")),
+        None
+    );
+    // Another type.
+    let mut ping = header_bytes(2, 18, 2);
+    ping.extend_from_slice(&[0, 0]);
+    assert_eq!(decode_foreign_refuse(&ping), None);
+    // Broken bytes.
+    let mut bad_magic = foreign_refuse_bytes(2, 1, "0.3.0");
+    bad_magic[1] = 0;
+    assert_eq!(decode_foreign_refuse(&bad_magic), None);
+    let whole = foreign_refuse_bytes(2, 1, "0.3.0");
+    for len in 0..whole.len() {
+        assert_eq!(decode_foreign_refuse(&whole[..len]), None, "{len}");
+    }
+    let mut longer = whole.clone();
+    longer.push(0);
+    assert_eq!(decode_foreign_refuse(&longer), None);
+    // A host_version over 32 bytes.
+    assert_eq!(
+        decode_foreign_refuse(&foreign_refuse_bytes(2, 1, &"9".repeat(33))),
+        None
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Random bytes (R7.3, CQ9)
+
+fn any_payload_message() -> impl Strategy<Value = Vec<u8>> {
+    (
+        prop_oneof![1_u8..=20, Just(0_u8), Just(100_u8), any::<u8>()],
+        proptest::collection::vec(any::<u8>(), 0..300),
+    )
+        .prop_map(|(message_type, payload)| raw_message(message_type, &payload))
+}
+
+proptest! {
+    #[test]
+    fn random_bytes_never_panic(bytes in proptest::collection::vec(any::<u8>(), 0..600)) {
+        let _ = decode_message(&bytes);
+        let _ = decode_foreign_refuse(&bytes);
+    }
+
+    /// Random payloads behind a valid header reach every payload decoder.
+    #[test]
+    fn random_payloads_never_panic(bytes in any_payload_message()) {
+        if let Ok(message) = decode_message(&bytes) {
+            // Whatever decodes encodes again to a message that decodes to
+            // the same value.
+            prop_assert_eq!(decode_message(&encode_message(&message)), Ok(message));
+        }
+    }
+
+    #[test]
+    fn random_foreign_payloads_never_panic(
+        version in 2_u16..,
+        payload in proptest::collection::vec(any::<u8>(), 0..80),
+    ) {
+        let mut bytes = header_bytes(version, 3, payload.len());
+        bytes.extend_from_slice(&payload);
+        let _ = decode_foreign_refuse(&bytes);
+    }
+
+    #[test]
+    fn ping_round_trips(from in 0_u8..8, n: u32) {
+        let message = Message::Ping(Ping { from, n });
+        prop_assert_eq!(decode_message(&encode_message(&message)), Ok(message));
+    }
+
+    #[test]
+    fn digest_round_trips(
+        from in 0_u8..8,
+        round: u32,
+        attempt: u8,
+        tick: u32,
+        last: bool,
+        digest: [u8; 16],
+    ) {
+        let message = Message::Digest(Digest {
+            from, round, attempt, tick, last, digest: StateDigest(digest),
+        });
+        prop_assert_eq!(decode_message(&encode_message(&message)), Ok(message));
+    }
+
+    #[test]
+    fn reveal_round_trips(
+        from in 0_u8..8,
+        round: u32,
+        nonce: [u8; 32],
+        plan in proptest::collection::vec(any::<u8>(), 0..2_000),
+    ) {
+        let message = Message::Reveal(Reveal {
+            from, round, attempt: 0, phase: PhaseKind::Build, nonce: Nonce(nonce), plan,
+        });
+        prop_assert_eq!(decode_message(&encode_message(&message)), Ok(message));
+    }
+
+    #[test]
+    fn chat_round_trips(from in 0_u8..8, text in "\\PC{0,200}") {
+        let message = Message::Chat(Chat { from, text });
+        prop_assert_eq!(decode_message(&encode_message(&message)), Ok(message));
+    }
+}
