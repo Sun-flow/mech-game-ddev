@@ -1,13 +1,11 @@
 //! The uniform grid for neighbour lookups (SPECS.md rule R8.4).
 
-#![expect(
-    unused_variables,
-    clippy::ptr_arg,
-    reason = "the bodies are placeholders until package 14 fills them; `units_within` clears and fills its vector"
-)]
-
 use super::BattleState;
-use crate::num::{Fx, Vec2};
+use crate::num::{Fx, UnitId, Vec2, within};
+
+/// The side of a grid cell (R8.4: an implementation value, 50 to start
+/// with). It never changes a result.
+const CELL_SIDE: Fx = Fx::from_int(50);
 
 /// R8.4, "uniform grid": the index every neighbour lookup uses (separation,
 /// target search, splash, auras), so that no step of the tick compares every
@@ -19,7 +17,28 @@ use crate::num::{Fx, Vec2};
 /// part of the state or its digest. Its private fields are package 14's.
 #[derive(Clone, Debug, Default)]
 pub struct UniformGrid {
-    _cells: (),
+    /// How many cells the grid is wide; 0 before the first rebuild.
+    cols: usize,
+    /// How many cells the grid is high.
+    rows: usize,
+    /// For cell number n (row x `cols` + column), `entries[starts[n] ..
+    /// starts[n + 1]]` are its units. One item longer than that needs: the
+    /// counting sort uses the extra one while it fills the cells.
+    starts: Vec<usize>,
+    /// The living units at the last rebuild, sorted by cell and, inside a
+    /// cell, by ascending ID.
+    entries: Vec<GridEntry>,
+}
+
+/// One unit as the grid saw it at the last rebuild.
+#[derive(Clone, Copy, Debug, Default)]
+struct GridEntry {
+    /// Its ID.
+    id: UnitId,
+    /// Its place in `state.units` at the rebuild.
+    index: usize,
+    /// Its position at the rebuild.
+    pos: Vec2,
 }
 
 impl UniformGrid {
@@ -27,7 +46,44 @@ impl UniformGrid {
     /// The grid then answers for those positions until the next rebuild:
     /// whoever moves or adds units and needs them found rebuilds it.
     pub fn rebuild(&mut self, state: &BattleState) {
-        todo!()
+        self.cols = cells_along(state.arena_width);
+        self.rows = cells_along(state.arena_height);
+        let cell_count = self.cols * self.rows;
+
+        // A counting sort in three passes over the units in ID order, so the
+        // units of a cell stay in ID order. Pass 1 counts the units of cell n
+        // into `starts[n + 2]`.
+        self.starts.clear();
+        self.starts.resize(cell_count + 2, 0);
+        let mut living = 0;
+        for unit in state.units.iter().filter(|unit| unit.alive) {
+            let cell = self.cell_of(unit.pos);
+            self.starts[cell + 2] += 1;
+            living += 1;
+        }
+        // Pass 2 turns the counts into running totals: `starts[n + 1]` is now
+        // where the units of cell n begin.
+        for n in 1..self.starts.len() {
+            self.starts[n] += self.starts[n - 1];
+        }
+        // Pass 3 puts each unit at the next free place of its cell, moving
+        // `starts[n + 1]` up to where cell n ends, which is where cell n + 1
+        // begins: `starts[n]` is then where cell n begins.
+        self.entries.clear();
+        self.entries.resize(living, GridEntry::default());
+        for (index, unit) in state.units.iter().enumerate() {
+            if !unit.alive {
+                continue;
+            }
+            let cell = self.cell_of(unit.pos);
+            let next_free = &mut self.starts[cell + 1];
+            self.entries[*next_free] = GridEntry {
+                id: unit.id,
+                index,
+                pos: unit.pos,
+            };
+            *next_free += 1;
+        }
     }
 
     /// Clears `out` and fills it with the position in `state.units` of every
@@ -43,6 +99,315 @@ impl UniformGrid {
         radius: Fx,
         out: &mut Vec<usize>,
     ) {
-        todo!()
+        out.clear();
+        if radius < Fx::ZERO || self.entries.is_empty() {
+            return;
+        }
+        // The cells the circle's bounding square touches. A position outside
+        // the grid counts as in the nearest cell, here as in `rebuild`, so
+        // every unit within the radius is in one of these cells.
+        let reach = i64::from(radius.raw());
+        let (x, y) = (i64::from(centre.x.raw()), i64::from(centre.y.raw()));
+        let (first_col, last_col) = (
+            cell_along(x - reach, self.cols),
+            cell_along(x + reach, self.cols),
+        );
+        let (first_row, last_row) = (
+            cell_along(y - reach, self.rows),
+            cell_along(y + reach, self.rows),
+        );
+
+        for row in first_row..=last_row {
+            let first_cell = row * self.cols + first_col;
+            let last_cell = row * self.cols + last_col;
+            // The cells of one row are neighbours in `entries` too.
+            let (Some(&from), Some(&to)) =
+                (self.starts.get(first_cell), self.starts.get(last_cell + 1))
+            else {
+                continue;
+            };
+            for entry in self.entries.get(from..to).unwrap_or_default() {
+                if !within(entry.pos, centre, radius) {
+                    continue;
+                }
+                if let Some(index) = living_index(state, entry) {
+                    out.push(index);
+                }
+            }
+        }
+        // Places in `state.units` ascend with the IDs (section 6.5).
+        out.sort_unstable();
+    }
+
+    /// The number of the cell that holds `pos`.
+    fn cell_of(&self, pos: Vec2) -> usize {
+        let col = cell_along(i64::from(pos.x.raw()), self.cols);
+        let row = cell_along(i64::from(pos.y.raw()), self.rows);
+        row * self.cols + col
+    }
+}
+
+/// Where the unit of `entry` is in `state.units` now, if it is still alive.
+/// Its place at the rebuild is tried first; when units were added since (R8.10)
+/// and the list has shifted, the unit is found by its ID.
+fn living_index(state: &BattleState, entry: &GridEntry) -> Option<usize> {
+    let index = match state.units.get(entry.index) {
+        Some(unit) if unit.id == entry.id => entry.index,
+        _ => state.unit_index(entry.id)?,
+    };
+    state
+        .units
+        .get(index)
+        .filter(|unit| unit.alive)
+        .map(|_| index)
+}
+
+/// How many cells cover a side of the arena of length `length`: at least one.
+fn cells_along(length: Fx) -> usize {
+    let side = i64::from(CELL_SIDE.raw());
+    let cells = (i64::from(length.raw()) + side - 1).div_euclid(side).max(1);
+    usize::try_from(cells).unwrap_or(1)
+}
+
+/// The column (or row) of the raw coordinate `raw` in a grid of `count`
+/// columns (or rows): the cell it falls in, or the nearest one when it lies
+/// outside the grid.
+fn cell_along(raw: i64, count: usize) -> usize {
+    let cell = raw.div_euclid(i64::from(CELL_SIDE.raw())).max(0);
+    usize::try_from(cell)
+        .unwrap_or(usize::MAX)
+        .min(count.saturating_sub(1))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::data::UnitKind;
+    use crate::num::{Rng, within};
+    use crate::state::Unit;
+    use crate::state::battle::testing::{battle, point, unit};
+
+    const SLOT_1: u32 = 0x0100_0000;
+
+    fn fx(n: i32) -> Fx {
+        Fx::from_int(n)
+    }
+
+    fn built(units: Vec<Unit>) -> (BattleState, UniformGrid) {
+        let state = battle(&[0, 1], Vec::new(), units);
+        let mut grid = UniformGrid::default();
+        grid.rebuild(&state);
+        (state, grid)
+    }
+
+    fn found(grid: &UniformGrid, state: &BattleState, centre: Vec2, radius: Fx) -> Vec<u32> {
+        // The list is cleared first, whatever it held.
+        let mut out = vec![usize::MAX; 3];
+        grid.units_within(state, centre, radius, &mut out);
+        out.iter().map(|&index| state.units[index].id.0).collect()
+    }
+
+    /// Units spread over the whole arena, the edges and corners included, by
+    /// a generator with a fixed seed.
+    fn scattered(count: u32) -> Vec<Unit> {
+        let mut rng = Rng::from_seed(42);
+        let mut coordinate = |limit: u64| {
+            let raw = rng.next_u64() % (limit * 65_536 + 1);
+            Fx::from_raw(i32::try_from(raw).unwrap())
+        };
+        (1..=count)
+            .map(|n| {
+                let pos = Vec2 {
+                    x: coordinate(1_680),
+                    y: coordinate(960),
+                };
+                let id = if n % 2 == 0 { n } else { SLOT_1 | n };
+                unit(id, (id >> 24) as u8, UnitKind::Chaff, pos)
+            })
+            .collect::<Vec<_>>()
+            .into_iter()
+            .fold(Vec::new(), |mut sorted: Vec<Unit>, u| {
+                let at = sorted.partition_point(|other| other.id < u.id);
+                sorted.insert(at, u);
+                sorted
+            })
+    }
+
+    #[test]
+    fn an_empty_grid_finds_nothing() {
+        let (state, grid) = built(Vec::new());
+        assert!(found(&grid, &state, point(100, 100), fx(5_000)).is_empty());
+        // A grid that was never rebuilt finds nothing either.
+        let (state, _) = built(vec![unit(1, 0, UnitKind::Chaff, point(100, 100))]);
+        let never_built = UniformGrid::default();
+        assert!(found(&never_built, &state, point(100, 100), fx(50)).is_empty());
+    }
+
+    #[test]
+    fn r6_12_the_distance_itself_counts() {
+        let (state, grid) = built(vec![
+            unit(1, 0, UnitKind::Chaff, point(100, 100)),
+            unit(2, 0, UnitKind::Chaff, point(130, 140)),
+            unit(3, 0, UnitKind::Chaff, point(160, 100)),
+        ]);
+        // Unit 2 is exactly 50 from (100, 100); unit 3 is 60 away.
+        assert_eq!(found(&grid, &state, point(100, 100), fx(50)), [1, 2]);
+        assert_eq!(
+            found(&grid, &state, point(100, 100), fx(50) - Fx::from_raw(1)),
+            [1]
+        );
+        assert_eq!(found(&grid, &state, point(100, 100), fx(60)), [1, 2, 3]);
+        // A radius of 0 finds what stands on the centre.
+        assert_eq!(found(&grid, &state, point(130, 140), Fx::ZERO), [2]);
+        assert!(found(&grid, &state, point(131, 140), Fx::ZERO).is_empty());
+        // A negative radius finds nothing.
+        assert!(found(&grid, &state, point(100, 100), fx(-1)).is_empty());
+    }
+
+    #[test]
+    fn r6_5_the_list_is_in_ascending_id_order_across_cells_and_teams() {
+        // Listed by ID; the positions run the other way across several cells.
+        let (state, grid) = built(vec![
+            unit(1, 0, UnitKind::Chaff, point(390, 300)),
+            unit(2, 0, UnitKind::Chaff, point(210, 300)),
+            unit(3, 0, UnitKind::Chaff, point(300, 210)),
+            unit(SLOT_1 | 1, 1, UnitKind::Chaff, point(300, 390)),
+            unit(SLOT_1 | 2, 1, UnitKind::Chaff, point(300, 300)),
+            unit(SLOT_1 | 3, 1, UnitKind::Chaff, point(300, 300)),
+        ]);
+        assert_eq!(
+            found(&grid, &state, point(300, 300), fx(90)),
+            [1, 2, 3, SLOT_1 | 1, SLOT_1 | 2, SLOT_1 | 3]
+        );
+        let mut out = Vec::new();
+        grid.units_within(&state, point(300, 300), fx(90), &mut out);
+        assert_eq!(out, [0, 1, 2, 3, 4, 5]);
+    }
+
+    #[test]
+    fn only_living_units_are_found() {
+        let mut units = vec![
+            unit(1, 0, UnitKind::Chaff, point(100, 100)),
+            unit(2, 0, UnitKind::Chaff, point(105, 100)),
+            unit(3, 0, UnitKind::Chaff, point(110, 100)),
+        ];
+        // Dead at the rebuild.
+        units[0].alive = false;
+        let (mut state, grid) = built(units);
+        assert_eq!(found(&grid, &state, point(100, 100), fx(30)), [2, 3]);
+        // Dies after the rebuild: no longer found, with no rebuild.
+        state.units[2].alive = false;
+        assert_eq!(found(&grid, &state, point(100, 100), fx(30)), [2]);
+    }
+
+    #[test]
+    fn the_grid_answers_for_the_positions_at_the_last_rebuild() {
+        let (mut state, mut grid) = built(vec![unit(1, 0, UnitKind::Chaff, point(100, 100))]);
+        state.units[0].pos = point(900, 500);
+        assert_eq!(found(&grid, &state, point(100, 100), fx(10)), [1]);
+        assert!(found(&grid, &state, point(900, 500), fx(10)).is_empty());
+        grid.rebuild(&state);
+        assert!(found(&grid, &state, point(100, 100), fx(10)).is_empty());
+        assert_eq!(found(&grid, &state, point(900, 500), fx(10)), [1]);
+    }
+
+    #[test]
+    fn a_unit_added_after_the_rebuild_is_not_found_and_shifts_nothing() {
+        let (mut state, mut grid) = built(vec![
+            unit(5, 0, UnitKind::Chaff, point(100, 100)),
+            unit(SLOT_1 | 5, 1, UnitKind::Chaff, point(110, 100)),
+        ]);
+        // A spawned unit of slot 0 sorts between the two (R6.19).
+        let spawned = unit(0x0080_0001, 0, UnitKind::Chaff, point(105, 100));
+        state.units.insert(1, spawned);
+        let mut out = Vec::new();
+        grid.units_within(&state, point(100, 100), fx(30), &mut out);
+        // The positions are those in `state.units` now.
+        assert_eq!(out, [0, 2]);
+        grid.rebuild(&state);
+        grid.units_within(&state, point(100, 100), fx(30), &mut out);
+        assert_eq!(out, [0, 1, 2]);
+    }
+
+    #[test]
+    fn a_rebuild_forgets_the_units_of_the_one_before() {
+        let (mut state, mut grid) = built(scattered(300));
+        state.units.truncate(10);
+        grid.rebuild(&state);
+        let everything = found(&grid, &state, point(840, 480), fx(3_000));
+        assert_eq!(everything.len(), 10);
+        state.units.clear();
+        grid.rebuild(&state);
+        assert!(found(&grid, &state, point(840, 480), fx(3_000)).is_empty());
+    }
+
+    #[test]
+    fn r8_4_the_grid_finds_exactly_what_comparing_every_unit_finds() {
+        let (mut state, mut grid) = built(scattered(1_500));
+        for unit in state.units.iter_mut().step_by(7) {
+            unit.alive = false;
+        }
+        grid.rebuild(&state);
+
+        let centres = [
+            point(0, 0),
+            point(1_680, 960),
+            point(840, 480),
+            point(1_679, 3),
+            point(50, 50),
+            point(100, 900),
+            point(-40, 480),
+            point(1_800, 1_000),
+            Vec2 {
+                x: Fx::from_raw(50 * 65_536 - 1),
+                y: Fx::from_raw(100 * 65_536 + 1),
+            },
+        ];
+        let radii = [
+            Fx::ZERO,
+            fx(1),
+            fx(12),
+            fx(50),
+            fx(51),
+            fx(120),
+            fx(500),
+            fx(2_500),
+        ];
+        let mut total = 0;
+        for centre in centres {
+            for radius in radii {
+                let expected: Vec<u32> = state
+                    .units
+                    .iter()
+                    .filter(|unit| unit.alive && within(unit.pos, centre, radius))
+                    .map(|unit| unit.id.0)
+                    .collect();
+                total += expected.len();
+                assert_eq!(found(&grid, &state, centre, radius), expected);
+            }
+        }
+        assert!(total > 5_000);
+        // Around every 50th unit, with the separation-sized radius.
+        for unit in state.units.iter().step_by(50) {
+            let expected: Vec<u32> = state
+                .units
+                .iter()
+                .filter(|other| other.alive && within(other.pos, unit.pos, fx(40)))
+                .map(|other| other.id.0)
+                .collect();
+            assert_eq!(found(&grid, &state, unit.pos, fx(40)), expected);
+        }
+    }
+
+    #[test]
+    fn units_outside_the_arena_are_still_found() {
+        // No rule puts a unit there; the grid must not lose one all the same.
+        let (state, grid) = built(vec![
+            unit(1, 0, UnitKind::Chaff, point(-20, -20)),
+            unit(2, 0, UnitKind::Chaff, point(1_700, 990)),
+        ]);
+        assert_eq!(found(&grid, &state, point(0, 0), fx(30)), [1]);
+        assert_eq!(found(&grid, &state, point(1_680, 960), fx(40)), [2]);
+        assert_eq!(found(&grid, &state, point(840, 480), fx(5_000)), [1, 2]);
     }
 }

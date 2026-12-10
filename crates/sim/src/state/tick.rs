@@ -4,12 +4,9 @@
 //! of those lives in the module of the package that fills it, so that no two
 //! packages edit the same function or file (section 15.6).
 
-#![expect(
-    unused_variables,
-    reason = "the bodies are placeholders until package 14 fills them"
-)]
-
 use super::{BattleEvent, BattleState, UniformGrid};
+use crate::data::rule_constants;
+use crate::field::rebuild_field;
 use crate::num::UnitId;
 use crate::{attack, movement, projectile};
 
@@ -61,7 +58,9 @@ impl TickFrame {
     /// Empties the event list, the death list and the interception marks,
     /// keeping their memory for reuse.
     pub fn reset(&mut self) {
-        todo!()
+        self.events.clear();
+        self.deaths.clear();
+        self.intercepted.clear();
     }
 }
 
@@ -104,7 +103,14 @@ pub fn step(state: &mut BattleState, frame: &mut TickFrame) -> BattleStatus {
 /// Step 1, fields: for each team, if `T % 6 == team % 6`, rebuild that team's
 /// distance field ([`crate::field::rebuild_field`], R8.2).
 pub fn fields_step(state: &mut BattleState) {
-    todo!()
+    let refresh = rule_constants().field_refresh_ticks;
+    // "For each team" is ascending team ID (R6.5), the order of the list.
+    for position in 0..state.fields.len() {
+        let team = state.fields[position].team;
+        if state.tick % refresh == u32::from(team.0) % refresh {
+            rebuild_field(state, team);
+        }
+    }
 }
 
 /// Step 9, end: `state.tick` becomes T + 1, and the battle is over if R8.15
@@ -112,5 +118,325 @@ pub fn fields_step(state: &mut BattleState) {
 /// `tick` is 2,700. This is the only place the end is tested, so every battle
 /// runs at least one tick.
 pub fn end_step(state: &mut BattleState) -> BattleStatus {
-    todo!()
+    state.tick = state.tick.saturating_add(1);
+    let out_of_time = state.tick >= rule_constants().longest_battle_ticks;
+    let fought_out = state.projectiles.is_empty() && !two_teams_alive(state);
+    if out_of_time || fought_out {
+        BattleStatus::Over
+    } else {
+        BattleStatus::Running
+    }
+}
+
+/// Whether more than one team has a living unit (R8.15).
+fn two_teams_alive(state: &BattleState) -> bool {
+    let mut living_teams = state
+        .units
+        .iter()
+        .filter(|unit| unit.alive)
+        .map(|unit| unit.team);
+    match living_teams.next() {
+        Some(first) => living_teams.any(|team| team != first),
+        None => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::data::{ProjectileKind, UnitKind};
+    use crate::field::build_fields;
+    use crate::num::{Fx, ProjectileId, TeamId, Vec2};
+    use crate::state::battle::testing::{battle, point, unit};
+    use crate::state::{Projectile, Unit};
+
+    const SLOT_1: u32 = 0x0100_0000;
+
+    fn projectile() -> Projectile {
+        Projectile {
+            id: ProjectileId(1),
+            team: TeamId(0),
+            attacker: UnitId(1),
+            kind: ProjectileKind::Bullet,
+            pos: point(500, 500),
+            step: Vec2::ZERO,
+            travel_left: Fx::from_int(100),
+            damage: Fx::from_int(10),
+            splash_radius: Fx::ZERO,
+            armour_pierce: false,
+            slows: false,
+            pierce_left: 0,
+            tested: Vec::new(),
+        }
+    }
+
+    fn two_sides() -> Vec<Unit> {
+        vec![
+            unit(1, 0, UnitKind::Striker, point(200, 480)),
+            unit(2, 0, UnitKind::Striker, point(200, 520)),
+            unit(SLOT_1 | 1, 1, UnitKind::Striker, point(1_400, 480)),
+        ]
+    }
+
+    fn one_side() -> Vec<Unit> {
+        let mut units = two_sides();
+        units.truncate(2);
+        units
+    }
+
+    fn duel(units: Vec<Unit>) -> BattleState {
+        let mut state = battle(&[0, 1], Vec::new(), units);
+        build_fields(&mut state);
+        state
+    }
+
+    #[test]
+    fn section_6_6_a_battle_with_no_units_ends_after_one_tick() {
+        let mut state = duel(Vec::new());
+        let mut frame = TickFrame::default();
+        assert_eq!(step(&mut state, &mut frame), BattleStatus::Over);
+        assert_eq!(state.tick, 1);
+        assert!(frame.events.is_empty());
+    }
+
+    #[test]
+    fn section_6_6_a_battle_with_one_side_ends_after_one_tick() {
+        let mut state = duel(vec![unit(1, 0, UnitKind::Striker, point(200, 480))]);
+        let mut frame = TickFrame::default();
+        assert_eq!(step(&mut state, &mut frame), BattleStatus::Over);
+        assert_eq!(state.tick, 1);
+    }
+
+    #[test]
+    fn step_9_the_tick_counter_goes_up_by_one() {
+        let mut state = duel(two_sides());
+        assert_eq!(end_step(&mut state), BattleStatus::Running);
+        assert_eq!(state.tick, 1);
+        assert_eq!(end_step(&mut state), BattleStatus::Running);
+        assert_eq!(state.tick, 2);
+    }
+
+    #[test]
+    fn r8_15_the_battle_is_over_when_at_most_one_team_has_a_living_unit() {
+        // Two teams alive: it goes on.
+        let mut state = duel(two_sides());
+        assert_eq!(end_step(&mut state), BattleStatus::Running);
+
+        // The only unit of team 1 is dead: over. Dead units stay in the list.
+        state.units[2].alive = false;
+        assert_eq!(end_step(&mut state), BattleStatus::Over);
+
+        // Nobody alive: over.
+        state.units[0].alive = false;
+        state.units[1].alive = false;
+        assert_eq!(end_step(&mut state), BattleStatus::Over);
+
+        // Two units of one team are one team.
+        let mut state = duel(two_sides());
+        state.units[2].alive = false;
+        assert_eq!(end_step(&mut state), BattleStatus::Over);
+        // Teams are compared, not owners: two players on one team.
+        let mut allies = duel(two_sides());
+        allies.units[2].team = TeamId(0);
+        assert_eq!(end_step(&mut allies), BattleStatus::Over);
+    }
+
+    #[test]
+    fn r8_15_a_projectile_in_flight_keeps_the_battle_going() {
+        let mut state = duel(two_sides());
+        state.units[2].alive = false;
+        state.projectiles.push(projectile());
+        assert_eq!(end_step(&mut state), BattleStatus::Running);
+        state.units[0].alive = false;
+        state.units[1].alive = false;
+        assert_eq!(end_step(&mut state), BattleStatus::Running);
+        state.projectiles.clear();
+        assert_eq!(end_step(&mut state), BattleStatus::Over);
+    }
+
+    #[test]
+    fn r8_15_the_battle_is_over_at_tick_2700_whoever_is_alive() {
+        let mut state = duel(two_sides());
+        state.projectiles.push(projectile());
+        state.tick = 2_698;
+        assert_eq!(end_step(&mut state), BattleStatus::Running);
+        assert_eq!(state.tick, 2_699);
+        assert_eq!(end_step(&mut state), BattleStatus::Over);
+        assert_eq!(state.tick, 2_700);
+    }
+
+    #[test]
+    fn r8_15_two_sides_that_never_fight_it_out_stop_at_2700_ticks() {
+        // Step 9 alone, so the test does not depend on what steps 2 to 8 do
+        // to the units.
+        let mut state = duel(two_sides());
+        let mut ticks = 0;
+        while end_step(&mut state) == BattleStatus::Running {
+            ticks += 1;
+            assert!(ticks < 5_000);
+        }
+        assert_eq!(state.tick, 2_700);
+        assert_eq!(ticks, 2_699);
+    }
+
+    /// The field of `team` as a build from the present positions gives it.
+    fn fresh_field(state: &BattleState, team: u8) -> Vec<crate::state::FieldCell> {
+        let mut copy = state.clone();
+        build_fields(&mut copy);
+        copy.fields
+            .iter()
+            .find(|field| field.team == TeamId(team))
+            .unwrap()
+            .cells
+            .clone()
+    }
+
+    #[test]
+    fn step_1_a_teams_field_is_rebuilt_when_the_tick_matches_its_team_number() {
+        let mut state = duel(two_sides());
+        let old = [state.fields[0].cells.clone(), state.fields[1].cells.clone()];
+        // Everyone moves, so both fields are out of date.
+        state.units[0].pos = point(300, 100);
+        state.units[1].pos = point(300, 800);
+        state.units[2].pos = point(1_000, 700);
+        let new = [fresh_field(&state, 0), fresh_field(&state, 1)];
+        assert_ne!(old[0], new[0]);
+        assert_ne!(old[1], new[1]);
+
+        // T % 6 == 0: team 0 only.
+        let mut at_0 = state.clone();
+        at_0.tick = 0;
+        fields_step(&mut at_0);
+        assert_eq!(at_0.fields[0].cells, new[0]);
+        assert_eq!(at_0.fields[1].cells, old[1]);
+
+        // T % 6 == 1: team 1 only.
+        for tick in [1, 7, 2_695] {
+            let mut at_1 = state.clone();
+            at_1.tick = tick;
+            fields_step(&mut at_1);
+            assert_eq!(at_1.fields[0].cells, old[0]);
+            assert_eq!(at_1.fields[1].cells, new[1]);
+        }
+
+        // Any other tick: neither.
+        for tick in [2, 3, 4, 5, 8, 11] {
+            let mut other = state.clone();
+            other.tick = tick;
+            fields_step(&mut other);
+            assert_eq!(other.fields[0].cells, old[0]);
+            assert_eq!(other.fields[1].cells, old[1]);
+        }
+        // The step changes nothing but the fields.
+        let mut at_6 = state.clone();
+        at_6.tick = 6;
+        fields_step(&mut at_6);
+        assert_eq!(at_6.fields[0].cells, new[0]);
+        at_6.fields = state.fields.clone();
+        at_6.tick = state.tick;
+        assert_eq!(at_6, state);
+    }
+
+    #[test]
+    fn step_1_teams_6_and_7_share_the_ticks_of_teams_0_and_1() {
+        let units: Vec<Unit> = (0u8..8)
+            .map(|slot| {
+                let id = u32::from(slot) << 24 | 1;
+                unit(
+                    id,
+                    slot,
+                    UnitKind::Sniper,
+                    point(100 + 200 * i32::from(slot), 480),
+                )
+            })
+            .collect();
+        let mut state = battle(&[0, 1, 2, 3, 4, 5, 6, 7], Vec::new(), units);
+        build_fields(&mut state);
+        let old: Vec<_> = state.fields.iter().map(|f| f.cells.clone()).collect();
+        for unit in &mut state.units {
+            unit.pos.y = Fx::from_int(200);
+        }
+        let new: Vec<_> = (0u8..8).map(|team| fresh_field(&state, team)).collect();
+
+        for tick in 0u32..12 {
+            let mut ticked = state.clone();
+            ticked.tick = tick;
+            fields_step(&mut ticked);
+            for team in 0u32..8 {
+                let i = team as usize;
+                let rebuilt = tick % 6 == team % 6;
+                let expected = if rebuilt { &new[i] } else { &old[i] };
+                assert_eq!(
+                    &ticked.fields[i].cells, expected,
+                    "tick {tick}, team {team}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_frame_is_reset_at_the_start_of_every_tick() {
+        let mut frame = TickFrame::default();
+        frame
+            .events
+            .push(BattleEvent::BarrierBroken { unit: UnitId(1) });
+        frame.deaths.push(Death {
+            victim: UnitId(1),
+            killer: UnitId(2),
+            by_death_throes: false,
+        });
+        frame.intercepted.push(UnitId(3));
+        frame.reset();
+        assert!(frame.events.is_empty());
+        assert!(frame.deaths.is_empty());
+        assert!(frame.intercepted.is_empty());
+
+        frame
+            .events
+            .push(BattleEvent::BarrierBroken { unit: UnitId(1) });
+        frame.deaths.push(Death {
+            victim: UnitId(1),
+            killer: UnitId(2),
+            by_death_throes: true,
+        });
+        frame.intercepted.push(UnitId(3));
+        // One side only: nothing the other steps do can add an event.
+        let mut state = duel(one_side());
+        step(&mut state, &mut frame);
+        assert!(frame.events.is_empty());
+        assert!(frame.deaths.is_empty());
+        assert!(frame.intercepted.is_empty());
+    }
+
+    #[test]
+    fn the_tick_leaves_the_grid_built_from_the_units_positions() {
+        // One side only: with no enemy, no rule moves a unit.
+        let mut state = duel(one_side());
+        let mut frame = TickFrame::default();
+        step(&mut state, &mut frame);
+        let mut out = Vec::new();
+        frame
+            .grid
+            .units_within(&state, point(200, 500), Fx::from_int(30), &mut out);
+        assert_eq!(out, [0, 1]);
+    }
+
+    #[test]
+    fn the_same_state_and_seed_give_the_same_bytes_tick_after_tick() {
+        let run = || {
+            let mut state = duel(two_sides());
+            let mut frame = TickFrame::default();
+            let mut bytes = Vec::new();
+            for _ in 0..40 {
+                step(&mut state, &mut frame);
+            }
+            crate::state::write_state_bytes(&state, &mut bytes);
+            (state, bytes)
+        };
+        let (a, a_bytes) = run();
+        let (b, b_bytes) = run();
+        assert_eq!(a, b);
+        assert_eq!(a_bytes, b_bytes);
+        assert_eq!(a.tick, 40);
+    }
 }
