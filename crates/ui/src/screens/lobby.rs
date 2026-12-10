@@ -492,7 +492,11 @@ fn paint_entry(
             painter,
             swatch,
             team,
-            &(looks.pattern)(team.pattern, weight),
+            &(looks.pattern)(
+                team.pattern,
+                weight,
+                swatch.width() / 2.0 * ui.ctx().pixels_per_point(),
+            ),
         );
     }
     if own {
