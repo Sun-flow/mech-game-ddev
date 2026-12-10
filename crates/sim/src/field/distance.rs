@@ -1,12 +1,8 @@
 //! One distance field per team (SPECS.md rule R8.2).
 
-#![expect(
-    unused_variables,
-    reason = "the bodies are placeholders until package 13 fills them"
-)]
-
-use crate::data::Wall;
-use crate::num::{Fx, Rect, TeamId, Vec2};
+use super::sight::{grown_wall, point_in_rect};
+use crate::data::{Wall, rule_constants};
+use crate::num::{Fx, Rect, TeamId, UnitId, Vec2};
 use crate::state::{BattleState, DistanceField, FieldCell};
 
 /// The `dist` of a cell no path reaches, and of every blocked cell; their
@@ -33,26 +29,117 @@ pub struct CellIndex {
     pub row: u32,
 }
 
+/// R8.2: the cost of a step to a straight neighbour.
+const STRAIGHT_COST: u16 = 10;
+
+/// R8.2: the cost of a step to a diagonal neighbour.
+const DIAGONAL_COST: u16 = 14;
+
+/// A step from a cell to one of its 8 neighbours: the change of column and
+/// of row, each -1, 0 or 1.
+#[derive(Clone, Copy)]
+struct Step {
+    col: i32,
+    row: i32,
+}
+
+impl Step {
+    fn is_diagonal(self) -> bool {
+        self.col != 0 && self.row != 0
+    }
+
+    fn cost(self) -> u16 {
+        if self.is_diagonal() {
+            DIAGONAL_COST
+        } else {
+            STRAIGHT_COST
+        }
+    }
+}
+
+/// R8.2: the 8 neighbours in the order a unit that follows the field looks at
+/// them: north (row - 1), east (column + 1), south, west, north-east,
+/// south-east, south-west, north-west.
+const NEIGHBOURS: [Step; 8] = [
+    Step { col: 0, row: -1 },
+    Step { col: 1, row: 0 },
+    Step { col: 0, row: 1 },
+    Step { col: -1, row: 0 },
+    Step { col: 1, row: -1 },
+    Step { col: 1, row: 1 },
+    Step { col: -1, row: 1 },
+    Step { col: -1, row: -1 },
+];
+
+/// The side of a cell, as a raw `Fx` in `i64`.
+fn cell_side_raw() -> i64 {
+    i64::from(rule_constants().field_cell.raw())
+}
+
 /// The grid size for an arena (R8.2).
 pub fn field_size(arena_width: Fx, arena_height: Fx) -> FieldSize {
-    todo!()
+    let cells_along = |length: Fx| {
+        let whole_cells = i64::from(length.raw()).div_euclid(cell_side_raw());
+        u32::try_from(whole_cells).unwrap_or(0)
+    };
+    FieldSize {
+        cols: cells_along(arena_width),
+        rows: cells_along(arena_height),
+    }
 }
 
 /// R8.2: the cell of the point `p`: column `min(cols - 1, floor(x / 10))`,
 /// row `min(rows - 1, floor(y / 10))`.
 pub fn cell_of(size: FieldSize, p: Vec2) -> CellIndex {
-    todo!()
+    // A coordinate below 0, which no unit has (R6.16), counts as 0, so that
+    // the result is a cell of the grid whenever the grid has one.
+    let cell_along = |coordinate: Fx, count: u32| {
+        let cell = i64::from(coordinate.raw()).div_euclid(cell_side_raw());
+        let last = i64::from(count.saturating_sub(1));
+        u32::try_from(cell.clamp(0, last)).unwrap_or(0)
+    };
+    CellIndex {
+        col: cell_along(p.x, size.cols),
+        row: cell_along(p.y, size.rows),
+    }
 }
 
 /// The centre of a cell.
 pub fn cell_centre(cell: CellIndex) -> Vec2 {
-    todo!()
+    let side = cell_side_raw();
+    let centre_along = |index: u32| Fx::saturating_from_raw(i64::from(index) * side + side / 2);
+    Vec2 {
+        x: centre_along(cell.col),
+        y: centre_along(cell.row),
+    }
 }
 
 /// R8.2: whether a cell is blocked: its centre lies inside (edges included) a
 /// wall rectangle grown by 15 on every side.
 pub fn is_blocked(walls: &[Wall], cell: CellIndex) -> bool {
-    todo!()
+    let growth = rule_constants().wall_growth_paths;
+    let centre = cell_centre(cell);
+    walls
+        .iter()
+        .any(|wall| point_in_rect(centre, &grown_wall(wall, growth)))
+}
+
+/// Along one axis, the first and the last cell a wall blocks: the cells whose
+/// centres lie from `wall centre - half extent - 15` to `wall centre + half
+/// extent + 15`, ends included. The numbers are not cut to the grid, and the
+/// last is below the first when the wall blocks no cell.
+fn blocked_cells_along(wall_centre: Fx, half_extent: Fx) -> (i64, i64) {
+    let side = cell_side_raw();
+    let half_side = side / 2;
+    let reach = i64::from(half_extent.raw()) + i64::from(rule_constants().wall_growth_paths.raw());
+    let low = i64::from(wall_centre.raw()) - reach;
+    let high = i64::from(wall_centre.raw()) + reach;
+    // Cell k has its centre at k x side + side / 2. The first blocked cell is
+    // the lowest k whose centre is at or above `low` (a division rounded up);
+    // the last is the highest k whose centre is at or below `high`.
+    let first = (low - half_side + side - 1).div_euclid(side);
+    let last = (high - half_side).div_euclid(side);
+    (first, last)
 }
 
 /// R8.2: the wall's blocked rectangle: the rectangle of the cells the wall
@@ -60,38 +147,282 @@ pub fn is_blocked(walls: &[Wall], cell: CellIndex) -> bool {
 /// each less raw 1. A point lies in it, edges included, exactly when the
 /// point's cell is blocked by that wall.
 pub fn blocked_rect(wall: &Wall) -> Rect {
-    todo!()
+    let side = cell_side_raw();
+    let (first_col, last_col) = blocked_cells_along(wall.centre.x, wall.half_width);
+    let (first_row, last_row) = blocked_cells_along(wall.centre.y, wall.half_height);
+    let near_edge = |first: i64| Fx::saturating_from_raw(first * side);
+    let far_edge = |last: i64| Fx::saturating_from_raw((last + 1) * side - 1);
+    Rect {
+        min: Vec2 {
+            x: near_edge(first_col),
+            y: near_edge(first_row),
+        },
+        max: Vec2 {
+            x: far_edge(last_col),
+            y: far_edge(last_row),
+        },
+    }
 }
 
 /// The index in `walls` of the first wall whose blocked rectangle holds the
 /// point `p`, or `None` when `p` is not in a blocked cell (R8.2, R8.4 step 4).
 pub fn blocking_wall(walls: &[Wall], p: Vec2) -> Option<usize> {
-    todo!()
+    walls
+        .iter()
+        .position(|wall| point_in_rect(p, &blocked_rect(wall)))
+}
+
+/// How many cells a grid has.
+fn cell_count(size: FieldSize) -> usize {
+    size.cols as usize * size.rows as usize
+}
+
+/// The place of a cell in a field's `cells` list (section 6.5).
+fn list_index(size: FieldSize, cell: CellIndex) -> usize {
+    cell.row as usize * size.cols as usize + cell.col as usize
+}
+
+/// The cell one step away from `cell`, or `None` when it would lie outside
+/// the grid (R8.2: such a neighbour does not exist).
+fn neighbour(size: FieldSize, cell: CellIndex, step: Step) -> Option<CellIndex> {
+    let col = cell.col.checked_add_signed(step.col)?;
+    let row = cell.row.checked_add_signed(step.row)?;
+    (col < size.cols && row < size.rows).then_some(CellIndex { col, row })
+}
+
+/// R8.2: the cell that `step` leads to from `cell`, when that cell exists and
+/// the step is allowed: it may not enter a blocked cell, and a diagonal step
+/// is allowed only if both cells it passes between (the two straight
+/// neighbours shared by the two cells) are not blocked. The rule reads the
+/// same in both directions, so the search and a unit that follows the field
+/// share it.
+fn step_target(
+    size: FieldSize,
+    cell: CellIndex,
+    step: Step,
+    blocked: impl Fn(CellIndex) -> bool,
+) -> Option<CellIndex> {
+    let target = neighbour(size, cell, step)?;
+    if blocked(target) {
+        return None;
+    }
+    if step.is_diagonal() {
+        // Both lie inside the grid, because `cell` and `target` do.
+        let beside_in_row = CellIndex {
+            col: target.col,
+            row: cell.row,
+        };
+        let beside_in_column = CellIndex {
+            col: cell.col,
+            row: target.row,
+        };
+        if blocked(beside_in_row) || blocked(beside_in_column) {
+            return None;
+        }
+    }
+    Some(target)
+}
+
+/// For every cell of the grid, in list order, whether it is blocked (R8.2).
+/// Each wall marks the cells of its blocked rectangle that lie in the grid.
+fn blocked_cells(walls: &[Wall], size: FieldSize) -> Vec<bool> {
+    let mut blocked = vec![false; cell_count(size)];
+    let in_grid = |(first, last): (i64, i64), count: u32| {
+        let first = u32::try_from(first.max(0)).unwrap_or(u32::MAX);
+        let end = u32::try_from((last + 1).clamp(0, i64::from(count))).unwrap_or(0);
+        first..end
+    };
+    for wall in walls {
+        let cols = in_grid(
+            blocked_cells_along(wall.centre.x, wall.half_width),
+            size.cols,
+        );
+        let rows = in_grid(
+            blocked_cells_along(wall.centre.y, wall.half_height),
+            size.rows,
+        );
+        for row in rows {
+            for col in cols.clone() {
+                blocked[list_index(size, CellIndex { col, row })] = true;
+            }
+        }
+    }
+    blocked
+}
+
+/// The cells waiting to be searched, cheapest first: a bucket queue. A step
+/// costs at most 14, so every waiting cell's `dist` is within 14 of the one
+/// being searched, and 15 buckets used in a ring keep them apart.
+struct BucketQueue {
+    buckets: [Vec<usize>; BucketQueue::BUCKETS],
+    /// The `dist` whose bucket is being emptied.
+    current: u16,
+    /// How many entries wait in all buckets together.
+    waiting: usize,
+}
+
+impl BucketQueue {
+    const BUCKETS: usize = DIAGONAL_COST as usize + 1;
+
+    fn new() -> BucketQueue {
+        BucketQueue {
+            buckets: std::array::from_fn(|_| Vec::new()),
+            current: 0,
+            waiting: 0,
+        }
+    }
+
+    /// Adds the cell at `index`, whose `dist` is now `dist`. `dist` is never
+    /// below the `dist` last popped, and at most 14 above it.
+    fn push(&mut self, dist: u16, index: usize) {
+        self.buckets[usize::from(dist) % BucketQueue::BUCKETS].push(index);
+        self.waiting += 1;
+    }
+
+    /// Takes out an entry with the smallest `dist`: that `dist` and the
+    /// cell's index.
+    fn pop(&mut self) -> Option<(u16, usize)> {
+        while self.waiting > 0 {
+            let bucket = &mut self.buckets[usize::from(self.current) % BucketQueue::BUCKETS];
+            if let Some(index) = bucket.pop() {
+                self.waiting -= 1;
+                return Some((self.current, index));
+            }
+            self.current += 1;
+        }
+        None
+    }
+}
+
+/// R8.2: writes the field of `team` into `cells`, from the positions in
+/// `state`: a Dijkstra search with a bucket queue, outward from the sources.
+/// Its cost is one pass over the units to mark the sources and then depends
+/// only on the grid.
+fn fill_field(state: &BattleState, team: TeamId, cells: &mut Vec<FieldCell>) {
+    let size = field_size(state.arena_width, state.arena_height);
+    let no_path = FieldCell {
+        dist: UNREACHABLE,
+        label: UnitId::NONE,
+    };
+    cells.clear();
+    cells.resize(cell_count(size), no_path);
+    if cells.is_empty() {
+        return;
+    }
+    let blocked = blocked_cells(&state.walls, size);
+    let mut queue = BucketQueue::new();
+
+    // The sources: the cells that hold a living enemy, each labelled with the
+    // lowest ID among those enemies.
+    for unit in &state.units {
+        if !unit.alive || unit.team == team {
+            continue;
+        }
+        let index = list_index(size, cell_of(size, unit.pos));
+        // No living unit is in a blocked cell (R8.2); if one ever were, the
+        // cell stays blocked, as the rule says of every blocked cell.
+        if blocked[index] {
+            continue;
+        }
+        let cell = &mut cells[index];
+        if cell.dist == 0 {
+            cell.label = cell.label.min(unit.id);
+        } else {
+            *cell = FieldCell {
+                dist: 0,
+                label: unit.id,
+            };
+            queue.push(0, index);
+        }
+    }
+
+    // Cells leave the queue in ascending `dist`. Every cheapest path into a
+    // cell comes from a cell with a smaller `dist`, which has left the queue
+    // before, so when a cell leaves the queue with its final `dist` its label
+    // is final too: the lowest among the sources that give that cost.
+    let cols = size.cols as usize;
+    let is_blocked_cell = |c: CellIndex| blocked[list_index(size, c)];
+    while let Some((dist, index)) = queue.pop() {
+        let FieldCell { dist: best, label } = cells[index];
+        if best != dist {
+            // A cheaper path was found after this entry was queued.
+            continue;
+        }
+        let cell = CellIndex {
+            col: (index % cols) as u32,
+            row: (index / cols) as u32,
+        };
+        for step in NEIGHBOURS {
+            let Some(target) = step_target(size, cell, step, is_blocked_cell) else {
+                continue;
+            };
+            let Some(new_dist) = dist.checked_add(step.cost()) else {
+                continue;
+            };
+            if new_dist == UNREACHABLE {
+                // 65,535 means "no path"; no arena of section 12.5 comes
+                // near it.
+                continue;
+            }
+            let target_index = list_index(size, target);
+            let reached = &mut cells[target_index];
+            if new_dist < reached.dist {
+                *reached = FieldCell {
+                    dist: new_dist,
+                    label,
+                };
+                queue.push(new_dist, target_index);
+            } else if new_dist == reached.dist && label < reached.label {
+                reached.label = label;
+            }
+        }
+    }
 }
 
 /// R8.14: builds the field of every team that has a player in the battle,
 /// from the positions in `state`, and stores them in `state.fields` in
 /// ascending team order.
 pub fn build_fields(state: &mut BattleState) {
-    todo!()
+    let mut teams: Vec<TeamId> = state.players.iter().map(|player| player.team).collect();
+    teams.sort_unstable();
+    teams.dedup();
+    let fields = teams
+        .into_iter()
+        .map(|team| {
+            let mut cells = Vec::new();
+            fill_field(state, team, &mut cells);
+            DistanceField { team, cells }
+        })
+        .collect();
+    state.fields = fields;
 }
 
 /// R8.2: rebuilds the field of `team` in place from the positions in `state`.
 /// Any algorithm that produces exactly the values of R8.2 is acceptable; the
 /// cost must not depend on the number of units beyond marking the sources.
 pub fn rebuild_field(state: &mut BattleState, team: TeamId) {
-    todo!()
+    // A team that has no field is left without one.
+    let Some(position) = state.fields.iter().position(|field| field.team == team) else {
+        return;
+    };
+    // The list is taken out while the search reads the state, and put back,
+    // so its memory is reused.
+    let mut cells = std::mem::take(&mut state.fields[position].cells);
+    fill_field(state, team, &mut cells);
+    state.fields[position].cells = cells;
 }
 
 /// The field of `team`, or `None` when no player of the battle is on it.
 pub fn field_of(state: &BattleState, team: TeamId) -> Option<&DistanceField> {
-    todo!()
+    state.fields.iter().find(|field| field.team == team)
 }
 
 /// The cell of the point `p` in the field of `team` (its `dist` and `label`),
 /// or `None` when that team has no field. R8.3 step 4 reads the label.
 pub fn field_cell(state: &BattleState, team: TeamId, p: Vec2) -> Option<FieldCell> {
-    todo!()
+    let field = field_of(state, team)?;
+    let size = field_size(state.arena_width, state.arena_height);
+    field.cells.get(list_index(size, cell_of(size, p))).copied()
 }
 
 /// R8.2, "following the field": where a unit of `team` standing at `p` walks.
@@ -99,5 +430,1349 @@ pub fn field_cell(state: &BattleState, team: TeamId, p: Vec2) -> Option<FieldCel
 /// when the unit does not move (its cell's `dist` is 0 or 65,535, or no
 /// neighbour qualifies). The caller makes the step (R6.14).
 pub fn follow_field(state: &BattleState, team: TeamId, p: Vec2) -> Option<Vec2> {
-    todo!()
+    let field = field_of(state, team)?;
+    let size = field_size(state.arena_width, state.arena_height);
+    let dist_of = |cell: CellIndex| field.cells.get(list_index(size, cell)).map(|c| c.dist);
+    let here = cell_of(size, p);
+    let dist_here = dist_of(here)?;
+    if dist_here == 0 || dist_here == UNREACHABLE {
+        return None;
+    }
+    // The first neighbour, in the order of the rule, with the smallest
+    // `dist`, provided that it is smaller than this cell's.
+    let mut smallest = dist_here;
+    let mut chosen = None;
+    let is_blocked_cell = |cell: CellIndex| is_blocked(&state.walls, cell);
+    for step in NEIGHBOURS {
+        let Some(target) = step_target(size, here, step, is_blocked_cell) else {
+            continue;
+        };
+        let Some(dist) = dist_of(target) else {
+            continue;
+        };
+        if dist < smallest {
+            smallest = dist;
+            chosen = Some(target);
+        }
+    }
+    chosen.map(cell_centre)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        CellIndex, FieldSize, UNREACHABLE, blocked_rect, blocking_wall, build_fields, cell_centre,
+        cell_of, field_cell, field_of, field_size, follow_field, is_blocked, rebuild_field,
+    };
+    use crate::data::{UnitKind, Wall, WallLayoutId, rule_constants, wall_layout};
+    use crate::num::{Fx, PackId, Rect, Rng, Slot, TeamId, UnitId, Vec2};
+    use crate::state::{
+        BattlePlayer, BattleState, DistanceField, EffectiveStats, FieldCell, TechMask, Unit,
+    };
+
+    /// The smallest step an `Fx` can make: raw 1.
+    const RAW_ONE: Fx = Fx::from_raw(1);
+
+    /// The duel grid of R8.2.
+    const DUEL: FieldSize = FieldSize {
+        cols: 168,
+        rows: 96,
+    };
+
+    fn point(x: i32, y: i32) -> Vec2 {
+        Vec2 {
+            x: Fx::from_int(x),
+            y: Fx::from_int(y),
+        }
+    }
+
+    fn cell(col: u32, row: u32) -> CellIndex {
+        CellIndex { col, row }
+    }
+
+    fn wall(centre_x: i32, centre_y: i32, half_width: i32, half_height: i32) -> Wall {
+        Wall {
+            centre: point(centre_x, centre_y),
+            half_width: Fx::from_int(half_width),
+            half_height: Fx::from_int(half_height),
+        }
+    }
+
+    fn layout_walls(number: u8) -> Vec<Wall> {
+        wall_layout(WallLayoutId(number))
+            .expect("wall layouts 1 to 5 exist")
+            .walls
+            .to_vec()
+    }
+
+    fn player(slot: u8, team: u8) -> BattlePlayer {
+        let no_stats = EffectiveStats {
+            max_hp: Fx::ZERO,
+            damage: Fx::ZERO,
+            attack_range: Fx::ZERO,
+            min_range: Fx::ZERO,
+            attacks_per_second: Fx::ZERO,
+            projectile_speed_per_tick: Fx::ZERO,
+            move_speed_per_tick: Fx::ZERO,
+            radius: Fx::ZERO,
+            armour: Fx::ZERO,
+            splash_radius: Fx::ZERO,
+            barrier_radius: Fx::ZERO,
+            barrier_hp: Fx::ZERO,
+        };
+        BattlePlayer {
+            slot: Slot(slot),
+            team: TeamId(team),
+            stats: [no_stats; UnitKind::COUNT],
+            techs: [TechMask(0); UnitKind::COUNT],
+        }
+    }
+
+    /// A living unit; the field reads only its ID, team, `alive` and position.
+    fn unit(id: u32, team: u8, pos: Vec2) -> Unit {
+        Unit {
+            id: UnitId(id),
+            owner: Slot(team),
+            team: TeamId(team),
+            kind: UnitKind::Striker,
+            pack_id: PackId(1),
+            alive: true,
+            pos,
+            start_pos: pos,
+            hp: Fx::ONE,
+            barrier_hp: Fx::ZERO,
+            target: UnitId::NONE,
+            cooldown: Fx::ZERO,
+            slow_ticks: 0,
+            still_ticks: 0,
+            anchor: pos,
+            expendable_stacks: 0,
+            expendable_ticks: 0,
+            charge_used: false,
+            damage_dealt: 0,
+            damage_soaked: 0,
+            kills: 0,
+        }
+    }
+
+    /// A battle with one player per entry of `teams` (slot = position in the
+    /// list) and no fields yet. `units` must be in ascending ID order.
+    fn battle(
+        width: i32,
+        height: i32,
+        walls: Vec<Wall>,
+        teams: &[u8],
+        units: Vec<Unit>,
+    ) -> BattleState {
+        assert!(units.is_sorted_by_key(|unit| unit.id));
+        let players = teams
+            .iter()
+            .zip(0u8..)
+            .map(|(&team, slot)| player(slot, team))
+            .collect();
+        BattleState {
+            tick: 0,
+            rng: Rng { s: [1, 2, 3, 4] },
+            next_projectile_id: 1,
+            spawn_count: [0; Slot::COUNT],
+            arena_width: Fx::from_int(width),
+            arena_height: Fx::from_int(height),
+            walls,
+            players,
+            units,
+            projectiles: Vec::new(),
+            fields: Vec::new(),
+        }
+    }
+
+    /// A duel-sized battle of teams 0 and 1 with its fields built.
+    fn duel(walls: Vec<Wall>, units: Vec<Unit>) -> BattleState {
+        let mut state = battle(1_680, 960, walls, &[0, 1], units);
+        build_fields(&mut state);
+        state
+    }
+
+    /// The cell (`col`, `row`) of the field of `team`.
+    fn at(state: &BattleState, team: u8, col: u32, row: u32) -> FieldCell {
+        let size = field_size(state.arena_width, state.arena_height);
+        let field = field_of(state, TeamId(team)).expect("the team has a field");
+        assert_eq!(field.cells.len(), (size.cols * size.rows) as usize);
+        field.cells[(row * size.cols + col) as usize]
+    }
+
+    fn dist(state: &BattleState, team: u8, col: u32, row: u32) -> u16 {
+        at(state, team, col, row).dist
+    }
+
+    const NO_PATH: FieldCell = FieldCell {
+        dist: UNREACHABLE,
+        label: UnitId::NONE,
+    };
+
+    /// R8.2 written out the slow way, as the check for the search: every
+    /// cell's (`dist`, `label`) pair is lowered until nothing changes. A pair
+    /// is lower when its `dist` is smaller, or the `dist` is equal and the
+    /// label is lower.
+    fn reference_field(state: &BattleState, team: u8) -> Vec<FieldCell> {
+        let size = field_size(state.arena_width, state.arena_height);
+        let cols = i64::from(size.cols);
+        let rows = i64::from(size.rows);
+        let index = |col: i64, row: i64| usize::try_from(row * cols + col).unwrap();
+        let mut cells = vec![NO_PATH; index(0, rows)];
+        let mut blocked_cells = vec![false; cells.len()];
+        for row in 0..size.rows {
+            for col in 0..size.cols {
+                let i = index(i64::from(col), i64::from(row));
+                blocked_cells[i] = is_blocked(&state.walls, cell(col, row));
+            }
+        }
+        let blocked = |col: i64, row: i64| blocked_cells[index(col, row)];
+        let mut is_source = vec![false; cells.len()];
+        for unit in &state.units {
+            if !unit.alive || unit.team == TeamId(team) {
+                continue;
+            }
+            let c = cell_of(size, unit.pos);
+            let i = index(i64::from(c.col), i64::from(c.row));
+            if blocked_cells[i] {
+                // Every blocked cell has `dist` 65,535 and `label` 0.
+                continue;
+            }
+            if !is_source[i] || unit.id < cells[i].label {
+                cells[i] = FieldCell {
+                    dist: 0,
+                    label: unit.id,
+                };
+            }
+            is_source[i] = true;
+        }
+        let steps: [(i64, i64, u16); 8] = [
+            (0, -1, 10),
+            (1, 0, 10),
+            (0, 1, 10),
+            (-1, 0, 10),
+            (1, -1, 14),
+            (1, 1, 14),
+            (-1, 1, 14),
+            (-1, -1, 14),
+        ];
+        let mut changed = true;
+        while changed {
+            changed = false;
+            for row in 0..rows {
+                for col in 0..cols {
+                    if blocked(col, row) || is_source[index(col, row)] {
+                        continue;
+                    }
+                    for (dc, dr, cost) in steps {
+                        let (c, r) = (col + dc, row + dr);
+                        if c < 0 || c >= cols || r < 0 || r >= rows || blocked(c, r) {
+                            continue;
+                        }
+                        if dc != 0 && dr != 0 && (blocked(c, row) || blocked(col, r)) {
+                            continue;
+                        }
+                        let from = cells[index(c, r)];
+                        if from.dist == UNREACHABLE {
+                            continue;
+                        }
+                        let candidate = (from.dist + cost, from.label);
+                        let here = &mut cells[index(col, row)];
+                        if candidate < (here.dist, here.label) {
+                            here.dist = candidate.0;
+                            here.label = candidate.1;
+                            changed = true;
+                        }
+                    }
+                }
+            }
+        }
+        cells
+    }
+
+    fn assert_matches_reference(state: &BattleState, team: u8) {
+        let field = field_of(state, TeamId(team)).expect("the team has a field");
+        let expected = reference_field(state, team);
+        assert_eq!(field.cells.len(), expected.len());
+        let size = field_size(state.arena_width, state.arena_height);
+        for (i, (got, want)) in field.cells.iter().zip(&expected).enumerate() {
+            let (col, row) = (i as u32 % size.cols, i as u32 / size.cols);
+            assert_eq!(got, want, "team {team}, column {col}, row {row}");
+        }
+    }
+
+    // ----- The grid ------------------------------------------------------
+
+    #[test]
+    fn r8_2_the_duel_grid_is_168_by_96() {
+        assert_eq!(field_size(Fx::from_int(1_680), Fx::from_int(960)), DUEL);
+        assert_eq!(
+            field_size(Fx::from_int(60), Fx::from_int(100)),
+            FieldSize { cols: 6, rows: 10 }
+        );
+    }
+
+    #[test]
+    fn r8_2_the_cell_of_a_point_is_its_coordinates_divided_by_10_rounded_down() {
+        assert_eq!(cell_of(DUEL, point(0, 0)), cell(0, 0));
+        assert_eq!(cell_of(DUEL, point(9, 9)), cell(0, 0));
+        assert_eq!(cell_of(DUEL, point(10, 0)), cell(1, 0));
+        assert_eq!(cell_of(DUEL, point(0, 10)), cell(0, 1));
+        assert_eq!(cell_of(DUEL, point(845, 485)), cell(84, 48));
+        assert_eq!(cell_of(DUEL, point(1_679, 959)), cell(167, 95));
+        // Raw 1 below 10 is still cell 0; 10 itself is cell 1.
+        let below_ten = Fx::from_int(10) - RAW_ONE;
+        let p = Vec2 {
+            x: below_ten,
+            y: below_ten,
+        };
+        assert_eq!(cell_of(DUEL, p), cell(0, 0));
+    }
+
+    #[test]
+    fn r8_2_a_point_on_the_far_edge_is_in_the_last_column_and_row() {
+        // floor(1,680 / 10) is 168, and the last column is 167.
+        assert_eq!(cell_of(DUEL, point(1_680, 960)), cell(167, 95));
+        assert_eq!(cell_of(DUEL, point(1_680, 0)), cell(167, 0));
+        assert_eq!(cell_of(DUEL, point(0, 960)), cell(0, 95));
+    }
+
+    #[test]
+    fn the_centre_of_a_cell_is_5_in_from_its_left_and_top_edges() {
+        assert_eq!(cell_centre(cell(0, 0)), point(5, 5));
+        assert_eq!(cell_centre(cell(78, 38)), point(785, 385));
+        assert_eq!(cell_centre(cell(167, 95)), point(1_675, 955));
+        // Every centre is in its own cell.
+        for c in [cell(0, 0), cell(3, 7), cell(167, 95)] {
+            assert_eq!(cell_of(DUEL, cell_centre(c)), c);
+        }
+    }
+
+    // ----- Blocked cells -------------------------------------------------
+
+    #[test]
+    fn r8_2_a_cell_is_blocked_when_its_centre_is_in_a_wall_grown_by_15() {
+        // Centre block (840, 480, 40, 80) grown by 15: x 785 to 895, y 385 to
+        // 575. Cell centres are at 5, 15, 25 and so on, so columns 78 (centre
+        // 785, on the edge) to 89 (centre 895) and rows 38 (385) to 57 (575).
+        let walls = [wall(840, 480, 40, 80)];
+        assert!(is_blocked(&walls, cell(78, 38)));
+        assert!(is_blocked(&walls, cell(89, 57)));
+        assert!(is_blocked(&walls, cell(78, 57)));
+        assert!(is_blocked(&walls, cell(89, 38)));
+        assert!(is_blocked(&walls, cell(84, 48)));
+        assert!(!is_blocked(&walls, cell(77, 38)));
+        assert!(!is_blocked(&walls, cell(78, 37)));
+        assert!(!is_blocked(&walls, cell(90, 57)));
+        assert!(!is_blocked(&walls, cell(89, 58)));
+        assert!(!is_blocked(&walls, cell(0, 0)));
+        assert!(!is_blocked(&[], cell(84, 48)));
+    }
+
+    #[test]
+    fn r8_2_a_centre_must_be_inside_the_grown_wall_not_just_its_cell() {
+        // Two pillars: (840, 288, 30, 60) grown by 15 is x 795 to 885, y 213
+        // to 363. Row 21 (centre 215) is the first blocked row; row 36
+        // (centre 365) is not blocked although the cell reaches up to 360.
+        let walls = layout_walls(2);
+        assert!(is_blocked(&walls, cell(79, 21)));
+        assert!(!is_blocked(&walls, cell(79, 20)));
+        assert!(is_blocked(&walls, cell(88, 35)));
+        assert!(!is_blocked(&walls, cell(88, 36)));
+        // The second pillar, (840, 672, 30, 60): y 597 to 747.
+        assert!(is_blocked(&walls, cell(84, 60)));
+        assert!(!is_blocked(&walls, cell(84, 59)));
+    }
+
+    fn rect_of_cells(first_col: i32, first_row: i32, last_col: i32, last_row: i32) -> Rect {
+        Rect {
+            min: point(first_col * 10, first_row * 10),
+            max: Vec2 {
+                x: Fx::from_int((last_col + 1) * 10) - RAW_ONE,
+                y: Fx::from_int((last_row + 1) * 10) - RAW_ONE,
+            },
+        }
+    }
+
+    #[test]
+    fn r8_2_the_blocked_rectangle_runs_from_the_first_blocked_cells_edge_to_raw_1_short_of_the_last()
+     {
+        // Centre block: columns 78 to 89, rows 38 to 57, so (780, 380) to
+        // (900 less raw 1, 580 less raw 1).
+        let rect = blocked_rect(&wall(840, 480, 40, 80));
+        assert_eq!(rect, rect_of_cells(78, 38, 89, 57));
+        assert_eq!(rect.min, point(780, 380));
+        assert_eq!(rect.max.x.raw(), 900 * 65_536 - 1);
+        assert_eq!(rect.max.y.raw(), 580 * 65_536 - 1);
+    }
+
+    #[test]
+    fn r8_2_the_blocked_rectangles_of_the_wall_layouts() {
+        // Worked by hand from section 12.5: grow by 15, then take the cells
+        // whose centres (5, 15, 25, ...) are inside.
+        // Two pillars: x 795 to 885 gives columns 79 to 88; y 213 to 363
+        // gives rows 21 (215) to 35 (355); y 597 to 747 gives rows 60 to 74.
+        let two_pillars = layout_walls(2);
+        assert_eq!(blocked_rect(&two_pillars[0]), rect_of_cells(79, 21, 88, 35));
+        assert_eq!(blocked_rect(&two_pillars[1]), rect_of_cells(79, 60, 88, 74));
+        // Three blocks: x 775 to 905 gives columns 77 (775) to 90 (905); y
+        // 185 to 295 gives rows 18 to 29; 425 to 535 rows 42 to 53; 665 to
+        // 775 rows 66 to 77.
+        let three_blocks = layout_walls(3);
+        assert_eq!(
+            blocked_rect(&three_blocks[0]),
+            rect_of_cells(77, 18, 90, 29)
+        );
+        assert_eq!(
+            blocked_rect(&three_blocks[1]),
+            rect_of_cells(77, 42, 90, 53)
+        );
+        assert_eq!(
+            blocked_rect(&three_blocks[2]),
+            rect_of_cells(77, 66, 90, 77)
+        );
+        // Offset pair: (810, 384, 20, 60) is x 775 to 845, y 309 to 459:
+        // columns 77 to 84, rows 31 (315) to 45 (455). (870, 576, 20, 60) is
+        // x 835 to 905, y 501 to 651: columns 83 to 90, rows 50 to 64.
+        let offset_pair = layout_walls(4);
+        assert_eq!(blocked_rect(&offset_pair[0]), rect_of_cells(77, 31, 84, 45));
+        assert_eq!(blocked_rect(&offset_pair[1]), rect_of_cells(83, 50, 90, 64));
+        // Two bars: (840, 192, 60, 30) is x 765 to 915, y 147 to 237: columns
+        // 76 to 91, rows 15 (centre 155; 145 is outside) to 23 (235).
+        // (840, 768, 60, 30) is y 723 to 813: rows 72 (725) to 80 (805).
+        let two_bars = layout_walls(5);
+        assert_eq!(blocked_rect(&two_bars[0]), rect_of_cells(76, 15, 91, 23));
+        assert_eq!(blocked_rect(&two_bars[1]), rect_of_cells(76, 72, 91, 80));
+    }
+
+    #[test]
+    fn r8_2_a_point_is_in_a_blocked_rectangle_exactly_when_its_cell_is_blocked_by_that_wall() {
+        for number in 1..=WallLayoutId::MAX {
+            for one_wall in layout_walls(number) {
+                let rect = blocked_rect(&one_wall);
+                let alone = [one_wall];
+                // Every cell, by its centre and its four extreme points.
+                for row in 0..DUEL.rows {
+                    for col in 0..DUEL.cols {
+                        let c = cell(col, row);
+                        let blocked = is_blocked(&alone, c);
+                        let left = Fx::from_int(i32::try_from(col).unwrap() * 10);
+                        let top = Fx::from_int(i32::try_from(row).unwrap() * 10);
+                        let right = left + Fx::from_int(10) - RAW_ONE;
+                        let bottom = top + Fx::from_int(10) - RAW_ONE;
+                        let points = [
+                            cell_centre(c),
+                            Vec2 { x: left, y: top },
+                            Vec2 { x: right, y: top },
+                            Vec2 { x: left, y: bottom },
+                            Vec2 {
+                                x: right,
+                                y: bottom,
+                            },
+                        ];
+                        for p in points {
+                            assert_eq!(cell_of(DUEL, p), c);
+                            let inside = rect.min.x <= p.x
+                                && p.x <= rect.max.x
+                                && rect.min.y <= p.y
+                                && p.y <= rect.max.y;
+                            assert_eq!(inside, blocked, "wall layout {number}, {c:?}, {p:?}");
+                            let found = blocking_wall(&alone, p);
+                            assert_eq!(found, blocked.then_some(0), "wall layout {number}, {c:?}");
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn section_12_5_blocked_rectangles_are_at_least_40_apart_and_40_from_the_edge() {
+        let forty = Fx::from_int(40);
+        let width = Fx::from_int(1_680);
+        let height = Fx::from_int(960);
+        for number in 1..=WallLayoutId::MAX {
+            let rects: Vec<Rect> = layout_walls(number).iter().map(blocked_rect).collect();
+            for (i, a) in rects.iter().enumerate() {
+                // The far edges are raw 1 short of the cell edge.
+                assert!(a.min.x >= forty && a.min.y >= forty, "wall layout {number}");
+                assert!(width - (a.max.x + RAW_ONE) >= forty, "wall layout {number}");
+                assert!(
+                    height - (a.max.y + RAW_ONE) >= forty,
+                    "wall layout {number}"
+                );
+                for b in &rects[i + 1..] {
+                    let gap_x = (b.min.x - (a.max.x + RAW_ONE)).max(a.min.x - (b.max.x + RAW_ONE));
+                    let gap_y = (b.min.y - (a.max.y + RAW_ONE)).max(a.min.y - (b.max.y + RAW_ONE));
+                    assert!(gap_x.max(gap_y) >= forty, "wall layout {number}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn blocking_wall_names_the_first_wall_whose_blocked_rectangle_holds_the_point() {
+        let walls = layout_walls(2);
+        assert_eq!(blocking_wall(&walls, point(840, 288)), Some(0));
+        assert_eq!(blocking_wall(&walls, point(840, 672)), Some(1));
+        assert_eq!(blocking_wall(&walls, point(840, 480)), None);
+        // (790, 210) is the corner of the first blocked cell; raw 1 left of
+        // it is the cell before.
+        assert_eq!(blocking_wall(&walls, point(790, 210)), Some(0));
+        let p = Vec2 {
+            x: Fx::from_int(790) - RAW_ONE,
+            y: Fx::from_int(210),
+        };
+        assert_eq!(blocking_wall(&walls, p), None);
+        // The wall grown by 15 reaches y 363, but the cell of y 362 (row 36,
+        // centre 365) is not blocked.
+        assert_eq!(blocking_wall(&walls, point(840, 362)), None);
+        assert_eq!(blocking_wall(&[], point(840, 288)), None);
+        // Two walls that both hold the point: the first one is named.
+        let twice = [wall(840, 480, 40, 80), wall(840, 480, 40, 80)];
+        assert_eq!(blocking_wall(&twice, point(840, 480)), Some(0));
+    }
+
+    // ----- The field's values --------------------------------------------
+
+    #[test]
+    fn r8_2_one_enemy_on_open_ground_gives_10_straight_and_14_diagonally() {
+        // Team 1's unit 9 stands in cell (0, 0). With no walls the cheapest
+        // path to (col, row) takes min(col, row) diagonal steps and the rest
+        // straight.
+        let state = duel(Vec::new(), vec![unit(9, 1, point(5, 5))]);
+        for row in 0..DUEL.rows {
+            for col in 0..DUEL.cols {
+                let expected = 14 * col.min(row) + 10 * col.abs_diff(row);
+                let got = at(&state, 0, col, row);
+                assert_eq!(u32::from(got.dist), expected, "column {col}, row {row}");
+                assert_eq!(got.label, UnitId(9));
+            }
+        }
+        assert_eq!(dist(&state, 0, 0, 0), 0);
+        assert_eq!(dist(&state, 0, 1, 0), 10);
+        assert_eq!(dist(&state, 0, 1, 1), 14);
+        assert_eq!(dist(&state, 0, 2, 1), 24);
+        // The far corner: 95 diagonal steps and 72 straight.
+        assert_eq!(dist(&state, 0, 167, 95), 2_050);
+    }
+
+    #[test]
+    fn r8_2_the_sources_of_a_field_are_the_living_enemies_of_its_team() {
+        let mut dead = unit(3, 1, point(505, 505));
+        dead.alive = false;
+        let units = vec![unit(1, 0, point(5, 5)), unit(2, 1, point(1_005, 5)), dead];
+        let state = duel(Vec::new(), units);
+        // Team 0's field: only unit 2 (team 1, alive) is a source.
+        assert_eq!(
+            at(&state, 0, 100, 0),
+            FieldCell {
+                dist: 0,
+                label: UnitId(2)
+            }
+        );
+        assert_eq!(
+            at(&state, 0, 0, 0),
+            FieldCell {
+                dist: 1_000,
+                label: UnitId(2)
+            }
+        );
+        assert_eq!(
+            at(&state, 0, 50, 50),
+            FieldCell {
+                dist: 700,
+                label: UnitId(2)
+            }
+        );
+        // Team 1's field: only unit 1 (team 0) is a source.
+        assert_eq!(
+            at(&state, 1, 0, 0),
+            FieldCell {
+                dist: 0,
+                label: UnitId(1)
+            }
+        );
+        assert_eq!(
+            at(&state, 1, 100, 0),
+            FieldCell {
+                dist: 1_000,
+                label: UnitId(1)
+            }
+        );
+    }
+
+    #[test]
+    fn r8_2_a_team_with_no_living_enemy_has_no_reachable_cell() {
+        let state = duel(Vec::new(), vec![unit(1, 0, point(5, 5))]);
+        let field = field_of(&state, TeamId(0)).expect("team 0 has a field");
+        assert_eq!(field.cells.len(), 168 * 96);
+        assert!(field.cells.iter().all(|&c| c == NO_PATH));
+    }
+
+    #[test]
+    fn r8_2_a_source_cell_is_labelled_with_the_lowest_id_in_it() {
+        let units = vec![
+            unit(4, 1, point(52, 58)),
+            unit(7, 1, point(51, 51)),
+            unit(9, 1, point(59, 59)),
+        ];
+        let state = duel(Vec::new(), units);
+        assert_eq!(
+            at(&state, 0, 5, 5),
+            FieldCell {
+                dist: 0,
+                label: UnitId(4)
+            }
+        );
+        assert_eq!(
+            at(&state, 0, 6, 5),
+            FieldCell {
+                dist: 10,
+                label: UnitId(4)
+            }
+        );
+    }
+
+    #[test]
+    fn r8_2_a_cell_takes_the_label_of_the_nearest_source_and_the_lowest_on_a_tie() {
+        // Unit 20 in cell (2, 0) and unit 10 in cell (8, 0), on row 0.
+        let units = vec![unit(10, 1, point(85, 5)), unit(20, 1, point(25, 5))];
+        let state = duel(Vec::new(), units);
+        assert_eq!(
+            at(&state, 0, 3, 0),
+            FieldCell {
+                dist: 10,
+                label: UnitId(20)
+            }
+        );
+        assert_eq!(
+            at(&state, 0, 4, 0),
+            FieldCell {
+                dist: 20,
+                label: UnitId(20)
+            }
+        );
+        // Column 5 is 30 from both: the lower ID wins.
+        assert_eq!(
+            at(&state, 0, 5, 0),
+            FieldCell {
+                dist: 30,
+                label: UnitId(10)
+            }
+        );
+        assert_eq!(
+            at(&state, 0, 6, 0),
+            FieldCell {
+                dist: 20,
+                label: UnitId(10)
+            }
+        );
+        // Straight below column 5 every cell is tied too: 3 diagonal steps
+        // from either side once past row 3, the rest straight.
+        assert_eq!(
+            at(&state, 0, 5, 3),
+            FieldCell {
+                dist: 42,
+                label: UnitId(10)
+            }
+        );
+        assert_eq!(
+            at(&state, 0, 5, 10),
+            FieldCell {
+                dist: 112,
+                label: UnitId(10)
+            }
+        );
+        // One column to the left the higher ID is nearer.
+        assert_eq!(
+            at(&state, 0, 4, 10),
+            FieldCell {
+                dist: 108,
+                label: UnitId(20)
+            }
+        );
+        assert_matches_reference(&state, 0);
+    }
+
+    #[test]
+    fn r8_2_the_tie_rule_holds_whichever_unit_has_the_lower_id() {
+        // The same positions with the IDs swapped: the tie goes the other way.
+        let units = vec![unit(10, 1, point(25, 5)), unit(20, 1, point(85, 5))];
+        let state = duel(Vec::new(), units);
+        assert_eq!(
+            at(&state, 0, 5, 0),
+            FieldCell {
+                dist: 30,
+                label: UnitId(10)
+            }
+        );
+        assert_eq!(
+            at(&state, 0, 5, 10),
+            FieldCell {
+                dist: 112,
+                label: UnitId(10)
+            }
+        );
+        assert_eq!(
+            at(&state, 0, 6, 10),
+            FieldCell {
+                dist: 108,
+                label: UnitId(20)
+            }
+        );
+        assert_matches_reference(&state, 0);
+    }
+
+    /// A 60 x 60 arena with one wall: the point (25, 25) grown by 15 is 10 to
+    /// 40 each way, so cells 1 to 3 in each direction are blocked: a 3 x 3
+    /// block in a 6 x 6 grid, with a ring of open cells around it.
+    fn small_arena_with_block(units: Vec<Unit>) -> BattleState {
+        let mut state = battle(60, 60, vec![wall(25, 25, 0, 0)], &[0, 1], units);
+        build_fields(&mut state);
+        state
+    }
+
+    #[test]
+    fn r8_2_blocked_cells_have_dist_65535_and_label_0() {
+        let state = small_arena_with_block(vec![unit(5, 1, point(5, 5))]);
+        for row in 1..=3 {
+            for col in 1..=3 {
+                assert_eq!(at(&state, 0, col, row), NO_PATH, "column {col}, row {row}");
+            }
+        }
+        assert_eq!(UNREACHABLE, 65_535);
+    }
+
+    #[test]
+    fn r8_2_a_diagonal_step_may_not_pass_a_blocked_cell() {
+        // The enemy is in cell (0, 0). Along the top row: (3, 0) is 30 and
+        // (4, 0) is 40. Cell (4, 1) is diagonal to (3, 0), but that step
+        // passes between (4, 0) and the blocked (3, 1), so it is not allowed
+        // and (4, 1) costs 40 + 10 = 50, not 30 + 14 = 44.
+        let state = small_arena_with_block(vec![unit(5, 1, point(5, 5))]);
+        assert_eq!(dist(&state, 0, 3, 0), 30);
+        assert_eq!(dist(&state, 0, 4, 0), 40);
+        assert_eq!(dist(&state, 0, 4, 1), 50);
+        // (5, 1) is reached diagonally from (4, 0): both cells beside that
+        // step, (5, 0) and (4, 1), are open.
+        assert_eq!(dist(&state, 0, 5, 1), 54);
+        // Down the right side, straight: (4, 4) is 80 either way round, and
+        // (5, 5) is 54 + 4 x 10 = 94 on both sides.
+        assert_eq!(dist(&state, 0, 4, 4), 80);
+        assert_eq!(dist(&state, 0, 5, 5), 94);
+        // The mirror image down the left side.
+        assert_eq!(dist(&state, 0, 0, 4), 40);
+        assert_eq!(dist(&state, 0, 1, 4), 50);
+        assert_eq!(dist(&state, 0, 1, 5), 54);
+        assert_matches_reference(&state, 0);
+    }
+
+    #[test]
+    fn r8_2_a_cell_no_path_reaches_has_dist_65535_and_label_0() {
+        // A wall across the whole 100 x 100 arena: (50, 50) with half width
+        // 50, grown by 15, is x -15 to 115 and y 35 to 65: rows 3 (centre 35)
+        // to 6 (centre 65) are blocked in every column.
+        let units = vec![unit(1, 0, point(55, 95)), unit(2, 1, point(55, 5))];
+        let mut state = battle(100, 100, vec![wall(50, 50, 50, 0)], &[0, 1], units);
+        build_fields(&mut state);
+        // Team 0's unit is below the wall and its enemy above.
+        for col in 0..10 {
+            for row in 0..3 {
+                assert_eq!(at(&state, 0, col, row).label, UnitId(2));
+            }
+            for row in 3..10 {
+                assert_eq!(at(&state, 0, col, row), NO_PATH, "column {col}, row {row}");
+            }
+            for row in 0..7 {
+                assert_eq!(at(&state, 1, col, row), NO_PATH, "column {col}, row {row}");
+            }
+        }
+        assert_eq!(
+            at(&state, 0, 5, 2),
+            FieldCell {
+                dist: 20,
+                label: UnitId(2)
+            }
+        );
+        assert_eq!(
+            at(&state, 1, 5, 7),
+            FieldCell {
+                dist: 20,
+                label: UnitId(1)
+            }
+        );
+        // A unit on the cut-off side does not move.
+        assert_eq!(follow_field(&state, TeamId(0), point(55, 95)), None);
+    }
+
+    #[test]
+    fn r8_2_the_search_gives_the_rules_values_in_every_wall_layout() {
+        // Units of both teams spread over the arena, some sharing a cell,
+        // some dead, none in a blocked cell.
+        let mut units = vec![
+            unit(1, 0, point(100, 100)),
+            unit(2, 0, point(300, 800)),
+            unit(3, 0, point(700, 480)),
+            unit(4, 0, point(705, 485)),
+            unit(5, 0, point(20, 940)),
+            unit(6, 1, point(1_500, 100)),
+            unit(7, 1, point(1_300, 820)),
+            unit(8, 1, point(980, 480)),
+            unit(9, 1, point(985, 481)),
+            unit(10, 1, point(1_670, 950)),
+            unit(11, 1, point(1_000, 30)),
+            unit(12, 0, point(600, 30)),
+        ];
+        units[1].alive = false;
+        units[6].alive = false;
+        for number in 0..=WallLayoutId::MAX {
+            let walls = if number == 0 {
+                Vec::new()
+            } else {
+                layout_walls(number)
+            };
+            for u in &units {
+                assert_eq!(blocking_wall(&walls, u.pos), None);
+            }
+            let state = duel(walls, units.clone());
+            assert_matches_reference(&state, 0);
+            assert_matches_reference(&state, 1);
+        }
+    }
+
+    #[test]
+    fn r8_2_the_way_round_the_centre_block() {
+        // Centre block blocks columns 78 to 89 and rows 38 to 57. The enemy
+        // stands in cell (95, 48), right of the block; cell (72, 48) is left
+        // of it, on the same row.
+        let state = duel(layout_walls(1), vec![unit(2, 1, point(955, 485))]);
+        // With no wall it would be 23 straight steps, 230. The cheapest way
+        // round goes under the block, along row 58, which is 10 rows down
+        // (row 37, above it, is 11 rows up). The 13 column steps from column
+        // 77 to column 90 are straight, because a diagonal step may not pass
+        // a blocked cell; the other 10 column steps are diagonal and cover
+        // 10 of the 20 row steps: 13 x 10 + 10 x 14 + 10 x 10 = 370.
+        assert_eq!(dist(&state, 0, 72, 48), 370);
+        assert_eq!(at(&state, 0, 78, 48), NO_PATH);
+        assert_eq!(at(&state, 0, 89, 57), NO_PATH);
+        assert_eq!(dist(&state, 0, 90, 48), 50);
+        // Above the block, row 37 is open. (90, 37) is 5 columns and 11 rows
+        // from the enemy: 5 diagonal steps and 6 straight; (89, 37) is one
+        // straight step further.
+        assert_eq!(dist(&state, 0, 90, 37), 5 * 14 + 6 * 10);
+        assert_eq!(dist(&state, 0, 89, 37), 5 * 14 + 6 * 10 + 10);
+        assert_matches_reference(&state, 0);
+    }
+
+    // ----- Building and reading fields -----------------------------------
+
+    #[test]
+    fn r8_14_one_field_per_team_with_a_player_in_ascending_team_order() {
+        let units = vec![unit(1, 0, point(5, 5)), unit(2, 3, point(95, 5))];
+        let mut state = battle(1_680, 960, Vec::new(), &[3, 0, 3, 0], units);
+        build_fields(&mut state);
+        let teams: Vec<TeamId> = state.fields.iter().map(|field| field.team).collect();
+        assert_eq!(teams, [TeamId(0), TeamId(3)]);
+        for field in &state.fields {
+            assert_eq!(field.cells.len(), 168 * 96);
+        }
+        assert_eq!(
+            at(&state, 0, 9, 0),
+            FieldCell {
+                dist: 0,
+                label: UnitId(2)
+            }
+        );
+        assert_eq!(
+            at(&state, 3, 0, 0),
+            FieldCell {
+                dist: 0,
+                label: UnitId(1)
+            }
+        );
+        assert!(field_of(&state, TeamId(1)).is_none());
+        assert!(field_of(&state, TeamId(2)).is_none());
+        assert_eq!(field_cell(&state, TeamId(1), point(5, 5)), None);
+        assert_eq!(follow_field(&state, TeamId(1), point(5, 5)), None);
+    }
+
+    #[test]
+    fn r8_14_building_again_replaces_the_fields() {
+        let units = vec![unit(1, 0, point(5, 5)), unit(2, 1, point(95, 5))];
+        let mut state = duel(Vec::new(), units);
+        let first = state.fields.clone();
+        state.fields.push(DistanceField {
+            team: TeamId(7),
+            cells: Vec::new(),
+        });
+        build_fields(&mut state);
+        assert_eq!(state.fields, first);
+    }
+
+    #[test]
+    fn r8_2_every_other_team_is_an_enemy() {
+        // Three teams (the `test-8` layout has up to eight): team 0's field
+        // has the units of teams 1 and 2 as sources.
+        let units = vec![
+            unit(1, 0, point(5, 5)),
+            unit(2, 1, point(105, 5)),
+            unit(3, 2, point(5, 105)),
+        ];
+        let mut state = battle(1_680, 960, Vec::new(), &[0, 1, 2], units);
+        build_fields(&mut state);
+        assert_eq!(
+            at(&state, 0, 10, 0),
+            FieldCell {
+                dist: 0,
+                label: UnitId(2)
+            }
+        );
+        assert_eq!(
+            at(&state, 0, 0, 10),
+            FieldCell {
+                dist: 0,
+                label: UnitId(3)
+            }
+        );
+        assert_eq!(
+            at(&state, 0, 0, 0),
+            FieldCell {
+                dist: 100,
+                label: UnitId(2)
+            }
+        );
+        assert_eq!(
+            at(&state, 1, 10, 0),
+            FieldCell {
+                dist: 100,
+                label: UnitId(1)
+            }
+        );
+        assert_eq!(
+            at(&state, 2, 0, 0),
+            FieldCell {
+                dist: 0,
+                label: UnitId(1)
+            }
+        );
+        for team in 0..3 {
+            assert_matches_reference(&state, team);
+        }
+    }
+
+    #[test]
+    fn r8_2_a_rebuild_reads_the_positions_at_that_moment_and_changes_one_team() {
+        let units = vec![unit(1, 0, point(5, 5)), unit(2, 1, point(95, 5))];
+        let mut state = duel(Vec::new(), units);
+        let team_1_before = field_of(&state, TeamId(1))
+            .expect("team 1 has a field")
+            .clone();
+        // Both units move; only team 0's field is rebuilt.
+        state.units[0].pos = point(5, 55);
+        state.units[1].pos = point(195, 5);
+        rebuild_field(&mut state, TeamId(0));
+        assert_eq!(
+            at(&state, 0, 19, 0),
+            FieldCell {
+                dist: 0,
+                label: UnitId(2)
+            }
+        );
+        assert_eq!(
+            at(&state, 0, 9, 0),
+            FieldCell {
+                dist: 100,
+                label: UnitId(2)
+            }
+        );
+        assert_eq!(field_of(&state, TeamId(1)), Some(&team_1_before));
+        assert_eq!(
+            at(&state, 1, 0, 0),
+            FieldCell {
+                dist: 0,
+                label: UnitId(1)
+            }
+        );
+        // Then team 1's.
+        rebuild_field(&mut state, TeamId(1));
+        assert_eq!(
+            at(&state, 1, 0, 5),
+            FieldCell {
+                dist: 0,
+                label: UnitId(1)
+            }
+        );
+        assert_eq!(
+            at(&state, 1, 0, 0),
+            FieldCell {
+                dist: 50,
+                label: UnitId(1)
+            }
+        );
+        assert_eq!(state.fields.len(), 2);
+        assert_eq!(state.fields[0].team, TeamId(0));
+        assert_eq!(state.fields[1].team, TeamId(1));
+    }
+
+    #[test]
+    fn r8_2_a_rebuild_drops_a_source_that_died() {
+        let units = vec![
+            unit(1, 0, point(5, 5)),
+            unit(2, 1, point(95, 5)),
+            unit(3, 1, point(5, 95)),
+        ];
+        let mut state = duel(Vec::new(), units);
+        assert_eq!(
+            at(&state, 0, 0, 8),
+            FieldCell {
+                dist: 10,
+                label: UnitId(3)
+            }
+        );
+        state.units[2].alive = false;
+        rebuild_field(&mut state, TeamId(0));
+        assert_eq!(
+            at(&state, 0, 0, 9),
+            FieldCell {
+                dist: 9 * 14,
+                label: UnitId(2)
+            }
+        );
+        // A team that has no field is left alone.
+        let before = state.clone();
+        rebuild_field(&mut state, TeamId(5));
+        assert_eq!(state, before);
+    }
+
+    #[test]
+    fn field_cell_reads_the_cell_of_a_point() {
+        let units = vec![unit(1, 0, point(5, 5)), unit(2, 1, point(95, 5))];
+        let state = duel(Vec::new(), units);
+        let expected = Some(FieldCell {
+            dist: 60,
+            label: UnitId(2),
+        });
+        assert_eq!(field_cell(&state, TeamId(0), point(30, 0)), expected);
+        assert_eq!(field_cell(&state, TeamId(0), point(39, 9)), expected);
+        let own = Some(FieldCell {
+            dist: 0,
+            label: UnitId(1),
+        });
+        assert_eq!(field_cell(&state, TeamId(1), point(5, 5)), own);
+        // The far corner of the arena reads the last cell.
+        let last = Some(at(&state, 0, 167, 95));
+        assert_eq!(field_cell(&state, TeamId(0), point(1_680, 960)), last);
+    }
+
+    // ----- Following the field -------------------------------------------
+
+    #[test]
+    fn following_the_field_steps_to_the_centre_of_the_neighbour_with_the_smallest_dist() {
+        // The enemy is in cell (0, 0).
+        let state = duel(Vec::new(), vec![unit(2, 1, point(5, 5))]);
+        // From (3, 3), dist 42: north-west (2, 2) is 28, north and west 38.
+        assert_eq!(
+            follow_field(&state, TeamId(0), point(35, 35)),
+            Some(point(25, 25))
+        );
+        // Anywhere in the cell gives the same answer.
+        assert_eq!(
+            follow_field(&state, TeamId(0), point(30, 39)),
+            Some(point(25, 25))
+        );
+        // From (3, 0), on the top row: west (2, 0) is 20, south-west 24;
+        // north does not exist.
+        assert_eq!(
+            follow_field(&state, TeamId(0), point(35, 5)),
+            Some(point(25, 5))
+        );
+        // From (2, 1), dist 24: north 20, west 14, north-west 10.
+        assert_eq!(
+            follow_field(&state, TeamId(0), point(25, 15)),
+            Some(point(15, 5))
+        );
+        // From (0, 4), on the left edge: north.
+        assert_eq!(
+            follow_field(&state, TeamId(0), point(5, 45)),
+            Some(point(5, 35))
+        );
+        // From the far corner, whose point is in the last cell: north-west.
+        let from_corner = follow_field(&state, TeamId(0), point(1_680, 960));
+        assert_eq!(from_corner, Some(point(1_665, 945)));
+    }
+
+    #[test]
+    fn following_the_field_does_not_move_a_unit_whose_cell_has_dist_0() {
+        let state = duel(Vec::new(), vec![unit(2, 1, point(5, 5))]);
+        assert_eq!(follow_field(&state, TeamId(0), point(5, 5)), None);
+        assert_eq!(follow_field(&state, TeamId(0), point(9, 0)), None);
+    }
+
+    #[test]
+    fn following_the_field_does_not_move_a_unit_with_no_path() {
+        // No enemy: every cell is 65,535.
+        let state = duel(Vec::new(), vec![unit(1, 0, point(505, 505))]);
+        assert_eq!(follow_field(&state, TeamId(0), point(505, 505)), None);
+    }
+
+    #[test]
+    fn following_the_field_breaks_ties_in_the_order_n_e_s_w_ne_se_sw_nw() {
+        // Enemies in the cells north (5, 4), east (6, 5), south (5, 6) and
+        // west (4, 5) of cell (5, 5), all with dist 0: north is first.
+        let all_four = vec![
+            unit(11, 1, point(55, 45)),
+            unit(12, 1, point(65, 55)),
+            unit(13, 1, point(55, 65)),
+            unit(14, 1, point(45, 55)),
+        ];
+        let state = duel(Vec::new(), all_four.clone());
+        assert_eq!(
+            follow_field(&state, TeamId(0), point(55, 55)),
+            Some(point(55, 45))
+        );
+        // Without the northern one: east, then south, then west.
+        let state = duel(Vec::new(), all_four[1..].to_vec());
+        assert_eq!(
+            follow_field(&state, TeamId(0), point(55, 55)),
+            Some(point(65, 55))
+        );
+        let state = duel(Vec::new(), all_four[2..].to_vec());
+        assert_eq!(
+            follow_field(&state, TeamId(0), point(55, 55)),
+            Some(point(55, 65))
+        );
+        let state = duel(Vec::new(), all_four[3..].to_vec());
+        assert_eq!(
+            follow_field(&state, TeamId(0), point(55, 55)),
+            Some(point(45, 55))
+        );
+    }
+
+    #[test]
+    fn following_the_field_breaks_diagonal_ties_in_the_order_ne_se_sw_nw() {
+        // Enemies in the four diagonal neighbours of (5, 5), all dist 0; the
+        // straight neighbours are 10 each, so a diagonal one is chosen.
+        let all_four = vec![
+            unit(11, 1, point(65, 45)),
+            unit(12, 1, point(65, 65)),
+            unit(13, 1, point(45, 65)),
+            unit(14, 1, point(45, 45)),
+        ];
+        let state = duel(Vec::new(), all_four.clone());
+        assert_eq!(
+            follow_field(&state, TeamId(0), point(55, 55)),
+            Some(point(65, 45))
+        );
+        let state = duel(Vec::new(), all_four[1..].to_vec());
+        assert_eq!(
+            follow_field(&state, TeamId(0), point(55, 55)),
+            Some(point(65, 65))
+        );
+        let state = duel(Vec::new(), all_four[2..].to_vec());
+        assert_eq!(
+            follow_field(&state, TeamId(0), point(55, 55)),
+            Some(point(45, 65))
+        );
+        let state = duel(Vec::new(), all_four[3..].to_vec());
+        assert_eq!(
+            follow_field(&state, TeamId(0), point(55, 55)),
+            Some(point(45, 45))
+        );
+    }
+
+    #[test]
+    fn following_the_field_skips_a_diagonal_step_past_a_blocked_cell() {
+        // The 6 x 6 arena with cells 1 to 3 blocked each way and the enemy in
+        // (0, 0). From (4, 1), dist 50: north-west (3, 0) has the smallest
+        // dist, 30, but the step passes the blocked (3, 1); north (4, 0) is
+        // 40 and is taken.
+        let state = small_arena_with_block(vec![unit(5, 1, point(5, 5))]);
+        assert_eq!(
+            follow_field(&state, TeamId(0), point(45, 15)),
+            Some(point(45, 5))
+        );
+        // From (1, 4), the mirror image: north-west (0, 3) is 30 but passes
+        // the blocked (1, 3); west (0, 4) is 40.
+        assert_eq!(
+            follow_field(&state, TeamId(0), point(15, 45)),
+            Some(point(5, 45))
+        );
+        // From (5, 1), dist 54: north-west (4, 0) is 40 and both cells beside
+        // the step are open.
+        assert_eq!(
+            follow_field(&state, TeamId(0), point(55, 15)),
+            Some(point(45, 5))
+        );
+        // From (4, 4), dist 80: north (4, 3) and west (3, 4) are both 70;
+        // north-west is blocked. North comes first.
+        assert_eq!(
+            follow_field(&state, TeamId(0), point(45, 45)),
+            Some(point(45, 35))
+        );
+    }
+
+    #[test]
+    fn following_the_field_never_enters_a_blocked_cell_and_always_lowers_dist() {
+        // From every open cell of every wall layout, the chosen neighbour is
+        // open, is next to the cell, and has a smaller dist; and a cell with
+        // a path always has such a neighbour.
+        for number in 1..=WallLayoutId::MAX {
+            let walls = layout_walls(number);
+            let state = duel(walls.clone(), vec![unit(2, 1, point(1_500, 475))]);
+            for row in 0..DUEL.rows {
+                for col in 0..DUEL.cols {
+                    let from = cell(col, row);
+                    let here = at(&state, 0, col, row).dist;
+                    let next = follow_field(&state, TeamId(0), cell_centre(from));
+                    if here == 0 || here == UNREACHABLE {
+                        assert_eq!(next, None);
+                        continue;
+                    }
+                    let to = cell_of(DUEL, next.expect("a cell with a path has a way on"));
+                    assert_eq!(cell_centre(to), next.unwrap());
+                    assert!(!is_blocked(&walls, to));
+                    assert!(to.col.abs_diff(col) <= 1 && to.row.abs_diff(row) <= 1);
+                    let step = if to.col != col && to.row != row {
+                        14
+                    } else {
+                        10
+                    };
+                    assert_eq!(at(&state, 0, to.col, to.row).dist + step, here);
+                }
+            }
+        }
+    }
+
+    // ----- Cases the second reader asked for ------------------------------
+
+    #[test]
+    fn r8_2_an_arena_that_is_not_a_multiple_of_10_has_only_whole_cells() {
+        // 105 / 10 is 10 whole cells; the strip from 100 to 105 belongs to
+        // the last cell, like the far edge.
+        let size = field_size(Fx::from_int(105), Fx::from_int(99));
+        assert_eq!(size, FieldSize { cols: 10, rows: 9 });
+        assert_eq!(cell_of(size, point(104, 98)), cell(9, 8));
+        assert_eq!(cell_of(size, point(99, 89)), cell(9, 8));
+        assert_eq!(cell_of(size, point(89, 79)), cell(8, 7));
+    }
+
+    #[test]
+    fn a_coordinate_below_0_reads_the_first_column_or_row() {
+        assert_eq!(cell_of(DUEL, point(-1, 25)), cell(0, 2));
+        assert_eq!(cell_of(DUEL, point(25, -30)), cell(2, 0));
+        let just_below = Vec2 {
+            x: Fx::ZERO - RAW_ONE,
+            y: Fx::ZERO - RAW_ONE,
+        };
+        assert_eq!(cell_of(DUEL, just_below), cell(0, 0));
+    }
+
+    #[test]
+    fn an_arena_with_no_cells_has_empty_fields_and_nobody_moves() {
+        let units = vec![unit(1, 0, point(0, 0)), unit(2, 1, point(5, 5))];
+        let mut state = battle(9, 9, vec![wall(5, 5, 1, 1)], &[0, 1], units);
+        build_fields(&mut state);
+        assert_eq!(state.fields.len(), 2);
+        assert!(state.fields.iter().all(|field| field.cells.is_empty()));
+        assert_eq!(field_cell(&state, TeamId(0), point(0, 0)), None);
+        assert_eq!(follow_field(&state, TeamId(0), point(0, 0)), None);
+        rebuild_field(&mut state, TeamId(0));
+        assert!(state.fields[0].cells.is_empty());
+    }
+
+    #[test]
+    fn r8_2_a_dead_enemy_with_a_lower_id_does_not_label_the_cell() {
+        let mut dead = unit(3, 1, point(51, 51));
+        dead.alive = false;
+        let units = vec![dead, unit(8, 1, point(55, 55)), unit(9, 1, point(58, 52))];
+        let state = duel(Vec::new(), units);
+        assert_eq!(
+            at(&state, 0, 5, 5),
+            FieldCell {
+                dist: 0,
+                label: UnitId(8)
+            }
+        );
+        assert_eq!(at(&state, 0, 5, 6).label, UnitId(8));
+    }
+
+    #[test]
+    fn r8_2_a_blocked_cell_stays_blocked_even_if_a_unit_were_in_it() {
+        // The rules keep every living unit out of blocked cells. Should one
+        // be there all the same, "every blocked cell has dist 65,535 and
+        // label 0" holds: the unit is no source.
+        let units = vec![unit(5, 1, point(25, 25)), unit(6, 1, point(55, 55))];
+        let state = small_arena_with_block(units);
+        assert_eq!(at(&state, 0, 2, 2), NO_PATH);
+        assert_eq!(
+            at(&state, 0, 5, 5),
+            FieldCell {
+                dist: 0,
+                label: UnitId(6)
+            }
+        );
+        assert_eq!(at(&state, 0, 0, 0).label, UnitId(6));
+        assert_matches_reference(&state, 0);
+        // With only the unit in the blocked cell, nothing is reachable.
+        let state = small_arena_with_block(vec![unit(5, 1, point(25, 25))]);
+        let field = field_of(&state, TeamId(0)).expect("team 0 has a field");
+        assert!(field.cells.iter().all(|&c| c == NO_PATH));
+    }
+
+    #[test]
+    fn following_the_field_prefers_a_straight_neighbour_to_a_diagonal_one_on_a_tie() {
+        // Enemies in (5, 4), north of (5, 5), and in (6, 4), north-east of
+        // it: both have dist 0, and north comes before north-east.
+        let units = vec![unit(11, 1, point(55, 45)), unit(12, 1, point(65, 45))];
+        let state = duel(Vec::new(), units);
+        assert_eq!(
+            follow_field(&state, TeamId(0), point(55, 55)),
+            Some(point(55, 45))
+        );
+        // West (4, 5) against north-west (4, 4): west, the last straight
+        // one, still comes before every diagonal one.
+        let units = vec![unit(11, 1, point(45, 45)), unit(12, 1, point(45, 55))];
+        let state = duel(Vec::new(), units);
+        assert_eq!(
+            follow_field(&state, TeamId(0), point(55, 55)),
+            Some(point(45, 55))
+        );
+        // West against north-east.
+        let units = vec![unit(11, 1, point(65, 45)), unit(12, 1, point(45, 55))];
+        let state = duel(Vec::new(), units);
+        assert_eq!(
+            follow_field(&state, TeamId(0), point(55, 55)),
+            Some(point(45, 55))
+        );
+    }
+
+    #[test]
+    fn following_the_field_does_not_move_when_no_neighbour_has_a_smaller_dist() {
+        // A field written by hand, which no search produces: every cell has
+        // dist 50, so no neighbour's dist is smaller than the cell's own.
+        let mut state = duel(Vec::new(), vec![unit(2, 1, point(5, 5))]);
+        for one_cell in &mut state.fields[0].cells {
+            one_cell.dist = 50;
+        }
+        assert_eq!(follow_field(&state, TeamId(0), point(55, 55)), None);
+        // One neighbour lower than the rest, but equal to the unit's cell,
+        // is not enough; one lower than the cell is.
+        let south_west = (6 * DUEL.cols + 4) as usize;
+        state.fields[0].cells[south_west].dist = 49;
+        assert_eq!(
+            follow_field(&state, TeamId(0), point(55, 55)),
+            Some(point(45, 65))
+        );
+        let own = (5 * DUEL.cols + 5) as usize;
+        state.fields[0].cells[own].dist = 49;
+        assert_eq!(follow_field(&state, TeamId(0), point(55, 55)), None);
+    }
+
+    #[test]
+    fn the_cell_side_and_wall_growth_come_from_the_constants_table() {
+        // The numbers the hand calculations above use (section 12.4).
+        assert_eq!(rule_constants().field_cell, Fx::from_int(10));
+        assert_eq!(rule_constants().wall_growth_paths, Fx::from_int(15));
+    }
 }
