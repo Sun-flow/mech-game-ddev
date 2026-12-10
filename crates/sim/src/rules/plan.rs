@@ -144,3 +144,1408 @@ pub fn check_placement(
 ) -> Result<(), PlacementFault> {
     todo!()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        PlacementFault, PlanError, PlanFault, PlannedPack, PlannedTech, RoundPlan, TechFault,
+        apply_plan, check_placement, pack_box, rects_overlap, validate_plan,
+    };
+    use crate::data::{LayoutId, Tech, UnitKind, WallLayoutId};
+    use crate::num::{Fx, PackId, Rect, Slot, UnitId, Vec2};
+    use crate::rules::match_state::test_support::{
+        RAW_ONE, placed_pack, plan, planned_pack, planned_tech, point,
+    };
+    use crate::rules::{MatchState, OwnedTech, PackTotals, PlacedPack, StatTotals, new_match};
+
+    /// The highest counter of a unit from a bought pack (R6.19).
+    const TOP_COUNTER: u32 = 8_388_607;
+
+    fn rect(x_from: i32, y_from: i32, x_to: i32, y_to: i32) -> Rect {
+        Rect {
+            min: point(x_from, y_from),
+            max: point(x_to, y_to),
+        }
+    }
+
+    /// `p` moved by raw amounts: the smallest steps an `Fx` can make.
+    fn nudged(p: Vec2, dx_raw: i32, dy_raw: i32) -> Vec2 {
+        Vec2 {
+            x: p.x + Fx::from_raw(dx_raw),
+            y: p.y + Fx::from_raw(dy_raw),
+        }
+    }
+
+    fn rejected(fault: PlanFault, index: Option<u32>) -> Result<u32, PlanError> {
+        Err(PlanError { fault, index })
+    }
+
+    /// A duel in round 1 in which both players hold `gold`.
+    fn duel(wall_layout: WallLayoutId, gold: u32) -> MatchState {
+        let mut state = new_match(LayoutId::Duel, wall_layout);
+        state.round = 1;
+        for player in &mut state.players {
+            player.gold = gold;
+        }
+        state
+    }
+
+    fn open_duel(gold: u32) -> MatchState {
+        duel(WallLayoutId::NONE, gold)
+    }
+
+    /// A Sniper pack of player 0: one unit, cost 100, box 20 x 20.
+    fn sniper(counter: u32, centre: Vec2) -> PlannedPack {
+        planned_pack(UnitKind::Sniper, 0, counter, centre)
+    }
+
+    /// A Strikers pack of player 0: three units, cost 200, box 70 x 20.
+    fn strikers(counter: u32, centre: Vec2) -> PlannedPack {
+        planned_pack(UnitKind::Striker, 0, counter, centre)
+    }
+
+    /// The state after player 0 placed Strikers (units 1 to 3) at (400, 480)
+    /// in round 1; it is now round 2 and both players hold `gold`.
+    fn duel_with_strikers(gold: u32) -> MatchState {
+        let mut state = open_duel(gold);
+        state.round = 2;
+        state.players[0].packs = vec![placed_pack(UnitKind::Striker, 0, 1, point(400, 480), 1)];
+        state.players[0].next_unit_counter = 4;
+        state
+    }
+
+    fn owned(kind: UnitKind, tech: Tech) -> OwnedTech {
+        OwnedTech { kind, tech }
+    }
+
+    fn place(
+        state: &MatchState,
+        slot: u8,
+        kind: UnitKind,
+        centre: Vec2,
+    ) -> Result<(), PlacementFault> {
+        check_placement(state, Slot(slot), &[], kind, centre, false)
+    }
+
+    // The pack's box (R8.24, section 12.2).
+
+    #[test]
+    fn r8_24_a_packs_box_is_centred_and_has_the_width_and_height_of_its_row() {
+        // Strikers are 70 x 20; a Sniper is 20 x 20.
+        assert_eq!(
+            pack_box(UnitKind::Striker, point(400, 480), false),
+            rect(365, 470, 435, 490)
+        );
+        assert_eq!(
+            pack_box(UnitKind::Sniper, point(10, 10), false),
+            rect(0, 0, 20, 20)
+        );
+        // Chaff are 72.5 x 35: half of that is 36.25 and 17.5.
+        assert_eq!(
+            pack_box(UnitKind::Chaff, point(100, 100), false),
+            Rect {
+                min: Vec2 {
+                    x: Fx::from_decimal(6_375, 100),
+                    y: Fx::from_decimal(825, 10),
+                },
+                max: Vec2 {
+                    x: Fx::from_decimal(13_625, 100),
+                    y: Fx::from_decimal(1_175, 10),
+                },
+            }
+        );
+    }
+
+    #[test]
+    fn r8_24_a_rotated_pack_swaps_width_and_height() {
+        assert_eq!(
+            pack_box(UnitKind::Striker, point(400, 480), true),
+            rect(390, 445, 410, 515)
+        );
+        // Dragoons are 142.5 x 30; rotated, 30 x 142.5.
+        let centre = Vec2 {
+            x: Fx::from_int(15),
+            y: Fx::from_decimal(7_125, 100),
+        };
+        assert_eq!(
+            pack_box(UnitKind::Dragoon, centre, true),
+            Rect {
+                min: point(0, 0),
+                max: Vec2 {
+                    x: Fx::from_int(30),
+                    y: Fx::from_decimal(1_425, 10),
+                },
+            }
+        );
+        // A square box is the same either way.
+        assert_eq!(
+            pack_box(UnitKind::Sniper, point(10, 10), true),
+            rect(0, 0, 20, 20)
+        );
+    }
+
+    // Overlap (R8.24).
+
+    #[test]
+    fn r8_24_rectangles_overlap_when_their_interiors_intersect() {
+        let a = rect(0, 0, 10, 10);
+        assert!(rects_overlap(&a, &rect(5, 5, 15, 15)));
+        assert!(rects_overlap(&rect(5, 5, 15, 15), &a));
+        assert!(rects_overlap(&a, &a));
+        assert!(rects_overlap(&a, &rect(2, 2, 4, 4)));
+        assert!(rects_overlap(&rect(2, 2, 4, 4), &a));
+        // A cross: neither holds a corner of the other.
+        assert!(rects_overlap(&rect(0, 4, 10, 6), &rect(4, 0, 6, 10)));
+    }
+
+    #[test]
+    fn r8_24_touching_edges_do_not_overlap() {
+        let a = rect(0, 0, 10, 10);
+        for other in [
+            rect(10, 0, 20, 10),
+            rect(-10, 0, 0, 10),
+            rect(0, 10, 10, 20),
+            rect(0, -10, 10, 0),
+            rect(10, 10, 20, 20),
+            rect(-10, -10, 0, 0),
+        ] {
+            assert!(!rects_overlap(&a, &other), "{other:?}");
+            assert!(!rects_overlap(&other, &a), "{other:?}");
+        }
+    }
+
+    #[test]
+    fn r8_24_rectangles_apart_do_not_overlap() {
+        let a = rect(0, 0, 10, 10);
+        // Beside each other in x but not in y, and the other way round.
+        assert!(!rects_overlap(&a, &rect(0, 11, 10, 20)));
+        assert!(!rects_overlap(&a, &rect(30, 0, 40, 10)));
+        assert!(!rects_overlap(&a, &rect(30, 30, 40, 40)));
+    }
+
+    #[test]
+    fn r8_24_the_smallest_shared_area_is_an_overlap() {
+        let a = rect(0, 0, 10, 10);
+        let mut other = rect(10, 0, 20, 10);
+        other.min.x = other.min.x - RAW_ONE;
+        assert!(rects_overlap(&a, &other));
+        assert!(rects_overlap(&other, &a));
+        let mut below = rect(0, 10, 10, 20);
+        below.min.y = below.min.y - RAW_ONE;
+        assert!(rects_overlap(&a, &below));
+    }
+
+    #[test]
+    fn r8_24_a_rectangle_without_an_interior_overlaps_nothing() {
+        let a = rect(0, 0, 10, 10);
+        let line = rect(5, 2, 5, 8);
+        let dot = rect(5, 5, 5, 5);
+        assert!(!rects_overlap(&a, &line));
+        assert!(!rects_overlap(&line, &a));
+        assert!(!rects_overlap(&a, &dot));
+        assert!(!rects_overlap(&dot, &a));
+    }
+
+    // Valid placement (R8.24).
+
+    #[test]
+    fn r8_24_a_box_on_the_edge_of_the_deploy_zone_is_inside() {
+        // Player 0's zone is x 0 to 840, y 0 to 960; the box is 20 x 20.
+        let state = open_duel(0);
+        for centre in [
+            point(10, 10),
+            point(830, 10),
+            point(10, 950),
+            point(830, 950),
+            point(400, 480),
+        ] {
+            assert_eq!(place(&state, 0, UnitKind::Sniper, centre), Ok(()));
+        }
+    }
+
+    #[test]
+    fn r8_24_a_box_past_any_edge_of_the_deploy_zone_is_refused() {
+        let state = open_duel(0);
+        for centre in [
+            nudged(point(10, 10), -1, 0),
+            nudged(point(10, 10), 0, -1),
+            nudged(point(830, 950), 1, 0),
+            nudged(point(830, 950), 0, 1),
+            point(1_200, 480),
+            point(-100, 480),
+            point(400, 2_000),
+        ] {
+            assert_eq!(
+                place(&state, 0, UnitKind::Sniper, centre),
+                Err(PlacementFault::OutsideDeployZone),
+                "{centre:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn r8_24_each_player_places_in_their_own_zone() {
+        // Player 1's zone is x 840 to 1,680.
+        let state = open_duel(0);
+        assert_eq!(place(&state, 1, UnitKind::Sniper, point(850, 10)), Ok(()));
+        assert_eq!(
+            place(&state, 1, UnitKind::Sniper, point(1_670, 950)),
+            Ok(())
+        );
+        assert_eq!(
+            place(&state, 1, UnitKind::Sniper, nudged(point(850, 10), -1, 0)),
+            Err(PlacementFault::OutsideDeployZone)
+        );
+        assert_eq!(
+            place(&state, 1, UnitKind::Sniper, point(400, 480)),
+            Err(PlacementFault::OutsideDeployZone)
+        );
+        assert_eq!(
+            place(&state, 0, UnitKind::Sniper, point(850, 10)),
+            Err(PlacementFault::OutsideDeployZone)
+        );
+    }
+
+    #[test]
+    fn r8_24_a_seat_of_test_8_has_its_own_zone() {
+        // Slot 5: x 420 to 840, y 480 to 960.
+        let state = new_match(LayoutId::Test8, WallLayoutId::NONE);
+        assert_eq!(place(&state, 5, UnitKind::Sniper, point(430, 490)), Ok(()));
+        assert_eq!(place(&state, 5, UnitKind::Sniper, point(830, 950)), Ok(()));
+        for centre in [
+            nudged(point(430, 490), -1, 0),
+            nudged(point(430, 490), 0, -1),
+            nudged(point(830, 950), 1, 0),
+            nudged(point(830, 950), 0, 1),
+        ] {
+            assert_eq!(
+                place(&state, 5, UnitKind::Sniper, centre),
+                Err(PlacementFault::OutsideDeployZone),
+                "{centre:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn r8_24_a_rotated_pack_is_checked_with_its_swapped_box() {
+        // Dragoons are 142.5 wide and 30 high. Centred 15 from the left edge
+        // they fit only when rotated.
+        let state = open_duel(0);
+        let centre = point(15, 480);
+        assert_eq!(
+            check_placement(&state, Slot(0), &[], UnitKind::Dragoon, centre, true),
+            Ok(())
+        );
+        assert_eq!(
+            check_placement(&state, Slot(0), &[], UnitKind::Dragoon, centre, false),
+            Err(PlacementFault::OutsideDeployZone)
+        );
+    }
+
+    #[test]
+    fn r8_24_a_box_may_touch_a_pack_from_an_earlier_round_but_not_overlap_it() {
+        // The placed Strikers' box is x 365 to 435, y 470 to 490.
+        let state = duel_with_strikers(0);
+        assert_eq!(place(&state, 0, UnitKind::Striker, point(470, 480)), Ok(()));
+        assert_eq!(place(&state, 0, UnitKind::Striker, point(400, 500)), Ok(()));
+        assert_eq!(
+            place(&state, 0, UnitKind::Striker, nudged(point(470, 480), -1, 0)),
+            Err(PlacementFault::OverlapsPack)
+        );
+        assert_eq!(
+            place(&state, 0, UnitKind::Striker, nudged(point(400, 500), 0, -1)),
+            Err(PlacementFault::OverlapsPack)
+        );
+        assert_eq!(
+            place(&state, 0, UnitKind::Sniper, point(400, 480)),
+            Err(PlacementFault::OverlapsPack)
+        );
+    }
+
+    #[test]
+    fn r8_24_a_box_may_touch_an_earlier_pack_of_this_plan_but_not_overlap_it() {
+        let state = open_duel(0);
+        let earlier = [sniper(1, point(100, 100)), strikers(2, point(400, 480))];
+        let check =
+            |centre| check_placement(&state, Slot(0), &earlier, UnitKind::Sniper, centre, false);
+        // The Sniper's box is x 90 to 110; the Strikers' is x 365 to 435.
+        assert_eq!(check(point(120, 100)), Ok(()));
+        assert_eq!(
+            check(nudged(point(120, 100), -1, 0)),
+            Err(PlacementFault::OverlapsPack)
+        );
+        assert_eq!(check(point(445, 480)), Ok(()));
+        assert_eq!(
+            check(nudged(point(445, 480), -1, 0)),
+            Err(PlacementFault::OverlapsPack)
+        );
+    }
+
+    #[test]
+    fn r8_24_a_rotated_earlier_pack_blocks_with_its_swapped_box() {
+        // Strikers rotated at (400, 480): x 390 to 410, y 445 to 515.
+        let state = open_duel(0);
+        let mut upright = strikers(1, point(400, 480));
+        upright.rotated = true;
+        let check =
+            |centre| check_placement(&state, Slot(0), &[upright], UnitKind::Sniper, centre, false);
+        assert_eq!(check(point(420, 480)), Ok(()));
+        assert_eq!(check(point(400, 500)), Err(PlacementFault::OverlapsPack));
+
+        let mut placed = duel_with_strikers(0);
+        placed.players[0].packs[0].rotated = true;
+        assert_eq!(place(&placed, 0, UnitKind::Sniper, point(420, 480)), Ok(()));
+        assert_eq!(
+            place(&placed, 0, UnitKind::Sniper, point(400, 500)),
+            Err(PlacementFault::OverlapsPack)
+        );
+    }
+
+    #[test]
+    fn r8_24_only_packs_of_the_same_owner_count() {
+        // A state made by hand: player 1 holds a pack where player 0 places.
+        let mut state = open_duel(0);
+        state.players[1].packs = vec![placed_pack(UnitKind::Sniper, 1, 1, point(400, 480), 1)];
+        assert_eq!(place(&state, 0, UnitKind::Sniper, point(400, 480)), Ok(()));
+    }
+
+    #[test]
+    fn r8_24_a_box_may_touch_a_walls_blocked_rectangle_but_not_overlap_it() {
+        // Centre block (840, 480, 40, 80), grown by 15: x 785 to 895, y 385
+        // to 575. The cells with their centres inside are columns 78 to 89
+        // and rows 38 to 57, so the blocked rectangle runs from (780, 380) to
+        // raw 1 short of (900, 580).
+        let state = duel(WallLayoutId(1), 0);
+        // Left of it: the box ends at x 780.
+        assert_eq!(place(&state, 0, UnitKind::Sniper, point(770, 480)), Ok(()));
+        assert_eq!(
+            place(&state, 0, UnitKind::Sniper, nudged(point(770, 480), 1, 0)),
+            Err(PlacementFault::OverlapsWall)
+        );
+        // Above it: the box ends at y 380.
+        assert_eq!(place(&state, 0, UnitKind::Sniper, point(800, 370)), Ok(()));
+        assert_eq!(
+            place(&state, 0, UnitKind::Sniper, nudged(point(800, 370), 0, 1)),
+            Err(PlacementFault::OverlapsWall)
+        );
+        // Right of it, for player 1: the rectangle's edge is raw 1 short of
+        // 900, so a box that starts there only touches it.
+        assert_eq!(place(&state, 1, UnitKind::Sniper, point(910, 480)), Ok(()));
+        assert_eq!(
+            place(&state, 1, UnitKind::Sniper, nudged(point(910, 480), -1, 0)),
+            Ok(())
+        );
+        assert_eq!(
+            place(&state, 1, UnitKind::Sniper, nudged(point(910, 480), -2, 0)),
+            Err(PlacementFault::OverlapsWall)
+        );
+        // Below it: the same at y 580.
+        assert_eq!(place(&state, 1, UnitKind::Sniper, point(860, 590)), Ok(()));
+        assert_eq!(
+            place(&state, 1, UnitKind::Sniper, nudged(point(860, 590), 0, -2)),
+            Err(PlacementFault::OverlapsWall)
+        );
+        // On the wall itself, inside the zone.
+        assert_eq!(
+            place(&state, 1, UnitKind::Sniper, point(850, 480)),
+            Err(PlacementFault::OverlapsWall)
+        );
+    }
+
+    #[test]
+    fn r8_24_every_wall_of_the_layout_is_checked() {
+        // Two pillars: the blocked rectangles are x 790 to 890 with y 210 to
+        // 360 and y 600 to 750 (each far edge raw 1 short).
+        let state = duel(WallLayoutId(2), 0);
+        assert_eq!(
+            place(&state, 0, UnitKind::Sniper, point(800, 288)),
+            Err(PlacementFault::OverlapsWall)
+        );
+        assert_eq!(
+            place(&state, 0, UnitKind::Sniper, point(800, 672)),
+            Err(PlacementFault::OverlapsWall)
+        );
+        assert_eq!(place(&state, 0, UnitKind::Sniper, point(780, 672)), Ok(()));
+        assert_eq!(place(&state, 0, UnitKind::Sniper, point(800, 480)), Ok(()));
+    }
+
+    #[test]
+    fn r8_24_without_a_wall_layout_no_wall_is_in_the_way() {
+        let state = open_duel(0);
+        assert_eq!(place(&state, 0, UnitKind::Sniper, point(800, 480)), Ok(()));
+        assert_eq!(place(&state, 1, UnitKind::Sniper, point(850, 480)), Ok(()));
+    }
+
+    #[test]
+    fn r8_24_the_zone_is_named_before_a_pack_and_a_pack_before_a_wall() {
+        let mut state = duel(WallLayoutId(1), 0);
+        // Strikers at (735, 480): x 700 to 770, clear of the wall at 780.
+        state.players[0].packs = vec![placed_pack(UnitKind::Striker, 0, 1, point(735, 480), 1)];
+        // x 825 to 845: over the zone's edge at 840 and over the wall.
+        assert_eq!(
+            place(&state, 0, UnitKind::Sniper, point(835, 480)),
+            Err(PlacementFault::OutsideDeployZone)
+        );
+        // x 755 to 825: over the placed pack and over the wall.
+        assert_eq!(
+            place(&state, 0, UnitKind::Striker, point(790, 485)),
+            Err(PlacementFault::OverlapsPack)
+        );
+        // x 770 to 840: it touches the pack and the zone's edge, and is over
+        // the wall only.
+        assert_eq!(
+            place(&state, 0, UnitKind::Striker, point(805, 480)),
+            Err(PlacementFault::OverlapsWall)
+        );
+    }
+
+    #[test]
+    fn r8_24_a_slot_without_a_seat_has_no_zone_to_place_in() {
+        let state = open_duel(0);
+        assert_eq!(
+            place(&state, 2, UnitKind::Sniper, point(400, 480)),
+            Err(PlacementFault::OutsideDeployZone)
+        );
+    }
+
+    #[test]
+    fn r8_24_an_earlier_entry_with_an_unknown_kind_has_no_box() {
+        let state = open_duel(0);
+        let mut unknown = sniper(1, point(400, 480));
+        unknown.kind = 13;
+        assert_eq!(
+            check_placement(
+                &state,
+                Slot(0),
+                &[unknown],
+                UnitKind::Sniper,
+                point(400, 480),
+                false
+            ),
+            Ok(())
+        );
+    }
+
+    // Validating a plan (R8.22).
+
+    #[test]
+    fn r8_22_an_empty_plan_is_valid_and_keeps_the_gold() {
+        assert_eq!(
+            validate_plan(&open_duel(200), Slot(0), &RoundPlan::default()),
+            Ok(200)
+        );
+        assert_eq!(
+            validate_plan(&open_duel(0), Slot(1), &RoundPlan::default()),
+            Ok(0)
+        );
+    }
+
+    #[test]
+    fn r8_22_step_1_three_packs_are_allowed() {
+        let packs = [
+            sniper(1, point(100, 100)),
+            sniper(2, point(100, 200)),
+            sniper(3, point(100, 300)),
+        ];
+        assert_eq!(
+            validate_plan(&open_duel(300), Slot(0), &plan(&packs, &[])),
+            Ok(0)
+        );
+    }
+
+    #[test]
+    fn r8_22_step_1_a_fourth_pack_is_refused() {
+        let packs = [
+            sniper(1, point(100, 100)),
+            sniper(2, point(100, 200)),
+            sniper(3, point(100, 300)),
+            sniper(4, point(100, 400)),
+        ];
+        assert_eq!(
+            validate_plan(&open_duel(1_000), Slot(0), &plan(&packs, &[])),
+            rejected(PlanFault::PackCount, None)
+        );
+    }
+
+    #[test]
+    fn r8_22_step_1_the_pack_count_comes_before_the_kinds() {
+        let mut unknown = sniper(1, point(100, 100));
+        unknown.kind = 99;
+        assert_eq!(
+            validate_plan(&open_duel(1_000), Slot(0), &plan(&[unknown; 4], &[])),
+            rejected(PlanFault::PackCount, None)
+        );
+    }
+
+    #[test]
+    fn r8_22_step_1_a_kind_must_be_one_of_the_13() {
+        // Kind 12, the Interceptors (cost 200), is the last one.
+        let last_kind = planned_pack(UnitKind::Interceptor, 0, 1, point(100, 100));
+        assert_eq!(last_kind.kind, 12);
+        assert_eq!(
+            validate_plan(&open_duel(200), Slot(0), &plan(&[last_kind], &[])),
+            Ok(0)
+        );
+        for number in [13, 14, 200, 255] {
+            let mut unknown = sniper(2, point(100, 200));
+            unknown.kind = number;
+            assert_eq!(
+                validate_plan(
+                    &open_duel(1_000),
+                    Slot(0),
+                    &plan(&[sniper(1, point(100, 100)), unknown], &[])
+                ),
+                rejected(PlanFault::Kind, Some(1)),
+                "kind {number}"
+            );
+        }
+    }
+
+    #[test]
+    fn r8_22_step_1_a_banned_kind_cannot_be_bought() {
+        let mut state = open_duel(1_000);
+        state.banned = vec![UnitKind::Striker, UnitKind::Sniper];
+        let chaff = planned_pack(UnitKind::Chaff, 0, 1, point(100, 100));
+        assert_eq!(
+            validate_plan(&state, Slot(0), &plan(&[chaff], &[])),
+            Ok(900)
+        );
+        assert_eq!(
+            validate_plan(
+                &state,
+                Slot(0),
+                &plan(&[chaff, sniper(19, point(100, 300))], &[])
+            ),
+            rejected(PlanFault::Kind, Some(1))
+        );
+        assert_eq!(
+            validate_plan(&state, Slot(0), &plan(&[strikers(1, point(400, 480))], &[])),
+            rejected(PlanFault::Kind, Some(0))
+        );
+        // The ban holds for every player.
+        let theirs = planned_pack(UnitKind::Sniper, 1, 1, point(1_200, 480));
+        assert_eq!(
+            validate_plan(&state, Slot(1), &plan(&[theirs], &[])),
+            rejected(PlanFault::Kind, Some(0))
+        );
+    }
+
+    #[test]
+    fn r8_22_every_kind_is_checked_before_any_unit_id() {
+        let wrong_owner = planned_pack(UnitKind::Sniper, 1, 1, point(100, 100));
+        let mut unknown = sniper(2, point(100, 200));
+        unknown.kind = 99;
+        assert_eq!(
+            validate_plan(
+                &open_duel(1_000),
+                Slot(0),
+                &plan(&[wrong_owner, unknown], &[])
+            ),
+            rejected(PlanFault::Kind, Some(1))
+        );
+    }
+
+    #[test]
+    fn r8_22_step_2_a_unit_id_carries_the_players_slot() {
+        let state = open_duel(1_000);
+        let of_slot_1 = planned_pack(UnitKind::Sniper, 1, 1, point(100, 100));
+        assert_eq!(
+            validate_plan(&state, Slot(0), &plan(&[of_slot_1], &[])),
+            rejected(PlanFault::UnitId, Some(0))
+        );
+        let of_slot_0 = planned_pack(UnitKind::Sniper, 0, 1, point(1_200, 100));
+        assert_eq!(
+            validate_plan(&state, Slot(1), &plan(&[of_slot_0], &[])),
+            rejected(PlanFault::UnitId, Some(0))
+        );
+        let own = planned_pack(UnitKind::Sniper, 1, 1, point(1_200, 100));
+        assert_eq!(own.first_unit_id, UnitId(0x0100_0001));
+        assert_eq!(validate_plan(&state, Slot(1), &plan(&[own], &[])), Ok(900));
+    }
+
+    #[test]
+    fn r8_22_step_2_the_first_counter_of_a_match_is_at_least_1() {
+        // Counter 0 of slot 0 is ID 0, "no unit".
+        let state = open_duel(1_000);
+        assert_eq!(
+            validate_plan(&state, Slot(0), &plan(&[sniper(0, point(100, 100))], &[])),
+            rejected(PlanFault::UnitId, Some(0))
+        );
+        assert_eq!(
+            validate_plan(&state, Slot(0), &plan(&[sniper(1, point(100, 100))], &[])),
+            Ok(900)
+        );
+    }
+
+    #[test]
+    fn r8_22_step_2_a_counter_may_not_reuse_one_of_an_earlier_round() {
+        // The Strikers of round 1 took counters 1 to 3: the next free is 4.
+        let state = duel_with_strikers(1_000);
+        for counter in [1, 3] {
+            assert_eq!(
+                validate_plan(
+                    &state,
+                    Slot(0),
+                    &plan(&[sniper(counter, point(100, 100))], &[])
+                ),
+                rejected(PlanFault::UnitId, Some(0))
+            );
+        }
+        assert_eq!(
+            validate_plan(&state, Slot(0), &plan(&[sniper(4, point(100, 100))], &[])),
+            Ok(900)
+        );
+    }
+
+    #[test]
+    fn r8_22_step_2_a_counter_may_not_reuse_one_of_an_earlier_pack_of_the_plan() {
+        // After a pack, the next free counter is that pack's counter + its
+        // size: Strikers at 1 take 1, 2 and 3.
+        let state = open_duel(1_000);
+        let first = strikers(1, point(400, 480));
+        assert_eq!(
+            validate_plan(
+                &state,
+                Slot(0),
+                &plan(&[first, sniper(3, point(100, 100))], &[])
+            ),
+            rejected(PlanFault::UnitId, Some(1))
+        );
+        assert_eq!(
+            validate_plan(
+                &state,
+                Slot(0),
+                &plan(&[first, sniper(4, point(100, 100))], &[])
+            ),
+            Ok(700)
+        );
+    }
+
+    #[test]
+    fn r8_22_step_2_counters_may_leave_gaps() {
+        // A sale or an undo leaves counters that are never used (R8.25).
+        let state = open_duel(1_000);
+        let packs = [strikers(10, point(400, 480)), sniper(500, point(100, 100))];
+        assert_eq!(validate_plan(&state, Slot(0), &plan(&packs, &[])), Ok(700));
+    }
+
+    #[test]
+    fn r8_22_step_2_the_last_unit_of_a_pack_has_at_most_counter_8388607() {
+        let state = open_duel(1_000);
+        // Strikers have 3 units: 8,388,605 to 8,388,607 fit.
+        assert_eq!(
+            validate_plan(
+                &state,
+                Slot(0),
+                &plan(&[strikers(TOP_COUNTER - 2, point(400, 480))], &[])
+            ),
+            Ok(800)
+        );
+        assert_eq!(
+            validate_plan(
+                &state,
+                Slot(0),
+                &plan(&[strikers(TOP_COUNTER - 1, point(400, 480))], &[])
+            ),
+            rejected(PlanFault::UnitId, Some(0))
+        );
+        assert_eq!(
+            validate_plan(
+                &state,
+                Slot(0),
+                &plan(&[sniper(TOP_COUNTER, point(100, 100))], &[])
+            ),
+            Ok(900)
+        );
+        for counter in [TOP_COUNTER + 1, 0xFF_FFFF] {
+            assert_eq!(
+                validate_plan(
+                    &state,
+                    Slot(0),
+                    &plan(&[sniper(counter, point(100, 100))], &[])
+                ),
+                rejected(PlanFault::UnitId, Some(0))
+            );
+        }
+    }
+
+    #[test]
+    fn r8_22_step_2_no_counter_is_left_after_the_highest() {
+        let state = open_duel(1_000);
+        let packs = [
+            sniper(TOP_COUNTER, point(100, 100)),
+            sniper(TOP_COUNTER, point(100, 200)),
+        ];
+        assert_eq!(
+            validate_plan(&state, Slot(0), &plan(&packs, &[])),
+            rejected(PlanFault::UnitId, Some(1))
+        );
+    }
+
+    #[test]
+    fn r8_22_every_unit_id_is_checked_before_any_placement() {
+        let outside = sniper(1, point(-50, -50));
+        let wrong_owner = planned_pack(UnitKind::Sniper, 1, 2, point(100, 100));
+        assert_eq!(
+            validate_plan(
+                &open_duel(1_000),
+                Slot(0),
+                &plan(&[outside, wrong_owner], &[])
+            ),
+            rejected(PlanFault::UnitId, Some(1))
+        );
+    }
+
+    #[test]
+    fn r8_22_step_3_a_pack_outside_the_deploy_zone_is_refused() {
+        let packs = [sniper(1, point(100, 100)), sniper(2, point(5, 5))];
+        assert_eq!(
+            validate_plan(&open_duel(1_000), Slot(0), &plan(&packs, &[])),
+            rejected(
+                PlanFault::Placement(PlacementFault::OutsideDeployZone),
+                Some(1)
+            )
+        );
+    }
+
+    #[test]
+    fn r8_22_step_3_a_pack_over_an_earlier_pack_of_the_plan_is_refused() {
+        let state = open_duel(1_000);
+        let first = sniper(1, point(100, 100));
+        assert_eq!(
+            validate_plan(
+                &state,
+                Slot(0),
+                &plan(&[first, sniper(2, point(110, 110))], &[])
+            ),
+            rejected(PlanFault::Placement(PlacementFault::OverlapsPack), Some(1))
+        );
+        // Touching is allowed.
+        assert_eq!(
+            validate_plan(
+                &state,
+                Slot(0),
+                &plan(&[first, sniper(2, point(120, 100))], &[])
+            ),
+            Ok(800)
+        );
+        // The third pack is checked against the first as well.
+        let packs = [
+            first,
+            sniper(2, point(300, 300)),
+            sniper(3, point(100, 100)),
+        ];
+        assert_eq!(
+            validate_plan(&state, Slot(0), &plan(&packs, &[])),
+            rejected(PlanFault::Placement(PlacementFault::OverlapsPack), Some(2))
+        );
+    }
+
+    #[test]
+    fn r8_22_step_3_a_pack_over_a_pack_from_an_earlier_round_is_refused() {
+        let state = duel_with_strikers(1_000);
+        let packs = [sniper(4, point(100, 100)), sniper(5, point(430, 480))];
+        assert_eq!(
+            validate_plan(&state, Slot(0), &plan(&packs, &[])),
+            rejected(PlanFault::Placement(PlacementFault::OverlapsPack), Some(1))
+        );
+    }
+
+    #[test]
+    fn r8_22_step_3_a_pack_on_or_too_close_to_a_wall_is_refused() {
+        // Centre block: blocked from x 780 on (see the placement tests).
+        let state = duel(WallLayoutId(1), 1_000);
+        assert_eq!(
+            validate_plan(&state, Slot(0), &plan(&[sniper(1, point(800, 480))], &[])),
+            rejected(PlanFault::Placement(PlacementFault::OverlapsWall), Some(0))
+        );
+        assert_eq!(
+            validate_plan(&state, Slot(0), &plan(&[sniper(1, point(770, 480))], &[])),
+            Ok(900)
+        );
+    }
+
+    #[test]
+    fn r8_22_placements_are_checked_before_techs() {
+        let outside = sniper(1, point(5, 5));
+        let unknown_tech = PlannedTech { kind: 7, tech: 0 };
+        assert_eq!(
+            validate_plan(
+                &open_duel(1_000),
+                Slot(0),
+                &plan(&[outside], &[unknown_tech])
+            ),
+            rejected(
+                PlanFault::Placement(PlacementFault::OutsideDeployZone),
+                Some(0)
+            )
+        );
+    }
+
+    #[test]
+    fn r8_22_step_4_a_tech_number_must_be_one_of_the_31() {
+        let state = duel_with_strikers(1_000);
+        for number in [0, 32, 255] {
+            let unknown = PlannedTech {
+                kind: UnitKind::Striker as u8,
+                tech: number,
+            };
+            assert_eq!(
+                validate_plan(&state, Slot(0), &plan(&[], &[unknown])),
+                rejected(PlanFault::Tech(TechFault::NotForKind), Some(0)),
+                "tech {number}"
+            );
+        }
+        // Tech 31, Flak Burst, is the last one, and it is for Interceptors.
+        let interceptors = planned_pack(UnitKind::Interceptor, 0, 4, point(100, 100));
+        let last = planned_tech(UnitKind::Interceptor, Tech::FlakBurst);
+        assert_eq!(last.tech, 31);
+        assert_eq!(
+            validate_plan(&state, Slot(0), &plan(&[interceptors], &[last])),
+            Ok(600)
+        );
+    }
+
+    #[test]
+    fn r8_22_step_4_a_tech_must_apply_to_the_kind() {
+        // Overdrive is not a Striker tech (section 12.3); Rapid Fire is.
+        let state = duel_with_strikers(1_000);
+        let rapid_fire = planned_tech(UnitKind::Striker, Tech::RapidFire);
+        let overdrive = planned_tech(UnitKind::Striker, Tech::Overdrive);
+        assert_eq!(
+            validate_plan(&state, Slot(0), &plan(&[], &[rapid_fire])),
+            Ok(800)
+        );
+        assert_eq!(
+            validate_plan(&state, Slot(0), &plan(&[], &[rapid_fire, overdrive])),
+            rejected(PlanFault::Tech(TechFault::NotForKind), Some(1))
+        );
+    }
+
+    #[test]
+    fn r8_22_step_4_a_tech_for_an_unknown_kind_applies_to_nothing() {
+        let state = duel_with_strikers(1_000);
+        for number in [13, 255] {
+            let tech = PlannedTech {
+                kind: number,
+                tech: Tech::ArmourBoost as u8,
+            };
+            assert_eq!(
+                validate_plan(&state, Slot(0), &plan(&[], &[tech])),
+                rejected(PlanFault::Tech(TechFault::NotForKind), Some(0)),
+                "kind {number}"
+            );
+        }
+    }
+
+    #[test]
+    fn r8_22_step_4_a_tech_owned_for_that_kind_cannot_be_bought_again() {
+        let mut state = duel_with_strikers(1_000);
+        state.players[0].techs = vec![owned(UnitKind::Striker, Tech::RangeBoost)];
+        let range = planned_tech(UnitKind::Striker, Tech::RangeBoost);
+        assert_eq!(
+            validate_plan(&state, Slot(0), &plan(&[], &[range])),
+            rejected(PlanFault::Tech(TechFault::AlreadyOwned), Some(0))
+        );
+    }
+
+    #[test]
+    fn r8_22_step_4_a_tech_cannot_be_bought_twice_in_one_plan() {
+        let state = duel_with_strikers(5_000);
+        let range = planned_tech(UnitKind::Striker, Tech::RangeBoost);
+        let armour = planned_tech(UnitKind::Striker, Tech::ArmourBoost);
+        assert_eq!(
+            validate_plan(&state, Slot(0), &plan(&[], &[range, armour, range])),
+            rejected(PlanFault::Tech(TechFault::AlreadyOwned), Some(2))
+        );
+    }
+
+    #[test]
+    fn r8_22_step_4_the_same_tech_may_be_owned_for_another_kind() {
+        // Range Boost for Strikers is owned; Range Boost for Rangers is a
+        // different purchase, and the first Ranger tech: 200.
+        let mut state = duel_with_strikers(1_000);
+        state.players[0].techs = vec![owned(UnitKind::Striker, Tech::RangeBoost)];
+        let rangers = planned_pack(UnitKind::Ranger, 0, 4, point(400, 600));
+        let range = planned_tech(UnitKind::Ranger, Tech::RangeBoost);
+        assert_eq!(
+            validate_plan(&state, Slot(0), &plan(&[rangers], &[range])),
+            Ok(600)
+        );
+    }
+
+    #[test]
+    fn r8_22_step_4_a_tech_needs_a_placed_pack_of_its_kind() {
+        let state = duel_with_strikers(1_000);
+        let range = planned_tech(UnitKind::Ranger, Tech::RangeBoost);
+        let armour = planned_tech(UnitKind::Striker, Tech::ArmourBoost);
+        // Strikers were placed in an earlier round; Rangers never were.
+        assert_eq!(
+            validate_plan(&state, Slot(0), &plan(&[], &[armour])),
+            Ok(800)
+        );
+        assert_eq!(
+            validate_plan(&state, Slot(0), &plan(&[], &[armour, range])),
+            rejected(PlanFault::Tech(TechFault::NoPackOfKind), Some(1))
+        );
+        // A pack of this plan counts.
+        let rangers = planned_pack(UnitKind::Ranger, 0, 4, point(400, 600));
+        assert_eq!(
+            validate_plan(&state, Slot(0), &plan(&[rangers], &[armour, range])),
+            Ok(400)
+        );
+    }
+
+    #[test]
+    fn r8_22_step_4_another_players_pack_does_not_count() {
+        let state = duel_with_strikers(1_000);
+        let armour = planned_tech(UnitKind::Striker, Tech::ArmourBoost);
+        assert_eq!(
+            validate_plan(&state, Slot(1), &plan(&[], &[armour])),
+            rejected(PlanFault::Tech(TechFault::NoPackOfKind), Some(0))
+        );
+    }
+
+    #[test]
+    fn r8_22_step_4_the_three_tech_checks_are_made_in_the_rules_order() {
+        // Not for the kind, and no pack of the kind either.
+        let state = open_duel(1_000);
+        let overdrive = planned_tech(UnitKind::Striker, Tech::Overdrive);
+        assert_eq!(
+            validate_plan(&state, Slot(0), &plan(&[], &[overdrive])),
+            rejected(PlanFault::Tech(TechFault::NotForKind), Some(0))
+        );
+        // A state made by hand: a tech owned for a kind with no pack.
+        let mut state = open_duel(1_000);
+        state.players[0].techs = vec![owned(UnitKind::Ranger, Tech::Pierce)];
+        let pierce = planned_tech(UnitKind::Ranger, Tech::Pierce);
+        assert_eq!(
+            validate_plan(&state, Slot(0), &plan(&[], &[pierce])),
+            rejected(PlanFault::Tech(TechFault::AlreadyOwned), Some(0))
+        );
+    }
+
+    #[test]
+    fn r8_22_techs_are_checked_before_the_gold() {
+        // The Strikers alone cost more than the player has.
+        let state = open_duel(100);
+        let overdrive = planned_tech(UnitKind::Striker, Tech::Overdrive);
+        assert_eq!(
+            validate_plan(
+                &state,
+                Slot(0),
+                &plan(&[strikers(1, point(400, 480))], &[overdrive])
+            ),
+            rejected(PlanFault::Tech(TechFault::NotForKind), Some(0))
+        );
+    }
+
+    #[test]
+    fn r8_22_step_5_the_plan_may_cost_all_the_gold_but_not_more() {
+        let packs = [strikers(1, point(400, 480))];
+        assert_eq!(
+            validate_plan(&open_duel(200), Slot(0), &plan(&packs, &[])),
+            Ok(0)
+        );
+        assert_eq!(
+            validate_plan(&open_duel(199), Slot(0), &plan(&packs, &[])),
+            rejected(PlanFault::Gold, None)
+        );
+        assert_eq!(
+            validate_plan(&open_duel(0), Slot(0), &plan(&packs, &[])),
+            rejected(PlanFault::Gold, None)
+        );
+    }
+
+    #[test]
+    fn r8_22_step_5_the_remainder_is_the_gold_after_the_round() {
+        // Artillery 300 + Chaff 100 + Sniper 100 of 750.
+        let packs = [
+            planned_pack(UnitKind::Artillery, 0, 1, point(400, 480)),
+            planned_pack(UnitKind::Chaff, 0, 3, point(400, 600)),
+            sniper(21, point(100, 100)),
+        ];
+        assert_eq!(
+            validate_plan(&open_duel(750), Slot(0), &plan(&packs, &[])),
+            Ok(250)
+        );
+    }
+
+    #[test]
+    fn r8_22_step_5_techs_count_towards_the_cost() {
+        // Strikers 200 and their first tech 200.
+        let packs = [strikers(1, point(400, 480))];
+        let techs = [planned_tech(UnitKind::Striker, Tech::RangeBoost)];
+        assert_eq!(
+            validate_plan(&open_duel(400), Slot(0), &plan(&packs, &techs)),
+            Ok(0)
+        );
+        assert_eq!(
+            validate_plan(&open_duel(399), Slot(0), &plan(&packs, &techs)),
+            rejected(PlanFault::Gold, None)
+        );
+    }
+
+    #[test]
+    fn example_14_tech_prices_in_one_plan() {
+        // Strikers 200 and Rangers 200; Striker techs 200, 400 and 600; the
+        // first Ranger tech 200 whatever is owned for Strikers: 1,800.
+        let packs = [
+            strikers(1, point(400, 480)),
+            planned_pack(UnitKind::Ranger, 0, 4, point(400, 600)),
+        ];
+        let techs = [
+            planned_tech(UnitKind::Striker, Tech::RangeBoost),
+            planned_tech(UnitKind::Striker, Tech::ArmourBoost),
+            planned_tech(UnitKind::Ranger, Tech::RangeBoost),
+            planned_tech(UnitKind::Striker, Tech::HardenedFrame),
+        ];
+        assert_eq!(
+            validate_plan(&open_duel(2_000), Slot(0), &plan(&packs, &techs)),
+            Ok(200)
+        );
+        assert_eq!(
+            validate_plan(&open_duel(1_800), Slot(0), &plan(&packs, &techs)),
+            Ok(0)
+        );
+        assert_eq!(
+            validate_plan(&open_duel(1_799), Slot(0), &plan(&packs, &techs)),
+            rejected(PlanFault::Gold, None)
+        );
+    }
+
+    #[test]
+    fn example_14_tech_prices_count_the_techs_of_earlier_rounds() {
+        let mut state = duel_with_strikers(600);
+        state.players[0]
+            .packs
+            .push(placed_pack(UnitKind::Ranger, 0, 4, point(400, 600), 1));
+        state.players[0].next_unit_counter = 7;
+        state.players[0].techs = vec![
+            owned(UnitKind::Striker, Tech::RangeBoost),
+            owned(UnitKind::Striker, Tech::ArmourBoost),
+        ];
+        // The third Striker tech costs 600.
+        let third = planned_tech(UnitKind::Striker, Tech::HardenedFrame);
+        assert_eq!(validate_plan(&state, Slot(0), &plan(&[], &[third])), Ok(0));
+        state.players[0].gold = 599;
+        assert_eq!(
+            validate_plan(&state, Slot(0), &plan(&[], &[third])),
+            rejected(PlanFault::Gold, None)
+        );
+        // The first Ranger tech costs 200 whatever is owned for Strikers.
+        let first = planned_tech(UnitKind::Ranger, Tech::Entrench);
+        assert_eq!(
+            validate_plan(&state, Slot(0), &plan(&[], &[first])),
+            Ok(399)
+        );
+    }
+
+    #[test]
+    fn r8_22_a_plan_for_a_slot_without_a_player_is_refused() {
+        let state = open_duel(1_000);
+        assert_eq!(
+            validate_plan(&state, Slot(2), &RoundPlan::default()),
+            rejected(PlanFault::UnitId, None)
+        );
+        let pack = planned_pack(UnitKind::Sniper, 2, 1, point(400, 480));
+        assert_eq!(
+            validate_plan(&state, Slot(2), &plan(&[pack], &[])),
+            rejected(PlanFault::UnitId, None)
+        );
+    }
+
+    #[test]
+    fn r7_11_values_out_of_every_range_are_refused_without_a_panic() {
+        let state = open_duel(u32::MAX);
+        let far = |x: Fx, y: Fx| PlannedPack {
+            kind: UnitKind::Chaff as u8,
+            centre: Vec2 { x, y },
+            rotated: true,
+            first_unit_id: UnitId(1),
+        };
+        for pack in [
+            far(Fx::MAX, Fx::MAX),
+            far(Fx::MIN, Fx::MIN),
+            far(Fx::MAX, Fx::MIN),
+        ] {
+            assert_eq!(
+                validate_plan(&state, Slot(0), &plan(&[pack], &[])),
+                rejected(
+                    PlanFault::Placement(PlacementFault::OutsideDeployZone),
+                    Some(0)
+                )
+            );
+        }
+        let mut no_such_id = far(Fx::ZERO, Fx::ZERO);
+        no_such_id.first_unit_id = UnitId(u32::MAX);
+        assert_eq!(
+            validate_plan(&state, Slot(0), &plan(&[no_such_id], &[])),
+            rejected(PlanFault::UnitId, Some(0))
+        );
+        let noise = RoundPlan {
+            packs: vec![no_such_id; 1_000],
+            techs: vec![
+                PlannedTech {
+                    kind: 255,
+                    tech: 255
+                };
+                1_000
+            ],
+        };
+        assert_eq!(
+            validate_plan(&state, Slot(0), &noise),
+            rejected(PlanFault::PackCount, None)
+        );
+        let only_techs = RoundPlan {
+            packs: Vec::new(),
+            techs: noise.techs.clone(),
+        };
+        assert_eq!(
+            validate_plan(&state, Slot(0), &only_techs),
+            rejected(PlanFault::Tech(TechFault::NotForKind), Some(0))
+        );
+    }
+
+    // Applying a plan (R8.22, R8.17).
+
+    /// Round 2 of a duel: player 0 placed Strikers in round 1 and owns Range
+    /// Boost for them; player 1 placed a Sniper. Both hold 1,000 gold.
+    fn second_round() -> MatchState {
+        let mut state = duel_with_strikers(1_000);
+        state.players[0].techs = vec![owned(UnitKind::Striker, Tech::RangeBoost)];
+        state.players[1].packs = vec![placed_pack(UnitKind::Sniper, 1, 1, point(1_200, 480), 1)];
+        state.players[1].next_unit_counter = 2;
+        state.pack_totals = vec![no_totals(0x0000_0001), no_totals(0x0100_0001)];
+        state
+    }
+
+    fn no_totals(pack: u32) -> PackTotals {
+        PackTotals {
+            pack: PackId(pack),
+            last_round: StatTotals::default(),
+            whole_match: StatTotals::default(),
+        }
+    }
+
+    /// Chaff (18 units from counter 4) and a rotated Sniper (counter 30),
+    /// the second Striker tech (400) and the first Chaff tech (200): 800.
+    fn second_round_plan() -> RoundPlan {
+        let mut lone = sniper(30, point(200, 300));
+        lone.rotated = true;
+        plan(
+            &[planned_pack(UnitKind::Chaff, 0, 4, point(200, 100)), lone],
+            &[
+                planned_tech(UnitKind::Striker, Tech::ArmourBoost),
+                planned_tech(UnitKind::Chaff, Tech::Frenzy),
+            ],
+        )
+    }
+
+    #[test]
+    fn r8_22_a_valid_plan_is_applied_to_the_players_state() {
+        let mut state = second_round();
+        let before = state.clone();
+        assert_eq!(
+            validate_plan(&state, Slot(0), &second_round_plan()),
+            Ok(200)
+        );
+        assert_eq!(
+            apply_plan(&mut state, Slot(0), &second_round_plan()),
+            Ok(200)
+        );
+
+        let player = &state.players[0];
+        assert_eq!(player.gold, 200);
+        // The packs are placed in purchase order with the round number.
+        assert_eq!(
+            player.packs,
+            vec![
+                placed_pack(UnitKind::Striker, 0, 1, point(400, 480), 1),
+                placed_pack(UnitKind::Chaff, 0, 4, point(200, 100), 2),
+                PlacedPack {
+                    kind: UnitKind::Sniper,
+                    centre: point(200, 300),
+                    rotated: true,
+                    first_unit_id: UnitId(30),
+                    round: 2,
+                },
+            ]
+        );
+        // The techs are owned in purchase order.
+        assert_eq!(
+            player.techs,
+            vec![
+                owned(UnitKind::Striker, Tech::RangeBoost),
+                owned(UnitKind::Striker, Tech::ArmourBoost),
+                owned(UnitKind::Chaff, Tech::Frenzy),
+            ]
+        );
+        // The last pack's counter + its size.
+        assert_eq!(player.next_unit_counter, 31);
+        assert_eq!(player.lp, 3_000);
+        assert!(!player.out);
+        // Nothing else moved.
+        assert_eq!(state.players[1], before.players[1]);
+        assert_eq!(state.round, 2);
+        assert_eq!(state.banned, before.banned);
+        assert_eq!(state.layout, before.layout);
+        assert_eq!(state.wall_layout, before.wall_layout);
+    }
+
+    #[test]
+    fn r8_17_a_placed_pack_gets_its_totals_at_zero_in_pack_id_order() {
+        // R6.20: a pack's ID is the ID of its first unit.
+        let mut state = second_round();
+        assert_eq!(
+            apply_plan(&mut state, Slot(0), &second_round_plan()),
+            Ok(200)
+        );
+        assert_eq!(
+            state.pack_totals,
+            vec![
+                no_totals(0x0000_0001),
+                no_totals(0x0000_0004),
+                no_totals(0x0000_001E),
+                no_totals(0x0100_0001),
+            ]
+        );
+    }
+
+    #[test]
+    fn r8_22_the_next_plan_starts_from_the_applied_one() {
+        let mut state = second_round();
+        assert_eq!(
+            apply_plan(&mut state, Slot(0), &second_round_plan()),
+            Ok(200)
+        );
+        state.round = 3;
+        // Counter 30 was the Sniper's: the next free one is 31.
+        assert_eq!(
+            apply_plan(
+                &mut state,
+                Slot(0),
+                &plan(&[sniper(30, point(300, 300))], &[])
+            ),
+            rejected(PlanFault::UnitId, Some(0))
+        );
+        // The Sniper of round 2 is in the way at (200, 300).
+        assert_eq!(
+            apply_plan(
+                &mut state,
+                Slot(0),
+                &plan(&[sniper(31, point(200, 300))], &[])
+            ),
+            rejected(PlanFault::Placement(PlacementFault::OverlapsPack), Some(0))
+        );
+        // Frenzy is owned now; Overwhelm is the second Chaff tech: 400 of
+        // the 200 left.
+        let frenzy = planned_tech(UnitKind::Chaff, Tech::Frenzy);
+        assert_eq!(
+            apply_plan(&mut state, Slot(0), &plan(&[], &[frenzy])),
+            rejected(PlanFault::Tech(TechFault::AlreadyOwned), Some(0))
+        );
+        let overwhelm = planned_tech(UnitKind::Chaff, Tech::Overwhelm);
+        assert_eq!(
+            apply_plan(&mut state, Slot(0), &plan(&[], &[overwhelm])),
+            rejected(PlanFault::Gold, None)
+        );
+        assert_eq!(
+            apply_plan(
+                &mut state,
+                Slot(0),
+                &plan(&[sniper(31, point(300, 300))], &[])
+            ),
+            Ok(100)
+        );
+        assert_eq!(state.players[0].packs.len(), 4);
+        assert_eq!(state.players[0].packs[3].round, 3);
+        assert_eq!(state.players[0].next_unit_counter, 32);
+    }
+
+    #[test]
+    fn r8_22_an_empty_plan_changes_nothing() {
+        let mut state = second_round();
+        let before = state.clone();
+        assert_eq!(
+            apply_plan(&mut state, Slot(1), &RoundPlan::default()),
+            Ok(1_000)
+        );
+        assert_eq!(state, before);
+    }
+
+    #[test]
+    fn r8_22_a_plan_that_fails_leaves_the_state_unchanged() {
+        let good = second_round_plan();
+        let with_packs = |packs: &[PlannedPack]| plan(packs, &good.techs);
+        let with_techs = |techs: &[PlannedTech]| plan(&good.packs, techs);
+        let mut unknown_kind = good.packs[1];
+        unknown_kind.kind = 13;
+        let mut wrong_owner = good.packs[1];
+        wrong_owner.first_unit_id = UnitId(0x0100_001E);
+        let mut on_the_strikers = good.packs[1];
+        on_the_strikers.centre = point(400, 480);
+        let first = good.packs[0];
+        let failing = [
+            (
+                with_packs(&[
+                    first,
+                    good.packs[1],
+                    sniper(40, point(300, 300)),
+                    sniper(41, point(300, 400)),
+                ]),
+                PlanFault::PackCount,
+                None,
+            ),
+            (with_packs(&[first, unknown_kind]), PlanFault::Kind, Some(1)),
+            (
+                with_packs(&[first, wrong_owner]),
+                PlanFault::UnitId,
+                Some(1),
+            ),
+            (
+                with_packs(&[first, on_the_strikers]),
+                PlanFault::Placement(PlacementFault::OverlapsPack),
+                Some(1),
+            ),
+            (
+                with_techs(&[good.techs[0], good.techs[0]]),
+                PlanFault::Tech(TechFault::AlreadyOwned),
+                Some(1),
+            ),
+            (
+                with_techs(&[
+                    good.techs[0],
+                    good.techs[1],
+                    planned_tech(UnitKind::Striker, Tech::HardenedFrame),
+                ]),
+                PlanFault::Gold,
+                None,
+            ),
+        ];
+        for (bad_plan, fault, index) in failing {
+            let mut state = second_round();
+            let before = state.clone();
+            assert_eq!(
+                apply_plan(&mut state, Slot(0), &bad_plan),
+                rejected(fault, index)
+            );
+            assert_eq!(state, before, "{fault:?}");
+            assert_eq!(
+                validate_plan(&state, Slot(0), &bad_plan),
+                rejected(fault, index)
+            );
+        }
+    }
+
+    #[test]
+    fn r8_22_a_plan_for_a_slot_without_a_player_changes_nothing() {
+        let mut state = second_round();
+        let before = state.clone();
+        assert_eq!(
+            apply_plan(&mut state, Slot(7), &RoundPlan::default()),
+            rejected(PlanFault::UnitId, None)
+        );
+        assert_eq!(state, before);
+    }
+}

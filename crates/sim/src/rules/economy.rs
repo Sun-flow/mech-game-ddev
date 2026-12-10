@@ -31,3 +31,116 @@ pub fn tech_cost(owned_for_kind: u32) -> u32 {
 pub fn army_value(player: &PlayerState) -> u32 {
     todo!()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{army_value, begin_round, round_gold, tech_cost};
+    use crate::data::{LayoutId, UnitKind, WallLayoutId};
+    use crate::rules::match_state::test_support::{fresh_player, placed_pack, point};
+    use crate::rules::new_match;
+
+    #[test]
+    fn r8_20_round_n_grants_200_times_n_gold() {
+        assert_eq!(round_gold(1), 200);
+        assert_eq!(round_gold(2), 400);
+        assert_eq!(round_gold(3), 600);
+        assert_eq!(round_gold(10), 2_000);
+    }
+
+    #[test]
+    fn r8_20_the_gold_of_a_round_number_too_large_saturates() {
+        assert_eq!(round_gold(u32::MAX), u32::MAX);
+    }
+
+    #[test]
+    fn r8_20_the_first_build_phase_is_round_1_and_grants_200() {
+        let mut state = new_match(LayoutId::Duel, WallLayoutId::NONE);
+        begin_round(&mut state);
+        assert_eq!(state.round, 1);
+        assert_eq!(state.players[0].gold, 200);
+        assert_eq!(state.players[1].gold, 200);
+    }
+
+    #[test]
+    fn r8_20_gold_is_added_to_what_the_player_kept() {
+        // Section 12.8, player 1: 100 kept after round 2, 600 granted in
+        // round 3.
+        let mut state = new_match(LayoutId::Duel, WallLayoutId::NONE);
+        state.round = 2;
+        state.players[0].gold = 0;
+        state.players[1].gold = 100;
+        begin_round(&mut state);
+        assert_eq!(state.round, 3);
+        assert_eq!(state.players[0].gold, 600);
+        assert_eq!(state.players[1].gold, 700);
+    }
+
+    #[test]
+    fn r8_20_a_new_round_changes_only_the_round_number_and_the_gold() {
+        let mut state = new_match(LayoutId::Test8, WallLayoutId::NONE);
+        state.players[5].lp = 12;
+        state.players[6].out = true;
+        begin_round(&mut state);
+        begin_round(&mut state);
+        let mut expected = new_match(LayoutId::Test8, WallLayoutId::NONE);
+        expected.round = 2;
+        expected.players[5].lp = 12;
+        expected.players[6].out = true;
+        for player in &mut expected.players {
+            // 200 for round 1 and 400 for round 2.
+            player.gold = 600;
+        }
+        assert_eq!(state, expected);
+    }
+
+    #[test]
+    fn example_14_tech_prices() {
+        // The first tech for a kind costs 200, the second 400, the third 600.
+        assert_eq!(tech_cost(0), 200);
+        assert_eq!(tech_cost(1), 400);
+        assert_eq!(tech_cost(2), 600);
+        assert_eq!(tech_cost(5), 1_200);
+    }
+
+    #[test]
+    fn r8_22_the_cost_of_a_tech_never_overflows() {
+        assert_eq!(tech_cost(u32::MAX), u32::MAX);
+    }
+
+    #[test]
+    fn r8_26_army_value_is_the_summed_cost_of_the_placed_packs() {
+        let mut player = fresh_player(0, 0);
+        assert_eq!(army_value(&player), 0);
+        // Section 12.8: three packs of 200 are 600.
+        player.packs = vec![
+            placed_pack(UnitKind::Striker, 0, 1, point(400, 480), 1),
+            placed_pack(UnitKind::Sentinel, 0, 4, point(400, 300), 2),
+            placed_pack(UnitKind::Ranger, 0, 6, point(400, 600), 3),
+        ];
+        assert_eq!(army_value(&player), 600);
+    }
+
+    #[test]
+    fn r8_26_army_value_reads_each_packs_cost_from_the_pack_table() {
+        // Section 12.8, player 1: Chaff 100, Scouts 100, Artillery 300,
+        // Shields 300, Dragoons 200 and Sniper 100 are 1,100.
+        let mut player = fresh_player(1, 1);
+        player.packs = vec![
+            placed_pack(UnitKind::Chaff, 1, 1, point(1_200, 100), 1),
+            placed_pack(UnitKind::Scout, 1, 19, point(1_200, 200), 1),
+            placed_pack(UnitKind::Artillery, 1, 25, point(1_200, 300), 2),
+            placed_pack(UnitKind::Shield, 1, 27, point(1_200, 400), 3),
+            placed_pack(UnitKind::Dragoon, 1, 29, point(1_200, 500), 3),
+            placed_pack(UnitKind::Sniper, 1, 33, point(1_200, 600), 3),
+        ];
+        assert_eq!(army_value(&player), 1_100);
+    }
+
+    #[test]
+    fn r8_26_army_value_does_not_depend_on_gold_or_techs() {
+        let mut player = fresh_player(0, 0);
+        player.packs = vec![placed_pack(UnitKind::Artillery, 0, 1, point(400, 480), 1)];
+        player.gold = 900;
+        assert_eq!(army_value(&player), 300);
+    }
+}
