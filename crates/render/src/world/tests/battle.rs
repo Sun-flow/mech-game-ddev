@@ -1,0 +1,686 @@
+//! The battle: units between ticks, facing, patterns, health bars,
+//! barriers, projectiles and the marks timed by the clock (sections 6.8,
+//! 10.6, 11, 12.6 and 12.9).
+
+use settings::{HealthBars, TeamPatterns};
+use sim::{BattleEvent, BattleState, Fx, Projectile, ProjectileId, ProjectileKind, UnitKind};
+
+use super::*;
+use crate::look::{proportions, world_colours};
+
+/// One frame of `state` through the identity camera.
+fn frame_of(
+    state: &BattleState,
+    previous: &[(UnitId, Vec2)],
+    fraction: f32,
+    settings: &InterfaceSettings,
+) -> DrawList {
+    let camera = identity_camera();
+    paint_once(&input(
+        &camera,
+        settings,
+        Some(duel_world(battle_scene(state, previous, fraction, &[]))),
+    ))
+}
+
+/// One frame at `now_ms` with `events`, drawn by `painter`.
+fn frame_at(
+    painter: &mut Painter,
+    state: &BattleState,
+    events: &[BattleEvent],
+    now_ms: u64,
+    settings: &InterfaceSettings,
+) -> DrawList {
+    let camera = identity_camera();
+    let mut frame = input(
+        &camera,
+        settings,
+        Some(duel_world(battle_scene(state, &[], 0.0, events))),
+    );
+    frame.now_ms = now_ms;
+    painter.paint(&frame)
+}
+
+// ---------------------------------------------------------------------------
+// Section 6.8: between ticks.
+// ---------------------------------------------------------------------------
+
+/// Section 6.8: a unit is drawn between its position at the previous tick
+/// and at the current one, blended by the fraction of a tick that has
+/// passed: a quarter of the way from (100, 500) to (200, 500) is (125, 500).
+#[test]
+fn section_6_8_a_unit_is_drawn_between_its_two_tick_positions() {
+    let state = battle(vec![unit(id(0, 1), UnitKind::Sentinel, [200.0, 500.0])]);
+    let previous = [(id(0, 1), at(100.0, 500.0))];
+    let list = frame_of(&state, &previous, 0.25, &settings());
+    let middle = middle_of(&list, entry_colour(1));
+    assert!(distance(middle, [125.0, 500.0]) < 0.01, "{middle:?}");
+}
+
+/// Section 6.8 (`BattleScene`): "A unit that is not listed is drawn where
+/// it is."
+#[test]
+fn section_6_8_a_unit_without_a_previous_position_is_drawn_where_it_is() {
+    let state = battle(vec![unit(id(0, 1), UnitKind::Sentinel, [200.0, 500.0])]);
+    let list = frame_of(&state, &[], 0.5, &settings());
+    let middle = middle_of(&list, entry_colour(1));
+    assert!(distance(middle, [200.0, 500.0]) < 0.01, "{middle:?}");
+}
+
+// ---------------------------------------------------------------------------
+// Section 12.9: facing.
+// ---------------------------------------------------------------------------
+
+/// Whether the Striker's triangle at `centre` points along `facing`: its
+/// tip is on the circle of radius 10 that way, and its back is r / 2
+/// behind the centre (section 12.9: a regular triangle on the circle).
+fn points_along(list: &DrawList, centre: [f32; 2], facing: [f32; 2], colour: Rgb) -> bool {
+    let ahead = [centre[0] + 9.0 * facing[0], centre[1] + 9.0 * facing[1]];
+    let behind = [centre[0] - 9.0 * facing[0], centre[1] - 9.0 * facing[1]];
+    top_rgb_at(list, ahead) == Some(colour) && top_rgb_at(list, behind) != Some(colour)
+}
+
+/// Section 12.9: "A unit faces its target".
+#[test]
+fn section_12_9_a_unit_faces_its_target() {
+    let mut striker = unit(id(0, 1), UnitKind::Striker, [300.0, 500.0]);
+    striker.target = id(1, 1);
+    let target = unit(id(1, 1), UnitKind::Chaff, [300.0, 300.0]);
+    // It moves along +x, but the target, up the screen, wins.
+    let previous = [(id(0, 1), at(290.0, 500.0))];
+    let state = battle(vec![striker, target]);
+    let list = frame_of(&state, &previous, 0.5, &settings());
+    assert!(points_along(
+        &list,
+        [295.0, 500.0],
+        [0.0, -1.0],
+        entry_colour(1)
+    ));
+}
+
+/// Section 12.9: "or its direction of movement when it has none".
+#[test]
+fn section_12_9_without_a_target_a_unit_faces_the_way_it_moves() {
+    let state = battle(vec![unit(id(0, 1), UnitKind::Striker, [310.0, 500.0])]);
+    let previous = [(id(0, 1), at(300.0, 500.0))];
+    let list = frame_of(&state, &previous, 0.5, &settings());
+    assert!(points_along(
+        &list,
+        [305.0, 500.0],
+        [1.0, 0.0],
+        entry_colour(1)
+    ));
+}
+
+/// Section 12.9: "and the centre of the arena before it has had either":
+/// the duel's centre is (480, 840), straight down from (480, 600).
+#[test]
+fn section_12_9_before_either_a_unit_faces_the_centre_of_the_arena() {
+    let state = battle(vec![unit(id(0, 1), UnitKind::Striker, [480.0, 600.0])]);
+    let list = frame_of(&state, &[], 0.0, &settings());
+    assert!(points_along(
+        &list,
+        [480.0, 600.0],
+        [0.0, 1.0],
+        entry_colour(1)
+    ));
+}
+
+/// Section 12.9: facing "is display only and is not in the simulation
+/// state", so the painter keeps it: a unit that has moved and then stands
+/// still, with no target, keeps facing the way it last moved.
+#[test]
+fn section_12_9_a_unit_that_stops_keeps_its_facing() {
+    let mut painter = Painter::new();
+    let (camera, settings) = (identity_camera(), settings());
+    let state = battle(vec![unit(id(0, 1), UnitKind::Striker, [480.0, 600.0])]);
+    let previous = [(id(0, 1), at(470.0, 600.0))];
+    let moving = painter.paint(&input(
+        &camera,
+        &settings,
+        Some(duel_world(battle_scene(&state, &previous, 0.0, &[]))),
+    ));
+    assert!(points_along(
+        &moving,
+        [470.0, 600.0],
+        [1.0, 0.0],
+        entry_colour(1)
+    ));
+    let standing = painter.paint(&input(
+        &camera,
+        &settings,
+        Some(duel_world(battle_scene(&state, &[], 0.0, &[]))),
+    ));
+    assert!(points_along(
+        &standing,
+        [480.0, 600.0],
+        [1.0, 0.0],
+        entry_colour(1)
+    ));
+}
+
+// ---------------------------------------------------------------------------
+// Section 12.6: team colours, patterns and the rim.
+// ---------------------------------------------------------------------------
+
+/// A Sentinel of slot 0 drawn with team entry 6 (vermilion, half), moving
+/// along `direction` to (500, 500).
+fn half_pattern_sentinel(direction: [f32; 2]) -> DrawList {
+    let state = battle(vec![unit(id(0, 1), UnitKind::Sentinel, [500.0, 500.0])]);
+    let previous = [(id(0, 1), at(500.0 - direction[0], 500.0 - direction[1]))];
+    let scene = battle_scene(&state, &previous, 0.999, &[]);
+    let mut world = duel_world(scene);
+    world.team_entries[0] = 6;
+    let (camera, settings) = (identity_camera(), settings());
+    paint_once(&input(&camera, &settings, Some(world)))
+}
+
+/// Section 12.6: a unit is its shape filled with its team's colour, the
+/// pattern in ink inside it, a rim r / 10 wide in the team's colour that
+/// the pattern is not drawn on; "the ink half is the left one", and the
+/// pattern turns with the unit. The Sentinel's square has radius 20, so
+/// its sides are 20 / sqrt 2 = 14.1 from the centre, and its rim 2 wide.
+#[test]
+fn section_12_6_the_pattern_turns_with_the_unit_and_stays_off_the_rim() {
+    let vermilion = entry_colour(6);
+    // Facing +x, its left is up the screen.
+    let east = half_pattern_sentinel([1.0, 0.0]);
+    assert_eq!(top_rgb_at(&east, [500.0, 492.0]), Some(ink()));
+    assert_eq!(top_rgb_at(&east, [500.0, 508.0]), Some(vermilion));
+    // On the rim, 0.6 inside the top edge: the team colour, no ink.
+    assert_eq!(top_rgb_at(&east, [495.0, 486.5]), Some(vermilion));
+    // Just inside the rim: ink.
+    assert_eq!(top_rgb_at(&east, [495.0, 488.6]), Some(ink()));
+    // Facing -x, its left is down the screen.
+    let west = half_pattern_sentinel([-1.0, 0.0]);
+    assert_eq!(top_rgb_at(&west, [500.0, 508.0]), Some(ink()));
+    assert_eq!(top_rgb_at(&west, [500.0, 492.0]), Some(vermilion));
+}
+
+/// Section 12.6: each slot's units are drawn with its team entry: slot 0
+/// orange, slot 1 sky blue with stripes.
+#[test]
+fn section_12_6_units_are_drawn_in_their_slots_team_entry() {
+    let state = battle(vec![
+        unit(id(0, 1), UnitKind::Bruiser, [300.0, 500.0]),
+        unit(id(1, 1), UnitKind::Bruiser, [700.0, 500.0]),
+    ]);
+    let list = frame_of(&state, &[], 0.0, &settings());
+    assert!(distance(middle_of(&list, entry_colour(1)), [300.0, 500.0]) < 0.01);
+    assert!(distance(middle_of(&list, entry_colour(2)), [700.0, 500.0]) < 0.01);
+    // Stripes are ink; solid has none.
+    let ink_middle = middle_of(&list, ink());
+    assert!(
+        distance(ink_middle, [700.0, 500.0]) < 15.0,
+        "{ink_middle:?}"
+    );
+}
+
+/// Section 12.6: the pattern's lines are 1/5 of r wide, 2/5 with the Team
+/// patterns setting on "bold": stripes r / 2 apart then cover about twice
+/// as much of the shape.
+#[test]
+fn section_12_6_bold_patterns_have_lines_twice_as_wide() {
+    let state = battle(vec![unit(id(1, 1), UnitKind::Sentinel, [500.0, 500.0])]);
+    let normal = area_of(&frame_of(&state, &[], 0.0, &settings()), ink());
+    let mut bold_settings = settings();
+    bold_settings.team_patterns = TeamPatterns::Bold;
+    let bold = area_of(&frame_of(&state, &[], 0.0, &bold_settings), ink());
+    assert!(normal > 50.0, "{normal}");
+    assert!(
+        bold > 1.7 * normal && bold < 2.1 * normal,
+        "{normal} {bold}"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Sections 10.6 and 12.9: health bars.
+// ---------------------------------------------------------------------------
+
+/// A Sentinel of slot 0 at (500, 500) with `share` of its maximum HP.
+fn sentinel_with_hp(share: i64) -> BattleState {
+    let mut sentinel = unit(id(0, 1), UnitKind::Sentinel, [500.0, 500.0]);
+    sentinel.hp = sentinel.hp.ratio(share, 100);
+    battle(vec![sentinel])
+}
+
+fn bar_settings(health_bars: HealthBars) -> InterfaceSettings {
+    InterfaceSettings {
+        health_bars,
+        ..settings()
+    }
+}
+
+/// Section 12.9: "The health bar is 2 r wide and r / 4 high, never less
+/// than 3 pixels high, and sits r / 2 above the shape." For the Sentinel at
+/// (500, 500), r = 20: from x 480 to 520, its bottom 20 + 10 above the
+/// centre at y 470, 5 high. Section 10.6: "a bar whose length shows HP": at
+/// 75% it is filled to x 510.
+#[test]
+fn section_12_9_the_health_bar_is_2r_wide_r_4_high_and_r_2_above() {
+    let list = frame_of(&sentinel_with_hp(75), &[], 0.0, &settings());
+    let light = super::super::palette::LIGHT;
+    assert_eq!(top_rgb_at(&list, [482.0, 467.5]), Some(light));
+    assert_eq!(top_rgb_at(&list, [509.0, 467.5]), Some(light));
+    assert_eq!(top_rgb_at(&list, [511.0, 467.5]), Some(ink()));
+    assert_eq!(top_rgb_at(&list, [518.0, 467.5]), Some(ink()));
+    // Nothing between the bar and the shape, nor beyond its ends.
+    assert_eq!(top_at(&list, [500.0, 472.0]), None);
+    assert_eq!(top_at(&list, [523.0, 467.5]), None);
+    // The bar itself is 5 high: from 465 to 470, its outline round it.
+    let bar = corners_of(&list, ink());
+    let (top, bottom) = bar
+        .iter()
+        .fold((f32::MAX, f32::MIN), |(t, b), p| (t.min(p[1]), b.max(p[1])));
+    assert!(
+        close(top, 465.0, 1e-3) && close(bottom, 470.0, 1e-3),
+        "{top} {bottom}"
+    );
+}
+
+/// Section 12.9: never less than 3 pixels high. Zoomed out to 0.2 pixels
+/// per unit, r / 4 is one pixel, so the bar is 3.
+#[test]
+fn section_12_9_the_health_bar_is_never_less_than_3_pixels_high() {
+    let camera = camera([500.0, 500.0], 5_000.0, 0.0);
+    let settings = settings();
+    let state = sentinel_with_hp(75);
+    let list = paint_once(&input(
+        &camera,
+        &settings,
+        Some(duel_world(battle_scene(&state, &[], 0.0, &[]))),
+    ));
+    let bar = corners_of(&list, ink());
+    let (top, bottom) = bar
+        .iter()
+        .fold((f32::MAX, f32::MIN), |(t, b), p| (t.min(p[1]), b.max(p[1])));
+    assert!(close(bottom - top, 3.0, 1e-3), "{top} {bottom}");
+}
+
+/// Section 10.6: the bar "also changes from a full outline to a notched one
+/// below half, so it does not rely on colour". The outline runs one pixel
+/// above the bar's top at y 465; below half it is cut a third of the way
+/// along.
+#[test]
+fn section_10_6_below_half_the_health_bars_outline_is_notched() {
+    let light = super::super::palette::LIGHT;
+    let a_third = [480.0 + 40.0 / 3.0, 464.5];
+    let a_sixth = [480.0 + 40.0 / 6.0, 464.5];
+    let above_half = frame_of(&sentinel_with_hp(60), &[], 0.0, &settings());
+    assert_eq!(top_rgb_at(&above_half, a_third), Some(light));
+    assert_eq!(top_rgb_at(&above_half, a_sixth), Some(light));
+    let below_half = frame_of(&sentinel_with_hp(40), &[], 0.0, &settings());
+    assert_eq!(top_at(&below_half, a_third), None);
+    assert_eq!(top_rgb_at(&below_half, a_sixth), Some(light));
+}
+
+/// Section 12.11, Health bars: "always, when damaged, never".
+#[test]
+fn section_12_11_health_bars_follow_the_setting() {
+    let full = battle(vec![unit(id(0, 1), UnitKind::Sentinel, [500.0, 500.0])]);
+    let damaged = sentinel_with_hp(75);
+    let has_bar = |state: &BattleState, setting| {
+        painted(&frame_of(state, &[], 0.0, &bar_settings(setting)), ink())
+    };
+    assert!(has_bar(&full, HealthBars::Always));
+    assert!(has_bar(&damaged, HealthBars::Always));
+    assert!(!has_bar(&full, HealthBars::Damaged));
+    assert!(has_bar(&damaged, HealthBars::Damaged));
+    assert!(!has_bar(&full, HealthBars::Never));
+    assert!(!has_bar(&damaged, HealthBars::Never));
+}
+
+// ---------------------------------------------------------------------------
+// Section 10.6: barriers.
+// ---------------------------------------------------------------------------
+
+/// Section 10.6: "barriers as a ring at their radius with a second arc
+/// showing remaining barrier HP". The Shield's barrier has radius 80 and
+/// 2,500 HP (section 12.1); at half of it the arc runs from the top of the
+/// ring clockwise to its bottom, so on the right.
+#[test]
+fn section_10_6_a_barrier_is_a_ring_with_an_arc_for_its_hp() {
+    let mut shield = unit(id(1, 1), UnitKind::Shield, [500.0, 500.0]);
+    shield.barrier_hp = Fx::from_int(1_250);
+    let state = battle(vec![shield]);
+    let list = frame_of(&state, &[], 0.0, &settings());
+    let centre = [500.0, 500.0];
+
+    let ring: Vec<_> = corners_of(&list, entry_colour(2))
+        .into_iter()
+        .filter(|p| distance(*p, centre) > 40.0)
+        .collect();
+    assert!(!ring.is_empty());
+    assert!(ring.iter().all(|p| close(distance(*p, centre), 80.0, 1.5)));
+
+    let arc = corners_of(&list, super::super::palette::LIGHT);
+    assert!(!arc.is_empty());
+    assert!(arc.iter().all(|p| distance(*p, centre) > 80.0));
+    assert!(
+        arc.iter().all(|p| p[0] >= 500.0 - 1e-3),
+        "only on the right"
+    );
+    assert!(
+        arc.iter().any(|p| close(p[0], 500.0, 1e-3) && p[1] < 500.0),
+        "from the top"
+    );
+    assert!(
+        arc.iter().any(|p| close(p[0], 500.0, 1e-3) && p[1] > 500.0),
+        "to the bottom"
+    );
+    assert!(arc.iter().any(|p| p[0] > 580.0), "through the right");
+
+    // A unit whose barrier is gone has no ring.
+    let mut broken = shield;
+    broken.barrier_hp = Fx::ZERO;
+    let list = frame_of(&battle(vec![broken]), &[], 0.0, &settings());
+    assert!(
+        corners_of(&list, entry_colour(2))
+            .iter()
+            .all(|p| distance(*p, centre) < 40.0)
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Section 12.9: projectiles.
+// ---------------------------------------------------------------------------
+
+/// A projectile of slot 1 at `pos`, moving `step` per tick.
+fn projectile(kind: ProjectileKind, pos: [f32; 2], step: [f32; 2]) -> Projectile {
+    Projectile {
+        id: ProjectileId(1),
+        team: TeamId(1),
+        attacker: id(1, 1),
+        kind,
+        pos: at(pos[0], pos[1]),
+        step: at(step[0], step[1]),
+        travel_left: Fx::from_int(100),
+        damage: Fx::from_int(10),
+        splash_radius: Fx::ZERO,
+        armour_pierce: false,
+        slows: false,
+        pierce_left: 0,
+        tested: Vec::new(),
+    }
+}
+
+fn with_projectile(projectile: Projectile) -> BattleState {
+    let mut state = battle(Vec::new());
+    state.projectiles.push(projectile);
+    state
+}
+
+/// Section 12.9: "a bullet is a dot of radius 2", tinted with its team's
+/// colour (section 12.6), the team of the slot that fired it.
+#[test]
+fn section_12_9_a_bullet_is_a_dot_of_radius_2() {
+    let state = with_projectile(projectile(
+        ProjectileKind::Bullet,
+        [300.0, 300.0],
+        [0.0, 0.0],
+    ));
+    let list = frame_of(&state, &[], 0.0, &settings());
+    let blue = entry_colour(2);
+    assert_eq!(top_rgb_at(&list, [301.9, 300.0]), Some(blue));
+    assert_eq!(top_at(&list, [302.1, 300.0]), None);
+}
+
+/// Section 12.9: projectiles are "never smaller than 2 pixels": at 0.2
+/// pixels per unit a bullet's radius would be 0.4 pixels; it is drawn 2
+/// pixels across.
+#[test]
+fn section_12_9_a_projectile_is_never_smaller_than_2_pixels() {
+    let camera = camera([500.0, 500.0], 5_000.0, 0.0);
+    let settings = settings();
+    let state = with_projectile(projectile(
+        ProjectileKind::Bullet,
+        [500.0, 500.0],
+        [0.0, 0.0],
+    ));
+    let list = paint_once(&input(
+        &camera,
+        &settings,
+        Some(duel_world(battle_scene(&state, &[], 0.0, &[]))),
+    ));
+    let blue = entry_colour(2);
+    assert_eq!(top_rgb_at(&list, [500.95, 500.0]), Some(blue));
+    assert_eq!(top_at(&list, [501.05, 500.0]), None);
+}
+
+/// Section 12.9: "a laser a line 12 long and 1.5 wide along its
+/// direction"; 1.5 pixels is below 2, so it is 2 wide. A projectile is
+/// drawn between ticks like a unit (section 6.8): half a tick after the
+/// state, half a step behind its position.
+#[test]
+fn section_12_9_a_laser_is_a_line_12_long_along_its_direction() {
+    let state = with_projectile(projectile(
+        ProjectileKind::Laser,
+        [500.0, 500.0],
+        [12.0, 0.0],
+    ));
+    let list = frame_of(&state, &[], 0.5, &settings());
+    let blue = entry_colour(2);
+    let centre = [494.0, 500.0];
+    for (dx, dy, inside) in [
+        (5.9, 0.0, true),
+        (-5.9, 0.0, true),
+        (6.1, 0.0, false),
+        (-6.1, 0.0, false),
+        (0.0, 0.95, true),
+        (0.0, 1.05, false),
+    ] {
+        let p = [centre[0] + dx, centre[1] + dy];
+        assert_eq!(top_rgb_at(&list, p) == Some(blue), inside, "{p:?}");
+    }
+}
+
+/// Section 12.9: "a rocket a diamond 8 long and 4 wide", along its
+/// direction.
+#[test]
+fn section_12_9_a_rocket_is_a_diamond_8_long_and_4_wide() {
+    let state = with_projectile(projectile(
+        ProjectileKind::Rocket,
+        [500.0, 600.0],
+        [0.0, 12.0],
+    ));
+    let list = frame_of(&state, &[], 0.5, &settings());
+    let blue = entry_colour(2);
+    let centre = [500.0, 594.0];
+    for (dx, dy, inside) in [
+        (0.0, 3.9, true),
+        (0.0, -3.9, true),
+        (0.0, 4.1, false),
+        (1.9, 0.0, true),
+        (-1.9, 0.0, true),
+        (2.1, 0.0, false),
+        (1.5, 2.0, false),
+    ] {
+        let p = [centre[0] + dx, centre[1] + dy];
+        assert_eq!(top_rgb_at(&list, p) == Some(blue), inside, "{p:?}");
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Sections 10.6, 11 and 12.9: marks timed by the clock.
+// ---------------------------------------------------------------------------
+
+/// Section 12.9: "A splash ring is drawn at the splash radius for 300 ms."
+#[test]
+fn section_12_9_a_splash_ring_is_drawn_for_300_ms() {
+    let state = battle(Vec::new());
+    let splash = [BattleEvent::Splash {
+        pos: at(400.0, 400.0),
+        radius: Fx::from_int(45),
+    }];
+    let light = super::super::palette::LIGHT;
+    let ring_drawn = |list: &DrawList| {
+        let ring = corners_of(list, light);
+        !ring.is_empty()
+            && ring
+                .iter()
+                .all(|p| close(distance(*p, [400.0, 400.0]), 45.0, 1.5))
+    };
+    let mut painter = Painter::new();
+    assert!(ring_drawn(&frame_at(
+        &mut painter,
+        &state,
+        &splash,
+        1_000,
+        &settings()
+    )));
+    assert!(ring_drawn(&frame_at(
+        &mut painter,
+        &state,
+        &[],
+        1_299,
+        &settings()
+    )));
+    assert!(!ring_drawn(&frame_at(
+        &mut painter,
+        &state,
+        &[],
+        1_300,
+        &settings()
+    )));
+    assert_eq!(proportions().splash_ring_ms, 300);
+}
+
+/// Section 12.9: "a death mark, an X of the unit's size in the colour
+/// `#A9B4C2`, for 600 ms". The Sentinel's radius is 20, so the X reaches
+/// 20 along each axis from where it died; a dead unit is not drawn.
+#[test]
+fn section_12_9_a_death_mark_is_an_x_of_the_units_size_for_600_ms() {
+    let mut dead = unit(id(0, 1), UnitKind::Sentinel, [400.0, 400.0]);
+    dead.alive = false;
+    dead.hp = Fx::ZERO;
+    let state = battle(vec![dead]);
+    let died = [BattleEvent::Died {
+        victim: id(0, 1),
+        killer: id(1, 1),
+        pos: at(400.0, 400.0),
+    }];
+    let mark = world_colours().death_mark;
+    let mut painter = Painter::new();
+    let list = frame_at(&mut painter, &state, &died, 1_000, &settings());
+    assert!(!painted(&list, entry_colour(1)), "a dead unit is not drawn");
+    for p in [
+        [414.0, 414.0],
+        [386.0, 414.0],
+        [419.0, 381.0],
+        [400.0, 400.0],
+    ] {
+        assert_eq!(top_rgb_at(&list, p), Some(mark), "{p:?}");
+    }
+    for p in [[414.0, 400.0], [400.0, 386.0], [422.0, 422.0]] {
+        assert_eq!(top_at(&list, p), None, "{p:?}");
+    }
+    let later = frame_at(&mut painter, &state, &[], 1_599, &settings());
+    assert!(painted(&later, mark));
+    let gone = frame_at(&mut painter, &state, &[], 1_600, &settings());
+    assert!(!painted(&gone, mark));
+}
+
+/// Section 10.6: "a hit flash (a unit's fill lightens for 100 ms when it
+/// is hit)".
+#[test]
+fn section_10_6_a_hit_lightens_the_units_fill_for_100_ms() {
+    let state = battle(vec![unit(id(0, 1), UnitKind::Chaff, [500.0, 500.0])]);
+    let hit = [BattleEvent::Hit {
+        victim: id(0, 1),
+        attacker: id(1, 1),
+        removed: Fx::from_int(30),
+        pos: at(500.0, 500.0),
+    }];
+    let orange = entry_colour(1);
+    let mut painter = Painter::new();
+    let lit = top_rgb_at(
+        &frame_at(&mut painter, &state, &hit, 1_000, &settings()),
+        [500.0, 501.0],
+    )
+    .expect("the unit is drawn");
+    assert_ne!(lit, orange);
+    assert!(
+        lit.r >= orange.r && lit.g > orange.g && lit.b > orange.b,
+        "{lit:?}"
+    );
+    let still = frame_at(&mut painter, &state, &[], 1_099, &settings());
+    assert_eq!(top_rgb_at(&still, [500.0, 501.0]), Some(lit));
+    let over = frame_at(&mut painter, &state, &[], 1_100, &settings());
+    assert_eq!(top_rgb_at(&over, [500.0, 501.0]), Some(orange));
+}
+
+/// Section 10.6 and R11.5: "With reduced motion on, splash rings, death
+/// marks and hit flashes are not drawn"; "units, projectiles and health
+/// still are drawn".
+#[test]
+fn section_11_reduced_motion_draws_no_splash_death_mark_or_flash() {
+    let mut dead = unit(id(1, 2), UnitKind::Sentinel, [300.0, 300.0]);
+    dead.alive = false;
+    let mut hurt = unit(id(0, 1), UnitKind::Chaff, [500.0, 500.0]);
+    hurt.hp = hurt.hp.ratio(1, 2);
+    let mut state = battle(vec![hurt, dead]);
+    state.projectiles.push(projectile(
+        ProjectileKind::Bullet,
+        [700.0, 700.0],
+        [0.0, 0.0],
+    ));
+    let events = [
+        BattleEvent::Splash {
+            pos: at(600.0, 600.0),
+            radius: Fx::from_int(45),
+        },
+        BattleEvent::Died {
+            victim: id(1, 2),
+            killer: id(0, 1),
+            pos: at(300.0, 300.0),
+        },
+        BattleEvent::Hit {
+            victim: id(0, 1),
+            attacker: id(1, 2),
+            removed: Fx::from_int(10),
+            pos: at(500.0, 500.0),
+        },
+    ];
+    let mut calm = settings();
+    calm.reduced_motion = true;
+    let list = frame_at(&mut Painter::new(), &state, &events, 1_000, &calm);
+    assert!(!painted(&list, world_colours().death_mark));
+    let splash_ring = corners_of(&list, super::super::palette::LIGHT)
+        .into_iter()
+        .any(|p| close(distance(p, [600.0, 600.0]), 45.0, 1.5));
+    assert!(!splash_ring, "no splash ring");
+    assert_eq!(
+        top_rgb_at(&list, [500.0, 501.0]),
+        Some(entry_colour(1)),
+        "no flash"
+    );
+    assert_eq!(
+        top_rgb_at(&list, [700.0, 700.0]),
+        Some(entry_colour(2)),
+        "the bullet"
+    );
+    assert!(painted(&list, ink()), "the health bar");
+}
+
+/// The marks of one battle are not carried into the next: a state whose
+/// tick count went down is a new battle.
+#[test]
+fn a_new_battle_forgets_the_marks_of_the_last() {
+    let mut painter = Painter::new();
+    let state = battle(Vec::new());
+    let splash = [BattleEvent::Splash {
+        pos: at(400.0, 400.0),
+        radius: Fx::from_int(45),
+    }];
+    let light = super::super::palette::LIGHT;
+    assert!(painted(
+        &frame_at(&mut painter, &state, &splash, 1_000, &settings()),
+        light
+    ));
+    let mut next = battle(Vec::new());
+    next.tick = 0;
+    assert!(!painted(
+        &frame_at(&mut painter, &next, &[], 1_010, &settings()),
+        light
+    ));
+}
