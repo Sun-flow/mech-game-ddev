@@ -501,11 +501,20 @@ fn a_changed_value_keeps_its_line_and_comment() {
     settings.display.frame_cap = 144;
     let text = to_toml(&settings);
     let expected_lines = [
-        "mode = \"exclusive\"          # \"windowed\", \"borderless\", \"exclusive\"",
-        "frame_cap = 144             # 0 is off; otherwise 30 to 360 (1 to 29 are read as 30)",
+        format!(
+            "{:<29}# \"windowed\", \"borderless\", \"exclusive\"",
+            "mode = \"exclusive\""
+        ),
+        format!(
+            "{:<29}# 0 is off; otherwise 30 to 360 (1 to 29 are read as 30)",
+            "frame_cap = 144"
+        ),
     ];
     for line in expected_lines {
-        assert!(text.lines().any(|found| found == line), "{line}\n{text}");
+        assert!(
+            text.lines().any(|found| found == line.as_str()),
+            "{line}\n{text}"
+        );
     }
     assert_eq!(
         text.lines().count(),
