@@ -351,28 +351,29 @@ pub(crate) fn start_ai_only_match(
 
 /// Opens the lobby of an online session the local client hosts, with the
 /// host in seat 0 under `name` (section 7.3). [`crate::online`] calls it
-/// once hosting has started.
+/// once hosting has started. Nothing is said on the wire: nobody has joined
+/// yet. The lobby opens from the main menu only; anywhere else the call
+/// changes nothing.
 #[allow(dead_code, reason = "called from package 23 on")]
-#[expect(
-    unused_variables,
-    reason = "the body is a placeholder until package 23 fills it"
-)]
 pub(crate) fn open_online_lobby(session: &mut Session, name: &str) {
-    todo!()
+    if matches!(session.flow.stage, Stage::Menu) {
+        session.flow.stage = Stage::Lobby(Lobby::hosted(name));
+    }
 }
 
 /// Seats a player who said `Hello` to the host's lobby: the lowest empty
-/// slot and the lowest free colour entry (R7.6). Answers the slot, which
-/// [`crate::online`] puts in `Welcome` and ties to the connection, or `None`
-/// when no seat is empty. Whether the joiner is let in at all (version,
+/// slot and the lowest free colour entry (R7.6), and says the `Lobby` that
+/// follows. Answers the slot, which [`crate::online`] puts in `Welcome` and
+/// ties to the connection, or `None` when no seat is empty or the session is
+/// not in a lobby it hosts. Whether the joiner is let in at all (version,
 /// match already started) is checked by [`crate::online`] before the call.
 #[allow(dead_code, reason = "called from package 23 on")]
-#[expect(
-    unused_variables,
-    reason = "the body is a placeholder until package 23 fills it"
-)]
 pub(crate) fn seat_joiner(session: &mut Session, name: &str) -> Option<Slot> {
-    todo!()
+    let (flow, mut ctx, _) = parts(session);
+    let Stage::Lobby(lobby) = &mut flow.stage else {
+        return None;
+    };
+    lobby.seat_joiner(&mut ctx, name)
 }
 
 /// Section 5.4, steps 2 and 3: advances the state machine and its timers to

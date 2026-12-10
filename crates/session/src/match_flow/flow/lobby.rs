@@ -51,6 +51,17 @@ pub(super) fn display_name(text: &str) -> String {
     cut.trim_end().to_string()
 }
 
+/// Section 7.2: a seat nobody sits in has no name and colour 0.
+fn empty(slot: u8) -> Seat {
+    Seat {
+        slot,
+        kind: SeatKind::Empty,
+        name: String::new(),
+        colour: 0,
+        ready: false,
+    }
+}
+
 impl Lobby {
     /// Section 4.3: the lobby of "Play against the AI": the local player in
     /// seat 0 under `name`, the AI in the second seat, always ready.
@@ -115,6 +126,75 @@ impl Lobby {
             },
             starting: None,
         }
+    }
+
+    /// Section 7.3, Hosting: the lobby of an online session this client
+    /// hosts: "the host in seat 0" under `name`, and every other seat of the
+    /// layout empty. The first milestone hosts the `duel` layout only
+    /// (section 7.12); the match settings start as against the AI.
+    pub(super) fn hosted(name: &str) -> Lobby {
+        let layout = LayoutId::Duel;
+        let mut seats = vec![Seat {
+            slot: 0,
+            kind: SeatKind::Person,
+            name: display_name(name),
+            colour: 1,
+            ready: false,
+        }];
+        let count = u8::try_from(sim::data::layout(layout).seats.len()).unwrap_or(u8::MAX);
+        seats.extend((1..count).map(empty));
+        Lobby {
+            mode: PlayMode::Online,
+            local_slot: Slot(0),
+            state: LobbyState {
+                layout: layout as u8,
+                settings: MatchSettings {
+                    walls: WALLS_OFF,
+                    draft_ban: false,
+                    ai_builder: AiBuilder::Random,
+                },
+                seats,
+            },
+            starting: None,
+        }
+    }
+
+    /// R7.6: the host seats a player who said `Hello`: "the lowest empty
+    /// slot and the lowest free colour entry", then `Lobby`. "The name is
+    /// trimmed and stripped of control characters ...; an empty name becomes
+    /// "Player" and the slot number plus 1." `None` when no seat is empty,
+    /// or when this is not a lobby this client hosts.
+    pub(super) fn seat_joiner(&mut self, ctx: &mut Ctx<'_>, name: &str) -> Option<Slot> {
+        if self.mode != PlayMode::Online || self.local_slot != Slot(0) {
+            return None;
+        }
+        let colour = (1..=TEAM_ENTRIES).find(|entry| {
+            !self
+                .state
+                .seats
+                .iter()
+                .any(|seat| seat.kind != SeatKind::Empty && seat.colour == *entry)
+        })?;
+        let seat = self
+            .state
+            .seats
+            .iter_mut()
+            .filter(|seat| seat.kind == SeatKind::Empty)
+            .min_by_key(|seat| seat.slot)?;
+        let mut name = display_name(name);
+        if name.is_empty() {
+            name = format!("Player {}", u32::from(seat.slot) + 1);
+        }
+        let slot = Slot(seat.slot);
+        *seat = Seat {
+            slot: slot.0,
+            kind: SeatKind::Person,
+            name,
+            colour,
+            ready: false,
+        };
+        self.say_lobby(ctx);
+        Some(slot)
     }
 
     /// Section 7.3: the lobby a joiner opens "on Welcome".
@@ -230,14 +310,7 @@ impl Lobby {
         let Some(seat) = self.person_seat_mut(slot) else {
             return;
         };
-        // Section 7.2: an empty seat has no name and colour 0.
-        *seat = Seat {
-            slot: slot.0,
-            kind: SeatKind::Empty,
-            name: String::new(),
-            colour: 0,
-            ready: false,
-        };
+        *seat = empty(slot.0);
         self.say_lobby(ctx);
     }
 

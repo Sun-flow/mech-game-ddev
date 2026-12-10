@@ -28,8 +28,10 @@ use sim::{
     Fx, LayoutId, PlannedPack, RoundOutcome, RoundPlan, Slot, TeamId, UnitId, UnitKind, Vec2,
 };
 
-use super::{player_gone, receive, settle_round};
-use crate::command::{Command, Refusal, SurrenderBlocked};
+use super::{
+    MatchPhase, Stage, open_online_lobby, player_gone, receive, seat_joiner, settle_round,
+};
+use crate::command::{Command, Refusal, StartBlocked, SurrenderBlocked};
 use crate::constants::FLOW_CONSTANTS;
 use crate::draft::DraftEdit;
 use crate::match_flow::{advance, match_file};
@@ -1901,4 +1903,450 @@ fn section_7_6_a_player_gone_after_a_round_not_verified_twice_does_not_forfeit()
         let file = output.match_files.last().expect("a file at the end");
         assert_eq!(outcome(file), NOT_VERIFIED, "{slot:?} gone");
     }
+}
+
+// ---------------------------------------------------------------------------
+// Section 7.3: the lobby of a host.
+// ---------------------------------------------------------------------------
+
+/// A host whose lobby is open, under the name "Ada".
+fn hosting() -> Client {
+    let mut client = Client::new();
+    open_online_lobby(&mut client.session, "Ada");
+    client
+}
+
+/// The lobby the view shows, with the local slot, the mode and Start.
+fn lobby_shown(client: &Client) -> (LobbyState, Slot, PlayMode, Result<(), StartBlocked>) {
+    match client.session.view().place {
+        Place::Lobby(view) => (view.lobby.clone(), view.local_slot, view.mode, view.start),
+        other => panic!("not in a lobby: {other:?}"),
+    }
+}
+
+/// A seat nobody sits in (section 7.2): no name, colour 0.
+fn empty_seat(slot: u8) -> Seat {
+    Seat {
+        slot,
+        kind: SeatKind::Empty,
+        name: String::new(),
+        colour: 0,
+        ready: false,
+    }
+}
+
+/// Section 7.3, Hosting: "the client starts a session, opens the lobby with
+/// the host in seat 0". The duel layout has two seats, so the other is
+/// empty, and Start waits for it (section 10.3). Opening it says nothing on
+/// the wire: nobody is connected yet.
+#[test]
+fn section_7_3_hosting_opens_the_lobby_with_the_host_in_seat_0() {
+    let client = hosting();
+    let (lobby, local_slot, mode, start) = lobby_shown(&client);
+    assert_eq!(mode, PlayMode::Online);
+    assert_eq!(local_slot, Slot(0));
+    assert_eq!(
+        lobby,
+        LobbyState {
+            layout: LayoutId::Duel as u8,
+            settings: MatchSettings {
+                walls: 0,
+                draft_ban: false,
+                ai_builder: AiBuilder::Random,
+            },
+            seats: vec![
+                Seat {
+                    slot: 0,
+                    kind: SeatKind::Person,
+                    name: "Ada".to_string(),
+                    colour: 1,
+                    ready: false,
+                },
+                empty_seat(1),
+            ],
+        }
+    );
+    assert_eq!(lobby.seats.len(), layout(LayoutId::Duel).seats.len());
+    assert_eq!(start, Err(StartBlocked::SeatsNotFilled));
+    assert!(client.said().is_empty());
+}
+
+/// The lobby opens from the main menu only: in a lobby or a match the call
+/// changes nothing.
+#[test]
+fn section_7_3_hosting_does_not_replace_a_lobby_or_a_match() {
+    let mut client = Client::joined();
+    let before = lobby_shown(&client);
+    open_online_lobby(&mut client.session, "Ada");
+    assert_eq!(lobby_shown(&client), before);
+
+    let mut client = Client::in_build_1();
+    open_online_lobby(&mut client.session, "Ada");
+    assert_eq!(client.phase(), PhaseName::Build);
+}
+
+/// R7.6: "`Welcome` with the lowest empty slot and the lowest free colour
+/// entry, then `Lobby` to every other client." "The name is trimmed and
+/// stripped of control characters". The flow answers the slot and says the
+/// `Lobby`; `Refuse` 2 "if no seat is empty" is the `None`.
+#[test]
+fn r7_6_a_joiner_gets_the_lowest_empty_slot_and_the_lowest_free_colour() {
+    let mut client = hosting();
+    assert_eq!(
+        seat_joiner(&mut client.session, "  Gra\u{7}ce \n"),
+        Some(Slot(1))
+    );
+    let (lobby, ..) = lobby_shown(&client);
+    assert_eq!(
+        lobby.seats[1],
+        Seat {
+            slot: 1,
+            kind: SeatKind::Person,
+            name: "Grace".to_string(),
+            // The host holds entry 1.
+            colour: 2,
+            ready: false,
+        }
+    );
+    assert_eq!(
+        client.said(),
+        vec![Message::Lobby(Lobby {
+            from: 0,
+            lobby: lobby.clone(),
+        })]
+    );
+
+    // No seat is empty now.
+    client.step(0);
+    assert_eq!(seat_joiner(&mut client.session, "Linus"), None);
+    assert_eq!(lobby_shown(&client).0, lobby);
+    assert!(client.said().is_empty());
+}
+
+/// R7.6: the lowest free entry is 1 when the host moved off it, and "an
+/// empty name becomes "Player" and the slot number plus 1".
+#[test]
+fn r7_6_the_lowest_free_colour_and_the_name_of_a_nameless_joiner() {
+    let mut client = hosting();
+    client.ok(Command::SetColour(2));
+    assert_eq!(seat_joiner(&mut client.session, " \t "), Some(Slot(1)));
+    let (lobby, ..) = lobby_shown(&client);
+    assert_eq!(lobby.seats[0].colour, 2);
+    assert_eq!(lobby.seats[1].colour, 1);
+    assert_eq!(lobby.seats[1].name, "Player 2");
+}
+
+/// Only a host's lobby seats anyone: not the main menu, a lobby against the
+/// AI, a joiner's lobby or a match.
+#[test]
+fn r7_6_only_a_hosts_lobby_seats_a_joiner() {
+    let mut at_menu = Client::new();
+    assert_eq!(seat_joiner(&mut at_menu.session, "Grace"), None);
+    assert_eq!(at_menu.session.view().place, Place::Menu);
+
+    let mut against_ai = Client::new();
+    against_ai.ok(Command::PlayAgainstAi {
+        name: "Ada".to_string(),
+    });
+    assert_eq!(seat_joiner(&mut against_ai.session, "Grace"), None);
+
+    let mut joiner = Client::joined();
+    let before = lobby_shown(&joiner);
+    assert_eq!(seat_joiner(&mut joiner.session, "Grace"), None);
+    assert_eq!(lobby_shown(&joiner), before);
+    assert!(joiner.said().is_empty());
+
+    let mut in_match = Client::in_build_1();
+    assert_eq!(seat_joiner(&mut in_match.session, "Grace"), None);
+}
+
+/// Section 7.3: "The host's client owns the lobby: it applies `SetColour`
+/// (only an entry no other seat holds) and `SetReady`, and sends `Lobby`
+/// after every change".
+#[test]
+fn section_7_3_the_host_applies_a_joiners_colour_and_ready() {
+    let mut client = hosting();
+    assert_eq!(seat_joiner(&mut client.session, "Grace"), Some(Slot(1)));
+    client.step(0);
+
+    // Entry 1 is the host's: nothing changes and nothing is said.
+    client.hear(Message::SetColour(SetColour { from: 1, colour: 1 }));
+    assert_eq!(lobby_shown(&client).0.seats[1].colour, 2);
+    assert!(client.said().is_empty());
+
+    client.hear(Message::SetColour(SetColour { from: 1, colour: 5 }));
+    let (lobby, ..) = lobby_shown(&client);
+    assert_eq!(lobby.seats[1].colour, 5);
+    assert_eq!(
+        client.said(),
+        vec![Message::Lobby(Lobby {
+            from: 0,
+            lobby: lobby.clone(),
+        })]
+    );
+    client.step(0);
+
+    client.hear(Message::SetReady(SetReady {
+        from: 1,
+        ready: true,
+    }));
+    let (lobby, ..) = lobby_shown(&client);
+    assert!(lobby.seats[1].ready);
+    assert_eq!(
+        client.said(),
+        vec![Message::Lobby(Lobby {
+            from: 0,
+            lobby: lobby.clone(),
+        })]
+    );
+}
+
+/// Section 7.3: "Start is possible when every seat of the layout is filled
+/// and ready, the host's own included. `Start` carries a fresh `match_id`
+/// ... and is followed at once by the first `Phase`".
+#[test]
+fn section_7_3_a_host_starts_when_every_seat_is_filled_and_ready() {
+    let mut client = hosting();
+    assert_eq!(
+        client.session.command(Command::StartMatch),
+        Err(Refusal::Start(StartBlocked::SeatsNotFilled))
+    );
+    assert_eq!(seat_joiner(&mut client.session, "Grace"), Some(Slot(1)));
+    assert_eq!(lobby_shown(&client).3, Err(StartBlocked::NotAllReady));
+    client.hear(Message::SetReady(SetReady {
+        from: 1,
+        ready: true,
+    }));
+    assert_eq!(
+        client.session.command(Command::StartMatch),
+        Err(Refusal::Start(StartBlocked::NotAllReady))
+    );
+    client.ok(Command::SetReady(true));
+    let (lobby, _, _, start) = lobby_shown(&client);
+    assert_eq!(start, Ok(()));
+    client.step(0);
+
+    client.ok(Command::StartMatch);
+    // The match ID is the first 16 bytes the session draws (R5.3).
+    let match_id = MatchId(std::array::from_fn(|i| i as u8));
+    assert_eq!(
+        client.said(),
+        vec![
+            Message::Start(Start {
+                from: 0,
+                match_id,
+                lobby,
+            }),
+            Message::Phase(Phase {
+                from: 0,
+                round: 1,
+                attempt: 0,
+                phase: PhaseKind::Build,
+            }),
+        ]
+    );
+    client.in_match(|view| {
+        assert_eq!(view.mode, PlayMode::Online);
+        assert_eq!(view.local_slot, Slot(0));
+        assert_eq!(view.match_id, match_id);
+        assert_eq!(view.players[0].name, "Ada");
+        assert_eq!(view.players[1].name, "Grace");
+    });
+    assert_eq!(client.phase(), PhaseName::Build);
+}
+
+/// Section 7.3, Leaving: "the host empties the seat and sends `Lobby`"; the
+/// seat can then be taken again, with its colour free again.
+#[test]
+fn section_7_3_the_host_empties_the_seat_of_a_player_who_is_gone() {
+    let mut client = hosting();
+    assert_eq!(seat_joiner(&mut client.session, "Grace"), Some(Slot(1)));
+    client.step(0);
+
+    player_gone(&mut client.session, Slot(1), OutReason::Left);
+    let (lobby, ..) = lobby_shown(&client);
+    assert_eq!(lobby.seats[1], empty_seat(1));
+    assert_eq!(
+        client.said(),
+        vec![Message::Lobby(Lobby {
+            from: 0,
+            lobby: lobby.clone(),
+        })]
+    );
+    client.step(0);
+
+    assert_eq!(seat_joiner(&mut client.session, "Linus"), Some(Slot(1)));
+    let (lobby, ..) = lobby_shown(&client);
+    assert_eq!(lobby.seats[1].name, "Linus");
+    assert_eq!(lobby.seats[1].colour, 2);
+}
+
+// ---------------------------------------------------------------------------
+// R8.30: both players out in the same round. Section 13.7: a replay under
+// fault injection.
+// ---------------------------------------------------------------------------
+
+/// R8.16: when the time runs out "the round is a draw, and every player
+/// loses 1 LP for each living enemy unit". R8.30: "a player whose LP is 0
+/// or less is out", and with no team left the match is a draw.
+///
+/// No match played by the rules gets two players to 1 LP in a few rounds,
+/// so this test sets the life points, and the tick just before the time
+/// limit, by hand: one Sniper each, still alive when the time runs out.
+#[test]
+fn r8_30_both_players_at_0_lp_in_the_same_round_make_the_match_a_draw() {
+    let mut client = Client::in_build_1();
+    let corner = layout(LayoutId::Duel).seats[1].deploy_zone.min;
+    client.ok(Command::Draft(DraftEdit::Buy {
+        kind: UnitKind::Sniper,
+        centre: Vec2 {
+            x: corner.x + Fx::from_int(100),
+            y: corner.y + Fx::from_int(100),
+        },
+        rotated: false,
+    }));
+    let host_corner = layout(LayoutId::Duel).seats[0].deploy_zone.min;
+    let host_plan = encode_round_plan(&RoundPlan {
+        packs: vec![PlannedPack {
+            kind: UnitKind::Sniper as u8,
+            centre: Vec2 {
+                x: host_corner.x + Fx::from_int(100),
+                y: host_corner.y + Fx::from_int(100),
+            },
+            rotated: false,
+            first_unit_id: UnitId::from_parts(Slot(0), 1),
+        }],
+        techs: Vec::new(),
+    });
+    client.exchange(1, &host_plan);
+    client.step(0);
+    assert_eq!(client.phase(), PhaseName::Battle);
+
+    let time_limit = sim::data::rule_constants().longest_battle_ticks;
+    {
+        let Stage::Match(game) = &mut client.session.flow.stage else {
+            panic!("not in a match");
+        };
+        for player in &mut game.state.players {
+            player.lp = 1;
+        }
+        let MatchPhase::Fight(fight) = &mut game.phase else {
+            panic!("not in a battle");
+        };
+        assert!(fight.battle.units.iter().all(|unit| unit.alive));
+        fight.battle.tick = time_limit - 1;
+    }
+    let output = client.step(34);
+    assert_eq!(output.ticks_run, 1);
+    assert_eq!(client.phase(), PhaseName::Result);
+
+    settle_round(&mut client.session, AttemptStatus::Verified);
+    let output = client.step(0);
+    assert_eq!(
+        kinds(&output.game_events),
+        vec![EventKind::RoundResult {
+            outcome: RoundOutcome::Timeout,
+            winner_team: None,
+            lp: vec![
+                LpChange {
+                    player: Slot(0),
+                    before: 1,
+                    after: 0,
+                },
+                LpChange {
+                    player: Slot(1),
+                    before: 1,
+                    after: 0,
+                },
+            ],
+            status: AttemptStatus::Verified,
+        }]
+    );
+    assert_eq!(client.lp(), [0, 0]);
+
+    let output = client.step(RESULT_MS);
+    let (end, _) = client.game_over();
+    assert_eq!(
+        end,
+        MatchEnd {
+            outcome: MatchOutcome::Draw,
+            winner_team: None,
+            reason: FileEndReason::BothOut,
+            out_slot: None,
+            out_reason: OutReason::None,
+            round: 1,
+        }
+    );
+    assert_eq!(
+        kinds(&output.game_events).last(),
+        Some(&EventKind::MatchEnded {
+            outcome: MatchOutcome::Draw,
+            winner_team: None,
+            reason: MatchEndReason::BothOut,
+            rounds: 1,
+        })
+    );
+    let file = output.match_files.last().expect("a file at Game over");
+    assert_eq!(
+        outcome(file),
+        (
+            MatchOutcome::Draw,
+            NOBODY,
+            FileEndReason::BothOut,
+            NOBODY,
+            OutReason::None
+        )
+    );
+}
+
+/// The tick-0 digest of the battle that starts in `output`.
+fn tick_0_digest(output: &Output) -> StateDigest {
+    output
+        .game_events
+        .iter()
+        .find_map(|event| match event.kind {
+            EventKind::BattleStarted { digest, .. } => Some(digest),
+            _ => None,
+        })
+        .expect("a battle_started event")
+}
+
+/// A joiner started with `--debug-corrupt` `corrupt_tick`, through round 1
+/// with one Sniper of its own, a round not verified, and into the replay:
+/// the tick-0 digests of attempt 0 and of attempt 1.
+fn replay_digests(corrupt_tick: Option<u32>) -> (StateDigest, StateDigest) {
+    let mut client = Client::in_build_1();
+    client.session.config.corrupt_tick = corrupt_tick;
+    let corner = layout(LayoutId::Duel).seats[1].deploy_zone.min;
+    client.ok(Command::Draft(DraftEdit::Buy {
+        kind: UnitKind::Sniper,
+        centre: Vec2 {
+            x: corner.x + Fx::from_int(100),
+            y: corner.y + Fx::from_int(100),
+        },
+        rotated: false,
+    }));
+    client.exchange(1, &empty_plan());
+    let first = tick_0_digest(&client.step(0));
+    client.step(34);
+    assert_eq!(client.phase(), PhaseName::Result);
+    settle_round(&mut client.session, AttemptStatus::NotVerified);
+    client.step(RESULT_MS);
+    client.hear_phase(1, 1, PhaseKind::Replay);
+    let second = tick_0_digest(&client.step(0));
+    (first, second)
+}
+
+/// Section 13.7: "Every battle on a client started with `--debug-corrupt`
+/// goes through it: the match, a replay". With TICK 0 the one unit's HP is 1
+/// raw unit higher when the replay's tick-0 digest is taken, as it was in
+/// the first attempt, so both digests differ from a clean client's.
+#[test]
+fn section_13_7_a_replay_goes_through_the_fault_hook_too() {
+    let (clean_first, clean_replay) = replay_digests(None);
+    let (faulty_first, faulty_replay) = replay_digests(Some(0));
+    assert_ne!(faulty_first, clean_first);
+    assert_ne!(faulty_replay, clean_replay);
+    // A tick the short battle never reaches changes nothing.
+    assert_eq!(replay_digests(Some(2_000)), (clean_first, clean_replay));
 }
