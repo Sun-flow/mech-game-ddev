@@ -55,6 +55,8 @@ She reviewed every image and finding ([decision note](../../decisions/2026-12-10
 
 Later again that day, after looking at screenshots of the pre-overhaul prototype with treemom, five things from its look were drawn in ([decision](../../decisions/2026-12-10-old-prototype-look.md), Q82): a tier stripe on each shop item, a name-and-round label on each pack of the Build screen, a line of control hints in the Build toolbar, bars one line high with the living-unit counts at the lower left of the battle, and the invite code drawn large in the monospace font and the accent colour (main menu and lobby). treemom reviewed the nine redrawn images on a second review page and approved every one ("all approved.", 2026-12-10 09:53 UTC). With the three she approved as drawn in the first review (draft/ban, settings, escape menu), all twelve images are approved and guide the screen packages.
 
+Chat in the lobby: the lobby image docks the chat panel on the right, always open, where section 10.11 had closed chat lines at the lower left on every screen; treemom chose the image, and the spec was changed to match, keeping its 480-point panel width ([decision](../../decisions/2026-12-10-lobby-chat.md), Q111).
+
 ## What the mockups add that the spec does not give
 
 - Headings and column labels: "Shop", "Players", "Match settings", "Team colour and pattern", "Chat", "Menu", "Rounds", "Statistics", "Techs for Striker", "Before / Change / After", "First key / Second key", "Damage this round", "Match statistics", and readable names for the actions of 12.10.

@@ -6,7 +6,7 @@ When treemom answers: record the answer in `decisions/`, move the row to Answere
 
 ## Open
 
-Q81 was raised on 2026-12-10 by build package 22, and Q83 to Q85 by the write-up of the build readings (Q80): three readings that disagree with the spec's text, so only treemom's word can settle them. Everything else up to Q110 is answered.
+Q81 was raised on 2026-12-10 by build package 22, and Q83 to Q85 by the write-up of the build readings (Q80): three readings that disagree with the spec's text, so only treemom's word can settle them. Everything else up to Q111 is answered.
 
 | # | Question | Proposed default |
 | --- | --- | --- |
@@ -125,3 +125,4 @@ Q81 was raised on 2026-12-10 by build package 22, and Q83 to Q85 by the write-up
 | Q108 | Section 10.11 gives no numbers for the closed chat lines or the open panel. How many lines, for how long, and how large? | Closed: at most 5 lines, each shown 8 s and then fading out over 1 s. Open: a panel 480 points wide with 8 lines before the list scrolls. treemom chose "As built" and wrote: "chat should open with enter". That this confirms what Q75 already put into the spec, and that `chat.open` keeps T as its default key, is our reading. | [2026-12-10-package-12-readings.md](decisions/2026-12-10-package-12-readings.md) |
 | Q109 | Section 11 asks for controls large enough to hit but gives no size. How large are they? | Everything that can be clicked is at least 24 points on each side, checked at every interface scale from 75% to 200%, and buttons and fields are 32 points high. treemom chose "24-point minimum, 32-point controls (built)". | [2026-12-10-package-12-readings.md](decisions/2026-12-10-package-12-readings.md) |
 | Q110 | The other readings in pull request 44: how a timer rounds, where the arrow keys stop in a group, what a spare Escape does, when chat is hidden, the chat field's name, and where key names come from. | They stand and are written into the spec. treemom chose "They stand". | [2026-12-10-package-12-readings.md](decisions/2026-12-10-package-12-readings.md) |
+| Q111 | Section 10.11 puts closed chat lines at the lower left on every screen, the lobby included, but the lobby mockup treemom approved docks chat on the right, always open. Where does chat sit in the lobby? | In the lobby only, chat is a panel docked on the right and always open, as in the mockup, with the content of the open panel of section 10.11; it covers nothing, the chat key and Enter move focus to its field, and the lobby has no closed state. Every other screen is unchanged. treemom chose "Docked right, always open (mockup)". How the keys behave in the docked panel is our reading. | [2026-12-10-lobby-chat.md](decisions/2026-12-10-lobby-chat.md) |
