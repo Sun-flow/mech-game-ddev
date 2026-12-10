@@ -1,0 +1,340 @@
+//! The game events (section 13.2) and the mismatch report's file name
+//! (section 13.4).
+
+use protocol::event::{
+    ConnectionLostReason, DisplayModeName, DisplayOutcome, EventKind, EventLevel, JoinFailure,
+    MatchEndReason, Os, PathKind, PhaseName, PlanInvalidReason, SettingsResetReason,
+};
+use protocol::hash::{Commitment, MatchId, StateDigest};
+use protocol::match_file::{AttemptStatus, MatchOutcome, OutReason};
+use protocol::message::BattleSpeed;
+use protocol::plan::PlanDecodeError;
+use protocol::report::report_file_name;
+use sim::{PlacementFault, PlanFault, RoundOutcome, RoundPlan, Slot, TechFault, UnitId, UnitKind};
+
+/// One event of every kind with the name section 13.2 gives it, in the
+/// order of its table, then the four detail events.
+fn every_event() -> Vec<(EventKind, &'static str)> {
+    let player = Slot(1);
+    let digest = StateDigest([0; 16]);
+    vec![
+        (
+            EventKind::AppStarted {
+                version: "0.2.0".to_string(),
+                protocol: 1,
+                os: Os::Linux,
+            },
+            "app_started",
+        ),
+        (
+            EventKind::SettingsReset {
+                reason: SettingsResetReason::NewerVersion,
+            },
+            "settings_reset",
+        ),
+        (
+            EventKind::DisplayChanged {
+                mode: DisplayModeName::Borderless,
+                width: 1_920,
+                height: 1_080,
+                outcome: DisplayOutcome::Applied,
+            },
+            "display_changed",
+        ),
+        (EventKind::SessionHosted, "session_hosted"),
+        (EventKind::JoinAttempt, "join_attempt"),
+        (
+            EventKind::JoinFailed {
+                reason: JoinFailure::Unreachable,
+            },
+            "join_failed",
+        ),
+        (
+            EventKind::ConnectionOpened {
+                player: None,
+                path: PathKind::Direct,
+            },
+            "connection_opened",
+        ),
+        (
+            EventKind::ConnectionPathChanged {
+                player: Some(player),
+                path: PathKind::Relay,
+            },
+            "connection_path_changed",
+        ),
+        (
+            EventKind::ConnectionLost {
+                player: Some(player),
+                reason: ConnectionLostReason::Silent,
+            },
+            "connection_lost",
+        ),
+        (
+            EventKind::PlayerLate {
+                player,
+                late: true,
+                allowance_ms: 30_000,
+            },
+            "player_late",
+        ),
+        (
+            EventKind::ProtocolError {
+                player: Some(player),
+                detail: "a fixed phrase",
+            },
+            "protocol_error",
+        ),
+        (
+            EventKind::MatchStarted {
+                layout: 0,
+                walls: 6,
+                walls_in_use: 2,
+                draft_ban: false,
+                seats: vec![],
+            },
+            "match_started",
+        ),
+        (
+            EventKind::PhaseStarted {
+                phase: PhaseName::GameOver,
+            },
+            "phase_started",
+        ),
+        (
+            EventKind::PlanCommitted {
+                player,
+                commitment: Commitment([0; 32]),
+            },
+            "plan_committed",
+        ),
+        (
+            EventKind::PlanRevealed {
+                player,
+                plan: RoundPlan::default(),
+                gold_after: 100,
+            },
+            "plan_revealed",
+        ),
+        (
+            EventKind::PlanInvalid {
+                player,
+                reason: PlanInvalidReason::Gold,
+                index: None,
+            },
+            "plan_invalid",
+        ),
+        (
+            EventKind::BansRevealed {
+                banned: vec![UnitKind::Sniper],
+            },
+            "bans_revealed",
+        ),
+        (
+            EventKind::BattleStarted {
+                seed: 1,
+                units: vec![],
+                digest,
+            },
+            "battle_started",
+        ),
+        (
+            EventKind::DigestSent {
+                last: false,
+                digest,
+            },
+            "digest_sent",
+        ),
+        (
+            EventKind::DigestReceived {
+                player,
+                last: true,
+                digest,
+                same: true,
+            },
+            "digest_received",
+        ),
+        (
+            EventKind::BattleEnded {
+                survivors: vec![],
+                digest,
+            },
+            "battle_ended",
+        ),
+        (
+            EventKind::RoundResult {
+                outcome: RoundOutcome::Timeout,
+                winner_team: None,
+                lp: vec![],
+                status: AttemptStatus::Verified,
+            },
+            "round_result",
+        ),
+        (
+            EventKind::Mismatch {
+                report: "mismatch-00000000-r1-a0.json".to_string(),
+            },
+            "mismatch",
+        ),
+        (
+            EventKind::SpeedChanged {
+                player,
+                speed: BattleSpeed::X4,
+                in_use: BattleSpeed::X1,
+            },
+            "speed_changed",
+        ),
+        (EventKind::Surrender { player }, "surrender"),
+        (
+            EventKind::Forfeit {
+                player,
+                reason: OutReason::Overdue,
+            },
+            "forfeit",
+        ),
+        (
+            EventKind::Rematch {
+                player,
+                wanted: true,
+            },
+            "rematch",
+        ),
+        (
+            EventKind::MatchEnded {
+                outcome: MatchOutcome::Draw,
+                winner_team: None,
+                reason: MatchEndReason::BothOut,
+                rounds: 7,
+            },
+            "match_ended",
+        ),
+        (
+            EventKind::MatchFileSaved {
+                file: "match-20261210-120000-00000000.mgm".to_string(),
+            },
+            "match_file_saved",
+        ),
+        (
+            EventKind::UnitDied {
+                unit: UnitId(0x0100_0001),
+                kind: UnitKind::Chaff,
+                killer: UnitId(0x0000_0002),
+            },
+            "unit_died",
+        ),
+        (
+            EventKind::UnitSpawned {
+                unit: UnitId(0x0080_0001),
+                kind: UnitKind::Chaff,
+            },
+            "unit_spawned",
+        ),
+        (
+            EventKind::BarrierBroken {
+                unit: UnitId(0x0000_0003),
+            },
+            "barrier_broken",
+        ),
+        (
+            EventKind::RocketIntercepted {
+                unit: UnitId(0x0000_0004),
+            },
+            "rocket_intercepted",
+        ),
+    ]
+}
+
+#[test]
+fn section_13_2_event_names() {
+    let events = every_event();
+    // 29 events in the table, 4 at the detail level.
+    assert_eq!(events.len(), 33);
+    for (event, name) in events {
+        assert_eq!(event.name(), name, "{event:?}");
+    }
+}
+
+#[test]
+fn section_13_2_the_last_four_are_detail_events() {
+    let detail = [
+        "unit_died",
+        "unit_spawned",
+        "barrier_broken",
+        "rocket_intercepted",
+    ];
+    for (event, name) in every_event() {
+        let expected = if detail.contains(&name) {
+            EventLevel::Detail
+        } else {
+            EventLevel::Normal
+        };
+        assert_eq!(event.level(), expected, "{name}");
+    }
+    assert!(EventLevel::Normal < EventLevel::Detail);
+}
+
+#[test]
+fn r7_11_plan_faults_name_the_failed_check() {
+    let cases = [
+        (PlanFault::PackCount, PlanInvalidReason::PackCount),
+        (PlanFault::Kind, PlanInvalidReason::Kind),
+        (PlanFault::UnitId, PlanInvalidReason::UnitId),
+        (
+            PlanFault::Placement(PlacementFault::OutsideDeployZone),
+            PlanInvalidReason::Placement,
+        ),
+        (
+            PlanFault::Placement(PlacementFault::OverlapsPack),
+            PlanInvalidReason::Placement,
+        ),
+        (
+            PlanFault::Placement(PlacementFault::OverlapsWall),
+            PlanInvalidReason::Placement,
+        ),
+        (
+            PlanFault::Tech(TechFault::NotForKind),
+            PlanInvalidReason::Tech,
+        ),
+        (
+            PlanFault::Tech(TechFault::AlreadyOwned),
+            PlanInvalidReason::Tech,
+        ),
+        (
+            PlanFault::Tech(TechFault::NoPackOfKind),
+            PlanInvalidReason::Tech,
+        ),
+        (PlanFault::Gold, PlanInvalidReason::Gold),
+        (PlanFault::BanList, PlanInvalidReason::BanList),
+    ];
+    for (fault, reason) in cases {
+        assert_eq!(PlanInvalidReason::from(fault), reason, "{fault:?}");
+    }
+}
+
+#[test]
+fn r7_11_decoding_failures_are_decode_and_leftover() {
+    assert_eq!(
+        PlanInvalidReason::from(PlanDecodeError::Decode),
+        PlanInvalidReason::Decode
+    );
+    assert_eq!(
+        PlanInvalidReason::from(PlanDecodeError::Leftover),
+        PlanInvalidReason::Leftover
+    );
+}
+
+#[test]
+fn section_13_4_report_file_name() {
+    let match_id = MatchId([
+        0x9F, 0x3A, 0xC2, 0xE1, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55,
+        0x55,
+    ]);
+    assert_eq!(
+        report_file_name(&match_id, 3, 1),
+        "mismatch-9f3ac2e1-r3-a1.json"
+    );
+    assert_eq!(
+        report_file_name(&MatchId([0; 16]), 12, 0),
+        "mismatch-00000000-r12-a0.json"
+    );
+}
