@@ -166,7 +166,6 @@ fn take_in(online: &mut Online, session: &mut Session, input: TransportInput) {
                 Ok(invite) => {
                     // Section 7.3: "opens the lobby with the host in seat 0,
                     // shows the invite".
-                    session.online.host_layout = online.host_layout;
                     match_flow::open_online_lobby(session, &name);
                     online.link = Link::Host(Host {
                         invite: encode_invite(&invite),

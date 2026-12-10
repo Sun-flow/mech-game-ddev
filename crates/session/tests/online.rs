@@ -347,11 +347,13 @@ fn late_events(table: &Table, client: usize, slot: u8) -> Vec<(bool, u32)> {
 
 /// Both clients of a duel buy one Sniper far from the other's and lock in:
 /// a battle that lasts well over 300 ticks, because the two must walk into
-/// range first (section 12.1: range 500, speed 45).
+/// range first (section 12.1: range 500, speed 45). The two stand in
+/// opposite corners of the arena: each zone's own corners are read from the
+/// layout data.
 fn long_battle(seed: u64, delay: net::DelayModel) -> Table {
     let mut table = Table::duel(seed, delay, PLAIN);
     table.buy(0, UnitKind::Sniper, 100, 100);
-    table.buy(1, UnitKind::Sniper, 700, 100);
+    table.buy_far(1, UnitKind::Sniper, 100, 100);
     table.lock_in_all();
     assert_eq!(table.phase(0), Some(PhaseName::Battle));
     assert_eq!(table.phase(1), Some(PhaseName::Battle));
@@ -1423,7 +1425,7 @@ fn r7_15_chat_works_in_the_lobby_and_in_every_match_state() {
     });
     says(&mut table, 0, "in the build phase");
     table.buy(0, UnitKind::Sniper, 100, 100);
-    table.buy(1, UnitKind::Sniper, 700, 100);
+    table.buy_far(1, UnitKind::Sniper, 100, 100);
     table.lock_in_all();
     assert_eq!(table.phase(0), Some(PhaseName::Battle));
     says(&mut table, 1, "in the battle");
@@ -1612,8 +1614,8 @@ fn r7_15_chat_text_and_names_are_never_written_to_events_or_the_match_file() {
     let mut table = Table::new(1);
     let host = table.add();
     let joiner = table.add();
-    let invite = table.host(host, "Zebedee");
-    table.join(joiner, &invite, "Quintus");
+    let invite = table.host(host, "Player 1");
+    table.join(joiner, &invite, "Player 2");
     table.start();
     table.ok(0, Command::SendChat("xyzzy plugh".to_string()));
     table.ok(1, Command::SendChat("plover".to_string()));
@@ -1624,7 +1626,7 @@ fn r7_15_chat_text_and_names_are_never_written_to_events_or_the_match_file() {
     for (client, me) in table.clients.iter().enumerate() {
         assert!(!me.files.is_empty());
         let written = format!("{:?} {:?}", me.events, me.files);
-        for secret in ["xyzzy", "plover", "Zebedee", "Quintus"] {
+        for secret in ["xyzzy", "plover", "Player 1", "Player 2"] {
             assert!(!written.contains(secret), "client {client} wrote {secret}");
         }
     }
@@ -1703,7 +1705,7 @@ fn plays_a_match_to_the_end(seed: u64, delay: net::DelayModel) {
                 }));
         }
         if round == 1 {
-            table.buy(1, UnitKind::Sniper, 700, 100);
+            table.buy_far(1, UnitKind::Sniper, 100, 100);
         }
         table.lock_in_all();
         table.until_results_final(200_000);

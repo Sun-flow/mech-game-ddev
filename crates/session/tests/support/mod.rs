@@ -495,6 +495,22 @@ impl Table {
         );
     }
 
+    /// The client buys one pack of `kind` with its centre `dx` and `dy` in
+    /// from the bottom-right corner of its own deploy zone: the corner
+    /// opposite the one [`Table::buy`] counts from.
+    pub fn buy_far(&mut self, client: usize, kind: UnitKind, dx: i32, dy: i32) {
+        let (layout_id, slot) = self.in_match(client, |view| (view.state.layout, view.local_slot));
+        let centre = in_zone_far(layout_id, slot, dx, dy);
+        self.ok(
+            client,
+            Command::Draft(DraftEdit::Buy {
+                kind,
+                centre,
+                rotated: false,
+            }),
+        );
+    }
+
     /// Every client that may still lock in does, and everyone is stepped
     /// out of the build phase: into the battle or beyond.
     pub fn lock_in_all(&mut self) {
@@ -571,6 +587,16 @@ pub fn in_zone(layout_id: LayoutId, slot: Slot, dx: i32, dy: i32) -> Vec2 {
     Vec2 {
         x: corner.x + Fx::from_int(dx),
         y: corner.y + Fx::from_int(dy),
+    }
+}
+
+/// The point `dx` and `dy` in from the bottom-right corner of the deploy
+/// zone of `slot` on `layout_id` (section 12.5).
+pub fn in_zone_far(layout_id: LayoutId, slot: Slot, dx: i32, dy: i32) -> Vec2 {
+    let corner = layout(layout_id).seats[usize::from(slot.0)].deploy_zone.max;
+    Vec2 {
+        x: corner.x - Fx::from_int(dx),
+        y: corner.y - Fx::from_int(dy),
     }
 }
 

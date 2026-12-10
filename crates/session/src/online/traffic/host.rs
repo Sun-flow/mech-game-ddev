@@ -385,6 +385,10 @@ fn first_message(
     } else {
         None
     };
+    // What the host said before this `Hello` goes out first, to the clients
+    // seated then: after it, the list holds only what seating the joiner
+    // says.
+    super::flush(online, session);
     let seat = match refused {
         Some(reason) => Err(reason),
         None => match_flow::seat_joiner(session, &hello.name).ok_or(RefuseReason::MatchFull),
@@ -398,19 +402,27 @@ fn first_message(
             return;
         }
     };
+    // The match flow seated the joiner and said the `Lobby` that follows,
+    // to nobody in particular. It is taken from the list here, so that it
+    // goes out once, after `Welcome`, and never to the joiner: a `Lobby`
+    // before `Welcome` is a protocol error there (R7.19).
+    let said = std::mem::take(&mut session.outgoing);
     let Stage::Lobby(lobby) = snapshot(session) else {
         return;
     };
     // "Welcome with the lowest empty slot and the lowest free colour entry,
-    // then Lobby to every other client."
+    // then Lobby to every other client." The joiner has no seat on the
+    // host's side of the star yet, so "every client with a seat" is every
+    // other client.
     let welcome = Message::Welcome(wire::Welcome {
         from: 0,
         your_slot: slot.0,
-        lobby: lobby.clone(),
+        lobby,
     });
     post::send(session, connection, &welcome);
-    let said = Message::Lobby(wire::Lobby { from: 0, lobby });
-    send_to_seated(online, session, &said, None);
+    for message in &said {
+        send_to_seated(online, session, message, None);
+    }
     let Link::Host(host) = &mut online.link else {
         return;
     };

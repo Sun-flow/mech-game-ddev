@@ -1,11 +1,13 @@
 //! Online play with more than two seats (SPECS.md sections 7.1, 7.6, 7.12,
-//! 13.8 and rules R7.6, R7.20, R7.21): the host relaying to "every other
-//! client", and the eight-client test (NE6).
+//! 13.8 and rules R7.6, R7.11, R7.13, R7.20, R7.21): the host relaying to
+//! "every other client", the eight-client test (NE6), and a match that goes
+//! on after a player is out.
 //!
 //! These tests are inside the crate because the first milestone offers the
-//! duel layout only: no command opens a lobby on `test-8`, so the host of
-//! these tests is told its layout through the crate. Everything else goes
-//! through the public interface, on the table of `tests/support`.
+//! duel layout only: no command opens a lobby on `test-8`, so the lobby of
+//! these tests is opened through the crate
+//! (`match_flow::open_online_lobby_on`). Everything else goes through the
+//! public interface, on the table of `tests/support`.
 
 mod api {
     pub(crate) use crate::{
@@ -16,16 +18,18 @@ mod api {
 #[path = "../../../tests/support/mod.rs"]
 mod support;
 
-use protocol::event::{EventKind, PhaseName};
-use protocol::match_file::{AttemptStatus, FileEndReason, MatchOutcome};
+use protocol::event::{EventKind, PhaseName, PlanInvalidReason};
+use protocol::hash::plan_commitment;
+use protocol::match_file::{AttemptStatus, FileEndReason, MatchOutcome, OutReason};
 use protocol::message::{
     self as wire, AiBuilder, BattleSpeed, GoneReason, LobbyState, MatchSettings, PhaseKind, Seat,
     SeatKind,
 };
+use protocol::plan::encode_round_plan;
 use protocol::{Commitment, MatchId, Message, Nonce, StateDigest};
-use sim::{LayoutId, Slot, TeamId, UnitKind};
+use sim::{LayoutId, PlannedPack, RoundPlan, Slot, TeamId, UnitId, UnitKind};
 
-use self::support::{FRAME_MS, Table, Wire, fixed_delay};
+use self::support::{FRAME_MS, Table, Wire, fixed_delay, in_zone, run_alive};
 use crate::view::{Banner, Confirmation};
 use crate::{Command, Refusal};
 
@@ -71,14 +75,31 @@ fn lobby_of(people: u8, ready: bool) -> LobbyState {
 
 /// A table whose client 0 hosts a lobby on `test-8` as "Player 1", with the
 /// invite.
+///
+/// "Host match" opens its lobby on the duel when the transport answers. The
+/// match flow opens the lobby of this test on `test-8` before that answer
+/// (`open_online_lobby_on`, which exists for this test), and a lobby that
+/// is open is left as it is when the answer comes.
 fn test_8_host(seed: u64) -> (Table, String) {
     let mut table = Table::new(seed);
     let host = table.add();
-    table.clients[host]
-        .session
-        .online
-        .host_on_layout(LayoutId::Test8);
-    let invite = table.host(host, "Player 1");
+    table.ok(
+        host,
+        Command::Host {
+            name: "Player 1".to_string(),
+        },
+    );
+    crate::match_flow::open_online_lobby_on(
+        &mut table.clients[host].session,
+        "Player 1",
+        LayoutId::Test8,
+    );
+    table.until(FRAME_MS, 1_000, "the host's invite", |table| {
+        table.online(host, |online| online.invite.is_some())
+    });
+    let invite = table.online(host, |online| {
+        online.invite.expect("a host shows its invite").to_string()
+    });
     (table, invite)
 }
 
@@ -128,6 +149,64 @@ fn match_on_test_8() -> (Table, Vec<Wire>, MatchId) {
         );
     }
     (table, wires, match_id)
+}
+
+/// A table whose client 0 hosts a lobby on `test-8` as "Player 1", with
+/// `sessions` more clients in it as "Player 2" onwards, in slots 1 onwards.
+fn test_8_lobby(seed: u64, sessions: u8) -> (Table, String) {
+    let (mut table, invite) = test_8_host(seed);
+    for n in 1..=sessions {
+        let client = table.add();
+        table.join(client, &invite, &format!("Player {}", n + 1));
+    }
+    (table, invite)
+}
+
+/// Steps the table until `done` holds, for at most `most_ms`, with `wire`
+/// saying a `Ping` from `from` at every step, as a client that is alive
+/// does.
+fn until_alive(
+    table: &mut Table,
+    wire: &mut Wire,
+    from: u8,
+    most_ms: u64,
+    what: &str,
+    done: impl Fn(&Table) -> bool,
+) {
+    let mut waited = 0;
+    while !done(table) {
+        assert!(waited < most_ms, "not reached within {most_ms} ms: {what}");
+        run_alive(table, wire, from, FRAME_MS, FRAME_MS);
+        waited += FRAME_MS;
+    }
+}
+
+/// The slots of the players who are out, as a client's match state holds
+/// them.
+fn out_on(table: &Table, client: usize) -> Vec<u8> {
+    table.in_match(client, |view| {
+        view.state
+            .players
+            .iter()
+            .filter(|player| player.out)
+            .map(|player| player.slot.0)
+            .collect()
+    })
+}
+
+/// The build phases the host started with `Phase`, by round: each once,
+/// however many clients it went to.
+fn build_phases_said(table: &Table) -> Vec<u32> {
+    let mut rounds: Vec<u32> = table.clients[0]
+        .sent
+        .iter()
+        .filter_map(|message| match message {
+            Message::Phase(phase) if phase.phase == PhaseKind::Build => Some(phase.round),
+            _ => None,
+        })
+        .collect();
+    rounds.dedup();
+    rounds
 }
 
 /// What every bare client heard since the last call, by slot minus 1.
@@ -229,6 +308,222 @@ fn section_7_12_eight_clients_join_test_8_play_two_rounds_and_verify_every_round
     }
     // Every round holds the plans of all eight players.
     assert!(file(0).rounds.iter().all(|round| round.plans.len() == 8));
+}
+
+/// R7.11 with three or more players: "If it leaves two or more teams (only
+/// possible with three or more players), the plans that passed stay applied
+/// and the match goes on (Q86): after a build phase every client goes on to
+/// build phase n + 1 by itself, with no `Phase` from the host". R7.7: the
+/// host sends `Phase` to start "each build phase (except one that follows a
+/// plan that breaks the rules, R7.11)". Section 7.12: digests are collected
+/// from "every player still in the match".
+#[test]
+fn r7_11_with_eight_players_an_invalid_plan_puts_one_out_and_the_others_build_on_by_themselves() {
+    // Seven sessions in slots 0 to 6, and a bare client in slot 7.
+    let people = usize::from(SEATS - 1);
+    let (mut table, invite) = test_8_lobby(0x11, SEATS - 2);
+    let mut wire = Wire::joiner(&table.network, &invite);
+    table.step(FRAME_MS);
+    wire.hello("Player 8");
+    table.step(FRAME_MS);
+    wire.say(Message::SetReady(wire::SetReady {
+        from: 7,
+        ready: true,
+    }));
+    table.start();
+    let match_id = table.match_id(0);
+
+    // Round 1: every session buys one Sniper. The bare client commits to
+    // one plan and reveals another. Its `Reveal` comes before every
+    // `Commit` is in, and is kept (R7.19).
+    for client in 0..people {
+        table.buy(client, UnitKind::Sniper, 160, 160);
+    }
+    let said = |plan: &RoundPlan| {
+        let nonce = Nonce([0xA7; 32]);
+        let bytes = encode_round_plan(plan);
+        let commitment = plan_commitment(&match_id, 1, 0, PhaseKind::Build, 7, &nonce, &bytes);
+        let commit = Message::Commit(wire::Commit {
+            from: 7,
+            round: 1,
+            attempt: 0,
+            phase: PhaseKind::Build,
+            commitment,
+        });
+        let reveal = Message::Reveal(wire::Reveal {
+            from: 7,
+            round: 1,
+            attempt: 0,
+            phase: PhaseKind::Build,
+            nonce,
+            plan: bytes,
+        });
+        (commit, reveal)
+    };
+    let (commit, _) = said(&RoundPlan {
+        packs: Vec::new(),
+        techs: Vec::new(),
+    });
+    let (_, reveal) = said(&RoundPlan {
+        packs: vec![PlannedPack {
+            kind: UnitKind::Sniper as u8,
+            centre: in_zone(LayoutId::Test8, Slot(7), 160, 160),
+            rotated: false,
+            first_unit_id: UnitId::from_parts(Slot(7), 1),
+        }],
+        techs: Vec::new(),
+    });
+    wire.say(commit);
+    wire.say(reveal);
+    wire.take();
+    for client in 0..people {
+        table.ok(client, Command::LockIn);
+    }
+    until_alive(&mut table, &mut wire, 7, 10_000, "build 2", |table| {
+        (0..people).all(|client| table.in_match(client, |view| view.state.round) == 2)
+    });
+
+    // Every client reached the same verdict: the player in slot 7 is out,
+    // no battle was run, and the plans that passed are applied.
+    for client in 0..people {
+        assert_eq!(
+            table.phase(client),
+            Some(PhaseName::Build),
+            "client {client}"
+        );
+        assert_eq!(out_on(&table, client), vec![7], "client {client}");
+        assert_eq!(table.end(client), None);
+        table.in_match(client, |view| {
+            for player in &view.state.players {
+                let packs = usize::from(player.slot != Slot(7));
+                assert_eq!(player.packs.len(), packs, "{:?}", player.slot);
+            }
+        });
+        let me = &table.clients[client];
+        assert!(me.wrote(&EventKind::PlanInvalid {
+            player: Slot(7),
+            reason: PlanInvalidReason::Commitment,
+            index: None,
+        }));
+        assert!(me.wrote(&EventKind::Forfeit {
+            player: Slot(7),
+            reason: OutReason::InvalidPlan,
+        }));
+        assert_eq!(table.statuses(client), Vec::new());
+        assert!(!me.event_names().contains(&"battle_started"));
+        assert!(!me.event_names().contains(&"protocol_error"));
+    }
+    // "With no Phase from the host": the only one it said is the first.
+    assert_eq!(build_phases_said(&table), vec![1]);
+    // Breaking the rules of the game is no protocol error (R7.20): the
+    // player is out, and its connection stays.
+    let heard = wire.take();
+    assert!(
+        heard
+            .iter()
+            .all(|message| !matches!(message, Message::Phase(_) | Message::Gone(_))),
+        "{heard:?}"
+    );
+    assert_eq!(wire.closed, None);
+
+    // Round 2 is played by the seven who are left, and verified: nobody
+    // waits for a plan or a digest of the player who is out.
+    for client in 0..people {
+        table.ok(client, Command::LockIn);
+    }
+    until_alive(&mut table, &mut wire, 7, 400_000, "result 2", |table| {
+        (0..people).all(|client| {
+            table
+                .result(client)
+                .is_some_and(|(confirmation, _)| confirmation != Confirmation::Checking)
+        })
+    });
+    for client in 0..people {
+        assert_eq!(table.battle_of(client), Some((2, 0)));
+        assert_eq!(
+            table.statuses(client),
+            vec![AttemptStatus::Verified],
+            "client {client}"
+        );
+        let names = table.clients[client].event_names();
+        assert!(!names.contains(&"player_late"), "client {client}");
+        assert!(!names.contains(&"mismatch"), "client {client}");
+    }
+    assert_eq!(wire.closed, None);
+}
+
+/// R7.13 with three or more players: the round is not confirmed, "no LP
+/// changes are applied, ... and that player forfeits when the Result screen
+/// ends, which ends a duel with the remaining player as winner; with three
+/// or more players the match goes on while two or more teams are left
+/// (Q86)". R7.7: the `Phase` (n + 1, 0, build) follows from "the Result
+/// screen of a round n that was verified and did not decide the match, or,
+/// with three or more players, that was not confirmed while the match goes
+/// on".
+#[test]
+fn r7_13_with_eight_players_a_round_not_confirmed_is_followed_by_the_next_build_phase() {
+    let (mut table, _) = test_8_lobby(0x13, SEATS - 1);
+    table.start();
+    let life_points = |table: &Table, client: usize| {
+        table.in_match(client, |view| {
+            view.state
+                .players
+                .iter()
+                .map(|player| player.lp)
+                .collect::<Vec<_>>()
+        })
+    };
+    let lp_at_start = life_points(&table, 0);
+
+    // The players in opposite corners of the arena each buy one Sniper in
+    // the far corner of their zone: a battle in which the two must walk
+    // into range first.
+    table.buy(0, UnitKind::Sniper, 100, 100);
+    table.buy_far(7, UnitKind::Sniper, 100, 100);
+    table.lock_in_all();
+    for client in 0..usize::from(SEATS) {
+        assert_eq!(table.phase(client), Some(PhaseName::Battle));
+    }
+
+    // The game of the player in slot 3 quits before its battle has ended.
+    let gone = 3;
+    table.unplug(gone);
+    let left: Vec<usize> = (0..usize::from(SEATS)).filter(|c| *c != gone).collect();
+    table.until_results_final(400_000);
+    for client in &left {
+        assert_eq!(
+            table.result(*client).map(|(confirmation, _)| confirmation),
+            Some(Confirmation::NotConfirmed),
+            "client {client}"
+        );
+        assert_eq!(table.statuses(*client), vec![AttemptStatus::NotConfirmed]);
+        assert_eq!(life_points(&table, *client), lp_at_start);
+        // Forfeiting waits for the end of the Result screen.
+        assert_eq!(out_on(&table, *client), Vec::<u8>::new());
+    }
+    assert_eq!(build_phases_said(&table), vec![1]);
+
+    // The Result screen ends: the gone player forfeits, seven teams are
+    // left, and the host starts the next build phase.
+    table.continue_all();
+    for client in &left {
+        assert_eq!(
+            table.phase(*client),
+            Some(PhaseName::Build),
+            "client {client}"
+        );
+        assert_eq!(table.in_match(*client, |view| view.state.round), 2);
+        assert_eq!(out_on(&table, *client), vec![3], "client {client}");
+        assert_eq!(table.end(*client), None);
+        assert_eq!(life_points(&table, *client), lp_at_start);
+        let me = &table.clients[*client];
+        assert!(me.wrote(&EventKind::Forfeit {
+            player: Slot(3),
+            reason: OutReason::ConnectionLost,
+        }));
+        assert!(!me.event_names().contains(&"protocol_error"));
+    }
+    assert_eq!(build_phases_said(&table), vec![1, 2]);
 }
 
 /// R7.6: "Welcome with the lowest empty slot and the lowest free colour
