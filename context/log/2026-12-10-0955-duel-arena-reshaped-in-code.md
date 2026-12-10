@@ -1,8 +1,8 @@
 # The code follows the reshaped duel arena (A98)
 
 - Date and who: 2026-12-10, Claude (a thread of its own, asked for by the build thread), for treemom.
-- PR and branch: the pull request from `claude/project-thread-czu61w` to `main` (its number is in the pull request list; it is stacked on pull request 13, https://github.com/Sun-flow/mech-game-ddev/pull/13, which holds the spec change).
-- Input: treemom's choice "Widen the board, keep units facing up" (Q62, decision A98, `context/decisions/2026-12-10-board-shape.md`); `SPECS.md` sections 8.2, 9.3 and 12.5 as pull request 13 changes them.
+- PR and branch: https://github.com/Sun-flow/mech-game-ddev/pull/35, `claude/project-thread-czu61w`. Opened on top of pull request 13 (the spec change), which merged before this one.
+- Input: treemom's choice "Widen the board, keep units facing up" (Q62, decision A98, `context/decisions/2026-12-10-board-shape.md`); `SPECS.md` sections 8.2, 9.3 and 12.5 as pull request 13 changed them.
 - Changed:
   - `crates/sim/src/data/layouts.rs`: the `duel` row is 960 along x by 1,680 along y; seat 0's zone is x 0 to 480, seat 1's x 480 to 960, both y 0 to 1,680; the five wall layouts are the 12.5 table. `test-8` is not changed. No signature changed; this is the only production data changed.
   - `crates/sim/src/field/distance.rs`: one doc comment (the grid is 96 x 168 in the duel layout).
