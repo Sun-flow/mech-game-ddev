@@ -57,6 +57,8 @@ Later again that day, after looking at screenshots of the pre-overhaul prototype
 
 Chat in the lobby: the lobby image docks the chat panel on the right, always open, where section 10.11 had closed chat lines at the lower left on every screen; treemom chose the image, and the spec was changed to match, keeping its 480-point panel width ([decision](../../decisions/2026-12-10-lobby-chat.md), Q111).
 
+The lobby image also differs from the build in two ways treemom settled while reviewing package 25 ([decision](../../decisions/2026-12-10-package-25-readings.md)): focus starts on Ready, as the image shows, and the spec was changed to match (Q112); the invite code and Copy are stacked, the code above Copy, not on one row as drawn (Q114).
+
 ## What the mockups add that the spec does not give
 
 - Headings and column labels: "Shop", "Players", "Match settings", "Team colour and pattern", "Chat", "Menu", "Rounds", "Statistics", "Techs for Striker", "Before / Change / After", "First key / Second key", "Damage this round", "Match statistics", and readable names for the actions of 12.10.
