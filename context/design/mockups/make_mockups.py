@@ -23,6 +23,17 @@ _rng = random.Random(7)
 INVITE = "mg1" + "".join(_rng.choice("abcdefghijklmnopqrstuvwxyz234567") for _ in range(52))
 
 
+def invite_code(S, x, y):
+    """The invite code as the old prototype drew its room code: large, monospace, in the
+    accent colour, on an underline (sections 10.2 and 10.3). y is the text baseline."""
+    w = S.text(x, y, INVITE, 22, ACCENT, mono=True)
+    S.line(x, y + 12, x + w + 14, y + 12, ACCENT, 2)
+
+
+TIER_STRIPE = {1: MUTED, 2: ACCENT, 3: "#E8B84A"}  # section 12.12
+HINTS = "Drag: move · R: rotate · Delete: sell · G: grid · Ctrl+Z: undo · Wheel: zoom"
+
+
 def tag(S, x, y, team, name, size=16, colour=TEXT):
     """Swatch and name; y is the text baseline. Returns the x after the name."""
     sw = 20 if size >= 16 else 16
@@ -73,12 +84,12 @@ def main_menu():
     field(S, x, 742, 360, 44, ME_NAME)
     S.text(W - 24, H - 24, "Version 0.1.0", 13, MUTED, anchor="end")
 
-    px, py, pw, ph = 720, 330, 900, 330
+    px, py, pw, ph = 720, 330, 960, 330
     S.panel(px, py, pw, ph, outline=True, rx=6)
     S.text(px + 32, py + 52, "Join match", 22)
     S.text(px + 32, py + 100, "Invite code", 13, MUTED)
-    field(S, px + 32, py + 112, 700, 48, INVITE, mono=True)
-    button(S, px + 748, py + 112, 120, 48, "Paste")
+    invite_code(S, px + 32, py + 146)
+    button(S, px + 788, py + 112, 120, 48, "Paste")
     # message line of the panel: empty until a connection fails (section 7.3)
     button(S, px + 32, py + 240, 200, 52, "Connect", "primary", focus=True)
     button(S, px + 252, py + 240, 160, 52, "Cancel")
@@ -133,11 +144,11 @@ def lobby():
     S.text(200, 62, "Lobby", 22)
     x = 200
     S.text(x, 128, "Invite code", 13, MUTED)
-    S.rect(x, 140, 620, 44, PANEL, rx=4)
-    S.text(x + 12, 168, INVITE, 16, TEXT, mono=True, bg=PANEL)
-    button(S, x + 636, 140, 100, 44, "Copy")
-    icon_check(S, x + 756, 153, 16)
-    S.text(x + 782, 168, "Copied to clipboard", 16, GOOD)
+    invite_code(S, x, 170)
+    S.text(x, 206, "Share this code", 13, MUTED)
+    button(S, x + 756, 140, 100, 44, "Copy")
+    icon_check(S, x + 876, 153, 16)
+    S.text(x + 902, 168, "Copied to clipboard", 16, GOOD)
 
     S.text(x, 248, "Players", 22)
     for i, (team, name, host, ready) in enumerate([(ME, ME_NAME, True, False), (FOE, FOE_NAME, False, True)]):
@@ -227,28 +238,28 @@ def draft_ban():
 
 # ---------------------------------------------------------------- 10.5
 
-BUILD_VIEW = (300, 56, 1220, 968)  # with the pack panel showing
-BUILD_VIEW_WIDE = (300, 56, 1620, 968)  # nothing selected: the panel is hidden and the view grows
+BUILD_VIEW = (300, 40, 1220, 1000)  # with the pack panel showing
+BUILD_VIEW_WIDE = (300, 40, 1620, 1000)  # nothing selected: the panel is hidden and the view grows
 HIDDEN = {"Skirmishers", "Berserkers", "Interceptors", "Dragoons"}  # banned in this match
 
 
 def top_bar_build(S, timer, gold, packs, army):
-    S.panel(0, 0, W, 56)
-    S.text(24, 37, "Round 3", 22)
-    x = label_value(S, 170, 37, "Build time", timer)
-    x = label_value(S, x + 44, 37, "Gold", gold)
-    x = label_value(S, x + 44, 37, "Packs", packs)
-    label_value(S, x + 44, 37, "Army value", army)
-    x = tag(S, 1400, 36, ME, ME_NAME)
-    S.text(x + 10, 36, "2,602 LP", 16)
-    x = tag(S, 1660, 36, FOE, FOE_NAME)
-    S.text(x + 10, 36, "2,868 LP", 16)
+    S.panel(0, 0, W, 40)  # the bars are one line high (section 10.1)
+    S.text(24, 26, "Round 3", 16)
+    x = label_value(S, 130, 26, "Build time", timer, 16)
+    x = label_value(S, x + 44, 26, "Gold", gold, 16)
+    x = label_value(S, x + 44, 26, "Packs", packs, 16)
+    label_value(S, x + 44, 26, "Army value", army, 16)
+    x = tag(S, 1400, 26, ME, ME_NAME)
+    S.text(x + 10, 26, "2,602 LP", 16)
+    x = tag(S, 1660, 26, FOE, FOE_NAME)
+    S.text(x + 10, 26, "2,868 LP", 16)
     S.bg = BG
 
 
 def shop(S, disabled=()):
-    S.panel(0, 56, 300, H - 56)
-    S.text(20, 96, "Shop", 22)
+    S.panel(0, 40, 300, H - 40)
+    S.text(20, 92, "Shop", 22)
     y = 112
     last = 0
     for name, kind, rows, cols, cost in PACKS:
@@ -267,7 +278,9 @@ def shop(S, disabled=()):
         else:
             S.rect(12, y, 276, 56, RAISED, stroke=LINE, rx=4)
             bg = RAISED
-        unit(S, 42, y + 28, kind, ME, min(KINDS[kind][0] * 0.95, 16), opacity=0.5 if off else None)
+        # the tier stripe of the old prototype; the tier heading names the tier too
+        S.rect(12, y + 1, 4, 54, TIER_STRIPE[tier], opacity=0.5 if off else None)
+        unit(S, 44, y + 28, kind, ME, min(KINDS[kind][0] * 0.95, 16), opacity=0.5 if off else None)
         S.text(72, y + 24, name, 16, MUTED if off else TEXT, bg=bg)
         n = rows * cols
         S.text(72, y + 44, disabled[name] if off else (f"{n} units" if n > 1 else "1 unit"), 13, MUTED, bg=bg)
@@ -277,10 +290,11 @@ def shop(S, disabled=()):
 
 
 def toolbar(S, right=1520):
-    S.panel(300, 1024, right - 300, 56)
+    S.panel(300, 1040, right - 300, 40)
     for i, name in enumerate(["Undo", "Grid", "Rotate", "Sell"]):
-        button(S, 316 + i * 112, 1032, 100, 40, name)
-    button(S, right - 16 - 180, 1032, 180, 40, "Lock in", "primary")
+        button(S, 316 + i * 112, 1044, 100, 32, name)
+    S.text(316 + 4 * 112 + 8, 1065, HINTS, 13, MUTED)
+    button(S, right - 16 - 180, 1044, 180, 32, "Lock in", "primary")
     S.bg = BG
 
 
@@ -303,7 +317,7 @@ TECHS_STRIKER = [
 
 def pack_panel(S):
     x, w = 1520, 400
-    S.panel(x, 56, w, H - 56)
+    S.panel(x, 40, w, H - 40)
     unit(S, x + 40, 92, "Striker", ME, 14)
     S.text(x + 68, 100, "Strikers", 22)
     S.text(x + 164, 100, "3 units", 13, MUTED)
@@ -344,13 +358,13 @@ def build_field(S, placing=False):
     rect = BUILD_VIEW_WIDE if placing else BUILD_VIEW
     v = View(rect, (CENTRE_X / 2, ARENA_H / 2), View.fit(rect, 0, CENTRE_X, 0, ARENA_H))
     arena(S, v)
-    for pack, wx, wy in [("Chaff", 545, 660), ("Scouts", 600, 1020), ("Artillery", 700, 830)]:
-        draw_pack(S, v, pack, wx, wy, FOE, facing=180)
-    sel = draw_pack(S, v, "Strikers", 240, 740, ME)
-    draw_pack(S, v, "Rangers", 70, 960, ME)
-    draw_pack(S, v, "Bruisers", 340, 900, ME, "movable")
+    for pack, wx, wy, rnd in [("Chaff", 545, 660, 1), ("Scouts", 600, 1020, 1), ("Artillery", 700, 830, 2)]:
+        draw_pack(S, v, pack, wx, wy, FOE, facing=180, label=rnd)
+    sel = draw_pack(S, v, "Strikers", 240, 740, ME, label=1)
+    draw_pack(S, v, "Rangers", 70, 960, ME, label=2)
+    draw_pack(S, v, "Bruisers", 340, 900, ME, "movable", label=3)
     if placing:
-        draw_pack(S, v, "Sentinels", 280, 1120, ME, "movable")
+        draw_pack(S, v, "Sentinels", 280, 1120, ME, "movable", label=3)
         draw_pack(S, v, "Chaff", 85, 1000, ME, ghost=True, invalid=True)
     else:
         selection_outline(S, *sel)
@@ -372,36 +386,41 @@ def build(placing=False):
         build_field(S)
         pack_panel(S)
         toolbar(S)
-    chat_closed(S, 316, 974, [(FOE, FOE_NAME, "two pillars again?")])
+    chat_closed(S, 316, 990, [(FOE, FOE_NAME, "two pillars again?")])
     return ("10-05-build-placing" if placing else "10-05-build"), S
 
 
 # ---------------------------------------------------------------- 10.6
 
-BATTLE_VIEW = (0, 56, W, 976)
+BATTLE_VIEW = (0, 40, W, 1000)
 
 
 def top_bar_battle(S, clock, me_units, foe_units):
-    S.panel(0, 0, W, 56)
-    S.text(24, 37, "Round 3", 22)
-    label_value(S, 170, 37, "Battle clock", clock)
-    x = tag(S, 1180, 36, ME, ME_NAME)
-    S.text(x + 10, 36, f"2,602 LP   ·   {me_units}", 16)
-    x = tag(S, 1560, 36, FOE, FOE_NAME)
-    S.text(x + 10, 36, f"2,868 LP   ·   {foe_units}", 16)
+    S.panel(0, 0, W, 40)
+    S.text(24, 26, "Round 3", 16)
+    label_value(S, 130, 26, "Battle clock", clock, 16)
+    x = tag(S, 1400, 26, ME, ME_NAME)
+    S.text(x + 10, 26, "2,602 LP", 16)
+    x = tag(S, 1660, 26, FOE, FOE_NAME)
+    S.text(x + 10, 26, "2,868 LP", 16)
     S.bg = BG
+    # the counts of living units sit at the lower left of the arena view (section 10.6)
+    x = tag(S, 16, 1024, ME, ME_NAME, 13, MUTED)
+    x += 8 + S.text(x + 8, 1024, me_units, 16)
+    x = tag(S, x + 36, 1024, FOE, FOE_NAME, 13, MUTED)
+    S.text(x + 8, 1024, foe_units, 16)
 
 
 def status_row(S, tick="690"):
-    S.panel(0, 1032, W, 48)
-    icon_check(S, 24, 1047, 16)
-    S.text(50, 1062, f"In sync (tick {tick})", 16)
+    S.panel(0, 1040, W, 40)
+    icon_check(S, 24, 1051, 16)
+    S.text(50, 1066, f"In sync (tick {tick})", 16)
     x = 1180
-    S.text(x, 1062, "Speed", 13, MUTED)
+    S.text(x, 1066, "Speed", 13, MUTED)
     for i, sp in enumerate(["1x", "2x", "4x"]):
-        button(S, x + 56 + i * 64, 1038, 56, 36, sp, "chosen" if sp == "2x" else "normal")
-    icon_check(S, x + 56 + 64 + 40, 1040, 9, TEXT)
-    S.text(x + 264, 1062, "Your choice: 2x.  In use: 1x.  Halcyon chose 1x.", 16)
+        button(S, x + 56 + i * 64, 1044, 56, 32, sp, "chosen" if sp == "2x" else "normal")
+    icon_check(S, x + 56 + 64 + 40, 1046, 9, TEXT)
+    S.text(x + 264, 1066, "Your choice: 2x.  In use: 1x.  Halcyon chose 1x.", 16)
     S.bg = BG
 
 
@@ -523,7 +542,7 @@ def battle():
     battle_field(S)
     top_bar_battle(S, "1:07", "8 units", "22 units")
     status_row(S)
-    chat_closed(S, 16, 982, [(FOE, FOE_NAME, "nice wall of Sentinels")])
+    chat_closed(S, 16, 958, [(FOE, FOE_NAME, "nice wall of Sentinels")])
     return "10-06-battle", S
 
 
@@ -783,7 +802,7 @@ def chat():
     battle_field(S, card=False)
     top_bar_battle(S, "1:07", "8 units", "22 units")
     status_row(S)
-    chat_open(S, 16, 596, 500, 424)
+    chat_open(S, 16, 566, 500, 424)  # above the unit counts
     return "10-11-chat", S
 
 
@@ -865,6 +884,7 @@ SCREENS = [main_menu, lobby, draft_ban, build, lambda: build(True), battle, roun
 PALETTE_PAIRS = (
     [(n, c, b, 4.5) for n, c in (("Text", TEXT), ("Muted text", MUTED), ("Accent", ACCENT), ("Focus ring", FOCUS), ("Warning", WARN), ("Success", GOOD)) for b in (BG, PANEL, RAISED)]
     + [("Text on the accent fill", INK, ACCENT, 4.5)]
+    + [("Tier 3 stripe", TIER_STRIPE[3], RAISED, 3)]
     + [(f"Team {n} {TEAMS[n][0]}", TEAMS[n][1], b, 3.0) for n in TEAMS for b in (GROUND, BG, PANEL, RAISED)]
     + [("Walls", WALL, GROUND, 3.0), ("Deploy-zone line", ZONE, GROUND, 3.0), ("Control outline", LINE, PANEL, 3.0), ("Control outline", LINE, BG, 3.0)]
 )

@@ -599,7 +599,7 @@ def pack_box(pack, wx, wy):
     return wx - hh, wx + hh, wy - hw, wy + hw
 
 
-def draw_pack(S, v, pack, wx, wy, team, state="plain", facing=0, ghost=False, invalid=False):
+def draw_pack(S, v, pack, wx, wy, team, state="plain", facing=0, ghost=False, invalid=False, label=None):
     """state: plain (a locked pack or another player's: no mark), movable (a pack of this
     round: an outline in the success colour and a tint on the ground of its box).
     A ghost is translucent; an invalid one is in the warning colour with a cross.
@@ -623,6 +623,9 @@ def draw_pack(S, v, pack, wx, wy, team, state="plain", facing=0, ghost=False, in
             unit(S, px, py, kind, team, r, facing, opacity=0.6 if ghost else None)
     if invalid:
         icon_cross(S, ox + ow / 2 - 13, oy + oh / 2 - 13, 26, TEXT, 4)
+    if label is not None:
+        # the pack's name and the round it was bought (section 10.5)
+        S.text(ox + ow / 2, oy - 12, f"{pack} · R{label}", 13, MUTED, anchor="middle", bg=GROUND)
     return ox, oy, ow, oh
 
 

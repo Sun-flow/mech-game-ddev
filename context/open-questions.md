@@ -6,7 +6,7 @@ When treemom answers: record the answer in `decisions/`, move the row to Answere
 
 ## Open
 
-Q81 was raised on 2026-12-10 by build package 22. Everything before it is answered.
+Q81 was raised on 2026-12-10 by build package 22. Everything else up to Q82 is answered.
 
 | # | Question | Proposed default |
 | --- | --- | --- |
@@ -96,3 +96,4 @@ Q81 was raised on 2026-12-10 by build package 22. Everything before it is answer
 | Q78 | Rotating or selling several selected packs: all or none, and how many Undo steps? | All or none, and one Undo step, like a move. treemom chose "All or none, and one Undo step". | [2026-12-10-build-questions-batch-2.md](decisions/2026-12-10-build-questions-batch-2.md) |
 | Q79 | Is an attack shown when its target died a moment earlier in the same tick, and a splash when nobody is inside it? | Yes, both. treemom chose "Show both". | [2026-12-10-build-questions-batch-2.md](decisions/2026-12-10-build-questions-batch-2.md) |
 | Q80 | The other readings in the package pull requests, about 40, none visible in a match played by the rules. | They stand and are written into the spec in one pull request. treemom chose "They stand". | [2026-12-10-build-questions-batch-2.md](decisions/2026-12-10-build-questions-batch-2.md) |
+| Q82 | Which parts of the pre-overhaul prototype's look carry over into the new interface? | Five: tier stripes on shop items, a name-and-round label on placed packs, a line of control hints on the Build screen, thin bars with the living-unit counts in a lower corner, and the look of the room code. treemom: "there were definitely things I appreciated about the original aesthetic and you caught them." | [2026-12-10-old-prototype-look.md](decisions/2026-12-10-old-prototype-look.md) |
