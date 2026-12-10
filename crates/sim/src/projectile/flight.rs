@@ -313,12 +313,11 @@ fn meet_unit(
     touched: &Touched,
     in_splash: &mut Vec<usize>,
 ) -> Fate {
+    // The units were collected once, before any was handled (R8.8 step 3).
+    // One that an earlier hit of this same tick has killed is still handled
+    // as written: it rolls, or it is "hit", which removes no HP (R8.12) but
+    // splashes and uses the projectile or its pierce up.
     let unit = state.units[touched.index];
-    // A unit that an earlier hit of this same tick killed can no longer be
-    // hit (section 6.6): the projectile passes it untested.
-    if !unit.alive {
-        return Fate::FliesOn;
-    }
 
     let evades = unit.kind == UnitKind::Scout
         && state.has_tech(unit.owner, unit.kind, Tech::Evasion)
@@ -1916,11 +1915,14 @@ mod tests {
     }
 
     #[test]
-    fn r8_8_a_unit_killed_by_an_earlier_hit_of_the_same_tick_is_passed_by() {
-        // No kind has both Pierce and splash; the reading is pinned so it
-        // cannot change unnoticed. The piercing, splashing shot hits the
-        // first Chaff, whose splash kills the second before its turn: the
-        // shot is not used up on the corpse and goes on to the Striker.
+    fn r8_8_a_unit_killed_before_its_turn_is_still_handled_and_uses_the_shot_up() {
+        // No kind has both Pierce and splash, so no battle reaches this; the
+        // text of step 3 is followed all the same. The three units are
+        // collected once. The piercing, splashing shot hits the first Chaff,
+        // whose splash kills the second before its turn. The second is then
+        // handled as written: nothing is removed from it, it splashes at
+        // (615, 500), where nobody alive is in reach, and the shot, with no
+        // pierce left, is removed before it reaches the Striker.
         let mut state = scene_with(
             UnitKind::Artillery,
             vec![
@@ -1933,12 +1935,122 @@ mod tests {
         flying.pierce_left = 1;
         state.projectiles.push(flying);
 
-        run(&mut state);
+        let frame = run(&mut state);
 
         assert!(!of(&state, FOE).alive);
         assert!(!of(&state, FOE + 1).alive);
-        assert_eq!(of(&state, FOE + 2).hp, whole(150));
+        assert_eq!(of(&state, FOE + 2).hp, whole(600));
         assert!(state.projectiles.is_empty());
+        let splashes: Vec<Vec2> = frame
+            .events
+            .iter()
+            .filter_map(|event| match event {
+                BattleEvent::Splash { pos, .. } => Some(*pos),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(splashes, vec![point(600, 500), point(615, 500)]);
+    }
+
+    #[test]
+    fn r8_8_a_piercing_splash_shot_that_hits_and_then_ends_its_flight_still_bursts() {
+        // Step 4 applies "if it still exists". The shell hits the Chaff at
+        // the end of its 20 of travel and pierces; its splash and then its
+        // burst, both at (600, 500), each take 450 - 60 from the Sentinel 40
+        // away, which the segment itself does not touch.
+        let mut state = scene_with(
+            UnitKind::Artillery,
+            vec![
+                unit(FOE, UnitKind::Chaff, point(600, 500)),
+                unit(FOE + 1, UnitKind::Sentinel, point(600, 540)),
+            ],
+        );
+        let mut flying = shell(1, 580, 500, 20, 20);
+        flying.pierce_left = 1;
+        state.projectiles.push(flying);
+
+        run(&mut state);
+
+        assert!(!of(&state, FOE).alive);
+        assert_eq!(of(&state, FOE + 1).hp, whole(2_200 - 390 - 390));
+        assert!(state.projectiles.is_empty());
+    }
+
+    #[test]
+    fn r8_8_splash_ignores_tested_walls_and_barriers() {
+        // The Sentinel is in `tested` (as after a dodge), stands behind a
+        // wall and has a barrier of radius 40 that the segment at y = 500
+        // does not touch (it reaches y = 504). The splash at (600, 500), 44
+        // away, still takes 450 - 60 from it, and its barrier loses nothing.
+        let mut state = scene_with(
+            UnitKind::Artillery,
+            vec![
+                unit(FOE, UnitKind::Chaff, point(600, 500)),
+                unit(FOE + 1, UnitKind::Sentinel, point(600, 544)),
+            ],
+        );
+        give_techs(&mut state, 1, UnitKind::Sentinel, &[Tech::Barrier]);
+        state.units[2].barrier_hp = whole(1_500);
+        state.walls.push(wall(point(600, 520), 5, 2));
+        let mut flying = shell(1, 580, 500, 20, 1_000);
+        flying.tested.push(UnitId(FOE + 1));
+        state.projectiles.push(flying);
+
+        run(&mut state);
+
+        assert!(!of(&state, FOE).alive);
+        assert_eq!(of(&state, FOE + 1).hp, whole(2_200 - 390));
+        assert_eq!(of(&state, FOE + 1).barrier_hp, whole(1_500));
+        assert!(state.projectiles.is_empty());
+    }
+
+    #[test]
+    fn r8_8_a_wall_behind_a_barrier_on_the_same_segment_wins() {
+        // Step 1 comes before step 2: the segment from 540 to 690 touches
+        // the barrier (520 to 680) and then the wall (x 670 to 690). The
+        // projectile is removed by the wall and the barrier loses nothing.
+        let mut state = scene(vec![shield()]);
+        state.walls.push(wall(point(680, 500), 10, 50));
+        state.projectiles.push(bullet(1, 540, 500, 150));
+
+        let frame = run(&mut state);
+
+        assert!(state.projectiles.is_empty());
+        assert_eq!(of(&state, FOE).barrier_hp, whole(2_500));
+        assert!(frame.events.is_empty());
+    }
+
+    #[test]
+    fn r8_9_a_sentinels_barrier_does_not_reflect_with_the_tech_bought_for_shields() {
+        // A tech applies to the units of the kind it was bought for (12.3).
+        let mut state = scene(vec![unit(FOE, UnitKind::Sentinel, point(600, 500))]);
+        give_techs(&mut state, 1, UnitKind::Sentinel, &[Tech::Barrier]);
+        give_techs(&mut state, 1, UnitKind::Shield, &[Tech::ReflectiveBarrier]);
+        state.units[1].barrier_hp = whole(1_500);
+        state.projectiles.push(bullet(1, 545, 500, 20));
+
+        let frame = run(&mut state);
+
+        assert_eq!(of(&state, FOE).barrier_hp, whole(1_280));
+        assert_eq!(of(&state, GUN).hp, whole(600));
+        assert_eq!(frame.events.len(), 1);
+    }
+
+    #[test]
+    fn r8_5_a_slowing_projectile_slows_an_unstoppable_berserker_too() {
+        // R8.5 slows every unit the shell hits; R8.4 is where an Unstoppable
+        // Berserker below half HP ignores the slow.
+        let mut state = scene(vec![unit(FOE, UnitKind::Berserker, point(600, 500))]);
+        give_techs(&mut state, 1, UnitKind::Berserker, &[Tech::Unstoppable]);
+        state.units[1].hp = whole(400);
+        let mut slowing = shot(1, GUN, point(570, 500), point(20, 0), 1_000, 30);
+        slowing.slows = true;
+        state.projectiles.push(slowing);
+
+        run(&mut state);
+
+        assert_eq!(of(&state, FOE).hp, whole(400 - 15));
+        assert_eq!(of(&state, FOE).slow_ticks, 60);
     }
 
     // ---- Evasion ----
