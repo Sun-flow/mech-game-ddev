@@ -172,7 +172,7 @@ fn item(
         if enabled {
             colour
         } else {
-            colour.gamma_multiply(0.6)
+            colour.gamma_multiply(0.5)
         }
     };
     let text_colour = faded(colour(COLOURS.text));
