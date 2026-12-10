@@ -1,10 +1,5 @@
 //! The unit table (SPECS.md section 12.1).
 
-#![expect(
-    unused_variables,
-    reason = "the bodies are placeholders until package 4 fills them"
-)]
-
 use super::{ProjectileKind, UnitKind};
 use crate::num::Fx;
 
@@ -47,5 +42,414 @@ pub struct UnitStats {
 
 /// The row of `kind` in the table of section 12.1.
 pub fn unit_stats(kind: UnitKind) -> &'static UnitStats {
-    todo!()
+    &UNIT_STATS[kind as usize]
+}
+
+const fn whole(n: i32) -> Fx {
+    Fx::from_int(n)
+}
+
+/// In the order of section 12.1, so the index is the kind's number.
+static UNIT_STATS: [UnitStats; UnitKind::COUNT] = [
+    UnitStats {
+        hp: whole(600),
+        damage: whole(220),
+        range: whole(200),
+        min_range: whole(0),
+        attacks_per_second: Fx::from_decimal(3, 2),
+        projectile: Some(ProjectileKind::Bullet),
+        projectile_speed: whole(400),
+        move_speed: whole(120),
+        radius: whole(10),
+        armour: whole(0),
+        splash_radius: whole(0),
+        barrier_radius: whole(0),
+        barrier_hp: whole(0),
+    }, // Striker
+    UnitStats {
+        hp: whole(2200),
+        damage: whole(100),
+        range: whole(80),
+        min_range: whole(0),
+        attacks_per_second: Fx::from_decimal(4, 5),
+        projectile: None,
+        projectile_speed: whole(0),
+        move_speed: whole(65),
+        radius: whole(20),
+        armour: whole(60),
+        splash_radius: whole(20),
+        barrier_radius: whole(0),
+        barrier_hp: whole(0),
+    }, // Sentinel
+    UnitStats {
+        hp: whole(750),
+        damage: whole(170),
+        range: whole(300),
+        min_range: whole(0),
+        attacks_per_second: Fx::from_decimal(3, 4),
+        projectile: Some(ProjectileKind::Laser),
+        projectile_speed: whole(500),
+        move_speed: whole(80),
+        radius: whole(10),
+        armour: whole(10),
+        splash_radius: whole(0),
+        barrier_radius: whole(0),
+        barrier_hp: whole(0),
+    }, // Ranger
+    UnitStats {
+        hp: whole(350),
+        damage: whole(100),
+        range: whole(100),
+        min_range: whole(0),
+        attacks_per_second: Fx::from_decimal(3, 2),
+        projectile: Some(ProjectileKind::Bullet),
+        projectile_speed: whole(300),
+        move_speed: whole(190),
+        radius: whole(8),
+        armour: whole(0),
+        splash_radius: whole(0),
+        barrier_radius: whole(0),
+        barrier_hp: whole(0),
+    }, // Scout
+    UnitStats {
+        hp: whole(1500),
+        damage: whole(160),
+        range: whole(100),
+        min_range: whole(0),
+        attacks_per_second: Fx::from_decimal(1, 1),
+        projectile: None,
+        projectile_speed: whole(0),
+        move_speed: whole(90),
+        radius: whole(15),
+        armour: whole(25),
+        splash_radius: whole(25),
+        barrier_radius: whole(0),
+        barrier_hp: whole(0),
+    }, // Bruiser
+    UnitStats {
+        hp: whole(800),
+        damage: whole(450),
+        range: whole(450),
+        min_range: whole(150),
+        attacks_per_second: Fx::from_decimal(2, 5),
+        projectile: Some(ProjectileKind::Rocket),
+        projectile_speed: whole(300),
+        move_speed: whole(50),
+        radius: whole(15),
+        armour: whole(0),
+        splash_radius: whole(45),
+        barrier_radius: whole(0),
+        barrier_hp: whole(0),
+    }, // Artillery
+    UnitStats {
+        hp: whole(100),
+        damage: whole(30),
+        range: whole(30),
+        min_range: whole(0),
+        attacks_per_second: Fx::from_decimal(3, 2),
+        projectile: None,
+        projectile_speed: whole(0),
+        move_speed: whole(150),
+        radius: whole(5),
+        armour: whole(0),
+        splash_radius: whole(0),
+        barrier_radius: whole(0),
+        barrier_hp: whole(0),
+    }, // Chaff
+    UnitStats {
+        hp: whole(500),
+        damage: whole(800),
+        range: whole(500),
+        min_range: whole(150),
+        attacks_per_second: Fx::from_decimal(1, 4),
+        projectile: Some(ProjectileKind::Laser),
+        projectile_speed: whole(1100),
+        move_speed: whole(45),
+        radius: whole(10),
+        armour: whole(0),
+        splash_radius: whole(0),
+        barrier_radius: whole(0),
+        barrier_hp: whole(0),
+    }, // Sniper
+    UnitStats {
+        hp: whole(70),
+        damage: whole(25),
+        range: whole(160),
+        min_range: whole(0),
+        attacks_per_second: Fx::from_decimal(2, 1),
+        projectile: Some(ProjectileKind::Bullet),
+        projectile_speed: whole(350),
+        move_speed: whole(150),
+        radius: whole(5),
+        armour: whole(0),
+        splash_radius: whole(0),
+        barrier_radius: whole(0),
+        barrier_hp: whole(0),
+    }, // Skirmisher
+    UnitStats {
+        hp: whole(1100),
+        damage: whole(180),
+        range: whole(150),
+        min_range: whole(0),
+        attacks_per_second: Fx::from_decimal(11, 20),
+        projectile: Some(ProjectileKind::Bullet),
+        projectile_speed: whole(350),
+        move_speed: whole(85),
+        radius: whole(15),
+        armour: whole(35),
+        splash_radius: whole(0),
+        barrier_radius: whole(0),
+        barrier_hp: whole(0),
+    }, // Dragoon
+    UnitStats {
+        hp: whole(1000),
+        damage: whole(200),
+        range: whole(60),
+        min_range: whole(0),
+        attacks_per_second: Fx::from_decimal(1, 1),
+        projectile: None,
+        projectile_speed: whole(0),
+        move_speed: whole(130),
+        radius: whole(15),
+        armour: whole(15),
+        splash_radius: whole(12),
+        barrier_radius: whole(0),
+        barrier_hp: whole(0),
+    }, // Berserker
+    UnitStats {
+        hp: whole(1300),
+        damage: whole(60),
+        range: whole(100),
+        min_range: whole(0),
+        attacks_per_second: Fx::from_decimal(1, 2),
+        projectile: None,
+        projectile_speed: whole(0),
+        move_speed: whole(55),
+        radius: whole(15),
+        armour: whole(40),
+        splash_radius: whole(0),
+        barrier_radius: whole(80),
+        barrier_hp: whole(2500),
+    }, // Shield
+    UnitStats {
+        hp: whole(600),
+        damage: whole(120),
+        range: whole(250),
+        min_range: whole(0),
+        attacks_per_second: Fx::from_decimal(6, 5),
+        projectile: Some(ProjectileKind::Bullet),
+        projectile_speed: whole(450),
+        move_speed: whole(100),
+        radius: whole(10),
+        armour: whole(0),
+        splash_radius: whole(0),
+        barrier_radius: whole(0),
+        barrier_hp: whole(0),
+    }, // Interceptor
+];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::data::pack;
+
+    /// One row of section 12.1, typed again: whole numbers, and the rate as
+    /// the decimal of the table.
+    struct Expected {
+        kind: UnitKind,
+        hp: i32,
+        damage: i32,
+        range: i32,
+        min_range: i32,
+        rate: (i64, i64),
+        projectile: Option<ProjectileKind>,
+        projectile_speed: i32,
+        move_speed: i32,
+        radius: i32,
+        armour: i32,
+        splash_radius: i32,
+        barrier_radius: i32,
+        barrier_hp: i32,
+    }
+
+    #[rustfmt::skip]
+    fn section_12_1() -> [Expected; 13] {
+        use ProjectileKind::{Bullet, Laser, Rocket};
+        let row = |kind, hp, damage, range, min_range, rate, projectile, projectile_speed, move_speed, radius, armour, splash_radius, barrier_radius, barrier_hp| Expected {
+            kind, hp, damage, range, min_range, rate, projectile, projectile_speed, move_speed, radius, armour, splash_radius, barrier_radius, barrier_hp,
+        };
+        [
+            row(UnitKind::Striker, 600, 220, 200, 0, (3, 2), Some(Bullet), 400, 120, 10, 0, 0, 0, 0),
+            row(UnitKind::Sentinel, 2200, 100, 80, 0, (4, 5), None, 0, 65, 20, 60, 20, 0, 0),
+            row(UnitKind::Ranger, 750, 170, 300, 0, (3, 4), Some(Laser), 500, 80, 10, 10, 0, 0, 0),
+            row(UnitKind::Scout, 350, 100, 100, 0, (3, 2), Some(Bullet), 300, 190, 8, 0, 0, 0, 0),
+            row(UnitKind::Bruiser, 1500, 160, 100, 0, (1, 1), None, 0, 90, 15, 25, 25, 0, 0),
+            row(UnitKind::Artillery, 800, 450, 450, 150, (2, 5), Some(Rocket), 300, 50, 15, 0, 45, 0, 0),
+            row(UnitKind::Chaff, 100, 30, 30, 0, (3, 2), None, 0, 150, 5, 0, 0, 0, 0),
+            row(UnitKind::Sniper, 500, 800, 500, 150, (1, 4), Some(Laser), 1100, 45, 10, 0, 0, 0, 0),
+            row(UnitKind::Skirmisher, 70, 25, 160, 0, (2, 1), Some(Bullet), 350, 150, 5, 0, 0, 0, 0),
+            row(UnitKind::Dragoon, 1100, 180, 150, 0, (11, 20), Some(Bullet), 350, 85, 15, 35, 0, 0, 0),
+            row(UnitKind::Berserker, 1000, 200, 60, 0, (1, 1), None, 0, 130, 15, 15, 12, 0, 0),
+            row(UnitKind::Shield, 1300, 60, 100, 0, (1, 2), None, 0, 55, 15, 40, 0, 80, 2500),
+            row(UnitKind::Interceptor, 600, 120, 250, 0, (6, 5), Some(Bullet), 450, 100, 10, 0, 0, 0, 0),
+        ]
+    }
+
+    #[test]
+    fn every_row_matches_section_12_1() {
+        for expected in section_12_1() {
+            let stats = unit_stats(expected.kind);
+            let kind = expected.kind;
+            let whole = Fx::from_int;
+            assert_eq!(stats.hp, whole(expected.hp), "{kind:?} hp");
+            assert_eq!(stats.damage, whole(expected.damage), "{kind:?} damage");
+            assert_eq!(stats.range, whole(expected.range), "{kind:?} range");
+            assert_eq!(stats.min_range, whole(expected.min_range), "{kind:?} min");
+            assert_eq!(
+                stats.attacks_per_second,
+                Fx::from_decimal(expected.rate.0, expected.rate.1),
+                "{kind:?} attacks per second"
+            );
+            assert_eq!(stats.projectile, expected.projectile, "{kind:?} projectile");
+            assert_eq!(
+                stats.projectile_speed,
+                whole(expected.projectile_speed),
+                "{kind:?} projectile speed"
+            );
+            assert_eq!(
+                stats.move_speed,
+                whole(expected.move_speed),
+                "{kind:?} move"
+            );
+            assert_eq!(stats.radius, whole(expected.radius), "{kind:?} radius");
+            assert_eq!(stats.armour, whole(expected.armour), "{kind:?} armour");
+            assert_eq!(
+                stats.splash_radius,
+                whole(expected.splash_radius),
+                "{kind:?} splash"
+            );
+            assert_eq!(
+                stats.barrier_radius,
+                whole(expected.barrier_radius),
+                "{kind:?} barrier radius"
+            );
+            assert_eq!(
+                stats.barrier_hp,
+                whole(expected.barrier_hp),
+                "{kind:?} barrier hp"
+            );
+        }
+    }
+
+    #[test]
+    fn projectile_is_none_exactly_when_speed_is_zero_for_the_five_melee_kinds() {
+        let mut melee_kinds = 0;
+        for kind in UnitKind::ALL {
+            let stats = unit_stats(kind);
+            assert_eq!(
+                stats.projectile.is_none(),
+                stats.projectile_speed == Fx::ZERO,
+                "{kind:?}"
+            );
+            if stats.projectile.is_none() {
+                melee_kinds += 1;
+            }
+            assert!(stats.min_range < stats.range, "{kind:?}");
+        }
+        assert_eq!(melee_kinds, 5);
+    }
+
+    /// One row of section 12.13, typed again.
+    struct Derived {
+        kind: UnitKind,
+        rate_raw: i32,
+        interval_raw: i32,
+        move_per_tick_raw: i32,
+        projectile_per_tick_raw: Option<i32>,
+        damage_per_second_tenths: i64,
+        rate_is_exact: bool,
+        unit_value: u32,
+        pack_hp: i32,
+    }
+
+    #[rustfmt::skip]
+    fn section_12_13() -> [Derived; 13] {
+        let row = |kind, rate_raw, interval_raw, move_per_tick_raw, projectile_per_tick_raw, damage_per_second_tenths, rate_is_exact, unit_value, pack_hp| Derived {
+            kind, rate_raw, interval_raw, move_per_tick_raw, projectile_per_tick_raw, damage_per_second_tenths, rate_is_exact, unit_value, pack_hp,
+        };
+        [
+            row(UnitKind::Striker, 98_304, 1_310_720, 262_144, Some(873_813), 3300, true, 66, 1800),
+            row(UnitKind::Sentinel, 52_429, 2_457_590, 141_994, None, 800, false, 100, 4400),
+            row(UnitKind::Ranger, 49_152, 2_621_440, 174_762, Some(1_092_266), 1275, true, 66, 2250),
+            row(UnitKind::Scout, 98_304, 1_310_720, 415_061, Some(655_360), 1500, true, 16, 2100),
+            row(UnitKind::Bruiser, 65_536, 1_966_080, 196_608, None, 1600, true, 100, 3000),
+            row(UnitKind::Artillery, 26_214, 4_915_275, 109_226, Some(655_360), 1800, false, 150, 1600),
+            row(UnitKind::Chaff, 98_304, 1_310_720, 327_680, None, 450, true, 5, 1800),
+            row(UnitKind::Sniper, 16_384, 7_864_320, 98_304, Some(2_402_986), 2000, true, 100, 500),
+            row(UnitKind::Skirmisher, 131_072, 983_040, 327_680, Some(764_586), 500, true, 8, 840),
+            row(UnitKind::Dragoon, 36_045, 3_574_671, 185_685, Some(764_586), 990, false, 50, 4400),
+            row(UnitKind::Berserker, 65_536, 1_966_080, 283_989, None, 2000, true, 66, 3000),
+            row(UnitKind::Shield, 32_768, 3_932_160, 120_149, None, 300, true, 150, 2600),
+            row(UnitKind::Interceptor, 78_643, 1_638_404, 218_453, Some(983_040), 1440, false, 66, 1800),
+        ]
+    }
+
+    #[test]
+    fn derived_values_match_section_12_13_and_their_formulas() {
+        for expected in section_12_13() {
+            let kind = expected.kind;
+            let stats = unit_stats(kind);
+
+            assert_eq!(
+                stats.attacks_per_second.raw(),
+                expected.rate_raw,
+                "{kind:?} rate"
+            );
+            assert_eq!(
+                (Fx::from_int(30) / stats.attacks_per_second).raw(),
+                expected.interval_raw,
+                "{kind:?} interval"
+            );
+            assert_eq!(
+                stats.move_speed.div_int(30).raw(),
+                expected.move_per_tick_raw,
+                "{kind:?} move per tick"
+            );
+            if let Some(projectile_per_tick_raw) = expected.projectile_per_tick_raw {
+                assert_eq!(
+                    stats.projectile_speed.div_int(30).raw(),
+                    projectile_per_tick_raw,
+                    "{kind:?} projectile per tick"
+                );
+            } else {
+                assert!(stats.projectile.is_none(), "{kind:?}");
+            }
+
+            // Damage per second is damage x rate. The rate is rounded to a
+            // raw integer, so for the four rates that are not exact in
+            // binary the product is within one raw unit per point of damage
+            // (half a raw unit of rate error, times the damage, doubled for
+            // slack) of the table's value.
+            let damage_per_second = stats.damage * stats.attacks_per_second;
+            let literal = Fx::from_decimal(expected.damage_per_second_tenths, 10);
+            let allowed_difference = if expected.rate_is_exact {
+                0
+            } else {
+                stats.damage.raw() / 65_536
+            };
+            assert!(
+                damage_per_second.raw().abs_diff(literal.raw())
+                    <= allowed_difference.unsigned_abs(),
+                "{kind:?} damage per second"
+            );
+
+            let pack_row = pack(kind);
+            assert_eq!(pack_row.unit_value, expected.unit_value, "{kind:?} value");
+            assert_eq!(
+                stats.hp.raw() / 65_536 * i32::try_from(pack_row.size).unwrap(),
+                expected.pack_hp,
+                "{kind:?} pack hp"
+            );
+        }
+    }
 }
