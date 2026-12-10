@@ -5,15 +5,10 @@
 //! BLAKE3 in its plain hashing mode; the text labels are ASCII without a
 //! terminator (section 7.4).
 
-#![expect(
-    unused_variables,
-    reason = "the bodies are placeholders until package 5 fills them"
-)]
-
 use serde::{Deserialize, Serialize};
 use sim::WallLayoutId;
 
-use crate::message::PhaseKind;
+use crate::message::{PhaseKind, WALLS_RANDOM};
 
 /// A match ID: 16 random bytes, fresh in every `Start` (section 7.3).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
@@ -37,32 +32,80 @@ impl StateDigest {
     /// R6.27: the "result code" of the result screens: the first 8
     /// hexadecimal digits, as two groups of four separated by a hyphen.
     pub fn result_code(&self) -> String {
-        todo!()
+        let [b0, b1, b2, b3, ..] = self.0;
+        format!("{}-{}", to_hex(&[b0, b1]), to_hex(&[b2, b3]))
     }
 }
 
 /// Bytes as lower-case hexadecimal digits, two per byte: a digest is 32
 /// digits, a commitment 64 (sections 6.7 and 13.2).
 pub fn to_hex(bytes: &[u8]) -> String {
-    todo!()
+    let mut text = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        text.push(hex_digit(byte >> 4));
+        text.push(hex_digit(byte & 0x0F));
+    }
+    text
+}
+
+/// The lower-case hexadecimal digit of a value below 16.
+fn hex_digit(nibble: u8) -> char {
+    char::from_digit(u32::from(nibble), 16).unwrap_or('0')
 }
 
 /// The bytes that hexadecimal digits stand for, or `None` when the text is
 /// not an even number of hexadecimal digits.
 pub fn from_hex(text: &str) -> Option<Vec<u8>> {
-    todo!()
+    let (pairs, rest) = text.as_bytes().as_chunks::<2>();
+    if !rest.is_empty() {
+        return None;
+    }
+    pairs
+        .iter()
+        .map(|&[high, low]| Some(hex_digit_value(high)? << 4 | hex_digit_value(low)?))
+        .collect()
+}
+
+/// The value of one hexadecimal digit in either case.
+fn hex_digit_value(digit: u8) -> Option<u8> {
+    char::from(digit)
+        .to_digit(16)
+        .and_then(|value| u8::try_from(value).ok())
+}
+
+/// BLAKE3 in its plain hashing mode over the concatenation of `parts`.
+fn hash_of(parts: &[&[u8]]) -> [u8; 32] {
+    let mut hasher = blake3::Hasher::new();
+    for part in parts {
+        hasher.update(part);
+    }
+    *hasher.finalize().as_bytes()
+}
+
+/// The first `N` bytes of a hash.
+fn first_bytes<const N: usize>(hash: &[u8; 32]) -> [u8; N] {
+    let mut out = [0; N];
+    for (out_byte, hash_byte) in out.iter_mut().zip(hash) {
+        *out_byte = *hash_byte;
+    }
+    out
+}
+
+/// The first 8 bytes of a hash, read as a little-endian `u64`.
+fn first_u64(hash: &[u8; 32]) -> u64 {
+    u64::from_le_bytes(first_bytes(hash))
 }
 
 /// R6.27: the digest of a state from its canonical bytes
 /// (`sim::state::write_state_bytes`).
 pub fn state_digest(canonical_bytes: &[u8]) -> StateDigest {
-    todo!()
+    StateDigest(first_bytes(&hash_of(&[canonical_bytes])))
 }
 
 /// Section 13.4: the hash of one unit or projectile in a mismatch report: the
 /// first 8 bytes of BLAKE3 over that entity's canonical bytes.
 pub fn entity_hash(canonical_bytes: &[u8]) -> [u8; 8] {
-    todo!()
+    first_bytes(&hash_of(&[canonical_bytes]))
 }
 
 /// R7.8: the commitment to a plan: BLAKE3(`mgd/plan/1`, `match_id`, `round`
@@ -77,7 +120,14 @@ pub fn plan_commitment(
     nonce: &Nonce,
     plan: &[u8],
 ) -> Commitment {
-    todo!()
+    Commitment(hash_of(&[
+        b"mgd/plan/1",
+        &match_id.0,
+        &round.to_le_bytes(),
+        &[attempt, phase.number(), slot],
+        &nonce.0,
+        plan,
+    ]))
 }
 
 /// R7.9: the round seed: the first 8 bytes, as a little-endian `u64`, of
@@ -85,25 +135,45 @@ pub fn plan_commitment(
 /// as one byte, then the nonce of every player whose plan was applied this
 /// round, in slot order).
 pub fn round_seed(match_id: &MatchId, round: u32, attempt: u8, nonces: &[Nonce]) -> u64 {
-    todo!()
+    let round_bytes = round.to_le_bytes();
+    let attempt_bytes = [attempt];
+    let mut parts: Vec<&[u8]> = vec![b"mgd/seed/1", &match_id.0, &round_bytes, &attempt_bytes];
+    parts.extend(nonces.iter().map(|nonce| nonce.0.as_slice()));
+    first_u64(&hash_of(&parts))
 }
 
 /// R7.10: the wall layout of a match whose `walls` setting is "random":
 /// number 1 + (v % 5), where v is the first 8 bytes, as a little-endian
 /// `u64`, of BLAKE3(`mgd/walls/1`, `match_id`).
 pub fn random_wall_layout(match_id: &MatchId) -> WallLayoutId {
-    todo!()
+    let v = first_u64(&hash_of(&[b"mgd/walls/1", &match_id.0]));
+    let layout_count = u64::from(WallLayoutId::MAX);
+    // v % 5 is below 5, so it always fits a u8.
+    let offset = u8::try_from(v % layout_count).unwrap_or(0);
+    WallLayoutId(1 + offset)
 }
 
 /// R7.10: the wall layout in use for a `walls` setting (0 off, 1 to 5 that
 /// layout, 6 random) in the match `match_id`.
+///
+/// A setting outside 0 to 6 never comes out of a decoder; it is read as no
+/// walls.
 pub fn walls_in_use(walls_setting: u8, match_id: &MatchId) -> WallLayoutId {
-    todo!()
+    match walls_setting {
+        WALLS_RANDOM => random_wall_layout(match_id),
+        1..=WallLayoutId::MAX => WallLayoutId(walls_setting),
+        _ => WallLayoutId::NONE,
+    }
 }
 
 /// R8.31: the seed of the AI's generator for one round: the first 8 bytes,
 /// as a little-endian `u64`, of BLAKE3(`mgd/ai/1`, the match ID, the round as
 /// `u32` little-endian, the AI's slot as one byte).
 pub fn ai_seed(match_id: &MatchId, round: u32, slot: u8) -> u64 {
-    todo!()
+    first_u64(&hash_of(&[
+        b"mgd/ai/1",
+        &match_id.0,
+        &round.to_le_bytes(),
+        &[slot],
+    ]))
 }

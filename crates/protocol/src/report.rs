@@ -3,14 +3,9 @@
 //! The report type is plain data. The re-run that builds it is a function of
 //! `session`; `gamelog` writes it; `mech-harness compare` reads two of them.
 
-#![expect(
-    unused_variables,
-    reason = "the bodies are placeholders until package 5 fills them"
-)]
-
 use sim::Slot;
 
-use crate::hash::{MatchId, StateDigest};
+use crate::hash::{MatchId, StateDigest, to_hex};
 
 /// One digest sent or received in the round.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -79,5 +74,9 @@ pub struct MismatchReport {
 /// hexadecimal digits of the match ID, the round and the attempt. The
 /// `mismatch` event names it.
 pub fn report_file_name(match_id: &MatchId, round: u32, attempt: u8) -> String {
-    todo!()
+    let [b0, b1, b2, b3, ..] = match_id.0;
+    format!(
+        "mismatch-{}-r{round}-a{attempt}.json",
+        to_hex(&[b0, b1, b2, b3])
+    )
 }

@@ -5,16 +5,17 @@
 //! encodings of section 7.2. It holds every input of the match, so replaying
 //! it reproduces every battle (DV4), and no names, chat or addresses.
 
-#![expect(
-    unused_variables,
-    reason = "the bodies are placeholders until package 5 fills them"
-)]
-
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use sim::WallLayoutId;
 
-use crate::envelope::DecodeError;
+use crate::envelope::{
+    DecodeError, PROTOCOL_VERSION, decode_postcard, encode_with_header, split_header, take_payload,
+};
 use crate::hash::{MatchId, Nonce, StateDigest};
-use crate::message::{AiBuilder, MatchSettings, SeatKind, wire_enum};
+use crate::message::{
+    AiBuilder, MatchSettings, SeatKind, is_colour, is_layout, is_slot, is_walls_setting, require,
+    wire_enum,
+};
 
 /// The message type of a match file: a type that is never sent.
 pub const MATCH_FILE_TYPE: u8 = 100;
@@ -179,12 +180,92 @@ pub struct MatchFile {
 
 /// The whole file: the header with type 100, then the payload.
 pub fn encode_match_file(file: &MatchFile) -> Vec<u8> {
-    todo!()
+    encode_with_header(MATCH_FILE_TYPE, file)
 }
 
 /// Reads a whole match file. It never panics (R5.5); a file that cannot be
 /// read is an error. Whether its `game_version` is this game's is the
 /// caller's question.
+///
+/// Besides the checks of R7.3 it checks the ranges and the rules that section
+/// 13.3 states for each field.
 pub fn decode_match_file(bytes: &[u8]) -> Result<MatchFile, DecodeError> {
-    todo!()
+    let (header, rest) = split_header(bytes)?;
+    if header.version != PROTOCOL_VERSION {
+        return Err(DecodeError::Version {
+            found: header.version,
+        });
+    }
+    if header.message_type != MATCH_FILE_TYPE {
+        return Err(DecodeError::UnknownType {
+            found: header.message_type,
+        });
+    }
+    let payload = take_payload(header, rest, MAX_MATCH_FILE_PAYLOAD_LEN)?;
+    let file: MatchFile = decode_postcard(payload)?;
+    check_file(&file)?;
+    Ok(file)
+}
+
+/// Fields 3 to 9 of section 13.3 hold only values the section allows.
+fn check_file(file: &MatchFile) -> Result<(), DecodeError> {
+    require(is_layout(file.layout) && is_walls_setting(file.settings.walls))?;
+    require(file.walls_in_use <= WallLayoutId::MAX)?;
+    for seat in &file.seats {
+        check_seat(seat)?;
+    }
+    check_plans(&file.bans)?;
+    for round in &file.rounds {
+        check_plans(&round.plans)?;
+        for attempt in &round.attempts {
+            check_attempt(attempt)?;
+        }
+    }
+    check_outcome(file)
+}
+
+/// Field 6: a person or the AI, never empty; slot and team 0 to 7; a colour
+/// 1 to 8; builder 0 for a person.
+fn check_seat(seat: &FileSeat) -> Result<(), DecodeError> {
+    require(seat.kind != SeatKind::Empty)?;
+    require(is_slot(seat.slot) && is_slot(seat.team) && is_colour(seat.colour))?;
+    require(seat.kind == SeatKind::Ai || seat.builder == AiBuilder::Random)
+}
+
+/// Fields 7 and 8: plans are listed in slot order, at most one per slot.
+fn check_plans(plans: &[FilePlan]) -> Result<(), DecodeError> {
+    require(plans.iter().all(|plan| is_slot(plan.slot)))?;
+    require(plans.windows(2).all(|pair| match pair {
+        [first, second] => first.slot < second.slot,
+        _ => true,
+    }))
+}
+
+/// Field 8: attempt 0 or 1; an attempt that is not finished has 16 zero
+/// bytes as its digest.
+fn check_attempt(attempt: &FileAttempt) -> Result<(), DecodeError> {
+    require(attempt.attempt <= 1)?;
+    require(attempt.status != AttemptStatus::NotFinished || attempt.digest == StateDigest([0; 16]))
+}
+
+/// Field 9: `winner_team` and `out_slot` are 0 to 7 or 255. With `outcome`
+/// 0 or 3, `winner_team` is 255 and `reason` is 0; with `reason` 5,
+/// `out_slot` is 255 and `out_reason` 0.
+fn check_outcome(file: &MatchFile) -> Result<(), DecodeError> {
+    require(is_slot_or_nobody(file.winner_team) && is_slot_or_nobody(file.out_slot))?;
+    if matches!(
+        file.outcome,
+        MatchOutcome::NotFinished | MatchOutcome::NotVerified
+    ) {
+        require(file.winner_team == NOBODY && file.reason == FileEndReason::None)?;
+    }
+    if file.reason == FileEndReason::BothInvalid {
+        require(file.out_slot == NOBODY && file.out_reason == OutReason::None)?;
+    }
+    Ok(())
+}
+
+/// Whether `n` is a slot or team 0 to 7, or 255 for none.
+fn is_slot_or_nobody(n: u8) -> bool {
+    n == NOBODY || is_slot(n)
 }

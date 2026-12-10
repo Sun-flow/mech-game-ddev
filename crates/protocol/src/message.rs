@@ -7,14 +7,13 @@
 //! numbers. [`decode_message`] has checked every range, so a decoded message
 //! holds no value its field does not allow (R7.3).
 
-#![expect(
-    unused_variables,
-    reason = "the bodies are placeholders until package 5 fills them"
-)]
-
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use sim::{LayoutId, Slot};
 
-use crate::envelope::DecodeError;
+use crate::envelope::{
+    DecodeError, FROM_NOBODY, MAX_PAYLOAD_LEN, MAX_VERSION_BYTES, PROTOCOL_VERSION,
+    decode_postcard, encode_with_header, split_header, take_payload,
+};
 use crate::hash::{Commitment, MatchId, Nonce, StateDigest};
 
 /// Declares an enum that travels as its number in one `u8` (section 7.2). A
@@ -37,26 +36,35 @@ macro_rules! wire_enum {
             /// The value with this number, or `None` when the field does not
             /// allow the number.
             pub fn from_number(n: u8) -> Option<$name> {
-                todo!()
+                match n {
+                    $($number => Some($name::$variant),)+
+                    _ => None,
+                }
             }
 
             /// The number the field carries.
             pub fn number(self) -> u8 {
-                todo!()
+                self as u8
             }
         }
 
         /// Written as its number in one `u8`.
         impl Serialize for $name {
             fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-                todo!()
+                serializer.serialize_u8(self.number())
             }
         }
 
         /// Read from one `u8`; a number the field does not allow is an error.
         impl<'de> Deserialize<'de> for $name {
             fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-                todo!()
+                let n = u8::deserialize(deserializer)?;
+                $name::from_number(n).ok_or_else(|| {
+                    <D::Error as serde::de::Error>::invalid_value(
+                        serde::de::Unexpected::Unsigned(u64::from(n)),
+                        &concat!("a number of ", stringify!($name)),
+                    )
+                })
             }
         }
     };
@@ -489,15 +497,66 @@ pub enum Message {
     Speed(Speed),
 }
 
+/// Section 7.2: the longest display name, in characters.
+const MAX_NAME_CHARS: usize = 24;
+
+/// Section 7.2: the longest chat text, in characters.
+const MAX_CHAT_CHARS: usize = 200;
+
+/// Section 12.6: the highest colour entry.
+const MAX_COLOUR: u8 = 8;
+
 impl Message {
     /// The message's type.
     pub fn message_type(&self) -> MessageType {
-        todo!()
+        match self {
+            Message::Hello(_) => MessageType::Hello,
+            Message::Welcome(_) => MessageType::Welcome,
+            Message::Refuse(_) => MessageType::Refuse,
+            Message::Lobby(_) => MessageType::Lobby,
+            Message::SetColour(_) => MessageType::SetColour,
+            Message::SetReady(_) => MessageType::SetReady,
+            Message::Start(_) => MessageType::Start,
+            Message::Phase(_) => MessageType::Phase,
+            Message::Commit(_) => MessageType::Commit,
+            Message::Reveal(_) => MessageType::Reveal,
+            Message::Digest(_) => MessageType::Digest,
+            Message::Continue(_) => MessageType::Continue,
+            Message::Surrender(_) => MessageType::Surrender,
+            Message::Chat(_) => MessageType::Chat,
+            Message::Rematch(_) => MessageType::Rematch,
+            Message::Leave(_) => MessageType::Leave,
+            Message::Gone(_) => MessageType::Gone,
+            Message::Ping(_) => MessageType::Ping,
+            Message::Pong(_) => MessageType::Pong,
+            Message::Speed(_) => MessageType::Speed,
+        }
     }
 
     /// R7.4: the message's `from`: the sender's slot, or 255 in `Hello`.
     pub fn sender(&self) -> u8 {
-        todo!()
+        match self {
+            Message::Hello(m) => m.from,
+            Message::Welcome(m) => m.from,
+            Message::Refuse(m) => m.from,
+            Message::Lobby(m) => m.from,
+            Message::SetColour(m) => m.from,
+            Message::SetReady(m) => m.from,
+            Message::Start(m) => m.from,
+            Message::Phase(m) => m.from,
+            Message::Commit(m) => m.from,
+            Message::Reveal(m) => m.from,
+            Message::Digest(m) => m.from,
+            Message::Continue(m) => m.from,
+            Message::Surrender(m) => m.from,
+            Message::Chat(m) => m.from,
+            Message::Rematch(m) => m.from,
+            Message::Leave(m) => m.from,
+            Message::Gone(m) => m.from,
+            Message::Ping(m) => m.from,
+            Message::Pong(m) => m.from,
+            Message::Speed(m) => m.from,
+        }
     }
 }
 
@@ -517,7 +576,29 @@ pub struct ForeignRefuse {
 /// R7.2: the whole message as it travels: the 12 header bytes, then the
 /// payload.
 pub fn encode_message(message: &Message) -> Vec<u8> {
-    todo!()
+    let message_type = message.message_type().number();
+    match message {
+        Message::Hello(m) => encode_with_header(message_type, m),
+        Message::Welcome(m) => encode_with_header(message_type, m),
+        Message::Refuse(m) => encode_with_header(message_type, m),
+        Message::Lobby(m) => encode_with_header(message_type, m),
+        Message::SetColour(m) => encode_with_header(message_type, m),
+        Message::SetReady(m) => encode_with_header(message_type, m),
+        Message::Start(m) => encode_with_header(message_type, m),
+        Message::Phase(m) => encode_with_header(message_type, m),
+        Message::Commit(m) => encode_with_header(message_type, m),
+        Message::Reveal(m) => encode_with_header(message_type, m),
+        Message::Digest(m) => encode_with_header(message_type, m),
+        Message::Continue(m) => encode_with_header(message_type, m),
+        Message::Surrender(m) => encode_with_header(message_type, m),
+        Message::Chat(m) => encode_with_header(message_type, m),
+        Message::Rematch(m) => encode_with_header(message_type, m),
+        Message::Leave(m) => encode_with_header(message_type, m),
+        Message::Gone(m) => encode_with_header(message_type, m),
+        Message::Ping(m) => encode_with_header(message_type, m),
+        Message::Pong(m) => encode_with_header(message_type, m),
+        Message::Speed(m) => encode_with_header(message_type, m),
+    }
 }
 
 /// R7.2 and R7.3: reads one whole message, as a transport delivers it. Every
@@ -526,13 +607,197 @@ pub fn encode_message(message: &Message) -> Vec<u8> {
 /// length over the limit or one that differs from the bytes given, a payload
 /// that does not decode, bytes left over, or a value outside the range its
 /// field allows. It never panics (CQ9).
+///
+/// A `name` or chat `text` over its limit is cut to the limit, not refused
+/// (section 7.2).
 pub fn decode_message(bytes: &[u8]) -> Result<Message, DecodeError> {
-    todo!()
+    let (header, rest) = split_header(bytes)?;
+    if header.version != PROTOCOL_VERSION {
+        return Err(DecodeError::Version {
+            found: header.version,
+        });
+    }
+    let message_type =
+        MessageType::from_number(header.message_type).ok_or(DecodeError::UnknownType {
+            found: header.message_type,
+        })?;
+    let payload = take_payload(header, rest, MAX_PAYLOAD_LEN)?;
+    let mut message = decode_payload(message_type, payload)?;
+    check_ranges(&message)?;
+    cut_texts(&mut message);
+    Ok(message)
+}
+
+/// The postcard payload of a message of type `message_type`.
+fn decode_payload(message_type: MessageType, payload: &[u8]) -> Result<Message, DecodeError> {
+    Ok(match message_type {
+        MessageType::Hello => Message::Hello(decode_postcard(payload)?),
+        MessageType::Welcome => Message::Welcome(decode_postcard(payload)?),
+        MessageType::Refuse => Message::Refuse(decode_postcard(payload)?),
+        MessageType::Lobby => Message::Lobby(decode_postcard(payload)?),
+        MessageType::SetColour => Message::SetColour(decode_postcard(payload)?),
+        MessageType::SetReady => Message::SetReady(decode_postcard(payload)?),
+        MessageType::Start => Message::Start(decode_postcard(payload)?),
+        MessageType::Phase => Message::Phase(decode_postcard(payload)?),
+        MessageType::Commit => Message::Commit(decode_postcard(payload)?),
+        MessageType::Reveal => Message::Reveal(decode_postcard(payload)?),
+        MessageType::Digest => Message::Digest(decode_postcard(payload)?),
+        MessageType::Continue => Message::Continue(decode_postcard(payload)?),
+        MessageType::Surrender => Message::Surrender(decode_postcard(payload)?),
+        MessageType::Chat => Message::Chat(decode_postcard(payload)?),
+        MessageType::Rematch => Message::Rematch(decode_postcard(payload)?),
+        MessageType::Leave => Message::Leave(decode_postcard(payload)?),
+        MessageType::Gone => Message::Gone(decode_postcard(payload)?),
+        MessageType::Ping => Message::Ping(decode_postcard(payload)?),
+        MessageType::Pong => Message::Pong(decode_postcard(payload)?),
+        MessageType::Speed => Message::Speed(decode_postcard(payload)?),
+    })
+}
+
+/// `Ok` when `condition` holds, otherwise [`DecodeError::OutOfRange`].
+pub(crate) fn require(condition: bool) -> Result<(), DecodeError> {
+    if condition {
+        Ok(())
+    } else {
+        Err(DecodeError::OutOfRange)
+    }
+}
+
+/// Whether `n` is a slot, 0 to 7 (R6.17).
+pub(crate) fn is_slot(n: u8) -> bool {
+    usize::from(n) < Slot::COUNT
+}
+
+/// Whether `n` is a colour entry, 1 to 8 (section 12.6).
+pub(crate) fn is_colour(n: u8) -> bool {
+    (1..=MAX_COLOUR).contains(&n)
+}
+
+/// Whether `n` is the number of a layout of section 12.5.
+pub(crate) fn is_layout(n: u8) -> bool {
+    n == LayoutId::Duel as u8 || n == LayoutId::Test8 as u8
+}
+
+/// Whether `n` is a `walls` setting: 0 off, 1 to 5 a layout, 6 random.
+pub(crate) fn is_walls_setting(n: u8) -> bool {
+    n <= WALLS_RANDOM
+}
+
+/// Whether `text` is a game version: ASCII, at most 32 bytes (section 7.2).
+fn is_game_version(text: &str) -> bool {
+    text.len() <= MAX_VERSION_BYTES && text.is_ascii()
+}
+
+/// R7.3: every field that allows only some values holds one of them. The
+/// choices that travel as a number were checked as they were read; this
+/// checks the rest.
+fn check_ranges(message: &Message) -> Result<(), DecodeError> {
+    match message {
+        Message::Hello(m) => {
+            require(m.from == FROM_NOBODY)?;
+            require(is_game_version(&m.game_version))
+        }
+        Message::Welcome(m) => {
+            require(is_slot(m.from) && is_slot(m.your_slot))?;
+            check_lobby(&m.lobby)
+        }
+        Message::Refuse(m) => require(is_slot(m.from) && is_game_version(&m.host_version)),
+        Message::Lobby(m) => {
+            require(is_slot(m.from))?;
+            check_lobby(&m.lobby)
+        }
+        Message::SetColour(m) => require(is_slot(m.from) && is_colour(m.colour)),
+        Message::Start(m) => {
+            require(is_slot(m.from))?;
+            check_lobby(&m.lobby)
+        }
+        Message::Commit(m) => require(is_slot(m.from) && m.phase != PhaseKind::Replay),
+        Message::Reveal(m) => require(is_slot(m.from) && m.phase != PhaseKind::Replay),
+        Message::Gone(m) => require(is_slot(m.from) && is_slot(m.slot)),
+        other => require(is_slot(other.sender())),
+    }
+}
+
+/// The ranges of the `Lobby` fields, which `Welcome` and `Start` carry too.
+fn check_lobby(lobby: &LobbyState) -> Result<(), DecodeError> {
+    require(is_layout(lobby.layout) && is_walls_setting(lobby.settings.walls))?;
+    require(lobby.seats.len() <= Slot::COUNT)?;
+    for (index, seat) in lobby.seats.iter().enumerate() {
+        require(usize::from(seat.slot) == index)?;
+        check_seat(seat)?;
+    }
+    Ok(())
+}
+
+/// An empty seat has no name and colour 0; any other seat has a colour 1 to
+/// 8.
+fn check_seat(seat: &Seat) -> Result<(), DecodeError> {
+    if seat.kind == SeatKind::Empty {
+        require(seat.colour == 0 && seat.name.is_empty())
+    } else {
+        require(is_colour(seat.colour))
+    }
+}
+
+/// Section 7.2: a receiver cuts a `name` or a chat `text` over its limit to
+/// the limit.
+fn cut_texts(message: &mut Message) {
+    match message {
+        Message::Hello(m) => cut_to_chars(&mut m.name, MAX_NAME_CHARS),
+        Message::Welcome(m) => cut_seat_names(&mut m.lobby),
+        Message::Lobby(m) => cut_seat_names(&mut m.lobby),
+        Message::Start(m) => cut_seat_names(&mut m.lobby),
+        Message::Chat(m) => cut_to_chars(&mut m.text, MAX_CHAT_CHARS),
+        _ => {}
+    }
+}
+
+/// Cuts every seat's name to the limit of a display name.
+fn cut_seat_names(lobby: &mut LobbyState) {
+    for seat in &mut lobby.seats {
+        cut_to_chars(&mut seat.name, MAX_NAME_CHARS);
+    }
+}
+
+/// Keeps the first `limit` characters (Unicode scalar values) of `text`.
+fn cut_to_chars(text: &mut String, limit: usize) {
+    if let Some((byte_index, _)) = text.char_indices().nth(limit) {
+        text.truncate(byte_index);
+    }
 }
 
 /// Section 7.3: reads a message of another protocol version as a `Refuse`,
 /// if its type is 3. Returns `None` for any other type, for the version of
 /// this client, and for bytes that are not such a message.
+///
+/// Its `host_version` follows the same rule as this version's: ASCII, at
+/// most 32 bytes.
 pub fn decode_foreign_refuse(bytes: &[u8]) -> Option<ForeignRefuse> {
-    todo!()
+    let (header, rest) = split_header(bytes).ok()?;
+    if header.version == PROTOCOL_VERSION || header.message_type != MessageType::Refuse.number() {
+        return None;
+    }
+    let payload = take_payload(header, rest, MAX_PAYLOAD_LEN).ok()?;
+    let refuse: RawRefuse = decode_postcard(payload).ok()?;
+    if !is_game_version(&refuse.host_version) {
+        return None;
+    }
+    Some(ForeignRefuse {
+        protocol_version: header.version,
+        reason: refuse.reason,
+        host_version: refuse.host_version,
+    })
+}
+
+/// The layout of `Refuse`, which never changes, with the reason kept as a
+/// number.
+#[derive(Deserialize)]
+struct RawRefuse {
+    #[expect(
+        dead_code,
+        reason = "read to keep the layout; a foreign sender's slot is not used"
+    )]
+    from: u8,
+    reason: u8,
+    host_version: String,
 }

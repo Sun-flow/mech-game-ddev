@@ -1,0 +1,289 @@
+//! Every hash of the protocol (R6.27, R7.8 to R7.10, R8.31, section 13.4)
+//! and the hexadecimal forms (sections 6.7 and 13.2).
+//!
+//! The expected values are BLAKE3 of the byte strings each rule lists,
+//! concatenated by hand here in the rule's order (section 7.4: plain
+//! concatenation, plain hashing mode, ASCII labels without a terminator).
+
+use proptest::prelude::*;
+use protocol::hash::{
+    Commitment, MatchId, Nonce, StateDigest, ai_seed, entity_hash, from_hex, plan_commitment,
+    random_wall_layout, round_seed, state_digest, to_hex, walls_in_use,
+};
+use protocol::message::PhaseKind;
+use sim::WallLayoutId;
+
+fn blake3_of(parts: &[&[u8]]) -> [u8; 32] {
+    let mut all = Vec::new();
+    for part in parts {
+        all.extend_from_slice(part);
+    }
+    *blake3::hash(&all).as_bytes()
+}
+
+fn first_8_as_u64(hash: [u8; 32]) -> u64 {
+    u64::from_le_bytes([
+        hash[0], hash[1], hash[2], hash[3], hash[4], hash[5], hash[6], hash[7],
+    ])
+}
+
+fn sample_match_id() -> MatchId {
+    MatchId([
+        0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xAA, 0xBB, 0xCC, 0xDD, 0xEE,
+        0xFF,
+    ])
+}
+
+#[test]
+fn blake3_is_the_plain_hashing_mode() {
+    // The published BLAKE3 hash of the empty input.
+    assert_eq!(
+        to_hex(blake3::hash(b"").as_bytes()),
+        "af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262"
+    );
+}
+
+#[test]
+fn r6_27_state_digest_is_the_first_16_bytes() {
+    let canonical = b"mgd/state/1\x00\x00\x00\x00some state";
+    let hash = blake3_of(&[canonical]);
+    let mut expected = [0_u8; 16];
+    expected.copy_from_slice(&hash[..16]);
+    assert_eq!(state_digest(canonical), StateDigest(expected));
+    assert_eq!(
+        state_digest(b""),
+        StateDigest([
+            0xaf, 0x13, 0x49, 0xb9, 0xf5, 0xf9, 0xa1, 0xa6, 0xa0, 0x40, 0x4d, 0xea, 0x36, 0xdc,
+            0xc9, 0x49
+        ])
+    );
+}
+
+#[test]
+fn r6_27_digest_is_32_lower_case_hexadecimal_digits() {
+    let digest = StateDigest([
+        0x9f, 0x3a, 0xc2, 0xe1, 0x00, 0x01, 0xAB, 0xCD, 0xEF, 0x10, 0x20, 0x30, 0x40, 0x50, 0x60,
+        0x7F,
+    ]);
+    assert_eq!(to_hex(&digest.0), "9f3ac2e10001abcdef1020304050607f");
+}
+
+#[test]
+fn r6_27_result_code_is_the_first_8_digits_in_two_groups() {
+    let digest = StateDigest([
+        0x9f, 0x3a, 0xc2, 0xe1, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+        0xFF,
+    ]);
+    assert_eq!(digest.result_code(), "9f3a-c2e1");
+    assert_eq!(StateDigest([0; 16]).result_code(), "0000-0000");
+    assert_eq!(StateDigest([0xAB; 16]).result_code(), "abab-abab");
+}
+
+#[test]
+fn section_13_2_commitment_is_64_digits() {
+    assert_eq!(to_hex(&Commitment([0x0F; 32]).0), "0f".repeat(32));
+    assert_eq!(to_hex(&[]), "");
+}
+
+#[test]
+fn from_hex_reads_digit_pairs_in_either_case() {
+    assert_eq!(from_hex(""), Some(vec![]));
+    assert_eq!(from_hex("00ff7a"), Some(vec![0x00, 0xFF, 0x7A]));
+    assert_eq!(from_hex("00FF7A"), Some(vec![0x00, 0xFF, 0x7A]));
+    assert_eq!(from_hex("abc"), None);
+    assert_eq!(from_hex("zz"), None);
+    assert_eq!(from_hex("0g"), None);
+    assert_eq!(from_hex(" 00"), None);
+    assert_eq!(from_hex("é0"), None);
+    assert_eq!(from_hex("+1"), None);
+}
+
+#[test]
+fn section_13_4_entity_hash_is_the_first_8_bytes() {
+    let canonical = [1_u8, 2, 3, 4, 5];
+    let hash = blake3_of(&[&canonical]);
+    let mut expected = [0_u8; 8];
+    expected.copy_from_slice(&hash[..8]);
+    assert_eq!(entity_hash(&canonical), expected);
+}
+
+#[test]
+fn r7_8_commitment_hashes_the_listed_fields_in_order() {
+    let match_id = sample_match_id();
+    let nonce = Nonce([0x5A; 32]);
+    let plan = [2_u8, 0, 0];
+    let expected = blake3_of(&[
+        b"mgd/plan/1",
+        &match_id.0,
+        &0x0102_0304_u32.to_le_bytes(),
+        &[0],
+        &[2],
+        &[1],
+        &nonce.0,
+        &plan,
+    ]);
+    assert_eq!(
+        plan_commitment(
+            &match_id,
+            0x0102_0304,
+            0,
+            PhaseKind::Build,
+            1,
+            &nonce,
+            &plan
+        ),
+        Commitment(expected)
+    );
+
+    let ban = blake3_of(&[
+        b"mgd/plan/1",
+        &match_id.0,
+        &[0, 0, 0, 0],
+        &[0],
+        &[1],
+        &[0],
+        &nonce.0,
+        &[0],
+    ]);
+    assert_eq!(
+        plan_commitment(&match_id, 0, 0, PhaseKind::Ban, 0, &nonce, &[0]),
+        Commitment(ban)
+    );
+}
+
+#[test]
+fn r7_8_every_input_changes_the_commitment() {
+    let match_id = sample_match_id();
+    let nonce = Nonce([1; 32]);
+    let base = plan_commitment(&match_id, 1, 0, PhaseKind::Build, 0, &nonce, &[0, 0]);
+    let changed = [
+        plan_commitment(
+            &MatchId([9; 16]),
+            1,
+            0,
+            PhaseKind::Build,
+            0,
+            &nonce,
+            &[0, 0],
+        ),
+        plan_commitment(&match_id, 2, 0, PhaseKind::Build, 0, &nonce, &[0, 0]),
+        plan_commitment(&match_id, 1, 1, PhaseKind::Build, 0, &nonce, &[0, 0]),
+        plan_commitment(&match_id, 1, 0, PhaseKind::Ban, 0, &nonce, &[0, 0]),
+        plan_commitment(&match_id, 1, 0, PhaseKind::Build, 1, &nonce, &[0, 0]),
+        plan_commitment(
+            &match_id,
+            1,
+            0,
+            PhaseKind::Build,
+            0,
+            &Nonce([2; 32]),
+            &[0, 0],
+        ),
+        plan_commitment(&match_id, 1, 0, PhaseKind::Build, 0, &nonce, &[0, 1]),
+    ];
+    for commitment in changed {
+        assert_ne!(commitment, base);
+    }
+}
+
+#[test]
+fn r7_9_round_seed_hashes_match_round_attempt_and_nonces_in_order() {
+    let match_id = sample_match_id();
+    let first = Nonce([0x01; 32]);
+    let second = Nonce([0x02; 32]);
+    let expected = first_8_as_u64(blake3_of(&[
+        b"mgd/seed/1",
+        &match_id.0,
+        &7_u32.to_le_bytes(),
+        &[0],
+        &first.0,
+        &second.0,
+    ]));
+    assert_eq!(round_seed(&match_id, 7, 0, &[first, second]), expected);
+    assert_ne!(round_seed(&match_id, 7, 0, &[second, first]), expected);
+
+    // A replay differs because the attempt is part of the seed.
+    let replay = first_8_as_u64(blake3_of(&[
+        b"mgd/seed/1",
+        &match_id.0,
+        &7_u32.to_le_bytes(),
+        &[1],
+        &first.0,
+        &second.0,
+    ]));
+    assert_eq!(round_seed(&match_id, 7, 1, &[first, second]), replay);
+    assert_ne!(replay, expected);
+
+    // Only the nonces of players whose plans were applied: possibly one.
+    let alone = first_8_as_u64(blake3_of(&[
+        b"mgd/seed/1",
+        &match_id.0,
+        &7_u32.to_le_bytes(),
+        &[0],
+        &second.0,
+    ]));
+    assert_eq!(round_seed(&match_id, 7, 0, &[second]), alone);
+}
+
+#[test]
+fn r7_10_random_wall_layout_is_1_plus_v_mod_5() {
+    for seed_byte in 0..20_u8 {
+        let match_id = MatchId([seed_byte; 16]);
+        let v = first_8_as_u64(blake3_of(&[b"mgd/walls/1", &match_id.0]));
+        let expected = 1 + u8::try_from(v % 5).unwrap();
+        assert_eq!(random_wall_layout(&match_id), WallLayoutId(expected));
+    }
+}
+
+#[test]
+fn r7_10_walls_in_use_for_each_setting() {
+    let match_id = sample_match_id();
+    assert_eq!(walls_in_use(0, &match_id), WallLayoutId::NONE);
+    for layout in 1..=5 {
+        assert_eq!(walls_in_use(layout, &match_id), WallLayoutId(layout));
+    }
+    assert_eq!(walls_in_use(6, &match_id), random_wall_layout(&match_id));
+}
+
+#[test]
+fn r8_31_ai_seed_hashes_match_round_and_slot() {
+    let match_id = sample_match_id();
+    let expected = first_8_as_u64(blake3_of(&[
+        b"mgd/ai/1",
+        &match_id.0,
+        &300_u32.to_le_bytes(),
+        &[1],
+    ]));
+    assert_eq!(ai_seed(&match_id, 300, 1), expected);
+    assert_ne!(ai_seed(&match_id, 300, 0), expected);
+    assert_ne!(ai_seed(&match_id, 301, 1), expected);
+}
+
+proptest! {
+    #[test]
+    fn hex_round_trips(bytes in proptest::collection::vec(any::<u8>(), 0..64)) {
+        let text = to_hex(&bytes);
+        prop_assert_eq!(text.len(), bytes.len() * 2);
+        prop_assert!(text.chars().all(|c| matches!(c, '0'..='9' | 'a'..='f')));
+        prop_assert_eq!(from_hex(&text), Some(bytes));
+    }
+
+    /// `from_hex` reads text from files; it never panics.
+    #[test]
+    fn random_text_never_panics_from_hex(text in "\\PC{0,40}") {
+        let _ = from_hex(&text);
+    }
+
+    #[test]
+    fn random_wall_layout_is_always_1_to_5(id: [u8; 16]) {
+        let layout = random_wall_layout(&MatchId(id));
+        prop_assert!((1..=5).contains(&layout.0));
+    }
+
+    #[test]
+    fn result_code_is_the_digest_hex_cut(digest: [u8; 16]) {
+        let hex = to_hex(&digest);
+        let code = StateDigest(digest).result_code();
+        prop_assert_eq!(code, format!("{}-{}", &hex[0..4], &hex[4..8]));
+    }
+}
