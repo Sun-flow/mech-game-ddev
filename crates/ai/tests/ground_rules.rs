@@ -80,7 +80,7 @@ fn section_5_1_the_crate_depends_on_sim_protocol_and_tracing_only() {
         .expect("a dependencies table");
     let names: Vec<&str> = dependencies
         .lines()
-        .filter_map(|line| line.split(['.', '=', ' ']).next())
+        .filter_map(|line| line.trim().split(['.', '=', ' ']).next())
         .filter(|name| !name.is_empty() && !name.starts_with('#'))
         .collect();
     assert_eq!(names, ["sim", "protocol", "tracing"]);
