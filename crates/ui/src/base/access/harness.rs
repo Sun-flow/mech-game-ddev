@@ -191,7 +191,7 @@ pub(crate) fn screen_harness<'a, S: 'a>(
                     looks: fixture.looks,
                 };
                 show(&mut context, &mut shown.state);
-                focus::paint_ring(&ctx);
+                focus::end_frame(&ctx);
                 shown.out = out;
                 shown.requests.extend(requests);
                 shown.frames += 1;

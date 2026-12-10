@@ -89,11 +89,57 @@ pub fn clear(ctx: &Context) {
 /// focus to the control it came from". What opened it remembers
 /// [`focused`] when it opens and hands it back here when it closes. With
 /// `None` (nothing was focused, or it was opened by a key) focus is cleared.
+///
+/// The request is made again at the end of the next frame if focus was lost
+/// on the way: the library keeps a closing dialog's layer as the modal one
+/// for one more frame, and in that frame takes focus from any control
+/// behind it, the opener among them. [`end_frame`] makes the second request.
 pub fn restore(ctx: &Context, opener: Option<Id>) {
     match opener {
-        Some(id) => ctx.memory_mut(|memory| memory.request_focus(id)),
-        None => clear(ctx),
+        Some(id) => {
+            ctx.memory_mut(|memory| memory.request_focus(id));
+            let pending = PendingRestore {
+                id,
+                frame: ctx.cumulative_frame_nr(),
+            };
+            ctx.data_mut(|data| data.insert_temp(pending_restore_id(), pending));
+            ctx.request_repaint();
+        }
+        None => {
+            ctx.data_mut(|data| data.remove::<PendingRestore>(pending_restore_id()));
+            clear(ctx);
+        }
     }
+}
+
+/// A control focus was given back to, in a frame, and must still have it at
+/// the end of the next.
+#[derive(Clone, Copy, Debug)]
+struct PendingRestore {
+    id: Id,
+    frame: u64,
+}
+
+/// Where [`PendingRestore`] is kept.
+fn pending_restore_id() -> Id {
+    Id::unique("focus_pending_restore")
+}
+
+/// The end of every frame, after every screen, dialog and panel has drawn:
+/// finishes a [`restore`] from the frame before and paints the focus ring.
+/// The router calls it; a screen never does.
+pub fn end_frame(ctx: &Context) {
+    let pending = ctx.data(|data| data.get_temp::<PendingRestore>(pending_restore_id()));
+    if let Some(pending) = pending
+        && ctx.cumulative_frame_nr() > pending.frame
+    {
+        ctx.data_mut(|data| data.remove::<PendingRestore>(pending_restore_id()));
+        if focused(ctx).is_none() && ctx.read_response(pending.id).is_some() {
+            ctx.memory_mut(|memory| memory.request_focus(pending.id));
+            ctx.request_repaint();
+        }
+    }
+    paint_ring(ctx);
 }
 
 /// Whether Escape was pressed this frame, taking the press so nothing drawn

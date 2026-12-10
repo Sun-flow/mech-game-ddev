@@ -1,1 +1,794 @@
+//! Tests of the shared pieces against SPECS.md sections 10.1, 10.10, 10.11,
+//! 12.6 and 12.10: the texts, the key labels, the swatch and icon shapes,
+//! the top bar, the confirmation dialog, the Mute button and chat.
 
+use egui::{Event, Key, Modifiers};
+use egui_kittest::kittest::{NodeT, Queryable};
+use session::Command;
+use session::view::{Banner, ChatLine, ChatView, OnlineView, Place, View};
+use settings::{Action, Bindings, KeyChord};
+use sim::Slot;
+
+use super::chat::{CLOSED_FADE_MS, CLOSED_SHOW_MS, COUNT_FROM, MESSAGE_LIMIT, closed_opacity};
+use super::*;
+use crate::base::access::harness::{
+    Fixture, SampleMatch, ban_phase, check_screen, focused_stop, press, screen_harness, tab_cycle,
+    test_looks,
+};
+use crate::base::access::text_table_problems;
+use crate::base::context::ScreenContext;
+use crate::base::scale::SMALLEST_WINDOW;
+use crate::base::text::{TextOwner, parts};
+
+fn chord(text: &str) -> KeyChord {
+    KeyChord::parse(text).expect("a binding")
+}
+
+fn menu_view() -> View<'static> {
+    View {
+        place: Place::Menu,
+        online: OnlineView::default(),
+    }
+}
+
+fn focused_label<S>(harness: &egui_kittest::Harness<'_, S>) -> Option<String> {
+    focused_stop(harness).map(|stop| stop.label)
+}
+
+// ---------------------------------------------------------------------------
+// Texts.
+// ---------------------------------------------------------------------------
+
+/// The base's part of the text table is sound by the table's own checks.
+#[test]
+fn the_base_texts_are_sound() {
+    let base = parts()
+        .into_iter()
+        .filter(|part| part.owner == TextOwner::Base)
+        .collect::<Vec<_>>();
+    assert!(!base.is_empty());
+    assert_eq!(text_table_problems(&base), Vec::<String>::new());
+    assert_eq!(TEXT.len(), 40);
+}
+
+/// A placeholder is filled only where it is a word of its own, and a value
+/// is never searched for placeholders.
+#[test]
+fn fill_replaces_whole_words_only() {
+    assert_eq!(fill(&LIFE_POINTS, &[(NUMBER, "2,602")]), "2,602 LP");
+    assert_eq!(fill(&KEY_NUMPAD, &[(NUMBER, "5")]), "Numpad 5");
+    assert_eq!(
+        fill(&BANNER_WAITING_FOR, &[(NAME, "N"), (TIME, "0:43")]),
+        "Waiting for N (0:43)"
+    );
+    assert_eq!(
+        fill(&BANNER_DISCONNECTED, &[(NAME, "Halcyon")]),
+        "Halcyon disconnected"
+    );
+    // With nothing to fill, the text is as it is.
+    assert_eq!(fill(&BANNER_DISCONNECTED, &[]), "NAME disconnected");
+}
+
+/// Numbers as the mockups write them.
+#[test]
+fn thousands_groups_by_three() {
+    assert_eq!(thousands(0), "0");
+    assert_eq!(thousands(999), "999");
+    assert_eq!(thousands(2602), "2,602");
+    assert_eq!(thousands(1_000_000), "1,000,000");
+    assert_eq!(thousands(-1250), "-1,250");
+    assert_eq!(thousands(i64::MIN), "-9,223,372,036,854,775,808");
+}
+
+/// Section 10.1: times are M:SS, and a part second counts as a whole one.
+#[test]
+fn clock_rounds_up_to_the_second() {
+    assert_eq!(clock(0), "0:00");
+    assert_eq!(clock(1), "0:01");
+    assert_eq!(clock(43_000), "0:43");
+    assert_eq!(clock(42_001), "0:43");
+    assert_eq!(clock(60_000), "1:00");
+    assert_eq!(clock(125_500), "2:06");
+}
+
+/// Section 10.1, "Names": control characters removed, at most 24
+/// characters, an empty name "Player n".
+#[test]
+fn section_10_1_names_as_shown() {
+    assert_eq!(display_name("Kestrel", Slot(0)), "Kestrel");
+    assert_eq!(display_name("Kes\u{7}trel\n", Slot(0)), "Kestrel");
+    assert_eq!(display_name("", Slot(0)), "Player 1");
+    assert_eq!(display_name("  ", Slot(1)), "Player 2");
+    assert_eq!(display_name("\u{1b}", Slot(7)), "Player 8");
+    let long = "ä".repeat(30);
+    assert_eq!(display_name(&long, Slot(0)).chars().count(), 24);
+}
+
+// ---------------------------------------------------------------------------
+// Key labels.
+// ---------------------------------------------------------------------------
+
+/// Section 12.10's default keys as the hint line and the Controls page name
+/// them.
+#[test]
+fn section_12_10_the_default_keys_by_name() {
+    let cases = [
+        ("KeyR", "R"),
+        ("Ctrl+KeyZ", "Ctrl+Z"),
+        ("Delete", "Delete"),
+        ("KeyG", "G"),
+        ("Equal", "="),
+        ("Minus", "-"),
+        ("Home", "Home"),
+        ("End", "End"),
+        ("Period", "."),
+        ("Comma", ","),
+        ("BracketRight", "]"),
+        ("BracketLeft", "["),
+        ("Ctrl+Enter", "Ctrl+Enter"),
+        ("F11", "F11"),
+        ("KeyT", "T"),
+        ("Digit7", "7"),
+        ("Alt+KeyQ", "Alt+Q"),
+        ("Ctrl+Alt+KeyQ", "Ctrl+Alt+Q"),
+        ("ArrowUp", "Up"),
+        ("PageDown", "Page Down"),
+        ("Numpad5", "Numpad 5"),
+        ("NumpadAdd", "Numpad +"),
+        ("NumpadEnter", "Numpad Enter"),
+        ("Backslash", "\\"),
+    ];
+    for (binding, label) in cases {
+        assert_eq!(key_label(&chord(binding)), label, "{binding}");
+    }
+}
+
+/// A key the table does not know is shown by its physical name, never as
+/// nothing.
+#[test]
+fn an_unknown_key_keeps_its_name() {
+    assert_eq!(key_label(&chord("Lang1")), "Lang1");
+}
+
+/// Every default key has a label with no physical-name prefix left in it.
+#[test]
+fn every_default_key_has_a_readable_label() {
+    let bindings = Bindings::defaults();
+    for action in Action::ALL {
+        for slot in bindings.of(action).iter().flatten() {
+            let label = key_label(slot);
+            assert!(!label.is_empty(), "{action:?}");
+            assert!(
+                !label.contains("Key") && !label.contains("Digit") && !label.contains("Bracket"),
+                "{action:?}: {label}"
+            );
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Swatches and icons.
+// ---------------------------------------------------------------------------
+
+/// Section 12.6: in a swatch a pattern is drawn as on a unit facing up: the
+/// unit's front (+x) is up the screen and its left (-y) is the screen's left.
+#[test]
+fn section_12_6_shapes_face_up() {
+    let centre = egui::pos2(10.0, 10.0);
+    assert_eq!(facing_up([1.0, 0.0], centre, 5.0), egui::pos2(10.0, 5.0));
+    assert_eq!(facing_up([0.0, -1.0], centre, 5.0), egui::pos2(5.0, 10.0));
+    assert_eq!(facing_up([0.0, 1.0], centre, 5.0), egui::pos2(15.0, 10.0));
+}
+
+/// The stand-in kind shape, a triangle pointing +x, becomes an icon that
+/// points up and stays inside its square; the stand-in ink, in the unit's
+/// left-front... here its -y half, lands in the swatch's left half.
+#[test]
+fn section_12_9_an_icon_fits_its_square_and_points_up() {
+    let rect = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(16.0, 16.0));
+    let looks = test_looks();
+    let icon = mesh_in(&(looks.kind)(sim::UnitKind::Striker), rect, Color32::WHITE);
+    assert_eq!(icon.indices.len(), 3);
+    let tip = icon.vertices[0].pos;
+    assert_eq!(tip, egui::pos2(8.0, 0.0));
+    for vertex in &icon.vertices {
+        assert!(rect.expand(0.01).contains(vertex.pos), "{:?}", vertex.pos);
+    }
+    let pattern = (looks.pattern)(Pattern::Stripes, TeamPatterns::Normal);
+    let ink = mesh_in(&pattern, rect, colour(INK));
+    let xs: Vec<f32> = ink.vertices.iter().map(|vertex| vertex.pos.x).collect();
+    assert!(xs.iter().all(|x| *x <= 8.0 + 0.01), "{xs:?}");
+    assert!(
+        ink.vertices
+            .iter()
+            .all(|vertex| vertex.color == colour(INK))
+    );
+}
+
+/// UI8: an empty seat's swatch, and a team's, take one body line and no
+/// input; the ink is the colour section 12.6 names.
+#[test]
+fn section_12_6_the_swatch_is_a_line_high_and_takes_no_input() {
+    assert_eq!(INK, Rgb::hex(0x14171C));
+    let view = menu_view();
+    let harness = screen_harness(
+        &view,
+        Fixture::default(),
+        100,
+        SMALLEST_WINDOW,
+        Vec::new(),
+        |context: &mut ScreenContext<'_, '_>, rects: &mut Vec<Rect>| {
+            let looks = context.looks;
+            egui::CentralPanel::default().show(context.ui, |ui| {
+                rects.clear();
+                for entry in [0, 1, 8, 9] {
+                    let swatch = team_swatch(ui, &looks, entry, TeamPatterns::Normal);
+                    assert!(!swatch.sense.is_focusable());
+                    rects.push(swatch.rect);
+                }
+                let icon = kind_icon(ui, &looks, sim::UnitKind::Striker, Color32::WHITE);
+                rects.push(icon.rect);
+            });
+        },
+    );
+    for rect in &harness.state().state {
+        assert_eq!(rect.size(), egui::Vec2::splat(BODY_POINTS));
+    }
+}
+
+// ---------------------------------------------------------------------------
+// The banner line and the LP strip.
+// ---------------------------------------------------------------------------
+
+/// Section 10.1, "Banner": the words of each banner, and which are alerts.
+#[test]
+fn section_10_1_banner_words() {
+    let name = |slot: Slot| ["Kestrel", "Halcyon"][usize::from(slot.0)].to_string();
+    let cases = [
+        (
+            Banner::WaitingForOthers,
+            "Waiting for the other player",
+            false,
+        ),
+        (
+            Banner::WaitingFor {
+                slot: Slot(1),
+                allowance_left_ms: 42_200,
+            },
+            "Waiting for Halcyon (0:43)",
+            false,
+        ),
+        (
+            Banner::Disconnected { slot: Slot(1) },
+            "Halcyon disconnected",
+            true,
+        ),
+        (Banner::ConnectionLost, "Connection lost", true),
+    ];
+    for (banner, words, alert) in cases {
+        assert_eq!(banner_text(&banner, name), words);
+        assert_eq!(banner_is_alert(&banner), alert, "{banner:?}");
+    }
+}
+
+/// Section 5.4: the local player comes first, then the others by slot.
+#[test]
+fn section_5_4_the_local_player_first() {
+    let sample = SampleMatch::new();
+    let view = sample.view(ban_phase(), OnlineView::default());
+    let Place::Match(mut in_match) = view.place else {
+        unreachable!()
+    };
+    let order = |in_match: &MatchView<'_>| -> Vec<u8> {
+        hud_order(in_match)
+            .iter()
+            .map(|player| player.slot.0)
+            .collect()
+    };
+    assert_eq!(order(&in_match), [0, 1]);
+    in_match.local_slot = Slot(1);
+    assert_eq!(order(&in_match), [1, 0]);
+    assert_eq!(match_name(&in_match, Slot(1)), "Halcyon");
+    assert_eq!(match_name(&in_match, Slot(5)), "Player 6");
+}
+
+/// A screen's top bar: its own items at the left, the banner, the LP
+/// strip with the local player first and life points as "2,602 LP".
+#[test]
+fn section_10_1_the_top_bar() {
+    let sample = SampleMatch::new();
+    let online = OnlineView {
+        banner: Some(Banner::Disconnected { slot: Slot(1) }),
+        ..OnlineView::default()
+    };
+    let view = sample.view(ban_phase(), online);
+    let harness = screen_harness(
+        &view,
+        Fixture::default(),
+        100,
+        SMALLEST_WINDOW,
+        (),
+        |context: &mut ScreenContext<'_, '_>, _: &mut ()| {
+            match_top_bar(context, |ui| {
+                ui.label("Round 3");
+            });
+        },
+    );
+    let at = |label: &str| harness.get_by_label(label).rect();
+    let round = at("Round 3");
+    let banner = at("Halcyon disconnected");
+    let kestrel = at("Kestrel");
+    let kestrel_lp = at("2,602 LP");
+    let halcyon = at("Halcyon");
+    let halcyon_lp = at("2,868 LP");
+    // One line, at the top of the window.
+    for rect in [round, banner, kestrel, kestrel_lp, halcyon, halcyon_lp] {
+        assert!(rect.bottom() <= MATCH_BAR_HEIGHT_POINTS + 0.5, "{rect:?}");
+    }
+    // Left to right: the round, the banner, then Kestrel (local) and Halcyon.
+    assert!(round.right() < banner.left());
+    assert!(banner.right() < kestrel.left());
+    assert!(kestrel.right() < kestrel_lp.left());
+    assert!(kestrel_lp.right() < halcyon.left());
+    assert!(halcyon.right() < halcyon_lp.left());
+    // The strip ends at the right margin.
+    let window = harness.ctx.content_rect();
+    assert!(halcyon_lp.right() <= window.right() - 8.0);
+}
+
+/// Where the bar is narrow, the banner moves left of the strip, and the
+/// screen's own items are cut off rather than drawn under either.
+#[test]
+fn section_10_1_a_narrow_bar_does_not_overlap() {
+    let sample = SampleMatch::new();
+    let online = OnlineView {
+        banner: Some(Banner::WaitingFor {
+            slot: Slot(1),
+            allowance_left_ms: 43_000,
+        }),
+        ..OnlineView::default()
+    };
+    let view = sample.view(ban_phase(), online);
+    let harness = screen_harness(
+        &view,
+        Fixture::default(),
+        200,
+        SMALLEST_WINDOW,
+        (),
+        |context: &mut ScreenContext<'_, '_>, _: &mut ()| {
+            match_top_bar(context, |ui| {
+                ui.label("A long line of the screen's own items that cannot fit");
+            });
+        },
+    );
+    let banner = harness.get_by_label("Waiting for Halcyon (0:43)").rect();
+    let strip_left = harness.get_by_label("Kestrel").rect().left();
+    assert!(banner.right() <= strip_left, "{banner:?} and {strip_left}");
+    let window = harness.ctx.content_rect();
+    assert!(banner.left() >= window.left());
+}
+
+// ---------------------------------------------------------------------------
+// The confirmation dialog.
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Default)]
+struct Confirming {
+    open: bool,
+    answers: Vec<Answer>,
+    menu_open: Vec<bool>,
+}
+
+fn confirming(context: &mut ScreenContext<'_, '_>, state: &mut Confirming) {
+    egui::CentralPanel::default().show(context.ui, |ui| {
+        if ui.button("Sell").clicked() {
+            state.open = true;
+        }
+    });
+    if state.open {
+        let answer = confirmation_dialog(context, "sell", "Sell this pack?", "Sell pack");
+        if answer != Answer::Waiting {
+            state.open = false;
+            state.answers.push(answer);
+        }
+    }
+    state.menu_open.push(context.out.menu_open);
+}
+
+/// Section 10.10: the dialog opens with focus on Cancel, Escape cancels,
+/// and focus goes back to what opened it.
+#[test]
+fn section_10_10_escape_cancels_with_focus_back_on_the_opener() {
+    let view = menu_view();
+    let mut harness = screen_harness(
+        &view,
+        Fixture::default(),
+        100,
+        SMALLEST_WINDOW,
+        Confirming::default(),
+        confirming,
+    );
+    assert_eq!(focused_label(&harness).as_deref(), Some("Sell"));
+    press(&mut harness, Modifiers::NONE, Key::Enter);
+    assert!(harness.state().state.open);
+    assert_eq!(focused_label(&harness).as_deref(), Some("Cancel"));
+    assert!(harness.state().out.menu_open);
+    // Tab stays inside the dialog: its two buttons.
+    let stops: Vec<String> = tab_cycle(&mut harness)
+        .expect("a sound cycle")
+        .into_iter()
+        .map(|stop| stop.label)
+        .collect();
+    assert_eq!(stops, ["Cancel", "Sell pack"]);
+    press(&mut harness, Modifiers::NONE, Key::Escape);
+    assert_eq!(harness.state().state.answers, [Answer::Cancelled]);
+    assert!(!harness.state().state.open);
+    assert_eq!(focused_label(&harness).as_deref(), Some("Sell"));
+    assert!(!harness.state().out.menu_open);
+}
+
+/// The action's button confirms; Cancel cancels.
+#[test]
+fn section_10_10_the_buttons_answer() {
+    let view = menu_view();
+    let mut harness = screen_harness(
+        &view,
+        Fixture::default(),
+        100,
+        SMALLEST_WINDOW,
+        Confirming::default(),
+        confirming,
+    );
+    harness.get_by_label("Sell").click();
+    harness.run_ok();
+    harness.get_by_label("Sell pack").click();
+    harness.run_ok();
+    harness.get_by_label("Sell").click();
+    harness.run_ok();
+    harness.get_by_label("Cancel").click();
+    harness.run_ok();
+    assert_eq!(
+        harness.state().state.answers,
+        [Answer::Confirmed, Answer::Cancelled]
+    );
+}
+
+/// The dialog passes the accessibility checks at every scale.
+#[test]
+fn r11_8_the_dialog_passes_the_checks() {
+    let view = menu_view();
+    check_screen(
+        &view,
+        || Confirming {
+            open: true,
+            ..Confirming::default()
+        },
+        confirming,
+    );
+}
+
+// ---------------------------------------------------------------------------
+// The Mute button.
+// ---------------------------------------------------------------------------
+
+/// Section 10.11: the Mute button is named by its tooltip and says whether
+/// it is pressed in; it is as large as a control.
+#[test]
+fn section_10_11_the_mute_button_names_its_state() {
+    let view = menu_view();
+    let harness = screen_harness(
+        &view,
+        Fixture::default(),
+        100,
+        SMALLEST_WINDOW,
+        (),
+        |context: &mut ScreenContext<'_, '_>, _: &mut ()| {
+            egui::CentralPanel::default().show(context.ui, |ui| {
+                let _ = mute_button(ui, Sense::click(), false, "Mute Halcyon");
+                let _ = mute_button(ui, Sense::click(), true, "Unmute Kestrel");
+            });
+        },
+    );
+    let mute = harness.get_by_role_and_label(egui::accesskit::Role::Button, "Mute Halcyon");
+    assert_eq!(mute.rect().size(), egui::Vec2::splat(ICON_BUTTON_POINTS));
+    assert_ne!(
+        mute.accesskit_node().data().toggled(),
+        Some(egui::accesskit::Toggled::True)
+    );
+    let unmute = harness.get_by_role_and_label(egui::accesskit::Role::Button, "Unmute Kestrel");
+    assert_eq!(
+        unmute.accesskit_node().data().toggled(),
+        Some(egui::accesskit::Toggled::True)
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Chat.
+// ---------------------------------------------------------------------------
+
+fn line(from: u8, text: &str, at_ms: u64) -> ChatLine {
+    ChatLine {
+        from: Slot(from),
+        text: text.to_string(),
+        at_ms,
+    }
+}
+
+/// What a chat test keeps: the chat, whether to open it in the first frame,
+/// and every command it gave.
+#[derive(Debug, Default)]
+struct Chatting {
+    chat: ChatState,
+    open_at_start: bool,
+    commands: Vec<Command>,
+}
+
+fn chatting(context: &mut ScreenContext<'_, '_>, state: &mut Chatting) {
+    if std::mem::take(&mut state.open_at_start) {
+        state.chat.open(context.egui);
+    }
+    show_chat(context, &mut state.chat);
+    state.commands.extend(context.out.commands.iter().cloned());
+}
+
+fn open_chat() -> Chatting {
+    Chatting {
+        open_at_start: true,
+        ..Chatting::default()
+    }
+}
+
+/// Section 10.11: a closed chat shows a message for 8 s, then it fades; with
+/// reduced motion it goes at 8 s without fading.
+#[test]
+fn section_10_11_closed_messages_fade() {
+    let message = line(1, "gg", 1_000);
+    assert_eq!(closed_opacity(&message, 1_000, false), 1.0);
+    assert_eq!(closed_opacity(&message, 8_999, false), 1.0);
+    let halfway = closed_opacity(&message, 9_000 + CLOSED_FADE_MS / 2, false);
+    assert!((halfway - 0.5).abs() < 1e-6, "{halfway}");
+    assert_eq!(
+        closed_opacity(&message, 1_000 + CLOSED_SHOW_MS + CLOSED_FADE_MS, false),
+        0.0
+    );
+    assert_eq!(closed_opacity(&message, 9_000, true), 0.0);
+    assert_eq!(closed_opacity(&message, 8_999, true), 1.0);
+    // A message from the future (a clock that stepped back) shows.
+    assert_eq!(closed_opacity(&message, 0, false), 1.0);
+}
+
+/// R7.15: only people are in a chat; the local slot comes with them.
+#[test]
+fn r7_15_the_chat_players() {
+    let sample = SampleMatch::new();
+    let view = sample.view(ban_phase(), OnlineView::default());
+    let (players, local) = chat_players(&view);
+    assert_eq!(local, Some(Slot(0)));
+    assert_eq!(
+        players
+            .iter()
+            .map(|player| (player.slot.0, player.name.as_str(), player.colour))
+            .collect::<Vec<_>>(),
+        [(0, "Kestrel", 1), (1, "Halcyon", 2)]
+    );
+    assert_eq!(chat_players(&menu_view()), (Vec::new(), None));
+}
+
+/// The closed state shows the newest five messages of the last 8 s, and a
+/// click on them opens the panel.
+#[test]
+fn section_10_11_the_closed_state() {
+    let sample = SampleMatch::new();
+    let lines: Vec<ChatLine> = (0..8)
+        .map(|index| line(index % 2, &format!("message {index}"), 0))
+        .chain([line(1, "old", 0)])
+        .collect();
+    let mut lines = lines;
+    lines.insert(0, line(1, "too old", 0));
+    let chat = ChatView {
+        lines: &lines,
+        muted: [false; Slot::COUNT],
+    };
+    let online = OnlineView {
+        chat: Some(chat),
+        ..OnlineView::default()
+    };
+    let view = sample.view(ban_phase(), online);
+    let fixture = Fixture {
+        now_ms: 5_000,
+        ..Fixture::default()
+    };
+    let mut harness = screen_harness(
+        &view,
+        fixture,
+        100,
+        SMALLEST_WINDOW,
+        Chatting::default(),
+        chatting,
+    );
+    assert!(harness.query_by_label("message 3").is_none());
+    for shown in ["message 4", "message 7", "old"] {
+        assert!(harness.query_by_label(shown).is_some(), "{shown}");
+    }
+    harness.get_by_label("old").click();
+    harness.run_ok();
+    assert!(harness.state().state.chat.is_open());
+}
+
+fn chat_view_online(lines: &[ChatLine], muted: [bool; Slot::COUNT]) -> OnlineView<'_> {
+    OnlineView {
+        chat: Some(ChatView { lines, muted }),
+        ..OnlineView::default()
+    }
+}
+
+/// Section 10.11: the panel opens with focus in the field; Enter sends the
+/// text and closes it; with an empty field Enter only closes.
+#[test]
+fn section_10_11_enter_sends_and_closes() {
+    let sample = SampleMatch::new();
+    let lines = [line(1, "glhf", 0)];
+    let view = sample.view(ban_phase(), chat_view_online(&lines, [false; Slot::COUNT]));
+    let mut harness = screen_harness(
+        &view,
+        Fixture::default(),
+        100,
+        SMALLEST_WINDOW,
+        open_chat(),
+        chatting,
+    );
+    harness.run_ok();
+    assert!(harness.state().state.chat.is_open());
+    assert!(harness.ctx.text_edit_focused());
+    harness.event(Event::Text("gg wp".to_string()));
+    harness.run_ok();
+    assert_eq!(harness.state().state.chat.draft(), "gg wp");
+    press(&mut harness, Modifiers::NONE, Key::Enter);
+    assert_eq!(
+        harness.state().state.commands,
+        [Command::SendChat("gg wp".to_string())]
+    );
+    assert!(!harness.state().state.chat.is_open());
+    assert_eq!(harness.state().state.chat.draft(), "");
+    assert!(harness.state().out.menu_open || !harness.ctx.text_edit_focused());
+
+    // Opened again, an empty field: Enter only closes.
+    harness.state_mut().state.open_at_start = true;
+    harness.run_ok();
+    assert!(harness.state().state.chat.is_open());
+    press(&mut harness, Modifiers::NONE, Key::Enter);
+    assert!(!harness.state().state.chat.is_open());
+    assert_eq!(harness.state().state.commands.len(), 1);
+}
+
+/// Section 10.11: Escape closes the panel and keeps the text typed.
+#[test]
+fn section_10_11_escape_closes_and_keeps_the_text() {
+    let sample = SampleMatch::new();
+    let view = sample.view(ban_phase(), chat_view_online(&[], [false; Slot::COUNT]));
+    let mut harness = screen_harness(
+        &view,
+        Fixture::default(),
+        100,
+        SMALLEST_WINDOW,
+        open_chat(),
+        chatting,
+    );
+    harness.run_ok();
+    harness.event(Event::Text("half a".to_string()));
+    harness.run_ok();
+    press(&mut harness, Modifiers::NONE, Key::Escape);
+    assert!(!harness.state().state.chat.is_open());
+    assert_eq!(harness.state().state.chat.draft(), "half a");
+    assert!(harness.state().state.commands.is_empty());
+}
+
+/// R7.15: the field takes 200 characters and shows the count from 180.
+#[test]
+fn r7_15_the_field_counts_from_180() {
+    let sample = SampleMatch::new();
+    let view = sample.view(ban_phase(), chat_view_online(&[], [false; Slot::COUNT]));
+    let mut harness = screen_harness(
+        &view,
+        Fixture::default(),
+        100,
+        SMALLEST_WINDOW,
+        open_chat(),
+        chatting,
+    );
+    harness.run_ok();
+    harness.event(Event::Text("a".repeat(COUNT_FROM - 1)));
+    harness.run_ok();
+    assert!(harness.query_by_label_contains("/ 200").is_none());
+    harness.event(Event::Text("a".to_string()));
+    harness.run_ok();
+    assert!(harness.query_by_label("180 / 200").is_some());
+    harness.event(Event::Text("a".repeat(100)));
+    harness.run_ok();
+    assert_eq!(harness.state().state.chat.draft().len(), MESSAGE_LIMIT);
+    assert!(harness.query_by_label("200 / 200").is_some());
+}
+
+/// Section 10.11: the Mute button of each other player sends `SetMuted`; a
+/// muted player is marked and their button unmutes. The local player has
+/// none.
+#[test]
+fn section_10_11_mute_and_unmute() {
+    let sample = SampleMatch::new();
+    let mut muted = [false; Slot::COUNT];
+    let view = sample.view(ban_phase(), chat_view_online(&[], muted));
+    let mut harness = screen_harness(
+        &view,
+        Fixture::default(),
+        100,
+        SMALLEST_WINDOW,
+        open_chat(),
+        chatting,
+    );
+    harness.run_ok();
+    assert!(harness.query_by_label("Mute Kestrel").is_none());
+    harness.get_by_label("Mute Halcyon").click();
+    harness.run_ok();
+    assert_eq!(
+        harness.state().state.commands,
+        [Command::SetMuted {
+            slot: Slot(1),
+            muted: true
+        }]
+    );
+    drop(harness);
+
+    muted[1] = true;
+    let view = sample.view(ban_phase(), chat_view_online(&[], muted));
+    let mut harness = screen_harness(
+        &view,
+        Fixture::default(),
+        100,
+        SMALLEST_WINDOW,
+        open_chat(),
+        chatting,
+    );
+    harness.run_ok();
+    assert!(harness.query_by_label("muted").is_some());
+    harness.get_by_label("Unmute Halcyon").click();
+    harness.run_ok();
+    assert_eq!(
+        harness.state().state.commands,
+        [Command::SetMuted {
+            slot: Slot(1),
+            muted: false
+        }]
+    );
+}
+
+/// Section 10.1: Tab stays inside the open panel: the Mute button, the
+/// list of messages and the field; and the panel passes the checks at every
+/// scale.
+#[test]
+fn r11_8_the_open_panel_passes_the_checks() {
+    let sample = SampleMatch::new();
+    let lines: Vec<ChatLine> = (0..30)
+        .map(|index| line(index % 2, &format!("message {index}"), 0))
+        .collect();
+    let view = sample.view(ban_phase(), chat_view_online(&lines, [false; Slot::COUNT]));
+    {
+        let mut harness = screen_harness(
+            &view,
+            Fixture::default(),
+            100,
+            SMALLEST_WINDOW,
+            open_chat(),
+            chatting,
+        );
+        harness.run_ok();
+        let stops: Vec<String> = tab_cycle(&mut harness)
+            .expect("a sound cycle")
+            .into_iter()
+            .map(|stop| stop.label)
+            .collect();
+        assert_eq!(stops.len(), 3, "{stops:?}");
+        assert!(stops.contains(&"Mute Halcyon".to_string()), "{stops:?}");
+        assert!(stops.contains(&"Messages".to_string()), "{stops:?}");
+    }
+    check_screen(&view, open_chat, chatting);
+}

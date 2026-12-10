@@ -1,1 +1,519 @@
+//! Tests of the router against SPECS.md sections 5.4, 10.1, 10.10, 10.11 and
+//! 13.7: what is on top, what opens over what, what closes it, and what
+//! reaches the session. The screens are still empty here, so a screen's
+//! request is made by the test, as a screen would make it.
 
+use egui::{Event, Key, Modifiers};
+use egui_kittest::Harness;
+use protocol::match_file::{FileEndReason, MatchOutcome, OutReason};
+use session::view::{
+    ChatLine, ChatView, GameOverView, MatchEnd, OnlineView, PhaseView, Place, View,
+};
+use sim::{Slot, TeamId};
+
+use super::*;
+use crate::base::access::harness::{
+    Fixture, SampleMatch, ban_phase, check_screen, press, test_looks,
+};
+use crate::base::scale::{self, SMALLEST_WINDOW};
+
+/// What drives the router in a test: the interface, the view and the rest of
+/// the input, what a screen asks this frame, and what each frame returned.
+struct Driver<'a> {
+    ui: Ui,
+    view: View<'a>,
+    fixture: Fixture,
+    asks: Vec<ScreenRequest>,
+    outputs: Vec<UiOutput>,
+}
+
+impl<'a> Driver<'a> {
+    fn new(view: View<'a>) -> Driver<'a> {
+        Driver {
+            ui: Ui {
+                looks: test_looks(),
+                ..Ui::default()
+            },
+            view,
+            fixture: Fixture::default(),
+            asks: Vec::new(),
+            outputs: Vec::new(),
+        }
+    }
+}
+
+/// A harness that calls [`Ui::frame_in`] each frame, then carries out what
+/// the test asked as if the screen on top had asked it.
+fn harness(driver: Driver<'_>) -> Harness<'_, Driver<'_>> {
+    Harness::builder()
+        .with_size(scale::window_in_points(SMALLEST_WINDOW, 100))
+        .with_accessibility_check(false)
+        .build_ui_state(
+            |ui, driver: &mut Driver<'_>| {
+                let input = UiInput {
+                    view: &driver.view,
+                    settings: &driver.fixture.settings,
+                    camera: &driver.fixture.camera,
+                    actions: &driver.fixture.actions,
+                    events: &[],
+                    now_ms: driver.fixture.now_ms,
+                    app: &driver.fixture.app,
+                };
+                let mut out = driver.ui.frame_in(ui, &input);
+                let base = Screen::for_place(&driver.view.place);
+                let top = driver.ui.top.expect("a frame was drawn");
+                let pauses = escape_menu_pauses(&input);
+                for ask in std::mem::take(&mut driver.asks) {
+                    driver
+                        .ui
+                        .carry_out(ui.ctx(), ask, base, top, &input, pauses, &mut out);
+                }
+                driver.outputs.push(out);
+            },
+            driver,
+        )
+}
+
+fn menu_view() -> View<'static> {
+    View {
+        place: Place::Menu,
+        online: OnlineView::default(),
+    }
+}
+
+/// The screen on top in the last frame.
+fn top(harness: &Harness<'_, Driver<'_>>) -> Option<Screen> {
+    harness.state().ui.top
+}
+
+/// Every command the router gave over every frame so far.
+fn commands(harness: &Harness<'_, Driver<'_>>) -> Vec<Command> {
+    harness
+        .state()
+        .outputs
+        .iter()
+        .flat_map(|out| out.commands.iter().cloned())
+        .collect()
+}
+
+fn last(harness: &Harness<'_, Driver<'_>>) -> UiOutput {
+    harness
+        .state()
+        .outputs
+        .last()
+        .cloned()
+        .expect("a frame was drawn")
+}
+
+/// Asks for a screen change as a screen would, and lets it take effect.
+fn ask(harness: &mut Harness<'_, Driver<'_>>, request: ScreenRequest) {
+    harness.state_mut().asks.push(request);
+    harness.step();
+    harness.run_ok();
+}
+
+fn set_mode(view: &mut View<'_>, mode: PlayMode) {
+    if let Place::Match(in_match) = &mut view.place {
+        in_match.mode = mode;
+    }
+}
+
+fn game_over_phase() -> PhaseView<'static> {
+    PhaseView::GameOver(GameOverView {
+        end: MatchEnd {
+            outcome: MatchOutcome::Won,
+            winner_team: Some(TeamId(1)),
+            reason: FileEndReason::LifePoints,
+            out_slot: None,
+            out_reason: OutReason::None,
+            round: 3,
+        },
+        rounds: &[],
+        statistics: &[],
+        rematch_available: true,
+    })
+}
+
+// ---------------------------------------------------------------------------
+// Start and dispatch.
+// ---------------------------------------------------------------------------
+
+/// Section 5.4: at start the interface is the main menu with nothing open.
+#[test]
+fn section_5_4_new_is_the_main_menu_with_nothing_open() {
+    let ui = Ui::new();
+    assert_eq!(ui.top, None);
+    assert!(ui.settings.is_none() && ui.escape_menu.is_none() && ui.sandbox.is_none());
+    assert!(!ui.chat.is_open() && !ui.debug_overlay && !ui.debug_panel);
+    assert_eq!(format!("{ui:?}"), format!("{:?}", Ui::default()));
+
+    let harness = harness(Driver::new(menu_view()));
+    assert_eq!(top(&harness), Some(Screen::MainMenu));
+    let out = last(&harness);
+    assert!(!out.menu_open && !out.text_field_focused);
+    assert!(commands(&harness).is_empty());
+    assert!(theme::is_applied(&harness.ctx));
+}
+
+/// Section 5.4: the screen on top is the screen of the session's place.
+#[test]
+fn section_5_4_each_place_shows_its_screen() {
+    let sample = SampleMatch::new();
+    let cases = [
+        (menu_view(), Screen::MainMenu),
+        (
+            sample.view(ban_phase(), OnlineView::default()),
+            Screen::DraftBan,
+        ),
+        (
+            sample.view(game_over_phase(), OnlineView::default()),
+            Screen::GameOver,
+        ),
+    ];
+    for (view, screen) in cases {
+        let harness = harness(Driver::new(view));
+        assert_eq!(top(&harness), Some(screen));
+    }
+}
+
+/// Every screen module is registered: each can be shown through the router.
+#[test]
+fn every_screen_is_registered() {
+    let view = menu_view();
+    let mut shown = Vec::new();
+    let mut harness = Harness::builder()
+        .with_accessibility_check(false)
+        .build_ui_state(
+            |ui, shown: &mut Vec<Screen>| {
+                let fixture = Fixture::default();
+                let input = UiInput {
+                    view: &view,
+                    settings: &fixture.settings,
+                    camera: &fixture.camera,
+                    actions: &[],
+                    events: &[],
+                    now_ms: 0,
+                    app: &fixture.app,
+                };
+                let ctx = ui.ctx().clone();
+                let mut out = UiOutput::default();
+                let mut requests = Vec::new();
+                let mut states = States::default();
+                let mut frame = Frame {
+                    ctx: &ctx,
+                    ui,
+                    out: &mut out,
+                    requests: &mut requests,
+                    looks: test_looks(),
+                };
+                shown.clear();
+                for screen in Screen::ALL {
+                    frame.show(&mut states, screen, &input, true);
+                    shown.push(screen);
+                }
+                assert!(requests.is_empty());
+            },
+            std::mem::take(&mut shown),
+        );
+    harness.run_ok();
+    assert_eq!(harness.state().as_slice(), Screen::ALL.as_slice());
+}
+
+// ---------------------------------------------------------------------------
+// Settings, the Escape menu and the Sandbox.
+// ---------------------------------------------------------------------------
+
+/// Section 10.1: Settings opens from the main menu over it, and Escape that
+/// it does not take closes it; while it is open, a menu is open.
+#[test]
+fn section_10_1_settings_open_from_the_main_menu_and_escape_closes_them() {
+    let mut harness = harness(Driver::new(menu_view()));
+    ask(&mut harness, ScreenRequest::Open(Screen::Settings));
+    assert_eq!(top(&harness), Some(Screen::Settings));
+    assert!(last(&harness).menu_open);
+    press(&mut harness, Modifiers::NONE, Key::Escape);
+    assert_eq!(top(&harness), Some(Screen::MainMenu));
+    assert!(!last(&harness).menu_open);
+    assert!(commands(&harness).is_empty());
+}
+
+/// Section 10.1: a request the flow does not allow is ignored: Settings
+/// from a match screen, the Escape menu from the main menu, a match screen
+/// at all, and Close with nothing open.
+#[test]
+fn section_10_1_requests_outside_the_flow_are_ignored() {
+    let sample = SampleMatch::new();
+    let mut harness = harness(Driver::new(sample.view(ban_phase(), OnlineView::default())));
+    for request in [
+        ScreenRequest::Open(Screen::Settings),
+        ScreenRequest::Open(Screen::Sandbox),
+        ScreenRequest::Open(Screen::Build),
+        ScreenRequest::Close,
+    ] {
+        ask(&mut harness, request);
+        assert_eq!(top(&harness), Some(Screen::DraftBan), "{request:?}");
+    }
+    let mut harness = self::harness(Driver::new(menu_view()));
+    ask(&mut harness, ScreenRequest::Open(Screen::EscapeMenu));
+    assert_eq!(top(&harness), Some(Screen::MainMenu));
+    assert!(commands(&harness).is_empty());
+}
+
+/// Section 10.10: Escape that no match screen took opens the Escape menu
+/// over it; in an online match time keeps running, so nothing is paused;
+/// Escape again (Resume) closes it.
+#[test]
+fn section_10_10_escape_opens_and_closes_the_menu_online() {
+    let sample = SampleMatch::new();
+    let mut harness = harness(Driver::new(sample.view(ban_phase(), OnlineView::default())));
+    press(&mut harness, Modifiers::NONE, Key::Escape);
+    assert_eq!(top(&harness), Some(Screen::EscapeMenu));
+    assert!(last(&harness).menu_open);
+    press(&mut harness, Modifiers::NONE, Key::Escape);
+    assert_eq!(top(&harness), Some(Screen::DraftBan));
+    assert!(!last(&harness).menu_open);
+    assert!(commands(&harness).is_empty());
+}
+
+/// Section 4.1 and 13.3: against the AI, and in a replay, the Escape menu
+/// pauses while it is open.
+#[test]
+fn section_10_10_the_menu_pauses_against_the_ai_and_in_a_replay() {
+    let sample = SampleMatch::new();
+    for mode in [PlayMode::AgainstAi, PlayMode::Replay] {
+        let mut view = sample.view(ban_phase(), OnlineView::default());
+        set_mode(&mut view, mode);
+        let mut harness = harness(Driver::new(view));
+        press(&mut harness, Modifiers::NONE, Key::Escape);
+        assert_eq!(commands(&harness), [Command::SetPaused(true)], "{mode:?}");
+        ask(&mut harness, ScreenRequest::Close);
+        assert_eq!(top(&harness), Some(Screen::DraftBan));
+        assert_eq!(
+            commands(&harness),
+            [Command::SetPaused(true), Command::SetPaused(false)],
+            "{mode:?}"
+        );
+    }
+}
+
+/// Section 10.10: Settings opens from the Escape menu, and Back returns to
+/// the menu, then Resume to the match.
+#[test]
+fn section_10_10_settings_from_the_escape_menu_return_to_it() {
+    let sample = SampleMatch::new();
+    let mut harness = harness(Driver::new(sample.view(ban_phase(), OnlineView::default())));
+    press(&mut harness, Modifiers::NONE, Key::Escape);
+    ask(&mut harness, ScreenRequest::Open(Screen::Settings));
+    assert_eq!(top(&harness), Some(Screen::Settings));
+    ask(&mut harness, ScreenRequest::Close);
+    assert_eq!(top(&harness), Some(Screen::EscapeMenu));
+    ask(&mut harness, ScreenRequest::Close);
+    assert_eq!(top(&harness), Some(Screen::DraftBan));
+}
+
+/// Section 10.10: when the match reaches Game over the Escape menu closes
+/// (resuming against the AI); an open Settings stays, and its Back leads to
+/// Game over.
+#[test]
+fn section_10_10_game_over_closes_the_menu_but_not_settings() {
+    let sample = SampleMatch::new();
+    let mut view = sample.view(ban_phase(), OnlineView::default());
+    set_mode(&mut view, PlayMode::AgainstAi);
+    let mut harness = harness(Driver::new(view));
+    press(&mut harness, Modifiers::NONE, Key::Escape);
+    let mut over = sample.view(game_over_phase(), OnlineView::default());
+    set_mode(&mut over, PlayMode::AgainstAi);
+    harness.state_mut().view = over.clone();
+    harness.run_ok();
+    assert_eq!(top(&harness), Some(Screen::GameOver));
+    assert_eq!(
+        commands(&harness),
+        [Command::SetPaused(true), Command::SetPaused(false)]
+    );
+
+    let mut view = sample.view(ban_phase(), OnlineView::default());
+    set_mode(&mut view, PlayMode::AgainstAi);
+    harness.state_mut().view = view;
+    harness.run_ok();
+    press(&mut harness, Modifiers::NONE, Key::Escape);
+    ask(&mut harness, ScreenRequest::Open(Screen::Settings));
+    assert_eq!(top(&harness), Some(Screen::Settings));
+    harness.state_mut().view = over;
+    harness.run_ok();
+    assert_eq!(top(&harness), Some(Screen::Settings));
+    ask(&mut harness, ScreenRequest::Close);
+    assert_eq!(top(&harness), Some(Screen::GameOver));
+}
+
+/// Section 13.7: the Sandbox opens from the main menu only with the debug
+/// tools on, and Escape closes it.
+#[test]
+fn section_13_7_the_sandbox_needs_the_debug_tools() {
+    let mut harness = harness(Driver::new(menu_view()));
+    ask(&mut harness, ScreenRequest::Open(Screen::Sandbox));
+    assert_eq!(top(&harness), Some(Screen::MainMenu));
+    harness.state_mut().fixture.app.debug_tools = true;
+    ask(&mut harness, ScreenRequest::Open(Screen::Sandbox));
+    assert_eq!(top(&harness), Some(Screen::Sandbox));
+    press(&mut harness, Modifiers::NONE, Key::Escape);
+    assert_eq!(top(&harness), Some(Screen::MainMenu));
+}
+
+/// Section 13.7: `debug.overlay` and `debug.panel` show and hide the debug
+/// tools.
+#[test]
+fn section_13_7_the_debug_actions_toggle_the_tools() {
+    let mut harness = harness(Driver::new(menu_view()));
+    harness.state_mut().fixture.app.debug_tools = true;
+    harness.state_mut().fixture.actions = vec![Action::DebugOverlay, Action::DebugPanel];
+    harness.step();
+    harness.state_mut().fixture.actions.clear();
+    harness.run_ok();
+    assert!(harness.state().ui.debug_overlay && harness.state().ui.debug_panel);
+    harness.state_mut().fixture.actions = vec![Action::DebugPanel];
+    harness.step();
+    harness.state_mut().fixture.actions.clear();
+    assert!(harness.state().ui.debug_overlay && !harness.state().ui.debug_panel);
+}
+
+// ---------------------------------------------------------------------------
+// Chat.
+// ---------------------------------------------------------------------------
+
+fn with_chat(lines: &[ChatLine]) -> OnlineView<'_> {
+    OnlineView {
+        chat: Some(ChatView {
+            lines,
+            muted: [false; Slot::COUNT],
+        }),
+        ..OnlineView::default()
+    }
+}
+
+/// Section 10.11: `chat.open` opens the panel with focus in the field; a
+/// menu and a text field have the input; Escape closes the chat and does
+/// not open the Escape menu.
+#[test]
+fn section_10_11_chat_open_and_escape() {
+    let sample = SampleMatch::new();
+    let mut harness = harness(Driver::new(sample.view(ban_phase(), with_chat(&[]))));
+    harness.state_mut().fixture.actions = vec![Action::ChatOpen];
+    harness.step();
+    harness.state_mut().fixture.actions.clear();
+    harness.run_ok();
+    assert!(harness.state().ui.chat.is_open());
+    let out = last(&harness);
+    assert!(out.menu_open && out.text_field_focused);
+    press(&mut harness, Modifiers::NONE, Key::Escape);
+    assert!(!harness.state().ui.chat.is_open());
+    assert_eq!(top(&harness), Some(Screen::DraftBan));
+    assert!(!last(&harness).menu_open);
+}
+
+/// Section 10.11: Enter while no control has focus opens chat, and the
+/// Enter is not typed into the field.
+#[test]
+fn section_10_11_enter_with_nothing_focused_opens_chat() {
+    let sample = SampleMatch::new();
+    let mut harness = harness(Driver::new(sample.view(ban_phase(), with_chat(&[]))));
+    focus::clear(&harness.ctx);
+    harness.run_ok();
+    press(&mut harness, Modifiers::NONE, Key::Enter);
+    assert!(harness.state().ui.chat.is_open());
+    assert_eq!(harness.state().ui.chat.draft(), "");
+    harness.event(Event::Text("gg".to_string()));
+    press(&mut harness, Modifiers::NONE, Key::Enter);
+    assert_eq!(commands(&harness), [Command::SendChat("gg".to_string())]);
+    assert!(!harness.state().ui.chat.is_open());
+}
+
+/// Section 10.11: chat is not shown where the view has none, and is closed
+/// while the Escape menu is open.
+#[test]
+fn section_10_11_chat_only_where_the_view_has_it() {
+    let mut harness = harness(Driver::new(menu_view()));
+    harness.state_mut().fixture.actions = vec![Action::ChatOpen];
+    harness.step();
+    assert!(!harness.state().ui.chat.is_open());
+
+    let sample = SampleMatch::new();
+    let mut harness = self::harness(Driver::new(sample.view(ban_phase(), with_chat(&[]))));
+    harness.state_mut().fixture.actions = vec![Action::ChatOpen];
+    harness.step();
+    harness.state_mut().fixture.actions.clear();
+    assert!(harness.state().ui.chat.is_open());
+    harness
+        .state_mut()
+        .asks
+        .push(ScreenRequest::Open(Screen::EscapeMenu));
+    harness.run_ok();
+    assert_eq!(top(&harness), Some(Screen::EscapeMenu));
+    assert!(!harness.state().ui.chat.is_open());
+}
+
+// ---------------------------------------------------------------------------
+// Input under what is open.
+// ---------------------------------------------------------------------------
+
+/// W6: a screen under an open menu, dialog or panel gets no keys, text or
+/// wheel; they are back for what is drawn after it.
+#[test]
+fn w6_the_screen_underneath_gets_no_input() {
+    let ctx = egui::Context::default();
+    let input = egui::RawInput {
+        events: vec![
+            Event::Text("t".to_string()),
+            Event::Key {
+                key: Key::A,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: Modifiers::NONE,
+            },
+        ],
+        ..egui::RawInput::default()
+    };
+    ctx.run_ui(input, |ui| {
+        let ctx = ui.ctx().clone();
+        without_keys(&ctx, || {
+            assert!(ctx.input(|input| input.events.is_empty() && input.keys_down.is_empty()));
+        });
+        assert_eq!(ctx.input(|input| input.events.len()), 2);
+    })
+    .drop_without_applying_deltas();
+}
+
+// ---------------------------------------------------------------------------
+// The accessibility checks over what exists now.
+// ---------------------------------------------------------------------------
+
+/// R11.8: every screen as it stands passes the checks with a view of its
+/// place. The screens are empty until their packages fill them; each
+/// screen package adds its own run of the checks with its real states.
+#[test]
+fn r11_8_every_screen_as_it_stands_passes_the_checks() {
+    let sample = SampleMatch::new();
+    let lines = [ChatLine {
+        from: Slot(1),
+        text: "glhf".to_string(),
+        at_ms: 0,
+    }];
+    let menu = menu_view();
+    let in_match = sample.view(ban_phase(), with_chat(&lines));
+    for screen in Screen::ALL {
+        let view = match screen {
+            Screen::MainMenu | Screen::Lobby | Screen::Settings | Screen::Sandbox => &menu,
+            _ => &in_match,
+        };
+        check_screen(view, States::default, move |context, states| {
+            let mut frame = Frame {
+                ctx: &context.egui.clone(),
+                ui: context.ui,
+                out: context.out,
+                requests: context.screen_requests,
+                looks: context.looks,
+            };
+            frame.show(states, screen, context.input, context.opened);
+        });
+    }
+}

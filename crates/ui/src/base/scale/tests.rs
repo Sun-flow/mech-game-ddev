@@ -41,7 +41,7 @@ fn section_10_13_the_smallest_window_in_points() {
         egui::vec2(1280.0, 720.0)
     );
     let at_75 = window_in_points(SMALLEST_WINDOW, 75);
-    assert!((at_75.x - 1706.666_7).abs() < 0.01);
+    assert!((at_75.x - 1_706.667).abs() < 0.01);
     assert!((at_75.y - 960.0).abs() < 0.01);
 }
 

@@ -133,7 +133,7 @@ fn r11_3_the_text_of_every_widget_state_passes() {
 fn a_control_is_a_target_and_fits_a_bar() {
     let spacing = style().spacing;
     assert!(spacing.interact_size.y >= MIN_TARGET_POINTS);
-    assert!(CONTROL_HEIGHT_POINTS <= MATCH_BAR_HEIGHT_POINTS);
+    const { assert!(CONTROL_HEIGHT_POINTS <= MATCH_BAR_HEIGHT_POINTS) };
     assert_eq!(spacing.item_spacing, egui::vec2(8.0, 8.0));
 }
 

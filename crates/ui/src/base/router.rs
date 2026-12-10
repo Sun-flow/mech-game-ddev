@@ -122,11 +122,11 @@ impl Ui {
         scale::apply(&ctx, input.settings.display.interface_scale);
 
         let base = Screen::for_place(&input.view.place);
-        let against_ai = is_against_ai(input);
-        self.close_what_no_longer_applies(base);
+        let pauses = escape_menu_pauses(input);
+        let mut out = UiOutput::default();
+        self.close_what_no_longer_applies(base, pauses, &mut out);
         self.toggle_debug_tools(input);
 
-        let mut out = UiOutput::default();
         let mut requests = Vec::new();
         let top = self.top_screen(base);
         let opened = self.top != Some(top);
@@ -201,10 +201,14 @@ impl Ui {
         out.menu_open |=
             self.settings.is_some() || self.escape_menu.is_some() || self.chat.is_open();
         self.top = Some(top);
-        for request in requests {
-            self.carry_out(&ctx, request, base, top, input, against_ai, &mut out);
+        if !requests.is_empty() {
+            // A request takes effect in the next frame: ask for it now.
+            ctx.request_repaint();
         }
-        focus::paint_ring(&ctx);
+        for request in requests {
+            self.carry_out(&ctx, request, base, top, input, pauses, &mut out);
+        }
+        focus::end_frame(&ctx);
         out.text_field_focused = ctx.text_edit_focused();
         out
     }
@@ -225,10 +229,15 @@ impl Ui {
 
     /// Section 10.10: the Escape menu, and any confirmation in it, closes
     /// when the match leaves Ban, Build, Battle and Result; Settings stays.
-    fn close_what_no_longer_applies(&mut self, base: Screen) {
+    /// Where the menu paused the match, closing it resumes (the
+    /// `SetPaused` command: "closing it resumes them").
+    fn close_what_no_longer_applies(&mut self, base: Screen, pauses: bool, out: &mut UiOutput) {
         if self.escape_menu.is_some() && !Screen::ESCAPE_MENU_OVER.contains(&base) {
             self.escape_menu = None;
             self.states.escape_menu = screens::escape_menu::State::default();
+            if pauses {
+                out.commands.push(Command::SetPaused(false));
+            }
         }
     }
 
@@ -270,7 +279,7 @@ impl Ui {
         base: Screen,
         top: Screen,
         input: &UiInput<'_>,
-        against_ai: bool,
+        pauses: bool,
         out: &mut UiOutput,
     ) {
         let opener = Opened {
@@ -289,7 +298,7 @@ impl Ui {
                     && Screen::ESCAPE_MENU_OVER.contains(&base) =>
             {
                 self.escape_menu = Some(opener);
-                if against_ai {
+                if pauses {
                     out.commands.push(Command::SetPaused(true));
                 }
             }
@@ -303,7 +312,7 @@ impl Ui {
                     Some(settings)
                 } else if let Some(menu) = self.escape_menu.take() {
                     self.states.escape_menu = screens::escape_menu::State::default();
-                    if against_ai {
+                    if pauses {
                         out.commands.push(Command::SetPaused(false));
                     }
                     Some(menu)
@@ -322,10 +331,14 @@ impl Ui {
     }
 }
 
-/// Whether the session is in a match against the AI, where the Escape menu
-/// pauses (section 4.1).
-fn is_against_ai(input: &UiInput<'_>) -> bool {
-    matches!(&input.view.place, Place::Match(in_match) if in_match.mode == PlayMode::AgainstAi)
+/// Whether the Escape menu pauses the match while it is open: against the AI
+/// (section 4.1) and in a replay (section 13.3, "as against the AI"). In an
+/// online match time keeps running.
+fn escape_menu_pauses(input: &UiInput<'_>) -> bool {
+    matches!(
+        &input.view.place,
+        Place::Match(in_match) if matches!(in_match.mode, PlayMode::AgainstAi | PlayMode::Replay)
+    )
 }
 
 /// Runs `draw` with the frame's keys, text and wheel taken away, and puts
