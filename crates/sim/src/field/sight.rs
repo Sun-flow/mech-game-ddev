@@ -247,6 +247,33 @@ mod tests {
     }
 
     #[test]
+    fn a_segment_raw_1_beyond_the_right_or_bottom_edge_does_not_touch() {
+        let r = rect(10, 20, 30, 40);
+        let just_right = Fx::from_int(30) + RAW_ONE;
+        let a = Vec2 {
+            x: just_right,
+            y: Fx::from_int(30),
+        };
+        let b = Vec2 {
+            x: Fx::from_int(50),
+            y: Fx::from_int(30),
+        };
+        assert!(!touches(a, b, &r));
+        assert!(touches(point(30, 30), b, &r));
+        let just_below = Fx::from_int(40) + RAW_ONE;
+        let c = Vec2 {
+            x: Fx::ZERO,
+            y: just_below,
+        };
+        let d = Vec2 {
+            x: Fx::from_int(50),
+            y: just_below,
+        };
+        assert!(!touches(c, d, &r));
+        assert!(touches(point(0, 40), point(50, 40), &r));
+    }
+
+    #[test]
     fn a_segment_passing_a_corner_with_all_corners_on_one_side_does_not_touch() {
         let r = rect(10, 20, 30, 40);
         // The line x + y = 28 passes the top-left corner (10, 20), whose sum
