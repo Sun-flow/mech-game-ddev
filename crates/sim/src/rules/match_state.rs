@@ -1,12 +1,10 @@
 //! The match state (SPECS.md rule R8.17).
 
-#![expect(
-    unused_variables,
-    reason = "the bodies are placeholders until package 15 fills them"
-)]
-
-use crate::data::{LayoutId, Tech, UnitKind, WallLayoutId};
+use crate::data::{self, LayoutId, SeatRow, Tech, UnitKind, WallLayoutId, rule_constants};
 use crate::num::{PackId, Slot, TeamId, UnitId, Vec2};
+
+/// R6.19: the counter of the first unit a player buys in a match.
+const FIRST_UNIT_COUNTER: u32 = 1;
 
 /// R8.17: what the rules of sections 8.9 and 8.11 read and change. `session`
 /// keeps it. All of it follows from the match's inputs (the lobby settings,
@@ -103,17 +101,314 @@ pub struct StatTotals {
 /// with the starting life points, no gold, no packs, no techs and unit
 /// counter 1; nothing banned; round 0.
 pub fn new_match(layout: LayoutId, wall_layout: WallLayoutId) -> MatchState {
-    todo!()
+    MatchState {
+        layout,
+        wall_layout,
+        banned: Vec::new(),
+        round: 0,
+        players: data::layout(layout)
+            .seats
+            .iter()
+            .map(starting_player)
+            .collect(),
+        pack_totals: Vec::new(),
+    }
+}
+
+/// R8.20: the player of `seat` as a match starts them.
+fn starting_player(seat: &SeatRow) -> PlayerState {
+    PlayerState {
+        slot: seat.slot,
+        team: seat.team,
+        lp: rule_constants().starting_life_points,
+        gold: 0,
+        out: false,
+        packs: Vec::new(),
+        techs: Vec::new(),
+        next_unit_counter: FIRST_UNIT_COUNTER,
+    }
 }
 
 impl MatchState {
     /// The player in `slot`.
     pub fn player(&self, slot: Slot) -> Option<&PlayerState> {
-        todo!()
+        self.players.iter().find(|player| player.slot == slot)
     }
 
     /// The player in `slot`, for changing.
     pub fn player_mut(&mut self, slot: Slot) -> Option<&mut PlayerState> {
-        todo!()
+        self.players.iter_mut().find(|player| player.slot == slot)
+    }
+
+    /// The totals of `pack`, for changing. A pack without totals gets them
+    /// first, at zero, at its place in the ascending order of pack IDs.
+    pub(super) fn pack_totals_mut(&mut self, pack: PackId) -> Option<&mut PackTotals> {
+        let found = self
+            .pack_totals
+            .binary_search_by_key(&pack, |totals| totals.pack);
+        let index = found.unwrap_or_else(|place| {
+            self.pack_totals.insert(place, PackTotals::at_zero(pack));
+            place
+        });
+        self.pack_totals.get_mut(index)
+    }
+}
+
+impl PackTotals {
+    /// The totals of a pack that has not fought yet.
+    fn at_zero(pack: PackId) -> PackTotals {
+        PackTotals {
+            pack,
+            last_round: StatTotals::default(),
+            whole_match: StatTotals::default(),
+        }
+    }
+}
+
+/// Builders shared by the tests of this folder.
+#[cfg(test)]
+pub(super) mod test_support {
+    use super::{PlacedPack, PlayerState};
+    use crate::data::{Tech, UnitKind};
+    use crate::num::{Fx, PackId, Rng, Slot, TeamId, UnitId, Vec2};
+    use crate::rules::{PlannedPack, PlannedTech, RoundPlan};
+    use crate::state::{BattlePlayer, BattleState, EffectiveStats, TechMask, Unit};
+
+    /// The smallest step an `Fx` can make: raw 1.
+    pub const RAW_ONE: Fx = Fx::from_raw(1);
+
+    pub fn point(x: i32, y: i32) -> Vec2 {
+        Vec2 {
+            x: Fx::from_int(x),
+            y: Fx::from_int(y),
+        }
+    }
+
+    /// A player as a match starts them (R8.20).
+    pub fn fresh_player(slot: u8, team: u8) -> PlayerState {
+        PlayerState {
+            slot: Slot(slot),
+            team: TeamId(team),
+            lp: 3_000,
+            gold: 0,
+            out: false,
+            packs: Vec::new(),
+            techs: Vec::new(),
+            next_unit_counter: 1,
+        }
+    }
+
+    /// A pack of a plan, not rotated, whose first unit has `counter` in the
+    /// ID range of `slot`.
+    pub fn planned_pack(kind: UnitKind, slot: u8, counter: u32, centre: Vec2) -> PlannedPack {
+        PlannedPack {
+            kind: kind as u8,
+            centre,
+            rotated: false,
+            first_unit_id: UnitId::from_parts(Slot(slot), counter),
+        }
+    }
+
+    pub fn planned_tech(kind: UnitKind, tech: Tech) -> PlannedTech {
+        PlannedTech {
+            kind: kind as u8,
+            tech: tech as u8,
+        }
+    }
+
+    pub fn plan(packs: &[PlannedPack], techs: &[PlannedTech]) -> RoundPlan {
+        RoundPlan {
+            packs: packs.to_vec(),
+            techs: techs.to_vec(),
+        }
+    }
+
+    /// A pack as the match state keeps it, not rotated.
+    pub fn placed_pack(
+        kind: UnitKind,
+        slot: u8,
+        counter: u32,
+        centre: Vec2,
+        round: u32,
+    ) -> PlacedPack {
+        PlacedPack {
+            kind,
+            centre,
+            rotated: false,
+            first_unit_id: UnitId::from_parts(Slot(slot), counter),
+            round,
+        }
+    }
+
+    /// A unit of the player in slot `owner`, whose ID has `counter`. The
+    /// match rules read only its ID, owner, team, kind, pack, `alive` and
+    /// statistics.
+    pub fn unit(owner: u8, team: u8, counter: u32, kind: UnitKind, alive: bool) -> Unit {
+        Unit {
+            id: UnitId::from_parts(Slot(owner), counter),
+            owner: Slot(owner),
+            team: TeamId(team),
+            kind,
+            pack_id: PackId(0),
+            alive,
+            pos: Vec2::ZERO,
+            start_pos: Vec2::ZERO,
+            hp: if alive { Fx::ONE } else { Fx::ZERO },
+            barrier_hp: Fx::ZERO,
+            target: UnitId::NONE,
+            cooldown: Fx::ZERO,
+            slow_ticks: 0,
+            still_ticks: 0,
+            anchor: Vec2::ZERO,
+            expendable_stacks: 0,
+            expendable_ticks: 0,
+            charge_used: false,
+            damage_dealt: 0,
+            damage_soaked: 0,
+            kills: 0,
+        }
+    }
+
+    /// `count` units of one kind for the player in slot `owner` (team =
+    /// slot), with the counters `first_counter`, `first_counter + 1`, ...
+    pub fn units(
+        owner: u8,
+        kind: UnitKind,
+        first_counter: u32,
+        count: u32,
+        alive: bool,
+    ) -> Vec<Unit> {
+        (first_counter..first_counter + count)
+            .map(|counter| unit(owner, owner, counter, kind, alive))
+            .collect()
+    }
+
+    fn battle_player(slot: u8, team: u8) -> BattlePlayer {
+        let no_stats = EffectiveStats {
+            max_hp: Fx::ZERO,
+            damage: Fx::ZERO,
+            attack_range: Fx::ZERO,
+            min_range: Fx::ZERO,
+            attacks_per_second: Fx::ZERO,
+            projectile_speed_per_tick: Fx::ZERO,
+            move_speed_per_tick: Fx::ZERO,
+            radius: Fx::ZERO,
+            armour: Fx::ZERO,
+            splash_radius: Fx::ZERO,
+            barrier_radius: Fx::ZERO,
+            barrier_hp: Fx::ZERO,
+        };
+        BattlePlayer {
+            slot: Slot(slot),
+            team: TeamId(team),
+            stats: [no_stats; UnitKind::COUNT],
+            techs: [TechMask(0); UnitKind::COUNT],
+        }
+    }
+
+    /// A battle that is over, at `tick`, with one player per entry of `teams`
+    /// (slot = position in the list). It is built field by field, because
+    /// the survivors of a worked example are given, not simulated.
+    pub fn battle(tick: u32, teams: &[u8], mut units: Vec<Unit>) -> BattleState {
+        units.sort_by_key(|unit| unit.id);
+        let players = teams
+            .iter()
+            .zip(0u8..)
+            .map(|(&team, slot)| battle_player(slot, team))
+            .collect();
+        BattleState {
+            tick,
+            rng: Rng { s: [1, 2, 3, 4] },
+            next_projectile_id: 1,
+            spawn_count: [0; Slot::COUNT],
+            arena_width: Fx::from_int(1_680),
+            arena_height: Fx::from_int(960),
+            walls: Vec::new(),
+            players,
+            units,
+            projectiles: Vec::new(),
+            fields: Vec::new(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::test_support::fresh_player;
+    use super::{MatchState, new_match};
+    use crate::data::{LayoutId, WallLayoutId};
+    use crate::num::{Slot, TeamId};
+
+    #[test]
+    fn r8_20_a_duel_starts_with_two_players_at_3000_lp_and_no_gold() {
+        let state = new_match(LayoutId::Duel, WallLayoutId(3));
+        assert_eq!(
+            state,
+            MatchState {
+                layout: LayoutId::Duel,
+                wall_layout: WallLayoutId(3),
+                banned: Vec::new(),
+                round: 0,
+                players: vec![fresh_player(0, 0), fresh_player(1, 1)],
+                pack_totals: Vec::new(),
+            }
+        );
+    }
+
+    #[test]
+    fn r8_17_a_match_without_walls_keeps_wall_layout_none() {
+        let state = new_match(LayoutId::Duel, WallLayoutId::NONE);
+        assert_eq!(state.wall_layout, WallLayoutId::NONE);
+        assert_eq!(state.layout, LayoutId::Duel);
+    }
+
+    #[test]
+    fn r6_17_and_r6_18_test_8_seats_eight_players_whose_team_is_their_slot() {
+        let state = new_match(LayoutId::Test8, WallLayoutId::NONE);
+        let expected: Vec<_> = (0u8..8).map(|slot| fresh_player(slot, slot)).collect();
+        assert_eq!(state.players, expected);
+        assert_eq!(state.layout, LayoutId::Test8);
+        assert_eq!(state.round, 0);
+    }
+
+    #[test]
+    fn r6_17_a_player_is_found_by_slot() {
+        let state = new_match(LayoutId::Test8, WallLayoutId::NONE);
+        for slot in 0u8..8 {
+            let player = state.player(Slot(slot)).expect("every seat has a player");
+            assert_eq!(player.slot, Slot(slot));
+            assert_eq!(player.team, TeamId(slot));
+        }
+    }
+
+    #[test]
+    fn r6_17_a_slot_without_a_seat_has_no_player() {
+        let mut state = new_match(LayoutId::Duel, WallLayoutId::NONE);
+        assert!(state.player(Slot(2)).is_none());
+        assert!(state.player(Slot(255)).is_none());
+        assert!(state.player_mut(Slot(2)).is_none());
+        assert!(state.player_mut(Slot(255)).is_none());
+    }
+
+    #[test]
+    fn r6_17_the_lookup_reads_the_slot_not_the_place_in_the_list() {
+        // TC9: state is looked up by ID, never by position in a list.
+        let mut state = new_match(LayoutId::Test8, WallLayoutId::NONE);
+        state.players.remove(0);
+        state.players.remove(2);
+        assert!(state.player(Slot(0)).is_none());
+        assert!(state.player(Slot(3)).is_none());
+        assert_eq!(state.player(Slot(1)).map(|p| p.slot), Some(Slot(1)));
+        assert_eq!(state.player(Slot(7)).map(|p| p.slot), Some(Slot(7)));
+        assert_eq!(state.player_mut(Slot(4)).map(|p| p.slot), Some(Slot(4)));
+    }
+
+    #[test]
+    fn player_mut_changes_the_player_in_that_slot_only() {
+        let mut state = new_match(LayoutId::Duel, WallLayoutId::NONE);
+        state.player_mut(Slot(1)).expect("slot 1 has a player").gold = 250;
+        assert_eq!(state.players[0], fresh_player(0, 0));
+        assert_eq!(state.players[1].gold, 250);
+        assert_eq!(state.player(Slot(1)).map(|p| p.gold), Some(250));
     }
 }

@@ -4,11 +4,6 @@
 //! of them must be added to the canonical bytes too; a test of package 14
 //! fails otherwise (HR9).
 
-#![expect(
-    unused_variables,
-    reason = "the bodies are placeholders until package 14 fills them"
-)]
-
 use crate::data::{ProjectileKind, Tech, UnitKind, Wall};
 use crate::num::{Fx, PackId, ProjectileId, Rng, Slot, TeamId, UnitId, Vec2};
 
@@ -93,10 +88,15 @@ pub struct EffectiveStats {
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
 pub struct TechMask(pub u32);
 
+/// The bit of `tech` in a tech mask: bit (tech number - 1) (section 6.5).
+pub(super) fn tech_bit(tech: Tech) -> u32 {
+    1 << (tech as u32 - 1)
+}
+
 impl TechMask {
     /// Whether the mask holds `tech`.
     pub fn has(self, tech: Tech) -> bool {
-        todo!()
+        self.0 & tech_bit(tech) != 0
     }
 }
 
@@ -216,31 +216,211 @@ impl BattleState {
     /// The position in `units` of the unit with `id`, found by binary search
     /// (R6.3), or `None` when no such unit exists.
     pub fn unit_index(&self, id: UnitId) -> Option<usize> {
-        todo!()
+        self.units.binary_search_by_key(&id, |unit| unit.id).ok()
     }
 
     /// The unit with `id`, dead or alive.
     pub fn unit(&self, id: UnitId) -> Option<&Unit> {
-        todo!()
+        self.unit_index(id).and_then(|index| self.units.get(index))
     }
 
     /// The unit with `id`, dead or alive, for changing.
     pub fn unit_mut(&mut self, id: UnitId) -> Option<&mut Unit> {
-        todo!()
+        self.unit_index(id)
+            .and_then(|index| self.units.get_mut(index))
     }
 
     /// The player in `slot`.
     pub fn player(&self, slot: Slot) -> Option<&BattlePlayer> {
-        todo!()
+        // With one player per seat the player of slot n is item n; any other
+        // list is searched.
+        self.players
+            .get(usize::from(slot.0))
+            .filter(|player| player.slot == slot)
+            .or_else(|| self.players.iter().find(|player| player.slot == slot))
     }
 
     /// The effective stats of `unit`: those of its owner for its kind.
     pub fn stats_of(&self, unit: &Unit) -> &EffectiveStats {
-        todo!()
+        // Every unit's owner is a player of its battle: R8.14 creates units
+        // only from the players' packs, and a spawned unit has the owner of
+        // the unit that spawned it (R8.10).
+        let owner = self
+            .player(unit.owner)
+            .expect("the owner of a unit is a player of the battle");
+        &owner.stats[unit.kind as usize]
     }
 
     /// Whether the player in `slot` owns `tech` for `kind`.
     pub fn has_tech(&self, slot: Slot, kind: UnitKind, tech: Tech) -> bool {
-        todo!()
+        self.player(slot)
+            .is_some_and(|player| player.techs[kind as usize].has(tech))
+    }
+}
+
+/// Builders the tests of this folder share.
+#[cfg(test)]
+pub(super) mod testing {
+    use super::{BattlePlayer, BattleState, Unit};
+    use crate::data::{UnitKind, Wall};
+    use crate::num::{Fx, PackId, Rng, Slot, TeamId, UnitId, Vec2};
+    use crate::state::{effective_stats, tech_mask};
+
+    /// The point (`x`, `y`) in whole arena units.
+    pub fn point(x: i32, y: i32) -> Vec2 {
+        Vec2 {
+            x: Fx::from_int(x),
+            y: Fx::from_int(y),
+        }
+    }
+
+    /// A living unit with the given ID, owned by the slot in the ID's top
+    /// bits, at full HP of its kind without techs.
+    pub fn unit(id: u32, team: u8, kind: UnitKind, pos: Vec2) -> Unit {
+        let id = UnitId(id);
+        Unit {
+            id,
+            owner: id.owner(),
+            team: TeamId(team),
+            kind,
+            pack_id: PackId(id.0),
+            alive: true,
+            pos,
+            start_pos: pos,
+            hp: effective_stats(kind, &[]).max_hp,
+            barrier_hp: Fx::ZERO,
+            target: UnitId::NONE,
+            cooldown: Fx::ZERO,
+            slow_ticks: 0,
+            still_ticks: 0,
+            anchor: pos,
+            expendable_stacks: 0,
+            expendable_ticks: 0,
+            charge_used: false,
+            damage_dealt: 0,
+            damage_soaked: 0,
+            kills: 0,
+        }
+    }
+
+    /// A player with no techs.
+    pub fn player(slot: u8, team: u8) -> BattlePlayer {
+        BattlePlayer {
+            slot: Slot(slot),
+            team: TeamId(team),
+            stats: UnitKind::ALL.map(|kind| effective_stats(kind, &[])),
+            techs: UnitKind::ALL.map(|_| tech_mask(&[])),
+        }
+    }
+
+    /// A battle in an arena of the duel's size with one player per entry of
+    /// `teams` (slot 0 first), no projectiles and no fields.
+    pub fn battle(teams: &[u8], walls: Vec<Wall>, units: Vec<Unit>) -> BattleState {
+        assert!(units.is_sorted_by_key(|unit| unit.id));
+        BattleState {
+            tick: 0,
+            rng: Rng::from_seed(1),
+            next_projectile_id: 1,
+            spawn_count: [0; Slot::COUNT],
+            arena_width: Fx::from_int(1_680),
+            arena_height: Fx::from_int(960),
+            walls,
+            players: teams
+                .iter()
+                .zip(0u8..)
+                .map(|(&team, slot)| player(slot, team))
+                .collect(),
+            units,
+            projectiles: Vec::new(),
+            fields: Vec::new(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::testing::{battle, point, unit};
+    use super::*;
+    use crate::state::{effective_stats, tech_mask};
+
+    const SLOT_1: u32 = 0x0100_0000;
+
+    #[test]
+    fn section_6_5_a_tech_mask_has_bit_number_minus_one_for_each_tech() {
+        assert!(TechMask(1).has(Tech::RangeBoost));
+        assert!(!TechMask(1).has(Tech::ArmourBoost));
+        assert!(TechMask(1 << 30).has(Tech::FlakBurst));
+        assert!(TechMask(1 << 19).has(Tech::ArmourPierce));
+        for tech in Tech::ALL {
+            assert!(!TechMask(0).has(tech));
+            assert!(TechMask(0x7FFF_FFFF).has(tech));
+        }
+    }
+
+    #[test]
+    fn r6_3_a_unit_is_found_by_its_id_dead_or_alive() {
+        let mut state = battle(
+            &[0, 1],
+            Vec::new(),
+            vec![
+                unit(3, 0, UnitKind::Striker, point(100, 100)),
+                unit(7, 0, UnitKind::Chaff, point(120, 100)),
+                unit(SLOT_1 | 2, 1, UnitKind::Ranger, point(900, 100)),
+            ],
+        );
+        state.units[1].alive = false;
+
+        assert_eq!(state.unit_index(UnitId(3)), Some(0));
+        assert_eq!(state.unit_index(UnitId(7)), Some(1));
+        assert_eq!(state.unit_index(UnitId(SLOT_1 | 2)), Some(2));
+        assert_eq!(state.unit_index(UnitId(4)), None);
+        assert_eq!(state.unit_index(UnitId::NONE), None);
+        assert_eq!(state.unit(UnitId(7)).map(|u| u.kind), Some(UnitKind::Chaff));
+        assert!(state.unit(UnitId(8)).is_none());
+
+        state.unit_mut(UnitId(SLOT_1 | 2)).unwrap().kills = 5;
+        assert_eq!(state.units[2].kills, 5);
+        assert!(state.unit_mut(UnitId(1)).is_none());
+    }
+
+    #[test]
+    fn a_player_is_found_by_slot() {
+        let mut state = battle(&[0, 1], Vec::new(), Vec::new());
+        assert_eq!(state.player(Slot(1)).map(|p| p.team), Some(TeamId(1)));
+        assert!(state.player(Slot(2)).is_none());
+
+        // Slots need not start at 0 or be consecutive.
+        state.players[0].slot = Slot(2);
+        state.players[1].slot = Slot(5);
+        assert_eq!(state.player(Slot(5)).map(|p| p.team), Some(TeamId(1)));
+        assert_eq!(state.player(Slot(2)).map(|p| p.team), Some(TeamId(0)));
+        assert!(state.player(Slot(0)).is_none());
+        assert!(state.player(Slot(1)).is_none());
+    }
+
+    #[test]
+    fn a_units_stats_and_techs_are_those_of_its_owner_for_its_kind() {
+        let striker = UnitKind::Striker as usize;
+        let mut state = battle(
+            &[0, 1],
+            Vec::new(),
+            vec![
+                unit(1, 0, UnitKind::Striker, point(100, 100)),
+                unit(SLOT_1 | 1, 1, UnitKind::Striker, point(900, 100)),
+            ],
+        );
+        let bought = [Tech::HardenedFrame, Tech::ArmourPierce];
+        state.players[1].stats[striker] = effective_stats(UnitKind::Striker, &bought);
+        state.players[1].techs[striker] = tech_mask(&bought);
+
+        assert_eq!(state.stats_of(&state.units[0]).max_hp, Fx::from_int(600));
+        assert_eq!(state.stats_of(&state.units[1]).max_hp, Fx::from_int(720));
+
+        assert!(state.has_tech(Slot(1), UnitKind::Striker, Tech::ArmourPierce));
+        assert!(state.has_tech(Slot(1), UnitKind::Striker, Tech::HardenedFrame));
+        assert!(!state.has_tech(Slot(1), UnitKind::Striker, Tech::RangeBoost));
+        assert!(!state.has_tech(Slot(1), UnitKind::Ranger, Tech::HardenedFrame));
+        assert!(!state.has_tech(Slot(0), UnitKind::Striker, Tech::ArmourPierce));
+        assert!(!state.has_tech(Slot(4), UnitKind::Striker, Tech::ArmourPierce));
     }
 }
