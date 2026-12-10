@@ -1,10 +1,5 @@
 //! The four categories of kinds (SPECS.md section 8.12).
 
-#![expect(
-    unused_variables,
-    reason = "the bodies are placeholders until package 4 fills them"
-)]
-
 use super::UnitKind;
 
 /// The category of a kind, which the counter-picking builder of R8.33 and the
@@ -23,5 +18,55 @@ pub enum Category {
 
 /// The category of `kind` (R8.33).
 pub fn category(kind: UnitKind) -> Category {
-    todo!()
+    match kind {
+        UnitKind::Sentinel | UnitKind::Bruiser | UnitKind::Dragoon => Category::Frontline,
+        UnitKind::Striker | UnitKind::Ranger | UnitKind::Artillery | UnitKind::Sniper => {
+            Category::Ranged
+        }
+        UnitKind::Shield | UnitKind::Interceptor => Category::Support,
+        UnitKind::Chaff | UnitKind::Skirmisher | UnitKind::Scout | UnitKind::Berserker => {
+            Category::Swarm
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_kind_has_the_category_of_r8_33() {
+        let expected = [
+            (UnitKind::Striker, Category::Ranged),
+            (UnitKind::Sentinel, Category::Frontline),
+            (UnitKind::Ranger, Category::Ranged),
+            (UnitKind::Scout, Category::Swarm),
+            (UnitKind::Bruiser, Category::Frontline),
+            (UnitKind::Artillery, Category::Ranged),
+            (UnitKind::Chaff, Category::Swarm),
+            (UnitKind::Sniper, Category::Ranged),
+            (UnitKind::Skirmisher, Category::Swarm),
+            (UnitKind::Dragoon, Category::Frontline),
+            (UnitKind::Berserker, Category::Swarm),
+            (UnitKind::Shield, Category::Support),
+            (UnitKind::Interceptor, Category::Support),
+        ];
+        for (kind, category_expected) in expected {
+            assert_eq!(category(kind), category_expected, "{kind:?}");
+        }
+    }
+
+    #[test]
+    fn category_sizes_are_three_four_two_four() {
+        let count = |wanted: Category| {
+            UnitKind::ALL
+                .iter()
+                .filter(|kind| category(**kind) == wanted)
+                .count()
+        };
+        assert_eq!(count(Category::Frontline), 3);
+        assert_eq!(count(Category::Ranged), 4);
+        assert_eq!(count(Category::Support), 2);
+        assert_eq!(count(Category::Swarm), 4);
+    }
 }

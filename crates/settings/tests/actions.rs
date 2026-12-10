@@ -1,0 +1,241 @@
+//! The action table of SPECS.md section 12.10.
+
+use settings::actions::{action_table, is_active, share_a_state};
+use settings::{Action, ActiveWhen, InputContext, InputState, KeyChord};
+
+use ActiveWhen::{Battle, Build, Chat, Debug, DebugOffline, Everywhere, Field, GameOver};
+
+/// The table of section 12.10, row by row, in the table's order.
+const TABLE: [(&str, &str, ActiveWhen); 26] = [
+    ("camera.pan_up", "KeyW", Field),
+    ("camera.pan_down", "KeyS", Field),
+    ("camera.pan_left", "KeyA", Field),
+    ("camera.pan_right", "KeyD", Field),
+    ("camera.rotate_left", "KeyQ", Field),
+    ("camera.rotate_right", "KeyE", Field),
+    ("camera.zoom_in", "Equal", Field),
+    ("camera.zoom_out", "Minus", Field),
+    ("camera.recentre", "Home", Field),
+    ("camera.reset_rotation", "End", Field),
+    ("build.rotate", "KeyR", Build),
+    ("build.sell", "Delete", Build),
+    ("build.undo", "Ctrl+KeyZ", Build),
+    ("build.toggle_grid", "KeyG", Build),
+    ("build.next_pack", "Period", Build),
+    ("build.previous_pack", "Comma", Build),
+    ("build.lock_in", "Ctrl+Enter", Build),
+    ("battle.speed_up", "BracketRight", Battle),
+    ("battle.speed_down", "BracketLeft", Battle),
+    ("battle.inspect_next", "Period", Battle),
+    ("battle.inspect_previous", "Comma", Battle),
+    ("chat.open", "KeyT", Chat),
+    ("gameover.rematch", "KeyR", GameOver),
+    ("display.toggle_fullscreen", "F11", Everywhere),
+    ("debug.overlay", "F3", Debug),
+    ("debug.panel", "F4", DebugOffline),
+];
+
+const ALL_STATES: [InputState; 8] = [
+    InputState::Menu,
+    InputState::Lobby,
+    InputState::Ban,
+    InputState::Build,
+    InputState::BuildWait,
+    InputState::Battle,
+    InputState::Result,
+    InputState::GameOver,
+];
+
+fn context(state: InputState, online: bool, debug_tools: bool) -> InputContext {
+    InputContext {
+        state,
+        online,
+        debug_tools,
+    }
+}
+
+fn chord(text: &str) -> KeyChord {
+    KeyChord::parse(text).expect("a valid chord in a test")
+}
+
+#[test]
+fn the_table_has_one_row_per_action_in_order() {
+    let rows = action_table();
+    assert_eq!(rows.len(), 26);
+    for (row, action) in rows.iter().zip(Action::ALL) {
+        assert_eq!(row.action, action);
+    }
+}
+
+#[test]
+fn every_row_matches_the_table_of_the_spec() {
+    for (index, (name, key, when)) in TABLE.iter().enumerate() {
+        let row = &action_table()[index];
+        assert_eq!(row.name, *name);
+        assert_eq!(row.active_when, *when, "{name}");
+        assert_eq!(row.default_keys[0], Some(chord(key)), "{name}");
+        assert_eq!(row.default_keys[1], None, "{name}");
+        assert_eq!(Action::ALL[index].row(), row);
+        assert_eq!(Action::ALL[index].name(), *name);
+    }
+}
+
+#[test]
+fn names_round_trip_and_unknown_names_are_refused() {
+    for action in Action::ALL {
+        assert_eq!(Action::from_name(action.name()), Some(action));
+    }
+    for bad in [
+        "",
+        "camera.pan",
+        "Camera.pan_up",
+        "camera.pan_up ",
+        "build",
+        "CameraPanUp",
+        "camera.pan_up\0",
+    ] {
+        assert_eq!(Action::from_name(bad), None, "{bad:?}");
+    }
+}
+
+#[test]
+fn field_actions_are_active_in_build_wait_battle_and_result() {
+    for state in ALL_STATES {
+        let expected = matches!(
+            state,
+            InputState::Build | InputState::BuildWait | InputState::Battle | InputState::Result
+        );
+        for online in [false, true] {
+            assert_eq!(
+                is_active(Action::CameraPanUp, context(state, online, false)),
+                expected,
+                "{state:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn build_actions_are_active_in_build_only() {
+    for state in ALL_STATES {
+        let expected = state == InputState::Build;
+        assert_eq!(
+            is_active(Action::BuildRotate, context(state, false, false)),
+            expected,
+            "{state:?}"
+        );
+        assert_eq!(
+            is_active(Action::BuildLockIn, context(state, true, false)),
+            expected,
+            "{state:?}"
+        );
+    }
+}
+
+#[test]
+fn battle_and_game_over_actions_are_active_in_their_state_only() {
+    for state in ALL_STATES {
+        assert_eq!(
+            is_active(Action::BattleSpeedUp, context(state, false, false)),
+            state == InputState::Battle
+        );
+        assert_eq!(
+            is_active(Action::GameoverRematch, context(state, true, false)),
+            state == InputState::GameOver
+        );
+    }
+}
+
+#[test]
+fn chat_is_active_in_the_lobby_and_online_matches_only() {
+    for state in ALL_STATES {
+        assert!(
+            !is_active(Action::ChatOpen, context(state, false, false)),
+            "offline {state:?}"
+        );
+        let online_expected = state != InputState::Menu;
+        assert_eq!(
+            is_active(Action::ChatOpen, context(state, true, false)),
+            online_expected,
+            "online {state:?}"
+        );
+    }
+    assert!(is_active(
+        Action::ChatOpen,
+        context(InputState::Lobby, true, false)
+    ));
+}
+
+#[test]
+fn fullscreen_is_active_everywhere() {
+    for state in ALL_STATES {
+        for online in [false, true] {
+            for debug in [false, true] {
+                assert!(is_active(
+                    Action::DisplayToggleFullscreen,
+                    context(state, online, debug)
+                ));
+            }
+        }
+    }
+}
+
+#[test]
+fn the_debug_overlay_needs_debug_tools() {
+    for state in ALL_STATES {
+        for online in [false, true] {
+            assert!(is_active(
+                Action::DebugOverlay,
+                context(state, online, true)
+            ));
+            assert!(!is_active(
+                Action::DebugOverlay,
+                context(state, online, false)
+            ));
+        }
+    }
+}
+
+#[test]
+fn the_debug_panel_needs_debug_tools_and_no_online_match() {
+    for state in ALL_STATES {
+        assert!(!is_active(Action::DebugPanel, context(state, false, false)));
+        assert!(!is_active(Action::DebugPanel, context(state, true, false)));
+        assert!(is_active(Action::DebugPanel, context(state, false, true)));
+        let online_match = !matches!(state, InputState::Menu | InputState::Lobby);
+        assert_eq!(
+            is_active(Action::DebugPanel, context(state, true, true)),
+            !online_match,
+            "{state:?}"
+        );
+    }
+}
+
+#[test]
+fn the_wait_for_plans_keeps_the_camera_and_drops_the_build_actions() {
+    let wait = context(InputState::BuildWait, false, false);
+    assert!(is_active(Action::CameraRecentre, wait));
+    assert!(!is_active(Action::BuildUndo, wait));
+}
+
+#[test]
+fn actions_share_a_state_when_some_context_makes_both_active() {
+    assert!(!share_a_state(Action::BuildRotate, Action::GameoverRematch));
+    assert!(!share_a_state(
+        Action::BuildNextPack,
+        Action::BattleInspectNext
+    ));
+    assert!(!share_a_state(Action::BattleSpeedUp, Action::BuildSell));
+    assert!(share_a_state(Action::CameraPanUp, Action::BuildRotate));
+    assert!(share_a_state(Action::CameraPanUp, Action::BattleSpeedUp));
+    assert!(share_a_state(Action::BuildRotate, Action::BuildSell));
+    assert!(share_a_state(Action::BuildRotate, Action::BuildRotate));
+    assert!(!share_a_state(Action::CameraPanUp, Action::GameoverRematch));
+    for other in Action::ALL {
+        assert!(share_a_state(Action::ChatOpen, other), "{other:?}");
+        assert!(share_a_state(other, Action::ChatOpen), "{other:?}");
+        assert!(share_a_state(Action::DebugOverlay, other), "{other:?}");
+        assert!(share_a_state(other, Action::DebugPanel), "{other:?}");
+        assert!(share_a_state(Action::DisplayToggleFullscreen, other));
+    }
+}
