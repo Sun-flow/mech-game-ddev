@@ -1,0 +1,5 @@
+# SPECS.md section 2.1: the toolchain is pinned and moves only by a deliberate
+# pull request.
+[toolchain]
+channel = "1.100.1"
+components = ["rustfmt", "clippy"]

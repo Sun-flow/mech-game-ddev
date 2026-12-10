@@ -1,14 +1,97 @@
-[package]
-name = "mech-game-ddev"
-version = "0.1.0"
-edition = "2021"
+# The workspace of SPECS.md section 5.1. The root is a virtual manifest: it has
+# no package of its own, so every cargo command covers every crate.
+#
+# The old prototype under the root `src/` folder is no longer compiled. It stays
+# in the tree for reference until the release package removes it (section 15.6).
 
-[dependencies]
-macroquad = "0.4"
-matchbox_socket = "0.10"
-serde = { version = "1", features = ["derive"] }
-bincode = "1"
-futures-lite = "2"
-tokio = { version = "1", features = ["rt", "macros"] }
-log = { version = "0.4", features = ["release_max_level_off"] }
-simplelog = "0.12"
+[workspace]
+resolver = "3"
+members = [
+    "crates/sim",
+    "crates/protocol",
+    "crates/net",
+    "crates/ai",
+    "crates/session",
+    "crates/gamelog",
+    "crates/settings",
+    "crates/camera",
+    "crates/render",
+    "crates/ui",
+    "crates/game",
+    "crates/harness",
+    "crates/bench",
+]
+
+[workspace.package]
+# The version of the `game` package is the game's version (sections 7.2 and
+# 13.9); every crate shares it.
+version = "0.2.0"
+edition = "2024"
+rust-version = "1.100.1"
+publish = false
+
+# Every crate declares the dependencies of its row in section 5.1 from the
+# start, also the ones it does not use yet, so that `Cargo.lock` is written
+# once and packages built side by side never have to change it. Cargo's
+# unused-dependency lint would warn about each of them until its crate is
+# filled, so it is off here. Turn it back on once every crate is built.
+[workspace.lints.cargo]
+unused_dependencies = "allow"
+
+# Section 2.2: exact versions, each pinned with `=`. A version changes only
+# together with that table. Cargo features are the crates' defaults (section
+# 5.1); every difference from the defaults has a comment saying why.
+[workspace.dependencies]
+# Our own crates. Which crate may use which is the table of section 5.1.
+sim = { path = "crates/sim" }
+protocol = { path = "crates/protocol" }
+net = { path = "crates/net" }
+ai = { path = "crates/ai" }
+session = { path = "crates/session" }
+gamelog = { path = "crates/gamelog" }
+settings = { path = "crates/settings" }
+camera = { path = "crates/camera" }
+render = { path = "crates/render" }
+ui = { path = "crates/ui" }
+
+# Drawing, window and interface: one set, never upgraded alone.
+wgpu = "=30.0.2"
+winit = "=0.30.13"
+# `default_fonts`: egui has no default features, and section 10.13 uses the
+# interface library's built-in fonts.
+egui = { version = "=0.38.0", features = ["default_fonts"] }
+egui-wgpu = "=0.38.0"
+egui-winit = "=0.38.0"
+egui_kittest = "=0.38.0"
+
+# Network transport, named by `net` only (R5.2).
+iroh = "=1.6.0"
+# tokio has no default features. `rt-multi-thread`: `net` owns the runtime's
+# threads (section 5.3). `sync`: its channels to the main thread. `time`: the
+# transport's timeouts.
+tokio = { version = "=1.54.1", features = ["rt-multi-thread", "sync", "time"] }
+
+# Encoding and hashing.
+# `derive`: section 7.2 encodes each message with a serde derive.
+serde = { version = "=1.0.230", features = ["derive"] }
+# `use-std`: encoding into a growable byte vector.
+postcard = { version = "=1.2.0", features = ["use-std"] }
+blake3 = "=1.8.9"
+serde_json = "=1.0.157"
+toml = "=1.2.3"
+
+# Folders, clipboard, start-up.
+directories = "=6.0.0"
+arboard = "=3.7.0"
+bytemuck = "=1.25.2"
+pollster = "=1.0.3"
+getrandom = "=0.4.4"
+
+# Diagnostics.
+tracing = "=0.1.44"
+tracing-subscriber = "=0.3.23"
+tracing-appender = "=0.2.5"
+tracing-log = "=0.2.0"
+
+# Development only.
+proptest = "=1.12.0"
