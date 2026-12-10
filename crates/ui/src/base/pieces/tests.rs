@@ -825,3 +825,31 @@ fn section_12_6_swatches_and_icons_from_renders_tables() {
         assert_eq!(rect.size(), egui::Vec2::splat(BODY_POINTS));
     }
 }
+
+/// The radius the last swatch asked its pattern for, as `f32` bits.
+static SWATCH_RADIUS_PX: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// Section 12.6: a swatch asks for its pattern with its half side in
+/// physical pixels, so the one-pixel minimum line holds on a swatch at any
+/// display scale.
+#[test]
+fn section_12_6_a_swatch_gives_the_pattern_its_radius_in_pixels() {
+    fn recording(pattern: Pattern, weight: TeamPatterns, radius_px: f32) -> Vec<Triangle> {
+        SWATCH_RADIUS_PX.store(radius_px.to_bits(), std::sync::atomic::Ordering::SeqCst);
+        render::team::pattern_mesh(pattern, weight, radius_px)
+    }
+    let looks = Looks {
+        pattern: recording,
+        ..test_looks()
+    };
+    for pixels_per_point in [1.0_f32, 1.5, 2.0] {
+        let mut harness = egui_kittest::Harness::builder()
+            .with_pixels_per_point(pixels_per_point)
+            .build_ui(|ui| {
+                team_swatch(ui, &looks, 1, TeamPatterns::Normal);
+            });
+        harness.run();
+        let radius = f32::from_bits(SWATCH_RADIUS_PX.load(std::sync::atomic::Ordering::SeqCst));
+        assert_eq!(radius, SWATCH_POINTS / 2.0 * pixels_per_point);
+    }
+}
