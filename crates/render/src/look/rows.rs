@@ -5,12 +5,10 @@
 //! tests that compare the rows with section 12.9 and the colours with
 //! section 12.12.
 
-mod mesh;
-
 use sim::UnitKind;
 
-use self::mesh::{ROUND, circle, on_circle, push_annulus, push_fan};
 use super::{LookRow, Proportions, Rgb, Shape, Triangle, WorldColours};
+use crate::mesh::{Corner, Outline, ROUND, at_least_px, circle, on_circle};
 
 /// Section 12.9, in the order of the kinds' numbers.
 static LOOK_TABLE: [LookRow; UnitKind::COUNT] = [
@@ -109,57 +107,110 @@ pub fn kind_mesh(kind: UnitKind) -> Vec<Triangle> {
     shape_mesh(look(kind).shape, &PROPORTIONS)
 }
 
+/// Section 12.6: "A rim in the team's colour, r / 10 wide and never less
+/// than one pixel, runs just inside the shape's edge, and the pattern is
+/// not drawn on it, so the outline of a thin shape stays whole." The rim of
+/// `kind` on a unit `radius_px` pixels in radius, in the frame of
+/// [`kind_mesh`] and wound like it.
+///
+/// The rim follows every edge of the shape: the ring's hole has one as well
+/// as its outside, and the three arms one along all their sides. It is
+/// r / 10 wide, or 1 / `radius_px` where that is more, measured straight
+/// across each edge; it reaches into outer corners and is a little wider
+/// round inner ones. Where it leaves no room inside the shape, as on the
+/// thin arms of a small plus sign, the rim is the whole shape. With
+/// [`inside_rim_mesh`] it makes up [`kind_mesh`] exactly, each point once.
+///
+/// A unit is meant to be drawn with [`kind_mesh`] in the team's colour, then
+/// the pattern clipped to [`inside_rim_mesh`] (for example through the
+/// stencil); the rim is then the shape's own colour and needs no drawing.
+/// This mesh is for a painter that draws the rim over the pattern instead,
+/// clipping the pattern to the shape, and for the tests. `radius_px` that is
+/// not a positive, finite number gives the rim of r / 10.
+pub fn rim_mesh(kind: UnitKind, radius_px: f32) -> Vec<Triangle> {
+    rim_and_inside(kind, radius_px).0
+}
+
+/// What the rim of [`rim_mesh`] encloses: the part of `kind`'s shape where
+/// the team's pattern is drawn, on a unit `radius_px` pixels in radius, in
+/// the frame of [`kind_mesh`] and wound like it. Empty where the rim leaves
+/// no room, so no pattern is drawn.
+///
+/// The renderer fills [`kind_mesh`] with the team's colour and paints the
+/// pattern ([`crate::team::pattern_mesh`], given the same `radius_px`)
+/// clipped to this mesh, so the pattern stays off the rim and the rim shows
+/// in the team's colour without a draw of its own. A translucent unit (the
+/// placement ghost) is then even, because no point is painted twice in the
+/// team's colour.
+pub fn inside_rim_mesh(kind: UnitKind, radius_px: f32) -> Vec<Triangle> {
+    rim_and_inside(kind, radius_px).1
+}
+
+/// The rim of `kind` and what it encloses, on a unit `radius_px` pixels in
+/// radius: the rim's measures are the team table's (section 12.6).
+fn rim_and_inside(kind: UnitKind, radius_px: f32) -> (Vec<Triangle>, Vec<Triangle>) {
+    let measures = crate::team::pattern_proportions();
+    let width = at_least_px(measures.rim_width, measures.rim_min_px, radius_px);
+    shape_outline(look(kind).shape, &PROPORTIONS).rim(width)
+}
+
+/// The triangles of `shape`.
+fn shape_mesh(shape: Shape, p: &Proportions) -> Vec<Triangle> {
+    shape_outline(shape, p).mesh()
+}
+
 /// Section 12.9: "each polygon is the regular one with its corners on the
 /// circle of radius r". Where the spec does not say which way a polygon is
 /// turned, it is turned as in the mockups: the triangle, the pentagon, the
 /// hexagon and the star have a corner at the front, the square and the
 /// octagon a side.
-fn shape_mesh(shape: Shape, p: &Proportions) -> Vec<Triangle> {
-    let mut mesh = Vec::new();
+fn shape_outline(shape: Shape, p: &Proportions) -> Outline {
     match shape {
-        Shape::Triangle => push_fan(&mut mesh, &regular(3, 0.0)),
-        Shape::Square => push_fan(&mut mesh, &regular(4, 1.0 / 8.0)),
-        Shape::Pentagon => push_fan(&mut mesh, &regular(5, 0.0)),
-        Shape::Hexagon => push_fan(&mut mesh, &regular(6, 0.0)),
-        Shape::Octagon => push_fan(&mut mesh, &regular(8, 1.0 / 16.0)),
+        Shape::Triangle => Outline::convex(regular(3, 0.0)),
+        Shape::Square => Outline::convex(regular(4, 1.0 / 8.0)),
+        Shape::Pentagon => Outline::convex(regular(5, 0.0)),
+        Shape::Hexagon => Outline::convex(regular(6, 0.0)),
+        Shape::Octagon => Outline::convex(regular(8, 1.0 / 16.0)),
         Shape::NarrowDiamond => {
             let (half_length, half_width) =
                 (p.narrow_diamond_length / 2.0, p.narrow_diamond_width / 2.0);
-            push_fan(
-                &mut mesh,
-                &[
-                    [half_length, 0.0],
-                    [0.0, half_width],
-                    [-half_length, 0.0],
-                    [0.0, -half_width],
-                ],
-            );
+            Outline::convex(vec![
+                [half_length, 0.0],
+                [0.0, half_width],
+                [-half_length, 0.0],
+                [0.0, -half_width],
+            ])
         }
-        Shape::Ring => push_annulus(&mut mesh, p.ring_hole, 1.0),
-        Shape::Dot => push_fan(&mut mesh, &circle([0.0, 0.0], 1.0, ROUND)),
-        Shape::Plus => push_plus(&mut mesh, p.arm_width / 2.0),
+        Shape::Ring => ring(p.ring_hole),
+        Shape::Dot => Outline::convex(circle([0.0, 0.0], 1.0, ROUND)),
+        Shape::Plus => plus(p.arm_width / 2.0),
         Shape::Chevron => {
             // A triangle whose back is notched to its centre.
-            let [front, left, right] = [on(0.0), on(1.0 / 3.0), on(2.0 / 3.0)];
-            mesh.push([front, left, [0.0, 0.0]]);
-            mesh.push([front, [0.0, 0.0], right]);
+            let mut outline = Outline::default();
+            let edge = outline.push_loop(vec![on(0.0), on(1.0 / 3.0), [0.0, 0.0], on(2.0 / 3.0)]);
+            outline.push_fan(edge, &[0, 1, 2]);
+            outline.push_fan(edge, &[0, 2, 3]);
+            outline
         }
         Shape::Star => {
-            let outline: Vec<[f32; 2]> = (0..10)
-                .map(|k| {
-                    let radius = if k % 2 == 0 { 1.0 } else { p.star_inner };
-                    on_circle([0.0, 0.0], radius, k as f32 / 10.0)
-                })
-                .collect();
-            for k in 0..outline.len() {
-                let next = (k + 1) % outline.len();
-                mesh.push([[0.0, 0.0], outline[k], outline[next]]);
+            let mut outline = Outline::default();
+            let edge = outline.push_loop(
+                (0..10)
+                    .map(|k| {
+                        let radius = if k % 2 == 0 { 1.0 } else { p.star_inner };
+                        on_circle([0.0, 0.0], radius, k as f32 / 10.0)
+                    })
+                    .collect(),
+            );
+            for k in 0..10 {
+                let corner = |index| Corner::Loop { which: edge, index };
+                outline.push_triangle([Corner::Fixed([0.0, 0.0]), corner(k), corner((k + 1) % 10)]);
             }
+            outline
         }
-        Shape::Trapezoid => push_fan(&mut mesh, &trapezoid(p.trapezoid_top)),
-        Shape::ThreeArms => push_three_arms(&mut mesh, p.arm_width / 2.0),
+        Shape::Trapezoid => Outline::convex(trapezoid(p.trapezoid_top).to_vec()),
+        Shape::ThreeArms => three_arms(p.arm_width / 2.0),
     }
-    mesh
 }
 
 /// The point on the circle of radius 1 at `turns` of a full turn from +x.
@@ -194,33 +245,80 @@ fn arm(x0: f32, x1: f32, half: f32, turns: f32) -> [[f32; 2]; 4] {
     ]
 }
 
+/// The ring between the circle and the hole of radius `hole`. The hole's
+/// edge runs the other way round, so the ring is on its left.
+fn ring(hole: f32) -> Outline {
+    let mut outline = Outline::default();
+    let outside = outline.push_loop(circle([0.0, 0.0], 1.0, ROUND));
+    let mut inside = circle([0.0, 0.0], hole, ROUND);
+    inside.reverse();
+    let inside = outline.push_loop(inside);
+    // Corner k of the hole's circle, counted the way of growing angles.
+    let hole_corner = |k: usize| Corner::Loop {
+        which: inside,
+        index: ROUND - 1 - k,
+    };
+    let outside_corner = |k: usize| Corner::Loop {
+        which: outside,
+        index: k,
+    };
+    for k in 0..ROUND {
+        let next = (k + 1) % ROUND;
+        outline.push_triangle([hole_corner(k), outside_corner(k), outside_corner(next)]);
+        outline.push_triangle([hole_corner(k), outside_corner(next), hole_corner(next)]);
+    }
+    outline
+}
+
 /// The plus sign: a bar along the facing and two half-bars across it, which
-/// meet without covering each other.
-fn push_plus(mesh: &mut Vec<Triangle>, half: f32) {
+/// meet without covering each other. Its edge runs round the four arms,
+/// from the front arm's end.
+fn plus(half: f32) -> Outline {
     let end = arm_end(half);
-    push_fan(mesh, &arm(-end, end, half, 0.0));
-    push_fan(mesh, &arm(half, end, half, 0.25));
-    push_fan(mesh, &arm(half, end, half, 0.75));
+    let mut outline = Outline::default();
+    let edge = outline.push_loop(vec![
+        [end, -half],
+        [end, half],
+        [half, half],
+        [half, end],
+        [-half, end],
+        [-half, half],
+        [-end, half],
+        [-end, -half],
+        [-half, -half],
+        [-half, -end],
+        [half, -end],
+        [half, -half],
+    ]);
+    outline.push_fan(edge, &[7, 0, 1, 6]);
+    outline.push_fan(edge, &[2, 3, 4, 5]);
+    outline.push_fan(edge, &[8, 9, 10, 11]);
+    outline
 }
 
 /// Three arms 120 degrees apart, one along the facing. Where they meet, the
 /// sides of neighbouring arms cross on the line halfway between them, at
 /// `half / sin 60°` from the centre; those three points make a triangle,
 /// and each arm is the rectangle from that triangle's side to the circle.
-fn push_three_arms(mesh: &mut Vec<Triangle>, half: f32) {
+/// The edge runs round the arms: for each, the point where it meets the arm
+/// before it, and its end's two corners.
+fn three_arms(half: f32) -> Outline {
     let hub = half / (std::f32::consts::FRAC_PI_3).sin();
-    push_fan(
-        mesh,
-        &[
-            on_circle([0.0, 0.0], hub, 1.0 / 6.0),
-            on_circle([0.0, 0.0], hub, 3.0 / 6.0),
-            on_circle([0.0, 0.0], hub, 5.0 / 6.0),
-        ],
-    );
     let (start, end) = (hub / 2.0, arm_end(half));
+    let mut outline = Outline::default();
+    let edge = outline.push_loop(
+        (0..3)
+            .flat_map(|k| {
+                let [meet, right, left, _] = arm(start, end, half, k as f32 / 3.0);
+                [meet, right, left]
+            })
+            .collect(),
+    );
+    outline.push_fan(edge, &[0, 3, 6]);
     for k in 0..3 {
-        push_fan(mesh, &arm(start, end, half, k as f32 / 3.0));
+        outline.push_fan(edge, &[3 * k, 3 * k + 1, 3 * k + 2, (3 * k + 3) % 9]);
     }
+    outline
 }
 
 /// The trapezoid, wide side at the base: the base at the back between the
