@@ -151,6 +151,45 @@ mod tests {
     }
 
     #[test]
+    fn r6_13_the_distance_is_rounded_down_before_the_travel_limit_and_the_step() {
+        let mut state = shooter(UnitKind::Striker, &[]);
+
+        // (1, 1) away: the length is the root of 2 x 65,536 x 65,536, cut to
+        // 92,681; x 11/10 = 101,949.1; each part of the step is 65,536 x
+        // 873,813 / 92,681 = 617,885.2.
+        let near = fire(&mut state, point(101, 101), 220);
+        assert_eq!(near.travel_left, Fx::from_raw(101_949));
+        assert_eq!(near.step, raw_point(617_885, 617_885));
+
+        // (7, -3) away: length 499,107 raw; x 11/10 = 549,017.7; the step
+        // is 458,752 x 873,813 / 499,107 = 803,161.3 and 196,608 x 873,813 /
+        // 499,107 = 344,212.0 (cut from 344,212.01), pointing up.
+        let far = fire(&mut state, point(107, 97), 220);
+        assert_eq!(far.travel_left, Fx::from_raw(549_017));
+        assert_eq!(far.step, raw_point(803_161, -344_212));
+    }
+
+    #[test]
+    fn r8_8_the_team_is_the_attackers_team_not_its_slot() {
+        let mut state = shooter(UnitKind::Striker, &[]);
+        state.units[0].team = TeamId(5);
+
+        assert_eq!(fire(&mut state, point(300, 100), 220).team, TeamId(5));
+    }
+
+    #[test]
+    fn a_melee_kind_asked_for_a_projectile_gets_a_bullet_that_does_not_move() {
+        // No rule asks for this; the reading is pinned so it cannot change
+        // unnoticed.
+        let mut state = shooter(UnitKind::Sentinel, &[]);
+
+        let blow = fire(&mut state, point(300, 100), 100);
+
+        assert_eq!(blow.kind, ProjectileKind::Bullet);
+        assert_eq!(blow.step, Vec2::ZERO);
+    }
+
+    #[test]
     fn r8_8_a_shot_at_the_attackers_own_position_flies_along_x_and_may_travel_nothing() {
         let mut state = shooter(UnitKind::Striker, &[]);
 

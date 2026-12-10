@@ -492,6 +492,39 @@ mod tests {
     }
 
     #[test]
+    fn r8_7_a_flak_burst_that_reaches_nobody_is_still_shown() {
+        let mut state = scene(Vec::new(), &[point(600, 500)]);
+        give_techs(&mut state, 0, UnitKind::Interceptor, &[Tech::FlakBurst]);
+
+        let frame = run(&mut state);
+
+        assert_eq!(
+            frame.events[1..],
+            [BattleEvent::Splash {
+                pos: point(600, 500),
+                radius: Fx::from_int(45),
+            }]
+        );
+        assert!(frame.deaths.is_empty());
+    }
+
+    #[test]
+    fn r8_7_flak_burst_does_not_touch_a_unit_that_is_already_dead() {
+        let mut corpse = unit(SLOT_1 | 2, UnitKind::Chaff, point(610, 500));
+        corpse.alive = false;
+        let mut state = scene(vec![corpse], &[point(600, 500)]);
+        give_techs(&mut state, 0, UnitKind::Interceptor, &[Tech::FlakBurst]);
+
+        let frame = run(&mut state);
+
+        assert_eq!(
+            state.unit(UnitId(SLOT_1 | 2)).unwrap().hp,
+            Fx::from_int(100)
+        );
+        assert_eq!(frame.events.len(), 2);
+    }
+
+    #[test]
     fn r8_7_flak_burst_uses_the_rockets_own_damage_and_splash_radius() {
         let near = unit(SLOT_1 | 2, UnitKind::Striker, point(680, 500));
         let mut state = scene(vec![near], &[point(600, 500)]);

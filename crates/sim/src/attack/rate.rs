@@ -122,6 +122,14 @@ mod tests {
     }
 
     #[test]
+    fn a_rate_of_zero_or_below_which_no_rule_produces_gives_the_longest_interval() {
+        assert_eq!(attack_interval(Fx::ZERO), Fx::MAX);
+        assert_eq!(attack_interval(raw(-1)), Fx::MAX);
+        // A rate too small for the interval to fit saturates.
+        assert_eq!(attack_interval(raw(1)), Fx::MAX);
+    }
+
+    #[test]
     fn section_8_5_a_unit_without_rage_or_stacks_attacks_at_its_stat() {
         assert_eq!(rate_of(UnitKind::Sentinel, &[], |_| {}), raw(52_429));
         // Lost HP changes nothing for a kind other than the Berserker.

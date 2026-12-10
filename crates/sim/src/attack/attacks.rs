@@ -215,7 +215,7 @@ mod tests {
     use super::super::{count_down_timers, intercept_rockets};
     use super::*;
     use crate::data::{ProjectileKind, Tech, UnitKind};
-    use crate::num::{Fx, ProjectileId, UnitId, Vec2};
+    use crate::num::{Fx, ProjectileId, Slot, TeamId, UnitId, Vec2};
     use crate::state::{BattleEvent, Death, Unit};
 
     /// The first unit of player 1.
@@ -865,10 +865,34 @@ mod tests {
     }
 
     #[test]
+    fn overwhelm_does_not_count_a_chaff_that_died_earlier_in_the_step() {
+        // The enemy Chaff has the lower ID and kills one of the four Chaff
+        // beside the attacker, which has 10 HP, before the attacker's turn.
+        let mut state = swarm(4);
+        for unit in &mut state.units {
+            unit.id.0 += 10;
+            unit.target.0 += 10;
+        }
+        let mut killer = unit_aiming(1, UnitKind::Chaff, point(450, 460), 12);
+        killer.owner = Slot(1);
+        killer.team = TeamId(1);
+        state.units.insert(0, killer);
+        state.units[2].hp = whole(10);
+
+        run(&mut state);
+
+        assert!(!of(&state, 12).alive);
+        // Three others left: 30 + 9.
+        assert_eq!(of(&state, FOE + 10).hp, whole(600 - 39));
+    }
+
+    #[test]
     fn overwhelm_is_for_chaff_only() {
-        // A Skirmisher among Chaff whose owner has Overwhelm for Chaff.
+        // A Skirmisher among Chaff; its owner has Overwhelm for Chaff and,
+        // though no plan could buy it, for Skirmishers.
         let mut state = swarm(4);
         state.units[0].kind = UnitKind::Skirmisher;
+        give_techs(&mut state, 0, UnitKind::Skirmisher, &[Tech::Overwhelm]);
         run(&mut state);
         assert_eq!(state.projectiles[0].damage, whole(25));
     }
@@ -928,8 +952,11 @@ mod tests {
         assert_eq!(of(&no_tech, FOE).hp, whole(600 - 160));
         assert!(!of(&no_tech, 1).charge_used);
 
+        // A Sentinel whose owner has Charge for Sentinels, though no plan
+        // could buy it.
         let mut sentinel = charger(100);
         sentinel.units[0].kind = UnitKind::Sentinel;
+        give_techs(&mut sentinel, 0, UnitKind::Sentinel, &[Tech::Charge]);
         run(&mut sentinel);
         assert_eq!(of(&sentinel, FOE).hp, whole(600 - 100));
         assert!(!of(&sentinel, 1).charge_used);
@@ -1047,7 +1074,9 @@ mod tests {
         run(&mut no_tech);
         assert_eq!(of(&no_tech, 1).hp, whole(400));
 
-        // Both have the tech and kill each other: neither heals.
+        // Both have the tech and kill each other. Unit 1 attacks first and
+        // heals 100 x 3/10 x 900/1,000 = 27 while it lives; the blow of the
+        // dead FOE then removes its 127. FOE, dead, heals nothing.
         let mut both = leech(100);
         both.units[1].hp = whole(100);
         both.units[1].target = UnitId(1);
@@ -1056,6 +1085,7 @@ mod tests {
         assert_eq!(of(&both, 1).hp, Fx::ZERO);
         assert_eq!(of(&both, FOE).hp, Fx::ZERO);
         assert!(!of(&both, 1).alive && !of(&both, FOE).alive);
+        assert_eq!(of(&both, 1).damage_soaked, raw_of(127));
     }
 
     // ---- Dual Weapon ----
@@ -1175,6 +1205,55 @@ mod tests {
         assert!(state.projectiles.is_empty());
         assert!(frame.events.is_empty());
         assert_eq!(of(&state, 1).cooldown, whole(4));
+    }
+
+    #[test]
+    fn example_18_it_next_intercepts_in_tick_t_plus_26() {
+        // No target, so only interceptions spend the cooldown. A fresh
+        // rocket is in reach every tick.
+        let mut state = interceptor_scene(false);
+        state.units[0].target = UnitId::NONE;
+
+        let mut intercepted_in = Vec::new();
+        for tick in 0..30 {
+            if state.projectiles.is_empty() {
+                state
+                    .projectiles
+                    .push(rocket(100 + tick, FOE, point(500, 400)));
+            }
+            let frame = steps_4_to_6(&mut state);
+            if !frame.intercepted.is_empty() {
+                intercepted_in.push(tick);
+            }
+        }
+
+        assert_eq!(intercepted_in, vec![0, 26]);
+    }
+
+    #[test]
+    fn dual_weapon_does_not_let_an_interceptor_killed_in_step_5_attack() {
+        // Player 0's Interceptor (10 HP) shoots down rocket 1. Player 1's
+        // Interceptor then shoots down rocket 2, player 0's, beside it, and
+        // its Flak Burst kills it.
+        let mut state = battle(
+            Vec::new(),
+            vec![
+                unit_aiming(1, UnitKind::Interceptor, point(500, 500), FOE),
+                unit(FOE, UnitKind::Interceptor, point(600, 500)),
+            ],
+        );
+        state.units[0].hp = whole(10);
+        state.projectiles.push(rocket(1, FOE, point(500, 400)));
+        state.projectiles.push(rocket(2, 1, point(510, 500)));
+        state.next_projectile_id = 3;
+        give_techs(&mut state, 0, UnitKind::Interceptor, &[Tech::DualWeapon]);
+        give_techs(&mut state, 1, UnitKind::Interceptor, &[Tech::FlakBurst]);
+
+        let frame = steps_4_to_6(&mut state);
+
+        assert_eq!(frame.intercepted, vec![UnitId(1), UnitId(FOE)]);
+        assert!(!of(&state, 1).alive);
+        assert!(state.projectiles.is_empty());
     }
 
     #[test]
