@@ -41,6 +41,21 @@ fn inked(mesh: &[Triangle], p: [f32; 2]) -> bool {
     cover(mesh, p) > 0
 }
 
+/// Inked at the point or a hair's breadth from it: a point that falls on
+/// the edge two triangles share may, by rounding, be in neither.
+fn inked_near(mesh: &[Triangle], p: [f32; 2]) -> bool {
+    const HAIR: f32 = 1e-5;
+    [
+        [0.0, 0.0],
+        [HAIR, 0.0],
+        [-HAIR, 0.0],
+        [0.0, HAIR],
+        [0.0, -HAIR],
+    ]
+    .iter()
+    .any(|d| inked(mesh, [p[0] + d[0], p[1] + d[1]]))
+}
+
 fn polar(radius: f32, degrees: f32) -> [f32; 2] {
     let a = degrees.to_radians();
     [radius * a.cos(), radius * a.sin()]
@@ -369,12 +384,16 @@ fn section_12_9_the_trapezoid() {
 // Section 12.6: the patterns.
 // ---------------------------------------------------------------------------
 
+/// A unit this many pixels in radius: one pixel is thinner than any line,
+/// so the measures are the spec's fractions of r.
+const LARGE: f32 = 1000.0;
+
 fn ink(pattern: Pattern) -> Vec<Triangle> {
-    render::team::pattern_mesh(pattern, TeamPatterns::Normal)
+    render::team::pattern_mesh(pattern, TeamPatterns::Normal, LARGE)
 }
 
 fn bold(pattern: Pattern) -> Vec<Triangle> {
-    render::team::pattern_mesh(pattern, TeamPatterns::Bold)
+    render::team::pattern_mesh(pattern, TeamPatterns::Bold, LARGE)
 }
 
 /// A point given across and along the 45-degree lines of stripes, the band
@@ -389,29 +408,46 @@ fn diagonal(across: f32, along: f32) -> [f32; 2] {
 fn section_12_6_solid_has_no_ink_and_every_other_pattern_has_some() {
     for weight in [TeamPatterns::Normal, TeamPatterns::Bold] {
         for pattern in Pattern::ALL {
-            let mesh = render::team::pattern_mesh(pattern, weight);
-            assert_eq!(mesh.is_empty(), pattern == Pattern::Solid, "{pattern:?}");
+            for radius_px in [LARGE, 4.0, 1.0] {
+                let mesh = render::team::pattern_mesh(pattern, weight, radius_px);
+                assert_eq!(mesh.is_empty(), pattern == Pattern::Solid, "{pattern:?}");
+            }
         }
     }
 }
 
 /// "the pattern scales with the unit and never extends beyond it": the
 /// mesh is inside the square from (-1, -1) to (1, 1), wound one way, and
-/// covers each point once.
+/// covers each point once, at every size, down to units so small that their
+/// one-pixel lines meet, and for sizes that are no size at all.
 #[test]
 fn section_12_6_every_pattern_is_inside_the_square_and_covers_each_point_once() {
+    let sizes = [
+        LARGE,
+        5.0,
+        3.0,
+        2.0,
+        1.0,
+        0.25,
+        0.0,
+        -1.0,
+        f32::NAN,
+        f32::INFINITY,
+    ];
     for weight in [TeamPatterns::Normal, TeamPatterns::Bold] {
         for pattern in Pattern::ALL {
-            let mesh = render::team::pattern_mesh(pattern, weight);
-            let what = format!("{pattern:?} {weight:?}");
-            for v in vertices(&mesh) {
-                assert!(
-                    v[0].abs() <= 1.0 + 1e-5 && v[1].abs() <= 1.0 + 1e-5,
-                    "{what}: {v:?}"
-                );
+            for radius_px in sizes {
+                let mesh = render::team::pattern_mesh(pattern, weight, radius_px);
+                let what = format!("{pattern:?} {weight:?} at {radius_px} px");
+                for v in vertices(&mesh) {
+                    assert!(
+                        v[0].abs() <= 1.0 + 1e-5 && v[1].abs() <= 1.0 + 1e-5,
+                        "{what}: {v:?}"
+                    );
+                }
+                assert_wound_and_whole(&mesh, &what);
+                assert_no_overlap(&mesh, &what);
             }
-            assert_wound_and_whole(&mesh, &what);
-            assert_no_overlap(&mesh, &what);
         }
     }
 }
@@ -562,7 +598,7 @@ fn section_12_6_the_eight_patterns_are_told_apart_however_they_are_turned() {
             .map(|p| {
                 (
                     *p,
-                    turn_free_profile(&render::team::pattern_mesh(*p, weight)),
+                    turn_free_profile(&render::team::pattern_mesh(*p, weight, LARGE)),
                 )
             })
             .collect();
@@ -570,6 +606,267 @@ fn section_12_6_the_eight_patterns_are_told_apart_however_they_are_turned() {
             for (b, pb) in &profiles[i + 1..] {
                 assert!(told_apart(pa, pb), "{a:?} and {b:?} ({weight:?})");
             }
+        }
+    }
+}
+
+/// Section 12.6: "a line that would be thinner than one pixel is drawn one
+/// pixel wide". With a unit `radius_px` pixels in radius, one pixel is
+/// 1 / `radius_px` of r: the lines of stripes, cross-hatch and rings are
+/// that wide where 1/5 r (2/5 r bold) would be less, and 1/5 r (2/5 r)
+/// where it is more.
+#[test]
+fn section_12_6_a_line_is_never_thinner_than_one_pixel() {
+    let cases = [
+        // The weight, the unit's radius in pixels, the line's half-width in r.
+        (TeamPatterns::Normal, LARGE, 0.1),
+        (TeamPatterns::Normal, 5.0, 0.1),
+        (TeamPatterns::Normal, 4.0, 0.125),
+        (TeamPatterns::Normal, 3.0, 1.0 / 6.0),
+        (TeamPatterns::Bold, LARGE, 0.2),
+        (TeamPatterns::Bold, 4.0, 0.2),
+        (TeamPatterns::Bold, 2.5, 0.2),
+    ];
+    for (weight, radius_px, half) in cases {
+        let what = format!("{weight:?} at {radius_px} px");
+        let mesh = |pattern| render::team::pattern_mesh(pattern, weight, radius_px);
+
+        let stripes = mesh(Pattern::Stripes);
+        for along in [-0.6, 0.0, 0.45] {
+            for line in [-1.0_f32, 0.0, 1.0] {
+                let centre = line * 0.5;
+                for side in [-1.0, 1.0] {
+                    let inner = diagonal(centre + side * (half - 0.01), along);
+                    let outer = diagonal(centre + side * (half + 0.01), along);
+                    assert!(inked(&stripes, inner), "stripes, {what}: {inner:?}");
+                    assert!(!inked(&stripes, outer), "stripes, {what}: {outer:?}");
+                }
+            }
+        }
+
+        let hatch = mesh(Pattern::CrossHatch);
+        for side in [-1.0, 1.0] {
+            let (inner, outer) = (side * (half - 0.01), side * (half + 0.01));
+            assert!(inked(&hatch, diagonal(inner, 0.375)), "cross-hatch, {what}");
+            assert!(
+                !inked(&hatch, diagonal(outer, 0.375)),
+                "cross-hatch, {what}"
+            );
+            assert!(inked(&hatch, diagonal(0.375, inner)), "cross-hatch, {what}");
+            assert!(
+                !inked(&hatch, diagonal(0.375, outer)),
+                "cross-hatch, {what}"
+            );
+        }
+
+        // Past a ring's edge there is no ink, unless the other ring is
+        // there: bold lines of 2/5 r make the two meet.
+        let rings = mesh(Pattern::Rings);
+        let meet = half >= 0.19;
+        for k in 0..36 {
+            let degrees = k as f32 * 10.0 + 0.7;
+            for (ring, away) in [(0.35, -1.0), (0.75, 1.0)] {
+                for side in [-1.0, 1.0] {
+                    let inner = polar(ring + side * (half - 0.01), degrees);
+                    let outer = polar(ring + side * (half + 0.01), degrees);
+                    assert!(inked(&rings, inner), "rings, {what}: {inner:?}");
+                    if side == away || !meet {
+                        assert!(!inked(&rings, outer), "rings, {what}: {outer:?}");
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// On a unit so small that one-pixel lines would overlap their neighbours,
+/// the lines meet halfway instead of overlapping (the test of each point
+/// covered once is above): stripes r / 2 apart, at 1 pixel of radius, cover
+/// the whole square, and the two rings meet at 11/20 r, halfway between
+/// 7/20 r and 3/4 r, and reach as far in and out as they reach towards
+/// each other.
+#[test]
+fn section_12_6_one_pixel_lines_that_would_overlap_meet_instead() {
+    let stripes = render::team::pattern_mesh(Pattern::Stripes, TeamPatterns::Normal, 1.0);
+    for p in grid(0.05) {
+        assert!(inked(&stripes, p), "stripes at 1 px: {p:?}");
+    }
+    let rings = render::team::pattern_mesh(Pattern::Rings, TeamPatterns::Normal, 1.0);
+    for k in 0..36 {
+        let degrees = k as f32 * 10.0 + 0.7;
+        for radius in [0.16, 0.54, 0.56, 0.94] {
+            assert!(inked(&rings, polar(radius, degrees)), "rings: {radius}");
+        }
+        for radius in [0.14, 0.96] {
+            assert!(!inked(&rings, polar(radius, degrees)), "rings: {radius}");
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Section 12.6: the rim.
+// ---------------------------------------------------------------------------
+
+fn rim(kind: UnitKind, radius_px: f32) -> Vec<Triangle> {
+    render::look::rim_mesh(kind, radius_px)
+}
+
+fn inside_rim(kind: UnitKind, radius_px: f32) -> Vec<Triangle> {
+    render::look::inside_rim_mesh(kind, radius_px)
+}
+
+/// The rim's width in r on a unit `radius_px` pixels in radius: "r / 10
+/// wide and never less than one pixel".
+fn rim_width(radius_px: f32) -> f32 {
+    0.1_f32.max(1.0 / radius_px)
+}
+
+/// The sizes the rim is measured at: large, where the rim is r / 10; 8 and
+/// 5 pixels, where one pixel is more; 1 pixel, where nothing is left
+/// inside the rim.
+const RIM_SIZES: [f32; 4] = [LARGE, 8.0, 5.0, 1.0];
+
+/// "A rim ... runs just inside the shape's edge, and the pattern is not
+/// drawn on it": the rim and what it encloses, where the pattern goes, are
+/// the shape, each point covered once, both wound like the shape.
+#[test]
+fn section_12_6_the_rim_and_what_it_encloses_make_up_the_shape() {
+    for kind in UnitKind::ALL {
+        let shape = shape_of(kind);
+        for radius_px in RIM_SIZES {
+            let what = format!("{kind:?} at {radius_px} px");
+            let (rim, inside) = (rim(kind, radius_px), inside_rim(kind, radius_px));
+            assert!(!rim.is_empty(), "{what}: no rim");
+            assert_wound_and_whole(&rim, &format!("{what}, rim"));
+            assert_wound_and_whole(&inside, &format!("{what}, inside"));
+            let (whole, parts) = (area(&shape), area(&rim) + area(&inside));
+            assert!((whole - parts).abs() < 1e-4, "{what}: {parts} of {whole}");
+            for p in grid(0.01) {
+                let (r, i) = (cover(&rim, p), cover(&inside, p));
+                assert!(r + i <= 1, "{what}: {p:?} is covered twice");
+                assert_eq!(r + i, cover(&shape, p), "{what}: {p:?}");
+            }
+        }
+    }
+}
+
+/// The rim follows every edge of the shape, outside edges and the ring's
+/// hole alike: every point inside the rim is at least the rim's width from
+/// the edge, and every point of the rim is near it, within the width, or a
+/// little more where the rim turns round an inner corner of the shape (by
+/// at most √2 of the width, at the right-angled inner corners of the plus
+/// sign).
+#[test]
+fn section_12_6_the_rim_runs_along_every_edge() {
+    const DIRECTIONS: usize = 128;
+    let around = |p: [f32; 2], distance: f32| {
+        (0..DIRECTIONS).map(move |k| {
+            let u = polar(distance, (k as f32 + 0.5) * 360.0 / DIRECTIONS as f32);
+            [p[0] + u[0], p[1] + u[1]]
+        })
+    };
+    for kind in UnitKind::ALL {
+        let shape = shape_of(kind);
+        for radius_px in RIM_SIZES {
+            let what = format!("{kind:?} at {radius_px} px");
+            let width = rim_width(radius_px);
+            let (rim, inside) = (rim(kind, radius_px), inside_rim(kind, radius_px));
+            for p in grid(0.02) {
+                if inked(&inside, p) {
+                    for q in around(p, width - 1e-3) {
+                        assert!(inked_near(&shape, q), "{what}: {p:?} is near the edge");
+                    }
+                }
+                if inked(&rim, p) {
+                    let near = around(p, 1.5 * width).any(|q| !inked(&shape, q));
+                    assert!(near, "{what}: {p:?} of the rim is far from the edge");
+                }
+            }
+        }
+    }
+}
+
+/// "r / 10 wide and never less than one pixel", measured across the sides
+/// of the Sentinel's square (whose sides are 1/√2 from the centre) and the
+/// edges of the Scout's ring: on a unit 10 pixels in radius or more the rim
+/// is r / 10, on one of 8 pixels it is one pixel, r / 8, and on one of 5
+/// pixels r / 5. The rim of a square of side s is 4 s w - 4 w² in area.
+#[test]
+fn section_12_6_the_rim_is_a_tenth_of_r_wide_and_never_less_than_one_pixel() {
+    let side = std::f32::consts::FRAC_1_SQRT_2;
+    for (radius_px, width) in [(LARGE, 0.1), (10.0, 0.1), (8.0, 0.125), (5.0, 0.2)] {
+        assert!((rim_width(radius_px) - width).abs() < 1e-6);
+        let (rim_mesh, inside) = (
+            rim(UnitKind::Sentinel, radius_px),
+            inside_rim(UnitKind::Sentinel, radius_px),
+        );
+        for degrees in [0.0_f32, 90.0, 180.0, 270.0, 20.0, 250.0] {
+            // Along a line from the centre at `degrees`, the square's side
+            // is `edge` out, and a step of `scale` along it is a step of 1
+            // straight across the side.
+            let a = degrees.to_radians();
+            let edge = side / a.cos().abs().max(a.sin().abs());
+            let scale = edge / side;
+            let rim_in = polar(edge - (width - 0.005) * scale, degrees);
+            let inner = polar(edge - (width + 0.005) * scale, degrees);
+            assert!(inked(&rim_mesh, rim_in), "{radius_px} px: {rim_in:?}");
+            assert!(!inked(&rim_mesh, inner), "{radius_px} px: {inner:?}");
+            assert!(inked(&inside, inner), "{radius_px} px: {inner:?}");
+        }
+        let s = std::f32::consts::SQRT_2;
+        let want = 4.0 * s * width - 4.0 * width * width;
+        let got = area(&rim_mesh);
+        assert!(
+            (got - want).abs() < 1e-4,
+            "{radius_px} px: {got}, not {want}"
+        );
+
+        let ring = rim(UnitKind::Scout, radius_px);
+        let ring_inside = inside_rim(UnitKind::Scout, radius_px);
+        for k in 0..72 {
+            let degrees = k as f32 * 5.0 + 0.7;
+            for radius in [1.0 - width + 0.01, 0.5 + width - 0.01] {
+                assert!(inked(&ring, polar(radius, degrees)), "ring: {radius}");
+            }
+            for radius in [1.0 - width - 0.01, 0.5 + width + 0.01] {
+                assert!(!inked(&ring, polar(radius, degrees)), "ring: {radius}");
+                assert!(
+                    inked(&ring_inside, polar(radius, degrees)),
+                    "ring: {radius}"
+                );
+            }
+        }
+    }
+}
+
+/// Where the rim leaves no room inside the shape, the whole shape is rim:
+/// the outline stays whole and no pattern is drawn. The arms of the plus
+/// sign and of the three-armed shape are r / 3 wide, so a rim of r / 5 on
+/// either side meets in the middle of them, and one of r / 8 does not; at
+/// one pixel of radius every shape is all rim.
+#[test]
+fn section_12_6_a_shape_with_no_room_inside_its_rim_is_all_rim() {
+    for kind in [UnitKind::Sniper, UnitKind::Interceptor] {
+        assert!(inside_rim(kind, 5.0).is_empty(), "{kind:?} at 5 px");
+        assert!(!inside_rim(kind, 8.0).is_empty(), "{kind:?} at 8 px");
+    }
+    for kind in UnitKind::ALL {
+        assert!(inside_rim(kind, 1.0).is_empty(), "{kind:?} at 1 px");
+        let (whole, rim) = (area(&shape_of(kind)), area(&rim(kind, 1.0)));
+        assert!((whole - rim).abs() < 1e-4, "{kind:?}: {rim} of {whole}");
+    }
+}
+
+/// A size that is no size (zero, negative, not a number, infinite) gives
+/// the rim of r / 10, so a bad value from the camera cannot make a mesh of
+/// nonsense.
+#[test]
+fn section_12_6_the_rim_of_a_size_that_is_no_size_is_a_tenth_of_r() {
+    for kind in UnitKind::ALL {
+        let want = area(&rim(kind, LARGE));
+        for radius_px in [0.0, -1.0, f32::NAN, f32::INFINITY] {
+            let got = area(&rim(kind, radius_px));
+            assert!((got - want).abs() < 1e-5, "{kind:?} at {radius_px}");
         }
     }
 }

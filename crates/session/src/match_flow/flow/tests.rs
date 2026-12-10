@@ -40,7 +40,8 @@ use crate::output::Output;
 use crate::random::RandomSource;
 use crate::session::{Session, SessionConfig};
 use crate::view::{
-    BuildStage, Confirmation, MatchEnd, MatchView, PhaseView, Place, PlayMode, ResultClock,
+    BuildStage, Confirmation, DamageRow, MatchEnd, MatchView, PackDamage, PhaseView, Place,
+    PlayMode, PlayerRoundStatistics, ResultClock, RoundStatistics,
 };
 
 /// The match ID the host's `Start` carries in these tests.
@@ -2463,4 +2464,338 @@ fn section_13_7_the_match_status_follows_the_last_attempt_of_each_round() {
         assert_eq!(whole.status, AttemptStatus::Verified);
         assert_eq!(whole.digest, round.digest);
     });
+}
+
+// ---------------------------------------------------------------------------
+// Section 10.7, "Damage this round" (UI10), and section 10.8, the match
+// statistics (UI11).
+// ---------------------------------------------------------------------------
+
+/// A point `dx`, `dy` in from the top-left corner of the deploy zone of the
+/// player in `slot`, read from the layout data.
+fn in_zone(slot: u8, dx: i32, dy: i32) -> Vec2 {
+    let corner = layout(LayoutId::Duel).seats[usize::from(slot)]
+        .deploy_zone
+        .min;
+    Vec2 {
+        x: corner.x + Fx::from_int(dx),
+        y: corner.y + Fx::from_int(dy),
+    }
+}
+
+/// The local player buys a pack of `kind` at a point of its zone.
+fn buy(kind: UnitKind, dx: i32, dy: i32) -> Command {
+    Command::Draft(DraftEdit::Buy {
+        kind,
+        centre: in_zone(1, dx, dy),
+        rotated: false,
+    })
+}
+
+/// The host's plan of round 1 in these tests: one pack of Strikers.
+fn one_pack_of_strikers() -> Vec<u8> {
+    encode_round_plan(&RoundPlan {
+        packs: vec![PlannedPack {
+            kind: UnitKind::Striker as u8,
+            centre: in_zone(0, 200, 200),
+            rotated: false,
+            first_unit_id: UnitId::from_parts(Slot(0), 1),
+        }],
+        techs: Vec::new(),
+    })
+}
+
+/// A joiner on the Result screen of round 1, status still awaited: its two
+/// packs of one Sniper each against the host's pack of Strikers.
+fn after_a_fought_round() -> Client {
+    let mut client = Client::in_build_1();
+    client.ok(buy(UnitKind::Sniper, 100, 100));
+    client.ok(buy(UnitKind::Sniper, 200, 100));
+    client.exchange(1, &one_pack_of_strikers());
+    for _ in 0..2_000 {
+        if client.phase() == PhaseName::Result {
+            break;
+        }
+        client.step(250);
+    }
+    assert_eq!(client.phase(), PhaseName::Result);
+    client
+}
+
+/// What the Result view shows of the round's damage, and the damage each
+/// pack's units dealt, summed here from the final state the view shows.
+fn damage_shown(client: &Client) -> (Option<Vec<DamageRow>>, impl Fn(Slot, u32) -> PackDamage) {
+    client.in_match(|view| match &view.phase {
+        PhaseView::Result(result) => {
+            let units = result.battle.units.clone();
+            let of_pack = move |slot: Slot, counter: u32| {
+                let pack = sim::PackId(UnitId::from_parts(slot, counter).0);
+                PackDamage {
+                    pack,
+                    damage_dealt: units
+                        .iter()
+                        .filter(|unit| unit.pack_id == pack)
+                        .map(|unit| unit.damage_dealt)
+                        .sum(),
+                }
+            };
+            (result.damage.map(<[DamageRow]>::to_vec), of_pack)
+        }
+        other => panic!("not on the Result screen: {other:?}"),
+    })
+}
+
+/// The rows of round 1 of [`after_a_fought_round`], worked out from the
+/// final state: one row per kind each player fielded, a segment per pack in
+/// purchase order, the higher total first and on a tie the lower slot.
+fn rows_expected(client: &Client) -> Vec<DamageRow> {
+    let (_, of_pack) = damage_shown(client);
+    let strikers = DamageRow {
+        owner: Slot(0),
+        kind: UnitKind::Striker,
+        packs: vec![of_pack(Slot(0), 1)],
+    };
+    let snipers = DamageRow {
+        owner: Slot(1),
+        kind: UnitKind::Sniper,
+        packs: vec![of_pack(Slot(1), 1), of_pack(Slot(1), 2)],
+    };
+    if snipers.total() > strikers.total() {
+        vec![snipers, strikers]
+    } else {
+        vec![strikers, snipers]
+    }
+}
+
+/// Section 10.7: "One row for each unit kind each player fielded in the
+/// battle, ranked by the damage that kind dealt in the round, highest first
+/// ... A bar is divided into one segment per pack of that kind, in purchase
+/// order". The view: "While the status is being checked these are the rows
+/// this client computed from its own final state."
+#[test]
+fn ui10_the_damage_rows_come_from_the_clients_own_final_state() {
+    let mut client = after_a_fought_round();
+    assert_eq!(client.result().0, Confirmation::Checking);
+    let expected = rows_expected(&client);
+    assert!(
+        expected.iter().any(|row| row.total() > 0),
+        "somebody was hit"
+    );
+    // A unit that fell still counts towards its pack.
+    client.in_match(|view| match &view.phase {
+        PhaseView::Result(result) => assert!(
+            result
+                .battle
+                .units
+                .iter()
+                .any(|unit| !unit.alive && unit.damage_dealt > 0),
+            "a unit that dealt damage fell"
+        ),
+        other => panic!("not on the Result screen: {other:?}"),
+    });
+    assert_eq!(damage_shown(&client).0, Some(expected.clone()));
+
+    // A verified round keeps them.
+    settle_round(&mut client.session, AttemptStatus::Verified);
+    assert_eq!(damage_shown(&client).0, Some(expected));
+}
+
+/// Section 10.7: the chart "is not shown when the round is not verified or
+/// not confirmed, because those statistics are discarded."
+#[test]
+fn ui10_a_round_that_does_not_count_has_no_damage_rows() {
+    for status in [AttemptStatus::NotVerified, AttemptStatus::NotConfirmed] {
+        let mut client = after_a_fought_round();
+        settle_round(&mut client.session, status);
+        assert_eq!(damage_shown(&client).0, None, "{status:?}");
+    }
+}
+
+/// The match statistics of the Game over view.
+fn statistics_shown(client: &Client) -> Vec<RoundStatistics> {
+    client.in_match(|view| match &view.phase {
+        PhaseView::GameOver(over) => over.statistics.to_vec(),
+        other => panic!("not on Game over: {other:?}"),
+    })
+}
+
+/// The host surrenders, which ends a duel (R7.21).
+fn host_surrenders(client: &mut Client) {
+    client.hear(Message::Surrender(Surrender { from: 0 }));
+    client.step(0);
+    assert_eq!(client.phase(), PhaseName::GameOver);
+}
+
+/// Section 10.8: the statistics have "one entry per round that reached a
+/// battle", with each player's army value (R8.26) "at the start of each
+/// round's battle" and the damage rows of a counted round.
+#[test]
+fn ui11_a_counted_round_has_its_army_values_and_its_damage() {
+    let mut client = after_a_fought_round();
+    let rows = rows_expected(&client);
+    settle_round(&mut client.session, AttemptStatus::Verified);
+    host_surrenders(&mut client);
+    assert_eq!(
+        statistics_shown(&client),
+        vec![RoundStatistics {
+            round: 1,
+            players: vec![
+                PlayerRoundStatistics {
+                    slot: Slot(0),
+                    army_value: sim::data::pack(UnitKind::Striker).cost,
+                    tech_gold: 0,
+                },
+                PlayerRoundStatistics {
+                    slot: Slot(1),
+                    army_value: 2 * sim::data::pack(UnitKind::Sniper).cost,
+                    tech_gold: 0,
+                },
+            ],
+            damage: Some(rows),
+        }]
+    );
+}
+
+/// Section 10.8: "A round that did not count has no statistics and shows as
+/// a gap", and "a round that was replayed has one entry, for its last
+/// attempt". Tech share: "the gold the player has spent on techs up to and
+/// including that round"; a kind's second tech costs more than its first
+/// (R8.22).
+#[test]
+fn ui11_gaps_replays_and_the_gold_spent_on_techs() {
+    let sniper = sim::data::pack(UnitKind::Sniper).cost;
+    let techs = sim::data::techs_for(UnitKind::Sniper);
+    let points = |army_value: u32, tech_gold: u32| {
+        vec![
+            PlayerRoundStatistics {
+                slot: Slot(0),
+                army_value: 0,
+                tech_gold: 0,
+            },
+            PlayerRoundStatistics {
+                slot: Slot(1),
+                army_value,
+                tech_gold,
+            },
+        ]
+    };
+    // The one Sniper of the local player meets nobody: its row reads 0.
+    let no_damage = |packs: &[u32]| {
+        Some(vec![DamageRow {
+            owner: Slot(1),
+            kind: UnitKind::Sniper,
+            packs: packs
+                .iter()
+                .map(|counter| PackDamage {
+                    pack: sim::PackId(UnitId::from_parts(Slot(1), *counter).0),
+                    damage_dealt: 0,
+                })
+                .collect(),
+        }])
+    };
+
+    // Round 1: not verified, replayed, verified.
+    let mut client = Client::in_build_1();
+    client.ok(buy(UnitKind::Sniper, 100, 100));
+    client.play_an_empty_round_to_its_result();
+    settle_round(&mut client.session, AttemptStatus::NotVerified);
+    client.step(RESULT_MS);
+    client.hear_phase(1, 1, PhaseKind::Replay);
+    client.step(34);
+    assert_eq!(client.phase(), PhaseName::Result);
+    settle_round(&mut client.session, AttemptStatus::Verified);
+    client.step(RESULT_MS);
+
+    // Round 2: the first tech for Snipers; verified.
+    client.hear_phase(2, 0, PhaseKind::Build);
+    client.ok(Command::Draft(DraftEdit::BuyTech {
+        kind: UnitKind::Sniper,
+        tech: techs[0],
+    }));
+    client.exchange(2, &empty_plan());
+    client.step(34);
+    settle_round(&mut client.session, AttemptStatus::Verified);
+    client.step(RESULT_MS);
+
+    // Round 3: a second Sniper and a second tech; not confirmed.
+    client.hear_phase(3, 0, PhaseKind::Build);
+    client.ok(buy(UnitKind::Sniper, 200, 100));
+    client.ok(Command::Draft(DraftEdit::BuyTech {
+        kind: UnitKind::Sniper,
+        tech: techs[1],
+    }));
+    client.exchange(3, &empty_plan());
+    client.step(34);
+    assert_eq!(client.phase(), PhaseName::Result);
+    settle_round(&mut client.session, AttemptStatus::NotConfirmed);
+    host_surrenders(&mut client);
+
+    let first = sim::rules::tech_cost(0);
+    let second = sim::rules::tech_cost(1);
+    assert!(second > first);
+    assert_eq!(
+        statistics_shown(&client),
+        vec![
+            RoundStatistics {
+                round: 1,
+                players: points(sniper, 0),
+                damage: no_damage(&[1]),
+            },
+            RoundStatistics {
+                round: 2,
+                players: points(sniper, first),
+                damage: no_damage(&[1]),
+            },
+            RoundStatistics {
+                round: 3,
+                players: points(2 * sniper, first + second),
+                damage: None,
+            },
+        ]
+    );
+}
+
+/// Section 10.8: a match that ends before any battle has no statistics.
+#[test]
+fn ui11_a_match_without_a_battle_has_no_statistics() {
+    let mut client = Client::in_build_1();
+    host_surrenders(&mut client);
+    assert!(statistics_shown(&client).is_empty());
+}
+
+/// Section 7.5: only a verified round counts. A match that ends while the
+/// round's status is still awaited leaves that round a gap (section 10.8).
+#[test]
+fn ui11_a_round_still_being_checked_when_the_match_ends_is_a_gap() {
+    let mut client = after_a_fought_round();
+    assert_eq!(client.result().0, Confirmation::Checking);
+    host_surrenders(&mut client);
+    let statistics = statistics_shown(&client);
+    assert_eq!(statistics.len(), 1);
+    assert_eq!(statistics[0].round, 1);
+    assert_eq!(statistics[0].damage, None);
+}
+
+/// R7.12: a round not verified on the replay too ends the match, and "its
+/// statistics are discarded": one entry for the round, a gap.
+#[test]
+fn ui11_a_round_not_verified_twice_is_a_gap() {
+    let mut client = after_a_fought_round();
+    settle_round(&mut client.session, AttemptStatus::NotVerified);
+    client.step(RESULT_MS);
+    client.hear_phase(1, 1, PhaseKind::Replay);
+    for _ in 0..2_000 {
+        client.step(250);
+        if client.phase() == PhaseName::Result {
+            break;
+        }
+    }
+    assert_eq!(client.phase(), PhaseName::Result);
+    settle_round(&mut client.session, AttemptStatus::NotVerified);
+    client.step(RESULT_MS);
+    assert_eq!(client.phase(), PhaseName::GameOver);
+    let statistics = statistics_shown(&client);
+    assert_eq!(statistics.len(), 1);
+    assert_eq!(statistics[0].round, 1);
+    assert_eq!(statistics[0].damage, None);
 }

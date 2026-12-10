@@ -88,9 +88,7 @@ impl Match {
             MatchPhase::GameOver(end) => PhaseView::GameOver(GameOverView {
                 end: *end,
                 rounds: &self.summaries,
-                // UI11: filled from the match history by the follow-up to
-                // this package.
-                statistics: &[],
+                statistics: &self.statistics,
                 rematch_available: self.rematch_available(),
             }),
         }
@@ -162,6 +160,13 @@ impl Match {
                 left_ms: ended.left_ms,
             }
         };
+        // Section 10.7: the chart "is not shown when the round is not
+        // verified or not confirmed, because those statistics are
+        // discarded".
+        let damage = match ended.status {
+            Some(AttemptStatus::NotVerified | AttemptStatus::NotConfirmed) => None,
+            _ => Some(ended.damage.as_slice()),
+        };
         PhaseView::Result(ResultView {
             round: fight.round,
             attempt: fight.attempt,
@@ -169,8 +174,7 @@ impl Match {
             result: &ended.result,
             lp: &ended.lp,
             confirmation,
-            // UI10: filled by the follow-up to this package.
-            damage: None,
+            damage,
             clock,
         })
     }

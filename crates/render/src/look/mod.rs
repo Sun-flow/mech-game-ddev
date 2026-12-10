@@ -6,13 +6,17 @@
 //!
 //! Changing a row, for example to point at a model later, changes nothing
 //! outside this crate. That is why `ui` is not handed a shape to interpret:
-//! it asks [`kind_mesh`] for triangles and paints those.
+//! it asks [`kind_mesh`] for triangles and paints those. The renderer also
+//! asks for the shape's rim (section 12.6), [`rim_mesh`], and for what the
+//! rim encloses, [`inside_rim_mesh`], where the team's pattern is drawn.
 
 mod rows;
 
 use sim::UnitKind;
 
-pub use rows::{kind_mesh, look, look_table, proportions, world_colours};
+pub use rows::{
+    inside_rim_mesh, kind_mesh, look, look_table, proportions, rim_mesh, world_colours,
+};
 
 /// A colour as the spec's tables write it: `#E69F00`.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
