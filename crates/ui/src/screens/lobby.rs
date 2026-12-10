@@ -5,7 +5,8 @@
 //!
 //! The lobby is the host's (section 7.3): every change here is a command,
 //! and what the seats, the settings and Start look like comes back in the
-//! view (`LobbyView`). Chat is drawn over the screen by the router.
+//! view (`LobbyView`). In an online lobby the router docks chat on the right
+//! and the lobby lays out in the space left of it.
 
 #[cfg(test)]
 mod tests;
@@ -99,7 +100,12 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     let invite = shown_invite(context, lobby);
     let looks = context.looks;
     let weight = context.input.settings.interface.team_patterns;
-    let whole = context.ui.max_rect().shrink(PANEL_MARGIN_POINTS);
+    // The space the router leaves: in an online lobby chat is docked on the
+    // right (section 10.3), and the lobby lays out left of it.
+    let whole = context
+        .ui
+        .available_rect_before_wrap()
+        .shrink(PANEL_MARGIN_POINTS);
     context
         .ui
         .scope_builder(egui::UiBuilder::new().max_rect(whole), |ui| {
