@@ -207,6 +207,12 @@ mod tests {
     const ENEMY_1: u32 = SLOT_1 | 1;
     const ENEMY_2: u32 = SLOT_1 | 2;
 
+    /// Raw 1 along x.
+    const RAW_POINT_1: Vec2 = Vec2 {
+        x: RAW_1,
+        y: Fx::ZERO,
+    };
+
     /// A Striker's move speed per tick: 120 / 30 = 4.
     const STRIKER_SPEED: Fx = Fx::from_int(4);
 
@@ -348,6 +354,76 @@ mod tests {
     }
 
     #[test]
+    fn r8_4_the_retreat_comes_before_line_of_sight_and_the_walking_line() {
+        // A thin wall, x 835 to 845, between an Artillery at (810, 480) and
+        // its target 60 away at (870, 480): no line of sight and no clear
+        // walking line, but the target is closer than 120, so the Artillery
+        // steps straight away from it and does not follow the field.
+        let wall = Wall {
+            centre: point(840, 480),
+            half_width: Fx::from_int(5),
+            half_height: Fx::from_int(80),
+        };
+        let mut state = battle(
+            vec![wall],
+            vec![
+                unit(1, UnitKind::Artillery, point(810, 480)),
+                unit(ENEMY_1, UnitKind::Chaff, point(870, 480)),
+            ],
+        );
+        state.units[0].target = UnitId(ENEMY_1);
+        build_fields(&mut state);
+        run(&mut state);
+        assert_eq!(pos_of(&state, 1), point(810, 480) - raw_point(109_226, 0));
+    }
+
+    #[test]
+    fn r8_4_the_retreat_distance_uses_the_effective_minimum_range() {
+        // A Sniper (minimum range 150, speed 45 / 30 = 1.5 per tick, raw
+        // 98,304) retreats from a target 60 away. With Stabilizer its minimum
+        // range is 75: it retreats below 60, not at 60.
+        let sniper_and_target = |stabilizer: bool, target: Vec2| {
+            let mut state = battle(
+                Vec::new(),
+                vec![
+                    unit(1, UnitKind::Sniper, point(500, 480)),
+                    unit(ENEMY_1, UnitKind::Chaff, target),
+                ],
+            );
+            if stabilizer {
+                give_techs(&mut state, 0, UnitKind::Sniper, &[Tech::Stabilizer]);
+            }
+            state.units[0].target = UnitId(ENEMY_1);
+            run(&mut state);
+            pos_of(&state, 1)
+        };
+        let retreated = point(500, 480) + raw_point(98_304, 0);
+        assert_eq!(sniper_and_target(false, point(440, 480)), retreated);
+        assert_eq!(sniper_and_target(true, point(440, 480)), point(500, 480));
+        assert_eq!(
+            sniper_and_target(true, point(440, 480) + RAW_POINT_1),
+            retreated
+        );
+    }
+
+    #[test]
+    fn r8_4_a_slowed_unit_follows_the_field_at_half_speed() {
+        // As the test without a target below: towards (115, 485), direction
+        // (15, 5), whose raw length is 1,036,215. At speed 2 (raw 131,072)
+        // the step is raw 124,345 and 41,448, truncated.
+        let mut state = striker_and_target(Vec::new(), point(100, 480), point(1_000, 480));
+        state.units[0].target = UnitId::NONE;
+        state.units[0].slow_ticks = 3;
+        build_fields(&mut state);
+        run(&mut state);
+        assert_eq!(
+            pos_of(&state, 1),
+            point(100, 480) + raw_point(124_345, 41_448)
+        );
+        assert_eq!(state.units[0].slow_ticks, 2);
+    }
+
+    #[test]
     fn r8_4_a_unit_without_a_minimum_range_does_not_retreat() {
         let mut state = striker_and_target(Vec::new(), point(500, 480), point(440, 480));
         run(&mut state);
@@ -390,8 +466,7 @@ mod tests {
         // At y = 390 the segment passes through the blocked rows (from 380)
         // but not through the wall grown by 3 (from 397): the unit sees its
         // target, is within nine tenths of its range, and holds.
-        let mut state = striker_and_target(layout_walls(1), point(770, 370), point(910, 390));
-        state.units[0].pos = point(770, 390);
+        let mut state = striker_and_target(layout_walls(1), point(770, 390), point(910, 390));
         build_fields(&mut state);
         run(&mut state);
         assert_eq!(pos_of(&state, 1), point(770, 390));
@@ -654,6 +729,11 @@ mod tests {
         assert_eq!(pos_of(&state, 2), point(121, 100));
 
         // One raw unit closer: m - e = raw 1, and half of it truncates to 0.
+        state.units[1].pos.x = Fx::from_int(121) - RAW_1;
+        run(&mut state);
+        assert_eq!(pos_of(&state, 1), point(100, 100));
+        assert_eq!(pos_of(&state, 2), point(121, 100) - RAW_POINT_1);
+
         // Two raw units closer the push is raw 1.
         state.units[1].pos.x = Fx::from_int(121) - RAW_1 - RAW_1;
         run(&mut state);
@@ -752,7 +832,7 @@ mod tests {
     }
 
     #[test]
-    fn r6_6_two_units_walking_towards_each_other_both_read_the_snapshot() {
+    fn r8_4_two_units_walking_towards_each_other_each_make_a_full_step() {
         let mut state = battle(
             Vec::new(),
             vec![
@@ -1009,6 +1089,10 @@ mod tests {
         // Rangers (range 300, speed 80) 1,000 apart with wall layout 2 off
         // their line. Tick 0 gives each the field's label as target and one
         // step; they stop once within nine tenths of their range, 270.
+        // When steps 4 to 8 are filled in they will also shoot: they come
+        // within range (300) near tick 131, and by tick 201 each has fired at
+        // most 3 times (0.75 per second) for 160 each, less than a Ranger's
+        // 750 HP, so both are still alive and nothing asserted here changes.
         let mut state = battle(
             layout_walls(2),
             vec![
