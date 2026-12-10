@@ -63,8 +63,8 @@ The three graphics and interface libraries are one set: egui 0.38 needs winit 0.
 - The old stack: `macroquad`, `matchbox_socket`, `bincode` 1, `simplelog`, and any global random generator (L28, L29, L38, L39, L41).
 - Inside `sim`: any dependency; floats; `HashMap` and `HashSet`; clocks; threads; input or output (section 6.1).
 - `unsafe` in our own crates; `unwrap`, `expect` or unchecked indexing on input from the network, files or the clipboard (CQ9).
-- Dependencies under a GPL-family licence. Only MIT, Apache-2.0, Zlib, BSD, ISC, and MPL-2.0 for unmodified crates (Q14); the list applies to every crate in the dependency tree. Should the tree hold a crate or a bundled font under another permissive licence (for example the Unicode licence of Unicode data tables, the Boost licence, or an open font licence), the first build pull request lists each one for treemom to accept or refuse, and is not merged before she has. No licence file is added to the repository until treemom chooses one.
-- Accounts, logins, telemetry, analytics, or any network traffic other than to the players of a match, and to the relay and the address lookup of the network library that connect them (Q11; section 7.11).
+- Dependencies under a GPL-family licence. Only MIT, Apache-2.0, Zlib, BSD, ISC, and MPL-2.0 for unmodified crates (Q14); the list applies to every crate in the dependency tree. Should the tree hold a crate or a bundled font under another permissive licence (for example the Unicode licence of Unicode data tables, the Boost licence, or an open font licence), the first build pull request lists each one for treemom to accept or refuse, and is not merged before she has. Accepted by treemom for the tree as first resolved (Q54), in the uses named: Unicode-3.0 (the Unicode data tables used by the network library's address handling and the interface library's text layout), the SIL Open Font License 1.1 with the Ubuntu Font Licence 1.0 (the fonts bundled with the interface library), the Boost Software License 1.0 (the Windows clipboard), CDLA-Permissive-2.0 (the list of root certificates) and the Unlicense (crates in the lock file for the web only, never compiled). A crate under any other licence, or under one of these five in a new use, is listed for her again. No licence file is added to the repository until treemom chooses one.
+- Accounts, logins, telemetry, analytics, or any network traffic other than to the players of a match, to the relay and the address lookup of the network library that connect them, and the network library's request to the player's own router to open a port for the match (Q11, Q71; section 7.11).
 - Any file, asset or extracted data from Mechabellum or another game (HR8).
 - Real names, email addresses, account, machine or user names, network addresses or home paths anywhere in the repository, its examples, logs or tests; examples use slot numbers ("player 0", "player 1"), "Player 1" and "Player 2", or the placeholder NAME (HR5, HR6; domain rule 18).
 - Copying code from the design phase's throwaway experiments into the build (P10).
@@ -91,9 +91,9 @@ Every decision this spec is written from, with its source: an answered question 
 | A14 | The networking layer handles up to 8 connections in one match now, as a star through the host; the lobby, the protocol and an automated test handle 8 players although only the two-player board ships. | L11, D6, Q4 | 7.1, 7.12 |
 | A15 | There is an AI opponent, playable alone from the main menu, with both of the old builders: random and counter-picking. | L12, D24 | 8.12 |
 | A16 | The AI plays by the player's rules: 3 packs per round, unspent gold carries over, legal placement. | Q36 | 8.12 |
-| A17 | Text chat is in the first milestone, in the lobby and in a match: only to the players of that match, never written to logs, 200 characters, a per-player mute, no word filter. It opens with T by default, because Enter operates the interface. | L13, D28 | 7.9, 10.11 |
+| A17 | Text chat is in the first milestone, in the lobby and in a match: only to the players of that match, never written to logs, 200 characters, a per-player mute, no word filter. It opens with T by default; Enter, which otherwise operates the interface, also opens it when no control has keyboard focus (Q75). | L13, D28 | 7.9, 10.11 |
 | A18 | Surrender from the escape menu ends the match for every player; a rematch can be asked for on the game-over screen. | L14 | 4.1, 7.10 |
-| A19 | Each player picks a team colour from a colour-blind-friendly palette, and each team also carries a pattern, so teams never differ by colour alone. A marker on top of units is explored in the mockups and adopted only if it fits on the unit. Team colour is the only cosmetic choice in the first milestone. | L15, D26, Q22 | 12.6 |
+| A19 | Each player picks a team colour from a colour-blind-friendly palette, and each team also carries a pattern, so teams never differ by colour alone. The pattern turns with the unit, and no two patterns differ only by the direction of their lines (A89). A marker on top of units was explored in the mockups and is not adopted (A87). Team colour is the only cosmetic choice in the first milestone. | L15, D26, Q22 | 12.6 |
 | A20 | Damage dealt, damage soaked and kills are recorded per unit and per pack, per round and in total, and shown. | L16 | 8.8, 10.5 |
 | A21 | The screens are the old game's ten, redesigned for keyboard use and contrast, with chat and a key-binding page added. | L17, L18, L19, L20, L21, L22, L23, D27 | 10 |
 | A22 | The menu flow is streamlined: Host match, Join match and Play against the AI are on the main menu; hosting opens the lobby at once with the invite copied; joining is one panel; one lobby, one in-match menu and one end screen serve every way of playing. | Q39, L17 | 10.1, 10.2 |
@@ -106,7 +106,7 @@ Every decision this spec is written from, with its source: an answered question 
 | A29 | Players connect with iroh behind a transport interface: directly where possible, through a relay otherwise, with the relay address as a setting. No accounts, no router setup, no paid service. | L29, D6, Q4 | 7.1 |
 | A30 | Hosting and joining use an invite code that is copied and pasted. | D7, L29 | 7.3 |
 | A31 | Network messages carry a protocol version and are encoded with postcard in a versioned envelope. | L30, L39, D13 | 7.2 |
-| A32 | Clients exchange plans (commit, then reveal), simulate the battle themselves, and compare digests once a second and at the end. The result screen shows a verified mark when all digests match; a mismatch is shown to everyone and logged. | L31, D5, Q7 | 7.4, 7.5 |
+| A32 | Clients exchange plans (commit, then reveal), simulate the battle themselves, and compare digests once a second and at the end. A mismatch is shown to everyone and logged; agreement is recorded in the log and the debug overlay and not shown on the result screens (A94). | L31, D5, Q7 | 7.4, 7.5 |
 | A33 | When digests differ, the round is not verified, does not count, and is replayed once from the same plans with a new seed. A second mismatch ends the match with no winner. | Q26 | 7.5 |
 | A34 | When a player disconnects: during planning they forfeit; during a battle it finishes locally, the result is marked as not confirmed, and they forfeit at the end of the result screen. No reconnecting in the first milestone. A disconnect has a defined, logged outcome. | Q27, L55 | 7.5, 7.6 |
 | A35 | The state digest is specified field by field, hashed with BLAKE3 (first 16 bytes), and covers derived and cached state and the generator. | L32, L60, D13 | 6.5, 6.7 |
@@ -160,12 +160,26 @@ Every decision this spec is written from, with its source: an answered question 
 | A83 | An Interceptor shoots down only a rocket that is in its range and in its line of sight. In the old code range was enough. | Q49 | 8.5 |
 | A84 | No unit is ever inside the blocked cells around a wall: a pack cannot be placed there, a unit that appears there is moved out, a step or a push that would carry a unit in stops at their edge, and a unit whose straight way to its target crosses them walks around. treemom: "there should be no reason that a unit can enter a wall, whether it's by push or by choice." | Q50 | 8.2, 8.4, 8.7, 8.9 |
 | A85 | Scavenge needs only the kill: the new Chaff appear even when the Chaff that made the kill has died. | Q51 | 8.7 |
+| A86 | No two kinds are the same shape turned: the Ranger is a narrow diamond and the Interceptor a three-armed shape. As first specified, diamond and square, and plus and X, were each one shape 45 degrees apart, while shapes turn with their facing. treemom: "Change two shapes". | Q58 | 12.9 |
+| A87 | There is no separate team marker on units. | Q59 | 12.6 |
+| A88 | Every shape keeps a rim in its team colour inside its edge, so a pattern never breaks up its outline. | Q60 | 12.6 |
+| A89 | The team pattern turns with the unit. treemom: "make sure that patterns are distinguishable by something other than orientation of the lines alone." The eight patterns therefore differ by what is drawn, not by direction. | Q61 | 12.6 |
+| A90 | A fresh placement ghost lies across its owner's screen: a row seen from the owner's side. The placement rules do not change. | Q63 | 10.5 |
+| A91 | The selected-pack panel of the Build screen shows only while a pack is selected. | Q64 | 10.5, 10.12 |
+| A92 | On the Build screen a pack that can still be moved is marked, by an outline and a tint on the ground of its box, and a locked pack is not marked at all. treemom: locked packs "will just have no highlighting". | Q65 | 10.5, 11 |
+| A93 | An invalid placement is shown by the ghost turning to the warning colour with a cross, without a sentence. treemom: "just turn red during the drag over an invalid space." | Q66 | 10.5, 11 |
+| A94 | The result screens do not say that a result was verified: "let that exist in logs", "unless it is debug". The status and result code of every round are in the log and the debug overlay. A round or a match that could not be verified still says so on screen (HR3). | Q67 | 7.5, 10.7, 10.8, 13.7 |
+| A95 | The Round result panel is centred and shows the round's damage as a ranked bar chart, by unit kind and owner, each bar divided by pack. | Q68 | 10.7 |
+| A96 | Game over shows post-match statistics: army value by round, tech share by round, and damage by unit kind and round. | Q69 | 10.8 |
+| A97 | Mute in the chat panel is an icon button that looks pressed in and changes colour while a player is muted. | Q70 | 10.11 |
+| A98 | The duel arena is wider than deep: 960 from one player's back edge to the other's and 1,680 across, with each player's half at the bottom of their screen and units facing up. As first specified it was 1,680 deep and 960 across, and stood upright in a wide window. treemom: "Widen the board, keep units facing up". The zone, wall and scenario numbers that follow are a reading of that choice. | Q62 | 8.2, 9.3, 12.5 |
+| A99 | Five things from the old prototype's look are kept: a tier stripe on each shop item, a name-and-round label on each placed pack, a line of control hints on the Build screen, thin bars with the living-unit counts at the lower left of the battle, and the invite code drawn large in the monospace font and the accent colour. treemom: "there were definitely things I appreciated about the original aesthetic". | Q82 | 10.1, 10.2, 10.3, 10.5, 10.6, 12.12 |
 
 Approved departures from the brief: (1) the three unpushed prototype commits were published after the kickoff began and count as baseline; (2) the repository uses the handle treemom in place of the reviewer's name.
 
 **Index by source.** Every answered question, legacy row and design row, with the decision that carries it.
 
-- Questions: Q1: A1, Q2: A7, Q3: A4, Q4: A14 A29, Q5: A55, Q6: A23, Q7: A32, Q8: A53, Q9: A13, Q10: A56, Q11: A57, Q12: A44, Q13: A58, Q14: A59, Q15: A52, Q16: A60, Q17: A61, Q18: A62, Q19: A63, Q20: A51, Q21: A64, Q22: A19, Q23: A65, Q24: A5, Q25: A24 A25, Q26: A33, Q27: A34, Q28: A66, Q29: A67, Q30: A68, Q31: A69, Q32: A70, Q33: A71, Q34: A12, Q35: A72, Q36: A16, Q37: A73, Q38: A74, Q39: A22, Q40: A27, Q41: A75, Q42: A76, Q43: A80, Q44: A81, Q45: A79, Q46: A82, Q47: A79, Q48: A79, Q49: A83, Q50: A84, Q51: A85, Q52: A79, Q53: A79.
+- Questions: Q1: A1, Q2: A7, Q3: A4, Q4: A14 A29, Q5: A55, Q6: A23, Q7: A32, Q8: A53, Q9: A13, Q10: A56, Q11: A57, Q12: A44, Q13: A58, Q14: A59, Q15: A52, Q16: A60, Q17: A61, Q18: A62, Q19: A63, Q20: A51, Q21: A64, Q22: A19, Q23: A65, Q24: A5, Q25: A24 A25, Q26: A33, Q27: A34, Q28: A66, Q29: A67, Q30: A68, Q31: A69, Q32: A70, Q33: A71, Q34: A12, Q35: A72, Q36: A16, Q37: A73, Q38: A74, Q39: A22, Q40: A27, Q41: A75, Q42: A76, Q43: A80, Q44: A81, Q45: A79, Q46: A82, Q47: A79, Q48: A79, Q49: A83, Q50: A84, Q51: A85, Q52: A79, Q53: A79, Q58: A86, Q59: A87, Q60: A88, Q61: A89, Q62: A98, Q63: A90, Q64: A91, Q65: A92, Q66: A93, Q67: A94, Q68: A95, Q69: A96, Q70: A97, Q82: A99.
 - Legacy rows: L1: A8, L2: A1, L3: A2, L4: A3, L5: A4, L6: A5, L7: A6, L8: A9 A79, L9: A10, L10: A11, L11: A13 A14, L12: A15, L13: A17, L14: A18, L15: A19, L16: A20, L17: A21 A22, L18: A21, L19: A21, L20: A21, L21: A21, L22: A21, L23: A21, L24: A23, L25: A24, L26: A26, L27: A27, L28: A28, L29: A29 A30, L30: A31, L31: A32, L32: A35, L33: A36, L34: A37, L35: A38, L36: A39, L37: A40, L38: A41, L39: A31, L40: A43, L41: A44, L42: A45, L43: A77, L44: A46, L45: A48, L46: A77, L47: A49, L48: A50, L49: A50 A62, L50: A77, L51: A77, L52: A77, L53: A77, L54: A77, L55: A34, L56: A77, L57: A77, L58: A77, L59: A77, L60: A35 A41 A78, L61: A77 A78, L62: A77 A78, L63: A77 A78.
 - Design rows: D1: A37 A42 A79, D2: A40, D3: A38 A79, D4: A39 A79, D5: A32, D6: A14 A29, D7: A30, D8: A27 A28, D9: A25 A28 A45, D10: A28, D11: A24 A25 A79, D12: A23, D13: A31 A35, D14: A44, D15: A46 A47, D16: A51, D17: A52, D18: A13, D19: A53, D20: A53, D21: A54, D22: A1 A2 A4 A5, D23: A11, D24: A15, D25: A41, D26: A19, D27: A21, D28: A17.
 
@@ -286,7 +300,7 @@ The simulation is the crate `sim` (section 5). Given the same match inputs it mu
 - **R6.3 No unordered containers.** `sim` uses no `HashMap` or `HashSet`. State lives in vectors kept sorted by ID; lookups by ID use binary search or an index table.
 - **R6.4 Fixed rate.** The battle advances in ticks. There are 30 ticks per second. Every duration in the rules is a whole number of ticks (1 second = 30 ticks). The simulation never sees real time.
 - **R6.5 One order.** "For each unit" always means ascending unit ID; "for each projectile" ascending projectile ID; "for each player" ascending slot; "for each team" ascending team ID. Whenever two candidates are equally good ("nearest", "smallest"), the one with the lower ID wins.
-- **R6.6 Events out, nothing else.** `sim` returns a list of presentation events from each tick, in the order they happened: `Attacked` (attacker ID, target ID); `ProjectileCreated` (projectile ID, attacker ID, kind, position); `Hit` (victim ID, attacker ID, HP removed as raw `Fx`, position); `Dodged` (unit ID, projectile ID); `Died` (victim ID, killer ID, position); `BarrierHit` (barrier unit ID, amount absorbed, position); `BarrierBroken` (barrier unit ID), when a barrier reaches 0; `Spawned` (unit ID, position); `Splash` (position, radius); `RocketIntercepted` (interceptor ID, projectile ID, position). Rendering, logging and (later) sound read them. When each is produced: `Attacked` in R8.11 for every attack made; `ProjectileCreated` in R8.8; `Hit` every time R8.12 is applied to a living unit, also when nothing is removed; `Dodged` on a successful Evasion roll; `Died` when R8.12 kills; `BarrierHit` and `BarrierBroken` in R8.9; `Spawned` in R8.10; `Splash` for every area effect, at its centre and radius (a splashing shot or melee blow, a shot that bursts at the end of its flight, Flak Burst, Death Throes); `RocketIntercepted` in R8.7. Events never feed back into the state and are not part of the digest.
+- **R6.6 Events out, nothing else.** `sim` returns a list of presentation events from each tick, in the order they happened: `Attacked` (attacker ID, target ID); `ProjectileCreated` (projectile ID, attacker ID, kind, position); `Hit` (victim ID, attacker ID, HP removed as raw `Fx`, position); `Dodged` (unit ID, projectile ID); `Died` (victim ID, killer ID, position); `BarrierHit` (barrier unit ID, amount absorbed, position); `BarrierBroken` (barrier unit ID), when a barrier reaches 0; `Spawned` (unit ID, position); `Splash` (position, radius); `RocketIntercepted` (interceptor ID, projectile ID, position). Rendering, logging and (later) sound read them. When each is produced: `Attacked` in R8.11 for every attack made, also for a melee attack whose target died earlier in the same step (Q79); `ProjectileCreated` in R8.8; `Hit` every time R8.12 is applied to a living unit, also when nothing is removed; `Dodged` on a successful Evasion roll; `Died` when R8.12 kills; `BarrierHit` and `BarrierBroken` in R8.9; `Spawned` in R8.10; `Splash` for every area effect, at its centre and radius, also when no unit is inside it (Q79) (a splashing shot or melee blow, a shot that bursts at the end of its flight, Flak Burst, Death Throes); `RocketIntercepted` in R8.7. Events never feed back into the state and are not part of the digest.
 
 ### 6.2 Numbers: the `Fx` type
 
@@ -406,7 +420,7 @@ A unit that dies in steps 5 to 8 has `alive = 0` from that moment: it can no lon
 ### 6.7 The state digest
 
 - **R6.26 Canonical bytes.** The digest input is the ASCII text `mgd/state/1` followed by the state fields in the order of section 6.5. Integers are written little-endian at their stated width; an `Fx` is its raw `i32`; a list is a `u32` count followed by its items, and every list in section 6.5 is written this way, the lists of cells included; a group whose size is fixed by the rules (the generator's four words, a value per kind, a value per slot) is written as its items with no count; nothing else (no padding, no type tags) is written.
-- **R6.27 Digest.** The digest is the first 16 bytes of the BLAKE3 hash (plain hashing mode) of those bytes. It is shown and logged as 32 lower-case hexadecimal digits. The "result code" on the result screens is the first 8 of those digits, written as two groups of four separated by a hyphen.
+- **R6.27 Digest.** The digest is the first 16 bytes of the BLAKE3 hash (plain hashing mode) of those bytes. It is shown and logged as 32 lower-case hexadecimal digits. The "result code" of a round is the first 8 of those digits, written as two groups of four separated by a hyphen; it appears in the log and in the debug overlay (section 13.7), not on the result screens.
 - **R6.28 When.** Every client computes the digest of the starting state (tick 0), then after every tick whose new `tick` value is a multiple of 30, and of the final state when the battle is over. When the battle ends on a tick that is a multiple of 30, only one digest is computed for that tick, and it is the final one. Each is sent to the other players (section 7.5). The tick-0 digest proves that every client built the same armies from the same plans.
 - **R6.29 Confirmation.** A round result is **verified** when every digest another player sent for that round and attempt, the final one included, equals the local one for the same tick; section 7.5 has the exact rule (HR3). Because the digest covers the whole state, equal digests mean equal survivors, equal HP and equal statistics, which is "the same result for the same reasons" (HR2). What happens when digests differ is rule R7.12.
 
@@ -427,9 +441,9 @@ No client ever sends game state. Players exchange their plans before each battle
 
 - **R7.2 Envelope.** Every message is 12 header bytes followed by a payload: the four bytes `4D 47 44 31`; the protocol version as `u16` little-endian (1 in the first milestone); the message type as one byte; one zero byte; the payload length as `u32` little-endian. The payload is the message's fields in the listed order, encoded with postcard 1 (`serde` derive on a struct with exactly those fields). The payload is at most 65,536 bytes. On the stream, envelopes follow each other with nothing between them: a reader takes 12 bytes, checks them, then takes the payload.
 - **Field encodings** (postcard's, stated so that nothing is left to a guess). `u8`: one byte. `u16`, `u32`, `u64`: a variable-length integer. `i32`: a zigzag variable-length integer. Yes/no: one byte, 0 or 1. Text: its length in bytes as a variable-length integer, then UTF-8. A byte string: its length, then the bytes. A field given as "N bytes" (`match_id`, `commitment`, `nonce`, `digest`): a fixed array `[u8; N]`, written as exactly N bytes with no length. A list: its count as a variable-length integer, then the items. A group of fields: the fields in order, nothing between them. (The canonical bytes of the state digest, R6.26, and the hash inputs below do not use postcard; they are fixed-width as stated there.)
-- **R7.3 Bad input.** A wrong first four bytes, a different protocol version, a reserved byte that is not zero, an unknown type, a length over the limit, a payload that does not decode, bytes left over after decoding, or a value outside the range its field allows: the receiver closes that connection with the close code 1, "protocol error" (for a version difference, code 2, "version"), logs it, and does not panic (CQ9). A normal close has code 0. A property test feeds random bytes to the decoder.
+- **R7.3 Bad input.** A wrong first four bytes, a different protocol version, a reserved byte that is not zero, an unknown type, a length over the limit, a payload that does not decode, bytes left over after decoding, or a value outside the range its field allows (a `name` of more than 24 characters and a `Chat` text of more than 200 are such values, Q74): the receiver closes that connection with the close code 1, "protocol error" (for a version difference, code 2, "version"), logs it, and does not panic (CQ9). A normal close has code 0. A property test feeds random bytes to the decoder.
 - **R7.4 Sender.** Every payload starts with `from`: the sender's slot as `u8` (255 in `Hello`, before a slot exists). The host checks that `from` on every message from a client is that client's slot, and treats anything else as a protocol error. A relayed message, and a `Surrender` the host passes on, keeps the `from` of the player it came from; the host's own messages carry `from` 0. Receivers look players up by `from`, never by connection or position (TC9).
-- **Text.** A "character" is a Unicode scalar value (a Rust `char`). "Trimmed" means leading and trailing Unicode white space removed. "Control characters" are those of the Unicode category Cc. The sender applies the limits; a receiver that gets a `name` or a chat `text` over its limit cuts it to the limit and does not treat it as an error. `game_version` and `host_version` are the version of the `game` package as Cargo knows it, ASCII, at most 32 bytes (longer is a protocol error), compared byte for byte.
+- **Text.** A "character" is a Unicode scalar value (a Rust `char`). "Trimmed" means leading and trailing Unicode white space removed. "Control characters" are those of the Unicode category Cc. The sender applies the limits; a receiver that gets a `name` or a chat `text` over its limit, counted in characters as it arrives, treats it as bad input (R7.3; Q74). `game_version` and `host_version` are the version of the `game` package as Cargo knows it, ASCII, at most 32 bytes (longer is a protocol error), compared byte for byte.
 
 | Type | Name | Route | Fields after `from` |
 | --- | --- | --- | --- |
@@ -478,7 +492,7 @@ A change to any message, field or order is a new protocol version (NE5). Two thi
 - **R7.5 Invite.** The invite is the text `MG1` followed by the base32 encoding (RFC 4648 alphabet in lower case, no padding) of: the host's 32-byte endpoint ID, then, only if the host uses its own relay, that relay's address as UTF-8 text (a URL with its scheme, as the network library writes relay addresses, at most 255 bytes). Without a relay address it is 55 characters. From a pasted invite every white-space character is removed, wherever it is, and the whole text, `MG1` included, is read without regard to case. It is valid if it starts with `MG1`, decodes, holds at least 32 bytes, and any further bytes are at most 255 bytes of UTF-8 (this much `protocol` checks). A relay address the network library then refuses when connecting is shown with the same message as an invalid code. A joiner uses the invite's relay for that connection whatever its own relay setting is.
 - **Hosting (NE1).** Main menu, Host match: the client starts a session, opens the lobby with the host in seat 0, shows the invite and copies it to the clipboard. One action. If the session cannot start, the main menu shows "Could not start a session. Check your connection." with Retry.
 - **Joining (NE1).** Main menu, Join match: a panel with one field, filled in already if the clipboard holds a valid invite; Connect. Two actions when the invite was copied. The client connects, sends `Hello`, and on `Welcome` opens the lobby.
-- **R7.6 The host's answer to `Hello`.** `Refuse` 1 if `game_version` differs from its own; `Refuse` 3 from `Start` until the players are back in the lobby (Game over included); `Refuse` 4 while the host is leaving (after it pressed Leave and before its connections are closed); `Refuse` 2 if no seat is empty; otherwise `Welcome` with the lowest empty slot and the lowest free colour entry, then `Lobby` to every other client. After a `Refuse` the host closes the connection (code 0). A connection that has not sent `Hello` within 10 s is closed. The name is trimmed, stripped of control characters and cut to 24 characters; an empty name becomes "Player" and the slot number plus 1.
+- **R7.6 The host's answer to `Hello`.** `Refuse` 1 if `game_version` differs from its own; `Refuse` 3 from `Start` until the players are back in the lobby (Game over included); `Refuse` 4 while the host is leaving (after it pressed Leave and before its connections are closed); `Refuse` 2 if no seat is empty; otherwise `Welcome` with the lowest empty slot and the lowest free colour entry, then `Lobby` to every other client. After a `Refuse` the host closes the connection (code 0). A connection that has not sent `Hello` within 10 s is closed. The name is trimmed and stripped of control characters (a name of more than 24 characters is refused on arrival, R7.3); an empty name becomes "Player" and the slot number plus 1.
 - **A different protocol version.** A host whose first message from a joiner has another protocol version in its envelope answers with `Refuse` 1 and closes with code 2. A joiner that receives a message with another protocol version reads it as a `Refuse` if its type is 3 (that layout never changes) and closes with code 2 otherwise. In both cases, and when it sees the connection closed with code 2, it shows the version message below, with "another version" in place of X when it has no `host_version`.
 - **Failures (NE2).** Each leaves the player on a usable screen:
 
@@ -509,7 +523,7 @@ A change to any message, field or order is a new protocol version (NE5). Two thi
 
 - **Digests.** During a battle each client sends `Digest` for tick 0, for every 30th tick, and for the final state with `last` set (R6.28). When the battle ends on a 30th tick, one `Digest` is sent for that tick, with `last` set. A client compares each digest it receives with its own digest for the same round, attempt and tick as soon as it has both.
 - **The sync line** on the battle screen shows: "In sync (tick N)", N being the latest tick at which every player's digest matched; "Waiting for the other player's check" when another player's digests are more than 90 ticks behind the local battle; "Results differ" from the first mismatch on. The battle never pauses for any of these.
-- **Verified.** The round result is verified when, for every other player, the client holds their `last` digest, that digest is for the tick on which the client's own battle ended and equals the client's own final digest, and every other digest received from them equals the client's own digest for the same tick. A received digest that has no counterpart on this client (a `last` digest for another tick than the client's own final tick, or any digest for a tick after it) is a difference like any other: the two battles did not end on the same tick. It counts as differing at the lower of its own tick and the client's final tick, and is judged once the client's own battle has ended. The Result screen shows a check mark, the words "Verified: both players computed the same result", and the result code (R6.27). Only then are the LP changes of R8.16 applied.
+- **Verified.** The round result is verified when, for every other player, the client holds their `last` digest, that digest is for the tick on which the client's own battle ended and equals the client's own final digest, and every other digest received from them equals the client's own digest for the same tick. A received digest that has no counterpart on this client (a `last` digest for another tick than the client's own final tick, or any digest for a tick after it) is a difference like any other: the two battles did not end on the same tick. It counts as differing at the lower of its own tick and the client's final tick, and is judged once the client's own battle has ended. The Result screen shows nothing more for a verified round; the status goes to the log (`round_result`, section 13.2; the result code is the start of the digest in `battle_ended`, R6.27), and both are shown in the debug overlay. Only then are the LP changes of R8.16 applied.
 - **R7.12 Mismatch.** If any digest of the round differs (at tick 0, at a 30th tick, or the last) or has no counterpart, the round is **not verified**, also when the last digests agree: the battle still plays to its end; no LP changes and its statistics are discarded; every client shows "The two games computed different results. This round does not count and will be replayed." and writes a mismatch report (section 13.4). After the Result screen the host sends `Phase` (n, 1, replay) and every client runs the battle again as attempt 1. If attempt 1 is also not verified, its Result screen shows "The two games computed different results again. This match cannot be completed." instead, a second report is written, and the match ends with "Match ended: results could not be verified" and no winner. With more than two players the same rule holds: a majority never overrules a minority.
 - **R7.13 Not confirmed.** If another player is gone (R7.14) before their `last` digest arrived, the round is **not confirmed**: the Result screen shows the result this client computed with the words "The other player disconnected before confirming.", no LP changes are applied, its statistics are discarded as for a round that is not verified, and that player forfeits when the Result screen ends, which ends a duel with the remaining player as winner. This also holds if that player's earlier digests had differed (there is nobody left to replay with; the mismatch report is still written). A player who is gone after their `last` digest arrived changes nothing about the round: it is verified or not as usual, and the rule for a player gone in Result applies (section 7.6).
 - LP changes are applied in exactly one case: the round is verified (or, against the AI, the battle has ended). A round that is not verified or not confirmed never decides a match by life points.
@@ -549,7 +563,7 @@ The transport delivers every message, in order, or reports the connection closed
 
 ### 7.9 Chat
 
-- **R7.15** Chat works in the lobby and in every match state (NE7). A message is at most 200 characters after trimming; control characters are removed; an empty message is not sent. The host relays it to the players of that match and nobody else. The host drops a sender's messages beyond 5 in any 10 s. `/gg`, `/gl`, `/nice` and `/wow` typed alone are sent as "GG", "Good Luck!", "Nice!" and "Wow!". Each player can mute any other player; a muted player's messages are dropped on arrival on the muting client only. There is no word filter. Chat text is never written to a log, a match file or a mismatch report.
+- **R7.15** Chat works in the lobby and in every match state (NE7). A message is at most 200 characters after trimming, and a longer one arriving from the network is bad input (R7.3); control characters are removed; an empty message is not sent. The host relays it to the players of that match and nobody else. The host drops a sender's messages beyond 5 in any 10 s. `/gg`, `/gl`, `/nice` and `/wow` typed alone are sent as "GG", "Good Luck!", "Nice!" and "Wow!". Each player can mute any other player; a muted player's messages are dropped on arrival on the muting client only. There is no word filter. Chat text is never written to a log, a match file or a mismatch report.
 
 ### 7.10 Rematch
 
@@ -557,7 +571,7 @@ The transport delivers every message, in order, or reports the connection closed
 
 ### 7.11 What leaves the machine
 
-- **R7.17** The only things a client sends are the messages above. Of personal information they carry the display name the player typed, and nothing else (HR7): no account, no machine or user name, no path. A direct connection lets the other player's machine see this machine's network address, and the relay and the network library's address lookup see it too; with the relay setting empty these are the library's public services. The game never displays or logs an address unless the player turns on network diagnostics (section 13.2).
+- **R7.17** The only things a client sends are the messages above. Of personal information they carry the display name the player typed, and nothing else (HR7): no account, no machine or user name, no path. A direct connection lets the other player's machine see this machine's network address, and the relay and the network library's address lookup see it too; with the relay setting empty these are the library's public services. The network library also asks the router of the player's own network to open a port (port mapping), which lets more matches connect directly; the request does not leave that network, and where the router does not answer the connection is made as before (Q71). The game never displays or logs an address unless the player turns on network diagnostics (section 13.2).
 
 ### 7.12 Reaching eight players
 
@@ -594,7 +608,7 @@ The numbers these rules use are in section 12. The rules are numbered R8.1 onwar
 
 ### 8.2 Finding the way: one distance field per team
 
-- **R8.2 Distance field.** The arena is divided into square cells of side 10: `cols = arena width / 10`, `rows = arena height / 10` (168 x 96 in the duel layout). The cell of a point (x, y) is column `min(cols - 1, floor(x / 10))`, row `min(rows - 1, floor(y / 10))`. Row 0 is at y = 0, the top (section 12.5: y grows downward), so "top" and "north" both mean the smaller y. A neighbour that would lie outside the grid does not exist: it is skipped in the search and when following the field.
+- **R8.2 Distance field.** The arena is divided into square cells of side 10: `cols = arena width / 10`, `rows = arena height / 10` (96 x 168 in the duel layout). The cell of a point (x, y) is column `min(cols - 1, floor(x / 10))`, row `min(rows - 1, floor(y / 10))`. Row 0 is at y = 0, the top (section 12.5: y grows downward), so "top" and "north" both mean the smaller y. A neighbour that would lie outside the grid does not exist: it is skipped in the search and when following the field.
   - A cell is **blocked** when its centre lies inside (edges included) a wall rectangle grown by 15 on every side. The cells one wall blocks form a rectangle of cells, the wall's **blocked rectangle**: its corners are (xl, yt) and (xr, yb), where xl and yt are the left edge of its leftmost blocked column and the top edge of its first blocked row, and xr and yb are the right edge of its rightmost blocked column and the bottom edge of its last blocked row, each less raw 1 (the largest `Fx` value below that edge). A point lies in it, edges included, exactly when the point's cell is blocked by that wall. No living unit's centre is ever in a blocked cell: a pack cannot be placed there (R8.24), a unit that appears during a battle is moved out (R8.10), and the movement step moves out any unit that a step or a push would carry in (R8.4 step 4).
   - The field of team t holds, for every cell, `dist` (a `u16`) and `label` (a unit ID). Its **sources** are the cells that contain at least one living enemy of team t. A source cell has `dist` 0 and `label` = the lowest ID among those enemies; it is never a blocked cell, because no unit stands in one.
   - A step from a cell to one of its 8 neighbours costs 10 straight and 14 diagonally. A step may not enter a blocked cell. A diagonal step is allowed only if both cells it passes between (the two straight neighbours shared by the two cells) are not blocked.
@@ -675,7 +689,7 @@ The numbers these rules use are in section 12. The rules are numbered R8.1 onwar
 
 ### 8.8 Start and end of a battle, and the round result
 
-- **R8.14 Creating the battle.** Input: the layout, the wall layout in use (or none), every player's slot, team, placed packs (from every round so far) and techs, and the round seed. For every placed pack, its units are created at the positions of R8.23 with the IDs of R8.22, the pack's owner, team, kind and pack ID, `alive` = 1, full HP, their barrier HP, `start_pos` and `anchor` = their position, and zero in every other field (`target`, `cooldown`, the timers, the stacks, `charge_used` and the statistics). `spawn_count` is zero for every slot and `next_projectile_id` is 1. The unit list is sorted by ID. The generator is seeded (R6.23). Every team's distance field is built. `tick` = 0.
+- **R8.14 Creating the battle.** Input: the layout, the wall layout in use (or none), the slot, team, placed packs (from every round so far) and techs of every player who is not out, and the round seed. A player who is out has no units in any later battle (Q77); in a duel this never arises, because the match ends when a player is out. For every placed pack, its units are created at the positions of R8.23 with the IDs of R8.22, the pack's owner, team, kind and pack ID, `alive` = 1, full HP, their barrier HP, `start_pos` and `anchor` = their position, and zero in every other field (`target`, `cooldown`, the timers, the stacks, `charge_used` and the statistics). `spawn_count` is zero for every slot and `next_projectile_id` is 1. The unit list is sorted by ID. The generator is seeded (R6.23). Every team's distance field is built. `tick` = 0.
 - **R8.15 End of the battle.** After a tick, the battle is over when at most one team has a living unit and no projectile exists, or when `tick` = 2,700 (90 seconds).
 - **R8.16 Round result.** Count the teams with a living unit in the final state.
   - **One:** that team wins the round. Every player on another team loses LP equal to the sum of the unit values (section 12.2; domain rules 6 and 14) of the winner's living units. Units spawned by Scavenge count as Chaff.
@@ -784,7 +798,7 @@ A real duel reaches a few hundred units; the benchmark scenarios are built direc
 
 Scenarios. They are built directly as battle states by a module of `sim`, so the benchmark, the harness and the game's bench scene all use the same ones. The state is built exactly as written, without the checks of placement, with one limit: no scenario puts a unit in a blocked cell (R8.2). A unit that starts closer to a wall than its radius, or outside the bounds of R8.4, is moved by the first tick's movement step like any other.
 
-- **`duel-2000`:** the `duel` layout with wall layout 2. Each of the two players has 1,000 units, in this order: 400 Chaff, 150 Skirmisher, 100 Scout, 60 Striker, 60 Ranger, 50 Bruiser, 40 Sentinel, 40 Dragoon, 40 Berserker, 20 Interceptor, 20 Artillery, 10 Shield, 10 Sniper. Number a player's units p = 0 to 999 in that order. Unit p stands at x = 36 + 24 x (p % 32) for slot 0 and at x = 1,644 - 24 x (p % 32) for slot 1, the mirror image, and at y = 96 + 24 x (p / 32) (whole-number division) for both; that keeps every unit out of the blocked cells of both pillars. Unit p of slot s has the ID with slot s and counter p + 1, and is its own pack (`pack_id` = its ID). Both players own every tech of every kind, applied in the order of section 12.3. Round seed 1. The run is 900 ticks, or until the battle ends.
+- **`duel-2000`:** the `duel` layout with wall layout 2. Each of the two players has 1,000 units, in this order: 400 Chaff, 150 Skirmisher, 100 Scout, 60 Striker, 60 Ranger, 50 Bruiser, 40 Sentinel, 40 Dragoon, 40 Berserker, 20 Interceptor, 20 Artillery, 10 Shield, 10 Sniper. Number a player's units p = 0 to 999 in that order. Unit p stands at x = 36 + 24 x (p / 64) (whole-number division) for slot 0 and at x = 924 - 24 x (p / 64) for slot 1, the mirror image, and at y = 84 + 24 x (p % 64) for both; that keeps every unit out of the blocked cells of both pillars. Unit p of slot s has the ID with slot s and counter p + 1, and is its own pack (`pack_id` = its ID). Both players own every tech of every kind, applied in the order of section 12.3. Round seed 1. The run is 900 ticks, or until the battle ends.
 - **`ffa-5000`:** the `test-8` layout without walls. Each of the eight players has 625 units, in this order: 254 Chaff, 93 Skirmisher, 62 Scout, 37 Striker, 37 Ranger, 31 Bruiser, 25 Sentinel, 25 Dragoon, 25 Berserker, 12 Interceptor, 12 Artillery, 6 Shield, 6 Sniper. Unit p of slot s stands at x = (the zone's lowest x) + 18 + 16 x (p % 25), y = (the zone's lowest y) + 48 + 16 x (p / 25), with IDs as above. No techs. Round seed 1. 900 ticks.
 
 **`mech-bench`** first runs 30 ticks that are not timed and do not count towards the 900, then times every tick with the standard library's monotonic clock. It prints one line per budget (the name, the measured value, the limit, and "ok" or "over") and exits with a non-zero status if a first-milestone limit is exceeded (DV3).
@@ -822,10 +836,11 @@ Square brackets mark a screen that appears only when the host turned it on. One 
 - **Keyboard (W1).** Tab and Shift+Tab move focus from one stop to the next in reading order (left to right, top to bottom). A stop is a single control or a group (a list, a row of cards or swatches, the page list of the settings, a slider, the field of the Build screen): inside a group the arrow keys move between its items or change its value, and Tab leaves it. While a dialog or a panel that opened over the screen is showing, Tab stays inside it. Enter or Space activates; Escape goes back, cancels, or opens the escape menu. Every screen can be used from start to finish without a mouse.
 - **Focus (W2).** The focused control has a 2-pixel ring in the focus colour, scaled with the interface. When a screen opens, focus is on its first control unless stated.
 - **Labels (W7).** Every control has a visible text label, or a tooltip that also appears when the control has keyboard focus.
-- **Not colour alone (W4).** A team is a colour and a pattern swatch plus the player's name. States (ready, banned, locked, invalid, verified) always carry a word or an icon.
+- **Not colour alone (W4).** A team is a colour and a pattern swatch plus the player's name. States (ready, banned, taken, invalid, not verified) always carry a word, an icon or a mark of their own.
 - **Banner.** The top centre of every match screen is reserved for one line of waiting and connection news: "Waiting for the other player", "Waiting for NAME (0:43)" (which replaces the former while a player is late), "NAME disconnected", "Connection lost".
+- **Bars.** The top bar of a match screen, and its bottom row (the Build toolbar, the Battle status row), are one line high: 40 points. The arena view takes everything between them that a docked panel does not (A99).
 - **Menus block input (W6).** While a menu or dialog is open, no key or click reaches the game or the camera. Escape closes it and returns focus to the control that opened it.
-- **Names.** Another player's display name is shown as received, cut to 24 characters, with control characters removed. Before a name is known the seat shows "Player" and the slot number plus 1.
+- **Names.** Another player's display name is shown as received, with control characters removed; it is never longer than 24 characters (R7.3). Before a name is known the seat shows "Player" and the slot number plus 1.
 
 ### 10.2 Main menu and the Join panel
 
@@ -834,7 +849,7 @@ Square brackets mark a screen that appears only when the host turned it on. One 
 **States.**
 - Default: focus on Host match.
 - First run: the name field holds a generated name, "Player" and four digits, made once at the first start and saved; the game is fully usable without typing a name. A player who empties the field is shown to others as "Player" and their seat number (R7.6).
-- Join panel open: a panel with the label "Invite code", one text field, Paste, Connect, Cancel and a message line. If the clipboard holds a valid invite when the panel opens, the field is already filled and focus is on Connect; otherwise focus is in the field.
+- Join panel open: a panel with the label "Invite code", one text field, Paste, Connect, Cancel and a message line. The field has no box: the code is drawn in the monospace font, in the accent colour, at heading size, on an underline in the accent colour, and wraps onto a second line where it does not fit (A99). If the clipboard holds a valid invite when the panel opens, the field is already filled and focus is on Connect; otherwise focus is in the field.
 - Connecting: the panel shows "Connecting..." and Cancel.
 - Failed: the panel's message line shows the text from section 7.3 and the field keeps its text. After "Could not reach the host" the Connect button reads "Retry" until the field is edited.
 - Hosting failed: a line under Host match reads "Could not start a session. Check your connection." with Retry.
@@ -858,7 +873,7 @@ Escape does nothing on the main menu when no panel is open.
 
 ### 10.3 Lobby
 
-**Contents.** A Leave button; the invite code with Copy (host, online only) and the line "Copied to clipboard" after copying; the seat list: for each seat the team swatch, the name, "host" on seat 0, and READY or "..."; the match settings (the host edits them; others see the host's values, disabled): Terrain walls (Off, Random, Centre block, Two pillars, Three blocks, Offset pair, Two bars), Draft/ban (on or off), AI builder (Random or Counter-picking; shown only with an AI seat); the eight team entries of section 12.6 as a row of swatches; Ready; Start match (host only); Settings; the chat panel (section 10.11).
+**Contents.** A Leave button; the invite code with Copy (host, online only) and the line "Copied to clipboard" after copying, the code drawn as in the Join panel (monospace, accent colour, heading size, on an underline) with the line "Share this code" under it; the seat list: for each seat the team swatch, the name, "host" on seat 0, and READY or "..."; the match settings (the host edits them; others see the host's values, disabled): Terrain walls (Off, Random, Centre block, Two pillars, Three blocks, Offset pair, Two bars), Draft/ban (on or off), AI builder (Random or Counter-picking; shown only with an AI seat); the eight team entries of section 12.6 as a row of swatches; Ready; Start match (host only); Settings; the chat panel (section 10.11).
 
 **States.**
 - Waiting for players: an empty seat reads "Waiting for a player..."; Start is disabled with the reason "Waiting for all seats to be filled".
@@ -897,15 +912,15 @@ Escape does nothing on the main menu when no panel is open.
 
 **Contents.**
 - Top bar: "Round n", the build timer, the player's gold, "Packs k / 3", the army value, and every player's LP with their swatch and name (the local player first).
-- The shop, at the left: the packs that are not banned, grouped by tier, each with its shape, name, unit count and cost.
-- The arena: the ground, walls, the centre line and the local player's deploy zone outlined; every player's packs from earlier rounds (other players' packs of this round are not known and not shown); this round's own packs, drawn differently from locked ones (a dashed outline, and a padlock icon on locked packs); the selection; the placement ghost; the optional grid (lines every 10).
-- A toolbar: Undo, Grid, Rotate, Sell, each with its key in the tooltip; Lock in.
-- The selected-pack panel, bottom right (UI4): the kind's name and unit count; its effective stats (HP, damage, range, minimum range if any, attacks per second, move speed, armour, splash radius, barrier radius and HP if any), with a changed stat shown beside its base value; the pack's damage dealt, damage soaked and kills, last round and whole match (UN15); and one card per tech of that kind: name, effect text, and either "Owned", or the cost with Buy, or the reason it cannot be bought.
+- The shop, at the left: the packs that are not banned, grouped by tier, each with its shape, name, unit count and cost, and a stripe 4 points wide down its left edge in its tier's colour (section 12.12). The tier is named by the group's heading, so the stripe is not its only sign (A99).
+- The arena: the ground, walls, the centre line and the local player's deploy zone outlined; every player's packs from earlier rounds (other players' packs of this round are not known and not shown); this round's own packs, which the player can still move, each marked by an outline in the success colour around its box and a tint of that colour on the ground inside it (locked packs carry no mark at all, so the mark's presence, not its colour, tells them apart); the selection, as corner brackets around the pack's box; above each pack's box a label in small muted text with the pack's name and the round it was bought, as "Strikers · R2" (A99); the placement ghost, which has no label; the optional grid (lines every 10).
+- A toolbar: Undo, Grid, Rotate, Sell, each with its key in the tooltip; a hint line; Lock in. The hint line is one line of small muted text between Sell and Lock in that names the main controls with the keys bound at that moment; with the default keys it reads "Drag: move · R: rotate · Delete: sell · G: grid · Ctrl+Z: undo · Wheel: zoom". It is cut at the end, never wrapped, where the toolbar is too narrow (A99).
+- The selected-pack panel, docked at the right (UI4), shown only while a pack is selected; with nothing selected it is hidden and the arena view takes its space (section 10.12). It holds the kind's name and unit count; its effective stats (HP, damage, range, minimum range if any, attacks per second, move speed, armour, splash radius, barrier radius and HP if any), with a changed stat shown beside its base value; the pack's damage dealt, damage soaked and kills, last round and whole match (UN15); and one card per tech of that kind: name, effect text, and either "Owned", or the cost with Buy, or the reason it cannot be bought.
 - The chat panel.
 
 **States.**
 - Planning: as above.
-- Placing: after choosing a shop item, a ghost of the pack follows the cursor (mouse) or the placement cursor (keyboard, starting at the centre of the deploy zone). The ghost is drawn where the pack would land, so always inside the deploy zone (see Place below). An invalid spot shows a cross on the ghost and a short reason next to it: "Overlaps another pack" or "Too close to a wall"; "Outside your deploy zone" appears only for a move or drag of placed packs that is refused.
+- Placing: after choosing a shop item, a ghost of the pack follows the cursor (mouse) or the placement cursor (keyboard, starting at the centre of the deploy zone). The ghost starts turned so that the pack's width runs across the owner's screen at the seat's starting camera direction: for a seat whose direction (section 12.5) is along x, as both seats of `duel` are, it starts rotated; `build.rotate` turns it as usual. The ghost is drawn where the pack would land, so always inside the deploy zone (see Place below). On an invalid spot (it overlaps another pack, or a wall's blocked rectangle) the ghost is drawn in the warning colour, outline and units, and carries a cross; no sentence is shown, and Enter or a click does nothing.
 - Selection: one pack or several. Any pack on the field can be selected to inspect it, another player's included; only the local player's packs of this round can be changed. A click on empty ground, or Escape, clears the selection.
 - Waiting for plans (the Reveal state): as "Locked in".
 - Cannot buy: a shop item or tech card is disabled with the reason: "Not enough gold", "3 packs already bought this round", "You need a pack of this kind".
@@ -932,7 +947,7 @@ Escape does nothing on the main menu when no panel is open.
 | Clear the selection | click empty ground | Escape, when nothing is being placed |
 | Escape menu | | Escape, when there is nothing to cancel or clear |
 
-A move or rotation that would make the plan invalid (R8.25) is not applied, and the reason is shown as for placing. With several packs selected, the move applies to all or to none. Move, rotate and sell act only on the selected packs that are the local player's own packs of this round and leave any other selected pack alone. A sale that would leave a tech bought this round without a pack of its kind is refused with "A tech bought this round needs this pack". The grid toggle lasts until the game closes and is not saved.
+A move or rotation that would make the plan invalid (R8.25) is not applied; while a drag is over such a spot the dragged packs are drawn as an invalid ghost is, in the warning colour with a cross. With several packs selected, a move, a rotation or a sale applies to all of them or to none, and the whole action is one step for Undo (Q78). Move, rotate and sell act only on the selected packs that are the local player's own packs of this round and leave any other selected pack alone. A sale that would leave a tech bought this round without a pack of its kind is refused with "A tech bought this round needs this pack". The grid toggle lasts until the game closes and is not saved.
 
 **Focus and the field.** The arena is one stop in the Tab order, called the field, between the shop and the toolbar; a click on the arena also gives it focus. Choosing a shop item moves focus to the field, with the ghost at the centre of the deploy zone. While the field has focus: the arrow keys move the ghost or the selected packs, and with nothing being placed or selected they pan the camera; Enter places the ghost; Escape cancels the placement, or else clears the selection, or else opens the escape menu; Tab moves on. After a placement the new pack is selected and placing ends; placing with Shift held keeps the ghost for another pack of the same kind. While focus is on a control outside the field, the arrow keys belong to that control; the letter keys of section 12.10 work wherever focus is, except in a text field.
 
@@ -940,7 +955,7 @@ A move or rotation that would make the plan invalid (R8.25) is not applied, and 
 
 ### 10.6 Battle
 
-**Contents.** Top bar: "Round n", the battle clock counting down from 1:30 in battle time, each player's swatch, name, LP and count of living units. The arena: walls; units as their shapes with team colour and pattern; a health bar above a unit (by the Health bars setting), which is a bar whose length shows HP and which also changes from a full outline to a notched one below half, so it does not rely on colour; barriers as a ring at their radius with a second arc showing remaining barrier HP; projectiles; a brief ring where a splash landed; a brief mark where a unit died; a hit flash (a unit's fill lightens for 100 ms when it is hit); and, with the Damage numbers setting on, the HP each hit removed as a number above the unit for 0.6 s, drawn by `ui` from the simulation's `Hit` events. A status row: the sync line (section 7.5; not shown against the AI or in a replay); the speed control: three buttons 1x, 2x, 4x showing the player's choice, the speed in use, and who has chosen slower (R7.18). The chat panel (not against the AI). The debug overlay when on (section 13.7).
+**Contents.** Top bar: "Round n", the battle clock counting down from 1:30 in battle time, each player's swatch, name and LP. At the lower left of the arena view, above the chat lines: for each player the swatch, the name and the count of living units, as "8 units" (A99). The arena: walls; units as their shapes with team colour and pattern; a health bar above a unit (by the Health bars setting), which is a bar whose length shows HP and which also changes from a full outline to a notched one below half, so it does not rely on colour; barriers as a ring at their radius with a second arc showing remaining barrier HP; projectiles; a brief ring where a splash landed; a brief mark where a unit died; a hit flash (a unit's fill lightens for 100 ms when it is hit); and, with the Damage numbers setting on, the HP each hit removed as a number above the unit for 0.6 s, drawn by `ui` from the simulation's `Hit` events. A status row: the sync line (section 7.5; not shown against the AI or in a replay); the speed control: three buttons 1x, 2x, 4x showing the player's choice, the speed in use, and who has chosen slower (R7.18). The chat panel (not against the AI). The debug overlay when on (section 13.7).
 
 **States.** Fighting; waiting for the other player's check; results differ; other player disconnected (banner; the battle continues); a unit hovered or focused shows a card with its kind, HP of maximum, barrier HP if any, owner swatch and name, and its damage dealt, soaked and kills this round.
 
@@ -950,23 +965,30 @@ With reduced motion on, splash rings, death marks and hit flashes are not drawn,
 
 ### 10.7 Round result
 
-**Contents.** "Round n result"; the headline: "NAME wins the round" with the swatch, or "Draw", or "Time ran out: draw"; for each player a line with name, LP before, the change, LP after, and for the loser "survivors worth X"; on a timeout each line shows "N enemy units alive: -N"; the confirmation block; "Top packs this round" (highest damage dealt and highest damage soaked, with pack name and owner swatch; not shown when the round is not verified); Continue with the countdown. The panel leaves the final state of the field visible, and the camera still works.
+**Contents.** A panel in the centre of the screen: "Round n result"; the headline: "NAME wins the round" with the swatch, or "Draw", or "Time ran out: draw"; for each player a line with name, LP before, the change, LP after, and for the loser "survivors worth X"; on a timeout each line shows "N enemy units alive: -N"; the status line, empty for a verified round; "Damage this round", a bar chart (UI10); Continue with the countdown. The final state of the field stays visible around the panel, and the camera still works.
 
-**States of the confirmation block (UI6, HR3).**
+**Damage this round (UI10).** One row for each unit kind each player fielded in the battle, ranked by the damage that kind dealt in the round, highest first (on a tie the lower slot first, then the order of section 12.1). A row holds the owner's swatch, the kind's shape and name, a horizontal bar and the number. The longest bar belongs to the highest row and the others are in proportion. A bar is divided into one segment per pack of that kind, in purchase order, each as long as its pack's share, with a gap of 2 points between segments; a segment that is hovered or focused shows "Pack k: N". Bars are filled like a swatch, with the owner's colour and pattern and a one-pixel outline in the text colour; numbers stand beside the bars in normal text. Up to 8 rows show and the list scrolls. The chart is one stop in the Tab order: Up and Down move between rows, Left and Right between a row's segments. It is not shown when the round is not verified or not confirmed, because those statistics are discarded.
+
+**States of the status line (HR3).**
 - Checking: "Checking with the other player..."; LP changes shown as pending; Continue disabled; the countdown has not started (R7.22).
-- Verified: a check-mark icon, "Verified: both players computed the same result", and "result code 9f3a-c2e1" (R6.27), the same on every client.
+- Verified, and against the AI: nothing is shown. The status and the result code are in the log and the debug overlay (A94).
 - Not verified: a warning icon, "The two games computed different results. This round does not count and will be replayed.", and "A report was saved in the reports folder." On attempt 1 the first sentence is "The two games computed different results again. This match cannot be completed." (R7.12). The headline reads "Round not counted", and each player's line shows the LP unchanged with "no change".
 - Not confirmed: a warning icon and "The other player disconnected before confirming." The headline shows the result this client computed; each player's line shows the LP unchanged with "no change" (R7.13).
-- Against the AI: a check-mark icon and "Computed by this game. Result code ...".
 - Done, waiting for the host's next phase: "Waiting for the host..." in place of the countdown (R7.22).
 
 **Controls.** Continue (Enter or Space); Escape opens the escape menu. The next state follows section 4.1.
 
 ### 10.8 Game over
 
-**Contents.** "Match over"; the headline, the same on every client apart from wording: "You win" or "NAME wins the match" with the swatch; or "Draw"; or "Match ended: results could not be verified"; the reason: "NAME reached 0 LP in round n", "NAME surrendered", "NAME disconnected", "NAME ran out of waiting time", "NAME left the match", "NAME was disconnected: protocol error", "NAME sent a plan that breaks the rules", "Both players reached 0 LP in round n", "Both players sent a plan that breaks the rules"; "Verified in every round" with the match code (the result code of the last round), or which rounds were not (against the AI: "Computed by this game" with the match code; in a replay: the statuses the file records); a table of rounds with each round's winner; the best packs of the match by damage dealt, damage soaked and kills; Rematch, Save match file, Settings, Main menu; the banner "NAME wants a rematch".
+**Contents.** "Match over"; the headline, the same on every client apart from wording: "You win" or "NAME wins the match" with the swatch; or "Draw"; or "Match ended: results could not be verified"; the reason: "NAME reached 0 LP in round n", "NAME surrendered", "NAME disconnected", "NAME ran out of waiting time", "NAME left the match", "NAME was disconnected: protocol error", "NAME sent a plan that breaks the rules", "Both players reached 0 LP in round n", "Both players sent a plan that breaks the rules"; only when some round was not verified or not confirmed, a line with a warning icon naming those rounds (in a replay: as the file records them); a table of rounds with each round's winner; the best packs of the match by damage dealt, damage soaked and kills; the match statistics (UI11, below); Rematch, Save match file, Settings, Main menu; the banner "NAME wants a rematch".
 
 **States.** Decided on LP; surrender; forfeit (Rematch disabled when a player is gone); not verified; rematch requested by some players.
+
+**Match statistics (UI11).** Three charts over the rounds of the match, each with the round numbers along the bottom. `session` keeps what they need for as long as the match lasts: every player's plans, and each counted round's statistics per pack (R8.8). A round that did not count has no statistics and shows as a gap.
+- **Army value:** one line per player, the player's army value (R8.26) at the start of each round's battle.
+- **Tech share:** one line per player: the gold the player has spent on techs up to and including that round, as a percentage of that gold plus the army value.
+- **Damage by unit kind:** for one player at a time, chosen with a chooser that starts on the local player: a grid with one row per kind that player fielded (in the order of section 12.1) and one column per round; each cell holds a bar whose height is that kind's damage dealt in that round, on one scale for the whole grid.
+A player's line is labelled with swatch and name, and lines differ by more than colour: each seat has its own marker shape at every point (circle, square, triangle, diamond, then again with hollow markers) and its own dash pattern. Each chart is one stop in the Tab order; the arrow keys move from round to round, and the focused or hovered round shows its values as text. The charts scroll with the screen where they do not fit.
 
 **Controls.**
 
@@ -1019,9 +1041,9 @@ Opens over Ban, Build (also while waiting for plans), Battle and Result. The gam
 In the lobby and on every screen of an online match (NE7); there is no chat against the AI. It has two states.
 
 - **Closed:** new messages appear at the lower left, each as swatch, name and text, stay for 8 s and then fade out (with reduced motion they disappear without fading).
-- **Open:** a panel with the players of the match (swatch, name and, for every other player, a Mute toggle), the last 50 messages (the Up and Down keys or the wheel scroll them) and the input field. `chat.open`, or a click on the chat area, opens the panel with focus in the input field. Enter sends the text and closes the panel (with an empty field it only closes); Escape closes it without sending; Tab moves between the field, the list and the Mute toggles. The field accepts 200 characters and shows the count from 180 on.
+- **Open:** a panel with the players of the match (swatch, name and, for every other player, a Mute button), the last 50 messages (the Up and Down keys or the wheel scroll them) and the input field. `chat.open` (T by default, and rebindable like every action), the Enter key while no control of the interface has keyboard focus, or a click on the chat area, opens the panel with focus in the input field (Q75). Enter sends the text and closes the panel (with an empty field it only closes); Escape closes it without sending; Tab moves between the field, the list and the Mute buttons. The field accepts 200 characters and shows the count from 180 on.
 
-A muted player's messages are not shown and their name is marked "muted". A mute lasts as long as the session with that player (the lobby, the match and its rematches) and is not saved. Rules of delivery: R7.15.
+The Mute button is an icon button showing a speaker, with the tooltip "Mute NAME" or "Unmute NAME". While that player is muted it stays drawn pressed in, its speaker is drawn in the warning colour, and the speaker carries a slash, so the state does not rest on colour (W4). A muted player's messages are not shown and their name is marked "muted". A mute lasts as long as the session with that player (the lobby, the match and its rematches) and is not saved. Rules of delivery: R7.15.
 
 ### 10.12 Camera
 
@@ -1051,7 +1073,7 @@ These apply to every screen of section 10. The first milestone has no screen-rea
 - **R11.1 Keyboard (W1).** Every menu and control can be reached and used by keyboard alone, in the visual order: the main menu, hosting and joining, the lobby, settings and rebinding, bans, the shop, placing, selecting, moving, rotating and selling packs, techs, locking in, the battle's speed and inspection controls, chat and mute, the escape menu, and the result screens. The keys are those of sections 10.1 and 12.10.
 - **R11.2 Focus indicator (W2).** The focused control shows a ring in the focus colour, at least 2 pixels wide at 100% scale, with at least 3 : 1 contrast against the surface the control sits on (the ring is drawn around the control, one pixel away from it; section 12.12).
 - **R11.3 Text contrast (W3).** Text has a contrast of at least 4.5 : 1 against its background (3 : 1 for text of 24 pixels or more), on every screen. Text is never drawn on a team colour (section 12.6).
-- **R11.4 Not colour alone (W4).** Teams differ by colour and pattern and are named in text. Health is a bar length and a shape change. Alerts carry an icon and words. Selection is an outline shape; a locked pack carries a padlock; an invalid placement carries a cross and a reason; a banned kind carries a cross and the word BANNED; verified, not verified and not confirmed each carry an icon and a sentence.
+- **R11.4 Not colour alone (W4).** Teams differ by colour and pattern and are named in text. Health is a bar length and a shape change. Alerts carry an icon and words. Selection is an outline shape; a pack that can still be moved carries an outline and a ground tint that a locked pack lacks; an invalid placement carries a cross as well as the warning colour; a banned kind carries a cross and the word BANNED; a muted player's button is pressed in and slashed; not verified and not confirmed each carry an icon and a sentence; the lines of a chart differ by marker and dash.
 - **R11.5 Reduced motion (W5).** With the setting on: camera easing is off; there is no screen shake, flash, fading or animated transition; splash rings, death marks and hit flashes are not drawn. Units and projectiles still move, because that is the game itself.
 - **R11.6 Escape and blocking (W6).** Escape closes the open menu, panel or dialog and returns focus to the control it came from. An open menu, dialog or text field blocks game and camera input.
 - **R11.7 Labels (W7).** Every control has a visible text label or a tooltip naming it, also shown on keyboard focus. The key bindings are listed on the Controls page of the settings.
@@ -1215,33 +1237,33 @@ Every number below lives once and is read from there by rules and interface alik
 
 ### 12.5 Layouts, deploy zones and walls
 
-A layout is a row of data: the arena size, the seats, and the wall layouts it allows (TC4). Coordinates: x grows to the right and y grows downward in the layout's own frame; (0, 0) is one corner of the arena.
+A layout is a row of data: the arena size (its extent along x, then along y), the seats, and the wall layouts it allows (TC4). Coordinates: x grows to the right and y grows downward in the layout's own frame; (0, 0) is one corner of the arena.
 
 | Layout | Number | Arena | Seats | Walls allowed | Offered in the lobby |
 | --- | --- | --- | --- | --- | --- |
-| `duel` | 0 | 1,680 x 960 | 2 | layouts 1 to 5 | yes |
+| `duel` | 0 | 960 x 1,680 | 2 | layouts 1 to 5 | yes |
 | `test-8` | 1 | 1,680 x 960 | 8 | none | no: automated tests only |
 
 Seats of `duel`:
 
 | Slot | Team | Deploy zone (x from, x to, y from, y to) | Camera start: the world direction that points up the screen |
 | --- | --- | --- | --- |
-| 0 | 0 | 0, 840, 0, 960 | (+1, 0) |
-| 1 | 1 | 840, 1,680, 0, 960 | (-1, 0) |
+| 0 | 0 | 0, 480, 0, 1,680 | (+1, 0) |
+| 1 | 1 | 480, 960, 0, 1,680 | (-1, 0) |
 
-Each player therefore starts with their own half at the bottom of the screen and the opponent's at the top, by rotating the camera; the world is never mirrored.
+Each player therefore starts with their own half at the bottom of the screen and the opponent's at the top, by rotating the camera; the world is never mirrored. The duel arena is wider than it is deep (A98): seen this way it is 1,680 across the screen and 960 from the player's back edge to the opponent's, so the whole field fills a wide window.
 
-Seats of `test-8`: slot s (0 to 7) has team s and the deploy zone x from 420 x (s % 4) to 420 x (s % 4) + 420, y from 480 x (s / 4) to 480 x (s / 4) + 480 (whole-number division).
+Seats of `test-8`: slot s (0 to 7) has team s and the deploy zone x from 420 x (s % 4) to 420 x (s % 4) + 420, y from 480 x (s / 4) to 480 x (s / 4) + 480 (whole-number division). Camera start, the world direction that points up the screen: (0, +1) for slots 0 to 3 and (0, -1) for slots 4 to 7, so that each seat starts with its own zone at the bottom of the screen, as in `duel` (Q56).
 
 Wall layouts. Each wall is an axis-aligned rectangle given as centre x, centre y, half width, half height. Walls block movement (R8.4), paths (R8.2), line of sight (R8.13) and projectiles (R8.8), and a pack cannot be placed on one or in the blocked cells around it (R8.24). They cannot be damaged. In every wall layout the blocked rectangles of the walls (R8.2) are at least 40 apart and at least 40 from the arena's edge. [Later: destructible cover.]
 
 | Number | Name in the lobby | Walls |
 | --- | --- | --- |
-| 1 | Centre block | (840, 480, 40, 80) |
-| 2 | Two pillars | (840, 288, 30, 60), (840, 672, 30, 60) |
-| 3 | Three blocks | (840, 240, 50, 40), (840, 480, 50, 40), (840, 720, 50, 40) |
-| 4 | Offset pair | (810, 384, 20, 60), (870, 576, 20, 60) |
-| 5 | Two bars | (840, 192, 60, 30), (840, 768, 60, 30) |
+| 1 | Centre block | (480, 840, 40, 80) |
+| 2 | Two pillars | (480, 504, 30, 60), (480, 1,176, 30, 60) |
+| 3 | Three blocks | (480, 420, 50, 40), (480, 840, 50, 40), (480, 1,260, 50, 40) |
+| 4 | Offset pair | (450, 672, 20, 60), (510, 1,008, 20, 60) |
+| 5 | Two bars | (480, 336, 60, 30), (480, 1,344, 60, 30) |
 
 ### 12.6 Team colours and patterns
 
@@ -1250,21 +1272,23 @@ Eight entries, one per possible seat. A player picks one in the lobby; no two pl
 | Number | Name | Colour | Pattern | Contrast with the arena ground `#1B1E24` |
 | --- | --- | --- | --- | --- |
 | 1 | Orange | `#E69F00` | solid | 7.4 : 1 |
-| 2 | Sky blue | `#56B4E9` | diagonal stripes | 7.2 : 1 |
+| 2 | Sky blue | `#56B4E9` | stripes | 7.2 : 1 |
 | 3 | Green | `#009E73` | dots | 4.9 : 1 |
-| 4 | Yellow | `#F0E442` | horizontal stripes | 12.6 : 1 |
+| 4 | Yellow | `#F0E442` | one band | 12.6 : 1 |
 | 5 | Blue | `#3D7FE0` | cross-hatch | 4.2 : 1 |
-| 6 | Vermilion | `#D55E00` | vertical stripes | 4.3 : 1 |
-| 7 | Purple | `#CC79A7` | checks | 5.5 : 1 |
+| 6 | Vermilion | `#D55E00` | half | 4.3 : 1 |
+| 7 | Purple | `#CC79A7` | quarters | 5.5 : 1 |
 | 8 | Grey | `#BBBBBB` | rings | 8.7 : 1 |
 
 How they are used:
 
 - A unit is its kind's shape (section 12.9) filled with its team's colour, with the team's pattern drawn inside the shape in the ink colour `#14171C`. The pattern's lines are 1/5 of the unit's radius wide (2/5 with the Team patterns setting on "bold"), so the pattern scales with the unit and never extends beyond it; a line that would be thinner than one pixel is drawn one pixel wide.
+- The pattern is fixed to the unit and turns with it (A89). So that a pattern is known whichever way it is turned, the eight differ by what is drawn, with r the unit's radius: **solid**, nothing; **stripes**, parallel lines r / 2 apart; **dots**, discs of radius 4/25 r on a square grid r / 2 apart, one at the centre; **one band**, a single band r / 2 wide through the centre; **cross-hatch**, two sets of parallel lines at right angles, 3/4 r apart; **half**, the half of the shape on one side of a line through the centre, in ink; **quarters**, the two opposite quarters of the shape that two lines at right angles through the centre cut off, in ink; **rings**, two circles about the centre with radii 7/20 r and 3/4 r. When the unit faces up the screen, stripes, the band and the lines of cross-hatch and quarters run at 45 degrees; the ink half is the left one and the ink quarters are the front and the back ones. In a swatch the same patterns are drawn in that position.
+- A rim in the team's colour, r / 10 wide and never less than one pixel, runs just inside the shape's edge, and the pattern is not drawn on it, so the outline of a thin shape stays whole (A88).
 - In the interface a team is always shown as a swatch (colour and pattern, with a one-pixel outline in the text colour) next to the player's name in normal text. Text is never placed on a team colour.
 - In messages, `colour` is the entry's number, 1 to 8.
 - Projectiles are tinted with their team's colour; their team is also shown by where they come from and where they are heading.
-- A separate team marker drawn on top of units is not part of the first milestone. It is explored in the mockups, and adopted only if it fits on the unit. [Later]
+- There is no separate team marker on top of units: explored in the mockups, a marker large enough to read hides the smallest units (A87).
 
 ### 12.7 Scavenge spawn offsets
 
@@ -1299,7 +1323,7 @@ The only place that says how a unit kind is drawn (UI8, UI9). Each shape is draw
 | --- | --- | --- |
 | Striker | triangle, pointing the way the unit faces | 10 |
 | Sentinel | square | 20 |
-| Ranger | diamond | 10 |
+| Ranger | narrow diamond, its long axis the way the unit faces | 10 |
 | Scout | ring (a circle with a hollow centre) | 8 |
 | Bruiser | hexagon | 15 |
 | Artillery | pentagon | 15 |
@@ -1309,11 +1333,11 @@ The only place that says how a unit kind is drawn (UI8, UI9). Each shape is draw
 | Dragoon | octagon | 15 |
 | Berserker | five-pointed star | 15 |
 | Shield | trapezoid, wide side at the base | 15 |
-| Interceptor | X shape | 10 |
+| Interceptor | three arms, 120 degrees apart, one pointing the way the unit faces | 10 |
 
-A unit faces its target, or its direction of movement when it has none, and the centre of the arena before it has had either; facing is display only and is not in the simulation state. Every shape turns with the facing, though it shows only on those that are not symmetric.
+A unit faces its target, or its direction of movement when it has none, and the centre of the arena before it has had either; facing is display only and is not in the simulation state. Every shape turns with the facing, and its pattern with it. No two kinds are the same shape turned (A86).
 
-Proportions and times, starting values that the mockups (section 15) may change through this table. With r the kind's radius: each polygon is the regular one with its corners on the circle of radius r; the ring's hole has radius r / 2; the arms of the plus sign and of the X are r / 3 wide; the star's inner corners are at r / 2; the chevron is a triangle whose back is notched to its centre; the trapezoid's top is half its base. The health bar is 2 r wide and r / 4 high, never less than 3 pixels high, and sits r / 2 above the shape. A splash ring is drawn at the splash radius for 300 ms; a death mark, an X of the unit's size in the colour `#A9B4C2`, for 600 ms. A damage number rises by 12 points during its 0.6 s and fades over the last 0.2 s. Projectiles, in world units and never smaller than 2 pixels: a bullet is a dot of radius 2, a laser a line 12 long and 1.5 wide along its direction, a rocket a diamond 8 long and 4 wide.
+Proportions and times, starting values that the mockups (section 15) may change through this table. With r the kind's radius: each polygon is the regular one with its corners on the circle of radius r; the narrow diamond is 2 r long and 11/10 r wide; the ring's hole has radius r / 2; the arms of the plus sign and of the three-armed shape are r / 3 wide and reach from the centre to the circle; the star's inner corners are at r / 2; the chevron is a triangle whose back is notched to its centre; the trapezoid's top is half its base. The health bar is 2 r wide and r / 4 high, never less than 3 pixels high, and sits r / 2 above the shape. A splash ring is drawn at the splash radius for 300 ms; a death mark, an X of the unit's size in the colour `#A9B4C2`, for 600 ms. A damage number rises by 12 points during its 0.6 s and fades over the last 0.2 s. Projectiles, in world units and never smaller than 2 pixels: a bullet is a dot of radius 2, a laser a line 12 long and 1.5 wide along its direction, a rocket a diamond 8 long and 4 wide.
 
 ### 12.10 Input actions and default keys
 
@@ -1351,7 +1375,7 @@ Fixed keys and buttons, shown in the list but not rebindable, because they are h
 
 How a key press is matched: a binding fires when its key goes down with exactly the Ctrl and Alt state the binding names. Bindings with Ctrl or Alt whose action is active in the current state are matched before the interface sees the key (section 5.4), so Ctrl+Enter locks in and does not activate the focused control. No action fires while a text field has focus, and none but `display.toggle_fullscreen` while a menu or dialog is open.
 
-Rebinding rules: on the Controls page each action shows its two slots, each with Change and Clear. Change waits for a key (with or without Ctrl and Alt); Escape cancels. Two actions conflict when they hold the same key with the same modifiers and their "Active when" entries share a state. On a conflict the page names the other action and offers Swap (the other action's slot gets the key this slot held before) or Cancel. The fixed keys cannot be assigned alone: Tab, Enter, Space, Escape and the arrow keys are accepted only together with Ctrl or Alt. "Reset this page" restores the defaults.
+Rebinding rules: on the Controls page each action shows its two slots, each with Change and Clear. Change waits for a key (with or without Ctrl and Alt); Escape cancels. Two actions conflict when they hold the same key with the same modifiers and their "Active when" entries share a state. An action that is active only "when debug tools are on" takes part in conflicts only while the debug tools setting is on, so with the setting off its keys are free for other actions; if the setting is then switched on while another action holds such a key, that other action keeps the key and the debug action's slot is emptied (Q75). On a conflict the page names the other action and offers Swap (the other action's slot gets the key this slot held before) or Cancel. The fixed keys cannot be assigned alone: Tab, Enter, Space, Escape and the arrow keys are accepted only together with Ctrl or Alt. "Reset this page" restores the defaults.
 
 ### 12.11 Client settings
 
@@ -1420,7 +1444,7 @@ Loading: a value outside its range is clamped; a value of the wrong type, or a m
 | Interface | Team patterns | normal, bold (pattern lines twice as wide, section 12.6) | normal | yes |
 | Interface | Health bars | always, when damaged, never | when damaged | yes |
 | Interface | Damage numbers (section 10.6) | on, off | off | yes |
-| Network | Display name | up to 24 characters | "Player" and four digits, made at the first start | yes |
+| Network | Display name | up to 24 characters; a longer one found in the settings file is replaced by the default (Q74) | "Player" and four digits, made at the first start | yes |
 | Network | Relay address (under Advanced) | empty, or a relay URL | empty | yes |
 | Logging | Game event level | normal, detail | normal | yes |
 | Logging | Diagnostics level (our own crates; other crates stay at warn) | error, warn, info, debug | warn | yes |
@@ -1440,7 +1464,7 @@ The theme's colours. Every pair used for text or for a control passes the contra
 | Warning and error | `#FF8A80` | 7.9 : 1 | 6.9 : 1 | 5.7 : 1 |
 | Success | `#7BD88F` | 10.3 : 1 | 9.1 : 1 | 7.5 : 1 |
 
-Text on the accent fill uses `#14171C` (7.8 : 1). The arena ground is `#1B1E24`; walls are `#6B7686` (3.6 : 1 on the ground); the deploy-zone line is `#8FA3B8` (6.4 : 1). These world colours, and the death mark's, are held in `render`'s look table, not in the `ui` theme. The mockups (section 15) may change these colours through a change to this table.
+Text on the accent fill uses `#14171C` (7.8 : 1). The tier stripes of the shop (section 10.5) are the muted text colour for tier 1, the accent colour for tier 2 and `#E8B84A` for tier 3 (7.1 : 1 on a raised control; a stripe needs 3 : 1). The arena ground is `#1B1E24`; walls are `#6B7686` (3.6 : 1 on the ground); the deploy-zone line is `#8FA3B8` (6.4 : 1). These world colours, and the death mark's, are held in `render`'s look table, not in the `ui` theme. The mockups (section 15) may change these colours through a change to this table.
 
 The pairs the automated check computes (R11.8): each of the six roles above on each of the three backgrounds, at 4.5 : 1; the text on the accent fill, at 4.5 : 1; the focus ring on each of the three backgrounds, at 3 : 1 (the ring is drawn around a control, on the surface the control sits on, with a gap of one pixel, so that surface is what is behind it); each team colour of section 12.6 on the arena ground and on each of the three backgrounds, at 3 : 1; walls and the deploy-zone line on the arena ground, at 3 : 1.
 
@@ -1603,7 +1627,7 @@ Budgets 1 to 4 and 10 of section 9.3: `mech-bench duel-2000`, `mech-bench ffa-50
 
 Off by default in release builds; on with `--debug`; always available in debug builds (DV5). In an online match only the overlay and the fault injection work. The debug screens are in English only, are not in the text table, and are outside the accessibility checks of section 11, though they are built from the same controls and work by keyboard.
 
-- **Overlay** (`debug.overlay`): tick time (last and average), unit and projectile counts, the current tick, the last digest, frame time, the connection path and the round trip of the last `Ping`.
+- **Overlay** (`debug.overlay`): tick time (last and average), unit and projectile counts, the current tick, the last digest, the status (verified, not verified, not confirmed) and result code of the last finished round and of the match, frame time, the connection path and the round trip of the last `Ping`.
 - **Debug panel** (`debug.panel`): a small window with a check box for each view: the distance field of a chosen team (as shaded cells), the uniform grid, unit IDs, targets (a line from each unit to its target), hit discs.
 - **Sandbox:** a screen reached from an extra button on the main menu. For each of the two sides: a count from 0 to 10 for each pack kind and a check box for each tech of each kind. A seed field, a wall layout choice, and the buttons Run, Pause, Step (one tick), Reset and Back; a speed choice of 1x, 2x, 4x, 8x and 16x (here up to 32 ticks may run per frame). Run places the packs with the AI's placement rule (R8.34), using one generator seeded with the seed: side 0 first, then side 1, kinds in the order of section 12.1; a pack for which the rule finds no place is left out. Every checked tech is applied in the order of section 12.3, without gold or the limits of R8.22. Then it creates the battle with the seed as round seed and shows it on the Battle screen's view.
 - **Fault injection:** `--debug-corrupt TICK` adds 1 raw unit to the HP of the lowest-ID living unit in every battle on this client, replays and the re-run for a mismatch report included, to exercise the mismatch path in a two-client match (HR3, LG3). It is applied when the state's tick count becomes TICK, before that tick's digest is taken (for 0: when the battle is created); if no unit is alive then, nothing happens.
@@ -1634,7 +1658,7 @@ Each criterion can be checked by a test, a command or a walkthrough, and names t
 | # | Milestone | Criterion | Proves |
 | --- | --- | --- | --- |
 | AC1 | First | The same match file run twice by `mech-harness run`, on Windows and on Linux, prints identical digests and results. | HR1, HR2, HR9, DV1 |
-| AC2 | First | In a two-client match every round's Result screen shows the same winner, LP changes and result code on both clients, and both logs hold equal final digests for every round. | HR1, HR2, HR3, UI6 |
+| AC2 | First | In a two-client match every round's Result screen shows the same winner and LP changes on both clients, and both logs hold the status "verified" and equal final digests for every round. | HR1, HR2, HR3, UI6 |
 | AC3 | First | With `--debug-corrupt` on one client, both clients show "Results differ" during the battle and "Round not counted" on the Result screen, no LP changes, the round is replayed, and both write a mismatch report from which `mech-harness compare` names the first differing tick and entity. | HR3, LG3 |
 | AC4 | First | A second mismatch in the same round ends the match on both clients with no winner. | HR3 |
 | AC5 | First | `mech-bench`, the game's bench scene, the two-client test's byte counters and the memory reading show that no budget of section 9.3 marked first is exceeded on the reference machine or one that is not faster, and review of the tick steps finds no loop over all pairs of units. | HR4, TC7, DV3 |
@@ -1735,6 +1759,7 @@ Nothing here is started until treemom opens the next milestone.
 - Other languages; screen-reader support.
 - Signed Windows builds; macOS, web and ARM builds.
 - Play on a local network without the internet; short typed room codes; spectators.
+- In a match of three or more players, a player who is out may keep watching, with a full view of every other player during the build phase, or leave to their own Game over screen, which shows the match so far and leads back to the main menu (Q77).
 - Old backlog ideas listed at the end of `context/legacy.md`.
 
 ### 15.3 Out of scope
@@ -1810,7 +1835,8 @@ Every item of `context/definition-of-done.md`, with the section of this document
 | UN20 | 6.6, 7.7, 8.2, 8.4, 8.5, 8.6, 8.7, 10.12 | UI1 | 10.1, 10.2, 10.3 | UI2 | 10.4 |
 | UI3 | 10.5 | UI4 | 10.5 | UI5 | 10.6 |
 | UI6 | 10.7, 10.8 | UI7 | 10.10 | UI8 | 12.9 |
-| UI9 | 12.9, 5.5 | CA1 | 10.12 | CA2 | 10.12 |
+| UI9 | 12.9, 5.5 | UI10 | 10.7 | UI11 | 10.8 |
+| CA1 | 10.12 | CA2 | 10.12 | | |
 | CA3 | 10.12, 9.3 | CA4 | 10.12, 6.8 | CA5 | 10.12 |
 | NE1 | 7.3 | NE2 | 7.3 | NE3 | 7.1, 7.8 |
 | NE4 | 7.6 | NE5 | 7.2, 7.3 | NE6 | 7.12 |
@@ -1861,20 +1887,20 @@ Which model and effort setting each tier means is recorded in `context/setup.md`
 | 12 | Interface base: theme, text table, scale, focus and keyboard rules, the screen router with every screen registered as an empty module, and the pieces several screens share (team swatch, kind icon, LP strip, the banner line with its texts, confirmation dialog, chat panel); the accessibility checks as a harness every screen plugs into | `ui` | 7.6, 10.1, 10.11, 10.13, 11, 12.6, 12.9, 12.12 | 2, 11 | Standard |
 | 13 | Distance fields and line of sight | `sim` | 6.2, 8.2, 8.3, 12.5 | 3, 4 | Deep |
 | 14 | Battle state: effective stats, creating a battle with its pack positions and unit IDs, canonical bytes and the digest input, the uniform grid, and the frame of the tick with its end test; worked examples 6 and 13 | `sim` | 6.3, 6.5 to 6.8, 8.1, 8.4, 8.8, 8.9, 8.13, 12.3 | 13 | Deep |
-| 15 | Match rules: match state, economy, plan validation, bans, round result, match end; worked examples 14 to 17 and 19 | `sim` | 6.3, 8.8 to 8.11, 8.13, 12.2, 12.4, 12.8 | 3, 4 | Deep |
+| 15 | Match rules: match state, economy, plan validation, bans, round result, match end; worked examples 14 to 17 and 19 | `sim` | 6.3, 8.2, 8.8 to 8.11, 8.13, 12.2, 12.4, 12.8 | 3, 4, 13 | Deep |
 | 16 | Targeting, movement, separation, walls, holding position | `sim` | 6.2, 8.3, 8.4, 12.3, 12.4 | 14 | Deep |
 | 17 | Attacks and damage: timers, the attack list, damage, interception, the techs that change them, and creating a projectile; worked examples 1 to 5, 7, 8 and 18 | `sim` | 6.2, 6.4, 8.3 to 8.6, 8.13, 12.3, 12.4 | 14 | Deep |
 | 18 | Projectiles in flight, barriers, kill effects and the techs that change them; worked examples 9 to 12 | `sim` | 6.2, 6.4, 8.4, 8.6, 8.7, 8.13, 12.3, 12.4, 12.7 | 17 | Deep |
 | 19 | Proof of the simulation: determinism tests, the scenarios, whole-battle tests, golden digests with their CI step, `mech-bench`, and the `scenario` command of `mech-harness` | `sim`, `bench`, `harness` | 9, 13.5, 13.6, 13.8, 13.9 | 15, 16, 18 | Standard |
 | 20 | The AI's two builders | `ai` | 6.4, 8.9, 8.12, 12.1 to 12.3 | 5, 15 | Standard |
-| 21 | A match against the AI, headless: the lobby, the state machine, timers, the plan exchange (nonce, commitment, seed, validation), battle pacing and speed, events, the match file's contents, and the fault-injection hook | `session` | 4, 5.3, 5.4, 6.7, 7.4, 7.5, 7.7, 8.9, 8.10, 12.4, 13.2, 13.3, 13.7 | 2, 14, 20 | Deep |
+| 21 | A match against the AI, headless: the lobby, the state machine, timers, the plan exchange (nonce, commitment, seed, validation), battle pacing and speed, events, the match file's contents, and the fault-injection hook | `session` | 4, 5.3, 5.4, 6.7, 7.4, 7.5, 7.7, 8.9, 8.10, 12.4, 13.2, 13.3, 13.7 | 2, 14, 20, 22 | Deep |
 | 22 | The draft plan: buy, place, move, rotate, sell, undo, moves of several packs, and the reason for each refusal | `session` | 6.3, 8.9, 10.5 | 2, 15 | Standard |
 | 23 | An online match, headless: lobby messages, relaying, confirmation between clients, late and gone players, surrender, leaving, rematch, chat; the two-client and eight-client tests | `session` | 7.1 to 7.3, 7.5, 7.6, 7.8 to 7.12, 13.8 | 9, 21 | Deep |
 | 24 | The mismatch-report re-run and the rest of `mech-harness` | `session`, `harness` | 6.5, 13.3 to 13.5, 13.7 | 8, 19, 23 | Standard |
 | 25 | Screens outside a match: main menu, Join panel, lobby, settings with staging and rebinding | `ui` | 7.3, 10.2, 10.3, 10.9, 12.10, 12.11 | 6, 12 | Standard |
 | 26 | The Build screen | `ui` | 8.9, 10.5, 12.2, 12.3 | 12, 22 | Standard |
 | 27 | The other match screens: draft/ban, battle, round result, game over, escape menu | `ui` | 7.5, 7.7, 10.4, 10.6 to 10.8, 10.10 | 12 | Standard |
-| 28 | Drawing the world: arena, walls, units between ticks, bars, barriers, projectiles, marks, selection and ghost, debug views | `render` | 6.8, 10.5, 10.6, 10.12, 10.13, 11, 12.9, 13.7 | 7, 11, 14 | Standard |
+| 28 | Drawing the world: arena, walls, units between ticks, bars, barriers, projectiles, marks, selection and ghost, debug views | `render` | 6.8, 10.5, 10.6, 10.12, 10.13, 11, 12.9, 13.7 | 7, 11, 14, 15 | Standard |
 | 29 | The game program: window, event loop, input order, frame loop, display modes, clock and random source, clipboard, first-run name, worker thread, command line; a whole match against the AI on screen | `game` | 4.1, 5.3, 5.4, 10.2, 10.9, 10.10, 10.12, 12.10, 13.1 to 13.3, 13.7 | 7, 8, 21, 22, 25, 26, 27, 28 | Deep |
 | 30 | Online play in the game: the transport wired in, hosting and joining, network diagnostics | `game` | 7.1, 7.3, 7.6, 7.11, 10.9, 12.11, 13.2 | 10, 23, 29 | Standard |
 | 31 | Debug tools, the sandbox, the bench scene, replay, and the fault-injection option | `game`, `ui` | 9.3, 13.3, 13.7 | 24, 30 | Standard |
@@ -1890,12 +1916,12 @@ Which model and effort setting each tier means is recorded in `context/setup.md`
 | 1 | 1 | 1 |
 | 2 | 2, 3, 5 to 7, 9 | 6 |
 | 3 | 4, 8, 10, 11 | 4 |
-| 4 | 12, 13, 15 | 3 |
-| 5 | 14, 20, 22, 25, 27 | 5 |
-| 6 | 16, 17, 21, 26, 28 | 5 |
-| 7 | 18, 23, 29 | 3 |
-| 8 | 19, 30 | 2 |
-| 9 | 24 | 1 |
+| 4 | 12, 13 | 2 |
+| 5 | 14, 15, 25, 27 | 4 |
+| 6 | 16, 17, 20, 22, 28 | 5 |
+| 7 | 18, 21, 26 | 3 |
+| 8 | 19, 23, 29 | 3 |
+| 9 | 24, 30 | 2 |
 | 10 | 31 | 1 |
 | 11 | 32 | 1 |
 | 12 | 33 | 1 |

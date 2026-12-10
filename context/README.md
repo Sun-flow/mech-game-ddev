@@ -28,7 +28,7 @@ Then run `python3 context/check.py`.
 | `open-questions.md` | Open questions with proposed defaults; answered questions |
 | `decisions/` | One note per decision or batch of answers from treemom |
 | `reference-mechabellum.md` | Reference note on Mechabellum: what its install folder and public sources show, in our own words |
-| `design/` | The design index (`design/README.md`), one design note per system, the balance parity note, and `design/wireframes/` with a text wireframe per core screen |
+| `design/` | The design index (`design/README.md`), one design note per system, the balance parity note, `design/wireframes/` with a text wireframe per core screen, and `design/mockups/` with a mockup image per screen of `SPECS.md` section 10 |
 | `domain.md` | Entities, relationships and data consistency rules |
 | `deliverables/` | One checklist per deliverable (`specs.md`, `mockups.md`, `prototype.md`) and the final review script (`final-review.md`) |
 | `todo.md` | The plan as phases with checkboxes; "Later" at the bottom |
