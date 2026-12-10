@@ -19,7 +19,7 @@ use crate::constants::FLOW_CONSTANTS;
 use crate::match_flow::fault::corrupt_if_due;
 use crate::match_flow::pacing::BattlePacer;
 use crate::output::PresentationEvent;
-use crate::view::{MatchEnd, PlayMode, RoundSummary, TickDigest};
+use crate::view::{MatchEnd, PlayMode, RoundCheck, RoundSummary, TickDigest};
 
 /// R6.28: a digest is taken after every tick whose new tick value is a
 /// multiple of this.
@@ -315,9 +315,6 @@ impl Match {
             summary.outcome = Some(result.outcome);
             summary.winner_team = result.winner_team;
         }
-        // "The match code: the final digest of the last round"; `None` only
-        // "when no battle finished".
-        self.match_code = Some(digest);
         fight.ended = Some(Ended {
             result,
             lp: self
@@ -401,6 +398,13 @@ impl Match {
         }
         self.record
             .finish_attempt(fight.battle.tick, ended.digest, status);
+        // Section 13.7: "the last round whose status became final".
+        self.last_check = Some(RoundCheck {
+            round: fight.round,
+            attempt: fight.attempt,
+            status,
+            digest: ended.digest,
+        });
         if let Some(summary) = self.summaries.last_mut() {
             summary.status = status;
         }

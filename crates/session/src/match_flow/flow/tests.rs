@@ -1859,6 +1859,16 @@ fn not_verified_twice() -> Client {
     assert_eq!(client.phase(), PhaseName::Result);
     settle_round(&mut client.session, AttemptStatus::NotVerified);
     client.step(0);
+    // Section 13.7: the match so far is "not verified if the last attempt
+    // of some round was not verified".
+    client.in_match(|view| {
+        let round = view.last_round.expect("a round has finished");
+        assert_eq!((round.round, round.attempt), (1, 1));
+        assert_eq!(round.status, AttemptStatus::NotVerified);
+        let whole = view.match_check.expect("a round has finished");
+        assert_eq!(whole.status, AttemptStatus::NotVerified);
+        assert_eq!(whole.digest, round.digest);
+    });
     client
 }
 

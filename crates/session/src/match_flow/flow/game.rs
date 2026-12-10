@@ -8,7 +8,7 @@ use protocol::event::{EventKind, EventSeat, PhaseName};
 use protocol::hash::walls_in_use;
 use protocol::match_file::{AttemptStatus, FileSeat, OutReason};
 use protocol::message::{self as wire, AiBuilder, BattleSpeed, LobbyState, PhaseKind, SeatKind};
-use protocol::{EventContext, GameEvent, MatchId, Message, StateDigest};
+use protocol::{EventContext, GameEvent, MatchId, Message};
 use sim::data::rule_constants;
 use sim::rules::{begin_round, new_match};
 use sim::{LayoutId, MatchState, Slot, TeamId, UnitKind};
@@ -21,7 +21,7 @@ use crate::constants::FLOW_CONSTANTS;
 use crate::draft::DraftPlan;
 use crate::match_flow::record::MatchRecord;
 use crate::output::PresentationEvent;
-use crate::view::{MatchEnd, PlayMode, RevealedBan, RoundSummary, TickDigest};
+use crate::view::{MatchEnd, PlayMode, RevealedBan, RoundCheck, RoundSummary, TickDigest};
 
 /// A match on one client, from `Start` to the moment the player leaves it
 /// or everyone is back in the lobby.
@@ -53,8 +53,9 @@ pub(super) struct Match {
     /// on. A round that decides the match on life points sets it while its
     /// Result screen is still up; nothing changes it afterwards.
     pub(super) decided: Option<MatchEnd>,
-    /// The final digest of the last battle that finished (section 10.8).
-    pub(super) match_code: Option<StateDigest>,
+    /// Section 13.7: the last round whose status became final, for the
+    /// debug overlay.
+    pub(super) last_check: Option<RoundCheck>,
     /// The latest digest of the current battle (section 13.7).
     pub(super) last_digest: Option<TickDigest>,
 }
@@ -245,7 +246,7 @@ impl Match {
             record,
             summaries: Vec::new(),
             decided: None,
-            match_code: None,
+            last_check: None,
             last_digest: None,
         };
         // `match_started` is outside any round, whatever the first phase is.

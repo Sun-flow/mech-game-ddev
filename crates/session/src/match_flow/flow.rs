@@ -14,8 +14,10 @@
 //! the host, or plays against the AI, the flow also paces the match: it
 //! writes the host's `Lobby`, `Start` and `Phase` messages (R7.1, R7.7).
 //!
-//! Package 23 builds on this file once it is filled in: it may call anything
-//! `pub(crate)` here and changes nothing here.
+//! Package 23 builds on this file: it may call anything `pub(crate)` here
+//! and changes nothing here. That includes the two functions of a host's
+//! lobby, [`open_online_lobby`] and [`seat_joiner`], which are written here
+//! because the lobby is this module's (treemom, 2026-12-10).
 
 use protocol::match_file::{AttemptStatus, OutReason};
 use protocol::message::{self as wire, AiBuilder, PhaseKind};

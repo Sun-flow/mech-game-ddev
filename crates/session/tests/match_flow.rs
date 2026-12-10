@@ -27,9 +27,9 @@ use protocol::{
 use session::draft::{DraftEdit, EditRefusal};
 use session::match_flow::BattlePacer;
 use session::view::{
-    BanStage, BanView, BuildStage, BuildView, Confirmation, EscapeOptions, GameOverView, MatchEnd,
-    MatchView, OnlineView, PhaseView, Place, PlayMode, PlayerView, ResultClock, RevealedBan,
-    RoundSummary, TickDigest,
+    BanStage, BanView, BuildStage, BuildView, Confirmation, EscapeOptions, GameOverView,
+    MatchCheck, MatchEnd, MatchView, OnlineView, PhaseView, Place, PlayMode, PlayerView,
+    ResultClock, RevealedBan, RoundCheck, RoundSummary, TickDigest,
 };
 use session::{
     Command, FLOW_CONSTANTS, Output, PresentationEvent, RandomSource, Refusal, Session,
@@ -231,15 +231,22 @@ impl Run {
         })
     }
 
-    /// The Game over view's parts that do not borrow.
+    /// The Game over view's parts that do not borrow. The
+    /// third is the digest of the match so far, which the debug overlay
+    /// shows as the match's result code (section 13.7).
     fn game_over(&self) -> (MatchEnd, Vec<RoundSummary>, Option<StateDigest>, bool) {
         self.in_match(|view| match &view.phase {
             PhaseView::GameOver(GameOverView {
                 end,
                 rounds,
-                match_code,
                 rematch_available,
-            }) => (*end, rounds.to_vec(), *match_code, *rematch_available),
+                ..
+            }) => (
+                *end,
+                rounds.to_vec(),
+                view.match_check.map(|check| check.digest),
+                *rematch_available,
+            ),
             other => panic!("not on Game over: {other:?}"),
         })
     }
@@ -684,6 +691,9 @@ fn section_7_3_start_draws_the_match_id_and_opens_build_1() {
             },
             paused: false,
             last_digest: None,
+            // Section 13.7: "`None` until there is one."
+            last_round: None,
+            match_check: None,
         })
     );
 
@@ -1665,7 +1675,24 @@ fn section_4_3_the_result_is_computed_by_this_game_and_lp_change_when_the_battle
         assert_eq!(shown.result, &result);
         assert_eq!(shown.lp, lp.as_slice());
         assert_eq!(shown.confirmation, Confirmation::ComputedLocally);
-        assert_eq!(shown.digest, digest);
+        // Section 13.7: the status and the digest of the last finished
+        // round, and of the match so far, are for the debug overlay.
+        assert_eq!(
+            view.last_round,
+            Some(RoundCheck {
+                round: 1,
+                attempt: 0,
+                status: AttemptStatus::Verified,
+                digest,
+            })
+        );
+        assert_eq!(
+            view.match_check,
+            Some(MatchCheck {
+                status: AttemptStatus::Verified,
+                digest,
+            })
+        );
         assert_eq!(
             shown.clock,
             ResultClock::Running {
@@ -2110,7 +2137,8 @@ fn r8_30_once_decided_the_match_stays_decided() {
     assert_eq!(end.1[0].round, 1);
     assert_eq!(end.1[0].status, AttemptStatus::Verified);
     assert_eq!(end.1[0].winner_team, Some(TeamId(1)));
-    // The match code is the final digest of the last round (section 10.8).
+    // The match's digest is the final digest of the last round (section
+    // 13.7).
     assert_eq!(end.2, Some(run.files[0].rounds[0].attempts[0].digest));
 }
 
