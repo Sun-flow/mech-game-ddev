@@ -1621,12 +1621,9 @@ fn r7_15_chat_text_and_names_are_never_written_to_events_or_the_match_file() {
     table.continue_all();
     table.ok(0, Command::Surrender);
     table.run(FRAME_MS, 5 * FRAME_MS);
-    for client in 0..2 {
-        assert!(!table.clients[client].files.is_empty());
-        let written = format!(
-            "{:?} {:?}",
-            table.clients[client].events, table.clients[client].files
-        );
+    for (client, me) in table.clients.iter().enumerate() {
+        assert!(!me.files.is_empty());
+        let written = format!("{:?} {:?}", me.events, me.files);
         for secret in ["xyzzy", "plover", "Zebedee", "Quintus"] {
             assert!(!written.contains(secret), "client {client} wrote {secret}");
         }
@@ -3794,6 +3791,61 @@ fn section_7_6_a_joiner_whose_connection_closes_sees_the_host_forfeit() {
         table.refused(0, Command::SendChat("hello".to_string())),
         Refusal::NotNow
     );
+}
+
+/// Section 7.6: a player is gone "at once, when their connection closes:
+/// they left, their game quit, or the transport gave up (its idle limit is
+/// set to 90 s so that the rules above decide first)". The in-memory
+/// transport never gives up, so the event is handed to the session as the
+/// transport would report it. Section 13.2: such a close is "closed";
+/// "silent" is the 30 s limit outside a match.
+#[test]
+fn section_7_6_a_connection_the_transport_gave_up_on_makes_the_player_gone() {
+    for stays in 0..2 {
+        let goes = 1 - stays;
+        let mut table = Table::duel(24, NONE, PLAIN);
+        let connection = table.clients[stays].connection();
+        table.clients[stays].inject(net::TransportEvent::Closed {
+            connection,
+            reason: net::CloseReason::TimedOut,
+        });
+        table.clients[goes].frozen = true;
+        table.step(FRAME_MS);
+        assert_eq!(
+            table.end(stays),
+            Some(forfeited(goes as u8, OutReason::ConnectionLost, 1))
+        );
+        assert_other_is_gone(&table, stays);
+    }
+}
+
+/// Section 13.2: `connection_path_changed` is written when "the transport
+/// reports a change", and the debug overlay shows the path (section 13.7).
+/// The in-memory transport never changes its path, so the event is handed
+/// to the session as the transport would report it.
+#[test]
+fn section_13_2_a_change_of_path_is_logged_and_shown() {
+    let mut table = Table::duel_lobby(1, NONE);
+    table.run(FRAME_MS, 2_100);
+    for (client, other) in [(0, 1), (1, 0)] {
+        let connection = table.clients[client].connection();
+        table.clients[client].inject(net::TransportEvent::PathChanged {
+            connection,
+            path: PathKind::Relay,
+        });
+        table.step(FRAME_MS);
+        assert!(
+            table.clients[client].wrote(&EventKind::ConnectionPathChanged {
+                player: Some(Slot(other)),
+                path: PathKind::Relay,
+            })
+        );
+        table.online(client, |online| {
+            assert_eq!(online.connections.len(), 1);
+            assert_eq!(online.connections[0].slot, Slot(other));
+            assert_eq!(online.connections[0].path, PathKind::Relay);
+        });
+    }
 }
 
 /// What a transport reports about a connection the session does not know

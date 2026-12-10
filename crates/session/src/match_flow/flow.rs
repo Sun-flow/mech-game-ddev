@@ -353,12 +353,51 @@ pub(crate) fn start_ai_only_match(
 /// host in seat 0 under `name` (section 7.3). [`crate::online`] calls it
 /// once hosting has started.
 #[allow(dead_code, reason = "called from package 23 on")]
-#[expect(
-    unused_variables,
-    reason = "the body is a placeholder until package 23 fills it"
-)]
 pub(crate) fn open_online_lobby(session: &mut Session, name: &str) {
-    todo!()
+    if !matches!(session.flow.stage, Stage::Menu) {
+        return;
+    }
+    // The first milestone offers the duel; a test can ask for the test
+    // layout (section 7.12).
+    let layout = session.online.host_layout.unwrap_or(LayoutId::Duel);
+    let seats = (0u8..)
+        .zip(sim::data::layout(layout).seats)
+        .map(|(slot, _)| wire::Seat {
+            slot,
+            // Section 7.2: an empty seat has no name and colour 0.
+            kind: wire::SeatKind::Empty,
+            name: String::new(),
+            colour: 0,
+            ready: false,
+        })
+        .collect();
+    let mut lobby = Lobby {
+        mode: crate::view::PlayMode::Online,
+        local_slot: Slot(0),
+        state: wire::LobbyState {
+            layout: layout as u8,
+            // As against the AI, each setting opens at the first value its
+            // control lists (section 10.3): walls off, draft/ban off, the
+            // random builder.
+            settings: wire::MatchSettings {
+                walls: wire::WALLS_OFF,
+                draft_ban: false,
+                ai_builder: AiBuilder::Random,
+            },
+            seats,
+        },
+        starting: None,
+    };
+    if let Some(seat) = lobby.state.seats.first_mut() {
+        *seat = wire::Seat {
+            slot: 0,
+            kind: wire::SeatKind::Person,
+            name: lobby::display_name(name),
+            colour: 1,
+            ready: false,
+        };
+    }
+    session.flow.stage = Stage::Lobby(lobby);
 }
 
 /// Seats a player who said `Hello` to the host's lobby: the lowest empty
@@ -367,12 +406,36 @@ pub(crate) fn open_online_lobby(session: &mut Session, name: &str) {
 /// when no seat is empty. Whether the joiner is let in at all (version,
 /// match already started) is checked by [`crate::online`] before the call.
 #[allow(dead_code, reason = "called from package 23 on")]
-#[expect(
-    unused_variables,
-    reason = "the body is a placeholder until package 23 fills it"
-)]
 pub(crate) fn seat_joiner(session: &mut Session, name: &str) -> Option<Slot> {
-    todo!()
+    let Stage::Lobby(lobby) = &mut session.flow.stage else {
+        return None;
+    };
+    if lobby.mode != crate::view::PlayMode::Online || !lobby.paces() {
+        return None;
+    }
+    let seats = &mut lobby.state.seats;
+    // The team entries of section 12.6 are numbered 1 to 8.
+    let colour = (1..=8u8).find(|colour| {
+        !seats
+            .iter()
+            .any(|seat| seat.kind != wire::SeatKind::Empty && seat.colour == *colour)
+    })?;
+    let seat = seats
+        .iter_mut()
+        .find(|seat| seat.kind == wire::SeatKind::Empty)?;
+    // "An empty name becomes 'Player' and the slot number plus 1."
+    let mut shown = lobby::display_name(name);
+    if shown.is_empty() {
+        shown = format!("Player {}", u32::from(seat.slot) + 1);
+    }
+    *seat = wire::Seat {
+        slot: seat.slot,
+        kind: wire::SeatKind::Person,
+        name: shown,
+        colour,
+        ready: false,
+    };
+    Some(Slot(seat.slot))
 }
 
 /// Section 5.4, steps 2 and 3: advances the state machine and its timers to

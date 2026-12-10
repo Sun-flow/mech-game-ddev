@@ -144,6 +144,25 @@ impl Client {
         }
     }
 
+    /// Hands the session, with its next update, something a transport can
+    /// report that the in-memory transport never does: its own idle limit
+    /// (section 7.6) or a change of path (section 13.2).
+    pub fn inject(&mut self, event: TransportEvent) {
+        self.answers.push(TransportInput::Event(event));
+    }
+
+    /// The connection the session last asked the transport to send on.
+    pub fn connection(&self) -> ConnectionId {
+        self.requests
+            .iter()
+            .rev()
+            .find_map(|request| match request {
+                TransportRequest::Send { connection, .. } => Some(*connection),
+                _ => None,
+            })
+            .expect("the session sent something")
+    }
+
     /// The names of the events written so far, in order.
     pub fn event_names(&self) -> Vec<&'static str> {
         self.events.iter().map(|event| event.kind.name()).collect()
