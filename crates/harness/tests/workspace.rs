@@ -91,7 +91,7 @@ const CRATES: [Row; 13] = [
     },
     Row {
         name: "gamelog",
-        workspace: &["protocol"],
+        workspace: &["sim", "protocol"],
         outside: &[
             "serde",
             "serde_json",
