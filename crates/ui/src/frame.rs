@@ -140,7 +140,11 @@ pub struct UiOutput {
     /// (section 10.12).
     pub camera: CameraInput,
     /// The arena view: the space the docked panels leave, in logical pixels
-    /// (section 10.13).
+    /// (section 10.13): on a match screen, everything between the top bar
+    /// and the bottom row that a docked panel does not take (section 10.1).
+    /// The selected-pack panel of the Build screen is docked only while a
+    /// pack is selected, so with nothing selected the view has its space
+    /// too (section 10.5).
     pub arena_view: ViewRect,
     /// Whether a menu or a dialog is open: it swallows every action but
     /// `display.toggle_fullscreen` (section 5.4, step 1; W6).
@@ -157,11 +161,15 @@ pub struct UiOutput {
 
 /// What the Build screen holds and the world's drawing shows (section 10.5):
 /// the selection, the placement ghost and the grid. `game` hands it on to
-/// `render`.
+/// `render`, with the two colours of the theme that part of the world is
+/// drawn in (`base::theme::COLOURS`: success and warning).
+///
+/// The labels above the packs' boxes ("Strikers · R2") are not here: they
+/// are text, which this crate draws itself, from the view.
 #[derive(Clone, PartialEq, Debug, Default)]
 pub struct WorldOverlay {
     /// The selected packs: any pack on the field can be selected (section
-    /// 10.5, "Select").
+    /// 10.5, "Select"). While it is empty the selected-pack panel is hidden.
     pub selection: Vec<PackId>,
     /// The pack being placed, if one is.
     pub ghost: Option<GhostPack>,
@@ -172,17 +180,19 @@ pub struct WorldOverlay {
 }
 
 /// A pack that is being placed and is not yet in the draft plan (section
-/// 10.5).
+/// 10.5). It has no label.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct GhostPack {
     /// Its kind.
     pub kind: UnitKind,
     /// Where its centre would land.
     pub centre: Vec2,
-    /// Whether it is turned a quarter.
+    /// Whether it is turned a quarter. A fresh ghost starts as
+    /// `screens::build::ghost_starts_rotated` says for the local seat.
     pub rotated: bool,
-    /// Whether it may be placed there (R8.24): an invalid ghost is drawn as
-    /// one.
+    /// Whether it may be placed there (R8.24). An invalid ghost is drawn in
+    /// the warning colour and carries a cross; no sentence says why, and
+    /// Enter or a click does nothing.
     pub valid: bool,
 }
 
@@ -199,8 +209,9 @@ pub struct DragPreview {
     /// grid is shown.
     pub delta: Vec2,
     /// Whether the move would be accepted if the button were released now
-    /// (R8.24). A refused move is not applied, and its reason is shown as
-    /// for placing.
+    /// (R8.24). A refused move is not applied; while the drag is over such a
+    /// spot the dragged packs are drawn as an invalid ghost is, in the
+    /// warning colour with a cross, without a sentence.
     pub valid: bool,
 }
 
