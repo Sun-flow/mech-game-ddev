@@ -109,5 +109,137 @@ pub struct RuleConstants {
 
 /// The constants of section 12.4.
 pub fn rule_constants() -> &'static RuleConstants {
-    todo!()
+    &RULE_CONSTANTS
+}
+
+const fn ratio(n: i64, d: i64) -> Ratio {
+    Ratio { n, d }
+}
+
+static RULE_CONSTANTS: RuleConstants = RuleConstants {
+    starting_life_points: 3000,
+    gold_per_round: 200,
+    packs_per_round: 3,
+    tech_cost_base: 200,
+    tech_cost_step: 200,
+    bans_per_player: 2,
+    ticks_per_second: 30,
+    longest_battle_ticks: 2700,
+    field_cell: Fx::from_int(10),
+    field_refresh_ticks: 6,
+    wall_growth_paths: Fx::from_int(15),
+    wall_growth_sight: Fx::from_int(3),
+    projectile_hit_margin: Fx::from_int(3),
+    projectile_travel_limit: ratio(11, 10),
+    target_search_margin: Fx::from_int(50),
+    target_research_ticks: 6,
+    retreat_below: ratio(4, 5),
+    advance_beyond: ratio(9, 10),
+    separation: ratio(21, 20),
+    slow_speed: ratio(1, 2),
+    slow_ticks: 60,
+    hold_distance: Fx::from_int(10),
+    entrench_ticks_per_stack: 30,
+    entrench_max_stacks: 4,
+    entrench_rate_per_stack: ratio(3, 25),
+    taunt_radius: Fx::from_int(120),
+    overwhelm_damage: Fx::from_int(3),
+    overwhelm_radius: Fx::from_int(50),
+    overwhelm_max_counted: 10,
+    charge_distance: Fx::from_int(100),
+    charge_damage: ratio(2, 1),
+    lifesteal: ratio(3, 10),
+    berserker_rage: ratio(3, 2),
+    unstoppable_below: ratio(1, 2),
+    unstoppable_speed: ratio(6, 5),
+    evasion_chance: 4_194_304,
+    reflective_barrier: ratio(3, 20),
+    death_throes_damage: Fx::from_int(150),
+    death_throes_radius: Fx::from_int(40),
+    expendable_radius: Fx::from_int(40),
+    expendable_max_stacks: 3,
+    expendable_ticks: 90,
+    expendable_rate_per_stack: ratio(3, 20),
+};
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ratio(n: i64, d: i64) -> Ratio {
+        Ratio { n, d }
+    }
+
+    #[test]
+    fn economy_and_match_constants_match_section_12_4() {
+        let constants = rule_constants();
+        assert_eq!(constants.starting_life_points, 3000);
+        assert_eq!(constants.gold_per_round, 200);
+        assert_eq!(constants.packs_per_round, 3);
+        assert_eq!(constants.tech_cost_base, 200);
+        assert_eq!(constants.tech_cost_step, 200);
+        assert_eq!(constants.bans_per_player, 2);
+        assert_eq!(constants.ticks_per_second, 30);
+        assert_eq!(constants.longest_battle_ticks, 2700);
+    }
+
+    #[test]
+    fn field_and_wall_constants_match_section_12_4() {
+        let constants = rule_constants();
+        assert_eq!(constants.field_cell, Fx::from_int(10));
+        assert_eq!(constants.field_refresh_ticks, 6);
+        assert_eq!(constants.wall_growth_paths, Fx::from_int(15));
+        assert_eq!(constants.wall_growth_sight, Fx::from_int(3));
+    }
+
+    #[test]
+    fn projectile_and_targeting_constants_match_section_12_4() {
+        let constants = rule_constants();
+        assert_eq!(constants.projectile_hit_margin, Fx::from_int(3));
+        assert_eq!(constants.projectile_travel_limit, ratio(11, 10));
+        assert_eq!(constants.target_search_margin, Fx::from_int(50));
+        assert_eq!(constants.target_research_ticks, 6);
+        assert_eq!(constants.retreat_below, ratio(4, 5));
+        assert_eq!(constants.advance_beyond, ratio(9, 10));
+        assert_eq!(constants.separation, ratio(21, 20));
+    }
+
+    #[test]
+    fn slow_entrench_and_taunt_constants_match_section_12_4() {
+        let constants = rule_constants();
+        assert_eq!(constants.slow_speed, ratio(1, 2));
+        assert_eq!(constants.slow_ticks, 60);
+        assert_eq!(constants.hold_distance, Fx::from_int(10));
+        assert_eq!(constants.entrench_ticks_per_stack, 30);
+        assert_eq!(constants.entrench_max_stacks, 4);
+        assert_eq!(constants.entrench_rate_per_stack, ratio(3, 25));
+        assert_eq!(constants.taunt_radius, Fx::from_int(120));
+    }
+
+    #[test]
+    fn tech_constants_match_section_12_4() {
+        let constants = rule_constants();
+        assert_eq!(constants.overwhelm_damage, Fx::from_int(3));
+        assert_eq!(constants.overwhelm_radius, Fx::from_int(50));
+        assert_eq!(constants.overwhelm_max_counted, 10);
+        assert_eq!(constants.charge_distance, Fx::from_int(100));
+        assert_eq!(constants.charge_damage, ratio(2, 1));
+        assert_eq!(constants.lifesteal, ratio(3, 10));
+        assert_eq!(constants.berserker_rage, ratio(3, 2));
+        assert_eq!(constants.unstoppable_below, ratio(1, 2));
+        assert_eq!(constants.unstoppable_speed, ratio(6, 5));
+        assert_eq!(constants.evasion_chance, 4_194_304);
+        assert_eq!(constants.reflective_barrier, ratio(3, 20));
+        assert_eq!(constants.death_throes_damage, Fx::from_int(150));
+        assert_eq!(constants.death_throes_radius, Fx::from_int(40));
+        assert_eq!(constants.expendable_radius, Fx::from_int(40));
+        assert_eq!(constants.expendable_max_stacks, 3);
+        assert_eq!(constants.expendable_ticks, 90);
+        assert_eq!(constants.expendable_rate_per_stack, ratio(3, 20));
+    }
+
+    #[test]
+    fn evasion_is_a_quarter_of_two_to_the_24th() {
+        assert_eq!(rule_constants().evasion_chance * 4, 16_777_216);
+    }
 }
