@@ -425,7 +425,7 @@ fn section_10_9_back_with_changes_asks() {
     let view = menu_view();
     let mut harness = harness(&view, Fixture::default(), State::default());
     press_on(&mut harness, "Interface scale", Key::ArrowRight);
-    assert_eq!(staged(&harness).display.interface_scale, 105);
+    assert_eq!(staged(&harness).display.interface_scale, 101);
     click(&mut harness, "Back");
     assert!(has_text(&harness, "Discard changes?"));
     assert_eq!(focused_label(&harness).as_deref(), Some("Keep editing"));
@@ -433,7 +433,7 @@ fn section_10_9_back_with_changes_asks() {
 
     click(&mut harness, "Keep editing");
     assert!(!has_text(&harness, "Discard changes?"));
-    assert_eq!(staged(&harness).display.interface_scale, 105);
+    assert_eq!(staged(&harness).display.interface_scale, 101);
 
     press(&mut harness, Modifiers::NONE, Key::Escape);
     assert!(has_text(&harness, "Discard changes?"));
@@ -495,9 +495,10 @@ fn section_10_9_reset_everything_keeps_the_display_name() {
 // Values and their steps.
 // ---------------------------------------------------------------------------
 
-/// Section 10.9: "percentages in steps of 5, rotation speed in steps of 10,
-/// easing in steps of 10 ms, the frame-rate cap in steps of 10, with "Off"
-/// as the step below 30", inside the ranges of section 12.11.
+/// Section 10.9: rotation speed in steps of 10, easing in steps of 10 ms,
+/// the frame-rate cap in steps of 10, with "Off" as the step below 30,
+/// inside the ranges of section 12.11. Percentages step by 1 (treemom's
+/// answer: "single percentage steps are ok"; 10.9 said 5).
 #[test]
 fn section_10_9_the_number_steps() {
     let spec = |row: Row| match row.kind() {
@@ -506,15 +507,15 @@ fn section_10_9_the_number_steps() {
     };
     let step = |row, value, way| step_number(spec(row), value, way);
     use Step::{Back, Forward};
-    assert_eq!(step(Row::InterfaceScale, 100, Forward), 105);
-    assert_eq!(step(Row::InterfaceScale, 100, Back), 95);
+    assert_eq!(step(Row::InterfaceScale, 100, Forward), 101);
+    assert_eq!(step(Row::InterfaceScale, 100, Back), 99);
     assert_eq!(step(Row::InterfaceScale, 200, Forward), 200);
     assert_eq!(step(Row::InterfaceScale, 75, Back), 75);
-    assert_eq!(step(Row::PanSpeed, 100, Forward), 105);
+    assert_eq!(step(Row::PanSpeed, 100, Forward), 101);
     assert_eq!(step(Row::ZoomSpeed, 25, Back), 25);
     assert_eq!(step(Row::ZoomSpeed, 300, Forward), 300);
-    assert_eq!(step(Row::PanSpeed, 103, Forward), 105);
-    assert_eq!(step(Row::PanSpeed, 103, Back), 100);
+    assert_eq!(step(Row::PanSpeed, 103, Forward), 104);
+    assert_eq!(step(Row::PanSpeed, 103, Back), 102);
     assert_eq!(step(Row::RotationSpeed, 90, Forward), 100);
     assert_eq!(step(Row::RotationSpeed, 30, Back), 30);
     assert_eq!(step(Row::RotationSpeed, 180, Forward), 180);

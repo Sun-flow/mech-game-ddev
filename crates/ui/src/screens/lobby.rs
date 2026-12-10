@@ -44,9 +44,9 @@ pub struct State {
     colours: Group,
     /// Leave was pressed and waits for its confirmation.
     confirm_leave: bool,
-    /// The invite this lobby copied to the clipboard, so it is copied once
-    /// when it first shows (section 7.3: hosting "shows the invite and
-    /// copies it to the clipboard").
+    /// The invite Copy last put on the clipboard, so "Copied to clipboard"
+    /// shows beside it. Nothing is copied before Copy is pressed (treemom's
+    /// answer on section 7.3).
     copied: Option<String>,
 }
 
@@ -85,7 +85,12 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
                 .set_current(usize::from(seat.colour.clamp(1, 8)) - 1);
         }
     }
-    copy_new_invite(context, state, lobby);
+    let opened = context.opened;
+    if opened {
+        // treemom's answer on section 10.3: focus starts on Ready, as in
+        // the approved mockup, not on the first control.
+        focus::start_on_nothing(context.ui.ctx());
+    }
 
     let mut commands = Vec::new();
     let mut leave = false;
@@ -125,7 +130,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
                     ui.label(RichText::new(text(&TEAM)).heading());
                     team_entries(ui, &looks, weight, lobby, &mut state.colours, &mut commands);
                     ui.add_space(ITEM_SPACING_POINTS);
-                    bottom_row(ui, lobby, &mut commands, &mut open_settings);
+                    bottom_row(ui, lobby, opened, &mut commands, &mut open_settings);
                 });
         });
 
@@ -199,21 +204,6 @@ fn is_host(lobby: &LobbyView<'_>) -> bool {
 fn shown_invite<'v>(context: &ScreenContext<'_, 'v>, lobby: &LobbyView<'_>) -> Option<&'v str> {
     let online = lobby.mode == PlayMode::Online && is_host(lobby);
     context.input.view.online.invite.filter(|_| online)
-}
-
-/// Section 7.3: hosting "shows the invite and copies it to the clipboard".
-/// The lobby does the copy the first time it shows an invite.
-fn copy_new_invite(context: &mut ScreenContext<'_, '_>, state: &mut State, lobby: &LobbyView<'_>) {
-    let Some(invite) = shown_invite(context, lobby) else {
-        return;
-    };
-    if state.copied.as_deref() != Some(invite) {
-        state.copied = Some(invite.to_string());
-        context
-            .out
-            .requests
-            .push(AppRequest::CopyToClipboard(invite.to_string()));
-    }
 }
 
 /// The invite code with Copy and "Share this code" (section 10.3). Returns
@@ -541,17 +531,21 @@ fn paint_entry(
     );
 }
 
-/// Ready, Start match (the host's) with the reason it is disabled, and
-/// Settings.
+/// Ready (focused when the lobby opens), Start match (the host's) with the
+/// reason it is disabled, and Settings.
 fn bottom_row(
     ui: &mut Ui,
     lobby: &LobbyView<'_>,
+    opened: bool,
     pushed: &mut Vec<Pushed>,
     open_settings: &mut bool,
 ) {
     let ready = local_seat(lobby).is_some_and(|seat| seat.ready);
     ui.horizontal_wrapped(|ui| {
         let button = ui.add(egui::Button::selectable(ready, text(&READY)));
+        if opened {
+            button.request_focus();
+        }
         focus::scroll_into_view(&button);
         if button.clicked() {
             pushed.push(Pushed::Command(Command::SetReady(!ready)));

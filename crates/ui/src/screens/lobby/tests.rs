@@ -305,20 +305,26 @@ fn section_10_3_empty_and_ai_seats() {
     assert!(!has_text(&harness_ai, "host"));
 }
 
-/// Section 10.3: "Default: focus on the first control."
+/// treemom's answer on the lobby's focus: as in the approved mockup, focus
+/// starts on Ready, for the host, a joiner and against the AI.
 #[test]
-fn section_10_3_focus_starts_on_the_first_control() {
-    let view = host_online(Err(StartBlocked::NotAllReady));
-    let harness = harness(&view);
-    assert_eq!(focused_label(&harness).as_deref(), Some("Leave"));
+fn section_10_3_focus_starts_on_ready() {
+    for view in [
+        host_online(Err(StartBlocked::NotAllReady)),
+        joiner(),
+        against_ai(Err(StartBlocked::NotAllReady)),
+    ] {
+        let harness = harness(&view);
+        assert_eq!(focused_label(&harness).as_deref(), Some("Ready"));
+    }
 }
 
 // ---------------------------------------------------------------------------
 // The invite.
 // ---------------------------------------------------------------------------
 
-/// Section 7.3: hosting shows the invite and copies it to the clipboard;
-/// Copy copies it again and says so.
+/// Section 7.3: hosting shows the invite. treemom's answer: nothing is
+/// copied to the clipboard until Copy is pressed; Copy copies it and says so.
 #[test]
 fn section_7_3_the_host_sees_and_copies_the_invite() {
     let view = host_online(Err(StartBlocked::NotAllReady));
@@ -327,20 +333,14 @@ fn section_7_3_the_host_sees_and_copies_the_invite() {
     assert!(has_text(&harness, "Invite code"));
     assert!(has_text(&harness, "Share this code"));
     assert!(harness.query_by_role_and_label(Role::Label, code).is_some());
-    assert_eq!(
-        requests(&harness),
-        vec![AppRequest::CopyToClipboard(code.to_string())],
-        "copied once when it first shows",
-    );
-    assert!(has_text(&harness, "Copied to clipboard"));
+    assert!(requests(&harness).is_empty(), "not copied before Copy");
+    assert!(!has_text(&harness, "Copied to clipboard"));
     click(&mut harness, "Copy");
     assert_eq!(
         requests(&harness),
-        vec![
-            AppRequest::CopyToClipboard(code.to_string()),
-            AppRequest::CopyToClipboard(code.to_string()),
-        ],
+        vec![AppRequest::CopyToClipboard(code.to_string())],
     );
+    assert!(has_text(&harness, "Copied to clipboard"));
 }
 
 /// The joiner and the lobby against the AI show no invite.

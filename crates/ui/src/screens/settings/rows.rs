@@ -105,9 +105,9 @@ pub(crate) enum Kind {
     Bindings,
 }
 
-/// The numbers a number row offers (section 10.9: "percentages in steps of
-/// 5, rotation speed in steps of 10, easing in steps of 10 ms, the
-/// frame-rate cap in steps of 10, with "Off" as the step below 30").
+/// The numbers a number row offers (section 10.9: rotation speed in steps of
+/// 10, easing in steps of 10 ms, the frame-rate cap in steps of 10, with
+/// "Off" as the step below 30; percentages step by 1, treemom's answer).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub(crate) struct NumberSpec {
     /// The lowest number.
@@ -200,9 +200,9 @@ impl Row {
                 let range = range(NumberSetting::FrameCap);
                 number(range.min, range.max, 10, true)
             }
-            Row::InterfaceScale => ranged(NumberSetting::InterfaceScale, 5),
-            Row::PanSpeed => ranged(NumberSetting::PanSpeed, 5),
-            Row::ZoomSpeed => ranged(NumberSetting::ZoomSpeed, 5),
+            Row::InterfaceScale => ranged(NumberSetting::InterfaceScale, 1),
+            Row::PanSpeed => ranged(NumberSetting::PanSpeed, 1),
+            Row::ZoomSpeed => ranged(NumberSetting::ZoomSpeed, 1),
             Row::RotationSpeed => ranged(NumberSetting::RotationSpeed, 10),
             Row::CameraEasing => ranged(NumberSetting::CameraEasingMs, 10),
             Row::DisplayName => Kind::Text(DISPLAY_NAME_LIMIT),
