@@ -94,15 +94,21 @@ pub enum CloseCode {
 }
 
 impl CloseCode {
-    /// The code's number.
+    /// The code's number. Written by package 1, because the in-memory
+    /// transport needs it before the rest of this crate is filled in.
     pub fn number(self) -> u32 {
-        todo!()
+        self as u32
     }
 
     /// The code with this number, or `None` for a number this version does
     /// not know.
     pub fn from_number(n: u32) -> Option<CloseCode> {
-        todo!()
+        match n {
+            0 => Some(CloseCode::Normal),
+            1 => Some(CloseCode::ProtocolError),
+            2 => Some(CloseCode::Version),
+            _ => None,
+        }
     }
 }
 

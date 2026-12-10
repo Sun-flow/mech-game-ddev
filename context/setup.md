@@ -84,7 +84,26 @@ Reference games and the old code are evidence for design notes, never rules.
 
 ## Code conventions for parallel work
 
-Filled in when the build starts (B10.7): the marked region each feature area owns, and what counts as shared code.
+Each crate under `crates/` is the marked region of one feature area (`SPECS.md` R5.6). Package 1 wrote the workspace and the public interface of `sim`, `protocol`, `net`, `settings`, `camera` and `gamelog`; the other crates are empty shells until their packages. Inside a crate that several packages share, each package owns one folder or file and fills in the bodies there:
+
+| Where | Package |
+| --- | --- |
+| `sim/src/num/` | 3 |
+| `sim/src/data/` | 4 |
+| `sim/src/field/` | 13 |
+| `sim/src/state/` (with tick steps 1 and 9 in `tick.rs`) | 14 |
+| `sim/src/rules/` | 15 |
+| `sim/src/movement/` (tick steps 2 and 3) | 16 |
+| `sim/src/attack/` (tick steps 4 to 6) | 17 |
+| `sim/src/projectile/` (tick steps 7 and 8) | 18 |
+| `sim/src/scenario/` | 19 |
+| `net/src/memory.rs` | 9 |
+| `net/src/network.rs` | 10 |
+| `protocol/`, `settings/`, `camera/`, `gamelog/` | 5, 6, 7, 8 |
+
+Shared code, changed only by a pull request of its own that touches signatures and types and nothing else: every `lib.rs` and `mod.rs`, `net/src/transport.rs`, the root `Cargo.toml`, `Cargo.lock` and the CI workflow. Every crate already declares all the dependencies its row in section 5.1 allows, so a package does not edit a manifest; needing another cargo feature is an interface change.
+
+A body not yet written is `todo!()` under a file-level `#![expect(unused_variables, reason = ...)]`; the package that fills a file removes that line (the lint then insists). Tick steps 2 to 8 are empty functions, not `todo!()`, so a battle with no units already runs. Cargo's unused-dependency lint is off in the root manifest until every crate is built; package 33 turns it back on.
 
 The build plan is in `SPECS.md` section 15 (S12): work packages, what each needs, what runs in parallel, and an effort tier per package. The spec names the tiers; this is what each tier means in practice, and it is updated here when models change. The table is treemom's choice of 2026-12-09 ([decision note](decisions/2026-12-09-effort-tier-models.md)); the rule below it for a failing package is her choice of 2026-12-10 ([decision note](decisions/2026-12-10-before-the-spec-merges.md)):
 

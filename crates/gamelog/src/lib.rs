@@ -9,6 +9,7 @@
 //! | Module | Holds |
 //! | --- | --- |
 //! | [`folders`] | Where the files live (section 13.1) |
+//! | [`json`] | The JSON form of events and mismatch reports (sections 13.2, 13.4) |
 //! | [`log`] | The running log: events, diagnostics, match files, reports |
 //!
 //! This crate reads the wall clock, for time stamps and file names only
@@ -21,7 +22,9 @@
 #![warn(missing_docs)]
 
 pub mod folders;
+pub mod json;
 pub mod log;
 
 pub use folders::{DataFolders, data_folders};
+pub use json::{ReportReadError, event_to_json, report_from_json, report_to_json};
 pub use log::{DiagLevel, GameLog, Levels, LogConfig};

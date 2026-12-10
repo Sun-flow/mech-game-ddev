@@ -34,7 +34,8 @@ publish = false
 # start, also the ones it does not use yet, so that `Cargo.lock` is written
 # once and packages built side by side never have to change it. Cargo's
 # unused-dependency lint would warn about each of them until its crate is
-# filled, so it is off here. Turn it back on once every crate is built.
+# filled, so it is off here. Package 33, the first that runs after every crate
+# is built, turns it back on.
 [workspace.lints.cargo]
 unused_dependencies = "allow"
 

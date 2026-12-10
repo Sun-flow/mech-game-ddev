@@ -11,7 +11,6 @@
     reason = "the bodies are placeholders until package 5 fills them"
 )]
 
-use serde::{Serialize, Serializer};
 use sim::{PlanFault, RoundOutcome, RoundPlan, Slot, TeamId, UnitId, UnitKind};
 
 use crate::hash::{Commitment, MatchId, StateDigest};
@@ -501,18 +500,6 @@ impl EventKind {
     /// The level at which the event is written: detail for the last four,
     /// normal for the rest.
     pub fn level(&self) -> EventLevel {
-        todo!()
-    }
-}
-
-/// Section 13.2: the event as one JSON object without `t` and `instance`:
-/// `ev`, then `match`, `round`, `attempt` and `tick` where the context has
-/// them, then the event's own fields. A digest is 32 hexadecimal digits, a
-/// commitment 64, a seed 16; a unit kind is its lower-case name and a tech
-/// its identifier; positions are numbers in world units; a value that does
-/// not apply is `null`.
-impl Serialize for GameEvent {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         todo!()
     }
 }

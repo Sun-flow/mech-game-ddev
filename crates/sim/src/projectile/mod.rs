@@ -8,5 +8,5 @@
 mod flight;
 mod kill_effects;
 
-pub use flight::{fly_projectiles, has_barrier};
+pub use flight::fly_projectiles;
 pub use kill_effects::process_kill_effects;

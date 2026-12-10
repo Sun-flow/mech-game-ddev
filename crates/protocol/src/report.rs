@@ -8,7 +8,6 @@
     reason = "the bodies are placeholders until package 5 fills them"
 )]
 
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use sim::Slot;
 
 use crate::hash::{MatchId, StateDigest};
@@ -81,19 +80,4 @@ pub struct MismatchReport {
 /// `mismatch` event names it.
 pub fn report_file_name(match_id: &MatchId, round: u32, attempt: u8) -> String {
     todo!()
-}
-
-/// Written as the JSON object of section 13.4.
-impl Serialize for MismatchReport {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        todo!()
-    }
-}
-
-/// Read from the JSON object of section 13.4. A report is a file, so reading
-/// one never panics (R5.5).
-impl<'de> Deserialize<'de> for MismatchReport {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        todo!()
-    }
 }

@@ -6,7 +6,13 @@ When treemom answers: record the answer in `decisions/`, move the row to Answere
 
 ## Open
 
-None. Q28 to Q41 were raised on 2026-12-09, while the spec was being written, Q42 by the cold-read test of its draft, and Q43 and Q44 by treemom's review of the spec; all were answered the same day. Q45 to Q53 are the readings the spec listed for her to confirm; she answered them on 2026-12-10.
+Q54 to Q56 were raised on 2026-12-10 by build package 1 and its second reader. Everything before them is answered.
+
+| # | Question | Proposed default |
+| --- | --- | --- |
+| Q54 | `SPECS.md` section 2.4 allows six licences and says the first build pull request lists every crate or bundled font under another permissive licence for treemom to accept or refuse. The resolved tree of the pinned crates holds 604 packages; 28 are under five other licences: Unicode-3.0 (20 crates of Unicode data tables, through the network library's address handling and the interface library's text shaping), the SIL Open Font License 1.1 with the Ubuntu Font Licence 1.0 (the fonts bundled with the interface library), the Boost Software License 1.0 (2 crates, the Windows clipboard), CDLA-Permissive-2.0 (2 crates, the list of root certificates) and the Unlicense (3 crates, in the lock file for the web only, never compiled). None is under a GPL-family licence only. The full list is in the description of the package 1 pull request. Accept them? | Accept all 28: each is permissive, none can be removed without replacing a pinned library, and the three Unlicense crates are never built. Merging the package 1 pull request is taken as accepting the list. |
+| Q55 | Build plan (section 15.6): package 15 (match rules) checks that a pack is not placed in the blocked cells around a wall, which needs the blocked rectangle that package 13 (distance fields) owns, but the plan lists neither package 13 among its needs nor section 8.2 among its sections. Package 28 (drawing the world) likewise uses the pack box that package 15 owns without listing it. | Add 13 to the needs of package 15 and 8.2 to its sections, and 15 to the needs of package 28, in a pull request that changes only `SPECS.md`. Until then the build already orders them that way: package 15 starts after package 13 is merged. |
+| Q56 | Section 12.5 gives a camera start direction for the two seats of `duel` but none for the eight seats of `test-8`, and every seat row needs one. `test-8` is used by automated tests only. | Slots 0 to 3 (the upper row of zones) get (0, +1) and slots 4 to 7 (the lower row) get (0, -1), so each seat starts with its own zone at the bottom of the screen, as in `duel`; written into 12.5 in the same pull request as Q55. |
 
 ## Answered
 

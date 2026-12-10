@@ -14,7 +14,6 @@ use protocol::message::{
     MessageType, Phase, PhaseKind, Ping, Pong, Refuse, RefuseReason, Rematch, Reveal, SeatKind,
     SetColour, SetReady, Speed, Start, Surrender, WALLS_OFF, WALLS_RANDOM, Welcome,
 };
-use protocol::{GameEvent, MismatchReport};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
@@ -133,11 +132,10 @@ fn match_file_numbers_are_those_of_section_13_3() {
 }
 
 fn encodes_and_decodes<T: Serialize + DeserializeOwned>() {}
-fn encodes<T: Serialize>() {}
 
 /// R7.2: every payload is a serde encoding of its struct; the match file's
-/// payload too (section 13.3). Events are written and reports are written
-/// and read (sections 13.2 and 13.4). This test is the list of those
+/// payload too (section 13.3). The JSON form of events and reports belongs
+/// to `gamelog` (sections 13.2 and 13.4). This test is the list of those
 /// promises; it passes by compiling.
 #[test]
 fn every_payload_type_has_its_encoding() {
@@ -162,6 +160,20 @@ fn every_payload_type_has_its_encoding() {
     encodes_and_decodes::<Pong>();
     encodes_and_decodes::<Speed>();
     encodes_and_decodes::<MatchFile>();
-    encodes_and_decodes::<MismatchReport>();
-    encodes::<GameEvent>();
+}
+
+/// R7.3: the close codes and their numbers; an unknown number is no code.
+#[test]
+fn close_codes_have_the_numbers_of_the_spec() {
+    assert_eq!(CloseCode::Normal.number(), 0);
+    assert_eq!(CloseCode::ProtocolError.number(), 1);
+    assert_eq!(CloseCode::Version.number(), 2);
+    for code in [
+        CloseCode::Normal,
+        CloseCode::ProtocolError,
+        CloseCode::Version,
+    ] {
+        assert_eq!(CloseCode::from_number(code.number()), Some(code));
+    }
+    assert_eq!(CloseCode::from_number(3), None);
 }

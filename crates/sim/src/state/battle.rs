@@ -149,6 +149,16 @@ pub struct Unit {
     pub kills: u32,
 }
 
+impl Unit {
+    /// Section 8.1: whether the unit has a barrier: it is alive and its
+    /// `barrier_hp` is above 0. Written by package 1, because the packages
+    /// that draw and that hit barriers both need it and neither needs the
+    /// other.
+    pub fn has_barrier(&self) -> bool {
+        self.alive && self.barrier_hp > Fx::ZERO
+    }
+}
+
 /// One projectile (section 6.5).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Projectile {
