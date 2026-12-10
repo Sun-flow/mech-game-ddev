@@ -36,7 +36,7 @@
 //! - **The host's view.** The joiner's stream reaches the host with the
 //!   joiner's first message, so the host reports `Connected` just before it.
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::BTreeMap;
 use std::future::Future;
 use std::net::SocketAddr;
 use std::pin::pin;
@@ -117,8 +117,6 @@ pub struct NetworkTransport {
     reports: mpsc::Receiver<Report>,
     /// Cloned into each session task.
     report_sender: mpsc::Sender<Report>,
-    /// Reports made on the caller's thread, read by `poll` before the others.
-    local_reports: VecDeque<Report>,
     /// Every connection the caller may still hear of.
     links: BTreeMap<ConnectionId, Link>,
     /// Shared with the host's session, so that no ID is given twice.
@@ -237,7 +235,6 @@ impl NetworkTransport {
             runtime: Some(runtime),
             reports,
             report_sender,
-            local_reports: VecDeque::new(),
             links: BTreeMap::new(),
             next_connection: Arc::new(AtomicU64::new(0)),
             invite: None,
@@ -282,14 +279,11 @@ impl NetworkTransport {
         relay: Option<RelayUrl>,
         addresses: Vec<TransportAddr>,
     ) -> Result<ConnectionId, ConnectError> {
+        // No host can have an ID that is not a key (Q72): the invite is
+        // refused before anything is created.
+        let host =
+            PublicKey::from_bytes(&invite.endpoint_id).map_err(|_| ConnectError::InvalidKey)?;
         let connection = next_connection_id(&self.next_connection);
-        let Ok(host) = PublicKey::from_bytes(&invite.endpoint_id) else {
-            // No host can have an ID that is not a key.
-            self.links.insert(connection, Link::Connecting);
-            self.local_reports
-                .push_back(closed_report(connection, CloseReason::Failed));
-            return Ok(connection);
-        };
         let builder = endpoint_builder(&Reach::from(relay), Role::Joiner, self.options)
             .ok_or(ConnectError::Unavailable)?;
         let endpoint = self.bind(builder).ok_or(ConnectError::Unavailable)?;
@@ -409,10 +403,7 @@ impl Transport for NetworkTransport {
 
     fn poll(&mut self) -> Option<TransportEvent> {
         loop {
-            let report = match self.local_reports.pop_front() {
-                Some(report) => report,
-                None => self.reports.try_recv().ok()?,
-            };
+            let report = self.reports.try_recv().ok()?;
             if let Some(event) = self.admit(report) {
                 return Some(event);
             }
@@ -1294,26 +1285,66 @@ mod tests {
         assert_quiet_for(&mut joiner, Duration::from_millis(300));
     }
 
-    #[test]
-    fn an_endpoint_id_that_is_not_a_key_ends_in_closed() {
-        let not_a_key = (0..=u8::MAX)
+    /// The first 32 bytes, counting up in the first byte, that the library
+    /// does not read as a key.
+    fn not_a_key() -> [u8; 32] {
+        (0..=u8::MAX)
             .map(|first| {
                 let mut bytes = [0; 32];
                 bytes[0] = first;
                 bytes
             })
             .find(|bytes| PublicKey::from_bytes(bytes).is_err())
-            .expect("some 32 bytes are not a key");
+            .expect("some 32 bytes are not a key")
+    }
+
+    /// Q72: an invite whose endpoint ID is not a valid key is refused when
+    /// connecting, before anything is created: no connection, no event.
+    #[test]
+    fn an_endpoint_id_that_is_not_a_key_gives_invalid_key() {
         let mut joiner = loopback("");
         let invite = Invite {
-            endpoint_id: not_a_key,
+            endpoint_id: not_a_key(),
             relay: None,
         };
-        let connection = joiner.connect(&invite).expect("connecting starts");
+        assert_eq!(joiner.connect(&invite), Err(ConnectError::InvalidKey));
+        assert_quiet_for(&mut joiner, Duration::from_millis(50));
+        let (_silent, address) = silent_address();
         assert_eq!(
-            next_event(&mut joiner),
-            closed(connection, CloseReason::Failed)
+            joiner.connect_to_address(&invite, address),
+            Err(ConnectError::InvalidKey)
         );
+        assert_quiet_for(&mut joiner, Duration::from_millis(50));
+    }
+
+    /// The refused invite used no connection ID: the next connection gets
+    /// the ID it would have got without it.
+    #[test]
+    fn an_invalid_key_creates_no_connection() {
+        let (_silent, address) = silent_address();
+        let mut untouched = loopback("");
+        let expected = untouched
+            .connect_to_address(&invite_to_nobody(), address)
+            .expect("connecting starts");
+        let mut joiner = loopback("");
+        let invite = Invite {
+            endpoint_id: not_a_key(),
+            relay: None,
+        };
+        assert_eq!(joiner.connect(&invite), Err(ConnectError::InvalidKey));
+        let connection = joiner
+            .connect_to_address(&invite_to_nobody(), address)
+            .expect("connecting starts");
+        assert_eq!(connection, expected);
+    }
+
+    /// The public-interface test of this rule names its bytes outright,
+    /// because only this file may name the library; this keeps them honest.
+    #[test]
+    fn the_bytes_the_public_interface_test_uses_are_not_a_key() {
+        let mut bytes = [0; 32];
+        bytes[0] = 2;
+        assert!(PublicKey::from_bytes(&bytes).is_err());
     }
 
     #[test]

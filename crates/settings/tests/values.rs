@@ -154,17 +154,31 @@ fn the_speeds_and_the_easing_are_clamped() {
     assert_eq!(settings.controls.camera_easing_ms, 0);
 }
 
+/// Section 12.11 (Q74): a display name of more than 24 characters is
+/// replaced by the default, never cut. Characters are counted, not bytes.
 #[test]
-fn the_display_name_is_cut_to_24_characters_not_bytes() {
+fn a_display_name_over_24_characters_is_replaced_by_the_default_not_cut() {
+    let default_name = Settings::default().network.display_name;
     let mut settings = Settings::default();
     settings.network.display_name = "a".repeat(30);
     settings.clamp();
-    assert_eq!(settings.network.display_name, "a".repeat(24));
+    assert_eq!(settings.network.display_name, default_name);
 
-    settings.network.display_name = "\u{e9}\u{4e2d}".repeat(15);
+    settings.network.display_name = "a".repeat(25);
     settings.clamp();
-    assert_eq!(settings.network.display_name, "\u{e9}\u{4e2d}".repeat(12));
-    assert_eq!(settings.network.display_name.chars().count(), 24);
+    assert_eq!(settings.network.display_name, default_name);
+
+    settings.network.display_name = format!("{}\u{4e2d}", "\u{e9}".repeat(24));
+    settings.clamp();
+    assert_eq!(settings.network.display_name, default_name);
+
+    // Exactly 24 characters stay as they are, however many bytes they take.
+    let exactly = "\u{e9}\u{4e2d}".repeat(12);
+    assert_eq!(exactly.chars().count(), 24);
+    assert_eq!(exactly.len(), 60);
+    settings.network.display_name = exactly.clone();
+    settings.clamp();
+    assert_eq!(settings.network.display_name, exactly);
 
     settings.network.display_name = "b".repeat(24);
     settings.clamp();

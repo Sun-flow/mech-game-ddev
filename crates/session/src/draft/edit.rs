@@ -63,7 +63,8 @@ pub enum DraftEdit {
 }
 
 /// Why the draft plan refused an edit. Section 10.5 gives the words the
-/// Build screen shows for each.
+/// Build screen shows for those it says in words; a placement that is not
+/// valid is shown by the warning colour and a cross, without a sentence.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum EditRefusal {
     /// "Not enough gold" (R8.22, step 5).
@@ -72,9 +73,12 @@ pub enum EditRefusal {
     PackLimit,
     /// The kind is banned in this match (R8.29); it is absent from the shop.
     KindBanned,
-    /// The placement is not valid (R8.24): "Overlaps another pack", "Too
-    /// close to a wall", or, for a move of placed packs only, "Outside your
-    /// deploy zone".
+    /// The placement is not valid (R8.24): the pack would overlap another
+    /// pack or a wall's blocked rectangle, or, for a move of placed packs
+    /// only, leave the deploy zone. The screen shows no sentence for any of
+    /// them: the ghost, or the packs being dragged, are drawn in the warning
+    /// colour and carry a cross (section 10.5). Which fault it is stays
+    /// here for the rules and the tests.
     Placement(PlacementFault),
     /// The tech cannot be bought (R8.22, step 4): "You need a pack of this
     /// kind"; already owned, which the card shows as "Owned"; or not a tech
@@ -97,7 +101,9 @@ pub struct Landing {
     /// The centre the pack would get: the wanted point moved the least
     /// distance that puts the box inside the deploy zone.
     pub centre: Vec2,
-    /// Why it cannot be placed there, if it cannot: the ghost then carries a
-    /// cross and the reason.
+    /// Why it cannot be placed there, if it cannot. The ghost is then drawn
+    /// in the warning colour and carries a cross, and placing does nothing;
+    /// the screen shows no sentence, so it asks only whether there is a
+    /// fault, not which.
     pub fault: Option<PlacementFault>,
 }

@@ -218,8 +218,8 @@ mod tests {
         (1..=count)
             .map(|n| {
                 let pos = Vec2 {
-                    x: coordinate(1_680),
-                    y: coordinate(960),
+                    x: coordinate(960),
+                    y: coordinate(1_680),
                 };
                 let id = if n % 2 == 0 { n } else { SLOT_1 | n };
                 unit(id, (id >> 24) as u8, UnitKind::Chaff, pos)
@@ -334,11 +334,11 @@ mod tests {
         let (mut state, mut grid) = built(scattered(300));
         state.units.truncate(10);
         grid.rebuild(&state);
-        let everything = found(&grid, &state, point(840, 480), fx(3_000));
+        let everything = found(&grid, &state, point(480, 840), fx(3_000));
         assert_eq!(everything.len(), 10);
         state.units.clear();
         grid.rebuild(&state);
-        assert!(found(&grid, &state, point(840, 480), fx(3_000)).is_empty());
+        assert!(found(&grid, &state, point(480, 840), fx(3_000)).is_empty());
     }
 
     #[test]
@@ -351,13 +351,13 @@ mod tests {
 
         let centres = [
             point(0, 0),
-            point(1_680, 960),
-            point(840, 480),
-            point(1_679, 3),
+            point(960, 1_680),
+            point(480, 840),
+            point(959, 3),
             point(50, 50),
-            point(100, 900),
-            point(-40, 480),
-            point(1_800, 1_000),
+            point(100, 1_600),
+            point(-40, 840),
+            point(1_080, 1_720),
             Vec2 {
                 x: Fx::from_raw(50 * 65_536 - 1),
                 y: Fx::from_raw(100 * 65_536 + 1),
@@ -404,10 +404,12 @@ mod tests {
         // No rule puts a unit there; the grid must not lose one all the same.
         let (state, grid) = built(vec![
             unit(1, 0, UnitKind::Chaff, point(-20, -20)),
-            unit(2, 0, UnitKind::Chaff, point(1_700, 990)),
+            unit(2, 0, UnitKind::Chaff, point(980, 1_710)),
         ]);
         assert_eq!(found(&grid, &state, point(0, 0), fx(30)), [1]);
-        assert_eq!(found(&grid, &state, point(1_680, 960), fx(40)), [2]);
-        assert_eq!(found(&grid, &state, point(840, 480), fx(5_000)), [1, 2]);
+        // (980, 1,710) is 20 and 30 beyond the far corner (960, 1,680):
+        // about 36.1 from it.
+        assert_eq!(found(&grid, &state, point(960, 1_680), fx(40)), [2]);
+        assert_eq!(found(&grid, &state, point(480, 840), fx(5_000)), [1, 2]);
     }
 }

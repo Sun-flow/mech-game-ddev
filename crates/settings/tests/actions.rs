@@ -220,22 +220,68 @@ fn the_wait_for_plans_keeps_the_camera_and_drops_the_build_actions() {
 
 #[test]
 fn actions_share_a_state_when_some_context_makes_both_active() {
-    assert!(!share_a_state(Action::BuildRotate, Action::GameoverRematch));
-    assert!(!share_a_state(
-        Action::BuildNextPack,
-        Action::BattleInspectNext
-    ));
-    assert!(!share_a_state(Action::BattleSpeedUp, Action::BuildSell));
-    assert!(share_a_state(Action::CameraPanUp, Action::BuildRotate));
-    assert!(share_a_state(Action::CameraPanUp, Action::BattleSpeedUp));
-    assert!(share_a_state(Action::BuildRotate, Action::BuildSell));
-    assert!(share_a_state(Action::BuildRotate, Action::BuildRotate));
-    assert!(!share_a_state(Action::CameraPanUp, Action::GameoverRematch));
+    for debug_tools in [false, true] {
+        let share = |a, b| share_a_state(a, b, debug_tools);
+        assert!(!share(Action::BuildRotate, Action::GameoverRematch));
+        assert!(!share(Action::BuildNextPack, Action::BattleInspectNext));
+        assert!(!share(Action::BattleSpeedUp, Action::BuildSell));
+        assert!(share(Action::CameraPanUp, Action::BuildRotate));
+        assert!(share(Action::CameraPanUp, Action::BattleSpeedUp));
+        assert!(share(Action::BuildRotate, Action::BuildSell));
+        assert!(share(Action::BuildRotate, Action::BuildRotate));
+        assert!(!share(Action::CameraPanUp, Action::GameoverRematch));
+        for other in Action::ALL {
+            if DEBUG_ACTIONS.contains(&other) {
+                continue;
+            }
+            assert!(share(Action::ChatOpen, other), "{other:?}");
+            assert!(share(other, Action::ChatOpen), "{other:?}");
+            assert!(share(Action::DisplayToggleFullscreen, other));
+        }
+    }
+}
+
+const DEBUG_ACTIONS: [Action; 2] = [Action::DebugOverlay, Action::DebugPanel];
+
+/// Section 12.10 (Q75): an action that is active only when debug tools are
+/// on takes part in conflicts only while that setting is on. With it on, the
+/// two debug actions share a state with every action.
+#[test]
+fn with_debug_tools_on_the_debug_actions_share_a_state_with_every_action() {
     for other in Action::ALL {
-        assert!(share_a_state(Action::ChatOpen, other), "{other:?}");
-        assert!(share_a_state(other, Action::ChatOpen), "{other:?}");
-        assert!(share_a_state(Action::DebugOverlay, other), "{other:?}");
-        assert!(share_a_state(other, Action::DebugPanel), "{other:?}");
-        assert!(share_a_state(Action::DisplayToggleFullscreen, other));
+        for debug_action in DEBUG_ACTIONS {
+            assert!(share_a_state(debug_action, other, true), "{other:?}");
+            assert!(share_a_state(other, debug_action, true), "{other:?}");
+        }
+    }
+}
+
+/// With the setting off they share a state with no action: not with each
+/// other, and not with themselves.
+#[test]
+fn with_debug_tools_off_the_debug_actions_share_a_state_with_no_action() {
+    for other in Action::ALL {
+        for debug_action in DEBUG_ACTIONS {
+            assert!(!share_a_state(debug_action, other, false), "{other:?}");
+            assert!(!share_a_state(other, debug_action, false), "{other:?}");
+        }
+    }
+}
+
+/// The debug tools setting changes nothing between two actions that do not
+/// need it.
+#[test]
+fn the_debug_tools_setting_changes_nothing_between_other_actions() {
+    for a in Action::ALL {
+        for b in Action::ALL {
+            if DEBUG_ACTIONS.contains(&a) || DEBUG_ACTIONS.contains(&b) {
+                continue;
+            }
+            assert_eq!(
+                share_a_state(a, b, false),
+                share_a_state(a, b, true),
+                "{a:?} and {b:?}"
+            );
+        }
     }
 }

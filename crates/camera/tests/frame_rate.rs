@@ -46,7 +46,7 @@ fn run(
 fn a_zoom_notch_eases_the_same_at_30_and_144_frames_a_second() {
     let scene = duel_scene(0);
     let fit = arena_fit(&scene, WINDOW);
-    let camera = at_rest(&scene, WINDOW, world(840.0, 480.0), fit, FRAC_PI_2);
+    let camera = at_rest(&scene, WINDOW, world(480.0, 840.0), fit, FRAC_PI_2);
     let notch = CameraInput {
         zoom_notches: 1.0,
         ..no_input()
@@ -72,14 +72,14 @@ fn a_zoom_notch_eases_the_same_at_30_and_144_frames_a_second() {
     }
 }
 
-/// One second of screen-up pan from (-300, 480) at seat 0's quarter turn:
-/// the target moves along +x by 0.8 x 1,866.67 = 1,493.33 to 1,193.33,
-/// short of the bound at 2,016, in both runs.
+/// One second of screen-up pan from (-100, 840) at seat 0's quarter turn:
+/// the target moves along +x by 0.8 x 1,066.67 = 853.33 to 753.33, short of
+/// the bound at 1,152, in both runs.
 #[test]
 fn a_held_pan_eases_the_same_at_30_and_144_frames_a_second() {
     let scene = duel_scene(0);
     let fit = arena_fit(&scene, WINDOW);
-    let camera = at_rest(&scene, WINDOW, world(-300.0, 480.0), fit, FRAC_PI_2);
+    let camera = at_rest(&scene, WINDOW, world(-100.0, 840.0), fit, FRAC_PI_2);
     let pan = CameraInput {
         pan_up: true,
         ..no_input()
@@ -88,11 +88,11 @@ fn a_held_pan_eases_the_same_at_30_and_144_frames_a_second() {
     for camera in runs {
         assert_near(
             camera.focus.target.x,
-            1193.333,
+            753.333,
             0.05,
             "target, short of the bound",
         );
-        assert_near(camera.focus.target.y, 480.0, 0.01, "target");
+        assert_near(camera.focus.target.y, 840.0, 0.01, "target");
         assert!(
             camera.focus.current.x < camera.focus.target.x,
             "the current lags"

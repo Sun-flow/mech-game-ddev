@@ -252,10 +252,10 @@ mod tests {
 
     #[test]
     fn r8_4_a_unit_far_from_its_target_steps_towards_it_by_its_speed() {
-        let mut state = striker_and_target(Vec::new(), point(100, 480), point(1_000, 480));
+        let mut state = striker_and_target(Vec::new(), point(100, 480), point(900, 480));
         run(&mut state);
         assert_eq!(pos_of(&state, 1), point(104, 480));
-        assert_eq!(pos_of(&state, ENEMY_1), point(1_000, 480));
+        assert_eq!(pos_of(&state, ENEMY_1), point(900, 480));
     }
 
     #[test]
@@ -411,7 +411,7 @@ mod tests {
         // As the test without a target below: towards (115, 485), direction
         // (15, 5), whose raw length is 1,036,215. At speed 2 (raw 131,072)
         // the step is raw 124,345 and 41,448, truncated.
-        let mut state = striker_and_target(Vec::new(), point(100, 480), point(1_000, 480));
+        let mut state = striker_and_target(Vec::new(), point(100, 480), point(900, 480));
         state.units[0].target = UnitId::NONE;
         state.units[0].slow_ticks = 3;
         build_fields(&mut state);
@@ -434,16 +434,16 @@ mod tests {
 
     #[test]
     fn r8_4_a_unit_whose_straight_way_crosses_the_blocked_cells_follows_the_field() {
-        // Wall layout 1 blocks columns 78 to 89 and rows 38 to 57. From cell
-        // (70, 48) the cheapest way to the enemy in cell (100, 48) passes
-        // under the block through row 58: 3 south, 7 south-east, 13 east, 10
+        // Wall layout 1 blocks columns 42 to 53 and rows 74 to 93. From cell
+        // (34, 84) the cheapest way to the enemy in cell (64, 84) passes
+        // under the block through row 94: 3 south, 7 south-east, 13 east, 10
         // north-east, 398 in all. Its neighbours: south 388, south-east 384,
-        // east 394. So it steps towards the centre of cell (71, 49).
-        let mut state = striker_and_target(layout_walls(1), point(700, 480), point(1_000, 480));
+        // east 394. So it steps towards the centre of cell (35, 85).
+        let mut state = striker_and_target(layout_walls(1), point(340, 840), point(640, 840));
         build_fields(&mut state);
         run(&mut state);
-        let from = point(700, 480);
-        let expected = from + step_towards(from, point(715, 495), STRIKER_SPEED);
+        let from = point(340, 840);
+        let expected = from + step_towards(from, point(355, 855), STRIKER_SPEED);
         assert_eq!(pos_of(&state, 1), expected);
         assert!(expected.x > from.x && expected.y > from.y);
     }
@@ -451,42 +451,43 @@ mod tests {
     #[test]
     fn r8_4_a_unit_in_range_without_line_of_sight_walks_round_instead_of_holding() {
         // 140 apart, inside nine tenths of the range, with the wall between.
-        // From cell (77, 48) the way round is 10 south, 13 east, 1 north-east
-        // and 9 north (334); the south neighbour has 324 and is the smallest.
-        let mut state = striker_and_target(layout_walls(1), point(770, 480), point(910, 480));
+        // From cell (41, 84) the way round to cell (55, 84) is 10 south, 13
+        // east, 1 north-east and 9 north (334); the south neighbour has 324
+        // and is the smallest.
+        let mut state = striker_and_target(layout_walls(1), point(410, 840), point(550, 840));
         build_fields(&mut state);
         run(&mut state);
-        let from = point(770, 480);
-        let expected = from + step_towards(from, point(775, 495), STRIKER_SPEED);
+        let from = point(410, 840);
+        let expected = from + step_towards(from, point(415, 855), STRIKER_SPEED);
         assert_eq!(pos_of(&state, 1), expected);
     }
 
     #[test]
     fn r8_4_a_unit_in_range_and_in_sight_holds_even_if_the_blocked_cells_lie_between() {
-        // At y = 390 the segment passes through the blocked rows (from 380)
-        // but not through the wall grown by 3 (from 397): the unit sees its
+        // At y = 750 the segment passes through the blocked rows (from 740)
+        // but not through the wall grown by 3 (from 757): the unit sees its
         // target, is within nine tenths of its range, and holds.
-        let mut state = striker_and_target(layout_walls(1), point(770, 390), point(910, 390));
+        let mut state = striker_and_target(layout_walls(1), point(410, 750), point(550, 750));
         build_fields(&mut state);
         run(&mut state);
-        assert_eq!(pos_of(&state, 1), point(770, 390));
+        assert_eq!(pos_of(&state, 1), point(410, 750));
     }
 
     #[test]
     fn r8_4_a_unit_out_of_range_with_a_clear_walking_line_walks_straight_past_a_wall() {
-        // At y = 370 the segment misses the blocked rectangle (y from 380).
-        let mut state = striker_and_target(layout_walls(1), point(700, 370), point(1_000, 370));
+        // At y = 730 the segment misses the blocked rectangle (y from 740).
+        let mut state = striker_and_target(layout_walls(1), point(340, 730), point(640, 730));
         build_fields(&mut state);
         run(&mut state);
-        assert_eq!(pos_of(&state, 1), point(704, 370));
+        assert_eq!(pos_of(&state, 1), point(344, 730));
     }
 
     #[test]
     fn r8_4_a_unit_without_a_target_follows_the_field() {
-        // From cell (10, 48) to the enemy in cell (100, 48): the east
-        // neighbour has 890, the diagonal ones 894. It steps towards (115,
+        // From cell (10, 48) to the enemy in cell (90, 48): the east
+        // neighbour has 790, the diagonal ones 794. It steps towards (115,
         // 485).
-        let mut state = striker_and_target(Vec::new(), point(100, 480), point(1_000, 480));
+        let mut state = striker_and_target(Vec::new(), point(100, 480), point(900, 480));
         state.units[0].target = UnitId::NONE;
         build_fields(&mut state);
         run(&mut state);
@@ -494,7 +495,7 @@ mod tests {
         let expected = from + step_towards(from, point(115, 485), STRIKER_SPEED);
         assert_eq!(pos_of(&state, 1), expected);
         // The Chaff has no target either and follows its own team's field.
-        assert!(pos_of(&state, ENEMY_1).x < Fx::from_int(1_000));
+        assert!(pos_of(&state, ENEMY_1).x < Fx::from_int(900));
     }
 
     #[test]
@@ -525,8 +526,8 @@ mod tests {
 
     #[test]
     fn r8_4_a_target_that_is_not_a_living_unit_counts_as_no_target() {
-        let mut state = striker_and_target(Vec::new(), point(100, 480), point(1_000, 480));
-        let mut bystander = unit(ENEMY_2, UnitKind::Chaff, point(1_000, 900));
+        let mut state = striker_and_target(Vec::new(), point(100, 480), point(900, 480));
+        let mut bystander = unit(ENEMY_2, UnitKind::Chaff, point(900, 900));
         bystander.alive = false;
         state.units.push(bystander);
         build_fields(&mut state);
@@ -551,7 +552,7 @@ mod tests {
 
     #[test]
     fn r8_4_a_slowed_unit_moves_at_half_speed_and_its_slow_counts_down() {
-        let mut state = striker_and_target(Vec::new(), point(100, 480), point(1_000, 480));
+        let mut state = striker_and_target(Vec::new(), point(100, 480), point(900, 480));
         state.units[0].slow_ticks = 2;
         run(&mut state);
         assert_eq!(pos_of(&state, 1), point(102, 480));
@@ -583,7 +584,7 @@ mod tests {
             Vec::new(),
             vec![
                 unit(1, UnitKind::Berserker, point(100, 480)),
-                unit(ENEMY_1, UnitKind::Chaff, point(1_000, 480)),
+                unit(ENEMY_1, UnitKind::Chaff, point(900, 480)),
             ],
         );
         if unstoppable {
@@ -620,7 +621,7 @@ mod tests {
     fn r8_4_unstoppable_is_the_berserkers_tech_only() {
         // The mask of another kind does not make a Striker faster: the tech
         // is asked for the unit's own kind.
-        let mut state = striker_and_target(Vec::new(), point(100, 480), point(1_000, 480));
+        let mut state = striker_and_target(Vec::new(), point(100, 480), point(900, 480));
         give_techs(&mut state, 0, UnitKind::Berserker, &[Tech::Unstoppable]);
         state.units[0].hp = Fx::from_int(1);
         run(&mut state);
@@ -634,8 +635,8 @@ mod tests {
             vec![
                 unit(1, UnitKind::Sentinel, point(100, 480)),
                 unit(2, UnitKind::Sentinel, point(100, 600)),
-                unit(ENEMY_1, UnitKind::Chaff, point(1_000, 480)),
-                unit(ENEMY_2, UnitKind::Chaff, point(1_000, 600)),
+                unit(ENEMY_1, UnitKind::Chaff, point(900, 480)),
+                unit(ENEMY_2, UnitKind::Chaff, point(900, 600)),
             ],
         );
         state.units[0].target = UnitId(ENEMY_1);
@@ -656,7 +657,7 @@ mod tests {
             Vec::new(),
             vec![
                 unit(1, UnitKind::Shield, point(100, 480)),
-                unit(ENEMY_1, UnitKind::Chaff, point(1_000, 480)),
+                unit(ENEMY_1, UnitKind::Chaff, point(900, 480)),
             ],
         );
         give_techs(&mut state, 0, UnitKind::Shield, &[Tech::FortressMode]);
@@ -820,7 +821,7 @@ mod tests {
             vec![
                 unit(1, UnitKind::Striker, point(100, 480)),
                 unit(2, UnitKind::Striker, point(110, 480)),
-                unit(ENEMY_1, UnitKind::Chaff, point(1_000, 480)),
+                unit(ENEMY_1, UnitKind::Chaff, point(900, 480)),
             ],
         );
         state.units[0].target = UnitId(ENEMY_1);
@@ -854,7 +855,7 @@ mod tests {
             vec![
                 unit(1, UnitKind::Striker, point(100, 480)),
                 unit(2, UnitKind::Striker, point(105, 480)),
-                unit(ENEMY_1, UnitKind::Chaff, point(1_000, 480)),
+                unit(ENEMY_1, UnitKind::Chaff, point(900, 480)),
             ],
         );
         state.units[1].alive = false;
@@ -871,25 +872,27 @@ mod tests {
 
     #[test]
     fn r8_4_a_push_into_the_blocked_cells_stops_at_their_edge() {
-        // Wall layout 1: the blocked rectangle starts at x = 780. Two
-        // Strikers 9.5 apart: the push is 5.75, which would carry the right
-        // one to x = 785.25. It ends raw 1 left of 780 and keeps its y.
+        // Wall layout 1: the blocked rectangle starts at x = 420 and runs
+        // from y = 740 to 940. Two Strikers 9.5 apart at y = 840: the push is
+        // 5.75, which would carry the right one to x = 425.25. It ends raw 1
+        // left of 420 and keeps its y; the left one ends at 410 - 5.75 =
+        // 404.25.
         let mut state = battle(
             layout_walls(1),
             vec![
-                unit(1, UnitKind::Striker, point(770, 480)),
+                unit(1, UnitKind::Striker, point(410, 840)),
                 unit(
                     2,
                     UnitKind::Striker,
-                    raw_point(779 * 65_536 + 32_768, 480 * 65_536),
+                    raw_point(419 * 65_536 + 32_768, 840 * 65_536),
                 ),
             ],
         );
         run(&mut state);
-        assert_eq!(pos_of(&state, 2), raw_point(780 * 65_536 - 1, 480 * 65_536));
+        assert_eq!(pos_of(&state, 2), raw_point(420 * 65_536 - 1, 840 * 65_536));
         assert_eq!(
             pos_of(&state, 1),
-            raw_point(764 * 65_536 + 16_384, 480 * 65_536)
+            raw_point(404 * 65_536 + 16_384, 840 * 65_536)
         );
     }
 
@@ -923,13 +926,15 @@ mod tests {
         assert_eq!(pos_of(&state, 1), point(10, 100));
         assert_eq!(pos_of(&state, 2), point(23, 100));
 
-        // The bottom right corner: 1,680 - 10 and 960 - 10.
+        // The bottom right corner: 960 - 10 and 1,680 - 10. The second
+        // Striker is 5 away along (4, 3); the push of 8 would carry it to
+        // (957.4, 1,674.8).
         let mut state = idle_pair(
-            (1, UnitKind::Striker, point(1_667, 947)),
-            (2, UnitKind::Striker, point(1_670, 951)),
+            (1, UnitKind::Striker, point(947, 1_667)),
+            (2, UnitKind::Striker, point(951, 1_670)),
         );
         run(&mut state);
-        assert_eq!(pos_of(&state, 2), point(1_670, 950));
+        assert_eq!(pos_of(&state, 2), point(950, 1_670));
     }
 
     // ---- R8.6: holding position ----
@@ -951,7 +956,7 @@ mod tests {
     fn r8_6_a_walking_unit_loses_its_still_ticks_when_it_leaves_its_anchors_range() {
         // A Striker walks 4 per tick: 4 and 8 from the anchor are within 10,
         // 12 is not. Then the anchor moves to where it is.
-        let mut state = striker_and_target(Vec::new(), point(100, 480), point(1_000, 480));
+        let mut state = striker_and_target(Vec::new(), point(100, 480), point(900, 480));
         state.units[0].still_ticks = 90;
         run(&mut state);
         assert_eq!(state.units[0].still_ticks, 91);
@@ -1058,8 +1063,8 @@ mod tests {
                 // lattice of 3 so that some units share a spot, and cells of
                 // the grid (side 50) are crossed by many pairs.
                 let pos = Vec2 {
-                    x: Fx::from_int(690 + 3 * (rng.next_u64() % 100) as i32),
-                    y: Fx::from_int(330 + 3 * (rng.next_u64() % 100) as i32),
+                    x: Fx::from_int(330 + 3 * (rng.next_u64() % 100) as i32),
+                    y: Fx::from_int(690 + 3 * (rng.next_u64() % 100) as i32),
                 };
                 let mut unit = unit(slot_bits | n, kind, pos);
                 unit.alive = !rng.next_u64().is_multiple_of(10);
@@ -1086,18 +1091,22 @@ mod tests {
 
     #[test]
     fn section_6_6_in_whole_ticks_two_sides_find_each_other_and_close_in() {
-        // Rangers (range 300, speed 80) 1,000 apart with wall layout 2 off
-        // their line. Tick 0 gives each the field's label as target and one
+        // Rangers (range 300, speed 80) 760 apart, as far as the duel arena
+        // (960 from back edge to back edge) lets two units stand 100 from
+        // their own back edges, on the row between the two pillars of wall
+        // layout 2, which are off their line. Tick 0 gives each the field's
+        // label as target (760 is beyond the search reach of 350) and one
         // step; they stop once within nine tenths of their range, 270.
-        // When steps 4 to 8 are filled in they will also shoot: they come
-        // within range (300) near tick 131, and by tick 201 each has fired at
-        // most 3 times (0.75 per second) for 160 each, less than a Ranger's
+        // They also shoot: closing by 2 x 80 / 30 a tick, they come within
+        // range (300) after 460 x 30 / 160 = 86.25, so 87 steps, and fire
+        // once every 40 ticks (0.75 per second) from then on. By tick 201
+        // each has fired at most 3 times for 160 each, less than a Ranger's
         // 750 HP, so both are still alive and nothing asserted here changes.
         let mut state = battle(
             layout_walls(2),
             vec![
-                unit(1, UnitKind::Ranger, point(340, 480)),
-                unit(ENEMY_1, UnitKind::Ranger, point(1_340, 480)),
+                unit(1, UnitKind::Ranger, point(100, 840)),
+                unit(ENEMY_1, UnitKind::Ranger, point(860, 840)),
             ],
         );
         build_fields(&mut state);
@@ -1106,10 +1115,10 @@ mod tests {
         assert_eq!(state.units[0].target, UnitId(ENEMY_1));
         assert_eq!(state.units[1].target, UnitId(1));
         // 80 / 30 per tick is raw 174,762.
-        assert_eq!(pos_of(&state, 1), point(340, 480) + raw_point(174_762, 0));
+        assert_eq!(pos_of(&state, 1), point(100, 840) + raw_point(174_762, 0));
         assert_eq!(
             pos_of(&state, ENEMY_1),
-            point(1_340, 480) - raw_point(174_762, 0)
+            point(860, 840) - raw_point(174_762, 0)
         );
 
         for _ in 0..200 {
@@ -1120,7 +1129,7 @@ mod tests {
         // Each stopped on the first tick the gap was no more than 270: the
         // last step of both together was less than 2 x 80 / 30.
         assert!(gap > Fx::from_int(270) - Fx::from_raw(2 * 174_762));
-        assert_eq!(pos_of(&state, 1).y, Fx::from_int(480));
+        assert_eq!(pos_of(&state, 1).y, Fx::from_int(840));
         // Having stood still since, each holds its position.
         assert!(state.units[0].still_ticks > 30);
     }

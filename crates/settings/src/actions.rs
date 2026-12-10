@@ -397,19 +397,29 @@ pub fn is_active(action: Action, context: InputContext) -> bool {
     action.row().active_when.holds_in(context)
 }
 
-/// Whether the "Active when" entries of two actions share a state: the
-/// second half of the conflict rule of section 12.10.
-pub fn share_a_state(a: Action, b: Action) -> bool {
+/// Whether the "Active when" entries of two actions share a state while the
+/// debug tools setting is as given: the second half of the conflict rule of
+/// section 12.10.
+///
+/// An action that is active only when debug tools are on shares a state with
+/// no action while the setting is off, so it takes part in no conflict then
+/// and its keys are free for other actions (Q75). Between two actions that
+/// do not need the debug tools the setting changes nothing.
+pub fn share_a_state(a: Action, b: Action, debug_tools: bool) -> bool {
     ALL_STATES.into_iter().any(|state| {
         [false, true].into_iter().any(|online| {
-            [false, true].into_iter().any(|debug_tools| {
-                let context = InputContext {
-                    state,
-                    online,
-                    debug_tools,
-                };
-                is_active(a, context) && is_active(b, context)
-            })
+            let context = InputContext {
+                state,
+                online,
+                debug_tools,
+            };
+            is_active(a, context) && is_active(b, context)
         })
     })
+}
+
+/// Whether an action is active only when debug tools are on: with them off,
+/// no state makes it active.
+pub(crate) fn needs_debug_tools(action: Action) -> bool {
+    !share_a_state(action, action, false)
 }

@@ -1,17 +1,26 @@
 //! The shape of the interface of `ui`, fixed against SPECS.md sections 5.1,
-//! 5.4, 10 and 13.7. These tests call no placeholder: they check the screen
-//! list against section 10, build values of the interface's plain types, and
-//! check that the entry point and every screen module have the signatures
-//! the frame loop and the router need.
+//! 5.4, 10, 12.12 and 13.7. These tests call no placeholder: they check the
+//! screen list against section 10, build values of the interface's plain
+//! types, compare its tables with the numbers the spec gives, and check that
+//! the entry point and every screen module have the signatures the frame
+//! loop and the router need.
 
 use camera::{Camera, CameraInput, ViewRect};
 use protocol::event::PhaseName;
-use session::view::{LobbyView, OnlineView, Place, PlayMode, View};
+use render::look::Rgb;
+use session::view::{
+    LobbyView, MatchCheck, MatchView, OnlineView, Place, PlayMode, RoundCheck, View,
+};
 use session::{Command, PresentationEvent, StartBlocked};
-use settings::{Action, KeyChord, Settings};
-use sim::{PackId, Slot, TechMask, UnitKind, Vec2, WallLayoutId};
+use settings::{Action, Bindings, KeyChord, Settings};
+use sim::{Direction, PackId, Slot, TechMask, UnitKind, Vec2, WallLayoutId};
 use ui::base::context::ScreenContext;
+use ui::base::scale::{
+    CHART_SEGMENT_GAP_POINTS, DAMAGE_CHART_ROWS_SHOWN, MATCH_BAR_HEIGHT_POINTS,
+    TIER_STRIPE_WIDTH_POINTS,
+};
 use ui::base::text::{TextEntry, TextOwner, parts};
+use ui::base::theme::{COLOURS, Colours};
 use ui::debug::{
     DebugRequest, DebugViewChoices, SandboxRequest, SandboxSetup, SandboxSide, SandboxSpeed,
 };
@@ -19,6 +28,7 @@ use ui::frame::{
     AppRequest, AppStatus, DebugTimings, DragPreview, GhostPack, Monitor, UiInput, UiOutput,
     VideoMode, WorldOverlay,
 };
+use ui::screens::build::{HINT_LINE, Hint, HintEffect, HintKey};
 use ui::{Screen, Ui};
 
 // ---------------------------------------------------------------------------
@@ -367,6 +377,205 @@ fn section_5_4_what_a_frame_returns() {
         grid: true,
     };
     assert_ne!(overlay, WorldOverlay::default());
+}
+
+/// Section 10.5, "Placing": on an invalid spot "the ghost is drawn in the
+/// warning colour, outline and units, and carries a cross; no sentence is
+/// shown"; a drag over such a spot is drawn the same way. So a ghost and a
+/// drag say whether they are valid and nothing about why: the patterns below
+/// name every field.
+#[test]
+fn section_10_5_an_invalid_ghost_or_drag_carries_no_reason() {
+    let GhostPack {
+        kind,
+        centre,
+        rotated,
+        valid,
+    } = GhostPack {
+        kind: UnitKind::Striker,
+        centre: Vec2::ZERO,
+        rotated: true,
+        valid: false,
+    };
+    assert_eq!(
+        (kind, centre, rotated, valid),
+        (UnitKind::Striker, Vec2::ZERO, true, false)
+    );
+
+    let DragPreview {
+        packs,
+        delta,
+        valid,
+    } = DragPreview {
+        packs: vec![PackId(1)],
+        delta: Vec2::ZERO,
+        valid: false,
+    };
+    assert_eq!((packs.len(), delta, valid), (1, Vec2::ZERO, false));
+}
+
+/// Section 10.5: the selected-pack panel is "shown only while a pack is
+/// selected; with nothing selected it is hidden and the arena view takes its
+/// space". The selection is the Build screen's own, handed out in the
+/// overlay: a frame in which nothing is selected has an empty one.
+#[test]
+fn section_10_5_with_nothing_selected_there_is_no_pack_panel() {
+    let nothing_selected = WorldOverlay::default();
+    assert!(nothing_selected.selection.is_empty());
+    assert!(nothing_selected.ghost.is_none());
+}
+
+/// Section 10.5, "Placing": "The ghost starts turned so that the pack's
+/// width runs across the owner's screen at the seat's starting camera
+/// direction: for a seat whose direction (section 12.5) is along x, as both
+/// seats of `duel` are, it starts rotated". The Build screen asks one
+/// function, with the seat's direction from the layout table.
+#[test]
+fn section_10_5_a_fresh_ghost_is_turned_by_the_seats_camera_direction() {
+    let _starts_rotated: fn(Direction) -> bool = ui::screens::build::ghost_starts_rotated;
+    for seat in sim::data::layout(sim::LayoutId::Duel).seats {
+        assert_ne!(seat.camera_up.x, 0, "a seat of `duel` looks along x");
+        assert_eq!(seat.camera_up.y, 0);
+    }
+}
+
+/// Section 10.5, the toolbar: "The hint line ... names the main controls
+/// with the keys bound at that moment; with the default keys it reads
+/// "Drag: move · R: rotate · Delete: sell · G: grid · Ctrl+Z: undo · Wheel:
+/// zoom"." Six hints in that order; the mouse's two are fixed (section
+/// 12.10: the mouse is not rebindable), the other four name the first key
+/// of an action.
+#[test]
+fn section_10_5_the_hint_line_names_the_keys_bound_at_that_moment() {
+    let line = [
+        (HintKey::Drag, HintEffect::Move, "Drag: move"),
+        (
+            HintKey::Bound(Action::BuildRotate),
+            HintEffect::Rotate,
+            "R: rotate",
+        ),
+        (
+            HintKey::Bound(Action::BuildSell),
+            HintEffect::Sell,
+            "Delete: sell",
+        ),
+        (
+            HintKey::Bound(Action::BuildToggleGrid),
+            HintEffect::Grid,
+            "G: grid",
+        ),
+        (
+            HintKey::Bound(Action::BuildUndo),
+            HintEffect::Undo,
+            "Ctrl+Z: undo",
+        ),
+        (HintKey::Wheel, HintEffect::Zoom, "Wheel: zoom"),
+    ];
+    assert_eq!(HINT_LINE.len(), 6);
+    for (index, (key, effect, reads)) in line.into_iter().enumerate() {
+        assert_eq!(HINT_LINE[index], Hint { key, effect }, "{reads}");
+    }
+
+    // The default keys of the four bound hints (section 12.10), by their
+    // physical names.
+    let defaults = Bindings::defaults();
+    let first_key = |action| defaults.of(action)[0].as_ref().map(KeyChord::to_text);
+    assert_eq!(first_key(Action::BuildRotate).as_deref(), Some("KeyR"));
+    assert_eq!(first_key(Action::BuildSell).as_deref(), Some("Delete"));
+    assert_eq!(first_key(Action::BuildToggleGrid).as_deref(), Some("KeyG"));
+    assert_eq!(first_key(Action::BuildUndo).as_deref(), Some("Ctrl+KeyZ"));
+
+    // The line is built from the bindings in effect, which the frame's input
+    // carries in the settings.
+    let _hint_line: fn(&Bindings) -> String = ui::screens::build::hint_line;
+    fn the_bindings_of_a_frame<'a>(input: &UiInput<'a>) -> &'a Bindings {
+        &input.settings.controls.bindings
+    }
+    let _bindings: for<'a, 'b> fn(&'b UiInput<'a>) -> &'a Bindings = the_bindings_of_a_frame;
+}
+
+// ---------------------------------------------------------------------------
+// The theme's colours and the layout's fixed measures (sections 10.1, 10.5,
+// 10.7 and 12.12).
+// ---------------------------------------------------------------------------
+
+/// Section 12.12: the table of the theme's colours, the three backgrounds
+/// and the text on the accent fill.
+#[test]
+fn section_12_12_the_colours_of_the_theme_are_the_table() {
+    let Colours {
+        background,
+        panel,
+        raised,
+        text,
+        muted_text,
+        accent,
+        focus_ring,
+        warning,
+        success,
+        text_on_accent,
+        tier_stripes: _,
+    } = COLOURS;
+    assert_eq!(background, Rgb::hex(0x14171C), "the background");
+    assert_eq!(panel, Rgb::hex(0x1E232B), "a panel");
+    assert_eq!(raised, Rgb::hex(0x2A313B), "a raised control");
+    assert_eq!(text, Rgb::hex(0xE8ECF1), "Text");
+    assert_eq!(muted_text, Rgb::hex(0xA9B4C2), "Muted text");
+    assert_eq!(accent, Rgb::hex(0x5AB0FF), "Accent");
+    assert_eq!(focus_ring, Rgb::hex(0xFFD23F), "Focus ring");
+    assert_eq!(warning, Rgb::hex(0xFF8A80), "Warning and error");
+    assert_eq!(success, Rgb::hex(0x7BD88F), "Success");
+    assert_eq!(
+        text_on_accent,
+        Rgb::hex(0x14171C),
+        "Text on the accent fill"
+    );
+}
+
+/// Section 12.12: "The tier stripes of the shop (section 10.5) are the muted
+/// text colour for tier 1, the accent colour for tier 2 and `#E8B84A` for
+/// tier 3". Every pack's tier (section 12.2) has its stripe.
+#[test]
+fn section_12_12_the_tier_stripes_of_the_shop() {
+    assert_eq!(
+        COLOURS.tier_stripes,
+        [COLOURS.muted_text, COLOURS.accent, Rgb::hex(0xE8B84A)]
+    );
+    assert_eq!(COLOURS.tier_stripe(1), Some(Rgb::hex(0xA9B4C2)));
+    assert_eq!(COLOURS.tier_stripe(2), Some(Rgb::hex(0x5AB0FF)));
+    assert_eq!(COLOURS.tier_stripe(3), Some(Rgb::hex(0xE8B84A)));
+    assert_eq!(COLOURS.tier_stripe(0), None);
+    assert_eq!(COLOURS.tier_stripe(4), None);
+    for row in sim::data::packs() {
+        assert!(
+            COLOURS.tier_stripe(row.tier).is_some(),
+            "the stripe of {:?}, tier {}",
+            row.kind,
+            row.tier
+        );
+    }
+}
+
+/// Section 10.1, "Bars": "The top bar of a match screen, and its bottom row
+/// (the Build toolbar, the Battle status row), are one line high: 40
+/// points." Section 10.5: a tier stripe is "4 points wide". Section 10.7:
+/// "a gap of 2 points between segments"; "Up to 8 rows show and the list
+/// scrolls."
+#[test]
+fn sections_10_1_10_5_and_10_7_the_fixed_measures_of_the_match_screens() {
+    assert_eq!(MATCH_BAR_HEIGHT_POINTS, 40.0);
+    assert_eq!(TIER_STRIPE_WIDTH_POINTS, 4.0);
+    assert_eq!(CHART_SEGMENT_GAP_POINTS, 2.0);
+    assert_eq!(DAMAGE_CHART_ROWS_SHOWN, 8);
+}
+
+/// Section 13.7, "Overlay": besides the last digest it shows "the status
+/// (verified, not verified, not confirmed) and result code of the last
+/// finished round and of the match". The overlay reads them from the view of
+/// the match. Never called: it passes by compiling.
+#[allow(dead_code, reason = "a shape check, never called")]
+fn what_the_debug_overlay_reads(view: &MatchView<'_>) -> (Option<RoundCheck>, Option<MatchCheck>) {
+    (view.last_round, view.match_check)
 }
 
 /// Sections 10.2, 10.3, 10.8, 10.9 and 13.7: everything a screen asks of

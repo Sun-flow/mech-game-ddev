@@ -43,6 +43,22 @@ fn an_invite_relay_the_library_refuses_gives_relay_refused_when_connecting() {
     assert_eq!(transport.poll(), None);
 }
 
+/// Q72: an invite that is well formed but whose endpoint ID is not a valid
+/// key is refused at once, and nothing follows it. These 32 bytes are not a
+/// key; a test beside the transport checks that against the library.
+#[test]
+fn an_invite_whose_endpoint_id_is_not_a_key_gives_invalid_key_when_connecting() {
+    let mut transport = transport("");
+    let mut not_a_key = [0; 32];
+    not_a_key[0] = 2;
+    let invite = Invite {
+        endpoint_id: not_a_key,
+        relay: None,
+    };
+    assert_eq!(transport.connect(&invite), Err(ConnectError::InvalidKey));
+    assert_eq!(transport.poll(), None);
+}
+
 #[test]
 fn a_connection_that_was_never_open_cannot_send_and_closing_it_does_nothing() {
     let mut transport = transport("");

@@ -39,15 +39,17 @@ impl Rgb {
 pub type Triangle = [[f32; 2]; 3];
 
 /// The shapes of section 12.9, in the order of the table's rows. No two
-/// kinds share a shape (UI8).
+/// kinds share a shape (UI8), and no two are the same shape turned: a shape
+/// turns with its unit's facing, so a diamond would be a square on its
+/// corner and an X a plus sign turned.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum Shape {
     /// A triangle, pointing the way the unit faces (Striker).
     Triangle,
     /// A square (Sentinel).
     Square,
-    /// A diamond (Ranger).
-    Diamond,
+    /// A narrow diamond, its long axis the way the unit faces (Ranger).
+    NarrowDiamond,
     /// A ring: a circle with a hollow centre (Scout).
     Ring,
     /// A hexagon (Bruiser).
@@ -66,8 +68,9 @@ pub enum Shape {
     Star,
     /// A trapezoid, wide side at the base (Shield).
     Trapezoid,
-    /// An X shape (Interceptor).
-    XShape,
+    /// Three arms, 120 degrees apart, one pointing the way the unit faces
+    /// (Interceptor).
+    ThreeArms,
 }
 
 impl Shape {
@@ -78,7 +81,7 @@ impl Shape {
     pub const ALL: [Shape; Shape::COUNT] = [
         Shape::Triangle,
         Shape::Square,
-        Shape::Diamond,
+        Shape::NarrowDiamond,
         Shape::Ring,
         Shape::Hexagon,
         Shape::Pentagon,
@@ -88,7 +91,7 @@ impl Shape {
         Shape::Octagon,
         Shape::Star,
         Shape::Trapezoid,
-        Shape::XShape,
+        Shape::ThreeArms,
     ];
 }
 
@@ -111,9 +114,16 @@ pub struct LookRow {
 /// kind's radius.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Proportions {
+    /// The length of the narrow diamond along the unit's facing, in r: 2, so
+    /// its two long corners are on the circle of radius r.
+    pub narrow_diamond_length: f32,
+    /// The width of the narrow diamond across the unit's facing, in r:
+    /// 11/10.
+    pub narrow_diamond_width: f32,
     /// The radius of the ring's hole, in r: 1/2.
     pub ring_hole: f32,
-    /// The width of the arms of the plus sign and of the X, in r: 1/3.
+    /// The width of the arms of the plus sign and of the three-armed shape,
+    /// in r: 1/3. Each arm reaches from the centre to the circle.
     pub arm_width: f32,
     /// The distance of the star's inner corners from the centre, in r: 1/2.
     pub star_inner: f32,
