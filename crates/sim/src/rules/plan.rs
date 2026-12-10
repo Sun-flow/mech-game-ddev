@@ -307,21 +307,34 @@ fn gold_after_buying(
     bought_kinds: &[UnitKind],
     bought_techs: &[OwnedTech],
 ) -> Option<u32> {
+    let cost = packs_cost(bought_kinds)?.checked_add(techs_cost(player, bought_techs)?)?;
+    player.gold.checked_sub(cost)
+}
+
+/// The summed cost of one pack of each of `kinds` (section 12.2), or `None`
+/// when the sum does not fit.
+fn packs_cost(kinds: &[UnitKind]) -> Option<u32> {
+    kinds
+        .iter()
+        .try_fold(0u32, |cost, &kind| cost.checked_add(pack(kind).cost))
+}
+
+/// R8.22 step 4: the summed cost of the plan's techs, each priced by how
+/// many techs the player then owns for its kind: those of earlier rounds and
+/// those before it in the plan. `None` when the sum does not fit.
+fn techs_cost(player: &PlayerState, bought: &[OwnedTech]) -> Option<u32> {
     let mut cost = 0u32;
-    for &kind in bought_kinds {
-        cost = cost.checked_add(pack(kind).cost)?;
-    }
-    for (index, tech) in bought_techs.iter().enumerate() {
+    for (index, tech) in bought.iter().enumerate() {
         let owned_for_kind = player
             .techs
             .iter()
-            .chain(bought_techs.iter().take(index))
+            .chain(bought.iter().take(index))
             .filter(|owned| owned.kind == tech.kind)
             .count();
         let owned_for_kind = u32::try_from(owned_for_kind).unwrap_or(u32::MAX);
         cost = cost.checked_add(tech_cost(owned_for_kind))?;
     }
-    player.gold.checked_sub(cost)
+    Some(cost)
 }
 
 /// R8.24: the box of a pack: the rectangle centred on `centre` with the width
