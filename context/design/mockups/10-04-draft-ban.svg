@@ -6,60 +6,60 @@
 <text x="960" y="156" font-family="Ubuntu, Inter, 'DejaVu Sans', sans-serif" font-size="32" fill="#E8ECF1" text-anchor="middle">0:18</text>
 <text x="212" y="202" font-family="Ubuntu, Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#A9B4C2">Tier 1</text>
 <rect x="212" y="214" width="200" height="172" fill="#1E232B" rx="6"/>
-<path d="M-11 0 A11 11 0 1 0 11 0 A11 11 0 1 0 -11 0 Z" transform="translate(312 280)" fill="#E8ECF1" fill-rule="evenodd"/>
+<path d="M -11 0 A 11 11 0 1 0 11 0 A 11 11 0 1 0 -11 0 Z" transform="translate(312 280)" fill="#E8ECF1" fill-rule="evenodd"/>
 <text x="312" y="348" font-family="Ubuntu, Inter, 'DejaVu Sans', sans-serif" font-size="16" fill="#E8ECF1" text-anchor="middle">Chaff</text>
 <text x="312" y="370" font-family="Ubuntu, Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#A9B4C2" text-anchor="middle">Tier 1</text>
 <rect x="428" y="214" width="200" height="172" fill="#1E232B" rx="6"/>
-<path d="M0 -11 L9.53 5.5 L0 0 L-9.53 5.5 Z" transform="translate(528 280)" fill="#A9B4C2" fill-rule="evenodd"/>
+<path d="M 0 -11 L 9.53 5.5 L 0 0 L -9.53 5.5 Z" transform="translate(528 280)" fill="#A9B4C2" fill-rule="evenodd"/>
 <text x="528" y="348" font-family="Ubuntu, Inter, 'DejaVu Sans', sans-serif" font-size="16" fill="#E8ECF1" text-anchor="middle">Skirmishers</text>
 <line x1="494" y1="246" x2="562" y2="314" stroke="#FF8A80" stroke-width="6" stroke-linecap="round"/>
 <line x1="562" y1="246" x2="494" y2="314" stroke="#FF8A80" stroke-width="6" stroke-linecap="round"/>
 <text x="528" y="370" font-family="Ubuntu, Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#FF8A80" text-anchor="middle">BANNED</text>
 <rect x="644" y="214" width="200" height="172" fill="#1E232B" rx="6"/>
-<path d="M-17.6 0 A17.6 17.6 0 1 0 17.6 0 A17.6 17.6 0 1 0 -17.6 0 Z M-8.8 0 A8.8 8.8 0 1 1 8.8 0 A8.8 8.8 0 1 1 -8.8 0 Z" transform="translate(744 280)" fill="#E8ECF1" fill-rule="evenodd"/>
+<path d="M -17.6 0 A 17.6 17.6 0 1 0 17.6 0 A 17.6 17.6 0 1 0 -17.6 0 Z M -8.8 0 A 8.8 8.8 0 1 1 8.8 0 A 8.8 8.8 0 1 1 -8.8 0 Z" transform="translate(744 280)" fill="#E8ECF1" fill-rule="evenodd"/>
 <text x="744" y="348" font-family="Ubuntu, Inter, 'DejaVu Sans', sans-serif" font-size="16" fill="#E8ECF1" text-anchor="middle">Scouts</text>
 <text x="744" y="370" font-family="Ubuntu, Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#A9B4C2" text-anchor="middle">Tier 1</text>
 <rect x="860" y="214" width="200" height="172" fill="#1E232B" rx="6"/>
-<path d="M-3.67 -22 L3.67 -22 L3.67 -3.67 L22 -3.67 L22 3.67 L3.67 3.67 L3.67 22 L-3.67 22 L-3.67 3.67 L-22 3.67 L-22 -3.67 L-3.67 -3.67 Z" transform="translate(960 280)" fill="#E8ECF1" fill-rule="evenodd"/>
+<path d="M -3.67 -22 L 3.67 -22 L 3.67 -3.67 L 22 -3.67 L 22 3.67 L 3.67 3.67 L 3.67 22 L -3.67 22 L -3.67 3.67 L -22 3.67 L -22 -3.67 L -3.67 -3.67 Z" transform="translate(960 280)" fill="#E8ECF1" fill-rule="evenodd"/>
 <text x="960" y="348" font-family="Ubuntu, Inter, 'DejaVu Sans', sans-serif" font-size="16" fill="#E8ECF1" text-anchor="middle">Sniper</text>
 <text x="960" y="370" font-family="Ubuntu, Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#A9B4C2" text-anchor="middle">Tier 1</text>
 <text x="212" y="434" font-family="Ubuntu, Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#A9B4C2">Tier 2</text>
 <rect x="212" y="446" width="200" height="172" fill="#1E232B" rx="6"/>
-<path d="M0 -22 L19.05 11 L-19.05 11 Z" transform="translate(312 512)" fill="#E8ECF1" fill-rule="evenodd"/>
+<path d="M 0 -22 L 19.05 11 L -19.05 11 Z" transform="translate(312 512)" fill="#E8ECF1" fill-rule="evenodd"/>
 <text x="312" y="580" font-family="Ubuntu, Inter, 'DejaVu Sans', sans-serif" font-size="16" fill="#E8ECF1" text-anchor="middle">Strikers</text>
 <text x="312" y="602" font-family="Ubuntu, Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#A9B4C2" text-anchor="middle">Tier 2</text>
 <rect x="428" y="446" width="200" height="172" fill="#1E232B" rx="6"/>
-<path d="M0 -33 L28.58 -16.5 L28.58 16.5 L0 33 L-28.58 16.5 L-28.58 -16.5 Z" transform="translate(528 512)" fill="#E8ECF1" fill-rule="evenodd"/>
+<path d="M 0 -33 L 28.58 -16.5 L 28.58 16.5 L 0 33 L -28.58 16.5 L -28.58 -16.5 Z" transform="translate(528 512)" fill="#E8ECF1" fill-rule="evenodd"/>
 <text x="528" y="580" font-family="Ubuntu, Inter, 'DejaVu Sans', sans-serif" font-size="16" fill="#E8ECF1" text-anchor="middle">Bruisers</text>
 <text x="528" y="602" font-family="Ubuntu, Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#A9B4C2" text-anchor="middle">Tier 2</text>
 <rect x="644" y="446" width="200" height="172" fill="#1E232B" rx="6"/>
-<path d="M31.11 -31.11 L31.11 31.11 L-31.11 31.11 L-31.11 -31.11 Z" transform="translate(744 512)" fill="#E8ECF1" fill-rule="evenodd"/>
+<path d="M 31.11 -31.11 L 31.11 31.11 L -31.11 31.11 L -31.11 -31.11 Z" transform="translate(744 512)" fill="#E8ECF1" fill-rule="evenodd"/>
 <text x="744" y="580" font-family="Ubuntu, Inter, 'DejaVu Sans', sans-serif" font-size="16" fill="#E8ECF1" text-anchor="middle">Sentinels</text>
 <text x="744" y="602" font-family="Ubuntu, Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#A9B4C2" text-anchor="middle">Tier 2</text>
 <rect x="860" y="446" width="200" height="172" fill="#1E232B" rx="6"/>
-<path d="M0 -22 L22 0 L0 22 L-22 0 Z" transform="translate(960 512)" fill="#E8ECF1" fill-rule="evenodd"/>
+<path d="M 0 -22 L 22 0 L 0 22 L -22 0 Z" transform="translate(960 512)" fill="#E8ECF1" fill-rule="evenodd"/>
 <text x="960" y="580" font-family="Ubuntu, Inter, 'DejaVu Sans', sans-serif" font-size="16" fill="#E8ECF1" text-anchor="middle">Rangers</text>
 <text x="960" y="602" font-family="Ubuntu, Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#A9B4C2" text-anchor="middle">Tier 2</text>
 <rect x="1076" y="446" width="200" height="172" fill="#1E232B" rx="6"/>
-<path d="M12.63 -30.49 L30.49 -12.63 L30.49 12.63 L12.63 30.49 L-12.63 30.49 L-30.49 12.63 L-30.49 -12.63 L-12.63 -30.49 Z" transform="translate(1176 512)" fill="#E8ECF1" fill-rule="evenodd"/>
+<path d="M 12.63 -30.49 L 30.49 -12.63 L 30.49 12.63 L 12.63 30.49 L -12.63 30.49 L -30.49 12.63 L -30.49 -12.63 L -12.63 -30.49 Z" transform="translate(1176 512)" fill="#E8ECF1" fill-rule="evenodd"/>
 <text x="1176" y="580" font-family="Ubuntu, Inter, 'DejaVu Sans', sans-serif" font-size="16" fill="#E8ECF1" text-anchor="middle">Dragoons</text>
 <text x="1176" y="602" font-family="Ubuntu, Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#A9B4C2" text-anchor="middle">Tier 2</text>
 <rect x="1292" y="446" width="200" height="172" fill="#1E232B" rx="6"/>
-<path d="M0 -33 L9.7 -13.35 L31.38 -10.2 L15.69 5.1 L19.4 26.7 L0 16.5 L-19.4 26.7 L-15.69 5.1 L-31.38 -10.2 L-9.7 -13.35 Z" transform="translate(1392 512)" fill="#E8ECF1" fill-rule="evenodd"/>
+<path d="M 0 -33 L 9.7 -13.35 L 31.38 -10.2 L 15.69 5.1 L 19.4 26.7 L 0 16.5 L -19.4 26.7 L -15.69 5.1 L -31.38 -10.2 L -9.7 -13.35 Z" transform="translate(1392 512)" fill="#E8ECF1" fill-rule="evenodd"/>
 <text x="1392" y="580" font-family="Ubuntu, Inter, 'DejaVu Sans', sans-serif" font-size="16" fill="#E8ECF1" text-anchor="middle">Berserkers</text>
 <text x="1392" y="602" font-family="Ubuntu, Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#A9B4C2" text-anchor="middle">Tier 2</text>
 <rect x="1290" y="444" width="204" height="176" fill="none" rx="8" stroke="#FFD23F" stroke-width="2"/>
 <rect x="1508" y="446" width="200" height="172" fill="#1E232B" rx="6"/>
-<path d="M12.96 -18.15 L18.15 -12.96 L5.19 -0 L18.15 12.96 L12.96 18.15 L0 5.19 L-12.96 18.15 L-18.15 12.96 L-5.19 0 L-18.15 -12.96 L-12.96 -18.15 L-0 -5.19 Z" transform="translate(1608 512)" fill="#E8ECF1" fill-rule="evenodd"/>
+<path d="M 12.96 -18.15 L 18.15 -12.96 L 5.19 -0 L 18.15 12.96 L 12.96 18.15 L 0 5.19 L -12.96 18.15 L -18.15 12.96 L -5.19 0 L -18.15 -12.96 L -12.96 -18.15 L -0 -5.19 Z" transform="translate(1608 512)" fill="#E8ECF1" fill-rule="evenodd"/>
 <text x="1608" y="580" font-family="Ubuntu, Inter, 'DejaVu Sans', sans-serif" font-size="16" fill="#E8ECF1" text-anchor="middle">Interceptors</text>
 <text x="1608" y="602" font-family="Ubuntu, Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#A9B4C2" text-anchor="middle">Tier 2</text>
 <text x="212" y="666" font-family="Ubuntu, Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#A9B4C2">Tier 3</text>
 <rect x="212" y="678" width="200" height="172" fill="#1E232B" rx="6"/>
-<path d="M0 -33 L31.38 -10.2 L19.4 26.7 L-19.4 26.7 L-31.38 -10.2 Z" transform="translate(312 744)" fill="#E8ECF1" fill-rule="evenodd"/>
+<path d="M 0 -33 L 31.38 -10.2 L 19.4 26.7 L -19.4 26.7 L -31.38 -10.2 Z" transform="translate(312 744)" fill="#E8ECF1" fill-rule="evenodd"/>
 <text x="312" y="812" font-family="Ubuntu, Inter, 'DejaVu Sans', sans-serif" font-size="16" fill="#E8ECF1" text-anchor="middle">Artillery</text>
 <text x="312" y="834" font-family="Ubuntu, Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#A9B4C2" text-anchor="middle">Tier 3</text>
 <rect x="428" y="678" width="200" height="172" fill="#1E232B" rx="6"/>
-<path d="M-14.36 -29.7 L14.36 -29.7 L28.71 16.5 L-28.71 16.5 Z" transform="translate(528 744)" fill="#E8ECF1" fill-rule="evenodd"/>
+<path d="M -14.36 -29.7 L 14.36 -29.7 L 28.71 16.5 L -28.71 16.5 Z" transform="translate(528 744)" fill="#E8ECF1" fill-rule="evenodd"/>
 <text x="528" y="812" font-family="Ubuntu, Inter, 'DejaVu Sans', sans-serif" font-size="16" fill="#E8ECF1" text-anchor="middle">Shields</text>
 <text x="528" y="834" font-family="Ubuntu, Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#A9B4C2" text-anchor="middle">Tier 3</text>
 <rect x="212" y="884" width="1496" height="52" fill="#1E232B" rx="4"/>
