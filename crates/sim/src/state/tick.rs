@@ -178,6 +178,12 @@ mod tests {
         ]
     }
 
+    fn one_side() -> Vec<Unit> {
+        let mut units = two_sides();
+        units.truncate(2);
+        units
+    }
+
     fn duel(units: Vec<Unit>) -> BattleState {
         let mut state = battle(&[0, 1], Vec::new(), units);
         build_fields(&mut state);
@@ -260,13 +266,12 @@ mod tests {
     }
 
     #[test]
-    fn a_whole_battle_with_nothing_happening_runs_2700_ticks() {
-        // Steps 2 to 8 belong to other packages; until they are filled in
-        // nothing moves or dies, so two sides stand until the time runs out.
+    fn r8_15_two_sides_that_never_fight_it_out_stop_at_2700_ticks() {
+        // Step 9 alone, so the test does not depend on what steps 2 to 8 do
+        // to the units.
         let mut state = duel(two_sides());
-        let mut frame = TickFrame::default();
         let mut ticks = 0;
-        while step(&mut state, &mut frame) == BattleStatus::Running {
+        while end_step(&mut state) == BattleStatus::Running {
             ticks += 1;
             assert!(ticks < 5_000);
         }
@@ -395,7 +400,8 @@ mod tests {
             by_death_throes: true,
         });
         frame.intercepted.push(UnitId(3));
-        let mut state = duel(two_sides());
+        // One side only: nothing the other steps do can add an event.
+        let mut state = duel(one_side());
         step(&mut state, &mut frame);
         assert!(frame.events.is_empty());
         assert!(frame.deaths.is_empty());
@@ -404,7 +410,8 @@ mod tests {
 
     #[test]
     fn the_tick_leaves_the_grid_built_from_the_units_positions() {
-        let mut state = duel(two_sides());
+        // One side only: with no enemy, no rule moves a unit.
+        let mut state = duel(one_side());
         let mut frame = TickFrame::default();
         step(&mut state, &mut frame);
         let mut out = Vec::new();

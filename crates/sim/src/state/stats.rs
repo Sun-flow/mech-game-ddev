@@ -246,7 +246,7 @@ mod tests {
     }
 
     #[test]
-    fn r8_1_techs_add_up_and_are_applied_in_the_order_bought() {
+    fn r8_1_the_techs_of_a_kind_add_up() {
         let fx = Fx::from_int;
         // Artillery: splash 45 + 15 + 25 = 85, in either order.
         let a = stats_with_techs(UnitKind::Artillery, &[Tech::SplashBoost, Tech::BlastRadius]);

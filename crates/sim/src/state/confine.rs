@@ -212,6 +212,27 @@ mod tests {
     }
 
     #[test]
+    fn r8_4_step_4_uses_the_blocked_rectangle_of_the_wall_that_blocks_the_cell() {
+        // Wall layout 2, "Two pillars": (840, 288, 30, 60) and (840, 672, 30,
+        // 60). The second blocks x 800 to 880 and y 600 to 750 (cell centres
+        // 795 to 885 by 597 to 747 lie in the wall grown by 15).
+        let pillar = |y: i32| Wall {
+            centre: point(840, y),
+            half_width: Fx::from_int(30),
+            half_height: Fx::from_int(60),
+        };
+        let state = battle(&[0, 1], vec![pillar(288), pillar(672)], Vec::new());
+        assert_eq!(
+            confine_position(&state, point(802, 672), fx(5)),
+            at(fx(790) - RAW_1, fx(672))
+        );
+        assert_eq!(
+            confine_position(&state, point(840, 603), fx(5)),
+            at(fx(840), fx(600) - RAW_1)
+        );
+    }
+
+    #[test]
     fn r8_4_step_4_ties_prefer_left_then_right_then_top_then_bottom() {
         let state = one_wall();
         let radius = fx(5);
@@ -230,6 +251,32 @@ mod tests {
         assert_eq!(
             confine_position(&state, at(fx(877) - RAW_1, fx(363)), radius),
             at(fx(880), fx(363))
+        );
+        // x - xl = yb - y: left before bottom.
+        assert_eq!(
+            confine_position(&state, at(fx(803), fx(597) - RAW_1), radius),
+            at(fx(800) - RAW_1, fx(597) - RAW_1)
+        );
+        // y - yt = yb - y, with both sides further: top before bottom. The
+        // rectangle is 80 wide and 240 high, so its middle row is nearer to
+        // the left and right; a wall wider than high shows it.
+        let wide = battle(
+            &[0, 1],
+            vec![Wall {
+                centre: point(840, 480),
+                half_width: Fx::from_int(100),
+                half_height: Fx::from_int(20),
+            }],
+            Vec::new(),
+        );
+        // Its blocked rectangle is y 440 to 520 less raw 1.
+        assert_eq!(
+            confine_position(&wide, at(fx(840), fx(480) - RAW_1), radius),
+            at(fx(840), fx(440) - RAW_1)
+        );
+        assert_eq!(
+            confine_position(&wide, point(840, 480), radius),
+            point(840, 520)
         );
         // Midway between left and right (x - xl = xr - x is impossible by raw
         // 1; one raw nearer the right goes right).
