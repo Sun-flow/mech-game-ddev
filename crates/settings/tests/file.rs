@@ -540,12 +540,13 @@ fn the_default_path_is_a_settings_file_in_a_mech_game_folder() {
             path.file_name().and_then(|name| name.to_str()),
             Some("settings.toml")
         );
-        let parent = path.parent().expect("a parent folder");
-        let folder = parent
-            .file_name()
-            .and_then(|name| name.to_str())
-            .unwrap_or("");
-        assert!(folder.contains("mech-game"), "{folder}");
+        // The application's folder is the file's own folder on Linux and
+        // the one above it on Windows (`mech-game\config`).
+        let in_application_folder =
+            path.ancestors().skip(1).take(2).any(|folder| {
+                folder.file_name().and_then(|name| name.to_str()) == Some("mech-game")
+            });
+        assert!(in_application_folder);
     }
 }
 
