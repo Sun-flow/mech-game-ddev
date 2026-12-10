@@ -29,12 +29,12 @@ The plan, top to bottom. The first unticked box is the next action. Tick a box i
 
 ## Phase 4: SPECS.md
 
-- [ ] Write `SPECS.md` to the outline in `deliverables/specs.md`, from recorded decisions only
-- [ ] Cross-check data against `domain.md`; recompute derived numbers by hand
-- [ ] Cold-read test until the question list is empty
-- [ ] Commit `SPECS.md` alone, in its own pull request
-- [ ] **Gate 3:** treemom merges it; `check.py` passes on a fresh fetch
-- [ ] Follow-up pull request: tick boxes, log entry
+- [x] Write `SPECS.md` to the outline in `deliverables/specs.md`, from recorded decisions only
+- [x] Cross-check data against `domain.md`; recompute derived numbers by hand
+- [x] Cold-read test until the question list is empty
+- [x] Commit `SPECS.md` alone, in its own pull request
+- [x] **Gate 3:** treemom merges it; `check.py` passes on a fresh fetch
+- [x] Follow-up pull request: tick boxes, log entry
 
 ## Phase 4b: visual proposals
 
