@@ -4,6 +4,7 @@ topic: decision
 sources:
   - treemom, answers on the decision page "Before the spec merges", 2026-12-09 23:52 to 2026-12-10 00:15 UTC
   - treemom, message in the work thread, 2026-12-10 00:15 UTC ("alright, should be answered")
+  - treemom, message in the work thread, 2026-12-10 00:26 UTC, on Q50
 updated: 2026-12-10
 status: stable
 ---
@@ -12,7 +13,7 @@ status: stable
 
 ## Summary
 
-The spec draft listed nine readings of decided rules for treemom to confirm, and two choices about the start of the build were open. She answered all eleven on a decision page. Five readings stand as the spec had them. Four change: a shot with splash bursts where its flight ends; an Interceptor needs line of sight to shoot down a rocket; a push never moves a unit into the blocked cells around a wall; Scavenge needs only the kill. The mockups are made alongside the first build packages, and a package that fails twice comes to her.
+The spec draft listed nine readings of decided rules for treemom to confirm, and two choices about the start of the build were open. She answered all eleven on a decision page. Five readings stand as the spec had them. Four change: a shot with splash bursts where its flight ends; an Interceptor needs line of sight to shoot down a rocket; no unit is ever inside the blocked cells around a wall; Scavenge needs only the kill. The mockups are made alongside the first build packages, and a package that fails twice comes to her.
 
 ## Details
 
@@ -41,7 +42,7 @@ How the spec applies the four changes, as the spec author's reading:
 
 - **Q46.** The burst happens at the point where the shot's travel runs out, which is a tenth further than the point it was aimed at. Every enemy within the splash radius of that point takes the shot's damage, with armour and Slow Shells as for a hit, and no Evasion roll. A shot stopped by a wall or absorbed by a barrier does not burst. In the first milestone's data the only shot with a splash radius is the Artillery's shell.
 - **Q49.** The line-of-sight test is the one used for attacks: the segment from the Interceptor's centre to the rocket's position must not touch a wall.
-- **Q50.** The rule covers pushes, which is what the question was about. A unit can still step into the blocked cells by itself, when it walks straight at a target it can see or backs away from one, and then walks out by itself as before. A push that would carry a unit in from outside is cut at the nearest side of the wall's blocked cells.
+- **Q50.** The first reading covered pushes only and let a unit step into the blocked cells by itself. Told so, treemom wrote: "there should be no reason that a unit can enter a wall, whether it's by push or by choice. is there a reason we would want that?" There is none; the draft allowed it only because that rule was shorter. So no unit is ever inside the blocked cells, the strip 10 to 20 wide around a wall that pathfinding avoids (a unit never could enter the wall itself). What follows from it: a step or a push that would carry a unit in stops at the edge of the blocked cells; a unit whose straight way to its target crosses them walks around; a pack cannot be placed in them, and the Build screen says "Too close to a wall"; a unit that appears during a battle is moved out; and the benchmark scenario is mirrored so that none of its units starts there.
 - **Q51.** Chaff fight in melee, so the Chaff that made the kill can only have died in the same tick.
 
 The two build choices:
@@ -52,7 +53,7 @@ The two build choices:
 ### What this changes
 
 - **Open questions:** Q45 to Q53 are in Answered; nothing is open.
-- **Definition of done, changed first:** UN11 gains the two wall rulings (line of sight to shoot down a rocket; pushes stop at the blocked cells). New UN20 holds the other seven rulings.
+- **Definition of done, changed first:** UN11 gains the two wall rulings (line of sight to shoot down a rocket; no unit inside the blocked cells, and no pack placed in them). New UN20 holds the other seven rulings.
 - **Checklists:** `deliverables/prototype.md` and `deliverables/final-review.md` name UN20; `deliverables/specs.md` says Q1 to Q53.
 - **`todo.md`:** the mockup box says when they are made and reviewed; Later gains artillery that fires over cover.
 - **`setup.md`:** the rule for a failing package is her choice.
