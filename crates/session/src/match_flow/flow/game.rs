@@ -6,7 +6,7 @@
 use ai::LastRound;
 use protocol::event::{EventKind, EventSeat, PhaseName};
 use protocol::hash::walls_in_use;
-use protocol::match_file::{FileSeat, OutReason};
+use protocol::match_file::{AttemptStatus, FileSeat, OutReason};
 use protocol::message::{self as wire, AiBuilder, BattleSpeed, LobbyState, PhaseKind, SeatKind};
 use protocol::{EventContext, GameEvent, MatchId, Message, StateDigest};
 use sim::data::rule_constants;
@@ -344,6 +344,43 @@ impl Match {
         }
     }
 
+    /// Section 13.2: "events inside a battle also have `tick`". The context
+    /// of an event that can happen while a battle runs (a speed change, a
+    /// surrender, a forfeit): [`Match::context`], with the battle's tick
+    /// while its battle is not over.
+    pub(super) fn context_in_battle(&self) -> EventContext {
+        let tick = match &self.phase {
+            MatchPhase::Fight(fight) if fight.ended.is_none() => Some(fight.battle.tick),
+            _ => None,
+        };
+        EventContext {
+            tick,
+            ..self.context()
+        }
+    }
+
+    /// Writes a game event with [`Match::context_in_battle`].
+    pub(super) fn log_in_battle(&self, ctx: &mut Ctx<'_>, kind: EventKind) {
+        ctx.pending.game_events.push(GameEvent {
+            context: self.context_in_battle(),
+            kind,
+        });
+    }
+
+    /// Section 7.6: whether the Result screen shows a round that was not
+    /// verified on attempt 1, which settles the match with no winner.
+    pub(super) fn not_verified_again(&self) -> bool {
+        matches!(
+            &self.phase,
+            MatchPhase::Fight(fight)
+                if fight.attempt > 0
+                    && fight
+                        .ended
+                        .as_ref()
+                        .is_some_and(|ended| ended.status == Some(AttemptStatus::NotVerified))
+        )
+    }
+
     /// Writes a game event with the context of the present state.
     pub(super) fn log(&self, ctx: &mut Ctx<'_>, kind: EventKind) {
         ctx.pending.game_events.push(GameEvent {
@@ -468,7 +505,7 @@ impl Match {
             speed: said.speed,
             in_use: self.speed_in_use(),
         };
-        self.log(ctx, changed);
+        self.log_in_battle(ctx, changed);
     }
 
     /// R7.16: a player's `Rematch`, on Game over.

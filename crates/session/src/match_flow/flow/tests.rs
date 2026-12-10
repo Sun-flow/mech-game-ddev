@@ -1729,6 +1729,15 @@ fn r7_18_the_speed_in_use_is_the_lowest_chosen_by_the_players_not_gone() {
             in_use: BattleSpeed::X2,
         }]
     );
+    // Section 13.2: "events inside a battle also have `tick`".
+    assert!(
+        output
+            .game_events
+            .iter()
+            .filter(|event| event.kind.name() == "speed_changed")
+            .all(|event| event.context.tick.is_some()),
+        "a speed change during a battle carries the tick"
+    );
 
     // Both at 4x.
     client.hear(Message::Speed(Speed {
@@ -1819,4 +1828,63 @@ fn a_message_the_flow_has_no_use_for_is_ignored() {
     assert_eq!(format!("{:?}", client.session.view()), before);
     assert_eq!(client.step(0), Output::default());
     assert_eq!(client.phase(), PhaseName::Build);
+}
+
+/// A joiner on the Result screen of a replay that was not verified either:
+/// the round "not verified on attempt 1" of section 7.6.
+fn not_verified_twice() -> Client {
+    let mut client = Client::in_build_1();
+    client.play_an_empty_round_to_its_result();
+    settle_round(&mut client.session, AttemptStatus::NotVerified);
+    client.step(RESULT_MS);
+    client.hear_phase(1, 1, PhaseKind::Replay);
+    client.step(0);
+    client.step(34);
+    assert_eq!(client.phase(), PhaseName::Result);
+    settle_round(&mut client.session, AttemptStatus::NotVerified);
+    client.step(0);
+    client
+}
+
+/// What a match that could not be verified records (R7.12): "no winner".
+const NOT_VERIFIED: (MatchOutcome, u8, FileEndReason, u8, OutReason) = (
+    MatchOutcome::NotVerified,
+    NOBODY,
+    FileEndReason::None,
+    NOBODY,
+    OutReason::None,
+);
+
+/// Section 7.6: "In Result: if the round already settled the match (it is
+/// verified and decided it, or it is not verified on attempt 1), nothing
+/// changes". Leaving such a screen forfeits nothing: the match ends with no
+/// winner (R7.12), as it does on the client that stays.
+#[test]
+fn section_7_6_leaving_a_round_not_verified_twice_forfeits_nothing() {
+    let mut client = not_verified_twice();
+    client.ok(Command::Leave);
+    let output = client.step(0);
+    assert!(
+        !names(&output.game_events).contains(&"forfeit"),
+        "nobody forfeits"
+    );
+    let file = output.match_files.last().expect("a file at the end");
+    assert_eq!(outcome(file), NOT_VERIFIED);
+}
+
+/// Section 7.6, the same words: a player who is gone on such a screen, the
+/// local player included, does not forfeit; the match ends with no winner.
+#[test]
+fn section_7_6_a_player_gone_after_a_round_not_verified_twice_does_not_forfeit() {
+    for slot in [Slot(0), Slot(1)] {
+        let mut client = not_verified_twice();
+        player_gone(&mut client.session, slot, OutReason::ConnectionLost);
+        let output = client.step(RESULT_MS);
+        assert!(
+            !names(&output.game_events).contains(&"forfeit"),
+            "nobody forfeits ({slot:?} gone)"
+        );
+        let file = output.match_files.last().expect("a file at the end");
+        assert_eq!(outcome(file), NOT_VERIFIED, "{slot:?} gone");
+    }
 }

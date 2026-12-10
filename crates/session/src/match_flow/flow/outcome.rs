@@ -36,7 +36,7 @@ impl Match {
         if self.decided.is_some() || self.is_out(slot) {
             return;
         }
-        self.log(ctx, EventKind::Surrender { player: slot });
+        self.log_in_battle(ctx, EventKind::Surrender { player: slot });
         put_out(&mut self.state, slot);
         self.decide_after_out(
             ctx,
@@ -59,7 +59,7 @@ impl Match {
             if self.is_out(*slot) {
                 continue;
             }
-            self.log(
+            self.log_in_battle(
                 ctx,
                 EventKind::Forfeit {
                     player: *slot,
@@ -187,7 +187,10 @@ impl Match {
             return;
         }
         player.gone = Some(reason);
-        if self.decided.is_some() || self.is_out(slot) {
+        // "In Result: if the round already settled the match (it is verified
+        // and decided it, or it is not verified on attempt 1), nothing
+        // changes."
+        if self.decided.is_some() || self.is_out(slot) || self.not_verified_again() {
             return;
         }
         let at_once = match &self.phase {
@@ -205,7 +208,8 @@ impl Match {
     ///
     /// - On Game over, and in a match with no person in it, nothing.
     /// - When the round on the Result screen already settled the match, the
-    ///   match ends as that round decided it.
+    ///   match ends as that round decided it; a round not verified on
+    ///   attempt 1 ends it with no winner (R7.12).
     /// - When the other player of a duel is gone, the match is settled:
     ///   that player forfeits.
     /// - On the Result screen, "where there is no surrender, ... the rules
@@ -218,6 +222,13 @@ impl Match {
         }
         if let Some(end) = self.decided {
             self.end_match(ctx, end);
+            return;
+        }
+        // Section 7.6 counts a round "not verified on attempt 1" as one
+        // that settled the match too: it ends with no winner (R7.12),
+        // whoever leaves first.
+        if self.not_verified_again() {
+            self.finish_result(ctx);
             return;
         }
         if self.others_are_gone() {

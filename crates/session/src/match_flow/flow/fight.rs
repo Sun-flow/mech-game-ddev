@@ -540,7 +540,7 @@ impl Match {
     /// forfeits now; and if the match goes on, the match file is handed
     /// over ("after every Result screen") and the host's `Phase` is
     /// awaited.
-    fn finish_result(&mut self, ctx: &mut Ctx<'_>) {
+    pub(super) fn finish_result(&mut self, ctx: &mut Ctx<'_>) {
         let MatchPhase::Fight(fight) = &mut self.phase else {
             return;
         };

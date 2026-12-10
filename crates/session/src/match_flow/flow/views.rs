@@ -164,18 +164,4 @@ impl Match {
             leaving_forfeits: self.local_is_person() && !settled && !self.others_are_gone(),
         }
     }
-
-    /// Section 7.6: whether the Result screen shows a round that was not
-    /// verified on attempt 1, which settles the match with no winner.
-    fn not_verified_again(&self) -> bool {
-        matches!(
-            &self.phase,
-            MatchPhase::Fight(fight)
-                if fight.attempt > 0
-                    && fight
-                        .ended
-                        .as_ref()
-                        .is_some_and(|ended| ended.status == Some(AttemptStatus::NotVerified))
-        )
-    }
 }
