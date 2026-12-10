@@ -1,0 +1,525 @@
+//! The checks of a screen as it is drawn (SPECS.md R11.8 b and c, section
+//! 10.13), on the interface library's test harness. Compiled for tests
+//! only: `egui_kittest` is a development dependency.
+//!
+//! A screen's test calls [`check_screen`] with a value of the view, the
+//! screen's `State::default` and its `show`. The pieces below are for tests
+//! of a screen's own behaviour.
+
+use camera::Camera;
+use egui::accesskit::{Action as AccessAction, Role};
+use egui::{Key, Modifiers};
+use egui_kittest::Harness;
+use egui_kittest::kittest::{AccessKitNode, NodeT};
+use render::look::{Rgb, Triangle};
+use render::team::{Pattern, TeamRow};
+use session::view::View;
+use settings::TeamPatterns;
+use settings::{Action, Settings};
+use sim::UnitKind;
+
+use crate::base::context::{ScreenContext, ScreenRequest};
+use crate::base::pieces::Looks;
+use crate::base::{focus, scale, theme};
+use crate::frame::{AppStatus, DebugTimings, UiInput, UiOutput};
+
+use super::MIN_TARGET_POINTS;
+
+/// What the frame's input holds besides the view: the default settings, a
+/// camera, no actions, time 0, and `game`'s part with nothing asked.
+#[derive(Clone, Debug)]
+pub(crate) struct Fixture {
+    /// The settings in effect; the harness sets the interface scale.
+    pub settings: Settings,
+    /// The camera.
+    pub camera: Camera,
+    /// What only `game` knows.
+    pub app: AppStatus<'static>,
+    /// The actions of every frame.
+    pub actions: Vec<Action>,
+    /// The time of every frame, in milliseconds.
+    pub now_ms: u64,
+    /// Where swatches and icons come from: [`test_looks`].
+    pub looks: Looks,
+}
+
+impl Default for Fixture {
+    fn default() -> Fixture {
+        Fixture {
+            settings: Settings::default(),
+            camera: Camera::default(),
+            app: app_status(),
+            actions: Vec::new(),
+            now_ms: 0,
+            looks: test_looks(),
+        }
+    }
+}
+
+/// `game`'s part of the input with nothing asked and the debug tools off.
+pub(crate) fn app_status() -> AppStatus<'static> {
+    AppStatus {
+        game_version: "0.2.0",
+        debug_tools: false,
+        clipboard: None,
+        captured_key: None,
+        monitors: &[],
+        exclusive_available: true,
+        display_confirmation_s: None,
+        log_dir_custom: false,
+        kept_match_file: None,
+        match_file_unreadable: false,
+        timings: DebugTimings::default(),
+    }
+}
+
+/// The rows of section 12.6, made by hand: the team table until `render`'s
+/// is filled in, and in every test that must not depend on it.
+static TEST_TEAMS: [TeamRow; 8] = [
+    test_team(1, 0xE69F00, Pattern::Solid),
+    test_team(2, 0x56B4E9, Pattern::Stripes),
+    test_team(3, 0x009E73, Pattern::Dots),
+    test_team(4, 0xF0E442, Pattern::OneBand),
+    test_team(5, 0x3D7FE0, Pattern::CrossHatch),
+    test_team(6, 0xD55E00, Pattern::Half),
+    test_team(7, 0xCC79A7, Pattern::Quarters),
+    test_team(8, 0xBBBBBB, Pattern::Rings),
+];
+
+const fn test_team(number: u8, colour: u32, pattern: Pattern) -> TeamRow {
+    TeamRow {
+        number,
+        colour: Rgb::hex(colour),
+        pattern,
+    }
+}
+
+/// The row of entry `number` among [`TEST_TEAMS`].
+fn test_team_row(number: u8) -> Option<&'static TeamRow> {
+    TEST_TEAMS.get(usize::from(number).checked_sub(1)?)
+}
+
+/// A stand-in for a pattern's ink: none for solid, else one triangle in the
+/// unit's left half, so a test can see where the ink goes.
+fn test_pattern(pattern: Pattern, _weight: TeamPatterns) -> Vec<Triangle> {
+    match pattern {
+        Pattern::Solid => Vec::new(),
+        _ => vec![[[-1.0, -1.0], [1.0, -1.0], [0.0, 0.0]]],
+    }
+}
+
+/// A stand-in for a kind's shape: a triangle pointing the way the unit
+/// faces, +x, inside the unit circle.
+fn test_kind(_kind: UnitKind) -> Vec<Triangle> {
+    vec![[[1.0, 0.0], [-0.5, -0.8], [-0.5, 0.8]]]
+}
+
+/// Looks made by hand, for tests: the colours of section 12.6 and stand-in
+/// shapes, so no test waits for `render`'s tables.
+pub(crate) fn test_looks() -> Looks {
+    Looks {
+        team: test_team_row,
+        pattern: test_pattern,
+        kind: test_kind,
+    }
+}
+
+/// A screen as the harness shows it: its state, and what its last frame
+/// returned and asked.
+#[derive(Debug)]
+pub(crate) struct Shown<S> {
+    /// The screen's state.
+    pub state: S,
+    /// What the last frame returned.
+    pub out: UiOutput,
+    /// What the screen asked of the router, over every frame so far.
+    pub requests: Vec<ScreenRequest>,
+    /// How many frames have run.
+    pub frames: u64,
+}
+
+/// A harness that shows a screen each frame, as the router would: in a
+/// window of `window` logical pixels at an interface scale, with the theme
+/// on, focus put on the first control in the frame it opens, and the focus
+/// ring painted after it.
+pub(crate) fn screen_harness<'a, S: 'a>(
+    view: &'a View<'a>,
+    fixture: Fixture,
+    scale_percent: u32,
+    window: egui::Vec2,
+    state: S,
+    mut show: impl FnMut(&mut ScreenContext<'_, '_>, &mut S) + 'a,
+) -> Harness<'a, Shown<S>> {
+    let mut fixture = fixture;
+    fixture.settings.display.interface_scale = scale_percent;
+    let shown = Shown {
+        state,
+        out: UiOutput::default(),
+        requests: Vec::new(),
+        frames: 0,
+    };
+    Harness::builder()
+        .with_size(scale::window_in_points(window, scale_percent))
+        .with_pixels_per_point(scale::zoom(scale_percent))
+        .with_accessibility_check(false)
+        .with_context_setup(theme::apply)
+        .build_ui_state(
+            move |ui, shown: &mut Shown<S>| {
+                let input = UiInput {
+                    view,
+                    settings: &fixture.settings,
+                    camera: &fixture.camera,
+                    actions: &fixture.actions,
+                    events: &[],
+                    now_ms: fixture.now_ms,
+                    app: &fixture.app,
+                };
+                let ctx = ui.ctx().clone();
+                let opened = shown.frames == 0;
+                if opened {
+                    focus::start_on_first_control(&ctx);
+                }
+                let mut out = UiOutput::default();
+                let mut requests = Vec::new();
+                let mut context = ScreenContext {
+                    egui: &ctx,
+                    input: &input,
+                    out: &mut out,
+                    ui,
+                    opened,
+                    screen_requests: &mut requests,
+                    looks: fixture.looks,
+                };
+                show(&mut context, &mut shown.state);
+                focus::end_frame(&ctx);
+                shown.out = out;
+                shown.requests.extend(requests);
+                shown.frames += 1;
+            },
+            shown,
+        )
+}
+
+/// A stop as Tab finds it: its name and where it is, in points.
+#[derive(Clone, PartialEq, Debug)]
+pub(crate) struct Stop {
+    /// The control's name: its label, else its value, else its role.
+    pub label: String,
+    /// Its rectangle, in points.
+    pub rect: egui::Rect,
+}
+
+/// Every node of the accessibility tree.
+fn nodes<'t, S>(harness: &'t Harness<'_, S>) -> Vec<AccessKitNode<'t>> {
+    harness
+        .root()
+        .children_recursive()
+        .map(|node| node.accesskit_node())
+        .collect()
+}
+
+/// Whether a node is a stop: a control that takes keyboard focus and is
+/// enabled and shown.
+fn is_stop(node: &AccessKitNode<'_>) -> bool {
+    node.data().supports_action(AccessAction::Focus) && !node.is_disabled() && !node.is_hidden()
+}
+
+/// A node's name, for messages.
+fn name_of(node: &AccessKitNode<'_>) -> String {
+    node.label()
+        .filter(|label| !label.trim().is_empty())
+        .or_else(|| node.value())
+        .unwrap_or_else(|| format!("{:?}", node.role()))
+}
+
+/// A node's rectangle in points.
+fn rect_of(node: &AccessKitNode<'_>, pixels_per_point: f32) -> egui::Rect {
+    node.bounding_box().map_or(egui::Rect::NOTHING, |rect| {
+        egui::Rect::from_min_max(
+            egui::pos2(rect.x0 as f32, rect.y0 as f32) / pixels_per_point,
+            egui::pos2(rect.x1 as f32, rect.y1 as f32) / pixels_per_point,
+        )
+    })
+}
+
+/// The dialog a node is inside, if any: a modal dialog or a panel opened
+/// over the screen, inside which Tab stays (section 10.1).
+fn dialog_of<'t>(node: &AccessKitNode<'t>) -> Option<AccessKitNode<'t>> {
+    std::iter::successors(node.parent(), AccessKitNode::parent)
+        .find(|ancestor| ancestor.role() == Role::Dialog)
+}
+
+/// The stop that has focus now, if one has.
+pub(crate) fn focused_stop<S>(harness: &Harness<'_, S>) -> Option<Stop> {
+    let ppp = harness.ctx.pixels_per_point();
+    nodes(harness)
+        .into_iter()
+        .find(AccessKitNode::is_focused)
+        .map(|node| Stop {
+            label: name_of(&node),
+            rect: rect_of(&node, ppp),
+        })
+}
+
+/// Presses a key with these modifiers and lets the interface settle. A
+/// press that leaves nothing focused gets one more frame, in which the
+/// interface library hands focus on after the last stop.
+pub(crate) fn press<S>(harness: &mut Harness<'_, S>, modifiers: Modifiers, key: Key) {
+    harness.key_press_modifiers(modifiers, key);
+    harness.run_ok();
+    if focused_stop(harness).is_none() {
+        harness.step();
+        harness.run_ok();
+    }
+}
+
+/// R11.8 (c): every control that has no name: by the library's own check
+/// (a control of a kind a user acts on, such as a button or a field), and
+/// every other stop with no label. A control needs a visible text label, or
+/// a tooltip, which also names it.
+pub(crate) fn unnamed_controls<S>(harness: &Harness<'_, S>) -> Vec<String> {
+    let ppp = harness.ctx.pixels_per_point();
+    let mut unnamed = harness.unnamed_widgets();
+    for node in nodes(harness).iter().filter(|node| is_stop(node)) {
+        let named = node.label().is_some_and(|label| !label.trim().is_empty());
+        if !named {
+            unnamed.push(format!(
+                "a stop with no name, {:?} at {:?}",
+                node.role(),
+                rect_of(node, ppp)
+            ));
+        }
+    }
+    unnamed
+}
+
+/// Every stop smaller than [`MIN_TARGET_POINTS`] in either direction.
+pub(crate) fn small_targets<S>(harness: &Harness<'_, S>) -> Vec<String> {
+    let ppp = harness.ctx.pixels_per_point();
+    nodes(harness)
+        .iter()
+        .filter(|node| is_stop(node))
+        .filter_map(|node| {
+            let rect = rect_of(node, ppp);
+            let small = rect.width() < MIN_TARGET_POINTS - 0.01
+                || rect.height() < MIN_TARGET_POINTS - 0.01;
+            small.then(|| {
+                format!(
+                    "`{}` is {:.1} x {:.1} points, less than {MIN_TARGET_POINTS} x {MIN_TARGET_POINTS}",
+                    name_of(node),
+                    rect.width(),
+                    rect.height()
+                )
+            })
+        })
+        .collect()
+}
+
+/// R11.8 (b) with section 10.13: from where focus is, pressing Tab visits
+/// every enabled stop exactly once and comes back to the first, without
+/// leaving an open dialog; and each stop is inside the window while it has
+/// focus, so every control can be reached and seen at this scale. Returns
+/// the stops in the order Tab visits them, or what went wrong. A screen
+/// with no stop passes with none.
+pub(crate) fn tab_cycle<S>(harness: &mut Harness<'_, S>) -> Result<Vec<Stop>, String> {
+    let window = harness.ctx.content_rect();
+    let ppp = harness.ctx.pixels_per_point();
+    let any_stop = nodes(harness).iter().any(is_stop);
+    if !any_stop {
+        return Ok(Vec::new());
+    }
+    // From a stop, or from nothing focused: the first Tab lands on a stop.
+    if focused_stop(harness).is_none() {
+        press(harness, Modifiers::NONE, Key::Tab);
+    }
+    let (first_id, scope) = {
+        let all = nodes(harness);
+        let Some(first) = all.iter().find(|node| node.is_focused()) else {
+            return Err("Tab focuses no control".to_string());
+        };
+        let scope = dialog_of(first).map(|dialog| dialog.id());
+        (first.id(), scope)
+    };
+    let expected: Vec<(String, _)> = nodes(harness)
+        .iter()
+        .filter(|node| is_stop(node))
+        .filter(|node| dialog_of(node).map(|dialog| dialog.id()) == scope)
+        .map(|node| (name_of(node), node.id()))
+        .collect();
+
+    let mut visited = Vec::new();
+    let mut visited_ids = Vec::new();
+    let mut problems = Vec::new();
+    for _ in 0..expected.len() + 2 {
+        let current = nodes(harness)
+            .into_iter()
+            .find(|node| node.is_focused())
+            .map(|node| {
+                (
+                    node.id(),
+                    name_of(&node),
+                    rect_of(&node, ppp),
+                    dialog_of(&node),
+                )
+            });
+        let Some((id, label, rect, dialog)) = current else {
+            problems.push(format!("after `{:?}` Tab focused nothing", visited.last()));
+            break;
+        };
+        if !visited_ids.is_empty() && id == first_id {
+            break;
+        }
+        if visited_ids.contains(&id) {
+            problems.push(format!("Tab visited `{label}` twice before coming back"));
+            break;
+        }
+        if dialog.map(|dialog| dialog.id()) != scope {
+            problems.push(format!("Tab left the open dialog for `{label}`"));
+            break;
+        }
+        if !window.expand(0.5).contains_rect(rect) {
+            problems.push(format!(
+                "`{label}` is out of view when it has focus: {rect:?} in {window:?}"
+            ));
+        }
+        visited_ids.push(id);
+        visited.push(Stop { label, rect });
+        press(harness, Modifiers::NONE, Key::Tab);
+    }
+    for (label, id) in &expected {
+        if !visited_ids.contains(id) {
+            problems.push(format!("Tab never reached `{label}`"));
+        }
+    }
+    if problems.is_empty() {
+        Ok(visited)
+    } else {
+        Err(problems.join("\n"))
+    }
+}
+
+/// Runs every check on a screen in its state from `make_state`, and panics
+/// with all that failed:
+///
+/// - at 100% in the smallest window: every control is named (R11.8 c);
+/// - at every scale from 75% to 200% in the smallest window (section 10.13):
+///   Tab visits every stop once and returns (R11.8 b), each stop is in view
+///   while it has focus, and no stop is smaller than [`MIN_TARGET_POINTS`].
+pub(crate) fn check_screen<'a, S: 'a>(
+    view: &'a View<'a>,
+    make_state: impl Fn() -> S,
+    show: impl Fn(&mut ScreenContext<'_, '_>, &mut S) + Clone + 'a,
+) {
+    let mut problems = Vec::new();
+    for scale_percent in scale::every_scale() {
+        let mut harness = screen_harness(
+            view,
+            Fixture::default(),
+            scale_percent,
+            scale::SMALLEST_WINDOW,
+            make_state(),
+            show.clone(),
+        );
+        if scale_percent == 100 {
+            problems.extend(
+                unnamed_controls(&harness)
+                    .into_iter()
+                    .map(|problem| format!("100%: unnamed: {problem}")),
+            );
+        }
+        problems.extend(
+            small_targets(&harness)
+                .into_iter()
+                .map(|problem| format!("{scale_percent}%: {problem}")),
+        );
+        if let Err(problem) = tab_cycle(&mut harness) {
+            problems.push(format!("{scale_percent}%: {problem}"));
+        }
+    }
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+/// The match the mockups show (`context/design/mockups/README.md`): Kestrel
+/// (slot 0, entry 1, the local player) against Halcyon (slot 1, entry 2),
+/// round 3, with 2,602 and 2,868 life points. A test builds a view of it
+/// with [`SampleMatch::view`] in any phase.
+#[derive(Clone, Debug)]
+pub(crate) struct SampleMatch {
+    /// The match state.
+    pub state: sim::MatchState,
+}
+
+impl SampleMatch {
+    /// The match at round 3.
+    pub fn new() -> SampleMatch {
+        let player = |slot: u8, lp| sim::PlayerState {
+            slot: sim::Slot(slot),
+            team: sim::TeamId(slot),
+            lp,
+            gold: 400,
+            out: false,
+            packs: Vec::new(),
+            techs: Vec::new(),
+            next_unit_counter: 1,
+        };
+        SampleMatch {
+            state: sim::MatchState {
+                layout: sim::LayoutId::Duel,
+                wall_layout: sim::WallLayoutId::NONE,
+                banned: Vec::new(),
+                round: 3,
+                players: vec![player(0, 2602), player(1, 2868)],
+                pack_totals: Vec::new(),
+            },
+        }
+    }
+
+    /// The view of the match in `phase`, online, with `online` as what the
+    /// online session adds (the banner, chat).
+    pub fn view<'a>(
+        &'a self,
+        phase: session::view::PhaseView<'a>,
+        online: session::view::OnlineView<'a>,
+    ) -> View<'a> {
+        use protocol::message::{BattleSpeed, SeatKind};
+        use session::view::{EscapeOptions, MatchView, Place, PlayMode, PlayerView};
+        let player = |slot: u8, name, colour| PlayerView {
+            slot: sim::Slot(slot),
+            team: sim::TeamId(slot),
+            kind: SeatKind::Person,
+            name,
+            colour,
+            speed: BattleSpeed::X1,
+            wants_rematch: false,
+            gone: false,
+        };
+        View {
+            place: Place::Match(MatchView {
+                mode: PlayMode::Online,
+                match_id: protocol::MatchId([7; 16]),
+                local_slot: sim::Slot(0),
+                players: vec![player(0, "Kestrel", 1), player(1, "Halcyon", 2)],
+                state: &self.state,
+                phase,
+                escape: EscapeOptions {
+                    surrender: Ok(()),
+                    leaving_forfeits: true,
+                },
+                paused: false,
+                last_digest: None,
+                last_round: None,
+                match_check: None,
+            }),
+            online,
+        }
+    }
+}
+
+/// The Ban phase with nothing picked: the simplest phase of a match view.
+pub(crate) fn ban_phase() -> session::view::PhaseView<'static> {
+    session::view::PhaseView::Ban(session::view::BanView {
+        timer_left_ms: 30_000,
+        picks: &[],
+        stage: session::view::BanStage::Choosing,
+    })
+}
