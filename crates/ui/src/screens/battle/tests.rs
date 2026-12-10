@@ -45,7 +45,7 @@ fn placed(kind: UnitKind, centre: Vec2, slot: u8, counter: u32) -> PlacedPack {
 
 /// Kestrel (slot 0): Strikers (units 1 to 3) and Shields (units 4 and 5);
 /// Halcyon (slot 1): Sentinels (units 1 and 2 of slot 1).
-fn sample_battle(sample: &SampleMatch) -> BattleState {
+pub(crate) fn sample_battle(sample: &SampleMatch) -> BattleState {
     let mut state = sample.state.clone();
     state.players[0].packs = vec![
         placed(UnitKind::Striker, at(300, 800), 0, 1),
@@ -106,7 +106,7 @@ fn camera() -> Camera {
     }
 }
 
-fn fixture() -> Fixture {
+pub(crate) fn fixture() -> Fixture {
     Fixture {
         camera: camera(),
         ..Fixture::default()

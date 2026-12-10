@@ -40,7 +40,7 @@ use crate::base::theme::{
 };
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 /// What the screen keeps from one frame to the next: the damage numbers
 /// that are still shown, the unit whose card was asked for by key, and where

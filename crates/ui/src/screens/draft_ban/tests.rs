@@ -114,12 +114,12 @@ pub(crate) fn stops<S>(harness: &mut Harness<'_, S>) -> Vec<String> {
 
 /// Whether some node of the accessibility tree has exactly this label.
 pub(crate) fn shows<S>(harness: &Harness<'_, S>, label: &str) -> bool {
-    harness.query_by_label(label).is_some()
+    harness.query_all_by_label(label).next().is_some()
 }
 
 /// Whether some node's label contains this text.
 pub(crate) fn shows_part<S>(harness: &Harness<'_, S>, part: &str) -> bool {
-    harness.query_by_label_contains(part).is_some()
+    harness.query_all_by_label_contains(part).next().is_some()
 }
 
 // ---------------------------------------------------------------------------
