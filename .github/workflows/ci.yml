@@ -2,9 +2,11 @@
 # integration"): on every pull request, on a current Windows runner and a
 # current Ubuntu runner, the rule-book check, the format check, the lints,
 # the build and the tests. The lints, the build and the tests use `--locked`.
-#
-# The golden-scenario step is added by the package that adds the scenarios
-# (package 19), when the command it calls exists.
+# Then the golden scenarios (section 13.8): `mech-harness scenario` for every
+# scenario it lists, compared with the digests committed in
+# `crates/sim/golden-digests.txt`. Both systems compare with the same file,
+# so a job passes only if its system gives the committed digests; when one
+# does not, its digests are uploaded for a look.
 #
 # System packages on Linux: none. The pinned crates need a C compiler, which
 # the runner has, and nothing else to build or to run these tests: the window
@@ -66,3 +68,24 @@ jobs:
 
       - name: Tests
         run: cargo test --workspace --locked
+
+      # Section 13.8: every golden scenario, run by the debug build of the
+      # build step, compared with the committed digests. Git for Windows may
+      # check the file out with `\r\n` line endings, which the comparison
+      # ignores.
+      - name: Golden scenarios
+        shell: bash
+        run: |
+          harness=target/debug/mech-harness
+          for name in $("$harness" scenario --list); do
+            "$harness" scenario "$name"
+          done > golden-digests.txt
+          diff --strip-trailing-cr crates/sim/golden-digests.txt golden-digests.txt
+
+      - name: Upload the digests that differ
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: golden-digests-${{ matrix.os }}
+          path: golden-digests.txt
+          if-no-files-found: ignore
