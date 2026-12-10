@@ -32,3 +32,6 @@ pub(crate) fn receive(session: &mut Session, arrived: Vec<TransportInput>) {}
 /// Empty until package 23 fills it: without a network session nobody
 /// listens.
 pub(crate) fn send(session: &mut Session) {}
+
+#[cfg(test)]
+mod tests;
