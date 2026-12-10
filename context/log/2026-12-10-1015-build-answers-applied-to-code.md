@@ -1,0 +1,12 @@
+# Apply treemom's build answers Q72, Q74, Q75 and Q77 to code already on main
+
+- Date and who: 2026-12-10, a Claude session (code by a Fable agent at high effort; diff read by an Opus agent at high effort, per treemom's rule for second readings)
+- PR and branch: see the pull request of `claude/project-thread-z0nzzq`, stacked on PR 33 (`claude/project-thread-rq6hjq`)
+- Input: treemom's answers in `decisions/2026-12-10-build-questions-batch-1.md` (Q72) and `decisions/2026-12-10-build-questions-batch-2.md` (Q74, Q75, Q77), and the SPECS.md text of PR 33.
+- Changed:
+  - Q72: `net/src/transport.rs` gains `ConnectError::InvalidKey` (own commit); `net/src/network.rs` returns it for an invite whose endpoint ID is not a key, before taking a connection ID. The in-memory transport cannot see invalid keys and is unchanged.
+  - Q74: `protocol` refuses a name over 24 characters (Hello, and every seat of Welcome, Lobby and Start) and a chat text over 200 as out of range; nothing is cut. `settings` replaces a too-long display name in the file by its default (empty) and sets the new `Loaded::display_name_replaced` (own commit), so `game` can make a fresh "Player" name. `session` lobby doc updated.
+  - Q75: `settings`: actions active only with debug tools on take part in conflicts only while the setting is on (`share_a_state`, `Bindings::set` and `set_swapping` take `debug_tools`); new `Bindings::debug_tools_switched_on` empties a debug action's slot whose key another action holds (between the two debug actions, `debug.overlay` keeps it). Loading reads conflicts as with debug tools off. "Enter opens chat" is not built.
+  - Q77: `sim` `create_battle` leaves a player who is out out of the battle: no units, no entry in the battle's players.
+- Verified: `cargo fmt --check` passes; `cargo clippy --all-targets --locked -- -D warnings` passes; `cargo test --workspace --locked` 1224 passed, 0 failed, 1 ignored (the internet test in `net`); `python3 context/check.py` passes.
+- Open: duties for the `game` package that are only in rustdoc: act on `Loaded::display_name_replaced` (make and save a fresh name) and call `Bindings::debug_tools_switched_on` at start when debug tools are on. Spec wording: section 6.5 field 7 still says `players` is per player in the match (now: who is not out), and R8.16's LP loss does not reach a player who is out. For 3+ players: a replayed round after a surrender mid-battle is built without the player who surrendered.
