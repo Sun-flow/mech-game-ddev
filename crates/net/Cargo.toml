@@ -1,0 +1,16 @@
+[package]
+name = "net"
+description = "The Transport interface, the in-memory transport and the network transport (SPECS.md sections 5.2 and 7.1)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+protocol.workspace = true
+iroh.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[lints]
+workspace = true

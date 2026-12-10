@@ -1,0 +1,105 @@
+//! Unit kinds and projectile kinds (SPECS.md section 12.1).
+
+#![expect(
+    unused_variables,
+    reason = "the bodies are placeholders until package 4 fills them"
+)]
+
+/// A unit kind. Its number, 0 to 12, is its position in the table of section
+/// 12.1; that number is what messages, files and the state digest carry. It
+/// is the enum's value: `kind as u8`.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+#[repr(u8)]
+pub enum UnitKind {
+    /// Kind 0.
+    Striker = 0,
+    /// Kind 1.
+    Sentinel = 1,
+    /// Kind 2.
+    Ranger = 2,
+    /// Kind 3.
+    Scout = 3,
+    /// Kind 4.
+    Bruiser = 4,
+    /// Kind 5.
+    Artillery = 5,
+    /// Kind 6.
+    Chaff = 6,
+    /// Kind 7.
+    Sniper = 7,
+    /// Kind 8.
+    Skirmisher = 8,
+    /// Kind 9.
+    Dragoon = 9,
+    /// Kind 10.
+    Berserker = 10,
+    /// Kind 11.
+    Shield = 11,
+    /// Kind 12.
+    Interceptor = 12,
+}
+
+impl UnitKind {
+    /// The number of kinds (domain rule 3).
+    pub const COUNT: usize = 13;
+
+    /// Every kind in the order of section 12.1, so `ALL[n]` has number `n`.
+    pub const ALL: [UnitKind; UnitKind::COUNT] = [
+        UnitKind::Striker,
+        UnitKind::Sentinel,
+        UnitKind::Ranger,
+        UnitKind::Scout,
+        UnitKind::Bruiser,
+        UnitKind::Artillery,
+        UnitKind::Chaff,
+        UnitKind::Sniper,
+        UnitKind::Skirmisher,
+        UnitKind::Dragoon,
+        UnitKind::Berserker,
+        UnitKind::Shield,
+        UnitKind::Interceptor,
+    ];
+
+    /// Every kind's name from section 12.1 in lower case, as logs write it
+    /// (section 13.2): the name of `kind` is `NAMES[kind as usize]`. These
+    /// are fixed identifiers, not player-facing text.
+    pub const NAMES: [&'static str; UnitKind::COUNT] = [
+        "striker",
+        "sentinel",
+        "ranger",
+        "scout",
+        "bruiser",
+        "artillery",
+        "chaff",
+        "sniper",
+        "skirmisher",
+        "dragoon",
+        "berserker",
+        "shield",
+        "interceptor",
+    ];
+
+    /// The kind with number `n`, or `None` when `n` is above 12.
+    pub fn from_number(n: u8) -> Option<UnitKind> {
+        todo!()
+    }
+
+    /// Whether the kind attacks in melee: its projectile is "none" (section
+    /// 8.1, domain rule 10).
+    pub fn is_melee(self) -> bool {
+        todo!()
+    }
+}
+
+/// The kind of a projectile, with the number the battle state and its digest
+/// carry (section 6.5): `kind as u8`.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+#[repr(u8)]
+pub enum ProjectileKind {
+    /// Number 1.
+    Bullet = 1,
+    /// Number 2.
+    Laser = 2,
+    /// Number 3. Interceptors shoot rockets down (R8.7).
+    Rocket = 3,
+}

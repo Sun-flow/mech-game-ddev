@@ -1,0 +1,15 @@
+[package]
+name = "ai"
+description = "The two builders of the AI opponent (SPECS.md section 8.12)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+sim.workspace = true
+protocol.workspace = true
+tracing.workspace = true
+
+[lints]
+workspace = true
