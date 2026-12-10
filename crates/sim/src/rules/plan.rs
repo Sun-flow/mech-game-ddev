@@ -614,11 +614,11 @@ mod tests {
     fn r8_24_the_smallest_shared_area_is_an_overlap() {
         let a = rect(0, 0, 10, 10);
         let mut other = rect(10, 0, 20, 10);
-        other.min.x = other.min.x - RAW_ONE;
+        other.min.x -= RAW_ONE;
         assert!(rects_overlap(&a, &other));
         assert!(rects_overlap(&other, &a));
         let mut below = rect(0, 10, 10, 20);
-        below.min.y = below.min.y - RAW_ONE;
+        below.min.y -= RAW_ONE;
         assert!(rects_overlap(&a, &below));
     }
 
