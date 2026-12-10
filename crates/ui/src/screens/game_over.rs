@@ -1413,7 +1413,11 @@ fn chooser_item(
                 painter,
                 swatch,
                 team,
-                &(parts.looks.pattern)(team.pattern, parts.weight),
+                &(parts.looks.pattern)(
+                    team.pattern,
+                    parts.weight,
+                    swatch.width() / 2.0 * painter.ctx().pixels_per_point(),
+                ),
             );
         }
         painter.galley(

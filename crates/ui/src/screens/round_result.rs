@@ -725,7 +725,11 @@ fn damage_chart(
                 &painter,
                 swatch,
                 team,
-                &(parts.looks.pattern)(team.pattern, parts.weight),
+                &(parts.looks.pattern)(
+                    team.pattern,
+                    parts.weight,
+                    swatch.width() / 2.0 * ui.ctx().pixels_per_point(),
+                ),
             );
         }
         let icon = swatch.translate(Vec2::new(crate::base::pieces::SWATCH_POINTS + 8.0, 0.0));
@@ -754,7 +758,11 @@ fn damage_chart(
                     &painter,
                     piece,
                     team,
-                    &(parts.looks.pattern)(team.pattern, parts.weight),
+                    &(parts.looks.pattern)(
+                        team.pattern,
+                        parts.weight,
+                        bar_height / 2.0 * ui.ctx().pixels_per_point(),
+                    ),
                 );
             }
             if hover.is_some_and(|at| piece.expand2(Vec2::new(1.0, 0.0)).contains(at)) {
