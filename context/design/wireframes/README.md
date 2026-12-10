@@ -1,6 +1,6 @@
 # Wireframes
 
-Rough layouts of each core screen (brief B10.5, definition of done VZ1): boxes and labels only, for discussing what is on each screen, its states, and where each control leads. They say nothing about appearance; mockup images come later under `design/` (brief B6.2). Every screen is drawn for keyboard use as well as mouse (W1): the "Keys" column gives the keyboard route.
+Rough layouts of each core screen (brief B10.5, definition of done VZ1): boxes and labels only, for discussing what is on each screen, its states, and where each control leads. They say nothing about appearance; the mockup images are in [`../mockups/`](../mockups/README.md) (brief B6.2). Every screen is drawn for keyboard use as well as mouse (W1): the "Keys" column gives the keyboard route.
 
 Written 2026-12-09 against the recommendations in the [design index](../README.md). If treemom decides differently on hosting ([hosting-and-joining.md](../hosting-and-joining.md)), draft/ban (legacy row L9), techs (L5) or the AI opponent (L12), the affected screens change.
 
