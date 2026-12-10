@@ -1,1 +1,378 @@
-//! battle
+//! The battle (sections 6.8, 10.6 and 12.9): units between ticks, turned
+//! to their facing, health bars, barrier rings, projectiles, and the splash
+//! rings, death marks and hit flashes that the clock times.
+
+use settings::{HealthBars, InterfaceSettings};
+use sim::{EffectiveStats, Projectile, ProjectileKind, Unit, UnitId};
+
+use super::canvas::{Canvas, Dash, Rgba, add, direction, fx, point, sub};
+use super::memory::{MarkKind, Memory};
+use super::palette::LIGHT;
+use super::unit_look::{UnitAt, UnitLooks, paint_unit, team_paint};
+use crate::frame::{BattleScene, World};
+use crate::look::{Rgb, look, proportions, world_colours};
+
+/// A barrier's ring, in logical pixels, as in the mockups: its width and
+/// its dashes.
+const BARRIER_WIDTH: f32 = 1.5;
+const BARRIER_DASH: Dash = Dash { on: 3.0, off: 5.0 };
+/// The arc of a barrier's HP: how far outside the ring it runs and its
+/// width, in logical pixels.
+const BARRIER_ARC_GAP: f32 = 5.0;
+const BARRIER_ARC_WIDTH: f32 = 3.0;
+/// A splash ring's width, in logical pixels.
+const SPLASH_WIDTH: f32 = 1.5;
+/// A death mark's lines are a quarter of the unit's radius wide, and never
+/// less than this, in logical pixels.
+const DEATH_MIN_WIDTH: f32 = 1.5;
+/// The width of a health bar's outline, in logical pixels.
+const BAR_OUTLINE: f32 = 1.0;
+/// Below half HP the outline is notched at a third and two thirds of the
+/// bar; a notch is a ninth of the bar wide and never less than this, in
+/// logical pixels.
+const NOTCH_MIN: f32 = 2.0;
+
+/// A living unit as it is drawn this frame.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct DrawnUnit<'a> {
+    /// The unit.
+    pub unit: &'a Unit,
+    /// Where it is drawn: between its last two tick positions (section 6.8).
+    pub centre: [f32; 2],
+    /// The way it faces, of length 1 (section 12.9).
+    pub facing: [f32; 2],
+}
+
+/// Finds the drawn unit with `id` among `units`, which are in ID order.
+pub(super) fn find<'a, 'b>(units: &'b [DrawnUnit<'a>], id: UnitId) -> Option<&'b DrawnUnit<'a>> {
+    units
+        .binary_search_by_key(&id, |drawn| drawn.unit.id)
+        .ok()
+        .map(|index| &units[index])
+}
+
+/// Section 6.8: where each living unit is drawn, blended between its
+/// position one tick before the state and its position now by the
+/// fraction of a tick that has passed, in floats; and section 12.9: the way
+/// it faces: its target, else the way it moved, else the way it last faced,
+/// else the centre of the arena.
+pub(super) fn place_units<'a>(
+    scene: &BattleScene<'a>,
+    memory: &mut Memory,
+    arena_centre: [f32; 2],
+) -> Vec<DrawnUnit<'a>> {
+    let fraction = scene.tick_fraction.clamp(0.0, 1.0);
+    let mut units: Vec<DrawnUnit<'a>> = Vec::new();
+    let mut moves = Vec::new();
+    for unit in scene.state.units.iter().filter(|unit| unit.alive) {
+        let now = point(unit.pos);
+        let before = scene
+            .previous_positions
+            .binary_search_by_key(&unit.id, |(id, _)| *id)
+            .ok()
+            .map(|index| point(scene.previous_positions[index].1));
+        let centre = before.map_or(now, |before| {
+            add(before, sub(now, before).map(|d| d * fraction))
+        });
+        units.push(DrawnUnit {
+            unit,
+            centre,
+            facing: [1.0, 0.0],
+        });
+        moves.push(before.and_then(|before| direction(before, now)));
+    }
+    let targets: Vec<Option<[f32; 2]>> = units
+        .iter()
+        .map(|drawn| {
+            let target = find(&units, drawn.unit.target)?;
+            direction(drawn.centre, target.centre)
+        })
+        .collect();
+    for ((drawn, target), moved) in units.iter_mut().zip(targets).zip(moves) {
+        let first = direction(drawn.centre, arena_centre).unwrap_or([1.0, 0.0]);
+        drawn.facing = memory.facing(drawn.unit.id, target.or(moved), first);
+    }
+    memory.keep_facings(|id| find(&units, id).is_some());
+    units
+}
+
+/// Draws the battle's units and what goes with them.
+pub(super) fn paint(
+    canvas: &mut Canvas,
+    looks: &mut UnitLooks,
+    memory: &Memory,
+    world: &World<'_>,
+    scene: &BattleScene<'_>,
+    units: &[DrawnUnit<'_>],
+    settings: &InterfaceSettings,
+) {
+    let motion = !settings.reduced_motion;
+    if motion {
+        paint_marks(canvas, memory, MarkKind::Death);
+    }
+    for drawn in units {
+        if let Some(stats) = stats_of(scene, drawn.unit) {
+            paint_barrier_ring(canvas, world, drawn, stats);
+        }
+    }
+    for drawn in units {
+        let mut paint = team_paint(&world.team_entries, drawn.unit.owner, 1.0);
+        if motion && memory.is_flashing(drawn.unit.id) {
+            paint.fill = Rgba::opaque(lightened(paint.fill.rgb()));
+        }
+        let unit = UnitAt {
+            kind: drawn.unit.kind,
+            centre: drawn.centre,
+            facing: drawn.facing,
+        };
+        paint_unit(canvas, looks, settings.team_patterns, &unit, &paint);
+    }
+    for projectile in &scene.state.projectiles {
+        paint_projectile(canvas, world, projectile, scene.tick_fraction);
+    }
+    if motion {
+        paint_marks(canvas, memory, MarkKind::Splash);
+    }
+    for drawn in units {
+        if let Some(stats) = stats_of(scene, drawn.unit) {
+            paint_barrier_arc(canvas, drawn, stats);
+            if shows_health_bar(settings.health_bars, drawn.unit, stats) {
+                paint_health_bar(canvas, drawn, stats);
+            }
+        }
+    }
+}
+
+/// The effective stats of `unit`, from its owner's; `None` if its owner is
+/// not a player of the battle, which R8.14 does not make.
+pub(super) fn stats_of<'a>(scene: &BattleScene<'a>, unit: &Unit) -> Option<&'a EffectiveStats> {
+    let state = scene.state;
+    state
+        .player(unit.owner)
+        .map(|player| &player.stats[unit.kind as usize])
+}
+
+/// Section 10.6: "a unit's fill lightens": halfway to white.
+fn lightened(colour: Rgb) -> Rgb {
+    let half_way = |channel: u8| ((u16::from(channel) + 255) / 2) as u8;
+    Rgb {
+        r: half_way(colour.r),
+        g: half_way(colour.g),
+        b: half_way(colour.b),
+    }
+}
+
+/// The marks of `kind` still drawn: a splash ring at the splash radius, a
+/// death mark as an X of the unit's size (section 12.9).
+fn paint_marks(canvas: &mut Canvas, memory: &Memory, kind: MarkKind) {
+    let scale = canvas.pixels_per_unit();
+    for mark in memory.marks().iter().filter(|mark| mark.kind == kind) {
+        let centre = canvas.to_screen(mark.centre);
+        let radius = mark.radius * scale;
+        if !canvas.is_visible(centre, radius) {
+            continue;
+        }
+        match kind {
+            MarkKind::Splash => {
+                let width = canvas.px(SPLASH_WIDTH);
+                canvas.ring(centre, radius, width, Rgba::opaque(LIGHT));
+            }
+            MarkKind::Death => {
+                let width = (radius / 4.0).max(canvas.px(DEATH_MIN_WIDTH));
+                let colour = Rgba::opaque(world_colours().death_mark);
+                let [x, y] = centre;
+                canvas.line(
+                    [x - radius, y - radius],
+                    [x + radius, y + radius],
+                    width,
+                    colour,
+                );
+                canvas.line(
+                    [x - radius, y + radius],
+                    [x + radius, y - radius],
+                    width,
+                    colour,
+                );
+            }
+        }
+    }
+}
+
+/// Section 10.6: a barrier is "a ring at their radius", here dashed in the
+/// team's colour as in the mockups.
+fn paint_barrier_ring(
+    canvas: &mut Canvas,
+    world: &World<'_>,
+    drawn: &DrawnUnit<'_>,
+    stats: &EffectiveStats,
+) {
+    let radius = fx(stats.barrier_radius) * canvas.pixels_per_unit();
+    if !drawn.unit.has_barrier() || radius <= 0.0 {
+        return;
+    }
+    let centre = canvas.to_screen(drawn.centre);
+    if !canvas.is_visible(centre, radius) {
+        return;
+    }
+    let colour = team_paint(&world.team_entries, drawn.unit.owner, 1.0).fill;
+    let dash = Dash {
+        on: canvas.exact_px(BARRIER_DASH.on),
+        off: canvas.exact_px(BARRIER_DASH.off),
+    };
+    let width = canvas.px(BARRIER_WIDTH);
+    canvas.dashed_ring(centre, radius, width, dash, colour);
+}
+
+/// Section 10.6: "with a second arc showing remaining barrier HP": from the
+/// top of the ring, clockwise, as far round as the share of the barrier HP
+/// the unit started with.
+fn paint_barrier_arc(canvas: &mut Canvas, drawn: &DrawnUnit<'_>, stats: &EffectiveStats) {
+    let radius = fx(stats.barrier_radius) * canvas.pixels_per_unit();
+    if !drawn.unit.has_barrier() || radius <= 0.0 {
+        return;
+    }
+    let centre = canvas.to_screen(drawn.centre);
+    let share = share_of(fx(drawn.unit.barrier_hp), fx(stats.barrier_hp));
+    let radius = radius + canvas.exact_px(BARRIER_ARC_GAP);
+    let width = canvas.px(BARRIER_ARC_WIDTH);
+    if canvas.is_visible(centre, radius) {
+        canvas.arc(centre, radius, width, 0.0, share, Rgba::opaque(LIGHT));
+    }
+}
+
+/// `part` of `whole`, from 0 to 1; all of it when there is no whole.
+fn share_of(part: f32, whole: f32) -> f32 {
+    if whole > 0.0 {
+        (part / whole).clamp(0.0, 1.0)
+    } else {
+        1.0
+    }
+}
+
+/// Section 12.11, Health bars: "always, when damaged, never".
+fn shows_health_bar(setting: HealthBars, unit: &Unit, stats: &EffectiveStats) -> bool {
+    match setting {
+        HealthBars::Always => true,
+        HealthBars::Damaged => unit.hp < stats.max_hp,
+        HealthBars::Never => false,
+    }
+}
+
+/// Sections 10.6 and 12.9: the health bar, 2 r wide and r / 4 high (never
+/// less than 3 pixels), r / 2 above the shape, upright on the screen. Its
+/// length shows HP: light on the ink of the pattern. Its outline, a pixel
+/// outside it, is whole at half HP and above, and notched below.
+fn paint_health_bar(canvas: &mut Canvas, drawn: &DrawnUnit<'_>, stats: &EffectiveStats) {
+    let p = proportions();
+    let radius = look(drawn.unit.kind).radius * canvas.pixels_per_unit();
+    let [x, y] = canvas.to_screen(drawn.centre);
+    let (width, height) = (
+        p.health_bar_width * radius,
+        (p.health_bar_height * radius).max(p.health_bar_min_px),
+    );
+    let bottom = y - radius - p.health_bar_gap * radius;
+    let (left, right, top) = (x - width / 2.0, x + width / 2.0, bottom - height);
+    if !canvas.is_visible([x, (top + bottom) / 2.0], width) {
+        return;
+    }
+    let share = share_of(fx(drawn.unit.hp), fx(stats.max_hp));
+    let light = Rgba::opaque(LIGHT);
+    canvas.screen_rect(
+        left,
+        top,
+        right,
+        bottom,
+        Rgba::opaque(world_colours().pattern_ink),
+    );
+    canvas.screen_rect(left, top, left + width * share, bottom, light);
+
+    let line = canvas.px(BAR_OUTLINE);
+    canvas.screen_rect(left - line, top - line, left, bottom + line, light);
+    canvas.screen_rect(right, top - line, right + line, bottom + line, light);
+    let notches = if share < 0.5 {
+        let notch = (width / 9.0).max(canvas.px(NOTCH_MIN));
+        vec![
+            left + width / 3.0 - notch / 2.0,
+            left + 2.0 * width / 3.0 - notch / 2.0,
+        ]
+        .into_iter()
+        .map(|start| (start, start + notch))
+        .collect()
+    } else {
+        Vec::new()
+    };
+    for (from, to) in pieces_between(left, right, &notches) {
+        canvas.screen_rect(from, top - line, to, top, light);
+        canvas.screen_rect(from, bottom, to, bottom + line, light);
+    }
+}
+
+/// The stretches from `from` to `to` that are left when `gaps`, in order
+/// and inside it, are cut out.
+fn pieces_between(from: f32, to: f32, gaps: &[(f32, f32)]) -> Vec<(f32, f32)> {
+    let mut pieces = Vec::new();
+    let mut start = from;
+    for &(gap_start, gap_end) in gaps {
+        pieces.push((start, gap_start));
+        start = gap_end;
+    }
+    pieces.push((start, to));
+    pieces
+}
+
+/// Section 12.9: a projectile in its team's colour (section 12.6), never
+/// smaller than 2 pixels: a bullet is a dot, a laser a line along its
+/// direction, a rocket a diamond along it. Like a unit it is drawn between
+/// ticks (section 6.8): its step behind its position, blended forward by
+/// the fraction of a tick.
+fn paint_projectile(
+    canvas: &mut Canvas,
+    world: &World<'_>,
+    projectile: &Projectile,
+    fraction: f32,
+) {
+    let p = proportions();
+    let step = point(projectile.step);
+    let behind = 1.0 - fraction.clamp(0.0, 1.0);
+    let centre = canvas.to_screen(sub(point(projectile.pos), step.map(|d| d * behind)));
+    let scale = canvas.pixels_per_unit();
+    let at_least = |world_units: f32| (world_units * scale).max(p.projectile_min_px);
+    let colour = team_paint(&world.team_entries, projectile.attacker.owner(), 1.0).fill;
+    let along = direction([0.0, 0.0], canvas.transform().direction(step)).unwrap_or_else(|| {
+        let x = canvas.transform().direction([1.0, 0.0]);
+        [x[0] / scale, x[1] / scale]
+    });
+    let reach = at_least(
+        p.laser_length
+            .max(p.rocket_length)
+            .max(2.0 * p.bullet_radius),
+    );
+    if !canvas.is_visible(centre, reach) {
+        return;
+    }
+    let ahead = |length: f32| [along[0] * length, along[1] * length];
+    match projectile.kind {
+        ProjectileKind::Bullet => {
+            canvas.disc(centre, at_least(2.0 * p.bullet_radius) / 2.0, colour);
+        }
+        ProjectileKind::Laser => {
+            let half = ahead(at_least(p.laser_length) / 2.0);
+            let width = at_least(p.laser_width);
+            canvas.line(sub(centre, half), add(centre, half), width, colour);
+        }
+        ProjectileKind::Rocket => {
+            let half_length = ahead(at_least(p.rocket_length) / 2.0);
+            let half_width = at_least(p.rocket_width) / 2.0;
+            let side = [-along[1] * half_width, along[0] * half_width];
+            canvas.quad(
+                [
+                    add(centre, half_length),
+                    add(centre, side),
+                    sub(centre, half_length),
+                    sub(centre, side),
+                ],
+                colour,
+            );
+        }
+    }
+}

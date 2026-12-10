@@ -538,6 +538,14 @@ impl Canvas {
         }
     }
 
+    /// The rectangle from (`x0`, `y0`) to (`x1`, `y1`) in physical pixels,
+    /// upright on the screen; nothing where it has no width or height.
+    pub(super) fn screen_rect(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, colour: Rgba) {
+        if x1 > x0 && y1 > y0 {
+            self.quad([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], colour);
+        }
+    }
+
     /// The world rectangle `bounds`, filled.
     pub(super) fn world_rect(&mut self, bounds: &Bounds, colour: Rgba) {
         let screen_box = self.screen_box(bounds);

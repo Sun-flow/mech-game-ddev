@@ -120,3 +120,24 @@ fn section_10_13_nothing_enlarges_a_unit_when_zoomed_out() {
         assert!(distance(corner, [500.0, 500.0]) <= 1.0 + 1e-3, "{corner:?}");
     }
 }
+
+/// Sections 10.12 and 12.5: the camera's rotation turns what is drawn.
+/// Seat 0 of `duel` starts with the world's +x up the screen (a rotation
+/// of a quarter turn), so a Striker that moves along +x points up.
+#[test]
+fn section_10_12_a_turned_camera_turns_the_units() {
+    let camera = camera([300.0, 500.0], 1_000.0, std::f32::consts::FRAC_PI_2);
+    let settings = settings();
+    let state = battle(vec![unit(id(0, 1), UnitKind::Striker, [300.0, 500.0])]);
+    let previous = [(id(0, 1), at(290.0, 500.0))];
+    let list = paint_once(&input(
+        &camera,
+        &settings,
+        Some(duel_world(battle_scene(&state, &previous, 0.0, &[]))),
+    ));
+    // Drawn at (290, 500), 10 below the focus along the world's x, which
+    // points up: 10 pixels below the view's centre.
+    let orange = entry_colour(1);
+    assert_eq!(top_rgb_at(&list, [500.0, 510.0 - 9.0]), Some(orange));
+    assert_ne!(top_rgb_at(&list, [500.0, 510.0 + 9.0]), Some(orange));
+}

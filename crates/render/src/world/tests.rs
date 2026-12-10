@@ -34,9 +34,6 @@ use crate::look::Rgb;
 /// A surface larger than every view of the tests.
 pub(super) const SURFACE: [u32; 2] = [2_000, 1_200];
 
-/// The arena of `duel` (section 12.5).
-pub(super) const DUEL: [f32; 2] = [960.0, 1_680.0];
-
 /// What the painter keeps between frames, without its graphics layer.
 pub(super) struct Painter {
     memory: Memory,
@@ -263,7 +260,7 @@ fn covers(triangle: [[f32; 2]; 3], p: [f32; 2]) -> bool {
 /// Every triangle of the list with its colour, in paint order.
 pub(super) fn triangles(list: &DrawList) -> impl Iterator<Item = ([[f32; 2]; 3], Rgba)> + '_ {
     assert_eq!(list.vertices.len() % 3, 0);
-    list.vertices.chunks_exact(3).map(|corners| {
+    list.vertices.as_chunks::<3>().0.iter().map(|corners| {
         assert!(corners.iter().all(|v| v.colour == corners[0].colour));
         (
             [
