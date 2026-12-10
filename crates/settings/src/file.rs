@@ -394,7 +394,7 @@ fn display_lines(settings: &Settings) -> String {
     text.push_str(&setting_line(
         "interface_scale",
         &display.interface_scale.to_string(),
-        "# per cent, 75 to 200, in steps of 5",
+        "# per cent, 75 to 200",
     ));
     text
 }
