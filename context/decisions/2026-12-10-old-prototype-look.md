@@ -21,6 +21,10 @@ treemom asked for the pre-overhaul prototype's interface to be looked at as refe
 - "just to be clear, i wanted you to look at the UI of the pre-overhaul mech game for reference and inspiration."
 - After the four proposals: "love it, thanks for pulling insights. looking at it again, i like our improvements a lot already, but there were definitely things I appreciated about the original aesthetic and you caught them. in particular, id also like to keep some of the aesthetic of the hosting/joining room code text, i jsut think it looks cool. make a few mild alterations to the relevant mockups, then pose any updated ones to me for review on their final changes."
 
+## Her review of the redrawn images
+
+The nine images that changed since her first review (main menu, lobby, both Build states, Battle, Round result, Game over, Chat, the look sheet) were put to her on a second review page. She approved each row as drawn, with no notes, and wrote: "all approved." (2026-12-10 09:53 UTC). That covers the redraws for her first review, the wider board and the old prototype's look.
+
 ## What is kept
 
 | # | From the old prototype | In the new interface |
