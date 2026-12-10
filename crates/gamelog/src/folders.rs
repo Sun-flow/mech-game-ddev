@@ -1,11 +1,8 @@
 //! Where the files live (SPECS.md section 13.1).
 
-#![expect(
-    unused_variables,
-    reason = "the bodies are placeholders until package 8 fills them"
-)]
-
 use std::path::{Path, PathBuf};
+
+use directories::ProjectDirs;
 
 /// The application name the per-user folders are found by, with no
 /// organisation name.
@@ -28,10 +25,29 @@ pub struct DataFolders {
     pub reports: PathBuf,
 }
 
+impl DataFolders {
+    /// The layout of section 13.1 inside the data folder `data`, with the
+    /// log folder moved to `log_dir` when one is given.
+    fn inside(data: PathBuf, log_dir: Option<&Path>) -> DataFolders {
+        let matches = data.join("matches");
+        DataFolders {
+            logs: log_dir.map_or_else(|| data.join("logs"), Path::to_path_buf),
+            kept: matches.join("kept"),
+            matches,
+            reports: data.join("reports"),
+            data,
+        }
+    }
+}
+
 /// The folders for this user. The log folder alone can be moved: `log_dir`
 /// is the folder from the `log_dir` setting or from `--log-dir`, which wins;
 /// `None` is the default. Returns `None` when the system gives no per-user
 /// data folder.
 pub fn data_folders(log_dir: Option<&Path>) -> Option<DataFolders> {
-    todo!()
+    let project = ProjectDirs::from("", "", APPLICATION_NAME)?;
+    Some(DataFolders::inside(
+        project.data_dir().to_path_buf(),
+        log_dir,
+    ))
 }
