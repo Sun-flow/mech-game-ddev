@@ -929,8 +929,33 @@ pub(crate) fn opening(ctx: &egui::Context, id: Id) -> (bool, Option<Id>) {
 /// Forgets a dialog or panel that has closed and gives focus back to what
 /// opened it (R11.6).
 pub(crate) fn closed(ctx: &egui::Context, id: Id, opener: Option<Id>) {
-    ctx.data_mut(|data| data.remove::<DialogMemory>(id));
+    ctx.data_mut(|data| {
+        data.remove::<DialogMemory>(id);
+        data.remove::<bool>(id.with("first focus held"));
+    });
     focus::restore(ctx, opener);
+}
+
+/// Puts keyboard focus on `first`, a dialog's safe control, when the dialog
+/// `id` opens, and keeps asking each frame until `first` has held it once.
+/// A dialog opened by a mouse click needs the second ask: the library drops
+/// focus on a click elsewhere in the frame the dialog opens. Once `first`
+/// has held focus, Tab and the mouse move it freely.
+pub(crate) fn hold_first_focus(ctx: &egui::Context, id: Id, opens: bool, first: &Response) {
+    let held_id = id.with("first focus held");
+    if opens {
+        ctx.data_mut(|data| data.remove::<bool>(held_id));
+    }
+    let held = ctx.data(|data| data.get_temp::<bool>(held_id).unwrap_or(false));
+    if held {
+        return;
+    }
+    if first.has_focus() {
+        ctx.data_mut(|data| data.insert_temp(held_id, true));
+    } else {
+        first.request_focus();
+        ctx.request_repaint();
+    }
 }
 
 /// A confirmation over the screen (section 10.10, "Confirming"): the
@@ -958,9 +983,7 @@ pub fn confirmation_dialog(
         ui.horizontal(|ui| {
             let confirm = ui.button(action);
             let cancel = ui.button(text(&CANCEL));
-            if opens {
-                cancel.request_focus();
-            }
+            hold_first_focus(ui.ctx(), id, opens, &cancel);
             (confirm.clicked(), cancel.clicked())
         })
         .inner
