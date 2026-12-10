@@ -15,6 +15,7 @@ use crate::actions::Action;
 use crate::bindings::{Bindings, KeyChord};
 use crate::values::{
     DiagLevel, DisplayMode, EventLevel, FILE_VERSION, HealthBars, Settings, TeamPatterns,
+    is_display_name,
 };
 
 /// The name of the temporary file a save is written to before it replaces the
@@ -100,8 +101,23 @@ pub struct Loaded {
 
 /// Section 12.11, loading: reads the text of a settings file. A value outside
 /// its range is clamped; a value of the wrong type, or a missing key, takes
-/// its default; unknown keys are ignored.
+/// its default; unknown keys are ignored. A display name of more than 24
+/// characters takes its default too (Q74), which is empty here; [`load`]
+/// tells `game` so.
 pub fn parse(text: &str) -> Result<Settings, FileError> {
+    parse_noting(text).map(|parsed| parsed.settings)
+}
+
+/// What the text of a settings file gave.
+struct Parsed {
+    settings: Settings,
+    /// Whether the file's display name was over the limit and was replaced
+    /// by the default.
+    display_name_replaced: bool,
+}
+
+/// [`parse`], also saying whether the display name was replaced.
+fn parse_noting(text: &str) -> Result<Parsed, FileError> {
     let root: Table = text.parse().map_err(|_| FileError::NotToml)?;
     if let Some(Value::Integer(version)) = root.get("version")
         && *version > i64::from(FILE_VERSION)
@@ -112,10 +128,13 @@ pub fn parse(text: &str) -> Result<Settings, FileError> {
     read_display(&group(&root, "display"), &mut settings);
     read_controls(&group(&root, "controls"), &mut settings);
     read_interface(&group(&root, "interface"), &mut settings);
-    read_network(&group(&root, "network"), &mut settings);
+    let display_name_replaced = read_network(&group(&root, "network"), &mut settings);
     read_logging(&group(&root, "logging"), &mut settings);
     settings.clamp();
-    Ok(settings)
+    Ok(Parsed {
+        settings,
+        display_name_replaced,
+    })
 }
 
 /// The table of a group, or an empty one when it is missing or not a table.
@@ -203,10 +222,17 @@ fn read_interface(table: &Table, settings: &mut Settings) {
     interface.damage_numbers = read_bool(table, "damage_numbers", interface.damage_numbers);
 }
 
-fn read_network(table: &Table, settings: &mut Settings) {
+/// Reads `[network]`. Returns whether the file's display name was over the
+/// limit of 24 characters: it is then not cut, and the default stays (Q74).
+fn read_network(table: &Table, settings: &mut Settings) -> bool {
     let network = &mut settings.network;
-    network.display_name = read_string(table, "display_name", &network.display_name);
+    let name = read_string(table, "display_name", &network.display_name);
+    let name_too_long = !is_display_name(&name);
+    if !name_too_long {
+        network.display_name = name;
+    }
     network.relay = read_string(table, "relay", &network.relay);
+    name_too_long
 }
 
 fn read_logging(table: &Table, settings: &mut Settings) {
@@ -512,7 +538,9 @@ fn set_aside(path: &Path) {
 
 /// Loads the settings at start. A missing file gives the defaults and
 /// `first_start`. A file that cannot be used is renamed `settings.toml.bad`
-/// (replacing an older one) and gives the defaults and the reason.
+/// (replacing an older one) and gives the defaults and the reason. A file
+/// whose display name is too long is used, with the default name and
+/// `display_name_replaced`.
 pub fn load(path: &Path) -> Loaded {
     let bytes = match fs::read(path) {
         Ok(bytes) => bytes,
@@ -529,12 +557,12 @@ pub fn load(path: &Path) -> Loaded {
     let Ok(text) = String::from_utf8(bytes) else {
         return reset_to_defaults(path, ResetReason::Unreadable);
     };
-    match parse(&text) {
-        Ok(settings) => Loaded {
-            settings,
+    match parse_noting(&text) {
+        Ok(parsed) => Loaded {
+            settings: parsed.settings,
             first_start: false,
             reset: None,
-            display_name_replaced: false,
+            display_name_replaced: parsed.display_name_replaced,
         },
         Err(FileError::NotToml) => reset_to_defaults(path, ResetReason::Unreadable),
         Err(FileError::NewerVersion) => reset_to_defaults(path, ResetReason::NewerVersion),

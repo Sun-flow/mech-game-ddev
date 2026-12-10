@@ -114,7 +114,8 @@ pub enum HealthBars {
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct NetworkSettings {
     /// `display_name`: up to 24 characters. The first start fills in
-    /// "Player" and four digits; `game` makes it.
+    /// "Player" and four digits; `game` makes it, also in place of a longer
+    /// name found in the settings file (Q74).
     pub display_name: String,
     /// `relay`: empty is the library's public relays; otherwise a relay URL.
     pub relay: String,
@@ -206,6 +207,12 @@ pub fn range(setting: NumberSetting) -> ValueRange {
 /// The longest display name, in characters.
 const DISPLAY_NAME_MAX_CHARS: usize = 24;
 
+/// Whether a display name is within its limit of 24 characters (Unicode
+/// scalar values).
+pub(crate) fn is_display_name(name: &str) -> bool {
+    name.chars().nth(DISPLAY_NAME_MAX_CHARS).is_none()
+}
+
 impl ValueRange {
     /// The value, brought inside the range.
     fn clamp(self, value: u32) -> u32 {
@@ -260,7 +267,8 @@ impl Default for Settings {
 impl Settings {
     /// Section 12.11, loading: every value outside its range is clamped to
     /// it; a frame cap of 1 to 29 becomes 30; the interface scale goes to a
-    /// step of 5.
+    /// step of 5. A display name of more than 24 characters is replaced by
+    /// the default, never cut (Q74).
     pub fn clamp(&mut self) {
         let display = &mut self.display;
         if display.frame_cap != 0 {
@@ -278,9 +286,8 @@ impl Settings {
         controls.camera_easing_ms =
             range(NumberSetting::CameraEasingMs).clamp(controls.camera_easing_ms);
 
-        let name = &mut self.network.display_name;
-        if let Some((end, _)) = name.char_indices().nth(DISPLAY_NAME_MAX_CHARS) {
-            name.truncate(end);
+        if !is_display_name(&self.network.display_name) {
+            self.network.display_name = Settings::default().network.display_name;
         }
     }
 }

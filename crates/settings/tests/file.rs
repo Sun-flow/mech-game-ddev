@@ -242,7 +242,46 @@ display_name = "abcdefghijklmnopqrstuvwxyz0123"
     assert_eq!(settings.controls.zoom_speed, 25);
     assert_eq!(settings.controls.rotation_speed, 180);
     assert_eq!(settings.controls.camera_easing_ms, 300);
-    assert_eq!(settings.network.display_name, "abcdefghijklmnopqrstuvwx");
+    // Q74: a name of 30 characters is not cut to 24; it takes the default.
+    assert_eq!(
+        settings.network.display_name,
+        Settings::default().network.display_name
+    );
+}
+
+/// Section 12.11 (Q74): a display name of more than 24 characters found in
+/// the file is replaced by the default; one of exactly 24 is kept whole.
+/// Characters are counted, not bytes.
+#[test]
+fn a_display_name_over_24_characters_in_the_file_takes_the_default() {
+    let default_name = Settings::default().network.display_name;
+    let with_name = |name: &str| parsed(&format!("[network]\ndisplay_name = \"{name}\"\n"));
+
+    for too_long in [
+        "a".repeat(25),
+        "\u{e9}".repeat(25),
+        format!("{}\u{1f600}", "a".repeat(24)),
+        "\u{4e2d}".repeat(200),
+    ] {
+        let settings = with_name(&too_long);
+        assert_eq!(settings.network.display_name, default_name, "{too_long}");
+    }
+
+    let emoji = "\u{1f600}".repeat(24);
+    assert_eq!(emoji.len(), 96);
+    for exactly in ["a".repeat(24), "\u{e9}\u{4e2d}".repeat(12), emoji] {
+        let settings = with_name(&exactly);
+        assert_eq!(settings.network.display_name, exactly);
+    }
+
+    // The rest of the file is still read.
+    let settings = parsed(&format!(
+        "[network]\ndisplay_name = \"{}\"\nrelay = \"https://relay.example/\"\n[display]\nvsync = false\n",
+        "x".repeat(40)
+    ));
+    assert_eq!(settings.network.display_name, default_name);
+    assert_eq!(settings.network.relay, "https://relay.example/");
+    assert!(!settings.display.vsync);
 }
 
 #[test]
@@ -557,6 +596,7 @@ fn a_missing_file_is_a_first_start() {
     assert_eq!(loaded.settings, Settings::default());
     assert!(loaded.first_start);
     assert_eq!(loaded.reset, None);
+    assert!(!loaded.display_name_replaced);
     assert!(!folder.bad_file().exists());
 }
 
@@ -575,6 +615,58 @@ fn a_good_file_is_loaded() {
     assert!(!folder.bad_file().exists());
 }
 
+/// Section 12.11 (Q74): loading tells `game` that a too-long display name
+/// was replaced, so that it fills in a fresh default as on a first start.
+/// The file is usable: it is not set aside and nothing else is reset.
+#[test]
+fn a_too_long_display_name_in_the_file_is_reported_as_replaced() {
+    let folder = TempFolder::new("long-name");
+    let text = format!(
+        "[display]\nvsync = false\n[network]\ndisplay_name = \"{}\"\nrelay = \"https://relay.example/\"\n",
+        "\u{e9}".repeat(25)
+    );
+    fs::write(folder.file(), &text).unwrap();
+    let loaded = load(&folder.file());
+    let mut expected = Settings::default();
+    expected.display.vsync = false;
+    expected.network.relay = "https://relay.example/".to_string();
+    assert_eq!(loaded.settings, expected);
+    assert!(loaded.display_name_replaced);
+    assert!(!loaded.first_start);
+    assert_eq!(loaded.reset, None);
+    assert_eq!(fs::read_to_string(folder.file()).unwrap(), text);
+    assert!(!folder.bad_file().exists());
+}
+
+/// A name within the limit, an empty one, a missing one and one of the wrong
+/// type are not "replaced": only a too-long name is.
+#[test]
+fn any_other_display_name_in_the_file_is_not_reported_as_replaced() {
+    let folder = TempFolder::new("other-names");
+    let exactly = "\u{e9}".repeat(24);
+    let cases = [
+        (
+            format!("[network]\ndisplay_name = \"{exactly}\"\n"),
+            exactly,
+        ),
+        (
+            "[network]\ndisplay_name = \"\"\n".to_string(),
+            String::new(),
+        ),
+        ("[network]\nrelay = \"\"\n".to_string(), String::new()),
+        ("[network]\ndisplay_name = 12\n".to_string(), String::new()),
+        ("network = 3\n".to_string(), String::new()),
+    ];
+    for (text, name) in cases {
+        fs::write(folder.file(), &text).unwrap();
+        let loaded = load(&folder.file());
+        assert_eq!(loaded.settings.network.display_name, name, "{text}");
+        assert!(!loaded.display_name_replaced, "{text}");
+        assert!(!loaded.first_start);
+        assert_eq!(loaded.reset, None);
+    }
+}
+
 #[test]
 fn a_file_that_is_not_toml_is_set_aside() {
     let folder = TempFolder::new("not-toml");
@@ -583,6 +675,7 @@ fn a_file_that_is_not_toml_is_set_aside() {
     assert_eq!(loaded.settings, Settings::default());
     assert!(!loaded.first_start);
     assert_eq!(loaded.reset, Some(ResetReason::Unreadable));
+    assert!(!loaded.display_name_replaced);
     assert!(!folder.file().exists());
     assert_eq!(
         fs::read_to_string(folder.bad_file()).unwrap(),
