@@ -1,0 +1,632 @@
+//! The field: the arena view as one stop of the Tab order (SPECS.md section
+//! 10.5, "Focus and the field" and "Controls"). It turns the mouse and the
+//! keys into a ghost, a selection, a drag and edits of the draft plan, and
+//! draws what the world's drawing does not: the labels above the packs and
+//! the selection box.
+
+use camera::{Camera, CameraInput, ScreenPoint, ViewRect, WorldPoint};
+use egui::{
+    Align2, Color32, EventFilter, Id, Key, PointerButton, Pos2, Rect, Response, Role, Sense,
+    Stroke, StrokeKind, TextStyle, Ui, WidgetInfo,
+};
+use session::DraftEdit;
+use session::draft::landing;
+use sim::rules::pack_box;
+use sim::{Direction, Fx, PackId, Vec2};
+
+use super::{Build, FieldPack, State, pack_label, texts};
+use crate::base::context::text;
+use crate::base::scale;
+use crate::base::theme::{COLOURS, colour, font};
+use crate::frame::{DragPreview, GhostPack, UiOutput};
+
+/// The step of the arrow keys in the field, in world units; with Shift held
+/// it is 1 (section 12.4, "Placement step by keyboard").
+const KEY_STEP: i32 = 10;
+
+/// While the grid is shown, mouse placement and dragging snap to multiples
+/// of this (section 10.5, "Grid").
+const GRID_STEP: f32 = 10.0;
+
+/// The field's ID: choosing a shop item gives it focus.
+pub(super) fn field_id() -> Id {
+    Id::unique("build_screen_field")
+}
+
+/// A drag with the left button over the field.
+#[derive(Clone, PartialEq, Debug)]
+pub(super) enum Drag {
+    /// Own packs of this round being moved together (section 10.5, "Move").
+    Packs {
+        /// The packs.
+        packs: Vec<PackId>,
+        /// The ground point where the drag started, in world units.
+        origin: WorldPoint,
+        /// The offset so far, in whole world units.
+        delta: Vec2,
+    },
+    /// A selection box, from where it started on the screen to where the
+    /// pointer is, in points (UN16).
+    Box {
+        /// Where it started.
+        origin: Pos2,
+        /// Where the pointer is.
+        corner: Pos2,
+        /// Whether Shift was held: the packs are added to the selection.
+        adding: bool,
+    },
+}
+
+/// What the field hands out for the world's drawing and the camera.
+#[derive(Clone, Debug, Default)]
+pub(super) struct Shown {
+    /// The placement ghost.
+    pub ghost: Option<GhostPack>,
+    /// The packs being dragged.
+    pub drag: Option<DragPreview>,
+    /// The camera panned by the arrow keys while nothing is being placed or
+    /// moved.
+    pub camera: CameraInput,
+}
+
+/// The camera's projection in the field: points of the interface to world
+/// units and back (section 10.12, "Projection").
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Projection {
+    camera: Camera,
+    view: ViewRect,
+    zoom: f32,
+}
+
+impl Projection {
+    /// The projection of `camera` in the arena view `field`, in points at
+    /// the interface zoom `zoom`; `None` while the camera has no view height
+    /// yet or the view is empty, when no point of the field can be picked.
+    pub(super) fn new(camera: &Camera, field: Rect, zoom: f32) -> Option<Projection> {
+        let height = camera.view_height.current;
+        let usable = height.is_finite()
+            && height > 0.0
+            && camera.rotation.current.is_finite()
+            && field.width() > 0.0
+            && field.height() > 0.0
+            && zoom > 0.0;
+        usable.then(|| Projection {
+            camera: *camera,
+            view: scale::view_rect(field, zoom),
+            zoom,
+        })
+    }
+
+    /// The ground point under a point of the interface.
+    pub(super) fn to_world(self, point: Pos2) -> Option<WorldPoint> {
+        let screen = ScreenPoint {
+            x: point.x * self.zoom,
+            y: point.y * self.zoom,
+        };
+        let world = camera::screen_to_world(&self.camera, self.view, screen);
+        (world.x.is_finite() && world.y.is_finite()).then_some(world)
+    }
+
+    /// Where a ground point is drawn, in points.
+    pub(super) fn to_screen(self, point: WorldPoint) -> Pos2 {
+        let screen = camera::world_to_screen(&self.camera, self.view, point);
+        egui::pos2(screen.x / self.zoom, screen.y / self.zoom)
+    }
+
+    /// The world axis that points most nearly the way `direction` points on
+    /// the screen, as a step of one world unit.
+    fn axis(self, direction: egui::Vec2) -> Option<Direction> {
+        let centre = self.to_screen(WorldPoint {
+            x: self.camera.focus.current.x,
+            y: self.camera.focus.current.y,
+        });
+        let from = self.to_world(centre)?;
+        let to = self.to_world(centre + direction * 10.0)?;
+        Some(dominant_axis(to.x - from.x, to.y - from.y))
+    }
+}
+
+/// The axis direction along the larger of two components.
+fn dominant_axis(dx: f32, dy: f32) -> Direction {
+    if dx.abs() >= dy.abs() {
+        Direction {
+            x: if dx < 0.0 { -1 } else { 1 },
+            y: 0,
+        }
+    } else {
+        Direction {
+            x: 0,
+            y: if dy < 0.0 { -1 } else { 1 },
+        }
+    }
+}
+
+/// The world axis an arrow key moves along without a working camera: from
+/// the seat's starting direction, which points up the screen (section
+/// 12.5); the screen's right is a quarter turn from it.
+pub(super) fn seat_axis(up: Direction, direction: egui::Vec2) -> Direction {
+    let right = Direction { x: -up.y, y: up.x };
+    let flip = |d: Direction| Direction { x: -d.x, y: -d.y };
+    if direction.y < 0.0 {
+        up
+    } else if direction.y > 0.0 {
+        flip(up)
+    } else if direction.x > 0.0 {
+        right
+    } else {
+        flip(right)
+    }
+}
+
+/// A ground point as a whole-unit point of the world, snapped to the grid
+/// while it is shown.
+fn whole_point(point: WorldPoint, grid: bool) -> Vec2 {
+    Vec2 {
+        x: whole(point.x, grid),
+        y: whole(point.y, grid),
+    }
+}
+
+/// A coordinate rounded to whole units, or to the grid's step.
+fn whole(value: f32, grid: bool) -> Fx {
+    // Far beyond any arena, and inside what `Fx` holds.
+    const LIMIT: f32 = 30_000.0;
+    let value = value.clamp(-LIMIT, LIMIT);
+    let rounded = if grid {
+        (value / GRID_STEP).round() * GRID_STEP
+    } else {
+        value.round()
+    };
+    // In range by the clamp; NaN becomes 0.
+    Fx::from_int(rounded as i32)
+}
+
+/// A value of the world in world units, for drawing.
+fn units(value: Fx) -> f32 {
+    // An `Fx` is exact in an `f64`; the drawing needs no more than an `f32`.
+    (f64::from(value.raw()) / f64::from(Fx::ONE.raw())) as f32
+}
+
+/// A pack's box in world units, moved by `delta`.
+fn world_box(pack: &FieldPack, delta: Vec2) -> [WorldPoint; 2] {
+    let placed = pack_box(pack.kind, pack.centre + delta, pack.rotated);
+    [
+        WorldPoint {
+            x: units(placed.min.x),
+            y: units(placed.min.y),
+        },
+        WorldPoint {
+            x: units(placed.max.x),
+            y: units(placed.max.y),
+        },
+    ]
+}
+
+/// The pack whose box holds a ground point: the first in the field's order.
+fn pack_at<'b>(build: &'b Build<'_>, point: WorldPoint) -> Option<&'b FieldPack> {
+    build.packs.iter().find(|pack| {
+        let [min, max] = world_box(pack, Vec2::ZERO);
+        (min.x..=max.x).contains(&point.x) && (min.y..=max.y).contains(&point.y)
+    })
+}
+
+/// One press of an arrow key: its direction on the screen and whether Shift
+/// was held.
+#[derive(Clone, Copy, Debug)]
+struct Arrow {
+    direction: egui::Vec2,
+    fine: bool,
+}
+
+/// Takes this frame's presses of the arrow keys without Ctrl or Alt.
+fn take_arrows(ctx: &egui::Context) -> Vec<Arrow> {
+    let mut arrows = Vec::new();
+    ctx.input_mut(|input| {
+        input.events.retain(|event| {
+            let egui::Event::Key {
+                key,
+                pressed: true,
+                modifiers,
+                ..
+            } = event
+            else {
+                return true;
+            };
+            let direction = match key {
+                Key::ArrowUp => egui::vec2(0.0, -1.0),
+                Key::ArrowDown => egui::vec2(0.0, 1.0),
+                Key::ArrowLeft => egui::vec2(-1.0, 0.0),
+                Key::ArrowRight => egui::vec2(1.0, 0.0),
+                _ => return true,
+            };
+            if modifiers.ctrl || modifiers.alt || modifiers.command {
+                return true;
+            }
+            arrows.push(Arrow {
+                direction,
+                fine: modifiers.shift,
+            });
+            false
+        });
+    });
+    arrows
+}
+
+/// Takes this frame's presses of Enter without Ctrl or Alt, and says
+/// whether any was made with Shift held.
+fn take_enter(ctx: &egui::Context) -> Option<bool> {
+    let mut pressed: Option<bool> = None;
+    ctx.input_mut(|input| {
+        input.events.retain(|event| match event {
+            egui::Event::Key {
+                key: Key::Enter,
+                pressed: true,
+                modifiers,
+                ..
+            } if !(modifiers.ctrl || modifiers.alt || modifiers.command) => {
+                pressed = Some(pressed.unwrap_or(false) || modifiers.shift);
+                false
+            }
+            _ => true,
+        });
+    });
+    pressed
+}
+
+/// Shows the field for one frame in `ui`, whose region is the arena view.
+pub(super) fn show(
+    ui: &mut Ui,
+    state: &mut State,
+    build: &Build<'_>,
+    projection: Option<Projection>,
+    focused: bool,
+    out: &mut UiOutput,
+) -> Shown {
+    let ctx = ui.ctx().clone();
+    let rect = ui.max_rect();
+    let id = field_id();
+    let mut shown = Shown::default();
+
+    if focused {
+        keys(&ctx, state, build, projection, out, &mut shown);
+    }
+
+    let response = ui.interact(rect, id, Sense::click_and_drag());
+    response.widget_info(|| WidgetInfo::labeled(Role::Group, true, text(&texts::FIELD)));
+    if response.has_focus() {
+        ctx.memory_mut(|memory| {
+            memory.set_focus_lock_filter(
+                id,
+                EventFilter {
+                    horizontal_arrows: true,
+                    vertical_arrows: true,
+                    escape: true,
+                    tab: false,
+                },
+            );
+        });
+    }
+    if state.focus_field {
+        // A mouse click on a shop item would take the focus straight back
+        // (egui gives it up on any click outside the focused widget, also in
+        // a repeated pass), so the field asks for it once the click is over.
+        let clicking = ui.input(|input| {
+            input.pointer.any_click() || input.pointer.any_pressed() || input.pointer.any_released()
+        });
+        if clicking {
+            ui.ctx().request_repaint();
+        } else {
+            state.focus_field = false;
+            response.request_focus();
+        }
+    }
+    let pressed = response.clicked()
+        || response.secondary_clicked()
+        || response.drag_started()
+        || response.is_pointer_button_down_on();
+    if pressed && !response.has_focus() {
+        // Section 10.5: "a click on the arena also gives it focus".
+        response.request_focus();
+    }
+    if let Some(projection) = projection {
+        mouse(&ctx, &response, state, build, projection, out);
+    }
+
+    shown.ghost = state.placing.map(|placing| {
+        let landed = landing(
+            build.state(),
+            build.slot(),
+            build.plan(),
+            placing.kind,
+            placing.wanted,
+            placing.rotated,
+        );
+        GhostPack {
+            kind: placing.kind,
+            centre: landed.centre,
+            rotated: placing.rotated,
+            valid: landed.fault.is_none(),
+        }
+    });
+    shown.drag = match &state.drag {
+        Some(Drag::Packs { packs, delta, .. }) => Some(DragPreview {
+            packs: packs.clone(),
+            delta: *delta,
+            valid: *delta == Vec2::ZERO
+                || build
+                    .check(&DraftEdit::Move {
+                        packs: packs.clone(),
+                        delta: *delta,
+                    })
+                    .is_ok(),
+        }),
+        _ => None,
+    };
+
+    if let Some(projection) = projection {
+        paint_labels(ui, rect, state, build, projection);
+    }
+    if let Some(Drag::Box { origin, corner, .. }) = &state.drag {
+        let painter = ui.painter_at(rect);
+        let area = Rect::from_two_pos(*origin, *corner);
+        painter.rect_filled(area, 0, colour(COLOURS.accent).gamma_multiply(0.15));
+        painter.rect_stroke(
+            area,
+            0,
+            Stroke::new(1.0, colour(COLOURS.accent)),
+            StrokeKind::Inside,
+        );
+    }
+    shown
+}
+
+/// The keys while the field has focus: the arrow keys move the ghost or the
+/// selected packs, or pan the camera; Enter places (section 10.5).
+fn keys(
+    ctx: &egui::Context,
+    state: &mut State,
+    build: &Build<'_>,
+    projection: Option<Projection>,
+    out: &mut UiOutput,
+    shown: &mut Shown,
+) {
+    let arrows = take_arrows(ctx);
+    let movable = build.movable(&state.selection);
+    for arrow in &arrows {
+        let axis = projection
+            .and_then(|projection| projection.axis(arrow.direction))
+            .unwrap_or_else(|| seat_axis(build.camera_up(), arrow.direction));
+        let step = if arrow.fine { 1 } else { KEY_STEP };
+        let delta = Vec2 {
+            x: Fx::from_int(i32::from(axis.x) * step),
+            y: Fx::from_int(i32::from(axis.y) * step),
+        };
+        if let Some(placing) = &mut state.placing {
+            let landed = landing(
+                build.state(),
+                build.slot(),
+                build.plan(),
+                placing.kind,
+                placing.wanted,
+                placing.rotated,
+            );
+            placing.wanted = landed.centre + delta;
+        } else if !movable.is_empty() {
+            let edit = DraftEdit::Move {
+                packs: movable.clone(),
+                delta,
+            };
+            state.edit(out, build, edit).ok();
+        }
+    }
+    if state.placing.is_none() && movable.is_empty() {
+        let held = |key| ctx.input(|input| input.key_down(key) && !input.modifiers.shift);
+        shown.camera.pan_up = held(Key::ArrowUp);
+        shown.camera.pan_down = held(Key::ArrowDown);
+        shown.camera.pan_left = held(Key::ArrowLeft);
+        shown.camera.pan_right = held(Key::ArrowRight);
+    }
+    if let Some(keep) = take_enter(ctx) {
+        state.place(build, out, keep);
+    }
+}
+
+/// The mouse over the field (section 10.5, "Controls").
+fn mouse(
+    ctx: &egui::Context,
+    response: &Response,
+    state: &mut State,
+    build: &Build<'_>,
+    projection: Projection,
+    out: &mut UiOutput,
+) {
+    let shift = ctx.input(|input| input.modifiers.shift);
+    if let Some(placing) = &mut state.placing {
+        let hover = response.hover_pos();
+        if hover.is_some()
+            && hover != placing.pointer
+            && let Some(point) = hover.and_then(|pos| projection.to_world(pos))
+        {
+            placing.wanted = whole_point(point, state.grid);
+            placing.pointer = hover;
+        }
+        if response.clicked_by(PointerButton::Primary)
+            || response.drag_stopped_by(PointerButton::Primary)
+        {
+            state.place(build, out, shift);
+        } else if response.clicked_by(PointerButton::Secondary) {
+            state.placing = None;
+        }
+        return;
+    }
+
+    if response.drag_started_by(PointerButton::Primary) {
+        let origin = ctx
+            .input(|input| input.pointer.press_origin())
+            .or_else(|| response.interact_pointer_pos());
+        start_drag(state, build, projection, origin, shift);
+    }
+    if let Some(pointer) = response.interact_pointer_pos() {
+        follow_drag(state, projection, pointer);
+    }
+    if response.drag_stopped_by(PointerButton::Primary) {
+        end_drag(state, build, projection, out);
+    } else if response.clicked_by(PointerButton::Primary) {
+        let picked = response
+            .interact_pointer_pos()
+            .and_then(|pos| projection.to_world(pos))
+            .and_then(|point| pack_at(build, point))
+            .map(|pack| pack.id);
+        match (picked, shift) {
+            (Some(id), false) => state.selection = vec![id],
+            (Some(id), true) => {
+                if state.selection.contains(&id) {
+                    state.selection.retain(|&selected| selected != id);
+                } else {
+                    state.selection.push(id);
+                }
+            }
+            (None, false) => state.selection.clear(),
+            (None, true) => {}
+        }
+    }
+}
+
+/// A drag starts at `origin`: on a pack that can be moved it moves the
+/// selection, selecting that pack first if it is not selected; anywhere else
+/// it draws a selection box.
+fn start_drag(
+    state: &mut State,
+    build: &Build<'_>,
+    projection: Projection,
+    origin: Option<Pos2>,
+    adding: bool,
+) {
+    let Some(origin) = origin else {
+        return;
+    };
+    let ground = projection.to_world(origin);
+    let picked = ground.and_then(|point| pack_at(build, point));
+    match (picked, ground) {
+        (Some(pack), Some(ground)) if pack.this_round && build.planning() => {
+            if !state.selection.contains(&pack.id) {
+                if adding {
+                    state.selection.push(pack.id);
+                } else {
+                    state.selection = vec![pack.id];
+                }
+            }
+            state.drag = Some(Drag::Packs {
+                packs: build.movable(&state.selection),
+                origin: ground,
+                delta: Vec2::ZERO,
+            });
+        }
+        _ => {
+            state.drag = Some(Drag::Box {
+                origin,
+                corner: origin,
+                adding,
+            });
+        }
+    }
+}
+
+/// The pointer is at `pointer` while the button is held.
+fn follow_drag(state: &mut State, projection: Projection, pointer: Pos2) {
+    let grid = state.grid;
+    match &mut state.drag {
+        Some(Drag::Packs { origin, delta, .. }) => {
+            if let Some(point) = projection.to_world(pointer) {
+                *delta = whole_point(
+                    WorldPoint {
+                        x: point.x - origin.x,
+                        y: point.y - origin.y,
+                    },
+                    grid,
+                );
+            }
+        }
+        Some(Drag::Box { corner, .. }) => *corner = pointer,
+        None => {}
+    }
+}
+
+/// The button is released: a move is sent as one edit if the plan accepts
+/// it, and a box selects every own pack of this round whose centre is inside
+/// it (UN16).
+fn end_drag(state: &mut State, build: &Build<'_>, projection: Projection, out: &mut UiOutput) {
+    match state.drag.take() {
+        Some(Drag::Packs { packs, delta, .. }) => {
+            if delta != Vec2::ZERO && !packs.is_empty() {
+                state
+                    .edit(out, build, DraftEdit::Move { packs, delta })
+                    .ok();
+            }
+        }
+        Some(Drag::Box {
+            origin,
+            corner,
+            adding,
+        }) => {
+            let area = Rect::from_two_pos(origin, corner);
+            let inside: Vec<PackId> = build
+                .packs
+                .iter()
+                .filter(|pack| pack.this_round)
+                .filter(|pack| {
+                    area.contains(projection.to_screen(WorldPoint {
+                        x: units(pack.centre.x),
+                        y: units(pack.centre.y),
+                    }))
+                })
+                .map(|pack| pack.id)
+                .collect();
+            if !adding {
+                state.selection.clear();
+            }
+            for id in inside {
+                if !state.selection.contains(&id) {
+                    state.selection.push(id);
+                }
+            }
+        }
+        None => {}
+    }
+}
+
+/// Above each pack's box, its name and round in small muted text (A99). The
+/// packs being dragged carry their label along.
+fn paint_labels(ui: &Ui, rect: Rect, state: &State, build: &Build<'_>, projection: Projection) {
+    let painter = ui.painter_at(rect);
+    let small = font(&TextStyle::Small);
+    let muted: Color32 = colour(COLOURS.muted_text);
+    for pack in &build.packs {
+        let delta = match &state.drag {
+            Some(Drag::Packs { packs, delta, .. }) if packs.contains(&pack.id) => *delta,
+            _ => Vec2::ZERO,
+        };
+        let [min, max] = world_box(pack, delta);
+        let corners = [
+            projection.to_screen(min),
+            projection.to_screen(max),
+            projection.to_screen(WorldPoint { x: min.x, y: max.y }),
+            projection.to_screen(WorldPoint { x: max.x, y: min.y }),
+        ];
+        let top = corners
+            .iter()
+            .map(|corner| corner.y)
+            .fold(f32::MAX, f32::min);
+        let centre_x = corners.iter().map(|corner| corner.x).sum::<f32>() / 4.0;
+        let anchor = egui::pos2(centre_x, top - 2.0);
+        if rect.expand(40.0).contains(anchor) {
+            painter.text(
+                anchor,
+                Align2::CENTER_BOTTOM,
+                pack_label(pack.kind, pack.round),
+                small.clone(),
+                muted,
+            );
+        }
+    }
+}
