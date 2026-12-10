@@ -1,14 +1,10 @@
 //! Creating a battle (SPECS.md rules R8.14 and R8.23).
 
-#![expect(
-    unused_variables,
-    reason = "the bodies are placeholders until package 14 fills them"
-)]
-
-use super::BattleState;
-use crate::data::UnitKind;
-use crate::num::Vec2;
-use crate::rules::MatchState;
+use super::{BattlePlayer, BattleState, Unit, effective_stats, tech_mask, techs_of_kind};
+use crate::data::{UnitKind, layout, pack, wall_layout};
+use crate::field::build_fields;
+use crate::num::{Fx, PackId, Rng, Slot, UnitId, Vec2};
+use crate::rules::{MatchState, PlacedPack, PlayerState};
 
 /// R8.14: creates the battle state from the match state (the layout, the
 /// wall layout in use, and every player's slot, team, placed packs from every
@@ -17,12 +13,524 @@ use crate::rules::MatchState;
 /// sorted by ID; the generator is seeded (R6.23); every team's distance field
 /// is built; `tick` is 0.
 pub fn create_battle(match_state: &MatchState, round_seed: u64) -> BattleState {
-    todo!()
+    let layout = layout(match_state.layout);
+    let walls =
+        wall_layout(match_state.wall_layout).map_or_else(Vec::new, |row| row.walls.to_vec());
+
+    // "For each player" is ascending slot (R6.5).
+    let mut match_players: Vec<&PlayerState> = match_state.players.iter().collect();
+    match_players.sort_by_key(|player| player.slot);
+    let players: Vec<BattlePlayer> = match_players.iter().map(|p| battle_player(p)).collect();
+
+    let mut units = Vec::new();
+    for (player, in_battle) in match_players.iter().zip(&players) {
+        for placed in &player.packs {
+            create_pack_units(in_battle, placed, &mut units);
+        }
+    }
+    units.sort_by_key(|unit| unit.id);
+
+    let mut state = BattleState {
+        tick: 0,
+        rng: Rng::from_seed(round_seed),
+        next_projectile_id: 1,
+        spawn_count: [0; Slot::COUNT],
+        arena_width: layout.arena_width,
+        arena_height: layout.arena_height,
+        walls,
+        players,
+        units,
+        projectiles: Vec::new(),
+        fields: Vec::new(),
+    };
+    build_fields(&mut state);
+    state
+}
+
+/// The header's item for one player: the effective stats (R8.1) and the tech
+/// mask of each kind, from the techs the player owns for it.
+fn battle_player(player: &PlayerState) -> BattlePlayer {
+    let techs = UnitKind::ALL.map(|kind| techs_of_kind(&player.techs, kind));
+    BattlePlayer {
+        slot: player.slot,
+        team: player.team,
+        stats: UnitKind::ALL.map(|kind| effective_stats(kind, &techs[kind as usize])),
+        techs: UnitKind::ALL.map(|kind| tech_mask(&techs[kind as usize])),
+    }
+}
+
+/// R8.14: appends the units of one placed pack of `owner` to `units`, at full
+/// strength: full HP, their barrier HP, `start_pos` and `anchor` at their
+/// position, and zero in every other field.
+fn create_pack_units(owner: &BattlePlayer, placed: &PlacedPack, units: &mut Vec<Unit>) {
+    let stats = &owner.stats[placed.kind as usize];
+    let positions = pack_unit_positions(placed.kind, placed.centre, placed.rotated);
+    // Unit number n of the pack has the ID `first_unit_id + n` (R8.22), which
+    // a valid plan keeps inside the owner's counter range.
+    for (n, pos) in (0u32..).zip(positions) {
+        units.push(Unit {
+            id: UnitId(placed.first_unit_id.0.wrapping_add(n)),
+            owner: owner.slot,
+            team: owner.team,
+            kind: placed.kind,
+            pack_id: PackId(placed.first_unit_id.0),
+            alive: true,
+            pos,
+            start_pos: pos,
+            hp: stats.max_hp,
+            barrier_hp: stats.barrier_hp,
+            target: UnitId::NONE,
+            cooldown: Fx::ZERO,
+            slow_ticks: 0,
+            still_ticks: 0,
+            anchor: pos,
+            expendable_stacks: 0,
+            expendable_ticks: 0,
+            charge_used: false,
+            damage_dealt: 0,
+            damage_soaked: 0,
+            kills: 0,
+        });
+    }
 }
 
 /// R8.23: where the units of a pack of `kind` stand, for a pack centred on
 /// `centre`, in unit order: item n is unit number n of the pack (row r,
 /// column c, n = r x columns + c), which gets the ID `first_unit_id + n`.
 pub fn pack_unit_positions(kind: UnitKind, centre: Vec2, rotated: bool) -> Vec<Vec2> {
-    todo!()
+    let row = pack(kind);
+    let (rows, columns) = if rotated {
+        (row.columns, row.rows)
+    } else {
+        (row.rows, row.columns)
+    };
+    // (i - (count - 1) / 2) x spacing, as the exact fraction
+    // spacing x (2 i - (count - 1)) / 2. Every spacing is a multiple of 2.5,
+    // so the halves are exact in `Fx`.
+    let offset = |i: u32, count: u32| {
+        let twice = 2 * i64::from(i) - (i64::from(count) - 1);
+        // R6.10 takes a fraction that is zero or positive.
+        let distance = row.spacing.ratio(twice.abs(), 2);
+        if twice < 0 { -distance } else { distance }
+    };
+    let mut positions = Vec::with_capacity(row.size as usize);
+    for r in 0..rows {
+        for c in 0..columns {
+            positions.push(Vec2 {
+                x: centre.x + offset(c, columns),
+                y: centre.y + offset(r, rows),
+            });
+        }
+    }
+    positions
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::data::{LayoutId, Tech, Wall, WallLayoutId, pack, unit_stats};
+    use crate::field::field_size;
+    use crate::num::{Fx, PackId, Rng, Slot, TeamId, UnitId};
+    use crate::rules::{OwnedTech, PlacedPack, PlayerState};
+    use crate::state::battle::testing::point;
+    use crate::state::{effective_stats, tech_mask};
+
+    const SLOT_1: u32 = 0x0100_0000;
+
+    fn placed(kind: UnitKind, centre: Vec2, rotated: bool, first_unit_id: u32) -> PlacedPack {
+        PlacedPack {
+            kind,
+            centre,
+            rotated,
+            first_unit_id: UnitId(first_unit_id),
+            round: 1,
+        }
+    }
+
+    fn match_player(slot: u8, packs: Vec<PlacedPack>, techs: Vec<OwnedTech>) -> PlayerState {
+        PlayerState {
+            slot: Slot(slot),
+            team: TeamId(slot),
+            lp: 3_000,
+            gold: 0,
+            out: false,
+            packs,
+            techs,
+            next_unit_counter: 1,
+        }
+    }
+
+    fn duel_match(wall_layout: u8, players: Vec<PlayerState>) -> MatchState {
+        MatchState {
+            layout: LayoutId::Duel,
+            wall_layout: WallLayoutId(wall_layout),
+            banned: Vec::new(),
+            round: 1,
+            players,
+            pack_totals: Vec::new(),
+        }
+    }
+
+    /// Player 0: Strikers with Hardened Frame and Armour Pierce, and a
+    /// Sentinels pack bought first but with the higher ID order kept.
+    /// Player 1: Shields, and Chaff with Scavenge.
+    fn two_armies() -> MatchState {
+        duel_match(
+            1,
+            vec![
+                match_player(
+                    0,
+                    vec![
+                        placed(UnitKind::Sentinel, point(300, 200), false, 1),
+                        placed(UnitKind::Striker, point(400, 480), true, 3),
+                    ],
+                    vec![
+                        OwnedTech {
+                            kind: UnitKind::Striker,
+                            tech: Tech::HardenedFrame,
+                        },
+                        OwnedTech {
+                            kind: UnitKind::Sentinel,
+                            tech: Tech::Barrier,
+                        },
+                        OwnedTech {
+                            kind: UnitKind::Striker,
+                            tech: Tech::ArmourPierce,
+                        },
+                    ],
+                ),
+                match_player(
+                    1,
+                    vec![
+                        placed(UnitKind::Shield, point(1_300, 300), false, SLOT_1 | 1),
+                        placed(UnitKind::Chaff, point(1_200, 600), false, SLOT_1 | 3),
+                    ],
+                    vec![OwnedTech {
+                        kind: UnitKind::Chaff,
+                        tech: Tech::Scavenge,
+                    }],
+                ),
+            ],
+        )
+    }
+
+    #[test]
+    fn worked_example_13_pack_positions() {
+        assert_eq!(
+            pack_unit_positions(UnitKind::Striker, point(400, 480), false),
+            [point(375, 480), point(400, 480), point(425, 480)]
+        );
+        assert_eq!(
+            pack_unit_positions(UnitKind::Striker, point(400, 480), true),
+            [point(400, 455), point(400, 480), point(400, 505)]
+        );
+    }
+
+    #[test]
+    fn r8_23_units_are_numbered_row_by_row() {
+        // Scouts: 2 rows, 3 columns, spacing 20.
+        assert_eq!(
+            pack_unit_positions(UnitKind::Scout, point(300, 200), false),
+            [
+                point(280, 190),
+                point(300, 190),
+                point(320, 190),
+                point(280, 210),
+                point(300, 210),
+                point(320, 210),
+            ]
+        );
+        // Rotated: 3 rows, 2 columns.
+        assert_eq!(
+            pack_unit_positions(UnitKind::Scout, point(300, 200), true),
+            [
+                point(290, 180),
+                point(310, 180),
+                point(290, 200),
+                point(310, 200),
+                point(290, 220),
+                point(310, 220),
+            ]
+        );
+    }
+
+    #[test]
+    fn r8_23_half_spacings_are_exact() {
+        // Chaff: 3 rows, 6 columns, spacing 12.5. The first unit stands 2.5
+        // spacings left of the centre and one spacing above it.
+        let positions = pack_unit_positions(UnitKind::Chaff, point(500, 400), false);
+        assert_eq!(positions.len(), 18);
+        let quarter = |n: i32| Fx::from_raw(n * 65_536 / 4);
+        assert_eq!(
+            positions[0],
+            Vec2 {
+                x: quarter(4 * 500 - 125),
+                y: quarter(4 * 400 - 50),
+            }
+        );
+        assert_eq!(
+            positions[17],
+            Vec2 {
+                x: quarter(4 * 500 + 125),
+                y: quarter(4 * 400 + 50),
+            }
+        );
+        // A single Sniper stands on the centre.
+        assert_eq!(
+            pack_unit_positions(UnitKind::Sniper, point(77, 33), true),
+            [point(77, 33)]
+        );
+    }
+
+    #[test]
+    fn r8_23_every_pack_has_its_size_and_fits_its_box() {
+        for kind in UnitKind::ALL {
+            let row = pack(kind);
+            let radius = unit_stats(kind).radius;
+            let half = |length: Fx| length.ratio(1, 2);
+            for rotated in [false, true] {
+                let (width, height) = if rotated {
+                    (row.height, row.width)
+                } else {
+                    (row.width, row.height)
+                };
+                let positions = pack_unit_positions(kind, point(800, 500), rotated);
+                assert_eq!(positions.len(), row.size as usize, "{kind:?}");
+                let xs = positions.iter().map(|p| p.x);
+                let ys = positions.iter().map(|p| p.y);
+                // The outermost units touch the box of section 12.2 exactly.
+                assert_eq!(
+                    xs.clone().min().unwrap() - radius,
+                    Fx::from_int(800) - half(width)
+                );
+                assert_eq!(xs.max().unwrap() + radius, Fx::from_int(800) + half(width));
+                assert_eq!(
+                    ys.clone().min().unwrap() - radius,
+                    Fx::from_int(500) - half(height)
+                );
+                assert_eq!(ys.max().unwrap() + radius, Fx::from_int(500) + half(height));
+            }
+        }
+    }
+
+    #[test]
+    fn r8_14_the_header_comes_from_the_match_and_the_seed() {
+        let state = create_battle(&two_armies(), 1);
+        assert_eq!(state.tick, 0);
+        assert_eq!(state.rng, Rng::from_seed(1));
+        assert_eq!(
+            state.rng.s,
+            [
+                0x910A_2DEC_8902_5CC1,
+                0xBEEB_8DA1_658E_EC67,
+                0xF893_A2EE_FB32_555E,
+                0x71C1_8690_EE42_C90B,
+            ]
+        );
+        assert_eq!(state.next_projectile_id, 1);
+        assert_eq!(state.spawn_count, [0; 8]);
+        assert_eq!(state.arena_width, Fx::from_int(1_680));
+        assert_eq!(state.arena_height, Fx::from_int(960));
+        // Wall layout 1, "Centre block".
+        assert_eq!(
+            state.walls,
+            [Wall {
+                centre: point(840, 480),
+                half_width: Fx::from_int(40),
+                half_height: Fx::from_int(80),
+            }]
+        );
+        assert!(state.projectiles.is_empty());
+        assert_ne!(create_battle(&two_armies(), 2).rng, state.rng);
+    }
+
+    #[test]
+    fn r8_14_without_a_wall_layout_there_are_no_walls() {
+        let state = create_battle(&duel_match(0, vec![]), 9);
+        assert!(state.walls.is_empty());
+        let two_pillars = create_battle(&duel_match(2, vec![]), 9);
+        assert_eq!(two_pillars.walls.len(), 2);
+        assert_eq!(two_pillars.walls[0].centre, point(840, 288));
+        assert_eq!(two_pillars.walls[1].centre, point(840, 672));
+    }
+
+    #[test]
+    fn r8_14_each_player_carries_the_stats_and_techs_of_every_kind() {
+        let state = create_battle(&two_armies(), 1);
+        assert_eq!(state.players.len(), 2);
+        let (p0, p1) = (&state.players[0], &state.players[1]);
+        assert_eq!((p0.slot, p0.team), (Slot(0), TeamId(0)));
+        assert_eq!((p1.slot, p1.team), (Slot(1), TeamId(1)));
+
+        let striker_techs = [Tech::HardenedFrame, Tech::ArmourPierce];
+        for kind in UnitKind::ALL {
+            let i = kind as usize;
+            let techs_0: &[Tech] = match kind {
+                UnitKind::Striker => &striker_techs,
+                UnitKind::Sentinel => &[Tech::Barrier],
+                _ => &[],
+            };
+            let techs_1: &[Tech] = match kind {
+                UnitKind::Chaff => &[Tech::Scavenge],
+                _ => &[],
+            };
+            assert_eq!(p0.stats[i], effective_stats(kind, techs_0));
+            assert_eq!(p0.techs[i], tech_mask(techs_0));
+            assert_eq!(p1.stats[i], effective_stats(kind, techs_1));
+            assert_eq!(p1.techs[i], tech_mask(techs_1));
+        }
+        assert_eq!(
+            p0.stats[UnitKind::Striker as usize].max_hp,
+            Fx::from_int(720)
+        );
+        assert_eq!(p0.techs[UnitKind::Striker as usize].0, 1 << 3 | 1 << 19);
+    }
+
+    #[test]
+    fn r8_14_every_packs_units_are_created_in_id_order() {
+        let state = create_battle(&two_armies(), 1);
+        let ids: Vec<u32> = state.units.iter().map(|unit| unit.id.0).collect();
+        let mut expected: Vec<u32> = (1..=5).collect();
+        expected.extend((1..=20).map(|counter| SLOT_1 | counter));
+        assert_eq!(ids, expected);
+
+        // Sentinels: 1 row, 2 columns, spacing 50, with Barrier.
+        let sentinel = &state.units[1];
+        assert_eq!(sentinel.id, UnitId(2));
+        assert_eq!(sentinel.owner, Slot(0));
+        assert_eq!(sentinel.team, TeamId(0));
+        assert_eq!(sentinel.kind, UnitKind::Sentinel);
+        assert_eq!(sentinel.pack_id, PackId(1));
+        assert!(sentinel.alive);
+        assert_eq!(sentinel.pos, point(325, 200));
+        assert_eq!(sentinel.start_pos, point(325, 200));
+        assert_eq!(sentinel.anchor, point(325, 200));
+        assert_eq!(sentinel.hp, Fx::from_int(2_200));
+        assert_eq!(sentinel.barrier_hp, Fx::from_int(1_500));
+
+        // Strikers, rotated, with Hardened Frame: the third unit.
+        let striker = &state.units[4];
+        assert_eq!(striker.id, UnitId(5));
+        assert_eq!(striker.kind, UnitKind::Striker);
+        assert_eq!(striker.pack_id, PackId(3));
+        assert_eq!(striker.pos, point(400, 505));
+        assert_eq!(striker.hp, Fx::from_int(720));
+        assert_eq!(striker.barrier_hp, Fx::ZERO);
+
+        // Shields have a barrier from the start.
+        let shield = &state.units[5];
+        assert_eq!(shield.id, UnitId(SLOT_1 | 1));
+        assert_eq!((shield.owner, shield.team), (Slot(1), TeamId(1)));
+        assert_eq!(shield.pack_id, PackId(SLOT_1 | 1));
+        assert_eq!(shield.barrier_hp, Fx::from_int(2_500));
+        assert_eq!(shield.hp, Fx::from_int(1_300));
+
+        // The last Chaff of 18.
+        let chaff = state.units.last().unwrap();
+        assert_eq!(chaff.id, UnitId(SLOT_1 | 20));
+        assert_eq!(chaff.kind, UnitKind::Chaff);
+        assert_eq!(chaff.pack_id, PackId(SLOT_1 | 3));
+
+        // Every other field is zero.
+        for unit in &state.units {
+            assert!(unit.alive);
+            assert_eq!(unit.start_pos, unit.pos);
+            assert_eq!(unit.anchor, unit.pos);
+            assert_eq!(unit.target, UnitId::NONE);
+            assert_eq!(unit.cooldown, Fx::ZERO);
+            assert_eq!((unit.slow_ticks, unit.still_ticks), (0, 0));
+            assert_eq!((unit.expendable_stacks, unit.expendable_ticks), (0, 0));
+            assert!(!unit.charge_used);
+            assert_eq!(
+                (unit.damage_dealt, unit.damage_soaked, unit.kills),
+                (0, 0, 0)
+            );
+        }
+    }
+
+    #[test]
+    fn r8_14_the_unit_list_is_sorted_whatever_order_the_match_lists_things_in() {
+        let mut jumbled = two_armies();
+        jumbled.players.reverse();
+        for player in &mut jumbled.players {
+            player.packs.reverse();
+        }
+        assert_eq!(create_battle(&jumbled, 1), create_battle(&two_armies(), 1));
+    }
+
+    #[test]
+    fn r8_14_every_teams_field_is_built() {
+        let state = create_battle(&two_armies(), 1);
+        let size = field_size(state.arena_width, state.arena_height);
+        assert_eq!((size.cols, size.rows), (168, 96));
+        assert_eq!(state.fields.len(), 2);
+        assert_eq!(state.fields[0].team, TeamId(0));
+        assert_eq!(state.fields[1].team, TeamId(1));
+        for field in &state.fields {
+            assert_eq!(field.cells.len(), 168 * 96);
+        }
+        // Team 0's sources are team 1's units: the Shield at (1281.25, 300)
+        // stands in column 128, row 30.
+        let cell = state.fields[0].cells[30 * 168 + 128];
+        assert_eq!((cell.dist, cell.label), (0, UnitId(SLOT_1 | 1)));
+        // Team 1's sources are team 0's units: the Sentinel at (275, 200).
+        let cell = state.fields[1].cells[20 * 168 + 27];
+        assert_eq!((cell.dist, cell.label), (0, UnitId(1)));
+        // The fields are exactly what a rebuild from the same positions gives.
+        let mut rebuilt = state.clone();
+        crate::field::build_fields(&mut rebuilt);
+        assert_eq!(rebuilt, state);
+    }
+
+    #[test]
+    fn r8_14_a_match_with_no_packs_gives_a_battle_with_no_units() {
+        let state = create_battle(
+            &duel_match(
+                0,
+                vec![
+                    match_player(0, vec![], vec![]),
+                    match_player(1, vec![], vec![]),
+                ],
+            ),
+            7,
+        );
+        assert!(state.units.is_empty());
+        assert_eq!(state.players.len(), 2);
+        assert_eq!(state.fields.len(), 2);
+    }
+
+    #[test]
+    fn r8_14_the_test_layout_seats_eight_players() {
+        let players = (0..8)
+            .map(|slot| {
+                let x = 420 * i32::from(slot % 4) + 210;
+                let y = 480 * i32::from(slot / 4) + 240;
+                let first = u32::from(slot) << 24 | 1;
+                match_player(
+                    slot,
+                    vec![placed(UnitKind::Sniper, point(x, y), false, first)],
+                    vec![],
+                )
+            })
+            .collect();
+        let state = create_battle(
+            &MatchState {
+                layout: LayoutId::Test8,
+                wall_layout: WallLayoutId::NONE,
+                banned: Vec::new(),
+                round: 1,
+                players,
+                pack_totals: Vec::new(),
+            },
+            3,
+        );
+        assert_eq!(state.players.len(), 8);
+        assert_eq!(state.units.len(), 8);
+        assert_eq!(state.fields.len(), 8);
+        for (slot, unit) in (0u8..).zip(&state.units) {
+            assert_eq!(unit.owner, Slot(slot));
+            assert_eq!(unit.team, TeamId(slot));
+            assert_eq!(state.fields[usize::from(slot)].team, TeamId(slot));
+        }
+    }
 }
