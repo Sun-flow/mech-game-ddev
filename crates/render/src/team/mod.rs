@@ -90,7 +90,9 @@ pub struct PatternProportions {
     pub ring_radii: [f32; 2],
     /// The rim: a band in the team's colour just inside the shape's edge, on
     /// which the pattern is not drawn, so the outline of a thin shape stays
-    /// whole. Its width, in r: 1/10.
+    /// whole. Its width, in r: 1/10. Its geometry is
+    /// [`crate::look::rim_mesh`], and what it encloses, where the pattern
+    /// is drawn, [`crate::look::inside_rim_mesh`].
     pub rim_width: f32,
     /// The rim is never less than this many pixels wide: 1.
     pub rim_min_px: f32,

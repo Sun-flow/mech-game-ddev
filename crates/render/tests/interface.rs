@@ -200,7 +200,13 @@ fn ui9_the_tables_hand_out_what_an_icon_and_a_swatch_are_painted_from() {
     let _colours: fn() -> &'static WorldColours = render::look::world_colours;
     let _proportions: fn() -> &'static Proportions = render::look::proportions;
     let _icon: fn(UnitKind) -> Vec<Triangle> = render::look::kind_mesh;
-    let _swatch: fn(Pattern, TeamPatterns) -> Vec<Triangle> = render::team::pattern_mesh;
+    // The last argument is the size in pixels of 1 in the mesh: a unit's
+    // radius, or half a swatch's side. Section 12.6: "a line that would be
+    // thinner than one pixel is drawn one pixel wide", and the rim is "never
+    // less than one pixel".
+    let _swatch: fn(Pattern, TeamPatterns, f32) -> Vec<Triangle> = render::team::pattern_mesh;
+    let _rim: fn(UnitKind, f32) -> Vec<Triangle> = render::look::rim_mesh;
+    let _inside_rim: fn(UnitKind, f32) -> Vec<Triangle> = render::look::inside_rim_mesh;
     let _measures: fn() -> &'static PatternProportions = render::team::pattern_proportions;
     let _triangle: Triangle = [[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]];
 }
