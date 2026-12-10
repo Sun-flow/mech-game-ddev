@@ -6,11 +6,14 @@ When treemom answers: record the answer in `decisions/`, move the row to Answere
 
 ## Open
 
-Q81 was raised on 2026-12-10 by build package 22. Everything else up to Q82 is answered.
+Q81 was raised on 2026-12-10 by build package 22, and Q83 to Q85 by the write-up of the build readings (Q80): three readings that disagree with the spec's text, so only treemom's word can settle them. Everything else up to Q82 is answered.
 
 | # | Question | Proposed default |
 | --- | --- | --- |
 | Q81 | `SPECS.md` R6.19 says a pack's counter value is never used twice in a match, also after a sale or an undo. Inside one build phase that holds. Across rounds it cannot: the next free counter follows from the locked plan alone, which keeps no trace of a sale, so the counters of a pack sold in round n are given out again in round n + 1. No unit ever carried the sold pack's IDs into a battle, so nothing can go wrong. | Reword R6.19: no two packs of a match hold the same counter value at the same time, and a value is not used twice within one build phase, also after a sale or an undo. The code stays as it is. |
+| Q83 | `SPECS.md` R7.6 says a connection that has not sent `Hello` within 10 s is closed. On the network transport the host learns of a client only with the client's first message (package 10), so a client that connects and stays silent is never reported to the host and the 10 s rule cannot reach it; it holds no seat and is dropped by the network library's own idle limit. | Reword R7.6: the 10 s run from the moment the host learns of the connection; a connection that never sends anything is never seen by the game and holds no seat. Code unchanged. |
+| Q84 | Section 6.8 says rendering keeps each unit's position at the previous and the current tick for smoothing. In the code `session` keeps both and hands them to `render` with the tick fraction (package 2). What the player sees is the same. | Reword 6.8 to say `session` keeps the two positions and `render` blends them. Code unchanged. |
+| Q85 | Section 13.3 says the 20 newest match files are kept, "checked at start and after each match". The code checks at start and after every write of a match file (package 8), which is more often and never keeps more files. | Reword 13.3 to "at start and after every write". Code unchanged. |
 
 ## Answered
 
