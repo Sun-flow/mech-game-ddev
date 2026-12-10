@@ -1,0 +1,173 @@
+//! The look table (SPECS.md section 12.9): the only place that says how a
+//! unit kind is drawn (UI8, UI9).
+//!
+//! This file belongs to the interface: the types of the table. Its rows, and
+//! the geometry made from them, are in `rows.rs`, owned by package 11.
+//!
+//! Changing a row, for example to point at a model later, changes nothing
+//! outside this crate. That is why `ui` is not handed a shape to interpret:
+//! it asks [`kind_mesh`] for triangles and paints those.
+
+mod rows;
+
+use sim::UnitKind;
+
+pub use rows::{kind_mesh, look, look_table, proportions, world_colours};
+
+/// A colour as the spec's tables write it: `#E69F00`.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+pub struct Rgb {
+    /// Red.
+    pub r: u8,
+    /// Green.
+    pub g: u8,
+    /// Blue.
+    pub b: u8,
+}
+
+impl Rgb {
+    /// The colour of six hexadecimal digits: `Rgb::hex(0xE69F00)` is
+    /// `#E69F00`. Bits above the lowest 24 are ignored.
+    pub const fn hex(rgb: u32) -> Rgb {
+        let [_, r, g, b] = rgb.to_be_bytes();
+        Rgb { r, g, b }
+    }
+}
+
+/// One triangle of a mesh: three corners, each (x, y), with x to the right
+/// and y downward as on the screen and in the arena (section 12.5).
+pub type Triangle = [[f32; 2]; 3];
+
+/// The shapes of section 12.9, in the order of the table's rows. No two
+/// kinds share a shape (UI8).
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+pub enum Shape {
+    /// A triangle, pointing the way the unit faces (Striker).
+    Triangle,
+    /// A square (Sentinel).
+    Square,
+    /// A diamond (Ranger).
+    Diamond,
+    /// A ring: a circle with a hollow centre (Scout).
+    Ring,
+    /// A hexagon (Bruiser).
+    Hexagon,
+    /// A pentagon (Artillery).
+    Pentagon,
+    /// A dot: a small filled circle (Chaff).
+    Dot,
+    /// A plus sign (Sniper).
+    Plus,
+    /// A chevron: an arrowhead (Skirmisher).
+    Chevron,
+    /// An octagon (Dragoon).
+    Octagon,
+    /// A five-pointed star (Berserker).
+    Star,
+    /// A trapezoid, wide side at the base (Shield).
+    Trapezoid,
+    /// An X shape (Interceptor).
+    XShape,
+}
+
+impl Shape {
+    /// The number of shapes: one per unit kind.
+    pub const COUNT: usize = 13;
+
+    /// Every shape in the order of the rows of section 12.9.
+    pub const ALL: [Shape; Shape::COUNT] = [
+        Shape::Triangle,
+        Shape::Square,
+        Shape::Diamond,
+        Shape::Ring,
+        Shape::Hexagon,
+        Shape::Pentagon,
+        Shape::Dot,
+        Shape::Plus,
+        Shape::Chevron,
+        Shape::Octagon,
+        Shape::Star,
+        Shape::Trapezoid,
+        Shape::XShape,
+    ];
+}
+
+/// One row of the look table: the columns Kind, Shape and Radius of section
+/// 12.9.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct LookRow {
+    /// The kind.
+    pub kind: UnitKind,
+    /// Its shape.
+    pub shape: Shape,
+    /// Its radius in world units. The shape is drawn inside the circle of
+    /// this radius, so size shows the radius; nothing enlarges a unit
+    /// (section 10.13).
+    pub radius: f32,
+}
+
+/// Section 12.9, "Proportions and times": the starting values the mockups
+/// may change through this table. Lengths given "in r" are fractions of the
+/// kind's radius.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Proportions {
+    /// The radius of the ring's hole, in r: 1/2.
+    pub ring_hole: f32,
+    /// The width of the arms of the plus sign and of the X, in r: 1/3.
+    pub arm_width: f32,
+    /// The distance of the star's inner corners from the centre, in r: 1/2.
+    pub star_inner: f32,
+    /// The trapezoid's top as a fraction of its base: 1/2.
+    pub trapezoid_top: f32,
+    /// The health bar's width, in r: 2.
+    pub health_bar_width: f32,
+    /// The health bar's height, in r: 1/4.
+    pub health_bar_height: f32,
+    /// The health bar is never less than this many pixels high: 3.
+    pub health_bar_min_px: f32,
+    /// How far the health bar sits above the shape, in r: 1/2.
+    pub health_bar_gap: f32,
+    /// How long a splash ring is drawn, in milliseconds: 300.
+    pub splash_ring_ms: u32,
+    /// How long a death mark is drawn, in milliseconds: 600.
+    pub death_mark_ms: u32,
+    /// How long a unit's fill stays lightened after a hit, in milliseconds:
+    /// 100 (section 10.6).
+    pub hit_flash_ms: u32,
+    /// How far a damage number rises during its life, in points: 12.
+    pub damage_number_rise_points: f32,
+    /// How long a damage number lives, in milliseconds: 600.
+    pub damage_number_ms: u32,
+    /// A damage number fades over this last part of its life, in
+    /// milliseconds: 200.
+    pub damage_number_fade_ms: u32,
+    /// A projectile is never drawn smaller than this many pixels: 2.
+    pub projectile_min_px: f32,
+    /// A bullet is a dot of this radius, in world units: 2.
+    pub bullet_radius: f32,
+    /// A laser is a line this long along its direction, in world units: 12.
+    pub laser_length: f32,
+    /// A laser's width, in world units: 1.5.
+    pub laser_width: f32,
+    /// A rocket is a diamond this long, in world units: 8.
+    pub rocket_length: f32,
+    /// A rocket's width, in world units: 4.
+    pub rocket_width: f32,
+}
+
+/// The colours of the world. Section 12.12: "These world colours, and the
+/// death mark's, are held in `render`'s look table, not in the `ui` theme."
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct WorldColours {
+    /// The arena ground: `#1B1E24`.
+    pub ground: Rgb,
+    /// Walls: `#6B7686`.
+    pub wall: Rgb,
+    /// The deploy-zone line: `#8FA3B8`.
+    pub deploy_zone_line: Rgb,
+    /// The death mark, an X of the unit's size: `#A9B4C2` (section 12.9).
+    pub death_mark: Rgb,
+    /// The ink a team's pattern is drawn in, inside the shape: `#14171C`
+    /// (section 12.6).
+    pub pattern_ink: Rgb,
+}
