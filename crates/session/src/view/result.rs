@@ -142,8 +142,10 @@ pub struct RoundStatistics {
     pub round: u32,
     /// The players of the match, in slot order, as they stood at the start
     /// of the round's battle: the points of the "Army value" and "Tech
-    /// share" charts. They follow from the plans, so a round that did not
-    /// count has them too.
+    /// share" charts. They follow from the plans, so they are present for
+    /// a round that did not count too; whether those two charts also show
+    /// a gap there (section 10.8) is the screen's choice, made from
+    /// [`RoundStatistics::damage`] being `None`.
     pub players: Vec<PlayerRoundStatistics>,
     /// "Damage by unit kind": the damage each kind of each player dealt in
     /// the round, as the rows of that round's damage chart (UI10); a kind's

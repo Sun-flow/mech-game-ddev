@@ -81,7 +81,9 @@ pub struct MatchCheck {
     /// none was but one was not confirmed.
     pub status: AttemptStatus,
     /// The final digest of the last finished round: its first 8 digits are
-    /// the result code of the match.
+    /// the result code of the match. It equals [`RoundCheck::digest`] of
+    /// [`MatchView::last_round`] by definition; it is kept here so the
+    /// overlay's match line reads from one place.
     pub digest: StateDigest,
 }
 
