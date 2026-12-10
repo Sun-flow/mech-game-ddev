@@ -1,9 +1,6 @@
 //! Unit kinds and projectile kinds (SPECS.md section 12.1).
 
-#![expect(
-    unused_variables,
-    reason = "the bodies are placeholders until package 4 fills them"
-)]
+use super::unit_stats;
 
 /// A unit kind. Its number, 0 to 12, is its position in the table of section
 /// 12.1; that number is what messages, files and the state digest carry. It
@@ -81,13 +78,13 @@ impl UnitKind {
 
     /// The kind with number `n`, or `None` when `n` is above 12.
     pub fn from_number(n: u8) -> Option<UnitKind> {
-        todo!()
+        UnitKind::ALL.get(usize::from(n)).copied()
     }
 
     /// Whether the kind attacks in melee: its projectile is "none" (section
     /// 8.1, domain rule 10).
     pub fn is_melee(self) -> bool {
-        todo!()
+        unit_stats(self).projectile.is_none()
     }
 }
 
@@ -102,4 +99,55 @@ pub enum ProjectileKind {
     Laser = 2,
     /// Number 3. Interceptors shoot rockets down (R8.7).
     Rocket = 3,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const IN_NUMBER_ORDER: [UnitKind; 13] = [
+        UnitKind::Striker,
+        UnitKind::Sentinel,
+        UnitKind::Ranger,
+        UnitKind::Scout,
+        UnitKind::Bruiser,
+        UnitKind::Artillery,
+        UnitKind::Chaff,
+        UnitKind::Sniper,
+        UnitKind::Skirmisher,
+        UnitKind::Dragoon,
+        UnitKind::Berserker,
+        UnitKind::Shield,
+        UnitKind::Interceptor,
+    ];
+
+    #[test]
+    fn from_number_covers_zero_to_twelve() {
+        for (number, kind) in IN_NUMBER_ORDER.into_iter().enumerate() {
+            let number = u8::try_from(number).unwrap();
+            assert_eq!(UnitKind::from_number(number), Some(kind));
+            assert_eq!(kind as u8, number);
+        }
+    }
+
+    #[test]
+    fn from_number_rejects_numbers_above_twelve() {
+        assert_eq!(UnitKind::from_number(13), None);
+        assert_eq!(UnitKind::from_number(14), None);
+        assert_eq!(UnitKind::from_number(255), None);
+    }
+
+    #[test]
+    fn exactly_the_five_melee_kinds_are_melee() {
+        let melee = [
+            UnitKind::Sentinel,
+            UnitKind::Bruiser,
+            UnitKind::Chaff,
+            UnitKind::Berserker,
+            UnitKind::Shield,
+        ];
+        for kind in IN_NUMBER_ORDER {
+            assert_eq!(kind.is_melee(), melee.contains(&kind), "{kind:?}");
+        }
+    }
 }

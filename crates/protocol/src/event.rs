@@ -6,11 +6,6 @@
 //! network addresses, user or machine names, or full paths (HR7): players
 //! appear only as their slot.
 
-#![expect(
-    unused_variables,
-    reason = "the bodies are placeholders until package 5 fills them"
-)]
-
 use sim::{PlanFault, RoundOutcome, RoundPlan, Slot, TeamId, UnitId, UnitKind};
 
 use crate::hash::{Commitment, MatchId, StateDigest};
@@ -182,14 +177,25 @@ pub enum PlanInvalidReason {
 /// The name of a check of R8.22 or R8.29 that a plan failed.
 impl From<PlanFault> for PlanInvalidReason {
     fn from(fault: PlanFault) -> PlanInvalidReason {
-        todo!()
+        match fault {
+            PlanFault::PackCount => PlanInvalidReason::PackCount,
+            PlanFault::Kind => PlanInvalidReason::Kind,
+            PlanFault::UnitId => PlanInvalidReason::UnitId,
+            PlanFault::Placement(_) => PlanInvalidReason::Placement,
+            PlanFault::Tech(_) => PlanInvalidReason::Tech,
+            PlanFault::Gold => PlanInvalidReason::Gold,
+            PlanFault::BanList => PlanInvalidReason::BanList,
+        }
     }
 }
 
 /// The name of a decoding failure of a revealed plan.
 impl From<PlanDecodeError> for PlanInvalidReason {
     fn from(error: PlanDecodeError) -> PlanInvalidReason {
-        todo!()
+        match error {
+            PlanDecodeError::Decode => PlanInvalidReason::Decode,
+            PlanDecodeError::Leftover => PlanInvalidReason::Leftover,
+        }
     }
 }
 
@@ -494,12 +500,52 @@ pub enum EventKind {
 impl EventKind {
     /// The event's name, the `ev` of its line: `app_started` and so on.
     pub fn name(&self) -> &'static str {
-        todo!()
+        match self {
+            EventKind::AppStarted { .. } => "app_started",
+            EventKind::SettingsReset { .. } => "settings_reset",
+            EventKind::DisplayChanged { .. } => "display_changed",
+            EventKind::SessionHosted => "session_hosted",
+            EventKind::JoinAttempt => "join_attempt",
+            EventKind::JoinFailed { .. } => "join_failed",
+            EventKind::ConnectionOpened { .. } => "connection_opened",
+            EventKind::ConnectionPathChanged { .. } => "connection_path_changed",
+            EventKind::ConnectionLost { .. } => "connection_lost",
+            EventKind::PlayerLate { .. } => "player_late",
+            EventKind::ProtocolError { .. } => "protocol_error",
+            EventKind::MatchStarted { .. } => "match_started",
+            EventKind::PhaseStarted { .. } => "phase_started",
+            EventKind::PlanCommitted { .. } => "plan_committed",
+            EventKind::PlanRevealed { .. } => "plan_revealed",
+            EventKind::PlanInvalid { .. } => "plan_invalid",
+            EventKind::BansRevealed { .. } => "bans_revealed",
+            EventKind::BattleStarted { .. } => "battle_started",
+            EventKind::DigestSent { .. } => "digest_sent",
+            EventKind::DigestReceived { .. } => "digest_received",
+            EventKind::BattleEnded { .. } => "battle_ended",
+            EventKind::RoundResult { .. } => "round_result",
+            EventKind::Mismatch { .. } => "mismatch",
+            EventKind::SpeedChanged { .. } => "speed_changed",
+            EventKind::Surrender { .. } => "surrender",
+            EventKind::Forfeit { .. } => "forfeit",
+            EventKind::Rematch { .. } => "rematch",
+            EventKind::MatchEnded { .. } => "match_ended",
+            EventKind::MatchFileSaved { .. } => "match_file_saved",
+            EventKind::UnitDied { .. } => "unit_died",
+            EventKind::UnitSpawned { .. } => "unit_spawned",
+            EventKind::BarrierBroken { .. } => "barrier_broken",
+            EventKind::RocketIntercepted { .. } => "rocket_intercepted",
+        }
     }
 
     /// The level at which the event is written: detail for the last four,
     /// normal for the rest.
     pub fn level(&self) -> EventLevel {
-        todo!()
+        match self {
+            EventKind::UnitDied { .. }
+            | EventKind::UnitSpawned { .. }
+            | EventKind::BarrierBroken { .. }
+            | EventKind::RocketIntercepted { .. } => EventLevel::Detail,
+            _ => EventLevel::Normal,
+        }
     }
 }

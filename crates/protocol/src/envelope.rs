@@ -1,12 +1,10 @@
 //! The envelope of every message, decoding errors and close codes (SPECS.md
 //! rules R7.2 and R7.3).
 
-#![expect(
-    unused_variables,
-    reason = "the bodies are placeholders until package 5 fills them"
-)]
-
 use std::fmt;
+
+use serde::Serialize;
+use serde::de::DeserializeOwned;
 
 /// R7.2: the first four bytes of every message and of a match file:
 /// `4D 47 44 31`.
@@ -116,19 +114,32 @@ impl DecodeError {
     /// R7.3: the code the receiver closes the connection with: 2 for a
     /// version difference, otherwise 1.
     pub fn close_code(&self) -> CloseCode {
-        todo!()
+        match self {
+            DecodeError::Version { .. } => CloseCode::Version,
+            _ => CloseCode::ProtocolError,
+        }
     }
 
     /// The fixed phrase that names the failed check in a `protocol_error`
     /// event (section 13.2). It never holds the message's contents.
     pub fn detail(&self) -> &'static str {
-        todo!()
+        match self {
+            DecodeError::Truncated => "fewer bytes than the header says",
+            DecodeError::Magic => "wrong first four bytes",
+            DecodeError::Version { .. } => "different protocol version",
+            DecodeError::Reserved => "reserved byte not zero",
+            DecodeError::UnknownType { .. } => "unknown message type",
+            DecodeError::TooLong => "payload length over the limit",
+            DecodeError::Payload => "payload does not decode",
+            DecodeError::Leftover => "bytes left over after decoding",
+            DecodeError::OutOfRange => "value outside the range of its field",
+        }
     }
 }
 
 impl fmt::Display for DecodeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        todo!()
+        f.write_str(self.detail())
     }
 }
 
@@ -136,7 +147,23 @@ impl std::error::Error for DecodeError {}
 
 /// R7.2: the 12 header bytes for `header`.
 pub fn encode_header(header: Header) -> [u8; HEADER_LEN] {
-    todo!()
+    let [m0, m1, m2, m3] = MAGIC;
+    let [v0, v1] = header.version.to_le_bytes();
+    let [n0, n1, n2, n3] = header.payload_len.to_le_bytes();
+    [
+        m0,
+        m1,
+        m2,
+        m3,
+        v0,
+        v1,
+        header.message_type,
+        0,
+        n0,
+        n1,
+        n2,
+        n3,
+    ]
 }
 
 /// R7.2: reads 12 header bytes. It checks the four fixed bytes and the zero
@@ -144,5 +171,95 @@ pub fn encode_header(header: Header) -> [u8; HEADER_LEN] {
 /// differ between a message and a match file. A transport reading a stream
 /// takes 12 bytes, calls this, then takes the payload.
 pub fn decode_header(bytes: &[u8; HEADER_LEN]) -> Result<Header, DecodeError> {
-    todo!()
+    let [
+        m0,
+        m1,
+        m2,
+        m3,
+        v0,
+        v1,
+        message_type,
+        reserved,
+        n0,
+        n1,
+        n2,
+        n3,
+    ] = *bytes;
+    if [m0, m1, m2, m3] != MAGIC {
+        return Err(DecodeError::Magic);
+    }
+    if reserved != 0 {
+        return Err(DecodeError::Reserved);
+    }
+    Ok(Header {
+        version: u16::from_le_bytes([v0, v1]),
+        message_type,
+        payload_len: u32::from_le_bytes([n0, n1, n2, n3]),
+    })
+}
+
+/// The header and the bytes after it, from bytes that hold a whole message
+/// or match file. Only the fixed bytes and the zero byte are checked.
+pub(crate) fn split_header(bytes: &[u8]) -> Result<(Header, &[u8]), DecodeError> {
+    let (header_bytes, rest) = bytes
+        .split_first_chunk::<HEADER_LEN>()
+        .ok_or(DecodeError::Truncated)?;
+    Ok((decode_header(header_bytes)?, rest))
+}
+
+/// The payload that follows a header: exactly as long as the header says,
+/// and no longer than `max_len`.
+pub(crate) fn take_payload(
+    header: Header,
+    rest: &[u8],
+    max_len: usize,
+) -> Result<&[u8], DecodeError> {
+    let payload_len = usize::try_from(header.payload_len).map_err(|_| DecodeError::TooLong)?;
+    if payload_len > max_len {
+        return Err(DecodeError::TooLong);
+    }
+    match rest.len().cmp(&payload_len) {
+        std::cmp::Ordering::Less => Err(DecodeError::Truncated),
+        std::cmp::Ordering::Greater => Err(DecodeError::Leftover),
+        std::cmp::Ordering::Equal => Ok(rest),
+    }
+}
+
+/// Reads a postcard payload that must hold exactly one `T`. A number that
+/// a field's choices do not allow is reported by the field's deserializer as
+/// a custom error, which becomes [`DecodeError::OutOfRange`].
+pub(crate) fn decode_postcard<T: DeserializeOwned>(payload: &[u8]) -> Result<T, DecodeError> {
+    let (value, leftover) =
+        postcard::take_from_bytes::<T>(payload).map_err(|error| match error {
+            postcard::Error::SerdeDeCustom => DecodeError::OutOfRange,
+            _ => DecodeError::Payload,
+        })?;
+    if leftover.is_empty() {
+        Ok(value)
+    } else {
+        Err(DecodeError::Leftover)
+    }
+}
+
+/// The postcard bytes of `value`.
+pub(crate) fn encode_postcard<T: Serialize>(value: &T) -> Vec<u8> {
+    // Writing into a growable vector fails only for a sequence of unknown
+    // length or a serializer's custom error; no type of this crate has
+    // either, so the empty fallback is never taken.
+    postcard::to_allocvec(value).unwrap_or_default()
+}
+
+/// The 12 header bytes for `message_type` and protocol version 1, followed by
+/// the postcard bytes of `payload`.
+pub(crate) fn encode_with_header<T: Serialize>(message_type: u8, payload: &T) -> Vec<u8> {
+    let payload_bytes = encode_postcard(payload);
+    let header = Header {
+        version: PROTOCOL_VERSION,
+        message_type,
+        payload_len: u32::try_from(payload_bytes.len()).unwrap_or(u32::MAX),
+    };
+    let mut bytes = Vec::with_capacity(HEADER_LEN + payload_bytes.len());
+    bytes.extend_from_slice(&encode_header(header));
+    bytes.extend_from_slice(&payload_bytes);
+    bytes
 }

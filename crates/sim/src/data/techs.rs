@@ -1,10 +1,5 @@
 //! The tech table (SPECS.md section 12.3).
 
-#![expect(
-    unused_variables,
-    reason = "the bodies are placeholders until package 4 fills them"
-)]
-
 use super::UnitKind;
 use crate::num::{Fx, Ratio};
 
@@ -158,12 +153,13 @@ impl Tech {
 
     /// The tech with number `n`, or `None` when `n` is not 1 to 31.
     pub fn from_number(n: u8) -> Option<Tech> {
-        todo!()
+        let index = usize::from(n).checked_sub(1)?;
+        Tech::ALL.get(index).copied()
     }
 
     /// Whether the tech can be bought for `kind`: the "Applies to" column.
     pub fn applies_to(self, kind: UnitKind) -> bool {
-        todo!()
+        tech_row(self).applies_to.contains(&kind)
     }
 }
 
@@ -232,11 +228,768 @@ pub struct TechRow {
 
 /// The row of `tech` in the table of section 12.3.
 pub fn tech_row(tech: Tech) -> &'static TechRow {
-    todo!()
+    &TECH_ROWS[tech as usize - 1]
 }
+
+const fn whole(n: i32) -> Fx {
+    Fx::from_int(n)
+}
+
+const fn ratio(n: i64, d: i64) -> Ratio {
+    Ratio { n, d }
+}
+
+/// In the order of section 12.3, so row `n - 1` is tech `n`.
+static TECH_ROWS: [TechRow; Tech::COUNT] = [
+    TechRow {
+        tech: Tech::RangeBoost,
+        tech_type: TechType::Stat,
+        applies_to: &[
+            UnitKind::Striker,
+            UnitKind::Ranger,
+            UnitKind::Scout,
+            UnitKind::Skirmisher,
+            UnitKind::Dragoon,
+            UnitKind::Interceptor,
+        ],
+        stat_changes: &[StatChange::Add(Stat::AttackRange, whole(40))],
+    },
+    TechRow {
+        tech: Tech::ArmourBoost,
+        tech_type: TechType::Stat,
+        applies_to: &[
+            UnitKind::Striker,
+            UnitKind::Sentinel,
+            UnitKind::Ranger,
+            UnitKind::Scout,
+            UnitKind::Bruiser,
+            UnitKind::Artillery,
+            UnitKind::Sniper,
+            UnitKind::Skirmisher,
+            UnitKind::Dragoon,
+            UnitKind::Berserker,
+            UnitKind::Shield,
+            UnitKind::Interceptor,
+        ],
+        stat_changes: &[StatChange::Add(Stat::Armour, whole(30))],
+    },
+    TechRow {
+        tech: Tech::SplashBoost,
+        tech_type: TechType::Stat,
+        applies_to: &[
+            UnitKind::Sentinel,
+            UnitKind::Bruiser,
+            UnitKind::Artillery,
+            UnitKind::Berserker,
+        ],
+        stat_changes: &[StatChange::Add(Stat::SplashRadius, whole(15))],
+    },
+    TechRow {
+        tech: Tech::HardenedFrame,
+        tech_type: TechType::Stat,
+        applies_to: &[
+            UnitKind::Striker,
+            UnitKind::Ranger,
+            UnitKind::Scout,
+            UnitKind::Artillery,
+            UnitKind::Chaff,
+            UnitKind::Sniper,
+            UnitKind::Interceptor,
+        ],
+        stat_changes: &[StatChange::Scale(Stat::MaxHp, ratio(6, 5))],
+    },
+    TechRow {
+        tech: Tech::Overdrive,
+        tech_type: TechType::Stat,
+        applies_to: &[
+            UnitKind::Sentinel,
+            UnitKind::Bruiser,
+            UnitKind::Artillery,
+            UnitKind::Chaff,
+            UnitKind::Dragoon,
+            UnitKind::Shield,
+        ],
+        stat_changes: &[StatChange::Scale(Stat::MoveSpeed, ratio(6, 5))],
+    },
+    TechRow {
+        tech: Tech::HighCaliber,
+        tech_type: TechType::Stat,
+        applies_to: &[
+            UnitKind::Striker,
+            UnitKind::Ranger,
+            UnitKind::Bruiser,
+            UnitKind::Dragoon,
+            UnitKind::Berserker,
+            UnitKind::Interceptor,
+        ],
+        stat_changes: &[StatChange::Scale(Stat::Damage, ratio(23, 20))],
+    },
+    TechRow {
+        tech: Tech::RapidFire,
+        tech_type: TechType::Stat,
+        applies_to: &[UnitKind::Striker],
+        stat_changes: &[StatChange::Add(
+            Stat::AttacksPerSecond,
+            Fx::from_decimal(4, 10),
+        )],
+    },
+    TechRow {
+        tech: Tech::Frenzy,
+        tech_type: TechType::Stat,
+        applies_to: &[UnitKind::Chaff],
+        stat_changes: &[StatChange::Add(
+            Stat::AttacksPerSecond,
+            Fx::from_decimal(5, 10),
+        )],
+    },
+    TechRow {
+        tech: Tech::Stabilizer,
+        tech_type: TechType::Stat,
+        applies_to: &[UnitKind::Sniper],
+        stat_changes: &[StatChange::Set(Stat::MinRange, whole(75))],
+    },
+    TechRow {
+        tech: Tech::Barrier,
+        tech_type: TechType::Stat,
+        applies_to: &[UnitKind::Sentinel],
+        stat_changes: &[
+            StatChange::Set(Stat::BarrierRadius, whole(40)),
+            StatChange::Set(Stat::BarrierHp, whole(1500)),
+        ],
+    },
+    TechRow {
+        tech: Tech::ExpandBarrier,
+        tech_type: TechType::Stat,
+        applies_to: &[UnitKind::Shield],
+        stat_changes: &[StatChange::Add(Stat::BarrierRadius, whole(30))],
+    },
+    TechRow {
+        tech: Tech::BlastRadius,
+        tech_type: TechType::Stat,
+        applies_to: &[UnitKind::Artillery],
+        stat_changes: &[StatChange::Add(Stat::SplashRadius, whole(25))],
+    },
+    TechRow {
+        tech: Tech::Fortify,
+        tech_type: TechType::Stat,
+        applies_to: &[UnitKind::Dragoon],
+        stat_changes: &[
+            StatChange::Add(Stat::MaxHp, whole(250)),
+            StatChange::Add(Stat::Armour, whole(15)),
+        ],
+    },
+    TechRow {
+        tech: Tech::FortressMode,
+        tech_type: TechType::Stat,
+        applies_to: &[UnitKind::Shield],
+        stat_changes: &[
+            StatChange::Add(Stat::BarrierHp, whole(1500)),
+            StatChange::Set(Stat::MoveSpeed, whole(0)),
+        ],
+    },
+    TechRow {
+        tech: Tech::Pierce,
+        tech_type: TechType::Behaviour,
+        applies_to: &[UnitKind::Ranger],
+        stat_changes: &[],
+    },
+    TechRow {
+        tech: Tech::Evasion,
+        tech_type: TechType::Behaviour,
+        applies_to: &[UnitKind::Scout],
+        stat_changes: &[],
+    },
+    TechRow {
+        tech: Tech::Cleave,
+        tech_type: TechType::Behaviour,
+        applies_to: &[UnitKind::Bruiser],
+        stat_changes: &[],
+    },
+    TechRow {
+        tech: Tech::SlowShells,
+        tech_type: TechType::Behaviour,
+        applies_to: &[UnitKind::Artillery],
+        stat_changes: &[],
+    },
+    TechRow {
+        tech: Tech::Overwhelm,
+        tech_type: TechType::Behaviour,
+        applies_to: &[UnitKind::Chaff],
+        stat_changes: &[],
+    },
+    TechRow {
+        tech: Tech::ArmourPierce,
+        tech_type: TechType::Behaviour,
+        applies_to: &[UnitKind::Striker, UnitKind::Sniper],
+        stat_changes: &[],
+    },
+    TechRow {
+        tech: Tech::Lifesteal,
+        tech_type: TechType::Behaviour,
+        applies_to: &[UnitKind::Berserker],
+        stat_changes: &[],
+    },
+    TechRow {
+        tech: Tech::DualWeapon,
+        tech_type: TechType::Behaviour,
+        applies_to: &[UnitKind::Interceptor],
+        stat_changes: &[],
+    },
+    TechRow {
+        tech: Tech::Entrench,
+        tech_type: TechType::Behaviour,
+        applies_to: &[UnitKind::Ranger, UnitKind::Skirmisher],
+        stat_changes: &[],
+    },
+    TechRow {
+        tech: Tech::TauntAura,
+        tech_type: TechType::Behaviour,
+        applies_to: &[UnitKind::Sentinel],
+        stat_changes: &[],
+    },
+    TechRow {
+        tech: Tech::Unstoppable,
+        tech_type: TechType::Behaviour,
+        applies_to: &[UnitKind::Berserker],
+        stat_changes: &[],
+    },
+    TechRow {
+        tech: Tech::DeathThroes,
+        tech_type: TechType::Behaviour,
+        applies_to: &[UnitKind::Berserker],
+        stat_changes: &[],
+    },
+    TechRow {
+        tech: Tech::Charge,
+        tech_type: TechType::Behaviour,
+        applies_to: &[UnitKind::Bruiser],
+        stat_changes: &[],
+    },
+    TechRow {
+        tech: Tech::Expendable,
+        tech_type: TechType::Behaviour,
+        applies_to: &[UnitKind::Chaff],
+        stat_changes: &[],
+    },
+    TechRow {
+        tech: Tech::Scavenge,
+        tech_type: TechType::Behaviour,
+        applies_to: &[UnitKind::Chaff],
+        stat_changes: &[],
+    },
+    TechRow {
+        tech: Tech::ReflectiveBarrier,
+        tech_type: TechType::Behaviour,
+        applies_to: &[UnitKind::Shield],
+        stat_changes: &[],
+    },
+    TechRow {
+        tech: Tech::FlakBurst,
+        tech_type: TechType::Behaviour,
+        applies_to: &[UnitKind::Interceptor],
+        stat_changes: &[],
+    },
+];
 
 /// The techs available to `kind`, in the order of the table of section 12.3
 /// (the second table of that section).
 pub fn techs_for(kind: UnitKind) -> &'static [Tech] {
-    todo!()
+    match kind {
+        UnitKind::Striker => &[
+            Tech::RangeBoost,
+            Tech::ArmourBoost,
+            Tech::HardenedFrame,
+            Tech::HighCaliber,
+            Tech::RapidFire,
+            Tech::ArmourPierce,
+        ],
+        UnitKind::Sentinel => &[
+            Tech::ArmourBoost,
+            Tech::SplashBoost,
+            Tech::Overdrive,
+            Tech::Barrier,
+            Tech::TauntAura,
+        ],
+        UnitKind::Ranger => &[
+            Tech::RangeBoost,
+            Tech::ArmourBoost,
+            Tech::HardenedFrame,
+            Tech::HighCaliber,
+            Tech::Pierce,
+            Tech::Entrench,
+        ],
+        UnitKind::Scout => &[
+            Tech::RangeBoost,
+            Tech::ArmourBoost,
+            Tech::HardenedFrame,
+            Tech::Evasion,
+        ],
+        UnitKind::Bruiser => &[
+            Tech::ArmourBoost,
+            Tech::SplashBoost,
+            Tech::Overdrive,
+            Tech::HighCaliber,
+            Tech::Cleave,
+            Tech::Charge,
+        ],
+        UnitKind::Artillery => &[
+            Tech::ArmourBoost,
+            Tech::SplashBoost,
+            Tech::HardenedFrame,
+            Tech::Overdrive,
+            Tech::BlastRadius,
+            Tech::SlowShells,
+        ],
+        UnitKind::Chaff => &[
+            Tech::HardenedFrame,
+            Tech::Overdrive,
+            Tech::Frenzy,
+            Tech::Overwhelm,
+            Tech::Expendable,
+            Tech::Scavenge,
+        ],
+        UnitKind::Sniper => &[
+            Tech::ArmourBoost,
+            Tech::HardenedFrame,
+            Tech::Stabilizer,
+            Tech::ArmourPierce,
+        ],
+        UnitKind::Skirmisher => &[Tech::RangeBoost, Tech::ArmourBoost, Tech::Entrench],
+        UnitKind::Dragoon => &[
+            Tech::RangeBoost,
+            Tech::ArmourBoost,
+            Tech::Overdrive,
+            Tech::HighCaliber,
+            Tech::Fortify,
+        ],
+        UnitKind::Berserker => &[
+            Tech::ArmourBoost,
+            Tech::SplashBoost,
+            Tech::HighCaliber,
+            Tech::Lifesteal,
+            Tech::Unstoppable,
+            Tech::DeathThroes,
+        ],
+        UnitKind::Shield => &[
+            Tech::ArmourBoost,
+            Tech::Overdrive,
+            Tech::ExpandBarrier,
+            Tech::FortressMode,
+            Tech::ReflectiveBarrier,
+        ],
+        UnitKind::Interceptor => &[
+            Tech::RangeBoost,
+            Tech::ArmourBoost,
+            Tech::HardenedFrame,
+            Tech::HighCaliber,
+            Tech::DualWeapon,
+            Tech::FlakBurst,
+        ],
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use UnitKind::{
+        Artillery, Berserker, Bruiser, Chaff, Dragoon, Interceptor, Ranger, Scout, Sentinel,
+        Shield, Skirmisher, Sniper, Striker,
+    };
+
+    fn add(stat: Stat, amount: i32) -> StatChange {
+        StatChange::Add(stat, Fx::from_int(amount))
+    }
+
+    fn set(stat: Stat, value: i32) -> StatChange {
+        StatChange::Set(stat, Fx::from_int(value))
+    }
+
+    fn scale(stat: Stat, n: i64, d: i64) -> StatChange {
+        StatChange::Scale(stat, Ratio { n, d })
+    }
+
+    struct Expected {
+        tech: Tech,
+        tech_type: TechType,
+        /// The "Applies to" cell in the order it is written there.
+        applies_to: &'static [UnitKind],
+        stat_changes: Vec<StatChange>,
+    }
+
+    fn expected_row(
+        tech: Tech,
+        tech_type: TechType,
+        applies_to: &'static [UnitKind],
+        stat_changes: Vec<StatChange>,
+    ) -> Expected {
+        Expected {
+            tech,
+            tech_type,
+            applies_to,
+            stat_changes,
+        }
+    }
+
+    /// Section 12.3 with the stat changes of the table of R8.1.
+    fn section_12_3() -> Vec<Expected> {
+        use Stat::{
+            Armour, AttackRange, AttacksPerSecond, BarrierHp, BarrierRadius, Damage, MaxHp,
+            MinRange, MoveSpeed, SplashRadius,
+        };
+        use TechType::{Behaviour, Stat as StatTech};
+        let every_kind_except_chaff: &'static [UnitKind] = &[
+            Striker,
+            Sentinel,
+            Ranger,
+            Scout,
+            Bruiser,
+            Artillery,
+            Sniper,
+            Skirmisher,
+            Dragoon,
+            Berserker,
+            Shield,
+            Interceptor,
+        ];
+        vec![
+            expected_row(
+                Tech::RangeBoost,
+                StatTech,
+                &[Striker, Ranger, Scout, Skirmisher, Dragoon, Interceptor],
+                vec![add(AttackRange, 40)],
+            ),
+            expected_row(
+                Tech::ArmourBoost,
+                StatTech,
+                every_kind_except_chaff,
+                vec![add(Armour, 30)],
+            ),
+            expected_row(
+                Tech::SplashBoost,
+                StatTech,
+                &[Sentinel, Bruiser, Artillery, Berserker],
+                vec![add(SplashRadius, 15)],
+            ),
+            expected_row(
+                Tech::HardenedFrame,
+                StatTech,
+                &[
+                    Chaff,
+                    Scout,
+                    Striker,
+                    Ranger,
+                    Interceptor,
+                    Sniper,
+                    Artillery,
+                ],
+                vec![scale(MaxHp, 6, 5)],
+            ),
+            expected_row(
+                Tech::Overdrive,
+                StatTech,
+                &[Chaff, Sentinel, Bruiser, Dragoon, Artillery, Shield],
+                vec![scale(MoveSpeed, 6, 5)],
+            ),
+            expected_row(
+                Tech::HighCaliber,
+                StatTech,
+                &[Striker, Ranger, Dragoon, Interceptor, Berserker, Bruiser],
+                vec![scale(Damage, 23, 20)],
+            ),
+            expected_row(
+                Tech::RapidFire,
+                StatTech,
+                &[Striker],
+                vec![StatChange::Add(AttacksPerSecond, Fx::from_decimal(4, 10))],
+            ),
+            expected_row(
+                Tech::Frenzy,
+                StatTech,
+                &[Chaff],
+                vec![StatChange::Add(AttacksPerSecond, Fx::from_decimal(5, 10))],
+            ),
+            expected_row(
+                Tech::Stabilizer,
+                StatTech,
+                &[Sniper],
+                vec![set(MinRange, 75)],
+            ),
+            expected_row(
+                Tech::Barrier,
+                StatTech,
+                &[Sentinel],
+                vec![set(BarrierRadius, 40), set(BarrierHp, 1500)],
+            ),
+            expected_row(
+                Tech::ExpandBarrier,
+                StatTech,
+                &[Shield],
+                vec![add(BarrierRadius, 30)],
+            ),
+            expected_row(
+                Tech::BlastRadius,
+                StatTech,
+                &[Artillery],
+                vec![add(SplashRadius, 25)],
+            ),
+            expected_row(
+                Tech::Fortify,
+                StatTech,
+                &[Dragoon],
+                vec![add(MaxHp, 250), add(Armour, 15)],
+            ),
+            expected_row(
+                Tech::FortressMode,
+                StatTech,
+                &[Shield],
+                vec![add(BarrierHp, 1500), set(MoveSpeed, 0)],
+            ),
+            expected_row(Tech::Pierce, Behaviour, &[Ranger], vec![]),
+            expected_row(Tech::Evasion, Behaviour, &[Scout], vec![]),
+            expected_row(Tech::Cleave, Behaviour, &[Bruiser], vec![]),
+            expected_row(Tech::SlowShells, Behaviour, &[Artillery], vec![]),
+            expected_row(Tech::Overwhelm, Behaviour, &[Chaff], vec![]),
+            expected_row(Tech::ArmourPierce, Behaviour, &[Sniper, Striker], vec![]),
+            expected_row(Tech::Lifesteal, Behaviour, &[Berserker], vec![]),
+            expected_row(Tech::DualWeapon, Behaviour, &[Interceptor], vec![]),
+            expected_row(Tech::Entrench, Behaviour, &[Skirmisher, Ranger], vec![]),
+            expected_row(Tech::TauntAura, Behaviour, &[Sentinel], vec![]),
+            expected_row(Tech::Unstoppable, Behaviour, &[Berserker], vec![]),
+            expected_row(Tech::DeathThroes, Behaviour, &[Berserker], vec![]),
+            expected_row(Tech::Charge, Behaviour, &[Bruiser], vec![]),
+            expected_row(Tech::Expendable, Behaviour, &[Chaff], vec![]),
+            expected_row(Tech::Scavenge, Behaviour, &[Chaff], vec![]),
+            expected_row(Tech::ReflectiveBarrier, Behaviour, &[Shield], vec![]),
+            expected_row(Tech::FlakBurst, Behaviour, &[Interceptor], vec![]),
+        ]
+    }
+
+    fn in_kind_number_order(kinds: &[UnitKind]) -> Vec<UnitKind> {
+        let mut sorted = kinds.to_vec();
+        sorted.sort();
+        sorted
+    }
+
+    #[test]
+    fn there_are_31_rows_numbered_one_to_thirty_one() {
+        let rows = section_12_3();
+        assert_eq!(rows.len(), 31);
+        for (index, expected) in rows.iter().enumerate() {
+            assert_eq!(usize::from(expected.tech as u8), index + 1);
+            assert_eq!(tech_row(expected.tech).tech, expected.tech);
+        }
+    }
+
+    #[test]
+    fn every_row_has_the_type_kinds_and_stat_changes_of_section_12_3() {
+        for expected in section_12_3() {
+            let row = tech_row(expected.tech);
+            let tech = expected.tech;
+            assert_eq!(row.tech_type, expected.tech_type, "{tech:?} type");
+            assert_eq!(
+                row.applies_to,
+                in_kind_number_order(expected.applies_to).as_slice(),
+                "{tech:?} applies to"
+            );
+            assert_eq!(
+                row.stat_changes,
+                expected.stat_changes.as_slice(),
+                "{tech:?} stat changes"
+            );
+        }
+    }
+
+    #[test]
+    fn applies_to_agrees_with_the_row() {
+        for expected in section_12_3() {
+            for kind in UnitKind::ALL {
+                assert_eq!(
+                    expected.tech.applies_to(kind),
+                    expected.applies_to.contains(&kind),
+                    "{:?} for {kind:?}",
+                    expected.tech
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn only_stat_techs_have_stat_changes() {
+        for tech in Tech::ALL {
+            let row = tech_row(tech);
+            assert_eq!(
+                row.stat_changes.is_empty(),
+                row.tech_type == TechType::Behaviour,
+                "{tech:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn armour_applies_to_twelve_kinds_and_evasion_changes_no_stat() {
+        assert_eq!(tech_row(Tech::ArmourBoost).applies_to.len(), 12);
+        assert!(!Tech::ArmourBoost.applies_to(Chaff));
+        assert!(tech_row(Tech::Evasion).stat_changes.is_empty());
+    }
+
+    #[test]
+    fn techs_for_matches_the_second_table_of_section_12_3() {
+        let expected: [(UnitKind, Vec<Tech>); 13] = [
+            (
+                Striker,
+                vec![
+                    Tech::RangeBoost,
+                    Tech::ArmourBoost,
+                    Tech::HardenedFrame,
+                    Tech::HighCaliber,
+                    Tech::RapidFire,
+                    Tech::ArmourPierce,
+                ],
+            ),
+            (
+                Sentinel,
+                vec![
+                    Tech::ArmourBoost,
+                    Tech::SplashBoost,
+                    Tech::Overdrive,
+                    Tech::Barrier,
+                    Tech::TauntAura,
+                ],
+            ),
+            (
+                Ranger,
+                vec![
+                    Tech::RangeBoost,
+                    Tech::ArmourBoost,
+                    Tech::HardenedFrame,
+                    Tech::HighCaliber,
+                    Tech::Pierce,
+                    Tech::Entrench,
+                ],
+            ),
+            (
+                Scout,
+                vec![
+                    Tech::RangeBoost,
+                    Tech::ArmourBoost,
+                    Tech::HardenedFrame,
+                    Tech::Evasion,
+                ],
+            ),
+            (
+                Bruiser,
+                vec![
+                    Tech::ArmourBoost,
+                    Tech::SplashBoost,
+                    Tech::Overdrive,
+                    Tech::HighCaliber,
+                    Tech::Cleave,
+                    Tech::Charge,
+                ],
+            ),
+            (
+                Artillery,
+                vec![
+                    Tech::ArmourBoost,
+                    Tech::SplashBoost,
+                    Tech::HardenedFrame,
+                    Tech::Overdrive,
+                    Tech::BlastRadius,
+                    Tech::SlowShells,
+                ],
+            ),
+            (
+                Chaff,
+                vec![
+                    Tech::HardenedFrame,
+                    Tech::Overdrive,
+                    Tech::Frenzy,
+                    Tech::Overwhelm,
+                    Tech::Expendable,
+                    Tech::Scavenge,
+                ],
+            ),
+            (
+                Sniper,
+                vec![
+                    Tech::ArmourBoost,
+                    Tech::HardenedFrame,
+                    Tech::Stabilizer,
+                    Tech::ArmourPierce,
+                ],
+            ),
+            (
+                Skirmisher,
+                vec![Tech::RangeBoost, Tech::ArmourBoost, Tech::Entrench],
+            ),
+            (
+                Dragoon,
+                vec![
+                    Tech::RangeBoost,
+                    Tech::ArmourBoost,
+                    Tech::Overdrive,
+                    Tech::HighCaliber,
+                    Tech::Fortify,
+                ],
+            ),
+            (
+                Berserker,
+                vec![
+                    Tech::ArmourBoost,
+                    Tech::SplashBoost,
+                    Tech::HighCaliber,
+                    Tech::Lifesteal,
+                    Tech::Unstoppable,
+                    Tech::DeathThroes,
+                ],
+            ),
+            (
+                Shield,
+                vec![
+                    Tech::ArmourBoost,
+                    Tech::Overdrive,
+                    Tech::ExpandBarrier,
+                    Tech::FortressMode,
+                    Tech::ReflectiveBarrier,
+                ],
+            ),
+            (
+                Interceptor,
+                vec![
+                    Tech::RangeBoost,
+                    Tech::ArmourBoost,
+                    Tech::HardenedFrame,
+                    Tech::HighCaliber,
+                    Tech::DualWeapon,
+                    Tech::FlakBurst,
+                ],
+            ),
+        ];
+        let counts = [6, 5, 6, 4, 6, 6, 6, 4, 3, 5, 6, 5, 6];
+        for ((kind, techs), count) in expected.into_iter().zip(counts) {
+            assert_eq!(techs.len(), count, "{kind:?} literal count");
+            assert_eq!(techs_for(kind), techs.as_slice(), "{kind:?}");
+        }
+    }
+
+    #[test]
+    fn techs_for_is_every_applicable_tech_in_number_order() {
+        for kind in UnitKind::ALL {
+            let applicable: Vec<Tech> = Tech::ALL
+                .into_iter()
+                .filter(|tech| tech.applies_to(kind))
+                .collect();
+            assert_eq!(techs_for(kind), applicable.as_slice(), "{kind:?}");
+        }
+    }
+
+    #[test]
+    fn from_number_knows_one_to_thirty_one_only() {
+        assert_eq!(Tech::from_number(0), None);
+        assert_eq!(Tech::from_number(1), Some(Tech::RangeBoost));
+        assert_eq!(Tech::from_number(14), Some(Tech::FortressMode));
+        assert_eq!(Tech::from_number(31), Some(Tech::FlakBurst));
+        assert_eq!(Tech::from_number(32), None);
+        assert_eq!(Tech::from_number(255), None);
+    }
 }
