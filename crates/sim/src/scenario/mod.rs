@@ -3,11 +3,20 @@
 //! Owned by package 19, which fills in every body in this folder. Scenarios
 //! are built directly as battle states, so the benchmark, the harness and
 //! the game's bench scene all use the same ones.
+//!
+//! Two of them are those of section 9.3, `duel-2000` and `ffa-5000`
+//! ([`benchmark`]). The rest are the golden set of section 13.8, whose
+//! contents section 13.8 leaves to the build ([`golden`]):
+//!
+//! - `kinds-A-vs-B`: each kind against each of the three kinds that follow it
+//!   in the table of section 12.1 (wrapping round), 600 gold of packs each;
+//! - `techs-KIND`: every tech of one kind in use against a mixed army;
+//! - `walls-N`: one pack of every kind on each side of wall layout N;
+//! - `ffa-8`: eight teams on `test-8`, run to the end (TC4).
 
-#![expect(
-    unused_variables,
-    reason = "the bodies are placeholders until package 19 fills them"
-)]
+mod armies;
+mod benchmark;
+mod golden;
 
 use crate::state::BattleState;
 
@@ -27,10 +36,16 @@ pub struct Scenario {
 /// The names of every scenario, in the order `mech-harness scenario --list`
 /// prints them.
 pub fn names() -> Vec<&'static str> {
-    todo!()
+    let mut names = vec![benchmark::DUEL_2000, benchmark::FFA_5000];
+    names.extend(golden::names());
+    names
 }
 
 /// Builds the scenario called `name`, or `None` for an unknown name.
 pub fn build(name: &str) -> Option<Scenario> {
-    todo!()
+    match name {
+        benchmark::DUEL_2000 => Some(benchmark::duel_2000()),
+        benchmark::FFA_5000 => Some(benchmark::ffa_5000()),
+        _ => golden::build(name),
+    }
 }

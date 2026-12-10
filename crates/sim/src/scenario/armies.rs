@@ -1,0 +1,109 @@
+//! Building the armies of a scenario: the match state its battle is created
+//! from, and units placed one by one.
+
+use crate::data::{Tech, UnitKind, pack, techs_for};
+use crate::field::build_fields;
+use crate::num::{Fx, PackId, Slot, UnitId, Vec2};
+use crate::rules::{MatchState, OwnedTech, PlacedPack};
+use crate::state::{BattleState, Unit};
+
+/// The point (`x`, `y`) in whole arena units.
+pub(super) fn point(x: i32, y: i32) -> Vec2 {
+    Vec2 {
+        x: Fx::from_int(x),
+        y: Fx::from_int(y),
+    }
+}
+
+/// Gives the player in `slot` every tech of `kind`, in the order of section
+/// 12.3.
+pub(super) fn own_every_tech_of(state: &mut MatchState, slot: Slot, kind: UnitKind) {
+    own_techs(state, slot, kind, techs_for(kind));
+}
+
+/// Gives the player in `slot` the techs `techs` for `kind`, in that order.
+pub(super) fn own_techs(state: &mut MatchState, slot: Slot, kind: UnitKind, techs: &[Tech]) {
+    if let Some(player) = state.player_mut(slot) {
+        player
+            .techs
+            .extend(techs.iter().map(|&tech| OwnedTech { kind, tech }));
+    }
+}
+
+/// Places a pack of `kind` for the player in `slot`, centred on `centre`,
+/// with the next free unit counter as its first unit's, as R8.22 numbers a
+/// bought pack. No placement rule is checked (section 9.3).
+pub(super) fn place_pack(
+    state: &mut MatchState,
+    slot: Slot,
+    kind: UnitKind,
+    centre: Vec2,
+    rotated: bool,
+) {
+    if let Some(player) = state.player_mut(slot) {
+        let first_unit_id = UnitId::from_parts(slot, player.next_unit_counter);
+        player.packs.push(PlacedPack {
+            kind,
+            centre,
+            rotated,
+            first_unit_id,
+            round: 1,
+        });
+        player.next_unit_counter += pack(kind).size;
+    }
+}
+
+/// Adds a unit of `kind` with ID `id` at `pos` to `battle`, created as R8.14
+/// creates a pack's unit: its owner from the ID, its own pack, full HP and
+/// its barrier HP. The caller sorts the units and builds the fields once
+/// every unit is in ([`finish`]).
+pub(super) fn add_unit(battle: &mut BattleState, id: UnitId, kind: UnitKind, pos: Vec2) {
+    let Some(owner) = battle.player(id.owner()) else {
+        return;
+    };
+    let stats = owner.stats[kind as usize];
+    let unit = Unit {
+        id,
+        owner: owner.slot,
+        team: owner.team,
+        kind,
+        pack_id: PackId(id.0),
+        alive: true,
+        pos,
+        start_pos: pos,
+        hp: stats.max_hp,
+        barrier_hp: stats.barrier_hp,
+        target: UnitId::NONE,
+        cooldown: Fx::ZERO,
+        slow_ticks: 0,
+        still_ticks: 0,
+        anchor: pos,
+        expendable_stacks: 0,
+        expendable_ticks: 0,
+        charge_used: false,
+        damage_dealt: 0,
+        damage_soaked: 0,
+        kills: 0,
+    };
+    battle.units.push(unit);
+}
+
+/// Puts the units of `battle` in ID order and builds every team's field
+/// from their positions (R8.14).
+pub(super) fn finish(battle: &mut BattleState) {
+    battle.units.sort_by_key(|unit| unit.id);
+    build_fields(battle);
+}
+
+/// Unit number `p` (from 0) of an army given as kinds with their counts, in
+/// order; `None` past its end.
+pub(super) fn kind_of_unit(army: &[(UnitKind, u32)], p: u32) -> Option<UnitKind> {
+    let mut first = 0;
+    for &(kind, count) in army {
+        if p < first + count {
+            return Some(kind);
+        }
+        first += count;
+    }
+    None
+}
