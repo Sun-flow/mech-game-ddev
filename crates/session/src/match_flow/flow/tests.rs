@@ -2581,6 +2581,18 @@ fn ui10_the_damage_rows_come_from_the_clients_own_final_state() {
         expected.iter().any(|row| row.total() > 0),
         "somebody was hit"
     );
+    // A unit that fell still counts towards its pack.
+    client.in_match(|view| match &view.phase {
+        PhaseView::Result(result) => assert!(
+            result
+                .battle
+                .units
+                .iter()
+                .any(|unit| !unit.alive && unit.damage_dealt > 0),
+            "a unit that dealt damage fell"
+        ),
+        other => panic!("not on the Result screen: {other:?}"),
+    });
     assert_eq!(damage_shown(&client).0, Some(expected.clone()));
 
     // A verified round keeps them.
@@ -2749,4 +2761,41 @@ fn ui11_a_match_without_a_battle_has_no_statistics() {
     let mut client = Client::in_build_1();
     host_surrenders(&mut client);
     assert!(statistics_shown(&client).is_empty());
+}
+
+/// Section 7.5: only a verified round counts. A match that ends while the
+/// round's status is still awaited leaves that round a gap (section 10.8).
+#[test]
+fn ui11_a_round_still_being_checked_when_the_match_ends_is_a_gap() {
+    let mut client = after_a_fought_round();
+    assert_eq!(client.result().0, Confirmation::Checking);
+    host_surrenders(&mut client);
+    let statistics = statistics_shown(&client);
+    assert_eq!(statistics.len(), 1);
+    assert_eq!(statistics[0].round, 1);
+    assert_eq!(statistics[0].damage, None);
+}
+
+/// R7.12: a round not verified on the replay too ends the match, and "its
+/// statistics are discarded": one entry for the round, a gap.
+#[test]
+fn ui11_a_round_not_verified_twice_is_a_gap() {
+    let mut client = after_a_fought_round();
+    settle_round(&mut client.session, AttemptStatus::NotVerified);
+    client.step(RESULT_MS);
+    client.hear_phase(1, 1, PhaseKind::Replay);
+    for _ in 0..2_000 {
+        client.step(250);
+        if client.phase() == PhaseName::Result {
+            break;
+        }
+    }
+    assert_eq!(client.phase(), PhaseName::Result);
+    settle_round(&mut client.session, AttemptStatus::NotVerified);
+    client.step(RESULT_MS);
+    assert_eq!(client.phase(), PhaseName::GameOver);
+    let statistics = statistics_shown(&client);
+    assert_eq!(statistics.len(), 1);
+    assert_eq!(statistics[0].round, 1);
+    assert_eq!(statistics[0].damage, None);
 }

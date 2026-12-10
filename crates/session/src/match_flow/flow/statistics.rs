@@ -101,9 +101,10 @@ fn tech_gold(player: &PlayerState) -> u32 {
 
 #[cfg(test)]
 mod tests {
-    use sim::{PackId, Slot, UnitId, UnitKind};
+    use sim::rules::{OwnedTech, PlayerState, tech_cost};
+    use sim::{PackId, Slot, TeamId, UnitId, UnitKind};
 
-    use super::rank;
+    use super::{rank, tech_gold};
     use crate::view::{DamageRow, PackDamage};
 
     /// A row of one pack that dealt `damage`.
@@ -147,5 +148,36 @@ mod tests {
                 (0, UnitKind::Striker, 0),
             ]
         );
+    }
+
+    /// R8.22, step 4: a tech costs "200 + 200 x (techs the player already
+    /// owns for that kind)": the first tech of each kind costs the same, and
+    /// only a second one for the same kind costs more.
+    #[test]
+    fn ui11_tech_gold_counts_each_tech_at_the_cost_it_had() {
+        let sniper = sim::data::techs_for(UnitKind::Sniper);
+        let striker = sim::data::techs_for(UnitKind::Striker);
+        let mut player = PlayerState {
+            slot: Slot(0),
+            team: TeamId(0),
+            lp: 0,
+            gold: 0,
+            out: false,
+            packs: Vec::new(),
+            techs: Vec::new(),
+            next_unit_counter: 1,
+        };
+        assert_eq!(tech_gold(&player), 0);
+        let mut own = |kind, tech| {
+            player.techs.push(OwnedTech { kind, tech });
+            tech_gold(&player)
+        };
+        assert_eq!(own(UnitKind::Sniper, sniper[0]), tech_cost(0));
+        assert_eq!(own(UnitKind::Striker, striker[0]), 2 * tech_cost(0));
+        assert_eq!(
+            own(UnitKind::Sniper, sniper[1]),
+            2 * tech_cost(0) + tech_cost(1)
+        );
+        assert!(tech_cost(1) > tech_cost(0));
     }
 }
