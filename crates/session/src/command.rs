@@ -1,0 +1,194 @@
+//! The commands a session accepts and the reasons it refuses them (SPECS.md
+//! sections 4.1 and 10).
+//!
+//! Plain data: this file has no behaviour but [`Command::owner`], which says
+//! which module of the crate handles a command.
+
+use protocol::message::{BattleSpeed, MatchSettings};
+use sim::{Slot, UnitKind};
+
+use crate::draft::{DraftEdit, EditRefusal};
+
+/// Something the local player does that changes the lobby or the match: the
+/// "What a player can do" column of section 4.1, as the controls of section
+/// 10 ask for it.
+///
+/// A command is about the local player only; none names a slot to act for
+/// (section 5.4, "The local player"). Moving the camera, inspecting a unit
+/// and changing a client setting are not commands: they never reach the
+/// session (CA4, ST5). Text in a command comes from a text field or the
+/// clipboard and is not trusted (R5.5).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum Command {
+    /// Main menu, Host match (section 7.3): starts a session and opens the
+    /// lobby with the local player in seat 0.
+    Host {
+        /// The display name, as the settings hold it at this moment (section
+        /// 10.9: a changed name takes effect at the next hosting or joining).
+        name: String,
+    },
+    /// Join panel, Connect (section 7.3): connects to an invite and, on
+    /// `Welcome`, opens the lobby.
+    Join {
+        /// The text of the panel's field. The session reads it as an invite
+        /// (R7.5); text that is not one is the first failure of section 7.3.
+        invite: String,
+        /// The display name, as for [`Command::Host`].
+        name: String,
+    },
+    /// Join panel, Cancel (section 10.2): cancels a connection attempt.
+    CancelJoin,
+    /// Main menu, Play against the AI (section 4.3): opens the lobby with
+    /// the AI in the second seat and no network session.
+    PlayAgainstAi {
+        /// The display name, shown in the local player's seat.
+        name: String,
+    },
+    /// Section 10.2: the next key press or click clears the main menu's
+    /// message line.
+    DismissNotice,
+
+    /// Lobby, Team entry (section 10.3): picks the entry 1 to 8 of section
+    /// 12.6. Refused when another seat holds it.
+    SetColour(u8),
+    /// Lobby, Ready (section 10.3).
+    SetReady(bool),
+    /// Lobby, Match settings (section 10.3): the host's edit. Changing a
+    /// setting clears every ready (section 7.3).
+    SetMatchSettings(MatchSettings),
+    /// Lobby, Start match (section 10.3): the host's, possible when every
+    /// seat is filled and ready.
+    StartMatch,
+
+    /// Draft/ban (section 10.4): toggles a kind between normal and banned.
+    /// A third pick is refused.
+    ToggleBan(UnitKind),
+    /// Draft/ban, Confirm bans (section 10.4).
+    ConfirmBans,
+
+    /// Build (section 10.5): one edit of the local player's draft plan
+    /// (R8.25).
+    Draft(DraftEdit),
+    /// Build, Lock in (R8.28). After this the plan cannot change (R7.8).
+    LockIn,
+
+    /// Battle, the speed control (R7.18): the local player's chosen speed.
+    SetSpeed(BattleSpeed),
+
+    /// Round result, Continue (R7.22).
+    Continue,
+
+    /// Game over, Rematch (R7.16): asks for a rematch, or takes it back.
+    SetRematch(bool),
+
+    /// Section 4.1: in a match against the AI, opening the escape menu
+    /// pauses the timers and the battle, and closing it resumes them. In an
+    /// online match time keeps running, and this is refused.
+    SetPaused(bool),
+    /// Escape menu, Surrender (R7.21), after its confirmation.
+    Surrender,
+    /// Leaves the session for the main menu, doing what the state asks:
+    /// "Leave" in the lobby (section 7.3; the host closes it for everyone);
+    /// "Leave match" in a match, which is a surrender followed by leaving,
+    /// or leaving only where R7.21 says so; "Main menu" on Game over.
+    Leave,
+
+    /// Chat (R7.15): sends a message. The session trims it, removes control
+    /// characters, cuts it to the limit, turns the four shortcuts into their
+    /// texts, and sends nothing when it is empty.
+    SendChat(String),
+    /// Chat (R7.15): mutes or unmutes another player, on this client only.
+    SetMuted {
+        /// The other player.
+        slot: Slot,
+        /// Muted or not.
+        muted: bool,
+    },
+}
+
+/// The module of this crate that handles a command (section 15.6, "One
+/// package, one place").
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum CommandOwner {
+    /// [`crate::match_flow`], package 21: everything a match against the AI
+    /// also has. In an online session [`crate::online`] is shown the command
+    /// first, because a joiner's lobby and surrender go through the host
+    /// (sections 7.3 and R7.21).
+    Match,
+    /// [`crate::draft`], package 22: the edits of the draft plan.
+    Draft,
+    /// [`crate::online`], package 23: what exists only with a network
+    /// session: hosting, joining, the notice a failed session leaves on the
+    /// main menu, and chat (section 4.3: "There is no waiting, no allowance
+    /// and no chat").
+    Online,
+}
+
+impl Command {
+    /// Which module handles this command. [`crate::Session::command`] routes
+    /// by it.
+    pub fn owner(&self) -> CommandOwner {
+        match self {
+            Command::Draft(_) => CommandOwner::Draft,
+            Command::Host { .. }
+            | Command::Join { .. }
+            | Command::CancelJoin
+            | Command::DismissNotice
+            | Command::SendChat(_)
+            | Command::SetMuted { .. } => CommandOwner::Online,
+            Command::PlayAgainstAi { .. }
+            | Command::SetColour(_)
+            | Command::SetReady(_)
+            | Command::SetMatchSettings(_)
+            | Command::StartMatch
+            | Command::ToggleBan(_)
+            | Command::ConfirmBans
+            | Command::LockIn
+            | Command::SetSpeed(_)
+            | Command::Continue
+            | Command::SetRematch(_)
+            | Command::SetPaused(_)
+            | Command::Surrender
+            | Command::Leave => CommandOwner::Match,
+        }
+    }
+}
+
+/// Why a command was not carried out. The interface says why (section 10);
+/// the texts are in its text table.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum Refusal {
+    /// The command does not apply in the session's state, or is not this
+    /// player's to give: an edit after locking in, Start by a joiner, a
+    /// pause in an online match.
+    NotNow,
+    /// The draft plan refused the edit (R8.25).
+    Draft(EditRefusal),
+    /// Section 10.4: a third ban; "You can ban 2".
+    BanLimit,
+    /// Section 10.3: another seat holds that team entry.
+    ColourTaken,
+    /// Section 10.3: the match cannot start yet.
+    Start(StartBlocked),
+    /// R7.21: the player cannot surrender now.
+    Surrender(SurrenderBlocked),
+}
+
+/// Why the host cannot start the match (section 10.3).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum StartBlocked {
+    /// "Waiting for all seats to be filled".
+    SeatsNotFilled,
+    /// "Waiting for all players to be ready".
+    NotAllReady,
+}
+
+/// Why the escape menu's Surrender is disabled (R7.21, section 10.10).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum SurrenderBlocked {
+    /// On the Result screen: "The round is being confirmed".
+    RoundBeingConfirmed,
+    /// The other player of a duel is gone, so the match is settled: "The
+    /// other player has left".
+    OtherPlayerLeft,
+}

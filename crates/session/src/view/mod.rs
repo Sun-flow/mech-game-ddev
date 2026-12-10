@@ -1,0 +1,79 @@
+//! The view of the match that the session shows the interface (SPECS.md
+//! sections 5.1, 5.4 and 10).
+//!
+//! Plain data, made again each frame by [`crate::Session::view`]; it borrows
+//! from the session and holds nothing a screen could change. Every field is
+//! public, so a screen is built and tested against values of these types
+//! without a working match (section 15.6, "Tests first"), and `game` builds
+//! the same types for a replay (section 13.3).
+//!
+//! What a screen shows is here or follows from here: numbers of the game
+//! come from the `sim` tables, the state of the match from
+//! [`MatchView::state`], and everything that depends on who the local player
+//! is from the `local_slot` of the lobby and match views (section 5.4, "The
+//! local player").
+//!
+//! | File | Holds | Filled by |
+//! | --- | --- | --- |
+//! | `lobby.rs` | The lobby (section 10.3) | `match_flow`, package 21 |
+//! | `match_view.rs` | What every match screen shows; the phases as one enum | `match_flow`, package 21 |
+//! | `phases.rs` | Ban, build and battle (sections 10.4 to 10.6) | `match_flow`, package 21 |
+//! | `result.rs` | Round result and game over (sections 10.7 and 10.8) | `match_flow`, package 21 |
+//! | `online.rs` | What only an online session shows: hosting and joining, the invite, chat, the banner, the sync line, connections | `online`, package 23 |
+
+mod lobby;
+mod match_view;
+mod online;
+mod phases;
+mod result;
+
+pub use lobby::LobbyView;
+pub use match_view::{EscapeOptions, MatchView, PhaseView, PlayerView, TickDigest};
+pub use online::{
+    Banner, ChatLine, ChatView, ConnectionStatus, HostingState, JoinState, OnlineView, SyncLine,
+};
+pub use phases::{BanStage, BanView, BattleView, BuildStage, BuildView, RevealedBan, TickFraction};
+pub use result::{Confirmation, GameOverView, MatchEnd, ResultClock, ResultView, RoundSummary};
+
+/// The whole view: where the session is, and what an online session adds.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct View<'a> {
+    /// Where the session is, with what it shows there.
+    pub place: Place<'a>,
+    /// What only an online session shows. Against the AI it is the default:
+    /// nothing hosted or joined, no chat, no banner, no sync line (section
+    /// 4.3).
+    pub online: OnlineView<'a>,
+}
+
+/// Where the session is: the top of the state machine of section 4.1.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum Place<'a> {
+    /// No lobby and no match: the main menu (section 10.2). Hosting and
+    /// joining in progress are in [`OnlineView`].
+    Menu,
+    /// The Lobby state.
+    Lobby(LobbyView<'a>),
+    /// Every state from Ban to Game over.
+    Match(MatchView<'a>),
+}
+
+/// The way of playing. One lobby, one escape menu and one end screen serve
+/// all of them (section 10.1); where a screen differs, it asks this.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum PlayMode {
+    /// An online match (section 7).
+    Online,
+    /// Against the AI, with no network session: no waiting, no allowance, no
+    /// chat, and the escape menu pauses (section 4.3).
+    AgainstAi,
+    /// A match file replayed in the game (section 13.3). `session` never
+    /// makes this one: `game` builds the view of a replay.
+    Replay,
+    /// A battle of the debug sandbox, shown "on the Battle screen's view"
+    /// (section 13.7). `session` never makes this one: `game` builds the
+    /// view. As in a replay there is no sync line and no chat; the speed is
+    /// the sandbox's own choice, which goes up to 16x and is not a
+    /// `BattleSpeed`, so the Battle screen shows no speed control here.
+    Sandbox,
+}
