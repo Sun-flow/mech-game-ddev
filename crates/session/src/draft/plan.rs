@@ -12,6 +12,11 @@ use sim::{MatchState, RoundPlan, Slot};
 
 use super::edit::{DraftEdit, EditRefusal};
 
+#[cfg(test)]
+pub(super) mod test_support;
+#[cfg(test)]
+mod tests;
+
 /// One player's draft plan of one build phase: the round plan as it stands
 /// and the history Undo needs. It is made empty when the build phase starts
 /// and locked in as [`DraftPlan::plan`] (R8.28).

@@ -14,6 +14,9 @@ use sim::{MatchState, RoundPlan, Slot, UnitKind, Vec2};
 
 use super::edit::{DraftEdit, EditRefusal, Landing};
 
+#[cfg(test)]
+mod tests;
+
 /// Whether `edit` would be accepted now, and why not if not: what the screen
 /// shows on a disabled shop item or tech card and next to a refused move
 /// (section 10.5, "Cannot buy"). It answers as [`super::DraftPlan::apply`]
