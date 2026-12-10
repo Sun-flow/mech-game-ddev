@@ -21,7 +21,7 @@ fn cameras() -> Vec<(Camera, ViewRect)> {
     let mut cameras = Vec::new();
     for view in [WINDOW, DOCKED_VIEW, view(0.0, 0.0, 600.0, 1200.0)] {
         for rotation in ROTATIONS {
-            for view_height in [300.0, 1050.0, 1066.0] {
+            for view_height in [300.0, 600.0, 1066.0] {
                 let camera = at_rest(
                     &duel_scene(0),
                     view,
