@@ -21,7 +21,9 @@ use crate::constants::FLOW_CONSTANTS;
 use crate::draft::DraftPlan;
 use crate::match_flow::record::MatchRecord;
 use crate::output::PresentationEvent;
-use crate::view::{MatchEnd, PlayMode, RevealedBan, RoundCheck, RoundSummary, TickDigest};
+use crate::view::{
+    MatchEnd, PlayMode, RevealedBan, RoundCheck, RoundStatistics, RoundSummary, TickDigest,
+};
 
 /// A match on one client, from `Start` to the moment the player leaves it
 /// or everyone is back in the lobby.
@@ -53,6 +55,9 @@ pub(super) struct Match {
     /// on. A round that decides the match on life points sets it while its
     /// Result screen is still up; nothing changes it afterwards.
     pub(super) decided: Option<MatchEnd>,
+    /// The match statistics (UI11): one entry per round that reached a
+    /// battle, kept "for as long as the match lasts" (section 10.8).
+    pub(super) statistics: Vec<RoundStatistics>,
     /// Section 13.7: the last round whose status became final, for the
     /// debug overlay.
     pub(super) last_check: Option<RoundCheck>,
@@ -246,6 +251,7 @@ impl Match {
             record,
             summaries: Vec::new(),
             decided: None,
+            statistics: Vec::new(),
             last_check: None,
             last_digest: None,
         };
