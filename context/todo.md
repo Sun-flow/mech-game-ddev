@@ -38,7 +38,7 @@ The plan, top to bottom. The first unticked box is the next action. Tick a box i
 
 ## Phase 4b: visual proposals
 
-- [ ] Mockup image per core screen under `design/` (`deliverables/mockups.md`)
+- [ ] Mockup image per core screen under `design/` (`deliverables/mockups.md`); made while the first two build packages (the interfaces) are built, and reviewed by treemom before any screen package starts (her choice, 2026-12-10)
 
 ## Phase 5: build the first milestone
 
@@ -57,6 +57,7 @@ Beyond the first milestone. Nothing here is started until treemom opens the next
 
 - Matches of 3 to 8 players; team modes
 - Destructible cover
+- Artillery that fires over cover: range without line of sight (treemom, 2026-12-10)
 - Player commands during battle
 - More customization than team colour
 - Audio

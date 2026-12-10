@@ -86,7 +86,7 @@ Reference games and the old code are evidence for design notes, never rules.
 
 Filled in when the build starts (B10.7): the marked region each feature area owns, and what counts as shared code.
 
-The build plan is in `SPECS.md` section 15 (S12): work packages, what each needs, what runs in parallel, and an effort tier per package. The spec names the tiers; this is what each tier means in practice, and it is updated here when models change. The table is treemom's choice of 2026-12-09 ([decision note](decisions/2026-12-09-effort-tier-models.md)); the move-up rule below it is a proposal she has not yet confirmed:
+The build plan is in `SPECS.md` section 15 (S12): work packages, what each needs, what runs in parallel, and an effort tier per package. The spec names the tiers; this is what each tier means in practice, and it is updated here when models change. The table is treemom's choice of 2026-12-09 ([decision note](decisions/2026-12-09-effort-tier-models.md)); the rule below it for a failing package is her choice of 2026-12-10 ([decision note](decisions/2026-12-10-before-the-spec-merges.md)):
 
 | Tier | Agent | Review |
 | --- | --- | --- |
@@ -94,7 +94,7 @@ The build plan is in `SPECS.md` section 15 (S12): work packages, what each needs
 | Standard | Opus at high effort | the package's own tests |
 | Light | Sonnet | the package's own tests |
 
-Proposed move-up rule: a package whose agent fails the package's own tests twice is handed to the next tier up, not retried at the same level.
+A package whose agent has failed the package's own tests twice stops, and treemom decides what happens next. It is not retried again and not handed to a stronger agent without her word.
 
 To conserve tokens, an agent is given its package row, the spec sections that row lists and the interfaces it uses, not the whole spec; and no more agents are started than there are packages whose needs are met.
 
