@@ -5,19 +5,11 @@
 //! tests that compare the rows with section 12.6 and compute the contrasts
 //! of section 12.12.
 
-// The look table's building blocks, shared by path: see that file.
-#[expect(
-    clippy::duplicate_mod,
-    reason = "a module both tables' rows could name would be declared in lib.rs, which is the interface's"
-)]
-#[path = "../look/rows/mesh.rs"]
-mod mesh;
-
 use settings::TeamPatterns;
 
-use self::mesh::{circle, push_annulus, push_fan};
 use super::{Pattern, PatternProportions, TEAM_ENTRY_COUNT, TeamRow};
 use crate::look::{Rgb, Triangle};
+use crate::mesh::{at_least_px, circle, push_annulus, push_fan};
 
 /// Section 12.6, entries 1 to 8.
 static TEAM_TABLE: [TeamRow; TEAM_ENTRY_COUNT] = [
@@ -82,7 +74,18 @@ pub fn pattern_proportions() -> &'static PatternProportions {
 /// (1, 1): what is painted, in the ink colour, over a shape filled with the
 /// team's colour. With 1 as the radius, it has the measures of
 /// [`pattern_proportions`]: its lines are 1/5 wide, and 2/5 with the Team
-/// patterns setting on "bold" (section 12.6). The solid pattern has no ink.
+/// patterns setting on "bold" (section 12.6).
+///
+/// `radius_px` is how many pixels 1 of the mesh covers on the screen: on a
+/// unit, its radius in pixels at the current zoom; on a swatch, which is
+/// the mesh's square, half its side in pixels. Section 12.6: "a line that
+/// would be thinner than one pixel is drawn one pixel wide", so a line is
+/// 1 / `radius_px` wide where that is more than 1/5 (2/5 bold). A line is
+/// never wider than the space between its centre and the next one's: on a
+/// unit so small that one-pixel lines would overlap, neighbouring lines meet
+/// halfway (stripes then fill the square, and the two rings meet between
+/// their radii). `radius_px` that is not a positive, finite number sets no
+/// minimum. The solid pattern has no ink.
 ///
 /// The mesh is in the unit's own frame, the frame of
 /// [`crate::look::kind_mesh`]: the unit faces along +x, and y grows
@@ -92,41 +95,52 @@ pub fn pattern_proportions() -> &'static PatternProportions {
 /// axis.
 ///
 /// The renderer draws it inside a unit's shape, scaled with the unit and
-/// turned with it, and not on the rim. `ui` paints a team swatch from the
-/// same mesh, clipped to the swatch and turned as on a unit that faces up
-/// the screen, so a changed row changes both (UI9).
+/// turned with it, clipped to [`crate::look::inside_rim_mesh`] so it is not
+/// drawn on the rim. `ui` paints a team swatch from the same mesh, clipped
+/// to the swatch and turned as on a unit that faces up the screen, so a
+/// changed row changes both (UI9).
 ///
 /// As in [`crate::look::kind_mesh`], the triangles do not overlap and each
 /// is wound so that (b - a) x (c - a) > 0. "Lines" are the lines of stripes
 /// and cross-hatch and the circles of rings; the band's width and the dots'
-/// size are given as measures of their own, so bold leaves them, and the
-/// filled half and quarters, as they are. Stripes and cross-hatch have a
-/// line through the centre, and the dots' grid runs along and across the
-/// facing, as in the mockups.
-pub fn pattern_mesh(pattern: Pattern, weight: TeamPatterns) -> Vec<Triangle> {
+/// size are given as measures of their own, so bold and the one-pixel
+/// minimum leave them, and the filled half and quarters, as they are.
+/// Stripes and cross-hatch have a line through the centre, and the dots'
+/// grid runs along and across the facing, as in the mockups.
+pub fn pattern_mesh(pattern: Pattern, weight: TeamPatterns, radius_px: f32) -> Vec<Triangle> {
     let p = &PATTERN_PROPORTIONS;
     let line_width = match weight {
         TeamPatterns::Normal => p.line_width,
         TeamPatterns::Bold => p.line_width_bold,
     };
-    ink(pattern, line_width, p)
+    ink(
+        pattern,
+        at_least_px(line_width, p.line_min_px, radius_px),
+        p,
+    )
 }
 
-/// The ink of `pattern` with lines `line_width` wide, in r.
+/// The ink of `pattern` with lines `line_width` wide, in r, or as wide as
+/// the space between neighbouring lines' centres if that is less.
 fn ink(pattern: Pattern, line_width: f32, p: &PatternProportions) -> Vec<Triangle> {
-    let half_line = line_width / 2.0;
+    // The half-width of lines whose centres are `spacing` apart.
+    let half_line = |spacing: f32| (line_width / 2.0).min(spacing / 2.0);
     let mut mesh = Vec::new();
     match pattern {
         Pattern::Solid => {}
         Pattern::Stripes => {
-            for centre in line_centres(p.stripe_spacing, half_line) {
-                push_piece(&mut mesh, &[Strip::across(centre, half_line)]);
+            let half = half_line(p.stripe_spacing);
+            for centre in line_centres(p.stripe_spacing, half) {
+                push_piece(&mut mesh, &[Strip::across(centre, half)]);
             }
         }
         Pattern::OneBand => {
             push_piece(&mut mesh, &[Strip::across(0.0, p.band_width / 2.0)]);
         }
-        Pattern::CrossHatch => push_cross_hatch(&mut mesh, p.cross_hatch_spacing, half_line),
+        Pattern::CrossHatch => {
+            let half = half_line(p.cross_hatch_spacing);
+            push_cross_hatch(&mut mesh, p.cross_hatch_spacing, half);
+        }
         Pattern::Dots => push_dots(&mut mesh, p.dot_spacing, p.dot_radius),
         // The unit's left: y from -1 to 0.
         Pattern::Half => push_piece(&mut mesh, &[Strip::new([0.0, 1.0], -1.0, 0.0)]),
@@ -142,8 +156,10 @@ fn ink(pattern: Pattern, line_width: f32, p: &PatternProportions) -> Vec<Triangl
             }
         }
         Pattern::Rings => {
+            let [inner, outer] = p.ring_radii;
+            let half = half_line(outer - inner);
             for radius in p.ring_radii {
-                push_annulus(&mut mesh, radius - half_line, radius + half_line);
+                push_annulus(&mut mesh, radius - half, radius + half);
             }
         }
     }
