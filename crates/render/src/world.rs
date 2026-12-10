@@ -28,12 +28,13 @@ impl WorldPainter {
 
     /// Section 5.4, step 5: draws the world of `input` into `frame`, inside
     /// the arena view: ground, grid, centre and deploy-zone lines, walls,
-    /// units with their patterns blended between their last two tick
-    /// positions (section 6.8), health bars, barrier rings, projectiles,
-    /// splash and death marks, hit flashes, pack outlines and padlocks, the
-    /// selection, the placement ghost, and the debug views that are on. With
-    /// no world in `input` it draws nothing. It reads the simulation's
-    /// values and never changes them (CA4).
+    /// units with their patterns and rims blended between their last two
+    /// tick positions (section 6.8), each shape and its pattern turned to
+    /// the unit's facing, health bars, barrier rings, projectiles, splash
+    /// and death marks, hit flashes, the mark of a pack that can still be
+    /// moved, the selection, the placement ghost, and the debug views that
+    /// are on. With no world in `input` it draws nothing. It reads the
+    /// simulation's values and never changes them (CA4).
     pub fn draw(&mut self, renderer: &Renderer, frame: &mut Frame, input: &FrameInput<'_>) {
         todo!()
     }

@@ -38,8 +38,10 @@ pub fn world_colours() -> &'static WorldColours {
 /// The shape of `kind` as triangles inside the circle of radius 1 about the
 /// origin, facing along +x; a round edge is a polygon fine enough to look
 /// round. The renderer scales it by the kind's radius and turns it to the
-/// unit's facing; `ui` scales it to an icon. Both paint this and nothing
-/// else for a kind, so a changed row changes both (UI9).
+/// unit's facing, and the team's pattern with it
+/// ([`crate::team::pattern_mesh`] is in the same frame); `ui` scales it to
+/// an icon. Both paint this and nothing else for a kind, so a changed row
+/// changes both (UI9).
 pub fn kind_mesh(kind: UnitKind) -> Vec<Triangle> {
     todo!()
 }
