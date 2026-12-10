@@ -1274,13 +1274,13 @@ Eight entries, one per possible seat. A player picks one in the lobby; no two pl
 | 4 | Yellow | `#F0E442` | one band | 12.6 : 1 |
 | 5 | Blue | `#3D7FE0` | cross-hatch | 4.2 : 1 |
 | 6 | Vermilion | `#D55E00` | half | 4.3 : 1 |
-| 7 | Purple | `#CC79A7` | core | 5.5 : 1 |
+| 7 | Purple | `#CC79A7` | quarters | 5.5 : 1 |
 | 8 | Grey | `#BBBBBB` | rings | 8.7 : 1 |
 
 How they are used:
 
 - A unit is its kind's shape (section 12.9) filled with its team's colour, with the team's pattern drawn inside the shape in the ink colour `#14171C`. The pattern's lines are 1/5 of the unit's radius wide (2/5 with the Team patterns setting on "bold"), so the pattern scales with the unit and never extends beyond it; a line that would be thinner than one pixel is drawn one pixel wide.
-- The pattern is fixed to the unit and turns with it (A89). So that a pattern is known whichever way it is turned, the eight differ by what is drawn, with r the unit's radius: **solid**, nothing; **stripes**, parallel lines r / 2 apart; **dots**, discs of radius 4/25 r on a square grid r / 2 apart, one at the centre; **one band**, a single band r / 2 wide through the centre; **cross-hatch**, two sets of parallel lines at right angles, 3/4 r apart; **half**, the half of the shape on one side of a line through the centre, in ink; **core**, one disc of radius 2/5 r at the centre; **rings**, two circles about the centre with radii 7/20 r and 3/4 r. When the unit faces up the screen, stripes and the band run at 45 degrees and the ink half is the left one. In a swatch the same patterns are drawn in that position.
+- The pattern is fixed to the unit and turns with it (A89). So that a pattern is known whichever way it is turned, the eight differ by what is drawn, with r the unit's radius: **solid**, nothing; **stripes**, parallel lines r / 2 apart; **dots**, discs of radius 4/25 r on a square grid r / 2 apart, one at the centre; **one band**, a single band r / 2 wide through the centre; **cross-hatch**, two sets of parallel lines at right angles, 3/4 r apart; **half**, the half of the shape on one side of a line through the centre, in ink; **quarters**, the two opposite quarters of the shape that two lines at right angles through the centre cut off, in ink; **rings**, two circles about the centre with radii 7/20 r and 3/4 r. When the unit faces up the screen, stripes, the band and the lines of cross-hatch and quarters run at 45 degrees; the ink half is the left one and the ink quarters are the front and the back ones. In a swatch the same patterns are drawn in that position.
 - A rim in the team's colour, r / 10 wide and never less than one pixel, runs just inside the shape's edge, and the pattern is not drawn on it, so the outline of a thin shape stays whole (A88).
 - In the interface a team is always shown as a swatch (colour and pattern, with a one-pixel outline in the text colour) next to the player's name in normal text. Text is never placed on a team colour.
 - In messages, `colour` is the entry's number, 1 to 8.
