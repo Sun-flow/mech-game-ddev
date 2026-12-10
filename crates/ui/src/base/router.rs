@@ -31,7 +31,7 @@ impl Ui {
         todo!()
     }
 
-    /// Section 5.4, step 4: one frame of the interface, drawn into `ctx`
+    /// Section 5.4, step 5: one frame of the interface, drawn into `ctx`
     /// between the caller's begin and end of the library's frame. It shows
     /// the screen of the view's place (`Screen::for_place`), with Settings,
     /// the Escape menu, chat and the debug tools over it as they are open,

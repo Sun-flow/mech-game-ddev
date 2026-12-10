@@ -5,7 +5,7 @@
 //! settings, the camera and what only `game` knows; the interface draws its
 //! screens into the interface library's context and returns the commands for
 //! `session`, the requests for `game`, and what it wants of the camera and
-//! of the world's drawing (section 5.4, steps 4 and 5). It holds no game
+//! of the world's drawing (section 5.4, steps 1 and 5). It holds no game
 //! rule and no match data of its own: what it shows comes from the view,
 //! and what the player asks goes out as a command (CA4, ST5). It never reads
 //! a clock (R5.3), a file, the window or the network.

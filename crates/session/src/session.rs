@@ -6,6 +6,7 @@
 //! in never edit this file or each other's (section 15.6).
 
 use protocol::Message;
+use protocol::message::AiBuilder;
 
 use crate::command::{Command, CommandOwner, Refusal};
 use crate::match_flow::Flow;
@@ -94,6 +95,17 @@ impl Session {
                 None => match_flow::command(self, command),
             },
         }
+    }
+
+    /// Section 13.5, `mech-harness play`: starts an offline match between
+    /// two AI players on the `duel` layout, walls random, without draft/ban,
+    /// with `builders[0]` in slot 0 and `builders[1]` in slot 1: "the one
+    /// case where two seats have different builders". No person plays, so
+    /// no command follows; the caller drives [`Session::update`] until the
+    /// match is decided or it has seen enough rounds. The view's local slot
+    /// is 0, as in a replay. Refused unless the session is at the main menu.
+    pub fn start_ai_only_match(&mut self, builders: [AiBuilder; 2]) -> Result<(), Refusal> {
+        match_flow::start_ai_only_match(self, builders)
     }
 
     /// Section 5.4, step 1: an edit of the local player's draft plan. It is

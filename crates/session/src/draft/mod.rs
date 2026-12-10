@@ -25,4 +25,4 @@ mod preview;
 
 pub use edit::{DraftEdit, EditRefusal, Landing};
 pub use plan::DraftPlan;
-pub use preview::{check_edit, gold_left, landing};
+pub use preview::{can_buy, check_edit, gold_left, landing};

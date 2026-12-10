@@ -20,7 +20,7 @@ mod pacing;
 mod record;
 
 pub use fault::corrupt_if_due;
-pub(crate) use flow::{Flow, advance, command, planning, view};
+pub(crate) use flow::{Flow, advance, command, planning, start_ai_only_match, view};
 pub use pacing::BattlePacer;
 
 // What package 23 calls. Nothing outside this folder names these until then,
@@ -29,7 +29,9 @@ pub use pacing::BattlePacer;
     unused_imports,
     reason = "called by the online module from package 23 on"
 )]
-pub(crate) use flow::{Planning, player_gone, receive, settle_round};
+pub(crate) use flow::{
+    Planning, open_online_lobby, player_gone, receive, seat_joiner, settle_round,
+};
 #[allow(
     unused_imports,
     reason = "called by the online module from package 23 on"

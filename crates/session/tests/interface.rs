@@ -302,6 +302,9 @@ fn section_15_6_each_command_is_routed_to_the_module_that_owns_it() {
             Command::Host { .. }
             | Command::Join { .. }
             | Command::CancelJoin
+            // Section 10.2: the notice it clears is left by a session that
+            // failed or closed, so it is the network side's.
+            | Command::DismissNotice
             | Command::SendChat(_)
             | Command::SetMuted { .. } => CommandOwner::Online,
             _ => CommandOwner::Match,
@@ -697,12 +700,17 @@ fn section_5_4_the_view_names_the_local_slot() {
 }
 
 /// Section 10.1: one lobby, one escape menu and one end screen serve every
-/// way of playing; sections 4.3 and 13.3 name the ways.
+/// way of playing; sections 4.3, 13.3 and 13.7 name the ways.
 #[test]
 fn the_ways_of_playing() {
-    for mode in [PlayMode::Online, PlayMode::AgainstAi, PlayMode::Replay] {
+    for mode in [
+        PlayMode::Online,
+        PlayMode::AgainstAi,
+        PlayMode::Replay,
+        PlayMode::Sandbox,
+    ] {
         match mode {
-            PlayMode::Online | PlayMode::AgainstAi | PlayMode::Replay => {}
+            PlayMode::Online | PlayMode::AgainstAi | PlayMode::Replay | PlayMode::Sandbox => {}
         }
     }
 }
@@ -874,6 +882,17 @@ fn the_online_part_of_the_view_when_there_is_a_network() {
     }
 }
 
+/// Section 13.5: `mech-harness play --builder A --builder B` plays "an
+/// offline match between two AI players", A for slot 0 and B for slot 1,
+/// "the one case where two seats have different builders".
+#[test]
+fn section_13_5_a_match_between_two_ai_seats_can_be_started() {
+    let _start: fn(&mut Session, [AiBuilder; 2]) -> Result<(), Refusal> =
+        Session::start_ai_only_match;
+    let builders = [AiBuilder::Random, AiBuilder::CounterPicking];
+    assert_ne!(builders[0], builders[1]);
+}
+
 // ---------------------------------------------------------------------------
 // The draft plan (package 22) and the report re-run (package 24).
 // ---------------------------------------------------------------------------
@@ -892,6 +911,10 @@ fn the_draft_plan_works_on_sim_values() {
     let _landing: fn(&MatchState, Slot, &RoundPlan, UnitKind, Vec2, bool) -> Landing =
         session::draft::landing;
     let _gold: fn(&MatchState, Slot, &RoundPlan) -> u32 = session::draft::gold_left;
+    // Section 10.5, "Cannot buy": the reason on a shop item, asked without a
+    // place for the pack.
+    let _can_buy: fn(&MatchState, Slot, &RoundPlan, UnitKind) -> Result<(), EditRefusal> =
+        session::draft::can_buy;
 
     // Section 10.5, "Place": where the pack would land, and why not if not.
     let landing = Landing {

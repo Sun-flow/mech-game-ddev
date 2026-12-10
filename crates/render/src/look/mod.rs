@@ -131,6 +131,9 @@ pub struct Proportions {
     pub splash_ring_ms: u32,
     /// How long a death mark is drawn, in milliseconds: 600.
     pub death_mark_ms: u32,
+    /// How long a unit's fill stays lightened after a hit, in milliseconds:
+    /// 100 (section 10.6).
+    pub hit_flash_ms: u32,
     /// How far a damage number rises during its life, in points: 12.
     pub damage_number_rise_points: f32,
     /// How long a damage number lives, in milliseconds: 600.

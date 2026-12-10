@@ -12,8 +12,8 @@ use crate::command::{Command, Refusal};
 use crate::session::Session;
 
 /// Carries out one command whose owner is the network side
-/// ([`crate::CommandOwner::Online`]): Host, Join, Cancel, sending a chat
-/// message, and muting. Called by [`Session::command`].
+/// ([`crate::CommandOwner::Online`]): Host, Join, Cancel, dismissing the
+/// main menu's notice, sending a chat message, and muting. Called by [`Session::command`].
 pub(crate) fn command(session: &mut Session, command: Command) -> Result<(), Refusal> {
     todo!()
 }

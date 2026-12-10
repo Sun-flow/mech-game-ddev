@@ -28,7 +28,8 @@ pub enum DraftEdit {
     },
     /// Moves packs by the same offset. All of them move, or none (section
     /// 10.5). One move is one step of the undo history, however many packs
-    /// it moves.
+    /// it moves. A drag with the mouse sends one move, when the button is
+    /// released; until then the Build screen shows it as a preview.
     Move {
         /// The packs.
         packs: Vec<PackId>,

@@ -32,6 +32,9 @@ pub enum SandboxRequest {
     Step,
     /// Reset: drop the battle.
     Reset,
+    /// Back: drop the battle and return to the main menu. From then on
+    /// `game` hands the interface the session's own view again.
+    Back,
     /// The speed choice.
     SetSpeed(SandboxSpeed),
 }
@@ -81,7 +84,8 @@ pub struct DebugViewChoices {
     pub distance_field: Option<TeamId>,
     /// The uniform grid.
     pub uniform_grid: bool,
-    /// Unit IDs.
+    /// Unit IDs. Only the check box is the interface's: `render` draws the
+    /// IDs with the other debug views (section 5.1).
     pub unit_ids: bool,
     /// A line from each unit to its target.
     pub targets: bool,

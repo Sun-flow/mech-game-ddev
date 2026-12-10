@@ -1,5 +1,5 @@
 //! What the interface is given each frame and what it returns (SPECS.md
-//! section 5.4, steps 4 and 5).
+//! section 5.4, steps 1, 2 and 5).
 //!
 //! Written by package 2: plain data, with no behaviour. `game` builds a
 //! [`UiInput`] from the session's view, the settings, the camera and what
@@ -23,7 +23,8 @@ use crate::debug::{DebugRequest, DebugViewChoices};
 pub struct UiInput<'a> {
     /// The session's view of this frame: where the session is, the match as
     /// it stands, and which player is the local one. In a replay and in the
-    /// sandbox `game` builds the view itself (sections 13.3 and 13.7).
+    /// sandbox `game` builds the view itself (sections 13.3 and 13.7), with
+    /// `PlayMode::Replay` or `PlayMode::Sandbox`.
     pub view: &'a View<'a>,
     /// The client settings in effect (ST1). The Settings screen stages its
     /// changes from these and sends them back whole with
@@ -33,12 +34,12 @@ pub struct UiInput<'a> {
     /// position (section 10.5) and for the screens that show what it does.
     pub camera: &'a Camera,
     /// The rebindable actions (section 12.10) that began this frame, already
-    /// resolved from keys by `game` in the frame's input context (W4). The
+    /// resolved from keys by `game` in the order of section 5.4, step 1. The
     /// fixed keys (Enter, Escape, Tab, arrows) come through the interface
     /// library.
     pub actions: &'a [Action],
     /// The presentation events `session` returned this frame (section 5.4,
-    /// step 3): damage numbers and the like are started from them.
+    /// step 2): damage numbers and the like are started from them.
     pub events: &'a [PresentationEvent],
     /// Real time in milliseconds on `game`'s clock, the same value it gave
     /// `session`: the interface never reads a clock (R5.3).
@@ -126,20 +127,28 @@ pub struct DebugTimings {
 #[derive(Clone, PartialEq, Debug, Default)]
 pub struct UiOutput {
     /// The commands for `session`, in the order they were given (section
-    /// 5.4, step 4).
+    /// 5.4, step 1). A command the session refuses is not reported back:
+    /// every refusal can be told beforehand from the view and from
+    /// `session::draft::check_edit`, which is how a screen disables a
+    /// control and says why.
     pub commands: Vec<Command>,
     /// What the screens ask of `game`, in the order they were asked.
     pub requests: Vec<AppRequest>,
-    /// The camera actions the interface asks for itself, such as recentring
-    /// when a phase starts; `game` adds the keys and the mouse (section
-    /// 10.12).
+    /// The camera actions the interface asks for itself: on the Build
+    /// screen the arrow keys pan the camera while nothing is being placed
+    /// or selected (section 10.5). `game` adds the keys and the mouse
+    /// (section 10.12).
     pub camera: CameraInput,
     /// The arena view: the space the docked panels leave, in logical pixels
     /// (section 10.13).
     pub arena_view: ViewRect,
-    /// Whether a menu, a dialog or a text field has the input, so that the
-    /// camera and the game's actions get none (W6).
+    /// Whether a menu or a dialog is open: it swallows every action but
+    /// `display.toggle_fullscreen` (section 5.4, step 1; W6).
     pub menu_open: bool,
+    /// Whether a text field has focus: then no action at all is produced,
+    /// `display.toggle_fullscreen` included, and every key belongs to the
+    /// field (section 5.4, step 1; section 10.9).
+    pub text_field_focused: bool,
     /// What the Build screen wants drawn in the world.
     pub world: WorldOverlay,
     /// The debug views that are switched on (section 13.7).
@@ -151,10 +160,13 @@ pub struct UiOutput {
 /// `render`.
 #[derive(Clone, PartialEq, Debug, Default)]
 pub struct WorldOverlay {
-    /// The selected packs of the draft plan.
+    /// The selected packs: any pack on the field can be selected (section
+    /// 10.5, "Select").
     pub selection: Vec<PackId>,
     /// The pack being placed, if one is.
     pub ghost: Option<GhostPack>,
+    /// The packs being dragged with the mouse, if a drag is under way.
+    pub drag: Option<DragPreview>,
     /// Whether the placement grid is shown.
     pub grid: bool,
 }
@@ -169,8 +181,26 @@ pub struct GhostPack {
     pub centre: Vec2,
     /// Whether it is turned a quarter.
     pub rotated: bool,
-    /// Whether it may be placed there (R8.23): an invalid ghost is drawn as
+    /// Whether it may be placed there (R8.24): an invalid ghost is drawn as
     /// one.
+    pub valid: bool,
+}
+
+/// Placed packs of this round that are being dragged with the mouse and
+/// have not moved yet (section 10.5, "Move"). The Build screen holds the
+/// drag and sends one `DraftEdit::Move` when the button is released, so a
+/// drag is one step of the undo history (R8.25); until then the world's
+/// drawing shows the packs at their place plus the offset.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct DragPreview {
+    /// The packs that move together.
+    pub packs: Vec<PackId>,
+    /// The offset so far, in whole world units; a multiple of 10 while the
+    /// grid is shown.
+    pub delta: Vec2,
+    /// Whether the move would be accepted if the button were released now
+    /// (R8.24). A refused move is not applied, and its reason is shown as
+    /// for placing.
     pub valid: bool,
 }
 

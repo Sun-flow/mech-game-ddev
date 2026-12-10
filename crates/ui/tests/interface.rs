@@ -16,8 +16,8 @@ use ui::debug::{
     DebugRequest, DebugViewChoices, SandboxRequest, SandboxSetup, SandboxSide, SandboxSpeed,
 };
 use ui::frame::{
-    AppRequest, AppStatus, DebugTimings, GhostPack, Monitor, UiInput, UiOutput, VideoMode,
-    WorldOverlay,
+    AppRequest, AppStatus, DebugTimings, DragPreview, GhostPack, Monitor, UiInput, UiOutput,
+    VideoMode, WorldOverlay,
 };
 use ui::{Screen, Ui};
 
@@ -331,6 +331,7 @@ fn section_5_4_what_a_frame_returns() {
         camera,
         arena_view,
         menu_open,
+        text_field_focused,
         world,
         debug_views,
     } = UiOutput::default();
@@ -340,7 +341,10 @@ fn section_5_4_what_a_frame_returns() {
     assert!(requests.is_empty());
     assert_eq!(camera, CameraInput::default());
     assert_eq!(arena_view, ViewRect::default());
+    // Section 5.4, step 1: an open menu leaves `display.toggle_fullscreen`
+    // working; a focused text field leaves no action at all.
     assert!(!menu_open);
+    assert!(!text_field_focused);
     assert_eq!(world, WorldOverlay::default());
     assert_eq!(debug_views, DebugViewChoices::default());
 
@@ -351,6 +355,13 @@ fn section_5_4_what_a_frame_returns() {
             kind: UnitKind::Chaff,
             centre: Vec2::ZERO,
             rotated: true,
+            valid: true,
+        }),
+        // Section 10.5, "Move": "drag a selected pack; all selected packs
+        // move together".
+        drag: Some(DragPreview {
+            packs: vec![PackId(1), PackId(2)],
+            delta: Vec2::ZERO,
             valid: true,
         }),
         grid: true,
@@ -423,9 +434,10 @@ fn section_13_7_the_sandbox_requests() {
         SandboxRequest::Pause,
         SandboxRequest::Step,
         SandboxRequest::Reset,
+        SandboxRequest::Back,
         SandboxRequest::SetSpeed(SandboxSpeed::X16),
     ];
-    assert_eq!(requests.len(), 5);
+    assert_eq!(requests.len(), 6);
     let speeds = [
         (SandboxSpeed::X1, 1),
         (SandboxSpeed::X2, 2),

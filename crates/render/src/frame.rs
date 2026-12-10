@@ -83,6 +83,8 @@ pub struct PlanningScene<'a> {
     pub selection: &'a [PackId],
     /// The placement ghost, while a pack is being placed.
     pub ghost: Option<Ghost>,
+    /// The packs being dragged with the mouse, while a drag is under way.
+    pub drag: Option<Drag<'a>>,
     /// Whether the grid is shown: lines every 10.
     pub grid: bool,
 }
@@ -98,6 +100,19 @@ pub struct Ghost {
     pub rotated: bool,
     /// Whether it can be placed there; if not, the ghost carries a cross
     /// (R11.4). The reason is text, which `ui` draws next to it.
+    pub valid: bool,
+}
+
+/// Placed packs of the draft that are being dragged and have not moved yet
+/// (section 10.5, "Move"): they are drawn at their place plus the offset.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct Drag<'a> {
+    /// The packs that move together.
+    pub packs: &'a [PackId],
+    /// The offset so far, in world units.
+    pub delta: Vec2,
+    /// Whether the move would be accepted; if not, the dragged packs carry
+    /// the cross of an invalid ghost (R11.4).
     pub valid: bool,
 }
 
@@ -126,7 +141,9 @@ pub struct DebugViews {
     pub distance_field: Option<TeamId>,
     /// The uniform grid.
     pub uniform_grid: bool,
-    /// Unit IDs.
+    /// Unit IDs. Section 5.1 gives the debug views to this crate, which has
+    /// no text: an ID is digits only, so the world's drawing writes it with
+    /// ten digit shapes of its own. `ui` holds only the check box.
     pub unit_ids: bool,
     /// Targets: a line from each unit to its target.
     pub targets: bool,

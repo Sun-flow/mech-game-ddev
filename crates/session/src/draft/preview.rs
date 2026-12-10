@@ -28,6 +28,19 @@ pub fn check_edit(
     todo!()
 }
 
+/// Whether a pack of `kind` could be bought now, wherever it is placed, and
+/// why not if not: the reason on a disabled shop item (section 10.5,
+/// "Cannot buy"): not enough gold, the pack limit, or a banned kind. It
+/// never answers with a placement fault.
+pub fn can_buy(
+    state: &MatchState,
+    slot: Slot,
+    plan: &RoundPlan,
+    kind: UnitKind,
+) -> Result<(), EditRefusal> {
+    todo!()
+}
+
 /// Where a pack of `kind` would land if the player placed it with its centre
 /// at `wanted` (section 10.5, "Place"): the centre moved the least distance
 /// that puts the box inside the deploy zone, and why that spot is invalid if

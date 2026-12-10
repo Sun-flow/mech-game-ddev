@@ -24,6 +24,7 @@
 
 use protocol::Message;
 use protocol::match_file::{AttemptStatus, OutReason};
+use protocol::message::AiBuilder;
 use sim::{MatchState, Slot};
 
 use crate::command::{Command, Refusal};
@@ -54,6 +55,34 @@ pub(crate) struct Planning<'a> {
 /// the AI". Called by [`Session::command`] unless [`crate::online`] took the
 /// command.
 pub(crate) fn command(session: &mut Session, command: Command) -> Result<(), Refusal> {
+    todo!()
+}
+
+/// Section 13.5: starts a match between two AI seats, each with its own
+/// builder, with no person in it. Called by
+/// [`Session::start_ai_only_match`].
+pub(crate) fn start_ai_only_match(
+    session: &mut Session,
+    builders: [AiBuilder; 2],
+) -> Result<(), Refusal> {
+    todo!()
+}
+
+/// Opens the lobby of an online session the local client hosts, with the
+/// host in seat 0 under `name` (section 7.3). [`crate::online`] calls it
+/// once hosting has started.
+#[allow(dead_code, reason = "called from package 23 on")]
+pub(crate) fn open_online_lobby(session: &mut Session, name: &str) {
+    todo!()
+}
+
+/// Seats a player who said `Hello` to the host's lobby: the lowest empty
+/// slot and the lowest free colour entry (R7.6). Answers the slot, which
+/// [`crate::online`] puts in `Welcome` and ties to the connection, or `None`
+/// when no seat is empty. Whether the joiner is let in at all (version,
+/// match already started) is checked by [`crate::online`] before the call.
+#[allow(dead_code, reason = "called from package 23 on")]
+pub(crate) fn seat_joiner(session: &mut Session, name: &str) -> Option<Slot> {
     todo!()
 }
 

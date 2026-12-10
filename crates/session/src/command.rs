@@ -118,8 +118,9 @@ pub enum CommandOwner {
     /// [`crate::draft`], package 22: the edits of the draft plan.
     Draft,
     /// [`crate::online`], package 23: what exists only with a network
-    /// session: hosting, joining and chat (section 4.3: "There is no
-    /// waiting, no allowance and no chat").
+    /// session: hosting, joining, the notice a failed session leaves on the
+    /// main menu, and chat (section 4.3: "There is no waiting, no allowance
+    /// and no chat").
     Online,
 }
 
@@ -132,10 +133,10 @@ impl Command {
             Command::Host { .. }
             | Command::Join { .. }
             | Command::CancelJoin
+            | Command::DismissNotice
             | Command::SendChat(_)
             | Command::SetMuted { .. } => CommandOwner::Online,
             Command::PlayAgainstAi { .. }
-            | Command::DismissNotice
             | Command::SetColour(_)
             | Command::SetReady(_)
             | Command::SetMatchSettings(_)

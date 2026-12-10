@@ -70,4 +70,10 @@ pub enum PlayMode {
     /// A match file replayed in the game (section 13.3). `session` never
     /// makes this one: `game` builds the view of a replay.
     Replay,
+    /// A battle of the debug sandbox, shown "on the Battle screen's view"
+    /// (section 13.7). `session` never makes this one: `game` builds the
+    /// view. As in a replay there is no sync line and no chat; the speed is
+    /// the sandbox's own choice, which goes up to 16x and is not a
+    /// `BattleSpeed`, so the Battle screen shows no speed control here.
+    Sandbox,
 }

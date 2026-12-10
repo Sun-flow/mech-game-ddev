@@ -6,7 +6,9 @@
 //! them with the spec.
 
 use camera::{Camera, ViewRect};
-use render::frame::{BattleScene, DebugViews, FrameInput, Ghost, PlanningScene, Scene, World};
+use render::frame::{
+    BattleScene, DebugViews, Drag, FrameInput, Ghost, PlanningScene, Scene, World,
+};
 use render::look::{LookRow, Proportions, Rgb, Shape, Triangle, WorldColours};
 use render::team::{Pattern, TEAM_ENTRY_COUNT, TeamRow};
 use render::{Frame, Renderer, RendererError, SurfaceSize, WorldPainter};
@@ -119,6 +121,8 @@ fn section_12_9_the_proportions_and_times_are_part_of_the_table() {
         health_bar_gap: 0.5,
         splash_ring_ms: 300,
         death_mark_ms: 600,
+        // Section 10.6: "a unit's fill lightens for 100 ms when it is hit".
+        hit_flash_ms: 100,
         damage_number_rise_points: 12.0,
         damage_number_ms: 600,
         damage_number_fade_ms: 200,
@@ -267,6 +271,13 @@ fn section_5_4_a_frame_is_handed_sim_values_the_camera_and_the_settings() {
             centre: Vec2::ZERO,
             rotated: false,
             valid: false,
+        }),
+        // Section 10.5, "Move": "drag a selected pack; all selected packs
+        // move together".
+        drag: Some(Drag {
+            packs: &[PackId(1)],
+            delta: Vec2::ZERO,
+            valid: true,
         }),
         grid: true,
     });
