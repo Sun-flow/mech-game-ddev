@@ -39,12 +39,12 @@ DIVIDER = "#3A424E"
 # Section 12.6: team colours and patterns, by entry number.
 TEAMS = {
     1: ("Orange", "#E69F00", "solid"),
-    2: ("Sky blue", "#56B4E9", "diagonal"),
+    2: ("Sky blue", "#56B4E9", "stripes"),
     3: ("Green", "#009E73", "dots"),
-    4: ("Yellow", "#F0E442", "horizontal"),
+    4: ("Yellow", "#F0E442", "band"),
     5: ("Blue", "#3D7FE0", "crosshatch"),
-    6: ("Vermilion", "#D55E00", "vertical"),
-    7: ("Purple", "#CC79A7", "checks"),
+    6: ("Vermilion", "#D55E00", "half"),
+    7: ("Purple", "#CC79A7", "quarters"),
     8: ("Grey", "#BBBBBB", "rings"),
 }
 
@@ -52,7 +52,7 @@ TEAMS = {
 KINDS = {
     "Striker": (10, "triangle"),
     "Sentinel": (20, "square"),
-    "Ranger": (10, "diamond"),
+    "Ranger": (10, "narrow-diamond"),
     "Scout": (8, "ring"),
     "Bruiser": (15, "hexagon"),
     "Artillery": (15, "pentagon"),
@@ -62,7 +62,7 @@ KINDS = {
     "Dragoon": (15, "octagon"),
     "Berserker": (15, "star"),
     "Shield": (15, "trapezoid"),
-    "Interceptor": (10, "x"),
+    "Interceptor": (10, "tri-arm"),
 }
 
 # Section 12.2: pack name, kind, rows, columns, cost.
@@ -118,6 +118,7 @@ class Svg:
         self.pairs = set()  # (text colour, surface colour, size)
         self.bg = BG
         self.n = 0
+        self.cache = {}
         self.rect(0, 0, W, H, BG)
 
     def uid(self):
@@ -193,61 +194,63 @@ class Svg:
 # ------------------------------------------------------------------ patterns
 
 
-def pattern_elems(pattern, cx, cy, R, lw):
-    """Ink marks of a team pattern covering the square of half-size R at (cx, cy).
+def pattern_elems(pattern, R, lw):
+    """Ink marks of a team pattern (12.6) about the origin, for a unit of radius R facing up.
 
-    The caller clips them. Lines are lw wide; the spacing follows the size, so
-    the pattern scales with the unit (section 12.6).
+    The caller clips them to the shape and turns them with the unit. The eight
+    patterns differ by what is drawn, not by direction, so each is known
+    whichever way the unit is turned.
     """
     out = []
-    sp = max(R / 2, lw * 2.2)
-    n = int(2 * R / sp) + 2
+    E = R * 1.5  # reach, beyond any shape
 
-    def ln(x1, y1, x2, y2):
-        out.append(
-            f'<line x1="{f(x1)}" y1="{f(y1)}" x2="{f(x2)}" y2="{f(y2)}" stroke="{INK}" stroke-width="{f(lw)}"/>'
-        )
+    def ln(x1, y1, x2, y2, w=lw):
+        out.append(f'<line x1="{f(x1)}" y1="{f(y1)}" x2="{f(x2)}" y2="{f(y2)}" stroke="{INK}" stroke-width="{f(w)}"/>')
 
-    if pattern in ("diagonal", "crosshatch"):
-        d = sp * (1.5 if pattern == "crosshatch" else 1.25)
-        k = int(2 * R / d) + 1
-        for i in range(-k, k + 1):
-            o = i * d
-            ln(cx - R, cy + o + R, cx + R, cy + o - R)
-            if pattern == "crosshatch":
-                ln(cx - R, cy - R - o, cx + R, cy + R - o)
-    elif pattern == "horizontal":
-        for i in range(-n, n + 1):
-            ln(cx - R, cy + i * sp, cx + R, cy + i * sp)
-    elif pattern == "vertical":
-        for i in range(-n, n + 1):
-            ln(cx + i * sp, cy - R, cx + i * sp, cy + R)
+    if pattern == "stripes":
+        d = max(R / 2, lw * 2.2) * 1.414
+        for i in range(-4, 5):
+            ln(-E, i * d + E, E, i * d - E)
+    elif pattern == "crosshatch":
+        d = max(R * 0.75, lw * 3) * 1.414
+        for i in range(-3, 4):
+            ln(-E, i * d + E, E, i * d - E)
+            ln(-E, -E - i * d, E, E - i * d)
+    elif pattern == "band":
+        ln(-E, E, E, -E, max(R / 2, lw * 2.5))
     elif pattern == "dots":
-        for i in range(-n, n + 1):
-            for j in range(-n, n + 1):
-                out.append(f'<circle cx="{f(cx + i * sp)}" cy="{f(cy + j * sp)}" r="{f(lw * 0.8)}" fill="{INK}"/>')
-    elif pattern == "checks":
-        for i in range(-n, n + 1):
-            for j in range(-n, n + 1):
-                if (i + j) % 2 == 0:
-                    out.append(
-                        f'<rect x="{f(cx + i * sp - sp / 2)}" y="{f(cy + j * sp - sp / 2)}" width="{f(sp)}" height="{f(sp)}" fill="{INK}"/>'
-                    )
+        sp = max(R / 2, lw * 2.5)
+        for i in range(-3, 4):
+            for j in range(-3, 4):
+                out.append(f'<circle cx="{f(i * sp)}" cy="{f(j * sp)}" r="{f(lw * 0.8)}" fill="{INK}"/>')
+    elif pattern == "half":
+        out.append(f'<rect x="{f(-E)}" y="{f(-E)}" width="{f(E)}" height="{f(2 * E)}" fill="{INK}"/>')
+    elif pattern == "quarters":
+        out.append(f'<path d="M0 0 L{f(-E)} {f(-E)} L{f(E)} {f(-E)} Z M0 0 L{f(-E)} {f(E)} L{f(E)} {f(E)} Z" fill="{INK}"/>')
     elif pattern == "rings":
         for rr in (0.35, 0.75):
-            out.append(f'<circle cx="{f(cx)}" cy="{f(cy)}" r="{f(R * rr)}" fill="none" stroke="{INK}" stroke-width="{f(lw)}"/>')
+            out.append(f'<circle cx="0" cy="0" r="{f(R * rr)}" fill="none" stroke="{INK}" stroke-width="{f(lw)}"/>')
     return out
+
+
+def pattern_fill(S, x, y, w, h, team):
+    """A rectangle filled like a swatch: the team colour with its pattern, tiled in squares."""
+    _name, colour, pattern = TEAMS[team]
+    S.rect(x, y, w, h, colour)
+    if pattern != "solid":
+        cid = S.uid()
+        S.defs.append(f'<clipPath id="{cid}"><rect x="{f(x)}" y="{f(y)}" width="{f(w)}" height="{f(h)}"/></clipPath>')
+        cells = []
+        n = int(w / h) + 1
+        for i in range(n):
+            cells.append(f'<g transform="translate({f(x + h / 2 + i * h)} {f(y + h / 2)})">' + "".join(pattern_elems(pattern, h / 2, h / 10)) + "</g>")
+        S.add(f'<g clip-path="url(#{cid})">' + "".join(cells) + "</g>")
+    S.rect(x + 0.5, y + 0.5, w - 1, h - 1, "none", stroke=TEXT, sw=1)
 
 
 def swatch(S, x, y, team, size=20):
     """Team swatch: colour and pattern with a one-pixel outline in the text colour (12.6)."""
-    _name, colour, pattern = TEAMS[team]
-    S.rect(x, y, size, size, colour)
-    if pattern != "solid":
-        cid = S.uid()
-        S.defs.append(f'<clipPath id="{cid}"><rect x="{f(x)}" y="{f(y)}" width="{size}" height="{size}"/></clipPath>')
-        S.add(f'<g clip-path="url(#{cid})">' + "".join(pattern_elems(pattern, x + size / 2, y + size / 2, size / 2, size / 10)) + "</g>")
-    S.rect(x + 0.5, y + 0.5, size - 1, size - 1, "none", stroke=TEXT, sw=1)
+    pattern_fill(S, x, y, size, size, team)
 
 
 # -------------------------------------------------------------------- shapes
@@ -279,7 +282,7 @@ def shape_path(shape, r):
         return _poly(_regular(4, r, -45))
     if shape == "diamond":
         return _poly(_regular(4, r))
-    if shape == "narrow-diamond":  # proposal on the look sheet only
+    if shape == "narrow-diamond":
         return _poly([(0, -r), (r * 0.55, 0), (0, r), (-r * 0.55, 0)])
     if shape == "hexagon":
         return _poly(_regular(6, r))
@@ -299,7 +302,7 @@ def shape_path(shape, r):
         return _poly(_plus(r))
     if shape == "x":
         return _poly(_rot(_plus(r), 45))
-    if shape == "tri-arm":  # proposal on the look sheet only: three arms
+    if shape == "tri-arm":
         a = r / 6
         arm = [(-a, 0), (-a, -r), (a, -r), (a, 0)]
         return " ".join(_poly(_rot(arm, d)) for d in (0, 120, 240))
@@ -319,10 +322,10 @@ def shape_path(shape, r):
     raise ValueError(shape)
 
 
-def unit(S, x, y, kind, team, r_px, facing=0, bold=False, colour=None, pattern=None, shape=None, opacity=None, lighten=False, outline=False):
-    """A unit: its kind's shape in the team colour, the team pattern in ink inside it.
-
-    The pattern stays upright on the screen while the shape turns with the facing.
+def unit(S, x, y, kind, team, r_px, facing=0, bold=False, colour=None, pattern=None, shape=None, opacity=None, lighten=False, rim=True):
+    """A unit (12.6, 12.9): its kind's shape in the team colour, the team pattern in ink
+    inside it, and a rim in the team colour just inside its edge. Shape and pattern
+    turn together with the facing.
     """
     _n, tcol, tpat = TEAMS[team] if team else ("", colour, pattern or "solid")
     col = colour or tcol
@@ -330,16 +333,19 @@ def unit(S, x, y, kind, team, r_px, facing=0, bold=False, colour=None, pattern=N
     if lighten:
         col = "#FFFFFF"
     d = shape_path(shape or KINDS[kind][1], r_px)
-    tr = f'transform="translate({f(x)} {f(y)}) rotate({f(facing)})"'
     op = f' opacity="{opacity}"' if opacity is not None else ""
-    S.add(f'<path d="{d}" {tr} fill="{col}" fill-rule="evenodd"{op}/>')
+    inner = f'<path d="{d}" fill="{col}" fill-rule="evenodd"/>'
     if pat != "solid" and not lighten:
         lw = max(r_px / 5 * (2 if bold else 1), 1)
-        cid = S.uid()
-        S.defs.append(f'<clipPath id="{cid}"><path d="{d}" {tr} clip-rule="evenodd"/></clipPath>')
-        S.add(f'<g clip-path="url(#{cid})"{op}>' + "".join(pattern_elems(pat, x, y, r_px, lw)) + "</g>")
-        if outline:  # proposal on the look sheet only: the silhouette stays whole
-            S.add(f'<g clip-path="url(#{cid})"><path d="{d}" {tr} fill="none" stroke="{col}" stroke-width="{f(max(r_px / 5, 1.5))}"/></g>')
+        key = ("clip", d)
+        if key not in S.cache:
+            S.cache[key] = S.uid()
+            S.defs.append(f'<clipPath id="{S.cache[key]}"><path d="{d}" clip-rule="evenodd"/></clipPath>')
+        inner += f'<g clip-path="url(#{S.cache[key]})">' + "".join(pattern_elems(pat, r_px, lw))
+        if rim:
+            inner += f'<path d="{d}" fill="none" stroke="{col}" stroke-width="{f(max(r_px / 5, 2))}"/>'
+        inner += "</g>"
+    S.add(f'<g transform="translate({f(x)} {f(y)}) rotate({f(facing)})"{op}>{inner}</g>')
 
 
 def neutral_unit(S, x, y, kind, r_px, colour=TEXT):
@@ -474,6 +480,29 @@ def toggle(S, x, y, on, focus=False):
     S.bg = surface
 
 
+def mute_button(S, x, y, muted=False, focus=False):
+    """Mute in the chat panel (10.11): an icon button. Muted: pressed in, warning colour, a slash."""
+    surface = S.bg
+    w, h = 40, 32
+    if muted:
+        S.rect(x, y, w, h, BG, stroke=WARN, sw=2, rx=4)
+        S.line(x + 3, y + 3, x + w - 3, y + 3, INK, 3)
+        col, dy = WARN, 1.5
+    else:
+        S.rect(x, y, w, h, RAISED, stroke=LINE, rx=4)
+        col, dy = TEXT, 0
+    cx, cy = x + 15, y + h / 2 + dy
+    S.path(f"M{f(cx - 7)} {f(cy - 3.5)} H{f(cx - 3)} L{f(cx + 3)} {f(cy - 8)} V{f(cy + 8)} L{f(cx - 3)} {f(cy + 3.5)} H{f(cx - 7)} Z", fill=col)
+    if muted:
+        S.line(x + 8, y + 6 + dy, x + w - 8, y + h - 6 + dy, WARN, 2.5, cap="round")
+    else:
+        for rr in (5, 9):
+            S.path(f"M{f(cx + 6)} {f(cy - rr)} A{rr} {rr} 0 0 1 {f(cx + 6)} {f(cy + rr)}", stroke=col, sw=1.6, extra='stroke-linecap="round"')
+    if focus:
+        focus_ring(S, x, y, w, h)
+    S.bg = surface
+
+
 def scrollbar(S, x, y, h, frac_start, frac_len):
     S.rect(x, y, 6, h, RAISED, rx=3)
     S.rect(x, y + h * frac_start, 6, h * frac_len, MUTED, rx=3)
@@ -563,24 +592,30 @@ def pack_box(pack, wx, wy):
     return wx - hh, wx + hh, wy - hw, wy + hw
 
 
-def draw_pack(S, v, pack, wx, wy, team, state="battle", facing=0, ghost=False, invalid=False):
-    """state: locked (thin outline and padlock), new (dashed outline), battle (no outline)."""
+def draw_pack(S, v, pack, wx, wy, team, state="plain", facing=0, ghost=False, invalid=False):
+    """state: plain (a locked pack or another player's: no mark), movable (a pack of this
+    round: an outline in the success colour and a tint on the ground of its box).
+    A ghost is translucent; an invalid one is in the warning colour with a cross.
+    """
     kind = PACK[pack][1]
     r = KINDS[kind][0] * v.s
-    for ux, uy in pack_units(pack, wx, wy):
-        px, py = v.p(ux, uy)
-        unit(S, px, py, kind, team, r, facing, opacity=0.55 if ghost else None)
     bx = v.box(*pack_box(pack, wx, wy))
     pad = 5
     ox, oy, ow, oh = bx[0] - pad, bx[1] - pad, bx[2] + 2 * pad, bx[3] + 2 * pad
-    if state == "locked":
-        S.rect(ox, oy, ow, oh, "none", stroke=MUTED, sw=1, rx=2)
-        S.rect(ox + ow - 9, oy - 11, 20, 20, GROUND, rx=3)
-        icon_padlock(S, ox + ow - 5, oy - 9, 12, TEXT)
-    elif state == "new" or ghost:
-        S.rect(ox, oy, ow, oh, "none", stroke=WARN if invalid else TEXT, sw=1.5, rx=2, dash="6 4")
+    if state == "movable" and not ghost:
+        S.rect(ox, oy, ow, oh, GOOD, opacity=0.16, rx=2)
+        S.rect(ox, oy, ow, oh, "none", stroke=GOOD, sw=2, rx=2)
+    if ghost:
+        S.rect(ox, oy, ow, oh, WARN if invalid else TEXT, opacity=0.14, rx=2)
+        S.rect(ox, oy, ow, oh, "none", stroke=WARN if invalid else TEXT, sw=2, rx=2, dash="6 4")
+    for ux, uy in pack_units(pack, wx, wy):
+        px, py = v.p(ux, uy)
+        if ghost and invalid:
+            unit(S, px, py, kind, None, r, facing, colour=WARN, opacity=0.8)
+        else:
+            unit(S, px, py, kind, team, r, facing, opacity=0.6 if ghost else None)
     if invalid:
-        icon_cross(S, ox + ow / 2 - 13, oy + oh / 2 - 13, 26, WARN, 4)
+        icon_cross(S, ox + ow / 2 - 13, oy + oh / 2 - 13, 26, TEXT, 4)
     return ox, oy, ow, oh
 
 

@@ -100,8 +100,7 @@ def chat_open(S, x, y, w, h, typed="nice shields", focus=True, title=True):
     tag(S, x + 16, yy, ME, ME_NAME)
     yy += 38
     tag(S, x + 16, yy, FOE, FOE_NAME)
-    S.text(x + w - 122, yy, "Mute", 13, MUTED, anchor="end")
-    toggle(S, x + w - 112, yy - 22, False)
+    mute_button(S, x + w - 56, yy - 22)
     yy += 22
     S.line(x + 16, yy, x + w - 16, yy, DIVIDER)
     my = y + h - 76 - (len(CHAT_LINES) - 1) * 30
@@ -228,7 +227,8 @@ def draft_ban():
 
 # ---------------------------------------------------------------- 10.5
 
-BUILD_VIEW = (300, 56, 1220, 968)
+BUILD_VIEW = (300, 56, 1220, 968)  # with the pack panel showing
+BUILD_VIEW_WIDE = (300, 56, 1620, 968)  # nothing selected: the panel is hidden and the view grows
 HIDDEN = {"Skirmishers", "Berserkers", "Interceptors", "Dragoons"}  # banned in this match
 
 
@@ -276,11 +276,11 @@ def shop(S, disabled=()):
     S.bg = BG
 
 
-def toolbar(S):
-    S.panel(300, 1024, 1220, 56)
+def toolbar(S, right=1520):
+    S.panel(300, 1024, right - 300, 56)
     for i, name in enumerate(["Undo", "Grid", "Rotate", "Sell"]):
         button(S, 316 + i * 112, 1032, 100, 40, name)
-    button(S, 1520 - 16 - 180, 1032, 180, 40, "Lock in", "primary")
+    button(S, right - 16 - 180, 1032, 180, 40, "Lock in", "primary")
     S.bg = BG
 
 
@@ -301,15 +301,9 @@ TECHS_STRIKER = [
 ]
 
 
-def pack_panel(S, empty=False):
+def pack_panel(S):
     x, w = 1520, 400
     S.panel(x, 56, w, H - 56)
-    if empty:
-        S.text(x + 24, 100, "No pack selected", 22)
-        S.text(x + 24, 130, "Select a pack on the field to see its", 16, MUTED)
-        S.text(x + 24, 152, "stats, its statistics and its techs.", 16, MUTED)
-        S.bg = BG
-        return
     unit(S, x + 40, 92, "Striker", ME, 14)
     S.text(x + 68, 100, "Strikers", 22)
     S.text(x + 164, 100, "3 units", 13, MUTED)
@@ -346,17 +340,16 @@ def pack_panel(S, empty=False):
 
 
 def build_field(S, placing=False):
-    v = View(BUILD_VIEW, (545, 480), 0.86)
+    v = View(BUILD_VIEW_WIDE if placing else BUILD_VIEW, (545, 480), 0.86)
     arena(S, v)
     for pack, wx, wy in [("Chaff", 905, 300), ("Scouts", 960, 660), ("Artillery", 1060, 470)]:
-        draw_pack(S, v, pack, wx, wy, FOE, "locked", facing=180)
-    sel = draw_pack(S, v, "Strikers", 600, 380, ME, "locked")
-    draw_pack(S, v, "Rangers", 430, 600, ME, "locked")
-    draw_pack(S, v, "Bruisers", 700, 540, ME, "new")
+        draw_pack(S, v, pack, wx, wy, FOE, facing=180)
+    sel = draw_pack(S, v, "Strikers", 600, 380, ME)
+    draw_pack(S, v, "Rangers", 430, 600, ME)
+    draw_pack(S, v, "Bruisers", 700, 540, ME, "movable")
     if placing:
-        draw_pack(S, v, "Sentinels", 640, 760, ME, "new")
-        g = draw_pack(S, v, "Chaff", 445, 640, ME, ghost=True, invalid=True)
-        chip(S, g[0] + g[2] + 12, g[1] + g[3] / 2 - 17, "Overlaps another pack", WARN, icon="cross")
+        draw_pack(S, v, "Sentinels", 640, 760, ME, "movable")
+        draw_pack(S, v, "Chaff", 445, 640, ME, ghost=True, invalid=True)
     else:
         selection_outline(S, *sel)
     end_arena(S)
@@ -365,16 +358,18 @@ def build_field(S, placing=False):
 
 def build(placing=False):
     if placing:
-        S = Svg("10.5", "Build", "placing: the ghost of a Chaff pack on an invalid spot, two packs bought, tier 3 too dear")
+        S = Svg("10.5", "Build", "placing: the ghost of a Chaff pack on an invalid spot (warning colour and a cross), two packs bought, tier 3 too dear, nothing selected so the pack panel is hidden")
         top_bar_build(S, "0:27", "200", "2 / 3", "800")
         shop(S, disabled={"Artillery": "Not enough gold", "Shields": "Not enough gold"})
+        build_field(S, True)
+        toolbar(S, W)
     else:
-        S = Svg("10.5", "Build", "planning: a pack of an earlier round selected, one pack bought this round")
+        S = Svg("10.5", "Build", "planning: a locked pack selected (brackets), the pack bought this round marked as movable (outline and ground tint)")
         top_bar_build(S, "0:41", "400", "1 / 3", "600")
         shop(S)
-    build_field(S, placing)
-    pack_panel(S, empty=placing)
-    toolbar(S)
+        build_field(S)
+        pack_panel(S)
+        toolbar(S)
     chat_closed(S, 316, 974, [(FOE, FOE_NAME, "two pillars again?")])
     return ("10-05-build-placing" if placing else "10-05-build"), S
 
@@ -532,43 +527,56 @@ def battle():
 # ---------------------------------------------------------------- 10.7
 
 
+DAMAGE_ROWS = [  # owner, kind, damage of each pack of that kind
+    (FOE, "Artillery", [5850]),
+    (ME, "Striker", [2010, 1110]),
+    (FOE, "Chaff", [2460]),
+    (ME, "Sentinel", [1980]),
+    (ME, "Ranger", [1870]),
+    (FOE, "Bruiser", [1640]),
+    (ME, "Bruiser", [1290]),
+    (FOE, "Sniper", [800]),
+]
+
+
 def round_result():
-    S = Svg("10.7", "Round result", "verified; the countdown is running, focus on Continue")
+    S = Svg("10.7", "Round result", "a verified round: no status line; the damage chart; the countdown is running, focus on Continue")
     battle_field(S, ended=True)
     top_bar_battle(S, "0:38", "0 units", "11 units")
     status_row(S, "1,560")
-    x, y, w, h = 1240, 96, 640, 640
+    x, y, w, h = 580, 110, 760, 800
     S.panel(x, y, w, h, outline=True, rx=6)
     S.text(x + 32, y + 46, "Round 3 result", 16, MUTED)
     nx = tag(S, x + 32, y + 92, FOE, FOE_NAME, 16)
     S.text(nx + 10, y + 94, "wins the round", 28)
     S.line(x + 32, y + 120, x + w - 32, y + 120, DIVIDER)
-    for i, hd in enumerate([("Before", 300), ("Change", 420), ("After", 540)]):
+    for hd in (("Before", 420), ("Change", 560), ("After", 700)):
         S.text(x + hd[1], y + 150, hd[0], 13, MUTED, anchor="end")
     tag(S, x + 32, y + 184, ME, ME_NAME)
-    S.text(x + 300, y + 184, "2,602", 16, anchor="end")
-    S.text(x + 420, y + 184, "-730", 16, anchor="end")
-    S.text(x + 540, y + 184, "1,872", 22, anchor="end")
+    S.text(x + 420, y + 184, "2,602", 16, anchor="end")
+    S.text(x + 560, y + 184, "-730", 16, anchor="end")
+    S.text(x + 700, y + 184, "1,872", 22, anchor="end")
     S.text(x + 60, y + 208, "survivors worth 730", 13, MUTED)
     tag(S, x + 32, y + 250, FOE, FOE_NAME)
-    S.text(x + 300, y + 250, "2,868", 16, anchor="end")
-    S.text(x + 420, y + 250, "no change", 16, MUTED, anchor="end")
-    S.text(x + 540, y + 250, "2,868", 22, anchor="end")
+    S.text(x + 420, y + 250, "2,868", 16, anchor="end")
+    S.text(x + 560, y + 250, "no change", 16, MUTED, anchor="end")
+    S.text(x + 700, y + 250, "2,868", 22, anchor="end")
     S.line(x + 32, y + 282, x + w - 32, y + 282, DIVIDER)
-    S.rect(x + 32, y + 300, w - 64, 92, RAISED, rx=4)
-    S.bg = RAISED
-    icon_check(S, x + 52, y + 322, 24)
-    S.text(x + 92, y + 340, "Verified: both players computed the same result", 16)
-    S.text(x + 92, y + 370, "result code", 13, MUTED)
-    S.text(x + 168, y + 370, "9f3a-c2e1", 16, mono=True)
-    S.bg = PANEL
-    S.text(x + 32, y + 440, "Top packs this round", 16)
-    S.text(x + 32, y + 476, "Most damage dealt", 13, MUTED)
-    nx = tag(S, x + 200, y + 476, FOE, "Artillery")
-    S.text(x + w - 32, y + 476, "5,850", 16, anchor="end")
-    S.text(x + 32, y + 512, "Most damage soaked", 13, MUTED)
-    tag(S, x + 200, y + 512, ME, "Sentinels")
-    S.text(x + w - 32, y + 512, "4,150", 16, anchor="end")
+    S.text(x + 32, y + 322, "Damage this round", 16)
+    top = max(sum(p) for _o, _k, p in DAMAGE_ROWS)
+    bar_x, bar_w = x + 230, 380
+    for i, (owner, kind, packs) in enumerate(DAMAGE_ROWS):
+        ry = y + 346 + i * 40
+        swatch(S, x + 32, ry + 6, owner, 20)
+        unit(S, x + 78, ry + 16, kind, owner, min(KINDS[kind][0] * 0.9, 13), 0)
+        S.text(x + 102, ry + 22, kind, 16)
+        bx = bar_x
+        for dmg in packs:
+            seg = bar_w * dmg / top - (2 if len(packs) > 1 else 0)
+            pattern_fill(S, bx, ry + 6, seg, 20, owner)
+            bx += seg + 4
+        S.text(x + w - 44, ry + 22, f"{sum(packs):,}", 16, anchor="end")
+    scrollbar(S, x + w - 26, y + 346, 316, 0.0, 0.8)
     button(S, x + 32, y + h - 88, 240, 56, "Continue", "primary", focus=True)
     S.text(x + 296, y + h - 54, "Next round in 0:03", 16, MUTED)
     S.bg = BG
@@ -578,51 +586,117 @@ def round_result():
 # ---------------------------------------------------------------- 10.8
 
 
-def game_over():
-    S = Svg("10.8", "Game over", "decided on life points, every round verified, the other player has asked for a rematch")
-    banner(S, W / 2, "Halcyon wants a rematch")
-    S.text(W / 2, 150, "Match over", 22, MUTED, anchor="middle")
-    S.text(W / 2, 222, "You win", 64, anchor="middle")
-    w = text_width("Halcyon reached 0 LP in round 9", 16) + 28
-    tag(S, W / 2 - w / 2, 266, FOE, "Halcyon reached 0 LP in round 9")
-    vx = W / 2 - 250
-    icon_check(S, vx, 296, 18)
-    S.text(vx + 30, 312, "Verified in every round", 16)
-    S.text(vx + 240, 312, "match code", 13, MUTED)
-    S.text(vx + 318, 312, "41d7-0be2", 16, mono=True)
+ARMY = {ME: [200, 400, 800, 1300, 1700, 2300, 2900, 3500, 4200], FOE: [200, 500, 1100, 1500, 2000, 2400, 3000, 3400, 3900]}
+TECH = {ME: [0, 33, 20, 24, 29, 26, 25, 28, 26], FOE: [0, 0, 0, 12, 9, 17, 14, 19, 17]}
+KIND_DAMAGE = [  # the local player's kinds, damage dealt per round (None: not yet bought)
+    ("Striker", [1320, 1980, 3120, 2740, 0, 3410, 3960, 4480, 5210]),
+    ("Sentinel", [None, None, 1980, 2210, 0, 2650, 2380, 3040, 2870]),
+    ("Ranger", [None, 1410, 1870, 2260, 0, 2590, 3170, 2930, 3620]),
+    ("Bruiser", [None, None, 1290, 1730, 0, 1540, 2110, 2460, 2380]),
+    ("Artillery", [None, None, None, None, 0, 2900, 4350, 5800, 6250]),
+    ("Shield", [None, None, None, None, None, None, 240, 180, 300]),
+]
 
-    x, y = 300, 380
-    S.panel(x, y, 620, 440, rx=6)
+
+def line_chart(S, x, y, w, h, title, series, top, unit_label, ticks):
+    S.text(x, y - 14, title, 16)
+    px0, px1, py0, py1 = x + 44, x + w - 8, y + 8, y + h - 24
+    for t in ticks:
+        ty = py1 - (py1 - py0) * t / top
+        S.line(px0, ty, px1, ty, DIVIDER)
+        S.text(px0 - 8, ty + 4, f"{t:,}{unit_label}", 13, MUTED, anchor="end")
+    n = 9
+    for i in range(n):
+        S.text(px0 + (px1 - px0) * i / (n - 1), y + h - 4, str(i + 1), 13, MUTED, anchor="middle")
+    for team, values in series.items():
+        col = TEAMS[team][1]
+        pts = [(px0 + (px1 - px0) * i / (n - 1), py1 - (py1 - py0) * v / top) for i, v in enumerate(values)]
+        d = "M" + " L".join(f"{f(a)} {f(b)}" for a, b in pts)
+        S.path(d, stroke=col, sw=2, extra='stroke-dasharray="7 5"' if team == FOE else "")
+        for a, b in pts:
+            if team == ME:
+                S.circle(a, b, 4.5, col, stroke=INK, sw=1)
+            else:
+                S.rect(a - 4, b - 4, 8, 8, col, stroke=INK, sw=1)
+
+
+def chart_legend(S, x, y):
+    for i, (team, name) in enumerate(((ME, ME_NAME), (FOE, FOE_NAME))):
+        lx = x + i * 190
+        col = TEAMS[team][1]
+        S.line(lx, y - 5, lx + 34, y - 5, col, 2, dash="7 5" if team == FOE else None)
+        if team == ME:
+            S.circle(lx + 17, y - 5, 4.5, col, stroke=INK, sw=1)
+        else:
+            S.rect(lx + 13, y - 9, 8, 8, col, stroke=INK, sw=1)
+        tag(S, lx + 44, y, team, name, 13, TEXT)
+
+
+def game_over():
+    S = Svg("10.8", "Game over", "decided on life points, every round verified (so nothing says so), the other player has asked for a rematch")
+    banner(S, W / 2, "Halcyon wants a rematch")
+    S.text(W / 2, 140, "Match over", 22, MUTED, anchor="middle")
+    S.text(W / 2, 208, "You win", 64, anchor="middle")
+    w = text_width("Halcyon reached 0 LP in round 9", 16) + 28
+    tag(S, W / 2 - w / 2, 250, FOE, "Halcyon reached 0 LP in round 9")
+
+    y, h = 290, 590
+    x = 60
+    S.panel(x, y, 330, h, rx=6)
     S.text(x + 24, y + 38, "Rounds", 22)
     S.text(x + 24, y + 72, "Round", 13, MUTED)
-    S.text(x + 120, y + 72, "Winner", 13, MUTED)
-    S.text(x + 420, y + 72, "Result", 13, MUTED)
+    S.text(x + 110, y + 72, "Winner", 13, MUTED)
     winners = [ME, FOE, FOE, ME, None, ME, ME, ME, ME]
     for i, wnr in enumerate(winners):
-        ry = y + 106 + i * 36
+        ry = y + 108 + i * 40
         S.text(x + 24, ry, str(i + 1), 16)
         if wnr:
-            tag(S, x + 120, ry, wnr, ME_NAME if wnr == ME else FOE_NAME)
+            tag(S, x + 110, ry, wnr, ME_NAME if wnr == ME else FOE_NAME)
         else:
-            S.text(x + 120, ry, "Draw", 16, MUTED)
-        icon_check(S, x + 420, ry - 13, 13)
-        S.text(x + 442, ry, "Verified", 13, MUTED)
+            S.text(x + 110, ry, "Draw", 16, MUTED)
     S.bg = BG
-    x = 1000
-    S.panel(x, y, 620, 440, rx=6)
+    x = 410
+    S.panel(x, y, 430, h, rx=6)
     S.text(x + 24, y + 38, "Best packs of the match", 22)
     best = [("Most damage dealt", FOE, "Artillery", FOE_NAME, "21,450"), ("Most damage soaked", ME, "Sentinels", ME_NAME, "18,900"), ("Most kills", ME, "Strikers", ME_NAME, "64")]
     for i, (lab, team, pack, who, val) in enumerate(best):
-        ry = y + 100 + i * 108
+        ry = y + 100 + i * 120
         S.text(x + 24, ry, lab, 13, MUTED)
-        unit(S, x + 44, ry + 42, PACK[pack][1], team, 16, 0 if team == ME else 180)
+        unit(S, x + 44, ry + 42, PACK[pack][1], team, 16, 0)
         S.text(x + 80, ry + 38, pack, 22)
         tag(S, x + 80, ry + 66, team, who, 13, MUTED)
-        S.text(x + 596, ry + 44, val, 28, anchor="end")
+        S.text(x + 406, ry + 44, val, 28, anchor="end")
     S.bg = BG
-    bx = 300
-    for i, (name, bw) in enumerate([("Rematch", 300), ("Save match file", 300), ("Settings", 300), ("Main menu", 300)]):
-        button(S, bx + i * 340, 880, bw, 56, name, "primary" if i == 0 else "normal", focus=i == 0)
+    x, w = 860, 1000
+    S.panel(x, y, w, h, rx=6)
+    S.text(x + 24, y + 38, "Match statistics", 22)
+    chart_legend(S, x + 560, y + 36)
+    line_chart(S, x + 24, y + 96, 460, 190, "Army value", ARMY, 4500, "", (0, 1500, 3000, 4500))
+    line_chart(S, x + 516, y + 96, 460, 190, "Tech share", TECH, 40, "%", (0, 20, 40))
+    gy = y + 340
+    S.text(x + 24, gy, "Damage by unit kind", 16)
+    S.text(x + 250, gy, "by round", 13, MUTED)
+    S.bg = PANEL
+    chooser(S, x + w - 24 - 240, gy - 24, 240, 34, ME_NAME)
+    top = max(v for _k, vals in KIND_DAMAGE for v in vals if v)
+    cw, chh = 82, 30
+    gx = x + 170
+    for i, (kind, vals) in enumerate(KIND_DAMAGE):
+        ry = gy + 22 + i * (chh + 6)
+        unit(S, x + 38, ry + chh / 2, kind, ME, min(KINDS[kind][0] * 0.8, 12), 0)
+        S.text(x + 60, ry + chh / 2 + 5, kind, 13, TEXT)
+        for r, v in enumerate(vals):
+            cx = gx + r * (cw + 6)
+            S.rect(cx, ry, cw, chh, BG, rx=2)
+            if v:
+                bh = max(chh * v / top, 2)
+                S.rect(cx + 8, ry + chh - bh, cw - 16, bh, TEXT)
+    for r in range(9):
+        S.text(gx + r * (cw + 6) + cw / 2, gy + 22 + len(KIND_DAMAGE) * (chh + 6) + 12, str(r + 1), 13, MUTED, anchor="middle")
+    S.bg = BG
+    bx = 60
+    for i, name in enumerate(["Rematch", "Save match file", "Settings", "Main menu"]):
+        button(S, bx + i * 340, 908, 300, 56, name, "primary" if i == 0 else "normal", focus=i == 0)
     return "10-08-game-over", S
 
 
@@ -714,11 +788,10 @@ def chat():
 
 
 def look_sheet():
-    S = Svg("12.6 and 12.9", "Look sheet: team entries and unit shapes", "reference sheet, not a screen")
+    S = Svg("12.6 and 12.9", "Look sheet: team entries and unit shapes", "reference sheet, not a screen; as decided on 2026-12-10")
     S.rect(0, 0, W, H, GROUND)
     S.bg = GROUND
     S.text(40, 52, "Look sheet: unit shapes (12.9) and team entries (12.6) on the arena ground", 22)
-    # A: the 13 kinds
     x = 60
     S.text(40, 96, "The 13 kinds, three times their size, in entries 1 and 2. Below each: true size at 1.0 and 1.5 pixels per arena unit (the Build and Battle mockups).", 13, MUTED)
     for kind, (r, _shape) in KINDS.items():
@@ -732,56 +805,52 @@ def look_sheet():
         unit(S, cx - 34, 512, kind, 1, r * 1.5)
         unit(S, cx + 34, 512, kind, 2, r * 1.5)
         x += max(r * 6, 88) + 30
-    # B: eight entries
-    S.text(40, 592, "The eight team entries: swatch, then a Bruiser at 2 pixels per unit with Team patterns on \"normal\" and on \"bold\".", 13, MUTED)
+    S.text(40, 584, "The eight team entries: swatch, then a Bruiser at 2 pixels per unit: Team patterns \"normal\", \"bold\", and \"normal\" turned 60 degrees. The pattern turns with the unit; no two differ by direction alone.", 13, MUTED)
     for n in range(1, 9):
-        bx = 60 + (n - 1) * 232
-        swatch(S, bx, 612, n, 40)
-        S.text(bx + 52, 630, f"{n}  {TEAMS[n][0]}", 16)
-        S.text(bx + 52, 650, TEAMS[n][2] if TEAMS[n][2] != "crosshatch" else "cross-hatch", 13, MUTED)
-        unit(S, bx + 30, 706, "Bruiser", n, 30)
-        unit(S, bx + 110, 706, "Bruiser", n, 30, bold=True)
-    # C: findings
-    S.text(40, 792, "Finding 1: square and diamond, plus and X are the same shape a turn apart, and every shape turns with its facing.", 13, WARN)
-    S.text(40, 812, "As specified, turned 0, 22 and 45 degrees:", 13, MUTED)
-    for j, (kind, lab) in enumerate([("Sentinel", "Sentinel"), ("Ranger", "Ranger"), ("Sniper", "Sniper"), ("Interceptor", "Interceptor")]):
+        bx = 50 + (n - 1) * 232
+        swatch(S, bx, 604, n, 40)
+        S.text(bx + 52, 622, f"{n}  {TEAMS[n][0]}", 16)
+        names = {"crosshatch": "cross-hatch", "band": "one band"}
+        S.text(bx + 52, 642, names.get(TEAMS[n][2], TEAMS[n][2]), 13, MUTED)
+        unit(S, bx + 30, 700, "Bruiser", n, 30)
+        unit(S, bx + 100, 700, "Bruiser", n, 30, bold=True)
+        unit(S, bx + 170, 700, "Bruiser", n, 30, facing=60)
+    S.text(40, 778, "No two kinds are the same shape turned: Sentinel and Ranger, Sniper and Interceptor, at 0, 22 and 45 degrees.", 13, MUTED)
+    for j, kind in enumerate(("Sentinel", "Ranger", "Sniper", "Interceptor")):
         bx = 60 + j * 230
         for i, a in enumerate((0, 22, 45)):
-            unit(S, bx + 30 + i * 64, 866, kind, 1, 24 if kind == "Sentinel" else 20, a)
-        S.text(bx + 94, 916, lab, 13, TEXT, anchor="middle")
-    S.text(1010, 812, "Proposal: a narrow diamond for the Ranger, three arms for the Interceptor:", 13, MUTED)
-    for i, a in enumerate((0, 22, 45)):
-        unit(S, 1040 + i * 64, 866, "Ranger", 1, 20, a, shape="narrow-diamond")
-        unit(S, 1270 + i * 64, 866, "Interceptor", 1, 20, a, shape="tri-arm")
-    S.text(1104, 916, "Ranger (proposed)", 13, TEXT, anchor="middle")
-    S.text(1334, 916, "Interceptor (proposed)", 13, TEXT, anchor="middle")
-    S.text(1500, 792, "Finding 3: the pattern breaks up thin shapes.", 13, WARN)
-    S.text(1500, 812, "As specified, then with an outline in the team colour:", 13, MUTED)
-    for i, kind in enumerate(("Sniper", "Interceptor", "Skirmisher")):
-        bx = 1530 + i * 130
-        r = 18 if kind != "Skirmisher" else 14
-        unit(S, bx, 866, kind, 2, r)
-        unit(S, bx + 54, 866, kind, 2, r, outline=True)
-        S.text(bx + 27, 916, kind, 13, TEXT, anchor="middle")
-    # D: health bars, projectiles, marker
-    S.text(40, 962, "Health bar: full outline above half, notched below half.", 13, MUTED)
-    unit(S, 100, 1040, "Bruiser", 2, 26)
-    health_bar(S, 100, 1040, 26, 0.8)
-    unit(S, 220, 1040, "Bruiser", 2, 26)
-    health_bar(S, 220, 1040, 26, 0.3)
-    S.text(470, 962, "Projectiles at 1.5 pixels per unit: bullet, laser, rocket.", 13, MUTED)
+            unit(S, bx + 30 + i * 64, 836, kind, 1, 24 if kind == "Sentinel" else 20, a)
+        S.text(bx + 94, 890, kind, 13, TEXT, anchor="middle")
+    S.text(1010, 778, "Thin shapes keep their outline in every pattern: the rim in the team colour (entries 2, 5, 6, 7).", 13, MUTED)
+    for j, kind in enumerate(("Sniper", "Interceptor", "Skirmisher", "Scout")):
+        for i, team in enumerate((2, 5, 6, 7)):
+            unit(S, 1040 + j * 220 + i * 48, 836, kind, team, 14 if kind == "Skirmisher" else 18, facing=i * 25)
+        S.text(1040 + j * 220 + 72, 890, kind, 13, TEXT, anchor="middle")
+    S.text(40, 940, "Health bar: full outline above half, notched below half.", 13, MUTED)
+    unit(S, 100, 1030, "Bruiser", 2, 26)
+    health_bar(S, 100, 1030, 26, 0.8)
+    unit(S, 220, 1030, "Bruiser", 2, 26)
+    health_bar(S, 220, 1030, 26, 0.3)
+    S.text(450, 940, "Projectiles at 1.5 pixels per unit: bullet, laser, rocket.", 13, MUTED)
     for i, team in enumerate((1, 2)):
         c = TEAMS[team][1]
-        bx = 500 + i * 160
+        bx = 480 + i * 140
         S.circle(bx, 1024, 3, c)
         S.line(bx + 40, 1033, bx + 40, 1015, c, 2.25)
         S.path(f"M{bx + 80} {1030} L{bx + 83} {1024} L{bx + 80} {1018} L{bx + 77} {1024} Z", fill=c, stroke=INK, sw=1)
-    S.text(960, 962, "Finding 2, the team marker of 12.6: an 8-pixel marker fits a Sentinel, crowds a Striker and hides a Chaff. Not adopted here.", 13, MUTED)
-    for i, (kind, team) in enumerate([("Sentinel", 2), ("Striker", 2), ("Chaff", 2), ("Sentinel", 5), ("Striker", 5), ("Chaff", 5)]):
-        bx = 1000 + i * 90
-        r = KINDS[kind][0] * 1.5
-        unit(S, bx, 1028, kind, team, r)
-        S.circle(bx + min(r, 10) * 0.6, 1028 - min(r, 10) * 0.6, 4, TEXT, stroke=INK, sw=1)
+    S.text(840, 940, "Build marks: a locked pack (no mark), a pack that can still be moved, the selection, an invalid ghost.", 13, MUTED)
+    v = View((840, 960, 800, 110), (0, 0), 1.2)
+    draw_pack(S, v, "Strikers", -15, -260, 1)
+    draw_pack(S, v, "Strikers", -15, -120, 1, "movable")
+    sel = draw_pack(S, v, "Strikers", -15, 20, 1)
+    selection_outline(S, *sel)
+    draw_pack(S, v, "Strikers", -15, 160, 1, ghost=True, invalid=True)
+    S.text(1560, 940, "Mute button: off, and muted.", 13, MUTED)
+    S.rect(1560, 990, 200, 64, PANEL, rx=4)
+    S.bg = PANEL
+    mute_button(S, 1590, 1006)
+    mute_button(S, 1680, 1006, muted=True)
+    S.bg = GROUND
     return "12-look-sheet", S
 
 

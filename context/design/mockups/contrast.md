@@ -39,21 +39,19 @@ Every text colour on the surface it is drawn on. The rule is 4.5 : 1, or 3 : 1 f
 | `10-05-build-placing` | `#A9B4C2` | `#2A313B` | 13 | 6.2 : 1 | 4.5 : 1 | pass |
 | `10-05-build-placing` | `#E8ECF1` | `#1E232B` | 16 | 13.3 : 1 | 4.5 : 1 | pass |
 | `10-05-build-placing` | `#E8ECF1` | `#2A313B` | 16 | 11.1 : 1 | 4.5 : 1 | pass |
-| `10-05-build-placing` | `#FF8A80` | `#1E232B` | 16 | 6.9 : 1 | 4.5 : 1 | pass |
 | `10-06-battle` | `#A9B4C2` | `#1E232B` | 13 | 7.5 : 1 | 4.5 : 1 | pass |
 | `10-06-battle` | `#E8ECF1` | `#1B1E24` | 16 | 14.1 : 1 | 4.5 : 1 | pass |
 | `10-06-battle` | `#E8ECF1` | `#1E232B` | 16 | 13.3 : 1 | 4.5 : 1 | pass |
 | `10-06-battle` | `#E8ECF1` | `#2A313B` | 16 | 11.1 : 1 | 4.5 : 1 | pass |
 | `10-07-round-result` | `#14171C` | `#5AB0FF` | 16 | 7.8 : 1 | 4.5 : 1 | pass |
 | `10-07-round-result` | `#A9B4C2` | `#1E232B` | 13 | 7.5 : 1 | 4.5 : 1 | pass |
-| `10-07-round-result` | `#A9B4C2` | `#2A313B` | 13 | 6.2 : 1 | 4.5 : 1 | pass |
 | `10-07-round-result` | `#E8ECF1` | `#1E232B` | 16 | 13.3 : 1 | 4.5 : 1 | pass |
 | `10-07-round-result` | `#E8ECF1` | `#2A313B` | 16 | 11.1 : 1 | 4.5 : 1 | pass |
 | `10-08-game-over` | `#14171C` | `#5AB0FF` | 16 | 7.8 : 1 | 4.5 : 1 | pass |
-| `10-08-game-over` | `#A9B4C2` | `#14171C` | 13 | 8.5 : 1 | 4.5 : 1 | pass |
+| `10-08-game-over` | `#A9B4C2` | `#14171C` | 22 | 8.5 : 1 | 4.5 : 1 | pass |
 | `10-08-game-over` | `#A9B4C2` | `#1E232B` | 13 | 7.5 : 1 | 4.5 : 1 | pass |
 | `10-08-game-over` | `#E8ECF1` | `#14171C` | 16 | 15.1 : 1 | 4.5 : 1 | pass |
-| `10-08-game-over` | `#E8ECF1` | `#1E232B` | 16 | 13.3 : 1 | 4.5 : 1 | pass |
+| `10-08-game-over` | `#E8ECF1` | `#1E232B` | 13 | 13.3 : 1 | 4.5 : 1 | pass |
 | `10-08-game-over` | `#E8ECF1` | `#2A313B` | 16 | 11.1 : 1 | 4.5 : 1 | pass |
 | `10-09-settings` | `#14171C` | `#5AB0FF` | 16 | 7.8 : 1 | 4.5 : 1 | pass |
 | `10-09-settings` | `#5AB0FF` | `#1E232B` | 13 | 6.8 : 1 | 4.5 : 1 | pass |
@@ -75,7 +73,6 @@ Every text colour on the surface it is drawn on. The rule is 4.5 : 1, or 3 : 1 f
 | `10-11-chat` | `#E8ECF1` | `#2A313B` | 16 | 11.1 : 1 | 4.5 : 1 | pass |
 | `12-look-sheet` | `#A9B4C2` | `#1B1E24` | 13 | 7.9 : 1 | 4.5 : 1 | pass |
 | `12-look-sheet` | `#E8ECF1` | `#1B1E24` | 13 | 14.1 : 1 | 4.5 : 1 | pass |
-| `12-look-sheet` | `#FF8A80` | `#1B1E24` | 13 | 7.3 : 1 | 4.5 : 1 | pass |
 
 ## The palette (section 12.12's pairs, and the control outline the mockups add)
 
