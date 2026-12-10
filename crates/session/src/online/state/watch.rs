@@ -440,9 +440,12 @@ impl Watch {
             (Some(_), None) => {
                 spend(allowance, since_counted_ms);
                 allowance.late_since_ms = None;
-                return Lateness::Ended(allowance.left_ms);
+                Lateness::Ended(allowance.left_ms)
             }
         };
+        // "When it reaches 0 the player is gone", whichever way the time
+        // they were late for was counted: also when it is counted as their
+        // lateness ends.
         if allowance.left_ms == 0 {
             return Lateness::Overdue;
         }

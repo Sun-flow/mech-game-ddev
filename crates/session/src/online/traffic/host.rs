@@ -177,9 +177,7 @@ pub(super) fn lose(
         return;
     };
     // "A mute lasts as long as the session with that player."
-    if let Some(muted) = online.chat.muted.get_mut(usize::from(slot.0)) {
-        *muted = false;
-    }
+    online.chat.unmute(slot);
     if let Some(watch) = &mut online.watch {
         watch.gone_banner = Some(slot);
         watch.stop_observing(slot);
@@ -436,9 +434,7 @@ fn first_message(
         peer.line = Line::open(peer.line.path, session.now_ms);
     }
     // A new player in that seat was muted by nobody.
-    if let Some(muted) = online.chat.muted.get_mut(usize::from(slot.0)) {
-        *muted = false;
-    }
+    online.chat.unmute(slot);
 }
 
 /// Answers `Hello` with `Refuse` (R7.6).

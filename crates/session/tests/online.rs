@@ -2098,6 +2098,11 @@ fn r7_18_speed_changes_reach_the_other_client_under_delay_and_loss() {
     table.until(FRAME_MS, 5_000, "the host's speed on the joiner", |table| {
         speeds(table, 1) == (X4, X4, X4)
     });
+    // Section 5.4: "After a speed change, time already accumulated counts
+    // at the new speed": less than one tick of 1x, which the next frame
+    // runs as up to four of 4x. It arrives at any moment here, so that
+    // frame is not measured.
+    table.step(FRAME_MS);
     // 4 x 30 ticks per second.
     let before = table.battle_tick(1).expect("a battle");
     table.run(FRAME_MS, 60 * FRAME_MS);

@@ -21,6 +21,10 @@ use crate::session::Session;
 /// The host's slot (R7.4).
 const HOST: Slot = Slot(0);
 
+/// R7.19: the check that fails for "a host-only type whose from is not the
+/// host's slot 0", as the log names it.
+const NOT_FROM_THE_HOST: &str = "a host-only type whose from is not the host's slot";
+
 /// Section 7.3: the connection attempt failed, in a way that leaves the
 /// player on the Join panel.
 pub(in crate::online) fn fail_join(
@@ -182,7 +186,8 @@ fn answered(online: &mut Online, session: &mut Session, bytes: &[u8]) {
             welcomed(online, session, connection, &welcome);
             return;
         }
-        Ok(Message::Refuse(refuse)) => {
+        // A `Refuse` from any other slot is not the host's (R7.19): below.
+        Ok(Message::Refuse(refuse)) if refuse.from == HOST.0 => {
             let failure = match refuse.reason {
                 RefuseReason::VersionDiffers => JoinFailure::Version,
                 RefuseReason::MatchFull => JoinFailure::Full,
@@ -211,6 +216,7 @@ fn answered(online: &mut Online, session: &mut Session, bytes: &[u8]) {
         other => {
             let detail = match other {
                 Err(error) => error.detail(),
+                Ok(Message::Refuse(_)) => NOT_FROM_THE_HOST,
                 Ok(_) => "a message before Welcome that is no answer to Hello",
             };
             post::log(
@@ -341,9 +347,13 @@ fn host_is_gone(
                 watch.stop_observing(HOST);
             }
             match_flow::player_gone(session, HOST, out);
+            // "A mute lasts as long as the session with that player"
+            // (section 10.11), and for this client every session is over.
+            online.chat.unmute(HOST);
             for player in &snap.players {
                 if player.slot != HOST && player.slot != local && player.person {
                     match_flow::player_gone(session, player.slot, OutReason::ConnectionLost);
+                    online.chat.unmute(player.slot);
                 }
             }
             if leaving {
@@ -447,14 +457,9 @@ fn heard(online: &mut Online, session: &mut Session, bytes: &[u8]) {
         Message::Lobby(_) | Message::Start(_) | Message::Phase(_) | Message::Gone(_)
             if !from_host =>
         {
-            offence(
-                online,
-                session,
-                CloseCode::ProtocolError,
-                "a host-only type whose from is not the host's slot",
-            );
+            offence(online, session, CloseCode::ProtocolError, NOT_FROM_THE_HOST);
         }
-        Message::Lobby(_) => lobby_said(online, session, &message),
+        Message::Lobby(lobby) => lobby_said(online, session, lobby, &message),
         Message::Start(start) => start_said(online, session, start, &message),
         Message::Phase(phase) => phase_said(online, session, phase, &message),
         Message::Gone(gone) => gone_said(online, session, gone),
@@ -514,15 +519,19 @@ fn relayed(online: &mut Online, session: &mut Session, message: &Message) {
 /// The host's `Lobby` (section 7.3, R7.16): the lobby as it stands, or, on
 /// Game over, the return to the lobby after a rematch. "Lobby ... arriving
 /// during a match before Game over" is a protocol error.
-fn lobby_said(online: &mut Online, session: &mut Session, message: &Message) {
+fn lobby_said(online: &mut Online, session: &mut Session, lobby: &wire::Lobby, message: &Message) {
     let starting = matches!(&online.link, Link::Client(client) if client.starting.is_some());
-    let expected = match snapshot(session) {
+    let before = snapshot(session);
+    let expected = match &before {
         Stage::Menu => return,
         // Between `Start` and its first `Phase` the match has begun.
         Stage::Lobby(_) => !starting,
         Stage::Match(snap) => snap.is_over(),
     };
     if expected {
+        online
+            .chat
+            .end_mutes_of_players_who_left(&before, &lobby.lobby);
         match_flow::receive(session, message);
     } else {
         offence(
@@ -620,8 +629,20 @@ fn gone_said(online: &mut Online, session: &mut Session, gone: &wire::Gone) {
         if in_match {
             // "A client that receives Gone naming itself goes to Game over
             // as the player who forfeited, with that reason, and expects
-            // the close that follows."
-            client.told_gone = true;
+            // the close that follows." The event names the local player
+            // and that reason, as the host's and every other client's
+            // does, and is written here, once: the close that follows
+            // writes nothing (section 7.6, Outcome).
+            let told_before = std::mem::replace(&mut client.told_gone, true);
+            if !told_before {
+                post::log(
+                    session,
+                    EventKind::ConnectionLost {
+                        player: Some(slot),
+                        reason: lost,
+                    },
+                );
+            }
             match_flow::player_gone(session, slot, out);
         } else {
             // In the lobby no `Gone` names a client: the host has no seat
@@ -644,5 +665,8 @@ fn gone_said(online: &mut Online, session: &mut Session, gone: &wire::Gone) {
     if let Some(watch) = &mut online.watch {
         watch.gone_banner = Some(slot);
     }
+    // "A mute lasts as long as the session with that player" (section
+    // 10.11).
+    online.chat.unmute(slot);
     match_flow::player_gone(session, slot, out);
 }
