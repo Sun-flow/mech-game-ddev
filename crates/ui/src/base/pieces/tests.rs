@@ -792,3 +792,36 @@ fn r11_8_the_open_panel_passes_the_checks() {
     }
     check_screen(&view, open_chat, chatting);
 }
+
+/// With `render`'s real tables (package 11): every team entry in both
+/// pattern weights and every kind's icon paint at one body line.
+#[test]
+fn section_12_6_swatches_and_icons_from_renders_tables() {
+    let view = menu_view();
+    let harness = screen_harness(
+        &view,
+        Fixture::default(),
+        100,
+        SMALLEST_WINDOW,
+        Vec::new(),
+        |context: &mut ScreenContext<'_, '_>, rects: &mut Vec<Rect>| {
+            let looks = Looks::RENDER;
+            egui::CentralPanel::default().show(context.ui, |ui| {
+                rects.clear();
+                for weight in [TeamPatterns::Normal, TeamPatterns::Bold] {
+                    for entry in 1..=8 {
+                        rects.push(team_swatch(ui, &looks, entry, weight).rect);
+                    }
+                }
+                for kind in sim::UnitKind::ALL {
+                    rects.push(kind_icon(ui, &looks, kind, Color32::WHITE).rect);
+                }
+            });
+        },
+    );
+    let rects = &harness.state().state;
+    assert_eq!(rects.len(), 16 + sim::UnitKind::COUNT);
+    for rect in rects {
+        assert_eq!(rect.size(), egui::Vec2::splat(BODY_POINTS));
+    }
+}

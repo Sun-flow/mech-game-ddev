@@ -517,3 +517,15 @@ fn r11_8_every_screen_as_it_stands_passes_the_checks() {
         });
     }
 }
+
+/// With `render`'s real tables (package 11), the interface as `game` makes
+/// it draws a match screen with its swatches and icons without failing.
+#[test]
+fn section_5_4_a_frame_with_renders_tables() {
+    let sample = SampleMatch::new();
+    let mut driver = Driver::new(sample.view(ban_phase(), OnlineView::default()));
+    driver.ui = Ui::new();
+    let mut harness = harness(driver);
+    harness.run();
+    assert_eq!(top(&harness), Some(Screen::DraftBan));
+}

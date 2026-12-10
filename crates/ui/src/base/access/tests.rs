@@ -365,3 +365,16 @@ mod harness_checks {
         );
     }
 }
+
+/// Sections 12.6 and 12.12 on `render`'s own tables (package 11): every
+/// team colour and the world's walls and deploy-zone line pass on the
+/// ground render draws.
+#[test]
+fn section_12_12_renders_tables_pass() {
+    let world = render::look::world_colours();
+    let teams = render::team::team_table();
+    let mut pairs = team_pairs(teams, world.ground, &COLOURS);
+    pairs.extend(world_pairs(world));
+    assert_eq!(pairs.len(), 8 * 4 + 2);
+    assert_eq!(failing_pairs(&pairs), Vec::<String>::new());
+}
