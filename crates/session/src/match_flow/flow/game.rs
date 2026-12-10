@@ -1,0 +1,694 @@
+//! The match of one client: what it holds from `Start` to Game over, the
+//! phases of section 4.1, and what every phase shares: commands, messages,
+//! the passing of time and the events' context (SPECS.md sections 4.1, 5.4
+//! and 13.2).
+
+use ai::LastRound;
+use protocol::event::{EventKind, EventSeat, PhaseName};
+use protocol::hash::walls_in_use;
+use protocol::match_file::{AttemptStatus, FileSeat, OutReason};
+use protocol::message::{self as wire, AiBuilder, BattleSpeed, LobbyState, PhaseKind, SeatKind};
+use protocol::{EventContext, GameEvent, MatchId, Message};
+use sim::data::rule_constants;
+use sim::rules::{begin_round, new_match};
+use sim::{LayoutId, MatchState, Slot, TeamId, UnitKind};
+
+use super::Ctx;
+use super::exchange::Exchange;
+use super::fight::Fight;
+use crate::command::{Command, Refusal, SurrenderBlocked};
+use crate::constants::FLOW_CONSTANTS;
+use crate::draft::DraftPlan;
+use crate::match_flow::record::MatchRecord;
+use crate::output::PresentationEvent;
+use crate::view::{MatchEnd, PlayMode, RevealedBan, RoundCheck, RoundSummary, TickDigest};
+
+/// A match on one client, from `Start` to the moment the player leaves it
+/// or everyone is back in the lobby.
+#[derive(Debug)]
+pub(super) struct Match {
+    /// Online, or against the AI.
+    pub(super) mode: PlayMode,
+    /// The local player's slot (section 5.4). In a match between two AI
+    /// seats it is slot 0, where no person sits.
+    pub(super) local_slot: Slot,
+    /// The lobby the match started from: a rematch returns to it (R7.16).
+    pub(super) lobby: LobbyState,
+    /// The match ID of `Start`.
+    pub(super) match_id: MatchId,
+    /// The match state (R8.17).
+    pub(super) state: MatchState,
+    /// The players, in slot order.
+    pub(super) players: Vec<Player>,
+    /// The state of section 4.1 the match is in.
+    pub(super) phase: MatchPhase,
+    /// Whether the timers and the battle stand still (section 4.1; only
+    /// against the AI).
+    pub(super) paused: bool,
+    /// The match file as it grows (section 13.3).
+    pub(super) record: MatchRecord,
+    /// The rounds that reached a battle, for the Game over screen.
+    pub(super) summaries: Vec<RoundSummary>,
+    /// R8.30: how the match was decided, from the first match-ending event
+    /// on. A round that decides the match on life points sets it while its
+    /// Result screen is still up; nothing changes it afterwards.
+    pub(super) decided: Option<MatchEnd>,
+    /// Section 13.7: the last round whose status became final, for the
+    /// debug overlay.
+    pub(super) last_check: Option<RoundCheck>,
+    /// The latest digest of the current battle (section 13.7).
+    pub(super) last_digest: Option<TickDigest>,
+}
+
+/// One player of a match.
+#[derive(Debug)]
+pub(super) struct Player {
+    /// The player's slot.
+    pub(super) slot: Slot,
+    /// The player's team.
+    pub(super) team: TeamId,
+    /// A person or the AI.
+    pub(super) kind: SeatKind,
+    /// The display name of the lobby's seat.
+    pub(super) name: String,
+    /// The team entry of the lobby's seat.
+    pub(super) colour: u8,
+    /// For an AI seat, the builder that makes its plans (section 8.12).
+    pub(super) builder: AiBuilder,
+    /// The chosen battle speed (R7.18).
+    pub(super) speed: BattleSpeed,
+    /// Whether the player asked for a rematch (R7.16). The AI always agrees
+    /// (section 8.12).
+    pub(super) wants_rematch: bool,
+    /// Why the player is gone, once they are (section 7.6).
+    pub(super) gone: Option<OutReason>,
+    /// For an AI seat, what its counter-picking builder knows of the last
+    /// round that counted (R8.33).
+    pub(super) last_round: LastRound,
+}
+
+/// The states of section 4.1 after the lobby. Reveal is a stage of the ban
+/// and build phases' plan exchange; Battle and Result are one value, because
+/// the Result screen keeps the battle's final state.
+#[derive(Debug)]
+pub(super) enum MatchPhase {
+    /// Ban.
+    Ban(BanPhase),
+    /// Build n and Reveal n.
+    Build(BuildPhase),
+    /// Battle n and Result n.
+    Fight(Box<Fight>),
+    /// Game over.
+    GameOver(MatchEnd),
+}
+
+/// The ban phase (R8.29).
+#[derive(Debug)]
+pub(super) struct BanPhase {
+    /// The exchange of the pick lists.
+    pub(super) exchange: Exchange,
+    /// The local player's picks, in the order picked.
+    pub(super) picks: Vec<UnitKind>,
+    /// The revealed bans, once they are applied, and what is left of their
+    /// 2 s.
+    pub(super) shown: Option<ShownBans>,
+}
+
+/// The revealed bans while they are shown (R7.9).
+#[derive(Debug)]
+pub(super) struct ShownBans {
+    /// Every player's bans, in slot order.
+    pub(super) bans: Vec<RevealedBan>,
+    /// What is left of the 2 s, in milliseconds.
+    pub(super) left_ms: u32,
+}
+
+/// A build phase.
+#[derive(Debug)]
+pub(super) struct BuildPhase {
+    /// The exchange of the round plans.
+    pub(super) exchange: Exchange,
+    /// The local player's draft plan (R8.25).
+    pub(super) draft: DraftPlan,
+}
+
+/// What a command of a match leaves the session in.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum MatchStep {
+    /// The session stays in the match.
+    Stay,
+    /// The player left: the session goes to the main menu.
+    Leave,
+}
+
+/// The first `Phase` after `Start`: (0, 0, ban) with draft/ban on, otherwise
+/// (1, 0, build) (section 7.3).
+pub(super) fn first_phase(lobby: &LobbyState) -> (u32, u8, PhaseKind) {
+    if lobby.settings.draft_ban {
+        (0, 0, PhaseKind::Ban)
+    } else {
+        (1, 0, PhaseKind::Build)
+    }
+}
+
+/// A number of milliseconds as a timer counts it: more than a timer can hold
+/// ends any timer.
+pub(super) fn timer_ms(elapsed_ms: u64) -> u32 {
+    u32::try_from(elapsed_ms).unwrap_or(u32::MAX)
+}
+
+impl Match {
+    /// `Start` (section 7.3): the match of `lobby` with the ID `match_id`,
+    /// in its first phase. `builders` gives each of two AI seats its own
+    /// builder (section 13.5); otherwise an AI seat uses the lobby's
+    /// setting. `None` when the lobby's layout is not one of the game's.
+    pub(super) fn begin(
+        ctx: &mut Ctx<'_>,
+        mode: PlayMode,
+        local_slot: Slot,
+        lobby: LobbyState,
+        match_id: MatchId,
+        builders: Option<[AiBuilder; 2]>,
+    ) -> Option<Match> {
+        let layout = LayoutId::from_number(lobby.layout)?;
+        let walls = walls_in_use(lobby.settings.walls, &match_id);
+        let state = new_match(layout, walls);
+        let players: Vec<Player> = state
+            .players
+            .iter()
+            .map(|player| {
+                let seat = lobby.seats.iter().find(|seat| seat.slot == player.slot.0);
+                let kind = seat.map_or(SeatKind::Empty, |seat| seat.kind);
+                let own_builder = builders
+                    .and_then(|builders| builders.get(usize::from(player.slot.0)).copied())
+                    .unwrap_or(lobby.settings.ai_builder);
+                Player {
+                    slot: player.slot,
+                    team: player.team,
+                    kind,
+                    name: seat.map(|seat| seat.name.clone()).unwrap_or_default(),
+                    colour: seat.map_or(0, |seat| seat.colour),
+                    // Section 13.3: "0 for a person".
+                    builder: if kind == SeatKind::Ai {
+                        own_builder
+                    } else {
+                        AiBuilder::Random
+                    },
+                    // Section 7.3: "Every player's battle speed is 1 at
+                    // Start."
+                    speed: BattleSpeed::X1,
+                    wants_rematch: kind == SeatKind::Ai,
+                    gone: None,
+                    last_round: LastRound::default(),
+                }
+            })
+            .collect();
+        let seats = players
+            .iter()
+            .map(|player| FileSeat {
+                slot: player.slot.0,
+                team: player.team.0,
+                kind: player.kind,
+                colour: player.colour,
+                builder: player.builder,
+            })
+            .collect();
+        let record = MatchRecord::start(&ctx.config.game_version, match_id, &lobby, walls, seats);
+        let started = EventKind::MatchStarted {
+            layout: lobby.layout,
+            walls: lobby.settings.walls,
+            walls_in_use: walls.0,
+            draft_ban: lobby.settings.draft_ban,
+            seats: players
+                .iter()
+                .map(|player| EventSeat {
+                    player: player.slot,
+                    team: player.team,
+                    kind: player.kind,
+                })
+                .collect(),
+        };
+        let draft_ban = lobby.settings.draft_ban;
+        let mut game = Match {
+            mode,
+            local_slot,
+            lobby,
+            match_id,
+            state,
+            players,
+            // Replaced at once, below, by the first phase.
+            phase: MatchPhase::Ban(BanPhase {
+                exchange: Exchange::new(PhaseKind::Ban, 0, FLOW_CONSTANTS.ban_phase_ms),
+                picks: Vec::new(),
+                shown: None,
+            }),
+            paused: false,
+            record,
+            summaries: Vec::new(),
+            decided: None,
+            last_check: None,
+            last_digest: None,
+        };
+        // `match_started` is outside any round, whatever the first phase is.
+        game.log_in_match(ctx, started);
+        ctx.pending
+            .presentation
+            .push(PresentationEvent::MatchStarted);
+        if draft_ban {
+            game.log(
+                ctx,
+                EventKind::PhaseStarted {
+                    phase: PhaseName::Ban,
+                },
+            );
+        } else {
+            game.enter_build(ctx);
+        }
+        Some(game)
+    }
+
+    /// Whether this client paces the match: it is the host, or plays
+    /// against the AI, and so writes the `Phase` messages (R7.7).
+    pub(super) fn paces(&self) -> bool {
+        self.mode == PlayMode::AgainstAi || self.local_slot == Slot(0)
+    }
+
+    /// The player in `slot`.
+    pub(super) fn player(&self, slot: Slot) -> Option<&Player> {
+        self.players.iter().find(|player| player.slot == slot)
+    }
+
+    /// The player in `slot`, for changing.
+    pub(super) fn player_mut(&mut self, slot: Slot) -> Option<&mut Player> {
+        self.players.iter_mut().find(|player| player.slot == slot)
+    }
+
+    /// Whether a person sits in the local slot: not so in a match between
+    /// two AI seats (section 13.5).
+    pub(super) fn local_is_person(&self) -> bool {
+        self.player(self.local_slot)
+            .is_some_and(|player| player.kind == SeatKind::Person)
+    }
+
+    /// Whether the player in `slot` is out (R8.30), or is no player of the
+    /// match at all.
+    pub(super) fn is_out(&self, slot: Slot) -> bool {
+        self.state.player(slot).is_none_or(|player| player.out)
+    }
+
+    /// Whether the match is on Game over.
+    pub(super) fn is_over(&self) -> bool {
+        matches!(self.phase, MatchPhase::GameOver(_))
+    }
+
+    /// R7.21: whether every other player still in the match is gone, which
+    /// settles a duel: "the other player has left".
+    pub(super) fn others_are_gone(&self) -> bool {
+        let mut others = self
+            .players
+            .iter()
+            .filter(|player| player.slot != self.local_slot && !self.is_out(player.slot))
+            .peekable();
+        others.peek().is_some() && others.all(|player| player.gone.is_some())
+    }
+
+    /// R7.18: the speed the battle is paced at: the lowest chosen by the
+    /// people who are still in the match and not gone. The AI's speed does
+    /// not count (section 4.3); with no person at all it is 1x.
+    pub(super) fn speed_in_use(&self) -> BattleSpeed {
+        self.players
+            .iter()
+            .filter(|player| {
+                player.kind == SeatKind::Person
+                    && player.gone.is_none()
+                    && !self.is_out(player.slot)
+            })
+            .map(|player| player.speed)
+            .min_by_key(|speed| speed.number())
+            .unwrap_or(BattleSpeed::X1)
+    }
+
+    /// Section 13.2: the context of an event written now: the match; inside
+    /// a round also the round and the attempt. The ban phase and Game over
+    /// are inside no round.
+    pub(super) fn context(&self) -> EventContext {
+        let (round, attempt) = match &self.phase {
+            MatchPhase::Build(build) => (Some(build.exchange.round), Some(0)),
+            MatchPhase::Fight(fight) => (Some(fight.round), Some(fight.attempt)),
+            MatchPhase::Ban(_) | MatchPhase::GameOver(_) => (None, None),
+        };
+        EventContext {
+            match_id: Some(self.match_id),
+            round,
+            attempt,
+            tick: None,
+        }
+    }
+
+    /// Section 13.2: "events inside a battle also have `tick`". The context
+    /// of an event that can happen while a battle runs (a speed change, a
+    /// surrender, a forfeit): [`Match::context`], with the battle's tick
+    /// while its battle is not over.
+    pub(super) fn context_in_battle(&self) -> EventContext {
+        let tick = match &self.phase {
+            MatchPhase::Fight(fight) if fight.ended.is_none() => Some(fight.battle.tick),
+            _ => None,
+        };
+        EventContext {
+            tick,
+            ..self.context()
+        }
+    }
+
+    /// Writes a game event with [`Match::context_in_battle`].
+    pub(super) fn log_in_battle(&self, ctx: &mut Ctx<'_>, kind: EventKind) {
+        ctx.pending.game_events.push(GameEvent {
+            context: self.context_in_battle(),
+            kind,
+        });
+    }
+
+    /// Section 7.6: whether the Result screen shows a round that was not
+    /// verified on attempt 1, which settles the match with no winner.
+    pub(super) fn not_verified_again(&self) -> bool {
+        matches!(
+            &self.phase,
+            MatchPhase::Fight(fight)
+                if fight.attempt > 0
+                    && fight
+                        .ended
+                        .as_ref()
+                        .is_some_and(|ended| ended.status == Some(AttemptStatus::NotVerified))
+        )
+    }
+
+    /// Writes a game event with the context of the present state.
+    pub(super) fn log(&self, ctx: &mut Ctx<'_>, kind: EventKind) {
+        ctx.pending.game_events.push(GameEvent {
+            context: self.context(),
+            kind,
+        });
+    }
+
+    /// Writes a game event that is inside the match but inside no round.
+    pub(super) fn log_in_match(&self, ctx: &mut Ctx<'_>, kind: EventKind) {
+        ctx.pending.game_events.push(GameEvent {
+            context: EventContext {
+                match_id: Some(self.match_id),
+                ..EventContext::default()
+            },
+            kind,
+        });
+    }
+
+    /// Says a message of the local client (section 7.2) and handles it as
+    /// every client handles it when it arrives: "on the sender: when it is
+    /// sent".
+    pub(super) fn say_and_hear(&mut self, ctx: &mut Ctx<'_>, message: Message) {
+        ctx.outgoing.push(message.clone());
+        self.hear(ctx, &message);
+    }
+
+    /// Starts the build phase of the next round (R8.20): the round's gold,
+    /// a new draft plan and the 60 s.
+    pub(super) fn enter_build(&mut self, ctx: &mut Ctx<'_>) {
+        begin_round(&mut self.state);
+        self.phase = MatchPhase::Build(BuildPhase {
+            exchange: Exchange::new(
+                PhaseKind::Build,
+                self.state.round,
+                FLOW_CONSTANTS.build_phase_ms,
+            ),
+            draft: DraftPlan::new(self.local_slot),
+        });
+        // The digest shown is of "the current battle": there is none now.
+        self.last_digest = None;
+        self.log(
+            ctx,
+            EventKind::PhaseStarted {
+                phase: PhaseName::Build,
+            },
+        );
+    }
+
+    /// Section 5.4, step 2: lets `elapsed_ms` of real time pass for the
+    /// state the match is in: its timer runs down, or the battle runs the
+    /// ticks that are due. Time counts for that one state only; what the
+    /// state's end leads to starts with its own time untouched. Nothing
+    /// passes while the match is paused (section 4.1).
+    pub(super) fn pass_time(&mut self, ctx: &mut Ctx<'_>, elapsed_ms: u64) {
+        if self.paused {
+            return;
+        }
+        match &mut self.phase {
+            MatchPhase::Ban(BanPhase {
+                shown: Some(shown), ..
+            }) => {
+                shown.left_ms = shown.left_ms.saturating_sub(timer_ms(elapsed_ms));
+            }
+            MatchPhase::Ban(_) | MatchPhase::Build(_) => self.count_exchange_timer(ctx, elapsed_ms),
+            MatchPhase::Fight(fight) => {
+                if fight.ended.is_some() {
+                    self.count_result_clock(elapsed_ms);
+                } else {
+                    self.run_battle(ctx, elapsed_ms);
+                }
+            }
+            MatchPhase::GameOver(_) => {}
+        }
+    }
+
+    /// Does everything that follows from the present state without more
+    /// time or input: an AI seat's commitment, the reveal, the plans'
+    /// validation, the start of the battle, the end of a Result screen and
+    /// the host's next `Phase`.
+    pub(super) fn progress(&mut self, ctx: &mut Ctx<'_>) {
+        loop {
+            let moved = match &self.phase {
+                MatchPhase::Ban(_) | MatchPhase::Build(_) => self.exchange_step(ctx),
+                MatchPhase::Fight(_) => self.result_step(ctx),
+                MatchPhase::GameOver(_) => false,
+            };
+            if !moved {
+                break;
+            }
+        }
+    }
+
+    /// Handles one message of a match as arrived from the player in its
+    /// `from`: another client's, an AI seat's, or the local client's own
+    /// when it is sent. A message of no use in the present state is ignored.
+    pub(super) fn hear(&mut self, ctx: &mut Ctx<'_>, message: &Message) {
+        match message {
+            Message::Phase(phase) => self.hear_phase(ctx, phase),
+            Message::Commit(commit) => self.hear_commit(ctx, commit),
+            Message::Reveal(reveal) => self.hear_reveal(reveal),
+            Message::Continue(said) => self.hear_continue(said),
+            Message::Surrender(said) => self.surrender(ctx, Slot(said.from)),
+            Message::Speed(said) => self.hear_speed(ctx, said),
+            Message::Rematch(said) => self.hear_rematch(ctx, said),
+            _ => {}
+        }
+    }
+
+    /// R7.18: a player's `Speed`: "a change applies on each client when the
+    /// message arrives".
+    fn hear_speed(&mut self, ctx: &mut Ctx<'_>, said: &wire::Speed) {
+        if self.is_over() {
+            return;
+        }
+        let Some(player) = self.player_mut(Slot(said.from)) else {
+            return;
+        };
+        player.speed = said.speed;
+        let changed = EventKind::SpeedChanged {
+            player: Slot(said.from),
+            speed: said.speed,
+            in_use: self.speed_in_use(),
+        };
+        self.log_in_battle(ctx, changed);
+    }
+
+    /// R7.16: a player's `Rematch`, on Game over.
+    fn hear_rematch(&mut self, ctx: &mut Ctx<'_>, said: &wire::Rematch) {
+        if !self.is_over() {
+            return;
+        }
+        let Some(player) = self.player_mut(Slot(said.from)) else {
+            return;
+        };
+        player.wants_rematch = said.wanted;
+        self.log(
+            ctx,
+            EventKind::Rematch {
+                player: Slot(said.from),
+                wanted: said.wanted,
+            },
+        );
+    }
+
+    /// R7.16: whether a rematch can still be asked for: "not once a player
+    /// is gone".
+    pub(super) fn rematch_available(&self) -> bool {
+        self.players.iter().all(|player| player.gone.is_none())
+    }
+
+    /// R7.16: whether every player has asked for a rematch on Game over, so
+    /// that the host returns everyone to the lobby. A match with no person
+    /// in it has nobody to ask.
+    pub(super) fn rematch_agreed(&self) -> bool {
+        self.is_over()
+            && self.local_is_person()
+            && self.rematch_available()
+            && self.players.iter().all(|player| player.wants_rematch)
+    }
+
+    /// R7.21 and section 10.10: why the local player cannot surrender now,
+    /// if so, in a match that is not over.
+    pub(super) fn surrender_blocked(&self) -> Option<SurrenderBlocked> {
+        match &self.phase {
+            MatchPhase::Fight(fight) if fight.ended.is_some() => {
+                Some(SurrenderBlocked::RoundBeingConfirmed)
+            }
+            _ if self.others_are_gone() => Some(SurrenderBlocked::OtherPlayerLeft),
+            _ => None,
+        }
+    }
+
+    /// Whether the local player may still commit in a phase of `kind`: a
+    /// person who is in the match, in that phase, before their commitment.
+    pub(super) fn local_may_commit(&self, kind: PhaseKind) -> bool {
+        let exchange = match &self.phase {
+            MatchPhase::Ban(ban) => &ban.exchange,
+            MatchPhase::Build(build) => &build.exchange,
+            MatchPhase::Fight(_) | MatchPhase::GameOver(_) => return false,
+        };
+        exchange.kind == kind
+            && !exchange.has_committed(self.local_slot)
+            && self.local_is_person()
+            && !self.is_out(self.local_slot)
+    }
+
+    /// Carries out one command of the local player in a match, or refuses
+    /// it (section 4.1, "What a player can do").
+    pub(super) fn command(
+        &mut self,
+        ctx: &mut Ctx<'_>,
+        command: Command,
+    ) -> Result<MatchStep, Refusal> {
+        let local = self.local_slot.0;
+        match command {
+            Command::ToggleBan(kind) => self.toggle_ban(kind)?,
+            Command::ConfirmBans => {
+                if !self.local_may_commit(PhaseKind::Ban) {
+                    return Err(Refusal::NotNow);
+                }
+                self.lock_in(ctx);
+            }
+            Command::LockIn => {
+                if !self.local_may_commit(PhaseKind::Build) {
+                    return Err(Refusal::NotNow);
+                }
+                self.lock_in(ctx);
+            }
+            Command::SetSpeed(speed) => {
+                // The speed control is the Battle screen's (R7.18): there is
+                // none on any other screen, the Result screen included.
+                let in_battle =
+                    matches!(&self.phase, MatchPhase::Fight(fight) if fight.ended.is_none());
+                if !in_battle || !self.local_is_person() {
+                    return Err(Refusal::NotNow);
+                }
+                self.say_and_hear(ctx, Message::Speed(wire::Speed { from: local, speed }));
+            }
+            Command::Continue => {
+                let Some((round, attempt)) = self.local_may_continue() else {
+                    return Err(Refusal::NotNow);
+                };
+                self.say_and_hear(
+                    ctx,
+                    Message::Continue(wire::Continue {
+                        from: local,
+                        round,
+                        attempt,
+                    }),
+                );
+            }
+            Command::SetRematch(wanted) => {
+                if !self.is_over() || !self.local_is_person() || !self.rematch_available() {
+                    return Err(Refusal::NotNow);
+                }
+                self.say_and_hear(
+                    ctx,
+                    Message::Rematch(wire::Rematch {
+                        from: local,
+                        wanted,
+                    }),
+                );
+            }
+            Command::SetPaused(paused) => {
+                // "In an online match time keeps running"; and on Game over
+                // nothing runs that could be paused.
+                if self.mode != PlayMode::AgainstAi || self.is_over() {
+                    return Err(Refusal::NotNow);
+                }
+                self.paused = paused;
+            }
+            Command::Surrender => {
+                if self.is_over() || !self.local_is_person() || self.is_out(self.local_slot) {
+                    return Err(Refusal::NotNow);
+                }
+                if let Some(blocked) = self.surrender_blocked() {
+                    return Err(Refusal::Surrender(blocked));
+                }
+                let surrender = Message::Surrender(wire::Surrender { from: local });
+                if self.paces() {
+                    // R7.21: "on the host: when it sends it".
+                    self.say_and_hear(ctx, surrender);
+                } else {
+                    // A joiner's takes effect when it comes back from the
+                    // host.
+                    ctx.outgoing.push(surrender);
+                }
+            }
+            Command::Leave => {
+                self.leave(ctx);
+                return Ok(MatchStep::Leave);
+            }
+            Command::Host { .. }
+            | Command::Join { .. }
+            | Command::CancelJoin
+            | Command::PlayAgainstAi { .. }
+            | Command::DismissNotice
+            | Command::SetColour(_)
+            | Command::SetReady(_)
+            | Command::SetMatchSettings(_)
+            | Command::StartMatch
+            | Command::Draft(_)
+            | Command::SendChat(_)
+            | Command::SetMuted { .. } => return Err(Refusal::NotNow),
+        }
+        Ok(MatchStep::Stay)
+    }
+
+    /// Section 10.4: toggles a kind between normal and banned, while the
+    /// local player is choosing. "A third pick is refused."
+    fn toggle_ban(&mut self, kind: UnitKind) -> Result<(), Refusal> {
+        if !self.local_may_commit(PhaseKind::Ban) {
+            return Err(Refusal::NotNow);
+        }
+        let MatchPhase::Ban(ban) = &mut self.phase else {
+            return Err(Refusal::NotNow);
+        };
+        if let Some(index) = ban.picks.iter().position(|pick| *pick == kind) {
+            ban.picks.remove(index);
+            return Ok(());
+        }
+        let most = rule_constants().bans_per_player;
+        if u32::try_from(ban.picks.len()).map_or(true, |count| count >= most) {
+            return Err(Refusal::BanLimit);
+        }
+        ban.picks.push(kind);
+        Ok(())
+    }
+}

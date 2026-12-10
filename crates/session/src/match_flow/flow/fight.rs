@@ -1,0 +1,625 @@
+//! The battle of a round and its Result screen (SPECS.md sections 5.4 step
+//! 3, 6.7, 7.5 and 8.8, rules R7.12, R7.13 and R7.22).
+
+use ai::LastRound;
+use protocol::event::{EventKind, LpChange, PhaseName, PlayerCount};
+use protocol::hash::{round_seed, state_digest};
+use protocol::match_file::{AttemptStatus, FileEndReason, MatchOutcome, OutReason};
+use protocol::message::{self as wire, PhaseKind, SeatKind};
+use protocol::{EventContext, GameEvent, Message, Nonce, StateDigest};
+use sim::rules::{
+    MatchDecision, apply_round_result, match_decision, record_statistics, round_result,
+};
+use sim::state::{BattleStatus, TickFrame, create_battle, step, write_state_bytes};
+use sim::{BattleEvent, BattleState, RoundResult, Slot, Unit, UnitId, Vec2};
+
+use super::Ctx;
+use super::game::{Match, MatchPhase, timer_ms};
+use crate::constants::FLOW_CONSTANTS;
+use crate::match_flow::fault::corrupt_if_due;
+use crate::match_flow::pacing::BattlePacer;
+use crate::output::PresentationEvent;
+use crate::view::{MatchEnd, PlayMode, RoundCheck, RoundSummary, TickDigest};
+
+/// R6.28: a digest is taken after every tick whose new tick value is a
+/// multiple of this.
+const DIGEST_EVERY_TICKS: u32 = 30;
+
+/// One battle of a round, and its Result screen once it is over.
+#[derive(Debug)]
+pub(super) struct Fight {
+    /// The round.
+    pub(super) round: u32,
+    /// The attempt: 0, or 1 for the replay (R7.12).
+    pub(super) attempt: u8,
+    /// R7.9: the nonces of the plans applied this round, in slot order. A
+    /// replay makes its seed from the same ones.
+    nonces: Vec<Nonce>,
+    /// The battle state after the latest tick.
+    pub(super) battle: BattleState,
+    /// The working memory of the ticks.
+    frame: TickFrame,
+    /// The accumulator of real time (section 5.4, step 3).
+    pub(super) pacer: BattlePacer,
+    /// Section 6.8: where each unit stood one tick before `battle`.
+    pub(super) previous: Vec<(UnitId, Vec2)>,
+    /// R7.22: the players who sent `Continue` for this round and attempt.
+    continued: Vec<Slot>,
+    /// The Result screen, once the battle is over on this client.
+    pub(super) ended: Option<Ended>,
+}
+
+/// The Result screen of a battle that is over (section 10.7).
+#[derive(Debug)]
+pub(super) struct Ended {
+    /// The round result this client computed (R8.16).
+    pub(super) result: RoundResult,
+    /// Each player's life points before the round and as they stand.
+    pub(super) lp: Vec<LpChange>,
+    /// This client's final digest.
+    pub(super) digest: StateDigest,
+    /// How the confirmation ended; `None` while it is awaited.
+    pub(super) status: Option<AttemptStatus>,
+    /// What is left of the 4 s, counted from the moment the status is
+    /// final (R7.22).
+    pub(super) left_ms: u32,
+    /// Whether the screen is done: what remains is the host's `Phase`.
+    pub(super) done: bool,
+}
+
+/// R6.27: the digest of a battle state.
+fn digest_of(battle: &BattleState) -> StateDigest {
+    let mut bytes = Vec::new();
+    write_state_bytes(battle, &mut bytes);
+    state_digest(&bytes)
+}
+
+/// How many units of the battle each player has that satisfy `counted`, in
+/// slot order.
+fn count_per_player(battle: &BattleState, counted: impl Fn(&Unit) -> bool) -> Vec<PlayerCount> {
+    battle
+        .players
+        .iter()
+        .map(|player| {
+            let count = battle
+                .units
+                .iter()
+                .filter(|unit| unit.owner == player.slot && counted(unit))
+                .count();
+            PlayerCount {
+                player: player.slot,
+                count: u32::try_from(count).unwrap_or(u32::MAX),
+            }
+        })
+        .collect()
+}
+
+/// Section 13.2, the detail level: the game event of a tick's presentation
+/// event, for the four that have one.
+fn detail_event(battle: &BattleState, event: &BattleEvent) -> Option<EventKind> {
+    match *event {
+        BattleEvent::Died { victim, killer, .. } => Some(EventKind::UnitDied {
+            unit: victim,
+            kind: battle.unit(victim)?.kind,
+            killer,
+        }),
+        BattleEvent::Spawned { unit, .. } => Some(EventKind::UnitSpawned {
+            unit,
+            kind: battle.unit(unit)?.kind,
+        }),
+        BattleEvent::BarrierBroken { unit } => Some(EventKind::BarrierBroken { unit }),
+        BattleEvent::RocketIntercepted { interceptor, .. } => {
+            Some(EventKind::RocketIntercepted { unit: interceptor })
+        }
+        _ => None,
+    }
+}
+
+/// Section 7.5: one digest of R6.28 of the battle in `context` (its match,
+/// round and attempt): said as `Digest` and written as `digest_sent`.
+/// Returns it with its tick, for the debug overlay.
+fn say_digest(
+    ctx: &mut Ctx<'_>,
+    from: Slot,
+    context: EventContext,
+    tick: u32,
+    last: bool,
+    digest: StateDigest,
+) -> TickDigest {
+    ctx.outgoing.push(Message::Digest(wire::Digest {
+        from: from.0,
+        round: context.round.unwrap_or(0),
+        attempt: context.attempt.unwrap_or(0),
+        tick,
+        last,
+        digest,
+    }));
+    ctx.pending.game_events.push(GameEvent {
+        context: EventContext {
+            tick: Some(tick),
+            ..context
+        },
+        kind: EventKind::DigestSent { last, digest },
+    });
+    TickDigest { tick, digest }
+}
+
+impl Match {
+    /// R7.9 and R8.14: creates the battle of `round` from the applied plans
+    /// and the round seed, and starts it at once. Its tick-0 digest is taken
+    /// (R6.28).
+    pub(super) fn begin_battle(
+        &mut self,
+        ctx: &mut Ctx<'_>,
+        round: u32,
+        attempt: u8,
+        nonces: Vec<Nonce>,
+    ) {
+        let seed = round_seed(&self.match_id, round, attempt, &nonces);
+        let mut battle = create_battle(&self.state, seed);
+        // Section 13.7: "for 0: when the battle is created", before the
+        // tick-0 digest.
+        if let Some(corrupt_tick) = ctx.config.corrupt_tick {
+            corrupt_if_due(&mut battle, corrupt_tick);
+        }
+        self.record.start_attempt(attempt);
+        let unfinished = RoundSummary {
+            round,
+            outcome: None,
+            winner_team: None,
+            status: AttemptStatus::NotFinished,
+        };
+        match self.summaries.last_mut() {
+            // The replay of a round takes the place of its first battle.
+            Some(summary) if summary.round == round => *summary = unfinished,
+            _ => self.summaries.push(unfinished),
+        }
+        let digest = digest_of(&battle);
+        let units = count_per_player(&battle, |_| true);
+        self.phase = MatchPhase::Fight(Box::new(Fight {
+            round,
+            attempt,
+            nonces,
+            battle,
+            frame: TickFrame::default(),
+            pacer: BattlePacer::default(),
+            previous: Vec::new(),
+            continued: Vec::new(),
+            ended: None,
+        }));
+        self.log(
+            ctx,
+            EventKind::PhaseStarted {
+                phase: PhaseName::Battle,
+            },
+        );
+        // `battle_started` carries the tick-0 digest as a field; the digest
+        // itself is the first event "inside the battle", with its tick.
+        self.log(
+            ctx,
+            EventKind::BattleStarted {
+                seed,
+                units,
+                digest,
+            },
+        );
+        self.last_digest = Some(say_digest(
+            ctx,
+            self.local_slot,
+            self.context(),
+            0,
+            false,
+            digest,
+        ));
+    }
+
+    /// Section 5.4, step 3: runs the ticks that are due after `elapsed_ms`
+    /// more of real time, at the speed in use and at most 8. The tick's
+    /// presentation events are passed on unchanged (R6.6); digests are taken
+    /// at every 30th tick and at the end (R6.28).
+    pub(super) fn run_battle(&mut self, ctx: &mut Ctx<'_>, elapsed_ms: u64) {
+        let speed = u32::from(self.speed_in_use().number());
+        let corrupt_tick = ctx.config.corrupt_tick;
+        let context = self.context();
+        let MatchPhase::Fight(fight) = &mut self.phase else {
+            return;
+        };
+        if fight.ended.is_some() {
+            return;
+        }
+        let due = fight
+            .pacer
+            .ticks_due(elapsed_ms, speed, BattlePacer::MAX_TICKS_PER_FRAME);
+        let mut final_digest = None;
+        for _ in 0..due {
+            fight.previous.clear();
+            fight
+                .previous
+                .extend(fight.battle.units.iter().map(|unit| (unit.id, unit.pos)));
+            let over = step(&mut fight.battle, &mut fight.frame) == BattleStatus::Over;
+            // Section 13.7: "when the state's tick count becomes TICK,
+            // before that tick's digest is taken".
+            if let Some(corrupt_tick) = corrupt_tick {
+                corrupt_if_due(&mut fight.battle, corrupt_tick);
+            }
+            ctx.pending.ticks_run = ctx.pending.ticks_run.saturating_add(1);
+            let tick = fight.battle.tick;
+            for event in &fight.frame.events {
+                ctx.pending
+                    .presentation
+                    .push(PresentationEvent::Battle(*event));
+                // A detail event carries the tick value after the tick it
+                // happened in, as that tick's digest does.
+                if let Some(kind) = detail_event(&fight.battle, event) {
+                    ctx.pending.game_events.push(GameEvent {
+                        context: EventContext {
+                            tick: Some(tick),
+                            ..context
+                        },
+                        kind,
+                    });
+                }
+            }
+            // "When the battle ends on a 30th tick, one Digest is sent for
+            // that tick, with last set."
+            if over || tick.is_multiple_of(DIGEST_EVERY_TICKS) {
+                let digest = digest_of(&fight.battle);
+                self.last_digest = Some(say_digest(
+                    ctx,
+                    self.local_slot,
+                    context,
+                    tick,
+                    over,
+                    digest,
+                ));
+                if over {
+                    final_digest = Some(digest);
+                }
+            }
+            if over {
+                break;
+            }
+        }
+        self.record.set_progress(fight.battle.tick);
+        if let Some(digest) = final_digest {
+            self.end_battle(ctx, digest);
+        }
+    }
+
+    /// R8.15 and R8.16: the battle is over on this client: its result is
+    /// computed from the final state and the Result screen opens. Against
+    /// the AI the result needs no confirmation (section 4.3).
+    fn end_battle(&mut self, ctx: &mut Ctx<'_>, digest: StateDigest) {
+        let context = self.context();
+        let MatchPhase::Fight(fight) = &mut self.phase else {
+            return;
+        };
+        let result = round_result(&fight.battle);
+        ctx.pending.game_events.push(GameEvent {
+            context: EventContext {
+                tick: Some(fight.battle.tick),
+                ..context
+            },
+            kind: EventKind::BattleEnded {
+                survivors: count_per_player(&fight.battle, |unit| unit.alive),
+                digest,
+            },
+        });
+        ctx.pending.game_events.push(GameEvent {
+            context,
+            kind: EventKind::PhaseStarted {
+                phase: PhaseName::Result,
+            },
+        });
+        if let Some(summary) = self.summaries.last_mut() {
+            summary.outcome = Some(result.outcome);
+            summary.winner_team = result.winner_team;
+        }
+        fight.ended = Some(Ended {
+            result,
+            lp: self
+                .state
+                .players
+                .iter()
+                .map(|player| LpChange {
+                    player: player.slot,
+                    before: player.lp,
+                    after: player.lp,
+                })
+                .collect(),
+            digest,
+            status: None,
+            left_ms: 0,
+            done: false,
+        });
+        if self.mode == PlayMode::AgainstAi {
+            self.settle(ctx, AttemptStatus::Verified);
+        }
+    }
+
+    /// Section 7.5: the status of the round on the Result screen is final.
+    /// "LP changes are applied in exactly one case: the round is verified
+    /// (or, against the AI, the battle has ended)"; the statistics of a
+    /// round that does not count are discarded. The screen's 4 s start now
+    /// (R7.22).
+    pub(super) fn settle(&mut self, ctx: &mut Ctx<'_>, status: AttemptStatus) {
+        if status == AttemptStatus::NotFinished {
+            return;
+        }
+        let context = self.context();
+        let MatchPhase::Fight(fight) = &mut self.phase else {
+            return;
+        };
+        let Some(ended) = &mut fight.ended else {
+            return;
+        };
+        if ended.status.is_some() {
+            return;
+        }
+        ended.status = Some(status);
+        ended.left_ms = FLOW_CONSTANTS.result_screen_ms;
+        // R8.30: a match that is decided stays decided.
+        if status == AttemptStatus::Verified && self.decided.is_none() {
+            record_statistics(&mut self.state, &fight.battle);
+            apply_round_result(&mut self.state, &ended.result);
+            for change in &mut ended.lp {
+                if let Some(player) = self.state.player(change.player) {
+                    change.after = player.lp;
+                }
+            }
+            // R8.33: what a counter-picking AI knows of the last round that
+            // counted.
+            for player in &mut self.players {
+                if player.kind == SeatKind::Ai {
+                    player.last_round =
+                        LastRound::of_battle(&fight.battle, &ended.result, player.team);
+                }
+            }
+            let round = self.state.round;
+            self.decided = match match_decision(&self.state) {
+                MatchDecision::Undecided => None,
+                MatchDecision::Won(team) => Some(MatchEnd {
+                    outcome: MatchOutcome::Won,
+                    winner_team: Some(team),
+                    reason: FileEndReason::LifePoints,
+                    out_slot: None,
+                    out_reason: OutReason::None,
+                    round,
+                }),
+                MatchDecision::Draw => Some(MatchEnd {
+                    outcome: MatchOutcome::Draw,
+                    winner_team: None,
+                    reason: FileEndReason::BothOut,
+                    out_slot: None,
+                    out_reason: OutReason::None,
+                    round,
+                }),
+            };
+        }
+        self.record
+            .finish_attempt(fight.battle.tick, ended.digest, status);
+        // Section 13.7: "the last round whose status became final".
+        self.last_check = Some(RoundCheck {
+            round: fight.round,
+            attempt: fight.attempt,
+            status,
+            digest: ended.digest,
+        });
+        if let Some(summary) = self.summaries.last_mut() {
+            summary.status = status;
+        }
+        ctx.pending.game_events.push(GameEvent {
+            context,
+            kind: EventKind::RoundResult {
+                outcome: ended.result.outcome,
+                winner_team: ended.result.winner_team,
+                lp: ended.lp.clone(),
+                status,
+            },
+        });
+    }
+
+    /// Lets the Result screen's 4 s run down, once the status is final.
+    pub(super) fn count_result_clock(&mut self, elapsed_ms: u64) {
+        if let MatchPhase::Fight(fight) = &mut self.phase
+            && let Some(ended) = &mut fight.ended
+            && ended.status.is_some()
+            && !ended.done
+        {
+            ended.left_ms = ended.left_ms.saturating_sub(timer_ms(elapsed_ms));
+        }
+    }
+
+    /// R7.22: the round and attempt the local player may send `Continue`
+    /// for: on the Result screen, once the status is final, before the
+    /// screen is done, once.
+    pub(super) fn local_may_continue(&self) -> Option<(u32, u8)> {
+        let MatchPhase::Fight(fight) = &self.phase else {
+            return None;
+        };
+        let ended = fight.ended.as_ref()?;
+        let may = ended.status.is_some()
+            && !ended.done
+            && self.local_is_person()
+            && !fight.continued.contains(&self.local_slot);
+        may.then_some((fight.round, fight.attempt))
+    }
+
+    /// R7.22: a player's `Continue` for the round and attempt of the battle
+    /// this client is in. One that arrives while the local battle still
+    /// runs is kept: the other client's battle ended first.
+    pub(super) fn hear_continue(&mut self, said: &wire::Continue) {
+        let slot = Slot(said.from);
+        if self.player(slot).is_none() {
+            return;
+        }
+        let MatchPhase::Fight(fight) = &mut self.phase else {
+            return;
+        };
+        if (said.round, said.attempt) == (fight.round, fight.attempt)
+            && !fight.continued.contains(&slot)
+        {
+            fight.continued.push(slot);
+        }
+    }
+
+    /// R7.22: whether "the local player and every other player who is not
+    /// gone have sent Continue". An AI seat continues at once (section
+    /// 8.12).
+    fn all_continued(&self, fight: &Fight) -> bool {
+        self.players
+            .iter()
+            .filter(|player| player.kind == SeatKind::Person && player.gone.is_none())
+            .all(|player| fight.continued.contains(&player.slot))
+    }
+
+    /// R7.7: the `Phase` that follows from the Result screen the match is
+    /// on, if one does: the next build phase after a round that counted and
+    /// did not decide the match, or the replay of a round that was not
+    /// verified on attempt 0.
+    fn phase_after_result(&self) -> Option<(u32, u8, PhaseKind)> {
+        let MatchPhase::Fight(fight) = &self.phase else {
+            return None;
+        };
+        let status = fight.ended.as_ref()?.status?;
+        match status {
+            AttemptStatus::NotVerified if fight.attempt == 0 => {
+                Some((fight.round, 1, PhaseKind::Replay))
+            }
+            AttemptStatus::NotVerified | AttemptStatus::NotFinished => None,
+            // A round that is not confirmed ends a duel (R7.13). With more
+            // than two players the match can go on, and the spec does not
+            // say how (the first milestone has two): here the round simply
+            // did not count, and the next build phase follows as after a
+            // verified round.
+            AttemptStatus::Verified | AttemptStatus::NotConfirmed => self
+                .decided
+                .is_none()
+                .then_some((fight.round.saturating_add(1), 0, PhaseKind::Build)),
+        }
+    }
+
+    /// One step of what follows from the Result screen as it stands; `true`
+    /// when something moved.
+    pub(super) fn result_step(&mut self, ctx: &mut Ctx<'_>) -> bool {
+        let MatchPhase::Fight(fight) = &self.phase else {
+            return false;
+        };
+        let Some(ended) = &fight.ended else {
+            return false;
+        };
+        if ended.status.is_none() {
+            return false;
+        }
+        if !ended.done {
+            // R7.22: "The screen is done when the timer ends, or earlier
+            // when ... every other player who is not gone have sent
+            // Continue".
+            if ended.left_ms == 0 || self.all_continued(fight) {
+                self.finish_result(ctx);
+                return true;
+            }
+            return false;
+        }
+        // "The host sends the next Phase when its own screen is done."
+        if self.paces()
+            && let Some((round, attempt, phase)) = self.phase_after_result()
+        {
+            self.say_and_hear(
+                ctx,
+                Message::Phase(wire::Phase {
+                    from: self.local_slot.0,
+                    round,
+                    attempt,
+                    phase,
+                }),
+            );
+            return true;
+        }
+        false
+    }
+
+    /// R7.22 and section 7.6: the Result screen is done. A round that
+    /// settled the match leads to Game over; otherwise a player who is gone
+    /// forfeits now; and if the match goes on, the match file is handed
+    /// over ("after every Result screen") and the host's `Phase` is
+    /// awaited.
+    pub(super) fn finish_result(&mut self, ctx: &mut Ctx<'_>) {
+        let MatchPhase::Fight(fight) = &mut self.phase else {
+            return;
+        };
+        let Some(ended) = &mut fight.ended else {
+            return;
+        };
+        ended.done = true;
+        let not_verified_again =
+            ended.status == Some(AttemptStatus::NotVerified) && fight.attempt > 0;
+        if let Some(end) = self.decided {
+            self.end_match(ctx, end);
+            return;
+        }
+        if not_verified_again {
+            // R7.12: "the match ends with ... no winner".
+            self.end_match(
+                ctx,
+                MatchEnd {
+                    outcome: MatchOutcome::NotVerified,
+                    winner_team: None,
+                    reason: FileEndReason::None,
+                    out_slot: None,
+                    out_reason: OutReason::None,
+                    round: self.state.round,
+                },
+            );
+            return;
+        }
+        self.gone_players_forfeit(ctx);
+        if self.is_over() {
+            // The one file written now holds the outcome: a Result screen
+            // that ends the match is saved once, not twice.
+            return;
+        }
+        ctx.pending.match_files.push(self.record.file());
+    }
+
+    /// R7.7: the host's `Phase` arrived (on the client that paces the
+    /// match: was sent). Only the one that follows from the match's state
+    /// is of use. One that arrives while the Result screen is still counting
+    /// "ends the screen at once" (R7.22).
+    pub(super) fn hear_phase(&mut self, ctx: &mut Ctx<'_>, said: &wire::Phase) {
+        if said.from != 0 {
+            return;
+        }
+        let asked = (said.round, said.attempt, said.phase);
+        match &self.phase {
+            MatchPhase::Ban(ban) => {
+                if ban.shown.is_some() && asked == (1, 0, PhaseKind::Build) {
+                    self.enter_build(ctx);
+                }
+            }
+            MatchPhase::Fight(fight) => {
+                if self.phase_after_result() != Some(asked) {
+                    return;
+                }
+                if fight.ended.as_ref().is_some_and(|ended| !ended.done) {
+                    self.finish_result(ctx);
+                }
+                // The end of the screen may have ended the match.
+                let MatchPhase::Fight(fight) = &mut self.phase else {
+                    return;
+                };
+                match said.phase {
+                    PhaseKind::Replay => {
+                        // "For a replay nothing is exchanged again: the
+                        // plans and nonces are those of attempt 0."
+                        let nonces = std::mem::take(&mut fight.nonces);
+                        let round = fight.round;
+                        self.begin_battle(ctx, round, said.attempt, nonces);
+                    }
+                    PhaseKind::Build | PhaseKind::Ban => self.enter_build(ctx),
+                }
+            }
+            MatchPhase::Build(_) | MatchPhase::GameOver(_) => {}
+        }
+    }
+}
