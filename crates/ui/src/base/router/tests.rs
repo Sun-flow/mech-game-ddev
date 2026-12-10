@@ -609,11 +609,11 @@ fn focused_name(harness: &Harness<'_, Driver<'_>>) -> Option<String> {
     crate::base::access::harness::focused_stop(harness).map(|stop| stop.label)
 }
 
-/// Section 10.3 (treemom, 2026-12-10): in the lobby chat is a panel docked
+/// Section 10.11, "In the lobby" (A105): in the lobby chat is a panel docked
 /// on the right and always open, with the players and the field; it is
 /// not a menu, so the lobby keeps its input.
 #[test]
-fn section_10_3_lobby_chat_is_docked_on_the_right_and_open() {
+fn section_10_11_lobby_chat_is_docked_on_the_right_and_open() {
     let mut harness = harness(Driver::new(lobby(PlayMode::Online, lobby_chat())));
     harness.run_ok();
     assert_eq!(top(&harness), Some(Screen::Lobby));
@@ -633,7 +633,7 @@ fn section_10_3_lobby_chat_is_docked_on_the_right_and_open() {
 /// `chat.open` or Enter with nothing focused puts focus in the field; Enter
 /// sends and keeps it there; Escape leaves the field and nothing else.
 #[test]
-fn section_10_3_lobby_chat_keys() {
+fn section_10_11_lobby_chat_keys() {
     let mut harness = harness(Driver::new(lobby(PlayMode::Online, lobby_chat())));
     harness.run_ok();
     focus::clear(&harness.ctx);
@@ -660,7 +660,7 @@ fn section_10_3_lobby_chat_keys() {
 /// Chat is hidden while Settings is open over the lobby (Q110), and there
 /// is none in a lobby against the AI.
 #[test]
-fn section_10_3_lobby_chat_hidden_under_settings_and_against_the_ai() {
+fn section_10_11_lobby_chat_hidden_under_settings_and_against_the_ai() {
     let mut harness = harness(Driver::new(lobby(PlayMode::Online, lobby_chat())));
     harness.run_ok();
     ask(&mut harness, ScreenRequest::Open(Screen::Settings));
@@ -687,4 +687,44 @@ fn r11_8_the_lobby_with_docked_chat_passes_the_checks() {
             crate::base::pieces::show_docked_chat(context, &mut chat);
         },
     );
+}
+
+/// Escape in the docked field gives focus back to the control that had it
+/// before `chat.open` moved it, and the panel stays. The lobby is empty
+/// until its package, so the test draws one button of its own.
+#[test]
+fn section_10_11_lobby_escape_gives_focus_back() {
+    let driver = Driver::new(lobby(PlayMode::Online, lobby_chat()));
+    let mut harness = Harness::builder()
+        .with_size(scale::window_in_points(SMALLEST_WINDOW, 100))
+        .with_accessibility_check(false)
+        .build_ui_state(
+            |ui, driver: &mut Driver<'_>| {
+                let _ = ui.button("Ready");
+                let input = UiInput {
+                    view: &driver.view,
+                    settings: &driver.fixture.settings,
+                    camera: &driver.fixture.camera,
+                    actions: &driver.fixture.actions,
+                    events: &[],
+                    now_ms: driver.fixture.now_ms,
+                    app: &driver.fixture.app,
+                };
+                let out = driver.ui.frame_in(ui, &input);
+                driver.outputs.push(out);
+            },
+            driver,
+        );
+    harness.run_ok();
+    harness.get_by_label("Ready").focus();
+    harness.run_ok();
+    assert_eq!(focused_name(&harness).as_deref(), Some("Ready"));
+    harness.state_mut().fixture.actions = vec![Action::ChatOpen];
+    harness.step();
+    harness.state_mut().fixture.actions.clear();
+    harness.run_ok();
+    assert_eq!(focused_name(&harness).as_deref(), Some("Message"));
+    press(&mut harness, Modifiers::NONE, Key::Escape);
+    assert_eq!(focused_name(&harness).as_deref(), Some("Ready"));
+    assert!(harness.query_by_label("Message").is_some());
 }

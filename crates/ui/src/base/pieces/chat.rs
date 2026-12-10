@@ -105,6 +105,10 @@ pub struct ChatState {
     draft: String,
     opener: Option<Id>,
     focus_field: bool,
+    /// Whether the docked field had focus at the end of the last frame: the
+    /// library drops focus on Escape before a frame is drawn, so this is how
+    /// the docked chat knows the press was in its field.
+    docked_field_had_focus: bool,
 }
 
 impl ChatState {
@@ -139,6 +143,9 @@ impl ChatState {
     /// 10.3), as `chat.open` or Enter with nothing focused ask. The text the
     /// key typed this frame is dropped, as in [`ChatState::open`].
     pub fn focus_docked_field(&mut self, ctx: &egui::Context) {
+        if !self.focus_field {
+            self.opener = focus::focused(ctx);
+        }
         self.focus_field = true;
         ctx.input_mut(|input| {
             input
@@ -341,12 +348,15 @@ fn show_panel(
     }
 }
 
-/// The chat of the lobby (section 10.3, treemom's choice of 2026-12-10): a
-/// panel docked on the right edge and always open, with the same players,
-/// messages and field as the open panel. It is not a menu: the lobby beside
-/// it keeps its input. Enter in the field sends the text and keeps focus in
-/// the field; Escape in the field leaves it. The router draws it before the
-/// lobby, so the lobby lays out in the space left of it.
+/// The chat of the lobby (section 10.11, "In the lobby"; A105): a panel
+/// docked on the right edge and always shown, with the same players,
+/// messages and field as the open panel. It does not dim or cover the
+/// lobby, whose controls stay usable. Enter in the field sends the text and
+/// keeps focus in the field; Escape in the field gives focus back to the
+/// control that had it before, or to none. It is 480 points wide, or half
+/// the window where that is narrower, so the lobby keeps room at a large
+/// interface scale. The router draws it before the lobby, so the lobby lays
+/// out in the space left of it.
 pub fn show_docked_chat(context: &mut ScreenContext<'_, '_>, state: &mut ChatState) {
     let ctx = context.egui.clone();
     let Some(chat) = context.input.view.online.chat else {
@@ -358,8 +368,7 @@ pub fn show_docked_chat(context: &mut ScreenContext<'_, '_>, state: &mut ChatSta
     let id = Id::unique("chat_docked");
     let list_id = id.with("messages");
     let field_id = id.with("field");
-    let field_focused = ctx.memory(|memory| memory.has_focus(field_id));
-    let escape = field_focused && focus::take_escape(&ctx);
+    let escape = state.docked_field_had_focus && focus::take_escape(&ctx);
     let scroll = list_scroll(&ctx, list_id);
     let content = ctx.content_rect();
     let width = PANEL_WIDTH_POINTS.min(content.width() / 2.0);
@@ -393,8 +402,12 @@ pub fn show_docked_chat(context: &mut ScreenContext<'_, '_>, state: &mut ChatSta
         state.focus_field = true;
         ctx.request_repaint();
     } else if escape {
-        ctx.memory_mut(|memory| memory.surrender_focus(field_id));
+        state.focus_field = false;
+        // Escape gives focus back to the control that had it before chat
+        // took it, or to none; the panel stays (section 10.11).
+        focus::restore(&ctx, state.opener.take());
     }
+    state.docked_field_had_focus = ctx.memory(|memory| memory.has_focus(field_id));
 }
 
 /// What the panel's body is drawn from.

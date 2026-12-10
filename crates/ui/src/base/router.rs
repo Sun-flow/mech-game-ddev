@@ -137,7 +137,7 @@ impl Ui {
         let chat_shown = input.view.online.chat.is_some()
             && self.settings.is_none()
             && self.escape_menu.is_none();
-        // Section 10.3: in the lobby chat is docked on the right and always
+        // Section 10.11, "In the lobby": chat is docked on the right and always
         // open; elsewhere it is the closed lines and the panel of 10.11.
         let docked = chat_shown && base == Screen::Lobby && top == Screen::Lobby;
         if docked {
