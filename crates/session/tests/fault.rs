@@ -3,20 +3,26 @@
 //! becomes TICK ... if no unit is alive then, nothing happens."
 
 use session::match_flow::corrupt_if_due;
+use sim::data::layout;
 use sim::rules::{apply_plan, begin_round, new_match};
 use sim::state::create_battle;
 use sim::{
     BattleState, Fx, LayoutId, PlannedPack, RoundPlan, Slot, UnitId, UnitKind, Vec2, WallLayoutId,
 };
 
-/// A plan of one pack of `kind` for the player in `slot`, at (x, y).
-fn one_pack(slot: u8, kind: UnitKind, x: i32, y: i32) -> RoundPlan {
+/// A plan of one pack of `kind` for the player in `slot`, with its centre
+/// 200 in from the top-left corner of that player's deploy zone, which is
+/// read from the layout data (section 12.5).
+fn one_pack(slot: u8, kind: UnitKind) -> RoundPlan {
+    let corner = layout(LayoutId::Duel).seats[usize::from(slot)]
+        .deploy_zone
+        .min;
     RoundPlan {
         packs: vec![PlannedPack {
             kind: kind as u8,
             centre: Vec2 {
-                x: Fx::from_int(x),
-                y: Fx::from_int(y),
+                x: corner.x + Fx::from_int(200),
+                y: corner.y + Fx::from_int(200),
             },
             rotated: false,
             first_unit_id: UnitId::from_parts(Slot(slot), 1),
@@ -31,18 +37,10 @@ fn one_pack(slot: u8, kind: UnitKind, x: i32, y: i32) -> RoundPlan {
 fn battle() -> BattleState {
     let mut state = new_match(LayoutId::Duel, WallLayoutId::NONE);
     begin_round(&mut state);
-    apply_plan(
-        &mut state,
-        Slot(0),
-        &one_pack(0, UnitKind::Striker, 200, 200),
-    )
-    .expect("a valid plan for player 0");
-    apply_plan(
-        &mut state,
-        Slot(1),
-        &one_pack(1, UnitKind::Sniper, 1_400, 200),
-    )
-    .expect("a valid plan for player 1");
+    apply_plan(&mut state, Slot(0), &one_pack(0, UnitKind::Striker))
+        .expect("a valid plan for player 0");
+    apply_plan(&mut state, Slot(1), &one_pack(1, UnitKind::Sniper))
+        .expect("a valid plan for player 1");
     create_battle(&state, 7)
 }
 

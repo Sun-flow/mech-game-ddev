@@ -23,7 +23,10 @@ use protocol::message::{
 };
 use protocol::plan::encode_round_plan;
 use protocol::{GameEvent, MatchFile, MatchId, Message, Nonce, StateDigest};
-use sim::{Fx, PlannedPack, RoundOutcome, RoundPlan, Slot, TeamId, UnitId, UnitKind, Vec2};
+use sim::data::layout;
+use sim::{
+    Fx, LayoutId, PlannedPack, RoundOutcome, RoundPlan, Slot, TeamId, UnitId, UnitKind, Vec2,
+};
 
 use super::{player_gone, receive, settle_round};
 use crate::command::{Command, Refusal, SurrenderBlocked};
@@ -1586,7 +1589,18 @@ fn r8_30_a_player_at_0_lp_or_less_is_out_and_the_other_team_wins() {
         let round = index as u32 + 1;
         assert_eq!(client.phase(), PhaseName::Build);
         for _ in 0..to_buy {
-            client.ok(buy_sniper(900 + 40 * snipers, 100));
+            // Rows of 8, 40 apart, from the corner of the joiner's deploy
+            // zone as the layout data gives it (section 12.5).
+            let corner = layout(LayoutId::Duel).seats[1].deploy_zone.min;
+            let (column, row) = (snipers % 8, snipers / 8);
+            client.ok(Command::Draft(DraftEdit::Buy {
+                kind: UnitKind::Sniper,
+                centre: Vec2 {
+                    x: corner.x + Fx::from_int(60 + 40 * column),
+                    y: corner.y + Fx::from_int(100 + 40 * row),
+                },
+                rotated: false,
+            }));
             snipers += 1;
         }
         client.exchange(round, &empty_plan());
