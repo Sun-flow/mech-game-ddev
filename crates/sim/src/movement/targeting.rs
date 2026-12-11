@@ -14,6 +14,14 @@ pub fn choose_targets(state: &mut BattleState, frame: &mut TickFrame) {
         .players
         .iter()
         .any(|player| player.techs[UnitKind::Sentinel as usize].has(Tech::TauntAura));
+    // Step 1 only ever wants the Sentinels that taunt, so they get a grid of
+    // their own: among a crowd, the lookup then reads a handful of units and
+    // not everyone within the Taunt radius. Who is alive and where does not
+    // change during step 2, so this grid answers for the whole step.
+    let mut taunting = UniformGrid::default();
+    if taunt_in_play {
+        taunting.rebuild_with(state, |unit| taunts(state, unit));
+    }
     // The rule reads positions, who is alive and the unit's own old target,
     // and step 2 changes targets only, so writing each target as it is chosen
     // cannot change another unit's choice.
@@ -22,24 +30,30 @@ pub fn choose_targets(state: &mut BattleState, frame: &mut TickFrame) {
         if !unit.alive {
             continue;
         }
-        let target = choose_target(state, &frame.grid, &unit, taunt_in_play);
+        let target = choose_target(state, &frame.grid, &taunting, &unit);
         state.units[index].target = target;
     }
 }
 
+/// Whether `unit` is a Sentinel whose owner has Taunt Aura (R8.3 step 1).
+fn taunts(state: &BattleState, unit: &Unit) -> bool {
+    unit.kind == UnitKind::Sentinel && state.has_tech(unit.owner, unit.kind, Tech::TauntAura)
+}
+
 /// R8.3 for the living unit `unit`: the target it has after this tick's
-/// choice.
+/// choice. `grid` holds every living unit and `taunting` the living
+/// Sentinels whose owner has Taunt Aura, both at the positions of the start
+/// of the step.
 fn choose_target(
     state: &BattleState,
     grid: &UniformGrid,
+    taunting: &UniformGrid,
     unit: &Unit,
-    taunt_in_play: bool,
 ) -> UnitId {
     let constants = rule_constants();
 
-    // 1. Taunt.
-    if taunt_in_play
-        && let Some(sentinel) = nearest_taunting_sentinel(state, grid, unit, constants.taunt_radius)
+    // 1. Taunt. Without the tech in play the grid of Sentinels is empty.
+    if let Some(sentinel) = nearest_taunting_sentinel(state, taunting, unit, constants.taunt_radius)
     {
         return sentinel;
     }
@@ -81,23 +95,20 @@ fn is_living(state: &BattleState, id: UnitId) -> bool {
 type Nearness = (i64, UnitId);
 
 /// R8.3 step 1: the nearest living enemy Sentinel whose owner has Taunt Aura
-/// within `radius` of `unit`.
+/// within `radius` of `unit`. `taunting` is a grid that holds every such
+/// Sentinel; whatever else it holds is passed over.
 fn nearest_taunting_sentinel(
     state: &BattleState,
-    grid: &UniformGrid,
+    taunting: &UniformGrid,
     unit: &Unit,
     radius: Fx,
 ) -> Option<UnitId> {
     let mut nearest: Option<Nearness> = None;
-    grid.for_each_within(state, unit.pos, radius, |index| {
+    taunting.for_each_within(state, unit.pos, radius, |index| {
         let Some(other) = state.units.get(index) else {
             return;
         };
-        let taunts = other.alive
-            && other.team != unit.team
-            && other.kind == UnitKind::Sentinel
-            && state.has_tech(other.owner, other.kind, Tech::TauntAura);
-        if !taunts {
+        if !other.alive || other.team == unit.team || !taunts(state, other) {
             return;
         }
         let key = (dist_sq(unit.pos, other.pos), other.id);
