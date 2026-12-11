@@ -2,9 +2,11 @@
 //! game events, match files and reports are handed over. The real log is
 //! `gamelog`'s; a game whose log could not start carries on without one.
 
+use std::io;
 use std::path::{Path, PathBuf};
 
-use gamelog::Levels;
+use gamelog::feedback::{FeedbackRequest, SavedFeedback};
+use gamelog::{DataFolders, Levels};
 use protocol::match_file::encode_match_file;
 use protocol::{EventLevel, GameEvent, MatchFile, MatchId, MismatchReport};
 use settings::LoggingSettings;
@@ -29,6 +31,18 @@ pub trait LogSink: Send + Sync {
     fn data_folder(&self) -> Option<PathBuf>;
     /// Waits until everything handed over is written.
     fn flush(&self);
+    /// The instance name this copy ended up with (section 13.1).
+    fn instance(&self) -> String;
+    /// The folders of the data folder, when there is one.
+    fn folders(&self) -> Option<DataFolders>;
+    /// Section 13.10: builds and writes a feedback file on the calling
+    /// thread, and writes `feedback_saved`.
+    fn save_feedback(&self, request: &FeedbackRequest) -> io::Result<SavedFeedback>;
+    /// Section 13.1: writes `logs/INSTANCE.running`; gives what a file left
+    /// by a run that did not close cleanly held, if there was one.
+    fn mark_running(&self) -> Option<Option<String>>;
+    /// Section 13.1: deletes `logs/INSTANCE.running` at a clean close.
+    fn clear_running(&self);
 }
 
 /// No log: the data folder could not be found or opened.
@@ -113,6 +127,20 @@ impl LogSink for NoLog {
         None
     }
     fn flush(&self) {}
+    /// The instance asked for is not known here: no log, no file names.
+    fn instance(&self) -> String {
+        "main".to_string()
+    }
+    fn folders(&self) -> Option<DataFolders> {
+        None
+    }
+    fn save_feedback(&self, _request: &FeedbackRequest) -> io::Result<SavedFeedback> {
+        Err(io::Error::new(io::ErrorKind::NotFound, "no data folder"))
+    }
+    fn mark_running(&self) -> Option<Option<String>> {
+        None
+    }
+    fn clear_running(&self) {}
 }
 
 impl LogSink for FileLog {
@@ -141,15 +169,33 @@ impl LogSink for FileLog {
     fn flush(&self) {
         self.0.flush();
     }
+    fn instance(&self) -> String {
+        self.0.instance().to_string()
+    }
+    fn folders(&self) -> Option<DataFolders> {
+        Some(self.0.folders().clone())
+    }
+    fn save_feedback(&self, request: &FeedbackRequest) -> io::Result<SavedFeedback> {
+        self.0.save_feedback(request)
+    }
+    fn mark_running(&self) -> Option<Option<String>> {
+        self.0.mark_running()
+    }
+    fn clear_running(&self) {
+        self.0.clear_running();
+    }
 }
 
 /// A log that records what it is handed, and folders for tests.
 #[cfg(test)]
 pub mod test_support {
+    use std::io;
     use std::path::{Path, PathBuf};
     use std::sync::Mutex;
     use std::sync::atomic::{AtomicU32, Ordering};
+    use std::time::SystemTime;
 
+    use gamelog::feedback::{FeedbackRequest, SavedFeedback, build_feedback, feedback_to_json};
     use gamelog::{DataFolders, GameLog, Levels, LogConfig};
     use protocol::{EventLevel, GameEvent, MatchId, MismatchReport};
 
@@ -163,12 +209,22 @@ pub mod test_support {
         Kept(MatchId),
         Report(MismatchReport),
         Levels(Levels),
+        Feedback(Box<FeedbackRequest>),
+        MarkedRunning,
+        ClearedRunning,
     }
 
     /// A log that keeps what it is handed, in order.
     #[derive(Debug, Default)]
     pub struct Recording {
         entries: Mutex<Vec<Entry>>,
+        /// What `mark_running` gives: a marker left by a run that did not
+        /// close cleanly.
+        pub leftover_marker: Option<Option<String>>,
+        /// The folders it reports; none by default.
+        pub folders: Option<DataFolders>,
+        /// Whether a feedback file fails to be written.
+        pub feedback_fails: bool,
     }
 
     impl Recording {
@@ -212,6 +268,36 @@ pub mod test_support {
             Some(PathBuf::from("data-folder"))
         }
         fn flush(&self) {}
+        fn instance(&self) -> String {
+            "main".to_string()
+        }
+        fn folders(&self) -> Option<DataFolders> {
+            self.folders.clone()
+        }
+        /// Builds the file as the real log does, and names it
+        /// `feedback-20261211-101500.json` in `data-folder/feedback`,
+        /// without writing it.
+        fn save_feedback(&self, request: &FeedbackRequest) -> io::Result<SavedFeedback> {
+            self.push(Entry::Feedback(Box::new(request.clone())));
+            if self.feedback_fails {
+                return Err(io::Error::other("the test's log fails"));
+            }
+            let file = build_feedback(request, SystemTime::UNIX_EPOCH);
+            let name = "feedback-20261211-101500.json".to_string();
+            Ok(SavedFeedback {
+                path: PathBuf::from("data-folder").join("feedback").join(&name),
+                bytes: u64::try_from(feedback_to_json(&file).len()).unwrap_or(u64::MAX),
+                name,
+                file,
+            })
+        }
+        fn mark_running(&self) -> Option<Option<String>> {
+            self.push(Entry::MarkedRunning);
+            self.leftover_marker.clone()
+        }
+        fn clear_running(&self) {
+            self.push(Entry::ClearedRunning);
+        }
     }
 
     /// A fresh, empty folder for one test.
@@ -237,6 +323,7 @@ pub mod test_support {
                 kept: matches.join("kept"),
                 matches,
                 reports: data.join("reports"),
+                feedback: data.join("feedback"),
             };
             let config = LogConfig {
                 instance: instance.to_string(),

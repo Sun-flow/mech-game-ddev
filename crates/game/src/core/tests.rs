@@ -95,6 +95,8 @@ impl Rig {
             settings_path,
             log_dir_custom: false,
             transports,
+            unclean_exit: None,
+            running_marker: false,
         };
         let ctx = egui::Context::default();
         ctx.enable_accesskit();
@@ -1676,6 +1678,8 @@ fn a_debug_key_emptied_at_start_is_not_written_until_the_player_applies_settings
         settings_path: Some(path.clone()),
         log_dir_custom: false,
         transports: no_transports(),
+        unclean_exit: None,
+        running_marker: false,
     };
     let mut core = Core::new(config, Box::new(Seeded::new(7)), Arc::new(NoLog));
     let in_effect = core.settings().controls.bindings.clone();

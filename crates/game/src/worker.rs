@@ -57,6 +57,21 @@ impl Worker {
         }
     }
 
+    /// Section 10.14, Save: hands the worker a feedback file to gather and
+    /// write; the call does not wait. The outcome comes back through
+    /// [`Worker::take_feedback`].
+    pub fn save_feedback(&self, request: gamelog::feedback::FeedbackRequest) {
+        let _ = request;
+        todo!()
+    }
+
+    /// The outcome of a feedback save the worker has finished since this was
+    /// last asked: the file written, or `None` inside when it could not be
+    /// written.
+    pub fn take_feedback(&self) -> Option<Option<gamelog::feedback::SavedFeedback>> {
+        todo!()
+    }
+
     /// Lets the worker finish what it was handed and stops it.
     #[cfg(test)]
     pub fn finish(self) {

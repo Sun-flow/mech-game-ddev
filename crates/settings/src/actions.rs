@@ -60,6 +60,8 @@ pub enum Action {
     GameoverRematch,
     /// `display.toggle_fullscreen`.
     DisplayToggleFullscreen,
+    /// `feedback.open`.
+    FeedbackOpen,
     /// `debug.overlay`.
     DebugOverlay,
     /// `debug.panel`.
@@ -68,7 +70,7 @@ pub enum Action {
 
 impl Action {
     /// The number of actions.
-    pub const COUNT: usize = 26;
+    pub const COUNT: usize = 27;
 
     /// Every action in the order of the table of section 12.10.
     pub const ALL: [Action; Action::COUNT] = [
@@ -96,6 +98,7 @@ impl Action {
         Action::ChatOpen,
         Action::GameoverRematch,
         Action::DisplayToggleFullscreen,
+        Action::FeedbackOpen,
         Action::DebugOverlay,
         Action::DebugPanel,
     ];
@@ -324,6 +327,12 @@ const ROWS: [(Action, &str, &str, ActiveWhen); Action::COUNT] = [
         Action::DisplayToggleFullscreen,
         "display.toggle_fullscreen",
         "F11",
+        ActiveWhen::Everywhere,
+    ),
+    (
+        Action::FeedbackOpen,
+        "feedback.open",
+        "F8",
         ActiveWhen::Everywhere,
     ),
     (

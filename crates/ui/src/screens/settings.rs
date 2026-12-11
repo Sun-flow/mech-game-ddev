@@ -1091,6 +1091,7 @@ pub const ACTION_NAMES: [TextEntry; Action::COUNT] = [
         "settings.action.display_toggle_fullscreen",
         "Toggle fullscreen",
     ),
+    entry("settings.action.feedback_open", "Send feedback"),
     entry("settings.action.debug_overlay", "Debug overlay"),
     entry("settings.action.debug_panel", "Debug panel"),
 ];

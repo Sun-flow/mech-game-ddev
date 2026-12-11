@@ -195,6 +195,34 @@ impl GameLog {
         self.send(Job::SaveReport { report });
     }
 
+    /// Section 13.1, "Did the last run close cleanly": writes
+    /// `logs/INSTANCE.running`, holding the UTC start time in the format of
+    /// section 13.2. If the file was already there, the previous run of
+    /// this instance did not close cleanly: gives back what it held, the
+    /// start time when it held one (`Some(None)` when it held none), after
+    /// writing the file afresh. `None` when there was no such file.
+    pub fn mark_running(&self) -> Option<Option<String>> {
+        todo!()
+    }
+
+    /// Deletes `logs/INSTANCE.running`: the game closes through Quit or the
+    /// window's close button.
+    pub fn clear_running(&self) {
+        todo!()
+    }
+
+    /// Section 13.10: builds the feedback file from the answers and the
+    /// chosen files and writes it in `feedback/`, on the calling thread (the
+    /// worker thread of section 5.3), then writes `feedback_saved`. A file
+    /// that cannot be written gives a warn line, with no path in it.
+    pub fn save_feedback(
+        &self,
+        request: &crate::feedback::FeedbackRequest,
+    ) -> io::Result<crate::feedback::SavedFeedback> {
+        let _ = request;
+        todo!()
+    }
+
     /// Waits until the background thread has written everything handed to
     /// the log so far. Called before the program exits, and by tests.
     pub fn flush(&self) {

@@ -25,8 +25,8 @@ use ui::debug::{
     DebugRequest, DebugViewChoices, SandboxRequest, SandboxSetup, SandboxSide, SandboxSpeed,
 };
 use ui::frame::{
-    AppRequest, AppStatus, DebugTimings, DragPreview, Monitor, UiInput, UiOutput, VideoMode,
-    WorldOverlay,
+    AppRequest, AppStatus, DebugTimings, DragPreview, FeedbackAnswers, FeedbackSave,
+    FeedbackStatus, Monitor, OfferedFile, UiInput, UiOutput, VideoMode, WorldOverlay,
 };
 use ui::screens::build::{HINT_LINE, Hint, HintEffect, HintKey};
 use ui::{Screen, Ui};
@@ -81,6 +81,7 @@ fn section_13_7_the_sandbox_is_the_one_debug_screen() {
             | Screen::GameOver
             | Screen::Settings
             | Screen::EscapeMenu
+            | Screen::Feedback
             | Screen::Sandbox => {}
         }
     }
@@ -305,6 +306,13 @@ fn what_only_game_knows_is_handed_in() {
             refresh_mhz: 60_000,
         }],
     }];
+    // Section 10.14: the files the Feedback screen offers, by file name.
+    let offered = [OfferedFile {
+        kind: protocol::feedback::AttachmentType::Diagnostics,
+        name: "diag-20261211-main.log".to_string(),
+        bytes: 1_500,
+        holds_addresses: true,
+    }];
     let app = AppStatus {
         game_version: "0.2.0",
         debug_tools: false,
@@ -317,6 +325,15 @@ fn what_only_game_knows_is_handed_in() {
         kept_match_file: Some("match-20261210-120000-0a1b2c3d.mgm"),
         match_file_unreadable: false,
         timings: DebugTimings::default(),
+        crash_offer: true,
+        feedback: FeedbackStatus {
+            offered: &offered,
+            save: FeedbackSave::Saved {
+                file: "feedback-20261211-101500.json",
+                bytes: 2_048,
+            },
+            browser_failed: false,
+        },
     };
     assert_eq!(app.monitors.len(), 1);
 
@@ -594,6 +611,26 @@ fn every_request_a_screen_makes_of_game() {
         (AppRequest::CancelKeyCapture, "10.9 Escape cancels"),
         (AppRequest::OpenDataFolder, "10.9 Open data folder"),
         (
+            AppRequest::OpenFeedback { after_crash: false },
+            "10.14 opening the Feedback screen",
+        ),
+        (
+            AppRequest::SaveFeedback(Box::new(FeedbackAnswers {
+                kind: protocol::feedback::FeedbackKind::Balance,
+                severity: None,
+                screen: protocol::feedback::FeedbackScreen::All,
+                repeats: None,
+                ratings: protocol::feedback::Ratings::default(),
+                details: String::new(),
+                wanted: String::new(),
+                attach: Vec::new(),
+                settings: true,
+            })),
+            "10.14 Save",
+        ),
+        (AppRequest::SendFeedbackOnGitHub, "10.14 Send on GitHub"),
+        (AppRequest::ShowFeedbackFile, "10.14 Send it myself"),
+        (
             AppRequest::Debug(DebugRequest::Sandbox(SandboxRequest::Step)),
             "13.7 debug tools",
         ),
@@ -612,6 +649,10 @@ fn every_request_a_screen_makes_of_game() {
             | AppRequest::CaptureKey
             | AppRequest::CancelKeyCapture
             | AppRequest::OpenDataFolder
+            | AppRequest::OpenFeedback { .. }
+            | AppRequest::SaveFeedback(_)
+            | AppRequest::SendFeedbackOnGitHub
+            | AppRequest::ShowFeedbackFile
             | AppRequest::Debug(_) => {}
         }
     }

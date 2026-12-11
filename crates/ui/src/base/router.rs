@@ -87,6 +87,7 @@ struct States {
     game_over: screens::game_over::State,
     settings: screens::settings::State,
     escape_menu: screens::escape_menu::State,
+    feedback: screens::feedback::State,
     sandbox: screens::sandbox::State,
     debug_overlay: debug::overlay::State,
     debug_panel: debug::panel::State,
@@ -363,6 +364,7 @@ impl Ui {
                     self.focus_restored = true;
                 }
             }
+            ScreenRequest::OpenFeedbackAfterCrash => {}
             ScreenRequest::Open(screen) => {
                 tracing::debug!(?screen, ?top, "a screen asked for a screen it cannot open");
             }
@@ -454,6 +456,7 @@ impl Frame<'_> {
             Screen::GameOver => screens::game_over::show(context, &mut states.game_over),
             Screen::Settings => screens::settings::show(context, &mut states.settings),
             Screen::EscapeMenu => screens::escape_menu::show(context, &mut states.escape_menu),
+            Screen::Feedback => screens::feedback::show(context, &mut states.feedback),
             Screen::Sandbox => screens::sandbox::show(context, &mut states.sandbox),
         }
     }

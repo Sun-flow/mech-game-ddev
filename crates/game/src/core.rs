@@ -67,6 +67,13 @@ pub struct CoreConfig {
     pub log_dir_custom: bool,
     /// What makes a transport when the player hosts or joins (section 5.2).
     pub transports: TransportFactory,
+    /// Section 13.1 (Q230): the start found `INSTANCE.running` left by a
+    /// run that did not close cleanly, holding this start time when it held
+    /// one. The main menu then offers a report (section 10.2).
+    pub unclean_exit: Option<Option<String>>,
+    /// Whether this run wrote `INSTANCE.running`, which a clean close
+    /// deletes: not for a replay or the bench scene.
+    pub running_marker: bool,
 }
 
 /// The window as the frame needs to know it.
@@ -103,6 +110,14 @@ pub enum Effect {
         /// The exit status: 0 within the limit, 1 not.
         status: u8,
     },
+    /// Start the system's browser on this address: "Send on GitHub"
+    /// (section 13.10). If it cannot be started, the event loop calls
+    /// [`Core::browser_failed`].
+    OpenBrowser(String),
+    /// Ask the system's file manager to show this feedback file: "Send it
+    /// myself" (section 13.10). The path contains the user's name and is
+    /// never logged or shown.
+    ShowFile(PathBuf),
     /// Put the window into this display mode (section 10.9).
     SetDisplay {
         /// What the window is to be.
@@ -467,6 +482,25 @@ impl Core {
         self.log.flush();
     }
 
+    /// "Send on GitHub" could not start the browser: the Feedback screen
+    /// says "Could not open the browser." (section 10.14).
+    pub fn browser_failed(&mut self) {
+        todo!()
+    }
+
+    /// The graphics interface the renderer runs on, for the feedback file's
+    /// `graphics_backend` (section 13.10); `none` until a device is made.
+    pub fn set_graphics_backend(&mut self, backend: protocol::feedback::GraphicsBackend) {
+        let _ = backend;
+        todo!()
+    }
+
+    /// The game closes through Quit or the window's close button: the
+    /// marker `INSTANCE.running` is deleted (section 13.1).
+    pub fn close_cleanly(&mut self) {
+        todo!()
+    }
+
     /// The client settings in effect.
     pub fn settings(&self) -> &Settings {
         &self.settings
@@ -632,6 +666,8 @@ impl Core {
                 tick_average_us: self.ticks.average_us(),
                 frame_us: self.times.frame_us(),
             },
+            crash_offer: false,
+            feedback: ui::frame::FeedbackStatus::default(),
         };
         let input = UiInput {
             view: &view,
@@ -692,6 +728,10 @@ impl Core {
                 Some(folder) => self.effects.push(Effect::OpenFolder(folder)),
                 None => tracing::warn!("there is no data folder to open"),
             },
+            AppRequest::OpenFeedback { .. }
+            | AppRequest::SaveFeedback(_)
+            | AppRequest::SendFeedbackOnGitHub
+            | AppRequest::ShowFeedbackFile => todo!(),
             AppRequest::Debug(request) => self.tools.request(&request),
         }
     }

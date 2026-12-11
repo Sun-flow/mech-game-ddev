@@ -373,6 +373,7 @@ impl Shell {
                     self.opened.push(child);
                 }
             }
+            Effect::OpenBrowser(_) | Effect::ShowFile(_) => todo!(),
             Effect::SetDisplay { plan, centre } => {
                 if let Some(view) = self.view.as_ref() {
                     apply_display(&view.window, &self.monitors, plan, centre);

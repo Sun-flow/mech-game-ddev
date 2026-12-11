@@ -134,3 +134,15 @@ pub fn start_events(game_version: &str, reset: Option<ResetReason>) -> Vec<GameE
     });
     std::iter::once(started).chain(reset).collect()
 }
+
+/// Section 13.1, "Did the last run close cleanly": once the log holds its
+/// lock, `INSTANCE.running` is written, except for a replay and the bench
+/// scene (`writes_marker` false). Gives what a marker left by a run that
+/// did not close cleanly held, and the `unclean_exit` event for it.
+pub fn mark_running(
+    log: &dyn crate::logsink::LogSink,
+    writes_marker: bool,
+) -> (Option<Option<String>>, Vec<GameEvent>) {
+    let _ = (log, writes_marker);
+    todo!()
+}

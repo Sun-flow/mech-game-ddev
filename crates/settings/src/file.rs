@@ -507,6 +507,32 @@ fn logging_lines(settings: &Settings) -> String {
     text
 }
 
+/// One value of the settings file, as plain data: what another crate needs
+/// to hand the settings on without the TOML library (the feedback file,
+/// section 13.10).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum FileValue {
+    /// `true` or `false`.
+    Bool(bool),
+    /// A whole number.
+    Integer(u32),
+    /// Text, such as the name of an enum setting's value.
+    Text(String),
+    /// The two slots of a binding, `""` for an empty one.
+    Slots([String; 2]),
+    /// A table: `[controls.bindings]`.
+    Table(Vec<(String, FileValue)>),
+}
+
+/// The groups of the settings file and their keys and values, in the order
+/// and with the names and values of [`to_toml`]; `[controls.bindings]` is a
+/// table under the key `bindings` of `controls`, with one entry per action
+/// that differs from its default. `version` is not a group and is left out.
+#[expect(unused_variables, reason = "the body follows the interface commit")]
+pub fn to_groups(settings: &Settings) -> Vec<(&'static str, Vec<(String, FileValue)>)> {
+    todo!()
+}
+
 /// The text of the settings file for these settings, in the layout of
 /// section 12.11. `[controls.bindings]` holds one entry per action that
 /// differs from its default.

@@ -9,6 +9,7 @@ mod cli;
 mod clock;
 mod core;
 mod display;
+mod feedback;
 mod input;
 mod keys;
 mod logsink;
@@ -83,6 +84,8 @@ fn main() -> ExitCode {
             settings_path,
             log_dir_custom,
             transports: transport::TransportFactory::network(),
+            unclean_exit: None,
+            running_marker: false,
         },
         Box::new(OsRandom),
         log,
