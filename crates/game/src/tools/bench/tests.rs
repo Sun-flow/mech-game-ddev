@@ -155,6 +155,70 @@ fn section_9_3_the_report_and_the_exit_status() {
     assert!(text.contains("window 800 x 600 pixels\nframes 0\nmedian -\np95 -\n"));
 }
 
+/// Section 13.1: "the bench scene's result is also written to the
+/// diagnostics file as one line", and a diagnostics line is one line
+/// (section 13.2).
+#[test]
+fn section_13_1_the_result_for_the_diagnostics_file_is_one_line() {
+    let mut samples = vec![50_000; FRAMES_NOT_COUNTED];
+    samples.extend(std::iter::repeat_n(LIMIT_US, 20));
+    let (text, _) = report(1920, 1080, &samples);
+    let line = Bench::diagnostics_line(&text, "Intel(R) UHD Graphics (IntegratedGpu, Vulkan)");
+    assert_eq!(
+        line,
+        "bench-scene duel-2000; window 1920 x 1080 pixels; frames 20; median 16.700 ms; \
+         p95 16.700 ms; limit 16.700 ms; ok; adapter Intel(R) UHD Graphics (IntegratedGpu, Vulkan)"
+    );
+    assert!(!line.chars().any(char::is_control), "{line:?}");
+}
+
+/// Nothing the report prints is left out of the line, whatever the result.
+#[test]
+fn section_13_1_the_line_holds_every_line_of_the_report() {
+    let mut over = vec![0; FRAMES_NOT_COUNTED];
+    over.extend(std::iter::repeat_n(LIMIT_US + 1, 3));
+    for (width, height, samples) in [(2560, 1440, over.as_slice()), (800, 600, &[][..])] {
+        let (text, _) = report(width, height, samples);
+        let line = Bench::diagnostics_line(&text, "Some Card (DiscreteGpu, Dx12)");
+        let mut rest = line.as_str();
+        let mut lines = 0;
+        for printed in text.lines() {
+            let at = rest
+                .find(printed)
+                .unwrap_or_else(|| panic!("{printed:?} in {line:?}"));
+            rest = &rest[at + printed.len()..];
+            lines += 1;
+        }
+        assert_eq!(lines, 7, "{text:?}");
+        assert!(
+            rest.ends_with("adapter Some Card (DiscreteGpu, Dx12)"),
+            "{line:?}"
+        );
+        assert_eq!(line.lines().count(), 1, "{line:?}");
+    }
+}
+
+/// The adapter's name comes from the graphics driver: whatever it holds,
+/// the line stays one line. With no adapter to name, a dash stands for it,
+/// as for a value the report does not have.
+#[test]
+fn section_13_1_the_adapter_cannot_break_the_line() {
+    let (text, _) = report(1920, 1080, &[]);
+    let line = Bench::diagnostics_line(&text, "Odd\r\nCard\t(Other,\u{1b}[0m Gl)\n\u{85}\u{2028}");
+    assert!(
+        line.ends_with("; over; adapter Odd Card (Other, [0m Gl)"),
+        "{line:?}"
+    );
+    assert!(!line.chars().any(char::is_control), "{line:?}");
+    assert_eq!(line.lines().count(), 1, "{line:?}");
+    assert!(!line.contains('\u{2028}'), "{line:?}");
+
+    for none in ["", " \n\t"] {
+        let line = Bench::diagnostics_line(&text, none);
+        assert!(line.ends_with("; over; adapter -"), "{line:?}");
+    }
+}
+
 fn small_scenario(ticks: u32) -> Scenario {
     let mut sides = [SandboxSide {
         packs: [0; UnitKind::COUNT],
