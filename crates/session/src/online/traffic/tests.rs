@@ -11,8 +11,8 @@
 
 mod api {
     pub(crate) use crate::{
-        Command, RandomSource, Refusal, ReportRequest, Session, SessionConfig, TransportInput,
-        TransportRequest, draft, view,
+        Command, PresentationEvent, RandomSource, Refusal, ReportRequest, Session, SessionConfig,
+        TransportInput, TransportRequest, draft, view,
     };
 }
 #[path = "../../../tests/support/mod.rs"]
@@ -1460,6 +1460,44 @@ fn battles_ended_on(table: &Table, client: usize) -> Vec<EventKind> {
         .collect()
 }
 
+/// The presentation events of battle ticks that a client's updates passed
+/// on so far (R6.6), in order.
+fn battle_events_shown_on(table: &Table, client: usize) -> Vec<sim::BattleEvent> {
+    table.clients[client]
+        .presentation
+        .iter()
+        .filter_map(|event| match event {
+            api::PresentationEvent::Battle(event) => Some(*event),
+            api::PresentationEvent::MatchStarted => None,
+        })
+        .collect()
+}
+
+/// What a client's log holds of the battles it ran, in order (section
+/// 13.2): `battle_started`, every `digest_sent`, the detail events of the
+/// ticks, `battle_ended` and `round_result`, each with its round, attempt
+/// and tick.
+fn logged_of_battles_on(table: &Table, client: usize) -> Vec<GameEvent> {
+    table.clients[client]
+        .events
+        .iter()
+        .filter(|event| {
+            matches!(
+                event.kind.name(),
+                "battle_started"
+                    | "digest_sent"
+                    | "unit_died"
+                    | "unit_spawned"
+                    | "barrier_broken"
+                    | "rocket_intercepted"
+                    | "battle_ended"
+                    | "round_result"
+            )
+        })
+        .cloned()
+        .collect()
+}
+
 /// The `mismatch` events a client wrote, in order, each with its match,
 /// round, attempt and tick (the report's `first_bad_tick`) and the name of
 /// its report.
@@ -1508,6 +1546,13 @@ fn surrender_and_stay(table: &mut Table, slot: u8) {
 /// to its end by itself (HR3), finds it verified like everybody else, and
 /// is in Build 2 with the others. It then watches round 2 as it happens,
 /// and reaches Game over with the others.
+///
+/// Section 5.4, step 3: "a slow frame never causes a burst". The battle it
+/// missed is computed within one update and was never shown, so none of its
+/// ticks' presentation events are passed on: there is no frame they belong
+/// to. What it writes to the log is what a client that watched the battle
+/// writes (section 13.2): the detail events, every digest, the battle's end
+/// and the round's result.
 #[test]
 fn r7_7_with_eight_players_a_player_who_is_out_follows_the_hosts_phases_to_game_over() {
     let seats = usize::from(SEATS);
@@ -1558,6 +1603,24 @@ fn r7_7_with_eight_players_a_player_who_is_out_follows_the_hosts_phases_to_game_
     assert_eq!(table.statuses(watcher), vec![AttemptStatus::Verified]);
     assert_eq!(life_points_on(&table, watcher), life_points_on(&table, 0));
     assert_eq!(count_named(&table, watcher, "mismatch"), 0);
+    // The battle that was not shown passed on none of its ticks' events,
+    // where the host, which showed it, passed on every one of them.
+    assert_eq!(battle_events_shown_on(&table, watcher), Vec::new());
+    let shown_in_round_1 = battle_events_shown_on(&table, 0);
+    assert!(shown_in_round_1.len() > 2, "{shown_in_round_1:?}");
+    // Its log holds the battle as the host's does: the same digests at the
+    // same ticks, the same detail events, the same end and result.
+    let logged = logged_of_battles_on(&table, watcher);
+    assert_eq!(logged, logged_of_battles_on(&table, 0));
+    let named = |name: &str| {
+        logged
+            .iter()
+            .filter(|event| event.kind.name() == name)
+            .count()
+    };
+    assert!(named("digest_sent") > 2);
+    assert!(named("unit_died") > 0);
+    assert_eq!(named("round_result"), 1);
 
     // Round 2: it watches the battle as it happens.
     table.lock_in_all();
@@ -1573,6 +1636,13 @@ fn r7_7_with_eight_players_a_player_who_is_out_follows_the_hosts_phases_to_game_
             "client {client}"
         );
     }
+    // A battle it shows passes on its ticks' events as on any client.
+    let shown_by_host = battle_events_shown_on(&table, 0);
+    assert!(shown_by_host.len() > shown_in_round_1.len());
+    assert_eq!(
+        battle_events_shown_on(&table, watcher),
+        shown_by_host[shown_in_round_1.len()..]
+    );
     table.continue_all();
     for client in 0..seats {
         assert_eq!(table.phase(client), Some(PhaseName::Build));

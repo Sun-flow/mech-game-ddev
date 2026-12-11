@@ -29,8 +29,8 @@ use super::api::view::{
     RoundSummary, SyncLine,
 };
 use super::api::{
-    Command, RandomSource, Refusal, ReportRequest, Session, SessionConfig, TransportInput,
-    TransportRequest,
+    Command, PresentationEvent, RandomSource, Refusal, ReportRequest, Session, SessionConfig,
+    TransportInput, TransportRequest,
 };
 
 /// The game version the test sessions are told.
@@ -99,6 +99,8 @@ pub struct Client {
     pub events: Vec<GameEvent>,
     pub files: Vec<MatchFile>,
     pub reports: Vec<ReportRequest>,
+    /// Every presentation event, in order (section 5.4, step 2).
+    pub presentation: Vec<PresentationEvent>,
     /// Every message the session asked the transport to send, in order.
     pub sent: Vec<Message>,
     /// Every transport request, in order.
@@ -121,6 +123,7 @@ impl Client {
         self.events.extend(output.game_events);
         self.files.extend(output.match_files);
         self.reports.extend(output.report_requests);
+        self.presentation.extend(output.presentation);
         for request in output.transport {
             self.requests.push(request.clone());
             let Some(transport) = &mut self.transport else {
@@ -202,6 +205,7 @@ impl Table {
             events: Vec::new(),
             files: Vec::new(),
             reports: Vec::new(),
+            presentation: Vec::new(),
             sent: Vec::new(),
             requests: Vec::new(),
             frozen: false,
