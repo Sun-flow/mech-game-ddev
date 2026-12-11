@@ -9,6 +9,9 @@
 //! world overlay is handed on to `render` with the rest of the frame.
 
 use camera::{Camera, CameraInput, ViewRect};
+use protocol::feedback::{
+    AttachmentType, FeedbackKind, FeedbackScreen, Ratings, Repeats, Severity,
+};
 use session::view::View;
 use session::{Command, PresentationEvent};
 use settings::{Action, KeyChord, Settings};
@@ -88,6 +91,88 @@ pub struct AppStatus<'a> {
     pub match_file_unreadable: bool,
     /// The timings of the debug overlay (section 13.7).
     pub timings: DebugTimings,
+    /// Section 10.2 (Q230): the start found that the game had not closed
+    /// cleanly. The main menu shows "The game closed unexpectedly last
+    /// time." and its "Send feedback" while this is set; `game` clears it
+    /// when the player leaves the main menu.
+    pub crash_offer: bool,
+    /// What the Feedback screen shows of `game`'s work (section 10.14).
+    pub feedback: FeedbackStatus<'a>,
+}
+
+/// What `game` tells the Feedback screen (section 10.14): the files it
+/// offers, how the save went and whether the browser could be started.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct FeedbackStatus<'a> {
+    /// The files offered, in the order the form lists them: gathered when
+    /// the screen opened ([`AppRequest::OpenFeedback`]).
+    pub offered: &'a [OfferedFile],
+    /// The save, once Save was pressed.
+    pub save: FeedbackSave<'a>,
+    /// "Send on GitHub" could not start the browser: "Could not open the
+    /// browser."
+    pub browser_failed: bool,
+}
+
+/// One file the Feedback screen offers: a check box labelled with its
+/// kind, its file name and its size (section 10.14).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct OfferedFile {
+    /// What kind of file it is.
+    pub kind: AttachmentType,
+    /// Its file name only, never its path.
+    pub name: String,
+    /// Its size on disk.
+    pub bytes: u64,
+    /// A diagnostics log that holds network addresses (section 13.2): it is
+    /// offered unticked and marked "Holds network addresses" (Q227).
+    pub holds_addresses: bool,
+}
+
+/// How the save of a feedback file stands (section 10.14, "States").
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum FeedbackSave<'a> {
+    /// Save was not pressed since the screen opened.
+    #[default]
+    Idle,
+    /// The files are gathered and written on the worker thread.
+    Saving,
+    /// Written.
+    Saved {
+        /// The file name only.
+        file: &'a str,
+        /// Its size on disk.
+        bytes: u64,
+    },
+    /// "The file could not be saved."
+    NotSaved,
+}
+
+/// The answers of the Feedback screen, as Save hands them to `game`
+/// (section 10.14). `game` adds what only it knows and has `gamelog` build
+/// and write the file (section 13.10).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct FeedbackAnswers {
+    /// About.
+    pub kind: FeedbackKind,
+    /// How bad, as chosen: `None` is "Not sure". The file holds it only for
+    /// a problem.
+    pub severity: Option<Severity>,
+    /// Where.
+    pub screen: FeedbackScreen,
+    /// How often, as chosen. The file holds it only for a problem.
+    pub repeats: Option<Repeats>,
+    /// The six ratings.
+    pub ratings: Ratings,
+    /// The first text, as typed.
+    pub details: String,
+    /// The second text, as typed.
+    pub wanted: String,
+    /// One box per offered file, in the order of
+    /// [`FeedbackStatus::offered`]: whether it is ticked.
+    pub attach: Vec<bool>,
+    /// Whether "Settings (without your name)" is ticked.
+    pub settings: bool,
 }
 
 /// A monitor as the system reports it (section 10.9, "Display").
@@ -250,6 +335,23 @@ pub enum AppRequest {
     /// Section 10.9, Open data folder: open the folder that holds `logs`,
     /// `matches` and `reports`.
     OpenDataFolder,
+    /// Section 10.14: the Feedback screen opened. `game` gathers the files
+    /// it offers ([`FeedbackStatus::offered`]) and forgets the last save.
+    /// `after_crash` when it opened from the crash offer of the main menu
+    /// (section 10.2): the files of the run that did not close are offered.
+    OpenFeedback {
+        /// Opened from the crash offer.
+        after_crash: bool,
+    },
+    /// Section 10.14, Save: gather the ticked files and write the feedback
+    /// file, on the worker thread.
+    SaveFeedback(Box<FeedbackAnswers>),
+    /// Section 10.14, "Send on GitHub": open the system's browser on a new
+    /// issue filled in from the saved file (section 13.10).
+    SendFeedbackOnGitHub,
+    /// Section 10.14, "Send it myself": show the saved file in the system's
+    /// file manager (section 13.10).
+    ShowFeedbackFile,
     /// Section 13.7: a request of the debug tools.
     Debug(DebugRequest),
 }

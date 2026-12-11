@@ -114,3 +114,70 @@ fn the_re_run_happens_on_a_thread_of_its_own() {
     worker.finish();
     assert_eq!(log.entries().len(), 1);
 }
+
+/// A feedback request with nothing to gather.
+fn feedback_request() -> gamelog::feedback::FeedbackRequest {
+    use protocol::feedback::{FeedbackKind, FeedbackScreen, GraphicsBackend, Ratings};
+    gamelog::feedback::FeedbackRequest {
+        game_version: "0.2.0".to_string(),
+        os: protocol::event::Os::Linux,
+        graphics_backend: GraphicsBackend::Vulkan,
+        instance: "main".to_string(),
+        kind: FeedbackKind::Idea,
+        severity: None,
+        screen: FeedbackScreen::MainMenu,
+        repeats: None,
+        ratings: Ratings::default(),
+        match_id: None,
+        round: None,
+        after_crash: false,
+        details: "More maps".to_string(),
+        wanted: String::new(),
+        settings: None,
+        files: Vec::new(),
+    }
+}
+
+/// Waits for the worker's answer to a feedback save.
+fn feedback_outcome(worker: &Worker) -> Option<gamelog::feedback::SavedFeedback> {
+    for _ in 0..500 {
+        if let Some(outcome) = worker.take_feedback() {
+            return outcome;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    panic!("the worker gave no answer");
+}
+
+/// Section 10.14, Saving: the files are gathered and written on the worker
+/// thread, and the outcome comes back once.
+#[test]
+fn section_10_14_a_feedback_file_is_saved_on_the_worker() {
+    let log = Arc::new(Recording::default());
+    let worker = Worker::start(log.clone(), report_of);
+    assert_eq!(worker.take_feedback(), None);
+    worker.save_feedback(feedback_request());
+    let saved = feedback_outcome(&worker).expect("written");
+    assert_eq!(saved.name, "feedback-20261211-101500.json");
+    assert_eq!(saved.file.details, "More maps");
+    assert_eq!(worker.take_feedback(), None, "once");
+    worker.finish();
+    assert_eq!(
+        log.entries(),
+        vec![Entry::Feedback(Box::new(feedback_request()))]
+    );
+}
+
+/// Section 10.14, Not saved: a file that cannot be written comes back as
+/// `None`.
+#[test]
+fn section_10_14_a_feedback_file_that_cannot_be_written() {
+    let log = Arc::new(Recording {
+        feedback_fails: true,
+        ..Recording::default()
+    });
+    let worker = Worker::start(log.clone(), report_of);
+    worker.save_feedback(feedback_request());
+    assert_eq!(feedback_outcome(&worker), None);
+    worker.finish();
+}

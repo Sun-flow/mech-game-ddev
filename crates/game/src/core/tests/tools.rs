@@ -83,6 +83,8 @@ fn rig_with_fault(log: Arc<Recording>, corrupt_tick: Option<u32>) -> Rig {
         settings_path: None,
         log_dir_custom: false,
         transports: no_transports(),
+        unclean_exit: None,
+        running_marker: false,
     };
     let ctx = egui::Context::default();
     ctx.enable_accesskit();

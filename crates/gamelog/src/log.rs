@@ -20,7 +20,10 @@ use protocol::{EventContext, EventKind, EventLevel, GameEvent, MatchId, Mismatch
 use serde_json::Value;
 
 use crate::folders::DataFolders;
+
 use crate::json::{event_to_json, report_to_json};
+/// The target this crate's own diagnostics lines are written with.
+pub(crate) use diagnostics::OWN_TARGET;
 
 /// The diagnostics level of our own crates (section 12.11). Output from
 /// other crates stays at warn.
@@ -126,6 +129,11 @@ impl GameLog {
         let levels = Arc::new(RwLock::new(config.levels));
         let writer = Writer::open(&folders, &instance, Arc::clone(&levels), now)?;
         let (jobs, received_jobs) = mpsc::channel();
+        if config.levels.network_diagnostics {
+            // Section 13.2: the line comes before any line of the network
+            // library, which the diagnostics route lets through.
+            let _ = jobs.send(diag_job(crate::feedback::NETWORK_DIAGNOSTICS_MESSAGE));
+        }
         let writer = thread::Builder::new()
             .name("gamelog".into())
             .spawn(move || writer.run(&received_jobs))?;
@@ -154,7 +162,13 @@ impl GameLog {
 
     /// Applies changed levels.
     pub fn set_levels(&self, levels: Levels) {
-        *self.levels.write().unwrap_or_else(PoisonError::into_inner) = levels;
+        let mut current = self.levels.write().unwrap_or_else(PoisonError::into_inner);
+        if levels.network_diagnostics && !current.network_diagnostics {
+            // Section 13.2: the line comes before any line of the network
+            // library, which the new levels let through.
+            self.send(diag_job(crate::feedback::NETWORK_DIAGNOSTICS_MESSAGE));
+        }
+        *current = levels;
     }
 
     /// Writes one game event as a line of
@@ -195,6 +209,88 @@ impl GameLog {
         self.send(Job::SaveReport { report });
     }
 
+    /// Section 13.1, "Did the last run close cleanly": writes
+    /// `logs/INSTANCE.running`, holding the UTC start time in the format of
+    /// section 13.2. If the file was already there, the previous run of
+    /// this instance did not close cleanly: gives back what it held, the
+    /// start time when it held one (`Some(None)` when it held none), after
+    /// writing the file afresh. `None` when there was no such file.
+    pub fn mark_running(&self) -> Option<Option<String>> {
+        let path = self.running_path();
+        let left = fs::read(&path).ok().map(|bytes| {
+            let text = String::from_utf8_lossy(&bytes).trim().to_string();
+            crate::feedback::is_log_time(&text).then_some(text)
+        });
+        let started = clock::rfc3339_millis(SystemTime::now());
+        if fs::write(&path, started).is_err() {
+            self.warn("the marker of a running game could not be written");
+        }
+        left
+    }
+
+    /// Deletes `logs/INSTANCE.running`: the game closes through Quit or the
+    /// window's close button.
+    pub fn clear_running(&self) {
+        let _ = fs::remove_file(self.running_path());
+    }
+
+    /// Section 13.10: builds the feedback file from the answers and the
+    /// chosen files and writes it in `feedback/`, on the calling thread (the
+    /// worker thread of section 5.3), then writes `feedback_saved`. A file
+    /// that cannot be read, or a feedback file that cannot be written, gives
+    /// a warn line, with no path in it.
+    pub fn save_feedback(
+        &self,
+        request: &crate::feedback::FeedbackRequest,
+    ) -> io::Result<crate::feedback::SavedFeedback> {
+        let now = SystemTime::now();
+        let (file, unreadable) = crate::feedback::build_feedback_noting(request, now);
+        for name in unreadable {
+            self.warn(&crate::feedback::unreadable_line(&name));
+        }
+        let (name, path, bytes) =
+            match crate::feedback::write_feedback(&self.folders.feedback, &file, now) {
+                Ok(written) => written,
+                Err(error) => {
+                    self.warn("a feedback file could not be written");
+                    return Err(error);
+                }
+            };
+        self.event(GameEvent {
+            context: EventContext::default(),
+            kind: EventKind::FeedbackSaved {
+                file: name.clone(),
+                kind: file.kind,
+                severity: file.severity,
+                screen: file.screen,
+                attachments: u32::try_from(file.files.len()).unwrap_or(u32::MAX),
+            },
+        });
+        Ok(crate::feedback::SavedFeedback {
+            name,
+            path,
+            bytes,
+            file,
+        })
+    }
+
+    /// `logs/INSTANCE.running`.
+    fn running_path(&self) -> PathBuf {
+        self.folders.logs.join(format!("{}.running", self.instance))
+    }
+
+    /// Writes a warning of this crate to this log's diagnostics file, if the
+    /// diagnostics level lets it through. It names no path.
+    fn warn(&self, message: &str) {
+        if diagnostics::allows(
+            &read_levels(&self.levels),
+            diagnostics::OWN_TARGET,
+            &tracing::Level::WARN,
+        ) {
+            self.send(diag_job(message));
+        }
+    }
+
     /// Waits until the background thread has written everything handed to
     /// the log so far. Called before the program exits, and by tests.
     pub fn flush(&self) {
@@ -220,6 +316,20 @@ impl Drop for GameLog {
         if let Some(writer) = self.writer.take() {
             let _ = writer.join();
         }
+    }
+}
+
+/// A warn line of this crate for the diagnostics file, made now.
+fn diag_job(message: &str) -> Job {
+    let time = SystemTime::now();
+    Job::Diag {
+        time,
+        line: diagnostics::line(
+            time,
+            &tracing::Level::WARN,
+            diagnostics::OWN_TARGET,
+            message,
+        ),
     }
 }
 
@@ -511,7 +621,7 @@ fn push_json_field(line: &mut String, name: &str, value: &Value) {
 /// UTC calendar arithmetic from the wall clock. There is no date library:
 /// days are counted from 1970-01-01 with the civil-calendar algorithm of
 /// Howard Hinnant (proleptic Gregorian, eras of 400 years).
-mod clock {
+pub(crate) mod clock {
     use std::time::{SystemTime, UNIX_EPOCH};
 
     const MILLIS_PER_DAY: u64 = 86_400_000;
@@ -643,7 +753,7 @@ mod clock {
 }
 
 /// The names of instances and files.
-mod names {
+pub(crate) mod names {
     use std::io;
     use std::time::SystemTime;
 
@@ -740,7 +850,7 @@ mod names {
 }
 
 /// Files in the log and match folders.
-mod files {
+pub(crate) mod files {
     use std::fs::{self, File, OpenOptions};
     use std::io::{self, BufWriter, Write};
     use std::path::{Path, PathBuf};
@@ -820,7 +930,7 @@ mod files {
 
     /// The names of the entries of a folder that are text; none when the
     /// folder cannot be read.
-    fn entry_names(folder: &Path) -> Vec<String> {
+    pub fn entry_names(folder: &Path) -> Vec<String> {
         fs::read_dir(folder)
             .map(|entries| {
                 entries

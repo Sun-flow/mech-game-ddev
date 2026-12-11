@@ -8,7 +8,7 @@ use ActiveWhen::{Battle, Build, Chat, Debug, DebugOffline, Everywhere, Field, Ga
 /// The table of section 12.10, row by row, in the table's order: the name,
 /// the first and second default keys ("" for an empty slot), and when it is
 /// active.
-const TABLE: [(&str, &str, &str, ActiveWhen); 26] = [
+const TABLE: [(&str, &str, &str, ActiveWhen); 27] = [
     ("camera.pan_up", "KeyW", "ArrowUp", Field),
     ("camera.pan_down", "KeyS", "ArrowDown", Field),
     ("camera.pan_left", "KeyA", "ArrowLeft", Field),
@@ -33,6 +33,7 @@ const TABLE: [(&str, &str, &str, ActiveWhen); 26] = [
     ("chat.open", "KeyT", "", Chat),
     ("gameover.rematch", "KeyR", "", GameOver),
     ("display.toggle_fullscreen", "F11", "", Everywhere),
+    ("feedback.open", "F8", "", Everywhere),
     ("debug.overlay", "F3", "", Debug),
     ("debug.panel", "F4", "", DebugOffline),
 ];
@@ -63,7 +64,7 @@ fn chord(text: &str) -> KeyChord {
 #[test]
 fn the_table_has_one_row_per_action_in_order() {
     let rows = action_table();
-    assert_eq!(rows.len(), 26);
+    assert_eq!(rows.len(), 27);
     for (row, action) in rows.iter().zip(Action::ALL) {
         assert_eq!(row.action, action);
     }

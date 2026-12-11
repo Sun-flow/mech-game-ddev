@@ -15,6 +15,8 @@ How these notes are kept:
 
 | Type | Area | Change |
 | --- | --- | --- |
+| New | Screens | Send feedback, on the main menu, the escape menu and Game over, or F8 anywhere: a form for a problem or for your thoughts on balance, feel and the interface, with optional ratings. It saves one file with the logs you choose; then send it on a new GitHub issue that the game fills in, or yourself. The game uploads nothing. |
+| New | Screens | After the game crashes or is closed by the system, the next start offers to send a report with that run's logs. |
 
 ## 0.2.0 (2026-12-11)
 

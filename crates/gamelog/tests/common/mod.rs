@@ -37,6 +37,7 @@ pub fn temp_folders(tag: &str) -> DataFolders {
         kept: matches.join("kept"),
         matches,
         reports: data.join("reports"),
+        feedback: data.join("feedback"),
         data,
     }
 }

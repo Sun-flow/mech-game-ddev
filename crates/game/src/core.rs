@@ -8,24 +8,30 @@
 use std::num::NonZeroUsize;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Instant, SystemTime};
 
 use camera::{Camera, CameraFrame, CameraInput, ScreenPoint, ViewRect};
 use egui_winit::egui;
+use gamelog::feedback::{FeedbackRequest, Offer, OfferScope};
+use protocol::event::Os;
 use protocol::event::{DisplayModeName, DisplayOutcome};
+use protocol::feedback::GraphicsBackend;
 use protocol::{EventContext, EventKind, GameEvent, MatchId};
 use session::view::Place;
 use session::{Command, Output, PresentationEvent, RandomSource, Session, SessionConfig};
 use settings::{Action, Bindings, DisplayMode, Settings};
 use sim::BattleEvent;
 use ui::debug::DebugViewChoices;
-use ui::frame::{AppRequest, AppStatus, DebugTimings, Monitor, UiInput, UiOutput, WorldOverlay};
+use ui::frame::{
+    AppRequest, AppStatus, DebugTimings, FeedbackAnswers, Monitor, UiInput, UiOutput, WorldOverlay,
+};
 
 use crate::clock::{FrameTimes, TickTimes};
 use crate::display::{
     Confirmation, DisplayChoice, DisplayPlan, MonitorInfo, apply_staged, file_settings, resolve,
     toggled_mode, ui_monitors,
 };
+use crate::feedback::{self, Form, Save};
 use crate::input::{Gate, InputLayer, KeyPress, KeyRoute};
 use crate::logsink::{LogSink, hand_to_log, levels_of};
 use crate::scene;
@@ -67,6 +73,13 @@ pub struct CoreConfig {
     pub log_dir_custom: bool,
     /// What makes a transport when the player hosts or joins (section 5.2).
     pub transports: TransportFactory,
+    /// Section 13.1 (Q230): the start found `INSTANCE.running` left by a
+    /// run that did not close cleanly, holding this start time when it held
+    /// one. The main menu then offers a report (section 10.2).
+    pub unclean_exit: Option<Option<String>>,
+    /// Whether this run wrote `INSTANCE.running`, which a clean close
+    /// deletes: not for a replay or the bench scene.
+    pub running_marker: bool,
 }
 
 /// The window as the frame needs to know it.
@@ -103,6 +116,14 @@ pub enum Effect {
         /// The exit status: 0 within the limit, 1 not.
         status: u8,
     },
+    /// Start the system's browser on this address: "Send on GitHub"
+    /// (section 13.10). If it cannot be started, the event loop calls
+    /// [`Core::browser_failed`].
+    OpenBrowser(String),
+    /// Ask the system's file manager to show this feedback file: "Send it
+    /// myself" (section 13.10). The path contains the user's name and is
+    /// never logged or shown.
+    ShowFile(PathBuf),
     /// Put the window into this display mode (section 10.9).
     SetDisplay {
         /// What the window is to be.
@@ -174,6 +195,20 @@ pub struct Core {
     kept_match_file: Option<(MatchId, String)>,
     /// Section 10.2: "That match file could not be read."
     match_file_unreadable: bool,
+    /// Section 10.2 (Q230): "The game closed unexpectedly last time." and
+    /// its "Send feedback", until the player leaves the main menu.
+    crash_offer: bool,
+    /// The start time the marker of the run that did not close held.
+    unclean_started: Option<String>,
+    /// Whether this run wrote `INSTANCE.running`, which a clean close
+    /// deletes.
+    running_marker: bool,
+    /// The graphics interface of the renderer (section 13.10).
+    graphics_backend: GraphicsBackend,
+    /// The Feedback screen's part that only `game` holds.
+    feedback: Form,
+    /// The file being replayed, for the files the Feedback screen offers.
+    replay_path: Option<PathBuf>,
     times: FrameTimes,
     ticks: TickTimes,
     now_ms: u64,
@@ -219,6 +254,12 @@ impl Core {
             confirmation: None,
             kept_match_file: None,
             match_file_unreadable: false,
+            crash_offer: config.unclean_exit.is_some(),
+            unclean_started: config.unclean_exit.flatten(),
+            running_marker: config.running_marker,
+            graphics_backend: GraphicsBackend::None,
+            feedback: Form::default(),
+            replay_path: None,
             times: FrameTimes::default(),
             ticks: TickTimes::default(),
             now_ms: 0,
@@ -372,6 +413,7 @@ impl Core {
         self.revert_display_when_time_is_up();
 
         // Steps 2 and 3: the update, with the battle ticks that are due.
+        self.take_feedback_outcome();
         let arrived = self.online.poll();
         let update_started = Instant::now();
         let output = self.session.update(time.now_ms, arrived);
@@ -381,6 +423,11 @@ impl Core {
         let network_session = has_network_session(&self.session.view().online);
         self.online.tend(time.now_ms, network_session);
         self.advance_tools(time.now_ms);
+        // Section 10.2: the crash offer stays until the player leaves the
+        // main menu.
+        if !matches!(current_view(&self.tools, &self.session).place, Place::Menu) {
+            self.crash_offer = false;
+        }
 
         // Step 4: the camera, in the arena view that is on screen.
         self.advance_camera(&began, time.dt_s);
@@ -467,6 +514,26 @@ impl Core {
         self.log.flush();
     }
 
+    /// "Send on GitHub" could not start the browser: the Feedback screen
+    /// says "Could not open the browser." (section 10.14).
+    pub fn browser_failed(&mut self) {
+        self.feedback.browser_failed = true;
+    }
+
+    /// The graphics interface the renderer runs on, for the feedback file's
+    /// `graphics_backend` (section 13.10); `none` until a device is made.
+    pub fn set_graphics_backend(&mut self, backend: GraphicsBackend) {
+        self.graphics_backend = backend;
+    }
+
+    /// The game closes through Quit or the window's close button: the
+    /// marker `INSTANCE.running` is deleted (section 13.1).
+    pub fn close_cleanly(&mut self) {
+        if std::mem::take(&mut self.running_marker) {
+            self.log.clear_running();
+        }
+    }
+
     /// The client settings in effect.
     pub fn settings(&self) -> &Settings {
         &self.settings
@@ -506,11 +573,20 @@ impl Core {
     /// be read or replayed, the main menu with "That match file could not
     /// be read." (section 13.3).
     pub fn start_replay(&mut self, file: Option<protocol::MatchFile>) {
+        if file.is_none() {
+            self.replay_path = None;
+        }
         let started = file.is_some_and(|file| self.tools.start_replay(file));
         if !started {
             tracing::warn!("the match file to replay could not be read");
             self.match_file_unreadable = true;
         }
+    }
+
+    /// The file `--replay` names, whose match the Feedback screen offers
+    /// while it is replayed (section 10.14).
+    pub fn set_replay_path(&mut self, path: PathBuf) {
+        self.replay_path = Some(path);
     }
 
     /// `--bench-scene duel-2000`, with `--bench-camera` when `moving`: a
@@ -632,6 +708,8 @@ impl Core {
                 tick_average_us: self.ticks.average_us(),
                 frame_us: self.times.frame_us(),
             },
+            crash_offer: self.crash_offer,
+            feedback: self.feedback.status(),
         };
         let input = UiInput {
             view: &view,
@@ -692,7 +770,119 @@ impl Core {
                 Some(folder) => self.effects.push(Effect::OpenFolder(folder)),
                 None => tracing::warn!("there is no data folder to open"),
             },
+            AppRequest::OpenFeedback { after_crash } => self.open_feedback(after_crash),
+            AppRequest::SaveFeedback(answers) => self.save_feedback(*answers),
+            AppRequest::SendFeedbackOnGitHub => {
+                if let Some(saved) = self.feedback.saved() {
+                    let address = feedback::issue_address(&saved.file, &saved.name);
+                    self.feedback.browser_failed = false;
+                    self.effects.push(Effect::OpenBrowser(address));
+                }
+            }
+            AppRequest::ShowFeedbackFile => {
+                if let Some(saved) = self.feedback.saved() {
+                    self.effects.push(Effect::ShowFile(saved.path.clone()));
+                }
+            }
             AppRequest::Debug(request) => self.tools.request(&request),
+        }
+    }
+
+    // -----------------------------------------------------------------
+    // The Feedback screen (sections 10.14 and 13.10).
+    // -----------------------------------------------------------------
+
+    /// The Feedback screen opened: the files it offers are gathered, for
+    /// the match it was opened in (the replayed file in a replay), for the
+    /// newest recent match from outside a match, or for the run that did
+    /// not close from the crash offer. The last save is forgotten.
+    fn open_feedback(&mut self, after_crash: bool) {
+        let view = current_view(&self.tools, &self.session);
+        let replay = self
+            .replay_path
+            .clone()
+            .filter(|_| self.tools.replay_runs());
+        // A match screen of the session, or the replay; the Sandbox and the
+        // bench scene are no match of the player's.
+        let in_match = match &view.place {
+            Place::Match(in_match) if !self.tools.is_showing() || replay.is_some() => {
+                Some((in_match.match_id, in_match.state.round))
+            }
+            _ => None,
+        };
+        let (scope, round) = match in_match {
+            _ if after_crash => (
+                OfferScope::AfterCrash {
+                    started: self.unclean_started.clone(),
+                },
+                None,
+            ),
+            Some((match_id, round)) => (
+                OfferScope::Match {
+                    match_id,
+                    file: replay,
+                },
+                (round > 0).then_some(round),
+            ),
+            None => (OfferScope::Recent, None),
+        };
+        let offer = self.log.folders().map_or_else(Offer::default, |folders| {
+            gamelog::feedback::offer(&folders, &self.log.instance(), &scope, SystemTime::now())
+        });
+        self.feedback = Form::opened(offer, round, after_crash);
+        // The match on screen, even when its folder could not be read.
+        if !after_crash && let Some((match_id, _)) = in_match {
+            self.feedback.match_id = Some(match_id);
+        }
+    }
+
+    /// Save: the answers, with what only `game` knows, go to the worker,
+    /// which gathers the ticked files and writes the file.
+    fn save_feedback(&mut self, answers: FeedbackAnswers) {
+        if matches!(self.feedback.save, Save::Saving) {
+            return;
+        }
+        let request = FeedbackRequest {
+            game_version: self.game_version.clone(),
+            os: if cfg!(windows) {
+                Os::Windows
+            } else {
+                Os::Linux
+            },
+            graphics_backend: self.graphics_backend,
+            instance: self.log.instance(),
+            kind: answers.kind,
+            severity: answers.severity,
+            screen: answers.screen,
+            repeats: answers.repeats,
+            ratings: answers.ratings,
+            match_id: self
+                .feedback
+                .match_id
+                .filter(|_| !self.feedback.after_crash),
+            round: self.feedback.round.filter(|_| !self.feedback.after_crash),
+            after_crash: self.feedback.after_crash,
+            details: answers.details,
+            wanted: answers.wanted,
+            settings: answers
+                .settings
+                .then(|| feedback::settings_table(&self.settings)),
+            files: self.feedback.chosen(&answers.attach),
+        };
+        self.feedback.save = Save::Saving;
+        self.feedback.browser_failed = false;
+        self.worker.save_feedback(request);
+    }
+
+    /// The worker's answer to a save, when it has one.
+    fn take_feedback_outcome(&mut self) {
+        let Some(outcome) = self.worker.take_feedback() else {
+            return;
+        };
+        // An answer for a form that has since closed is not this form's.
+        if matches!(self.feedback.save, Save::Saving) {
+            self.feedback.save =
+                outcome.map_or(Save::NotSaved, |saved| Save::Saved(Box::new(saved)));
         }
     }
 

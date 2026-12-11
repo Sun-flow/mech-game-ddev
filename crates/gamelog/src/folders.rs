@@ -23,6 +23,8 @@ pub struct DataFolders {
     pub kept: PathBuf,
     /// `reports/`.
     pub reports: PathBuf,
+    /// `feedback/`: the feedback files (section 13.10).
+    pub feedback: PathBuf,
 }
 
 impl DataFolders {
@@ -35,6 +37,7 @@ impl DataFolders {
             kept: matches.join("kept"),
             matches,
             reports: data.join("reports"),
+            feedback: data.join("feedback"),
             data,
         }
     }

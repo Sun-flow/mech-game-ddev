@@ -95,7 +95,14 @@ impl Rig {
             settings_path,
             log_dir_custom: false,
             transports,
+            unclean_exit: None,
+            running_marker: false,
         };
+        Rig::from_config(config, log)
+    }
+
+    /// The game made from `config`, two frames in.
+    fn from_config(config: CoreConfig, log: Arc<dyn LogSink>) -> Rig {
         let ctx = egui::Context::default();
         ctx.enable_accesskit();
         let mut rig = Rig {
@@ -1676,6 +1683,8 @@ fn a_debug_key_emptied_at_start_is_not_written_until_the_player_applies_settings
         settings_path: Some(path.clone()),
         log_dir_custom: false,
         transports: no_transports(),
+        unclean_exit: None,
+        running_marker: false,
     };
     let mut core = Core::new(config, Box::new(Seeded::new(7)), Arc::new(NoLog));
     let in_effect = core.settings().controls.bindings.clone();
@@ -2198,5 +2207,6 @@ fn arrow_keys_that_move_packs_do_not_pan_the_camera() {
     assert_eq!(rig.camera_target(), before, "and the camera did not pan");
 }
 
+mod feedback;
 mod online;
 mod tools;
