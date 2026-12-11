@@ -38,15 +38,22 @@ pub struct Replay {
     pub differences: Vec<String>,
 }
 
-/// The match file cannot be replayed: its rounds do not follow from `Start`,
-/// or its layout is not one of section 12.5.
-pub struct CannotReplay;
+/// The match file cannot be replayed to its end: its rounds do not follow
+/// from `Start`, or its layout is not one of section 12.5.
+pub struct CannotReplay {
+    /// The lines of `run` for the part that could be replayed: every line
+    /// before the round that does not follow, and no `end` line.
+    pub lines: String,
+}
 
 /// Replays `file` from `Start` to its last round.
 pub fn replay(file: &MatchFile) -> Result<Replay, CannotReplay> {
-    let layout = LayoutId::from_number(file.layout).ok_or(CannotReplay)?;
+    let nothing_replayed = || CannotReplay {
+        lines: String::new(),
+    };
+    let layout = LayoutId::from_number(file.layout).ok_or_else(nothing_replayed)?;
     if file.walls_in_use > WallLayoutId::MAX {
-        return Err(CannotReplay);
+        return Err(nothing_replayed());
     }
     let mut replaying = Replaying {
         file,
@@ -56,7 +63,11 @@ pub fn replay(file: &MatchFile) -> Result<Replay, CannotReplay> {
     };
     replaying.ban_phase();
     for file_round in &file.rounds {
-        replaying.round(file_round)?;
+        if !replaying.round(file_round) {
+            return Err(CannotReplay {
+                lines: replaying.out.lines,
+            });
+        }
     }
     replaying.check_life_point_decision();
     replaying.end_line();
@@ -100,11 +111,12 @@ impl Replaying<'_> {
         }
     }
 
-    /// One round: its build phase, then each of its attempts.
-    fn round(&mut self, file_round: &FileRound) -> Result<(), CannotReplay> {
+    /// One round: its build phase, then each of its attempts. False, with
+    /// nothing replayed, when the round's number is not the next one.
+    fn round(&mut self, file_round: &FileRound) -> bool {
         begin_round(&mut self.state);
         if self.state.round != file_round.round {
-            return Err(CannotReplay);
+            return false;
         }
         self.check_ai_plans(file_round);
         let Some(nonces) = self.apply_plans(file_round) else {
@@ -114,12 +126,12 @@ impl Replaying<'_> {
                     file_round.round
                 ));
             }
-            return Ok(());
+            return true;
         };
         for attempt in &file_round.attempts {
             self.attempt(file_round.round, attempt, &nonces);
         }
-        Ok(())
+        true
     }
 
     /// Section 13.3: "a replay also produces them again from R8.31, with the
