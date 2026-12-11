@@ -31,6 +31,8 @@ struct Driver<'a> {
     extra: bool,
     /// What was typed into that field.
     typed: String,
+    /// A group of three items under them, also drawn by the harness.
+    group: focus::Group,
 }
 
 impl<'a> Driver<'a> {
@@ -46,6 +48,7 @@ impl<'a> Driver<'a> {
             outputs: Vec::new(),
             extra: false,
             typed: String::new(),
+            group: focus::Group::default(),
         }
     }
 }
@@ -68,6 +71,15 @@ fn harness(driver: Driver<'_>) -> Harness<'_, Driver<'_>> {
                             let _ = egui::TextEdit::singleline(&mut driver.typed)
                                 .id(egui::Id::unique("wasd_field"))
                                 .show(ui);
+                            for (index, name) in ["One", "Two", "Three"].into_iter().enumerate() {
+                                driver.group.item(
+                                    ui,
+                                    index,
+                                    3,
+                                    focus::GroupAxis::Vertical,
+                                    |ui, sense| ui.add(egui::Button::new(name).sense(sense)),
+                                );
+                            }
                         });
                 }
                 let input = UiInput {
@@ -851,4 +863,144 @@ fn section_12_10_wasd_pan_on_build_but_move_in_its_menus() {
     let first = focused_name(&harness);
     key(&mut harness, Key::S);
     assert_ne!(focused_name(&harness), first, "S moves in the escape menu");
+}
+
+// ---------------------------------------------------------------------------
+// The keys a focused control takes (section 12.10, Q153 and Q156).
+// ---------------------------------------------------------------------------
+
+/// A Build screen with nothing on the plan, for the tests of the keys.
+fn build_harness(sample: &SampleMatch) -> Harness<'_, Driver<'_>> {
+    static NO_PLAN: sim::RoundPlan = sim::RoundPlan {
+        packs: Vec::new(),
+        techs: Vec::new(),
+    };
+    let build = PhaseView::Build(session::view::BuildView {
+        round: 3,
+        timer_left_ms: Some(30_000),
+        stage: session::view::BuildStage::Planning,
+        plan: &NO_PLAN,
+        can_undo: false,
+    });
+    let mut harness = wasd_harness(sample.view(build, OnlineView::default()));
+    harness.run_ok();
+    assert_eq!(top(&harness), Some(Screen::Build));
+    harness
+}
+
+fn chord(name: &str) -> settings::KeyChord {
+    settings::KeyChord {
+        key: name.to_string(),
+        ctrl: false,
+        alt: false,
+    }
+}
+
+/// Every key taken over every frame since the last call.
+fn taken(harness: &mut Harness<'_, Driver<'_>>) -> Vec<settings::KeyChord> {
+    std::mem::take(&mut harness.state_mut().outputs)
+        .into_iter()
+        .flat_map(|out| out.keys_taken)
+        .collect()
+}
+
+/// Section 12.10 (Q156): Space presses a focused button, so `game` is told
+/// it was taken and does not recentre the camera; with nothing focused it
+/// is left to the camera.
+#[test]
+fn q156_space_on_a_focused_button_is_taken() {
+    let sample = SampleMatch::new();
+    let mut harness = build_harness(&sample);
+    harness.get_by_label("Upper").focus();
+    harness.run_ok();
+    taken(&mut harness);
+    key(&mut harness, Key::Space);
+    assert_eq!(taken(&mut harness), vec![chord("Space")]);
+
+    focus::clear(&harness.ctx);
+    harness.run_ok();
+    taken(&mut harness);
+    key(&mut harness, Key::Space);
+    assert_eq!(taken(&mut harness), Vec::new());
+}
+
+/// Section 12.10 (Q153): the arrow keys belong to a focused group that uses
+/// them, pressed or held, and only those of its axis; a button does not
+/// use them. A frame in which no such key is pressed or held takes none.
+#[test]
+fn q153_a_focused_group_takes_its_arrow_keys() {
+    let sample = SampleMatch::new();
+    let mut harness = build_harness(&sample);
+    harness.get_by_label("One").focus();
+    harness.run_ok();
+    assert_eq!(taken(&mut harness), Vec::new(), "nothing pressed");
+    key(&mut harness, Key::ArrowDown);
+    assert_eq!(focused_name(&harness).as_deref(), Some("Two"));
+    assert!(taken(&mut harness).contains(&chord("ArrowDown")));
+
+    harness.key_down(Key::ArrowUp);
+    harness.step();
+    harness.step();
+    let held = std::mem::take(&mut harness.state_mut().outputs);
+    assert!(
+        held.iter()
+            .all(|out| out.keys_taken == vec![chord("ArrowUp")]),
+        "held, every frame: {held:?}"
+    );
+    harness.key_up(Key::ArrowUp);
+    harness.run_ok();
+    taken(&mut harness);
+
+    harness.get_by_label("Two").focus();
+    harness.run_ok();
+    taken(&mut harness);
+    key(&mut harness, Key::ArrowLeft);
+    assert!(
+        !taken(&mut harness).contains(&chord("ArrowLeft")),
+        "not its axis"
+    );
+
+    harness.get_by_label("Upper").focus();
+    harness.run_ok();
+    taken(&mut harness);
+    key(&mut harness, Key::ArrowDown);
+    assert!(
+        !taken(&mut harness).contains(&chord("ArrowDown")),
+        "a button"
+    );
+}
+
+/// Section 5.4, step 1: while a text field has focus or a menu is open,
+/// `game` produces no action from these keys anyway, so none is listed.
+#[test]
+fn section_5_4_no_keys_taken_in_a_text_field_or_a_menu() {
+    let sample = SampleMatch::new();
+    let mut harness = build_harness(&sample);
+    harness
+        .ctx
+        .memory_mut(|memory| memory.request_focus(egui::Id::unique("wasd_field")));
+    harness.run_ok();
+    taken(&mut harness);
+    key(&mut harness, Key::Space);
+    assert_eq!(taken(&mut harness), Vec::new());
+
+    ask(&mut harness, ScreenRequest::Open(Screen::EscapeMenu));
+    taken(&mut harness);
+    key(&mut harness, Key::Space);
+    key(&mut harness, Key::ArrowDown);
+    assert_eq!(taken(&mut harness), Vec::new());
+}
+
+/// Section 10.5, "Focus and the field": the field of the Build screen does
+/// not use Space, which recentres the camera while it has focus.
+#[test]
+fn q156_space_in_the_field_is_left_to_the_camera() {
+    let sample = SampleMatch::new();
+    let mut harness = build_harness(&sample);
+    harness.get_by_label("Field").focus();
+    harness.run_ok();
+    assert_eq!(focused_name(&harness).as_deref(), Some("Field"));
+    taken(&mut harness);
+    key(&mut harness, Key::Space);
+    assert_eq!(taken(&mut harness), Vec::new());
 }

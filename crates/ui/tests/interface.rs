@@ -342,6 +342,7 @@ fn section_5_4_what_a_frame_returns() {
         arena_view,
         menu_open,
         text_field_focused,
+        keys_taken,
         world,
         debug_views,
     } = UiOutput::default();
@@ -355,6 +356,10 @@ fn section_5_4_what_a_frame_returns() {
     // working; a focused text field leaves no action at all.
     assert!(!menu_open);
     assert!(!text_field_focused);
+    // Section 12.10 (Q153, Q156): the Space and arrow keys a focused
+    // control used, which `game` then leaves alone.
+    let _: &Vec<settings::KeyChord> = &keys_taken;
+    assert!(keys_taken.is_empty());
     assert_eq!(world, WorldOverlay::default());
     assert_eq!(debug_views, DebugViewChoices::default());
 
