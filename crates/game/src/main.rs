@@ -1,8 +1,17 @@
-//! `mech-game`: the window, the event loop, the input layer and the frame loop (SPECS.md section 5).
-//!
-//! This program is an empty shell: package 1 of the build plan (SPECS.md
-//! section 15.6) created it with its dependency list, and package 29 creates the program.
+//! The game program `mech-game` (SPECS.md section 5).
 
 #![forbid(unsafe_code)]
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+#![allow(dead_code, reason = "the modules are filled in step by step")]
+
+mod cli;
+mod clock;
+mod display;
+mod input;
+mod logsink;
+mod name;
+mod random;
+mod startup;
+mod worker;
 
 fn main() {}
