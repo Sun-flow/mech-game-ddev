@@ -1,0 +1,46 @@
+# Patch notes
+
+What changed for players in each version of Mech Game Dev, newest first. How to install and play is in [README.md](README.md).
+
+How these notes are kept:
+
+- One section per release, headed `## VERSION (YYYY-MM-DD)`. VERSION is the game's version, the one shown on the main menu, and the date is the day the release was built.
+- Changes go in the **Unreleased** section as they merge. When a release is built, that section gets its version and date, and a new empty **Unreleased** section goes above it.
+- One row per change a player can see or feel, in players' words. Type is one of **New**, **Changed**, **Fixed** or **Removed**. Area is one of **Match**, **Units**, **Techs**, **Balance**, **Online**, **Controls**, **Camera**, **Screens**, **Settings**, **Performance**, **Install**, **Audio**.
+- **Balance** rows give the old and the new value, for example "Sniper damage 300 to 280".
+- **Known issues** lists what a player may run into in that version, with a way around it where there is one. An issue that is fixed later gets a **Fixed** row in that later version.
+- Changes nobody can see while playing (code, tests, tools for developers) are left out.
+
+## Unreleased
+
+| Type | Area | Change |
+| --- | --- | --- |
+
+## 0.2.0 (2026-12-11)
+
+The first playtest build. The game was rebuilt from the ground up. Carried over from the April 2026 prototype: the 13 unit kinds, the 31 techs, gold and life points, the build phase, draft/ban, terrain walls, the AI opponent with its Random and Counter-picking builders, chat, surrender and rematch, team colours with patterns, pack statistics and key rebinding.
+
+| Type | Area | Change |
+| --- | --- | --- |
+| Changed | Online | Hosting and joining use an invite code: the host presses Copy and sends it in any chat app; the other player opens Join match, where the code is already filled in from the clipboard, and presses Connect. No router setup, and no outside lobby server. |
+| Changed | Online | Both computers run every battle and check that they got the same result; neither computer's result overrides the other's. A round where they differ is not counted and is played again; if it differs twice, the match ends with no winner. |
+| New | Online | Both players must run the same version; a player on another version is told which version each player has. |
+| New | Match | Battle speed: 1x, 2x or 4x. The slower of the two players' choices is used. |
+| New | Match | Save match file on the Game over screen keeps a match that can be replayed. |
+| New | Screens | Units flash when hit. Damage numbers above units and a Health bars choice (always, when damaged, never) are in Settings > Interface, with Reduced motion. |
+| Changed | Camera | Smoother camera: zoom eases in and out (off with Reduced motion), and a middle-button drag keeps the grabbed ground under the cursor. Space recentres; End resets the rotation. |
+| Changed | Settings | A full settings menu, where there was only an interface scale: display mode (windowed, borderless, exclusive full screen), monitor, vertical sync, frame-rate cap, interface scale from 75% to 200%. Opens from the main menu, the lobby, the escape menu and Game over. Settings and your display name are saved between starts. |
+| New | Controls | Every screen can be played with the keyboard alone. |
+| New | Screens | Settings > Logging > Open data folder opens the folder with logs, saved matches and reports to send with a bug report. |
+| Changed | Performance | Battles are built for armies of thousands of units. |
+
+### Known issues
+
+| Area | Issue | Workaround |
+| --- | --- | --- |
+| Install | The Windows build is not signed. Windows may show "Windows protected your PC". | Choose More info, then Run anyway. |
+| Install | A Windows PC with Smart App Control switched on refuses to run the game. | None yet; a signed build is needed. |
+| Online | Windows Firewall may ask about the game the first time you host or join. | Choose Allow access. |
+| Online | Matches are for 2 players. | Larger matches are planned. |
+| Online | A player who loses their connection cannot rejoin the match. | None yet. |
+| Audio | No sound. | None yet. |
