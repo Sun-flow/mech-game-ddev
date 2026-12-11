@@ -21,9 +21,9 @@ FR is the Results section of [final-review.md](deliverables/final-review.md).
 
 | Version | Commit | Platforms | Given to players |
 | --- | --- | --- | --- |
-| 0.2.0 | `752de02` (Windows); Linux from the package 35 branch | Windows, Linux zips | no: built for the final review (2026-12-11) |
+| 0.2.0 | `ba62499` | Windows, Linux zips on [GitHub Releases](https://github.com/Sun-flow/mech-game-ddev/releases/tag/v0.2.0) | yes: published for playtesters, [record](releases/0.2.0.md) (2026-12-11) |
 
-No build has been given to playtesters. Each released build gets a record in [releases/](releases/README.md); player-facing changes go in `PATCH_NOTES.md` at the repository root.
+Each released build gets a record in [releases/](releases/README.md); player-facing changes go in `PATCH_NOTES.md` at the repository root.
 
 ## Next
 
@@ -38,6 +38,7 @@ The first unticked box of [todo.md](todo.md).
 | Performance | No budget run on a reference-class machine | (2026-12-11) | FR, Not run |
 | Final review | Not run: a life-point ending between two machines, B7.2 to B7.6 walkthroughs, sections D to F | (2026-12-11) | [log](log/2026-12-11-1215-package-35-final-review.md) |
 | Release | Windows builds are unsigned, and 0.2.0 goes to outside playtesters that way; Smart App Control refuses it | (2026-12-11) | [decision](decisions/2026-12-11-unsigned-playtest-build.md) |
+| Release | The Linux zip needs glibc 2.39 or newer, as it was built on Ubuntu 24.04 | (2026-12-11) | [record](releases/0.2.0.md) |
 | Dependencies | Three unused dependencies stay, pinned by section 5.1's tests (G33-1) | (2026-12-11) | [log](log/2026-12-11-0800-package-33-performance-pass.md) |
 | Session | With three or more players, a client told `Gone` naming itself stays in the match | (2026-12-11) | [log](log/2026-12-11-0500-online-match-fixes.md) |
 | Licence | None chosen | (2026-12-11) | `DEVELOPING.md`, "Licence" |
