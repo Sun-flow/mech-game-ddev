@@ -1,6 +1,5 @@
 //! The Build screen's arena: packs, the mark of a pack that can still be
-//! moved, the selection, the placement ghost and dragged packs (section
-//! 10.5 and R11.4).
+//! moved, the selection and dragged packs (section 10.5 and R11.4).
 
 use sim::data::pack;
 use sim::rules::pack_box;
@@ -8,7 +7,7 @@ use sim::state::pack_unit_positions;
 use sim::{MatchState, PlacedPack, PlannedPack, PlayerState, RoundPlan};
 
 use super::*;
-use crate::frame::{Drag, Ghost, PlanningColours, PlanningScene};
+use crate::frame::{Drag, PlanningColours, PlanningScene};
 use crate::look::Rgb;
 use crate::world::canvas::{Bounds, point};
 use crate::world::palette::{LIGHT, SELECTION};
@@ -97,7 +96,6 @@ impl Build {
             draft: &self.draft,
             draft_movable: true,
             selection,
-            ghost: None,
             drag: None,
             grid: false,
             colours: COLOURS,
@@ -239,72 +237,11 @@ fn section_10_5_the_selection_is_corner_brackets_around_the_box() {
     assert!(!painted(&frame_of(build.scene(&[])), SELECTION));
 }
 
-/// Section 10.5, Placing: the ghost is drawn where the pack would land; "on
-/// an invalid spot ... the ghost is drawn in the warning colour, outline
-/// and units, and carries a cross" (R11.4). A valid ghost is the pack in
-/// its team's colour, translucent, without a cross.
-#[test]
-fn section_10_5_an_invalid_ghost_is_in_the_warning_colour_with_a_cross() {
-    let build = Build::new();
-    let centre = [240.0, 850.0];
-    let ghost = |valid| Ghost {
-        kind: UnitKind::Striker,
-        centre: at(centre[0], centre[1]),
-        rotated: false,
-        valid,
-    };
-
-    let mut scene = build.scene(&[]);
-    scene.ghost = Some(ghost(true));
-    let list = frame_of(scene);
-    for p in units_of(UnitKind::Striker, centre) {
-        let colours = colours_at(&list, p);
-        assert!(
-            colours
-                .iter()
-                .any(|c| c.rgb() == entry_colour(1) && c.a < 255),
-            "{colours:?}"
-        );
-    }
-    assert!(
-        !colours_at(&list, centre).contains(&Rgba::opaque(LIGHT)),
-        "no cross"
-    );
-    assert!(!painted(&list, COLOURS.invalid));
-
-    let mut scene = build.scene(&[]);
-    scene.ghost = Some(ghost(false));
-    let list = frame_of(scene);
-    for p in units_of(UnitKind::Striker, centre) {
-        let colours = colours_at(&list, shifted(p, [4.0, 0.0]));
-        assert!(
-            colours.iter().any(|c| c.rgb() == COLOURS.invalid),
-            "{colours:?}"
-        );
-        assert!(
-            !colours.iter().any(|c| c.rgb() == entry_colour(1)),
-            "{colours:?}"
-        );
-    }
-    assert_eq!(
-        top_at(&list, centre),
-        Some(Rgba::opaque(LIGHT)),
-        "the cross"
-    );
-    let striker_box = box_of(UnitKind::Striker, centre);
-    assert!(
-        painted_at(
-            &list,
-            [striker_box.max[0] + 5.0, centre[1]],
-            COLOURS.invalid
-        ),
-        "outline"
-    );
-}
-
-/// Section 10.5, Move: dragged packs "are drawn at their place plus the
-/// offset"; "while a drag is over such a spot the dragged packs are drawn
-/// as an invalid ghost is, in the warning colour with a cross".
+/// Section 10.5, Move: dragged packs are drawn at their place plus the
+/// offset; "while a drag is over such a spot the dragged packs are drawn in
+/// the warning colour with a cross" (A93): outline and units, so the state
+/// does not rest on colour (R11.4). On a valid spot they keep their team's
+/// colour and carry no cross.
 #[test]
 fn section_10_5_dragged_packs_are_drawn_at_their_place_plus_the_offset() {
     let build = Build::new();
@@ -323,6 +260,11 @@ fn section_10_5_dragged_packs_are_drawn_at_their_place_plus_the_offset() {
         assert_eq!(top_rgb_at(&list, shifted(p, offset)), Some(entry_colour(1)));
         assert!(!painted_at(&list, p, entry_colour(1)), "{p:?} is left");
     }
+    assert!(
+        !colours_at(&list, shifted(BRUISERS, offset)).contains(&Rgba::opaque(LIGHT)),
+        "no cross"
+    );
+    assert!(!painted(&list, COLOURS.invalid));
 
     let mut scene = build.scene(&[]);
     scene.drag = Some(drag(false));
@@ -342,5 +284,14 @@ fn section_10_5_dragged_packs_are_drawn_at_their_place_plus_the_offset() {
         top_at(&list, shifted(BRUISERS, offset)),
         Some(Rgba::opaque(LIGHT)),
         "the cross"
+    );
+    let dragged_box = box_of(UnitKind::Bruiser, shifted(BRUISERS, offset));
+    assert!(
+        painted_at(
+            &list,
+            [dragged_box.max[0] + 5.0, dragged_box.centre()[1]],
+            COLOURS.invalid
+        ),
+        "outline"
     );
 }

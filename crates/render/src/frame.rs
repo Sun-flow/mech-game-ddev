@@ -12,8 +12,8 @@ use settings::InterfaceSettings;
 
 use crate::look::Rgb;
 use sim::{
-    BattleEvent, BattleState, LayoutId, MatchState, PackId, RoundPlan, Slot, TeamId, UnitId,
-    UnitKind, Vec2, WallLayoutId,
+    BattleEvent, BattleState, LayoutId, MatchState, PackId, RoundPlan, Slot, TeamId, UnitId, Vec2,
+    WallLayoutId,
 };
 
 /// Everything one frame of the world is drawn from.
@@ -94,8 +94,6 @@ pub struct PlanningScene<'a> {
     /// The selected packs, each shown by corner brackets around its box: any
     /// pack on the field can be selected.
     pub selection: &'a [PackId],
-    /// The placement ghost, while a pack is being placed.
-    pub ghost: Option<Ghost>,
     /// The packs being dragged with the mouse, while a drag is under way.
     pub drag: Option<Drag<'a>>,
     /// Whether the grid is shown: lines every 10.
@@ -113,24 +111,8 @@ pub struct PlanningColours {
     /// The success colour: the outline and the ground tint of a pack that
     /// can still be moved.
     pub movable: Rgb,
-    /// The warning colour: an invalid ghost, and packs dragged over an
-    /// invalid spot.
+    /// The warning colour: packs dragged over an invalid spot.
     pub invalid: Rgb,
-}
-
-/// The placement ghost (section 10.5, "Placing"). It has no label.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub struct Ghost {
-    /// The kind of the pack being placed.
-    pub kind: UnitKind,
-    /// Where the pack would land.
-    pub centre: Vec2,
-    /// Whether it is rotated.
-    pub rotated: bool,
-    /// Whether it can be placed there. If not, the ghost is drawn in
-    /// [`PlanningColours::invalid`], outline and units, and carries a cross,
-    /// so the state does not rest on colour (R11.4). No sentence says why.
-    pub valid: bool,
 }
 
 /// Placed packs of the draft that are being dragged and have not moved yet
@@ -141,9 +123,10 @@ pub struct Drag<'a> {
     pub packs: &'a [PackId],
     /// The offset so far, in world units.
     pub delta: Vec2,
-    /// Whether the move would be accepted; if not, the dragged packs are
-    /// drawn as an invalid ghost is: in [`PlanningColours::invalid`], with a
-    /// cross (R11.4).
+    /// Whether the move would be accepted. If not, the dragged packs are
+    /// drawn in [`PlanningColours::invalid`], outline and units, and each
+    /// carries a cross, so the state does not rest on colour (A93, R11.4).
+    /// No sentence says why.
     pub valid: bool,
 }
 
