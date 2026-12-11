@@ -24,6 +24,7 @@ Then run `python3 context/check.py`.
 | `README.md` | This file: what the project is, the reading list, the index |
 | `brief.md` | Transcription of every brief source, numbered B0 to B10 |
 | `legacy.md` | Audit of the repository at the baseline: rows L1 onward with proposed fates and treemom's decisions, and the Lessons list |
+| `legacy-coverage.md` | The tests that cover each legacy row decided keep or change, made before the old code is removed (P16) |
 | `definition-of-done.md` | Numbered, checkable requirements with source and check |
 | `open-questions.md` | Open questions with proposed defaults; answered questions |
 | `decisions/` | One note per decision or batch of answers from treemom |

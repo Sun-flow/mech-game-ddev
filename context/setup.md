@@ -64,6 +64,7 @@ Reference games and the old code are evidence for design notes, never rules.
 | Something unclear, with a default | [open-questions.md](open-questions.md) |
 | An answer or choice from treemom | a note in [decisions/](decisions/README.md) |
 | What the old repository contains, and old lessons | [legacy.md](legacy.md) |
+| Which tests cover each kept legacy row | [legacy-coverage.md](legacy-coverage.md) |
 | Entities and data consistency rules | [domain.md](domain.md) |
 | Options, evidence and recommendation for a system | `design/<system>.md`, indexed in `design/README.md` (from Phase 3) |
 | What a reference game does | a reference note in `context/`, from the template, in our own words |
