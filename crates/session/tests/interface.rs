@@ -10,7 +10,7 @@ use protocol::match_file::{AttemptStatus, FileEndReason, MatchFile, MatchOutcome
 use protocol::message::{AiBuilder, BattleSpeed, LobbyState, MatchSettings, Seat, SeatKind};
 use protocol::report::ReportDigest;
 use protocol::{CloseCode, GameEvent, Invite, MatchId, MismatchReport, PathKind, StateDigest};
-use session::draft::{DraftEdit, DraftPlan, EditRefusal, Landing};
+use session::draft::{DraftEdit, DraftPlan, EditRefusal};
 use session::match_flow::BattlePacer;
 use session::report::ReportRequest;
 use session::view::{
@@ -346,15 +346,14 @@ fn section_15_6_each_command_is_routed_to_the_module_that_owns_it() {
     }
 }
 
-/// R8.25 and section 10.5: buy (which places), move one pack or several
-/// together, rotate, sell, buy a tech, undo.
+/// R8.25 and section 10.5: buy (the pack drops into the deploy zone, so a
+/// buy names only the kind), move one pack or several together, rotate,
+/// sell, buy a tech, undo.
 #[test]
 fn r8_25_the_draft_edits() {
     let edits = [
         DraftEdit::Buy {
             kind: UnitKind::Striker,
-            centre: Vec2::ZERO,
-            rotated: false,
         },
         DraftEdit::Move {
             packs: vec![PackId(1), PackId(6)],
@@ -386,22 +385,17 @@ fn r8_25_the_draft_edits() {
 }
 
 /// Section 10.5: each reason the Build screen shows for a refused edit has a
-/// value, so the screen can say why (R8.25). A placement that is not valid
-/// is the exception: the ghost, or the dragged packs, turn to the warning
-/// colour and carry a cross, and "no sentence is shown".
+/// value, so the screen can say why (R8.25): the three of "Cannot buy". A
+/// move or rotation that is not valid is the exception: the dragged packs
+/// turn to the warning colour and carry a cross, without a sentence. No
+/// value says "You need a pack of this kind" or refuses a sale for a tech's
+/// sake any more (Q126, Q151).
 #[test]
 fn section_10_5_every_reason_for_a_refused_edit_has_a_value() {
     let reasons = [
         (EditRefusal::NotEnoughGold, "Not enough gold"),
         (EditRefusal::PackLimit, "3 packs already bought this round"),
-        (
-            EditRefusal::Tech(TechFault::NoPackOfKind),
-            "You need a pack of this kind",
-        ),
-        (
-            EditRefusal::TechNeedsPack,
-            "A tech bought this round needs this pack",
-        ),
+        (EditRefusal::NoRoom, "No room in the deploy zone"),
         // Not shown as a sentence. The three placement faults stay apart for
         // the rules and the tests; the screen shows all of them alike.
         (
@@ -417,8 +411,13 @@ fn section_10_5_every_reason_for_a_refused_edit_has_a_value() {
             "warning colour and a cross: a move that leaves the deploy zone",
         ),
         // Not shown as a sentence either: the tech card reads "Owned", a
-        // banned kind is absent from the shop, and Undo is disabled.
+        // tech of another kind is on no card, a banned kind is absent from
+        // the shop, and Undo is disabled.
         (EditRefusal::Tech(TechFault::AlreadyOwned), "Owned"),
+        (
+            EditRefusal::Tech(TechFault::NotForKind),
+            "not a tech of that kind",
+        ),
         (EditRefusal::KindBanned, "absent from the shop (R8.29)"),
         (EditRefusal::NothingToUndo, "Undo with no step left"),
         (EditRefusal::NoOwnPack, "no own pack of this round is named"),
@@ -426,7 +425,20 @@ fn section_10_5_every_reason_for_a_refused_edit_has_a_value() {
     for (index, (reason, text)) in reasons.iter().enumerate() {
         let first = reasons.iter().position(|(other, _)| other == reason);
         assert_eq!(first, Some(index), "{text} shares a value with another");
+        // Every reason there is, so that one taken away or added is seen
+        // here.
+        match reason {
+            EditRefusal::NotEnoughGold
+            | EditRefusal::PackLimit
+            | EditRefusal::KindBanned
+            | EditRefusal::NoRoom
+            | EditRefusal::Placement(_)
+            | EditRefusal::Tech(TechFault::NotForKind | TechFault::AlreadyOwned)
+            | EditRefusal::NothingToUndo
+            | EditRefusal::NoOwnPack => {}
+        }
     }
+    assert_eq!(reasons.len(), 11);
 }
 
 /// Sections 10.3, 10.4 and 10.10 and R7.21: the reasons outside the draft.
@@ -1165,20 +1177,41 @@ fn the_draft_plan_works_on_sim_values() {
         DraftPlan::apply;
     let _check: fn(&MatchState, Slot, &RoundPlan, &DraftEdit) -> Result<(), EditRefusal> =
         session::draft::check_edit;
-    let _landing: fn(&MatchState, Slot, &RoundPlan, UnitKind, Vec2, bool) -> Landing =
-        session::draft::landing;
     let _gold: fn(&MatchState, Slot, &RoundPlan) -> u32 = session::draft::gold_left;
-    // Section 10.5, "Cannot buy": the reason on a shop item, asked without a
-    // place for the pack.
+    // Section 10.5, "Cannot buy": the reason a faded shop item gives, the
+    // room in the deploy zone included.
     let _can_buy: fn(&MatchState, Slot, &RoundPlan, UnitKind) -> Result<(), EditRefusal> =
         session::draft::can_buy;
 
-    // Section 10.5, "Place": where the pack would land, and why not if not.
-    let landing = Landing {
-        centre: Vec2::ZERO,
-        fault: Some(PlacementFault::OverlapsWall),
+    // Section 10.5, "Buying": a buy names the kind alone, and the pack
+    // drops at the centre of the deploy zone, lying across its owner's
+    // screen. There is no placement ghost to ask about.
+    let mut state = sim::rules::new_match(sim::LayoutId::Duel, sim::WallLayoutId::NONE);
+    sim::rules::begin_round(&mut state);
+    let mut draft = DraftPlan::new(Slot(1));
+    let buy = DraftEdit::Buy {
+        kind: UnitKind::Sniper,
     };
-    assert!(landing.fault.is_some());
+    assert_eq!(
+        session::draft::can_buy(&state, Slot(1), draft.plan(), UnitKind::Sniper),
+        Ok(())
+    );
+    assert_eq!(draft.apply(&state, &buy), Ok(()));
+    let dropped = draft.plan().packs[0];
+    let centre_of_the_zone = Vec2 {
+        x: sim::Fx::from_int(720),
+        y: sim::Fx::from_int(840),
+    };
+    assert_eq!(
+        (dropped.centre, dropped.rotated),
+        (centre_of_the_zone, true)
+    );
+    assert!(draft.can_undo());
+    assert_eq!(draft.apply(&state, &DraftEdit::Undo), Ok(()));
+    assert_eq!(
+        draft.apply(&state, &DraftEdit::Undo),
+        Err(EditRefusal::NothingToUndo)
+    );
 }
 
 /// Section 13.4: the re-run is a function that takes the round's recorded

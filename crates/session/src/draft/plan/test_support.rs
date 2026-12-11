@@ -1,7 +1,8 @@
 //! Builders shared by the tests of the draft plan and of its previews. Every
 //! state is built through `sim`'s public interface.
 
-use sim::rules::{apply_plan, begin_round, new_match, validate_plan};
+use sim::data::pack;
+use sim::rules::{PlacedPack, apply_plan, begin_round, new_match, validate_plan};
 use sim::{
     Fx, LayoutId, MatchState, PackId, PlannedPack, PlannedTech, RoundPlan, Slot, Tech, UnitId,
     UnitKind, Vec2, WallLayoutId,
@@ -92,22 +93,124 @@ pub(crate) fn planned_tech(kind: UnitKind, tech: Tech) -> PlannedTech {
     }
 }
 
-/// The edit that buys an unrotated pack of `kind` centred at (x, y).
-pub(crate) fn buy(kind: UnitKind, x: i32, y: i32) -> DraftEdit {
-    DraftEdit::Buy {
+/// The edit that buys a pack of `kind`.
+pub(crate) fn buy(kind: UnitKind) -> DraftEdit {
+    DraftEdit::Buy { kind }
+}
+
+/// Sets a test up: buys a pack of `kind` and brings it, unrotated, to
+/// (x, y). Returns its ID. A bought pack drops near the zone's centre, so
+/// this takes a move, and a rotation where the pack dropped rotated: two or
+/// three steps of the undo history, in an order the test does not rely on.
+pub(crate) fn place(
+    draft: &mut DraftPlan,
+    state: &MatchState,
+    kind: UnitKind,
+    x: i32,
+    y: i32,
+) -> PackId {
+    place_as(draft, state, kind, point(x, y), false)
+}
+
+/// As [`place`], with the pack rotated.
+pub(crate) fn place_rotated(
+    draft: &mut DraftPlan,
+    state: &MatchState,
+    kind: UnitKind,
+    x: i32,
+    y: i32,
+) -> PackId {
+    place_as(draft, state, kind, point(x, y), true)
+}
+
+/// Buys a pack of `kind` and brings it to `centre`, turned as `rotated`
+/// says, by edits a player could make.
+pub(crate) fn place_as(
+    draft: &mut DraftPlan,
+    state: &MatchState,
+    kind: UnitKind,
+    centre: Vec2,
+    rotated: bool,
+) -> PackId {
+    accept(draft, state, buy(kind));
+    let dropped = *draft
+        .plan()
+        .packs
+        .last()
+        .expect("an accepted buy appends a pack");
+    let id = PackId(dropped.first_unit_id.0);
+    // Where the pack must turn, it turns where it dropped and then moves,
+    // or moves and then turns, whichever the rules allow from here.
+    let turn_first = dropped.rotated != rotated;
+    let orders: &[&[bool]] = if turn_first {
+        &[&[true, false], &[false, true, false]]
+    } else {
+        &[&[false]]
+    };
+    let arrived = orders.iter().find_map(|order| {
+        let mut trial = draft.clone();
+        for &turn in *order {
+            let edit = if turn {
+                rotate(&[id])
+            } else {
+                let now = centre_of(&trial, id)?;
+                if now == centre {
+                    continue;
+                }
+                DraftEdit::Move {
+                    packs: vec![id],
+                    delta: centre - now,
+                }
+            };
+            trial.apply(state, &edit).ok()?;
+        }
+        Some(trial)
+    });
+    *draft = arrived.expect("the pack of the test can be brought to its place");
+    let placed = pack_of(draft, id).expect("the pack is in the plan");
+    assert_eq!((placed.centre, placed.rotated), (centre, rotated));
+    assert_valid(draft, state);
+    id
+}
+
+/// A pack of player 0 from round 1, as the match state keeps it.
+pub(crate) fn earlier_pack(
+    kind: UnitKind,
+    counter: u32,
+    centre: Vec2,
+    rotated: bool,
+) -> PlacedPack {
+    PlacedPack {
         kind,
-        centre: point(x, y),
-        rotated: false,
+        centre,
+        rotated,
+        first_unit_id: unit_id(PLAYER_0, counter),
+        round: 1,
     }
 }
 
-/// The edit that buys a rotated pack of `kind` centred at (x, y).
-pub(crate) fn buy_rotated(kind: UnitKind, x: i32, y: i32) -> DraftEdit {
-    DraftEdit::Buy {
-        kind,
-        centre: point(x, y),
-        rotated: true,
+/// A duel in the build phase of round 2 in which player 0 already has a
+/// pack of each `(kind, centre, rotated)`, with the counters they take in
+/// that order, and every player holds `gold`. The packs are put into the
+/// state by hand, so that a test can fill a deploy zone, which no single
+/// round's plan can.
+pub(crate) fn round_two_with_packs(
+    wall_layout: WallLayoutId,
+    gold: u32,
+    packs: &[(UnitKind, Vec2, bool)],
+) -> MatchState {
+    let mut state = round_one(wall_layout, gold);
+    begin_round(&mut state);
+    set_gold(&mut state, gold);
+    let mut counter = 1;
+    for &(kind, centre, rotated) in packs {
+        state.players[0]
+            .packs
+            .push(earlier_pack(kind, counter, centre, rotated));
+        counter += pack(kind).size;
     }
+    state.players[0].next_unit_counter = counter;
+    state
 }
 
 /// The edit that moves `packs` by (dx, dy).
@@ -185,7 +288,8 @@ pub(crate) fn refuse(
 }
 
 /// The counter a Sniper bought next by a copy of `draft` would take, with
-/// all the gold it needs, or `None` if the copy cannot buy one.
+/// all the gold it needs, or `None` if the copy cannot buy one (the zone
+/// has no room for it, or the counters are used up).
 fn counter_of_next_buy(draft: &DraftPlan, state: &MatchState) -> Option<u32> {
     let mut rich = state.clone();
     set_gold(&mut rich, 1_000_000);
@@ -202,19 +306,7 @@ fn counter_of_next_buy(draft: &DraftPlan, state: &MatchState) -> Option<u32> {
             .collect();
         copy.apply(&rich, &sell(&own)).ok()?;
     }
-    // A bottom corner of the zone (for player 0 the one at the centre line,
-    // for player 1 the one at the back edge): no test places a pack there.
-    let free_corner = if copy.slot() == PLAYER_0 {
-        point(470, 1670)
-    } else {
-        point(950, 1670)
-    };
-    let edit = DraftEdit::Buy {
-        kind: UnitKind::Sniper,
-        centre: free_corner,
-        rotated: false,
-    };
-    copy.apply(&rich, &edit).ok()?;
+    copy.apply(&rich, &buy(UnitKind::Sniper)).ok()?;
     copy.plan()
         .packs
         .last()
