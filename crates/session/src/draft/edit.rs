@@ -6,7 +6,9 @@
 use sim::{PackId, PlacementFault, Tech, TechFault, UnitKind, Vec2};
 
 /// One edit of the draft plan (R8.25). The draft plan must be valid after
-/// every edit, so an edit that would make it invalid is refused.
+/// every edit, so an edit that would make it invalid is refused. In play
+/// only a buy, a tech purchase, a move and a rotation can be refused; a sale
+/// of an own pack of this round and an Undo with a step to revert never are.
 ///
 /// A pack is named by its ID, which is its `first_unit_id` in the plan
 /// (R6.20). An edit that names packs may name any pack on the field: it acts
@@ -14,17 +16,18 @@ use sim::{PackId, PlacementFault, Tech, TechFault, UnitKind, Vec2};
 /// any other alone (section 10.5).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum DraftEdit {
-    /// Buys a pack and places it: appends it to the plan with the next free
-    /// counter value as its ID.
+    /// Buys a pack: appends it to the plan with the next free counter value
+    /// as its ID, and drops it into the deploy zone at the free spot nearest
+    /// the zone's centre. Of all centres in whole world units at which its
+    /// box is validly placed (R8.24), it takes the one at the smallest
+    /// straight-line distance from the centre of the deploy zone; on a tie
+    /// the one with the smaller y, then the smaller x. It lies across its
+    /// owner's screen: rotated when the seat's direction (section 12.5) is
+    /// along x, as for both seats of `duel` (section 10.5, A90). The new
+    /// pack is the last of the plan's packs.
     Buy {
         /// The kind.
         kind: UnitKind,
-        /// Where the player wants its centre, in whole world units. The pack
-        /// lands there moved the least distance that puts its box inside the
-        /// deploy zone (section 10.5, "Place").
-        centre: Vec2,
-        /// Whether it is rotated.
-        rotated: bool,
     },
     /// Moves packs by the same offset. All of them move, or none (section
     /// 10.5). One move is one step of the undo history, however many packs
@@ -44,8 +47,11 @@ pub enum DraftEdit {
         packs: Vec<PackId>,
     },
     /// Sells each pack bought this round and refunds its full cost. The
-    /// counter values it used are not given out again; a sale cannot be
-    /// undone and removes the pack's earlier steps from the undo history.
+    /// counter values it used are not given out again. The player keeps
+    /// every tech, also when a pack sold was the last of its kind (Q151).
+    /// One sale is one step of the undo history, however many packs it
+    /// sells; undone, each pack is back where it stood, with its ID and its
+    /// place in the purchase order, and its cost is taken again.
     Sell {
         /// The packs.
         packs: Vec<PackId>,
@@ -57,53 +63,50 @@ pub enum DraftEdit {
         /// The tech.
         tech: Tech,
     },
-    /// Reverts the most recent buy, move, rotation or tech purchase of this
-    /// round.
+    /// Reverts the most recent edit of this build phase that has not been
+    /// undone, whatever it was: a buy, a move, a rotation, a sale or a tech
+    /// purchase. Each Undo returns the plan to the state it was in before
+    /// that edit, so it is never refused while a step is left; it reaches
+    /// back to the first edit of the build phase and never into an earlier
+    /// one (Q143). The counter values of an undone buy are not given out
+    /// again.
     Undo,
 }
 
 /// Why the draft plan refused an edit. Section 10.5 gives the words the
-/// Build screen shows for those it says in words; a placement that is not
-/// valid is shown by the warning colour and a cross, without a sentence.
+/// Build screen shows for those it says in words; a move or rotation onto a
+/// spot that is not valid is shown by the warning colour and a cross,
+/// without a sentence.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum EditRefusal {
     /// "Not enough gold" (R8.22, step 5).
     NotEnoughGold,
-    /// "3 packs already bought this round" (R8.22, step 1).
+    /// "3 packs already bought this round" (R8.22, step 1). A buy for which
+    /// the unit counters of bought packs are used up (R6.19), which no
+    /// match reaches, is refused the same way (R8.25).
     PackLimit,
     /// The kind is banned in this match (R8.29); it is absent from the shop.
     KindBanned,
-    /// The placement is not valid (R8.24): the pack would overlap another
-    /// pack or a wall's blocked rectangle, or, for a move of placed packs
-    /// only, leave the deploy zone. The screen shows no sentence for any of
-    /// them: the ghost, or the packs being dragged, are drawn in the warning
-    /// colour and carry a cross (section 10.5). Which fault it is stays
-    /// here for the rules and the tests.
+    /// "No room in the deploy zone" (R8.25): there is no spot in the deploy
+    /// zone at which a pack of the kind bought would be validly placed.
+    NoRoom,
+    /// A move or rotation is not valid (R8.24): a pack would overlap another
+    /// pack or a wall's blocked rectangle, or, for a move, leave the deploy
+    /// zone. The screen shows no sentence for any of them: the packs being
+    /// dragged are drawn in the warning colour and carry a cross (section
+    /// 10.5). Which fault it is stays here for the rules and the tests. A
+    /// buy is never refused with it: a pack that has no valid spot is
+    /// refused with [`EditRefusal::NoRoom`].
     Placement(PlacementFault),
-    /// The tech cannot be bought (R8.22, step 4): "You need a pack of this
-    /// kind"; already owned, which the card shows as "Owned"; or not a tech
-    /// of that kind.
+    /// The tech cannot be bought (R8.22, step 4): it is already owned, which
+    /// the card shows as "Owned", or it is not a tech of that kind. The
+    /// screen offers neither.
     Tech(TechFault),
-    /// "A tech bought this round needs this pack": the sale would leave such
-    /// a tech without a pack of its kind.
-    TechNeedsPack,
-    /// Undo with no step to revert.
+    /// Undo with no step to revert: no edit of this build phase is left to
+    /// undo. The screen disables Undo then; an Undo is never refused
+    /// otherwise.
     NothingToUndo,
     /// None of the named packs is an own pack of this round, so there is
     /// nothing to change (R8.27).
     NoOwnPack,
-}
-
-/// Where a pack would land if it were bought now (section 10.5, "Place"):
-/// what the placement ghost shows.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub struct Landing {
-    /// The centre the pack would get: the wanted point moved the least
-    /// distance that puts the box inside the deploy zone.
-    pub centre: Vec2,
-    /// Why it cannot be placed there, if it cannot. The ghost is then drawn
-    /// in the warning colour and carries a cross, and placing does nothing;
-    /// the screen shows no sentence, so it asks only whether there is a
-    /// fault, not which.
-    pub fault: Option<PlacementFault>,
 }

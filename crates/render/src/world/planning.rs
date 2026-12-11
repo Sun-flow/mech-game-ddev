@@ -1,7 +1,7 @@
 //! The Build screen's arena (section 10.5): every player's packs from
 //! earlier rounds, this round's own packs with the mark of a pack that can
-//! still be moved, the selection, dragged packs and the placement ghost.
-//! Their labels are text, which `ui` draws.
+//! still be moved, the selection and dragged packs. Their labels are text,
+//! which `ui` draws.
 
 use settings::TeamPatterns;
 use sim::rules::pack_box;
@@ -14,20 +14,19 @@ use super::palette::{LIGHT, SELECTION};
 use super::unit_look::{UnitAt, UnitLooks, UnitPaint, paint_unit, team_paint};
 use crate::frame::{PlanningScene, World};
 
-/// How far a pack's mark, and a ghost's outline, stand outside its box, in
-/// logical pixels, as in the mockups.
+/// How far a pack's mark stands outside its box, in logical pixels, as in
+/// the mockups.
 const MARK_PAD: f32 = 5.0;
 /// The width of that outline.
 const MARK_WIDTH: f32 = 2.0;
 /// The opacity of the movable pack's ground tint.
 const MOVABLE_TINT: f32 = 0.16;
-/// The opacity of a ghost's box.
-const GHOST_TINT: f32 = 0.14;
-/// The dashes of a ghost's outline, in logical pixels.
-const GHOST_DASH: Dash = Dash { on: 6.0, off: 4.0 };
-/// The opacity of a valid ghost's units.
-const GHOST_OPACITY: f32 = 0.6;
-/// The opacity of an invalid ghost's units.
+/// The opacity of the box of a pack on an invalid spot.
+const INVALID_TINT: f32 = 0.14;
+/// The dashes of the outline of a pack on an invalid spot, in logical
+/// pixels.
+const INVALID_DASH: Dash = Dash { on: 6.0, off: 4.0 };
+/// The opacity of the units of a pack on an invalid spot.
 const INVALID_OPACITY: f32 = 0.8;
 /// How far the selection's brackets stand outside the mark, the length of
 /// their arms and their width, in logical pixels.
@@ -46,18 +45,16 @@ enum PackStyle {
     Plain,
     /// A pack of the draft that can still be moved: an outline and a tint.
     Movable,
-    /// The placement ghost on a valid spot: translucent, dashed outline.
-    Ghost,
-    /// The ghost, or dragged packs, on an invalid spot: the warning colour
-    /// and a cross (R11.4).
+    /// Dragged packs on an invalid spot: the warning colour, a dashed
+    /// outline and a cross (A93, R11.4).
     Invalid,
 }
 
 /// One pack to draw.
 #[derive(Clone, Copy, PartialEq, Debug)]
 struct PackDraw {
-    /// Its ID; the ghost has none.
-    id: Option<PackId>,
+    /// Its ID.
+    id: PackId,
     owner: Slot,
     kind: UnitKind,
     centre: Vec2,
@@ -82,11 +79,11 @@ impl PackDraw {
 }
 
 /// Every pack of the scene, in the order they are drawn: the locked ones
-/// of earlier rounds by slot, the draft's, then the ghost.
+/// of earlier rounds by slot, then the draft's.
 fn packs_of(scene: &PlanningScene<'_>) -> Vec<PackDraw> {
     let locked = scene.match_state.players.iter().flat_map(|player| {
         player.packs.iter().map(|pack| PackDraw {
-            id: Some(PackId(pack.first_unit_id.0)),
+            id: PackId(pack.first_unit_id.0),
             owner: player.slot,
             kind: pack.kind,
             centre: pack.centre,
@@ -105,7 +102,7 @@ fn packs_of(scene: &PlanningScene<'_>) -> Vec<PackDraw> {
             _ => PackStyle::Plain,
         };
         Some(PackDraw {
-            id: Some(id),
+            id,
             owner: scene.owner,
             kind,
             centre: pack.centre,
@@ -114,20 +111,7 @@ fn packs_of(scene: &PlanningScene<'_>) -> Vec<PackDraw> {
             style,
         })
     });
-    let ghost = scene.ghost.map(|ghost| PackDraw {
-        id: None,
-        owner: scene.owner,
-        kind: ghost.kind,
-        centre: ghost.centre,
-        rotated: ghost.rotated,
-        offset: [0.0, 0.0],
-        style: if ghost.valid {
-            PackStyle::Ghost
-        } else {
-            PackStyle::Invalid
-        },
-    });
-    locked.chain(draft).chain(ghost).collect()
+    locked.chain(draft).collect()
 }
 
 /// Draws the scene's packs, their marks and the selection.
@@ -159,15 +143,15 @@ pub(super) fn paint(
     }
     for pack in packs
         .iter()
-        .filter(|pack| pack.id.is_some_and(|id| scene.selection.contains(&id)))
+        .filter(|pack| scene.selection.contains(&pack.id))
     {
         let screen_box = canvas.screen_box(&pack.bounds());
         paint_brackets(canvas, &screen_box);
     }
 }
 
-/// What a pack's units are drawn in: the owner's team entry, translucent on
-/// the ghost; the warning colour, without a pattern, on an invalid spot.
+/// What a pack's units are drawn in: the owner's team entry; the warning
+/// colour, without a pattern, on an invalid spot.
 fn unit_paint(world: &World<'_>, scene: &PlanningScene<'_>, pack: &PackDraw) -> UnitPaint {
     if pack.style == PackStyle::Invalid {
         return UnitPaint {
@@ -175,16 +159,11 @@ fn unit_paint(world: &World<'_>, scene: &PlanningScene<'_>, pack: &PackDraw) -> 
             ink: None,
         };
     }
-    let opacity = if pack.style == PackStyle::Ghost {
-        GHOST_OPACITY
-    } else {
-        1.0
-    };
-    team_paint(&world.team_entries, pack.owner, opacity)
+    team_paint(&world.team_entries, pack.owner, 1.0)
 }
 
-/// The mark under a pack: the movable pack's tint and outline, the ghost's
-/// tint and dashed outline.
+/// The mark under a pack: the movable pack's tint and outline; on an
+/// invalid spot a tint and a dashed outline in the warning colour.
 fn paint_mark(
     canvas: &mut Canvas,
     scene: &PlanningScene<'_>,
@@ -193,8 +172,8 @@ fn paint_mark(
 ) {
     let (pad, width) = (canvas.exact_px(MARK_PAD), canvas.px(MARK_WIDTH));
     let dash = Dash {
-        on: canvas.exact_px(GHOST_DASH.on),
-        off: canvas.exact_px(GHOST_DASH.off),
+        on: canvas.exact_px(INVALID_DASH.on),
+        off: canvas.exact_px(INVALID_DASH.off),
     };
     match style {
         PackStyle::Plain => {}
@@ -203,13 +182,9 @@ fn paint_mark(
             canvas.box_fill(screen_box, pad, Rgba::translucent(colour, MOVABLE_TINT));
             canvas.box_outline(screen_box, pad, width, Rgba::opaque(colour));
         }
-        PackStyle::Ghost | PackStyle::Invalid => {
-            let colour = if style == PackStyle::Ghost {
-                LIGHT
-            } else {
-                scene.colours.invalid
-            };
-            canvas.box_fill(screen_box, pad, Rgba::translucent(colour, GHOST_TINT));
+        PackStyle::Invalid => {
+            let colour = scene.colours.invalid;
+            canvas.box_fill(screen_box, pad, Rgba::translucent(colour, INVALID_TINT));
             canvas.box_dashed_outline(screen_box, pad, width, dash, Rgba::opaque(colour));
         }
     }

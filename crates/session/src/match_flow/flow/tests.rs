@@ -260,16 +260,12 @@ fn empty_plan() -> Vec<u8> {
     encode_round_plan(&RoundPlan::default())
 }
 
-/// Buying a Sniper (cost 100, one unit worth 100, a box of 20 x 20) with
-/// its centre at (x, y).
-fn buy_sniper(x: i32, y: i32) -> Command {
+/// Buying a Sniper (cost 100, one unit worth 100, a box of 20 x 20). It
+/// drops into the local player's deploy zone, at the free spot nearest the
+/// zone's centre (R8.25).
+fn buy_sniper() -> Command {
     Command::Draft(DraftEdit::Buy {
         kind: UnitKind::Sniper,
-        centre: Vec2 {
-            x: Fx::from_int(x),
-            y: Fx::from_int(y),
-        },
-        rotated: false,
     })
 }
 
@@ -628,7 +624,7 @@ fn section_7_3_a_joiners_lobby_choices_go_to_the_host() {
 fn r7_9_a_client_reveals_only_when_every_commitment_is_in() {
     let mut client = Client::in_build_1();
     // Slot 1's deploy zone is x 840 to 1,680 (section 12.5).
-    client.ok(buy_sniper(900, 100));
+    client.ok(buy_sniper());
     let own_plan = client.in_match(|view| match &view.phase {
         PhaseView::Build(build) => build.plan.clone(),
         other => panic!("not in Build 1: {other:?}"),
@@ -1021,7 +1017,7 @@ fn r7_11_two_invalid_plans_make_the_match_a_draw() {
 #[test]
 fn r7_22_the_result_screen_waits_for_the_confirmation_and_then_for_the_host() {
     let mut client = Client::in_build_1();
-    client.ok(buy_sniper(900, 100));
+    client.ok(buy_sniper());
     client.exchange(1, &empty_plan());
     client.step(0);
     let output = client.step(34);
@@ -1208,7 +1204,7 @@ fn r7_22_a_continue_that_arrives_during_the_local_battle_is_kept() {
 #[test]
 fn r7_12_a_round_that_is_not_verified_is_replayed_once_and_then_ends_the_match() {
     let mut client = Client::in_build_1();
-    client.ok(buy_sniper(900, 100));
+    client.ok(buy_sniper());
     client.exchange(1, &empty_plan());
     client.step(0);
     client.step(34);
@@ -1353,7 +1349,7 @@ fn r7_12_a_round_that_is_not_verified_is_replayed_once_and_then_ends_the_match()
 #[test]
 fn r7_13_a_round_that_is_not_confirmed_ends_with_the_absent_players_forfeit() {
     let mut client = Client::in_build_1();
-    client.ok(buy_sniper(900, 100));
+    client.ok(buy_sniper());
     client.exchange(1, &empty_plan());
     client.step(0);
     // The host's connection closes during the battle: the battle finishes.
@@ -1593,18 +1589,9 @@ fn r8_30_a_player_at_0_lp_or_less_is_out_and_the_other_team_wins() {
         let round = index as u32 + 1;
         assert_eq!(client.phase(), PhaseName::Build);
         for _ in 0..to_buy {
-            // Rows of 8, 40 apart, from the corner of the joiner's deploy
-            // zone as the layout data gives it (section 12.5).
-            let corner = layout(LayoutId::Duel).seats[1].deploy_zone.min;
-            let (column, row) = (snipers % 8, snipers / 8);
-            client.ok(Command::Draft(DraftEdit::Buy {
-                kind: UnitKind::Sniper,
-                centre: Vec2 {
-                    x: corner.x + Fx::from_int(60 + 40 * column),
-                    y: corner.y + Fx::from_int(100 + 40 * row),
-                },
-                rotated: false,
-            }));
+            // Each drops at the free spot nearest the centre of the joiner's
+            // deploy zone (R8.25), so none lies on another.
+            client.ok(buy_sniper());
             snipers += 1;
         }
         client.exchange(round, &empty_plan());
@@ -1712,7 +1699,7 @@ fn r7_18_the_speed_in_use_is_the_lowest_chosen_by_the_players_not_gone() {
         techs: Vec::new(),
     });
     let mut client = Client::in_build_1();
-    client.ok(buy_sniper(1_500, 800));
+    client.ok(buy_sniper());
     client.exchange(1, &host_plan);
     client.step(0);
     let in_use = |client: &Client| {
@@ -2270,15 +2257,7 @@ fn section_7_3_the_host_empties_the_seat_of_a_player_who_is_gone() {
 #[test]
 fn r8_30_both_players_at_0_lp_in_the_same_round_make_the_match_a_draw() {
     let mut client = Client::in_build_1();
-    let corner = layout(LayoutId::Duel).seats[1].deploy_zone.min;
-    client.ok(Command::Draft(DraftEdit::Buy {
-        kind: UnitKind::Sniper,
-        centre: Vec2 {
-            x: corner.x + Fx::from_int(100),
-            y: corner.y + Fx::from_int(100),
-        },
-        rotated: false,
-    }));
+    client.ok(buy_sniper());
     let host_corner = layout(LayoutId::Duel).seats[0].deploy_zone.min;
     let host_plan = encode_round_plan(&RoundPlan {
         packs: vec![PlannedPack {
@@ -2391,15 +2370,7 @@ fn tick_0_digest(output: &Output) -> StateDigest {
 fn replay_digests(corrupt_tick: Option<u32>) -> (StateDigest, StateDigest) {
     let mut client = Client::in_build_1();
     client.session.config.corrupt_tick = corrupt_tick;
-    let corner = layout(LayoutId::Duel).seats[1].deploy_zone.min;
-    client.ok(Command::Draft(DraftEdit::Buy {
-        kind: UnitKind::Sniper,
-        centre: Vec2 {
-            x: corner.x + Fx::from_int(100),
-            y: corner.y + Fx::from_int(100),
-        },
-        rotated: false,
-    }));
+    client.ok(buy_sniper());
     client.exchange(1, &empty_plan());
     let first = tick_0_digest(&client.step(0));
     client.step(34);
@@ -2483,13 +2454,9 @@ fn in_zone(slot: u8, dx: i32, dy: i32) -> Vec2 {
     }
 }
 
-/// The local player buys a pack of `kind` at a point of its zone.
-fn buy(kind: UnitKind, dx: i32, dy: i32) -> Command {
-    Command::Draft(DraftEdit::Buy {
-        kind,
-        centre: in_zone(1, dx, dy),
-        rotated: false,
-    })
+/// The local player buys a pack of `kind`, which drops into its zone.
+fn buy(kind: UnitKind) -> Command {
+    Command::Draft(DraftEdit::Buy { kind })
 }
 
 /// The host's plan of round 1 in these tests: one pack of Strikers.
@@ -2509,8 +2476,8 @@ fn one_pack_of_strikers() -> Vec<u8> {
 /// packs of one Sniper each against the host's pack of Strikers.
 fn after_a_fought_round() -> Client {
     let mut client = Client::in_build_1();
-    client.ok(buy(UnitKind::Sniper, 100, 100));
-    client.ok(buy(UnitKind::Sniper, 200, 100));
+    client.ok(buy(UnitKind::Sniper));
+    client.ok(buy(UnitKind::Sniper));
     client.exchange(1, &one_pack_of_strikers());
     for _ in 0..2_000 {
         if client.phase() == PhaseName::Result {
@@ -2696,7 +2663,7 @@ fn ui11_gaps_replays_and_the_gold_spent_on_techs() {
 
     // Round 1: not verified, replayed, verified.
     let mut client = Client::in_build_1();
-    client.ok(buy(UnitKind::Sniper, 100, 100));
+    client.ok(buy(UnitKind::Sniper));
     client.play_an_empty_round_to_its_result();
     settle_round(&mut client.session, AttemptStatus::NotVerified);
     client.step(RESULT_MS);
@@ -2719,7 +2686,7 @@ fn ui11_gaps_replays_and_the_gold_spent_on_techs() {
 
     // Round 3: a second Sniper and a second tech; not confirmed.
     client.hear_phase(3, 0, PhaseKind::Build);
-    client.ok(buy(UnitKind::Sniper, 200, 100));
+    client.ok(buy(UnitKind::Sniper));
     client.ok(Command::Draft(DraftEdit::BuyTech {
         kind: UnitKind::Sniper,
         tech: techs[1],

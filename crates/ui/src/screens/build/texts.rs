@@ -38,8 +38,6 @@ pub const ARMY_VALUE: TextEntry = entry("build.army_value", "Army value");
 pub const SHOP: TextEntry = entry("build.shop", "Shop");
 /// The heading of a tier's group, which names the tier (A99).
 pub const TIER: TextEntry = entry("build.tier", "Tier N");
-/// Beside a tier's heading: the cost of its packs.
-pub const TIER_COST: TextEntry = entry("build.tier_cost", "N gold each");
 /// A pack's unit count.
 pub const UNITS: TextEntry = entry("build.units", "N units");
 /// A pack of one unit.
@@ -51,14 +49,9 @@ pub const COST: TextEntry = entry("build.cost", "N gold");
 pub const NOT_ENOUGH_GOLD: TextEntry = entry("build.not_enough_gold", "Not enough gold");
 /// Section 10.5, "Cannot buy": N is the most packs a round allows.
 pub const PACK_LIMIT: TextEntry = entry("build.pack_limit", "N packs already bought this round");
-/// Section 10.5, "Cannot buy".
-pub const NEED_PACK: TextEntry = entry("build.need_pack", "You need a pack of this kind");
-/// Section 10.5: a sale that would leave a tech of this round without a
-/// pack of its kind.
-pub const TECH_NEEDS_PACK: TextEntry = entry(
-    "build.tech_needs_pack",
-    "A tech bought this round needs this pack",
-);
+/// Section 10.5, "Cannot buy": the pack has no free spot in the deploy zone
+/// (R8.25).
+pub const NO_ROOM: TextEntry = entry("build.no_room", "No room in the deploy zone");
 
 // ---------------------------------------------------------------------------
 // The field and the toolbar.
@@ -91,6 +84,9 @@ pub const HINT_SEPARATOR: TextEntry = entry("build.hint_separator", "·");
 pub const HINT_DRAG: TextEntry = entry("build.hint.drag", "Drag");
 /// The wheel, which is not rebindable.
 pub const HINT_WHEEL: TextEntry = entry("build.hint.wheel", "Wheel");
+/// In the hint line and the toolbar's tooltips, in place of the key of an
+/// action with no key: "unbound: rotate" (section 10.5; Q125).
+pub const UNBOUND: TextEntry = entry("build.unbound", "unbound");
 /// What a hint's control does.
 pub const HINT_MOVE: TextEntry = entry("build.hint.move", "move");
 /// What a hint's control does.
@@ -325,7 +321,7 @@ pub const TECH_EFFECTS: [TextEntry; Tech::COUNT] = [
 ];
 
 /// The texts that stand alone, in the order of this file.
-const SINGLES: [TextEntry; 56] = [
+const SINGLES: [TextEntry; 55] = [
     ROUND,
     BUILD_TIME,
     GOLD,
@@ -334,14 +330,12 @@ const SINGLES: [TextEntry; 56] = [
     ARMY_VALUE,
     SHOP,
     TIER,
-    TIER_COST,
     UNITS,
     ONE_UNIT,
     COST,
     NOT_ENOUGH_GOLD,
     PACK_LIMIT,
-    NEED_PACK,
-    TECH_NEEDS_PACK,
+    NO_ROOM,
     FIELD,
     PACK_LABEL,
     UNDO,
@@ -354,6 +348,7 @@ const SINGLES: [TextEntry; 56] = [
     HINT_SEPARATOR,
     HINT_DRAG,
     HINT_WHEEL,
+    UNBOUND,
     HINT_MOVE,
     HINT_ROTATE,
     HINT_SELL,

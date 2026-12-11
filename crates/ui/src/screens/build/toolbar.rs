@@ -5,7 +5,7 @@ use egui::{Button, Label, Layout, Response, RichText, TextStyle, Ui};
 use session::DraftEdit;
 use settings::{Action, Bindings};
 
-use super::{Build, Press, State, bound_key, hint_line, paint_tick, paint_warning, texts};
+use super::{Build, Press, State, hint_line, key_or_unbound, paint_tick, paint_warning, texts};
 use crate::base::context::{ScreenContext, text};
 use crate::base::focus;
 use crate::base::pieces::{NUMBER, clock, fill, match_top_bar, thousands};
@@ -52,16 +52,15 @@ fn labelled(ui: &mut Ui, name: &crate::base::text::TextEntry, value: String) {
     ui.label(value);
 }
 
-/// A button's tooltip: its name and the key bound to its action.
+/// A button's tooltip: its name and the key bound to its action, or
+/// "unbound" where it has none (section 10.5; Q125).
 pub(super) fn tooltip_text(
     name: &crate::base::text::TextEntry,
     bindings: &Bindings,
     action: Action,
 ) -> String {
-    match bound_key(bindings, action) {
-        Some(key) => fill(&texts::WITH_KEY, &[("ACTION", text(name)), ("KEY", &key)]),
-        None => text(name).to_string(),
-    }
+    let key = key_or_unbound(bindings, action);
+    fill(&texts::WITH_KEY, &[("ACTION", text(name)), ("KEY", &key)])
 }
 
 /// Shows the toolbar in `ui`, its region: Undo, Grid, Rotate and Sell, the
@@ -86,19 +85,14 @@ pub(super) fn show(
 
     let planning = build.planning();
     let movable = build.movable(&state.selection);
-    let rotatable = state.placing.is_some()
-        || (!movable.is_empty()
-            && build
-                .check(&DraftEdit::Rotate {
-                    packs: movable.clone(),
-                })
-                .is_ok());
-    let sale = (!movable.is_empty()).then(|| build.check(&DraftEdit::Sell { packs: movable }));
-    let sellable = matches!(sale, Some(Ok(())));
-    let sale_refused = match sale {
-        Some(Err(refusal)) => super::refusal_words(refusal),
-        _ => None,
-    };
+    let rotatable = !movable.is_empty()
+        && build
+            .check(&DraftEdit::Rotate {
+                packs: movable.clone(),
+            })
+            .is_ok();
+    // A sale of own packs of this round is never refused (R8.25; Q151).
+    let sellable = !movable.is_empty() && build.check(&DraftEdit::Sell { packs: movable }).is_ok();
 
     let mut pressed = None;
     let mut button = |ui: &mut Ui,
@@ -106,12 +100,8 @@ pub(super) fn show(
                       action: Action,
                       enabled: bool,
                       selected: Option<bool>,
-                      press: Press,
-                      extra: Option<&str>| {
-        let mut tip = tooltip_text(name, bindings, action);
-        if let Some(extra) = extra {
-            tip = format!("{tip}\n{extra}");
-        }
+                      press: Press| {
+        let tip = tooltip_text(name, bindings, action);
         let mut widget = Button::new(text(name));
         if let Some(selected) = selected {
             widget = widget.selected(selected);
@@ -137,7 +127,6 @@ pub(super) fn show(
         planning && build.phase.can_undo,
         None,
         Press::Undo,
-        None,
     );
     button(
         ui,
@@ -146,7 +135,6 @@ pub(super) fn show(
         planning,
         Some(state.grid),
         Press::Grid,
-        None,
     );
     button(
         ui,
@@ -155,7 +143,6 @@ pub(super) fn show(
         planning && rotatable,
         None,
         Press::Rotate,
-        None,
     );
     button(
         ui,
@@ -164,7 +151,6 @@ pub(super) fn show(
         planning && sellable,
         None,
         Press::Sell,
-        sale_refused.as_deref(),
     );
 
     let lock_words = text(&texts::LOCK_IN);
@@ -181,9 +167,10 @@ pub(super) fn show(
     let hint_width = (ui.available_width() - lock_width - ITEM_SPACING_POINTS).max(0.0);
     let notice = state
         .notice
+        .as_ref()
         .filter(|notice| now_ms.saturating_sub(notice.since_ms) < super::NOTICE_MS);
     let (words, words_colour) = match notice {
-        Some(notice) => (text(&notice.words).to_string(), colour(COLOURS.warning)),
+        Some(notice) => (notice.words.clone(), colour(COLOURS.warning)),
         None => (hint_line(bindings), colour(COLOURS.muted_text)),
     };
     ui.allocate_ui_with_layout(

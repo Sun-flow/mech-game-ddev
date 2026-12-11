@@ -7,9 +7,8 @@
 use crate::look::Rgb;
 
 /// Light marks on the ground: health bars, splash rings, the arc of a
-/// barrier's HP, the ghost's outline, the cross of an invalid spot, the
-/// edge of a wall, and the debug views' unit IDs and hit discs. The
-/// mockups' text colour, `#E8ECF1`.
+/// barrier's HP, the cross of an invalid spot, the edge of a wall, and the
+/// debug views' unit IDs and hit discs. The mockups' text colour, `#E8ECF1`.
 pub(super) const LIGHT: Rgb = Rgb::hex(0xE8ECF1);
 
 /// The corner brackets of the selection: the mockups' focus colour.

@@ -23,8 +23,8 @@ use render::look::Rgb;
 /// The world's own colours (the arena ground, walls, the deploy-zone line,
 /// the death mark) are not here but in `render`'s look table. Where the
 /// world is drawn in a colour of the theme (section 10.5: the mark of a
-/// pack that can still be moved in the success colour, an invalid ghost in
-/// the warning colour), `game` hands `render` the colour from this table
+/// pack that can still be moved in the success colour, packs dragged over
+/// an invalid spot in the warning colour), `game` hands `render` the colour from this table
 /// with the frame.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Colours {

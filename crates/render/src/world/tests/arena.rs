@@ -27,7 +27,6 @@ fn build_frame(grid: bool) -> DrawList {
         draft: &draft,
         draft_movable: true,
         selection: &[],
-        ghost: None,
         drag: None,
         grid,
         colours: PlanningColours {

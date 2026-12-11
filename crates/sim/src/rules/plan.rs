@@ -94,8 +94,6 @@ pub enum TechFault {
     NotForKind,
     /// The player already owns it for that kind.
     AlreadyOwned,
-    /// The player has no placed pack of that kind, in this plan or earlier.
-    NoPackOfKind,
 }
 
 /// R8.22: checks the plan of the player in `slot` against the match state,
@@ -161,7 +159,7 @@ fn check_plan(state: &MatchState, slot: Slot, plan: &RoundPlan) -> Result<Accept
     let kinds = check_pack_count_and_kinds(state, &plan.packs)?;
     let next_unit_counter = check_unit_ids(player, &plan.packs, &kinds)?;
     check_placements(state, slot, &plan.packs, &kinds)?;
-    let techs = check_techs(player, &kinds, &plan.techs)?;
+    let techs = check_techs(player, &plan.techs)?;
     let gold_after = gold_after_buying(player, &kinds, &techs)
         .ok_or(PlanError::of_whole_plan(PlanFault::Gold))?;
     let packs = plan
@@ -254,40 +252,30 @@ fn check_placements(
     Ok(())
 }
 
-/// R8.22 step 4: every tech can be bought, given what the player owns, the
-/// kinds of the plan's packs (`bought_kinds`) and the techs before it in the
-/// plan. Returns the techs, in the plan's order.
-fn check_techs(
-    player: &PlayerState,
-    bought_kinds: &[UnitKind],
-    techs: &[PlannedTech],
-) -> Result<Vec<OwnedTech>, PlanError> {
+/// R8.22 step 4: every tech can be bought, given what the player owns and
+/// the techs before it in the plan. Returns the techs, in the plan's order.
+fn check_techs(player: &PlayerState, techs: &[PlannedTech]) -> Result<Vec<OwnedTech>, PlanError> {
     let mut bought = Vec::new();
     for (index, planned) in techs.iter().enumerate() {
-        let tech = check_tech(player, bought_kinds, &bought, planned)
+        let tech = check_tech(player, &bought, planned)
             .map_err(|fault| PlanError::at_entry(PlanFault::Tech(fault), index))?;
         bought.push(tech);
     }
     Ok(bought)
 }
 
-/// R8.22 step 4 for one tech: it applies to its kind, the player does not
-/// own it for that kind (`bought` holds the plan's earlier techs), and the
-/// player has a placed pack of that kind.
+/// R8.22 step 4 for one tech: it applies to its kind, and the player does
+/// not own it for that kind (`bought` holds the plan's earlier techs). A
+/// pack of that kind is not needed: a tech stays owned when the last pack of
+/// its kind is sold, and a sale leaves no trace in the plan (R8.25, Q151).
 fn check_tech(
     player: &PlayerState,
-    bought_kinds: &[UnitKind],
     bought: &[OwnedTech],
     planned: &PlannedTech,
 ) -> Result<OwnedTech, TechFault> {
     let wanted = tech_for_kind(planned).ok_or(TechFault::NotForKind)?;
     if player.techs.contains(&wanted) || bought.contains(&wanted) {
         return Err(TechFault::AlreadyOwned);
-    }
-    let has_pack_of_kind = bought_kinds.contains(&wanted.kind)
-        || player.packs.iter().any(|placed| placed.kind == wanted.kind);
-    if !has_pack_of_kind {
-        return Err(TechFault::NoPackOfKind);
     }
     Ok(wanted)
 }
@@ -1501,7 +1489,11 @@ mod tests {
     }
 
     #[test]
-    fn r8_22_step_4_a_tech_needs_a_placed_pack_of_its_kind() {
+    fn r8_22_step_4_a_tech_needs_no_pack_of_its_kind() {
+        // Q151: a tech stays owned when the last pack of its kind is sold,
+        // and a sale leaves no trace in the plan (R8.21), so a plan may buy
+        // a tech for a kind the player has no pack of, in an earlier round
+        // or in this plan.
         let state = duel_with_strikers(1_000);
         let range = planned_tech(UnitKind::Ranger, Tech::RangeBoost);
         let armour = planned_tech(UnitKind::Striker, Tech::ArmourBoost);
@@ -1510,11 +1502,12 @@ mod tests {
             validate_plan(&state, Slot(0), &plan(&[], &[armour])),
             Ok(800)
         );
+        // Each is the first tech of its kind: 200 + 200.
         assert_eq!(
             validate_plan(&state, Slot(0), &plan(&[], &[armour, range])),
-            rejected(PlanFault::Tech(TechFault::NoPackOfKind), Some(1))
+            Ok(600)
         );
-        // A pack of this plan counts.
+        // A pack of the kind in this plan changes only the cost.
         let rangers = planned_pack(UnitKind::Ranger, 0, 4, point(400, 600));
         assert_eq!(
             validate_plan(&state, Slot(0), &plan(&[rangers], &[armour, range])),
@@ -1523,25 +1516,35 @@ mod tests {
     }
 
     #[test]
-    fn r8_22_step_4_another_players_pack_does_not_count() {
-        let state = duel_with_strikers(1_000);
+    fn r8_22_step_4_a_plan_of_techs_alone_is_applied_for_a_player_with_no_pack() {
+        // The player in slot 1 has placed nothing and buys no pack.
+        let mut state = duel_with_strikers(1_000);
         let armour = planned_tech(UnitKind::Striker, Tech::ArmourBoost);
+        let pierce = planned_tech(UnitKind::Ranger, Tech::Pierce);
         assert_eq!(
-            validate_plan(&state, Slot(1), &plan(&[], &[armour])),
-            rejected(PlanFault::Tech(TechFault::NoPackOfKind), Some(0))
+            apply_plan(&mut state, Slot(1), &plan(&[], &[armour, pierce])),
+            Ok(600)
+        );
+        assert!(state.players[1].packs.is_empty());
+        assert_eq!(
+            state.players[1].techs,
+            vec![
+                owned(UnitKind::Striker, Tech::ArmourBoost),
+                owned(UnitKind::Ranger, Tech::Pierce)
+            ]
         );
     }
 
     #[test]
-    fn r8_22_step_4_the_three_tech_checks_are_made_in_the_rules_order() {
-        // Not for the kind, and no pack of the kind either.
+    fn r8_22_step_4_the_two_tech_checks_are_made_in_the_rules_order() {
+        // Not for the kind comes first, with or without a pack of the kind.
         let state = open_duel(1_000);
         let overdrive = planned_tech(UnitKind::Striker, Tech::Overdrive);
         assert_eq!(
             validate_plan(&state, Slot(0), &plan(&[], &[overdrive])),
             rejected(PlanFault::Tech(TechFault::NotForKind), Some(0))
         );
-        // A state made by hand: a tech owned for a kind with no pack.
+        // A tech owned for a kind with no pack, as after a sale (Q151).
         let mut state = open_duel(1_000);
         state.players[0].techs = vec![owned(UnitKind::Ranger, Tech::Pierce)];
         let pierce = planned_tech(UnitKind::Ranger, Tech::Pierce);
