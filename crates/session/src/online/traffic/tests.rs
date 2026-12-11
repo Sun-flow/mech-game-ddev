@@ -1074,6 +1074,31 @@ fn play_a_round_of_nothing(
     round: u32,
     others: &[u8],
 ) {
+    a_round_of_nothing(table, host, match_id, round, others, true);
+}
+
+/// [`play_a_round_of_nothing`] for a session whose player is out: it locks
+/// nothing in, and watches the round of the players in `others`.
+fn watch_a_round_of_nothing(
+    table: &mut Table,
+    host: &mut Wire,
+    match_id: &MatchId,
+    round: u32,
+    others: &[u8],
+) {
+    a_round_of_nothing(table, host, match_id, round, others, false);
+}
+
+/// The round of [`play_a_round_of_nothing`]; `local_plays` says whether the
+/// session's player is in the match and locks in.
+fn a_round_of_nothing(
+    table: &mut Table,
+    host: &mut Wire,
+    match_id: &MatchId,
+    round: u32,
+    others: &[u8],
+    local_plays: bool,
+) {
     host.take();
     let said: Vec<(Message, Message)> = others
         .iter()
@@ -1082,7 +1107,9 @@ fn play_a_round_of_nothing(
     for (commit, _) in &said {
         host.say(commit.clone());
     }
-    table.ok(0, Command::LockIn);
+    if local_plays {
+        table.ok(0, Command::LockIn);
+    }
     for (_, reveal) in &said {
         host.say(reveal.clone());
     }
@@ -2075,5 +2102,66 @@ fn r7_7_a_player_who_is_out_does_not_follow_a_phase_that_is_not_later() {
             player: Some(Slot(0)),
             detail: "a Phase that does not follow from the match state",
         }));
+    }
+}
+
+/// R7.7 for a player who is out: "every `Phase` for a later round, attempt
+/// or phase than the one it is in follows". A `Phase` that is later, but
+/// that the match cannot go to from where this client stands, is one no
+/// honest host sends: it skips a round, replays a round that was not
+/// played, replays an attempt this client verified with everybody, or
+/// starts a round while the plans of the one before are still awaited. The
+/// client cannot follow it, and it must not wait for ever for a `Phase` it
+/// has already been sent: it is the protocol error "a `Phase` that does not
+/// follow from the receiver's match state" (R7.19), "by the host" (R7.20).
+#[test]
+fn r7_7_a_later_phase_that_a_player_who_is_out_cannot_follow_is_a_protocol_error() {
+    let others = [0u8, 2, 3, 4, 5, 6, 7];
+    for (played, round, attempt, kind) in [
+        // On the Result screen of round 1, verified: round 2 is skipped.
+        (true, 3, 0, PhaseKind::Build),
+        // The replay of a round that was not played.
+        (true, 2, 1, PhaseKind::Replay),
+        // The replay of an attempt that was verified here.
+        (true, 1, 1, PhaseKind::Replay),
+        // In Build 1, with no plan revealed: the battle of round 1 has not
+        // been fought.
+        (false, 2, 0, PhaseKind::Build),
+    ] {
+        let case = format!("{kind:?} {round} {attempt}, round 1 played: {played}");
+        let (mut table, mut host, match_id) = test_8_match_of_wire_host();
+        host.say(Message::Surrender(wire::Surrender { from: 1 }));
+        table.step(FRAME_MS);
+        assert_eq!(out_on(&table, 0), vec![1]);
+        if played {
+            watch_a_round_of_nothing(&mut table, &mut host, &match_id, 1, &others);
+        }
+        assert_eq!(table.end(0), None);
+        assert_eq!(count_named(&table, 0, "protocol_error"), 0, "{case}");
+        assert_eq!(host.closed_with(), None, "{case}");
+
+        host.say(Message::Phase(wire::Phase {
+            from: 0,
+            round,
+            attempt,
+            phase: kind,
+        }));
+        table.run(FRAME_MS, 2 * FRAME_MS);
+        assert_eq!(host.closed_with(), Some(1), "{case}");
+        assert!(
+            table.clients[0].wrote(&EventKind::ProtocolError {
+                player: Some(Slot(0)),
+                detail: "a Phase that does not follow from the match state",
+            }),
+            "{case}"
+        );
+        assert!(
+            table.clients[0].wrote(&EventKind::ConnectionLost {
+                player: Some(Slot(0)),
+                reason: ConnectionLostReason::ProtocolError,
+            }),
+            "{case}"
+        );
+        assert_eq!(count_named(&table, 0, "protocol_error"), 1, "{case}");
     }
 }
