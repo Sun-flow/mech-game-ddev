@@ -65,4 +65,5 @@ Beyond the first milestone. Nothing here is started until treemom opens the next
 - The game loads the palettes at start from files in its data folder, so colours change without a rebuild (treemom, 2026-12-11)
 - A strike-out animation for kinds as they are banned on the Draft/ban screen, before they leave the pool for the match (treemom, 2026-12-11; Q218)
 - Other languages; screen-reader support
+- The game uploads feedback reports itself, to a server we run (treemom's note on Q226, 2026-12-11)
 - Old backlog items listed at the end of `legacy.md`
