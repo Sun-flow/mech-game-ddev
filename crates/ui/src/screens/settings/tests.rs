@@ -1,0 +1,988 @@
+//! Tests of the Settings screen against SPECS.md sections 10.9, 12.10 and
+//! 12.11: the pages, staging and Apply (ST4), the questions, the number
+//! steps, the display modes and rebinding.
+
+use egui::accesskit::Role;
+use egui::{Key, Modifiers};
+use egui_kittest::Harness;
+use egui_kittest::kittest::{NodeT, Queryable};
+use session::view::{OnlineView, Place, View};
+use settings::{Action, DisplayMode, KeyChord, Settings};
+
+use super::rows::{NumberSpec, Page, Row, modes, number_text, step_number, video_mode_text};
+use super::shared::Step;
+use super::*;
+use crate::base::access::harness::{
+    Fixture, Shown, check_screen, focused_stop, press, screen_harness, small_targets, tab_cycle,
+    unnamed_controls,
+};
+use crate::base::access::text_table_problems;
+use crate::base::context::ScreenRequest;
+use crate::base::scale::{self, SMALLEST_WINDOW};
+use crate::base::text::{TextOwner, TextPart};
+use crate::frame::{Monitor, VideoMode};
+
+fn menu_view() -> View<'static> {
+    View {
+        place: Place::Menu,
+        online: OnlineView::default(),
+    }
+}
+
+fn chord(text: &str) -> KeyChord {
+    KeyChord::parse(text).expect("a binding")
+}
+
+/// A key `game` captured, for the whole test.
+fn captured(text: &str) -> &'static KeyChord {
+    Box::leak(Box::new(chord(text)))
+}
+
+/// The screen with what each of its frames asked of `game` kept.
+#[derive(Debug, Default)]
+struct Rec {
+    state: State,
+    requests: Vec<AppRequest>,
+}
+
+fn recording(context: &mut ScreenContext<'_, '_>, rec: &mut Rec) {
+    show(context, &mut rec.state);
+    rec.requests.extend(context.out.requests.iter().cloned());
+    // ST5: nothing on the settings screen changes the match.
+    assert!(
+        context.out.commands.is_empty(),
+        "a command: {:?}",
+        context.out.commands
+    );
+}
+
+fn on_page(page: Page) -> State {
+    State {
+        pages: Group::starting_at(Page::ALL.iter().position(|p| *p == page).unwrap_or(0)),
+        ..State::default()
+    }
+}
+
+fn harness<'a>(view: &'a View<'a>, fixture: Fixture, state: State) -> Harness<'a, Shown<Rec>> {
+    let mut harness = screen_harness(
+        view,
+        fixture,
+        100,
+        SMALLEST_WINDOW,
+        Rec {
+            state,
+            requests: Vec::new(),
+        },
+        recording,
+    );
+    harness.run_ok();
+    harness
+}
+
+fn staged<'h>(harness: &'h Harness<'_, Shown<Rec>>) -> &'h Settings {
+    &harness.state().state.state.staged
+}
+
+fn requests(harness: &Harness<'_, Shown<Rec>>) -> Vec<AppRequest> {
+    harness.state().state.requests.clone()
+}
+
+fn screen_requests(harness: &Harness<'_, Shown<Rec>>) -> Vec<ScreenRequest> {
+    harness.state().requests.clone()
+}
+
+fn focused_label(harness: &Harness<'_, Shown<Rec>>) -> Option<String> {
+    focused_stop(harness).map(|stop| stop.label)
+}
+
+/// Gives a value control focus and presses a key on it.
+fn press_on(harness: &mut Harness<'_, Shown<Rec>>, label: &str, key: Key) {
+    harness
+        .get_by_role_and_label(Role::SpinButton, label)
+        .focus();
+    harness.run_ok();
+    press(harness, Modifiers::NONE, key);
+}
+
+fn click(harness: &mut Harness<'_, Shown<Rec>>, label: &str) {
+    harness.get_by_label(label).click();
+    harness.run_ok();
+}
+
+fn has_text(harness: &Harness<'_, Shown<Rec>>, words: &str) -> bool {
+    harness.query_by_label(words).is_some()
+}
+
+fn applied(harness: &Harness<'_, Shown<Rec>>) -> Vec<Settings> {
+    requests(harness)
+        .into_iter()
+        .filter_map(|request| match request {
+            AppRequest::ApplySettings(settings) => Some(*settings),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The checks of `check_screen`, with a fixture of the test's own.
+fn check_with(view: &View<'_>, fixture: &Fixture, make: impl Fn() -> State) {
+    let mut problems = Vec::new();
+    for scale_percent in scale::every_scale() {
+        let mut harness = screen_harness(
+            view,
+            fixture.clone(),
+            scale_percent,
+            SMALLEST_WINDOW,
+            make(),
+            show,
+        );
+        if scale_percent == 100 {
+            problems.extend(unnamed_controls(&harness));
+        }
+        problems.extend(small_targets(&harness));
+        if let Err(problem) = tab_cycle(&mut harness) {
+            problems.push(format!("{scale_percent}%: {problem}"));
+        }
+    }
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+// ---------------------------------------------------------------------------
+// The text table.
+// ---------------------------------------------------------------------------
+
+/// The screen's part of the text table is sound, and every action of
+/// section 12.10 has a name.
+#[test]
+fn the_texts_are_sound() {
+    let part = TextPart {
+        owner: TextOwner::Screen(crate::Screen::Settings),
+        entries: TEXT,
+    };
+    assert_eq!(text_table_problems(&[part]), Vec::<String>::new());
+    for action in Action::ALL {
+        assert!(TEXT.contains(action_text(action)), "{action:?} has no name");
+    }
+    assert_eq!(text(action_text(Action::BuildRotate)), "Rotate pack");
+}
+
+// ---------------------------------------------------------------------------
+// R11.8: the checks, on every page and every question.
+// ---------------------------------------------------------------------------
+
+/// R11.8 and section 10.13: every page passes the checks at every scale.
+#[test]
+fn r11_8_every_page_passes_the_checks() {
+    let view = menu_view();
+    for page in Page::ALL {
+        check_screen(&view, move || on_page(page), show);
+    }
+}
+
+/// R11.8: each question is a dialog Tab stays inside.
+#[test]
+fn r11_8_every_question_passes_the_checks() {
+    let view = menu_view();
+    for question in [
+        Question::Discard,
+        Question::ResetPage(Page::Display),
+        Question::ResetAll,
+    ] {
+        check_screen(
+            &view,
+            move || State {
+                question: Some(question),
+                ..State::default()
+            },
+            show,
+        );
+    }
+    check_screen(
+        &view,
+        || State {
+            waiting: Some(Waiting {
+                action: Action::BuildRotate,
+                slot: 0,
+                asked_in: u64::MAX,
+                refused_fixed_key: false,
+            }),
+            ..on_page(Page::Controls)
+        },
+        show,
+    );
+    check_screen(
+        &view,
+        || State {
+            conflict: Some(Conflict {
+                action: Action::BuildRotate,
+                slot: 0,
+                chord: chord("KeyW"),
+                with: Action::CameraPanUp,
+            }),
+            ..on_page(Page::Controls)
+        },
+        show,
+    );
+    let mut fixture = Fixture::default();
+    fixture.app.display_confirmation_s = Some(10);
+    check_with(&view, &fixture, State::default);
+}
+
+/// Section 10.9: with exclusive mode staged the resolution row is shown,
+/// and the page still passes the checks; without exclusive mode on the
+/// system, the line that says so is shown.
+#[test]
+fn r11_8_the_display_page_in_every_mode_passes_the_checks() {
+    let view = menu_view();
+    let mut fixture = Fixture::default();
+    fixture.settings.display.mode = DisplayMode::Exclusive;
+    fixture.app.monitors = Box::leak(Box::new([Monitor {
+        name: "Monitor A".to_string(),
+        modes: vec![VideoMode {
+            width: 1920,
+            height: 1080,
+            refresh_mhz: 60_000,
+        }],
+    }]));
+    check_with(&view, &fixture, State::default);
+    let mut fixture = Fixture::default();
+    fixture.app.exclusive_available = false;
+    check_with(&view, &fixture, State::default);
+}
+
+// ---------------------------------------------------------------------------
+// The page list.
+// ---------------------------------------------------------------------------
+
+/// Section 10.1: focus starts on the first control, the page list; Up and
+/// Down in it choose the page.
+#[test]
+fn section_10_9_up_and_down_choose_the_page() {
+    let view = menu_view();
+    let mut harness = harness(&view, Fixture::default(), State::default());
+    assert_eq!(focused_label(&harness).as_deref(), Some("Display"));
+    assert!(has_text(&harness, "Vertical sync"));
+    press(&mut harness, Modifiers::NONE, Key::ArrowDown);
+    assert_eq!(focused_label(&harness).as_deref(), Some("Controls"));
+    assert!(has_text(&harness, "Pan speed"));
+    assert!(!has_text(&harness, "Vertical sync"));
+    for _ in 0..3 {
+        press(&mut harness, Modifiers::NONE, Key::ArrowDown);
+    }
+    assert_eq!(focused_label(&harness).as_deref(), Some("Logging"));
+    assert!(has_text(&harness, "Diagnostics level"));
+    press(&mut harness, Modifiers::NONE, Key::ArrowUp);
+    assert_eq!(focused_label(&harness).as_deref(), Some("Network"));
+    assert!(has_text(&harness, "Relay address"));
+    assert!(has_text(&harness, "Advanced"));
+}
+
+/// Section 10.9: each page holds its settings.
+#[test]
+fn section_10_9_the_pages_hold_their_settings() {
+    let page_of = |row| Row::of_page(Page::ALL[0]).any(|r| r == row);
+    assert!(page_of(Row::Mode));
+    let names = |page: Page| {
+        Row::of_page(page)
+            .map(|row| text(row_text(row)))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        names(Page::Display),
+        [
+            "Mode",
+            "Monitor",
+            "Resolution and refresh rate",
+            "Vertical sync",
+            "Frame-rate cap",
+            "Interface scale"
+        ]
+    );
+    assert_eq!(
+        names(Page::Controls),
+        [
+            "Controls",
+            "Pan speed",
+            "Zoom speed",
+            "Rotation speed",
+            "Edge scrolling",
+            "Camera easing"
+        ]
+    );
+    assert_eq!(
+        names(Page::Interface),
+        [
+            "Reduced motion",
+            "Team patterns",
+            "Health bars",
+            "Damage numbers"
+        ]
+    );
+    assert_eq!(names(Page::Network), ["Display name", "Relay address"]);
+    assert_eq!(
+        names(Page::Logging),
+        [
+            "Game event level",
+            "Diagnostics level",
+            "Network diagnostics"
+        ]
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Staging and Apply (ST4).
+// ---------------------------------------------------------------------------
+
+/// "Unchanged: Apply is disabled."
+#[test]
+fn st4_unchanged_apply_is_disabled() {
+    let view = menu_view();
+    let mut harness = harness(&view, Fixture::default(), State::default());
+    assert!(harness.get_by_label("Apply").accesskit_node().is_disabled());
+    assert!(!has_text(&harness, "changed"));
+    click(&mut harness, "Apply");
+    assert!(applied(&harness).is_empty());
+}
+
+/// A change is staged: nothing is asked of `game`, the row is marked
+/// "changed", Apply is enabled; Apply hands over the staged settings
+/// whole, with only that change.
+#[test]
+fn st4_a_change_is_staged_until_apply() {
+    let view = menu_view();
+    let mut harness = harness(&view, Fixture::default(), State::default());
+    press_on(&mut harness, "Vertical sync", Key::ArrowRight);
+    assert!(!staged(&harness).display.vsync);
+    assert!(requests(&harness).is_empty(), "{:?}", requests(&harness));
+    assert!(has_text(&harness, "changed"));
+    assert!(!harness.get_by_label("Apply").accesskit_node().is_disabled());
+
+    click(&mut harness, "Apply");
+    let mut expected = Settings::default();
+    expected.display.vsync = false;
+    assert_eq!(applied(&harness), [expected]);
+}
+
+/// Apply carries what the screen does not show (the window's size, the log
+/// folder) as it is in effect, not as it was when the screen opened.
+#[test]
+fn st4_apply_keeps_the_window_size_and_the_log_folder_in_effect() {
+    let mut effective = Settings::default();
+    effective.display.window_width = 1600;
+    effective.display.window_height = 900;
+    effective.logging.log_dir = "elsewhere".to_string();
+    let mut state = State::default();
+    state.start(&Settings::default());
+    state.staged.interface.damage_numbers = true;
+    let applied = state.to_apply(&effective);
+    assert_eq!(applied.display.window_width, 1600);
+    assert_eq!(applied.display.window_height, 900);
+    assert_eq!(applied.logging.log_dir, "elsewhere");
+    assert!(applied.interface.damage_numbers);
+}
+
+/// A change made from outside while the screen is open (the fullscreen
+/// key, a reverted display change) is followed in every row the player did
+/// not change, and does not count as a change.
+#[test]
+fn st4_a_change_from_outside_is_followed() {
+    let mut state = State::default();
+    state.start(&Settings::default());
+    state.staged.display.vsync = false;
+    let mut outside = Settings::default();
+    outside.display.mode = DisplayMode::Borderless;
+    outside.display.vsync = true;
+    outside.display.interface_scale = 150;
+    state.follow(&outside);
+    assert_eq!(state.staged.display.mode, DisplayMode::Borderless);
+    assert_eq!(state.staged.display.interface_scale, 150);
+    assert!(!state.staged.display.vsync, "the player's own change stays");
+    assert!(!Row::Mode.differs(&state.staged, &outside));
+    assert!(Row::Vsync.differs(&state.staged, &outside));
+}
+
+/// Back with nothing changed returns to where the screen was opened.
+#[test]
+fn section_10_9_back_unchanged_closes() {
+    let view = menu_view();
+    let mut harness = harness(&view, Fixture::default(), State::default());
+    click(&mut harness, "Back");
+    assert_eq!(screen_requests(&harness), [ScreenRequest::Close]);
+}
+
+/// Escape is Back.
+#[test]
+fn section_10_9_escape_is_back() {
+    let view = menu_view();
+    let mut harness = harness(&view, Fixture::default(), State::default());
+    press(&mut harness, Modifiers::NONE, Key::Escape);
+    assert_eq!(screen_requests(&harness), [ScreenRequest::Close]);
+}
+
+/// "Back asks "Discard changes?", with the buttons Discard and "Keep
+/// editing" and focus on "Keep editing"." Discard drops the staging.
+#[test]
+fn section_10_9_back_with_changes_asks() {
+    let view = menu_view();
+    let mut harness = harness(&view, Fixture::default(), State::default());
+    press_on(&mut harness, "Interface scale", Key::ArrowRight);
+    assert_eq!(staged(&harness).display.interface_scale, 101);
+    click(&mut harness, "Back");
+    assert!(has_text(&harness, "Discard changes?"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Keep editing"));
+    assert!(screen_requests(&harness).is_empty());
+
+    click(&mut harness, "Keep editing");
+    assert!(!has_text(&harness, "Discard changes?"));
+    assert_eq!(staged(&harness).display.interface_scale, 101);
+
+    press(&mut harness, Modifiers::NONE, Key::Escape);
+    assert!(has_text(&harness, "Discard changes?"));
+    click(&mut harness, "Discard");
+    assert_eq!(screen_requests(&harness), [ScreenRequest::Close]);
+    assert!(applied(&harness).is_empty());
+    // The test keeps drawing the screen, which opens again: from the
+    // settings in effect, the discarded change gone.
+    assert_eq!(staged(&harness).display.interface_scale, 100);
+}
+
+/// "Reset this page" asks, with focus on Cancel, and stages the page's
+/// defaults only; it needs Apply too.
+#[test]
+fn section_10_9_reset_this_page_stages_its_defaults() {
+    let view = menu_view();
+    let mut fixture = Fixture::default();
+    fixture.settings.display.vsync = false;
+    fixture.settings.interface.damage_numbers = true;
+    let mut harness = harness(&view, fixture, State::default());
+    click(&mut harness, "Reset this page");
+    assert!(has_text(&harness, "Reset this page to its defaults?"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Cancel"));
+    click(&mut harness, "Cancel");
+    assert!(!staged(&harness).display.vsync);
+
+    click(&mut harness, "Reset this page");
+    click(&mut harness, "Reset");
+    assert!(staged(&harness).display.vsync, "the Display page is reset");
+    assert!(
+        staged(&harness).interface.damage_numbers,
+        "another page is not"
+    );
+    assert!(applied(&harness).is_empty(), "a reset needs Apply");
+    assert!(!harness.get_by_label("Apply").accesskit_node().is_disabled());
+}
+
+/// "Reset everything" asks, and stages every default, key bindings
+/// included, the display name not.
+#[test]
+fn section_10_9_reset_everything_keeps_the_display_name() {
+    let view = menu_view();
+    let mut fixture = Fixture::default();
+    fixture.settings.network.display_name = "Kestrel".to_string();
+    fixture.settings.network.relay = "https://relay.example".to_string();
+    fixture.settings.controls.pan_speed = 200;
+    fixture.settings.controls.bindings.slots[Action::BuildRotate as usize][0] = Some(chord("KeyF"));
+    let mut harness = harness(&view, fixture, State::default());
+    click(&mut harness, "Reset everything");
+    assert!(has_text(&harness, "Reset every setting to its defaults?"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Cancel"));
+    click(&mut harness, "Reset");
+    let mut expected = Settings::default();
+    expected.network.display_name = "Kestrel".to_string();
+    assert_eq!(*staged(&harness), expected);
+}
+
+// ---------------------------------------------------------------------------
+// Values and their steps.
+// ---------------------------------------------------------------------------
+
+/// Section 10.9: rotation speed in steps of 10, easing in steps of 10 ms,
+/// the frame-rate cap in steps of 10, with "Off" as the step below 30,
+/// inside the ranges of section 12.11. Percentages step by 1 (treemom's
+/// answer: "single percentage steps are ok"; 10.9 said 5).
+#[test]
+fn section_10_9_the_number_steps() {
+    let spec = |row: Row| match row.kind() {
+        Kind::Number(spec) => spec,
+        other => panic!("{row:?} is {other:?}"),
+    };
+    let step = |row, value, way| step_number(spec(row), value, way);
+    use Step::{Back, Forward};
+    assert_eq!(step(Row::InterfaceScale, 100, Forward), 101);
+    assert_eq!(step(Row::InterfaceScale, 100, Back), 99);
+    assert_eq!(step(Row::InterfaceScale, 200, Forward), 200);
+    assert_eq!(step(Row::InterfaceScale, 75, Back), 75);
+    assert_eq!(step(Row::PanSpeed, 100, Forward), 101);
+    assert_eq!(step(Row::ZoomSpeed, 25, Back), 25);
+    assert_eq!(step(Row::ZoomSpeed, 300, Forward), 300);
+    assert_eq!(step(Row::PanSpeed, 103, Forward), 104);
+    assert_eq!(step(Row::PanSpeed, 103, Back), 102);
+    assert_eq!(step(Row::RotationSpeed, 90, Forward), 100);
+    assert_eq!(step(Row::RotationSpeed, 30, Back), 30);
+    assert_eq!(step(Row::RotationSpeed, 180, Forward), 180);
+    assert_eq!(step(Row::CameraEasing, 100, Forward), 110);
+    assert_eq!(step(Row::CameraEasing, 0, Back), 0);
+    assert_eq!(step(Row::CameraEasing, 300, Forward), 300);
+    assert_eq!(step(Row::FrameCap, 0, Forward), 30);
+    assert_eq!(step(Row::FrameCap, 0, Back), 0);
+    assert_eq!(step(Row::FrameCap, 30, Forward), 40);
+    assert_eq!(step(Row::FrameCap, 30, Back), 0);
+    assert_eq!(step(Row::FrameCap, 144, Forward), 150);
+    assert_eq!(step(Row::FrameCap, 144, Back), 140);
+    assert_eq!(step(Row::FrameCap, 360, Forward), 360);
+    assert_eq!(
+        spec(Row::FrameCap),
+        NumberSpec {
+            min: 30,
+            max: 360,
+            step: 10,
+            off_below: true
+        }
+    );
+}
+
+/// How numbers are shown.
+#[test]
+fn section_10_9_numbers_are_shown_with_their_units() {
+    assert_eq!(number_text(Row::InterfaceScale, 100), "100%");
+    assert_eq!(number_text(Row::PanSpeed, 25), "25%");
+    assert_eq!(number_text(Row::RotationSpeed, 90), "90° per second");
+    assert_eq!(number_text(Row::CameraEasing, 100), "100 ms");
+    assert_eq!(number_text(Row::FrameCap, 0), "Off");
+    assert_eq!(number_text(Row::FrameCap, 60), "60 fps");
+}
+
+/// Left, Right and Space change a value on the screen; a choice goes round
+/// at either end.
+#[test]
+fn section_10_9_left_right_and_space_change_a_value() {
+    let view = menu_view();
+    let mut harness = harness(&view, Fixture::default(), on_page(Page::Interface));
+    press_on(&mut harness, "Health bars", Key::ArrowRight);
+    assert_eq!(
+        staged(&harness).interface.health_bars,
+        settings::HealthBars::Never
+    );
+    press(&mut harness, Modifiers::NONE, Key::ArrowRight);
+    assert_eq!(
+        staged(&harness).interface.health_bars,
+        settings::HealthBars::Always
+    );
+    press(&mut harness, Modifiers::NONE, Key::ArrowLeft);
+    assert_eq!(
+        staged(&harness).interface.health_bars,
+        settings::HealthBars::Never
+    );
+    press(&mut harness, Modifiers::NONE, Key::Space);
+    assert_eq!(
+        staged(&harness).interface.health_bars,
+        settings::HealthBars::Always
+    );
+    assert_eq!(
+        focused_label(&harness).as_deref(),
+        Some("Health bars"),
+        "the arrows stay with the value"
+    );
+}
+
+/// The choices of each choice row, in the words of the screen.
+#[test]
+fn section_12_11_the_choices() {
+    let app = crate::base::access::harness::app_status();
+    let settings = Settings::default();
+    let choices = |row: Row| row.choices(&settings, &app);
+    assert_eq!(choices(Row::Mode), ["Windowed", "Borderless", "Exclusive"]);
+    assert_eq!(choices(Row::Vsync), ["Off", "On"]);
+    assert_eq!(choices(Row::TeamPatterns), ["Normal", "Bold"]);
+    assert_eq!(
+        choices(Row::HealthBars),
+        ["Always", "When damaged", "Never"]
+    );
+    assert_eq!(choices(Row::EventLevel), ["Normal", "Detail"]);
+    assert_eq!(choices(Row::DiagLevel), ["Error", "Warn", "Info", "Debug"]);
+    assert_eq!(choices(Row::Monitor), ["Primary monitor"]);
+    assert_eq!(choices(Row::Resolution), ["Current mode"]);
+    let shown = |row: Row| row.value_text(&settings, &app);
+    assert_eq!(shown(Row::Mode), "Windowed");
+    assert_eq!(shown(Row::Vsync), "On");
+    assert_eq!(shown(Row::HealthBars), "When damaged");
+    assert_eq!(shown(Row::DiagLevel), "Warn");
+    assert_eq!(shown(Row::FrameCap), "Off");
+    assert_eq!(shown(Row::InterfaceScale), "100%");
+}
+
+/// "Exclusive mode unavailable (Wayland): the option is not offered, and a
+/// line says so."
+#[test]
+fn section_10_9_exclusive_mode_unavailable() {
+    let mut app = crate::base::access::harness::app_status();
+    app.exclusive_available = false;
+    assert_eq!(
+        modes(&app),
+        [DisplayMode::Windowed, DisplayMode::Borderless]
+    );
+    let mut settings = Settings::default();
+    settings.display.mode = DisplayMode::Borderless;
+    Row::Mode.step(&mut settings, &app, Step::Forward);
+    assert_eq!(settings.display.mode, DisplayMode::Windowed);
+
+    let view = menu_view();
+    let mut fixture = Fixture::default();
+    fixture.app.exclusive_available = false;
+    let harness = harness(&view, fixture, State::default());
+    assert!(has_text(
+        &harness,
+        "Exclusive fullscreen is not available on this display system."
+    ));
+}
+
+/// The resolution row is shown for exclusive mode only, with the modes of
+/// the chosen monitor; the monitor row offers the primary one and every
+/// monitor by name.
+#[test]
+fn section_10_9_monitors_and_modes() {
+    let monitors = [
+        Monitor {
+            name: "Monitor A".to_string(),
+            modes: vec![VideoMode {
+                width: 1920,
+                height: 1080,
+                refresh_mhz: 59_940,
+            }],
+        },
+        Monitor {
+            name: "Monitor B".to_string(),
+            modes: vec![
+                VideoMode {
+                    width: 2560,
+                    height: 1440,
+                    refresh_mhz: 144_000,
+                },
+                VideoMode {
+                    width: 1280,
+                    height: 720,
+                    refresh_mhz: 60_000,
+                },
+            ],
+        },
+    ];
+    let mut app = crate::base::access::harness::app_status();
+    app.monitors = &monitors;
+    let mut settings = Settings::default();
+    assert!(!Row::Resolution.shown(&settings));
+    settings.display.mode = DisplayMode::Exclusive;
+    assert!(Row::Resolution.shown(&settings));
+    assert_eq!(
+        Row::Monitor.choices(&settings, &app),
+        ["Primary monitor", "Monitor A", "Monitor B"]
+    );
+    Row::Monitor.step(&mut settings, &app, Step::Back);
+    assert_eq!(settings.display.monitor, "Monitor B");
+    assert_eq!(
+        Row::Resolution.choices(&settings, &app),
+        ["Current mode", "2560 x 1440, 144 Hz", "1280 x 720, 60 Hz"]
+    );
+    Row::Resolution.step(&mut settings, &app, Step::Forward);
+    assert_eq!(
+        (
+            settings.display.exclusive_width,
+            settings.display.exclusive_height,
+            settings.display.exclusive_refresh_mhz
+        ),
+        (2560, 1440, 144_000)
+    );
+    Row::Monitor.step(&mut settings, &app, Step::Forward);
+    assert_eq!(settings.display.monitor, "", "round to the primary monitor");
+    assert_eq!(
+        Row::Resolution.choices(&settings, &app)[1],
+        "1920 x 1080, 59.94 Hz"
+    );
+    assert_eq!(
+        video_mode_text(&VideoMode {
+            width: 1920,
+            height: 1080,
+            refresh_mhz: 60_004
+        }),
+        "1920 x 1080, 60 Hz"
+    );
+}
+
+/// "Display change applied": the dialog with the seconds left, Keep and
+/// Revert, focus on Revert; Escape reverts too.
+#[test]
+fn section_10_9_keep_or_revert_a_display_change() {
+    let view = menu_view();
+    let mut fixture = Fixture::default();
+    fixture.app.display_confirmation_s = Some(7);
+    let mut harness = harness(&view, fixture.clone(), State::default());
+    assert!(has_text(
+        &harness,
+        "Keep these settings? The display changed. Reverting in 7 seconds."
+    ));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Revert"));
+    click(&mut harness, "Keep");
+    assert!(requests(&harness).contains(&AppRequest::KeepDisplay));
+
+    let mut harness = super::tests::harness(&view, fixture.clone(), State::default());
+    click(&mut harness, "Revert");
+    assert!(requests(&harness).contains(&AppRequest::RevertDisplay));
+
+    let mut harness = super::tests::harness(&view, fixture, State::default());
+    press(&mut harness, Modifiers::NONE, Key::Escape);
+    assert!(requests(&harness).contains(&AppRequest::RevertDisplay));
+    assert!(
+        screen_requests(&harness).is_empty(),
+        "Escape did not go back"
+    );
+}
+
+/// The Network page: the display name and, under "Advanced", the relay,
+/// typed into the staging only; the name takes at most 24 characters.
+#[test]
+fn section_10_9_the_network_page_stages_its_text() {
+    let view = menu_view();
+    let mut harness = harness(&view, Fixture::default(), on_page(Page::Network));
+    let field = harness.get_by_role_and_label(Role::TextInput, "Display name");
+    field.focus();
+    field.type_text("Kestrel with a very long name indeed");
+    harness.run_ok();
+    assert_eq!(
+        staged(&harness).network.display_name,
+        "Kestrel with a very long"
+    );
+    assert!(requests(&harness).is_empty());
+    let relay = harness.get_by_role_and_label(Role::TextInput, "Relay address");
+    relay.focus();
+    relay.type_text("https://relay.example");
+    harness.run_ok();
+    assert_eq!(staged(&harness).network.relay, "https://relay.example");
+}
+
+/// The Logging page: "Open data folder", and the log folder as "default" or
+/// "custom", never its path.
+#[test]
+fn section_10_9_the_logging_page() {
+    let view = menu_view();
+    let mut harness = harness(&view, Fixture::default(), on_page(Page::Logging));
+    assert!(has_text(&harness, "Log folder: default"));
+    assert!(has_text(
+        &harness,
+        "Records network addresses in the diagnostics log"
+    ));
+    click(&mut harness, "Open data folder");
+    assert_eq!(requests(&harness), [AppRequest::OpenDataFolder]);
+
+    let mut fixture = Fixture::default();
+    fixture.app.log_dir_custom = true;
+    fixture.settings.logging.log_dir = "a folder of its own".to_string();
+    let harness = super::tests::harness(&view, fixture, on_page(Page::Logging));
+    assert!(has_text(&harness, "Log folder: custom"));
+    assert!(!has_text(&harness, "a folder of its own"));
+}
+
+// ---------------------------------------------------------------------------
+// Rebinding (section 12.10).
+// ---------------------------------------------------------------------------
+
+/// The n-th Change button of the key list: the actions in table order, two
+/// slots each.
+fn change_button(harness: &mut Harness<'_, Shown<Rec>>, action: Action, slot: usize) {
+    let index = action as usize * 2 + slot;
+    let button = harness
+        .get_all_by_label("Change")
+        .nth(index)
+        .expect("a Change button");
+    button.focus();
+    harness.run_ok();
+    press(harness, Modifiers::NONE, Key::Enter);
+}
+
+/// The Controls page lists every action with its two slots, then the fixed
+/// keys.
+#[test]
+fn section_10_9_the_key_list() {
+    let view = menu_view();
+    let harness = harness(&view, Fixture::default(), on_page(Page::Controls));
+    for action in Action::ALL {
+        assert!(has_text(&harness, text(action_text(action))), "{action:?}");
+    }
+    assert_eq!(
+        harness.get_all_by_label("Change").count(),
+        Action::COUNT * 2
+    );
+    assert!(has_text(&harness, "Ctrl+Z"));
+    assert!(has_text(&harness, "Fixed keys and buttons"));
+    assert!(has_text(&harness, "Tab and Shift+Tab"));
+    // Every second slot is empty by default: its Clear is disabled.
+    let enabled_clears = harness
+        .get_all_by_label("Clear")
+        .filter(|node| !node.accesskit_node().is_disabled())
+        .count();
+    assert_eq!(enabled_clears, Action::COUNT);
+}
+
+/// Change waits for a key, saying so, and the key `game` captures is
+/// staged.
+#[test]
+fn section_12_10_change_stages_the_captured_key() {
+    let view = menu_view();
+    let mut fixture = Fixture::default();
+    fixture.app.captured_key = Some(captured("KeyF"));
+    let mut harness = harness(&view, fixture, on_page(Page::Controls));
+    change_button(&mut harness, Action::BuildRotate, 0);
+    assert_eq!(requests(&harness), [AppRequest::CaptureKey]);
+    assert_eq!(
+        staged(&harness).controls.bindings.of(Action::BuildRotate)[0],
+        Some(chord("KeyF"))
+    );
+    assert!(harness.state().state.state.waiting.is_none());
+    assert!(has_text(&harness, "changed"));
+}
+
+/// While waiting: "Press a key for ACTION. Escape cancels."; Escape
+/// cancels the capture.
+#[test]
+fn section_12_10_escape_cancels_the_wait() {
+    let view = menu_view();
+    let mut harness = harness(&view, Fixture::default(), on_page(Page::Controls));
+    change_button(&mut harness, Action::BuildSell, 1);
+    assert!(has_text(
+        &harness,
+        "Press a key for Sell pack. Escape cancels."
+    ));
+    press(&mut harness, Modifiers::NONE, Key::Escape);
+    assert_eq!(
+        requests(&harness),
+        [AppRequest::CaptureKey, AppRequest::CancelKeyCapture]
+    );
+    assert!(harness.state().state.state.waiting.is_none());
+    assert!(
+        screen_requests(&harness).is_empty(),
+        "Escape did not go back"
+    );
+    assert_eq!(
+        staged(&harness).controls.bindings,
+        settings::Bindings::defaults()
+    );
+}
+
+/// A captured Escape ends the wait too; a fixed key alone is refused and
+/// the wait goes on.
+#[test]
+fn section_12_10_fixed_keys_alone_are_refused() {
+    let view = menu_view();
+    let mut fixture = Fixture::default();
+    fixture.app.captured_key = Some(captured("Enter"));
+    let mut harness = harness(&view, fixture, on_page(Page::Controls));
+    change_button(&mut harness, Action::BuildRotate, 1);
+    assert!(harness.state().state.state.waiting.is_some());
+    assert!(has_text(
+        &harness,
+        "Press a key for Rotate pack. Escape cancels.\nTab, Enter, Space, Escape and the arrow keys need Ctrl or Alt."
+    ));
+    assert_eq!(
+        staged(&harness).controls.bindings.of(Action::BuildRotate)[1],
+        None
+    );
+
+    let mut fixture = Fixture::default();
+    fixture.app.captured_key = Some(captured("Alt+Enter"));
+    let mut harness = super::tests::harness(&view, fixture, on_page(Page::Controls));
+    change_button(&mut harness, Action::CameraRecentre, 1);
+    assert_eq!(
+        staged(&harness)
+            .controls
+            .bindings
+            .of(Action::CameraRecentre)[1],
+        Some(chord("Alt+Enter")),
+        "with Alt it is accepted"
+    );
+
+    let mut fixture = Fixture::default();
+    fixture.app.captured_key = Some(captured("Escape"));
+    let mut harness = super::tests::harness(&view, fixture, on_page(Page::Controls));
+    change_button(&mut harness, Action::BuildRotate, 1);
+    assert!(harness.state().state.state.waiting.is_none());
+    assert_eq!(
+        staged(&harness).controls.bindings.of(Action::BuildRotate)[1],
+        None
+    );
+}
+
+/// "On a conflict the page names the other action and offers Swap ... or
+/// Cancel."
+#[test]
+fn section_12_10_a_conflict_offers_swap_or_cancel() {
+    let view = menu_view();
+    let mut fixture = Fixture::default();
+    fixture.app.captured_key = Some(captured("KeyW"));
+    let mut harness = harness(&view, fixture.clone(), on_page(Page::Controls));
+    change_button(&mut harness, Action::BuildRotate, 0);
+    assert!(has_text(&harness, "W is already used by Pan camera up."));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Cancel"));
+    click(&mut harness, "Swap");
+    let bindings = &staged(&harness).controls.bindings;
+    assert_eq!(bindings.of(Action::BuildRotate)[0], Some(chord("KeyW")));
+    assert_eq!(bindings.of(Action::CameraPanUp)[0], Some(chord("KeyR")));
+
+    let mut harness = super::tests::harness(&view, fixture, on_page(Page::Controls));
+    change_button(&mut harness, Action::BuildRotate, 0);
+    click(&mut harness, "Cancel");
+    assert_eq!(
+        staged(&harness).controls.bindings,
+        settings::Bindings::defaults()
+    );
+}
+
+/// The keys of a debug action are free while the debug tools are off
+/// (section 12.10, Q75).
+#[test]
+fn section_12_10_debug_keys_are_free_without_the_debug_tools() {
+    let view = menu_view();
+    let mut fixture = Fixture::default();
+    fixture.app.captured_key = Some(captured("F3"));
+    let mut harness = harness(&view, fixture, on_page(Page::Controls));
+    change_button(&mut harness, Action::CameraRecentre, 1);
+    assert_eq!(
+        staged(&harness)
+            .controls
+            .bindings
+            .of(Action::CameraRecentre)[1],
+        Some(chord("F3"))
+    );
+}
+
+/// Clear empties a slot, staged.
+#[test]
+fn section_12_10_clear_empties_a_slot() {
+    let view = menu_view();
+    let mut harness = harness(&view, Fixture::default(), on_page(Page::Controls));
+    let clear = harness
+        .get_all_by_label("Clear")
+        .find(|node| !node.accesskit_node().is_disabled())
+        .expect("an enabled Clear");
+    clear.click();
+    harness.run_ok();
+    assert_eq!(
+        staged(&harness).controls.bindings.of(Action::CameraPanUp)[0],
+        None
+    );
+    assert!(requests(&harness).is_empty());
+    assert!(has_text(&harness, "changed"));
+}
+
+/// "Reset this page" on the Controls page restores the default keys.
+#[test]
+fn section_12_10_reset_this_page_restores_the_keys() {
+    let view = menu_view();
+    let mut fixture = Fixture::default();
+    fixture.settings.controls.bindings.slots[Action::BuildRotate as usize][0] = Some(chord("KeyF"));
+    fixture.settings.controls.edge_scrolling = true;
+    let mut harness = harness(&view, fixture, on_page(Page::Controls));
+    click(&mut harness, "Reset this page");
+    click(&mut harness, "Reset");
+    assert_eq!(
+        staged(&harness).controls.bindings,
+        settings::Bindings::defaults()
+    );
+    assert!(!staged(&harness).controls.edge_scrolling);
+}
