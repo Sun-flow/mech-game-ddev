@@ -1,0 +1,433 @@
+//! `mech-harness play --seed N --rounds R --builder A --builder B --out FILE`
+//! (SPECS.md section 13.5): "plays an offline match between two AI players
+//! on the `duel` layout, walls random, without draft/ban, until it is
+//! decided or R rounds were played, and writes its match file."
+
+mod common;
+
+use common::{VERSION, harness, temp_path};
+use protocol::hash::random_wall_layout;
+use protocol::match_file::{
+    AttemptStatus, FileEndReason, FileSeat, MatchOutcome, NOBODY, decode_match_file,
+};
+use protocol::message::{AiBuilder, MatchSettings, SeatKind};
+use protocol::{MatchFile, MatchId, Nonce};
+use sim::Rng;
+
+/// Runs `play` and answers the status and the file it wrote, if any.
+fn play(name: &str, seed: &str, rounds: &str, a: &str, b: &str) -> (Option<i32>, Option<Vec<u8>>) {
+    let path = temp_path(name);
+    let _ = std::fs::remove_file(&path);
+    let out = path.to_string_lossy().into_owned();
+    let output = harness(&[
+        "play",
+        "--seed",
+        seed,
+        "--rounds",
+        rounds,
+        "--builder",
+        a,
+        "--builder",
+        b,
+        "--out",
+        &out,
+    ]);
+    assert!(
+        output.stdout.is_empty() || output.status.code() == Some(0),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    (output.status.code(), std::fs::read(&path).ok())
+}
+
+/// A match that must be played: its file, read back.
+fn played(name: &str, seed: u64, rounds: u32, a: &str, b: &str) -> (String, MatchFile) {
+    let (status, bytes) = play(name, &seed.to_string(), &rounds.to_string(), a, b);
+    assert_eq!(status, Some(0));
+    let bytes = bytes.expect("the match file was written");
+    let file = decode_match_file(&bytes).expect("the match file can be read");
+    (temp_path(name).to_string_lossy().into_owned(), file)
+}
+
+/// Section 13.5: "the random source handed to `session` is a generator of
+/// section 6.4 seeded with N, giving each of its values as 8 bytes,
+/// little-endian".
+fn random_bytes(seed: u64, count: usize) -> Vec<u8> {
+    let mut rng = Rng::from_seed(seed);
+    let mut bytes = Vec::new();
+    while bytes.len() < count {
+        bytes.extend_from_slice(&rng.next_u64().to_le_bytes());
+    }
+    bytes.truncate(count);
+    bytes
+}
+
+/// "`session` draws the match ID first (16 bytes), then in each round the
+/// nonces in slot order (32 bytes each)."
+#[test]
+fn section_13_5_play_writes_the_match_file_of_two_ai_seats() {
+    let (_, file) = played("play-two-rounds", 42, 2, "random", "counter");
+    let drawn = random_bytes(42, 16 + 2 * 64);
+    let mut id = [0; 16];
+    id.copy_from_slice(&drawn[..16]);
+    let id = MatchId(id);
+
+    assert_eq!(file.game_version, VERSION);
+    assert_eq!(file.match_id, id);
+    assert_eq!(file.layout, 0, "duel");
+    // "Walls random, without draft/ban"; "the file's ai_builder setting
+    // then holds A".
+    assert_eq!(
+        file.settings,
+        MatchSettings {
+            walls: 6,
+            draft_ban: false,
+            ai_builder: AiBuilder::Random,
+        }
+    );
+    assert_eq!(file.walls_in_use, random_wall_layout(&id).0);
+    let seat = |slot: u8, builder| FileSeat {
+        slot,
+        team: slot,
+        kind: SeatKind::Ai,
+        colour: slot + 1,
+        builder,
+    };
+    assert_eq!(
+        file.seats,
+        vec![
+            seat(0, AiBuilder::Random),
+            seat(1, AiBuilder::CounterPicking)
+        ]
+    );
+    assert!(file.bans.is_empty());
+
+    // "Until it is decided or R rounds were played."
+    let decided = file.outcome != MatchOutcome::NotFinished;
+    if decided {
+        assert!(file.rounds.len() <= 2);
+    } else {
+        assert_eq!(file.rounds.len(), 2);
+    }
+    for (index, round) in file.rounds.iter().enumerate() {
+        assert_eq!(round.round, index as u32 + 1);
+        let slots: Vec<u8> = round.plans.iter().map(|plan| plan.slot).collect();
+        assert_eq!(slots, [0, 1]);
+        for (slot, plan) in round.plans.iter().enumerate() {
+            let from = 16 + 64 * index + 32 * slot;
+            let mut nonce = [0; 32];
+            nonce.copy_from_slice(&drawn[from..from + 32]);
+            assert_eq!(
+                plan.nonce,
+                Nonce(nonce),
+                "round {} slot {slot}",
+                round.round
+            );
+        }
+        // "In a file written by `mech-harness play`, a finished battle has
+        // `status` 1."
+        assert_eq!(round.attempts.len(), 1);
+        assert_eq!(round.attempts[0].attempt, 0);
+        assert_eq!(round.attempts[0].status, AttemptStatus::Verified);
+    }
+}
+
+/// The file `play` writes replays as it was recorded: `verify` passes, and
+/// `run` prints a result line for each round.
+#[test]
+fn section_13_5_the_file_play_writes_verifies() {
+    let (path, file) = played("play-verify", 3, 2, "counter", "random");
+    assert_eq!(file.settings.ai_builder, AiBuilder::CounterPicking);
+    let output = harness(&["verify", &path]);
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let text = String::from_utf8_lossy(&output.stdout);
+    let results = text
+        .lines()
+        .filter(|line| line.starts_with("result "))
+        .count();
+    assert_eq!(results, file.rounds.len());
+    assert!(text.ends_with("end unfinished - -\n") || file.outcome != MatchOutcome::NotFinished);
+}
+
+/// Played until it is decided: the outcome is a win on life points or a
+/// draw with both out, and `verify` passes.
+#[test]
+fn section_13_5_play_runs_until_the_match_is_decided() {
+    let (path, file) = played("play-decided", 1, 1_000, "random", "random");
+    // R8.30: a team left with a player is the winner on life points; with
+    // none left it is a draw, "both out".
+    assert!(
+        matches!(
+            (file.outcome, file.reason),
+            (MatchOutcome::Won, FileEndReason::LifePoints)
+                | (MatchOutcome::Draw, FileEndReason::BothOut)
+        ),
+        "{:?} {:?}",
+        file.outcome,
+        file.reason
+    );
+    assert_eq!(file.out_slot, NOBODY);
+    assert!(file.rounds.len() < 1_000);
+    let output = harness(&["verify", &path]);
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+/// "Everything follows from N": the same seed writes the same bytes, and
+/// another seed another match.
+#[test]
+fn section_13_5_everything_follows_from_the_seed() {
+    let first = play("play-same-1", "77", "1", "random", "counter");
+    let second = play("play-same-2", "77", "1", "random", "counter");
+    assert_eq!(first.0, Some(0));
+    assert!(first.1.is_some());
+    assert_eq!(first.1, second.1);
+    let other = play("play-other", "78", "1", "random", "counter");
+    assert_eq!(other.0, Some(0));
+    let read = |bytes: Option<Vec<u8>>| {
+        decode_match_file(&bytes.expect("written"))
+            .expect("readable")
+            .match_id
+    };
+    assert_ne!(read(first.1), read(other.1));
+}
+
+/// Section 13.1: "2, after a usage text, for arguments they do not
+/// understand", and nothing is written.
+#[test]
+fn section_13_1_play_with_arguments_it_does_not_understand_gives_status_2() {
+    let out = temp_path("play-not-written").to_string_lossy().into_owned();
+    let _ = std::fs::remove_file(&out);
+    let o = out.as_str();
+    let cases: Vec<Vec<&str>> = vec![
+        vec!["play"],
+        // A missing option.
+        vec![
+            "play",
+            "--seed",
+            "1",
+            "--rounds",
+            "1",
+            "--builder",
+            "random",
+            "--builder",
+            "random",
+        ],
+        vec![
+            "play",
+            "--seed",
+            "1",
+            "--rounds",
+            "1",
+            "--builder",
+            "random",
+            "--out",
+            o,
+        ],
+        vec![
+            "play",
+            "--rounds",
+            "1",
+            "--builder",
+            "random",
+            "--builder",
+            "random",
+            "--out",
+            o,
+        ],
+        vec![
+            "play",
+            "--seed",
+            "1",
+            "--builder",
+            "random",
+            "--builder",
+            "random",
+            "--out",
+            o,
+        ],
+        // A value missing at the end.
+        vec![
+            "play",
+            "--seed",
+            "1",
+            "--rounds",
+            "1",
+            "--builder",
+            "random",
+            "--builder",
+            "random",
+            "--out",
+        ],
+        // A builder that is neither `random` nor `counter`.
+        vec![
+            "play",
+            "--seed",
+            "1",
+            "--rounds",
+            "1",
+            "--builder",
+            "random",
+            "--builder",
+            "clever",
+            "--out",
+            o,
+        ],
+        // Numbers that are not.
+        vec![
+            "play",
+            "--seed",
+            "x",
+            "--rounds",
+            "1",
+            "--builder",
+            "random",
+            "--builder",
+            "random",
+            "--out",
+            o,
+        ],
+        vec![
+            "play",
+            "--seed",
+            "-1",
+            "--rounds",
+            "1",
+            "--builder",
+            "random",
+            "--builder",
+            "random",
+            "--out",
+            o,
+        ],
+        vec![
+            "play",
+            "--seed",
+            "1",
+            "--rounds",
+            "0",
+            "--builder",
+            "random",
+            "--builder",
+            "random",
+            "--out",
+            o,
+        ],
+        // An option given twice, a third builder, an unknown option.
+        vec![
+            "play",
+            "--seed",
+            "1",
+            "--seed",
+            "2",
+            "--rounds",
+            "1",
+            "--builder",
+            "random",
+            "--builder",
+            "random",
+            "--out",
+            o,
+        ],
+        vec![
+            "play",
+            "--seed",
+            "1",
+            "--rounds",
+            "1",
+            "--builder",
+            "random",
+            "--builder",
+            "random",
+            "--builder",
+            "random",
+            "--out",
+            o,
+        ],
+        vec![
+            "play",
+            "--seed",
+            "1",
+            "--rounds",
+            "1",
+            "--builder",
+            "random",
+            "--builder",
+            "random",
+            "--out",
+            o,
+            "--fast",
+        ],
+    ];
+    for args in cases {
+        let output = harness(&args);
+        assert_eq!(output.status.code(), Some(2), "{args:?}");
+        assert!(output.stdout.is_empty(), "{args:?}");
+        let usage = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            usage.contains(
+                "mech-harness play --seed N --rounds R --builder A --builder B --out FILE"
+            ),
+            "{usage}"
+        );
+        assert!(!std::path::Path::new(&out).exists(), "{args:?}");
+    }
+}
+
+/// The options may come in any order; the first `--builder` is slot 0's.
+#[test]
+fn section_13_5_play_takes_its_options_in_any_order() {
+    let path = temp_path("play-any-order");
+    let _ = std::fs::remove_file(&path);
+    let out = path.to_string_lossy().into_owned();
+    let output = harness(&[
+        "play",
+        "--out",
+        &out,
+        "--builder",
+        "counter",
+        "--rounds",
+        "1",
+        "--seed",
+        "5",
+        "--builder",
+        "random",
+    ]);
+    assert_eq!(output.status.code(), Some(0));
+    let file = decode_match_file(&std::fs::read(&path).expect("written")).expect("readable");
+    assert_eq!(file.seats[0].builder, AiBuilder::CounterPicking);
+    assert_eq!(file.seats[1].builder, AiBuilder::Random);
+}
+
+/// Section 13.1: status 1 when the file cannot be written.
+#[test]
+fn section_13_1_play_gives_status_1_when_the_file_cannot_be_written() {
+    let out = temp_path("play-no-such-folder")
+        .join("match.mgm")
+        .to_string_lossy()
+        .into_owned();
+    let output = harness(&[
+        "play",
+        "--seed",
+        "1",
+        "--rounds",
+        "1",
+        "--builder",
+        "random",
+        "--builder",
+        "random",
+        "--out",
+        &out,
+    ]);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(!output.stderr.is_empty());
+}
