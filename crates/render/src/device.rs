@@ -16,6 +16,12 @@
 //! environment variable `WGPU_BACKEND` (for example `gl`) replaces that
 //! order with the backends it names, so the fallback can be tried on a
 //! machine that has the primary ones.
+//!
+//! Among a backend's adapters the renderer asks for the high-performance one
+//! (a discrete graphics card over an integrated one). The library's
+//! environment variable `WGPU_POWER_PREF` (`low`, `high` or `none`) replaces
+//! that preference, so the frame budgets of section 9.1 can be measured on
+//! the integrated graphics of a machine that has both.
 
 mod window;
 
@@ -82,6 +88,9 @@ pub struct Renderer {
     /// size or vertical sync changed, or the last texture was suboptimal.
     stale: bool,
     faults: Arc<Faults>,
+    /// The adapter the device is on, as [`Renderer::adapter_summary`] gives
+    /// it.
+    adapter: String,
 }
 
 /// What the graphics library reports from its own threads.
@@ -139,6 +148,7 @@ impl Renderer {
         let info = adapter.get_info();
         tracing::info!(
             adapter = %info.name,
+            device_type = ?info.device_type,
             backend = %info.backend,
             driver = %info.driver,
             "graphics adapter chosen"
@@ -174,6 +184,7 @@ impl Renderer {
             vsync,
             stale: true,
             faults,
+            adapter: adapter_summary(&info.name, info.device_type, info.backend),
         })
     }
 
@@ -295,6 +306,13 @@ impl Renderer {
         self.format
     }
 
+    /// The adapter the device is on, as `name (device type, backend)`: for
+    /// example `Intel(R) UHD Graphics (IntegratedGpu, Vulkan)`. It says
+    /// which graphics hardware a measurement was taken on.
+    pub fn adapter_summary(&self) -> String {
+        self.adapter.clone()
+    }
+
     /// The surface was lost: it is made again for the same window, on the
     /// same instance and device.
     fn recreate_surface(&mut self) -> Result<(), RendererError> {
@@ -359,14 +377,26 @@ async fn open_shared(
     Err(failure)
 }
 
-/// The adapter the library prefers for a game (a discrete graphics card over
-/// an integrated one) that can present to `surface`.
+/// The adapter that is asked for among a backend's: the high-performance
+/// one, as suits a game (a discrete graphics card over an integrated one);
+/// or what `WGPU_POWER_PREF` names.
+fn power_preference(from_env: Option<wgpu::PowerPreference>) -> wgpu::PowerPreference {
+    from_env.unwrap_or(wgpu::PowerPreference::HighPerformance)
+}
+
+/// An adapter as `name (device type, backend)`.
+fn adapter_summary(name: &str, device_type: wgpu::DeviceType, backend: wgpu::Backend) -> String {
+    format!("{name} ({device_type:?}, {backend:?})")
+}
+
+/// The adapter of the preferred kind ([`power_preference`]) that can present
+/// to `surface`.
 async fn find_adapter(
     instance: &wgpu::Instance,
     surface: &wgpu::Surface<'_>,
 ) -> Result<wgpu::Adapter, RendererError> {
     let options = wgpu::RequestAdapterOptions {
-        power_preference: wgpu::PowerPreference::HighPerformance,
+        power_preference: power_preference(wgpu::PowerPreference::from_env()),
         compatible_surface: Some(surface),
         ..Default::default()
     };
@@ -502,6 +532,38 @@ mod tests {
         assert_eq!(
             backend_attempts(Some(wgpu::Backends::GL)),
             [wgpu::Backends::GL]
+        );
+    }
+
+    /// The high-performance adapter unless `WGPU_POWER_PREF` names another
+    /// preference, so a budget can be measured on integrated graphics
+    /// (section 9.1).
+    #[test]
+    fn the_high_performance_adapter_is_asked_for_unless_the_environment_names_another() {
+        use wgpu::PowerPreference::{HighPerformance, LowPower, None as NoPreference};
+        assert_eq!(power_preference(None), HighPerformance);
+        assert_eq!(power_preference(Some(LowPower)), LowPower);
+        assert_eq!(power_preference(Some(NoPreference)), NoPreference);
+        assert_eq!(power_preference(Some(HighPerformance)), HighPerformance);
+    }
+
+    #[test]
+    fn the_adapter_summary_names_the_adapter_its_type_and_its_backend() {
+        assert_eq!(
+            adapter_summary(
+                "Intel(R) UHD Graphics",
+                wgpu::DeviceType::IntegratedGpu,
+                wgpu::Backend::Vulkan
+            ),
+            "Intel(R) UHD Graphics (IntegratedGpu, Vulkan)"
+        );
+        assert_eq!(
+            adapter_summary(
+                "Some Card",
+                wgpu::DeviceType::DiscreteGpu,
+                wgpu::Backend::Gl
+            ),
+            "Some Card (DiscreteGpu, Gl)"
         );
     }
 
