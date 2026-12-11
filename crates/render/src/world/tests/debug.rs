@@ -5,8 +5,8 @@ use sim::field::{UNREACHABLE, field_size};
 use sim::{DistanceField, FieldCell, TeamId, UnitKind};
 
 use super::*;
+use crate::look::world_colours;
 use crate::world::digits::segments;
-use crate::world::palette::{DEBUG_FIELD, DEBUG_GRID, DEBUG_UNREACHED, LIGHT};
 
 fn debug_frame(state: &BattleState, debug: DebugViews) -> DrawList {
     let (camera, settings) = (identity_camera(), settings());
@@ -62,24 +62,35 @@ fn section_13_7_the_distance_field_is_drawn_as_shaded_cells() {
     let shade = |p| {
         colours_at(&list, p)
             .into_iter()
-            .find(|c| c.rgb() == DEBUG_FIELD)
+            .find(|c| c.rgb() == world_colours().debug_reachable)
             .map(|c| c.a)
     };
     let near = shade([5.0, 5.0]).expect("the source's cell is shaded");
     let far = shade([505.0, 5.0]).expect("a far cell is shaded");
     assert!(near > far, "{near} {far}");
-    assert!(painted_at(&list, [105.0, 105.0], DEBUG_UNREACHED));
-    assert!(!painted_at(&list, [115.0, 105.0], DEBUG_UNREACHED));
+    assert!(painted_at(
+        &list,
+        [105.0, 105.0],
+        world_colours().debug_unreached
+    ));
+    assert!(!painted_at(
+        &list,
+        [115.0, 105.0],
+        world_colours().debug_unreached
+    ));
 
     // Another team's field, which the battle does not have, shades nothing.
     let other = DebugViews {
         distance_field: Some(TeamId(1)),
         ..DebugViews::default()
     };
-    assert!(!painted(&debug_frame(&state, other), DEBUG_FIELD));
+    assert!(!painted(
+        &debug_frame(&state, other),
+        world_colours().debug_reachable
+    ));
     assert!(!painted(
         &debug_frame(&state, DebugViews::default()),
-        DEBUG_FIELD
+        world_colours().debug_reachable
     ));
 }
 
@@ -93,12 +104,24 @@ fn section_13_7_the_uniform_grid_is_drawn() {
         ..DebugViews::default()
     };
     let list = debug_frame(&state, views);
-    assert!(painted_at(&list, [50.0, 333.0], DEBUG_GRID));
-    assert!(painted_at(&list, [333.0, 100.0], DEBUG_GRID));
-    assert!(!painted_at(&list, [75.0, 333.0], DEBUG_GRID));
+    assert!(painted_at(
+        &list,
+        [50.0, 333.0],
+        world_colours().debug_uniform_grid
+    ));
+    assert!(painted_at(
+        &list,
+        [333.0, 100.0],
+        world_colours().debug_uniform_grid
+    ));
+    assert!(!painted_at(
+        &list,
+        [75.0, 333.0],
+        world_colours().debug_uniform_grid
+    ));
     assert!(!painted(
         &debug_frame(&state, DebugViews::default()),
-        DEBUG_GRID
+        world_colours().debug_uniform_grid
     ));
 }
 
@@ -131,15 +154,22 @@ fn section_13_7_unit_ids_are_written_in_digit_shapes() {
     };
     let one = battle(vec![unit(UnitId(1), UnitKind::Chaff, [500.0, 500.0])]);
     let list = debug_frame(&one, views);
-    assert_eq!(corners_of(&list, LIGHT).len(), 2 * 2 * 3);
+    assert_eq!(corners_of(&list, world_colours().light).len(), 2 * 2 * 3);
     let eighty = battle(vec![unit(UnitId(80), UnitKind::Chaff, [500.0, 500.0])]);
     let list = debug_frame(&eighty, views);
-    assert_eq!(corners_of(&list, LIGHT).len(), (7 + 6) * 2 * 3);
+    assert_eq!(
+        corners_of(&list, world_colours().light).len(),
+        (7 + 6) * 2 * 3
+    );
     // The digits stand below the unit.
-    assert!(corners_of(&list, LIGHT).iter().all(|p| p[1] > 505.0));
+    assert!(
+        corners_of(&list, world_colours().light)
+            .iter()
+            .all(|p| p[1] > 505.0)
+    );
     assert!(!painted(
         &debug_frame(&eighty, DebugViews::default()),
-        LIGHT
+        world_colours().light
     ));
 }
 
@@ -177,11 +207,14 @@ fn section_13_7_hit_discs_are_drawn_at_each_units_radius() {
         hit_discs: true,
         ..DebugViews::default()
     };
-    let disc = corners_of(&debug_frame(&state, views), LIGHT);
+    let disc = corners_of(&debug_frame(&state, views), world_colours().light);
     assert!(!disc.is_empty());
     assert!(
         disc.iter()
             .all(|p| close(distance(*p, [500.0, 500.0]), 20.0, 1.0))
     );
-    assert!(!painted(&debug_frame(&state, DebugViews::default()), LIGHT));
+    assert!(!painted(
+        &debug_frame(&state, DebugViews::default()),
+        world_colours().light
+    ));
 }
