@@ -637,3 +637,54 @@ fn section_10_3_leaving_the_ai_lobby() {
     click(&mut harness, "Leave");
     assert_eq!(commands(&harness), vec![Command::Leave]);
 }
+
+// ---------------------------------------------------------------------------
+// Docked chat.
+// ---------------------------------------------------------------------------
+
+/// The width of the panel the router docks on the right in these tests.
+const DOCKED_POINTS: f32 = 480.0;
+
+/// Draws a panel on the right, as the router docks chat (section 10.3:
+/// treemom's choice of a chat docked at the right of an online lobby), then
+/// the lobby.
+fn beside_docked_panel(context: &mut ScreenContext<'_, '_>, rec: &mut Rec) {
+    egui::Panel::right("docked_for_test")
+        .resizable(false)
+        .exact_size(DOCKED_POINTS)
+        .show(context.ui, |ui| ui.label("docked"));
+    recording(context, rec);
+}
+
+/// Section 10.3: the lobby lays out in the space left of the docked chat;
+/// none of its controls reach under the panel.
+#[test]
+fn section_10_3_the_lobby_stays_left_of_the_docked_chat() {
+    let view = host_online(Err(StartBlocked::NotAllReady));
+    let mut harness = screen_harness(
+        &view,
+        Fixture::default(),
+        100,
+        SMALLEST_WINDOW,
+        Rec::default(),
+        beside_docked_panel,
+    );
+    harness.run_ok();
+    let edge = SMALLEST_WINDOW.x - DOCKED_POINTS;
+    for role in [Role::Button, Role::RadioButton, Role::Label] {
+        for node in harness.query_all_by_role(role) {
+            let label = node.accesskit_node().label().unwrap_or_default();
+            if node.accesskit_node().value().as_deref() == Some("docked") {
+                continue;
+            }
+            let Some(rect) = node.accesskit_node().bounding_box() else {
+                continue;
+            };
+            assert!(
+                rect.x1 as f32 <= edge + 0.5,
+                "{role:?} {label:?} reaches {} past the docked edge {edge}",
+                rect.x1,
+            );
+        }
+    }
+}
