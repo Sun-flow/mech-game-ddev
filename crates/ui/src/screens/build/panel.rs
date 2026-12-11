@@ -17,7 +17,7 @@ use sim::{Fx, PackId, Slot, StatTotals, Tech, TechFault, UnitKind, UnitStats};
 use super::{Build, FieldPack, State, number, pack_label, paint_tick, texts, unit_count};
 use crate::base::context::text;
 use crate::base::focus;
-use crate::base::pieces::{Looks, NAME, NUMBER, fill, kind_icon, thousands};
+use crate::base::pieces::{Looks, NAME, NUMBER, fill, kind_icon, kind_name, thousands};
 use crate::base::text::TextEntry;
 use crate::base::theme::{
     COLOURS, CORNER_RADIUS_POINTS, DIVIDER, ITEM_SPACING_POINTS, PANEL_MARGIN_POINTS, SMALL_POINTS,
@@ -131,7 +131,7 @@ fn one_pack(
     let kind = selected.kind;
     ui.horizontal(|ui| {
         kind_icon(ui, looks, kind, team_colour(build, looks, selected.owner));
-        ui.label(RichText::new(texts::kind_name(kind)).text_style(TextStyle::Heading));
+        ui.label(RichText::new(kind_name(kind)).text_style(TextStyle::Heading));
         ui.label(muted(unit_count(kind)));
     });
     ui.add_space(ITEM_SPACING_POINTS / 2.0);
@@ -143,7 +143,7 @@ fn one_pack(
         return None;
     }
     divider(ui);
-    ui.label(fill(&texts::TECHS_FOR, &[(NAME, texts::kind_name(kind))]));
+    ui.label(fill(&texts::TECHS_FOR, &[(NAME, kind_name(kind))]));
     let mut bought = None;
     for &tech in techs_for(kind) {
         if tech_card(ui, build, kind, tech, techs.len()) {

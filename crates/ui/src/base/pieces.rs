@@ -797,6 +797,15 @@ pub fn match_name(view: &MatchView<'_>, slot: Slot) -> String {
     display_name(name, slot)
 }
 
+/// The team entry (colour and pattern) of the player in `slot` of a
+/// match; 0, no entry, for a slot with no player.
+pub fn match_entry(view: &MatchView<'_>, slot: Slot) -> u8 {
+    view.players
+        .iter()
+        .find(|player| player.slot == slot)
+        .map_or(0, |player| player.colour)
+}
+
 /// The players of a match in the order the heads-up display shows them:
 /// the local player first, then the others in slot order (section 5.4,
 /// "The local player").

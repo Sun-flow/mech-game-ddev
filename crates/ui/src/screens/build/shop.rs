@@ -16,7 +16,7 @@ use sim::rules::is_banned;
 use super::{Build, State, texts, unit_count};
 use crate::base::context::text;
 use crate::base::focus::GroupAxis;
-use crate::base::pieces::{Looks, NUMBER, fill, paint_kind_icon, thousands};
+use crate::base::pieces::{Looks, NUMBER, fill, pack_name, paint_kind_icon, thousands};
 use crate::base::scale::TIER_STRIPE_WIDTH_POINTS;
 use crate::base::theme::{
     BODY_POINTS, COLOURS, CONTROL_OUTLINE, CORNER_RADIUS_POINTS, ITEM_SPACING_POINTS,
@@ -165,7 +165,7 @@ fn item(
     let row = pack(kind);
     let width = ui.available_width().max(0.0);
     let (rect, response) = ui.allocate_exact_size(egui::vec2(width, ITEM_POINTS), sense);
-    let name = texts::pack_name(kind);
+    let name = pack_name(kind);
     let enabled = buyable && ui.is_enabled();
     response.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, name));
     if !ui.is_rect_visible(rect) {

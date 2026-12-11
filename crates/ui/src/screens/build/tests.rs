@@ -473,7 +473,7 @@ fn chord(text: &str) -> KeyChord {
 fn choose(harness: &mut Harness<'_, Driver>, kind: UnitKind) {
     let names: Vec<&str> = shop::SHOP_ORDER
         .iter()
-        .map(|&kind| texts::pack_name(kind))
+        .map(|&kind| pack_name(kind))
         .collect();
     let focused = focused_label(harness).unwrap_or_default();
     assert!(
@@ -490,10 +490,7 @@ fn choose(harness: &mut Harness<'_, Driver>, kind: UnitKind) {
     for _ in 0..index {
         press(harness, Modifiers::NONE, Key::ArrowDown);
     }
-    assert_eq!(
-        focused_label(harness).as_deref(),
-        Some(texts::pack_name(kind))
-    );
+    assert_eq!(focused_label(harness).as_deref(), Some(pack_name(kind)));
     key(harness, Modifiers::NONE, Key::Enter);
 }
 
@@ -596,7 +593,7 @@ fn section_10_5_the_screens_texts() {
         "Shields",
     ];
     for (kind, name) in shop::SHOP_ORDER.into_iter().zip(packs) {
-        assert_eq!(texts::pack_name(kind), name);
+        assert_eq!(pack_name(kind), name);
     }
     assert_eq!(texts::tech_name(Tech::RangeBoost), "Range");
     assert_eq!(texts::tech_name(Tech::HighCaliber), "High-Caliber");
@@ -609,7 +606,15 @@ fn section_10_5_the_screens_texts() {
     ] {
         assert!(!english.contains(&gone), "{gone}");
     }
-    assert_eq!(TEXT.len(), 55 + 2 * 13 + 2 * 31);
+    // The names of packs and kinds are the base's part of the table, which
+    // every screen shares; the screen's own part holds the rest.
+    assert_eq!(TEXT.len(), 55 + 2 * 31);
+    for name in crate::base::pieces::PACK_NAMES
+        .iter()
+        .chain(&crate::base::pieces::KIND_NAMES)
+    {
+        assert!(crate::base::pieces::TEXT.contains(name), "{}", name.key);
+    }
 }
 
 /// A99: the label above a pack's box, "Strikers · R2"; the words of
@@ -812,7 +817,7 @@ fn r11_8_b_the_arrow_keys_reach_every_shop_item() {
     let mut harness = started(|_| {});
     let expected: Vec<&str> = shop::SHOP_ORDER
         .iter()
-        .map(|&kind| texts::pack_name(kind))
+        .map(|&kind| pack_name(kind))
         .collect();
     assert_eq!(
         arrow_walk_down(&mut harness).expect("a sound group"),
