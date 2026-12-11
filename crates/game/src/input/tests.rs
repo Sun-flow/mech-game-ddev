@@ -1053,6 +1053,12 @@ fn toggle_fullscreen_on_space_still_works_under_a_menu() {
     let _ = input.key_pressed(&press("Space"), &bindings, menu);
     input.interface_used(&[], true, true);
     assert_eq!(input.take_actions(), Vec::new());
+    // A press that a focused control used to open a menu is the control's,
+    // even though the list is empty under the menu it opened.
+    let open_field = gate(InputState::Build);
+    let _ = input.key_pressed(&press("Space"), &bindings, open_field);
+    input.interface_used(&[], false, true);
+    assert_eq!(input.take_actions(), Vec::new());
 }
 
 #[test]

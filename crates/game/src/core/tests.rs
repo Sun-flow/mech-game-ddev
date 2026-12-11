@@ -1626,6 +1626,20 @@ fn pan_step(rig: &mut Rig) -> f32 {
     (after.x - before.x).hypot(after.y - before.y)
 }
 
+/// Where `camera.recentre` puts the camera's target (section 10.12): the
+/// centre of the arena and the arena fit.
+fn recentre_target(rig: &Rig) -> (camera::WorldPoint, f32) {
+    let Place::Match(in_match) = &rig.core.session.view().place else {
+        panic!("not in a match");
+    };
+    let scene = camera_scene(in_match.state.layout, in_match.local_slot).expect("a scene");
+    let centre = camera::WorldPoint {
+        x: (scene.arena.min.x + scene.arena.max.x) / 2.0,
+        y: (scene.arena.min.y + scene.arena.max.y) / 2.0,
+    };
+    (centre, camera::arena_fit(&scene, rig.core.shown.arena_view))
+}
+
 #[test]
 fn space_presses_the_focused_button_and_does_not_recentre() {
     // Section 12.10: "Space presses a focused button, or toggles or steps
@@ -1639,6 +1653,11 @@ fn space_presses_the_focused_button_and_does_not_recentre() {
     assert_eq!(rig.focused.as_deref(), Some("Continue"));
     assert_eq!(rig.input_state(), InputState::Result);
     let before = rig.camera_target();
+    assert_ne!(
+        (before.0, before.1),
+        recentre_target(&rig),
+        "a recentre would show"
+    );
 
     let _ = rig.press("Space", egui::Key::Space, false);
     rig.frames(4);
@@ -1655,6 +1674,11 @@ fn space_buys_from_the_focused_shop_and_does_not_recentre() {
     assert_eq!(rig.focused.as_deref(), Some("Chaff"));
     assert_eq!(rig.draft_packs(), Vec::new());
     let before = rig.camera_target();
+    assert_ne!(
+        (before.0, before.1),
+        recentre_target(&rig),
+        "a recentre would show"
+    );
 
     let _ = rig.press("Space", egui::Key::Space, false);
     rig.frames(4);

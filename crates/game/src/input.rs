@@ -61,8 +61,8 @@ pub enum KeyRoute {
 impl KeyRoute {
     /// Whether the character the key types reaches the interface. A key is
     /// an action's or the interface's to type with, never both: the press
-    /// of a key that an action is bound to types nothing, so the T that opens the chat
-    /// does not land in the chat's field. (While a text field has focus no
+    /// of a key that an action is bound to types nothing, so the T that
+    /// opens the chat does not land in the chat's field. (While a text field has focus no
     /// action fires, and every key types.)
     pub fn types_text(self) -> bool {
         self == KeyRoute::Interface(None)
@@ -98,13 +98,19 @@ const HELD_CAMERA_ACTIONS: [Action; 8] = [
 const INTERFACE_KEYS: [&str; 5] = ["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
 
 /// A press of one of the [`INTERFACE_KEYS`], alone, whose action waits for
-/// the interface's pass of the frame.
+/// the interface's pass of the frame. Its action therefore begins one frame
+/// after the actions of other keys pressed in the same frame, even ones
+/// pressed after it.
 #[derive(Debug)]
 struct Waiting {
     key: String,
     action: Action,
     /// Whether the key is still down.
     down: bool,
+    /// Whether a menu or dialog was already open when the key went down:
+    /// only then does `display.toggle_fullscreen` fire under the menu. A
+    /// press that a control used to open a menu is that control's.
+    under_menu: bool,
 }
 
 /// A camera action that lasts while its key is held.
@@ -198,6 +204,7 @@ impl InputLayer {
                         key: press.key.clone(),
                         action,
                         down: true,
+                        under_menu: gate.menu_open,
                     }),
                     Some(action) => self.begin(action, &press.key, false),
                     None => {}
@@ -228,8 +235,9 @@ impl InputLayer {
             .collect();
         for press in std::mem::take(&mut self.waiting) {
             let taken = self.interface_keys.contains(&press.key);
-            let swallowed =
-                text_field || (menu_open && press.action != Action::DisplayToggleFullscreen);
+            let fullscreen_under_menu =
+                press.under_menu && press.action == Action::DisplayToggleFullscreen;
+            let swallowed = text_field || (menu_open && !fullscreen_under_menu);
             if taken || swallowed {
                 continue;
             }
