@@ -336,6 +336,11 @@ impl Canvas {
         }
     }
 
+    /// The rectangle drawing is kept inside: the arena view.
+    pub(super) fn clip(&self) -> ClipRect {
+        self.clip
+    }
+
     /// The camera's transform.
     pub(super) fn transform(&self) -> &ScreenTransform {
         &self.transform

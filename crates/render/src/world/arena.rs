@@ -1,13 +1,12 @@
-//! The ground: the arena's edge, the Build screen's grid, the centre line,
-//! the outlined deploy zone and the walls (sections 10.5, 10.6, 12.5 and
-//! 12.12). The ground itself is the colour the frame was cleared to.
+//! The ground: the view outside the arena, the arena's ground and edge, the
+//! Build screen's grid, the centre line, the outlined deploy zone and the
+//! walls (sections 10.5, 10.6, 12.5 and 12.12).
 
 use sim::data::{layout, wall_layout};
 use sim::{Fx, Vec2, Wall};
 
 use super::canvas::{Bounds, Canvas, Dash, Rgba, fx, point};
 use super::clip::clip_mesh;
-use super::palette::{ARENA_EDGE, GRID, LIGHT};
 use crate::frame::{Scene, World};
 use crate::look::{Triangle, world_colours};
 
@@ -95,16 +94,35 @@ fn wall_bounds(wall: &Wall) -> Bounds {
     Bounds::about(point(wall.centre), point(half))
 }
 
-/// The arena's edge, one pixel wide.
+/// Section 12.12 (Q207): the arena view in the outside colour, then the
+/// arena in the ground colour, under everything else. The frame is cleared
+/// to the ground colour, so this is what darkens the view beyond the
+/// arena's edge.
+pub(super) fn paint_backdrop(canvas: &mut Canvas, plan: &ArenaPlan) {
+    let colours = world_colours();
+    let view = canvas.clip();
+    let (left, top) = (view.x as f32, view.y as f32);
+    let (right, bottom) = (left + view.width as f32, top + view.height as f32);
+    canvas.screen_rect(left, top, right, bottom, Rgba::opaque(colours.outside));
+    canvas.world_rect(&plan.bounds, Rgba::opaque(colours.ground));
+}
+
+/// The arena's edge, a line one pixel wide along its boundary in the arena
+/// edge colour (section 12.12, Q207).
 pub(super) fn paint_edge(canvas: &mut Canvas, plan: &ArenaPlan) {
     let arena = canvas.screen_box(&plan.bounds);
     let width = canvas.px(1.0);
-    canvas.box_outline(&arena, 0.0, width, Rgba::opaque(ARENA_EDGE));
+    canvas.box_outline(&arena, 0.0, width, Rgba::opaque(world_colours().arena_edge));
 }
 
 /// Section 10.5: "the optional grid (lines every 10)", over the arena.
 pub(super) fn paint_grid(canvas: &mut Canvas, plan: &ArenaPlan) {
-    paint_lines_every(canvas, &plan.bounds, GRID_STEP, Rgba::opaque(GRID));
+    paint_lines_every(
+        canvas,
+        &plan.bounds,
+        GRID_STEP,
+        Rgba::opaque(world_colours().grid),
+    );
 }
 
 /// Lines one pixel wide across `bounds` at every multiple of `step` along
@@ -153,7 +171,7 @@ pub(super) fn paint_walls(canvas: &mut Canvas, plan: &ArenaPlan) {
         let wall = canvas.screen_box(wall);
         canvas.box_fill(&wall, 0.0, Rgba::opaque(colours.wall));
         paint_hatch(canvas, &wall.triangles(0.0), Rgba::opaque(colours.ground));
-        canvas.box_outline(&wall, 0.0, edge_width, Rgba::opaque(LIGHT));
+        canvas.box_outline(&wall, 0.0, edge_width, Rgba::opaque(colours.light));
     }
 }
 

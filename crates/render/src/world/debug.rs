@@ -10,10 +10,9 @@ use super::arena::paint_lines_every;
 use super::battle::{DrawnUnit, find, stats_of};
 use super::canvas::{Bounds, Canvas, Rgba, fx};
 use super::digits::paint_number;
-use super::palette::{DEBUG_FIELD, DEBUG_GRID, DEBUG_UNREACHED, LIGHT};
 use super::unit_look::team_paint;
 use crate::frame::{BattleScene, DebugViews, World};
-use crate::look::look;
+use crate::look::{look, world_colours};
 
 /// R8.4: the side of a cell of the uniform grid, "50 to start with". The
 /// simulation keeps its own value private, so the view repeats the spec's.
@@ -39,7 +38,12 @@ pub(super) fn paint_under(canvas: &mut Canvas, state: &BattleState, views: &Debu
             min: [0.0, 0.0],
             max: [fx(state.arena_width), fx(state.arena_height)],
         };
-        paint_lines_every(canvas, &arena, UNIFORM_GRID_SIDE, Rgba::opaque(DEBUG_GRID));
+        paint_lines_every(
+            canvas,
+            &arena,
+            UNIFORM_GRID_SIDE,
+            Rgba::opaque(world_colours().debug_uniform_grid),
+        );
     }
 }
 
@@ -73,10 +77,13 @@ fn paint_distance_field(canvas: &mut Canvas, state: &BattleState, team: TeamId) 
             continue;
         }
         let colour = if cell.dist == UNREACHABLE {
-            Rgba::translucent(DEBUG_UNREACHED, FIELD_UNREACHED)
+            Rgba::translucent(world_colours().debug_unreached, FIELD_UNREACHED)
         } else {
             let nearness = 1.0 - f32::from(cell.dist) / f32::from(farthest);
-            Rgba::translucent(DEBUG_FIELD, FIELD_FAR + (FIELD_NEAR - FIELD_FAR) * nearness)
+            Rgba::translucent(
+                world_colours().debug_reachable,
+                FIELD_FAR + (FIELD_NEAR - FIELD_FAR) * nearness,
+            )
         };
         canvas.world_rect(&bounds, colour);
     }
@@ -97,7 +104,12 @@ pub(super) fn paint_over(
         if views.hit_discs
             && let Some(stats) = stats_of(scene, drawn.unit)
         {
-            canvas.ring(centre, fx(stats.radius) * scale, width, Rgba::opaque(LIGHT));
+            canvas.ring(
+                centre,
+                fx(stats.radius) * scale,
+                width,
+                Rgba::opaque(world_colours().light),
+            );
         }
         if views.targets
             && let Some(target) = find(units, drawn.unit.target)
@@ -108,7 +120,12 @@ pub(super) fn paint_over(
         if views.unit_ids {
             let below = look(drawn.unit.kind).radius * scale + canvas.exact_px(ID_GAP);
             let top_centre = [centre[0], centre[1] + below];
-            paint_number(canvas, drawn.unit.id.0, top_centre, Rgba::opaque(LIGHT));
+            paint_number(
+                canvas,
+                drawn.unit.id.0,
+                top_centre,
+                Rgba::opaque(world_colours().light),
+            );
         }
     }
 }

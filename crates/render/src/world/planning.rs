@@ -10,9 +10,9 @@ use sim::{PackId, Slot, UnitKind, Vec2};
 
 use super::arena::ArenaPlan;
 use super::canvas::{Bounds, Canvas, Dash, Rgba, ScreenBox, add, direction, point};
-use super::palette::{LIGHT, SELECTION};
 use super::unit_look::{UnitAt, UnitLooks, UnitPaint, paint_unit, team_paint};
 use crate::frame::{PlanningScene, World};
+use crate::look::{Rgb, world_colours};
 
 /// How far a pack's mark, and a ghost's outline, stand outside its box, in
 /// logical pixels, as in the mockups.
@@ -162,7 +162,7 @@ pub(super) fn paint(
         .filter(|pack| pack.id.is_some_and(|id| scene.selection.contains(&id)))
     {
         let screen_box = canvas.screen_box(&pack.bounds());
-        paint_brackets(canvas, &screen_box);
+        paint_brackets(canvas, &screen_box, scene.colours.selection);
     }
 }
 
@@ -205,7 +205,7 @@ fn paint_mark(
         }
         PackStyle::Ghost | PackStyle::Invalid => {
             let colour = if style == PackStyle::Ghost {
-                LIGHT
+                world_colours().light
             } else {
                 scene.colours.invalid
             };
@@ -218,17 +218,18 @@ fn paint_mark(
 /// The cross of an invalid spot, upright on the screen, at `centre`.
 fn paint_cross(canvas: &mut Canvas, centre: [f32; 2]) {
     let (half, width) = (canvas.exact_px(CROSS_SIZE) / 2.0, canvas.px(CROSS_WIDTH));
-    let colour = Rgba::opaque(LIGHT);
+    let colour = Rgba::opaque(world_colours().light);
     let [x, y] = centre;
     canvas.line([x - half, y - half], [x + half, y + half], width, colour);
     canvas.line([x - half, y + half], [x + half, y - half], width, colour);
 }
 
-/// Section 10.5: the selection, "as corner brackets around the pack's box".
-fn paint_brackets(canvas: &mut Canvas, screen_box: &ScreenBox) {
+/// Section 10.5: the selection, "as corner brackets around the pack's box,
+/// in the focus ring colour", `colour`, which `game` hands in (Q212).
+fn paint_brackets(canvas: &mut Canvas, screen_box: &ScreenBox, colour: Rgb) {
     let grow = canvas.exact_px(MARK_PAD + BRACKET_GAP);
     let (arm, width) = (canvas.exact_px(BRACKET_ARM), canvas.px(BRACKET_WIDTH));
-    let colour = Rgba::opaque(SELECTION);
+    let colour = Rgba::opaque(colour);
     for (sign_along, sign_across) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
         let corner = screen_box.corner(sign_along, sign_across, grow);
         // Each arm runs from just beyond the corner, so the two meet square.
