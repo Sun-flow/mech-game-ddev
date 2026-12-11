@@ -573,7 +573,8 @@ fn start_said(online: &mut Online, session: &mut Session, start: &wire::Start, m
 /// The host's `Phase` (R7.7): only the one that follows from this client's
 /// match state; "any other is a protocol error". In the lobby, with no
 /// `Start` before it, and after Game over it is a match message that is
-/// ignored (R7.19).
+/// ignored (R7.19). The client of a player who is out also follows a later
+/// phase ([`follow_as_out`]).
 fn phase_said(online: &mut Online, session: &mut Session, phase: &wire::Phase, message: &Message) {
     let Link::Client(client) = &mut online.link else {
         return;
@@ -586,7 +587,12 @@ fn phase_said(online: &mut Online, session: &mut Session, phase: &wire::Phase, m
             None => return,
         },
         Stage::Match(snap) if snap.is_over() => return,
-        Stage::Match(snap) => snap.phase_that_follows() == Some(asked),
+        Stage::Match(snap) if snap.phase_that_follows() == Some(asked) => true,
+        Stage::Match(snap) if snap.out_player_may_follow(asked) => {
+            follow_as_out(online, session, message);
+            return;
+        }
+        Stage::Match(_) => false,
     };
     if follows {
         match_flow::receive(session, message);
@@ -598,6 +604,25 @@ fn phase_said(online: &mut Online, session: &mut Session, phase: &wire::Phase, m
             "a Phase that does not follow from the match state",
         );
     }
+}
+
+/// R7.7 for a player who is out (treemom, 2026-12-11): the local player is
+/// out, and the host's `Phase` is a later one than this client's own match
+/// has reached. It is no protocol error: nobody waits for the client of a
+/// player who is out, and it follows the host.
+///
+/// The match flow is handed the `Phase` twice. The first time it finishes a
+/// battle that still runs, at once, or enters the phase if it can already.
+/// What that battle said is then sent and compared, and its round settled
+/// (section 7.5), so that this client holds the result it computed itself
+/// (HR3). The second time the phase follows from the match state in the
+/// ordinary way; where the first already entered it, the second is of no
+/// use to the flow and changes nothing. A later phase the flow cannot
+/// follow (no honest host sends one) leaves the match where it stands.
+fn follow_as_out(online: &mut Online, session: &mut Session, message: &Message) {
+    match_flow::receive(session, message);
+    super::follow_up(online, session);
+    match_flow::receive(session, message);
 }
 
 /// The host's `Gone` (section 7.6): a player is gone, and why.

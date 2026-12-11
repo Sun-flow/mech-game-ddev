@@ -229,8 +229,6 @@ impl Match {
     /// at every 30th tick and at the end (R6.28).
     pub(super) fn run_battle(&mut self, ctx: &mut Ctx<'_>, elapsed_ms: u64) {
         let speed = u32::from(self.speed_in_use().number());
-        let corrupt_tick = ctx.config.corrupt_tick;
-        let context = self.context();
         let MatchPhase::Fight(fight) = &mut self.phase else {
             return;
         };
@@ -240,6 +238,21 @@ impl Match {
         let due = fight
             .pacer
             .ticks_due(elapsed_ms, speed, BattlePacer::MAX_TICKS_PER_FRAME);
+        self.run_ticks(ctx, due);
+    }
+
+    /// Runs at most `due` ticks of the battle, and ends it when it is over
+    /// (R8.15): what [`Match::run_battle`] does once it knows how many
+    /// ticks are due.
+    fn run_ticks(&mut self, ctx: &mut Ctx<'_>, due: u32) {
+        let corrupt_tick = ctx.config.corrupt_tick;
+        let context = self.context();
+        let MatchPhase::Fight(fight) = &mut self.phase else {
+            return;
+        };
+        if fight.ended.is_some() {
+            return;
+        }
         let mut final_digest = None;
         for _ in 0..due {
             fight.previous.clear();
@@ -598,10 +611,64 @@ impl Match {
         ctx.pending.match_files.push(self.record.file());
     }
 
+    /// R7.7 for a player who is out (treemom, 2026-12-11): the client of a
+    /// player who is out follows the host's later phases. Nobody waits for
+    /// that client (R8.30), so the host's `Phase` can arrive before its own
+    /// battle is over or its own round is settled, where it does not follow
+    /// from this client's state. `true` when `asked` is entered now, as if
+    /// it followed. Two phases can be followed from a battle or its Result
+    /// screen, and an honest host sends no other:
+    ///
+    /// - The next build phase. A battle that still runs is first run to its
+    ///   end, at once and without waiting for real time: this client
+    ///   computes the round's result itself (HR3). That answers `false`:
+    ///   [`crate::online`] compares the digests, settles the round (section
+    ///   7.5) and hands the `Phase` in again, and it then follows in the
+    ///   ordinary way. If the round is still not settled then, or was not
+    ///   verified here on attempt 0, the phase is entered all the same, and
+    ///   the round does not count on this client.
+    /// - The replay of the round, from attempt 0, unless that attempt was
+    ///   verified here and its life points applied. A battle that still
+    ///   runs is left where it stands: nothing of a replayed attempt counts
+    ///   (R7.12). A player who is gone forfeits first, as at the end of the
+    ///   Result screen this client did not reach (section 7.6).
+    ///
+    /// A match that is decided on this client follows nothing.
+    fn out_player_follows(&mut self, ctx: &mut Ctx<'_>, asked: (u32, u8, PhaseKind)) -> bool {
+        if !self.is_out(self.local_slot) || self.decided.is_some() {
+            return false;
+        }
+        let MatchPhase::Fight(fight) = &self.phase else {
+            return false;
+        };
+        let (round, attempt) = (fight.round, fight.attempt);
+        let running = fight.ended.is_none();
+        let status = fight.ended.as_ref().and_then(|ended| ended.status);
+        if asked == (round, 1, PhaseKind::Replay) && attempt == 0 {
+            if status == Some(AttemptStatus::Verified) {
+                return false;
+            }
+            if running {
+                self.gone_players_forfeit(ctx);
+            }
+            true
+        } else if asked == (round.saturating_add(1), 0, PhaseKind::Build) {
+            if running {
+                self.run_ticks(ctx, u32::MAX);
+                return false;
+            }
+            status.is_none() || (status == Some(AttemptStatus::NotVerified) && attempt == 0)
+        } else {
+            false
+        }
+    }
+
     /// R7.7: the host's `Phase` arrived (on the client that paces the
     /// match: was sent). Only the one that follows from the match's state
-    /// is of use. One that arrives while the Result screen is still counting
-    /// "ends the screen at once" (R7.22).
+    /// is of use, or, on the client of a player who is out, a later one
+    /// that can be followed ([`Match::out_player_follows`]). One that
+    /// arrives while the Result screen is still counting "ends the screen
+    /// at once" (R7.22).
     pub(super) fn hear_phase(&mut self, ctx: &mut Ctx<'_>, said: &wire::Phase) {
         if said.from != 0 {
             return;
@@ -613,10 +680,16 @@ impl Match {
                     self.enter_build(ctx);
                 }
             }
-            MatchPhase::Fight(fight) => {
-                if self.phase_after_result() != Some(asked) {
+            MatchPhase::Fight(_) => {
+                if self.phase_after_result() != Some(asked) && !self.out_player_follows(ctx, asked)
+                {
                     return;
                 }
+                // Following may have ended the match (a gone player's
+                // forfeit).
+                let MatchPhase::Fight(fight) = &self.phase else {
+                    return;
+                };
                 if fight.ended.as_ref().is_some_and(|ended| !ended.done) {
                     self.finish_result(ctx);
                 }

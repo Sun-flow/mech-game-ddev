@@ -1673,3 +1673,40 @@ fn r7_7_with_eight_players_a_player_who_is_out_follows_the_host_into_a_replay() 
         ]
     );
 }
+
+/// R7.7 for a player who is out: the order of rounds and phases still only
+/// moves forward. A `Phase` that is not later than the phase its client is
+/// in does not follow from its match state and is not followed either: it
+/// is the protocol error it is for everybody (R7.19), "by the host" (R7.20).
+#[test]
+fn r7_7_a_player_who_is_out_does_not_follow_a_phase_that_is_not_later() {
+    for (round, attempt, kind) in [
+        // The phase it is in, again.
+        (1, 0, PhaseKind::Build),
+        // An earlier one.
+        (0, 0, PhaseKind::Ban),
+        // No phase at all: a replay is attempt 1 (section 7.2).
+        (2, 0, PhaseKind::Replay),
+    ] {
+        let (mut table, mut host, _) = test_8_match_of_wire_host();
+        // "A surrender takes effect on a client when the message arrives
+        // from the host" (R7.21): the local player is out.
+        host.say(Message::Surrender(wire::Surrender { from: 1 }));
+        table.step(FRAME_MS);
+        assert_eq!(out_on(&table, 0), vec![1]);
+        assert_eq!(table.end(0), None);
+
+        host.say(Message::Phase(wire::Phase {
+            from: 0,
+            round,
+            attempt,
+            phase: kind,
+        }));
+        table.run(FRAME_MS, 2 * FRAME_MS);
+        assert_eq!(host.closed_with(), Some(1), "{kind:?} {round}");
+        assert!(table.clients[0].wrote(&EventKind::ProtocolError {
+            player: Some(Slot(0)),
+            detail: "a Phase that does not follow from the match state",
+        }));
+    }
+}
