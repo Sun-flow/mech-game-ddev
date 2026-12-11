@@ -282,3 +282,71 @@ impl Group {
 
 #[cfg(test)]
 mod tests;
+
+/// Section 12.10 (Q171): W, A, S and D do what Up, Left, Down and Right do
+/// inside a menu or a group, on every screen but Build, Battle and Result
+/// and in every menu and dialog open over those, never while a text field
+/// has focus. The interface library moves focus with the arrow keys before
+/// a frame is drawn, so the letters are turned into arrows as the input
+/// arrives, by this plugin on the library's context. Whether they are, the
+/// router decides at the end of each frame for the next
+/// ([`set_wasd_moves`]).
+#[derive(Debug, Default)]
+pub(crate) struct WasdAsArrows;
+
+/// Where the router keeps, between frames, whether W, A, S and D move.
+fn wasd_moves_id() -> Id {
+    Id::unique("focus::wasd_moves")
+}
+
+/// Sets whether, from the next frame, W, A, S and D move as the arrow keys
+/// do, and puts [`WasdAsArrows`] on the context if it is not there yet.
+pub(crate) fn set_wasd_moves(ctx: &Context, moves: bool) {
+    ctx.add_plugin(WasdAsArrows);
+    ctx.data_mut(|data| data.insert_temp(wasd_moves_id(), moves));
+}
+
+/// The arrow key a letter stands for: W up, A left, S down, D right.
+fn arrow_for(key: Key) -> Option<Key> {
+    match key {
+        Key::W => Some(Key::ArrowUp),
+        Key::A => Some(Key::ArrowLeft),
+        Key::S => Some(Key::ArrowDown),
+        Key::D => Some(Key::ArrowRight),
+        _ => None,
+    }
+}
+
+impl egui::plugin::Plugin for WasdAsArrows {
+    fn debug_name(&self) -> &'static str {
+        "wasd_as_arrows"
+    }
+
+    fn input_hook(&mut self, ctx: &Context, input: &mut egui::RawInput) {
+        let moves = ctx.data(|data| data.get_temp::<bool>(wasd_moves_id()).unwrap_or(false));
+        if !moves {
+            return;
+        }
+        for event in &mut input.events {
+            if let egui::Event::Key {
+                key,
+                physical_key,
+                modifiers,
+                ..
+            } = event
+                && !modifiers.ctrl
+                && !modifiers.alt
+                && !modifiers.command
+                && let Some(arrow) = arrow_for(*key)
+            {
+                *key = arrow;
+                *physical_key = Some(arrow);
+            }
+        }
+        // The letter's text would reach nothing: no text field has focus.
+        input.events.retain(|event| {
+            !matches!(event, egui::Event::Text(text)
+                if matches!(text.as_str(), "w" | "a" | "s" | "d" | "W" | "A" | "S" | "D"))
+        });
+    }
+}

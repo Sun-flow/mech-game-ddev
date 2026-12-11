@@ -174,6 +174,41 @@ impl MatchSnap {
             .filter(|player| player.slot != self.local && player.person && !player.out)
     }
 
+    /// R7.7 for a player who is out (treemom, 2026-12-11): whether the
+    /// local player is out and `asked` is a later phase than the one this
+    /// client is in. Such a client follows the host's later phases; the
+    /// order of rounds and phases still only moves forward. Later is a
+    /// build phase of a later round, the replay of a later round, or the
+    /// replay of the round whose attempt 0 this client is in.
+    ///
+    /// Later is not yet "can be followed": whether the match can go there
+    /// from where this client stands is the match flow's to say, and a
+    /// later `Phase` it cannot follow is still a protocol error
+    /// (`traffic/client.rs`, `follow_as_out`).
+    pub(in crate::online) fn out_player_may_follow(&self, asked: (u32, u8, PhaseKind)) -> bool {
+        if self.is_in(self.local) {
+            return false;
+        }
+        let Some((current_round, _)) = self.current() else {
+            return false;
+        };
+        let (round, attempt, kind) = asked;
+        // "Build phases use the round's number and attempt 0. A replay is
+        // announced with Phase (the round, attempt 1, phase 3)."
+        let replay_of_this_attempt = matches!(
+            self.step,
+            Step::Battle { attempt: 0, .. } | Step::Result { attempt: 0, .. }
+        );
+        match kind {
+            PhaseKind::Ban => false,
+            PhaseKind::Build => attempt == 0 && round > current_round,
+            PhaseKind::Replay => {
+                attempt == 1
+                    && (round > current_round || (round == current_round && replay_of_this_attempt))
+            }
+        }
+    }
+
     /// R7.7: the one `Phase` that follows from the match's state, if one
     /// does.
     pub(in crate::online) fn phase_that_follows(&self) -> Option<(u32, u8, PhaseKind)> {

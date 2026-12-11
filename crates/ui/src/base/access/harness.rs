@@ -398,13 +398,21 @@ pub(crate) fn tab_cycle<S>(harness: &mut Harness<'_, S>) -> Result<Vec<Stop>, St
     }
 }
 
+/// The scales, in per cent, at which [`check_screen`] walks the whole Tab
+/// cycle: every fifth, 75% and 200% among them. Walking it at every whole
+/// per cent made the interface's tests take about eleven minutes in a debug
+/// build; the layout checks still run at every whole per cent.
+pub(crate) const TAB_CYCLE_EVERY_PERCENT: u32 = 5;
+
 /// Runs every check on a screen in its state from `make_state`, and panics
 /// with all that failed:
 ///
 /// - at 100% in the smallest window: every control is named (R11.8 c);
-/// - at every scale from 75% to 200% in the smallest window (section 10.13):
-///   Tab visits every stop once and returns (R11.8 b), each stop is in view
-///   while it has focus, and no stop is smaller than [`MIN_TARGET_POINTS`].
+/// - at every scale from 75% to 200% in the smallest window (section 10.13),
+///   every whole per cent: the screen lays out, and no stop is smaller than
+///   [`MIN_TARGET_POINTS`];
+/// - at every fifth per cent of those: Tab visits every stop once and
+///   returns (R11.8 b), and each stop is in view while it has focus.
 pub(crate) fn check_screen<'a, S: 'a>(
     view: &'a View<'a>,
     make_state: impl Fn() -> S,
@@ -432,7 +440,9 @@ pub(crate) fn check_screen<'a, S: 'a>(
                 .into_iter()
                 .map(|problem| format!("{scale_percent}%: {problem}")),
         );
-        if let Err(problem) = tab_cycle(&mut harness) {
+        if scale_percent % TAB_CYCLE_EVERY_PERCENT == 0
+            && let Err(problem) = tab_cycle(&mut harness)
+        {
             problems.push(format!("{scale_percent}%: {problem}"));
         }
     }

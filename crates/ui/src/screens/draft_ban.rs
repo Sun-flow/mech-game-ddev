@@ -12,26 +12,33 @@
 //! The names of the kinds live here, with the role a card's detail line
 //! puts together from the data: the other match screens of package 27 name
 //! kinds through [`kind_name`].
+//!
+//! Draft/ban has no match top bar, as its mockup draws it (section 10.1,
+//! Q194). The banner line keeps its place at the top centre of the screen,
+//! through [`top_centre_lines`], which Game over shares.
 
 use egui::accesskit::Role;
 use egui::{
     Align, Color32, EventFilter, Key, Layout, Modifiers, Rect, Response, RichText, Sense, Stroke,
-    StrokeKind, Ui, UiBuilder, Vec2, WidgetInfo,
+    StrokeKind, TextStyle, Ui, UiBuilder, Vec2, WidgetInfo,
 };
 use session::Command;
-use session::view::{BanStage, BanView, MatchView, PhaseView, Place, RevealedBan};
+use session::view::{BanStage, BanView, Banner, MatchView, PhaseView, Place, RevealedBan};
 use sim::data::{Category, ProjectileKind, UnitKind, category, pack, packs, unit_stats};
 use sim::{Fx, Slot};
 
+use super::battle::warning_sign;
 use crate::base::context::{ScreenContext, text};
 use crate::base::focus::{Group, GroupAxis, scroll_into_view};
 use crate::base::pieces::{
-    NUMBER, clock, fill, match_name, match_top_bar, paint_kind_icon, team_swatch, thousands,
+    NUMBER, banner_is_alert, banner_text, clock, fill, match_name, paint_kind_icon, team_swatch,
+    thousands,
 };
+use crate::base::scale::MATCH_BAR_HEIGHT_POINTS;
 use crate::base::text::TextEntry;
 use crate::base::theme::{
-    COLOURS, CONTROL_OUTLINE, CORNER_RADIUS_POINTS, ITEM_SPACING_POINTS, PANEL_MARGIN_POINTS,
-    colour, font,
+    BODY_POINTS, COLOURS, CONTROL_OUTLINE, CORNER_RADIUS_POINTS, ITEM_SPACING_POINTS,
+    PANEL_MARGIN_POINTS, colour, font,
 };
 
 #[cfg(test)]
@@ -391,7 +398,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     let PhaseView::Ban(ban) = &in_match.phase else {
         return;
     };
-    match_top_bar(context, |_| {});
+    top_centre_lines(context.ui, in_match, view.online.banner.as_ref(), &[]);
     let parts = Parts {
         in_match,
         looks: context.looks,
@@ -423,6 +430,72 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
                 footer(ui, ban, shown, state, commands);
             });
         });
+}
+
+/// Section 10.1 (Q194): on Draft/ban and Game over, which have no match top
+/// bar, the lines at the top centre of the screen: the banner, when the view
+/// has one, then `more` (Game over's "NAME wants a rematch", section 10.8),
+/// one under the other. The strip is as high as the top bar of the other
+/// match screens, also when it is empty, so the line keeps its place and
+/// nothing moves when one appears. An alert carries the warning sign and
+/// the warning colour (R11.4), as in the top bar.
+pub fn top_centre_lines(
+    ui: &mut Ui,
+    in_match: &MatchView<'_>,
+    banner: Option<&Banner>,
+    more: &[String],
+) {
+    let mut lines: Vec<(String, Color32, bool)> = Vec::new();
+    if let Some(banner) = banner {
+        let alert = banner_is_alert(banner);
+        let words = banner_text(banner, |slot| match_name(in_match, slot));
+        let tint = if alert {
+            colour(COLOURS.warning)
+        } else {
+            colour(COLOURS.text)
+        };
+        lines.push((words, tint, alert));
+    }
+    lines.extend(
+        more.iter()
+            .map(|words| (words.clone(), colour(COLOURS.accent), false)),
+    );
+    let line_height = ui.text_style_height(&TextStyle::Body) + ITEM_SPACING_POINTS;
+    let height = MATCH_BAR_HEIGHT_POINTS.max(line_height * lines.len() as f32);
+    let (strip, _) =
+        ui.allocate_exact_size(Vec2::new(ui.available_width(), height), Sense::hover());
+    let mut top = strip.center().y - line_height * lines.len() as f32 / 2.0;
+    for (words, tint, alert) in lines {
+        let text_width = ui
+            .painter()
+            .layout_no_wrap(words.clone(), font(&TextStyle::Body), tint)
+            .size()
+            .x;
+        let sign = if alert {
+            BODY_POINTS + ui.spacing().item_spacing.x
+        } else {
+            0.0
+        };
+        let width = (text_width + sign).min(strip.width());
+        let left = (strip.center().x - width / 2.0).max(strip.left());
+        let line = Rect::from_min_max(
+            egui::pos2(left, top),
+            egui::pos2(strip.right(), top + line_height),
+        );
+        ui.scope_builder(
+            UiBuilder::new()
+                .max_rect(line)
+                .layout(Layout::left_to_right(Align::Center)),
+            |ui| {
+                ui.set_clip_rect(line.intersect(strip));
+                if alert {
+                    warning_sign(ui);
+                }
+                ui.add(egui::Label::new(RichText::new(words).color(tint)).truncate());
+            },
+        );
+        top += line_height;
+    }
 }
 
 /// What the cards need from the context.

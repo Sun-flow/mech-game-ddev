@@ -1,8 +1,9 @@
 //! The field: the arena view as one stop of the Tab order (SPECS.md section
-//! 10.5, "Focus and the field" and "Controls"). It turns the mouse and the
-//! keys into a selection, a drag and edits of the draft plan, and
-//! draws what the world's drawing does not: the labels above the packs and
-//! the selection box.
+//! 10.5, "Focus and the field" and "Controls"). It turns the mouse into a
+//! selection, a drag and edits of the draft plan, and the arrow keys into
+//! panning the camera, or, with the setting "Arrow keys move packs" on,
+//! into moves of the selected packs (Q148); and it draws what the world's
+//! drawing does not: the labels above the packs and the selection box.
 
 use camera::{Camera, CameraInput, ScreenPoint, ViewRect, WorldPoint};
 use egui::{
@@ -19,15 +20,16 @@ use crate::base::scale;
 use crate::base::theme::{COLOURS, colour, font};
 use crate::frame::{DragPreview, UiOutput};
 
-/// The step of the arrow keys in the field, in world units; with Shift held
-/// it is 1 (section 12.4, "Placement step by keyboard").
+/// The step of the arrow keys moving packs, in world units, with the
+/// setting "Arrow keys move packs" on; with Shift held it is 1 (section
+/// 12.4, "Step of the arrow keys moving packs"; section 10.5).
 const KEY_STEP: i32 = 10;
 
-/// While the grid is shown, mouse placement and dragging snap to multiples
-/// of this (section 10.5, "Grid").
+/// While the grid is shown, dragging snaps to multiples of this (section
+/// 10.5, "Grid").
 const GRID_STEP: f32 = 10.0;
 
-/// The field's ID: choosing a shop item gives it focus.
+/// The field's ID: a click on the arena gives it focus.
 pub(super) fn field_id() -> Id {
     Id::unique("build_screen_field")
 }
@@ -61,9 +63,20 @@ pub(super) enum Drag {
 pub(super) struct Shown {
     /// The packs being dragged.
     pub drag: Option<DragPreview>,
-    /// The camera panned by the arrow keys while nothing is being placed or
-    /// moved.
+    /// The camera panned by the arrow keys while the field has focus and
+    /// they do not move packs.
     pub camera: CameraInput,
+}
+
+/// What the arrow keys do in the field this frame.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) struct Keys {
+    /// Whether the field had focus as the frame began: only then are the
+    /// arrow keys its own.
+    pub focused: bool,
+    /// The accessibility setting "Arrow keys move packs" (section 12.11):
+    /// on, they move the selected packs instead of panning the camera.
+    pub arrows_move_packs: bool,
 }
 
 /// The camera's projection in the field: points of the interface to world
@@ -255,7 +268,7 @@ pub(super) fn show(
     state: &mut State,
     build: &Build<'_>,
     projection: Option<Projection>,
-    focused: bool,
+    keys: Keys,
     out: &mut UiOutput,
 ) -> Shown {
     let ctx = ui.ctx().clone();
@@ -263,8 +276,8 @@ pub(super) fn show(
     let id = field_id();
     let mut shown = Shown::default();
 
-    if focused {
-        keys(&ctx, state, build, projection, out, &mut shown);
+    if keys.focused {
+        shown.camera = arrow_keys(&ctx, state, build, projection, out, keys.arrows_move_packs);
     }
 
     let response = ui.interact(rect, id, Sense::click_and_drag());
@@ -326,41 +339,57 @@ pub(super) fn show(
     shown
 }
 
-/// The keys while the field has focus: the arrow keys move the selected
-/// packs, or pan the camera (section 10.5).
-fn keys(
+/// The arrow keys while the field has focus (section 10.5, "Focus and the
+/// field"; section 12.10, fixed keys). Held, they pan the camera (Q148).
+/// With the setting "Arrow keys move packs" on, each press moves the
+/// selected packs instead, by 10 or by 1 with Shift, along the seat's world
+/// axis nearest its direction on the screen (Q132); while no selected pack
+/// can be moved they pan the camera (Q131). Their presses are taken either
+/// way, so nothing else acts on them.
+fn arrow_keys(
     ctx: &egui::Context,
     state: &mut State,
     build: &Build<'_>,
     projection: Option<Projection>,
     out: &mut UiOutput,
-    shown: &mut Shown,
-) {
+    arrows_move_packs: bool,
+) -> CameraInput {
     let arrows = take_arrows(ctx);
-    let movable = build.movable(&state.selection);
-    for arrow in &arrows {
-        let axis = projection
-            .and_then(|projection| projection.axis(arrow.direction))
-            .unwrap_or_else(|| seat_axis(build.camera_up(), arrow.direction));
-        let step = if arrow.fine { 1 } else { KEY_STEP };
-        let delta = Vec2 {
-            x: Fx::from_int(i32::from(axis.x) * step),
-            y: Fx::from_int(i32::from(axis.y) * step),
-        };
-        if !movable.is_empty() {
+    let movable = if arrows_move_packs {
+        build.movable(&state.selection)
+    } else {
+        Vec::new()
+    };
+    if !movable.is_empty() {
+        for arrow in &arrows {
+            let axis = projection
+                .and_then(|projection| projection.axis(arrow.direction))
+                .unwrap_or_else(|| seat_axis(build.camera_up(), arrow.direction));
+            let step = if arrow.fine { 1 } else { KEY_STEP };
+            let delta = Vec2 {
+                x: Fx::from_int(i32::from(axis.x) * step),
+                y: Fx::from_int(i32::from(axis.y) * step),
+            };
             let edit = DraftEdit::Move {
                 packs: movable.clone(),
                 delta,
             };
             state.edit(out, build, edit).ok();
         }
+        return CameraInput::default();
     }
-    if movable.is_empty() {
-        let held = |key| ctx.input(|input| input.key_down(key) && !input.modifiers.shift);
-        shown.camera.pan_up = held(Key::ArrowUp);
-        shown.camera.pan_down = held(Key::ArrowDown);
-        shown.camera.pan_left = held(Key::ArrowLeft);
-        shown.camera.pan_right = held(Key::ArrowRight);
+    let held = |key| {
+        ctx.input(|input| {
+            input.key_down(key)
+                && !(input.modifiers.ctrl || input.modifiers.alt || input.modifiers.command)
+        })
+    };
+    CameraInput {
+        pan_up: held(Key::ArrowUp),
+        pan_down: held(Key::ArrowDown),
+        pan_left: held(Key::ArrowLeft),
+        pan_right: held(Key::ArrowRight),
+        ..CameraInput::default()
     }
 }
 

@@ -6,7 +6,8 @@
 //! `render` draws the world: units, bars, barriers, projectiles and marks
 //! (package 28). This screen draws what is text or a control: the top bar
 //! with the round and the battle clock, each player's count of living
-//! units, the status row with the sync line and the speed control, the card
+//! units, the status row with the sync line (only while the debug tools are
+//! on, section 10.1, Q203) and the speed control, the card
 //! of a hovered or inspected unit, and the damage numbers, which it starts
 //! from the simulation's `Hit` events. It reports the arena view, the space
 //! between the top bar and the status row.
@@ -523,9 +524,11 @@ fn status_row(
         .ui
         .painter()
         .rect_filled(rect, 0, colour(COLOURS.panel));
+    // Section 7.5 with 10.1 (Q203): the sync line shows online, and only
+    // while the debug tools are on.
     let sync = match in_match.mode {
-        PlayMode::Online => context.input.view.online.sync,
-        PlayMode::AgainstAi | PlayMode::Replay | PlayMode::Sandbox => None,
+        PlayMode::Online if context.input.app.debug_tools => context.input.view.online.sync,
+        PlayMode::Online | PlayMode::AgainstAi | PlayMode::Replay | PlayMode::Sandbox => None,
     };
     let with_speed = in_match.mode != PlayMode::Sandbox;
     let own = own_speed(in_match);

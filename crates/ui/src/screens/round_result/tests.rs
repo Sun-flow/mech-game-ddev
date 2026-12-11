@@ -9,13 +9,17 @@ use session::view::{
     Confirmation, DamageRow, OnlineView, PackDamage, PhaseView, Place, ResultClock, ResultView,
     View,
 };
+use session::view::{PlayMode, SyncLine};
 use sim::data::UnitKind;
 use sim::{BattleState, Fx, LpLoss, PackId, RoundOutcome, RoundResult, Slot, TeamId};
 
 use super::*;
 use crate::base::access::harness::{Fixture, SampleMatch, check_screen, press};
 use crate::screens::battle::tests::{fixture, sample_battle};
-use crate::screens::draft_ban::tests::{driven_harness, focused, shows, stops};
+use crate::screens::draft_ban::tests::{
+    check_screen_with_debug_tools, driven_harness, focused, shows, shows_part, stops,
+    with_debug_tools,
+};
 
 // ---------------------------------------------------------------------------
 // A round to show: the mockup's round 3, Halcyon wins, Kestrel loses 730.
@@ -161,7 +165,8 @@ fn ui10_bars_and_segments() {
     assert_eq!(pack_words(&rows[1], 2), None);
 }
 
-/// Section 10.7: each player's line in every state of the status line.
+/// Section 10.7: each player's line in every state of the status line,
+/// with the debug tools on: the words first written for the screen.
 #[test]
 fn section_10_7_player_lines() {
     let sample = SampleMatch::new();
@@ -173,7 +178,7 @@ fn section_10_7_player_lines() {
         else {
             unreachable!()
         };
-        player_lines(&view)
+        player_lines(&view, true)
             .into_iter()
             .map(|line| (line.before, line.change, line.after, line.under))
             .collect::<Vec<_>>()
@@ -238,13 +243,148 @@ fn section_10_7_player_lines() {
     ) else {
         unreachable!()
     };
-    let under: Vec<String> = player_lines(&view)
+    let under: Vec<String> = player_lines(&view, false)
         .into_iter()
         .map(|line| line.under)
         .collect();
     assert_eq!(
         under,
         ["12 enemy units alive: -12", "3 enemy units alive: -3"]
+    );
+}
+
+/// Section 10.7, "Checking" (Q203): without the debug tools each player's
+/// line shows the change and LP after as this client computed them, with
+/// no mark; the other states read as with the debug tools.
+#[test]
+fn q203_player_lines_without_the_debug_tools() {
+    let sample = SampleMatch::new();
+    let battle = sample_battle(&sample);
+    let result = halcyon_wins();
+    let lines = |lp: &[LpChange], confirmation, debug_tools| {
+        let PhaseView::Result(view) =
+            result_phase(&battle, &result, lp, confirmation, None, RUNNING, 0)
+        else {
+            unreachable!()
+        };
+        player_lines(&view, debug_tools)
+            .into_iter()
+            .map(|line| (line.before, line.change, line.after, line.under))
+            .collect::<Vec<_>>()
+    };
+    let s = |text: &str| text.to_string();
+    assert_eq!(
+        lines(&UNCHANGED, Confirmation::Checking, false),
+        [
+            (s("2,602"), s("-730"), s("1,872"), s("survivors worth 730")),
+            (s("2,868"), s("no change"), s("2,868"), s("")),
+        ]
+    );
+    for confirmation in [
+        Confirmation::Verified,
+        Confirmation::ComputedLocally,
+        Confirmation::NotVerified,
+        Confirmation::NotConfirmed,
+    ] {
+        let lp: &[LpChange] = if matches!(
+            confirmation,
+            Confirmation::Verified | Confirmation::ComputedLocally
+        ) {
+            &APPLIED
+        } else {
+            &UNCHANGED
+        };
+        assert_eq!(
+            lines(lp, confirmation, false),
+            lines(lp, confirmation, true),
+            "{confirmation:?}"
+        );
+    }
+}
+
+/// Section 10.7 (Q203): the status line's sentences and warning icon, with
+/// and without the debug tools.
+#[test]
+fn q203_status_sentences() {
+    let sample = SampleMatch::new();
+    let battle = sample_battle(&sample);
+    let result = halcyon_wins();
+    let sentences = |confirmation, attempt, debug_tools| {
+        let PhaseView::Result(view) = result_phase(
+            &battle,
+            &result,
+            &UNCHANGED,
+            confirmation,
+            None,
+            RUNNING,
+            attempt,
+        ) else {
+            unreachable!()
+        };
+        status_sentences(&view, debug_tools)
+    };
+    // Without the debug tools: nothing while checking, plain words for a
+    // round that does not count.
+    assert_eq!(sentences(Confirmation::Checking, 0, false), (vec![], false));
+    assert_eq!(sentences(Confirmation::Verified, 0, false), (vec![], false));
+    assert_eq!(
+        sentences(Confirmation::ComputedLocally, 0, false),
+        (vec![], false)
+    );
+    assert_eq!(
+        sentences(Confirmation::NotVerified, 0, false),
+        (
+            vec!["This round does not count and will be replayed."],
+            true
+        )
+    );
+    assert_eq!(
+        sentences(Confirmation::NotVerified, 1, false),
+        (
+            vec!["The replay does not count either. The match cannot be completed."],
+            true
+        )
+    );
+    assert_eq!(
+        sentences(Confirmation::NotConfirmed, 0, false),
+        (
+            vec!["The other player disconnected. This round does not count."],
+            true
+        )
+    );
+    // With the debug tools: the sentences first written for R7.12 and
+    // R7.13, and the report line.
+    assert_eq!(
+        sentences(Confirmation::Checking, 0, true),
+        (vec!["Checking with the other player..."], false)
+    );
+    assert_eq!(sentences(Confirmation::Verified, 0, true), (vec![], false));
+    assert_eq!(
+        sentences(Confirmation::NotVerified, 0, true),
+        (
+            vec![
+                "The two games computed different results. This round does not count and will be replayed.",
+                "A report was saved in the reports folder.",
+            ],
+            true
+        )
+    );
+    assert_eq!(
+        sentences(Confirmation::NotVerified, 1, true),
+        (
+            vec![
+                "The two games computed different results again. This match cannot be completed.",
+                "A report was saved in the reports folder.",
+            ],
+            true
+        )
+    );
+    assert_eq!(
+        sentences(Confirmation::NotConfirmed, 0, true),
+        (
+            vec!["The other player disconnected before confirming."],
+            true
+        )
     );
 }
 
@@ -307,6 +447,7 @@ fn r11_8_the_screen_passes_the_checks() {
             OnlineView::default(),
         );
         check_screen(&view, State::default, show);
+        check_screen_with_debug_tools(&view, State::default, show);
     }
 }
 
@@ -361,8 +502,8 @@ fn section_10_7_a_verified_round() {
     assert_eq!(stops(&mut harness), ["Continue", "Damage this round"]);
 }
 
-/// Section 10.7 and R7.22, "Checking": the LP changes pending, Continue
-/// disabled, no countdown.
+/// Section 10.7 and R7.22, "Checking", with the debug tools on: the LP
+/// changes pending, Continue disabled, no countdown.
 #[test]
 fn r7_22_checking() {
     let sample = SampleMatch::new();
@@ -381,7 +522,7 @@ fn r7_22_checking() {
         ),
         OnlineView::default(),
     );
-    let mut harness = driven_harness(&view, fixture(), show);
+    let mut harness = driven_harness(&view, with_debug_tools(fixture()), show);
     assert!(shows(&harness, "Checking with the other player..."));
     assert!(shows(&harness, "-730 (pending)"));
     assert!(shows(&harness, "pending"));
@@ -399,9 +540,48 @@ fn r7_22_checking() {
     assert!(harness.state().state.commands.is_empty());
 }
 
-/// Section 10.7, "Not verified" (R7.12): the warning, the sentence for
-/// attempt 0 or attempt 1, the report line, "Round not counted", every LP
-/// unchanged, and no chart.
+/// Sections 10.7, 10.1 and R7.22 (Q203), "Checking" without the debug
+/// tools: no "Checking with the other player...", no pending marks; the
+/// round's numbers at once, the chart, and Continue still disabled with no
+/// countdown.
+#[test]
+fn q203_checking_without_the_debug_tools() {
+    let sample = SampleMatch::new();
+    let battle = sample_battle(&sample);
+    let result = halcyon_wins();
+    let rows = damage_rows();
+    let view = sample.view(
+        result_phase(
+            &battle,
+            &result,
+            &UNCHANGED,
+            Confirmation::Checking,
+            Some(&rows),
+            ResultClock::NotStarted,
+            0,
+        ),
+        OnlineView::default(),
+    );
+    let mut harness = driven_harness(&view, fixture(), show);
+    assert!(!shows(&harness, "Checking with the other player..."));
+    assert!(!shows_part(&harness, "pending"));
+    for label in ["-730", "1,872", "survivors worth 730", "Damage this round"] {
+        assert!(shows(&harness, label), "no `{label}`");
+    }
+    assert!(!shows_part(&harness, "Next round in"));
+    assert_eq!(
+        stops(&mut harness),
+        ["Damage this round"],
+        "Continue is disabled"
+    );
+    harness.get_by_label("Continue").click();
+    harness.run_ok();
+    assert!(harness.state().state.commands.is_empty());
+}
+
+/// Section 10.7, "Not verified" (R7.12), with the debug tools on: the
+/// warning, the sentence for attempt 0 or attempt 1, the report line,
+/// "Round not counted", every LP unchanged, and no chart.
 #[test]
 fn r7_12_not_verified() {
     let sample = SampleMatch::new();
@@ -429,7 +609,7 @@ fn r7_12_not_verified() {
             ),
             OnlineView::default(),
         );
-        let harness = driven_harness(&view, fixture(), show);
+        let harness = driven_harness(&view, with_debug_tools(fixture()), show);
         assert!(shows(&harness, sentence), "attempt {attempt}");
         assert!(shows(&harness, "A report was saved in the reports folder."));
         assert!(shows(&harness, "Round not counted"));
@@ -439,10 +619,77 @@ fn r7_12_not_verified() {
     }
 }
 
-/// Section 10.7, "Not confirmed" (R7.13): the warning and its sentence, the
-/// result this client computed, LP unchanged.
+/// Sections 10.7 and 10.1 (Q203), "Not verified" without the debug tools:
+/// one plain sentence, no word of two games computing different results,
+/// no report line; "Round not counted", every LP unchanged, no chart.
+#[test]
+fn q203_not_verified_without_the_debug_tools() {
+    let sample = SampleMatch::new();
+    let battle = sample_battle(&sample);
+    let result = halcyon_wins();
+    for (attempt, sentence) in [
+        (0, "This round does not count and will be replayed."),
+        (
+            1,
+            "The replay does not count either. The match cannot be completed.",
+        ),
+    ] {
+        let view = sample.view(
+            result_phase(
+                &battle,
+                &result,
+                &UNCHANGED,
+                Confirmation::NotVerified,
+                None,
+                RUNNING,
+                attempt,
+            ),
+            OnlineView::default(),
+        );
+        let harness = driven_harness(&view, fixture(), show);
+        assert!(shows(&harness, sentence), "attempt {attempt}");
+        assert!(!shows_part(&harness, "computed different results"));
+        assert!(!shows_part(&harness, "report"));
+        assert!(shows(&harness, "Round not counted"));
+        assert_eq!(harness.query_all_by_label("no change").count(), 2);
+        assert!(!shows(&harness, "Damage this round"));
+    }
+}
+
+/// Section 10.7, "Not confirmed" (R7.13), with the debug tools on: the
+/// warning and its sentence, the result this client computed, LP unchanged.
 #[test]
 fn r7_13_not_confirmed() {
+    let sample = SampleMatch::new();
+    let battle = sample_battle(&sample);
+    let result = halcyon_wins();
+    let view = sample.view(
+        result_phase(
+            &battle,
+            &result,
+            &UNCHANGED,
+            Confirmation::NotConfirmed,
+            None,
+            RUNNING,
+            0,
+        ),
+        OnlineView::default(),
+    );
+    let harness = driven_harness(&view, with_debug_tools(fixture()), show);
+    assert!(shows(
+        &harness,
+        "The other player disconnected before confirming."
+    ));
+    assert!(shows(&harness, "Halcyon wins the round"));
+    assert_eq!(harness.query_all_by_label("no change").count(), 2);
+    assert!(!shows(&harness, "Damage this round"));
+}
+
+/// Sections 10.7 and 10.1 (Q203), "Not confirmed" without the debug tools:
+/// "The other player disconnected. This round does not count.", nothing
+/// about confirming; the result this client computed, LP unchanged.
+#[test]
+fn q203_not_confirmed_without_the_debug_tools() {
     let sample = SampleMatch::new();
     let battle = sample_battle(&sample);
     let result = halcyon_wins();
@@ -461,11 +708,53 @@ fn r7_13_not_confirmed() {
     let harness = driven_harness(&view, fixture(), show);
     assert!(shows(
         &harness,
-        "The other player disconnected before confirming."
+        "The other player disconnected. This round does not count."
     ));
+    assert!(!shows_part(&harness, "confirming"));
     assert!(shows(&harness, "Halcyon wins the round"));
     assert_eq!(harness.query_all_by_label("no change").count(), 2);
-    assert!(!shows(&harness, "Damage this round"));
+}
+
+/// Section 7.5 (Q180, Q203): with the debug tools on the sync line shows on
+/// the Result screen too, online; without them, against the AI and in a
+/// replay it does not.
+#[test]
+fn section_7_5_the_sync_line_on_the_result_screen() {
+    let sample = SampleMatch::new();
+    let battle = sample_battle(&sample);
+    let result = halcyon_wins();
+    let online = OnlineView {
+        sync: Some(SyncLine::InSync { tick: 1_560 }),
+        ..OnlineView::default()
+    };
+    let make = |mode| {
+        let mut view = sample.view(
+            result_phase(
+                &battle,
+                &result,
+                &UNCHANGED,
+                Confirmation::Checking,
+                None,
+                ResultClock::NotStarted,
+                0,
+            ),
+            online.clone(),
+        );
+        if let Place::Match(in_match) = &mut view.place {
+            in_match.mode = mode;
+        }
+        view
+    };
+    let view = make(PlayMode::Online);
+    let harness = driven_harness(&view, with_debug_tools(fixture()), show);
+    assert!(shows(&harness, "In sync (tick 1,560)"));
+    let harness = driven_harness(&view, fixture(), show);
+    assert!(!shows_part(&harness, "In sync"));
+    for mode in [PlayMode::AgainstAi, PlayMode::Replay] {
+        let view = make(mode);
+        let harness = driven_harness(&view, with_debug_tools(fixture()), show);
+        assert!(!shows_part(&harness, "In sync"), "{mode:?}");
+    }
 }
 
 /// Section 10.7: the headlines of a draw and of a timeout.

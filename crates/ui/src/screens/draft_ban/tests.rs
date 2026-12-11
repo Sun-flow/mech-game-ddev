@@ -13,7 +13,8 @@ use sim::data::{UnitKind, packs, rule_constants};
 
 use super::*;
 use crate::base::access::harness::{
-    Fixture, SampleMatch, check_screen, focused_stop, press, screen_harness, tab_cycle,
+    Fixture, SampleMatch, check_screen, focused_stop, press, screen_harness, small_targets,
+    tab_cycle, unnamed_controls,
 };
 use crate::base::context::{ScreenContext, ScreenRequest};
 use crate::base::scale::SMALLEST_WINDOW;
@@ -120,6 +121,55 @@ pub(crate) fn shows<S>(harness: &Harness<'_, S>, label: &str) -> bool {
 /// Whether some node's label contains this text.
 pub(crate) fn shows_part<S>(harness: &Harness<'_, S>, part: &str) -> bool {
     harness.query_all_by_label_contains(part).next().is_some()
+}
+
+/// The frame's input with the debug tools on (section 13.7).
+pub(crate) fn with_debug_tools(fixture: Fixture) -> Fixture {
+    let mut fixture = fixture;
+    fixture.app.debug_tools = true;
+    fixture
+}
+
+/// The checks of `check_screen` (R11.8 b and c, section 10.13) with the
+/// debug tools on, which show the verification texts (section 10.1, Q203).
+pub(crate) fn check_screen_with_debug_tools<S: 'static>(
+    view: &session::view::View<'_>,
+    make_state: impl Fn() -> S,
+    show: fn(&mut ScreenContext<'_, '_>, &mut S),
+) {
+    let mut problems = Vec::new();
+    for scale_percent in crate::base::scale::every_scale() {
+        let mut harness = screen_harness(
+            view,
+            with_debug_tools(Fixture::default()),
+            scale_percent,
+            SMALLEST_WINDOW,
+            make_state(),
+            show,
+        );
+        if scale_percent == 100 {
+            problems.extend(unnamed_controls(&harness));
+        }
+        problems.extend(small_targets(&harness));
+        if let Err(problem) = tab_cycle(&mut harness) {
+            problems.push(format!("{scale_percent}%: {problem}"));
+        }
+    }
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+/// Section 10.1 (Q194): on a screen without a top bar, the banner line sits
+/// at the top centre of the screen: the harness draws a region 1,264 points
+/// wide from x = 8, so its centre is at 640. An alert's warning sign (16
+/// points and a gap of 8) stands left of its words and is centred with
+/// them, which moves the words 12 points right.
+pub(crate) fn at_top_centre<S>(harness: &Harness<'_, S>, label: &str) {
+    let rect = harness.get_by_label(label).rect();
+    assert!(
+        (rect.center().x - 640.0).abs() <= 12.5,
+        "`{label}` is not centred: {rect:?}"
+    );
+    assert!(rect.top() < 48.0, "`{label}` is not at the top: {rect:?}");
 }
 
 // ---------------------------------------------------------------------------
@@ -353,6 +403,25 @@ fn section_10_4_confirmed_locks_the_cards() {
     assert!(harness.state().state.commands.is_empty());
 }
 
+/// Section 10.4 and 10.1 (Q194): Draft/ban has no match top bar, so no LP
+/// strip; the banner keeps its place at the top centre of the screen.
+#[test]
+fn q194_no_top_bar_and_the_banner_at_the_top_centre() {
+    let sample = SampleMatch::new();
+    let online = OnlineView {
+        banner: Some(Banner::Disconnected { slot: Slot(1) }),
+        ..OnlineView::default()
+    };
+    let view = sample.view(ban(&BERSERKER_PICKED, BanStage::Choosing), online);
+    let harness = driven_harness(&view, Fixture::default(), show);
+    assert!(!shows(&harness, "2,602 LP"), "no LP strip");
+    assert!(!shows(&harness, "2,868 LP"), "no LP strip");
+    at_top_centre(&harness, "Halcyon disconnected");
+    let heading = harness.get_by_label("Choose up to 2 kinds to ban").rect();
+    let banner = harness.get_by_label("Halcyon disconnected").rect();
+    assert!(banner.bottom() <= heading.top(), "above the heading");
+}
+
 /// Section 10.4, Revealed: every player's bans on the cards, each with the
 /// banning player's swatch and name (section 10.1: a team is a swatch and a
 /// name).
@@ -381,17 +450,10 @@ fn section_10_4_revealed_shows_who_banned_what() {
     assert!(shows(&harness, "Berserker, BANNED"));
     assert!(shows(&harness, "Artillery, BANNED"));
     assert!(shows(&harness, "Striker, Tier 2"));
-    // The two names under the cards: Kestrel once, Halcyon twice.
-    assert_eq!(
-        harness.query_all_by_label("Kestrel").count(),
-        2,
-        "and the LP strip"
-    );
-    assert_eq!(
-        harness.query_all_by_label("Halcyon").count(),
-        3,
-        "and the LP strip"
-    );
+    // The names under the cards: Kestrel once, Halcyon twice; there is no
+    // LP strip (Q194).
+    assert_eq!(harness.query_all_by_label("Kestrel").count(), 1);
+    assert_eq!(harness.query_all_by_label("Halcyon").count(), 2);
 }
 
 /// The screen draws nothing when the view is not in the Ban phase.

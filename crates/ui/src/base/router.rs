@@ -225,6 +225,12 @@ impl Ui {
         }
         focus::end_frame(&ctx);
         out.text_field_focused = ctx.text_edit_focused();
+        // Section 12.10 (Q171): W, A, S and D move through menus and groups
+        // in the next frame, but not on Build, Battle and Result themselves
+        // (where they pan), and never while a text field has focus.
+        let panning =
+            matches!(top, Screen::Build | Screen::Battle | Screen::RoundResult) && !out.menu_open;
+        focus::set_wasd_moves(&ctx, !panning && !out.text_field_focused);
         out
     }
 

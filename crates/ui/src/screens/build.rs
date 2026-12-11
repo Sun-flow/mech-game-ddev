@@ -3,7 +3,8 @@
 //! `Command::Draft`, and hands the selection, a drag under way and the grid
 //! out in `UiOutput::world`. There is no placement ghost: a shop item buys
 //! its pack at once, and the draft plan drops it into the deploy zone
-//! (R8.25).
+//! (R8.25; Q136, Q147). The selected-pack panel floats over the arena and
+//! never changes the arena view (Q146).
 //!
 //! Owned by package 26, which fills in this file: the fields of [`State`],
 //! the bodies of [`show`] and [`hint_line`], and the entries of [`TEXT`].
@@ -25,7 +26,7 @@ use session::{Command, DraftEdit, EditRefusal};
 use settings::{Action, Bindings};
 use sim::data::{layout, pack, rule_constants};
 use sim::rules::army_value;
-use sim::{Direction, Fx, MatchState, PackId, RoundPlan, SeatRow, Slot, UnitKind, Vec2};
+use sim::{Direction, Fx, MatchState, PackId, RoundPlan, SeatRow, Slot, Tech, UnitKind, Vec2};
 
 use crate::base::context::{ScreenContext, text};
 use crate::base::focus;
@@ -51,26 +52,24 @@ pub struct State {
     shop: focus::Group,
     /// The round this state is of; a new round starts afresh.
     round: Option<u32>,
-    /// After a buy: the packs of the plan before it, so the new pack can be
-    /// selected once the plan holds it (section 10.5, "Buying": the pack
-    /// "becomes the selection, alone").
+    /// After a buy: the packs of the plan before it, so the new pack, the
+    /// last of the plan's packs, can be selected once the view shows it
+    /// (section 10.5, "Buying": the pack "becomes the selection, alone").
     awaiting_new_pack: Option<Vec<PackId>>,
     /// A refusal said in words, and when it was said.
     notice: Option<Notice>,
-    /// Whether the selected-pack panel is docked. It follows the selection,
-    /// but not during a drag, so the ground under the pointer stays put
-    /// until the button is released.
-    docked: bool,
-    /// Whether an edit of the plan was sent this frame. Each edit is checked
-    /// against the plan of this frame's view, so one is sent a frame.
-    edited: bool,
+    /// How many edits of the plan were sent this frame. Every edit asked
+    /// for is sent, in order (section 10.5; Q133); only the first of a
+    /// frame meets the plan this frame's view shows, so only it is held
+    /// back when that plan would refuse it.
+    edits_sent: usize,
 }
 
 /// A refusal the screen says in words, shown in place of the hint line.
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, PartialEq, Debug)]
 struct Notice {
     /// What it says.
-    words: TextEntry,
+    words: String,
     /// When it was said, on `game`'s clock.
     since_ms: u64,
 }
@@ -84,7 +83,8 @@ const SHOP_POINTS: f32 = 280.0;
 /// The selected-pack panel's preferred width, in points.
 const PANEL_POINTS: f32 = 380.0;
 
-/// What the docked panels always leave to the arena view, in points.
+/// What the shop and the floating panel always leave of the arena view
+/// uncovered, in points.
 const ARENA_MIN_POINTS: f32 = 160.0;
 
 /// Shows the screen for one frame: draws it from the frame's input and
@@ -110,10 +110,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
 
     let full = context.ui.max_rect();
     let top = toolbar::top_bar(context, &build).rect.bottom();
-    if state.drag.is_none() {
-        state.docked = !state.selection.is_empty();
-    }
-    let regions = Regions::new(full, top, state.docked);
+    let regions = Regions::new(full, top);
     let zoom = scale::zoom(context.input.settings.display.interface_scale);
     let settings = context.input.settings;
     let looks = context.looks;
@@ -125,12 +122,16 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     let field_focused = ctx.memory(|memory| memory.has_focus(field::field_id()));
     let mut shop_ui = region(ui, "build_shop", regions.shop);
     if let Some(kind) = shop::show(&mut shop_ui, state, &build, &looks) {
-        state.buy(&build, out, kind);
+        state.buy(&build, out, kind, now_ms);
     }
 
     let projection = field::Projection::new(context.input.camera, regions.field, zoom);
     let mut field_ui = region(ui, "build_field", regions.field);
-    let shown = field::show(&mut field_ui, state, &build, projection, field_focused, out);
+    let keys = field::Keys {
+        focused: field_focused,
+        arrows_move_packs: settings.controls.arrows_move_packs,
+    };
+    let shown = field::show(&mut field_ui, state, &build, projection, keys, out);
 
     let mut toolbar_ui = region(ui, "build_toolbar", regions.toolbar);
     let press = toolbar::show(
@@ -144,19 +145,16 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
         state.press(press, &build, out);
     }
 
-    if regions.panel_shown && !state.selection.is_empty() {
+    // The panel floats over the arena's right edge, drawn after the field
+    // so that it is on top and the pointer over it is its own; it never
+    // changes the arena view (section 10.5; Q146).
+    if !state.selection.is_empty() {
         let mut panel_ui = region(ui, "build_panel", regions.panel);
         if let Some((kind, tech)) = panel::show(&mut panel_ui, state, &build, &looks) {
-            state
-                .edit(out, &build, DraftEdit::BuyTech { kind, tech })
-                .ok();
+            state.buy_tech(&build, out, kind, tech, now_ms);
         }
     }
 
-    if regions.panel_shown != !state.selection.is_empty() {
-        // The panel docks or goes in the next frame.
-        ctx.request_repaint();
-    }
     out.world = WorldOverlay {
         selection: state.selection.clone(),
         drag: shown.drag,
@@ -184,51 +182,51 @@ fn region(ui: &mut egui::Ui, salt: &str, rect: Rect) -> egui::Ui {
 struct Regions {
     /// The shop, docked at the left between the bars.
     shop: Rect,
-    /// The arena view: what the bars and the docked panels leave.
+    /// The arena view: everything between the shop, the top bar and the
+    /// toolbar, whether a pack is selected or not (section 10.12, "The
+    /// view"; Q146).
     field: Rect,
-    /// The selected-pack panel, docked at the right while a pack is
-    /// selected; empty otherwise.
+    /// The selected-pack panel, floating over the arena's right edge,
+    /// between the top bar and the toolbar, while a pack is selected
+    /// (section 10.5; Q146).
     panel: Rect,
-    /// The toolbar: the bottom row, one line high, the window's width.
+    /// The toolbar: the bottom row, one line high, the window's full width,
+    /// under the shop and the arena (Q145).
     toolbar: Rect,
-    /// Whether the panel is docked this frame.
-    panel_shown: bool,
 }
 
 impl Regions {
     /// The regions of a window `full`, below a top bar whose bottom edge is
-    /// at `top`, with the panel docked or not.
-    fn new(full: Rect, top: f32, panel_shown: bool) -> Regions {
+    /// at `top`.
+    fn new(full: Rect, top: f32) -> Regions {
         let bottom = (full.bottom() - MATCH_BAR_HEIGHT_POINTS).max(top);
         let toolbar = Rect::from_min_max(egui::pos2(full.left(), bottom), full.max);
         let middle = Rect::from_min_max(
             egui::pos2(full.left(), top),
             egui::pos2(full.right(), bottom),
         );
-        let panel_wanted = if panel_shown { PANEL_POINTS } else { 0.0 };
+        // Sized as if the two were docked side by side, whether the panel
+        // is shown or not, so the shop never changes width with the
+        // selection and the panel leaves part of the arena uncovered.
         let [shop_width, panel_width] = scale::docked_widths(
             middle.width(),
-            [SHOP_POINTS, panel_wanted],
+            [SHOP_POINTS, PANEL_POINTS],
             ARENA_MIN_POINTS,
         );
         let shop = Rect::from_min_max(
             middle.min,
             egui::pos2(middle.left() + shop_width, middle.bottom()),
         );
+        let field = Rect::from_min_max(egui::pos2(shop.right(), middle.top()), middle.max);
         let panel = Rect::from_min_max(
-            egui::pos2(middle.right() - panel_width, middle.top()),
-            middle.max,
-        );
-        let field = Rect::from_min_max(
-            egui::pos2(shop.right(), middle.top()),
-            egui::pos2(panel.left(), middle.bottom()),
+            egui::pos2(field.right() - panel_width, field.top()),
+            field.max,
         );
         Regions {
             shop,
             field,
             panel,
             toolbar,
-            panel_shown,
         }
     }
 }
@@ -298,8 +296,9 @@ impl<'v> Build<'v> {
         self.phase.plan
     }
 
-    /// Whether the draft plan can still be edited: every control but the
-    /// camera and chat is disabled otherwise (section 10.5, "Locked in").
+    /// Whether the draft plan can still be edited: every control that
+    /// changes the plan is disabled otherwise, while selecting packs and
+    /// reading the panel still work (section 10.5, "Locked in"; Q130).
     fn planning(&self) -> bool {
         self.phase.stage == BuildStage::Planning
     }
@@ -308,8 +307,9 @@ impl<'v> Build<'v> {
         self.packs.iter().find(|pack| pack.id == id)
     }
 
-    /// Of `selection`, the packs that can be changed: the local player's own
-    /// packs of this round, while planning (section 10.5).
+    /// Of `selection`, the packs that can be moved, rotated or sold: the
+    /// local player's own packs of this round, while planning (section
+    /// 10.5; R8.27: packs from earlier rounds are locked).
     fn movable(&self, selection: &[PackId]) -> Vec<PackId> {
         if !self.planning() {
             return Vec::new();
@@ -415,9 +415,10 @@ enum Press {
 impl State {
     /// Brings the state up to this frame's view: a new round starts afresh,
     /// a pack that is gone is no longer selected, a pack just bought is
-    /// selected, and nothing is dragged once the plan is locked in.
+    /// selected, nothing is dragged once the plan is locked in, and a
+    /// notice that has had its time goes.
     fn begin_frame(&mut self, build: &Build<'_>, now_ms: u64) {
-        self.edited = false;
+        self.edits_sent = 0;
         if self.round != Some(build.phase.round) {
             self.round = Some(build.phase.round);
             self.drag = None;
@@ -425,12 +426,14 @@ impl State {
             self.notice = None;
         }
         if let Some(before) = self.awaiting_new_pack.take()
-            && let Some(new) = build
-                .packs
-                .iter()
-                .find(|pack| pack.this_round && !before.contains(&pack.id))
+            && let Some(new) = build.plan().packs.last()
         {
-            self.selection = vec![new.id];
+            // The pack bought is the last of the plan's packs; it is
+            // selected by its first unit's ID once the view shows it.
+            let id = PackId(new.first_unit_id.0);
+            if !before.contains(&id) {
+                self.selection = vec![id];
+            }
         }
         self.selection.retain(|&id| build.pack(id).is_some());
         if !build.planning() && matches!(self.drag, Some(field::Drag::Packs { .. })) {
@@ -438,27 +441,45 @@ impl State {
         }
         if self
             .notice
+            .as_ref()
             .is_some_and(|notice| now_ms.saturating_sub(notice.since_ms) >= NOTICE_MS)
         {
             self.notice = None;
         }
     }
 
-    /// Sends one edit of the draft plan, if the plan would accept it; at
-    /// most one a frame.
+    /// Sends one edit of the draft plan. Every edit asked for in a frame is
+    /// sent, in the order asked (section 10.5; Q133). The first of a frame
+    /// is checked against the plan this frame's view shows and is not sent
+    /// if that plan would refuse it. A later one meets a plan the earlier
+    /// ones have changed, which this frame's view does not show, so it is
+    /// sent unchecked: the session applies the edits one by one, and one it
+    /// refuses changes nothing (R8.25).
     fn edit(
         &mut self,
         out: &mut UiOutput,
         build: &Build<'_>,
         edit: DraftEdit,
     ) -> Result<(), EditRefusal> {
-        build.check(&edit)?;
-        if !self.edited {
-            out.commands.push(Command::Draft(edit));
-            self.edited = true;
-            self.notice = None;
+        if self.edits_sent == 0 {
+            build.check(&edit)?;
         }
+        out.commands.push(Command::Draft(edit));
+        self.edits_sent += 1;
+        // A notice lasts until the next edit (section 10.5, "Cannot buy").
+        self.notice = None;
         Ok(())
+    }
+
+    /// Says why something cannot be bought, in place of the hint line, for
+    /// 5 seconds or until the next edit (section 10.5, "Cannot buy"; Q129).
+    fn say(&mut self, refusal: EditRefusal, now_ms: u64) {
+        if let Some(words) = refusal_words(refusal) {
+            self.notice = Some(Notice {
+                words,
+                since_ms: now_ms,
+            });
+        }
     }
 
     /// One rebindable action of section 12.10.
@@ -563,21 +584,52 @@ impl State {
         focus::take_escape(ctx);
     }
 
-    /// A shop item was chosen: its pack is bought at once. The draft plan
-    /// drops it into the deploy zone at the free spot nearest the zone's
-    /// centre, turned for the seat (R8.25), and it becomes the selection
-    /// once the plan holds it: it is the last of the plan's packs. Focus
-    /// stays on the shop item (section 10.5, "Buying").
-    fn buy(&mut self, build: &Build<'_>, out: &mut UiOutput, kind: UnitKind) {
+    /// A shop item was clicked, or Enter pressed on it: its pack is bought
+    /// at once. The draft plan drops it into the deploy zone at the free
+    /// spot nearest the zone's centre, turned for the seat (R8.25), and it
+    /// becomes the selection once the view shows it. Focus stays on the
+    /// shop item (section 10.5, "Buying"; Q147). An item that cannot be
+    /// bought buys nothing and says why (section 10.5, "Cannot buy"; Q129).
+    fn buy(&mut self, build: &Build<'_>, out: &mut UiOutput, kind: UnitKind, now_ms: u64) {
+        if !build.planning() {
+            return;
+        }
+        if let Err(refusal) = build.can_buy(kind) {
+            self.say(refusal, now_ms);
+            return;
+        }
         let before: Vec<PackId> = build
             .packs
             .iter()
             .filter(|pack| pack.this_round)
             .map(|pack| pack.id)
             .collect();
-        if self.edit(out, build, DraftEdit::Buy { kind }).is_ok() {
-            self.drag = None;
-            self.awaiting_new_pack = Some(before);
+        match self.edit(out, build, DraftEdit::Buy { kind }) {
+            Ok(()) => {
+                self.drag = None;
+                self.awaiting_new_pack = Some(before);
+            }
+            Err(refusal) => self.say(refusal, now_ms),
+        }
+    }
+
+    /// Buy was pressed on a tech card: the tech is bought, from the panel of
+    /// any own pack, of this round or an earlier one (R8.27; Q130). A card
+    /// the player cannot afford buys nothing and says why, as the shop does
+    /// (section 10.5, "Contents"; Q129).
+    fn buy_tech(
+        &mut self,
+        build: &Build<'_>,
+        out: &mut UiOutput,
+        kind: UnitKind,
+        tech: Tech,
+        now_ms: u64,
+    ) {
+        if !build.planning() {
+            return;
+        }
+        if let Err(refusal) = self.edit(out, build, DraftEdit::BuyTech { kind, tech }) {
+            self.say(refusal, now_ms);
         }
     }
 }
@@ -630,8 +682,8 @@ fn unit_count(kind: UnitKind) -> String {
     }
 }
 
-/// Why a pack or a tech cannot be bought, in the words of section 10.5;
-/// `None` for a refusal the screen does not say in words.
+/// Why a pack or a tech cannot be bought, in the words of section 10.5,
+/// "Cannot buy"; `None` for a refusal the screen does not say in words.
 fn refusal_words(refusal: EditRefusal) -> Option<String> {
     let words = match refusal {
         EditRefusal::NotEnoughGold => text(&texts::NOT_ENOUGH_GOLD).to_string(),
@@ -639,6 +691,7 @@ fn refusal_words(refusal: EditRefusal) -> Option<String> {
             &texts::PACK_LIMIT,
             &[(NUMBER, &rule_constants().packs_per_round.to_string())],
         ),
+        EditRefusal::NoRoom => text(&texts::NO_ROOM).to_string(),
         _ => return None,
     };
     Some(words)
@@ -701,6 +754,12 @@ fn paint_warning(painter: &egui::Painter, rect: Rect) {
 /// that holds one.
 fn bound_key(bindings: &Bindings, action: Action) -> Option<String> {
     bindings.of(action).iter().flatten().next().map(key_label)
+}
+
+/// The key of an action as the hint line and the toolbar's tooltips show
+/// it: its bound key, or "unbound" where it has none (section 10.5; Q125).
+fn key_or_unbound(bindings: &Bindings, action: Action) -> String {
+    bound_key(bindings, action).unwrap_or_else(|| text(&texts::UNBOUND).to_string())
 }
 
 /// What names the control of one hint of the toolbar's hint line.
@@ -777,16 +836,18 @@ pub const HINT_LINE: [Hint; 6] = [
 /// [`HINT_LINE`] with the keys bound at that moment (the bindings of the
 /// settings in effect) and the words of the text table. It is one line of
 /// small muted text between Sell and Lock in, cut at the end and never
-/// wrapped where the toolbar is too narrow.
+/// wrapped where the toolbar is too narrow. An action with no key keeps its
+/// place, with "unbound" where the key would be, as "unbound: rotate"
+/// (Q125).
 pub fn hint_line(bindings: &Bindings) -> String {
     let separator = format!(" {} ", text(&texts::HINT_SEPARATOR));
     HINT_LINE
         .iter()
-        .filter_map(|hint| {
+        .map(|hint| {
             let key = match hint.key {
                 HintKey::Drag => text(&texts::HINT_DRAG).to_string(),
                 HintKey::Wheel => text(&texts::HINT_WHEEL).to_string(),
-                HintKey::Bound(action) => bound_key(bindings, action)?,
+                HintKey::Bound(action) => key_or_unbound(bindings, action),
             };
             let effect = text(match hint.effect {
                 HintEffect::Move => &texts::HINT_MOVE,
@@ -796,7 +857,7 @@ pub fn hint_line(bindings: &Bindings) -> String {
                 HintEffect::Undo => &texts::HINT_UNDO,
                 HintEffect::Zoom => &texts::HINT_ZOOM,
             });
-            Some(fill(&texts::HINT, &[("KEY", &key), ("EFFECT", effect)]))
+            fill(&texts::HINT, &[("KEY", &key), ("EFFECT", effect)])
         })
         .collect::<Vec<_>>()
         .join(&separator)
