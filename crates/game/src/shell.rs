@@ -337,6 +337,19 @@ impl Shell {
             Effect::Quit => event_loop.exit(),
             Effect::BenchFinished { report, status } => {
                 print!("{report}");
+                // Section 13.1: standard output does not show on Windows
+                // unless it was sent to a file or a pipe, so the result is
+                // also one line of the diagnostics file. It is written at
+                // warn, so the default diagnostics level (warn) keeps it.
+                let adapter = self
+                    .view
+                    .as_ref()
+                    .map(|view| view.renderer.adapter_summary())
+                    .unwrap_or_default();
+                tracing::warn!(
+                    "{}",
+                    crate::tools::Bench::diagnostics_line(&report, &adapter)
+                );
                 self.exit_status = Some(status);
                 event_loop.exit();
             }

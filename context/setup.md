@@ -30,6 +30,7 @@ How to work in this repository. One set of rules is in force: this folder. The o
 - Check the rule book: `python3 context/check.py` (start of session and before every push). Its own test: `python3 context/test_check.py`.
 - Test command (the gate for every new or rewritten file): `cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test`
 - Fast type-check while working: `cargo check`
+- On Windows, `cargo test` at full parallelism can run the linker out of memory (LNK1102, seen on a 23 GB machine on 2026-12-11); add `-j 2`.
 
 ## Rules that are easy to break
 

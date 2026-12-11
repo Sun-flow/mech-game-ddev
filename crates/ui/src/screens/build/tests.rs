@@ -108,14 +108,15 @@ fn match_state() -> MatchState {
         players: vec![kestrel, halcyon],
         pack_totals: vec![PackTotals {
             pack: STRIKERS,
+            // Damage is a raw `Fx` sum (R6.16): 1,980 points and a half.
             last_round: StatTotals {
-                damage_dealt: 1980,
-                damage_soaked: 1210,
+                damage_dealt: (1980 << Fx::FRACTION_BITS) + (1 << (Fx::FRACTION_BITS - 1)),
+                damage_soaked: 1210 << Fx::FRACTION_BITS,
                 kills: 7,
             },
             whole_match: StatTotals {
-                damage_dealt: 3740,
-                damage_soaked: 1800,
+                damage_dealt: 3740 << Fx::FRACTION_BITS,
+                damage_soaked: 1800 << Fx::FRACTION_BITS,
                 kills: 12,
             },
         }],
@@ -1705,6 +1706,10 @@ fn un15_the_panel_of_an_own_pack() {
     ] {
         assert!(harness.query_by_label(words).is_some(), "{words}");
     }
+    // Damage shows in whole points, rounded down, as on the Result and
+    // Game over screens: never the raw sum.
+    assert!(harness.query_by_label_contains("129,761").is_none());
+    assert!(harness.query_by_label_contains("245,104").is_none());
     // Striker's six techs; Range is owned, five can be bought.
     assert_eq!(harness.query_all_by_label("Buy").count(), 5);
     assert_eq!(harness.query_all_by_label("400 gold").count(), 5);

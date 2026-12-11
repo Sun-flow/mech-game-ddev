@@ -22,6 +22,8 @@ cargo run --release -p game
 
 The program is `mech-game`. Command-line options go after `--`, for example `cargo run --release -p game -- --instance second` for a second copy on the same machine. An option it does not understand prints the list of options and exits with status 2. The options are in `SPECS.md` section 13.1.
 
+Two environment variables of the graphics library choose what the game draws with: `WGPU_POWER_PREF=low` asks for the low-power adapter (on a laptop, the integrated graphics; without it the game asks for the high-performance one), and `WGPU_BACKEND=gl` tries the OpenGL fallback. The bench scene (`--bench-scene duel-2000`, `SPECS.md` 9.3) writes its result, with the adapter's name, type and backend, as one line of the diagnostics file, since on Windows standard output shows only when sent to a file or a pipe. The performance budgets are judged on integrated graphics (`SPECS.md` 9.1), so measure them with `WGPU_POWER_PREF=low` on a machine that has both.
+
 The game keeps its settings in `settings.toml` in the per-user configuration folder, and its logs, match files and mismatch reports in `logs/`, `matches/` and `reports/` of the per-user data folder, both in a folder named `mech-game` (on Linux `~/.config/mech-game/` and `~/.local/share/mech-game/`; on Windows `%APPDATA%\mech-game\config\` and `%APPDATA%\mech-game\data\`). Settings > Logging > Open data folder opens the data folder.
 
 ## Tests
@@ -31,6 +33,8 @@ The gate for every change (`SPECS.md` 13.8):
 ```bash
 cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test --workspace
 ```
+
+On Windows, linking every test program at once can run the linker out of memory (error LNK1102, seen with 23 GB); there, cap the parallel jobs with `cargo test --workspace --locked -j 2`.
 
 CI adds `--locked` to the clippy and test parts, runs `python3 context/check.py`, and compares every golden scenario with the digests committed in `crates/sim/golden-digests.txt`, on Windows and on Ubuntu (`.github/workflows/ci.yml`). Two tests need the internet and are ignored by default; run them with `cargo test --workspace --locked -- --ignored`.
 

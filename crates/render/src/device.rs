@@ -16,12 +16,24 @@
 //! environment variable `WGPU_BACKEND` (for example `gl`) replaces that
 //! order with the backends it names, so the fallback can be tried on a
 //! machine that has the primary ones.
+//!
+//! Among a backend's adapters the renderer asks for the high-performance one
+//! (a discrete graphics card over an integrated one). The library's
+//! environment variable `WGPU_POWER_PREF` (`low`, `high` or `none`) replaces
+//! that preference, so the frame budgets of section 9.1 can be measured on
+//! the integrated graphics of a machine that has both.
+//!
+//! The renderer never has more than two frames submitted that the device has
+//! not finished ([`FRAMES_IN_FLIGHT`]): before it submits a frame it waits
+//! for the one from two frames earlier.
 
 mod window;
 
+use std::collections::VecDeque;
 use std::fmt;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 
 use self::window::SharedWindow;
 use crate::look::{Rgb, world_colours};
@@ -82,6 +94,70 @@ pub struct Renderer {
     /// size or vertical sync changed, or the last texture was suboptimal.
     stale: bool,
     faults: Arc<Faults>,
+    /// The adapter the device is on, as [`Renderer::adapter_summary`] gives
+    /// it.
+    adapter: String,
+    /// The frames submitted that the device may not have finished.
+    in_flight: InFlight<wgpu::SubmissionIndex>,
+}
+
+/// How many submitted frames the device may still be working on when
+/// another is submitted.
+const FRAMES_IN_FLIGHT: usize = 2;
+
+/// The longest [`Renderer::present`] waits for the device to finish an
+/// earlier frame; after it the frame is submitted all the same.
+const FRAME_WAIT: Duration = Duration::from_secs(1);
+
+/// The frames that were submitted and that the device may not have finished,
+/// oldest first, never more than a limit.
+///
+/// Nothing else bounds how far the program runs ahead of the device: with
+/// vertical sync off it can submit frames faster than they are drawn. On
+/// some OpenGL drivers the memory of each frame's uploads is freed only when
+/// the device has finished the frame, so the memory in use grows with the
+/// number of frames waiting. The renderer therefore waits for the oldest
+/// frame before it submits one more than the limit.
+#[derive(Debug)]
+struct InFlight<T> {
+    limit: usize,
+    submitted: VecDeque<T>,
+}
+
+impl<T> InFlight<T> {
+    /// No frame submitted yet; at most `limit` in flight, and at least one.
+    fn new(limit: usize) -> InFlight<T> {
+        let limit = limit.max(1);
+        InFlight {
+            limit,
+            submitted: VecDeque::with_capacity(limit),
+        }
+    }
+
+    /// Called before a frame is submitted: the frame that must be finished
+    /// first, so that the new one is not one more than the limit, or `None`
+    /// when there is room. The frame returned is no longer counted.
+    fn make_room(&mut self) -> Option<T> {
+        if self.submitted.len() < self.limit {
+            return None;
+        }
+        self.submitted.pop_front()
+    }
+
+    /// A frame was submitted. Returns the frame to wait for when this one is
+    /// one more than the limit, which does not happen after
+    /// [`InFlight::make_room`].
+    fn push(&mut self, frame: T) -> Option<T> {
+        let oldest = self.make_room();
+        self.submitted.push_back(frame);
+        oldest
+    }
+
+    /// How many frames are counted as in flight.
+    #[cfg(test)]
+    fn len(&self) -> usize {
+        self.submitted.len()
+    }
 }
 
 /// What the graphics library reports from its own threads.
@@ -139,6 +215,7 @@ impl Renderer {
         let info = adapter.get_info();
         tracing::info!(
             adapter = %info.name,
+            device_type = ?info.device_type,
             backend = %info.backend,
             driver = %info.driver,
             "graphics adapter chosen"
@@ -174,6 +251,8 @@ impl Renderer {
             vsync,
             stale: true,
             faults,
+            adapter: adapter_summary(&info.name, info.device_type, info.backend),
+            in_flight: InFlight::new(FRAMES_IN_FLIGHT),
         })
     }
 
@@ -210,6 +289,11 @@ impl Renderer {
         }
         if self.faults.out_of_memory.load(Ordering::Relaxed) {
             return Err(RendererError::OutOfMemory);
+        }
+        // Before this frame uploads anything: so the uploads of at most
+        // two frames, this one included, are alive at once.
+        if let Some(earlier) = self.in_flight.make_room() {
+            self.wait_for(earlier);
         }
         let Some(config) = configuration(self.size, self.format, self.vsync, self.max_side) else {
             return Ok(None);
@@ -272,12 +356,37 @@ impl Renderer {
     }
 
     /// Ends a frame: submits what was recorded and presents the texture.
+    /// [`Renderer::begin_frame`] waited first until the device had finished
+    /// the frame from two frames earlier ([`FRAMES_IN_FLIGHT`]), before this
+    /// frame uploaded anything, so the program does not run further ahead
+    /// of the device than that. A wait that fails or takes longer than a
+    /// second is logged, and the frame goes on anyway.
     pub fn present(&mut self, frame: Frame) {
         let Frame {
             encoder, surface, ..
         } = frame;
-        self.queue.submit([encoder.finish()]);
+        let submitted = self.queue.submit([encoder.finish()]);
+        if let Some(earlier) = self.in_flight.push(submitted) {
+            self.wait_for(earlier);
+        }
         self.queue.present(surface);
+    }
+
+    /// Waits until the device has finished the submission `earlier`, for
+    /// [`FRAME_WAIT`] at most.
+    fn wait_for(&self, earlier: wgpu::SubmissionIndex) {
+        let wait = wgpu::PollType::Wait {
+            submission_index: Some(earlier),
+            timeout: Some(FRAME_WAIT),
+        };
+        match self.device.poll(wait) {
+            // A submission that failed has no index to wait for; the
+            // library's own error for it is logged already.
+            Ok(_) | Err(wgpu::PollError::WrongSubmissionIndex(..)) => {}
+            Err(error) => {
+                tracing::warn!(%error, "the graphics device did not finish an earlier frame");
+            }
+        }
     }
 
     /// The graphics device, for the interface's painter.
@@ -293,6 +402,13 @@ impl Renderer {
     /// The format of the surface's texture, for the interface's painter.
     pub fn surface_format(&self) -> wgpu::TextureFormat {
         self.format
+    }
+
+    /// The adapter the device is on, as `name (device type, backend)`: for
+    /// example `Intel(R) UHD Graphics (IntegratedGpu, Vulkan)`. It says
+    /// which graphics hardware a measurement was taken on.
+    pub fn adapter_summary(&self) -> String {
+        self.adapter.clone()
     }
 
     /// The surface was lost: it is made again for the same window, on the
@@ -359,14 +475,26 @@ async fn open_shared(
     Err(failure)
 }
 
-/// The adapter the library prefers for a game (a discrete graphics card over
-/// an integrated one) that can present to `surface`.
+/// The adapter that is asked for among a backend's: the high-performance
+/// one, as suits a game (a discrete graphics card over an integrated one);
+/// or what `WGPU_POWER_PREF` names.
+fn power_preference(from_env: Option<wgpu::PowerPreference>) -> wgpu::PowerPreference {
+    from_env.unwrap_or(wgpu::PowerPreference::HighPerformance)
+}
+
+/// An adapter as `name (device type, backend)`.
+fn adapter_summary(name: &str, device_type: wgpu::DeviceType, backend: wgpu::Backend) -> String {
+    format!("{name} ({device_type:?}, {backend:?})")
+}
+
+/// The adapter of the preferred kind ([`power_preference`]) that can present
+/// to `surface`.
 async fn find_adapter(
     instance: &wgpu::Instance,
     surface: &wgpu::Surface<'_>,
 ) -> Result<wgpu::Adapter, RendererError> {
     let options = wgpu::RequestAdapterOptions {
-        power_preference: wgpu::PowerPreference::HighPerformance,
+        power_preference: power_preference(wgpu::PowerPreference::from_env()),
         compatible_surface: Some(surface),
         ..Default::default()
     };
@@ -503,6 +631,95 @@ mod tests {
             backend_attempts(Some(wgpu::Backends::GL)),
             [wgpu::Backends::GL]
         );
+    }
+
+    /// The high-performance adapter unless `WGPU_POWER_PREF` names another
+    /// preference, so a budget can be measured on integrated graphics
+    /// (section 9.1).
+    #[test]
+    fn the_high_performance_adapter_is_asked_for_unless_the_environment_names_another() {
+        use wgpu::PowerPreference::{HighPerformance, LowPower, None as NoPreference};
+        assert_eq!(power_preference(None), HighPerformance);
+        assert_eq!(power_preference(Some(LowPower)), LowPower);
+        assert_eq!(power_preference(Some(NoPreference)), NoPreference);
+        assert_eq!(power_preference(Some(HighPerformance)), HighPerformance);
+    }
+
+    #[test]
+    fn the_adapter_summary_names_the_adapter_its_type_and_its_backend() {
+        assert_eq!(
+            adapter_summary(
+                "Intel(R) UHD Graphics",
+                wgpu::DeviceType::IntegratedGpu,
+                wgpu::Backend::Vulkan
+            ),
+            "Intel(R) UHD Graphics (IntegratedGpu, Vulkan)"
+        );
+        assert_eq!(
+            adapter_summary(
+                "Some Card",
+                wgpu::DeviceType::DiscreteGpu,
+                wgpu::Backend::Gl
+            ),
+            "Some Card (DiscreteGpu, Gl)"
+        );
+    }
+
+    /// With a limit of 2, the first two frames wait for nothing; before the
+    /// third is submitted the first must be finished, before the fourth the
+    /// second, and so on: always the frame from two frames earlier.
+    #[test]
+    fn a_frame_waits_for_the_one_from_two_frames_earlier() {
+        assert_eq!(FRAMES_IN_FLIGHT, 2);
+        let mut in_flight = InFlight::new(FRAMES_IN_FLIGHT);
+        let mut waited = Vec::new();
+        for frame in 1..=6_u32 {
+            waited.push(in_flight.make_room());
+            assert_eq!(in_flight.push(frame), None, "room was made for {frame}");
+        }
+        assert_eq!(waited, [None, None, Some(1), Some(2), Some(3), Some(4)]);
+    }
+
+    /// Whatever the limit, no more frames than it are ever counted in
+    /// flight, before or after a frame is submitted.
+    #[test]
+    fn no_more_frames_are_in_flight_than_the_limit() {
+        for limit in 1..=4_usize {
+            let mut in_flight = InFlight::new(limit);
+            for frame in 0..20_usize {
+                let earlier = in_flight.make_room();
+                assert!(in_flight.len() < limit, "room for frame {frame}");
+                assert_eq!(earlier, frame.checked_sub(limit), "limit {limit}");
+                assert_eq!(in_flight.push(frame), None);
+                assert!(in_flight.len() <= limit);
+                assert_eq!(in_flight.len(), (frame + 1).min(limit));
+            }
+        }
+    }
+
+    /// A frame submitted without room made for it still leaves no more than
+    /// the limit: the oldest comes back to be waited for.
+    #[test]
+    fn a_frame_pushed_without_room_gives_the_oldest_to_wait_for() {
+        let mut in_flight = InFlight::new(2);
+        assert_eq!(in_flight.push('a'), None);
+        assert_eq!(in_flight.push('b'), None);
+        assert_eq!(in_flight.push('c'), Some('a'));
+        assert_eq!(in_flight.push('d'), Some('b'));
+        assert_eq!(in_flight.len(), 2);
+        assert_eq!(in_flight.make_room(), Some('c'));
+        assert_eq!(in_flight.len(), 1);
+        assert_eq!(in_flight.make_room(), None);
+    }
+
+    /// A limit of nothing would wait for a frame that was never submitted:
+    /// it counts as 1.
+    #[test]
+    fn the_limit_is_at_least_one_frame() {
+        let mut in_flight = InFlight::new(0);
+        assert_eq!(in_flight.make_room(), None);
+        assert_eq!(in_flight.push(1), None);
+        assert_eq!(in_flight.make_room(), Some(1));
     }
 
     #[test]

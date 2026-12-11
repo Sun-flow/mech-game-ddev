@@ -11,6 +11,8 @@
 //! At the end it prints the window's size in pixels, the number of frames,
 //! the median and the 95th percentile of the frame time and the limit, and
 //! exits with status 0 if the 95th percentile is within the limit, 1 if not.
+//! The same result goes to the diagnostics file as one line (section 13.1),
+//! with the graphics adapter it was measured on.
 //!
 //! What can be measured without a window is here, as pure functions: the
 //! camera as a function of time, the statistics, the printed report and the
@@ -251,6 +253,34 @@ impl Bench {
     pub fn finish(&mut self) -> (String, u8) {
         self.finished = true;
         report(self.window.0, self.window.1, &self.samples)
+    }
+
+    /// The bench scene's result as one line for the diagnostics file (section
+    /// 13.1): every line of the printed `report`, in order, joined by "; ", then
+    /// the graphics adapter the frames were drawn on, so a result names the
+    /// hardware it was measured on. `adapter` comes from the graphics driver:
+    /// line breaks and control characters in it become spaces, runs of spaces
+    /// become one, and an empty one is written as a dash.
+    pub fn diagnostics_line(report: &str, adapter: &str) -> String {
+        let mut line = String::new();
+        for printed in report.lines().map(str::trim).filter(|l| !l.is_empty()) {
+            line.push_str(printed);
+            line.push_str("; ");
+        }
+        line.push_str("adapter ");
+        let before = line.len();
+        // White space includes the line and paragraph separators.
+        let breaks = |c: char| c.is_control() || c.is_whitespace();
+        for word in adapter.split(breaks).filter(|word| !word.is_empty()) {
+            if line.len() > before {
+                line.push(' ');
+            }
+            line.push_str(word);
+        }
+        if line.len() == before {
+            line.push('-');
+        }
+        line
     }
 
     /// The view: the Battle screen, as in the sandbox.
