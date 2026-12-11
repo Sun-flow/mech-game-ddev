@@ -1,0 +1,1482 @@
+//! Tests of the Build screen against SPECS.md sections 8.9, 10.5, 12.2 and
+//! 12.3. The screen runs the draft plan's edits (section 15.6, "Tests
+//! first"): the driver below applies every edit the screen sends to a real
+//! `session::DraftPlan`, so the next frame's view shows its result, as the
+//! session does (section 5.4, "Commands").
+
+use camera::{Camera, Scene, ViewRect, WorldPoint, WorldRect};
+use egui::{Event, Key, Modifiers, PointerButton, Pos2};
+use egui_kittest::Harness;
+use egui_kittest::kittest::{NodeT, Queryable};
+use protocol::message::{BattleSpeed, SeatKind};
+use session::view::{
+    BuildStage, BuildView, EscapeOptions, MatchView, OnlineView, PhaseView, Place, PlayMode,
+    PlayerView, View,
+};
+use session::{Command, DraftEdit, DraftPlan};
+use settings::{Action, Bindings, KeyChord};
+use sim::data::{LayoutId, layout};
+use sim::{
+    Direction, Fx, MatchState, OwnedTech, PackId, PackTotals, PlacedPack, PlayerState, Slot,
+    StatTotals, TeamId, Tech, UnitId, UnitKind, Vec2, WallLayoutId,
+};
+
+use super::*;
+use crate::Screen;
+use crate::base::access::harness::{Fixture, check_screen, focused_stop, press, tab_cycle};
+use crate::base::access::text_table_problems;
+use crate::base::text::{TextOwner, parts};
+use crate::base::{focus, scale};
+use crate::frame::{GhostPack, UiInput, UiOutput};
+
+// ---------------------------------------------------------------------------
+// The match the tests play: the mockups' match at round 3 (section 15.4,
+// "Mockups"), with packs from earlier rounds on both sides.
+// ---------------------------------------------------------------------------
+
+fn point(x: i32, y: i32) -> Vec2 {
+    Vec2 {
+        x: Fx::from_int(x),
+        y: Fx::from_int(y),
+    }
+}
+
+fn id(slot: u8, counter: u32) -> PackId {
+    PackId(UnitId::from_parts(Slot(slot), counter).0)
+}
+
+fn placed(kind: UnitKind, slot: u8, counter: u32, centre: Vec2, round: u32) -> PlacedPack {
+    PlacedPack {
+        kind,
+        centre,
+        rotated: false,
+        first_unit_id: UnitId::from_parts(Slot(slot), counter),
+        round,
+    }
+}
+
+/// Kestrel's Strikers, bought in round 1.
+const STRIKERS: PackId = PackId(1);
+/// Kestrel's Rangers, bought in round 2.
+const RANGERS: PackId = PackId(4);
+
+/// Round 3 of a duel without walls. Kestrel (slot 0, the local player) has
+/// 600 gold, Strikers from round 1 at (300, 600) and Rangers from round 2
+/// at (300, 1,000), and owns Range for the Striker. Halcyon (slot 1) has
+/// Artillery from round 2 at (700, 500) and Scouts from round 1 at
+/// (700, 900), and owns Armour for the Artillery.
+fn match_state() -> MatchState {
+    let kestrel = PlayerState {
+        slot: Slot(0),
+        team: TeamId(0),
+        lp: 2602,
+        gold: 600,
+        out: false,
+        packs: vec![
+            placed(UnitKind::Striker, 0, 1, point(300, 600), 1),
+            placed(UnitKind::Ranger, 0, 4, point(300, 1000), 2),
+        ],
+        techs: vec![OwnedTech {
+            kind: UnitKind::Striker,
+            tech: Tech::RangeBoost,
+        }],
+        next_unit_counter: 7,
+    };
+    let halcyon = PlayerState {
+        slot: Slot(1),
+        team: TeamId(1),
+        lp: 2868,
+        gold: 600,
+        out: false,
+        packs: vec![
+            placed(UnitKind::Artillery, 1, 1, point(700, 500), 2),
+            placed(UnitKind::Scout, 1, 3, point(700, 900), 1),
+        ],
+        techs: vec![OwnedTech {
+            kind: UnitKind::Artillery,
+            tech: Tech::ArmourBoost,
+        }],
+        next_unit_counter: 9,
+    };
+    MatchState {
+        layout: LayoutId::Duel,
+        wall_layout: WallLayoutId::NONE,
+        banned: Vec::new(),
+        round: 3,
+        players: vec![kestrel, halcyon],
+        pack_totals: vec![PackTotals {
+            pack: STRIKERS,
+            last_round: StatTotals {
+                damage_dealt: 1980,
+                damage_soaked: 1210,
+                kills: 7,
+            },
+            whole_match: StatTotals {
+                damage_dealt: 3740,
+                damage_soaked: 1800,
+                kills: 12,
+            },
+        }],
+    }
+}
+
+/// The view of the match in the build phase, with `plan` as the draft.
+fn match_view<'a>(
+    state: &'a MatchState,
+    plan: &'a sim::RoundPlan,
+    stage: BuildStage,
+    can_undo: bool,
+) -> View<'a> {
+    let player = |slot: u8, name, colour| PlayerView {
+        slot: Slot(slot),
+        team: TeamId(slot),
+        kind: SeatKind::Person,
+        name,
+        colour,
+        speed: BattleSpeed::X1,
+        wants_rematch: false,
+        gone: false,
+    };
+    View {
+        place: Place::Match(MatchView {
+            mode: PlayMode::Online,
+            match_id: protocol::MatchId([7; 16]),
+            local_slot: Slot(0),
+            players: vec![player(0, "Kestrel", 1), player(1, "Halcyon", 2)],
+            state,
+            phase: PhaseView::Build(BuildView {
+                round: 3,
+                timer_left_ms: Some(41_000),
+                stage,
+                plan,
+                can_undo,
+            }),
+            escape: EscapeOptions {
+                surrender: Ok(()),
+                leaving_forfeits: true,
+            },
+            paused: false,
+            last_digest: None,
+            last_round: None,
+            match_check: None,
+        }),
+        online: OnlineView::default(),
+    }
+}
+
+/// The camera's scene for Kestrel's seat of `duel` (section 12.5).
+fn scene() -> Scene {
+    let world = |value: Fx| (f64::from(value.raw()) / 65_536.0) as f32;
+    let row = layout(LayoutId::Duel);
+    let seat = row.seats[0];
+    let rect = |r: sim::Rect| WorldRect {
+        min: WorldPoint {
+            x: world(r.min.x),
+            y: world(r.min.y),
+        },
+        max: WorldPoint {
+            x: world(r.max.x),
+            y: world(r.max.y),
+        },
+    };
+    Scene {
+        arena: WorldRect {
+            min: WorldPoint { x: 0.0, y: 0.0 },
+            max: WorldPoint {
+                x: world(row.arena_width),
+                y: world(row.arena_height),
+            },
+        },
+        zone: rect(seat.deploy_zone),
+        up: WorldPoint {
+            x: f32::from(seat.camera_up.x),
+            y: f32::from(seat.camera_up.y),
+        },
+    }
+}
+
+// ---------------------------------------------------------------------------
+// The driver: the screen with a live draft plan.
+// ---------------------------------------------------------------------------
+
+/// The window the driver shows the screen in: 1,920 x 1,080 at 100%.
+const WINDOW: egui::Vec2 = egui::vec2(1920.0, 1080.0);
+
+struct Driver {
+    match_state: MatchState,
+    draft: DraftPlan,
+    stage: BuildStage,
+    fixture: Fixture,
+    camera: Camera,
+    /// The actions of the next frame only.
+    actions: Vec<Action>,
+    screen: State,
+    /// What the last frame returned.
+    out: UiOutput,
+    /// Every command so far.
+    commands: Vec<Command>,
+    /// Whether the last frame left a press of Escape for the escape menu.
+    escape_left: bool,
+    /// The region the screen was given: the window, inside the test
+    /// harness's margin.
+    full: egui::Rect,
+    frames: u64,
+}
+
+impl Driver {
+    fn new() -> Driver {
+        Driver {
+            match_state: match_state(),
+            draft: DraftPlan::new(Slot(0)),
+            stage: BuildStage::Planning,
+            fixture: Fixture::default(),
+            camera: Camera::default(),
+            actions: Vec::new(),
+            screen: State::default(),
+            out: UiOutput::default(),
+            commands: Vec::new(),
+            escape_left: false,
+            full: egui::Rect::NOTHING,
+            frames: 0,
+        }
+    }
+
+    /// Applies an edit to the draft, as a test's setup.
+    fn edit(&mut self, edit: DraftEdit) {
+        self.draft
+            .apply(&self.match_state, &edit)
+            .expect("the setup's edit is valid");
+    }
+
+    fn frame(&mut self, ui: &mut egui::Ui) {
+        let plan = self.draft.plan().clone();
+        let view = match_view(&self.match_state, &plan, self.stage, self.draft.can_undo());
+        let actions = std::mem::take(&mut self.actions);
+        let input = UiInput {
+            view: &view,
+            settings: &self.fixture.settings,
+            camera: &self.camera,
+            actions: &actions,
+            events: &[],
+            now_ms: self.fixture.now_ms,
+            app: &self.fixture.app,
+        };
+        let ctx = ui.ctx().clone();
+        self.full = ui.max_rect();
+        let opened = self.frames == 0;
+        if opened {
+            focus::start_on_first_control(&ctx);
+        }
+        let mut out = UiOutput::default();
+        let mut requests = Vec::new();
+        let mut context = ScreenContext {
+            egui: &ctx,
+            input: &input,
+            out: &mut out,
+            ui,
+            opened,
+            screen_requests: &mut requests,
+            looks: self.fixture.looks,
+        };
+        show(&mut context, &mut self.screen);
+        self.escape_left = focus::escape_pressed(&ctx);
+        focus::end_frame(&ctx);
+        drop(view);
+        for command in &out.commands {
+            match command {
+                // A refused edit changes nothing, as in the session.
+                Command::Draft(edit) => {
+                    self.draft.apply(&self.match_state, edit).ok();
+                }
+                Command::LockIn => self.stage = BuildStage::LockedIn,
+                _ => {}
+            }
+        }
+        if self.camera.view_height.current <= 0.0 && out.arena_view.width > 0.0 {
+            // The whole field in view (`camera.recentre`), so every pack
+            // can be clicked.
+            let mut camera = Camera::start(&scene(), out.arena_view);
+            camera.recentre(&scene(), out.arena_view);
+            camera.focus.current = camera.focus.target;
+            camera.view_height.current = camera.view_height.target;
+            self.camera = camera;
+        }
+        self.commands.extend(out.commands.iter().cloned());
+        self.out = out;
+        self.frames += 1;
+    }
+}
+
+fn harness(driver: Driver) -> Harness<'static, Driver> {
+    let mut harness = Harness::builder()
+        .with_size(WINDOW)
+        .with_pixels_per_point(1.0)
+        .with_accessibility_check(false)
+        .with_context_setup(crate::base::theme::apply)
+        .build_ui_state(|ui, driver: &mut Driver| driver.frame(ui), driver);
+    harness.run_ok();
+    harness
+}
+
+/// A harness on a fresh driver, after `setup`.
+fn started(setup: impl FnOnce(&mut Driver)) -> Harness<'static, Driver> {
+    let mut driver = Driver::new();
+    setup(&mut driver);
+    harness(driver)
+}
+
+/// Runs one frame with these actions, then lets the screen settle.
+fn act(harness: &mut Harness<'_, Driver>, actions: &[Action]) {
+    harness.state_mut().actions = actions.to_vec();
+    harness.step();
+    harness.run_ok();
+}
+
+fn key(harness: &mut Harness<'_, Driver>, modifiers: Modifiers, key: Key) {
+    harness.key_press_modifiers(modifiers, key);
+    harness.run_ok();
+}
+
+/// The draft edits sent so far.
+fn edits(harness: &Harness<'_, Driver>) -> Vec<DraftEdit> {
+    harness
+        .state()
+        .commands
+        .iter()
+        .filter_map(|command| match command {
+            Command::Draft(edit) => Some(edit.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+fn ghost(harness: &Harness<'_, Driver>) -> Option<GhostPack> {
+    harness.state().out.world.ghost
+}
+
+fn selection(harness: &Harness<'_, Driver>) -> Vec<PackId> {
+    harness.state().out.world.selection.clone()
+}
+
+/// Where a ground point is on the screen, in points (100%: one point is
+/// one logical pixel).
+fn on_screen(harness: &Harness<'_, Driver>, x: f32, y: f32) -> Pos2 {
+    let driver = harness.state();
+    let at = camera::world_to_screen(&driver.camera, driver.out.arena_view, WorldPoint { x, y });
+    egui::pos2(at.x, at.y)
+}
+
+fn click_at(harness: &mut Harness<'_, Driver>, at: Pos2, button: PointerButton, shift: bool) {
+    let modifiers = if shift {
+        Modifiers::SHIFT
+    } else {
+        Modifiers::NONE
+    };
+    harness.event(Event::PointerMoved(at));
+    if shift {
+        harness.event(Event::ModifiersChanged(modifiers));
+    }
+    for pressed in [true, false] {
+        harness.event(Event::PointerButton {
+            pos: at,
+            button,
+            pressed,
+            modifiers,
+        });
+    }
+    if shift {
+        harness.event(Event::ModifiersChanged(Modifiers::NONE));
+    }
+    harness.run_ok();
+}
+
+fn drag(harness: &mut Harness<'_, Driver>, from: Pos2, to: Pos2, modifiers: Modifiers) {
+    harness.event(Event::PointerMoved(from));
+    harness.event(Event::ModifiersChanged(modifiers));
+    harness.event(Event::PointerButton {
+        pos: from,
+        button: PointerButton::Primary,
+        pressed: true,
+        modifiers,
+    });
+    for step in 1..=4 {
+        let t = step as f32 / 4.0;
+        harness.event(Event::PointerMoved(from + (to - from) * t));
+    }
+}
+
+fn drop_at(harness: &mut Harness<'_, Driver>, at: Pos2, modifiers: Modifiers) {
+    harness.event(Event::PointerButton {
+        pos: at,
+        button: PointerButton::Primary,
+        pressed: false,
+        modifiers,
+    });
+    harness.event(Event::ModifiersChanged(Modifiers::NONE));
+    harness.run_ok();
+}
+
+fn focused_label(harness: &Harness<'_, Driver>) -> Option<String> {
+    focused_stop(harness).map(|stop| stop.label)
+}
+
+fn chord(text: &str) -> KeyChord {
+    KeyChord::parse(text).expect("a binding")
+}
+
+/// Chooses the shop item of `kind` with the keyboard, from a shop item
+/// with focus and no kind banned: up to the first item with the arrow keys,
+/// down to the kind's, then Enter.
+fn choose(harness: &mut Harness<'_, Driver>, kind: UnitKind) {
+    let names: Vec<&str> = shop::SHOP_ORDER
+        .iter()
+        .map(|&kind| texts::pack_name(kind))
+        .collect();
+    let focused = focused_label(harness).unwrap_or_default();
+    assert!(
+        names.contains(&focused.as_str()),
+        "a shop item has focus, not {focused}"
+    );
+    for _ in 0..names.len() {
+        press(harness, Modifiers::NONE, Key::ArrowUp);
+    }
+    let index = shop::SHOP_ORDER
+        .iter()
+        .position(|&offered| offered == kind)
+        .expect("offered");
+    for _ in 0..index {
+        press(harness, Modifiers::NONE, Key::ArrowDown);
+    }
+    assert_eq!(
+        focused_label(harness).as_deref(),
+        Some(texts::pack_name(kind))
+    );
+    key(harness, Modifiers::NONE, Key::Enter);
+}
+
+fn buy(kind: UnitKind, x: i32, y: i32, rotated: bool) -> DraftEdit {
+    DraftEdit::Buy {
+        kind,
+        centre: point(x, y),
+        rotated,
+    }
+}
+
+/// The ID the draft gives the next pack bought: Kestrel's next counter is 7.
+const FIRST_NEW: PackId = PackId(7);
+
+// ---------------------------------------------------------------------------
+// The interface's functions.
+// ---------------------------------------------------------------------------
+
+/// A90, section 10.5 "Placing": a fresh ghost starts rotated for a seat
+/// whose camera direction is along x (both seats of `duel`), and not for
+/// one along y (the seats of `test-8`).
+#[test]
+fn a90_a_fresh_ghost_lies_across_the_owners_screen() {
+    for seat in layout(LayoutId::Duel).seats {
+        assert!(ghost_starts_rotated(seat.camera_up), "{seat:?}");
+    }
+    for seat in layout(LayoutId::Test8).seats {
+        assert!(!ghost_starts_rotated(seat.camera_up), "{seat:?}");
+    }
+    assert!(ghost_starts_rotated(Direction { x: -1, y: 0 }));
+    assert!(!ghost_starts_rotated(Direction { x: 0, y: 1 }));
+}
+
+/// Section 10.5, the toolbar: with the default keys the hint line reads as
+/// the spec quotes it.
+#[test]
+fn section_10_5_the_hint_line_with_the_default_keys() {
+    assert_eq!(
+        hint_line(&Bindings::defaults()),
+        "Drag: move · R: rotate · Delete: sell · G: grid · Ctrl+Z: undo · Wheel: zoom"
+    );
+}
+
+/// Section 10.5: the hint line names "the keys bound at that moment": a
+/// rebound key, the second slot when the first is empty; an action with no
+/// key at all is left out.
+#[test]
+fn section_10_5_the_hint_line_follows_the_bindings() {
+    let mut bindings = Bindings::defaults();
+    bindings.slots[Action::BuildRotate as usize] = [Some(chord("KeyT")), None];
+    bindings.slots[Action::BuildSell as usize] = [None, Some(chord("Backspace"))];
+    bindings.slots[Action::BuildToggleGrid as usize] = [None, None];
+    assert_eq!(
+        hint_line(&bindings),
+        "Drag: move · T: rotate · Backspace: sell · Ctrl+Z: undo · Wheel: zoom"
+    );
+}
+
+/// Section 10: every word the screen shows is in its part of the text
+/// table, which is sound; the sentences of section 10.5 are there word for
+/// word, with every pack of 12.2 and every tech of 12.3.
+#[test]
+fn section_10_5_the_screens_texts() {
+    let part: Vec<_> = parts()
+        .into_iter()
+        .filter(|part| part.owner == TextOwner::Screen(Screen::Build))
+        .collect();
+    assert_eq!(text_table_problems(&part), Vec::<String>::new());
+    let english: Vec<&str> = TEXT.iter().map(|entry| entry.english).collect();
+    for sentence in [
+        "Not enough gold",
+        "You need a pack of this kind",
+        "A tech bought this round needs this pack",
+        "Owned",
+        "Buy",
+        "Undo",
+        "Grid",
+        "Rotate",
+        "Sell",
+        "Lock in",
+    ] {
+        assert!(english.contains(&sentence), "{sentence}");
+    }
+    assert_eq!(
+        refusal_words(EditRefusal::PackLimit).as_deref(),
+        Some("3 packs already bought this round")
+    );
+    // Section 12.2's pack names and 12.3's tech names.
+    let packs = [
+        "Chaff",
+        "Skirmishers",
+        "Scouts",
+        "Sniper",
+        "Strikers",
+        "Bruisers",
+        "Sentinels",
+        "Rangers",
+        "Dragoons",
+        "Berserkers",
+        "Interceptors",
+        "Artillery",
+        "Shields",
+    ];
+    for (kind, name) in shop::SHOP_ORDER.into_iter().zip(packs) {
+        assert_eq!(texts::pack_name(kind), name);
+    }
+    assert_eq!(texts::tech_name(Tech::RangeBoost), "Range");
+    assert_eq!(texts::tech_name(Tech::HighCaliber), "High-Caliber");
+    assert_eq!(texts::tech_name(Tech::FlakBurst), "Flak Burst");
+    assert_eq!(texts::tech_effect(Tech::HighCaliber), "Damage x 23/20.");
+    assert_eq!(TEXT.len(), 56 + 2 * 13 + 2 * 31);
+}
+
+/// A99: the label above a pack's box, "Strikers · R2"; the words of
+/// numbers in the panel.
+#[test]
+fn a99_the_label_of_a_pack_and_the_words_of_numbers() {
+    assert_eq!(pack_label(UnitKind::Striker, 2), "Strikers · R2");
+    assert_eq!(pack_label(UnitKind::Artillery, 12), "Artillery · R12");
+    assert_eq!(put("NAME · RN", &[("N", "NN"), ("NAME", "N")]), "N · RNN");
+    assert_eq!(unit_count(UnitKind::Sniper), "1 unit");
+    assert_eq!(unit_count(UnitKind::Chaff), "18 units");
+    assert_eq!(number(Fx::from_int(1500)), "1,500");
+    assert_eq!(number(Fx::from_decimal(3, 2)), "1.5");
+    assert_eq!(number(Fx::from_decimal(2, 5)), "0.4");
+    assert_eq!(number(Fx::from_decimal(11, 20)), "0.55");
+    assert_eq!(number(Fx::ZERO), "0");
+}
+
+/// Section 10.5: the arrow keys follow the screen. Without a camera they
+/// go by the seat's starting direction (section 12.5): for seat 0 of
+/// `duel` up the screen is +x and its right is +y.
+#[test]
+fn section_10_5_arrows_without_a_camera_follow_the_seat() {
+    let up = Direction { x: 1, y: 0 };
+    let axis = |dx, dy| field::seat_axis(up, egui::vec2(dx, dy));
+    assert_eq!(axis(0.0, -1.0), Direction { x: 1, y: 0 });
+    assert_eq!(axis(0.0, 1.0), Direction { x: -1, y: 0 });
+    assert_eq!(axis(1.0, 0.0), Direction { x: 0, y: 1 });
+    assert_eq!(axis(-1.0, 0.0), Direction { x: 0, y: -1 });
+    let down = Direction { x: -1, y: 0 };
+    assert_eq!(
+        field::seat_axis(down, egui::vec2(1.0, 0.0)),
+        Direction { x: 0, y: -1 }
+    );
+}
+
+// ---------------------------------------------------------------------------
+// The screen's contents.
+// ---------------------------------------------------------------------------
+
+/// Section 10.5, "Contents": the shop holds the packs that are not banned,
+/// grouped by tier with the tier named by the group's heading.
+#[test]
+fn section_10_5_the_shop_offers_the_packs_not_banned_by_tier() {
+    let harness = started(|driver| driver.match_state.banned = vec![UnitKind::Dragoon]);
+    for name in [
+        "Chaff",
+        "Skirmishers",
+        "Scouts",
+        "Sniper",
+        "Strikers",
+        "Bruisers",
+        "Sentinels",
+        "Rangers",
+        "Berserkers",
+        "Interceptors",
+        "Artillery",
+        "Shields",
+    ] {
+        assert!(harness.query_by_label(name).is_some(), "{name}");
+    }
+    assert!(harness.query_by_label("Dragoons").is_none());
+    for heading in [
+        "Shop",
+        "Tier 1",
+        "Tier 2",
+        "Tier 3",
+        "100 gold each",
+        "300 gold each",
+    ] {
+        assert!(harness.query_by_label(heading).is_some(), "{heading}");
+    }
+    let tiers: Vec<u32> = shop::SHOP_ORDER
+        .iter()
+        .map(|&kind| sim::data::pack(kind).tier)
+        .collect();
+    assert!(tiers.is_sorted(), "{tiers:?}");
+}
+
+/// Section 10.5, "Contents", and R8.22, R8.26: the top bar shows the
+/// round, the timer, the gold after the plan, "Packs k / 3" and the army
+/// value, which counts this round's packs.
+#[test]
+fn section_10_5_the_top_bar() {
+    let harness = started(|_| {});
+    for words in [
+        "Round 3",
+        "Build time",
+        "0:41",
+        "Gold",
+        "600",
+        "Packs",
+        "0 / 3",
+    ] {
+        assert!(harness.query_by_label(words).is_some(), "{words}");
+    }
+    assert!(harness.query_by_label("Army value").is_some());
+    assert!(harness.query_by_label("400").is_some(), "200 + 200");
+    let harness = started(|driver| driver.edit(buy(UnitKind::Artillery, 100, 300, false)));
+    assert!(harness.query_by_label("300").is_some(), "gold 600 - 300");
+    assert!(harness.query_by_label("1 / 3").is_some());
+    assert!(harness.query_by_label("700").is_some(), "army 400 + 300");
+}
+
+/// Section 10.1, "Bars", and 10.5: the arena view is everything between
+/// the top bar and the toolbar, each 40 points high, that the shop does not
+/// take while nothing is selected; the panel docks at the right while a
+/// pack is selected (A91).
+#[test]
+fn a91_the_panel_docks_only_while_a_pack_is_selected() {
+    let mut harness = started(|_| {});
+    let view = harness.state().out.arena_view;
+    let full = harness.state().full;
+    assert_eq!(view.y, full.top() + 40.0);
+    assert_eq!(view.height, full.height() - 80.0);
+    assert_eq!(view.x + view.width, full.right());
+    assert!(harness.query_by_label("Statistics").is_none());
+    act(&mut harness, &[Action::BuildNextPack]);
+    assert_eq!(selection(&harness), vec![STRIKERS]);
+    let narrower: ViewRect = harness.state().out.arena_view;
+    assert!(
+        narrower.x + narrower.width < full.right() - 100.0,
+        "{narrower:?}"
+    );
+    assert!(harness.query_by_label("Statistics").is_some());
+    key(&mut harness, Modifiers::NONE, Key::Escape);
+    assert!(selection(&harness).is_empty());
+    assert_eq!(harness.state().out.arena_view, view);
+}
+
+/// R11.1 and section 10.5, "Focus and the field": the field is one stop
+/// between the shop and the toolbar; disabled buttons are no stops.
+#[test]
+fn section_10_5_the_tab_order_is_shop_field_toolbar() {
+    let mut harness = started(|_| {});
+    assert_eq!(focused_label(&harness).as_deref(), Some("Chaff"));
+    let stops = tab_cycle(&mut harness).expect("a full cycle");
+    let labels: Vec<_> = stops.iter().map(|stop| stop.label.as_str()).collect();
+    assert_eq!(labels, ["Chaff", "Field", "Grid", "Lock in"]);
+}
+
+// ---------------------------------------------------------------------------
+// Placing.
+// ---------------------------------------------------------------------------
+
+/// Section 10.5, "Focus and the field": choosing a shop item moves focus
+/// to the field, with the ghost at the centre of the deploy zone, rotated
+/// for seat 0 of `duel` (A90).
+#[test]
+fn section_10_5_choosing_a_shop_item_starts_a_ghost_on_the_field() {
+    let mut harness = started(|_| {});
+    key(&mut harness, Modifiers::NONE, Key::Enter);
+    assert_eq!(focused_label(&harness).as_deref(), Some("Field"));
+    assert_eq!(
+        ghost(&harness),
+        Some(GhostPack {
+            kind: UnitKind::Chaff,
+            centre: point(240, 840),
+            rotated: true,
+            valid: true,
+        })
+    );
+    assert!(edits(&harness).is_empty());
+}
+
+/// Section 10.5, "Controls": a click on a shop item chooses it too, and
+/// focus goes to the field, not to the item.
+#[test]
+fn section_10_5_a_click_on_a_shop_item_starts_a_ghost() {
+    let mut harness = started(|_| {});
+    let item = harness.get_by_label("Bruisers").rect().center();
+    click_at(&mut harness, item, PointerButton::Primary, false);
+    assert_eq!(
+        ghost(&harness).map(|ghost| ghost.kind),
+        Some(UnitKind::Bruiser)
+    );
+    harness.run_ok();
+    assert_eq!(focused_label(&harness).as_deref(), Some("Field"));
+}
+
+/// Section 10.5, the toolbar: Undo, Grid, Rotate and Sell each carry their
+/// key in the tooltip, as bound at that moment.
+#[test]
+fn section_10_5_the_toolbar_tooltips_name_the_keys() {
+    let defaults = Bindings::defaults();
+    let tip = |name, action| toolbar::tooltip_text(name, &defaults, action);
+    assert_eq!(tip(&texts::UNDO, Action::BuildUndo), "Undo (Ctrl+Z)");
+    assert_eq!(tip(&texts::GRID, Action::BuildToggleGrid), "Grid (G)");
+    assert_eq!(tip(&texts::ROTATE, Action::BuildRotate), "Rotate (R)");
+    assert_eq!(tip(&texts::SELL, Action::BuildSell), "Sell (Delete)");
+    assert_eq!(
+        tip(&texts::LOCK_IN, Action::BuildLockIn),
+        "Lock in (Ctrl+Enter)"
+    );
+    let mut unbound = Bindings::defaults();
+    unbound.slots[Action::BuildRotate as usize] = [None, None];
+    assert_eq!(
+        toolbar::tooltip_text(&texts::ROTATE, &unbound, Action::BuildRotate),
+        "Rotate"
+    );
+}
+
+/// Section 10.5, "Controls", Place: the arrow keys move the ghost by 10, by
+/// 1 with Shift, along the screen's directions: for seat 0 up the screen is
+/// +x and its right is +y (section 12.5).
+#[test]
+fn section_10_5_the_arrow_keys_move_the_ghost() {
+    let mut harness = started(|_| {});
+    key(&mut harness, Modifiers::NONE, Key::Enter);
+    key(&mut harness, Modifiers::NONE, Key::ArrowUp);
+    assert_eq!(
+        ghost(&harness).map(|ghost| ghost.centre),
+        Some(point(250, 840))
+    );
+    key(&mut harness, Modifiers::SHIFT, Key::ArrowUp);
+    assert_eq!(
+        ghost(&harness).map(|ghost| ghost.centre),
+        Some(point(251, 840))
+    );
+    key(&mut harness, Modifiers::NONE, Key::ArrowRight);
+    assert_eq!(
+        ghost(&harness).map(|ghost| ghost.centre),
+        Some(point(251, 850))
+    );
+    key(&mut harness, Modifiers::SHIFT, Key::ArrowLeft);
+    assert_eq!(
+        ghost(&harness).map(|ghost| ghost.centre),
+        Some(point(251, 849))
+    );
+    assert_eq!(focused_label(&harness).as_deref(), Some("Field"));
+}
+
+/// Section 10.5, "Placing": the ghost is drawn where the pack would land,
+/// so always inside the deploy zone. The rotated Chaff is 35 across x, so
+/// its centre stops at 17.5.
+#[test]
+fn section_10_5_the_ghost_stays_inside_the_deploy_zone() {
+    let mut harness = started(|_| {});
+    key(&mut harness, Modifiers::NONE, Key::Enter);
+    for _ in 0..30 {
+        key(&mut harness, Modifiers::NONE, Key::ArrowDown);
+    }
+    let ghost = ghost(&harness).expect("a ghost");
+    assert_eq!(ghost.centre.x, Fx::from_decimal(35, 2));
+    assert_eq!(ghost.centre.y, Fx::from_int(840));
+    assert!(ghost.valid);
+}
+
+/// Section 10.5, "Focus and the field": Enter places; the new pack is
+/// selected and placing ends.
+#[test]
+fn section_10_5_enter_places_and_selects_the_new_pack() {
+    let mut harness = started(|_| {});
+    key(&mut harness, Modifiers::NONE, Key::Enter);
+    key(&mut harness, Modifiers::NONE, Key::Enter);
+    assert_eq!(edits(&harness), vec![buy(UnitKind::Chaff, 240, 840, true)]);
+    assert_eq!(ghost(&harness), None);
+    assert_eq!(selection(&harness), vec![FIRST_NEW]);
+}
+
+/// Section 10.5: placing with Shift held keeps the ghost for another pack
+/// of the same kind. On the spot just taken it is invalid (A93), and Enter
+/// does nothing there.
+#[test]
+fn a93_shift_keeps_the_ghost_and_an_invalid_spot_places_nothing() {
+    let mut harness = started(|_| {});
+    key(&mut harness, Modifiers::NONE, Key::Enter);
+    key(&mut harness, Modifiers::SHIFT, Key::Enter);
+    assert_eq!(edits(&harness).len(), 1);
+    let kept = ghost(&harness).expect("the ghost stays");
+    assert_eq!(kept.kind, UnitKind::Chaff);
+    assert!(!kept.valid, "it overlaps the pack just placed");
+    key(&mut harness, Modifiers::NONE, Key::Enter);
+    assert_eq!(edits(&harness).len(), 1);
+    // Moved clear of it, it is valid again: the rotated Chaff is 72.5 along
+    // y, so 80 down the screen's right is clear.
+    for _ in 0..8 {
+        key(&mut harness, Modifiers::NONE, Key::ArrowRight);
+    }
+    assert!(ghost(&harness).is_some_and(|ghost| ghost.valid));
+    key(&mut harness, Modifiers::NONE, Key::Enter);
+    assert_eq!(edits(&harness).len(), 2);
+}
+
+/// Section 10.5, "Controls": Escape cancels the placement, or else clears
+/// the selection, or else is left for the escape menu.
+#[test]
+fn section_10_5_escape_cancels_then_clears_then_opens_the_menu() {
+    let mut harness = started(|_| {});
+    key(&mut harness, Modifiers::NONE, Key::Enter);
+    act(&mut harness, &[Action::BuildNextPack]);
+    assert!(ghost(&harness).is_some());
+    escape(&mut harness);
+    assert!(!harness.state().escape_left);
+    assert_eq!(ghost(&harness), None);
+    assert_eq!(selection(&harness), vec![STRIKERS]);
+    escape(&mut harness);
+    assert!(!harness.state().escape_left);
+    assert!(selection(&harness).is_empty());
+    escape(&mut harness);
+    assert!(harness.state().escape_left);
+}
+
+/// One press of Escape in a frame of its own, the key's release in the
+/// next.
+fn escape(harness: &mut Harness<'_, Driver>) {
+    harness.key_down(Key::Escape);
+    harness.step();
+    let left = harness.state().escape_left;
+    harness.key_up(Key::Escape);
+    harness.run_ok();
+    harness.state_mut().escape_left = left;
+}
+
+/// Section 10.5, "Controls": `build.rotate` turns the ghost; a right click
+/// cancels the placement.
+#[test]
+fn section_10_5_rotate_turns_the_ghost_and_a_right_click_cancels() {
+    let mut harness = started(|_| {});
+    key(&mut harness, Modifiers::NONE, Key::Enter);
+    act(&mut harness, &[Action::BuildRotate]);
+    assert_eq!(ghost(&harness).map(|ghost| ghost.rotated), Some(false));
+    act(&mut harness, &[Action::BuildRotate]);
+    assert_eq!(ghost(&harness).map(|ghost| ghost.rotated), Some(true));
+    assert!(edits(&harness).is_empty());
+    let at = on_screen(&harness, 240.0, 840.0);
+    click_at(&mut harness, at, PointerButton::Secondary, false);
+    assert_eq!(ghost(&harness), None);
+    assert!(edits(&harness).is_empty());
+}
+
+/// Section 10.5, "Controls", Place, and A93: the mouse puts the ghost's
+/// centre on the ground point under the cursor, rounded to whole units; over
+/// another pack the ghost is invalid and a click places nothing; on a free
+/// spot a click places it there.
+#[test]
+fn a93_the_ghost_follows_the_mouse_and_a_click_places() {
+    let mut harness = started(|_| {});
+    choose(&mut harness, UnitKind::Striker);
+    let over_strikers = on_screen(&harness, 300.0, 600.0);
+    harness.hover_at(over_strikers);
+    harness.run_ok();
+    let invalid = ghost(&harness).expect("a ghost");
+    assert_eq!(invalid.centre, point(300, 600));
+    assert!(!invalid.valid);
+    click_at(&mut harness, over_strikers, PointerButton::Primary, false);
+    assert!(edits(&harness).is_empty());
+    let free = on_screen(&harness, 120.4, 1300.3);
+    click_at(&mut harness, free, PointerButton::Primary, false);
+    assert_eq!(
+        edits(&harness),
+        vec![buy(UnitKind::Striker, 120, 1300, true)]
+    );
+    assert_eq!(selection(&harness), vec![FIRST_NEW]);
+}
+
+/// Section 10.5, "Grid": while the grid is shown, mouse placement snaps to
+/// multiples of 10; the toggle lasts across frames and shows on the button.
+#[test]
+fn section_10_5_the_grid_snaps_the_mouse() {
+    let mut harness = started(|_| {});
+    act(&mut harness, &[Action::BuildToggleGrid]);
+    assert!(harness.state().out.world.grid);
+    harness.run_ok();
+    assert!(harness.state().out.world.grid);
+    let grid = harness.get_by_label("Grid");
+    assert_eq!(
+        grid.accesskit_node().data().toggled(),
+        Some(egui::accesskit::Toggled::True)
+    );
+    choose(&mut harness, UnitKind::Striker);
+    let at = on_screen(&harness, 123.0, 1306.0);
+    harness.hover_at(at);
+    harness.run_ok();
+    assert_eq!(
+        ghost(&harness).map(|ghost| ghost.centre),
+        Some(point(120, 1310))
+    );
+    act(&mut harness, &[Action::BuildToggleGrid]);
+    assert!(!harness.state().out.world.grid);
+}
+
+/// Section 10.5, "Cannot buy": with too little gold a shop item is
+/// disabled and Enter on it does nothing; after 3 packs every item is.
+#[test]
+fn section_10_5_a_shop_item_that_cannot_be_bought() {
+    let mut harness = started(|driver| driver.match_state.players[0].gold = 150);
+    let strikers = harness.get_by_label("Strikers");
+    assert!(strikers.accesskit_node().is_disabled());
+    assert!(!harness.get_by_label("Chaff").accesskit_node().is_disabled());
+    for _ in 0..4 {
+        press(&mut harness, Modifiers::NONE, Key::ArrowDown);
+    }
+    assert_eq!(focused_label(&harness).as_deref(), Some("Strikers"));
+    key(&mut harness, Modifiers::NONE, Key::Enter);
+    assert_eq!(ghost(&harness), None);
+
+    let harness = started(|driver| {
+        driver.match_state.players[0].gold = 1000;
+        driver.edit(buy(UnitKind::Chaff, 100, 200, false));
+        driver.edit(buy(UnitKind::Chaff, 100, 400, false));
+        driver.edit(buy(UnitKind::Chaff, 100, 1400, false));
+    });
+    assert!(harness.get_by_label("Chaff").accesskit_node().is_disabled());
+}
+
+// ---------------------------------------------------------------------------
+// Selecting, moving, rotating, selling, undoing, locking in.
+// ---------------------------------------------------------------------------
+
+/// Section 10.5, "Select one pack": `build.next_pack` and
+/// `build.previous_pack` step through the local player's packs in purchase
+/// order, then the other players' by slot and purchase order; with Shift
+/// they extend the selection (UN16).
+#[test]
+fn section_10_5_next_and_previous_pack() {
+    let mut harness = started(|driver| driver.edit(buy(UnitKind::Chaff, 100, 200, false)));
+    let halcyon_artillery = id(1, 1);
+    let halcyon_scouts = id(1, 3);
+    let mut seen = Vec::new();
+    for _ in 0..6 {
+        act(&mut harness, &[Action::BuildNextPack]);
+        seen.extend(selection(&harness));
+    }
+    assert_eq!(
+        seen,
+        [
+            STRIKERS,
+            RANGERS,
+            FIRST_NEW,
+            halcyon_artillery,
+            halcyon_scouts,
+            STRIKERS
+        ]
+    );
+    act(&mut harness, &[Action::BuildPreviousPack]);
+    assert_eq!(selection(&harness), vec![halcyon_scouts]);
+    harness.event(Event::ModifiersChanged(Modifiers::SHIFT));
+    act(&mut harness, &[Action::BuildNextPack]);
+    harness.event(Event::ModifiersChanged(Modifiers::NONE));
+    harness.run_ok();
+    assert_eq!(selection(&harness), vec![halcyon_scouts, STRIKERS]);
+}
+
+/// Section 10.5, "Move": with the field focused the arrow keys move the
+/// selection by 10; only the local player's own packs of this round move,
+/// and another selected pack is left alone.
+#[test]
+fn section_10_5_the_arrow_keys_move_the_selected_packs() {
+    let mut harness = started(|driver| driver.edit(buy(UnitKind::Chaff, 100, 200, false)));
+    key(&mut harness, Modifiers::NONE, Key::Tab);
+    assert_eq!(focused_label(&harness).as_deref(), Some("Field"));
+    act(
+        &mut harness,
+        &[Action::BuildNextPack, Action::BuildNextPack],
+    );
+    act(&mut harness, &[Action::BuildNextPack]);
+    assert_eq!(selection(&harness), vec![FIRST_NEW]);
+    harness.event(Event::ModifiersChanged(Modifiers::SHIFT));
+    act(&mut harness, &[Action::BuildNextPack]);
+    harness.event(Event::ModifiersChanged(Modifiers::NONE));
+    harness.run_ok();
+    assert_eq!(selection(&harness), vec![FIRST_NEW, id(1, 1)]);
+    key(&mut harness, Modifiers::NONE, Key::ArrowUp);
+    assert_eq!(
+        edits(&harness).last(),
+        Some(&DraftEdit::Move {
+            packs: vec![FIRST_NEW],
+            delta: point(10, 0),
+        })
+    );
+    assert_eq!(
+        harness.state().draft.plan().packs[0].centre,
+        point(110, 200)
+    );
+}
+
+/// R8.25 and section 10.5: a move that would make the plan invalid is not
+/// applied. The Chaff at the zone's edge cannot move further out.
+#[test]
+fn r8_25_a_move_out_of_the_zone_is_not_sent() {
+    let mut harness = started(|driver| driver.edit(buy(UnitKind::Chaff, 443, 200, false)));
+    key(&mut harness, Modifiers::NONE, Key::Tab);
+    act(&mut harness, &[Action::BuildPreviousPack]);
+    act(&mut harness, &[Action::BuildPreviousPack]);
+    act(&mut harness, &[Action::BuildPreviousPack]);
+    assert_eq!(selection(&harness), vec![FIRST_NEW]);
+    let before = edits(&harness).len();
+    key(&mut harness, Modifiers::NONE, Key::ArrowUp);
+    assert_eq!(edits(&harness).len(), before);
+}
+
+/// Section 10.5: `build.rotate` and `build.sell` act on each selected own
+/// pack of this round, and `build.undo` reverts the last step.
+#[test]
+fn section_10_5_rotate_sell_and_undo_by_key() {
+    let mut harness = started(|driver| driver.edit(buy(UnitKind::Chaff, 100, 300, false)));
+    act(&mut harness, &[Action::BuildPreviousPack]);
+    act(&mut harness, &[Action::BuildPreviousPack]);
+    act(&mut harness, &[Action::BuildPreviousPack]);
+    assert_eq!(selection(&harness), vec![FIRST_NEW]);
+    act(&mut harness, &[Action::BuildRotate]);
+    assert_eq!(
+        edits(&harness),
+        vec![DraftEdit::Rotate {
+            packs: vec![FIRST_NEW]
+        }]
+    );
+    act(&mut harness, &[Action::BuildUndo]);
+    assert_eq!(edits(&harness).last(), Some(&DraftEdit::Undo));
+    assert!(!harness.state().draft.plan().packs[0].rotated);
+    act(&mut harness, &[Action::BuildSell]);
+    assert_eq!(
+        edits(&harness).last(),
+        Some(&DraftEdit::Sell {
+            packs: vec![FIRST_NEW]
+        })
+    );
+    assert!(harness.state().draft.plan().packs.is_empty());
+    assert!(selection(&harness).is_empty());
+}
+
+/// Section 10.5: a pack from an earlier round cannot be changed: rotate and
+/// sell send nothing for it (R8.27).
+#[test]
+fn r8_27_earlier_packs_are_locked() {
+    let mut harness = started(|_| {});
+    act(&mut harness, &[Action::BuildNextPack]);
+    assert_eq!(selection(&harness), vec![STRIKERS]);
+    act(&mut harness, &[Action::BuildRotate]);
+    act(&mut harness, &[Action::BuildSell]);
+    act(&mut harness, &[Action::BuildUndo]);
+    assert!(edits(&harness).is_empty());
+}
+
+/// Section 10.5: a sale that would leave a tech bought this round without a
+/// pack of its kind is refused with "A tech bought this round needs this
+/// pack".
+#[test]
+fn section_10_5_a_sale_a_tech_needs_is_refused_in_words() {
+    let mut harness = started(|driver| {
+        driver.edit(buy(UnitKind::Bruiser, 100, 300, false));
+        driver.edit(DraftEdit::BuyTech {
+            kind: UnitKind::Bruiser,
+            tech: Tech::Cleave,
+        });
+    });
+    act(&mut harness, &[Action::BuildPreviousPack]);
+    act(&mut harness, &[Action::BuildPreviousPack]);
+    act(&mut harness, &[Action::BuildPreviousPack]);
+    assert_eq!(selection(&harness), vec![FIRST_NEW]);
+    act(&mut harness, &[Action::BuildSell]);
+    assert!(edits(&harness).is_empty());
+    assert!(
+        harness
+            .query_by_label_contains("A tech bought this round needs this pack")
+            .is_some()
+    );
+    assert!(harness.get_by_label("Sell").accesskit_node().is_disabled());
+}
+
+/// R8.28 and section 10.5, "Locked in": `build.lock_in` locks in; then
+/// every control but the camera and chat is disabled and no edit is sent.
+#[test]
+fn section_10_5_locked_in_disables_every_control() {
+    let mut harness = started(|driver| driver.edit(buy(UnitKind::Chaff, 100, 300, false)));
+    act(&mut harness, &[Action::BuildLockIn]);
+    assert_eq!(harness.state().commands, vec![Command::LockIn]);
+    harness.run_ok();
+    for name in ["Undo", "Grid", "Rotate", "Sell", "Lock in"] {
+        assert!(
+            harness.get_by_label(name).accesskit_node().is_disabled(),
+            "{name}"
+        );
+    }
+    act(&mut harness, &[Action::BuildPreviousPack]);
+    act(
+        &mut harness,
+        &[
+            Action::BuildRotate,
+            Action::BuildSell,
+            Action::BuildUndo,
+            Action::BuildToggleGrid,
+            Action::BuildLockIn,
+        ],
+    );
+    assert_eq!(harness.state().commands, vec![Command::LockIn]);
+    assert!(!harness.state().out.world.grid);
+    let stops = tab_cycle(&mut harness).expect("a full cycle");
+    let labels: Vec<_> = stops.iter().map(|stop| stop.label.as_str()).collect();
+    assert_eq!(labels, ["Field"]);
+}
+
+/// Section 10.5, "Waiting for plans (the Reveal state)": as "Locked in".
+#[test]
+fn section_10_5_waiting_for_plans_is_as_locked_in() {
+    let mut harness = started(|driver| driver.stage = BuildStage::WaitingForPlans);
+    key(&mut harness, Modifiers::NONE, Key::Enter);
+    assert_eq!(ghost(&harness), None);
+    act(
+        &mut harness,
+        &[Action::BuildLockIn, Action::BuildToggleGrid],
+    );
+    assert!(harness.state().commands.is_empty());
+    assert!(
+        harness
+            .get_by_label("Lock in")
+            .accesskit_node()
+            .is_disabled()
+    );
+}
+
+/// Section 10.5, the toolbar: each button does what its key does; Lock in
+/// is a button.
+#[test]
+fn section_10_5_the_toolbar_buttons() {
+    let mut harness = started(|driver| driver.edit(buy(UnitKind::Chaff, 100, 300, false)));
+    harness.get_by_label("Undo").click();
+    harness.run_ok();
+    assert_eq!(edits(&harness), vec![DraftEdit::Undo]);
+    assert!(harness.state().draft.plan().packs.is_empty());
+    harness.get_by_label("Grid").click();
+    harness.run_ok();
+    assert!(harness.state().out.world.grid);
+    harness.get_by_label("Lock in").click();
+    harness.run_ok();
+    assert_eq!(harness.state().commands.last(), Some(&Command::LockIn));
+}
+
+// ---------------------------------------------------------------------------
+// The mouse.
+// ---------------------------------------------------------------------------
+
+/// Section 10.5, "Selection": a click selects any pack on the field,
+/// another player's included; Shift adds; a click on empty ground clears.
+#[test]
+fn section_10_5_clicks_select_and_clear() {
+    let mut harness = started(|_| {});
+    let strikers = on_screen(&harness, 300.0, 600.0);
+    click_at(&mut harness, strikers, PointerButton::Primary, false);
+    assert_eq!(selection(&harness), vec![STRIKERS]);
+    assert_eq!(focused_label(&harness).as_deref(), Some("Field"));
+    // The panel has docked, so the view and the ground under it moved.
+    let artillery = on_screen(&harness, 700.0, 500.0);
+    click_at(&mut harness, artillery, PointerButton::Primary, true);
+    assert_eq!(selection(&harness), vec![STRIKERS, id(1, 1)]);
+    let empty = on_screen(&harness, 200.0, 1500.0);
+    click_at(&mut harness, empty, PointerButton::Primary, false);
+    assert!(selection(&harness).is_empty());
+}
+
+/// UN16, section 10.5 "Select several": a box dragged over the field
+/// selects every own pack of this round whose centre is inside it, and
+/// Shift adds to the selection.
+#[test]
+fn un16_a_drag_box_selects_own_packs_of_this_round() {
+    let mut harness = started(|driver| {
+        driver.edit(buy(UnitKind::Chaff, 100, 300, false));
+        driver.edit(buy(UnitKind::Chaff, 100, 700, false));
+        driver.edit(buy(UnitKind::Chaff, 100, 1400, false));
+    });
+    act(&mut harness, &[Action::BuildNextPack]);
+    // A box around the first two new packs and Kestrel's Strikers, from
+    // empty ground.
+    let from = on_screen(&harness, 30.0, 250.0);
+    let to = on_screen(&harness, 400.0, 800.0);
+    drag(&mut harness, from, to, Modifiers::NONE);
+    harness.run_ok();
+    drop_at(&mut harness, to, Modifiers::NONE);
+    assert_eq!(
+        selection(&harness),
+        vec![FIRST_NEW, PackId(FIRST_NEW.0 + 18)]
+    );
+    let from = on_screen(&harness, 30.0, 1350.0);
+    let to = on_screen(&harness, 200.0, 1450.0);
+    drag(&mut harness, from, to, Modifiers::SHIFT);
+    drop_at(&mut harness, to, Modifiers::SHIFT);
+    assert_eq!(
+        selection(&harness),
+        vec![
+            FIRST_NEW,
+            PackId(FIRST_NEW.0 + 18),
+            PackId(FIRST_NEW.0 + 36)
+        ]
+    );
+}
+
+/// Section 10.5, "Move": dragging a pack of this round selects it and moves
+/// it; the drag is shown as a preview and sent as one move when the button
+/// is released. With the grid shown the offset is a multiple of 10.
+#[test]
+fn section_10_5_dragging_a_pack_moves_it_in_one_step() {
+    let mut harness = started(|driver| driver.edit(buy(UnitKind::Chaff, 100, 300, false)));
+    act(&mut harness, &[Action::BuildToggleGrid]);
+    let from = on_screen(&harness, 100.0, 300.0);
+    let to = on_screen(&harness, 133.0, 318.0);
+    drag(&mut harness, from, to, Modifiers::NONE);
+    harness.run_ok();
+    let preview = harness.state().out.world.drag.clone().expect("a preview");
+    assert_eq!(preview.packs, vec![FIRST_NEW]);
+    assert_eq!(preview.delta, point(30, 20));
+    assert!(preview.valid);
+    assert_eq!(selection(&harness), vec![FIRST_NEW]);
+    assert!(edits(&harness).is_empty());
+    drop_at(&mut harness, to, Modifiers::NONE);
+    assert_eq!(
+        edits(&harness),
+        vec![DraftEdit::Move {
+            packs: vec![FIRST_NEW],
+            delta: point(30, 20),
+        }]
+    );
+    assert!(harness.state().out.world.drag.is_none());
+}
+
+/// Section 10.5: while a drag is over a spot where the move would be
+/// refused, the preview says so, and releasing there sends nothing.
+#[test]
+fn section_10_5_a_drag_onto_another_pack_is_not_applied() {
+    let mut harness = started(|driver| driver.edit(buy(UnitKind::Chaff, 100, 300, false)));
+    let from = on_screen(&harness, 100.0, 300.0);
+    let to = on_screen(&harness, 300.0, 600.0);
+    drag(&mut harness, from, to, Modifiers::NONE);
+    harness.run_ok();
+    let preview = harness.state().out.world.drag.clone().expect("a preview");
+    assert!(!preview.valid);
+    drop_at(&mut harness, to, Modifiers::NONE);
+    assert!(edits(&harness).is_empty());
+}
+
+/// Section 10.5, "Focus and the field": with nothing placed or selected the
+/// arrow keys pan the camera while the field has focus.
+#[test]
+fn section_10_5_the_arrow_keys_pan_with_nothing_to_move() {
+    let mut harness = started(|_| {});
+    key(&mut harness, Modifiers::NONE, Key::Tab);
+    assert_eq!(focused_label(&harness).as_deref(), Some("Field"));
+    harness.key_down(Key::ArrowUp);
+    harness.step();
+    harness.step();
+    assert!(harness.state().out.camera.pan_up);
+    assert!(!harness.state().out.camera.pan_down);
+    harness.key_up(Key::ArrowUp);
+    harness.step();
+    harness.step();
+    assert!(!harness.state().out.camera.pan_up);
+}
+
+// ---------------------------------------------------------------------------
+// The selected-pack panel.
+// ---------------------------------------------------------------------------
+
+/// Section 10.5, "Contents", and UN15: an own pack's panel shows the kind's
+/// name and unit count, its effective stats with a changed stat beside its
+/// base value (Range 240, base 200, from Range +40), its statistics last
+/// round and whole match, and a card per tech of the kind (section 12.3):
+/// "Owned", or the cost (200 + 200 x 1 owned) with Buy.
+#[test]
+fn un15_the_panel_of_an_own_pack() {
+    let mut harness = started(|_| {});
+    act(&mut harness, &[Action::BuildNextPack]);
+    harness.run_ok();
+    for words in [
+        "Striker",
+        "3 units",
+        "240",
+        "base 200",
+        "Statistics",
+        "Last round",
+        "Match",
+        "1,980",
+        "3,740",
+        "1,210",
+        "1,800",
+        "7",
+        "12",
+        "Techs for Striker",
+        "Owned",
+        "Attack range +40.",
+        "Armour Pierce",
+    ] {
+        assert!(harness.query_by_label(words).is_some(), "{words}");
+    }
+    // Striker's six techs; Range is owned, five can be bought.
+    assert_eq!(harness.query_all_by_label("Buy").count(), 5);
+    assert_eq!(harness.query_all_by_label("400 gold").count(), 5);
+    assert!(harness.query_by_label("Minimum range").is_none());
+    harness.get_all_by_label("Buy").next().expect("Buy").click();
+    harness.run_ok();
+    assert_eq!(
+        edits(&harness),
+        vec![DraftEdit::BuyTech {
+            kind: UnitKind::Striker,
+            tech: Tech::ArmourBoost,
+        }]
+    );
+}
+
+/// Section 10.5, "Cannot buy": a tech card the gold does not reach says
+/// "Not enough gold" in place of Buy.
+#[test]
+fn section_10_5_a_tech_card_that_cannot_be_bought() {
+    let mut harness = started(|driver| driver.match_state.players[0].gold = 300);
+    act(&mut harness, &[Action::BuildNextPack]);
+    harness.run_ok();
+    assert_eq!(harness.query_all_by_label("Not enough gold").count(), 5);
+    assert_eq!(harness.query_all_by_label("Buy").count(), 0);
+}
+
+/// Section 10.5, "The panel for other selections": another player's pack
+/// shows its kind, its stats with that player's techs (Armour 30, base 0)
+/// and its statistics, with no tech cards.
+#[test]
+fn section_10_5_the_panel_of_another_players_pack() {
+    let mut harness = started(|_| {});
+    for _ in 0..3 {
+        act(&mut harness, &[Action::BuildNextPack]);
+    }
+    assert_eq!(selection(&harness), vec![id(1, 1)]);
+    harness.run_ok();
+    for words in [
+        "2 units",
+        "30",
+        "base 0",
+        "Minimum range",
+        "150",
+        "Splash radius",
+        "Statistics",
+    ] {
+        assert!(harness.query_by_label(words).is_some(), "{words}");
+    }
+    // The shop's item and the panel's heading.
+    assert_eq!(harness.query_all_by_label("Artillery").count(), 2);
+    assert!(harness.query_by_label_contains("Techs for").is_none());
+    assert_eq!(harness.query_all_by_label("Buy").count(), 0);
+}
+
+/// Section 10.5, "The panel for other selections": several packs show
+/// their number, their summed cost and one line per pack.
+#[test]
+fn section_10_5_the_panel_of_several_packs() {
+    let mut harness = started(|_| {});
+    act(&mut harness, &[Action::BuildNextPack]);
+    harness.event(Event::ModifiersChanged(Modifiers::SHIFT));
+    act(&mut harness, &[Action::BuildNextPack]);
+    act(&mut harness, &[Action::BuildNextPack]);
+    harness.event(Event::ModifiersChanged(Modifiers::NONE));
+    harness.run_ok();
+    assert_eq!(selection(&harness), vec![STRIKERS, RANGERS, id(1, 1)]);
+    for words in [
+        "3 packs selected",
+        "Total cost 700 gold",
+        "Strikers · R1",
+        "Rangers · R2",
+        "Artillery · R2",
+    ] {
+        assert!(harness.query_by_label(words).is_some(), "{words}");
+    }
+    assert_eq!(harness.query_all_by_label("Buy").count(), 0);
+}
+
+// ---------------------------------------------------------------------------
+// R11.8: the accessibility checks.
+// ---------------------------------------------------------------------------
+
+/// R11.8 (b, c) and section 10.13: the screen in its default state, with a
+/// pack selected and its tech cards open, and locked in passes the checks
+/// at every scale in the smallest window.
+#[test]
+fn r11_8_the_screen_passes_the_checks() {
+    let state = match_state();
+    let mut draft = DraftPlan::new(Slot(0));
+    draft
+        .apply(&state, &buy(UnitKind::Chaff, 100, 300, false))
+        .expect("valid");
+    let plan = draft.plan().clone();
+    let planning = match_view(&state, &plan, BuildStage::Planning, true);
+    check_screen(&planning, State::default, show);
+    check_screen(
+        &planning,
+        || State {
+            selection: vec![STRIKERS],
+            ..State::default()
+        },
+        show,
+    );
+    check_screen(
+        &planning,
+        || State {
+            selection: vec![FIRST_NEW, id(1, 1)],
+            ..State::default()
+        },
+        show,
+    );
+    let locked = match_view(&state, &plan, BuildStage::LockedIn, false);
+    check_screen(&locked, State::default, show);
+}
+
+/// The screen draws nothing outside the build phase, where the router may
+/// still call it in a test.
+#[test]
+fn outside_the_build_phase_the_screen_draws_nothing() {
+    let sample = crate::base::access::harness::SampleMatch::new();
+    let view = sample.view(
+        crate::base::access::harness::ban_phase(),
+        OnlineView::default(),
+    );
+    let mut harness = crate::base::access::harness::screen_harness(
+        &view,
+        Fixture::default(),
+        100,
+        scale::SMALLEST_WINDOW,
+        State::default(),
+        show,
+    );
+    harness.run_ok();
+    assert_eq!(harness.state().out, UiOutput::default());
+}

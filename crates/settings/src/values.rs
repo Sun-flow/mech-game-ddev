@@ -44,7 +44,7 @@ pub struct DisplaySettings {
     pub vsync: bool,
     /// `frame_cap`: 0 is off; otherwise 30 to 360 (1 to 29 are read as 30).
     pub frame_cap: u32,
-    /// `interface_scale`: per cent, 75 to 200, in steps of 5; default 100.
+    /// `interface_scale`: per cent, 75 to 200; default 100.
     pub interface_scale: u32,
 }
 
@@ -72,6 +72,9 @@ pub struct ControlSettings {
     pub edge_scrolling: bool,
     /// `camera_easing_ms`: 0 to 300; default 100.
     pub camera_easing_ms: u32,
+    /// `arrows_move_packs`: the accessibility setting "Arrow keys move
+    /// packs" of section 12.11 (Q148); default off.
+    pub arrows_move_packs: bool,
     /// `[controls.bindings]`: the keys of every action. The file holds one
     /// entry per action that differs from its default.
     pub bindings: Bindings,
@@ -191,7 +194,7 @@ pub struct ValueRange {
 pub fn range(setting: NumberSetting) -> ValueRange {
     let (min, max, step, default) = match setting {
         NumberSetting::FrameCap => (30, 360, 1, 0),
-        NumberSetting::InterfaceScale => (75, 200, 5, 100),
+        NumberSetting::InterfaceScale => (75, 200, 1, 100),
         NumberSetting::PanSpeed | NumberSetting::ZoomSpeed => (25, 300, 1, 100),
         NumberSetting::RotationSpeed => (30, 180, 1, 90),
         NumberSetting::CameraEasingMs => (0, 300, 1, 100),
@@ -242,6 +245,7 @@ impl Default for Settings {
                 rotation_speed: range(NumberSetting::RotationSpeed).default,
                 edge_scrolling: false,
                 camera_easing_ms: range(NumberSetting::CameraEasingMs).default,
+                arrows_move_packs: false,
                 bindings: Bindings::defaults(),
             },
             interface: InterfaceSettings {
@@ -266,17 +270,16 @@ impl Default for Settings {
 
 impl Settings {
     /// Section 12.11, loading: every value outside its range is clamped to
-    /// it; a frame cap of 1 to 29 becomes 30; the interface scale goes to a
-    /// step of 5. A display name of more than 24 characters is replaced by
+    /// it; a frame cap of 1 to 29 becomes 30; no number has a step when it
+    /// is loaded, the interface scale included (Q119). A display name of more than 24 characters is replaced by
     /// the default, never cut (Q74).
     pub fn clamp(&mut self) {
         let display = &mut self.display;
         if display.frame_cap != 0 {
             display.frame_cap = range(NumberSetting::FrameCap).clamp(display.frame_cap);
         }
-        let scale = range(NumberSetting::InterfaceScale);
-        let step = scale.step;
-        display.interface_scale = (scale.clamp(display.interface_scale) + step / 2) / step * step;
+        display.interface_scale =
+            range(NumberSetting::InterfaceScale).clamp(display.interface_scale);
 
         let controls = &mut self.controls;
         controls.pan_speed = range(NumberSetting::PanSpeed).clamp(controls.pan_speed);

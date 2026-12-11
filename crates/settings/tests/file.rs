@@ -106,6 +106,7 @@ zoom_speed = 80
 rotation_speed = 120
 edge_scrolling = true
 camera_easing_ms = 0
+arrows_move_packs = true
 [interface]
 reduced_motion = true
 team_patterns = "bold"
@@ -136,6 +137,7 @@ network_diagnostics = true
     assert_eq!(settings.controls.rotation_speed, 120);
     assert!(settings.controls.edge_scrolling);
     assert_eq!(settings.controls.camera_easing_ms, 0);
+    assert!(settings.controls.arrows_move_packs);
     assert!(settings.interface.reduced_motion);
     assert_eq!(settings.interface.team_patterns, TeamPatterns::Bold);
     assert_eq!(settings.interface.health_bars, HealthBars::Never);
@@ -226,7 +228,7 @@ fn out_of_range_values_are_clamped() {
     let text = r#"
 [display]
 frame_cap = 10
-interface_scale = 77
+interface_scale = 70
 [controls]
 pan_speed = 1000
 zoom_speed = 0

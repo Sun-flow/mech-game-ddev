@@ -206,6 +206,7 @@ fn read_controls(table: &Table, settings: &mut Settings) {
     controls.rotation_speed = read_u32(table, "rotation_speed", controls.rotation_speed);
     controls.edge_scrolling = read_bool(table, "edge_scrolling", controls.edge_scrolling);
     controls.camera_easing_ms = read_u32(table, "camera_easing_ms", controls.camera_easing_ms);
+    controls.arrows_move_packs = read_bool(table, "arrows_move_packs", controls.arrows_move_packs);
     read_bindings(&group(table, "bindings"), &mut controls.bindings);
 }
 
@@ -394,7 +395,7 @@ fn display_lines(settings: &Settings) -> String {
     text.push_str(&setting_line(
         "interface_scale",
         &display.interface_scale.to_string(),
-        "# per cent, 75 to 200, in steps of 5",
+        "# per cent, 75 to 200",
     ));
     text
 }
@@ -425,6 +426,11 @@ fn controls_lines(settings: &Settings) -> String {
         "camera_easing_ms",
         &controls.camera_easing_ms.to_string(),
         "# 0 to 300",
+    ));
+    text.push_str(&setting_line(
+        "arrows_move_packs",
+        &controls.arrows_move_packs.to_string(),
+        "# accessibility: the arrow keys move the selected packs on the Build screen",
     ));
     text.push('\n');
     text.push_str(&format!(

@@ -16,7 +16,9 @@
 //!    an open Settings stays, and its Back then leads to whatever screen the
 //!    session is on).
 //! 3. Opens chat on `chat.open`, or on Enter while no control has focus
-//!    (section 10.11).
+//!    (section 10.11); in the lobby, where chat is docked on the right and
+//!    always open (section 10.3), these put focus in its field, and the
+//!    docked panel is drawn before the lobby so the lobby lays out beside it.
 //! 4. Shows the screen on top: Settings alone when it is open; otherwise the
 //!    screen of the session's place, then the Escape menu over it when that
 //!    is open; then chat. A screen under an open menu, dialog or panel is
@@ -36,7 +38,7 @@ use session::view::{Place, PlayMode};
 use settings::Action;
 
 use super::context::{ScreenContext, ScreenRequest};
-use super::pieces::{ChatState, Looks, show_chat};
+use super::pieces::{ChatState, Looks, show_chat, show_docked_chat};
 use super::{focus, scale, theme};
 use crate::Screen;
 use crate::debug;
@@ -135,8 +137,18 @@ impl Ui {
         let chat_shown = input.view.online.chat.is_some()
             && self.settings.is_none()
             && self.escape_menu.is_none();
-        if chat_shown {
-            self.open_chat_when_asked(&ctx, input);
+        // Section 10.11, "In the lobby": chat is docked on the right and always
+        // open; elsewhere it is the closed lines and the panel of 10.11.
+        let docked = chat_shown && base == Screen::Lobby && top == Screen::Lobby;
+        if docked {
+            self.chat.close(&ctx);
+            if self.chat_asked(&ctx, input) {
+                self.chat.focus_docked_field(&ctx);
+            }
+        } else if chat_shown {
+            if !self.chat.is_open() && self.chat_asked(&ctx, input) {
+                self.chat.open(&ctx);
+            }
         } else {
             self.chat.close(&ctx);
         }
@@ -173,14 +185,17 @@ impl Ui {
             if start_focus {
                 focus::start_on_first_control(&ctx);
             }
-            if under_chat {
+            if docked {
+                frame.docked_chat(&mut self.chat, input);
+                frame.show(&mut self.states, top, input, opened);
+            } else if under_chat {
                 without_keys(&ctx, || {
                     frame.show(&mut self.states, top, &quiet, opened);
                 });
             } else {
                 frame.show(&mut self.states, top, input, opened);
             }
-            if chat_shown {
+            if chat_shown && !docked {
                 frame.chat(&mut self.chat, input);
             }
             if top == base && Screen::ESCAPE_MENU_OVER.contains(&base) && focus::take_escape(&ctx) {
@@ -253,18 +268,15 @@ impl Ui {
         }
     }
 
-    /// Section 10.11: `chat.open`, or the Enter key while no control of the
-    /// interface has keyboard focus, opens the panel with focus in the field.
-    fn open_chat_when_asked(&mut self, ctx: &egui::Context, input: &UiInput<'_>) {
-        if self.chat.is_open() {
-            return;
-        }
+    /// Section 10.11: whether the player asks for chat this frame:
+    /// `chat.open`, or the Enter key while no control of the interface has
+    /// keyboard focus (the press is taken). It opens the panel, or in the
+    /// lobby puts focus in the docked field.
+    fn chat_asked(&self, ctx: &egui::Context, input: &UiInput<'_>) -> bool {
         let asked = input.actions.contains(&Action::ChatOpen);
         let enter = focus::focused(ctx).is_none()
             && ctx.input_mut(|keys| keys.consume_key(Modifiers::NONE, Key::Enter));
-        if asked || enter {
-            self.chat.open(ctx);
-        }
+        asked || enter
     }
 
     /// Carries out one screen request, where section 10.1's flow allows it.
@@ -410,6 +422,13 @@ impl Frame<'_> {
     fn chat(&mut self, chat: &mut ChatState, input: &UiInput<'_>) {
         let mut context = self.context(input, false);
         show_chat(&mut context, chat);
+    }
+
+    /// Chat docked in the lobby (section 10.3), drawn before the lobby so
+    /// the lobby lays out beside it.
+    fn docked_chat(&mut self, chat: &mut ChatState, input: &UiInput<'_>) {
+        let mut context = self.context(input, false);
+        show_docked_chat(&mut context, chat);
     }
 
     /// The debug overlay (section 13.7).
