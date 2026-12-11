@@ -3,6 +3,15 @@
 //! of the Controls page (section 10.9), and what the camera is given
 //! (section 10.12). It knows no window: the event loop hands it key names
 //! and positions.
+//!
+//! "What the interface does not use is translated through the input-action
+//! table into actions" (section 5.4). Only Space and the arrow keys,
+//! pressed without Ctrl or Alt, are both a binding's and a focused
+//! control's to use (section 12.10, Q153 and Q156), and the interface says
+//! which it used only in its pass of the frame (`UiOutput::keys_taken`).
+//! So the action of such a press waits for that pass
+//! ([`InputLayer::interface_used`]) and begins after it, unless the key
+//! was taken; every other press fires as it arrives.
 
 use camera::{CameraInput, ScreenPoint, ViewRect};
 use settings::{Action, Bindings, InputContext, KeyChord, actions::is_active};
@@ -42,16 +51,18 @@ pub enum KeyRoute {
     /// It was taken as this action before the interface, and goes no
     /// further.
     Before(Action),
-    /// The interface sees it; what the interface does not use fired this
-    /// action, if any.
+    /// The interface sees it, and this action, if any, is bound to it. The
+    /// action has fired, except on Space and the arrow keys pressed alone:
+    /// there it fires after the interface's pass of this frame, and only
+    /// when no focused control used the key (section 12.10).
     Interface(Option<Action>),
 }
 
 impl KeyRoute {
     /// Whether the character the key types reaches the interface. A key is
     /// an action's or the interface's to type with, never both: the press
-    /// that fired an action types nothing, so the T that opens the chat
-    /// does not land in the chat's field. (While a text field has focus no
+    /// of a key that an action is bound to types nothing, so the T that
+    /// opens the chat does not land in the chat's field. (While a text field has focus no
     /// action fires, and every key types.)
     pub fn types_text(self) -> bool {
         self == KeyRoute::Interface(None)
@@ -81,6 +92,37 @@ const HELD_CAMERA_ACTIONS: [Action; 8] = [
     Action::CameraZoomOut,
 ];
 
+/// The keys that a focused control of the interface may use although an
+/// action is bound to them (section 12.10, Q153 and Q156): the keys
+/// `UiOutput::keys_taken` can list, by their physical names.
+const INTERFACE_KEYS: [&str; 5] = ["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
+
+/// A press of one of the [`INTERFACE_KEYS`], alone, whose action waits for
+/// the interface's pass of the frame. Its action therefore begins one frame
+/// after the actions of other keys pressed in the same frame, even ones
+/// pressed after it.
+#[derive(Debug)]
+struct Waiting {
+    key: String,
+    action: Action,
+    /// Whether the key is still down.
+    down: bool,
+    /// Whether a menu or dialog was already open when the key went down:
+    /// only then does `display.toggle_fullscreen` fire under the menu. A
+    /// press that a control used to open a menu is that control's.
+    under_menu: bool,
+}
+
+/// A camera action that lasts while its key is held.
+#[derive(Debug)]
+struct Held {
+    key: String,
+    action: Action,
+    /// Whether the key was pressed with Ctrl or Alt: then the interface
+    /// never saw it, and cannot have it.
+    before_interface: bool,
+}
+
 /// The input layer's state between events.
 #[derive(Debug, Default)]
 pub struct InputLayer {
@@ -90,8 +132,13 @@ pub struct InputLayer {
     captured: Option<KeyChord>,
     /// The actions that began since the last frame, in order.
     began: Vec<Action>,
+    /// The presses whose action waits for the interface's pass, in order.
+    waiting: Vec<Waiting>,
     /// The held camera actions, each with the key that holds it.
-    held: Vec<(String, Action)>,
+    held: Vec<Held>,
+    /// The keys a focused control used in the interface's last pass: no
+    /// held action lasts by them while they are listed.
+    interface_keys: Vec<String>,
     /// The keys that are down and whose press the interface did not see:
     /// their repeats and their release are kept from it too.
     taken: Vec<String>,
@@ -115,7 +162,8 @@ impl InputLayer {
     /// an active action is that action and goes no further. Every other
     /// press is the interface's to see, and fires the action bound to it
     /// unless a text field has focus; under an open menu only
-    /// `display.toggle_fullscreen` fires.
+    /// `display.toggle_fullscreen` fires. The action of Space or an arrow
+    /// key pressed alone waits for [`InputLayer::interface_used`].
     pub fn key_pressed(&mut self, press: &KeyPress, bindings: &Bindings, gate: Gate) -> KeyRoute {
         if self.capturing {
             self.capture(press);
@@ -140,17 +188,62 @@ impl InputLayer {
         let bound = bindings.action_for(&chord, gate.context);
         match bound {
             Some(action) if (press.ctrl || press.alt) && !gate.menu_open => {
-                self.begin(action, &press.key);
+                self.begin(action, &press.key, true);
                 self.taken.push(press.key.clone());
                 KeyRoute::Before(action)
             }
             _ => {
                 let fired = bound
                     .filter(|&action| !gate.menu_open || action == Action::DisplayToggleFullscreen);
-                if let Some(action) = fired {
-                    self.begin(action, &press.key);
+                let interface_first =
+                    !press.ctrl && !press.alt && INTERFACE_KEYS.contains(&press.key.as_str());
+                match fired {
+                    // A focused control may use this key: the interface
+                    // says so in this frame's pass.
+                    Some(action) if interface_first => self.waiting.push(Waiting {
+                        key: press.key.clone(),
+                        action,
+                        down: true,
+                        under_menu: gate.menu_open,
+                    }),
+                    Some(action) => self.begin(action, &press.key, false),
+                    None => {}
                 }
                 KeyRoute::Interface(fired)
+            }
+        }
+    }
+
+    /// The interface's pass of this frame is over (section 5.4; section
+    /// 12.10, Q153 and Q156): `keys_taken` are the keys a focused control
+    /// used in it, as `UiOutput::keys_taken` lists them, and `text_field`
+    /// and `menu_open` say what has the input after it.
+    ///
+    /// The presses of Space and the arrow keys that waited for the pass are
+    /// settled: a press whose key was taken is the control's and fires
+    /// nothing, then or later; so does a press after which a text field has
+    /// focus or a menu is open, when no action fires (the list is empty
+    /// then), `display.toggle_fullscreen` under a menu excepted. Every
+    /// other press begins its action now, for the next frame to carry out,
+    /// like the commands of the same pass. A key that is held does not hold
+    /// its camera action while it is listed.
+    pub fn interface_used(&mut self, keys_taken: &[KeyChord], text_field: bool, menu_open: bool) {
+        self.interface_keys = keys_taken
+            .iter()
+            .filter(|chord| !chord.ctrl && !chord.alt)
+            .map(|chord| chord.key.clone())
+            .collect();
+        for press in std::mem::take(&mut self.waiting) {
+            let taken = self.interface_keys.contains(&press.key);
+            let fullscreen_under_menu =
+                press.under_menu && press.action == Action::DisplayToggleFullscreen;
+            let swallowed = text_field || (menu_open && !fullscreen_under_menu);
+            if taken || swallowed {
+                continue;
+            }
+            self.began.push(press.action);
+            if press.down {
+                self.hold(press.action, &press.key, false);
             }
         }
     }
@@ -158,7 +251,10 @@ impl InputLayer {
     /// A key went up. Returns whether the interface sees the release: it
     /// does not when it did not see the press.
     pub fn key_released(&mut self, key: &str) -> bool {
-        self.held.retain(|(held, _)| held != key);
+        self.held.retain(|held| held.key != key);
+        for press in &mut self.waiting {
+            press.down &= press.key != key;
+        }
         let was_taken = self.is_taken(key);
         self.taken.retain(|taken| taken != key);
         !was_taken
@@ -216,6 +312,9 @@ impl InputLayer {
     /// any more, because its release may never arrive.
     pub fn focus_lost(&mut self) {
         self.held.clear();
+        for press in &mut self.waiting {
+            press.down = false;
+        }
         self.taken.clear();
         self.dragging = false;
         self.notches = 0.0;
@@ -226,13 +325,20 @@ impl InputLayer {
     /// pressed counts as held for this frame), the wheel, the drag and the
     /// cursor. Nothing while a menu, a dialog or a text field has the
     /// input (W6), or in a state where the camera actions are not active.
+    /// A key that a focused control of the interface used in its last pass
+    /// holds no action (section 12.10).
     pub fn camera_input(&mut self, gate: Gate, began: &[Action]) -> CameraInput {
         let zoom_notches = std::mem::take(&mut self.notches);
         let camera_applies = is_active(Action::CameraPanUp, gate.context);
         if gate.text_field || gate.menu_open || !camera_applies {
             return CameraInput::default();
         }
-        let held = |action: Action| self.held.iter().any(|(_, held)| *held == action);
+        let held = |action: Action| {
+            self.held.iter().any(|held| {
+                held.action == action
+                    && (held.before_interface || !self.interface_keys.contains(&held.key))
+            })
+        };
         CameraInput {
             pan_up: held(Action::CameraPanUp),
             pan_down: held(Action::CameraPanDown),
@@ -267,12 +373,21 @@ impl InputLayer {
         self.taken.push(press.key.clone());
     }
 
-    /// An action began with the press of `key`.
-    fn begin(&mut self, action: Action, key: &str) {
+    /// An action began with the press of `key`, which stays down.
+    fn begin(&mut self, action: Action, key: &str, before_interface: bool) {
         self.began.push(action);
+        self.hold(action, key, before_interface);
+    }
+
+    /// A camera action that lasts while its key is held is held by `key`.
+    fn hold(&mut self, action: Action, key: &str, before_interface: bool) {
         if HELD_CAMERA_ACTIONS.contains(&action) {
-            self.held.retain(|(held, _)| held != key);
-            self.held.push((key.to_string(), action));
+            self.held.retain(|held| held.key != key);
+            self.held.push(Held {
+                key: key.to_string(),
+                action,
+                before_interface,
+            });
         }
     }
 

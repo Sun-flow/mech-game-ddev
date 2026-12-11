@@ -92,6 +92,7 @@ fn rig_with_fault(log: Arc<Recording>, corrupt_tick: Option<u32>) -> Rig {
         now_us: 5_000_000,
         events: Vec::new(),
         controls: Vec::new(),
+        focused: None,
         texts: Vec::new(),
         window: super::WINDOW,
     };
