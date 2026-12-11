@@ -634,9 +634,9 @@ impl PageDrawer<'_, '_> {
                     |ui| {
                         ui.set_width(label_width);
                         let label = ui.label(text(row_text(row)));
-                        if row == Row::NetworkDiagnostics {
+                        if let Some(note) = row_note(row) {
                             ui.label(
-                                RichText::new(text(&NETWORK_DIAGNOSTICS_NOTE))
+                                RichText::new(text(note))
                                     .size(SMALL_POINTS)
                                     .color(colour(COLOURS.muted_text)),
                             );
@@ -919,6 +919,14 @@ pub const ROTATION_SPEED: TextEntry = entry("settings.rotation_speed", "Rotation
 pub const EDGE_SCROLLING: TextEntry = entry("settings.edge_scrolling", "Edge scrolling");
 /// Controls.
 pub const CAMERA_EASING: TextEntry = entry("settings.camera_easing", "Camera easing");
+/// Controls: the accessibility setting of section 12.11 (Q148).
+pub const ARROWS_MOVE_PACKS: TextEntry =
+    entry("settings.arrows_move_packs", "Arrow keys move packs");
+/// Controls: the line under "Arrow keys move packs" (section 10.9).
+pub const ARROWS_MOVE_PACKS_NOTE: TextEntry = entry(
+    "settings.arrows_move_packs.note",
+    "Accessibility: on the Build screen the arrow keys move the selected packs, not the camera",
+);
 /// Controls: the heading of the key list's first column.
 pub const COLUMN_ACTION: TextEntry = entry("settings.column.action", "Action");
 /// Controls: the first key slot.
@@ -1088,7 +1096,7 @@ pub const ACTION_NAMES: [TextEntry; Action::COUNT] = [
 ];
 
 /// The fixed keys and buttons of section 12.10, each with what it does.
-pub const FIXED: [(TextEntry, TextEntry); 9] = [
+pub const FIXED: [(TextEntry, TextEntry); 8] = [
     (
         entry("settings.fixed.tab", "Tab and Shift+Tab"),
         entry(
@@ -1111,26 +1119,22 @@ pub const FIXED: [(TextEntry, TextEntry); 9] = [
         entry("settings.fixed.arrows", "Arrow keys"),
         entry(
             "settings.fixed.arrows.meaning",
-            "Move inside a menu or a group, or change a value; on the field, move the ghost or the selected packs by 10, or pan the camera",
+            "Move inside a menu or a group, or change a value; on the field, pan the camera, or with \"Arrow keys move packs\" on, move the selected packs by 10, and pan the camera while none can be moved",
         ),
     ),
     (
         entry("settings.fixed.shift", "Shift"),
         entry(
             "settings.fixed.shift.meaning",
-            "With the arrow keys on the field, a step of 1; with Next pack, Previous pack, a click or a drag box, add to the selection; while placing, keep the ghost for another pack",
+            "With the arrow keys moving packs, a step of 1; with Next pack, Previous pack, a click or a drag box, add to the selection",
         ),
     ),
     (
         entry("settings.fixed.left_button", "Left button"),
         entry(
             "settings.fixed.left_button.meaning",
-            "Select, place and drag; a drag that starts on empty ground draws the selection box",
+            "Buy from the shop, select and drag; a drag that starts on empty ground draws the selection box",
         ),
-    ),
-    (
-        entry("settings.fixed.right_button", "Right button"),
-        entry("settings.fixed.right_button.meaning", "Cancel a placement"),
     ),
     (
         entry("settings.fixed.middle_button", "Middle button"),
@@ -1153,6 +1157,15 @@ fn page_text(page: Page) -> &'static TextEntry {
     }
 }
 
+/// The line under a row's name, for the rows that have one (section 10.9).
+fn row_note(row: Row) -> Option<&'static TextEntry> {
+    match row {
+        Row::ArrowsMovePacks => Some(&ARROWS_MOVE_PACKS_NOTE),
+        Row::NetworkDiagnostics => Some(&NETWORK_DIAGNOSTICS_NOTE),
+        _ => None,
+    }
+}
+
 /// The label of a row.
 fn row_text(row: Row) -> &'static TextEntry {
     match row {
@@ -1168,6 +1181,7 @@ fn row_text(row: Row) -> &'static TextEntry {
         Row::RotationSpeed => &ROTATION_SPEED,
         Row::EdgeScrolling => &EDGE_SCROLLING,
         Row::CameraEasing => &CAMERA_EASING,
+        Row::ArrowsMovePacks => &ARROWS_MOVE_PACKS,
         Row::ReducedMotion => &REDUCED_MOTION,
         Row::TeamPatterns => &TEAM_PATTERNS,
         Row::HealthBars => &HEALTH_BARS,
@@ -1216,6 +1230,8 @@ pub const TEXT: &[TextEntry] = &[
     ROTATION_SPEED,
     EDGE_SCROLLING,
     CAMERA_EASING,
+    ARROWS_MOVE_PACKS,
+    ARROWS_MOVE_PACKS_NOTE,
     COLUMN_ACTION,
     COLUMN_FIRST,
     COLUMN_SECOND,
@@ -1309,6 +1325,4 @@ pub const TEXT: &[TextEntry] = &[
     FIXED[6].1,
     FIXED[7].0,
     FIXED[7].1,
-    FIXED[8].0,
-    FIXED[8].1,
 ];

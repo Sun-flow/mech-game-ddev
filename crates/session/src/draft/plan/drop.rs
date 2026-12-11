@@ -1,0 +1,265 @@
+//! Where a bought pack drops (SPECS.md rule R8.25, section 10.5 "Buying").
+//!
+//! A bought pack drops into its owner's deploy zone at the free spot nearest
+//! the zone's centre: of all centres in whole world units at which its box
+//! is validly placed (R8.24), the one at the smallest straight-line distance
+//! from the centre of the deploy zone; on a tie, the one with the smaller y,
+//! then the smaller x (Q147).
+//!
+//! The search is exact and works on raw fixed-point integers. The box of a
+//! pack centred on c overlaps an obstacle (the box of another pack of the
+//! owner, or a wall's blocked rectangle) exactly when c lies strictly inside
+//! the obstacle grown by the box's half size on every side. The valid
+//! centres are therefore the zone shrunk by the half size, less those grown
+//! obstacles. The rows of whole y in the shrunk zone are searched from the
+//! centre's row outward: on a row the grown obstacles that reach it block
+//! open intervals of x, and the free whole x nearest the centre is the whole
+//! x beside the centre or one that borders a blocked interval. The search
+//! ends at the first row that lies further from the centre than the best
+//! spot found, because every spot from there on is further still; with the
+//! centre free that is after a row or two, and only a zone without room is
+//! searched whole.
+
+use sim::data::wall_layout;
+use sim::field::blocked_rect;
+use sim::rules::pack_box;
+use sim::{Direction, Fx, MatchState, Rect, RoundPlan, Slot, UnitKind, Vec2};
+
+use super::edits::deploy_zone;
+
+#[cfg(test)]
+mod tests;
+
+/// The raw value of one world unit.
+const ONE: i64 = 1 << Fx::FRACTION_BITS;
+
+/// Section 10.5, "Buying" (A90): whether a bought pack starts rotated, for a
+/// seat whose starting camera direction is `camera_up` (section 12.5: the
+/// world direction that points up the screen). The pack starts turned so
+/// that its width runs across the owner's screen: rotated where the
+/// direction is along x, as for both seats of `duel`, and not rotated where
+/// it is along y. `build.rotate` turns it from there as usual; the rules of
+/// placement are not changed by it.
+pub(super) fn drops_rotated(camera_up: Direction) -> bool {
+    camera_up.x != 0 && camera_up.y == 0
+}
+
+/// R8.25: where a pack of `kind`, turned as `rotated` says, drops when the
+/// player in `slot` buys it with `plan` as the draft stands: the free spot
+/// nearest the centre of the deploy zone, or `None` when the zone has no
+/// room for it. Free is valid by R8.24: inside the deploy zone, clear of
+/// the player's packs from earlier rounds and of this plan's packs, and
+/// clear of every wall's blocked rectangle.
+pub(super) fn drop_spot(
+    state: &MatchState,
+    slot: Slot,
+    plan: &RoundPlan,
+    kind: UnitKind,
+    rotated: bool,
+) -> Option<Vec2> {
+    let zone = deploy_zone(state, slot)?;
+    let half_size = pack_box(kind, Vec2::ZERO, rotated).max;
+    let from_earlier_rounds = state
+        .player(slot)
+        .into_iter()
+        .flat_map(|player| &player.packs)
+        .map(|placed| pack_box(placed.kind, placed.centre, placed.rotated));
+    let from_this_plan = plan.packs.iter().filter_map(|planned| {
+        let kind = UnitKind::from_number(planned.kind)?;
+        Some(pack_box(kind, planned.centre, planned.rotated))
+    });
+    let walls = wall_layout(state.wall_layout)
+        .into_iter()
+        .flat_map(|row| row.walls)
+        .map(blocked_rect);
+    let obstacles: Vec<Rect> = from_earlier_rounds
+        .chain(from_this_plan)
+        .chain(walls)
+        .collect();
+    nearest_free_centre(&zone, half_size, &obstacles)
+}
+
+/// Of all points with whole coordinates at which a box of half size
+/// `half_size` lies inside `zone` (touching its edge is allowed) and
+/// overlaps none of `obstacles` (touching one is allowed), the one nearest
+/// the centre of `zone`; on a tie the one with the smaller y, then the
+/// smaller x. `None` when there is no such point.
+fn nearest_free_centre(zone: &Rect, half_size: Vec2, obstacles: &[Rect]) -> Option<Vec2> {
+    let (half_x, half_y) = (raw(half_size.x), raw(half_size.y));
+    // The centres at which the box is inside the zone, as whole numbers.
+    let columns = whole_numbers_within(raw(zone.min.x) + half_x, raw(zone.max.x) - half_x)?;
+    let rows = whole_numbers_within(raw(zone.min.y) + half_y, raw(zone.max.y) - half_y)?;
+    // Twice the zone's centre, raw: distances are compared doubled, so that
+    // a centre on a half raw unit stays a whole number.
+    let centre_twice = (
+        raw(zone.min.x) + raw(zone.max.x),
+        raw(zone.min.y) + raw(zone.max.y),
+    );
+    // Each obstacle that has an inside, grown by the half size: the box
+    // overlaps the obstacle exactly when its centre is strictly inside.
+    let grown: Vec<Grown> = obstacles
+        .iter()
+        .filter(|obstacle| obstacle.min.x < obstacle.max.x && obstacle.min.y < obstacle.max.y)
+        .map(|obstacle| Grown {
+            x: (raw(obstacle.min.x) - half_x, raw(obstacle.max.x) + half_x),
+            y: (raw(obstacle.min.y) - half_y, raw(obstacle.max.y) + half_y),
+        })
+        .collect();
+    let mut best: Option<Spot> = None;
+    let mut reaching = Vec::new();
+    let mut blocked = Vec::new();
+    for y in rows_outward(rows, centre_twice.1) {
+        // A spot on this row is at least as far from the centre as the row.
+        let down = i128::from(2 * y * ONE - centre_twice.1);
+        if best.is_some_and(|best| down * down > best.distance) {
+            break;
+        }
+        reaching.clear();
+        reaching.extend(
+            grown
+                .iter()
+                .filter(|grown| grown.y.0 < y * ONE && y * ONE < grown.y.1)
+                .map(|grown| grown.x),
+        );
+        merge_spans(&mut reaching, &mut blocked);
+        let Some(x) = nearest_free_on_row(columns, centre_twice.0, &blocked) else {
+            continue;
+        };
+        let spot = Spot::new(x, y, centre_twice);
+        if best.is_none_or(|best| spot < best) {
+            best = Some(spot);
+        }
+    }
+    let best = best?;
+    Some(Vec2 {
+        x: Fx::from_int(i32::try_from(best.x).ok()?),
+        y: Fx::from_int(i32::try_from(best.y).ok()?),
+    })
+}
+
+/// An obstacle grown by the box's half size: the open spans of raw x and of
+/// raw y in which the box's centre makes the two overlap.
+struct Grown {
+    /// From and to along x, both outside the span.
+    x: (i64, i64),
+    /// From and to along y, both outside the span.
+    y: (i64, i64),
+}
+
+/// A candidate spot. The derived order is the rule's: the smaller distance
+/// from the zone's centre, then the smaller y, then the smaller x.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+struct Spot {
+    /// The square of twice the straight-line distance from the zone's
+    /// centre, in raw units: exact, and in the order of the distance.
+    distance: i128,
+    /// The whole y.
+    y: i64,
+    /// The whole x.
+    x: i64,
+}
+
+impl Spot {
+    /// The spot at whole (x, y), for a zone whose centre, doubled and raw,
+    /// is `centre_twice`.
+    fn new(x: i64, y: i64, centre_twice: (i64, i64)) -> Spot {
+        let across = i128::from(2 * x * ONE - centre_twice.0);
+        let down = i128::from(2 * y * ONE - centre_twice.1);
+        Spot {
+            distance: across * across + down * down,
+            y,
+            x,
+        }
+    }
+}
+
+/// The whole y from `rows.0` to `rows.1`, each once, in the order of their
+/// distance from the centre, whose raw y doubled is `centre_twice`: never a
+/// row before one that is nearer.
+fn rows_outward(rows: (i64, i64), centre_twice: i64) -> impl Iterator<Item = i64> {
+    // Two cursors leave the centre: one goes down the whole numbers at or
+    // below it, the other up those above it. The nearer goes next.
+    let below_centre = centre_twice.div_euclid(2 * ONE).clamp(rows.0 - 1, rows.1);
+    let mut lower = below_centre;
+    let mut upper = below_centre + 1;
+    let distance = move |y: i64| (2 * y * ONE - centre_twice).abs();
+    std::iter::from_fn(move || {
+        let (has_lower, has_upper) = (lower >= rows.0, upper <= rows.1);
+        let take_lower = match (has_lower, has_upper) {
+            (false, false) => return None,
+            (true, false) => true,
+            (false, true) => false,
+            (true, true) => distance(lower) <= distance(upper),
+        };
+        if take_lower {
+            lower -= 1;
+            Some(lower + 1)
+        } else {
+            upper += 1;
+            Some(upper - 1)
+        }
+    })
+}
+
+/// On one row: the whole x from `columns.0` to `columns.1` that lies in none
+/// of the `blocked` open spans of raw x and is nearest the centre, whose raw
+/// x doubled is `centre_twice`; of two equally near, the smaller.
+fn nearest_free_on_row(
+    columns: (i64, i64),
+    centre_twice: i64,
+    blocked: &[(i64, i64)],
+) -> Option<i64> {
+    // The free whole numbers of the row form runs. The nearest point of a
+    // run to the centre is the centre itself rounded down or up, when the
+    // run holds it, and otherwise an end of the run: the first or last
+    // column, or the last whole number at or below the start of a blocked
+    // span, or the first at or above its end.
+    let below_centre = centre_twice.div_euclid(2 * ONE);
+    let beside_centre = [below_centre, below_centre + 1]
+        .into_iter()
+        .map(|x| x.clamp(columns.0, columns.1));
+    let beside_blocked = blocked
+        .iter()
+        .flat_map(|&(from, to)| [from.div_euclid(ONE), ceil_div(to, ONE)]);
+    beside_centre
+        .chain(beside_blocked)
+        .filter(|&x| columns.0 <= x && x <= columns.1)
+        .filter(|&x| {
+            !blocked
+                .iter()
+                .any(|&(from, to)| from < x * ONE && x * ONE < to)
+        })
+        .min_by_key(|&x| ((2 * x * ONE - centre_twice).abs(), x))
+}
+
+/// Fills `merged` with the open spans of `spans` in ascending order, two
+/// that share a point made one: the same set of blocked x in fewer spans.
+/// Spans that only touch stay apart, because the point where they touch is
+/// in neither. `spans` is left sorted.
+fn merge_spans(spans: &mut [(i64, i64)], merged: &mut Vec<(i64, i64)>) {
+    spans.sort_unstable();
+    merged.clear();
+    for &(from, to) in spans.iter() {
+        match merged.last_mut() {
+            Some(last) if from < last.1 => last.1 = last.1.max(to),
+            _ => merged.push((from, to)),
+        }
+    }
+}
+
+/// The whole numbers n with `from` <= n x one world unit <= `to`, both raw,
+/// as the first and the last; `None` when there is none.
+fn whole_numbers_within(from: i64, to: i64) -> Option<(i64, i64)> {
+    let (first, last) = (ceil_div(from, ONE), to.div_euclid(ONE));
+    (first <= last).then_some((first, last))
+}
+
+/// `value` / `divisor` rounded up, for a `divisor` above zero.
+fn ceil_div(value: i64, divisor: i64) -> i64 {
+    -(-value).div_euclid(divisor)
+}
+
+/// The raw value of `value`, widened so that sums cannot overflow.
+fn raw(value: Fx) -> i64 {
+    i64::from(value.raw())
+}

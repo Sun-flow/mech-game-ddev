@@ -1,6 +1,6 @@
 //! The field: the arena view as one stop of the Tab order (SPECS.md section
 //! 10.5, "Focus and the field" and "Controls"). It turns the mouse and the
-//! keys into a ghost, a selection, a drag and edits of the draft plan, and
+//! keys into a selection, a drag and edits of the draft plan, and
 //! draws what the world's drawing does not: the labels above the packs and
 //! the selection box.
 
@@ -10,7 +10,6 @@ use egui::{
     Stroke, StrokeKind, TextStyle, Ui, WidgetInfo,
 };
 use session::DraftEdit;
-use session::draft::landing;
 use sim::rules::pack_box;
 use sim::{Direction, Fx, PackId, Vec2};
 
@@ -18,7 +17,7 @@ use super::{Build, FieldPack, State, pack_label, texts};
 use crate::base::context::text;
 use crate::base::scale;
 use crate::base::theme::{COLOURS, colour, font};
-use crate::frame::{DragPreview, GhostPack, UiOutput};
+use crate::frame::{DragPreview, UiOutput};
 
 /// The step of the arrow keys in the field, in world units; with Shift held
 /// it is 1 (section 12.4, "Placement step by keyboard").
@@ -60,8 +59,6 @@ pub(super) enum Drag {
 /// What the field hands out for the world's drawing and the camera.
 #[derive(Clone, Debug, Default)]
 pub(super) struct Shown {
-    /// The placement ghost.
-    pub ghost: Option<GhostPack>,
     /// The packs being dragged.
     pub drag: Option<DragPreview>,
     /// The camera panned by the arrow keys while nothing is being placed or
@@ -252,27 +249,6 @@ fn take_arrows(ctx: &egui::Context) -> Vec<Arrow> {
     arrows
 }
 
-/// Takes this frame's presses of Enter without Ctrl or Alt, and says
-/// whether any was made with Shift held.
-fn take_enter(ctx: &egui::Context) -> Option<bool> {
-    let mut pressed: Option<bool> = None;
-    ctx.input_mut(|input| {
-        input.events.retain(|event| match event {
-            egui::Event::Key {
-                key: Key::Enter,
-                pressed: true,
-                modifiers,
-                ..
-            } if !(modifiers.ctrl || modifiers.alt || modifiers.command) => {
-                pressed = Some(pressed.unwrap_or(false) || modifiers.shift);
-                false
-            }
-            _ => true,
-        });
-    });
-    pressed
-}
-
 /// Shows the field for one frame in `ui`, whose region is the arena view.
 pub(super) fn show(
     ui: &mut Ui,
@@ -306,20 +282,6 @@ pub(super) fn show(
             );
         });
     }
-    if state.focus_field {
-        // A mouse click on a shop item would take the focus straight back
-        // (egui gives it up on any click outside the focused widget, also in
-        // a repeated pass), so the field asks for it once the click is over.
-        let clicking = ui.input(|input| {
-            input.pointer.any_click() || input.pointer.any_pressed() || input.pointer.any_released()
-        });
-        if clicking {
-            ui.ctx().request_repaint();
-        } else {
-            state.focus_field = false;
-            response.request_focus();
-        }
-    }
     let pressed = response.clicked()
         || response.secondary_clicked()
         || response.drag_started()
@@ -332,22 +294,6 @@ pub(super) fn show(
         mouse(&ctx, &response, state, build, projection, out);
     }
 
-    shown.ghost = state.placing.map(|placing| {
-        let landed = landing(
-            build.state(),
-            build.slot(),
-            build.plan(),
-            placing.kind,
-            placing.wanted,
-            placing.rotated,
-        );
-        GhostPack {
-            kind: placing.kind,
-            centre: landed.centre,
-            rotated: placing.rotated,
-            valid: landed.fault.is_none(),
-        }
-    });
     shown.drag = match &state.drag {
         Some(Drag::Packs { packs, delta, .. }) => Some(DragPreview {
             packs: packs.clone(),
@@ -380,8 +326,8 @@ pub(super) fn show(
     shown
 }
 
-/// The keys while the field has focus: the arrow keys move the ghost or the
-/// selected packs, or pan the camera; Enter places (section 10.5).
+/// The keys while the field has focus: the arrow keys move the selected
+/// packs, or pan the camera (section 10.5).
 fn keys(
     ctx: &egui::Context,
     state: &mut State,
@@ -401,17 +347,7 @@ fn keys(
             x: Fx::from_int(i32::from(axis.x) * step),
             y: Fx::from_int(i32::from(axis.y) * step),
         };
-        if let Some(placing) = &mut state.placing {
-            let landed = landing(
-                build.state(),
-                build.slot(),
-                build.plan(),
-                placing.kind,
-                placing.wanted,
-                placing.rotated,
-            );
-            placing.wanted = landed.centre + delta;
-        } else if !movable.is_empty() {
+        if !movable.is_empty() {
             let edit = DraftEdit::Move {
                 packs: movable.clone(),
                 delta,
@@ -419,15 +355,12 @@ fn keys(
             state.edit(out, build, edit).ok();
         }
     }
-    if state.placing.is_none() && movable.is_empty() {
+    if movable.is_empty() {
         let held = |key| ctx.input(|input| input.key_down(key) && !input.modifiers.shift);
         shown.camera.pan_up = held(Key::ArrowUp);
         shown.camera.pan_down = held(Key::ArrowDown);
         shown.camera.pan_left = held(Key::ArrowLeft);
         shown.camera.pan_right = held(Key::ArrowRight);
-    }
-    if let Some(keep) = take_enter(ctx) {
-        state.place(build, out, keep);
     }
 }
 
@@ -441,25 +374,6 @@ fn mouse(
     out: &mut UiOutput,
 ) {
     let shift = ctx.input(|input| input.modifiers.shift);
-    if let Some(placing) = &mut state.placing {
-        let hover = response.hover_pos();
-        if hover.is_some()
-            && hover != placing.pointer
-            && let Some(point) = hover.and_then(|pos| projection.to_world(pos))
-        {
-            placing.wanted = whole_point(point, state.grid);
-            placing.pointer = hover;
-        }
-        if response.clicked_by(PointerButton::Primary)
-            || response.drag_stopped_by(PointerButton::Primary)
-        {
-            state.place(build, out, shift);
-        } else if response.clicked_by(PointerButton::Secondary) {
-            state.placing = None;
-        }
-        return;
-    }
-
     if response.drag_started_by(PointerButton::Primary) {
         let origin = ctx
             .input(|input| input.pointer.press_origin())

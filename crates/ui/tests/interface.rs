@@ -13,7 +13,7 @@ use session::view::{
 };
 use session::{Command, PresentationEvent, StartBlocked};
 use settings::{Action, Bindings, KeyChord, Settings};
-use sim::{Direction, PackId, Slot, TechMask, UnitKind, Vec2, WallLayoutId};
+use sim::{PackId, Slot, TechMask, UnitKind, Vec2, WallLayoutId};
 use ui::base::context::ScreenContext;
 use ui::base::scale::{
     CHART_SEGMENT_GAP_POINTS, DAMAGE_CHART_ROWS_SHOWN, MATCH_BAR_HEIGHT_POINTS,
@@ -25,8 +25,8 @@ use ui::debug::{
     DebugRequest, DebugViewChoices, SandboxRequest, SandboxSetup, SandboxSide, SandboxSpeed,
 };
 use ui::frame::{
-    AppRequest, AppStatus, DebugTimings, DragPreview, GhostPack, Monitor, UiInput, UiOutput,
-    VideoMode, WorldOverlay,
+    AppRequest, AppStatus, DebugTimings, DragPreview, Monitor, UiInput, UiOutput, VideoMode,
+    WorldOverlay,
 };
 use ui::screens::build::{HINT_LINE, Hint, HintEffect, HintKey};
 use ui::{Screen, Ui};
@@ -358,15 +358,16 @@ fn section_5_4_what_a_frame_returns() {
     assert_eq!(world, WorldOverlay::default());
     assert_eq!(debug_views, DebugViewChoices::default());
 
-    // Section 10.5: the selection, the placement ghost and the grid.
+    // Section 10.5: the selection, a drag and the grid. The patterns name
+    // every field: there is no placement ghost (Q136).
+    let WorldOverlay {
+        selection,
+        drag,
+        grid,
+    } = WorldOverlay::default();
+    assert!(selection.is_empty() && drag.is_none() && !grid);
     let overlay = WorldOverlay {
         selection: vec![PackId(1)],
-        ghost: Some(GhostPack {
-            kind: UnitKind::Chaff,
-            centre: Vec2::ZERO,
-            rotated: true,
-            valid: true,
-        }),
         // Section 10.5, "Move": "drag a selected pack; all selected packs
         // move together".
         drag: Some(DragPreview {
@@ -379,29 +380,12 @@ fn section_5_4_what_a_frame_returns() {
     assert_ne!(overlay, WorldOverlay::default());
 }
 
-/// Section 10.5, "Placing": on an invalid spot "the ghost is drawn in the
-/// warning colour, outline and units, and carries a cross; no sentence is
-/// shown"; a drag over such a spot is drawn the same way. So a ghost and a
-/// drag say whether they are valid and nothing about why: the patterns below
-/// name every field.
+/// Section 10.5: "while a drag is over such a spot the dragged packs are
+/// drawn in the warning colour with a cross" (A93), without a sentence. So
+/// a drag says whether it is valid and nothing about why: the pattern below
+/// names every field.
 #[test]
-fn section_10_5_an_invalid_ghost_or_drag_carries_no_reason() {
-    let GhostPack {
-        kind,
-        centre,
-        rotated,
-        valid,
-    } = GhostPack {
-        kind: UnitKind::Striker,
-        centre: Vec2::ZERO,
-        rotated: true,
-        valid: false,
-    };
-    assert_eq!(
-        (kind, centre, rotated, valid),
-        (UnitKind::Striker, Vec2::ZERO, true, false)
-    );
-
+fn section_10_5_an_invalid_drag_carries_no_reason() {
     let DragPreview {
         packs,
         delta,
@@ -422,20 +406,26 @@ fn section_10_5_an_invalid_ghost_or_drag_carries_no_reason() {
 fn section_10_5_with_nothing_selected_there_is_no_pack_panel() {
     let nothing_selected = WorldOverlay::default();
     assert!(nothing_selected.selection.is_empty());
-    assert!(nothing_selected.ghost.is_none());
 }
 
-/// Section 10.5, "Placing": "The ghost starts turned so that the pack's
+/// Section 10.5, "Buying": a bought pack "starts turned so that the pack's
 /// width runs across the owner's screen at the seat's starting camera
 /// direction: for a seat whose direction (section 12.5) is along x, as both
-/// seats of `duel` are, it starts rotated". The Build screen asks one
-/// function, with the seat's direction from the layout table.
+/// seats of `duel` are, it starts rotated". The draft plan turns it when it
+/// drops the pack (R8.25), so the Build screen only sends the buy.
 #[test]
-fn section_10_5_a_fresh_ghost_is_turned_by_the_seats_camera_direction() {
-    let _starts_rotated: fn(Direction) -> bool = ui::screens::build::ghost_starts_rotated;
+fn section_10_5_a_bought_pack_is_turned_by_the_seats_camera_direction() {
     for seat in sim::data::layout(sim::LayoutId::Duel).seats {
         assert_ne!(seat.camera_up.x, 0, "a seat of `duel` looks along x");
         assert_eq!(seat.camera_up.y, 0);
+        let mut state = sim::rules::new_match(sim::LayoutId::Duel, sim::WallLayoutId::NONE);
+        sim::rules::begin_round(&mut state);
+        let mut draft = session::DraftPlan::new(seat.slot);
+        let buy = session::DraftEdit::Buy {
+            kind: UnitKind::Striker,
+        };
+        assert_eq!(draft.apply(&state, &buy), Ok(()));
+        assert!(draft.plan().packs[0].rotated, "{seat:?}");
     }
 }
 

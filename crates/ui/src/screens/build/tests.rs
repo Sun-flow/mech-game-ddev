@@ -27,7 +27,7 @@ use crate::base::access::harness::{Fixture, check_screen, focused_stop, press, t
 use crate::base::access::text_table_problems;
 use crate::base::text::{TextOwner, parts};
 use crate::base::{focus, scale};
-use crate::frame::{GhostPack, UiInput, UiOutput};
+use crate::frame::{UiInput, UiOutput};
 
 // ---------------------------------------------------------------------------
 // The match the tests play: the mockups' match at round 3 (section 15.4,
@@ -248,6 +248,51 @@ impl Driver {
             .expect("the setup's edit is valid");
     }
 
+    /// Sets a test up: buys a pack of `kind` and brings it to (x, y),
+    /// turned as `rotated` says, by the edits a player makes: the pack
+    /// drops near the centre of the deploy zone, rotated for this seat
+    /// (R8.25), and is moved from there, and turned where it must be. That
+    /// is two or three steps of the undo history.
+    fn place(&mut self, kind: UnitKind, x: i32, y: i32, rotated: bool) {
+        self.edit(buy(kind));
+        let dropped = *self.draft.plan().packs.last().expect("the pack bought");
+        let id = PackId(dropped.first_unit_id.0);
+        let to = point(x, y);
+        // It turns where it dropped and then moves, or moves and then
+        // turns, whichever the rules allow from here.
+        let orders: &[&[bool]] = if dropped.rotated == rotated {
+            &[&[false]]
+        } else {
+            &[&[true, false], &[false, true, false]]
+        };
+        let arrived = orders.iter().find_map(|order| {
+            let mut trial = self.draft.clone();
+            for &turn in *order {
+                let now = trial
+                    .plan()
+                    .packs
+                    .iter()
+                    .find(|pack| pack.first_unit_id == dropped.first_unit_id)?
+                    .centre;
+                let edit = if turn {
+                    DraftEdit::Rotate { packs: vec![id] }
+                } else if now == to {
+                    continue;
+                } else {
+                    DraftEdit::Move {
+                        packs: vec![id],
+                        delta: to - now,
+                    }
+                };
+                trial.apply(&self.match_state, &edit).ok()?;
+            }
+            Some(trial)
+        });
+        self.draft = arrived.expect("the setup's pack can be brought to its place");
+        let placed = *self.draft.plan().packs.last().expect("the pack bought");
+        assert_eq!((placed.centre, placed.rotated), (to, rotated));
+    }
+
     fn frame(&mut self, ui: &mut egui::Ui) {
         let plan = self.draft.plan().clone();
         let view = match_view(&self.match_state, &plan, self.stage, self.draft.can_undo());
@@ -350,10 +395,6 @@ fn edits(harness: &Harness<'_, Driver>) -> Vec<DraftEdit> {
         .collect()
 }
 
-fn ghost(harness: &Harness<'_, Driver>) -> Option<GhostPack> {
-    harness.state().out.world.ghost
-}
-
 fn selection(harness: &Harness<'_, Driver>) -> Vec<PackId> {
     harness.state().out.world.selection.clone()
 }
@@ -454,12 +495,8 @@ fn choose(harness: &mut Harness<'_, Driver>, kind: UnitKind) {
     key(harness, Modifiers::NONE, Key::Enter);
 }
 
-fn buy(kind: UnitKind, x: i32, y: i32, rotated: bool) -> DraftEdit {
-    DraftEdit::Buy {
-        kind,
-        centre: point(x, y),
-        rotated,
-    }
+fn buy(kind: UnitKind) -> DraftEdit {
+    DraftEdit::Buy { kind }
 }
 
 /// The ID the draft gives the next pack bought: Kestrel's next counter is 7.
@@ -468,21 +505,6 @@ const FIRST_NEW: PackId = PackId(7);
 // ---------------------------------------------------------------------------
 // The interface's functions.
 // ---------------------------------------------------------------------------
-
-/// A90, section 10.5 "Placing": a fresh ghost starts rotated for a seat
-/// whose camera direction is along x (both seats of `duel`), and not for
-/// one along y (the seats of `test-8`).
-#[test]
-fn a90_a_fresh_ghost_lies_across_the_owners_screen() {
-    for seat in layout(LayoutId::Duel).seats {
-        assert!(ghost_starts_rotated(seat.camera_up), "{seat:?}");
-    }
-    for seat in layout(LayoutId::Test8).seats {
-        assert!(!ghost_starts_rotated(seat.camera_up), "{seat:?}");
-    }
-    assert!(ghost_starts_rotated(Direction { x: -1, y: 0 }));
-    assert!(!ghost_starts_rotated(Direction { x: 0, y: 1 }));
-}
 
 /// Section 10.5, the toolbar: with the default keys the hint line reads as
 /// the spec quotes it.
@@ -522,8 +544,6 @@ fn section_10_5_the_screens_texts() {
     let english: Vec<&str> = TEXT.iter().map(|entry| entry.english).collect();
     for sentence in [
         "Not enough gold",
-        "You need a pack of this kind",
-        "A tech bought this round needs this pack",
         "Owned",
         "Buy",
         "Undo",
@@ -561,7 +581,14 @@ fn section_10_5_the_screens_texts() {
     assert_eq!(texts::tech_name(Tech::HighCaliber), "High-Caliber");
     assert_eq!(texts::tech_name(Tech::FlakBurst), "Flak Burst");
     assert_eq!(texts::tech_effect(Tech::HighCaliber), "Damage x 23/20.");
-    assert_eq!(TEXT.len(), 56 + 2 * 13 + 2 * 31);
+    // Q126, Q151: the two sentences no edit can lead to any more are gone.
+    for gone in [
+        "You need a pack of this kind",
+        "A tech bought this round needs this pack",
+    ] {
+        assert!(!english.contains(&gone), "{gone}");
+    }
+    assert_eq!(TEXT.len(), 54 + 2 * 13 + 2 * 31);
 }
 
 /// A99: the label above a pack's box, "Strikers · R2"; the words of
@@ -660,7 +687,7 @@ fn section_10_5_the_top_bar() {
     }
     assert!(harness.query_by_label("Army value").is_some());
     assert!(harness.query_by_label("400").is_some(), "200 + 200");
-    let harness = started(|driver| driver.edit(buy(UnitKind::Artillery, 100, 300, false)));
+    let harness = started(|driver| driver.place(UnitKind::Artillery, 100, 300, false));
     assert!(harness.query_by_label("300").is_some(), "gold 600 - 300");
     assert!(harness.query_by_label("1 / 3").is_some());
     assert!(harness.query_by_label("700").is_some(), "army 400 + 300");
@@ -704,42 +731,90 @@ fn section_10_5_the_tab_order_is_shop_field_toolbar() {
 }
 
 // ---------------------------------------------------------------------------
-// Placing.
+// Buying.
 // ---------------------------------------------------------------------------
 
-/// Section 10.5, "Focus and the field": choosing a shop item moves focus
-/// to the field, with the ghost at the centre of the deploy zone, rotated
-/// for seat 0 of `duel` (A90).
+/// Section 10.5, "Buying": Enter on a shop item buys the pack at once. It
+/// drops at the centre of the deploy zone, (240, 840), rotated for seat 0
+/// of `duel` (A90), and becomes the selection, alone; focus stays on the
+/// shop item. There is no placement ghost (Q136).
 #[test]
-fn section_10_5_choosing_a_shop_item_starts_a_ghost_on_the_field() {
+fn section_10_5_enter_on_a_shop_item_buys_the_pack_at_once() {
     let mut harness = started(|_| {});
+    act(&mut harness, &[Action::BuildNextPack]);
+    assert_eq!(selection(&harness), vec![STRIKERS]);
     key(&mut harness, Modifiers::NONE, Key::Enter);
-    assert_eq!(focused_label(&harness).as_deref(), Some("Field"));
+    assert_eq!(edits(&harness), vec![buy(UnitKind::Chaff)]);
+    let plan = harness.state().draft.plan().clone();
+    assert_eq!(plan.packs.len(), 1);
     assert_eq!(
-        ghost(&harness),
-        Some(GhostPack {
-            kind: UnitKind::Chaff,
-            centre: point(240, 840),
-            rotated: true,
-            valid: true,
-        })
+        (plan.packs[0].centre, plan.packs[0].rotated),
+        (point(240, 840), true)
     );
-    assert!(edits(&harness).is_empty());
+    assert_eq!(PackId(plan.packs[0].first_unit_id.0), FIRST_NEW);
+    assert_eq!(selection(&harness), vec![FIRST_NEW]);
+    assert_eq!(focused_label(&harness).as_deref(), Some("Chaff"));
 }
 
-/// Section 10.5, "Controls": a click on a shop item chooses it too, and
-/// focus goes to the field, not to the item.
+/// Section 10.5, "Controls": a click on a shop item buys the pack too, and
+/// the new pack is the selection.
 #[test]
-fn section_10_5_a_click_on_a_shop_item_starts_a_ghost() {
+fn section_10_5_a_click_on_a_shop_item_buys_the_pack() {
     let mut harness = started(|_| {});
     let item = harness.get_by_label("Bruisers").rect().center();
     click_at(&mut harness, item, PointerButton::Primary, false);
-    assert_eq!(
-        ghost(&harness).map(|ghost| ghost.kind),
-        Some(UnitKind::Bruiser)
-    );
     harness.run_ok();
-    assert_eq!(focused_label(&harness).as_deref(), Some("Field"));
+    assert_eq!(edits(&harness), vec![buy(UnitKind::Bruiser)]);
+    assert_eq!(selection(&harness), vec![FIRST_NEW]);
+    // Rotated Bruisers are 30 x 67.5 and the centre of the zone is free.
+    let bought = harness.state().draft.plan().packs[0];
+    assert_eq!((bought.centre, bought.rotated), (point(240, 840), true));
+}
+
+/// Section 10.5, "Buying": focus stays on the shop item, so several packs
+/// are bought in a row; each drops at the free spot nearest the centre of
+/// the zone and is the selection in turn. After 3 the item cannot be
+/// bought (R8.25).
+#[test]
+fn section_10_5_packs_are_bought_in_a_row_from_the_shop() {
+    let mut harness = started(|_| {});
+    for _ in 0..3 {
+        press(&mut harness, Modifiers::NONE, Key::ArrowDown);
+    }
+    assert_eq!(focused_label(&harness).as_deref(), Some("Sniper"));
+    let mut selected = Vec::new();
+    for _ in 0..4 {
+        key(&mut harness, Modifiers::NONE, Key::Enter);
+        selected.push(selection(&harness));
+    }
+    assert_eq!(edits(&harness), vec![buy(UnitKind::Sniper); 3]);
+    // Snipers are 20 x 20: the centre, then 20 from it with the smaller y,
+    // then 20 from it with the smaller x.
+    let centres: Vec<Vec2> = harness
+        .state()
+        .draft
+        .plan()
+        .packs
+        .iter()
+        .map(|pack| pack.centre)
+        .collect();
+    assert_eq!(
+        centres,
+        vec![point(240, 840), point(240, 820), point(220, 840)]
+    );
+    let third = PackId(FIRST_NEW.0 + 2);
+    assert_eq!(
+        selected,
+        vec![
+            vec![FIRST_NEW],
+            vec![PackId(FIRST_NEW.0 + 1)],
+            vec![third],
+            vec![third]
+        ]
+    );
+    assert_eq!(focused_label(&harness).as_deref(), Some("Sniper"));
+    // "Sniper" is also the panel's heading now; every item is disabled.
+    assert!(harness.get_by_label("Chaff").accesskit_node().is_disabled());
 }
 
 /// Section 10.5, the toolbar: Undo, Grid, Rotate and Sell each carry their
@@ -764,103 +839,19 @@ fn section_10_5_the_toolbar_tooltips_name_the_keys() {
     );
 }
 
-/// Section 10.5, "Controls", Place: the arrow keys move the ghost by 10, by
-/// 1 with Shift, along the screen's directions: for seat 0 up the screen is
-/// +x and its right is +y (section 12.5).
+/// Section 10.5, "Controls": Escape clears the selection, or else is left
+/// for the escape menu. A pack just bought is the selection, so Escape
+/// clears that and takes nothing back.
 #[test]
-fn section_10_5_the_arrow_keys_move_the_ghost() {
+fn section_10_5_escape_clears_the_selection_then_opens_the_menu() {
     let mut harness = started(|_| {});
     key(&mut harness, Modifiers::NONE, Key::Enter);
-    key(&mut harness, Modifiers::NONE, Key::ArrowUp);
-    assert_eq!(
-        ghost(&harness).map(|ghost| ghost.centre),
-        Some(point(250, 840))
-    );
-    key(&mut harness, Modifiers::SHIFT, Key::ArrowUp);
-    assert_eq!(
-        ghost(&harness).map(|ghost| ghost.centre),
-        Some(point(251, 840))
-    );
-    key(&mut harness, Modifiers::NONE, Key::ArrowRight);
-    assert_eq!(
-        ghost(&harness).map(|ghost| ghost.centre),
-        Some(point(251, 850))
-    );
-    key(&mut harness, Modifiers::SHIFT, Key::ArrowLeft);
-    assert_eq!(
-        ghost(&harness).map(|ghost| ghost.centre),
-        Some(point(251, 849))
-    );
-    assert_eq!(focused_label(&harness).as_deref(), Some("Field"));
-}
-
-/// Section 10.5, "Placing": the ghost is drawn where the pack would land,
-/// so always inside the deploy zone. The rotated Chaff is 35 across x, so
-/// its centre stops at 17.5.
-#[test]
-fn section_10_5_the_ghost_stays_inside_the_deploy_zone() {
-    let mut harness = started(|_| {});
-    key(&mut harness, Modifiers::NONE, Key::Enter);
-    for _ in 0..30 {
-        key(&mut harness, Modifiers::NONE, Key::ArrowDown);
-    }
-    let ghost = ghost(&harness).expect("a ghost");
-    assert_eq!(ghost.centre.x, Fx::from_decimal(35, 2));
-    assert_eq!(ghost.centre.y, Fx::from_int(840));
-    assert!(ghost.valid);
-}
-
-/// Section 10.5, "Focus and the field": Enter places; the new pack is
-/// selected and placing ends.
-#[test]
-fn section_10_5_enter_places_and_selects_the_new_pack() {
-    let mut harness = started(|_| {});
-    key(&mut harness, Modifiers::NONE, Key::Enter);
-    key(&mut harness, Modifiers::NONE, Key::Enter);
-    assert_eq!(edits(&harness), vec![buy(UnitKind::Chaff, 240, 840, true)]);
-    assert_eq!(ghost(&harness), None);
     assert_eq!(selection(&harness), vec![FIRST_NEW]);
-}
-
-/// Section 10.5: placing with Shift held keeps the ghost for another pack
-/// of the same kind. On the spot just taken it is invalid (A93), and Enter
-/// does nothing there.
-#[test]
-fn a93_shift_keeps_the_ghost_and_an_invalid_spot_places_nothing() {
-    let mut harness = started(|_| {});
-    key(&mut harness, Modifiers::NONE, Key::Enter);
-    key(&mut harness, Modifiers::SHIFT, Key::Enter);
-    assert_eq!(edits(&harness).len(), 1);
-    let kept = ghost(&harness).expect("the ghost stays");
-    assert_eq!(kept.kind, UnitKind::Chaff);
-    assert!(!kept.valid, "it overlaps the pack just placed");
-    key(&mut harness, Modifiers::NONE, Key::Enter);
-    assert_eq!(edits(&harness).len(), 1);
-    // Moved clear of it, it is valid again: the rotated Chaff is 72.5 along
-    // y, so 80 down the screen's right is clear.
-    for _ in 0..8 {
-        key(&mut harness, Modifiers::NONE, Key::ArrowRight);
-    }
-    assert!(ghost(&harness).is_some_and(|ghost| ghost.valid));
-    key(&mut harness, Modifiers::NONE, Key::Enter);
-    assert_eq!(edits(&harness).len(), 2);
-}
-
-/// Section 10.5, "Controls": Escape cancels the placement, or else clears
-/// the selection, or else is left for the escape menu.
-#[test]
-fn section_10_5_escape_cancels_then_clears_then_opens_the_menu() {
-    let mut harness = started(|_| {});
-    key(&mut harness, Modifiers::NONE, Key::Enter);
-    act(&mut harness, &[Action::BuildNextPack]);
-    assert!(ghost(&harness).is_some());
-    escape(&mut harness);
-    assert!(!harness.state().escape_left);
-    assert_eq!(ghost(&harness), None);
-    assert_eq!(selection(&harness), vec![STRIKERS]);
     escape(&mut harness);
     assert!(!harness.state().escape_left);
     assert!(selection(&harness).is_empty());
+    assert_eq!(harness.state().draft.plan().packs.len(), 1);
+    assert_eq!(edits(&harness), vec![buy(UnitKind::Chaff)]);
     escape(&mut harness);
     assert!(harness.state().escape_left);
 }
@@ -876,52 +867,77 @@ fn escape(harness: &mut Harness<'_, Driver>) {
     harness.state_mut().escape_left = left;
 }
 
-/// Section 10.5, "Controls": `build.rotate` turns the ghost; a right click
-/// cancels the placement.
+/// Section 10.5, "Buying": the pack bought is the selection, so
+/// `build.rotate` turns it "as usual" and `build.undo` takes the rotation
+/// and then the buy back.
 #[test]
-fn section_10_5_rotate_turns_the_ghost_and_a_right_click_cancels() {
+fn section_10_5_a_bought_pack_is_rotated_and_undone_from_where_it_dropped() {
     let mut harness = started(|_| {});
     key(&mut harness, Modifiers::NONE, Key::Enter);
     act(&mut harness, &[Action::BuildRotate]);
-    assert_eq!(ghost(&harness).map(|ghost| ghost.rotated), Some(false));
-    act(&mut harness, &[Action::BuildRotate]);
-    assert_eq!(ghost(&harness).map(|ghost| ghost.rotated), Some(true));
-    assert!(edits(&harness).is_empty());
-    let at = on_screen(&harness, 240.0, 840.0);
-    click_at(&mut harness, at, PointerButton::Secondary, false);
-    assert_eq!(ghost(&harness), None);
-    assert!(edits(&harness).is_empty());
-}
-
-/// Section 10.5, "Controls", Place, and A93: the mouse puts the ghost's
-/// centre on the ground point under the cursor, rounded to whole units; over
-/// another pack the ghost is invalid and a click places nothing; on a free
-/// spot a click places it there.
-#[test]
-fn a93_the_ghost_follows_the_mouse_and_a_click_places() {
-    let mut harness = started(|_| {});
-    choose(&mut harness, UnitKind::Striker);
-    let over_strikers = on_screen(&harness, 300.0, 600.0);
-    harness.hover_at(over_strikers);
-    harness.run_ok();
-    let invalid = ghost(&harness).expect("a ghost");
-    assert_eq!(invalid.centre, point(300, 600));
-    assert!(!invalid.valid);
-    click_at(&mut harness, over_strikers, PointerButton::Primary, false);
-    assert!(edits(&harness).is_empty());
-    let free = on_screen(&harness, 120.4, 1300.3);
-    click_at(&mut harness, free, PointerButton::Primary, false);
     assert_eq!(
         edits(&harness),
-        vec![buy(UnitKind::Striker, 120, 1300, true)]
+        vec![
+            buy(UnitKind::Chaff),
+            DraftEdit::Rotate {
+                packs: vec![FIRST_NEW]
+            }
+        ]
     );
-    assert_eq!(selection(&harness), vec![FIRST_NEW]);
+    let turned = harness.state().draft.plan().packs[0];
+    assert_eq!((turned.centre, turned.rotated), (point(240, 840), false));
+    act(&mut harness, &[Action::BuildUndo]);
+    assert!(harness.state().draft.plan().packs[0].rotated);
+    act(&mut harness, &[Action::BuildUndo]);
+    assert!(harness.state().draft.plan().packs.is_empty());
+    assert!(selection(&harness).is_empty());
+    assert!(harness.get_by_label("Undo").accesskit_node().is_disabled());
 }
 
-/// Section 10.5, "Grid": while the grid is shown, mouse placement snaps to
-/// multiples of 10; the toggle lasts across frames and shows on the button.
+/// Section 10.5, "Buying" and A93: the pack bought is "ready to be dragged
+/// from there". Over another pack the drag is invalid and releasing it
+/// moves nothing; on a free spot it moves the pack, by whole units.
 #[test]
-fn section_10_5_the_grid_snaps_the_mouse() {
+fn a93_a_bought_pack_is_dragged_from_where_it_dropped() {
+    let mut harness = started(|_| {});
+    choose(&mut harness, UnitKind::Striker);
+    assert_eq!(selection(&harness), vec![FIRST_NEW]);
+    let dropped = on_screen(&harness, 240.0, 840.0);
+    let over_strikers = on_screen(&harness, 300.0, 600.0);
+    drag(&mut harness, dropped, over_strikers, Modifiers::NONE);
+    harness.run_ok();
+    let preview = harness.state().out.world.drag.clone().expect("a preview");
+    assert_eq!(preview.packs, vec![FIRST_NEW]);
+    assert!(!preview.valid);
+    drop_at(&mut harness, over_strikers, Modifiers::NONE);
+    assert_eq!(edits(&harness), vec![buy(UnitKind::Striker)]);
+
+    let dropped = on_screen(&harness, 240.0, 840.0);
+    let free = on_screen(&harness, 120.4, 1300.3);
+    drag(&mut harness, dropped, free, Modifiers::NONE);
+    harness.run_ok();
+    drop_at(&mut harness, free, Modifiers::NONE);
+    assert_eq!(
+        edits(&harness),
+        vec![
+            buy(UnitKind::Striker),
+            DraftEdit::Move {
+                packs: vec![FIRST_NEW],
+                delta: point(-120, 460),
+            }
+        ]
+    );
+    assert_eq!(
+        harness.state().draft.plan().packs[0].centre,
+        point(120, 1300)
+    );
+}
+
+/// Section 10.5, "Grid": the toggle lasts across frames and shows on the
+/// button. That a drag snaps to multiples of 10 while the grid is shown is
+/// tested with the drag, below.
+#[test]
+fn section_10_5_the_grid_toggle_lasts_and_shows_on_the_button() {
     let mut harness = started(|_| {});
     act(&mut harness, &[Action::BuildToggleGrid]);
     assert!(harness.state().out.world.grid);
@@ -932,20 +948,21 @@ fn section_10_5_the_grid_snaps_the_mouse() {
         grid.accesskit_node().data().toggled(),
         Some(egui::accesskit::Toggled::True)
     );
-    choose(&mut harness, UnitKind::Striker);
-    let at = on_screen(&harness, 123.0, 1306.0);
-    harness.hover_at(at);
-    harness.run_ok();
-    assert_eq!(
-        ghost(&harness).map(|ghost| ghost.centre),
-        Some(point(120, 1310))
-    );
     act(&mut harness, &[Action::BuildToggleGrid]);
     assert!(!harness.state().out.world.grid);
+    assert_eq!(
+        harness
+            .get_by_label("Grid")
+            .accesskit_node()
+            .data()
+            .toggled(),
+        Some(egui::accesskit::Toggled::False)
+    );
 }
 
 /// Section 10.5, "Cannot buy": with too little gold a shop item is
-/// disabled and Enter on it does nothing; after 3 packs every item is.
+/// disabled and Enter on it does nothing; after 3 packs every item is; and
+/// so is an item whose pack has no room in the deploy zone (R8.25).
 #[test]
 fn section_10_5_a_shop_item_that_cannot_be_bought() {
     let mut harness = started(|driver| driver.match_state.players[0].gold = 150);
@@ -957,15 +974,44 @@ fn section_10_5_a_shop_item_that_cannot_be_bought() {
     }
     assert_eq!(focused_label(&harness).as_deref(), Some("Strikers"));
     key(&mut harness, Modifiers::NONE, Key::Enter);
-    assert_eq!(ghost(&harness), None);
+    assert!(edits(&harness).is_empty());
+    assert!(harness.state().draft.plan().packs.is_empty());
 
     let harness = started(|driver| {
         driver.match_state.players[0].gold = 1000;
-        driver.edit(buy(UnitKind::Chaff, 100, 200, false));
-        driver.edit(buy(UnitKind::Chaff, 100, 400, false));
-        driver.edit(buy(UnitKind::Chaff, 100, 1400, false));
+        driver.place(UnitKind::Chaff, 100, 200, false);
+        driver.place(UnitKind::Chaff, 100, 400, false);
+        driver.place(UnitKind::Chaff, 100, 1400, false);
     });
     assert!(harness.get_by_label("Chaff").accesskit_node().is_disabled());
+
+    // Kestrel's zone, 480 x 1,680, tiled by hand with Sentinels (90 x 40),
+    // 5 across and 42 down: the strip left, x 450 to 480, is 30 wide.
+    // Rotated Chaff are 35 wide and have no room; a Sniper, 20 wide, has.
+    let harness = started(|driver| {
+        let kestrel = &mut driver.match_state.players[0];
+        kestrel.packs.clear();
+        for row in 0..42 {
+            for column in 0..5 {
+                let counter = 1 + 2 * (5 * row + column);
+                kestrel.packs.push(placed(
+                    UnitKind::Sentinel,
+                    0,
+                    u32::try_from(counter).expect("a counter"),
+                    point(45 + 90 * column, 20 + 40 * row),
+                    1,
+                ));
+            }
+        }
+        kestrel.next_unit_counter = 421;
+    });
+    assert!(harness.get_by_label("Chaff").accesskit_node().is_disabled());
+    assert!(
+        !harness
+            .get_by_label("Sniper")
+            .accesskit_node()
+            .is_disabled()
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -978,7 +1024,7 @@ fn section_10_5_a_shop_item_that_cannot_be_bought() {
 /// they extend the selection (UN16).
 #[test]
 fn section_10_5_next_and_previous_pack() {
-    let mut harness = started(|driver| driver.edit(buy(UnitKind::Chaff, 100, 200, false)));
+    let mut harness = started(|driver| driver.place(UnitKind::Chaff, 100, 200, false));
     let halcyon_artillery = id(1, 1);
     let halcyon_scouts = id(1, 3);
     let mut seen = Vec::new();
@@ -1011,7 +1057,7 @@ fn section_10_5_next_and_previous_pack() {
 /// and another selected pack is left alone.
 #[test]
 fn section_10_5_the_arrow_keys_move_the_selected_packs() {
-    let mut harness = started(|driver| driver.edit(buy(UnitKind::Chaff, 100, 200, false)));
+    let mut harness = started(|driver| driver.place(UnitKind::Chaff, 100, 200, false));
     key(&mut harness, Modifiers::NONE, Key::Tab);
     assert_eq!(focused_label(&harness).as_deref(), Some("Field"));
     act(
@@ -1043,7 +1089,7 @@ fn section_10_5_the_arrow_keys_move_the_selected_packs() {
 /// applied. The Chaff at the zone's edge cannot move further out.
 #[test]
 fn r8_25_a_move_out_of_the_zone_is_not_sent() {
-    let mut harness = started(|driver| driver.edit(buy(UnitKind::Chaff, 443, 200, false)));
+    let mut harness = started(|driver| driver.place(UnitKind::Chaff, 443, 200, false));
     key(&mut harness, Modifiers::NONE, Key::Tab);
     act(&mut harness, &[Action::BuildPreviousPack]);
     act(&mut harness, &[Action::BuildPreviousPack]);
@@ -1058,7 +1104,7 @@ fn r8_25_a_move_out_of_the_zone_is_not_sent() {
 /// pack of this round, and `build.undo` reverts the last step.
 #[test]
 fn section_10_5_rotate_sell_and_undo_by_key() {
-    let mut harness = started(|driver| driver.edit(buy(UnitKind::Chaff, 100, 300, false)));
+    let mut harness = started(|driver| driver.place(UnitKind::Chaff, 100, 300, false));
     act(&mut harness, &[Action::BuildPreviousPack]);
     act(&mut harness, &[Action::BuildPreviousPack]);
     act(&mut harness, &[Action::BuildPreviousPack]);
@@ -1097,13 +1143,13 @@ fn r8_27_earlier_packs_are_locked() {
     assert!(edits(&harness).is_empty());
 }
 
-/// Section 10.5: a sale that would leave a tech bought this round without a
-/// pack of its kind is refused with "A tech bought this round needs this
-/// pack".
+/// Section 10.5 and R8.25 (Q151): "Selling the last pack of a kind keeps
+/// the kind's techs, those bought this round included": the sale is sent,
+/// nothing is said, and Undo brings the pack back (Q143).
 #[test]
-fn section_10_5_a_sale_a_tech_needs_is_refused_in_words() {
+fn q151_selling_the_last_pack_of_a_kind_keeps_its_tech() {
     let mut harness = started(|driver| {
-        driver.edit(buy(UnitKind::Bruiser, 100, 300, false));
+        driver.place(UnitKind::Bruiser, 100, 300, false);
         driver.edit(DraftEdit::BuyTech {
             kind: UnitKind::Bruiser,
             tech: Tech::Cleave,
@@ -1113,21 +1159,29 @@ fn section_10_5_a_sale_a_tech_needs_is_refused_in_words() {
     act(&mut harness, &[Action::BuildPreviousPack]);
     act(&mut harness, &[Action::BuildPreviousPack]);
     assert_eq!(selection(&harness), vec![FIRST_NEW]);
+    assert!(!harness.get_by_label("Sell").accesskit_node().is_disabled());
+    let before = harness.state().draft.plan().clone();
     act(&mut harness, &[Action::BuildSell]);
-    assert!(edits(&harness).is_empty());
-    assert!(
-        harness
-            .query_by_label_contains("A tech bought this round needs this pack")
-            .is_some()
+    assert_eq!(
+        edits(&harness),
+        vec![DraftEdit::Sell {
+            packs: vec![FIRST_NEW]
+        }]
     );
-    assert!(harness.get_by_label("Sell").accesskit_node().is_disabled());
+    let plan = harness.state().draft.plan().clone();
+    assert!(plan.packs.is_empty());
+    assert_eq!(plan.techs, before.techs);
+    assert_eq!(plan.techs.len(), 1);
+    assert!(harness.query_by_label_contains("needs this pack").is_none());
+    act(&mut harness, &[Action::BuildUndo]);
+    assert_eq!(harness.state().draft.plan(), &before);
 }
 
 /// R8.28 and section 10.5, "Locked in": `build.lock_in` locks in; then
 /// every control but the camera and chat is disabled and no edit is sent.
 #[test]
 fn section_10_5_locked_in_disables_every_control() {
-    let mut harness = started(|driver| driver.edit(buy(UnitKind::Chaff, 100, 300, false)));
+    let mut harness = started(|driver| driver.place(UnitKind::Chaff, 100, 300, false));
     act(&mut harness, &[Action::BuildLockIn]);
     assert_eq!(harness.state().commands, vec![Command::LockIn]);
     harness.run_ok();
@@ -1160,7 +1214,7 @@ fn section_10_5_locked_in_disables_every_control() {
 fn section_10_5_waiting_for_plans_is_as_locked_in() {
     let mut harness = started(|driver| driver.stage = BuildStage::WaitingForPlans);
     key(&mut harness, Modifiers::NONE, Key::Enter);
-    assert_eq!(ghost(&harness), None);
+    assert!(edits(&harness).is_empty());
     act(
         &mut harness,
         &[Action::BuildLockIn, Action::BuildToggleGrid],
@@ -1178,7 +1232,7 @@ fn section_10_5_waiting_for_plans_is_as_locked_in() {
 /// is a button.
 #[test]
 fn section_10_5_the_toolbar_buttons() {
-    let mut harness = started(|driver| driver.edit(buy(UnitKind::Chaff, 100, 300, false)));
+    let mut harness = started(|driver| driver.edit(buy(UnitKind::Chaff)));
     harness.get_by_label("Undo").click();
     harness.run_ok();
     assert_eq!(edits(&harness), vec![DraftEdit::Undo]);
@@ -1219,9 +1273,9 @@ fn section_10_5_clicks_select_and_clear() {
 #[test]
 fn un16_a_drag_box_selects_own_packs_of_this_round() {
     let mut harness = started(|driver| {
-        driver.edit(buy(UnitKind::Chaff, 100, 300, false));
-        driver.edit(buy(UnitKind::Chaff, 100, 700, false));
-        driver.edit(buy(UnitKind::Chaff, 100, 1400, false));
+        driver.place(UnitKind::Chaff, 100, 300, false);
+        driver.place(UnitKind::Chaff, 100, 700, false);
+        driver.place(UnitKind::Chaff, 100, 1400, false);
     });
     act(&mut harness, &[Action::BuildNextPack]);
     // A box around the first two new packs and Kestrel's Strikers, from
@@ -1254,7 +1308,7 @@ fn un16_a_drag_box_selects_own_packs_of_this_round() {
 /// is released. With the grid shown the offset is a multiple of 10.
 #[test]
 fn section_10_5_dragging_a_pack_moves_it_in_one_step() {
-    let mut harness = started(|driver| driver.edit(buy(UnitKind::Chaff, 100, 300, false)));
+    let mut harness = started(|driver| driver.place(UnitKind::Chaff, 100, 300, false));
     act(&mut harness, &[Action::BuildToggleGrid]);
     let from = on_screen(&harness, 100.0, 300.0);
     let to = on_screen(&harness, 133.0, 318.0);
@@ -1281,7 +1335,7 @@ fn section_10_5_dragging_a_pack_moves_it_in_one_step() {
 /// refused, the preview says so, and releasing there sends nothing.
 #[test]
 fn section_10_5_a_drag_onto_another_pack_is_not_applied() {
-    let mut harness = started(|driver| driver.edit(buy(UnitKind::Chaff, 100, 300, false)));
+    let mut harness = started(|driver| driver.place(UnitKind::Chaff, 100, 300, false));
     let from = on_screen(&harness, 100.0, 300.0);
     let to = on_screen(&harness, 300.0, 600.0);
     drag(&mut harness, from, to, Modifiers::NONE);
@@ -1434,9 +1488,7 @@ fn section_10_5_the_panel_of_several_packs() {
 fn r11_8_the_screen_passes_the_checks() {
     let state = match_state();
     let mut draft = DraftPlan::new(Slot(0));
-    draft
-        .apply(&state, &buy(UnitKind::Chaff, 100, 300, false))
-        .expect("valid");
+    draft.apply(&state, &buy(UnitKind::Chaff)).expect("valid");
     let plan = draft.plan().clone();
     let planning = match_view(&state, &plan, BuildStage::Planning, true);
     check_screen(&planning, State::default, show);
