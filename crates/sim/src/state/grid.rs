@@ -100,6 +100,24 @@ impl UniformGrid {
         out: &mut Vec<usize>,
     ) {
         out.clear();
+        self.for_each_within(state, centre, radius, |index| out.push(index));
+        // Places in `state.units` ascend with the IDs (section 6.5).
+        out.sort_unstable();
+    }
+
+    /// Calls `visit` once with the position in `state.units` of every unit
+    /// that [`UniformGrid::units_within`] would list for the same arguments,
+    /// in the order the cells hold them, which is no order of the rules. It
+    /// saves the sorting, and is only for a caller whose result is the same
+    /// in whatever order it meets the units (R6.5): one that takes a minimum
+    /// with the ID as tie-break, for example.
+    pub(crate) fn for_each_within(
+        &self,
+        state: &BattleState,
+        centre: Vec2,
+        radius: Fx,
+        mut visit: impl FnMut(usize),
+    ) {
         if radius < Fx::ZERO || self.entries.is_empty() {
             return;
         }
@@ -131,12 +149,10 @@ impl UniformGrid {
                     continue;
                 }
                 if let Some(index) = living_index(state, entry) {
-                    out.push(index);
+                    visit(index);
                 }
             }
         }
-        // Places in `state.units` ascend with the IDs (section 6.5).
-        out.sort_unstable();
     }
 
     /// The number of the cell that holds `pos`.
@@ -411,5 +427,54 @@ mod tests {
         // about 36.1 from it.
         assert_eq!(found(&grid, &state, point(960, 1_680), fx(40)), [2]);
         assert_eq!(found(&grid, &state, point(480, 840), fx(5_000)), [1, 2]);
+    }
+
+    #[test]
+    fn the_unsorted_visit_meets_each_unit_of_the_sorted_list_once() {
+        let (mut state, mut grid) = built(scattered(1_500));
+        for unit in state.units.iter_mut().step_by(7) {
+            unit.alive = false;
+        }
+        grid.rebuild(&state);
+        // Some die after the rebuild, and a unit added since shifts the list.
+        for unit in state.units.iter_mut().step_by(11) {
+            unit.alive = false;
+        }
+        let spawned = unit(0x0080_0001, 0, UnitKind::Chaff, point(480, 840));
+        let at = state.units.partition_point(|other| other.id < spawned.id);
+        state.units.insert(at, spawned);
+
+        let mut sorted = Vec::new();
+        let mut total = 0;
+        let mut out_of_order = 0;
+        for centre in [
+            point(480, 840),
+            point(0, 0),
+            point(960, 1_680),
+            point(-40, 900),
+            point(310, 1_205),
+        ] {
+            for radius in [
+                fx(-1),
+                Fx::ZERO,
+                fx(12),
+                fx(50),
+                fx(120),
+                fx(260),
+                fx(2_500),
+            ] {
+                grid.units_within(&state, centre, radius, &mut sorted);
+                let mut visited = Vec::new();
+                grid.for_each_within(&state, centre, radius, |index| visited.push(index));
+                out_of_order += usize::from(!visited.is_sorted());
+                visited.sort_unstable();
+                assert_eq!(visited, sorted);
+                total += sorted.len();
+            }
+        }
+        assert!(total > 2_500);
+        // The visit really is in another order than the list: a caller that
+        // needs the ID order must not use it.
+        assert!(out_of_order > 0);
     }
 }

@@ -2,7 +2,7 @@
 
 use crate::data::{Tech, UnitKind, rule_constants};
 use crate::field::{field_cell, has_line_of_sight};
-use crate::num::{UnitId, dist_sq};
+use crate::num::{Fx, UnitId, dist_sq};
 use crate::state::{BattleState, TickFrame, UniformGrid, Unit};
 
 /// Step 2, targets: every living unit chooses its target (R8.3), reading
@@ -17,34 +17,31 @@ pub fn choose_targets(state: &mut BattleState, frame: &mut TickFrame) {
     // The rule reads positions, who is alive and the unit's own old target,
     // and step 2 changes targets only, so writing each target as it is chosen
     // cannot change another unit's choice.
-    let mut nearby = Vec::new();
     for index in 0..state.units.len() {
         let unit = state.units[index];
         if !unit.alive {
             continue;
         }
-        let target = choose_target(state, &frame.grid, &unit, taunt_in_play, &mut nearby);
+        let target = choose_target(state, &frame.grid, &unit, taunt_in_play);
         state.units[index].target = target;
     }
 }
 
 /// R8.3 for the living unit `unit`: the target it has after this tick's
-/// choice. `nearby` is working memory.
+/// choice.
 fn choose_target(
     state: &BattleState,
     grid: &UniformGrid,
     unit: &Unit,
     taunt_in_play: bool,
-    nearby: &mut Vec<usize>,
 ) -> UnitId {
     let constants = rule_constants();
 
     // 1. Taunt.
-    if taunt_in_play {
-        grid.units_within(state, unit.pos, constants.taunt_radius, nearby);
-        if let Some(sentinel) = nearest_taunting_sentinel(state, unit, nearby) {
-            return sentinel;
-        }
+    if taunt_in_play
+        && let Some(sentinel) = nearest_taunting_sentinel(state, grid, unit, constants.taunt_radius)
+    {
+        return sentinel;
     }
 
     // 2. Keep. The sum is taken in `u64` so that it cannot wrap.
@@ -56,8 +53,7 @@ fn choose_target(
 
     // 3. Search.
     let reach = state.stats_of(unit).attack_range + constants.target_search_margin;
-    grid.units_within(state, unit.pos, reach, nearby);
-    if let Some(found) = nearest_candidate(state, unit, nearby) {
+    if let Some(found) = nearest_candidate(state, grid, unit, reach) {
         return found;
     }
     if old_target_alive {
@@ -78,54 +74,71 @@ fn is_living(state: &BattleState, id: UnitId) -> bool {
     state.unit(id).is_some_and(|unit| unit.alive)
 }
 
-/// R8.3 step 1: the nearest living enemy Sentinel whose owner has Taunt Aura,
-/// among the units at `nearby` (places in `state.units`, in ascending ID
-/// order, all within the Taunt radius of `unit`).
-fn nearest_taunting_sentinel(state: &BattleState, unit: &Unit, nearby: &[usize]) -> Option<UnitId> {
-    let mut nearest: Option<(i64, UnitId)> = None;
-    for other in nearby.iter().filter_map(|&index| state.units.get(index)) {
+/// How near a candidate is, for "the nearest": its squared distance, then its
+/// ID, so that of two equally near the lower ID is the nearer (R6.5). The
+/// smallest key of a set is the same in whatever order the set is read,
+/// which is why the searches below need no sorted list from the grid.
+type Nearness = (i64, UnitId);
+
+/// R8.3 step 1: the nearest living enemy Sentinel whose owner has Taunt Aura
+/// within `radius` of `unit`.
+fn nearest_taunting_sentinel(
+    state: &BattleState,
+    grid: &UniformGrid,
+    unit: &Unit,
+    radius: Fx,
+) -> Option<UnitId> {
+    let mut nearest: Option<Nearness> = None;
+    grid.for_each_within(state, unit.pos, radius, |index| {
+        let Some(other) = state.units.get(index) else {
+            return;
+        };
         let taunts = other.alive
             && other.team != unit.team
             && other.kind == UnitKind::Sentinel
             && state.has_tech(other.owner, other.kind, Tech::TauntAura);
         if !taunts {
-            continue;
+            return;
         }
-        let distance = dist_sq(unit.pos, other.pos);
-        // Only a strictly nearer unit replaces an earlier one, so the lower
-        // ID wins a tie (R6.5).
-        if nearest.is_none_or(|(best, _)| distance < best) {
-            nearest = Some((distance, other.id));
+        let key = (dist_sq(unit.pos, other.pos), other.id);
+        if nearest.is_none_or(|best| key < best) {
+            nearest = Some(key);
         }
-    }
+    });
     nearest.map(|(_, id)| id)
 }
 
-/// R8.3 step 3: among the living enemies at `nearby` (places in
-/// `state.units`, in ascending ID order, all within the search radius of
-/// `unit`), the nearest one in line of sight, or, if none is in sight, the
-/// nearest one.
-fn nearest_candidate(state: &BattleState, unit: &Unit, nearby: &[usize]) -> Option<UnitId> {
-    let mut nearest: Option<(i64, UnitId)> = None;
-    let mut nearest_in_sight: Option<(i64, UnitId)> = None;
-    for other in nearby.iter().filter_map(|&index| state.units.get(index)) {
+/// R8.3 step 3: among the living enemies within `reach` of `unit`, the
+/// nearest one in line of sight, or, if none is in sight, the nearest one.
+fn nearest_candidate(
+    state: &BattleState,
+    grid: &UniformGrid,
+    unit: &Unit,
+    reach: Fx,
+) -> Option<UnitId> {
+    let mut nearest: Option<Nearness> = None;
+    let mut nearest_in_sight: Option<Nearness> = None;
+    grid.for_each_within(state, unit.pos, reach, |index| {
+        let Some(other) = state.units.get(index) else {
+            return;
+        };
         if !other.alive || other.team == unit.team {
-            continue;
+            return;
         }
-        let distance = dist_sq(unit.pos, other.pos);
-        // Only a strictly nearer unit replaces an earlier one, so the lower
-        // ID wins a tie (R6.5).
-        if nearest.is_none_or(|(best, _)| distance < best) {
-            nearest = Some((distance, other.id));
+        let key = (dist_sq(unit.pos, other.pos), other.id);
+        if nearest.is_none_or(|best| key < best) {
+            nearest = Some(key);
         }
         // Line of sight is tested only for a unit that would become the
-        // nearest one in sight.
-        if nearest_in_sight.is_none_or(|(best, _)| distance < best)
+        // nearest one in sight: whether a unit is in sight does not depend
+        // on the others, so skipping the test for one that is no nearer
+        // changes nothing.
+        if nearest_in_sight.is_none_or(|best| key < best)
             && has_line_of_sight(&state.walls, unit.pos, other.pos)
         {
-            nearest_in_sight = Some((distance, other.id));
+            nearest_in_sight = Some(key);
         }
-    }
+    });
     nearest_in_sight.or(nearest).map(|(_, id)| id)
 }
 
@@ -722,5 +735,154 @@ mod tests {
                 assert_eq!(after, before);
             }
         }
+    }
+
+    // ---- The order the grid holds the units in never decides (R6.5) ----
+
+    #[test]
+    fn r6_5_a_tie_goes_to_the_lower_id_wherever_the_candidates_stand() {
+        const ENEMY_4: u32 = SLOT_1 | 4;
+        const ENEMY_5: u32 = SLOT_1 | 5;
+        // Wall layout 1 is the block x 440 to 520, y 760 to 920. From
+        // (400, 840) the enemies 1 and 5 are behind it, both at the same
+        // distance (about 145.6); the enemies 2, 3 and 4 are in the open, all
+        // 180 away. In each group the lowest ID stands furthest down the
+        // arena, the higher ones above it or to its left.
+        let mut state = battle(
+            layout_walls(1),
+            vec![
+                unit(1, UnitKind::Striker, point(400, 840)),
+                unit(ENEMY_1, UnitKind::Chaff, point(540, 880)),
+                unit(ENEMY_2, UnitKind::Chaff, point(400, 1_020)),
+                unit(ENEMY_3, UnitKind::Chaff, point(220, 840)),
+                unit(ENEMY_4, UnitKind::Chaff, point(400, 660)),
+                unit(ENEMY_5, UnitKind::Chaff, point(540, 800)),
+            ],
+        );
+        let walls = state.walls.clone();
+        let from = point(400, 840);
+        for hidden in [1, 5] {
+            assert!(!has_line_of_sight(&walls, from, state.units[hidden].pos));
+        }
+        assert_eq!(
+            dist_sq(from, state.units[1].pos),
+            dist_sq(from, state.units[5].pos)
+        );
+        for seen in [2, 3, 4] {
+            assert!(has_line_of_sight(&walls, from, state.units[seen].pos));
+            assert_eq!(
+                dist_sq(from, state.units[seen].pos),
+                180 * 180 * 65_536 * 65_536
+            );
+        }
+
+        // In sight, three equally near: the lowest ID, then the next.
+        run(&mut state);
+        assert_eq!(target_of(&state, 1), UnitId(ENEMY_2));
+        state.units[2].alive = false;
+        run(&mut state);
+        assert_eq!(target_of(&state, 1), UnitId(ENEMY_3));
+        state.units[3].alive = false;
+        run(&mut state);
+        assert_eq!(target_of(&state, 1), UnitId(ENEMY_4));
+        // None in sight, two equally near: the lowest ID, then the other.
+        state.units[4].alive = false;
+        run(&mut state);
+        assert_eq!(target_of(&state, 1), UnitId(ENEMY_1));
+        state.units[1].alive = false;
+        run(&mut state);
+        assert_eq!(target_of(&state, 1), UnitId(ENEMY_5));
+    }
+
+    #[test]
+    fn r6_5_taunt_ties_go_to_the_lower_id_wherever_the_sentinels_stand() {
+        // Four Sentinels 100 from the unit; the lower the ID, the further
+        // down or right it stands.
+        let mut state = battle(
+            Vec::new(),
+            vec![
+                unit(1, UnitKind::Striker, point(500, 500)),
+                unit(ENEMY_1, UnitKind::Sentinel, point(500, 600)),
+                unit(ENEMY_2, UnitKind::Sentinel, point(600, 500)),
+                unit(ENEMY_3, UnitKind::Sentinel, point(400, 500)),
+                unit(SLOT_1 | 4, UnitKind::Sentinel, point(500, 400)),
+            ],
+        );
+        give_techs(&mut state, 1, UnitKind::Sentinel, &[Tech::TauntAura]);
+        for expected in [ENEMY_1, ENEMY_2, ENEMY_3, SLOT_1 | 4] {
+            run(&mut state);
+            assert_eq!(target_of(&state, 1), UnitId(expected));
+            let index = at(&state, expected);
+            state.units[index].alive = false;
+        }
+    }
+
+    #[test]
+    fn r8_3_a_crowd_on_a_lattice_chooses_what_the_rule_written_out_chooses() {
+        // Crowded like the benchmark's armies, on a lattice of 12 so that
+        // most searches meet several equally near candidates, around the
+        // walls of layouts 1 and 2, with Taunt on both sides.
+        let mut rng = Rng::from_seed(33);
+        let kinds = [
+            UnitKind::Chaff,
+            UnitKind::Sentinel,
+            UnitKind::Striker,
+            UnitKind::Chaff,
+            UnitKind::Ranger,
+            UnitKind::Skirmisher,
+            UnitKind::Chaff,
+            UnitKind::Sniper,
+        ];
+        let mut ties = 0;
+        for layout in [1, 2] {
+            let mut units = Vec::new();
+            for n in 1..=350u32 {
+                for slot_bits in [0, SLOT_1] {
+                    let kind = kinds[(rng.next_u64() % 8) as usize];
+                    let pos = Vec2 {
+                        x: Fx::from_int(24 + 12 * (rng.next_u64() % 77) as i32),
+                        y: Fx::from_int(300 + 12 * (rng.next_u64() % 90) as i32),
+                    };
+                    // The IDs run against the positions as often as with them.
+                    let mut unit = unit(slot_bits | n, kind, pos);
+                    unit.alive = !rng.next_u64().is_multiple_of(12);
+                    units.push(unit);
+                }
+            }
+            units.sort_by_key(|unit| unit.id);
+            let mut state = battle(layout_walls(layout), units);
+            give_techs(&mut state, 0, UnitKind::Sentinel, &[Tech::TauntAura]);
+            give_techs(&mut state, 1, UnitKind::Sentinel, &[Tech::TauntAura]);
+            build_fields(&mut state);
+
+            let expected: Vec<UnitId> = (0..state.units.len())
+                .map(|index| {
+                    if state.units[index].alive {
+                        target_by_the_rule(&state, index)
+                    } else {
+                        UnitId::NONE
+                    }
+                })
+                .collect();
+            let mut after = state.clone();
+            run(&mut after);
+            let got: Vec<UnitId> = after.units.iter().map(|unit| unit.target).collect();
+            assert_eq!(got, expected, "wall layout {layout}");
+
+            // How many choices were between equally near enemies.
+            for u in after.units.iter().filter(|u| u.alive) {
+                let Some(target) = state.unit(u.target).or(after.unit(u.target)) else {
+                    continue;
+                };
+                let distance = dist_sq(u.pos, target.pos);
+                ties += usize::from(state.units.iter().any(|v| {
+                    v.alive
+                        && v.team != u.team
+                        && v.id != target.id
+                        && dist_sq(u.pos, v.pos) == distance
+                }));
+            }
+        }
+        assert!(ties > 200, "only {ties} choices met a tie in distance");
     }
 }
