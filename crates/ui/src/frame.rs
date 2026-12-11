@@ -12,7 +12,7 @@ use camera::{Camera, CameraInput, ViewRect};
 use session::view::View;
 use session::{Command, PresentationEvent};
 use settings::{Action, KeyChord, Settings};
-use sim::{PackId, UnitKind, Vec2};
+use sim::{PackId, Vec2};
 
 use crate::debug::{DebugRequest, DebugViewChoices};
 
@@ -135,8 +135,8 @@ pub struct UiOutput {
     /// What the screens ask of `game`, in the order they were asked.
     pub requests: Vec<AppRequest>,
     /// The camera actions the interface asks for itself: on the Build
-    /// screen the arrow keys pan the camera while nothing is being placed
-    /// or selected (section 10.5). `game` adds the keys and the mouse
+    /// screen the arrow keys pan the camera, unless the setting "Arrow keys
+    /// move packs" is on and a selected pack can be moved (section 10.5). `game` adds the keys and the mouse
     /// (section 10.12).
     pub camera: CameraInput,
     /// The arena view: the space the docked panels leave, in logical pixels
@@ -160,9 +160,10 @@ pub struct UiOutput {
 }
 
 /// What the Build screen holds and the world's drawing shows (section 10.5):
-/// the selection, the placement ghost and the grid. `game` hands it on to
-/// `render`, with the two colours of the theme that part of the world is
-/// drawn in (`base::theme::COLOURS`: success and warning).
+/// the selection, a drag under way and the grid. There is no placement
+/// ghost: a bought pack is in the draft plan at once (R8.25). `game` hands
+/// it on to `render`, with the two colours of the theme that part of the
+/// world is drawn in (`base::theme::COLOURS`: success and warning).
 ///
 /// The labels above the packs' boxes ("Strikers · R2") are not here: they
 /// are text, which this crate draws itself, from the view.
@@ -171,29 +172,10 @@ pub struct WorldOverlay {
     /// The selected packs: any pack on the field can be selected (section
     /// 10.5, "Select"). While it is empty the selected-pack panel is hidden.
     pub selection: Vec<PackId>,
-    /// The pack being placed, if one is.
-    pub ghost: Option<GhostPack>,
     /// The packs being dragged with the mouse, if a drag is under way.
     pub drag: Option<DragPreview>,
     /// Whether the placement grid is shown.
     pub grid: bool,
-}
-
-/// A pack that is being placed and is not yet in the draft plan (section
-/// 10.5). It has no label.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub struct GhostPack {
-    /// Its kind.
-    pub kind: UnitKind,
-    /// Where its centre would land.
-    pub centre: Vec2,
-    /// Whether it is turned a quarter. A fresh ghost starts as
-    /// `screens::build::ghost_starts_rotated` says for the local seat.
-    pub rotated: bool,
-    /// Whether it may be placed there (R8.24). An invalid ghost is drawn in
-    /// the warning colour and carries a cross; no sentence says why, and
-    /// Enter or a click does nothing.
-    pub valid: bool,
 }
 
 /// Placed packs of this round that are being dragged with the mouse and
@@ -210,8 +192,8 @@ pub struct DragPreview {
     pub delta: Vec2,
     /// Whether the move would be accepted if the button were released now
     /// (R8.24). A refused move is not applied; while the drag is over such a
-    /// spot the dragged packs are drawn as an invalid ghost is, in the
-    /// warning colour with a cross, without a sentence.
+    /// spot the dragged packs are drawn in the warning colour with a cross,
+    /// without a sentence (A93).
     pub valid: bool,
 }
 

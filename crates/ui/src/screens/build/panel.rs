@@ -1,8 +1,12 @@
-//! The selected-pack panel, docked at the right while a pack is selected
-//! (SPECS.md section 10.5, "Contents" and "The panel for other
-//! selections"; UI4, UN15).
+//! The selected-pack panel, shown while a pack is selected (SPECS.md
+//! section 10.5, "Contents" and "The panel for other selections"; UI4,
+//! UN15). It floats over the right edge of the arena and never changes the
+//! arena view (Q146).
 
-use egui::{Button, Color32, Frame, Grid, Label, RichText, ScrollArea, TextStyle, Ui};
+use egui::{
+    Button, Color32, Frame, Grid, Label, RichText, Role, ScrollArea, Sense, TextStyle, Ui,
+    WidgetInfo,
+};
 use session::DraftEdit;
 use session::EditRefusal;
 use sim::data::{pack, techs_for, unit_stats};
@@ -10,9 +14,7 @@ use sim::rules::tech_cost;
 use sim::state::stats_with_techs;
 use sim::{Fx, PackId, Slot, StatTotals, Tech, TechFault, UnitKind, UnitStats};
 
-use super::{
-    Build, FieldPack, State, number, pack_label, paint_tick, refusal_words, texts, unit_count,
-};
+use super::{Build, FieldPack, State, number, pack_label, paint_tick, texts, unit_count};
 use crate::base::context::text;
 use crate::base::focus;
 use crate::base::pieces::{Looks, NAME, NUMBER, fill, kind_icon, thousands};
@@ -23,7 +25,8 @@ use crate::base::theme::{
 };
 
 /// Shows the panel in `ui`, its region, for the selection. Returns the tech
-/// whose Buy was pressed, if one was.
+/// whose Buy was pressed, if one was, whether it can be bought or not: the
+/// screen buys it or says why.
 pub(super) fn show(
     ui: &mut Ui,
     state: &State,
@@ -31,6 +34,14 @@ pub(super) fn show(
     looks: &Looks,
 ) -> Option<(UnitKind, Tech)> {
     let rect = ui.max_rect();
+    // The pointer over the panel is the panel's, not the field's under it:
+    // a backdrop under the panel's own controls takes its clicks and drags
+    // (Q146). It is no Tab stop.
+    ui.interact(
+        rect,
+        ui.scope_id().with("backdrop"),
+        Sense::CLICK | Sense::DRAG,
+    );
     ui.painter().rect_filled(rect, 0, colour(COLOURS.panel));
     let inner = rect.shrink(PANEL_MARGIN_POINTS / 2.0);
     let mut inner_ui = ui.new_child(egui::UiBuilder::new().max_rect(inner));
@@ -222,23 +233,31 @@ fn statistics(ui: &mut Ui, build: &Build<'_>, id: PackId) {
         });
 }
 
-/// One tech card: name, effect, and "Owned", or the cost with Buy, or the
-/// reason it cannot be bought. Returns whether Buy was pressed.
+/// One tech card: name, effect, and "Owned", or the cost with Buy. A card
+/// whose tech the player cannot afford is faded, as a disabled control is,
+/// and shows no reason; its Buy still takes a click, so the screen can say
+/// why (section 10.5; Q129). Returns whether Buy was pressed.
 fn tech_card(ui: &mut Ui, build: &Build<'_>, kind: UnitKind, tech: Tech, owned: usize) -> bool {
     let check = build.check(&DraftEdit::BuyTech { kind, tech });
     let cost = tech_cost(u32::try_from(owned).unwrap_or(u32::MAX));
+    let owned_already = matches!(check, Err(EditRefusal::Tech(TechFault::AlreadyOwned)));
+    let faded = build.planning() && !owned_already && check.is_err();
     let mut pressed = false;
     ui.add_space(ITEM_SPACING_POINTS / 2.0);
-    Frame::new()
-        .fill(colour(COLOURS.raised))
-        .corner_radius(CORNER_RADIUS_POINTS)
-        .inner_margin(ITEM_SPACING_POINTS)
-        .show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            ui.label(texts::tech_name(tech));
-            ui.add(Label::new(muted(texts::tech_effect(tech))).wrap());
-            match check {
-                Err(EditRefusal::Tech(TechFault::AlreadyOwned)) => {
+    ui.scope(|ui| {
+        if faded && ui.is_enabled() {
+            // Exactly once: a Ui egui has disabled is faded already.
+            ui.multiply_opacity(ui.visuals().disabled_alpha());
+        }
+        Frame::new()
+            .fill(colour(COLOURS.raised))
+            .corner_radius(CORNER_RADIUS_POINTS)
+            .inner_margin(ITEM_SPACING_POINTS)
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.label(texts::tech_name(tech));
+                ui.add(Label::new(muted(texts::tech_effect(tech))).wrap());
+                if owned_already {
                     ui.horizontal(|ui| {
                         let success = colour(COLOURS.success);
                         let (mark, _) = ui.allocate_exact_size(
@@ -248,25 +267,26 @@ fn tech_card(ui: &mut Ui, build: &Build<'_>, kind: UnitKind, tech: Tech, owned: 
                         paint_tick(ui.painter(), mark, success);
                         ui.label(RichText::new(text(&texts::OWNED)).color(success));
                     });
-                }
-                Err(refusal) if build.planning() && refusal_words(refusal).is_some() => {
-                    ui.label(muted(refusal_words(refusal).unwrap_or_default()));
-                }
-                _ => {
+                } else {
                     ui.horizontal(|ui| {
                         ui.label(fill(&texts::COST, &[(NUMBER, &thousands(cost.into()))]));
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            let response = ui.add_enabled(
-                                build.planning() && check.is_ok(),
-                                Button::new(text(&texts::BUY)),
-                            );
+                            // Locked in, Buy is disabled as every control
+                            // that changes the plan is (section 10.5).
+                            let response =
+                                ui.add_enabled(build.planning(), Button::new(text(&texts::BUY)));
+                            if faded {
+                                response.widget_info(|| {
+                                    WidgetInfo::labeled(Role::Button, false, text(&texts::BUY))
+                                });
+                            }
                             focus::scroll_into_view(&response);
                             pressed = response.clicked();
                         });
                     });
                 }
-            }
-        });
+            });
+    });
     pressed
 }
 
