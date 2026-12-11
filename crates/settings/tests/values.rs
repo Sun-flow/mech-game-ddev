@@ -58,6 +58,7 @@ fn the_defaults_are_those_of_the_spec() {
     assert_eq!(controls.rotation_speed, 90);
     assert!(!controls.edge_scrolling);
     assert_eq!(controls.camera_easing_ms, 100);
+    assert!(!controls.arrows_move_packs);
     assert_eq!(controls.bindings, Bindings::defaults());
     let interface = &settings.interface;
     assert!(!interface.reduced_motion);
