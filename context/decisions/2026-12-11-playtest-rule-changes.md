@@ -35,4 +35,4 @@ From the first playtest's feedback (brief B0.6) treemom asked for two rule chang
 | `crates/sim` | `deal_damage` and the new constant; golden digests rewritten |
 | `PATCH_NOTES.md` | Two rows in Unreleased |
 | `balance/` | An entry for the new constant |
-| Definition of done | No item names the build timer's length or the armour formula; none changes |
+| Definition of done | UN8 and UI3: the build timer applies online only |
