@@ -23,7 +23,7 @@ FR is the Results section of [final-review.md](deliverables/final-review.md).
 | --- | --- | --- | --- |
 | 0.2.0 | `752de02` (Windows); Linux from the package 35 branch | Windows, Linux zips | no: built for the final review (2026-12-11) |
 
-No build has been given to playtesters. Each released build gets a record in [releases/](releases/README.md); player-facing changes go in PATCH_NOTES.md at the repository root.
+No build has been given to playtesters. Each released build gets a record in [releases/](releases/README.md); player-facing changes go in `PATCH_NOTES.md` at the repository root.
 
 ## Next
 
@@ -37,10 +37,10 @@ The first unticked box of [todo.md](todo.md).
 | Rendering | The OpenGL fallback's memory saws up to 737 MB on integrated graphics, over budget 7's 500 MB; Vulkan is flat | (2026-12-11) | FR |
 | Performance | No budget run on a reference-class machine | (2026-12-11) | FR, Not run |
 | Final review | Not run: a life-point ending between two machines, B7.2 to B7.6 walkthroughs, sections D to F | (2026-12-11) | [log](log/2026-12-11-1215-package-35-final-review.md) |
-| Release | Windows builds are unsigned; signing is to be decided before outside playtesters get a build | (2026-12-09) | [decision](decisions/2026-12-09-rule-questions.md), Q28 |
+| Release | Windows builds are unsigned, and 0.2.0 goes to outside playtesters that way; Smart App Control refuses it | (2026-12-11) | [decision](decisions/2026-12-11-unsigned-playtest-build.md) |
 | Dependencies | Three unused dependencies stay, pinned by section 5.1's tests (G33-1) | (2026-12-11) | [log](log/2026-12-11-0800-package-33-performance-pass.md) |
 | Session | With three or more players, a client told `Gone` naming itself stays in the match | (2026-12-11) | [log](log/2026-12-11-0500-online-match-fixes.md) |
-| Licence | None chosen | (2026-12-11) | root README |
+| Licence | None chosen | (2026-12-11) | `DEVELOPING.md`, "Licence" |
 
 ## Open questions
 

@@ -7,7 +7,7 @@ One record per build given to players: what was built, from which commit, by who
 - **Never edited once players have the build,** except to add one line at the end: `Withdrawn: <UTC date>, <why>, <what replaces it>`.
 - **Built by** is `treemom`, `agent` (a cloud session of an agent) or `CI`, never a machine name. In the first milestone releases are built by hand (`SPECS.md` 13.9); no CI job builds one yet (2026-12-11).
 - **Signing:** Windows builds are unsigned in the first milestone, and signing is decided before a build goes to playtesters beyond treemom's own machines (`SPECS.md` 2.3, Q28).
-- How to build and pack a zip is in the root `README.md`, "Making a release"; what the player reads is `release/README.txt`. Setting a new version also means changing the version shown in `release/README.txt` and in the zip names of the root `README.md`.
+- How to build and pack a zip is in `DEVELOPING.md`, "Making a release"; what the player reads is `release/README.txt`. Setting a new version also means changing the version shown in `release/README.txt` and in the zip names of the root `README.md`.
 
 ## Checks
 

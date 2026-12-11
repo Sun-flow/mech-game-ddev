@@ -8,6 +8,7 @@ What a session could not learn from the code, git or a command. Write an item in
 - treemom chose the model for each effort tier; the table is in [setup.md](setup.md) ([decision note](decisions/2026-12-09-effort-tier-models.md)). (2026-12-09)
 - A second reading of any work is done by a lower-tier model than the writer: Fable's work is read by Opus at high effort ([decision note](decisions/2026-12-10-second-reader-model.md)). (2026-12-10)
 - A package whose agent has failed its own tests twice stops, and treemom decides what happens next; it is never moved up a tier without her word ([decision note](decisions/2026-12-10-before-the-spec-merges.md)). (2026-12-10)
+- Reference games are there to learn from: notes on them, in our own words, are welcome. What is never committed is anything that belongs to Mechabellum or another owner: files, assets, extracted data (rule 7 in [setup.md](setup.md); treemom, project thread, 2026-12-11). (2026-12-11)
 - A question about a change to a screen shows the picture or the lines of code only where that helps the choice (treemom, project thread, 2026-12-10). (2026-12-10)
 - Recorded data such as results, logs and match outcomes uses discrete formats wherever possible (clear error codes, tables of booleans), not plain-text descriptions (treemom, project thread, 2026-12-11). (2026-12-11)
 
