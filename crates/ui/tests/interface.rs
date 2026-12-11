@@ -471,7 +471,7 @@ fn section_10_5_the_hint_line_names_the_keys_bound_at_that_moment() {
     let defaults = Bindings::defaults();
     let first_key = |action| defaults.of(action)[0].as_ref().map(KeyChord::to_text);
     assert_eq!(first_key(Action::BuildRotate).as_deref(), Some("KeyR"));
-    assert_eq!(first_key(Action::BuildSell).as_deref(), Some("Delete"));
+    assert_eq!(first_key(Action::BuildSell).as_deref(), Some("KeyZ"));
     assert_eq!(first_key(Action::BuildToggleGrid).as_deref(), Some("KeyG"));
     assert_eq!(first_key(Action::BuildUndo).as_deref(), Some("Ctrl+KeyZ"));
 

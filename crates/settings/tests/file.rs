@@ -595,7 +595,7 @@ fn the_file_lists_changed_bindings_only_in_table_order() {
     assert_eq!(
         entries,
         [
-            "\"camera.pan_up\" = [\"\", \"\"]",
+            "\"camera.pan_up\" = [\"\", \"ArrowUp\"]",
             "\"build.rotate\" = [\"KeyF\", \"\"]",
             "\"build.undo\" = [\"Ctrl+KeyZ\", \"Ctrl+Alt+KeyU\"]",
             "\"debug.panel\" = [\"\", \"F9\"]",

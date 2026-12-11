@@ -10,17 +10,10 @@ const SLOTS_PER_ACTION: usize = 2;
 const CTRL_PREFIX: &str = "Ctrl+";
 const ALT_PREFIX: &str = "Alt+";
 
-/// The keys that are only accepted together with Ctrl or Alt.
-const FIXED_KEYS: [&str; 8] = [
-    "Tab",
-    "Enter",
-    "Space",
-    "Escape",
-    "ArrowUp",
-    "ArrowDown",
-    "ArrowLeft",
-    "ArrowRight",
-];
+/// The keys that are only accepted together with Ctrl or Alt: Tab, Enter
+/// and Escape operate the interface itself. Space and the arrow keys may be
+/// bound alone (section 12.10, Q153 and Q156).
+const FIXED_KEYS: [&str; 3] = ["Tab", "Enter", "Escape"];
 
 /// What one key slot holds: one key, alone or with Ctrl, Alt or both. Shift
 /// is never part of a binding.
@@ -81,9 +74,8 @@ impl KeyChord {
         text
     }
 
-    /// Whether the key is one of the fixed keys (Tab, Enter, Space, Escape
-    /// and the arrow keys), which are accepted only together with Ctrl or
-    /// Alt.
+    /// Whether the key is one of the fixed keys (Tab, Enter and Escape),
+    /// which are accepted only together with Ctrl or Alt.
     pub fn is_fixed_alone(&self) -> bool {
         !self.ctrl && !self.alt && FIXED_KEYS.contains(&self.key.as_str())
     }

@@ -36,7 +36,7 @@ mod chat;
 #[cfg(test)]
 mod tests;
 
-pub use chat::{ChatPlayer, ChatState, chat_players, show_chat, show_docked_chat};
+pub use chat::{ChatPlayer, ChatState, chat_players, closed_chat_top, show_chat, show_docked_chat};
 
 use egui::epaint::Mesh;
 use egui::{
@@ -325,6 +325,58 @@ pub const KEY_NUMPAD: TextEntry = TextEntry {
     english: "Numpad N",
 };
 
+/// The kind names of section 12.1, in the order of the kinds (`kind as
+/// usize`): what every screen calls a kind.
+pub const KIND_NAMES: [TextEntry; UnitKind::COUNT] = [
+    name_entry("base.kind.striker", "Striker"),
+    name_entry("base.kind.sentinel", "Sentinel"),
+    name_entry("base.kind.ranger", "Ranger"),
+    name_entry("base.kind.scout", "Scout"),
+    name_entry("base.kind.bruiser", "Bruiser"),
+    name_entry("base.kind.artillery", "Artillery"),
+    name_entry("base.kind.chaff", "Chaff"),
+    name_entry("base.kind.sniper", "Sniper"),
+    name_entry("base.kind.skirmisher", "Skirmisher"),
+    name_entry("base.kind.dragoon", "Dragoon"),
+    name_entry("base.kind.berserker", "Berserker"),
+    name_entry("base.kind.shield", "Shield"),
+    name_entry("base.kind.interceptor", "Interceptor"),
+];
+
+/// The pack names of section 12.2, in the order of the kinds (`kind as
+/// usize`): what every screen calls a pack.
+pub const PACK_NAMES: [TextEntry; UnitKind::COUNT] = [
+    name_entry("base.pack.striker", "Strikers"),
+    name_entry("base.pack.sentinel", "Sentinels"),
+    name_entry("base.pack.ranger", "Rangers"),
+    name_entry("base.pack.scout", "Scouts"),
+    name_entry("base.pack.bruiser", "Bruisers"),
+    name_entry("base.pack.artillery", "Artillery"),
+    name_entry("base.pack.chaff", "Chaff"),
+    name_entry("base.pack.sniper", "Sniper"),
+    name_entry("base.pack.skirmisher", "Skirmishers"),
+    name_entry("base.pack.dragoon", "Dragoons"),
+    name_entry("base.pack.berserker", "Berserkers"),
+    name_entry("base.pack.shield", "Shields"),
+    name_entry("base.pack.interceptor", "Interceptors"),
+];
+
+const fn name_entry(key: &'static str, english: &'static str) -> TextEntry {
+    TextEntry { key, english }
+}
+
+/// The name of a kind, as the interface shows it: "Striker" (section
+/// 12.1).
+pub fn kind_name(kind: UnitKind) -> &'static str {
+    text(&KIND_NAMES[kind as usize])
+}
+
+/// The name of a kind's pack, as the interface shows it: "Strikers"
+/// (section 12.2).
+pub fn pack_name(kind: UnitKind) -> &'static str {
+    text(&PACK_NAMES[kind as usize])
+}
+
 /// The base's part of the text table: the texts several screens share.
 pub const TEXT: &[TextEntry] = &[
     PLAYER_FALLBACK,
@@ -367,6 +419,32 @@ pub const TEXT: &[TextEntry] = &[
     KEY_CTRL,
     KEY_ALT,
     KEY_NUMPAD,
+    KIND_NAMES[0],
+    KIND_NAMES[1],
+    KIND_NAMES[2],
+    KIND_NAMES[3],
+    KIND_NAMES[4],
+    KIND_NAMES[5],
+    KIND_NAMES[6],
+    KIND_NAMES[7],
+    KIND_NAMES[8],
+    KIND_NAMES[9],
+    KIND_NAMES[10],
+    KIND_NAMES[11],
+    KIND_NAMES[12],
+    PACK_NAMES[0],
+    PACK_NAMES[1],
+    PACK_NAMES[2],
+    PACK_NAMES[3],
+    PACK_NAMES[4],
+    PACK_NAMES[5],
+    PACK_NAMES[6],
+    PACK_NAMES[7],
+    PACK_NAMES[8],
+    PACK_NAMES[9],
+    PACK_NAMES[10],
+    PACK_NAMES[11],
+    PACK_NAMES[12],
 ];
 
 // ---------------------------------------------------------------------------
@@ -603,8 +681,13 @@ pub fn paint_swatch(painter: &Painter, rect: Rect, team: &TeamRow, ink: &[Triang
     );
 }
 
-/// The ink colour of section 12.6, `#14171C`.
-const INK: Rgb = Rgb::hex(0x14171C);
+/// The ink colour of section 12.6, `#14171C`: the colour of a team
+/// pattern's ink on a unit and a swatch. The same as `render`'s
+/// `WorldColours::pattern_ink`, which a test checks.
+pub const PATTERN_INK: Rgb = Rgb::hex(0x14171C);
+
+/// The ink colour, as this file names it.
+const INK: Rgb = PATTERN_INK;
 
 /// Paints an empty seat's swatch: the outline alone.
 fn paint_empty_swatch(painter: &Painter, rect: Rect) {
@@ -767,10 +850,11 @@ pub fn lp_strip(
     .response
 }
 
-/// Paints the warning sign that goes with an alert: a triangle with an
-/// exclamation mark, in the warning colour, one body line high.
-fn warning_sign(ui: &mut Ui) {
-    let (rect, _) = ui.allocate_exact_size(Vec2::splat(BODY_POINTS), Sense::hover());
+/// Paints the warning sign that goes with an alert (R11.4): a triangle
+/// with an exclamation mark, in the warning colour, one body line high. It
+/// takes no input.
+pub fn warning_sign(ui: &mut Ui) -> Response {
+    let (rect, response) = ui.allocate_exact_size(Vec2::splat(BODY_POINTS), Sense::hover());
     let warning = colour(COLOURS.warning);
     let stroke = Stroke::new(1.5, warning);
     let top = egui::pos2(rect.center().x, rect.top() + 1.0);
@@ -787,6 +871,7 @@ fn warning_sign(ui: &mut Ui) {
         stroke,
     );
     painter.circle_filled(egui::pos2(x, rect.bottom() - 3.5), 1.0, warning);
+    response
 }
 
 /// The top bar of a match screen (section 10.1, "Bars" and "Banner"), one
@@ -853,7 +938,7 @@ pub fn match_top_bar(context: &mut ScreenContext<'_, '_>, left: impl FnOnce(&mut
                     |ui| {
                         ui.set_clip_rect(banner_rect);
                         let colour_of_words = if alert {
-                            warning_sign(ui);
+                            let _ = warning_sign(ui);
                             colour(COLOURS.warning)
                         } else {
                             colour(COLOURS.text)

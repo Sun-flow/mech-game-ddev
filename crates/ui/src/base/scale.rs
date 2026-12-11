@@ -30,14 +30,15 @@ pub const SCALE_MIN_PERCENT: u32 = 75;
 /// Section 10.13: the highest interface scale, in per cent.
 pub const SCALE_MAX_PERCENT: u32 = 200;
 
-/// Section 12.11: the interface scale moves in steps of 5%.
-pub const SCALE_STEP_PERCENT: u32 = 5;
+/// Section 12.11: the interface scale moves in steps of 1% (Q118).
+pub const SCALE_STEP_PERCENT: u32 = 1;
 
 /// Section 10.13: the smallest window every screen must fit at every scale,
 /// in logical pixels: 1,280 x 720.
 pub const SMALLEST_WINDOW: egui::Vec2 = egui::vec2(1280.0, 720.0);
 
-/// Every interface scale the settings offer, 75% to 200% in steps of 5%:
+/// Every interface scale the settings offer, every whole per cent from 75%
+/// to 200%:
 /// the scales a layout is checked at (section 10.13, W10).
 pub fn every_scale() -> impl Iterator<Item = u32> {
     (SCALE_MIN_PERCENT..=SCALE_MAX_PERCENT).step_by(SCALE_STEP_PERCENT as usize)
