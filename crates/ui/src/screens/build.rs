@@ -8,27 +8,796 @@
 //! the entries of [`TEXT`]. The table of the hint line, [`HINT_LINE`],
 //! belongs to the interface.
 
-#![expect(
-    unused_variables,
-    reason = "the bodies are placeholders until package 26 fills them"
-)]
+mod field;
+mod panel;
+mod shop;
+mod texts;
+mod toolbar;
 
+#[cfg(test)]
+mod tests;
+
+use egui::{Pos2, Rect, UiBuilder};
+use session::draft::{can_buy, check_edit, gold_left, landing};
+use session::view::{BuildStage, BuildView, MatchView, PhaseView, Place};
+use session::{Command, DraftEdit, EditRefusal};
 use settings::{Action, Bindings};
-use sim::Direction;
+use sim::data::{layout, pack, rule_constants};
+use sim::rules::army_value;
+use sim::{Direction, Fx, MatchState, PackId, RoundPlan, SeatRow, Slot, UnitKind, Vec2};
 
-use crate::base::context::ScreenContext;
+use crate::base::context::{ScreenContext, text};
+use crate::base::focus;
+use crate::base::pieces::{NUMBER, fill, key_label};
+use crate::base::scale::{self, MATCH_BAR_HEIGHT_POINTS};
 use crate::base::text::TextEntry;
+use crate::frame::{UiOutput, WorldOverlay};
 
 /// What the screen keeps from one frame to the next: the selection,
 /// the pack being placed and the card that is open.
 #[derive(Debug, Default)]
 pub struct State {
-    _private: (),
+    /// The selected packs, in the order they were selected: any pack on the
+    /// field (section 10.5, "Selection"). The last is the one
+    /// `build.next_pack` steps on from.
+    selection: Vec<PackId>,
+    /// The pack being placed, if one is.
+    placing: Option<Placing>,
+    /// A drag with the left button over the field, if one is under way.
+    drag: Option<field::Drag>,
+    /// Whether the grid is shown. It lasts until the game closes and is not
+    /// saved (section 10.5).
+    grid: bool,
+    /// The shop's items, one stop in the Tab order.
+    shop: focus::Group,
+    /// The round this state is of; a new round starts afresh.
+    round: Option<u32>,
+    /// After a buy: the packs of the plan before it, so the new pack can be
+    /// selected once the plan holds it (section 10.5: "After a placement the
+    /// new pack is selected").
+    awaiting_new_pack: Option<Vec<PackId>>,
+    /// A refusal said in words, and when it was said.
+    notice: Option<Notice>,
+    /// Whether the field is to take focus this frame: a shop item was just
+    /// chosen (section 10.5, "Focus and the field").
+    focus_field: bool,
+    /// Whether the selected-pack panel is docked. It follows the selection,
+    /// but not during a drag, so the ground under the pointer stays put
+    /// until the button is released.
+    docked: bool,
+    /// Whether an edit of the plan was sent this frame. Each edit is checked
+    /// against the plan of this frame's view, so one is sent a frame.
+    edited: bool,
 }
+
+/// A pack being placed (section 10.5, "Placing").
+#[derive(Clone, Copy, PartialEq, Debug)]
+struct Placing {
+    /// Its kind.
+    kind: UnitKind,
+    /// Whether it is turned a quarter.
+    rotated: bool,
+    /// Where the player wants its centre, in whole world units: the point
+    /// under the cursor, or the placement cursor of the keyboard. The ghost
+    /// is drawn where the pack would land from here.
+    wanted: Vec2,
+    /// Where the pointer was when the ghost last followed it: the ghost
+    /// follows the mouse only when the mouse moves.
+    pointer: Option<Pos2>,
+}
+
+/// A refusal the screen says in words, shown in place of the hint line.
+#[derive(Clone, Copy, PartialEq, Debug)]
+struct Notice {
+    /// What it says.
+    words: TextEntry,
+    /// When it was said, on `game`'s clock.
+    since_ms: u64,
+}
+
+/// How long a refusal said in words stays in the toolbar, in milliseconds.
+const NOTICE_MS: u64 = 5_000;
+
+/// The shop's preferred width, in points.
+const SHOP_POINTS: f32 = 280.0;
+
+/// The selected-pack panel's preferred width, in points.
+const PANEL_POINTS: f32 = 380.0;
+
+/// What the docked panels always leave to the arena view, in points.
+const ARENA_MIN_POINTS: f32 = 160.0;
 
 /// Shows the screen for one frame: draws it from the frame's input and
 /// pushes what the player asks onto the frame's output.
-pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {}
+pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
+    let view = context.input.view;
+    let Place::Match(in_match) = &view.place else {
+        return;
+    };
+    let PhaseView::Build(phase) = &in_match.phase else {
+        return;
+    };
+    let build = Build::new(in_match, phase);
+    let ctx = context.egui.clone();
+    let now_ms = context.input.now_ms;
+    state.begin_frame(&build, now_ms);
+
+    let shift = ctx.input(|input| input.modifiers.shift);
+    for &action in context.input.actions {
+        state.act(action, &build, context.out, shift, now_ms);
+    }
+    state.take_escape(&ctx);
+
+    let full = context.ui.max_rect();
+    let top = toolbar::top_bar(context, &build).rect.bottom();
+    if state.drag.is_none() {
+        state.docked = !state.selection.is_empty();
+    }
+    let regions = Regions::new(full, top, state.docked);
+    let zoom = scale::zoom(context.input.settings.display.interface_scale);
+    let settings = context.input.settings;
+    let looks = context.looks;
+
+    let ui = &mut *context.ui;
+    let out = &mut *context.out;
+
+    // Whether the field had focus as the frame began: a shop item chosen
+    // with Enter gives it focus, and that Enter must not also place.
+    let field_focused = ctx.memory(|memory| memory.has_focus(field::field_id()));
+    let mut shop_ui = region(ui, "build_shop", regions.shop);
+    if let Some(kind) = shop::show(&mut shop_ui, state, &build, &looks) {
+        state.start_placing(&ctx, &build, kind);
+    }
+
+    let projection = field::Projection::new(context.input.camera, regions.field, zoom);
+    let mut field_ui = region(ui, "build_field", regions.field);
+    let shown = field::show(&mut field_ui, state, &build, projection, field_focused, out);
+
+    let mut toolbar_ui = region(ui, "build_toolbar", regions.toolbar);
+    let press = toolbar::show(
+        &mut toolbar_ui,
+        state,
+        &build,
+        &settings.controls.bindings,
+        now_ms,
+    );
+    if let Some(press) = press {
+        state.press(press, &build, out, now_ms);
+    }
+
+    if regions.panel_shown && !state.selection.is_empty() {
+        let mut panel_ui = region(ui, "build_panel", regions.panel);
+        if let Some((kind, tech)) = panel::show(&mut panel_ui, state, &build, &looks) {
+            state
+                .edit(out, &build, DraftEdit::BuyTech { kind, tech })
+                .ok();
+        }
+    }
+
+    if regions.panel_shown != !state.selection.is_empty() {
+        // The panel docks or goes in the next frame.
+        ctx.request_repaint();
+    }
+    out.world = WorldOverlay {
+        selection: state.selection.clone(),
+        ghost: shown.ghost,
+        drag: shown.drag,
+        grid: state.grid,
+    };
+    out.camera = shown.camera;
+    out.arena_view = scale::view_rect(regions.field, zoom);
+}
+
+/// A child region of the screen, drawn and clipped inside `rect`.
+fn region(ui: &mut egui::Ui, salt: &str, rect: Rect) -> egui::Ui {
+    let mut child = ui.new_child(
+        UiBuilder::new()
+            .id_salt(salt)
+            .max_rect(rect)
+            .layout(egui::Layout::top_down(egui::Align::Min)),
+    );
+    child.set_clip_rect(rect.intersect(ui.clip_rect()));
+    child
+}
+
+/// Where each part of the screen is drawn, in points (sections 10.1,
+/// "Bars", 10.5 and 10.13).
+#[derive(Clone, Copy, PartialEq, Debug)]
+struct Regions {
+    /// The shop, docked at the left between the bars.
+    shop: Rect,
+    /// The arena view: what the bars and the docked panels leave.
+    field: Rect,
+    /// The selected-pack panel, docked at the right while a pack is
+    /// selected; empty otherwise.
+    panel: Rect,
+    /// The toolbar: the bottom row, one line high, the window's width.
+    toolbar: Rect,
+    /// Whether the panel is docked this frame.
+    panel_shown: bool,
+}
+
+impl Regions {
+    /// The regions of a window `full`, below a top bar whose bottom edge is
+    /// at `top`, with the panel docked or not.
+    fn new(full: Rect, top: f32, panel_shown: bool) -> Regions {
+        let bottom = (full.bottom() - MATCH_BAR_HEIGHT_POINTS).max(top);
+        let toolbar = Rect::from_min_max(egui::pos2(full.left(), bottom), full.max);
+        let middle = Rect::from_min_max(
+            egui::pos2(full.left(), top),
+            egui::pos2(full.right(), bottom),
+        );
+        let panel_wanted = if panel_shown { PANEL_POINTS } else { 0.0 };
+        let [shop_width, panel_width] = scale::docked_widths(
+            middle.width(),
+            [SHOP_POINTS, panel_wanted],
+            ARENA_MIN_POINTS,
+        );
+        let shop = Rect::from_min_max(
+            middle.min,
+            egui::pos2(middle.left() + shop_width, middle.bottom()),
+        );
+        let panel = Rect::from_min_max(
+            egui::pos2(middle.right() - panel_width, middle.top()),
+            middle.max,
+        );
+        let field = Rect::from_min_max(
+            egui::pos2(shop.right(), middle.top()),
+            egui::pos2(panel.left(), middle.bottom()),
+        );
+        Regions {
+            shop,
+            field,
+            panel,
+            toolbar,
+            panel_shown,
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// What a frame of the Build screen knows.
+// ---------------------------------------------------------------------------
+
+/// A pack on the field, from the match state or from the draft plan.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+struct FieldPack {
+    /// Its ID: its first unit's ID (R6.20).
+    id: PackId,
+    /// Its owner.
+    owner: Slot,
+    /// Its kind.
+    kind: UnitKind,
+    /// Its centre.
+    centre: Vec2,
+    /// Whether it is turned a quarter.
+    rotated: bool,
+    /// The round it was bought in.
+    round: u32,
+    /// Whether it is a pack of the local player's draft plan: an own pack of
+    /// this round.
+    this_round: bool,
+}
+
+/// The facts of one frame of the screen, from the view.
+#[derive(Debug)]
+struct Build<'v> {
+    /// The match.
+    view: &'v MatchView<'v>,
+    /// The build phase.
+    phase: &'v BuildView<'v>,
+    /// The local player's seat, if the layout has one.
+    seat: Option<&'static SeatRow>,
+    /// Every pack on the field, in the order `build.next_pack` steps
+    /// through them: the local player's in purchase order, then the other
+    /// players' by slot and purchase order (section 10.5).
+    packs: Vec<FieldPack>,
+}
+
+impl<'v> Build<'v> {
+    fn new(view: &'v MatchView<'v>, phase: &'v BuildView<'v>) -> Build<'v> {
+        let seat = layout(view.state.layout)
+            .seats
+            .iter()
+            .find(|seat| seat.slot == view.local_slot);
+        Build {
+            view,
+            phase,
+            seat,
+            packs: field_packs(view, phase),
+        }
+    }
+
+    fn state(&self) -> &'v MatchState {
+        self.view.state
+    }
+
+    fn slot(&self) -> Slot {
+        self.view.local_slot
+    }
+
+    fn plan(&self) -> &'v RoundPlan {
+        self.phase.plan
+    }
+
+    /// Whether the draft plan can still be edited: every control but the
+    /// camera and chat is disabled otherwise (section 10.5, "Locked in").
+    fn planning(&self) -> bool {
+        self.phase.stage == BuildStage::Planning
+    }
+
+    fn pack(&self, id: PackId) -> Option<&FieldPack> {
+        self.packs.iter().find(|pack| pack.id == id)
+    }
+
+    /// Of `selection`, the packs that can be changed: the local player's own
+    /// packs of this round, while planning (section 10.5).
+    fn movable(&self, selection: &[PackId]) -> Vec<PackId> {
+        if !self.planning() {
+            return Vec::new();
+        }
+        self.packs
+            .iter()
+            .filter(|pack| pack.this_round && selection.contains(&pack.id))
+            .map(|pack| pack.id)
+            .collect()
+    }
+
+    /// Whether `edit` would be accepted now, and why not.
+    fn check(&self, edit: &DraftEdit) -> Result<(), EditRefusal> {
+        check_edit(self.state(), self.slot(), self.plan(), edit)
+    }
+
+    /// Whether a pack of `kind` can be bought now, and why not.
+    fn can_buy(&self, kind: UnitKind) -> Result<(), EditRefusal> {
+        can_buy(self.state(), self.slot(), self.plan(), kind)
+    }
+
+    /// The player's gold after the plan (R8.22, step 5).
+    fn gold(&self) -> u32 {
+        gold_left(self.state(), self.slot(), self.plan())
+    }
+
+    /// The army value (R8.26): the packs placed in earlier rounds and this
+    /// round's.
+    fn army_value(&self) -> u32 {
+        let earlier = self.state().player(self.slot()).map_or(0, army_value);
+        self.plan()
+            .packs
+            .iter()
+            .filter_map(|planned| UnitKind::from_number(planned.kind))
+            .map(|kind| pack(kind).cost)
+            .fold(earlier, u32::saturating_add)
+    }
+
+    /// The centre of the local player's deploy zone, where the keyboard's
+    /// placement cursor starts.
+    fn zone_centre(&self) -> Vec2 {
+        self.seat.map_or(Vec2::ZERO, |seat| Vec2 {
+            x: (seat.deploy_zone.min.x + seat.deploy_zone.max.x).div_int(2),
+            y: (seat.deploy_zone.min.y + seat.deploy_zone.max.y).div_int(2),
+        })
+    }
+
+    /// The world direction that points up the local player's screen at the
+    /// seat's start (section 12.5).
+    fn camera_up(&self) -> Direction {
+        self.seat
+            .map_or(Direction { x: 0, y: -1 }, |seat| seat.camera_up)
+    }
+}
+
+/// Every pack on the field in the order of [`Build::packs`]. Another
+/// player's packs of this round are not in the match state, so they are not
+/// shown.
+fn field_packs(view: &MatchView<'_>, phase: &BuildView<'_>) -> Vec<FieldPack> {
+    let mut slots: Vec<Slot> = view
+        .state
+        .players
+        .iter()
+        .map(|player| player.slot)
+        .collect();
+    slots.sort_by_key(|&slot| (slot != view.local_slot, slot));
+    let mut packs = Vec::new();
+    for slot in slots {
+        let Some(player) = view.state.player(slot) else {
+            continue;
+        };
+        packs.extend(player.packs.iter().map(|placed| FieldPack {
+            id: PackId(placed.first_unit_id.0),
+            owner: slot,
+            kind: placed.kind,
+            centre: placed.centre,
+            rotated: placed.rotated,
+            round: placed.round,
+            this_round: false,
+        }));
+        if slot == view.local_slot {
+            packs.extend(phase.plan.packs.iter().filter_map(|planned| {
+                Some(FieldPack {
+                    id: PackId(planned.first_unit_id.0),
+                    owner: slot,
+                    kind: UnitKind::from_number(planned.kind)?,
+                    centre: planned.centre,
+                    rotated: planned.rotated,
+                    round: phase.round,
+                    this_round: true,
+                })
+            }));
+        }
+    }
+    packs
+}
+
+// ---------------------------------------------------------------------------
+// What the player does.
+// ---------------------------------------------------------------------------
+
+/// A button of the toolbar that was pressed.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Press {
+    Undo,
+    Grid,
+    Rotate,
+    Sell,
+    LockIn,
+}
+
+impl State {
+    /// Brings the state up to this frame's view: a new round starts afresh,
+    /// a pack that is gone is no longer selected, a pack just bought is
+    /// selected, and nothing is placed or dragged once the plan is locked
+    /// in.
+    fn begin_frame(&mut self, build: &Build<'_>, now_ms: u64) {
+        self.edited = false;
+        if self.round != Some(build.phase.round) {
+            self.round = Some(build.phase.round);
+            self.placing = None;
+            self.drag = None;
+            self.awaiting_new_pack = None;
+            self.notice = None;
+        }
+        if let Some(before) = self.awaiting_new_pack.take()
+            && let Some(new) = build
+                .packs
+                .iter()
+                .find(|pack| pack.this_round && !before.contains(&pack.id))
+        {
+            self.selection = vec![new.id];
+        }
+        self.selection.retain(|&id| build.pack(id).is_some());
+        if !build.planning() {
+            self.placing = None;
+            if matches!(self.drag, Some(field::Drag::Packs { .. })) {
+                self.drag = None;
+            }
+        }
+        if let Some(placing) = self.placing
+            && build.can_buy(placing.kind).is_err()
+        {
+            self.placing = None;
+        }
+        if self
+            .notice
+            .is_some_and(|notice| now_ms.saturating_sub(notice.since_ms) >= NOTICE_MS)
+        {
+            self.notice = None;
+        }
+    }
+
+    /// Sends one edit of the draft plan, if the plan would accept it; at
+    /// most one a frame.
+    fn edit(
+        &mut self,
+        out: &mut UiOutput,
+        build: &Build<'_>,
+        edit: DraftEdit,
+    ) -> Result<(), EditRefusal> {
+        build.check(&edit)?;
+        if !self.edited {
+            out.commands.push(Command::Draft(edit));
+            self.edited = true;
+            self.notice = None;
+        }
+        Ok(())
+    }
+
+    /// One rebindable action of section 12.10.
+    fn act(
+        &mut self,
+        action: Action,
+        build: &Build<'_>,
+        out: &mut UiOutput,
+        shift: bool,
+        now_ms: u64,
+    ) {
+        match action {
+            Action::BuildNextPack => self.step_selection(build, true, shift),
+            Action::BuildPreviousPack => self.step_selection(build, false, shift),
+            _ if !build.planning() => {}
+            Action::BuildRotate => self.rotate(build, out),
+            Action::BuildSell => self.sell(build, out, now_ms),
+            Action::BuildUndo => self.undo(build, out),
+            Action::BuildToggleGrid => self.grid = !self.grid,
+            Action::BuildLockIn => self.lock_in(out),
+            _ => {}
+        }
+    }
+
+    /// A button of the toolbar.
+    fn press(&mut self, press: Press, build: &Build<'_>, out: &mut UiOutput, now_ms: u64) {
+        if !build.planning() {
+            return;
+        }
+        match press {
+            Press::Undo => self.undo(build, out),
+            Press::Grid => self.grid = !self.grid,
+            Press::Rotate => self.rotate(build, out),
+            Press::Sell => self.sell(build, out, now_ms),
+            Press::LockIn => self.lock_in(out),
+        }
+    }
+
+    /// `build.rotate`: the ghost, or each selected pack that can be changed.
+    fn rotate(&mut self, build: &Build<'_>, out: &mut UiOutput) {
+        if let Some(placing) = &mut self.placing {
+            placing.rotated = !placing.rotated;
+            return;
+        }
+        let packs = build.movable(&self.selection);
+        if !packs.is_empty() {
+            self.edit(out, build, DraftEdit::Rotate { packs }).ok();
+        }
+    }
+
+    /// `build.sell`: each selected pack of this round. A sale that would
+    /// leave a tech of this round without its pack is refused in words.
+    fn sell(&mut self, build: &Build<'_>, out: &mut UiOutput, now_ms: u64) {
+        let packs = build.movable(&self.selection);
+        if packs.is_empty() {
+            return;
+        }
+        if let Err(EditRefusal::TechNeedsPack) = self.edit(out, build, DraftEdit::Sell { packs }) {
+            self.notice = Some(Notice {
+                words: texts::TECH_NEEDS_PACK,
+                since_ms: now_ms,
+            });
+        }
+    }
+
+    /// `build.undo`.
+    fn undo(&mut self, build: &Build<'_>, out: &mut UiOutput) {
+        if build.phase.can_undo {
+            self.edit(out, build, DraftEdit::Undo).ok();
+        }
+    }
+
+    /// `build.lock_in` (R8.28).
+    fn lock_in(&mut self, out: &mut UiOutput) {
+        self.placing = None;
+        out.commands.push(Command::LockIn);
+    }
+
+    /// `build.next_pack` and `build.previous_pack`: the next pack on the
+    /// field after the last one selected; with Shift held it is added to
+    /// the selection.
+    fn step_selection(&mut self, build: &Build<'_>, forward: bool, extend: bool) {
+        let count = build.packs.len();
+        if count == 0 {
+            return;
+        }
+        let current = self
+            .selection
+            .last()
+            .and_then(|&id| build.packs.iter().position(|pack| pack.id == id));
+        let next = match (current, forward) {
+            (Some(index), true) => (index + 1) % count,
+            (Some(index), false) => (index + count - 1) % count,
+            (None, true) => 0,
+            (None, false) => count - 1,
+        };
+        let id = build.packs[next].id;
+        if extend {
+            self.selection.retain(|&selected| selected != id);
+            self.selection.push(id);
+        } else {
+            self.selection = vec![id];
+        }
+    }
+
+    /// Escape: cancels the placement, or else a drag, or else clears the
+    /// selection; with none of these it is left for the escape menu
+    /// (section 10.5, "Focus and the field").
+    fn take_escape(&mut self, ctx: &egui::Context) {
+        if !focus::escape_pressed(ctx) {
+            return;
+        }
+        if self.placing.is_some() {
+            self.placing = None;
+        } else if self.drag.is_some() {
+            self.drag = None;
+        } else if !self.selection.is_empty() {
+            self.selection.clear();
+        } else {
+            return;
+        }
+        focus::take_escape(ctx);
+    }
+
+    /// A shop item was chosen: its ghost starts at the centre of the deploy
+    /// zone, turned as the seat's camera direction says, and focus moves to
+    /// the field (section 10.5, "Focus and the field").
+    fn start_placing(&mut self, ctx: &egui::Context, build: &Build<'_>, kind: UnitKind) {
+        self.drag = None;
+        self.placing = Some(Placing {
+            kind,
+            rotated: ghost_starts_rotated(build.camera_up()),
+            wanted: build.zone_centre(),
+            pointer: ctx.input(|input| input.pointer.hover_pos()),
+        });
+        // The field, drawn after the shop, takes focus in this frame.
+        self.focus_field = true;
+    }
+
+    /// Places the ghost where it would land, if it may be placed there.
+    /// With Shift held the ghost stays for another pack of the same kind.
+    fn place(&mut self, build: &Build<'_>, out: &mut UiOutput, keep: bool) {
+        let Some(placing) = self.placing else {
+            return;
+        };
+        let landed = landing(
+            build.state(),
+            build.slot(),
+            build.plan(),
+            placing.kind,
+            placing.wanted,
+            placing.rotated,
+        );
+        if landed.fault.is_some() {
+            return;
+        }
+        let before: Vec<PackId> = build
+            .packs
+            .iter()
+            .filter(|pack| pack.this_round)
+            .map(|pack| pack.id)
+            .collect();
+        let buy = DraftEdit::Buy {
+            kind: placing.kind,
+            centre: landed.centre,
+            rotated: placing.rotated,
+        };
+        if self.edit(out, build, buy).is_ok() {
+            self.awaiting_new_pack = Some(before);
+            if !keep {
+                self.placing = None;
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Words.
+// ---------------------------------------------------------------------------
+
+/// The label above a pack's box: "Strikers · R2" (A99).
+fn pack_label(kind: UnitKind, round: u32) -> String {
+    put(
+        text(&texts::PACK_LABEL),
+        &[("NAME", texts::pack_name(kind)), ("N", &round.to_string())],
+    )
+}
+
+/// `template` with each placeholder replaced by its value, scanning it once
+/// from the start: at each place the longest placeholder that stands there
+/// wins, and a value is never searched again. Unlike [`fill`] it also
+/// replaces a placeholder that touches a letter, as the N of "RN".
+fn put(template: &str, values: &[(&str, &str)]) -> String {
+    let mut out = String::new();
+    let mut rest = template;
+    'scan: while let Some(first) = rest.chars().next() {
+        let mut found: Option<(&str, &str)> = None;
+        for &(placeholder, value) in values {
+            if !placeholder.is_empty()
+                && rest.starts_with(placeholder)
+                && found.is_none_or(|(longest, _)| placeholder.len() > longest.len())
+            {
+                found = Some((placeholder, value));
+            }
+        }
+        if let Some((placeholder, value)) = found {
+            out.push_str(value);
+            rest = &rest[placeholder.len()..];
+            continue 'scan;
+        }
+        out.push(first);
+        rest = &rest[first.len_utf8()..];
+    }
+    out
+}
+
+/// A pack's unit count: "3 units", "1 unit".
+fn unit_count(kind: UnitKind) -> String {
+    match pack(kind).size {
+        1 => text(&texts::ONE_UNIT).to_string(),
+        size => fill(&texts::UNITS, &[(NUMBER, &size.to_string())]),
+    }
+}
+
+/// Why a pack or a tech cannot be bought, in the words of section 10.5;
+/// `None` for a refusal the screen does not say in words.
+fn refusal_words(refusal: EditRefusal) -> Option<String> {
+    let words = match refusal {
+        EditRefusal::NotEnoughGold => text(&texts::NOT_ENOUGH_GOLD).to_string(),
+        EditRefusal::PackLimit => fill(
+            &texts::PACK_LIMIT,
+            &[(NUMBER, &rule_constants().packs_per_round.to_string())],
+        ),
+        EditRefusal::Tech(sim::TechFault::NoPackOfKind) => text(&texts::NEED_PACK).to_string(),
+        EditRefusal::TechNeedsPack => text(&texts::TECH_NEEDS_PACK).to_string(),
+        _ => return None,
+    };
+    Some(words)
+}
+
+/// A number of the game as the panel shows it: whole numbers with commas
+/// ("1,500"), others with up to two decimals ("1.5").
+fn number(value: Fx) -> String {
+    let raw = i64::from(value.raw());
+    let one = 1_i64 << Fx::FRACTION_BITS;
+    if raw % one == 0 {
+        return crate::base::pieces::thousands(raw / one);
+    }
+    // Hundredths, rounded half away from zero, in whole numbers.
+    let hundredths = (raw * 100 + raw.signum() * one / 2) / one;
+    let whole = hundredths / 100;
+    let part = (hundredths % 100).abs();
+    let sign = if hundredths < 0 && whole == 0 {
+        "-"
+    } else {
+        ""
+    };
+    let mut words = format!("{sign}{}.{part:02}", crate::base::pieces::thousands(whole));
+    while words.ends_with('0') {
+        words.pop();
+    }
+    if words.ends_with('.') {
+        words.pop();
+    }
+    words
+}
+
+/// Paints a tick in `rect`: the mark of an owned tech and of the grid
+/// shown, so neither rests on colour (W4). The interface library's fonts
+/// have no tick, so it is drawn.
+fn paint_tick(painter: &egui::Painter, rect: Rect, colour: egui::Color32) {
+    let at = |x: f32, y: f32| rect.lerp_inside(egui::vec2(x, y));
+    painter.add(egui::Shape::line(
+        vec![at(0.1, 0.55), at(0.4, 0.85), at(0.9, 0.2)],
+        egui::Stroke::new(2.0, colour),
+    ));
+}
+
+/// Paints the warning sign that goes with a refusal said in words: a
+/// triangle with an exclamation mark, in the warning colour (R11.4: alerts
+/// carry an icon and words).
+fn paint_warning(painter: &egui::Painter, rect: Rect) {
+    let warning = crate::base::theme::colour(crate::base::theme::COLOURS.warning);
+    let stroke = egui::Stroke::new(1.5, warning);
+    let at = |x: f32, y: f32| rect.lerp_inside(egui::vec2(x, y));
+    painter.add(egui::Shape::closed_line(
+        vec![at(0.5, 0.05), at(0.95, 0.95), at(0.05, 0.95)],
+        stroke,
+    ));
+    painter.line_segment([at(0.5, 0.35), at(0.5, 0.65)], stroke);
+    painter.circle_filled(at(0.5, 0.8), 1.0, warning);
+}
+
+/// The key of an action as the player reads it: the first of its two slots
+/// that holds one.
+fn bound_key(bindings: &Bindings, action: Action) -> Option<String> {
+    bindings.of(action).iter().flatten().next().map(key_label)
+}
 
 /// Section 10.5, "Placing": whether a fresh placement ghost starts rotated,
 /// for a seat whose starting camera direction is `camera_up` (section 12.5:
@@ -38,7 +807,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {}
 /// where it is along y. `build.rotate` turns it from there as usual; the
 /// rules of placement are not changed by it.
 pub fn ghost_starts_rotated(camera_up: Direction) -> bool {
-    todo!()
+    camera_up.x != 0 && camera_up.y == 0
 }
 
 /// What names the control of one hint of the toolbar's hint line.
@@ -117,8 +886,28 @@ pub const HINT_LINE: [Hint; 6] = [
 /// small muted text between Sell and Lock in, cut at the end and never
 /// wrapped where the toolbar is too narrow.
 pub fn hint_line(bindings: &Bindings) -> String {
-    todo!()
+    let separator = format!(" {} ", text(&texts::HINT_SEPARATOR));
+    HINT_LINE
+        .iter()
+        .filter_map(|hint| {
+            let key = match hint.key {
+                HintKey::Drag => text(&texts::HINT_DRAG).to_string(),
+                HintKey::Wheel => text(&texts::HINT_WHEEL).to_string(),
+                HintKey::Bound(action) => bound_key(bindings, action)?,
+            };
+            let effect = text(match hint.effect {
+                HintEffect::Move => &texts::HINT_MOVE,
+                HintEffect::Rotate => &texts::HINT_ROTATE,
+                HintEffect::Sell => &texts::HINT_SELL,
+                HintEffect::Grid => &texts::HINT_GRID,
+                HintEffect::Undo => &texts::HINT_UNDO,
+                HintEffect::Zoom => &texts::HINT_ZOOM,
+            });
+            Some(fill(&texts::HINT, &[("KEY", &key), ("EFFECT", effect)]))
+        })
+        .collect::<Vec<_>>()
+        .join(&separator)
 }
 
 /// The screen's part of the text table.
-pub const TEXT: &[TextEntry] = &[];
+pub const TEXT: &[TextEntry] = &texts::ALL;

@@ -1,26 +1,301 @@
-//! The Escape menu (SPECS.md section 10.10).
+//! The Escape menu (SPECS.md section 10.10, with R7.21).
 //!
 //! Owned by package 27, which fills in this file: the fields of [`State`],
 //! the body of [`show`] and the entries of [`TEXT`].
+//!
+//! The router opens the menu over Ban, Build, Battle and Result, closes it
+//! when the match leaves them, closes it on a press of Escape the menu did
+//! not take, and pauses a match against the AI while it is open (section
+//! 4.1). This screen draws the menu as a dialog over the dimmed screen, asks
+//! the two questions, and sends `Command::Surrender` and `Command::Leave`.
 
-#![expect(
-    unused_variables,
-    reason = "the body is a placeholder until package 27 fills it"
-)]
+use egui::{Id, RichText};
+use session::Command;
+use session::SurrenderBlocked;
+use session::view::{BanStage, BuildStage, MatchView, PhaseView, Place, PlayMode, ResultClock};
 
-use crate::base::context::ScreenContext;
+use crate::Screen;
+use crate::base::context::{ScreenContext, text};
+use crate::base::focus;
+use crate::base::pieces::{Answer, TIME, clock, confirmation_dialog, fill};
 use crate::base::text::TextEntry;
+use crate::base::theme::{COLOURS, ITEM_SPACING_POINTS, colour};
 
-/// What the screen keeps from one frame to the next: which
-/// confirmation is open.
+#[cfg(test)]
+mod tests;
+
+/// What the screen keeps from one frame to the next: which confirmation
+/// is open.
 #[derive(Debug, Default)]
 pub struct State {
-    _private: (),
+    confirming: Option<Confirming>,
+}
+
+/// The two questions of section 10.10, "Confirming".
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+enum Confirming {
+    Surrender,
+    Leave,
+}
+
+/// The menu's heading (the mockup's).
+pub const HEADING: TextEntry = TextEntry {
+    key: "escape_menu.heading",
+    english: "Menu",
+};
+
+/// Section 10.10: Resume.
+pub const RESUME: TextEntry = TextEntry {
+    key: "escape_menu.resume",
+    english: "Resume",
+};
+
+/// Section 10.10: Settings.
+pub const SETTINGS: TextEntry = TextEntry {
+    key: "escape_menu.settings",
+    english: "Settings",
+};
+
+/// Section 10.10: Surrender, also the action of its confirmation.
+pub const SURRENDER: TextEntry = TextEntry {
+    key: "escape_menu.surrender",
+    english: "Surrender",
+};
+
+/// Section 10.10: Leave match, also the action of its confirmation.
+pub const LEAVE: TextEntry = TextEntry {
+    key: "escape_menu.leave",
+    english: "Leave match",
+};
+
+/// Section 10.10: the question before a surrender.
+pub const SURRENDER_QUESTION: TextEntry = TextEntry {
+    key: "escape_menu.surrender_question",
+    english: "Surrender? You will lose this match.",
+};
+
+/// Section 10.10: the question before leaving when it costs the match.
+pub const LEAVE_FORFEITS_QUESTION: TextEntry = TextEntry {
+    key: "escape_menu.leave_forfeits_question",
+    english: "Leave? You will lose this match.",
+};
+
+/// Section 10.10: the question before leaving when it no longer costs the
+/// match (R7.21).
+pub const LEAVE_QUESTION: TextEntry = TextEntry {
+    key: "escape_menu.leave_question",
+    english: "Leave the match?",
+};
+
+/// Section 10.10 and R7.21: why Surrender is disabled on the Result screen.
+pub const ROUND_BEING_CONFIRMED: TextEntry = TextEntry {
+    key: "escape_menu.round_being_confirmed",
+    english: "The round is being confirmed",
+};
+
+/// R7.21: why Surrender is disabled once the other player of a duel is
+/// gone.
+pub const OTHER_PLAYER_LEFT: TextEntry = TextEntry {
+    key: "escape_menu.other_player_left",
+    english: "The other player has left",
+};
+
+/// Section 10.10: the status line, online, in Ban while choosing.
+pub const BAN_TIMER: TextEntry = TextEntry {
+    key: "escape_menu.status.ban_timer",
+    english: "Ban timer still running: M:SS",
+};
+
+/// Section 10.10: the status line, online, in Build while planning.
+pub const BUILD_TIMER: TextEntry = TextEntry {
+    key: "escape_menu.status.build_timer",
+    english: "Build timer still running: M:SS",
+};
+
+/// Section 10.10: the status line, online, while the match waits on another
+/// player.
+pub const WAITING: TextEntry = TextEntry {
+    key: "escape_menu.status.waiting",
+    english: "Waiting for the other player",
+};
+
+/// Section 10.10: the status line, online, in Battle.
+pub const BATTLE_CONTINUES: TextEntry = TextEntry {
+    key: "escape_menu.status.battle",
+    english: "The battle continues",
+};
+
+/// Section 10.10: the status line, online, on the Result screen while its
+/// countdown runs.
+pub const NEXT_ROUND: TextEntry = TextEntry {
+    key: "escape_menu.status.next_round",
+    english: "Next round in M:SS",
+};
+
+/// Section 10.10: the status line against the AI, where the menu pauses
+/// the match (section 4.1), and in a replay.
+pub const PAUSED: TextEntry = TextEntry {
+    key: "escape_menu.status.paused",
+    english: "Paused",
+};
+
+/// The screen's part of the text table.
+pub const TEXT: &[TextEntry] = &[
+    HEADING,
+    RESUME,
+    SETTINGS,
+    SURRENDER,
+    LEAVE,
+    SURRENDER_QUESTION,
+    LEAVE_FORFEITS_QUESTION,
+    LEAVE_QUESTION,
+    ROUND_BEING_CONFIRMED,
+    OTHER_PLAYER_LEFT,
+    BAN_TIMER,
+    BUILD_TIMER,
+    WAITING,
+    BATTLE_CONTINUES,
+    NEXT_ROUND,
+    PAUSED,
+];
+
+/// The width of the menu, in points.
+const MENU_WIDTH_POINTS: f32 = 280.0;
+
+/// Section 10.10: the status line of the menu over the match as it stands.
+/// Against the AI and in a replay the menu pauses the match: "Paused".
+/// Online it says what keeps running: the ban or build timer, the wait for
+/// the other player, the battle, or the Result screen's countdown.
+pub fn status_line(in_match: &MatchView<'_>) -> Option<String> {
+    if matches!(in_match.mode, PlayMode::AgainstAi | PlayMode::Replay) {
+        return Some(text(&PAUSED).to_string());
+    }
+    let waiting = || Some(text(&WAITING).to_string());
+    match &in_match.phase {
+        PhaseView::Ban(ban) => match ban.stage {
+            BanStage::Choosing => Some(fill(
+                &BAN_TIMER,
+                &[(TIME, &clock(u64::from(ban.timer_left_ms)))],
+            )),
+            BanStage::Confirmed | BanStage::Revealed(_) => waiting(),
+        },
+        PhaseView::Build(build) => match (build.stage, build.timer_left_ms) {
+            (BuildStage::Planning, Some(left)) => {
+                Some(fill(&BUILD_TIMER, &[(TIME, &clock(u64::from(left)))]))
+            }
+            _ => waiting(),
+        },
+        PhaseView::Battle(_) => Some(text(&BATTLE_CONTINUES).to_string()),
+        PhaseView::Result(result) => match result.clock {
+            ResultClock::Running { left_ms } => {
+                Some(fill(&NEXT_ROUND, &[(TIME, &clock(u64::from(left_ms)))]))
+            }
+            ResultClock::NotStarted | ResultClock::WaitingForHost => waiting(),
+        },
+        PhaseView::GameOver(_) => None,
+    }
+}
+
+/// Why Surrender is disabled, if it is (R7.21).
+fn surrender_note(blocked: SurrenderBlocked) -> &'static str {
+    match blocked {
+        SurrenderBlocked::RoundBeingConfirmed => text(&ROUND_BEING_CONFIRMED),
+        SurrenderBlocked::OtherPlayerLeft => text(&OTHER_PLAYER_LEFT),
+    }
 }
 
 /// Shows the screen for one frame: draws it from the frame's input and
 /// pushes what the player asks onto the frame's output.
-pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {}
-
-/// The screen's part of the text table.
-pub const TEXT: &[TextEntry] = &[];
+pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
+    context.out.menu_open = true;
+    let Place::Match(in_match) = &context.input.view.place else {
+        return;
+    };
+    let escape = in_match.escape;
+    let status = status_line(in_match);
+    let ctx = context.egui.clone();
+    let opening = context.opened && focus::focused(&ctx).is_none();
+    let mut asked = None;
+    let mut resume = false;
+    let mut settings = false;
+    egui::Modal::new(Id::unique("escape_menu")).show(&ctx, |ui| {
+        ui.set_width(MENU_WIDTH_POINTS);
+        ui.vertical_centered_justified(|ui| {
+            ui.label(RichText::new(text(&HEADING)).heading());
+            ui.add_space(ITEM_SPACING_POINTS);
+            let resume_button = ui.button(text(&RESUME));
+            if opening {
+                // Section 10.1: focus on the first control when the menu
+                // opens. The router's own start does not reach a dialog in
+                // the frame it first appears; focus given back to the
+                // control that opened Settings is left alone.
+                resume_button.request_focus();
+            }
+            resume = resume_button.clicked();
+            settings = ui.button(text(&SETTINGS)).clicked();
+            let surrender = ui.add_enabled(
+                escape.surrender.is_ok(),
+                egui::Button::new(text(&SURRENDER)),
+            );
+            if let Err(blocked) = escape.surrender {
+                ui.label(
+                    RichText::new(surrender_note(blocked))
+                        .small()
+                        .color(colour(COLOURS.muted_text)),
+                );
+            }
+            if surrender.clicked() {
+                asked = Some(Confirming::Surrender);
+            }
+            if ui.button(text(&LEAVE)).clicked() {
+                asked = Some(Confirming::Leave);
+            }
+            if let Some(status) = &status {
+                ui.add_space(ITEM_SPACING_POINTS);
+                ui.label(RichText::new(status).color(colour(COLOURS.muted_text)));
+            }
+        });
+    });
+    if resume {
+        context.close();
+    }
+    if settings {
+        context.open(Screen::Settings);
+    }
+    let Some(confirming) = state.confirming else {
+        // The question opens from the next frame, so that the click that
+        // asked for it does not take focus from its Cancel button.
+        state.confirming = asked;
+        if asked.is_some() {
+            ctx.request_repaint();
+        }
+        return;
+    };
+    let (question, action, command) = match confirming {
+        Confirming::Surrender => (
+            text(&SURRENDER_QUESTION),
+            text(&SURRENDER),
+            Command::Surrender,
+        ),
+        Confirming::Leave => {
+            let question = if escape.leaving_forfeits {
+                &LEAVE_FORFEITS_QUESTION
+            } else {
+                &LEAVE_QUESTION
+            };
+            (text(question), text(&LEAVE), Command::Leave)
+        }
+    };
+    match confirmation_dialog(context, ("escape_menu", confirming), question, action) {
+        Answer::Waiting => {}
+        Answer::Confirmed => {
+            // A surrender that became impossible while asking is not sent.
+            let allowed = confirming == Confirming::Leave || escape.surrender.is_ok();
+            if allowed {
+                context.out.commands.push(command);
+            }
+            state.confirming = None;
+        }
+        Answer::Cancelled => state.confirming = None,
+    }
+}
