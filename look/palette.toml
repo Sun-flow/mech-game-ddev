@@ -1,0 +1,61 @@
+# The palette of the game: every colour of SPECS.md section 12.6 (team
+# colours and patterns) and section 12.12 (interface colours, world colours,
+# tier stripes), under the names those tables use.
+#
+# SPECS.md is the law; this file repeats it. A colour is changed in
+# SPECS.md, in this file and in the crate's table (render's team table and
+# look table, ui's theme) in one pull request. Tests in render and ui read
+# this file and fail when a crate's table differs from it.
+#
+# The game does not load this file in the first milestone.
+
+# Section 12.6: entries 1 to 8, one per seat, and the ink the patterns are
+# drawn in inside a unit's shape.
+[team_colours]
+orange = "#E69F00"      # entry 1, solid
+sky_blue = "#56B4E9"    # entry 2, stripes
+green = "#009E73"       # entry 3, dots
+yellow = "#F0E442"      # entry 4, one band
+blue = "#3D7FE0"        # entry 5, cross-hatch
+vermilion = "#D55E00"   # entry 6, half
+purple = "#CC79A7"      # entry 7, quarters
+grey = "#BBBBBB"        # entry 8, rings
+pattern_ink = "#14171C"
+
+# Section 12.12: the theme's colours. The three backgrounds, the roles of
+# the table, and the text on the accent fill.
+[interface_colours]
+background = "#14171C"
+panel = "#1E232B"
+raised_control = "#2A313B"
+text = "#E8ECF1"
+muted_text = "#A9B4C2"
+accent = "#5AB0FF"             # links, the primary button's fill
+focus_ring = "#FFD23F"
+warning_and_error = "#FF8A80"
+success = "#7BD88F"
+control_outline = "#6B7686"
+divider = "#3A424E"
+text_on_accent = "#14171C"
+
+# Section 12.12: every colour render draws in the world with, apart from the
+# team colours, the pattern ink and the theme colours handed to it.
+[world_colours]
+arena_ground = "#1B1E24"
+outside_the_arena = "#14171C"
+arena_edge = "#3A424E"
+walls = "#6B7686"
+deploy_zone_line = "#8FA3B8"
+grid = "#262B33"
+light_marks = "#E8ECF1"
+death_mark = "#A9B4C2"
+debug_reachable_cell = "#5AB0FF"
+debug_unreached_cell = "#FF5C8A"
+debug_uniform_grid = "#E8B84A"
+
+# Section 12.12: the tier stripes of the shop (section 10.5): the muted text
+# colour, the accent colour, and a colour of their own for tier 3.
+[tier_stripes]
+tier_1 = "#A9B4C2"
+tier_2 = "#5AB0FF"
+tier_3 = "#E8B84A"

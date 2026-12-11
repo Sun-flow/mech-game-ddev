@@ -14,5 +14,8 @@ wgpu.workspace = true
 bytemuck.workspace = true
 tracing.workspace = true
 
+[dev-dependencies]
+toml.workspace = true
+
 [lints]
 workspace = true
