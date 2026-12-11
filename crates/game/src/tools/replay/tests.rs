@@ -51,6 +51,15 @@ fn played(seed: u64, rounds: usize) -> MatchFile {
 /// its last match file, and the match statistics its Game over screen shows
 /// (UI11), which hold each counted round's "Damage this round" rows (UI10).
 fn played_to_the_end(seed: u64) -> (MatchFile, Vec<RoundStatistics>) {
+    let (file, statistics, _) = played_to_the_end_with_totals(seed);
+    (file, statistics)
+}
+
+/// As [`played_to_the_end`], also with the live match's pack totals at Game
+/// over, from which section 10.8 picks the best packs.
+fn played_to_the_end_with_totals(
+    seed: u64,
+) -> (MatchFile, Vec<RoundStatistics>, Vec<sim::rules::PackTotals>) {
     let config = SessionConfig {
         game_version: VERSION.to_string(),
         corrupt_tick: None,
@@ -72,7 +81,8 @@ fn played_to_the_end(seed: u64) -> (MatchFile, Vec<RoundStatistics>) {
             let PhaseView::GameOver(over) = &in_match(&view).phase else {
                 panic!("a decided match is on Game over");
             };
-            return (file, over.statistics.to_vec());
+            let totals = in_match(&view).state.pack_totals.clone();
+            return (file, over.statistics.to_vec(), totals);
         }
     }
     panic!("the match was never decided");
@@ -481,4 +491,23 @@ fn section_13_3_a_file_that_breaks_later_shows_the_battles_before_the_break() {
     assert_eq!(replay.command(&Command::Continue), Answer::Stays);
     assert!(replay.is_broken());
     assert!(replay.view().is_none());
+}
+
+/// "A replay shows what a match shows" (A117): Game over's best packs of
+/// the match (section 10.8) come from the pack totals of the rounds that
+/// counted, so the replay keeps them as the live match does.
+#[test]
+fn section_13_3_a_replay_keeps_the_pack_totals_of_the_live_match() {
+    let (file, _, live) = played_to_the_end_with_totals(5);
+    assert!(!live.is_empty(), "the live match recorded pack totals");
+    let mut replay = Replay::start(file, None);
+    while phase(&replay) != "game over" {
+        if phase(&replay) == "battle" {
+            watch_battle(&mut replay);
+        } else {
+            replay.command(&Command::Continue);
+        }
+    }
+    let view = replay.view().expect("not broken");
+    assert_eq!(in_match(&view).state.pack_totals, live);
 }

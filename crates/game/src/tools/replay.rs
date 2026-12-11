@@ -41,7 +41,7 @@ use session::view::{
 };
 use sim::rules::{
     MatchState, RoundResult, apply_bans, apply_plan, apply_round_result, begin_round, new_match,
-    put_out, round_result, validate_ban_list,
+    put_out, record_statistics, round_result, validate_ban_list,
 };
 use sim::state::create_battle;
 use sim::{BattleState, LayoutId, Slot, TeamId, WallLayoutId};
@@ -435,6 +435,9 @@ impl Replay {
         let before = life_points(&self.state);
         // "Life points change only after an attempt with status 1."
         if status == AttemptStatus::Verified {
+            // Section 10.8: the best packs of the match come from the
+            // rounds that counted, as in a live match (A117).
+            record_statistics(&mut self.state, &battle);
             apply_round_result(&mut self.state, &result);
         }
         let after = life_points(&self.state);
