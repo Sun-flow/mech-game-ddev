@@ -32,7 +32,7 @@ use crate::clock::{Clock, FramePacer};
 use crate::core::{Core, Effect, WindowInfo};
 use crate::display::{DisplayPlan, MonitorInfo, SMALLEST_WINDOW};
 use crate::input::{KeyPress, KeyRoute};
-use crate::keys::{ctrl_and_alt, key_name};
+use crate::keys::{ctrl_and_alt, drop_typed_text, key_name};
 
 /// The window's title.
 const TITLE: &str = "Mech Game Dev";
@@ -146,8 +146,9 @@ impl ApplicationHandler for Shell {
             return;
         };
         // Section 5.4, step 1: a key goes to the core first, which says
-        // whether the interface is to see it. Everything else the interface
-        // sees as it is.
+        // whether the interface is to see it, and whether with the
+        // character it types. Everything else the interface sees as it is.
+        let mut types_text = true;
         let for_interface = match &event {
             WindowEvent::KeyboardInput {
                 event: key,
@@ -167,7 +168,9 @@ impl ApplicationHandler for Shell {
                         alt,
                         repeat: key.repeat,
                     };
-                    matches!(self.core.key_pressed(&press), KeyRoute::Interface(_))
+                    let route = self.core.key_pressed(&press);
+                    types_text = route.types_text();
+                    matches!(route, KeyRoute::Interface(_))
                 }
                 (Some(name), ElementState::Released) => self.core.key_released(&name),
             },
@@ -177,7 +180,12 @@ impl ApplicationHandler for Shell {
             // The answer says whether the interface used the event. The
             // core does not go by it: it knows from the interface's last
             // frame whether a text field or a menu has the input.
+            let events_before = view.egui_state.egui_input().events.len();
             let _ = view.egui_state.on_window_event(&view.window, &event);
+            if !types_text {
+                let events = &mut view.egui_state.egui_input_mut().events;
+                drop_typed_text(events, events_before);
+            }
         }
 
         match event {
@@ -259,8 +267,9 @@ impl ApplicationHandler for Shell {
 }
 
 impl Shell {
-    /// One frame of section 5.4: the core's steps 1 to 4, then step 5, the
-    /// drawing.
+    /// One frame of section 5.4: the core's steps 1 to 4 and the layout of
+    /// the interface, then the drawing of step 5: the world, and the
+    /// interface's picture over it.
     fn frame(&mut self, event_loop: &ActiveEventLoop) {
         let now_us = self.clock.now_us();
         if now_us.saturating_sub(self.monitors_checked_us) >= MONITOR_CHECK_US

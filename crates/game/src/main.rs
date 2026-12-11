@@ -1,7 +1,9 @@
 //! The game program `mech-game` (SPECS.md section 5).
 
 #![forbid(unsafe_code)]
-#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+// Section 13.1: `mech-game` is a window program on Windows, in every build.
+// Other systems ignore the attribute.
+#![windows_subsystem = "windows"]
 
 mod cli;
 mod clock;
@@ -68,6 +70,8 @@ fn main() -> ExitCode {
     for event in startup::start_events(GAME_VERSION, start.reset) {
         log.event(event);
     }
+    // What the start could only say once the log runs.
+    start.report();
 
     tools::start(&options);
 
@@ -77,6 +81,7 @@ fn main() -> ExitCode {
             debug_tools: options.debug_tools,
             corrupt_tick: options.corrupt_tick,
             settings: start.settings,
+            file_bindings: start.file_bindings,
             settings_path,
             log_dir_custom,
         },

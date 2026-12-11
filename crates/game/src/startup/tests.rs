@@ -135,6 +135,48 @@ fn starting_with_the_debug_tools_on_empties_a_contested_debug_key() {
     assert_eq!(bindings.of(Action::CameraRecentre)[1], Some(key("F3")));
     assert_eq!(bindings.of(Action::DebugOverlay)[0], None);
     assert_eq!(bindings.of(Action::DebugPanel)[0], Some(key("F4")));
+
+    // The file does not hold that setting: the bindings it holds are kept
+    // for writing, and the start wrote nothing.
+    assert_eq!(tools_off.file_bindings, None);
+    assert_eq!(
+        tools_on.file_bindings.as_ref(),
+        Some(&with_f3.controls.bindings)
+    );
+    assert_eq!(settings::file::load(&path).settings, with_f3);
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn the_debug_tools_change_nothing_where_no_debug_key_is_contested() {
+    let folder = temp_folder("debug-keys-free");
+    let path = folder.join("settings.toml");
+    settings::file::save(&Settings::default(), &path).expect("a settings file");
+    let started = load_settings(Some(&path), true, &mut random());
+    assert_eq!(started.file_bindings, None);
+    assert_eq!(started.settings, Settings::default());
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn a_settings_file_that_cannot_be_written_at_start_is_reported_to_the_caller() {
+    // The log starts after the settings are read: the caller writes the
+    // warning once it runs.
+    let folder = temp_folder("unwritable");
+    let in_the_way = folder.join("not-a-folder");
+    std::fs::write(&in_the_way, "a file where the folder would be").expect("a file");
+    let path = in_the_way.join("settings.toml");
+    let started = load_settings(Some(&path), false, &mut random());
+    assert!(started.file_not_written);
+    // The game runs with the settings it has.
+    assert_eq!(started.settings.network.display_name, "Player1234");
+
+    // Written, or nothing to write, or no place for it: no warning.
+    let written = load_settings(Some(&folder.join("settings.toml")), false, &mut random());
+    assert!(!written.file_not_written);
+    let again = load_settings(Some(&folder.join("settings.toml")), false, &mut random());
+    assert!(!again.file_not_written);
+    assert!(!load_settings(None, false, &mut random()).file_not_written);
     let _ = std::fs::remove_dir_all(&folder);
 }
 

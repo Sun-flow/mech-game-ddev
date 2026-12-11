@@ -9,13 +9,13 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Instant;
 
-use camera::{Camera, CameraFrame, ScreenPoint, ViewRect};
+use camera::{Camera, CameraFrame, CameraInput, ScreenPoint, ViewRect};
 use egui_winit::egui;
 use protocol::event::{DisplayModeName, DisplayOutcome};
 use protocol::{EventContext, EventKind, GameEvent, MatchId};
 use session::view::Place;
 use session::{Command, Output, PresentationEvent, RandomSource, Session, SessionConfig};
-use settings::{Action, DisplayMode, Settings};
+use settings::{Action, Bindings, DisplayMode, Settings};
 use sim::BattleEvent;
 use ui::debug::DebugViewChoices;
 use ui::frame::{AppRequest, AppStatus, DebugTimings, Monitor, UiInput, UiOutput, WorldOverlay};
@@ -54,6 +54,10 @@ pub struct CoreConfig {
     pub corrupt_tick: Option<u32>,
     /// The settings in effect at start.
     pub settings: Settings,
+    /// The key bindings as the settings file holds them, where the start
+    /// changed those in effect without writing them (Q75, a debug action's
+    /// contested key).
+    pub file_bindings: Option<Bindings>,
     /// Where the settings file is written; `None` where the system gives no
     /// settings folder.
     pub settings_path: Option<PathBuf>,
@@ -97,8 +101,8 @@ pub enum Effect {
     },
 }
 
-/// What the interface's last frame left for the events that follow it and
-/// for the drawing.
+/// What the interface's last frame left: for the drawing, for the events
+/// that follow it, and for the next frame to carry out.
 #[derive(Debug, Default)]
 struct Shown {
     arena_view: ViewRect,
@@ -106,6 +110,14 @@ struct Shown {
     text_field_focused: bool,
     world: WorldOverlay,
     debug_views: DebugViewChoices,
+    /// What the player asked of the match; the next frame hands the
+    /// commands to the session before its update.
+    commands: Vec<Command>,
+    /// What a screen asked of `game`.
+    requests: Vec<AppRequest>,
+    /// The interface's part of the camera's input, for the next frame's
+    /// camera step.
+    camera: CameraInput,
 }
 
 /// The game without its window.
@@ -116,6 +128,9 @@ pub struct Core {
     settings_path: Option<PathBuf>,
     /// The client settings in effect.
     settings: Settings,
+    /// The key bindings the file keeps in place of those in effect, until
+    /// the player applies settings.
+    file_bindings: Option<Bindings>,
     session: Session,
     ui: ui::Ui,
     camera: Camera,
@@ -149,6 +164,9 @@ pub struct Core {
     now_ms: u64,
     window: WindowInfo,
     effects: Vec<Effect>,
+    /// The camera and the arena view of the interface's last pass.
+    #[cfg(test)]
+    interface_saw: Option<(Camera, ViewRect)>,
 }
 
 impl Core {
@@ -165,6 +183,7 @@ impl Core {
             log_dir_custom: config.log_dir_custom,
             settings_path: config.settings_path,
             settings: config.settings,
+            file_bindings: config.file_bindings,
             session: Session::new(session_config, random),
             ui: ui::Ui::new(),
             camera: Camera::default(),
@@ -194,6 +213,8 @@ impl Core {
                 fullscreen: false,
             },
             effects: Vec::new(),
+            #[cfg(test)]
+            interface_saw: None,
         }
     }
 
@@ -238,10 +259,39 @@ impl Core {
 
     /// The monitors and their modes, read at start and again when monitors
     /// change, and whether this display system has exclusive fullscreen.
+    ///
+    /// The display plan names its monitor by its place in the list, so it
+    /// is resolved again. When the monitor a fullscreen window is on is
+    /// gone, the window moves to the one the settings now resolve to
+    /// (section 10.9: "If the saved monitor is gone, the primary monitor is
+    /// used"); the setting stays. A windowed window is the system's to
+    /// place.
     pub fn set_monitors(&mut self, monitors: Vec<MonitorInfo>, exclusive_available: bool) {
+        let name_of = |plan: &DisplayPlan, monitors: &[MonitorInfo]| {
+            let monitor = plan.monitor.and_then(|index| monitors.get(index));
+            monitor.map(|monitor| monitor.name.clone())
+        };
+        let was_on = name_of(&self.plan, &self.monitors);
         self.listed_monitors = ui_monitors(&monitors);
         self.monitors = monitors;
         self.exclusive_available = exclusive_available;
+
+        let resolved = resolve(
+            &self.settings.display,
+            &self.monitors,
+            self.exclusive_available,
+        );
+        let now_on = name_of(&resolved, &self.monitors);
+        // Before the first list was read the window was on no monitor, and
+        // with no monitor listed there is none to move to.
+        let moved = was_on.is_some() && now_on.is_some() && was_on != now_on;
+        if moved && resolved.mode != DisplayMode::Windowed {
+            self.set_display(false, DisplayOutcome::Applied);
+        } else {
+            // The mode in effect stays; only the monitor's place in the
+            // list is read again.
+            self.plan.monitor = resolved.monitor;
+        }
     }
 
     /// The display mode the window starts in: the settings resolved against
@@ -266,15 +316,25 @@ impl Core {
     // One frame.
     // -----------------------------------------------------------------
 
-    /// One frame, steps 1 to 4 of section 5.4. `now_us` is the time since
-    /// the program started; `raw` is what the interface library is given
-    /// for this frame. The interface's picture comes back, to be painted
-    /// over the world in step 5.
+    /// One frame of section 5.4, up to the drawing itself. `now_us` is the
+    /// time since the program started; `raw` is what the interface library
+    /// is given for this frame. The interface's picture comes back, to be
+    /// painted over the world.
+    ///
+    /// The interface is laid out in step 5, after the update and the
+    /// camera, so that what it puts on the arena goes through the camera
+    /// and the state the world is drawn with. What it returns is therefore
+    /// carried out at the start of the next frame: its commands before
+    /// that frame's update ("what a command causes comes out of the next
+    /// update"), its camera input in that frame's camera step. The window's
+    /// events are still handed on in the order of step 1, as they arrive
+    /// ([`Core::key_pressed`]), and the actions they fired are this
+    /// frame's.
     pub fn frame(
         &mut self,
         now_us: u64,
         ctx: &egui::Context,
-        raw: egui::RawInput,
+        mut raw: egui::RawInput,
         window: WindowInfo,
     ) -> egui::FullOutput {
         let time = self.times.advance(now_us);
@@ -282,21 +342,13 @@ impl Core {
         self.window = window;
         self.remember_window_size();
 
-        // Step 1: the actions that began, then the interface.
+        // Step 1: the actions that began, and what the interface's last
+        // frame asked for.
         let began = self.input.take_actions();
         if began.contains(&Action::DisplayToggleFullscreen) {
             self.toggle_fullscreen();
         }
-        let (picture, out) = self.interface_frame(ctx, raw, &began);
-        let UiOutput {
-            commands, requests, ..
-        } = &out;
-        for command in commands.clone() {
-            self.command(command);
-        }
-        for request in requests.clone() {
-            self.request(request);
-        }
+        self.carry_out_what_the_interface_asked();
         self.revert_display_when_time_is_up();
 
         // Steps 2 and 3: the update, with the battle ticks that are due.
@@ -307,15 +359,39 @@ impl Core {
         self.ticks.record(output.ticks_run, update_us);
         self.route(output);
 
-        // Step 4: the camera.
-        self.advance_camera(&out, &began, time.dt_s);
+        // Step 4: the camera, in the arena view that is on screen.
+        self.advance_camera(&began, time.dt_s);
 
+        // Step 5: the interface, over the state and the camera the world
+        // is drawn with.
+        let (mut picture, mut out) = self.interface_frame(ctx, raw.take(), &began, true);
+        if self.start_camera(out.arena_view) {
+            // The first frame of a match: only now is it known which arena
+            // view the camera starts in. The interface is laid out again
+            // through the started camera, as the interface library does it
+            // for a pass it discards: with the same input less its events.
+            let (newer, again) = self.interface_frame(ctx, raw.take(), &[], false);
+            picture.append(newer);
+            let UiOutput {
+                mut commands,
+                mut requests,
+                ..
+            } = out;
+            out = again;
+            commands.append(&mut out.commands);
+            requests.append(&mut out.requests);
+            out.commands = commands;
+            out.requests = requests;
+        }
         self.shown = Shown {
             arena_view: out.arena_view,
             menu_open: out.menu_open,
             text_field_focused: out.text_field_focused,
             world: out.world,
             debug_views: out.debug_views,
+            commands: out.commands,
+            requests: out.requests,
+            camera: out.camera,
         };
         picture
     }
@@ -342,9 +418,13 @@ impl Core {
         std::mem::take(&mut self.effects)
     }
 
-    /// The game closes: the window's size is written (section 10.9), and
-    /// the log writes what it was handed.
+    /// The game closes: what the last frame's screen asked of `game` is
+    /// still done (a name to save, settings to apply), the window's size is
+    /// written (section 10.9), and the log writes what it was handed.
     pub fn closing(&mut self) {
+        for request in std::mem::take(&mut self.shown.requests) {
+            self.request(request);
+        }
         self.write_settings();
         self.log.flush();
     }
@@ -371,18 +451,33 @@ impl Core {
     }
 
     // -----------------------------------------------------------------
-    // Step 1: the interface.
+    // Step 5: the interface, and step 1 of the frame after it.
     // -----------------------------------------------------------------
 
+    /// Hands on what the interface's last frame returned: the commands to
+    /// the session, the requests to `game` itself.
+    fn carry_out_what_the_interface_asked(&mut self) {
+        for command in std::mem::take(&mut self.shown.commands) {
+            self.command(command);
+        }
+        for request in std::mem::take(&mut self.shown.requests) {
+            self.request(request);
+        }
+    }
+
     /// Runs the interface for this frame and returns its picture and what
-    /// the player asked for.
+    /// the player asked for. `first_pass` is false when the frame lays the
+    /// interface out a second time: that pass is told of nothing that
+    /// happened, because the first was.
     fn interface_frame(
         &mut self,
         ctx: &egui::Context,
         raw: egui::RawInput,
         began: &[Action],
+        first_pass: bool,
     ) -> (egui::FullOutput, UiOutput) {
         let captured_key = self.input.take_captured();
+        let events: &[PresentationEvent] = if first_pass { &self.ui_events } else { &[] };
         let view = self.session.view();
         let match_id = match &view.place {
             Place::Match(in_match) => Some(in_match.match_id),
@@ -418,12 +513,16 @@ impl Core {
             settings: &self.settings,
             camera: &self.camera,
             actions: began,
-            events: &self.ui_events,
+            events,
             now_ms: self.now_ms,
             app: &app,
         };
         ctx.begin_pass(raw);
         let out = self.ui.frame(ctx, &input);
+        #[cfg(test)]
+        {
+            self.interface_saw = Some((self.camera, out.arena_view));
+        }
         (ctx.end_pass(), out)
     }
 
@@ -488,6 +587,8 @@ impl Core {
         let before = DisplayChoice::of(&self.settings.display);
         let applied = apply_staged(&self.settings, staged);
         self.settings = applied.settings;
+        // What the player applied is what the file holds from now on.
+        self.file_bindings = None;
         self.log.set_levels(levels_of(&self.settings.logging));
         if applied.display_changed {
             let monitor_changed = before.monitor != self.settings.display.monitor;
@@ -591,16 +692,18 @@ impl Core {
 
     /// Writes the settings file: the settings in effect, with Mode, Monitor
     /// and Resolution as before while "Keep these settings?" awaits its
-    /// answer.
+    /// answer, and with the key bindings as the file held them where only
+    /// the start changed them (Q75).
     fn write_settings(&self) {
         let awaiting = self
             .confirmation
             .as_ref()
             .map(|confirmation| &confirmation.previous);
-        save_settings(
-            &file_settings(&self.settings, awaiting),
-            self.settings_path.as_deref(),
-        );
+        let mut on_file = file_settings(&self.settings, awaiting);
+        if let Some(bindings) = &self.file_bindings {
+            on_file.controls.bindings.clone_from(bindings);
+        }
+        save_settings(&on_file, self.settings_path.as_deref());
     }
 
     // -----------------------------------------------------------------
@@ -639,46 +742,63 @@ impl Core {
     // Step 4: the camera.
     // -----------------------------------------------------------------
 
-    /// Advances the camera by the real time since the last frame, in the
-    /// arena view the interface reported. A match's camera starts in the
-    /// first arena view the match shows, because the zone fit is a height
-    /// of that view; it is not placed again between rounds.
-    fn advance_camera(&mut self, out: &UiOutput, began: &[Action], dt_s: f32) {
+    /// Advances the camera by the real time since the last frame. Its
+    /// input was made over the last frame's picture: the arena view, the
+    /// interface's part of the input, and whether a menu or a text field
+    /// has the input are that frame's. A camera that has not started for
+    /// this match stays as it is: [`Core::start_camera`] places it.
+    fn advance_camera(&mut self, began: &[Action], dt_s: f32) {
         let view = self.session.view();
         let gate = Gate {
             context: scene::input_context(&view, self.debug_tools),
-            text_field: out.text_field_focused,
-            menu_open: out.menu_open,
+            text_field: self.shown.text_field_focused,
+            menu_open: self.shown.menu_open,
         };
         let game_input = self.input.camera_input(gate, began);
+        let from_interface = std::mem::take(&mut self.shown.camera);
         let Place::Match(in_match) = &view.place else {
             self.camera_of = None;
             return;
         };
+        if self.camera_of != Some(in_match.match_id) {
+            return;
+        }
         let Some(scene) = scene::camera_scene(in_match.state.layout, in_match.local_slot) else {
             return;
         };
-        let arena = out.arena_view;
-        if self.camera_of != Some(in_match.match_id) {
-            if arena.width <= 0.0 || arena.height <= 0.0 {
-                return;
-            }
-            self.camera = Camera::start(&scene, arena);
-            self.camera_of = Some(in_match.match_id);
-        }
         let input = if gate.menu_open || gate.text_field {
-            camera::CameraInput::default()
+            CameraInput::default()
         } else {
-            scene::merged_camera_input(out.camera, game_input)
+            scene::merged_camera_input(from_interface, game_input)
         };
         let frame = CameraFrame {
             scene,
-            view: arena,
+            view: self.shown.arena_view,
             window_width: self.window.width,
             window_height: self.window.height,
             settings: scene::camera_settings(&self.settings),
             dt: dt_s,
         };
         self.camera.update(&input, &frame);
+    }
+
+    /// Section 10.12, "When a match starts": a match's camera starts in the
+    /// first arena view the match shows, because the zone fit is a height
+    /// of that view; it is not placed again between rounds. Returns whether
+    /// the camera started now.
+    fn start_camera(&mut self, arena: ViewRect) -> bool {
+        let view = self.session.view();
+        let Place::Match(in_match) = &view.place else {
+            return false;
+        };
+        if self.camera_of == Some(in_match.match_id) || arena.width <= 0.0 || arena.height <= 0.0 {
+            return false;
+        }
+        let Some(scene) = scene::camera_scene(in_match.state.layout, in_match.local_slot) else {
+            return false;
+        };
+        self.camera = Camera::start(&scene, arena);
+        self.camera_of = Some(in_match.match_id);
+        true
     }
 }

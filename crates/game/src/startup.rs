@@ -8,7 +8,7 @@ use protocol::envelope::PROTOCOL_VERSION;
 use protocol::event::{Os, SettingsResetReason};
 use protocol::{EventContext, EventKind, GameEvent};
 use session::RandomSource;
-use settings::{Loaded, ResetReason, Settings};
+use settings::{Bindings, Loaded, ResetReason, Settings};
 
 use crate::name::generated_name;
 
@@ -22,6 +22,23 @@ pub struct StartSettings {
     pub settings: Settings,
     /// Why the settings file was set aside, if it was.
     pub reset: Option<ResetReason>,
+    /// The key bindings as the file holds them, where the start changed
+    /// those in effect (Q75): the file keeps these until the player applies
+    /// settings.
+    pub file_bindings: Option<Bindings>,
+    /// Whether the settings file was to be written and could not be. The
+    /// log is not running yet when that happens: the caller reports it once
+    /// it is ([`StartSettings::report`]).
+    pub file_not_written: bool,
+}
+
+impl StartSettings {
+    /// Writes the diagnostics lines of the start, once the log is running.
+    pub fn report(&self) {
+        if self.file_not_written {
+            warn_not_written();
+        }
+    }
 }
 
 /// Reads the settings file at `path`, or uses the defaults where the system
@@ -34,7 +51,8 @@ pub struct StartSettings {
 ///   used then, and the default name is a generated one.
 /// - With the debug tools on, a debug action whose key another action holds
 ///   loses that key (Q75). The file does not hold that setting, so this is
-///   not written.
+///   not written: the bindings as they were loaded are handed back beside
+///   those in effect, for the file.
 pub fn load_settings(
     path: Option<&Path>,
     debug_tools: bool,
@@ -50,16 +68,24 @@ pub fn load_settings(
         },
     };
     let mut settings = loaded.settings;
+    let mut file_not_written = false;
     if loaded.first_start || loaded.display_name_replaced || loaded.reset.is_some() {
         settings.network.display_name = generated_name(random);
-        save_settings(&settings, path);
+        file_not_written = !written(&settings, path);
     }
+    let mut file_bindings = None;
     if debug_tools {
+        let loaded_bindings = settings.controls.bindings.clone();
         settings.controls.bindings.debug_tools_switched_on();
+        if settings.controls.bindings != loaded_bindings {
+            file_bindings = Some(loaded_bindings);
+        }
     }
     StartSettings {
         settings,
         reset: loaded.reset,
+        file_bindings,
+        file_not_written,
     }
 }
 
@@ -67,12 +93,19 @@ pub fn load_settings(
 /// diagnostics line, which names no path (HR7), and nothing else: the game
 /// runs with the settings it has.
 pub fn save_settings(settings: &Settings, path: Option<&Path>) {
-    let Some(path) = path else {
-        return;
-    };
-    if settings::file::save(settings, path).is_err() {
-        tracing::warn!("the settings file could not be written");
+    if !written(settings, path) {
+        warn_not_written();
     }
+}
+
+/// Writes the settings file and returns whether it is written now. With no
+/// place for it there is nothing to write, and nothing failed.
+fn written(settings: &Settings, path: Option<&Path>) -> bool {
+    path.is_none_or(|path| settings::file::save(settings, path).is_ok())
+}
+
+fn warn_not_written() {
+    tracing::warn!("the settings file could not be written");
 }
 
 /// The game events of a start (section 13.2): `app_started`, then

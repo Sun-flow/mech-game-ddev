@@ -347,6 +347,35 @@ fn chat_opens_only_in_an_online_lobby_or_match() {
 }
 
 #[test]
+fn the_key_that_opens_the_chat_types_nothing_into_it() {
+    // Section 5.4, step 1: "What the interface does not use is translated
+    // ... into actions": a key press is one or the other. The interface
+    // still sees the key, but not the character it types.
+    let opens = route(&press("KeyT"), online(InputState::Build));
+    assert_eq!(opens, KeyRoute::Interface(Some(Action::ChatOpen)));
+    assert!(!opens.types_text());
+
+    // In the field that then has focus, the same key is a letter.
+    let typed = route(&press("KeyT"), in_text_field(InputState::Build));
+    assert_eq!(typed, KeyRoute::Interface(None));
+    assert!(typed.types_text());
+    // So is a key no action is bound to, and one whose action is not
+    // active: against the AI there is no chat.
+    assert!(route(&press("KeyP"), gate(InputState::Build)).types_text());
+    let no_chat = route(&press("KeyT"), gate(InputState::Build));
+    assert_eq!(no_chat, KeyRoute::Interface(None));
+    assert!(no_chat.types_text());
+    // Under a menu no action fires, and the key is the menu's.
+    assert!(route(&press("KeyT"), under_menu(InputState::Build)).types_text());
+
+    // A key that never reaches the interface types nothing there.
+    let taken = route(&ctrl("Enter"), gate(InputState::Build));
+    assert_eq!(taken, KeyRoute::Before(Action::BuildLockIn));
+    assert!(!taken.types_text());
+    assert!(!KeyRoute::Swallowed.types_text());
+}
+
+#[test]
 fn a_key_that_repeats_fires_nothing() {
     // "a binding fires when its key goes down".
     assert_eq!(
@@ -601,6 +630,32 @@ fn every_held_camera_action_reaches_the_camera() {
             ..CameraInput::default()
         }
     );
+}
+
+#[test]
+fn a_zoom_key_let_go_before_the_frame_still_zooms_in_that_frame() {
+    // Section 10.12: "A zoom key steps at once when pressed."
+    let bindings = Bindings::defaults();
+    let build = gate(InputState::Build);
+    for (key, zooms_in) in [("Equal", true), ("Minus", false)] {
+        let mut input = InputLayer::new();
+        let _ = input.key_pressed(&press(key), &bindings, build);
+        assert!(input.key_released(key));
+        let began = input.take_actions();
+        let tapped = input.camera_input(build, &began);
+        assert_eq!((tapped.zoom_in, tapped.zoom_out), (zooms_in, !zooms_in));
+        // Once: the next frame has no press and nothing held.
+        let began = input.take_actions();
+        assert_eq!(input.camera_input(build, &began), CameraInput::default());
+    }
+}
+
+#[test]
+fn a_zoom_press_under_a_menu_zooms_nothing() {
+    let mut input = InputLayer::new();
+    let build = under_menu(InputState::Build);
+    let tapped = input.camera_input(build, &[Action::CameraZoomIn]);
+    assert_eq!(tapped, CameraInput::default());
 }
 
 #[test]

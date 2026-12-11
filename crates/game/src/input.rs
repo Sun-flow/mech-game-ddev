@@ -47,6 +47,17 @@ pub enum KeyRoute {
     Interface(Option<Action>),
 }
 
+impl KeyRoute {
+    /// Whether the character the key types reaches the interface. A key is
+    /// an action's or the interface's to type with, never both: the press
+    /// that fired an action types nothing, so the T that opens the chat
+    /// does not land in the chat's field. (While a text field has focus no
+    /// action fires, and every key types.)
+    pub fn types_text(self) -> bool {
+        self == KeyRoute::Interface(None)
+    }
+}
+
 /// The keys that are modifiers of a binding or have a fixed meaning as one
 /// (section 12.10): pressed alone, none is the key a slot waits for.
 const MODIFIER_KEYS: [&str; 6] = [
@@ -211,8 +222,9 @@ impl InputLayer {
     }
 
     /// The camera's input of this frame: the held actions, the presses
-    /// among the actions that `began` this frame, the wheel, the drag and
-    /// the cursor. Nothing while a menu, a dialog or a text field has the
+    /// among the actions that `began` this frame (a zoom key that was
+    /// pressed counts as held for this frame), the wheel, the drag and the
+    /// cursor. Nothing while a menu, a dialog or a text field has the
     /// input (W6), or in a state where the camera actions are not active.
     pub fn camera_input(&mut self, gate: Gate, began: &[Action]) -> CameraInput {
         let zoom_notches = std::mem::take(&mut self.notches);
@@ -228,8 +240,10 @@ impl InputLayer {
             pan_right: held(Action::CameraPanRight),
             rotate_left: held(Action::CameraRotateLeft),
             rotate_right: held(Action::CameraRotateRight),
-            zoom_in: held(Action::CameraZoomIn),
-            zoom_out: held(Action::CameraZoomOut),
+            // "A zoom key steps at once when pressed": also when it was
+            // let go again before this frame.
+            zoom_in: held(Action::CameraZoomIn) || began.contains(&Action::CameraZoomIn),
+            zoom_out: held(Action::CameraZoomOut) || began.contains(&Action::CameraZoomOut),
             zoom_notches,
             recentre: began.contains(&Action::CameraRecentre),
             reset_rotation: began.contains(&Action::CameraResetRotation),

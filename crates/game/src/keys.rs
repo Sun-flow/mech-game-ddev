@@ -1,6 +1,7 @@
 //! Key names (SPECS.md section 12.10): "Key names are the window library's
 //! physical key names."
 
+use egui_winit::egui;
 use egui_winit::winit::keyboard::{ModifiersState, PhysicalKey};
 
 /// The name of a physical key as the settings file writes it: `KeyR`,
@@ -18,12 +19,25 @@ pub fn ctrl_and_alt(modifiers: ModifiersState) -> (bool, bool) {
     (modifiers.control_key(), modifiers.alt_key())
 }
 
+/// Takes the typed characters out of the interface library's `events` from
+/// index `from` on: what the window library's last event added. For the
+/// press of a key that fired an action (section 5.4, step 1): the
+/// interface sees the key, not its character.
+pub fn drop_typed_text(events: &mut Vec<egui::Event>, from: usize) {
+    let mut index = 0;
+    events.retain(|event| {
+        let added = index >= from;
+        index += 1;
+        !(added && matches!(event, egui::Event::Text(_)))
+    });
+}
+
 #[cfg(test)]
 mod tests {
     use egui_winit::winit::keyboard::{KeyCode, ModifiersState, NativeKeyCode, PhysicalKey};
     use settings::{KeyChord, actions::action_table};
 
-    use super::{ctrl_and_alt, key_name};
+    use super::{ctrl_and_alt, drop_typed_text, egui, key_name};
 
     /// The keys of the default bindings and of the fixed keys (section
     /// 12.10), and two the section names as examples.
@@ -121,5 +135,27 @@ mod tests {
             (true, true)
         );
         assert_eq!(ctrl_and_alt(ModifiersState::SUPER), (false, false));
+    }
+
+    #[test]
+    fn the_character_of_a_key_that_fired_an_action_is_dropped_and_the_key_stays() {
+        let key = egui::Event::Key {
+            key: egui::Key::T,
+            physical_key: Some(egui::Key::T),
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        };
+        let text = |text: &str| egui::Event::Text(text.to_string());
+        // An earlier key typed "a"; then T fired `chat.open`.
+        let mut events = vec![text("a"), key.clone(), text("t")];
+        drop_typed_text(&mut events, 1);
+        assert_eq!(events, vec![text("a"), key.clone()]);
+        // Nothing was added, or nothing typed: nothing changes.
+        drop_typed_text(&mut events, 2);
+        assert_eq!(events, vec![text("a"), key.clone()]);
+        let mut events = vec![key.clone()];
+        drop_typed_text(&mut events, 0);
+        assert_eq!(events, vec![key]);
     }
 }
