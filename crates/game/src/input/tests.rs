@@ -836,8 +836,8 @@ fn a_camera_key_bound_with_ctrl_is_held_until_its_key_is_released() {
 }
 
 // ---------------------------------------------------------------------------
-// Space and the arrow keys: the interface's first (section 12.10, Q153 and
-// Q156; `UiOutput::keys_taken`).
+// Space and the arrow keys: the interface's first (section 12.10, Q153,
+// Q156 and Q216; `UiOutput::keys_taken`).
 // ---------------------------------------------------------------------------
 
 fn chord(key: &str) -> KeyChord {
@@ -874,8 +874,11 @@ fn space_recentres_once_when_no_control_took_it() {
 
 #[test]
 fn space_that_a_focused_control_took_fires_nothing() {
-    // Section 12.10: "Space presses a focused button, or toggles or steps
-    // any other control it activates".
+    // Section 12.10: where Space activates, "it presses a focused button,
+    // or toggles or steps any other control it activates, and its binding
+    // fires only while no such control has focus (Q156)". On the Result
+    // screen that is with the setting "Arrow keys move packs" on (Q216):
+    // only then does the interface list Space as taken there.
     let mut input = InputLayer::new();
     let bindings = Bindings::defaults();
     let result = gate(InputState::Result);
@@ -886,6 +889,42 @@ fn space_that_a_focused_control_took_fires_nothing() {
     input.interface_used(&[], false, false);
     assert_eq!(input.take_actions(), Vec::new());
     assert_eq!(input.camera_input(result, &[]), CameraInput::default());
+}
+
+#[test]
+fn space_fires_whatever_action_it_is_bound_to_once_the_interface_left_it() {
+    // Section 12.10 (Q216): "The rule belongs to the key Space, not to the
+    // action: `camera.recentre` stays rebindable, and whatever action
+    // Space is bound to fires on those screens." On Build, Battle and
+    // Result the interface never lists Space as taken, so the action
+    // bound to it begins after the interface's pass, whatever has focus.
+    let mut bindings = Bindings::defaults();
+    bindings
+        .set(Action::CameraRecentre, 0, None, false)
+        .expect("a slot can be emptied");
+    bindings
+        .set(Action::BuildToggleGrid, 1, Some(chord("Space")), false)
+        .expect("Space is accepted alone");
+    let mut input = InputLayer::new();
+    let build = gate(InputState::Build);
+    assert_eq!(
+        input.key_pressed(&press("Space"), &bindings, build),
+        KeyRoute::Interface(Some(Action::BuildToggleGrid))
+    );
+    assert_eq!(input.take_actions(), Vec::new());
+    input.interface_used(&[], false, false);
+    assert_eq!(input.take_actions(), vec![Action::BuildToggleGrid]);
+
+    // Bound to nothing, Space fires nothing.
+    bindings
+        .set(Action::BuildToggleGrid, 1, None, false)
+        .expect("a slot can be emptied");
+    assert_eq!(
+        input.key_pressed(&press("Space"), &bindings, build),
+        KeyRoute::Interface(None)
+    );
+    input.interface_used(&[], false, false);
+    assert_eq!(input.take_actions(), Vec::new());
 }
 
 #[test]

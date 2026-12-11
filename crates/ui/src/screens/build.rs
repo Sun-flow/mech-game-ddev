@@ -99,6 +99,10 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     };
     let build = Build::new(in_match, phase);
     let ctx = context.egui.clone();
+    if context.opened {
+        // Section 10.5 (Q216): "The screen opens with focus on the field".
+        focus::start_on(&ctx, field::field_id());
+    }
     let now_ms = context.input.now_ms;
     state.begin_frame(&build, now_ms);
 
@@ -160,7 +164,6 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
         drag: shown.drag,
         grid: state.grid,
     };
-    out.camera = shown.camera;
     out.arena_view = scale::view_rect(regions.field, zoom);
 }
 

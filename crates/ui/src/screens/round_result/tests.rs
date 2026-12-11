@@ -791,7 +791,10 @@ fn section_10_7_draw_and_timeout_headlines() {
     }
 }
 
-/// Section 10.7, Controls: Continue (Enter or Space) sends `Continue` once.
+/// Section 10.7, Controls (R7.22): Continue sends `Continue` once, however
+/// often it is pressed: by Enter, by a click, and by Space, which reaches
+/// this screen only with the setting "Arrow keys move packs" on: otherwise
+/// the router takes it before the screen is drawn (section 12.10; Q216).
 #[test]
 fn r7_22_continue_is_sent_once() {
     let sample = SampleMatch::new();

@@ -76,6 +76,16 @@ pub fn start_on_nothing(ctx: &Context) {
     ctx.memory_mut(|memory| memory.move_focus(FocusDirection::None));
 }
 
+/// For a screen that opens with focus on a control that is not its first
+/// (section 10.1, W2; Q216: "the Build screen opens with focus on the
+/// field"). Called by the screen in the frame it opens, before it adds its
+/// first control, it undoes [`start_on_first_control`] and gives focus to
+/// the control `id`, which the screen adds in the same frame.
+pub fn start_on(ctx: &Context, id: Id) {
+    start_on_nothing(ctx);
+    ctx.memory_mut(|memory| memory.request_focus(id));
+}
+
 /// Takes keyboard focus from whatever control has it.
 pub fn clear(ctx: &Context) {
     ctx.memory_mut(|memory| {
@@ -146,8 +156,9 @@ pub fn end_frame(ctx: &Context) {
 /// they are not the camera's while they are pressed or held. A group holds
 /// the arrow keys of its axis while its current item has focus (done by
 /// [`Group::item`]); the field of the Build screen holds all four while
-/// they move packs. The router lists the held keys that are pressed or
-/// down in `UiOutput::keys_taken` at the end of the frame.
+/// they move packs, and otherwise does not use them (Q222). The router
+/// lists the held keys that are pressed or down in `UiOutput::keys_taken`
+/// at the end of the frame.
 pub fn hold_keys(ctx: &Context, keys: &[Key]) {
     ctx.data_mut(|data| {
         let held = data.get_temp_mut_or_default::<Vec<Key>>(held_keys_id());
@@ -160,9 +171,11 @@ pub fn hold_keys(ctx: &Context, keys: &[Key]) {
 }
 
 /// Section 12.10 (Q156): the focused control `id` senses clicks but does
-/// not use Space, which then recentres the camera: the field of the Build
-/// screen, which takes focus on a click (section 10.5). Called each frame
-/// it has focus.
+/// not use Space, whose binding then fires (by default it recentres the
+/// camera): the field of the Build screen, which takes focus on a click
+/// (section 10.5). Called each frame it has focus. It matters where Space
+/// activates: on the Build screen, with the setting "Arrow keys move
+/// packs" on (Q216).
 pub fn leave_space(ctx: &Context, id: Id) {
     ctx.data_mut(|data| data.insert_temp(leaves_space_id(), id));
 }
@@ -193,13 +206,37 @@ pub(crate) fn focus_at_start(ctx: &Context) -> Option<Id> {
     focused(ctx)
 }
 
+/// Section 12.10 (Q216): "On the Build, Battle and Result screens Space
+/// activates nothing: it never presses, toggles or steps the focused
+/// control there". Takes this frame's presses of Space, with or without a
+/// modifier, from the events the library hands out, so no control drawn
+/// after the call is activated by them. The router calls it before it
+/// draws such a screen, and then passes [`keys_taken`] no control for
+/// Space, so `game` fires the key's binding whatever has focus.
+pub(crate) fn drop_space_presses(ctx: &Context) {
+    ctx.input_mut(|input| {
+        input.events.retain(|event| {
+            !matches!(
+                event,
+                egui::Event::Key {
+                    key: Key::Space,
+                    pressed: true,
+                    ..
+                }
+            )
+        });
+    });
+}
+
 /// The router's end of a frame (section 12.10, Q153 and Q156): the Space
 /// and arrow keys a focused control used, pressed or held this frame,
 /// each once, in the order of [`TAKEABLE`]. Space counts when it was
 /// pressed without Ctrl or Alt and `focus_at_start` is an enabled control
 /// that senses clicks (Space presses, toggles or steps it) and did not
-/// [`leave_space`]; an arrow key counts when a focused control held it and
-/// it was pressed or is down. Clears what the frame held.
+/// [`leave_space`]; the router passes no control where Space activates
+/// nothing (Q216; [`drop_space_presses`]). An arrow key counts when a
+/// focused control held it and it was pressed or is down. Clears what the
+/// frame held.
 pub(crate) fn keys_taken(ctx: &Context, focus_at_start: Option<Id>) -> Vec<settings::KeyChord> {
     let held = ctx.data_mut(|data| {
         let held = data.remove_temp::<Vec<Key>>(held_keys_id());
