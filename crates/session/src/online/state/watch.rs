@@ -465,6 +465,14 @@ impl Watch {
         }
     }
 
+    /// R7.14: the player in `slot` is out, and nobody waits for a player
+    /// who is out. If they were late, they are late no longer: answers what
+    /// is left of their allowance, of which nothing more is spent.
+    pub(in crate::online) fn stop_waiting_for(&mut self, slot: Slot) -> Option<u32> {
+        let allowance = self.allowances.get_mut(usize::from(slot.0))?;
+        allowance.late_since_ms.take().map(|_| allowance.left_ms)
+    }
+
     /// The first player who has been late for at least `shown_after_ms`,
     /// with what is left of their allowance: the banner "Waiting for NAME".
     pub(in crate::online) fn waiting_for(

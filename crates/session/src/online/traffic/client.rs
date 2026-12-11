@@ -570,10 +570,15 @@ fn start_said(online: &mut Online, session: &mut Session, start: &wire::Start, m
     match_flow::receive(session, message);
 }
 
+/// The detail of the protocol error of R7.7 and R7.19: "a `Phase` that
+/// does not follow from the receiver's match state".
+const PHASE_DOES_NOT_FOLLOW: &str = "a Phase that does not follow from the match state";
+
 /// The host's `Phase` (R7.7): only the one that follows from this client's
 /// match state; "any other is a protocol error". In the lobby, with no
 /// `Start` before it, and after Game over it is a match message that is
-/// ignored (R7.19).
+/// ignored (R7.19). The client of a player who is out also follows a later
+/// phase ([`follow_as_out`]).
 fn phase_said(online: &mut Online, session: &mut Session, phase: &wire::Phase, message: &Message) {
     let Link::Client(client) = &mut online.link else {
         return;
@@ -586,7 +591,12 @@ fn phase_said(online: &mut Online, session: &mut Session, phase: &wire::Phase, m
             None => return,
         },
         Stage::Match(snap) if snap.is_over() => return,
-        Stage::Match(snap) => snap.phase_that_follows() == Some(asked),
+        Stage::Match(snap) if snap.phase_that_follows() == Some(asked) => true,
+        Stage::Match(snap) if snap.out_player_may_follow(asked) => {
+            follow_as_out(online, session, phase, message);
+            return;
+        }
+        Stage::Match(_) => false,
     };
     if follows {
         match_flow::receive(session, message);
@@ -595,7 +605,59 @@ fn phase_said(online: &mut Online, session: &mut Session, phase: &wire::Phase, m
             online,
             session,
             CloseCode::ProtocolError,
-            "a Phase that does not follow from the match state",
+            PHASE_DOES_NOT_FOLLOW,
+        );
+    }
+}
+
+/// R7.7 for a player who is out (treemom, 2026-12-11): the local player is
+/// out, and the host's `Phase` is a later one than this client's own match
+/// has reached. It is no protocol error: nobody waits for the client of a
+/// player who is out, and it follows the host.
+///
+/// The match flow is handed the `Phase` twice. The first time it finishes a
+/// battle that still runs, at once, or enters the phase if it can already.
+/// What that battle said is then sent and compared, and its round settled
+/// (section 7.5), so that this client holds the result it computed itself
+/// (HR3). The second time the phase follows from the match state in the
+/// ordinary way; where the first already entered it, the second is of no
+/// use to the flow and changes nothing.
+///
+/// A `Phase` can be later and still be one the flow cannot follow from
+/// where this client stands: it skips a round, replays a round that was not
+/// played or an attempt this client verified, comes while the plans of a
+/// build phase are still awaited, or comes after a round that settled the
+/// match on this client. No honest host sends one to a client whose game
+/// agrees with the others', and the flow leaves the match where it stands,
+/// waiting for a `Phase` it was already sent. So the two hand-ins are
+/// judged by what they did: unless the match is now in the round and
+/// attempt the `Phase` names, or over, the `Phase` did not follow from this
+/// client's match state, and it is the protocol error any such `Phase` is
+/// (R7.19), by the host (R7.20).
+fn follow_as_out(
+    online: &mut Online,
+    session: &mut Session,
+    phase: &wire::Phase,
+    message: &Message,
+) {
+    match_flow::receive(session, message);
+    super::follow_up(online, session);
+    match_flow::receive(session, message);
+    let followed = match snapshot(session) {
+        Stage::Match(snap) => {
+            snap.is_over()
+                || snap
+                    .current()
+                    .is_some_and(|reached| reached >= (phase.round, phase.attempt))
+        }
+        Stage::Menu | Stage::Lobby(_) => true,
+    };
+    if !followed {
+        offence(
+            online,
+            session,
+            CloseCode::ProtocolError,
+            PHASE_DOES_NOT_FOLLOW,
         );
     }
 }

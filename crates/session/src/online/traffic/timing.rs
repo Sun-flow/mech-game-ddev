@@ -35,6 +35,13 @@ fn longest_battle_ms() -> u64 {
 /// Each of the five cases names a moment and holds once that moment is
 /// "more than 5 s" ago; the player is late from the earliest such moment
 /// plus the 5 s.
+///
+/// A player who is out "is never late, and nobody waits for them": the
+/// first four cases hold only for a player still in the match. The fifth
+/// holds for the host whether it is in the match or out, because a host who
+/// is out still starts every phase (R7.7) and every client waits on it for
+/// that. This is a reading: the sentence about a player who is out was
+/// written for a joiner.
 fn late_from(
     watch: &Watch,
     snap: &MatchSnap,
@@ -44,8 +51,10 @@ fn late_from(
     now_ms: u64,
 ) -> Option<u64> {
     let grace_ms = u64::from(FLOW_CONSTANTS.late_grace_ms);
-    let mut waiting_since_ms = vec![heard_ms];
+    let mut waiting_since_ms = Vec::new();
     if snap.is_in(slot) {
+        // 1: "nothing has arrived from them".
+        waiting_since_ms.push(heard_ms);
         let exchange = &watch.exchange;
         if !exchange.over {
             // 2: "their Commit is missing and the phase's timer ended".
@@ -118,6 +127,28 @@ fn observe(
     false
 }
 
+/// R7.14 for a player who is out (treemom, 2026-12-11), on the host: a
+/// player who is out has no bearing on the match, so it does not matter
+/// whether they time out. Such a player is not observed: never late, their
+/// allowance not spent, no "Waiting for", never overdue. One who was late
+/// when they went out stops being late, which `player_late` records
+/// (section 13.2).
+///
+/// What is left for their connection is the limit of a connection without
+/// an allowance (section 7.6): 30 s of silence, which the caller applies.
+fn rest(watch: &mut Watch, session: &mut Session, slot: Slot) {
+    if let Some(allowance_ms) = watch.stop_waiting_for(slot) {
+        post::log(
+            session,
+            EventKind::PlayerLate {
+                player: slot,
+                late: false,
+                allowance_ms,
+            },
+        );
+    }
+}
+
 /// Does what is due at `Session::now_ms` on the network side.
 pub(super) fn pass(online: &mut Online, session: &mut Session) {
     match &online.link {
@@ -161,27 +192,37 @@ fn host_pass(online: &mut Online, session: &mut Session) {
                 &Message::Ping(wire::Ping { from: 0, n }),
             );
         }
-        match (&stage, &mut online.watch) {
-            // "From Start until Game over": the allowance.
-            (Stage::Match(snap), Some(watch)) if !snap.is_over() => {
+        let has_allowance = match (&stage, &mut online.watch) {
+            // "From Start until Game over": the allowance, of a player who
+            // is in the match.
+            (Stage::Match(snap), Some(watch)) if !snap.is_over() && snap.is_in(slot) => {
                 if !snap.is_gone(slot)
                     && observe(watch, snap, session, slot, peer.line.heard_ms, false)
                 {
                     lost.push((peer.connection, Loss::Overdue));
                 }
+                true
             }
-            // "Outside a match (in the lobby and on Game over) there is no
-            // allowance: a connection on which nothing has arrived for 30 s
-            // is closed, and counts as a lost connection."
-            _ => {
-                if passed(
-                    now_ms,
-                    peer.line.heard_ms,
-                    FLOW_CONSTANTS.silence_timeout_ms,
-                ) {
-                    lost.push((peer.connection, Loss::Silent));
-                }
+            // A player who is out is not waited for.
+            (Stage::Match(snap), Some(watch)) if !snap.is_over() => {
+                rest(watch, session, slot);
+                false
             }
+            _ => false,
+        };
+        // "Outside a match (in the lobby and on Game over) there is no
+        // allowance: a connection on which nothing has arrived for 30 s is
+        // closed, and counts as a lost connection." The connection of a
+        // player who is out has no allowance either: closing it changes
+        // nothing in the match.
+        if !has_allowance
+            && passed(
+                now_ms,
+                peer.line.heard_ms,
+                FLOW_CONSTANTS.silence_timeout_ms,
+            )
+        {
+            lost.push((peer.connection, Loss::Silent));
         }
     }
     if let Some(watch) = &mut online.watch {
@@ -214,21 +255,29 @@ fn client_pass(online: &mut Online, session: &mut Session) {
     }
     let heard_ms = link.line.heard_ms;
     let host_slot = Slot(0);
-    match (snapshot(session), &mut online.watch) {
+    let waited_for = match (snapshot(session), &mut online.watch) {
         (Stage::Match(snap), Some(watch)) if !snap.is_over() => {
             // "Every client observes the host in the same way, decides by
-            // itself, and closes its connection."
+            // itself, and closes its connection." A host who is out is
+            // observed too, for the one thing the match still waits on it
+            // for: a `Phase` it owes (case 5; see `late_from`).
             let overdue = !snap.is_gone(host_slot)
                 && observe(watch, &snap, session, host_slot, heard_ms, true);
             watch.counted(now_ms);
             if overdue {
                 client::host_overdue(online, session);
+                return;
             }
+            snap.is_in(host_slot)
         }
-        _ => {
-            if passed(now_ms, heard_ms, FLOW_CONSTANTS.silence_timeout_ms) {
-                client::host_silent(online, session);
-            }
-        }
+        _ => false,
+    };
+    // Outside a match, and for a host who is out, the connection has the
+    // limit of one without an allowance for anything else: 30 s of silence
+    // close it (section 7.6). The connection to a host who is out is still
+    // this client's one connection: when it closes, every other player is
+    // gone for it.
+    if !waited_for && passed(now_ms, heard_ms, FLOW_CONSTANTS.silence_timeout_ms) {
+        client::host_silent(online, session);
     }
 }
