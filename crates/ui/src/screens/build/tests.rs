@@ -4,7 +4,7 @@
 //! `session::DraftPlan`, so the next frame's view shows its result, as the
 //! session does (section 5.4, "Commands").
 
-use camera::{Camera, Scene, ViewRect, WorldPoint, WorldRect};
+use camera::{Camera, Scene, WorldPoint, WorldRect};
 use egui::{Event, Key, Modifiers, PointerButton, Pos2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
@@ -516,9 +516,10 @@ fn section_10_5_the_hint_line_with_the_default_keys() {
     );
 }
 
-/// Section 10.5: the hint line names "the keys bound at that moment": a
-/// rebound key, the second slot when the first is empty; an action with no
-/// key at all is left out.
+/// Section 10.5 (Q125): the hint line names "the keys bound at that
+/// moment": a rebound key, the second slot when the first is empty; an
+/// action with no key at all keeps its place, with "unbound" where the key
+/// would be.
 #[test]
 fn section_10_5_the_hint_line_follows_the_bindings() {
     let mut bindings = Bindings::defaults();
@@ -527,7 +528,12 @@ fn section_10_5_the_hint_line_follows_the_bindings() {
     bindings.slots[Action::BuildToggleGrid as usize] = [None, None];
     assert_eq!(
         hint_line(&bindings),
-        "Drag: move · T: rotate · Backspace: sell · Ctrl+Z: undo · Wheel: zoom"
+        "Drag: move · T: rotate · Backspace: sell · unbound: grid · Ctrl+Z: undo · Wheel: zoom"
+    );
+    bindings.slots[Action::BuildRotate as usize] = [None, None];
+    assert!(
+        hint_line(&bindings).contains("· unbound: rotate ·"),
+        "section 10.5 quotes \"unbound: rotate\""
     );
 }
 
@@ -551,13 +557,26 @@ fn section_10_5_the_screens_texts() {
         "Rotate",
         "Sell",
         "Lock in",
+        "unbound",
     ] {
         assert!(english.contains(&sentence), "{sentence}");
     }
+    // Section 10.5, "Cannot buy": the three reasons, word for word.
+    assert_eq!(
+        refusal_words(EditRefusal::NotEnoughGold).as_deref(),
+        Some("Not enough gold")
+    );
     assert_eq!(
         refusal_words(EditRefusal::PackLimit).as_deref(),
         Some("3 packs already bought this round")
     );
+    assert_eq!(
+        refusal_words(EditRefusal::NoRoom).as_deref(),
+        Some("No room in the deploy zone")
+    );
+    // Q152: the tier headings carry no price.
+    assert!(!english.contains(&"N gold each"));
+    assert!(!TEXT.iter().any(|entry| entry.key == "build.tier_cost"));
     // Section 12.2's pack names and 12.3's tech names.
     let packs = [
         "Chaff",
@@ -588,7 +607,7 @@ fn section_10_5_the_screens_texts() {
     ] {
         assert!(!english.contains(&gone), "{gone}");
     }
-    assert_eq!(TEXT.len(), 54 + 2 * 13 + 2 * 31);
+    assert_eq!(TEXT.len(), 55 + 2 * 13 + 2 * 31);
 }
 
 /// A99: the label above a pack's box, "Strikers · R2"; the words of
@@ -630,7 +649,8 @@ fn section_10_5_arrows_without_a_camera_follow_the_seat() {
 // ---------------------------------------------------------------------------
 
 /// Section 10.5, "Contents": the shop holds the packs that are not banned,
-/// grouped by tier with the tier named by the group's heading.
+/// grouped by tier with the tier named by the group's heading, which
+/// carries no price, since each item shows its own (Q152).
 #[test]
 fn section_10_5_the_shop_offers_the_packs_not_banned_by_tier() {
     let harness = started(|driver| driver.match_state.banned = vec![UnitKind::Dragoon]);
@@ -651,16 +671,10 @@ fn section_10_5_the_shop_offers_the_packs_not_banned_by_tier() {
         assert!(harness.query_by_label(name).is_some(), "{name}");
     }
     assert!(harness.query_by_label("Dragoons").is_none());
-    for heading in [
-        "Shop",
-        "Tier 1",
-        "Tier 2",
-        "Tier 3",
-        "100 gold each",
-        "300 gold each",
-    ] {
+    for heading in ["Shop", "Tier 1", "Tier 2", "Tier 3"] {
         assert!(harness.query_by_label(heading).is_some(), "{heading}");
     }
+    assert!(harness.query_by_label_contains("gold each").is_none());
     let tiers: Vec<u32> = shop::SHOP_ORDER
         .iter()
         .map(|&kind| sim::data::pack(kind).tier)
@@ -693,30 +707,47 @@ fn section_10_5_the_top_bar() {
     assert!(harness.query_by_label("700").is_some(), "army 400 + 300");
 }
 
-/// Section 10.1, "Bars", and 10.5: the arena view is everything between
-/// the top bar and the toolbar, each 40 points high, that the shop does not
-/// take while nothing is selected; the panel docks at the right while a
-/// pack is selected (A91).
+/// Section 10.1, "Bars", 10.5 and 10.12, "The view" (Q145, Q146): the
+/// arena view is everything between the top bar and the toolbar, each 40
+/// points high, that the shop does not take, with a pack selected or not.
+/// The toolbar runs the window's full width. The panel floats over the
+/// arena's right edge while a pack is selected and never changes the arena
+/// view, and a click on it is the panel's, not the field's.
 #[test]
-fn a91_the_panel_docks_only_while_a_pack_is_selected() {
+fn section_10_5_the_pack_panel_floats_over_the_field() {
     let mut harness = started(|_| {});
     let view = harness.state().out.arena_view;
     let full = harness.state().full;
     assert_eq!(view.y, full.top() + 40.0);
     assert_eq!(view.height, full.height() - 80.0);
     assert_eq!(view.x + view.width, full.right());
+    let undo = harness.get_by_label("Undo").rect();
+    assert!(undo.left() < full.left() + SHOP_POINTS, "{undo:?}");
     assert!(harness.query_by_label("Statistics").is_none());
     act(&mut harness, &[Action::BuildNextPack]);
     assert_eq!(selection(&harness), vec![STRIKERS]);
-    let narrower: ViewRect = harness.state().out.arena_view;
+    assert_eq!(harness.state().out.arena_view, view);
+    let heading = harness.get_by_label("Statistics").rect();
     assert!(
-        narrower.x + narrower.width < full.right() - 100.0,
-        "{narrower:?}"
+        heading.left() > full.right() - PANEL_POINTS - 1.0,
+        "{heading:?}"
     );
-    assert!(harness.query_by_label("Statistics").is_some());
+    // Empty ground at (30, 1,600) lies under the panel's empty lower part:
+    // the click is the panel's, so the selection stays.
+    let under_panel = on_screen(&harness, 30.0, 1600.0);
+    assert!(under_panel.x > full.right() - PANEL_POINTS + 10.0);
+    assert!(under_panel.y < full.bottom() - 50.0);
+    click_at(&mut harness, under_panel, PointerButton::Primary, false);
+    assert_eq!(selection(&harness), vec![STRIKERS]);
+    assert_eq!(harness.state().out.arena_view, view);
     key(&mut harness, Modifiers::NONE, Key::Escape);
     assert!(selection(&harness).is_empty());
     assert_eq!(harness.state().out.arena_view, view);
+    // With the panel gone the same click is the field's: it takes focus.
+    assert_ne!(focused_label(&harness).as_deref(), Some("Field"));
+    click_at(&mut harness, under_panel, PointerButton::Primary, false);
+    assert!(selection(&harness).is_empty());
+    assert_eq!(focused_label(&harness).as_deref(), Some("Field"));
 }
 
 /// R11.1 and section 10.5, "Focus and the field": the field is one stop
@@ -818,7 +849,8 @@ fn section_10_5_packs_are_bought_in_a_row_from_the_shop() {
 }
 
 /// Section 10.5, the toolbar: Undo, Grid, Rotate and Sell each carry their
-/// key in the tooltip, as bound at that moment.
+/// key in the tooltip, as bound at that moment; an action with no key shows
+/// "unbound" there (Q125).
 #[test]
 fn section_10_5_the_toolbar_tooltips_name_the_keys() {
     let defaults = Bindings::defaults();
@@ -835,7 +867,7 @@ fn section_10_5_the_toolbar_tooltips_name_the_keys() {
     unbound.slots[Action::BuildRotate as usize] = [None, None];
     assert_eq!(
         toolbar::tooltip_text(&texts::ROTATE, &unbound, Action::BuildRotate),
-        "Rotate"
+        "Rotate (unbound)"
     );
 }
 
@@ -960,15 +992,19 @@ fn section_10_5_the_grid_toggle_lasts_and_shows_on_the_button() {
     );
 }
 
-/// Section 10.5, "Cannot buy": with too little gold a shop item is
-/// disabled and Enter on it does nothing; after 3 packs every item is; and
-/// so is an item whose pack has no room in the deploy zone (R8.25).
+/// Section 10.5, "Cannot buy" (Q129): with too little gold a shop item is
+/// only faded (disabled for assistive technology), with no reason on it.
+/// The arrow keys still reach it; trying to buy it, with Enter or a click,
+/// buys nothing, keeps focus on it and shows the reason in place of the
+/// hint line for 5 seconds. After 3 packs every item is faded, and the
+/// reason names the limit; the next edit ends the notice.
 #[test]
 fn section_10_5_a_shop_item_that_cannot_be_bought() {
     let mut harness = started(|driver| driver.match_state.players[0].gold = 150);
     let strikers = harness.get_by_label("Strikers");
     assert!(strikers.accesskit_node().is_disabled());
     assert!(!harness.get_by_label("Chaff").accesskit_node().is_disabled());
+    assert!(harness.query_by_label_contains("Not enough gold").is_none());
     for _ in 0..4 {
         press(&mut harness, Modifiers::NONE, Key::ArrowDown);
     }
@@ -976,19 +1012,45 @@ fn section_10_5_a_shop_item_that_cannot_be_bought() {
     key(&mut harness, Modifiers::NONE, Key::Enter);
     assert!(edits(&harness).is_empty());
     assert!(harness.state().draft.plan().packs.is_empty());
+    assert_eq!(focused_label(&harness).as_deref(), Some("Strikers"));
+    assert!(harness.query_by_label_contains("Not enough gold").is_some());
+    assert!(harness.query_by_label_contains("Wheel: zoom").is_none());
+    // The notice is timed; then the hint line is back.
+    harness.state_mut().fixture.now_ms += NOTICE_MS;
+    harness.run_ok();
+    assert!(harness.query_by_label_contains("Not enough gold").is_none());
+    assert!(harness.query_by_label_contains("Wheel: zoom").is_some());
 
-    let harness = started(|driver| {
+    let mut harness = started(|driver| {
         driver.match_state.players[0].gold = 1000;
         driver.place(UnitKind::Chaff, 100, 200, false);
         driver.place(UnitKind::Chaff, 100, 400, false);
         driver.place(UnitKind::Chaff, 100, 1400, false);
     });
     assert!(harness.get_by_label("Chaff").accesskit_node().is_disabled());
+    let item = harness.get_by_label("Chaff").rect().center();
+    click_at(&mut harness, item, PointerButton::Primary, false);
+    assert!(edits(&harness).is_empty());
+    assert!(
+        harness
+            .query_by_label_contains("3 packs already bought this round")
+            .is_some()
+    );
+    // "or until the next edit".
+    act(&mut harness, &[Action::BuildUndo]);
+    assert_eq!(edits(&harness), vec![DraftEdit::Undo]);
+    assert!(harness.query_by_label_contains("already bought").is_none());
+}
 
-    // Kestrel's zone, 480 x 1,680, tiled by hand with Sentinels (90 x 40),
-    // 5 across and 42 down: the strip left, x 450 to 480, is 30 wide.
-    // Rotated Chaff are 35 wide and have no room; a Sniper, 20 wide, has.
-    let harness = started(|driver| {
+/// Section 10.5, "Cannot buy", and R8.25 (Q147): an item whose pack has no
+/// room in the deploy zone is faded too, and says "No room in the deploy
+/// zone" when the player tries to buy it. Kestrel's zone, 480 x 1,680, is
+/// tiled by hand with Sentinels (90 x 40), 5 across and 42 down: the strip
+/// left, x 450 to 480, is 30 wide. Rotated Chaff are 35 wide and have no
+/// room; a Sniper, 20 wide, has, and is bought.
+#[test]
+fn r8_25_a_pack_with_no_room_is_faded_and_says_so() {
+    let mut harness = started(|driver| {
         let kestrel = &mut driver.match_state.players[0];
         kestrel.packs.clear();
         for row in 0..42 {
@@ -1004,6 +1066,7 @@ fn section_10_5_a_shop_item_that_cannot_be_bought() {
             }
         }
         kestrel.next_unit_counter = 421;
+        driver.match_state.pack_totals.clear();
     });
     assert!(harness.get_by_label("Chaff").accesskit_node().is_disabled());
     assert!(
@@ -1012,6 +1075,43 @@ fn section_10_5_a_shop_item_that_cannot_be_bought() {
             .accesskit_node()
             .is_disabled()
     );
+    assert!(harness.query_by_label_contains("No room").is_none());
+    let item = harness.get_by_label("Chaff").rect().center();
+    click_at(&mut harness, item, PointerButton::Primary, false);
+    assert!(edits(&harness).is_empty());
+    assert!(
+        harness
+            .query_by_label_contains("No room in the deploy zone")
+            .is_some()
+    );
+    let item = harness.get_by_label("Sniper").rect().center();
+    click_at(&mut harness, item, PointerButton::Primary, false);
+    assert_eq!(edits(&harness), vec![buy(UnitKind::Sniper)]);
+    assert!(harness.query_by_label_contains("No room").is_none());
+    assert_eq!(selection(&harness), vec![PackId(421)]);
+}
+
+/// Section 10.1, "Disabled controls", and section 10.5 (Q129): a shop item
+/// or tech card that cannot be bought is drawn at the theme's disabled
+/// opacity, 50%, exactly once. egui's own disabled state cannot be used for
+/// it, because a disabled widget senses no click and it must still take one
+/// to say why; so it fades itself, and inside a Ui that egui has already
+/// disabled (and faded) it does not fade again.
+#[test]
+fn section_10_1_a_faded_item_is_faded_once() {
+    let mut harness = Harness::builder()
+        .with_context_setup(crate::base::theme::apply)
+        .build_ui(|ui| {
+            let rect = ui.max_rect();
+            assert_eq!(ui.visuals().disabled_alpha(), 0.5);
+            assert_eq!(shop::faded_painter(ui, rect, false).opacity(), 1.0);
+            assert_eq!(shop::faded_painter(ui, rect, true).opacity(), 0.5);
+            ui.add_enabled_ui(false, |ui| {
+                assert_eq!(shop::faded_painter(ui, rect, true).opacity(), 0.5);
+                assert_eq!(shop::faded_painter(ui, rect, false).opacity(), 0.5);
+            });
+        });
+    harness.run();
 }
 
 // ---------------------------------------------------------------------------
@@ -1052,12 +1152,19 @@ fn section_10_5_next_and_previous_pack() {
     assert_eq!(selection(&harness), vec![halcyon_scouts, STRIKERS]);
 }
 
-/// Section 10.5, "Move": with the field focused the arrow keys move the
-/// selection by 10; only the local player's own packs of this round move,
-/// and another selected pack is left alone.
+/// Section 10.5, "Move" and "Focus and the field", and section 12.10
+/// (Q148, Q132): with the setting "Arrow keys move packs" on and the field
+/// focused, the arrow keys move the selection by 10, and by 1 with Shift,
+/// along the world axis nearest the screen direction pressed (for seat 0 of
+/// `duel` up the screen is +x and its right is +y); only the local
+/// player's own packs of this round move, and another selected pack is
+/// left alone. The camera does not pan meanwhile.
 #[test]
-fn section_10_5_the_arrow_keys_move_the_selected_packs() {
-    let mut harness = started(|driver| driver.place(UnitKind::Chaff, 100, 200, false));
+fn section_10_5_with_the_setting_the_arrow_keys_move_the_selected_packs() {
+    let mut harness = started(|driver| {
+        driver.fixture.settings.controls.arrows_move_packs = true;
+        driver.place(UnitKind::Chaff, 100, 200, false);
+    });
     key(&mut harness, Modifiers::NONE, Key::Tab);
     assert_eq!(focused_label(&harness).as_deref(), Some("Field"));
     act(
@@ -1083,13 +1190,91 @@ fn section_10_5_the_arrow_keys_move_the_selected_packs() {
         harness.state().draft.plan().packs[0].centre,
         point(110, 200)
     );
+    key(&mut harness, Modifiers::SHIFT, Key::ArrowRight);
+    assert_eq!(
+        edits(&harness).last(),
+        Some(&DraftEdit::Move {
+            packs: vec![FIRST_NEW],
+            delta: point(0, 1),
+        })
+    );
+    assert_eq!(
+        harness.state().draft.plan().packs[0].centre,
+        point(110, 201)
+    );
+    harness.key_down(Key::ArrowDown);
+    harness.step();
+    assert!(!harness.state().out.camera.pan_down);
+    harness.key_up(Key::ArrowDown);
+    harness.run_ok();
+    assert_eq!(
+        harness.state().draft.plan().packs[0].centre,
+        point(100, 201)
+    );
+    assert_eq!(selection(&harness), vec![FIRST_NEW, id(1, 1)]);
+}
+
+/// Section 10.5, "Focus and the field", and section 12.10 (Q148): with the
+/// setting off, as by default, the arrow keys in the field pan the camera,
+/// also while a pack of this round is selected, and never move a pack,
+/// with or without Shift.
+#[test]
+fn section_10_5_the_arrow_keys_pan_also_with_packs_selected() {
+    let mut harness = started(|driver| driver.place(UnitKind::Chaff, 100, 200, false));
+    assert!(!harness.state().fixture.settings.controls.arrows_move_packs);
+    key(&mut harness, Modifiers::NONE, Key::Tab);
+    assert_eq!(focused_label(&harness).as_deref(), Some("Field"));
+    for _ in 0..3 {
+        act(&mut harness, &[Action::BuildNextPack]);
+    }
+    assert_eq!(selection(&harness), vec![FIRST_NEW]);
+    harness.key_down(Key::ArrowRight);
+    harness.step();
+    harness.step();
+    assert!(harness.state().out.camera.pan_right);
+    assert!(!harness.state().out.camera.pan_left);
+    harness.key_up(Key::ArrowRight);
+    harness.step();
+    harness.step();
+    assert!(!harness.state().out.camera.pan_right);
+    key(&mut harness, Modifiers::NONE, Key::ArrowUp);
+    key(&mut harness, Modifiers::SHIFT, Key::ArrowLeft);
+    assert!(edits(&harness).is_empty());
+    assert_eq!(
+        harness.state().draft.plan().packs[0].centre,
+        point(100, 200)
+    );
+    assert_eq!(selection(&harness), vec![FIRST_NEW]);
+    assert_eq!(focused_label(&harness).as_deref(), Some("Field"));
+}
+
+/// Section 10.5, "Focus and the field" (Q131): with the setting on, the
+/// arrow keys still pan the camera while no selected pack can be moved: a
+/// pack from an earlier round is selected (R8.27).
+#[test]
+fn q131_with_nothing_movable_selected_the_arrow_keys_pan() {
+    let mut harness = started(|driver| driver.fixture.settings.controls.arrows_move_packs = true);
+    key(&mut harness, Modifiers::NONE, Key::Tab);
+    act(&mut harness, &[Action::BuildNextPack]);
+    assert_eq!(selection(&harness), vec![STRIKERS]);
+    harness.key_down(Key::ArrowUp);
+    harness.step();
+    harness.step();
+    assert!(harness.state().out.camera.pan_up);
+    harness.key_up(Key::ArrowUp);
+    harness.run_ok();
+    assert!(edits(&harness).is_empty());
 }
 
 /// R8.25 and section 10.5: a move that would make the plan invalid is not
-/// applied. The Chaff at the zone's edge cannot move further out.
+/// applied. With the setting "Arrow keys move packs" on, the Chaff at the
+/// zone's edge cannot move further out.
 #[test]
 fn r8_25_a_move_out_of_the_zone_is_not_sent() {
-    let mut harness = started(|driver| driver.place(UnitKind::Chaff, 443, 200, false));
+    let mut harness = started(|driver| {
+        driver.fixture.settings.controls.arrows_move_packs = true;
+        driver.place(UnitKind::Chaff, 443, 200, false);
+    });
     key(&mut harness, Modifiers::NONE, Key::Tab);
     act(&mut harness, &[Action::BuildPreviousPack]);
     act(&mut harness, &[Action::BuildPreviousPack]);
@@ -1098,6 +1283,41 @@ fn r8_25_a_move_out_of_the_zone_is_not_sent() {
     let before = edits(&harness).len();
     key(&mut harness, Modifiers::NONE, Key::ArrowUp);
     assert_eq!(edits(&harness).len(), before);
+}
+
+/// Section 10.5, "Controls": every edit asked for in one frame is carried
+/// out, in the order asked (Q133).
+#[test]
+fn q133_every_edit_asked_in_one_frame_is_sent_in_order() {
+    let mut harness = started(|driver| driver.place(UnitKind::Chaff, 100, 300, false));
+    for _ in 0..3 {
+        act(&mut harness, &[Action::BuildPreviousPack]);
+    }
+    assert_eq!(selection(&harness), vec![FIRST_NEW]);
+    act(
+        &mut harness,
+        &[
+            Action::BuildRotate,
+            Action::BuildRotate,
+            Action::BuildRotate,
+            Action::BuildSell,
+        ],
+    );
+    let rotate = DraftEdit::Rotate {
+        packs: vec![FIRST_NEW],
+    };
+    assert_eq!(
+        edits(&harness),
+        vec![
+            rotate.clone(),
+            rotate.clone(),
+            rotate,
+            DraftEdit::Sell {
+                packs: vec![FIRST_NEW]
+            }
+        ]
+    );
+    assert!(harness.state().draft.plan().packs.is_empty());
 }
 
 /// Section 10.5: `build.rotate` and `build.sell` act on each selected own
@@ -1130,16 +1350,33 @@ fn section_10_5_rotate_sell_and_undo_by_key() {
     assert!(selection(&harness).is_empty());
 }
 
-/// Section 10.5: a pack from an earlier round cannot be changed: rotate and
-/// sell send nothing for it (R8.27).
+/// R8.27 and section 10.5, "Selection" (Q130, Q150): a pack from an
+/// earlier round can be selected and inspected, but not moved, rotated or
+/// sold: rotate, sell and a drag send nothing for it, and Rotate and Sell
+/// are disabled. Buying a tech from its panel is checked with the panel
+/// below.
 #[test]
 fn r8_27_earlier_packs_are_locked() {
     let mut harness = started(|_| {});
     act(&mut harness, &[Action::BuildNextPack]);
     assert_eq!(selection(&harness), vec![STRIKERS]);
+    assert!(harness.query_by_label("Statistics").is_some());
+    for name in ["Rotate", "Sell"] {
+        assert!(
+            harness.get_by_label(name).accesskit_node().is_disabled(),
+            "{name}"
+        );
+    }
     act(&mut harness, &[Action::BuildRotate]);
     act(&mut harness, &[Action::BuildSell]);
     act(&mut harness, &[Action::BuildUndo]);
+    assert!(edits(&harness).is_empty());
+    let from = on_screen(&harness, 300.0, 600.0);
+    let to = on_screen(&harness, 300.0, 700.0);
+    drag(&mut harness, from, to, Modifiers::NONE);
+    harness.run_ok();
+    assert!(harness.state().out.world.drag.is_none());
+    drop_at(&mut harness, to, Modifiers::NONE);
     assert!(edits(&harness).is_empty());
 }
 
@@ -1177,20 +1414,35 @@ fn q151_selling_the_last_pack_of_a_kind_keeps_its_tech() {
     assert_eq!(harness.state().draft.plan(), &before);
 }
 
-/// R8.28 and section 10.5, "Locked in": `build.lock_in` locks in; then
-/// every control but the camera and chat is disabled and no edit is sent.
+/// R8.28 and section 10.5, "Locked in" (Q130): `build.lock_in` locks in;
+/// then every control that changes the plan is disabled (the toolbar, the
+/// shop's items and the tech cards' Buy) and no edit is sent, while
+/// selecting packs, by click and by `build.next_pack`, and reading the
+/// panel still work.
 #[test]
 fn section_10_5_locked_in_disables_every_control() {
     let mut harness = started(|driver| driver.place(UnitKind::Chaff, 100, 300, false));
     act(&mut harness, &[Action::BuildLockIn]);
     assert_eq!(harness.state().commands, vec![Command::LockIn]);
     harness.run_ok();
-    for name in ["Undo", "Grid", "Rotate", "Sell", "Lock in"] {
+    for name in ["Undo", "Grid", "Rotate", "Sell", "Lock in", "Chaff"] {
         assert!(
             harness.get_by_label(name).accesskit_node().is_disabled(),
             "{name}"
         );
     }
+    let item = harness.get_by_label("Strikers").rect().center();
+    click_at(&mut harness, item, PointerButton::Primary, false);
+    act(&mut harness, &[Action::BuildNextPack]);
+    assert_eq!(selection(&harness), vec![STRIKERS]);
+    assert!(harness.query_by_label("Techs for Striker").is_some());
+    assert_eq!(harness.query_all_by_label("Buy").count(), 5);
+    for buy in harness.get_all_by_label("Buy") {
+        assert!(buy.accesskit_node().is_disabled());
+    }
+    let artillery = on_screen(&harness, 700.0, 500.0);
+    click_at(&mut harness, artillery, PointerButton::Primary, false);
+    assert_eq!(selection(&harness), vec![id(1, 1)]);
     act(&mut harness, &[Action::BuildPreviousPack]);
     act(
         &mut harness,
@@ -1214,7 +1466,11 @@ fn section_10_5_locked_in_disables_every_control() {
 fn section_10_5_waiting_for_plans_is_as_locked_in() {
     let mut harness = started(|driver| driver.stage = BuildStage::WaitingForPlans);
     key(&mut harness, Modifiers::NONE, Key::Enter);
+    let item = harness.get_by_label("Chaff").rect().center();
+    click_at(&mut harness, item, PointerButton::Primary, false);
     assert!(edits(&harness).is_empty());
+    act(&mut harness, &[Action::BuildNextPack]);
+    assert_eq!(selection(&harness), vec![STRIKERS]);
     act(
         &mut harness,
         &[Action::BuildLockIn, Action::BuildToggleGrid],
@@ -1258,11 +1514,13 @@ fn section_10_5_clicks_select_and_clear() {
     click_at(&mut harness, strikers, PointerButton::Primary, false);
     assert_eq!(selection(&harness), vec![STRIKERS]);
     assert_eq!(focused_label(&harness).as_deref(), Some("Field"));
-    // The panel has docked, so the view and the ground under it moved.
+    // The panel floats, so the ground did not move under it (Q146).
     let artillery = on_screen(&harness, 700.0, 500.0);
     click_at(&mut harness, artillery, PointerButton::Primary, true);
     assert_eq!(selection(&harness), vec![STRIKERS, id(1, 1)]);
-    let empty = on_screen(&harness, 200.0, 1500.0);
+    // Empty ground clear of the panel, which floats over the arena's right
+    // edge while packs are selected.
+    let empty = on_screen(&harness, 200.0, 1200.0);
     click_at(&mut harness, empty, PointerButton::Primary, false);
     assert!(selection(&harness).is_empty());
 }
@@ -1275,7 +1533,7 @@ fn un16_a_drag_box_selects_own_packs_of_this_round() {
     let mut harness = started(|driver| {
         driver.place(UnitKind::Chaff, 100, 300, false);
         driver.place(UnitKind::Chaff, 100, 700, false);
-        driver.place(UnitKind::Chaff, 100, 1400, false);
+        driver.place(UnitKind::Chaff, 100, 1200, false);
     });
     act(&mut harness, &[Action::BuildNextPack]);
     // A box around the first two new packs and Kestrel's Strikers, from
@@ -1289,8 +1547,10 @@ fn un16_a_drag_box_selects_own_packs_of_this_round() {
         selection(&harness),
         vec![FIRST_NEW, PackId(FIRST_NEW.0 + 18)]
     );
-    let from = on_screen(&harness, 30.0, 1350.0);
-    let to = on_screen(&harness, 200.0, 1450.0);
+    // Clear of the panel, which floats over the arena's right edge while
+    // packs are selected (Q146).
+    let from = on_screen(&harness, 30.0, 1150.0);
+    let to = on_screen(&harness, 200.0, 1250.0);
     drag(&mut harness, from, to, Modifiers::SHIFT);
     drop_at(&mut harness, to, Modifiers::SHIFT);
     assert_eq!(
@@ -1372,7 +1632,9 @@ fn section_10_5_the_arrow_keys_pan_with_nothing_to_move() {
 /// name and unit count, its effective stats with a changed stat beside its
 /// base value (Range 240, base 200, from Range +40), its statistics last
 /// round and whole match, and a card per tech of the kind (section 12.3):
-/// "Owned", or the cost (200 + 200 x 1 owned) with Buy.
+/// "Owned", or the cost (200 + 200 x 1 owned) with Buy. The Strikers are
+/// from round 1, so locked, and techs for their kind are still bought from
+/// their panel (R8.27; Q130).
 #[test]
 fn un15_the_panel_of_an_own_pack() {
     let mut harness = started(|_| {});
@@ -1414,15 +1676,26 @@ fn un15_the_panel_of_an_own_pack() {
     );
 }
 
-/// Section 10.5, "Cannot buy": a tech card the gold does not reach says
-/// "Not enough gold" in place of Buy.
+/// Section 10.5, "Contents" and "Cannot buy" (Q129): a tech card the gold
+/// does not reach is faded, with its cost and Buy (disabled for assistive
+/// technology) and no reason; Buy on it buys nothing and says "Not enough
+/// gold" in place of the hint line. The owned card is not faded.
 #[test]
 fn section_10_5_a_tech_card_that_cannot_be_bought() {
     let mut harness = started(|driver| driver.match_state.players[0].gold = 300);
     act(&mut harness, &[Action::BuildNextPack]);
     harness.run_ok();
-    assert_eq!(harness.query_all_by_label("Not enough gold").count(), 5);
-    assert_eq!(harness.query_all_by_label("Buy").count(), 0);
+    assert!(harness.query_by_label_contains("Not enough gold").is_none());
+    assert_eq!(harness.query_all_by_label("400 gold").count(), 5);
+    assert_eq!(harness.query_all_by_label("Buy").count(), 5);
+    for buy in harness.get_all_by_label("Buy") {
+        assert!(buy.accesskit_node().is_disabled());
+    }
+    assert!(harness.query_by_label("Owned").is_some());
+    harness.get_all_by_label("Buy").next().expect("Buy").click();
+    harness.run_ok();
+    assert!(edits(&harness).is_empty());
+    assert!(harness.query_by_label_contains("Not enough gold").is_some());
 }
 
 /// Section 10.5, "The panel for other selections": another player's pack
