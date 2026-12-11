@@ -239,7 +239,10 @@ pub fn apply_staged(in_effect: &Settings, staged: Settings) -> Applied {
     let mut settings = staged;
     settings.display.window_width = in_effect.display.window_width;
     settings.display.window_height = in_effect.display.window_height;
-    settings.logging.log_dir.clone_from(&in_effect.logging.log_dir);
+    settings
+        .logging
+        .log_dir
+        .clone_from(&in_effect.logging.log_dir);
     let display_changed =
         DisplayChoice::of(&settings.display) != DisplayChoice::of(&in_effect.display);
     Applied {

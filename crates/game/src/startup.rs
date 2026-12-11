@@ -85,7 +85,11 @@ pub fn start_events(game_version: &str, reset: Option<ResetReason>) -> Vec<GameE
     let started = event(EventKind::AppStarted {
         version: game_version.to_string(),
         protocol: PROTOCOL_VERSION,
-        os: if cfg!(windows) { Os::Windows } else { Os::Linux },
+        os: if cfg!(windows) {
+            Os::Windows
+        } else {
+            Os::Linux
+        },
     });
     let reset = reset.map(|reason| {
         event(EventKind::SettingsReset {

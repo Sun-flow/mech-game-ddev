@@ -6,12 +6,17 @@
 
 mod cli;
 mod clock;
+mod core;
 mod display;
 mod input;
+mod keys;
 mod logsink;
 mod name;
 mod random;
+mod scene;
 mod startup;
+mod tools;
+mod transport;
 mod worker;
 
 fn main() {}

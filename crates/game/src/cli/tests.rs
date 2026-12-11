@@ -105,10 +105,7 @@ fn the_only_bench_scene_is_duel_2000() {
 
 #[test]
 fn bench_camera_needs_a_bench_scene() {
-    assert_eq!(
-        release(&["--bench-camera"]),
-        Err(Usage::CameraWithoutScene)
-    );
+    assert_eq!(release(&["--bench-camera"]), Err(Usage::CameraWithoutScene));
     let options =
         release(&["--bench-camera", "--bench-scene", "duel-2000"]).expect("order is free");
     assert!(options.bench_camera);

@@ -141,7 +141,11 @@ fn starting_with_the_debug_tools_on_empties_a_contested_debug_key() {
 #[test]
 fn a_start_writes_app_started() {
     let events = start_events("0.2.0", None);
-    let os = if cfg!(windows) { Os::Windows } else { Os::Linux };
+    let os = if cfg!(windows) {
+        Os::Windows
+    } else {
+        Os::Linux
+    };
     assert_eq!(
         events,
         vec![GameEvent {

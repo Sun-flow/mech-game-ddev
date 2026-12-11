@@ -212,7 +212,10 @@ fn an_action_fires_only_in_the_states_it_is_active_in() {
         fired("KeyW", InputState::BuildWait),
         KeyRoute::Interface(Some(Action::CameraPanUp))
     );
-    assert_eq!(fired("KeyG", InputState::BuildWait), KeyRoute::Interface(None));
+    assert_eq!(
+        fired("KeyG", InputState::BuildWait),
+        KeyRoute::Interface(None)
+    );
     assert_eq!(fired("KeyW", InputState::Ban), KeyRoute::Interface(None));
 }
 
@@ -505,7 +508,10 @@ fn a_modifier_alone_is_not_the_captured_key() {
         alt: true,
         ..press("Digit1")
     };
-    assert_eq!(input.key_pressed(&chord, &bindings, menu), KeyRoute::Swallowed);
+    assert_eq!(
+        input.key_pressed(&chord, &bindings, menu),
+        KeyRoute::Swallowed
+    );
     assert_eq!(
         input.take_captured(),
         Some(KeyChord {
@@ -576,7 +582,9 @@ fn every_held_camera_action_reaches_the_camera() {
     let mut input = InputLayer::new();
     let bindings = Bindings::defaults();
     let build = gate(InputState::Build);
-    for key in ["KeyW", "KeyS", "KeyA", "KeyD", "KeyQ", "KeyE", "Equal", "Minus"] {
+    for key in [
+        "KeyW", "KeyS", "KeyA", "KeyD", "KeyQ", "KeyE", "Equal", "Minus",
+    ] {
         let _ = input.key_pressed(&press(key), &bindings, build);
     }
     assert_eq!(

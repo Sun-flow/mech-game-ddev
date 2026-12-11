@@ -151,13 +151,19 @@ fn a_remembered_window_is_never_smaller_than_1280_by_720() {
         window_height: 2000,
         ..display(DisplayMode::Windowed, "")
     };
-    assert_eq!(resolve(&settings, &two_monitors(), true).window, (1280, 2000));
+    assert_eq!(
+        resolve(&settings, &two_monitors(), true).window,
+        (1280, 2000)
+    );
     let settings = DisplaySettings {
         window_width: 3000,
         window_height: 100,
         ..display(DisplayMode::Windowed, "")
     };
-    assert_eq!(resolve(&settings, &two_monitors(), true).window, (3000, 720));
+    assert_eq!(
+        resolve(&settings, &two_monitors(), true).window,
+        (3000, 720)
+    );
 }
 
 #[test]
