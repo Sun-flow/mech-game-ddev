@@ -19,7 +19,8 @@ use crate::base::access::harness::{Fixture, SampleMatch, check_screen, press};
 use crate::base::context::ScreenContext;
 use crate::base::pieces::{ChatState, show_chat};
 use crate::screens::draft_ban::tests::{
-    Driven, drive, driven_harness, focused, shows, shows_part, stops,
+    Driven, check_screen_with_debug_tools, drive, driven_harness, focused, shows, shows_part,
+    stops, with_debug_tools,
 };
 
 // ---------------------------------------------------------------------------
@@ -238,6 +239,7 @@ fn r11_8_the_screen_passes_the_checks() {
         let mut view = sample.view(battle_phase(&battle, BattleSpeed::X1), online(sync));
         set_mode(&mut view, mode);
         check_screen(&view, State::default, show);
+        check_screen_with_debug_tools(&view, State::default, show);
     }
 }
 
@@ -261,7 +263,6 @@ fn section_10_6_the_bars_and_the_arena_view() {
         "1:30",
         "2,602 LP",
         "2,868 LP",
-        "In sync (tick 690)",
         "Speed",
     ] {
         assert!(shows(&harness, label), "no `{label}`");
@@ -281,7 +282,31 @@ fn section_10_6_the_bars_and_the_arena_view() {
     assert_eq!(stops(&mut harness), ["1x"]);
 }
 
-/// Section 7.5: the sync line is not shown against the AI or in a replay.
+/// Sections 7.5, 10.1 and 10.6 (Q203): the sync line shows only while the
+/// debug tools are on; without them a player sees none of its three states.
+#[test]
+fn q203_the_sync_line_only_with_the_debug_tools() {
+    let sample = SampleMatch::new();
+    let battle = sample_battle(&sample);
+    for (line, words) in [
+        (SyncLine::InSync { tick: 690 }, "In sync (tick 690)"),
+        (
+            SyncLine::WaitingForCheck,
+            "Waiting for the other player's check",
+        ),
+        (SyncLine::ResultsDiffer, "Results differ"),
+    ] {
+        let view = sample.view(battle_phase(&battle, BattleSpeed::X1), online(Some(line)));
+        let harness = driven_harness(&view, fixture(), show);
+        assert!(!shows(&harness, words), "`{words}` without the debug tools");
+        assert!(shows(&harness, "Speed"), "the status row is still there");
+        let harness = driven_harness(&view, with_debug_tools(fixture()), show);
+        assert!(shows(&harness, words), "`{words}` with the debug tools");
+    }
+}
+
+/// Section 7.5: the sync line is not shown against the AI or in a replay,
+/// even with the debug tools on.
 #[test]
 fn section_7_5_no_sync_line_against_the_ai_or_in_a_replay() {
     let sample = SampleMatch::new();
@@ -292,7 +317,7 @@ fn section_7_5_no_sync_line_against_the_ai_or_in_a_replay() {
             online(Some(SyncLine::InSync { tick: 690 })),
         );
         set_mode(&mut view, mode);
-        let harness = driven_harness(&view, fixture(), show);
+        let harness = driven_harness(&view, with_debug_tools(fixture()), show);
         assert!(!shows(&harness, "In sync (tick 690)"), "{mode:?}");
         assert!(shows(&harness, "Speed"), "{mode:?}");
     }

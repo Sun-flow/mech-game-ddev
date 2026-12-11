@@ -6,8 +6,13 @@
 //! A panel in the centre of the screen over the final state of the field,
 //! with the Battle screen's top bar and unit counts around it, and the
 //! arena view reported so the camera still works. The panel never says that
-//! a round was verified (A94); a round that was not verified or not
-//! confirmed carries a warning icon and a sentence (HR3, R11.4).
+//! a round was verified (A94); a round that does not count carries a
+//! warning icon and a sentence (HR3, R11.4). Whether the clients' results
+//! agree shows only while the debug tools are on (section 10.1, Q203): the
+//! sync line, "Checking with the other player...", the pending marks, the
+//! sentences about different results or confirming, and the report line.
+//! Without them the panel shows the round's numbers at once, and a round
+//! that does not count says so in plain words.
 
 use egui::accesskit::Role;
 use egui::{
@@ -17,11 +22,12 @@ use egui::{
 use protocol::event::LpChange;
 use session::Command;
 use session::view::{
-    Confirmation, DamageRow, MatchView, PhaseView, Place, ResultClock, ResultView,
+    Confirmation, DamageRow, MatchView, PhaseView, Place, PlayMode, ResultClock, ResultView,
+    SyncLine,
 };
 use sim::{RoundOutcome, Slot, TeamId};
 
-use super::battle::{raw_sum, report_arena, top_bar, unit_counts, warning_sign};
+use super::battle::{raw_sum, report_arena, sync_words, top_bar, unit_counts, warning_sign};
 use super::draft_ban::kind_name;
 use crate::base::context::{ScreenContext, text};
 use crate::base::pieces::{
@@ -117,13 +123,15 @@ pub const NO_CHANGE: TextEntry = TextEntry {
     english: "no change",
 };
 
-/// Section 10.7, "Checking": a change not yet applied.
+/// Section 10.7, "Checking", with the debug tools on: a change not yet
+/// applied.
 pub const PENDING_CHANGE: TextEntry = TextEntry {
     key: "round_result.pending_change",
     english: "N (pending)",
 };
 
-/// Section 10.7, "Checking": the life points after the round, not yet known.
+/// Section 10.7, "Checking", with the debug tools on: the life points after
+/// the round, not yet known.
 pub const PENDING: TextEntry = TextEntry {
     key: "round_result.pending",
     english: "pending",
@@ -141,34 +149,57 @@ pub const ENEMY_UNITS_ALIVE: TextEntry = TextEntry {
     english: "N enemy units alive: -N",
 };
 
-/// Section 10.7, "Checking" (R7.22).
+/// Section 10.7, "Checking" (R7.22), with the debug tools on.
 pub const CHECKING: TextEntry = TextEntry {
     key: "round_result.checking",
     english: "Checking with the other player...",
 };
 
-/// Section 10.7, "Not verified" on attempt 0 (R7.12).
+/// Section 10.7, "Not verified" on attempt 0 (R7.12), with the debug tools
+/// on.
 pub const NOT_VERIFIED: TextEntry = TextEntry {
     key: "round_result.not_verified",
     english: "The two games computed different results. This round does not count and will be replayed.",
 };
 
-/// Section 10.7, "Not verified" on attempt 1 (R7.12).
+/// Section 10.7, "Not verified" on attempt 1 (R7.12), with the debug tools
+/// on.
 pub const NOT_VERIFIED_AGAIN: TextEntry = TextEntry {
     key: "round_result.not_verified_again",
     english: "The two games computed different results again. This match cannot be completed.",
 };
 
-/// Section 10.7, "Not verified": where the report is.
+/// Section 10.7, "Not verified", with the debug tools on: where the report
+/// is.
 pub const REPORT_SAVED: TextEntry = TextEntry {
     key: "round_result.report_saved",
     english: "A report was saved in the reports folder.",
 };
 
-/// Section 10.7, "Not confirmed" (R7.13).
+/// Section 10.7, "Not confirmed" (R7.13), with the debug tools on.
 pub const NOT_CONFIRMED: TextEntry = TextEntry {
     key: "round_result.not_confirmed",
     english: "The other player disconnected before confirming.",
+};
+
+/// Section 10.7, "Not verified" on attempt 0, without the debug tools
+/// (Q203).
+pub const NOT_COUNTED_REPLAYED: TextEntry = TextEntry {
+    key: "round_result.not_counted_replayed",
+    english: "This round does not count and will be replayed.",
+};
+
+/// Section 10.7, "Not verified" on attempt 1, without the debug tools
+/// (Q203).
+pub const REPLAY_NOT_COUNTED: TextEntry = TextEntry {
+    key: "round_result.replay_not_counted",
+    english: "The replay does not count either. The match cannot be completed.",
+};
+
+/// Section 10.7, "Not confirmed", without the debug tools (Q203).
+pub const DISCONNECTED_NOT_COUNTED: TextEntry = TextEntry {
+    key: "round_result.disconnected_not_counted",
+    english: "The other player disconnected. This round does not count.",
 };
 
 /// Section 10.7: the chart's heading, also its name as a stop.
@@ -222,6 +253,9 @@ pub const TEXT: &[TextEntry] = &[
     NOT_VERIFIED_AGAIN,
     REPORT_SAVED,
     NOT_CONFIRMED,
+    NOT_COUNTED_REPLAYED,
+    REPLAY_NOT_COUNTED,
+    DISCONNECTED_NOT_COUNTED,
     DAMAGE,
     PACK_DAMAGE,
     CONTINUE,
@@ -319,9 +353,11 @@ pub struct PlayerLine {
     pub slot: Slot,
     /// Life points before the round.
     pub before: String,
-    /// The change: "-730", "no change", or "-730 (pending)".
+    /// The change: "-730", "no change", or, with the debug tools on while
+    /// the round is checked, "-730 (pending)".
     pub change: String,
-    /// Life points after the round, or "pending".
+    /// Life points after the round, or, with the debug tools on while the
+    /// round is checked, "pending".
     pub after: String,
     /// Under the line: "survivors worth X" for the loser, "N enemy units
     /// alive: -N" on a timeout; empty otherwise.
@@ -329,13 +365,18 @@ pub struct PlayerLine {
 }
 
 /// Section 10.7: each player's line. While checking, the change is shown
-/// as pending; a round that is not verified or not confirmed changes
-/// nothing; a counted round shows the change applied.
-pub fn player_lines(result: &ResultView<'_>) -> Vec<PlayerLine> {
-    result.lp.iter().map(|lp| player_line(result, lp)).collect()
+/// as pending with the debug tools on, and without them as this client
+/// computed it, with no mark (Q203); a round that is not verified or not
+/// confirmed changes nothing; a counted round shows the change applied.
+pub fn player_lines(result: &ResultView<'_>, debug_tools: bool) -> Vec<PlayerLine> {
+    result
+        .lp
+        .iter()
+        .map(|lp| player_line(result, lp, debug_tools))
+        .collect()
 }
 
-fn player_line(result: &ResultView<'_>, lp: &LpChange) -> PlayerLine {
+fn player_line(result: &ResultView<'_>, lp: &LpChange, debug_tools: bool) -> PlayerLine {
     let loss = result
         .result
         .lp_losses
@@ -346,13 +387,18 @@ fn player_line(result: &ResultView<'_>, lp: &LpChange) -> PlayerLine {
     let no_change = text(&NO_CHANGE).to_string();
     let (change, after) = match result.confirmation {
         Confirmation::Checking => {
+            let change = signed(-i64::from(loss));
             if loss == 0 {
                 (no_change, before.clone())
-            } else {
+            } else if debug_tools {
                 (
-                    fill(&PENDING_CHANGE, &[(NUMBER, &signed(-i64::from(loss)))]),
+                    fill(&PENDING_CHANGE, &[(NUMBER, &change)]),
                     text(&PENDING).to_string(),
                 )
+            } else {
+                // LP may fall below 0 (R8.17): the change is only subtracted.
+                let after = i64::from(lp.before) - i64::from(loss);
+                (change, thousands(after))
             }
         }
         Confirmation::NotVerified | Confirmation::NotConfirmed => (no_change, before.clone()),
@@ -404,11 +450,14 @@ fn result_team_is(result: &ResultView<'_>, slot: Slot, team: TeamId) -> bool {
 
 /// Section 10.7: the status line: its sentences, and whether it carries the
 /// warning icon. Empty for a verified round and against the AI (A94).
-pub fn status_sentences(result: &ResultView<'_>) -> (Vec<&'static str>, bool) {
-    match result.confirmation {
-        Confirmation::Checking => (vec![text(&CHECKING)], false),
-        Confirmation::Verified | Confirmation::ComputedLocally => (Vec::new(), false),
-        Confirmation::NotVerified => {
+/// Without the debug tools it is also empty while the round is checked, and
+/// a round that does not count says so in plain words (Q203).
+pub fn status_sentences(result: &ResultView<'_>, debug_tools: bool) -> (Vec<&'static str>, bool) {
+    match (result.confirmation, debug_tools) {
+        (Confirmation::Checking, true) => (vec![text(&CHECKING)], false),
+        (Confirmation::Checking, false)
+        | (Confirmation::Verified | Confirmation::ComputedLocally, _) => (Vec::new(), false),
+        (Confirmation::NotVerified, true) => {
             let first = if result.attempt == 0 {
                 text(&NOT_VERIFIED)
             } else {
@@ -416,7 +465,16 @@ pub fn status_sentences(result: &ResultView<'_>) -> (Vec<&'static str>, bool) {
             };
             (vec![first, text(&REPORT_SAVED)], true)
         }
-        Confirmation::NotConfirmed => (vec![text(&NOT_CONFIRMED)], true),
+        (Confirmation::NotVerified, false) => {
+            let sentence = if result.attempt == 0 {
+                text(&NOT_COUNTED_REPLAYED)
+            } else {
+                text(&REPLAY_NOT_COUNTED)
+            };
+            (vec![sentence], true)
+        }
+        (Confirmation::NotConfirmed, true) => (vec![text(&NOT_CONFIRMED)], true),
+        (Confirmation::NotConfirmed, false) => (vec![text(&DISCONNECTED_NOT_COUNTED)], true),
     }
 }
 
@@ -503,10 +561,19 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     let height = arena.height() - 2.0 * PANEL_MARGIN_POINTS;
     let footer = CONTROL_HEIGHT_POINTS + ITEM_SPACING_POINTS;
     let content_height = (height - 2.0 * PANEL_MARGIN_POINTS - footer).max(CHART_ROW_POINTS);
+    let debug_tools = context.input.app.debug_tools;
+    // Section 7.5 (Q180, Q203): the sync line, online and only with the
+    // debug tools on.
+    let sync = match in_match.mode {
+        PlayMode::Online if debug_tools => view.online.sync,
+        _ => None,
+    };
     let parts = Parts {
         in_match,
         looks: context.looks,
         weight: context.input.settings.interface.team_patterns,
+        debug_tools,
+        sync,
     };
     let ctx = context.egui.clone();
     let continued = egui::Area::new(Id::unique("round_result_panel"))
@@ -546,6 +613,11 @@ struct Parts<'c, 'v> {
     in_match: &'c MatchView<'v>,
     looks: Looks,
     weight: settings::TeamPatterns,
+    /// Whether the debug tools are on: the verification texts show only
+    /// then (section 10.1, Q203).
+    debug_tools: bool,
+    /// The sync line to show, if any (section 7.5).
+    sync: Option<SyncLine>,
 }
 
 /// The panel's contents above Continue: the title, the headline, each
@@ -583,7 +655,7 @@ fn contents(
                 ui.label(RichText::new(text(heading)).color(colour(COLOURS.muted_text)));
             }
             ui.end_row();
-            for line in player_lines(result) {
+            for line in player_lines(result, parts.debug_tools) {
                 ui.horizontal(|ui| {
                     team_swatch(
                         ui,
@@ -607,7 +679,19 @@ fn contents(
                 }
             }
         });
-    let (sentences, alert) = status_sentences(result);
+    if let Some(line) = parts.sync {
+        ui.add_space(ITEM_SPACING_POINTS);
+        ui.horizontal(|ui| {
+            let (words, alert) = sync_words(line);
+            if alert {
+                warning_sign(ui);
+                ui.label(RichText::new(words).color(colour(COLOURS.warning)));
+            } else {
+                ui.label(RichText::new(words).color(colour(COLOURS.muted_text)));
+            }
+        });
+    }
+    let (sentences, alert) = status_sentences(result, parts.debug_tools);
     if !sentences.is_empty() {
         ui.add_space(ITEM_SPACING_POINTS);
         ui.horizontal_top(|ui| {
