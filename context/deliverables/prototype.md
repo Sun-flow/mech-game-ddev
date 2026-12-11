@@ -33,6 +33,7 @@ Every stage: tests first, from the spec (CQ2, CQ3, CQ4, CQ5, CQ6); the spec lead
 ## 3b. After the first milestone, for playtesters
 
 - [ ] Feedback form and feedback file, `SPECS.md` 10.14 and 13.10 (LG5, LG6)
+- [ ] Units guide and the shop's stat block, `SPECS.md` 10.5 and 10.15 (UI12)
 
 ## 4. Final review
 
