@@ -10,7 +10,9 @@ fn section_10_14_the_codes_in_the_order_of_the_form() {
     let kinds: Vec<&str> = FeedbackKind::ALL.iter().map(|kind| kind.code()).collect();
     assert_eq!(
         kinds,
-        ["BUG", "CRASH", "NET", "PERF", "BAL", "FEEL", "UX", "IDEA", "GEN"]
+        [
+            "BUG", "CRASH", "NET", "PERF", "BAL", "FEEL", "UX", "IDEA", "GEN"
+        ]
     );
     let severities: Vec<&str> = Severity::ALL.iter().map(|s| s.code()).collect();
     assert_eq!(severities, ["sev1", "sev2", "sev3", "sev4"]);
@@ -142,7 +144,10 @@ fn section_13_10_a_sound_file() {
 
     let mut file = sample();
     file.kind = FeedbackKind::Balance;
-    assert!(!file.is_sound(), "severity and repeats are null for feedback");
+    assert!(
+        !file.is_sound(),
+        "severity and repeats are null for feedback"
+    );
     file.severity = None;
     file.repeats = None;
     assert!(file.is_sound());
