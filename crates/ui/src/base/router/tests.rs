@@ -1019,6 +1019,23 @@ fn q216_space_activates_in_the_escape_menu_over_build() {
     assert_eq!(top(&harness), Some(Screen::Build), "Space pressed Resume");
 }
 
+/// Section 10.5 (Q216) opens the Build screen on the field, but closing a
+/// menu over it gives focus back to the control that had it (W6): the
+/// screen coming back on top is not the screen opening.
+#[test]
+fn q216_resume_over_build_gives_focus_back_to_the_shop_item() {
+    let sample = SampleMatch::new();
+    let mut harness = build_harness(&sample);
+    harness.get_by_label(SHOP_ITEM).focus();
+    ask(&mut harness, ScreenRequest::Open(Screen::EscapeMenu));
+    assert_eq!(focused_name(&harness).as_deref(), Some("Resume"));
+
+    key(&mut harness, Key::Enter);
+    harness.run_ok();
+    assert_eq!(top(&harness), Some(Screen::Build));
+    assert_eq!(focused_name(&harness).as_deref(), Some(SHOP_ITEM));
+}
+
 /// Section 10.6, "Controls" (Q216): "the speed buttons ..., a focused
 /// button pressed with Enter; Space recentres the camera also while a
 /// button has focus, unless the setting "Arrow keys move packs" is on".
