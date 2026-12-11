@@ -27,6 +27,8 @@ The game writes codes a finding can quote:
 | `PERF` | Slow frames, slow battles, high memory |
 | `BAL` | A unit, tech or number feels too strong or too weak |
 | `UX` | Hard to understand, read or reach, though it works as specified |
+| `FEEL` | Controls, camera or pace feel wrong, though they work as specified |
+| `GEN` | General feedback on the game as a whole |
 | `IDEA` | A wish for something the game does not do |
 
 | Severity | Meaning |
