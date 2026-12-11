@@ -380,11 +380,11 @@ fn draw_menu(context: &mut ScreenContext<'_, '_>, state: &mut State) -> Rect {
     if open_settings {
         context.open(Screen::Settings);
     }
-    if open_feedback {
-        context.open(Screen::Feedback);
-    }
     if open_crash_feedback {
         context.open_feedback_after_crash();
+    }
+    if open_feedback {
+        context.open(Screen::Feedback);
     }
     if open_sandbox {
         context.open(Screen::Sandbox);

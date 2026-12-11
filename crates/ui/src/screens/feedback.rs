@@ -69,8 +69,11 @@ pub struct State {
     attach: Option<Vec<bool>>,
     /// Whether "Settings (without your name)" is ticked.
     settings: bool,
-    /// Save was pressed and `game` has not yet said it is saving.
-    save_asked: bool,
+    /// The frame in which Save was pressed, until `game` answers. `game`
+    /// carries out the press before the next frame is drawn, so from then
+    /// on the status is that of this save: Saving, or already its outcome
+    /// when the worker was quick.
+    save_asked: Option<u64>,
     /// Focus was put on "Send on GitHub" after the save.
     saved_focus_given: bool,
     /// "Discard this feedback?" is open.
@@ -141,7 +144,7 @@ impl State {
             answers,
             attach: None,
             settings: true,
-            save_asked: false,
+            save_asked: None,
             saved_focus_given: false,
             asking_discard: false,
         }
@@ -226,16 +229,17 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     {
         state.attach = Some(default_ticks(status.offered));
     }
-    if matches!(
-        status.save,
-        FeedbackSave::Saving | FeedbackSave::Saved { .. }
-    ) {
-        state.save_asked = false;
+    if state
+        .save_asked
+        .is_some_and(|asked| context.egui.cumulative_frame_nr() > asked)
+        && !matches!(status.save, FeedbackSave::Idle)
+    {
+        state.save_asked = None;
     }
     let stage = match status.save {
         FeedbackSave::Saved { bytes, .. } => Stage::Saved { bytes },
         FeedbackSave::Saving => Stage::Saving,
-        _ if state.save_asked => Stage::Saving,
+        _ if state.save_asked.is_some() => Stage::Saving,
         _ => Stage::Answering,
     };
 
@@ -288,7 +292,7 @@ fn carry_out(
                     .out
                     .requests
                     .push(AppRequest::SaveFeedback(Box::new(answers)));
-                state.save_asked = true;
+                state.save_asked = Some(context.egui.cumulative_frame_nr());
                 state.saved_focus_given = false;
             }
         }

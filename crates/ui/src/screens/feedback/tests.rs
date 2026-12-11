@@ -655,6 +655,12 @@ fn section_10_14_not_saved() {
     let answers = saved_answers(&harness).expect("saved again");
     assert_eq!(answers.kind, FeedbackKind::Idea);
     assert_eq!(answers.details, "kept");
+    // `game` answered before the next frame: that save failed too, and the
+    // form says so again rather than "Saving..." for ever.
+    harness.run_ok();
+    assert!(shows(&harness, "The file could not be saved."));
+    assert!(!shows(&harness, "Saving..."));
+    assert!(!is_disabled(&harness, "Save"));
 }
 
 /// Cancel or Escape with nothing given returns at once; after a choice or
