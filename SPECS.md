@@ -63,7 +63,7 @@ The three graphics and interface libraries are one set: egui 0.38 needs winit 0.
 - Inside `sim`: any dependency; floats; `HashMap` and `HashSet`; clocks; threads; input or output (section 6.1).
 - `unsafe` in our own crates; `unwrap`, `expect` or unchecked indexing on input from the network, files or the clipboard (CQ9).
 - Dependencies under a GPL-family licence. Only MIT, Apache-2.0, Zlib, BSD, ISC, and MPL-2.0 for unmodified crates (Q14); the list applies to every crate in the dependency tree. Should the tree hold a crate or a bundled font under another permissive licence (for example the Unicode licence of Unicode data tables, the Boost licence, or an open font licence), the first build pull request lists each one for treemom to accept or refuse, and is not merged before she has. Accepted by treemom for the tree as first resolved (Q54), in the uses named: Unicode-3.0 (the Unicode data tables used by the network library's address handling and the interface library's text layout), the SIL Open Font License 1.1 with the Ubuntu Font Licence 1.0 (the fonts bundled with the interface library), the Boost Software License 1.0 (the Windows clipboard), CDLA-Permissive-2.0 (the list of root certificates) and the Unlicense (crates in the lock file for the web only, never compiled). A crate under any other licence, or under one of these five in a new use, is listed for her again. No licence file is added to the repository until treemom chooses one.
-- Accounts, logins, telemetry, analytics, or any network traffic other than to the players of a match, to the relay and the address lookup of the network library that connect them, and the network library's request to the player's own router to open a port for the match (Q11, Q71; section 7.11).
+- Accounts, logins, telemetry, analytics, or any network traffic other than to the players of a match, to the relay and the address lookup of the network library that connect them, and the network library's request to the player's own router to open a port for the match (Q11, Q71; section 7.11). A feedback file is written to the player's own disk and never sent by the game (sections 10.14 and 13.10; Q226).
 - Any file, asset or extracted data from Mechabellum or another game (HR8).
 - Real names, email addresses, account, machine or user names, network addresses or home paths anywhere in the repository, its examples, logs or tests; examples use slot numbers ("player 0", "player 1"), "Player 1" and "Player 2", or the placeholder NAME (HR5, HR6; domain rule 18).
 - Copying code from the design phase's throwaway experiments into the build (P10).
@@ -251,11 +251,11 @@ One Cargo workspace whose root is a virtual manifest (it has no package of its o
 | Crate | Owns | May depend on (workspace) | Outside crates |
 | --- | --- | --- | --- |
 | `sim` | The `Fx` type; the data tables of section 12 (the single source of every game number, CQ12); the match state and plan validation (R8.17 to R8.29); the battle state, the tick procedure and its events; the canonical bytes of the state; the generator; the round result and match-end rules; the fixed scenarios of sections 9.3 and 13.8 | nothing | none |
-| `protocol` | Network messages and their envelope; encoding and decoding; BLAKE3 digests, commitments and seeds; the invite code; the match file's layout; the game-event type and the mismatch-report type (plain data, sections 13.2 and 13.4) | `sim` | `serde`, `postcard`, `blake3` |
+| `protocol` | Network messages and their envelope; encoding and decoding; BLAKE3 digests, commitments and seeds; the invite code; the match file's layout; the game-event type, the mismatch-report type and the feedback-file type (plain data, sections 13.2, 13.4 and 13.10) | `sim` | `serde`, `postcard`, `blake3` |
 | `net` | The `Transport` interface; the iroh transport; the in-memory transport for tests | `protocol` | `iroh`, `tokio` |
 | `ai` | The two builders of section 8.12 | `sim`, `protocol` | none |
 | `session` | The lobby and the match state machine of section 4 for one client, headless: it takes messages, the current time and a random source as input, steps the battle, and produces messages, game events, presentation events, the match file's contents, and a view of the match for the interface; it also holds the re-run function that builds a mismatch report (section 13.4) | `sim`, `protocol`, `net` (the types of the `Transport` interface only), `ai` | none |
-| `gamelog` | Everything written to the data folder: game events as JSON lines, diagnostics through `tracing`, match files, mismatch reports; the folders and file names of section 13.1 | `sim` (read-only types: the events and reports of `protocol` are made of them), `protocol` | `serde`, `serde_json`, `tracing-subscriber`, `tracing-log`, `directories` |
+| `gamelog` | Everything written to the data folder: game events as JSON lines, diagnostics through `tracing`, match files, mismatch reports, feedback files; the folders and file names of section 13.1 | `sim` (read-only types: the events and reports of `protocol` are made of them), `protocol` | `serde`, `serde_json`, `tracing-subscriber`, `tracing-log`, `directories` |
 | `settings` | Client settings, the input-action table and key bindings; the TOML file | none | `serde`, `toml`, `directories` |
 | `camera` | The camera value and its maths (section 10.12), with no window | none | none |
 | `render` | The wgpu renderer, and the two tables that say how things look: the look table (section 12.9) and the team table (section 12.6). It creates the graphics device and surface for the window `game` hands it. It draws everything that lives in the world: ground, grid, centre and deploy-zone lines, walls, units with their patterns, health bars, barrier rings, projectiles, splash and death marks, hit flashes, pack outlines and the ground tint of this round's packs, the selection, the packs being dragged, and the debug views | `sim` (read-only types), `camera`, `settings` | `wgpu`, `bytemuck` |
@@ -592,7 +592,7 @@ The transport delivers every message, in order, or reports the connection closed
 
 ### 7.11 What leaves the machine
 
-- **R7.17** The only things a client sends are the messages above. Of personal information they carry the display name the player typed, and nothing else (HR7): no account, no machine or user name, no path. A direct connection lets the other player's machine see this machine's network address, and the relay and the network library's address lookup see it too; with the relay setting empty these are the library's public services. The network library also asks the router of the player's own network to open a port (port mapping), which lets more matches connect directly; the request does not leave that network, and where the router does not answer the connection is made as before (Q71). The game never displays or logs an address unless the player turns on network diagnostics (section 13.2).
+- **R7.17** The only things a client sends are the messages above. Of personal information they carry the display name the player typed, and nothing else (HR7): no account, no machine or user name, no path. A direct connection lets the other player's machine see this machine's network address, and the relay and the network library's address lookup see it too; with the relay setting empty these are the library's public services. The network library also asks the router of the player's own network to open a port (port mapping), which lets more matches connect directly; the request does not leave that network, and where the router does not answer the connection is made as before (Q71). The game never displays or logs an address unless the player turns on network diagnostics (section 13.2). A feedback file (section 13.10) is never sent by the game: the player sends it by hand (Q226).
 
 ### 7.12 Reaching eight players
 
@@ -848,8 +848,9 @@ Main menu
                                                        Game over <-- decided ------+
                                                           |-- Rematch --> Lobby
                                                           \-- Main menu
-Escape menu: over Ban, Build, Battle and Result (Resume, Settings, Surrender, Leave match).
+Escape menu: over Ban, Build, Battle and Result (Resume, Settings, Report a problem, Surrender, Leave match).
 Settings: from the Main menu, the Lobby, the Escape menu and Game over; Back returns to where it was opened.
+Report a problem: from the Main menu, the Escape menu and Game over, and with F8 on any screen; Cancel and Done return to where it was opened.
 ```
 
 Not drawn: a round that was not verified goes from Result back to Battle once (section 4.1); a surrender or a forfeit leads to Game over from any match screen; the wait for the other player's plan between Build and Battle (the Reveal state) keeps the Build screen up with the controls that change the plan disabled (Q130); with debug tools on, the main menu also offers the Sandbox (section 13.7).
@@ -870,7 +871,7 @@ Square brackets mark a screen that appears only when the host turned it on. One 
 
 ### 10.2 Main menu and the Join panel
 
-**Contents.** The title; a message line under it, empty unless the player was just brought back here ("The host closed the lobby.", "Connection lost.", "That match file could not be read."), cleared by the next key press or click, which still does what it would otherwise do (Q118); the buttons Host match, Join match, Play against the AI, Settings, Quit, and Sandbox while the debug tools are on (section 13.7; Q116); the game version in a corner, reading "Version N" (Q118); a Display name field.
+**Contents.** The title; a message line under it, empty unless the player was just brought back here ("The host closed the lobby.", "Connection lost.", "That match file could not be read."), cleared by the next key press or click, which still does what it would otherwise do (Q118); or, at a start that found the game had not closed cleanly (section 13.1), "The game closed unexpectedly last time." followed by a "Report a problem" button, which stay until the player leaves the main menu (Q230); the buttons Host match, Join match, Play against the AI, Settings, Report a problem, Quit, and Sandbox while the debug tools are on (section 13.7; Q116); the game version in a corner, reading "Version N" (Q118); a Display name field.
 
 **States.**
 - Default: focus on Host match.
@@ -893,6 +894,8 @@ Square brackets mark a screen that appears only when the host turned it on. One 
 | Retry (under Host match, after hosting failed) | Enter | Tries to host again |
 | Play against the AI | Enter | The lobby with the AI in the second seat |
 | Settings | Enter | Settings; Back returns here |
+| Report a problem | Enter | The Report a problem screen (section 10.14); Cancel or Done returns here |
+| Report a problem (after the line "The game closed unexpectedly last time.") | Enter | The same screen, with the kind "Crash or freeze" chosen and the files of that run offered (Q230) |
 | Display name | type; Enter, or moving focus away, saves | Saved in the settings file at once; sent only to the players of a match |
 | Quit | Enter | Closes the game |
 | Sandbox (only while the debug tools are on) | Enter | The sandbox (section 13.7; Q116) |
@@ -1010,7 +1013,7 @@ What a player sees depends on the debug tools (section 10.1; Q203).
 
 ### 10.8 Game over
 
-**Contents.** No match top bar (section 10.1; Q194). At the top centre, where the banner goes, the line "NAME wants a rematch", shown only for players still in the match (Q199). "Match over"; the headline, the same on every client apart from wording: "You win" or "NAME wins the match" with the swatch; or "Draw"; or "Match ended: it could not be completed" (with the debug tools on: "Match ended: results could not be verified"; Q214); the reason: "NAME reached 0 LP in round n", "NAME surrendered", "NAME disconnected", "NAME ran out of waiting time", "NAME left the match", "NAME was disconnected: protocol error", "NAME sent a plan that breaks the rules", "Both players reached 0 LP in round n", "Both players sent a plan that breaks the rules"; only when some round was not verified or not confirmed, a line with a warning icon naming those rounds, as "Did not count: rounds 2, 4", and with the debug tools on as "Did not count: rounds 2 (not verified), 4 (not confirmed)" (in a replay: as the file records them); a table of rounds with each round's winner, where a round that did not count shows a warning sign and "Did not count", with the debug tools on followed by the same words in brackets (Q214), a timeout reads "Time ran out: draw" and a round that did not finish "Not finished"; the best packs of the match by damage dealt, damage soaked and kills, a tie going to the lower pack number and a value of 0 never best (it shows "None"); the match statistics (UI11, below); Rematch, Save match file, Settings, Main menu. When no round reached a battle the screen says "No round reached a battle." and shows no charts (Q200, Q201). Focus starts on the first control, as section 10.1 says (Q198).
+**Contents.** No match top bar (section 10.1; Q194). At the top centre, where the banner goes, the line "NAME wants a rematch", shown only for players still in the match (Q199). "Match over"; the headline, the same on every client apart from wording: "You win" or "NAME wins the match" with the swatch; or "Draw"; or "Match ended: it could not be completed" (with the debug tools on: "Match ended: results could not be verified"; Q214); the reason: "NAME reached 0 LP in round n", "NAME surrendered", "NAME disconnected", "NAME ran out of waiting time", "NAME left the match", "NAME was disconnected: protocol error", "NAME sent a plan that breaks the rules", "Both players reached 0 LP in round n", "Both players sent a plan that breaks the rules"; only when some round was not verified or not confirmed, a line with a warning icon naming those rounds, as "Did not count: rounds 2, 4", and with the debug tools on as "Did not count: rounds 2 (not verified), 4 (not confirmed)" (in a replay: as the file records them); a table of rounds with each round's winner, where a round that did not count shows a warning sign and "Did not count", with the debug tools on followed by the same words in brackets (Q214), a timeout reads "Time ran out: draw" and a round that did not finish "Not finished"; the best packs of the match by damage dealt, damage soaked and kills, a tie going to the lower pack number and a value of 0 never best (it shows "None"); the match statistics (UI11, below); Rematch, Save match file, Report a problem, Settings, Main menu. When no round reached a battle the screen says "No round reached a battle." and shows no charts (Q200, Q201). Focus starts on the first control, as section 10.1 says (Q198).
 
 **States.** Decided on LP; surrender; forfeit (Rematch disabled when a player is gone); not verified; rematch requested by some players.
 
@@ -1026,6 +1029,7 @@ A player's line is labelled with swatch and name, and lines differ by more than 
 | --- | --- | --- |
 | Rematch | `gameover.rematch`, or Enter on the button | Sends the request; the lobby when everyone has asked. Once asked, the button reads "Cancel rematch" and takes the request back (R7.16; Q199) |
 | Save match file | Enter | Keeps this match's file (section 13.3) and shows its file name, never its full path |
+| Report a problem | Enter | The Report a problem screen with this match's files (section 10.14); Cancel or Done returns here |
 | Settings | Enter | Settings; Back returns here |
 | Main menu | Escape, or Enter on the button | The main menu, at once; leaves the session |
 
@@ -1040,7 +1044,7 @@ Opens from the main menu, the lobby, the escape menu and Game over, and shows th
 - **Controls:** the key-binding list (every action of section 12.10, the debug actions included also while the debug tools are off (Q120), with its two key slots, each with Change and Clear; then the fixed keys, read-only; in a narrow window an action's key slots stack under its name, Q121); pan speed, zoom speed, rotation speed, edge scrolling, camera easing; "Arrow keys move packs", with the line "Accessibility: on the Build screen the arrow keys move the selected packs, not the camera" under its name (Q148).
 - **Interface:** reduced motion; team patterns; health bars; damage numbers.
 - **Network:** display name; under "Advanced", the relay address, a field of up to 255 characters that the screen does not check (Q121).
-- **Logging:** game event level; diagnostics level; network diagnostics, named "Network diagnostics" with the line "Records network addresses in the diagnostics log" under its name (Q121); "Open data folder" (it opens the folder that holds `logs`, `matches` and `reports`); and a read-only line, "Log folder: default" or "Log folder: custom". The folder itself is set with `--log-dir` or the `log_dir` key of the settings file and is never shown, because its path contains the user name.
+- **Logging:** game event level; diagnostics level; network diagnostics, named "Network diagnostics" with the line "Records network addresses in the diagnostics log" under its name (Q121); "Open data folder" (it opens the folder that holds `logs`, `matches`, `reports` and `feedback`); and a read-only line, "Log folder: default" or "Log folder: custom". The folder itself is set with `--log-dir` or the `log_dir` key of the settings file and is never shown, because its path contains the user name.
 - **Audio** does not exist in the first milestone. [Later]
 
 **Staging and Apply (ST4).** Changes on the pages are staged: nothing takes effect and nothing is written until Apply. Apply puts every staged change into effect and writes the settings file. Display, Controls, Interface and the logging levels take effect at once; the relay address at the next hosting or joining; the display name at the next hosting or joining, not in a lobby that is already open. "Reset this page" and "Reset everything" stage the defaults (key bindings included, the display name not) and also need Apply. The window's size in windowed mode is remembered by itself (written when the game closes and at every Apply) and is not a control; Apply keeps the window size and the log folder as they are in effect (Q121). A setting changed from outside the screen while it is open shows its new value in each row the player has not changed (Q121). Settings are read once at start.
@@ -1060,11 +1064,11 @@ Opens from the main menu, the lobby, the escape menu and Game over, and shows th
 
 Opens over Ban, Build (also while waiting for plans), Battle and Result. The game stays visible, dimmed, behind it.
 
-**Contents.** Resume, Settings, Surrender, Leave match; and a status line. In an online match: "Ban timer still running: 0:12", "Build timer still running: 0:31", "Waiting for the other player" (also on the Result screen while the countdown has not started or the host's phase is awaited, and while the revealed bans are shown), "The battle continues" or "Next round in 0:03". Against the AI and in a replay: "Paused" (Q204).
+**Contents.** Resume, Settings, Report a problem, Surrender, Leave match; and a status line. In an online match: "Ban timer still running: 0:12", "Build timer still running: 0:31", "Waiting for the other player" (also on the Result screen while the countdown has not started or the host's phase is awaited, and while the revealed bans are shown), "The battle continues" or "Next round in 0:03". Against the AI and in a replay: "Paused" (Q204).
 
 **States.** Confirming: Surrender asks "Surrender? You will lose this match." and Leave match asks "Leave? You will lose this match.", or only "Leave the match?" when leaving no longer costs the match (the other player is gone, or the round on the Result screen already settled it; R7.21); each has its action and Cancel, with focus on Cancel. On the Result screen Surrender is disabled, with the note "Not available on the Result screen", or, with the debug tools on, "The round is being confirmed" (R7.21; Q203). Wherever Surrender is disabled, a note says why, and a surrender confirmed just after it stopped being allowed is not sent (Q204). If the match reaches Game over while the menu is open, the menu and any confirmation close; an open settings screen stays open, and its Back then leads to Game over. In general, Back from the settings leads to whatever screen the session is on at that moment (the match after the host started it, the lobby after a rematch), through the escape menu only if the match screen it was opened over is still a match screen.
 
-**Controls.** Resume (Escape, or Enter on the button) returns to the screen underneath with focus where it was. Settings opens Settings; Back returns here. Surrender, after confirming, sends the surrender, and every player sees Game over (UN13). Leave match, after confirming, surrenders where R7.21 says so and returns to the main menu.
+**Controls.** Resume (Escape, or Enter on the button) returns to the screen underneath with focus where it was. Settings opens Settings; Back returns here. Report a problem opens the Report a problem screen with this match's files (section 10.14); Cancel or Done returns here, by the same rules as Back from Settings. Surrender, after confirming, sends the surrender, and every player sees Game over (UN13). Leave match, after confirming, surrenders where R7.21 says so and returns to the main menu.
 
 ### 10.11 Chat
 
@@ -1096,6 +1100,45 @@ The camera is a small value in the `camera` crate, in floats, entirely outside t
 ### 10.13 Scale and layout
 
 The interface is laid out in points. One point is one logical pixel (a physical pixel times the operating system's scale factor) times the interface scale setting, which runs from 75% to 200% (W10). Body text is 16 points, small text 13, headings 22; the interface uses the interface library's built-in fonts. Buttons and fields are 32 points high, and everything that can be clicked is at least 24 points on each side (Q109). Every screen keeps all controls visible and usable at every scale from 75% to 200% in a window of 1,280 x 720 logical pixels and larger; where a list does not fit (the shop, the tech cards, the key list, the settings) it scrolls, by wheel and by arrow keys, and panels may become narrower but never overlap. The arena view takes the space the docked panels leave. Units are drawn at their true size at every zoom; nothing enlarges them.
+
+### 10.14 Report a problem
+
+The feedback form (brief B0.4). It saves one feedback file (section 13.10) that the player sends by hand, the way the instructions given with the build say; the game itself sends nothing (Q226; R7.17). It opens from the main menu, the escape menu and Game over, and with `feedback.open` (F8 by default) on every screen while no text field has focus and no dialog is showing (Q229). Like Settings, opened inside a match it leaves the match running underneath and nothing on it can change the match; chat is hidden while it is open; and Cancel or Done leads back where it was opened, by the rules of section 10.10 for Back from Settings.
+
+**Contents.** The heading "Report a problem" and under it the line "The game sends nothing. It saves a file that you send yourself." Then these, each one stop in the Tab order, in this order (Q228):
+
+| Control | Choices, with the code written to the file | Default |
+| --- | --- | --- |
+| Kind | "Bug" `BUG`, "Crash or freeze" `CRASH`, "Connection or results" `NET`, "Slow or stuttering" `PERF`, "Balance" `BAL`, "Hard to use" `UX`, "Idea" `IDEA` | none chosen |
+| How bad | "Can't play" `sev1`, "Wrong, but I can play" `sev2`, "A problem with a way round" `sev3`, "Only looks wrong" `sev4`, "Not sure" (`null`) | "Not sure"; disabled, and written as `null`, while Kind is "Idea" |
+| Where | "Main menu" `main_menu`, "Lobby" `lobby`, "Draft/ban" `draft_ban`, "Build" `build`, "Battle" `battle`, "Round result" `result`, "Game over" `game_over`, "Settings" `settings`, "Replay" `replay`, "Somewhere else" `other` | the screen it was opened over (under the escape menu, the screen beneath it; the Reveal wait is `build`); `other` from the crash offer |
+| How often | "Every time" `always`, "Sometimes" `sometimes`, "Once" `once`, "Not tried again" `not_tried` | "Not tried again" |
+| What happened | a text field of several lines, up to 1,000 characters, with the count shown from 900 on; under it, "Please write no names, addresses or other personal details." | empty |
+| What you expected | the same, up to 500 characters, the count from 450 | empty |
+| Attach | one check box per file offered (below), labelled with its kind ("Event log", "Diagnostics log", "Match file", "Mismatch report"), its file name and its size in KB rounded up; then "Settings (without your name)" | every box ticked, except a diagnostics log that holds network addresses (section 13.2), which is unticked and carries the words "Holds network addresses" (Q227) |
+
+Then Save and Cancel, and a message line. With no file to offer, the Attach group shows only the settings box and the line "No logs to attach."
+
+**Which files are offered.** The match is the one the form was opened in (from a match screen, its escape menu or its Game over) or the one being replayed; from the main menu it is the newest match file in `matches/` and `matches/kept/` (by name) whose start time, read from its name, is less than 24 hours old, and otherwise none. Offered are: that match file as it stands; the mismatch reports in `reports/` whose names carry the match's 8 digits; and this instance's event and diagnostics files for each UTC day from the match's start to today, or with no match for today and the day before. From the crash offer the instance and the first day are those of the run that did not close (section 13.1). Files are listed in that order, logs by date.
+
+**States.**
+- Not ready: Save is disabled until a kind is chosen, with the tooltip "Choose a kind first".
+- Saving: the files are gathered and written on the worker thread (section 5.3); the message line reads "Saving..." and Save and Cancel are disabled.
+- Saved: the message line reads "Saved as FILE. Send this file the way your build's instructions say.", where FILE is the file name only; Save and Cancel are replaced by "Open data folder" and Done, with focus on Done. The answers are cleared.
+- Not saved: the message line reads "The file could not be saved."; the answers stay, and a warn line goes to the diagnostics file (section 13.1).
+- Leaving with answers: Cancel, or Escape, after a choice or some text asks "Discard this report?", with Discard and "Keep editing" and focus on "Keep editing", as Settings does.
+
+**Controls.**
+
+| Control | Keys | Leads to |
+| --- | --- | --- |
+| Kind, How bad, Where, How often | arrow keys inside the group (section 10.1) | Chooses |
+| What happened, What you expected | type; Tab leaves the field (Enter starts a new line) | |
+| Attach | Space or Enter on a box | Ticks or unticks it |
+| Save | Enter | Saving, then Saved or Not saved |
+| Cancel | Escape, or Enter on the button | Back to where the form was opened, after the question above when answers were given |
+| Open data folder | Enter | As on the Logging page of Settings (section 13.1) |
+| Done | Escape, or Enter on the button | Back to where the form was opened |
 
 ## 11. Accessibility rules
 
@@ -1394,6 +1437,7 @@ Every rebindable control is a named action in one table in the `settings` crate 
 | `chat.open` | T; none | Lobby and every state of an online match |
 | `gameover.rematch` | R; none | Game over |
 | `display.toggle_fullscreen` | F11; none | everywhere |
+| `feedback.open` | F8; none | everywhere, while no text field has focus and no dialog is showing (section 10.14; Q229) |
 | `debug.overlay` | F3; none | everywhere, when debug tools are on |
 | `debug.panel` | F4; none | everywhere but in an online match, when debug tools are on |
 
@@ -1577,9 +1621,11 @@ Each consistency rule of `context/domain.md`, and how the data and rules of this
 
 ### 13.1 Files and folders
 
-`gamelog` and `settings` locate their folders with the `directories` crate, for the application name `mech-game` with no organisation name: the settings file `settings.toml` in the per-user configuration folder; and, in the per-user data folder, `logs/`, `matches/` and `reports/`. The log folder alone can be moved, with the `log_dir` key of the settings file or with `--log-dir`, which wins. These folders contain the operating system's user name, so a full path is never written to a log, sent over the network or shown on a screen; the interface shows file names only and offers "Open data folder" (HR7).
+`gamelog` and `settings` locate their folders with the `directories` crate, for the application name `mech-game` with no organisation name: the settings file `settings.toml` in the per-user configuration folder; and, in the per-user data folder, `logs/`, `matches/`, `reports/` and `feedback/` (section 13.10). The log folder alone can be moved, with the `log_dir` key of the settings file or with `--log-dir`, which wins. These folders contain the operating system's user name, so a full path is never written to a log, sent over the network or shown on a screen; the interface shows file names only and offers "Open data folder" (HR7).
 
 A settings file that cannot be used (section 12.11) is renamed `settings.toml.bad` (replacing an older one), defaults are used, and a `settings_reset` event is written.
+
+**Did the last run close cleanly (Q230).** Once it holds its log lock (section 13.2), `game` writes `logs/INSTANCE.running`, holding the UTC start time in the format of section 13.2, and deletes it when the game closes through Quit or the window's close button. If that file is already there for the instance name it got, the previous run of that instance ended some other way (a crash, or a freeze the system ended): `game` writes an `unclean_exit` event, offers a report on the main menu (section 10.2), and then writes the file afresh. A replay, the bench scene and the harness write no such file.
 
 Command-line options of `mech-game`: `--instance NAME` (letters, digits and hyphens; default `main`) names this running copy; `--log-dir DIR`; `--debug` turns the debug tools on in a release build; `--debug-corrupt TICK` (only while the debug tools are on: with `--debug`, or in a debug build; section 13.7); `--bench-scene NAME` and `--bench-camera` (section 9.3); `--replay FILE` (section 13.3). The only scene name in the first milestone is `duel-2000`. An option that is not understood, a name with other characters, an unknown scene, `--debug-corrupt` in a release build without `--debug`, or `--bench-camera` without `--bench-scene` prints a usage text and exits with status 2.
 
@@ -1592,7 +1638,7 @@ On Windows `mech-game` is built as a window program, so no console window opens 
 Two files per running copy, both in release and debug builds (LG1), written by a background thread:
 
 - **Game events:** `events-YYYYMMDD-INSTANCE.jsonl`, one JSON object per line. This is the record used for tracing a match.
-- **Diagnostics:** `diag-YYYYMMDD-INSTANCE.log`, free-form lines from `tracing`, from our code and from dependencies. The diagnostics level applies to our own crates. Output from dependencies is held at warn, except the network library and the crates it brings in, whose output is dropped entirely unless "Network diagnostics" is on, because their lines can hold addresses at any level; with it on, they log at debug, and the setting's label says so. Which crates those are is a fixed list in `gamelog`, taken from the lock file and checked again whenever the network library's version changes. A diagnostics line reads `TIME LEVEL target: message name=value`; spans are not recorded, because their fields could hold what a log may not contain. If the program has installed another `tracing` subscriber first, the diagnostics file stays empty.
+- **Diagnostics:** `diag-YYYYMMDD-INSTANCE.log`, free-form lines from `tracing`, from our code and from dependencies. The diagnostics level applies to our own crates. Output from dependencies is held at warn, except the network library and the crates it brings in, whose output is dropped entirely unless "Network diagnostics" is on, because their lines can hold addresses at any level; with it on, they log at debug, and the setting's label says so. Which crates those are is a fixed list in `gamelog`, taken from the lock file and checked again whenever the network library's version changes. A diagnostics line reads `TIME LEVEL target: message name=value`; spans are not recorded, because their fields could hold what a log may not contain. If the program has installed another `tracing` subscriber first, the diagnostics file stays empty. When network diagnostics take effect (at start, or when Apply turns them on), `gamelog` first writes one line at warn level with the target `gamelog` and the message `network_diagnostics on`; a diagnostics file that holds that line is one that "holds network addresses" on the Report a problem screen (section 10.14; Q227).
 
 Two copies on one machine use different instance names and so write different files (LG4). Each running copy holds a lock (the standard library's file lock) on `logs/INSTANCE.lock`; a copy that cannot get the lock tries `INSTANCE-2`, `INSTANCE-3`, and so on up to `INSTANCE-1000`, and the name it ends up with is the one in its file names and its events. Files are named by the UTC date; a new file starts at the next UTC midnight; at start, files whose name carries a date more than 14 days old are deleted. Only files named like the event and diagnostics files are touched, a file dated in the future stays, and nothing is deleted at midnight. `gamelog` refuses an instance name that is empty or has other characters, because it goes into file names. A change of level takes effect when it is applied.
 
@@ -1633,6 +1679,8 @@ How values are written: a digest is 32 hexadecimal digits, a commitment 64, a se
 | `rematch` | `player`, `wanted` | a `Rematch` is sent or received |
 | `match_ended` | `outcome` ("win", "draw", "not_verified"), `winner_team`, `reason` ("lp", "surrender", "forfeit", "both_out", "both_invalid", "not_verified"), `rounds` (how many reached a battle, Q94) | Game over |
 | `match_file_saved` | `file` (name only) | a match file is written or kept; written by `game`, which writes the file and knows its name (Q92) |
+| `feedback_saved` | `file` (name only), `kind`, `severity`, `screen`, `attachments` (how many files it holds) | a feedback file is written (section 13.10) |
+| `unclean_exit` | `started` (the start time the file `INSTANCE.running` held) | the start finds that the previous run did not close cleanly (section 13.1) |
 
 At the "detail" level these are added, each with `tick`: `unit_died` (`unit`, `kind`, `killer`), `unit_spawned` (`unit`, `kind`), `barrier_broken` (`unit`), `rocket_intercepted` (`unit`). They come from the simulation's event list (R6.6). If a relay or other server of ours is ever run, it writes the same format (Q23). Against the AI there is nobody to receive from, so digests appear as `digest_sent` only. A replay, the bench scene and the sandbox write `app_started` and display events only: no match events and no match file.
 
@@ -1680,6 +1728,7 @@ A headless command-line program (DV1, DV4):
 - `mech-harness run FILE`: replays a match file and prints one line per digest (`digest ROUND ATTEMPT TICK HEX`, for the same ticks as R6.28), one per finished battle (`result ROUND ATTEMPT OUTCOME WINNER_TEAM LP...`, with every player's life points after the round in slot order, players who are out included, Q192), one for each plan that its own validation finds invalid (`forfeit ROUND SLOT invalid_plan`, with round 0 for a ban list, Q187), and a last line `end OUTCOME WINNER_TEAM REASON`. The words are those of the event log (section 13.2): OUTCOME is `win`, `draw` or `timeout` in a `result` line, and `win`, `draw`, `not_verified` or `unfinished` in the `end` line; REASON is a `match_ended` reason; a team is its number; anything that does not apply is `-`. An attempt with `status` 4 is run to the tick the file records and gets `digest` lines but no `result` line. A round whose plans include an invalid one but which records attempts has those attempts ignored (Q189). Life points change only after an attempt with `status` 1, so the LP of a `result` line for status 2 or 3 are unchanged. The `end` line is read from the file's field 9, since a surrender or a forfeit exists only there: `end not_verified - not_verified` for `outcome` 3 and `end unfinished - -` for `outcome` 0. Console output of the tools, the usage texts included, is outside the interface's text table. Run twice, or on two machines, the output must be byte-for-byte identical.
 - `mech-harness verify FILE`: the same, comparing each attempt's final tick and final digest against those recorded in the file (attempts with `status` 4 are not compared), each AI seat's ban list against the empty list (the AI never bans) and each AI seat's plan against the one the builder makes again from the state at the start of that build phase (Q188), and, where the file says the match was decided on life points (reason `lp`; a draw in which both players reach 0 LP has the reason `both_out` and is not part of this check, Q193), that the replayed life points decide it the same way. A round with an invalid plan but recorded attempts is a difference (Q189). It prints exactly what `run` prints; each difference goes to the error stream as a line `difference: ...`, and it exits with status 1 on any difference (Q190).
 - `mech-harness compare REPORT_A REPORT_B`: section 13.4.
+- `mech-harness feedback FILE DIR`: section 13.10.
 - `mech-harness scenario NAME` runs one of the golden scenarios (section 13.8) and prints one line `digest NAME TICK HEX` for tick 0, for every tick that is a multiple of 30 and for the last tick run, one line for a tick that is both (as R6.28), then one line `result NAME TICK OUTCOME WINNER_TEAM`: TICK is the last tick run; OUTCOME is `win`, `draw` or `timeout` when the battle is over and `stopped` when the run reached its tick limit first; WINNER_TEAM is a team's number, or `-` (Q96). A NAME that is not a golden scenario is an argument not understood (Q97). `mech-harness scenario --list` prints their names, one per line.
 - `mech-harness play --seed N --rounds R --builder A --builder B --out FILE`: plays an offline match between two AI players on the `duel` layout, walls random, without draft/ban, until it is decided or R rounds were played, and writes its match file. With no person in the match the battles run at 1x and each Result screen ends in the same update (Q91). A and B are `random` or `counter`, for slot 0 and slot 1 (this is the one case where two seats have different builders; the file's `ai_builder` setting then holds A). Everything follows from N: the random source handed to `session` is a generator of section 6.4 seeded with N, giving each of its values as 8 bytes, little-endian; `session` draws the match ID first (16 bytes), then in each round the nonces in slot order (32 bytes each). The options come in any order, each once, and `--builder` exactly twice, the first for slot 0; `--rounds 0` is an argument not understood. It stops at the first match file that is decided or holds the asked rounds, and writes it; it gives up with status 1 after 10,000 updates without a new match file; it writes no event log and prints nothing when it works (Q191).
 
@@ -1716,9 +1765,37 @@ Added with the first build pull request (Q15): a GitHub Actions workflow that, o
 
 A release is built by hand in the first milestone: on each system with `cargo build --release --locked`, packed as `mech-game-VERSION-windows-x86_64.zip` or `mech-game-VERSION-linux-x86_64.zip`, (VERSION is the `game` package's version, 0.2.0 for the first milestone), holding the `mech-game` program and a `README.txt` (how to start it, how to host and join, where logs are, and the note on Windows of section 2.3). The static C runtime on Windows is set in `.cargo/config.toml` (`-C target-feature=+crt-static` for the MSVC target).
 
+### 13.10 The feedback file
+
+Written by Save on the Report a problem screen (section 10.14) as `feedback/feedback-YYYYMMDD-HHMMSS.json` in the data folder, named by the UTC time of the save; if that name is taken, `-2`, `-3` and so on are added before `.json`. Its type is defined in `protocol`; `game` collects the answers, and `gamelog` reads the chosen files, builds the file and writes it as `NAME.tmp`, renamed over the real name, as it writes mismatch reports. The 20 newest are kept, checked after each save. The game never sends, uploads or opens a connection for a feedback file (Q226; R7.17). The player can open the folder from the form or from the Logging page.
+
+It is one JSON object (Q231). Fields, in this order:
+
+| Field | Value |
+| --- | --- |
+| `format` | 1 |
+| `game_version` | the game version |
+| `created` | the UTC time of the save, as in section 13.2 |
+| `os` | `windows` or `linux` |
+| `graphics_backend` | `vulkan`, `dx12`, `gl`, or `none` when no graphics device was made |
+| `instance` | the instance name (section 13.1) |
+| `kind`, `severity`, `screen`, `repeats` | the codes of section 10.14; `severity` may be `null` |
+| `match` | the match of the offered files, as 32 hexadecimal digits, or `null` |
+| `round` | the round in progress, or the last one played, in that match; `null` without a match |
+| `after_crash` | `true` when saved from the crash offer, otherwise `false` |
+| `what_happened`, `expected` | the text as typed, with control characters other than line breaks removed; `""` when empty |
+| `settings` | when "Settings" is ticked, the settings in effect as one object of objects, by the sections and keys of the settings file (section 12.11), without `display_name`, `relay` and `log_dir`; otherwise `null` |
+| `files` | a list, in the order shown on the form, of the ticked files, each an object: `name` (the file name only), `type` (`events`, `diagnostics`, `match` or `report`), `bytes` (its size on disk), `truncated` (`true` or `false`), `encoding` (`text`, or `hex` for a match file) and `content` |
+
+An event or diagnostics log longer than 4 MiB is cut to its last 4 MiB, starting after the first line break of what is kept, and gets `truncated` `true`; match files and reports are never cut. A file that cannot be read when Save is pressed is left out, with a warn line in the diagnostics file that names the file by file name only.
+
+**What it may contain (HR7, LG6; Q227).** The codes, the two texts as the player typed them, and files that already follow the rules of section 13.2. Never the display name, chat text, the relay address, the log folder or any full path. Network addresses appear only in a diagnostics log that holds them and that the player ticked although the form marked it.
+
+**Reading one back.** `mech-harness feedback FILE DIR` prints one line `NAME VALUE` for each of `game_version`, `os`, `graphics_backend`, `kind`, `severity`, `screen`, `repeats`, `match`, `round` and `after_crash`, in that order (`-` for `null`), then one line `file NAME TYPE BYTES TRUNCATED` per file. It writes each file into DIR under its name, decoding a match file from hexadecimal, and writes `what-happened.txt`, `expected.txt` and, when present, `settings.json` beside them. DIR is created if it does not exist; a name that holds a path separator or is not a file name of section 13.1, or a file that already exists in DIR, stops it with status 1, as does a feedback file that cannot be read. It never runs or replays what it writes out.
+
 ## 14. Acceptance criteria
 
-Each criterion can be checked by a test, a command or a walkthrough, and names the definition-of-done items it proves. "First" marks the first milestone; "Later" marks criteria that wait.
+Each criterion can be checked by a test, a command or a walkthrough, and names the definition-of-done items it proves. "First" marks the first milestone; "Playtest" marks criteria added for the builds that go to playtesters after it; "Later" marks criteria that wait.
 
 | # | Milestone | Criterion | Proves |
 | --- | --- | --- | --- |
@@ -1790,6 +1867,9 @@ Each criterion can be checked by a test, a command or a walkthrough, and names t
 | AC66 | Later | A match with 3 to 8 players on a larger layout, with team modes. | TC4 |
 | AC67 | Later | A player who lost their connection can rejoin a running match. | NE4 |
 | AC68 | Later | Sound, driven by the simulation's event list. | TC8 |
+| AC69 | Playtest | From the main menu, the escape menu of an online match and Game over, and with F8, the Report a problem screen opens; saved with every box ticked, it writes one feedback file, the game opens no connection for it, and `mech-harness feedback` prints its codes and writes back files identical to those in the data folder. | LG5 |
+| AC70 | Playtest | A feedback file saved with network diagnostics on and every box ticked holds no display name, chat text, relay address, log folder or full path; the diagnostics log was offered unticked and marked "Holds network addresses". | LG6, HR7 |
+| AC71 | Playtest | After the game is ended by the system rather than closed, the next start shows "The game closed unexpectedly last time." on the main menu, and its Report a problem button opens the form with the kind "Crash or freeze" and that run's logs offered. | LG5 |
 
 ## 15. Milestones and out of scope
 
@@ -1805,6 +1885,8 @@ A 2-player online match with confirmed state agreement, and everything in this d
 6. Brought over from the old game by treemom's decisions: the 31 techs, the economy and scoring, the build phase, draft/ban, walls, the AI opponent with both builders, chat, surrender and rematch, team colours with patterns, combat statistics, key rebinding; and, decided while this spec was written, battle speed.
 
 Also in the first milestone: the determinism harness, golden digests, the two-client and eight-client tests, the benchmark, the debug tools, the accessibility rules, and the CI workflow. The first build stops here (P13).
+
+Added after the milestone was built, for the builds that go to playtesters (brief B0.4): the Report a problem screen and the feedback file (sections 10.14 and 13.10), checked by the criteria of section 14 marked "Playtest".
 
 The milestone is done when every first-milestone criterion of section 14 passes and the final review script (`context/deliverables/final-review.md`) has been run on Windows and on Linux.
 
@@ -1976,6 +2058,7 @@ Which model and effort setting each tier means is recorded in `context/setup.md`
 | 33 | Performance pass against every first-milestone budget | all | 9, 13.6 | 19, 32 | Deep |
 | 34 | Both platforms and the release: builds, packaging, the README, removing the old `src/`, `balance/` and old documents once the list of tests that cover each kept legacy row is complete | repository | 2.3, 3, 13.9, 15.4 | 33 | Standard |
 | 35 | Final review, on Windows and Linux, with a match between two machines | repository | 14, 15.1 | 34 | Deep |
+| 36 | Report a problem, for playtesters: the feedback-file type, gathering and writing it, the clean-close marker and its event, the screen and its three entry points, `feedback.open`, and `mech-harness feedback` | `protocol`, `gamelog`, `ui`, `game`, `harness` | 10.2, 10.8, 10.10, 10.14, 12.10, 13.1, 13.2, 13.5, 13.10, 14 (AC69 to AC71) | 35 | Standard |
 
 **What runs at the same time.** A package's wave is one more than the latest wave among the packages it needs, so the packages of one wave never wait for each other. A package can start as soon as its own needs are merged, even while others of an earlier wave are still open.
 
@@ -1995,6 +2078,7 @@ Which model and effort setting each tier means is recorded in `context/setup.md`
 | 12 | 33 | 1 |
 | 13 | 34 | 1 |
 | 14 | 35 | 1 |
+| 15 | 36 | 1 |
 
 The longest chain, which sets how long the build takes however many agents run, has 14 packages: 1, 3, 4, 13, 14, 17, 18, 19, 24, 31, 32, 33, 34, 35. Every package outside such a chain has slack: it can start later, or share an agent with another, without delaying the end. At most six packages run at once.
 
