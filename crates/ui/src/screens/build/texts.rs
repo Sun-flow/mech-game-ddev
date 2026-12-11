@@ -51,14 +51,6 @@ pub const COST: TextEntry = entry("build.cost", "N gold");
 pub const NOT_ENOUGH_GOLD: TextEntry = entry("build.not_enough_gold", "Not enough gold");
 /// Section 10.5, "Cannot buy": N is the most packs a round allows.
 pub const PACK_LIMIT: TextEntry = entry("build.pack_limit", "N packs already bought this round");
-/// Section 10.5, "Cannot buy".
-pub const NEED_PACK: TextEntry = entry("build.need_pack", "You need a pack of this kind");
-/// Section 10.5: a sale that would leave a tech of this round without a
-/// pack of its kind.
-pub const TECH_NEEDS_PACK: TextEntry = entry(
-    "build.tech_needs_pack",
-    "A tech bought this round needs this pack",
-);
 
 // ---------------------------------------------------------------------------
 // The field and the toolbar.
@@ -325,7 +317,7 @@ pub const TECH_EFFECTS: [TextEntry; Tech::COUNT] = [
 ];
 
 /// The texts that stand alone, in the order of this file.
-const SINGLES: [TextEntry; 56] = [
+const SINGLES: [TextEntry; 54] = [
     ROUND,
     BUILD_TIME,
     GOLD,
@@ -340,8 +332,6 @@ const SINGLES: [TextEntry; 56] = [
     COST,
     NOT_ENOUGH_GOLD,
     PACK_LIMIT,
-    NEED_PACK,
-    TECH_NEEDS_PACK,
     FIELD,
     PACK_LABEL,
     UNDO,

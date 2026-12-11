@@ -1,11 +1,12 @@
 //! The Build screen (SPECS.md sections 10.5 and 8.9). The draft plan is
-//! `session`'s: this screen holds the selection and the placement ghost,
-//! sends edits as `Command::Draft`, and hands the selection, the ghost and
-//! the grid out in `UiOutput::world`.
+//! `session`'s: this screen holds the selection, sends edits as
+//! `Command::Draft`, and hands the selection, a drag under way and the grid
+//! out in `UiOutput::world`. There is no placement ghost: a shop item buys
+//! its pack at once, and the draft plan drops it into the deploy zone
+//! (R8.25).
 //!
 //! Owned by package 26, which fills in this file: the fields of [`State`],
-//! the bodies of [`show`], [`ghost_starts_rotated`] and [`hint_line`], and
-//! the entries of [`TEXT`]. The table of the hint line, [`HINT_LINE`],
+//! the bodies of [`show`] and [`hint_line`], and the entries of [`TEXT`]. The table of the hint line, [`HINT_LINE`],
 //! belongs to the interface.
 
 mod field;
@@ -17,8 +18,8 @@ mod toolbar;
 #[cfg(test)]
 mod tests;
 
-use egui::{Pos2, Rect, UiBuilder};
-use session::draft::{can_buy, check_edit, gold_left, landing};
+use egui::{Rect, UiBuilder};
+use session::draft::{can_buy, check_edit, gold_left};
 use session::view::{BuildStage, BuildView, MatchView, PhaseView, Place};
 use session::{Command, DraftEdit, EditRefusal};
 use settings::{Action, Bindings};
@@ -33,16 +34,14 @@ use crate::base::scale::{self, MATCH_BAR_HEIGHT_POINTS};
 use crate::base::text::TextEntry;
 use crate::frame::{UiOutput, WorldOverlay};
 
-/// What the screen keeps from one frame to the next: the selection,
-/// the pack being placed and the card that is open.
+/// What the screen keeps from one frame to the next: the selection and a
+/// drag under way.
 #[derive(Debug, Default)]
 pub struct State {
     /// The selected packs, in the order they were selected: any pack on the
     /// field (section 10.5, "Selection"). The last is the one
     /// `build.next_pack` steps on from.
     selection: Vec<PackId>,
-    /// The pack being placed, if one is.
-    placing: Option<Placing>,
     /// A drag with the left button over the field, if one is under way.
     drag: Option<field::Drag>,
     /// Whether the grid is shown. It lasts until the game closes and is not
@@ -53,14 +52,11 @@ pub struct State {
     /// The round this state is of; a new round starts afresh.
     round: Option<u32>,
     /// After a buy: the packs of the plan before it, so the new pack can be
-    /// selected once the plan holds it (section 10.5: "After a placement the
-    /// new pack is selected").
+    /// selected once the plan holds it (section 10.5, "Buying": the pack
+    /// "becomes the selection, alone").
     awaiting_new_pack: Option<Vec<PackId>>,
     /// A refusal said in words, and when it was said.
     notice: Option<Notice>,
-    /// Whether the field is to take focus this frame: a shop item was just
-    /// chosen (section 10.5, "Focus and the field").
-    focus_field: bool,
     /// Whether the selected-pack panel is docked. It follows the selection,
     /// but not during a drag, so the ground under the pointer stays put
     /// until the button is released.
@@ -68,22 +64,6 @@ pub struct State {
     /// Whether an edit of the plan was sent this frame. Each edit is checked
     /// against the plan of this frame's view, so one is sent a frame.
     edited: bool,
-}
-
-/// A pack being placed (section 10.5, "Placing").
-#[derive(Clone, Copy, PartialEq, Debug)]
-struct Placing {
-    /// Its kind.
-    kind: UnitKind,
-    /// Whether it is turned a quarter.
-    rotated: bool,
-    /// Where the player wants its centre, in whole world units: the point
-    /// under the cursor, or the placement cursor of the keyboard. The ghost
-    /// is drawn where the pack would land from here.
-    wanted: Vec2,
-    /// Where the pointer was when the ghost last followed it: the ghost
-    /// follows the mouse only when the mouse moves.
-    pointer: Option<Pos2>,
 }
 
 /// A refusal the screen says in words, shown in place of the hint line.
@@ -124,7 +104,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
 
     let shift = ctx.input(|input| input.modifiers.shift);
     for &action in context.input.actions {
-        state.act(action, &build, context.out, shift, now_ms);
+        state.act(action, &build, context.out, shift);
     }
     state.take_escape(&ctx);
 
@@ -141,12 +121,11 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     let ui = &mut *context.ui;
     let out = &mut *context.out;
 
-    // Whether the field had focus as the frame began: a shop item chosen
-    // with Enter gives it focus, and that Enter must not also place.
+    // Whether the field had focus as the frame began.
     let field_focused = ctx.memory(|memory| memory.has_focus(field::field_id()));
     let mut shop_ui = region(ui, "build_shop", regions.shop);
     if let Some(kind) = shop::show(&mut shop_ui, state, &build, &looks) {
-        state.start_placing(&ctx, &build, kind);
+        state.buy(&build, out, kind);
     }
 
     let projection = field::Projection::new(context.input.camera, regions.field, zoom);
@@ -162,7 +141,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
         now_ms,
     );
     if let Some(press) = press {
-        state.press(press, &build, out, now_ms);
+        state.press(press, &build, out);
     }
 
     if regions.panel_shown && !state.selection.is_empty() {
@@ -180,7 +159,6 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     }
     out.world = WorldOverlay {
         selection: state.selection.clone(),
-        ghost: shown.ghost,
         drag: shown.drag,
         grid: state.grid,
     };
@@ -370,15 +348,6 @@ impl<'v> Build<'v> {
             .fold(earlier, u32::saturating_add)
     }
 
-    /// The centre of the local player's deploy zone, where the keyboard's
-    /// placement cursor starts.
-    fn zone_centre(&self) -> Vec2 {
-        self.seat.map_or(Vec2::ZERO, |seat| Vec2 {
-            x: (seat.deploy_zone.min.x + seat.deploy_zone.max.x).div_int(2),
-            y: (seat.deploy_zone.min.y + seat.deploy_zone.max.y).div_int(2),
-        })
-    }
-
     /// The world direction that points up the local player's screen at the
     /// seat's start (section 12.5).
     fn camera_up(&self) -> Direction {
@@ -446,13 +415,11 @@ enum Press {
 impl State {
     /// Brings the state up to this frame's view: a new round starts afresh,
     /// a pack that is gone is no longer selected, a pack just bought is
-    /// selected, and nothing is placed or dragged once the plan is locked
-    /// in.
+    /// selected, and nothing is dragged once the plan is locked in.
     fn begin_frame(&mut self, build: &Build<'_>, now_ms: u64) {
         self.edited = false;
         if self.round != Some(build.phase.round) {
             self.round = Some(build.phase.round);
-            self.placing = None;
             self.drag = None;
             self.awaiting_new_pack = None;
             self.notice = None;
@@ -466,16 +433,8 @@ impl State {
             self.selection = vec![new.id];
         }
         self.selection.retain(|&id| build.pack(id).is_some());
-        if !build.planning() {
-            self.placing = None;
-            if matches!(self.drag, Some(field::Drag::Packs { .. })) {
-                self.drag = None;
-            }
-        }
-        if let Some(placing) = self.placing
-            && build.can_buy(placing.kind).is_err()
-        {
-            self.placing = None;
+        if !build.planning() && matches!(self.drag, Some(field::Drag::Packs { .. })) {
+            self.drag = None;
         }
         if self
             .notice
@@ -503,20 +462,13 @@ impl State {
     }
 
     /// One rebindable action of section 12.10.
-    fn act(
-        &mut self,
-        action: Action,
-        build: &Build<'_>,
-        out: &mut UiOutput,
-        shift: bool,
-        now_ms: u64,
-    ) {
+    fn act(&mut self, action: Action, build: &Build<'_>, out: &mut UiOutput, shift: bool) {
         match action {
             Action::BuildNextPack => self.step_selection(build, true, shift),
             Action::BuildPreviousPack => self.step_selection(build, false, shift),
             _ if !build.planning() => {}
             Action::BuildRotate => self.rotate(build, out),
-            Action::BuildSell => self.sell(build, out, now_ms),
+            Action::BuildSell => self.sell(build, out),
             Action::BuildUndo => self.undo(build, out),
             Action::BuildToggleGrid => self.grid = !self.grid,
             Action::BuildLockIn => self.lock_in(out),
@@ -525,7 +477,7 @@ impl State {
     }
 
     /// A button of the toolbar.
-    fn press(&mut self, press: Press, build: &Build<'_>, out: &mut UiOutput, now_ms: u64) {
+    fn press(&mut self, press: Press, build: &Build<'_>, out: &mut UiOutput) {
         if !build.planning() {
             return;
         }
@@ -533,35 +485,25 @@ impl State {
             Press::Undo => self.undo(build, out),
             Press::Grid => self.grid = !self.grid,
             Press::Rotate => self.rotate(build, out),
-            Press::Sell => self.sell(build, out, now_ms),
+            Press::Sell => self.sell(build, out),
             Press::LockIn => self.lock_in(out),
         }
     }
 
-    /// `build.rotate`: the ghost, or each selected pack that can be changed.
+    /// `build.rotate`: each selected pack that can be changed.
     fn rotate(&mut self, build: &Build<'_>, out: &mut UiOutput) {
-        if let Some(placing) = &mut self.placing {
-            placing.rotated = !placing.rotated;
-            return;
-        }
         let packs = build.movable(&self.selection);
         if !packs.is_empty() {
             self.edit(out, build, DraftEdit::Rotate { packs }).ok();
         }
     }
 
-    /// `build.sell`: each selected pack of this round. A sale that would
-    /// leave a tech of this round without its pack is refused in words.
-    fn sell(&mut self, build: &Build<'_>, out: &mut UiOutput, now_ms: u64) {
+    /// `build.sell`: each selected pack of this round. The techs stay, also
+    /// when a pack sold is the last of its kind (R8.25, Q151).
+    fn sell(&mut self, build: &Build<'_>, out: &mut UiOutput) {
         let packs = build.movable(&self.selection);
-        if packs.is_empty() {
-            return;
-        }
-        if let Err(EditRefusal::TechNeedsPack) = self.edit(out, build, DraftEdit::Sell { packs }) {
-            self.notice = Some(Notice {
-                words: texts::TECH_NEEDS_PACK,
-                since_ms: now_ms,
-            });
+        if !packs.is_empty() {
+            self.edit(out, build, DraftEdit::Sell { packs }).ok();
         }
     }
 
@@ -574,7 +516,6 @@ impl State {
 
     /// `build.lock_in` (R8.28).
     fn lock_in(&mut self, out: &mut UiOutput) {
-        self.placing = None;
         out.commands.push(Command::LockIn);
     }
 
@@ -605,16 +546,14 @@ impl State {
         }
     }
 
-    /// Escape: cancels the placement, or else a drag, or else clears the
-    /// selection; with none of these it is left for the escape menu
+    /// Escape: cancels a drag, or else clears the selection; with neither it
+    /// is left for the escape menu
     /// (section 10.5, "Focus and the field").
     fn take_escape(&mut self, ctx: &egui::Context) {
         if !focus::escape_pressed(ctx) {
             return;
         }
-        if self.placing.is_some() {
-            self.placing = None;
-        } else if self.drag.is_some() {
+        if self.drag.is_some() {
             self.drag = None;
         } else if !self.selection.is_empty() {
             self.selection.clear();
@@ -624,54 +563,21 @@ impl State {
         focus::take_escape(ctx);
     }
 
-    /// A shop item was chosen: its ghost starts at the centre of the deploy
-    /// zone, turned as the seat's camera direction says, and focus moves to
-    /// the field (section 10.5, "Focus and the field").
-    fn start_placing(&mut self, ctx: &egui::Context, build: &Build<'_>, kind: UnitKind) {
-        self.drag = None;
-        self.placing = Some(Placing {
-            kind,
-            rotated: ghost_starts_rotated(build.camera_up()),
-            wanted: build.zone_centre(),
-            pointer: ctx.input(|input| input.pointer.hover_pos()),
-        });
-        // The field, drawn after the shop, takes focus in this frame.
-        self.focus_field = true;
-    }
-
-    /// Places the ghost where it would land, if it may be placed there.
-    /// With Shift held the ghost stays for another pack of the same kind.
-    fn place(&mut self, build: &Build<'_>, out: &mut UiOutput, keep: bool) {
-        let Some(placing) = self.placing else {
-            return;
-        };
-        let landed = landing(
-            build.state(),
-            build.slot(),
-            build.plan(),
-            placing.kind,
-            placing.wanted,
-            placing.rotated,
-        );
-        if landed.fault.is_some() {
-            return;
-        }
+    /// A shop item was chosen: its pack is bought at once. The draft plan
+    /// drops it into the deploy zone at the free spot nearest the zone's
+    /// centre, turned for the seat (R8.25), and it becomes the selection
+    /// once the plan holds it: it is the last of the plan's packs. Focus
+    /// stays on the shop item (section 10.5, "Buying").
+    fn buy(&mut self, build: &Build<'_>, out: &mut UiOutput, kind: UnitKind) {
         let before: Vec<PackId> = build
             .packs
             .iter()
             .filter(|pack| pack.this_round)
             .map(|pack| pack.id)
             .collect();
-        let buy = DraftEdit::Buy {
-            kind: placing.kind,
-            centre: landed.centre,
-            rotated: placing.rotated,
-        };
-        if self.edit(out, build, buy).is_ok() {
+        if self.edit(out, build, DraftEdit::Buy { kind }).is_ok() {
+            self.drag = None;
             self.awaiting_new_pack = Some(before);
-            if !keep {
-                self.placing = None;
-            }
         }
     }
 }
@@ -733,8 +639,6 @@ fn refusal_words(refusal: EditRefusal) -> Option<String> {
             &texts::PACK_LIMIT,
             &[(NUMBER, &rule_constants().packs_per_round.to_string())],
         ),
-        EditRefusal::Tech(sim::TechFault::NoPackOfKind) => text(&texts::NEED_PACK).to_string(),
-        EditRefusal::TechNeedsPack => text(&texts::TECH_NEEDS_PACK).to_string(),
         _ => return None,
     };
     Some(words)
@@ -797,17 +701,6 @@ fn paint_warning(painter: &egui::Painter, rect: Rect) {
 /// that holds one.
 fn bound_key(bindings: &Bindings, action: Action) -> Option<String> {
     bindings.of(action).iter().flatten().next().map(key_label)
-}
-
-/// Section 10.5, "Placing": whether a fresh placement ghost starts rotated,
-/// for a seat whose starting camera direction is `camera_up` (section 12.5:
-/// the world direction that points up the screen). The ghost starts turned
-/// so that the pack's width runs across the owner's screen: rotated where
-/// the direction is along x, as for both seats of `duel`, and not rotated
-/// where it is along y. `build.rotate` turns it from there as usual; the
-/// rules of placement are not changed by it.
-pub fn ghost_starts_rotated(camera_up: Direction) -> bool {
-    camera_up.x != 0 && camera_up.y == 0
 }
 
 /// What names the control of one hint of the toolbar's hint line.

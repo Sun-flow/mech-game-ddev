@@ -299,10 +299,6 @@ fn r7_11_plan_faults_name_the_failed_check() {
             PlanFault::Tech(TechFault::AlreadyOwned),
             PlanInvalidReason::Tech,
         ),
-        (
-            PlanFault::Tech(TechFault::NoPackOfKind),
-            PlanInvalidReason::Tech,
-        ),
         (PlanFault::Gold, PlanInvalidReason::Gold),
         (PlanFault::BanList, PlanInvalidReason::BanList),
     ];

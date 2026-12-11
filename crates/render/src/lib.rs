@@ -5,9 +5,9 @@
 //! hands it, and draws everything that lives in the world: ground, grid,
 //! centre and deploy-zone lines, walls, units with their patterns, health
 //! bars, barrier rings, projectiles, splash and death marks, hit flashes,
-//! the mark of a pack that can still be moved, the selection, the placement
-//! ghost, and the debug views. What lives on the screen (panels, cards,
-//! text, the labels of packs) is `ui`'s.
+//! the mark of a pack that can still be moved, the selection, packs dragged
+//! over an invalid spot, and the debug views. What lives on the screen
+//! (panels, cards, text, the labels of packs) is `ui`'s.
 //!
 //! It knows `sim` (read-only types), `camera` and `settings`, and neither
 //! `session` nor `protocol`: each frame `game` hands it the battle state and

@@ -3,16 +3,17 @@
 //! both come here, so they always give the same answer. The rules of a
 //! valid plan are `sim`'s: every candidate plan goes through its validator.
 
-use sim::data::layout;
-use sim::rules::{check_placement, pack_box, validate_plan};
+use sim::data::{layout, pack, rule_constants};
+use sim::rules::{check_placement, is_banned, pack_box, validate_plan};
 use sim::{
-    MatchState, PackId, PlacementFault, PlanFault, PlannedPack, PlannedTech, Rect, RoundPlan, Slot,
-    Tech, TechFault, UnitId, UnitKind, Vec2,
+    MatchState, PackId, PlacementFault, PlanFault, PlannedPack, PlannedTech, Rect, RoundPlan,
+    SeatRow, Slot, Tech, UnitId, UnitKind, Vec2,
 };
 
-use super::history::{History, PackPlacement, Record, Step};
+use super::drop::{drop_spot, drops_rotated};
+use super::history::{History, Record};
 use crate::draft::edit::{DraftEdit, EditRefusal};
-use crate::draft::preview::{can_buy, landing};
+use crate::draft::preview::gold_left;
 
 /// An accepted edit: the plan after it and what it does to the history.
 pub(super) struct Outcome {
@@ -32,13 +33,9 @@ pub(super) fn outcome(
     edit: &DraftEdit,
 ) -> Result<Outcome, EditRefusal> {
     match edit {
-        DraftEdit::Buy {
-            kind,
-            centre,
-            rotated,
-        } => {
+        DraftEdit::Buy { kind } => {
             let counter = history.next_free_counter(state, slot, plan);
-            bought(state, slot, plan, counter, *kind, *centre, *rotated)
+            bought(state, slot, plan, counter, *kind)
         }
         DraftEdit::Move { packs, delta } => placed_again(state, slot, plan, packs, |planned| {
             planned.centre = planned.centre + *delta;
@@ -48,12 +45,15 @@ pub(super) fn outcome(
         }),
         DraftEdit::Sell { packs } => sold(state, slot, plan, packs),
         DraftEdit::BuyTech { kind, tech } => tech_bought(state, slot, plan, *kind, *tech),
-        DraftEdit::Undo => undone(state, slot, plan, history),
+        DraftEdit::Undo => undone(history),
     }
 }
 
 /// Whether `edit` would be accepted for a draft whose plan is `plan`, as far
 /// as the plan tells: Undo, which depends on the history, is not asked here.
+/// A buy is answered for the counter the plan and the match state give; the
+/// draft itself also knows the counters of packs it sold or undid (R6.19),
+/// which matters only once the counters of bought packs are used up.
 pub(in crate::draft) fn check_on_plan(
     state: &MatchState,
     slot: Slot,
@@ -63,10 +63,10 @@ pub(in crate::draft) fn check_on_plan(
     outcome(state, slot, plan, &History::default(), edit).map(|_| ())
 }
 
-/// Section 10.5, "Place": `wanted` moved the least distance that puts the
-/// box of a pack of `kind` inside the deploy zone of `slot`. A slot without
-/// a zone leaves it where it is.
-pub(in crate::draft) fn centre_in_zone(
+/// R8.25, rotating: `wanted` moved the least distance that puts the box of
+/// a pack of `kind` inside the deploy zone of `slot`. A slot without a zone
+/// leaves it where it is.
+fn centre_in_zone(
     state: &MatchState,
     slot: Slot,
     kind: UnitKind,
@@ -94,46 +94,62 @@ pub(super) fn pack_id_of(planned: &PlannedPack) -> PackId {
     PackId(planned.first_unit_id.0)
 }
 
-/// Buy: a pack of `kind` lands where `wanted` puts it and takes `counter`.
+/// Buy (R8.25): a pack of `kind` takes `counter` and drops into the deploy
+/// zone at the free spot nearest the zone's centre, turned for its owner's
+/// seat (A90). Checked for the pack limit, then a banned kind, then the
+/// gold, then the room.
 fn bought(
     state: &MatchState,
     slot: Slot,
     plan: &RoundPlan,
     counter: u32,
     kind: UnitKind,
-    wanted: Vec2,
-    rotated: bool,
 ) -> Result<Outcome, EditRefusal> {
-    can_buy(state, slot, plan, kind)?;
-    let landed = landing(state, slot, plan, kind, wanted, rotated);
-    if let Some(fault) = landed.fault {
-        return Err(EditRefusal::Placement(fault));
-    }
-    // R6.19: the counters of bought packs are used up. Checked before the ID
-    // is made, because an ID keeps only the counter's low 24 bits.
-    if counter > UnitId::MAX_PACK_COUNTER {
+    // In the order of R8.22: the number of packs (step 1), with it the
+    // counters of bought packs (step 2, R6.19), the kind (step 1), the gold
+    // (step 5).
+    let packs_per_round = rule_constants().packs_per_round;
+    if u32::try_from(plan.packs.len()).map_or(true, |bought| bought >= packs_per_round) {
         return Err(EditRefusal::PackLimit);
     }
+    // A buy for which the counters are used up is refused as the pack limit
+    // is. Checked before the ID is made, because an ID keeps only the
+    // counter's low 24 bits.
+    let last_counter = pack(kind)
+        .size
+        .checked_sub(1)
+        .and_then(|rest| counter.checked_add(rest));
+    if last_counter.is_none_or(|last| last > UnitId::MAX_PACK_COUNTER) {
+        return Err(EditRefusal::PackLimit);
+    }
+    if is_banned(state, kind) {
+        return Err(EditRefusal::KindBanned);
+    }
+    if gold_left(state, slot, plan) < pack(kind).cost {
+        return Err(EditRefusal::NotEnoughGold);
+    }
+    let rotated = seat(state, slot).is_some_and(|seat| drops_rotated(seat.camera_up));
+    let centre = drop_spot(state, slot, plan, kind, rotated).ok_or(EditRefusal::NoRoom)?;
     let first_unit_id = UnitId::from_parts(slot, counter);
     let mut candidate = plan.clone();
     candidate.packs.push(PlannedPack {
         kind: kind as u8,
-        centre: landed.centre,
+        centre,
         rotated,
         first_unit_id,
     });
     validated(state, slot, &candidate)?;
     Ok(Outcome {
         plan: candidate,
-        record: Record::Step(Step::Bought(PackId(first_unit_id.0))),
+        record: Record::Edit,
     })
 }
 
 /// Move and Rotate: `change` is made to each of the named own packs of this
 /// round, and all of them are placed again, or none.
 ///
-/// Rotating several packs is all or none, and one undo step, like a move:
-/// section 10.5 says so of a move only; this reading awaits treemom's word.
+/// Moving or rotating several packs is all or none, and one undo step
+/// (section 10.5, Q78).
 fn placed_again(
     state: &MatchState,
     slot: Slot,
@@ -143,10 +159,8 @@ fn placed_again(
 ) -> Result<Outcome, EditRefusal> {
     let own = own_packs(plan, named)?;
     let mut candidate = plan.clone();
-    let mut before = Vec::with_capacity(own.len());
     for planned in &mut candidate.packs {
         if own.contains(&pack_id_of(planned)) {
-            before.push(PackPlacement::of(planned));
             change(planned);
         }
     }
@@ -155,7 +169,7 @@ fn placed_again(
     validated(state, slot, &candidate)?;
     Ok(Outcome {
         plan: candidate,
-        record: Record::Step(Step::Placed(before)),
+        record: Record::Edit,
     })
 }
 
@@ -169,10 +183,10 @@ fn rotate_inside_zone(state: &MatchState, slot: Slot, planned: &mut PlannedPack)
 }
 
 /// Sell: the named own packs of this round leave the plan and their cost is
-/// refunded, which the gold left shows (R8.25).
-///
-/// Selling several packs is all or none, like a move: section 10.5 says so
-/// of a move only; this reading awaits treemom's word.
+/// refunded, which the gold left shows (R8.25). The techs stay, also when a
+/// pack sold was the last of its kind (Q151), so a sale of own packs of
+/// this round is never refused. Selling several packs is one undo step
+/// (section 10.5, Q78).
 fn sold(
     state: &MatchState,
     slot: Slot,
@@ -184,10 +198,10 @@ fn sold(
     candidate
         .packs
         .retain(|planned| !own.contains(&pack_id_of(planned)));
-    validated(state, slot, &candidate).map_err(needed_by_tech)?;
+    validated(state, slot, &candidate)?;
     Ok(Outcome {
         plan: candidate,
-        record: Record::Sale(own),
+        record: Record::Edit,
     })
 }
 
@@ -208,27 +222,20 @@ fn tech_bought(
     validated(state, slot, &candidate)?;
     Ok(Outcome {
         plan: candidate,
-        record: Record::Step(Step::BoughtTech(planned)),
+        record: Record::Edit,
     })
 }
 
-/// Undo: the most recent step is reverted.
-///
-/// The section is silent on undoing a buy when a tech bought this round
-/// needs that pack, which a sale can bring about: the most conservative
-/// reading is taken, and the undo is refused like such a sale, because the
-/// plan must stay valid (R8.25).
-fn undone(
-    state: &MatchState,
-    slot: Slot,
-    plan: &RoundPlan,
-    history: &History,
-) -> Result<Outcome, EditRefusal> {
-    let step = history.last_step().ok_or(EditRefusal::NothingToUndo)?;
-    let candidate = step.reverted(plan);
-    validated(state, slot, &candidate).map_err(needed_by_tech)?;
+/// Undo (R8.25, Q143): the plan is again what it was before the most
+/// recent edit that has not been undone. That plan was valid in this build
+/// phase, so nothing is checked and an Undo with a step left is never
+/// refused.
+fn undone(history: &History) -> Result<Outcome, EditRefusal> {
+    let before = history
+        .plan_before_last_edit()
+        .ok_or(EditRefusal::NothingToUndo)?;
     Ok(Outcome {
-        plan: candidate,
+        plan: before.clone(),
         record: Record::Undone,
     })
 }
@@ -295,13 +302,17 @@ fn rule_order(fault: PlacementFault) -> u8 {
     }
 }
 
-/// The deploy zone of `slot` in the match's layout (section 12.5).
-fn deploy_zone(state: &MatchState, slot: Slot) -> Option<Rect> {
+/// The seat of `slot` in the match's layout (section 12.5).
+fn seat(state: &MatchState, slot: Slot) -> Option<&'static SeatRow> {
     layout(state.layout)
         .seats
         .iter()
         .find(|seat| seat.slot == slot)
-        .map(|seat| seat.deploy_zone)
+}
+
+/// The deploy zone of `slot` in the match's layout (section 12.5).
+pub(super) fn deploy_zone(state: &MatchState, slot: Slot) -> Option<Rect> {
+    seat(state, slot).map(|seat| seat.deploy_zone)
 }
 
 /// R8.25: `candidate` passes `sim`'s validator (R8.22), or the reason the
@@ -323,14 +334,5 @@ fn refusal_for(fault: PlanFault) -> EditRefusal {
         PlanFault::Placement(fault) => EditRefusal::Placement(fault),
         PlanFault::Tech(fault) => EditRefusal::Tech(fault),
         PlanFault::Gold => EditRefusal::NotEnoughGold,
-    }
-}
-
-/// For an edit that removes packs: a tech of this round left without a
-/// pack of its kind is "A tech bought this round needs this pack".
-fn needed_by_tech(refusal: EditRefusal) -> EditRefusal {
-    match refusal {
-        EditRefusal::Tech(TechFault::NoPackOfKind) => EditRefusal::TechNeedsPack,
-        other => other,
     }
 }

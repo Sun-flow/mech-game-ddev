@@ -86,13 +86,12 @@ pub(super) fn show(
 
     let planning = build.planning();
     let movable = build.movable(&state.selection);
-    let rotatable = state.placing.is_some()
-        || (!movable.is_empty()
-            && build
-                .check(&DraftEdit::Rotate {
-                    packs: movable.clone(),
-                })
-                .is_ok());
+    let rotatable = !movable.is_empty()
+        && build
+            .check(&DraftEdit::Rotate {
+                packs: movable.clone(),
+            })
+            .is_ok();
     let sale = (!movable.is_empty()).then(|| build.check(&DraftEdit::Sell { packs: movable }));
     let sellable = matches!(sale, Some(Ok(())));
     let sale_refused = match sale {
