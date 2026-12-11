@@ -812,12 +812,13 @@ fn section_10_9_the_key_list() {
     assert!(has_text(&harness, "Ctrl+Z"));
     assert!(has_text(&harness, "Fixed keys and buttons"));
     assert!(has_text(&harness, "Tab and Shift+Tab"));
-    // Every second slot is empty by default: its Clear is disabled.
+    // A Clear is enabled where a slot holds a key: every first slot, and the
+    // pan actions' second slots, which hold the arrow keys (Q153).
     let enabled_clears = harness
         .get_all_by_label("Clear")
         .filter(|node| !node.accesskit_node().is_disabled())
         .count();
-    assert_eq!(enabled_clears, Action::COUNT);
+    assert_eq!(enabled_clears, Action::COUNT + 4);
 }
 
 /// Change waits for a key, saying so, and the key `game` captures is

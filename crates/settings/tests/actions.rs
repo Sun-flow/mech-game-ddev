@@ -5,34 +5,36 @@ use settings::{Action, ActiveWhen, InputContext, InputState, KeyChord};
 
 use ActiveWhen::{Battle, Build, Chat, Debug, DebugOffline, Everywhere, Field, GameOver};
 
-/// The table of section 12.10, row by row, in the table's order.
-const TABLE: [(&str, &str, ActiveWhen); 26] = [
-    ("camera.pan_up", "KeyW", Field),
-    ("camera.pan_down", "KeyS", Field),
-    ("camera.pan_left", "KeyA", Field),
-    ("camera.pan_right", "KeyD", Field),
-    ("camera.rotate_left", "KeyQ", Field),
-    ("camera.rotate_right", "KeyE", Field),
-    ("camera.zoom_in", "Equal", Field),
-    ("camera.zoom_out", "Minus", Field),
-    ("camera.recentre", "Home", Field),
-    ("camera.reset_rotation", "End", Field),
-    ("build.rotate", "KeyR", Build),
-    ("build.sell", "Delete", Build),
-    ("build.undo", "Ctrl+KeyZ", Build),
-    ("build.toggle_grid", "KeyG", Build),
-    ("build.next_pack", "Period", Build),
-    ("build.previous_pack", "Comma", Build),
-    ("build.lock_in", "Ctrl+Enter", Build),
-    ("battle.speed_up", "BracketRight", Battle),
-    ("battle.speed_down", "BracketLeft", Battle),
-    ("battle.inspect_next", "Period", Battle),
-    ("battle.inspect_previous", "Comma", Battle),
-    ("chat.open", "KeyT", Chat),
-    ("gameover.rematch", "KeyR", GameOver),
-    ("display.toggle_fullscreen", "F11", Everywhere),
-    ("debug.overlay", "F3", Debug),
-    ("debug.panel", "F4", DebugOffline),
+/// The table of section 12.10, row by row, in the table's order: the name,
+/// the first and second default keys ("" for an empty slot), and when it is
+/// active.
+const TABLE: [(&str, &str, &str, ActiveWhen); 26] = [
+    ("camera.pan_up", "KeyW", "ArrowUp", Field),
+    ("camera.pan_down", "KeyS", "ArrowDown", Field),
+    ("camera.pan_left", "KeyA", "ArrowLeft", Field),
+    ("camera.pan_right", "KeyD", "ArrowRight", Field),
+    ("camera.rotate_left", "KeyQ", "", Field),
+    ("camera.rotate_right", "KeyE", "", Field),
+    ("camera.zoom_in", "Equal", "", Field),
+    ("camera.zoom_out", "Minus", "", Field),
+    ("camera.recentre", "Space", "", Field),
+    ("camera.reset_rotation", "End", "", Field),
+    ("build.rotate", "KeyR", "", Build),
+    ("build.sell", "KeyZ", "", Build),
+    ("build.undo", "Ctrl+KeyZ", "", Build),
+    ("build.toggle_grid", "KeyG", "", Build),
+    ("build.next_pack", "Period", "", Build),
+    ("build.previous_pack", "Comma", "", Build),
+    ("build.lock_in", "Ctrl+Enter", "", Build),
+    ("battle.speed_up", "BracketRight", "", Battle),
+    ("battle.speed_down", "BracketLeft", "", Battle),
+    ("battle.inspect_next", "Period", "", Battle),
+    ("battle.inspect_previous", "Comma", "", Battle),
+    ("chat.open", "KeyT", "", Chat),
+    ("gameover.rematch", "KeyR", "", GameOver),
+    ("display.toggle_fullscreen", "F11", "", Everywhere),
+    ("debug.overlay", "F3", "", Debug),
+    ("debug.panel", "F4", "", DebugOffline),
 ];
 
 const ALL_STATES: [InputState; 8] = [
@@ -69,12 +71,13 @@ fn the_table_has_one_row_per_action_in_order() {
 
 #[test]
 fn every_row_matches_the_table_of_the_spec() {
-    for (index, (name, key, when)) in TABLE.iter().enumerate() {
+    for (index, (name, key, second, when)) in TABLE.iter().enumerate() {
         let row = &action_table()[index];
         assert_eq!(row.name, *name);
         assert_eq!(row.active_when, *when, "{name}");
         assert_eq!(row.default_keys[0], Some(chord(key)), "{name}");
-        assert_eq!(row.default_keys[1], None, "{name}");
+        let second = (!second.is_empty()).then(|| chord(second));
+        assert_eq!(row.default_keys[1], second, "{name}");
         assert_eq!(Action::ALL[index].row(), row);
         assert_eq!(Action::ALL[index].name(), *name);
     }

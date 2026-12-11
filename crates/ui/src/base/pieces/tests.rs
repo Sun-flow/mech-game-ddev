@@ -48,7 +48,7 @@ fn the_base_texts_are_sound() {
         .collect::<Vec<_>>();
     assert!(!base.is_empty());
     assert_eq!(text_table_problems(&base), Vec::<String>::new());
-    assert_eq!(TEXT.len(), 40);
+    assert_eq!(TEXT.len(), 40 + 2 * sim::UnitKind::COUNT);
 }
 
 /// A placeholder is filled only where it is a word of its own, and a value
@@ -879,4 +879,116 @@ fn section_12_6_a_swatch_gives_the_pattern_its_radius_in_pixels() {
         let radius = f32::from_bits(SWATCH_RADIUS_PX.load(std::sync::atomic::Ordering::SeqCst));
         assert_eq!(radius, SWATCH_POINTS / 2.0 * pixels_per_point);
     }
+}
+
+// ---------------------------------------------------------------------------
+// Names, the warning sign, the ink, the closed chat's place.
+// ---------------------------------------------------------------------------
+
+/// Sections 12.1 and 12.2: the kind and pack names, in the order of the
+/// kinds, as the tables write them.
+#[test]
+fn section_12_1_and_12_2_kind_and_pack_names() {
+    let kinds: Vec<&str> = sim::UnitKind::ALL.into_iter().map(kind_name).collect();
+    assert_eq!(
+        kinds,
+        [
+            "Striker",
+            "Sentinel",
+            "Ranger",
+            "Scout",
+            "Bruiser",
+            "Artillery",
+            "Chaff",
+            "Sniper",
+            "Skirmisher",
+            "Dragoon",
+            "Berserker",
+            "Shield",
+            "Interceptor",
+        ]
+    );
+    let packs: Vec<&str> = sim::UnitKind::ALL.into_iter().map(pack_name).collect();
+    assert_eq!(
+        packs,
+        [
+            "Strikers",
+            "Sentinels",
+            "Rangers",
+            "Scouts",
+            "Bruisers",
+            "Artillery",
+            "Chaff",
+            "Sniper",
+            "Skirmishers",
+            "Dragoons",
+            "Berserkers",
+            "Shields",
+            "Interceptors",
+        ]
+    );
+    for entry in KIND_NAMES.iter().chain(PACK_NAMES.iter()) {
+        assert!(TEXT.contains(entry), "{} is in the base's part", entry.key);
+    }
+}
+
+/// Section 12.6: the pattern ink is render's, so a swatch and a unit agree.
+#[test]
+fn section_12_6_the_pattern_ink_is_renders() {
+    assert_eq!(PATTERN_INK, render::look::world_colours().pattern_ink);
+}
+
+/// R11.4: the warning sign is one body line and takes no input.
+#[test]
+fn r11_4_the_warning_sign_is_a_line_high() {
+    let mut harness = egui_kittest::Harness::builder().build_ui(|ui| {
+        let sign = warning_sign(ui);
+        assert_eq!(sign.rect.size(), egui::Vec2::splat(BODY_POINTS));
+        assert!(!sign.sense.is_focusable());
+    });
+    harness.run();
+}
+
+/// Section 10.11: a screen can ask where the closed chat lines were drawn
+/// (the Battle screen keeps its unit counts above them): nowhere while
+/// there are none; their top, above the bottom row, while they show.
+#[test]
+fn section_10_11_the_closed_chat_top() {
+    let sample = SampleMatch::new();
+    let lines = [ChatLine {
+        from: Slot(1),
+        text: "gl hf".to_string(),
+        at_ms: 4_000,
+    }];
+    let quiet = sample.view(ban_phase(), chat_view_online(&[], [false; Slot::COUNT]));
+    let harness = screen_harness(
+        &quiet,
+        Fixture::default(),
+        100,
+        SMALLEST_WINDOW,
+        Chatting::default(),
+        chatting,
+    );
+    assert_eq!(closed_chat_top(&harness.ctx), None);
+    let view = sample.view(ban_phase(), chat_view_online(&lines, [false; Slot::COUNT]));
+    let fixture = Fixture {
+        now_ms: 5_000,
+        ..Fixture::default()
+    };
+    let mut harness = screen_harness(
+        &view,
+        fixture,
+        100,
+        SMALLEST_WINDOW,
+        Chatting::default(),
+        chatting,
+    );
+    harness.run_ok();
+    let top = closed_chat_top(&harness.ctx).expect("the lines show");
+    let window = harness.ctx.content_rect();
+    assert!(
+        top < window.bottom() - MATCH_BAR_HEIGHT_POINTS,
+        "{top} in {window:?}"
+    );
+    assert!(top > window.center().y, "{top} in {window:?}");
 }

@@ -26,6 +26,11 @@ struct Driver<'a> {
     fixture: Fixture,
     asks: Vec<ScreenRequest>,
     outputs: Vec<UiOutput>,
+    /// Whether the harness draws widgets of its own before the frame: two
+    /// stacked buttons and a field (the tests of W, A, S and D).
+    extra: bool,
+    /// What was typed into that field.
+    typed: String,
 }
 
 impl<'a> Driver<'a> {
@@ -39,6 +44,8 @@ impl<'a> Driver<'a> {
             fixture: Fixture::default(),
             asks: Vec::new(),
             outputs: Vec::new(),
+            extra: false,
+            typed: String::new(),
         }
     }
 }
@@ -51,6 +58,18 @@ fn harness(driver: Driver<'_>) -> Harness<'_, Driver<'_>> {
         .with_accessibility_check(false)
         .build_ui_state(
             |ui, driver: &mut Driver<'_>| {
+                if driver.extra {
+                    egui::Area::new(egui::Id::unique("wasd_test"))
+                        .order(egui::Order::Foreground)
+                        .fixed_pos(egui::pos2(4.0, 4.0))
+                        .show(ui.ctx(), |ui| {
+                            let _ = ui.button("Upper");
+                            let _ = ui.button("Lower");
+                            let _ = egui::TextEdit::singleline(&mut driver.typed)
+                                .id(egui::Id::unique("wasd_field"))
+                                .show(ui);
+                        });
+                }
                 let input = UiInput {
                     view: &driver.view,
                     settings: &driver.fixture.settings,
@@ -727,4 +746,84 @@ fn section_10_11_lobby_escape_gives_focus_back() {
     press(&mut harness, Modifiers::NONE, Key::Escape);
     assert_eq!(focused_name(&harness).as_deref(), Some("Stand-in"));
     assert!(harness.query_by_label("Message").is_some());
+}
+
+// ---------------------------------------------------------------------------
+// W, A, S and D in menus (section 12.10, Q171).
+// ---------------------------------------------------------------------------
+
+/// A harness over `view` that draws a field and two stacked buttons of its
+/// own before the frame, so the test does not depend on a screen's layout.
+fn wasd_harness(view: View<'_>) -> Harness<'_, Driver<'_>> {
+    let mut driver = Driver::new(view);
+    driver.extra = true;
+    harness(driver)
+}
+
+fn key(harness: &mut Harness<'_, Driver<'_>>, key: Key) {
+    press(harness, Modifiers::NONE, key);
+}
+
+/// Outside Build, Battle and Result, S and W move focus as Down and Up do.
+#[test]
+fn section_12_10_wasd_move_through_menus() {
+    let mut harness = wasd_harness(menu_view());
+    harness.run_ok();
+    harness.get_by_label("Upper").focus();
+    harness.run_ok();
+    key(&mut harness, Key::S);
+    assert_eq!(focused_name(&harness).as_deref(), Some("Lower"));
+    key(&mut harness, Key::W);
+    assert_eq!(focused_name(&harness).as_deref(), Some("Upper"));
+}
+
+/// In a text field W is a letter, not a move.
+#[test]
+fn section_12_10_wasd_type_in_a_text_field() {
+    let mut harness = wasd_harness(menu_view());
+    harness.run_ok();
+    harness
+        .ctx
+        .memory_mut(|memory| memory.request_focus(egui::Id::unique("wasd_field")));
+    harness.run_ok();
+    key(&mut harness, Key::W);
+    harness.event(Event::Text("w".to_string()));
+    harness.run_ok();
+    assert_eq!(harness.state().typed, "w");
+    assert!(
+        harness
+            .ctx
+            .memory(|memory| memory.has_focus(egui::Id::unique("wasd_field")))
+    );
+}
+
+/// On the Build screen W, A, S and D are the pan keys: they move nothing
+/// in the interface, until a menu opens over it.
+#[test]
+fn section_12_10_wasd_pan_on_build_but_move_in_its_menus() {
+    static NO_PLAN: sim::RoundPlan = sim::RoundPlan {
+        packs: Vec::new(),
+        techs: Vec::new(),
+    };
+    let sample = SampleMatch::new();
+    let build = PhaseView::Build(session::view::BuildView {
+        round: 3,
+        timer_left_ms: Some(30_000),
+        stage: session::view::BuildStage::Planning,
+        plan: &NO_PLAN,
+        can_undo: false,
+    });
+    let mut harness = wasd_harness(sample.view(build, OnlineView::default()));
+    harness.run_ok();
+    assert_eq!(top(&harness), Some(Screen::Build));
+    harness.get_by_label("Upper").focus();
+    harness.run_ok();
+    key(&mut harness, Key::S);
+    assert_eq!(focused_name(&harness).as_deref(), Some("Upper"));
+
+    ask(&mut harness, ScreenRequest::Open(Screen::EscapeMenu));
+    assert_eq!(top(&harness), Some(Screen::EscapeMenu));
+    let first = focused_name(&harness);
+    key(&mut harness, Key::S);
+    assert_ne!(focused_name(&harness), first, "S moves in the escape menu");
 }

@@ -490,7 +490,7 @@ fn a90_a_fresh_ghost_lies_across_the_owners_screen() {
 fn section_10_5_the_hint_line_with_the_default_keys() {
     assert_eq!(
         hint_line(&Bindings::defaults()),
-        "Drag: move · R: rotate · Delete: sell · G: grid · Ctrl+Z: undo · Wheel: zoom"
+        "Drag: move · R: rotate · Z: sell · G: grid · Ctrl+Z: undo · Wheel: zoom"
     );
 }
 
@@ -751,7 +751,7 @@ fn section_10_5_the_toolbar_tooltips_name_the_keys() {
     assert_eq!(tip(&texts::UNDO, Action::BuildUndo), "Undo (Ctrl+Z)");
     assert_eq!(tip(&texts::GRID, Action::BuildToggleGrid), "Grid (G)");
     assert_eq!(tip(&texts::ROTATE, Action::BuildRotate), "Rotate (R)");
-    assert_eq!(tip(&texts::SELL, Action::BuildSell), "Sell (Delete)");
+    assert_eq!(tip(&texts::SELL, Action::BuildSell), "Sell (Z)");
     assert_eq!(
         tip(&texts::LOCK_IN, Action::BuildLockIn),
         "Lock in (Ctrl+Enter)"

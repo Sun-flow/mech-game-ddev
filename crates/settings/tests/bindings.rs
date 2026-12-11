@@ -71,22 +71,26 @@ fn text_that_is_not_a_chord_is_refused() {
 
 #[test]
 fn fixed_keys_alone_are_recognised() {
-    for name in [
-        "Tab",
-        "Enter",
-        "Space",
-        "Escape",
-        "ArrowUp",
-        "ArrowDown",
-        "ArrowLeft",
-        "ArrowRight",
-    ] {
+    for name in ["Tab", "Enter", "Escape"] {
         assert!(key(name, false, false).is_fixed_alone(), "{name}");
         assert!(!key(name, true, false).is_fixed_alone(), "Ctrl+{name}");
         assert!(!key(name, false, true).is_fixed_alone(), "Alt+{name}");
         assert!(!key(name, true, true).is_fixed_alone(), "Ctrl+Alt+{name}");
     }
-    for name in ["KeyR", "F11", "Home", "Delete", "Backspace"] {
+    // Section 12.10 (Q153, Q156): Space and the arrow keys may be bound
+    // alone.
+    for name in [
+        "KeyR",
+        "F11",
+        "Home",
+        "Delete",
+        "Backspace",
+        "Space",
+        "ArrowUp",
+        "ArrowDown",
+        "ArrowLeft",
+        "ArrowRight",
+    ] {
         assert!(!key(name, false, false).is_fixed_alone(), "{name}");
     }
 }
@@ -222,7 +226,7 @@ fn an_action_may_hold_the_same_key_in_both_slots() {
 fn a_fixed_key_alone_is_refused_before_any_conflict() {
     let mut bindings = Bindings::defaults();
     let before = bindings.clone();
-    for name in ["Tab", "Enter", "Space", "Escape", "ArrowUp", "ArrowRight"] {
+    for name in ["Tab", "Enter", "Escape"] {
         assert_eq!(
             bindings.set(Action::BuildSell, 1, Some(chord(name)), false),
             Err(BindError::FixedKey),
@@ -314,7 +318,10 @@ fn reset_restores_the_defaults() {
 fn a_binding_fires_only_with_exactly_its_modifiers() {
     let bindings = Bindings::defaults();
     let build = offline(InputState::Build);
-    assert_eq!(bindings.action_for(&chord("KeyZ"), build), None);
+    assert_eq!(
+        bindings.action_for(&chord("KeyZ"), build),
+        Some(Action::BuildSell)
+    );
     assert_eq!(
         bindings.action_for(&chord("Ctrl+KeyZ"), build),
         Some(Action::BuildUndo)
@@ -555,7 +562,7 @@ fn swapping_with_debug_tools_on_gives_the_debug_action_the_other_key() {
     let mut bindings = Bindings::defaults();
     bindings.set_swapping(Action::BuildSell, 0, chord("F3"), true);
     assert_eq!(bindings.of(Action::BuildSell)[0], Some(chord("F3")));
-    assert_eq!(bindings.of(Action::DebugOverlay)[0], Some(chord("Delete")));
+    assert_eq!(bindings.of(Action::DebugOverlay)[0], Some(chord("KeyZ")));
     assert_no_conflict(&bindings, true);
 }
 
@@ -793,4 +800,28 @@ fn the_chat_key_can_be_rebound() {
     assert_eq!(bindings.set(Action::ChatOpen, 0, None, false), Ok(()));
     assert_eq!(bindings.set(Action::ChatOpen, 1, None, false), Ok(()));
     assert_eq!(bindings.of(Action::ChatOpen), &[None, None]);
+}
+
+/// Section 12.10 (Q153, Q156): Space and the arrow keys bind alone; the
+/// arrows are the pan actions' second keys and Space recentres by default.
+#[test]
+fn space_and_the_arrow_keys_bind_alone() {
+    let bindings = Bindings::defaults();
+    let build = offline(InputState::Build);
+    assert_eq!(
+        bindings.action_for(&chord("Space"), build),
+        Some(Action::CameraRecentre)
+    );
+    assert_eq!(
+        bindings.action_for(&chord("ArrowLeft"), build),
+        Some(Action::CameraPanLeft)
+    );
+    let mut bindings = Bindings::defaults();
+    bindings
+        .set(Action::CameraRecentre, 0, None, false)
+        .unwrap();
+    assert_eq!(
+        bindings.set(Action::BuildRotate, 1, Some(chord("Space")), false),
+        Ok(())
+    );
 }
