@@ -218,8 +218,22 @@ fn final_scene<'a>(result: &ResultView<'a>) -> BattleScene<'a> {
 }
 
 /// The debug views that are switched on, as the renderer takes them
-/// (section 13.7).
-pub fn debug_views(choices: DebugViewChoices) -> DebugViews {
+/// (section 13.7). "In an online match only the overlay, the fault injection
+/// and the verification texts work": there none is drawn, whatever the
+/// panel says. The renderer draws the unit IDs as the full number of each ID
+/// (Q211) and takes the colours from its own world colours; `game` only
+/// hands on the choices.
+pub fn debug_views(view: &View<'_>, choices: DebugViewChoices) -> DebugViews {
+    let online = match &view.place {
+        Place::Menu => false,
+        Place::Lobby(lobby) => lobby.mode == PlayMode::Online,
+        Place::Match(in_match) => in_match.mode == PlayMode::Online,
+    };
+    let choices = if online {
+        DebugViewChoices::default()
+    } else {
+        choices
+    };
     DebugViews {
         distance_field: choices.distance_field,
         uniform_grid: choices.uniform_grid,

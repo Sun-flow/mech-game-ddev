@@ -23,7 +23,9 @@ use sim::{
 
 use super::*;
 use crate::Screen;
-use crate::base::access::harness::{Fixture, check_screen, focused_stop, press, tab_cycle};
+use crate::base::access::harness::{
+    Fixture, arrow_walk_down, check_screen, focused_stop, press, tab_cycle,
+};
 use crate::base::access::text_table_problems;
 use crate::base::text::{TextOwner, parts};
 use crate::base::{focus, scale};
@@ -471,7 +473,7 @@ fn chord(text: &str) -> KeyChord {
 fn choose(harness: &mut Harness<'_, Driver>, kind: UnitKind) {
     let names: Vec<&str> = shop::SHOP_ORDER
         .iter()
-        .map(|&kind| texts::pack_name(kind))
+        .map(|&kind| pack_name(kind))
         .collect();
     let focused = focused_label(harness).unwrap_or_default();
     assert!(
@@ -488,10 +490,7 @@ fn choose(harness: &mut Harness<'_, Driver>, kind: UnitKind) {
     for _ in 0..index {
         press(harness, Modifiers::NONE, Key::ArrowDown);
     }
-    assert_eq!(
-        focused_label(harness).as_deref(),
-        Some(texts::pack_name(kind))
-    );
+    assert_eq!(focused_label(harness).as_deref(), Some(pack_name(kind)));
     key(harness, Modifiers::NONE, Key::Enter);
 }
 
@@ -594,7 +593,7 @@ fn section_10_5_the_screens_texts() {
         "Shields",
     ];
     for (kind, name) in shop::SHOP_ORDER.into_iter().zip(packs) {
-        assert_eq!(texts::pack_name(kind), name);
+        assert_eq!(pack_name(kind), name);
     }
     assert_eq!(texts::tech_name(Tech::RangeBoost), "Range");
     assert_eq!(texts::tech_name(Tech::HighCaliber), "High-Caliber");
@@ -607,7 +606,15 @@ fn section_10_5_the_screens_texts() {
     ] {
         assert!(!english.contains(&gone), "{gone}");
     }
-    assert_eq!(TEXT.len(), 55 + 2 * 13 + 2 * 31);
+    // The names of packs and kinds are the base's part of the table, which
+    // every screen shares; the screen's own part holds the rest.
+    assert_eq!(TEXT.len(), 55 + 2 * 31);
+    for name in crate::base::pieces::PACK_NAMES
+        .iter()
+        .chain(&crate::base::pieces::KIND_NAMES)
+    {
+        assert!(crate::base::pieces::TEXT.contains(name), "{}", name.key);
+    }
 }
 
 /// A99: the label above a pack's box, "Strikers · R2"; the words of
@@ -800,6 +807,22 @@ fn section_10_5_a_click_on_a_shop_item_buys_the_pack() {
     // Rotated Bruisers are 30 x 67.5 and the centre of the zone is free.
     let bought = harness.state().draft.plan().packs[0];
     assert_eq!((bought.centre, bought.rotated), (point(240, 840), true));
+}
+
+/// R11.8 (b) with sections 10.1 and 10.5: inside the shop Up and Down
+/// reach every item in the shop's order, a faded one included, and stop at
+/// the first and the last.
+#[test]
+fn r11_8_b_the_arrow_keys_reach_every_shop_item() {
+    let mut harness = started(|_| {});
+    let expected: Vec<&str> = shop::SHOP_ORDER
+        .iter()
+        .map(|&kind| pack_name(kind))
+        .collect();
+    assert_eq!(
+        arrow_walk_down(&mut harness).expect("a sound group"),
+        expected
+    );
 }
 
 /// Section 10.5, "Buying": focus stays on the shop item, so several packs
@@ -1104,11 +1127,23 @@ fn section_10_1_a_faded_item_is_faded_once() {
         .build_ui(|ui| {
             let rect = ui.max_rect();
             assert_eq!(ui.visuals().disabled_alpha(), 0.5);
-            assert_eq!(shop::faded_painter(ui, rect, false).opacity(), 1.0);
-            assert_eq!(shop::faded_painter(ui, rect, true).opacity(), 0.5);
+            assert_eq!(
+                crate::base::pieces::faded_painter(ui, rect, false).opacity(),
+                1.0
+            );
+            assert_eq!(
+                crate::base::pieces::faded_painter(ui, rect, true).opacity(),
+                0.5
+            );
             ui.add_enabled_ui(false, |ui| {
-                assert_eq!(shop::faded_painter(ui, rect, true).opacity(), 0.5);
-                assert_eq!(shop::faded_painter(ui, rect, false).opacity(), 0.5);
+                assert_eq!(
+                    crate::base::pieces::faded_painter(ui, rect, true).opacity(),
+                    0.5
+                );
+                assert_eq!(
+                    crate::base::pieces::faded_painter(ui, rect, false).opacity(),
+                    0.5
+                );
             });
         });
     harness.run();

@@ -1,8 +1,8 @@
 # The workspace of SPECS.md section 5.1. The root is a virtual manifest: it has
 # no package of its own, so every cargo command covers every crate.
 #
-# The old prototype under the root `src/` folder is no longer compiled. It stays
-# in the tree for reference until the release package removes it (section 15.6).
+# The old prototype's root `src/` folder was removed by the release package
+# (section 15.6, package 34); git history keeps it at the baseline commit.
 
 [workspace]
 resolver = "3"
@@ -30,14 +30,10 @@ edition = "2024"
 rust-version = "1.100.1"
 publish = false
 
-# Every crate declares the dependencies of its row in section 5.1 from the
-# start, also the ones it does not use yet, so that `Cargo.lock` is written
-# once and packages built side by side never have to change it. Cargo's
-# unused-dependency lint would warn about each of them until its crate is
-# filled, so it is off here. Package 33, the first that runs after every crate
-# is built, turns it back on.
+# Cargo's unused-dependency lint is on: package 33 turned it back on once
+# every crate was built.
 [workspace.lints.cargo]
-unused_dependencies = "allow"
+unused_dependencies = "warn"
 
 # Section 2.2: exact versions, each pinned with `=`. A version changes only
 # together with that table. Cargo features are the crates' defaults (section
@@ -91,7 +87,6 @@ getrandom = "=0.4.4"
 # Diagnostics.
 tracing = "=0.1.44"
 tracing-subscriber = "=0.3.23"
-tracing-appender = "=0.2.5"
 tracing-log = "=0.2.0"
 
 # Development only.

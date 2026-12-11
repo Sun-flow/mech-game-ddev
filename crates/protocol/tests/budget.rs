@@ -1,0 +1,157 @@
+//! Budget 9 of SPECS.md section 9.3: "Any single message: 64 KiB (R7.2) ...
+//! the decoder's limit; a round plan is under 200 bytes".
+//!
+//! The largest round plan the rules allow is built here from the data
+//! tables, accepted by the plan validation of R8.22, and encoded as section
+//! 7.2 says. Nothing longer is legal: a plan holds at most 3 packs (R8.20)
+//! and each tech at most once per kind it applies to (R8.22 step 4).
+
+use protocol::Nonce;
+use protocol::envelope::MAX_MESSAGE_LEN;
+use protocol::message::{Message, PhaseKind, Reveal, encode_message};
+use protocol::plan::{decode_round_plan, encode_round_plan};
+use sim::data::{layout, pack, rule_constants, techs_for};
+use sim::rules::{new_match, validate_plan};
+use sim::{
+    Fx, LayoutId, PlanFault, PlannedPack, PlannedTech, RoundPlan, Slot, Tech, TechFault, UnitId,
+    UnitKind, Vec2, WallLayoutId,
+};
+
+/// Section 9.3, budget 9: "a round plan is under 200 bytes".
+const PLAN_LIMIT: usize = 200;
+
+/// R6.19: the highest counter a unit of a bought pack may have.
+const LAST_COUNTER: u32 = 0x7F_FFFF;
+
+/// Every pair of a kind and a tech that applies to it (section 12.3), as a
+/// plan names them.
+fn every_tech_of_every_kind() -> Vec<PlannedTech> {
+    let mut all = Vec::new();
+    for kind in UnitKind::ALL {
+        for number in 1..=u8::try_from(Tech::COUNT).unwrap() {
+            let tech = Tech::from_number(number).expect("techs are numbered 1 to 31");
+            if techs_for(kind).contains(&tech) {
+                all.push(PlannedTech {
+                    kind: kind as u8,
+                    tech: number,
+                });
+            }
+        }
+    }
+    all
+}
+
+/// The largest plan the rules allow, for the player of slot 1 of a duel, and
+/// the match state that accepts it: as many packs as a round allows, in the
+/// corner of the arena furthest from its origin, with the highest unit IDs
+/// there are; and every tech of every kind. The player has saved the gold
+/// for it.
+fn largest_plan() -> (sim::MatchState, Slot, RoundPlan) {
+    let slot = Slot(1);
+    let kind = UnitKind::Chaff;
+    let row = pack(kind);
+    let packs_per_round = rule_constants().packs_per_round;
+    let zone = layout(LayoutId::Duel).seats[1].deploy_zone;
+    let first_counter = LAST_COUNTER + 1 - packs_per_round * row.size;
+
+    let mut state = new_match(LayoutId::Duel, WallLayoutId::NONE);
+    state.round = 1;
+    let player = state.player_mut(slot).expect("a duel has slot 1");
+    player.gold = 1_000_000;
+    player.next_unit_counter = first_counter;
+
+    // The packs stand one above the other against the zone's far corner,
+    // a whole arena unit apart.
+    let step = row.height + Fx::from_int(1);
+    let mut centre = Vec2 {
+        x: zone.max.x - row.width.div_int(2) - Fx::from_int(1),
+        y: zone.max.y - row.height.div_int(2) - Fx::from_int(1),
+    };
+    let mut packs = Vec::new();
+    for n in 0..packs_per_round {
+        packs.push(PlannedPack {
+            kind: kind as u8,
+            centre,
+            rotated: false,
+            first_unit_id: UnitId((u32::from(slot.0) << 24) | (first_counter + n * row.size)),
+        });
+        centre.y -= step;
+    }
+    let plan = RoundPlan {
+        packs,
+        techs: every_tech_of_every_kind(),
+    };
+    (state, slot, plan)
+}
+
+#[test]
+fn budget_9_the_largest_round_plan_the_rules_allow_is_under_200_bytes() {
+    let (state, slot, plan) = largest_plan();
+    assert_eq!(plan.packs.len(), 3, "R8.20: at most 3 packs per round");
+    assert!(
+        validate_plan(&state, slot, &plan).is_ok(),
+        "the plan is legal: {:?}",
+        validate_plan(&state, slot, &plan)
+    );
+
+    // Nothing can be added to it: a fourth pack and a tech bought twice are
+    // both refused, and the plan already holds every tech of every kind.
+    let mut one_pack_more = plan.clone();
+    let mut fourth = plan.packs[2];
+    fourth.centre.y -= Fx::from_int(200);
+    fourth.first_unit_id = UnitId(1 << 24 | 1);
+    one_pack_more.packs.insert(0, fourth);
+    assert_eq!(
+        validate_plan(&state, slot, &one_pack_more).map_err(|error| error.fault),
+        Err(PlanFault::PackCount)
+    );
+    let mut one_tech_more = plan.clone();
+    one_tech_more.techs.push(plan.techs[0]);
+    assert_eq!(
+        validate_plan(&state, slot, &one_tech_more).map_err(|error| error.fault),
+        Err(PlanFault::Tech(TechFault::AlreadyOwned))
+    );
+
+    let bytes = encode_round_plan(&plan);
+    assert_eq!(decode_round_plan(&bytes), Ok(plan.clone()));
+    println!(
+        "budget 9: the largest legal round plan ({} packs, {} techs) is {} bytes",
+        plan.packs.len(),
+        plan.techs.len(),
+        bytes.len()
+    );
+    assert!(
+        bytes.len() < PLAN_LIMIT,
+        "budget 9: the largest legal round plan is {} bytes; it must be under {PLAN_LIMIT}",
+        bytes.len()
+    );
+
+    // Whatever the positions and IDs, no plan of that many entries is
+    // longer than this: a count of one byte per list; a pack of a kind byte,
+    // two coordinates and an ID of at most 5 bytes each, and a yes/no byte;
+    // a tech of two bytes.
+    let longest = 1 + plan.packs.len() * (1 + 5 + 5 + 1 + 5) + 1 + plan.techs.len() * 2;
+    assert!(bytes.len() <= longest);
+    assert!(
+        longest < PLAN_LIMIT,
+        "budget 9: a plan of {} packs and {} techs can be {longest} bytes",
+        plan.packs.len(),
+        plan.techs.len()
+    );
+
+    // The message that carries it (section 7.2) is far inside the decoder's
+    // limit.
+    let reveal = encode_message(&Message::Reveal(Reveal {
+        from: slot.0,
+        round: u32::MAX,
+        attempt: 0,
+        phase: PhaseKind::Build,
+        nonce: Nonce([0xFF; 32]),
+        plan: bytes,
+    }));
+    println!(
+        "budget 9: the Reveal that carries it is {} bytes of at most {MAX_MESSAGE_LEN}",
+        reveal.len()
+    );
+    assert!(reveal.len() <= MAX_MESSAGE_LEN);
+}

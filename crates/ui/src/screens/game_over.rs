@@ -26,13 +26,13 @@ use settings::Action;
 use sim::{MatchState, PackId, RoundOutcome, Slot, TeamId, UnitId, UnitKind};
 
 use super::battle::{raw_sum, warning_sign};
-use super::draft_ban::{kind_name, top_centre_lines};
+use super::draft_ban::top_centre_lines;
 use crate::Screen;
 use crate::base::context::{ScreenContext, text};
 use crate::base::focus::{self, Group, GroupAxis};
 use crate::base::pieces::{
-    Looks, NAME, NUMBER, SWATCH_POINTS, fill, match_name, paint_kind_icon, paint_swatch,
-    team_swatch, thousands,
+    Looks, NAME, NUMBER, SWATCH_POINTS, fill, kind_name, match_entry, match_name, pack_name,
+    paint_kind_icon, paint_swatch, team_swatch, thousands,
 };
 use crate::base::text::TextEntry;
 use crate::base::theme::{
@@ -369,27 +369,6 @@ pub const MAIN_MENU: TextEntry = TextEntry {
     english: "Main menu",
 };
 
-/// Section 12.2: each pack's name, in kind-number order.
-pub const PACK_NAMES: [TextEntry; UnitKind::COUNT] = [
-    pack_entry("game_over.pack.striker", "Strikers"),
-    pack_entry("game_over.pack.sentinel", "Sentinels"),
-    pack_entry("game_over.pack.ranger", "Rangers"),
-    pack_entry("game_over.pack.scout", "Scouts"),
-    pack_entry("game_over.pack.bruiser", "Bruisers"),
-    pack_entry("game_over.pack.artillery", "Artillery"),
-    pack_entry("game_over.pack.chaff", "Chaff"),
-    pack_entry("game_over.pack.sniper", "Sniper"),
-    pack_entry("game_over.pack.skirmisher", "Skirmishers"),
-    pack_entry("game_over.pack.dragoon", "Dragoons"),
-    pack_entry("game_over.pack.berserker", "Berserkers"),
-    pack_entry("game_over.pack.shield", "Shields"),
-    pack_entry("game_over.pack.interceptor", "Interceptors"),
-];
-
-const fn pack_entry(key: &'static str, english: &'static str) -> TextEntry {
-    TextEntry { key, english }
-}
-
 /// The placeholder of the kept file's name.
 const FILE: &str = "FILE";
 
@@ -445,42 +424,15 @@ pub const TEXT: &[TextEntry] = &[
     SAVED_AS,
     SETTINGS,
     MAIN_MENU,
-    PACK_NAMES[0],
-    PACK_NAMES[1],
-    PACK_NAMES[2],
-    PACK_NAMES[3],
-    PACK_NAMES[4],
-    PACK_NAMES[5],
-    PACK_NAMES[6],
-    PACK_NAMES[7],
-    PACK_NAMES[8],
-    PACK_NAMES[9],
-    PACK_NAMES[10],
-    PACK_NAMES[11],
-    PACK_NAMES[12],
 ];
 
 // ---------------------------------------------------------------------------
 // What the screen says, worked out from the view.
 // ---------------------------------------------------------------------------
 
-/// Section 12.2: a pack's name.
-pub fn pack_name(kind: UnitKind) -> &'static str {
-    text(&PACK_NAMES[kind as usize])
-}
-
 /// The player of a team: in the first milestone a team has one player.
 fn team_player<'v>(in_match: &'v MatchView<'v>, team: TeamId) -> Option<&'v PlayerView<'v>> {
     in_match.players.iter().find(|player| player.team == team)
-}
-
-/// The colour entry of the player in `slot`.
-fn entry_of(in_match: &MatchView<'_>, slot: Slot) -> u8 {
-    in_match
-        .players
-        .iter()
-        .find(|player| player.slot == slot)
-        .map_or(0, |player| player.colour)
 }
 
 /// Section 10.8: the headline's words, the player whose swatch goes with
@@ -1085,14 +1037,19 @@ struct Parts<'c, 'v> {
 impl Parts<'_, '_> {
     /// A player's team colour.
     fn team_colour(&self, slot: Slot) -> Color32 {
-        (self.looks.team)(entry_of(self.in_match, slot))
+        (self.looks.team)(match_entry(self.in_match, slot))
             .map_or(colour(COLOURS.text), |team| colour(team.colour))
     }
 
     /// A player's swatch and name.
     fn player(&self, ui: &mut Ui, slot: Slot, words: RichText) {
         ui.horizontal(|ui| {
-            team_swatch(ui, &self.looks, entry_of(self.in_match, slot), self.weight);
+            team_swatch(
+                ui,
+                &self.looks,
+                match_entry(self.in_match, slot),
+                self.weight,
+            );
             ui.label(words);
         });
     }
@@ -1194,7 +1151,7 @@ fn centred_line(
             team_swatch(
                 ui,
                 &parts.looks,
-                entry_of(parts.in_match, slot),
+                match_entry(parts.in_match, slot),
                 parts.weight,
             );
         } else if alert {
@@ -1446,7 +1403,7 @@ fn chooser_item(
             ),
             Vec2::splat(SWATCH_POINTS),
         );
-        if let Some(team) = (parts.looks.team)(entry_of(parts.in_match, slot)) {
+        if let Some(team) = (parts.looks.team)(match_entry(parts.in_match, slot)) {
             paint_swatch(
                 painter,
                 swatch,

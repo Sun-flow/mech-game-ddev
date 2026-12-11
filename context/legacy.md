@@ -1,5 +1,7 @@
 # Legacy audit
 
+2026-12-11: the files this audit names are as they were at the baseline commit recorded in [setup.md](setup.md). Package 34 removed the old code (`src/`), `balance/`, `docs/superpowers/` and `.claude/GUIDELINES.md` from the tree; git history keeps them, and [legacy-coverage.md](legacy-coverage.md) lists the tests that cover each kept row.
+
 An inventory of the repository at the baseline commit `9c2f526` (main, 2026-12-09), required by brief B10.3, plus what existed only in treemom's local clone on that date (rows L60 to L63, added after brief B0.1). The old code is a reference, not a base to patch (B3). Nothing here is carried over or dropped until treemom fills in the Decision column: a proposed fate is only a proposal. treemom decided every row on 2026-12-09; the Decision column holds her choices, and [the decision note](decisions/2026-12-09-legacy-fates.md) records them with her notes and what they change.
 
 **Basis** says how each row was established: `read` means from reading the code or document; `run` means I also ran it (only `cargo test`, `cargo fmt --check` and `cargo clippy` were run, in a cloud container with no display). The game itself was not launched, so no row's on-screen behaviour was observed directly.

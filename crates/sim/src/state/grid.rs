@@ -1,6 +1,6 @@
 //! The uniform grid for neighbour lookups (SPECS.md rule R8.4).
 
-use super::BattleState;
+use super::{BattleState, Unit};
 use crate::num::{Fx, UnitId, Vec2, within};
 
 /// The side of a grid cell (R8.4: an implementation value, 50 to start
@@ -46,6 +46,13 @@ impl UniformGrid {
     /// The grid then answers for those positions until the next rebuild:
     /// whoever moves or adds units and needs them found rebuilds it.
     pub fn rebuild(&mut self, state: &BattleState) {
+        self.rebuild_with(state, |_| true);
+    }
+
+    /// [`UniformGrid::rebuild`] for the living units of `state` that `keep`
+    /// accepts, and no others: a grid of one sort of unit, for a lookup that
+    /// only ever wants that sort and would otherwise read past all the rest.
+    pub(crate) fn rebuild_with(&mut self, state: &BattleState, keep: impl Fn(&Unit) -> bool) {
         self.cols = cells_along(state.arena_width);
         self.rows = cells_along(state.arena_height);
         let cell_count = self.cols * self.rows;
@@ -56,7 +63,7 @@ impl UniformGrid {
         self.starts.clear();
         self.starts.resize(cell_count + 2, 0);
         let mut living = 0;
-        for unit in state.units.iter().filter(|unit| unit.alive) {
+        for unit in state.units.iter().filter(|unit| unit.alive && keep(unit)) {
             let cell = self.cell_of(unit.pos);
             self.starts[cell + 2] += 1;
             living += 1;
@@ -72,7 +79,7 @@ impl UniformGrid {
         self.entries.clear();
         self.entries.resize(living, GridEntry::default());
         for (index, unit) in state.units.iter().enumerate() {
-            if !unit.alive {
+            if !unit.alive || !keep(unit) {
                 continue;
             }
             let cell = self.cell_of(unit.pos);
@@ -100,6 +107,24 @@ impl UniformGrid {
         out: &mut Vec<usize>,
     ) {
         out.clear();
+        self.for_each_within(state, centre, radius, |index| out.push(index));
+        // Places in `state.units` ascend with the IDs (section 6.5).
+        out.sort_unstable();
+    }
+
+    /// Calls `visit` once with the position in `state.units` of every unit
+    /// that [`UniformGrid::units_within`] would list for the same arguments,
+    /// in the order the cells hold them, which is no order of the rules. It
+    /// saves the sorting, and is only for a caller whose result is the same
+    /// in whatever order it meets the units (R6.5): one that takes a minimum
+    /// with the ID as tie-break, for example.
+    pub(crate) fn for_each_within(
+        &self,
+        state: &BattleState,
+        centre: Vec2,
+        radius: Fx,
+        mut visit: impl FnMut(usize),
+    ) {
         if radius < Fx::ZERO || self.entries.is_empty() {
             return;
         }
@@ -131,12 +156,10 @@ impl UniformGrid {
                     continue;
                 }
                 if let Some(index) = living_index(state, entry) {
-                    out.push(index);
+                    visit(index);
                 }
             }
         }
-        // Places in `state.units` ascend with the IDs (section 6.5).
-        out.sort_unstable();
     }
 
     /// The number of the cell that holds `pos`.
@@ -184,7 +207,6 @@ mod tests {
     use super::*;
     use crate::data::UnitKind;
     use crate::num::{Rng, within};
-    use crate::state::Unit;
     use crate::state::battle::testing::{battle, point, unit};
 
     const SLOT_1: u32 = 0x0100_0000;
@@ -411,5 +433,94 @@ mod tests {
         // about 36.1 from it.
         assert_eq!(found(&grid, &state, point(960, 1_680), fx(40)), [2]);
         assert_eq!(found(&grid, &state, point(480, 840), fx(5_000)), [1, 2]);
+    }
+
+    #[test]
+    fn the_unsorted_visit_meets_each_unit_of_the_sorted_list_once() {
+        let (mut state, mut grid) = built(scattered(1_500));
+        for unit in state.units.iter_mut().step_by(7) {
+            unit.alive = false;
+        }
+        grid.rebuild(&state);
+        // Some die after the rebuild, and a unit added since shifts the list.
+        for unit in state.units.iter_mut().step_by(11) {
+            unit.alive = false;
+        }
+        let spawned = unit(0x0080_0001, 0, UnitKind::Chaff, point(480, 840));
+        let at = state.units.partition_point(|other| other.id < spawned.id);
+        state.units.insert(at, spawned);
+
+        let mut sorted = Vec::new();
+        let mut total = 0;
+        let mut out_of_order = 0;
+        for centre in [
+            point(480, 840),
+            point(0, 0),
+            point(960, 1_680),
+            point(-40, 900),
+            point(310, 1_205),
+        ] {
+            for radius in [
+                fx(-1),
+                Fx::ZERO,
+                fx(12),
+                fx(50),
+                fx(120),
+                fx(260),
+                fx(2_500),
+            ] {
+                grid.units_within(&state, centre, radius, &mut sorted);
+                let mut visited = Vec::new();
+                grid.for_each_within(&state, centre, radius, |index| visited.push(index));
+                out_of_order += usize::from(!visited.is_sorted());
+                visited.sort_unstable();
+                assert_eq!(visited, sorted);
+                total += sorted.len();
+            }
+        }
+        assert!(total > 2_500);
+        // The visit really is in another order than the list: a caller that
+        // needs the ID order must not use it.
+        assert!(out_of_order > 0);
+    }
+
+    #[test]
+    fn a_grid_of_one_sort_of_unit_finds_that_sort_and_nothing_else() {
+        let mut units = scattered(1_200);
+        for unit in units.iter_mut().step_by(3) {
+            unit.kind = UnitKind::Sentinel;
+        }
+        for unit in units.iter_mut().step_by(5) {
+            unit.alive = false;
+        }
+        let state = battle(&[0, 1], Vec::new(), units);
+        let wanted = |unit: &Unit| unit.kind == UnitKind::Sentinel && unit.team.0 == 1;
+        let mut grid = UniformGrid::default();
+        // What an earlier rebuild held is forgotten.
+        grid.rebuild(&state);
+        grid.rebuild_with(&state, wanted);
+
+        let mut total = 0;
+        for centre in [
+            point(480, 840),
+            point(0, 0),
+            point(960, 1_680),
+            point(77, 1_300),
+        ] {
+            for radius in [Fx::ZERO, fx(50), fx(120), fx(400), fx(2_500)] {
+                let expected: Vec<u32> = state
+                    .units
+                    .iter()
+                    .filter(|unit| unit.alive && wanted(unit) && within(unit.pos, centre, radius))
+                    .map(|unit| unit.id.0)
+                    .collect();
+                total += expected.len();
+                assert_eq!(found(&grid, &state, centre, radius), expected);
+            }
+        }
+        assert!(total > 300);
+        // A grid of nothing finds nothing.
+        grid.rebuild_with(&state, |_| false);
+        assert!(found(&grid, &state, point(480, 840), fx(2_500)).is_empty());
     }
 }

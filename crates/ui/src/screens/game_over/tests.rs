@@ -17,7 +17,9 @@ use sim::{
 
 use super::*;
 use crate::Screen;
-use crate::base::access::harness::{Fixture, SampleMatch, ban_phase, check_screen, press};
+use crate::base::access::harness::{
+    Fixture, SampleMatch, arrow_walk_across, arrow_walk_showing, ban_phase, check_screen, press,
+};
 use crate::base::context::ScreenRequest;
 use crate::frame::AppRequest;
 use crate::screens::draft_ban::tests::{
@@ -995,6 +997,42 @@ fn ui11_the_charts_by_keyboard() {
     harness.run_ok();
     assert!(shows(&harness, "Round 4: Striker 0 · Sentinel 2,550"));
     assert_eq!(focused(&harness).as_deref(), Some("Damage by unit kind"));
+}
+
+/// R11.8 (b) with section 10.1 and UI11: inside each chart Left and Right
+/// reach every round, a round that did not count included, and stop at the
+/// first and the last; inside the row of player buttons they reach both
+/// players.
+#[test]
+fn r11_8_b_the_arrow_keys_reach_every_round_and_player() {
+    let sample = sample();
+    let (all_rounds, mut all_statistics) = (rounds(), statistics());
+    all_statistics[2].damage = None;
+    let view = sample.view(
+        over(kestrel_wins(), &all_rounds, &all_statistics, true),
+        OnlineView::default(),
+    );
+    let mut harness = driven_harness(&view, Fixture::default(), show);
+    let is_caption = |label: &str| label.starts_with("Round ") && label.contains(": ");
+    let rounds_shown = all_statistics.len();
+    for chart in ["Army value", "Tech share", "Damage by unit kind"] {
+        tab_to(&mut harness, chart);
+        harness.run_ok();
+        let captions =
+            arrow_walk_showing(&mut harness, Key::ArrowLeft, Key::ArrowRight, is_caption)
+                .unwrap_or_else(|problem| panic!("{chart}: {problem}"));
+        assert_eq!(captions.len(), rounds_shown, "{chart}: {captions:?}");
+        assert!(
+            captions[0].starts_with("Round 1: "),
+            "{chart}: {captions:?}"
+        );
+        assert_eq!(focused(&harness).as_deref(), Some(chart));
+    }
+    tab_to(&mut harness, "Kestrel");
+    assert_eq!(
+        arrow_walk_across(&mut harness).expect("a sound group"),
+        ["Kestrel", "Halcyon"]
+    );
 }
 
 /// UI11: the chooser of "Damage by unit kind" starts on the local player and

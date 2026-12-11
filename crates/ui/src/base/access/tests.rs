@@ -246,9 +246,11 @@ mod harness_checks {
     use session::view::{OnlineView, Place, View};
 
     use crate::base::access::harness::{
-        Fixture, check_screen, press, screen_harness, small_targets, tab_cycle, unnamed_controls,
+        Fixture, arrow_walk_across, check_screen, press, screen_harness, small_targets, tab_cycle,
+        unnamed_controls,
     };
     use crate::base::context::ScreenContext;
+    use crate::base::focus::{Group, GroupAxis};
     use crate::base::scale::SMALLEST_WINDOW;
 
     fn menu_view() -> View<'static> {
@@ -338,6 +340,76 @@ mod harness_checks {
             .collect();
         assert_eq!(stops.len(), 2, "{stops:?}");
         assert!(stops.contains(&"Yes".to_string()) && stops.contains(&"No".to_string()));
+    }
+
+    /// R11.8 (b): the arrow keys reach every item of a group, which stops
+    /// at its ends; the walk names them in order.
+    #[test]
+    fn r11_8_b_the_arrow_walk_reaches_every_item() {
+        let view = menu_view();
+        let mut harness = screen_harness(
+            &view,
+            Fixture::default(),
+            100,
+            SMALLEST_WINDOW,
+            Group::default(),
+            |context: &mut ScreenContext<'_, '_>, group: &mut Group| {
+                egui::CentralPanel::default().show(context.ui, |ui| {
+                    ui.horizontal(|ui| {
+                        for (index, name) in ["One", "Two", "Three"].into_iter().enumerate() {
+                            let _ = group.item(ui, index, 3, GroupAxis::Horizontal, |ui, sense| {
+                                ui.add(egui::Button::new(name).sense(sense))
+                            });
+                        }
+                    });
+                });
+            },
+        );
+        harness.run_ok();
+        assert_eq!(
+            arrow_walk_across(&mut harness).expect("a sound group"),
+            ["One", "Two", "Three"]
+        );
+    }
+
+    /// R11.8 (b) with section 10.1: a group that wraps round is found.
+    #[test]
+    fn r11_8_b_a_group_that_wraps_is_found() {
+        let view = menu_view();
+        let mut harness = screen_harness(
+            &view,
+            Fixture::default(),
+            100,
+            SMALLEST_WINDOW,
+            0usize,
+            |context: &mut ScreenContext<'_, '_>, at: &mut usize| {
+                egui::CentralPanel::default().show(context.ui, |ui| {
+                    let names = ["One", "Two", "Three"];
+                    let button = ui.button(names[*at]);
+                    if button.has_focus() {
+                        let filter = egui::EventFilter {
+                            horizontal_arrows: true,
+                            ..egui::EventFilter::default()
+                        };
+                        ui.memory_mut(|memory| memory.set_focus_lock_filter(button.id, filter));
+                        let take =
+                            |key| ui.input_mut(|input| input.consume_key(Modifiers::NONE, key));
+                        if take(Key::ArrowRight) {
+                            *at = (*at + 1) % names.len();
+                        }
+                        if take(Key::ArrowLeft) {
+                            *at = (*at + names.len() - 1) % names.len();
+                        }
+                    }
+                });
+            },
+        );
+        harness.run_ok();
+        let error = arrow_walk_across(&mut harness).expect_err("it wraps");
+        assert!(
+            error.contains("wraps") || error.contains("never stops"),
+            "{error}"
+        );
     }
 
     /// The whole check passes on a screen that follows the rules.

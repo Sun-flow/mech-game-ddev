@@ -23,7 +23,10 @@
 //! show)`, which runs every check above and panics with what failed. The
 //! smaller pieces (`screen_harness`, `tab_cycle`, `unnamed_controls`,
 //! `small_targets`, `press`) are there for tests of a screen's own
-//! behaviour, such as the arrow keys inside one of its groups.
+//! behaviour. The second half of R11.8 (b), "inside every group the arrow
+//! keys reach every item", is `arrow_walk` (and `arrow_walk_showing` for a
+//! chart that keeps focus): each screen with a group calls it from a test
+//! of that group, since only the screen knows where its groups are.
 
 use render::look::{Rgb, WorldColours};
 use render::team::TeamRow;

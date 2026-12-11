@@ -70,6 +70,7 @@ pub fn run(core: Core, clock: Clock) -> ExitCode {
         monitors_checked_us: 0,
         not_before_us: 0,
         failed: false,
+        exit_status: None,
     };
     if let Err(error) = event_loop.run_app(&mut shell) {
         tracing::error!(%error, "the event loop stopped with an error");
@@ -77,6 +78,8 @@ pub fn run(core: Core, clock: Clock) -> ExitCode {
     }
     if shell.failed {
         ExitCode::FAILURE
+    } else if let Some(status) = shell.exit_status {
+        ExitCode::from(status)
     } else {
         ExitCode::SUCCESS
     }
@@ -102,6 +105,8 @@ struct Shell {
     not_before_us: u64,
     /// Whether the game stops because it cannot draw.
     failed: bool,
+    /// The exit status the bench scene asked for (section 9.3).
+    exit_status: Option<u8>,
 }
 
 /// The window and what draws into it.
@@ -286,6 +291,9 @@ impl Shell {
         self.pacer
             .frame_started(self.core.settings().display.frame_cap, now_us);
 
+        // Section 9.3: a frame's time is measured from the start of its
+        // input step to the end of presenting it.
+        let input_started_us = self.clock.now_us();
         let raw = view.egui_state.take_egui_input(&view.window);
         let picture = self.core.frame(now_us, &view.ctx, raw, view.window_info());
         let egui::FullOutput {
@@ -300,6 +308,12 @@ impl Shell {
 
         view.renderer.set_vsync(self.core.settings().display.vsync);
         let drawn = view.draw(&self.core, textures_delta, shapes, pixels_per_point);
+        let presented_us = self.clock.now_us();
+        let size = view.window.inner_size();
+        self.core.bench_frame_presented(
+            u32::try_from(presented_us.saturating_sub(input_started_us)).unwrap_or(u32::MAX),
+            (size.width, size.height),
+        );
 
         let effects = self.core.take_effects();
         for effect in effects {
@@ -321,6 +335,11 @@ impl Shell {
     fn carry_out(&mut self, event_loop: &ActiveEventLoop, effect: Effect) {
         match effect {
             Effect::Quit => event_loop.exit(),
+            Effect::BenchFinished { report, status } => {
+                print!("{report}");
+                self.exit_status = Some(status);
+                event_loop.exit();
+            }
             Effect::CopyToClipboard(text) => {
                 // The text is a ticket or a file name: it is never logged.
                 let copied = self.clipboard().map(|clipboard| clipboard.set_text(text));

@@ -28,10 +28,10 @@ use session::view::{
 use sim::{RoundOutcome, Slot, TeamId};
 
 use super::battle::{raw_sum, report_arena, sync_words, top_bar, unit_counts, warning_sign};
-use super::draft_ban::kind_name;
 use crate::base::context::{ScreenContext, text};
 use crate::base::pieces::{
-    Looks, NAME, NUMBER, TIME, clock, fill, match_name, paint_kind_icon, team_swatch, thousands,
+    Looks, NAME, NUMBER, TIME, clock, fill, kind_name, match_entry, match_name, paint_kind_icon,
+    team_swatch, thousands,
 };
 use crate::base::scale::{CHART_SEGMENT_GAP_POINTS, DAMAGE_CHART_ROWS_SHOWN};
 use crate::base::text::TextEntry;
@@ -307,15 +307,6 @@ fn player_of_team(in_match: &MatchView<'_>, team: TeamId) -> Option<Slot> {
         .iter()
         .find(|player| player.team == team)
         .map(|player| player.slot)
-}
-
-/// The team entry (colour and pattern) of the player in `slot`.
-fn entry_of(in_match: &MatchView<'_>, slot: Slot) -> u8 {
-    in_match
-        .players
-        .iter()
-        .find(|player| player.slot == slot)
-        .map_or(0, |player| player.colour)
 }
 
 /// Section 10.7: the headline's words, and the player whose swatch goes
@@ -636,7 +627,7 @@ fn contents(
             team_swatch(
                 ui,
                 &parts.looks,
-                entry_of(parts.in_match, slot),
+                match_entry(parts.in_match, slot),
                 parts.weight,
             );
         }
@@ -660,7 +651,7 @@ fn contents(
                     team_swatch(
                         ui,
                         &parts.looks,
-                        entry_of(parts.in_match, line.slot),
+                        match_entry(parts.in_match, line.slot),
                         parts.weight,
                     );
                     ui.label(match_name(parts.in_match, line.slot));
@@ -802,7 +793,7 @@ fn damage_chart(
             ),
             Vec2::splat(crate::base::pieces::SWATCH_POINTS),
         );
-        let entry = entry_of(parts.in_match, row.owner);
+        let entry = match_entry(parts.in_match, row.owner);
         let team = (parts.looks.team)(entry);
         if let Some(team) = team {
             crate::base::pieces::paint_swatch(

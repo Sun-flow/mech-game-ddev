@@ -9,9 +9,8 @@
 //! with "You can ban 2": the view says how many picks there are, so the
 //! refusal can be told beforehand (`UiOutput::commands`).
 //!
-//! The names of the kinds live here, with the role a card's detail line
-//! puts together from the data: the other match screens of package 27 name
-//! kinds through [`kind_name`].
+//! The role a card's detail line puts together from the data lives here;
+//! the names of the kinds are the base's, which every screen shares.
 //!
 //! Draft/ban has no match top bar, as its mockup draws it (section 10.1,
 //! Q194). The banner line keeps its place at the top centre of the screen,
@@ -24,15 +23,15 @@ use egui::{
 };
 use session::Command;
 use session::view::{BanStage, BanView, Banner, MatchView, PhaseView, Place, RevealedBan};
+use sim::Fx;
 use sim::data::{Category, ProjectileKind, UnitKind, category, pack, packs, unit_stats};
-use sim::{Fx, Slot};
 
 use super::battle::warning_sign;
 use crate::base::context::{ScreenContext, text};
 use crate::base::focus::{Group, GroupAxis, scroll_into_view};
 use crate::base::pieces::{
-    NUMBER, banner_is_alert, banner_text, clock, fill, match_name, paint_kind_icon, team_swatch,
-    thousands,
+    NUMBER, banner_is_alert, banner_text, clock, faded_painter, fill, kind_name, match_entry,
+    match_name, paint_kind_icon, team_swatch, thousands,
 };
 use crate::base::scale::MATCH_BAR_HEIGHT_POINTS;
 use crate::base::text::TextEntry;
@@ -196,64 +195,6 @@ pub const ROLE_INTERCEPTS: TextEntry = TextEntry {
     english: "shoots down rockets",
 };
 
-/// The names of the kinds of section 12.1, in its order: `KIND_NAMES[n]`
-/// names kind n. The other match screens of package 27 use them through
-/// [`kind_name`].
-pub const KIND_NAMES: [TextEntry; UnitKind::COUNT] = [
-    TextEntry {
-        key: "draft_ban.kind.striker",
-        english: "Striker",
-    },
-    TextEntry {
-        key: "draft_ban.kind.sentinel",
-        english: "Sentinel",
-    },
-    TextEntry {
-        key: "draft_ban.kind.ranger",
-        english: "Ranger",
-    },
-    TextEntry {
-        key: "draft_ban.kind.scout",
-        english: "Scout",
-    },
-    TextEntry {
-        key: "draft_ban.kind.bruiser",
-        english: "Bruiser",
-    },
-    TextEntry {
-        key: "draft_ban.kind.artillery",
-        english: "Artillery",
-    },
-    TextEntry {
-        key: "draft_ban.kind.chaff",
-        english: "Chaff",
-    },
-    TextEntry {
-        key: "draft_ban.kind.sniper",
-        english: "Sniper",
-    },
-    TextEntry {
-        key: "draft_ban.kind.skirmisher",
-        english: "Skirmisher",
-    },
-    TextEntry {
-        key: "draft_ban.kind.dragoon",
-        english: "Dragoon",
-    },
-    TextEntry {
-        key: "draft_ban.kind.berserker",
-        english: "Berserker",
-    },
-    TextEntry {
-        key: "draft_ban.kind.shield",
-        english: "Shield",
-    },
-    TextEntry {
-        key: "draft_ban.kind.interceptor",
-        english: "Interceptor",
-    },
-];
-
 /// The screen's part of the text table.
 pub const TEXT: &[TextEntry] = &[
     HEADING,
@@ -279,25 +220,7 @@ pub const TEXT: &[TextEntry] = &[
     ROLE_SPLASH,
     ROLE_BARRIER,
     ROLE_INTERCEPTS,
-    KIND_NAMES[0],
-    KIND_NAMES[1],
-    KIND_NAMES[2],
-    KIND_NAMES[3],
-    KIND_NAMES[4],
-    KIND_NAMES[5],
-    KIND_NAMES[6],
-    KIND_NAMES[7],
-    KIND_NAMES[8],
-    KIND_NAMES[9],
-    KIND_NAMES[10],
-    KIND_NAMES[11],
-    KIND_NAMES[12],
 ];
-
-/// The name of a kind, as the interface shows it: "Striker".
-pub fn kind_name(kind: UnitKind) -> &'static str {
-    text(&KIND_NAMES[kind as usize])
-}
 
 /// A whole number of the data, as the interface writes it: "2,200". The
 /// tables hold whole numbers where the interface shows them; a fraction is
@@ -687,7 +610,8 @@ fn card(
     if !ui.is_rect_visible(rect) {
         return response;
     }
-    let painter = ui.painter_at(rect.expand(1.0));
+    // Section 10.1: a locked card is a disabled control, drawn at 50%.
+    let painter = faded_painter(ui, rect.expand(1.0), !enabled);
     let fill_colour = if response.hovered() && enabled {
         colour(COLOURS.raised).gamma_multiply(1.2)
     } else {
@@ -744,7 +668,7 @@ fn card(
             .iter()
             .map(|ban| {
                 (
-                    entry_of(parts.in_match, ban.slot),
+                    match_entry(parts.in_match, ban.slot),
                     match_name(parts.in_match, ban.slot),
                 )
             })
@@ -768,15 +692,6 @@ fn card(
         }
     }
     response
-}
-
-/// The team entry of the player in `slot`.
-fn entry_of(in_match: &MatchView<'_>, slot: Slot) -> u8 {
-    in_match
-        .players
-        .iter()
-        .find(|player| player.slot == slot)
-        .map_or(0, |player| player.colour)
 }
 
 /// The cross over a banned card (R11.4: a banned kind carries a cross and

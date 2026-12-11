@@ -12,7 +12,7 @@ use session::view::{OnlineView, View};
 
 use super::*;
 use crate::base::access::harness::{
-    Fixture, Shown, check_screen, focused_stop, press, screen_harness,
+    Fixture, Shown, arrow_walk_across, check_screen, focused_stop, press, screen_harness,
 };
 use crate::base::access::text_table_problems;
 use crate::base::context::ScreenRequest;
@@ -497,6 +497,32 @@ fn section_10_3_picking_a_team_entry() {
     assert_eq!(focused_label(&keys).as_deref(), Some("Green"));
     press(&mut keys, Modifiers::NONE, Key::Enter);
     assert_eq!(commands(&keys), vec![Command::SetColour(3)]);
+}
+
+/// R11.8 (b) with section 10.1 and Q115: inside the row of team entries the
+/// arrow keys reach all eight, the taken one included, and stop at the
+/// first and the last.
+#[test]
+fn r11_8_b_the_arrow_keys_reach_every_team_entry() {
+    let view = host_online(Err(StartBlocked::NotAllReady));
+    let mut harness = harness(&view);
+    harness
+        .get_by_role_and_label(Role::RadioButton, "Orange, yours")
+        .focus();
+    harness.run_ok();
+    assert_eq!(
+        arrow_walk_across(&mut harness).expect("a sound group"),
+        [
+            "Orange, yours",
+            "Sky blue, taken",
+            "Green",
+            "Yellow",
+            "Blue",
+            "Vermilion",
+            "Purple",
+            "Grey"
+        ]
+    );
 }
 
 // ---------------------------------------------------------------------------

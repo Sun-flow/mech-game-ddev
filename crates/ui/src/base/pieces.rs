@@ -756,6 +756,22 @@ pub fn kind_icon(ui: &mut Ui, looks: &Looks, kind: UnitKind, fill: Color32) -> R
     response
 }
 
+/// A painter in `ui`, clipped to `rect`: faded to the theme's disabled
+/// opacity (50%) when `faded` (section 10.1, "Disabled controls"; Q129).
+/// For a control a screen paints itself: a ban card once the bans are
+/// locked, and a shop item or a tech card that cannot be bought, for which
+/// egui's own disabled state is not used, because a disabled widget senses
+/// no click and it must take one to say why. A Ui that egui has disabled
+/// is already faded by that opacity, so there nothing is faded again: it is
+/// faded exactly once either way.
+pub fn faded_painter(ui: &Ui, rect: Rect, faded: bool) -> Painter {
+    let mut painter = ui.painter_at(rect);
+    if faded && ui.is_enabled() {
+        painter.multiply_opacity(ui.visuals().disabled_alpha());
+    }
+    painter
+}
+
 // ---------------------------------------------------------------------------
 // The top bar of a match screen: the banner line and the LP strip.
 // ---------------------------------------------------------------------------
@@ -795,6 +811,15 @@ pub fn match_name(view: &MatchView<'_>, slot: Slot) -> String {
         .find(|player| player.slot == slot)
         .map_or("", |player| player.name);
     display_name(name, slot)
+}
+
+/// The team entry (colour and pattern) of the player in `slot` of a
+/// match; 0, no entry, for a slot with no player.
+pub fn match_entry(view: &MatchView<'_>, slot: Slot) -> u8 {
+    view.players
+        .iter()
+        .find(|player| player.slot == slot)
+        .map_or(0, |player| player.colour)
 }
 
 /// The players of a match in the order the heads-up display shows them:
