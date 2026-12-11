@@ -64,7 +64,7 @@ Reference games and the old code are evidence for design notes, never rules.
 | --- | --- |
 | What treemom asked for, in treemom's words | [brief.md](brief.md) |
 | A requirement and how it is checked | [definition-of-done.md](definition-of-done.md) |
-| Something unclear, with a default | [open-questions.md](open-questions.md) |
+| Something unclear, with a default | [open-questions.md](open-questions.md); once answered, its row moves to [questions-answered.md](questions-answered.md) |
 | An answer or choice from treemom | a note in [decisions/](decisions/README.md) |
 | What the old repository contains, and old lessons | [legacy.md](legacy.md) |
 | Which tests cover each kept legacy row | [legacy-coverage.md](legacy-coverage.md) |

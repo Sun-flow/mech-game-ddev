@@ -44,4 +44,4 @@ The first unticked box of [todo.md](todo.md).
 
 ## Open questions
 
-15 rows of the Open table in [open-questions.md](open-questions.md) wait on treemom (2026-12-11).
+No row of the Open table in [open-questions.md](open-questions.md) waits on treemom (2026-12-11).
