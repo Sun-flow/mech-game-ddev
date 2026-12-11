@@ -10,6 +10,12 @@
 //! The escape menu pauses the replay, as against the AI, and its Leave
 //! leaves the replay. There is no sync line.
 //!
+//! Both screens show the same charts as a live match (Q223): the Result
+//! screen "Damage this round" (section 10.7) and Game over the match
+//! statistics (section 10.8). The replay works them out from the battles it
+//! plays, with the functions `session` uses in a match, so the two cannot
+//! differ. A round that did not count shows no chart and is a gap.
+//!
 //! The match state is replayed from `Start` as the harness does it: the ban
 //! lists, then each round's plans in slot order; only a verified attempt
 //! changes life points (section 7.5). Every battle goes through the fault
@@ -27,15 +33,15 @@ use protocol::message::BattleSpeed;
 use protocol::plan::{decode_ban_list, decode_round_plan};
 use protocol::{MatchFile, Nonce};
 use session::Command;
-use session::match_flow::BattlePacer;
+use session::match_flow::{BattlePacer, at_battle_start, damage_rows};
 use session::view::{
-    BattleView, Confirmation, GameOverView, MatchCheck, MatchEnd, MatchView, OnlineView, PhaseView,
-    Place, PlayMode, PlayerView, ResultClock, ResultView, RoundCheck, RoundSummary, TickDigest,
-    View,
+    BattleView, Confirmation, DamageRow, GameOverView, MatchCheck, MatchEnd, MatchView, OnlineView,
+    PhaseView, Place, PlayMode, PlayerView, ResultClock, ResultView, RoundCheck, RoundStatistics,
+    RoundSummary, TickDigest, View,
 };
 use sim::rules::{
     MatchState, RoundResult, apply_bans, apply_plan, apply_round_result, begin_round, new_match,
-    put_out, round_result, validate_ban_list,
+    put_out, record_statistics, round_result, validate_ban_list,
 };
 use sim::state::create_battle;
 use sim::{BattleState, LayoutId, Slot, TeamId, WallLayoutId};
@@ -86,6 +92,9 @@ pub struct Replay {
     speed: BattleSpeed,
     paused: bool,
     summaries: Vec<RoundSummary>,
+    /// The match statistics (UI11, section 10.8): one entry per round that
+    /// reached a battle, as a match keeps them.
+    statistics: Vec<RoundStatistics>,
     last_round: Option<RoundCheck>,
     match_check: Option<MatchCheck>,
     last_digest: Option<TickDigest>,
@@ -121,6 +130,9 @@ struct Resulted {
     battle: BattleState,
     result: RoundResult,
     lp: Vec<LpChange>,
+    /// The rows of "Damage this round" (UI10); `None` for a round that did
+    /// not count, which shows no chart (section 10.7).
+    damage: Option<Vec<DamageRow>>,
     confirmation: Confirmation,
     left_ms: u32,
 }
@@ -144,6 +156,7 @@ impl Replay {
             speed: BattleSpeed::X1,
             paused: false,
             summaries: Vec::new(),
+            statistics: Vec::new(),
             last_round: None,
             match_check: None,
             last_digest: None,
@@ -234,7 +247,7 @@ impl Replay {
                 result: &resulted.result,
                 lp: &resulted.lp,
                 confirmation: resulted.confirmation,
-                damage: None,
+                damage: resulted.damage.as_deref(),
                 clock: ResultClock::Running {
                     left_ms: resulted.left_ms,
                 },
@@ -242,7 +255,7 @@ impl Replay {
             Stage::GameOver => PhaseView::GameOver(GameOverView {
                 end: self.match_end(),
                 rounds: &self.summaries,
-                statistics: &[],
+                statistics: &self.statistics,
                 rematch_available: false,
             }),
             Stage::Broken => return None,
@@ -337,6 +350,11 @@ impl Replay {
                 attempt.attempt,
                 &nonces,
             );
+            // Section 10.8: the round's entry in the match statistics, as it
+            // stands when the battle starts; its damage is added when the
+            // round counts.
+            self.statistics
+                .push(at_battle_start(&self.state, file_round.round));
             let battle = create_battle(&self.state, seed);
             let runner = Runner::new(battle, self.corrupt_tick);
             self.last_digest = Some(runner.last_digest());
@@ -407,9 +425,19 @@ impl Replay {
             );
         }
         let result = round_result(&battle);
+        // Sections 10.7 and 10.8: only a round that counts has a chart and
+        // its damage in the match statistics; any other shows no chart and
+        // "shows as a gap", because those statistics are discarded (Q223).
+        let damage = (status == AttemptStatus::Verified).then(|| damage_rows(&self.state, &battle));
+        if let Some(entry) = self.statistics.last_mut() {
+            entry.damage.clone_from(&damage);
+        }
         let before = life_points(&self.state);
         // "Life points change only after an attempt with status 1."
         if status == AttemptStatus::Verified {
+            // Section 10.8: the best packs of the match come from the
+            // rounds that counted, as in a live match (A117).
+            record_statistics(&mut self.state, &battle);
             apply_round_result(&mut self.state, &result);
         }
         let after = life_points(&self.state);
@@ -446,6 +474,7 @@ impl Replay {
             battle,
             result,
             lp,
+            damage,
             confirmation: confirmation_of(status),
             left_ms: RESULT_MS,
         }));

@@ -195,6 +195,34 @@ fn section_13_3_an_unreadable_match_file_leads_to_the_main_menu_with_its_sentenc
     );
 }
 
+/// Section 13.3: a file that decodes but cannot be replayed to the end (its
+/// rounds out of order): the game "shows the battles it can replay, then
+/// returns to the main menu with "That match file could not be read.""
+/// (Q225).
+#[test]
+fn section_13_3_a_file_that_breaks_later_is_shown_up_to_the_break() {
+    let (mut rig, _log) = recording_rig();
+    let mut file = one_round_file();
+    let mut out_of_order = file.rounds[0].clone();
+    out_of_order.round = 3;
+    file.rounds.push(out_of_order);
+    rig.core.start_replay(Some(file));
+    rig.frame();
+    assert_eq!(rig.shown(), ("battle", Some(PlayMode::Replay)));
+    assert!(!rig.core.match_file_unreadable);
+    rig.long_frames_while("battle");
+    assert_eq!(rig.shown().0, "result", "round 1 is shown whole");
+    rig.activate("Continue");
+    rig.frames(3);
+    assert_eq!(rig.shown(), ("menu", None));
+    assert!(rig.core.match_file_unreadable);
+    assert!(
+        rig.shows("That match file could not be read."),
+        "{:?}",
+        rig.texts
+    );
+}
+
 /// The tick-0 digest of the first battle the log saw.
 fn first_battle_digest(log: &Recording) -> StateDigest {
     log.events()

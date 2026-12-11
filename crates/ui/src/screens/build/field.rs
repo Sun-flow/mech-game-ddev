@@ -5,7 +5,7 @@
 //! into moves of the selected packs (Q148); and it draws what the world's
 //! drawing does not: the labels above the packs and the selection box.
 
-use camera::{Camera, CameraInput, ScreenPoint, ViewRect, WorldPoint};
+use camera::{Camera, ScreenPoint, ViewRect, WorldPoint};
 use egui::{
     Align2, Color32, EventFilter, Id, Key, PointerButton, Pos2, Rect, Response, Role, Sense,
     Stroke, StrokeKind, TextStyle, Ui, WidgetInfo,
@@ -59,14 +59,11 @@ pub(super) enum Drag {
     },
 }
 
-/// What the field hands out for the world's drawing and the camera.
+/// What the field hands out for the world's drawing.
 #[derive(Clone, Debug, Default)]
 pub(super) struct Shown {
     /// The packs being dragged.
     pub drag: Option<DragPreview>,
-    /// The camera panned by the arrow keys while the field has focus and
-    /// they do not move packs.
-    pub camera: CameraInput,
 }
 
 /// What the arrow keys do in the field this frame.
@@ -76,7 +73,7 @@ pub(super) struct Keys {
     /// arrow keys its own.
     pub focused: bool,
     /// The accessibility setting "Arrow keys move packs" (section 12.11):
-    /// on, they move the selected packs instead of panning the camera.
+    /// on, they move the selected packs; off, the field does not use them.
     pub arrows_move_packs: bool,
 }
 
@@ -277,14 +274,15 @@ pub(super) fn show(
     let id = field_id();
     let mut shown = Shown::default();
 
-    if keys.focused {
-        shown.camera = arrow_keys(&ctx, state, build, projection, out, keys.arrows_move_packs);
+    if keys.focused && keys.arrows_move_packs {
+        move_by_arrow_keys(&ctx, state, build, projection, out);
     }
 
     let response = ui.interact(rect, id, Sense::click_and_drag());
     response.widget_info(|| WidgetInfo::labeled(Role::Group, true, text(&texts::FIELD)));
     if response.has_focus() {
-        // Section 12.10 (Q156): Space is not the field's; it recentres.
+        // Section 12.10 (Q156, Q216): Space is not the field's, also where
+        // it activates; its binding fires, by default `camera.recentre`.
         focus::leave_space(&ctx, id);
         ctx.memory_mut(|memory| {
             memory.set_focus_lock_filter(
@@ -342,68 +340,52 @@ pub(super) fn show(
     shown
 }
 
-/// The arrow keys while the field has focus (section 10.5, "Focus and the
-/// field"; section 12.10, fixed keys). Held, they pan the camera (Q148).
-/// With the setting "Arrow keys move packs" on, each press moves the
-/// selected packs instead, by 10 or by 1 with Shift, along the seat's world
-/// axis nearest its direction on the screen (Q132); while no selected pack
-/// can be moved they pan the camera (Q131). Their presses are taken either
-/// way, so nothing else acts on them.
-fn arrow_keys(
+/// The arrow keys while the field has focus and the setting "Arrow keys
+/// move packs" is on (section 10.5, "Focus and the field"; section 12.10,
+/// fixed keys). Each press moves the selected packs, by 10 or by 1 with
+/// Shift, along the seat's world axis nearest its direction on the screen
+/// (Q132), whatever the key is bound to: the field takes the presses and
+/// holds the keys, so `game` fires no binding of theirs. While no selected
+/// pack can be moved the field leaves them, and they act through their
+/// bindings (Q131). With the setting off the field does not use the arrow
+/// keys at all: the camera pans only through the bindings of the pan
+/// actions (Q222).
+fn move_by_arrow_keys(
     ctx: &egui::Context,
     state: &mut State,
     build: &Build<'_>,
     projection: Option<Projection>,
     out: &mut UiOutput,
-    arrows_move_packs: bool,
-) -> CameraInput {
-    let arrows = take_arrows(ctx);
-    let movable = if arrows_move_packs {
-        build.movable(&state.selection)
-    } else {
-        Vec::new()
-    };
-    if !movable.is_empty() {
-        // Section 12.10 (Q148, Q153): while they move packs the arrow keys
-        // are the field's, not the camera's.
-        focus::hold_keys(
-            ctx,
-            &[
-                Key::ArrowUp,
-                Key::ArrowDown,
-                Key::ArrowLeft,
-                Key::ArrowRight,
-            ],
-        );
-        for arrow in &arrows {
-            let axis = projection
-                .and_then(|projection| projection.axis(arrow.direction))
-                .unwrap_or_else(|| seat_axis(build.camera_up(), arrow.direction));
-            let step = if arrow.fine { 1 } else { KEY_STEP };
-            let delta = Vec2 {
-                x: Fx::from_int(i32::from(axis.x) * step),
-                y: Fx::from_int(i32::from(axis.y) * step),
-            };
-            let edit = DraftEdit::Move {
-                packs: movable.clone(),
-                delta,
-            };
-            state.edit(out, build, edit).ok();
-        }
-        return CameraInput::default();
+) {
+    let movable = build.movable(&state.selection);
+    if movable.is_empty() {
+        return;
     }
-    let held = |key| {
-        ctx.input(|input| {
-            input.key_down(key)
-                && !(input.modifiers.ctrl || input.modifiers.alt || input.modifiers.command)
-        })
-    };
-    CameraInput {
-        pan_up: held(Key::ArrowUp),
-        pan_down: held(Key::ArrowDown),
-        pan_left: held(Key::ArrowLeft),
-        pan_right: held(Key::ArrowRight),
-        ..CameraInput::default()
+    // Section 12.10 (Q148, Q153): while they move packs the arrow keys
+    // are the field's, not their bindings'.
+    focus::hold_keys(
+        ctx,
+        &[
+            Key::ArrowUp,
+            Key::ArrowDown,
+            Key::ArrowLeft,
+            Key::ArrowRight,
+        ],
+    );
+    for arrow in &take_arrows(ctx) {
+        let axis = projection
+            .and_then(|projection| projection.axis(arrow.direction))
+            .unwrap_or_else(|| seat_axis(build.camera_up(), arrow.direction));
+        let step = if arrow.fine { 1 } else { KEY_STEP };
+        let delta = Vec2 {
+            x: Fx::from_int(i32::from(axis.x) * step),
+            y: Fx::from_int(i32::from(axis.y) * step),
+        };
+        let edit = DraftEdit::Move {
+            packs: movable.clone(),
+            delta,
+        };
+        state.edit(out, build, edit).ok();
     }
 }
 

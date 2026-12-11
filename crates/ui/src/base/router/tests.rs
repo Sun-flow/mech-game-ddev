@@ -904,13 +904,14 @@ fn taken(harness: &mut Harness<'_, Driver<'_>>) -> Vec<settings::KeyChord> {
         .collect()
 }
 
-/// Section 12.10 (Q156): Space presses a focused button, so `game` is told
-/// it was taken and does not recentre the camera; with nothing focused it
-/// is left to the camera.
+/// Section 12.10 (Q156): where Space activates, it presses a focused
+/// button, so `game` is told it was taken and its binding does not fire;
+/// with nothing focused it is left to its binding. The main menu is such a
+/// place.
 #[test]
 fn q156_space_on_a_focused_button_is_taken() {
-    let sample = SampleMatch::new();
-    let mut harness = build_harness(&sample);
+    let mut harness = wasd_harness(menu_view());
+    harness.run_ok();
     harness.get_by_label("Upper").focus();
     harness.run_ok();
     taken(&mut harness);
@@ -922,6 +923,251 @@ fn q156_space_on_a_focused_button_is_taken() {
     taken(&mut harness);
     key(&mut harness, Key::Space);
     assert_eq!(taken(&mut harness), Vec::new());
+}
+
+/// The first item of the Build screen's shop.
+const SHOP_ITEM: &str = "Chaff";
+
+/// The draft edits among the commands of every frame so far.
+fn draft_edits(harness: &Harness<'_, Driver<'_>>) -> Vec<Command> {
+    commands(harness)
+        .into_iter()
+        .filter(|command| matches!(command, Command::Draft(_)))
+        .collect()
+}
+
+/// Section 10.1 (W2) and section 10.5 (Q216): "the Build screen opens with
+/// focus on the field".
+#[test]
+fn q216_the_build_screen_opens_with_focus_on_the_field() {
+    let sample = SampleMatch::new();
+    let harness = build_harness(&sample);
+    assert_eq!(focused_name(&harness).as_deref(), Some("Field"));
+}
+
+/// Section 12.10 (Q216): "On the Build, Battle and Result screens Space
+/// activates nothing: it never presses, toggles or steps the focused
+/// control there, and its binding fires whatever has focus ... Enter still
+/// activates." Space on a focused shop item buys nothing and is not listed
+/// as taken, so `game` fires what Space is bound to; Enter buys.
+#[test]
+fn q216_space_on_build_buys_nothing_and_is_left_to_its_binding() {
+    let sample = SampleMatch::new();
+    let mut harness = build_harness(&sample);
+    harness.get_by_label(SHOP_ITEM).focus();
+    harness.run_ok();
+    assert_eq!(focused_name(&harness).as_deref(), Some(SHOP_ITEM));
+    taken(&mut harness);
+
+    key(&mut harness, Key::Space);
+    assert_eq!(draft_edits(&harness), Vec::new(), "Space buys nothing");
+    assert_eq!(
+        taken(&mut harness),
+        Vec::new(),
+        "and is left to its binding"
+    );
+    assert_eq!(focused_name(&harness).as_deref(), Some(SHOP_ITEM));
+
+    key(&mut harness, Key::Enter);
+    assert_eq!(draft_edits(&harness).len(), 1, "Enter still activates");
+}
+
+/// Section 12.10 (Q216): "With the setting "Arrow keys move packs" on
+/// (section 12.11), Space activates on those three screens too, as
+/// everywhere else", and then "its binding fires only while no such
+/// control has focus (Q156)".
+#[test]
+fn q156_space_on_build_presses_with_arrow_keys_move_packs_on() {
+    let sample = SampleMatch::new();
+    let mut harness = build_harness(&sample);
+    harness
+        .state_mut()
+        .fixture
+        .settings
+        .controls
+        .arrows_move_packs = true;
+    harness.get_by_label(SHOP_ITEM).focus();
+    harness.run_ok();
+    taken(&mut harness);
+
+    key(&mut harness, Key::Space);
+    assert_eq!(draft_edits(&harness).len(), 1, "Space bought the pack");
+    assert_eq!(taken(&mut harness), vec![chord("Space")]);
+
+    // The field does not use Space, also with the setting on.
+    harness.get_by_label("Field").focus();
+    harness.run_ok();
+    taken(&mut harness);
+    key(&mut harness, Key::Space);
+    assert_eq!(draft_edits(&harness), Vec::new());
+    assert_eq!(taken(&mut harness), Vec::new());
+}
+
+/// Section 12.10 (Q216): "a dialog or the escape menu open over one of
+/// those three screens counts as a menu", so Space activates there: on
+/// Resume, the escape menu's first control, it closes the menu.
+#[test]
+fn q216_space_activates_in_the_escape_menu_over_build() {
+    let sample = SampleMatch::new();
+    let mut harness = build_harness(&sample);
+    ask(&mut harness, ScreenRequest::Open(Screen::EscapeMenu));
+    assert_eq!(top(&harness), Some(Screen::EscapeMenu));
+    assert_eq!(focused_name(&harness).as_deref(), Some("Resume"));
+
+    key(&mut harness, Key::Space);
+    harness.run_ok();
+    assert_eq!(top(&harness), Some(Screen::Build), "Space pressed Resume");
+}
+
+/// Section 10.5 (Q216) opens the Build screen on the field, but closing a
+/// menu over it gives focus back to the control that had it (W6): the
+/// screen coming back on top is not the screen opening.
+#[test]
+fn q216_resume_over_build_gives_focus_back_to_the_shop_item() {
+    let sample = SampleMatch::new();
+    let mut harness = build_harness(&sample);
+    harness.get_by_label(SHOP_ITEM).focus();
+    ask(&mut harness, ScreenRequest::Open(Screen::EscapeMenu));
+    assert_eq!(focused_name(&harness).as_deref(), Some("Resume"));
+
+    key(&mut harness, Key::Enter);
+    harness.run_ok();
+    assert_eq!(top(&harness), Some(Screen::Build));
+    assert_eq!(focused_name(&harness).as_deref(), Some(SHOP_ITEM));
+}
+
+/// Section 10.6, "Controls" (Q216): "the speed buttons ..., a focused
+/// button pressed with Enter; Space recentres the camera also while a
+/// button has focus, unless the setting "Arrow keys move packs" is on".
+#[test]
+fn q216_space_on_battle_does_not_press_a_focused_speed_button() {
+    use protocol::message::BattleSpeed;
+    let sample = SampleMatch::new();
+    let battle = sim::state::create_battle(&sample.state, 7);
+    let phase = || {
+        PhaseView::Battle(session::view::BattleView {
+            round: 3,
+            attempt: 0,
+            battle: &battle,
+            previous_positions: &[],
+            tick_fraction: session::view::TickFraction {
+                numerator: 0,
+                denominator: 1,
+            },
+            speed_in_use: BattleSpeed::X1,
+        })
+    };
+    let speed_commands = |harness: &Harness<'_, Driver<'_>>| -> Vec<Command> {
+        commands(harness)
+            .into_iter()
+            .filter(|command| matches!(command, Command::SetSpeed(_)))
+            .collect()
+    };
+
+    let mut harness = harness(Driver::new(sample.view(phase(), OnlineView::default())));
+    harness.run_ok();
+    assert_eq!(top(&harness), Some(Screen::Battle));
+    // The speed buttons are one stop: Right steps from 1x, the player's
+    // choice, to 2x.
+    harness.get_by_label("1x").focus();
+    harness.run_ok();
+    key(&mut harness, Key::ArrowRight);
+    assert_eq!(focused_name(&harness).as_deref(), Some("2x"));
+    taken(&mut harness);
+    key(&mut harness, Key::Space);
+    assert_eq!(speed_commands(&harness), Vec::new());
+    assert_eq!(taken(&mut harness), Vec::new());
+    key(&mut harness, Key::Enter);
+    assert_eq!(
+        speed_commands(&harness),
+        vec![Command::SetSpeed(BattleSpeed::X2)]
+    );
+
+    // With the setting on, Space presses the button as it did (Q156).
+    let mut driver = Driver::new(sample.view(phase(), OnlineView::default()));
+    driver.fixture.settings.controls.arrows_move_packs = true;
+    let mut harness = self::harness(driver);
+    harness.run_ok();
+    harness.get_by_label("1x").focus();
+    harness.run_ok();
+    key(&mut harness, Key::ArrowRight);
+    key(&mut harness, Key::ArrowRight);
+    assert_eq!(focused_name(&harness).as_deref(), Some("4x"));
+    taken(&mut harness);
+    key(&mut harness, Key::Space);
+    assert_eq!(
+        speed_commands(&harness),
+        vec![Command::SetSpeed(BattleSpeed::X4)]
+    );
+    assert_eq!(taken(&mut harness), vec![chord("Space")]);
+}
+
+/// Section 10.7, "Controls" (Q216): Continue is pressed with Enter; "Space
+/// recentres the camera also while Continue has focus", unless the setting
+/// "Arrow keys move packs" is on.
+#[test]
+fn q216_space_on_result_does_not_continue_and_enter_does() {
+    use protocol::event::LpChange;
+    use session::view::{Confirmation, ResultClock, ResultView};
+    let sample = SampleMatch::new();
+    let battle = sim::state::create_battle(&sample.state, 7);
+    let result = sim::RoundResult {
+        outcome: sim::RoundOutcome::Draw,
+        winner_team: None,
+        lp_losses: Vec::new(),
+    };
+    let lp = [
+        LpChange {
+            player: Slot(0),
+            before: 2602,
+            after: 2602,
+        },
+        LpChange {
+            player: Slot(1),
+            before: 2868,
+            after: 2868,
+        },
+    ];
+    let phase = || {
+        PhaseView::Result(ResultView {
+            round: 3,
+            attempt: 0,
+            battle: &battle,
+            result: &result,
+            lp: &lp,
+            confirmation: Confirmation::Verified,
+            damage: None,
+            clock: ResultClock::Running { left_ms: 2_100 },
+        })
+    };
+    let continues = |harness: &Harness<'_, Driver<'_>>| -> usize {
+        commands(harness)
+            .iter()
+            .filter(|command| **command == Command::Continue)
+            .count()
+    };
+
+    let mut harness = harness(Driver::new(sample.view(phase(), OnlineView::default())));
+    harness.run_ok();
+    assert_eq!(top(&harness), Some(Screen::RoundResult));
+    assert_eq!(focused_name(&harness).as_deref(), Some("Continue"));
+    taken(&mut harness);
+    key(&mut harness, Key::Space);
+    assert_eq!(continues(&harness), 0, "Space does not continue");
+    assert_eq!(taken(&mut harness), Vec::new());
+    key(&mut harness, Key::Enter);
+    assert_eq!(continues(&harness), 1, "Enter continues");
+
+    // With the setting on, Space presses Continue as it did (Q156).
+    let mut driver = Driver::new(sample.view(phase(), OnlineView::default()));
+    driver.fixture.settings.controls.arrows_move_packs = true;
+    let mut harness = self::harness(driver);
+    harness.run_ok();
+    assert_eq!(focused_name(&harness).as_deref(), Some("Continue"));
+    taken(&mut harness);
+    key(&mut harness, Key::Space);
+    assert_eq!(continues(&harness), 1);
+    assert_eq!(taken(&mut harness), vec![chord("Space")]);
 }
 
 /// Section 12.10 (Q153): the arrow keys belong to a focused group that uses
@@ -997,8 +1243,6 @@ fn section_5_4_no_keys_taken_in_a_text_field_or_a_menu() {
 fn q156_space_in_the_field_is_left_to_the_camera() {
     let sample = SampleMatch::new();
     let mut harness = build_harness(&sample);
-    harness.get_by_label("Field").focus();
-    harness.run_ok();
     assert_eq!(focused_name(&harness).as_deref(), Some("Field"));
     taken(&mut harness);
     key(&mut harness, Key::Space);

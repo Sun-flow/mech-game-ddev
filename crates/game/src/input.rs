@@ -11,7 +11,11 @@
 //! which it used only in its pass of the frame (`UiOutput::keys_taken`).
 //! So the action of such a press waits for that pass
 //! ([`InputLayer::interface_used`]) and begins after it, unless the key
-//! was taken; every other press fires as it arrives.
+//! was taken; every other press fires as it arrives. Where a key has no
+//! fixed meaning the interface does not list it, and its binding fires
+//! whatever has focus: Space on the Build, Battle and Result screens with
+//! the setting "Arrow keys move packs" off (Q216), and the arrow keys in
+//! the field of the Build screen unless they move packs (Q222).
 
 use camera::{CameraInput, ScreenPoint, ViewRect};
 use settings::{Action, Bindings, InputContext, KeyChord, actions::is_active};
@@ -93,7 +97,7 @@ const HELD_CAMERA_ACTIONS: [Action; 8] = [
 ];
 
 /// The keys that a focused control of the interface may use although an
-/// action is bound to them (section 12.10, Q153 and Q156): the keys
+/// action is bound to them (section 12.10, Q153, Q156 and Q216): the keys
 /// `UiOutput::keys_taken` can list, by their physical names.
 const INTERFACE_KEYS: [&str; 5] = ["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
 

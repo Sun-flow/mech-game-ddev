@@ -134,9 +134,10 @@ pub struct UiOutput {
     pub commands: Vec<Command>,
     /// What the screens ask of `game`, in the order they were asked.
     pub requests: Vec<AppRequest>,
-    /// The camera actions the interface asks for itself: on the Build
-    /// screen the arrow keys pan the camera, unless the setting "Arrow keys
-    /// move packs" is on and a selected pack can be moved (section 10.5). `game` adds the keys and the mouse
+    /// The camera actions the interface asks for itself. No screen asks for
+    /// any now: the field of the Build screen does not use the arrow keys
+    /// itself, and the camera pans only through the bindings of the pan
+    /// actions (section 10.5; Q222). `game` adds the keys and the mouse
     /// (section 10.12).
     pub camera: CameraInput,
     /// The arena view: the space the docked panels leave, in logical pixels
@@ -157,7 +158,10 @@ pub struct UiOutput {
     /// control it activates, and the arrow keys, which belong to a focused
     /// group that uses them, such as the shop, and to the field of the
     /// Build screen while they move packs (section 12.10, Q153 and Q156;
-    /// section 10.5). The interface sees a key before the actions do
+    /// section 10.5). Space is never listed on the Build, Battle and
+    /// Result screens with nothing open over them, where it activates
+    /// nothing, unless the setting "Arrow keys move packs" is on (Q216).
+    /// The interface sees a key before the actions do
     /// (section 5.4), so `game` fires no action on these keys' presses
     /// this frame and does not pan by them while they are listed. Each key
     /// is listed once, without Ctrl or Alt, as the settings file names it

@@ -2,7 +2,9 @@
 //! SPECS.md section 10.7) and the match statistics (UI11, section 10.8).
 //!
 //! Both are worked out from data every client holds: the final state of a
-//! battle, and the match state the plans were applied to.
+//! battle, and the match state the plans were applied to. The two functions
+//! are public so that a replay in the game works its charts out with the
+//! same code as a match (section 13.3, Q223).
 
 use sim::rules::{army_value, tech_cost};
 use sim::{BattleState, MatchState, PackId, PlayerState};
@@ -19,7 +21,7 @@ use crate::view::{DamageRow, PackDamage, PlayerRoundStatistics, RoundStatistics}
 /// A pack was fielded when the battle holds a unit of it. A unit's damage
 /// counts towards its `pack_id`, which for a spawned unit is "the pack of
 /// the Chaff that spawned" it (section 8.8).
-pub(super) fn damage_rows(state: &MatchState, battle: &BattleState) -> Vec<DamageRow> {
+pub fn damage_rows(state: &MatchState, battle: &BattleState) -> Vec<DamageRow> {
     let mut rows: Vec<DamageRow> = Vec::new();
     for player in &state.players {
         // The placed packs are in purchase order, so each row's segments
@@ -68,7 +70,7 @@ fn rank(rows: &mut [DamageRow]) {
 /// when the round's battle starts: every player's army value (R8.26) and the
 /// gold spent on techs so far, from the match state the round's plans were
 /// applied to. The damage is added when the round counts.
-pub(super) fn at_battle_start(state: &MatchState, round: u32) -> RoundStatistics {
+pub fn at_battle_start(state: &MatchState, round: u32) -> RoundStatistics {
     RoundStatistics {
         round,
         players: state

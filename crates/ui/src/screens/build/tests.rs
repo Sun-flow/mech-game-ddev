@@ -385,6 +385,14 @@ fn key(harness: &mut Harness<'_, Driver>, modifiers: Modifiers, key: Key) {
     harness.run_ok();
 }
 
+/// Moves focus from the field, where the screen opens (Q216), back to the
+/// shop, the stop before it.
+fn to_the_shop(harness: &mut Harness<'_, Driver>) {
+    assert_eq!(focused_label(harness).as_deref(), Some("Field"));
+    key(harness, Modifiers::SHIFT, Key::Tab);
+    assert_eq!(focused_label(harness).as_deref(), Some("Chaff"));
+}
+
 /// The draft edits sent so far.
 fn edits(harness: &Harness<'_, Driver>) -> Vec<DraftEdit> {
     harness
@@ -759,14 +767,27 @@ fn section_10_5_the_pack_panel_floats_over_the_field() {
 }
 
 /// R11.1 and section 10.5, "Focus and the field": the field is one stop
-/// between the shop and the toolbar; disabled buttons are no stops.
+/// between the shop and the toolbar; disabled buttons are no stops. "The
+/// screen opens with focus on the field (Q216)", so Tab goes on from
+/// there, round to the shop, and Shift+Tab from the field reaches the shop.
 #[test]
 fn section_10_5_the_tab_order_is_shop_field_toolbar() {
     let mut harness = started(|_| {});
-    assert_eq!(focused_label(&harness).as_deref(), Some("Chaff"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Field"));
     let stops = tab_cycle(&mut harness).expect("a full cycle");
     let labels: Vec<_> = stops.iter().map(|stop| stop.label.as_str()).collect();
-    assert_eq!(labels, ["Chaff", "Field", "Grid", "Lock in"]);
+    assert_eq!(labels, ["Field", "Grid", "Lock in", "Chaff"]);
+    assert_eq!(focused_label(&harness).as_deref(), Some("Field"));
+    key(&mut harness, Modifiers::SHIFT, Key::Tab);
+    assert_eq!(focused_label(&harness).as_deref(), Some("Chaff"));
+}
+
+/// Section 10.1 (W2) and section 10.5 (Q216): "The screen opens with focus
+/// on the field".
+#[test]
+fn q216_the_screen_opens_with_focus_on_the_field() {
+    let harness = started(|_| {});
+    assert_eq!(focused_label(&harness).as_deref(), Some("Field"));
 }
 
 // ---------------------------------------------------------------------------
@@ -780,6 +801,7 @@ fn section_10_5_the_tab_order_is_shop_field_toolbar() {
 #[test]
 fn section_10_5_enter_on_a_shop_item_buys_the_pack_at_once() {
     let mut harness = started(|_| {});
+    to_the_shop(&mut harness);
     act(&mut harness, &[Action::BuildNextPack]);
     assert_eq!(selection(&harness), vec![STRIKERS]);
     key(&mut harness, Modifiers::NONE, Key::Enter);
@@ -816,6 +838,7 @@ fn section_10_5_a_click_on_a_shop_item_buys_the_pack() {
 #[test]
 fn r11_8_b_the_arrow_keys_reach_every_shop_item() {
     let mut harness = started(|_| {});
+    to_the_shop(&mut harness);
     let expected: Vec<&str> = shop::SHOP_ORDER
         .iter()
         .map(|&kind| pack_name(kind))
@@ -833,6 +856,7 @@ fn r11_8_b_the_arrow_keys_reach_every_shop_item() {
 #[test]
 fn section_10_5_packs_are_bought_in_a_row_from_the_shop() {
     let mut harness = started(|_| {});
+    to_the_shop(&mut harness);
     for _ in 0..3 {
         press(&mut harness, Modifiers::NONE, Key::ArrowDown);
     }
@@ -901,6 +925,7 @@ fn section_10_5_the_toolbar_tooltips_name_the_keys() {
 #[test]
 fn section_10_5_escape_clears_the_selection_then_opens_the_menu() {
     let mut harness = started(|_| {});
+    to_the_shop(&mut harness);
     key(&mut harness, Modifiers::NONE, Key::Enter);
     assert_eq!(selection(&harness), vec![FIRST_NEW]);
     escape(&mut harness);
@@ -929,6 +954,7 @@ fn escape(harness: &mut Harness<'_, Driver>) {
 #[test]
 fn section_10_5_a_bought_pack_is_rotated_and_undone_from_where_it_dropped() {
     let mut harness = started(|_| {});
+    to_the_shop(&mut harness);
     key(&mut harness, Modifiers::NONE, Key::Enter);
     act(&mut harness, &[Action::BuildRotate]);
     assert_eq!(
@@ -956,6 +982,7 @@ fn section_10_5_a_bought_pack_is_rotated_and_undone_from_where_it_dropped() {
 #[test]
 fn a93_a_bought_pack_is_dragged_from_where_it_dropped() {
     let mut harness = started(|_| {});
+    to_the_shop(&mut harness);
     choose(&mut harness, UnitKind::Striker);
     assert_eq!(selection(&harness), vec![FIRST_NEW]);
     let dropped = on_screen(&harness, 240.0, 840.0);
@@ -1025,6 +1052,7 @@ fn section_10_5_the_grid_toggle_lasts_and_shows_on_the_button() {
 #[test]
 fn section_10_5_a_shop_item_that_cannot_be_bought() {
     let mut harness = started(|driver| driver.match_state.players[0].gold = 150);
+    to_the_shop(&mut harness);
     let strikers = harness.get_by_label("Strikers");
     assert!(strikers.accesskit_node().is_disabled());
     assert!(!harness.get_by_label("Chaff").accesskit_node().is_disabled());
@@ -1201,7 +1229,6 @@ fn section_10_5_with_the_setting_the_arrow_keys_move_the_selected_packs() {
         driver.fixture.settings.controls.arrows_move_packs = true;
         driver.place(UnitKind::Chaff, 100, 200, false);
     });
-    key(&mut harness, Modifiers::NONE, Key::Tab);
     assert_eq!(focused_label(&harness).as_deref(), Some("Field"));
     act(
         &mut harness,
@@ -1257,15 +1284,25 @@ fn section_10_5_with_the_setting_the_arrow_keys_move_the_selected_packs() {
     assert_eq!(selection(&harness), vec![FIRST_NEW, id(1, 1)]);
 }
 
-/// Section 10.5, "Focus and the field", and section 12.10 (Q148): with the
-/// setting off, as by default, the arrow keys in the field pan the camera,
-/// also while a pack of this round is selected, and never move a pack,
-/// with or without Shift.
+/// Whether the field asks for a pan of its own or holds an arrow key this
+/// frame: it does neither while the arrow keys act through their bindings.
+fn field_uses_the_arrows(harness: &Harness<'_, Driver>) -> bool {
+    let camera = harness.state().out.camera;
+    let pans = camera.pan_up || camera.pan_down || camera.pan_left || camera.pan_right;
+    pans || !crate::base::focus::keys_taken(&harness.ctx, None).is_empty()
+}
+
+/// Section 10.5, "Focus and the field" (Q222): "The field does not use the
+/// arrow keys itself: while it has focus the camera pans only through the
+/// bindings of the pan actions". With the setting off, as by default, the
+/// field asks for no pan of its own and holds no arrow key, pressed or
+/// held, so `game` does with them what they are bound to; also while a
+/// pack of this round is selected, and they never move a pack, with or
+/// without Shift (Q148).
 #[test]
-fn section_10_5_the_arrow_keys_pan_also_with_packs_selected() {
+fn q222_the_arrow_keys_pan_only_through_their_bindings_also_with_packs_selected() {
     let mut harness = started(|driver| driver.place(UnitKind::Chaff, 100, 200, false));
     assert!(!harness.state().fixture.settings.controls.arrows_move_packs);
-    key(&mut harness, Modifiers::NONE, Key::Tab);
     assert_eq!(focused_label(&harness).as_deref(), Some("Field"));
     for _ in 0..3 {
         act(&mut harness, &[Action::BuildNextPack]);
@@ -1273,15 +1310,12 @@ fn section_10_5_the_arrow_keys_pan_also_with_packs_selected() {
     assert_eq!(selection(&harness), vec![FIRST_NEW]);
     harness.key_down(Key::ArrowRight);
     harness.step();
+    assert!(!field_uses_the_arrows(&harness), "the press");
     harness.step();
-    assert!(harness.state().out.camera.pan_right);
-    // Section 12.10 (Q153): panning, the field does not hold them.
-    assert!(crate::base::focus::keys_taken(&harness.ctx, None).is_empty());
-    assert!(!harness.state().out.camera.pan_left);
+    assert!(!field_uses_the_arrows(&harness), "held");
     harness.key_up(Key::ArrowRight);
     harness.step();
     harness.step();
-    assert!(!harness.state().out.camera.pan_right);
     key(&mut harness, Modifiers::NONE, Key::ArrowUp);
     key(&mut harness, Modifiers::SHIFT, Key::ArrowLeft);
     assert!(edits(&harness).is_empty());
@@ -1293,22 +1327,68 @@ fn section_10_5_the_arrow_keys_pan_also_with_packs_selected() {
     assert_eq!(focused_label(&harness).as_deref(), Some("Field"));
 }
 
-/// Section 10.5, "Focus and the field" (Q131): with the setting on, the
-/// arrow keys still pan the camera while no selected pack can be moved: a
-/// pack from an earlier round is selected (R8.27).
+/// Section 10.5, "Focus and the field" (Q131, Q222): with the setting on,
+/// "while no selected pack can be moved they act through their bindings":
+/// a pack from an earlier round is selected (R8.27), and the field neither
+/// pans nor holds the keys.
 #[test]
-fn q131_with_nothing_movable_selected_the_arrow_keys_pan() {
+fn q131_with_nothing_movable_selected_the_arrow_keys_pan_through_their_bindings() {
     let mut harness = started(|driver| driver.fixture.settings.controls.arrows_move_packs = true);
-    key(&mut harness, Modifiers::NONE, Key::Tab);
+    assert_eq!(focused_label(&harness).as_deref(), Some("Field"));
     act(&mut harness, &[Action::BuildNextPack]);
     assert_eq!(selection(&harness), vec![STRIKERS]);
     harness.key_down(Key::ArrowUp);
     harness.step();
+    assert!(!field_uses_the_arrows(&harness), "the press");
     harness.step();
-    assert!(harness.state().out.camera.pan_up);
+    assert!(!field_uses_the_arrows(&harness), "held");
     harness.key_up(Key::ArrowUp);
     harness.run_ok();
     assert!(edits(&harness).is_empty());
+    assert_eq!(focused_label(&harness).as_deref(), Some("Field"));
+}
+
+/// Section 12.10 (Q148, Q222): with the setting on, "the arrow keys in the
+/// field of the Build screen move the selected packs by 10 instead,
+/// whatever they are bound to": with the pan actions' second slots emptied
+/// they still move the pack, and the field holds them.
+#[test]
+fn q222_with_the_setting_the_arrow_keys_move_packs_whatever_they_are_bound_to() {
+    let mut harness = started(|driver| {
+        driver.fixture.settings.controls.arrows_move_packs = true;
+        for action in [
+            Action::CameraPanUp,
+            Action::CameraPanDown,
+            Action::CameraPanLeft,
+            Action::CameraPanRight,
+        ] {
+            driver
+                .fixture
+                .settings
+                .controls
+                .bindings
+                .set(action, 1, None, false)
+                .expect("a slot can be emptied");
+        }
+        driver.place(UnitKind::Chaff, 100, 200, false);
+    });
+    for _ in 0..3 {
+        act(&mut harness, &[Action::BuildNextPack]);
+    }
+    assert_eq!(selection(&harness), vec![FIRST_NEW]);
+    harness.key_down(Key::ArrowUp);
+    harness.step();
+    assert!(
+        crate::base::focus::keys_taken(&harness.ctx, None)
+            .iter()
+            .any(|chord| chord.key == "ArrowUp")
+    );
+    harness.key_up(Key::ArrowUp);
+    harness.run_ok();
+    assert_eq!(
+        harness.state().draft.plan().packs[0].centre,
+        point(110, 200)
+    );
 }
 
 /// R8.25 and section 10.5: a move that would make the plan invalid is not
@@ -1320,7 +1400,7 @@ fn r8_25_a_move_out_of_the_zone_is_not_sent() {
         driver.fixture.settings.controls.arrows_move_packs = true;
         driver.place(UnitKind::Chaff, 443, 200, false);
     });
-    key(&mut harness, Modifiers::NONE, Key::Tab);
+    assert_eq!(focused_label(&harness).as_deref(), Some("Field"));
     act(&mut harness, &[Action::BuildPreviousPack]);
     act(&mut harness, &[Action::BuildPreviousPack]);
     act(&mut harness, &[Action::BuildPreviousPack]);
@@ -1651,22 +1731,22 @@ fn section_10_5_a_drag_onto_another_pack_is_not_applied() {
     assert!(edits(&harness).is_empty());
 }
 
-/// Section 10.5, "Focus and the field": with nothing placed or selected the
-/// arrow keys pan the camera while the field has focus.
+/// Section 10.5, "Focus and the field" (Q222): with nothing placed or
+/// selected, too, the field asks for no pan of its own and holds no arrow
+/// key: the camera pans through the bindings of the pan actions.
 #[test]
-fn section_10_5_the_arrow_keys_pan_with_nothing_to_move() {
+fn q222_with_nothing_to_move_the_arrow_keys_pan_through_their_bindings() {
     let mut harness = started(|_| {});
-    key(&mut harness, Modifiers::NONE, Key::Tab);
     assert_eq!(focused_label(&harness).as_deref(), Some("Field"));
     harness.key_down(Key::ArrowUp);
     harness.step();
+    assert!(!field_uses_the_arrows(&harness), "the press");
     harness.step();
-    assert!(harness.state().out.camera.pan_up);
-    assert!(!harness.state().out.camera.pan_down);
+    assert!(!field_uses_the_arrows(&harness), "held");
     harness.key_up(Key::ArrowUp);
     harness.step();
     harness.step();
-    assert!(!harness.state().out.camera.pan_up);
+    assert_eq!(focused_label(&harness).as_deref(), Some("Field"));
 }
 
 // ---------------------------------------------------------------------------

@@ -99,6 +99,12 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     };
     let build = Build::new(in_match, phase);
     let ctx = context.egui.clone();
+    // Section 10.5 (Q216): "The screen opens with focus on the field". A
+    // screen back on top after a menu closed has had focus given back to
+    // the control that opened the menu (W6), so it is left there.
+    if context.opened && focus::focused(&ctx).is_none() {
+        focus::start_on(&ctx, field::field_id());
+    }
     let now_ms = context.input.now_ms;
     state.begin_frame(&build, now_ms);
 
@@ -160,7 +166,6 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
         drag: shown.drag,
         grid: state.grid,
     };
-    out.camera = shown.camera;
     out.arena_view = scale::view_rect(regions.field, zoom);
 }
 

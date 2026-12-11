@@ -1708,8 +1708,8 @@ fn a_debug_key_emptied_at_start_is_not_written_until_the_player_applies_settings
 }
 
 // ---------------------------------------------------------------------------
-// Space and the arrow keys: the interface's first (section 12.10, Q153 and
-// Q156; section 5.4, step 1).
+// Space and the arrow keys: the interface's first where a focused control
+// uses them (section 12.10, Q153, Q156, Q216 and Q222; section 5.4, step 1).
 // ---------------------------------------------------------------------------
 
 /// How far the camera's target focus moves in one frame, measured while a
@@ -1735,24 +1735,102 @@ fn recentre_target(rig: &Rig) -> (camera::WorldPoint, f32) {
     (centre, camera::arena_fit(&scene, rig.core.shown.arena_view))
 }
 
-#[test]
-fn space_presses_the_focused_button_and_does_not_recentre() {
-    // Section 12.10: "Space presses a focused button, or toggles or steps
-    // any other control it activates, and recentres the camera only while
-    // no such control has focus (Q156)." The Result screen "opens with
-    // focus on Continue, a button".
-    let (mut rig, _log) = recording_rig();
+/// The settings of a rig with the setting "Arrow keys move packs" on.
+fn arrows_move_packs_on() -> Settings {
+    let mut settings = Settings::default();
+    settings.network.display_name = "Player 1".to_string();
+    settings.controls.arrows_move_packs = true;
+    settings
+}
+
+/// A key alone, as a binding holds it.
+fn alone(key: &str) -> settings::KeyChord {
+    settings::KeyChord {
+        key: key.to_string(),
+        ctrl: false,
+        alt: false,
+    }
+}
+
+/// From Build 1 onto the Result screen of round 1, with focus on Continue
+/// and the camera away from where a recentre puts it.
+fn onto_the_result_screen(rig: &mut Rig) {
     rig.start_match_against_the_ai();
     rig.play_round();
     rig.frames(2);
     assert_eq!(rig.focused.as_deref(), Some("Continue"));
     assert_eq!(rig.input_state(), InputState::Result);
-    let before = rig.camera_target();
+    let (focus, height, _) = rig.camera_target();
     assert_ne!(
-        (before.0, before.1),
-        recentre_target(&rig),
+        (focus, height),
+        recentre_target(rig),
         "a recentre would show"
     );
+}
+
+/// The camera's target focus and view height.
+fn camera_heading(rig: &Rig) -> (camera::WorldPoint, f32) {
+    let (focus, height, _) = rig.camera_target();
+    (focus, height)
+}
+
+/// The local player's choice of battle speed.
+fn own_speed(rig: &Rig) -> protocol::message::BattleSpeed {
+    let Place::Match(in_match) = &rig.core.session.view().place else {
+        panic!("not in a match");
+    };
+    in_match
+        .players
+        .iter()
+        .find(|player| player.slot == in_match.local_slot)
+        .expect("the local player")
+        .speed
+}
+
+#[test]
+fn the_build_screen_opens_with_focus_on_the_field() {
+    // Section 10.1 (W2): "the Build screen opens with focus on the field
+    // (section 10.5; Q216)", in every round.
+    let (mut rig, _log) = recording_rig();
+    rig.start_match_against_the_ai();
+    assert_eq!(rig.focused.as_deref(), Some("Field"));
+    rig.play_round();
+    rig.frames(2);
+    let _ = rig.press("Enter", egui::Key::Enter, false);
+    rig.frames(4);
+    assert_eq!(rig.place(), "build");
+    assert_eq!(rig.focused.as_deref(), Some("Field"));
+}
+
+#[test]
+fn space_on_the_result_screen_recentres_and_does_not_continue() {
+    // Section 12.10 (Q216): "On the Build, Battle and Result screens Space
+    // activates nothing: it never presses, toggles or steps the focused
+    // control there, and its binding fires whatever has focus, so with the
+    // default keys Space always recentres the camera there; Enter still
+    // activates". The Result screen "opens with focus on Continue".
+    let (mut rig, _log) = recording_rig();
+    onto_the_result_screen(&mut rig);
+
+    let _ = rig.press("Space", egui::Key::Space, false);
+    rig.frames(4);
+    assert_eq!(rig.place(), "result", "Space did not press Continue");
+    assert_eq!(camera_heading(&rig), recentre_target(&rig), "it recentred");
+
+    let _ = rig.press("Enter", egui::Key::Enter, false);
+    rig.frames(4);
+    assert_eq!(rig.place(), "build", "Enter pressed Continue");
+}
+
+#[test]
+fn space_presses_continue_and_does_not_recentre_with_arrow_keys_move_packs_on() {
+    // Section 12.10: "With the setting "Arrow keys move packs" on (section
+    // 12.11), Space activates on those three screens too, as everywhere
+    // else": it "presses a focused button ... and its binding fires only
+    // while no such control has focus (Q156)".
+    let mut rig = Rig::with(Arc::new(NoLog), None, arrows_move_packs_on(), false);
+    onto_the_result_screen(&mut rig);
+    let before = rig.camera_target();
 
     let _ = rig.press("Space", egui::Key::Space, false);
     rig.frames(4);
@@ -1761,35 +1839,152 @@ fn space_presses_the_focused_button_and_does_not_recentre() {
 }
 
 #[test]
-fn space_buys_from_the_focused_shop_and_does_not_recentre() {
-    // "or toggles or steps any other control it activates": the Build
-    // screen opens with focus in the shop.
+fn space_on_a_focused_shop_item_recentres_and_buys_nothing() {
+    // Section 10.5: "Space activates nothing on this screen, outside a
+    // menu or dialog open over it, while the setting "Arrow keys move
+    // packs" is off: its binding fires wherever focus is, so by default it
+    // recentres the camera". "Enter activates the focused control, such as
+    // a shop item".
     let (mut rig, _log) = recording_rig();
     rig.start_match_against_the_ai();
-    assert_eq!(rig.focused.as_deref(), Some("Chaff"));
+    rig.tab_to("Chaff");
     assert_eq!(rig.draft_packs(), Vec::new());
+    assert_ne!(camera_heading(&rig), recentre_target(&rig));
+
+    let _ = rig.press("Space", egui::Key::Space, false);
+    rig.frames(4);
+    assert_eq!(rig.draft_packs(), Vec::new(), "Space bought nothing");
+    assert_eq!(camera_heading(&rig), recentre_target(&rig), "it recentred");
+    assert_eq!(rig.focused.as_deref(), Some("Chaff"));
+
+    let _ = rig.press("Enter", egui::Key::Enter, false);
+    rig.frames(4);
+    assert_eq!(rig.draft_packs().len(), 1, "Enter bought the pack");
+}
+
+#[test]
+fn space_buys_from_the_focused_shop_and_does_not_recentre_with_arrow_keys_move_packs_on() {
+    // Section 10.5: "with the setting on, Space activates the focused
+    // control as Enter does and recentres only while no control it
+    // activates has focus".
+    let mut rig = Rig::with(Arc::new(NoLog), None, arrows_move_packs_on(), false);
+    rig.start_match_against_the_ai();
+    rig.tab_to("Chaff");
     let before = rig.camera_target();
-    assert_ne!(
-        (before.0, before.1),
-        recentre_target(&rig),
-        "a recentre would show"
-    );
+    assert_ne!(camera_heading(&rig), recentre_target(&rig));
 
     let _ = rig.press("Space", egui::Key::Space, false);
     rig.frames(4);
     assert_eq!(rig.draft_packs().len(), 1, "Space bought the pack");
     assert_eq!(rig.camera_target(), before, "and did not recentre");
+
+    // The field does not use Space: from it Space recentres.
+    rig.tab_to("Field");
+    let _ = rig.press("Space", egui::Key::Space, false);
+    rig.frames(4);
+    assert_eq!(rig.draft_packs().len(), 1);
+    assert_eq!(camera_heading(&rig), recentre_target(&rig));
+}
+
+#[test]
+fn space_on_a_focused_speed_button_recentres_and_does_not_press_it() {
+    // Section 10.6, "Controls": "the speed buttons ..., a focused button
+    // pressed with Enter; Space recentres the camera also while a button
+    // has focus, unless the setting "Arrow keys move packs" is on".
+    let (mut rig, _log) = recording_rig();
+    rig.start_match_against_the_ai();
+    // A pack of the player's own, so that the battle lasts.
+    rig.tab_to("Chaff");
+    let _ = rig.press("Enter", egui::Key::Enter, false);
+    assert_eq!(rig.draft_packs().len(), 1);
+    assert_eq!(
+        rig.press("Enter", egui::Key::Enter, true),
+        KeyRoute::Before(Action::BuildLockIn)
+    );
+    rig.frames(4);
+    assert_eq!(rig.place(), "battle");
+    use protocol::message::BattleSpeed;
+    assert_eq!(own_speed(&rig), BattleSpeed::X1);
+
+    // The speed buttons are one stop, on the player's choice; Right steps
+    // to 2x.
+    rig.tab_to("1x");
+    let _ = rig.press("ArrowRight", egui::Key::ArrowRight, false);
+    assert_eq!(rig.focused.as_deref(), Some("2x"));
+    assert_ne!(camera_heading(&rig), recentre_target(&rig));
+
+    let _ = rig.press("Space", egui::Key::Space, false);
+    rig.frames(4);
+    assert_eq!(rig.place(), "battle");
+    assert_eq!(own_speed(&rig), BattleSpeed::X1, "Space pressed nothing");
+    assert_eq!(camera_heading(&rig), recentre_target(&rig), "it recentred");
+
+    let _ = rig.press("Enter", egui::Key::Enter, false);
+    rig.frames(4);
+    assert_eq!(own_speed(&rig), BattleSpeed::X2, "Enter pressed 2x");
+}
+
+#[test]
+fn space_in_the_escape_menu_over_build_presses_the_focused_button() {
+    // Section 12.10: Space activates "in menus, the lobby, dialogs and on
+    // every screen but Build, Battle and Result; a dialog or the escape
+    // menu open over one of those three screens counts as a menu". And no
+    // action fires while a menu is open (W6), so it does not recentre.
+    let (mut rig, _log) = recording_rig();
+    rig.start_match_against_the_ai();
+    let before = rig.camera_target();
+    assert_ne!(camera_heading(&rig), recentre_target(&rig));
+    let _ = rig.press("Escape", egui::Key::Escape, false);
+    rig.frames(2);
+    assert!(rig.core.gate().menu_open);
+    assert_eq!(rig.focused.as_deref(), Some("Resume"));
+
+    let _ = rig.press("Space", egui::Key::Space, false);
+    rig.frames(4);
+    assert!(!rig.core.gate().menu_open, "Space pressed Resume");
+    assert_eq!(rig.place(), "build");
+    assert_eq!(rig.camera_target(), before, "and did not recentre");
+}
+
+#[test]
+fn space_bound_to_another_action_fires_it_on_build_whatever_has_focus() {
+    // Section 12.10 (Q216): "The rule belongs to the key Space, not to the
+    // action: `camera.recentre` stays rebindable, and whatever action
+    // Space is bound to fires on those screens."
+    let mut settings = Settings::default();
+    settings.network.display_name = "Player 1".to_string();
+    let bindings = &mut settings.controls.bindings;
+    bindings
+        .set(Action::CameraRecentre, 0, None, false)
+        .expect("a slot can be emptied");
+    bindings
+        .set(Action::BuildToggleGrid, 1, Some(alone("Space")), false)
+        .expect("Space is accepted alone");
+    let mut rig = Rig::with(Arc::new(NoLog), None, settings, false);
+    rig.start_match_against_the_ai();
+    rig.tab_to("Chaff");
+    let before = rig.camera_target();
+    assert!(!rig.core.shown.world.grid);
+
+    assert_eq!(
+        rig.press("Space", egui::Key::Space, false),
+        KeyRoute::Interface(Some(Action::BuildToggleGrid))
+    );
+    rig.frames(4);
+    assert!(rig.core.shown.world.grid, "Space toggled the grid");
+    assert_eq!(rig.draft_packs(), Vec::new(), "and bought nothing");
+    assert_eq!(rig.camera_target(), before, "and did not recentre");
 }
 
 #[test]
 fn space_on_the_field_recentres_the_camera_once() {
-    // Section 12.10 (Q156): the field of the Build screen has focus but
-    // does not use Space. Section 10.12: "`camera.recentre` shows the whole
-    // field: focus = the centre of the arena, view height = the arena fit,
-    // rotation unchanged."
+    // Section 12.10 (Q156, Q216): the field of the Build screen has focus
+    // as the screen opens, and does not use Space. Section 10.12:
+    // "`camera.recentre` shows the whole field: focus = the centre of the
+    // arena, view height = the arena fit, rotation unchanged."
     let (mut rig, _log) = recording_rig();
     rig.start_match_against_the_ai();
-    rig.tab_to("Field");
+    assert_eq!(rig.focused.as_deref(), Some("Field"));
     let (start_focus, start_height, start_rotation) = rig.camera_target();
 
     assert_eq!(
@@ -1829,7 +2024,7 @@ fn an_arrow_key_the_focused_shop_uses_does_not_pan() {
     // shop, they belong to that control".
     let (mut rig, _log) = recording_rig();
     rig.start_match_against_the_ai();
-    assert_eq!(rig.focused.as_deref(), Some("Chaff"));
+    rig.tab_to("Chaff");
     let before = rig.camera_target();
 
     assert_eq!(
@@ -1855,43 +2050,109 @@ fn an_arrow_key_the_focused_shop_uses_does_not_pan() {
 }
 
 #[test]
-fn the_arrow_keys_pan_from_the_field_at_one_speed() {
-    // Section 10.5: "While the field has focus the arrow keys pan the
-    // camera, as the second keys of the pan actions". The interface asks
-    // for that pan itself (`UiOutput::camera`) and the keys are bound to
-    // the pan actions as well: two sources, one speed (section 10.12: "A
-    // key and the edge pushing the same way pan at one speed, not two").
+fn the_arrow_keys_pan_from_the_field_only_through_their_bindings() {
+    // Section 10.5 (Q222): "The field does not use the arrow keys itself:
+    // while it has focus the camera pans only through the bindings of the
+    // pan actions, whose second slots hold the arrow keys by default, so a
+    // player who rebinds or clears the arrow keys pans with the keys they
+    // chose". Section 12.10: "there they act only through their bindings".
     let on_the_field = |settings: Settings, key: &str, egui_key: egui::Key| {
         let mut rig = Rig::with(Arc::new(NoLog), None, settings, false);
         rig.start_match_against_the_ai();
-        rig.tab_to("Field");
+        assert_eq!(rig.focused.as_deref(), Some("Field"));
         let _ = rig.hold(key, egui_key);
         rig.frames(5);
-        pan_step(&mut rig)
+        let step = pan_step(&mut rig);
+        (step, rig.core.shown.world.grid)
     };
     let mut settings = Settings::default();
     settings.network.display_name = "Player 1".to_string();
 
-    // One source: W, which only the binding carries.
-    let by_w = on_the_field(settings.clone(), "KeyW", egui::Key::W);
+    // By default W and the Up arrow are both keys of `camera.pan_up`: one
+    // speed, whichever is held.
+    let (by_w, _) = on_the_field(settings.clone(), "KeyW", egui::Key::W);
     assert!(by_w > 0.0);
-    // Both sources: the Up arrow, bound and the field's.
-    let by_both = on_the_field(settings.clone(), "ArrowUp", egui::Key::ArrowUp);
-    // One source: the Up arrow with its binding cleared, which only the
-    // field carries.
-    let mut unbound = settings.clone();
-    unbound
+    let (by_arrow, _) = on_the_field(settings.clone(), "ArrowUp", egui::Key::ArrowUp);
+    assert!(
+        (by_arrow - by_w).abs() < by_w * 1e-4,
+        "{by_arrow} and {by_w}"
+    );
+
+    // The Up arrow cleared from its slot: it pans no more.
+    let mut cleared = settings.clone();
+    cleared
         .controls
         .bindings
         .set(Action::CameraPanUp, 1, None, false)
         .expect("a slot can be emptied");
-    let by_the_field = on_the_field(unbound, "ArrowUp", egui::Key::ArrowUp);
+    let (by_cleared, _) = on_the_field(cleared.clone(), "ArrowUp", egui::Key::ArrowUp);
+    assert_eq!(by_cleared, 0.0, "a cleared arrow key does not pan");
 
-    assert!((by_both - by_w).abs() < by_w * 1e-4, "{by_both} and {by_w}");
-    assert!(
-        (by_the_field - by_w).abs() < by_w * 1e-4,
-        "{by_the_field} and {by_w}"
-    );
+    // The slot rebound to I: I pans, at the same speed, and the Up arrow
+    // does not.
+    let mut rebound = cleared.clone();
+    rebound
+        .controls
+        .bindings
+        .set(Action::CameraPanUp, 1, Some(alone("KeyI")), false)
+        .expect("I is free");
+    let (by_i, _) = on_the_field(rebound.clone(), "KeyI", egui::Key::I);
+    assert!((by_i - by_w).abs() < by_w * 1e-4, "{by_i} and {by_w}");
+    let (by_old_arrow, _) = on_the_field(rebound, "ArrowUp", egui::Key::ArrowUp);
+    assert_eq!(by_old_arrow, 0.0);
+
+    // The Up arrow bound to another action: from the field it does that,
+    // and does not pan.
+    let mut other = cleared;
+    other
+        .controls
+        .bindings
+        .set(Action::BuildToggleGrid, 1, Some(alone("ArrowUp")), false)
+        .expect("the Up arrow is free");
+    let (by_other, grid) = on_the_field(other, "ArrowUp", egui::Key::ArrowUp);
+    assert_eq!(by_other, 0.0);
+    assert!(grid, "the Up arrow toggled the grid");
+}
+
+#[test]
+fn arrow_keys_that_move_packs_do_so_whatever_they_are_bound_to() {
+    // Section 12.10 (Q148, Q222): "With the setting "Arrow keys move
+    // packs" on (section 12.11), the arrow keys in the field of the Build
+    // screen move the selected packs by 10 instead, whatever they are
+    // bound to, and act through their bindings while no selected pack can
+    // be moved". Here the Left arrow is bound to `build.toggle_grid`.
+    let mut settings = arrows_move_packs_on();
+    let bindings = &mut settings.controls.bindings;
+    bindings
+        .set(Action::CameraPanLeft, 1, None, false)
+        .expect("a slot can be emptied");
+    bindings
+        .set(Action::BuildToggleGrid, 1, Some(alone("ArrowLeft")), false)
+        .expect("the Left arrow is free");
+    let mut rig = Rig::with(Arc::new(NoLog), None, settings, false);
+    rig.start_match_against_the_ai();
+    assert_eq!(rig.focused.as_deref(), Some("Field"));
+
+    // Nothing is selected: the Left arrow acts through its binding.
+    let start = rig.camera_target();
+    let _ = rig.press("ArrowLeft", egui::Key::ArrowLeft, false);
+    rig.frames(2);
+    assert!(rig.core.shown.world.grid, "it toggled the grid");
+    assert_eq!(rig.camera_target(), start, "and did not pan");
+
+    // With a pack of this round selected it moves the pack, and its
+    // binding does not fire.
+    rig.tab_to("Chaff");
+    let _ = rig.press("Enter", egui::Key::Enter, false);
+    rig.tab_to("Field");
+    let bought = rig.draft_packs();
+    assert_eq!(bought.len(), 1);
+    let _ = rig.press("ArrowLeft", egui::Key::ArrowLeft, false);
+    rig.frames(3);
+    let moved = rig.draft_packs();
+    assert_ne!(moved[0].centre, bought[0].centre, "the pack moved");
+    assert!(rig.core.shown.world.grid, "the grid was not toggled again");
+    assert_eq!(rig.camera_target(), start);
 }
 
 #[test]
@@ -1907,8 +2168,9 @@ fn arrow_keys_that_move_packs_do_not_pan_the_camera() {
     let mut rig = Rig::with(Arc::new(NoLog), None, settings, false);
     rig.start_match_against_the_ai();
 
-    // Nothing is selected yet: from the field the arrow keys pan.
-    rig.tab_to("Field");
+    // Nothing is selected yet: from the field, where the screen opens,
+    // the arrow keys pan through their bindings.
+    assert_eq!(rig.focused.as_deref(), Some("Field"));
     let start = rig.camera_target();
     let _ = rig.hold("ArrowLeft", egui::Key::ArrowLeft);
     rig.frames(5);

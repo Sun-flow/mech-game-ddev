@@ -15,7 +15,10 @@
 //!    the match reaches Game over while the menu is open, the menu ... close";
 //!    an open Settings stays, and its Back then leads to whatever screen the
 //!    session is on).
-//! 3. Opens chat on `chat.open`, or on Enter while no control has focus
+//! 3. Takes the frame's presses of Space where Space activates nothing: on
+//!    Build, Battle and Result with nothing open over them, unless the
+//!    setting "Arrow keys move packs" is on (section 12.10; Q216). Opens
+//!    chat on `chat.open`, or on Enter while no control has focus
 //!    (section 10.11); in the lobby, where chat is docked on the right and
 //!    always open (section 10.3), these put focus in its field, and the
 //!    docked panel is drawn before the lobby so the lobby lays out beside it.
@@ -154,6 +157,13 @@ impl Ui {
             self.chat.close(&ctx);
         }
 
+        // Section 12.10 (Q216): on Build, Battle and Result, with no menu,
+        // dialog or panel open over them, Space activates nothing.
+        let space_activates = space_activates(top, self.chat.is_open(), &ctx, input);
+        if !space_activates {
+            focus::drop_space_presses(&ctx);
+        }
+
         let quiet = UiInput {
             actions: &[],
             ..*input
@@ -229,7 +239,10 @@ impl Ui {
         // Section 12.10 (Q153, Q156): the Space and arrow keys a focused
         // control used, which `game` then leaves alone. While a text field
         // has focus or a menu is open `game` produces no action anyway.
-        let keys_taken = focus::keys_taken(&ctx, focus_at_start);
+        // Where Space activates nothing no control used it, so its binding
+        // fires whatever has focus (Q216).
+        let space_owner = focus_at_start.filter(|_| space_activates);
+        let keys_taken = focus::keys_taken(&ctx, space_owner);
         if !out.text_field_focused && !out.menu_open {
             out.keys_taken = keys_taken;
         }
@@ -365,6 +378,19 @@ fn escape_menu_pauses(input: &UiInput<'_>) -> bool {
         &input.view.place,
         Place::Match(in_match) if matches!(in_match.mode, PlayMode::AgainstAi | PlayMode::Replay)
     )
+}
+
+/// Section 10.1 (W1) and section 12.10 (Q156, Q216): whether Space
+/// activates the focused control this frame, as Enter does. It does in
+/// menus, the lobby, dialogs and on every screen but Build, Battle and
+/// Result; the escape menu, Settings or the chat panel open over one of
+/// those three counts as a menu, and `top` is then not that screen or
+/// `chat_open` is set. On those three screens themselves it activates only
+/// with the setting "Arrow keys move packs" on. A text field keeps every
+/// key (section 5.4).
+fn space_activates(top: Screen, chat_open: bool, ctx: &egui::Context, input: &UiInput<'_>) -> bool {
+    let in_game = matches!(top, Screen::Build | Screen::Battle | Screen::RoundResult);
+    !in_game || chat_open || input.settings.controls.arrows_move_packs || ctx.text_edit_focused()
 }
 
 /// Runs `draw` with the frame's keys, text and wheel taken away, and puts

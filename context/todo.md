@@ -45,7 +45,7 @@ The plan, top to bottom. The first unticked box is the next action. Tick a box i
 - [ ] Shared foundation (`deliverables/prototype.md` section 1)
 - [ ] Feature areas (section 2), replacing the old code in `src/`
 - [ ] Cross-cutting passes (section 3)
-- [ ] Replays show the damage chart and match statistics (Q223)
+- [x] Replays show the damage chart and match statistics (Q223)
 
 ## Phase 6: final review and handoff
 
