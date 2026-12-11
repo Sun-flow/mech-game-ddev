@@ -11,7 +11,7 @@ Open the rest when the task touches it:
 | The task | Read |
 | --- | --- |
 | Anything that changes what the game does | `SPECS.md`, the sections involved; [definition-of-done.md](definition-of-done.md) for the items they cover |
-| A point that is unclear, or one treemom has ruled on | [open-questions.md](open-questions.md) and [decisions/](decisions/README.md) |
+| A point that is unclear, or one treemom has ruled on | [open-questions.md](open-questions.md), [questions-answered.md](questions-answered.md) and [decisions/](decisions/README.md) |
 | What treemom asked for in the first place | [brief.md](brief.md). The brief is law. |
 | Why a system is built the way it is | [design/README.md](design/README.md), the design index, then the system's note |
 | A game number | [balance/](balance/README.md), then [reference-balance.md](reference-balance.md) for the first reasoning |
@@ -32,7 +32,8 @@ The first four rows are read by every session (the root `AGENTS.md` imports them
 | `setup.md` | Session routine, repository facts, rules, which source wins, where things go, tools, how the folder is kept small | 2,600 words: the routine, 13 rules and the package table, room for a few rules |
 | `brief.md` | Transcription of every brief source, numbered B0 to B10 | no limit: a transcription that only gains dated messages |
 | `definition-of-done.md` | Numbered, checkable requirements with source and check | 8,500 words: about 300 items today, room for the next milestone's |
-| `open-questions.md` | Open questions with proposed defaults; answered questions | 14,500 words: 225 questions today; a candidate for moving the Answered table to its own file |
+| `open-questions.md` | Open questions, each with a proposed default | 1,500 words: none open today, room for about fifteen with their defaults |
+| `questions-answered.md` | Every answered question with its answer in short and its decision note | no limit: a record that only gains rows |
 | `decisions/` | One note per decision or batch of answers from treemom | 5,200 words per entry; README 200 words: the largest batch of answers so far is just under 5,000 |
 | `playtests/` | One entry per playtest session or batch of feedback: coded, anonymized findings | 600 words per entry; README 1,000 words: an entry is mostly table rows, about 20 findings |
 | `balance/` | One entry per change to a game number: old, new, reason, evidence, effects; the steps such a change follows | 300 words per entry; README 1,000 words: an entry is two tables, the reasoning is in its decision note |
