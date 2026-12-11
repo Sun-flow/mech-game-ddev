@@ -834,3 +834,320 @@ fn a_camera_key_bound_with_ctrl_is_held_until_its_key_is_released() {
     assert!(!input.key_released("KeyI"));
     assert!(!input.camera_input(battle, &[]).pan_up);
 }
+
+// ---------------------------------------------------------------------------
+// Space and the arrow keys: the interface's first (section 12.10, Q153 and
+// Q156; `UiOutput::keys_taken`).
+// ---------------------------------------------------------------------------
+
+fn chord(key: &str) -> KeyChord {
+    KeyChord {
+        key: key.to_string(),
+        ctrl: false,
+        alt: false,
+    }
+}
+
+#[test]
+fn space_recentres_once_when_no_control_took_it() {
+    // Section 12.10: Space "recentres the camera only while no such control
+    // has focus": the action waits for the interface's pass of the frame
+    // that saw the press, and fires after it.
+    let mut input = InputLayer::new();
+    let bindings = Bindings::defaults();
+    let build = gate(InputState::Build);
+    assert_eq!(
+        input.key_pressed(&press("Space"), &bindings, build),
+        KeyRoute::Interface(Some(Action::CameraRecentre))
+    );
+    assert_eq!(
+        input.take_actions(),
+        Vec::new(),
+        "not before the interface saw the key"
+    );
+    input.interface_used(&[], false, false);
+    assert_eq!(input.take_actions(), vec![Action::CameraRecentre]);
+    // Once.
+    input.interface_used(&[], false, false);
+    assert_eq!(input.take_actions(), Vec::new());
+}
+
+#[test]
+fn space_that_a_focused_control_took_fires_nothing() {
+    // Section 12.10: "Space presses a focused button, or toggles or steps
+    // any other control it activates".
+    let mut input = InputLayer::new();
+    let bindings = Bindings::defaults();
+    let result = gate(InputState::Result);
+    let _ = input.key_pressed(&press("Space"), &bindings, result);
+    assert!(input.key_released("Space"));
+    input.interface_used(&[chord("Space")], false, false);
+    assert_eq!(input.take_actions(), Vec::new());
+    input.interface_used(&[], false, false);
+    assert_eq!(input.take_actions(), Vec::new());
+    assert_eq!(input.camera_input(result, &[]), CameraInput::default());
+}
+
+#[test]
+fn an_arrow_key_pans_once_the_interface_left_it() {
+    // Section 12.10: "Elsewhere they are the second keys of the pan
+    // actions by default".
+    let mut input = InputLayer::new();
+    let bindings = Bindings::defaults();
+    let battle = gate(InputState::Battle);
+    for (key, action) in [
+        ("ArrowUp", Action::CameraPanUp),
+        ("ArrowDown", Action::CameraPanDown),
+        ("ArrowLeft", Action::CameraPanLeft),
+        ("ArrowRight", Action::CameraPanRight),
+    ] {
+        assert_eq!(
+            input.key_pressed(&press(key), &bindings, battle),
+            KeyRoute::Interface(Some(action))
+        );
+    }
+    assert_eq!(input.camera_input(battle, &[]), CameraInput::default());
+    input.interface_used(&[], false, false);
+    let began = input.take_actions();
+    assert_eq!(began.len(), 4);
+    let held = input.camera_input(battle, &began);
+    assert!(held.pan_up && held.pan_down && held.pan_left && held.pan_right);
+    assert!(input.key_released("ArrowUp"));
+    assert!(!input.camera_input(battle, &[]).pan_up);
+}
+
+#[test]
+fn an_arrow_key_that_a_focused_group_took_does_not_pan() {
+    // Section 12.10: "they pan the camera unless the focused control is a
+    // group that uses them (such as the shop or the chat panel's list)".
+    let mut input = InputLayer::new();
+    let bindings = Bindings::defaults();
+    let build = gate(InputState::Build);
+    let _ = input.key_pressed(&press("ArrowDown"), &bindings, build);
+    for _ in 0..3 {
+        // Held: the group lists it in every frame.
+        input.interface_used(&[chord("ArrowDown")], false, false);
+        assert_eq!(input.take_actions(), Vec::new());
+        assert!(!input.camera_input(build, &[]).pan_down);
+    }
+    // The press was the group's: the key does not start to pan when the
+    // group lets go of it either.
+    input.interface_used(&[], false, false);
+    assert_eq!(input.take_actions(), Vec::new());
+    assert!(!input.camera_input(build, &[]).pan_down);
+}
+
+#[test]
+fn a_held_arrow_key_stops_panning_while_a_focused_control_lists_it() {
+    // The key went down on the open field and pans; then focus moves to a
+    // group that uses it. "does not pan by them while they are listed".
+    let mut input = InputLayer::new();
+    let bindings = Bindings::defaults();
+    let build = gate(InputState::Build);
+    let _ = input.key_pressed(&press("ArrowLeft"), &bindings, build);
+    let _ = input.key_pressed(&press("KeyW"), &bindings, build);
+    input.interface_used(&[], false, false);
+    let panning = input.camera_input(build, &[]);
+    assert!(panning.pan_left && panning.pan_up);
+
+    input.interface_used(&[chord("ArrowLeft")], false, false);
+    let listed = input.camera_input(build, &[]);
+    assert!(!listed.pan_left, "the listed key does not pan");
+    assert!(listed.pan_up, "another key still does");
+
+    input.interface_used(&[], false, false);
+    assert!(input.camera_input(build, &[]).pan_left);
+}
+
+#[test]
+fn the_same_pan_held_by_another_key_goes_on_while_an_arrow_is_listed() {
+    let mut input = InputLayer::new();
+    let bindings = Bindings::defaults();
+    let build = gate(InputState::Build);
+    let _ = input.key_pressed(&press("ArrowUp"), &bindings, build);
+    let _ = input.key_pressed(&press("KeyW"), &bindings, build);
+    input.interface_used(&[chord("ArrowUp")], false, false);
+    assert!(input.camera_input(build, &[]).pan_up);
+    assert!(input.key_released("KeyW"));
+    assert!(!input.camera_input(build, &[]).pan_up);
+}
+
+#[test]
+fn a_tap_of_space_between_two_frames_still_recentres() {
+    let mut input = InputLayer::new();
+    let bindings = Bindings::defaults();
+    let battle = gate(InputState::Battle);
+    let _ = input.key_pressed(&press("Space"), &bindings, battle);
+    assert!(input.key_released("Space"));
+    input.interface_used(&[], false, false);
+    assert_eq!(input.take_actions(), vec![Action::CameraRecentre]);
+}
+
+#[test]
+fn a_tap_of_an_arrow_key_between_two_frames_holds_nothing() {
+    let mut input = InputLayer::new();
+    let bindings = Bindings::defaults();
+    let battle = gate(InputState::Battle);
+    let _ = input.key_pressed(&press("ArrowUp"), &bindings, battle);
+    assert!(input.key_released("ArrowUp"));
+    input.interface_used(&[], false, false);
+    assert_eq!(input.take_actions(), vec![Action::CameraPanUp]);
+    assert!(!input.camera_input(battle, &[]).pan_up);
+}
+
+#[test]
+fn an_arrow_key_let_go_by_a_lost_window_focus_holds_nothing() {
+    let mut input = InputLayer::new();
+    let bindings = Bindings::defaults();
+    let battle = gate(InputState::Battle);
+    let _ = input.key_pressed(&press("ArrowUp"), &bindings, battle);
+    input.focus_lost();
+    input.interface_used(&[], false, false);
+    assert!(!input.camera_input(battle, &[]).pan_up);
+}
+
+#[test]
+fn a_press_that_opened_a_menu_or_focused_a_text_field_fires_nothing() {
+    // The list is empty "while a text field has focus or a menu is open":
+    // then no action fires anyway (section 12.10), also when it is this
+    // press that opened the menu.
+    let bindings = Bindings::defaults();
+    let build = gate(InputState::Build);
+    for (text_field, menu_open) in [(true, false), (false, true)] {
+        let mut input = InputLayer::new();
+        let _ = input.key_pressed(&press("Space"), &bindings, build);
+        let _ = input.key_pressed(&press("ArrowUp"), &bindings, build);
+        input.interface_used(&[], text_field, menu_open);
+        assert_eq!(input.take_actions(), Vec::new());
+        input.interface_used(&[], false, false);
+        assert_eq!(input.take_actions(), Vec::new());
+        assert!(!input.camera_input(build, &[]).pan_up);
+    }
+}
+
+#[test]
+fn toggle_fullscreen_on_space_still_works_under_a_menu() {
+    // Section 5.4: "with one exception: `display.toggle_fullscreen` still
+    // works under it."
+    let mut bindings = Bindings::defaults();
+    bindings
+        .set(Action::CameraRecentre, 0, None, false)
+        .expect("a slot can be emptied");
+    bindings
+        .set(
+            Action::DisplayToggleFullscreen,
+            1,
+            Some(chord("Space")),
+            false,
+        )
+        .expect("Space is free");
+    let mut input = InputLayer::new();
+    let menu = under_menu(InputState::Build);
+    assert_eq!(
+        input.key_pressed(&press("Space"), &bindings, menu),
+        KeyRoute::Interface(Some(Action::DisplayToggleFullscreen))
+    );
+    input.interface_used(&[], false, true);
+    assert_eq!(input.take_actions(), vec![Action::DisplayToggleFullscreen]);
+    // In a text field, never.
+    let _ = input.key_pressed(&press("Space"), &bindings, menu);
+    input.interface_used(&[], true, true);
+    assert_eq!(input.take_actions(), Vec::new());
+}
+
+#[test]
+fn space_and_the_arrow_keys_under_a_menu_or_in_a_text_field_wait_for_nothing() {
+    let bindings = Bindings::defaults();
+    for gate in [
+        under_menu(InputState::Build),
+        in_text_field(InputState::Build),
+    ] {
+        let mut input = InputLayer::new();
+        for key in ["Space", "ArrowUp"] {
+            assert_eq!(
+                input.key_pressed(&press(key), &bindings, gate),
+                KeyRoute::Interface(None)
+            );
+        }
+        input.interface_used(&[], false, false);
+        assert_eq!(input.take_actions(), Vec::new());
+    }
+}
+
+#[test]
+fn only_bare_space_and_arrow_presses_wait_for_the_interface() {
+    // "Bindings with Ctrl or Alt whose action is active in the current
+    // state are matched before the interface sees the key", Space and the
+    // arrow keys included; and every other key fires as it is pressed.
+    let mut bindings = Bindings::defaults();
+    let ctrl_space = KeyChord {
+        ctrl: true,
+        ..chord("Space")
+    };
+    bindings
+        .set(Action::CameraResetRotation, 1, Some(ctrl_space), false)
+        .expect("Ctrl+Space is free");
+    let alt_up = KeyChord {
+        alt: true,
+        ..chord("ArrowUp")
+    };
+    bindings
+        .set(Action::CameraZoomIn, 1, Some(alt_up), false)
+        .expect("Alt+Up is free");
+    let mut input = InputLayer::new();
+    let build = gate(InputState::Build);
+    assert_eq!(
+        input.key_pressed(&ctrl("Space"), &bindings, build),
+        KeyRoute::Before(Action::CameraResetRotation)
+    );
+    assert_eq!(
+        input.key_pressed(&alt("ArrowUp"), &bindings, build),
+        KeyRoute::Before(Action::CameraZoomIn)
+    );
+    assert_eq!(
+        input.key_pressed(&press("KeyR"), &bindings, build),
+        KeyRoute::Interface(Some(Action::BuildRotate))
+    );
+    assert_eq!(
+        input.take_actions(),
+        vec![
+            Action::CameraResetRotation,
+            Action::CameraZoomIn,
+            Action::BuildRotate
+        ]
+    );
+    // A key taken before the interface is never the interface's to list:
+    // it stays held whatever the list says.
+    input.interface_used(&[chord("ArrowUp")], false, false);
+    assert!(input.camera_input(build, &[]).zoom_in);
+}
+
+#[test]
+fn a_repeat_of_space_or_an_arrow_key_fires_nothing() {
+    let mut input = InputLayer::new();
+    let bindings = Bindings::defaults();
+    let build = gate(InputState::Build);
+    for key in ["Space", "ArrowUp"] {
+        assert_eq!(
+            input.key_pressed(&repeat(key), &bindings, build),
+            KeyRoute::Interface(None)
+        );
+    }
+    input.interface_used(&[], false, false);
+    assert_eq!(input.take_actions(), Vec::new());
+}
+
+#[test]
+fn a_space_or_arrow_key_with_no_binding_waits_for_nothing() {
+    let mut bindings = Bindings::defaults();
+    bindings
+        .set(Action::CameraRecentre, 0, None, false)
+        .expect("a slot can be emptied");
+    let mut input = InputLayer::new();
+    assert_eq!(
+        input.key_pressed(&press("Space"), &bindings, gate(InputState::Build)),
+        KeyRoute::Interface(None)
+    );
+    input.interface_used(&[], false, false);
+    assert_eq!(input.take_actions(), Vec::new());
+}

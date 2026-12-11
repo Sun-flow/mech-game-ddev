@@ -330,7 +330,11 @@ impl Core {
     /// update"), its camera input in that frame's camera step. The window's
     /// events are still handed on in the order of step 1, as they arrive
     /// ([`Core::key_pressed`]), and the actions they fired are this
-    /// frame's.
+    /// frame's. The one exception is a press of Space or an arrow key
+    /// alone, which a focused control may use (section 12.10): "the
+    /// interface sees a key before the actions do", so its action begins
+    /// after this frame's pass, if the pass left the key, and is carried
+    /// out in the next frame with the rest of what the pass returned.
     pub fn frame(
         &mut self,
         now_us: u64,
@@ -376,6 +380,7 @@ impl Core {
             let UiOutput {
                 mut commands,
                 mut requests,
+                mut keys_taken,
                 ..
             } = out;
             out = again;
@@ -383,7 +388,21 @@ impl Core {
             requests.append(&mut out.requests);
             out.commands = commands;
             out.requests = requests;
+            // A press is in the first pass's events only: the keys either
+            // pass lists were taken.
+            for key in std::mem::take(&mut out.keys_taken) {
+                if !keys_taken.contains(&key) {
+                    keys_taken.push(key);
+                }
+            }
+            out.keys_taken = keys_taken;
         }
+        // Step 1 of this frame's keys, finished: the interface has now said
+        // which of Space and the arrow keys a focused control used
+        // (section 12.10), and the actions of those it left begin, for the
+        // next frame, like everything else this pass returned.
+        self.input
+            .interface_used(&out.keys_taken, out.text_field_focused, out.menu_open);
         self.shown = Shown {
             arena_view: out.arena_view,
             menu_open: out.menu_open,
