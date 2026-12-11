@@ -64,6 +64,13 @@ static PROPORTIONS: Proportions = Proportions {
 /// Sections 12.6, 12.9 and 12.12.
 static WORLD_COLOURS: WorldColours = WorldColours {
     ground: Rgb::hex(0x1B1E24),
+    outside: Rgb::hex(0x14171C),
+    arena_edge: Rgb::hex(0x3A424E),
+    grid: Rgb::hex(0x262B33),
+    light: Rgb::hex(0xE8ECF1),
+    debug_reachable: Rgb::hex(0x5AB0FF),
+    debug_unreached: Rgb::hex(0xFF5C8A),
+    debug_uniform_grid: Rgb::hex(0xE8B84A),
     wall: Rgb::hex(0x6B7686),
     deploy_zone_line: Rgb::hex(0x8FA3B8),
     death_mark: Rgb::hex(0xA9B4C2),

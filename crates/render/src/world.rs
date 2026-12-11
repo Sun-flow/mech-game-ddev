@@ -24,7 +24,6 @@ mod digits;
 mod gpu;
 mod memory;
 mod paint;
-mod palette;
 mod planning;
 mod unit_look;
 
@@ -63,7 +62,8 @@ impl WorldPainter {
     }
 
     /// Section 5.4, step 5: draws the world of `input` into `frame`, inside
-    /// the arena view: ground, grid, centre and deploy-zone lines, walls,
+    /// the arena view: the view outside the arena in the outside colour,
+    /// the ground and its edge, grid, centre and deploy-zone lines, walls,
     /// units with their patterns and rims blended between their last two
     /// tick positions (section 6.8), each shape and its pattern turned to
     /// the unit's facing, health bars, barrier rings, projectiles, splash

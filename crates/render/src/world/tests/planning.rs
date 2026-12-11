@@ -8,14 +8,20 @@ use sim::{MatchState, PlacedPack, PlannedPack, PlayerState, RoundPlan};
 
 use super::*;
 use crate::frame::{Drag, PlanningColours, PlanningScene};
-use crate::look::Rgb;
+use crate::look::{Rgb, world_colours};
 use crate::world::canvas::{Bounds, point};
-use crate::world::palette::{LIGHT, SELECTION};
 
 const COLOURS: PlanningColours = PlanningColours {
     movable: Rgb::hex(0x7BD88F),
     invalid: Rgb::hex(0xFF8A80),
+    // Not the theme's #FFD23F, so a test sees that the colour is handed in.
+    selection: Rgb::hex(0x24C8B0),
 };
+
+/// The light marks of section 12.12.
+fn light() -> Rgb {
+    world_colours().light
+}
 
 fn player_with(slot: u8, packs: Vec<PlacedPack>) -> PlayerState {
     PlayerState {
@@ -210,10 +216,11 @@ fn section_10_5_a_movable_pack_has_an_outline_and_a_ground_tint() {
     assert!(!painted(&frame_of(locked), movable));
 }
 
-/// Section 10.5: "the selection, as corner brackets around the pack's box";
-/// "any pack on the field can be selected", another player's included. The
-/// brackets stand 10 pixels outside the box with arms 12 pixels long, as in
-/// the mockups.
+/// Section 10.5: "the selection, as corner brackets around the pack's box,
+/// in the focus ring colour (section 12.12; Q212)", which `game` hands in
+/// as [`PlanningColours::selection`]; "any pack on the field can be
+/// selected", another player's included. The brackets stand 10 pixels
+/// outside the box with arms 12 pixels long, as in the mockups.
 #[test]
 fn section_10_5_the_selection_is_corner_brackets_around_the_box() {
     let build = Build::new();
@@ -221,10 +228,18 @@ fn section_10_5_the_selection_is_corner_brackets_around_the_box() {
     let list = frame_of(build.scene(&selection));
     let sentinels = box_of(UnitKind::Sentinel, SENTINELS);
     let corner = [sentinels.max[0] + 10.0, sentinels.min[1] - 10.0];
-    assert!(painted_at(&list, [corner[0] - 6.0, corner[1]], SELECTION));
-    assert!(painted_at(&list, [corner[0], corner[1] + 6.0], SELECTION));
+    assert!(painted_at(
+        &list,
+        [corner[0] - 6.0, corner[1]],
+        COLOURS.selection
+    ));
+    assert!(painted_at(
+        &list,
+        [corner[0], corner[1] + 6.0],
+        COLOURS.selection
+    ));
     assert!(
-        !painted_at(&list, [SENTINELS[0], corner[1]], SELECTION),
+        !painted_at(&list, [SENTINELS[0], corner[1]], COLOURS.selection),
         "only at the corners"
     );
     // Packs that are not selected carry none.
@@ -232,9 +247,11 @@ fn section_10_5_the_selection_is_corner_brackets_around_the_box() {
     assert!(!painted_at(
         &list,
         [strikers.max[0] + 4.0, strikers.min[1] - 10.0],
-        SELECTION
+        COLOURS.selection
     ));
-    assert!(!painted(&frame_of(build.scene(&[])), SELECTION));
+    assert!(!painted(&frame_of(build.scene(&[])), COLOURS.selection));
+    // The painter keeps no colour of its own for them.
+    assert!(!painted(&list, Rgb::hex(0xFFD23F)));
 }
 
 /// Section 10.5, Move: dragged packs are drawn at their place plus the
@@ -261,7 +278,7 @@ fn section_10_5_dragged_packs_are_drawn_at_their_place_plus_the_offset() {
         assert!(!painted_at(&list, p, entry_colour(1)), "{p:?} is left");
     }
     assert!(
-        !colours_at(&list, shifted(BRUISERS, offset)).contains(&Rgba::opaque(LIGHT)),
+        !colours_at(&list, shifted(BRUISERS, offset)).contains(&Rgba::opaque(light())),
         "no cross"
     );
     assert!(!painted(&list, COLOURS.invalid));
@@ -282,7 +299,7 @@ fn section_10_5_dragged_packs_are_drawn_at_their_place_plus_the_offset() {
     }
     assert_eq!(
         top_at(&list, shifted(BRUISERS, offset)),
-        Some(Rgba::opaque(LIGHT)),
+        Some(Rgba::opaque(light())),
         "the cross"
     );
     let dragged_box = box_of(UnitKind::Bruiser, shifted(BRUISERS, offset));
