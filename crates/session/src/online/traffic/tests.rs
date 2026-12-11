@@ -1410,11 +1410,13 @@ fn r7_14_with_eight_players_a_late_player_who_goes_out_stops_being_late() {
 
 /// R7.14 for a host who is out (treemom, 2026-12-11), seen from a client:
 /// "every client observes the host in the same way", so a host who is out
-/// is not counted late either, and no "Waiting for" shows. Section 7.6: its
-/// connection is closed when nothing has arrived on it for 30 s, as a lost
-/// connection; for a client that is the end of its session with everybody
-/// ("a client whose connection to the host closes treats every other player
-/// as gone").
+/// is not counted late for what a player in the match is late for, and no
+/// "Waiting for" shows: here it says nothing at all in a build phase, where
+/// it owes no `Phase`. (A `Phase` it owes is the one thing every client
+/// still waits on it for: the test below.) Section 7.6: its connection is
+/// closed when nothing has arrived on it for 30 s, as a lost connection;
+/// for a client that is the end of its session with everybody ("a client
+/// whose connection to the host closes treats every other player as gone").
 #[test]
 fn r7_14_a_client_does_not_count_a_host_who_is_out_as_late() {
     let (mut table, mut host, _) = test_8_match_of_wire_host();
@@ -1439,6 +1441,116 @@ fn r7_14_a_client_does_not_count_a_host_who_is_out_as_late() {
     }));
     assert_eq!(count_named(&table, 0, "player_late"), 0);
     assert_eq!(table.banner(0), Some(Banner::ConnectionLost));
+}
+
+/// R7.14, case 5, for a host who is out: "they are the host, and a `Phase`
+/// it owes is missing more than 5 s after it was due ... the one after a
+/// Result screen (due when the observer's screen was done, R7.22)." A host
+/// who is out still starts every phase (R7.7), so the match waits on it for
+/// that as it does on a host who is in the match: a host that keeps its
+/// connection alive and never sends the `Phase` would otherwise hold every
+/// client on "Waiting for the host..." for ever. That the sentence of R7.14
+/// about a player who is out ("never late, and nobody waits for them") does
+/// not cover the `Phase` a host owes is our reading: it was written for a
+/// joiner who is out.
+///
+/// The host here surrenders, and from then on says `Ping` at every step, so
+/// it is never silent. After the first round it sends the `Phase` late: it
+/// is late from 5 s after the client's Result screen was done, "Waiting for
+/// NAME" shows after 2 s more, and it stops being late when the `Phase`
+/// arrives. After the second round it sends none: its allowance, the one
+/// allowance of 60 s for the whole match, runs out, and it is gone.
+#[test]
+fn r7_14_a_client_counts_a_host_who_is_out_as_late_for_a_phase_it_owes_and_at_0_as_gone() {
+    let others = [2u8, 3, 4, 5, 6, 7];
+    let waiting_for_host = Some((Confirmation::Verified, ResultClock::WaitingForHost));
+    let (mut table, mut host, match_id) = test_8_match_of_wire_host();
+    host.say(Message::Surrender(wire::Surrender { from: 0 }));
+    table.step(FRAME_MS);
+    assert_eq!(out_on(&table, 0), vec![0]);
+    assert_eq!(table.end(0), None);
+
+    // Round 1, and the screen's 4 s: the host owes `Phase` (2, 0, build).
+    play_a_round_of_nothing(&mut table, &mut host, &match_id, 1, &others);
+    run_alive(&mut table, &mut host, 0, 100, 4_100);
+    assert_eq!(table.result(0), waiting_for_host);
+    assert_eq!(late_events(&table, 0, 0), Vec::new());
+    // More than 5 s after it was due: late, with close to all of its 60 s.
+    run_alive(&mut table, &mut host, 0, 100, 4_800);
+    assert_eq!(late_events(&table, 0, 0), Vec::new());
+    assert_eq!(table.banner(0), None);
+    run_alive(&mut table, &mut host, 0, 100, 400);
+    let late = late_events(&table, 0, 0);
+    assert!(
+        matches!(late[..], [(true, left_ms)] if left_ms >= 59_600),
+        "{late:?}"
+    );
+    // Late for 2 s: "Waiting for NAME".
+    run_alive(&mut table, &mut host, 0, 100, 2_000);
+    assert!(matches!(
+        table.banner(0),
+        Some(Banner::WaitingFor { slot: Slot(0), .. })
+    ));
+    assert_eq!(table.result(0), waiting_for_host);
+
+    // The `Phase` arrives: no longer late, and what is left of the 60 s is
+    // kept. Late from 5 s after the screen was done to here: between 2 s
+    // and 2.5 s.
+    host.say(Message::Phase(wire::Phase {
+        from: 0,
+        round: 2,
+        attempt: 0,
+        phase: PhaseKind::Build,
+    }));
+    table.step(FRAME_MS);
+    assert_eq!(table.phase(0), Some(PhaseName::Build));
+    assert_eq!(table.in_match(0, |view| view.state.round), 2);
+    let late = late_events(&table, 0, 0);
+    let [(true, _), (false, left_ms)] = late[..] else {
+        panic!("{late:?}");
+    };
+    assert!((57_400..=58_000).contains(&left_ms), "{late:?}");
+    assert_eq!(table.banner(0), None);
+
+    // Round 2: this time the `Phase` it owes never comes. Late again 5 s
+    // after the screen was done.
+    play_a_round_of_nothing(&mut table, &mut host, &match_id, 2, &others);
+    run_alive(&mut table, &mut host, 0, 100, 4_100);
+    assert_eq!(table.result(0), waiting_for_host);
+    run_alive(&mut table, &mut host, 0, 100, 5_200);
+    assert_eq!(late_events(&table, 0, 0).len(), 3);
+    assert_eq!(table.end(0), None);
+    assert_eq!(host.closed_with(), None);
+    // Short of what is left of the allowance, it is still waited for.
+    run_alive(&mut table, &mut host, 0, 100, u64::from(left_ms) - 1_000);
+    assert!(matches!(
+        table.banner(0),
+        Some(Banner::WaitingFor { slot: Slot(0), allowance_left_ms }) if allowance_left_ms <= 1_500
+    ));
+    assert_eq!(table.end(0), None);
+    assert_eq!(host.closed_with(), None);
+
+    // At 0 it is gone: this client "decides by itself, and closes its
+    // connection", and with the host every other player is gone for it.
+    run_alive(&mut table, &mut host, 0, 100, 1_500);
+    assert_eq!(host.closed_with(), Some(0));
+    assert!(table.clients[0].wrote(&EventKind::ConnectionLost {
+        player: Some(Slot(0)),
+        reason: ConnectionLostReason::Overdue,
+    }));
+    assert_eq!(count_named(&table, 0, "connection_lost"), 1);
+    assert_eq!(count_named(&table, 0, "protocol_error"), 0);
+    assert_eq!(table.banner(0), Some(Banner::ConnectionLost));
+    table.in_match(0, |view| {
+        assert!(
+            view.players
+                .iter()
+                .all(|player| player.gone || player.slot == Slot(1))
+        );
+    });
+    let end = table.end(0).expect("game over");
+    assert_eq!(end.outcome, MatchOutcome::Won);
+    assert_eq!(end.reason, FileEndReason::Forfeit);
 }
 
 /// The life points of every player as a client's match state holds them,
