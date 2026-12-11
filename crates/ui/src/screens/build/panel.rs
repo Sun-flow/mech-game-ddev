@@ -23,6 +23,7 @@ use crate::base::theme::{
     COLOURS, CORNER_RADIUS_POINTS, DIVIDER, ITEM_SPACING_POINTS, PANEL_MARGIN_POINTS, SMALL_POINTS,
     colour,
 };
+use crate::screens::battle::raw_sum;
 
 /// Shows the panel in `ui`, its region, for the selection. Returns the tech
 /// whose Buy was pressed, if one was, whether it can be bought or not: the
@@ -215,19 +216,29 @@ fn statistics(ui: &mut Ui, build: &Build<'_>, id: PackId) {
             ui.label(muted(text(&texts::LAST_ROUND)));
             ui.label(muted(text(&texts::WHOLE_MATCH)));
             ui.end_row();
-            let rows: [(&TextEntry, i64, i64); 3] = [
-                (&texts::DAMAGE_DEALT, last.damage_dealt, whole.damage_dealt),
+            // Damage is a raw `Fx` sum (R6.16), shown in whole points
+            // rounded down as on the Result and Game over screens.
+            let rows: [(&TextEntry, String, String); 3] = [
+                (
+                    &texts::DAMAGE_DEALT,
+                    raw_sum(last.damage_dealt),
+                    raw_sum(whole.damage_dealt),
+                ),
                 (
                     &texts::DAMAGE_SOAKED,
-                    last.damage_soaked,
-                    whole.damage_soaked,
+                    raw_sum(last.damage_soaked),
+                    raw_sum(whole.damage_soaked),
                 ),
-                (&texts::KILLS, last.kills.into(), whole.kills.into()),
+                (
+                    &texts::KILLS,
+                    thousands(last.kills.into()),
+                    thousands(whole.kills.into()),
+                ),
             ];
             for (name, last, whole) in rows {
                 ui.label(muted(text(name)));
-                ui.label(thousands(last));
-                ui.label(thousands(whole));
+                ui.label(last);
+                ui.label(whole);
                 ui.end_row();
             }
         });
