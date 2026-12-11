@@ -52,6 +52,10 @@ The plan, top to bottom. The first unticked box is the next action. Tick a box i
 - [ ] Run `deliverables/final-review.md` on Windows and Linux; fix and re-run failures
 - [ ] Close out: tick boxes, log entry, report to treemom with pull request links
 
+## Phase 7: for playtesters
+
+- [ ] Package 36: the feedback form and file (`SPECS.md` 10.14 and 13.10, `deliverables/prototype.md` section 3b); then the root `README.md` section "Report a problem or give feedback" points to it
+
 ## Later
 
 Beyond the first milestone. Nothing here is started until treemom opens the next milestone.
@@ -65,4 +69,5 @@ Beyond the first milestone. Nothing here is started until treemom opens the next
 - The game loads the palettes at start from files in its data folder, so colours change without a rebuild (treemom, 2026-12-11)
 - A strike-out animation for kinds as they are banned on the Draft/ban screen, before they leave the pool for the match (treemom, 2026-12-11; Q218)
 - Other languages; screen-reader support
+- The game uploads feedback reports itself, to a server we run (treemom's note on Q226, 2026-12-11)
 - Old backlog items listed at the end of `legacy.md`
