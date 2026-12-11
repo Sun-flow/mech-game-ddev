@@ -156,8 +156,8 @@ fn section_13_3_a_replay_through_the_frame_from_battle_to_the_main_menu() {
     );
 }
 
-/// Section 13.3: the escape menu pauses the replay, and its Leave leaves
-/// it.
+/// Section 13.3: the escape menu pauses the replay, offers "Leave replay"
+/// and no Surrender, and Leave replay goes back to the main menu.
 #[test]
 fn section_13_3_the_escape_menu_pauses_a_replay_and_leaves_it() {
     let (mut rig, _log) = recording_rig();
@@ -169,10 +169,12 @@ fn section_13_3_the_escape_menu_pauses_a_replay_and_leaves_it() {
     rig.frame_after(LONG_FRAME_US);
     rig.frame_after(LONG_FRAME_US);
     assert_eq!(rig.tick_shown(), paused_at, "paused while the menu is open");
-    rig.activate("Leave match");
-    rig.wait_for("Cancel");
-    rig.activate("Leave match");
-    assert_eq!(rig.shown(), ("menu", None));
+    assert!(
+        rig.control("Surrender").is_none(),
+        "no Surrender in a replay"
+    );
+    rig.activate("Leave replay");
+    assert_eq!(rig.shown(), ("menu", None), "at once, with no question");
 }
 
 /// Section 13.3: "A file that cannot be read, or whose game_version is not
