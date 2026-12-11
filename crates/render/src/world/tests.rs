@@ -257,8 +257,10 @@ fn covers(triangle: [[f32; 2]; 3], p: [f32; 2]) -> bool {
     !(negative && positive) && cross(a, b, c) != 0.0
 }
 
-/// Every triangle of the list with its colour, in paint order.
-pub(super) fn triangles(list: &DrawList) -> impl Iterator<Item = ([[f32; 2]; 3], Rgba)> + '_ {
+/// Every triangle of the list with its colour, in paint order, the
+/// backdrop included: the view outside the arena and the arena's ground,
+/// which are painted first, under everything else (section 12.12).
+pub(super) fn all_triangles(list: &DrawList) -> impl Iterator<Item = ([[f32; 2]; 3], Rgba)> + '_ {
     assert_eq!(list.vertices.len() % 3, 0);
     list.vertices.as_chunks::<3>().0.iter().map(|corners| {
         assert!(corners.iter().all(|v| v.colour == corners[0].colour));
@@ -273,7 +275,26 @@ pub(super) fn triangles(list: &DrawList) -> impl Iterator<Item = ([[f32; 2]; 3],
     })
 }
 
-/// The colours painted at `p`, in paint order.
+/// Every triangle of the list with its colour, in paint order, after the
+/// backdrop: the leading triangles in the outside colour and the ground
+/// colour. The readers below see only these, so "nothing is painted" means
+/// nothing over the ground, and the outside colour, which is also the
+/// pattern ink, is not mistaken for a pattern.
+pub(super) fn triangles(list: &DrawList) -> impl Iterator<Item = ([[f32; 2]; 3], Rgba)> + '_ {
+    let colours = crate::look::world_colours();
+    let backdrop = [Rgba::opaque(colours.outside), Rgba::opaque(colours.ground)];
+    all_triangles(list).skip_while(move |(_, colour)| backdrop.contains(colour))
+}
+
+/// The colours painted at `p`, in paint order, the backdrop included.
+pub(super) fn all_colours_at(list: &DrawList, p: [f32; 2]) -> Vec<Rgba> {
+    all_triangles(list)
+        .filter(|(triangle, _)| covers(*triangle, p))
+        .map(|(_, colour)| colour)
+        .collect()
+}
+
+/// The colours painted at `p` over the backdrop, in paint order.
 pub(super) fn colours_at(list: &DrawList, p: [f32; 2]) -> Vec<Rgba> {
     triangles(list)
         .filter(|(triangle, _)| covers(*triangle, p))

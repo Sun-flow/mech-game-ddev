@@ -184,6 +184,7 @@ fn planning_scene<'a>(
         colours: PlanningColours {
             movable: COLOURS.success,
             invalid: COLOURS.warning,
+            selection: COLOURS.focus_ring,
         },
     }
 }
