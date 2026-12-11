@@ -427,6 +427,30 @@ fn section_10_10_escape_cancels_with_focus_back_on_the_opener() {
     assert!(!harness.state().out.menu_open);
 }
 
+/// Section 10.10: a dialog opened by a mouse click also starts with focus
+/// on Cancel, though the library drops focus on a click in the frame the
+/// dialog opens; Tab then still stays inside the dialog.
+#[test]
+fn section_10_10_a_dialog_opened_by_the_mouse_starts_on_cancel() {
+    let view = menu_view();
+    let mut harness = screen_harness(
+        &view,
+        Fixture::default(),
+        100,
+        SMALLEST_WINDOW,
+        Confirming::default(),
+        confirming,
+    );
+    harness.get_by_label("Sell").click();
+    harness.run_ok();
+    assert!(harness.state().state.open);
+    assert_eq!(focused_label(&harness).as_deref(), Some("Cancel"));
+    press(&mut harness, Modifiers::NONE, Key::Tab);
+    assert_eq!(focused_label(&harness).as_deref(), Some("Sell pack"));
+    press(&mut harness, Modifiers::NONE, Key::Tab);
+    assert_eq!(focused_label(&harness).as_deref(), Some("Cancel"));
+}
+
 /// The action's button confirms; Cancel cancels.
 #[test]
 fn section_10_10_the_buttons_answer() {
@@ -613,6 +637,9 @@ fn section_10_11_the_closed_state() {
     harness.get_by_label("old").click();
     harness.run_ok();
     assert!(harness.state().state.chat.is_open());
+    // A click opens the panel with focus in the field too, though the
+    // library drops focus on a click in the frame the panel opens.
+    assert_eq!(focused_label(&harness).as_deref(), Some("Message"));
 }
 
 fn chat_view_online(lines: &[ChatLine], muted: [bool; Slot::COUNT]) -> OnlineView<'_> {
