@@ -52,6 +52,10 @@ The plan, top to bottom. The first unticked box is the next action. Tick a box i
 - [ ] Run `deliverables/final-review.md` on Windows and Linux; fix and re-run failures
 - [ ] Close out: tick boxes, log entry, report to treemom with pull request links
 
+## Phase 7: for playtesters
+
+- [ ] Package 36: the "Report a problem" form and the feedback file (`SPECS.md` 10.14 and 13.10, `deliverables/prototype.md` section 3b); then the root `README.md` section "Report a problem or give feedback" points to it
+
 ## Later
 
 Beyond the first milestone. Nothing here is started until treemom opens the next milestone.
