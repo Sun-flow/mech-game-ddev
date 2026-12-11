@@ -180,6 +180,11 @@ impl MatchSnap {
     /// order of rounds and phases still only moves forward. Later is a
     /// build phase of a later round, the replay of a later round, or the
     /// replay of the round whose attempt 0 this client is in.
+    ///
+    /// Later is not yet "can be followed": whether the match can go there
+    /// from where this client stands is the match flow's to say, and a
+    /// later `Phase` it cannot follow is still a protocol error
+    /// (`traffic/client.rs`, `follow_as_out`).
     pub(in crate::online) fn out_player_may_follow(&self, asked: (u32, u8, PhaseKind)) -> bool {
         if self.is_in(self.local) {
             return false;
