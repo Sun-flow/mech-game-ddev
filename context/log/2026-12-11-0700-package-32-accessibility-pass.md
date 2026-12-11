@@ -1,0 +1,8 @@
+# Build package 32: accessibility pass over every screen
+
+- Date and who: 2026-12-11, Claude (Opus at high effort writes, tier Standard; no second reading)
+- PR and branch: see the pull request of `claude/project-thread-e5t3yv` (stacked on PR 74, `claude/project-thread-nhnx3c`, with the branches of PRs 66, 67, 70 and 72 merged in)
+- Input: SPECS.md 15.6 package 32; sections 10 and 11; 13.3 for the replay escape menu (gap G31-2 from package 31)
+- Changed: `ui/src/base/access/harness.rs` (arrow-key walk of a group, R11.8 b), new R11.8 checks (online lobby beside its docked chat, main menu while hosting starts, Join panel after an unreachable host, escape menu over a replay) and arrow walks over every group (lobby team entries, ban cards, shop, settings page list, battle speeds, result and game-over charts, game-over player buttons); escape menu "Leave replay" with no Surrender in a replay, wired in `game`; locked ban cards drawn at 50% (section 10.1), `faded_painter` moved to `base::pieces`; screens use the base's kind and pack names and one `match_entry`; `game` builds again after merging the ghost's removal (Q136) and the selection colour (Q212), and its input test follows Z = sell (Q159)
+- Verified: `cargo fmt --check` clean; `cargo clippy --all-targets --locked -- -D warnings` clean; `cargo test --workspace --locked` 2,201 passed, 0 failed, 2 ignored; `python3 context/check.py` OK. Not run: anything on screen (fade, focus ring, lobby and chat layout, keys' feel) and Windows; left for the R11.9 walkthrough
+- Open: readings R32-a (Leave replay asks no question), R32-b (locked and revealed ban cards are faded as disabled controls); the Build refusal notice is not a live region (no screen-reader support in the milestone, section 11)
