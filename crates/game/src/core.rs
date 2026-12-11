@@ -5,6 +5,7 @@
 //! operating system can do, which come back as [`Effect`]s. A test drives
 //! the same code with a fake clock, fake input and a seeded random source.
 
+use std::num::NonZeroUsize;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Instant;
@@ -517,13 +518,18 @@ impl Core {
             now_ms: self.now_ms,
             app: &app,
         };
-        ctx.begin_pass(raw);
-        let out = self.ui.frame(ctx, &input);
+        // One pass per call: the frame decides itself when the interface is
+        // laid out again. `run_pass` rather than a pass begun and ended by
+        // hand, because only it counts the interface library's frames, which
+        // the screens wait on (the Join panel's clipboard read, focus).
+        ctx.options_mut(|options| options.max_passes = NonZeroUsize::MIN);
+        let mut out = UiOutput::default();
+        let picture = ctx.run_pass(raw, |ctx| out = self.ui.frame(ctx, &input));
         #[cfg(test)]
         {
             self.interface_saw = Some((self.camera, out.arena_view));
         }
-        (ctx.end_pass(), out)
+        (picture, out)
     }
 
     /// A command of the interface goes to the session, which applies it at
