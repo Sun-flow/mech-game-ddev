@@ -30,6 +30,10 @@ Every stage: tests first, from the spec (CQ2, CQ3, CQ4, CQ5, CQ6); the spec lead
 - [ ] Windows and Linux builds (TC6)
 - [x] Root `README.md` rewritten, `balance/` removed, the `condense-repo` skill still present (P17, P18, S11)
 
+## 3b. After the first milestone, for playtesters
+
+- [ ] Feedback form and feedback file, `SPECS.md` 10.14 and 13.10 (LG5, LG6)
+
 ## 4. Final review
 
 - [ ] Run [final-review.md](final-review.md) (W9); stop at the first milestone (P13)
