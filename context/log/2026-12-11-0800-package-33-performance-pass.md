@@ -1,0 +1,10 @@
+# Build package 33: performance pass against the budgets
+
+- Date and who: 2026-12-11, Claude (tier Deep: Fable at high effort writes; Opus at high effort did the second reading of the diff)
+- PR and branch: see the pull request of `claude/project-thread-yt87b9` (stacked on PR 75, `claude/project-thread-e5t3yv`)
+- Input: SPECS.md 15.6 package 33; sections 9 and 13.6 (with 13.8, R6.5, R8.3, R8.4, R8.8, R8.9)
+- Changed: `sim` target search visits the grid unsorted and takes the minimum of (squared distance, ID) (R8.3, R6.5); Taunt and projectile barrier tests look in grids of the taunting Sentinels and of barrier units only; the hit-disc lookup reaches step + widest hit disc + 1. Golden digests unchanged. New tests: budget 8 (`session/tests/budget.rs`, bytes sent per second per client in a two-client battle at 1x) and budget 9 (`protocol/tests/budget.rs`, largest legal round plan 180 bytes). Cargo's unused-dependency lint is on as `warn`.
+- Measured (release, 4-core 2.1 GHz cloud VM, headless): budget 1 1.32 to 0.72 ms; budget 2 9.2 to 12.2 down to 3.8 to 4.4 ms; budget 3 3.15 to 2.54 ms; budget 4 0.17 ms; budget 10 0.71 ms; budget 8 49 B/s per client (busiest second 96 B); budget 9 180 bytes. Budgets 5 and 6 on software rendering (lavapipe, no GPU) at 1,920 x 1,080: p95 26 ms, over, set by the software rasterizer, not a measurement of the budget; budget 7 resident size 266 to 283 MB on software rendering.
+- Verified: `cargo fmt --check` clean; `cargo clippy --all-targets --locked -- -D warnings` clean; `cargo test --workspace --locked` 2,210 passed, 0 failed, 2 ignored; golden scenarios identical; `python3 context/check.py` OK
+- Not run: budgets 5, 6 and 7 on a real GPU at 1,920 x 1,080 on the reference machine class, and Windows: owed on treemom's PC
+- Open: G33-1 four unused dependencies stay (three are pinned by the 5.1 tests that read "may depend on" as "exactly", `tracing-appender` waits on treemom), so the lint warns and the gate does not fail on it; readings R33-a to R33-c in the pull request
