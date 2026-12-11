@@ -14,7 +14,9 @@ use super::*;
 use crate::Screen;
 use crate::base::access::harness::{Fixture, SampleMatch, ban_phase, check_screen, press};
 use crate::base::context::ScreenRequest;
-use crate::screens::draft_ban::tests::{driven_harness, focused, shows, stops};
+use crate::screens::draft_ban::tests::{
+    driven_harness, focused, shows, shows_part, stops, with_debug_tools,
+};
 
 static NO_PLAN: RoundPlan = RoundPlan {
     packs: Vec::new(),
@@ -290,19 +292,32 @@ fn section_10_10_leave_after_confirming() {
     }
 }
 
-/// Section 10.10 and R7.21: on the Result screen Surrender is disabled with
-/// the note "The round is being confirmed"; once the other player of a duel
-/// has gone, with "The other player has left".
+/// Section 10.10 and R7.21 (Q203, Q204): on the Result screen Surrender is
+/// disabled with the note "Not available on the Result screen", or, with
+/// the debug tools on, "The round is being confirmed"; once the other
+/// player of a duel has gone, with "The other player has left".
 #[test]
 fn r7_21_surrender_disabled_with_its_note() {
     let sample = SampleMatch::new();
-    for (blocked, note) in [
+    for (blocked, debug_tools, note) in [
         (
             SurrenderBlocked::RoundBeingConfirmed,
+            false,
+            "Not available on the Result screen",
+        ),
+        (
+            SurrenderBlocked::RoundBeingConfirmed,
+            true,
             "The round is being confirmed",
         ),
         (
             SurrenderBlocked::OtherPlayerLeft,
+            false,
+            "The other player has left",
+        ),
+        (
+            SurrenderBlocked::OtherPlayerLeft,
+            true,
             "The other player has left",
         ),
     ] {
@@ -311,8 +326,16 @@ fn r7_21_surrender_disabled_with_its_note() {
             Err(blocked),
             false,
         );
-        let mut harness = driven_harness(&view, Fixture::default(), show);
+        let fixture = if debug_tools {
+            with_debug_tools(Fixture::default())
+        } else {
+            Fixture::default()
+        };
+        let mut harness = driven_harness(&view, fixture, show);
         assert!(shows(&harness, note), "{note}");
+        if !debug_tools {
+            assert!(!shows_part(&harness, "confirmed"), "Q203");
+        }
         assert_eq!(stops(&mut harness), ["Resume", "Settings", "Leave match"]);
         harness.get_by_label("Surrender").click();
         harness.run_ok();

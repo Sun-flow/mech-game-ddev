@@ -3,8 +3,8 @@
 //! Owned by package 27, which fills in this file: the fields of [`State`],
 //! the body of [`show`] and the entries of [`TEXT`].
 //!
-//! The match top bar; a line for each other player who asked for a
-//! rematch; "Match over", the headline and the reason; a warning line naming
+//! No match top bar (section 10.1, Q194): at the top centre the banner and
+//! a line for each other player who asked for a rematch; "Match over", the headline and the reason; a warning line naming
 //! the rounds that did not count; then the table of rounds, the best packs
 //! of the match and the match statistics (UI11) in panels that scroll; and a
 //! fixed row of buttons at the bottom: Rematch, Save match file, Settings,
@@ -26,13 +26,13 @@ use settings::Action;
 use sim::{MatchState, PackId, RoundOutcome, Slot, TeamId, UnitId, UnitKind};
 
 use super::battle::{raw_sum, warning_sign};
-use super::draft_ban::kind_name;
+use super::draft_ban::{kind_name, top_centre_lines};
 use crate::Screen;
 use crate::base::context::{ScreenContext, text};
 use crate::base::focus::{self, Group, GroupAxis};
 use crate::base::pieces::{
-    Looks, NAME, NUMBER, SWATCH_POINTS, fill, match_name, match_top_bar, paint_kind_icon,
-    paint_swatch, team_swatch, thousands,
+    Looks, NAME, NUMBER, SWATCH_POINTS, fill, match_name, paint_kind_icon, paint_swatch,
+    team_swatch, thousands,
 };
 use crate::base::text::TextEntry;
 use crate::base::theme::{
@@ -89,10 +89,18 @@ pub const DRAW: TextEntry = TextEntry {
     english: "Draw",
 };
 
-/// Section 10.8: the headline when the results could not be verified.
+/// Section 10.8: the headline when the results could not be verified, as
+/// the debug tools show it (Q214).
 pub const NOT_VERIFIED: TextEntry = TextEntry {
     key: "game_over.not_verified",
     english: "Match ended: results could not be verified",
+};
+
+/// Section 10.8: the same headline without the debug tools, which says
+/// nothing about verification (Q214).
+pub const NOT_COMPLETED: TextEntry = TextEntry {
+    key: "game_over.not_completed",
+    english: "Match ended: it could not be completed",
 };
 
 /// Section 10.8: the reason, on life points.
@@ -209,16 +217,23 @@ pub const ROUND_NOT_FINISHED: TextEntry = TextEntry {
     english: "Not finished",
 };
 
-/// A round in the table that was not verified.
-pub const STATUS_NOT_VERIFIED: TextEntry = TextEntry {
-    key: "game_over.status_not_verified",
-    english: "not verified",
+/// A round in the table that did not count, without the debug tools
+/// (Q214).
+pub const STATUS_DID_NOT_COUNT: TextEntry = TextEntry {
+    key: "game_over.status_did_not_count",
+    english: "Did not count",
 };
 
-/// A round in the table that was not confirmed.
+/// A round in the table that was not verified, as the debug tools show it.
+pub const STATUS_NOT_VERIFIED: TextEntry = TextEntry {
+    key: "game_over.status_not_verified",
+    english: "Did not count (not verified)",
+};
+
+/// A round in the table that was not confirmed, as the debug tools show it.
 pub const STATUS_NOT_CONFIRMED: TextEntry = TextEntry {
     key: "game_over.status_not_confirmed",
-    english: "not confirmed",
+    english: "Did not count (not confirmed)",
 };
 
 /// When no round reached a battle: the match ended in the ban phase or in
@@ -385,6 +400,7 @@ pub const TEXT: &[TextEntry] = &[
     WINS,
     DRAW,
     NOT_VERIFIED,
+    NOT_COMPLETED,
     REACHED_ZERO,
     SURRENDERED,
     DISCONNECTED,
@@ -404,6 +420,7 @@ pub const TEXT: &[TextEntry] = &[
     ROUND_DRAW,
     ROUND_TIMEOUT,
     ROUND_NOT_FINISHED,
+    STATUS_DID_NOT_COUNT,
     STATUS_NOT_VERIFIED,
     STATUS_NOT_CONFIRMED,
     NO_ROUNDS,
@@ -468,10 +485,20 @@ fn entry_of(in_match: &MatchView<'_>, slot: Slot) -> u8 {
 
 /// Section 10.8: the headline's words, the player whose swatch goes with
 /// them, and whether it carries the warning icon: "You win", "NAME wins the
-/// match", "Draw", or "Match ended: results could not be verified". A replay
-/// is seen from no one's side, so it always names the winner.
-pub fn headline(in_match: &MatchView<'_>, over: &GameOverView<'_>) -> (String, Option<Slot>, bool) {
-    let not_verified = (text(&NOT_VERIFIED).to_string(), None, true);
+/// match", "Draw", or "Match ended: it could not be completed" ("Match
+/// ended: results could not be verified" with the debug tools on, Q214). A
+/// replay is seen from no one's side, so it always names the winner.
+pub fn headline(
+    in_match: &MatchView<'_>,
+    over: &GameOverView<'_>,
+    debug_tools: bool,
+) -> (String, Option<Slot>, bool) {
+    let entry = if debug_tools {
+        &NOT_VERIFIED
+    } else {
+        &NOT_COMPLETED
+    };
+    let not_verified = (text(entry).to_string(), None, true);
     match over.end.outcome {
         MatchOutcome::Won => {
             let Some(winner) = over
@@ -542,8 +569,9 @@ pub fn reason(in_match: &MatchView<'_>, over: &GameOverView<'_>) -> Option<(Stri
 
 /// Section 10.8: the warning line naming the rounds that were not verified
 /// or not confirmed; `None` when every round counted, so the screen says
-/// nothing about it (A94).
-pub fn did_not_count(rounds: &[RoundSummary]) -> Option<String> {
+/// nothing about it (A94). Without the debug tools it names the rounds
+/// alone; with them, each with its verification words (Q214).
+pub fn did_not_count(rounds: &[RoundSummary], debug_tools: bool) -> Option<String> {
     let items: Vec<String> = rounds
         .iter()
         .filter_map(|summary| {
@@ -552,7 +580,12 @@ pub fn did_not_count(rounds: &[RoundSummary]) -> Option<String> {
                 AttemptStatus::NotConfirmed => &ROUND_NOT_CONFIRMED,
                 AttemptStatus::Verified | AttemptStatus::NotFinished => return None,
             };
-            Some(fill(entry, &[(NUMBER, &summary.round.to_string())]))
+            let number = summary.round.to_string();
+            Some(if debug_tools {
+                fill(entry, &[(NUMBER, &number)])
+            } else {
+                number
+            })
         })
         .collect();
     let entry = match items.len() {
@@ -582,13 +615,17 @@ pub fn round_winner(in_match: &MatchView<'_>, summary: &RoundSummary) -> (String
     }
 }
 
-/// The table's word for a round that did not count; nothing for the others.
-pub fn round_status(summary: &RoundSummary) -> Option<&'static str> {
-    match summary.status {
-        AttemptStatus::NotVerified => Some(text(&STATUS_NOT_VERIFIED)),
-        AttemptStatus::NotConfirmed => Some(text(&STATUS_NOT_CONFIRMED)),
-        AttemptStatus::Verified | AttemptStatus::NotFinished => None,
-    }
+/// The table's words for a round that did not count, "Did not count", with
+/// the debug tools on followed by why in brackets (Q214); nothing for the
+/// others.
+pub fn round_status(summary: &RoundSummary, debug_tools: bool) -> Option<&'static str> {
+    let entry = match summary.status {
+        AttemptStatus::NotVerified if debug_tools => &STATUS_NOT_VERIFIED,
+        AttemptStatus::NotConfirmed if debug_tools => &STATUS_NOT_CONFIRMED,
+        AttemptStatus::NotVerified | AttemptStatus::NotConfirmed => &STATUS_DID_NOT_COUNT,
+        AttemptStatus::Verified | AttemptStatus::NotFinished => return None,
+    };
+    Some(text(entry))
 }
 
 /// What a best pack is best at.
@@ -905,8 +942,6 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     let PhaseView::GameOver(over) = &in_match.phase else {
         return;
     };
-    match_top_bar(context, |_| {});
-
     let replay = in_match.mode == PlayMode::Replay;
     let wants = local_wants(in_match);
     let can_rematch = over.rematch_available && !replay;
@@ -928,18 +963,14 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     if focus::take_escape(context.egui) {
         pressed.push(Button::MainMenu);
     }
-    // Focus starts on Rematch, as in the mockup, or on the first button
-    // that can be pressed; back from Settings it returns to Settings (W6).
-    let focus_on = if context.opened {
+    // Focus starts on the first control, where the router put it (section
+    // 10.1, Q198); back from Settings it returns to Settings (W6).
+    let focus_on = if context.opened
+        && std::mem::take(&mut state.from_settings)
+        && buttons.contains(&Button::Settings)
+    {
         focus::start_on_nothing(context.egui);
-        if std::mem::take(&mut state.from_settings) && buttons.contains(&Button::Settings) {
-            Some(Button::Settings)
-        } else {
-            buttons
-                .iter()
-                .copied()
-                .find(|button| *button != Button::Rematch || can_rematch)
-        }
+        Some(Button::Settings)
     } else {
         None
     };
@@ -948,14 +979,18 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
         in_match,
         looks: context.looks,
         weight: context.input.settings.interface.team_patterns,
+        debug_tools: context.input.app.debug_tools,
     };
     let kept = context.input.app.kept_match_file.filter(|_| !replay);
     let ui = &mut *context.ui;
-    for line in rematch_banners(in_match) {
-        ui.vertical_centered(|ui| {
-            ui.label(RichText::new(line).color(colour(COLOURS.accent)));
-        });
-    }
+    // Section 10.8 (Q194): no match top bar; the banner and "NAME wants a
+    // rematch" at the top centre, where the banner goes.
+    top_centre_lines(
+        ui,
+        in_match,
+        view.online.banner.as_ref(),
+        &rematch_banners(in_match),
+    );
     let whole = ui.available_rect_before_wrap();
     let line_height = ui.text_style_height(&TextStyle::Body);
     let footer_height = CONTROL_HEIGHT_POINTS
@@ -1042,6 +1077,9 @@ struct Parts<'c, 'v> {
     in_match: &'c MatchView<'v>,
     looks: Looks,
     weight: settings::TeamPatterns,
+    /// Whether the debug tools are on, which show the verification words
+    /// (section 10.1, Q214).
+    debug_tools: bool,
 }
 
 impl Parts<'_, '_> {
@@ -1078,13 +1116,13 @@ fn contents(
                 .color(colour(COLOURS.muted_text)),
         );
     });
-    let (words, winner, alert) = headline(in_match, over);
+    let (words, winner, alert) = headline(in_match, over, parts.debug_tools);
     let style = RichText::new(words).size(HEADING_POINTS * 1.5).strong();
     centred_line(ui, parts, winner, alert, style);
     if let Some((words, slot)) = reason(in_match, over) {
         centred_line(ui, parts, slot, false, RichText::new(words));
     }
-    if let Some(words) = did_not_count(over.rounds) {
+    if let Some(words) = did_not_count(over.rounds, parts.debug_tools) {
         centred_line(
             ui,
             parts,
@@ -1213,7 +1251,7 @@ fn rounds_table(ui: &mut Ui, parts: Parts<'_, '_>, rounds: &[RoundSummary]) {
                         ui.label(muted(&words));
                     }
                 }
-                match round_status(summary) {
+                match round_status(summary, parts.debug_tools) {
                     Some(status) => {
                         ui.horizontal(|ui| {
                             warning_sign(ui);

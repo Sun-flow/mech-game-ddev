@@ -87,10 +87,18 @@ pub const LEAVE_QUESTION: TextEntry = TextEntry {
     english: "Leave the match?",
 };
 
-/// Section 10.10 and R7.21: why Surrender is disabled on the Result screen.
+/// Section 10.10 and R7.21: why Surrender is disabled on the Result screen,
+/// with the debug tools on.
 pub const ROUND_BEING_CONFIRMED: TextEntry = TextEntry {
     key: "escape_menu.round_being_confirmed",
     english: "The round is being confirmed",
+};
+
+/// Section 10.10 and R7.21: why Surrender is disabled on the Result screen,
+/// without the debug tools, which say nothing about verification (Q203).
+pub const NOT_ON_RESULT_SCREEN: TextEntry = TextEntry {
+    key: "escape_menu.not_on_result_screen",
+    english: "Not available on the Result screen",
 };
 
 /// R7.21: why Surrender is disabled once the other player of a duel is
@@ -150,6 +158,7 @@ pub const TEXT: &[TextEntry] = &[
     LEAVE_FORFEITS_QUESTION,
     LEAVE_QUESTION,
     ROUND_BEING_CONFIRMED,
+    NOT_ON_RESULT_SCREEN,
     OTHER_PLAYER_LEFT,
     BAN_TIMER,
     BUILD_TIMER,
@@ -196,10 +205,12 @@ pub fn status_line(in_match: &MatchView<'_>) -> Option<String> {
     }
 }
 
-/// Why Surrender is disabled, if it is (R7.21).
-fn surrender_note(blocked: SurrenderBlocked) -> &'static str {
+/// Why Surrender is disabled, if it is (R7.21). On the Result screen the
+/// note speaks of confirming only while the debug tools are on (Q203).
+fn surrender_note(blocked: SurrenderBlocked, debug_tools: bool) -> &'static str {
     match blocked {
-        SurrenderBlocked::RoundBeingConfirmed => text(&ROUND_BEING_CONFIRMED),
+        SurrenderBlocked::RoundBeingConfirmed if debug_tools => text(&ROUND_BEING_CONFIRMED),
+        SurrenderBlocked::RoundBeingConfirmed => text(&NOT_ON_RESULT_SCREEN),
         SurrenderBlocked::OtherPlayerLeft => text(&OTHER_PLAYER_LEFT),
     }
 }
@@ -212,6 +223,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
         return;
     };
     let escape = in_match.escape;
+    let debug_tools = context.input.app.debug_tools;
     let status = status_line(in_match);
     let ctx = context.egui.clone();
     let opening = context.opened && focus::focused(&ctx).is_none();
@@ -239,7 +251,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
             );
             if let Err(blocked) = escape.surrender {
                 ui.label(
-                    RichText::new(surrender_note(blocked))
+                    RichText::new(surrender_note(blocked, debug_tools))
                         .small()
                         .color(colour(COLOURS.muted_text)),
                 );
