@@ -5,7 +5,8 @@
 //!
 //! The lobby is the host's (section 7.3): every change here is a command,
 //! and what the seats, the settings and Start look like comes back in the
-//! view (`LobbyView`). Chat is drawn over the screen by the router.
+//! view (`LobbyView`). In an online lobby the router docks chat on the right
+//! and the lobby lays out in the space left of it.
 
 #[cfg(test)]
 mod tests;
@@ -20,14 +21,15 @@ use settings::TeamPatterns;
 use sim::Slot;
 
 use super::settings::shared::{
-    Step, dialog, invite_job, paint_padlock, paint_tick, paint_underline, step_choice, stepper,
+    Step, invite_job, paint_padlock, paint_tick, paint_underline, step_choice, stepper,
     success_line,
 };
 use crate::Screen;
 use crate::base::context::{ScreenContext, text};
 use crate::base::focus::{self, Group, GroupAxis};
 use crate::base::pieces::{
-    CANCEL, Looks, NUMBER, TEAM_NAMES, display_name, fill, paint_swatch, team_swatch,
+    Answer, Looks, NUMBER, TEAM_NAMES, confirmation_dialog, display_name, fill, paint_swatch,
+    team_swatch,
 };
 use crate::base::text::TextEntry;
 use crate::base::theme::{
@@ -98,7 +100,12 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     let invite = shown_invite(context, lobby);
     let looks = context.looks;
     let weight = context.input.settings.interface.team_patterns;
-    let whole = context.ui.max_rect().shrink(PANEL_MARGIN_POINTS);
+    // The space the router leaves: in an online lobby chat is docked on the
+    // right (section 10.3), and the lobby lays out left of it.
+    let whole = context
+        .ui
+        .available_rect_before_wrap()
+        .shrink(PANEL_MARGIN_POINTS);
     context
         .ui
         .scope_builder(egui::UiBuilder::new().max_rect(whole), |ui| {
@@ -160,14 +167,13 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
         };
         // A confirmation (section 10.10): the action, then Cancel, with
         // focus on Cancel and Escape as Cancel.
-        let buttons = [text(&LEAVE), text(&CANCEL)];
-        match dialog(context, "lobby_leave", text(question), &buttons, 1) {
-            Some(0) => {
+        match confirmation_dialog(context, "lobby_leave", text(question), text(&LEAVE)) {
+            Answer::Confirmed => {
                 state.confirm_leave = false;
                 context.out.commands.push(Command::Leave);
             }
-            Some(_) => state.confirm_leave = false,
-            None => {}
+            Answer::Cancelled => state.confirm_leave = false,
+            Answer::Waiting => {}
         }
     } else if focus::take_escape(context.egui) {
         // Section 10.3: Escape is Leave, which then asks.

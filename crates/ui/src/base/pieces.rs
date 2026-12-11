@@ -36,7 +36,7 @@ mod chat;
 #[cfg(test)]
 mod tests;
 
-pub use chat::{ChatPlayer, ChatState, chat_players, show_chat};
+pub use chat::{ChatPlayer, ChatState, chat_players, show_chat, show_docked_chat};
 
 use egui::epaint::Mesh;
 use egui::{

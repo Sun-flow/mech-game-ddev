@@ -72,6 +72,9 @@ pub struct ControlSettings {
     pub edge_scrolling: bool,
     /// `camera_easing_ms`: 0 to 300; default 100.
     pub camera_easing_ms: u32,
+    /// `arrows_move_packs`: the accessibility setting "Arrow keys move
+    /// packs" of section 12.11 (Q148); default off.
+    pub arrows_move_packs: bool,
     /// `[controls.bindings]`: the keys of every action. The file holds one
     /// entry per action that differs from its default.
     pub bindings: Bindings,
@@ -242,6 +245,7 @@ impl Default for Settings {
                 rotation_speed: range(NumberSetting::RotationSpeed).default,
                 edge_scrolling: false,
                 camera_easing_ms: range(NumberSetting::CameraEasingMs).default,
+                arrows_move_packs: false,
                 bindings: Bindings::defaults(),
             },
             interface: InterfaceSettings {

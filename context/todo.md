@@ -61,5 +61,6 @@ Beyond the first milestone. Nothing here is started until treemom opens the next
 - Player commands during battle
 - More customization than team colour
 - Audio
+- The game loads the palettes at start from files in its data folder, so colours change without a rebuild (treemom, 2026-12-11)
 - Other languages; screen-reader support
 - Old backlog items listed at the end of `legacy.md`
