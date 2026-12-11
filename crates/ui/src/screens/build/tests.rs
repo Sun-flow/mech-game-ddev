@@ -1205,6 +1205,13 @@ fn section_10_5_with_the_setting_the_arrow_keys_move_the_selected_packs() {
     harness.key_down(Key::ArrowDown);
     harness.step();
     assert!(!harness.state().out.camera.pan_down);
+    // Section 12.10 (Q153): the field holds the arrow keys while they move
+    // packs, so the base tells `game` not to pan by them.
+    let taken = crate::base::focus::keys_taken(&harness.ctx, None);
+    assert!(
+        taken.iter().any(|chord| chord.key == "ArrowDown"),
+        "{taken:?}"
+    );
     harness.key_up(Key::ArrowDown);
     harness.run_ok();
     assert_eq!(
@@ -1232,6 +1239,8 @@ fn section_10_5_the_arrow_keys_pan_also_with_packs_selected() {
     harness.step();
     harness.step();
     assert!(harness.state().out.camera.pan_right);
+    // Section 12.10 (Q153): panning, the field does not hold them.
+    assert!(crate::base::focus::keys_taken(&harness.ctx, None).is_empty());
     assert!(!harness.state().out.camera.pan_left);
     harness.key_up(Key::ArrowRight);
     harness.step();

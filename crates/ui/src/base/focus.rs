@@ -142,6 +142,105 @@ pub fn end_frame(ctx: &Context) {
     paint_ring(ctx);
 }
 
+/// Section 12.10 (Q153): a focused control holds `keys` this frame, so
+/// they are not the camera's while they are pressed or held. A group holds
+/// the arrow keys of its axis while its current item has focus (done by
+/// [`Group::item`]); the field of the Build screen holds all four while
+/// they move packs. The router lists the held keys that are pressed or
+/// down in `UiOutput::keys_taken` at the end of the frame.
+pub fn hold_keys(ctx: &Context, keys: &[Key]) {
+    ctx.data_mut(|data| {
+        let held = data.get_temp_mut_or_default::<Vec<Key>>(held_keys_id());
+        for key in keys {
+            if !held.contains(key) {
+                held.push(*key);
+            }
+        }
+    });
+}
+
+/// Section 12.10 (Q156): the focused control `id` senses clicks but does
+/// not use Space, which then recentres the camera: the field of the Build
+/// screen, which takes focus on a click (section 10.5). Called each frame
+/// it has focus.
+pub fn leave_space(ctx: &Context, id: Id) {
+    ctx.data_mut(|data| data.insert_temp(leaves_space_id(), id));
+}
+
+/// Where a frame's [`hold_keys`] are kept until the router reads them.
+fn held_keys_id() -> Id {
+    Id::unique("focus::held_keys")
+}
+
+/// Where a frame's [`leave_space`] is kept until the router reads it.
+fn leaves_space_id() -> Id {
+    Id::unique("focus::leaves_space")
+}
+
+/// The keys `keys_taken` can hold: Space and the arrow keys, with the
+/// names the settings file gives them.
+const TAKEABLE: [(Key, &str); 5] = [
+    (Key::Space, "Space"),
+    (Key::ArrowUp, "ArrowUp"),
+    (Key::ArrowDown, "ArrowDown"),
+    (Key::ArrowLeft, "ArrowLeft"),
+    (Key::ArrowRight, "ArrowRight"),
+];
+
+/// The router's start of a frame for [`keys_taken`]: the control that had
+/// focus as the frame began, the one Space activates this frame.
+pub(crate) fn focus_at_start(ctx: &Context) -> Option<Id> {
+    focused(ctx)
+}
+
+/// The router's end of a frame (section 12.10, Q153 and Q156): the Space
+/// and arrow keys a focused control used, pressed or held this frame,
+/// each once, in the order of [`TAKEABLE`]. Space counts when it was
+/// pressed without Ctrl or Alt and `focus_at_start` is an enabled control
+/// that senses clicks (Space presses, toggles or steps it) and did not
+/// [`leave_space`]; an arrow key counts when a focused control held it and
+/// it was pressed or is down. Clears what the frame held.
+pub(crate) fn keys_taken(ctx: &Context, focus_at_start: Option<Id>) -> Vec<settings::KeyChord> {
+    let held = ctx.data_mut(|data| {
+        let held = data.remove_temp::<Vec<Key>>(held_keys_id());
+        let leaves = data.get_temp::<Id>(leaves_space_id());
+        data.remove::<Id>(leaves_space_id());
+        (held.unwrap_or_default(), leaves)
+    });
+    let (held, leaves_space) = held;
+    let space_owner = focus_at_start.filter(|&id| {
+        Some(id) != leaves_space
+            && ctx
+                .read_response(id)
+                .is_some_and(|response| response.enabled() && response.sense.senses_click())
+    });
+    ctx.input(|input| {
+        // The raw events: a control that used a press took it from the
+        // events the library hands out, not from these.
+        let pressed = |wanted: Key| {
+            input.raw.events.iter().any(|event| {
+                matches!(event, egui::Event::Key { key, pressed: true, modifiers, .. }
+                    if *key == wanted && !modifiers.ctrl && !modifiers.alt && !modifiers.command)
+            })
+        };
+        TAKEABLE
+            .iter()
+            .filter(|&&(key, _)| {
+                if key == Key::Space {
+                    space_owner.is_some() && pressed(key)
+                } else {
+                    held.contains(&key) && (pressed(key) || input.keys_down.contains(&key))
+                }
+            })
+            .map(|&(_, name)| settings::KeyChord {
+                key: name.to_string(),
+                ctrl: false,
+                alt: false,
+            })
+            .collect()
+    })
+}
+
 /// Whether Escape was pressed this frame, taking the press so nothing drawn
 /// after the caller sees it. Escape "goes back, cancels, or opens the
 /// escape menu" (section 10.1): whatever uses a press for itself takes it,
@@ -265,6 +364,7 @@ impl Group {
             GroupAxis::Horizontal => (Key::ArrowLeft, Key::ArrowRight),
             GroupAxis::Vertical => (Key::ArrowUp, Key::ArrowDown),
         };
+        hold_keys(ctx, &[back, forward]);
         let take = |key| ctx.input_mut(|input| input.consume_key(Modifiers::NONE, key));
         let last = count.saturating_sub(1);
         let before = self.current;

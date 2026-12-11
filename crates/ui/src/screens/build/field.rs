@@ -16,6 +16,7 @@ use sim::{Direction, Fx, PackId, Vec2};
 
 use super::{Build, FieldPack, State, pack_label, texts};
 use crate::base::context::text;
+use crate::base::focus;
 use crate::base::scale;
 use crate::base::theme::{COLOURS, colour, font};
 use crate::frame::{DragPreview, UiOutput};
@@ -283,6 +284,8 @@ pub(super) fn show(
     let response = ui.interact(rect, id, Sense::click_and_drag());
     response.widget_info(|| WidgetInfo::labeled(Role::Group, true, text(&texts::FIELD)));
     if response.has_focus() {
+        // Section 12.10 (Q156): Space is not the field's; it recentres.
+        focus::leave_space(&ctx, id);
         ctx.memory_mut(|memory| {
             memory.set_focus_lock_filter(
                 id,
@@ -361,6 +364,17 @@ fn arrow_keys(
         Vec::new()
     };
     if !movable.is_empty() {
+        // Section 12.10 (Q148, Q153): while they move packs the arrow keys
+        // are the field's, not the camera's.
+        focus::hold_keys(
+            ctx,
+            &[
+                Key::ArrowUp,
+                Key::ArrowDown,
+                Key::ArrowLeft,
+                Key::ArrowRight,
+            ],
+        );
         for arrow in &arrows {
             let axis = projection
                 .and_then(|projection| projection.axis(arrow.direction))
