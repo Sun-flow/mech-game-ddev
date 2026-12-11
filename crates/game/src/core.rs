@@ -29,7 +29,7 @@ use crate::display::{
 use crate::input::{Gate, InputLayer, KeyPress, KeyRoute};
 use crate::logsink::{LogSink, hand_to_log, levels_of};
 use crate::startup::save_settings;
-use crate::transport::Online;
+use crate::transport::{Online, TransportFactory, has_network_session};
 use crate::worker::Worker;
 use crate::{scene, tools};
 
@@ -64,6 +64,8 @@ pub struct CoreConfig {
     pub settings_path: Option<PathBuf>,
     /// Whether the log folder is a custom one (section 10.9).
     pub log_dir_custom: bool,
+    /// What makes a transport when the player hosts or joins (section 5.2).
+    pub transports: TransportFactory,
 }
 
 /// The window as the frame needs to know it.
@@ -190,7 +192,7 @@ impl Core {
             camera: Camera::default(),
             camera_of: None,
             input: InputLayer::new(),
-            online: Online,
+            online: Online::new(config.transports),
             worker: Worker::start(Arc::clone(&log), session::report::rerun),
             log,
             shown: Shown::default(),
@@ -359,6 +361,8 @@ impl Core {
         let update_us = u64::try_from(update_started.elapsed().as_micros()).unwrap_or(u64::MAX);
         self.ticks.record(output.ticks_run, update_us);
         self.route(output);
+        let network_session = has_network_session(&self.session.view().online);
+        self.online.tend(time.now_ms, network_session);
 
         // Step 4: the camera, in the arena view that is on screen.
         self.advance_camera(&began, time.dt_s);
@@ -536,9 +540,6 @@ impl Core {
     /// once or refuses it; the view told the interface beforehand, so a
     /// refusal is only a diagnostics line.
     fn command(&mut self, command: Command) {
-        if !self.online.lets_through(&command) {
-            return;
-        }
         if let Err(refusal) = self.session.command(command) {
             tracing::debug!(?refusal, "the session refused a command");
         }
@@ -725,7 +726,10 @@ impl Core {
         for request in output.report_requests {
             self.worker.request(request);
         }
-        self.online.carry_out(output.transport);
+        // The relay setting in effect now is the one a new session uses
+        // (section 10.9).
+        self.online
+            .carry_out(output.transport, &self.settings.network.relay);
         if output
             .presentation
             .contains(&PresentationEvent::MatchStarted)
