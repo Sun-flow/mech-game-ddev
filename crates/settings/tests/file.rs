@@ -226,7 +226,7 @@ fn out_of_range_values_are_clamped() {
     let text = r#"
 [display]
 frame_cap = 10
-interface_scale = 77
+interface_scale = 70
 [controls]
 pan_speed = 1000
 zoom_speed = 0
