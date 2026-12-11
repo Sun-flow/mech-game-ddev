@@ -184,6 +184,7 @@ Each screen of the old game that treemom decided to bring over, redesigned. Layo
 | VZ2 | A static mockup image of each core screen proposed in `SPECS.md` is committed under `design/`. | B6.2 | One image per screen section of the spec |
 | VZ3 | Each mockup follows the W rules that can be judged from a still image (contrast, not colour alone). | B8 | Contrast check of the mockup palette |
 | VZ4 | Where the build diverges from a mockup, the divergence is recorded and put to treemom, with a picture of each side where that is cheap; what she chooses is adopted through a spec change, and the rest is rejected in writing. | B10.7; decision 2026-12-11-package-26-build-screen.md | Notes in the build pull request |
+| VZ5 | M1: the palettes and the look rules are in two source files, `look/palette.toml` and `look/rules.md`; the colour tables of `render` and `ui` agree with the palette file. | decision 2026-12-11-look-files.md | Tests in `render` and `ui` compare their tables with the palette file |
 
 ## CQ. Code quality and testing
 

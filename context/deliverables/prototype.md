@@ -26,6 +26,7 @@ Every stage: tests first, from the spec (CQ2, CQ3, CQ4, CQ5, CQ6); the spec lead
 
 - [ ] Display modes and interface scale on every screen (W10)
 - [ ] Accessibility: keyboard, focus, contrast, not by colour alone, reduced motion, Escape, labels, automated check (W1, W2, W3, W4, W5, W6, W7, W8)
+- [ ] Look files: `look/palette.toml` and `look/rules.md`; the colour tables of `render` and `ui` are tested against the palette file (VZ5)
 - [ ] Windows and Linux builds (TC6)
 - [ ] Root `README.md` rewritten, `balance/` removed, the `condense-repo` skill still present (P17, P18, S11)
 
