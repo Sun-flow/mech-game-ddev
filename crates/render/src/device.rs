@@ -290,6 +290,11 @@ impl Renderer {
         if self.faults.out_of_memory.load(Ordering::Relaxed) {
             return Err(RendererError::OutOfMemory);
         }
+        // Before this frame uploads anything: so the uploads of at most
+        // two frames, this one included, are alive at once.
+        if let Some(earlier) = self.in_flight.make_room() {
+            self.wait_for(earlier);
+        }
         let Some(config) = configuration(self.size, self.format, self.vsync, self.max_side) else {
             return Ok(None);
         };
@@ -351,18 +356,15 @@ impl Renderer {
     }
 
     /// Ends a frame: submits what was recorded and presents the texture.
-    ///
-    /// It first waits until the device has finished the frame from two
-    /// frames earlier ([`FRAMES_IN_FLIGHT`]), so the program does not run
-    /// further ahead of the device than that. A wait that fails or takes
-    /// longer than a second is logged, and the frame is submitted anyway.
+    /// [`Renderer::begin_frame`] waited first until the device had finished
+    /// the frame from two frames earlier ([`FRAMES_IN_FLIGHT`]), before this
+    /// frame uploaded anything, so the program does not run further ahead
+    /// of the device than that. A wait that fails or takes longer than a
+    /// second is logged, and the frame goes on anyway.
     pub fn present(&mut self, frame: Frame) {
         let Frame {
             encoder, surface, ..
         } = frame;
-        if let Some(earlier) = self.in_flight.make_room() {
-            self.wait_for(earlier);
-        }
         let submitted = self.queue.submit([encoder.finish()]);
         if let Some(earlier) = self.in_flight.push(submitted) {
             self.wait_for(earlier);
@@ -377,8 +379,13 @@ impl Renderer {
             submission_index: Some(earlier),
             timeout: Some(FRAME_WAIT),
         };
-        if let Err(error) = self.device.poll(wait) {
-            tracing::warn!(%error, "the graphics device did not finish an earlier frame");
+        match self.device.poll(wait) {
+            // A submission that failed has no index to wait for; the
+            // library's own error for it is logged already.
+            Ok(_) | Err(wgpu::PollError::WrongSubmissionIndex(..)) => {}
+            Err(error) => {
+                tracing::warn!(%error, "the graphics device did not finish an earlier frame");
+            }
         }
     }
 
