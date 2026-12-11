@@ -21,7 +21,7 @@ use crate::base::access::harness::{Fixture, SampleMatch, ban_phase, check_screen
 use crate::base::context::ScreenRequest;
 use crate::frame::AppRequest;
 use crate::screens::draft_ban::tests::{
-    Driven, at_top_centre, driven_harness, focused, shows, shows_part, stops,
+    Driven, at_top_centre, driven_harness, focused, shows, shows_part, stops, with_debug_tools,
 };
 
 // ---------------------------------------------------------------------------
@@ -245,7 +245,7 @@ fn section_10_8_the_headline() {
     {
         let (in_match, over) = game_over(&view);
         assert_eq!(
-            headline(in_match, over),
+            headline(in_match, over, false),
             ("You win".to_string(), None, false)
         );
     }
@@ -253,7 +253,7 @@ fn section_10_8_the_headline() {
     {
         let (in_match, over) = game_over(&view);
         assert_eq!(
-            headline(in_match, over),
+            headline(in_match, over, false),
             ("Kestrel wins the match".to_string(), Some(Slot(0)), false)
         );
     }
@@ -261,12 +261,21 @@ fn section_10_8_the_headline() {
     in_match(&mut view).mode = PlayMode::Replay;
     {
         let (in_match, over) = game_over(&view);
-        assert_eq!(headline(in_match, over).0, "Kestrel wins the match");
+        assert_eq!(headline(in_match, over, false).0, "Kestrel wins the match");
     }
-    for (outcome, words, alert) in [
-        (MatchOutcome::Draw, "Draw", false),
+    for (outcome, debug_tools, words, alert) in [
+        (MatchOutcome::Draw, false, "Draw", false),
+        (MatchOutcome::Draw, true, "Draw", false),
+        // Q214: without the debug tools nothing is said about verification.
         (
             MatchOutcome::NotVerified,
+            false,
+            "Match ended: it could not be completed",
+            true,
+        ),
+        (
+            MatchOutcome::NotVerified,
+            true,
             "Match ended: results could not be verified",
             true,
         ),
@@ -282,7 +291,10 @@ fn section_10_8_the_headline() {
             OnlineView::default(),
         );
         let (in_match, over) = game_over(&view);
-        assert_eq!(headline(in_match, over), (words.to_string(), None, alert));
+        assert_eq!(
+            headline(in_match, over, debug_tools),
+            (words.to_string(), None, alert)
+        );
     }
 }
 
@@ -373,21 +385,32 @@ fn section_10_8_the_reason() {
 #[test]
 fn section_10_8_the_rounds_that_did_not_count() {
     let mut all = rounds();
-    assert_eq!(did_not_count(&all), None);
+    assert_eq!(did_not_count(&all, false), None);
+    assert_eq!(did_not_count(&all, true), None);
     all[1].status = AttemptStatus::NotVerified;
+    // Q214: without the debug tools, the round numbers alone.
     assert_eq!(
-        did_not_count(&all).as_deref(),
+        did_not_count(&all, false).as_deref(),
+        Some("Did not count: round 2")
+    );
+    assert_eq!(
+        did_not_count(&all, true).as_deref(),
         Some("Did not count: round 2 (not verified)")
     );
     all[3].status = AttemptStatus::NotConfirmed;
     assert_eq!(
-        did_not_count(&all).as_deref(),
+        did_not_count(&all, false).as_deref(),
+        Some("Did not count: rounds 2, 4")
+    );
+    assert_eq!(
+        did_not_count(&all, true).as_deref(),
         Some("Did not count: rounds 2 (not verified), 4 (not confirmed)")
     );
     // A battle cut short by a surrender is not a round that did not count.
     all[1].status = AttemptStatus::NotFinished;
     all[3].status = AttemptStatus::NotFinished;
-    assert_eq!(did_not_count(&all), None);
+    assert_eq!(did_not_count(&all, false), None);
+    assert_eq!(did_not_count(&all, true), None);
 }
 
 /// Section 10.8: the table of rounds names each round's winner.
@@ -418,12 +441,28 @@ fn section_10_8_each_rounds_winner() {
         ..draw
     };
     assert_eq!(round_winner(in_match, &unfinished).0, "Not finished");
-    assert_eq!(round_status(&unfinished), None);
+    assert_eq!(round_status(&unfinished, false), None);
+    assert_eq!(round_status(&unfinished, true), None);
+    // Q214: "Did not count", with the debug tools on followed by the
+    // verification words in brackets.
     let not_confirmed = RoundSummary {
         status: AttemptStatus::NotConfirmed,
         ..draw
     };
-    assert_eq!(round_status(&not_confirmed), Some("not confirmed"));
+    assert_eq!(round_status(&not_confirmed, false), Some("Did not count"));
+    assert_eq!(
+        round_status(&not_confirmed, true),
+        Some("Did not count (not confirmed)")
+    );
+    let not_verified = RoundSummary {
+        status: AttemptStatus::NotVerified,
+        ..draw
+    };
+    assert_eq!(round_status(&not_verified, false), Some("Did not count"));
+    assert_eq!(
+        round_status(&not_verified, true),
+        Some("Did not count (not verified)")
+    );
 }
 
 /// Section 10.8: the best packs of the match by damage dealt, damage soaked
@@ -701,7 +740,7 @@ fn section_10_8_contents_focus_and_order() {
 }
 
 /// Section 10.8, "Not verified": the headline, the warning line and the
-/// table's word.
+/// table's word, with and without the debug tools (Q214).
 #[test]
 fn section_10_8_not_verified() {
     let sample = sample();
@@ -719,13 +758,22 @@ fn section_10_8_not_verified() {
         over(end, &all_rounds, &all_statistics, true),
         OnlineView::default(),
     );
+    // Q214: without the debug tools, nothing about verification.
     let harness = driven_harness(&view, Fixture::default(), show);
+    assert!(shows(&harness, "Match ended: it could not be completed"));
+    assert!(shows(&harness, "Did not count: round 4"));
+    assert!(shows(&harness, "Did not count"));
+    assert!(!shows_part(&harness, "verified"));
+    assert!(!shows_part(&harness, "not confirmed"));
+    assert!(!shows_part(&harness, "reached 0 LP"));
+    // With the debug tools on, the verification words as before.
+    let harness = driven_harness(&view, with_debug_tools(Fixture::default()), show);
     assert!(shows(
         &harness,
         "Match ended: results could not be verified"
     ));
     assert!(shows(&harness, "Did not count: round 4 (not verified)"));
-    assert!(shows(&harness, "not verified"));
+    assert!(shows(&harness, "Did not count (not verified)"));
     assert!(!shows_part(&harness, "reached 0 LP"));
 }
 
