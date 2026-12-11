@@ -1,0 +1,176 @@
+//! Confirming the outcome between clients (SPECS.md section 7.5, rules
+//! R7.12 and R7.13): comparing digests, telling the match flow how a
+//! round's confirmation ended, and asking for a mismatch report.
+
+use protocol::event::EventKind;
+use protocol::match_file::AttemptStatus;
+use protocol::report::{ReportDigest, report_file_name};
+use protocol::{EventContext, MatchId};
+
+use super::post;
+use crate::match_flow;
+use crate::online::state::{Battle, MatchSnap, Online, Stage, snapshot};
+use crate::report::ReportRequest;
+use crate::session::Session;
+
+/// How a received digest compares with the local battle, once that can be
+/// said: whether it is the same, and the tick the comparison is about.
+///
+/// "A client compares each digest it receives with its own digest for the
+/// same round, attempt and tick as soon as it has both." One that has no
+/// counterpart on this client (a `last` digest for another tick than the
+/// local final tick, or any digest for a tick after it) "counts as
+/// differing at the lower of its own tick and the client's final tick, and
+/// is judged once the client's own battle has ended".
+fn compare(battle: &Battle, received: &ReportDigest) -> Option<(bool, u32)> {
+    if received.last {
+        let end = battle.ended?;
+        let same = received.tick == end.tick && received.digest == end.digest;
+        return Some((same, received.tick.min(end.tick)));
+    }
+    let own = battle
+        .local
+        .iter()
+        .find(|own| own.tick == received.tick && !own.last);
+    if let Some(own) = own {
+        return Some((own.digest == received.digest, received.tick));
+    }
+    // The local battle ended on that tick or before it: no counterpart.
+    let end = battle.ended?;
+    (received.tick >= end.tick).then_some((false, end.tick))
+}
+
+/// Compares every received digest that can be compared now, in the order
+/// they came, and writes `digest_received` for each (section 13.2).
+fn compare_received(battle: &mut Battle, match_id: MatchId, session: &mut Session) {
+    for index in 0..battle.received.len() {
+        let Some(received) = battle.received.get(index) else {
+            break;
+        };
+        if received.same.is_some() {
+            continue;
+        }
+        let digest = received.digest;
+        let Some((same, tick)) = compare(battle, &digest) else {
+            continue;
+        };
+        if let Some(received) = battle.received.get_mut(index) {
+            received.same = Some(same);
+        }
+        if !same {
+            battle.first_bad_tick = Some(battle.first_bad_tick.map_or(tick, |bad| bad.min(tick)));
+        }
+        post::log_at(
+            session,
+            EventContext {
+                match_id: Some(match_id),
+                round: Some(battle.round),
+                attempt: Some(battle.attempt),
+                tick: Some(digest.tick),
+            },
+            EventKind::DigestReceived {
+                player: digest.player,
+                last: digest.last,
+                digest: digest.digest,
+                same,
+            },
+        );
+    }
+}
+
+/// Section 7.5: how the confirmation of the local battle ended, once that
+/// is final: every other player still in the match either sent their
+/// `last` digest or is gone.
+///
+/// - Verified: every digest of every other player equals the local one.
+/// - Not verified (R7.12): a digest differed or had no counterpart.
+/// - Not confirmed (R7.13): a player was gone before their `last` digest
+///   arrived, "also ... if that player's earlier digests had differed
+///   (there is nobody left to replay with)".
+///
+/// With more than two players a difference with a player who is still
+/// there outweighs a player who is gone: that round can be replayed.
+fn status(battle: &Battle, snap: &MatchSnap) -> Option<AttemptStatus> {
+    battle.ended?;
+    let mut gone_before_last = false;
+    let mut differs = false;
+    for player in snap.others_in() {
+        if battle.has_last(player.slot) {
+            differs |= battle.differed(player.slot);
+        } else if player.gone {
+            gone_before_last = true;
+        } else {
+            // "Checking with the other player..."
+            return None;
+        }
+    }
+    Some(if differs {
+        AttemptStatus::NotVerified
+    } else if gone_before_last {
+        AttemptStatus::NotConfirmed
+    } else {
+        AttemptStatus::Verified
+    })
+}
+
+/// Compares what can be compared and, when the confirmation of the local
+/// battle is final, tells the match flow (section 7.5). A round in which a
+/// digest differed gets its mismatch report (section 13.4). `true` when the
+/// flow was told, so that what follows from it is looked at again.
+pub(super) fn step(online: &mut Online, session: &mut Session) -> bool {
+    let Some(watch) = &mut online.watch else {
+        return false;
+    };
+    let Stage::Match(snap) = snapshot(session) else {
+        return false;
+    };
+    let match_id = watch.match_id;
+    let battle = &mut watch.battle;
+    if snap.current() != Some((battle.round, battle.attempt)) {
+        return false;
+    }
+    compare_received(battle, match_id, session);
+    if battle.settled {
+        return false;
+    }
+    let Some(status) = status(battle, &snap) else {
+        return false;
+    };
+    battle.settled = true;
+    match_flow::settle_round(session, status);
+
+    // R7.12 and R7.13: "the mismatch report is still written" when a
+    // player whose digests had differed is gone.
+    let differed = snap.others_in().any(|player| battle.differed(player.slot));
+    if let Some(first_bad_tick) = battle.first_bad_tick
+        && differed
+    {
+        let digests = battle
+            .local
+            .iter()
+            .copied()
+            .chain(battle.received.iter().map(|received| received.digest))
+            .collect();
+        session.pending.report_requests.push(ReportRequest {
+            match_file: match_flow::match_file(session),
+            round: battle.round,
+            attempt: battle.attempt,
+            player: snap.local,
+            digests,
+            corrupt_tick: session.config.corrupt_tick,
+        });
+        post::log_at(
+            session,
+            EventContext {
+                match_id: Some(match_id),
+                round: Some(battle.round),
+                attempt: Some(battle.attempt),
+                tick: Some(first_bad_tick),
+            },
+            EventKind::Mismatch {
+                report: report_file_name(&match_id, battle.round, battle.attempt),
+            },
+        );
+    }
+    true
+}
