@@ -6,7 +6,7 @@ When treemom answers: record the answer in `decisions/`, move the row to Answere
 
 ## Open
 
-Q81 was raised on 2026-12-10 by build package 22, and Q83 to Q85 by the write-up of the build readings (Q80): three readings that disagree with the spec's text, so only treemom's word can settle them. Q213 was raised on 2026-12-11 by treemom's note on package 28's colours: the form of the aesthetic constraints files she asked for, put to her separately. Everything else up to Q212 is answered.
+Q81 was raised on 2026-12-10 by build package 22, and Q83 to Q85 by the write-up of the build readings (Q80): three readings that disagree with the spec's text, so only treemom's word can settle them. Q213 was raised on 2026-12-11 by treemom's note on package 28's colours: the form of the aesthetic constraints files she asked for, put to her separately. Everything else up to Q214 is answered.
 
 | # | Question | Proposed default |
 | --- | --- | --- |
@@ -228,3 +228,4 @@ Q81 was raised on 2026-12-10 by build package 22, and Q83 to Q85 by the write-up
 | Q210 | Are projectiles blended between ticks like units (section 6.8), as built, or drawn where the tick left them? | Blended, display only; section 6.8 gains the line. treemom chose "Blend projectiles too". | [2026-12-11-package-28-battlefield.md](decisions/2026-12-11-package-28-battlefield.md) |
 | Q211 | How does the debug view write a unit's ID: the full number, as built, or slot and counter? | The full number, the same as the logs and match files. treemom chose "Full number". | [2026-12-11-package-28-battlefield.md](decisions/2026-12-11-package-28-battlefield.md) |
 | Q212 | The selection, light, grid, arena-edge and three debug colours have no home in the tables; the painter keeps them as private constants. Move them into the tables? | Yes: they go in a table of world colours in section 12.12, with the values as built, and the selection is drawn in the theme's focus ring colour. treemom chose "Move them into the tables", with a note asking for aesthetic constraints files, whose form is Q213. That `game` hands the focus ring colour to `render` with the Build screen's other theme colours is our reading. | [2026-12-11-package-28-battlefield.md](decisions/2026-12-11-package-28-battlefield.md) |
+| Q214 | Game over still says "(not verified)" and "Match ended: results could not be verified", which treemom approved as built (Q200), although players are shown nothing about verification outside the debug tools (Q203). Keep them? | No: they show only with the debug tools on. treemom: "they can go, when not in debug menu". The plain words that replace them are our reading. | [2026-12-11-game-over-verification-words.md](decisions/2026-12-11-game-over-verification-words.md) |
