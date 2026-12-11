@@ -617,21 +617,25 @@ impl Match {
     /// battle is over or its own round is settled, where it does not follow
     /// from this client's state. `true` when `asked` is entered now, as if
     /// it followed. Two phases can be followed from a battle or its Result
-    /// screen, and an honest host sends no other:
+    /// screen, and an honest host sends no other: the next build phase, and
+    /// the replay of the round, from attempt 0.
     ///
-    /// - The next build phase. A battle that still runs is first run to its
-    ///   end, at once and without waiting for real time: this client
-    ///   computes the round's result itself (HR3). That answers `false`:
-    ///   [`crate::online`] compares the digests, settles the round (section
-    ///   7.5) and hands the `Phase` in again, and it then follows in the
-    ///   ordinary way. If the round is still not settled then, or was not
-    ///   verified here on attempt 0, the phase is entered all the same, and
-    ///   the round does not count on this client.
-    /// - The replay of the round, from attempt 0, unless that attempt was
-    ///   verified here and its life points applied. A battle that still
-    ///   runs is left where it stands: nothing of a replayed attempt counts
-    ///   (R7.12). A player who is gone forfeits first, as at the end of the
-    ///   Result screen this client did not reach (section 7.6).
+    /// A battle that still runs is first run to its end, at once and without
+    /// waiting for real time: this client computes the round's result
+    /// itself (HR3), and "the battle still plays to its end" also when the
+    /// round is to be replayed (R7.12). That answers `false`:
+    /// [`crate::online`] compares the digests, settles the round (section
+    /// 7.5), which writes its `round_result` and, where a digest differed,
+    /// the mismatch report and the `mismatch` event, and hands the `Phase`
+    /// in again. It then follows in the ordinary way, through the end of
+    /// the Result screen, where a player who is gone forfeits (section 7.6;
+    /// for a replay, before it begins: R7.12).
+    ///
+    /// Where the round is still not settled after that, the phase is
+    /// entered all the same, and the round does not count on this client.
+    /// So is the next build phase after an attempt 0 that was not verified
+    /// here. A replay is not followed from an attempt 0 that was verified
+    /// here, with its life points applied.
     ///
     /// A match that is decided on this client follows nothing.
     fn out_player_follows(&mut self, ctx: &mut Ctx<'_>, asked: (u32, u8, PhaseKind)) -> bool {
@@ -644,22 +648,19 @@ impl Match {
         let (round, attempt) = (fight.round, fight.attempt);
         let running = fight.ended.is_none();
         let status = fight.ended.as_ref().and_then(|ended| ended.status);
-        if asked == (round, 1, PhaseKind::Replay) && attempt == 0 {
-            if status == Some(AttemptStatus::Verified) {
-                return false;
-            }
-            if running {
-                self.gone_players_forfeit(ctx);
-            }
-            true
-        } else if asked == (round.saturating_add(1), 0, PhaseKind::Build) {
-            if running {
-                self.run_ticks(ctx, u32::MAX);
-                return false;
-            }
-            status.is_none() || (status == Some(AttemptStatus::NotVerified) && attempt == 0)
+        let replay = asked == (round, 1, PhaseKind::Replay) && attempt == 0;
+        let next_build = asked == (round.saturating_add(1), 0, PhaseKind::Build);
+        if !replay && !next_build {
+            return false;
+        }
+        if running {
+            self.run_ticks(ctx, u32::MAX);
+            return false;
+        }
+        if replay {
+            status != Some(AttemptStatus::Verified)
         } else {
-            false
+            status.is_none() || (status == Some(AttemptStatus::NotVerified) && attempt == 0)
         }
     }
 
@@ -685,8 +686,6 @@ impl Match {
                 {
                     return;
                 }
-                // Following may have ended the match (a gone player's
-                // forfeit).
                 let MatchPhase::Fight(fight) = &self.phase else {
                     return;
                 };
