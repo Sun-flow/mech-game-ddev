@@ -5,7 +5,7 @@ use crate::attack::{Blow, deal_damage};
 use crate::data::{Tech, UnitKind, rule_constants};
 use crate::field::has_line_of_sight;
 use crate::num::{Fx, UnitId, Vec2, dist_sq, len, step_towards, within};
-use crate::state::{BattleEvent, BattleState, Projectile, TickFrame};
+use crate::state::{BattleEvent, BattleState, Projectile, TickFrame, UniformGrid, Unit};
 
 /// What became of a projectile in one tick.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -42,8 +42,11 @@ struct Touched {
 /// their memory is reused from one projectile to the next.
 #[derive(Default)]
 struct Scratch {
-    /// The living units near the segment of the projectile in hand.
+    /// The living units near the segment of the projectile in hand: those
+    /// whose hit disc it can touch.
     near: Vec<usize>,
+    /// The living units whose barrier the segment can touch.
+    shielding: Vec<usize>,
     /// The units its segment touches, in the order it reaches them.
     touched: Vec<Touched>,
     /// The living units inside a splash.
@@ -56,38 +59,56 @@ pub fn fly_projectiles(state: &mut BattleState, frame: &mut TickFrame) {
     if state.projectiles.is_empty() {
         return;
     }
-    let reach = widest_disc(state);
+    let reach = Reach::of(state);
+    // The units that have a barrier now, in a grid of their own: a barrier
+    // is far wider than a unit, and looking that far around every projectile
+    // in the grid of all units would read a crowd to find a few. No barrier
+    // appears or grows during the step, so no unit is missing from it.
+    let mut barriers = UniformGrid::default();
+    if reach.barrier.is_some() {
+        barriers.rebuild_with(state, Unit::has_barrier);
+    }
     let mut scratch = Scratch::default();
     // The list is taken out of the state while its projectiles fly: nothing
     // in this step reads it there, and none is created. `retain_mut` visits
     // them in the list's order, ascending ID (R6.5), and keeps that order.
     let mut projectiles = std::mem::take(&mut state.projectiles);
     projectiles.retain_mut(|projectile| {
-        fly(state, frame, projectile, reach, &mut scratch) == Fate::FliesOn
+        fly(state, frame, &barriers, projectile, reach, &mut scratch) == Fate::FliesOn
     });
     state.projectiles = projectiles;
 }
 
-/// The radius of the widest disc a projectile can touch in this step: the
-/// widest hit disc of any kind, or the widest barrier a living unit has now.
-/// Barriers only shrink or break during the step, so it stays an upper limit.
-fn widest_disc(state: &BattleState) -> Fx {
-    let widest_body = state
-        .players
-        .iter()
-        .flat_map(|player| player.stats.iter())
-        .map(|stats| stats.radius)
-        .max()
-        .unwrap_or(Fx::ZERO)
-        + rule_constants().projectile_hit_margin;
-    let widest_barrier = state
-        .units
-        .iter()
-        .filter(|unit| unit.has_barrier())
-        .map(|unit| state.stats_of(unit).barrier_radius)
-        .max()
-        .unwrap_or(Fx::ZERO);
-    widest_body.max(widest_barrier)
+/// How far from a projectile's segment the centre of a unit it touches can
+/// be in this step.
+#[derive(Clone, Copy)]
+struct Reach {
+    /// The radius of the widest hit disc of any kind.
+    body: Fx,
+    /// The radius of the widest barrier a living unit has now, if any has
+    /// one. Barriers only shrink or break during the step, so it stays an
+    /// upper limit.
+    barrier: Option<Fx>,
+}
+
+impl Reach {
+    fn of(state: &BattleState) -> Reach {
+        let body = state
+            .players
+            .iter()
+            .flat_map(|player| player.stats.iter())
+            .map(|stats| stats.radius)
+            .max()
+            .unwrap_or(Fx::ZERO)
+            + rule_constants().projectile_hit_margin;
+        let barrier = state
+            .units
+            .iter()
+            .filter(|unit| unit.has_barrier())
+            .map(|unit| state.stats_of(unit).barrier_radius)
+            .max();
+        Reach { body, barrier }
+    }
 }
 
 /// R8.8, "each tick", for one projectile: the wall test, the barrier test,
@@ -95,12 +116,14 @@ fn widest_disc(state: &BattleState) -> Fx {
 fn fly(
     state: &mut BattleState,
     frame: &mut TickFrame,
+    barriers: &UniformGrid,
     projectile: &mut Projectile,
-    reach: Fx,
+    reach: Reach,
     scratch: &mut Scratch,
 ) -> Fate {
     let Scratch {
         near,
+        shielding,
         touched,
         in_splash,
     } = scratch;
@@ -120,15 +143,20 @@ fn fly(
     }
 
     // Every unit whose barrier or hit disc the segment can touch has its
-    // centre within the segment's length plus the widest disc of a. One
+    // centre within the segment's length plus the widest such disc of a. One
     // arena unit more covers the rounding of the step's length and of the
-    // nearest point. It only bounds the lookup: the disc test decides.
+    // nearest point. It only bounds the lookups: the disc test decides. Both
+    // lists are made here, before anything is absorbed or hit.
+    shielding.clear();
+    if let Some(widest_barrier) = reach.barrier {
+        barriers.units_within(state, a, speed + widest_barrier + Fx::ONE, shielding);
+    }
     frame
         .grid
-        .units_within(state, a, speed + reach + Fx::ONE, near);
+        .units_within(state, a, speed + reach.body + Fx::ONE, near);
 
     // 2. Barrier.
-    if let Some((index, at)) = nearest_barrier_touched(state, projectile, a, b, near) {
+    if let Some((index, at)) = nearest_barrier_touched(state, projectile, a, b, shielding) {
         absorb(state, frame, projectile, index, at);
         return Fate::Removed;
     }
@@ -199,7 +227,8 @@ fn touch(a: Vec2, b: Vec2, centre: Vec2, radius: Fx) -> Option<Approach> {
     within(approach.nearest, centre, radius).then_some(approach)
 }
 
-/// R8.8 step 2: of the enemy units of `near` that have a barrier whose disc
+/// R8.8 step 2: of the enemy units of `near` (the units that may have a
+/// barrier in reach, in ascending ID order) that have a barrier whose disc
 /// the segment touches, the one nearest to `a` (the lower ID on a tie): its
 /// place in `state.units`, and the point of the segment nearest to it.
 fn nearest_barrier_touched(
@@ -2305,5 +2334,66 @@ mod tests {
                 .all(|projectile| projectile.attacker != UnitId(GUN))
         );
         assert!(frame.events.contains(&hit(FOE, GUN, 220, point(525, 500))));
+    }
+
+    // ---- The lookups reach as far as the discs do ----
+
+    #[test]
+    fn r8_9_a_barrier_is_touched_from_as_far_as_its_disc_reaches() {
+        // The fastest shot covers 36 a tick: its segment runs from (500, 500)
+        // to (536, 500). A barrier of radius 80 whose unit stands 80 beyond
+        // the end, or 80 to the side of it, is touched at the end point; one
+        // raw unit further it is not, and the shot flies on.
+        let absorbed = |x: i32, y: i32, further: Vec2| {
+            let mut far_shield = unit(FOE, UnitKind::Shield, point(x, y));
+            far_shield.pos = far_shield.pos + further;
+            // Units of both sides crowd the shot's start, off its line.
+            let mut state = scene(vec![
+                unit(2, UnitKind::Chaff, point(500, 470)),
+                far_shield,
+                unit(SLOT_1 | 2, UnitKind::Chaff, point(500, 530)),
+            ]);
+            state.projectiles.push(bullet(1, 500, 500, 36));
+            let frame = run(&mut state);
+            let hit_barrier = of(&state, FOE).barrier_hp == whole(2_500 - 220);
+            assert_eq!(hit_barrier, state.projectiles.is_empty());
+            assert_eq!(hit_barrier, !frame.events.is_empty());
+            hit_barrier
+        };
+        let nothing = Vec2::ZERO;
+        assert!(absorbed(616, 500, nothing));
+        assert!(!absorbed(616, 500, raw_point(1, 0)));
+        assert!(absorbed(536, 580, nothing));
+        assert!(!absorbed(536, 580, raw_point(0, 1)));
+        assert!(absorbed(536, 420, nothing));
+        assert!(!absorbed(536, 420, raw_point(0, -1)));
+        // Behind the start too.
+        assert!(absorbed(420, 500, nothing));
+        assert!(!absorbed(420, 500, raw_point(-1, 0)));
+    }
+
+    #[test]
+    fn r8_8_a_unit_is_hit_from_as_far_as_its_hit_disc_reaches() {
+        // The same segment, and a Sentinel: hit disc 20 + 3. A Shield of the
+        // shooter's own side stands by, so a barrier exists and is no
+        // enemy's.
+        let hit = |x: i32, y: i32, further: Vec2| {
+            let mut sentinel = unit(FOE, UnitKind::Sentinel, point(x, y));
+            sentinel.pos = sentinel.pos + further;
+            let mut state = scene(vec![unit(2, UnitKind::Shield, point(540, 560)), sentinel]);
+            state.projectiles.push(bullet(1, 500, 500, 36));
+            run(&mut state);
+            let full = of(&state, FOE).hp == state.stats_of(&of(&state, FOE)).max_hp;
+            assert_eq!(full, !state.projectiles.is_empty());
+            assert_eq!(of(&state, 2).barrier_hp, whole(2_500));
+            !full
+        };
+        let nothing = Vec2::ZERO;
+        assert!(hit(559, 500, nothing));
+        assert!(!hit(559, 500, raw_point(1, 0)));
+        assert!(hit(536, 523, nothing));
+        assert!(!hit(536, 523, raw_point(0, 1)));
+        assert!(hit(477, 500, nothing));
+        assert!(!hit(477, 500, raw_point(-1, 0)));
     }
 }
