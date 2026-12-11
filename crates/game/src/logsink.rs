@@ -5,7 +5,8 @@
 use std::path::{Path, PathBuf};
 
 use gamelog::Levels;
-use protocol::{GameEvent, MatchFile, MatchId, MismatchReport};
+use protocol::match_file::encode_match_file;
+use protocol::{EventLevel, GameEvent, MatchFile, MatchId, MismatchReport};
 use settings::LoggingSettings;
 
 #[cfg(test)]
@@ -39,28 +40,58 @@ pub struct NoLog;
 pub struct FileLog(gamelog::GameLog);
 
 /// Section 5.4, step 2: hands the game events and the match files of one
-/// update to the log.
+/// update to the log: the events first, in order, then the files. A match's
+/// `match_started` therefore reaches the log before its first file, which
+/// the log names by the time it was handed that event (section 13.3).
+///
+/// The `match_file_saved` event of section 13.2 is written by the log
+/// itself after each write, with the name it gave the file.
 pub fn hand_to_log(log: &dyn LogSink, game_events: Vec<GameEvent>, match_files: Vec<MatchFile>) {
-    let _ = (log, game_events, match_files);
-    todo!()
+    for event in game_events {
+        log.event(event);
+    }
+    for file in match_files {
+        log.save_match_file(file.match_id, encode_match_file(&file));
+    }
 }
 
-/// The log's levels for the logging settings.
+/// The log's levels for the logging settings (section 12.11).
 pub fn levels_of(logging: &LoggingSettings) -> Levels {
-    let _ = logging;
-    todo!()
+    Levels {
+        event_level: match logging.event_level {
+            settings::EventLevel::Normal => EventLevel::Normal,
+            settings::EventLevel::Detail => EventLevel::Detail,
+        },
+        diag_level: match logging.diag_level {
+            settings::DiagLevel::Error => gamelog::DiagLevel::Error,
+            settings::DiagLevel::Warn => gamelog::DiagLevel::Warn,
+            settings::DiagLevel::Info => gamelog::DiagLevel::Info,
+            settings::DiagLevel::Debug => gamelog::DiagLevel::Debug,
+        },
+        network_diagnostics: logging.network_diagnostics,
+    }
 }
 
-/// The log folder: `--log-dir`, else the `log_dir` setting, else the default.
+/// The log folder (section 13.1): `--log-dir`, which wins, else the
+/// `log_dir` key of the settings file, else `None` for the default folder.
 pub fn log_dir_of(option: Option<&PathBuf>, logging: &LoggingSettings) -> Option<PathBuf> {
-    let _ = (option, logging);
-    todo!()
+    let from_settings = || (!logging.log_dir.is_empty()).then(|| PathBuf::from(&logging.log_dir));
+    option.cloned().or_else(from_settings)
 }
 
-/// The name of the kept file of a match in the `kept` folder.
+/// The name of the kept file of a match in the `kept` folder:
+/// `match-YYYYMMDD-HHMMSS-XXXXXXXX.mgm` with the first 8 hexadecimal digits
+/// of the match ID (section 13.3); the newest, should there be several.
+/// The folder's entries are outside input: a name that is not text is
+/// passed over.
 pub fn kept_file_name(kept: &Path, match_id: &MatchId) -> Option<String> {
-    let _ = (kept, match_id);
-    todo!()
+    let [b0, b1, b2, b3, ..] = match_id.0;
+    let ending = format!("-{b0:02x}{b1:02x}{b2:02x}{b3:02x}.mgm");
+    std::fs::read_dir(kept)
+        .ok()?
+        .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
+        .filter(|name| name.starts_with("match-") && name.ends_with(&ending))
+        .max()
 }
 
 impl FileLog {
@@ -91,9 +122,12 @@ impl LogSink for FileLog {
     fn save_match_file(&self, match_id: MatchId, bytes: Vec<u8>) {
         self.0.save_match_file(match_id, bytes);
     }
+    /// The log moves the file on its own thread and does not say what it
+    /// is called, so this waits for the move and then looks the name up.
     fn keep_match_file(&self, match_id: MatchId) -> Option<String> {
-        let _ = match_id;
-        todo!()
+        self.0.keep_match_file(match_id);
+        self.0.flush();
+        kept_file_name(&self.0.folders().kept, &match_id)
     }
     fn save_report(&self, report: MismatchReport) {
         self.0.save_report(report);
