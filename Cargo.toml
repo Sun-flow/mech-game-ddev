@@ -1,8 +1,8 @@
 # The workspace of SPECS.md section 5.1. The root is a virtual manifest: it has
 # no package of its own, so every cargo command covers every crate.
 #
-# The old prototype under the root `src/` folder is no longer compiled. It stays
-# in the tree for reference until the release package removes it (section 15.6).
+# The old prototype's root `src/` folder was removed by the release package
+# (section 15.6, package 34); git history keeps it at the baseline commit.
 
 [workspace]
 resolver = "3"

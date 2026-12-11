@@ -1,6 +1,6 @@
 # Setup
 
-How to work in this repository. One set of rules is in force: this folder. The old agent setup in `.claude/` was retired on 2026-12-09 (brief B3.4); `.claude/GUIDELINES.md` still exists but describes the old code only and sets no rules (Q18).
+How to work in this repository. One set of rules is in force: this folder. The old agent setup in `.claude/` was retired on 2026-12-09 (brief B3.4); `.claude/GUIDELINES.md`, which described the old code only and set no rules (Q18), was removed by package 34 on 2026-12-11.
 
 ## Session routine
 
@@ -21,8 +21,8 @@ How to work in this repository. One set of rules is in force: this folder. The o
   - `cargo fmt --check`: fails (known; old code is exempt, B9).
   - `cargo clippy --locked --all-targets -- -D warnings`: fails with 6 errors (known; three `too_many_arguments` in `src/ui.rs`, `src/settings.rs`, `src/phase_ui.rs`; three `type_complexity` in `src/net.rs`).
   - Do not change old files to make these pass.
-- No CI exists (Q15).
-- The old code in `src/`, `Cargo.toml` and `Cargo.lock` stays untouched until `SPECS.md` is on `main`.
+- CI: `.github/workflows/ci.yml`, added with the first build pull request (Q15; `SPECS.md` 13.9).
+- The old code in `src/` stayed untouched until `SPECS.md` was on `main`; it was replaced by the workspace under `crates/`, and package 34 removed it, with `balance/`, `docs/superpowers/` and `.claude/GUIDELINES.md`, on 2026-12-11. Git history keeps them at the baseline commit.
 - The Mechabellum reference files are on treemom's Windows PC and are read only through a remote session treemom approves (B2.3, Q13).
 
 ## Commands
@@ -122,7 +122,7 @@ To conserve tokens, an agent is given its package row, the spec sections that ro
 
 - 2026-12-09: A cloud session cannot open a game window, so it cannot observe on-screen behaviour. Anything about feel (camera, menus) needs a session on treemom's machine or treemom's own report.
 - 2026-12-09: Running `cargo test` on the old code without `--locked` may rewrite `Cargo.lock`, which would break the spec-before-code rule. Always pass `--locked`.
-- 2026-12-09: The old `.claude/GUIDELINES.md` is out of date in places (it lists 12 unit kinds and 15 techs; the code has 13 and 31). Trust the code.
+- 2026-12-09: The old `.claude/GUIDELINES.md` (removed 2026-12-11, in git history) was out of date in places (it lists 12 unit kinds and 15 techs; the old code has 13 and 31). Trust the code.
 - 2026-12-09: Definition-of-done IDs use the prefixes listed at the top of that file. Unit tiers are written "tier 1", never as a letter and number, so they cannot be mistaken for an ID. `check.py` does not scan `brief.md` for IDs, because the brief quotes other projects' numbering.
 - 2026-12-09: treemom's local clone of this repository can hold work that GitHub does not (it had three unpushed commits and untracked logs and mockups). Ask before assuming GitHub is complete. Its untracked `outputs/` logs include third-party network debug lines and must never be committed.
 - 2026-12-09: GitHub declines a push whose commits carry a private author address. Commits made for treemom use the GitHub no-reply identity; never work around the block any other way.
