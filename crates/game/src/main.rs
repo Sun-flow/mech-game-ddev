@@ -84,6 +84,7 @@ fn main() -> ExitCode {
             file_bindings: start.file_bindings,
             settings_path,
             log_dir_custom,
+            transports: transport::TransportFactory::network(),
         },
         Box::new(OsRandom),
         log,

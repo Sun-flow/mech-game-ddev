@@ -1,104 +1,328 @@
-//! The seam where the network transport is wired in (SPECS.md sections 5.2
-//! and 5.4, step 2). Package 30 fills it: it owns the `net` transport here,
-//! passes the session's requests to it and polls its events.
+//! The network transport in the frame (SPECS.md sections 5.2, 5.4 step 2,
+//! 7.1, 7.3 and 7.11).
 //!
-//! Until then there is no transport. The commands that exist only with a
-//! network session (hosting, joining, chat) are held back here, so nothing
-//! of an online session is ever started; a match against the AI needs none
-//! of this (section 4.3).
+//! [`Online`] owns the transport. There is none until the player hosts or
+//! joins (R7.17): each request to start hosting or to connect makes a fresh
+//! one, with the relay setting in effect at that moment (section 10.9). The
+//! answers of those requests are handed to the session at the start of the
+//! next poll, in the order of the requests and before the transport's
+//! events. Once the session has had no network session for 6 s, so that
+//! the closes it asked for have had their 5 s (section 5.2), the transport
+//! is dropped; a transport that is dropped or replaced is dropped on a
+//! thread of its own, because dropping one waits up to 3 s for its
+//! connections to close.
+//!
+//! Connection IDs are only unique within one transport, so the session is
+//! given IDs of this module's own, unique across every transport it makes:
+//! a request about a connection of a transport that is gone reaches no
+//! other.
+//!
+//! What this module writes to the diagnostics log is fixed phrases and
+//! error kinds: never an invite, an address, a name or a message (section
+//! 13.2, HR7).
 
-use session::{Command, CommandOwner, TransportInput, TransportRequest};
+use std::collections::BTreeMap;
+use std::fmt;
+use std::sync::Arc;
 
-/// The place of the transport in the frame.
-#[derive(Debug, Default)]
-pub struct Online;
+use net::{
+    ConnectError, ConnectionId, HostError, NetworkConfig, SendError, Transport, TransportEvent,
+};
+use protocol::CloseCode;
+use session::view::{HostingState, JoinState, OnlineView};
+use session::{TransportInput, TransportRequest};
 
-impl Online {
-    /// Whether a command may go on to the session. Package 30 lets every
-    /// command through; until the transport is wired in, a command of an
-    /// online session is held back with a diagnostics line.
-    pub fn lets_through(&self, command: &Command) -> bool {
-        let online = command.owner() == CommandOwner::Online;
-        if online {
-            tracing::warn!("online play is not wired in yet: a command was dropped");
-        }
-        !online
+#[cfg(test)]
+mod tests;
+
+/// How long the session must have had no network session before its
+/// transport is dropped: longer than the 5 s a close may take (section
+/// 5.2), so the closes the session asked for finish first.
+pub const IDLE_DROP_MS: u64 = 6_000;
+
+/// A transport `game` can own: dropped on a thread of its own.
+pub type BoxedTransport = Box<dyn Transport + Send>;
+
+/// The signature of what makes a transport.
+type MakeTransport = dyn Fn(&NetworkConfig) -> std::io::Result<BoxedTransport> + Send + Sync;
+
+/// Makes a fresh transport from the network settings in effect: the network
+/// transport in the game, an in-memory one in tests.
+#[derive(Clone)]
+pub struct TransportFactory(Arc<MakeTransport>);
+
+impl TransportFactory {
+    /// A factory that makes transports with `make`.
+    pub fn new(
+        make: impl Fn(&NetworkConfig) -> std::io::Result<BoxedTransport> + Send + Sync + 'static,
+    ) -> TransportFactory {
+        TransportFactory(Arc::new(make))
     }
 
-    /// Section 5.4, step 2: what arrived from the transport since the last
-    /// update, in order. Package 30 polls the transport here.
+    /// The network transport (section 7.1).
+    pub fn network() -> TransportFactory {
+        TransportFactory::new(|config| {
+            let transport = net::NetworkTransport::new(config.clone())?;
+            Ok(Box::new(transport) as BoxedTransport)
+        })
+    }
+
+    fn make(&self, relay: &str) -> std::io::Result<BoxedTransport> {
+        (self.0)(&NetworkConfig {
+            relay: relay.to_string(),
+        })
+    }
+}
+
+impl fmt::Debug for TransportFactory {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("TransportFactory")
+    }
+}
+
+/// Whether the session has a network session, or is making one: hosting is
+/// starting, a join is connecting, or a lobby or match of the network has a
+/// chat (the view gives an online session's lobby and match one, and only
+/// those). A failed attempt and a match against the AI have none.
+pub fn has_network_session(online: &OnlineView<'_>) -> bool {
+    online.hosting == HostingState::Starting
+        || online.joining == JoinState::Connecting
+        || online.chat.is_some()
+}
+
+/// The transport in the frame, and what it answered.
+#[derive(Debug)]
+pub struct Online {
+    factory: TransportFactory,
+    /// The transport of the current or last network session.
+    current: Option<Current>,
+    /// The answers to start hosting and connect, in the order of the
+    /// requests, until the next poll.
+    answers: Vec<TransportInput>,
+    /// The next connection ID handed to the session.
+    next_id: u64,
+    /// Since when the session has had no network session, while it has a
+    /// transport.
+    idle_since_ms: Option<u64>,
+}
+
+/// One transport, with its connections under the IDs the session knows.
+struct Current {
+    transport: BoxedTransport,
+    /// The session's ID of each of this transport's connections.
+    outer: BTreeMap<ConnectionId, ConnectionId>,
+    /// This transport's ID of each connection the session knows.
+    inner: BTreeMap<ConnectionId, ConnectionId>,
+}
+
+impl fmt::Debug for Current {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Current")
+            .field("connections", &self.inner.len())
+            .finish_non_exhaustive()
+    }
+}
+
+impl Online {
+    /// No transport yet: one is made when the player hosts or joins.
+    pub fn new(factory: TransportFactory) -> Online {
+        Online {
+            factory,
+            current: None,
+            answers: Vec::new(),
+            next_id: 0,
+            idle_since_ms: None,
+        }
+    }
+
+    /// Section 5.4, step 2: what arrived since the last update, in order:
+    /// first the answers to the requests of the last update, in the order of
+    /// those requests, then the transport's events.
     pub fn poll(&mut self) -> Vec<TransportInput> {
-        Vec::new()
+        let mut arrived = std::mem::take(&mut self.answers);
+        if let Some(current) = self.current.as_mut() {
+            while let Some(event) = current.transport.poll() {
+                let event = current.outward(event, &mut self.next_id);
+                arrived.push(TransportInput::Event(event));
+            }
+        }
+        arrived
     }
 
     /// Section 5.4, step 2: passes the session's requests to the transport,
-    /// in order. Package 30 does that here; until then a request is dropped
-    /// with a diagnostics line, which says nothing of what it carried.
-    pub fn carry_out(&mut self, requests: Vec<TransportRequest>) {
+    /// in order. `relay` is the relay setting in effect: a fresh transport
+    /// is made with it for each start of hosting and each connect.
+    pub fn carry_out(&mut self, requests: Vec<TransportRequest>, relay: &str) {
         for request in requests {
-            let kind = match request {
-                TransportRequest::StartHosting => "start hosting",
-                TransportRequest::Connect { .. } => "connect",
-                TransportRequest::Send { .. } => "send",
-                TransportRequest::Close { .. } => "close",
-            };
-            tracing::warn!(
-                kind,
-                "online play is not wired in yet: a request was dropped"
-            );
+            match request {
+                TransportRequest::StartHosting => {
+                    self.renew(relay);
+                    let answer = match self.current.as_mut() {
+                        Some(current) => current.transport.start_hosting(),
+                        None => Err(HostError::Unavailable),
+                    };
+                    self.answers.push(TransportInput::HostingStarted(answer));
+                }
+                TransportRequest::Connect { invite } => {
+                    self.renew(relay);
+                    let answer = match self.current.as_mut() {
+                        Some(current) => current
+                            .transport
+                            .connect(&invite)
+                            .map(|connection| current.outer_id(connection, &mut self.next_id)),
+                        None => Err(ConnectError::Unavailable),
+                    };
+                    self.answers.push(TransportInput::ConnectStarted(answer));
+                }
+                TransportRequest::Send { connection, bytes } => {
+                    let sent = match self.current.as_mut() {
+                        Some(current) => current.send(connection, &bytes),
+                        None => Err(SendError::NotConnected),
+                    };
+                    if let Err(error) = sent {
+                        tracing::debug!(?error, "a message could not be sent");
+                    }
+                }
+                TransportRequest::Close { connection, code } => {
+                    if let Some(current) = self.current.as_mut() {
+                        current.close(connection, code);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Drops the transport once the session has had no network session for
+    /// [`IDLE_DROP_MS`], on the clock of the frame. A transport whose answer
+    /// the session has not heard yet belongs to a session being made.
+    pub fn tend(&mut self, now_ms: u64, network_session: bool) {
+        if self.current.is_none() || network_session || !self.answers.is_empty() {
+            self.idle_since_ms = None;
+            return;
+        }
+        let since = *self.idle_since_ms.get_or_insert(now_ms);
+        if now_ms.saturating_sub(since) >= IDLE_DROP_MS {
+            self.retire();
+        }
+    }
+
+    /// Replaces the transport with a fresh one, made with the relay setting
+    /// in effect; leaves none when none could be made.
+    fn renew(&mut self, relay: &str) {
+        self.retire();
+        match self.factory.make(relay) {
+            Ok(transport) => {
+                self.current = Some(Current {
+                    transport,
+                    outer: BTreeMap::new(),
+                    inner: BTreeMap::new(),
+                });
+            }
+            Err(error) => {
+                tracing::warn!(kind = ?error.kind(), "no network transport could be started");
+            }
+        }
+    }
+
+    /// Drops the transport, if there is one, on a thread of its own: the
+    /// network transport waits up to 3 s for its connections to close
+    /// (section 5.2), and the main thread never waits for the network.
+    fn retire(&mut self) {
+        self.idle_since_ms = None;
+        let Some(current) = self.current.take() else {
+            return;
+        };
+        let spawned = std::thread::Builder::new()
+            .name("net-drop".to_string())
+            .spawn(move || drop(current));
+        if spawned.is_err() {
+            // The transport went with the closure that could not run.
+            tracing::warn!("no thread could be started to close the network transport");
+        }
+    }
+
+    /// Whether a transport exists.
+    #[cfg(test)]
+    pub fn has_transport(&self) -> bool {
+        self.current.is_some()
+    }
+}
+
+impl Current {
+    /// The session's ID of one of this transport's connections, given now
+    /// if the session has not heard of it.
+    fn outer_id(&mut self, connection: ConnectionId, next_id: &mut u64) -> ConnectionId {
+        if let Some(outer) = self.outer.get(&connection) {
+            return *outer;
+        }
+        let outer = ConnectionId(*next_id);
+        *next_id = next_id.wrapping_add(1);
+        self.outer.insert(connection, outer);
+        self.inner.insert(outer, connection);
+        outer
+    }
+
+    /// Forgets a connection: no event follows its close.
+    fn forget(&mut self, outer: ConnectionId) {
+        if let Some(connection) = self.inner.remove(&outer) {
+            self.outer.remove(&connection);
+        }
+    }
+
+    /// An event of the transport, under the session's IDs.
+    fn outward(&mut self, event: TransportEvent, next_id: &mut u64) -> TransportEvent {
+        match event {
+            TransportEvent::Connected { connection, path } => TransportEvent::Connected {
+                connection: self.outer_id(connection, next_id),
+                path,
+            },
+            TransportEvent::Message { connection, bytes } => TransportEvent::Message {
+                connection: self.outer_id(connection, next_id),
+                bytes,
+            },
+            TransportEvent::Closed { connection, reason } => {
+                let connection = self.outer_id(connection, next_id);
+                self.forget(connection);
+                TransportEvent::Closed { connection, reason }
+            }
+            TransportEvent::PathChanged { connection, path } => TransportEvent::PathChanged {
+                connection: self.outer_id(connection, next_id),
+                path,
+            },
+        }
+    }
+
+    fn send(&mut self, outer: ConnectionId, bytes: &[u8]) -> Result<(), SendError> {
+        match self.inner.get(&outer) {
+            Some(connection) => self.transport.send(*connection, bytes),
+            None => Err(SendError::NotConnected),
+        }
+    }
+
+    /// Closes a connection; a connection this transport does not have (one
+    /// of a transport that is gone) is left alone.
+    fn close(&mut self, outer: ConnectionId, code: CloseCode) {
+        if let Some(connection) = self.inner.get(&outer).copied() {
+            self.transport.close(connection, code);
+            self.forget(outer);
         }
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use session::{Command, DraftEdit, TransportRequest};
+pub mod test_support {
+    use net::MemoryNetwork;
 
-    use super::Online;
+    use super::{BoxedTransport, TransportFactory};
 
-    #[test]
-    fn the_commands_of_a_match_against_the_ai_go_through() {
-        let online = Online;
-        for command in [
-            Command::PlayAgainstAi {
-                name: "Player 1".to_string(),
-            },
-            Command::SetReady(true),
-            Command::StartMatch,
-            Command::Draft(DraftEdit::Undo),
-            Command::LockIn,
-            Command::Continue,
-            Command::SetPaused(true),
-            Command::Surrender,
-            Command::Leave,
-        ] {
-            assert!(online.lets_through(&command), "{command:?}");
-        }
+    /// A factory of in-memory transports, all on `network`.
+    pub fn memory_transports(network: &MemoryNetwork) -> TransportFactory {
+        let network = network.clone();
+        TransportFactory::new(move |_| Ok(Box::new(network.transport()) as BoxedTransport))
     }
 
-    #[test]
-    fn the_commands_of_an_online_session_wait_for_the_transport() {
-        let online = Online;
-        for command in [
-            Command::Host {
-                name: "Player 1".to_string(),
-            },
-            Command::Join {
-                invite: String::new(),
-                name: "Player 1".to_string(),
-            },
-            Command::CancelJoin,
-            Command::DismissNotice,
-            Command::SendChat("gg".to_string()),
-        ] {
-            assert!(!online.lets_through(&command), "{command:?}");
-        }
-    }
-
-    #[test]
-    fn nothing_arrives_and_requests_go_nowhere() {
-        let mut online = Online;
-        online.carry_out(vec![TransportRequest::StartHosting]);
-        assert_eq!(online.poll(), Vec::new());
+    /// A factory that can make no transport.
+    pub fn no_transports() -> TransportFactory {
+        TransportFactory::new(|_| Err(std::io::Error::other("no transport")))
     }
 }
