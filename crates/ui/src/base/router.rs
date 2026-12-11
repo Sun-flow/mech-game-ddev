@@ -67,6 +67,9 @@ pub struct Ui {
     escape_menu: Option<Opened>,
     /// The Sandbox is open, from the main menu.
     sandbox: Option<Opened>,
+    /// The Units guide is open (section 10.15), over the screen it was
+    /// opened from: the main menu, the Escape menu or the Build screen.
+    units: Option<UnitsOpened>,
     /// The debug overlay and the debug panel are shown (section 13.7).
     debug_overlay: bool,
     debug_panel: bool,
@@ -92,6 +95,7 @@ struct States {
     settings: screens::settings::State,
     escape_menu: screens::escape_menu::State,
     feedback: screens::feedback::State,
+    units: screens::units::State,
     sandbox: screens::sandbox::State,
     debug_overlay: debug::overlay::State,
     debug_panel: debug::panel::State,
@@ -102,6 +106,13 @@ struct States {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 struct Opened {
     opener: Option<Id>,
+}
+
+/// The Units guide open over `over`, with the control that opened it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+struct UnitsOpened {
+    opened: Opened,
+    over: Screen,
 }
 
 impl Ui {
@@ -147,6 +158,7 @@ impl Ui {
         let chat_shown = input.view.online.chat.is_some()
             && self.feedback.is_none()
             && self.settings.is_none()
+            && self.units.is_none()
             && self.escape_menu.is_none();
         // Section 10.11, "In the lobby": chat is docked on the right and always
         // open; elsewhere it is the closed lines and the panel of 10.11.
@@ -206,6 +218,17 @@ impl Ui {
             }
             frame.show(&mut self.states, Screen::Settings, input, opened);
             frame.close_on_free_escape();
+        } else if self.units.is_some() {
+            // Section 10.15: the guide is over the screen that opened it,
+            // which is drawn as it is but takes no input (W6).
+            without_keys(&ctx, || {
+                frame.show(&mut self.states, base, &quiet, false);
+                if self.escape_menu.is_some() {
+                    frame.show(&mut self.states, Screen::EscapeMenu, &quiet, false);
+                }
+            });
+            frame.show(&mut self.states, Screen::Units, input, opened);
+            frame.close_on_free_escape();
         } else if self.escape_menu.is_some() {
             without_keys(&ctx, || {
                 frame.show(&mut self.states, base, &quiet, false);
@@ -250,6 +273,7 @@ impl Ui {
 
         out.menu_open |= self.feedback.is_some()
             || self.settings.is_some()
+            || self.units.is_some()
             || self.escape_menu.is_some()
             || self.chat.is_open();
         self.top = Some(top);
@@ -281,13 +305,15 @@ impl Ui {
         out
     }
 
-    /// The screen on top: the Feedback screen, Settings, the Escape menu,
-    /// the Sandbox, or the screen of the session's place.
+    /// The screen on top: the Feedback screen, Settings, the Units guide,
+    /// the Escape menu, the Sandbox, or the screen of the session's place.
     fn top_screen(&self, base: Screen) -> Screen {
         if self.feedback.is_some() {
             Screen::Feedback
         } else if self.settings.is_some() {
             Screen::Settings
+        } else if self.units.is_some() {
+            Screen::Units
         } else if self.escape_menu.is_some() {
             Screen::EscapeMenu
         } else if self.sandbox.is_some() {
@@ -307,6 +333,18 @@ impl Ui {
             self.states.escape_menu = screens::escape_menu::State::default();
             if pauses {
                 out.commands.push(Command::SetPaused(false));
+            }
+        }
+        // Section 10.15, "Closed by the screen": the guide closes with what
+        // opened it. Focus goes where the screen now shown puts it.
+        if let Some(units) = self.units {
+            let still_there = match units.over {
+                Screen::EscapeMenu => self.escape_menu.is_some(),
+                Screen::Build => base == Screen::Build && self.escape_menu.is_none(),
+                over => base == over,
+            };
+            if !still_there {
+                self.units = None;
             }
         }
     }
@@ -331,8 +369,12 @@ impl Ui {
         let menu_alone = self.escape_menu.is_some()
             && self.settings.is_none()
             && !self.states.escape_menu.is_asking();
-        ctx.memory(|memory| memory.top_modal_layer())
-            .is_some_and(|layer| !(menu_alone && layer.id == screens::escape_menu::layer_id()))
+        ctx.memory(|memory| memory.top_modal_layer()).is_some_and(|layer| {
+            let menu = menu_alone && layer.id == screens::escape_menu::layer_id();
+            // The Units guide is a panel, not a dialog (section 10.15).
+            let guide = self.units.is_some() && layer.id == screens::units::layer_id();
+            !(menu || guide)
+        })
     }
 
     /// Section 10.11: whether the player asks for chat this frame:
@@ -366,7 +408,11 @@ impl Ui {
         };
         match request {
             ScreenRequest::Open(Screen::Feedback) if self.feedback.is_none() => {
-                let screen = feedback_screen(top, base, input);
+                let under = match self.units {
+                    Some(units) if top == Screen::Units => units.over,
+                    _ => top,
+                };
+                let screen = feedback_screen(under, base, input);
                 self.open_feedback(opener, screen, false, out);
             }
             ScreenRequest::OpenFeedbackAfterCrash
@@ -390,6 +436,14 @@ impl Ui {
                     out.commands.push(Command::SetPaused(true));
                 }
             }
+            ScreenRequest::Open(Screen::Units)
+                if self.units.is_none() && Screen::UNITS_FROM.contains(&top) =>
+            {
+                self.units = Some(UnitsOpened {
+                    opened: opener,
+                    over: top,
+                });
+            }
             ScreenRequest::Open(Screen::Sandbox)
                 if self.sandbox.is_none() && top == Screen::MainMenu && input.app.debug_tools =>
             {
@@ -401,6 +455,8 @@ impl Ui {
                     Some(feedback)
                 } else if let Some(settings) = self.settings.take() {
                     Some(settings)
+                } else if let Some(units) = self.units.take() {
+                    Some(units.opened)
                 } else if let Some(menu) = self.escape_menu.take() {
                     self.states.escape_menu = screens::escape_menu::State::default();
                     if pauses {
@@ -462,7 +518,9 @@ fn feedback_screen(top: Screen, base: Screen, input: &UiInput<'_>) -> FeedbackSc
         Screen::Battle => FeedbackScreen::Battle,
         Screen::RoundResult => FeedbackScreen::Result,
         Screen::GameOver => FeedbackScreen::GameOver,
-        Screen::EscapeMenu | Screen::Feedback | Screen::Sandbox => FeedbackScreen::Other,
+        Screen::EscapeMenu | Screen::Feedback | Screen::Units | Screen::Sandbox => {
+            FeedbackScreen::Other
+        }
     }
 }
 
@@ -551,6 +609,7 @@ impl Frame<'_> {
             Screen::Settings => screens::settings::show(context, &mut states.settings),
             Screen::EscapeMenu => screens::escape_menu::show(context, &mut states.escape_menu),
             Screen::Feedback => screens::feedback::show(context, &mut states.feedback),
+            Screen::Units => screens::units::show(context, &mut states.units),
             Screen::Sandbox => screens::sandbox::show(context, &mut states.sandbox),
         }
     }

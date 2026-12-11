@@ -17,7 +17,7 @@ use super::{Build, State, texts, unit_count};
 use crate::base::context::text;
 use crate::base::focus::GroupAxis;
 use crate::base::pieces::{
-    Looks, NUMBER, faded_painter, fill, pack_name, paint_kind_icon, thousands,
+    Looks, NUMBER, faded_painter, fill, kind_icon, pack_name, paint_kind_icon, thousands,
 };
 use crate::base::scale::TIER_STRIPE_WIDTH_POINTS;
 use crate::base::theme::{
@@ -78,6 +78,8 @@ pub(super) fn show(
     let kinds = offered(build);
     let fill_colour = team_fill(build, looks);
     let mut chosen = None;
+    let mut hovered = None;
+    let mut focused = None;
     ScrollArea::vertical()
         .id_salt("build_shop_items")
         .auto_shrink([false, false])
@@ -110,9 +112,84 @@ pub(super) fn show(
                 if response.clicked() {
                     chosen = Some(kind);
                 }
+                if let Some(pointer) = response.hover_pos() {
+                    hovered = Some((kind, pointer));
+                } else if response.has_focus() {
+                    focused = Some((kind, response.rect));
+                }
             }
         });
+    // Section 10.5, "The shop's stat block" (Q232): beside the pointer on
+    // an item, or else beside the focused item; never while locked in.
+    if build.planning() {
+        let place = match (hovered, focused) {
+            (Some((kind, pointer)), _) => Some((kind, pointer + egui::vec2(16.0, 16.0))),
+            (None, Some((kind, item))) => Some((
+                kind,
+                egui::pos2(item.right() + ITEM_SPACING_POINTS, item.top()),
+            )),
+            (None, None) => None,
+        };
+        if let Some((kind, at)) = place {
+            stat_block(ui.ctx(), build, looks, fill_colour, kind, at);
+        }
+    }
     chosen
+}
+
+/// The width of the shop's stat block, in points.
+const STAT_BLOCK_POINTS: f32 = 340.0;
+
+/// The shop's stat block (section 10.5; Q232): the kind's shape, the
+/// pack's name, unit count and cost, the kind's one-line summary, and the
+/// pack's effective stats as the selected-pack panel shows them, counting
+/// the local player's techs. It holds no control and takes no click; it is
+/// moved inside the window where it would not fit.
+fn stat_block(
+    ctx: &egui::Context,
+    build: &Build<'_>,
+    looks: &Looks,
+    icon_fill: Color32,
+    kind: UnitKind,
+    at: egui::Pos2,
+) {
+    let row = pack(kind);
+    let techs = super::panel::player_techs(build, build.slot(), kind);
+    let window = ctx.content_rect();
+    egui::Area::new(egui::Id::unique("build_shop_stat_block"))
+        .order(egui::Order::Tooltip)
+        .interactable(false)
+        .fixed_pos(at)
+        .constrain_to(window)
+        .show(ctx, |ui| {
+            egui::Frame::new()
+                .fill(colour(COLOURS.panel))
+                .stroke(Stroke::new(1.0, colour(CONTROL_OUTLINE)))
+                .corner_radius(CORNER_RADIUS_POINTS)
+                .inner_margin(PANEL_MARGIN_POINTS / 2.0)
+                .show(ui, |ui| {
+                    ui.set_width(STAT_BLOCK_POINTS);
+                    ui.horizontal(|ui| {
+                        kind_icon(ui, looks, kind, icon_fill);
+                        ui.label(pack_name(kind));
+                        ui.label(
+                            RichText::new(format!(
+                                "{} · {}",
+                                unit_count(kind),
+                                fill(&texts::COST, &[(NUMBER, &thousands(row.cost.into()))])
+                            ))
+                            .text_style(TextStyle::Small)
+                            .color(colour(COLOURS.muted_text)),
+                        );
+                    });
+                    ui.label(
+                        RichText::new(crate::screens::units::summary(kind))
+                            .text_style(TextStyle::Small),
+                    );
+                    ui.add_space(ITEM_SPACING_POINTS / 2.0);
+                    super::panel::stats(ui, "build_shop_stats", kind, &techs);
+                });
+        });
 }
 
 /// The local player's team colour, which the shop's icons are filled with.
