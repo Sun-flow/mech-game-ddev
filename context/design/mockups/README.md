@@ -63,6 +63,8 @@ The two Build images no longer hold in several parts, which treemom settled whil
 
 Reviewing package 27 ([decision](../../decisions/2026-12-11-controls-and-packages-23-24-27.md), Q194 to Q204), treemom chose the images over the spec in one place: `10-04-draft-ban` and `10-08-game-over` have no match top bar, and the spec now says so (Q194). Two things in the images no longer hold, and they are not redrawn: `10-08-game-over` shows focus on Rematch, where focus now starts on the first control (Q198), and its player chooser is drawn as a drop-down, where it is a row of buttons (Q197); `10-06-battle` shows the sync line ("in sync"), which a player now sees only with the debug tools on (Q203). The ban cards carry the kind's name, "Bruiser", not the plural drawn (Q195).
 
+Reviewing package 28 ([decision](../../decisions/2026-12-11-package-28-battlefield.md), Q205 to Q212), treemom kept the images' look in three places, and the spec now says so: the ground outside the arena is darkened (Q207), walls carry the hatch and a light edge (Q208), and the selection is drawn in the focus colour (Q212). Two things in the images no longer hold, and they are not redrawn: the Build images draw every unit facing straight up the screen, where each faces the arena centre (Q205), and a hit flash is a lightened fill with its pattern, not the plain white drawn (Q206).
+
 ## What the mockups add that the spec does not give
 
 - Headings and column labels: "Shop", "Players", "Match settings", "Team colour and pattern", "Chat", "Menu", "Rounds", "Statistics", "Techs for Striker", "Before / Change / After", "First key / Second key", "Damage this round", "Match statistics", and readable names for the actions of 12.10.
