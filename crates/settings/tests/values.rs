@@ -20,7 +20,7 @@ fn every_range_matches_the_table() {
     assert_eq!(range(NumberSetting::FrameCap), expected(30, 360, 1, 0));
     assert_eq!(
         range(NumberSetting::InterfaceScale),
-        expected(75, 200, 5, 100)
+        expected(75, 200, 1, 100)
     );
     assert_eq!(range(NumberSetting::PanSpeed), expected(25, 300, 1, 100));
     assert_eq!(range(NumberSetting::ZoomSpeed), expected(25, 300, 1, 100));
@@ -112,15 +112,16 @@ fn the_frame_cap_is_off_or_30_to_360() {
 }
 
 #[test]
-fn the_interface_scale_is_75_to_200_in_steps_of_5() {
+fn the_interface_scale_is_75_to_200_and_keeps_any_whole_per_cent() {
     for (given, wanted) in [
         (0, 75),
         (74, 75),
         (75, 75),
-        (77, 75),
-        (78, 80),
+        (77, 77),
+        (78, 78),
         (100, 100),
-        (198, 200),
+        (103, 103),
+        (198, 198),
         (200, 200),
         (201, 200),
         (500, 200),

@@ -1,0 +1,994 @@
+//! Tests of the Game over screen against SPECS.md section 10.8 (with UI11,
+//! R7.16, 10.1, 11 and 13.4).
+
+use egui::{Key, Modifiers};
+use egui_kittest::kittest::Queryable;
+use protocol::match_file::{AttemptStatus, FileEndReason, MatchOutcome, OutReason};
+use session::Command;
+use session::view::{
+    DamageRow, GameOverView, MatchEnd, OnlineView, PackDamage, PhaseView, Place, PlayMode,
+    PlayerRoundStatistics, RoundStatistics, RoundSummary, View,
+};
+use settings::Action;
+use sim::{
+    MatchState, PackId, PackTotals, PlacedPack, RoundOutcome, Slot, StatTotals, TeamId, UnitId,
+    UnitKind,
+};
+
+use super::*;
+use crate::Screen;
+use crate::base::access::harness::{Fixture, SampleMatch, ban_phase, check_screen, press};
+use crate::base::context::ScreenRequest;
+use crate::frame::AppRequest;
+use crate::screens::draft_ban::tests::{Driven, driven_harness, focused, shows, shows_part, stops};
+
+// ---------------------------------------------------------------------------
+// A match to show: Kestrel (slot 0, the local player) against Halcyon
+// (slot 1), four rounds, Kestrel wins on life points in round 4.
+// ---------------------------------------------------------------------------
+
+/// A whole number of points as a raw `Fx` sum.
+fn points(whole: i64) -> i64 {
+    whole << 16
+}
+
+fn pack_id(slot: u8, counter: u32) -> PackId {
+    PackId(UnitId::from_parts(Slot(slot), counter).0)
+}
+
+fn placed(slot: u8, counter: u32, kind: UnitKind, round: u32) -> PlacedPack {
+    PlacedPack {
+        kind,
+        centre: sim::Vec2::default(),
+        rotated: false,
+        first_unit_id: UnitId::from_parts(Slot(slot), counter),
+        round,
+    }
+}
+
+fn totals(pack: PackId, dealt: i64, soaked: i64, kills: u32) -> PackTotals {
+    PackTotals {
+        pack,
+        last_round: StatTotals::default(),
+        whole_match: StatTotals {
+            damage_dealt: points(dealt),
+            damage_soaked: points(soaked),
+            kills,
+        },
+    }
+}
+
+/// The sample match with packs placed and the match totals of R8.16.
+fn sample() -> SampleMatch {
+    let mut sample = SampleMatch::new();
+    let state = &mut sample.state;
+    state.round = 4;
+    state.players[0].packs = vec![
+        placed(0, 1, UnitKind::Striker, 1),
+        placed(0, 4, UnitKind::Sentinel, 1),
+    ];
+    state.players[1].packs = vec![
+        placed(1, 1, UnitKind::Artillery, 1),
+        placed(1, 3, UnitKind::Striker, 2),
+    ];
+    state.pack_totals = vec![
+        totals(pack_id(0, 1), 5_000, 200, 64),
+        totals(pack_id(0, 4), 3_000, 18_900, 10),
+        totals(pack_id(1, 1), 21_450, 0, 30),
+        totals(pack_id(1, 3), 300, 700, 2),
+    ];
+    sample
+}
+
+fn summary(round: u32, outcome: RoundOutcome, winner: Option<u8>) -> RoundSummary {
+    RoundSummary {
+        round,
+        outcome: Some(outcome),
+        winner_team: winner.map(TeamId),
+        status: AttemptStatus::Verified,
+    }
+}
+
+fn rounds() -> Vec<RoundSummary> {
+    vec![
+        summary(1, RoundOutcome::Win, Some(0)),
+        summary(2, RoundOutcome::Win, Some(1)),
+        summary(3, RoundOutcome::Timeout, None),
+        summary(4, RoundOutcome::Win, Some(0)),
+    ]
+}
+
+fn point(slot: u8, army_value: u32, tech_gold: u32) -> PlayerRoundStatistics {
+    PlayerRoundStatistics {
+        slot: Slot(slot),
+        army_value,
+        tech_gold,
+    }
+}
+
+fn row(owner: u8, kind: UnitKind, pack: PackId, dealt: i64) -> DamageRow {
+    DamageRow {
+        owner: Slot(owner),
+        kind,
+        packs: vec![PackDamage {
+            pack,
+            damage_dealt: points(dealt),
+        }],
+    }
+}
+
+fn statistics() -> Vec<RoundStatistics> {
+    let round = |round, kestrel: (u32, u32), halcyon: (u32, u32), damage| RoundStatistics {
+        round,
+        players: vec![
+            point(0, kestrel.0, kestrel.1),
+            point(1, halcyon.0, halcyon.1),
+        ],
+        damage: Some(damage),
+    };
+    vec![
+        round(
+            1,
+            (600, 0),
+            (500, 100),
+            vec![
+                row(0, UnitKind::Striker, pack_id(0, 1), 1_200),
+                row(1, UnitKind::Artillery, pack_id(1, 1), 900),
+                row(0, UnitKind::Sentinel, pack_id(0, 4), 450),
+            ],
+        ),
+        round(
+            2,
+            (1_100, 100),
+            (1_000, 300),
+            vec![
+                row(1, UnitKind::Artillery, pack_id(1, 1), 2_000),
+                row(0, UnitKind::Striker, pack_id(0, 1), 800),
+                row(1, UnitKind::Striker, pack_id(1, 3), 300),
+            ],
+        ),
+        round(
+            3,
+            (1_500, 300),
+            (1_600, 300),
+            vec![row(0, UnitKind::Striker, pack_id(0, 1), 2_000)],
+        ),
+        round(
+            4,
+            (2_000, 500),
+            (2_100, 400),
+            vec![row(0, UnitKind::Sentinel, pack_id(0, 4), 2_550)],
+        ),
+    ]
+}
+
+fn kestrel_wins() -> MatchEnd {
+    MatchEnd {
+        outcome: MatchOutcome::Won,
+        winner_team: Some(TeamId(0)),
+        reason: FileEndReason::LifePoints,
+        out_slot: None,
+        out_reason: OutReason::None,
+        round: 4,
+    }
+}
+
+fn over<'a>(
+    end: MatchEnd,
+    rounds: &'a [RoundSummary],
+    statistics: &'a [RoundStatistics],
+    rematch_available: bool,
+) -> PhaseView<'a> {
+    PhaseView::GameOver(GameOverView {
+        end,
+        rounds,
+        statistics,
+        rematch_available,
+    })
+}
+
+/// The match view inside a view, to change.
+fn in_match<'a, 'v>(view: &'a mut View<'v>) -> &'a mut session::view::MatchView<'v> {
+    match &mut view.place {
+        Place::Match(in_match) => in_match,
+        _ => unreachable!("a match view"),
+    }
+}
+
+/// The game-over view of a view.
+fn game_over<'a>(view: &'a View<'a>) -> (&'a session::view::MatchView<'a>, &'a GameOverView<'a>) {
+    match &view.place {
+        Place::Match(in_match) => match &in_match.phase {
+            PhaseView::GameOver(over) => (in_match, over),
+            _ => unreachable!("the game-over phase"),
+        },
+        _ => unreachable!("a match view"),
+    }
+}
+
+type Shown = crate::base::access::harness::Shown<Driven<State>>;
+
+/// Presses Tab until the stop named `label` has focus.
+fn tab_to(harness: &mut egui_kittest::Harness<'_, Shown>, label: &str) {
+    for _ in 0..12 {
+        if focused(harness).as_deref() == Some(label) {
+            return;
+        }
+        press(harness, Modifiers::NONE, Key::Tab);
+    }
+    panic!("Tab never reached `{label}`");
+}
+
+fn commands(harness: &egui_kittest::Harness<'_, Shown>) -> Vec<Command> {
+    harness.state().state.commands.clone()
+}
+
+// ---------------------------------------------------------------------------
+// What the screen says.
+// ---------------------------------------------------------------------------
+
+/// Section 10.8: the headline, the same on every client apart from
+/// wording: "You win" on the winner's, "NAME wins the match" with the swatch
+/// elsewhere and in a replay, "Draw", or "Match ended: results could not be
+/// verified" with the warning icon.
+#[test]
+fn section_10_8_the_headline() {
+    let sample = sample();
+    let (all_rounds, all_statistics) = (rounds(), statistics());
+    let end = kestrel_wins();
+    let mut view = sample.view(
+        over(end, &all_rounds, &all_statistics, true),
+        OnlineView::default(),
+    );
+    {
+        let (in_match, over) = game_over(&view);
+        assert_eq!(
+            headline(in_match, over),
+            ("You win".to_string(), None, false)
+        );
+    }
+    in_match(&mut view).local_slot = Slot(1);
+    {
+        let (in_match, over) = game_over(&view);
+        assert_eq!(
+            headline(in_match, over),
+            ("Kestrel wins the match".to_string(), Some(Slot(0)), false)
+        );
+    }
+    in_match(&mut view).local_slot = Slot(0);
+    in_match(&mut view).mode = PlayMode::Replay;
+    {
+        let (in_match, over) = game_over(&view);
+        assert_eq!(headline(in_match, over).0, "Kestrel wins the match");
+    }
+    for (outcome, words, alert) in [
+        (MatchOutcome::Draw, "Draw", false),
+        (
+            MatchOutcome::NotVerified,
+            "Match ended: results could not be verified",
+            true,
+        ),
+    ] {
+        let end = MatchEnd {
+            outcome,
+            winner_team: None,
+            reason: FileEndReason::None,
+            ..kestrel_wins()
+        };
+        let view = sample.view(
+            over(end, &all_rounds, &all_statistics, true),
+            OnlineView::default(),
+        );
+        let (in_match, over) = game_over(&view);
+        assert_eq!(headline(in_match, over), (words.to_string(), None, alert));
+    }
+}
+
+/// Section 10.8: every reason, word for word; none when the results could
+/// not be verified.
+#[test]
+fn section_10_8_the_reason() {
+    let sample = sample();
+    let ended = |winner: Option<u8>, reason, out_slot: Option<u8>, out_reason| MatchEnd {
+        outcome: if winner.is_some() {
+            MatchOutcome::Won
+        } else {
+            MatchOutcome::Draw
+        },
+        winner_team: winner.map(TeamId),
+        reason,
+        out_slot: out_slot.map(Slot),
+        out_reason,
+        round: 9,
+    };
+    let cases = [
+        (
+            ended(Some(0), FileEndReason::LifePoints, None, OutReason::None),
+            Some(("Halcyon reached 0 LP in round 9", Some(1))),
+        ),
+        (
+            ended(Some(1), FileEndReason::Surrender, Some(0), OutReason::None),
+            Some(("Kestrel surrendered", Some(0))),
+        ),
+        (
+            ended(Some(0), FileEndReason::Forfeit, Some(1), OutReason::Left),
+            Some(("Halcyon left the match", Some(1))),
+        ),
+        (
+            ended(
+                Some(0),
+                FileEndReason::Forfeit,
+                Some(1),
+                OutReason::ConnectionLost,
+            ),
+            Some(("Halcyon disconnected", Some(1))),
+        ),
+        (
+            ended(Some(0), FileEndReason::Forfeit, Some(1), OutReason::Overdue),
+            Some(("Halcyon ran out of waiting time", Some(1))),
+        ),
+        (
+            ended(
+                Some(0),
+                FileEndReason::Forfeit,
+                Some(1),
+                OutReason::ProtocolError,
+            ),
+            Some(("Halcyon was disconnected: protocol error", Some(1))),
+        ),
+        (
+            ended(
+                Some(1),
+                FileEndReason::Forfeit,
+                Some(0),
+                OutReason::InvalidPlan,
+            ),
+            Some(("Kestrel sent a plan that breaks the rules", Some(0))),
+        ),
+        (
+            ended(None, FileEndReason::BothOut, None, OutReason::None),
+            Some(("Both players reached 0 LP in round 9", None)),
+        ),
+        (
+            ended(None, FileEndReason::BothInvalid, None, OutReason::None),
+            Some(("Both players sent a plan that breaks the rules", None)),
+        ),
+        (
+            ended(None, FileEndReason::None, None, OutReason::None),
+            None,
+        ),
+    ];
+    for (end, expected) in cases {
+        let view = sample.view(over(end, &[], &[], true), OnlineView::default());
+        let (in_match, over) = game_over(&view);
+        let expected = expected.map(|(words, slot)| (words.to_string(), slot.map(Slot)));
+        assert_eq!(reason(in_match, over), expected, "{end:?}");
+    }
+}
+
+/// Section 10.8: a line naming the rounds that were not verified or not
+/// confirmed, only when there are some (A94: a verified match says nothing).
+#[test]
+fn section_10_8_the_rounds_that_did_not_count() {
+    let mut all = rounds();
+    assert_eq!(did_not_count(&all), None);
+    all[1].status = AttemptStatus::NotVerified;
+    assert_eq!(
+        did_not_count(&all).as_deref(),
+        Some("Did not count: round 2 (not verified)")
+    );
+    all[3].status = AttemptStatus::NotConfirmed;
+    assert_eq!(
+        did_not_count(&all).as_deref(),
+        Some("Did not count: rounds 2 (not verified), 4 (not confirmed)")
+    );
+    // A battle cut short by a surrender is not a round that did not count.
+    all[1].status = AttemptStatus::NotFinished;
+    all[3].status = AttemptStatus::NotFinished;
+    assert_eq!(did_not_count(&all), None);
+}
+
+/// Section 10.8: the table of rounds names each round's winner.
+#[test]
+fn section_10_8_each_rounds_winner() {
+    let sample = sample();
+    let view = sample.view(over(kestrel_wins(), &[], &[], true), OnlineView::default());
+    let (in_match, _) = game_over(&view);
+    let all = rounds();
+    let winners: Vec<(String, Option<Slot>)> = all
+        .iter()
+        .map(|summary| round_winner(in_match, summary))
+        .collect();
+    assert_eq!(
+        winners,
+        vec![
+            ("Kestrel".to_string(), Some(Slot(0))),
+            ("Halcyon".to_string(), Some(Slot(1))),
+            ("Time ran out: draw".to_string(), None),
+            ("Kestrel".to_string(), Some(Slot(0))),
+        ]
+    );
+    let draw = summary(5, RoundOutcome::Draw, None);
+    assert_eq!(round_winner(in_match, &draw).0, "Draw");
+    let unfinished = RoundSummary {
+        outcome: None,
+        status: AttemptStatus::NotFinished,
+        ..draw
+    };
+    assert_eq!(round_winner(in_match, &unfinished).0, "Not finished");
+    assert_eq!(round_status(&unfinished), None);
+    let not_confirmed = RoundSummary {
+        status: AttemptStatus::NotConfirmed,
+        ..draw
+    };
+    assert_eq!(round_status(&not_confirmed), Some("not confirmed"));
+}
+
+/// Section 10.8: the best packs of the match by damage dealt, damage soaked
+/// and kills, from the whole-match totals (R8.16), with each pack's name
+/// (section 12.2) and owner. A tie goes to the lower pack ID; nothing
+/// counts as best with nothing to show.
+#[test]
+fn section_10_8_the_best_packs() {
+    let sample = sample();
+    let state = &sample.state;
+    assert_eq!(
+        best_pack(state, Measure::Dealt),
+        Some(Best {
+            pack: pack_id(1, 1),
+            kind: Some(UnitKind::Artillery),
+            owner: Slot(1),
+            value: "21,450".to_string(),
+        })
+    );
+    let soaked = best_pack(state, Measure::Soaked).expect("a best pack");
+    assert_eq!(
+        (soaked.kind, soaked.owner, soaked.value.as_str()),
+        (Some(UnitKind::Sentinel), Slot(0), "18,900")
+    );
+    let kills = best_pack(state, Measure::Kills).expect("a best pack");
+    assert_eq!(
+        (kills.kind, kills.owner, kills.value.as_str()),
+        (Some(UnitKind::Striker), Slot(0), "64")
+    );
+    assert_eq!(pack_name(UnitKind::Striker), "Strikers");
+    assert_eq!(pack_name(UnitKind::Artillery), "Artillery");
+    assert_eq!(pack_name(UnitKind::Sniper), "Sniper");
+
+    let mut tied: MatchState = state.clone();
+    tied.pack_totals[1].whole_match.kills = 64;
+    tied.pack_totals.swap(0, 1);
+    assert_eq!(
+        best_pack(&tied, Measure::Kills).map(|best| best.pack),
+        Some(pack_id(0, 1))
+    );
+    let mut empty = state.clone();
+    for pack in &mut empty.pack_totals {
+        pack.whole_match = StatTotals::default();
+    }
+    assert_eq!(best_pack(&empty, Measure::Dealt), None);
+    empty.pack_totals.clear();
+    assert_eq!(best_pack(&empty, Measure::Kills), None);
+}
+
+/// UI11: the tech share is the gold spent on techs as a percentage of that
+/// gold plus the army value; the scales start at 0.
+#[test]
+fn ui11_tech_share_and_the_scales() {
+    assert_eq!(tech_share(&point(1, 500, 100)), 17);
+    assert_eq!(tech_share(&point(0, 1_100, 100)), 8);
+    assert_eq!(tech_share(&point(0, 0, 0)), 0);
+    assert_eq!(tech_share(&point(0, 0, 300)), 100);
+    assert_eq!(tech_share(&point(0, 300, 100)), 25);
+    assert_eq!(axis(Line::Army, 2_100), (3_000, 1_000));
+    assert_eq!(axis(Line::Army, 4_500), (6_000, 2_000));
+    assert_eq!(axis(Line::Army, 0), (300, 100));
+    assert_eq!(axis(Line::Tech, 17), (20, 20));
+    assert_eq!(axis(Line::Tech, 41), (60, 20));
+    assert_eq!(axis(Line::Tech, 100), (100, 20));
+}
+
+/// UI11: the focused or hovered round shows its values as text; a round that
+/// did not count shows as a gap.
+#[test]
+fn ui11_the_values_of_a_round_as_text() {
+    let sample = sample();
+    let mut all = statistics();
+    let view = sample.view(over(kestrel_wins(), &[], &[], true), OnlineView::default());
+    let (in_match, _) = game_over(&view);
+    assert_eq!(
+        line_caption(in_match, Line::Army, &all, 1),
+        "Round 2: Kestrel 1,100 · Halcyon 1,000"
+    );
+    assert_eq!(
+        line_caption(in_match, Line::Tech, &all, 0),
+        "Round 1: Kestrel 0% · Halcyon 17%"
+    );
+    let kinds = kinds_fielded(&sample.state, Slot(0), &all);
+    assert_eq!(kinds, vec![UnitKind::Striker, UnitKind::Sentinel]);
+    assert_eq!(
+        damage_caption(Slot(0), &kinds, &all, 0),
+        "Round 1: Striker 1,200 · Sentinel 450"
+    );
+    all[2].damage = None;
+    assert_eq!(
+        line_caption(in_match, Line::Army, &all, 2),
+        "Round 3: did not count"
+    );
+    assert_eq!(
+        damage_caption(Slot(0), &kinds, &all, 2),
+        "Round 3: did not count"
+    );
+    assert_eq!(kind_damage(&all[2], Slot(0), UnitKind::Striker), None);
+}
+
+/// UI11: the grid has one row per kind the player fielded, in the order of
+/// section 12.1, also a kind that only shows in the damage.
+#[test]
+fn ui11_the_kinds_fielded_in_the_order_of_12_1() {
+    let sample = sample();
+    let mut all = statistics();
+    assert_eq!(
+        kinds_fielded(&sample.state, Slot(1), &all),
+        vec![UnitKind::Striker, UnitKind::Artillery]
+    );
+    all[0]
+        .damage
+        .as_mut()
+        .expect("counted")
+        .push(row(1, UnitKind::Chaff, pack_id(1, 9), 40));
+    assert_eq!(
+        kinds_fielded(&sample.state, Slot(1), &all),
+        vec![UnitKind::Striker, UnitKind::Artillery, UnitKind::Chaff]
+    );
+}
+
+/// Section 10.8: "NAME wants a rematch" for each other player who asked.
+#[test]
+fn section_10_8_the_rematch_banner() {
+    let sample = sample();
+    let mut view = sample.view(over(kestrel_wins(), &[], &[], true), OnlineView::default());
+    let (in_match_now, _) = game_over(&view);
+    assert!(rematch_banners(in_match_now).is_empty());
+    in_match(&mut view).players[0].wants_rematch = true;
+    in_match(&mut view).players[1].wants_rematch = true;
+    let (in_match_now, _) = game_over(&view);
+    assert_eq!(
+        rematch_banners(in_match_now),
+        vec!["Halcyon wants a rematch"]
+    );
+}
+
+// ---------------------------------------------------------------------------
+// The screen.
+// ---------------------------------------------------------------------------
+
+/// R11.8 and section 10.13: the screen passes the checks at every scale: in
+/// the mockup's state, with a player gone, in a replay, with no round, with
+/// rounds that did not count, and with many rounds and every kind fielded.
+#[test]
+fn r11_8_game_over_passes_the_checks() {
+    let sample = sample();
+    let (all_rounds, all_statistics) = (rounds(), statistics());
+    let show_it = |context: &mut ScreenContext<'_, '_>, state: &mut State| show(context, state);
+
+    let mut view = sample.view(
+        over(kestrel_wins(), &all_rounds, &all_statistics, true),
+        OnlineView::default(),
+    );
+    in_match(&mut view).players[1].wants_rematch = true;
+    check_screen(&view, State::default, show_it);
+
+    let view = sample.view(
+        over(kestrel_wins(), &all_rounds, &all_statistics, false),
+        OnlineView::default(),
+    );
+    check_screen(&view, State::default, show_it);
+
+    let mut view = sample.view(
+        over(kestrel_wins(), &all_rounds, &all_statistics, true),
+        OnlineView::default(),
+    );
+    in_match(&mut view).mode = PlayMode::Replay;
+    check_screen(&view, State::default, show_it);
+
+    let surrendered = MatchEnd {
+        winner_team: Some(TeamId(1)),
+        reason: FileEndReason::Surrender,
+        out_slot: Some(Slot(0)),
+        round: 0,
+        ..kestrel_wins()
+    };
+    let view = sample.view(over(surrendered, &[], &[], true), OnlineView::default());
+    check_screen(&view, State::default, show_it);
+
+    let mut not_counted_rounds = rounds();
+    not_counted_rounds[3].status = AttemptStatus::NotVerified;
+    let mut not_counted = statistics();
+    not_counted[3].damage = None;
+    let not_verified = MatchEnd {
+        outcome: MatchOutcome::NotVerified,
+        winner_team: None,
+        reason: FileEndReason::None,
+        ..kestrel_wins()
+    };
+    let view = sample.view(
+        over(not_verified, &not_counted_rounds, &not_counted, true),
+        OnlineView::default(),
+    );
+    check_screen(&view, State::default, show_it);
+
+    let mut crowded = sample.clone();
+    crowded.state.players[0].packs = UnitKind::ALL
+        .iter()
+        .enumerate()
+        .map(|(index, kind)| placed(0, 1 + 20 * index as u32, *kind, 1))
+        .collect();
+    let many_rounds: Vec<RoundSummary> = (1..=20)
+        .map(|round| summary(round, RoundOutcome::Win, Some((round % 2) as u8)))
+        .collect();
+    let many_statistics: Vec<RoundStatistics> = (1..=20)
+        .map(|round| RoundStatistics {
+            round,
+            players: vec![point(0, 300 * round, 50 * round), point(1, 250 * round, 0)],
+            damage: Some(
+                UnitKind::ALL
+                    .iter()
+                    .map(|kind| row(0, *kind, pack_id(0, 1), i64::from(round) * 10))
+                    .collect(),
+            ),
+        })
+        .collect();
+    let view = crowded.view(
+        over(kestrel_wins(), &many_rounds, &many_statistics, true),
+        OnlineView::default(),
+    );
+    check_screen(&view, State::default, show_it);
+}
+
+/// Section 10.8 with 10.1: the screen shows its contents; focus starts on
+/// Rematch (the mockup); Tab goes through the charts, the chooser and the
+/// buttons in reading order.
+#[test]
+fn section_10_8_contents_focus_and_order() {
+    let sample = sample();
+    let (all_rounds, all_statistics) = (rounds(), statistics());
+    let view = sample.view(
+        over(kestrel_wins(), &all_rounds, &all_statistics, true),
+        OnlineView::default(),
+    );
+    let mut harness = driven_harness(&view, Fixture::default(), show);
+    for words in [
+        "Match over",
+        "You win",
+        "Halcyon reached 0 LP in round 4",
+        "Rounds",
+        "Time ran out: draw",
+        "Best packs of the match",
+        "Most damage dealt",
+        "Artillery",
+        "21,450",
+        "Sentinels",
+        "18,900",
+        "Strikers",
+        "64",
+        "Match statistics",
+        "Army value",
+        "Tech share",
+        "Damage by unit kind",
+    ] {
+        assert!(shows(&harness, words), "shows `{words}`");
+    }
+    assert!(!shows_part(&harness, "Did not count"));
+    assert!(!shows_part(&harness, "verified"));
+    assert_eq!(focused(&harness).as_deref(), Some("Rematch"));
+    assert_eq!(
+        stops(&mut harness),
+        vec![
+            "Rematch",
+            "Save match file",
+            "Settings",
+            "Main menu",
+            "Army value",
+            "Tech share",
+            "Kestrel",
+            "Damage by unit kind",
+        ]
+    );
+}
+
+/// Section 10.8, "Not verified": the headline, the warning line and the
+/// table's word.
+#[test]
+fn section_10_8_not_verified() {
+    let sample = sample();
+    let mut all_rounds = rounds();
+    all_rounds[3].status = AttemptStatus::NotVerified;
+    let mut all_statistics = statistics();
+    all_statistics[3].damage = None;
+    let end = MatchEnd {
+        outcome: MatchOutcome::NotVerified,
+        winner_team: None,
+        reason: FileEndReason::None,
+        ..kestrel_wins()
+    };
+    let view = sample.view(
+        over(end, &all_rounds, &all_statistics, true),
+        OnlineView::default(),
+    );
+    let harness = driven_harness(&view, Fixture::default(), show);
+    assert!(shows(
+        &harness,
+        "Match ended: results could not be verified"
+    ));
+    assert!(shows(&harness, "Did not count: round 4 (not verified)"));
+    assert!(shows(&harness, "not verified"));
+    assert!(!shows_part(&harness, "reached 0 LP"));
+}
+
+/// Section 10.8 and R7.16: Rematch sends the request, by button and by
+/// `gameover.rematch`; once asked, the button takes it back and the key
+/// sends nothing more.
+#[test]
+fn section_10_8_rematch() {
+    let sample = sample();
+    let (all_rounds, all_statistics) = (rounds(), statistics());
+    let mut view = sample.view(
+        over(kestrel_wins(), &all_rounds, &all_statistics, true),
+        OnlineView::default(),
+    );
+    {
+        let mut harness = driven_harness(&view, Fixture::default(), show);
+        harness.get_by_label("Rematch").click();
+        harness.run_ok();
+        assert_eq!(commands(&harness), vec![Command::SetRematch(true)]);
+        harness.state_mut().state.actions = vec![Action::GameoverRematch];
+        harness.run_ok();
+        assert_eq!(
+            commands(&harness),
+            vec![Command::SetRematch(true), Command::SetRematch(true)]
+        );
+    }
+    in_match(&mut view).players[0].wants_rematch = true;
+    let mut harness = driven_harness(&view, Fixture::default(), show);
+    assert!(!shows(&harness, "Kestrel wants a rematch"));
+    harness.state_mut().state.actions = vec![Action::GameoverRematch];
+    harness.run_ok();
+    assert!(commands(&harness).is_empty());
+    harness.get_by_label("Cancel rematch").click();
+    harness.run_ok();
+    assert_eq!(commands(&harness), vec![Command::SetRematch(false)]);
+}
+
+/// Section 10.8: with a player gone Rematch is disabled (R7.16), the key does
+/// nothing, and focus starts on the first button that works.
+#[test]
+fn section_10_8_rematch_disabled_when_a_player_is_gone() {
+    let sample = sample();
+    let (all_rounds, all_statistics) = (rounds(), statistics());
+    let mut view = sample.view(
+        over(kestrel_wins(), &all_rounds, &all_statistics, false),
+        OnlineView::default(),
+    );
+    in_match(&mut view).players[1].gone = true;
+    in_match(&mut view).players[1].wants_rematch = true;
+    let mut harness = driven_harness(&view, Fixture::default(), show);
+    assert_eq!(focused(&harness).as_deref(), Some("Save match file"));
+    assert!(!shows(&harness, "Halcyon wants a rematch"));
+    harness.get_by_label("Rematch").click();
+    harness.run_ok();
+    harness.state_mut().state.actions = vec![Action::GameoverRematch];
+    harness.run_ok();
+    assert!(commands(&harness).is_empty());
+    assert!(!stops(&mut harness).contains(&"Rematch".to_string()));
+}
+
+/// Section 10.8: another player's request shows as a banner.
+#[test]
+fn section_10_8_the_banner_on_screen() {
+    let sample = sample();
+    let (all_rounds, all_statistics) = (rounds(), statistics());
+    let mut view = sample.view(
+        over(kestrel_wins(), &all_rounds, &all_statistics, true),
+        OnlineView::default(),
+    );
+    in_match(&mut view).players[1].wants_rematch = true;
+    let harness = driven_harness(&view, Fixture::default(), show);
+    assert!(shows(&harness, "Halcyon wants a rematch"));
+}
+
+/// Section 10.8: Save match file asks `game` to keep the file and the file
+/// name shows; Settings opens Settings; Main menu, by button or Escape,
+/// leaves the session at once.
+#[test]
+fn section_10_8_save_settings_and_main_menu() {
+    let sample = sample();
+    let (all_rounds, all_statistics) = (rounds(), statistics());
+    let view = sample.view(
+        over(kestrel_wins(), &all_rounds, &all_statistics, true),
+        OnlineView::default(),
+    );
+    let mut harness = driven_harness(&view, Fixture::default(), show);
+    harness.get_by_label("Save match file").click();
+    harness.run_ok();
+    assert_eq!(
+        harness.state().state.requests,
+        vec![AppRequest::KeepMatchFile]
+    );
+    harness.get_by_label("Settings").click();
+    harness.run_ok();
+    assert_eq!(
+        harness.state().state.screens,
+        vec![ScreenRequest::Open(Screen::Settings)]
+    );
+    harness.get_by_label("Main menu").click();
+    harness.run_ok();
+    assert_eq!(commands(&harness), vec![Command::Leave]);
+
+    let mut harness = driven_harness(&view, Fixture::default(), show);
+    press(&mut harness, Modifiers::NONE, Key::Escape);
+    assert_eq!(commands(&harness), vec![Command::Leave]);
+
+    let mut fixture = Fixture::default();
+    fixture.app.kept_match_file = Some("match-20261210-101500-07070707.mgm");
+    let harness = driven_harness(&view, fixture, show);
+    assert!(shows(
+        &harness,
+        "Saved as match-20261210-101500-07070707.mgm"
+    ));
+}
+
+/// Section 13.4: after a replay Game over has Main menu as its only button,
+/// and names the winner.
+#[test]
+fn section_13_4_a_replay_has_main_menu_only() {
+    let sample = sample();
+    let (all_rounds, all_statistics) = (rounds(), statistics());
+    let mut view = sample.view(
+        over(kestrel_wins(), &all_rounds, &all_statistics, true),
+        OnlineView::default(),
+    );
+    in_match(&mut view).mode = PlayMode::Replay;
+    let mut harness = driven_harness(&view, Fixture::default(), show);
+    assert!(shows(&harness, "Kestrel wins the match"));
+    assert_eq!(focused(&harness).as_deref(), Some("Main menu"));
+    assert_eq!(
+        stops(&mut harness),
+        vec![
+            "Main menu",
+            "Army value",
+            "Tech share",
+            "Kestrel",
+            "Damage by unit kind"
+        ]
+    );
+    harness.state_mut().state.actions = vec![Action::GameoverRematch];
+    harness.run_ok();
+    assert!(commands(&harness).is_empty());
+}
+
+/// UI11: each chart is one stop; the arrow keys move from round to round
+/// and the focused round shows its values as text.
+#[test]
+fn ui11_the_charts_by_keyboard() {
+    let sample = sample();
+    let (all_rounds, mut all_statistics) = (rounds(), statistics());
+    all_statistics[2].damage = None;
+    let view = sample.view(
+        over(kestrel_wins(), &all_rounds, &all_statistics, true),
+        OnlineView::default(),
+    );
+    let mut harness = driven_harness(&view, Fixture::default(), show);
+    assert!(!shows_part(&harness, "Round 1:"));
+    tab_to(&mut harness, "Army value");
+    harness.run_ok();
+    assert!(shows(&harness, "Round 1: Kestrel 600 · Halcyon 500"));
+    press(&mut harness, Modifiers::NONE, Key::ArrowRight);
+    harness.run_ok();
+    assert!(shows(&harness, "Round 2: Kestrel 1,100 · Halcyon 1,000"));
+    press(&mut harness, Modifiers::NONE, Key::ArrowRight);
+    harness.run_ok();
+    assert!(shows(&harness, "Round 3: did not count"));
+    assert_eq!(focused(&harness).as_deref(), Some("Army value"));
+    press(&mut harness, Modifiers::NONE, Key::ArrowLeft);
+    harness.run_ok();
+    assert!(shows(&harness, "Round 2: Kestrel 1,100 · Halcyon 1,000"));
+
+    tab_to(&mut harness, "Tech share");
+    harness.run_ok();
+    assert!(shows(&harness, "Round 1: Kestrel 0% · Halcyon 17%"));
+    assert!(!shows_part(&harness, "Kestrel 1,100"));
+
+    tab_to(&mut harness, "Damage by unit kind");
+    harness.run_ok();
+    assert!(shows(&harness, "Round 1: Striker 1,200 · Sentinel 450"));
+    for _ in 0..5 {
+        press(&mut harness, Modifiers::NONE, Key::ArrowRight);
+    }
+    harness.run_ok();
+    assert!(shows(&harness, "Round 4: Striker 0 · Sentinel 2,550"));
+    assert_eq!(focused(&harness).as_deref(), Some("Damage by unit kind"));
+}
+
+/// UI11: the chooser of "Damage by unit kind" starts on the local player and
+/// the arrow keys choose another.
+#[test]
+fn ui11_the_chooser_starts_on_the_local_player() {
+    let sample = sample();
+    let (all_rounds, all_statistics) = (rounds(), statistics());
+    let mut view = sample.view(
+        over(kestrel_wins(), &all_rounds, &all_statistics, true),
+        OnlineView::default(),
+    );
+    in_match(&mut view).local_slot = Slot(1);
+    let mut harness = driven_harness(&view, Fixture::default(), show);
+    assert!(shows(&harness, "Kestrel wins the match"));
+    tab_to(&mut harness, "Damage by unit kind");
+    harness.run_ok();
+    assert!(shows(&harness, "Round 1: Striker 0 · Artillery 900"));
+    press(&mut harness, Modifiers::SHIFT, Key::Tab);
+    harness.run_ok();
+    assert_eq!(focused(&harness).as_deref(), Some("Halcyon"));
+    press(&mut harness, Modifiers::NONE, Key::ArrowLeft);
+    harness.run_ok();
+    assert_eq!(focused(&harness).as_deref(), Some("Kestrel"));
+    press(&mut harness, Modifiers::NONE, Key::Tab);
+    harness.run_ok();
+    assert_eq!(focused(&harness).as_deref(), Some("Damage by unit kind"));
+    assert!(shows(&harness, "Round 1: Striker 1,200 · Sentinel 450"));
+}
+
+/// W6 through the router: Back from Settings returns focus to Settings.
+#[test]
+fn section_10_8_settings_returns_here() {
+    let sample = sample();
+    let (all_rounds, all_statistics) = (rounds(), statistics());
+    let view = sample.view(
+        over(kestrel_wins(), &all_rounds, &all_statistics, true),
+        OnlineView::default(),
+    );
+    let fixture = Fixture::default();
+    let mut harness = egui_kittest::Harness::builder()
+        .with_size(crate::base::scale::window_in_points(
+            crate::base::scale::SMALLEST_WINDOW,
+            100,
+        ))
+        .with_accessibility_check(false)
+        .build_ui_state(
+            |ui, interface: &mut crate::Ui| {
+                let input = crate::frame::UiInput {
+                    view: &view,
+                    settings: &fixture.settings,
+                    camera: &fixture.camera,
+                    actions: &[],
+                    events: &[],
+                    now_ms: 0,
+                    app: &fixture.app,
+                };
+                let _ = interface.frame_in(ui, &input);
+            },
+            crate::Ui::new(),
+        );
+    harness.run_ok();
+    assert_eq!(focused(&harness).as_deref(), Some("Rematch"));
+    harness.get_by_label("Settings").click();
+    harness.run_ok();
+    press(&mut harness, Modifiers::NONE, Key::Escape);
+    harness.run_ok();
+    assert!(shows(&harness, "Match over"));
+    assert_eq!(focused(&harness).as_deref(), Some("Settings"));
+}
+
+/// The screen draws and asks nothing outside the game-over phase.
+#[test]
+fn nothing_outside_game_over() {
+    let sample = sample();
+    let view = sample.view(ban_phase(), OnlineView::default());
+    let mut harness = driven_harness(&view, Fixture::default(), show);
+    press(&mut harness, Modifiers::NONE, Key::Escape);
+    harness.state_mut().state.actions = vec![Action::GameoverRematch];
+    harness.run_ok();
+    assert!(!shows(&harness, "Match over"));
+    assert!(commands(&harness).is_empty());
+    assert!(harness.state().state.requests.is_empty());
+}

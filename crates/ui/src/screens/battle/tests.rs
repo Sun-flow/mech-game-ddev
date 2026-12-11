@@ -1,0 +1,678 @@
+//! Tests of the Battle screen against SPECS.md sections 10.6, 7.5 and 7.7
+//! (with 10.1, 10.11, 11 and 12.10).
+
+use camera::{Camera, Eased, ViewRect, WorldPoint, world_to_screen};
+use egui::{Key, Modifiers};
+use egui_kittest::kittest::Queryable;
+use protocol::message::{BattleSpeed, SeatKind};
+use session::view::{
+    BattleView, ChatLine, ChatView, OnlineView, PhaseView, Place, PlayMode, SyncLine, TickFraction,
+    View,
+};
+use session::{Command, PresentationEvent};
+use settings::Action;
+use sim::data::UnitKind;
+use sim::{BattleEvent, BattleState, Fx, PlacedPack, Slot, UnitId, Vec2};
+
+use super::*;
+use crate::base::access::harness::{Fixture, SampleMatch, check_screen, press};
+use crate::base::context::ScreenContext;
+use crate::base::pieces::{ChatState, show_chat};
+use crate::screens::draft_ban::tests::{
+    Driven, drive, driven_harness, focused, shows, shows_part, stops,
+};
+
+// ---------------------------------------------------------------------------
+// A battle to show.
+// ---------------------------------------------------------------------------
+
+fn at(x: i32, y: i32) -> Vec2 {
+    Vec2 {
+        x: Fx::from_int(x),
+        y: Fx::from_int(y),
+    }
+}
+
+fn placed(kind: UnitKind, centre: Vec2, slot: u8, counter: u32) -> PlacedPack {
+    PlacedPack {
+        kind,
+        centre,
+        rotated: false,
+        first_unit_id: UnitId((u32::from(slot) << UnitId::COUNTER_BITS) | counter),
+        round: 1,
+    }
+}
+
+/// Kestrel (slot 0): Strikers (units 1 to 3) and Shields (units 4 and 5);
+/// Halcyon (slot 1): Sentinels (units 1 and 2 of slot 1).
+pub(crate) fn sample_battle(sample: &SampleMatch) -> BattleState {
+    let mut state = sample.state.clone();
+    state.players[0].packs = vec![
+        placed(UnitKind::Striker, at(300, 800), 0, 1),
+        placed(UnitKind::Shield, at(300, 900), 0, 4),
+    ];
+    state.players[1].packs = vec![placed(UnitKind::Sentinel, at(660, 840), 1, 1)];
+    sim::state::create_battle(&state, 7)
+}
+
+fn battle_phase(battle: &BattleState, speed_in_use: BattleSpeed) -> PhaseView<'_> {
+    PhaseView::Battle(BattleView {
+        round: 3,
+        attempt: 0,
+        battle,
+        previous_positions: &[],
+        tick_fraction: TickFraction {
+            numerator: 0,
+            denominator: 1,
+        },
+        speed_in_use,
+    })
+}
+
+fn online(sync: Option<SyncLine>) -> OnlineView<'static> {
+    OnlineView {
+        sync,
+        ..OnlineView::default()
+    }
+}
+
+fn set_mode(view: &mut View<'_>, mode: PlayMode) {
+    if let Place::Match(in_match) = &mut view.place {
+        in_match.mode = mode;
+    }
+}
+
+fn set_speeds(view: &mut View<'_>, local: BattleSpeed, other: BattleSpeed) {
+    if let Place::Match(in_match) = &mut view.place {
+        in_match.players[0].speed = local;
+        in_match.players[1].speed = other;
+    }
+}
+
+/// A camera over the middle of the duel arena (960 by 1,680), 1,000 world
+/// units high, not turned.
+fn camera() -> Camera {
+    fn still<T: Copy>(value: T) -> Eased<T> {
+        Eased {
+            current: value,
+            target: value,
+        }
+    }
+    Camera {
+        focus: still(WorldPoint { x: 480.0, y: 840.0 }),
+        view_height: still(1000.0),
+        rotation: still(0.0),
+        ..Camera::default()
+    }
+}
+
+pub(crate) fn fixture() -> Fixture {
+    Fixture {
+        camera: camera(),
+        ..Fixture::default()
+    }
+}
+
+/// Where a unit's centre is on the screen, in points at 100%.
+fn on_screen(view: ViewRect, pos: Vec2) -> egui::Pos2 {
+    let point = WorldPoint {
+        x: pos.x.raw() as f32 / 65536.0,
+        y: pos.y.raw() as f32 / 65536.0,
+    };
+    let screen = world_to_screen(&camera(), view, point);
+    egui::pos2(screen.x, screen.y)
+}
+
+fn unit_pos(battle: &BattleState, id: u32) -> Vec2 {
+    battle.unit(UnitId(id)).expect("the unit").pos
+}
+
+const HALCYON_FIRST: u32 = (1 << UnitId::COUNTER_BITS) | 1;
+
+// ---------------------------------------------------------------------------
+// Numbers and words.
+// ---------------------------------------------------------------------------
+
+/// Section 10.6: the battle clock counts down from 1:30 in battle time (the
+/// longest battle, 2,700 ticks at 30 a second, R8.15 and R6.4).
+#[test]
+fn section_10_6_the_battle_clock_counts_down_from_1_30() {
+    assert_eq!(clock(battle_clock_ms(0)), "1:30");
+    assert_eq!(clock(battle_clock_ms(1)), "1:30");
+    assert_eq!(clock(battle_clock_ms(30)), "1:29");
+    // Tick 690: 2,010 ticks left, 67 s.
+    assert_eq!(clock(battle_clock_ms(690)), "1:07");
+    assert_eq!(clock(battle_clock_ms(2700)), "0:00");
+    assert_eq!(clock(battle_clock_ms(5000)), "0:00");
+}
+
+/// R7.18: the speeds step 1, 2, 4 and stop at the ends.
+#[test]
+fn r7_18_speed_steps() {
+    assert_eq!(step_speed(BattleSpeed::X1, true), Some(BattleSpeed::X2));
+    assert_eq!(step_speed(BattleSpeed::X2, true), Some(BattleSpeed::X4));
+    assert_eq!(step_speed(BattleSpeed::X4, true), None);
+    assert_eq!(step_speed(BattleSpeed::X4, false), Some(BattleSpeed::X2));
+    assert_eq!(step_speed(BattleSpeed::X1, false), None);
+    assert_eq!(speed_words(BattleSpeed::X4), "4x");
+}
+
+/// Section 7.5: the words of the sync line.
+#[test]
+fn section_7_5_the_sync_line() {
+    assert_eq!(
+        sync_words(SyncLine::InSync { tick: 1560 }),
+        ("In sync (tick 1,560)".to_string(), false)
+    );
+    assert_eq!(
+        sync_words(SyncLine::WaitingForCheck),
+        ("Waiting for the other player's check".to_string(), false)
+    );
+    assert_eq!(
+        sync_words(SyncLine::ResultsDiffer),
+        ("Results differ".to_string(), true),
+        "an alert, drawn with a warning sign (R11.4)"
+    );
+}
+
+/// The card's numbers: HP rounded up, so a living unit never shows 0;
+/// summed statistics cut down.
+#[test]
+fn section_10_6_numbers_on_the_card() {
+    assert_eq!(hp(Fx::from_int(870)), "870");
+    assert_eq!(hp(Fx::from_raw(1)), "1");
+    assert_eq!(hp(Fx::from_decimal(13005, 10)), "1,301");
+    assert_eq!(raw_sum(i64::from(Fx::from_int(2930).raw()) + 5), "2,930");
+    assert_eq!(units_words(8), "8 units");
+    assert_eq!(units_words(1), "1 unit");
+    assert_eq!(units_words(0), "0 units");
+}
+
+/// R7.18: the sentence names the player's own choice, the speed in use, and,
+/// when the two differ, who chose the slower speed; the AI is not a player
+/// who chooses.
+#[test]
+fn r7_18_the_speed_sentence() {
+    let sample = SampleMatch::new();
+    let battle = sample_battle(&sample);
+    let mut view = sample.view(battle_phase(&battle, BattleSpeed::X1), online(None));
+    set_speeds(&mut view, BattleSpeed::X2, BattleSpeed::X1);
+    let Place::Match(in_match) = &view.place else {
+        unreachable!()
+    };
+    assert_eq!(
+        speed_sentence(in_match, BattleSpeed::X1),
+        "Your choice: 2x.  In use: 1x.  Halcyon chose 1x."
+    );
+    assert_eq!(
+        speed_sentence(in_match, BattleSpeed::X2),
+        "Your choice: 2x.  In use: 2x."
+    );
+    let mut against_ai = view.clone();
+    if let Place::Match(in_match) = &mut against_ai.place {
+        in_match.players[1].kind = SeatKind::Ai;
+        assert_eq!(
+            speed_sentence(in_match, BattleSpeed::X1),
+            "Your choice: 2x.  In use: 1x."
+        );
+    }
+}
+
+// ---------------------------------------------------------------------------
+// The screen.
+// ---------------------------------------------------------------------------
+
+/// R11.8: the screen passes the checks online, against the AI, in a replay
+/// and in the sandbox.
+#[test]
+fn r11_8_the_screen_passes_the_checks() {
+    let sample = SampleMatch::new();
+    let battle = sample_battle(&sample);
+    for (mode, sync) in [
+        (PlayMode::Online, Some(SyncLine::InSync { tick: 690 })),
+        (PlayMode::Online, Some(SyncLine::ResultsDiffer)),
+        (PlayMode::AgainstAi, None),
+        (PlayMode::Replay, None),
+        (PlayMode::Sandbox, None),
+    ] {
+        let mut view = sample.view(battle_phase(&battle, BattleSpeed::X1), online(sync));
+        set_mode(&mut view, mode);
+        check_screen(&view, State::default, show);
+    }
+}
+
+/// Section 10.6 and 10.1: the top bar holds "Round n", the battle clock and
+/// every player's LP; the status row is the only place with controls, the
+/// speed buttons as one stop; the screen opens with no control focused
+/// (section 12.10). The arena view is everything between the bars.
+#[test]
+fn section_10_6_the_bars_and_the_arena_view() {
+    let sample = SampleMatch::new();
+    let battle = sample_battle(&sample);
+    let view = sample.view(
+        battle_phase(&battle, BattleSpeed::X1),
+        online(Some(SyncLine::InSync { tick: 690 })),
+    );
+    let mut harness = driven_harness(&view, fixture(), show);
+    assert_eq!(focused(&harness), None, "no control focused at first");
+    for label in [
+        "Round 3",
+        "Battle clock",
+        "1:30",
+        "2,602 LP",
+        "2,868 LP",
+        "In sync (tick 690)",
+        "Speed",
+    ] {
+        assert!(shows(&harness, label), "no `{label}`");
+    }
+    assert!(shows_part(&harness, "Your choice: 1x."));
+    // The test harness draws inside a margin of 8 points: the region is
+    // 1,264 x 704 from (8, 8). The bars take 40 each.
+    assert_eq!(
+        harness.state().state.arena_view,
+        ViewRect {
+            x: 8.0,
+            y: 48.0,
+            width: 1264.0,
+            height: 624.0
+        }
+    );
+    assert_eq!(stops(&mut harness), ["1x"]);
+}
+
+/// Section 7.5: the sync line is not shown against the AI or in a replay.
+#[test]
+fn section_7_5_no_sync_line_against_the_ai_or_in_a_replay() {
+    let sample = SampleMatch::new();
+    let battle = sample_battle(&sample);
+    for mode in [PlayMode::AgainstAi, PlayMode::Replay] {
+        let mut view = sample.view(
+            battle_phase(&battle, BattleSpeed::X1),
+            online(Some(SyncLine::InSync { tick: 690 })),
+        );
+        set_mode(&mut view, mode);
+        let harness = driven_harness(&view, fixture(), show);
+        assert!(!shows(&harness, "In sync (tick 690)"), "{mode:?}");
+        assert!(shows(&harness, "Speed"), "{mode:?}");
+    }
+}
+
+/// Section 10.6: at the lower left of the arena view, each player's swatch,
+/// name and count of living units.
+#[test]
+fn section_10_6_each_players_living_units() {
+    let sample = SampleMatch::new();
+    let mut battle = sample_battle(&sample);
+    let striker = battle.unit_mut(UnitId(1)).expect("a Striker");
+    striker.alive = false;
+    let view = sample.view(battle_phase(&battle, BattleSpeed::X1), online(None));
+    let harness = driven_harness(&view, fixture(), show);
+    // Kestrel: 2 Strikers and 2 Shields alive; Halcyon: 2 Sentinels.
+    assert_eq!(harness.query_all_by_label("4 units").count(), 1);
+    assert_eq!(harness.query_all_by_label("2 units").count(), 1);
+    let four = harness.get_by_label("4 units").rect();
+    let two = harness.get_by_label("2 units").rect();
+    assert!(four.left() < two.left(), "the local player first");
+    assert!(four.bottom() <= 680.0 && four.top() > 600.0, "{four:?}");
+}
+
+/// What a frame of the screen and the closed chat over it keep.
+#[derive(Debug, Default)]
+struct WithChat {
+    battle: State,
+    chat: ChatState,
+}
+
+fn battle_with_chat(context: &mut ScreenContext<'_, '_>, state: &mut WithChat) {
+    show(context, &mut state.battle);
+    show_chat(context, &mut state.chat);
+}
+
+/// Section 10.6: the counts stand above the chat lines (section 10.11),
+/// which the router draws at the lower left.
+#[test]
+fn section_10_6_the_counts_stand_above_the_chat_lines() {
+    let sample = SampleMatch::new();
+    let battle = sample_battle(&sample);
+    let lines = [ChatLine {
+        from: Slot(1),
+        text: "nice wall of Sentinels".to_string(),
+        at_ms: 0,
+    }];
+    let online = OnlineView {
+        chat: Some(ChatView {
+            lines: &lines,
+            muted: [false; Slot::COUNT],
+        }),
+        ..OnlineView::default()
+    };
+    let view = sample.view(battle_phase(&battle, BattleSpeed::X1), online);
+    let mut harness = driven_harness(&view, fixture(), battle_with_chat);
+    harness.run_ok();
+    let counts = harness.get_by_label("5 units").rect();
+    let chat = harness.get_by_label("nice wall of Sentinels").rect();
+    assert!(counts.bottom() <= chat.top(), "{counts:?} over {chat:?}");
+}
+
+/// R7.18: the speed buttons send the chosen speed; the player's own choice
+/// sends nothing; `battle.speed_up` and `battle.speed_down` step from the
+/// player's choice.
+#[test]
+fn r7_18_the_speed_control() {
+    let sample = SampleMatch::new();
+    let battle = sample_battle(&sample);
+    let mut view = sample.view(battle_phase(&battle, BattleSpeed::X1), online(None));
+    set_speeds(&mut view, BattleSpeed::X2, BattleSpeed::X1);
+    let mut harness = driven_harness(&view, fixture(), show);
+    assert!(shows_part(&harness, "Halcyon chose 1x."));
+    harness.get_by_label("4x").click();
+    harness.run_ok();
+    harness.get_by_label("2x").click();
+    harness.run_ok();
+    harness.state_mut().state.actions = vec![Action::BattleSpeedUp];
+    harness.run_ok();
+    harness.state_mut().state.actions = vec![Action::BattleSpeedDown];
+    harness.run_ok();
+    assert_eq!(
+        harness.state().state.commands,
+        [
+            Command::SetSpeed(BattleSpeed::X4),
+            Command::SetSpeed(BattleSpeed::X4),
+            Command::SetSpeed(BattleSpeed::X1),
+        ]
+    );
+}
+
+/// Section 10.1: the speed buttons are one stop that starts on the
+/// player's choice; Left and Right move inside it, Enter chooses.
+#[test]
+fn section_10_1_the_speed_buttons_by_keyboard() {
+    let sample = SampleMatch::new();
+    let battle = sample_battle(&sample);
+    let mut view = sample.view(battle_phase(&battle, BattleSpeed::X2), online(None));
+    set_speeds(&mut view, BattleSpeed::X2, BattleSpeed::X2);
+    let mut harness = driven_harness(&view, fixture(), show);
+    press(&mut harness, Modifiers::NONE, Key::Tab);
+    assert_eq!(focused(&harness).as_deref(), Some("2x"));
+    press(&mut harness, Modifiers::NONE, Key::ArrowRight);
+    assert_eq!(focused(&harness).as_deref(), Some("4x"));
+    press(&mut harness, Modifiers::NONE, Key::Enter);
+    assert_eq!(
+        harness.state().state.commands,
+        [Command::SetSpeed(BattleSpeed::X4)]
+    );
+}
+
+/// Section 13.7: in the sandbox the speed is its own, and there is no speed
+/// control.
+#[test]
+fn section_10_6_no_speed_control_in_the_sandbox() {
+    let sample = SampleMatch::new();
+    let battle = sample_battle(&sample);
+    let mut view = sample.view(battle_phase(&battle, BattleSpeed::X1), online(None));
+    set_mode(&mut view, PlayMode::Sandbox);
+    let mut harness = driven_harness(&view, fixture(), show);
+    assert!(!shows(&harness, "Speed"));
+    assert!(stops(&mut harness).is_empty());
+    harness.state_mut().state.actions = vec![Action::BattleSpeedUp];
+    harness.run_ok();
+    assert!(harness.state().state.commands.is_empty());
+}
+
+/// Section 10.6: a hovered unit shows a card with its kind, HP of maximum,
+/// barrier HP if any, the owner's swatch and name, and its damage dealt,
+/// soaked and kills this round.
+#[test]
+fn section_10_6_a_hovered_unit_shows_its_card() {
+    let sample = SampleMatch::new();
+    let mut battle = sample_battle(&sample);
+    let shield_id = UnitId(4);
+    let shield = battle.unit_mut(shield_id).expect("a Shield");
+    shield.hp = Fx::from_int(870);
+    shield.barrier_hp = Fx::from_int(1640);
+    shield.damage_dealt = i64::from(Fx::from_int(120).raw());
+    shield.damage_soaked = i64::from(Fx::from_int(2930).raw());
+    let view = sample.view(battle_phase(&battle, BattleSpeed::X1), online(None));
+    let mut harness = driven_harness(&view, fixture(), show);
+    let arena = harness.state().state.arena_view;
+    harness.hover_at(on_screen(arena, unit_pos(&battle, 4)));
+    harness.run_ok();
+    for label in [
+        "Shield",
+        "HP 870 of 1,300",
+        "Barrier 1,640 of 2,500",
+        "This round",
+        "dealt 120 · soaked 2,930 · kills 0",
+    ] {
+        assert!(shows(&harness, label), "no `{label}`");
+    }
+    assert_eq!(
+        harness.query_all_by_label("Kestrel").count(),
+        3,
+        "card, LP strip, counts"
+    );
+    // A Sentinel has no barrier.
+    harness.hover_at(on_screen(arena, unit_pos(&battle, HALCYON_FIRST)));
+    harness.run_ok();
+    assert!(shows(&harness, "Sentinel"));
+    assert!(shows(&harness, "HP 2,200 of 2,200"));
+    assert!(!shows_part(&harness, "Barrier"));
+    // Away from every unit: no card.
+    harness.hover_at(egui::pos2(20.0, 300.0));
+    harness.run_ok();
+    assert!(!shows(&harness, "This round"));
+}
+
+/// Section 10.6: `battle.inspect_next` first shows the living unit nearest
+/// the centre of the view, then steps through the living units inside the
+/// view in ID order, going round; `inspect_previous` steps back; Escape
+/// closes the card.
+#[test]
+fn section_10_6_inspecting_by_key() {
+    let sample = SampleMatch::new();
+    let battle = sample_battle(&sample);
+    let view = sample.view(battle_phase(&battle, BattleSpeed::X1), online(None));
+    let mut harness = driven_harness(&view, fixture(), show);
+    let inspected = |harness: &egui_kittest::Harness<'_, _>| {
+        let shown: &crate::base::access::harness::Shown<Driven<State>> = harness.state();
+        shown.state.state.inspected.map(|inspected| inspected.unit)
+    };
+    // The centre is (480, 840). Nearest: the Sentinels at x 660 are 180
+    // away (the one at y 840 or the nearest of the two), the Strikers and
+    // Shields at x 300 are 180 away at best too; the lower ID wins a tie.
+    let centre = WorldPoint { x: 480.0, y: 840.0 };
+    let nearest = battle
+        .units
+        .iter()
+        .map(|unit| {
+            let x = unit.pos.x.raw() as f32 / 65536.0 - centre.x;
+            let y = unit.pos.y.raw() as f32 / 65536.0 - centre.y;
+            (x.hypot(y), unit.id)
+        })
+        .min_by(|a, b| a.partial_cmp(b).expect("numbers"))
+        .map(|(_, id)| id);
+    harness.state_mut().state.actions = vec![Action::BattleInspectNext];
+    harness.run_ok();
+    assert_eq!(inspected(&harness), nearest);
+    assert!(shows(&harness, "This round"), "its card is shown");
+    let ids: Vec<UnitId> = battle.units.iter().map(|unit| unit.id).collect();
+    let start = ids
+        .iter()
+        .position(|id| Some(*id) == nearest)
+        .expect("listed");
+    harness.state_mut().state.actions = vec![Action::BattleInspectNext];
+    harness.run_ok();
+    assert_eq!(inspected(&harness), Some(ids[(start + 1) % ids.len()]));
+    harness.state_mut().state.actions = vec![Action::BattleInspectPrevious];
+    harness.run_ok();
+    harness.state_mut().state.actions = vec![Action::BattleInspectPrevious];
+    harness.run_ok();
+    assert_eq!(
+        inspected(&harness),
+        Some(ids[(start + ids.len() - 1) % ids.len()])
+    );
+    press(&mut harness, Modifiers::NONE, Key::Escape);
+    assert_eq!(inspected(&harness), None);
+    assert!(!shows(&harness, "This round"));
+}
+
+/// Section 10.6: any camera movement closes a card asked for by key.
+#[test]
+fn section_10_6_camera_movement_closes_the_card() {
+    let sample = SampleMatch::new();
+    let battle = sample_battle(&sample);
+    let view = sample.view(battle_phase(&battle, BattleSpeed::X1), online(None));
+    let mut harness = driven_harness(&view, fixture(), show);
+    harness.state_mut().state.actions = vec![Action::BattleInspectNext];
+    harness.run_ok();
+    assert!(harness.state().state.state.inspected.is_some());
+    // The same frames with the camera's target moved: a pan.
+    let mut moved = camera();
+    moved.focus.target.x += 10.0;
+    let state = std::mem::take(&mut harness.state_mut().state.state);
+    let mut harness = crate::base::access::harness::screen_harness(
+        &view,
+        Fixture {
+            camera: moved,
+            ..Fixture::default()
+        },
+        100,
+        crate::base::scale::SMALLEST_WINDOW,
+        Driven {
+            state,
+            ..Driven::default()
+        },
+        drive(show),
+    );
+    harness.run_ok();
+    assert!(harness.state().state.state.inspected.is_none());
+}
+
+/// Escape with no card open is left for the router, which opens the escape
+/// menu (section 10.6, Controls).
+#[test]
+fn section_10_6_escape_without_a_card_is_the_routers() {
+    let sample = SampleMatch::new();
+    let battle = sample_battle(&sample);
+    let view = sample.view(battle_phase(&battle, BattleSpeed::X1), online(None));
+    let mut harness = crate::base::access::harness::screen_harness(
+        &view,
+        fixture(),
+        100,
+        crate::base::scale::SMALLEST_WINDOW,
+        (State::default(), false),
+        |context: &mut ScreenContext<'_, '_>, (state, escape): &mut (State, bool)| {
+            show(context, state);
+            *escape |= crate::base::focus::escape_pressed(context.egui);
+        },
+    );
+    harness.run_ok();
+    press(&mut harness, Modifiers::NONE, Key::Escape);
+    assert!(harness.state().state.1, "the press was not taken");
+}
+
+fn hit(victim: u32, removed: Fx, pos: Vec2) -> PresentationEvent {
+    PresentationEvent::Battle(BattleEvent::Hit {
+        victim: UnitId(victim),
+        attacker: UnitId(HALCYON_FIRST),
+        removed,
+        pos,
+    })
+}
+
+/// Section 10.6: with the Damage numbers setting on, each hit's HP removed
+/// shows for 0.6 s; a hit that removed nothing shows nothing; with the
+/// setting off there are none.
+#[test]
+fn section_10_6_damage_numbers_last_0_6_s() {
+    let sample = SampleMatch::new();
+    let battle = sample_battle(&sample);
+    let view = sample.view(battle_phase(&battle, BattleSpeed::X1), online(None));
+    let mut on = fixture();
+    on.settings.interface.damage_numbers = true;
+    let mut harness = driven_harness(&view, on, show);
+    harness.state_mut().state.now_ms = Some(1_000);
+    harness.state_mut().state.events = vec![
+        hit(1, Fx::from_decimal(1205, 10), unit_pos(&battle, 1)),
+        hit(2, Fx::ZERO, unit_pos(&battle, 2)),
+    ];
+    harness.step();
+    let words: Vec<String> = harness
+        .state()
+        .state
+        .state
+        .numbers
+        .iter()
+        .map(|number| number.words.clone())
+        .collect();
+    assert_eq!(words, ["121"], "rounded up; nothing for a hit of 0");
+    harness.state_mut().state.now_ms = Some(1_599);
+    harness.step();
+    assert_eq!(harness.state().state.state.numbers.len(), 1);
+    harness.state_mut().state.now_ms = Some(1_600);
+    harness.step();
+    assert!(harness.state().state.state.numbers.is_empty());
+
+    let mut off = fixture();
+    off.settings.interface.damage_numbers = false;
+    let mut harness = driven_harness(&view, off, show);
+    harness.state_mut().state.events = vec![hit(1, Fx::from_int(50), unit_pos(&battle, 1))];
+    harness.step();
+    assert!(harness.state().state.state.numbers.is_empty());
+}
+
+/// Section 10.6 and R11.5: a damage number rises and fades over its 0.6 s;
+/// with reduced motion it appears and disappears without moving or fading.
+#[test]
+fn r11_5_damage_numbers_with_reduced_motion_stay_still() {
+    assert_eq!(number_motion(0, false), (0.0, 1.0));
+    let (rise, alpha) = number_motion(300, false);
+    assert!(rise > 0.0 && (alpha - 0.5).abs() < 1e-6, "{rise} {alpha}");
+    for age in [0, 300, 599] {
+        assert_eq!(number_motion(age, true), (0.0, 1.0));
+    }
+}
+
+/// A new battle (the next round, or a replayed attempt) starts with no
+/// numbers and no card.
+#[test]
+fn section_10_6_a_new_battle_starts_clean() {
+    let mut state = State {
+        numbers: vec![DamageNumber {
+            at: WorldPoint { x: 0.0, y: 0.0 },
+            radius: 1.0,
+            words: "5".to_string(),
+            since_ms: 0,
+        }],
+        battle: Some((2, 0)),
+        ..State::default()
+    };
+    let sample = SampleMatch::new();
+    let battle = sample_battle(&sample);
+    let view = sample.view(battle_phase(&battle, BattleSpeed::X1), online(None));
+    let mut harness = crate::base::access::harness::screen_harness(
+        &view,
+        fixture(),
+        100,
+        crate::base::scale::SMALLEST_WINDOW,
+        std::mem::take(&mut state),
+        show,
+    );
+    harness.run_ok();
+    assert!(harness.state().state.numbers.is_empty());
+    assert_eq!(harness.state().state.battle, Some((3, 0)));
+}
+
+/// The screen draws nothing outside the Battle phase.
+#[test]
+fn nothing_outside_the_battle_phase() {
+    let sample = SampleMatch::new();
+    let view = sample.view(
+        crate::base::access::harness::ban_phase(),
+        OnlineView::default(),
+    );
+    let harness = driven_harness(&view, fixture(), show);
+    assert!(!shows(&harness, "Speed"));
+    assert_eq!(harness.state().state.arena_view, ViewRect::default());
+}
