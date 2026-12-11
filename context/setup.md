@@ -9,7 +9,7 @@ How to work in this repository. One set of rules is in force: this folder. The o
 3. **Run `python3 context/check.py`** and read all of its output. If an unmerged branch covers the same work, read its work file and tell treemom before starting. Fix any failure you did not cause. If the failure is the spec-before-code rule, stop and tell treemom.
 4. **Claim:** in your branch's first commit, add its work file ([work/README.md](work/README.md)) and push.
 5. **While working,** record each fact in its home (table below) in the turn you learn it, keep the work file current, and push unfinished work.
-6. **Before stopping.** If unfinished: update the work file and push. If ready to merge: merge `origin/main` in, tick finished boxes in [todo.md](todo.md), and in one closing commit delete the work file and add a log entry ([log/README.md](log/README.md)). Run `check.py`, push, and open or update the pull request saying what it changes and what is left.
+6. **Before stopping.** If unfinished: update the work file and push. If ready to merge: merge `origin/main` in, tick finished boxes in [todo.md](todo.md), and in one closing commit delete the work file and add a log entry ([log/README.md](log/README.md)). The closing commit also updates `status.md` and `notes.md` where the work changed them, and a change players can see adds its row to the "Unreleased" section of `PATCH_NOTES.md`. Run `check.py`, push, and open or update the pull request saying what it changes and what is left.
 
 ## Repository facts
 
@@ -54,6 +54,8 @@ How to work in this repository. One set of rules is in force: this folder. The o
 
 **On what exists:** git and the files themselves. Code, tests and history beat any note; a note that disagrees with them is wrong and gets fixed.
 
+If this folder disagrees with the code, tests or git history, follow the code, tell treemom and fix the note before finishing; never change working code to match a note. Decisions and the rules in this file are the exception: they hold until treemom changes them.
+
 Reference games and the old code are evidence for design notes, never rules.
 
 ## Where things go
@@ -74,8 +76,21 @@ Reference games and the old code are evidence for design notes, never rules.
 | Steps for one deliverable | [deliverables/](deliverables/specs.md) |
 | Where a branch in flight stands | its file in [work/](work/README.md) |
 | What a merged piece of work did | an entry in [log/](log/README.md) |
-| How to work here, tools, gotchas | this file |
+| How to work here, commands, rules, tools | this file |
+| The state of `main`: what works and what is broken | [status.md](status.md) |
+| A gotcha, preference, convention or hazard | [notes.md](notes.md) |
+| What players reported in a playtest | an entry in [playtests/](playtests/README.md) |
+| A change to a game number, and why | an entry in [balance/](balance/README.md) |
+| What was shipped to players, when and from which commit | a record in [releases/](releases/README.md) |
+| What changed for players in a release | `PATCH_NOTES.md` at the repository root |
 | What the game is and exactly how it behaves | `SPECS.md` (from Phase 4); no other file sets product standards |
+
+## Keeping this folder small
+
+- Every file and entry folder has a word limit in the index of [README.md](README.md), which `check.py` enforces: it fails on a file every session reads and warns on the others, because what every session reads costs every session. Only treemom changes a limit.
+- Near a limit, remove what is stale or move it to its proper home; never compress sentences into fragments or drop a reason, because a later session needs the reason to apply the rule.
+- Store a fact only if a session would go wrong without it and git, the code or a command cannot report it, because anything else is a copy that goes stale.
+- A clean-up pass ("reconcile") happens when treemom asks or when the check warns on size or old dates. It runs on its own branch, so the review sees only the clean-up, and its log entry says what was removed and what moved.
 
 ## Tools
 
@@ -121,14 +136,4 @@ To conserve tokens, an agent is given its package row, the spec sections that ro
 
 ## Gotchas and preferences
 
-- 2026-12-09: A cloud session cannot open a game window, so it cannot observe on-screen behaviour. Anything about feel (camera, menus) needs a session on treemom's machine or treemom's own report.
-- 2026-12-09: Running `cargo test` on the old code without `--locked` may rewrite `Cargo.lock`, which would break the spec-before-code rule. Always pass `--locked`.
-- 2026-12-09: The old `.claude/GUIDELINES.md` (removed 2026-12-11, in git history) was out of date in places (it lists 12 unit kinds and 15 techs; the old code has 13 and 31). Trust the code.
-- 2026-12-09: Definition-of-done IDs use the prefixes listed at the top of that file. Unit tiers are written "tier 1", never as a letter and number, so they cannot be mistaken for an ID. `check.py` does not scan `brief.md` for IDs, because the brief quotes other projects' numbering.
-- 2026-12-09: treemom's local clone of this repository can hold work that GitHub does not (it had three unpushed commits and untracked logs and mockups). Ask before assuming GitHub is complete. Its untracked `outputs/` logs include third-party network debug lines and must never be committed.
-- 2026-12-09: GitHub declines a push whose commits carry a private author address. Commits made for treemom use the GitHub no-reply identity; never work around the block any other way.
-- 2026-12-09: treemom's answer to Q13 allows decompiling the reference game's code to understand how it works. It has not been used. Before using it, check the game's licence terms and tell treemom what they say; whatever is learned goes into notes in our own words, and nothing from it is copied or committed (HR8).
-- 2026-12-09: treemom merged the Gate 1 and Gate 2 pull requests together, with merge commits, in the same minute as a push to the second branch; that last commit was left out and needed its own pull request. After any merge, compare `origin/main` with the branch head before assuming everything landed, and never leave a temporary file on a branch that is ready to merge.
-- 2026-12-09: A workflow file added on a branch runs on GitHub's runners when its trigger names that branch, and a running job's log cannot be read through the API. It was used once to host the connection spike and removed. CI proper arrives with the first build pull request (Q15).
-- 2026-12-10: In a shallow clone `python3 context/check.py` reports false commit-order failures, for example about old commits, or about the lock file coming before the spec. Run `git fetch --unshallow origin` first.
-- 2026-12-09: Ideas ruled out for good: none yet.
+Gotchas, preferences, conventions and hazards are in [notes.md](notes.md).

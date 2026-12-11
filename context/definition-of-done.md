@@ -205,7 +205,7 @@ Reused from past builds (B8), translated to Rust. They apply to every new or rew
 | CQ11 | Search, pathing and collision methods are researched and measured before being adopted. | B8 code quality; B5.3 | Spike READMEs |
 | CQ12 | Every number the game uses (stats, costs, timers, limits) comes from one data source. | B8 spec discipline (tailwind-dashboard `.agents/rules/core-rules.md`) | Search for duplicated literals |
 | CQ13 | Diffs are small and focused; shared code is reused, not copied. | B8 spec discipline | Review |
-| CQ14 | Each feature area owns a marked region of the code; shared code is generic; ideas ruled out for good are recorded in `setup.md`. | B8 structure for parallel work (AgentHub-Dashboard `context/setup.md`); B10.7 | `setup.md` lists the regions; review |
+| CQ14 | Each feature area owns a marked region of the code; shared code is generic; ideas ruled out for good are recorded in `notes.md`. | B8 structure for parallel work (AgentHub-Dashboard `context/setup.md`); B10.7 | `setup.md` lists the regions; `notes.md` lists the ideas ruled out; review |
 | CQ15 | Code, tests and git history beat notes; no fact is invented; other ideas are parked under "Later". | B8 agent rules (TrackFlow-Company-Overhaul `AGENTS.md`) | Review of notes against the repository |
 
 ## W. Accessibility

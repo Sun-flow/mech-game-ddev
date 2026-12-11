@@ -23,6 +23,12 @@ B0.2 (2026-12-09 UTC, project thread, about the three local commits found under 
 
 > feel free to push those commits to mech-game-dev, as well.
 
+B0.3 (2026-12-11 UTC, project chat, when the first milestone was built):
+
+> now, I think we should write a readme for the game. Let's assume it will be immediately available to playtesters. We will need a readme that describes how to install and launch the game, and a place to start storing patch notes (player facing changes). Query The Memory Bank Improvement project, for a memory bank setup script that we can use to initialize some of the documentation in this repo. As you are implementing the memory bank, consider what changes or improvements should be made to its format to support our existing documentation structure, and the unique needs of this code base as a game-development repo.
+
+[The readme and the patch notes are one piece of work; the memory bank is another. The memory bank format is fitted onto `context/`, which stays the one memory.]
+
 ## B1. The project
 
 You are starting **Mech Game Dev**.
