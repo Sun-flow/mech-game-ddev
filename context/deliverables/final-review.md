@@ -15,6 +15,7 @@ Mirrors how the work will be evaluated: the brief's hard rules (B4), the first-m
 
 - [ ] Same winner on all clients, same final state, confirmation shown and logged, an injected mismatch surfaced on every client (HR1, HR2, HR3)
 - [ ] Benchmarks meet every performance budget on the reference hardware; no per-tick step is quadratic in entity count (HR4, TC7, DV3)
+  - Budgets 5 to 7 are judged on integrated graphics: on a machine that also has a discrete card, run the bench scene with `WGPU_POWER_PREF=low` and check that its diagnostics line names an integrated adapter.
 - [ ] A log from a two-client match holds no personal information (HR7)
 
 ## C. First milestone, item by item (B7)
