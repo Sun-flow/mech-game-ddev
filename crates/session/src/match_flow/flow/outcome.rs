@@ -179,6 +179,10 @@ impl Match {
     /// they forfeit when the screen ends, unless the round already settled
     /// the match; on Game over only the rematch is lost. A client told that
     /// it is gone itself forfeits at once, wherever it is.
+    ///
+    /// A Result screen that is done, and only waits for the host's `Phase`
+    /// (R7.22), has no end left to wait for: a player found gone then
+    /// forfeits at once.
     pub(super) fn gone(&mut self, ctx: &mut Ctx<'_>, slot: Slot, reason: OutReason) {
         let Some(player) = self.player_mut(slot) else {
             return;
@@ -195,7 +199,9 @@ impl Match {
         }
         let at_once = match &self.phase {
             MatchPhase::Ban(_) | MatchPhase::Build(_) => true,
-            MatchPhase::Fight(_) => slot == self.local_slot,
+            MatchPhase::Fight(fight) => {
+                slot == self.local_slot || fight.ended.as_ref().is_some_and(|ended| ended.done)
+            }
             MatchPhase::GameOver(_) => false,
         };
         if at_once {
