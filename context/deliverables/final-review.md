@@ -53,7 +53,7 @@ Run of 2026-12-11 (package 35). A box is ticked only where the check was really 
 | --- | --- | --- |
 | A1 check.py | pass on a fresh fetch | one failure from the local clone only (old local commits not on `origin/main`) |
 | A2 history | every first-parent commit on `main` since the baseline is a merge of a pull request | (same repository) |
-| A4 private information | tracked files: only the spikes' committed build folders held a home path (a cloud container's); untracked by this branch. History: the prototype's commits carry the reviewer's own author identity, and some old commit messages a first name; known to treemom and left (rewriting `main` is ruled out) | (same repository) |
+| A4 private information | tracked files: only the spikes' committed build folders held a home path (a cloud container's); untracked by this branch. History: commits treemom made carry the author identity treemom committed with, and some old commit messages a first name (the latter known to treemom since 2026-12-09); reported to treemom, not changed (it would mean rewriting `main`) | (same repository) |
 | A5 gate | fmt, clippy pass; 2,242 passed, 0 failed, 2 ignored (the internet tests) | at `752de02`: 2,210 passed, 0 failed, 2 ignored with `-j 2`; at full parallelism the linker ran out of memory (now in the README) |
 | Golden scenarios | identical to `crates/sim/golden-digests.txt`, debug and release | identical, debug and release |
 | Budgets 1 to 4, 10 (`mech-bench`) | all ok: tick average 0.686 ms, slowest 4.185 ms, digest 0.215 ms, ffa-5000 2.568 ms, field 0.706 ms | not run |
