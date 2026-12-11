@@ -12,12 +12,11 @@ One entry per balance change: which game numbers changed, why, on what evidence,
 2. Change the row in `SPECS.md` section 12 (12.1 unit kinds, 12.2 packs, 12.3 techs, 12.4 constants, 12.5 layouts). Recompute by hand every value that follows from it: the derived values of 12.13, the domain checks of 12.14 against [../domain.md](../domain.md), the ledger of 12.8 and the worked examples of 8.13. Commit `SPECS.md` in a commit of its own, before any code (definition of done P11).
 3. Change the same number in `crates/sim/src/data/` (one file per table: `units.rs`, `packs.rs`, `techs.rs`, `constants.rs`, `layouts.rs`, `scavenge.rs`). Every game number comes from there alone (CQ12).
 4. Change the tests that pin it to the new `SPECS.md` value, and no other way: the expected rows in the same file (for example `every_row_matches_section_12_1` and `derived_values_match_section_12_13_and_their_formulas` in `units.rs`, the `*_match_section_12_4` tests in `constants.rs`), and any rule test or worked example in `crates/sim` that fails. Tests are never weakened ([setup.md](../setup.md) rule 12).
-5. Write the golden digests again, on Linux (`SPECS.md` 13.8). There is no single command; this is the sequence the CI workflow and `crates/harness/tests/scenario_command.rs` use:
+5. Write the golden digests again, on Linux (`SPECS.md` 13.8):
 
-        cargo build -p harness --locked
-        for name in $(target/debug/mech-harness scenario --list); do
-            target/debug/mech-harness scenario "$name"
-        done > crates/sim/golden-digests.txt
+        python3 context/golden_digests.py --write
+
+    It builds the harness and runs every scenario, as the CI step does, and takes about two minutes. Without `--write` it only compares and exits with status 1 on a difference.
 
     Read `git diff --stat crates/sim/golden-digests.txt`: a change to one unit's number should move only the scenarios that field it. The Windows job of CI in the same pull request compares Windows with the new file (`.github/workflows/ci.yml`, step "Golden scenarios"); the pull request merges only when it passes.
 6. Run the test gate (`SPECS.md` 13.8; the command is in [setup.md](../setup.md), "Commands"). `mech-harness play` runs (13.5) with fixed seeds may be added as evidence.

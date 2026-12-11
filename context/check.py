@@ -609,18 +609,23 @@ def check_ids(failures):
         failures.append("(4) %s is not covered by any deliverable checklist" % item)
 
 
-def check_numbered_rows(failures, letter, home, check_number):
+def check_numbered_rows(failures, letter, homes, check_number):
+    """Every mention of an ID with this letter has a row in one of its homes."""
+    if isinstance(homes, str):
+        homes = [homes]
     home_rows = set()
-    if os.path.exists(home):
-        for line in read(home).splitlines():
-            match = ROW_ID.match(line)
-            if match and match.group(1).startswith(letter):
-                home_rows.add(match.group(1))
+    for home in homes:
+        if os.path.exists(home):
+            for line in read(home).splitlines():
+                match = ROW_ID.match(line)
+                if match and match.group(1).startswith(letter):
+                    home_rows.add(match.group(1))
     pattern = re.compile(r"\b%s\d+\b" % letter)
     for path in scanned_files():
         for item in sorted(set(pattern.findall(read(path))) - home_rows):
             failures.append(
-                "(%s) %s mentions %s, which has no row in %s" % (check_number, path, item, home)
+                "(%s) %s mentions %s, which has no row in %s"
+                % (check_number, path, item, " or ".join(homes))
             )
 
 
@@ -752,7 +757,9 @@ def main():
     check_links(failures)
     check_index(failures)
     check_ids(failures)
-    check_numbered_rows(failures, "Q", "context/open-questions.md", "5")
+    check_numbered_rows(
+        failures, "Q", ["context/open-questions.md", "context/questions-answered.md"], "5"
+    )
     check_numbered_rows(failures, "L", "context/legacy.md", "5b")
     check_names(default_remote, failures)
     check_local_default(default_branch, default_remote, failures)
