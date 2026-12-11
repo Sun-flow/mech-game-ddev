@@ -528,9 +528,97 @@ pub enum FileValue {
 /// and with the names and values of [`to_toml`]; `[controls.bindings]` is a
 /// table under the key `bindings` of `controls`, with one entry per action
 /// that differs from its default. `version` is not a group and is left out.
-#[expect(unused_variables, reason = "the body follows the interface commit")]
 pub fn to_groups(settings: &Settings) -> Vec<(&'static str, Vec<(String, FileValue)>)> {
-    todo!()
+    use FileValue::{Bool, Integer, Table, Text};
+    let entry = |key: &str, value: FileValue| (key.to_string(), value);
+    let choice = |name: String| Text(name.trim_matches('"').to_string());
+    let display = &settings.display;
+    let controls = &settings.controls;
+    let interface = &settings.interface;
+    let network = &settings.network;
+    let logging = &settings.logging;
+    let defaults = Bindings::defaults();
+    let bindings = Action::ALL
+        .into_iter()
+        .filter(|&action| controls.bindings.of(action) != defaults.of(action))
+        .map(|action| {
+            let [first, second] = controls
+                .bindings
+                .of(action)
+                .clone()
+                .map(|slot| slot.as_ref().map(KeyChord::to_text).unwrap_or_default());
+            entry(action.name(), FileValue::Slots([first, second]))
+        })
+        .collect();
+    vec![
+        (
+            "display",
+            vec![
+                entry("mode", choice(quoted_choice(&DISPLAY_MODES, display.mode))),
+                entry("window_width", Integer(display.window_width)),
+                entry("window_height", Integer(display.window_height)),
+                entry("monitor", Text(display.monitor.clone())),
+                entry("exclusive_width", Integer(display.exclusive_width)),
+                entry("exclusive_height", Integer(display.exclusive_height)),
+                entry(
+                    "exclusive_refresh_mhz",
+                    Integer(display.exclusive_refresh_mhz),
+                ),
+                entry("vsync", Bool(display.vsync)),
+                entry("frame_cap", Integer(display.frame_cap)),
+                entry("interface_scale", Integer(display.interface_scale)),
+            ],
+        ),
+        (
+            "controls",
+            vec![
+                entry("pan_speed", Integer(controls.pan_speed)),
+                entry("zoom_speed", Integer(controls.zoom_speed)),
+                entry("rotation_speed", Integer(controls.rotation_speed)),
+                entry("edge_scrolling", Bool(controls.edge_scrolling)),
+                entry("camera_easing_ms", Integer(controls.camera_easing_ms)),
+                entry("arrows_move_packs", Bool(controls.arrows_move_packs)),
+                entry("bindings", Table(bindings)),
+            ],
+        ),
+        (
+            "interface",
+            vec![
+                entry("reduced_motion", Bool(interface.reduced_motion)),
+                entry(
+                    "team_patterns",
+                    choice(quoted_choice(&TEAM_PATTERNS, interface.team_patterns)),
+                ),
+                entry(
+                    "health_bars",
+                    choice(quoted_choice(&HEALTH_BARS, interface.health_bars)),
+                ),
+                entry("damage_numbers", Bool(interface.damage_numbers)),
+            ],
+        ),
+        (
+            "network",
+            vec![
+                entry("display_name", Text(network.display_name.clone())),
+                entry("relay", Text(network.relay.clone())),
+            ],
+        ),
+        (
+            "logging",
+            vec![
+                entry(
+                    "event_level",
+                    choice(quoted_choice(&EVENT_LEVELS, logging.event_level)),
+                ),
+                entry(
+                    "diag_level",
+                    choice(quoted_choice(&DIAG_LEVELS, logging.diag_level)),
+                ),
+                entry("log_dir", Text(logging.log_dir.clone())),
+                entry("network_diagnostics", Bool(logging.network_diagnostics)),
+            ],
+        ),
+    ]
 }
 
 /// The text of the settings file for these settings, in the layout of
