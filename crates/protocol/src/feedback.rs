@@ -582,3 +582,6 @@ mod optional_match_id {
             .ok_or_else(|| de::Error::custom("a match ID is 32 hexadecimal digits"))
     }
 }
+
+#[cfg(test)]
+mod tests;
