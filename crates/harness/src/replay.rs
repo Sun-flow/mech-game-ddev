@@ -280,9 +280,19 @@ impl Replaying<'_> {
     }
 
     /// Section 13.5: "where the file says the match was decided on life
-    /// points, that the replayed life points decide it the same way".
+    /// points, that the replayed life points decide it the same way". Life
+    /// points are the reason only of a win (R8.30; section 13.3, field 9): a
+    /// draw because every player is out is "both out", so a draw recorded as
+    /// decided on life points is a difference whatever the replay gives.
     fn check_life_point_decision(&mut self) {
         if self.file.reason != FileEndReason::LifePoints {
+            return;
+        }
+        if self.file.outcome == MatchOutcome::Draw {
+            self.differ(
+                "the file records a draw decided on life points, but life points decide only a win; a draw is \"both out\""
+                    .to_string(),
+            );
             return;
         }
         let replayed = match_decision(&self.state);
@@ -290,7 +300,6 @@ impl Replaying<'_> {
             MatchOutcome::Won if self.file.winner_team != NOBODY => {
                 Some(MatchDecision::Won(TeamId(self.file.winner_team)))
             }
-            MatchOutcome::Draw => Some(MatchDecision::Draw),
             _ => None,
         };
         if recorded != Some(replayed) {
