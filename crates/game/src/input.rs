@@ -164,6 +164,7 @@ impl InputLayer {
     }
 
     /// Whether the next key press will be captured.
+    #[cfg(test)]
     pub fn is_capturing(&self) -> bool {
         self.capturing
     }

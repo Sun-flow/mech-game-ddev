@@ -58,6 +58,7 @@ impl Worker {
     }
 
     /// Lets the worker finish what it was handed and stops it.
+    #[cfg(test)]
     pub fn finish(self) {
         drop(self);
     }

@@ -355,6 +355,7 @@ impl Core {
     }
 
     /// The display mode in effect.
+    #[cfg(test)]
     pub fn display_plan(&self) -> DisplayPlan {
         self.plan
     }

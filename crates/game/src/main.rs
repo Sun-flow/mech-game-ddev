@@ -2,7 +2,6 @@
 
 #![forbid(unsafe_code)]
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
-#![allow(dead_code, reason = "the modules are filled in step by step")]
 
 mod cli;
 mod clock;
@@ -14,9 +13,75 @@ mod logsink;
 mod name;
 mod random;
 mod scene;
+mod shell;
 mod startup;
 mod tools;
 mod transport;
 mod worker;
 
-fn main() {}
+use std::process::ExitCode;
+use std::sync::Arc;
+
+use crate::core::{Core, CoreConfig};
+use crate::logsink::{FileLog, LogSink, NoLog, levels_of, log_dir_of};
+use crate::random::OsRandom;
+
+/// The game's version, as Cargo knows it (section 13.2, `app_started`).
+const GAME_VERSION: &str = env!("CARGO_PKG_VERSION");
+
+fn main() -> ExitCode {
+    // The clock of the whole program (R5.3): time is counted from here.
+    let clock = clock::Clock::start();
+
+    // Section 13.1: a command line that is not understood gets the usage
+    // text on standard output and exit status 2.
+    let arguments = std::env::args_os().skip(1).collect();
+    let options = match cli::parse(arguments, cfg!(debug_assertions)) {
+        Ok(options) => options,
+        Err(_) => {
+            print!("{}", cli::USAGE);
+            return ExitCode::from(cli::USAGE_STATUS);
+        }
+    };
+
+    // The settings come first, because they say where the log goes and at
+    // which levels.
+    let settings_path = settings::file::default_path();
+    let start =
+        startup::load_settings(settings_path.as_deref(), options.debug_tools, &mut OsRandom);
+
+    // The log starts once, and nothing else takes the diagnostics output.
+    let log_dir = log_dir_of(options.log_dir.as_ref(), &start.settings.logging);
+    let log_dir_custom = log_dir.is_some();
+    let log: Arc<dyn LogSink> = match gamelog::GameLog::start(gamelog::LogConfig {
+        instance: options.instance.clone(),
+        log_dir,
+        levels: levels_of(&start.settings.logging),
+    }) {
+        Ok(log) => Arc::new(FileLog::new(log)),
+        Err(error) => {
+            // The message may hold a path: only the kind is printed.
+            eprintln!("mech-game: no log is written ({:?})", error.kind());
+            Arc::new(NoLog)
+        }
+    };
+    for event in startup::start_events(GAME_VERSION, start.reset) {
+        log.event(event);
+    }
+
+    tools::start(&options);
+
+    let core = Core::new(
+        CoreConfig {
+            game_version: GAME_VERSION.to_string(),
+            debug_tools: options.debug_tools,
+            corrupt_tick: options.corrupt_tick,
+            settings: start.settings,
+            settings_path,
+            log_dir_custom,
+        },
+        Box::new(OsRandom),
+        log,
+    );
+    shell::run(core, clock)
+}
