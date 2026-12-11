@@ -9,6 +9,11 @@
 
 #![forbid(unsafe_code)]
 
+mod compare;
+mod play;
+mod replay;
+mod run;
+
 use std::io::{self, Write};
 use std::process::ExitCode;
 
@@ -23,8 +28,14 @@ use sim::state::{BattleStatus, TickFrame, step, write_state_bytes};
 /// table (section 13.5).
 const USAGE: &str = "\
 usage:
-  mech-harness scenario NAME     run a golden scenario and print its digests
-  mech-harness scenario --list   print the names of the golden scenarios
+  mech-harness run FILE                    replay a match file and print its digests and results
+  mech-harness verify FILE                 replay a match file and check it against what it recorded
+  mech-harness compare REPORT_A REPORT_B   name where two mismatch reports first differ
+  mech-harness scenario NAME               run a golden scenario and print its digests
+  mech-harness scenario --list             print the names of the golden scenarios
+  mech-harness play --seed N --rounds R --builder A --builder B --out FILE
+                                           play a match of two AI players (A and B: random
+                                           or counter) and write its match file
 ";
 
 /// Section 13.8: the benchmark scenarios of section 9.3 run 900 ticks, but
@@ -41,8 +52,15 @@ const DIGEST_EVERY: u32 = 30;
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let status = match args.split_first() {
-        Some((command, rest)) if command == "scenario" => scenario_command(rest),
-        _ => usage(),
+        Some((command, rest)) => match command.as_str() {
+            "run" => run::run_command(rest),
+            "verify" => run::verify_command(rest),
+            "compare" => compare::compare_command(rest),
+            "scenario" => scenario_command(rest),
+            "play" => play::play_command(rest),
+            _ => usage(),
+        },
+        None => usage(),
     };
     ExitCode::from(status)
 }
