@@ -6,6 +6,9 @@ armies fight on their own. Play against another player over the internet,
 or alone against the AI. Every match ends with the same result on both
 computers, and each game checks that.
 
+What changed in this version, and what is known not to work yet:
+https://github.com/Sun-flow/mech-game-ddev/blob/main/PATCH_NOTES.md
+
 
 Starting the game
 -----------------
@@ -32,6 +35,10 @@ This build carries no digital signature. On a PC with Smart App Control
 switched on, Windows refuses to run it. Elsewhere Windows may show a
 warning such as "Windows protected your PC" when you first start it; there
 you can choose "More info", then "Run anyway".
+
+The first time you host or join a match, Windows Firewall may ask whether
+to allow mech-game.exe on your networks. Choose "Allow access" so the game
+can connect to the other player.
 
 
 Hosting a match

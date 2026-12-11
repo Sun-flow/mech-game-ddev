@@ -1,11 +1,24 @@
 #!/usr/bin/env python3
 """Rule-book check for this repository.
 
-Needs only Python 3 and git. Changes nothing. Exits 1 on any failure.
+Needs only Python 3 and git. Changes nothing. Exits 1 on any failure;
+warnings are printed but never change the exit code.
 Run from anywhere inside the repository:  python3 context/check.py
-The checks are numbered as in brief B10.4.
+
+Checks 1 to 9 are numbered as in brief B10.4:
+  (1) spec before code   (2) links and imports   (3) index covers context/
+  (4) definition-of-done IDs   (5) Q rows   (5b) L rows   (6) entry and work
+  file names   (7) local default branch   (8) decisions   (9) spikes/ mentions
+Added later:
+  (10) word limits from the "Limit" column of the context/README.md index:
+       a row with no limit FAILs; an always-read file (imported by AGENTS.md)
+       over its limit FAILs, above 80% of it warns; any other file warns
+  (11) context/status.md items are dated (YYYY-MM-DD) and not stale (warnings)
+  (12) entry names in context/playtests/, context/balance/, context/releases/
+  (13) every AGENTS.md has a CLAUDE.md beside it
 """
 
+import datetime
 import os
 import re
 import subprocess
@@ -20,6 +33,22 @@ LOG_NAME = re.compile(r"^\d{4}-\d{2}-\d{2}-\d{4}-[a-z0-9]+(?:-[a-z0-9]+)*\.md$")
 WORK_NAME = re.compile(r"^[A-Za-z0-9._-]+\.md$")
 MD_LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 ROW_ID = re.compile(r"^\|\s*([A-Z]{1,2}\d+)\s*\|")
+DATED_ENTRY_NAME = re.compile(r"^\d{4}-\d{2}-\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*\.md$")
+RELEASE_NAME = re.compile(r"^\d+\.\d+\.\d+(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?\.md$")
+LIMIT_CELL = re.compile(
+    r"^(?P<n>\d[\d,]*)\s+words"
+    r"(?P<per>\s+per\s+entry)?"
+    r"(?:\s*;\s*README\s+(?P<m>\d[\d,]*)\s+words)?"
+    r"(?:\s*:\s*(?P<reason>.*))?$",
+    re.IGNORECASE,
+)
+NO_LIMIT_CELL = re.compile(r"^no\s+limit(?:\s*:\s*(?P<reason>.*))?$", re.IGNORECASE)
+NEAR_LIMIT = 0.8
+STALE_DAYS = 14
+STATUS_HEADINGS = ("works", "current release", "known problems")
+STATUS_DATE = re.compile(r"\((\d{4}-\d{2}-\d{2})\)")
+SHOW_UNDATED = 5
+SHOW_LARGEST = 3
 
 
 # ---------------------------------------------------------------- pure logic
@@ -123,6 +152,291 @@ def rows_missing_decision(text):
             continue
         if decision_index >= len(cells) or not cells[decision_index]:
             missing.append(cells[0])
+    return missing
+
+
+def table_rows(text):
+    """Split Markdown tables into (header cells, [data row cells]) pairs."""
+    tables = []
+    current = None
+    for line in strip_fences(text).splitlines():
+        if not line.startswith("|"):
+            current = None
+            continue
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if current is None:
+            current = (cells, [])
+            tables.append(current)
+        elif not all(set(cell) <= set("-: ") for cell in cells):
+            current[1].append(cells)
+    return tables
+
+
+def strip_fences(text):
+    """Remove fenced code blocks only (tables and lists stay as written)."""
+    kept = []
+    in_fence = False
+    for line in text.splitlines():
+        if line.lstrip().startswith("```"):
+            in_fence = not in_fence
+            continue
+        if not in_fence:
+            kept.append(line)
+    return "\n".join(kept)
+
+
+def word_count(text):
+    """Words as whitespace-separated tokens of the whole file."""
+    return len(text.split())
+
+
+def parse_limit_cell(cell):
+    """Check 10: read one Limit cell.
+
+    Returns a dict: {"limit": N or None (no limit), "readme": M or None,
+    "per_entry": bool}, or None when the cell is empty or malformed.
+    """
+    text = cell.strip().strip("`").strip()
+    match = NO_LIMIT_CELL.match(text)
+    if match:
+        return {"limit": None, "readme": None, "per_entry": False}
+    match = LIMIT_CELL.match(text)
+    if not match:
+        return None
+    readme = match.group("m")
+    return {
+        "limit": int(match.group("n").replace(",", "")),
+        "readme": int(readme.replace(",", "")) if readme else None,
+        "per_entry": bool(match.group("per")),
+    }
+
+
+def index_limits(readme_text):
+    """Check 10: the limits of the index table in context/README.md.
+
+    Returns (has_column, limits, problems). `limits` maps each index entry
+    (a file such as `todo.md` or a folder such as `log/`) to its parsed
+    cell; `problems` lists rows with a missing or malformed Limit cell.
+    """
+    limits = {}
+    problems = []
+    has_column = False
+    for header, rows in table_rows(readme_text):
+        names = [cell.strip("*_ ").lower() for cell in header]
+        if "limit" not in names:
+            continue
+        has_column = True
+        column = names.index("limit")
+        for cells in rows:
+            entries = re.findall(r"`([^`]+)`", cells[0])
+            if not entries:
+                continue
+            label = ", ".join(entries)
+            cell = cells[column] if column < len(cells) else ""
+            parsed = parse_limit_cell(cell)
+            if not cell.strip():
+                problems.append("index row %s has no Limit cell" % label)
+                continue
+            if parsed is None:
+                problems.append(
+                    "index row %s has a malformed Limit cell %r: write '<N> words: reason', "
+                    "'<N> words per entry; README <M> words: reason' or 'no limit: reason'"
+                    % (label, cell)
+                )
+                continue
+            for entry in entries:
+                if (parsed["per_entry"] or parsed["readme"]) and not entry.endswith("/"):
+                    problems.append(
+                        "index row %s gives a per-entry or README limit, but %s is a file"
+                        % (label, entry)
+                    )
+                limits[entry] = parsed
+    return has_column, limits, problems
+
+
+def limit_for(relative, limits):
+    """The index entry and limit that cover a path relative to context/.
+
+    Returns (entry, limit, is_entry) or None when no row covers it or the
+    row says no limit. A file row wins over a folder row; the deepest folder
+    wins. In a folder only Markdown files are measured; the folder's own
+    README.md takes the README limit when there is one.
+    """
+    if relative in limits:
+        parsed = limits[relative]
+        if parsed["limit"] is None:
+            return None
+        return relative, parsed["limit"], False
+    folders = [entry for entry in limits if entry.endswith("/") and relative.startswith(entry)]
+    if not folders or not relative.endswith(".md"):
+        return None
+    folder = max(folders, key=len)
+    parsed = limits[folder]
+    if parsed["limit"] is None:
+        return None
+    if relative == folder + "README.md":
+        return relative, parsed["readme"] or parsed["limit"], False
+    return folder, parsed["limit"], True
+
+
+def imported_files(agents_text):
+    """Files that every session reads: the `@context/...` lines of AGENTS.md."""
+    return [line[1:].strip() for line in agents_text.splitlines()
+            if line.startswith("@" + CONTEXT + "/")]
+
+
+def size_findings(sizes, limits, always_read):
+    """Check 10 on plain data.
+
+    `sizes` maps paths relative to context/ to word counts; `always_read`
+    lists paths relative to context/. Returns (failures, warnings, summary).
+    Entries of one folder over their limit give one warning per folder.
+    """
+    failures, warnings, summary = [], [], []
+    over_by_folder = {}
+    for relative in sorted(sizes):
+        found = limit_for(relative, limits)
+        if found is None:
+            continue
+        entry, limit, is_entry = found
+        count = sizes[relative]
+        path = CONTEXT + "/" + relative
+        if relative in always_read:
+            if count > limit:
+                failures.append("%s is %d words, over its limit of %d; remove or move "
+                                "content, never compress it" % (path, count, limit))
+            elif count > NEAR_LIMIT * limit:
+                warnings.append("%s is %d of %d words, near its limit" % (path, count, limit))
+        elif count > limit:
+            if is_entry:
+                over_by_folder.setdefault(entry, []).append((count, relative))
+            else:
+                warnings.append("%s is %d words, over its limit of %d" % (path, count, limit))
+    for folder in sorted(over_by_folder):
+        over = sorted(over_by_folder[folder], reverse=True)
+        largest = ", ".join("%s (%d)" % (name[len(folder):], count)
+                            for count, name in over[:SHOW_LARGEST])
+        warnings.append("%d entr%s in %s/%s over the %d-word limit per entry; largest: %s"
+                        % (len(over), "y is" if len(over) == 1 else "ies are", CONTEXT,
+                           folder, limits[folder]["limit"], largest))
+    total_words = total_limit = 0
+    for relative in always_read:
+        found = limit_for(relative, limits)
+        if relative not in sizes:
+            continue
+        if found is None:
+            summary.append("  %s/%s: %d words, no limit in the index"
+                           % (CONTEXT, relative, sizes[relative]))
+            continue
+        summary.append("  %s/%s: %d of %d words" % (CONTEXT, relative, sizes[relative], found[1]))
+        total_words += sizes[relative]
+        total_limit += found[1]
+    if summary:
+        summary.append("  Total: %d of %d words" % (total_words, total_limit))
+    return failures, warnings, summary
+
+
+def status_items(text):
+    """Check 11: items under the Works, Current release and Known problems
+    headings of status.md: top-level `- ` list items (with their indented
+    continuation lines) and table data rows."""
+    items = []
+    in_section = False
+    table_started = False
+    current = None
+    for line in strip_fences(text).splitlines():
+        if line.startswith("#"):
+            if current is not None:
+                items.append(current)
+                current = None
+            title = line.lstrip("#").strip().lower()
+            in_section = any(title.startswith(name) for name in STATUS_HEADINGS)
+            table_started = False
+            continue
+        if not in_section:
+            continue
+        if line.startswith("- "):
+            if current is not None:
+                items.append(current)
+            current = line[2:].strip()
+            continue
+        if current is not None and line.startswith((" ", "\t")) and line.strip():
+            current += " " + line.strip()
+            continue
+        if current is not None:
+            items.append(current)
+            current = None
+        if line.startswith("|"):
+            cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+            if not table_started:
+                table_started = True
+            elif not all(set(cell) <= set("-: ") for cell in cells):
+                items.append(" | ".join(cells))
+        else:
+            table_started = False
+    if current is not None:
+        items.append(current)
+    return items
+
+
+def status_findings(text, today, moved_since):
+    """Check 11 on plain data: warnings for undated and stale items.
+
+    `today` is a datetime.date; `moved_since(date)` says whether the default
+    branch has commits after that date.
+    """
+    warnings = []
+    undated = []
+    stale = []
+    for item in status_items(text):
+        dates = []
+        for found in STATUS_DATE.findall(item):
+            try:
+                dates.append(datetime.datetime.strptime(found, "%Y-%m-%d").date())
+            except ValueError:
+                pass
+        label = item if len(item) <= 60 else item[:57] + "..."
+        if not dates:
+            undated.append(label)
+            continue
+        seen = max(dates)
+        if (today - seen).days > STALE_DAYS and moved_since(seen):
+            stale.append((seen, label))
+    for label in undated[:SHOW_UNDATED]:
+        warnings.append("context/status.md item has no (YYYY-MM-DD) date: \"%s\"" % label)
+    if len(undated) > SHOW_UNDATED:
+        warnings.append("context/status.md has %d more undated item(s)"
+                        % (len(undated) - SHOW_UNDATED))
+    if stale:
+        seen, label = min(stale)
+        warnings.append(
+            "context/status.md has %d item(s) dated more than %d days ago while the default "
+            "branch has moved since; oldest %s: \"%s\". Check each, then re-date or remove it"
+            % (len(stale), STALE_DAYS, seen.isoformat(), label)
+        )
+    return warnings
+
+
+def entry_name_problem(folder, name):
+    """Check 12: a message if `name` is wrong for `folder`, else None."""
+    if name == "README.md":
+        return None
+    if folder in ("playtests", "balance") and not DATED_ENTRY_NAME.match(name):
+        return "is not named YYYY-MM-DD-<slug>.md"
+    if folder == "releases" and not RELEASE_NAME.match(name):
+        return "is not named MAJOR.MINOR.PATCH[-suffix].md"
+    return None
+
+
+def agents_without_claude(paths):
+    """Check 13: AGENTS.md files with no CLAUDE.md in the same folder."""
+    present = set(paths)
+    missing = []
+    for path in sorted(present):
+        if path == "AGENTS.md" or path.endswith("/AGENTS.md"):
+            beside = path[: -len("AGENTS.md")] + "CLAUDE.md"
+            if beside not in present:
+                missing.append(path)
     return missing
 
 
@@ -295,18 +609,23 @@ def check_ids(failures):
         failures.append("(4) %s is not covered by any deliverable checklist" % item)
 
 
-def check_numbered_rows(failures, letter, home, check_number):
+def check_numbered_rows(failures, letter, homes, check_number):
+    """Every mention of an ID with this letter has a row in one of its homes."""
+    if isinstance(homes, str):
+        homes = [homes]
     home_rows = set()
-    if os.path.exists(home):
-        for line in read(home).splitlines():
-            match = ROW_ID.match(line)
-            if match and match.group(1).startswith(letter):
-                home_rows.add(match.group(1))
+    for home in homes:
+        if os.path.exists(home):
+            for line in read(home).splitlines():
+                match = ROW_ID.match(line)
+                if match and match.group(1).startswith(letter):
+                    home_rows.add(match.group(1))
     pattern = re.compile(r"\b%s\d+\b" % letter)
     for path in scanned_files():
         for item in sorted(set(pattern.findall(read(path))) - home_rows):
             failures.append(
-                "(%s) %s mentions %s, which has no row in %s" % (check_number, path, item, home)
+                "(%s) %s mentions %s, which has no row in %s"
+                % (check_number, path, item, " or ".join(homes))
             )
 
 
@@ -358,6 +677,57 @@ def check_spike_mentions(failures):
             failures.append("(9) %s mentions a path inside %s" % (path, SPIKES_PREFIX))
 
 
+def check_word_limits(failures, warnings):
+    """Check 10. Returns the always-read summary lines to print."""
+    has_column, limits, problems = index_limits(read("context/README.md"))
+    if not has_column:
+        warnings.append("(10) the context/README.md index has no Limit column; "
+                        "word limits are not checked")
+        return []
+    for problem in problems:
+        failures.append("(10) " + problem)
+    sizes = {}
+    for path in tracked_and_new_files(CONTEXT + "/"):
+        if is_text(path):
+            sizes[path[len(CONTEXT) + 1:]] = word_count(read(path))
+    agents = read("AGENTS.md") if os.path.exists("AGENTS.md") else ""
+    always_read = [path[len(CONTEXT) + 1:] for path in imported_files(agents)]
+    size_failures, size_warnings, summary = size_findings(sizes, limits, always_read)
+    failures.extend("(10) " + item for item in size_failures)
+    warnings.extend("(10) " + item for item in size_warnings)
+    return summary
+
+
+def check_status(default_remote, warnings):
+    """Check 11."""
+    path = "context/status.md"
+    if not os.path.exists(path):
+        return
+
+    def moved_since(day):
+        out = git("log", "-1", "--format=%H", "--since=%s 23:59:59" % day.isoformat(),
+                  default_remote, check=False)
+        return bool(out.strip())
+
+    for warning in status_findings(read(path), datetime.date.today(), moved_since):
+        warnings.append("(11) " + warning)
+
+
+def check_entry_names(failures):
+    """Check 12."""
+    for folder in ("playtests", "balance", "releases"):
+        for path in tracked_and_new_files("%s/%s/" % (CONTEXT, folder)):
+            problem = entry_name_problem(folder, os.path.basename(path))
+            if problem:
+                failures.append("(12) %s %s" % (path, problem))
+
+
+def check_agent_pairs(failures):
+    """Check 13."""
+    for path in agents_without_claude(tracked_and_new_files()):
+        failures.append("(13) %s has no CLAUDE.md beside it" % path)
+
+
 def branches_in_flight(default_branch, default_remote):
     lines = []
     out = git("for-each-ref", "--format=%(refname:short)", "refs/remotes/origin",
@@ -376,6 +746,7 @@ def branches_in_flight(default_branch, default_remote):
 def main():
     os.chdir(git("rev-parse", "--show-toplevel").strip())
     failures = []
+    warnings = []
     baseline = setup_fact("Baseline commit")
     default_branch = setup_fact("Default branch") or "main"
     default_remote = "origin/" + default_branch
@@ -386,17 +757,32 @@ def main():
     check_links(failures)
     check_index(failures)
     check_ids(failures)
-    check_numbered_rows(failures, "Q", "context/open-questions.md", "5")
+    check_numbered_rows(
+        failures, "Q", ["context/open-questions.md", "context/questions-answered.md"], "5"
+    )
     check_numbered_rows(failures, "L", "context/legacy.md", "5b")
     check_names(default_remote, failures)
     check_local_default(default_branch, default_remote, failures)
     check_decisions(failures)
     check_spike_mentions(failures)
+    always_read = check_word_limits(failures, warnings)
+    check_status(default_remote, warnings)
+    check_entry_names(failures)
+    check_agent_pairs(failures)
 
     print("Unmerged remote branches (as of the last fetch):")
     in_flight = branches_in_flight(default_branch, default_remote)
     print("\n".join(in_flight) if in_flight else "  none")
     print()
+    if always_read:
+        print("Read by every session (words of limit):")
+        print("\n".join(always_read))
+        print()
+    if warnings:
+        print("Warnings:")
+        for warning in warnings:
+            print("  " + warning)
+        print()
     if failures:
         print("FAIL: %d problem(s)" % len(failures))
         for failure in failures:

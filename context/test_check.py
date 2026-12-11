@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Tests for the pure logic in check.py. Run: python3 context/test_check.py"""
 
+import datetime
 import os
 import sys
 import unittest
@@ -105,6 +106,218 @@ class HelperTest(unittest.TestCase):
             "| X1 | no decision column |",
         ])
         self.assertEqual(check.rows_missing_decision(table), ["L2"])
+
+
+INDEX = "\n".join([
+    "| File or folder | What it holds | Limit |",
+    "| --- | --- | --- |",
+    "| `README.md` | the index | 700 words: reading list and index |",
+    "| `todo.md` | the plan | 1,000 words: the plan |",
+    "| `brief.md` | the brief | no limit: a frozen transcription |",
+    "| `log/` | entries | 400 words per entry; README 300 words: one piece of work each |",
+    "| `design/` | notes | 2000 words: one system per note |",
+])
+
+
+def limits():
+    return check.index_limits(INDEX)[1]
+
+
+class LimitCellTest(unittest.TestCase):
+    def test_plain(self):
+        self.assertEqual(check.parse_limit_cell("700 words: holds the reading list"),
+                         {"limit": 700, "readme": None, "per_entry": False})
+
+    def test_plain_without_reason_and_with_comma(self):
+        self.assertEqual(check.parse_limit_cell("1,200 words")["limit"], 1200)
+
+    def test_per_entry_with_readme(self):
+        self.assertEqual(
+            check.parse_limit_cell("400 words per entry; README 300 words: why"),
+            {"limit": 400, "readme": 300, "per_entry": True})
+
+    def test_no_limit(self):
+        self.assertEqual(check.parse_limit_cell("no limit: generated")["limit"], None)
+        self.assertIsNotNone(check.parse_limit_cell("No limit"))
+
+    def test_missing_and_malformed(self):
+        for cell in ("", "  ", "about 700", "700 lines: x", "words 700", "700words"):
+            self.assertIsNone(check.parse_limit_cell(cell), cell)
+
+
+class IndexLimitsTest(unittest.TestCase):
+    def test_column_found_by_name_in_any_position(self):
+        text = "\n".join([
+            "| Limit | File or folder | What |",
+            "| --- | --- | --- |",
+            "| 50 words: short | `todo.md` | plan |",
+        ])
+        has_column, found, problems = check.index_limits(text)
+        self.assertTrue(has_column)
+        self.assertEqual(problems, [])
+        # The first cell is the limit here, so no path is found in it.
+        self.assertEqual(found, {})
+
+    def test_reads_every_row(self):
+        has_column, found, problems = check.index_limits(INDEX)
+        self.assertTrue(has_column)
+        self.assertEqual(problems, [])
+        self.assertEqual(sorted(found), ["README.md", "brief.md", "design/", "log/", "todo.md"])
+
+    def test_no_column_is_reported(self):
+        self.assertEqual(check.index_limits("| A | B |\n| --- | --- |\n| `x.md` | y |"),
+                         (False, {}, []))
+
+    def test_missing_malformed_and_misplaced_cells_fail(self):
+        text = "\n".join([
+            "| File or folder | What | Limit |",
+            "| --- | --- | --- |",
+            "| `a.md` | a | |",
+            "| `b.md` | b |",
+            "| `c.md` | c | lots |",
+            "| `d.md` | d | 10 words per entry: x |",
+        ])
+        problems = check.index_limits(text)[2]
+        self.assertEqual(len(problems), 4)
+
+
+class SizeTest(unittest.TestCase):
+    def test_word_count(self):
+        self.assertEqual(check.word_count("# A title\n\n| a | b |\n`x`  y\n"), 10)
+
+    def test_limit_for(self):
+        found = limits()
+        self.assertEqual(check.limit_for("todo.md", found), ("todo.md", 1000, False))
+        self.assertIsNone(check.limit_for("brief.md", found))
+        self.assertIsNone(check.limit_for("other.md", found))
+        self.assertEqual(check.limit_for("log/README.md", found), ("log/README.md", 300, False))
+        self.assertEqual(check.limit_for("log/x.md", found), ("log/", 400, True))
+        self.assertEqual(check.limit_for("design/wireframes/a.md", found), ("design/", 2000, True))
+        self.assertIsNone(check.limit_for("design/mockups/a.png", found))
+
+    def test_always_read_over_fails_near_warns(self):
+        always = ["README.md", "todo.md"]
+        failures, warnings, summary = check.size_findings(
+            {"README.md": 701, "todo.md": 801}, limits(), always)
+        self.assertEqual(len(failures), 1)
+        self.assertIn("README.md is 701 words", failures[0])
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("todo.md is 801 of 1000", warnings[0])
+        self.assertEqual(summary[-1], "  Total: 1502 of 1700 words")
+
+    def test_always_read_under_80_percent_is_quiet(self):
+        failures, warnings, _summary = check.size_findings(
+            {"todo.md": 800}, limits(), ["todo.md"])
+        self.assertEqual((failures, warnings), ([], []))
+
+    def test_on_demand_file_over_warns(self):
+        failures, warnings, summary = check.size_findings(
+            {"README.md": 900, "brief.md": 99999}, limits(), [])
+        self.assertEqual(failures, [])
+        self.assertEqual(len(warnings), 1)
+        self.assertEqual(summary, [])
+
+    def test_entry_folder_gives_one_warning_with_three_largest(self):
+        sizes = {"log/%d.md" % n: 400 + n for n in range(1, 7)}
+        sizes["log/README.md"] = 350
+        sizes["log/small.md"] = 10
+        failures, warnings, _summary = check.size_findings(sizes, limits(), [])
+        self.assertEqual(failures, [])
+        self.assertEqual(len(warnings), 2)
+        folder_warning = [w for w in warnings if "6 entries" in w][0]
+        self.assertIn("6.md (406), 5.md (405), 4.md (404)", folder_warning)
+        self.assertNotIn("3.md", folder_warning)
+        self.assertTrue(any("log/README.md is 350" in w for w in warnings))
+
+    def test_imported_files(self):
+        text = "Read:\n\n@context/README.md\n@context/todo.md\n@other.md\n"
+        self.assertEqual(check.imported_files(text), ["context/README.md", "context/todo.md"])
+
+
+STATUS = "\n".join([
+    "# Status",
+    "",
+    "## Works",
+    "",
+    "- Two players can finish a match (2026-12-11)",
+    "- Replays load",
+    "  across lines (2026-11-01)",
+    "- Undated one",
+    "",
+    "## Current release",
+    "",
+    "| Item | Value |",
+    "| --- | --- |",
+    "| Version | 0.1.0 (2026-12-01) |",
+    "| Commit | abc |",
+    "",
+    "## Known problems",
+    "",
+    "- Old problem (2026-10-01)",
+    "",
+    "## Open questions",
+    "",
+    "- Not checked here",
+    "",
+    "```",
+    "- inside a fence",
+    "```",
+])
+
+
+class StatusTest(unittest.TestCase):
+    def test_items(self):
+        items = check.status_items(STATUS)
+        self.assertEqual(len(items), 6)
+        self.assertIn("Replays load across lines (2026-11-01)", items)
+        self.assertNotIn("Not checked here", items)
+
+    def test_undated_and_stale(self):
+        today = datetime.date(2026, 12, 11)
+        warnings = check.status_findings(STATUS, today, lambda day: True)
+        undated = [w for w in warnings if "no (YYYY-MM-DD)" in w]
+        self.assertEqual(len(undated), 2)
+        stale = [w for w in warnings if "more than 14 days" in w]
+        self.assertEqual(len(stale), 1)
+        self.assertIn("has 2 item(s)", stale[0])
+        self.assertIn("oldest 2026-10-01", stale[0])
+
+    def test_not_stale_when_default_branch_has_not_moved(self):
+        today = datetime.date(2026, 12, 11)
+        warnings = check.status_findings(STATUS, today, lambda day: False)
+        self.assertFalse(any("more than 14 days" in w for w in warnings))
+
+    def test_exactly_14_days_is_not_stale(self):
+        text = "## Works\n\n- A (2026-11-27)\n"
+        self.assertEqual(check.status_findings(text, datetime.date(2026, 12, 11),
+                                               lambda day: True), [])
+
+    def test_undated_items_are_capped(self):
+        text = "## Known problems\n\n" + "\n".join("- item %d" % n for n in range(8))
+        warnings = check.status_findings(text, datetime.date(2026, 12, 11), lambda day: True)
+        self.assertEqual(len(warnings), 6)
+        self.assertIn("3 more undated", warnings[-1])
+
+
+class EntryNameTest(unittest.TestCase):
+    def test_dated_entries(self):
+        for folder in ("playtests", "balance"):
+            self.assertIsNone(check.entry_name_problem(folder, "2026-12-11-first-lan-test.md"))
+            self.assertIsNone(check.entry_name_problem(folder, "README.md"))
+            for bad in ("first.md", "2026-12-11-First.md", "2026-12-11_x.md",
+                        "2026-12-11-x.txt", "2026-12-11-.md"):
+                self.assertIsNotNone(check.entry_name_problem(folder, bad), bad)
+
+    def test_release_names(self):
+        for good in ("0.1.0.md", "1.12.3.md", "0.2.0-rc1.md", "0.2.0-beta.2.md"):
+            self.assertIsNone(check.entry_name_problem("releases", good), good)
+        for bad in ("v0.1.0.md", "0.1.md", "0.1.0", "0.1.0-.md", "2026-12-11-x.md"):
+            self.assertIsNotNone(check.entry_name_problem("releases", bad), bad)
+
+    def test_agents_without_claude(self):
+        paths = ["AGENTS.md", "CLAUDE.md", "crates/sim/AGENTS.md", "tools/AGENTS.md",
+                 "tools/CLAUDE.md", "docs/NOTAGENTS.md"]
+        self.assertEqual(check.agents_without_claude(paths), ["crates/sim/AGENTS.md"])
 
 
 if __name__ == "__main__":
