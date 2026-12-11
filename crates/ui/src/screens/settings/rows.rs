@@ -18,7 +18,7 @@ use crate::frame::{AppStatus, Monitor, VideoMode};
 pub(crate) enum Page {
     /// Mode, monitor, resolution, vertical sync, frame-rate cap, scale.
     Display,
-    /// The key bindings and the camera's speeds.
+    /// The key bindings, the camera's speeds and "Arrow keys move packs".
     Controls,
     /// Reduced motion, team patterns, health bars, damage numbers.
     Interface,
@@ -72,6 +72,9 @@ pub(crate) enum Row {
     EdgeScrolling,
     /// Controls, Camera easing.
     CameraEasing,
+    /// Controls, Arrow keys move packs: the accessibility setting of
+    /// section 12.11 (Q148).
+    ArrowsMovePacks,
     /// Interface, Reduced motion.
     ReducedMotion,
     /// Interface, Team patterns.
@@ -129,7 +132,7 @@ pub(crate) const RELAY_LIMIT: usize = 255;
 
 impl Row {
     /// Every row, in the order the pages show them.
-    pub(crate) const ALL: [Row; 21] = [
+    pub(crate) const ALL: [Row; 22] = [
         Row::Mode,
         Row::Monitor,
         Row::Resolution,
@@ -142,6 +145,7 @@ impl Row {
         Row::RotationSpeed,
         Row::EdgeScrolling,
         Row::CameraEasing,
+        Row::ArrowsMovePacks,
         Row::ReducedMotion,
         Row::TeamPatterns,
         Row::HealthBars,
@@ -167,7 +171,8 @@ impl Row {
             | Row::ZoomSpeed
             | Row::RotationSpeed
             | Row::EdgeScrolling
-            | Row::CameraEasing => Page::Controls,
+            | Row::CameraEasing
+            | Row::ArrowsMovePacks => Page::Controls,
             Row::ReducedMotion | Row::TeamPatterns | Row::HealthBars | Row::DamageNumbers => {
                 Page::Interface
             }
@@ -213,6 +218,7 @@ impl Row {
             | Row::Resolution
             | Row::Vsync
             | Row::EdgeScrolling
+            | Row::ArrowsMovePacks
             | Row::ReducedMotion
             | Row::TeamPatterns
             | Row::HealthBars
@@ -253,6 +259,7 @@ impl Row {
             Row::RotationSpeed => ca.rotation_speed != cb.rotation_speed,
             Row::EdgeScrolling => ca.edge_scrolling != cb.edge_scrolling,
             Row::CameraEasing => ca.camera_easing_ms != cb.camera_easing_ms,
+            Row::ArrowsMovePacks => ca.arrows_move_packs != cb.arrows_move_packs,
             Row::ReducedMotion => ia.reduced_motion != ib.reduced_motion,
             Row::TeamPatterns => ia.team_patterns != ib.team_patterns,
             Row::HealthBars => ia.health_bars != ib.health_bars,
@@ -290,6 +297,7 @@ impl Row {
             Row::RotationSpeed => ct.rotation_speed = cf.rotation_speed,
             Row::EdgeScrolling => ct.edge_scrolling = cf.edge_scrolling,
             Row::CameraEasing => ct.camera_easing_ms = cf.camera_easing_ms,
+            Row::ArrowsMovePacks => ct.arrows_move_packs = cf.arrows_move_packs,
             Row::ReducedMotion => it.reduced_motion = if_.reduced_motion,
             Row::TeamPatterns => it.team_patterns = if_.team_patterns,
             Row::HealthBars => it.health_bars = if_.health_bars,
@@ -401,6 +409,7 @@ impl Row {
             }
             Row::Vsync
             | Row::EdgeScrolling
+            | Row::ArrowsMovePacks
             | Row::ReducedMotion
             | Row::DamageNumbers
             | Row::NetworkDiagnostics => own(&[&super::OFF, &super::ON]),
@@ -460,6 +469,7 @@ impl Row {
             }
             Row::Vsync => flag(d.vsync),
             Row::EdgeScrolling => flag(c.edge_scrolling),
+            Row::ArrowsMovePacks => flag(c.arrows_move_packs),
             Row::ReducedMotion => flag(i.reduced_motion),
             Row::DamageNumbers => flag(i.damage_numbers),
             Row::NetworkDiagnostics => flag(l.network_diagnostics),
@@ -517,6 +527,7 @@ impl Row {
             }
             Row::Vsync => settings.display.vsync = on,
             Row::EdgeScrolling => settings.controls.edge_scrolling = on,
+            Row::ArrowsMovePacks => settings.controls.arrows_move_packs = on,
             Row::ReducedMotion => settings.interface.reduced_motion = on,
             Row::DamageNumbers => settings.interface.damage_numbers = on,
             Row::NetworkDiagnostics => settings.logging.network_diagnostics = on,

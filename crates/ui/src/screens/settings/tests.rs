@@ -305,7 +305,8 @@ fn section_10_9_the_pages_hold_their_settings() {
             "Zoom speed",
             "Rotation speed",
             "Edge scrolling",
-            "Camera easing"
+            "Camera easing",
+            "Arrow keys move packs"
         ]
     );
     assert_eq!(
@@ -584,6 +585,115 @@ fn section_10_9_left_right_and_space_change_a_value() {
     );
 }
 
+/// Sections 10.9 and 12.11 (Q148): the Controls page has the accessibility
+/// setting "Arrow keys move packs", off by default, with its line under the
+/// name. It is a switch like the others: reached and changed by keyboard
+/// (R11.1), staged until Apply (ST4), and put back by "Reset this page".
+#[test]
+fn q148_arrow_keys_move_packs_is_a_switch_on_the_controls_page() {
+    let view = menu_view();
+    let mut harness = harness(&view, Fixture::default(), on_page(Page::Controls));
+    assert!(has_text(&harness, "Arrow keys move packs"));
+    assert!(has_text(
+        &harness,
+        "Accessibility: on the Build screen the arrow keys move the selected packs, not the camera"
+    ));
+    assert!(!Settings::default().controls.arrows_move_packs);
+    assert!(!staged(&harness).controls.arrows_move_packs);
+    assert!(!has_text(&harness, "changed"));
+
+    press_on(&mut harness, "Arrow keys move packs", Key::ArrowRight);
+    assert!(staged(&harness).controls.arrows_move_packs);
+    assert!(has_text(&harness, "changed"));
+    assert!(requests(&harness).is_empty(), "{:?}", requests(&harness));
+    press(&mut harness, Modifiers::NONE, Key::Space);
+    assert!(!staged(&harness).controls.arrows_move_packs);
+    assert!(!has_text(&harness, "changed"));
+    press(&mut harness, Modifiers::NONE, Key::ArrowLeft);
+    assert!(staged(&harness).controls.arrows_move_packs);
+    assert_eq!(
+        focused_label(&harness).as_deref(),
+        Some("Arrow keys move packs")
+    );
+
+    click(&mut harness, "Apply");
+    let mut expected = Settings::default();
+    expected.controls.arrows_move_packs = true;
+    assert_eq!(applied(&harness), [expected]);
+
+    // It is the last setting of the page, after the camera's, and a stop of
+    // the Tab order.
+    let stops = tab_cycle(&mut harness).expect("a full cycle");
+    let labels: Vec<_> = stops.iter().map(|stop| stop.label.as_str()).collect();
+    let place = |label| labels.iter().position(|&stop| stop == label);
+    let (easing, arrows) = (place("Camera easing"), place("Arrow keys move packs"));
+    assert!(easing.is_some() && easing < arrows, "{labels:?}");
+
+    // In effect and on: "Reset this page" stages it off again.
+    let mut fixture = Fixture::default();
+    fixture.settings.controls.arrows_move_packs = true;
+    let mut harness = super::tests::harness(&view, fixture, on_page(Page::Controls));
+    assert!(staged(&harness).controls.arrows_move_packs);
+    click(&mut harness, "Reset this page");
+    click(&mut harness, "Reset");
+    assert!(!staged(&harness).controls.arrows_move_packs);
+    assert!(has_text(&harness, "changed"));
+}
+
+/// Section 12.10, "Fixed keys and buttons", after Q136 and Q148: there is
+/// no placement ghost, so the list names none, nor a button that cancels a
+/// placement; the arrow keys pan the camera on the field unless the
+/// setting gives them to the selected packs.
+#[test]
+fn section_12_10_the_fixed_keys_name_no_ghost() {
+    let meaning = |keys: &str| {
+        FIXED
+            .iter()
+            .find(|(name, _)| text(name) == keys)
+            .map(|(_, meaning)| text(meaning))
+    };
+    assert_eq!(
+        meaning("Arrow keys"),
+        Some(
+            "Move inside a menu or a group, or change a value; on the field, pan the camera, or with \"Arrow keys move packs\" on, move the selected packs by 10"
+        )
+    );
+    assert_eq!(
+        meaning("Shift"),
+        Some(
+            "With the arrow keys moving packs, a step of 1; with Next pack, Previous pack, a click or a drag box, add to the selection"
+        )
+    );
+    assert_eq!(
+        meaning("Left button"),
+        Some(
+            "Buy from the shop, select and drag; a drag that starts on empty ground draws the selection box"
+        )
+    );
+    assert_eq!(meaning("Right button"), None);
+    let names: Vec<_> = FIXED.iter().map(|(name, _)| text(name)).collect();
+    assert_eq!(
+        names,
+        [
+            "Tab and Shift+Tab",
+            "Enter and Space",
+            "Escape",
+            "Arrow keys",
+            "Shift",
+            "Left button",
+            "Middle button",
+            "Wheel"
+        ]
+    );
+    for (_, meaning) in &FIXED {
+        let words = text(meaning).to_lowercase();
+        assert!(
+            !words.contains("ghost") && !words.contains("plac"),
+            "{words}"
+        );
+    }
+}
+
 /// The choices of each choice row, in the words of the screen.
 #[test]
 fn section_12_11_the_choices() {
@@ -592,6 +702,7 @@ fn section_12_11_the_choices() {
     let choices = |row: Row| row.choices(&settings, &app);
     assert_eq!(choices(Row::Mode), ["Windowed", "Borderless", "Exclusive"]);
     assert_eq!(choices(Row::Vsync), ["Off", "On"]);
+    assert_eq!(choices(Row::ArrowsMovePacks), ["Off", "On"]);
     assert_eq!(choices(Row::TeamPatterns), ["Normal", "Bold"]);
     assert_eq!(
         choices(Row::HealthBars),
@@ -604,6 +715,7 @@ fn section_12_11_the_choices() {
     let shown = |row: Row| row.value_text(&settings, &app);
     assert_eq!(shown(Row::Mode), "Windowed");
     assert_eq!(shown(Row::Vsync), "On");
+    assert_eq!(shown(Row::ArrowsMovePacks), "Off");
     assert_eq!(shown(Row::HealthBars), "When damaged");
     assert_eq!(shown(Row::DiagLevel), "Warn");
     assert_eq!(shown(Row::FrameCap), "Off");
