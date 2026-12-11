@@ -15,7 +15,7 @@ use sim::data::UnitKind;
 use sim::{BattleEvent, BattleState, Fx, PlacedPack, Slot, UnitId, Vec2};
 
 use super::*;
-use crate::base::access::harness::{Fixture, SampleMatch, check_screen, press};
+use crate::base::access::harness::{Fixture, SampleMatch, arrow_walk_across, check_screen, press};
 use crate::base::context::ScreenContext;
 use crate::base::pieces::{ChatState, show_chat};
 use crate::screens::draft_ban::tests::{
@@ -426,6 +426,21 @@ fn section_10_1_the_speed_buttons_by_keyboard() {
     assert_eq!(
         harness.state().state.commands,
         [Command::SetSpeed(BattleSpeed::X4)]
+    );
+}
+
+/// R11.8 (b) with section 10.1: inside the speed buttons Left and Right
+/// reach 1x, 2x and 4x and stop at both ends.
+#[test]
+fn r11_8_b_the_arrow_keys_reach_every_speed_button() {
+    let sample = SampleMatch::new();
+    let battle = sample_battle(&sample);
+    let view = sample.view(battle_phase(&battle, BattleSpeed::X1), online(None));
+    let mut harness = driven_harness(&view, fixture(), show);
+    press(&mut harness, Modifiers::NONE, Key::Tab);
+    assert_eq!(
+        arrow_walk_across(&mut harness).expect("a sound group"),
+        ["1x", "2x", "4x"]
     );
 }
 

@@ -23,7 +23,9 @@ use sim::{
 
 use super::*;
 use crate::Screen;
-use crate::base::access::harness::{Fixture, check_screen, focused_stop, press, tab_cycle};
+use crate::base::access::harness::{
+    Fixture, arrow_walk_down, check_screen, focused_stop, press, tab_cycle,
+};
 use crate::base::access::text_table_problems;
 use crate::base::text::{TextOwner, parts};
 use crate::base::{focus, scale};
@@ -800,6 +802,22 @@ fn section_10_5_a_click_on_a_shop_item_buys_the_pack() {
     // Rotated Bruisers are 30 x 67.5 and the centre of the zone is free.
     let bought = harness.state().draft.plan().packs[0];
     assert_eq!((bought.centre, bought.rotated), (point(240, 840), true));
+}
+
+/// R11.8 (b) with sections 10.1 and 10.5: inside the shop Up and Down
+/// reach every item in the shop's order, a faded one included, and stop at
+/// the first and the last.
+#[test]
+fn r11_8_b_the_arrow_keys_reach_every_shop_item() {
+    let mut harness = started(|_| {});
+    let expected: Vec<&str> = shop::SHOP_ORDER
+        .iter()
+        .map(|&kind| texts::pack_name(kind))
+        .collect();
+    assert_eq!(
+        arrow_walk_down(&mut harness).expect("a sound group"),
+        expected
+    );
 }
 
 /// Section 10.5, "Buying": focus stays on the shop item, so several packs

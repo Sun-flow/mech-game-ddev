@@ -13,8 +13,8 @@ use sim::data::{UnitKind, packs, rule_constants};
 
 use super::*;
 use crate::base::access::harness::{
-    Fixture, SampleMatch, check_screen, focused_stop, press, screen_harness, small_targets,
-    tab_cycle, unnamed_controls,
+    Fixture, SampleMatch, arrow_walk_across, check_screen, focused_stop, press, screen_harness,
+    small_targets, tab_cycle, unnamed_controls,
 };
 use crate::base::context::{ScreenContext, ScreenRequest};
 use crate::base::scale::SMALLEST_WINDOW;
@@ -322,6 +322,28 @@ fn section_10_4_the_arrow_keys_move_between_cards() {
         press(&mut harness, Modifiers::NONE, Key::ArrowRight);
     }
     assert_eq!(focused(&harness).as_deref(), Some("Shield, Tier 3"));
+}
+
+/// R11.8 (b) with section 10.1: Left and Right reach all 13 cards, in the
+/// order of section 12.2, and stop at the first and the last; a banned card
+/// is reached like any other.
+#[test]
+fn r11_8_b_the_arrow_keys_reach_every_card() {
+    let sample = SampleMatch::new();
+    let view = sample.view(
+        ban(&BERSERKER_PICKED, BanStage::Choosing),
+        OnlineView::default(),
+    );
+    let mut harness = driven_harness(&view, Fixture::default(), show);
+    let cards = arrow_walk_across(&mut harness).expect("a sound group");
+    let expected: Vec<String> = packs()
+        .iter()
+        .map(|row| format!("{}, ", kind_name(row.kind)))
+        .collect();
+    assert_eq!(cards.len(), expected.len(), "{cards:?}");
+    for (card, name) in cards.iter().zip(&expected) {
+        assert!(card.starts_with(name.as_str()), "{card} for {name}");
+    }
 }
 
 /// Section 10.4, Controls: Space or Enter toggles a ban.
