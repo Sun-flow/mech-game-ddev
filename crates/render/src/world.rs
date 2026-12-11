@@ -68,8 +68,8 @@ impl WorldPainter {
     /// tick positions (section 6.8), each shape and its pattern turned to
     /// the unit's facing, health bars, barrier rings, projectiles, splash
     /// and death marks, hit flashes, the mark of a pack that can still be
-    /// moved, the selection, the placement ghost, and the debug views that
-    /// are on. With no world in `input` it draws nothing. It reads the
+    /// moved, the selection, packs dragged over an invalid spot, and the
+    /// debug views that are on. With no world in `input` it draws nothing. It reads the
     /// simulation's values and never changes them (CA4).
     pub fn draw(&mut self, renderer: &Renderer, frame: &mut Frame, input: &FrameInput<'_>) {
         let texture = frame.target.texture();

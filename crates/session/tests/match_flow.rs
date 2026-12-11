@@ -280,21 +280,10 @@ impl Run {
     }
 }
 
-/// The point (x, y) in whole world units.
-fn point(x: i32, y: i32) -> Vec2 {
-    Vec2 {
-        x: Fx::from_int(x),
-        y: Fx::from_int(y),
-    }
-}
-
-/// Buying one pack of `kind` at (x, y), not rotated.
-fn buy(kind: UnitKind, x: i32, y: i32) -> Command {
-    Command::Draft(DraftEdit::Buy {
-        kind,
-        centre: point(x, y),
-        rotated: false,
-    })
+/// Buying one pack of `kind`: it drops into the local player's deploy zone
+/// at the free spot nearest the zone's centre (R8.25).
+fn buy(kind: UnitKind) -> Command {
+    Command::Draft(DraftEdit::Buy { kind })
 }
 
 /// R6.27: the digest of a battle state.
@@ -785,7 +774,7 @@ fn section_4_2_the_build_timer_runs_down_and_locks_in_when_it_ends() {
     assert_eq!(run.build().1, Some(FLOW_CONSTANTS.build_phase_ms - 1_000));
 
     // Section 5.4, step 1: a build action edits the local draft plan.
-    run.ok(buy(UnitKind::Sniper, 100, 100));
+    run.ok(buy(UnitKind::Sniper));
     let (round, _, stage, plan, can_undo) = run.build();
     assert_eq!((round, stage, can_undo), (1, BuildStage::Planning, true));
     assert_eq!(plan.packs.len(), 1);
@@ -822,13 +811,10 @@ fn section_4_2_the_build_timer_runs_down_and_locks_in_when_it_ends() {
 #[test]
 fn r7_8_after_lock_in_the_plan_cannot_change() {
     let mut run = Run::started();
-    run.ok(buy(UnitKind::Sniper, 100, 100));
+    run.ok(buy(UnitKind::Sniper));
     run.ok(Command::LockIn);
     assert_eq!(run.refused(Command::LockIn), Refusal::NotNow);
-    assert_eq!(
-        run.refused(buy(UnitKind::Sniper, 200, 200)),
-        Refusal::NotNow
-    );
+    assert_eq!(run.refused(buy(UnitKind::Sniper)), Refusal::NotNow);
     assert_eq!(
         run.refused(Command::Draft(DraftEdit::Undo)),
         Refusal::NotNow
@@ -861,7 +847,7 @@ fn section_4_1_the_escape_menu_pauses_the_timers_and_the_battle_against_the_ai()
     assert_eq!(run.build().1, Some(FLOW_CONSTANTS.build_phase_ms - 2_000));
 
     // The battle: both sides have units, far apart.
-    run.ok(buy(UnitKind::Sniper, 100, 100));
+    run.ok(buy(UnitKind::Sniper));
     run.ok(Command::LockIn);
     run.step(0);
     assert_eq!(run.step(120).ticks_run, 3, "120 ms: 3.6 ticks");
@@ -938,7 +924,7 @@ fn r7_8_r7_9_the_commitments_the_plans_and_the_round_seed_of_both_seats() {
     let before = run.state();
     assert_eq!(before, build_one_state(WallLayoutId::NONE));
 
-    run.ok(buy(UnitKind::Sniper, 100, 100));
+    run.ok(buy(UnitKind::Sniper));
     let own_plan = run.build().3;
     run.ok(Command::LockIn);
     let output = run.step(0);
@@ -1130,8 +1116,7 @@ fn r7_9_the_round_seed_depends_on_the_nonces_not_on_the_plans() {
         (seed, commitment)
     };
     let (seed_empty, commitment_empty) = seed_and_commitment(None);
-    let (seed_sniper, commitment_sniper) =
-        seed_and_commitment(Some(buy(UnitKind::Sniper, 100, 100)));
+    let (seed_sniper, commitment_sniper) = seed_and_commitment(Some(buy(UnitKind::Sniper)));
     assert_ne!(commitment_empty, commitment_sniper);
     assert_eq!(seed_empty, seed_sniper);
     assert_eq!(
@@ -1274,7 +1259,7 @@ fn section_4_1_every_state_is_entered_in_order() {
 fn in_a_long_battle(corrupt_tick: Option<u32>) -> Run {
     let mut run = Run::in_lobby(PLAIN, corrupt_tick);
     run.ok(Command::StartMatch);
-    run.ok(buy(UnitKind::Sniper, 100, 100));
+    run.ok(buy(UnitKind::Sniper));
     run.ok(Command::LockIn);
     run.step(0);
     assert_eq!(run.phase(), Some(PhaseName::Battle));
@@ -2119,7 +2104,7 @@ fn r8_30_once_decided_the_match_stays_decided() {
         Command::ConfirmBans,
         Command::SetSpeed(BattleSpeed::X4),
         Command::SetPaused(true),
-        buy(UnitKind::Sniper, 100, 100),
+        buy(UnitKind::Sniper),
     ] {
         assert_eq!(run.refused(command.clone()), Refusal::NotNow, "{command:?}");
     }
@@ -2386,7 +2371,7 @@ fn r8_29_the_ban_phase_picks_commits_reveals_and_bans() {
     assert_eq!(ban(&run).1, [UnitKind::Chaff, UnitKind::Sniper]);
     // The build phase's controls are not the ban phase's.
     assert_eq!(run.refused(Command::LockIn), Refusal::NotNow);
-    assert_eq!(run.refused(buy(UnitKind::Scout, 100, 100)), Refusal::NotNow);
+    assert_eq!(run.refused(buy(UnitKind::Scout)), Refusal::NotNow);
     run.step(1_000);
     assert_eq!(ban(&run).0, FLOW_CONSTANTS.ban_phase_ms - 1_000);
 
@@ -2460,10 +2445,10 @@ fn r8_29_the_ban_phase_picks_commits_reveals_and_bans() {
 
     // Domain rule 16: a banned kind cannot be bought by anyone.
     assert_eq!(
-        run.refused(buy(UnitKind::Sniper, 100, 100)),
+        run.refused(buy(UnitKind::Sniper)),
         Refusal::Draft(EditRefusal::KindBanned)
     );
-    run.ok(buy(UnitKind::Scout, 100, 100));
+    run.ok(buy(UnitKind::Scout));
     run.ok(Command::LockIn);
     let output = run.step(0);
     let ai_packs: Vec<u8> = output
@@ -2549,7 +2534,7 @@ fn r8_29_no_pick_bans_nothing() {
     );
     run.step(SHOW_BANS_MS);
     assert!(run.state().banned.is_empty());
-    run.ok(buy(UnitKind::Sniper, 100, 100));
+    run.ok(buy(UnitKind::Sniper));
 }
 
 // ---------------------------------------------------------------------------
@@ -2709,7 +2694,7 @@ fn section_13_5_a_match_between_two_ai_seats_runs_by_itself() {
         Command::Continue,
         Command::SetSpeed(BattleSpeed::X4),
         Command::SetRematch(true),
-        buy(UnitKind::Sniper, 100, 100),
+        buy(UnitKind::Sniper),
     ] {
         assert_eq!(run.refused(command.clone()), Refusal::NotNow, "{command:?}");
     }
@@ -2821,7 +2806,7 @@ fn two_sessions_with_the_same_inputs_produce_the_same_outputs_and_match_files() 
         run.ok(Command::ConfirmBans);
         run.until(16, 200, |run| run.phase() == Some(PhaseName::Build));
         // Round 1: a Sniper in the corner, and a battle at changing speeds.
-        run.ok(buy(UnitKind::Sniper, 100, 100));
+        run.ok(buy(UnitKind::Sniper));
         run.step(700);
         run.ok(Command::LockIn);
         run.step(16);

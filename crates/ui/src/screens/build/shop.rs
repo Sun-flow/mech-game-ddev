@@ -105,7 +105,7 @@ pub(super) fn show(
                 };
                 if response.clicked() && enabled {
                     chosen = Some(kind);
-                    // The field takes focus, not the item (section 10.5).
+                    // Focus stays on the item (section 10.5, "Buying").
                     state.shop = focus::Group::starting_at(index);
                 }
             }

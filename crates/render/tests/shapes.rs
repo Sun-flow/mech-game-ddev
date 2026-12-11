@@ -122,7 +122,7 @@ fn assert_wound_and_whole(mesh: &[Triangle], what: &str) {
     }
 }
 
-/// No point is covered twice, so a translucent fill (a ghost) is even.
+/// No point is covered twice, so a translucent fill is even.
 fn assert_no_overlap(mesh: &[Triangle], what: &str) {
     for p in grid(0.01) {
         assert!(cover(mesh, p) <= 1, "{what}: {p:?} is covered twice");

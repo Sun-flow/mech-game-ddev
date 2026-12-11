@@ -7,7 +7,7 @@
 
 use camera::{Camera, ViewRect};
 use render::frame::{
-    BattleScene, DebugViews, Drag, FrameInput, Ghost, PlanningColours, PlanningScene, Scene, World,
+    BattleScene, DebugViews, Drag, FrameInput, PlanningColours, PlanningScene, Scene, World,
 };
 use render::look::{LookRow, Proportions, Rgb, Shape, Triangle, WorldColours};
 use render::team::{Pattern, PatternProportions, TEAM_ENTRY_COUNT, TeamRow};
@@ -327,27 +327,21 @@ fn section_5_4_a_frame_is_handed_sim_values_the_camera_and_the_settings() {
     // Section 10.5: the build phase. Every player's packs from earlier
     // rounds, which carry no mark; this round's own packs, marked while they
     // can still be moved by an outline and a ground tint in the success
-    // colour; the selection; the ghost, in the warning colour with a cross
-    // on an invalid spot; the grid.
+    // colour; the selection; the grid. There is no placement ghost: a
+    // bought pack is in the draft at once.
     let planning = Scene::Planning(PlanningScene {
         match_state: &state,
         owner: Slot(0),
         draft: &plan,
         draft_movable: true,
         selection: &[PackId(1)],
-        ghost: Some(Ghost {
-            kind: UnitKind::Sentinel,
-            centre: Vec2::ZERO,
-            rotated: false,
-            valid: false,
-        }),
         // Section 10.5, "Move": "drag a selected pack; all selected packs
         // move together"; over a spot that would make the plan invalid they
-        // "are drawn as an invalid ghost is".
+        // "are drawn in the warning colour with a cross" (A93).
         drag: Some(Drag {
             packs: &[PackId(1)],
             delta: Vec2::ZERO,
-            valid: true,
+            valid: false,
         }),
         grid: true,
         // Section 12.12: the success, the warning and the focus ring colour

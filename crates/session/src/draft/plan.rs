@@ -8,6 +8,7 @@ use sim::{MatchState, RoundPlan, Slot};
 use super::edit::{DraftEdit, EditRefusal};
 use history::History;
 
+mod drop;
 pub(super) mod edits;
 mod history;
 #[cfg(test)]
@@ -17,7 +18,9 @@ mod tests;
 
 /// One player's draft plan of one build phase: the round plan as it stands
 /// and the history Undo needs. It is made empty when the build phase starts
-/// and locked in as [`DraftPlan::plan`] (R8.28).
+/// and locked in as [`DraftPlan::plan`] (R8.28). Each build phase has a
+/// draft of its own, so Undo never reaches an edit of an earlier phase
+/// (R8.25).
 #[derive(Clone, Debug)]
 pub struct DraftPlan {
     /// The player whose draft this is.
@@ -50,7 +53,8 @@ impl DraftPlan {
         &self.plan
     }
 
-    /// Whether Undo has a step to revert.
+    /// Whether Undo has a step to revert: an edit of this build phase that
+    /// has not been undone. The Build screen disables Undo otherwise.
     pub fn can_undo(&self) -> bool {
         self.history.can_undo()
     }
@@ -60,8 +64,8 @@ impl DraftPlan {
     /// techs, next free unit counter, deploy zone, the walls and the bans.
     pub fn apply(&mut self, state: &MatchState, edit: &DraftEdit) -> Result<(), EditRefusal> {
         let outcome = edits::outcome(state, self.slot, &self.plan, &self.history, edit)?;
-        self.history.record(outcome.record, &outcome.plan);
-        self.plan = outcome.plan;
+        let before = std::mem::replace(&mut self.plan, outcome.plan);
+        self.history.record(outcome.record, before, &self.plan);
         Ok(())
     }
 }

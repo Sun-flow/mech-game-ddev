@@ -146,9 +146,8 @@ pub fn rim_mesh(kind: UnitKind, radius_px: f32) -> Vec<Triangle> {
 /// The renderer fills [`kind_mesh`] with the team's colour and paints the
 /// pattern ([`crate::team::pattern_mesh`], given the same `radius_px`)
 /// clipped to this mesh, so the pattern stays off the rim and the rim shows
-/// in the team's colour without a draw of its own. A translucent unit (the
-/// placement ghost) is then even, because no point is painted twice in the
-/// team's colour.
+/// in the team's colour without a draw of its own. A translucent unit is
+/// then even, because no point is painted twice in the team's colour.
 pub fn inside_rim_mesh(kind: UnitKind, radius_px: f32) -> Vec<Triangle> {
     rim_and_inside(kind, radius_px).1
 }

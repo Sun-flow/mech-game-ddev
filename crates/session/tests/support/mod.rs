@@ -21,7 +21,7 @@ use protocol::message::{
 };
 use protocol::{CloseCode, GameEvent, MatchFile, MatchId, Message, MessageType};
 use sim::data::layout;
-use sim::{Fx, LayoutId, Slot, UnitKind, Vec2};
+use sim::{Fx, LayoutId, PackId, Slot, UnitKind, Vec2};
 
 use super::api::draft::DraftEdit;
 use super::api::view::{
@@ -479,36 +479,74 @@ impl Table {
         }
     }
 
-    /// The client buys one pack of `kind` with its centre `dx` and `dy` in
-    /// from the top-left corner of its own deploy zone, which is read from
-    /// the layout data (section 12.5).
+    /// The client buys one pack of `kind` and puts it, not rotated, with its
+    /// centre `dx` and `dy` in from the top-left corner of its own deploy
+    /// zone, which is read from the layout data (section 12.5).
     pub fn buy(&mut self, client: usize, kind: UnitKind, dx: i32, dy: i32) {
         let (layout_id, slot) = self.in_match(client, |view| (view.state.layout, view.local_slot));
         let centre = in_zone(layout_id, slot, dx, dy);
+        self.buy_at(client, kind, centre);
+    }
+
+    /// The client buys one pack of `kind` and puts it, not rotated, with its
+    /// centre `dx` and `dy` in from the bottom-right corner of its own deploy
+    /// zone: the corner opposite the one [`Table::buy`] counts from.
+    pub fn buy_far(&mut self, client: usize, kind: UnitKind, dx: i32, dy: i32) {
+        let (layout_id, slot) = self.in_match(client, |view| (view.state.layout, view.local_slot));
+        let centre = in_zone_far(layout_id, slot, dx, dy);
+        self.buy_at(client, kind, centre);
+    }
+
+    /// The client buys one pack of `kind`, which drops into its deploy zone
+    /// (R8.25), then turns it to not rotated and moves it to `centre`: the
+    /// edits a player makes to put a bought pack where they want it.
+    fn buy_at(&mut self, client: usize, kind: UnitKind, centre: Vec2) {
+        self.ok(client, Command::Draft(DraftEdit::Buy { kind }));
+        let pack = self.last_draft_pack(client);
+        let packs = vec![PackId(pack.first_unit_id.0)];
+        if pack.rotated {
+            // Turning where it dropped can overlap a neighbour; then move
+            // it first and turn it at its spot.
+            let turned = self.clients[client]
+                .session
+                .command(Command::Draft(DraftEdit::Rotate {
+                    packs: packs.clone(),
+                }));
+            if turned.is_err() {
+                self.move_draft_pack(client, centre);
+                self.ok(client, Command::Draft(DraftEdit::Rotate { packs }));
+                assert_eq!(self.last_draft_pack(client).centre, centre);
+                return;
+            }
+        }
+        self.move_draft_pack(client, centre);
+    }
+
+    /// Moves the client's last bought pack so its centre is `centre`.
+    fn move_draft_pack(&mut self, client: usize, centre: Vec2) {
+        let pack = self.last_draft_pack(client);
+        if pack.centre == centre {
+            return;
+        }
+        let delta = Vec2 {
+            x: centre.x - pack.centre.x,
+            y: centre.y - pack.centre.y,
+        };
         self.ok(
             client,
-            Command::Draft(DraftEdit::Buy {
-                kind,
-                centre,
-                rotated: false,
+            Command::Draft(DraftEdit::Move {
+                packs: vec![PackId(pack.first_unit_id.0)],
+                delta,
             }),
         );
     }
 
-    /// The client buys one pack of `kind` with its centre `dx` and `dy` in
-    /// from the bottom-right corner of its own deploy zone: the corner
-    /// opposite the one [`Table::buy`] counts from.
-    pub fn buy_far(&mut self, client: usize, kind: UnitKind, dx: i32, dy: i32) {
-        let (layout_id, slot) = self.in_match(client, |view| (view.state.layout, view.local_slot));
-        let centre = in_zone_far(layout_id, slot, dx, dy);
-        self.ok(
-            client,
-            Command::Draft(DraftEdit::Buy {
-                kind,
-                centre,
-                rotated: false,
-            }),
-        );
+    /// The last pack of the client's draft plan.
+    fn last_draft_pack(&self, client: usize) -> sim::PlannedPack {
+        self.in_match(client, |view| match &view.phase {
+            PhaseView::Build(build) => *build.plan.packs.last().expect("a bought pack"),
+            other => panic!("client {client} is not in a build phase: {other:?}"),
+        })
     }
 
     /// Every client that may still lock in does, and everyone is stepped

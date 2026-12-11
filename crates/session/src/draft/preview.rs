@@ -5,23 +5,22 @@
 //! round plan as it stands, which is what the view hands the screen
 //! ([`crate::view::BuildView`]).
 
-use sim::data::{pack, rule_constants};
-use sim::rules::{check_placement, is_banned, validate_plan};
-use sim::{MatchState, RoundPlan, Slot, UnitKind, Vec2};
+use sim::rules::validate_plan;
+use sim::{MatchState, RoundPlan, Slot, UnitKind};
 
-use super::edit::{DraftEdit, EditRefusal, Landing};
-use super::plan::edits::{centre_in_zone, check_on_plan};
+use super::edit::{DraftEdit, EditRefusal};
+use super::plan::edits::check_on_plan;
 
 #[cfg(test)]
 mod tests;
 
 /// Whether `edit` would be accepted now, and why not if not: the reason the
-/// screen shows on a disabled shop item or tech card (section 10.5, "Cannot
-/// buy"), and whether a move would be refused, which the screen shows by the
-/// warning colour and a cross, without a sentence. It answers as
-/// [`super::DraftPlan::apply`] would for every edit but Undo, which depends
-/// on the history ([`crate::view::BuildView::can_undo`]) and is always
-/// accepted here.
+/// screen shows when the player tries a faded shop item or tech card
+/// (section 10.5, "Cannot buy"), and whether a move or rotation would be
+/// refused, which the screen shows by the warning colour and a cross,
+/// without a sentence. It answers as [`super::DraftPlan::apply`] would for
+/// every edit but Undo, which depends on the history
+/// ([`crate::view::BuildView::can_undo`]) and is always accepted here.
 pub fn check_edit(
     state: &MatchState,
     slot: Slot,
@@ -34,48 +33,21 @@ pub fn check_edit(
     }
 }
 
-/// Whether a pack of `kind` could be bought now, wherever it is placed, and
-/// why not if not: the reason on a disabled shop item (section 10.5,
-/// "Cannot buy"): not enough gold, the pack limit, or a banned kind. It
-/// never answers with a placement fault.
+/// Whether a pack of `kind` could be bought now, and why not if not: the
+/// reason a faded shop item gives when the player tries it (section 10.5,
+/// "Cannot buy"). Checked in the order of R8.25: the pack limit ("3 packs
+/// already bought this round"; a buy for which the unit counters are used
+/// up is refused the same way), a banned kind, the gold ("Not enough
+/// gold"), then the room ("No room in the deploy zone": no spot at which
+/// the pack would be validly placed). It never answers with a placement
+/// fault, and answers as [`check_edit`] does for [`DraftEdit::Buy`].
 pub fn can_buy(
     state: &MatchState,
     slot: Slot,
     plan: &RoundPlan,
     kind: UnitKind,
 ) -> Result<(), EditRefusal> {
-    // In the order of R8.22: the number of packs (step 1), the kind (step
-    // 1), the gold (step 5).
-    let packs_per_round = rule_constants().packs_per_round;
-    if u32::try_from(plan.packs.len()).map_or(true, |bought| bought >= packs_per_round) {
-        return Err(EditRefusal::PackLimit);
-    }
-    if is_banned(state, kind) {
-        return Err(EditRefusal::KindBanned);
-    }
-    if gold_left(state, slot, plan) < pack(kind).cost {
-        return Err(EditRefusal::NotEnoughGold);
-    }
-    Ok(())
-}
-
-/// Where a pack of `kind` would land if the player placed it with its centre
-/// at `wanted` (section 10.5, "Place"): the centre moved the least distance
-/// that puts the box inside the deploy zone, and why that spot is invalid if
-/// it is.
-pub fn landing(
-    state: &MatchState,
-    slot: Slot,
-    plan: &RoundPlan,
-    kind: UnitKind,
-    wanted: Vec2,
-    rotated: bool,
-) -> Landing {
-    let centre = centre_in_zone(state, slot, kind, wanted, rotated);
-    Landing {
-        centre,
-        fault: check_placement(state, slot, &plan.packs, kind, centre, rotated).err(),
-    }
+    check_on_plan(state, slot, plan, &DraftEdit::Buy { kind })
 }
 
 /// The player's gold after everything in the plan is paid for: the gold the
