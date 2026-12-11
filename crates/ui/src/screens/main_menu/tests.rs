@@ -14,7 +14,8 @@ use session::view::{HostingState, JoinState, OnlineView, Place, View};
 
 use super::*;
 use crate::base::access::harness::{
-    Fixture, Shown, check_screen, focused_stop, press, screen_harness,
+    Fixture, Shown, check_screen, focused_stop, press, screen_harness, small_targets, tab_cycle,
+    unnamed_controls,
 };
 use crate::base::access::text_table_problems;
 use crate::base::context::ScreenRequest;
@@ -252,6 +253,90 @@ fn section_10_2_settings_opens_over_the_menu() {
         harness.state().requests,
         [ScreenRequest::Open(crate::Screen::Settings)]
     );
+}
+
+/// Section 10.2: Send feedback, after Settings, opens the Feedback screen
+/// (section 10.14).
+#[test]
+fn section_10_2_send_feedback_opens_the_form() {
+    let view = menu_view();
+    let mut harness = harness(&view, Fixture::default(), State::default());
+    assert!(!has_text(
+        &harness,
+        "The game closed unexpectedly last time."
+    ));
+    assert_eq!(
+        tab_cycle(&mut harness)
+            .expect("a sound Tab cycle")
+            .into_iter()
+            .map(|stop| stop.label)
+            .collect::<Vec<_>>(),
+        [
+            "Host match",
+            "Join match",
+            "Play against the AI",
+            "Settings",
+            "Send feedback",
+            "Quit",
+            "Display name",
+        ]
+    );
+    click(&mut harness, "Send feedback");
+    assert_eq!(
+        harness.state().requests,
+        [ScreenRequest::Open(crate::Screen::Feedback)]
+    );
+}
+
+/// Section 10.2 (Q230): at a start that found the last run had not closed
+/// cleanly, "The game closed unexpectedly last time." and its "Send
+/// feedback", which opens the form for that run; the rest of the menu as
+/// before. With them, the menu passes the checks of R11.8.
+#[test]
+fn section_10_2_the_crash_offer() {
+    let view = menu_view();
+    let mut fixture = Fixture::default();
+    fixture.app.crash_offer = true;
+    let mut harness = harness(&view, fixture.clone(), State::default());
+    assert!(has_text(
+        &harness,
+        "The game closed unexpectedly last time."
+    ));
+    let stops: Vec<String> = tab_cycle(&mut harness)
+        .expect("a sound Tab cycle")
+        .into_iter()
+        .map(|stop| stop.label)
+        .collect();
+    assert_eq!(stops[..2], ["Send feedback", "Host match"]);
+    assert_eq!(
+        stops.iter().filter(|stop| *stop == "Send feedback").count(),
+        2
+    );
+    let offer = harness
+        .query_all_by_role_and_label(Role::Button, "Send feedback")
+        .min_by(|a, b| a.rect().top().total_cmp(&b.rect().top()))
+        .expect("the offer's button");
+    offer.click();
+    harness.run_ok();
+    assert_eq!(
+        harness.state().requests,
+        [ScreenRequest::OpenFeedbackAfterCrash]
+    );
+
+    for scale_percent in [75, 100, 150, 200] {
+        let mut harness = screen_harness(
+            &view,
+            fixture.clone(),
+            scale_percent,
+            SMALLEST_WINDOW,
+            State::default(),
+            show,
+        );
+        harness.run_ok();
+        assert_eq!(small_targets(&harness), Vec::<String>::new());
+        assert_eq!(unnamed_controls(&harness), Vec::<String>::new());
+        tab_cycle(&mut harness).expect("a sound Tab cycle");
+    }
 }
 
 /// "Escape does nothing on the main menu when no panel is open."

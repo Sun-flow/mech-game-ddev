@@ -35,10 +35,11 @@ use ui::{Screen, Ui};
 // The screen list (section 10).
 // ---------------------------------------------------------------------------
 
-/// Sections 10.2 to 10.10: the nine screens, in the order of the sections.
-/// (10.11 chat is a panel, 10.12 the camera and 10.13 the layout rules.)
+/// Sections 10.2 to 10.10 and 10.14: the ten screens, in the order of the
+/// sections. (10.11 chat is a panel, 10.12 the camera and 10.13 the layout
+/// rules.)
 #[test]
-fn section_10_the_screen_list_is_the_screens_of_sections_10_2_to_10_10() {
+fn section_10_the_screen_list_is_the_screens_of_sections_10_2_to_10_10_and_10_14() {
     let screens = [
         (Screen::MainMenu, "10.2 Main menu and the Join panel"),
         (Screen::Lobby, "10.3 Lobby"),
@@ -49,8 +50,9 @@ fn section_10_the_screen_list_is_the_screens_of_sections_10_2_to_10_10() {
         (Screen::GameOver, "10.8 Game over"),
         (Screen::Settings, "10.9 Settings and display modes"),
         (Screen::EscapeMenu, "10.10 Escape menu"),
+        (Screen::Feedback, "10.14 Feedback"),
     ];
-    assert_eq!(Screen::SECTION_10.len(), 9);
+    assert_eq!(Screen::SECTION_10.len(), 10);
     for (index, (screen, section)) in screens.into_iter().enumerate() {
         assert_eq!(Screen::SECTION_10[index], screen, "{section}");
         assert!(!screen.is_debug(), "{section} is not a debug screen");
@@ -62,9 +64,9 @@ fn section_10_the_screen_list_is_the_screens_of_sections_10_2_to_10_10() {
 /// checks. It is the only screen besides those of section 10.
 #[test]
 fn section_13_7_the_sandbox_is_the_one_debug_screen() {
-    assert_eq!(Screen::ALL.len(), 10);
-    assert_eq!(Screen::ALL[..9], Screen::SECTION_10);
-    assert_eq!(Screen::ALL[9], Screen::Sandbox);
+    assert_eq!(Screen::ALL.len(), 11);
+    assert_eq!(Screen::ALL[..10], Screen::SECTION_10);
+    assert_eq!(Screen::ALL[10], Screen::Sandbox);
     assert!(Screen::Sandbox.is_debug());
     for (index, screen) in Screen::ALL.iter().enumerate() {
         let first = Screen::ALL.iter().position(|other| other == screen);
@@ -166,8 +168,8 @@ fn section_15_6_each_screen_has_its_own_part_of_the_text_table() {
     let parts = parts();
     assert_eq!(
         parts.len(),
-        10,
-        "the base and the nine screens of section 10"
+        11,
+        "the base and the ten screens of section 10"
     );
     assert_eq!(parts[0].owner, TextOwner::Base);
     for (index, screen) in Screen::SECTION_10.iter().enumerate() {

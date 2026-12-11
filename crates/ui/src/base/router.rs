@@ -36,6 +36,7 @@
 //!    `close`), from the next frame, and paints the focus ring.
 
 use egui::{Id, Key, Modifiers};
+use protocol::feedback::FeedbackScreen;
 use session::Command;
 use session::view::{Place, PlayMode};
 use settings::Action;
@@ -45,7 +46,7 @@ use super::pieces::{ChatState, Looks, show_chat, show_docked_chat};
 use super::{focus, scale, theme};
 use crate::Screen;
 use crate::debug;
-use crate::frame::{UiInput, UiOutput};
+use crate::frame::{AppRequest, UiInput, UiOutput};
 use crate::screens;
 
 #[cfg(test)]
@@ -57,6 +58,9 @@ mod tests;
 #[derive(Debug, Default)]
 pub struct Ui {
     states: States,
+    /// The Feedback screen is open, over whatever screen it was opened from
+    /// (section 10.14), Settings included.
+    feedback: Option<Opened>,
     /// Settings is open, over whatever screen it was opened from.
     settings: Option<Opened>,
     /// The Escape menu is open, over a match screen.
@@ -139,7 +143,9 @@ impl Ui {
         let opened = self.top != Some(top);
         let start_focus = opened && !std::mem::take(&mut self.focus_restored);
 
+        // Section 10.14: chat is hidden while the Feedback screen is open.
         let chat_shown = input.view.online.chat.is_some()
+            && self.feedback.is_none()
             && self.settings.is_none()
             && self.escape_menu.is_none();
         // Section 10.11, "In the lobby": chat is docked on the right and always
@@ -177,7 +183,24 @@ impl Ui {
             looks: self.looks,
         };
 
-        if self.settings.is_some() {
+        // Section 10.14 (Q229): `feedback.open` opens the Feedback screen on
+        // every screen while no text field has focus (`game` then produces
+        // no action) and no dialog is showing.
+        if self.feedback.is_none()
+            && input.actions.contains(&Action::FeedbackOpen)
+            && !self.dialog_showing(&ctx)
+        {
+            frame.requests.push(ScreenRequest::Open(Screen::Feedback));
+        }
+
+        if self.feedback.is_some() {
+            // The screen takes Escape itself: Cancel, after its question
+            // when answers were given, or Done.
+            if start_focus {
+                focus::start_on_first_control(&ctx);
+            }
+            frame.show(&mut self.states, Screen::Feedback, input, opened);
+        } else if self.settings.is_some() {
             if start_focus {
                 focus::start_on_first_control(&ctx);
             }
@@ -225,8 +248,10 @@ impl Ui {
             }
         }
 
-        out.menu_open |=
-            self.settings.is_some() || self.escape_menu.is_some() || self.chat.is_open();
+        out.menu_open |= self.feedback.is_some()
+            || self.settings.is_some()
+            || self.escape_menu.is_some()
+            || self.chat.is_open();
         self.top = Some(top);
         if !requests.is_empty() {
             // A request takes effect in the next frame: ask for it now.
@@ -256,10 +281,12 @@ impl Ui {
         out
     }
 
-    /// The screen on top: Settings, the Escape menu, the Sandbox, or the
-    /// screen of the session's place.
+    /// The screen on top: the Feedback screen, Settings, the Escape menu,
+    /// the Sandbox, or the screen of the session's place.
     fn top_screen(&self, base: Screen) -> Screen {
-        if self.settings.is_some() {
+        if self.feedback.is_some() {
+            Screen::Feedback
+        } else if self.settings.is_some() {
             Screen::Settings
         } else if self.escape_menu.is_some() {
             Screen::EscapeMenu
@@ -296,6 +323,18 @@ impl Ui {
         }
     }
 
+    /// Whether a dialog showed in the last frame (section 10.14: "no dialog
+    /// is showing"): a modal layer other than the Escape menu itself, such
+    /// as a question of the Escape menu or of Settings, the Join panel or
+    /// the chat panel.
+    fn dialog_showing(&self, ctx: &egui::Context) -> bool {
+        let menu_alone = self.escape_menu.is_some()
+            && self.settings.is_none()
+            && !self.states.escape_menu.is_asking();
+        ctx.memory(|memory| memory.top_modal_layer())
+            .is_some_and(|layer| !(menu_alone && layer.id == screens::escape_menu::layer_id()))
+    }
+
     /// Section 10.11: whether the player asks for chat this frame:
     /// `chat.open`, or the Enter key while no control of the interface has
     /// keyboard focus (the press is taken). It opens the panel, or in the
@@ -326,6 +365,15 @@ impl Ui {
             opener: focus::focused(ctx),
         };
         match request {
+            ScreenRequest::Open(Screen::Feedback) if self.feedback.is_none() => {
+                let screen = feedback_screen(top, base, input);
+                self.open_feedback(opener, screen, false, out);
+            }
+            ScreenRequest::OpenFeedbackAfterCrash
+                if self.feedback.is_none() && top == Screen::MainMenu =>
+            {
+                self.open_feedback(opener, FeedbackScreen::Other, true, out);
+            }
             ScreenRequest::Open(Screen::Settings)
                 if self.settings.is_none() && Screen::SETTINGS_FROM.contains(&top) =>
             {
@@ -348,7 +396,10 @@ impl Ui {
                 self.sandbox = Some(opener);
             }
             ScreenRequest::Close => {
-                let closed = if let Some(settings) = self.settings.take() {
+                let closed = if let Some(feedback) = self.feedback.take() {
+                    self.states.feedback = screens::feedback::State::default();
+                    Some(feedback)
+                } else if let Some(settings) = self.settings.take() {
                     Some(settings)
                 } else if let Some(menu) = self.escape_menu.take() {
                     self.states.escape_menu = screens::escape_menu::State::default();
@@ -364,11 +415,54 @@ impl Ui {
                     self.focus_restored = true;
                 }
             }
-            ScreenRequest::OpenFeedbackAfterCrash => {}
             ScreenRequest::Open(screen) => {
                 tracing::debug!(?screen, ?top, "a screen asked for a screen it cannot open");
             }
+            ScreenRequest::OpenFeedbackAfterCrash => {
+                tracing::debug!(
+                    ?top,
+                    "the crash offer asked for feedback away from the menu"
+                );
+            }
         }
+    }
+
+    /// Opens the Feedback screen over what is on top, with Where set to
+    /// `screen`, and asks `game` for the files it offers (section 10.14).
+    fn open_feedback(
+        &mut self,
+        opener: Opened,
+        screen: FeedbackScreen,
+        after_crash: bool,
+        out: &mut UiOutput,
+    ) {
+        self.feedback = Some(opener);
+        self.states.feedback = screens::feedback::State::opening(screen, after_crash);
+        out.requests.push(AppRequest::OpenFeedback { after_crash });
+    }
+}
+
+/// Section 10.14: Where starts on "the screen it was opened over (under the
+/// escape menu, the screen beneath it; the Reveal wait is `build`)"; any
+/// screen of a replay is "Replay", and the Sandbox, a debug screen, is
+/// "Somewhere else".
+fn feedback_screen(top: Screen, base: Screen, input: &UiInput<'_>) -> FeedbackScreen {
+    let replay = matches!(
+        &input.view.place,
+        Place::Match(in_match) if in_match.mode == PlayMode::Replay
+    );
+    let screen = if top == Screen::EscapeMenu { base } else { top };
+    match screen {
+        Screen::Settings => FeedbackScreen::Settings,
+        _ if replay => FeedbackScreen::Replay,
+        Screen::MainMenu => FeedbackScreen::MainMenu,
+        Screen::Lobby => FeedbackScreen::Lobby,
+        Screen::DraftBan => FeedbackScreen::DraftBan,
+        Screen::Build => FeedbackScreen::Build,
+        Screen::Battle => FeedbackScreen::Battle,
+        Screen::RoundResult => FeedbackScreen::Result,
+        Screen::GameOver => FeedbackScreen::GameOver,
+        Screen::EscapeMenu | Screen::Feedback | Screen::Sandbox => FeedbackScreen::Other,
     }
 }
 
