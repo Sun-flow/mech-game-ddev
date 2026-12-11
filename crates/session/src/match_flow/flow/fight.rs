@@ -238,13 +238,21 @@ impl Match {
         let due = fight
             .pacer
             .ticks_due(elapsed_ms, speed, BattlePacer::MAX_TICKS_PER_FRAME);
-        self.run_ticks(ctx, due);
+        self.run_ticks(ctx, due, true);
     }
 
     /// Runs at most `due` ticks of the battle, and ends it when it is over
     /// (R8.15): what [`Match::run_battle`] does once it knows how many
     /// ticks are due.
-    fn run_ticks(&mut self, ctx: &mut Ctx<'_>, due: u32) {
+    ///
+    /// `shown` says that the ticks are those of a battle the player
+    /// watches: their presentation events are passed on (R6.6). The ticks
+    /// of a battle that is caught up on within one update
+    /// ([`Match::out_player_follows`]) were never shown, and theirs are
+    /// dropped: "a slow frame never causes a burst" (section 5.4, step 3).
+    /// Everything else is the same either way: the state, the game events
+    /// of the log (section 13.2), the digests and the result.
+    fn run_ticks(&mut self, ctx: &mut Ctx<'_>, due: u32, shown: bool) {
         let corrupt_tick = ctx.config.corrupt_tick;
         let context = self.context();
         let MatchPhase::Fight(fight) = &mut self.phase else {
@@ -268,9 +276,11 @@ impl Match {
             ctx.pending.ticks_run = ctx.pending.ticks_run.saturating_add(1);
             let tick = fight.battle.tick;
             for event in &fight.frame.events {
-                ctx.pending
-                    .presentation
-                    .push(PresentationEvent::Battle(*event));
+                if shown {
+                    ctx.pending
+                        .presentation
+                        .push(PresentationEvent::Battle(*event));
+                }
                 // A detail event carries the tick value after the tick it
                 // happened in, as that tick's digest does.
                 if let Some(kind) = detail_event(&fight.battle, event) {
@@ -623,7 +633,8 @@ impl Match {
     /// A battle that still runs is first run to its end, at once and without
     /// waiting for real time: this client computes the round's result
     /// itself (HR3), and "the battle still plays to its end" also when the
-    /// round is to be replayed (R7.12). That answers `false`:
+    /// round is to be replayed (R7.12). Those ticks are not shown, so their
+    /// presentation events are not passed on. That answers `false`:
     /// [`crate::online`] compares the digests, settles the round (section
     /// 7.5), which writes its `round_result` and, where a digest differed,
     /// the mismatch report and the `mismatch` event, and hands the `Phase`
@@ -654,7 +665,7 @@ impl Match {
             return false;
         }
         if running {
-            self.run_ticks(ctx, u32::MAX);
+            self.run_ticks(ctx, u32::MAX, false);
             return false;
         }
         if replay {
