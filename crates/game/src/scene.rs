@@ -5,7 +5,7 @@
 //! references out of the view.
 
 use camera::{CameraInput, CameraSettings, WorldPoint, WorldRect};
-use render::frame::{BattleScene, DebugViews, Drag, Ghost, PlanningColours, PlanningScene, World};
+use render::frame::{BattleScene, DebugViews, Drag, PlanningColours, PlanningScene, World};
 use session::view::{
     BattleView, BuildStage, BuildView, MatchView, PhaseView, Place, PlayMode, ResultView, View,
 };
@@ -162,8 +162,8 @@ fn team_entries(in_match: &MatchView<'_>) -> [u8; Slot::COUNT] {
 }
 
 /// The arena of the Build screen. This is the one place that turns what the
-/// Build screen holds (`ui::frame::WorldOverlay`: the selection, the ghost,
-/// the drag and the grid) into the renderer's types.
+/// Build screen holds (`ui::frame::WorldOverlay`: the selection, the drag
+/// and the grid) into the renderer's types.
 fn planning_scene<'a>(
     in_match: &MatchView<'a>,
     build: &BuildView<'a>,
@@ -175,12 +175,6 @@ fn planning_scene<'a>(
         draft: build.plan,
         draft_movable: build.stage == BuildStage::Planning,
         selection: &overlay.selection,
-        ghost: overlay.ghost.map(|ghost| Ghost {
-            kind: ghost.kind,
-            centre: ghost.centre,
-            rotated: ghost.rotated,
-            valid: ghost.valid,
-        }),
         drag: overlay.drag.as_ref().map(|drag| Drag {
             packs: &drag.packs,
             delta: drag.delta,
@@ -190,6 +184,7 @@ fn planning_scene<'a>(
         colours: PlanningColours {
             movable: COLOURS.success,
             invalid: COLOURS.warning,
+            selection: COLOURS.focus_ring,
         },
     }
 }
