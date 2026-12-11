@@ -57,7 +57,7 @@ Run of 2026-12-11 (package 35). A box is ticked only where the check was really 
 | A5 gate | fmt, clippy pass; 2,242 passed, 0 failed, 2 ignored (the internet tests) | at `752de02`: 2,210 passed, 0 failed, 2 ignored with `-j 2`; at full parallelism the linker ran out of memory (now in the README) |
 | Golden scenarios | identical to `crates/sim/golden-digests.txt`, debug and release | identical, debug and release |
 | Budgets 1 to 4, 10 (`mech-bench`) | all ok: tick average 0.686 ms, slowest 4.185 ms, digest 0.215 ms, ffa-5000 2.568 ms, field 0.706 ms | not run |
-| Budgets 5 to 7 (bench scene) | not judged: software rendering only (over, p95 about 30 ms) | discrete card only: p95 2.926 ms, with camera 1.921 ms, memory peak 139 MB. Integrated graphics not measured (now possible with `WGPU_POWER_PREF=low`). OpenGL fallback: frame time passes, memory saws up to about 700 MB, not reproduced on Linux's OpenGL (flat at 220 to 280 MB) |
+| Budgets 5 to 7 (bench scene) | not judged: software rendering only (over, p95 about 30 ms) | discrete card, at `752de02`: p95 2.926 ms, with camera 1.921 ms, memory peak 139 MB. Integrated graphics (`WGPU_POWER_PREF=low`, Vulkan, the diagnostics line names an integrated adapter), at `0dd17c5`: p95 2.166 ms, with camera 1.510 ms, private bytes at most 309 MB, private working set at most 271 MB: all within budget. That laptop's integrated graphics and processor are newer than the reference machine's (9.1), so this is not a result on reference hardware. OpenGL fallback, integrated: p95 3.640 ms, but memory saws up to 664 MB private bytes (630 MB working set), see below |
 | Harness | `play --seed 7 --rounds 20` (random against counter), `run` twice byte-identical, `verify` exit 0 | not run |
 | Release zip | `mech-game-0.2.0-linux-x86_64.zip`, 15,032,340 bytes; started from the unpacked zip, `app_started` written | `mech-game-0.2.0-windows-x86_64.zip`, 11,290,979 bytes; started from the unpacked zip |
 | B3 log of a two-client match | | the host's events file of the fault-injection match (53 lines): no names, chat, addresses or paths |
@@ -65,6 +65,20 @@ Run of 2026-12-11 (package 35). A box is ticked only where the check was really 
 | AC3 fault injection | | `--debug-corrupt 30` on the host: "Results differ" on both PCs, round replayed, "results could not be verified"; reports `first_bad_tick` 30 on both attempts, `self_consistent` true as 13.7 says (the re-run applies the fault) |
 | Match against the AI | | played on screen to Game over (by surrender) |
 
-Found and fixed in this run: the Build panel showed damage as raw fixed-point sums; the bench scene's result was not in the diagnostics file. Open: on the Windows host of the two-machine match, the events file held only an earlier copy's `app_started` line, while its match file was saved (not reproduced on Linux: starting the same instance three times, once after a kill, appends every line).
+Found and fixed in this run: the Build panel showed damage as raw fixed-point sums; the bench scene's result was not in the diagnostics file.
 
-Not run: budgets 5 to 7 on integrated graphics; the match decided on life points between two machines; B7.2 to B7.6 walkthroughs (camera, the failure cases of hosting and joining, every settings group and display mode, the logs of both clients joined); section D's walkthrough of the tools on screen; section E (accessibility) and F (mockup comparison).
+The OpenGL memory saw (Windows, Intel integrated graphics, 2026-12-11 12:15Z to 12:25Z; private bytes, MB, minimum / maximum / maximum in the last 10 s):
+
+| Run | Frame bound | Adapter | p95 ms | Private bytes |
+| --- | --- | --- | --- | --- |
+| Vulkan | yes | integrated | 2.166 | 286 / 309 / 309 |
+| OpenGL | yes | integrated | 3.640 | 92 / 664 / 664 |
+| OpenGL | no | integrated | 3.378 | 94 / 737 / 737 |
+| OpenGL, no `WGPU_POWER_PREF` | yes | integrated (the OpenGL backend offers only that one) | 3.534 | 84 / 689 / 618 |
+| OpenGL, no `WGPU_POWER_PREF` | no | integrated | 3.452 | 89 / 698 / 699 |
+
+The peaks come every 27 to 30 s, each when the scenario starts again with 2,000 units, and memory falls steadily as units die: it follows the size of each frame's upload times the frame rate (about 650 to 750 frames per second with vertical sync off). Vulkan on the same adapter is flat, Linux's software OpenGL is flat, and bounding the frames in flight to two changes nothing, so the driver's OpenGL keeps freed upload memory for a while before it gives it back. Budget 7 is judged on the primary backend, where it passes; the fallback's peak is over 500 MB and is reported here, not hidden.
+
+Not a defect: the events file that seemed to stop after `app_started` on the Windows host. Programs started from the Claude desktop app on Windows see a redirected copy of `%APPDATA%`; the copy of the game that hosted the match wrote all 88 lines to the real folder. Starting the same instance twice writes both lines (checked on Windows and Linux). For later reviews: start the game from Explorer or a normal terminal, or read the real folder.
+
+Not run: any budget on a machine of the reference class (9.1); the match decided on life points between two machines; B7.2 to B7.6 walkthroughs (camera, the failure cases of hosting and joining, every settings group and display mode, the logs of both clients joined); section D's walkthrough of the tools on screen; section E (accessibility) and F (mockup comparison).
