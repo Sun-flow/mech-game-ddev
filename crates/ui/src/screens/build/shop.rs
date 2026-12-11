@@ -6,8 +6,8 @@
 //! (Q129, Q147).
 
 use egui::{
-    Align2, Color32, Painter, Rect, Response, RichText, Role, ScrollArea, Sense, Stroke,
-    StrokeKind, TextStyle, Ui, WidgetInfo,
+    Align2, Color32, Rect, Response, RichText, Role, ScrollArea, Sense, Stroke, StrokeKind,
+    TextStyle, Ui, WidgetInfo,
 };
 use sim::UnitKind;
 use sim::data::pack;
@@ -16,7 +16,9 @@ use sim::rules::is_banned;
 use super::{Build, State, texts, unit_count};
 use crate::base::context::text;
 use crate::base::focus::GroupAxis;
-use crate::base::pieces::{Looks, NUMBER, fill, pack_name, paint_kind_icon, thousands};
+use crate::base::pieces::{
+    Looks, NUMBER, faded_painter, fill, pack_name, paint_kind_icon, thousands,
+};
 use crate::base::scale::TIER_STRIPE_WIDTH_POINTS;
 use crate::base::theme::{
     BODY_POINTS, COLOURS, CONTROL_OUTLINE, CORNER_RADIUS_POINTS, ITEM_SPACING_POINTS,
@@ -133,21 +135,6 @@ fn tier_heading(ui: &mut Ui, tier: u32) {
             .text_style(TextStyle::Small)
             .color(colour(COLOURS.muted_text)),
     );
-}
-
-/// A painter in `ui`, clipped to `rect`: faded to the theme's disabled
-/// opacity (50%) when `faded` (section 10.1, "Disabled controls"; Q129).
-/// egui's own disabled state is not used for a shop item or a tech card
-/// that cannot be bought, because a disabled widget senses no click, and it
-/// must take one to say why. A Ui that egui has disabled is already faded
-/// by that opacity, so there nothing is faded again: it is faded exactly
-/// once either way.
-pub(super) fn faded_painter(ui: &Ui, rect: Rect, faded: bool) -> Painter {
-    let mut painter = ui.painter_at(rect);
-    if faded && ui.is_enabled() {
-        painter.multiply_opacity(ui.visuals().disabled_alpha());
-    }
-    painter
 }
 
 /// One shop item: the tier's stripe down its left edge, the kind's shape,

@@ -30,8 +30,8 @@ use super::battle::warning_sign;
 use crate::base::context::{ScreenContext, text};
 use crate::base::focus::{Group, GroupAxis, scroll_into_view};
 use crate::base::pieces::{
-    NUMBER, banner_is_alert, banner_text, clock, fill, kind_name, match_entry, match_name,
-    paint_kind_icon, team_swatch, thousands,
+    NUMBER, banner_is_alert, banner_text, clock, faded_painter, fill, kind_name, match_entry,
+    match_name, paint_kind_icon, team_swatch, thousands,
 };
 use crate::base::scale::MATCH_BAR_HEIGHT_POINTS;
 use crate::base::text::TextEntry;
@@ -610,7 +610,8 @@ fn card(
     if !ui.is_rect_visible(rect) {
         return response;
     }
-    let painter = ui.painter_at(rect.expand(1.0));
+    // Section 10.1: a locked card is a disabled control, drawn at 50%.
+    let painter = faded_painter(ui, rect.expand(1.0), !enabled);
     let fill_colour = if response.hovered() && enabled {
         colour(COLOURS.raised).gamma_multiply(1.2)
     } else {

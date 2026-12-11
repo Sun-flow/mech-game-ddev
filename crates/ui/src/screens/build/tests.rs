@@ -1127,11 +1127,23 @@ fn section_10_1_a_faded_item_is_faded_once() {
         .build_ui(|ui| {
             let rect = ui.max_rect();
             assert_eq!(ui.visuals().disabled_alpha(), 0.5);
-            assert_eq!(shop::faded_painter(ui, rect, false).opacity(), 1.0);
-            assert_eq!(shop::faded_painter(ui, rect, true).opacity(), 0.5);
+            assert_eq!(
+                crate::base::pieces::faded_painter(ui, rect, false).opacity(),
+                1.0
+            );
+            assert_eq!(
+                crate::base::pieces::faded_painter(ui, rect, true).opacity(),
+                0.5
+            );
             ui.add_enabled_ui(false, |ui| {
-                assert_eq!(shop::faded_painter(ui, rect, true).opacity(), 0.5);
-                assert_eq!(shop::faded_painter(ui, rect, false).opacity(), 0.5);
+                assert_eq!(
+                    crate::base::pieces::faded_painter(ui, rect, true).opacity(),
+                    0.5
+                );
+                assert_eq!(
+                    crate::base::pieces::faded_painter(ui, rect, false).opacity(),
+                    0.5
+                );
             });
         });
     harness.run();

@@ -346,6 +346,48 @@ fn r11_8_b_the_arrow_keys_reach_every_card() {
     }
 }
 
+/// The fills of every card drawn in the last frame: rectangles of a card's
+/// size, as painted.
+fn card_fills<S>(harness: &Harness<'_, S>) -> Vec<egui::Color32> {
+    fn walk(shape: &egui::Shape, out: &mut Vec<egui::Color32>) {
+        match shape {
+            egui::Shape::Vec(shapes) => shapes.iter().for_each(|shape| walk(shape, out)),
+            egui::Shape::Rect(rect)
+                if (rect.rect.size() - CARD_SIZE).length() < 0.01
+                    && rect.fill != egui::Color32::TRANSPARENT =>
+            {
+                out.push(rect.fill);
+            }
+            _ => {}
+        }
+    }
+    let mut fills = Vec::new();
+    for clipped in &harness.output().shapes {
+        walk(&clipped.shape, &mut fills);
+    }
+    fills
+}
+
+/// Section 10.1, "Disabled controls": once the bans are confirmed the cards
+/// lock, so they are drawn whole at 50% opacity, as a disabled control is;
+/// while choosing they are drawn at full opacity (R32-b).
+#[test]
+fn section_10_1_locked_cards_are_drawn_at_half_opacity() {
+    let sample = SampleMatch::new();
+    for (stage, alpha) in [(BanStage::Choosing, 255), (BanStage::Confirmed, 128)] {
+        let view = sample.view(ban(&TWO_PICKED, stage), OnlineView::default());
+        let harness = driven_harness(&view, Fixture::default(), show);
+        let fills = card_fills(&harness);
+        assert_eq!(fills.len(), 13, "{stage:?}: {fills:?}");
+        for fill in fills {
+            assert!(
+                fill.a().abs_diff(alpha) <= 1,
+                "{stage:?}: a card filled {fill:?}"
+            );
+        }
+    }
+}
+
 /// Section 10.4, Controls: Space or Enter toggles a ban.
 #[test]
 fn section_10_4_space_or_enter_toggles_a_ban() {
