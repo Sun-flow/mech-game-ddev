@@ -1,0 +1,101 @@
+# Developing Mech Game Dev
+
+How to build, test and release the game from source. Players start from [README.md](README.md); player-facing changes are in [PATCH_NOTES.md](PATCH_NOTES.md).
+
+The game is an auto-battler RTS in Rust. Every client simulates each battle from the same inputs, so every client reaches the same result for the same reasons, and the clients compare digests of the battle state to confirm it.
+
+## Status
+
+The first milestone is built from [`SPECS.md`](SPECS.md); where it stands is in [`context/todo.md`](context/todo.md). The networking, the protocol and the simulation already take up to 8 players; the board for more than 2 is for a later milestone.
+
+The April 2026 prototype this replaces is in the git history, up to the baseline commit named in [`context/setup.md`](context/setup.md).
+
+## Requirements
+
+- The Rust toolchain pinned in [`rust-toolchain.toml`](rust-toolchain.toml) (1.100.1, with `rustfmt` and `clippy`); `rustup toolchain install`, run in this folder, installs it.
+- A C compiler, which some of the pinned crates need to build.
+- To run the game: Windows 10 or 11 on x86-64, or Linux on x86-64 with a desktop under X11 or Wayland and graphics drivers with Vulkan or OpenGL. On Linux the window and graphics libraries (X11 or Wayland, xkbcommon, Vulkan or OpenGL) are loaded when the window opens; nothing else is needed to build or to run the tests.
+
+## Running the game
+
+```bash
+cargo run --release -p game
+```
+
+The program is `mech-game`. Command-line options go after `--`, for example `cargo run --release -p game -- --instance second` for a second copy on the same machine. An option it does not understand prints the list of options and exits with status 2. The options are in `SPECS.md` section 13.1.
+
+Two environment variables of the graphics library choose what the game draws with: `WGPU_POWER_PREF=low` asks for the low-power adapter (on a laptop, the integrated graphics; without it the game asks for the high-performance one), and `WGPU_BACKEND=gl` tries the OpenGL fallback. The bench scene (`--bench-scene duel-2000`, `SPECS.md` 9.3) writes its result, with the adapter's name, type and backend, as one line of the diagnostics file, since on Windows standard output shows only when sent to a file or a pipe. The performance budgets are judged on integrated graphics (`SPECS.md` 9.1), so measure them with `WGPU_POWER_PREF=low` on a machine that has both.
+
+The game keeps its settings in `settings.toml` in the per-user configuration folder, and its logs, match files and mismatch reports in `logs/`, `matches/` and `reports/` of the per-user data folder, both in a folder named `mech-game` (on Linux `~/.config/mech-game/` and `~/.local/share/mech-game/`; on Windows `%APPDATA%\mech-game\config\` and `%APPDATA%\mech-game\data\`). Settings > Logging > Open data folder opens the data folder.
+
+## Tests
+
+The gate for every change (`SPECS.md` 13.8):
+
+```bash
+cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test --workspace
+```
+
+On Windows, linking every test program at once can run the linker out of memory (error LNK1102, seen with 23 GB); there, cap the parallel jobs with `cargo test --workspace --locked -j 2`.
+
+CI adds `--locked` to the clippy and test parts, runs `python3 context/check.py`, and compares every golden scenario with the digests committed in `crates/sim/golden-digests.txt`, on Windows and on Ubuntu (`.github/workflows/ci.yml`). Two tests need the internet and are ignored by default; run them with `cargo test --workspace --locked -- --ignored`.
+
+## Tools
+
+Two command-line programs live beside the game:
+
+- `mech-harness` (`cargo run -p harness -- ...`) runs without a window:
+  - `run FILE` replays a match file and prints its digests and results;
+  - `verify FILE` replays a match file and checks it against what it recorded;
+  - `compare REPORT_A REPORT_B` names where two mismatch reports first differ;
+  - `scenario NAME` runs a golden scenario and prints its digests, and `scenario --list` names them;
+  - `play --seed N --rounds R --builder A --builder B --out FILE` plays a match between two AI players (`random` or `counter`) and writes its match file.
+- `mech-bench` (`cargo run --release -p bench -- ...`) measures the simulation's performance budgets: `duel-2000`, `ffa-5000` or `field`, or all three with no argument. It prints one line per budget and exits with status 1 if one is over its limit.
+
+## Crates
+
+One Cargo workspace (`SPECS.md` section 5.1):
+
+| Crate | What it holds |
+| --- | --- |
+| `sim` | The fixed-point number type, the data tables of every game number, the match and battle state, the tick, the digest, the generator and the fixed scenarios. No dependencies, no input or output. |
+| `protocol` | Network messages and their encoding, digests and commitments, the invite code, the match file, the game-event and mismatch-report types |
+| `net` | The `Transport` interface, the iroh transport and the in-memory transport for tests |
+| `ai` | The two AI builders: random and counter-picking |
+| `session` | The lobby and the match state machine for one client, headless: messages, time and randomness in; messages, events and a view out |
+| `gamelog` | Everything written to the data folder: game events, diagnostics, match files, mismatch reports |
+| `settings` | Client settings, the input-action table and key bindings, the settings file |
+| `camera` | The camera and its maths, with no window |
+| `render` | The wgpu renderer of the world, the look table and the team table |
+| `ui` | Every screen in egui, the theme and the table of all player-facing text |
+| `game` | The program `mech-game`: window, event loop, input, frame loop, clock, clipboard |
+| `harness` | The program `mech-harness` |
+| `bench` | The program `mech-bench` |
+
+## Making a release
+
+A release is built by hand on each system (`SPECS.md` 13.9) and is a zip holding the program and [`release/README.txt`](release/README.txt). Before building one, write the release's section of [`PATCH_NOTES.md`](PATCH_NOTES.md), following the rules at the top of that file. VERSION is the version of the `game` package, `0.2.0` for the first milestone. On Windows the C runtime is linked statically, by [`.cargo/config.toml`](.cargo/config.toml); Windows builds are not signed in the first milestone, which the README in the zip explains.
+
+On Windows, in PowerShell:
+
+```powershell
+cargo build --release --locked
+Compress-Archive -Path target\release\mech-game.exe, release\README.txt -DestinationPath mech-game-0.2.0-windows-x86_64.zip
+```
+
+On Linux:
+
+```bash
+cargo build --release --locked
+zip -j mech-game-0.2.0-linux-x86_64.zip target/release/mech-game release/README.txt
+```
+
+## How the project is run
+
+- [`SPECS.md`](SPECS.md) says what the game is and exactly how it behaves.
+- [`context/README.md`](context/README.md) is the rule book and the project's memory: the brief, the definition of done, the decisions, the plan and the session routine. Agents start from [`AGENTS.md`](AGENTS.md) or [`CLAUDE.md`](CLAUDE.md).
+- The `condense-repo` skill in `.claude/skills/` finds duplicate code and unused files, for cleanup passes.
+
+## Licence
+
+No licence has been chosen yet.

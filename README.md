@@ -1,98 +1,150 @@
 # Mech Game Dev
 
-An auto-battler RTS in Rust. Each round the players plan: they buy packs of units, place them in their deploy zone and buy techs. Then the armies fight on their own, with no orders from the players, and the loser of the round loses life points. Matches are for 2 players online, or 1 player against the AI. Every client simulates each battle from the same inputs, so every client reaches the same result for the same reasons, and the clients compare digests of the battle state to confirm it.
+An auto-battler strategy game. Each round you have 60 seconds to spend gold on packs of units and on techs, and to place the packs on your side of the field. Then both armies fight on their own, with no orders from either player, and the loser of the round loses life points. Armies carry over and grow from round to round until one player's life points are gone.
 
-## Status
+Play against another player over the internet, or alone against the AI. Both computers run every battle themselves and check that they got the same result, so neither player's machine decides the outcome.
 
-The first milestone is being built from [`SPECS.md`](SPECS.md). The game, its tools and their tests are in place. The final review (package 35 of `SPECS.md` section 15.6), on Windows and Linux with a match between two machines, is still to come. The networking, the protocol and the simulation already take up to 8 players; the board for more than 2 is for a later milestone.
+This is a playtest build, version 0.2.0. What changed in each version is in [PATCH_NOTES.md](PATCH_NOTES.md). If you want to build the game from source or work on it, read [DEVELOPING.md](DEVELOPING.md) instead.
 
-The April 2026 prototype this replaces is in the git history, up to the baseline commit named in [`context/setup.md`](context/setup.md).
+## What you need
 
-## Requirements
+| | Windows | Linux |
+| --- | --- | --- |
+| System | Windows 10 or 11, 64-bit | x86-64, with a desktop under X11 or Wayland |
+| Graphics | Any graphics card or integrated graphics with up-to-date drivers | Drivers with Vulkan or OpenGL |
+| To install | Nothing | Nothing |
+| Online play | An internet connection; no router setup | An internet connection; no router setup |
 
-- The Rust toolchain pinned in [`rust-toolchain.toml`](rust-toolchain.toml) (1.100.1, with `rustfmt` and `clippy`); `rustup toolchain install`, run in this folder, installs it.
-- A C compiler, which some of the pinned crates need to build.
-- To run the game: Windows 10 or 11 on x86-64, or Linux on x86-64 with a desktop under X11 or Wayland and graphics drivers with Vulkan or OpenGL. On Linux the window and graphics libraries (X11 or Wayland, xkbcommon, Vulkan or OpenGL) are loaded when the window opens; nothing else is needed to build or to run the tests.
+## Download and install
 
-## Running the game
+1. Download the zip for your system from the [Releases page](https://github.com/Sun-flow/mech-game-ddev/releases):
+   - Windows: `mech-game-0.2.0-windows-x86_64.zip`
+   - Linux: `mech-game-0.2.0-linux-x86_64.zip`
+2. Unzip it into any folder you like. Nothing else needs to be installed.
 
-```bash
-cargo run --release -p game
-```
+The zip holds the game program and a short `README.txt` with the same instructions as this page.
 
-The program is `mech-game`. Command-line options go after `--`, for example `cargo run --release -p game -- --instance second` for a second copy on the same machine. An option it does not understand prints the list of options and exits with status 2. The options are in `SPECS.md` section 13.1.
+To remove the game, delete that folder. Its settings and logs are in a separate folder (see [Where the game keeps its files](#where-the-game-keeps-its-files)); delete that too if you want them gone.
 
-Two environment variables of the graphics library choose what the game draws with: `WGPU_POWER_PREF=low` asks for the low-power adapter (on a laptop, the integrated graphics; without it the game asks for the high-performance one), and `WGPU_BACKEND=gl` tries the OpenGL fallback. The bench scene (`--bench-scene duel-2000`, `SPECS.md` 9.3) writes its result, with the adapter's name, type and backend, as one line of the diagnostics file, since on Windows standard output shows only when sent to a file or a pipe. The performance budgets are judged on integrated graphics (`SPECS.md` 9.1), so measure them with `WGPU_POWER_PREF=low` on a machine that has both.
+## Start the game
 
-The game keeps its settings in `settings.toml` in the per-user configuration folder, and its logs, match files and mismatch reports in `logs/`, `matches/` and `reports/` of the per-user data folder, both in a folder named `mech-game` (on Linux `~/.config/mech-game/` and `~/.local/share/mech-game/`; on Windows `%APPDATA%\mech-game\config\` and `%APPDATA%\mech-game\data\`). Settings > Logging > Open data folder opens the data folder.
+**Windows:** double-click `mech-game.exe`.
 
-## Tests
+**Linux:** in a terminal in the game's folder, run `./mech-game`. If it does not start, run `chmod +x mech-game` once and try again.
 
-The gate for every change (`SPECS.md` 13.8):
+### Windows warnings on first start
 
-```bash
-cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test --workspace
-```
+This build is not signed, so Windows does not know who published it.
 
-On Windows, linking every test program at once can run the linker out of memory (error LNK1102, seen with 23 GB); there, cap the parallel jobs with `cargo test --workspace --locked -j 2`.
+- **"Windows protected your PC":** choose **More info**, then **Run anyway**. Windows asks only the first time.
+- **Smart App Control:** a PC with Smart App Control switched on refuses to run unsigned programs and offers no way past it. The game cannot be played on that PC until a signed build exists.
+- **Windows Firewall:** the first time you host or join a match, Windows may ask whether to allow `mech-game.exe` on your networks. Choose **Allow access** so the game can connect to the other player.
 
-CI adds `--locked` to the clippy and test parts, runs `python3 context/check.py`, and compares every golden scenario with the digests committed in `crates/sim/golden-digests.txt`, on Windows and on Ubuntu (`.github/workflows/ci.yml`). Two tests need the internet and are ignored by default; run them with `cargo test --workspace --locked -- --ignored`.
+## Play
 
-## Tools
+The main menu has **Host match**, **Join match**, **Play against the AI**, **Settings** and **Quit**, and a **Display name** field. The game makes up a name such as "Player1234" the first time; type your own if you like. Your name is shown only to the players of your match.
 
-Two command-line programs live beside the game:
+### Host a match
 
-- `mech-harness` (`cargo run -p harness -- ...`) runs without a window:
-  - `run FILE` replays a match file and prints its digests and results;
-  - `verify FILE` replays a match file and checks it against what it recorded;
-  - `compare REPORT_A REPORT_B` names where two mismatch reports first differ;
-  - `scenario NAME` runs a golden scenario and prints its digests, and `scenario --list` names them;
-  - `play --seed N --rounds R --builder A --builder B --out FILE` plays a match between two AI players (`random` or `counter`) and writes its match file.
-- `mech-bench` (`cargo run --release -p bench -- ...`) measures the simulation's performance budgets: `duel-2000`, `ffa-5000` or `field`, or all three with no argument. It prints one line per budget and exits with status 1 if one is over its limit.
+1. Choose **Host match**. The lobby opens and shows an invite code, a long line of letters and digits starting with `MG1`.
+2. Press **Copy** and send the code to the other player in any chat or message app.
+3. Pick the match settings: **Terrain walls** (off, one of five layouts, or random) and **Draft/ban** (each player bans up to 2 unit kinds before round 1).
+4. When the other player has joined, both press **Ready**, then press **Start match**.
 
-## Crates
+### Join a match
 
-One Cargo workspace (`SPECS.md` section 5.1):
+1. Copy the invite code the host sent you, all of it.
+2. Choose **Join match**. If the code is on your clipboard it is filled in already; otherwise press **Paste** or type it.
+3. Press **Connect**. In the lobby, press **Ready** and wait for the host to start.
 
-| Crate | What it holds |
+Both players need the same version of the game. The version is shown in a corner of the main menu.
+
+### Play against the AI
+
+Choose **Play against the AI**. In the lobby you can set **Terrain walls**, **Draft/ban** and the **AI builder**: **Random**, or **Counter-picking**, which buys against the army that beat it, then press **Ready** and **Start match**. Against the AI, the escape menu pauses the game.
+
+### A round
+
+| Phase | Time | What you do |
+| --- | --- | --- |
+| Ban (only with draft/ban on) | 30 s | Pick up to 2 unit kinds that nobody may buy this match |
+| Build | 60 s | Buy up to 3 packs, place, move and rotate them in your deploy zone, buy techs, then press **Lock in**. When the timer runs out you are locked in as you are. |
+| Battle | up to 90 s | Watch. Move the camera, inspect units, pick a battle speed (1x, 2x or 4x; the slower of the two players' choices is used) |
+| Result | 4 s | See who won the round and how many life points it cost |
+
+Each player starts with 3,000 life points and gets 200 gold in round 1, 400 in round 2, and so on; gold you do not spend carries over. Packs from earlier rounds stay on the field and can no longer be moved or sold.
+
+You can **Surrender** or **Leave match** from the escape menu (Escape). On the Game over screen you can ask for a **Rematch** or **Save match file**.
+
+### Controls
+
+Every key below can be changed in **Settings > Controls**. Every screen also works by keyboard alone: Tab and Shift+Tab move between controls, Enter or Space activates, Escape goes back or opens the escape menu.
+
+| Action | Keys | Mouse |
+| --- | --- | --- |
+| Move the camera | W A S D or the arrow keys | Drag with the middle button |
+| Rotate the camera | Q, E | |
+| Zoom | = and - | Wheel |
+| Centre the camera | Space | |
+| Buy, select, move packs | | Left button; drag on empty ground to select several |
+| Rotate the selected packs | R | |
+| Sell the selected packs | Z | |
+| Undo | Ctrl+Z | |
+| Show or hide the grid | G | |
+| Next or previous pack | . and , | |
+| Lock in | Ctrl+Enter | |
+| Battle speed up or down | ] and [ | |
+| Chat | T | |
+| Rematch (Game over screen) | R | |
+| Full screen on or off | F11 | |
+
+## Settings
+
+**Settings** opens from the main menu, the lobby, the escape menu and the Game over screen. Its pages are Display (windowed, borderless or exclusive full screen, monitor, vertical sync, frame-rate cap, interface scale), Controls, Interface, Network and Logging. Changes take effect when you press **Apply**, and are kept for the next start.
+
+## Problems
+
+| What you see | What to do |
 | --- | --- |
-| `sim` | The fixed-point number type, the data tables of every game number, the match and battle state, the tick, the digest, the generator and the fixed scenarios. No dependencies, no input or output. |
-| `protocol` | Network messages and their encoding, digests and commitments, the invite code, the match file, the game-event and mismatch-report types |
-| `net` | The `Transport` interface, the iroh transport and the in-memory transport for tests |
-| `ai` | The two AI builders: random and counter-picking |
-| `session` | The lobby and the match state machine for one client, headless: messages, time and randomness in; messages, events and a view out |
-| `gamelog` | Everything written to the data folder: game events, diagnostics, match files, mismatch reports |
-| `settings` | Client settings, the input-action table and key bindings, the settings file |
-| `camera` | The camera and its maths, with no window |
-| `render` | The wgpu renderer of the world, the look table and the team table |
-| `ui` | Every screen in egui, the theme and the table of all player-facing text |
-| `game` | The program `mech-game`: window, event loop, input, frame loop, clock, clipboard |
-| `harness` | The program `mech-harness` |
-| `bench` | The program `mech-bench` |
+| "That code is not valid. Check that you copied all of it." | Copy the whole invite code again; it starts with `MG1`. |
+| "Could not reach the host. They may have closed the game." | Check that the host is still in the lobby, then press **Retry**. On Windows, check that the firewall allows `mech-game.exe`. |
+| "The host is on version X and you are on version Y." | Both players download the same version. |
+| "That match is full." or "That match has already started." | Ask the host for a new lobby. |
+| "Could not start a session. Check your connection." | Check your internet connection and press **Retry**. |
+| "Round not counted" or "Results differ" | The two computers got different battle results. The round is replayed once; if it happens again the match ends with no winner. Please report it (below). |
+| Windows will not start the game | See [Windows warnings on first start](#windows-warnings-on-first-start). |
 
-## Making a release
+## Report a problem or give feedback
 
-A release is built by hand on each system (`SPECS.md` 13.9) and is a zip holding the program and [`release/README.txt`](release/README.txt). VERSION is the version of the `game` package, `0.2.0` for the first milestone. On Windows the C runtime is linked statically, by [`.cargo/config.toml`](.cargo/config.toml); Windows builds are not signed in the first milestone, which the README in the zip explains.
+Please tell us:
 
-On Windows, in PowerShell:
+1. What happened, and what you expected.
+2. The version (main menu corner) and your system (Windows or Linux).
+3. The files from the day it happened: everything in the `logs` and `reports` folders, and the match file if you saved one. **Settings > Logging > Open data folder** opens the folder.
 
-```powershell
-cargo build --release --locked
-Compress-Archive -Path target\release\mech-game.exe, release\README.txt -DestinationPath mech-game-0.2.0-windows-x86_64.zip
-```
+The logs name players by seat only. They hold no names, chat, or network addresses.
 
-On Linux:
+## Where the game keeps its files
 
-```bash
-cargo build --release --locked
-zip -j mech-game-0.2.0-linux-x86_64.zip target/release/mech-game release/README.txt
-```
+| | Windows | Linux |
+| --- | --- | --- |
+| Settings | `%APPDATA%\mech-game\config\settings.toml` | `~/.config/mech-game/settings.toml` |
+| Logs, match files, reports | `%APPDATA%\mech-game\data\` | `~/.local/share/mech-game/` |
 
-## How the project is run
+The data folder holds `logs` (kept for 14 days), `matches` (recent matches, which the game can replay) and `reports` (written when the two computers did not agree).
 
-- [`SPECS.md`](SPECS.md) says what the game is and exactly how it behaves.
-- [`context/README.md`](context/README.md) is the rule book and the project's memory: the brief, the definition of done, the decisions, the plan and the session routine. Agents start from [`AGENTS.md`](AGENTS.md) or [`CLAUDE.md`](CLAUDE.md).
-- The `condense-repo` skill in `.claude/skills/` finds duplicate code and unused files, for cleanup passes.
+## Options for testers
+
+Start the game from a terminal with these after the program's name, for example `mech-game.exe --debug`:
+
+| Option | What it does |
+| --- | --- |
+| `--debug` | Turns on the debug tools: an overlay (F3), a debug panel (F4, not in online matches) and the sync line during battles |
+| `--instance NAME` | Names this copy, so two copies on one computer keep separate logs |
+| `--log-dir DIR` | Writes the logs to another folder |
+| `--replay FILE` | Replays a saved match file |
+
+On Windows the game prints text only when its output goes to a file, for example `mech-game.exe --list-options > options.txt`.
 
 ## Licence
 
