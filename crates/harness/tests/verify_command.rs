@@ -14,12 +14,16 @@ use common::{
 };
 use protocol::StateDigest;
 use protocol::match_file::{
-    AttemptStatus, FileAttempt, FileEndReason, FilePlan, FileRound, MatchFile, MatchOutcome,
+    AttemptStatus, FileAttempt, FileEndReason, FilePlan, FileRound, MatchFile, MatchOutcome, NOBODY,
 };
 use protocol::message::{AiBuilder, SeatKind};
 use protocol::plan::encode_round_plan;
-use sim::rules::{MatchState, apply_plan, apply_round_result, begin_round, new_match};
-use sim::{LayoutId, Slot, WallLayoutId};
+use sim::rules::{
+    MatchDecision, MatchState, RoundOutcome, apply_plan, apply_round_result, begin_round,
+    match_decision, new_match,
+};
+use sim::{LayoutId, RoundPlan, Slot, UnitKind, WallLayoutId};
+use std::process::{Child, Command, Output, Stdio};
 
 /// What `verify` printed and how it exited.
 struct Verified {
@@ -257,4 +261,181 @@ fn section_13_5_a_life_point_decision_the_replay_gives_verifies() {
 
     file.winner_team = 1 - winner.0;
     assert_eq!(verify("verify-lp-wrong-team", &file).status, Some(1));
+}
+
+/// A pack bought in a build phase: its kind, and its centre `dx` and `dy` in
+/// from the top-left corner of the buyer's deploy zone.
+type Buy = (UnitKind, i32, i32);
+
+/// A duel in which both players reach 0 life points in the same round, as
+/// what slot 0 and slot 1 buy in each round:
+///
+/// - rounds 1 to 10: slot 1's Sniper, Chaff and Skirmishers win on an empty
+///   field, and slot 0 loses their value each round (R8.16), down to 2 LP;
+/// - rounds 11 to 13: slot 0's Shields, which slot 1's Chaff and Skirmishers
+///   cannot hurt (R8.12), win with their Chaff and Skirmishers, and slot 1
+///   loses the value of their survivors, down to 1 LP;
+/// - round 14: slot 0 adds six Shields and slot 1 two Sentinels, which
+///   neither side can kill in time: the time runs out with both sides alive,
+///   both lose 1 LP for each living enemy unit, and both are out (R8.30).
+const BOTH_OUT_ROUNDS: [(&[Buy], &[Buy]); 14] = [
+    (
+        &[],
+        &[(UnitKind::Sniper, 430, 40), (UnitKind::Chaff, 330, 40)],
+    ),
+    (&[], &[(UnitKind::Chaff, 330, 90)]),
+    (&[], &[]),
+    (&[], &[]),
+    (&[], &[]),
+    (&[], &[]),
+    (&[], &[]),
+    (&[], &[(UnitKind::Skirmisher, 330, 140)]),
+    (&[], &[]),
+    (&[], &[]),
+    (
+        &[
+            (UnitKind::Shield, 350, 40),
+            (UnitKind::Shield, 350, 90),
+            (UnitKind::Skirmisher, 50, 40),
+        ],
+        &[],
+    ),
+    (
+        &[
+            (UnitKind::Shield, 350, 140),
+            (UnitKind::Chaff, 50, 90),
+            (UnitKind::Chaff, 350, 190),
+        ],
+        &[],
+    ),
+    (
+        &[
+            (UnitKind::Skirmisher, 250, 40),
+            (UnitKind::Skirmisher, 350, 240),
+        ],
+        &[],
+    ),
+    (
+        &[
+            (UnitKind::Shield, 350, 290),
+            (UnitKind::Shield, 350, 340),
+            (UnitKind::Shield, 350, 390),
+        ],
+        &[(UnitKind::Sentinel, 430, 90)],
+    ),
+];
+
+/// The match file of [`BOTH_OUT_ROUNDS`], every battle worked out with
+/// `sim`'s own functions, recorded as a draw "both out".
+fn both_out_file() -> MatchFile {
+    let mut state = new_match(LayoutId::Duel, WallLayoutId::NONE);
+    let mut next_counter = [1_u32; 2];
+    let mut rounds = Vec::new();
+    for (round, buys) in (1..).zip(BOTH_OUT_ROUNDS) {
+        begin_round(&mut state);
+        let mut plans = [RoundPlan::default(), RoundPlan::default()];
+        for (slot, slot_buys) in [(0_u8, buys.0), (1_u8, buys.1)] {
+            let counter = &mut next_counter[usize::from(slot)];
+            for &(kind, dx, dy) in slot_buys {
+                plans[usize::from(slot)].packs.push(common::pack(
+                    slot,
+                    kind,
+                    *counter,
+                    common::in_zone(slot, dx, dy),
+                ));
+                *counter += sim::data::pack(kind).size;
+            }
+            apply_plan(&mut state, Slot(slot), &plans[usize::from(slot)])
+                .expect("the plan is valid");
+        }
+        let fought = fight(battle_with(
+            &state,
+            round,
+            0,
+            &[nonce(0, round), nonce(1, round)],
+        ));
+        apply_round_result(&mut state, &fought.result);
+        rounds.push(FileRound {
+            round,
+            plans: vec![
+                file_plan(0, round, &plans[0]),
+                file_plan(1, round, &plans[1]),
+            ],
+            attempts: vec![fought.attempt(0, AttemptStatus::Verified)],
+        });
+        if round == 13 {
+            assert_eq!(life_points(&state), vec![2, 1]);
+        }
+        if round < 14 {
+            assert_eq!(
+                match_decision(&state),
+                MatchDecision::Undecided,
+                "round {round}"
+            );
+        } else {
+            assert_eq!(fought.result.outcome, RoundOutcome::Timeout);
+            assert!(life_points(&state).iter().all(|lp| *lp <= 0));
+            assert_eq!(match_decision(&state), MatchDecision::Draw);
+        }
+    }
+    let mut file = duel_file(rounds);
+    file.outcome = MatchOutcome::Draw;
+    file.winner_team = NOBODY;
+    file.reason = FileEndReason::BothOut;
+    file
+}
+
+/// Starts `mech-harness ARGS` without waiting for it, so that several replays
+/// run side by side.
+fn start(args: &[&str]) -> Child {
+    Command::new(env!("CARGO_BIN_EXE_mech-harness"))
+        .args(args)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("mech-harness runs")
+}
+
+fn finish(child: Child) -> Output {
+    child.wait_with_output().expect("mech-harness finishes")
+}
+
+/// R8.30: "If no team has one (only possible after a round that timed out),
+/// the match is a draw with no winner"; field 9 of section 13.3 names that
+/// reason 4, "both out", and keeps 1, "life points", for a win. `verify`
+/// accepts the draw with reason 4, and reports a difference when the same
+/// draw is recorded as decided on life points: the replayed life points
+/// decide no win.
+#[test]
+fn section_13_5_a_draw_with_both_players_out_verifies_only_as_both_out() {
+    let file = both_out_file();
+    let both_out = write_match_file("verify-both-out", &file);
+    let mut as_life_points = file;
+    as_life_points.reason = FileEndReason::LifePoints;
+    let on_life_points = write_match_file("verify-both-out-as-lp", &as_life_points);
+    let verify_both_out = start(&["verify", &both_out]);
+    let run_both_out = start(&["run", &both_out]);
+    let verify_on_life_points = start(&["verify", &on_life_points]);
+
+    let verified = finish(verify_both_out);
+    let run = finish(run_both_out);
+    let refused = finish(verify_on_life_points);
+
+    let stdout = String::from_utf8_lossy(&verified.stdout);
+    assert_eq!(
+        verified.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&verified.stderr)
+    );
+    assert!(stdout.ends_with("end draw - both_out\n"), "{stdout}");
+    assert_eq!(stdout, String::from_utf8_lossy(&run.stdout));
+
+    assert_eq!(refused.status.code(), Some(1));
+    assert!(!refused.stderr.is_empty());
+    let refused_stdout = String::from_utf8_lossy(&refused.stdout);
+    assert!(
+        refused_stdout.ends_with("end draw - lp\n"),
+        "{refused_stdout}"
+    );
 }

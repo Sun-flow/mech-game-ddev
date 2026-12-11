@@ -50,7 +50,14 @@ const BENCHMARK_SCENARIOS: [&str; 2] = ["duel-2000", "ffa-5000"];
 const DIGEST_EVERY: u32 = 30;
 
 fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    // Section 13.1: an argument that is not UTF-8 is not understood.
+    let Ok(args) = std::env::args_os()
+        .skip(1)
+        .map(std::ffi::OsString::into_string)
+        .collect::<Result<Vec<String>, _>>()
+    else {
+        return ExitCode::from(usage());
+    };
     let status = match args.split_first() {
         Some((command, rest)) => match command.as_str() {
             "run" => run::run_command(rest),
