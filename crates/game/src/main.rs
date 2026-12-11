@@ -73,9 +73,7 @@ fn main() -> ExitCode {
     // What the start could only say once the log runs.
     start.report();
 
-    tools::start(&options);
-
-    let core = Core::new(
+    let mut core = Core::new(
         CoreConfig {
             game_version: GAME_VERSION.to_string(),
             debug_tools: options.debug_tools,
@@ -89,5 +87,7 @@ fn main() -> ExitCode {
         Box::new(OsRandom),
         log,
     );
+    // `--replay` and `--bench-scene` start once the game exists.
+    tools::start(&options, &mut core);
     shell::run(core, clock)
 }

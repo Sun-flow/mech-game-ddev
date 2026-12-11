@@ -1629,3 +1629,4 @@ fn a_debug_key_emptied_at_start_is_not_written_until_the_player_applies_settings
 }
 
 mod online;
+mod tools;
