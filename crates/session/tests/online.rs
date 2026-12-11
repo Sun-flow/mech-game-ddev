@@ -1687,21 +1687,13 @@ fn plays_a_match_to_the_end(seed: u64, delay: net::DelayModel) {
         assert!(round <= 12, "the match does not end");
         assert_eq!(table.phase(0), Some(PhaseName::Build));
         assert_eq!(table.phase(1), Some(PhaseName::Build));
-        for pack in 0..rule_constants().packs_per_round {
-            let place = (round - 1) * 3 + pack;
-            let centre = in_zone(
-                LayoutId::Duel,
-                Slot(0),
-                60 + 40 * (place % 8) as i32,
-                60 + 40 * (place / 8) as i32,
-            );
-            // As many as the round's gold buys.
+        for _ in 0..rule_constants().packs_per_round {
+            // As many as the round's gold buys; each drops into the deploy
+            // zone at the free spot nearest its centre (R8.25).
             let _ = table.clients[0]
                 .session
                 .command(Command::Draft(session::DraftEdit::Buy {
                     kind: UnitKind::Sniper,
-                    centre,
-                    rotated: false,
                 }));
         }
         if round == 1 {
