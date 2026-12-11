@@ -123,6 +123,7 @@ impl Ui {
         }
         scale::apply(&ctx, input.settings.display.interface_scale);
 
+        let focus_at_start = focus::focus_at_start(&ctx);
         let base = Screen::for_place(&input.view.place);
         let pauses = escape_menu_pauses(input);
         let mut out = UiOutput::default();
@@ -225,6 +226,13 @@ impl Ui {
         }
         focus::end_frame(&ctx);
         out.text_field_focused = ctx.text_edit_focused();
+        // Section 12.10 (Q153, Q156): the Space and arrow keys a focused
+        // control used, which `game` then leaves alone. While a text field
+        // has focus or a menu is open `game` produces no action anyway.
+        let keys_taken = focus::keys_taken(&ctx, focus_at_start);
+        if !out.text_field_focused && !out.menu_open {
+            out.keys_taken = keys_taken;
+        }
         // Section 12.10 (Q171): W, A, S and D move through menus and groups
         // in the next frame, but not on Build, Battle and Result themselves
         // (where they pan), and never while a text field has focus.

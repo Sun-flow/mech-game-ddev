@@ -142,9 +142,8 @@ pub struct UiOutput {
     /// The arena view: the space the docked panels leave, in logical pixels
     /// (section 10.13): on a match screen, everything between the top bar
     /// and the bottom row that a docked panel does not take (section 10.1).
-    /// The selected-pack panel of the Build screen is docked only while a
-    /// pack is selected, so with nothing selected the view has its space
-    /// too (section 10.5).
+    /// The selected-pack panel of the Build screen floats over the field and
+    /// never changes the arena view (section 10.5; A107).
     pub arena_view: ViewRect,
     /// Whether a menu or a dialog is open: it swallows every action but
     /// `display.toggle_fullscreen` (section 5.4, step 1; W6).
@@ -153,6 +152,20 @@ pub struct UiOutput {
     /// `display.toggle_fullscreen` included, and every key belongs to the
     /// field (section 5.4, step 1; section 10.9).
     pub text_field_focused: bool,
+    /// The keys that a focused control used this frame, pressed or held:
+    /// Space, which presses a focused button or toggles or steps any other
+    /// control it activates, and the arrow keys, which belong to a focused
+    /// group that uses them, such as the shop, and to the field of the
+    /// Build screen while they move packs (section 12.10, Q153 and Q156;
+    /// section 10.5). The interface sees a key before the actions do
+    /// (section 5.4), so `game` fires no action on these keys' presses
+    /// this frame and does not pan by them while they are listed. Each key
+    /// is listed once, without Ctrl or Alt, as the settings file names it
+    /// (`Space`, `ArrowUp`); W, A, S and D, where they stand for the arrow
+    /// keys in a menu (Q171), are listed as the arrows they stand for.
+    /// Empty while a text field has focus or a menu is open, when no
+    /// action is produced anyway.
+    pub keys_taken: Vec<KeyChord>,
     /// What the Build screen wants drawn in the world.
     pub world: WorldOverlay,
     /// The debug views that are switched on (section 13.7).
