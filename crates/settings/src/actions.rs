@@ -188,8 +188,9 @@ pub struct ActionRow {
 }
 
 /// The rows of section 12.10 as constants: the action, its name, its first
-/// default key as the settings file writes it (every second slot is empty)
-/// and when it is active. The order is that of [`Action::ALL`].
+/// default key as the settings file writes it and when it is active. The
+/// order is that of [`Action::ALL`]. The second default keys are in
+/// [`SECOND_DEFAULTS`].
 const ROWS: [(Action, &str, &str, ActiveWhen); Action::COUNT] = [
     (
         Action::CameraPanUp,
@@ -242,7 +243,7 @@ const ROWS: [(Action, &str, &str, ActiveWhen); Action::COUNT] = [
     (
         Action::CameraRecentre,
         "camera.recentre",
-        "Home",
+        "Space",
         ActiveWhen::Field,
     ),
     (
@@ -257,7 +258,7 @@ const ROWS: [(Action, &str, &str, ActiveWhen); Action::COUNT] = [
         "KeyR",
         ActiveWhen::Build,
     ),
-    (Action::BuildSell, "build.sell", "Delete", ActiveWhen::Build),
+    (Action::BuildSell, "build.sell", "KeyZ", ActiveWhen::Build),
     (
         Action::BuildUndo,
         "build.undo",
@@ -351,6 +352,15 @@ const ALL_STATES: [InputState; 8] = [
     InputState::GameOver,
 ];
 
+/// The second default keys of section 12.10: the arrow keys pan the camera
+/// (Q153). Every other action's second slot is empty by default.
+const SECOND_DEFAULTS: [(Action, &str); 4] = [
+    (Action::CameraPanUp, "ArrowUp"),
+    (Action::CameraPanDown, "ArrowDown"),
+    (Action::CameraPanLeft, "ArrowLeft"),
+    (Action::CameraPanRight, "ArrowRight"),
+];
+
 /// The whole table, in the order of section 12.10.
 pub fn action_table() -> &'static [ActionRow] {
     static TABLE: OnceLock<Vec<ActionRow>> = OnceLock::new();
@@ -359,7 +369,13 @@ pub fn action_table() -> &'static [ActionRow] {
             .map(|&(action, name, default_key, active_when)| ActionRow {
                 action,
                 name,
-                default_keys: [KeyChord::parse(default_key), None],
+                default_keys: [
+                    KeyChord::parse(default_key),
+                    SECOND_DEFAULTS
+                        .iter()
+                        .find(|(with, _)| *with == action)
+                        .and_then(|(_, key)| KeyChord::parse(key)),
+                ],
                 active_when,
             })
             .collect()
