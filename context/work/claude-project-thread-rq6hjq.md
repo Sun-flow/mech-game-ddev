@@ -1,8 +1,0 @@
-# Record treemom's answers on package 26's Build screen and write them into the spec
-
-- Branch: `claude/project-thread-rq6hjq`. PR: pull request 55.
-- State: claimed. treemom answered two approval pages about package 26 (the Build screen, pull request 51): the first on 2026-12-10, the second, with comparisons that settle the rows she left open, on 2026-12-11. Several answers change the design: the pack panel floats over the field; no placement ghost and no Shift-placing, a bought pack drops into the deploy zone at the free spot nearest its centre, selected; the arrow keys pan the camera, and an accessibility setting, off by default, makes them move the selected packs; a pack from an earlier round only cannot be moved or sold; selling the last pack of a kind keeps its techs; Undo retraces every edit of the build phase and is never refused; unaffordable shop items are only faded, with the reason shown when the player tries to buy one; an unbound action shows as "unbound"; every edit asked for in one frame is carried out.
-- Next action: add the decision note, the Answered rows from the first page then the second, the definition-of-done changes and a paragraph in the mockups README; then, in a commit of its own, change `SPECS.md` (sections 3, 5.1, 8.9, 10.1, 10.5, 10.9, 11, 12.4, 12.10, 12.11, 14, 15) with a new decision entry; then close with a log entry.
-- Tried and ruled out: nothing yet.
-- Waiting on treemom: nothing new. Q81 and Q83 to Q85 stay open as before. She asked for a page listing every action and its default key on every screen; it is owed.
-- Last verified: `python3 context/check.py`, all checks passed, 2026-12-11 UTC.
