@@ -20,8 +20,8 @@ pub fn run_command(args: &[String]) -> u8 {
         return usage();
     };
     match replay_file(path) {
-        Some(replayed) => print_all(&replayed.lines),
-        None => cannot_read(),
+        Ok(replayed) => print_all(&replayed.lines),
+        Err(replayed_lines) => cannot_read(&replayed_lines),
     }
 }
 
@@ -31,8 +31,9 @@ pub fn verify_command(args: &[String]) -> u8 {
     let [path] = args else {
         return usage();
     };
-    let Some(replayed) = replay_file(path) else {
-        return cannot_read();
+    let replayed = match replay_file(path) {
+        Ok(replayed) => replayed,
+        Err(replayed_lines) => return cannot_read(&replayed_lines),
     };
     let printed = print_all(&replayed.lines);
     for difference in &replayed.differences {
@@ -45,11 +46,15 @@ pub fn verify_command(args: &[String]) -> u8 {
     }
 }
 
-/// Reads and replays the match file at `path`; `None` when it cannot be
-/// read, is of another game version, or cannot be replayed.
-fn replay_file(path: &str) -> Option<Replay> {
-    let file = read_match_file(path)?;
-    replay(&file).ok()
+/// Reads and replays the match file at `path`. When it cannot be read, is
+/// of another game version, or cannot be replayed to its end, the error holds
+/// the lines of the part that could be replayed: none for a file that is not
+/// read at all (treemom's decision on package 24).
+fn replay_file(path: &str) -> Result<Replay, String> {
+    let Some(file) = read_match_file(path) else {
+        return Err(String::new());
+    };
+    replay(&file).map_err(|cannot| cannot.lines)
 }
 
 /// Reads the match file at `path`: `None` when it cannot be read or its
@@ -60,8 +65,12 @@ fn read_match_file(path: &str) -> Option<MatchFile> {
     (file.game_version == GAME_VERSION).then_some(file)
 }
 
-/// Prints the sentence of section 13.3 to the error stream: status 1.
-fn cannot_read() -> u8 {
+/// Prints `replayed_lines`, the lines replayed before the file could not be
+/// replayed further, then the sentence of section 13.3 to the error stream:
+/// status 1.
+fn cannot_read(replayed_lines: &str) -> u8 {
+    // The status is 1 whether or not the lines could be written.
+    let _ = print_all(replayed_lines);
     eprintln!("{CANNOT_READ}");
     1
 }

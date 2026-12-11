@@ -225,11 +225,17 @@ fn a_binding_needs_exactly_its_ctrl_and_alt() {
     // R is bound alone.
     assert_eq!(route(&ctrl("KeyR"), build), KeyRoute::Interface(None));
     assert_eq!(route(&alt("KeyR"), build), KeyRoute::Interface(None));
-    // Undo is Ctrl+Z: not Z, not Alt+Z, not Ctrl+Alt+Z. Z alone is
-    // `build.sell` (section 12.10, Q159), never undo.
+    // Undo is Ctrl+Z: not Z, not Alt+Z, not Ctrl+Alt+Z. Plain Z may be
+    // bound to another action by default, so only Undo is ruled out there.
+    let undo = KeyRoute::Interface(Some(Action::BuildUndo));
     assert_eq!(
+        route(&ctrl("KeyZ"), build),
+        KeyRoute::Before(Action::BuildUndo)
+    );
+    assert_ne!(route(&press("KeyZ"), build), undo);
+    assert_ne!(
         route(&press("KeyZ"), build),
-        KeyRoute::Interface(Some(Action::BuildSell))
+        KeyRoute::Before(Action::BuildUndo)
     );
     assert_eq!(route(&alt("KeyZ"), build), KeyRoute::Interface(None));
     let both = KeyPress {

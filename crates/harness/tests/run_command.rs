@@ -330,22 +330,61 @@ fn section_13_3_a_file_that_cannot_be_read_gives_the_sentence_and_status_1() {
     }
 }
 
-/// A file whose rounds do not follow from `Start` (round 2 with no round 1)
-/// cannot be replayed, and is read as a file that cannot be read.
+/// A file whose rounds do not follow from `Start` decodes but cannot be
+/// replayed to its end. treemom's decision on package 24: `run` and `verify`
+/// print the lines they could replay up to the round that does not follow,
+/// then the sentence of section 13.3 on the error stream, with status 1.
 #[test]
-fn section_13_3_rounds_out_of_order_cannot_be_read() {
+fn section_13_3_rounds_out_of_order_print_what_was_replayed_then_the_sentence() {
+    // Round 2 with no round 1: nothing could be replayed.
     let file = duel_file(vec![FileRound {
         round: 2,
         plans: Vec::new(),
         attempts: Vec::new(),
     }]);
     let path = write_match_file("run-rounds-out-of-order", &file);
-    let output = harness(&["run", &path]);
-    assert_eq!(output.status.code(), Some(1));
-    assert_eq!(
-        String::from_utf8_lossy(&output.stderr).trim_end(),
-        CANNOT_READ
-    );
+    for command in ["run", "verify"] {
+        let output = harness(&[command, &path]);
+        assert_eq!(output.status.code(), Some(1), "{command}");
+        assert!(output.stdout.is_empty(), "{command}");
+        assert_eq!(
+            String::from_utf8_lossy(&output.stderr).trim_end(),
+            CANNOT_READ,
+            "{command}"
+        );
+    }
+
+    // Round 1, then round 3: round 1's lines are printed, and no `end` line.
+    let mut state = state_after_round_1_plans();
+    let fought = fight(battle_of(&state, 1, 0));
+    apply_round_result(&mut state, &fought.result);
+    let file = duel_file(vec![
+        round_1(vec![fought.attempt(0, AttemptStatus::Verified)]),
+        FileRound {
+            round: 3,
+            plans: vec![
+                file_plan(0, 3, &round_2_plan(0)),
+                file_plan(1, 3, &round_2_plan(1)),
+            ],
+            attempts: Vec::new(),
+        },
+    ]);
+    let path = write_match_file("run-round-3-after-round-1", &file);
+    let expected = fought.digest_lines(1, 0) + &fought.result_line(1, 0, &life_points(&state));
+    for command in ["run", "verify"] {
+        let output = harness(&[command, &path]);
+        assert_eq!(output.status.code(), Some(1), "{command}");
+        assert_eq!(
+            String::from_utf8_lossy(&output.stdout),
+            expected,
+            "{command}"
+        );
+        assert_eq!(
+            String::from_utf8_lossy(&output.stderr).trim_end(),
+            CANNOT_READ,
+            "{command}"
+        );
+    }
 }
 
 /// Section 13.1: "2, after a usage text, for arguments they do not
@@ -365,5 +404,36 @@ fn section_13_1_run_and_verify_with_other_arguments_give_the_usage_and_status_2(
         let usage = String::from_utf8_lossy(&output.stderr);
         assert!(usage.contains("mech-harness run FILE"), "{usage}");
         assert!(usage.contains("mech-harness verify FILE"), "{usage}");
+    }
+}
+
+/// Section 13.1: an argument that is not valid UTF-8 is an argument the
+/// program does not understand: the usage text on the error stream and
+/// status 2, never a panic.
+#[cfg(unix)]
+#[test]
+fn section_13_1_an_argument_that_is_not_utf_8_gives_the_usage_and_status_2() {
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt;
+    use std::process::Command;
+
+    let not_utf_8 = OsStr::from_bytes(&[0x66, 0x80, 0xFF, 0x2E, 0x6D]);
+    let cases: [Vec<&OsStr>; 5] = [
+        vec![not_utf_8],
+        vec![OsStr::new("run"), not_utf_8],
+        vec![OsStr::new("verify"), not_utf_8],
+        vec![OsStr::new("compare"), not_utf_8, OsStr::new("b")],
+        vec![OsStr::new("scenario"), not_utf_8],
+    ];
+    for args in cases {
+        let output = Command::new(env!("CARGO_BIN_EXE_mech-harness"))
+            .args(&args)
+            .output()
+            .expect("mech-harness runs");
+        assert_eq!(output.status.code(), Some(2), "{args:?}");
+        assert!(output.stdout.is_empty(), "{args:?}");
+        let usage = String::from_utf8_lossy(&output.stderr);
+        assert!(usage.starts_with("usage:"), "{args:?}: {usage}");
+        assert!(usage.contains("mech-harness run FILE"), "{args:?}: {usage}");
     }
 }
