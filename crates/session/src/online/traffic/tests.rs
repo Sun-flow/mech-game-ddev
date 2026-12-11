@@ -26,7 +26,7 @@ use protocol::message::{
     SeatKind,
 };
 use protocol::plan::encode_round_plan;
-use protocol::{Commitment, MatchId, Message, Nonce, StateDigest};
+use protocol::{Commitment, GameEvent, MatchId, Message, Nonce, StateDigest};
 use sim::{LayoutId, PlannedPack, RoundPlan, Slot, TeamId, UnitId, UnitKind};
 
 use self::support::{FRAME_MS, Table, Wire, fixed_delay, in_zone, run_alive};
@@ -1460,6 +1460,28 @@ fn battles_ended_on(table: &Table, client: usize) -> Vec<EventKind> {
         .collect()
 }
 
+/// The `mismatch` events a client wrote, in order, each with its match,
+/// round, attempt and tick (the report's `first_bad_tick`) and the name of
+/// its report.
+fn mismatches_on(table: &Table, client: usize) -> Vec<GameEvent> {
+    table.clients[client]
+        .events
+        .iter()
+        .filter(|event| event.kind.name() == "mismatch")
+        .cloned()
+        .collect()
+}
+
+/// The round and attempt of every mismatch report a client asked for
+/// (section 13.4), in order.
+fn reports_asked_on(table: &Table, client: usize) -> Vec<(u32, u8)> {
+    table.clients[client]
+        .reports
+        .iter()
+        .map(|report| (report.round, report.attempt))
+        .collect()
+}
+
 /// The player in `slot`, a session, surrenders in the build phase the match
 /// is in: out on every client, and the match goes on (section 7.12).
 fn surrender_and_stay(table: &mut Table, slot: u8) {
@@ -1590,11 +1612,18 @@ fn r7_7_with_eight_players_a_player_who_is_out_follows_the_hosts_phases_to_game_
 
 /// R7.7 for a player who is out, with R7.12: the host's `Phase` (n, 1,
 /// replay) arrives while the battle of attempt 0 still runs on the client
-/// of the player who is out. It follows: attempt 0 is left where it stood,
-/// and it runs the replay, "the plans and nonces ... those of attempt 0".
-/// One player's game is corrupted at tick 0 of every battle (section 13.7),
-/// so both attempts are not verified, and the match ends with no winner on
-/// every client, the one who is out included.
+/// of the player who is out. It follows, and it runs the replay, "the plans
+/// and nonces ... those of attempt 0". One player's game is corrupted at
+/// tick 0 of every battle (section 13.7), so both attempts are not
+/// verified, and the match ends with no winner on every client, the one who
+/// is out included.
+///
+/// R7.12: "the battle still plays to its end ... every client ... writes a
+/// mismatch report (section 13.4) and a `mismatch` event." The client of
+/// the player who is out is a client like any other there: before it
+/// follows into the replay it runs the battle of attempt 0 to its end, at
+/// once, and records the attempt as not verified, with its report and its
+/// `mismatch` event, as the host did.
 #[test]
 fn r7_7_with_eight_players_a_player_who_is_out_follows_the_host_into_a_replay() {
     let seats = usize::from(SEATS);
@@ -1639,6 +1668,11 @@ fn r7_7_with_eight_players_a_player_who_is_out_follows_the_host_into_a_replay() 
     assert_eq!(count_named(&table, watcher, "protocol_error"), 0);
     assert_eq!(count_named(&table, watcher, "connection_lost"), 0);
     assert_eq!(table.battle_of(watcher), Some((1, 1)));
+    // Attempt 0 was played to its end and compared first: not verified,
+    // with the `mismatch` event and the request for the report (R7.12).
+    assert_eq!(table.statuses(watcher), vec![AttemptStatus::NotVerified]);
+    assert_eq!(mismatches_on(&table, watcher).len(), 1);
+    assert_eq!(reports_asked_on(&table, watcher), vec![(1, 0)]);
 
     // Attempt 1 is not verified either: "This match cannot be completed."
     table.until(FRAME_MS, 60_000, "game over everywhere", |table| {
@@ -1669,26 +1703,160 @@ fn r7_7_with_eight_players_a_player_who_is_out_follows_the_host_into_a_replay() 
     let host_ended = battles_ended_on(&table, 0);
     assert_eq!(host_ended.len(), 2);
     assert_ne!(host_ended[0], host_ended[1], "attempt 0 and its replay");
-    // The one who is out never finished attempt 0; its replay differed from
-    // the corrupted game like everybody's.
+    // Both attempts ended on the client of the player who is out as on the
+    // host, and both differed from the corrupted game like everybody's:
+    // each is recorded as not verified, with its `mismatch` event and its
+    // report, as on the host (R7.12: "a second report is written").
+    assert_eq!(battles_ended_on(&table, watcher), host_ended);
     assert_eq!(
         table.statuses(watcher),
-        vec![AttemptStatus::NotVerified],
-        "the replay only"
+        vec![AttemptStatus::NotVerified, AttemptStatus::NotVerified]
     );
-    let file = table.clients[watcher].files.last().expect("a match file");
-    let attempts: Vec<(u8, AttemptStatus)> = file.rounds[0]
-        .attempts
-        .iter()
-        .map(|attempt| (attempt.attempt, attempt.status))
-        .collect();
+    assert_eq!(table.statuses(watcher), table.statuses(0));
+    assert_eq!(mismatches_on(&table, watcher).len(), 2);
+    assert_eq!(mismatches_on(&table, watcher), mismatches_on(&table, 0));
+    assert_eq!(reports_asked_on(&table, watcher), vec![(1, 0), (1, 1)]);
     assert_eq!(
-        attempts,
+        reports_asked_on(&table, watcher),
+        reports_asked_on(&table, 0)
+    );
+    let attempts_in_file = |client: usize| -> Vec<(u8, AttemptStatus)> {
+        let file = table.clients[client].files.last().expect("a match file");
+        file.rounds[0]
+            .attempts
+            .iter()
+            .map(|attempt| (attempt.attempt, attempt.status))
+            .collect()
+    };
+    assert_eq!(
+        attempts_in_file(watcher),
         vec![
-            (0, AttemptStatus::NotFinished),
+            (0, AttemptStatus::NotVerified),
             (1, AttemptStatus::NotVerified)
         ]
     );
+    assert_eq!(attempts_in_file(watcher), attempts_in_file(0));
+}
+
+/// R7.12, with R7.7 for a player who is out: "a round in which one player's
+/// digest differed and another player is gone before their `last` digest
+/// arrived is not verified ... and is replayed (Q175); the player who is
+/// gone still forfeits when the Result screen ends (section 7.6), before
+/// the replay." The client of a player who is out never shows that Result
+/// screen to its end when the host's `Phase` (n, 1, replay) finds its
+/// battle of attempt 0 still running: the player who is gone forfeits on it
+/// all the same, before its replay begins, so that it replays the battle
+/// the others replay.
+///
+/// One player's game is corrupted at tick 0 of every battle (section 13.7).
+/// Another player's game quits during the battle of attempt 0, which the
+/// host tells everybody with `Gone`. The game of the player who is out
+/// stalls from the build phase on, and holds all of it at once when it runs
+/// again.
+#[test]
+fn r7_12_with_eight_players_a_gone_player_forfeits_before_the_replay_also_where_a_player_is_out() {
+    let seats = usize::from(SEATS);
+    let (mut table, invite) = test_8_host(0x79);
+    for n in 1..SEATS {
+        let config = SessionConfig {
+            corrupt_tick: (n == 2).then_some(0),
+            ..support::config()
+        };
+        let client = table.add_with(config);
+        table.join(client, &invite, &format!("Player {}", n + 1));
+    }
+    table.start();
+    let (watcher, quitter) = (5, 6);
+    surrender_and_stay(&mut table, 5);
+    let playing: Vec<usize> = (0..seats)
+        .filter(|client| *client != watcher && *client != quitter)
+        .collect();
+
+    table.buy(0, UnitKind::Sniper, 100, 100);
+    table.buy_far(1, UnitKind::Sniper, 100, 100);
+    table.clients[watcher].frozen = true;
+    table.lock_in_all();
+    // A second into the battle of attempt 0, one game quits: gone before
+    // its `last` digest.
+    table.run(FRAME_MS, 1_000);
+    for client in &playing {
+        assert_eq!(table.phase(*client), Some(PhaseName::Battle));
+    }
+    table.unplug(quitter);
+    table.until_results_final(60_000);
+    for client in &playing {
+        assert_eq!(
+            table.result(*client).map(|(confirmation, _)| confirmation),
+            Some(Confirmation::NotVerified),
+            "client {client}"
+        );
+        assert_eq!(out_on(&table, *client), vec![5], "client {client}");
+    }
+    // The Result screen ends: the player who is gone forfeits, and the
+    // host starts the replay.
+    table.until(FRAME_MS, 10_000, "the replay", |table| {
+        playing
+            .iter()
+            .all(|client| table.battle_of(*client) == Some((1, 1)))
+    });
+    for client in &playing {
+        assert_eq!(out_on(&table, *client), vec![5, 6], "client {client}");
+    }
+
+    // The game of the player who is out runs again: the plans, the digests
+    // of attempt 0, the host's `Gone` and its `Phase` (1, 1, replay), all
+    // at once.
+    table.clients[watcher].frozen = false;
+    table.run(FRAME_MS, 2 * FRAME_MS);
+    assert_eq!(count_named(&table, watcher, "protocol_error"), 0);
+    assert_eq!(table.battle_of(watcher), Some((1, 1)));
+    assert_eq!(out_on(&table, watcher), vec![5, 6]);
+    table.in_match(watcher, |view| assert!(view.players[6].gone));
+    // The forfeit is written once, with the reason the host gave, and
+    // before the replay begins.
+    let events = &table.clients[watcher].events;
+    let forfeits: Vec<usize> = (0..events.len())
+        .filter(|index| events[*index].kind.name() == "forfeit")
+        .collect();
+    let replay_started = events
+        .iter()
+        .position(|event| event.kind.name() == "battle_started" && event.context.attempt == Some(1))
+        .expect("the replay on the client of the player who is out");
+    assert_eq!(forfeits.len(), 1);
+    assert_eq!(
+        events[forfeits[0]].kind,
+        EventKind::Forfeit {
+            player: Slot(6),
+            reason: OutReason::ConnectionLost,
+        }
+    );
+    assert!(forfeits[0] < replay_started);
+    assert_eq!(table.end(watcher), None);
+
+    // Attempt 1 is not verified either, and the match ends with no winner
+    // on every client that is left, the one who is out included; its
+    // replay ended as the host's did.
+    let left: Vec<usize> = (0..seats).filter(|client| *client != quitter).collect();
+    table.until(FRAME_MS, 60_000, "game over everywhere", |table| {
+        left.iter().all(|client| table.end(*client).is_some())
+    });
+    let end = table.end(0).expect("game over");
+    assert_eq!(end.outcome, MatchOutcome::NotVerified);
+    for client in &left {
+        assert_eq!(table.end(*client), Some(end), "client {client}");
+        assert_eq!(out_on(&table, *client), vec![5, 6], "client {client}");
+        assert_eq!(count_named(&table, *client, "protocol_error"), 0);
+        assert_eq!(count_named(&table, *client, "forfeit"), 1);
+    }
+    let replay_ended = |client: usize| {
+        table.clients[client]
+            .events
+            .iter()
+            .find(|event| event.kind.name() == "battle_ended" && event.context.attempt == Some(1))
+            .map(|event| (event.context.tick, event.kind.clone()))
+            .expect("the end of the replay")
+    };
+    assert_eq!(replay_ended(watcher), replay_ended(0));
 }
 
 /// R7.7 for a player who is out: the order of rounds and phases still only
