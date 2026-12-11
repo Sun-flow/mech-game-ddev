@@ -1,5 +1,6 @@
 //! Chat (SPECS.md section 10.11; R7.15): the closed state's fading lines
-//! and the open panel. The router shows it over every screen whose view has
+//! and the open panel, and in the lobby a panel docked on the right that is
+//! always open (section 10.3). The router shows it over every screen whose view has
 //! chat (the lobby and every screen of an online match, NE7) and opens it
 //! on `chat.open`, on Enter while no control has focus, or on a click on
 //! the chat area.
@@ -11,11 +12,12 @@ use egui::{
 use protocol::message::SeatKind;
 use session::Command;
 use session::view::{ChatLine, ChatView, Place, View};
+use settings::TeamPatterns;
 use sim::Slot;
 
 use super::{
-    CHAT_COUNT, CHAT_FIELD, CHAT_MESSAGES, CHAT_MUTE, CHAT_MUTED, CHAT_TITLE, CHAT_UNMUTE, NAME,
-    NUMBER, display_name, fill, mute_button, team_swatch,
+    CHAT_COUNT, CHAT_FIELD, CHAT_MESSAGES, CHAT_MUTE, CHAT_MUTED, CHAT_TITLE, CHAT_UNMUTE, Looks,
+    NAME, NUMBER, display_name, fill, mute_button, team_swatch,
 };
 use crate::base::context::{ScreenContext, text};
 use crate::base::focus;
@@ -103,6 +105,10 @@ pub struct ChatState {
     draft: String,
     opener: Option<Id>,
     focus_field: bool,
+    /// Whether the docked field had focus at the end of the last frame: the
+    /// library drops focus on Escape before a frame is drawn, so this is how
+    /// the docked chat knows the press was in its field.
+    docked_field_had_focus: bool,
 }
 
 impl ChatState {
@@ -125,6 +131,21 @@ impl ChatState {
         }
         self.open = true;
         self.opener = focus::focused(ctx);
+        self.focus_field = true;
+        ctx.input_mut(|input| {
+            input
+                .events
+                .retain(|event| !matches!(event, Event::Text(_)))
+        });
+    }
+
+    /// Puts focus in the field of the chat docked in the lobby (section
+    /// 10.3), as `chat.open` or Enter with nothing focused ask. The text the
+    /// key typed this frame is dropped, as in [`ChatState::open`].
+    pub fn focus_docked_field(&mut self, ctx: &egui::Context) {
+        if !self.focus_field {
+            self.opener = focus::focused(ctx);
+        }
         self.focus_field = true;
         ctx.input_mut(|input| {
             input
@@ -289,80 +310,27 @@ fn show_panel(
     let list_height =
         (line_height * PANEL_LINES).min((content.height() - inset - 220.0).max(line_height * 2.0));
 
-    let mut mute_changes = Vec::new();
-    let mut send = false;
-    area.show(&ctx, |ui| {
-        Frame::window(ui.style()).show(ui, |ui| {
-            ui.set_width(width.max(0.0));
-            ui.heading(text(&CHAT_TITLE));
-            for player in players {
-                ui.horizontal(|ui| {
-                    team_swatch(ui, &looks, player.colour, weight);
-                    ui.label(player.name.as_str());
-                    let muted = chat
-                        .muted
-                        .get(usize::from(player.slot.0))
-                        .copied()
-                        .unwrap_or(false);
-                    if muted {
-                        ui.label(
-                            RichText::new(text(&CHAT_MUTED))
-                                .size(SMALL_POINTS)
-                                .color(colour(COLOURS.muted_text)),
-                        );
-                    }
-                    if Some(player.slot) != local {
-                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            let tooltip = fill(
-                                if muted { &CHAT_UNMUTE } else { &CHAT_MUTE },
-                                &[(NAME, &player.name)],
-                            );
-                            let button = mute_button(ui, Sense::click(), muted, &tooltip);
-                            focus::scroll_into_view(&button);
-                            if button.clicked() {
-                                mute_changes.push((player.slot, !muted));
-                            }
-                        });
-                    }
-                });
-            }
-            ui.separator();
-            messages(
-                ui,
-                chat,
-                players,
-                &looks,
-                weight,
-                list_id,
-                list_height,
-                scroll,
-            );
-            let field = egui::TextEdit::singleline(&mut state.draft)
-                .id(field_id)
-                .char_limit(MESSAGE_LIMIT)
-                .hint_text(text(&CHAT_FIELD))
-                .desired_width(f32::INFINITY)
-                .show(ui)
-                .response
-                .response;
-            let field = focus::tooltip(field, text(&CHAT_FIELD));
-            if state.focus_field {
-                field.request_focus();
-                state.focus_field = false;
-            }
-            let count = state.draft.chars().count();
-            if count >= COUNT_FROM {
-                ui.label(
-                    RichText::new(fill(&CHAT_COUNT, &[(NUMBER, &count.to_string())]))
-                        .size(SMALL_POINTS)
-                        .color(colour(COLOURS.muted_text)),
-                );
-            }
-            if field.lost_focus() && ui.input(|input| input.key_pressed(Key::Enter)) {
-                send = true;
-            }
-        });
-    });
+    let parts = PanelParts {
+        chat,
+        players,
+        local,
+        looks,
+        weight,
+        list_id,
+        field_id,
+        list_height,
+        scroll,
+    };
+    let (mute_changes, send) = area
+        .show(&ctx, |ui| {
+            Frame::window(ui.style())
+                .show(ui, |ui| {
+                    ui.set_width(width.max(0.0));
+                    panel_body(ui, state, &parts)
+                })
+                .inner
+        })
+        .inner;
 
     for (slot, muted) in mute_changes {
         context.out.commands.push(Command::SetMuted { slot, muted });
@@ -378,6 +346,171 @@ fn show_panel(
     } else if escape {
         state.close(&ctx);
     }
+}
+
+/// The chat of the lobby (section 10.11, "In the lobby"; A105): a panel
+/// docked on the right edge and always shown, with the same players,
+/// messages and field as the open panel. It does not dim or cover the
+/// lobby, whose controls stay usable. Enter in the field sends the text and
+/// keeps focus in the field; Escape in the field gives focus back to the
+/// control that had it before, or to none. It is 480 points wide, or half
+/// the window where that is narrower, so the lobby keeps room at a large
+/// interface scale. The router draws it before the lobby, so the lobby lays
+/// out in the space left of it.
+pub fn show_docked_chat(context: &mut ScreenContext<'_, '_>, state: &mut ChatState) {
+    let ctx = context.egui.clone();
+    let Some(chat) = context.input.view.online.chat else {
+        return;
+    };
+    let (players, local) = chat_players(context.input.view);
+    let weight = context.input.settings.interface.team_patterns;
+    let looks = context.looks;
+    let id = Id::unique("chat_docked");
+    let list_id = id.with("messages");
+    let field_id = id.with("field");
+    let escape = state.docked_field_had_focus && focus::take_escape(&ctx);
+    let scroll = list_scroll(&ctx, list_id);
+    let content = ctx.content_rect();
+    let width = PANEL_WIDTH_POINTS.min(content.width() / 2.0);
+    let line_height =
+        ctx.fonts_mut(|fonts| fonts.row_height(&font(&TextStyle::Body))) + ITEM_SPACING_POINTS;
+    let list_height = (content.height() - 260.0).max(line_height * 2.0);
+    let parts = PanelParts {
+        chat: &chat,
+        players: &players,
+        local,
+        looks,
+        weight,
+        list_id,
+        field_id,
+        list_height,
+        scroll,
+    };
+    let (mute_changes, send) = egui::Panel::right(id)
+        .resizable(false)
+        .exact_size(width)
+        .show(context.ui, |ui| panel_body(ui, state, &parts))
+        .inner;
+    for (slot, muted) in mute_changes {
+        context.out.commands.push(Command::SetMuted { slot, muted });
+    }
+    if send {
+        let message = std::mem::take(&mut state.draft);
+        if !message.trim().is_empty() {
+            context.out.commands.push(Command::SendChat(message));
+        }
+        state.focus_field = true;
+        ctx.request_repaint();
+    } else if escape {
+        state.focus_field = false;
+        // Escape gives focus back to the control that had it before chat
+        // took it, or to none; the panel stays (section 10.11).
+        focus::restore(&ctx, state.opener.take());
+    }
+    state.docked_field_had_focus = ctx.memory(|memory| memory.has_focus(field_id));
+}
+
+/// What the panel's body is drawn from.
+struct PanelParts<'p, 'v> {
+    chat: &'p ChatView<'v>,
+    players: &'p [ChatPlayer],
+    local: Option<Slot>,
+    looks: Looks,
+    weight: TeamPatterns,
+    list_id: Id,
+    field_id: Id,
+    list_height: f32,
+    scroll: f32,
+}
+
+/// The body of the panel, open over a screen or docked in the lobby: the
+/// players with their Mute buttons, the messages, the field and its count.
+/// Returns the mutes the player changed and whether Enter was pressed in
+/// the field.
+fn panel_body(
+    ui: &mut egui::Ui,
+    state: &mut ChatState,
+    parts: &PanelParts<'_, '_>,
+) -> (Vec<(Slot, bool)>, bool) {
+    let chat = parts.chat;
+    let players = parts.players;
+    let local = parts.local;
+    let looks = parts.looks;
+    let weight = parts.weight;
+    let list_id = parts.list_id;
+    let field_id = parts.field_id;
+    let list_height = parts.list_height;
+    let scroll = parts.scroll;
+    let mut mute_changes = Vec::new();
+    let mut send = false;
+    ui.heading(text(&CHAT_TITLE));
+    for player in players {
+        ui.horizontal(|ui| {
+            team_swatch(ui, &looks, player.colour, weight);
+            ui.label(player.name.as_str());
+            let muted = chat
+                .muted
+                .get(usize::from(player.slot.0))
+                .copied()
+                .unwrap_or(false);
+            if muted {
+                ui.label(
+                    RichText::new(text(&CHAT_MUTED))
+                        .size(SMALL_POINTS)
+                        .color(colour(COLOURS.muted_text)),
+                );
+            }
+            if Some(player.slot) != local {
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    let tooltip = fill(
+                        if muted { &CHAT_UNMUTE } else { &CHAT_MUTE },
+                        &[(NAME, &player.name)],
+                    );
+                    let button = mute_button(ui, Sense::click(), muted, &tooltip);
+                    focus::scroll_into_view(&button);
+                    if button.clicked() {
+                        mute_changes.push((player.slot, !muted));
+                    }
+                });
+            }
+        });
+    }
+    ui.separator();
+    messages(
+        ui,
+        chat,
+        players,
+        &looks,
+        weight,
+        list_id,
+        list_height,
+        scroll,
+    );
+    let field = egui::TextEdit::singleline(&mut state.draft)
+        .id(field_id)
+        .char_limit(MESSAGE_LIMIT)
+        .hint_text(text(&CHAT_FIELD))
+        .desired_width(f32::INFINITY)
+        .show(ui)
+        .response
+        .response;
+    let field = focus::tooltip(field, text(&CHAT_FIELD));
+    if state.focus_field {
+        field.request_focus();
+        state.focus_field = false;
+    }
+    let count = state.draft.chars().count();
+    if count >= COUNT_FROM {
+        ui.label(
+            RichText::new(fill(&CHAT_COUNT, &[(NUMBER, &count.to_string())]))
+                .size(SMALL_POINTS)
+                .color(colour(COLOURS.muted_text)),
+        );
+    }
+    if field.lost_focus() && ui.input(|input| input.key_pressed(Key::Enter)) {
+        send = true;
+    }
+    (mute_changes, send)
 }
 
 /// The scroll the arrow keys ask of the list of messages this frame, while
