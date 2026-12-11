@@ -3314,7 +3314,56 @@ fn r7_14_a_host_that_owes_a_phase_is_late_5_s_after_it_was_due() {
     }));
     table.in_match(0, |view| assert!(view.players[0].gone));
     assert_eq!(table.banner(0), Some(Banner::ConnectionLost));
-    // The forfeit that follows is the match flow's to apply (section 4.1).
+    // Section 7.6, Outcome, in Result: "otherwise they forfeit when the
+    // screen ends." This client's screen had ended, and it was waiting for
+    // the host: the host forfeits at once, which ends a duel with the
+    // remaining player as winner (R7.13).
+    assert!(table.clients[0].wrote(&EventKind::Forfeit {
+        player: Slot(0),
+        reason: OutReason::Overdue,
+    }));
+    assert_eq!(table.phase(0), Some(PhaseName::GameOver));
+    assert_eq!(table.end(0), Some(forfeited(0, OutReason::Overdue, 1)));
+    // The round counted, and the match file holds the outcome.
+    assert_eq!(table.rounds(0)[0].status, AttemptStatus::Verified);
+    let file = table.clients[0].files.last().expect("a match file");
+    assert_eq!(file.outcome, MatchOutcome::Won);
+    assert!(!table.rematch_available(0));
+}
+
+/// Section 7.6, Outcome, in Result: "otherwise they forfeit when the screen
+/// ends." A joiner whose own screen has ended shows "Waiting for the
+/// host..." (R7.22); when the host's connection closes in that window, the
+/// host forfeits at once: the screen that would have applied the forfeit is
+/// over, and nothing else is coming.
+#[test]
+fn section_7_6_a_host_gone_after_the_joiners_result_screen_ended_forfeits_at_once() {
+    let mut table = Table::duel(24, NONE, PLAIN);
+    quick_round(&mut table);
+    // The host's game stalls: it says nothing more, and its connection
+    // stays for now.
+    table.clients[0].frozen = true;
+    table.run(FRAME_MS, 4_100);
+    assert_eq!(
+        table.result(1),
+        Some((Confirmation::Verified, ResultClock::WaitingForHost))
+    );
+    assert_eq!(table.end(1), None);
+    table.unplug(0);
+    table.run(FRAME_MS, 2 * FRAME_MS);
+    assert_other_is_gone(&table, 1);
+    assert!(table.clients[1].wrote(&EventKind::Forfeit {
+        player: Slot(0),
+        reason: OutReason::ConnectionLost,
+    }));
+    assert_eq!(
+        table.end(1),
+        Some(forfeited(0, OutReason::ConnectionLost, 1))
+    );
+    // The round counted: its LP change stays.
+    assert_eq!(table.rounds(1)[0].status, AttemptStatus::Verified);
+    assert_eq!(life_points(&table, 1), vec![3_000, 2_900]);
+    assert_eq!(events_named(&table, 1, "forfeit").len(), 1);
 }
 
 /// The other half of case 5: a `Phase` that arrives in time starts the next

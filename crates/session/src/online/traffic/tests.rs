@@ -30,7 +30,7 @@ use protocol::{Commitment, MatchId, Message, Nonce, StateDigest};
 use sim::{LayoutId, PlannedPack, RoundPlan, Slot, TeamId, UnitId, UnitKind};
 
 use self::support::{FRAME_MS, Table, Wire, fixed_delay, in_zone, run_alive};
-use crate::view::{Banner, Confirmation};
+use crate::view::{Banner, Confirmation, ResultClock};
 use crate::{Command, Refusal};
 
 /// The seats of `test-8`.
@@ -1009,4 +1009,158 @@ fn section_10_11_on_a_client_a_mute_ends_when_the_player_is_gone_from_the_match(
     table.run(FRAME_MS, 2 * FRAME_MS);
     table.in_match(0, |view| assert!(view.players[0].gone));
     assert_eq!(muted_on(&table, 0), Vec::<u8>::new());
+}
+
+/// R7.8 and R7.9 by hand: the `Commit` and the `Reveal` of a plan that buys
+/// nothing, for the player in `slot`, in the build phase of `round`.
+fn commit_and_reveal_nothing(match_id: &MatchId, round: u32, slot: u8) -> (Message, Message) {
+    let nonce = Nonce([slot.wrapping_add(0xA0); 32]);
+    let bytes = encode_round_plan(&RoundPlan {
+        packs: Vec::new(),
+        techs: Vec::new(),
+    });
+    let commitment = plan_commitment(match_id, round, 0, PhaseKind::Build, slot, &nonce, &bytes);
+    (
+        Message::Commit(wire::Commit {
+            from: slot,
+            round,
+            attempt: 0,
+            phase: PhaseKind::Build,
+            commitment,
+        }),
+        Message::Reveal(wire::Reveal {
+            from: slot,
+            round,
+            attempt: 0,
+            phase: PhaseKind::Build,
+            nonce,
+            plan: bytes,
+        }),
+    )
+}
+
+/// A session (client 0, slot 1) in Build 1 of a match on `test-8` that a
+/// bare host started, with a person in every seat. Answers the match ID
+/// too.
+fn test_8_match_of_wire_host() -> (Table, Wire, MatchId) {
+    let (mut table, mut host) = test_8_lobby_of_wire_host(SEATS);
+    let match_id = MatchId([0x4D; 16]);
+    host.say(Message::Start(wire::Start {
+        from: 0,
+        match_id,
+        lobby: lobby_of(SEATS, true),
+    }));
+    host.say(Message::Phase(wire::Phase {
+        from: 0,
+        round: 1,
+        attempt: 0,
+        phase: PhaseKind::Build,
+    }));
+    table.step(FRAME_MS);
+    assert_eq!(table.phase(0), Some(PhaseName::Build));
+    (table, host, match_id)
+}
+
+/// The session in slot 1 (client 0) and the bare host, which speaks for
+/// every player in `others`, go through the plan exchange of `round` with
+/// nobody buying anything, and through its battle, which has no units and
+/// is over after one tick (R8.15): the host says back every `Digest` of the
+/// session as each other player's, so the round is verified. The session
+/// is left on the Result screen, with its status final.
+fn play_a_round_of_nothing(
+    table: &mut Table,
+    host: &mut Wire,
+    match_id: &MatchId,
+    round: u32,
+    others: &[u8],
+) {
+    host.take();
+    let said: Vec<(Message, Message)> = others
+        .iter()
+        .map(|slot| commit_and_reveal_nothing(match_id, round, *slot))
+        .collect();
+    for (commit, _) in &said {
+        host.say(commit.clone());
+    }
+    table.ok(0, Command::LockIn);
+    for (_, reveal) in &said {
+        host.say(reveal.clone());
+    }
+    table.run(FRAME_MS, 4 * FRAME_MS);
+    assert_eq!(table.battle_of(0), Some((round, 0)));
+    for message in host.take() {
+        if let Message::Digest(heard) = message {
+            for slot in others {
+                host.say(Message::Digest(wire::Digest {
+                    from: *slot,
+                    ..heard
+                }));
+            }
+        }
+    }
+    table.step(FRAME_MS);
+    assert_eq!(
+        table.result(0).map(|(confirmation, _)| confirmation),
+        Some(Confirmation::Verified),
+        "round {round}"
+    );
+}
+
+/// Section 7.6, Outcome, in Result: "otherwise they forfeit when the screen
+/// ends." Section 4.1, Forfeit: "With three or more players a player who
+/// leaves or forfeits is out like a player at 0 LP, from wherever the match
+/// stood, and the match goes on while two or more teams are left (Q86)."
+/// A client whose own Result screen has ended, and which waits for the
+/// host's `Phase` (R7.22), is told that another player is gone: that player
+/// forfeits at once, and the host's next build phase follows as usual.
+#[test]
+fn section_7_6_with_eight_players_a_player_gone_after_the_result_screen_ended_is_out_at_once() {
+    let (mut table, mut host, match_id) = test_8_match_of_wire_host();
+    play_a_round_of_nothing(&mut table, &mut host, &match_id, 1, &[0, 2, 3, 4, 5, 6, 7]);
+    // The screen's 4 s, with no Continue from anybody.
+    run_alive(&mut table, &mut host, 0, 100, 4_100);
+    assert_eq!(
+        table.result(0),
+        Some((Confirmation::Verified, ResultClock::WaitingForHost))
+    );
+    assert_eq!(out_on(&table, 0), Vec::<u8>::new());
+
+    host.say(Message::Gone(wire::Gone {
+        from: 0,
+        slot: 3,
+        reason: GoneReason::ConnectionLost,
+    }));
+    table.step(FRAME_MS);
+    // Out at once, and the match goes on: seven teams are left.
+    assert_eq!(out_on(&table, 0), vec![3]);
+    assert!(table.clients[0].wrote(&EventKind::Forfeit {
+        player: Slot(3),
+        reason: OutReason::ConnectionLost,
+    }));
+    assert_eq!(table.end(0), None);
+    assert_eq!(
+        table.result(0),
+        Some((Confirmation::Verified, ResultClock::WaitingForHost))
+    );
+    assert_eq!(
+        table.banner(0),
+        Some(Banner::Disconnected { slot: Slot(3) })
+    );
+
+    // The host's `Phase` starts the next build phase, as after any
+    // verified round that did not decide the match (R7.7).
+    host.say(Message::Phase(wire::Phase {
+        from: 0,
+        round: 2,
+        attempt: 0,
+        phase: PhaseKind::Build,
+    }));
+    table.step(FRAME_MS);
+    assert_eq!(table.phase(0), Some(PhaseName::Build));
+    assert_eq!(table.in_match(0, |view| view.state.round), 2);
+    assert_eq!(out_on(&table, 0), vec![3]);
+    let names = table.clients[0].event_names();
+    assert_eq!(names.iter().filter(|name| **name == "forfeit").count(), 1);
+    assert!(!names.contains(&"protocol_error"));
+    assert_eq!(host.closed_with(), None);
 }
