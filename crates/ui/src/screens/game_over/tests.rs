@@ -20,7 +20,9 @@ use crate::Screen;
 use crate::base::access::harness::{Fixture, SampleMatch, ban_phase, check_screen, press};
 use crate::base::context::ScreenRequest;
 use crate::frame::AppRequest;
-use crate::screens::draft_ban::tests::{Driven, driven_harness, focused, shows, shows_part, stops};
+use crate::screens::draft_ban::tests::{
+    Driven, at_top_centre, driven_harness, focused, shows, shows_part, stops,
+};
 
 // ---------------------------------------------------------------------------
 // A match to show: Kestrel (slot 0, the local player) against Halcyon
@@ -646,9 +648,10 @@ fn r11_8_game_over_passes_the_checks() {
     check_screen(&view, State::default, show_it);
 }
 
-/// Section 10.8 with 10.1: the screen shows its contents; focus starts on
-/// Rematch (the mockup); Tab goes through the charts, the chooser and the
-/// buttons in reading order.
+/// Section 10.8 with 10.1 (Q198): the screen shows its contents; focus
+/// starts on the first control in reading order, the first chart, not on
+/// Rematch; Tab goes through the charts, the chooser and the buttons in
+/// reading order.
 #[test]
 fn section_10_8_contents_focus_and_order() {
     let sample = sample();
@@ -681,18 +684,18 @@ fn section_10_8_contents_focus_and_order() {
     }
     assert!(!shows_part(&harness, "Did not count"));
     assert!(!shows_part(&harness, "verified"));
-    assert_eq!(focused(&harness).as_deref(), Some("Rematch"));
+    assert_eq!(focused(&harness).as_deref(), Some("Army value"));
     assert_eq!(
         stops(&mut harness),
         vec![
-            "Rematch",
-            "Save match file",
-            "Settings",
-            "Main menu",
             "Army value",
             "Tech share",
             "Kestrel",
             "Damage by unit kind",
+            "Rematch",
+            "Save match file",
+            "Settings",
+            "Main menu",
         ]
     );
 }
@@ -761,7 +764,7 @@ fn section_10_8_rematch() {
 }
 
 /// Section 10.8: with a player gone Rematch is disabled (R7.16), the key does
-/// nothing, and focus starts on the first button that works.
+/// nothing, and focus starts on the first control (Q198).
 #[test]
 fn section_10_8_rematch_disabled_when_a_player_is_gone() {
     let sample = sample();
@@ -773,7 +776,7 @@ fn section_10_8_rematch_disabled_when_a_player_is_gone() {
     in_match(&mut view).players[1].gone = true;
     in_match(&mut view).players[1].wants_rematch = true;
     let mut harness = driven_harness(&view, Fixture::default(), show);
-    assert_eq!(focused(&harness).as_deref(), Some("Save match file"));
+    assert_eq!(focused(&harness).as_deref(), Some("Army value"));
     assert!(!shows(&harness, "Halcyon wants a rematch"));
     harness.get_by_label("Rematch").click();
     harness.run_ok();
@@ -783,7 +786,8 @@ fn section_10_8_rematch_disabled_when_a_player_is_gone() {
     assert!(!stops(&mut harness).contains(&"Rematch".to_string()));
 }
 
-/// Section 10.8: another player's request shows as a banner.
+/// Section 10.8 (Q194, Q199): another player's request shows at the top
+/// centre, where the banner goes; there is no match top bar.
 #[test]
 fn section_10_8_the_banner_on_screen() {
     let sample = sample();
@@ -795,6 +799,41 @@ fn section_10_8_the_banner_on_screen() {
     in_match(&mut view).players[1].wants_rematch = true;
     let harness = driven_harness(&view, Fixture::default(), show);
     assert!(shows(&harness, "Halcyon wants a rematch"));
+    at_top_centre(&harness, "Halcyon wants a rematch");
+    let title = harness.get_by_label("Match over").rect();
+    let line = harness.get_by_label("Halcyon wants a rematch").rect();
+    assert!(line.bottom() <= title.top(), "above the title");
+}
+
+/// Section 10.8 and 10.1 (Q194): Game over has no match top bar, so no LP
+/// strip; a connection banner keeps its place at the top centre.
+#[test]
+fn q194_no_top_bar_and_the_banner_at_the_top_centre() {
+    let sample = sample();
+    let (all_rounds, all_statistics) = (rounds(), statistics());
+    let online = OnlineView {
+        banner: Some(session::view::Banner::Disconnected { slot: Slot(1) }),
+        ..OnlineView::default()
+    };
+    let view = sample.view(
+        over(kestrel_wins(), &all_rounds, &all_statistics, false),
+        online,
+    );
+    let harness = driven_harness(&view, Fixture::default(), show);
+    assert!(!shows(&harness, "2,602 LP"), "no LP strip");
+    assert!(!shows(&harness, "2,868 LP"), "no LP strip");
+    at_top_centre(&harness, "Halcyon disconnected");
+}
+
+/// Section 10.8 with 10.1 (Q198): when no round reached a battle there are
+/// no charts, and the first control is Rematch.
+#[test]
+fn q198_with_no_charts_focus_starts_on_rematch() {
+    let sample = sample();
+    let view = sample.view(over(kestrel_wins(), &[], &[], true), OnlineView::default());
+    let harness = driven_harness(&view, Fixture::default(), show);
+    assert!(shows(&harness, "No round reached a battle."));
+    assert_eq!(focused(&harness).as_deref(), Some("Rematch"));
 }
 
 /// Section 10.8: Save match file asks `game` to keep the file and the file
@@ -851,15 +890,15 @@ fn section_13_4_a_replay_has_main_menu_only() {
     in_match(&mut view).mode = PlayMode::Replay;
     let mut harness = driven_harness(&view, Fixture::default(), show);
     assert!(shows(&harness, "Kestrel wins the match"));
-    assert_eq!(focused(&harness).as_deref(), Some("Main menu"));
+    assert_eq!(focused(&harness).as_deref(), Some("Army value"));
     assert_eq!(
         stops(&mut harness),
         vec![
-            "Main menu",
             "Army value",
             "Tech share",
             "Kestrel",
-            "Damage by unit kind"
+            "Damage by unit kind",
+            "Main menu",
         ]
     );
     harness.state_mut().state.actions = vec![Action::GameoverRematch];
@@ -879,8 +918,8 @@ fn ui11_the_charts_by_keyboard() {
         OnlineView::default(),
     );
     let mut harness = driven_harness(&view, Fixture::default(), show);
-    assert!(!shows_part(&harness, "Round 1:"));
-    tab_to(&mut harness, "Army value");
+    // Focus starts on the first chart (Q198), so its first round shows.
+    assert_eq!(focused(&harness).as_deref(), Some("Army value"));
     harness.run_ok();
     assert!(shows(&harness, "Round 1: Kestrel 600 · Halcyon 500"));
     press(&mut harness, Modifiers::NONE, Key::ArrowRight);
@@ -970,7 +1009,7 @@ fn section_10_8_settings_returns_here() {
             crate::Ui::new(),
         );
     harness.run_ok();
-    assert_eq!(focused(&harness).as_deref(), Some("Rematch"));
+    assert_eq!(focused(&harness).as_deref(), Some("Army value"), "Q198");
     harness.get_by_label("Settings").click();
     harness.run_ok();
     press(&mut harness, Modifiers::NONE, Key::Escape);

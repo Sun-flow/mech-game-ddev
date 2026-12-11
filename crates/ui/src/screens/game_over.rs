@@ -3,8 +3,8 @@
 //! Owned by package 27, which fills in this file: the fields of [`State`],
 //! the body of [`show`] and the entries of [`TEXT`].
 //!
-//! The match top bar; a line for each other player who asked for a
-//! rematch; "Match over", the headline and the reason; a warning line naming
+//! No match top bar (section 10.1, Q194): at the top centre the banner and
+//! a line for each other player who asked for a rematch; "Match over", the headline and the reason; a warning line naming
 //! the rounds that did not count; then the table of rounds, the best packs
 //! of the match and the match statistics (UI11) in panels that scroll; and a
 //! fixed row of buttons at the bottom: Rematch, Save match file, Settings,
@@ -26,13 +26,13 @@ use settings::Action;
 use sim::{MatchState, PackId, RoundOutcome, Slot, TeamId, UnitId, UnitKind};
 
 use super::battle::{raw_sum, warning_sign};
-use super::draft_ban::kind_name;
+use super::draft_ban::{kind_name, top_centre_lines};
 use crate::Screen;
 use crate::base::context::{ScreenContext, text};
 use crate::base::focus::{self, Group, GroupAxis};
 use crate::base::pieces::{
-    Looks, NAME, NUMBER, SWATCH_POINTS, fill, match_name, match_top_bar, paint_kind_icon,
-    paint_swatch, team_swatch, thousands,
+    Looks, NAME, NUMBER, SWATCH_POINTS, fill, match_name, paint_kind_icon, paint_swatch,
+    team_swatch, thousands,
 };
 use crate::base::text::TextEntry;
 use crate::base::theme::{
@@ -905,8 +905,6 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     let PhaseView::GameOver(over) = &in_match.phase else {
         return;
     };
-    match_top_bar(context, |_| {});
-
     let replay = in_match.mode == PlayMode::Replay;
     let wants = local_wants(in_match);
     let can_rematch = over.rematch_available && !replay;
@@ -928,18 +926,14 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     if focus::take_escape(context.egui) {
         pressed.push(Button::MainMenu);
     }
-    // Focus starts on Rematch, as in the mockup, or on the first button
-    // that can be pressed; back from Settings it returns to Settings (W6).
-    let focus_on = if context.opened {
+    // Focus starts on the first control, where the router put it (section
+    // 10.1, Q198); back from Settings it returns to Settings (W6).
+    let focus_on = if context.opened
+        && std::mem::take(&mut state.from_settings)
+        && buttons.contains(&Button::Settings)
+    {
         focus::start_on_nothing(context.egui);
-        if std::mem::take(&mut state.from_settings) && buttons.contains(&Button::Settings) {
-            Some(Button::Settings)
-        } else {
-            buttons
-                .iter()
-                .copied()
-                .find(|button| *button != Button::Rematch || can_rematch)
-        }
+        Some(Button::Settings)
     } else {
         None
     };
@@ -951,11 +945,14 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     };
     let kept = context.input.app.kept_match_file.filter(|_| !replay);
     let ui = &mut *context.ui;
-    for line in rematch_banners(in_match) {
-        ui.vertical_centered(|ui| {
-            ui.label(RichText::new(line).color(colour(COLOURS.accent)));
-        });
-    }
+    // Section 10.8 (Q194): no match top bar; the banner and "NAME wants a
+    // rematch" at the top centre, where the banner goes.
+    top_centre_lines(
+        ui,
+        in_match,
+        view.online.banner.as_ref(),
+        &rematch_banners(in_match),
+    );
     let whole = ui.available_rect_before_wrap();
     let line_height = ui.text_style_height(&TextStyle::Body);
     let footer_height = CONTROL_HEIGHT_POINTS
