@@ -6,6 +6,9 @@ treemom decided the legacy rows on 2026-12-09 ([decision note](../decisions/2026
 
 ## How to read a note
 
+Paths under the root `src/` and `balance/` that the notes cite are at the baseline commit recorded in [setup.md](../setup.md); package 34 removed those folders from the tree (2026-12-11).
+
+
 Each note has: Summary, What it must do (definition-of-done IDs and legacy rows), Constraints, Options (how it works, costs, risks, what it rules out), Evidence (links with the date checked, spike results quoted, and what was not measured), Recommendation (with the trade-off being chosen), and an empty Decision.
 
 ## Systems
@@ -81,5 +84,5 @@ One proposal beyond the legacy audit's M1 marks (B10.5 "if `legacy.md` holds som
 
 | File | What it holds |
 | --- | --- |
-| [balance-parity.md](balance-parity.md) | Reference: the code's numbers compared with `balance/` (Q3) |
+| [balance-parity.md](balance-parity.md) | Reference: the code's numbers compared with `balance/` (Q3), both at the baseline commit |
 | [wireframes/](wireframes/README.md) | A text wireframe of each core screen and the flow between them |

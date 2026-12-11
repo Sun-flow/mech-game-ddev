@@ -13,8 +13,8 @@ use sim::data::{UnitKind, packs, rule_constants};
 
 use super::*;
 use crate::base::access::harness::{
-    Fixture, SampleMatch, check_screen, focused_stop, press, screen_harness, small_targets,
-    tab_cycle, unnamed_controls,
+    Fixture, SampleMatch, arrow_walk_across, check_screen, focused_stop, press, screen_harness,
+    small_targets, tab_cycle, unnamed_controls,
 };
 use crate::base::context::{ScreenContext, ScreenRequest};
 use crate::base::scale::SMALLEST_WINDOW;
@@ -322,6 +322,70 @@ fn section_10_4_the_arrow_keys_move_between_cards() {
         press(&mut harness, Modifiers::NONE, Key::ArrowRight);
     }
     assert_eq!(focused(&harness).as_deref(), Some("Shield, Tier 3"));
+}
+
+/// R11.8 (b) with section 10.1: Left and Right reach all 13 cards, in the
+/// order of section 12.2, and stop at the first and the last; a banned card
+/// is reached like any other.
+#[test]
+fn r11_8_b_the_arrow_keys_reach_every_card() {
+    let sample = SampleMatch::new();
+    let view = sample.view(
+        ban(&BERSERKER_PICKED, BanStage::Choosing),
+        OnlineView::default(),
+    );
+    let mut harness = driven_harness(&view, Fixture::default(), show);
+    let cards = arrow_walk_across(&mut harness).expect("a sound group");
+    let expected: Vec<String> = packs()
+        .iter()
+        .map(|row| format!("{}, ", kind_name(row.kind)))
+        .collect();
+    assert_eq!(cards.len(), expected.len(), "{cards:?}");
+    for (card, name) in cards.iter().zip(&expected) {
+        assert!(card.starts_with(name.as_str()), "{card} for {name}");
+    }
+}
+
+/// The fills of every card drawn in the last frame: rectangles of a card's
+/// size, as painted.
+fn card_fills<S>(harness: &Harness<'_, S>) -> Vec<egui::Color32> {
+    fn walk(shape: &egui::Shape, out: &mut Vec<egui::Color32>) {
+        match shape {
+            egui::Shape::Vec(shapes) => shapes.iter().for_each(|shape| walk(shape, out)),
+            egui::Shape::Rect(rect)
+                if (rect.rect.size() - CARD_SIZE).length() < 0.01
+                    && rect.fill != egui::Color32::TRANSPARENT =>
+            {
+                out.push(rect.fill);
+            }
+            _ => {}
+        }
+    }
+    let mut fills = Vec::new();
+    for clipped in &harness.output().shapes {
+        walk(&clipped.shape, &mut fills);
+    }
+    fills
+}
+
+/// Section 10.1, "Disabled controls": once the bans are confirmed the cards
+/// lock, so they are drawn whole at 50% opacity, as a disabled control is;
+/// while choosing they are drawn at full opacity (R32-b).
+#[test]
+fn section_10_1_locked_cards_are_drawn_at_half_opacity() {
+    let sample = SampleMatch::new();
+    for (stage, alpha) in [(BanStage::Choosing, 255), (BanStage::Confirmed, 128)] {
+        let view = sample.view(ban(&TWO_PICKED, stage), OnlineView::default());
+        let harness = driven_harness(&view, Fixture::default(), show);
+        let fills = card_fills(&harness);
+        assert_eq!(fills.len(), 13, "{stage:?}: {fills:?}");
+        for fill in fills {
+            assert!(
+                fill.a().abs_diff(alpha) <= 1,
+                "{stage:?}: a card filled {fill:?}"
+            );
+        }
+    }
 }
 
 /// Section 10.4, Controls: Space or Enter toggles a ban.

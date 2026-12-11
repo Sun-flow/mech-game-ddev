@@ -1,0 +1,8 @@
+# Cargo settings for this repository.
+#
+# SPECS.md sections 2.3 and 13.9: on Windows the C runtime is linked
+# statically, so the released `mech-game.exe` runs without the Visual C++
+# runtime installed. This applies to the MSVC target only; Linux builds are
+# unaffected.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

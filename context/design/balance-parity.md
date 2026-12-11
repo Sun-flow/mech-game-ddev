@@ -2,8 +2,8 @@
 title: Reference note: code numbers against the balance documents
 topic: reference
 sources:
-  - src/unit.rs, src/pack.rs, src/tech.rs and src/combat.rs at the baseline commit recorded in setup.md
-  - balance/units.md, balance/techs.md and balance/design-notes.md at the same commit
+  - src/unit.rs, src/pack.rs, src/tech.rs and src/combat.rs at the baseline commit recorded in setup.md (the old code, removed from the tree by package 34)
+  - balance/units.md, balance/techs.md and balance/design-notes.md at the same commit (also removed by package 34; their reasoning is in context/reference-balance.md)
   - Compared by script (unit stats, pack sizes, tech lists) and by reading (tech effects) on 2026-12-09
 updated: 2026-12-09
 status: stable

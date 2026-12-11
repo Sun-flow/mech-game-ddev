@@ -28,10 +28,11 @@ use crate::display::{
 };
 use crate::input::{Gate, InputLayer, KeyPress, KeyRoute};
 use crate::logsink::{LogSink, hand_to_log, levels_of};
+use crate::scene;
 use crate::startup::save_settings;
-use crate::transport::Online;
+use crate::tools::{ToolEvent, Tools, current_view};
+use crate::transport::{Online, TransportFactory, has_network_session};
 use crate::worker::Worker;
-use crate::{scene, tools};
 
 #[cfg(test)]
 mod tests;
@@ -64,6 +65,8 @@ pub struct CoreConfig {
     pub settings_path: Option<PathBuf>,
     /// Whether the log folder is a custom one (section 10.9).
     pub log_dir_custom: bool,
+    /// What makes a transport when the player hosts or joins (section 5.2).
+    pub transports: TransportFactory,
 }
 
 /// The window as the frame needs to know it.
@@ -92,6 +95,14 @@ pub enum Effect {
     /// Ask the system's file manager to show this folder (section 13.1).
     /// The path contains the user's name and is never logged or shown.
     OpenFolder(PathBuf),
+    /// The bench scene is over (section 9.3): print the report on standard
+    /// output and exit with the status.
+    BenchFinished {
+        /// What is printed.
+        report: String,
+        /// The exit status: 0 within the limit, 1 not.
+        status: u8,
+    },
     /// Put the window into this display mode (section 10.9).
     SetDisplay {
         /// What the window is to be.
@@ -133,6 +144,9 @@ pub struct Core {
     /// the player applies settings.
     file_bindings: Option<Bindings>,
     session: Session,
+    /// The replay, the bench scene and the sandbox's battle: when one of
+    /// them is shown, its view is shown in place of the session's.
+    tools: Tools,
     ui: ui::Ui,
     camera: Camera,
     /// The match the camera was started for (section 10.12, "Start").
@@ -186,11 +200,12 @@ impl Core {
             settings: config.settings,
             file_bindings: config.file_bindings,
             session: Session::new(session_config, random),
+            tools: Tools::new(config.corrupt_tick),
             ui: ui::Ui::new(),
             camera: Camera::default(),
             camera_of: None,
             input: InputLayer::new(),
-            online: Online,
+            online: Online::new(config.transports),
             worker: Worker::start(Arc::clone(&log), session::report::rerun),
             log,
             shown: Shown::default(),
@@ -363,6 +378,9 @@ impl Core {
         let update_us = u64::try_from(update_started.elapsed().as_micros()).unwrap_or(u64::MAX);
         self.ticks.record(output.ticks_run, update_us);
         self.route(output);
+        let network_session = has_network_session(&self.session.view().online);
+        self.online.tend(time.now_ms, network_session);
+        self.advance_tools(time.now_ms);
 
         // Step 4: the camera, in the arena view that is on screen.
         self.advance_camera(&began, time.dt_s);
@@ -420,7 +438,7 @@ impl Core {
     /// battle state and the draft plan from the session's view, the camera,
     /// and what the Build screen holds.
     pub fn with_world<R>(&self, draw: impl FnOnce(&render::FrameInput<'_>) -> R) -> R {
-        let view = self.session.view();
+        let view = current_view(&self.tools, &self.session);
         let input = render::FrameInput {
             camera: &self.camera,
             view: self.shown.arena_view,
@@ -428,7 +446,7 @@ impl Core {
             settings: &self.settings.interface,
             now_ms: self.now_ms,
             world: scene::world(&view, &self.shown.world, &self.battle_events),
-            debug: scene::debug_views(self.shown.debug_views),
+            debug: scene::debug_views(&view, self.shown.debug_views),
         };
         draw(&input)
     }
@@ -464,9 +482,96 @@ impl Core {
     /// whether a text field or a menu had the input in the last frame.
     pub fn gate(&self) -> Gate {
         Gate {
-            context: scene::input_context(&self.session.view(), self.debug_tools),
+            context: scene::input_context(
+                &current_view(&self.tools, &self.session),
+                self.debug_tools,
+            ),
             text_field: self.shown.text_field_focused,
             menu_open: self.shown.menu_open,
+        }
+    }
+
+    // -----------------------------------------------------------------
+    // The replay, the bench scene and the sandbox (sections 9.3, 13.3 and
+    // 13.7).
+    // -----------------------------------------------------------------
+
+    /// The game's version, which a replayed match file must have been
+    /// played with (section 13.3).
+    pub fn game_version(&self) -> &str {
+        &self.game_version
+    }
+
+    /// `--replay FILE`: the replay of the file read, or, when it could not
+    /// be read or replayed, the main menu with "That match file could not
+    /// be read." (section 13.3).
+    pub fn start_replay(&mut self, file: Option<protocol::MatchFile>) {
+        let started = file.is_some_and(|file| self.tools.start_replay(file));
+        if !started {
+            tracing::warn!("the match file to replay could not be read");
+            self.match_file_unreadable = true;
+        }
+    }
+
+    /// `--bench-scene duel-2000`, with `--bench-camera` when `moving`: a
+    /// borderless window on the primary monitor, with vertical sync and the
+    /// frame-rate cap off whatever the settings say (section 9.3). Those
+    /// changes are the scene's own: the settings file is not written while
+    /// it runs.
+    pub fn start_bench(&mut self, moving: bool) {
+        if !self.tools.start_bench(moving) {
+            tracing::error!("sim has no bench scenario of that name");
+            return;
+        }
+        let display = &mut self.settings.display;
+        display.mode = DisplayMode::Borderless;
+        display.monitor = String::new();
+        display.vsync = false;
+        display.frame_cap = 0;
+    }
+
+    /// A frame of the bench scene was presented: `frame_us` from the start
+    /// of its input step to the end of presenting it, in a window of
+    /// `window` pixels. After 60 s the report and the exit status come back
+    /// as an effect.
+    pub fn bench_frame_presented(&mut self, frame_us: u32, window: (u32, u32)) {
+        if let Some(event) = self.tools.frame_presented(self.now_ms, frame_us, window) {
+            self.tool_event(event);
+        }
+    }
+
+    /// Steps 2 and 3 for the battle of a tool, timed for the debug overlay
+    /// like the session's (section 13.7). While a tool's view is shown, its
+    /// battle's events are the ones drawn.
+    fn advance_tools(&mut self, now_ms: u64) {
+        let started = Instant::now();
+        let frame = self.tools.advance(now_ms);
+        let took_us = u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX);
+        self.ticks.record(frame.ticks, took_us);
+        if self.tools.is_showing() {
+            self.ui_events = frame
+                .events
+                .iter()
+                .map(|event| PresentationEvent::Battle(*event))
+                .collect();
+            self.battle_events = frame.events;
+        }
+        if let Some(event) = frame.event {
+            self.tool_event(event);
+        }
+    }
+
+    /// Answers what a tool did.
+    fn tool_event(&mut self, event: ToolEvent) {
+        match event {
+            ToolEvent::ReplayLeft => self.camera_of = None,
+            ToolEvent::ReplayUnreadable => {
+                self.camera_of = None;
+                self.match_file_unreadable = true;
+            }
+            ToolEvent::BenchFinished { report, status } => {
+                self.effects.push(Effect::BenchFinished { report, status });
+            }
         }
     }
 
@@ -498,7 +603,7 @@ impl Core {
     ) -> (egui::FullOutput, UiOutput) {
         let captured_key = self.input.take_captured();
         let events: &[PresentationEvent] = if first_pass { &self.ui_events } else { &[] };
-        let view = self.session.view();
+        let view = current_view(&self.tools, &self.session);
         let match_id = match &view.place {
             Place::Match(in_match) => Some(in_match.match_id),
             _ => None,
@@ -555,7 +660,10 @@ impl Core {
     /// once or refuses it; the view told the interface beforehand, so a
     /// refusal is only a diagnostics line.
     fn command(&mut self, command: Command) {
-        if !self.online.lets_through(&command) {
+        if self.tools.is_showing() {
+            if let Some(event) = self.tools.command(&command) {
+                self.tool_event(event);
+            }
             return;
         }
         if let Err(refusal) = self.session.command(command) {
@@ -584,7 +692,7 @@ impl Core {
                 Some(folder) => self.effects.push(Effect::OpenFolder(folder)),
                 None => tracing::warn!("there is no data folder to open"),
             },
-            AppRequest::Debug(request) => tools::request(&request),
+            AppRequest::Debug(request) => self.tools.request(&request),
         }
     }
 
@@ -720,6 +828,11 @@ impl Core {
     /// answer, and with the key bindings as the file held them where only
     /// the start changed them (Q75).
     fn write_settings(&self) {
+        // The bench scene overrides the display settings for itself
+        // (section 9.3): the player's file is left as it is.
+        if self.tools.bench_runs() {
+            return;
+        }
         let awaiting = self
             .confirmation
             .as_ref()
@@ -744,7 +857,10 @@ impl Core {
         for request in output.report_requests {
             self.worker.request(request);
         }
-        self.online.carry_out(output.transport);
+        // The relay setting in effect now is the one a new session uses
+        // (section 10.9).
+        self.online
+            .carry_out(output.transport, &self.settings.network.relay);
         if output
             .presentation
             .contains(&PresentationEvent::MatchStarted)
@@ -773,7 +889,7 @@ impl Core {
     /// has the input are that frame's. A camera that has not started for
     /// this match stays as it is: [`Core::start_camera`] places it.
     fn advance_camera(&mut self, began: &[Action], dt_s: f32) {
-        let view = self.session.view();
+        let view = current_view(&self.tools, &self.session);
         let gate = Gate {
             context: scene::input_context(&view, self.debug_tools),
             text_field: self.shown.text_field_focused,
@@ -805,6 +921,12 @@ impl Core {
             dt: dt_s,
         };
         self.camera.update(&input, &frame);
+        if let Some(bench) = self
+            .tools
+            .bench_camera(self.now_ms, &scene, self.shown.arena_view)
+        {
+            self.camera = bench;
+        }
     }
 
     /// Section 10.12, "When a match starts": a match's camera starts in the
@@ -812,7 +934,7 @@ impl Core {
     /// of that view; it is not placed again between rounds. Returns whether
     /// the camera started now.
     fn start_camera(&mut self, arena: ViewRect) -> bool {
-        let view = self.session.view();
+        let view = current_view(&self.tools, &self.session);
         let Place::Match(in_match) = &view.place else {
             return false;
         };
@@ -822,7 +944,10 @@ impl Core {
         let Some(scene) = scene::camera_scene(in_match.state.layout, in_match.local_slot) else {
             return false;
         };
-        self.camera = Camera::start(&scene, arena);
+        self.camera = self
+            .tools
+            .bench_camera(self.now_ms, &scene, arena)
+            .unwrap_or_else(|| Camera::start(&scene, arena));
         self.camera_of = Some(in_match.match_id);
         true
     }

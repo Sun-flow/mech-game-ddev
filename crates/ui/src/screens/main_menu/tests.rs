@@ -160,6 +160,21 @@ fn r11_8_every_state_passes_the_checks() {
     check_screen(&version, || panel_open("mg1abc", true), show);
 }
 
+/// R11.8: the states the check above leaves out pass it too: hosting while
+/// the session starts, with Host match disabled and out of the Tab order;
+/// and the Join panel after "Could not reach the host", with Retry in
+/// place of Connect.
+#[test]
+fn r11_8_hosting_and_an_unreachable_host_pass_the_checks() {
+    let hosting = view(OnlineView {
+        hosting: HostingState::Starting,
+        ..OnlineView::default()
+    });
+    check_screen(&hosting, State::default, show);
+    let unreachable = failed(JoinFailure::Unreachable, None);
+    check_screen(&unreachable, || panel_open("mg1abc", true), show);
+}
+
 // ---------------------------------------------------------------------------
 // The menu.
 // ---------------------------------------------------------------------------

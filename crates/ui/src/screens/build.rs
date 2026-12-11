@@ -30,7 +30,7 @@ use sim::{Direction, Fx, MatchState, PackId, RoundPlan, SeatRow, Slot, Tech, Uni
 
 use crate::base::context::{ScreenContext, text};
 use crate::base::focus;
-use crate::base::pieces::{NUMBER, fill, key_label};
+use crate::base::pieces::{NUMBER, fill, key_label, pack_name};
 use crate::base::scale::{self, MATCH_BAR_HEIGHT_POINTS};
 use crate::base::text::TextEntry;
 use crate::frame::{UiOutput, WorldOverlay};
@@ -642,7 +642,7 @@ impl State {
 fn pack_label(kind: UnitKind, round: u32) -> String {
     put(
         text(&texts::PACK_LABEL),
-        &[("NAME", texts::pack_name(kind)), ("N", &round.to_string())],
+        &[("NAME", pack_name(kind)), ("N", &round.to_string())],
     )
 }
 

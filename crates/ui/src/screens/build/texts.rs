@@ -1,9 +1,9 @@
-//! The Build screen's part of the text table (SPECS.md sections 10.5, 12.2
-//! and 12.3): every word the screen shows, the names of the packs, kinds
-//! and techs, and the techs' effects in the words of section 12.3 without
-//! the rule numbers.
+//! The Build screen's part of the text table (SPECS.md sections 10.5 and
+//! 12.3): every word the screen shows, the names of the techs, and the
+//! techs' effects in the words of section 12.3 without the rule numbers.
+//! The names of packs and kinds are the base's (`base::pieces`).
 
-use sim::{Tech, UnitKind};
+use sim::Tech;
 
 use crate::base::context::text;
 use crate::base::text::TextEntry;
@@ -155,41 +155,6 @@ pub const SELECTED_COST: TextEntry = entry("build.selected_cost", "Total cost N 
 // ---------------------------------------------------------------------------
 // Names and effects.
 // ---------------------------------------------------------------------------
-
-/// The pack names of section 12.2, in the order of the kinds (`kind as
-/// usize`).
-pub const PACK_NAMES: [TextEntry; UnitKind::COUNT] = [
-    entry("build.pack.striker", "Strikers"),
-    entry("build.pack.sentinel", "Sentinels"),
-    entry("build.pack.ranger", "Rangers"),
-    entry("build.pack.scout", "Scouts"),
-    entry("build.pack.bruiser", "Bruisers"),
-    entry("build.pack.artillery", "Artillery"),
-    entry("build.pack.chaff", "Chaff"),
-    entry("build.pack.sniper", "Sniper"),
-    entry("build.pack.skirmisher", "Skirmishers"),
-    entry("build.pack.dragoon", "Dragoons"),
-    entry("build.pack.berserker", "Berserkers"),
-    entry("build.pack.shield", "Shields"),
-    entry("build.pack.interceptor", "Interceptors"),
-];
-
-/// The kind names of section 12.1, in the order of the kinds.
-pub const KIND_NAMES: [TextEntry; UnitKind::COUNT] = [
-    entry("build.kind.striker", "Striker"),
-    entry("build.kind.sentinel", "Sentinel"),
-    entry("build.kind.ranger", "Ranger"),
-    entry("build.kind.scout", "Scout"),
-    entry("build.kind.bruiser", "Bruiser"),
-    entry("build.kind.artillery", "Artillery"),
-    entry("build.kind.chaff", "Chaff"),
-    entry("build.kind.sniper", "Sniper"),
-    entry("build.kind.skirmisher", "Skirmisher"),
-    entry("build.kind.dragoon", "Dragoon"),
-    entry("build.kind.berserker", "Berserker"),
-    entry("build.kind.shield", "Shield"),
-    entry("build.kind.interceptor", "Interceptor"),
-];
 
 /// The tech names of section 12.3, in the order of the table (`tech as
 /// usize - 1`).
@@ -380,10 +345,11 @@ const SINGLES: [TextEntry; 55] = [
 ];
 
 /// How many texts the screen has.
-const COUNT: usize = SINGLES.len() + 2 * UnitKind::COUNT + 2 * Tech::COUNT;
+const COUNT: usize = SINGLES.len() + 2 * Tech::COUNT;
 
 /// The screen's whole part of the table: the texts that stand alone, then
-/// the pack names, the kind names, the tech names and the tech effects.
+/// the tech names and the tech effects. The names of packs and kinds are
+/// the base's, which every screen shares.
 pub const ALL: [TextEntry; COUNT] = all();
 
 /// [`ALL`], put together at compile time.
@@ -397,14 +363,6 @@ const fn all() -> [TextEntry; COUNT] {
         index += 1;
     }
     index = 0;
-    while index < UnitKind::COUNT {
-        out[at] = PACK_NAMES[index];
-        out[at + UnitKind::COUNT] = KIND_NAMES[index];
-        at += 1;
-        index += 1;
-    }
-    at += UnitKind::COUNT;
-    index = 0;
     while index < Tech::COUNT {
         out[at] = TECH_NAMES[index];
         out[at + Tech::COUNT] = TECH_EFFECTS[index];
@@ -412,16 +370,6 @@ const fn all() -> [TextEntry; COUNT] {
         index += 1;
     }
     out
-}
-
-/// A pack's name, as the shop and the labels show it.
-pub fn pack_name(kind: UnitKind) -> &'static str {
-    text(&PACK_NAMES[kind as usize])
-}
-
-/// A kind's name, as the selected-pack panel shows it.
-pub fn kind_name(kind: UnitKind) -> &'static str {
-    text(&KIND_NAMES[kind as usize])
 }
 
 /// A tech's name.

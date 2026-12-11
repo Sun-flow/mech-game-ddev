@@ -188,6 +188,60 @@ fn r11_8_the_menu_passes_the_checks() {
     }
 }
 
+/// A view of a replay (section 13.3) on its Result screen, with the escape
+/// options `game` gives a replay: leaving costs nothing.
+fn replay_view(sample: &SampleMatch) -> (BattleState, RoundResult) {
+    (empty_battle(sample), draw())
+}
+
+fn as_replay(mut view: View<'_>) -> View<'_> {
+    if let Place::Match(in_match) = &mut view.place {
+        in_match.mode = PlayMode::Replay;
+    }
+    with_escape(view, Ok(()), false)
+}
+
+/// R11.8: the menu over a replay passes the checks.
+#[test]
+fn r11_8_the_menu_over_a_replay_passes_the_checks() {
+    let sample = SampleMatch::new();
+    let (battle, result) = replay_view(&sample);
+    let view = as_replay(sample.view(
+        result_phase(&battle, &result, ResultClock::Running { left_ms: 4_000 }),
+        OnlineView::default(),
+    ));
+    check_screen(&view, State::default, show);
+}
+
+/// Section 13.3: "The escape menu offers Resume, Settings and "Leave
+/// replay"", with no Surrender, and its status line reads "Paused" (section
+/// 10.10). Leaving a replay costs nothing, so "Leave replay" asks no
+/// question (R32-a): it sends the leave at once, which `game` takes as the
+/// end of the replay and the way back to the main menu.
+#[test]
+fn section_13_3_the_menu_in_a_replay() {
+    let sample = SampleMatch::new();
+    let (battle, result) = replay_view(&sample);
+    let view = as_replay(sample.view(
+        result_phase(&battle, &result, ResultClock::Running { left_ms: 4_000 }),
+        OnlineView::default(),
+    ));
+    let mut harness = driven_harness(&view, Fixture::default(), show);
+    assert_eq!(focused(&harness).as_deref(), Some("Resume"));
+    assert!(shows(&harness, "Paused"));
+    assert!(!shows(&harness, "Surrender"));
+    assert!(!shows(&harness, "Leave match"));
+    assert_eq!(stops(&mut harness), ["Resume", "Settings", "Leave replay"]);
+    press(&mut harness, Modifiers::NONE, Key::Tab);
+    press(&mut harness, Modifiers::NONE, Key::Tab);
+    assert_eq!(focused(&harness).as_deref(), Some("Leave replay"));
+    press(&mut harness, Modifiers::NONE, Key::Enter);
+    assert_eq!(harness.state().state.commands, [Command::Leave]);
+    assert_eq!(harness.state().state.state.confirming, None);
+    assert!(!shows(&harness, "Leave the match?"));
+    assert!(!shows(&harness, "Cancel"));
+}
+
 /// Section 10.10: Resume, Settings, Surrender, Leave match and the status
 /// line, with focus on Resume (the first control, section 10.1); it is a
 /// menu (W6).

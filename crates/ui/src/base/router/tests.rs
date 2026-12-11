@@ -720,6 +720,31 @@ fn r11_8_the_lobby_with_docked_chat_passes_the_checks() {
     );
 }
 
+/// R11.8 and section 10.13: the online lobby as the router draws it, the
+/// docked chat panel first and the lobby beside it, passes the checks at
+/// every scale: the panel narrows the lobby but never covers it, and Tab
+/// goes through the lobby's controls and the panel's list, Mute button and
+/// field as one order (section 10.3).
+#[test]
+fn r11_8_the_online_lobby_beside_its_chat_passes_the_checks() {
+    let view = lobby(PlayMode::Online, lobby_chat());
+    check_screen(
+        &view,
+        <(States, ChatState)>::default,
+        |context: &mut ScreenContext<'_, '_>, (states, chat): &mut (States, ChatState)| {
+            let mut frame = Frame {
+                ctx: &context.egui.clone(),
+                ui: context.ui,
+                out: context.out,
+                requests: context.screen_requests,
+                looks: context.looks,
+            };
+            frame.docked_chat(chat, context.input);
+            frame.show(states, Screen::Lobby, context.input, context.opened);
+        },
+    );
+}
+
 /// Escape in the docked field gives focus back to the control that had it
 /// before `chat.open` moved it, and the panel stays. The test draws one
 /// button of its own, so it does not depend on the lobby's layout.

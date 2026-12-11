@@ -24,6 +24,8 @@ use crate::logsink::test_support::{Entry, Recording, temp_folder};
 use crate::logsink::{FileLog, LogSink, NoLog};
 use crate::random::test_support::Seeded;
 use crate::scene::camera_scene;
+use crate::transport::TransportFactory;
+use crate::transport::test_support::{memory_transports, no_transports};
 
 /// One frame at 60 frames a second, in microseconds.
 const FRAME_US: u64 = 16_667;
@@ -54,6 +56,8 @@ struct Rig {
     controls: Vec<Control>,
     /// The label of the control that has the keyboard focus, if one has.
     focused: Option<String>,
+    /// The texts the last frame showed: the values of its labels.
+    texts: Vec<String>,
     window: WindowInfo,
 }
 
@@ -70,6 +74,18 @@ impl Rig {
         settings: Settings,
         debug_tools: bool,
     ) -> Rig {
+        // A network of its own: hosting works, and nobody else is on it.
+        let transports = memory_transports(&net::MemoryNetwork::new(7));
+        Rig::with_transports(log, settings_path, settings, debug_tools, transports)
+    }
+
+    fn with_transports(
+        log: Arc<dyn LogSink>,
+        settings_path: Option<PathBuf>,
+        settings: Settings,
+        debug_tools: bool,
+        transports: TransportFactory,
+    ) -> Rig {
         let config = CoreConfig {
             game_version: "0.2.0".to_string(),
             debug_tools,
@@ -78,6 +94,7 @@ impl Rig {
             file_bindings: None,
             settings_path,
             log_dir_custom: false,
+            transports,
         };
         let ctx = egui::Context::default();
         ctx.enable_accesskit();
@@ -90,6 +107,7 @@ impl Rig {
             events: Vec::new(),
             controls: Vec::new(),
             focused: None,
+            texts: Vec::new(),
             window: WINDOW,
         };
         rig.frame();
@@ -138,6 +156,12 @@ impl Rig {
                     })
                 })
                 .collect();
+            self.texts = update
+                .nodes
+                .iter()
+                .filter(|(_, node)| node.role() == accesskit::Role::Label)
+                .filter_map(|(_, node)| Some(node.value()?.to_string()))
+                .collect();
         }
         // Nothing is painted here.
         picture.drop_without_applying_deltas();
@@ -162,6 +186,11 @@ impl Rig {
 
     fn labels(&self) -> Vec<&str> {
         self.controls.iter().map(|c| c.label.as_str()).collect()
+    }
+
+    /// Whether the last frame showed this text.
+    fn shows(&self, text: &str) -> bool {
+        self.texts.iter().any(|shown| shown == text)
     }
 
     fn control(&self, label: &str) -> Option<&Control> {
@@ -331,6 +360,29 @@ impl Rig {
 }
 
 impl Rig {
+    /// Main menu, Host match: the lobby opens once the transport answered,
+    /// a frame after the command (section 5.4).
+    fn host_match(&mut self) {
+        self.activate("Host match");
+        for _ in 0..4 {
+            if self.place() == "lobby" {
+                break;
+            }
+            self.frame();
+        }
+        assert_eq!(self.place(), "lobby");
+        self.frames(2);
+    }
+
+    /// The lobby's Leave, and the Leave of its confirmation where it asks.
+    fn leave_lobby(&mut self) {
+        self.activate("Leave");
+        if self.place() == "lobby" {
+            self.activate("Leave");
+        }
+        self.frames(2);
+    }
+
     /// From the main menu into Build 1 of a match against the AI.
     fn start_match_against_the_ai(&mut self) {
         self.activate("Play against the AI");
@@ -694,14 +746,56 @@ fn the_escape_menu_pauses_a_match_against_the_ai_and_blocks_the_camera() {
 }
 
 #[test]
-fn hosting_waits_for_the_transport_and_takes_nothing_down() {
-    // Online play is wired in by a later package: until then Host match
-    // starts nothing.
+fn host_match_opens_the_online_lobby_with_the_invite_and_leave_goes_back() {
+    // Section 7.3, "Hosting": one action opens the lobby with the host in
+    // seat 0 and shows the invite. (Before package 30 Host match started
+    // nothing: this test replaced that one.)
     let (mut rig, log) = recording_rig();
-    rig.activate("Host match");
+    rig.host_match();
+    assert!(rig.core.gate().context.online);
+    let invite = rig.core.session.view().online.invite.map(str::to_string);
+    let invite = invite.expect("the host's lobby shows the invite");
+    assert!(protocol::invite::parse_invite(&invite).is_ok(), "{invite}");
+    let events: Vec<GameEvent> = log
+        .entries()
+        .into_iter()
+        .filter_map(|entry| match entry {
+            Entry::Event(event) => Some(event),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(event_names(&events), ["session_hosted"]);
+
+    // Leave, and its confirmation, go back to the main menu, and the game
+    // goes on: a match against the AI still starts.
+    rig.leave_lobby();
     assert_eq!(rig.place(), "menu");
-    assert!(log.entries().is_empty());
-    // The game goes on: a match against the AI still starts.
+    rig.start_match_against_the_ai();
+}
+
+#[test]
+fn hosting_with_no_transport_shows_could_not_start_with_retry() {
+    // Section 7.3: "If the session cannot start, the main menu shows 'Could
+    // not start a session. Check your connection.' with Retry."
+    let mut rig = Rig::with_transports(
+        Arc::new(NoLog),
+        None,
+        Settings::default(),
+        false,
+        no_transports(),
+    );
+    rig.activate("Host match");
+    rig.frames(2);
+    assert_eq!(rig.place(), "menu");
+    assert!(
+        rig.shows("Could not start a session. Check your connection."),
+        "{:?}",
+        rig.texts
+    );
+    rig.activate("Retry");
+    rig.frames(2);
+    assert_eq!(rig.place(), "menu");
+    assert!(rig.control("Retry").is_some(), "{:?}", rig.labels());
     rig.start_match_against_the_ai();
 }
 
@@ -1581,6 +1675,7 @@ fn a_debug_key_emptied_at_start_is_not_written_until_the_player_applies_settings
         file_bindings: start.file_bindings,
         settings_path: Some(path.clone()),
         log_dir_custom: false,
+        transports: no_transports(),
     };
     let mut core = Core::new(config, Box::new(Seeded::new(7)), Arc::new(NoLog));
     let in_effect = core.settings().controls.bindings.clone();
@@ -1840,3 +1935,6 @@ fn arrow_keys_that_move_packs_do_not_pan_the_camera() {
     assert_ne!(moved[0].centre, bought[0].centre, "the pack moved");
     assert_eq!(rig.camera_target(), before, "and the camera did not pan");
 }
+
+mod online;
+mod tools;

@@ -14,7 +14,7 @@ use sim::data::UnitKind;
 use sim::{BattleState, Fx, LpLoss, PackId, RoundOutcome, RoundResult, Slot, TeamId};
 
 use super::*;
-use crate::base::access::harness::{Fixture, SampleMatch, check_screen, press};
+use crate::base::access::harness::{Fixture, SampleMatch, arrow_walk_showing, check_screen, press};
 use crate::screens::battle::tests::{fixture, sample_battle};
 use crate::screens::draft_ban::tests::{
     check_screen_with_debug_tools, driven_harness, focused, shows, shows_part, stops,
@@ -887,6 +887,45 @@ fn ui10_the_chart_by_keyboard() {
         "the keys stay inside"
     );
     assert!(harness.state().state.commands.is_empty());
+}
+
+/// R11.8 (b) with section 10.1 and UI10: inside the chart Up and Down reach
+/// every row and Left and Right every segment of a row, each stopping at
+/// both ends.
+#[test]
+fn r11_8_b_the_arrow_keys_reach_every_row_and_segment() {
+    let sample = SampleMatch::new();
+    let battle = sample_battle(&sample);
+    let result = halcyon_wins();
+    let rows = damage_rows();
+    let view = sample.view(
+        result_phase(
+            &battle,
+            &result,
+            &APPLIED,
+            Confirmation::Verified,
+            Some(&rows),
+            RUNNING,
+            0,
+        ),
+        OnlineView::default(),
+    );
+    let mut harness = driven_harness(&view, fixture(), show);
+    press(&mut harness, Modifiers::NONE, Key::Tab);
+    assert_eq!(focused(&harness).as_deref(), Some("Damage this round"));
+    let is_caption = |label: &str| label.starts_with("Pack ");
+    assert_eq!(
+        arrow_walk_showing(&mut harness, Key::ArrowUp, Key::ArrowDown, is_caption)
+            .expect("every row"),
+        ["Pack 1: 5,850", "Pack 1: 1,200", "Pack 1: 2,460"]
+    );
+    press(&mut harness, Modifiers::NONE, Key::ArrowDown);
+    assert_eq!(
+        arrow_walk_showing(&mut harness, Key::ArrowLeft, Key::ArrowRight, is_caption)
+            .expect("every segment"),
+        ["Pack 1: 1,200", "Pack 2: 1,920"]
+    );
+    assert_eq!(focused(&harness).as_deref(), Some("Damage this round"));
 }
 
 /// Section 10.7, UI10: up to 8 rows show and the list scrolls with the

@@ -398,6 +398,151 @@ pub(crate) fn tab_cycle<S>(harness: &mut Harness<'_, S>) -> Result<Vec<Stop>, St
     }
 }
 
+/// Where the arrow keys have put the group that has focus: the focused
+/// control's identity and name. A group whose items are separate controls
+/// moves focus from one to the next; one that changes a value keeps focus
+/// and changes its name.
+fn arrow_position<S>(harness: &Harness<'_, S>) -> Option<String> {
+    nodes(harness)
+        .into_iter()
+        .find(AccessKitNode::is_focused)
+        .map(|node| format!("{:?}\u{0}{}", node.id(), name_of(&node)))
+}
+
+/// The name in a position of [`arrow_position`].
+fn position_name(position: &str) -> &str {
+    position.split('\u{0}').next_back().unwrap_or(position)
+}
+
+/// The most items [`arrow_walk`] goes through before it calls a group
+/// endless (one that wraps round, for one).
+const ARROW_WALK_LIMIT: usize = 64;
+
+/// R11.8 (b): "inside every group the arrow keys reach every item", with
+/// section 10.1: they stop "at its first and last items rather than
+/// wrapping round". From the group that has focus, presses `back` until it
+/// stops moving, then `forward` item by item to the last, once more to see
+/// it stay there, and `back` again all the way to the first, to see the
+/// same items in the reverse order and that it stays there too. Returns the
+/// names of the items in the order `forward` visits them, or what went
+/// wrong: nothing focused, an item reached twice (a wrap), a different
+/// order back, or a group that never stops.
+pub(crate) fn arrow_walk<S>(
+    harness: &mut Harness<'_, S>,
+    back: Key,
+    forward: Key,
+) -> Result<Vec<String>, String> {
+    let items = walk(harness, back, forward, &arrow_position)?;
+    Ok(items
+        .iter()
+        .map(|item| position_name(item).to_string())
+        .collect())
+}
+
+/// [`arrow_walk`] for a group that keeps focus and names its current item
+/// in a text of its own, such as a chart whose focused round "shows its
+/// values as text" (UI10, UI11): the position is the first text for which
+/// `is_caption` holds. Returns those texts.
+pub(crate) fn arrow_walk_showing<S>(
+    harness: &mut Harness<'_, S>,
+    back: Key,
+    forward: Key,
+    is_caption: impl Fn(&str) -> bool,
+) -> Result<Vec<String>, String> {
+    // A text (`Role::Label`) keeps its words in its value.
+    let shown = |harness: &Harness<'_, S>| {
+        nodes(harness)
+            .iter()
+            .filter_map(|node| node.label().or_else(|| node.value()))
+            .find(|label| is_caption(label))
+    };
+    walk(harness, back, forward, &shown)
+}
+
+/// The walk of [`arrow_walk`], with what tells one item from the next.
+fn walk<S>(
+    harness: &mut Harness<'_, S>,
+    back: Key,
+    forward: Key,
+    position: &dyn Fn(&Harness<'_, S>) -> Option<String>,
+) -> Result<Vec<String>, String> {
+    let step = |harness: &mut Harness<'_, S>, key| {
+        press(harness, Modifiers::NONE, key);
+        harness.run_ok();
+        position(harness)
+    };
+    let Some(mut at) = position(harness) else {
+        return Err("no group has focus".to_string());
+    };
+    // To the first item.
+    let mut steps = 0;
+    loop {
+        let Some(next) = step(harness, back) else {
+            return Err(format!("{back:?} left no item current"));
+        };
+        if next == at {
+            break;
+        }
+        at = next;
+        steps += 1;
+        if steps > ARROW_WALK_LIMIT {
+            return Err(format!(
+                "{back:?} never stops: it wraps round or never ends"
+            ));
+        }
+    }
+    // Forward to the last.
+    let mut items = vec![at.clone()];
+    loop {
+        let Some(next) = step(harness, forward) else {
+            return Err(format!(
+                "{forward:?} left no item current after `{}`",
+                position_name(&at)
+            ));
+        };
+        if next == at {
+            break;
+        }
+        if items.contains(&next) {
+            return Err(format!(
+                "{forward:?} came back to `{}` after `{}`: it wraps round",
+                position_name(&next),
+                position_name(&at)
+            ));
+        }
+        items.push(next.clone());
+        at = next;
+        if items.len() > ARROW_WALK_LIMIT {
+            return Err(format!("{forward:?} never stops"));
+        }
+    }
+    // Back to the first, item by item, and no further.
+    for expected in items.iter().rev().skip(1) {
+        let next = step(harness, back);
+        if next.as_ref() != Some(expected) {
+            return Err(format!(
+                "{back:?} reached {:?} where `{}` was expected",
+                next.as_deref().map(position_name),
+                position_name(expected)
+            ));
+        }
+    }
+    if step(harness, back).as_ref() != items.first() {
+        return Err(format!("{back:?} does not stop at the first item"));
+    }
+    Ok(items)
+}
+
+/// [`arrow_walk`] with Left and Right.
+pub(crate) fn arrow_walk_across<S>(harness: &mut Harness<'_, S>) -> Result<Vec<String>, String> {
+    arrow_walk(harness, Key::ArrowLeft, Key::ArrowRight)
+}
+
+/// [`arrow_walk`] with Up and Down.
+pub(crate) fn arrow_walk_down<S>(harness: &mut Harness<'_, S>) -> Result<Vec<String>, String> {
+    arrow_walk(harness, Key::ArrowUp, Key::ArrowDown)
+}
+
 /// The scales, in per cent, at which [`check_screen`] walks the whole Tab
 /// cycle: every fifth, 75% and 200% among them. Walking it at every whole
 /// per cent made the interface's tests take about eleven minutes in a debug

@@ -13,8 +13,8 @@ use super::rows::{NumberSpec, Page, Row, modes, number_text, step_number, video_
 use super::shared::Step;
 use super::*;
 use crate::base::access::harness::{
-    Fixture, Shown, check_screen, focused_stop, press, screen_harness, small_targets, tab_cycle,
-    unnamed_controls,
+    Fixture, Shown, arrow_walk_down, check_screen, focused_stop, press, screen_harness,
+    small_targets, tab_cycle, unnamed_controls,
 };
 use crate::base::access::text_table_problems;
 use crate::base::context::ScreenRequest;
@@ -274,6 +274,18 @@ fn section_10_9_up_and_down_choose_the_page() {
     assert_eq!(focused_label(&harness).as_deref(), Some("Network"));
     assert!(has_text(&harness, "Relay address"));
     assert!(has_text(&harness, "Advanced"));
+}
+
+/// R11.8 (b) with section 10.1: inside the page list Up and Down reach all
+/// five pages and stop at the first and the last.
+#[test]
+fn r11_8_b_the_arrow_keys_reach_every_page() {
+    let view = menu_view();
+    let mut harness = harness(&view, Fixture::default(), State::default());
+    assert_eq!(
+        arrow_walk_down(&mut harness).expect("a sound group"),
+        ["Display", "Controls", "Interface", "Network", "Logging"]
+    );
 }
 
 /// Section 10.9: each page holds its settings.

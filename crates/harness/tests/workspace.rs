@@ -96,7 +96,6 @@ const CRATES: [Row; 13] = [
             "serde",
             "serde_json",
             "tracing-subscriber",
-            "tracing-appender",
             "tracing-log",
             "directories",
         ],
@@ -118,13 +117,13 @@ const CRATES: [Row; 13] = [
         name: "render",
         workspace: &["sim", "camera", "settings"],
         outside: &["wgpu", "bytemuck"],
-        development: &[],
+        development: &["toml"],
     },
     Row {
         name: "ui",
         workspace: &["sim", "protocol", "session", "settings", "camera", "render"],
         outside: &["egui"],
-        development: &["egui_kittest"],
+        development: &["egui_kittest", "toml"],
     },
     Row {
         name: "game",
@@ -158,7 +157,7 @@ const CRATES: [Row; 13] = [
 
 /// Section 2.2: the outside crates and their exact versions. `kira` is
 /// marked [Later] and is not in the manifest until its milestone.
-const VERSIONS: [(&str, &str); 23] = [
+const VERSIONS: [(&str, &str); 22] = [
     ("wgpu", "30.0.2"),
     ("winit", "0.30.13"),
     ("egui", "0.38.0"),
@@ -175,7 +174,6 @@ const VERSIONS: [(&str, &str); 23] = [
     ("arboard", "3.7.0"),
     ("tracing", "0.1.44"),
     ("tracing-subscriber", "0.3.23"),
-    ("tracing-appender", "0.2.5"),
     ("tracing-log", "0.2.0"),
     ("serde_json", "1.0.157"),
     ("bytemuck", "1.25.2"),

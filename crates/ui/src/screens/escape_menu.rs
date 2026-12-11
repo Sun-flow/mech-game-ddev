@@ -8,6 +8,8 @@
 //! not take, and pauses a match against the AI while it is open (section
 //! 4.1). This screen draws the menu as a dialog over the dimmed screen, asks
 //! the two questions, and sends `Command::Surrender` and `Command::Leave`.
+//! Over a replay (section 13.3) it offers Resume, Settings and Leave replay,
+//! which sends `Command::Leave` at once.
 
 use egui::{Id, RichText};
 use session::Command;
@@ -66,6 +68,12 @@ pub const SURRENDER: TextEntry = TextEntry {
 pub const LEAVE: TextEntry = TextEntry {
     key: "escape_menu.leave",
     english: "Leave match",
+};
+
+/// Section 13.3: in a replay, Leave replay takes the place of Leave match.
+pub const LEAVE_REPLAY: TextEntry = TextEntry {
+    key: "escape_menu.leave_replay",
+    english: "Leave replay",
 };
 
 /// Section 10.10: the question before a surrender.
@@ -154,6 +162,7 @@ pub const TEXT: &[TextEntry] = &[
     SETTINGS,
     SURRENDER,
     LEAVE,
+    LEAVE_REPLAY,
     SURRENDER_QUESTION,
     LEAVE_FORFEITS_QUESTION,
     LEAVE_QUESTION,
@@ -223,6 +232,9 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
         return;
     };
     let escape = in_match.escape;
+    // Section 13.3: a replay's menu offers Resume, Settings and Leave
+    // replay. Nothing is lost by leaving one, so it asks no question.
+    let replay = in_match.mode == PlayMode::Replay;
     let debug_tools = context.input.app.debug_tools;
     let status = status_line(in_match);
     let ctx = context.egui.clone();
@@ -230,6 +242,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     let mut asked = None;
     let mut resume = false;
     let mut settings = false;
+    let mut leave_replay = false;
     egui::Modal::new(Id::unique("escape_menu")).show(&ctx, |ui| {
         ui.set_width(MENU_WIDTH_POINTS);
         ui.vertical_centered_justified(|ui| {
@@ -245,22 +258,26 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
             }
             resume = resume_button.clicked();
             settings = ui.button(text(&SETTINGS)).clicked();
-            let surrender = ui.add_enabled(
-                escape.surrender.is_ok(),
-                egui::Button::new(text(&SURRENDER)),
-            );
-            if let Err(blocked) = escape.surrender {
-                ui.label(
-                    RichText::new(surrender_note(blocked, debug_tools))
-                        .small()
-                        .color(colour(COLOURS.muted_text)),
+            if replay {
+                leave_replay = ui.button(text(&LEAVE_REPLAY)).clicked();
+            } else {
+                let surrender = ui.add_enabled(
+                    escape.surrender.is_ok(),
+                    egui::Button::new(text(&SURRENDER)),
                 );
-            }
-            if surrender.clicked() {
-                asked = Some(Confirming::Surrender);
-            }
-            if ui.button(text(&LEAVE)).clicked() {
-                asked = Some(Confirming::Leave);
+                if let Err(blocked) = escape.surrender {
+                    ui.label(
+                        RichText::new(surrender_note(blocked, debug_tools))
+                            .small()
+                            .color(colour(COLOURS.muted_text)),
+                    );
+                }
+                if surrender.clicked() {
+                    asked = Some(Confirming::Surrender);
+                }
+                if ui.button(text(&LEAVE)).clicked() {
+                    asked = Some(Confirming::Leave);
+                }
             }
             if let Some(status) = &status {
                 ui.add_space(ITEM_SPACING_POINTS);
@@ -273,6 +290,9 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     }
     if settings {
         context.open(Screen::Settings);
+    }
+    if leave_replay {
+        context.out.commands.push(Command::Leave);
     }
     let Some(confirming) = state.confirming else {
         // The question opens from the next frame, so that the click that

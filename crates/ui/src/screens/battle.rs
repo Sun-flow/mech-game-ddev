@@ -27,11 +27,11 @@ use session::{Command, PresentationEvent};
 use settings::Action;
 use sim::{BattleEvent, BattleState, Fx, Unit, UnitId};
 
-use super::draft_ban::kind_name;
 use crate::base::context::{ScreenContext, text};
 use crate::base::focus::{self, Group, GroupAxis};
 use crate::base::pieces::{
-    NAME, NUMBER, clock, fill, hud_order, match_name, match_top_bar, team_swatch, thousands,
+    NAME, NUMBER, clock, fill, hud_order, kind_name, match_entry, match_name, match_top_bar,
+    team_swatch, thousands,
 };
 use crate::base::scale::{self, MATCH_BAR_HEIGHT_POINTS};
 use crate::base::text::TextEntry;
@@ -947,11 +947,7 @@ fn unit_card(
             world.radius(unit) * world.points_per_unit() + ITEM_SPACING_POINTS * 2.0,
             0.0,
         );
-    let entry = in_match
-        .players
-        .iter()
-        .find(|player| player.slot == unit.owner)
-        .map_or(0, |player| player.colour);
+    let entry = match_entry(in_match, unit.owner);
     let owner = match_name(in_match, unit.owner);
     let looks = context.looks;
     let weight = context.input.settings.interface.team_patterns;
