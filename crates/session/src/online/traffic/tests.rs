@@ -1,0 +1,1012 @@
+//! Online play with more than two seats (SPECS.md sections 7.1, 7.6, 7.12,
+//! 13.8 and rules R7.6, R7.11, R7.13, R7.20, R7.21): the host relaying to
+//! "every other client", the eight-client test (NE6), and a match that goes
+//! on after a player is out.
+//!
+//! These tests are inside the crate because the first milestone offers the
+//! duel layout only: no command opens a lobby on `test-8`, so the lobby of
+//! these tests is opened through the crate
+//! (`match_flow::open_online_lobby_on`). Everything else goes through the
+//! public interface, on the table of `tests/support`.
+
+mod api {
+    pub(crate) use crate::{
+        Command, RandomSource, Refusal, ReportRequest, Session, SessionConfig, TransportInput,
+        TransportRequest, draft, view,
+    };
+}
+#[path = "../../../tests/support/mod.rs"]
+mod support;
+
+use protocol::event::{EventKind, PhaseName, PlanInvalidReason};
+use protocol::hash::plan_commitment;
+use protocol::match_file::{AttemptStatus, FileEndReason, MatchOutcome, OutReason};
+use protocol::message::{
+    self as wire, AiBuilder, BattleSpeed, GoneReason, LobbyState, MatchSettings, PhaseKind, Seat,
+    SeatKind,
+};
+use protocol::plan::encode_round_plan;
+use protocol::{Commitment, MatchId, Message, Nonce, StateDigest};
+use sim::{LayoutId, PlannedPack, RoundPlan, Slot, TeamId, UnitId, UnitKind};
+
+use self::support::{FRAME_MS, Table, Wire, fixed_delay, in_zone, run_alive};
+use crate::view::{Banner, Confirmation};
+use crate::{Command, Refusal};
+
+/// The seats of `test-8`.
+const SEATS: u8 = 8;
+
+/// The settings a lobby opens with.
+const PLAIN: MatchSettings = MatchSettings {
+    walls: 0,
+    draft_ban: false,
+    ai_builder: AiBuilder::Random,
+};
+
+/// The lobby of `test-8` with "Player 1" to "Player n" in the first
+/// `people` seats, colours 1 to n, and the other seats empty.
+fn lobby_of(people: u8, ready: bool) -> LobbyState {
+    LobbyState {
+        layout: LayoutId::Test8 as u8,
+        settings: PLAIN,
+        seats: (0..SEATS)
+            .map(|slot| {
+                if slot < people {
+                    Seat {
+                        slot,
+                        kind: SeatKind::Person,
+                        name: format!("Player {}", slot + 1),
+                        colour: slot + 1,
+                        ready,
+                    }
+                } else {
+                    Seat {
+                        slot,
+                        kind: SeatKind::Empty,
+                        name: String::new(),
+                        colour: 0,
+                        ready: false,
+                    }
+                }
+            })
+            .collect(),
+    }
+}
+
+/// A table whose client 0 hosts a lobby on `test-8` as "Player 1", with the
+/// invite.
+///
+/// "Host match" opens its lobby on the duel when the transport answers. The
+/// match flow opens the lobby of this test on `test-8` before that answer
+/// (`open_online_lobby_on`, which exists for this test), and a lobby that
+/// is open is left as it is when the answer comes.
+fn test_8_host(seed: u64) -> (Table, String) {
+    let mut table = Table::new(seed);
+    let host = table.add();
+    table.ok(
+        host,
+        Command::Host {
+            name: "Player 1".to_string(),
+        },
+    );
+    crate::match_flow::open_online_lobby_on(
+        &mut table.clients[host].session,
+        "Player 1",
+        LayoutId::Test8,
+    );
+    table.until(FRAME_MS, 1_000, "the host's invite", |table| {
+        table.online(host, |online| online.invite.is_some())
+    });
+    let invite = table.online(host, |online| {
+        online.invite.expect("a host shows its invite").to_string()
+    });
+    (table, invite)
+}
+
+/// `count` bare clients join one after the other as "Player 2" onwards;
+/// what they heard while joining is taken.
+fn seat_wires(table: &mut Table, invite: &str, count: u8) -> Vec<Wire> {
+    let mut wires: Vec<Wire> = Vec::new();
+    for n in 0..count {
+        let mut wire = Wire::joiner(&table.network, invite);
+        table.step(FRAME_MS);
+        wire.hello(&format!("Player {}", n + 2));
+        table.step(FRAME_MS);
+        wires.push(wire);
+    }
+    for wire in &mut wires {
+        assert!(!wire.take().is_empty());
+    }
+    wires
+}
+
+/// A match on `test-8` between a session (the host, client 0) and seven
+/// bare clients in slots 1 to 7 (`wires[n]` holds slot n + 1), in Build 1.
+fn match_on_test_8() -> (Table, Vec<Wire>, MatchId) {
+    let (mut table, invite) = test_8_host(8);
+    let mut wires = seat_wires(&mut table, &invite, SEATS - 1);
+    for (wire, slot) in wires.iter_mut().zip(1..) {
+        wire.say(Message::SetReady(wire::SetReady {
+            from: slot,
+            ready: true,
+        }));
+    }
+    table.ok(0, Command::SetReady(true));
+    table.step(FRAME_MS);
+    table.ok(0, Command::StartMatch);
+    table.step(FRAME_MS);
+    let match_id = table.match_id(0);
+    for wire in &mut wires {
+        let heard = wire.take();
+        assert_eq!(
+            heard.last(),
+            Some(&Message::Phase(wire::Phase {
+                from: 0,
+                round: 1,
+                attempt: 0,
+                phase: PhaseKind::Build,
+            }))
+        );
+    }
+    (table, wires, match_id)
+}
+
+/// A table whose client 0 hosts a lobby on `test-8` as "Player 1", with
+/// `sessions` more clients in it as "Player 2" onwards, in slots 1 onwards.
+fn test_8_lobby(seed: u64, sessions: u8) -> (Table, String) {
+    let (mut table, invite) = test_8_host(seed);
+    for n in 1..=sessions {
+        let client = table.add();
+        table.join(client, &invite, &format!("Player {}", n + 1));
+    }
+    (table, invite)
+}
+
+/// Steps the table until `done` holds, for at most `most_ms`, with `wire`
+/// saying a `Ping` from `from` at every step, as a client that is alive
+/// does.
+fn until_alive(
+    table: &mut Table,
+    wire: &mut Wire,
+    from: u8,
+    most_ms: u64,
+    what: &str,
+    done: impl Fn(&Table) -> bool,
+) {
+    let mut waited = 0;
+    while !done(table) {
+        assert!(waited < most_ms, "not reached within {most_ms} ms: {what}");
+        run_alive(table, wire, from, FRAME_MS, FRAME_MS);
+        waited += FRAME_MS;
+    }
+}
+
+/// The slots of the players who are out, as a client's match state holds
+/// them.
+fn out_on(table: &Table, client: usize) -> Vec<u8> {
+    table.in_match(client, |view| {
+        view.state
+            .players
+            .iter()
+            .filter(|player| player.out)
+            .map(|player| player.slot.0)
+            .collect()
+    })
+}
+
+/// The build phases the host started with `Phase`, by round: each once,
+/// however many clients it went to.
+fn build_phases_said(table: &Table) -> Vec<u32> {
+    let mut rounds: Vec<u32> = table.clients[0]
+        .sent
+        .iter()
+        .filter_map(|message| match message {
+            Message::Phase(phase) if phase.phase == PhaseKind::Build => Some(phase.round),
+            _ => None,
+        })
+        .collect();
+    rounds.dedup();
+    rounds
+}
+
+/// What every bare client heard since the last call, by slot minus 1.
+fn heard_by_all(wires: &mut [Wire]) -> Vec<Vec<Message>> {
+    wires.iter_mut().map(Wire::take).collect()
+}
+
+/// Section 7.12: "8 simulated clients on the in-memory transport join a
+/// lobby on the test layout test-8, play two rounds with scripted plans,
+/// and verify every round." Nothing in the lobby, the plan exchange or the
+/// digests assumes two players: slots run from 0 to 7, the seats come from
+/// the layout, and commitments, reveals and digests are collected from
+/// every player still in the match.
+#[test]
+fn section_7_12_eight_clients_join_test_8_play_two_rounds_and_verify_every_round() {
+    let (mut table, invite) = test_8_host(0x88);
+    table.network.set_delay(fixed_delay(40));
+    for n in 1..SEATS {
+        let client = table.add();
+        table.join(client, &invite, &format!("Player {}", n + 1));
+    }
+    table.run(FRAME_MS, 200);
+    // R7.6: each got the lowest empty slot and the lowest free colour.
+    for client in 0..SEATS {
+        assert_eq!(
+            table.lobby(usize::from(client)),
+            Some((Slot(client), lobby_of(SEATS, false))),
+            "client {client}"
+        );
+    }
+
+    table.start();
+    let match_id = table.match_id(0);
+    for client in 0..usize::from(SEATS) {
+        assert_eq!(table.match_id(client), match_id);
+        assert_eq!(table.phase(client), Some(PhaseName::Build));
+    }
+
+    for round in 1..=2u32 {
+        // The scripted plans: every player buys one Sniper a round, inside
+        // its own deploy zone, which is read from the layout data.
+        for client in 0..usize::from(SEATS) {
+            let offset = 100 + 60 * round as i32;
+            table.buy(client, UnitKind::Sniper, offset, offset);
+        }
+        table.lock_in_all();
+        table.until_results_final(400_000);
+        for client in 0..usize::from(SEATS) {
+            assert_eq!(
+                table.result(client).map(|(confirmation, _)| confirmation),
+                Some(Confirmation::Verified),
+                "client {client}, round {round}"
+            );
+        }
+        table.continue_all();
+    }
+
+    let life_points = |client: usize| {
+        table.in_match(client, |view| {
+            view.state
+                .players
+                .iter()
+                .map(|player| (player.slot, player.lp, player.out))
+                .collect::<Vec<_>>()
+        })
+    };
+    let file = |client: usize| table.clients[client].files.last().expect("a file").clone();
+    for client in 0..usize::from(SEATS) {
+        assert_eq!(
+            table.statuses(client),
+            vec![AttemptStatus::Verified, AttemptStatus::Verified],
+            "client {client}"
+        );
+        // Every client holds the same match, and nobody adopted anything:
+        // each computed it (HR3).
+        assert_eq!(life_points(client), life_points(0));
+        assert_eq!(file(client), file(0));
+        assert_eq!(file(client).rounds.len(), 2);
+        assert_eq!(file(client).seats.len(), usize::from(SEATS));
+
+        // It compared digests with each of the seven others, and all were
+        // the same.
+        let me = &table.clients[client];
+        let mut senders = [0u32; Slot::COUNT];
+        for event in &me.events {
+            if let EventKind::DigestReceived { player, same, .. } = event.kind {
+                assert!(same, "client {client}: {event:?}");
+                senders[usize::from(player.0)] += 1;
+            }
+        }
+        for other in 0..usize::from(SEATS) {
+            // At least tick 0 and the last one of both rounds.
+            assert_eq!(senders[other] >= 4, other != client, "{senders:?}");
+        }
+        let names = me.event_names();
+        assert!(!names.contains(&"mismatch"));
+        assert!(!names.contains(&"player_late"));
+        assert!(me.reports.is_empty());
+    }
+    // Every round holds the plans of all eight players.
+    assert!(file(0).rounds.iter().all(|round| round.plans.len() == 8));
+}
+
+/// R7.11 with three or more players: "If it leaves two or more teams (only
+/// possible with three or more players), the plans that passed stay applied
+/// and the match goes on (Q86): after a build phase every client goes on to
+/// build phase n + 1 by itself, with no `Phase` from the host". R7.7: the
+/// host sends `Phase` to start "each build phase (except one that follows a
+/// plan that breaks the rules, R7.11)". Section 7.12: digests are collected
+/// from "every player still in the match".
+#[test]
+fn r7_11_with_eight_players_an_invalid_plan_puts_one_out_and_the_others_build_on_by_themselves() {
+    // Seven sessions in slots 0 to 6, and a bare client in slot 7.
+    let people = usize::from(SEATS - 1);
+    let (mut table, invite) = test_8_lobby(0x11, SEATS - 2);
+    let mut wire = Wire::joiner(&table.network, &invite);
+    table.step(FRAME_MS);
+    wire.hello("Player 8");
+    table.step(FRAME_MS);
+    wire.say(Message::SetReady(wire::SetReady {
+        from: 7,
+        ready: true,
+    }));
+    table.start();
+    let match_id = table.match_id(0);
+
+    // Round 1: every session buys one Sniper. The bare client commits to
+    // one plan and reveals another. Its `Reveal` comes before every
+    // `Commit` is in, and is kept (R7.19).
+    for client in 0..people {
+        table.buy(client, UnitKind::Sniper, 160, 160);
+    }
+    let said = |plan: &RoundPlan| {
+        let nonce = Nonce([0xA7; 32]);
+        let bytes = encode_round_plan(plan);
+        let commitment = plan_commitment(&match_id, 1, 0, PhaseKind::Build, 7, &nonce, &bytes);
+        let commit = Message::Commit(wire::Commit {
+            from: 7,
+            round: 1,
+            attempt: 0,
+            phase: PhaseKind::Build,
+            commitment,
+        });
+        let reveal = Message::Reveal(wire::Reveal {
+            from: 7,
+            round: 1,
+            attempt: 0,
+            phase: PhaseKind::Build,
+            nonce,
+            plan: bytes,
+        });
+        (commit, reveal)
+    };
+    let (commit, _) = said(&RoundPlan {
+        packs: Vec::new(),
+        techs: Vec::new(),
+    });
+    let (_, reveal) = said(&RoundPlan {
+        packs: vec![PlannedPack {
+            kind: UnitKind::Sniper as u8,
+            centre: in_zone(LayoutId::Test8, Slot(7), 160, 160),
+            rotated: false,
+            first_unit_id: UnitId::from_parts(Slot(7), 1),
+        }],
+        techs: Vec::new(),
+    });
+    wire.say(commit);
+    wire.say(reveal);
+    wire.take();
+    for client in 0..people {
+        table.ok(client, Command::LockIn);
+    }
+    until_alive(&mut table, &mut wire, 7, 10_000, "build 2", |table| {
+        (0..people).all(|client| table.in_match(client, |view| view.state.round) == 2)
+    });
+
+    // Every client reached the same verdict: the player in slot 7 is out,
+    // no battle was run, and the plans that passed are applied.
+    for client in 0..people {
+        assert_eq!(
+            table.phase(client),
+            Some(PhaseName::Build),
+            "client {client}"
+        );
+        assert_eq!(out_on(&table, client), vec![7], "client {client}");
+        assert_eq!(table.end(client), None);
+        table.in_match(client, |view| {
+            for player in &view.state.players {
+                let packs = usize::from(player.slot != Slot(7));
+                assert_eq!(player.packs.len(), packs, "{:?}", player.slot);
+            }
+        });
+        let me = &table.clients[client];
+        assert!(me.wrote(&EventKind::PlanInvalid {
+            player: Slot(7),
+            reason: PlanInvalidReason::Commitment,
+            index: None,
+        }));
+        assert!(me.wrote(&EventKind::Forfeit {
+            player: Slot(7),
+            reason: OutReason::InvalidPlan,
+        }));
+        assert_eq!(table.statuses(client), Vec::new());
+        assert!(!me.event_names().contains(&"battle_started"));
+        assert!(!me.event_names().contains(&"protocol_error"));
+    }
+    // "With no Phase from the host": the only one it said is the first.
+    assert_eq!(build_phases_said(&table), vec![1]);
+    // Breaking the rules of the game is no protocol error (R7.20): the
+    // player is out, and its connection stays.
+    let heard = wire.take();
+    assert!(
+        heard
+            .iter()
+            .all(|message| !matches!(message, Message::Phase(_) | Message::Gone(_))),
+        "{heard:?}"
+    );
+    assert_eq!(wire.closed, None);
+
+    // Round 2 is played by the seven who are left, and verified: nobody
+    // waits for a plan or a digest of the player who is out.
+    for client in 0..people {
+        table.ok(client, Command::LockIn);
+    }
+    until_alive(&mut table, &mut wire, 7, 400_000, "result 2", |table| {
+        (0..people).all(|client| {
+            table
+                .result(client)
+                .is_some_and(|(confirmation, _)| confirmation != Confirmation::Checking)
+        })
+    });
+    for client in 0..people {
+        assert_eq!(table.battle_of(client), Some((2, 0)));
+        assert_eq!(
+            table.statuses(client),
+            vec![AttemptStatus::Verified],
+            "client {client}"
+        );
+        let names = table.clients[client].event_names();
+        assert!(!names.contains(&"player_late"), "client {client}");
+        assert!(!names.contains(&"mismatch"), "client {client}");
+    }
+    assert_eq!(wire.closed, None);
+}
+
+/// R7.13 with three or more players: the round is not confirmed, "no LP
+/// changes are applied, ... and that player forfeits when the Result screen
+/// ends, which ends a duel with the remaining player as winner; with three
+/// or more players the match goes on while two or more teams are left
+/// (Q86)". R7.7: the `Phase` (n + 1, 0, build) follows from "the Result
+/// screen of a round n that was verified and did not decide the match, or,
+/// with three or more players, that was not confirmed while the match goes
+/// on".
+#[test]
+fn r7_13_with_eight_players_a_round_not_confirmed_is_followed_by_the_next_build_phase() {
+    let (mut table, _) = test_8_lobby(0x13, SEATS - 1);
+    table.start();
+    let life_points = |table: &Table, client: usize| {
+        table.in_match(client, |view| {
+            view.state
+                .players
+                .iter()
+                .map(|player| player.lp)
+                .collect::<Vec<_>>()
+        })
+    };
+    let lp_at_start = life_points(&table, 0);
+
+    // The players in opposite corners of the arena each buy one Sniper in
+    // the far corner of their zone: a battle in which the two must walk
+    // into range first.
+    table.buy(0, UnitKind::Sniper, 100, 100);
+    table.buy_far(7, UnitKind::Sniper, 100, 100);
+    table.lock_in_all();
+    for client in 0..usize::from(SEATS) {
+        assert_eq!(table.phase(client), Some(PhaseName::Battle));
+    }
+
+    // The game of the player in slot 3 quits before its battle has ended.
+    let gone = 3;
+    table.unplug(gone);
+    let left: Vec<usize> = (0..usize::from(SEATS)).filter(|c| *c != gone).collect();
+    table.until_results_final(400_000);
+    for client in &left {
+        assert_eq!(
+            table.result(*client).map(|(confirmation, _)| confirmation),
+            Some(Confirmation::NotConfirmed),
+            "client {client}"
+        );
+        assert_eq!(table.statuses(*client), vec![AttemptStatus::NotConfirmed]);
+        assert_eq!(life_points(&table, *client), lp_at_start);
+        // Forfeiting waits for the end of the Result screen.
+        assert_eq!(out_on(&table, *client), Vec::<u8>::new());
+    }
+    assert_eq!(build_phases_said(&table), vec![1]);
+
+    // The Result screen ends: the gone player forfeits, seven teams are
+    // left, and the host starts the next build phase.
+    table.continue_all();
+    for client in &left {
+        assert_eq!(
+            table.phase(*client),
+            Some(PhaseName::Build),
+            "client {client}"
+        );
+        assert_eq!(table.in_match(*client, |view| view.state.round), 2);
+        assert_eq!(out_on(&table, *client), vec![3], "client {client}");
+        assert_eq!(table.end(*client), None);
+        assert_eq!(life_points(&table, *client), lp_at_start);
+        let me = &table.clients[*client];
+        assert!(me.wrote(&EventKind::Forfeit {
+            player: Slot(3),
+            reason: OutReason::ConnectionLost,
+        }));
+        assert!(!me.event_names().contains(&"protocol_error"));
+    }
+    assert_eq!(build_phases_said(&table), vec![1, 2]);
+}
+
+/// R7.6: "Welcome with the lowest empty slot and the lowest free colour
+/// entry, then Lobby to every other client." Section 7.3, leaving: "the
+/// host empties the seat and sends Lobby"; section 7.6: "in the lobby the
+/// new Lobby message says it and no Gone is sent".
+#[test]
+fn r7_6_welcome_goes_to_the_joiner_and_lobby_to_every_other_client() {
+    let (mut table, invite) = test_8_host(1);
+    let lobby = |lobby: &LobbyState| {
+        vec![Message::Lobby(wire::Lobby {
+            from: 0,
+            lobby: lobby.clone(),
+        })]
+    };
+    let welcome = |slot: u8, lobby: &LobbyState| {
+        vec![Message::Welcome(wire::Welcome {
+            from: 0,
+            your_slot: slot,
+            lobby: lobby.clone(),
+        })]
+    };
+
+    let mut a = Wire::joiner(&table.network, &invite);
+    table.step(FRAME_MS);
+    a.hello("Player 2");
+    table.step(FRAME_MS);
+    assert_eq!(a.take(), welcome(1, &lobby_of(2, false)));
+
+    let mut b = Wire::joiner(&table.network, &invite);
+    table.step(FRAME_MS);
+    b.hello("Player 3");
+    table.step(FRAME_MS);
+    assert_eq!(b.take(), welcome(2, &lobby_of(3, false)));
+    assert_eq!(a.take(), lobby(&lobby_of(3, false)));
+
+    // The player in slot 1 leaves: its seat is empty again.
+    a.say(Message::Leave(wire::Leave { from: 1 }));
+    table.step(FRAME_MS);
+    let mut without_1 = lobby_of(3, false);
+    without_1.seats[1] = Seat {
+        slot: 1,
+        kind: SeatKind::Empty,
+        name: String::new(),
+        colour: 0,
+        ready: false,
+    };
+    assert_eq!(b.take(), lobby(&without_1));
+    assert_eq!(table.lobby(0), Some((Slot(0), without_1)));
+
+    // The next joiner gets the lowest empty slot, 1, and the lowest free
+    // colour, 2.
+    let mut c = Wire::joiner(&table.network, &invite);
+    table.step(FRAME_MS);
+    c.hello("Player 2");
+    table.step(FRAME_MS);
+    assert_eq!(c.take(), welcome(1, &lobby_of(3, false)));
+    assert_eq!(b.take(), lobby(&lobby_of(3, false)));
+}
+
+/// R7.15: "The host relays it to the players of that match and nobody
+/// else"; R7.1: "The host relays the messages marked 'relayed' ...,
+/// unchanged, to every other client; its own messages of those types go to
+/// every client."
+#[test]
+fn r7_15_the_host_relays_chat_to_every_other_client() {
+    let (mut table, invite) = test_8_host(2);
+    let mut wires = seat_wires(&mut table, &invite, 3);
+    // A connection that has not said Hello is no player of the lobby.
+    let mut stranger = Wire::joiner(&table.network, &invite);
+    table.step(FRAME_MS);
+
+    let hello = Message::Chat(wire::Chat {
+        from: 2,
+        text: "hello".to_string(),
+    });
+    wires[1].say(hello.clone());
+    table.step(FRAME_MS);
+    assert_eq!(
+        heard_by_all(&mut wires),
+        vec![vec![hello.clone()], Vec::new(), vec![hello.clone()]]
+    );
+    assert_eq!(table.chat(0), vec![(2, "hello".to_string())]);
+
+    table.ok(0, Command::SendChat("welcome".to_string()));
+    table.step(FRAME_MS);
+    let welcome = Message::Chat(wire::Chat {
+        from: 0,
+        text: "welcome".to_string(),
+    });
+    assert_eq!(heard_by_all(&mut wires), vec![vec![welcome]; 3]);
+    assert_eq!(stranger.take(), Vec::new());
+
+    // What the host drops (beyond 5 in 10 s) it does not relay.
+    for n in 0..6 {
+        wires[0].say(Message::Chat(wire::Chat {
+            from: 1,
+            text: format!("message {n}"),
+        }));
+    }
+    table.step(FRAME_MS);
+    let heard = heard_by_all(&mut wires);
+    assert_eq!(heard[0], Vec::new());
+    assert_eq!(heard[1].len(), 5);
+    assert_eq!(heard[1], heard[2]);
+}
+
+/// R7.20: "A message that passes these checks is relayed at once, whatever
+/// the host's own state then does with it (handles it, keeps it or ignores
+/// it), because clients need not be in the same state." R7.4: "A relayed
+/// message ... keeps the from of the player it came from".
+#[test]
+fn r7_20_relayed_messages_go_unchanged_to_every_other_client_at_once() {
+    let (mut table, mut wires, _) = match_on_test_8();
+    let relayed = vec![
+        // Handled by the host.
+        Message::Commit(wire::Commit {
+            from: 3,
+            round: 1,
+            attempt: 0,
+            phase: PhaseKind::Build,
+            commitment: Commitment([7; 32]),
+        }),
+        Message::Speed(wire::Speed {
+            from: 3,
+            speed: BattleSpeed::X2,
+        }),
+        Message::Chat(wire::Chat {
+            from: 3,
+            text: "hello".to_string(),
+        }),
+        // Kept by the host: it does not hold every Commit, has no battle
+        // and is not on a Result screen or on Game over.
+        Message::Reveal(wire::Reveal {
+            from: 3,
+            round: 1,
+            attempt: 0,
+            phase: PhaseKind::Build,
+            nonce: Nonce([8; 32]),
+            plan: vec![0, 0],
+        }),
+        Message::Digest(wire::Digest {
+            from: 3,
+            round: 1,
+            attempt: 0,
+            tick: 0,
+            last: false,
+            digest: StateDigest([9; 16]),
+        }),
+        Message::Continue(wire::Continue {
+            from: 3,
+            round: 1,
+            attempt: 0,
+        }),
+        Message::Rematch(wire::Rematch {
+            from: 3,
+            wanted: true,
+        }),
+        // Ignored by the host: round 0 is over.
+        Message::Continue(wire::Continue {
+            from: 3,
+            round: 0,
+            attempt: 0,
+        }),
+    ];
+    for message in relayed {
+        wires[2].say(message.clone());
+        table.step(FRAME_MS);
+        let heard = heard_by_all(&mut wires);
+        for (index, heard) in heard.iter().enumerate() {
+            if index == 2 {
+                assert_eq!(*heard, Vec::new(), "{message:?}");
+            } else {
+                assert_eq!(*heard, vec![message.clone()], "{message:?}");
+            }
+        }
+    }
+    // What goes to the host only is not relayed.
+    wires[2].say(Message::SetReady(wire::SetReady {
+        from: 3,
+        ready: false,
+    }));
+    wires[2].say(Message::Ping(wire::Ping { from: 3, n: 0 }));
+    table.step(FRAME_MS);
+    assert_eq!(heard_by_all(&mut wires), vec![Vec::new(); 7]);
+    wires[2].poll();
+    assert_eq!(wires[2].closed, None);
+
+    // The host's own relayed messages go to every client.
+    table.ok(0, Command::LockIn);
+    table.step(FRAME_MS);
+    let heard = heard_by_all(&mut wires);
+    assert!(matches!(heard[0][..], [Message::Commit(commit)] if commit.from == 0));
+    assert_eq!(heard, vec![heard[0].clone(); 7]);
+}
+
+/// R7.21: "The host takes Surrender messages one at a time ... and sends
+/// each to every client (the sender included), unless the match is already
+/// over or that player is already out: those it ignores." Section 7.12: "a
+/// surrender or a forfeit puts one player out and ends the match only when
+/// one team is left".
+#[test]
+fn r7_21_a_surrender_puts_one_player_out_and_the_match_ends_when_one_team_is_left() {
+    let (mut table, mut wires, _) = match_on_test_8();
+    let out = |table: &Table| {
+        table.in_match(0, |view| {
+            view.state
+                .players
+                .iter()
+                .filter(|player| player.out)
+                .map(|player| player.slot.0)
+                .collect::<Vec<_>>()
+        })
+    };
+    let surrender = |from: u8| Message::Surrender(wire::Surrender { from });
+
+    wires[2].say(surrender(3));
+    table.step(FRAME_MS);
+    assert_eq!(heard_by_all(&mut wires), vec![vec![surrender(3)]; 7]);
+    assert_eq!(out(&table), vec![3]);
+    assert_eq!(table.phase(0), Some(PhaseName::Build));
+
+    // Already out: ignored.
+    wires[2].say(surrender(3));
+    table.step(FRAME_MS);
+    assert_eq!(heard_by_all(&mut wires), vec![Vec::new(); 7]);
+
+    // The host's own: out at once, and the match goes on without it.
+    table.ok(0, Command::Surrender);
+    assert_eq!(out(&table), vec![0, 3]);
+    table.step(FRAME_MS);
+    assert_eq!(heard_by_all(&mut wires), vec![vec![surrender(0)]; 7]);
+    assert_eq!(table.end(0), None);
+    assert_eq!(table.refused(0, Command::Surrender), Refusal::NotNow);
+
+    for slot in [1u8, 2, 4, 5] {
+        wires[usize::from(slot) - 1].say(surrender(slot));
+    }
+    table.step(FRAME_MS);
+    assert_eq!(table.end(0), None);
+    heard_by_all(&mut wires);
+    // Two teams are left: 6 and 7.
+    wires[5].say(surrender(6));
+    table.step(FRAME_MS);
+    let end = table.end(0).expect("game over");
+    assert_eq!(end.outcome, MatchOutcome::Won);
+    assert_eq!(end.winner_team, Some(TeamId(7)));
+    assert_eq!(end.reason, FileEndReason::Surrender);
+    assert_eq!(end.out_slot, Some(Slot(6)));
+    assert_eq!(heard_by_all(&mut wires), vec![vec![surrender(6)]; 7]);
+    // "Unless the match is already over".
+    wires[6].say(surrender(7));
+    table.step(FRAME_MS);
+    assert_eq!(heard_by_all(&mut wires), vec![Vec::new(); 7]);
+}
+
+/// Section 7.6: "In a match the host tells the others with Gone (reason 1
+/// after a Leave, otherwise 2)". R7.20: a protocol error gives "Gone
+/// (reason 4) to everyone". In Build each of them forfeits at once, and
+/// the match goes on while more than one team is left.
+#[test]
+fn section_7_6_in_a_match_the_host_tells_the_others_who_is_gone_and_why() {
+    let (mut table, mut wires, _) = match_on_test_8();
+    let gone = |slot: u8, reason: GoneReason| {
+        Message::Gone(wire::Gone {
+            from: 0,
+            slot,
+            reason,
+        })
+    };
+
+    // The connection of slot 2 closes.
+    wires[1].close(protocol::CloseCode::Normal);
+    table.step(FRAME_MS);
+    let heard = heard_by_all(&mut wires);
+    for (index, heard) in heard.iter().enumerate() {
+        if index != 1 {
+            assert_eq!(*heard, vec![gone(2, GoneReason::ConnectionLost)]);
+        }
+    }
+    assert_eq!(
+        table.banner(0),
+        Some(Banner::Disconnected { slot: Slot(2) })
+    );
+
+    // Slot 4 leaves.
+    wires[3].say(Message::Leave(wire::Leave { from: 4 }));
+    table.step(FRAME_MS);
+    let heard = heard_by_all(&mut wires);
+    for (index, heard) in heard.iter().enumerate() {
+        if index != 1 && index != 3 {
+            assert_eq!(*heard, vec![gone(4, GoneReason::Left)]);
+        }
+    }
+
+    // Slot 5 commits a protocol error: everyone hears it, slot 5 included.
+    wires[4].say(Message::Lobby(wire::Lobby {
+        from: 5,
+        lobby: lobby_of(8, true),
+    }));
+    table.step(FRAME_MS);
+    let heard = heard_by_all(&mut wires);
+    for (index, heard) in heard.iter().enumerate() {
+        if index != 1 && index != 3 {
+            assert_eq!(*heard, vec![gone(5, GoneReason::ProtocolError)]);
+        }
+    }
+    assert_eq!(wires[4].closed_with(), Some(1));
+
+    table.in_match(0, |view| {
+        let out: Vec<u8> = view
+            .state
+            .players
+            .iter()
+            .filter(|player| player.out)
+            .map(|player| player.slot.0)
+            .collect();
+        assert_eq!(out, vec![2, 4, 5]);
+        let gone: Vec<u8> = view
+            .players
+            .iter()
+            .filter(|player| player.gone)
+            .map(|player| player.slot.0)
+            .collect();
+        assert_eq!(gone, vec![2, 4, 5]);
+    });
+    assert_eq!(table.end(0), None);
+    assert_eq!(table.phase(0), Some(PhaseName::Build));
+    assert_eq!(
+        table.banner(0),
+        Some(Banner::Disconnected { slot: Slot(5) })
+    );
+    table.online(0, |online| {
+        let slots: Vec<u8> = online.connections.iter().map(|c| c.slot.0).collect();
+        assert_eq!(slots, vec![1, 3, 6, 7]);
+    });
+}
+
+/// The slots a client shows as muted (section 10.11).
+fn muted_on(table: &Table, client: usize) -> Vec<u8> {
+    table.online(client, |online| {
+        let muted = online.chat.expect("chat").muted;
+        (0u8..)
+            .zip(muted)
+            .filter(|(_, muted)| *muted)
+            .map(|(slot, _)| slot)
+            .collect()
+    })
+}
+
+/// The client mutes the players in `slots`.
+fn mute(table: &mut Table, client: usize, slots: &[u8]) {
+    for slot in slots {
+        table.ok(
+            client,
+            Command::SetMuted {
+                slot: Slot(*slot),
+                muted: true,
+            },
+        );
+    }
+}
+
+/// A session (client 0) in the lobby of a bare host on `test-8`, in slot 1,
+/// with "Player 1" to "Player n" in the first `people` seats.
+fn test_8_lobby_of_wire_host(people: u8) -> (Table, Wire) {
+    let mut table = Table::new(0x3B);
+    let (mut host, invite) = Wire::host(&table.network);
+    let joiner = table.add();
+    table.ok(
+        joiner,
+        Command::Join {
+            invite,
+            name: "Player 2".to_string(),
+        },
+    );
+    table.run(FRAME_MS, 3 * FRAME_MS);
+    assert!(!host.take().is_empty());
+    host.say(Message::Welcome(wire::Welcome {
+        from: 0,
+        your_slot: 1,
+        lobby: lobby_of(people, false),
+    }));
+    table.step(FRAME_MS);
+    assert_eq!(table.lobby(0), Some((Slot(1), lobby_of(people, false))));
+    (table, host)
+}
+
+/// Section 10.11: "A mute lasts as long as the session with that player
+/// (the lobby, the match and its rematches)". On a client in the lobby the
+/// host's `Lobby` says who left (section 7.6): the mute of a player whose
+/// seat is emptied ends there, and the next player in that seat is muted by
+/// nobody. A `Lobby` that says something else leaves a mute as it is.
+#[test]
+fn section_10_11_on_a_client_a_mute_ends_when_the_lobby_shows_the_seat_emptied() {
+    let (mut table, invite) = test_8_lobby(0x3A, 2);
+    mute(&mut table, 1, &[0, 2]);
+
+    table.ok(2, Command::SetReady(true));
+    table.until(FRAME_MS, 1_000, "the ready on client 1", |table| {
+        table
+            .lobby(1)
+            .is_some_and(|(_, lobby)| lobby.seats[2].ready)
+    });
+    assert_eq!(muted_on(&table, 1), vec![0, 2]);
+
+    table.ok(2, Command::Leave);
+    table.until(FRAME_MS, 1_000, "the empty seat on client 1", |table| {
+        table
+            .lobby(1)
+            .is_some_and(|(_, lobby)| lobby.seats[2].kind == SeatKind::Empty)
+    });
+    assert_eq!(muted_on(&table, 1), vec![0]);
+
+    // The next player in seat 2 is heard.
+    let next = table.add();
+    table.join(next, &invite, "Player 4");
+    assert_eq!(table.lobby(next).map(|(slot, _)| slot), Some(Slot(2)));
+    table.ok(next, Command::SendChat("hello".to_string()));
+    table.run(FRAME_MS, 3 * FRAME_MS);
+    assert_eq!(table.chat(1), vec![(2, "hello".to_string())]);
+    assert_eq!(muted_on(&table, 1), vec![0]);
+}
+
+/// Section 10.11: the session with a player is over, too, when one `Lobby`
+/// shows another player in their seat: the mute does not pass to whoever
+/// sits there next. A seat whose player only changed colour and ready keeps
+/// its mute.
+#[test]
+fn section_10_11_on_a_client_a_mute_ends_when_the_lobby_shows_another_player_in_the_seat() {
+    let (mut table, mut host) = test_8_lobby_of_wire_host(4);
+    mute(&mut table, 0, &[2, 3]);
+    let mut lobby = lobby_of(4, false);
+    lobby.seats[2].name = "Player 9".to_string();
+    lobby.seats[3].colour = 8;
+    lobby.seats[3].ready = true;
+    host.say(Message::Lobby(wire::Lobby {
+        from: 0,
+        lobby: lobby.clone(),
+    }));
+    table.step(FRAME_MS);
+    assert_eq!(table.lobby(0), Some((Slot(1), lobby)));
+    assert_eq!(muted_on(&table, 0), vec![3]);
+}
+
+/// Section 10.11 in a match: the host's `Gone` says whose session is over
+/// (section 7.6), and that player's mute ends on a client as it does on the
+/// host. When the host itself is gone, "a client ... treats every other
+/// player as gone": no mute is left.
+#[test]
+fn section_10_11_on_a_client_a_mute_ends_when_the_player_is_gone_from_the_match() {
+    let (mut table, mut host) = test_8_lobby_of_wire_host(SEATS);
+    host.say(Message::Start(wire::Start {
+        from: 0,
+        match_id: MatchId([0x4D; 16]),
+        lobby: lobby_of(SEATS, true),
+    }));
+    host.say(Message::Phase(wire::Phase {
+        from: 0,
+        round: 1,
+        attempt: 0,
+        phase: PhaseKind::Build,
+    }));
+    table.step(FRAME_MS);
+    assert_eq!(table.phase(0), Some(PhaseName::Build));
+    mute(&mut table, 0, &[0, 2, 3]);
+
+    host.say(Message::Gone(wire::Gone {
+        from: 0,
+        slot: 2,
+        reason: GoneReason::Left,
+    }));
+    table.step(FRAME_MS);
+    table.in_match(0, |view| assert!(view.players[2].gone));
+    assert_eq!(muted_on(&table, 0), vec![0, 3]);
+
+    host.say(Message::Gone(wire::Gone {
+        from: 0,
+        slot: 0,
+        reason: GoneReason::Left,
+    }));
+    host.close(protocol::CloseCode::Normal);
+    table.run(FRAME_MS, 2 * FRAME_MS);
+    table.in_match(0, |view| assert!(view.players[0].gone));
+    assert_eq!(muted_on(&table, 0), Vec::<u8>::new());
+}
