@@ -1652,6 +1652,23 @@ fn r7_7_with_eight_players_a_player_who_is_out_follows_the_host_into_a_replay() 
         assert_eq!(count_named(&table, client, "protocol_error"), 0);
         assert_eq!(count_named(&table, client, "connection_lost"), 0);
     }
+    // The replay it ran is the replay the host ran: both games are honest,
+    // so the two battles end on the same tick, with the same survivors and
+    // the same final digest (HR3). The seed of a replay differs from that
+    // of attempt 0 (section 7.4), and so does its end: a replay from the
+    // wrong seed, or the battle of attempt 0 run again, would not pass.
+    let replay_ended = |client: usize| {
+        table.clients[client]
+            .events
+            .iter()
+            .find(|event| event.kind.name() == "battle_ended" && event.context.attempt == Some(1))
+            .map(|event| (event.context.tick, event.kind.clone()))
+            .expect("the end of the replay")
+    };
+    assert_eq!(replay_ended(watcher), replay_ended(0));
+    let host_ended = battles_ended_on(&table, 0);
+    assert_eq!(host_ended.len(), 2);
+    assert_ne!(host_ended[0], host_ended[1], "attempt 0 and its replay");
     // The one who is out never finished attempt 0; its replay differed from
     // the corrupted game like everybody's.
     assert_eq!(
