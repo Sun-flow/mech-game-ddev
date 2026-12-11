@@ -140,6 +140,8 @@ fn section_12_9_the_proportions_and_times() {
     assert_eq!(*render::look::proportions(), expected);
 }
 
+/// Section 12.12: every row of the table of world colours (Q207, Q212), and
+/// the ink of the patterns of section 12.6.
 #[test]
 fn section_12_12_the_world_colours() {
     let expected = WorldColours {
