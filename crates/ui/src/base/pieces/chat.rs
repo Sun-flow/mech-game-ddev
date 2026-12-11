@@ -218,6 +218,26 @@ pub fn show_chat(context: &mut ScreenContext<'_, '_>, state: &mut ChatState) {
     }
 }
 
+/// The id of the closed chat lines' area.
+fn closed_area_id() -> Id {
+    Id::unique("chat_closed")
+}
+
+/// Where the closed chat lines were drawn in the last frame: the top of
+/// their area, in points, or `None` while no line shows. A screen that
+/// puts something at the lower left above the chat (the Battle screen's
+/// unit counts, section 10.6) reads it.
+pub fn closed_chat_top(ctx: &egui::Context) -> Option<f32> {
+    ctx.memory(|memory| {
+        let layer = egui::LayerId::new(Order::Middle, closed_area_id());
+        if memory.areas().visible_last_frame(&layer) {
+            memory.area_rect(closed_area_id()).map(|rect| rect.top())
+        } else {
+            None
+        }
+    })
+}
+
 /// The closed state: new messages at the lower left, each as swatch, name
 /// and text, for 8 s, then fading out. A click on them opens the panel.
 fn show_closed(
@@ -242,7 +262,7 @@ fn show_closed(
         return;
     }
     let inset = bottom_inset(context.input.view);
-    let clicked = egui::Area::new(Id::unique("chat_closed"))
+    let clicked = egui::Area::new(closed_area_id())
         .order(Order::Middle)
         .anchor(Align2::LEFT_BOTTOM, egui::vec2(PANEL_MARGIN_POINTS, -inset))
         .interactable(true)

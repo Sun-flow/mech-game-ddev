@@ -4,14 +4,15 @@
 use super::*;
 
 /// Section 10.13: "the interface scale setting, which runs from 75% to
-/// 200%"; section 12.11: "in steps of 5%".
+/// 200%"; section 12.11: in steps of 1% (Q118), so "every scale" of 10.13
+/// and R11.8 is every whole per cent.
 #[test]
-fn section_10_13_the_scales_run_from_75_to_200_in_steps_of_5() {
+fn section_10_13_the_scales_run_from_75_to_200_in_steps_of_1() {
     let scales: Vec<u32> = every_scale().collect();
     assert_eq!(scales.first(), Some(&75));
     assert_eq!(scales.last(), Some(&200));
-    assert_eq!(scales.len(), 26);
-    assert!(scales.windows(2).all(|pair| pair[1] - pair[0] == 5));
+    assert_eq!(scales.len(), 126);
+    assert!(scales.windows(2).all(|pair| pair[1] - pair[0] == 1));
 }
 
 /// Section 10.13: "One point is one logical pixel ... times the interface
