@@ -1,0 +1,810 @@
+//! The frame loop without a window (SPECS.md section 5.4): everything a
+//! frame does between the window's events and the drawing. The event loop
+//! hands it key names, pointer positions, the time and the interface
+//! library's input, and carries out the few things only a window or the
+//! operating system can do, which come back as [`Effect`]s. A test drives
+//! the same code with a fake clock, fake input and a seeded random source.
+
+use std::num::NonZeroUsize;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Instant;
+
+use camera::{Camera, CameraFrame, CameraInput, ScreenPoint, ViewRect};
+use egui_winit::egui;
+use protocol::event::{DisplayModeName, DisplayOutcome};
+use protocol::{EventContext, EventKind, GameEvent, MatchId};
+use session::view::Place;
+use session::{Command, Output, PresentationEvent, RandomSource, Session, SessionConfig};
+use settings::{Action, Bindings, DisplayMode, Settings};
+use sim::BattleEvent;
+use ui::debug::DebugViewChoices;
+use ui::frame::{AppRequest, AppStatus, DebugTimings, Monitor, UiInput, UiOutput, WorldOverlay};
+
+use crate::clock::{FrameTimes, TickTimes};
+use crate::display::{
+    Confirmation, DisplayChoice, DisplayPlan, MonitorInfo, apply_staged, file_settings, resolve,
+    toggled_mode, ui_monitors,
+};
+use crate::input::{Gate, InputLayer, KeyPress, KeyRoute};
+use crate::logsink::{LogSink, hand_to_log, levels_of};
+use crate::startup::save_settings;
+use crate::transport::Online;
+use crate::worker::Worker;
+use crate::{scene, tools};
+
+#[cfg(test)]
+mod tests;
+
+/// The longest display name, in characters (section 12.11).
+const NAME_LIMIT: usize = 24;
+
+/// The most clipboard text that is kept, in characters. The clipboard is
+/// outside input (R5.5) and may hold anything; the one field that takes it
+/// holds 512 characters (section 10.2).
+const CLIPBOARD_LIMIT: usize = 4_096;
+
+/// What `game` is told when it starts.
+#[derive(Clone, Debug)]
+pub struct CoreConfig {
+    /// The game's version, as Cargo knows it.
+    pub game_version: String,
+    /// Whether the debug tools are on (section 13.7).
+    pub debug_tools: bool,
+    /// `--debug-corrupt TICK` (section 13.7).
+    pub corrupt_tick: Option<u32>,
+    /// The settings in effect at start.
+    pub settings: Settings,
+    /// The key bindings as the settings file holds them, where the start
+    /// changed those in effect without writing them (Q75, a debug action's
+    /// contested key).
+    pub file_bindings: Option<Bindings>,
+    /// Where the settings file is written; `None` where the system gives no
+    /// settings folder.
+    pub settings_path: Option<PathBuf>,
+    /// Whether the log folder is a custom one (section 10.9).
+    pub log_dir_custom: bool,
+}
+
+/// The window as the frame needs to know it.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct WindowInfo {
+    /// The width of its drawable area, in logical pixels.
+    pub width: f32,
+    /// The height.
+    pub height: f32,
+    /// Physical pixels per logical pixel.
+    pub scale_factor: f32,
+    /// Whether the window is fullscreen at this moment.
+    pub fullscreen: bool,
+}
+
+/// Something only the window or the operating system can do, which the
+/// event loop carries out after the frame.
+#[derive(Clone, PartialEq, Debug)]
+pub enum Effect {
+    /// Close the game.
+    Quit,
+    /// Put this text on the clipboard.
+    CopyToClipboard(String),
+    /// Read the clipboard and hand the text to [`Core::clipboard_read`].
+    ReadClipboard,
+    /// Ask the system's file manager to show this folder (section 13.1).
+    /// The path contains the user's name and is never logged or shown.
+    OpenFolder(PathBuf),
+    /// Put the window into this display mode (section 10.9).
+    SetDisplay {
+        /// What the window is to be.
+        plan: DisplayPlan,
+        /// Whether a windowed window is moved to the plan's monitor,
+        /// centred: after a change of Monitor.
+        centre: bool,
+    },
+}
+
+/// What the interface's last frame left: for the drawing, for the events
+/// that follow it, and for the next frame to carry out.
+#[derive(Debug, Default)]
+struct Shown {
+    arena_view: ViewRect,
+    menu_open: bool,
+    text_field_focused: bool,
+    world: WorldOverlay,
+    debug_views: DebugViewChoices,
+    /// What the player asked of the match; the next frame hands the
+    /// commands to the session before its update.
+    commands: Vec<Command>,
+    /// What a screen asked of `game`.
+    requests: Vec<AppRequest>,
+    /// The interface's part of the camera's input, for the next frame's
+    /// camera step.
+    camera: CameraInput,
+}
+
+/// The game without its window.
+pub struct Core {
+    game_version: String,
+    debug_tools: bool,
+    log_dir_custom: bool,
+    settings_path: Option<PathBuf>,
+    /// The client settings in effect.
+    settings: Settings,
+    /// The key bindings the file keeps in place of those in effect, until
+    /// the player applies settings.
+    file_bindings: Option<Bindings>,
+    session: Session,
+    ui: ui::Ui,
+    camera: Camera,
+    /// The match the camera was started for (section 10.12, "Start").
+    camera_of: Option<MatchId>,
+    input: InputLayer,
+    online: Online,
+    log: Arc<dyn LogSink>,
+    worker: Worker,
+    shown: Shown,
+    /// The presentation events of the last update, for the interface's next
+    /// frame.
+    ui_events: Vec<PresentationEvent>,
+    /// The battle events of the last update, for the renderer.
+    battle_events: Vec<BattleEvent>,
+    /// The clipboard's text, once it was read.
+    clipboard: Option<String>,
+    monitors: Vec<MonitorInfo>,
+    listed_monitors: Vec<Monitor>,
+    exclusive_available: bool,
+    /// The display mode in effect.
+    plan: DisplayPlan,
+    /// "Keep these settings?", while it awaits its answer.
+    confirmation: Option<Confirmation>,
+    /// The match whose file was kept, with the file's name.
+    kept_match_file: Option<(MatchId, String)>,
+    /// Section 10.2: "That match file could not be read."
+    match_file_unreadable: bool,
+    times: FrameTimes,
+    ticks: TickTimes,
+    now_ms: u64,
+    window: WindowInfo,
+    effects: Vec<Effect>,
+    /// The camera and the arena view of the interface's last pass.
+    #[cfg(test)]
+    interface_saw: Option<(Camera, ViewRect)>,
+}
+
+impl Core {
+    /// The game at the main menu.
+    pub fn new(config: CoreConfig, random: Box<dyn RandomSource>, log: Arc<dyn LogSink>) -> Core {
+        let session_config = SessionConfig {
+            game_version: config.game_version.clone(),
+            corrupt_tick: config.corrupt_tick,
+        };
+        let plan = resolve(&config.settings.display, &[], true);
+        Core {
+            game_version: config.game_version,
+            debug_tools: config.debug_tools,
+            log_dir_custom: config.log_dir_custom,
+            settings_path: config.settings_path,
+            settings: config.settings,
+            file_bindings: config.file_bindings,
+            session: Session::new(session_config, random),
+            ui: ui::Ui::new(),
+            camera: Camera::default(),
+            camera_of: None,
+            input: InputLayer::new(),
+            online: Online,
+            worker: Worker::start(Arc::clone(&log), session::report::rerun),
+            log,
+            shown: Shown::default(),
+            ui_events: Vec::new(),
+            battle_events: Vec::new(),
+            clipboard: None,
+            monitors: Vec::new(),
+            listed_monitors: Vec::new(),
+            exclusive_available: true,
+            plan,
+            confirmation: None,
+            kept_match_file: None,
+            match_file_unreadable: false,
+            times: FrameTimes::default(),
+            ticks: TickTimes::default(),
+            now_ms: 0,
+            window: WindowInfo {
+                width: 0.0,
+                height: 0.0,
+                scale_factor: 1.0,
+                fullscreen: false,
+            },
+            effects: Vec::new(),
+            #[cfg(test)]
+            interface_saw: None,
+        }
+    }
+
+    // -----------------------------------------------------------------
+    // Step 1, as the window's events arrive.
+    // -----------------------------------------------------------------
+
+    /// A key went down. The answer says whether the interface is to see it.
+    pub fn key_pressed(&mut self, press: &KeyPress) -> KeyRoute {
+        let gate = self.gate();
+        self.input
+            .key_pressed(press, &self.settings.controls.bindings, gate)
+    }
+
+    /// A key went up. Returns whether the interface is to see the release.
+    pub fn key_released(&mut self, key: &str) -> bool {
+        self.input.key_released(key)
+    }
+
+    /// The cursor moved, in logical pixels; `None` when it left the window.
+    pub fn cursor_moved(&mut self, position: Option<ScreenPoint>) {
+        self.input.cursor_moved(position);
+    }
+
+    /// The middle button went down or up. `over_interface` says whether a
+    /// panel of the interface floats under the cursor.
+    pub fn middle_button(&mut self, pressed: bool, over_interface: bool) {
+        self.input
+            .middle_button(pressed, self.shown.arena_view, over_interface);
+    }
+
+    /// The wheel turned by `notches`; positive zooms in.
+    pub fn wheel(&mut self, notches: f32, over_interface: bool) {
+        self.input
+            .wheel(notches, self.shown.arena_view, over_interface);
+    }
+
+    /// The window lost the keyboard focus.
+    pub fn focus_lost(&mut self) {
+        self.input.focus_lost();
+    }
+
+    /// The monitors and their modes, read at start and again when monitors
+    /// change, and whether this display system has exclusive fullscreen.
+    ///
+    /// The display plan names its monitor by its place in the list, so it
+    /// is resolved again. When the monitor a fullscreen window is on is
+    /// gone, the window moves to the one the settings now resolve to
+    /// (section 10.9: "If the saved monitor is gone, the primary monitor is
+    /// used"); the setting stays. A windowed window is the system's to
+    /// place.
+    pub fn set_monitors(&mut self, monitors: Vec<MonitorInfo>, exclusive_available: bool) {
+        let name_of = |plan: &DisplayPlan, monitors: &[MonitorInfo]| {
+            let monitor = plan.monitor.and_then(|index| monitors.get(index));
+            monitor.map(|monitor| monitor.name.clone())
+        };
+        let was_on = name_of(&self.plan, &self.monitors);
+        self.listed_monitors = ui_monitors(&monitors);
+        self.monitors = monitors;
+        self.exclusive_available = exclusive_available;
+
+        let resolved = resolve(
+            &self.settings.display,
+            &self.monitors,
+            self.exclusive_available,
+        );
+        let now_on = name_of(&resolved, &self.monitors);
+        // Before the first list was read the window was on no monitor, and
+        // with no monitor listed there is none to move to.
+        let moved = was_on.is_some() && now_on.is_some() && was_on != now_on;
+        if moved && resolved.mode != DisplayMode::Windowed {
+            self.set_display(false, DisplayOutcome::Applied);
+        } else {
+            // The mode in effect stays; only the monitor's place in the
+            // list is read again.
+            self.plan.monitor = resolved.monitor;
+        }
+    }
+
+    /// The display mode the window starts in: the settings resolved against
+    /// the monitors that are there.
+    pub fn start_display(&mut self) -> DisplayPlan {
+        self.plan = resolve(
+            &self.settings.display,
+            &self.monitors,
+            self.exclusive_available,
+        );
+        self.plan
+    }
+
+    /// The clipboard was read, for [`Effect::ReadClipboard`]. A clipboard
+    /// that holds no text reads as empty text.
+    pub fn clipboard_read(&mut self, text: Option<String>) {
+        let text = text.unwrap_or_default();
+        self.clipboard = Some(text.chars().take(CLIPBOARD_LIMIT).collect());
+    }
+
+    // -----------------------------------------------------------------
+    // One frame.
+    // -----------------------------------------------------------------
+
+    /// One frame of section 5.4, up to the drawing itself. `now_us` is the
+    /// time since the program started; `raw` is what the interface library
+    /// is given for this frame. The interface's picture comes back, to be
+    /// painted over the world.
+    ///
+    /// The interface is laid out in step 5, after the update and the
+    /// camera, so that what it puts on the arena goes through the camera
+    /// and the state the world is drawn with. What it returns is therefore
+    /// carried out at the start of the next frame: its commands before
+    /// that frame's update ("what a command causes comes out of the next
+    /// update"), its camera input in that frame's camera step. The window's
+    /// events are still handed on in the order of step 1, as they arrive
+    /// ([`Core::key_pressed`]), and the actions they fired are this
+    /// frame's.
+    pub fn frame(
+        &mut self,
+        now_us: u64,
+        ctx: &egui::Context,
+        mut raw: egui::RawInput,
+        window: WindowInfo,
+    ) -> egui::FullOutput {
+        let time = self.times.advance(now_us);
+        self.now_ms = time.now_ms;
+        self.window = window;
+        self.remember_window_size();
+
+        // Step 1: the actions that began, and what the interface's last
+        // frame asked for.
+        let began = self.input.take_actions();
+        if began.contains(&Action::DisplayToggleFullscreen) {
+            self.toggle_fullscreen();
+        }
+        self.carry_out_what_the_interface_asked();
+        self.revert_display_when_time_is_up();
+
+        // Steps 2 and 3: the update, with the battle ticks that are due.
+        let arrived = self.online.poll();
+        let update_started = Instant::now();
+        let output = self.session.update(time.now_ms, arrived);
+        let update_us = u64::try_from(update_started.elapsed().as_micros()).unwrap_or(u64::MAX);
+        self.ticks.record(output.ticks_run, update_us);
+        self.route(output);
+
+        // Step 4: the camera, in the arena view that is on screen.
+        self.advance_camera(&began, time.dt_s);
+
+        // Step 5: the interface, over the state and the camera the world
+        // is drawn with.
+        let (mut picture, mut out) = self.interface_frame(ctx, raw.take(), &began, true);
+        if self.start_camera(out.arena_view) {
+            // The first frame of a match: only now is it known which arena
+            // view the camera starts in. The interface is laid out again
+            // through the started camera, as the interface library does it
+            // for a pass it discards: with the same input less its events.
+            let (newer, again) = self.interface_frame(ctx, raw.take(), &[], false);
+            picture.append(newer);
+            let UiOutput {
+                mut commands,
+                mut requests,
+                ..
+            } = out;
+            out = again;
+            commands.append(&mut out.commands);
+            requests.append(&mut out.requests);
+            out.commands = commands;
+            out.requests = requests;
+        }
+        self.shown = Shown {
+            arena_view: out.arena_view,
+            menu_open: out.menu_open,
+            text_field_focused: out.text_field_focused,
+            world: out.world,
+            debug_views: out.debug_views,
+            commands: out.commands,
+            requests: out.requests,
+            camera: out.camera,
+        };
+        picture
+    }
+
+    /// Step 5: hands `draw` what the renderer draws the world from: the
+    /// battle state and the draft plan from the session's view, the camera,
+    /// and what the Build screen holds.
+    pub fn with_world<R>(&self, draw: impl FnOnce(&render::FrameInput<'_>) -> R) -> R {
+        let view = self.session.view();
+        let input = render::FrameInput {
+            camera: &self.camera,
+            view: self.shown.arena_view,
+            scale_factor: self.window.scale_factor,
+            settings: &self.settings.interface,
+            now_ms: self.now_ms,
+            world: scene::world(&view, &self.shown.world, &self.battle_events),
+            debug: scene::debug_views(self.shown.debug_views),
+        };
+        draw(&input)
+    }
+
+    /// What the frame left for the event loop to carry out.
+    pub fn take_effects(&mut self) -> Vec<Effect> {
+        std::mem::take(&mut self.effects)
+    }
+
+    /// The game closes: what the last frame's screen asked of `game` is
+    /// still done (a name to save, settings to apply), the window's size is
+    /// written (section 10.9), and the log writes what it was handed.
+    pub fn closing(&mut self) {
+        for request in std::mem::take(&mut self.shown.requests) {
+            self.request(request);
+        }
+        self.write_settings();
+        self.log.flush();
+    }
+
+    /// The client settings in effect.
+    pub fn settings(&self) -> &Settings {
+        &self.settings
+    }
+
+    /// The display mode in effect.
+    #[cfg(test)]
+    pub fn display_plan(&self) -> DisplayPlan {
+        self.plan
+    }
+
+    /// What decides where a key press goes now: the state of the game, and
+    /// whether a text field or a menu had the input in the last frame.
+    pub fn gate(&self) -> Gate {
+        Gate {
+            context: scene::input_context(&self.session.view(), self.debug_tools),
+            text_field: self.shown.text_field_focused,
+            menu_open: self.shown.menu_open,
+        }
+    }
+
+    // -----------------------------------------------------------------
+    // Step 5: the interface, and step 1 of the frame after it.
+    // -----------------------------------------------------------------
+
+    /// Hands on what the interface's last frame returned: the commands to
+    /// the session, the requests to `game` itself.
+    fn carry_out_what_the_interface_asked(&mut self) {
+        for command in std::mem::take(&mut self.shown.commands) {
+            self.command(command);
+        }
+        for request in std::mem::take(&mut self.shown.requests) {
+            self.request(request);
+        }
+    }
+
+    /// Runs the interface for this frame and returns its picture and what
+    /// the player asked for. `first_pass` is false when the frame lays the
+    /// interface out a second time: that pass is told of nothing that
+    /// happened, because the first was.
+    fn interface_frame(
+        &mut self,
+        ctx: &egui::Context,
+        raw: egui::RawInput,
+        began: &[Action],
+        first_pass: bool,
+    ) -> (egui::FullOutput, UiOutput) {
+        let captured_key = self.input.take_captured();
+        let events: &[PresentationEvent] = if first_pass { &self.ui_events } else { &[] };
+        let view = self.session.view();
+        let match_id = match &view.place {
+            Place::Match(in_match) => Some(in_match.match_id),
+            _ => None,
+        };
+        let kept_match_file = self
+            .kept_match_file
+            .as_ref()
+            .filter(|(kept, _)| Some(*kept) == match_id)
+            .map(|(_, name)| name.as_str());
+        let app = AppStatus {
+            game_version: &self.game_version,
+            debug_tools: self.debug_tools,
+            clipboard: self.clipboard.as_deref(),
+            captured_key: captured_key.as_ref(),
+            monitors: &self.listed_monitors,
+            exclusive_available: self.exclusive_available,
+            display_confirmation_s: self
+                .confirmation
+                .as_ref()
+                .map(|confirmation| confirmation.seconds_left(self.now_ms)),
+            log_dir_custom: self.log_dir_custom,
+            kept_match_file,
+            match_file_unreadable: self.match_file_unreadable,
+            timings: DebugTimings {
+                tick_last_us: self.ticks.last_us(),
+                tick_average_us: self.ticks.average_us(),
+                frame_us: self.times.frame_us(),
+            },
+        };
+        let input = UiInput {
+            view: &view,
+            settings: &self.settings,
+            camera: &self.camera,
+            actions: began,
+            events,
+            now_ms: self.now_ms,
+            app: &app,
+        };
+        // One pass per call: the frame decides itself when the interface is
+        // laid out again. `run_pass` rather than a pass begun and ended by
+        // hand, because only it counts the interface library's frames, which
+        // the screens wait on (the Join panel's clipboard read, focus).
+        ctx.options_mut(|options| options.max_passes = NonZeroUsize::MIN);
+        let mut out = UiOutput::default();
+        let picture = ctx.run_pass(raw, |ctx| out = self.ui.frame(ctx, &input));
+        #[cfg(test)]
+        {
+            self.interface_saw = Some((self.camera, out.arena_view));
+        }
+        (picture, out)
+    }
+
+    /// A command of the interface goes to the session, which applies it at
+    /// once or refuses it; the view told the interface beforehand, so a
+    /// refusal is only a diagnostics line.
+    fn command(&mut self, command: Command) {
+        if !self.online.lets_through(&command) {
+            return;
+        }
+        if let Err(refusal) = self.session.command(command) {
+            tracing::debug!(?refusal, "the session refused a command");
+        }
+    }
+
+    /// Carries out what a screen asked of `game`.
+    pub(crate) fn request(&mut self, request: AppRequest) {
+        match request {
+            AppRequest::Quit => self.effects.push(Effect::Quit),
+            AppRequest::CopyToClipboard(text) => self.effects.push(Effect::CopyToClipboard(text)),
+            AppRequest::ReadClipboard => self.effects.push(Effect::ReadClipboard),
+            AppRequest::SaveDisplayName(name) => {
+                self.settings.network.display_name = name.chars().take(NAME_LIMIT).collect();
+                self.write_settings();
+            }
+            AppRequest::DismissNotice => self.match_file_unreadable = false,
+            AppRequest::ApplySettings(staged) => self.apply_settings(*staged),
+            AppRequest::KeepMatchFile => self.keep_match_file(),
+            AppRequest::KeepDisplay => self.keep_display(),
+            AppRequest::RevertDisplay => self.revert_display(),
+            AppRequest::CaptureKey => self.input.start_capture(),
+            AppRequest::CancelKeyCapture => self.input.cancel_capture(),
+            AppRequest::OpenDataFolder => match self.log.data_folder() {
+                Some(folder) => self.effects.push(Effect::OpenFolder(folder)),
+                None => tracing::warn!("there is no data folder to open"),
+            },
+            AppRequest::Debug(request) => tools::request(&request),
+        }
+    }
+
+    /// Section 10.8, "Save match file": keeps the file of the match on
+    /// screen, and remembers its name for the Game over screen.
+    fn keep_match_file(&mut self) {
+        let match_id = match &self.session.view().place {
+            Place::Match(in_match) => in_match.match_id,
+            _ => return,
+        };
+        if let Some(name) = self.log.keep_match_file(match_id) {
+            self.kept_match_file = Some((match_id, name));
+        }
+    }
+
+    // -----------------------------------------------------------------
+    // Settings and display modes (section 10.9).
+    // -----------------------------------------------------------------
+
+    /// Apply: every staged change takes effect and the file is written.
+    /// When Mode, Monitor or Resolution changed, "Keep these settings?"
+    /// starts its countdown, and those three are written only on Keep.
+    fn apply_settings(&mut self, staged: Settings) {
+        self.remember_window_size();
+        let before = DisplayChoice::of(&self.settings.display);
+        let applied = apply_staged(&self.settings, staged);
+        self.settings = applied.settings;
+        // What the player applied is what the file holds from now on.
+        self.file_bindings = None;
+        self.log.set_levels(levels_of(&self.settings.logging));
+        if applied.display_changed {
+            let monitor_changed = before.monitor != self.settings.display.monitor;
+            self.set_display(monitor_changed, DisplayOutcome::Applied);
+            // An Apply while an answer is still awaited goes back, on
+            // Revert, to what the file holds: the choice before the first.
+            let previous = self
+                .confirmation
+                .take()
+                .map_or(before, |confirmation| confirmation.previous);
+            self.confirmation = Some(Confirmation::start(self.now_ms, previous));
+        }
+        self.write_settings();
+    }
+
+    /// Keep: the three display values are written.
+    fn keep_display(&mut self) {
+        if self.confirmation.take().is_some() {
+            self.write_settings();
+            self.log_display(DisplayOutcome::Kept);
+        }
+    }
+
+    /// Revert, Escape, or no answer: back to the display from before the
+    /// Apply. The other changes of that Apply stay.
+    fn revert_display(&mut self) {
+        let Some(confirmation) = self.confirmation.take() else {
+            return;
+        };
+        let monitor_changed = confirmation.previous.monitor != self.settings.display.monitor;
+        confirmation.previous.put_into(&mut self.settings.display);
+        self.set_display(monitor_changed, DisplayOutcome::Reverted);
+    }
+
+    fn revert_display_when_time_is_up(&mut self) {
+        let time_is_up = self
+            .confirmation
+            .as_ref()
+            .is_some_and(|confirmation| confirmation.expired(self.now_ms));
+        if time_is_up {
+            self.revert_display();
+        }
+    }
+
+    /// `display.toggle_fullscreen`: between windowed and borderless (from
+    /// exclusive, to windowed) at once, with no dialog, and the mode is
+    /// saved. While "Keep these settings?" awaits its answer the display is
+    /// that dialog's, and the key does nothing.
+    fn toggle_fullscreen(&mut self) {
+        if self.confirmation.is_some() {
+            return;
+        }
+        self.settings.display.mode = toggled_mode(self.plan.mode);
+        self.set_display(false, DisplayOutcome::Applied);
+        self.write_settings();
+    }
+
+    /// Puts the display settings in effect into effect.
+    fn set_display(&mut self, centre: bool, outcome: DisplayOutcome) {
+        self.plan = resolve(
+            &self.settings.display,
+            &self.monitors,
+            self.exclusive_available,
+        );
+        self.effects.push(Effect::SetDisplay {
+            plan: self.plan,
+            centre,
+        });
+        self.log_display(outcome);
+    }
+
+    /// Writes `display_changed` for the display in effect.
+    fn log_display(&self, outcome: DisplayOutcome) {
+        let (width, height) = self.plan.size(&self.monitors);
+        self.log.event(GameEvent {
+            context: EventContext::default(),
+            kind: EventKind::DisplayChanged {
+                mode: match self.plan.mode {
+                    DisplayMode::Windowed => DisplayModeName::Windowed,
+                    DisplayMode::Borderless => DisplayModeName::Borderless,
+                    DisplayMode::Exclusive => DisplayModeName::Exclusive,
+                },
+                width,
+                height,
+                outcome,
+            },
+        });
+    }
+
+    /// The window's size in windowed mode is remembered by itself: it
+    /// follows the window.
+    fn remember_window_size(&mut self) {
+        let window = self.window;
+        let windowed = self.plan.mode == DisplayMode::Windowed && !window.fullscreen;
+        if windowed && window.width >= 1.0 && window.height >= 1.0 {
+            // A window's size in pixels is far inside a u32.
+            self.settings.display.window_width = window.width.round() as u32;
+            self.settings.display.window_height = window.height.round() as u32;
+        }
+    }
+
+    /// Writes the settings file: the settings in effect, with Mode, Monitor
+    /// and Resolution as before while "Keep these settings?" awaits its
+    /// answer, and with the key bindings as the file held them where only
+    /// the start changed them (Q75).
+    fn write_settings(&self) {
+        let awaiting = self
+            .confirmation
+            .as_ref()
+            .map(|confirmation| &confirmation.previous);
+        let mut on_file = file_settings(&self.settings, awaiting);
+        if let Some(bindings) = &self.file_bindings {
+            on_file.controls.bindings.clone_from(bindings);
+        }
+        save_settings(&on_file, self.settings_path.as_deref());
+    }
+
+    // -----------------------------------------------------------------
+    // Step 2: what the update returned.
+    // -----------------------------------------------------------------
+
+    /// Hands on what an update returned: game events and match files to the
+    /// log, a request for a mismatch report to the worker thread, transport
+    /// requests to the transport, and the presentation events to the
+    /// interface's next frame, the renderer and the camera.
+    fn route(&mut self, output: Output) {
+        hand_to_log(self.log.as_ref(), output.game_events, output.match_files);
+        for request in output.report_requests {
+            self.worker.request(request);
+        }
+        self.online.carry_out(output.transport);
+        if output
+            .presentation
+            .contains(&PresentationEvent::MatchStarted)
+        {
+            // Section 10.12, "Start": the camera is placed again.
+            self.camera_of = None;
+        }
+        self.battle_events = output
+            .presentation
+            .iter()
+            .filter_map(|event| match event {
+                PresentationEvent::Battle(event) => Some(*event),
+                PresentationEvent::MatchStarted => None,
+            })
+            .collect();
+        self.ui_events = output.presentation;
+    }
+
+    // -----------------------------------------------------------------
+    // Step 4: the camera.
+    // -----------------------------------------------------------------
+
+    /// Advances the camera by the real time since the last frame. Its
+    /// input was made over the last frame's picture: the arena view, the
+    /// interface's part of the input, and whether a menu or a text field
+    /// has the input are that frame's. A camera that has not started for
+    /// this match stays as it is: [`Core::start_camera`] places it.
+    fn advance_camera(&mut self, began: &[Action], dt_s: f32) {
+        let view = self.session.view();
+        let gate = Gate {
+            context: scene::input_context(&view, self.debug_tools),
+            text_field: self.shown.text_field_focused,
+            menu_open: self.shown.menu_open,
+        };
+        let game_input = self.input.camera_input(gate, began);
+        let from_interface = std::mem::take(&mut self.shown.camera);
+        let Place::Match(in_match) = &view.place else {
+            self.camera_of = None;
+            return;
+        };
+        if self.camera_of != Some(in_match.match_id) {
+            return;
+        }
+        let Some(scene) = scene::camera_scene(in_match.state.layout, in_match.local_slot) else {
+            return;
+        };
+        let input = if gate.menu_open || gate.text_field {
+            CameraInput::default()
+        } else {
+            scene::merged_camera_input(from_interface, game_input)
+        };
+        let frame = CameraFrame {
+            scene,
+            view: self.shown.arena_view,
+            window_width: self.window.width,
+            window_height: self.window.height,
+            settings: scene::camera_settings(&self.settings),
+            dt: dt_s,
+        };
+        self.camera.update(&input, &frame);
+    }
+
+    /// Section 10.12, "When a match starts": a match's camera starts in the
+    /// first arena view the match shows, because the zone fit is a height
+    /// of that view; it is not placed again between rounds. Returns whether
+    /// the camera started now.
+    fn start_camera(&mut self, arena: ViewRect) -> bool {
+        let view = self.session.view();
+        let Place::Match(in_match) = &view.place else {
+            return false;
+        };
+        if self.camera_of == Some(in_match.match_id) || arena.width <= 0.0 || arena.height <= 0.0 {
+            return false;
+        }
+        let Some(scene) = scene::camera_scene(in_match.state.layout, in_match.local_slot) else {
+            return false;
+        };
+        self.camera = Camera::start(&scene, arena);
+        self.camera_of = Some(in_match.match_id);
+        true
+    }
+}

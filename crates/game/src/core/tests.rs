@@ -1,0 +1,1534 @@
+//! SPECS.md sections 4.1, 4.3, 5.4, 10.2, 10.9, 10.10, 10.12 and 13.1 to
+//! 13.3: the frame loop, driven without a window: fake input, a fake clock
+//! and a seeded random source.
+
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use camera::{Camera, zone_fit};
+use egui_winit::egui::{self, accesskit};
+use protocol::EventKind;
+use protocol::event::{DisplayModeName, DisplayOutcome};
+use protocol::match_file::{AttemptStatus, MatchOutcome, decode_match_file};
+use protocol::{GameEvent, MatchId};
+use render::frame::Scene;
+use session::view::{PhaseView, Place};
+use settings::{Action, DisplayMode, InputState, Settings};
+use sim::{LayoutId, Slot};
+use ui::frame::{AppRequest, VideoMode};
+
+use super::{Core, CoreConfig, Effect, WindowInfo};
+use crate::display::MonitorInfo;
+use crate::input::{KeyPress, KeyRoute};
+use crate::logsink::test_support::{Entry, Recording, temp_folder};
+use crate::logsink::{FileLog, LogSink, NoLog};
+use crate::random::test_support::Seeded;
+use crate::scene::camera_scene;
+
+/// One frame at 60 frames a second, in microseconds.
+const FRAME_US: u64 = 16_667;
+
+const WINDOW: WindowInfo = WindowInfo {
+    width: 1280.0,
+    height: 720.0,
+    scale_factor: 1.0,
+    fullscreen: false,
+};
+
+/// A control of the interface, as the accessibility tree describes it.
+#[derive(Clone, Debug)]
+struct Control {
+    id: accesskit::NodeId,
+    label: String,
+    disabled: bool,
+}
+
+/// The game with a fake window: what the event loop does, without one.
+struct Rig {
+    core: Core,
+    ctx: egui::Context,
+    now_us: u64,
+    /// The interface library's events for the next frame.
+    events: Vec<egui::Event>,
+    /// The controls the last frame showed.
+    controls: Vec<Control>,
+    window: WindowInfo,
+}
+
+impl Rig {
+    fn new(log: Arc<dyn LogSink>, settings_path: Option<PathBuf>) -> Rig {
+        let mut settings = Settings::default();
+        settings.network.display_name = "Player 1".to_string();
+        Rig::with(log, settings_path, settings, false)
+    }
+
+    fn with(
+        log: Arc<dyn LogSink>,
+        settings_path: Option<PathBuf>,
+        settings: Settings,
+        debug_tools: bool,
+    ) -> Rig {
+        let config = CoreConfig {
+            game_version: "0.2.0".to_string(),
+            debug_tools,
+            corrupt_tick: None,
+            settings,
+            file_bindings: None,
+            settings_path,
+            log_dir_custom: false,
+        };
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        let mut rig = Rig {
+            core: Core::new(config, Box::new(Seeded::new(7)), log),
+            ctx,
+            // The clock starts at an arbitrary time since the program
+            // started.
+            now_us: 5_000_000,
+            events: Vec::new(),
+            controls: Vec::new(),
+            window: WINDOW,
+        };
+        rig.frame();
+        rig.frame();
+        rig
+    }
+
+    /// One frame, `FRAME_US` after the one before.
+    fn frame(&mut self) {
+        self.frame_after(FRAME_US);
+    }
+
+    fn frame_after(&mut self, microseconds: u64) {
+        self.now_us += microseconds;
+        let raw = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                // A minimised window reports no size; the interface keeps
+                // the last size it was laid out at, as the shell does.
+                if self.window.width >= 1.0 && self.window.height >= 1.0 {
+                    egui::vec2(self.window.width, self.window.height)
+                } else {
+                    egui::vec2(1280.0, 720.0)
+                },
+            )),
+            time: Some(self.now_us as f64 / 1_000_000.0),
+            focused: true,
+            events: std::mem::take(&mut self.events),
+            ..egui::RawInput::default()
+        };
+        let picture = self.core.frame(self.now_us, &self.ctx, raw, self.window);
+        if let Some(update) = &picture.platform_output.accesskit_update {
+            self.controls = update
+                .nodes
+                .iter()
+                .filter_map(|(id, node)| {
+                    Some(Control {
+                        id: *id,
+                        label: node.label()?.to_string(),
+                        disabled: node.is_disabled(),
+                    })
+                })
+                .collect();
+        }
+        // Nothing is painted here.
+        picture.drop_without_applying_deltas();
+    }
+
+    fn frames(&mut self, count: u32) {
+        for _ in 0..count {
+            self.frame();
+        }
+    }
+
+    /// Runs frames until a control with this label is shown.
+    fn wait_for(&mut self, label: &str) {
+        for _ in 0..10 {
+            if self.control(label).is_some() {
+                return;
+            }
+            self.frame();
+        }
+        panic!("no control {label:?} among {:?}", self.labels());
+    }
+
+    fn labels(&self) -> Vec<&str> {
+        self.controls.iter().map(|c| c.label.as_str()).collect()
+    }
+
+    fn control(&self, label: &str) -> Option<&Control> {
+        self.controls.iter().find(|control| control.label == label)
+    }
+
+    /// Activates the control with this label, as Enter on it would, and
+    /// runs the frame that sees it and the frame that shows what it caused.
+    fn activate(&mut self, label: &str) {
+        self.click(label);
+        self.frames(2);
+    }
+
+    /// Activates the control with this label in the next frame.
+    fn click(&mut self, label: &str) {
+        // A command is handed to the session in the frame after the one
+        // that returned it, and a panel is shown one frame after it is
+        // laid out.
+        for _ in 0..4 {
+            if self.control(label).is_some() {
+                break;
+            }
+            self.frame();
+        }
+        let controls: Vec<Control> = self
+            .controls
+            .iter()
+            .filter(|control| control.label == label)
+            .cloned()
+            .collect();
+        assert!(
+            !controls.is_empty(),
+            "no control {label:?} among {:?}",
+            self.labels()
+        );
+        // A dialog's button can carry the label of the button that opened
+        // the dialog; only the dialog's takes the click, so both get it.
+        for control in controls {
+            assert!(!control.disabled, "{label:?} is disabled");
+            self.events.push(egui::Event::AccessKitActionRequest(
+                accesskit::ActionRequest {
+                    action: accesskit::Action::Click,
+                    target_tree: accesskit::TreeId::ROOT,
+                    target_node: control.id,
+                    data: None,
+                },
+            ));
+        }
+    }
+
+    /// A key press and its release, handed on in the order of section 5.4:
+    /// the interface sees the key only when the input layer says so.
+    fn press(&mut self, key: &str, egui_key: egui::Key, ctrl: bool) -> KeyRoute {
+        let press = KeyPress {
+            key: key.to_string(),
+            ctrl,
+            alt: false,
+            repeat: false,
+        };
+        let route = self.core.key_pressed(&press);
+        let modifiers = egui::Modifiers {
+            ctrl,
+            command: ctrl,
+            ..egui::Modifiers::NONE
+        };
+        let event = |pressed| egui::Event::Key {
+            key: egui_key,
+            physical_key: Some(egui_key),
+            pressed,
+            repeat: false,
+            modifiers,
+        };
+        if matches!(route, KeyRoute::Interface(_)) {
+            self.events.push(event(true));
+        }
+        if self.core.key_released(key) {
+            self.events.push(event(false));
+        }
+        self.frames(2);
+        route
+    }
+
+    fn place(&self) -> &'static str {
+        match &self.core.session.view().place {
+            Place::Menu => "menu",
+            Place::Lobby(_) => "lobby",
+            Place::Match(in_match) => match &in_match.phase {
+                PhaseView::Ban(_) => "ban",
+                PhaseView::Build(_) => "build",
+                PhaseView::Battle(_) => "battle",
+                PhaseView::Result(_) => "result",
+                PhaseView::GameOver(_) => "game over",
+            },
+        }
+    }
+}
+
+impl Rig {
+    /// From the main menu into Build 1 of a match against the AI.
+    fn start_match_against_the_ai(&mut self) {
+        self.activate("Play against the AI");
+        assert_eq!(self.place(), "lobby");
+        self.activate("Ready");
+        self.activate("Start match");
+        assert_eq!(self.place(), "build");
+        // The Build screen is drawn, and the camera started in its view.
+        self.frames(2);
+    }
+
+    /// Locks in with Ctrl+Enter, watches the battle and stops on the
+    /// Result screen. Returns how many frames the battle took.
+    fn play_round(&mut self) {
+        assert_eq!(self.place(), "build");
+        assert_eq!(
+            self.press("Enter", egui::Key::Enter, true),
+            KeyRoute::Before(Action::BuildLockIn)
+        );
+        // Against the AI there is no waiting (section 4.3).
+        for _ in 0..20_000 {
+            if self.place() != "battle" && self.place() != "build" {
+                break;
+            }
+            self.frame();
+        }
+        assert_eq!(self.place(), "result");
+    }
+
+    fn input_state(&self) -> InputState {
+        self.core.gate().context.state
+    }
+
+    /// What kind of world the renderer is handed.
+    fn world(&self) -> &'static str {
+        self.core.with_world(|input| match &input.world {
+            None => "none",
+            Some(world) => match world.scene {
+                Scene::Planning(_) => "planning",
+                Scene::Battle(_) => "battle",
+            },
+        })
+    }
+
+    fn match_id(&self) -> MatchId {
+        match &self.core.session.view().place {
+            Place::Match(in_match) => in_match.match_id,
+            _ => panic!("not in a match"),
+        }
+    }
+
+    fn build_timer_ms(&self) -> u32 {
+        match &self.core.session.view().place {
+            Place::Match(in_match) => match &in_match.phase {
+                PhaseView::Build(build) => build.timer_left_ms.expect("the build timer runs"),
+                _ => panic!("not in a build phase"),
+            },
+            _ => panic!("not in a match"),
+        }
+    }
+
+    fn paused(&self) -> bool {
+        match &self.core.session.view().place {
+            Place::Match(in_match) => in_match.paused,
+            _ => false,
+        }
+    }
+}
+
+fn recording_rig() -> (Rig, Arc<Recording>) {
+    let log = Arc::new(Recording::default());
+    (Rig::new(log.clone(), None), log)
+}
+
+fn event_names(events: &[GameEvent]) -> Vec<&'static str> {
+    events.iter().map(|event| event.kind.name()).collect()
+}
+
+// ---------------------------------------------------------------------------
+// A whole match against the AI.
+// ---------------------------------------------------------------------------
+
+#[test]
+fn a_whole_match_against_the_ai_from_the_main_menu_to_game_over_and_back() {
+    let (mut rig, log) = recording_rig();
+
+    // The main menu: no arena, no camera actions.
+    assert_eq!(rig.place(), "menu");
+    assert_eq!(rig.input_state(), InputState::Menu);
+    assert_eq!(rig.world(), "none");
+    assert!(log.entries().is_empty(), "nothing is logged at the menu");
+
+    // The lobby, with the AI in the second seat (section 4.3).
+    rig.activate("Play against the AI");
+    assert_eq!(rig.place(), "lobby");
+    assert_eq!(rig.input_state(), InputState::Lobby);
+    assert!(!rig.core.gate().context.online);
+    assert!(
+        rig.control("Start match")
+            .expect("the host's button")
+            .disabled,
+        "Start waits for every player to be ready"
+    );
+    rig.activate("Ready");
+    rig.activate("Start match");
+
+    // Build 1: draft/ban is off against the AI unless it is turned on.
+    assert_eq!(rig.place(), "build");
+    rig.frames(2);
+    assert_eq!(rig.input_state(), InputState::Build);
+    assert_eq!(rig.world(), "planning");
+    let match_id = rig.match_id();
+
+    // Section 10.12, "Start": focus on the centre of the local player's
+    // deploy zone, view height at the zone fit of the arena view the Build
+    // screen reported, rotation at the seat's starting direction.
+    let scene = camera_scene(LayoutId::Duel, Slot(0)).expect("seat 0 of a duel");
+    let arena = rig.core.shown.arena_view;
+    assert!(arena.width > 0.0 && arena.height > 0.0);
+    assert!(arena.width <= WINDOW.width && arena.height < WINDOW.height);
+    let started = Camera::start(&scene, arena);
+    assert_eq!(rig.core.camera, started);
+    assert_eq!(
+        started.focus.current.x,
+        (scene.zone.min.x + scene.zone.max.x) / 2.0
+    );
+    assert_eq!(started.view_height.current, zone_fit(&scene, arena));
+    rig.core.with_world(|input| {
+        let world = input.world.as_ref().expect("the arena");
+        assert_eq!(world.layout, LayoutId::Duel);
+        assert_eq!(world.outlined_zone, Some(Slot(0)));
+        let Scene::Planning(planning) = &world.scene else {
+            panic!("the Build screen shows the packs being planned");
+        };
+        assert_eq!(planning.owner, Slot(0));
+        assert!(planning.draft_movable);
+        assert_eq!(input.view, arena);
+        assert_eq!(input.camera, &started);
+    });
+
+    // A camera key held for a quarter of a second pans the camera.
+    let pan = KeyPress {
+        key: "KeyD".to_string(),
+        ctrl: false,
+        alt: false,
+        repeat: false,
+    };
+    assert_eq!(
+        rig.core.key_pressed(&pan),
+        KeyRoute::Interface(Some(Action::CameraPanRight))
+    );
+    rig.frames(15);
+    assert!(rig.core.key_released("KeyD"));
+    rig.frames(30);
+    let panned = rig.core.camera;
+    assert_ne!(panned.focus.current, started.focus.current);
+    assert_eq!(panned.view_height, started.view_height);
+
+    // Round after round with an empty plan: the AI's army wins each
+    // battle, and the match ends when the player's life points are gone.
+    let mut rounds = 0;
+    while rig.place() != "game over" {
+        rounds += 1;
+        assert!(rounds <= 50, "the match never ended");
+        assert_eq!(rig.input_state(), InputState::Build);
+        rig.play_round();
+        assert_eq!(rig.input_state(), InputState::Result);
+        assert_eq!(rig.world(), "battle");
+        rig.activate("Continue");
+        if rig.place() == "build" {
+            rig.frames(2);
+            assert_eq!(rig.world(), "planning");
+            // "The camera is not reset between rounds."
+            assert_eq!(rig.core.camera.focus.target, panned.focus.target);
+        }
+    }
+    assert!(rounds >= 1);
+    assert_eq!(rig.input_state(), InputState::GameOver);
+    assert_eq!(rig.world(), "none");
+    assert_eq!(rig.match_id(), match_id);
+
+    // The log: game events in the session's order, and the match file after
+    // every Result screen; `match_started` comes before the first file.
+    let entries = log.entries();
+    let position = |wanted: &dyn Fn(&Entry) -> bool| entries.iter().position(wanted);
+    let started_at = position(
+        &|entry| matches!(entry, Entry::Event(event) if event.kind.name() == "match_started"),
+    )
+    .expect("match_started");
+    let first_file_at =
+        position(&|entry| matches!(entry, Entry::MatchFile(..))).expect("a match file");
+    assert!(started_at < first_file_at);
+    let files: Vec<&Vec<u8>> = entries
+        .iter()
+        .filter_map(|entry| match entry {
+            Entry::MatchFile(id, bytes) => {
+                assert_eq!(*id, match_id);
+                Some(bytes)
+            }
+            _ => None,
+        })
+        .collect();
+    // "after every Result screen and at Game over; a Result screen that
+    // ends in Game over gives one write".
+    assert_eq!(files.len(), rounds);
+    let last = decode_match_file(files.last().expect("the last write")).expect("a match file");
+    assert_eq!(last.game_version, "0.2.0");
+    assert_eq!(last.match_id, match_id);
+    assert_eq!(last.rounds.len(), rounds);
+    assert_eq!(last.outcome, MatchOutcome::Won);
+    assert_eq!(last.winner_team, 1);
+    for round in &last.rounds {
+        // Against the AI a finished battle has the status "verified".
+        assert_eq!(round.attempts.len(), 1);
+        assert_eq!(round.attempts[0].status, AttemptStatus::Verified);
+    }
+
+    let events = log.events();
+    let names = event_names(&events);
+    let count = |name: &str| names.iter().filter(|n| **n == name).count();
+    assert_eq!(count("match_started"), 1);
+    assert_eq!(count("battle_started"), rounds);
+    assert_eq!(count("battle_ended"), rounds);
+    assert_eq!(count("round_result"), rounds);
+    assert_eq!(count("match_ended"), 1);
+    // The log writes `match_file_saved` itself, with the name it gave the
+    // file: `game` does not write it a second time.
+    assert_eq!(count("match_file_saved"), 0);
+    for event in &events {
+        assert_eq!(event.context.match_id, Some(match_id), "{event:?}");
+    }
+    // Nobody asked for a mismatch report, and nothing went to a transport.
+    assert!(
+        !entries
+            .iter()
+            .any(|entry| matches!(entry, Entry::Report(_)))
+    );
+
+    // Back to the main menu.
+    rig.activate("Main menu");
+    assert_eq!(rig.place(), "menu");
+    assert_eq!(rig.input_state(), InputState::Menu);
+    assert_eq!(rig.world(), "none");
+    assert_eq!(rig.core.camera_of, None);
+    assert!(
+        rig.control("Play against the AI").is_some() || {
+            rig.frames(2);
+            rig.control("Play against the AI").is_some()
+        }
+    );
+    assert_eq!(rig.core.take_effects(), Vec::new());
+}
+
+#[test]
+fn a_second_match_starts_its_camera_again() {
+    // Section 10.12: "When a match starts".
+    let (mut rig, _log) = recording_rig();
+    rig.start_match_against_the_ai();
+    let first = rig.match_id();
+    let started = rig.core.camera;
+    let zoom = KeyPress {
+        key: "Equal".to_string(),
+        ctrl: false,
+        alt: false,
+        repeat: false,
+    };
+    assert_eq!(
+        rig.core.key_pressed(&zoom),
+        KeyRoute::Interface(Some(Action::CameraZoomIn))
+    );
+    rig.frames(2);
+    assert!(rig.core.key_released("Equal"));
+    rig.frames(60);
+    assert!(rig.core.camera.view_height.current < started.view_height.current);
+
+    let _ = rig.press("Escape", egui::Key::Escape, false);
+    rig.activate("Leave match");
+    assert_eq!(rig.place(), "build", "leaving asks first");
+    rig.wait_for("Cancel");
+    rig.activate("Leave match");
+    assert_eq!(rig.place(), "menu");
+
+    rig.start_match_against_the_ai();
+    assert_ne!(rig.match_id(), first);
+    assert_eq!(rig.core.camera, started);
+}
+
+#[test]
+fn the_sessions_clock_is_the_frames_clock() {
+    // R5.3: `session.update(now)` takes the time since the program started,
+    // in milliseconds, from the clock `game` reads.
+    let (mut rig, _log) = recording_rig();
+    rig.start_match_against_the_ai();
+    let before = rig.build_timer_ms();
+    rig.frame_after(1_000_000);
+    assert_eq!(rig.build_timer_ms(), before - 1_000);
+    rig.frame_after(2_500_000);
+    assert_eq!(rig.build_timer_ms(), before - 3_500);
+}
+
+// ---------------------------------------------------------------------------
+// The escape menu (sections 4.1 and 10.10).
+// ---------------------------------------------------------------------------
+
+#[test]
+fn the_escape_menu_pauses_a_match_against_the_ai_and_blocks_the_camera() {
+    let (mut rig, _log) = recording_rig();
+    rig.start_match_against_the_ai();
+    assert!(!rig.paused());
+
+    assert_eq!(
+        rig.press("Escape", egui::Key::Escape, false),
+        KeyRoute::Interface(None)
+    );
+    rig.frames(2);
+    assert!(rig.control("Resume").is_some(), "{:?}", rig.labels());
+    assert!(rig.paused(), "against the AI the escape menu pauses");
+    assert!(rig.core.gate().menu_open);
+    // The game stays visible behind the menu.
+    assert_eq!(rig.world(), "planning");
+
+    // The timers stand still however long the menu is open.
+    let timer = rig.build_timer_ms();
+    rig.frame_after(5_000_000);
+    rig.frame_after(5_000_000);
+    assert_eq!(rig.build_timer_ms(), timer);
+
+    // No key reaches the game or the camera (W6): nothing fires, and the
+    // camera stays where it is.
+    let camera = rig.core.camera;
+    let pan = KeyPress {
+        key: "KeyW".to_string(),
+        ctrl: false,
+        alt: false,
+        repeat: false,
+    };
+    assert_eq!(rig.core.key_pressed(&pan), KeyRoute::Interface(None));
+    let lock_in = KeyPress {
+        key: "Enter".to_string(),
+        ctrl: true,
+        alt: false,
+        repeat: false,
+    };
+    assert_eq!(rig.core.key_pressed(&lock_in), KeyRoute::Interface(None));
+    rig.core
+        .cursor_moved(Some(camera::ScreenPoint { x: 400.0, y: 300.0 }));
+    rig.core.wheel(3.0, false);
+    rig.frames(10);
+    assert_eq!(rig.core.camera, camera);
+    let _ = rig.core.key_released("KeyW");
+    let _ = rig.core.key_released("Enter");
+
+    // Resume: the timer runs again, from where it stood.
+    rig.activate("Resume");
+    assert!(!rig.paused());
+    assert!(!rig.core.gate().menu_open);
+    let resumed = rig.build_timer_ms();
+    assert!(timer - resumed < 200, "{timer} then {resumed}");
+    rig.frame_after(1_000_000);
+    assert_eq!(rig.build_timer_ms(), resumed - 1_000);
+}
+
+#[test]
+fn hosting_waits_for_the_transport_and_takes_nothing_down() {
+    // Online play is wired in by a later package: until then Host match
+    // starts nothing.
+    let (mut rig, log) = recording_rig();
+    rig.activate("Host match");
+    assert_eq!(rig.place(), "menu");
+    assert!(log.entries().is_empty());
+    // The game goes on: a match against the AI still starts.
+    rig.start_match_against_the_ai();
+}
+
+// ---------------------------------------------------------------------------
+// The log on disk (sections 13.2 and 13.3).
+// ---------------------------------------------------------------------------
+
+#[test]
+fn the_match_is_written_to_the_event_file_and_its_match_file_is_saved_and_kept() {
+    let data = temp_folder("whole-match");
+    let log = Arc::new(FileLog::start_in(&data, "frame-test").expect("a log"));
+    let mut rig = Rig::new(log.clone(), None);
+    rig.start_match_against_the_ai();
+    let match_id = rig.match_id();
+    let mut rounds = 0;
+    while rig.place() != "game over" {
+        rounds += 1;
+        assert!(rounds <= 50, "the match never ended");
+        rig.play_round();
+        rig.activate("Continue");
+    }
+    log.flush();
+
+    let event_file = std::fs::read_dir(data.join("logs"))
+        .expect("the log folder")
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .find(|path| {
+            path.file_name()
+                .and_then(|name| name.to_str())
+                .is_some_and(|name| {
+                    name.starts_with("events-") && name.ends_with("-frame-test.jsonl")
+                })
+        })
+        .expect("the event file of this instance");
+    let lines = |path: &std::path::Path| -> Vec<serde_line::Line> {
+        std::fs::read_to_string(path)
+            .expect("the event file")
+            .lines()
+            .map(serde_line::Line::read)
+            .collect()
+    };
+    let written = lines(&event_file);
+    let names: Vec<&str> = written.iter().map(|line| line.event.as_str()).collect();
+    let position = |name: &str| names.iter().position(|n| *n == name);
+    let started = position("match_started").expect("match_started");
+    let first_saved = position("match_file_saved").expect("match_file_saved");
+    // The file is named by the start of the match, so the log must have
+    // seen `match_started` first.
+    assert!(started < first_saved);
+    let saved: Vec<&serde_line::Line> = written
+        .iter()
+        .filter(|line| line.event == "match_file_saved")
+        .collect();
+    // One write after every Result screen, each followed by one event:
+    // nothing writes `match_file_saved` twice.
+    assert_eq!(saved.len(), rounds);
+    let file_name = saved[0].file.clone().expect("the file's name");
+    assert!(file_name.starts_with("match-") && file_name.ends_with(".mgm"));
+    assert!(!file_name.contains('/') && !file_name.contains('\\'));
+    assert!(
+        saved
+            .iter()
+            .all(|line| line.file.as_deref() == Some(&file_name))
+    );
+    let bytes = std::fs::read(data.join("matches").join(&file_name)).expect("the match file");
+    let file = decode_match_file(&bytes).expect("a match file");
+    assert_eq!(file.match_id, match_id);
+    assert_eq!(file.rounds.len(), rounds);
+    assert_eq!(file.outcome, MatchOutcome::Won);
+
+    // A log never holds a display name (HR7).
+    let text = std::fs::read_to_string(&event_file).expect("the event file");
+    assert!(!text.contains("Player 1"));
+
+    // Game over, "Save match file": the file moves to `matches/kept/`, and
+    // the screen is handed its name, never its path.
+    rig.activate("Save match file");
+    assert_eq!(
+        rig.core.kept_match_file,
+        Some((match_id, file_name.clone()))
+    );
+    assert!(data.join("matches").join("kept").join(&file_name).is_file());
+    assert!(!data.join("matches").join(&file_name).exists());
+    log.flush();
+    let after = lines(&event_file);
+    assert_eq!(
+        after
+            .iter()
+            .filter(|line| line.event == "match_file_saved")
+            .count(),
+        rounds + 1
+    );
+
+    drop(rig);
+    drop(log);
+    let _ = std::fs::remove_dir_all(&data);
+}
+
+/// Reading a line of the event file, as far as these tests look at it.
+mod serde_line {
+    /// The `ev` and, where there is one, the `file` of a line.
+    pub struct Line {
+        pub event: String,
+        pub file: Option<String>,
+    }
+
+    impl Line {
+        pub fn read(line: &str) -> Line {
+            Line {
+                event: text_field(line, "ev").expect("every line has an event name"),
+                file: text_field(line, "file"),
+            }
+        }
+    }
+
+    /// The value of a text field of a JSON object written on one line,
+    /// for values that hold no quote.
+    fn text_field(line: &str, key: &str) -> Option<String> {
+        let start = line.find(&format!("\"{key}\":\""))? + key.len() + 4;
+        let rest = line.get(start..)?;
+        Some(rest.get(..rest.find('"')?)?.to_string())
+    }
+}
+
+// ---------------------------------------------------------------------------
+// What the screens ask of `game` (sections 10.2, 10.9 and 13.1).
+// ---------------------------------------------------------------------------
+
+/// A rig whose settings file is in a folder of its own.
+fn rig_with_settings_file(name: &str) -> (Rig, Arc<Recording>, PathBuf) {
+    let folder = temp_folder(name);
+    let path = folder.join("settings.toml");
+    let log = Arc::new(Recording::default());
+    (Rig::new(log.clone(), Some(path.clone())), log, path)
+}
+
+fn settings_on_file(path: &std::path::Path) -> Settings {
+    settings::file::load(path).settings
+}
+
+fn remove_folder_of(path: &std::path::Path) {
+    if let Some(folder) = path.parent() {
+        let _ = std::fs::remove_dir_all(folder);
+    }
+}
+
+const FULL_HD: VideoMode = VideoMode {
+    width: 1920,
+    height: 1080,
+    refresh_mhz: 60_000,
+};
+
+fn one_monitor() -> Vec<MonitorInfo> {
+    vec![MonitorInfo {
+        name: "Desk".to_string(),
+        primary: true,
+        width: FULL_HD.width,
+        height: FULL_HD.height,
+        refresh_mhz: Some(FULL_HD.refresh_mhz),
+        modes: vec![FULL_HD],
+    }]
+}
+
+fn display_events(log: &Recording) -> Vec<(DisplayModeName, u32, u32, DisplayOutcome)> {
+    log.events()
+        .into_iter()
+        .filter_map(|event| match event.kind {
+            EventKind::DisplayChanged {
+                mode,
+                width,
+                height,
+                outcome,
+            } => Some((mode, width, height, outcome)),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn quit_closes_the_game() {
+    let (mut rig, _log) = recording_rig();
+    rig.activate("Quit");
+    assert_eq!(rig.core.take_effects(), vec![Effect::Quit]);
+}
+
+#[test]
+fn the_display_name_is_saved_in_the_settings_file_at_once() {
+    let (mut rig, _log, path) = rig_with_settings_file("save-name");
+    rig.core
+        .request(AppRequest::SaveDisplayName("Player 2".to_string()));
+    assert_eq!(rig.core.settings().network.display_name, "Player 2");
+    assert_eq!(settings_on_file(&path).network.display_name, "Player 2");
+    // Never longer than 24 characters (section 12.11).
+    rig.core
+        .request(AppRequest::SaveDisplayName("N".repeat(30)));
+    assert_eq!(rig.core.settings().network.display_name, "N".repeat(24));
+    assert_eq!(settings_on_file(&path).network.display_name, "N".repeat(24));
+    remove_folder_of(&path);
+}
+
+#[test]
+fn the_clipboard_is_copied_to_and_read_through_the_event_loop() {
+    let (mut rig, _log) = recording_rig();
+    rig.core
+        .request(AppRequest::CopyToClipboard("an invite".to_string()));
+    rig.core.request(AppRequest::ReadClipboard);
+    assert_eq!(
+        rig.core.take_effects(),
+        vec![
+            Effect::CopyToClipboard("an invite".to_string()),
+            Effect::ReadClipboard
+        ]
+    );
+    assert_eq!(rig.core.clipboard, None);
+    rig.core.clipboard_read(Some("pasted".to_string()));
+    assert_eq!(rig.core.clipboard.as_deref(), Some("pasted"));
+    // It stays for the frames that follow, until it is read again.
+    rig.frames(3);
+    assert_eq!(rig.core.clipboard.as_deref(), Some("pasted"));
+    // A clipboard with no text reads as empty text.
+    rig.core.clipboard_read(None);
+    assert_eq!(rig.core.clipboard.as_deref(), Some(""));
+}
+
+#[test]
+fn clipboard_text_is_untrusted_and_is_cut_to_a_limit() {
+    // R5.5: whatever the clipboard holds, nothing panics; the text is cut
+    // between characters.
+    let (mut rig, _log) = recording_rig();
+    let long: String = "é\u{0}\u{7}🙂".repeat(5_000);
+    rig.core.clipboard_read(Some(long.clone()));
+    let kept = rig.core.clipboard.clone().expect("the text");
+    assert_eq!(kept.chars().count(), 4_096);
+    assert!(long.starts_with(&kept));
+    rig.frames(2);
+}
+
+#[test]
+fn open_data_folder_asks_the_file_manager_for_the_data_folder() {
+    let (mut rig, log) = recording_rig();
+    rig.core.request(AppRequest::OpenDataFolder);
+    assert_eq!(
+        rig.core.take_effects(),
+        vec![Effect::OpenFolder(
+            log.data_folder().expect("the recording's folder")
+        )]
+    );
+    // With no log there is no folder, and nothing happens.
+    let mut rig = Rig::new(Arc::new(NoLog), None);
+    rig.core.request(AppRequest::OpenDataFolder);
+    assert_eq!(rig.core.take_effects(), Vec::new());
+}
+
+#[test]
+fn a_key_is_captured_only_after_the_controls_page_asked() {
+    let (mut rig, _log) = recording_rig();
+    let key = KeyPress {
+        key: "KeyK".to_string(),
+        ctrl: false,
+        alt: true,
+        repeat: false,
+    };
+    assert_eq!(rig.core.key_pressed(&key), KeyRoute::Interface(None));
+    assert!(rig.core.key_released("KeyK"));
+    rig.core.request(AppRequest::CaptureKey);
+    assert_eq!(rig.core.key_pressed(&key), KeyRoute::Swallowed);
+    assert!(!rig.core.key_released("KeyK"));
+    rig.frame();
+    // Escape cancels the wait (the Cancel button's request).
+    rig.core.request(AppRequest::CaptureKey);
+    rig.core.request(AppRequest::CancelKeyCapture);
+    assert_eq!(rig.core.key_pressed(&key), KeyRoute::Interface(None));
+}
+
+#[test]
+fn the_notice_of_an_unreadable_match_file_is_dismissed() {
+    let (mut rig, _log) = recording_rig();
+    rig.core.match_file_unreadable = true;
+    rig.core.request(AppRequest::DismissNotice);
+    assert!(!rig.core.match_file_unreadable);
+}
+
+#[test]
+fn apply_puts_the_settings_into_effect_and_writes_the_file() {
+    let (mut rig, log, path) = rig_with_settings_file("apply");
+    rig.window = WindowInfo {
+        width: 1500.0,
+        height: 800.0,
+        ..WINDOW
+    };
+    rig.frame();
+    let mut staged = rig.core.settings().clone();
+    staged.display.vsync = false;
+    staged.display.frame_cap = 120;
+    staged.display.interface_scale = 150;
+    staged.controls.pan_speed = 200;
+    staged.logging.diag_level = settings::DiagLevel::Debug;
+    staged.logging.network_diagnostics = true;
+    // The screen's copy of what is not a control is stale.
+    staged.display.window_width = 1280;
+    staged.display.window_height = 720;
+    staged.logging.log_dir = "somewhere-else".to_string();
+    rig.core
+        .request(AppRequest::ApplySettings(Box::new(staged.clone())));
+
+    let in_effect = rig.core.settings().clone();
+    assert!(!in_effect.display.vsync);
+    assert_eq!(in_effect.display.frame_cap, 120);
+    assert_eq!(in_effect.display.interface_scale, 150);
+    assert_eq!(in_effect.controls.pan_speed, 200);
+    // "Apply keeps the window size and the log folder as they are in
+    // effect" (Q121); the window's size is written at every Apply.
+    assert_eq!(
+        (
+            in_effect.display.window_width,
+            in_effect.display.window_height
+        ),
+        (1500, 800)
+    );
+    assert_eq!(in_effect.logging.log_dir, "");
+    assert_eq!(settings_on_file(&path), in_effect);
+    // The logging levels take effect at once.
+    assert_eq!(
+        log.entries(),
+        vec![Entry::Levels(gamelog::Levels {
+            event_level: protocol::EventLevel::Normal,
+            diag_level: gamelog::DiagLevel::Debug,
+            network_diagnostics: true,
+        })]
+    );
+    // No display change: no dialog, no event, nothing for the window.
+    assert_eq!(rig.core.confirmation, None);
+    assert_eq!(rig.core.take_effects(), Vec::new());
+    remove_folder_of(&path);
+}
+
+/// Applies a change of Mode to borderless, with a change of the frame-rate
+/// cap in the same Apply, on a rig with one monitor.
+fn apply_borderless(rig: &mut Rig) {
+    rig.core.set_monitors(one_monitor(), true);
+    let mut staged = rig.core.settings().clone();
+    staged.display.mode = DisplayMode::Borderless;
+    staged.display.frame_cap = 90;
+    rig.core
+        .request(AppRequest::ApplySettings(Box::new(staged)));
+}
+
+#[test]
+fn a_display_change_takes_effect_and_waits_10_seconds_for_keep() {
+    let (mut rig, log, path) = rig_with_settings_file("apply-display");
+    apply_borderless(&mut rig);
+
+    // In effect at once.
+    let plan = rig.core.display_plan();
+    assert_eq!(plan.mode, DisplayMode::Borderless);
+    assert_eq!(plan.monitor, Some(0));
+    assert_eq!(
+        rig.core.take_effects(),
+        vec![Effect::SetDisplay {
+            plan,
+            centre: false
+        }]
+    );
+    assert_eq!(
+        display_events(&log),
+        vec![(
+            DisplayModeName::Borderless,
+            1920,
+            1080,
+            DisplayOutcome::Applied
+        )]
+    );
+    // The countdown runs from the Apply.
+    let confirmation = rig.core.confirmation.clone().expect("Keep these settings?");
+    assert_eq!(confirmation.seconds_left(rig.core.now_ms), 10);
+    // Written at once: the other change. Not yet: the mode.
+    let on_file = settings_on_file(&path);
+    assert_eq!(on_file.display.frame_cap, 90);
+    assert_eq!(on_file.display.mode, DisplayMode::Windowed);
+
+    // Keep.
+    rig.frame_after(3_000_000);
+    rig.core.request(AppRequest::KeepDisplay);
+    assert_eq!(rig.core.confirmation, None);
+    assert_eq!(
+        settings_on_file(&path).display.mode,
+        DisplayMode::Borderless
+    );
+    assert_eq!(
+        display_events(&log).last(),
+        Some(&(
+            DisplayModeName::Borderless,
+            1920,
+            1080,
+            DisplayOutcome::Kept
+        ))
+    );
+    assert_eq!(rig.core.take_effects(), Vec::new());
+    // Nothing reverts later.
+    rig.frame_after(20_000_000);
+    assert_eq!(rig.core.display_plan().mode, DisplayMode::Borderless);
+    assert_eq!(rig.core.take_effects(), Vec::new());
+    remove_folder_of(&path);
+}
+
+#[test]
+fn revert_goes_back_to_the_display_from_before_the_apply() {
+    let (mut rig, log, path) = rig_with_settings_file("revert-display");
+    apply_borderless(&mut rig);
+    let _ = rig.core.take_effects();
+    rig.core.request(AppRequest::RevertDisplay);
+
+    assert_eq!(rig.core.confirmation, None);
+    let plan = rig.core.display_plan();
+    assert_eq!(plan.mode, DisplayMode::Windowed);
+    assert_eq!(
+        rig.core.take_effects(),
+        vec![Effect::SetDisplay {
+            plan,
+            centre: false
+        }]
+    );
+    assert_eq!(rig.core.settings().display.mode, DisplayMode::Windowed);
+    // The other change of the same Apply stays, in effect and on file.
+    assert_eq!(rig.core.settings().display.frame_cap, 90);
+    let on_file = settings_on_file(&path);
+    assert_eq!(on_file.display.mode, DisplayMode::Windowed);
+    assert_eq!(on_file.display.frame_cap, 90);
+    assert_eq!(
+        display_events(&log),
+        vec![
+            (
+                DisplayModeName::Borderless,
+                1920,
+                1080,
+                DisplayOutcome::Applied
+            ),
+            (
+                DisplayModeName::Windowed,
+                1280,
+                720,
+                DisplayOutcome::Reverted
+            ),
+        ]
+    );
+    // A second Revert has nothing to revert.
+    rig.core.request(AppRequest::RevertDisplay);
+    assert_eq!(rig.core.take_effects(), Vec::new());
+    remove_folder_of(&path);
+}
+
+#[test]
+fn no_answer_reverts_after_10_seconds() {
+    let (mut rig, log, path) = rig_with_settings_file("timeout-display");
+    apply_borderless(&mut rig);
+    let _ = rig.core.take_effects();
+    // The dialog's number counts down each second.
+    for seconds_left in (1..=9).rev() {
+        rig.frame_after(1_000_000);
+        let confirmation = rig.core.confirmation.as_ref().expect("still waiting");
+        assert_eq!(confirmation.seconds_left(rig.core.now_ms), seconds_left);
+        assert_eq!(rig.core.take_effects(), Vec::new());
+    }
+    rig.frame_after(999_000);
+    assert!(rig.core.confirmation.is_some());
+    rig.frame_after(1_000);
+    assert_eq!(rig.core.confirmation, None);
+    let plan = rig.core.display_plan();
+    assert_eq!(plan.mode, DisplayMode::Windowed);
+    assert_eq!(
+        rig.core.take_effects(),
+        vec![Effect::SetDisplay {
+            plan,
+            centre: false
+        }]
+    );
+    assert_eq!(settings_on_file(&path).display.mode, DisplayMode::Windowed);
+    assert_eq!(
+        display_events(&log).last().map(|event| event.3),
+        Some(DisplayOutcome::Reverted)
+    );
+    remove_folder_of(&path);
+}
+
+#[test]
+fn a_change_of_monitor_moves_the_window_to_it_centred() {
+    let (mut rig, _log, path) = rig_with_settings_file("monitor-change");
+    let mut monitors = one_monitor();
+    monitors.push(MonitorInfo {
+        name: "Side".to_string(),
+        primary: false,
+        ..one_monitor().remove(0)
+    });
+    rig.core.set_monitors(monitors, true);
+    let mut staged = rig.core.settings().clone();
+    staged.display.monitor = "Side".to_string();
+    rig.core
+        .request(AppRequest::ApplySettings(Box::new(staged)));
+    let plan = rig.core.display_plan();
+    assert_eq!(plan.mode, DisplayMode::Windowed);
+    assert_eq!(plan.monitor, Some(1));
+    assert_eq!(
+        rig.core.take_effects(),
+        vec![Effect::SetDisplay { plan, centre: true }]
+    );
+    // Monitor is one of the three: it waits for Keep.
+    assert!(rig.core.confirmation.is_some());
+    assert_eq!(settings_on_file(&path).display.monitor, "");
+    remove_folder_of(&path);
+}
+
+#[test]
+fn toggle_fullscreen_switches_at_once_without_the_dialog_and_saves_the_mode() {
+    let (mut rig, log, path) = rig_with_settings_file("toggle");
+    rig.core.set_monitors(one_monitor(), true);
+    assert_eq!(
+        rig.press("F11", egui::Key::F11, false),
+        KeyRoute::Interface(Some(Action::DisplayToggleFullscreen))
+    );
+    let plan = rig.core.display_plan();
+    assert_eq!(plan.mode, DisplayMode::Borderless);
+    assert_eq!(
+        rig.core.take_effects(),
+        vec![Effect::SetDisplay {
+            plan,
+            centre: false
+        }]
+    );
+    assert_eq!(rig.core.confirmation, None);
+    assert_eq!(
+        settings_on_file(&path).display.mode,
+        DisplayMode::Borderless
+    );
+
+    let _ = rig.press("F11", egui::Key::F11, false);
+    assert_eq!(rig.core.display_plan().mode, DisplayMode::Windowed);
+    assert_eq!(settings_on_file(&path).display.mode, DisplayMode::Windowed);
+    assert_eq!(
+        display_events(&log),
+        vec![
+            (
+                DisplayModeName::Borderless,
+                1920,
+                1080,
+                DisplayOutcome::Applied
+            ),
+            (
+                DisplayModeName::Windowed,
+                1280,
+                720,
+                DisplayOutcome::Applied
+            ),
+        ]
+    );
+    remove_folder_of(&path);
+}
+
+#[test]
+fn toggle_fullscreen_leaves_exclusive_for_windowed() {
+    let (mut rig, _log, path) = rig_with_settings_file("toggle-exclusive");
+    rig.core.set_monitors(one_monitor(), true);
+    rig.core.settings.display.mode = DisplayMode::Exclusive;
+    assert_eq!(rig.core.start_display().mode, DisplayMode::Exclusive);
+    let _ = rig.press("F11", egui::Key::F11, false);
+    assert_eq!(rig.core.display_plan().mode, DisplayMode::Windowed);
+    assert_eq!(settings_on_file(&path).display.mode, DisplayMode::Windowed);
+    remove_folder_of(&path);
+}
+
+#[test]
+fn toggle_fullscreen_works_while_a_menu_is_open() {
+    let (mut rig, _log) = recording_rig();
+    rig.core.set_monitors(one_monitor(), true);
+    rig.start_match_against_the_ai();
+    let _ = rig.press("Escape", egui::Key::Escape, false);
+    rig.wait_for("Resume");
+    assert!(rig.core.gate().menu_open);
+    assert_eq!(
+        rig.press("F11", egui::Key::F11, false),
+        KeyRoute::Interface(Some(Action::DisplayToggleFullscreen))
+    );
+    assert_eq!(rig.core.display_plan().mode, DisplayMode::Borderless);
+    // The menu is still open, and the match still paused.
+    assert!(rig.core.gate().menu_open);
+    assert!(rig.paused());
+}
+
+#[test]
+fn a_saved_exclusive_mode_starts_borderless_where_there_is_no_exclusive_mode() {
+    let (mut rig, _log) = recording_rig();
+    rig.core.settings.display.mode = DisplayMode::Exclusive;
+    rig.core.set_monitors(one_monitor(), false);
+    let plan = rig.core.start_display();
+    assert_eq!(plan.mode, DisplayMode::Borderless);
+    // The setting itself is left as it was saved.
+    assert_eq!(rig.core.settings().display.mode, DisplayMode::Exclusive);
+}
+
+#[test]
+fn the_window_size_follows_the_window_in_windowed_mode_and_is_written_at_close() {
+    let (mut rig, _log, path) = rig_with_settings_file("window-size");
+    rig.core.set_monitors(one_monitor(), true);
+    rig.window = WindowInfo {
+        width: 1600.0,
+        height: 900.0,
+        ..WINDOW
+    };
+    rig.frame();
+    assert_eq!(rig.core.settings().display.window_width, 1600);
+    assert_eq!(rig.core.settings().display.window_height, 900);
+
+    // A minimised window has no size to remember.
+    rig.window = WindowInfo {
+        width: 0.0,
+        height: 0.0,
+        ..WINDOW
+    };
+    rig.frame();
+    assert_eq!(rig.core.settings().display.window_width, 1600);
+
+    // Nor is a fullscreen window's size the windowed size.
+    let _ = rig.press("F11", egui::Key::F11, false);
+    rig.window = WindowInfo {
+        width: 1920.0,
+        height: 1080.0,
+        fullscreen: true,
+        ..WINDOW
+    };
+    rig.frames(2);
+    assert_eq!(rig.core.settings().display.window_width, 1600);
+    assert_eq!(rig.core.settings().display.window_height, 900);
+
+    rig.core.closing();
+    let on_file = settings_on_file(&path);
+    assert_eq!(
+        (on_file.display.window_width, on_file.display.window_height),
+        (1600, 900)
+    );
+    remove_folder_of(&path);
+}
+
+// ---------------------------------------------------------------------------
+// The order of a frame (section 5.4, steps 4 and 5).
+// ---------------------------------------------------------------------------
+
+#[test]
+fn the_interface_is_laid_out_with_the_camera_the_world_is_drawn_with() {
+    // Section 5.4: "4. Camera", then "5. Draw": `render` draws the arena
+    // and `ui` draws the screen on top, so what the interface puts on the
+    // arena (pack labels, battle markers) goes through the same camera.
+    let (mut rig, _log) = recording_rig();
+    rig.start_match_against_the_ai();
+    let pan = KeyPress {
+        key: "KeyW".to_string(),
+        ctrl: false,
+        alt: false,
+        repeat: false,
+    };
+    assert_eq!(
+        rig.core.key_pressed(&pan),
+        KeyRoute::Interface(Some(Action::CameraPanUp))
+    );
+    let mut moved = 0;
+    for _ in 0..10 {
+        let before = rig.core.camera;
+        rig.frame();
+        moved += u32::from(rig.core.camera != before);
+        let drawn_with = rig.core.with_world(|input| (*input.camera, input.view));
+        assert_eq!(rig.core.interface_saw, Some(drawn_with));
+    }
+    assert!(moved >= 8, "the camera pans while the key is held");
+}
+
+#[test]
+fn the_first_frame_of_a_match_is_laid_out_with_the_started_camera() {
+    // Section 10.12, "When a match starts": the interface never projects
+    // through the camera of an earlier match or through none.
+    let (mut rig, _log) = recording_rig();
+    for round in 0..2 {
+        rig.activate("Play against the AI");
+        rig.activate("Ready");
+        rig.wait_for("Start match");
+        rig.click("Start match");
+        let mut first_frame = false;
+        for _ in 0..4 {
+            rig.frame();
+            if rig.place() == "build" {
+                first_frame = true;
+                break;
+            }
+        }
+        assert!(first_frame, "the match starts");
+        // The frame that reached Build shows it: the update comes before
+        // the interface.
+        assert_eq!(rig.world(), "planning");
+        let Place::Match(in_match) = &rig.core.session.view().place else {
+            panic!("not in a match");
+        };
+        let scene = camera_scene(in_match.state.layout, in_match.local_slot).expect("a scene");
+        let (camera, view) = rig.core.interface_saw.expect("the interface ran");
+        assert!(view.width > 0.0 && view.height > 0.0);
+        assert_eq!(camera, Camera::start(&scene, view));
+        assert_eq!(
+            rig.core.with_world(|input| (*input.camera, input.view)),
+            (camera, view)
+        );
+
+        if round == 0 {
+            // Move the camera, so that the second match would show a camera
+            // that was left over.
+            rig.core
+                .cursor_moved(Some(camera::ScreenPoint { x: 400.0, y: 300.0 }));
+            rig.core.wheel(3.0, false);
+            rig.frames(30);
+            assert_ne!(rig.core.camera, camera);
+            let _ = rig.press("Escape", egui::Key::Escape, false);
+            rig.activate("Leave match");
+            rig.wait_for("Cancel");
+            rig.activate("Leave match");
+            assert_eq!(rig.place(), "menu");
+        }
+    }
+}
+
+#[test]
+fn a_tap_of_a_zoom_key_between_two_frames_zooms_one_step() {
+    // Section 10.12: "A zoom key steps at once when pressed."
+    let (mut rig, _log) = recording_rig();
+    rig.start_match_against_the_ai();
+    let started = rig.core.camera.view_height.target;
+    let zoom = KeyPress {
+        key: "Equal".to_string(),
+        ctrl: false,
+        alt: false,
+        repeat: false,
+    };
+    assert_eq!(
+        rig.core.key_pressed(&zoom),
+        KeyRoute::Interface(Some(Action::CameraZoomIn))
+    );
+    assert!(rig.core.key_released("Equal"));
+    rig.frame();
+    assert_eq!(rig.core.camera.view_height.target, started * (4.0 / 5.0));
+    rig.frames(30);
+    assert_eq!(rig.core.camera.view_height.target, started * (4.0 / 5.0));
+}
+
+// ---------------------------------------------------------------------------
+// Monitors that come and go (section 10.9).
+// ---------------------------------------------------------------------------
+
+fn desk_and_side() -> Vec<MonitorInfo> {
+    let side = MonitorInfo {
+        name: "Side".to_string(),
+        primary: false,
+        width: 2560,
+        height: 1440,
+        ..one_monitor().remove(0)
+    };
+    // The side monitor is listed first.
+    vec![side, one_monitor().remove(0)]
+}
+
+#[test]
+fn a_fullscreen_window_whose_monitor_is_gone_moves_to_the_primary_monitor() {
+    // Section 10.9: "If the saved monitor is gone, the primary monitor is
+    // used."
+    let (mut rig, log, path) = rig_with_settings_file("monitor-gone");
+    rig.core.set_monitors(desk_and_side(), true);
+    let mut staged = rig.core.settings().clone();
+    staged.display.mode = DisplayMode::Borderless;
+    staged.display.monitor = "Side".to_string();
+    rig.core
+        .request(AppRequest::ApplySettings(Box::new(staged)));
+    rig.core.request(AppRequest::KeepDisplay);
+    assert_eq!(rig.core.display_plan().monitor, Some(0));
+    let _ = rig.core.take_effects();
+
+    // The same monitors in another order: nothing moves, and the plan
+    // names the monitor where it now is in the list.
+    let mut swapped = desk_and_side();
+    swapped.reverse();
+    rig.core.set_monitors(swapped, true);
+    assert_eq!(rig.core.take_effects(), vec![]);
+    assert_eq!(rig.core.display_plan().monitor, Some(1));
+    assert_eq!(
+        rig.core.display_plan().size(&rig.core.monitors),
+        (2560, 1440)
+    );
+
+    // The side monitor is unplugged.
+    rig.core.set_monitors(one_monitor(), true);
+    let plan = rig.core.display_plan();
+    assert_eq!(plan.mode, DisplayMode::Borderless);
+    assert_eq!(plan.monitor, Some(0));
+    assert_eq!(
+        rig.core.take_effects(),
+        vec![Effect::SetDisplay {
+            plan,
+            centre: false
+        }]
+    );
+    assert_eq!(
+        display_events(&log).last(),
+        Some(&(
+            DisplayModeName::Borderless,
+            1920,
+            1080,
+            DisplayOutcome::Applied
+        ))
+    );
+    // The setting is kept: the window goes back when the monitor is there
+    // at a later start.
+    assert_eq!(rig.core.settings().display.monitor, "Side");
+    remove_folder_of(&path);
+}
+
+#[test]
+fn a_window_in_windowed_mode_is_left_where_the_system_put_it() {
+    let (mut rig, _log, path) = rig_with_settings_file("monitor-gone-windowed");
+    rig.core.set_monitors(desk_and_side(), true);
+    let mut staged = rig.core.settings().clone();
+    staged.display.monitor = "Side".to_string();
+    rig.core
+        .request(AppRequest::ApplySettings(Box::new(staged)));
+    rig.core.request(AppRequest::KeepDisplay);
+    let _ = rig.core.take_effects();
+    rig.core.set_monitors(one_monitor(), true);
+    assert_eq!(rig.core.take_effects(), vec![]);
+    assert_eq!(rig.core.display_plan().monitor, Some(0));
+    remove_folder_of(&path);
+}
+
+#[test]
+fn the_monitors_read_at_start_move_nothing() {
+    let mut settings = Settings::default();
+    settings.display.mode = DisplayMode::Borderless;
+    let mut rig = Rig::with(Arc::new(NoLog), None, settings, false);
+    rig.core.set_monitors(one_monitor(), true);
+    assert_eq!(rig.core.take_effects(), vec![]);
+    let plan = rig.core.start_display();
+    assert_eq!(plan.monitor, Some(0));
+}
+
+// ---------------------------------------------------------------------------
+// The debug tools' change of the bindings at start (section 12.10, Q75).
+// ---------------------------------------------------------------------------
+
+#[test]
+fn a_debug_key_emptied_at_start_is_not_written_until_the_player_applies_settings() {
+    // The settings file does not hold whether the debug tools are on, so
+    // what a start with them changes in the bindings stays out of it.
+    let folder = temp_folder("core-debug-keys");
+    let path = folder.join("settings.toml");
+    let chord = |key: &str| settings::KeyChord {
+        key: key.to_string(),
+        ctrl: false,
+        alt: false,
+    };
+    let mut on_file = Settings::default();
+    on_file.network.display_name = "Player 1".to_string();
+    on_file
+        .controls
+        .bindings
+        .set(Action::CameraRecentre, 1, Some(chord("F3")), false)
+        .expect("F3 is free while the debug tools are off");
+    settings::file::save(&on_file, &path).expect("a settings file");
+
+    let start = crate::startup::load_settings(Some(&path), true, &mut Seeded::new(7));
+    assert_ne!(start.settings.controls.bindings, on_file.controls.bindings);
+    let config = CoreConfig {
+        game_version: "0.2.0".to_string(),
+        debug_tools: true,
+        corrupt_tick: None,
+        settings: start.settings,
+        file_bindings: start.file_bindings,
+        settings_path: Some(path.clone()),
+        log_dir_custom: false,
+    };
+    let mut core = Core::new(config, Box::new(Seeded::new(7)), Arc::new(NoLog));
+    let in_effect = core.settings().controls.bindings.clone();
+    assert_eq!(in_effect.of(Action::DebugOverlay)[0], None);
+
+    // Every write of the file keeps the bindings it held: a saved name, a
+    // toggled display mode, the close of the game.
+    core.request(AppRequest::SaveDisplayName("Nova".to_string()));
+    let written = settings_on_file(&path);
+    assert_eq!(written.network.display_name, "Nova");
+    assert_eq!(written.controls.bindings, on_file.controls.bindings);
+    core.closing();
+    assert_eq!(
+        settings_on_file(&path).controls.bindings,
+        on_file.controls.bindings
+    );
+    // In effect they stay as the start made them.
+    assert_eq!(core.settings().controls.bindings, in_effect);
+
+    // Apply: what the player applied is written.
+    let mut staged = core.settings().clone();
+    staged.controls.pan_speed = 150;
+    core.request(AppRequest::ApplySettings(Box::new(staged)));
+    let written = settings_on_file(&path);
+    assert_eq!(written.controls.pan_speed, 150);
+    assert_eq!(written.controls.bindings, in_effect);
+    core.closing();
+    assert_eq!(settings_on_file(&path).controls.bindings, in_effect);
+    let _ = std::fs::remove_dir_all(&folder);
+}

@@ -1,8 +1,92 @@
-//! `mech-game`: the window, the event loop, the input layer and the frame loop (SPECS.md section 5).
-//!
-//! This program is an empty shell: package 1 of the build plan (SPECS.md
-//! section 15.6) created it with its dependency list, and package 29 creates the program.
+//! The game program `mech-game` (SPECS.md section 5).
 
 #![forbid(unsafe_code)]
+// Section 13.1: `mech-game` is a window program on Windows, in every build.
+// Other systems ignore the attribute.
+#![windows_subsystem = "windows"]
 
-fn main() {}
+mod cli;
+mod clock;
+mod core;
+mod display;
+mod input;
+mod keys;
+mod logsink;
+mod name;
+mod random;
+mod scene;
+mod shell;
+mod startup;
+mod tools;
+mod transport;
+mod worker;
+
+use std::process::ExitCode;
+use std::sync::Arc;
+
+use crate::core::{Core, CoreConfig};
+use crate::logsink::{FileLog, LogSink, NoLog, levels_of, log_dir_of};
+use crate::random::OsRandom;
+
+/// The game's version, as Cargo knows it (section 13.2, `app_started`).
+const GAME_VERSION: &str = env!("CARGO_PKG_VERSION");
+
+fn main() -> ExitCode {
+    // The clock of the whole program (R5.3): time is counted from here.
+    let clock = clock::Clock::start();
+
+    // Section 13.1: a command line that is not understood gets the usage
+    // text on standard output and exit status 2.
+    let arguments = std::env::args_os().skip(1).collect();
+    let options = match cli::parse(arguments, cfg!(debug_assertions)) {
+        Ok(options) => options,
+        Err(_) => {
+            print!("{}", cli::USAGE);
+            return ExitCode::from(cli::USAGE_STATUS);
+        }
+    };
+
+    // The settings come first, because they say where the log goes and at
+    // which levels.
+    let settings_path = settings::file::default_path();
+    let start =
+        startup::load_settings(settings_path.as_deref(), options.debug_tools, &mut OsRandom);
+
+    // The log starts once, and nothing else takes the diagnostics output.
+    let log_dir = log_dir_of(options.log_dir.as_ref(), &start.settings.logging);
+    let log_dir_custom = log_dir.is_some();
+    let log: Arc<dyn LogSink> = match gamelog::GameLog::start(gamelog::LogConfig {
+        instance: options.instance.clone(),
+        log_dir,
+        levels: levels_of(&start.settings.logging),
+    }) {
+        Ok(log) => Arc::new(FileLog::new(log)),
+        Err(error) => {
+            // The message may hold a path: only the kind is printed.
+            eprintln!("mech-game: no log is written ({:?})", error.kind());
+            Arc::new(NoLog)
+        }
+    };
+    for event in startup::start_events(GAME_VERSION, start.reset) {
+        log.event(event);
+    }
+    // What the start could only say once the log runs.
+    start.report();
+
+    tools::start(&options);
+
+    let core = Core::new(
+        CoreConfig {
+            game_version: GAME_VERSION.to_string(),
+            debug_tools: options.debug_tools,
+            corrupt_tick: options.corrupt_tick,
+            settings: start.settings,
+            file_bindings: start.file_bindings,
+            settings_path,
+            log_dir_custom,
+        },
+        Box::new(OsRandom),
+        log,
+    );
+    shell::run(core, clock)
+}
