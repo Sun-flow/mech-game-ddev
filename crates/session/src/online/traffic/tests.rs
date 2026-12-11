@@ -1391,10 +1391,12 @@ fn r7_14_with_eight_players_a_late_player_who_goes_out_stops_being_late() {
     });
     table.run(FRAME_MS, 2 * FRAME_MS);
     assert_eq!(out_on(&table, 0), vec![7]);
-    // Late from 5 s to a little over 8 s: about 3 s of the 60 s are spent.
+    // Late from 5 s after it was last heard, which was one step of 0.1 s
+    // in, to a few frames after the 8 s: between 2.9 s and 3 s of the 60 s
+    // are spent, and what is left is what `player_late` records.
     let late = late_events(&table, 0, 7);
     assert!(
-        matches!(late[..], [(true, _), (false, left_ms)] if (56_000..57_000).contains(&left_ms)),
+        matches!(late[..], [(true, _), (false, left_ms)] if (57_000..=57_100).contains(&left_ms)),
         "{late:?}"
     );
     assert_eq!(table.banner(0), None);

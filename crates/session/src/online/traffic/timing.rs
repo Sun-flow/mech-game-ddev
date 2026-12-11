@@ -118,6 +118,27 @@ fn observe(
     false
 }
 
+/// R7.14 for a player who is out (treemom, 2026-12-11): a player who is out
+/// has no bearing on the match, so it does not matter whether they time
+/// out. Such a player is not observed: never late, their allowance not
+/// spent, no "Waiting for", never overdue. One who was late when they went
+/// out stops being late, which `player_late` records (section 13.2).
+///
+/// What is left for their connection is the limit of a connection without
+/// an allowance (section 7.6): 30 s of silence, which the caller applies.
+fn rest(watch: &mut Watch, session: &mut Session, slot: Slot) {
+    if let Some(allowance_ms) = watch.stop_waiting_for(slot) {
+        post::log(
+            session,
+            EventKind::PlayerLate {
+                player: slot,
+                late: false,
+                allowance_ms,
+            },
+        );
+    }
+}
+
 /// Does what is due at `Session::now_ms` on the network side.
 pub(super) fn pass(online: &mut Online, session: &mut Session) {
     match &online.link {
@@ -161,27 +182,37 @@ fn host_pass(online: &mut Online, session: &mut Session) {
                 &Message::Ping(wire::Ping { from: 0, n }),
             );
         }
-        match (&stage, &mut online.watch) {
-            // "From Start until Game over": the allowance.
-            (Stage::Match(snap), Some(watch)) if !snap.is_over() => {
+        let has_allowance = match (&stage, &mut online.watch) {
+            // "From Start until Game over": the allowance, of a player who
+            // is in the match.
+            (Stage::Match(snap), Some(watch)) if !snap.is_over() && snap.is_in(slot) => {
                 if !snap.is_gone(slot)
                     && observe(watch, snap, session, slot, peer.line.heard_ms, false)
                 {
                     lost.push((peer.connection, Loss::Overdue));
                 }
+                true
             }
-            // "Outside a match (in the lobby and on Game over) there is no
-            // allowance: a connection on which nothing has arrived for 30 s
-            // is closed, and counts as a lost connection."
-            _ => {
-                if passed(
-                    now_ms,
-                    peer.line.heard_ms,
-                    FLOW_CONSTANTS.silence_timeout_ms,
-                ) {
-                    lost.push((peer.connection, Loss::Silent));
-                }
+            // A player who is out is not waited for.
+            (Stage::Match(snap), Some(watch)) if !snap.is_over() => {
+                rest(watch, session, slot);
+                false
             }
+            _ => false,
+        };
+        // "Outside a match (in the lobby and on Game over) there is no
+        // allowance: a connection on which nothing has arrived for 30 s is
+        // closed, and counts as a lost connection." The connection of a
+        // player who is out has no allowance either: closing it changes
+        // nothing in the match.
+        if !has_allowance
+            && passed(
+                now_ms,
+                peer.line.heard_ms,
+                FLOW_CONSTANTS.silence_timeout_ms,
+            )
+        {
+            lost.push((peer.connection, Loss::Silent));
         }
     }
     if let Some(watch) = &mut online.watch {
@@ -214,8 +245,8 @@ fn client_pass(online: &mut Online, session: &mut Session) {
     }
     let heard_ms = link.line.heard_ms;
     let host_slot = Slot(0);
-    match (snapshot(session), &mut online.watch) {
-        (Stage::Match(snap), Some(watch)) if !snap.is_over() => {
+    let has_allowance = match (snapshot(session), &mut online.watch) {
+        (Stage::Match(snap), Some(watch)) if !snap.is_over() && snap.is_in(host_slot) => {
             // "Every client observes the host in the same way, decides by
             // itself, and closes its connection."
             let overdue = !snap.is_gone(host_slot)
@@ -223,12 +254,22 @@ fn client_pass(online: &mut Online, session: &mut Session) {
             watch.counted(now_ms);
             if overdue {
                 client::host_overdue(online, session);
+                return;
             }
+            true
         }
-        _ => {
-            if passed(now_ms, heard_ms, FLOW_CONSTANTS.silence_timeout_ms) {
-                client::host_silent(online, session);
-            }
+        // "In the same way": a host who is out is not waited for either.
+        (Stage::Match(snap), Some(watch)) if !snap.is_over() => {
+            rest(watch, session, host_slot);
+            watch.counted(now_ms);
+            false
         }
+        _ => false,
+    };
+    // Without an allowance, 30 s of silence close the connection (section
+    // 7.6). The connection to a host who is out is still this client's one
+    // connection: when it closes, every other player is gone for it.
+    if !has_allowance && passed(now_ms, heard_ms, FLOW_CONSTANTS.silence_timeout_ms) {
+        client::host_silent(online, session);
     }
 }
