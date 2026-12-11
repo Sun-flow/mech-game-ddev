@@ -26,6 +26,7 @@ use sim::{LayoutId, MatchState, Slot};
 
 use self::game::{Match, MatchPhase, MatchStep, first_phase};
 use self::lobby::{Lobby, LobbyStep};
+pub use self::statistics::{at_battle_start, damage_rows};
 use super::record::MatchRecord;
 use crate::command::{Command, Refusal};
 use crate::draft::DraftPlan;

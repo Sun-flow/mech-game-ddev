@@ -4,7 +4,10 @@
 use protocol::MatchFile;
 use protocol::match_file::{AttemptStatus, MatchOutcome, encode_match_file};
 use protocol::message::{AiBuilder, BattleSpeed};
-use session::view::{Confirmation, MatchView, PhaseView, Place, PlayMode, ResultClock, View};
+use session::view::{
+    Confirmation, DamageRow, MatchView, PhaseView, Place, PlayMode, ResultClock, RoundStatistics,
+    View,
+};
 use session::{Command, Session, SessionConfig};
 use sim::{Slot, TeamId};
 
@@ -42,6 +45,56 @@ fn played(seed: u64, rounds: usize) -> MatchFile {
         }
     }
     panic!("the match never wrote a match file");
+}
+
+/// A match between two AI players played by `session` until it is decided:
+/// its last match file, and the match statistics its Game over screen shows
+/// (UI11), which hold each counted round's "Damage this round" rows (UI10).
+fn played_to_the_end(seed: u64) -> (MatchFile, Vec<RoundStatistics>) {
+    let config = SessionConfig {
+        game_version: VERSION.to_string(),
+        corrupt_tick: None,
+    };
+    let mut session = Session::new(config, Box::new(Seeded::new(seed)));
+    session
+        .start_ai_only_match([AiBuilder::Random, AiBuilder::CounterPicking])
+        .expect("a session at the main menu");
+    let mut now_ms = 0;
+    for _ in 0..100_000 {
+        let output = session.update(now_ms, Vec::new());
+        now_ms += LONG_FRAME_MS;
+        let decided = output
+            .match_files
+            .into_iter()
+            .find(|file| file.outcome != MatchOutcome::NotFinished);
+        if let Some(file) = decided {
+            let view = session.view();
+            let PhaseView::GameOver(over) = &in_match(&view).phase else {
+                panic!("a decided match is on Game over");
+            };
+            return (file, over.statistics.to_vec());
+        }
+    }
+    panic!("the match was never decided");
+}
+
+/// The rows of the chart on the Result screen, or `None` when it shows no
+/// chart.
+fn chart_on_screen(replay: &Replay) -> Option<Vec<DamageRow>> {
+    let view = replay.view().expect("not broken");
+    let PhaseView::Result(result) = &in_match(&view).phase else {
+        panic!("the Result screen");
+    };
+    result.damage.map(<[DamageRow]>::to_vec)
+}
+
+/// The match statistics on the Game over screen.
+fn statistics_on_screen(replay: &Replay) -> Vec<RoundStatistics> {
+    let view = replay.view().expect("not broken");
+    let PhaseView::GameOver(over) = &in_match(&view).phase else {
+        panic!("Game over");
+    };
+    over.statistics.to_vec()
 }
 
 fn in_match<'a>(view: &'a View<'a>) -> &'a MatchView<'a> {
@@ -311,4 +364,121 @@ fn section_13_3_a_round_with_an_invalid_plan_has_no_battle() {
     file.rounds[0].plans[0].plan = vec![0xFF; 3];
     let replay = Replay::start(file, None);
     assert_eq!(phase(&replay), "game over");
+}
+
+/// "Both show the same charts as a live match: the Result screen its
+/// "Damage this round" chart (section 10.7) and Game over the match
+/// statistics (section 10.8), which the replay works out from the battles
+/// it plays" (Q223). The live match's statistics hold each counted round's
+/// chart, so they are what both screens of the replay are compared with.
+#[test]
+fn section_13_3_a_replay_shows_the_charts_of_the_live_match() {
+    let (file, live) = played_to_the_end(5);
+    assert!(!live.is_empty(), "the match reached a battle");
+    let mut replay = Replay::start(file, None);
+
+    for entry in &live {
+        assert_eq!(battle_on_screen(&replay).0, entry.round);
+        watch_battle(&mut replay);
+        let chart = chart_on_screen(&replay);
+        // Against the AI every finished round counts, so each has a chart.
+        assert!(entry.damage.is_some(), "round {}", entry.round);
+        assert_eq!(chart, entry.damage, "round {}", entry.round);
+        let rows = chart.expect("a chart");
+        // UI10: a row for each kind each player fielded, the highest first.
+        assert!(!rows.is_empty());
+        assert!(
+            rows.windows(2)
+                .all(|pair| pair[0].total() >= pair[1].total())
+        );
+        replay.command(&Command::Continue);
+    }
+
+    assert_eq!(phase(&replay), "game over");
+    assert_eq!(statistics_on_screen(&replay), live);
+    // The comparison is not one of empty charts: damage was dealt.
+    assert!(
+        live.iter()
+            .filter_map(|entry| entry.damage.as_ref())
+            .flatten()
+            .any(|row| row.total() > 0)
+    );
+}
+
+/// "A round that did not count shows no chart and is a gap in the
+/// statistics, as in a match" (Q223): not verified or not confirmed in the
+/// file. Its army values, which follow from the plans, are those of the
+/// live match (section 10.8).
+#[test]
+fn section_13_3_a_round_that_did_not_count_shows_no_chart_and_is_a_gap() {
+    let (file, live) = played_to_the_end(5);
+    assert!(live.len() >= 2, "a match of two rounds or more");
+    for status in [AttemptStatus::NotVerified, AttemptStatus::NotConfirmed] {
+        let mut file = file.clone();
+        file.rounds[0].attempts[0].status = status;
+        file.rounds.truncate(2);
+        let mut replay = Replay::start(file, None);
+
+        watch_battle(&mut replay);
+        assert_eq!(chart_on_screen(&replay), None, "{status:?}");
+        replay.command(&Command::Continue);
+        watch_battle(&mut replay);
+        assert!(chart_on_screen(&replay).is_some(), "round 2 counted");
+        replay.command(&Command::Continue);
+
+        let shown = statistics_on_screen(&replay);
+        assert_eq!(shown.len(), 2);
+        assert_eq!(shown[0].round, live[0].round);
+        assert_eq!(shown[0].damage, None, "a gap: {status:?}");
+        assert_eq!(shown[0].players, live[0].players);
+        assert_eq!(shown[1].round, live[1].round);
+        assert!(shown[1].damage.is_some());
+    }
+}
+
+/// An attempt with status 4 has no Result screen, so no chart; like the
+/// round a live match ended in, it is a gap in the statistics. A round whose
+/// plans were not all valid reached no battle and has no entry (section
+/// 10.8: "one entry per round that reached a battle").
+#[test]
+fn section_13_3_a_battle_that_never_finished_is_a_gap_in_the_statistics() {
+    let mut unfinished = played(5, 1);
+    unfinished.rounds.truncate(1);
+    let mut invalid = unfinished.clone();
+    unfinished.rounds[0].attempts[0].status = AttemptStatus::NotFinished;
+    unfinished.rounds[0].attempts[0].final_tick = 10;
+    unfinished.rounds[0].attempts[0].digest = protocol::StateDigest([0; 16]);
+    let mut replay = Replay::start(unfinished, None);
+    watch_battle(&mut replay);
+    assert_eq!(phase(&replay), "game over", "no Result screen (Q224)");
+    let shown = statistics_on_screen(&replay);
+    assert_eq!(shown.len(), 1);
+    assert_eq!(shown[0].round, 1);
+    assert_eq!(shown[0].damage, None);
+    assert_eq!(shown[0].players.len(), 2);
+
+    invalid.rounds[0].plans[0].plan = vec![0xFF; 3];
+    let replay = Replay::start(invalid, None);
+    assert_eq!(statistics_on_screen(&replay), []);
+}
+
+/// "A file that decodes but cannot be replayed to the end (its rounds out
+/// of order, for example)": the replay "shows the battles it can replay",
+/// and is broken only after them (Q225).
+#[test]
+fn section_13_3_a_file_that_breaks_later_shows_the_battles_before_the_break() {
+    let mut file = played(5, 1);
+    file.rounds.truncate(1);
+    let mut out_of_order = file.rounds[0].clone();
+    out_of_order.round = 3;
+    file.rounds.push(out_of_order);
+    let mut replay = Replay::start(file, None);
+    assert!(!replay.is_broken());
+    assert_eq!(battle_on_screen(&replay).0, 1);
+    watch_battle(&mut replay);
+    assert_eq!(phase(&replay), "result", "round 1 is shown whole");
+    assert!(chart_on_screen(&replay).is_some());
+    assert_eq!(replay.command(&Command::Continue), Answer::Stays);
+    assert!(replay.is_broken());
+    assert!(replay.view().is_none());
 }
