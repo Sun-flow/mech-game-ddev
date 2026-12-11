@@ -12,10 +12,13 @@ use std::path::{Path, PathBuf};
 
 use std::fmt::Write as _;
 
+use gamelog::feedback::{FeedbackSource, Offer, OfferedSource, SavedFeedback};
+use protocol::MatchId;
 use protocol::event::Os;
 use protocol::feedback::{FeedbackFile, GraphicsBackend, Ratings, SettingValue, SettingsTable};
 use protocol::hash::to_hex;
 use settings::{FileValue, Settings};
+use ui::frame::{FeedbackSave, FeedbackStatus, OfferedFile};
 use ui::screens::feedback as text;
 
 #[cfg(test)]
@@ -28,8 +31,103 @@ pub const REPOSITORY: &str = "https://github.com/Sun-flow/mech-game-ddev";
 /// The longest address of a new issue, in characters (section 13.10).
 pub const ADDRESS_LIMIT: usize = 8_000;
 
-/// The largest file a GitHub issue takes: 25 MB (section 10.14, Q226).
-pub const GITHUB_FILE_LIMIT: u64 = 25_000_000;
+/// The Feedback screen's part that only `game` holds (section 10.14): the
+/// files offered with their paths, the match and round they are of, and how
+/// the save stands.
+#[derive(Debug, Default)]
+pub struct Form {
+    /// The files offered, with their paths, which are never shown.
+    pub offered: Vec<OfferedSource>,
+    /// The same files as the screen lists them: names and sizes only.
+    pub listed: Vec<OfferedFile>,
+    /// The match of the offered files.
+    pub match_id: Option<MatchId>,
+    /// The round in progress, or the last one played, in that match.
+    pub round: Option<u32>,
+    /// Opened from the crash offer.
+    pub after_crash: bool,
+    /// How the save stands.
+    pub save: Save,
+    /// "Send on GitHub" could not start the browser.
+    pub browser_failed: bool,
+}
+
+/// How the save of a feedback file stands.
+#[derive(Debug, Default)]
+pub enum Save {
+    /// Save was not pressed since the form opened.
+    #[default]
+    Idle,
+    /// The worker gathers and writes the file.
+    Saving,
+    /// Written.
+    Saved(Box<SavedFeedback>),
+    /// It could not be written.
+    NotSaved,
+}
+
+impl Form {
+    /// The form as it opens with what `offer` found.
+    pub fn opened(offer: Offer, round: Option<u32>, after_crash: bool) -> Form {
+        let listed = offer
+            .files
+            .iter()
+            .map(|file| OfferedFile {
+                kind: file.kind,
+                name: file.name.clone(),
+                bytes: file.bytes,
+                holds_addresses: file.holds_addresses,
+            })
+            .collect();
+        Form {
+            listed,
+            match_id: offer.match_id,
+            round: round.or(offer.last_round),
+            after_crash,
+            offered: offer.files,
+            save: Save::Idle,
+            browser_failed: false,
+        }
+    }
+
+    /// What the screen is told this frame.
+    pub fn status(&self) -> FeedbackStatus<'_> {
+        FeedbackStatus {
+            offered: &self.listed,
+            save: match &self.save {
+                Save::Idle => FeedbackSave::Idle,
+                Save::Saving => FeedbackSave::Saving,
+                Save::Saved(saved) => FeedbackSave::Saved {
+                    file: &saved.name,
+                    bytes: saved.bytes,
+                },
+                Save::NotSaved => FeedbackSave::NotSaved,
+            },
+            browser_failed: self.browser_failed,
+        }
+    }
+
+    /// The ticked files of `attach`, one box per offered file, in order.
+    pub fn chosen(&self, attach: &[bool]) -> Vec<FeedbackSource> {
+        self.offered
+            .iter()
+            .zip(attach)
+            .filter(|(_, ticked)| **ticked)
+            .map(|(file, _)| FeedbackSource {
+                kind: file.kind,
+                path: file.path.clone(),
+            })
+            .collect()
+    }
+
+    /// The saved file, once there is one.
+    pub fn saved(&self) -> Option<&SavedFeedback> {
+        match &self.save {
+            Save::Saved(saved) => Some(saved.as_ref()),
+            _ => None,
+        }
+    }
+}
 
 /// What the system is asked to open.
 #[derive(Clone, PartialEq, Eq, Debug)]

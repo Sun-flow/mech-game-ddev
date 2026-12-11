@@ -143,6 +143,17 @@ pub fn mark_running(
     log: &dyn crate::logsink::LogSink,
     writes_marker: bool,
 ) -> (Option<Option<String>>, Vec<GameEvent>) {
-    let _ = (log, writes_marker);
-    todo!()
+    if !writes_marker {
+        return (None, Vec::new());
+    }
+    let leftover = log.mark_running();
+    let events = leftover
+        .clone()
+        .map(|started| GameEvent {
+            context: EventContext::default(),
+            kind: EventKind::UncleanExit { started },
+        })
+        .into_iter()
+        .collect();
+    (leftover, events)
 }

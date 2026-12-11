@@ -217,7 +217,7 @@ pub mod test_support {
     /// A log that keeps what it is handed, in order.
     #[derive(Debug, Default)]
     pub struct Recording {
-        entries: Mutex<Vec<Entry>>,
+        pub entries: Mutex<Vec<Entry>>,
         /// What `mark_running` gives: a marker left by a run that did not
         /// close cleanly.
         pub leftover_marker: Option<Option<String>>,
