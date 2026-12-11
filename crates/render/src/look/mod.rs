@@ -169,12 +169,35 @@ pub struct Proportions {
     pub rocket_width: f32,
 }
 
-/// The colours of the world. Section 12.12: "These world colours, and the
-/// death mark's, are held in `render`'s look table, not in the `ui` theme."
+/// The colours of the world. Section 12.12: "The world colours are every
+/// colour `render` draws in the world with, apart from the team colours and
+/// the pattern ink of section 12.6 and the theme colours named below
+/// (Q212). They are held in `render`'s look table, not in the `ui` theme."
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct WorldColours {
-    /// The arena ground: `#1B1E24`.
+    /// The arena ground: `#1B1E24`, the ground inside the arena.
     pub ground: Rgb,
+    /// Outside the arena: `#14171C`, the view beyond the arena's edge,
+    /// darker than the ground, as the mockups draw it (Q207).
+    pub outside: Rgb,
+    /// The arena edge: `#3A424E`, a line one pixel wide along the arena's
+    /// boundary (Q207).
+    pub arena_edge: Rgb,
+    /// The grid: `#262B33`, the Build screen's optional grid (section 10.5).
+    pub grid: Rgb,
+    /// Light marks: `#E8ECF1`, health bars, splash rings, the arc of a
+    /// barrier's HP, the cross on packs dragged onto an invalid spot, the
+    /// edge of a wall, and the debug views' unit IDs and hit discs.
+    pub light: Rgb,
+    /// Debug, reachable cell: `#5AB0FF`, a cell of the distance field view
+    /// (section 13.7) that a path reaches, more opaque the nearer it is to a
+    /// source.
+    pub debug_reachable: Rgb,
+    /// Debug, unreached cell: `#FF5C8A`, a cell of the distance field view
+    /// that no path reaches, or a blocked one.
+    pub debug_unreached: Rgb,
+    /// Debug, uniform grid: `#E8B84A`, the uniform grid view (section 13.7).
+    pub debug_uniform_grid: Rgb,
     /// Walls: `#6B7686`.
     pub wall: Rgb,
     /// The deploy-zone line: `#8FA3B8`.

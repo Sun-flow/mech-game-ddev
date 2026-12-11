@@ -140,10 +140,19 @@ fn section_12_9_the_proportions_and_times() {
     assert_eq!(*render::look::proportions(), expected);
 }
 
+/// Section 12.12: every row of the table of world colours (Q207, Q212), and
+/// the ink of the patterns of section 12.6.
 #[test]
 fn section_12_12_the_world_colours() {
     let expected = WorldColours {
         ground: Rgb::hex(0x1B1E24),
+        outside: Rgb::hex(0x14171C),
+        arena_edge: Rgb::hex(0x3A424E),
+        grid: Rgb::hex(0x262B33),
+        light: Rgb::hex(0xE8ECF1),
+        debug_reachable: Rgb::hex(0x5AB0FF),
+        debug_unreached: Rgb::hex(0xFF5C8A),
+        debug_uniform_grid: Rgb::hex(0xE8B84A),
         wall: Rgb::hex(0x6B7686),
         deploy_zone_line: Rgb::hex(0x8FA3B8),
         death_mark: Rgb::hex(0xA9B4C2),

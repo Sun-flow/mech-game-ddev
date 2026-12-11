@@ -259,7 +259,7 @@ fn bar_settings(health_bars: HealthBars) -> InterfaceSettings {
 #[test]
 fn section_12_9_the_health_bar_is_2r_wide_r_4_high_and_r_2_above() {
     let list = frame_of(&sentinel_with_hp(75), &[], 0.0, &settings());
-    let light = super::super::palette::LIGHT;
+    let light = crate::look::world_colours().light;
     assert_eq!(top_rgb_at(&list, [482.0, 467.5]), Some(light));
     assert_eq!(top_rgb_at(&list, [509.0, 467.5]), Some(light));
     assert_eq!(top_rgb_at(&list, [511.0, 467.5]), Some(ink()));
@@ -303,7 +303,7 @@ fn section_12_9_the_health_bar_is_never_less_than_3_pixels_high() {
 /// along.
 #[test]
 fn section_10_6_below_half_the_health_bars_outline_is_notched() {
-    let light = super::super::palette::LIGHT;
+    let light = crate::look::world_colours().light;
     let a_third = [480.0 + 40.0 / 3.0, 464.5];
     let a_sixth = [480.0 + 40.0 / 6.0, 464.5];
     let above_half = frame_of(&sentinel_with_hp(60), &[], 0.0, &settings());
@@ -353,7 +353,7 @@ fn section_10_6_a_barrier_is_a_ring_with_an_arc_for_its_hp() {
     assert!(!ring.is_empty());
     assert!(ring.iter().all(|p| close(distance(*p, centre), 80.0, 1.5)));
 
-    let arc = corners_of(&list, super::super::palette::LIGHT);
+    let arc = corners_of(&list, crate::look::world_colours().light);
     assert!(!arc.is_empty());
     assert!(arc.iter().all(|p| distance(*p, centre) > 80.0));
     assert!(
@@ -512,7 +512,7 @@ fn section_12_9_a_splash_ring_is_drawn_for_300_ms() {
         pos: at(400.0, 400.0),
         radius: Fx::from_int(45),
     }];
-    let light = super::super::palette::LIGHT;
+    let light = crate::look::world_colours().light;
     let ring_drawn = |list: &DrawList| {
         let ring = corners_of(list, light);
         !ring.is_empty()
@@ -645,7 +645,7 @@ fn section_11_reduced_motion_draws_no_splash_death_mark_or_flash() {
     calm.reduced_motion = true;
     let list = frame_at(&mut Painter::new(), &state, &events, 1_000, &calm);
     assert!(!painted(&list, world_colours().death_mark));
-    let splash_ring = corners_of(&list, super::super::palette::LIGHT)
+    let splash_ring = corners_of(&list, crate::look::world_colours().light)
         .into_iter()
         .any(|p| close(distance(p, [600.0, 600.0]), 45.0, 1.5));
     assert!(!splash_ring, "no splash ring");
@@ -672,7 +672,7 @@ fn a_new_battle_forgets_the_marks_of_the_last() {
         pos: at(400.0, 400.0),
         radius: Fx::from_int(45),
     }];
-    let light = super::super::palette::LIGHT;
+    let light = crate::look::world_colours().light;
     assert!(painted(
         &frame_at(&mut painter, &state, &splash, 1_000, &settings()),
         light

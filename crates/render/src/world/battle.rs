@@ -7,7 +7,6 @@ use sim::{EffectiveStats, Projectile, ProjectileKind, Unit, UnitId};
 
 use super::canvas::{Canvas, Dash, Rgba, add, direction, fx, point, sub};
 use super::memory::{MarkKind, Memory};
-use super::palette::LIGHT;
 use super::unit_look::{UnitAt, UnitLooks, paint_unit, team_paint};
 use crate::frame::{BattleScene, World};
 use crate::look::{Rgb, look, proportions, world_colours};
@@ -175,7 +174,7 @@ fn paint_marks(canvas: &mut Canvas, memory: &Memory, kind: MarkKind) {
         match kind {
             MarkKind::Splash => {
                 let width = canvas.px(SPLASH_WIDTH);
-                canvas.ring(centre, radius, width, Rgba::opaque(LIGHT));
+                canvas.ring(centre, radius, width, Rgba::opaque(world_colours().light));
             }
             MarkKind::Death => {
                 let width = (radius / 4.0).max(canvas.px(DEATH_MIN_WIDTH));
@@ -236,7 +235,14 @@ fn paint_barrier_arc(canvas: &mut Canvas, drawn: &DrawnUnit<'_>, stats: &Effecti
     let radius = radius + canvas.exact_px(BARRIER_ARC_GAP);
     let width = canvas.px(BARRIER_ARC_WIDTH);
     if canvas.is_visible(centre, radius) {
-        canvas.arc(centre, radius, width, 0.0, share, Rgba::opaque(LIGHT));
+        canvas.arc(
+            centre,
+            radius,
+            width,
+            0.0,
+            share,
+            Rgba::opaque(world_colours().light),
+        );
     }
 }
 
@@ -276,7 +282,7 @@ fn paint_health_bar(canvas: &mut Canvas, drawn: &DrawnUnit<'_>, stats: &Effectiv
         return;
     }
     let share = share_of(fx(drawn.unit.hp), fx(stats.max_hp));
-    let light = Rgba::opaque(LIGHT);
+    let light = Rgba::opaque(world_colours().light);
     canvas.screen_rect(
         left,
         top,

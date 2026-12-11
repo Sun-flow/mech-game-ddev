@@ -34,6 +34,7 @@ pub(super) fn paint(
     let mut canvas = Canvas::new(transform, input.scale_factor, clip);
     let arena = ArenaPlan::of(world);
     let weight = input.settings.team_patterns;
+    arena::paint_backdrop(&mut canvas, &arena);
     arena::paint_edge(&mut canvas, &arena);
     match &world.scene {
         Scene::Planning(scene) => {
