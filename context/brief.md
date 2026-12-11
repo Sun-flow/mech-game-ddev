@@ -6,6 +6,7 @@
 
 1. 2026-12-09, treemom (B0.2): three commits to the old prototype's `src/`, made on 2026-04-29 and never pushed, are published to GitHub after the kickoff began (PR 2). Rule B10.1.3 would otherwise forbid any change to `src/` before `SPECS.md`. They are treated as part of the baseline; see [the decision note](decisions/2026-12-09-local-prototype-commits.md).
 2. 2026-12-09, treemom (answer to Q19): the repository refers to the reviewer as treemom everywhere. The brief sources named the reviewer by first name; this transcription puts the handle wherever that name stood and changes nothing else. See [the decision note](decisions/2026-12-09-reviewer-name.md).
+3. 2026-12-11, treemom (B0.3 and her answers on the memory bank format): the root agent files depart from B10.4. `AGENTS.md` imports four files (`context/README.md`, `status.md`, `notes.md`, `todo.md`) instead of two and carries six rules instead of four: spec before code stays as a standing rule now that `SPECS.md` is merged, and two rules are added (the code wins over a note on what exists; no personal information). `CLAUDE.md` is the one line `@AGENTS.md`. The reading list of `context/README.md` (B10.4) becomes those four files and a table of what to open for which task. See [the decision note](decisions/2026-12-11-memory-bank-format.md).
 
 [How to read this file: it is a faithful transcription of every brief source, in the client's wording. My own notes are in square brackets. The source for B0 to B10 is treemom's kickoff message in the project thread, 2026-12-09 UTC. The same prompt, before its fields were filled in, lives in Sun-flow/spec-kickoff-prompt; where the two differ, treemom's message is authoritative. Reference games are not part of the brief (B2.2).]
 
@@ -22,6 +23,12 @@ B0.1 (2026-12-09 UTC, project thread):
 B0.2 (2026-12-09 UTC, project thread, about the three local commits found under B0.1):
 
 > feel free to push those commits to mech-game-dev, as well.
+
+B0.3 (2026-12-11 UTC, project chat, when the first milestone was built):
+
+> now, I think we should write a readme for the game. Let's assume it will be immediately available to playtesters. We will need a readme that describes how to install and launch the game, and a place to start storing patch notes (player facing changes). Query The Memory Bank Improvement project, for a memory bank setup script that we can use to initialize some of the documentation in this repo. As you are implementing the memory bank, consider what changes or improvements should be made to its format to support our existing documentation structure, and the unique needs of this code base as a game-development repo.
+
+[The readme and the patch notes are one piece of work; the memory bank is another. The memory bank format is fitted onto `context/`, which stays the one memory.]
 
 ## B1. The project
 
