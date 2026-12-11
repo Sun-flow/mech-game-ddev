@@ -45,6 +45,7 @@ The plan, top to bottom. The first unticked box is the next action. Tick a box i
 - [ ] Shared foundation (`deliverables/prototype.md` section 1)
 - [ ] Feature areas (section 2), replacing the old code in `src/`
 - [ ] Cross-cutting passes (section 3)
+- [ ] Replays show the damage chart and match statistics (Q223)
 
 ## Phase 6: final review and handoff
 
@@ -62,5 +63,6 @@ Beyond the first milestone. Nothing here is started until treemom opens the next
 - More customization than team colour
 - Audio
 - The game loads the palettes at start from files in its data folder, so colours change without a rebuild (treemom, 2026-12-11)
+- A strike-out animation for kinds as they are banned on the Draft/ban screen, before they leave the pool for the match (treemom, 2026-12-11; Q218)
 - Other languages; screen-reader support
 - Old backlog items listed at the end of `legacy.md`
