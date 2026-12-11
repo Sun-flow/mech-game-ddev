@@ -118,13 +118,13 @@ const CRATES: [Row; 13] = [
         name: "render",
         workspace: &["sim", "camera", "settings"],
         outside: &["wgpu", "bytemuck"],
-        development: &[],
+        development: &["toml"],
     },
     Row {
         name: "ui",
         workspace: &["sim", "protocol", "session", "settings", "camera", "render"],
         outside: &["egui"],
-        development: &["egui_kittest"],
+        development: &["egui_kittest", "toml"],
     },
     Row {
         name: "game",
