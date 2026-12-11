@@ -30,6 +30,12 @@ B0.3 (2026-12-11 UTC, project chat, when the first milestone was built):
 
 [The readme and the patch notes are one piece of work; the memory bank is another. The memory bank format is fitted onto `context/`, which stays the one memory.]
 
+B0.4 (2026-12-11 UTC, project chat, with 0.2.0 going to playtesters):
+
+> write a spec for adding a "feedback submission" feature
+
+[Read as: a way inside the game for playtesters to report a problem or give feedback, carrying the game's own logs, match files and mismatch reports. Where a report goes and what it may carry are treemom's choices, asked as Q226 to Q231.]
+
 ## B1. The project
 
 You are starting **Mech Game Dev**.
