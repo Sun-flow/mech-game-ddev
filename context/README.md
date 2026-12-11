@@ -48,4 +48,5 @@ The first four rows are read by every session (the root `AGENTS.md` imports them
 | `log/` | One entry per merged piece of work; rules in its README | 1,000 words per entry; README 500 words: the largest entry so far is 935 |
 | `_templates/` | `context-note.md`, the template for reference, design and decision notes | no limit: a template |
 | `check.py` | The rule-book check: read-only, exits 1 on any failure, prints warnings on size and old dates | no limit: a script |
+| `golden_digests.py` | Compares the golden digests with what the harness gives, or rewrites the file with `--write` | no limit: a script |
 | `test_check.py` | Tests for the pure functions of `check.py` | no limit: a script |
