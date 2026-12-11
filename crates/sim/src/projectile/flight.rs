@@ -63,7 +63,9 @@ pub fn fly_projectiles(state: &mut BattleState, frame: &mut TickFrame) {
     // The units that have a barrier now, in a grid of their own: a barrier
     // is far wider than a unit, and looking that far around every projectile
     // in the grid of all units would read a crowd to find a few. No barrier
-    // appears or grows during the step, so no unit is missing from it.
+    // appears or grows during the step, so no unit is missing from it. Its
+    // positions are those of `frame.grid`: nothing moves or spawns between
+    // the rebuild after step 3 and this step.
     let mut barriers = UniformGrid::default();
     if reach.barrier.is_some() {
         barriers.rebuild_with(state, Unit::has_barrier);

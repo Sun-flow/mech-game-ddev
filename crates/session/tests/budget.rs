@@ -168,4 +168,16 @@ fn budget_8_a_client_sends_at_most_1_kib_per_second_during_a_battle_at_1x() {
 
     // The round was a real one: both clients confirmed the same result.
     table.until_results_final(10_000);
+    // Whatever the battle's last digest is sent with, it is sent by now:
+    // counted up to here, the battle's traffic is still within the limit.
+    for (client, seen) in traffic.iter().enumerate() {
+        let start = seen.bytes_before.expect("the battle began");
+        let bytes = bytes_sent(&table, client) - start;
+        let ticks = u64::from(seen.ticks);
+        assert!(
+            bytes * TICKS_PER_SECOND <= LIMIT_BYTES_PER_SECOND * ticks,
+            "budget 8, client {client}: {bytes} bytes up to the confirmed result over a \
+             battle of {ticks} ticks; the limit is {LIMIT_BYTES_PER_SECOND} per second"
+        );
+    }
 }
