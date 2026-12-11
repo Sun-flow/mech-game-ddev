@@ -655,7 +655,7 @@ fn section_12_10_the_fixed_keys_name_no_ghost() {
     assert_eq!(
         meaning("Arrow keys"),
         Some(
-            "Move inside a menu or a group, or change a value; on the field, pan the camera, or with \"Arrow keys move packs\" on, move the selected packs by 10"
+            "Move inside a menu or a group, or change a value; on the field, pan the camera, or with \"Arrow keys move packs\" on, move the selected packs by 10, and pan the camera while none can be moved"
         )
     );
     assert_eq!(

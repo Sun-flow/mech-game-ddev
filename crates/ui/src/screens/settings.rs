@@ -1119,7 +1119,7 @@ pub const FIXED: [(TextEntry, TextEntry); 8] = [
         entry("settings.fixed.arrows", "Arrow keys"),
         entry(
             "settings.fixed.arrows.meaning",
-            "Move inside a menu or a group, or change a value; on the field, pan the camera, or with \"Arrow keys move packs\" on, move the selected packs by 10",
+            "Move inside a menu or a group, or change a value; on the field, pan the camera, or with \"Arrow keys move packs\" on, move the selected packs by 10, and pan the camera while none can be moved",
         ),
     ),
     (

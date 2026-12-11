@@ -135,8 +135,8 @@ pub struct UiOutput {
     /// What the screens ask of `game`, in the order they were asked.
     pub requests: Vec<AppRequest>,
     /// The camera actions the interface asks for itself: on the Build
-    /// screen the arrow keys pan the camera while nothing is being placed
-    /// or selected (section 10.5). `game` adds the keys and the mouse
+    /// screen the arrow keys pan the camera, unless the setting "Arrow keys
+    /// move packs" is on and a selected pack can be moved (section 10.5). `game` adds the keys and the mouse
     /// (section 10.12).
     pub camera: CameraInput,
     /// The arena view: the space the docked panels leave, in logical pixels

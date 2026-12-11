@@ -6,8 +6,8 @@
 //! (R8.25).
 //!
 //! Owned by package 26, which fills in this file: the fields of [`State`],
-//! the bodies of [`show`] and [`hint_line`], and the entries of [`TEXT`]. The table of the hint line, [`HINT_LINE`],
-//! belongs to the interface.
+//! the bodies of [`show`] and [`hint_line`], and the entries of [`TEXT`].
+//! The table of the hint line, [`HINT_LINE`], belongs to the interface.
 
 mod field;
 mod panel;
