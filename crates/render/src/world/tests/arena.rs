@@ -33,6 +33,7 @@ fn build_frame(grid: bool) -> DrawList {
         colours: PlanningColours {
             movable: Rgb::hex(0x7BD88F),
             invalid: Rgb::hex(0xFF8A80),
+            selection: Rgb::hex(0xFFD23F),
         },
     };
     let (camera, settings) = (identity_camera(), settings());

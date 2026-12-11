@@ -16,6 +16,7 @@ use crate::world::palette::{LIGHT, SELECTION};
 const COLOURS: PlanningColours = PlanningColours {
     movable: Rgb::hex(0x7BD88F),
     invalid: Rgb::hex(0xFF8A80),
+    selection: Rgb::hex(0xFFD23F),
 };
 
 fn player_with(slot: u8, packs: Vec<PlacedPack>) -> PlayerState {

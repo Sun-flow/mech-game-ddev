@@ -91,8 +91,9 @@ pub struct PlanningScene<'a> {
     /// drawn like locked packs, without a mark. The presence of the mark,
     /// not its colour, tells the two apart (R11.4).
     pub draft_movable: bool,
-    /// The selected packs, each shown by corner brackets around its box: any
-    /// pack on the field can be selected.
+    /// The selected packs, each shown by corner brackets around its box in
+    /// [`PlanningColours::selection`]: any pack on the field can be
+    /// selected.
     pub selection: &'a [PackId],
     /// The placement ghost, while a pack is being placed.
     pub ghost: Option<Ghost>,
@@ -104,10 +105,10 @@ pub struct PlanningScene<'a> {
     pub colours: PlanningColours,
 }
 
-/// The two colours of the interface's theme that the Build screen's world is
-/// drawn with (sections 10.5 and 12.12). They are roles of the `ui` theme,
-/// not world colours of the look table, so `game` hands them in each frame
-/// and they are kept in one place.
+/// The three colours of the interface's theme that the Build screen's world
+/// is drawn with (sections 10.5 and 12.12, Q212). They are roles of the `ui`
+/// theme, not world colours of the look table, so `game` hands them in each
+/// frame and each is said once, in the theme.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct PlanningColours {
     /// The success colour: the outline and the ground tint of a pack that
@@ -116,6 +117,9 @@ pub struct PlanningColours {
     /// The warning colour: an invalid ghost, and packs dragged over an
     /// invalid spot.
     pub invalid: Rgb,
+    /// The focus ring colour: the corner brackets of the selection, as the
+    /// mockups draw them (Q212).
+    pub selection: Rgb,
 }
 
 /// The placement ghost (section 10.5, "Placing"). It has no label.

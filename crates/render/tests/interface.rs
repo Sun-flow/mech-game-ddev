@@ -154,6 +154,13 @@ fn section_12_9_the_proportions_and_times_are_part_of_the_table() {
 fn section_12_12_the_world_colours_are_part_of_the_look_table() {
     let spec = WorldColours {
         ground: Rgb::hex(0x1B1E24),
+        outside: Rgb::hex(0x14171C),
+        arena_edge: Rgb::hex(0x3A424E),
+        grid: Rgb::hex(0x262B33),
+        light: Rgb::hex(0xE8ECF1),
+        debug_reachable: Rgb::hex(0x5AB0FF),
+        debug_unreached: Rgb::hex(0xFF5C8A),
+        debug_uniform_grid: Rgb::hex(0xE8B84A),
         wall: Rgb::hex(0x6B7686),
         deploy_zone_line: Rgb::hex(0x8FA3B8),
         death_mark: Rgb::hex(0xA9B4C2),
@@ -343,11 +350,12 @@ fn section_5_4_a_frame_is_handed_sim_values_the_camera_and_the_settings() {
             valid: true,
         }),
         grid: true,
-        // Section 12.12: the success and the warning colour are the
-        // interface theme's, so they are handed in, not kept twice.
+        // Section 12.12: the success, the warning and the focus ring colour
+        // are the interface theme's, so they are handed in, not kept twice.
         colours: PlanningColours {
             movable: Rgb::hex(0x7BD88F),
             invalid: Rgb::hex(0xFF8A80),
+            selection: Rgb::hex(0xFFD23F),
         },
     });
     // Sections 6.8 and 10.6: the battle. Each unit is blended between its
