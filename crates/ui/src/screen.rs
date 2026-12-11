@@ -1,14 +1,14 @@
-//! The screen list (SPECS.md sections 10.1 to 10.10 and 13.7).
+//! The screen list (SPECS.md sections 10.1 to 10.10, 10.14 and 13.7).
 //!
 //! Written by package 2 and complete: no later package changes this file.
 
 use protocol::event::PhaseName;
 use session::view::Place;
 
-/// A screen of the interface. The first nine are the screens of sections
-/// 10.2 to 10.10, in the order of the sections; the Join panel is part of
-/// the main menu (10.2), chat is a panel (10.11) and the camera has no
-/// screen (10.12). The last is the debug tools' screen.
+/// A screen of the interface. The first ten are the screens of sections
+/// 10.2 to 10.10 and 10.14, in the order of the sections; the Join panel is
+/// part of the main menu (10.2), chat is a panel (10.11) and the camera has
+/// no screen (10.12). The last is the debug tools' screen.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Screen {
     /// Section 10.2: the main menu and its Join panel.
@@ -29,6 +29,8 @@ pub enum Screen {
     Settings,
     /// Section 10.10.
     EscapeMenu,
+    /// Section 10.14: the feedback form.
+    Feedback,
     /// Section 13.7: the sandbox, reached from the main menu with debug
     /// tools on. English only, outside the text table and the accessibility
     /// checks.
@@ -36,8 +38,9 @@ pub enum Screen {
 }
 
 impl Screen {
-    /// The screens of sections 10.2 to 10.10, in the order of the sections.
-    pub const SECTION_10: [Screen; 9] = [
+    /// The screens of sections 10.2 to 10.10 and 10.14, in the order of the
+    /// sections.
+    pub const SECTION_10: [Screen; 10] = [
         Screen::MainMenu,
         Screen::Lobby,
         Screen::DraftBan,
@@ -47,10 +50,11 @@ impl Screen {
         Screen::GameOver,
         Screen::Settings,
         Screen::EscapeMenu,
+        Screen::Feedback,
     ];
 
     /// Every screen: those of section 10, then the debug screen.
-    pub const ALL: [Screen; 10] = [
+    pub const ALL: [Screen; 11] = [
         Screen::MainMenu,
         Screen::Lobby,
         Screen::DraftBan,
@@ -60,6 +64,7 @@ impl Screen {
         Screen::GameOver,
         Screen::Settings,
         Screen::EscapeMenu,
+        Screen::Feedback,
         Screen::Sandbox,
     ];
 
@@ -80,6 +85,12 @@ impl Screen {
         Screen::EscapeMenu,
         Screen::GameOver,
     ];
+
+    /// Section 10.14 (Q229): the Feedback screen opens with "Send feedback"
+    /// from the Main menu, the Escape menu and Game over; `feedback.open`
+    /// opens it on every screen.
+    pub const FEEDBACK_BUTTON_ON: [Screen; 3] =
+        [Screen::MainMenu, Screen::EscapeMenu, Screen::GameOver];
 
     /// Whether this is a debug screen (section 13.7): not in the text table
     /// and outside the accessibility checks of section 11.

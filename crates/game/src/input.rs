@@ -154,6 +154,17 @@ pub struct InputLayer {
     notches: f32,
 }
 
+/// The actions that fire under an open menu: `display.toggle_fullscreen`,
+/// and `feedback.open`, which opens the Feedback screen "on every screen
+/// while no text field has focus and no dialog is showing" (section 10.14,
+/// Q229); the interface decides whether a dialog shows.
+fn fires_under_menu(action: Action) -> bool {
+    matches!(
+        action,
+        Action::DisplayToggleFullscreen | Action::FeedbackOpen
+    )
+}
+
 impl InputLayer {
     /// An input layer with nothing held.
     pub fn new() -> InputLayer {
@@ -166,7 +177,7 @@ impl InputLayer {
     /// an active action is that action and goes no further. Every other
     /// press is the interface's to see, and fires the action bound to it
     /// unless a text field has focus; under an open menu only
-    /// `display.toggle_fullscreen` fires. The action of Space or an arrow
+    /// `display.toggle_fullscreen` and `feedback.open` fire. The action of Space or an arrow
     /// key pressed alone waits for [`InputLayer::interface_used`].
     pub fn key_pressed(&mut self, press: &KeyPress, bindings: &Bindings, gate: Gate) -> KeyRoute {
         if self.capturing {
@@ -197,8 +208,7 @@ impl InputLayer {
                 KeyRoute::Before(action)
             }
             _ => {
-                let fired = bound
-                    .filter(|&action| !gate.menu_open || action == Action::DisplayToggleFullscreen);
+                let fired = bound.filter(|&action| !gate.menu_open || fires_under_menu(action));
                 let interface_first =
                     !press.ctrl && !press.alt && INTERFACE_KEYS.contains(&press.key.as_str());
                 match fired {
@@ -239,9 +249,8 @@ impl InputLayer {
             .collect();
         for press in std::mem::take(&mut self.waiting) {
             let taken = self.interface_keys.contains(&press.key);
-            let fullscreen_under_menu =
-                press.under_menu && press.action == Action::DisplayToggleFullscreen;
-            let swallowed = text_field || (menu_open && !fullscreen_under_menu);
+            let fires_anyway = press.under_menu && fires_under_menu(press.action);
+            let swallowed = text_field || (menu_open && !fires_anyway);
             if taken || swallowed {
                 continue;
             }

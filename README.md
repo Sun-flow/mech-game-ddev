@@ -111,18 +111,21 @@ Every key below can be changed in **Settings > Controls**. Every screen also wor
 | "The host is on version X and you are on version Y." | Both players download the same version. |
 | "That match is full." or "That match has already started." | Ask the host for a new lobby. |
 | "Could not start a session. Check your connection." | Check your internet connection and press **Retry**. |
-| "Round not counted" or "Results differ" | The two computers got different battle results. The round is replayed once; if it happens again the match ends with no winner. Please report it (below). |
+| "Round not counted" or "Results differ" | The two computers got different battle results. The round is replayed once; if it happens again the match ends with no winner. Please report it with **Send feedback** (below). |
 | Windows will not start the game | See [Windows warnings on first start](#windows-warnings-on-first-start). |
 
 ## Report a problem or give feedback
 
-Please tell us:
+Press **Send feedback** on the main menu, in the escape menu or on Game over, or press **F8** on any screen. The form takes a problem report or your thoughts on balance, feel, the interface or the game as a whole, with optional ratings from 1 to 5. Choose what it is about, answer what applies, and press **Save**.
 
-1. What happened, and what you expected.
-2. The version (main menu corner) and your system (Windows or Linux).
-3. The files from the day it happened: everything in the `logs` and `reports` folders, and the match file if you saved one. **Settings > Logging > Open data folder** opens the folder.
+The game sends nothing itself. It saves one file in the `feedback` folder, with the logs and match file you leave ticked, and then offers two ways to send it:
 
-The logs name players by seat only. They hold no names, chat, or network addresses.
+- **Send on GitHub** opens a new issue on this repository in your browser, filled in with your answers. Drag the file into the issue before you submit it. The page is public, and your GitHub name shows with what you post.
+- **Send it myself** shows the file in its folder, so you can attach it to an email or a message the way your build's instructions say.
+
+Please write no names, addresses or other personal details in the text boxes. The logs name players by seat only and hold no names or chat. A diagnostics log holds network addresses only when Settings > Logging > Network diagnostics was on; the form marks that log and leaves it unticked.
+
+If the game crashed or was closed by the system, the next start says "The game closed unexpectedly last time." on the main menu, and its **Send feedback** button attaches the logs of that run.
 
 ## Where the game keeps its files
 
@@ -131,7 +134,7 @@ The logs name players by seat only. They hold no names, chat, or network address
 | Settings | `%APPDATA%\mech-game\config\settings.toml` | `~/.config/mech-game/settings.toml` |
 | Logs, match files, reports | `%APPDATA%\mech-game\data\` | `~/.local/share/mech-game/` |
 
-The data folder holds `logs` (kept for 14 days), `matches` (recent matches, which the game can replay) and `reports` (written when the two computers did not agree).
+The data folder holds `logs` (kept for 14 days), `matches` (recent matches, which the game can replay), `reports` (written when the two computers did not agree) and `feedback` (the 20 newest feedback files).
 
 ## Options for testers
 

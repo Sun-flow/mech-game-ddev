@@ -409,6 +409,190 @@ fn section_13_7_the_debug_actions_toggle_the_tools() {
 }
 
 // ---------------------------------------------------------------------------
+// The Feedback screen (section 10.14).
+// ---------------------------------------------------------------------------
+
+/// Presses `feedback.open` for one frame.
+fn press_feedback_open(harness: &mut Harness<'_, Driver<'_>>) {
+    harness.state_mut().fixture.actions = vec![Action::FeedbackOpen];
+    harness.step();
+    harness.state_mut().fixture.actions.clear();
+    harness.run_ok();
+}
+
+/// Every request the router gave `game` over every frame so far.
+fn app_requests(harness: &Harness<'_, Driver<'_>>) -> Vec<AppRequest> {
+    harness
+        .state()
+        .outputs
+        .iter()
+        .flat_map(|out| out.requests.iter().cloned())
+        .collect()
+}
+
+/// About and Where of the open form.
+fn about_and_where(
+    harness: &Harness<'_, Driver<'_>>,
+) -> (
+    Option<protocol::feedback::FeedbackKind>,
+    Option<FeedbackScreen>,
+) {
+    harness.state().ui.states.feedback.about_and_where()
+}
+
+/// Section 10.14 (Q229): `feedback.open` opens the Feedback screen over the
+/// main menu, which asks `game` for the files it offers; it is a menu, and
+/// Escape with nothing given returns to where it was opened.
+#[test]
+fn section_10_14_feedback_open_from_the_main_menu() {
+    let mut harness = harness(Driver::new(menu_view()));
+    press_feedback_open(&mut harness);
+    assert_eq!(top(&harness), Some(Screen::Feedback));
+    assert!(last(&harness).menu_open);
+    assert_eq!(
+        app_requests(&harness),
+        [AppRequest::OpenFeedback { after_crash: false }]
+    );
+    assert_eq!(
+        about_and_where(&harness),
+        (None, Some(FeedbackScreen::MainMenu))
+    );
+    // Pressed again while open, nothing more opens.
+    press_feedback_open(&mut harness);
+    assert_eq!(app_requests(&harness).len(), 1);
+    press(&mut harness, Modifiers::NONE, Key::Escape);
+    assert_eq!(top(&harness), Some(Screen::MainMenu));
+    assert!(!last(&harness).menu_open);
+}
+
+/// Section 10.2 (Q230): the crash offer opens the form with About "Crash or
+/// freeze", Where "Somewhere else", and the files of that run.
+#[test]
+fn section_10_2_the_crash_offer_opens_the_form() {
+    let mut harness = harness(Driver::new(menu_view()));
+    ask(&mut harness, ScreenRequest::OpenFeedbackAfterCrash);
+    assert_eq!(top(&harness), Some(Screen::Feedback));
+    assert_eq!(
+        app_requests(&harness),
+        [AppRequest::OpenFeedback { after_crash: true }]
+    );
+    assert_eq!(
+        about_and_where(&harness),
+        (
+            Some(protocol::feedback::FeedbackKind::Crash),
+            Some(FeedbackScreen::Other)
+        )
+    );
+    // Only from the main menu.
+    let sample = SampleMatch::new();
+    let mut harness = self::harness(Driver::new(sample.view(ban_phase(), OnlineView::default())));
+    ask(&mut harness, ScreenRequest::OpenFeedbackAfterCrash);
+    assert_eq!(top(&harness), Some(Screen::DraftBan));
+    assert!(app_requests(&harness).is_empty());
+}
+
+/// Section 10.14: Where starts on the screen the form was opened over;
+/// under the escape menu, the screen beneath it; in a replay, "Replay".
+#[test]
+fn section_10_14_where_starts_on_the_screen_it_was_opened_over() {
+    let sample = SampleMatch::new();
+    let cases = [
+        (
+            sample.view(ban_phase(), OnlineView::default()),
+            FeedbackScreen::DraftBan,
+        ),
+        (
+            sample.view(game_over_phase(), OnlineView::default()),
+            FeedbackScreen::GameOver,
+        ),
+    ];
+    for (view, screen) in cases {
+        let mut harness = harness(Driver::new(view));
+        press_feedback_open(&mut harness);
+        assert_eq!(about_and_where(&harness).1, Some(screen));
+    }
+    // Under the escape menu, the screen beneath it.
+    let mut harness = harness(Driver::new(sample.view(ban_phase(), OnlineView::default())));
+    press(&mut harness, Modifiers::NONE, Key::Escape);
+    ask(&mut harness, ScreenRequest::Open(Screen::Feedback));
+    assert_eq!(top(&harness), Some(Screen::Feedback));
+    assert_eq!(about_and_where(&harness).1, Some(FeedbackScreen::DraftBan));
+    // In a replay.
+    let mut view = sample.view(ban_phase(), OnlineView::default());
+    set_mode(&mut view, PlayMode::Replay);
+    let mut harness = self::harness(Driver::new(view));
+    press_feedback_open(&mut harness);
+    assert_eq!(about_and_where(&harness).1, Some(FeedbackScreen::Replay));
+    // Over Settings.
+    let mut harness = self::harness(Driver::new(menu_view()));
+    ask(&mut harness, ScreenRequest::Open(Screen::Settings));
+    press_feedback_open(&mut harness);
+    assert_eq!(top(&harness), Some(Screen::Feedback));
+    assert_eq!(about_and_where(&harness).1, Some(FeedbackScreen::Settings));
+    // Cancel returns to Settings, as Back from Settings returns (10.10).
+    ask(&mut harness, ScreenRequest::Close);
+    assert_eq!(top(&harness), Some(Screen::Settings));
+}
+
+/// Section 10.14: from the escape menu, Cancel or Done returns to it; the
+/// match keeps running (nothing is paused or resumed by the form), and an
+/// open question of the menu, a dialog, keeps `feedback.open` from opening
+/// the form.
+#[test]
+fn section_10_14_from_the_escape_menu_and_back() {
+    let sample = SampleMatch::new();
+    let mut view = sample.view(ban_phase(), OnlineView::default());
+    set_mode(&mut view, PlayMode::AgainstAi);
+    let mut harness = harness(Driver::new(view));
+    press_feedback_open(&mut harness);
+    assert_eq!(top(&harness), Some(Screen::Feedback));
+    assert!(commands(&harness).is_empty(), "the match keeps running");
+    ask(&mut harness, ScreenRequest::Close);
+    assert_eq!(top(&harness), Some(Screen::DraftBan));
+
+    press(&mut harness, Modifiers::NONE, Key::Escape);
+    assert_eq!(top(&harness), Some(Screen::EscapeMenu));
+    press_feedback_open(&mut harness);
+    assert_eq!(top(&harness), Some(Screen::Feedback));
+    ask(&mut harness, ScreenRequest::Close);
+    assert_eq!(top(&harness), Some(Screen::EscapeMenu));
+    assert_eq!(commands(&harness), [Command::SetPaused(true)]);
+
+    // A question of the escape menu is a dialog.
+    harness.get_by_label("Leave match").click();
+    harness.run_ok();
+    harness.run_ok();
+    assert!(
+        harness
+            .query_by_label("Leave? You will lose this match.")
+            .is_some()
+    );
+    press_feedback_open(&mut harness);
+    assert_eq!(top(&harness), Some(Screen::EscapeMenu));
+}
+
+/// Section 10.14: chat is hidden while the form is open.
+#[test]
+fn section_10_14_chat_is_hidden_while_the_form_is_open() {
+    let sample = SampleMatch::new();
+    let lines = [ChatLine {
+        from: Slot(1),
+        text: "glhf".to_string(),
+        at_ms: 0,
+    }];
+    let mut harness = harness(Driver::new(sample.view(ban_phase(), with_chat(&lines))));
+    assert!(harness.query_by_label_contains("glhf").is_some());
+    press_feedback_open(&mut harness);
+    assert_eq!(top(&harness), Some(Screen::Feedback));
+    assert!(harness.query_by_label_contains("glhf").is_none());
+    harness.state_mut().fixture.actions = vec![Action::ChatOpen];
+    harness.step();
+    harness.state_mut().fixture.actions.clear();
+    harness.run_ok();
+    assert!(!harness.state().ui.chat.is_open());
+}
+
+// ---------------------------------------------------------------------------
 // Chat.
 // ---------------------------------------------------------------------------
 

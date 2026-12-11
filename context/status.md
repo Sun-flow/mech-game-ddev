@@ -14,7 +14,7 @@ FR is the Results section of [final-review.md](deliverables/final-review.md).
 | Harness `play`, `run` (byte-identical twice), `verify` | `cargo run -p harness -- play ...` | FR, Linux (2026-12-11) |
 | Harness `compare` | `cargo run -p harness -- compare A B` | ? not run since it was built; a run on two mismatch reports would confirm it (2026-12-11) |
 | `mech-bench`: budgets 1 to 4 and 10 within limits | `cargo run --release -p bench` | FR, Linux (2026-12-11) |
-| Test gate: 2,242 passed, 0 failed, 2 ignored | `SPECS.md` 13.8 | FR, Linux (2026-12-11) |
+| Test gate: 2,362 passed, 0 failed, 2 ignored | `SPECS.md` 13.8 | package 36, Linux (2026-12-11) |
 | CI on Windows and Ubuntu with the golden scenarios, on pull requests only | `.github/workflows/ci.yml` | passed at `58a35d3`, same code as `main` (2026-12-11) |
 
 ## Current release
@@ -40,6 +40,7 @@ The first unticked box of [todo.md](todo.md).
 | Release | Windows builds are unsigned, and 0.2.0 goes to outside playtesters that way; Smart App Control refuses it | (2026-12-11) | [decision](decisions/2026-12-11-unsigned-playtest-build.md) |
 | Dependencies | Three unused dependencies stay, pinned by section 5.1's tests (G33-1) | (2026-12-11) | [log](log/2026-12-11-0800-package-33-performance-pass.md) |
 | Session | With three or more players, a client told `Gone` naming itself stays in the match | (2026-12-11) | [log](log/2026-12-11-0500-online-match-fixes.md) |
+| Feedback | The Feedback screen's look, F8 on screen, and a real browser and file manager starting from it have not been seen (AC69 to AC71 are playtest checks) | (2026-12-11) | [log](log/2026-12-11-1500-package-36-feedback.md) |
 | Licence | None chosen | (2026-12-11) | `DEVELOPING.md`, "Licence" |
 
 ## Open questions

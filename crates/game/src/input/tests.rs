@@ -257,7 +257,7 @@ fn no_action_fires_while_a_text_field_has_focus() {
 }
 
 #[test]
-fn an_open_menu_swallows_every_action_but_toggle_fullscreen() {
+fn an_open_menu_swallows_every_action_but_toggle_fullscreen_and_feedback_open() {
     for key in ["KeyR", "KeyW", "Home", "Delete", "KeyG", "Equal"] {
         assert_eq!(
             route(&press(key), under_menu(InputState::Build)),
@@ -269,6 +269,36 @@ fn an_open_menu_swallows_every_action_but_toggle_fullscreen() {
         route(&press("F11"), under_menu(InputState::Build)),
         KeyRoute::Interface(Some(Action::DisplayToggleFullscreen))
     );
+}
+
+/// Section 10.14 (Q229): `feedback.open`, F8 by default, opens the Feedback
+/// screen on every screen, under an open menu too (the interface refuses it
+/// while a dialog shows), but never while a text field has focus.
+#[test]
+fn feedback_open_works_everywhere_and_under_a_menu_but_not_in_a_text_field() {
+    for state in [
+        InputState::Menu,
+        InputState::Lobby,
+        InputState::Ban,
+        InputState::Build,
+        InputState::BuildWait,
+        InputState::Battle,
+        InputState::Result,
+        InputState::GameOver,
+    ] {
+        for gate in [gate(state), under_menu(state)] {
+            assert_eq!(
+                route(&press("F8"), gate),
+                KeyRoute::Interface(Some(Action::FeedbackOpen)),
+                "{state:?}"
+            );
+        }
+        assert_eq!(
+            route(&press("F8"), in_text_field(state)),
+            KeyRoute::Interface(None),
+            "{state:?}"
+        );
+    }
 }
 
 #[test]

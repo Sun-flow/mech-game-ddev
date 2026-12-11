@@ -5,11 +5,12 @@
 //! status: 0 on success, 1 when a check fails or a file cannot be read, and
 //! 2, after the usage text, for arguments it does not understand (section
 //! 13.1). Package 19 wrote `scenario`; package 24 adds `run`, `verify`,
-//! `compare` and `play` beside it.
+//! `compare` and `play` beside it; package 36 adds `feedback`.
 
 #![forbid(unsafe_code)]
 
 mod compare;
+mod feedback;
 mod play;
 mod replay;
 mod run;
@@ -31,6 +32,7 @@ usage:
   mech-harness run FILE                    replay a match file and print its digests and results
   mech-harness verify FILE                 replay a match file and check it against what it recorded
   mech-harness compare REPORT_A REPORT_B   name where two mismatch reports first differ
+  mech-harness feedback FILE DIR           print a feedback file's codes and write its files into DIR
   mech-harness scenario NAME               run a golden scenario and print its digests
   mech-harness scenario --list             print the names of the golden scenarios
   mech-harness play --seed N --rounds R --builder A --builder B --out FILE
@@ -63,6 +65,7 @@ fn main() -> ExitCode {
             "run" => run::run_command(rest),
             "verify" => run::verify_command(rest),
             "compare" => compare::compare_command(rest),
+            "feedback" => feedback::feedback_command(rest),
             "scenario" => scenario_command(rest),
             "play" => play::play_command(rest),
             _ => usage(),

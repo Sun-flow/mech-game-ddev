@@ -43,6 +43,7 @@ pub fn start(options: &Options, core: &mut Core) {
         core.start_bench(options.bench_camera);
     } else if let Some(path) = &options.replay {
         let file = replay::load(path, core.game_version());
+        core.set_replay_path(path.clone());
         core.start_replay(file);
     }
 }
@@ -116,6 +117,11 @@ impl Tools {
     pub fn start_bench(&mut self, moving: bool) -> bool {
         self.bench = Bench::new(moving, self.corrupt_tick);
         self.bench.is_some()
+    }
+
+    /// Whether a replay runs.
+    pub fn replay_runs(&self) -> bool {
+        self.replay.is_some()
     }
 
     /// Whether the bench scene runs.

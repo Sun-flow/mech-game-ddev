@@ -26,7 +26,7 @@ pub mod values;
 
 pub use actions::{Action, ActionRow, ActiveWhen, InputContext, InputState};
 pub use bindings::{BindError, Bindings, KeyChord};
-pub use file::{FileError, Loaded, ResetReason};
+pub use file::{FileError, FileValue, Loaded, ResetReason};
 pub use values::{
     ControlSettings, DiagLevel, DisplayMode, DisplaySettings, EventLevel, HealthBars,
     InterfaceSettings, LoggingSettings, NetworkSettings, NumberSetting, Settings, TeamPatterns,

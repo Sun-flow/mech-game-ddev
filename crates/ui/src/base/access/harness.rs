@@ -21,7 +21,7 @@ use sim::UnitKind;
 use crate::base::context::{ScreenContext, ScreenRequest};
 use crate::base::pieces::Looks;
 use crate::base::{focus, scale, theme};
-use crate::frame::{AppStatus, DebugTimings, UiInput, UiOutput};
+use crate::frame::{AppStatus, DebugTimings, FeedbackStatus, UiInput, UiOutput};
 
 use super::MIN_TARGET_POINTS;
 
@@ -70,6 +70,8 @@ pub(crate) fn app_status() -> AppStatus<'static> {
         kept_match_file: None,
         match_file_unreadable: false,
         timings: DebugTimings::default(),
+        crash_offer: false,
+        feedback: FeedbackStatus::default(),
     }
 }
 
