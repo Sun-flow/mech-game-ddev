@@ -28,6 +28,7 @@ Then run `python3 context/check.py`.
 | `definition-of-done.md` | Numbered, checkable requirements with source and check |
 | `open-questions.md` | Open questions with proposed defaults; answered questions |
 | `decisions/` | One note per decision or batch of answers from treemom |
+| `reference-balance.md` | Reference note: the reasoning of the old `balance/` documents (roles, tech tree, matchup arithmetic, open questions), in our own words; the numbers are in `SPECS.md` section 12 |
 | `reference-mechabellum.md` | Reference note on Mechabellum: what its install folder and public sources show, in our own words |
 | `design/` | The design index (`design/README.md`), one design note per system, the balance parity note, `design/wireframes/` with a text wireframe per core screen, and `design/mockups/` with a mockup image per screen of `SPECS.md` section 10 |
 | `domain.md` | Entities, relationships and data consistency rules |

@@ -430,7 +430,7 @@ Tests:
 - `crates/session/tests/online.rs` `dv2_a_whole_match_is_verified_under_a_fixed_delay_of_500_ms`
 
 **L45, balance documents** (change; S11)
-Not a behaviour. Keeps: the numbers in `SPECS.md` section 12, checked by tests; the reasoning in `reference-balance.md`; the `balance/` folder removed.
+Not a behaviour. Keeps: the numbers in `SPECS.md` section 12, checked by tests; the reasoning in [reference-balance.md](reference-balance.md); the `balance/` folder removed.
 Checks:
 - `crates/sim/src/data/units.rs` `every_row_matches_section_12_1`
 - `crates/sim/src/data/techs.rs` `every_row_has_the_type_kinds_and_stat_changes_of_section_12_3`
@@ -471,4 +471,4 @@ none
 
 - [legacy.md](legacy.md), [decisions/2026-12-09-legacy-fates.md](decisions/2026-12-09-legacy-fates.md), [definition-of-done.md](definition-of-done.md)
 - [deliverables/prototype.md](deliverables/prototype.md), [deliverables/final-review.md](deliverables/final-review.md)
-- `reference-balance.md`
+- [reference-balance.md](reference-balance.md)
