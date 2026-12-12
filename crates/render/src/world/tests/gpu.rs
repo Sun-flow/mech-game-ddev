@@ -42,7 +42,9 @@ fn vertices_are_encoded_in_the_devices_coordinates() {
         .iter()
         .map(|&position| Vertex { position, colour })
         .collect();
-    let bytes = encode_vertices(&vertices, [200, 100]);
+    // What the list held before is replaced.
+    let mut bytes = vec![0xFF; 5];
+    encode_vertices(&vertices, [200, 100], &mut bytes);
     assert_eq!(bytes.len(), 3 * VERTEX_BYTES);
     let float =
         |at: usize| f32::from_ne_bytes([bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]]);

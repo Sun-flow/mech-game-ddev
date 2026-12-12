@@ -39,6 +39,9 @@ pub(super) struct GpuPainter {
     /// The vertex buffer, made on the first frame and grown when a frame
     /// needs more.
     vertices: Option<wgpu::Buffer>,
+    /// The frame's vertices as the bytes of that buffer, kept so that a
+    /// frame seldom allocates.
+    bytes: Vec<u8>,
 }
 
 impl GpuPainter {
@@ -89,6 +92,7 @@ impl GpuPainter {
         GpuPainter {
             pipeline,
             vertices: None,
+            bytes: Vec::new(),
         }
     }
 
@@ -103,7 +107,8 @@ impl GpuPainter {
         list: &DrawList,
         surface: [u32; 2],
     ) {
-        let mut bytes = encode_vertices(&list.vertices, surface);
+        encode_vertices(&list.vertices, surface, &mut self.bytes);
+        let bytes = &mut self.bytes;
         let largest = whole_triangles(device.limits().max_buffer_size);
         if bytes.len() as u64 > largest {
             tracing::warn!(
@@ -116,7 +121,7 @@ impl GpuPainter {
             return;
         }
         let buffer = buffer_for(&mut self.vertices, device, bytes.len() as u64);
-        queue.write_buffer(buffer, 0, &bytes);
+        queue.write_buffer(buffer, 0, bytes);
 
         let mut pass = frame
             .encoder
@@ -175,9 +180,11 @@ fn whole_triangles(limit: u64) -> u64 {
 /// The bytes of `vertices` for the vertex buffer, their positions turned
 /// from physical pixels on a surface of `surface` (width, height) into the
 /// device's coordinates: -1 at the left and bottom, 1 at the right and top.
-pub(super) fn encode_vertices(vertices: &[Vertex], surface: [u32; 2]) -> Vec<u8> {
+/// They replace what `bytes` held.
+pub(super) fn encode_vertices(vertices: &[Vertex], surface: [u32; 2], bytes: &mut Vec<u8>) {
     let (width, height) = (surface[0].max(1) as f32, surface[1].max(1) as f32);
-    let mut bytes = Vec::with_capacity(vertices.len() * VERTEX_BYTES);
+    bytes.clear();
+    bytes.reserve(vertices.len() * VERTEX_BYTES);
     for vertex in vertices {
         let [x, y] = vertex.position;
         bytes.extend_from_slice(&(x / width * 2.0 - 1.0).to_ne_bytes());
@@ -185,5 +192,4 @@ pub(super) fn encode_vertices(vertices: &[Vertex], surface: [u32; 2]) -> Vec<u8>
         let colour = vertex.colour;
         bytes.extend_from_slice(&[colour.r, colour.g, colour.b, colour.a]);
     }
-    bytes
 }

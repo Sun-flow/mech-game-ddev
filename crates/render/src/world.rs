@@ -33,6 +33,7 @@ mod tests;
 use crate::device::{Frame, Renderer};
 use crate::frame::FrameInput;
 
+use self::canvas::Vertex;
 use self::gpu::GpuPainter;
 use self::memory::Memory;
 use self::paint::paint;
@@ -49,6 +50,9 @@ pub struct WorldPainter {
     memory: Memory,
     /// The shapes and clipped patterns of units, kept between frames.
     looks: UnitLooks,
+    /// The storage of the last frame's draw list, for the next one to be
+    /// built in.
+    spare: Vec<Vertex>,
 }
 
 impl WorldPainter {
@@ -58,6 +62,7 @@ impl WorldPainter {
             gpu: GpuPainter::new(renderer.device(), renderer.surface_format()),
             memory: Memory::default(),
             looks: UnitLooks::default(),
+            spare: Vec::new(),
         }
     }
 
@@ -74,9 +79,17 @@ impl WorldPainter {
     pub fn draw(&mut self, renderer: &Renderer, frame: &mut Frame, input: &FrameInput<'_>) {
         let texture = frame.target.texture();
         let surface = [texture.width(), texture.height()];
-        if let Some(list) = paint(input, surface, &mut self.memory, &mut self.looks) {
+        let list = paint(
+            input,
+            surface,
+            &mut self.memory,
+            &mut self.looks,
+            &mut self.spare,
+        );
+        if let Some(list) = list {
             self.gpu
                 .draw(renderer.device(), renderer.queue(), frame, &list, surface);
+            self.spare = list.vertices;
         }
     }
 }

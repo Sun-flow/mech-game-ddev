@@ -50,7 +50,13 @@ impl Painter {
 
     /// The draw list of one frame, or `None` when nothing is drawn.
     pub(super) fn try_paint(&mut self, input: &FrameInput<'_>) -> Option<DrawList> {
-        paint(input, SURFACE, &mut self.memory, &mut self.looks)
+        paint(
+            input,
+            SURFACE,
+            &mut self.memory,
+            &mut self.looks,
+            &mut Vec::new(),
+        )
     }
 
     /// The draw list of one frame that draws something.
