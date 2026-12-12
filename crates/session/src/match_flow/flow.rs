@@ -18,6 +18,7 @@
 //! [`seat_joiner`], are here because the lobby is this module's (treemom,
 //! 2026-12-10).
 
+use protocol::envelope::FROM_HOST;
 use protocol::match_file::{AttemptStatus, OutReason};
 use protocol::message::{self as wire, AiBuilder, PhaseKind};
 use protocol::{MatchId, Message};
@@ -239,7 +240,7 @@ impl Flow {
                 // R7.16: the host's `Lobby` on Game over brings a joiner
                 // back to the lobby.
                 if let Message::Lobby(said) = message {
-                    if said.from == 0 && !game.paces() && game.is_over() {
+                    if said.from == FROM_HOST && !game.paces() && game.is_over() {
                         self.stage = Stage::Lobby(Lobby {
                             mode: game.mode,
                             local_slot: game.local_slot,
@@ -262,7 +263,7 @@ impl Flow {
         let Stage::Lobby(lobby) = &mut self.stage else {
             return;
         };
-        let from_host = message.sender() == 0 && !lobby.paces();
+        let from_host = message.sender() == FROM_HOST && !lobby.paces();
         match message {
             Message::SetColour(said) if lobby.paces() => {
                 // A choice the host cannot apply changes nothing.

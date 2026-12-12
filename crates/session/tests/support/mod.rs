@@ -39,7 +39,7 @@ use super::api::{
 };
 
 /// The game version the test sessions are told.
-pub const VERSION: &str = "0.2.0";
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// One frame of a 60 Hz game, rounded: the step the battles are driven with.
 pub const FRAME_MS: u64 = 16;

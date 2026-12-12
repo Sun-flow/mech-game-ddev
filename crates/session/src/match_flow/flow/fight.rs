@@ -2,6 +2,7 @@
 //! 3, 6.7, 7.5 and 8.8, rules R7.12, R7.13 and R7.22).
 
 use ai::LastRound;
+use protocol::envelope::FROM_HOST;
 use protocol::event::{EventKind, LpChange, PhaseName, PlayerCount};
 use protocol::hash::{DIGEST_EVERY_TICKS, battle_digest, round_seed};
 use protocol::match_file::{AttemptStatus, FileEndReason, MatchOutcome};
@@ -651,7 +652,7 @@ impl Match {
     /// arrives while the Result screen is still counting "ends the screen
     /// at once" (R7.22).
     pub(super) fn hear_phase(&mut self, ctx: &mut Ctx<'_>, said: &wire::Phase) {
-        if said.from != 0 {
+        if said.from != FROM_HOST {
             return;
         }
         let asked = (said.round, said.attempt, said.phase);

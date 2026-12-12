@@ -596,7 +596,7 @@ fn r5_3_the_random_source_is_handed_in_as_a_source_of_bytes() {
 #[test]
 fn a_session_is_constructed_from_its_configuration_and_a_random_source() {
     let config = SessionConfig {
-        game_version: "0.2.0".to_string(),
+        game_version: env!("CARGO_PKG_VERSION").to_string(),
         corrupt_tick: None,
     };
     let _session: Session = Session::new(config, Box::new(CountingSource(0)));

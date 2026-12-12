@@ -99,8 +99,7 @@ pub fn log_dir_of(option: Option<&PathBuf>, logging: &LoggingSettings) -> Option
 /// The folder's entries are outside input: a name that is not text is
 /// passed over.
 pub fn kept_file_name(kept: &Path, match_id: &MatchId) -> Option<String> {
-    let [b0, b1, b2, b3, ..] = match_id.0;
-    let ending = format!("-{b0:02x}{b1:02x}{b2:02x}{b3:02x}.mgm");
+    let ending = format!("-{}.mgm", match_id.short_hex());
     std::fs::read_dir(kept)
         .ok()?
         .filter_map(|entry| entry.ok()?.file_name().into_string().ok())

@@ -3,6 +3,7 @@
 //!
 //! Owned by package 23, which fills in every body in this file.
 
+use protocol::envelope::FROM_HOST;
 use protocol::event::{EventKind, JoinFailure};
 use protocol::invite::parse_invite;
 use protocol::message::{self as wire, GoneReason, RefuseReason};
@@ -260,12 +261,12 @@ fn host_leaves(online: &mut Online, session: &mut Session) {
         return;
     };
     let gone = Message::Gone(wire::Gone {
-        from: 0,
+        from: FROM_HOST,
         slot: 0,
         reason: GoneReason::Left,
     });
     let refuse = Message::Refuse(wire::Refuse {
-        from: 0,
+        from: FROM_HOST,
         reason: RefuseReason::LobbyClosed,
         host_version: session.config.game_version.clone(),
     });

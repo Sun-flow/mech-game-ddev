@@ -91,7 +91,7 @@ impl Client {
     /// A session at the main menu.
     fn new() -> Client {
         let config = SessionConfig {
-            game_version: "0.2.0".to_string(),
+            game_version: env!("CARGO_PKG_VERSION").to_string(),
             corrupt_tick: None,
         };
         Client {

@@ -4,6 +4,7 @@
 //! themselves (section 7.3, R7.21).
 
 use net::ConnectionId;
+use protocol::envelope::FROM_HOST;
 use protocol::event::{EventKind, JoinFailure};
 use protocol::message as wire;
 use protocol::{CloseCode, Message};
@@ -185,7 +186,7 @@ fn host_pass(online: &mut Online, session: &mut Session) {
             post::send(
                 session,
                 peer.connection,
-                &Message::Ping(wire::Ping { from: 0, n }),
+                &Message::Ping(wire::Ping { from: FROM_HOST, n }),
             );
         }
         let has_allowance = match (&stage, &mut online.watch) {
