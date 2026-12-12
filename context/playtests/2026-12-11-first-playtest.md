@@ -11,7 +11,7 @@
 
 | ID | Kind | Area | Severity | What was seen | Status | Follow-up |
 | --- | --- | --- | --- | --- | --- | --- |
-| F1 | `UX` | Build (10.5), Main menu (10.2), Escape menu (10.10) | `sev3` | There is no way to see a unit's stats before buying it; testers want a short unit guide behind one icon and a stat block beside the pointer in the shop. | `question Q232` | Q232 to Q235 |
+| F1 | `UX` | Build (10.5), Main menu (10.2), Escape menu (10.10) | `sev3` | There is no way to see a unit's stats before buying it; testers want a short unit guide behind one icon and a stat block beside the pointer in the shop. | `open` | Q232 to Q235, answered ([decision](../decisions/2026-12-12-units-guide.md)); built on branch `claude/project-thread-jvor9f` |
 | F2 | `FEEL` | Camera (10.12) | `sev4` | Holding the right button on the map should move the camera as holding the middle button does. | `open` | none |
 | F3 | `FEEL` | Build (10.5) | `sev3` | The old build's "grabbed" state is missing: clicking an already selected pack, double-clicking one, or selecting with the box should make the packs follow the pointer until the next click, without holding the button. | `open` | none |
 | F4 | `UX` | Battle (10.6) | `sev3` | Scrolling the unit list at the right of the Battle screen also zooms the camera; the wheel should act on what is under the pointer. | `open` | none |
