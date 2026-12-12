@@ -150,14 +150,14 @@ mod tests {
         let striker = |techs: &[Tech]| effective_stats(UnitKind::Striker, techs);
         assert_eq!(striker(&[Tech::HardenedFrame]).max_hp, Fx::from_int(720));
         assert_eq!(striker(&[Tech::HighCaliber]).damage, Fx::from_int(253));
-        assert_eq!(striker(&[]).attacks_per_second.raw(), 98_304);
+        assert_eq!(striker(&[]).attacks_per_second.raw(), 81_920);
         assert_eq!(
             striker(&[Tech::RapidFire]).attacks_per_second.raw(),
-            124_518
+            108_134
         );
 
         let ranger = effective_stats(UnitKind::Ranger, &[Tech::HighCaliber]);
-        assert_eq!(ranger.damage.raw(), 12_812_288);
+        assert_eq!(ranger.damage.raw(), 15_073_280);
 
         let sentinel = |techs: &[Tech]| effective_stats(UnitKind::Sentinel, techs);
         assert_eq!(
@@ -213,7 +213,7 @@ mod tests {
             fx(70)
         );
         let fortify = with(UnitKind::Dragoon, Tech::Fortify);
-        assert_eq!((fortify.hp, fortify.armour), (fx(1_350), fx(50)));
+        assert_eq!((fortify.hp, fortify.armour), (fx(1_250), fx(50)));
         let fortress = with(UnitKind::Shield, Tech::FortressMode);
         assert_eq!(
             (fortress.barrier_hp, fortress.move_speed),
@@ -277,7 +277,7 @@ mod tests {
         assert_eq!(striker.armour, fx(30));
         assert_eq!(striker.max_hp, fx(720));
         assert_eq!(striker.damage, fx(253));
-        assert_eq!(striker.attacks_per_second.raw(), 124_518);
+        assert_eq!(striker.attacks_per_second.raw(), 108_134);
     }
 
     #[test]

@@ -56,7 +56,7 @@ static UNIT_STATS: [UnitStats; UnitKind::COUNT] = [
         damage: whole(220),
         range: whole(200),
         min_range: whole(0),
-        attacks_per_second: Fx::from_decimal(3, 2),
+        attacks_per_second: Fx::from_decimal(5, 4),
         projectile: Some(ProjectileKind::Bullet),
         projectile_speed: whole(400),
         move_speed: whole(120),
@@ -82,8 +82,8 @@ static UNIT_STATS: [UnitStats; UnitKind::COUNT] = [
         barrier_hp: whole(0),
     }, // Sentinel
     UnitStats {
-        hp: whole(750),
-        damage: whole(170),
+        hp: whole(850),
+        damage: whole(200),
         range: whole(300),
         min_range: whole(0),
         attacks_per_second: Fx::from_decimal(3, 4),
@@ -98,7 +98,7 @@ static UNIT_STATS: [UnitStats; UnitKind::COUNT] = [
     }, // Ranger
     UnitStats {
         hp: whole(350),
-        damage: whole(100),
+        damage: whole(80),
         range: whole(100),
         min_range: whole(0),
         attacks_per_second: Fx::from_decimal(3, 2),
@@ -157,11 +157,11 @@ static UNIT_STATS: [UnitStats; UnitKind::COUNT] = [
         barrier_hp: whole(0),
     }, // Chaff
     UnitStats {
-        hp: whole(500),
+        hp: whole(650),
         damage: whole(800),
         range: whole(500),
         min_range: whole(150),
-        attacks_per_second: Fx::from_decimal(1, 4),
+        attacks_per_second: Fx::from_decimal(3, 10),
         projectile: Some(ProjectileKind::Laser),
         projectile_speed: whole(1100),
         move_speed: whole(45),
@@ -172,8 +172,8 @@ static UNIT_STATS: [UnitStats; UnitKind::COUNT] = [
         barrier_hp: whole(0),
     }, // Sniper
     UnitStats {
-        hp: whole(70),
-        damage: whole(25),
+        hp: whole(90),
+        damage: whole(30),
         range: whole(160),
         min_range: whole(0),
         attacks_per_second: Fx::from_decimal(2, 1),
@@ -187,7 +187,7 @@ static UNIT_STATS: [UnitStats; UnitKind::COUNT] = [
         barrier_hp: whole(0),
     }, // Skirmisher
     UnitStats {
-        hp: whole(1100),
+        hp: whole(1000),
         damage: whole(180),
         range: whole(150),
         min_range: whole(0),
@@ -279,16 +279,16 @@ mod tests {
             kind, hp, damage, range, min_range, rate, projectile, projectile_speed, move_speed, radius, armour, splash_radius, barrier_radius, barrier_hp,
         };
         [
-            row(UnitKind::Striker, 600, 220, 200, 0, (3, 2), Some(Bullet), 400, 120, 10, 0, 0, 0, 0),
+            row(UnitKind::Striker, 600, 220, 200, 0, (5, 4), Some(Bullet), 400, 120, 10, 0, 0, 0, 0),
             row(UnitKind::Sentinel, 2200, 100, 80, 0, (4, 5), None, 0, 65, 20, 60, 20, 0, 0),
-            row(UnitKind::Ranger, 750, 170, 300, 0, (3, 4), Some(Laser), 500, 80, 10, 10, 0, 0, 0),
-            row(UnitKind::Scout, 350, 100, 100, 0, (3, 2), Some(Bullet), 300, 190, 8, 0, 0, 0, 0),
+            row(UnitKind::Ranger, 850, 200, 300, 0, (3, 4), Some(Laser), 500, 80, 10, 10, 0, 0, 0),
+            row(UnitKind::Scout, 350, 80, 100, 0, (3, 2), Some(Bullet), 300, 190, 8, 0, 0, 0, 0),
             row(UnitKind::Bruiser, 1500, 160, 100, 0, (1, 1), None, 0, 90, 15, 25, 25, 0, 0),
             row(UnitKind::Artillery, 800, 450, 450, 150, (2, 5), Some(Rocket), 300, 50, 15, 0, 45, 0, 0),
             row(UnitKind::Chaff, 100, 30, 30, 0, (3, 2), None, 0, 150, 5, 0, 0, 0, 0),
-            row(UnitKind::Sniper, 500, 800, 500, 150, (1, 4), Some(Laser), 1100, 45, 10, 0, 0, 0, 0),
-            row(UnitKind::Skirmisher, 70, 25, 160, 0, (2, 1), Some(Bullet), 350, 150, 5, 0, 0, 0, 0),
-            row(UnitKind::Dragoon, 1100, 180, 150, 0, (11, 20), Some(Bullet), 350, 85, 15, 35, 0, 0, 0),
+            row(UnitKind::Sniper, 650, 800, 500, 150, (3, 10), Some(Laser), 1100, 45, 10, 0, 0, 0, 0),
+            row(UnitKind::Skirmisher, 90, 30, 160, 0, (2, 1), Some(Bullet), 350, 150, 5, 0, 0, 0, 0),
+            row(UnitKind::Dragoon, 1000, 180, 150, 0, (11, 20), Some(Bullet), 350, 85, 15, 35, 0, 0, 0),
             row(UnitKind::Berserker, 1000, 200, 60, 0, (1, 1), None, 0, 130, 15, 15, 12, 0, 0),
             row(UnitKind::Shield, 1300, 60, 100, 0, (1, 2), None, 0, 55, 15, 40, 0, 80, 2500),
             row(UnitKind::Interceptor, 600, 120, 250, 0, (6, 5), Some(Bullet), 450, 100, 10, 0, 0, 0, 0),
@@ -378,16 +378,16 @@ mod tests {
             kind, rate_raw, interval_raw, move_per_tick_raw, projectile_per_tick_raw, damage_per_second_tenths, rate_is_exact, unit_value, pack_hp,
         };
         [
-            row(UnitKind::Striker, 98_304, 1_310_720, 262_144, Some(873_813), 3300, true, 66, 1800),
+            row(UnitKind::Striker, 81_920, 1_572_864, 262_144, Some(873_813), 2750, true, 66, 1800),
             row(UnitKind::Sentinel, 52_429, 2_457_590, 141_994, None, 800, false, 100, 4400),
-            row(UnitKind::Ranger, 49_152, 2_621_440, 174_762, Some(1_092_266), 1275, true, 66, 2250),
-            row(UnitKind::Scout, 98_304, 1_310_720, 415_061, Some(655_360), 1500, true, 16, 2100),
+            row(UnitKind::Ranger, 49_152, 2_621_440, 174_762, Some(1_092_266), 1500, true, 66, 2550),
+            row(UnitKind::Scout, 98_304, 1_310_720, 415_061, Some(655_360), 1200, true, 16, 2100),
             row(UnitKind::Bruiser, 65_536, 1_966_080, 196_608, None, 1600, true, 100, 3000),
             row(UnitKind::Artillery, 26_214, 4_915_275, 109_226, Some(655_360), 1800, false, 150, 1600),
             row(UnitKind::Chaff, 98_304, 1_310_720, 327_680, None, 450, true, 5, 1800),
-            row(UnitKind::Sniper, 16_384, 7_864_320, 98_304, Some(2_402_986), 2000, true, 100, 500),
-            row(UnitKind::Skirmisher, 131_072, 983_040, 327_680, Some(764_586), 500, true, 8, 840),
-            row(UnitKind::Dragoon, 36_045, 3_574_671, 185_685, Some(764_586), 990, false, 50, 4400),
+            row(UnitKind::Sniper, 19_661, 6_553_533, 98_304, Some(2_402_986), 2400, false, 100, 650),
+            row(UnitKind::Skirmisher, 131_072, 983_040, 327_680, Some(764_586), 600, true, 8, 1080),
+            row(UnitKind::Dragoon, 36_045, 3_574_671, 185_685, Some(764_586), 990, false, 50, 4000),
             row(UnitKind::Berserker, 65_536, 1_966_080, 283_989, None, 2000, true, 66, 3000),
             row(UnitKind::Shield, 32_768, 3_932_160, 120_149, None, 300, true, 150, 2600),
             row(UnitKind::Interceptor, 78_643, 1_638_404, 218_453, Some(983_040), 1440, false, 66, 1800),

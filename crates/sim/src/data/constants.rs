@@ -95,9 +95,9 @@ pub struct RuleConstants {
     /// Reflective Barrier: the fraction of the projectile's damage returned:
     /// 3/20 (R8.9).
     pub reflective_barrier: Ratio,
-    /// Death Throes: the damage: 150 (R8.10).
+    /// Death Throes: the damage: 250 (R8.10).
     pub death_throes_damage: Fx,
-    /// Death Throes: the radius: 40.
+    /// Death Throes: the radius: 60.
     pub death_throes_radius: Fx,
     /// Expendable: the radius: 40 (R8.10).
     pub expendable_radius: Fx,
@@ -162,8 +162,8 @@ static RULE_CONSTANTS: RuleConstants = RuleConstants {
     unstoppable_speed: ratio(6, 5),
     evasion_chance: 4_194_304,
     reflective_barrier: ratio(3, 20),
-    death_throes_damage: Fx::from_int(150),
-    death_throes_radius: Fx::from_int(40),
+    death_throes_damage: Fx::from_int(250),
+    death_throes_radius: Fx::from_int(60),
     expendable_radius: Fx::from_int(40),
     expendable_max_stacks: 3,
     expendable_ticks: 90,
@@ -254,8 +254,8 @@ mod tests {
         assert_eq!(constants.unstoppable_speed, ratio(6, 5));
         assert_eq!(constants.evasion_chance, 4_194_304);
         assert_eq!(constants.reflective_barrier, ratio(3, 20));
-        assert_eq!(constants.death_throes_damage, Fx::from_int(150));
-        assert_eq!(constants.death_throes_radius, Fx::from_int(40));
+        assert_eq!(constants.death_throes_damage, Fx::from_int(250));
+        assert_eq!(constants.death_throes_radius, Fx::from_int(60));
         assert_eq!(constants.expendable_radius, Fx::from_int(40));
         assert_eq!(constants.expendable_max_stacks, 3);
         assert_eq!(constants.expendable_ticks, 90);

@@ -202,6 +202,8 @@ Every decision this spec is written from, with its source: an answered question 
 | A127 | Armour reduces a hit as much as it can, but a hit that armour applies to always removes at least 1 HP. treemom: "regardless of armor value, units hit should always take at least 1 damage. If armor:30 and dmg:20, unit should take 1 damage instead of 0." | B0.6 | R8.8, R8.12, 8.13, 12.4 |
 | A128 | A unit's attack range shows as a dashed circle about the unit while it is selected or under the pointer: on the Build screen around each unit of every selected pack and of the pack under the pointer, and in battle around the unit whose card shows. The circle's radius is the range with the owner's techs, as the stats beside it count them. treemom: "Selected units and hovered units should show their range in a dashed circle around them, so players can see how the unit will act during combat. This should include any increases to range that the unit has received, such as from techs." Our readings, marked for her: where the circles of one pack overlap, only their outer edge is drawn, so a pack shows one outline; the circles are in the light marks colour, so they are not taken for a barrier's ring in the team's colour. treemom agreed to both. A unit with a minimum range above 0 also shows the ground it cannot fire at: a solid outline at its minimum range in the minimum range colour with a see-through fill of that colour inside; treemom: "add a red outline with semi-transparent fill for minimum range, making it clear they cant fire in that range". | B0.7 | 10.5, 10.6, 12.12 |
 | A129 | The second milestone is larger battles: a free-for-all of four and a round robin of eight (B0.8), from treemom's answers on the larger battles page. The round robin's four boards are fought at the same time ("Four boards at once", Q242). Pairs are drawn at random each round, avoiding recent opponents, in place of the proposed fixed round robin ("Random, no recent repeats", Q243). A player left without an opponent fights a copy of another player's army, in place of the proposed bye ("Fight a copy", Q244). The free-for-all scores points in place of life points; treemom: "surviving units give points to their owner, totaling at 3000. the first player to reach 3000 wins the game." (Q246). Placings follow; treemom: "by using aggregating points, the leaderboard is just whatever totals players ended up at" (Q250). The arena with a zone on each edge, starting LP and gold as in the duel, the ban vote of at most 4 kinds, AI seats online, and building both modes side by side are as proposed (Q245, Q247 to Q249, Q251). She confirmed that points apply to the free-for-all only and the round robin keeps LP, going out and placings by when a player went out, and that equal most points at 3,000 is a draw; treemom: "round robin can still afford normal hp loss per player, and tie is okay". Our readings, marked for her: the winner is the player with the most points once anyone has 3,000; the pairing and copy procedures, their seed and the 100 tries; a copy is the copied player's army as it stands that round, techs included. | Q242 to Q251 | 16 |
+| A130 | The screens of the larger battles are as the package 42 mockups show them, from treemom's answers on their review page (Q275 to Q286): the lobby's seats are one list with the settings beside it; a free-for-all's top bar shows every player's points and the standings list stays; the board tabs carry both names; a round robin's Result puts the board blocks in a column beside the damage chart; Game over puts the placings above the charts and keeps the Rounds panel and the damage by unit kind below them, the screen scrolling; AI seats have made-up names from a fixed list. Our readings, marked for her: the board tabs stay on the Result screen; a round robin's Rounds panel lists every board's winner; the buttons stay while Game over scrolls; a duel against the AI keeps "AI opponent". | Q275 to Q286 | 16.4, 16.8 |
+| A131 | Balance pass 1, measured with `mech-harness balance` (section 13.5): the Scout deals 80 damage (was 100) and keeps six to a pack; treemom: "could we reduce the damage [of the Scouts] somewhat? also, making them lose to chaff seems good. we could also rearrange their identity a little bit." The Striker attacks 1.25 times per second (was 1.5); the Ranger has 850 HP and 200 damage (was 750 and 170); the Dragoon 1,000 HP (was 1,100); the Skirmisher 90 HP and 30 damage (was 70 and 25); the Sniper 650 HP and 0.3 attacks per second (was 500 and 0.25); Death Throes deals 250 within 60 (was 150 within 40). The Shield, Artillery and tech prices stay: treemom: "shield is a unit that should be useful only in context of other units, so it's good that it loses it's 1v1s hard"; "artillery should lose to getting rushed, that's an intended impact. they are strong with frontline, and that makes sense. a late game carry dps"; "teching should be about investing into units, and shouldn't be something that feels like an easy investment." A designed counter wins 65% or more and loses at least 15% to 20% of its value; swarms are soak, and an armoured line may shut them down. The Units guide no longer says Scouts punish swarms (our reading of the new numbers, under which Chaff beat them). | Q260 to Q274 | 8.7, 8.13, 10.15, 12.1, 12.3, 12.4, 12.13 |
 
 Approved departures from the brief: (1) the three unpushed prototype commits were published after the kickoff began and count as baseline; (2) the repository uses the handle treemom in place of the reviewer's name.
 
@@ -718,7 +720,7 @@ The numbers these rules use are in section 12. The rules are numbered R8.1 onwar
 ### 8.7 Kill effects
 
 - **R8.10 Kill effects** (step 8). Go through this tick's death list in order; effects that kill append to the same list, and the loop continues until the list is exhausted. For each death (victim v, killer k):
-  1. **Death Throes** (v is a Berserker whose owner has it, and v was not itself killed by Death Throes): every living enemy of v within 40 of v's position takes 150 from v, armour applying, in ID order.
+  1. **Death Throes** (v is a Berserker whose owner has it, and v was not itself killed by Death Throes): every living enemy of v within 60 of v's position takes 250 from v, armour applying, in ID order.
   2. **Expendable** (v is a Chaff whose owner has it): every living Chaff of the same owner within 40 of v's position gets `expendable_stacks` = min(3, stacks + 1) and `expendable_ticks` = 90.
   3. **Scavenge** (k is a Chaff whose owner has Scavenge, whether or not k is still alive when the death is processed; v is an enemy of k, and v was not killed by Death Throes): n new Chaff appear for k's owner, n being the tier of v's kind (1, 2 or 3; section 12.2). The i-th appears at v's position plus the i-th offset for n in section 12.7, then moved as steps 4 to 6 of R8.4 move a new position: out of a blocked cell, clear of every wall by a Chaff's radius, and inside the bounds. Each gets the next spawn ID of that owner (R6.19), k's `owner`, `team` and `pack_id`, the kind Chaff with the owner's effective Chaff stats, `alive` = 1, full HP, `start_pos` and `anchor` = its position, and zero in every other field (`barrier_hp`, `target`, `cooldown`, the timers, the stacks, `charge_used` and the statistics). They are inserted so the unit list stays in ID order, and act from the next tick. From the moment they appear they are living units like any other: a later death in the same step 8 can damage them (Death Throes) or give them a stack (Expendable).
 
@@ -789,12 +791,12 @@ Each of these was computed by hand from the rules above and the tables in sectio
 3. **Berserker rage.** A Berserker at 500 of 1,000 HP: rate = 65,536 x (2,000 + 1,500) / 2,000 = 114,688 raw (1.75 per second); interval = 1,123,474 raw ticks (about 17.14).
 4. **Entrench.** A Ranger that has stayed within 10 of its anchor for 95 ticks has 3 stacks: rate = 49,152 x 34 / 25 = 66,846 raw; interval = 1,927,550 raw ticks (about 29.41, against 40 with no stacks). A Skirmisher with 4 stacks: rate 131,072 x 37 / 25 = 193,986 raw; interval 664,218 raw ticks (about 10.14, against 15).
 5. **Expendable.** A Chaff with 3 stacks: rate = 98,304 x 29 / 20 = 142,540 raw; interval = 903,949 raw ticks (about 13.79, against 20).
-6. **Stat techs.** A Striker with Hardened Frame has 720 HP; with High-Caliber its damage is 253; with Rapid Fire its rate is 98,304 + 26,214 = 124,518 raw and its interval 1,034,782 raw ticks (about 15.79). A Ranger with High-Caliber deals 195.5 (raw 12,812,288). A Sentinel with Overdrive moves 78 per second: 170,393 raw per tick (141,994 without).
+6. **Stat techs.** A Striker with Hardened Frame has 720 HP; with High-Caliber its damage is 253; with Rapid Fire its rate is 81,920 + 26,214 = 108,134 raw and its interval 1,191,568 raw ticks (about 18.18). A Ranger with High-Caliber deals 230 (raw 15,073,280). A Sentinel with Overdrive moves 78 per second: 170,393 raw per tick (141,994 without).
 7. **Overwhelm.** A Chaff with four other living Chaff of its owner within 50 deals 30 + 12 = 42; with fourteen, 30 + 30 = 60.
 8. **Lifesteal.** A Berserker at 400 of 1,000 HP removes 185 HP with an attack: it heals 185 x 3/10 x 600/1,000 = 33.3 (raw 2,182,348).
 9. **Projectile.** A Striker fires at a target 200 away. The bullet moves 873,813 raw (about 13.33) per tick and may travel 220. If it meets nothing it is removed on its 17th tick, after 220.
 10. **Shell splash.** An Artillery shell (450, splash 45) hits a Chaff with five other enemy Chaff within 45 of the impact point: all six take 450 and die. The Chaff that was hit takes 450 once. A shell that reaches the end of its flight without hitting a unit bursts there: every enemy within 45 of that point takes 450.
-11. **Pierce.** A piercing Ranger shot passes through two enemy units standing in its path: each takes 170 once. A third unit behind them is not touched.
+11. **Pierce.** A piercing Ranger shot passes through two enemy units standing in its path: each takes 200 once. A third unit behind them is not touched.
 12. **Evasion.** With round seed 1, the first three shots that would hit an evading Scout: hit, hit, dodged (the rolls of section 6.4).
 13. **Pack positions.** A Strikers pack (1 row, 3 columns, spacing 25) with centre (400, 480) and first ID `0x00000001`: units 1, 2, 3 stand at (375, 480), (400, 480), (425, 480). Rotated, they stand at (400, 455), (400, 480), (400, 505).
 14. **Tech prices.** A player's first tech for Strikers costs 200, the second 400, the third 600; their first tech for Rangers costs 200 whatever they own for Strikers.
@@ -1178,7 +1180,7 @@ A short guide to every unit kind: its stats, its range against the other kinds a
 | --- | --- | --- |
 | Chaff | A cheap melee swarm: bodies that soak the enemy's big hits. | Eighteen units for 100 gold. A heavy shot that kills one Chaff is mostly wasted, so Chaff in front protect your expensive units. Armour stops their small hits, and splash melts them. |
 | Skirmisher | A ranged screen: cheap bodies with modest chip damage. | Twelve light gunners that stand just behind the frontline, adding bodies and damage. Their range is short for a ranged unit, so where you place them matters. Armour shrugs off their hits, and splash melts them. |
-| Scout | The fastest unit: fragile, with hard-hitting but slow shots. | Scouts arrive before anything else and punish swarms and lone ranged units. They are fragile, so splash and steady fire take them apart quickly. |
+| Scout | The fastest unit: fragile, with hard-hitting but slow shots. | Scouts arrive before anything else and punish lone ranged units. They are fragile, so swarms, splash and steady fire take them apart quickly. |
 | Sniper | One fragile unit with a huge single shot at extreme range. | A Sniper's shot threatens even armoured targets from 500 away, but it cannot fire at anything closer than 150. Screen it with a frontline or Chaff; two or three behind a line add up fast. Fast melee and splash are its counters. |
 | Striker | The main ranged damage: steady, hard-hitting shots and no armour. | The backbone of a ranged army. Strikers deal the most sustained damage of tier 2, and their large hits cut through armour better than most. With no armour of their own they need a frontline in front of them. |
 | Bruiser | Sturdy melee whose splash clears swarms. | Bruisers hold a line, and their splash shreds groups of small units. They hit harder than Sentinels but take less punishment. Cleave makes their splash ignore armour; Charge doubles their first blow after a long run. |
@@ -1231,16 +1233,16 @@ Distances are arena units; speeds are arena units per second; "attacks/s" is att
 
 | Kind | HP | Damage | Range | Min range | Attacks/s | Projectile | Projectile speed | Move speed | Radius | Armour | Splash radius | Barrier radius | Barrier HP |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Striker | 600 | 220 | 200 | 0 | 1.5 | bullet | 400 | 120 | 10 | 0 | 0 | 0 | 0 |
+| Striker | 600 | 220 | 200 | 0 | 1.25 | bullet | 400 | 120 | 10 | 0 | 0 | 0 | 0 |
 | Sentinel | 2,200 | 100 | 80 | 0 | 0.8 | none | 0 | 65 | 20 | 60 | 20 | 0 | 0 |
-| Ranger | 750 | 170 | 300 | 0 | 0.75 | laser | 500 | 80 | 10 | 10 | 0 | 0 | 0 |
-| Scout | 350 | 100 | 100 | 0 | 1.5 | bullet | 300 | 190 | 8 | 0 | 0 | 0 | 0 |
+| Ranger | 850 | 200 | 300 | 0 | 0.75 | laser | 500 | 80 | 10 | 10 | 0 | 0 | 0 |
+| Scout | 350 | 80 | 100 | 0 | 1.5 | bullet | 300 | 190 | 8 | 0 | 0 | 0 | 0 |
 | Bruiser | 1,500 | 160 | 100 | 0 | 1.0 | none | 0 | 90 | 15 | 25 | 25 | 0 | 0 |
 | Artillery | 800 | 450 | 450 | 150 | 0.4 | rocket | 300 | 50 | 15 | 0 | 45 | 0 | 0 |
 | Chaff | 100 | 30 | 30 | 0 | 1.5 | none | 0 | 150 | 5 | 0 | 0 | 0 | 0 |
-| Sniper | 500 | 800 | 500 | 150 | 0.25 | laser | 1100 | 45 | 10 | 0 | 0 | 0 | 0 |
-| Skirmisher | 70 | 25 | 160 | 0 | 2.0 | bullet | 350 | 150 | 5 | 0 | 0 | 0 | 0 |
-| Dragoon | 1,100 | 180 | 150 | 0 | 0.55 | bullet | 350 | 85 | 15 | 35 | 0 | 0 | 0 |
+| Sniper | 650 | 800 | 500 | 150 | 0.3 | laser | 1100 | 45 | 10 | 0 | 0 | 0 | 0 |
+| Skirmisher | 90 | 30 | 160 | 0 | 2.0 | bullet | 350 | 150 | 5 | 0 | 0 | 0 | 0 |
+| Dragoon | 1,000 | 180 | 150 | 0 | 0.55 | bullet | 350 | 85 | 15 | 35 | 0 | 0 | 0 |
 | Berserker | 1,000 | 200 | 60 | 0 | 1.0 | none | 0 | 130 | 15 | 15 | 12 | 0 | 0 |
 | Shield | 1,300 | 60 | 100 | 0 | 0.5 | none | 0 | 55 | 15 | 40 | 0 | 80 | 2,500 |
 | Interceptor | 600 | 120 | 250 | 0 | 1.2 | bullet | 450 | 100 | 10 | 0 | 0 | 0 | 0 |
@@ -1296,7 +1298,7 @@ One pack per kind (domain rule 3). Size = rows x columns (rule 4). Tier = cost /
 | 23 | `entrench` | Entrench | behaviour | Skirmisher, Ranger | Attacks per second x (1 + 3/25 per stack); one stack per 30 ticks spent holding position, at most 4 (R8.6). |
 | 24 | `taunt_aura` | Taunt Aura | behaviour | Sentinel | Enemy units within 120 must target this Sentinel (R8.3). |
 | 25 | `unstoppable` | Unstoppable | behaviour | Berserker | While below half of maximum HP: ignores slow, and move speed x 6/5. |
-| 26 | `death_throes` | Death Throes | behaviour | Berserker | When it dies, enemy units within 40 take 150 damage, reduced by armour (R8.10). |
+| 26 | `death_throes` | Death Throes | behaviour | Berserker | When it dies, enemy units within 60 take 250 damage, reduced by armour (R8.10). |
 | 27 | `charge` | Charge | behaviour | Bruiser | Its first attack made at a straight-line distance of 100 or more from where it started the battle deals double damage; once per battle. |
 | 28 | `expendable` | Expendable | behaviour | Chaff | When it dies, living Chaff of the same owner within 40 gain one stack (at most 3) for 90 ticks: attacks per second x (1 + 3/20 per stack) (R8.10). |
 | 29 | `scavenge` | Scavenge | behaviour | Chaff | When it kills an enemy unit, 1, 2 or 3 new Chaff (the victim's tier) appear at the victim's position, even if the Chaff that made the kill has died (R8.10). |
@@ -1355,7 +1357,7 @@ Every number below lives once and is read from there by rules and interface alik
 | Unstoppable | below half HP: no slow, speed x 6/5 | R8.4 |
 | Evasion | 4,194,304 in 16,777,216 (25%) | R8.8 |
 | Reflective Barrier | 3/20 of the projectile's damage | R8.9 |
-| Death Throes | 150 damage within 40 | R8.10 |
+| Death Throes | 250 damage within 60 | R8.10 (A131) |
 | Expendable | within 40; at most 3 stacks; 90 ticks; + 3/20 rate per stack | R8.10 |
 | Scavenge | 1, 2 or 3 Chaff by the victim's tier | R8.10 |
 | Least damage of a hit after armour | 1 | R8.12 (A127) |
@@ -1642,20 +1644,20 @@ The pairs the automated check computes (R11.8): each of the six roles from Text 
 
 ### 12.13 Derived values
 
-Computed from the tables above with the arithmetic of section 6; each was recomputed independently of any game code. "Raw" is the fixed-point integer (value x 65,536). The nominal interval is 30 divided by the rate; the game uses the raw interval of section 8.5, which differs from it in the last digits where the rate is not exact in binary (Sentinel, Artillery, Dragoon, Interceptor).
+Computed from the tables above with the arithmetic of section 6; each was recomputed independently of any game code. "Raw" is the fixed-point integer (value x 65,536). The nominal interval is 30 divided by the rate; the game uses the raw interval of section 8.5, which differs from it in the last digits where the rate is not exact in binary (Sentinel, Artillery, Sniper, Dragoon, Interceptor).
 
 | Kind | Attacks/s raw | Nominal interval, ticks | Interval raw | Move per tick raw | Projectile per tick raw | Damage per second | Unit value | Pack HP |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Striker | 98,304 | 20 | 1,310,720 | 262,144 | 873,813 | 330 | 66 | 1,800 |
+| Striker | 81,920 | 24 | 1,572,864 | 262,144 | 873,813 | 275 | 66 | 1,800 |
 | Sentinel | 52,429 | 37.5 | 2,457,590 | 141,994 | - | 80 | 100 | 4,400 |
-| Ranger | 49,152 | 40 | 2,621,440 | 174,762 | 1,092,266 | 127.5 | 66 | 2,250 |
-| Scout | 98,304 | 20 | 1,310,720 | 415,061 | 655,360 | 150 | 16 | 2,100 |
+| Ranger | 49,152 | 40 | 2,621,440 | 174,762 | 1,092,266 | 150 | 66 | 2,550 |
+| Scout | 98,304 | 20 | 1,310,720 | 415,061 | 655,360 | 120 | 16 | 2,100 |
 | Bruiser | 65,536 | 30 | 1,966,080 | 196,608 | - | 160 | 100 | 3,000 |
 | Artillery | 26,214 | 75 | 4,915,275 | 109,226 | 655,360 | 180 | 150 | 1,600 |
 | Chaff | 98,304 | 20 | 1,310,720 | 327,680 | - | 45 | 5 | 1,800 |
-| Sniper | 16,384 | 120 | 7,864,320 | 98,304 | 2,402,986 | 200 | 100 | 500 |
-| Skirmisher | 131,072 | 15 | 983,040 | 327,680 | 764,586 | 50 | 8 | 840 |
-| Dragoon | 36,045 | 54.5455 | 3,574,671 | 185,685 | 764,586 | 99 | 50 | 4,400 |
+| Sniper | 19,661 | 100 | 6,553,533 | 98,304 | 2,402,986 | 240 | 100 | 650 |
+| Skirmisher | 131,072 | 15 | 983,040 | 327,680 | 764,586 | 60 | 8 | 1,080 |
+| Dragoon | 36,045 | 54.5455 | 3,574,671 | 185,685 | 764,586 | 99 | 50 | 4,000 |
 | Berserker | 65,536 | 30 | 1,966,080 | 283,989 | - | 200 | 66 | 3,000 |
 | Shield | 32,768 | 60 | 3,932,160 | 120,149 | - | 30 | 150 | 2,600 |
 | Interceptor | 78,643 | 25 | 1,638,404 | 218,453 | 983,040 | 144 | 66 | 1,800 |
@@ -2238,6 +2240,7 @@ A free-for-all round is one battle with every player who is not out, as R8.14 al
 ### 16.4 AI players in an online match
 
 - **R16.9 AI seats (Q249).** In an online lobby of any layout the host can put an AI in any empty seat and take it out again; a joiner takes the lowest empty seat, never an AI's. Every client works out each AI's plans itself, by section 8.12 and R8.31, so nothing about an AI travels on the wire after `Start`. An AI's nonce for a round is BLAKE3(`mgd/ainonce/1`, `match_id`, `round` as `u32` little-endian, `attempt` as one byte, the AI's slot as one byte), its 32 bytes. An AI is never late and sends no digests: a round is checked between the people in the match. An AI locks in when every person who is not out has locked in, continues at once, and always agrees to a rematch. A match against the AI with no network keeps section 4.3 as written.
+- **AI names (Q285).** An AI seat has a made-up name, like a player's: when the host adds it, it takes the first name of this list that no seat of the lobby holds: Anvil, Bastion, Cinder, Dynamo, Ember, Flint, Gauntlet, Harrier, Ironclad, Javelin. The name travels in `Lobby` as any seat's name does. The AIs of a free-for-all or round robin against the AI with no network are named the same way, in slot order. A duel against the AI keeps "AI opponent" (section 10.3).
 - **Against the AI, offline.** "Play against the AI" offers the three layouts. In a free-for-all the player has three AI opponents, and in a round robin seven; the host's AI builder applies to all of them.
 
 ### 16.5 Changes to the protocol
@@ -2265,12 +2268,12 @@ The protocol version becomes 2 (R7.2). Clients of version 1 and 2 refuse each ot
 
 The screens of section 10 change only where more than two players need it. Mockups of each changed screen come before the screen packages, as in the first milestone.
 
-- **Lobby (10.3).** A Mode setting, the first of the match settings: "Duel (2 players)", "Free-for-all (4 players)", "Round robin (8 players)". The seat list shows as many seats as the mode has. On an empty seat the host has "Add AI"; on an AI seat, "Remove". Terrain walls lists only the wall layouts of the chosen mode. Start needs every seat filled, by a person or an AI, and every person ready.
-- **The standings.** On the Build, Battle and Result screens of a match of more than two players, the top bar shows the local player's LP only, or in a free-for-all their points as "N / 3,000 points", and a standings list floats at the upper left of the arena view, leaving the arena view unchanged: one row per player, ordered by LP, or points, highest first (lower slot on a tie), each with swatch, name and LP or points; a player who is out is drawn as disabled with "out". In a round robin each row also names that player's board this round, and an unpaired player's row reads "copy of NAME". The list folds to its heading and opens again with a click or Enter; it starts open.
+- **Lobby (10.3).** A Mode setting, the first of the match settings: "Duel (2 players)", "Free-for-all (4 players)", "Round robin (8 players)". The seat list shows as many seats as the mode has. On an empty seat the host has "Add AI"; on an AI seat, "Remove", and the seat reads "AI" after its name where a person's reads "host" (Q285). The seats are one list in seat order, with the match settings beside it (Q275). Terrain walls lists only the wall layouts of the chosen mode. Start needs every seat filled, by a person or an AI, and every person ready.
+- **The standings.** On the Build, Battle and Result screens of a match of more than two players, the top bar of a round robin shows the local player's LP only; that of a free-for-all shows every player's swatch, name and points, the local player first and the others in slot order, then "of 3,000" (Q276). In both modes a standings list also floats at the upper left of the arena view, leaving the arena view unchanged: one row per player, ordered by LP, or points, highest first (lower slot on a tie), each with swatch, name and LP or points; a player who is out is drawn as disabled with "out". In a round robin each row also names that player's board this round, and an unpaired player's row reads "copy of NAME". The list folds to its heading and opens again with a click or Enter; it starts open.
 - **Build (10.5), round robin.** The top bar adds "Board b against NAME" with the opponent's swatch, or "Board b against a copy of NAME". The field is the player's own board in their planning frame: their half at the bottom, and the opponent's packs from earlier rounds on the other half, turned as they will stand in the battle (R16.6). Free-for-all: the whole arena, with every other player's packs from earlier rounds.
-- **Battle (10.6), round robin.** A row of board tabs in the top bar, "1", "2", "3", "4", each with the two swatches of its pair; the local player's own board is shown first and marked. A tab, or `battle.next_board` and `battle.previous_board` (Page Down and Page Up; two actions that join section 12.10, active in Battle), shows that board. The camera keeps its focus and zoom; on the player's own board it is turned so that their half is at the bottom, and on another board as board seat 0 sees it. A player who is out starts on board 1. The units-alive list at the lower left shows the players of the board in view.
-- **Result (10.7).** Free-for-all: a line per player with points before, "+N" and points after, and the line "NAME reached 3,000 points" when the round decides the match. Round robin: one block per board, the local player's first, each with its headline ("NAME wins the board", "Draw", "Time ran out: draw") and its two players' lines; on a copy's board the copy is named "Copy of NAME" and has no LP line. The damage chart shows the board in view.
-- **Game over (10.8).** The placings table of R16.11 above the charts. The headline is "You win" or "NAME wins the match".
+- **Battle (10.6), round robin.** A row of board tabs in the top bar, one per board, each with the two swatches of its pair and the board number with both names, as "2 Kestrel v Halcyon" or "4 Anvil v copy of Osprey" (Q277); the local player's own board is shown first and marked with a bar under its tab, and the board in view is drawn pressed. A tab, or `battle.next_board` and `battle.previous_board` (Page Down and Page Up; two actions that join section 12.10, active in Battle), shows that board. The camera keeps its focus and zoom; on the player's own board it is turned so that their half is at the bottom, and on another board as board seat 0 sees it. A player who is out starts on board 1. The units-alive list at the lower left shows the players of the board in view.
+- **Result (10.7).** Free-for-all: a line per player with points before, "+N" and points after, and the line "NAME reached 3,000 points" when the round decides the match. Round robin: one block per board in a column, the local player's first, each with its headline ("NAME wins the board", "Draw", "Time ran out: draw") and its two players' lines; on a copy's board the copy is named "Copy of NAME" and has no LP line. Beside the column, the damage chart of the board in view (Q278). The board tabs stay in the top bar, so the board in view can be changed.
+- **Game over (10.8).** At the top the placings table of R16.11, with the best packs beside it, and the match statistics' army value and tech share below them (Q279, Q284). Below those, reached by scrolling, the Rounds panel and the damage by unit kind of section 10.8 (Q286); in a round robin the Rounds panel lists, for each round, the winner of each board, or "Draw". The buttons stay at the bottom while the rest scrolls. The headline is "You win" or "NAME wins the match".
 - **Replay (13.3).** A replay of a round robin shows every board, with the tabs, from slot 0's view.
 
 ### 16.9 Logging, files and tools
