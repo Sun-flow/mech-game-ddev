@@ -26,5 +26,7 @@ pub use pacing::BattlePacer;
 
 #[cfg(test)]
 pub(crate) use flow::open_online_lobby_on;
-pub(crate) use flow::{open_online_lobby, player_gone, receive, seat_joiner, settle_round};
+pub(crate) use flow::{
+    first_phase, open_online_lobby, player_gone, receive, seat_joiner, settle_round,
+};
 pub(crate) use record::match_file;

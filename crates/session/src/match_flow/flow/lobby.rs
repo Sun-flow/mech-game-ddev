@@ -7,6 +7,7 @@ use protocol::{MatchId, Message};
 use sim::{LayoutId, Slot};
 
 use super::Ctx;
+use super::game::paces;
 use crate::command::{Command, Refusal, StartBlocked};
 use crate::constants::clean_name;
 use crate::view::PlayMode;
@@ -217,10 +218,9 @@ impl Lobby {
         }
     }
 
-    /// Whether this client owns the lobby: it is the host, or plays against
-    /// the AI (section 7.3).
+    /// Whether this client owns the lobby (section 7.3).
     pub(super) fn paces(&self) -> bool {
-        self.mode == PlayMode::AgainstAi || self.local_slot == Slot(0)
+        paces(self.mode, self.local_slot)
     }
 
     /// Section 10.3: whether Start is possible, or why not.

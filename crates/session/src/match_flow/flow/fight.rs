@@ -4,7 +4,7 @@
 use ai::LastRound;
 use protocol::event::{EventKind, LpChange, PhaseName, PlayerCount};
 use protocol::hash::round_seed;
-use protocol::match_file::{AttemptStatus, FileEndReason, MatchOutcome, OutReason};
+use protocol::match_file::{AttemptStatus, FileEndReason, MatchOutcome};
 use protocol::message::{self as wire, PhaseKind, SeatKind};
 use protocol::{EventContext, GameEvent, Message, Nonce, StateDigest};
 use sim::rules::{
@@ -15,12 +15,13 @@ use sim::{BattleEvent, BattleState, RoundResult, Slot, Unit, UnitId, Vec2};
 
 use super::Ctx;
 use super::game::{Match, MatchPhase, timer_ms};
+use super::outcome::match_end;
 use super::statistics;
 use crate::constants::{DIGEST_EVERY_TICKS, FLOW_CONSTANTS, digest_of};
 use crate::match_flow::fault::corrupt_if_due;
 use crate::match_flow::pacing::BattlePacer;
 use crate::output::PresentationEvent;
-use crate::view::{DamageRow, MatchEnd, PlayMode, RoundCheck, RoundSummary, TickDigest};
+use crate::view::{DamageRow, PlayMode, RoundCheck, RoundSummary, TickDigest};
 
 /// One battle of a round, and its Result screen once it is over.
 #[derive(Debug)]
@@ -107,6 +108,18 @@ fn detail_event(battle: &BattleState, event: &BattleEvent) -> Option<EventKind> 
     }
 }
 
+/// Section 13.2: writes a game event of the battle of `context` with the
+/// tick it carries.
+fn log_at_tick(ctx: &mut Ctx<'_>, context: EventContext, tick: u32, kind: EventKind) {
+    ctx.pending.game_events.push(GameEvent {
+        context: EventContext {
+            tick: Some(tick),
+            ..context
+        },
+        kind,
+    });
+}
+
 /// Section 7.5: one digest of R6.28 of the battle in `context` (its match,
 /// round and attempt): said as `Digest` and written as `digest_sent`.
 /// Returns it with its tick, for the debug overlay.
@@ -126,13 +139,7 @@ fn say_digest(
         last,
         digest,
     }));
-    ctx.pending.game_events.push(GameEvent {
-        context: EventContext {
-            tick: Some(tick),
-            ..context
-        },
-        kind: EventKind::DigestSent { last, digest },
-    });
+    log_at_tick(ctx, context, tick, EventKind::DigestSent { last, digest });
     TickDigest { tick, digest }
 }
 
@@ -273,13 +280,7 @@ impl Match {
                 // A detail event carries the tick value after the tick it
                 // happened in, as that tick's digest does.
                 if let Some(kind) = detail_event(&fight.battle, event) {
-                    ctx.pending.game_events.push(GameEvent {
-                        context: EventContext {
-                            tick: Some(tick),
-                            ..context
-                        },
-                        kind,
-                    });
+                    log_at_tick(ctx, context, tick, kind);
                 }
             }
             // "When the battle ends on a 30th tick, one Digest is sent for
@@ -317,16 +318,15 @@ impl Match {
             return;
         };
         let result = round_result(&fight.battle);
-        ctx.pending.game_events.push(GameEvent {
-            context: EventContext {
-                tick: Some(fight.battle.tick),
-                ..context
-            },
-            kind: EventKind::BattleEnded {
+        log_at_tick(
+            ctx,
+            context,
+            fight.battle.tick,
+            EventKind::BattleEnded {
                 survivors: count_per_player(&fight.battle, |unit| unit.alive),
                 digest,
             },
-        });
+        );
         ctx.pending.game_events.push(GameEvent {
             context,
             kind: EventKind::PhaseStarted {
@@ -406,22 +406,18 @@ impl Match {
             let round = self.state.round;
             self.decided = match match_decision(&self.state) {
                 MatchDecision::Undecided => None,
-                MatchDecision::Won(team) => Some(MatchEnd {
-                    outcome: MatchOutcome::Won,
-                    winner_team: Some(team),
-                    reason: FileEndReason::LifePoints,
-                    out_slot: None,
-                    out_reason: OutReason::None,
+                MatchDecision::Won(team) => Some(match_end(
+                    MatchOutcome::Won,
+                    Some(team),
+                    FileEndReason::LifePoints,
                     round,
-                }),
-                MatchDecision::Draw => Some(MatchEnd {
-                    outcome: MatchOutcome::Draw,
-                    winner_team: None,
-                    reason: FileEndReason::BothOut,
-                    out_slot: None,
-                    out_reason: OutReason::None,
+                )),
+                MatchDecision::Draw => Some(match_end(
+                    MatchOutcome::Draw,
+                    None,
+                    FileEndReason::BothOut,
                     round,
-                }),
+                )),
             };
         }
         self.record
@@ -588,16 +584,10 @@ impl Match {
         }
         if not_verified_again {
             // R7.12: "the match ends with ... no winner".
+            let round = self.state.round;
             self.end_match(
                 ctx,
-                MatchEnd {
-                    outcome: MatchOutcome::NotVerified,
-                    winner_team: None,
-                    reason: FileEndReason::None,
-                    out_slot: None,
-                    out_reason: OutReason::None,
-                    round: self.state.round,
-                },
+                match_end(MatchOutcome::NotVerified, None, FileEndReason::None, round),
             );
             return;
         }

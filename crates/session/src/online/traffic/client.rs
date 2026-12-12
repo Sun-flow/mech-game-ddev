@@ -6,7 +6,7 @@ use net::{CloseReason, ConnectError, ConnectionId};
 use protocol::event::{ConnectionLostReason, EventKind, JoinFailure};
 use protocol::match_file::OutReason;
 use protocol::message::{
-    self as wire, GoneReason, PhaseKind, RefuseReason, decode_foreign_refuse, decode_message,
+    self as wire, GoneReason, RefuseReason, decode_foreign_refuse, decode_message,
 };
 use protocol::{CloseCode, DecodeError, Message, PathKind};
 use sim::Slot;
@@ -562,11 +562,7 @@ fn start_said(online: &mut Online, session: &mut Session, start: &wire::Start, m
     }
     // "Followed at once by the first Phase: (0, 0, ban) with draft/ban on,
     // otherwise (1, 0, build)."
-    client.starting = Some(if start.lobby.settings.draft_ban {
-        (0, 0, PhaseKind::Ban)
-    } else {
-        (1, 0, PhaseKind::Build)
-    });
+    client.starting = Some(match_flow::first_phase(&start.lobby));
     match_flow::receive(session, message);
 }
 

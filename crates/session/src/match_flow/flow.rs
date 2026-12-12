@@ -24,7 +24,8 @@ use protocol::message::{self as wire, AiBuilder, PhaseKind};
 use protocol::{MatchId, Message};
 use sim::{LayoutId, MatchState, Slot};
 
-use self::game::{Match, MatchPhase, MatchStep, first_phase};
+pub(crate) use self::game::first_phase;
+use self::game::{Match, MatchPhase, MatchStep};
 use self::lobby::{Lobby, LobbyStep};
 pub use self::statistics::{at_battle_start, damage_rows};
 use super::record::MatchRecord;

@@ -348,21 +348,13 @@ fn first_message(
             );
             return;
         }
-        // "A host whose first message from a joiner has another protocol
-        // version in its envelope answers with Refuse 1 and closes with
-        // code 2."
-        Err(error @ DecodeError::Version { .. }) => {
-            refuse(session, connection, RefuseReason::VersionDiffers);
-            offence(
-                online,
-                session,
-                connection,
-                error.close_code(),
-                error.detail(),
-            );
-            return;
-        }
         Err(error) => {
+            // "A host whose first message from a joiner has another protocol
+            // version in its envelope answers with Refuse 1 and closes with
+            // code 2."
+            if matches!(error, DecodeError::Version { .. }) {
+                refuse(session, connection, RefuseReason::VersionDiffers);
+            }
             offence(
                 online,
                 session,
