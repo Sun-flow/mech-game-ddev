@@ -71,3 +71,30 @@ Reviewing package 28 ([decision](../../decisions/2026-12-11-package-28-battlefie
 - A control outline colour, `#6B7686` (the wall colour; 3.4 : 1 on a panel), and a divider colour, `#3A424E` (decoration only).
 - The selection brackets are drawn in the focus colour; walls carry a diagonal hatch; a ground grid is not shown.
 - The speed control shows the chosen speed with a tick; the sentence beside it carries the three facts of R7.18.
+
+## The second milestone's screens (package 42)
+
+`SPECS.md` 16.8 changes the lobby, Build, Battle, Round result and Game over for more than two players, and adds the standings list and the board tabs. These images show those screens, made 2026-12-12 for treemom's review before the screen package (43); they are not yet reviewed. They are drawn as the first milestone's screens are now decided, not as its older images show them: the toolbar runs the full width (Q145), the shop has no price in its tier headings (Q152), the sync line is gone from the status row (Q203), and the Units icon closes the top bar (Q233).
+
+Free-for-all: Kestrel (slot 0, entry 1), Halcyon (2), Marlin (3) and an AI (4), round 5, wall layout 8 "Four pillars". Round robin: eight seats, entries 1 to 8, round 5, wall layout 2; Juniper went out in round 4, so AI 1 fights a copy of Osprey on board 4.
+
+| Image | Spec section | State shown |
+| --- | --- | --- |
+| [16-03-lobby-rr.png](16-03-lobby-rr.png) | 16.8, 10.3 | Host's view, Mode "Round robin (8 players)": eight seats in one column, the match settings beside them, an empty seat with focus on Add AI, two AI seats with Remove; option A |
+| [16-03-lobby-rr-b.png](16-03-lobby-rr-b.png) | 16.8, 10.3 | The same, seats in two columns of four, the settings below; option B |
+| [16-05-build-ffa.png](16-05-build-ffa.png) | 16.8, 10.5 | The whole arena with every other player's packs of earlier rounds facing the centre; "N / 3,000 points" in the top bar; the standings open |
+| [16-05-build-rr.png](16-05-build-rr.png) | 16.8, 10.5 | The player's own board in their planning frame, the opponent's packs turned (R16.6); "Board 2 against Halcyon" in the top bar; the standings with each player's board |
+| [16-06-battle-ffa.png](16-06-battle-ffa.png) | 16.8, 10.6 | Four armies meeting in the middle, the camera zoomed in; the local player's points and the standings list; option A |
+| [16-06-battle-ffa-b.png](16-06-battle-ffa-b.png) | 16.8, 10.6 | The same with all four players' points in the top bar, as the duel shows LP, and no standings list; option B |
+| [16-06-battle-rr.png](16-06-battle-rr.png) | 16.8, 10.6 | On the player's own board; tabs with the board number and the pair's swatches, the own board marked "yours" with a bar; option A |
+| [16-06-battle-rr-b.png](16-06-battle-rr-b.png) | 16.8, 10.6 | The same with tabs that name both players; option B |
+| [16-07-result-ffa.png](16-07-result-ffa.png) | 16.8, 10.7 | Time ran out with three armies left: points before, gained and after per player, the damage chart |
+| [16-07-result-rr.png](16-07-result-rr.png) | 16.8, 10.7 | One block per board in a column, the own board first and outlined, a copy named "Copy of Osprey" with no LP; the damage chart of the board in view below; option A |
+| [16-07-result-rr-b.png](16-07-result-rr-b.png) | 16.8, 10.7 | The four blocks in a 2 x 2 grid with the damage chart beside them; option B |
+| [16-08-game-over-ffa.png](16-08-game-over-ffa.png) | 16.8, 10.8 | "Marlin wins the match": the placings with points, the best packs, the army value and tech share of four players |
+| [16-08-game-over-rr.png](16-08-game-over-rr.png) | 16.8, 10.8 | "Osprey wins the match": the placings of eight (two share third place) above the charts, each line ending in the round its player went out; option A |
+| [16-08-game-over-rr-b.png](16-08-game-over-rr-b.png) | 16.8, 10.8 | The placings at the left, the charts beside them; option B |
+
+Readings drawn where 16.8 says nothing, each put to treemom with the images: AI seats are named "AI 1", "AI 2" in seat order; the standings mark the local player with "you"; the board tabs stay in the top bar on the Result screen, so the damage chart can show another board; Game over in the larger modes leaves out the Rounds panel and the damage by unit kind for lack of room, and the round robin's also leaves out the best packs; the free-for-all's headline is "Time ran out" when several armies are left at the battle clock's end.
+
+Made by `make_mockups_16.py`, which reuses `mocklib.py` and the pieces of `make_mockups.py`, so the first milestone's images are unchanged; its contrast check is written to [contrast-16.md](contrast-16.md), and every pair passes. Run `python3 context/design/mockups/make_mockups_16.py`, then `node context/design/mockups/render_png.js 16-` (the argument renders only the SVGs whose names start with it).
