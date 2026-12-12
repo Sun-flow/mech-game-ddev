@@ -520,7 +520,7 @@ const FIRST_NEW: PackId = PackId(7);
 fn section_10_5_the_hint_line_with_the_default_keys() {
     assert_eq!(
         hint_line(&Bindings::defaults()),
-        "Drag: move · R: rotate · Z: sell · G: grid · Ctrl+Z: undo · Wheel: zoom"
+        "Click twice or drag: move · R: rotate · Z: sell · G: grid · Ctrl+Z: undo · Right drag: pan · Wheel: zoom"
     );
 }
 
@@ -536,7 +536,7 @@ fn section_10_5_the_hint_line_follows_the_bindings() {
     bindings.slots[Action::BuildToggleGrid as usize] = [None, None];
     assert_eq!(
         hint_line(&bindings),
-        "Drag: move · T: rotate · Backspace: sell · unbound: grid · Ctrl+Z: undo · Wheel: zoom"
+        "Click twice or drag: move · T: rotate · Backspace: sell · unbound: grid · Ctrl+Z: undo · Right drag: pan · Wheel: zoom"
     );
     bindings.slots[Action::BuildRotate as usize] = [None, None];
     assert!(
@@ -617,7 +617,7 @@ fn section_10_5_the_screens_texts() {
     }
     // The names of packs and kinds are the base's part of the table, which
     // every screen shares; the screen's own part holds the rest.
-    assert_eq!(TEXT.len(), 55 + 2 * 31);
+    assert_eq!(TEXT.len(), 57 + 2 * 31);
     for name in crate::base::pieces::PACK_NAMES
         .iter()
         .chain(&crate::base::pieces::KIND_NAMES)
@@ -1956,9 +1956,9 @@ fn grabbed(harness: &Harness<'_, Driver>) -> Option<DragPreview> {
     harness.state().out.world.drag.clone()
 }
 
-/// A123: a click on a pack that is already selected grabs it; it follows
-/// the cursor with no button held, keeping its offset from it, and the
-/// next click places it as one move.
+/// A123: a click on a pack that is already selected grabs it; it jumps to
+/// be centred on the cursor (A124, Q237), follows the cursor with no
+/// button held, and the next click places it as one move.
 #[test]
 fn a123_a_click_on_a_selected_pack_grabs_it_and_the_next_click_places_it() {
     let mut harness = started(|driver| driver.place(UnitKind::Chaff, 100, 300, false));
@@ -1967,16 +1967,17 @@ fn a123_a_click_on_a_selected_pack_grabs_it_and_the_next_click_places_it() {
     assert_eq!(selection(&harness), vec![FIRST_NEW]);
     assert!(grabbed(&harness).is_none());
     click_at(&mut harness, on_pack, PointerButton::Primary, false);
+    // Grabbed 10 to the right of its centre: it jumps by 10.
     let preview = grabbed(&harness).expect("grabbed");
     assert_eq!(
         (preview.packs, preview.delta),
-        (vec![FIRST_NEW], Vec2::ZERO)
+        (vec![FIRST_NEW], point(10, 0))
     );
-    // Followed with no button held, by the offset from where it was grabbed.
+    // Followed with no button held, its centre under the cursor.
     let free = on_screen(&harness, 130.0, 1300.0);
     hover(&mut harness, free);
     let preview = grabbed(&harness).expect("still grabbed");
-    assert_eq!(preview.delta, point(20, 1000));
+    assert_eq!(preview.delta, point(30, 1000));
     assert!(preview.valid);
     assert!(edits(&harness).is_empty());
     click_at(&mut harness, free, PointerButton::Primary, false);
@@ -1984,7 +1985,7 @@ fn a123_a_click_on_a_selected_pack_grabs_it_and_the_next_click_places_it() {
         edits(&harness),
         vec![DraftEdit::Move {
             packs: vec![FIRST_NEW],
-            delta: point(20, 1000),
+            delta: point(30, 1000),
         }]
     );
     assert!(grabbed(&harness).is_none());
@@ -2044,8 +2045,8 @@ fn a123_a_refused_spot_or_escape_puts_grabbed_packs_back() {
     assert!(edits(&harness).is_empty());
 }
 
-/// A123: the drag box grabs the movable packs it selects, which then move
-/// together by the next click.
+/// A123: the drag box grabs the movable packs it selects; the group keeps
+/// its shape, centred on the cursor (A124), and the next click places it.
 #[test]
 fn a123_the_drag_box_grabs_what_it_selects() {
     let mut harness = started(|driver| {
@@ -2060,9 +2061,14 @@ fn a123_the_drag_box_grabs_what_it_selects() {
     let both = vec![FIRST_NEW, PackId(FIRST_NEW.0 + 18)];
     // The box also covers the locked Strikers, which are not selected.
     assert_eq!(selection(&harness), both);
+    // The box around both packs is centred at (100, 500); the cursor is at
+    // (400, 800), so both move by the same (300, 300).
     let preview = grabbed(&harness).expect("grabbed");
-    assert_eq!((preview.packs, preview.delta), (both.clone(), Vec2::ZERO));
-    let lower = on_screen(&harness, 400.0, 1300.0);
+    assert_eq!(
+        (preview.packs, preview.delta),
+        (both.clone(), point(300, 300))
+    );
+    let lower = on_screen(&harness, 100.0, 1000.0);
     hover(&mut harness, lower);
     click_at(&mut harness, lower, PointerButton::Primary, false);
     assert_eq!(

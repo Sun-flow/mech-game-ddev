@@ -567,21 +567,52 @@ fn end_drag(state: &mut State, build: &Build<'_>, projection: Projection, out: &
     }
 }
 
-/// Grabs the movable packs of the selection, with `origin` the ground point
-/// under the cursor: they keep their offset from it (section 10.5,
-/// "Grabbing"; A123). Returns whether any pack was grabbed.
-fn grab(state: &mut State, build: &Build<'_>, origin: WorldPoint) -> bool {
+/// Grabs the movable packs of the selection, centred on the cursor at
+/// `cursor`, the ground point under it: the origin is the centre of the box
+/// around all of them, so they jump to the cursor and keep their places
+/// relative to one another (section 10.5, "Grabbing"; A124, Q237). Returns
+/// whether any pack was grabbed.
+fn grab(state: &mut State, build: &Build<'_>, cursor: WorldPoint) -> bool {
     let packs = build.movable(&state.selection);
-    if packs.is_empty() {
+    let Some(origin) = centre_of(build, &packs) else {
         return false;
-    }
+    };
+    let delta = whole_point(
+        WorldPoint {
+            x: cursor.x - origin.x,
+            y: cursor.y - origin.y,
+        },
+        state.grid,
+    );
     state.drag = Some(Drag::Packs {
         packs,
         origin,
-        delta: Vec2::ZERO,
+        delta,
         grabbed: true,
     });
     true
+}
+
+/// The centre of the box around the boxes of `packs`, in world units;
+/// `None` for no pack.
+fn centre_of(build: &Build<'_>, packs: &[PackId]) -> Option<WorldPoint> {
+    let boxes: Vec<[WorldPoint; 2]> = packs
+        .iter()
+        .filter_map(|&id| build.pack(id))
+        .map(|pack| world_box(pack, Vec2::ZERO))
+        .collect();
+    let first = boxes.first()?;
+    let [mut min, mut max] = *first;
+    for [low, high] in &boxes {
+        min.x = min.x.min(low.x);
+        min.y = min.y.min(low.y);
+        max.x = max.x.max(high.x);
+        max.y = max.y.max(high.y);
+    }
+    Some(WorldPoint {
+        x: (min.x + max.x) / 2.0,
+        y: (min.y + max.y) / 2.0,
+    })
 }
 
 /// The click that places grabbed packs: the grab ends, and the move is

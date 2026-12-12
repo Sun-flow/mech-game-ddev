@@ -462,14 +462,14 @@ fn section_10_5_a_bought_pack_is_turned_by_the_seats_camera_direction() {
 
 /// Section 10.5, the toolbar: "The hint line ... names the main controls
 /// with the keys bound at that moment; with the default keys it reads
-/// "Drag: move · R: rotate · Delete: sell · G: grid · Ctrl+Z: undo · Wheel:
-/// zoom"." Six hints in that order; the mouse's two are fixed (section
-/// 12.10: the mouse is not rebindable), the other four name the first key
-/// of an action.
+/// "Click twice or drag: move · R: rotate · Z: sell · G: grid · Ctrl+Z:
+/// undo · Right drag: pan · Wheel: zoom" (Q241)." Seven hints in that
+/// order; the mouse's three are fixed (section 12.10: the mouse is not
+/// rebindable), the other four name the first key of an action.
 #[test]
 fn section_10_5_the_hint_line_names_the_keys_bound_at_that_moment() {
     let line = [
-        (HintKey::Drag, HintEffect::Move, "Drag: move"),
+        (HintKey::Drag, HintEffect::Move, "Click twice or drag: move"),
         (
             HintKey::Bound(Action::BuildRotate),
             HintEffect::Rotate,
@@ -490,9 +490,10 @@ fn section_10_5_the_hint_line_names_the_keys_bound_at_that_moment() {
             HintEffect::Undo,
             "Ctrl+Z: undo",
         ),
+        (HintKey::RightDrag, HintEffect::Pan, "Right drag: pan"),
         (HintKey::Wheel, HintEffect::Zoom, "Wheel: zoom"),
     ];
-    assert_eq!(HINT_LINE.len(), 6);
+    assert_eq!(HINT_LINE.len(), 7);
     for (index, (key, effect, reads)) in line.into_iter().enumerate() {
         assert_eq!(HINT_LINE[index], Hint { key, effect }, "{reads}");
     }

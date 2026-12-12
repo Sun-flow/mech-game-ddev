@@ -53,6 +53,10 @@ pub struct State {
     /// The unit whose card `battle.inspect_next` or `inspect_previous`
     /// showed, with the camera as it was then.
     inspected: Option<Inspected>,
+    /// The unit selected with a click: its card stays until another unit
+    /// is clicked, a click lands away from any unit, Escape is pressed or
+    /// the unit dies (section 10.6; A124).
+    selected: Option<UnitId>,
     /// The damage numbers being shown.
     numbers: Vec<DamageNumber>,
     /// The round and attempt of the battle shown: a new battle starts with
@@ -501,12 +505,25 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
         zoom: context.egui.zoom_factor(),
         battle,
     };
+    select(context, &world, arena, state);
     inspect(context, &world, state);
     damage_numbers(context, &world, arena, state);
     let hovered = hovered_unit(context, &world, arena);
-    let carded = hovered.or_else(|| state.inspected.map(|inspected| inspected.unit));
+    let carded = hovered
+        .or_else(|| state.inspected.map(|inspected| inspected.unit))
+        .filter(|&id| Some(id) != state.selected);
+    if let Some(unit) = state.selected.and_then(|id| battle.battle.unit(id)) {
+        unit_card(
+            context,
+            in_match,
+            &world,
+            arena,
+            unit,
+            "battle_selected_card",
+        );
+    }
     if let Some(unit) = carded.and_then(|id| battle.battle.unit(id)) {
-        unit_card(context, in_match, &world, arena, unit);
+        unit_card(context, in_match, &world, arena, unit, "battle_unit_card");
     }
     context.ui.advance_cursor_after_rect(area);
 }
@@ -745,8 +762,59 @@ fn hovered_unit(
     world: &World<'_, '_>,
     arena: Rect,
 ) -> Option<UnitId> {
+    let pointer = context.egui.pointer_hover_pos()?;
+    unit_under(context.egui, world, arena, pointer)
+}
+
+/// Section 10.6 (A124): a click on the arena view, where nothing is drawn
+/// over it, selects the living unit under the pointer, or clears the
+/// selection when there is none; Escape and the unit's death clear it too.
+fn select(
+    context: &mut ScreenContext<'_, '_>,
+    world: &World<'_, '_>,
+    arena: Rect,
+    state: &mut State,
+) {
+    if state
+        .selected
+        .is_some_and(|id| !world.battle.battle.unit(id).is_some_and(|unit| unit.alive))
+    {
+        state.selected = None;
+    }
+    if state.selected.is_some() && focus::take_escape(context.egui) {
+        state.selected = None;
+    }
     let ctx = context.egui;
-    let pointer = ctx.pointer_hover_pos().filter(|at| arena.contains(*at))?;
+    let click = ctx.input(|input| {
+        input
+            .pointer
+            .primary_clicked()
+            .then(|| input.pointer.interact_pos())
+            .flatten()
+    });
+    let Some(at) = click.filter(|at| arena.contains(*at)) else {
+        return;
+    };
+    if ctx
+        .layer_id_at(at)
+        .is_some_and(|layer| layer.order != Order::Background)
+    {
+        return;
+    }
+    state.selected = unit_under(ctx, world, arena, at);
+}
+
+/// The living unit under `pointer` on the arena view, when nothing is drawn
+/// over that point: the one whose centre is nearest, the lower ID on a tie.
+fn unit_under(
+    ctx: &egui::Context,
+    world: &World<'_, '_>,
+    arena: Rect,
+    pointer: Pos2,
+) -> Option<UnitId> {
+    if !arena.contains(pointer) {
+        return None;
+    }
     let on_top = ctx.layer_id_at(pointer);
     if on_top.is_some_and(|layer| layer.order != Order::Background) {
         return None;
@@ -940,6 +1008,7 @@ fn unit_card(
     world: &World<'_, '_>,
     arena: Rect,
     unit: &Unit,
+    salt: &'static str,
 ) {
     let stats = world.battle.battle.stats_of(unit);
     let at = world.to_points(world.unit_at(unit))
@@ -952,7 +1021,7 @@ fn unit_card(
     let looks = context.looks;
     let weight = context.input.settings.interface.team_patterns;
     let ctx = context.egui.clone();
-    egui::Area::new(Id::unique("battle_unit_card"))
+    egui::Area::new(Id::unique(salt))
         .order(Order::Foreground)
         .pivot(Align2::LEFT_CENTER)
         .fixed_pos(at)

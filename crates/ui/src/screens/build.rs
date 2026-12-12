@@ -788,9 +788,11 @@ fn key_or_unbound(bindings: &Bindings, action: Action) -> String {
 /// What names the control of one hint of the toolbar's hint line.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum HintKey {
-    /// A drag with the left button of the mouse, which is not rebindable
-    /// (section 12.10): "Drag".
+    /// Grabbing or dragging with the left button of the mouse, which is not
+    /// rebindable (section 12.10): "Click twice or drag" (Q241).
     Drag,
+    /// A drag with the right button of the mouse: "Right drag" (Q241).
+    RightDrag,
     /// The wheel of the mouse, which is not rebindable either: "Wheel".
     Wheel,
     /// The key bound to this action at that moment: the first of its two
@@ -813,6 +815,8 @@ pub enum HintEffect {
     Undo,
     /// "zoom".
     Zoom,
+    /// "pan" (Q241).
+    Pan,
 }
 
 /// One hint of the toolbar's hint line: a control and what it does, shown as
@@ -826,9 +830,10 @@ pub struct Hint {
 }
 
 /// Section 10.5, the toolbar: the hints of the hint line, in the order they
-/// are shown. With the default keys the line reads "Drag: move · R: rotate ·
-/// Delete: sell · G: grid · Ctrl+Z: undo · Wheel: zoom".
-pub const HINT_LINE: [Hint; 6] = [
+/// are shown. With the default keys the line reads "Click twice or drag:
+/// move · R: rotate · Z: sell · G: grid · Ctrl+Z: undo · Right drag: pan ·
+/// Wheel: zoom" (Q241).
+pub const HINT_LINE: [Hint; 7] = [
     Hint {
         key: HintKey::Drag,
         effect: HintEffect::Move,
@@ -850,6 +855,10 @@ pub const HINT_LINE: [Hint; 6] = [
         effect: HintEffect::Undo,
     },
     Hint {
+        key: HintKey::RightDrag,
+        effect: HintEffect::Pan,
+    },
+    Hint {
         key: HintKey::Wheel,
         effect: HintEffect::Zoom,
     },
@@ -869,6 +878,7 @@ pub fn hint_line(bindings: &Bindings) -> String {
         .map(|hint| {
             let key = match hint.key {
                 HintKey::Drag => text(&texts::HINT_DRAG).to_string(),
+                HintKey::RightDrag => text(&texts::HINT_RIGHT_DRAG).to_string(),
                 HintKey::Wheel => text(&texts::HINT_WHEEL).to_string(),
                 HintKey::Bound(action) => key_or_unbound(bindings, action),
             };
@@ -879,6 +889,7 @@ pub fn hint_line(bindings: &Bindings) -> String {
                 HintEffect::Grid => &texts::HINT_GRID,
                 HintEffect::Undo => &texts::HINT_UNDO,
                 HintEffect::Zoom => &texts::HINT_ZOOM,
+                HintEffect::Pan => &texts::HINT_PAN,
             });
             fill(&texts::HINT, &[("KEY", &key), ("EFFECT", effect)])
         })
