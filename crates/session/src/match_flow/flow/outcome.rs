@@ -169,6 +169,7 @@ impl Match {
                 winner_team: end.winner_team,
                 reason: event_reason(end.reason),
                 rounds,
+                placings: Vec::new(),
             },
         );
         ctx.pending.match_files.push(self.record.file());

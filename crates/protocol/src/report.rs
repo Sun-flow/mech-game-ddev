@@ -52,6 +52,9 @@ pub struct MismatchReport {
     pub round: u32,
     /// `attempt`.
     pub attempt: u8,
+    /// `board`: the board that differs, 0 outside a round robin (section
+    /// 16.9). One report is written for each board that differs.
+    pub board: u8,
     /// `player`: the local slot.
     pub player: Slot,
     /// `match_file`: a whole match file, its 12 header bytes included, as it

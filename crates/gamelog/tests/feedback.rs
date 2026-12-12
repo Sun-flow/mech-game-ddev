@@ -71,6 +71,7 @@ fn match_file(id: MatchId, rounds: &[u32]) -> Vec<u8> {
                 }],
             })
             .collect(),
+        placings: Vec::new(),
         outcome: MatchOutcome::NotFinished,
         winner_team: 255,
         reason: FileEndReason::None,

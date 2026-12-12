@@ -157,6 +157,7 @@ pub fn duel_file(rounds: Vec<FileRound>) -> MatchFile {
         seats: people(),
         bans: Vec::new(),
         rounds,
+        placings: Vec::new(),
         outcome: MatchOutcome::NotFinished,
         winner_team: NOBODY,
         reason: FileEndReason::None,

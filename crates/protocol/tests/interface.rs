@@ -21,7 +21,7 @@ use serde::de::DeserializeOwned;
 fn r7_2_envelope_constants() {
     assert_eq!(MAGIC, *b"MGD1");
     assert_eq!(MAGIC, [0x4D, 0x47, 0x44, 0x31]);
-    assert_eq!(PROTOCOL_VERSION, 1);
+    assert_eq!(PROTOCOL_VERSION, 2);
     assert_eq!(HEADER_LEN, 12);
     assert_eq!(MAX_PAYLOAD_LEN, 65_536);
     // Section 5.2: whole messages are byte strings up to 65,548 bytes.

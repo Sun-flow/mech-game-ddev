@@ -10,9 +10,11 @@ use serde::de::DeserializeOwned;
 /// `4D 47 44 31`.
 pub const MAGIC: [u8; 4] = [0x4D, 0x47, 0x44, 0x31];
 
-/// R7.2: the protocol version of the first milestone. A change to any
-/// message, field or order is a new protocol version (NE5).
-pub const PROTOCOL_VERSION: u16 = 1;
+/// R7.2: the protocol version: 2 from the second milestone (section 16.5),
+/// 1 in the first. A change to any message, field or order is a new protocol
+/// version (NE5); clients of different versions refuse each other (section
+/// 7.3).
+pub const PROTOCOL_VERSION: u16 = 2;
 
 /// R7.2: the length of the header.
 pub const HEADER_LEN: usize = 12;
@@ -249,8 +251,8 @@ pub(crate) fn encode_postcard<T: Serialize>(value: &T) -> Vec<u8> {
     postcard::to_allocvec(value).unwrap_or_default()
 }
 
-/// The 12 header bytes for `message_type` and protocol version 1, followed by
-/// the postcard bytes of `payload`.
+/// The 12 header bytes for `message_type` and [`PROTOCOL_VERSION`],
+/// followed by the postcard bytes of `payload`.
 pub(crate) fn encode_with_header<T: Serialize>(message_type: u8, payload: &T) -> Vec<u8> {
     let payload_bytes = encode_postcard(payload);
     let header = Header {

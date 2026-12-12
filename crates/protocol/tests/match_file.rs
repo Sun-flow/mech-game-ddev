@@ -5,7 +5,7 @@ use proptest::prelude::*;
 use protocol::envelope::{DecodeError, Header, encode_header};
 use protocol::hash::{MatchId, Nonce, StateDigest};
 use protocol::match_file::{
-    AttemptStatus, FileAttempt, FileEndReason, FilePlan, FileRound, FileSeat,
+    AttemptStatus, FileAttempt, FileEndReason, FilePlacing, FilePlan, FileRound, FileSeat,
     MAX_MATCH_FILE_PAYLOAD_LEN, MatchFile, MatchOutcome, NOBODY, OutReason, decode_match_file,
     encode_match_file,
 };
@@ -99,6 +99,7 @@ fn sample_file() -> MatchFile {
                 attempts: vec![],
             },
         ],
+        placings: Vec::new(),
         outcome: MatchOutcome::Won,
         winner_team: 1,
         reason: FileEndReason::Forfeit,
@@ -121,6 +122,7 @@ fn minimal_file() -> MatchFile {
         seats: vec![],
         bans: vec![],
         rounds: vec![],
+        placings: Vec::new(),
         outcome: MatchOutcome::NotFinished,
         winner_team: NOBODY,
         reason: FileEndReason::None,
@@ -165,17 +167,18 @@ fn section_13_3_minimal_file_bytes() {
         0,   // bans
         0,   // rounds
         0,   // outcome
+        0,   // placings
         255, // winner_team
         0,   // reason
         255, // out_slot
         0,   // out_reason
     ]);
-    let mut expected = file_header(1, 100, payload.len());
+    let mut expected = file_header(2, 100, payload.len());
     expected.extend_from_slice(&payload);
     assert_eq!(
         &expected[0..12],
         &[
-            0x4D, 0x47, 0x44, 0x31, 0x01, 0x00, 100, 0x00, 31, 0x00, 0x00, 0x00
+            0x4D, 0x47, 0x44, 0x31, 0x02, 0x00, 100, 0x00, 32, 0x00, 0x00, 0x00
         ]
     );
     assert_eq!(encode_match_file(&minimal_file()), expected);
@@ -221,8 +224,9 @@ fn section_13_3_seat_plan_round_and_attempt_bytes() {
     payload.extend_from_slice(&[1, 0, 0x8C, 0x15]);
     payload.extend_from_slice(&[0xBB; 16]);
     payload.push(3);
-    payload.extend_from_slice(&[0, 255, 0, 255, 0]);
-    let mut expected = file_header(1, 100, payload.len());
+    // outcome, placings (none), winner_team, reason, out_slot, out_reason.
+    payload.extend_from_slice(&[0, 0, 255, 0, 255, 0]);
+    let mut expected = file_header(2, 100, payload.len());
     expected.extend_from_slice(&payload);
     assert_eq!(encode_match_file(&file), expected);
     assert_eq!(decode_match_file(&expected), Ok(file));
@@ -240,10 +244,10 @@ fn section_13_3_wrong_type_or_version_or_header() {
     );
 
     let mut other_version = bytes.clone();
-    other_version[4] = 2;
+    other_version[4] = 3;
     assert_eq!(
         decode_match_file(&other_version),
-        Err(DecodeError::Version { found: 2 })
+        Err(DecodeError::Version { found: 3 })
     );
 
     let mut bad_magic = bytes.clone();
@@ -257,7 +261,7 @@ fn section_13_3_wrong_type_or_version_or_header() {
 
 #[test]
 fn section_13_3_payload_up_to_16_mib() {
-    let mut over = file_header(1, 100, MAX_MATCH_FILE_PAYLOAD_LEN + 1);
+    let mut over = file_header(2, 100, MAX_MATCH_FILE_PAYLOAD_LEN + 1);
     over.push(0);
     assert_eq!(decode_match_file(&over), Err(DecodeError::TooLong));
 
@@ -300,7 +304,7 @@ fn section_13_3_truncated_and_left_over() {
     // A payload with a byte past its last field, and a header that counts it.
     let mut payload = bytes[12..].to_vec();
     payload.push(0);
-    let mut padded = file_header(1, 100, payload.len());
+    let mut padded = file_header(2, 100, payload.len());
     padded.extend_from_slice(&payload);
     assert_eq!(decode_match_file(&padded), Err(DecodeError::Leftover));
 }
@@ -309,7 +313,7 @@ fn section_13_3_truncated_and_left_over() {
 fn section_13_3_payload_that_does_not_decode() {
     // game_version that is not UTF-8.
     let payload = [2, 0xC3, 0x28];
-    let mut bytes = file_header(1, 100, payload.len());
+    let mut bytes = file_header(2, 100, payload.len());
     bytes.extend_from_slice(&payload);
     assert_eq!(decode_match_file(&bytes), Err(DecodeError::Payload));
 }
@@ -326,24 +330,128 @@ fn section_13_3_choice_numbers_out_of_range() {
     let mut bad = good.clone();
     bad[last - 2] = 6;
     assert_eq!(decode_match_file(&bad), Err(DecodeError::OutOfRange));
-    // outcome 4.
+    // outcome 4 (the placings list lies between it and winner_team).
     let mut bad = good;
-    bad[last - 4] = 4;
+    bad[last - 5] = 4;
     assert_eq!(decode_match_file(&bad), Err(DecodeError::OutOfRange));
 }
 
+/// Sections 13.3, 16.5 and 16.7: the `walls` setting and `walls_in_use`
+/// take 0 to 8; the layout is 0 to 3.
 #[test]
 fn section_13_3_settings_and_walls_ranges() {
-    let mut file = minimal_file();
-    file.settings.walls = 7;
-    assert_out_of_range(&file);
+    for walls in 0..=8 {
+        let mut file = minimal_file();
+        file.settings.walls = walls;
+        // 6, the setting "random", is never a layout in use (R16.1).
+        file.walls_in_use = if walls == 6 { 0 } else { walls };
+        assert_round_trips(&file);
+    }
 
     let mut file = minimal_file();
     file.walls_in_use = 6;
     assert_out_of_range(&file);
 
     let mut file = minimal_file();
+    file.settings.walls = 9;
+    assert_out_of_range(&file);
+
+    let mut file = minimal_file();
+    file.walls_in_use = 9;
+    assert_out_of_range(&file);
+
+    for layout in 0..=3 {
+        let mut file = minimal_file();
+        file.layout = layout;
+        assert_round_trips(&file);
+    }
+    let mut file = minimal_file();
+    file.layout = 4;
+    assert_out_of_range(&file);
+}
+
+/// Section 16.5: a match file of protocol version 1, from the first
+/// milestone, is refused as another version.
+#[test]
+fn section_16_5_a_version_1_match_file_is_another_version() {
+    let mut bytes = encode_match_file(&minimal_file());
+    assert_eq!(&bytes[4..6], &[0x02, 0x00]);
+    bytes[4] = 1;
+    assert_eq!(
+        decode_match_file(&bytes),
+        Err(DecodeError::Version { found: 1 })
+    );
+}
+
+fn four_seats() -> Vec<FileSeat> {
+    (0..4)
+        .map(|slot| FileSeat {
+            slot,
+            team: slot,
+            kind: SeatKind::Person,
+            colour: slot + 1,
+            builder: AiBuilder::Random,
+        })
+        .collect()
+}
+
+fn placings(pairs: &[(u8, u8)]) -> Vec<FilePlacing> {
+    pairs
+        .iter()
+        .map(|&(player, place)| FilePlacing { player, place })
+        .collect()
+}
+
+/// Section 16.7: the placings follow `outcome` as a list of `player` and
+/// `place`, each one byte.
+#[test]
+fn section_16_7_placings_bytes_follow_the_outcome() {
+    let mut file = minimal_file();
     file.layout = 2;
+    file.seats = four_seats();
+    file.outcome = MatchOutcome::Won;
+    file.winner_team = 2;
+    file.reason = FileEndReason::Forfeit;
+    file.out_slot = 3;
+    file.out_reason = OutReason::Left;
+    file.placings = placings(&[(2, 1), (0, 2), (1, 2), (3, 4)]);
+    let mut payload = vec![1, b'v'];
+    payload.extend_from_slice(&[0xEE; 16]);
+    payload.extend_from_slice(&[2, 0, 0, 0, 0]);
+    payload.push(4);
+    for slot in 0..4 {
+        payload.extend_from_slice(&[slot, slot, 0, slot + 1, 0]);
+    }
+    // bans and rounds: none.
+    payload.extend_from_slice(&[0, 0]);
+    // outcome 1; four placings; winner_team, reason, out_slot, out_reason.
+    payload.extend_from_slice(&[1, 4, 2, 1, 0, 2, 1, 2, 3, 4]);
+    payload.extend_from_slice(&[2, 3, 3, 1]);
+    let mut expected = file_header(2, 100, payload.len());
+    expected.extend_from_slice(&payload);
+    assert_eq!(encode_match_file(&file), expected);
+    assert_eq!(decode_match_file(&expected), Ok(file));
+}
+
+/// Section 16.7 and R16.11: a placing names a slot 0 to 7 and a place from 1
+/// to the number of seats.
+#[test]
+fn section_16_7_placings_ranges() {
+    let mut file = minimal_file();
+    file.seats = four_seats();
+    file.placings = placings(&[(0, 1), (1, 1), (2, 3), (3, 4)]);
+    assert_round_trips(&file);
+
+    for bad in [[(0, 0)], [(0, 5)], [(8, 1)], [(255, 2)]] {
+        let mut file = minimal_file();
+        file.seats = four_seats();
+        file.placings = placings(&bad);
+        assert_out_of_range(&file);
+    }
+
+    // With no seats there is no place to have.
+    let mut file = minimal_file();
+    file.placings = placings(&[(0, 1)]);
     assert_out_of_range(&file);
 }
 
@@ -459,7 +567,7 @@ proptest! {
 
     #[test]
     fn random_payloads_never_panic(payload in proptest::collection::vec(any::<u8>(), 0..600)) {
-        let mut bytes = file_header(1, 100, payload.len());
+        let mut bytes = file_header(2, 100, payload.len());
         bytes.extend_from_slice(&payload);
         if let Ok(file) = decode_match_file(&bytes) {
             prop_assert_eq!(decode_match_file(&encode_match_file(&file)), Ok(file));
