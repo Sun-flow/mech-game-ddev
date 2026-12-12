@@ -30,14 +30,14 @@ use sim::{BattleEvent, BattleState, Fx, Unit, UnitId};
 use crate::base::context::{ScreenContext, text};
 use crate::base::focus::{self, Group, GroupAxis};
 use crate::base::pieces::{
-    NAME, NUMBER, clock, fill, hud_order, kind_name, match_entry, match_name, match_top_bar,
-    team_swatch, thousands,
+    NAME, NUMBER, alert_words, clock, closed_chat_top, fill, hud_order, kind_name, match_entry,
+    match_name, match_top_bar, team_swatch, thousands,
 };
 use crate::base::scale::{self, MATCH_BAR_HEIGHT_POINTS};
 use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{
-    BODY_POINTS, COLOURS, CONTROL_OUTLINE, CORNER_RADIUS_POINTS, ITEM_SPACING_POINTS,
-    PANEL_MARGIN_POINTS, colour, font,
+    COLOURS, CONTROL_OUTLINE, CORNER_RADIUS_POINTS, ITEM_SPACING_POINTS, PANEL_MARGIN_POINTS,
+    colour, font,
 };
 
 #[cfg(test)]
@@ -314,12 +314,6 @@ pub fn report_arena(context: &mut ScreenContext<'_, '_>, arena: Rect) -> ViewRec
     view
 }
 
-/// The id of the closed chat lines' area, which the base draws at the
-/// lower left (section 10.11).
-fn chat_lines_id() -> Id {
-    Id::unique("chat_closed")
-}
-
 /// Section 10.6: at the lower left of the arena view, above the chat lines,
 /// each player's swatch, name and count of living units, "8 units".
 pub fn unit_counts(context: &mut ScreenContext<'_, '_>, battle: &BattleState, arena: Rect) {
@@ -327,14 +321,9 @@ pub fn unit_counts(context: &mut ScreenContext<'_, '_>, battle: &BattleState, ar
         return;
     };
     let ctx = context.egui.clone();
-    let chat_top = ctx.memory(|memory| {
-        let layer = egui::LayerId::new(Order::Middle, chat_lines_id());
-        if memory.areas().visible_last_frame(&layer) {
-            memory.area_rect(chat_lines_id()).map(|rect| rect.top())
-        } else {
-            None
-        }
-    });
+    // The closed chat lines, which the base draws at the lower left
+    // (section 10.11).
+    let chat_top = closed_chat_top(&ctx);
     let bottom =
         chat_top.map_or(arena.bottom(), |top| top.min(arena.bottom())) - ITEM_SPACING_POINTS;
     let looks = context.looks;
@@ -368,29 +357,6 @@ pub fn unit_counts(context: &mut ScreenContext<'_, '_>, battle: &BattleState, ar
                     });
                 });
         });
-}
-
-/// Paints the warning sign that goes with an alert (R11.4): a triangle with
-/// an exclamation mark in the warning colour, one body line high.
-pub fn warning_sign(ui: &mut Ui) -> Response {
-    let (rect, response) = ui.allocate_exact_size(egui::Vec2::splat(BODY_POINTS), Sense::hover());
-    let warning = colour(COLOURS.warning);
-    let stroke = Stroke::new(1.5, warning);
-    let top = egui::pos2(rect.center().x, rect.top() + 1.0);
-    let left = egui::pos2(rect.left() + 1.0, rect.bottom() - 1.0);
-    let right = egui::pos2(rect.right() - 1.0, rect.bottom() - 1.0);
-    let painter = ui.painter();
-    painter.add(egui::Shape::closed_line(vec![top, right, left], stroke));
-    let x = rect.center().x;
-    painter.line_segment(
-        [
-            egui::pos2(x, rect.top() + 5.0),
-            egui::pos2(x, rect.bottom() - 6.0),
-        ],
-        stroke,
-    );
-    painter.circle_filled(egui::pos2(x, rect.bottom() - 3.5), 1.0, warning);
-    response
 }
 
 // ---------------------------------------------------------------------------
@@ -502,8 +468,7 @@ fn status_row(
             if let Some(line) = sync {
                 let (words, alert) = sync_words(line);
                 if alert {
-                    warning_sign(ui);
-                    ui.label(RichText::new(words).color(colour(COLOURS.warning)));
+                    alert_words(ui, &words);
                 } else {
                     ui.label(words);
                 }
