@@ -27,3 +27,15 @@ pub use packs::{PackRow, pack, packs};
 pub use scavenge::scavenge_offsets;
 pub use techs::{Stat, StatChange, Tech, TechRow, TechType, tech_row, techs_for};
 pub use units::{UnitStats, unit_stats};
+
+use crate::num::{Fx, Ratio};
+
+/// The whole number `n`, short for the tables of this folder.
+const fn whole(n: i32) -> Fx {
+    Fx::from_int(n)
+}
+
+/// The fraction `n`/`d`, short for the tables of this folder.
+const fn ratio(n: i64, d: i64) -> Ratio {
+    Ratio { n, d }
+}

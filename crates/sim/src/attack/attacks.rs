@@ -62,7 +62,7 @@ fn list_attackers(state: &BattleState, intercepted: &[UnitId]) -> Vec<Attacker> 
 /// R8.11: whether `unit` has a living target at a distance from its minimum
 /// range to its attack range, both included, and in its line of sight.
 fn can_attack_its_target(state: &BattleState, unit: &Unit) -> bool {
-    let Some(target) = state.unit(unit.target).filter(|target| target.alive) else {
+    let Some(target) = state.living_unit(unit.target) else {
         return false;
     };
     let stats = state.stats_of(unit);

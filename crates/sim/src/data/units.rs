@@ -1,6 +1,6 @@
 //! The unit table (SPECS.md section 12.1).
 
-use super::{ProjectileKind, UnitKind};
+use super::{ProjectileKind, UnitKind, whole};
 use crate::num::Fx;
 
 /// One row of the unit table of section 12.1: a kind's stats before techs.
@@ -43,10 +43,6 @@ pub struct UnitStats {
 /// The row of `kind` in the table of section 12.1.
 pub fn unit_stats(kind: UnitKind) -> &'static UnitStats {
     &UNIT_STATS[kind as usize]
-}
-
-const fn whole(n: i32) -> Fx {
-    Fx::from_int(n)
 }
 
 /// In the order of section 12.1, so the index is the kind's number.

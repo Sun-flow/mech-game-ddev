@@ -85,7 +85,7 @@ fn choose_target(
 
 /// Whether `id` names a living unit.
 fn is_living(state: &BattleState, id: UnitId) -> bool {
-    state.unit(id).is_some_and(|unit| unit.alive)
+    state.living_unit(id).is_some()
 }
 
 /// How near a candidate is, for "the nearest": its squared distance, then its

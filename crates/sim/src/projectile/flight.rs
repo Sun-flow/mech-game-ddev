@@ -95,14 +95,7 @@ struct Reach {
 
 impl Reach {
     fn of(state: &BattleState) -> Reach {
-        let body = state
-            .players
-            .iter()
-            .flat_map(|player| player.stats.iter())
-            .map(|stats| stats.radius)
-            .max()
-            .unwrap_or(Fx::ZERO)
-            + rule_constants().projectile_hit_margin;
+        let body = state.widest_radius() + rule_constants().projectile_hit_margin;
         let barrier = state
             .units
             .iter()

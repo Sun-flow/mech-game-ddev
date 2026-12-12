@@ -13,7 +13,9 @@ use crate::state::{BattleState, TickFrame, UniformGrid, Unit, confine_position};
 /// of R8.4 are [`crate::state::confine_position`].
 pub fn move_units(state: &mut BattleState, frame: &mut TickFrame) {
     let blocked_rects: Vec<Rect> = state.walls.iter().map(blocked_rect).collect();
-    let widest_radius = widest_radius(state);
+    // No two units further apart than 21/20 of a unit's radius plus the
+    // widest radius push each other.
+    let widest_radius = state.widest_radius();
 
     // The positions in `state` are the snapshot: every new position is
     // computed before the first one is written.
@@ -35,18 +37,6 @@ pub fn move_units(state: &mut BattleState, frame: &mut TickFrame) {
             settle(unit, new_pos);
         }
     }
-}
-
-/// The largest radius any unit of the battle can have: no two units further
-/// apart than 21/20 of a unit's radius plus this one push each other.
-fn widest_radius(state: &BattleState) -> Fx {
-    state
-        .players
-        .iter()
-        .flat_map(|player| player.stats.iter())
-        .map(|stats| stats.radius)
-        .max()
-        .unwrap_or(Fx::ZERO)
 }
 
 /// R8.4 step 1: the distance `unit` may walk this tick. The slow counter is
@@ -83,7 +73,7 @@ fn wish_of(state: &BattleState, unit: &Unit, blocked_rects: &[Rect]) -> Vec2 {
 
     // No target: follow the field. After step 2 of the tick a target is a
     // living unit or none; anything else counts as none.
-    let Some(target) = state.unit(unit.target).filter(|target| target.alive) else {
+    let Some(target) = state.living_unit(unit.target) else {
         return step_along_field(state, unit, speed);
     };
     let t = target.pos;

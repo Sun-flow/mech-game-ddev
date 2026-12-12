@@ -260,6 +260,11 @@ impl BattleState {
         self.unit_index(id).and_then(|index| self.units.get(index))
     }
 
+    /// The unit with `id`, if it is alive.
+    pub(crate) fn living_unit(&self, id: UnitId) -> Option<&Unit> {
+        self.unit(id).filter(|unit| unit.alive)
+    }
+
     /// The unit with `id`, dead or alive, for changing.
     pub fn unit_mut(&mut self, id: UnitId) -> Option<&mut Unit> {
         self.unit_index(id)
@@ -285,6 +290,17 @@ impl BattleState {
             .player(unit.owner)
             .expect("the owner of a unit is a player of the battle");
         &owner.stats[unit.kind as usize]
+    }
+
+    /// The largest radius any unit of the battle can have: that of the
+    /// widest kind in any player's effective stats, or 0 with no players.
+    pub(crate) fn widest_radius(&self) -> Fx {
+        self.players
+            .iter()
+            .flat_map(|player| player.stats.iter())
+            .map(|stats| stats.radius)
+            .max()
+            .unwrap_or(Fx::ZERO)
     }
 
     /// Whether the player in `slot` owns `tech` for `kind`.
