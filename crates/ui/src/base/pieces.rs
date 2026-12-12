@@ -312,7 +312,7 @@ pub fn display_name(name: &str, slot: Slot) -> String {
 
 /// R7.3: a display name is never longer than 24 characters. The fields a
 /// player types a name into take no more.
-pub const MAX_NAME_CHARS: usize = 24;
+pub const MAX_NAME_CHARS: usize = protocol::message::MAX_NAME_CHARS;
 
 /// Small muted text: what a panel says beside its numbers.
 pub fn small_muted(words: impl Into<String>) -> RichText {

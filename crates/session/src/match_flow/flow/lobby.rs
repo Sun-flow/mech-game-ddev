@@ -1,7 +1,8 @@
 //! The Lobby state (SPECS.md sections 4.1, 4.3, 7.3 and 10.3).
 
 use protocol::message::{
-    self as wire, AiBuilder, LobbyState, MatchSettings, Seat, SeatKind, WALLS_OFF, WALLS_RANDOM,
+    self as wire, AiBuilder, LobbyState, MAX_COLOUR, MatchSettings, Seat, SeatKind, WALLS_OFF,
+    WALLS_RANDOM,
 };
 use protocol::{MatchId, Message};
 use sim::{LayoutId, Slot};
@@ -11,9 +12,6 @@ use super::game::paces;
 use crate::command::{Command, Refusal, StartBlocked};
 use crate::constants::clean_name;
 use crate::view::PlayMode;
-
-/// The team entries of section 12.6 are numbered 1 to this.
-const TEAM_ENTRIES: u8 = 8;
 
 /// A lobby on one client.
 #[derive(Debug)]
@@ -168,7 +166,7 @@ impl Lobby {
         if self.mode != PlayMode::Online || self.local_slot != Slot(0) {
             return None;
         }
-        let colour = (1..=TEAM_ENTRIES).find(|entry| {
+        let colour = (1..=MAX_COLOUR).find(|entry| {
             !self
                 .state
                 .seats
@@ -249,7 +247,7 @@ impl Lobby {
     /// Why the player in `slot` cannot pick the team entry `colour`, if so:
     /// it is not one of the entries, or "another seat holds it".
     fn colour_refused(&self, slot: Slot, colour: u8) -> Option<Refusal> {
-        if !(1..=TEAM_ENTRIES).contains(&colour) {
+        if !(1..=MAX_COLOUR).contains(&colour) {
             return Some(Refusal::NotNow);
         }
         let taken = self.state.seats.iter().any(|seat| {

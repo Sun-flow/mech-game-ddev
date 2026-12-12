@@ -485,13 +485,13 @@ pub struct Speed {
 }
 
 /// Section 7.2: the longest display name, in characters.
-const MAX_NAME_CHARS: usize = 24;
+pub const MAX_NAME_CHARS: usize = 24;
 
 /// Section 7.2: the longest chat text, in characters.
-const MAX_CHAT_CHARS: usize = 200;
+pub const MAX_CHAT_CHARS: usize = 200;
 
-/// Section 12.6: the highest colour entry.
-const MAX_COLOUR: u8 = 8;
+/// Section 12.6: the highest colour entry; the entries are numbered from 1.
+pub const MAX_COLOUR: u8 = 8;
 
 /// A `Refuse` read from a message of another protocol version (section 7.3).
 /// The layout of `Refuse` never changes, but a newer version may give a

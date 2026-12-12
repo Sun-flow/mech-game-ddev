@@ -39,7 +39,7 @@ pub const CLOSED_LINES: usize = 5;
 
 /// R7.15: "A message is at most 200 characters"; section 10.11: "The field
 /// accepts 200 characters".
-pub const MESSAGE_LIMIT: usize = 200;
+pub const MESSAGE_LIMIT: usize = protocol::message::MAX_CHAT_CHARS;
 
 /// Section 10.11: the field "shows the count from 180 on".
 pub const COUNT_FROM: usize = 180;
