@@ -85,4 +85,5 @@ One proposal beyond the legacy audit's M1 marks (B10.5 "if `legacy.md` holds som
 | File | What it holds |
 | --- | --- |
 | [balance-parity.md](balance-parity.md) | Reference: the code's numbers compared with `balance/` (Q3), both at the baseline commit |
+| [balance-testing.md](balance-testing.md) | Process: how units and techs are measured with `mech-harness balance`, the targets a balance change aims for, and the steps for a new kind, tech or number |
 | [wireframes/](wireframes/README.md) | A text wireframe of each core screen and the flow between them |

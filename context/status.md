@@ -12,6 +12,7 @@ FR is the Results section of [final-review.md](deliverables/final-review.md).
 | Two Windows PCs play online to Game over; fault injection shows "Results differ" | `mech-game --debug-corrupt 30` on the host | FR (2026-12-11) |
 | Harness lists the golden scenarios; `walls-1` matches its committed digests | `cargo run -p harness -- scenario --list` | run on `main` (2026-12-11) |
 | Harness `play`, `run` (byte-identical twice), `verify` | `cargo run -p harness -- play ...` | FR, Linux (2026-12-11) |
+| Harness `balance`: matrix, techs, mixes and the counter suite, same output twice | `cargo run --release -p harness -- balance matrix` | run on the balance branch, Linux (2026-12-12) |
 | Harness `compare` | `cargo run -p harness -- compare A B` | ? not run since it was built; a run on two mismatch reports would confirm it (2026-12-11) |
 | `mech-bench`: budgets 1 to 4 and 10 within limits | `cargo run --release -p bench` | FR, Linux (2026-12-11) |
 | Test gate: 2,378 passed, 0 failed, 2 ignored | `SPECS.md` 13.8 | Units guide branch, Linux (2026-12-12) |

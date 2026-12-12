@@ -10,7 +10,7 @@
     {"id": "bruiser-v-chaff", "a": {"packs": [["Sentinel", 2], ["Bruiser", 3]]}, "b": {"packs": [["Sentinel", 2], ["Chaff", 6]]}, "expect": {"a_win_min": 65, "a_lost_min": 15}},
     {"id": "striker-v-sentinel", "a": {"packs": [["Striker", 3]]}, "b": {"packs": [["Sentinel", 3]]}, "expect": {"a_win_min": 65, "a_lost_min": 15}},
     {"id": "dragoon-v-ranger", "a": {"packs": [["Dragoon", 3]]}, "b": {"packs": [["Ranger", 3]]}, "expect": {"a_win_min": 65, "a_lost_min": 15}},
-    {"id": "shield-v-ranged", "a": {"packs": [["Sentinel", 2], ["Shield", 2], ["Ranger", 2]]}, "b": {"packs": [["Sentinel", 2], ["Ranger", 5]]}, "expect": {"a_win_min": 65, "a_lost_min": 15}},
+    {"id": "shield-v-ranged", "a": {"packs": [["Sentinel", 2], ["Shield", 2], ["Ranger", 2]], "lines": [["Shield", 2]]}, "b": {"packs": [["Sentinel", 2], ["Ranger", 5]]}, "expect": {"a_win_min": 65, "a_lost_min": 15}},
     {"id": "melee-v-shield", "a": {"packs": [["Sentinel", 2], ["Berserker", 4]]}, "b": {"packs": [["Sentinel", 2], ["Shield", 1], ["Striker", 2], ["Sniper", 1]]}, "expect": {"a_win_min": 65, "a_lost_min": 15}},
     {"id": "scout-v-chaff", "a": {"packs": [["Scout", 6]]}, "b": {"packs": [["Chaff", 6]]}, "expect": {"a_win_min": 65, "a_lost_min": 15}},
     {"id": "chaff-v-skirmisher", "a": {"packs": [["Chaff", 6]]}, "b": {"packs": [["Skirmisher", 6]]}, "expect": {"a_win_min": 65, "a_lost_min": 15}},

@@ -8,6 +8,8 @@ One entry per balance change: which game numbers changed, why, on what evidence,
 
 ## How a game number is changed (verified 2026-12-11)
 
+0. Measure first: [../design/balance-testing.md](../design/balance-testing.md) gives the suites of `mech-harness balance` to run before proposing a change and again before it merges, and the targets a change aims for; the pull request carries the before and after tables.
+
 1. Record treemom's choice in a decision note.
 2. Change the row in `SPECS.md` section 12 (12.1 unit kinds, 12.2 packs, 12.3 techs, 12.4 constants, 12.5 layouts). Recompute by hand every value that follows from it: the derived values of 12.13, the domain checks of 12.14 against [../domain.md](../domain.md), the ledger of 12.8 and the worked examples of 8.13. Commit `SPECS.md` in a commit of its own, before any code (definition of done P11).
 3. Change the same number in `crates/sim/src/data/` (one file per table: `units.rs`, `packs.rs`, `techs.rs`, `constants.rs`, `layouts.rs`, `scavenge.rs`). Every game number comes from there alone (CQ12).
