@@ -27,7 +27,7 @@ use crate::Screen;
 use crate::base::context::{ScreenContext, text};
 use crate::base::focus;
 use crate::base::pieces::{CANCEL, NUMBER, fill, kind_icon};
-use crate::base::text::TextEntry;
+use crate::base::text::{TextEntry, entry};
 use crate::base::theme::{
     COLOURS, CONTROL_HEIGHT_POINTS, HEADING_POINTS, ITEM_SPACING_POINTS, PANEL_MARGIN_POINTS,
     SMALL_POINTS, colour,
@@ -652,10 +652,6 @@ fn fits_two_lines(ui: &Ui, code: &str, width: f32) -> bool {
 // ---------------------------------------------------------------------------
 // Texts.
 // ---------------------------------------------------------------------------
-
-const fn entry(key: &'static str, english: &'static str) -> TextEntry {
-    TextEntry { key, english }
-}
 
 /// The title.
 pub const TITLE: TextEntry = entry("main_menu.title", "Mech Game Dev");

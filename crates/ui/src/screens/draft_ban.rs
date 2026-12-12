@@ -34,7 +34,7 @@ use crate::base::pieces::{
     match_name, paint_kind_icon, team_swatch, thousands,
 };
 use crate::base::scale::MATCH_BAR_HEIGHT_POINTS;
-use crate::base::text::TextEntry;
+use crate::base::text::{TextEntry, entry};
 use crate::base::theme::{
     BODY_POINTS, COLOURS, CONTROL_OUTLINE, CORNER_RADIUS_POINTS, ITEM_SPACING_POINTS,
     PANEL_MARGIN_POINTS, colour, font,
@@ -63,137 +63,68 @@ pub struct State {
 }
 
 /// Section 10.4: the heading.
-pub const HEADING: TextEntry = TextEntry {
-    key: "draft_ban.heading",
-    english: "Choose up to 2 kinds to ban",
-};
+pub const HEADING: TextEntry = entry("draft_ban.heading", "Choose up to 2 kinds to ban");
 
 /// A card's tier, and the heading of a row of cards.
-pub const TIER: TextEntry = TextEntry {
-    key: "draft_ban.tier",
-    english: "Tier N",
-};
+pub const TIER: TextEntry = entry("draft_ban.tier", "Tier N");
 
 /// Section 10.4, "Choosing": a banned card carries a cross and this word.
-pub const BANNED: TextEntry = TextEntry {
-    key: "draft_ban.banned",
-    english: "BANNED",
-};
+pub const BANNED: TextEntry = entry("draft_ban.banned", "BANNED");
 
 /// Section 10.4: the count of the local player's picks.
-pub const YOUR_BANS: TextEntry = TextEntry {
-    key: "draft_ban.your_bans",
-    english: "Your bans: N / 2",
-};
+pub const YOUR_BANS: TextEntry = entry("draft_ban.your_bans", "Your bans: N / 2");
 
 /// Section 10.4, "Choosing": a third pick is refused with this.
-pub const BAN_LIMIT: TextEntry = TextEntry {
-    key: "draft_ban.ban_limit",
-    english: "You can ban 2",
-};
+pub const BAN_LIMIT: TextEntry = entry("draft_ban.ban_limit", "You can ban 2");
 
 /// Section 10.4: the button that confirms the picks.
-pub const CONFIRM: TextEntry = TextEntry {
-    key: "draft_ban.confirm",
-    english: "Confirm bans",
-};
+pub const CONFIRM: TextEntry = entry("draft_ban.confirm", "Confirm bans");
 
 /// The detail line: hit points.
-pub const DETAIL_HP: TextEntry = TextEntry {
-    key: "draft_ban.detail.hp",
-    english: "HP N",
-};
+pub const DETAIL_HP: TextEntry = entry("draft_ban.detail.hp", "HP N");
 
 /// The detail line: the damage of one attack.
-pub const DETAIL_DAMAGE: TextEntry = TextEntry {
-    key: "draft_ban.detail.damage",
-    english: "Damage N",
-};
+pub const DETAIL_DAMAGE: TextEntry = entry("draft_ban.detail.damage", "Damage N");
 
 /// The detail line: the attack range.
-pub const DETAIL_RANGE: TextEntry = TextEntry {
-    key: "draft_ban.detail.range",
-    english: "Range N",
-};
+pub const DETAIL_RANGE: TextEntry = entry("draft_ban.detail.range", "Range N");
 
 /// The detail line: attacks per second.
-pub const DETAIL_ATTACKS: TextEntry = TextEntry {
-    key: "draft_ban.detail.attacks",
-    english: "N attacks per second",
-};
+pub const DETAIL_ATTACKS: TextEntry = entry("draft_ban.detail.attacks", "N attacks per second");
 
 /// The detail line: the pack size.
-pub const DETAIL_PACK: TextEntry = TextEntry {
-    key: "draft_ban.detail.pack",
-    english: "Pack of N",
-};
+pub const DETAIL_PACK: TextEntry = entry("draft_ban.detail.pack", "Pack of N");
 
 /// The detail line: the pack's cost.
-pub const DETAIL_COST: TextEntry = TextEntry {
-    key: "draft_ban.detail.cost",
-    english: "N gold",
-};
+pub const DETAIL_COST: TextEntry = entry("draft_ban.detail.cost", "N gold");
 
 /// The role: the categories of R8.33, in the order of [`Category`].
 pub const CATEGORY_NAMES: [TextEntry; 4] = [
-    TextEntry {
-        key: "draft_ban.role.frontline",
-        english: "Frontline",
-    },
-    TextEntry {
-        key: "draft_ban.role.ranged",
-        english: "Ranged",
-    },
-    TextEntry {
-        key: "draft_ban.role.support",
-        english: "Support",
-    },
-    TextEntry {
-        key: "draft_ban.role.swarm",
-        english: "Swarm",
-    },
+    entry("draft_ban.role.frontline", "Frontline"),
+    entry("draft_ban.role.ranged", "Ranged"),
+    entry("draft_ban.role.support", "Support"),
+    entry("draft_ban.role.swarm", "Swarm"),
 ];
 
 /// The role: a kind whose projectile is "none".
-pub const ROLE_MELEE: TextEntry = TextEntry {
-    key: "draft_ban.role.melee",
-    english: "melee",
-};
+pub const ROLE_MELEE: TextEntry = entry("draft_ban.role.melee", "melee");
 
 /// The role: the projectiles' names, in the order bullet, laser, rocket
 /// (section 12.1).
 pub const PROJECTILE_NAMES: [TextEntry; 3] = [
-    TextEntry {
-        key: "draft_ban.role.bullet",
-        english: "bullet",
-    },
-    TextEntry {
-        key: "draft_ban.role.laser",
-        english: "laser",
-    },
-    TextEntry {
-        key: "draft_ban.role.rocket",
-        english: "rocket",
-    },
+    entry("draft_ban.role.bullet", "bullet"),
+    entry("draft_ban.role.laser", "laser"),
+    entry("draft_ban.role.rocket", "rocket"),
 ];
 
 /// The role: a kind with a splash radius.
-pub const ROLE_SPLASH: TextEntry = TextEntry {
-    key: "draft_ban.role.splash",
-    english: "splash",
-};
+pub const ROLE_SPLASH: TextEntry = entry("draft_ban.role.splash", "splash");
 
 /// The role: a kind with a barrier.
-pub const ROLE_BARRIER: TextEntry = TextEntry {
-    key: "draft_ban.role.barrier",
-    english: "barrier",
-};
+pub const ROLE_BARRIER: TextEntry = entry("draft_ban.role.barrier", "barrier");
 
 /// The role: the Interceptor (R8.7).
-pub const ROLE_INTERCEPTS: TextEntry = TextEntry {
-    key: "draft_ban.role.intercepts",
-    english: "shoots down rockets",
-};
+pub const ROLE_INTERCEPTS: TextEntry = entry("draft_ban.role.intercepts", "shoots down rockets");
 
 /// The screen's part of the text table.
 pub const TEXT: &[TextEntry] = &[

@@ -24,6 +24,12 @@ pub struct TextEntry {
     pub english: &'static str,
 }
 
+/// A text of the table: its key and its English. Every part of the table
+/// writes its texts with this.
+pub const fn entry(key: &'static str, english: &'static str) -> TextEntry {
+    TextEntry { key, english }
+}
+
 /// Whose part of the table a text is in.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum TextOwner {

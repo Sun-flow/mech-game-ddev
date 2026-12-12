@@ -31,7 +31,7 @@ use crate::base::pieces::{
     Answer, Looks, NUMBER, TEAM_NAMES, confirmation_dialog, display_name, fill, paint_swatch,
     team_swatch,
 };
-use crate::base::text::TextEntry;
+use crate::base::text::{TextEntry, entry};
 use crate::base::theme::{
     COLOURS, CONTROL_HEIGHT_POINTS, ITEM_SPACING_POINTS, OUTLINE_POINTS, PANEL_MARGIN_POINTS,
     SMALL_POINTS, colour,
@@ -585,10 +585,6 @@ fn bottom_row(
 // ---------------------------------------------------------------------------
 // Texts.
 // ---------------------------------------------------------------------------
-
-const fn entry(key: &'static str, english: &'static str) -> TextEntry {
-    TextEntry { key, english }
-}
 
 /// The screen's heading.
 pub const TITLE: TextEntry = entry("lobby.title", "Lobby");

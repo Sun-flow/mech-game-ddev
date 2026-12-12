@@ -26,7 +26,7 @@ use crate::base::focus::{self, Group, GroupAxis};
 use crate::base::pieces::{
     ICON_BUTTON_POINTS, NAME, NUMBER, fill, kind_icon, kind_name, pack_name,
 };
-use crate::base::text::TextEntry;
+use crate::base::text::{TextEntry, entry};
 use crate::base::theme::{
     COLOURS, CONTROL_OUTLINE, CORNER_RADIUS_POINTS, DIVIDER, ITEM_SPACING_POINTS, OUTLINE_POINTS,
     PANEL_CORNER_RADIUS_POINTS, PANEL_MARGIN_POINTS, SMALL_POINTS, colour, font,
@@ -555,10 +555,6 @@ fn playstyle(kind: UnitKind) -> &'static str {
 // ---------------------------------------------------------------------------
 // The text table.
 // ---------------------------------------------------------------------------
-
-const fn entry(key: &'static str, english: &'static str) -> TextEntry {
-    TextEntry { key, english }
-}
 
 /// The icon's name, its tooltip.
 pub const ICON: TextEntry = entry("units.icon", "Units");

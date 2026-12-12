@@ -20,7 +20,7 @@ use crate::Screen;
 use crate::base::context::{ScreenContext, text};
 use crate::base::focus;
 use crate::base::pieces::{Answer, ICON_BUTTON_POINTS, TIME, clock, confirmation_dialog, fill};
-use crate::base::text::TextEntry;
+use crate::base::text::{TextEntry, entry};
 use crate::base::theme::{COLOURS, ITEM_SPACING_POINTS, colour};
 
 #[cfg(test)]
@@ -53,125 +53,87 @@ enum Confirming {
 }
 
 /// The menu's heading (the mockup's).
-pub const HEADING: TextEntry = TextEntry {
-    key: "escape_menu.heading",
-    english: "Menu",
-};
+pub const HEADING: TextEntry = entry("escape_menu.heading", "Menu");
 
 /// Section 10.10: Resume.
-pub const RESUME: TextEntry = TextEntry {
-    key: "escape_menu.resume",
-    english: "Resume",
-};
+pub const RESUME: TextEntry = entry("escape_menu.resume", "Resume");
 
 /// Section 10.10: Settings.
-pub const SETTINGS: TextEntry = TextEntry {
-    key: "escape_menu.settings",
-    english: "Settings",
-};
+pub const SETTINGS: TextEntry = entry("escape_menu.settings", "Settings");
 
 /// Section 10.10: Send feedback (section 10.14).
-pub const SEND_FEEDBACK: TextEntry = TextEntry {
-    key: "escape_menu.send_feedback",
-    english: "Send feedback",
-};
+pub const SEND_FEEDBACK: TextEntry = entry("escape_menu.send_feedback", "Send feedback");
 
 /// Section 10.10: Surrender, also the action of its confirmation.
-pub const SURRENDER: TextEntry = TextEntry {
-    key: "escape_menu.surrender",
-    english: "Surrender",
-};
+pub const SURRENDER: TextEntry = entry("escape_menu.surrender", "Surrender");
 
 /// Section 10.10: Leave match, also the action of its confirmation.
-pub const LEAVE: TextEntry = TextEntry {
-    key: "escape_menu.leave",
-    english: "Leave match",
-};
+pub const LEAVE: TextEntry = entry("escape_menu.leave", "Leave match");
 
 /// Section 13.3: in a replay, Leave replay takes the place of Leave match.
-pub const LEAVE_REPLAY: TextEntry = TextEntry {
-    key: "escape_menu.leave_replay",
-    english: "Leave replay",
-};
+pub const LEAVE_REPLAY: TextEntry = entry("escape_menu.leave_replay", "Leave replay");
 
 /// Section 10.10: the question before a surrender.
-pub const SURRENDER_QUESTION: TextEntry = TextEntry {
-    key: "escape_menu.surrender_question",
-    english: "Surrender? You will lose this match.",
-};
+pub const SURRENDER_QUESTION: TextEntry = entry(
+    "escape_menu.surrender_question",
+    "Surrender? You will lose this match.",
+);
 
 /// Section 10.10: the question before leaving when it costs the match.
-pub const LEAVE_FORFEITS_QUESTION: TextEntry = TextEntry {
-    key: "escape_menu.leave_forfeits_question",
-    english: "Leave? You will lose this match.",
-};
+pub const LEAVE_FORFEITS_QUESTION: TextEntry = entry(
+    "escape_menu.leave_forfeits_question",
+    "Leave? You will lose this match.",
+);
 
 /// Section 10.10: the question before leaving when it no longer costs the
 /// match (R7.21).
-pub const LEAVE_QUESTION: TextEntry = TextEntry {
-    key: "escape_menu.leave_question",
-    english: "Leave the match?",
-};
+pub const LEAVE_QUESTION: TextEntry = entry("escape_menu.leave_question", "Leave the match?");
 
 /// Section 10.10 and R7.21: why Surrender is disabled on the Result screen,
 /// with the debug tools on.
-pub const ROUND_BEING_CONFIRMED: TextEntry = TextEntry {
-    key: "escape_menu.round_being_confirmed",
-    english: "The round is being confirmed",
-};
+pub const ROUND_BEING_CONFIRMED: TextEntry = entry(
+    "escape_menu.round_being_confirmed",
+    "The round is being confirmed",
+);
 
 /// Section 10.10 and R7.21: why Surrender is disabled on the Result screen,
 /// without the debug tools, which say nothing about verification (Q203).
-pub const NOT_ON_RESULT_SCREEN: TextEntry = TextEntry {
-    key: "escape_menu.not_on_result_screen",
-    english: "Not available on the Result screen",
-};
+pub const NOT_ON_RESULT_SCREEN: TextEntry = entry(
+    "escape_menu.not_on_result_screen",
+    "Not available on the Result screen",
+);
 
 /// R7.21: why Surrender is disabled once the other player of a duel is
 /// gone.
-pub const OTHER_PLAYER_LEFT: TextEntry = TextEntry {
-    key: "escape_menu.other_player_left",
-    english: "The other player has left",
-};
+pub const OTHER_PLAYER_LEFT: TextEntry =
+    entry("escape_menu.other_player_left", "The other player has left");
 
 /// Section 10.10: the status line, online, in Ban while choosing.
-pub const BAN_TIMER: TextEntry = TextEntry {
-    key: "escape_menu.status.ban_timer",
-    english: "Ban timer still running: M:SS",
-};
+pub const BAN_TIMER: TextEntry = entry(
+    "escape_menu.status.ban_timer",
+    "Ban timer still running: M:SS",
+);
 
 /// Section 10.10: the status line, online, in Build while planning.
-pub const BUILD_TIMER: TextEntry = TextEntry {
-    key: "escape_menu.status.build_timer",
-    english: "Build timer still running: M:SS",
-};
+pub const BUILD_TIMER: TextEntry = entry(
+    "escape_menu.status.build_timer",
+    "Build timer still running: M:SS",
+);
 
 /// Section 10.10: the status line, online, while the match waits on another
 /// player.
-pub const WAITING: TextEntry = TextEntry {
-    key: "escape_menu.status.waiting",
-    english: "Waiting for the other player",
-};
+pub const WAITING: TextEntry = entry("escape_menu.status.waiting", "Waiting for the other player");
 
 /// Section 10.10: the status line, online, in Battle.
-pub const BATTLE_CONTINUES: TextEntry = TextEntry {
-    key: "escape_menu.status.battle",
-    english: "The battle continues",
-};
+pub const BATTLE_CONTINUES: TextEntry = entry("escape_menu.status.battle", "The battle continues");
 
 /// Section 10.10: the status line, online, on the Result screen while its
 /// countdown runs.
-pub const NEXT_ROUND: TextEntry = TextEntry {
-    key: "escape_menu.status.next_round",
-    english: "Next round in M:SS",
-};
+pub const NEXT_ROUND: TextEntry = entry("escape_menu.status.next_round", "Next round in M:SS");
 
 /// Section 10.10: the status line against the AI, where the menu pauses
 /// the match (section 4.1), and in a replay.
-pub const PAUSED: TextEntry = TextEntry {
-    key: "escape_menu.status.paused",
-    english: "Paused",
-};
+pub const PAUSED: TextEntry = entry("escape_menu.status.paused", "Paused");
 
 /// The screen's part of the text table.
 pub const TEXT: &[TextEntry] = &[

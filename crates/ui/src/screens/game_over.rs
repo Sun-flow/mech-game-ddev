@@ -34,7 +34,7 @@ use crate::base::pieces::{
     Looks, NAME, NUMBER, SWATCH_POINTS, fill, kind_name, match_entry, match_name, pack_name,
     paint_kind_icon, paint_swatch, team_swatch, thousands,
 };
-use crate::base::text::TextEntry;
+use crate::base::text::{TextEntry, entry};
 use crate::base::theme::{
     COLOURS, CONTROL_HEIGHT_POINTS, CONTROL_OUTLINE, CORNER_RADIUS_POINTS, HEADING_POINTS,
     ITEM_SPACING_POINTS, OUTLINE_POINTS, PANEL_CORNER_RADIUS_POINTS, PANEL_MARGIN_POINTS, colour,
@@ -66,314 +66,186 @@ pub struct State {
 // ---------------------------------------------------------------------------
 
 /// Section 10.8: the heading.
-pub const HEADING: TextEntry = TextEntry {
-    key: "game_over.heading",
-    english: "Match over",
-};
+pub const HEADING: TextEntry = entry("game_over.heading", "Match over");
 
 /// Section 10.8: the headline when the local player's team won.
-pub const YOU_WIN: TextEntry = TextEntry {
-    key: "game_over.you_win",
-    english: "You win",
-};
+pub const YOU_WIN: TextEntry = entry("game_over.you_win", "You win");
 
 /// Section 10.8: the headline when another team won.
-pub const WINS: TextEntry = TextEntry {
-    key: "game_over.wins",
-    english: "NAME wins the match",
-};
+pub const WINS: TextEntry = entry("game_over.wins", "NAME wins the match");
 
 /// Section 10.8: the headline of a draw.
-pub const DRAW: TextEntry = TextEntry {
-    key: "game_over.draw",
-    english: "Draw",
-};
+pub const DRAW: TextEntry = entry("game_over.draw", "Draw");
 
 /// Section 10.8: the headline when the results could not be verified, as
 /// the debug tools show it (Q214).
-pub const NOT_VERIFIED: TextEntry = TextEntry {
-    key: "game_over.not_verified",
-    english: "Match ended: results could not be verified",
-};
+pub const NOT_VERIFIED: TextEntry = entry(
+    "game_over.not_verified",
+    "Match ended: results could not be verified",
+);
 
 /// Section 10.8: the same headline without the debug tools, which says
 /// nothing about verification (Q214).
-pub const NOT_COMPLETED: TextEntry = TextEntry {
-    key: "game_over.not_completed",
-    english: "Match ended: it could not be completed",
-};
+pub const NOT_COMPLETED: TextEntry = entry(
+    "game_over.not_completed",
+    "Match ended: it could not be completed",
+);
 
 /// Section 10.8: the reason, on life points.
-pub const REACHED_ZERO: TextEntry = TextEntry {
-    key: "game_over.reached_zero",
-    english: "NAME reached 0 LP in round N",
-};
+pub const REACHED_ZERO: TextEntry = entry("game_over.reached_zero", "NAME reached 0 LP in round N");
 
 /// Section 10.8: the reason, a surrender.
-pub const SURRENDERED: TextEntry = TextEntry {
-    key: "game_over.surrendered",
-    english: "NAME surrendered",
-};
+pub const SURRENDERED: TextEntry = entry("game_over.surrendered", "NAME surrendered");
 
 /// Section 10.8: the reason, a forfeit for a lost connection.
-pub const DISCONNECTED: TextEntry = TextEntry {
-    key: "game_over.disconnected",
-    english: "NAME disconnected",
-};
+pub const DISCONNECTED: TextEntry = entry("game_over.disconnected", "NAME disconnected");
 
 /// Section 10.8: the reason, a forfeit for using up the waiting allowance.
-pub const OVERDUE: TextEntry = TextEntry {
-    key: "game_over.overdue",
-    english: "NAME ran out of waiting time",
-};
+pub const OVERDUE: TextEntry = entry("game_over.overdue", "NAME ran out of waiting time");
 
 /// Section 10.8: the reason, a forfeit for leaving.
-pub const LEFT: TextEntry = TextEntry {
-    key: "game_over.left",
-    english: "NAME left the match",
-};
+pub const LEFT: TextEntry = entry("game_over.left", "NAME left the match");
 
 /// Section 10.8: the reason, a forfeit for a protocol error.
-pub const PROTOCOL_ERROR: TextEntry = TextEntry {
-    key: "game_over.protocol_error",
-    english: "NAME was disconnected: protocol error",
-};
+pub const PROTOCOL_ERROR: TextEntry = entry(
+    "game_over.protocol_error",
+    "NAME was disconnected: protocol error",
+);
 
 /// Section 10.8: the reason, a forfeit for an invalid plan.
-pub const INVALID_PLAN: TextEntry = TextEntry {
-    key: "game_over.invalid_plan",
-    english: "NAME sent a plan that breaks the rules",
-};
+pub const INVALID_PLAN: TextEntry = entry(
+    "game_over.invalid_plan",
+    "NAME sent a plan that breaks the rules",
+);
 
 /// Section 10.8: the reason when both players reached 0 LP.
-pub const BOTH_OUT: TextEntry = TextEntry {
-    key: "game_over.both_out",
-    english: "Both players reached 0 LP in round N",
-};
+pub const BOTH_OUT: TextEntry = entry("game_over.both_out", "Both players reached 0 LP in round N");
 
 /// Section 10.8: the reason when both plans were invalid.
-pub const BOTH_INVALID: TextEntry = TextEntry {
-    key: "game_over.both_invalid",
-    english: "Both players sent a plan that breaks the rules",
-};
+pub const BOTH_INVALID: TextEntry = entry(
+    "game_over.both_invalid",
+    "Both players sent a plan that breaks the rules",
+);
 
 /// Section 10.8: the warning line naming one round that did not count.
-pub const DID_NOT_COUNT_ONE: TextEntry = TextEntry {
-    key: "game_over.did_not_count_one",
-    english: "Did not count: round N",
-};
+pub const DID_NOT_COUNT_ONE: TextEntry =
+    entry("game_over.did_not_count_one", "Did not count: round N");
 
 /// Section 10.8: the warning line naming several rounds that did not count.
-pub const DID_NOT_COUNT_MANY: TextEntry = TextEntry {
-    key: "game_over.did_not_count_many",
-    english: "Did not count: rounds N",
-};
+pub const DID_NOT_COUNT_MANY: TextEntry =
+    entry("game_over.did_not_count_many", "Did not count: rounds N");
 
 /// A round named in the warning line that was not verified.
-pub const ROUND_NOT_VERIFIED: TextEntry = TextEntry {
-    key: "game_over.round_not_verified",
-    english: "N (not verified)",
-};
+pub const ROUND_NOT_VERIFIED: TextEntry = entry("game_over.round_not_verified", "N (not verified)");
 
 /// A round named in the warning line that was not confirmed.
-pub const ROUND_NOT_CONFIRMED: TextEntry = TextEntry {
-    key: "game_over.round_not_confirmed",
-    english: "N (not confirmed)",
-};
+pub const ROUND_NOT_CONFIRMED: TextEntry =
+    entry("game_over.round_not_confirmed", "N (not confirmed)");
 
 /// The heading of the table of rounds (the mockup's).
-pub const ROUNDS: TextEntry = TextEntry {
-    key: "game_over.rounds",
-    english: "Rounds",
-};
+pub const ROUNDS: TextEntry = entry("game_over.rounds", "Rounds");
 
 /// The table's column of round numbers.
-pub const ROUND: TextEntry = TextEntry {
-    key: "game_over.round",
-    english: "Round",
-};
+pub const ROUND: TextEntry = entry("game_over.round", "Round");
 
 /// The table's column of winners.
-pub const WINNER: TextEntry = TextEntry {
-    key: "game_over.winner",
-    english: "Winner",
-};
+pub const WINNER: TextEntry = entry("game_over.winner", "Winner");
 
 /// A round that ended in a draw.
-pub const ROUND_DRAW: TextEntry = TextEntry {
-    key: "game_over.round_draw",
-    english: "Draw",
-};
+pub const ROUND_DRAW: TextEntry = entry("game_over.round_draw", "Draw");
 
 /// A round whose time ran out (the words of section 10.7).
-pub const ROUND_TIMEOUT: TextEntry = TextEntry {
-    key: "game_over.round_timeout",
-    english: "Time ran out: draw",
-};
+pub const ROUND_TIMEOUT: TextEntry = entry("game_over.round_timeout", "Time ran out: draw");
 
 /// A round whose battle did not finish.
-pub const ROUND_NOT_FINISHED: TextEntry = TextEntry {
-    key: "game_over.round_not_finished",
-    english: "Not finished",
-};
+pub const ROUND_NOT_FINISHED: TextEntry = entry("game_over.round_not_finished", "Not finished");
 
 /// A round in the table that did not count, without the debug tools
 /// (Q214).
-pub const STATUS_DID_NOT_COUNT: TextEntry = TextEntry {
-    key: "game_over.status_did_not_count",
-    english: "Did not count",
-};
+pub const STATUS_DID_NOT_COUNT: TextEntry =
+    entry("game_over.status_did_not_count", "Did not count");
 
 /// A round in the table that was not verified, as the debug tools show it.
-pub const STATUS_NOT_VERIFIED: TextEntry = TextEntry {
-    key: "game_over.status_not_verified",
-    english: "Did not count (not verified)",
-};
+pub const STATUS_NOT_VERIFIED: TextEntry = entry(
+    "game_over.status_not_verified",
+    "Did not count (not verified)",
+);
 
 /// A round in the table that was not confirmed, as the debug tools show it.
-pub const STATUS_NOT_CONFIRMED: TextEntry = TextEntry {
-    key: "game_over.status_not_confirmed",
-    english: "Did not count (not confirmed)",
-};
+pub const STATUS_NOT_CONFIRMED: TextEntry = entry(
+    "game_over.status_not_confirmed",
+    "Did not count (not confirmed)",
+);
 
 /// When no round reached a battle: the match ended in the ban phase or in
 /// the first build phase.
-pub const NO_ROUNDS: TextEntry = TextEntry {
-    key: "game_over.no_rounds",
-    english: "No round reached a battle.",
-};
+pub const NO_ROUNDS: TextEntry = entry("game_over.no_rounds", "No round reached a battle.");
 
 /// Section 10.8: the heading of the best packs.
-pub const BEST_PACKS: TextEntry = TextEntry {
-    key: "game_over.best_packs",
-    english: "Best packs of the match",
-};
+pub const BEST_PACKS: TextEntry = entry("game_over.best_packs", "Best packs of the match");
 
 /// The best pack by damage dealt (the mockup's words).
-pub const MOST_DEALT: TextEntry = TextEntry {
-    key: "game_over.most_dealt",
-    english: "Most damage dealt",
-};
+pub const MOST_DEALT: TextEntry = entry("game_over.most_dealt", "Most damage dealt");
 
 /// The best pack by damage soaked.
-pub const MOST_SOAKED: TextEntry = TextEntry {
-    key: "game_over.most_soaked",
-    english: "Most damage soaked",
-};
+pub const MOST_SOAKED: TextEntry = entry("game_over.most_soaked", "Most damage soaked");
 
 /// The best pack by kills.
-pub const MOST_KILLS: TextEntry = TextEntry {
-    key: "game_over.most_kills",
-    english: "Most kills",
-};
+pub const MOST_KILLS: TextEntry = entry("game_over.most_kills", "Most kills");
 
 /// When no pack has a value for a measure.
-pub const NONE: TextEntry = TextEntry {
-    key: "game_over.none",
-    english: "None",
-};
+pub const NONE: TextEntry = entry("game_over.none", "None");
 
 /// UI11: the heading of the statistics (the mockup's).
-pub const STATISTICS: TextEntry = TextEntry {
-    key: "game_over.statistics",
-    english: "Match statistics",
-};
+pub const STATISTICS: TextEntry = entry("game_over.statistics", "Match statistics");
 
 /// UI11: the first chart, also its name as a stop.
-pub const ARMY_VALUE: TextEntry = TextEntry {
-    key: "game_over.army_value",
-    english: "Army value",
-};
+pub const ARMY_VALUE: TextEntry = entry("game_over.army_value", "Army value");
 
 /// UI11: the second chart, also its name as a stop.
-pub const TECH_SHARE: TextEntry = TextEntry {
-    key: "game_over.tech_share",
-    english: "Tech share",
-};
+pub const TECH_SHARE: TextEntry = entry("game_over.tech_share", "Tech share");
 
 /// A tech share.
-pub const PERCENT: TextEntry = TextEntry {
-    key: "game_over.percent",
-    english: "N%",
-};
+pub const PERCENT: TextEntry = entry("game_over.percent", "N%");
 
 /// UI11: the third chart, also its name as a stop.
-pub const DAMAGE_BY_KIND: TextEntry = TextEntry {
-    key: "game_over.damage_by_kind",
-    english: "Damage by unit kind",
-};
+pub const DAMAGE_BY_KIND: TextEntry = entry("game_over.damage_by_kind", "Damage by unit kind");
 
 /// Beside the third chart's heading (the mockup's).
-pub const BY_ROUND: TextEntry = TextEntry {
-    key: "game_over.by_round",
-    english: "by round",
-};
+pub const BY_ROUND: TextEntry = entry("game_over.by_round", "by round");
 
 /// UI11: the start of the values of the focused or hovered round.
-pub const CAPTION_ROUND: TextEntry = TextEntry {
-    key: "game_over.caption_round",
-    english: "Round N:",
-};
+pub const CAPTION_ROUND: TextEntry = entry("game_over.caption_round", "Round N:");
 
 /// UI11: one value of the focused or hovered round.
-pub const CAPTION_VALUE: TextEntry = TextEntry {
-    key: "game_over.caption_value",
-    english: "NAME N",
-};
+pub const CAPTION_VALUE: TextEntry = entry("game_over.caption_value", "NAME N");
 
 /// UI11: the values of a round that did not count: a gap.
-pub const CAPTION_GAP: TextEntry = TextEntry {
-    key: "game_over.caption_gap",
-    english: "did not count",
-};
+pub const CAPTION_GAP: TextEntry = entry("game_over.caption_gap", "did not count");
 
 /// Section 10.8: the rematch banner.
-pub const WANTS_REMATCH: TextEntry = TextEntry {
-    key: "game_over.wants_rematch",
-    english: "NAME wants a rematch",
-};
+pub const WANTS_REMATCH: TextEntry = entry("game_over.wants_rematch", "NAME wants a rematch");
 
 /// Section 10.8: Rematch.
-pub const REMATCH: TextEntry = TextEntry {
-    key: "game_over.rematch",
-    english: "Rematch",
-};
+pub const REMATCH: TextEntry = entry("game_over.rematch", "Rematch");
 
 /// Rematch once asked for: takes the request back (R7.16).
-pub const CANCEL_REMATCH: TextEntry = TextEntry {
-    key: "game_over.cancel_rematch",
-    english: "Cancel rematch",
-};
+pub const CANCEL_REMATCH: TextEntry = entry("game_over.cancel_rematch", "Cancel rematch");
 
 /// Section 10.8: Save match file.
-pub const SAVE: TextEntry = TextEntry {
-    key: "game_over.save",
-    english: "Save match file",
-};
+pub const SAVE: TextEntry = entry("game_over.save", "Save match file");
 
 /// Section 10.8: the kept file's name, never its path.
-pub const SAVED_AS: TextEntry = TextEntry {
-    key: "game_over.saved_as",
-    english: "Saved as FILE",
-};
+pub const SAVED_AS: TextEntry = entry("game_over.saved_as", "Saved as FILE");
 
 /// Section 10.8: Send feedback (section 10.14).
-pub const SEND_FEEDBACK: TextEntry = TextEntry {
-    key: "game_over.send_feedback",
-    english: "Send feedback",
-};
+pub const SEND_FEEDBACK: TextEntry = entry("game_over.send_feedback", "Send feedback");
 
 /// Section 10.8: Settings.
-pub const SETTINGS: TextEntry = TextEntry {
-    key: "game_over.settings",
-    english: "Settings",
-};
+pub const SETTINGS: TextEntry = entry("game_over.settings", "Settings");
 
 /// Section 10.8: Main menu.
-pub const MAIN_MENU: TextEntry = TextEntry {
-    key: "game_over.main_menu",
-    english: "Main menu",
-};
+pub const MAIN_MENU: TextEntry = entry("game_over.main_menu", "Main menu");
 
 /// The placeholder of the kept file's name.
 const FILE: &str = "FILE";

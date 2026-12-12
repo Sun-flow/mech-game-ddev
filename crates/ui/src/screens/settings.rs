@@ -37,7 +37,7 @@ use self::shared::{Step, dialog, primary_button, stepper};
 use crate::base::context::{ScreenContext, text};
 use crate::base::focus::{self, Group, GroupAxis};
 use crate::base::pieces::{CANCEL, NUMBER, fill, key_label};
-use crate::base::text::TextEntry;
+use crate::base::text::{TextEntry, entry};
 use crate::base::theme::{
     COLOURS, CONTROL_HEIGHT_POINTS, CONTROL_OUTLINE, CORNER_RADIUS_POINTS, HEADING_POINTS,
     ITEM_SPACING_POINTS, OUTLINE_POINTS, PANEL_CORNER_RADIUS_POINTS, PANEL_MARGIN_POINTS,
@@ -851,10 +851,6 @@ const ACTION: &str = "ACTION";
 
 /// The placeholder of a key: "KEY is already used by ACTION.".
 const KEY: &str = "KEY";
-
-const fn entry(key: &'static str, english: &'static str) -> TextEntry {
-    TextEntry { key, english }
-}
 
 /// The screen's heading.
 pub const TITLE: TextEntry = entry("settings.title", "Settings");

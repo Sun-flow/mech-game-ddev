@@ -23,7 +23,7 @@ use super::settings::shared::{alert_line, dialog, primary_button};
 use crate::base::context::{ScreenContext, text};
 use crate::base::focus::{self, Group, GroupAxis};
 use crate::base::pieces::{CANCEL, fill};
-use crate::base::text::TextEntry;
+use crate::base::text::{TextEntry, entry};
 use crate::base::theme::{
     COLOURS, CONTROL_HEIGHT_POINTS, ITEM_SPACING_POINTS, PANEL_MARGIN_POINTS, colour,
 };
@@ -799,10 +799,6 @@ fn draw_bottom(
 // ---------------------------------------------------------------------------
 // Texts.
 // ---------------------------------------------------------------------------
-
-const fn entry(key: &'static str, english: &'static str) -> TextEntry {
-    TextEntry { key, english }
-}
 
 /// The heading.
 pub const HEADING: TextEntry = entry("feedback.heading", "Feedback");

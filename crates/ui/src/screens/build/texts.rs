@@ -6,12 +6,7 @@
 use sim::Tech;
 
 use crate::base::context::text;
-use crate::base::text::TextEntry;
-
-/// A text of this screen: its key, `build.` and `name`, and its English.
-const fn entry(key: &'static str, english: &'static str) -> TextEntry {
-    TextEntry { key, english }
-}
+use crate::base::text::{TextEntry, entry};
 
 // ---------------------------------------------------------------------------
 // The top bar.
