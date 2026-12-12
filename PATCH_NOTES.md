@@ -15,6 +15,8 @@ How these notes are kept:
 
 | Type | Area | Change |
 | --- | --- | --- |
+| Changed | Match | Against the AI the build phase has no time limit: take as long as you like to look at the units, then press Lock in. Online matches keep their 60 s. |
+| Changed | Balance | Armour can no longer stop a hit completely: every hit removes at least 1 HP. For example a Chaff hitting a Sentinel, 0 to 1. |
 
 ## 0.2.0 (2026-12-11)
 
