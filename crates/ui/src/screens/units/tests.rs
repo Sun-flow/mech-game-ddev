@@ -1,1 +1,153 @@
-//! Tests of the Units guide against SPECS.md section 10.15.
+//! Tests of the Units guide against SPECS.md section 10.15 (with 10.1 and
+//! R11.8): its contents, its keys, its texts against the spec's table, and
+//! the checks every screen passes.
+
+use egui::{Key, Modifiers};
+use egui_kittest::kittest::{NodeT, Queryable};
+use session::view::{OnlineView, Place, View};
+
+use super::*;
+use crate::base::access::harness::{Fixture, check_screen, press};
+use crate::screens::draft_ban::tests::{driven_harness, focused, shows, shows_part};
+
+fn menu_view() -> View<'static> {
+    View {
+        place: Place::Menu,
+        online: OnlineView::default(),
+    }
+}
+
+/// R11.8: the guide, open over the main menu, passes the checks of every
+/// screen at every scale: named controls, large enough targets, and a Tab
+/// cycle that stays inside it.
+#[test]
+fn r11_8_the_guide_passes_the_checks() {
+    let view = menu_view();
+    check_screen(&view, State::default, show);
+}
+
+/// Section 10.15, "States" and "Controls": the first time the guide opens
+/// the chosen kind is Chaff and focus is on it in the list; Tab visits the
+/// pressed icon, the list and the details, and the arrow keys choose the
+/// next kind, whose details are shown.
+#[test]
+fn section_10_15_opens_on_chaff_and_the_arrows_choose() {
+    let view = menu_view();
+    let mut harness = driven_harness(&view, Fixture::default(), show);
+    assert_eq!(focused(&harness).as_deref(), Some("Chaff"));
+    assert!(harness.state().state.menu_open, "W6: it is a menu");
+    assert!(shows(&harness, "Units"));
+    assert!(shows(&harness, "Every kind, before techs"));
+    assert!(shows(&harness, "Chaff pack · 18 units · 100 gold · tier 1"));
+    assert!(shows(&harness, text(&SUMMARIES[0])));
+    press(&mut harness, Modifiers::NONE, Key::ArrowDown);
+    assert_eq!(focused(&harness).as_deref(), Some("Skirmisher"));
+    assert_eq!(harness.state().state.state.chosen(), UnitKind::Skirmisher);
+    assert!(shows(
+        &harness,
+        "Skirmishers pack · 12 units · 100 gold · tier 1"
+    ));
+    assert!(shows(&harness, "About Skirmisher"));
+}
+
+/// Section 10.15: the details hold the kind's stats before techs, laid out
+/// as the pack panel lays them out, and its techs with their effects.
+#[test]
+fn section_10_15_the_details_of_artillery() {
+    let view = menu_view();
+    let mut harness = driven_harness(&view, Fixture::default(), show);
+    for _ in 0..11 {
+        press(&mut harness, Modifiers::NONE, Key::ArrowDown);
+    }
+    assert_eq!(harness.state().state.state.chosen(), UnitKind::Artillery);
+    assert!(shows(
+        &harness,
+        "Artillery pack · 2 units · 300 gold · tier 3"
+    ));
+    for (name, value) in [
+        ("HP", "800"),
+        ("Damage", "450"),
+        ("Range", "450"),
+        ("Minimum range", "150"),
+        ("Attacks/s", "0.4"),
+        ("Splash radius", "45"),
+    ] {
+        assert!(shows(&harness, name), "{name}");
+        assert!(shows(&harness, value), "{name} {value}");
+    }
+    assert!(!shows(&harness, "Barrier HP"), "only where not 0");
+    for tech in techs_for(UnitKind::Artillery) {
+        assert!(shows(&harness, tech_name(*tech)), "{tech:?}");
+    }
+    assert!(shows_part(
+        &harness,
+        "the dashed part is too close to fire at"
+    ));
+}
+
+/// Section 10.15: the pressed icon closes the guide; Escape is the
+/// router's (its test is in the router's tests).
+#[test]
+fn section_10_15_the_pressed_icon_closes() {
+    let view = menu_view();
+    let mut harness = driven_harness(&view, Fixture::default(), show);
+    harness
+        .get_all_by_label("Units")
+        .find(|node| node.accesskit_node().role() == egui::accesskit::Role::Button)
+        .expect("the pressed icon")
+        .click();
+    harness.run_ok();
+    assert_eq!(
+        harness.state().state.screens,
+        [crate::base::context::ScreenRequest::Close]
+    );
+}
+
+/// Section 10.15: the range chart lists the kinds by range, then in the
+/// order of section 12.2: Chaff first, Sniper last, and the three kinds of
+/// range 100 as the packs table lists them.
+#[test]
+fn section_10_15_the_range_chart_order() {
+    let order = range_order();
+    assert_eq!(order.len(), UnitKind::COUNT);
+    assert_eq!(order.first(), Some(&UnitKind::Chaff));
+    assert_eq!(order.last(), Some(&UnitKind::Sniper));
+    let hundred: Vec<UnitKind> = order
+        .iter()
+        .copied()
+        .filter(|kind| unit_stats(*kind).range == Fx::from_int(100))
+        .collect();
+    assert_eq!(
+        hundred,
+        [UnitKind::Scout, UnitKind::Bruiser, UnitKind::Shield]
+    );
+}
+
+/// Section 10.15: the summary and playstyle of every kind are the spec's
+/// table, word for word, in the order of section 12.2.
+#[test]
+fn section_10_15_the_texts_are_the_specs() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../SPECS.md");
+    let spec = std::fs::read_to_string(path).expect("SPECS.md");
+    let start = spec.find("### 10.15 Units").expect("section 10.15");
+    let section = &spec[start..];
+    let section = &section[..section.find("\n## ").unwrap_or(section.len())];
+    let rows: Vec<Vec<&str>> = section
+        .lines()
+        .filter(|line| line.starts_with("| ") && line.matches(" | ").count() == 2)
+        .map(|line| {
+            line.trim_matches('|')
+                .split(" | ")
+                .map(str::trim)
+                .collect::<Vec<_>>()
+        })
+        .filter(|cells| packs().iter().any(|row| kind_name(row.kind) == cells[0]))
+        .collect();
+    assert_eq!(rows.len(), UnitKind::COUNT);
+    for (index, row) in packs().iter().enumerate() {
+        assert_eq!(rows[index][0], kind_name(row.kind));
+        assert_eq!(rows[index][1], text(&SUMMARIES[index]), "{:?}", row.kind);
+        assert_eq!(rows[index][2], text(&PLAYSTYLES[index]), "{:?}", row.kind);
+        assert_eq!(summary(row.kind), text(&SUMMARIES[index]));
+    }
+}

@@ -227,6 +227,10 @@ impl Ui {
                     frame.show(&mut self.states, Screen::EscapeMenu, &quiet, false);
                 }
             });
+            if start_focus {
+                // The guide puts focus on its chosen kind (section 10.15).
+                focus::clear(&ctx);
+            }
             frame.show(&mut self.states, Screen::Units, input, opened);
             frame.close_on_free_escape();
         } else if self.escape_menu.is_some() {
@@ -369,12 +373,13 @@ impl Ui {
         let menu_alone = self.escape_menu.is_some()
             && self.settings.is_none()
             && !self.states.escape_menu.is_asking();
-        ctx.memory(|memory| memory.top_modal_layer()).is_some_and(|layer| {
-            let menu = menu_alone && layer.id == screens::escape_menu::layer_id();
-            // The Units guide is a panel, not a dialog (section 10.15).
-            let guide = self.units.is_some() && layer.id == screens::units::layer_id();
-            !(menu || guide)
-        })
+        ctx.memory(|memory| memory.top_modal_layer())
+            .is_some_and(|layer| {
+                let menu = menu_alone && layer.id == screens::escape_menu::layer_id();
+                // The Units guide is a panel, not a dialog (section 10.15).
+                let guide = self.units.is_some() && layer.id == screens::units::layer_id();
+                !(menu || guide)
+            })
     }
 
     /// Section 10.11: whether the player asks for chat this frame:

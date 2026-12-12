@@ -163,10 +163,14 @@ fn one_pack(
 /// whether it is shown when the kind has none of it.
 type StatRow = (&'static TextEntry, fn(&UnitStats) -> Fx, bool);
 
-/// The rows of the stats: name, effective value, and the base value beside
-/// a changed one. Minimum range, splash and the barrier only where the
-/// kind has them.
-pub(crate) fn stats(ui: &mut Ui, id_salt: &str, kind: UnitKind, techs: &[Tech]) {
+/// The lines of the stats: name, effective value, and the base value
+/// beside a changed one ("base 200"). Minimum range, splash and the barrier
+/// only where the kind has them. The shop's stat block paints the same
+/// lines (section 10.5).
+pub(crate) fn stat_lines(
+    kind: UnitKind,
+    techs: &[Tech],
+) -> Vec<(&'static str, String, Option<String>)> {
     let base = unit_stats(kind);
     let now = stats_with_techs(kind, techs);
     let rows: [StatRow; 10] = [
@@ -181,22 +185,33 @@ pub(crate) fn stats(ui: &mut Ui, id_salt: &str, kind: UnitKind, techs: &[Tech]) 
         (&texts::BARRIER_RADIUS, |s| s.barrier_radius, false),
         (&texts::BARRIER_HP, |s| s.barrier_hp, false),
     ];
+    rows.into_iter()
+        .filter_map(|(name, value_of, always)| {
+            let (before, after) = (value_of(base), value_of(&now));
+            if !always && before == Fx::ZERO && after == Fx::ZERO {
+                return None;
+            }
+            let changed =
+                (before != after).then(|| fill(&texts::BASE, &[(NUMBER, &number(before))]));
+            Some((text(name), number(after), changed))
+        })
+        .collect()
+}
+
+/// The stats as a grid of three columns: name, value, and the base value
+/// beside a changed one.
+pub(crate) fn stats(ui: &mut Ui, id_salt: &str, kind: UnitKind, techs: &[Tech]) {
     Grid::new(id_salt)
         .num_columns(3)
         .spacing(egui::vec2(ITEM_SPACING_POINTS * 2.0, 2.0))
         .show(ui, |ui| {
-            for (name, value_of, always) in rows {
-                let (before, after) = (value_of(base), value_of(&now));
-                if !always && before == Fx::ZERO && after == Fx::ZERO {
-                    continue;
-                }
-                ui.label(muted(text(name)));
-                ui.label(number(after));
-                if before == after {
-                    ui.label("");
-                } else {
-                    ui.label(muted(fill(&texts::BASE, &[(NUMBER, &number(before))])));
-                }
+            for (name, value, base) in stat_lines(kind, techs) {
+                ui.label(muted(name));
+                ui.label(value);
+                match base {
+                    Some(base) => ui.label(muted(base)),
+                    None => ui.label(""),
+                };
                 ui.end_row();
             }
         });

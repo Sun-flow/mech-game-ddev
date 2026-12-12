@@ -17,7 +17,7 @@ use super::{Build, State, texts, unit_count};
 use crate::base::context::text;
 use crate::base::focus::GroupAxis;
 use crate::base::pieces::{
-    Looks, NUMBER, faded_painter, fill, kind_icon, pack_name, paint_kind_icon, thousands,
+    Looks, NUMBER, faded_painter, fill, pack_name, paint_kind_icon, thousands,
 };
 use crate::base::scale::TIER_STRIPE_WIDTH_POINTS;
 use crate::base::theme::{
@@ -143,8 +143,10 @@ const STAT_BLOCK_POINTS: f32 = 340.0;
 /// The shop's stat block (section 10.5; Q232): the kind's shape, the
 /// pack's name, unit count and cost, the kind's one-line summary, and the
 /// pack's effective stats as the selected-pack panel shows them, counting
-/// the local player's techs. It holds no control and takes no click; it is
-/// moved inside the window where it would not fit.
+/// the local player's techs. It holds no control and takes no click, and it
+/// is painted rather than built of labels: it repeats the item it stands
+/// beside, which already names itself (R11.7). It is moved inside the
+/// window where it would not fit.
 fn stat_block(
     ctx: &egui::Context,
     build: &Build<'_>,
@@ -155,40 +157,102 @@ fn stat_block(
 ) {
     let row = pack(kind);
     let techs = super::panel::player_techs(build, build.slot(), kind);
+    let lines = super::panel::stat_lines(kind, &techs);
     let window = ctx.content_rect();
+    let text_colour = colour(COLOURS.text);
+    let muted = colour(COLOURS.muted_text);
+    let body = font(&TextStyle::Body);
+    let small = font(&TextStyle::Small);
+    let margin = PANEL_MARGIN_POINTS / 2.0;
+    let line = BODY_POINTS + 4.0;
     egui::Area::new(egui::Id::unique("build_shop_stat_block"))
         .order(egui::Order::Tooltip)
         .interactable(false)
         .fixed_pos(at)
         .constrain_to(window)
         .show(ctx, |ui| {
-            egui::Frame::new()
-                .fill(colour(COLOURS.panel))
-                .stroke(Stroke::new(1.0, colour(CONTROL_OUTLINE)))
-                .corner_radius(CORNER_RADIUS_POINTS)
-                .inner_margin(PANEL_MARGIN_POINTS / 2.0)
-                .show(ui, |ui| {
-                    ui.set_width(STAT_BLOCK_POINTS);
-                    ui.horizontal(|ui| {
-                        kind_icon(ui, looks, kind, icon_fill);
-                        ui.label(pack_name(kind));
-                        ui.label(
-                            RichText::new(format!(
-                                "{} · {}",
-                                unit_count(kind),
-                                fill(&texts::COST, &[(NUMBER, &thousands(row.cost.into()))])
-                            ))
-                            .text_style(TextStyle::Small)
-                            .color(colour(COLOURS.muted_text)),
-                        );
-                    });
-                    ui.label(
-                        RichText::new(crate::screens::units::summary(kind))
-                            .text_style(TextStyle::Small),
+            let painter = ui.painter().clone();
+            let width = STAT_BLOCK_POINTS.min(window.width());
+            let inner = width - 2.0 * margin;
+            let summary = painter.layout(
+                crate::screens::units::summary(kind).to_string(),
+                small.clone(),
+                text_colour,
+                inner,
+            );
+            let height = 2.0 * margin
+                + line
+                + summary.size().y
+                + ITEM_SPACING_POINTS
+                + line * lines.len() as f32;
+            let (rect, _) = ui.allocate_exact_size(egui::vec2(width, height), Sense::hover());
+            painter.rect_filled(rect, CORNER_RADIUS_POINTS, colour(COLOURS.panel));
+            painter.rect_stroke(
+                rect,
+                CORNER_RADIUS_POINTS,
+                Stroke::new(1.0, colour(CONTROL_OUTLINE)),
+                StrokeKind::Inside,
+            );
+            let left = rect.left() + margin;
+            let mut y = rect.top() + margin;
+            let icon =
+                Rect::from_min_size(egui::pos2(left, y + 2.0), egui::Vec2::splat(BODY_POINTS));
+            paint_kind_icon(&painter, icon, &(looks.kind)(kind), icon_fill);
+            painter.text(
+                egui::pos2(left + BODY_POINTS + ITEM_SPACING_POINTS, y),
+                Align2::LEFT_TOP,
+                pack_name(kind),
+                body.clone(),
+                text_colour,
+            );
+            let cost = fill(&texts::COST, &[(NUMBER, &thousands(row.cost.into()))]);
+            painter.text(
+                egui::pos2(rect.right() - margin, y + 2.0),
+                Align2::RIGHT_TOP,
+                format!("{} · {cost}", unit_count(kind)),
+                small.clone(),
+                muted,
+            );
+            y += line;
+            let summary_height = summary.size().y;
+            painter.galley(egui::pos2(left, y), summary, text_colour);
+            y += summary_height + ITEM_SPACING_POINTS;
+            let name_width = lines
+                .iter()
+                .map(|(name, _, _)| {
+                    painter
+                        .layout_no_wrap(name.to_string(), small.clone(), muted)
+                        .size()
+                        .x
+                })
+                .fold(0.0, f32::max);
+            let value_left = left + name_width + 2.0 * ITEM_SPACING_POINTS;
+            for (name, value, base) in lines {
+                painter.text(
+                    egui::pos2(left, y + 2.0),
+                    Align2::LEFT_TOP,
+                    name,
+                    small.clone(),
+                    muted,
+                );
+                let shown = painter.text(
+                    egui::pos2(value_left, y),
+                    Align2::LEFT_TOP,
+                    value,
+                    body.clone(),
+                    text_colour,
+                );
+                if let Some(base) = base {
+                    painter.text(
+                        egui::pos2(shown.right() + ITEM_SPACING_POINTS, y + 2.0),
+                        Align2::LEFT_TOP,
+                        base,
+                        small.clone(),
+                        muted,
                     );
-                    ui.add_space(ITEM_SPACING_POINTS / 2.0);
-                    super::panel::stats(ui, "build_shop_stats", kind, &techs);
-                });
+                }
+                y += line;
+            }
         });
 }
 

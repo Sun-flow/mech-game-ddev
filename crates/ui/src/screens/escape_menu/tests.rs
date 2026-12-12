@@ -233,7 +233,13 @@ fn section_13_3_the_menu_in_a_replay() {
     assert!(!shows(&harness, "Leave match"));
     assert_eq!(
         stops(&mut harness),
-        ["Resume", "Settings", "Send feedback", "Leave replay"]
+        [
+            "Resume",
+            "Settings",
+            "Send feedback",
+            "Leave replay",
+            "Units"
+        ]
     );
     press(&mut harness, Modifiers::NONE, Key::Tab);
     press(&mut harness, Modifiers::NONE, Key::Tab);
@@ -268,7 +274,8 @@ fn section_10_10_the_contents() {
             "Settings",
             "Send feedback",
             "Surrender",
-            "Leave match"
+            "Leave match",
+            "Units",
         ]
     );
 }
@@ -423,7 +430,13 @@ fn r7_21_surrender_disabled_with_its_note() {
         }
         assert_eq!(
             stops(&mut harness),
-            ["Resume", "Settings", "Send feedback", "Leave match"]
+            [
+                "Resume",
+                "Settings",
+                "Send feedback",
+                "Leave match",
+                "Units"
+            ]
         );
         harness.get_by_label("Surrender").click();
         harness.run_ok();
