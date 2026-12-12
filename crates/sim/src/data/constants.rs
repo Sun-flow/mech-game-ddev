@@ -1,5 +1,6 @@
 //! Match, economy and rule constants (SPECS.md section 12.4).
 
+use super::ratio;
 use crate::num::{Fx, Ratio};
 
 /// The game's own constants of section 12.4, from "Starting life points" down
@@ -112,10 +113,6 @@ pub struct RuleConstants {
 /// The constants of section 12.4.
 pub fn rule_constants() -> &'static RuleConstants {
     &RULE_CONSTANTS
-}
-
-const fn ratio(n: i64, d: i64) -> Ratio {
-    Ratio { n, d }
 }
 
 static RULE_CONSTANTS: RuleConstants = RuleConstants {

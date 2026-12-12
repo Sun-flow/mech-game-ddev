@@ -1,9 +1,8 @@
 //! The battle state and the frame of the tick (SPECS.md sections 6.5 to 6.7,
 //! 8.1 and 8.8).
 //!
-//! Owned by package 14, which fills in every body in this folder. The
-//! structures of section 6.5 and the event list are the interface and are
-//! complete.
+//! The structures of section 6.5 and the event list are part of the
+//! interface.
 
 mod battle;
 mod confine;

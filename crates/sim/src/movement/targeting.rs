@@ -85,7 +85,7 @@ fn choose_target(
 
 /// Whether `id` names a living unit.
 fn is_living(state: &BattleState, id: UnitId) -> bool {
-    state.unit(id).is_some_and(|unit| unit.alive)
+    state.living_unit(id).is_some()
 }
 
 /// How near a candidate is, for "the nearest": its squared distance, then its
@@ -153,125 +153,20 @@ fn nearest_candidate(
     nearest_in_sight.or(nearest).map(|(_, id)| id)
 }
 
-/// Builders the tests of this folder share.
-#[cfg(test)]
-pub(super) mod testing {
-    use crate::data::{Tech, UnitKind, Wall, WallLayoutId, wall_layout};
-    use crate::num::{Fx, PackId, Rng, Slot, TeamId, UnitId, Vec2};
-    use crate::state::{BattlePlayer, BattleState, TickFrame, Unit, effective_stats, tech_mask};
-
-    /// Added to a counter, it gives a unit ID of slot 1. It leaves 4 when
-    /// divided by 6, so the ID `SLOT_1 | n` leaves (4 + n) % 6.
-    pub const SLOT_1: u32 = 0x0100_0000;
-
-    /// The smallest step an `Fx` can make.
-    pub const RAW_1: Fx = Fx::from_raw(1);
-
-    /// The point (`x`, `y`) in whole arena units.
-    pub fn point(x: i32, y: i32) -> Vec2 {
-        Vec2 {
-            x: Fx::from_int(x),
-            y: Fx::from_int(y),
-        }
-    }
-
-    /// A living unit at full HP of its kind without techs, with no target.
-    /// Its owner is the slot in the ID's top bits and its team is that slot,
-    /// as in the duel.
-    pub fn unit(id: u32, kind: UnitKind, pos: Vec2) -> Unit {
-        let id = UnitId(id);
-        Unit {
-            id,
-            owner: id.owner(),
-            team: TeamId(id.owner().0),
-            kind,
-            pack_id: PackId(id.0),
-            alive: true,
-            pos,
-            start_pos: pos,
-            hp: effective_stats(kind, &[]).max_hp,
-            barrier_hp: Fx::ZERO,
-            target: UnitId::NONE,
-            cooldown: Fx::ZERO,
-            slow_ticks: 0,
-            still_ticks: 0,
-            anchor: pos,
-            expendable_stacks: 0,
-            expendable_ticks: 0,
-            charge_used: false,
-            damage_dealt: 0,
-            damage_soaked: 0,
-            kills: 0,
-        }
-    }
-
-    /// A battle of two players (slot 0 on team 0, slot 1 on team 1) without
-    /// techs, in an arena of the duel's size, at tick 0, with no projectiles
-    /// and no distance fields.
-    pub fn battle(walls: Vec<Wall>, units: Vec<Unit>) -> BattleState {
-        assert!(units.is_sorted_by_key(|unit| unit.id));
-        let player = |slot: u8| BattlePlayer {
-            slot: Slot(slot),
-            team: TeamId(slot),
-            stats: UnitKind::ALL.map(|kind| effective_stats(kind, &[])),
-            techs: UnitKind::ALL.map(|_| tech_mask(&[])),
-        };
-        BattleState {
-            tick: 0,
-            rng: Rng::from_seed(1),
-            next_projectile_id: 1,
-            spawn_count: [0; Slot::COUNT],
-            arena_width: Fx::from_int(960),
-            arena_height: Fx::from_int(1_680),
-            walls,
-            players: vec![player(0), player(1)],
-            units,
-            projectiles: Vec::new(),
-            fields: Vec::new(),
-        }
-    }
-
-    /// Gives the player in `slot` the techs `techs` for `kind`: the stats and
-    /// the mask, as creating a battle does (R8.1).
-    pub fn give_techs(state: &mut BattleState, slot: u8, kind: UnitKind, techs: &[Tech]) {
-        let player = &mut state.players[usize::from(slot)];
-        player.stats[kind as usize] = effective_stats(kind, techs);
-        player.techs[kind as usize] = tech_mask(techs);
-    }
-
-    /// The walls of wall layout `number` (section 12.5).
-    pub fn layout_walls(number: u8) -> Vec<Wall> {
-        wall_layout(WallLayoutId(number)).unwrap().walls.to_vec()
-    }
-
-    /// A frame whose grid holds the positions of `state`, as the tick hands
-    /// it to steps 2 and 3.
-    pub fn frame_for(state: &BattleState) -> TickFrame {
-        let mut frame = TickFrame::default();
-        frame.grid.rebuild(state);
-        frame
-    }
-
-    /// The place in `state.units` of the unit with ID `id`.
-    pub fn at(state: &BattleState, id: u32) -> usize {
-        state.unit_index(UnitId(id)).unwrap()
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::choose_targets;
-    use super::testing::{
-        RAW_1, SLOT_1, at, battle, frame_for, give_techs, layout_walls, point, unit,
-    };
     use crate::data::{Tech, UnitKind};
     use crate::field::{build_fields, has_line_of_sight};
     use crate::num::{Fx, Rng, UnitId, Vec2, dist_sq, within};
     use crate::state::BattleState;
+    use crate::testing::{
+        RAW_1, SLOT_1, at, battle, frame_of, give_techs, layout_walls, point, unit,
+    };
 
     /// Runs step 2 on `state` as the tick does.
     fn run(state: &mut BattleState) {
-        let mut frame = frame_for(state);
+        let mut frame = frame_of(state);
         choose_targets(state, &mut frame);
         assert!(frame.events.is_empty(), "step 2 causes no event of R6.6");
     }

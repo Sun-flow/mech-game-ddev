@@ -1,6 +1,6 @@
 //! The tech table (SPECS.md section 12.3).
 
-use super::UnitKind;
+use super::{UnitKind, ratio, whole};
 use crate::num::{Fx, Ratio};
 
 /// A tech. Its number, 1 to 31, is the "#" column of section 12.3; that
@@ -229,14 +229,6 @@ pub struct TechRow {
 /// The row of `tech` in the table of section 12.3.
 pub fn tech_row(tech: Tech) -> &'static TechRow {
     &TECH_ROWS[tech as usize - 1]
-}
-
-const fn whole(n: i32) -> Fx {
-    Fx::from_int(n)
-}
-
-const fn ratio(n: i64, d: i64) -> Ratio {
-    Ratio { n, d }
 }
 
 /// In the order of section 12.3, so row `n - 1` is tech `n`.

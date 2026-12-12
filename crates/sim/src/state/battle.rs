@@ -151,11 +151,47 @@ pub struct Unit {
 
 impl Unit {
     /// Section 8.1: whether the unit has a barrier: it is alive and its
-    /// `barrier_hp` is above 0. Written by package 1, because the packages
-    /// that draw and that hit barriers both need it and neither needs the
-    /// other.
+    /// `barrier_hp` is above 0. The code that draws barriers and the code
+    /// that hits them both ask here.
     pub fn has_barrier(&self) -> bool {
         self.alive && self.barrier_hp > Fx::ZERO
+    }
+
+    /// R8.14: a unit at full strength, as a battle creates it: alive, at
+    /// `pos` with `start_pos` and `anchor` there too, with the full HP and
+    /// the barrier HP of `stats`, and zero in every other field.
+    pub fn at_full_strength(
+        id: UnitId,
+        owner: Slot,
+        team: TeamId,
+        kind: UnitKind,
+        pack_id: PackId,
+        pos: Vec2,
+        stats: &EffectiveStats,
+    ) -> Self {
+        Self {
+            id,
+            owner,
+            team,
+            kind,
+            pack_id,
+            alive: true,
+            pos,
+            start_pos: pos,
+            hp: stats.max_hp,
+            barrier_hp: stats.barrier_hp,
+            target: UnitId::NONE,
+            cooldown: Fx::ZERO,
+            slow_ticks: 0,
+            still_ticks: 0,
+            anchor: pos,
+            expendable_stacks: 0,
+            expendable_ticks: 0,
+            charge_used: false,
+            damage_dealt: 0,
+            damage_soaked: 0,
+            kills: 0,
+        }
     }
 }
 
@@ -224,6 +260,11 @@ impl BattleState {
         self.unit_index(id).and_then(|index| self.units.get(index))
     }
 
+    /// The unit with `id`, if it is alive.
+    pub(crate) fn living_unit(&self, id: UnitId) -> Option<&Unit> {
+        self.unit(id).filter(|unit| unit.alive)
+    }
+
     /// The unit with `id`, dead or alive, for changing.
     pub fn unit_mut(&mut self, id: UnitId) -> Option<&mut Unit> {
         self.unit_index(id)
@@ -251,6 +292,17 @@ impl BattleState {
         &owner.stats[unit.kind as usize]
     }
 
+    /// The largest radius any unit of the battle can have: that of the
+    /// widest kind in any player's effective stats, or 0 with no players.
+    pub(crate) fn widest_radius(&self) -> Fx {
+        self.players
+            .iter()
+            .flat_map(|player| player.stats.iter())
+            .map(|stats| stats.radius)
+            .max()
+            .unwrap_or(Fx::ZERO)
+    }
+
     /// Whether the player in `slot` owns `tech` for `kind`.
     pub fn has_tech(&self, slot: Slot, kind: UnitKind, tech: Tech) -> bool {
         self.player(slot)
@@ -258,93 +310,11 @@ impl BattleState {
     }
 }
 
-/// Builders the tests of this folder share.
-#[cfg(test)]
-pub(super) mod testing {
-    use super::{BattlePlayer, BattleState, Unit};
-    use crate::data::{UnitKind, Wall};
-    use crate::num::{Fx, PackId, Rng, Slot, TeamId, UnitId, Vec2};
-    use crate::state::{effective_stats, tech_mask};
-
-    /// The point (`x`, `y`) in whole arena units.
-    pub fn point(x: i32, y: i32) -> Vec2 {
-        Vec2 {
-            x: Fx::from_int(x),
-            y: Fx::from_int(y),
-        }
-    }
-
-    /// A living unit with the given ID, owned by the slot in the ID's top
-    /// bits, at full HP of its kind without techs.
-    pub fn unit(id: u32, team: u8, kind: UnitKind, pos: Vec2) -> Unit {
-        let id = UnitId(id);
-        Unit {
-            id,
-            owner: id.owner(),
-            team: TeamId(team),
-            kind,
-            pack_id: PackId(id.0),
-            alive: true,
-            pos,
-            start_pos: pos,
-            hp: effective_stats(kind, &[]).max_hp,
-            barrier_hp: Fx::ZERO,
-            target: UnitId::NONE,
-            cooldown: Fx::ZERO,
-            slow_ticks: 0,
-            still_ticks: 0,
-            anchor: pos,
-            expendable_stacks: 0,
-            expendable_ticks: 0,
-            charge_used: false,
-            damage_dealt: 0,
-            damage_soaked: 0,
-            kills: 0,
-        }
-    }
-
-    /// A player with no techs.
-    pub fn player(slot: u8, team: u8) -> BattlePlayer {
-        BattlePlayer {
-            slot: Slot(slot),
-            team: TeamId(team),
-            stats: UnitKind::ALL.map(|kind| effective_stats(kind, &[])),
-            techs: UnitKind::ALL.map(|_| tech_mask(&[])),
-        }
-    }
-
-    /// A battle in an arena of the duel's size (960 along x by 1,680 along
-    /// y) with one player per entry of `teams` (slot 0 first), no projectiles
-    /// and no fields.
-    pub fn battle(teams: &[u8], walls: Vec<Wall>, units: Vec<Unit>) -> BattleState {
-        assert!(units.is_sorted_by_key(|unit| unit.id));
-        BattleState {
-            tick: 0,
-            rng: Rng::from_seed(1),
-            next_projectile_id: 1,
-            spawn_count: [0; Slot::COUNT],
-            arena_width: Fx::from_int(960),
-            arena_height: Fx::from_int(1_680),
-            walls,
-            players: teams
-                .iter()
-                .zip(0u8..)
-                .map(|(&team, slot)| player(slot, team))
-                .collect(),
-            units,
-            projectiles: Vec::new(),
-            fields: Vec::new(),
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use super::testing::{battle, point, unit};
     use super::*;
     use crate::state::{effective_stats, tech_mask};
-
-    const SLOT_1: u32 = 0x0100_0000;
+    use crate::testing::{SLOT_1, battle_of as battle, point, unit_on_team as unit};
 
     #[test]
     fn section_6_5_a_tech_mask_has_bit_number_minus_one_for_each_tech() {

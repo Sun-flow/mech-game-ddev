@@ -14,7 +14,7 @@ const CELL_SIDE: Fx = Fx::from_int(50);
 /// It is rebuilt by a counting sort of the units in ID order. Its cell size
 /// is an implementation value and never changes a result: every rule is
 /// defined by distances, not by cells. It is working memory of the tick, not
-/// part of the state or its digest. Its private fields are package 14's.
+/// part of the state or its digest.
 #[derive(Clone, Debug, Default)]
 pub struct UniformGrid {
     /// How many cells the grid is wide; 0 before the first rebuild.
@@ -207,13 +207,7 @@ mod tests {
     use super::*;
     use crate::data::UnitKind;
     use crate::num::{Rng, within};
-    use crate::state::battle::testing::{battle, point, unit};
-
-    const SLOT_1: u32 = 0x0100_0000;
-
-    fn fx(n: i32) -> Fx {
-        Fx::from_int(n)
-    }
+    use crate::testing::{SLOT_1, battle_of as battle, point, unit_on_team as unit, whole};
 
     fn built(units: Vec<Unit>) -> (BattleState, UniformGrid) {
         let state = battle(&[0, 1], Vec::new(), units);
@@ -258,11 +252,11 @@ mod tests {
     #[test]
     fn an_empty_grid_finds_nothing() {
         let (state, grid) = built(Vec::new());
-        assert!(found(&grid, &state, point(100, 100), fx(5_000)).is_empty());
+        assert!(found(&grid, &state, point(100, 100), whole(5_000)).is_empty());
         // A grid that was never rebuilt finds nothing either.
         let (state, _) = built(vec![unit(1, 0, UnitKind::Chaff, point(100, 100))]);
         let never_built = UniformGrid::default();
-        assert!(found(&never_built, &state, point(100, 100), fx(50)).is_empty());
+        assert!(found(&never_built, &state, point(100, 100), whole(50)).is_empty());
     }
 
     #[test]
@@ -273,17 +267,17 @@ mod tests {
             unit(3, 0, UnitKind::Chaff, point(160, 100)),
         ]);
         // Unit 2 is exactly 50 from (100, 100); unit 3 is 60 away.
-        assert_eq!(found(&grid, &state, point(100, 100), fx(50)), [1, 2]);
+        assert_eq!(found(&grid, &state, point(100, 100), whole(50)), [1, 2]);
         assert_eq!(
-            found(&grid, &state, point(100, 100), fx(50) - Fx::from_raw(1)),
+            found(&grid, &state, point(100, 100), whole(50) - Fx::from_raw(1)),
             [1]
         );
-        assert_eq!(found(&grid, &state, point(100, 100), fx(60)), [1, 2, 3]);
+        assert_eq!(found(&grid, &state, point(100, 100), whole(60)), [1, 2, 3]);
         // A radius of 0 finds what stands on the centre.
         assert_eq!(found(&grid, &state, point(130, 140), Fx::ZERO), [2]);
         assert!(found(&grid, &state, point(131, 140), Fx::ZERO).is_empty());
         // A negative radius finds nothing.
-        assert!(found(&grid, &state, point(100, 100), fx(-1)).is_empty());
+        assert!(found(&grid, &state, point(100, 100), whole(-1)).is_empty());
     }
 
     #[test]
@@ -298,11 +292,11 @@ mod tests {
             unit(SLOT_1 | 3, 1, UnitKind::Chaff, point(300, 300)),
         ]);
         assert_eq!(
-            found(&grid, &state, point(300, 300), fx(90)),
+            found(&grid, &state, point(300, 300), whole(90)),
             [1, 2, 3, SLOT_1 | 1, SLOT_1 | 2, SLOT_1 | 3]
         );
         let mut out = Vec::new();
-        grid.units_within(&state, point(300, 300), fx(90), &mut out);
+        grid.units_within(&state, point(300, 300), whole(90), &mut out);
         assert_eq!(out, [0, 1, 2, 3, 4, 5]);
     }
 
@@ -316,21 +310,21 @@ mod tests {
         // Dead at the rebuild.
         units[0].alive = false;
         let (mut state, grid) = built(units);
-        assert_eq!(found(&grid, &state, point(100, 100), fx(30)), [2, 3]);
+        assert_eq!(found(&grid, &state, point(100, 100), whole(30)), [2, 3]);
         // Dies after the rebuild: no longer found, with no rebuild.
         state.units[2].alive = false;
-        assert_eq!(found(&grid, &state, point(100, 100), fx(30)), [2]);
+        assert_eq!(found(&grid, &state, point(100, 100), whole(30)), [2]);
     }
 
     #[test]
     fn the_grid_answers_for_the_positions_at_the_last_rebuild() {
         let (mut state, mut grid) = built(vec![unit(1, 0, UnitKind::Chaff, point(100, 100))]);
         state.units[0].pos = point(900, 500);
-        assert_eq!(found(&grid, &state, point(100, 100), fx(10)), [1]);
-        assert!(found(&grid, &state, point(900, 500), fx(10)).is_empty());
+        assert_eq!(found(&grid, &state, point(100, 100), whole(10)), [1]);
+        assert!(found(&grid, &state, point(900, 500), whole(10)).is_empty());
         grid.rebuild(&state);
-        assert!(found(&grid, &state, point(100, 100), fx(10)).is_empty());
-        assert_eq!(found(&grid, &state, point(900, 500), fx(10)), [1]);
+        assert!(found(&grid, &state, point(100, 100), whole(10)).is_empty());
+        assert_eq!(found(&grid, &state, point(900, 500), whole(10)), [1]);
     }
 
     #[test]
@@ -343,11 +337,11 @@ mod tests {
         let spawned = unit(0x0080_0001, 0, UnitKind::Chaff, point(105, 100));
         state.units.insert(1, spawned);
         let mut out = Vec::new();
-        grid.units_within(&state, point(100, 100), fx(30), &mut out);
+        grid.units_within(&state, point(100, 100), whole(30), &mut out);
         // The positions are those in `state.units` now.
         assert_eq!(out, [0, 2]);
         grid.rebuild(&state);
-        grid.units_within(&state, point(100, 100), fx(30), &mut out);
+        grid.units_within(&state, point(100, 100), whole(30), &mut out);
         assert_eq!(out, [0, 1, 2]);
     }
 
@@ -356,11 +350,11 @@ mod tests {
         let (mut state, mut grid) = built(scattered(300));
         state.units.truncate(10);
         grid.rebuild(&state);
-        let everything = found(&grid, &state, point(480, 840), fx(3_000));
+        let everything = found(&grid, &state, point(480, 840), whole(3_000));
         assert_eq!(everything.len(), 10);
         state.units.clear();
         grid.rebuild(&state);
-        assert!(found(&grid, &state, point(480, 840), fx(3_000)).is_empty());
+        assert!(found(&grid, &state, point(480, 840), whole(3_000)).is_empty());
     }
 
     #[test]
@@ -387,13 +381,13 @@ mod tests {
         ];
         let radii = [
             Fx::ZERO,
-            fx(1),
-            fx(12),
-            fx(50),
-            fx(51),
-            fx(120),
-            fx(500),
-            fx(2_500),
+            whole(1),
+            whole(12),
+            whole(50),
+            whole(51),
+            whole(120),
+            whole(500),
+            whole(2_500),
         ];
         let mut total = 0;
         for centre in centres {
@@ -414,10 +408,10 @@ mod tests {
             let expected: Vec<u32> = state
                 .units
                 .iter()
-                .filter(|other| other.alive && within(other.pos, unit.pos, fx(40)))
+                .filter(|other| other.alive && within(other.pos, unit.pos, whole(40)))
                 .map(|other| other.id.0)
                 .collect();
-            assert_eq!(found(&grid, &state, unit.pos, fx(40)), expected);
+            assert_eq!(found(&grid, &state, unit.pos, whole(40)), expected);
         }
     }
 
@@ -428,11 +422,11 @@ mod tests {
             unit(1, 0, UnitKind::Chaff, point(-20, -20)),
             unit(2, 0, UnitKind::Chaff, point(980, 1_710)),
         ]);
-        assert_eq!(found(&grid, &state, point(0, 0), fx(30)), [1]);
+        assert_eq!(found(&grid, &state, point(0, 0), whole(30)), [1]);
         // (980, 1,710) is 20 and 30 beyond the far corner (960, 1,680):
         // about 36.1 from it.
-        assert_eq!(found(&grid, &state, point(960, 1_680), fx(40)), [2]);
-        assert_eq!(found(&grid, &state, point(480, 840), fx(5_000)), [1, 2]);
+        assert_eq!(found(&grid, &state, point(960, 1_680), whole(40)), [2]);
+        assert_eq!(found(&grid, &state, point(480, 840), whole(5_000)), [1, 2]);
     }
 
     #[test]
@@ -461,13 +455,13 @@ mod tests {
             point(310, 1_205),
         ] {
             for radius in [
-                fx(-1),
+                whole(-1),
                 Fx::ZERO,
-                fx(12),
-                fx(50),
-                fx(120),
-                fx(260),
-                fx(2_500),
+                whole(12),
+                whole(50),
+                whole(120),
+                whole(260),
+                whole(2_500),
             ] {
                 grid.units_within(&state, centre, radius, &mut sorted);
                 let mut visited = Vec::new();
@@ -507,7 +501,7 @@ mod tests {
             point(960, 1_680),
             point(77, 1_300),
         ] {
-            for radius in [Fx::ZERO, fx(50), fx(120), fx(400), fx(2_500)] {
+            for radius in [Fx::ZERO, whole(50), whole(120), whole(400), whole(2_500)] {
                 let expected: Vec<u32> = state
                     .units
                     .iter()
@@ -521,6 +515,6 @@ mod tests {
         assert!(total > 300);
         // A grid of nothing finds nothing.
         grid.rebuild_with(&state, |_| false);
-        assert!(found(&grid, &state, point(480, 840), fx(2_500)).is_empty());
+        assert!(found(&grid, &state, point(480, 840), whole(2_500)).is_empty());
     }
 }

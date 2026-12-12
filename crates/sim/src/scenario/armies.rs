@@ -61,30 +61,8 @@ pub(super) fn add_unit(battle: &mut BattleState, id: UnitId, kind: UnitKind, pos
     let Some(owner) = battle.player(id.owner()) else {
         return;
     };
-    let stats = owner.stats[kind as usize];
-    let unit = Unit {
-        id,
-        owner: owner.slot,
-        team: owner.team,
-        kind,
-        pack_id: PackId(id.0),
-        alive: true,
-        pos,
-        start_pos: pos,
-        hp: stats.max_hp,
-        barrier_hp: stats.barrier_hp,
-        target: UnitId::NONE,
-        cooldown: Fx::ZERO,
-        slow_ticks: 0,
-        still_ticks: 0,
-        anchor: pos,
-        expendable_stacks: 0,
-        expendable_ticks: 0,
-        charge_used: false,
-        damage_dealt: 0,
-        damage_soaked: 0,
-        kills: 0,
-    };
+    let stats = &owner.stats[kind as usize];
+    let unit = Unit::at_full_strength(id, owner.slot, owner.team, kind, PackId(id.0), pos, stats);
     battle.units.push(unit);
 }
 

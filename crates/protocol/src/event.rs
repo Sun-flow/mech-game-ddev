@@ -13,6 +13,7 @@ use crate::hash::{Commitment, MatchId, StateDigest};
 use crate::match_file::{AttemptStatus, MatchOutcome, OutReason};
 use crate::message::{BattleSpeed, SeatKind};
 use crate::plan::PlanDecodeError;
+use crate::words::word_enum;
 
 /// The game event level of the settings (section 12.11).
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
@@ -48,132 +49,102 @@ pub struct GameEvent {
     pub kind: EventKind,
 }
 
-/// How a connection reaches the other side.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum PathKind {
-    /// "direct".
-    Direct,
-    /// "relay".
-    Relay,
+word_enum! {
+    /// How a connection reaches the other side.
+    PathKind: name {
+        Direct = "direct",
+        Relay = "relay",
+    }
 }
 
-/// `os` of `app_started` and of the feedback file (section 13.10).
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, serde::Serialize, serde::Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Os {
-    /// "windows".
-    Windows,
-    /// "linux".
-    Linux,
+word_enum! {
+    serde
+    /// `os` of `app_started` and of the feedback file (section 13.10).
+    Os: name {
+        Windows = "windows",
+        Linux = "linux",
+    }
 }
 
-/// `reason` of `settings_reset`.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum SettingsResetReason {
-    /// "unreadable".
-    Unreadable,
-    /// "newer_version".
-    NewerVersion,
+word_enum! {
+    /// `reason` of `settings_reset`.
+    SettingsResetReason: name {
+        Unreadable = "unreadable",
+        NewerVersion = "newer_version",
+    }
 }
 
-/// `mode` of `display_changed`.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum DisplayModeName {
-    /// "windowed".
-    Windowed,
-    /// "borderless".
-    Borderless,
-    /// "exclusive".
-    Exclusive,
+word_enum! {
+    /// `mode` of `display_changed`.
+    DisplayModeName: name {
+        Windowed = "windowed",
+        Borderless = "borderless",
+        Exclusive = "exclusive",
+    }
 }
 
-/// `outcome` of `display_changed`.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum DisplayOutcome {
-    /// "applied".
-    Applied,
-    /// "kept".
-    Kept,
-    /// "reverted".
-    Reverted,
+word_enum! {
+    /// `outcome` of `display_changed`.
+    DisplayOutcome: name {
+        Applied = "applied",
+        Kept = "kept",
+        Reverted = "reverted",
+    }
 }
 
-/// `reason` of `join_failed`: a failure of section 7.3.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum JoinFailure {
-    /// "invalid_invite".
-    InvalidInvite,
-    /// "unreachable".
-    Unreachable,
-    /// "version".
-    Version,
-    /// "full".
-    Full,
-    /// "started".
-    Started,
-    /// "closed".
-    Closed,
-    /// "lost".
-    Lost,
+word_enum! {
+    /// `reason` of `join_failed`: a failure of section 7.3.
+    JoinFailure: name {
+        InvalidInvite = "invalid_invite",
+        Unreachable = "unreachable",
+        Version = "version",
+        Full = "full",
+        Started = "started",
+        Closed = "closed",
+        Lost = "lost",
+    }
 }
 
-/// `reason` of `connection_lost`.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum ConnectionLostReason {
-    /// "left".
-    Left,
-    /// "closed".
-    Closed,
-    /// "silent": the 30 s limit outside a match.
-    Silent,
-    /// "overdue": the waiting allowance ran out.
-    Overdue,
-    /// "protocol_error".
-    ProtocolError,
-    /// "version".
-    Version,
+word_enum! {
+    /// `reason` of `connection_lost`.
+    ConnectionLostReason: name {
+        Left = "left",
+        Closed = "closed",
+        /// The 30 s limit outside a match.
+        Silent = "silent",
+        /// The waiting allowance ran out.
+        Overdue = "overdue",
+        ProtocolError = "protocol_error",
+        Version = "version",
+    }
 }
 
-/// `phase` of `phase_started`: a state of section 4.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum PhaseName {
-    /// "ban".
-    Ban,
-    /// "build".
-    Build,
-    /// "reveal".
-    Reveal,
-    /// "battle".
-    Battle,
-    /// "result".
-    Result,
-    /// "game_over".
-    GameOver,
+word_enum! {
+    /// `phase` of `phase_started`: a state of section 4.
+    PhaseName: name {
+        Ban = "ban",
+        Build = "build",
+        Reveal = "reveal",
+        Battle = "battle",
+        Result = "result",
+        GameOver = "game_over",
+    }
 }
 
-/// `reason` of `plan_invalid` (R7.11).
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum PlanInvalidReason {
-    /// "commitment".
-    Commitment,
-    /// "decode".
-    Decode,
-    /// "leftover".
-    Leftover,
-    /// "pack_count".
-    PackCount,
-    /// "kind".
-    Kind,
-    /// "unit_id".
-    UnitId,
-    /// "placement".
-    Placement,
-    /// "tech".
-    Tech,
-    /// "gold".
-    Gold,
-    /// "ban_list".
-    BanList,
+word_enum! {
+    /// `reason` of `plan_invalid` (R7.11).
+    PlanInvalidReason: name {
+        Commitment = "commitment",
+        Decode = "decode",
+        Leftover = "leftover",
+        PackCount = "pack_count",
+        Kind = "kind",
+        UnitId = "unit_id",
+        Placement = "placement",
+        Tech = "tech",
+        Gold = "gold",
+        BanList = "ban_list",
+    }
 }
 
 /// The name of a check of R8.22 or R8.29 that a plan failed.
@@ -201,21 +172,16 @@ impl From<PlanDecodeError> for PlanInvalidReason {
     }
 }
 
-/// `reason` of `match_ended`.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum MatchEndReason {
-    /// "lp".
-    Lp,
-    /// "surrender".
-    Surrender,
-    /// "forfeit".
-    Forfeit,
-    /// "both_out".
-    BothOut,
-    /// "both_invalid".
-    BothInvalid,
-    /// "not_verified".
-    NotVerified,
+word_enum! {
+    /// `reason` of `match_ended`.
+    MatchEndReason: name {
+        Lp = "lp",
+        Surrender = "surrender",
+        Forfeit = "forfeit",
+        BothOut = "both_out",
+        BothInvalid = "both_invalid",
+        NotVerified = "not_verified",
+    }
 }
 
 /// One seat in `match_started`.

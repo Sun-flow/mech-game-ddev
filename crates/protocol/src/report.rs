@@ -5,7 +5,7 @@
 
 use sim::Slot;
 
-use crate::hash::{MatchId, StateDigest, to_hex};
+use crate::hash::{MatchId, StateDigest};
 
 /// One digest sent or received in the round.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -74,9 +74,5 @@ pub struct MismatchReport {
 /// hexadecimal digits of the match ID, the round and the attempt. The
 /// `mismatch` event names it.
 pub fn report_file_name(match_id: &MatchId, round: u32, attempt: u8) -> String {
-    let [b0, b1, b2, b3, ..] = match_id.0;
-    format!(
-        "mismatch-{}-r{round}-a{attempt}.json",
-        to_hex(&[b0, b1, b2, b3])
-    )
+    format!("mismatch-{}-r{round}-a{attempt}.json", match_id.short_hex())
 }

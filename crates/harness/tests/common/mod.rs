@@ -20,8 +20,9 @@ use sim::rules::{MatchState, RoundOutcome, RoundResult, apply_plan, begin_round,
 use sim::state::{BattleStatus, TickFrame, create_battle, step, write_state_bytes};
 use sim::{BattleState, Fx, LayoutId, PlannedPack, RoundPlan, Slot, UnitId, UnitKind, Vec2};
 
-/// The game's version: every crate shares it (section 7.2).
-pub const VERSION: &str = "0.2.0";
+/// The game's version: every crate shares it (section 7.2). `run` and
+/// `verify` refuse a file of another version, so it is read from the build.
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// The match ID of the hand-made files.
 pub const MATCH: MatchId = MatchId([0x4D; 16]);

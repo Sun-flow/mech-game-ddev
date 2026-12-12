@@ -84,113 +84,20 @@ pub fn deal_damage(state: &mut BattleState, frame: &mut TickFrame, blow: Blow) -
     removed
 }
 
-/// Builders the tests of this folder share.
+/// Builders only the tests of this folder need; the rest are in
+/// [`crate::testing`].
 #[cfg(test)]
 pub(super) mod testing {
-    use crate::data::{ProjectileKind, Tech, UnitKind, Wall};
-    use crate::num::{Fx, PackId, ProjectileId, Rng, Slot, TeamId, UnitId, Vec2};
-    use crate::state::{
-        BattlePlayer, BattleState, Projectile, TickFrame, Unit, effective_stats, tech_mask,
-    };
+    use crate::data::{ProjectileKind, UnitKind};
+    use crate::num::{Fx, ProjectileId, TeamId, UnitId, Vec2};
+    use crate::state::{Projectile, Unit};
+    use crate::testing::unit;
 
-    /// The first unit ID of slot 1.
-    pub const SLOT_1: u32 = 0x0100_0000;
-
-    /// The point (`x`, `y`) in whole arena units.
-    pub fn point(x: i32, y: i32) -> Vec2 {
-        Vec2 {
-            x: Fx::from_int(x),
-            y: Fx::from_int(y),
-        }
-    }
-
-    /// A living unit with the given ID, owned by the slot in the ID's top
-    /// bits and on the team of that number, at full HP of its kind without
-    /// techs, with no target and a cooldown of zero.
-    pub fn unit(id: u32, kind: UnitKind, pos: Vec2) -> Unit {
-        let id = UnitId(id);
-        Unit {
-            id,
-            owner: id.owner(),
-            team: TeamId(id.owner().0),
-            kind,
-            pack_id: PackId(id.0),
-            alive: true,
-            pos,
-            start_pos: pos,
-            hp: effective_stats(kind, &[]).max_hp,
-            barrier_hp: Fx::ZERO,
-            target: UnitId::NONE,
-            cooldown: Fx::ZERO,
-            slow_ticks: 0,
-            still_ticks: 0,
-            anchor: pos,
-            expendable_stacks: 0,
-            expendable_ticks: 0,
-            charge_used: false,
-            damage_dealt: 0,
-            damage_soaked: 0,
-            kills: 0,
-        }
-    }
-
-    /// The same unit with `target` as its target.
+    /// A [`unit`] with `target` as its target.
     pub fn unit_aiming(id: u32, kind: UnitKind, pos: Vec2, target: u32) -> Unit {
         Unit {
             target: UnitId(target),
             ..unit(id, kind, pos)
-        }
-    }
-
-    /// A duel in an arena of 960 along x by 1,680 along y: player 0 on team
-    /// 0 and player 1 on team 1, neither with techs, no projectiles and no
-    /// fields.
-    pub fn battle(walls: Vec<Wall>, units: Vec<Unit>) -> BattleState {
-        assert!(units.is_sorted_by_key(|unit| unit.id));
-        let player = |slot: u8| BattlePlayer {
-            slot: Slot(slot),
-            team: TeamId(slot),
-            stats: UnitKind::ALL.map(|kind| effective_stats(kind, &[])),
-            techs: UnitKind::ALL.map(|_| tech_mask(&[])),
-        };
-        BattleState {
-            tick: 0,
-            rng: Rng::from_seed(1),
-            next_projectile_id: 1,
-            spawn_count: [0; Slot::COUNT],
-            arena_width: Fx::from_int(960),
-            arena_height: Fx::from_int(1_680),
-            walls,
-            players: vec![player(0), player(1)],
-            units,
-            projectiles: Vec::new(),
-            fields: Vec::new(),
-        }
-    }
-
-    /// Gives the player in `slot` the techs `bought` for `kind`: the stats
-    /// and the mask, as creating a battle would (R8.1). Units already in the
-    /// state keep their HP.
-    pub fn give_techs(state: &mut BattleState, slot: u8, kind: UnitKind, bought: &[Tech]) {
-        let player = &mut state.players[usize::from(slot)];
-        player.stats[kind as usize] = effective_stats(kind, bought);
-        player.techs[kind as usize] = tech_mask(bought);
-    }
-
-    /// A frame whose grid holds the units of `state` where they stand now,
-    /// as it does after step 3 of a tick.
-    pub fn frame_of(state: &BattleState) -> TickFrame {
-        let mut frame = TickFrame::default();
-        frame.grid.rebuild(state);
-        frame
-    }
-
-    /// A wall with the given centre and half extents, in whole arena units.
-    pub fn wall(centre: Vec2, half_width: i32, half_height: i32) -> Wall {
-        Wall {
-            centre,
-            half_width: Fx::from_int(half_width),
-            half_height: Fx::from_int(half_height),
         }
     }
 
@@ -218,10 +125,10 @@ pub(super) mod testing {
 
 #[cfg(test)]
 mod tests {
-    use super::testing::{SLOT_1, battle, frame_of, give_techs, point, unit};
     use super::*;
     use crate::data::{Tech, UnitKind};
     use crate::state::{BattleEvent, Death};
+    use crate::testing::{SLOT_1, battle, frame_of, give_techs, point, unit};
 
     const STRIKER: u32 = 1;
     const CHAFF: u32 = 2;

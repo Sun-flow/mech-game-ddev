@@ -4,8 +4,7 @@
 //! one function here that reads the rest of the line and returns the exit
 //! status: 0 on success, 1 when a check fails or a file cannot be read, and
 //! 2, after the usage text, for arguments it does not understand (section
-//! 13.1). Package 19 wrote `scenario`; package 24 adds `run`, `verify`,
-//! `compare` and `play` beside it; package 36 adds `feedback`.
+//! 13.1).
 
 #![forbid(unsafe_code)]
 
@@ -18,11 +17,11 @@ mod run;
 use std::io::{self, Write};
 use std::process::ExitCode;
 
-use protocol::hash::{state_digest, to_hex};
+use protocol::hash::{DIGEST_EVERY_TICKS, battle_digest, to_hex};
 use sim::BattleState;
-use sim::rules::{RoundOutcome, round_result};
+use sim::rules::{RoundOutcome, RoundResult, round_result};
 use sim::scenario::{self, Scenario};
-use sim::state::{BattleStatus, TickFrame, step, write_state_bytes};
+use sim::state::{BattleStatus, TickFrame, step};
 
 /// The usage text, printed with status 2 for arguments that are not
 /// understood. Console output of the tools is outside the interface's text
@@ -40,16 +39,15 @@ usage:
                                            or counter) and write its match file
 ";
 
+/// The game's version: every crate of the workspace shares it (section 7.2).
+const GAME_VERSION: &str = env!("CARGO_PKG_VERSION");
+
 /// Section 13.8: the benchmark scenarios of section 9.3 run 900 ticks, but
 /// their golden digests cover only the first 300 ticks of each.
 const BENCHMARK_GOLDEN_TICKS: u32 = 300;
 
 /// The scenarios whose golden run is cut at [`BENCHMARK_GOLDEN_TICKS`].
 const BENCHMARK_SCENARIOS: [&str; 2] = ["duel-2000", "ffa-5000"];
-
-/// R6.28: a digest is taken after every tick whose new tick count is a
-/// multiple of this.
-const DIGEST_EVERY: u32 = 30;
 
 fn main() -> ExitCode {
     // Section 13.1: an argument that is not UTF-8 is not understood.
@@ -132,21 +130,12 @@ fn golden_lines(scenario: Scenario) -> String {
     while state.tick < limit && !over {
         over = step(&mut state, &mut frame) == BattleStatus::Over;
         let last = over || state.tick >= limit;
-        if last || state.tick.is_multiple_of(DIGEST_EVERY) {
+        if last || state.tick.is_multiple_of(DIGEST_EVERY_TICKS) {
             lines.push_str(&digest_line(name, &state, &mut bytes));
         }
     }
     let (outcome, winner) = if over {
-        let result = round_result(&state);
-        let outcome = match result.outcome {
-            RoundOutcome::Win => "win",
-            RoundOutcome::Draw => "draw",
-            RoundOutcome::Timeout => "timeout",
-        };
-        let winner = result
-            .winner_team
-            .map_or_else(|| "-".to_string(), |team| team.0.to_string());
-        (outcome, winner)
+        outcome_and_winner(&round_result(&state))
     } else {
         ("stopped", "-".to_string())
     };
@@ -157,11 +146,24 @@ fn golden_lines(scenario: Scenario) -> String {
     lines
 }
 
+/// The OUTCOME and WINNER_TEAM of a `result` line: `win`, `draw` or
+/// `timeout` (R8.16, the words of the event log), and the winning team's
+/// number or `-`.
+fn outcome_and_winner(result: &RoundResult) -> (&'static str, String) {
+    let outcome = match result.outcome {
+        RoundOutcome::Win => "win",
+        RoundOutcome::Draw => "draw",
+        RoundOutcome::Timeout => "timeout",
+    };
+    let winner = result
+        .winner_team
+        .map_or_else(|| "-".to_string(), |team| team.0.to_string());
+    (outcome, winner)
+}
+
 /// The line `digest NAME TICK HEX` for `state`, its digest taken as R6.27
 /// says. `bytes` is reused for the canonical bytes.
 fn digest_line(name: &str, state: &BattleState, bytes: &mut Vec<u8>) -> String {
-    bytes.clear();
-    write_state_bytes(state, bytes);
-    let digest = state_digest(bytes);
+    let digest = battle_digest(state, bytes);
     format!("digest {name} {} {}\n", state.tick, to_hex(&digest.0))
 }

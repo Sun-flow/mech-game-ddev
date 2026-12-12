@@ -23,11 +23,11 @@ pub fn count_down_timers(state: &mut BattleState) {
 
 #[cfg(test)]
 mod tests {
-    use super::super::damage::testing::{battle, point, unit};
     use super::*;
     use crate::data::UnitKind;
     use crate::num::Fx;
     use crate::state::Unit;
+    use crate::testing::{battle, point, unit};
 
     fn one_unit(change: impl Fn(&mut Unit)) -> BattleState {
         let mut state = battle(Vec::new(), vec![unit(1, UnitKind::Chaff, point(100, 100))]);

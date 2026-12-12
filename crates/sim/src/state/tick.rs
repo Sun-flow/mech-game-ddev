@@ -1,8 +1,7 @@
 //! The tick procedure (SPECS.md section 6.6).
 //!
 //! [`step`] is the whole procedure: it calls one function per step, and each
-//! of those lives in the module of the package that fills it, so that no two
-//! packages edit the same function or file (section 15.6).
+//! of those lives in the module of its part of the tick (section 15.6).
 
 use super::{BattleEvent, BattleState, UniformGrid};
 use crate::data::rule_constants;
@@ -147,10 +146,8 @@ mod tests {
     use crate::data::{ProjectileKind, UnitKind};
     use crate::field::build_fields;
     use crate::num::{Fx, ProjectileId, TeamId, Vec2};
-    use crate::state::battle::testing::{battle, point, unit};
     use crate::state::{Projectile, Unit};
-
-    const SLOT_1: u32 = 0x0100_0000;
+    use crate::testing::{SLOT_1, battle_of as battle, point, unit_on_team as unit};
 
     fn projectile() -> Projectile {
         Projectile {
