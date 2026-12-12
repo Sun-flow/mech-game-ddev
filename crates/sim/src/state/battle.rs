@@ -157,6 +157,43 @@ impl Unit {
     pub fn has_barrier(&self) -> bool {
         self.alive && self.barrier_hp > Fx::ZERO
     }
+
+    /// R8.14: a unit at full strength, as a battle creates it: alive, at
+    /// `pos` with `start_pos` and `anchor` there too, with the full HP and
+    /// the barrier HP of `stats`, and zero in every other field.
+    pub fn at_full_strength(
+        id: UnitId,
+        owner: Slot,
+        team: TeamId,
+        kind: UnitKind,
+        pack_id: PackId,
+        pos: Vec2,
+        stats: &EffectiveStats,
+    ) -> Self {
+        Self {
+            id,
+            owner,
+            team,
+            kind,
+            pack_id,
+            alive: true,
+            pos,
+            start_pos: pos,
+            hp: stats.max_hp,
+            barrier_hp: stats.barrier_hp,
+            target: UnitId::NONE,
+            cooldown: Fx::ZERO,
+            slow_ticks: 0,
+            still_ticks: 0,
+            anchor: pos,
+            expendable_stacks: 0,
+            expendable_ticks: 0,
+            charge_used: false,
+            damage_dealt: 0,
+            damage_soaked: 0,
+            kills: 0,
+        }
+    }
 }
 
 /// One projectile (section 6.5).

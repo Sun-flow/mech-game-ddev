@@ -161,28 +161,18 @@ fn scavenge(
         let id = UnitId::spawned(killer.owner, *spawned);
         // Moved as steps 4 to 6 of R8.4 move a new position.
         let pos = confine_position(state, victim.pos + offset, stats.radius);
+        // A spawned Chaff has no barrier, whatever its owner's stats say.
         let chaff = Unit {
-            id,
-            owner: killer.owner,
-            team: killer.team,
-            kind: UnitKind::Chaff,
-            pack_id: killer.pack_id,
-            alive: true,
-            pos,
-            start_pos: pos,
-            hp: stats.max_hp,
             barrier_hp: Fx::ZERO,
-            target: UnitId::NONE,
-            cooldown: Fx::ZERO,
-            slow_ticks: 0,
-            still_ticks: 0,
-            anchor: pos,
-            expendable_stacks: 0,
-            expendable_ticks: 0,
-            charge_used: false,
-            damage_dealt: 0,
-            damage_soaked: 0,
-            kills: 0,
+            ..Unit::at_full_strength(
+                id,
+                killer.owner,
+                killer.team,
+                UnitKind::Chaff,
+                killer.pack_id,
+                pos,
+                &stats,
+            )
         };
         // The unit list stays in ID order.
         let place = state.units.partition_point(|unit| unit.id < id);
