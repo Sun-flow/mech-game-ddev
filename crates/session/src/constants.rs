@@ -6,10 +6,7 @@
 //! them from this table (CQ12, section 5.5). A test compares the table with
 //! section 12.4.
 
-use protocol::hash::{StateDigest, state_digest};
 use protocol::message::BattleSpeed;
-use sim::BattleState;
-use sim::state::write_state_bytes;
 
 /// One table: the rows of section 12.4 from "Ban phase" to "Placement step
 /// by keyboard". Times are in milliseconds, the unit of the clock a session
@@ -86,15 +83,4 @@ pub(crate) fn clean_name(text: &str) -> String {
     let stripped: String = text.chars().filter(|c| !c.is_control()).collect();
     let cut: String = stripped.trim().chars().take(most).collect();
     cut.trim_end().to_string()
-}
-
-/// R6.28: a digest is taken after every tick whose new tick count is a
-/// multiple of this.
-pub(crate) const DIGEST_EVERY_TICKS: u32 = 30;
-
-/// R6.27: the digest of a battle state.
-pub(crate) fn digest_of(battle: &BattleState) -> StateDigest {
-    let mut bytes = Vec::new();
-    write_state_bytes(battle, &mut bytes);
-    state_digest(&bytes)
 }

@@ -6,12 +6,12 @@
 //! (R7.20); a client applies it to what the host relays.
 
 use protocol::Message;
+use protocol::hash::DIGEST_EVERY_TICKS;
 use protocol::message as wire;
 use protocol::report::ReportDigest;
 use sim::Slot;
 use sim::data::rule_constants;
 
-use crate::constants::DIGEST_EVERY_TICKS;
 use crate::online::state::{MatchSnap, Received, Stage, Step, Watch};
 
 /// What the receiver does with a message (the table of R7.19).

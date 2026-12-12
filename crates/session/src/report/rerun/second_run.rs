@@ -4,13 +4,12 @@
 use std::ops::RangeInclusive;
 
 use protocol::StateDigest;
-use protocol::hash::entity_hash;
+use protocol::hash::{DIGEST_EVERY_TICKS, battle_digest, entity_hash};
 use protocol::report::{EntityHash, ReportDigest, ReportTick};
 use sim::BattleState;
 use sim::state::{write_projectile_bytes, write_unit_bytes};
 
 use super::ticks::drive;
-use crate::constants::{DIGEST_EVERY_TICKS, digest_of};
 
 /// What the second run gave.
 pub(super) struct SecondRun {
@@ -57,7 +56,7 @@ pub(super) fn run(
         let digest_due = over || tick.is_multiple_of(DIGEST_EVERY_TICKS);
         let in_window = window.contains(&tick);
         if digest_due || in_window {
-            let digest = digest_of(state);
+            let digest = battle_digest(state, &mut bytes);
             if digest_due {
                 second_run.digests.push((tick, over, digest));
             }

@@ -3,7 +3,7 @@
 
 use ai::LastRound;
 use protocol::event::{EventKind, LpChange, PhaseName, PlayerCount};
-use protocol::hash::round_seed;
+use protocol::hash::{DIGEST_EVERY_TICKS, battle_digest, round_seed};
 use protocol::match_file::{AttemptStatus, FileEndReason, MatchOutcome};
 use protocol::message::{self as wire, PhaseKind, SeatKind};
 use protocol::{EventContext, GameEvent, Message, Nonce, StateDigest};
@@ -17,7 +17,7 @@ use super::Ctx;
 use super::game::{Match, MatchPhase, timer_ms};
 use super::outcome::match_end;
 use super::statistics;
-use crate::constants::{DIGEST_EVERY_TICKS, FLOW_CONSTANTS, digest_of};
+use crate::constants::FLOW_CONSTANTS;
 use crate::match_flow::fault::corrupt_if_due;
 use crate::match_flow::pacing::BattlePacer;
 use crate::output::PresentationEvent;
@@ -180,7 +180,7 @@ impl Match {
             Some(entry) if entry.round == round => *entry = points,
             _ => self.statistics.push(points),
         }
-        let digest = digest_of(&battle);
+        let digest = battle_digest(&battle, &mut Vec::new());
         let units = count_per_player(&battle, |_| true);
         self.phase = MatchPhase::Fight(Box::new(Fight {
             round,
@@ -284,7 +284,7 @@ impl Match {
             // "When the battle ends on a 30th tick, one Digest is sent for
             // that tick, with last set."
             if over || tick.is_multiple_of(DIGEST_EVERY_TICKS) {
-                let digest = digest_of(&fight.battle);
+                let digest = battle_digest(&fight.battle, &mut Vec::new());
                 self.last_digest = Some(say_digest(
                     ctx,
                     self.local_slot,
