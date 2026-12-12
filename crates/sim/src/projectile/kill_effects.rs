@@ -77,8 +77,8 @@ pub fn process_kill_effects(state: &mut BattleState, frame: &mut TickFrame) {
     lookup.refresh(state, frame);
 }
 
-/// R8.10, Death Throes: every living enemy of `victim` within 40 of its
-/// position takes 150 from it, armour applying, in ID order. A death this
+/// R8.10, Death Throes: every living enemy of `victim` within 60 of its
+/// position takes 250 from it, armour applying, in ID order. A death this
 /// causes is marked, so that it starts no Death Throes and no Scavenge.
 fn death_throes(
     state: &mut BattleState,
@@ -245,7 +245,7 @@ mod tests {
     fn splash(pos: Vec2) -> BattleEvent {
         BattleEvent::Splash {
             pos,
-            radius: whole(40),
+            radius: whole(60),
         }
     }
 
@@ -269,15 +269,15 @@ mod tests {
     }
 
     #[test]
-    fn r8_10_death_throes_deals_150_to_every_living_enemy_within_40() {
+    fn r8_10_death_throes_deals_250_to_every_living_enemy_within_60() {
         let mut state = fallen_berserker(vec![
             // An ally beside it: untouched.
             unit(2, UnitKind::Striker, point(510, 500)),
-            // Enemies: a Striker exactly 40 away; a Sentinel (armour 60);
-            // a Striker raw 1 beyond 40; a dead Chaff.
-            unit(FOE, UnitKind::Striker, point(540, 500)),
-            unit(FOE + 1, UnitKind::Sentinel, point(500, 470)),
-            unit(FOE + 2, UnitKind::Striker, point(500, 540)),
+            // Enemies: a Striker exactly 60 away; a Sentinel (armour 60);
+            // a Striker raw 1 beyond 60; a dead Chaff.
+            unit(FOE, UnitKind::Striker, point(560, 500)),
+            unit(FOE + 1, UnitKind::Sentinel, point(500, 440)),
+            unit(FOE + 2, UnitKind::Striker, point(500, 560)),
             dead(FOE + 3, UnitKind::Chaff, point(490, 500)),
         ]);
         state.units[4].pos.y += RAW_1;
@@ -286,21 +286,21 @@ mod tests {
         let frame = run(&mut state, vec![death(1, FOE)]);
 
         assert_eq!(of(&state, 2).hp, whole(600));
-        assert_eq!(of(&state, FOE).hp, whole(450));
-        assert_eq!(of(&state, FOE + 1).hp, whole(2_200 - 90));
+        assert_eq!(of(&state, FOE).hp, whole(350));
+        assert_eq!(of(&state, FOE + 1).hp, whole(2_200 - 190));
         assert_eq!(of(&state, FOE + 2).hp, whole(600));
         assert_eq!(of(&state, FOE + 3), corpse);
         // The damage is the dead Berserker's.
         let berserker = of(&state, 1);
-        assert_eq!(berserker.damage_dealt, raw_of(240));
+        assert_eq!(berserker.damage_dealt, raw_of(440));
         assert_eq!(berserker.kills, 0);
         assert!(!berserker.alive);
         assert_eq!(
             frame.events,
             vec![
                 splash(point(500, 500)),
-                hit(FOE, 1, 150, point(540, 500)),
-                hit(FOE + 1, 1, 90, point(500, 470)),
+                hit(FOE, 1, 250, point(560, 500)),
+                hit(FOE + 1, 1, 190, point(500, 440)),
             ]
         );
         assert_eq!(frame.deaths, vec![death(1, FOE)]);
@@ -386,7 +386,7 @@ mod tests {
             state
         };
 
-        // The first Berserker's Death Throes kills the second (150 less its
+        // The first Berserker's Death Throes kills the second (250 less its
         // armour of 15); the second, killed by Death Throes, does nothing.
         let mut state = scene();
         let frame = run(&mut state, vec![death(1, FOE)]);
@@ -402,24 +402,24 @@ mod tests {
         );
         assert_eq!(frame.deaths, vec![death(1, FOE), by_death_throes(FOE, 1)]);
 
-        // Killed any other way, the second explodes: the Striker takes 150.
+        // Killed any other way, the second explodes: the Striker takes 250.
         let mut state = scene();
         state.units[2].alive = false;
         state.units[2].hp = Fx::ZERO;
         let frame = run(&mut state, vec![death(FOE, 2)]);
-        assert_eq!(of(&state, 2).hp, whole(450));
+        assert_eq!(of(&state, 2).hp, whole(350));
         assert_eq!(frame.events[0], splash(point(520, 500)));
     }
 
     #[test]
     fn r8_10_an_effect_that_kills_appends_to_the_list_and_the_loop_goes_on() {
-        // The fallen Berserker's Death Throes kills an enemy Chaff 20 away;
+        // The fallen Berserker's Death Throes kills an enemy Chaff 40 away;
         // that Chaff's owner has Expendable, so its death, processed next,
         // gives the Chaff 25 further on (out of the Berserker's reach) a
         // stack.
         let mut state = fallen_berserker(vec![
-            unit(FOE, UnitKind::Chaff, point(520, 500)),
-            unit(FOE + 1, UnitKind::Chaff, point(545, 500)),
+            unit(FOE, UnitKind::Chaff, point(540, 500)),
+            unit(FOE + 1, UnitKind::Chaff, point(565, 500)),
         ]);
         give_techs(&mut state, 1, UnitKind::Chaff, &[Tech::Expendable]);
 
@@ -907,7 +907,7 @@ mod tests {
 
         let frame = run(&mut state, vec![death(FOE, SCAVENGER), death(FOE + 1, 2)]);
 
-        // Both new Chaff are 22.4 from the Berserker: 150 kills them.
+        // Both new Chaff are 22.4 from the Berserker: 250 kills them.
         assert!(!of(&state, SPAWN_1).alive);
         assert!(!of(&state, SPAWN_2).alive);
         assert_eq!(of(&state, SPAWN_1).damage_soaked, raw_of(100));

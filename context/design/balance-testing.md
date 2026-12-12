@@ -32,11 +32,11 @@ Add `--csv FILE` to keep one line per battle. The output is the same, byte for b
 
 | Measure | Target | Today (2026-12-12) |
 | --- | --- | --- |
-| Spread (standard deviation) of kind worth, `mixes` at 2,000 gold | 1.0 points or less | 2.04 |
-| The same at 4,000 gold | 1.0 points or less | 1.52 |
-| Any single kind's worth | between -2.0 and 2.0 | Striker 4.0, Ranger -2.5, Artillery -2.3, Shield -2.3, Skirmisher -2.2 |
-| Counter checks | every band met | 6 of 15 met |
-| A designed counter | A wins at least 65%, and A loses at least 15% to 20% of its value on average (not a shutdown) | see the counters report |
+| Spread (standard deviation) of kind worth, `mixes` at 2,000 gold | 1.0 points or less | 1.67 (2.04 before balance pass 1) |
+| The same at 4,000 gold | 1.0 points or less | 1.10 (1.52 before) |
+| Any single kind's worth | between -2.0 and 2.0 | at 2,000 gold: Striker 2.9, Sentinel 2.3, Artillery -2.5 and Shield -2.4 (both below by choice: Q266, Q267) |
+| Counter checks | every band met | 10 of 15 met |
+| A designed counter | A wins at least 65%, and A loses at least 15% to 20% of its value on average (not a shutdown); a counter to a swarm (Chaff, Skirmishers) needs only the win, as swarms are soak (Q271, Q272) | see the counters report |
 | A tech | adds more than 3 points of margin against at least one reference army; a tech that adds 3 or less everywhere is "dead" and is redesigned rather than tuned | 21 of 68 kind-tech pairs add 3 or less everywhere |
 | A specialist (tier 3, the Sniper, the Interceptor) | may sit below average in `mixes` and `matrix` if its counter checks pass | |
 

@@ -94,7 +94,8 @@ fn r8_22_every_plan_of_a_duel_without_walls_is_valid_and_repeatable() {
 
 #[test]
 fn r8_22_every_plan_of_a_duel_with_each_wall_layout_is_valid() {
-    for walls in 1..=WallLayoutId::MAX {
+    // The duel's wall layouts are 1 to 5 (section 12.5).
+    for walls in 1..=5 {
         play(walls, LayoutId::Duel, WallLayoutId(walls), 10);
     }
 }

@@ -590,7 +590,7 @@ texts! {
         ),
         entry(
             "units.play.scout",
-            "Scouts arrive before anything else and punish swarms and lone ranged units. They are fragile, so splash and steady fire take them apart quickly.",
+            "Scouts arrive before anything else and punish lone ranged units. They are fragile, so swarms, splash and steady fire take them apart quickly.",
         ),
         entry(
             "units.play.sniper",

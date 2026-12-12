@@ -12,6 +12,11 @@
 //! - `techs-KIND`: every tech of one kind in use against a mixed army;
 //! - `walls-N`: one pack of every kind on each side of wall layout N;
 //! - `ffa-8`: eight teams on `test-8`, run to the end (TC4).
+//!
+//! Section 16.9 adds two benchmarks for the second milestone, `ffa4-3000`
+//! and `rr8-4000`. They are built by name ([`build`], [`build_boards`]) and
+//! are not in [`names`] yet: that list is what the golden file and the
+//! harness follow, and the two join them with the tools of package 44.
 
 mod armies;
 mod benchmark;
@@ -45,6 +50,19 @@ pub fn build(name: &str) -> Option<Scenario> {
     match name {
         benchmark::DUEL_2000 => Some(benchmark::duel_2000()),
         benchmark::FFA_5000 => Some(benchmark::ffa_5000()),
+        benchmark::FFA4_3000 => Some(benchmark::ffa4_3000()),
         _ => golden::build(name),
+    }
+}
+
+/// Builds the scenario called `name` that is several battles at once, one
+/// [`Scenario`] per board in board order, each with the scenario's name; or
+/// `None` for any other name. There is one: `rr8-4000` (section 16.9), the
+/// four boards of a round-robin round, which a run steps once each per tick
+/// (R16.6).
+pub fn build_boards(name: &str) -> Option<Vec<Scenario>> {
+    match name {
+        benchmark::RR8_4000 => Some(benchmark::rr8_4000()),
+        _ => None,
     }
 }

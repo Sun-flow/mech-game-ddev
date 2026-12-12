@@ -149,6 +149,9 @@ fn techs_have_the_identifiers_of_section_12_3() {
 fn layouts_are_numbered_as_in_section_12_5() {
     assert_eq!(LayoutId::Duel as u8, 0);
     assert_eq!(LayoutId::Test8 as u8, 1);
+    // Section 16.1: "Two rows join the table of layouts in section 12.5."
+    assert_eq!(LayoutId::Ffa4 as u8, 2);
+    assert_eq!(LayoutId::Rr8 as u8, 3);
 }
 
 #[test]

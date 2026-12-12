@@ -47,7 +47,7 @@ const SANDBOX_ROUND: u32 = 1;
 /// Section 13.7, Run: the match state the setup gives and the battle created
 /// from it. A pure function of the setup.
 pub fn build_battle(setup: &SandboxSetup) -> (MatchState, BattleState) {
-    let walls = if setup.wall_layout.0 <= WallLayoutId::MAX {
+    let walls = if layout(SANDBOX_LAYOUT).allows_walls(setup.wall_layout) {
         setup.wall_layout
     } else {
         WallLayoutId::NONE

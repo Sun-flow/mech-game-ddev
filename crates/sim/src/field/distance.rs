@@ -464,7 +464,7 @@ mod tests {
         CellIndex, FieldSize, UNREACHABLE, blocked_rect, blocking_wall, build_fields, cell_centre,
         cell_of, field_cell, field_of, field_size, follow_field, is_blocked, rebuild_field,
     };
-    use crate::data::{UnitKind, Wall, WallLayoutId, rule_constants};
+    use crate::data::{UnitKind, Wall, rule_constants};
     use crate::num::{Fx, PackId, Rect, Slot, TeamId, UnitId, Vec2};
     use crate::state::{BattleState, DistanceField, FieldCell, Unit};
 
@@ -479,6 +479,10 @@ mod tests {
     fn cell(col: u32, row: u32) -> CellIndex {
         CellIndex { col, row }
     }
+
+    /// These tests are on the duel arena, whose wall layouts are 1 to 5
+    /// (section 12.5).
+    const DUEL_WALL_LAYOUTS: u8 = 5;
 
     /// A living unit; the field reads only its ID, team, `alive` and position.
     fn unit(id: u32, team: u8, pos: Vec2) -> Unit {
@@ -785,7 +789,7 @@ mod tests {
 
     #[test]
     fn r8_2_a_point_is_in_a_blocked_rectangle_exactly_when_its_cell_is_blocked_by_that_wall() {
-        for number in 1..=WallLayoutId::MAX {
+        for number in 1..=DUEL_WALL_LAYOUTS {
             for one_wall in layout_walls(number) {
                 let rect = blocked_rect(&one_wall);
                 let alone = [one_wall];
@@ -829,7 +833,7 @@ mod tests {
         let forty = Fx::from_int(40);
         let width = Fx::from_int(960);
         let height = Fx::from_int(1_680);
-        for number in 1..=WallLayoutId::MAX {
+        for number in 1..=DUEL_WALL_LAYOUTS {
             let rects: Vec<Rect> = layout_walls(number).iter().map(blocked_rect).collect();
             for (i, a) in rects.iter().enumerate() {
                 // The far edges are raw 1 short of the cell edge.
@@ -1165,7 +1169,7 @@ mod tests {
         ];
         units[1].alive = false;
         units[6].alive = false;
-        for number in 0..=WallLayoutId::MAX {
+        for number in 0..=DUEL_WALL_LAYOUTS {
             let walls = if number == 0 {
                 Vec::new()
             } else {
@@ -1556,7 +1560,7 @@ mod tests {
         // From every open cell of every wall layout, the chosen neighbour is
         // open, is next to the cell, and has a smaller dist; and a cell with
         // a path always has such a neighbour.
-        for number in 1..=WallLayoutId::MAX {
+        for number in 1..=DUEL_WALL_LAYOUTS {
             let walls = layout_walls(number);
             let state = duel(walls.clone(), vec![unit(2, 1, point(900, 835))]);
             for row in 0..DUEL.rows {

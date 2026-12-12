@@ -96,7 +96,7 @@ fn digest_ticks(last: u32) -> Vec<u32> {
 /// the simulation says.
 #[test]
 fn a_scenario_prints_its_digests_at_the_ticks_of_r6_28_then_its_result() {
-    let name = "kinds-striker-vs-ranger";
+    let name = "kinds-striker-vs-sentinel";
     let text = stdout_of(&["scenario", name]);
     let lines: Vec<&str> = text.lines().collect();
     assert!(text.ends_with('\n'));

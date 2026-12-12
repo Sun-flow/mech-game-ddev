@@ -1,4 +1,5 @@
-//! Where the AI places a pack (SPECS.md rule R8.34).
+//! Where the AI places a pack (SPECS.md rule R8.34, as section 16.2 reads it
+//! for a zone of any shape).
 
 use sim::data::{layout, pack};
 use sim::rules::{MatchState, PlannedPack, check_placement};
@@ -9,27 +10,47 @@ use crate::draws::Draws;
 /// R8.34: the random positions tried before the scan.
 const RANDOM_TRIES: usize = 20;
 
-/// R8.34: a random x lies within 50 of the middle of the zone:
-/// `next value % 101` - 50.
-const X_SPREAD: i64 = 50;
+/// R8.34: a random position lies within 50 of the middle of the zone's
+/// shorter side: `next value % 101` - 50.
+const SHORT_SPREAD: i64 = 50;
 
-/// R8.34: the step of the scan, in x and in y.
+/// R8.34: the step of the scan, both ways.
 const SCAN_STEP: usize = 10;
 
-/// A deploy zone in whole numbers: x0 to x1 and y0 to y1 of R8.34.
+/// A deploy zone in whole numbers, by its sides (section 16.2): R8.34's "x"
+/// is the coordinate along the shorter side and its "y" the one along the
+/// longer side. For a zone that is longer along y, the duel's, they are the
+/// world's x and y, and R8.34 holds as written.
 struct Zone {
-    x0: i64,
-    x1: i64,
-    y0: i64,
-    y1: i64,
+    /// R8.34's x0 and x1: the zone's ends along its shorter side.
+    short0: i64,
+    short1: i64,
+    /// R8.34's y0 and y1: the zone's ends along its longer side.
+    long0: i64,
+    long1: i64,
+    /// Whether the longer side lies along the world's x.
+    long_is_x: bool,
+}
+
+impl Zone {
+    /// The world point of the position `short` along the shorter side and
+    /// `long` along the longer side.
+    fn world(&self, (short, long): (i64, i64)) -> (i64, i64) {
+        if self.long_is_x {
+            (long, short)
+        } else {
+            (short, long)
+        }
+    }
 }
 
 /// R8.34: the centre of a pack of `kind`, not rotated, for the AI in `slot`,
 /// valid (R8.24) against the match state and the `earlier` packs of this
 /// plan; `None` when no position is found, and the pack is not bought.
 ///
-/// Up to 20 random tries, each drawing x before y; then a scan of the zone,
-/// row by row from its lowest corner, in steps of 10.
+/// Up to 20 random tries, each drawing the position along the shorter side
+/// before the one along the longer side; then a scan of the zone, row by row
+/// from its lowest corner, in steps of 10.
 pub(crate) fn find_position(
     state: &MatchState,
     slot: Slot,
@@ -39,32 +60,54 @@ pub(crate) fn find_position(
 ) -> Option<Vec2> {
     let zone = deploy_zone(state, slot)?;
     let row = pack(kind);
-    let half_width = half_rounded_up(row.width);
-    let half_height = half_rounded_up(row.height);
-    let is_valid = |x: i64, y: i64| {
+    // R8.34's hw and hh, read along the zone's sides like its x and y.
+    let (half_short, half_long) = {
+        let half_width = half_rounded_up(row.width);
+        let half_height = half_rounded_up(row.height);
+        if zone.long_is_x {
+            (half_height, half_width)
+        } else {
+            (half_width, half_height)
+        }
+    };
+    let is_valid = |position: (i64, i64)| {
+        let (x, y) = zone.world(position);
         whole_point(x, y)
             .filter(|&centre| check_placement(state, slot, earlier, kind, centre, false).is_ok())
     };
-    random_tries(&zone, half_height, draws)
-        .find_map(|(x, y)| is_valid(x, y))
-        .or_else(|| {
-            scan_positions(&zone, half_width, half_height).find_map(|(x, y)| is_valid(x, y))
-        })
+    random_tries(&zone, half_long, draws)
+        .find_map(is_valid)
+        .or_else(|| scan_positions(&zone, half_short, half_long).find_map(is_valid))
 }
 
 /// The deploy zone of the seat of `slot`, its edges rounded down to whole
-/// numbers (every zone of section 12.5 is whole already).
+/// numbers (every zone of section 12.5 is whole already). A zone as long one
+/// way as the other counts as longer along y, as R8.34 is written.
 fn deploy_zone(state: &MatchState, slot: Slot) -> Option<Zone> {
     let seat = layout(state.layout)
         .seats
         .iter()
         .find(|seat| seat.slot == slot)?;
     let Rect { min, max } = seat.deploy_zone;
-    Some(Zone {
-        x0: whole_part(min.x),
-        x1: whole_part(max.x),
-        y0: whole_part(min.y),
-        y1: whole_part(max.y),
+    let (x0, x1) = (whole_part(min.x), whole_part(max.x));
+    let (y0, y1) = (whole_part(min.y), whole_part(max.y));
+    let long_is_x = x1 - x0 > y1 - y0;
+    Some(if long_is_x {
+        Zone {
+            short0: y0,
+            short1: y1,
+            long0: x0,
+            long1: x1,
+            long_is_x,
+        }
+    } else {
+        Zone {
+            short0: x0,
+            short1: x1,
+            long0: y0,
+            long1: y1,
+            long_is_x,
+        }
     })
 }
 
@@ -88,38 +131,40 @@ fn whole_point(x: i64, y: i64) -> Option<Vec2> {
     })
 }
 
-/// R8.34: up to 20 random positions, each drawn when it is needed, x before
-/// y: x = (x0 + x1) / 2 + (`next value % 101`) - 50 and y = y0 + hh +
-/// `next value % (y1 - y0 - 2 x hh + 1)`. None are drawn when the zone is
-/// lower than the pack.
+/// R8.34: up to 20 random positions (along the shorter side, along the
+/// longer side), each drawn when it is needed, the shorter side's first:
+/// x = (x0 + x1) / 2 + (`next value % 101`) - 50 and y = y0 + hh +
+/// `next value % (y1 - y0 - 2 x hh + 1)`, in the rule's letters. None are
+/// drawn when the zone is shorter along its longer side than the pack.
 fn random_tries<'a>(
     zone: &'a Zone,
-    half_height: i64,
+    half_long: i64,
     draws: &'a mut Draws,
 ) -> impl Iterator<Item = (i64, i64)> + 'a {
-    let middle_x = (zone.x0 + zone.x1).div_euclid(2);
-    let y_choices = u64::try_from(zone.y1 - zone.y0 - 2 * half_height + 1).unwrap_or(0);
-    let tries = if y_choices == 0 { 0 } else { RANDOM_TRIES };
+    let middle_short = (zone.short0 + zone.short1).div_euclid(2);
+    let long_choices = u64::try_from(zone.long1 - zone.long0 - 2 * half_long + 1).unwrap_or(0);
+    let tries = if long_choices == 0 { 0 } else { RANDOM_TRIES };
     (0..tries).map_while(move |_| {
-        let x_offset = draws.below(2 * X_SPREAD.unsigned_abs() + 1)?;
-        let y_offset = draws.below(y_choices)?;
-        let x = middle_x + i64::try_from(x_offset).ok()? - X_SPREAD;
-        let y = zone.y0 + half_height + i64::try_from(y_offset).ok()?;
-        Some((x, y))
+        let short_offset = draws.below(2 * SHORT_SPREAD.unsigned_abs() + 1)?;
+        let long_offset = draws.below(long_choices)?;
+        let short = middle_short + i64::try_from(short_offset).ok()? - SHORT_SPREAD;
+        let long = zone.long0 + half_long + i64::try_from(long_offset).ok()?;
+        Some((short, long))
     })
 }
 
-/// R8.34: y from y0 + hh to y1 - hh in steps of 10 and, for each y, x from
-/// x0 + hw to x1 - hw in steps of 10.
+/// R8.34: the positions (along the shorter side, along the longer side) of
+/// the scan: y from y0 + hh to y1 - hh in steps of 10 and, for each y, x
+/// from x0 + hw to x1 - hw in steps of 10, in the rule's letters.
 fn scan_positions(
     zone: &Zone,
-    half_width: i64,
-    half_height: i64,
+    half_short: i64,
+    half_long: i64,
 ) -> impl Iterator<Item = (i64, i64)> {
-    let xs = (zone.x0 + half_width..=zone.x1 - half_width).step_by(SCAN_STEP);
-    (zone.y0 + half_height..=zone.y1 - half_height)
+    let shorts = (zone.short0 + half_short..=zone.short1 - half_short).step_by(SCAN_STEP);
+    (zone.long0 + half_long..=zone.long1 - half_long)
         .step_by(SCAN_STEP)
-        .flat_map(move |y| xs.clone().map(move |x| (x, y)))
+        .flat_map(move |long| shorts.clone().map(move |short| (short, long)))
 }
 
 #[cfg(test)]
@@ -286,6 +331,115 @@ mod tests {
             None
         );
         assert_drawn(&mut draws, 40);
+    }
+
+    /// A free-for-all without walls in round 2 in which the player in
+    /// `slot` placed packs of `kind` at `centres` in round 1.
+    fn ffa_4_with(slot: Slot, kind: UnitKind, centres: &[Vec2]) -> MatchState {
+        let mut state = new_match(LayoutId::Ffa4, WallLayoutId::NONE);
+        state.round = 2;
+        let player = state.player_mut(slot).expect("the AI has a seat");
+        player.packs = centres
+            .iter()
+            .zip(1u32..)
+            .map(|(&centre, index)| PlacedPack {
+                kind,
+                centre,
+                rotated: false,
+                first_unit_id: UnitId::from_parts(slot, 100 * index),
+                round: 1,
+            })
+            .collect();
+        state
+    }
+
+    /// Section 16.2: "R8.34 places a pack along the zone's longer side and
+    /// near the middle of its shorter side: in it, read 'x' as the coordinate
+    /// along the shorter side and 'y' as the one along the longer side."
+    #[test]
+    fn section_16_2_a_zone_longer_along_x_is_placed_along_x() {
+        // Slots 0 and 2 of `ffa-4` (section 16.1): x 420 to 1,500, 1,080
+        // long; y 1,500 to 1,920 or 0 to 420, 420 deep. A pack of Chaff is
+        // 72.5 along the longer side and 35 along the shorter: 37 and 18.
+        // The first value gives the place near the middle of the shorter
+        // side, y = (y0 + y1) / 2 + `value % 101` - 50; the second the place
+        // along the longer side, x = 420 + 37 + `value % (1,080 - 74 + 1)`.
+        for (slot, middle_y) in [(Slot(0), 1_710), (Slot(2), 210)] {
+            let mut reference = Rng::from_seed(ai_seed(&MATCH, 2, slot.0));
+            let short_value = i32::try_from(reference.next_u64() % 101).unwrap();
+            let long_value = i32::try_from(reference.next_u64() % 1_007).unwrap();
+            let mut draws = Draws::for_round(&MATCH, 2, slot);
+            let state = ffa_4_with(slot, UnitKind::Chaff, &[]);
+            let found = find_position(&state, slot, &[], UnitKind::Chaff, &mut draws);
+            let expected = point(420 + 37 + long_value, middle_y + short_value - 50);
+            assert_eq!(found, Some(expected), "{slot:?}");
+        }
+    }
+
+    /// Section 16.2: a zone that is longer along y keeps R8.34 as written,
+    /// here slots 1 and 3 of `ffa-4`: x 0 to 420 or 1,500 to 1,920, y 420 to
+    /// 1,500.
+    #[test]
+    fn section_16_2_a_zone_longer_along_y_keeps_r8_34_as_written() {
+        // Chaff: hh = 18, so y = 420 + 18 + `value % (1,080 - 36 + 1)`.
+        for (slot, middle_x) in [(Slot(1), 210), (Slot(3), 1_710)] {
+            let mut reference = Rng::from_seed(ai_seed(&MATCH, 2, slot.0));
+            let x_value = i32::try_from(reference.next_u64() % 101).unwrap();
+            let y_value = i32::try_from(reference.next_u64() % 1_045).unwrap();
+            let state = ffa_4_with(slot, UnitKind::Chaff, &[]);
+            let mut draws = Draws::for_round(&MATCH, 2, slot);
+            let found = find_position(&state, slot, &[], UnitKind::Chaff, &mut draws);
+            let expected = point(middle_x + x_value - 50, 420 + 18 + y_value);
+            assert_eq!(found, Some(expected), "{slot:?}");
+        }
+    }
+
+    /// Section 16.2 with R8.34's scan: "scan y ... and for each y scan x",
+    /// y being the coordinate along the longer side.
+    #[test]
+    fn section_16_2_the_scan_of_a_zone_longer_along_x_goes_along_its_shorter_side_first() {
+        // Slot 0 of `ffa-4`. Sentinels (90 x 40) in 12 columns from x 420 to
+        // 1,500 and 3 rows from y 1,650 to 1,770 cover every random try of a
+        // Sniper (20 x 20: its box reaches y 1,650 to 1,770 at most). One
+        // more at (465, 1,520) covers x 420 to 510, y 1,500 to 1,540.
+        let mut centres: Vec<Vec2> = (0..3)
+            .flat_map(|row| (0..12).map(move |column| point(465 + 90 * column, 1_670 + 40 * row)))
+            .collect();
+        centres.push(point(465, 1_520));
+        let state = ffa_4_with(Slot(0), UnitKind::Sentinel, &centres);
+        let mut draws = Draws::for_round(&MATCH, 2, Slot(0));
+        let found = find_position(&state, Slot(0), &[], UnitKind::Sniper, &mut draws);
+        // The scan starts at x = 420 + 10 and, for that x, moves y from
+        // 1,500 + 10 by 10: y = 1,510 to 1,540 overlap the Sentinels (at
+        // 1,540 the box starts at 1,530); y = 1,550 touches them and is
+        // free. Scanning x for each y would have given (520, 1,510).
+        assert_eq!(found, Some(point(430, 1_550)));
+        // Twenty failed tries drew 40 values first.
+        let mut reference = Rng::from_seed(ai_seed(&MATCH, 2, 0));
+        for _ in 0..40 {
+            reference.next_u64();
+        }
+        assert_eq!(
+            draws.below(u64::MAX),
+            Some(reference.next_u64() % u64::MAX),
+            "40 draws"
+        );
+    }
+
+    /// Section 16.2: "For the duel, whose zones are longer along y, this is
+    /// R8.34 unchanged"; so it is for `test-8` (420 x 480) and `rr-8`.
+    #[test]
+    fn section_16_2_the_zones_of_the_duel_test_8_and_rr_8_are_longer_along_y() {
+        for id in [LayoutId::Duel, LayoutId::Test8, LayoutId::Rr8] {
+            for seat in sim::data::layout(id).seats {
+                let zone = seat.deploy_zone;
+                assert!(
+                    zone.max.y - zone.min.y > zone.max.x - zone.min.x,
+                    "{id:?}, {:?}",
+                    seat.slot
+                );
+            }
+        }
     }
 
     #[test]

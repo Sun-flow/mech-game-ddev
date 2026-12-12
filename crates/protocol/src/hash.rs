@@ -7,7 +7,7 @@
 
 use serde::{Deserialize, Serialize};
 use sim::state::write_state_bytes;
-use sim::{BattleState, WallLayoutId};
+use sim::{BattleState, LayoutId, WallLayoutId};
 
 use crate::message::{PhaseKind, WALLS_RANDOM};
 
@@ -165,27 +165,29 @@ pub fn round_seed(match_id: &MatchId, round: u32, attempt: u8, nonces: &[Nonce])
     first_u64(&hash_of(&parts))
 }
 
-/// R7.10: the wall layout of a match whose `walls` setting is "random":
-/// number 1 + (v % 5), where v is the first 8 bytes, as a little-endian
-/// `u64`, of BLAKE3(`mgd/walls/1`, `match_id`).
-pub fn random_wall_layout(match_id: &MatchId) -> WallLayoutId {
+/// R7.10 and R16.1: the wall layout of a match on `layout` whose `walls`
+/// setting is "random": the item v % k of the wall layouts `layout` allows,
+/// in ascending number, k being their count and v the first 8 bytes, as a
+/// little-endian `u64`, of BLAKE3(`mgd/walls/1`, `match_id`). For the duel
+/// that is number 1 + (v % 5). A layout that allows no walls has none.
+pub fn random_wall_layout(layout: LayoutId, match_id: &MatchId) -> WallLayoutId {
     let v = first_u64(&hash_of(&[b"mgd/walls/1", &match_id.0]));
-    let layout_count = u64::from(WallLayoutId::MAX);
-    // v % 5 is below 5, so it always fits a u8.
-    let offset = u8::try_from(v % layout_count).unwrap_or(0);
-    WallLayoutId(1 + offset)
+    sim::data::layout(layout).random_wall_layout(v)
 }
 
-/// R7.10: the wall layout in use for a `walls` setting (0 off, 1 to 5 that
-/// layout, 6 random) in the match `match_id`.
+/// R7.10 and R16.1: the wall layout in use for a `walls` setting (0 off, a
+/// wall layout that `layout` allows, 6 random) in the match `match_id`.
 ///
-/// A setting outside 0 to 6 never comes out of a decoder; it is read as no
-/// walls.
-pub fn walls_in_use(walls_setting: u8, match_id: &MatchId) -> WallLayoutId {
-    match walls_setting {
-        WALLS_RANDOM => random_wall_layout(match_id),
-        1..=WallLayoutId::MAX => WallLayoutId(walls_setting),
-        _ => WallLayoutId::NONE,
+/// A setting the layout does not allow, which no lobby produces, is read as
+/// no walls.
+pub fn walls_in_use(layout: LayoutId, walls_setting: u8, match_id: &MatchId) -> WallLayoutId {
+    let setting = WallLayoutId(walls_setting);
+    if walls_setting == WALLS_RANDOM {
+        random_wall_layout(layout, match_id)
+    } else if sim::data::layout(layout).allows_walls(setting) {
+        setting
+    } else {
+        WallLayoutId::NONE
     }
 }
 
