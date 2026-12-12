@@ -69,8 +69,8 @@ impl WorldPainter {
     /// the unit's facing, health bars, barrier rings, projectiles, splash
     /// and death marks, hit flashes, the mark of a pack that can still be
     /// moved, the selection, packs dragged over an invalid spot, and the
-    /// debug views that are on. With no world in `input` it draws nothing. It reads the
-    /// simulation's values and never changes them (CA4).
+    /// debug views that are on. With no world in `input` it draws nothing.
+    /// It reads the simulation's values and never changes them (CA4).
     pub fn draw(&mut self, renderer: &Renderer, frame: &mut Frame, input: &FrameInput<'_>) {
         let texture = frame.target.texture();
         let surface = [texture.width(), texture.height()];

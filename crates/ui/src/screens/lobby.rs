@@ -33,8 +33,8 @@ use crate::base::pieces::{
 };
 use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{
-    COLOURS, CONTROL_HEIGHT_POINTS, ITEM_SPACING_POINTS, OUTLINE_POINTS, PANEL_MARGIN_POINTS,
-    SMALL_POINTS, colour,
+    COLOURS, CONTROL_HEIGHT_POINTS, CORNER_RADIUS_POINTS, ITEM_SPACING_POINTS, OUTLINE_POINTS,
+    PANEL_MARGIN_POINTS, SMALL_POINTS, colour,
 };
 use crate::frame::AppRequest;
 
@@ -258,7 +258,7 @@ fn seat_row(
     let slot = Slot(seat.slot);
     egui::Frame::new()
         .fill(colour(COLOURS.panel))
-        .corner_radius(4)
+        .corner_radius(CORNER_RADIUS_POINTS)
         .inner_margin(egui::Margin::symmetric(12, 6))
         .show(ui, |ui| {
             ui.horizontal(|ui| {
