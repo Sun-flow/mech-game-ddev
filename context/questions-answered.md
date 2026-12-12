@@ -270,3 +270,15 @@ Every question treemom has answered, moved here from [open-questions.md](open-qu
 | Q272 | Swarms are shut down by any armoured line. Accept, or test a fix? | Accept: swarms are soak. | [2026-12-12-balance-pass-1.md](decisions/2026-12-12-balance-pass-1.md) |
 | Q273 | When do the approved numbers ship? | In one balance pull request now, in the next release, as proposed. | [2026-12-12-balance-pass-1.md](decisions/2026-12-12-balance-pass-1.md) |
 | Q274 | Approve the testing and balancing plan? | Yes, as proposed. treemom asked how complex the +/- rating is; answered in the thread (a least-squares fit, about 40 lines in the tool). | [2026-12-12-balance-pass-1.md](decisions/2026-12-12-balance-pass-1.md) |
+| Q275 | Lobby: eight seats in one column or two? | As proposed: one column, the match settings beside it. | [2026-12-12-larger-battles-mockups.md](decisions/2026-12-12-larger-battles-mockups.md) |
+| Q276 | Free-for-all: a standings list or every player in the top bar? | Every player's points in the top bar; treemom: "keep standings list too". | [2026-12-12-larger-battles-mockups.md](decisions/2026-12-12-larger-battles-mockups.md) |
+| Q277 | Round robin: board tabs with numbers or with names? | With names: the board number and both players. | [2026-12-12-larger-battles-mockups.md](decisions/2026-12-12-larger-battles-mockups.md) |
+| Q278 | Round robin result: board blocks in a column or a grid? | Her own answer: treemom: "use the grid size of the cards, but in a column, so there is space for the dmg chart on the right as in option b". | [2026-12-12-larger-battles-mockups.md](decisions/2026-12-12-larger-battles-mockups.md) |
+| Q279 | Round robin Game over: placings above or beside the charts? | Above the charts. | [2026-12-12-larger-battles-mockups.md](decisions/2026-12-12-larger-battles-mockups.md) |
+| Q280 | The Build mockup of the free-for-all | Approved as drawn. | [2026-12-12-larger-battles-mockups.md](decisions/2026-12-12-larger-battles-mockups.md) |
+| Q281 | The Build mockup of the round robin | Approved as drawn. | [2026-12-12-larger-battles-mockups.md](decisions/2026-12-12-larger-battles-mockups.md) |
+| Q282 | The Battle mockup of the round robin | Approved as drawn. | [2026-12-12-larger-battles-mockups.md](decisions/2026-12-12-larger-battles-mockups.md) |
+| Q283 | The Round result mockup of the free-for-all | Approved as drawn. | [2026-12-12-larger-battles-mockups.md](decisions/2026-12-12-larger-battles-mockups.md) |
+| Q284 | The Game over mockup of the free-for-all | Approved as drawn; treemom: "this is a great postgame mockup, better than the one in Q279". | [2026-12-12-larger-battles-mockups.md](decisions/2026-12-12-larger-battles-mockups.md) |
+| Q285 | What are AI seats called? | A made-up name from a fixed list, like a player's. | [2026-12-12-larger-battles-mockups.md](decisions/2026-12-12-larger-battles-mockups.md) |
+| Q286 | What does Game over leave out in the larger modes? | Nothing: the Rounds panel and the damage by unit kind stay, below the rest, and the screen scrolls. | [2026-12-12-larger-battles-mockups.md](decisions/2026-12-12-larger-battles-mockups.md) |
