@@ -59,7 +59,7 @@ The plan, top to bottom. The first unticked box is the next action. Tick a box i
 
 ## Phase 8: larger battles (second milestone)
 
-- [ ] `SPECS.md` section 16: free-for-all of four and round robin of eight; treemom answers Q242 to Q251
+- [x] `SPECS.md` section 16: free-for-all of four and round robin of eight; treemom answers Q242 to Q251
 - [ ] Build packages 37 to 44 (`SPECS.md` 16.11)
 
 ## Later
