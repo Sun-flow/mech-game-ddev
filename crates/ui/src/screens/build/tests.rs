@@ -2012,10 +2012,11 @@ fn a123_a_locked_pack_is_not_grabbed() {
     assert!(grabbed(&harness).is_none());
 }
 
-/// A123: a click where the move would be refused sends nothing and leaves
-/// the packs grabbed; Escape puts them back and keeps the selection.
+/// A123: a click where the move would be refused sends nothing and puts
+/// the packs back where they were (treemom, 2026-12-12); Escape puts them
+/// back too and keeps the selection.
 #[test]
-fn a123_a_refused_spot_keeps_the_grab_and_escape_puts_it_back() {
+fn a123_a_refused_spot_or_escape_puts_grabbed_packs_back() {
     let mut harness = started(|driver| driver.place(UnitKind::Chaff, 100, 300, false));
     let on_pack = on_screen(&harness, 100.0, 300.0);
     click_at(&mut harness, on_pack, PointerButton::Primary, false);
@@ -2025,6 +2026,14 @@ fn a123_a_refused_spot_keeps_the_grab_and_escape_puts_it_back() {
     assert!(!grabbed(&harness).expect("grabbed").valid);
     click_at(&mut harness, over_strikers, PointerButton::Primary, false);
     assert!(edits(&harness).is_empty());
+    assert!(grabbed(&harness).is_none());
+    assert_eq!(
+        harness.state().draft.plan().packs[0].centre,
+        point(100, 300)
+    );
+    assert_eq!(selection(&harness), vec![FIRST_NEW]);
+
+    click_at(&mut harness, on_pack, PointerButton::Primary, false);
     assert!(grabbed(&harness).is_some());
     escape(&mut harness);
     assert!(grabbed(&harness).is_none());

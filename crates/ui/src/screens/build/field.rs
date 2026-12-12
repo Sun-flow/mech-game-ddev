@@ -584,21 +584,18 @@ fn grab(state: &mut State, build: &Build<'_>, origin: WorldPoint) -> bool {
     true
 }
 
-/// The click that places grabbed packs: the move is sent as one edit and
-/// the grab ends; an offset of 0 sends nothing and ends it; where the move
-/// would be refused nothing is sent and the packs stay grabbed (section
-/// 10.5, "Grabbing"; A123).
+/// The click that places grabbed packs: the grab ends, and the move is
+/// sent as one edit if it has an offset and the plan accepts it; on a spot
+/// where it would be refused nothing is sent and the packs stay where they
+/// were before they were grabbed, as after a refused drag (section 10.5,
+/// "Grabbing"; A123).
 fn place_grabbed(state: &mut State, build: &Build<'_>, out: &mut UiOutput) {
-    let Some(Drag::Packs { packs, delta, .. }) = &state.drag else {
-        return;
-    };
-    let (packs, delta) = (packs.clone(), *delta);
-    if delta == Vec2::ZERO
-        || state
-            .edit(out, build, DraftEdit::Move { packs, delta })
-            .is_ok()
+    if let Some(Drag::Packs { packs, delta, .. }) = state.drag.take()
+        && delta != Vec2::ZERO
     {
-        state.drag = None;
+        state
+            .edit(out, build, DraftEdit::Move { packs, delta })
+            .ok();
     }
 }
 
