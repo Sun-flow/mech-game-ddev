@@ -47,7 +47,8 @@ texts! {
     /// Section 10.5, "Cannot buy".
     pub const NOT_ENOUGH_GOLD: TextEntry = entry("build.not_enough_gold", "Not enough gold");
     /// Section 10.5, "Cannot buy": N is the most packs a round allows.
-    pub const PACK_LIMIT: TextEntry = entry("build.pack_limit", "N packs already bought this round");
+    pub const PACK_LIMIT: TextEntry =
+        entry("build.pack_limit", "N packs already bought this round");
     /// Section 10.5, "Cannot buy": the pack has no free spot in the deploy zone
     /// (R8.25).
     pub const NO_ROOM: TextEntry = entry("build.no_room", "No room in the deploy zone");

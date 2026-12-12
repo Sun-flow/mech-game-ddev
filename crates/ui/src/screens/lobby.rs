@@ -660,7 +660,8 @@ texts! {
     /// Start match.
     pub const START: TextEntry = entry("lobby.start", "Start match");
     /// Why Start is disabled: an empty seat.
-    pub const START_SEATS: TextEntry = entry("lobby.start.seats", "Waiting for all seats to be filled");
+    pub const START_SEATS: TextEntry =
+        entry("lobby.start.seats", "Waiting for all seats to be filled");
     /// Why Start is disabled: a seat not ready.
     pub const START_READY: TextEntry =
         entry("lobby.start.ready", "Waiting for all players to be ready");

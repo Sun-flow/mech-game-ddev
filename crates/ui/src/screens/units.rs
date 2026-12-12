@@ -508,7 +508,8 @@ texts! {
     /// The name of the details, for the accessibility checks.
     pub const ABOUT: TextEntry = entry("units.about", "About NAME");
     /// The line under the kind's name.
-    pub const PACK_LINE: TextEntry = entry("units.pack_line", "PACK pack · COUNT · N gold · tier TIER");
+    pub const PACK_LINE: TextEntry =
+        entry("units.pack_line", "PACK pack · COUNT · N gold · tier TIER");
     /// The heading of the stats.
     pub const STATS: TextEntry = entry("units.stats", "Stats");
     /// The heading of the range chart.

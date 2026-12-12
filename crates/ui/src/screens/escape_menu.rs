@@ -126,10 +126,12 @@ texts! {
 
     /// Section 10.10: the status line, online, while the match waits on another
     /// player.
-    pub const WAITING: TextEntry = entry("escape_menu.status.waiting", "Waiting for the other player");
+    pub const WAITING: TextEntry =
+        entry("escape_menu.status.waiting", "Waiting for the other player");
 
     /// Section 10.10: the status line, online, in Battle.
-    pub const BATTLE_CONTINUES: TextEntry = entry("escape_menu.status.battle", "The battle continues");
+    pub const BATTLE_CONTINUES: TextEntry =
+        entry("escape_menu.status.battle", "The battle continues");
 
     /// Section 10.10: the status line, online, on the Result screen while its
     /// countdown runs.

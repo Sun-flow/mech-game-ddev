@@ -887,11 +887,13 @@ texts! {
     /// The first text, for a problem.
     pub const WHAT_HAPPENED: TextEntry = entry("feedback.details.problem", "What happened");
     /// The first text, otherwise.
-    pub const WHAT_DO_YOU_THINK: TextEntry = entry("feedback.details.feedback", "What do you think");
+    pub const WHAT_DO_YOU_THINK: TextEntry =
+        entry("feedback.details.feedback", "What do you think");
     /// The second text, for a problem.
     pub const WHAT_EXPECTED: TextEntry = entry("feedback.wanted.problem", "What you expected");
     /// The second text, otherwise.
-    pub const WHAT_BETTER: TextEntry = entry("feedback.wanted.feedback", "What would make it better");
+    pub const WHAT_BETTER: TextEntry =
+        entry("feedback.wanted.feedback", "What would make it better");
     /// The count of characters under a text, from near its limit on. N is the
     /// count and LIMIT the most the field takes.
     pub const COUNT: TextEntry = entry("feedback.count", "N of LIMIT characters");
@@ -914,7 +916,8 @@ texts! {
     /// rounded up.
     pub const FILE_BOX: TextEntry = entry("feedback.file.box", "KIND: FILE (N KB)");
     /// The mark of a diagnostics log that holds network addresses.
-    pub const HOLDS_ADDRESSES: TextEntry = entry("feedback.file.addresses", "Holds network addresses");
+    pub const HOLDS_ADDRESSES: TextEntry =
+        entry("feedback.file.addresses", "Holds network addresses");
     /// The last box.
     pub const SETTINGS_BOX: TextEntry = entry("feedback.settings", "Settings (without your name)");
     /// With no file to offer.

@@ -314,7 +314,7 @@ impl BattleState {
 mod tests {
     use super::*;
     use crate::state::{effective_stats, tech_mask};
-    use crate::testing::{SLOT_1, battle_of as battle, point, unit_on_team as unit};
+    use crate::testing::{SLOT_1, battle_of, point, unit_on_team};
 
     #[test]
     fn section_6_5_a_tech_mask_has_bit_number_minus_one_for_each_tech() {
@@ -330,13 +330,13 @@ mod tests {
 
     #[test]
     fn r6_3_a_unit_is_found_by_its_id_dead_or_alive() {
-        let mut state = battle(
+        let mut state = battle_of(
             &[0, 1],
             Vec::new(),
             vec![
-                unit(3, 0, UnitKind::Striker, point(100, 100)),
-                unit(7, 0, UnitKind::Chaff, point(120, 100)),
-                unit(SLOT_1 | 2, 1, UnitKind::Ranger, point(900, 100)),
+                unit_on_team(3, 0, UnitKind::Striker, point(100, 100)),
+                unit_on_team(7, 0, UnitKind::Chaff, point(120, 100)),
+                unit_on_team(SLOT_1 | 2, 1, UnitKind::Ranger, point(900, 100)),
             ],
         );
         state.units[1].alive = false;
@@ -356,7 +356,7 @@ mod tests {
 
     #[test]
     fn a_player_is_found_by_slot() {
-        let mut state = battle(&[0, 1], Vec::new(), Vec::new());
+        let mut state = battle_of(&[0, 1], Vec::new(), Vec::new());
         assert_eq!(state.player(Slot(1)).map(|p| p.team), Some(TeamId(1)));
         assert!(state.player(Slot(2)).is_none());
 
@@ -372,12 +372,12 @@ mod tests {
     #[test]
     fn a_units_stats_and_techs_are_those_of_its_owner_for_its_kind() {
         let striker = UnitKind::Striker as usize;
-        let mut state = battle(
+        let mut state = battle_of(
             &[0, 1],
             Vec::new(),
             vec![
-                unit(1, 0, UnitKind::Striker, point(100, 100)),
-                unit(SLOT_1 | 1, 1, UnitKind::Striker, point(900, 100)),
+                unit_on_team(1, 0, UnitKind::Striker, point(100, 100)),
+                unit_on_team(SLOT_1 | 1, 1, UnitKind::Striker, point(900, 100)),
             ],
         );
         let bought = [Tech::HardenedFrame, Tech::ArmourPierce];

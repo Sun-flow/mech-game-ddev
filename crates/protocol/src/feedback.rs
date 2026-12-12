@@ -6,6 +6,9 @@
 //! order of the fields below); `mech-harness feedback` reads one back. A
 //! feedback file never holds the display name, chat text, the relay
 //! address, the log folder or any full path (HR7, LG6).
+//!
+//! The `code()` and `ALL` of each enum of codes come from `word_enum!`
+//! (`words.rs`).
 
 use std::fmt;
 

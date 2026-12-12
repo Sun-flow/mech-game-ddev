@@ -109,14 +109,16 @@ texts! {
     pub const PENDING: TextEntry = entry("round_result.pending", "pending");
 
     /// Section 10.7: under the loser's line.
-    pub const SURVIVORS_WORTH: TextEntry = entry("round_result.survivors_worth", "survivors worth N");
+    pub const SURVIVORS_WORTH: TextEntry =
+        entry("round_result.survivors_worth", "survivors worth N");
 
     /// Section 10.7: under each line on a timeout.
     pub const ENEMY_UNITS_ALIVE: TextEntry =
         entry("round_result.enemy_units_alive", "N enemy units alive: -N");
 
     /// Section 10.7, "Checking" (R7.22), with the debug tools on.
-    pub const CHECKING: TextEntry = entry("round_result.checking", "Checking with the other player...");
+    pub const CHECKING: TextEntry =
+        entry("round_result.checking", "Checking with the other player...");
 
     /// Section 10.7, "Not verified" on attempt 0 (R7.12), with the debug tools
     /// on.

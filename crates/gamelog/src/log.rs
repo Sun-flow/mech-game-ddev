@@ -325,8 +325,13 @@ fn own_warnings_allowed(levels: &SharedLevels) -> bool {
 /// and its text.
 fn own_warn_line(message: &str) -> (SystemTime, String) {
     let time = SystemTime::now();
-    let (level, target) = (tracing::Level::WARN, diagnostics::OWN_TARGET);
-    (time, diagnostics::line(time, &level, target, message))
+    let line = diagnostics::line(
+        time,
+        &tracing::Level::WARN,
+        diagnostics::OWN_TARGET,
+        message,
+    );
+    (time, line)
 }
 
 /// [`own_warn_line`] as a job for the writer.

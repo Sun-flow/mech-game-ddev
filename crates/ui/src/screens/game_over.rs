@@ -95,7 +95,8 @@ texts! {
     );
 
     /// Section 10.8: the reason, on life points.
-    pub const REACHED_ZERO: TextEntry = entry("game_over.reached_zero", "NAME reached 0 LP in round N");
+    pub const REACHED_ZERO: TextEntry =
+        entry("game_over.reached_zero", "NAME reached 0 LP in round N");
 
     /// Section 10.8: the reason, a surrender.
     pub const SURRENDERED: TextEntry = entry("game_over.surrendered", "NAME surrendered");
@@ -122,7 +123,8 @@ texts! {
     );
 
     /// Section 10.8: the reason when both players reached 0 LP.
-    pub const BOTH_OUT: TextEntry = entry("game_over.both_out", "Both players reached 0 LP in round N");
+    pub const BOTH_OUT: TextEntry =
+        entry("game_over.both_out", "Both players reached 0 LP in round N");
 
     /// Section 10.8: the reason when both plans were invalid.
     pub const BOTH_INVALID: TextEntry = entry(
@@ -139,7 +141,8 @@ texts! {
         entry("game_over.did_not_count_many", "Did not count: rounds N");
 
     /// A round named in the warning line that was not verified.
-    pub const ROUND_NOT_VERIFIED: TextEntry = entry("game_over.round_not_verified", "N (not verified)");
+    pub const ROUND_NOT_VERIFIED: TextEntry =
+        entry("game_over.round_not_verified", "N (not verified)");
 
     /// A round named in the warning line that was not confirmed.
     pub const ROUND_NOT_CONFIRMED: TextEntry =

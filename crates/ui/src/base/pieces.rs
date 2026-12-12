@@ -94,7 +94,8 @@ texts! {
         entry("base.banner.waiting_for", "Waiting for NAME (M:SS)");
 
     /// Section 10.1, "Banner".
-    pub const BANNER_DISCONNECTED: TextEntry = entry("base.banner.disconnected", "NAME disconnected");
+    pub const BANNER_DISCONNECTED: TextEntry =
+        entry("base.banner.disconnected", "NAME disconnected");
 
     /// Section 10.1, "Banner".
     pub const BANNER_CONNECTION_LOST: TextEntry =

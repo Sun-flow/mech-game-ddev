@@ -127,7 +127,8 @@ texts! {
     pub const ROLE_BARRIER: TextEntry = entry("draft_ban.role.barrier", "barrier");
 
     /// The role: the Interceptor (R8.7).
-    pub const ROLE_INTERCEPTS: TextEntry = entry("draft_ban.role.intercepts", "shoots down rockets");
+    pub const ROLE_INTERCEPTS: TextEntry =
+        entry("draft_ban.role.intercepts", "shoots down rockets");
 }
 
 /// Section 10.4: the role of a kind, put together from data: its category

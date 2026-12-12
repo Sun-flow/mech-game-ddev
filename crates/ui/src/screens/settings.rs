@@ -981,7 +981,8 @@ texts! {
     pub const LOG_FOLDER_DEFAULT: TextEntry =
         entry("settings.log_folder.default", "Log folder: default");
     /// Logging: the log folder was set in the file or with `--log-dir`.
-    pub const LOG_FOLDER_CUSTOM: TextEntry = entry("settings.log_folder.custom", "Log folder: custom");
+    pub const LOG_FOLDER_CUSTOM: TextEntry =
+        entry("settings.log_folder.custom", "Log folder: custom");
     /// Game event level.
     pub const EVENTS_NORMAL: TextEntry = entry("settings.event_level.normal", "Normal");
     /// Game event level.
@@ -1046,7 +1047,8 @@ texts! {
         "Tab, Enter, Space, Escape and the arrow keys need Ctrl or Alt.",
     );
     /// "On a conflict the page names the other action".
-    pub const CONFLICT: TextEntry = entry("settings.key.conflict", "KEY is already used by ACTION.");
+    pub const CONFLICT: TextEntry =
+        entry("settings.key.conflict", "KEY is already used by ACTION.");
     /// The conflict's action.
     pub const SWAP: TextEntry = entry("settings.key.swap", "Swap");
 

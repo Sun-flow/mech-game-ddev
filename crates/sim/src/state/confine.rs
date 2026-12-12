@@ -121,14 +121,14 @@ mod tests {
     use super::*;
     use crate::data::Wall;
     use crate::num::{len, within};
-    use crate::testing::{RAW_1, battle_of as battle, point, whole};
+    use crate::testing::{RAW_1, battle_of, point, whole};
 
     /// A wall whose rectangle is x 820 to 860, y 380 to 580. Grown by 15 it
     /// holds the cell centres x 805 to 875 and y 365 to 595, so its blocked
     /// rectangle is xl = 800, xr = 880 less raw 1, yt = 360, yb = 600 less
     /// raw 1.
     fn one_wall() -> BattleState {
-        battle(
+        battle_of(
             &[0, 1],
             vec![Wall {
                 centre: point(840, 480),
@@ -154,7 +154,7 @@ mod tests {
         ] {
             assert_eq!(confine_position(&state, pos, whole(10)), pos);
         }
-        let no_walls = battle(&[0, 1], Vec::new(), Vec::new());
+        let no_walls = battle_of(&[0, 1], Vec::new(), Vec::new());
         assert_eq!(
             confine_position(&no_walls, point(840, 480), whole(10)),
             point(840, 480)
@@ -217,7 +217,7 @@ mod tests {
             half_width: Fx::from_int(30),
             half_height: Fx::from_int(60),
         };
-        let state = battle(&[0, 1], vec![pillar(504), pillar(1_176)], Vec::new());
+        let state = battle_of(&[0, 1], vec![pillar(504), pillar(1_176)], Vec::new());
         assert_eq!(
             confine_position(&state, point(442, 1_176), whole(5)),
             at(whole(430) - RAW_1, whole(1_176))
@@ -256,7 +256,7 @@ mod tests {
         // y - yt = yb - y, with both sides further: top before bottom. The
         // rectangle is 80 wide and 240 high, so its middle row is nearer to
         // the left and right; a wall wider than high shows it.
-        let wide = battle(
+        let wide = battle_of(
             &[0, 1],
             vec![Wall {
                 centre: point(840, 480),
@@ -346,7 +346,7 @@ mod tests {
             half_width: Fx::from_int(5),
             half_height: Fx::from_int(5),
         };
-        let mut state = battle(&[0, 1], vec![wall(400), wall(440)], Vec::new());
+        let mut state = battle_of(&[0, 1], vec![wall(400), wall(440)], Vec::new());
         let start = point(420, 500);
         let (left_corner, right_corner) = (point(405, 485), point(435, 485));
         // R6.14 rounds the length down and each coordinate towards zero, so
@@ -374,7 +374,7 @@ mod tests {
         // The arena is 960 along x by 1,680 along y: a radius of 10 keeps x
         // in 10 to 950 and y in 10 to 1,670; a radius of 15, x in 15 to 945;
         // a radius of 5, y up to 1,675.
-        let state = battle(&[0, 1], Vec::new(), Vec::new());
+        let state = battle_of(&[0, 1], Vec::new(), Vec::new());
         assert_eq!(
             confine_position(&state, point(-5, 2_000), whole(10)),
             point(10, 1_670)

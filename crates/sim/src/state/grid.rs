@@ -207,10 +207,10 @@ mod tests {
     use super::*;
     use crate::data::UnitKind;
     use crate::num::{Rng, within};
-    use crate::testing::{SLOT_1, battle_of as battle, point, unit_on_team as unit, whole};
+    use crate::testing::{SLOT_1, battle_of, point, unit_on_team, whole};
 
     fn built(units: Vec<Unit>) -> (BattleState, UniformGrid) {
-        let state = battle(&[0, 1], Vec::new(), units);
+        let state = battle_of(&[0, 1], Vec::new(), units);
         let mut grid = UniformGrid::default();
         grid.rebuild(&state);
         (state, grid)
@@ -238,7 +238,7 @@ mod tests {
                     y: coordinate(1_680),
                 };
                 let id = if n % 2 == 0 { n } else { SLOT_1 | n };
-                unit(id, (id >> 24) as u8, UnitKind::Chaff, pos)
+                unit_on_team(id, (id >> 24) as u8, UnitKind::Chaff, pos)
             })
             .collect::<Vec<_>>()
             .into_iter()
@@ -254,7 +254,7 @@ mod tests {
         let (state, grid) = built(Vec::new());
         assert!(found(&grid, &state, point(100, 100), whole(5_000)).is_empty());
         // A grid that was never rebuilt finds nothing either.
-        let (state, _) = built(vec![unit(1, 0, UnitKind::Chaff, point(100, 100))]);
+        let (state, _) = built(vec![unit_on_team(1, 0, UnitKind::Chaff, point(100, 100))]);
         let never_built = UniformGrid::default();
         assert!(found(&never_built, &state, point(100, 100), whole(50)).is_empty());
     }
@@ -262,9 +262,9 @@ mod tests {
     #[test]
     fn r6_12_the_distance_itself_counts() {
         let (state, grid) = built(vec![
-            unit(1, 0, UnitKind::Chaff, point(100, 100)),
-            unit(2, 0, UnitKind::Chaff, point(130, 140)),
-            unit(3, 0, UnitKind::Chaff, point(160, 100)),
+            unit_on_team(1, 0, UnitKind::Chaff, point(100, 100)),
+            unit_on_team(2, 0, UnitKind::Chaff, point(130, 140)),
+            unit_on_team(3, 0, UnitKind::Chaff, point(160, 100)),
         ]);
         // Unit 2 is exactly 50 from (100, 100); unit 3 is 60 away.
         assert_eq!(found(&grid, &state, point(100, 100), whole(50)), [1, 2]);
@@ -284,12 +284,12 @@ mod tests {
     fn r6_5_the_list_is_in_ascending_id_order_across_cells_and_teams() {
         // Listed by ID; the positions run the other way across several cells.
         let (state, grid) = built(vec![
-            unit(1, 0, UnitKind::Chaff, point(390, 300)),
-            unit(2, 0, UnitKind::Chaff, point(210, 300)),
-            unit(3, 0, UnitKind::Chaff, point(300, 210)),
-            unit(SLOT_1 | 1, 1, UnitKind::Chaff, point(300, 390)),
-            unit(SLOT_1 | 2, 1, UnitKind::Chaff, point(300, 300)),
-            unit(SLOT_1 | 3, 1, UnitKind::Chaff, point(300, 300)),
+            unit_on_team(1, 0, UnitKind::Chaff, point(390, 300)),
+            unit_on_team(2, 0, UnitKind::Chaff, point(210, 300)),
+            unit_on_team(3, 0, UnitKind::Chaff, point(300, 210)),
+            unit_on_team(SLOT_1 | 1, 1, UnitKind::Chaff, point(300, 390)),
+            unit_on_team(SLOT_1 | 2, 1, UnitKind::Chaff, point(300, 300)),
+            unit_on_team(SLOT_1 | 3, 1, UnitKind::Chaff, point(300, 300)),
         ]);
         assert_eq!(
             found(&grid, &state, point(300, 300), whole(90)),
@@ -303,9 +303,9 @@ mod tests {
     #[test]
     fn only_living_units_are_found() {
         let mut units = vec![
-            unit(1, 0, UnitKind::Chaff, point(100, 100)),
-            unit(2, 0, UnitKind::Chaff, point(105, 100)),
-            unit(3, 0, UnitKind::Chaff, point(110, 100)),
+            unit_on_team(1, 0, UnitKind::Chaff, point(100, 100)),
+            unit_on_team(2, 0, UnitKind::Chaff, point(105, 100)),
+            unit_on_team(3, 0, UnitKind::Chaff, point(110, 100)),
         ];
         // Dead at the rebuild.
         units[0].alive = false;
@@ -318,7 +318,8 @@ mod tests {
 
     #[test]
     fn the_grid_answers_for_the_positions_at_the_last_rebuild() {
-        let (mut state, mut grid) = built(vec![unit(1, 0, UnitKind::Chaff, point(100, 100))]);
+        let (mut state, mut grid) =
+            built(vec![unit_on_team(1, 0, UnitKind::Chaff, point(100, 100))]);
         state.units[0].pos = point(900, 500);
         assert_eq!(found(&grid, &state, point(100, 100), whole(10)), [1]);
         assert!(found(&grid, &state, point(900, 500), whole(10)).is_empty());
@@ -330,11 +331,11 @@ mod tests {
     #[test]
     fn a_unit_added_after_the_rebuild_is_not_found_and_shifts_nothing() {
         let (mut state, mut grid) = built(vec![
-            unit(5, 0, UnitKind::Chaff, point(100, 100)),
-            unit(SLOT_1 | 5, 1, UnitKind::Chaff, point(110, 100)),
+            unit_on_team(5, 0, UnitKind::Chaff, point(100, 100)),
+            unit_on_team(SLOT_1 | 5, 1, UnitKind::Chaff, point(110, 100)),
         ]);
         // A spawned unit of slot 0 sorts between the two (R6.19).
-        let spawned = unit(0x0080_0001, 0, UnitKind::Chaff, point(105, 100));
+        let spawned = unit_on_team(0x0080_0001, 0, UnitKind::Chaff, point(105, 100));
         state.units.insert(1, spawned);
         let mut out = Vec::new();
         grid.units_within(&state, point(100, 100), whole(30), &mut out);
@@ -419,8 +420,8 @@ mod tests {
     fn units_outside_the_arena_are_still_found() {
         // No rule puts a unit there; the grid must not lose one all the same.
         let (state, grid) = built(vec![
-            unit(1, 0, UnitKind::Chaff, point(-20, -20)),
-            unit(2, 0, UnitKind::Chaff, point(980, 1_710)),
+            unit_on_team(1, 0, UnitKind::Chaff, point(-20, -20)),
+            unit_on_team(2, 0, UnitKind::Chaff, point(980, 1_710)),
         ]);
         assert_eq!(found(&grid, &state, point(0, 0), whole(30)), [1]);
         // (980, 1,710) is 20 and 30 beyond the far corner (960, 1,680):
@@ -440,7 +441,7 @@ mod tests {
         for unit in state.units.iter_mut().step_by(11) {
             unit.alive = false;
         }
-        let spawned = unit(0x0080_0001, 0, UnitKind::Chaff, point(480, 840));
+        let spawned = unit_on_team(0x0080_0001, 0, UnitKind::Chaff, point(480, 840));
         let at = state.units.partition_point(|other| other.id < spawned.id);
         state.units.insert(at, spawned);
 
@@ -487,7 +488,7 @@ mod tests {
         for unit in units.iter_mut().step_by(5) {
             unit.alive = false;
         }
-        let state = battle(&[0, 1], Vec::new(), units);
+        let state = battle_of(&[0, 1], Vec::new(), units);
         let wanted = |unit: &Unit| unit.kind == UnitKind::Sentinel && unit.team.0 == 1;
         let mut grid = UniformGrid::default();
         // What an earlier rebuild held is forgotten.

@@ -5,6 +5,9 @@
 //! (the time) and `instance`. A log never contains display names, chat text,
 //! network addresses, user or machine names, or full paths (HR7): players
 //! appear only as their slot.
+//!
+//! The `name()` and `ALL` of each enum of words come from `word_enum!`
+//! (`words.rs`).
 
 use sim::{PlanFault, RoundOutcome, RoundPlan, Slot, TeamId, UnitId, UnitKind};
 

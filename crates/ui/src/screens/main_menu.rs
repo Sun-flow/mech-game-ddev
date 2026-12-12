@@ -685,7 +685,8 @@ texts! {
     /// could not be reached.
     pub const RETRY: TextEntry = entry("main_menu.retry", "Retry");
     /// The message line: "The host closed the lobby.".
-    pub const NOTICE_CLOSED: TextEntry = entry("main_menu.notice.closed", "The host closed the lobby.");
+    pub const NOTICE_CLOSED: TextEntry =
+        entry("main_menu.notice.closed", "The host closed the lobby.");
     /// The message line: "Connection lost.".
     pub const NOTICE_LOST: TextEntry = entry("main_menu.notice.lost", "Connection lost.");
     /// The message line: a match file could not be read.
@@ -720,7 +721,8 @@ texts! {
         "The host is on version X and you are on version Y. Both players need the same version.",
     );
     /// Section 7.3: what stands for X when the host gave no version.
-    pub const ANOTHER_VERSION: TextEntry = entry("main_menu.join.another_version", "another version");
+    pub const ANOTHER_VERSION: TextEntry =
+        entry("main_menu.join.another_version", "another version");
     /// Section 7.3: `Refuse` 2.
     pub const FAILED_FULL: TextEntry = entry("main_menu.join.full", "That match is full.");
     /// Section 7.3: `Refuse` 3.

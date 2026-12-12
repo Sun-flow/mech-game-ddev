@@ -131,7 +131,10 @@ texts! {
     pub const IN_SYNC: TextEntry = entry("battle.sync.in_sync", "In sync (tick N)");
 
     /// Section 7.5: the sync line while another player's digests lag.
-    pub const WAITING_FOR_CHECK: TextEntry = entry("battle.sync.waiting", "Waiting for the other player's check");
+    pub const WAITING_FOR_CHECK: TextEntry = entry(
+        "battle.sync.waiting",
+        "Waiting for the other player's check",
+    );
 
     /// Section 7.5: the sync line from the first mismatch on.
     pub const RESULTS_DIFFER: TextEntry = entry("battle.sync.differ", "Results differ");
@@ -165,7 +168,10 @@ texts! {
     pub const CARD_THIS_ROUND: TextEntry = entry("battle.card.this_round", "This round");
 
     /// Section 10.6: a unit's card, its statistics this round.
-    pub const CARD_STATISTICS: TextEntry = entry("battle.card.statistics", "dealt DEALT · soaked SOAKED · kills KILLS");
+    pub const CARD_STATISTICS: TextEntry = entry(
+        "battle.card.statistics",
+        "dealt DEALT · soaked SOAKED · kills KILLS",
+    );
 }
 
 /// The placeholder of a speed in a text: "In use: SPEED.".
