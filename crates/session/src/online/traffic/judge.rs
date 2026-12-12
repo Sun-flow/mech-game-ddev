@@ -11,10 +11,8 @@ use protocol::report::ReportDigest;
 use sim::Slot;
 use sim::data::rule_constants;
 
+use crate::constants::DIGEST_EVERY_TICKS;
 use crate::online::state::{MatchSnap, Received, Stage, Step, Watch};
-
-/// R6.28: a digest is taken at every tick that is a multiple of this.
-const DIGEST_EVERY_TICKS: u32 = 30;
 
 /// What the receiver does with a message (the table of R7.19).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

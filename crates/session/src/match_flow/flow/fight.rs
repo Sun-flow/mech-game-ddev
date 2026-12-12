@@ -3,28 +3,24 @@
 
 use ai::LastRound;
 use protocol::event::{EventKind, LpChange, PhaseName, PlayerCount};
-use protocol::hash::{round_seed, state_digest};
+use protocol::hash::round_seed;
 use protocol::match_file::{AttemptStatus, FileEndReason, MatchOutcome, OutReason};
 use protocol::message::{self as wire, PhaseKind, SeatKind};
 use protocol::{EventContext, GameEvent, Message, Nonce, StateDigest};
 use sim::rules::{
     MatchDecision, apply_round_result, match_decision, record_statistics, round_result,
 };
-use sim::state::{BattleStatus, TickFrame, create_battle, step, write_state_bytes};
+use sim::state::{BattleStatus, TickFrame, create_battle, step};
 use sim::{BattleEvent, BattleState, RoundResult, Slot, Unit, UnitId, Vec2};
 
 use super::Ctx;
 use super::game::{Match, MatchPhase, timer_ms};
 use super::statistics;
-use crate::constants::FLOW_CONSTANTS;
+use crate::constants::{DIGEST_EVERY_TICKS, FLOW_CONSTANTS, digest_of};
 use crate::match_flow::fault::corrupt_if_due;
 use crate::match_flow::pacing::BattlePacer;
 use crate::output::PresentationEvent;
 use crate::view::{DamageRow, MatchEnd, PlayMode, RoundCheck, RoundSummary, TickDigest};
-
-/// R6.28: a digest is taken after every tick whose new tick value is a
-/// multiple of this.
-const DIGEST_EVERY_TICKS: u32 = 30;
 
 /// One battle of a round, and its Result screen once it is over.
 #[derive(Debug)]
@@ -68,13 +64,6 @@ pub(super) struct Ended {
     pub(super) left_ms: u32,
     /// Whether the screen is done: what remains is the host's `Phase`.
     pub(super) done: bool,
-}
-
-/// R6.27: the digest of a battle state.
-fn digest_of(battle: &BattleState) -> StateDigest {
-    let mut bytes = Vec::new();
-    write_state_bytes(battle, &mut bytes);
-    state_digest(&bytes)
 }
 
 /// How many units of the battle each player has that satisfy `counted`, in
