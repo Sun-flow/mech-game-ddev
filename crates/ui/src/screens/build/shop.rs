@@ -78,6 +78,8 @@ pub(super) fn show(
     let kinds = offered(build);
     let fill_colour = team_fill(build, looks);
     let mut chosen = None;
+    let mut hovered = None;
+    let mut focused = None;
     ScrollArea::vertical()
         .id_salt("build_shop_items")
         .auto_shrink([false, false])
@@ -110,9 +112,148 @@ pub(super) fn show(
                 if response.clicked() {
                     chosen = Some(kind);
                 }
+                if let Some(pointer) = response.hover_pos() {
+                    hovered = Some((kind, pointer));
+                } else if response.has_focus() {
+                    focused = Some((kind, response.rect));
+                }
             }
         });
+    // Section 10.5, "The shop's stat block" (Q232): beside the pointer on
+    // an item, or else beside the focused item; never while locked in.
+    if build.planning() {
+        let place = match (hovered, focused) {
+            (Some((kind, pointer)), _) => Some((kind, pointer + egui::vec2(16.0, 16.0))),
+            (None, Some((kind, item))) => Some((
+                kind,
+                egui::pos2(item.right() + ITEM_SPACING_POINTS, item.top()),
+            )),
+            (None, None) => None,
+        };
+        if let Some((kind, at)) = place {
+            stat_block(ui.ctx(), build, looks, fill_colour, kind, at);
+        }
+    }
     chosen
+}
+
+/// The width of the shop's stat block, in points.
+const STAT_BLOCK_POINTS: f32 = 340.0;
+
+/// The shop's stat block (section 10.5; Q232): the kind's shape, the
+/// pack's name, unit count and cost, the kind's one-line summary, and the
+/// pack's effective stats as the selected-pack panel shows them, counting
+/// the local player's techs. It holds no control and takes no click, and it
+/// is painted rather than built of labels: it repeats the item it stands
+/// beside, which already names itself (R11.7). It is moved inside the
+/// window where it would not fit.
+fn stat_block(
+    ctx: &egui::Context,
+    build: &Build<'_>,
+    looks: &Looks,
+    icon_fill: Color32,
+    kind: UnitKind,
+    at: egui::Pos2,
+) {
+    let row = pack(kind);
+    let techs = super::panel::player_techs(build, build.slot(), kind);
+    let lines = super::panel::stat_lines(kind, &techs);
+    let window = ctx.content_rect();
+    let text_colour = colour(COLOURS.text);
+    let muted = colour(COLOURS.muted_text);
+    let body = font(&TextStyle::Body);
+    let small = font(&TextStyle::Small);
+    let margin = PANEL_MARGIN_POINTS / 2.0;
+    let line = BODY_POINTS + 4.0;
+    egui::Area::new(egui::Id::unique("build_shop_stat_block"))
+        .order(egui::Order::Tooltip)
+        .interactable(false)
+        .fixed_pos(at)
+        .constrain_to(window)
+        .show(ctx, |ui| {
+            let painter = ui.painter().clone();
+            let width = STAT_BLOCK_POINTS.min(window.width());
+            let inner = width - 2.0 * margin;
+            let summary = painter.layout(
+                crate::screens::units::summary(kind).to_string(),
+                small.clone(),
+                text_colour,
+                inner,
+            );
+            let height = 2.0 * margin
+                + line
+                + summary.size().y
+                + ITEM_SPACING_POINTS
+                + line * lines.len() as f32;
+            let (rect, _) = ui.allocate_exact_size(egui::vec2(width, height), Sense::hover());
+            painter.rect_filled(rect, CORNER_RADIUS_POINTS, colour(COLOURS.panel));
+            painter.rect_stroke(
+                rect,
+                CORNER_RADIUS_POINTS,
+                Stroke::new(1.0, colour(CONTROL_OUTLINE)),
+                StrokeKind::Inside,
+            );
+            let left = rect.left() + margin;
+            let mut y = rect.top() + margin;
+            let icon =
+                Rect::from_min_size(egui::pos2(left, y + 2.0), egui::Vec2::splat(BODY_POINTS));
+            paint_kind_icon(&painter, icon, &(looks.kind)(kind), icon_fill);
+            painter.text(
+                egui::pos2(left + BODY_POINTS + ITEM_SPACING_POINTS, y),
+                Align2::LEFT_TOP,
+                pack_name(kind),
+                body.clone(),
+                text_colour,
+            );
+            let cost = fill(&texts::COST, &[(NUMBER, &thousands(row.cost.into()))]);
+            painter.text(
+                egui::pos2(rect.right() - margin, y + 2.0),
+                Align2::RIGHT_TOP,
+                format!("{} · {cost}", unit_count(kind)),
+                small.clone(),
+                muted,
+            );
+            y += line;
+            let summary_height = summary.size().y;
+            painter.galley(egui::pos2(left, y), summary, text_colour);
+            y += summary_height + ITEM_SPACING_POINTS;
+            let name_width = lines
+                .iter()
+                .map(|(name, _, _)| {
+                    painter
+                        .layout_no_wrap(name.to_string(), small.clone(), muted)
+                        .size()
+                        .x
+                })
+                .fold(0.0, f32::max);
+            let value_left = left + name_width + 2.0 * ITEM_SPACING_POINTS;
+            for (name, value, base) in lines {
+                painter.text(
+                    egui::pos2(left, y + 2.0),
+                    Align2::LEFT_TOP,
+                    name,
+                    small.clone(),
+                    muted,
+                );
+                let shown = painter.text(
+                    egui::pos2(value_left, y),
+                    Align2::LEFT_TOP,
+                    value,
+                    body.clone(),
+                    text_colour,
+                );
+                if let Some(base) = base {
+                    painter.text(
+                        egui::pos2(shown.right() + ITEM_SPACING_POINTS, y + 2.0),
+                        Align2::LEFT_TOP,
+                        base,
+                        small.clone(),
+                        muted,
+                    );
+                }
+                y += line;
+            }
+        });
 }
 
 /// The local player's team colour, which the shop's icons are filled with.

@@ -769,14 +769,15 @@ fn section_10_5_the_pack_panel_floats_over_the_field() {
 /// R11.1 and section 10.5, "Focus and the field": the field is one stop
 /// between the shop and the toolbar; disabled buttons are no stops. "The
 /// screen opens with focus on the field (Q216)", so Tab goes on from
-/// there, round to the shop, and Shift+Tab from the field reaches the shop.
+/// there, round to the Units icon of the top bar, the first stop (section
+/// 10.15), and the shop, and Shift+Tab from the field reaches the shop.
 #[test]
 fn section_10_5_the_tab_order_is_shop_field_toolbar() {
     let mut harness = started(|_| {});
     assert_eq!(focused_label(&harness).as_deref(), Some("Field"));
     let stops = tab_cycle(&mut harness).expect("a full cycle");
     let labels: Vec<_> = stops.iter().map(|stop| stop.label.as_str()).collect();
-    assert_eq!(labels, ["Field", "Grid", "Lock in", "Chaff"]);
+    assert_eq!(labels, ["Field", "Grid", "Lock in", "Units", "Chaff"]);
     assert_eq!(focused_label(&harness).as_deref(), Some("Field"));
     key(&mut harness, Modifiers::SHIFT, Key::Tab);
     assert_eq!(focused_label(&harness).as_deref(), Some("Chaff"));
@@ -1583,7 +1584,8 @@ fn section_10_5_locked_in_disables_every_control() {
     assert!(!harness.state().out.world.grid);
     let stops = tab_cycle(&mut harness).expect("a full cycle");
     let labels: Vec<_> = stops.iter().map(|stop| stop.label.as_str()).collect();
-    assert_eq!(labels, ["Field"]);
+    // The Units icon changes no plan, so it stays (section 10.15).
+    assert_eq!(labels, ["Field", "Units"]);
 }
 
 /// Section 10.5, "Waiting for plans (the Reveal state)": as "Locked in".
@@ -2118,4 +2120,37 @@ fn a123_the_panel_covers_the_arena_for_the_wheel() {
     assert_eq!(panel.x + panel.width, view.x + view.width);
     assert_eq!((panel.y, panel.height), (view.y, view.height));
     assert!(panel.x > full.right() - PANEL_POINTS - 1.0);
+}
+
+/// Section 10.5, "The shop's stat block" (Q232): resting the pointer on a
+/// shop item shows the block beside the pointer, with the kind's summary
+/// and the stats counting the local player's techs: Kestrel owns Range for
+/// the Striker, so range reads 240 beside its base 200. Off the item it
+/// goes; locked in it is not shown.
+#[test]
+fn section_10_5_the_shop_stat_block() {
+    let lines = panel::stat_lines(UnitKind::Striker, &[Tech::RangeBoost]);
+    assert!(lines.contains(&("Range", "240".to_string(), Some("base 200".to_string()))));
+    assert!(lines.contains(&("HP", "600".to_string(), None)));
+    assert!(lines.iter().all(|(name, _, _)| *name != "Min range"));
+
+    let block = egui::Id::unique("build_shop_stat_block");
+    let shown = |harness: &Harness<'_, Driver>| {
+        harness.ctx.memory(|memory| {
+            memory
+                .areas()
+                .visible_last_frame(&egui::LayerId::new(egui::Order::Tooltip, block))
+        })
+    };
+    let mut harness = started(|_| {});
+    assert!(!shown(&harness));
+    harness.get_by_label("Strikers").hover();
+    harness.run_ok();
+    assert!(shown(&harness));
+    let item = harness.get_by_label("Strikers").rect();
+    let below = egui::pos2(item.right() + 600.0, item.center().y);
+    harness.input_mut().events.push(Event::PointerMoved(below));
+    harness.run_ok();
+    harness.step();
+    assert!(!shown(&harness));
 }

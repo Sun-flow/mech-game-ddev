@@ -8,7 +8,7 @@ use settings::{Action, Bindings};
 use super::{Build, Press, State, hint_line, key_or_unbound, paint_tick, paint_warning, texts};
 use crate::base::context::{ScreenContext, text};
 use crate::base::focus;
-use crate::base::pieces::{NUMBER, clock, fill, match_top_bar, thousands};
+use crate::base::pieces::{NUMBER, clock, fill, match_top_bar_with, thousands};
 use crate::base::theme::{
     COLOURS, ITEM_SPACING_POINTS, PANEL_MARGIN_POINTS, SMALL_POINTS, colour, font,
 };
@@ -29,7 +29,7 @@ pub(super) fn top_bar(context: &mut ScreenContext<'_, '_>, build: &Build<'_>) ->
         ],
     );
     let army = thousands(build.army_value().into());
-    match_top_bar(context, move |ui| {
+    let (bar, units) = match_top_bar_with(context, true, move |ui| {
         ui.spacing_mut().item_spacing.x = ITEM_SPACING_POINTS;
         ui.label(round);
         if let Some(timer) = timer {
@@ -38,7 +38,12 @@ pub(super) fn top_bar(context: &mut ScreenContext<'_, '_>, build: &Build<'_>) ->
         labelled(ui, &texts::GOLD, gold);
         labelled(ui, &texts::PACKS, packs);
         labelled(ui, &texts::ARMY_VALUE, army);
-    })
+    });
+    // Section 10.15 (Q233): the Units icon at the bar's right end.
+    if units {
+        context.open(crate::Screen::Units);
+    }
+    bar
 }
 
 /// A value of the top bar with its name in small muted text before it.

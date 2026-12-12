@@ -143,6 +143,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
 
     let column = draw_menu(context, state);
     draw_version(context);
+    draw_units_icon(context);
 
     if state.join.is_some() {
         context.out.menu_open = true;
@@ -407,6 +408,21 @@ fn draw_version(context: &mut ScreenContext<'_, '_>) {
     );
     let rect = Rect::from_min_max(corner.right_bottom() - galley.size(), corner.right_bottom());
     context.ui.put(rect, egui::Label::new(text));
+}
+
+/// Section 10.2: the Units icon in the top right corner, the last stop of
+/// the Tab order, which opens the Units guide (section 10.15).
+fn draw_units_icon(context: &mut ScreenContext<'_, '_>) {
+    let rect = crate::screens::units::corner_rect(context.ui.max_rect());
+    let pressed = context
+        .ui
+        .scope_builder(UiBuilder::new().max_rect(rect), |ui| {
+            crate::screens::units::icon_button(ui, false)
+        })
+        .inner;
+    if pressed.clicked() {
+        context.open(Screen::Units);
+    }
 }
 
 /// The words of a failure of section 7.3.

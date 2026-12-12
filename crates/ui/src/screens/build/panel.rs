@@ -92,29 +92,34 @@ fn divider(ui: &mut Ui) {
     ui.add_space(ITEM_SPACING_POINTS / 2.0);
 }
 
-/// The techs the owner of `pack` has for its kind, in purchase order: what
-/// the match state holds, and for the local player the techs of the draft
-/// plan too.
+/// The techs the owner of `pack` has for its kind, in purchase order.
 fn techs_of(build: &Build<'_>, pack: &FieldPack) -> Vec<Tech> {
+    player_techs(build, pack.owner, pack.kind)
+}
+
+/// The techs the player in `owner` has for `kind`, in purchase order: what
+/// the match state holds, and for the local player the techs of the draft
+/// plan too (Q139). The shop's stat block counts them as the panel does.
+pub(super) fn player_techs(build: &Build<'_>, owner: Slot, kind: UnitKind) -> Vec<Tech> {
     let mut techs: Vec<Tech> = build
         .state()
-        .player(pack.owner)
+        .player(owner)
         .map(|player| {
             player
                 .techs
                 .iter()
-                .filter(|owned| owned.kind == pack.kind)
+                .filter(|owned| owned.kind == kind)
                 .map(|owned| owned.tech)
                 .collect()
         })
         .unwrap_or_default();
-    if pack.owner == build.slot() {
+    if owner == build.slot() {
         techs.extend(
             build
                 .plan()
                 .techs
                 .iter()
-                .filter(|planned| planned.kind == pack.kind as u8)
+                .filter(|planned| planned.kind == kind as u8)
                 .filter_map(|planned| Tech::from_number(planned.tech)),
         );
     }
@@ -137,7 +142,7 @@ fn one_pack(
     });
     ui.add_space(ITEM_SPACING_POINTS / 2.0);
     let techs = techs_of(build, selected);
-    stats(ui, kind, &techs);
+    stats(ui, "build_panel_stats", kind, &techs);
     divider(ui);
     statistics(ui, build, selected.id);
     if selected.owner != build.slot() {
@@ -158,10 +163,14 @@ fn one_pack(
 /// whether it is shown when the kind has none of it.
 type StatRow = (&'static TextEntry, fn(&UnitStats) -> Fx, bool);
 
-/// The rows of the stats: name, effective value, and the base value beside
-/// a changed one. Minimum range, splash and the barrier only where the
-/// kind has them.
-fn stats(ui: &mut Ui, kind: UnitKind, techs: &[Tech]) {
+/// The lines of the stats: name, effective value, and the base value
+/// beside a changed one ("base 200"). Minimum range, splash and the barrier
+/// only where the kind has them. The shop's stat block paints the same
+/// lines (section 10.5).
+pub(crate) fn stat_lines(
+    kind: UnitKind,
+    techs: &[Tech],
+) -> Vec<(&'static str, String, Option<String>)> {
     let base = unit_stats(kind);
     let now = stats_with_techs(kind, techs);
     let rows: [StatRow; 10] = [
@@ -176,22 +185,33 @@ fn stats(ui: &mut Ui, kind: UnitKind, techs: &[Tech]) {
         (&texts::BARRIER_RADIUS, |s| s.barrier_radius, false),
         (&texts::BARRIER_HP, |s| s.barrier_hp, false),
     ];
-    Grid::new("build_panel_stats")
+    rows.into_iter()
+        .filter_map(|(name, value_of, always)| {
+            let (before, after) = (value_of(base), value_of(&now));
+            if !always && before == Fx::ZERO && after == Fx::ZERO {
+                return None;
+            }
+            let changed =
+                (before != after).then(|| fill(&texts::BASE, &[(NUMBER, &number(before))]));
+            Some((text(name), number(after), changed))
+        })
+        .collect()
+}
+
+/// The stats as a grid of three columns: name, value, and the base value
+/// beside a changed one.
+pub(crate) fn stats(ui: &mut Ui, id_salt: &str, kind: UnitKind, techs: &[Tech]) {
+    Grid::new(id_salt)
         .num_columns(3)
         .spacing(egui::vec2(ITEM_SPACING_POINTS * 2.0, 2.0))
         .show(ui, |ui| {
-            for (name, value_of, always) in rows {
-                let (before, after) = (value_of(base), value_of(&now));
-                if !always && before == Fx::ZERO && after == Fx::ZERO {
-                    continue;
-                }
-                ui.label(muted(text(name)));
-                ui.label(number(after));
-                if before == after {
-                    ui.label("");
-                } else {
-                    ui.label(muted(fill(&texts::BASE, &[(NUMBER, &number(before))])));
-                }
+            for (name, value, base) in stat_lines(kind, techs) {
+                ui.label(muted(name));
+                ui.label(value);
+                match base {
+                    Some(base) => ui.label(muted(base)),
+                    None => ui.label(""),
+                };
                 ui.end_row();
             }
         });
