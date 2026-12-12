@@ -54,7 +54,7 @@ The plan, top to bottom. The first unticked box is the next action. Tick a box i
 
 ## Phase 7: for playtesters
 
-- [ ] Package 36: the feedback form and file (`SPECS.md` 10.14 and 13.10, `deliverables/prototype.md` section 3b); then the root `README.md` section "Report a problem or give feedback" points to it
+- [x] Package 36: the feedback form and file (`SPECS.md` 10.14 and 13.10, `deliverables/prototype.md` section 3b); then the root `README.md` section "Report a problem or give feedback" points to it
 
 ## Later
 

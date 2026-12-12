@@ -5,7 +5,7 @@ use protocol::event::{Os, SettingsResetReason};
 use protocol::{EventContext, EventKind, GameEvent};
 use settings::{Action, KeyChord, ResetReason, Settings};
 
-use super::{load_settings, start_events};
+use super::{load_settings, mark_running, start_events};
 use crate::logsink::test_support::temp_folder;
 use crate::random::test_support::FixedBytes;
 
@@ -217,5 +217,39 @@ fn a_settings_file_that_was_reset_writes_settings_reset_after_app_started() {
                 kind: EventKind::SettingsReset { reason: written },
             }
         );
+    }
+}
+
+/// Section 13.1 (Q230): a start writes `INSTANCE.running`; one left by a run
+/// that did not close cleanly gives `unclean_exit` with the start time it
+/// held. A replay and the bench scene write no such file, and look for
+/// none.
+#[test]
+fn section_13_1_the_running_marker() {
+    use crate::logsink::test_support::{Entry, Recording};
+
+    let log = Recording::default();
+    assert_eq!(mark_running(&log, false), (None, Vec::new()));
+    assert!(log.entries().is_empty());
+
+    let log = Recording::default();
+    assert_eq!(mark_running(&log, true), (None, Vec::new()));
+    assert_eq!(log.entries(), [Entry::MarkedRunning]);
+
+    for started in [Some("2026-12-11T09:00:00.000Z".to_string()), None] {
+        let log = Recording {
+            leftover_marker: Some(started.clone()),
+            ..Recording::default()
+        };
+        let (leftover, events) = mark_running(&log, true);
+        assert_eq!(leftover, Some(started.clone()));
+        assert_eq!(
+            events,
+            [GameEvent {
+                context: EventContext::default(),
+                kind: EventKind::UncleanExit { started },
+            }]
+        );
+        assert_eq!(log.entries(), [Entry::MarkedRunning]);
     }
 }

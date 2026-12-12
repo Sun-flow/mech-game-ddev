@@ -8,6 +8,7 @@
 
 use sim::{PlanFault, RoundOutcome, RoundPlan, Slot, TeamId, UnitId, UnitKind};
 
+use crate::feedback::{FeedbackKind, FeedbackScreen, Severity};
 use crate::hash::{Commitment, MatchId, StateDigest};
 use crate::match_file::{AttemptStatus, MatchOutcome, OutReason};
 use crate::message::{BattleSpeed, SeatKind};
@@ -56,8 +57,9 @@ pub enum PathKind {
     Relay,
 }
 
-/// `os` of `app_started`.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+/// `os` of `app_started` and of the feedback file (section 13.10).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Os {
     /// "windows".
     Windows,
@@ -469,6 +471,26 @@ pub enum EventKind {
         /// The file's name only.
         file: String,
     },
+    /// A feedback file is written (section 13.10).
+    FeedbackSaved {
+        /// The file's name only.
+        file: String,
+        /// The About choice.
+        kind: FeedbackKind,
+        /// How bad; `None` for "Not sure" and for what is not a problem.
+        severity: Option<Severity>,
+        /// Where.
+        screen: FeedbackScreen,
+        /// How many files it holds.
+        attachments: u32,
+    },
+    /// The start found that the previous run did not close cleanly
+    /// (section 13.1).
+    UncleanExit {
+        /// The start time the file `INSTANCE.running` held; `None` when it
+        /// held no time in the format of section 13.2.
+        started: Option<String>,
+    },
     /// Detail level. `tick` is in the context.
     UnitDied {
         /// The unit.
@@ -530,6 +552,8 @@ impl EventKind {
             EventKind::Rematch { .. } => "rematch",
             EventKind::MatchEnded { .. } => "match_ended",
             EventKind::MatchFileSaved { .. } => "match_file_saved",
+            EventKind::FeedbackSaved { .. } => "feedback_saved",
+            EventKind::UncleanExit { .. } => "unclean_exit",
             EventKind::UnitDied { .. } => "unit_died",
             EventKind::UnitSpawned { .. } => "unit_spawned",
             EventKind::BarrierBroken { .. } => "barrier_broken",

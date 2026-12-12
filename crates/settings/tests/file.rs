@@ -808,3 +808,93 @@ fn saving_creates_the_folder_and_loading_reads_the_same_settings() {
         to_toml(&Settings::default())
     );
 }
+
+/// The settings as plain data, for the feedback file (section 13.10): the
+/// groups and keys of the file in its order, with its values; the bindings
+/// a table under `controls`, one entry per action that differs from its
+/// default; no `version`.
+#[test]
+fn the_groups_of_the_file_as_plain_data() {
+    use settings::FileValue::{Bool, Integer, Slots, Table, Text};
+    let mut settings = Settings::default();
+    settings.network.display_name = "NAME".to_string();
+    settings.display.vsync = false;
+    settings.interface.health_bars = HealthBars::Always;
+    settings
+        .controls
+        .bindings
+        .set(Action::BuildRotate, 0, Some(chord("KeyY")), false)
+        .expect("a free key");
+    let groups = settings::file::to_groups(&settings);
+    let group_names: Vec<&str> = groups.iter().map(|(name, _)| *name).collect();
+    assert_eq!(
+        group_names,
+        ["display", "controls", "interface", "network", "logging"]
+    );
+    let keys = |group: usize| -> Vec<&str> {
+        groups[group]
+            .1
+            .iter()
+            .map(|(key, _)| key.as_str())
+            .collect()
+    };
+    assert_eq!(
+        keys(0),
+        [
+            "mode",
+            "window_width",
+            "window_height",
+            "monitor",
+            "exclusive_width",
+            "exclusive_height",
+            "exclusive_refresh_mhz",
+            "vsync",
+            "frame_cap",
+            "interface_scale"
+        ]
+    );
+    assert_eq!(
+        keys(1),
+        [
+            "pan_speed",
+            "zoom_speed",
+            "rotation_speed",
+            "edge_scrolling",
+            "camera_easing_ms",
+            "arrows_move_packs",
+            "bindings"
+        ]
+    );
+    assert_eq!(
+        keys(2),
+        [
+            "reduced_motion",
+            "team_patterns",
+            "health_bars",
+            "damage_numbers"
+        ]
+    );
+    assert_eq!(keys(3), ["display_name", "relay"]);
+    assert_eq!(
+        keys(4),
+        [
+            "event_level",
+            "diag_level",
+            "log_dir",
+            "network_diagnostics"
+        ]
+    );
+    assert_eq!(groups[0].1[0].1, Text("windowed".to_string()));
+    assert_eq!(groups[0].1[1].1, Integer(1280));
+    assert_eq!(groups[0].1[7].1, Bool(false));
+    assert_eq!(groups[2].1[2].1, Text("always".to_string()));
+    assert_eq!(groups[3].1[0].1, Text("NAME".to_string()));
+    assert_eq!(groups[4].1[1].1, Text("warn".to_string()));
+    assert_eq!(
+        groups[1].1[6].1,
+        Table(vec![(
+            "build.rotate".to_string(),
+            Slots(["KeyY".to_string(), String::new()])
+        )])
+    );
+}

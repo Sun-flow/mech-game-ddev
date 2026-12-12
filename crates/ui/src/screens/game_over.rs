@@ -56,9 +56,9 @@ pub struct State {
     /// The chooser of "Damage by unit kind"; `None` until it is put on the
     /// local player, where it starts (UI11).
     chooser: Option<Group>,
-    /// Whether Settings was opened from here: focus goes back to it when
-    /// the screen comes back on top (W6).
-    from_settings: bool,
+    /// The button that opened Settings or the Feedback screen from here:
+    /// focus goes back to it when the screen comes back on top (W6).
+    back_from: Option<Button>,
 }
 
 // ---------------------------------------------------------------------------
@@ -357,6 +357,12 @@ pub const SAVED_AS: TextEntry = TextEntry {
     english: "Saved as FILE",
 };
 
+/// Section 10.8: Send feedback (section 10.14).
+pub const SEND_FEEDBACK: TextEntry = TextEntry {
+    key: "game_over.send_feedback",
+    english: "Send feedback",
+};
+
 /// Section 10.8: Settings.
 pub const SETTINGS: TextEntry = TextEntry {
     key: "game_over.settings",
@@ -422,6 +428,7 @@ pub const TEXT: &[TextEntry] = &[
     CANCEL_REMATCH,
     SAVE,
     SAVED_AS,
+    SEND_FEEDBACK,
     SETTINGS,
     MAIN_MENU,
 ];
@@ -880,6 +887,7 @@ const TWO_COLUMNS_POINTS: f32 = 600.0;
 enum Button {
     Rematch,
     Save,
+    Feedback,
     Settings,
     MainMenu,
 }
@@ -903,6 +911,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
         &[
             Button::Rematch,
             Button::Save,
+            Button::Feedback,
             Button::Settings,
             Button::MainMenu,
         ]
@@ -916,13 +925,12 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
         pressed.push(Button::MainMenu);
     }
     // Focus starts on the first control, where the router put it (section
-    // 10.1, Q198); back from Settings it returns to Settings (W6).
-    let focus_on = if context.opened
-        && std::mem::take(&mut state.from_settings)
-        && buttons.contains(&Button::Settings)
-    {
+    // 10.1, Q198); back from Settings or the Feedback screen it returns to
+    // the button that opened it (W6).
+    let back_from = std::mem::take(&mut state.back_from).filter(|_| context.opened);
+    let focus_on = if let Some(button) = back_from.filter(|button| buttons.contains(button)) {
         focus::start_on_nothing(context.egui);
-        Some(Button::Settings)
+        Some(button)
     } else {
         None
     };
@@ -945,7 +953,36 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     );
     let whole = ui.available_rect_before_wrap();
     let line_height = ui.text_style_height(&TextStyle::Body);
-    let footer_height = CONTROL_HEIGHT_POINTS
+    let words_of = |button: Button| match button {
+        Button::Rematch if wants => text(&CANCEL_REMATCH),
+        Button::Rematch => text(&REMATCH),
+        Button::Save => text(&SAVE),
+        Button::Feedback => text(&SEND_FEEDBACK),
+        Button::Settings => text(&SETTINGS),
+        Button::MainMenu => text(&MAIN_MENU),
+    };
+    // The buttons share the row; where their words do not fit side by side
+    // (a narrow window at a large interface scale) they wrap onto a second
+    // row, and the footer grows to hold it (section 10.13).
+    let room = whole.width() - 2.0 * PANEL_MARGIN_POINTS;
+    let count = buttons.len() as f32;
+    // Whole points, so that buttons that just fill the row are not pushed
+    // onto a second one by rounding.
+    let width = ((room - ITEM_SPACING_POINTS * (count - 1.0)) / count)
+        .min(BUTTON_POINTS)
+        .floor();
+    let needed: f32 = buttons
+        .iter()
+        .map(|button| super::settings::shared::button_width(ui, words_of(*button)).max(width))
+        .sum::<f32>()
+        + ITEM_SPACING_POINTS * (count - 1.0);
+    let rows = if needed.ceil() > room.floor() {
+        2.0
+    } else {
+        1.0
+    };
+    let footer_height = rows * CONTROL_HEIGHT_POINTS
+        + (rows - 1.0) * ui.spacing().item_spacing.y
         + 2.0 * ITEM_SPACING_POINTS
         + if kept.is_some() {
             line_height + ITEM_SPACING_POINTS
@@ -973,18 +1010,10 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
                 ui.label(fill(&SAVED_AS, &[(FILE, file)]));
                 ui.add_space(ITEM_SPACING_POINTS);
             }
-            let room = ui.available_width();
-            let count = buttons.len() as f32;
-            let width = ((room - ITEM_SPACING_POINTS * (count - 1.0)) / count).min(BUTTON_POINTS);
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 for button in buttons {
-                    let (words, enabled) = match button {
-                        Button::Rematch if wants => (text(&CANCEL_REMATCH), can_rematch),
-                        Button::Rematch => (text(&REMATCH), can_rematch),
-                        Button::Save => (text(&SAVE), true),
-                        Button::Settings => (text(&SETTINGS), true),
-                        Button::MainMenu => (text(&MAIN_MENU), true),
-                    };
+                    let words = words_of(*button);
+                    let enabled = *button != Button::Rematch || can_rematch;
                     let response = ui.add_enabled(
                         enabled,
                         egui::Button::new(words).min_size(Vec2::new(width, CONTROL_HEIGHT_POINTS)),
@@ -1010,8 +1039,12 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
             }
             Button::Rematch => {}
             Button::Save => context.out.requests.push(AppRequest::KeepMatchFile),
+            Button::Feedback => {
+                state.back_from = Some(Button::Feedback);
+                context.open(Screen::Feedback);
+            }
             Button::Settings => {
-                state.from_settings = true;
+                state.back_from = Some(Button::Settings);
                 context.open(Screen::Settings);
             }
             Button::MainMenu if !left => {

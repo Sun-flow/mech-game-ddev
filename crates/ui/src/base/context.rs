@@ -23,6 +23,10 @@
 //!   opens it too, so a screen asks for it only from a button;
 //! - `open(Screen::Sandbox)` from the main menu with the debug tools on
 //!   (section 13.7);
+//! - `open(Screen::Feedback)` from the main menu, the Escape menu and Game
+//!   over (section 10.14), and [`ScreenContext::open_feedback_after_crash`]
+//!   from the main menu's crash offer (section 10.2). `feedback.open` opens
+//!   it on every screen, which the router does itself;
 //! - `close()` from the screen that is open over another: Settings' Back,
 //!   the Escape menu's Resume, the Sandbox's Back. A press of Escape that the
 //!   open screen did not take closes it too.
@@ -74,9 +78,13 @@ pub struct ScreenContext<'a, 'b> {
 /// session's place shows (section 10.1).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum ScreenRequest {
-    /// Open a screen over the present one: Settings, the Escape menu or the
-    /// Sandbox.
+    /// Open a screen over the present one: Settings, the Escape menu, the
+    /// Feedback screen or the Sandbox.
     Open(Screen),
+    /// Open the Feedback screen from the crash offer of the main menu, with
+    /// About set to "Crash or freeze" and the files of the run that did not
+    /// close offered (section 10.2, Q230).
+    OpenFeedbackAfterCrash,
     /// Close the screen that is open over another, returning to the one
     /// under it with focus where it was: Settings' Back, the Escape menu's
     /// Resume, the Sandbox's Back.
@@ -88,6 +96,13 @@ impl ScreenContext<'_, '_> {
     /// next frame (see the module's documentation for which).
     pub fn open(&mut self, screen: Screen) {
         self.screen_requests.push(ScreenRequest::Open(screen));
+    }
+
+    /// Asks the router to open the Feedback screen from the crash offer
+    /// (section 10.2), from the next frame.
+    pub fn open_feedback_after_crash(&mut self) {
+        self.screen_requests
+            .push(ScreenRequest::OpenFeedbackAfterCrash);
     }
 
     /// Asks the router to close the screen that is open over another, from

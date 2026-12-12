@@ -31,6 +31,7 @@ use winit::window::{Fullscreen, Window, WindowId};
 use crate::clock::{Clock, FramePacer};
 use crate::core::{Core, Effect, WindowInfo};
 use crate::display::{DisplayPlan, MonitorInfo, SMALLEST_WINDOW};
+use crate::feedback::{Launch, launch_command};
 use crate::input::{KeyPress, KeyRoute};
 use crate::keys::{ctrl_and_alt, drop_typed_text, key_name};
 
@@ -133,6 +134,12 @@ impl ApplicationHandler for Shell {
                 let centre = !self.core.settings().display.monitor.is_empty();
                 apply_display(&view.window, &self.monitors, plan, centre);
                 view.window.request_redraw();
+                // Section 13.10: the feedback file names the graphics
+                // interface the device was made on.
+                self.core
+                    .set_graphics_backend(crate::feedback::graphics_backend_of(
+                        &view.renderer.adapter_summary(),
+                    ));
                 self.view = Some(view);
             }
             Err(Unopened::Window(error)) => {
@@ -194,7 +201,11 @@ impl ApplicationHandler for Shell {
         }
 
         match event {
-            WindowEvent::CloseRequested => event_loop.exit(),
+            WindowEvent::CloseRequested => {
+                // Section 13.1: the window's close button is a clean close.
+                self.core.close_cleanly();
+                event_loop.exit();
+            }
             WindowEvent::ModifiersChanged(modifiers) => self.modifiers = modifiers.state(),
             WindowEvent::CursorMoved { position, .. } => {
                 let scale = view.window.scale_factor();
@@ -343,7 +354,11 @@ impl Shell {
     /// operating system.
     fn carry_out(&mut self, event_loop: &ActiveEventLoop, effect: Effect) {
         match effect {
-            Effect::Quit => event_loop.exit(),
+            Effect::Quit => {
+                // Section 13.1: Quit is a clean close.
+                self.core.close_cleanly();
+                event_loop.exit();
+            }
             Effect::BenchFinished { report, status } => {
                 print!("{report}");
                 // Section 13.1: standard output does not show on Windows
@@ -379,6 +394,22 @@ impl Shell {
             }
             Effect::OpenFolder(folder) => {
                 if let Some(child) = open_folder(&folder) {
+                    self.opened.push(child);
+                }
+            }
+            Effect::OpenBrowser(address) => {
+                // Section 10.14: "If the browser cannot be started, the
+                // message line reads 'Could not open the browser.' and a
+                // diagnostics line is written."
+                match launch(&Launch::Browser(address)) {
+                    Some(child) => self.opened.push(child),
+                    None => self.core.browser_failed(),
+                }
+            }
+            Effect::ShowFile(path) => {
+                // As for "Open data folder": a failure is a diagnostics
+                // line and nothing else.
+                if let Some(child) = launch(&Launch::ShowFile(path)) {
                     self.opened.push(child);
                 }
             }
@@ -690,6 +721,30 @@ fn centred(monitor: &MonitorHandle, size: PhysicalSize<u32>) -> PhysicalPosition
         origin.x.saturating_add(offset(area.width, size.width)),
         origin.y.saturating_add(offset(area.height, size.height)),
     )
+}
+
+/// Starts the system's browser or file manager for the feedback form
+/// (section 13.10), the same way as "Open data folder". The address and the
+/// path are never logged: the path holds the user's name.
+fn launch(launch: &Launch) -> Option<Child> {
+    let (program, arguments) = launch_command(launch, cfg!(windows));
+    let started = Command::new(program)
+        .args(arguments)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn();
+    match started {
+        Ok(child) => Some(child),
+        Err(error) => {
+            let what = match launch {
+                Launch::Browser(_) => "the browser",
+                Launch::ShowFile(_) => "the file manager",
+            };
+            tracing::warn!(kind = ?error.kind(), "{what} could not be started");
+            None
+        }
+    }
 }
 
 /// Asks the system's file manager to show `folder` (section 13.1). The path
