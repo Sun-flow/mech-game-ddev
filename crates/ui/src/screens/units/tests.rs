@@ -4,18 +4,10 @@
 
 use egui::{Key, Modifiers};
 use egui_kittest::kittest::{NodeT, Queryable};
-use session::view::{OnlineView, Place, View};
 
 use super::*;
-use crate::base::access::harness::{Fixture, check_screen, press};
-use crate::screens::draft_ban::tests::{driven_harness, focused, shows, shows_part};
-
-fn menu_view() -> View<'static> {
-    View {
-        place: Place::Menu,
-        online: OnlineView::default(),
-    }
-}
+use crate::base::access::harness::{Fixture, check_screen, menu_view, press};
+use crate::base::access::harness::{driven_harness, focused_label, shows, shows_part};
 
 /// R11.8: the guide, open over the main menu, passes the checks of every
 /// screen at every scale: named controls, large enough targets, and a Tab
@@ -34,14 +26,14 @@ fn r11_8_the_guide_passes_the_checks() {
 fn section_10_15_opens_on_chaff_and_the_arrows_choose() {
     let view = menu_view();
     let mut harness = driven_harness(&view, Fixture::default(), show);
-    assert_eq!(focused(&harness).as_deref(), Some("Chaff"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Chaff"));
     assert!(harness.state().state.menu_open, "W6: it is a menu");
     assert!(shows(&harness, "Units"));
     assert!(shows(&harness, "Every kind, before techs"));
     assert!(shows(&harness, "Chaff pack · 18 units · 100 gold · tier 1"));
     assert!(shows(&harness, text(&SUMMARIES[0])));
     press(&mut harness, Modifiers::NONE, Key::ArrowDown);
-    assert_eq!(focused(&harness).as_deref(), Some("Skirmisher"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Skirmisher"));
     assert_eq!(harness.state().state.state.chosen(), UnitKind::Skirmisher);
     assert!(shows(
         &harness,

@@ -2,22 +2,16 @@
 //! 11, on the interface library's test harness.
 
 use egui::{Key, Modifiers, Sense, Shape};
-use session::view::{OnlineView, Place, View};
 
 use super::*;
-use crate::base::access::harness::{Fixture, focused_stop, press, screen_harness, tab_cycle};
+use crate::base::access::harness::{
+    Fixture, focused_label, focused_stop, menu_view, press, screen_harness, tab_cycle,
+};
 use crate::base::context::ScreenContext;
 use crate::base::scale::SMALLEST_WINDOW;
 
 /// The view of a session at the main menu: enough for a screen made of
 /// plain buttons.
-fn menu_view() -> View<'static> {
-    View {
-        place: Place::Menu,
-        online: OnlineView::default(),
-    }
-}
-
 /// Three buttons in reading order.
 fn three_buttons(context: &mut ScreenContext<'_, '_>, _state: &mut ()) {
     egui::CentralPanel::default().show(context.ui, |ui| {
@@ -188,10 +182,6 @@ fn group_row(context: &mut ScreenContext<'_, '_>, row: &mut Row) {
         });
         let _ = ui.button("After");
     });
-}
-
-fn focused_label<S>(harness: &egui_kittest::Harness<'_, S>) -> Option<String> {
-    focused_stop(harness).map(|stop| stop.label)
 }
 
 /// Section 10.1, "Keyboard": a group is one stop; inside it the arrow keys

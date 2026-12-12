@@ -7,26 +7,19 @@ use egui_kittest::kittest::{NodeT, Queryable};
 use protocol::feedback::{
     AttachmentType, FeedbackKind, FeedbackScreen, Ratings, Repeats, Severity,
 };
-use session::view::{OnlineView, Place, View};
+use session::view::View;
 
 use super::*;
+use crate::base::access::harness::{Driven, drive, focused_label, shows, shows_part, stops};
 use crate::base::access::harness::{
-    Fixture, Shown, check_screen, focused_stop, press, screen_harness, small_targets, tab_cycle,
-    unnamed_controls,
+    Fixture, Shown, check_screen, focused_stop, menu_view, press, screen_harness, small_targets,
+    tab_cycle, unnamed_controls,
 };
 use crate::base::context::ScreenRequest;
 use crate::base::scale::{self, SMALLEST_WINDOW};
 use crate::frame::{FeedbackSave, FeedbackStatus, OfferedFile};
-use crate::screens::draft_ban::tests::{Driven, drive, focused, shows, shows_part, stops};
 
 const FILE: &str = "feedback-20261211-101507.json";
-
-fn menu_view() -> View<'static> {
-    View {
-        place: Place::Menu,
-        online: OnlineView::default(),
-    }
-}
 
 /// Files as `game` offers them for a match: the match file, a report, and
 /// one day's logs, the diagnostics log holding network addresses.
@@ -455,16 +448,19 @@ fn section_10_14_choices_go_into_the_answers() {
 fn section_10_14_the_arrow_keys_choose_inside_a_group() {
     let view = menu_view();
     let mut harness = form(&view, with_offered(), opening());
-    assert_eq!(focused(&harness).as_deref(), Some("Bug"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Bug"));
     press(&mut harness, Modifiers::NONE, Key::ArrowRight);
     press(&mut harness, Modifiers::NONE, Key::ArrowRight);
-    assert_eq!(focused(&harness).as_deref(), Some("Connection or results"));
+    assert_eq!(
+        focused_label(&harness).as_deref(),
+        Some("Connection or results")
+    );
     assert_eq!(
         harness.state().state.state.answers.kind,
         Some(FeedbackKind::Net)
     );
     press(&mut harness, Modifiers::NONE, Key::Tab);
-    assert_eq!(focused(&harness).as_deref(), Some("Not sure"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Not sure"));
     press(&mut harness, Modifiers::NONE, Key::ArrowLeft);
     assert_eq!(
         harness.state().state.state.answers.severity,
@@ -508,7 +504,7 @@ fn section_10_14_the_texts_their_limits_and_counts() {
     assert!(details.contains('\n'));
     press(&mut harness, Modifiers::NONE, Key::Tab);
     assert_eq!(
-        focused(&harness).as_deref(),
+        focused_label(&harness).as_deref(),
         Some("What would make it better")
     );
     harness.state_mut().state.state.answers.wanted = "b".repeat(499);
@@ -566,7 +562,7 @@ fn section_10_14_saved() {
     ));
     assert!(!shows(&harness, "Save"));
     assert!(!shows(&harness, "Cancel"));
-    assert_eq!(focused(&harness).as_deref(), Some("Send on GitHub"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Send on GitHub"));
     assert!(shows(
         &harness,
         "Opens a public page in your browser. Your GitHub name shows with what you post. Drag feedback-20261211-101507.json into it."
@@ -610,7 +606,7 @@ fn section_10_14_a_file_too_large_for_github() {
         &harness,
         "Too large for a GitHub issue. Send it yourself."
     ));
-    assert_eq!(focused(&harness).as_deref(), Some("Send it myself"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Send it myself"));
 }
 
 /// The browser could not be started: "Could not open the browser."
@@ -682,7 +678,7 @@ fn section_10_14_leaving_with_answers_asks_first() {
     harness.run_ok();
     assert!(!closed(&harness));
     assert!(shows(&harness, "Discard this feedback?"));
-    assert_eq!(focused(&harness).as_deref(), Some("Keep editing"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Keep editing"));
     click(&mut harness, "Keep editing");
     assert!(!shows(&harness, "Discard this feedback?"));
     assert!(!closed(&harness));

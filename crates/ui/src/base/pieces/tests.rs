@@ -5,35 +5,20 @@
 use egui::{Event, Key, Modifiers};
 use egui_kittest::kittest::{NodeT, Queryable};
 use session::Command;
-use session::view::{Banner, ChatLine, ChatView, OnlineView, Place, View};
-use settings::{Action, Bindings, KeyChord};
+use session::view::{Banner, ChatLine, ChatView, OnlineView, Place};
+use settings::{Action, Bindings};
 use sim::Slot;
 
 use super::chat::{CLOSED_FADE_MS, CLOSED_SHOW_MS, COUNT_FROM, MESSAGE_LIMIT, closed_opacity};
 use super::*;
 use crate::base::access::harness::{
-    Fixture, SampleMatch, ban_phase, check_screen, focused_stop, press, screen_harness, tab_cycle,
-    test_looks,
+    Fixture, SampleMatch, ban_phase, check_screen, chord, focused_label, menu_view, press,
+    screen_harness, tab_cycle, test_looks,
 };
 use crate::base::access::text_table_problems;
 use crate::base::context::ScreenContext;
 use crate::base::scale::SMALLEST_WINDOW;
 use crate::base::text::{TextOwner, parts};
-
-fn chord(text: &str) -> KeyChord {
-    KeyChord::parse(text).expect("a binding")
-}
-
-fn menu_view() -> View<'static> {
-    View {
-        place: Place::Menu,
-        online: OnlineView::default(),
-    }
-}
-
-fn focused_label<S>(harness: &egui_kittest::Harness<'_, S>) -> Option<String> {
-    focused_stop(harness).map(|stop| stop.label)
-}
 
 // ---------------------------------------------------------------------------
 // Texts.

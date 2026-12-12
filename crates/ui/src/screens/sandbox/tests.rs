@@ -9,19 +9,12 @@ use session::view::{BattleView, OnlineView, PhaseView, Place, PlayMode, TickFrac
 use sim::{TechMask, UnitKind, WallLayoutId};
 
 use super::{State, parse_seed, setup, show};
-use crate::base::access::harness::{Fixture, SampleMatch, Shown, press, screen_harness};
+use crate::base::access::harness::{Driven, drive};
+use crate::base::access::harness::{Fixture, SampleMatch, Shown, menu_view, press, screen_harness};
 use crate::base::context::ScreenRequest;
 use crate::debug::{DebugRequest, SandboxRequest, SandboxSetup, SandboxSide, SandboxSpeed};
 use crate::frame::AppRequest;
 use crate::screens::battle::tests::sample_battle;
-use crate::screens::draft_ban::tests::{Driven, drive};
-
-fn menu() -> View<'static> {
-    View {
-        place: Place::Menu,
-        online: OnlineView::default(),
-    }
-}
 
 type Sandbox<'a> = Harness<'a, Shown<Driven<State>>>;
 
@@ -94,7 +87,7 @@ fn section_13_7_run_carries_the_setup() {
     state.sides[1].techs[UnitKind::Chaff as usize] = TechMask(0b101);
     state.seed = "77".to_string();
     state.wall_layout = 4;
-    let view = menu();
+    let view = menu_view();
     let mut harness = harness_with(&view, state);
     click(&mut harness, "Run");
 
@@ -125,7 +118,7 @@ fn section_13_7_run_carries_the_setup() {
 /// the screen, as Escape does.
 #[test]
 fn section_13_7_pause_step_reset_and_back() {
-    let view = menu();
+    let view = menu_view();
     let mut harness = harness_with(&view, State::default());
     click(&mut harness, "Pause");
     assert_eq!(asked(&mut harness), [SandboxRequest::Pause]);
@@ -147,7 +140,7 @@ fn section_13_7_pause_step_reset_and_back() {
 /// The speed choice of 1x, 2x, 4x, 8x and 16x acts at once.
 #[test]
 fn section_13_7_the_speed_choice() {
-    let view = menu();
+    let view = menu_view();
     let mut harness = harness_with(&view, State::default());
     for (label, speed) in [
         ("16x", SandboxSpeed::X16),
@@ -169,7 +162,7 @@ fn section_13_7_run_needs_a_whole_number_as_seed() {
         seed: "abc".to_string(),
         ..State::default()
     };
-    let view = menu();
+    let view = menu_view();
     let harness = harness_with(&view, state);
     let run = harness.get_by_role_and_label(Role::Button, "Run");
     assert!(run.accesskit_node().is_disabled());
@@ -184,7 +177,7 @@ fn section_13_7_run_needs_a_whole_number_as_seed() {
 /// the first is Run.
 #[test]
 fn section_13_7_the_controls_work_by_keyboard() {
-    let view = menu();
+    let view = menu_view();
     let mut harness = harness_with(&view, State::default());
     assert_eq!(
         crate::base::access::harness::focused_stop(&harness).map(|stop| stop.label),
@@ -247,7 +240,7 @@ fn section_13_7_the_battle_is_shown_on_the_battle_screens_view() {
             .is_none()
     );
 
-    let menu = menu();
+    let menu = menu_view();
     let harness = harness_with(&menu, State::default());
     assert!(
         harness

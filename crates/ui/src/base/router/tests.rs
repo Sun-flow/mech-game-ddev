@@ -14,7 +14,8 @@ use sim::{Slot, TeamId};
 
 use super::*;
 use crate::base::access::harness::{
-    Fixture, SampleMatch, ban_phase, check_screen, press, test_looks,
+    Fixture, SampleMatch, ban_phase, check_screen, chord, focused_label, menu_view, press,
+    test_looks,
 };
 use crate::base::scale::{self, SMALLEST_WINDOW};
 
@@ -104,13 +105,6 @@ fn harness(driver: Driver<'_>) -> Harness<'_, Driver<'_>> {
             },
             driver,
         )
-}
-
-fn menu_view() -> View<'static> {
-    View {
-        place: Place::Menu,
-        online: OnlineView::default(),
-    }
 }
 
 /// The screen on top in the last frame.
@@ -820,10 +814,6 @@ fn lobby_chat() -> OnlineView<'static> {
     with_chat(&[])
 }
 
-fn focused_name(harness: &Harness<'_, Driver<'_>>) -> Option<String> {
-    crate::base::access::harness::focused_stop(harness).map(|stop| stop.label)
-}
-
 /// Section 10.11, "In the lobby" (A105): in the lobby chat is a panel docked
 /// on the right and always open, with the players and the field; it is
 /// not a menu, so the lobby keeps its input.
@@ -854,14 +844,14 @@ fn section_10_11_lobby_chat_keys() {
     focus::clear(&harness.ctx);
     harness.run_ok();
     press(&mut harness, Modifiers::NONE, Key::Enter);
-    assert_eq!(focused_name(&harness).as_deref(), Some("Message"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Message"));
     assert!(last(&harness).text_field_focused);
     harness.event(Event::Text("gg".to_string()));
     press(&mut harness, Modifiers::NONE, Key::Enter);
     assert_eq!(commands(&harness), [Command::SendChat("gg".to_string())]);
-    assert_eq!(focused_name(&harness).as_deref(), Some("Message"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Message"));
     press(&mut harness, Modifiers::NONE, Key::Escape);
-    assert_eq!(focused_name(&harness), None);
+    assert_eq!(focused_label(&harness), None);
     assert_eq!(top(&harness), Some(Screen::Lobby));
     assert!(harness.query_by_label("Message").is_some());
 
@@ -869,7 +859,7 @@ fn section_10_11_lobby_chat_keys() {
     harness.step();
     harness.state_mut().fixture.actions.clear();
     harness.run_ok();
-    assert_eq!(focused_name(&harness).as_deref(), Some("Message"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Message"));
 }
 
 /// Chat is hidden while Settings is open over the lobby (Q110), and there
@@ -958,14 +948,14 @@ fn section_10_11_lobby_escape_gives_focus_back() {
     harness.run_ok();
     harness.get_by_label("Stand-in").focus();
     harness.run_ok();
-    assert_eq!(focused_name(&harness).as_deref(), Some("Stand-in"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Stand-in"));
     harness.state_mut().fixture.actions = vec![Action::ChatOpen];
     harness.step();
     harness.state_mut().fixture.actions.clear();
     harness.run_ok();
-    assert_eq!(focused_name(&harness).as_deref(), Some("Message"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Message"));
     press(&mut harness, Modifiers::NONE, Key::Escape);
-    assert_eq!(focused_name(&harness).as_deref(), Some("Stand-in"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Stand-in"));
     assert!(harness.query_by_label("Message").is_some());
 }
 
@@ -993,9 +983,9 @@ fn section_12_10_wasd_move_through_menus() {
     harness.get_by_label("Upper").focus();
     harness.run_ok();
     key(&mut harness, Key::S);
-    assert_eq!(focused_name(&harness).as_deref(), Some("Lower"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Lower"));
     key(&mut harness, Key::W);
-    assert_eq!(focused_name(&harness).as_deref(), Some("Upper"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Upper"));
 }
 
 /// In a text field W is a letter, not a move.
@@ -1040,13 +1030,13 @@ fn section_12_10_wasd_pan_on_build_but_move_in_its_menus() {
     harness.get_by_label("Upper").focus();
     harness.run_ok();
     key(&mut harness, Key::S);
-    assert_eq!(focused_name(&harness).as_deref(), Some("Upper"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Upper"));
 
     ask(&mut harness, ScreenRequest::Open(Screen::EscapeMenu));
     assert_eq!(top(&harness), Some(Screen::EscapeMenu));
-    let first = focused_name(&harness);
+    let first = focused_label(&harness);
     key(&mut harness, Key::S);
-    assert_ne!(focused_name(&harness), first, "S moves in the escape menu");
+    assert_ne!(focused_label(&harness), first, "S moves in the escape menu");
 }
 
 // ---------------------------------------------------------------------------
@@ -1070,14 +1060,6 @@ fn build_harness(sample: &SampleMatch) -> Harness<'_, Driver<'_>> {
     harness.run_ok();
     assert_eq!(top(&harness), Some(Screen::Build));
     harness
-}
-
-fn chord(name: &str) -> settings::KeyChord {
-    settings::KeyChord {
-        key: name.to_string(),
-        ctrl: false,
-        alt: false,
-    }
 }
 
 /// Every key taken over every frame since the last call.
@@ -1126,7 +1108,7 @@ fn draft_edits(harness: &Harness<'_, Driver<'_>>) -> Vec<Command> {
 fn q216_the_build_screen_opens_with_focus_on_the_field() {
     let sample = SampleMatch::new();
     let harness = build_harness(&sample);
-    assert_eq!(focused_name(&harness).as_deref(), Some("Field"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Field"));
 }
 
 /// Section 12.10 (Q216): "On the Build, Battle and Result screens Space
@@ -1140,7 +1122,7 @@ fn q216_space_on_build_buys_nothing_and_is_left_to_its_binding() {
     let mut harness = build_harness(&sample);
     harness.get_by_label(SHOP_ITEM).focus();
     harness.run_ok();
-    assert_eq!(focused_name(&harness).as_deref(), Some(SHOP_ITEM));
+    assert_eq!(focused_label(&harness).as_deref(), Some(SHOP_ITEM));
     taken(&mut harness);
 
     key(&mut harness, Key::Space);
@@ -1150,7 +1132,7 @@ fn q216_space_on_build_buys_nothing_and_is_left_to_its_binding() {
         Vec::new(),
         "and is left to its binding"
     );
-    assert_eq!(focused_name(&harness).as_deref(), Some(SHOP_ITEM));
+    assert_eq!(focused_label(&harness).as_deref(), Some(SHOP_ITEM));
 
     key(&mut harness, Key::Enter);
     assert_eq!(draft_edits(&harness).len(), 1, "Enter still activates");
@@ -1196,7 +1178,7 @@ fn q216_space_activates_in_the_escape_menu_over_build() {
     let mut harness = build_harness(&sample);
     ask(&mut harness, ScreenRequest::Open(Screen::EscapeMenu));
     assert_eq!(top(&harness), Some(Screen::EscapeMenu));
-    assert_eq!(focused_name(&harness).as_deref(), Some("Resume"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Resume"));
 
     key(&mut harness, Key::Space);
     harness.run_ok();
@@ -1212,12 +1194,12 @@ fn q216_resume_over_build_gives_focus_back_to_the_shop_item() {
     let mut harness = build_harness(&sample);
     harness.get_by_label(SHOP_ITEM).focus();
     ask(&mut harness, ScreenRequest::Open(Screen::EscapeMenu));
-    assert_eq!(focused_name(&harness).as_deref(), Some("Resume"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Resume"));
 
     key(&mut harness, Key::Enter);
     harness.run_ok();
     assert_eq!(top(&harness), Some(Screen::Build));
-    assert_eq!(focused_name(&harness).as_deref(), Some(SHOP_ITEM));
+    assert_eq!(focused_label(&harness).as_deref(), Some(SHOP_ITEM));
 }
 
 /// Section 10.6, "Controls" (Q216): "the speed buttons ..., a focused
@@ -1256,7 +1238,7 @@ fn q216_space_on_battle_does_not_press_a_focused_speed_button() {
     harness.get_by_label("1x").focus();
     harness.run_ok();
     key(&mut harness, Key::ArrowRight);
-    assert_eq!(focused_name(&harness).as_deref(), Some("2x"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("2x"));
     taken(&mut harness);
     key(&mut harness, Key::Space);
     assert_eq!(speed_commands(&harness), Vec::new());
@@ -1276,7 +1258,7 @@ fn q216_space_on_battle_does_not_press_a_focused_speed_button() {
     harness.run_ok();
     key(&mut harness, Key::ArrowRight);
     key(&mut harness, Key::ArrowRight);
-    assert_eq!(focused_name(&harness).as_deref(), Some("4x"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("4x"));
     taken(&mut harness);
     key(&mut harness, Key::Space);
     assert_eq!(
@@ -1334,7 +1316,7 @@ fn q216_space_on_result_does_not_continue_and_enter_does() {
     let mut harness = harness(Driver::new(sample.view(phase(), OnlineView::default())));
     harness.run_ok();
     assert_eq!(top(&harness), Some(Screen::RoundResult));
-    assert_eq!(focused_name(&harness).as_deref(), Some("Continue"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Continue"));
     taken(&mut harness);
     key(&mut harness, Key::Space);
     assert_eq!(continues(&harness), 0, "Space does not continue");
@@ -1347,7 +1329,7 @@ fn q216_space_on_result_does_not_continue_and_enter_does() {
     driver.fixture.settings.controls.arrows_move_packs = true;
     let mut harness = self::harness(driver);
     harness.run_ok();
-    assert_eq!(focused_name(&harness).as_deref(), Some("Continue"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Continue"));
     taken(&mut harness);
     key(&mut harness, Key::Space);
     assert_eq!(continues(&harness), 1);
@@ -1365,7 +1347,7 @@ fn q153_a_focused_group_takes_its_arrow_keys() {
     harness.run_ok();
     assert_eq!(taken(&mut harness), Vec::new(), "nothing pressed");
     key(&mut harness, Key::ArrowDown);
-    assert_eq!(focused_name(&harness).as_deref(), Some("Two"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Two"));
     assert!(taken(&mut harness).contains(&chord("ArrowDown")));
 
     harness.key_down(Key::ArrowUp);
@@ -1427,7 +1409,7 @@ fn section_5_4_no_keys_taken_in_a_text_field_or_a_menu() {
 fn q156_space_in_the_field_is_left_to_the_camera() {
     let sample = SampleMatch::new();
     let mut harness = build_harness(&sample);
-    assert_eq!(focused_name(&harness).as_deref(), Some("Field"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Field"));
     taken(&mut harness);
     key(&mut harness, Key::Space);
     assert_eq!(taken(&mut harness), Vec::new());
@@ -1457,10 +1439,10 @@ fn section_10_15_the_main_menu_icon_opens_and_closes_the_guide() {
     press(&mut harness, Modifiers::NONE, Key::Enter);
     assert_eq!(top(&harness), Some(Screen::Units));
     assert!(last(&harness).menu_open, "W6: the guide is a menu");
-    assert_eq!(focused_name(&harness).as_deref(), Some("Chaff"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Chaff"));
     press(&mut harness, Modifiers::NONE, Key::Escape);
     assert_eq!(top(&harness), Some(Screen::MainMenu));
-    assert_eq!(focused_name(&harness).as_deref(), Some("Units"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Units"));
 
     press(&mut harness, Modifiers::NONE, Key::Enter);
     assert_eq!(top(&harness), Some(Screen::Units));
@@ -1477,10 +1459,10 @@ fn section_10_15_the_guide_keeps_the_chosen_kind() {
     ask(&mut harness, ScreenRequest::Open(Screen::Units));
     press(&mut harness, Modifiers::NONE, Key::ArrowDown);
     press(&mut harness, Modifiers::NONE, Key::ArrowDown);
-    assert_eq!(focused_name(&harness).as_deref(), Some("Scout"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Scout"));
     press(&mut harness, Modifiers::NONE, Key::Escape);
     ask(&mut harness, ScreenRequest::Open(Screen::Units));
-    assert_eq!(focused_name(&harness).as_deref(), Some("Scout"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Scout"));
 }
 
 /// Section 10.15 (Q233): from the Build screen the guide opens over it and
