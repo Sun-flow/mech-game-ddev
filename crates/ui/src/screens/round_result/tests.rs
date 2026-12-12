@@ -15,11 +15,11 @@ use sim::{BattleState, Fx, LpLoss, PackId, RoundOutcome, RoundResult, Slot, Team
 
 use super::*;
 use crate::base::access::harness::{Fixture, SampleMatch, arrow_walk_showing, check_screen, press};
-use crate::screens::battle::tests::{fixture, sample_battle};
-use crate::screens::draft_ban::tests::{
-    check_screen_with_debug_tools, driven_harness, focused, shows, shows_part, stops,
+use crate::base::access::harness::{
+    check_screen_with_debug_tools, driven_harness, focused_label, shows, shows_part, stops,
     with_debug_tools,
 };
+use crate::screens::battle::tests::{fixture, sample_battle};
 
 // ---------------------------------------------------------------------------
 // A round to show: the mockup's round 3, Halcyon wins, Kestrel loses 730.
@@ -496,7 +496,7 @@ fn section_10_7_a_verified_round() {
     for absent in ["Checking with the other player...", "Verified"] {
         assert!(!shows(&harness, absent), "`{absent}` is shown");
     }
-    assert_eq!(focused(&harness).as_deref(), Some("Continue"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Continue"));
     let arena = harness.state().state.arena_view;
     assert_eq!((arena.y, arena.height), (48.0, 664.0), "below the top bar");
     assert_eq!(stops(&mut harness), ["Continue", "Damage this round"]);
@@ -526,7 +526,7 @@ fn r7_22_checking() {
     assert!(shows(&harness, "Checking with the other player..."));
     assert!(shows(&harness, "-730 (pending)"));
     assert!(shows(&harness, "pending"));
-    assert!(!crate::screens::draft_ban::tests::shows_part(
+    assert!(!crate::base::access::harness::shows_part(
         &harness,
         "Next round in"
     ));
@@ -813,7 +813,7 @@ fn r7_22_continue_is_sent_once() {
         OnlineView::default(),
     );
     let mut harness = driven_harness(&view, fixture(), show);
-    assert_eq!(focused(&harness).as_deref(), Some("Continue"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Continue"));
     press(&mut harness, Modifiers::NONE, Key::Space);
     press(&mut harness, Modifiers::NONE, Key::Enter);
     harness.get_by_label("Continue").click();
@@ -842,7 +842,7 @@ fn r7_22_waiting_for_the_host() {
     );
     let harness = driven_harness(&view, fixture(), show);
     assert!(shows(&harness, "Waiting for the host..."));
-    assert!(!crate::screens::draft_ban::tests::shows_part(
+    assert!(!crate::base::access::harness::shows_part(
         &harness,
         "Next round in"
     ));
@@ -871,7 +871,10 @@ fn ui10_the_chart_by_keyboard() {
     );
     let mut harness = driven_harness(&view, fixture(), show);
     press(&mut harness, Modifiers::NONE, Key::Tab);
-    assert_eq!(focused(&harness).as_deref(), Some("Damage this round"));
+    assert_eq!(
+        focused_label(&harness).as_deref(),
+        Some("Damage this round")
+    );
     assert!(shows(&harness, "Pack 1: 5,850"));
     press(&mut harness, Modifiers::NONE, Key::ArrowDown);
     assert!(shows(&harness, "Pack 1: 1,200"));
@@ -885,7 +888,7 @@ fn ui10_the_chart_by_keyboard() {
     press(&mut harness, Modifiers::NONE, Key::ArrowUp);
     assert!(shows(&harness, "Pack 1: 5,850"));
     assert_eq!(
-        focused(&harness).as_deref(),
+        focused_label(&harness).as_deref(),
         Some("Damage this round"),
         "the keys stay inside"
     );
@@ -915,7 +918,10 @@ fn r11_8_b_the_arrow_keys_reach_every_row_and_segment() {
     );
     let mut harness = driven_harness(&view, fixture(), show);
     press(&mut harness, Modifiers::NONE, Key::Tab);
-    assert_eq!(focused(&harness).as_deref(), Some("Damage this round"));
+    assert_eq!(
+        focused_label(&harness).as_deref(),
+        Some("Damage this round")
+    );
     let is_caption = |label: &str| label.starts_with("Pack ");
     assert_eq!(
         arrow_walk_showing(&mut harness, Key::ArrowUp, Key::ArrowDown, is_caption)
@@ -928,7 +934,10 @@ fn r11_8_b_the_arrow_keys_reach_every_row_and_segment() {
             .expect("every segment"),
         ["Pack 1: 1,200", "Pack 2: 1,920"]
     );
-    assert_eq!(focused(&harness).as_deref(), Some("Damage this round"));
+    assert_eq!(
+        focused_label(&harness).as_deref(),
+        Some("Damage this round")
+    );
 }
 
 /// Section 10.7, UI10: up to 8 rows show and the list scrolls with the

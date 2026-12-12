@@ -1,176 +1,25 @@
 //! Tests of the Draft/ban screen against SPECS.md section 10.4 (with 10.1,
-//! 11 and R8.29), and the helpers the other screens of package 27 share in
-//! their tests.
+//! 11 and R8.29).
 
 use egui::{Key, Modifiers};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use session::Command;
 use session::view::{BanStage, BanView, Banner, OnlineView, PhaseView, RevealedBan};
-use settings::Action;
 use sim::Slot;
 use sim::data::{UnitKind, packs, rule_constants};
 
 use super::*;
 use crate::base::access::harness::{
-    Fixture, SampleMatch, arrow_walk_across, check_screen, focused_stop, press, screen_harness,
-    small_targets, tab_cycle, unnamed_controls,
+    Fixture, SampleMatch, arrow_walk_across, at_top_centre, check_screen, focused_label, press,
 };
-use crate::base::context::{ScreenContext, ScreenRequest};
-use crate::base::scale::SMALLEST_WINDOW;
-use crate::frame::{AppRequest, UiInput};
-use session::PresentationEvent;
 
-// ---------------------------------------------------------------------------
-// Helpers shared by the tests of package 27's screens.
-// ---------------------------------------------------------------------------
-
-/// A screen's state with what its frames gave: every command and request
-/// over every frame, and the actions and events to hand the next frame.
-#[derive(Debug, Default)]
-pub(crate) struct Driven<S> {
-    pub state: S,
-    pub commands: Vec<Command>,
-    pub requests: Vec<AppRequest>,
-    pub screens: Vec<ScreenRequest>,
-    /// Handed to the next frame only.
-    pub actions: Vec<Action>,
-    /// Handed to the next frame only.
-    pub events: Vec<PresentationEvent>,
-    /// The time of every frame from now on, when set.
-    pub now_ms: Option<u64>,
-    /// What the last frame returned as the arena view and `menu_open`.
-    pub arena_view: camera::ViewRect,
-    pub menu_open: bool,
-}
-
-/// Shows a screen through [`Driven`]: the frame's actions and events come
-/// from it, and what the frame asked is kept in it.
-pub(crate) fn drive<S>(
-    show: fn(&mut ScreenContext<'_, '_>, &mut S),
-) -> impl Fn(&mut ScreenContext<'_, '_>, &mut Driven<S>) + Clone {
-    move |context, driven| {
-        let actions = std::mem::take(&mut driven.actions);
-        let events = std::mem::take(&mut driven.events);
-        let input = UiInput {
-            actions: &actions,
-            events: &events,
-            now_ms: driven.now_ms.unwrap_or(context.input.now_ms),
-            ..*context.input
-        };
-        let mut requests = Vec::new();
-        {
-            let mut inner = ScreenContext {
-                egui: context.egui,
-                input: &input,
-                out: &mut *context.out,
-                ui: &mut *context.ui,
-                opened: context.opened,
-                screen_requests: &mut requests,
-                looks: context.looks,
-            };
-            show(&mut inner, &mut driven.state);
-        }
-        driven.commands.extend(context.out.commands.iter().cloned());
-        driven.requests.extend(context.out.requests.iter().cloned());
-        driven.arena_view = context.out.arena_view;
-        driven.menu_open = context.out.menu_open;
-        driven.screens.extend(requests.iter().copied());
-        context.screen_requests.extend(requests);
-    }
-}
-
-/// A harness at 100% in the smallest window that shows a screen through
-/// [`Driven`].
-pub(crate) fn driven_harness<'a, S: Default + 'a>(
-    view: &'a session::view::View<'a>,
-    fixture: Fixture,
-    show: fn(&mut ScreenContext<'_, '_>, &mut S),
-) -> Harness<'a, crate::base::access::harness::Shown<Driven<S>>> {
-    let mut harness = screen_harness(
-        view,
-        fixture,
-        100,
-        SMALLEST_WINDOW,
-        Driven::default(),
-        drive(show),
-    );
-    harness.run_ok();
-    harness
-}
-
-/// The name of the stop that has focus.
-pub(crate) fn focused<S>(harness: &Harness<'_, S>) -> Option<String> {
-    focused_stop(harness).map(|stop| stop.label)
-}
-
-/// The names of the stops in the order Tab visits them.
-pub(crate) fn stops<S>(harness: &mut Harness<'_, S>) -> Vec<String> {
-    tab_cycle(harness)
-        .expect("a sound Tab cycle")
-        .into_iter()
-        .map(|stop| stop.label)
-        .collect()
-}
-
-/// Whether some node of the accessibility tree has exactly this label.
-pub(crate) fn shows<S>(harness: &Harness<'_, S>, label: &str) -> bool {
-    harness.query_all_by_label(label).next().is_some()
-}
-
-/// Whether some node's label contains this text.
-pub(crate) fn shows_part<S>(harness: &Harness<'_, S>, part: &str) -> bool {
-    harness.query_all_by_label_contains(part).next().is_some()
-}
-
-/// The frame's input with the debug tools on (section 13.7).
-pub(crate) fn with_debug_tools(fixture: Fixture) -> Fixture {
-    let mut fixture = fixture;
-    fixture.app.debug_tools = true;
-    fixture
-}
-
-/// The checks of `check_screen` (R11.8 b and c, section 10.13) with the
-/// debug tools on, which show the verification texts (section 10.1, Q203).
-pub(crate) fn check_screen_with_debug_tools<S: 'static>(
-    view: &session::view::View<'_>,
-    make_state: impl Fn() -> S,
-    show: fn(&mut ScreenContext<'_, '_>, &mut S),
-) {
-    let mut problems = Vec::new();
-    for scale_percent in crate::base::scale::every_scale() {
-        let mut harness = screen_harness(
-            view,
-            with_debug_tools(Fixture::default()),
-            scale_percent,
-            SMALLEST_WINDOW,
-            make_state(),
-            show,
-        );
-        if scale_percent == 100 {
-            problems.extend(unnamed_controls(&harness));
-        }
-        problems.extend(small_targets(&harness));
-        if let Err(problem) = tab_cycle(&mut harness) {
-            problems.push(format!("{scale_percent}%: {problem}"));
-        }
-    }
-    assert!(problems.is_empty(), "{}", problems.join("\n"));
-}
-
-/// Section 10.1 (Q194): on a screen without a top bar, the banner line sits
-/// at the top centre of the screen: the harness draws a region 1,264 points
-/// wide from x = 8, so its centre is at 640. An alert's warning sign (16
-/// points and a gap of 8) stands left of its words and is centred with
-/// them, which moves the words 12 points right.
-pub(crate) fn at_top_centre<S>(harness: &Harness<'_, S>, label: &str) {
-    let rect = harness.get_by_label(label).rect();
-    assert!(
-        (rect.center().x - 640.0).abs() <= 12.5,
-        "`{label}` is not centred: {rect:?}"
-    );
-    assert!(rect.top() < 48.0, "`{label}` is not at the top: {rect:?}");
-}
+// `battle/tests.rs` takes the shared helpers from here, where they were
+// written; they are the test harness's.
+pub(crate) use crate::base::access::harness::{
+    Driven, check_screen_with_debug_tools, drive, driven_harness, focused_label as focused, shows,
+    shows_part, stops, with_debug_tools,
+};
 
 // ---------------------------------------------------------------------------
 // The screen's views.
@@ -283,7 +132,7 @@ fn section_10_4_thirteen_cards_in_order_as_one_stop() {
     let sample = SampleMatch::new();
     let view = sample.view(ban(&[], BanStage::Choosing), OnlineView::default());
     let mut harness = driven_harness(&view, Fixture::default(), show);
-    assert_eq!(focused(&harness).as_deref(), Some("Chaff, Tier 1"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Chaff, Tier 1"));
     for row in packs() {
         let label = format!("{}, Tier {}", kind_name(row.kind), row.tier);
         assert!(shows(&harness, &label), "no card `{label}`");
@@ -304,24 +153,27 @@ fn section_10_4_the_arrow_keys_move_between_cards() {
     let mut harness = driven_harness(&view, Fixture::default(), show);
     assert!(shows_part(&harness, "Pack of 18"), "Chaff's detail line");
     press(&mut harness, Modifiers::NONE, Key::ArrowRight);
-    assert_eq!(focused(&harness).as_deref(), Some("Skirmisher, Tier 1"));
+    assert_eq!(
+        focused_label(&harness).as_deref(),
+        Some("Skirmisher, Tier 1")
+    );
     assert!(
         shows_part(&harness, "Pack of 12"),
         "Skirmisher's detail line"
     );
     press(&mut harness, Modifiers::NONE, Key::ArrowLeft);
-    assert_eq!(focused(&harness).as_deref(), Some("Chaff, Tier 1"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Chaff, Tier 1"));
     // Down: from the row of tier 1 to the row of tier 2, and back up.
     press(&mut harness, Modifiers::NONE, Key::ArrowDown);
-    let below = focused(&harness).expect("a card has focus");
+    let below = focused_label(&harness).expect("a card has focus");
     assert!(below.ends_with("Tier 2"), "{below}");
     press(&mut harness, Modifiers::NONE, Key::ArrowUp);
-    assert_eq!(focused(&harness).as_deref(), Some("Chaff, Tier 1"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Chaff, Tier 1"));
     // Right from the last card of the order stays on it.
     for _ in 0..20 {
         press(&mut harness, Modifiers::NONE, Key::ArrowRight);
     }
-    assert_eq!(focused(&harness).as_deref(), Some("Shield, Tier 3"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Shield, Tier 3"));
 }
 
 /// R11.8 (b) with section 10.1: Left and Right reach all 13 cards, in the
@@ -443,7 +295,7 @@ fn section_10_4_confirm_bans() {
     );
     let mut harness = driven_harness(&view, Fixture::default(), show);
     press(&mut harness, Modifiers::NONE, Key::Tab);
-    assert_eq!(focused(&harness).as_deref(), Some("Confirm bans"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Confirm bans"));
     press(&mut harness, Modifiers::NONE, Key::Enter);
     assert_eq!(harness.state().state.commands, [Command::ConfirmBans]);
 }

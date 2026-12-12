@@ -10,7 +10,7 @@ use sim::TeamId;
 
 use super::{State, show};
 use crate::base::access::harness::{
-    Fixture, SampleMatch, Shown, ban_phase, focused_stop, press, screen_harness,
+    Fixture, SampleMatch, Shown, ban_phase, focused_stop, menu_view, press, screen_harness,
 };
 use crate::debug::DebugViewChoices;
 
@@ -32,16 +32,9 @@ fn click(harness: &mut Harness<'_, Shown<State>>, label: &str) {
     harness.run_ok();
 }
 
-fn menu() -> View<'static> {
-    View {
-        place: Place::Menu,
-        online: OnlineView::default(),
-    }
-}
-
 #[test]
 fn section_13_7_nothing_is_checked_at_first() {
-    let view = menu();
+    let view = menu_view();
     let harness = harness(&view);
     assert_eq!(harness.state().out.debug_views, DebugViewChoices::default());
     for label in [
@@ -102,7 +95,7 @@ fn section_13_7_each_check_box_turns_its_view_on() {
 /// Tab reaches a check box and Space checks it.
 #[test]
 fn section_13_7_the_panel_works_by_keyboard() {
-    let view = menu();
+    let view = menu_view();
     let mut harness = harness(&view);
     for _ in 0..10 {
         if focused_stop(&harness).is_some_and(|stop| stop.label == "Uniform grid") {

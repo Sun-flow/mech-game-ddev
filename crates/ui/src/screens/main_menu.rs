@@ -20,14 +20,12 @@ use session::Command;
 use session::view::{HostingState, JoinState};
 use sim::UnitKind;
 
-use super::settings::shared::{
-    alert_line, invite_font, invite_job, paint_underline, primary_button,
-};
 use crate::Screen;
 use crate::base::context::{ScreenContext, text};
+use crate::base::controls::{alert_line, invite_font, invite_job, paint_underline, primary_button};
 use crate::base::focus;
-use crate::base::pieces::{CANCEL, NUMBER, fill, kind_icon};
-use crate::base::text::TextEntry;
+use crate::base::pieces::{CANCEL, MAX_NAME_CHARS, NUMBER, fill, kind_icon};
+use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{
     COLOURS, CONTROL_HEIGHT_POINTS, HEADING_POINTS, ITEM_SPACING_POINTS, PANEL_MARGIN_POINTS,
     SMALL_POINTS, colour,
@@ -102,9 +100,6 @@ enum Shown {
 /// invite (R7.5: 3 characters and the base32 of 287 bytes, 463), so a
 /// pasted text is cut only where it could not be an invite anyway.
 const INVITE_FIELD_LIMIT: usize = 512;
-
-/// R7.3: a display name is at most 24 characters.
-const NAME_LIMIT: usize = 24;
 
 /// The width of the column of buttons, in points.
 const COLUMN_POINTS: f32 = 360.0;
@@ -349,7 +344,7 @@ fn draw_menu(context: &mut ScreenContext<'_, '_>, state: &mut State) -> Rect {
                     );
                     let field = egui::TextEdit::singleline(&mut state.name)
                         .id_salt("main_menu_name")
-                        .char_limit(NAME_LIMIT)
+                        .char_limit(MAX_NAME_CHARS)
                         .desired_width(width)
                         .show(ui)
                         .response
@@ -417,7 +412,7 @@ fn draw_units_icon(context: &mut ScreenContext<'_, '_>) {
     let pressed = context
         .ui
         .scope_builder(UiBuilder::new().max_rect(rect), |ui| {
-            crate::screens::units::icon_button(ui, false)
+            crate::base::pieces::units_icon_button(ui, false)
         })
         .inner;
     if pressed.clicked() {
@@ -534,7 +529,7 @@ fn draw_join_panel(context: &mut ScreenContext<'_, '_>, state: &mut State, colum
                     .size(SMALL_POINTS)
                     .color(colour(COLOURS.muted_text)),
             );
-            let paste_width = super::settings::shared::button_width(ui, text(&PASTE));
+            let paste_width = crate::base::controls::button_width(ui, text(&PASTE));
             let field_width = (ui.available_width() - paste_width - ITEM_SPACING_POINTS)
                 .max(CONTROL_HEIGHT_POINTS);
             let (field, paste_button) = ui
@@ -653,111 +648,82 @@ fn fits_two_lines(ui: &Ui, code: &str, width: f32) -> bool {
 // Texts.
 // ---------------------------------------------------------------------------
 
-const fn entry(key: &'static str, english: &'static str) -> TextEntry {
-    TextEntry { key, english }
+texts! {
+    /// The screen's part of the text table.
+    pub const TEXT;
+
+    /// The title.
+    pub const TITLE: TextEntry = entry("main_menu.title", "Mech Game Dev");
+    /// Host match.
+    pub const HOST: TextEntry = entry("main_menu.host", "Host match");
+    /// Join match.
+    pub const JOIN: TextEntry = entry("main_menu.join", "Join match");
+    /// Play against the AI.
+    pub const PLAY_AI: TextEntry = entry("main_menu.play_ai", "Play against the AI");
+    /// Settings.
+    pub const SETTINGS: TextEntry = entry("main_menu.settings", "Settings");
+    /// Send feedback (section 10.14), also after the crash line.
+    pub const SEND_FEEDBACK: TextEntry = entry("main_menu.send_feedback", "Send feedback");
+    /// Section 10.2 (Q230): the line at a start that found the last run had not
+    /// closed cleanly.
+    pub const CRASHED: TextEntry = entry(
+        "main_menu.crashed",
+        "The game closed unexpectedly last time.",
+    );
+    /// Quit.
+    pub const QUIT: TextEntry = entry("main_menu.quit", "Quit");
+    /// The game version in a corner.
+    pub const VERSION: TextEntry = entry("main_menu.version", "Version N");
+    /// The Display name field's label.
+    pub const DISPLAY_NAME: TextEntry = entry("main_menu.display_name", "Display name");
+    /// "Hosting failed", under Host match.
+    pub const HOST_FAILED: TextEntry = entry(
+        "main_menu.host_failed",
+        "Could not start a session. Check your connection.",
+    );
+    /// Retry: under Host match after hosting failed, and Connect after the host
+    /// could not be reached.
+    pub const RETRY: TextEntry = entry("main_menu.retry", "Retry");
+    /// The message line: "The host closed the lobby.".
+    pub const NOTICE_CLOSED: TextEntry = entry("main_menu.notice.closed", "The host closed the lobby.");
+    /// The message line: "Connection lost.".
+    pub const NOTICE_LOST: TextEntry = entry("main_menu.notice.lost", "Connection lost.");
+    /// The message line: a match file could not be read.
+    pub const NOTICE_MATCH_FILE: TextEntry = entry(
+        "main_menu.notice.match_file",
+        "That match file could not be read.",
+    );
+    /// The Join panel's heading.
+    pub const JOIN_TITLE: TextEntry = entry("main_menu.join.title", "Join match");
+    /// The Join panel's field label.
+    pub const INVITE_CODE: TextEntry = entry("main_menu.join.invite_code", "Invite code");
+    /// The Join panel's Paste.
+    pub const PASTE: TextEntry = entry("main_menu.join.paste", "Paste");
+    /// The Join panel's Connect.
+    pub const CONNECT: TextEntry = entry("main_menu.join.connect", "Connect");
+    /// The Join panel while connecting.
+    pub const CONNECTING: TextEntry = entry("main_menu.join.connecting", "Connecting...");
+    /// Section 7.3: the text is not a valid invite.
+    pub const FAILED_INVALID: TextEntry = entry(
+        "main_menu.join.invalid",
+        "That code is not valid. Check that you copied all of it.",
+    );
+    /// Section 7.3: no connection or no `Welcome` within 20 s.
+    pub const FAILED_UNREACHABLE: TextEntry = entry(
+        "main_menu.join.unreachable",
+        "Could not reach the host. They may have closed the game.",
+    );
+    /// Section 7.3: `Refuse` 1, or a protocol version difference. X is the
+    /// host's version and Y this game's.
+    pub const FAILED_VERSION: TextEntry = entry(
+        "main_menu.join.version",
+        "The host is on version X and you are on version Y. Both players need the same version.",
+    );
+    /// Section 7.3: what stands for X when the host gave no version.
+    pub const ANOTHER_VERSION: TextEntry = entry("main_menu.join.another_version", "another version");
+    /// Section 7.3: `Refuse` 2.
+    pub const FAILED_FULL: TextEntry = entry("main_menu.join.full", "That match is full.");
+    /// Section 7.3: `Refuse` 3.
+    pub const FAILED_STARTED: TextEntry =
+        entry("main_menu.join.started", "That match has already started.");
 }
-
-/// The title.
-pub const TITLE: TextEntry = entry("main_menu.title", "Mech Game Dev");
-/// Host match.
-pub const HOST: TextEntry = entry("main_menu.host", "Host match");
-/// Join match.
-pub const JOIN: TextEntry = entry("main_menu.join", "Join match");
-/// Play against the AI.
-pub const PLAY_AI: TextEntry = entry("main_menu.play_ai", "Play against the AI");
-/// Settings.
-pub const SETTINGS: TextEntry = entry("main_menu.settings", "Settings");
-/// Send feedback (section 10.14), also after the crash line.
-pub const SEND_FEEDBACK: TextEntry = entry("main_menu.send_feedback", "Send feedback");
-/// Section 10.2 (Q230): the line at a start that found the last run had not
-/// closed cleanly.
-pub const CRASHED: TextEntry = entry(
-    "main_menu.crashed",
-    "The game closed unexpectedly last time.",
-);
-/// Quit.
-pub const QUIT: TextEntry = entry("main_menu.quit", "Quit");
-/// The game version in a corner.
-pub const VERSION: TextEntry = entry("main_menu.version", "Version N");
-/// The Display name field's label.
-pub const DISPLAY_NAME: TextEntry = entry("main_menu.display_name", "Display name");
-/// "Hosting failed", under Host match.
-pub const HOST_FAILED: TextEntry = entry(
-    "main_menu.host_failed",
-    "Could not start a session. Check your connection.",
-);
-/// Retry: under Host match after hosting failed, and Connect after the host
-/// could not be reached.
-pub const RETRY: TextEntry = entry("main_menu.retry", "Retry");
-/// The message line: "The host closed the lobby.".
-pub const NOTICE_CLOSED: TextEntry = entry("main_menu.notice.closed", "The host closed the lobby.");
-/// The message line: "Connection lost.".
-pub const NOTICE_LOST: TextEntry = entry("main_menu.notice.lost", "Connection lost.");
-/// The message line: a match file could not be read.
-pub const NOTICE_MATCH_FILE: TextEntry = entry(
-    "main_menu.notice.match_file",
-    "That match file could not be read.",
-);
-/// The Join panel's heading.
-pub const JOIN_TITLE: TextEntry = entry("main_menu.join.title", "Join match");
-/// The Join panel's field label.
-pub const INVITE_CODE: TextEntry = entry("main_menu.join.invite_code", "Invite code");
-/// The Join panel's Paste.
-pub const PASTE: TextEntry = entry("main_menu.join.paste", "Paste");
-/// The Join panel's Connect.
-pub const CONNECT: TextEntry = entry("main_menu.join.connect", "Connect");
-/// The Join panel while connecting.
-pub const CONNECTING: TextEntry = entry("main_menu.join.connecting", "Connecting...");
-/// Section 7.3: the text is not a valid invite.
-pub const FAILED_INVALID: TextEntry = entry(
-    "main_menu.join.invalid",
-    "That code is not valid. Check that you copied all of it.",
-);
-/// Section 7.3: no connection or no `Welcome` within 20 s.
-pub const FAILED_UNREACHABLE: TextEntry = entry(
-    "main_menu.join.unreachable",
-    "Could not reach the host. They may have closed the game.",
-);
-/// Section 7.3: `Refuse` 1, or a protocol version difference. X is the
-/// host's version and Y this game's.
-pub const FAILED_VERSION: TextEntry = entry(
-    "main_menu.join.version",
-    "The host is on version X and you are on version Y. Both players need the same version.",
-);
-/// Section 7.3: what stands for X when the host gave no version.
-pub const ANOTHER_VERSION: TextEntry = entry("main_menu.join.another_version", "another version");
-/// Section 7.3: `Refuse` 2.
-pub const FAILED_FULL: TextEntry = entry("main_menu.join.full", "That match is full.");
-/// Section 7.3: `Refuse` 3.
-pub const FAILED_STARTED: TextEntry =
-    entry("main_menu.join.started", "That match has already started.");
-
-/// The screen's part of the text table.
-pub const TEXT: &[TextEntry] = &[
-    TITLE,
-    HOST,
-    JOIN,
-    PLAY_AI,
-    SETTINGS,
-    SEND_FEEDBACK,
-    CRASHED,
-    QUIT,
-    VERSION,
-    DISPLAY_NAME,
-    HOST_FAILED,
-    RETRY,
-    NOTICE_CLOSED,
-    NOTICE_LOST,
-    NOTICE_MATCH_FILE,
-    JOIN_TITLE,
-    INVITE_CODE,
-    PASTE,
-    CONNECT,
-    CONNECTING,
-    FAILED_INVALID,
-    FAILED_UNREACHABLE,
-    FAILED_VERSION,
-    ANOTHER_VERSION,
-    FAILED_FULL,
-    FAILED_STARTED,
-];

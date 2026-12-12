@@ -3,7 +3,7 @@
 //!
 //! Added for the first playtest (brief B0.6, finding F1). The guide is a
 //! panel the router opens over the main menu, the escape menu or the Build
-//! screen when their Units icon is pressed ([`icon_button`]); its own icon,
+//! screen when their Units icon is pressed ([`units_icon_button`]); its own icon,
 //! drawn pressed in at its top right, and Escape close it. What it shows
 //! comes from the data tables of section 12 and from the texts below, never
 //! from the match: the stats are each kind's before techs (Q234). The
@@ -13,8 +13,8 @@
 mod tests;
 
 use egui::{
-    Align, Align2, Area, Color32, EventFilter, Frame, Id, Key, Layout, Margin, Modifiers, Order,
-    Rect, Response, RichText, Role, ScrollArea, Sense, Shape, Stroke, StrokeKind, TextStyle, Ui,
+    Align, Align2, Area, Color32, EventFilter, Id, Key, Layout, Margin, Modifiers, Order, Rect,
+    Response, RichText, Role, ScrollArea, Sense, Shape, Stroke, StrokeKind, TextStyle, Ui,
     UiBuilder, UiKind, Vec2, WidgetInfo,
 };
 use session::view::Place;
@@ -24,12 +24,13 @@ use sim::{Fx, UnitKind};
 use crate::base::context::{ScreenContext, text};
 use crate::base::focus::{self, Group, GroupAxis};
 use crate::base::pieces::{
-    ICON_BUTTON_POINTS, NAME, NUMBER, fill, kind_icon, kind_name, pack_name,
+    ICON_BUTTON_POINTS, NAME, NUMBER, divider, fill, kind_icon, kind_name, pack_name, small_muted,
+    units_icon_button,
 };
-use crate::base::text::TextEntry;
+use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{
-    COLOURS, CONTROL_OUTLINE, CORNER_RADIUS_POINTS, DIVIDER, ITEM_SPACING_POINTS, OUTLINE_POINTS,
-    PANEL_CORNER_RADIUS_POINTS, PANEL_MARGIN_POINTS, SMALL_POINTS, colour, font,
+    COLOURS, CORNER_RADIUS_POINTS, DIVIDER, ITEM_SPACING_POINTS, OUTLINE_POINTS,
+    PANEL_MARGIN_POINTS, SMALL_POINTS, colour, font, panel_frame,
 };
 use crate::screens::build::{number, stats, tech_effect, tech_name, unit_count};
 
@@ -99,51 +100,6 @@ pub(crate) fn corner_rect(window: Rect) -> Rect {
     )
 }
 
-/// The Units icon (section 10.15): an open book on a button one control
-/// high and as wide, named "Units" by its tooltip, also on keyboard focus
-/// (R11.7). `pressed` draws it pressed in, as the guide's own icon is while
-/// the guide is open: the background colour with a full outline in the
-/// text colour, so it does not rely on colour (W4).
-pub(crate) fn icon_button(ui: &mut Ui, pressed: bool) -> Response {
-    let (rect, response) = ui.allocate_exact_size(Vec2::splat(ICON_BUTTON_POINTS), Sense::click());
-    let name = text(&ICON);
-    response.widget_info(|| WidgetInfo::selected(Role::Button, true, pressed, name));
-    if ui.is_rect_visible(rect) {
-        let painter = ui.painter();
-        let (fill_colour, outline) = if pressed {
-            (colour(COLOURS.background), colour(COLOURS.text))
-        } else {
-            (colour(COLOURS.raised), colour(CONTROL_OUTLINE))
-        };
-        painter.rect_filled(rect, CORNER_RADIUS_POINTS, fill_colour);
-        painter.rect_stroke(
-            rect,
-            CORNER_RADIUS_POINTS,
-            Stroke::new(OUTLINE_POINTS, outline),
-            StrokeKind::Inside,
-        );
-        paint_book(painter, rect, colour(COLOURS.text));
-    }
-    focus::tooltip(response, name)
-}
-
-/// An open book, two pages meeting at the spine, in `rect`.
-fn paint_book(painter: &egui::Painter, rect: Rect, ink: Color32) {
-    let s = rect.height() / 32.0;
-    let c = rect.center();
-    let p = |x: f32, y: f32| egui::pos2(c.x + x * s, c.y + y * s);
-    let stroke = Stroke::new(1.5 * s.max(1.0), ink);
-    for side in [-1.0, 1.0] {
-        let page = vec![
-            p(0.0, -6.0),
-            p(10.0 * side, -9.0),
-            p(10.0 * side, 7.0),
-            p(0.0, 10.0),
-        ];
-        painter.add(Shape::closed_line(page, stroke));
-    }
-}
-
 // ---------------------------------------------------------------------------
 // The screen.
 // ---------------------------------------------------------------------------
@@ -162,10 +118,8 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     let opening = context.opened && focus::focused(&ctx).is_none();
     let fill_colour = icon_fill(context);
     let looks = context.looks;
-    let frame = Frame::new()
-        .fill(colour(COLOURS.panel))
+    let frame = panel_frame()
         .stroke(Stroke::new(OUTLINE_POINTS, colour(DIVIDER)))
-        .corner_radius(PANEL_CORNER_RADIUS_POINTS)
         .inner_margin(Margin {
             left: PANEL_MARGIN_POINTS as i8,
             right: PANEL_MARGIN_POINTS as i8,
@@ -236,24 +190,17 @@ fn header(ui: &mut Ui) -> bool {
             .max_rect(bar)
             .layout(Layout::right_to_left(Align::Center)),
         |ui| {
-            pressed = icon_button(ui, true).clicked();
+            pressed = units_icon_button(ui, true).clicked();
             ui.add_space(ITEM_SPACING_POINTS);
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 ui.set_clip_rect(ui.max_rect().intersect(ui.clip_rect()));
                 ui.label(RichText::new(text(&HEADING)).heading());
-                ui.label(muted(text(&BEFORE_TECHS)));
+                ui.label(small_muted(text(&BEFORE_TECHS)));
             });
         },
     );
     ui.add_space(ITEM_SPACING_POINTS / 2.0);
     pressed
-}
-
-/// Small muted text.
-fn muted(words: impl Into<String>) -> RichText {
-    RichText::new(words)
-        .text_style(TextStyle::Small)
-        .color(colour(COLOURS.muted_text))
 }
 
 /// The list of kinds, by tier: one stop, whose items the arrow keys move
@@ -280,7 +227,7 @@ fn list(
                 if row.tier != tier_shown {
                     tier_shown = row.tier;
                     ui.add_space(ITEM_SPACING_POINTS / 2.0);
-                    ui.label(muted(fill(&TIER, &[(NUMBER, &row.tier.to_string())])));
+                    ui.label(small_muted(fill(&TIER, &[(NUMBER, &row.tier.to_string())])));
                 }
                 let chosen = index == state.list.current();
                 let response = state.list.item(
@@ -405,7 +352,7 @@ fn detail_body(
         kind_icon(ui, looks, kind, fill_colour);
         ui.label(RichText::new(kind_name(kind)).heading());
     });
-    ui.label(muted(fill(
+    ui.label(small_muted(fill(
         &PACK_LINE,
         &[
             ("PACK", pack_name(kind)),
@@ -416,14 +363,14 @@ fn detail_body(
     )));
     ui.add_space(ITEM_SPACING_POINTS);
     ui.label(summary(kind));
-    ui.label(muted(playstyle(kind)));
+    ui.label(small_muted(playstyle(kind)));
     divider(ui);
     ui.label(text(&STATS));
     stats(ui, "units_stats", kind, &[]);
     divider(ui);
     ui.horizontal_wrapped(|ui| {
         ui.label(text(&RANGE));
-        ui.label(muted(text(&RANGE_NOTE)));
+        ui.label(small_muted(text(&RANGE_NOTE)));
     });
     range_chart(ui, kind);
     divider(ui);
@@ -431,17 +378,9 @@ fn detail_body(
     for &tech in techs_for(kind) {
         ui.horizontal_wrapped(|ui| {
             ui.label(RichText::new(tech_name(tech)).text_style(TextStyle::Small));
-            ui.label(muted(tech_effect(tech)));
+            ui.label(small_muted(tech_effect(tech)));
         });
     }
-}
-
-/// A thin line between parts of the details.
-fn divider(ui: &mut Ui) {
-    ui.add_space(ITEM_SPACING_POINTS / 2.0);
-    let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 1.0), Sense::hover());
-    ui.painter().rect_filled(rect, 0, colour(DIVIDER));
-    ui.add_space(ITEM_SPACING_POINTS / 2.0);
 }
 
 /// The kinds in the order of the range chart: by range, then in the order
@@ -556,182 +495,141 @@ fn playstyle(kind: UnitKind) -> &'static str {
 // The text table.
 // ---------------------------------------------------------------------------
 
-const fn entry(key: &'static str, english: &'static str) -> TextEntry {
-    TextEntry { key, english }
+texts! {
+    /// The guide's part of the text table.
+    pub const TEXT;
+
+    /// The guide's heading.
+    pub const HEADING: TextEntry = entry("units.heading", "Units");
+    /// The line beside the heading.
+    pub const BEFORE_TECHS: TextEntry = entry("units.before_techs", "Every kind, before techs");
+    /// The heading of a tier in the list.
+    pub const TIER: TextEntry = entry("units.tier", "Tier N");
+    /// The name of the details, for the accessibility checks.
+    pub const ABOUT: TextEntry = entry("units.about", "About NAME");
+    /// The line under the kind's name.
+    pub const PACK_LINE: TextEntry = entry("units.pack_line", "PACK pack · COUNT · N gold · tier TIER");
+    /// The heading of the stats.
+    pub const STATS: TextEntry = entry("units.stats", "Stats");
+    /// The heading of the range chart.
+    pub const RANGE: TextEntry = entry("units.range", "Range");
+    /// The line beside it.
+    pub const RANGE_NOTE: TextEntry = entry(
+        "units.range_note",
+        "against every kind; the dashed part is too close to fire at",
+    );
+    /// The heading of the techs.
+    pub const TECHS: TextEntry = entry("units.techs", "Techs");
+
+    /// Each kind's one-line summary, in the order of section 12.2.
+    pub const SUMMARIES: [TextEntry; UnitKind::COUNT] = [
+        entry(
+            "units.summary.chaff",
+            "A cheap melee swarm: bodies that soak the enemy's big hits.",
+        ),
+        entry(
+            "units.summary.skirmisher",
+            "A ranged screen: cheap bodies with modest chip damage.",
+        ),
+        entry(
+            "units.summary.scout",
+            "The fastest unit: fragile, with hard-hitting but slow shots.",
+        ),
+        entry(
+            "units.summary.sniper",
+            "One fragile unit with a huge single shot at extreme range.",
+        ),
+        entry(
+            "units.summary.striker",
+            "The main ranged damage: steady, hard-hitting shots and no armour.",
+        ),
+        entry(
+            "units.summary.bruiser",
+            "Sturdy melee whose splash clears swarms.",
+        ),
+        entry(
+            "units.summary.sentinel",
+            "The wall: the most HP and armour, and little damage.",
+        ),
+        entry(
+            "units.summary.ranger",
+            "Long-range laser fire from behind the tanks.",
+        ),
+        entry(
+            "units.summary.dragoon",
+            "An armoured frontline unit that shoots back.",
+        ),
+        entry(
+            "units.summary.berserker",
+            "Melee that attacks faster the more it is hurt.",
+        ),
+        entry(
+            "units.summary.interceptor",
+            "Shoots down rockets; otherwise a moderate ranged unit.",
+        ),
+        entry(
+            "units.summary.artillery",
+            "Slow rockets with a large splash: crushes clumps, helpless up close.",
+        ),
+        entry(
+            "units.summary.shield",
+            "Projects a barrier that stops shots aimed at the units inside it.",
+        ),
+    ];
+
+    /// Each kind's playstyle, in the order of section 12.2.
+    pub const PLAYSTYLES: [TextEntry; UnitKind::COUNT] = [
+        entry(
+            "units.play.chaff",
+            "Eighteen units for 100 gold. A heavy shot that kills one Chaff is mostly wasted, so Chaff in front protect your expensive units. Armour stops their small hits, and splash melts them.",
+        ),
+        entry(
+            "units.play.skirmisher",
+            "Twelve light gunners that stand just behind the frontline, adding bodies and damage. Their range is short for a ranged unit, so where you place them matters. Armour shrugs off their hits, and splash melts them.",
+        ),
+        entry(
+            "units.play.scout",
+            "Scouts arrive before anything else and punish swarms and lone ranged units. They are fragile, so splash and steady fire take them apart quickly.",
+        ),
+        entry(
+            "units.play.sniper",
+            "A Sniper's shot threatens even armoured targets from 500 away, but it cannot fire at anything closer than 150. Screen it with a frontline or Chaff; two or three behind a line add up fast. Fast melee and splash are its counters.",
+        ),
+        entry(
+            "units.play.striker",
+            "The backbone of a ranged army. Strikers deal the most sustained damage of tier 2, and their large hits cut through armour better than most. With no armour of their own they need a frontline in front of them.",
+        ),
+        entry(
+            "units.play.bruiser",
+            "Bruisers hold a line, and their splash shreds groups of small units. They hit harder than Sentinels but take less punishment. Cleave makes their splash ignore armour; Charge doubles their first blow after a long run.",
+        ),
+        entry(
+            "units.play.sentinel",
+            "Put Sentinels in front so the enemy spends its fire on them. Small hits barely scratch them; heavy hits such as Strikers' and Snipers' wear them down. Taunt Aura pulls nearby enemies onto them, and Barrier shields the units behind.",
+        ),
+        entry(
+            "units.play.ranger",
+            "Rangers outrange most units and add up damage over a long fight, best when they hold still (Entrench). Armour blunts their moderate hits, so pair them with heavier damage or take Pierce. Keep them behind a frontline.",
+        ),
+        entry(
+            "units.play.dragoon",
+            "Dragoons tank like a lighter Sentinel and still fire at medium range. Their armour makes them strong against moderate ranged fire such as Rangers'; heavy hits and Snipers are their problem. Fortify makes them tougher still.",
+        ),
+        entry(
+            "units.play.berserker",
+            "Berserkers grow more dangerous as they lose HP and are fastest close to death. Send them into the enemy's line: Lifesteal keeps them going, Unstoppable catches units that run, and Death Throes punishes enemies that kill them up close.",
+        ),
+        entry(
+            "units.play.interceptor",
+            "Interceptors are the answer to Artillery: they shoot its rockets out of the air. Against an army without rockets they are an ordinary ranged unit. Flak Burst turns a downed rocket against the units around where it fell.",
+        ),
+        entry(
+            "units.play.artillery",
+            "Artillery wrecks swarms and packed armies from far away, but cannot fire at anything closer than 150. Keep it well back behind a frontline. Fast melee that closes the gap, and Interceptors, are its counters.",
+        ),
+        entry(
+            "units.play.shield",
+            "A Shield's barrier absorbs bullets, lasers and rockets until its barrier HP runs out, which makes it the counter to ranged armies. Melee walks straight through the barrier, and steady fire drains it. Fortress Mode turns it into a huge anchor that never moves.",
+        ),
+    ];
 }
-
-/// The icon's name, its tooltip.
-pub const ICON: TextEntry = entry("units.icon", "Units");
-/// The guide's heading.
-pub const HEADING: TextEntry = entry("units.heading", "Units");
-/// The line beside the heading.
-pub const BEFORE_TECHS: TextEntry = entry("units.before_techs", "Every kind, before techs");
-/// The heading of a tier in the list.
-pub const TIER: TextEntry = entry("units.tier", "Tier N");
-/// The name of the details, for the accessibility checks.
-pub const ABOUT: TextEntry = entry("units.about", "About NAME");
-/// The line under the kind's name.
-pub const PACK_LINE: TextEntry = entry("units.pack_line", "PACK pack · COUNT · N gold · tier TIER");
-/// The heading of the stats.
-pub const STATS: TextEntry = entry("units.stats", "Stats");
-/// The heading of the range chart.
-pub const RANGE: TextEntry = entry("units.range", "Range");
-/// The line beside it.
-pub const RANGE_NOTE: TextEntry = entry(
-    "units.range_note",
-    "against every kind; the dashed part is too close to fire at",
-);
-/// The heading of the techs.
-pub const TECHS: TextEntry = entry("units.techs", "Techs");
-
-/// Each kind's one-line summary, in the order of section 12.2.
-pub const SUMMARIES: [TextEntry; UnitKind::COUNT] = [
-    entry(
-        "units.summary.chaff",
-        "A cheap melee swarm: bodies that soak the enemy's big hits.",
-    ),
-    entry(
-        "units.summary.skirmisher",
-        "A ranged screen: cheap bodies with modest chip damage.",
-    ),
-    entry(
-        "units.summary.scout",
-        "The fastest unit: fragile, with hard-hitting but slow shots.",
-    ),
-    entry(
-        "units.summary.sniper",
-        "One fragile unit with a huge single shot at extreme range.",
-    ),
-    entry(
-        "units.summary.striker",
-        "The main ranged damage: steady, hard-hitting shots and no armour.",
-    ),
-    entry(
-        "units.summary.bruiser",
-        "Sturdy melee whose splash clears swarms.",
-    ),
-    entry(
-        "units.summary.sentinel",
-        "The wall: the most HP and armour, and little damage.",
-    ),
-    entry(
-        "units.summary.ranger",
-        "Long-range laser fire from behind the tanks.",
-    ),
-    entry(
-        "units.summary.dragoon",
-        "An armoured frontline unit that shoots back.",
-    ),
-    entry(
-        "units.summary.berserker",
-        "Melee that attacks faster the more it is hurt.",
-    ),
-    entry(
-        "units.summary.interceptor",
-        "Shoots down rockets; otherwise a moderate ranged unit.",
-    ),
-    entry(
-        "units.summary.artillery",
-        "Slow rockets with a large splash: crushes clumps, helpless up close.",
-    ),
-    entry(
-        "units.summary.shield",
-        "Projects a barrier that stops shots aimed at the units inside it.",
-    ),
-];
-
-/// Each kind's playstyle, in the order of section 12.2.
-pub const PLAYSTYLES: [TextEntry; UnitKind::COUNT] = [
-    entry(
-        "units.play.chaff",
-        "Eighteen units for 100 gold. A heavy shot that kills one Chaff is mostly wasted, so Chaff in front protect your expensive units. Armour stops their small hits, and splash melts them.",
-    ),
-    entry(
-        "units.play.skirmisher",
-        "Twelve light gunners that stand just behind the frontline, adding bodies and damage. Their range is short for a ranged unit, so where you place them matters. Armour shrugs off their hits, and splash melts them.",
-    ),
-    entry(
-        "units.play.scout",
-        "Scouts arrive before anything else and punish swarms and lone ranged units. They are fragile, so splash and steady fire take them apart quickly.",
-    ),
-    entry(
-        "units.play.sniper",
-        "A Sniper's shot threatens even armoured targets from 500 away, but it cannot fire at anything closer than 150. Screen it with a frontline or Chaff; two or three behind a line add up fast. Fast melee and splash are its counters.",
-    ),
-    entry(
-        "units.play.striker",
-        "The backbone of a ranged army. Strikers deal the most sustained damage of tier 2, and their large hits cut through armour better than most. With no armour of their own they need a frontline in front of them.",
-    ),
-    entry(
-        "units.play.bruiser",
-        "Bruisers hold a line, and their splash shreds groups of small units. They hit harder than Sentinels but take less punishment. Cleave makes their splash ignore armour; Charge doubles their first blow after a long run.",
-    ),
-    entry(
-        "units.play.sentinel",
-        "Put Sentinels in front so the enemy spends its fire on them. Small hits barely scratch them; heavy hits such as Strikers' and Snipers' wear them down. Taunt Aura pulls nearby enemies onto them, and Barrier shields the units behind.",
-    ),
-    entry(
-        "units.play.ranger",
-        "Rangers outrange most units and add up damage over a long fight, best when they hold still (Entrench). Armour blunts their moderate hits, so pair them with heavier damage or take Pierce. Keep them behind a frontline.",
-    ),
-    entry(
-        "units.play.dragoon",
-        "Dragoons tank like a lighter Sentinel and still fire at medium range. Their armour makes them strong against moderate ranged fire such as Rangers'; heavy hits and Snipers are their problem. Fortify makes them tougher still.",
-    ),
-    entry(
-        "units.play.berserker",
-        "Berserkers grow more dangerous as they lose HP and are fastest close to death. Send them into the enemy's line: Lifesteal keeps them going, Unstoppable catches units that run, and Death Throes punishes enemies that kill them up close.",
-    ),
-    entry(
-        "units.play.interceptor",
-        "Interceptors are the answer to Artillery: they shoot its rockets out of the air. Against an army without rockets they are an ordinary ranged unit. Flak Burst turns a downed rocket against the units around where it fell.",
-    ),
-    entry(
-        "units.play.artillery",
-        "Artillery wrecks swarms and packed armies from far away, but cannot fire at anything closer than 150. Keep it well back behind a frontline. Fast melee that closes the gap, and Interceptors, are its counters.",
-    ),
-    entry(
-        "units.play.shield",
-        "A Shield's barrier absorbs bullets, lasers and rockets until its barrier HP runs out, which makes it the counter to ranged armies. Melee walks straight through the barrier, and steady fire drains it. Fortress Mode turns it into a huge anchor that never moves.",
-    ),
-];
-
-/// The guide's part of the text table.
-pub const TEXT: &[TextEntry] = &[
-    ICON,
-    HEADING,
-    BEFORE_TECHS,
-    TIER,
-    ABOUT,
-    PACK_LINE,
-    STATS,
-    RANGE,
-    RANGE_NOTE,
-    TECHS,
-    SUMMARIES[0],
-    SUMMARIES[1],
-    SUMMARIES[2],
-    SUMMARIES[3],
-    SUMMARIES[4],
-    SUMMARIES[5],
-    SUMMARIES[6],
-    SUMMARIES[7],
-    SUMMARIES[8],
-    SUMMARIES[9],
-    SUMMARIES[10],
-    SUMMARIES[11],
-    SUMMARIES[12],
-    PLAYSTYLES[0],
-    PLAYSTYLES[1],
-    PLAYSTYLES[2],
-    PLAYSTYLES[3],
-    PLAYSTYLES[4],
-    PLAYSTYLES[5],
-    PLAYSTYLES[6],
-    PLAYSTYLES[7],
-    PLAYSTYLES[8],
-    PLAYSTYLES[9],
-    PLAYSTYLES[10],
-    PLAYSTYLES[11],
-    PLAYSTYLES[12],
-];

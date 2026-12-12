@@ -27,17 +27,17 @@ use session::view::{
 };
 use sim::{RoundOutcome, Slot, TeamId};
 
-use super::battle::{raw_sum, report_arena, sync_words, top_bar, unit_counts, warning_sign};
+use super::battle::{raw_sum, report_arena, sync_words, top_bar, unit_counts};
 use crate::base::context::{ScreenContext, text};
 use crate::base::pieces::{
-    Looks, NAME, NUMBER, TIME, clock, fill, kind_name, match_entry, match_name, paint_kind_icon,
-    team_swatch, thousands,
+    Looks, NAME, NUMBER, TIME, alert_words, clock, fill, kind_name, match_entry, match_name,
+    paint_kind_icon, team_swatch, thousands, warning_sign,
 };
 use crate::base::scale::{CHART_SEGMENT_GAP_POINTS, DAMAGE_CHART_ROWS_SHOWN};
-use crate::base::text::TextEntry;
+use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{
     COLOURS, CONTROL_HEIGHT_POINTS, CONTROL_OUTLINE, ITEM_SPACING_POINTS, OUTLINE_POINTS,
-    PANEL_CORNER_RADIUS_POINTS, PANEL_MARGIN_POINTS, colour, font,
+    PANEL_MARGIN_POINTS, colour, font, panel_frame,
 };
 
 #[cfg(test)]
@@ -69,199 +69,119 @@ pub struct ChartCursor {
     pub first_row: usize,
 }
 
-/// Section 10.7: the panel's title.
-pub const TITLE: TextEntry = TextEntry {
-    key: "round_result.title",
-    english: "Round N result",
-};
+texts! {
+    /// The screen's part of the text table.
+    pub const TEXT;
 
-/// Section 10.7: the headline when a team won the round.
-pub const WINS: TextEntry = TextEntry {
-    key: "round_result.wins",
-    english: "NAME wins the round",
-};
+    /// Section 10.7: the panel's title.
+    pub const TITLE: TextEntry = entry("round_result.title", "Round N result");
 
-/// Section 10.7: the headline of a draw.
-pub const DRAW: TextEntry = TextEntry {
-    key: "round_result.draw",
-    english: "Draw",
-};
+    /// Section 10.7: the headline when a team won the round.
+    pub const WINS: TextEntry = entry("round_result.wins", "NAME wins the round");
 
-/// Section 10.7: the headline when the time ran out.
-pub const TIMEOUT: TextEntry = TextEntry {
-    key: "round_result.timeout",
-    english: "Time ran out: draw",
-};
+    /// Section 10.7: the headline of a draw.
+    pub const DRAW: TextEntry = entry("round_result.draw", "Draw");
 
-/// Section 10.7, "Not verified": the headline.
-pub const NOT_COUNTED: TextEntry = TextEntry {
-    key: "round_result.not_counted",
-    english: "Round not counted",
-};
+    /// Section 10.7: the headline when the time ran out.
+    pub const TIMEOUT: TextEntry = entry("round_result.timeout", "Time ran out: draw");
 
-/// The heading of the column of life points before the round (the mockup's).
-pub const BEFORE: TextEntry = TextEntry {
-    key: "round_result.before",
-    english: "Before",
-};
+    /// Section 10.7, "Not verified": the headline.
+    pub const NOT_COUNTED: TextEntry = entry("round_result.not_counted", "Round not counted");
 
-/// The heading of the column of the change.
-pub const CHANGE: TextEntry = TextEntry {
-    key: "round_result.change",
-    english: "Change",
-};
+    /// The heading of the column of life points before the round (the mockup's).
+    pub const BEFORE: TextEntry = entry("round_result.before", "Before");
 
-/// The heading of the column of life points after the round.
-pub const AFTER: TextEntry = TextEntry {
-    key: "round_result.after",
-    english: "After",
-};
+    /// The heading of the column of the change.
+    pub const CHANGE: TextEntry = entry("round_result.change", "Change");
 
-/// Section 10.7: a line whose life points do not change.
-pub const NO_CHANGE: TextEntry = TextEntry {
-    key: "round_result.no_change",
-    english: "no change",
-};
+    /// The heading of the column of life points after the round.
+    pub const AFTER: TextEntry = entry("round_result.after", "After");
 
-/// Section 10.7, "Checking", with the debug tools on: a change not yet
-/// applied.
-pub const PENDING_CHANGE: TextEntry = TextEntry {
-    key: "round_result.pending_change",
-    english: "N (pending)",
-};
+    /// Section 10.7: a line whose life points do not change.
+    pub const NO_CHANGE: TextEntry = entry("round_result.no_change", "no change");
 
-/// Section 10.7, "Checking", with the debug tools on: the life points after
-/// the round, not yet known.
-pub const PENDING: TextEntry = TextEntry {
-    key: "round_result.pending",
-    english: "pending",
-};
+    /// Section 10.7, "Checking", with the debug tools on: a change not yet
+    /// applied.
+    pub const PENDING_CHANGE: TextEntry = entry("round_result.pending_change", "N (pending)");
 
-/// Section 10.7: under the loser's line.
-pub const SURVIVORS_WORTH: TextEntry = TextEntry {
-    key: "round_result.survivors_worth",
-    english: "survivors worth N",
-};
+    /// Section 10.7, "Checking", with the debug tools on: the life points after
+    /// the round, not yet known.
+    pub const PENDING: TextEntry = entry("round_result.pending", "pending");
 
-/// Section 10.7: under each line on a timeout.
-pub const ENEMY_UNITS_ALIVE: TextEntry = TextEntry {
-    key: "round_result.enemy_units_alive",
-    english: "N enemy units alive: -N",
-};
+    /// Section 10.7: under the loser's line.
+    pub const SURVIVORS_WORTH: TextEntry = entry("round_result.survivors_worth", "survivors worth N");
 
-/// Section 10.7, "Checking" (R7.22), with the debug tools on.
-pub const CHECKING: TextEntry = TextEntry {
-    key: "round_result.checking",
-    english: "Checking with the other player...",
-};
+    /// Section 10.7: under each line on a timeout.
+    pub const ENEMY_UNITS_ALIVE: TextEntry =
+        entry("round_result.enemy_units_alive", "N enemy units alive: -N");
 
-/// Section 10.7, "Not verified" on attempt 0 (R7.12), with the debug tools
-/// on.
-pub const NOT_VERIFIED: TextEntry = TextEntry {
-    key: "round_result.not_verified",
-    english: "The two games computed different results. This round does not count and will be replayed.",
-};
+    /// Section 10.7, "Checking" (R7.22), with the debug tools on.
+    pub const CHECKING: TextEntry = entry("round_result.checking", "Checking with the other player...");
 
-/// Section 10.7, "Not verified" on attempt 1 (R7.12), with the debug tools
-/// on.
-pub const NOT_VERIFIED_AGAIN: TextEntry = TextEntry {
-    key: "round_result.not_verified_again",
-    english: "The two games computed different results again. This match cannot be completed.",
-};
+    /// Section 10.7, "Not verified" on attempt 0 (R7.12), with the debug tools
+    /// on.
+    pub const NOT_VERIFIED: TextEntry = entry(
+        "round_result.not_verified",
+        "The two games computed different results. This round does not count and will be replayed.",
+    );
 
-/// Section 10.7, "Not verified", with the debug tools on: where the report
-/// is.
-pub const REPORT_SAVED: TextEntry = TextEntry {
-    key: "round_result.report_saved",
-    english: "A report was saved in the reports folder.",
-};
+    /// Section 10.7, "Not verified" on attempt 1 (R7.12), with the debug tools
+    /// on.
+    pub const NOT_VERIFIED_AGAIN: TextEntry = entry(
+        "round_result.not_verified_again",
+        "The two games computed different results again. This match cannot be completed.",
+    );
 
-/// Section 10.7, "Not confirmed" (R7.13), with the debug tools on.
-pub const NOT_CONFIRMED: TextEntry = TextEntry {
-    key: "round_result.not_confirmed",
-    english: "The other player disconnected before confirming.",
-};
+    /// Section 10.7, "Not verified", with the debug tools on: where the report
+    /// is.
+    pub const REPORT_SAVED: TextEntry = entry(
+        "round_result.report_saved",
+        "A report was saved in the reports folder.",
+    );
 
-/// Section 10.7, "Not verified" on attempt 0, without the debug tools
-/// (Q203).
-pub const NOT_COUNTED_REPLAYED: TextEntry = TextEntry {
-    key: "round_result.not_counted_replayed",
-    english: "This round does not count and will be replayed.",
-};
+    /// Section 10.7, "Not confirmed" (R7.13), with the debug tools on.
+    pub const NOT_CONFIRMED: TextEntry = entry(
+        "round_result.not_confirmed",
+        "The other player disconnected before confirming.",
+    );
 
-/// Section 10.7, "Not verified" on attempt 1, without the debug tools
-/// (Q203).
-pub const REPLAY_NOT_COUNTED: TextEntry = TextEntry {
-    key: "round_result.replay_not_counted",
-    english: "The replay does not count either. The match cannot be completed.",
-};
+    /// Section 10.7, "Not verified" on attempt 0, without the debug tools
+    /// (Q203).
+    pub const NOT_COUNTED_REPLAYED: TextEntry = entry(
+        "round_result.not_counted_replayed",
+        "This round does not count and will be replayed.",
+    );
 
-/// Section 10.7, "Not confirmed", without the debug tools (Q203).
-pub const DISCONNECTED_NOT_COUNTED: TextEntry = TextEntry {
-    key: "round_result.disconnected_not_counted",
-    english: "The other player disconnected. This round does not count.",
-};
+    /// Section 10.7, "Not verified" on attempt 1, without the debug tools
+    /// (Q203).
+    pub const REPLAY_NOT_COUNTED: TextEntry = entry(
+        "round_result.replay_not_counted",
+        "The replay does not count either. The match cannot be completed.",
+    );
 
-/// Section 10.7: the chart's heading, also its name as a stop.
-pub const DAMAGE: TextEntry = TextEntry {
-    key: "round_result.damage",
-    english: "Damage this round",
-};
+    /// Section 10.7, "Not confirmed", without the debug tools (Q203).
+    pub const DISCONNECTED_NOT_COUNTED: TextEntry = entry(
+        "round_result.disconnected_not_counted",
+        "The other player disconnected. This round does not count.",
+    );
 
-/// Section 10.7, UI10: a hovered or focused segment.
-pub const PACK_DAMAGE: TextEntry = TextEntry {
-    key: "round_result.pack_damage",
-    english: "Pack K: N",
-};
+    /// Section 10.7: the chart's heading, also its name as a stop.
+    pub const DAMAGE: TextEntry = entry("round_result.damage", "Damage this round");
 
-/// Section 10.7: Continue.
-pub const CONTINUE: TextEntry = TextEntry {
-    key: "round_result.continue",
-    english: "Continue",
-};
+    /// Section 10.7, UI10: a hovered or focused segment.
+    pub const PACK_DAMAGE: TextEntry = entry("round_result.pack_damage", "Pack K: N");
 
-/// Section 10.7: the countdown beside Continue (the words of section
-/// 10.10's status line and of the mockup).
-pub const COUNTDOWN: TextEntry = TextEntry {
-    key: "round_result.countdown",
-    english: "Next round in M:SS",
-};
+    /// Section 10.7: Continue.
+    pub const CONTINUE: TextEntry = entry("round_result.continue", "Continue");
 
-/// Section 10.7, "Done" (R7.22).
-pub const WAITING_FOR_HOST: TextEntry = TextEntry {
-    key: "round_result.waiting_for_host",
-    english: "Waiting for the host...",
-};
+    /// Section 10.7: the countdown beside Continue (the words of section
+    /// 10.10's status line and of the mockup).
+    pub const COUNTDOWN: TextEntry = entry("round_result.countdown", "Next round in M:SS");
 
-/// The screen's part of the text table.
-pub const TEXT: &[TextEntry] = &[
-    TITLE,
-    WINS,
-    DRAW,
-    TIMEOUT,
-    NOT_COUNTED,
-    BEFORE,
-    CHANGE,
-    AFTER,
-    NO_CHANGE,
-    PENDING_CHANGE,
-    PENDING,
-    SURVIVORS_WORTH,
-    ENEMY_UNITS_ALIVE,
-    CHECKING,
-    NOT_VERIFIED,
-    NOT_VERIFIED_AGAIN,
-    REPORT_SAVED,
-    NOT_CONFIRMED,
-    NOT_COUNTED_REPLAYED,
-    REPLAY_NOT_COUNTED,
-    DISCONNECTED_NOT_COUNTED,
-    DAMAGE,
-    PACK_DAMAGE,
-    CONTINUE,
-    COUNTDOWN,
-    WAITING_FOR_HOST,
-];
+    /// Section 10.7, "Done" (R7.22).
+    pub const WAITING_FOR_HOST: TextEntry =
+        entry("round_result.waiting_for_host", "Waiting for the host...");
+}
 
 /// The widest the panel is, in points.
 const PANEL_WIDTH_POINTS: f32 = 640.0;
@@ -276,7 +196,7 @@ const CHART_NAME_POINTS: f32 = 104.0;
 const CHART_NUMBER_POINTS: f32 = 72.0;
 
 /// The ink of a team pattern (section 12.6).
-const INK: egui::Color32 = egui::Color32::from_rgb(0x14, 0x17, 0x1C);
+const INK: egui::Color32 = colour(crate::base::pieces::PATTERN_INK);
 
 // ---------------------------------------------------------------------------
 // Words.
@@ -573,11 +493,8 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
         .fixed_pos(arena.center())
         .constrain_to(arena)
         .show(&ctx, |ui| {
-            egui::Frame::new()
-                .fill(colour(COLOURS.panel))
+            panel_frame()
                 .stroke(Stroke::new(OUTLINE_POINTS, colour(CONTROL_OUTLINE)))
-                .corner_radius(PANEL_CORNER_RADIUS_POINTS)
-                .inner_margin(egui::Margin::same(PANEL_MARGIN_POINTS as i8))
                 .show(ui, |ui| {
                     ui.set_width(width - 2.0 * PANEL_MARGIN_POINTS);
                     egui::ScrollArea::vertical()
@@ -675,8 +592,7 @@ fn contents(
         ui.horizontal(|ui| {
             let (words, alert) = sync_words(line);
             if alert {
-                warning_sign(ui);
-                ui.label(RichText::new(words).color(colour(COLOURS.warning)));
+                alert_words(ui, &words);
             } else {
                 ui.label(RichText::new(words).color(colour(COLOURS.muted_text)));
             }

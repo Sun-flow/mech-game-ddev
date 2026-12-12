@@ -18,13 +18,14 @@ use sim::{
 use super::*;
 use crate::Screen;
 use crate::base::access::harness::{
+    Driven, at_top_centre, driven_harness, focused_label, shows, shows_part, stops,
+    with_debug_tools,
+};
+use crate::base::access::harness::{
     Fixture, SampleMatch, arrow_walk_across, arrow_walk_showing, ban_phase, check_screen, press,
 };
 use crate::base::context::ScreenRequest;
 use crate::frame::AppRequest;
-use crate::screens::draft_ban::tests::{
-    Driven, at_top_centre, driven_harness, focused, shows, shows_part, stops, with_debug_tools,
-};
 
 // ---------------------------------------------------------------------------
 // A match to show: Kestrel (slot 0, the local player) against Halcyon
@@ -215,7 +216,7 @@ type Shown = crate::base::access::harness::Shown<Driven<State>>;
 /// Presses Tab until the stop named `label` has focus.
 fn tab_to(harness: &mut egui_kittest::Harness<'_, Shown>, label: &str) {
     for _ in 0..12 {
-        if focused(harness).as_deref() == Some(label) {
+        if focused_label(harness).as_deref() == Some(label) {
             return;
         }
         press(harness, Modifiers::NONE, Key::Tab);
@@ -725,7 +726,7 @@ fn section_10_8_contents_focus_and_order() {
     }
     assert!(!shows_part(&harness, "Did not count"));
     assert!(!shows_part(&harness, "verified"));
-    assert_eq!(focused(&harness).as_deref(), Some("Army value"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Army value"));
     assert_eq!(
         stops(&mut harness),
         vec![
@@ -827,7 +828,7 @@ fn section_10_8_rematch_disabled_when_a_player_is_gone() {
     in_match(&mut view).players[1].gone = true;
     in_match(&mut view).players[1].wants_rematch = true;
     let mut harness = driven_harness(&view, Fixture::default(), show);
-    assert_eq!(focused(&harness).as_deref(), Some("Army value"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Army value"));
     assert!(!shows(&harness, "Halcyon wants a rematch"));
     harness.get_by_label("Rematch").click();
     harness.run_ok();
@@ -884,7 +885,7 @@ fn q198_with_no_charts_focus_starts_on_rematch() {
     let view = sample.view(over(kestrel_wins(), &[], &[], true), OnlineView::default());
     let harness = driven_harness(&view, Fixture::default(), show);
     assert!(shows(&harness, "No round reached a battle."));
-    assert_eq!(focused(&harness).as_deref(), Some("Rematch"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Rematch"));
 }
 
 /// Section 10.8: Save match file asks `game` to keep the file and the file
@@ -951,7 +952,7 @@ fn section_13_4_a_replay_has_main_menu_only() {
     in_match(&mut view).mode = PlayMode::Replay;
     let mut harness = driven_harness(&view, Fixture::default(), show);
     assert!(shows(&harness, "Kestrel wins the match"));
-    assert_eq!(focused(&harness).as_deref(), Some("Army value"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Army value"));
     assert_eq!(
         stops(&mut harness),
         vec![
@@ -980,7 +981,7 @@ fn ui11_the_charts_by_keyboard() {
     );
     let mut harness = driven_harness(&view, Fixture::default(), show);
     // Focus starts on the first chart (Q198), so its first round shows.
-    assert_eq!(focused(&harness).as_deref(), Some("Army value"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Army value"));
     harness.run_ok();
     assert!(shows(&harness, "Round 1: Kestrel 600 · Halcyon 500"));
     press(&mut harness, Modifiers::NONE, Key::ArrowRight);
@@ -989,7 +990,7 @@ fn ui11_the_charts_by_keyboard() {
     press(&mut harness, Modifiers::NONE, Key::ArrowRight);
     harness.run_ok();
     assert!(shows(&harness, "Round 3: did not count"));
-    assert_eq!(focused(&harness).as_deref(), Some("Army value"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Army value"));
     press(&mut harness, Modifiers::NONE, Key::ArrowLeft);
     harness.run_ok();
     assert!(shows(&harness, "Round 2: Kestrel 1,100 · Halcyon 1,000"));
@@ -1007,7 +1008,10 @@ fn ui11_the_charts_by_keyboard() {
     }
     harness.run_ok();
     assert!(shows(&harness, "Round 4: Striker 0 · Sentinel 2,550"));
-    assert_eq!(focused(&harness).as_deref(), Some("Damage by unit kind"));
+    assert_eq!(
+        focused_label(&harness).as_deref(),
+        Some("Damage by unit kind")
+    );
 }
 
 /// R11.8 (b) with section 10.1 and UI11: inside each chart Left and Right
@@ -1037,7 +1041,7 @@ fn r11_8_b_the_arrow_keys_reach_every_round_and_player() {
             captions[0].starts_with("Round 1: "),
             "{chart}: {captions:?}"
         );
-        assert_eq!(focused(&harness).as_deref(), Some(chart));
+        assert_eq!(focused_label(&harness).as_deref(), Some(chart));
     }
     tab_to(&mut harness, "Kestrel");
     assert_eq!(
@@ -1064,13 +1068,16 @@ fn ui11_the_chooser_starts_on_the_local_player() {
     assert!(shows(&harness, "Round 1: Striker 0 · Artillery 900"));
     press(&mut harness, Modifiers::SHIFT, Key::Tab);
     harness.run_ok();
-    assert_eq!(focused(&harness).as_deref(), Some("Halcyon"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Halcyon"));
     press(&mut harness, Modifiers::NONE, Key::ArrowLeft);
     harness.run_ok();
-    assert_eq!(focused(&harness).as_deref(), Some("Kestrel"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Kestrel"));
     press(&mut harness, Modifiers::NONE, Key::Tab);
     harness.run_ok();
-    assert_eq!(focused(&harness).as_deref(), Some("Damage by unit kind"));
+    assert_eq!(
+        focused_label(&harness).as_deref(),
+        Some("Damage by unit kind")
+    );
     assert!(shows(&harness, "Round 1: Striker 1,200 · Sentinel 450"));
 }
 
@@ -1107,13 +1114,17 @@ fn section_10_8_settings_returns_here() {
             crate::Ui::new(),
         );
     harness.run_ok();
-    assert_eq!(focused(&harness).as_deref(), Some("Army value"), "Q198");
+    assert_eq!(
+        focused_label(&harness).as_deref(),
+        Some("Army value"),
+        "Q198"
+    );
     harness.get_by_label("Settings").click();
     harness.run_ok();
     press(&mut harness, Modifiers::NONE, Key::Escape);
     harness.run_ok();
     assert!(shows(&harness, "Match over"));
-    assert_eq!(focused(&harness).as_deref(), Some("Settings"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Settings"));
     // The same back from the Feedback screen (section 10.14: Cancel "leads
     // back where it was opened").
     harness.get_by_label("Send feedback").click();
@@ -1122,7 +1133,7 @@ fn section_10_8_settings_returns_here() {
     press(&mut harness, Modifiers::NONE, Key::Escape);
     harness.run_ok();
     assert!(shows(&harness, "Match over"));
-    assert_eq!(focused(&harness).as_deref(), Some("Send feedback"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Send feedback"));
 }
 
 /// The screen draws and asks nothing outside the game-over phase.

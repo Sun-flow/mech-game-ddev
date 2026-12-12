@@ -20,21 +20,21 @@ use session::view::{LobbyView, Place, PlayMode};
 use settings::TeamPatterns;
 use sim::Slot;
 
-use super::settings::shared::{
+use crate::Screen;
+use crate::base::context::{ScreenContext, text};
+use crate::base::controls::{
     Step, invite_job, paint_padlock, paint_tick, paint_underline, step_choice, stepper,
     success_line,
 };
-use crate::Screen;
-use crate::base::context::{ScreenContext, text};
 use crate::base::focus::{self, Group, GroupAxis};
 use crate::base::pieces::{
     Answer, Looks, NUMBER, TEAM_NAMES, confirmation_dialog, display_name, fill, paint_swatch,
     team_swatch,
 };
-use crate::base::text::TextEntry;
+use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{
-    COLOURS, CONTROL_HEIGHT_POINTS, ITEM_SPACING_POINTS, OUTLINE_POINTS, PANEL_MARGIN_POINTS,
-    SMALL_POINTS, colour,
+    COLOURS, CONTROL_HEIGHT_POINTS, CORNER_RADIUS_POINTS, ITEM_SPACING_POINTS, OUTLINE_POINTS,
+    PANEL_MARGIN_POINTS, SMALL_POINTS, colour,
 };
 use crate::frame::AppRequest;
 
@@ -258,7 +258,7 @@ fn seat_row(
     let slot = Slot(seat.slot);
     egui::Frame::new()
         .fill(colour(COLOURS.panel))
-        .corner_radius(4)
+        .corner_radius(CORNER_RADIUS_POINTS)
         .inner_margin(egui::Margin::symmetric(12, 6))
         .show(ui, |ui| {
             ui.horizontal(|ui| {
@@ -586,124 +586,84 @@ fn bottom_row(
 // Texts.
 // ---------------------------------------------------------------------------
 
-const fn entry(key: &'static str, english: &'static str) -> TextEntry {
-    TextEntry { key, english }
+texts! {
+    /// The screen's part of the text table.
+    pub const TEXT;
+
+    /// The screen's heading.
+    pub const TITLE: TextEntry = entry("lobby.title", "Lobby");
+    /// Leave, and the action of its confirmation.
+    pub const LEAVE: TextEntry = entry("lobby.leave", "Leave");
+    /// Leave's question for a joiner and against the AI.
+    pub const CONFIRM_LEAVE: TextEntry = entry("lobby.confirm_leave", "Leave the lobby?");
+    /// Leave's question for the host of an online lobby.
+    pub const CONFIRM_CLOSE: TextEntry = entry(
+        "lobby.confirm_close",
+        "Close the lobby? The other player returns to the main menu.",
+    );
+    /// The invite's label.
+    pub const INVITE_CODE: TextEntry = entry("lobby.invite_code", "Invite code");
+    /// Copy.
+    pub const COPY: TextEntry = entry("lobby.copy", "Copy");
+    /// After copying.
+    pub const COPIED: TextEntry = entry("lobby.copied", "Copied to clipboard");
+    /// Under the invite.
+    pub const SHARE: TextEntry = entry("lobby.share", "Share this code");
+    /// The seat list's heading.
+    pub const PLAYERS: TextEntry = entry("lobby.players", "Players");
+    /// A seat's number.
+    pub const SEAT: TextEntry = entry("lobby.seat", "Seat N");
+    /// The mark on seat 0.
+    pub const HOST: TextEntry = entry("lobby.host", "host");
+    /// A ready seat.
+    pub const READY_MARK: TextEntry = entry("lobby.ready_mark", "READY");
+    /// A seat that is not ready.
+    pub const NOT_READY_MARK: TextEntry = entry("lobby.not_ready_mark", "...");
+    /// An empty seat.
+    pub const EMPTY_SEAT: TextEntry = entry("lobby.empty_seat", "Waiting for a player...");
+    /// The AI's seat.
+    pub const AI_OPPONENT: TextEntry = entry("lobby.ai_opponent", "AI opponent");
+    /// The match settings' heading.
+    pub const MATCH_SETTINGS: TextEntry = entry("lobby.match_settings", "Match settings");
+    /// A match setting.
+    pub const WALLS: TextEntry = entry("lobby.walls", "Terrain walls");
+    /// Terrain walls: random.
+    pub const WALLS_RANDOM_TEXT: TextEntry = entry("lobby.walls.random", "Random");
+    /// Terrain walls: the five layouts of section 12.5, in order.
+    pub const WALL_LAYOUTS: [TextEntry; 5] = [
+        entry("lobby.walls.1", "Centre block"),
+        entry("lobby.walls.2", "Two pillars"),
+        entry("lobby.walls.3", "Three blocks"),
+        entry("lobby.walls.4", "Offset pair"),
+        entry("lobby.walls.5", "Two bars"),
+    ];
+    /// A match setting.
+    pub const DRAFT_BAN: TextEntry = entry("lobby.draft_ban", "Draft/ban");
+    /// A match setting, with an AI seat only.
+    pub const AI_BUILDER: TextEntry = entry("lobby.ai_builder", "AI builder");
+    /// AI builder.
+    pub const BUILDER_RANDOM: TextEntry = entry("lobby.ai_builder.random", "Random");
+    /// AI builder.
+    pub const BUILDER_COUNTER: TextEntry = entry("lobby.ai_builder.counter", "Counter-picking");
+    /// Off: no walls, draft/ban off.
+    pub const OFF: TextEntry = entry("lobby.off", "Off");
+    /// On: draft/ban on.
+    pub const ON: TextEntry = entry("lobby.on", "On");
+    /// The row of team entries' heading.
+    pub const TEAM: TextEntry = entry("lobby.team", "Team colour and pattern");
+    /// The local player's entry.
+    pub const YOURS: TextEntry = entry("lobby.team.yours", "yours");
+    /// An entry another player holds.
+    pub const TAKEN: TextEntry = entry("lobby.team.taken", "taken");
+    /// Ready.
+    pub const READY: TextEntry = entry("lobby.ready", "Ready");
+    /// Start match.
+    pub const START: TextEntry = entry("lobby.start", "Start match");
+    /// Why Start is disabled: an empty seat.
+    pub const START_SEATS: TextEntry = entry("lobby.start.seats", "Waiting for all seats to be filled");
+    /// Why Start is disabled: a seat not ready.
+    pub const START_READY: TextEntry =
+        entry("lobby.start.ready", "Waiting for all players to be ready");
+    /// Settings.
+    pub const SETTINGS: TextEntry = entry("lobby.settings", "Settings");
 }
-
-/// The screen's heading.
-pub const TITLE: TextEntry = entry("lobby.title", "Lobby");
-/// Leave, and the action of its confirmation.
-pub const LEAVE: TextEntry = entry("lobby.leave", "Leave");
-/// Leave's question for a joiner and against the AI.
-pub const CONFIRM_LEAVE: TextEntry = entry("lobby.confirm_leave", "Leave the lobby?");
-/// Leave's question for the host of an online lobby.
-pub const CONFIRM_CLOSE: TextEntry = entry(
-    "lobby.confirm_close",
-    "Close the lobby? The other player returns to the main menu.",
-);
-/// The invite's label.
-pub const INVITE_CODE: TextEntry = entry("lobby.invite_code", "Invite code");
-/// Copy.
-pub const COPY: TextEntry = entry("lobby.copy", "Copy");
-/// After copying.
-pub const COPIED: TextEntry = entry("lobby.copied", "Copied to clipboard");
-/// Under the invite.
-pub const SHARE: TextEntry = entry("lobby.share", "Share this code");
-/// The seat list's heading.
-pub const PLAYERS: TextEntry = entry("lobby.players", "Players");
-/// A seat's number.
-pub const SEAT: TextEntry = entry("lobby.seat", "Seat N");
-/// The mark on seat 0.
-pub const HOST: TextEntry = entry("lobby.host", "host");
-/// A ready seat.
-pub const READY_MARK: TextEntry = entry("lobby.ready_mark", "READY");
-/// A seat that is not ready.
-pub const NOT_READY_MARK: TextEntry = entry("lobby.not_ready_mark", "...");
-/// An empty seat.
-pub const EMPTY_SEAT: TextEntry = entry("lobby.empty_seat", "Waiting for a player...");
-/// The AI's seat.
-pub const AI_OPPONENT: TextEntry = entry("lobby.ai_opponent", "AI opponent");
-/// The match settings' heading.
-pub const MATCH_SETTINGS: TextEntry = entry("lobby.match_settings", "Match settings");
-/// A match setting.
-pub const WALLS: TextEntry = entry("lobby.walls", "Terrain walls");
-/// Terrain walls: random.
-pub const WALLS_RANDOM_TEXT: TextEntry = entry("lobby.walls.random", "Random");
-/// Terrain walls: the five layouts of section 12.5, in order.
-pub const WALL_LAYOUTS: [TextEntry; 5] = [
-    entry("lobby.walls.1", "Centre block"),
-    entry("lobby.walls.2", "Two pillars"),
-    entry("lobby.walls.3", "Three blocks"),
-    entry("lobby.walls.4", "Offset pair"),
-    entry("lobby.walls.5", "Two bars"),
-];
-/// A match setting.
-pub const DRAFT_BAN: TextEntry = entry("lobby.draft_ban", "Draft/ban");
-/// A match setting, with an AI seat only.
-pub const AI_BUILDER: TextEntry = entry("lobby.ai_builder", "AI builder");
-/// AI builder.
-pub const BUILDER_RANDOM: TextEntry = entry("lobby.ai_builder.random", "Random");
-/// AI builder.
-pub const BUILDER_COUNTER: TextEntry = entry("lobby.ai_builder.counter", "Counter-picking");
-/// Off: no walls, draft/ban off.
-pub const OFF: TextEntry = entry("lobby.off", "Off");
-/// On: draft/ban on.
-pub const ON: TextEntry = entry("lobby.on", "On");
-/// The row of team entries' heading.
-pub const TEAM: TextEntry = entry("lobby.team", "Team colour and pattern");
-/// The local player's entry.
-pub const YOURS: TextEntry = entry("lobby.team.yours", "yours");
-/// An entry another player holds.
-pub const TAKEN: TextEntry = entry("lobby.team.taken", "taken");
-/// Ready.
-pub const READY: TextEntry = entry("lobby.ready", "Ready");
-/// Start match.
-pub const START: TextEntry = entry("lobby.start", "Start match");
-/// Why Start is disabled: an empty seat.
-pub const START_SEATS: TextEntry = entry("lobby.start.seats", "Waiting for all seats to be filled");
-/// Why Start is disabled: a seat not ready.
-pub const START_READY: TextEntry =
-    entry("lobby.start.ready", "Waiting for all players to be ready");
-/// Settings.
-pub const SETTINGS: TextEntry = entry("lobby.settings", "Settings");
-
-/// The screen's part of the text table.
-pub const TEXT: &[TextEntry] = &[
-    TITLE,
-    LEAVE,
-    CONFIRM_LEAVE,
-    CONFIRM_CLOSE,
-    INVITE_CODE,
-    COPY,
-    COPIED,
-    SHARE,
-    PLAYERS,
-    SEAT,
-    HOST,
-    READY_MARK,
-    NOT_READY_MARK,
-    EMPTY_SEAT,
-    AI_OPPONENT,
-    MATCH_SETTINGS,
-    WALLS,
-    WALLS_RANDOM_TEXT,
-    WALL_LAYOUTS[0],
-    WALL_LAYOUTS[1],
-    WALL_LAYOUTS[2],
-    WALL_LAYOUTS[3],
-    WALL_LAYOUTS[4],
-    DRAFT_BAN,
-    AI_BUILDER,
-    BUILDER_RANDOM,
-    BUILDER_COUNTER,
-    OFF,
-    ON,
-    TEAM,
-    YOURS,
-    TAKEN,
-    READY,
-    START,
-    START_SEATS,
-    START_READY,
-    SETTINGS,
-];

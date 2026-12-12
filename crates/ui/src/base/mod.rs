@@ -15,10 +15,13 @@
 //! | [`scale`] | Points, the interface scale and the layout rules of section 10.13; the fixed measures of the match screens | 12 |
 //! | [`focus`] | Focus and the keyboard rules of section 10.1 | 12 |
 //! | [`pieces`] | The pieces several screens share, and their texts | 12 |
-//! | [`access`] | The accessibility checks, as a harness every screen plugs into | 12 |
+//! | `controls` | The stepper, the primary button, the alert and success lines, the invite code | 25 |
+//! | `access` | The accessibility checks, as a harness every screen plugs into; compiled for tests only | 12 |
 
+#[cfg(test)]
 pub mod access;
 pub mod context;
+pub(crate) mod controls;
 pub mod focus;
 pub mod pieces;
 pub mod router;

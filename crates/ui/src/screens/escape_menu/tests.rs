@@ -13,10 +13,10 @@ use sim::{BattleState, RoundOutcome, RoundPlan, RoundResult};
 use super::*;
 use crate::Screen;
 use crate::base::access::harness::{Fixture, SampleMatch, ban_phase, check_screen, press};
-use crate::base::context::ScreenRequest;
-use crate::screens::draft_ban::tests::{
-    driven_harness, focused, shows, shows_part, stops, with_debug_tools,
+use crate::base::access::harness::{
+    driven_harness, focused_label, shows, shows_part, stops, with_debug_tools,
 };
+use crate::base::context::ScreenRequest;
 
 static NO_PLAN: RoundPlan = RoundPlan {
     packs: Vec::new(),
@@ -227,7 +227,7 @@ fn section_13_3_the_menu_in_a_replay() {
         OnlineView::default(),
     ));
     let mut harness = driven_harness(&view, Fixture::default(), show);
-    assert_eq!(focused(&harness).as_deref(), Some("Resume"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Resume"));
     assert!(shows(&harness, "Paused"));
     assert!(!shows(&harness, "Surrender"));
     assert!(!shows(&harness, "Leave match"));
@@ -244,7 +244,7 @@ fn section_13_3_the_menu_in_a_replay() {
     press(&mut harness, Modifiers::NONE, Key::Tab);
     press(&mut harness, Modifiers::NONE, Key::Tab);
     press(&mut harness, Modifiers::NONE, Key::Tab);
-    assert_eq!(focused(&harness).as_deref(), Some("Leave replay"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Leave replay"));
     press(&mut harness, Modifiers::NONE, Key::Enter);
     assert_eq!(harness.state().state.commands, [Command::Leave]);
     assert_eq!(harness.state().state.state.confirming, None);
@@ -263,7 +263,7 @@ fn section_10_10_the_contents() {
         OnlineView::default(),
     );
     let mut harness = driven_harness(&view, Fixture::default(), show);
-    assert_eq!(focused(&harness).as_deref(), Some("Resume"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Resume"));
     assert!(shows(&harness, "Menu"));
     assert!(shows(&harness, "Build timer still running: 0:31"));
     assert!(harness.state().state.menu_open);
@@ -329,7 +329,7 @@ fn section_10_10_surrender_after_confirming() {
     harness.get_by_label("Surrender").click();
     harness.run_ok();
     assert!(shows(&harness, "Surrender? You will lose this match."));
-    assert_eq!(focused(&harness).as_deref(), Some("Cancel"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Cancel"));
     press(&mut harness, Modifiers::NONE, Key::Enter);
     assert!(!shows(&harness, "Surrender? You will lose this match."));
     assert!(harness.state().state.commands.is_empty());
@@ -339,21 +339,21 @@ fn section_10_10_surrender_after_confirming() {
     press(&mut harness, Modifiers::NONE, Key::Tab);
     press(&mut harness, Modifiers::NONE, Key::Tab);
     press(&mut harness, Modifiers::NONE, Key::Tab);
-    assert_eq!(focused(&harness).as_deref(), Some("Surrender"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Surrender"));
     press(&mut harness, Modifiers::NONE, Key::Enter);
-    assert_eq!(focused(&harness).as_deref(), Some("Cancel"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Cancel"));
     press(&mut harness, Modifiers::NONE, Key::Enter);
     assert!(harness.state().state.commands.is_empty());
     assert_eq!(
-        focused(&harness).as_deref(),
+        focused_label(&harness).as_deref(),
         Some("Surrender"),
         "back on the opener"
     );
 
     press(&mut harness, Modifiers::NONE, Key::Enter);
-    assert_eq!(focused(&harness).as_deref(), Some("Cancel"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Cancel"));
     press(&mut harness, Modifiers::NONE, Key::Tab);
-    assert_eq!(focused(&harness).as_deref(), Some("Surrender"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Surrender"));
     press(&mut harness, Modifiers::NONE, Key::Enter);
     assert_eq!(harness.state().state.commands, [Command::Surrender]);
     assert_eq!(harness.state().state.state.confirming, None);
@@ -511,7 +511,7 @@ fn section_10_10_through_the_router() {
     press(&mut harness, Modifiers::NONE, Key::Escape);
     harness.run_ok();
     assert!(shows(&harness, "Resume"));
-    assert_eq!(focused(&harness).as_deref(), Some("Resume"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Resume"));
     press(&mut harness, Modifiers::NONE, Key::Escape);
     harness.run_ok();
     assert!(!shows(&harness, "Resume"));

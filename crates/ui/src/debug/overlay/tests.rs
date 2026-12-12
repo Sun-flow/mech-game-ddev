@@ -10,10 +10,10 @@ use session::view::{
 use sim::Slot;
 
 use super::{State, lines, show};
+use crate::base::access::harness::shows;
 use crate::base::access::harness::{Fixture, SampleMatch, screen_harness};
 use crate::frame::DebugTimings;
 use crate::screens::battle::tests::sample_battle;
-use crate::screens::draft_ban::tests::shows;
 
 const TIMINGS: DebugTimings = DebugTimings {
     tick_last_us: 1_250,
