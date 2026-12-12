@@ -4,6 +4,7 @@ topic: decision
 sources:
   - treemom, context message B0.8, project thread, 2026-12-12 11:14 UTC: a spec for a 4-player free-for-all and an 8-player round robin
   - treemom, answers on an approval page with pictures, 2026-12-12 12:10 to 12:16 UTC: Q242 to Q251, two with her own words
+  - treemom, project thread, 2026-12-12 13:17 UTC: points in the free-for-all only, a tie is a draw
 updated: 2026-12-12
 status: stable
 ---
@@ -38,5 +39,6 @@ treemom opened the second milestone, larger battles, and settled the ten questio
 
 - `SPECS.md` section 16: R16.3 (points in the free-for-all), R16.4 (random pairing), R16.5 (fighting a copy), R16.11 (placings), the screens, events and acceptance criteria that follow; A129 in section 3.
 - Q242 to Q251 move to [questions-answered.md](../questions-answered.md).
-- Readings, marked for her in A129: points apply to the free-for-all only and the round robin keeps LP (asked on a card in the project thread, the recommended answer); the most points wins once anyone has 3,000, equal most is a draw; the pairing and copy procedures.
+- Asked on a card in the project thread, she confirmed (13:17 UTC): "round robin can still afford normal hp loss per player, and tie is okay". Points apply to the free-for-all only, the round robin keeps LP, and equal most points at 3,000 is a draw.
+- Readings, marked for her in A129: the most points wins once anyone has 3,000; the pairing and copy procedures.
 - No definition-of-done item changes: TC4 covers both modes.
