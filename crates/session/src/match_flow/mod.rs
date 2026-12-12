@@ -24,18 +24,7 @@ pub(crate) use flow::{Flow, advance, command, planning, start_ai_only_match, vie
 pub use flow::{at_battle_start, damage_rows};
 pub use pacing::BattlePacer;
 
-// What package 23 calls. Nothing outside this folder names these until then,
-// and this file is not edited again, so the lint is allowed, not expected.
-#[allow(
-    unused_imports,
-    reason = "called by the online module from package 23 on"
-)]
-pub(crate) use flow::{
-    Planning, open_online_lobby, open_online_lobby_on, player_gone, receive, seat_joiner,
-    settle_round,
-};
-#[allow(
-    unused_imports,
-    reason = "called by the online module from package 23 on"
-)]
+#[cfg(test)]
+pub(crate) use flow::open_online_lobby_on;
+pub(crate) use flow::{open_online_lobby, player_gone, receive, seat_joiner, settle_round};
 pub(crate) use record::match_file;

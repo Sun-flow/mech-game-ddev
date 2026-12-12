@@ -359,14 +359,12 @@ pub(crate) fn start_ai_only_match(
 /// hosting has started. Nothing is said on the wire: nobody has joined yet.
 /// The lobby opens from the main menu only; anywhere else the call changes
 /// nothing.
-#[allow(dead_code, reason = "called from package 23 on")]
 pub(crate) fn open_online_lobby(session: &mut Session, name: &str) {
     open_online_lobby_on(session, name, LayoutId::Duel);
 }
 
 /// [`open_online_lobby`] on a layout of the caller's choice: the eight-client
 /// test of section 7.12 hosts its lobby on `test-8` through this.
-#[allow(dead_code, reason = "called from package 23 on")]
 pub(crate) fn open_online_lobby_on(session: &mut Session, name: &str, layout: LayoutId) {
     if matches!(session.flow.stage, Stage::Menu) {
         session.flow.stage = Stage::Lobby(Lobby::hosted(name, layout));
@@ -386,7 +384,6 @@ pub(crate) fn open_online_lobby_on(session: &mut Session, name: &str, layout: La
 /// (R7.19): [`crate::online`] sends the `Welcome`, which carries the same
 /// lobby, to the joiner first, and leaves the joiner out of this one `Lobby`
 /// or sends it after the `Welcome`.
-#[allow(dead_code, reason = "called from package 23 on")]
 pub(crate) fn seat_joiner(session: &mut Session, name: &str) -> Option<Slot> {
     let (flow, mut ctx, _) = parts(session);
     let Stage::Lobby(lobby) = &mut flow.stage else {
@@ -414,7 +411,6 @@ pub(crate) fn advance(session: &mut Session) {
 /// messages (section 4.3); [`crate::online`] calls it for another client's,
 /// after the checks of R7.3, R7.4 and R7.19 and at the moment the message is
 /// due (R7.19, "Kept"). A message the flow has no use for is ignored.
-#[allow(dead_code, reason = "called from package 21 on")]
 pub(crate) fn receive(session: &mut Session, message: &Message) {
     let (flow, mut ctx, now_ms) = parts(session);
     flow.pass_time(&mut ctx, now_ms);
@@ -426,7 +422,6 @@ pub(crate) fn receive(session: &mut Session, message: &Message) {
 /// (R7.13). The Result screen's clock starts, and what follows is the Result
 /// row of section 4.1: life points change only when verified. Against the
 /// AI the flow settles a round itself when its battle ends (section 4.3).
-#[allow(dead_code, reason = "called from package 23 on")]
 pub(crate) fn settle_round(session: &mut Session, status: AttemptStatus) {
     let (flow, mut ctx, now_ms) = parts(session);
     flow.pass_time(&mut ctx, now_ms);
@@ -442,7 +437,6 @@ pub(crate) fn settle_round(session: &mut Session, status: AttemptStatus) {
 /// in Ban, Build and Reveal; at the end of the Result screen, unless that
 /// round already settled the match. `reason` is what the match file and the
 /// `forfeit` event record.
-#[allow(dead_code, reason = "called from package 23 on")]
 pub(crate) fn player_gone(session: &mut Session, slot: Slot, reason: OutReason) {
     let (flow, mut ctx, now_ms) = parts(session);
     flow.pass_time(&mut ctx, now_ms);

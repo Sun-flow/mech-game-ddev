@@ -35,10 +35,6 @@ pub struct SessionConfig {
 /// `game` drives it each frame in the order of section 5.4: the commands of
 /// the frame, then one [`Session::update`], then [`Session::view`] for the
 /// interface and the renderer.
-#[allow(
-    dead_code,
-    reason = "the modules of packages 21 to 24 read these fields as they are filled in"
-)]
 pub struct Session {
     /// What the session was told when it was made.
     pub(crate) config: SessionConfig,
