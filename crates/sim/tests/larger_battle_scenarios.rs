@@ -100,7 +100,7 @@ fn assert_starts_as_a_battle(name: &str, state: &BattleState) {
 ///
 /// The pattern of `ffa-5000` (section 9.3) is rows 16 apart, the first 48
 /// from the zone's edge, of units 16 apart, the first 18 from the row's
-/// end; a row holds as many as leave 18 at its far end too: 25 in a zone
+/// end; a row holds as many as leave at least 18 at its far end too: 25 in a zone
 /// 420 wide, and so 66 in one 1,080 long (18 + 16 x 65 = 1,058). Slot 0's
 /// zone is x 420 to 1,500 and y 1,500 to 1,920, its inner edge y = 1,500:
 /// unit p stands at x = 420 + 18 + 16 x (p % 66), y = 1,500 + 48 + 16 x

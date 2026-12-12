@@ -174,7 +174,7 @@ fn quarter_turns(p: Vec2, turns: u8) -> Vec2 {
 /// The pattern, for slot 0, whose inner edge is the zone's lowest y: unit p
 /// stands 18 + 16 x (p % 66) along the zone from its lowest x and 48 + 16 x
 /// (p / 66) from the inner edge. A row holds 66 units as a row of `ffa-5000`
-/// holds 25: as many as leave 18 at its far end too. Every other seat is
+/// holds 25: as many as leave at least 18 at its far end too. Every other seat is
 /// slot 0 turned by quarter turns (section 16.1), and so are its units, so
 /// that every player has the same battle before them.
 pub(super) fn ffa4_3000() -> Scenario {
