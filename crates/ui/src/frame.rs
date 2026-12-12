@@ -15,7 +15,7 @@ use protocol::feedback::{
 use session::view::View;
 use session::{Command, PresentationEvent};
 use settings::{Action, KeyChord, Settings};
-use sim::{PackId, Vec2};
+use sim::{Fx, PackId, UnitId, Vec2};
 
 use crate::debug::{DebugRequest, DebugViewChoices};
 
@@ -285,6 +285,15 @@ pub struct WorldOverlay {
     pub drag: Option<DragPreview>,
     /// Whether the placement grid is shown.
     pub grid: bool,
+    /// The Build screen's range circles (section 10.5, A128): every
+    /// selected pack and the pack under the pointer, each once, with its
+    /// units' attack range and minimum range counting the techs the
+    /// selected-pack panel counts for it.
+    pub ranges: Vec<(PackId, Fx, Fx)>,
+    /// The Battle screen's range circles (section 10.6, A128): each unit
+    /// whose card shows: the one selected with a click, then the one
+    /// hovered or asked for by key.
+    pub carded_units: Vec<UnitId>,
 }
 
 /// Placed packs of this round that are being dragged with the mouse and

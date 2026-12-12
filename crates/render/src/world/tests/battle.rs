@@ -684,3 +684,64 @@ fn a_new_battle_forgets_the_marks_of_the_last() {
         light
     ));
 }
+
+/// Section 10.6 (A128): the unit whose card shows has a dashed circle about
+/// it at its attack range in its owner's effective stats: a Striker's 200.
+/// No other unit has one, and with no card there is none.
+#[test]
+fn section_10_6_the_carded_unit_shows_its_range_circle() {
+    let colour = Rgba::translucent(world_colours().light, crate::world::planning::RANGE_OPACITY);
+    let striker = id(0, 1);
+    let carded = [striker];
+    let state = battle(vec![
+        unit(striker, UnitKind::Striker, [500.0, 500.0]),
+        unit(id(1, 1), UnitKind::Ranger, [900.0, 500.0]),
+    ]);
+    let camera = identity_camera();
+    let settings = settings();
+    let mut world = duel_world(battle_scene(&state, &[], 0.0, &[]));
+    let none = paint_once(&input(&camera, &settings, Some(world.clone())));
+    assert!(!triangles(&none).any(|(_, c)| c == colour));
+
+    if let Scene::Battle(scene) = &mut world.scene {
+        scene.carded_units = &carded;
+    }
+    let list = paint_once(&input(&camera, &settings, Some(world)));
+    let pieces: Vec<[f32; 2]> = triangles(&list)
+        .filter(|(_, c)| *c == colour)
+        .map(|(t, _)| t[0])
+        .collect();
+    assert!(pieces.len() > 50, "{}", pieces.len());
+    for p in pieces {
+        assert!(close(distance(p, [500.0, 500.0]), 200.0, 1.5), "{p:?}");
+    }
+}
+
+/// Section 10.6 (A128): a carded unit with a minimum range, a Sniper (150),
+/// shows a see-through disc of that radius in the minimum range colour,
+/// outlined by a solid line of it.
+#[test]
+fn section_10_6_the_carded_unit_shows_its_minimum_range() {
+    let red = world_colours().min_range;
+    let sniper = id(0, 1);
+    let carded = [sniper];
+    let state = battle(vec![unit(sniper, UnitKind::Sniper, [600.0, 600.0])]);
+    let camera = identity_camera();
+    let settings = settings();
+    let mut world = duel_world(battle_scene(&state, &[], 0.0, &[]));
+    if let Scene::Battle(scene) = &mut world.scene {
+        scene.carded_units = &carded;
+    }
+    let list = paint_once(&input(&camera, &settings, Some(world)));
+    let fill = Rgba::translucent(red, crate::world::planning::MIN_RANGE_FILL);
+    assert!(colours_at(&list, [600.0, 700.0]).contains(&fill));
+    assert!(!colours_at(&list, [600.0, 770.0]).contains(&fill));
+    let outline: Vec<[f32; 2]> = triangles(&list)
+        .filter(|(_, c)| *c == Rgba::opaque(red))
+        .map(|(t, _)| t[0])
+        .collect();
+    assert!(outline.len() > 50);
+    for p in outline {
+        assert!(close(distance(p, [600.0, 600.0]), 150.0, 2.0), "{p:?}");
+    }
+}

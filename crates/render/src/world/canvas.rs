@@ -511,6 +511,92 @@ impl Canvas {
         }
     }
 
+    /// The outer edge of a group of circles, dashed: each circle of
+    /// `circles` (centre and radius, in physical pixels) is dashed as
+    /// [`Canvas::dashed_ring`] dashes it, and each piece of a dash that lies
+    /// inside another circle of the group is left out, so overlapping
+    /// circles show one outline (section 10.5, A128).
+    pub(super) fn dashed_outline(
+        &mut self,
+        circles: &[([f32; 2], f32)],
+        width: f32,
+        dash: Dash,
+        colour: Rgba,
+    ) {
+        let period = dash.on + dash.off;
+        if !(period.is_finite() && period > 0.0) {
+            return;
+        }
+        for (index, &(centre, radius)) in circles.iter().enumerate() {
+            let circumference = std::f32::consts::TAU * radius;
+            if !(circumference.is_finite() && radius > 0.0) || !self.is_visible(centre, radius) {
+                continue;
+            }
+            // Another circle hides a point when the point is inside it by
+            // more than a hair, so two circles that only touch both show.
+            let hidden = |point: [f32; 2]| {
+                circles.iter().enumerate().any(|(other, &(c, r))| {
+                    other != index && (point[0] - c[0]).hypot(point[1] - c[1]) < r - 0.5
+                })
+            };
+            let count = (circumference / period).round().max(1.0);
+            let turn = 1.0 / count;
+            let piece = turn * dash.on / period / DASH_PIECES as f32;
+            for k in 0..count as u32 {
+                for p in 0..DASH_PIECES {
+                    let start = k as f32 * turn + p as f32 * piece;
+                    if !hidden(on_screen_circle(centre, radius, start + piece / 2.0)) {
+                        self.arc(centre, radius, width, start, piece, colour);
+                    }
+                }
+            }
+        }
+    }
+
+    /// The area of a group of circles (centre and radius, in physical
+    /// pixels) filled once, so overlaps are no darker: a fan about their
+    /// mean centre, reaching along each ray to the farthest circle's edge,
+    /// while that centre is inside every circle, as it is for the units of
+    /// one pack and their minimum range; otherwise one disc each (A128).
+    pub(super) fn filled_union(&mut self, circles: &[([f32; 2], f32)], colour: Rgba) {
+        let count = circles.len() as f32;
+        if count == 0.0 {
+            return;
+        }
+        let mean = circles.iter().fold([0.0, 0.0], |sum, (c, _)| {
+            [sum[0] + c[0] / count, sum[1] + c[1] / count]
+        });
+        let inside_all = circles
+            .iter()
+            .all(|&(c, r)| (c[0] - mean[0]).hypot(c[1] - mean[1]) < r);
+        if !inside_all {
+            for &(centre, radius) in circles {
+                self.disc(centre, radius, colour);
+            }
+            return;
+        }
+        let reach = |turns: f32| {
+            let (sin, cos) = (turns * std::f32::consts::TAU).sin_cos();
+            let along = [sin, -cos];
+            let farthest = circles
+                .iter()
+                .map(|&(c, r)| {
+                    let d = [c[0] - mean[0], c[1] - mean[1]];
+                    let ahead = d[0] * along[0] + d[1] * along[1];
+                    let square = ahead * ahead - (d[0] * d[0] + d[1] * d[1]) + r * r;
+                    ahead + square.max(0.0).sqrt()
+                })
+                .fold(0.0, f32::max);
+            [mean[0] + along[0] * farthest, mean[1] + along[1] * farthest]
+        };
+        let steps = 2 * ROUND;
+        for k in 0..steps {
+            let a = reach(k as f32 / steps as f32);
+            let b = reach((k + 1) as f32 / steps as f32);
+            self.triangle([mean, a, b], colour);
+        }
+    }
+
     /// Part of a ring: from `start` turns to `start + sweep` turns, counted
     /// from straight up the screen and clockwise on it.
     pub(super) fn arc(
@@ -601,6 +687,10 @@ fn on_screen_circle(centre: [f32; 2], radius: f32, turns: f32) -> [f32; 2] {
     let (sin, cos) = (turns * std::f32::consts::TAU).sin_cos();
     [centre[0] + radius * sin, centre[1] - radius * cos]
 }
+
+/// The pieces each dash of [`Canvas::dashed_outline`] is cut into, each
+/// left out on its own where another circle hides it.
+const DASH_PIECES: u32 = 4;
 
 /// The sum of two points or directions.
 pub(super) fn add(a: [f32; 2], b: [f32; 2]) -> [f32; 2] {

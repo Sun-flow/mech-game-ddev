@@ -164,6 +164,7 @@ fn section_12_12_the_world_colours_are_part_of_the_look_table() {
         wall: Rgb::hex(0x6B7686),
         deploy_zone_line: Rgb::hex(0x8FA3B8),
         death_mark: Rgb::hex(0xA9B4C2),
+        min_range: Rgb::hex(0xFF4D4D),
         pattern_ink: Rgb::hex(0x14171C),
     };
     assert_eq!(
@@ -335,6 +336,7 @@ fn section_5_4_a_frame_is_handed_sim_values_the_camera_and_the_settings() {
         draft: &plan,
         draft_movable: true,
         selection: &[PackId(1)],
+        ranges: &[],
         // Section 10.5, "Move": "drag a selected pack; all selected packs
         // move together"; over a spot that would make the plan invalid they
         // "are drawn in the warning colour with a cross" (A93).
@@ -359,6 +361,7 @@ fn section_5_4_a_frame_is_handed_sim_values_the_camera_and_the_settings() {
         previous_positions: &[(UnitId(5), Vec2::ZERO)],
         tick_fraction: 0.5,
         events: &events,
+        carded_units: &[],
     });
 
     for scene in [planning, fighting] {
