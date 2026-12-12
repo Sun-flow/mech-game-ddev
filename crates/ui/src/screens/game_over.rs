@@ -32,13 +32,12 @@ use crate::base::context::{ScreenContext, text};
 use crate::base::focus::{self, Group, GroupAxis};
 use crate::base::pieces::{
     Looks, NAME, NUMBER, SWATCH_POINTS, alert_words, fill, kind_name, match_entry, match_name,
-    pack_name, paint_kind_icon, paint_swatch, team_swatch, thousands, warning_sign,
+    pack_name, paint_kind_icon, paint_swatch, team_colour, team_swatch, thousands, warning_sign,
 };
 use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{
     COLOURS, CONTROL_HEIGHT_POINTS, CONTROL_OUTLINE, CORNER_RADIUS_POINTS, HEADING_POINTS,
-    ITEM_SPACING_POINTS, OUTLINE_POINTS, PANEL_CORNER_RADIUS_POINTS, PANEL_MARGIN_POINTS, colour,
-    font,
+    ITEM_SPACING_POINTS, OUTLINE_POINTS, PANEL_MARGIN_POINTS, colour, font, panel_frame,
 };
 use crate::frame::AppRequest;
 
@@ -892,8 +891,7 @@ struct Parts<'c, 'v> {
 impl Parts<'_, '_> {
     /// A player's team colour.
     fn team_colour(&self, slot: Slot) -> Color32 {
-        (self.looks.team)(match_entry(self.in_match, slot))
-            .map_or(colour(COLOURS.text), |team| colour(team.colour))
+        team_colour(&self.looks, self.in_match, slot)
     }
 
     /// A player's swatch and name.
@@ -1018,18 +1016,14 @@ fn centred_line(
 
 /// A panel `width` points wide, as in the mockup.
 fn panel(ui: &mut Ui, width: f32, add: impl FnOnce(&mut Ui)) {
-    egui::Frame::new()
-        .fill(colour(COLOURS.panel))
-        .corner_radius(PANEL_CORNER_RADIUS_POINTS)
-        .inner_margin(egui::Margin::same(PANEL_MARGIN_POINTS as i8))
-        .show(ui, |ui| {
-            let inner = (width - 2.0 * PANEL_MARGIN_POINTS).max(0.0);
-            // A panel inside a row of panels stacks its own contents.
-            ui.vertical(|ui| {
-                ui.set_width(inner);
-                add(ui);
-            });
+    panel_frame().show(ui, |ui| {
+        let inner = (width - 2.0 * PANEL_MARGIN_POINTS).max(0.0);
+        // A panel inside a row of panels stacks its own contents.
+        ui.vertical(|ui| {
+            ui.set_width(inner);
+            add(ui);
         });
+    });
 }
 
 /// A panel's heading.

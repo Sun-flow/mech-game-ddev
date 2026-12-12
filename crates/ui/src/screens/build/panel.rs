@@ -4,8 +4,7 @@
 //! arena view (Q146).
 
 use egui::{
-    Button, Color32, Frame, Grid, Label, RichText, Role, ScrollArea, Sense, TextStyle, Ui,
-    WidgetInfo,
+    Button, Frame, Grid, Label, RichText, Role, ScrollArea, Sense, TextStyle, Ui, WidgetInfo,
 };
 use session::DraftEdit;
 use session::EditRefusal;
@@ -17,11 +16,12 @@ use sim::{Fx, PackId, Slot, StatTotals, Tech, TechFault, UnitKind, UnitStats};
 use super::{Build, FieldPack, State, number, pack_label, paint_tick, texts, unit_count};
 use crate::base::context::text;
 use crate::base::focus;
-use crate::base::pieces::{Looks, NAME, NUMBER, fill, kind_icon, kind_name, thousands};
+use crate::base::pieces::{
+    Looks, NAME, NUMBER, divider, fill, kind_icon, kind_name, small_muted, team_colour, thousands,
+};
 use crate::base::text::TextEntry;
 use crate::base::theme::{
-    COLOURS, CORNER_RADIUS_POINTS, DIVIDER, ITEM_SPACING_POINTS, PANEL_MARGIN_POINTS, SMALL_POINTS,
-    colour,
+    COLOURS, CORNER_RADIUS_POINTS, ITEM_SPACING_POINTS, PANEL_MARGIN_POINTS, SMALL_POINTS, colour,
 };
 use crate::screens::battle::raw_sum;
 
@@ -62,34 +62,6 @@ pub(super) fn show(
             several => several_packs(ui, several),
         });
     bought
-}
-
-/// The team colour of the player in `slot`, which a kind's icon is filled
-/// with.
-fn team_colour(build: &Build<'_>, looks: &Looks, slot: Slot) -> Color32 {
-    build
-        .view
-        .players
-        .iter()
-        .find(|player| player.slot == slot)
-        .and_then(|player| (looks.team)(player.colour))
-        .map_or(colour(COLOURS.text), |row| colour(row.colour))
-}
-
-/// Small muted text.
-fn muted(words: impl Into<String>) -> RichText {
-    RichText::new(words)
-        .text_style(TextStyle::Small)
-        .color(colour(COLOURS.muted_text))
-}
-
-/// A thin line between parts of the panel.
-fn divider(ui: &mut Ui) {
-    ui.add_space(ITEM_SPACING_POINTS / 2.0);
-    let width = ui.available_width();
-    let (rect, _) = ui.allocate_exact_size(egui::vec2(width, 1.0), egui::Sense::hover());
-    ui.painter().rect_filled(rect, 0, colour(DIVIDER));
-    ui.add_space(ITEM_SPACING_POINTS / 2.0);
 }
 
 /// The techs the owner of `pack` has for its kind, in purchase order.
@@ -136,9 +108,14 @@ fn one_pack(
 ) -> Option<(UnitKind, Tech)> {
     let kind = selected.kind;
     ui.horizontal(|ui| {
-        kind_icon(ui, looks, kind, team_colour(build, looks, selected.owner));
+        kind_icon(
+            ui,
+            looks,
+            kind,
+            team_colour(looks, build.view, selected.owner),
+        );
         ui.label(RichText::new(kind_name(kind)).text_style(TextStyle::Heading));
-        ui.label(muted(unit_count(kind)));
+        ui.label(small_muted(unit_count(kind)));
     });
     ui.add_space(ITEM_SPACING_POINTS / 2.0);
     let techs = techs_of(build, selected);
@@ -206,10 +183,10 @@ pub(crate) fn stats(ui: &mut Ui, id_salt: &str, kind: UnitKind, techs: &[Tech]) 
         .spacing(egui::vec2(ITEM_SPACING_POINTS * 2.0, 2.0))
         .show(ui, |ui| {
             for (name, value, base) in stat_lines(kind, techs) {
-                ui.label(muted(name));
+                ui.label(small_muted(name));
                 ui.label(value);
                 match base {
-                    Some(base) => ui.label(muted(base)),
+                    Some(base) => ui.label(small_muted(base)),
                     None => ui.label(""),
                 };
                 ui.end_row();
@@ -233,8 +210,8 @@ fn statistics(ui: &mut Ui, build: &Build<'_>, id: PackId) {
         .spacing(egui::vec2(ITEM_SPACING_POINTS * 2.0, 2.0))
         .show(ui, |ui| {
             ui.label("");
-            ui.label(muted(text(&texts::LAST_ROUND)));
-            ui.label(muted(text(&texts::WHOLE_MATCH)));
+            ui.label(small_muted(text(&texts::LAST_ROUND)));
+            ui.label(small_muted(text(&texts::WHOLE_MATCH)));
             ui.end_row();
             // Damage is a raw `Fx` sum (R6.16), shown in whole points
             // rounded down as on the Result and Game over screens.
@@ -256,7 +233,7 @@ fn statistics(ui: &mut Ui, build: &Build<'_>, id: PackId) {
                 ),
             ];
             for (name, last, whole) in rows {
-                ui.label(muted(text(name)));
+                ui.label(small_muted(text(name)));
                 ui.label(last);
                 ui.label(whole);
                 ui.end_row();
@@ -287,7 +264,7 @@ fn tech_card(ui: &mut Ui, build: &Build<'_>, kind: UnitKind, tech: Tech, owned: 
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.label(texts::tech_name(tech));
-                ui.add(Label::new(muted(texts::tech_effect(tech))).wrap());
+                ui.add(Label::new(small_muted(texts::tech_effect(tech))).wrap());
                 if owned_already {
                     ui.horizontal(|ui| {
                         let success = colour(COLOURS.success);
@@ -345,7 +322,7 @@ fn several_packs(ui: &mut Ui, packs: &[&FieldPack]) {
             ui.label(pack_label(selected.kind, selected.round));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let cost = thousands(pack(selected.kind).cost.into());
-                ui.label(muted(fill(&texts::COST, &[(NUMBER, &cost)])));
+                ui.label(small_muted(fill(&texts::COST, &[(NUMBER, &cost)])));
             });
         });
     }

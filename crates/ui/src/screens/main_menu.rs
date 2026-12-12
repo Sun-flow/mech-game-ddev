@@ -24,7 +24,7 @@ use crate::Screen;
 use crate::base::context::{ScreenContext, text};
 use crate::base::controls::{alert_line, invite_font, invite_job, paint_underline, primary_button};
 use crate::base::focus;
-use crate::base::pieces::{CANCEL, NUMBER, fill, kind_icon};
+use crate::base::pieces::{CANCEL, MAX_NAME_CHARS, NUMBER, fill, kind_icon};
 use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{
     COLOURS, CONTROL_HEIGHT_POINTS, HEADING_POINTS, ITEM_SPACING_POINTS, PANEL_MARGIN_POINTS,
@@ -100,9 +100,6 @@ enum Shown {
 /// invite (R7.5: 3 characters and the base32 of 287 bytes, 463), so a
 /// pasted text is cut only where it could not be an invite anyway.
 const INVITE_FIELD_LIMIT: usize = 512;
-
-/// R7.3: a display name is at most 24 characters.
-const NAME_LIMIT: usize = 24;
 
 /// The width of the column of buttons, in points.
 const COLUMN_POINTS: f32 = 360.0;
@@ -347,7 +344,7 @@ fn draw_menu(context: &mut ScreenContext<'_, '_>, state: &mut State) -> Rect {
                     );
                     let field = egui::TextEdit::singleline(&mut state.name)
                         .id_salt("main_menu_name")
-                        .char_limit(NAME_LIMIT)
+                        .char_limit(MAX_NAME_CHARS)
                         .desired_width(width)
                         .show(ui)
                         .response

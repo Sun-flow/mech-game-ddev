@@ -10,7 +10,7 @@ use settings::{DiagLevel, DisplayMode, EventLevel, HealthBars, Settings, TeamPat
 
 use crate::base::context::text as words;
 use crate::base::controls::{Step, step_choice};
-use crate::base::pieces::{NUMBER, fill};
+use crate::base::pieces::{MAX_NAME_CHARS, NUMBER, fill};
 use crate::frame::{AppStatus, Monitor, VideoMode};
 
 /// A page of the settings (section 10.9), in the order of the page list.
@@ -123,9 +123,6 @@ pub(crate) struct NumberSpec {
     pub off_below: bool,
 }
 
-/// R7.3: a display name is at most 24 characters.
-pub(crate) const DISPLAY_NAME_LIMIT: usize = 24;
-
 /// R7.5: a relay address in an invite is at most 255 bytes, so the field
 /// takes no more characters than that.
 pub(crate) const RELAY_LIMIT: usize = 255;
@@ -210,7 +207,7 @@ impl Row {
             Row::ZoomSpeed => ranged(NumberSetting::ZoomSpeed, 1),
             Row::RotationSpeed => ranged(NumberSetting::RotationSpeed, 10),
             Row::CameraEasing => ranged(NumberSetting::CameraEasingMs, 10),
-            Row::DisplayName => Kind::Text(DISPLAY_NAME_LIMIT),
+            Row::DisplayName => Kind::Text(MAX_NAME_CHARS),
             Row::Relay => Kind::Text(RELAY_LIMIT),
             Row::Bindings => Kind::Bindings,
             Row::Mode

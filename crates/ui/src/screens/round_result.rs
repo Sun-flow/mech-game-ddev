@@ -37,7 +37,7 @@ use crate::base::scale::{CHART_SEGMENT_GAP_POINTS, DAMAGE_CHART_ROWS_SHOWN};
 use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{
     COLOURS, CONTROL_HEIGHT_POINTS, CONTROL_OUTLINE, ITEM_SPACING_POINTS, OUTLINE_POINTS,
-    PANEL_CORNER_RADIUS_POINTS, PANEL_MARGIN_POINTS, colour, font,
+    PANEL_MARGIN_POINTS, colour, font, panel_frame,
 };
 
 #[cfg(test)]
@@ -196,7 +196,7 @@ const CHART_NAME_POINTS: f32 = 104.0;
 const CHART_NUMBER_POINTS: f32 = 72.0;
 
 /// The ink of a team pattern (section 12.6).
-const INK: egui::Color32 = egui::Color32::from_rgb(0x14, 0x17, 0x1C);
+const INK: egui::Color32 = colour(crate::base::pieces::PATTERN_INK);
 
 // ---------------------------------------------------------------------------
 // Words.
@@ -493,11 +493,8 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
         .fixed_pos(arena.center())
         .constrain_to(arena)
         .show(&ctx, |ui| {
-            egui::Frame::new()
-                .fill(colour(COLOURS.panel))
+            panel_frame()
                 .stroke(Stroke::new(OUTLINE_POINTS, colour(CONTROL_OUTLINE)))
-                .corner_radius(PANEL_CORNER_RADIUS_POINTS)
-                .inner_margin(egui::Margin::same(PANEL_MARGIN_POINTS as i8))
                 .show(ui, |ui| {
                     ui.set_width(width - 2.0 * PANEL_MARGIN_POINTS);
                     egui::ScrollArea::vertical()

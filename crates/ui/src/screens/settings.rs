@@ -39,8 +39,8 @@ use crate::base::pieces::{CANCEL, NUMBER, dialog, fill, key_label};
 use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{
     COLOURS, CONTROL_HEIGHT_POINTS, CONTROL_OUTLINE, CORNER_RADIUS_POINTS, HEADING_POINTS,
-    ITEM_SPACING_POINTS, OUTLINE_POINTS, PANEL_CORNER_RADIUS_POINTS, PANEL_MARGIN_POINTS,
-    SMALL_POINTS, colour, font,
+    ITEM_SPACING_POINTS, OUTLINE_POINTS, PANEL_MARGIN_POINTS, SMALL_POINTS, colour, font,
+    panel_frame,
 };
 use crate::frame::{AppRequest, AppStatus};
 
@@ -426,26 +426,22 @@ fn draw(context: &mut ScreenContext<'_, '_>, state: &mut State, intents: &mut Ve
     in_rect(ui, list, |ui| page_list(ui, state, effective));
     let page = Page::at(state.pages.current());
     in_rect(ui, page_rect, |ui| {
-        egui::Frame::new()
-            .fill(colour(COLOURS.panel))
-            .corner_radius(PANEL_CORNER_RADIUS_POINTS)
-            .inner_margin(PANEL_MARGIN_POINTS)
-            .show(ui, |ui| {
-                ui.set_min_size(ui.available_size());
-                ui.label(RichText::new(text(page_text(page))).heading());
-                egui::ScrollArea::vertical()
-                    .id_salt(("settings_page", page as u8))
-                    .auto_shrink([false, false])
-                    .show(ui, |ui| {
-                        let mut drawer = PageDrawer {
-                            staged: &mut state.staged,
-                            effective,
-                            app,
-                            intents,
-                        };
-                        drawer.page(ui, page);
-                    });
-            });
+        panel_frame().show(ui, |ui| {
+            ui.set_min_size(ui.available_size());
+            ui.label(RichText::new(text(page_text(page))).heading());
+            egui::ScrollArea::vertical()
+                .id_salt(("settings_page", page as u8))
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    let mut drawer = PageDrawer {
+                        staged: &mut state.staged,
+                        effective,
+                        app,
+                        intents,
+                    };
+                    drawer.page(ui, page);
+                });
+        });
     });
     let changed = state.any_changed(effective);
     in_rect(ui, buttons, |ui| {

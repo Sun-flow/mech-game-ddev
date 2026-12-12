@@ -17,7 +17,7 @@ use super::{Build, State, texts, unit_count};
 use crate::base::context::text;
 use crate::base::focus::GroupAxis;
 use crate::base::pieces::{
-    Looks, NUMBER, faded_painter, fill, pack_name, paint_kind_icon, thousands,
+    Looks, NUMBER, faded_painter, fill, pack_name, paint_kind_icon, team_colour, thousands,
 };
 use crate::base::scale::TIER_STRIPE_WIDTH_POINTS;
 use crate::base::theme::{
@@ -76,7 +76,7 @@ pub(super) fn show(
     inner_ui.add_space(ITEM_SPACING_POINTS / 2.0);
 
     let kinds = offered(build);
-    let fill_colour = team_fill(build, looks);
+    let fill_colour = team_colour(looks, build.view, build.slot());
     let mut chosen = None;
     let mut hovered = None;
     let mut focused = None;
@@ -254,17 +254,6 @@ fn stat_block(
                 y += line;
             }
         });
-}
-
-/// The local player's team colour, which the shop's icons are filled with.
-fn team_fill(build: &Build<'_>, looks: &Looks) -> Color32 {
-    build
-        .view
-        .players
-        .iter()
-        .find(|player| player.slot == build.slot())
-        .and_then(|player| (looks.team)(player.colour))
-        .map_or(colour(COLOURS.text), |row| colour(row.colour))
 }
 
 /// A tier's heading, which names the tier. Each item shows its own price,

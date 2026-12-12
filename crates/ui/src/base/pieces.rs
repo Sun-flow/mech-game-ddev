@@ -52,7 +52,9 @@ use super::context::{ScreenContext, text};
 use super::focus;
 use super::scale::MATCH_BAR_HEIGHT_POINTS;
 use super::text::{TextEntry, entry, texts};
-use super::theme::{BODY_POINTS, COLOURS, ITEM_SPACING_POINTS, OUTLINE_POINTS, colour, font};
+use super::theme::{
+    BODY_POINTS, COLOURS, DIVIDER, ITEM_SPACING_POINTS, OUTLINE_POINTS, colour, font,
+};
 
 // ---------------------------------------------------------------------------
 // The base's texts.
@@ -308,8 +310,25 @@ pub fn display_name(name: &str, slot: Slot) -> String {
     }
 }
 
-/// R7.3: a display name is never longer than 24 characters.
-const MAX_NAME_CHARS: usize = 24;
+/// R7.3: a display name is never longer than 24 characters. The fields a
+/// player types a name into take no more.
+pub const MAX_NAME_CHARS: usize = 24;
+
+/// Small muted text: what a panel says beside its numbers.
+pub fn small_muted(words: impl Into<String>) -> RichText {
+    RichText::new(words)
+        .text_style(TextStyle::Small)
+        .color(colour(COLOURS.muted_text))
+}
+
+/// A thin line between the parts of a panel, with half an item's spacing
+/// above and below.
+pub fn divider(ui: &mut Ui) {
+    ui.add_space(ITEM_SPACING_POINTS / 2.0);
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 1.0), Sense::hover());
+    ui.painter().rect_filled(rect, 0, colour(DIVIDER));
+    ui.add_space(ITEM_SPACING_POINTS / 2.0);
+}
 
 /// The label of a key chord as a player reads it, for the Build screen's hint
 /// line and tooltips (section 10.5) and the Controls page (section 10.9):
@@ -445,7 +464,7 @@ fn mesh_in(triangles: &[Triangle], rect: Rect, fill: Color32) -> Mesh {
 pub fn paint_swatch(painter: &Painter, rect: Rect, team: &TeamRow, ink: &[Triangle]) {
     let painter = painter.with_clip_rect(painter.clip_rect().intersect(rect));
     painter.rect_filled(rect, 0, colour(team.colour));
-    painter.add(mesh_in(ink, rect, colour(INK)));
+    painter.add(mesh_in(ink, rect, colour(PATTERN_INK)));
     painter.rect_stroke(
         rect,
         0,
@@ -458,9 +477,6 @@ pub fn paint_swatch(painter: &Painter, rect: Rect, team: &TeamRow, ink: &[Triang
 /// pattern's ink on a unit and a swatch. The same as `render`'s
 /// `WorldColours::pattern_ink`, which a test checks.
 pub const PATTERN_INK: Rgb = Rgb::hex(0x14171C);
-
-/// The ink colour, as this file names it.
-const INK: Rgb = PATTERN_INK;
 
 /// Paints an empty seat's swatch: the outline alone.
 fn paint_empty_swatch(painter: &Painter, rect: Rect) {
@@ -576,6 +592,13 @@ pub fn match_entry(view: &MatchView<'_>, slot: Slot) -> u8 {
         .iter()
         .find(|player| player.slot == slot)
         .map_or(0, |player| player.colour)
+}
+
+/// The team colour of the player in `slot` of a match, which a kind's icon
+/// or a chart's line is drawn in; the text colour for a slot with no player
+/// or no entry.
+pub fn team_colour(looks: &Looks, view: &MatchView<'_>, slot: Slot) -> Color32 {
+    (looks.team)(match_entry(view, slot)).map_or(colour(COLOURS.text), |team| colour(team.colour))
 }
 
 /// The players of a match in the order the heads-up display shows them:

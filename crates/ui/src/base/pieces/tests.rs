@@ -180,13 +180,13 @@ fn section_12_9_an_icon_fits_its_square_and_points_up() {
         assert!(rect.expand(0.01).contains(vertex.pos), "{:?}", vertex.pos);
     }
     let pattern = (looks.pattern)(Pattern::Stripes, TeamPatterns::Normal, 8.0);
-    let ink = mesh_in(&pattern, rect, colour(INK));
+    let ink = mesh_in(&pattern, rect, colour(PATTERN_INK));
     let xs: Vec<f32> = ink.vertices.iter().map(|vertex| vertex.pos.x).collect();
     assert!(xs.iter().all(|x| *x <= 8.0 + 0.01), "{xs:?}");
     assert!(
         ink.vertices
             .iter()
-            .all(|vertex| vertex.color == colour(INK))
+            .all(|vertex| vertex.color == colour(PATTERN_INK))
     );
 }
 
@@ -194,7 +194,7 @@ fn section_12_9_an_icon_fits_its_square_and_points_up() {
 /// input; the ink is the colour section 12.6 names.
 #[test]
 fn section_12_6_the_swatch_is_a_line_high_and_takes_no_input() {
-    assert_eq!(INK, Rgb::hex(0x14171C));
+    assert_eq!(PATTERN_INK, Rgb::hex(0x14171C));
     let view = menu_view();
     let harness = screen_harness(
         &view,

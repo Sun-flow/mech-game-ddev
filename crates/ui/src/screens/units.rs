@@ -13,8 +13,8 @@
 mod tests;
 
 use egui::{
-    Align, Align2, Area, Color32, EventFilter, Frame, Id, Key, Layout, Margin, Modifiers, Order,
-    Rect, Response, RichText, Role, ScrollArea, Sense, Shape, Stroke, StrokeKind, TextStyle, Ui,
+    Align, Align2, Area, Color32, EventFilter, Id, Key, Layout, Margin, Modifiers, Order, Rect,
+    Response, RichText, Role, ScrollArea, Sense, Shape, Stroke, StrokeKind, TextStyle, Ui,
     UiBuilder, UiKind, Vec2, WidgetInfo,
 };
 use session::view::Place;
@@ -24,12 +24,13 @@ use sim::{Fx, UnitKind};
 use crate::base::context::{ScreenContext, text};
 use crate::base::focus::{self, Group, GroupAxis};
 use crate::base::pieces::{
-    ICON_BUTTON_POINTS, NAME, NUMBER, fill, kind_icon, kind_name, pack_name, units_icon_button,
+    ICON_BUTTON_POINTS, NAME, NUMBER, divider, fill, kind_icon, kind_name, pack_name, small_muted,
+    units_icon_button,
 };
 use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{
     COLOURS, CORNER_RADIUS_POINTS, DIVIDER, ITEM_SPACING_POINTS, OUTLINE_POINTS,
-    PANEL_CORNER_RADIUS_POINTS, PANEL_MARGIN_POINTS, SMALL_POINTS, colour, font,
+    PANEL_MARGIN_POINTS, SMALL_POINTS, colour, font, panel_frame,
 };
 use crate::screens::build::{number, stats, tech_effect, tech_name, unit_count};
 
@@ -117,10 +118,8 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     let opening = context.opened && focus::focused(&ctx).is_none();
     let fill_colour = icon_fill(context);
     let looks = context.looks;
-    let frame = Frame::new()
-        .fill(colour(COLOURS.panel))
+    let frame = panel_frame()
         .stroke(Stroke::new(OUTLINE_POINTS, colour(DIVIDER)))
-        .corner_radius(PANEL_CORNER_RADIUS_POINTS)
         .inner_margin(Margin {
             left: PANEL_MARGIN_POINTS as i8,
             right: PANEL_MARGIN_POINTS as i8,
@@ -196,19 +195,12 @@ fn header(ui: &mut Ui) -> bool {
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 ui.set_clip_rect(ui.max_rect().intersect(ui.clip_rect()));
                 ui.label(RichText::new(text(&HEADING)).heading());
-                ui.label(muted(text(&BEFORE_TECHS)));
+                ui.label(small_muted(text(&BEFORE_TECHS)));
             });
         },
     );
     ui.add_space(ITEM_SPACING_POINTS / 2.0);
     pressed
-}
-
-/// Small muted text.
-fn muted(words: impl Into<String>) -> RichText {
-    RichText::new(words)
-        .text_style(TextStyle::Small)
-        .color(colour(COLOURS.muted_text))
 }
 
 /// The list of kinds, by tier: one stop, whose items the arrow keys move
@@ -235,7 +227,7 @@ fn list(
                 if row.tier != tier_shown {
                     tier_shown = row.tier;
                     ui.add_space(ITEM_SPACING_POINTS / 2.0);
-                    ui.label(muted(fill(&TIER, &[(NUMBER, &row.tier.to_string())])));
+                    ui.label(small_muted(fill(&TIER, &[(NUMBER, &row.tier.to_string())])));
                 }
                 let chosen = index == state.list.current();
                 let response = state.list.item(
@@ -360,7 +352,7 @@ fn detail_body(
         kind_icon(ui, looks, kind, fill_colour);
         ui.label(RichText::new(kind_name(kind)).heading());
     });
-    ui.label(muted(fill(
+    ui.label(small_muted(fill(
         &PACK_LINE,
         &[
             ("PACK", pack_name(kind)),
@@ -371,14 +363,14 @@ fn detail_body(
     )));
     ui.add_space(ITEM_SPACING_POINTS);
     ui.label(summary(kind));
-    ui.label(muted(playstyle(kind)));
+    ui.label(small_muted(playstyle(kind)));
     divider(ui);
     ui.label(text(&STATS));
     stats(ui, "units_stats", kind, &[]);
     divider(ui);
     ui.horizontal_wrapped(|ui| {
         ui.label(text(&RANGE));
-        ui.label(muted(text(&RANGE_NOTE)));
+        ui.label(small_muted(text(&RANGE_NOTE)));
     });
     range_chart(ui, kind);
     divider(ui);
@@ -386,17 +378,9 @@ fn detail_body(
     for &tech in techs_for(kind) {
         ui.horizontal_wrapped(|ui| {
             ui.label(RichText::new(tech_name(tech)).text_style(TextStyle::Small));
-            ui.label(muted(tech_effect(tech)));
+            ui.label(small_muted(tech_effect(tech)));
         });
     }
-}
-
-/// A thin line between parts of the details.
-fn divider(ui: &mut Ui) {
-    ui.add_space(ITEM_SPACING_POINTS / 2.0);
-    let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 1.0), Sense::hover());
-    ui.painter().rect_filled(rect, 0, colour(DIVIDER));
-    ui.add_space(ITEM_SPACING_POINTS / 2.0);
 }
 
 /// The kinds in the order of the range chart: by range, then in the order
