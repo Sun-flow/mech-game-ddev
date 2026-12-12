@@ -273,10 +273,11 @@ type Buy = (UnitKind, i32, i32);
 /// - rounds 1 to 10: slot 1's Sniper, Chaff and Skirmishers win on an empty
 ///   field, and slot 0 loses their value each round (R8.16), down to 2 LP;
 /// - rounds 11 to 13: slot 0's Shields, which slot 1's Chaff and Skirmishers
-///   cannot hurt (R8.12), win with their Chaff and Skirmishers, and slot 1
-///   loses the value of their survivors, down to 1 LP;
-/// - round 14: slot 0 adds six Shields and slot 1 two Sentinels, which
-///   neither side can kill in time: the time runs out with both sides alive,
+///   hurt by only 1 HP a hit (R8.12), win with their Chaff and Skirmishers,
+///   and slot 1 loses the value of their survivors, down to 1 LP;
+/// - round 14: slot 0 adds six Shields and slot 1 four Sentinels (two
+///   packs: with one, slot 0's Skirmishers wear the Sentinels down 1 HP a
+///   hit), which neither side can kill in time: the time runs out with both sides alive,
 ///   both lose 1 LP for each living enemy unit, and both are out (R8.30).
 const BOTH_OUT_ROUNDS: [(&[Buy], &[Buy]); 14] = [
     (
@@ -321,7 +322,10 @@ const BOTH_OUT_ROUNDS: [(&[Buy], &[Buy]); 14] = [
             (UnitKind::Shield, 350, 340),
             (UnitKind::Shield, 350, 390),
         ],
-        &[(UnitKind::Sentinel, 430, 90)],
+        &[
+            (UnitKind::Sentinel, 430, 90),
+            (UnitKind::Sentinel, 430, 190),
+        ],
     ),
 ];
 
@@ -373,7 +377,13 @@ fn both_out_file() -> MatchFile {
                 "round {round}"
             );
         } else {
-            assert_eq!(fought.result.outcome, RoundOutcome::Timeout);
+            assert_eq!(
+                fought.result.outcome,
+                RoundOutcome::Timeout,
+                "{:?} {:?}",
+                fought.result,
+                life_points(&state)
+            );
             assert!(life_points(&state).iter().all(|lp| *lp <= 0));
             assert_eq!(match_decision(&state), MatchDecision::Draw);
         }

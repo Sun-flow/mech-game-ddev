@@ -669,7 +669,7 @@ fn section_7_3_start_draws_the_match_id_and_opens_build_1() {
             state: &state,
             phase: PhaseView::Build(BuildView {
                 round: 1,
-                timer_left_ms: Some(FLOW_CONSTANTS.build_phase_ms),
+                timer_left_ms: None,
                 stage: BuildStage::Planning,
                 plan: &no_plan,
                 can_undo: false,
@@ -711,6 +711,12 @@ fn r5_3_time_is_counted_from_one_update_to_the_next() {
         Command::PlayAgainstAi {
             name: "Player 1".to_string(),
         },
+        // The ban phase's timer; against the AI the build phase has none
+        // (section 4.3).
+        Command::SetMatchSettings(MatchSettings {
+            draft_ban: true,
+            ..PLAIN
+        }),
         Command::SetReady(true),
         Command::StartMatch,
     ] {
@@ -718,15 +724,15 @@ fn r5_3_time_is_counted_from_one_update_to_the_next() {
     }
     let timer = |session: &Session| match session.view().place {
         Place::Match(view) => match &view.phase {
-            PhaseView::Build(build) => build.timer_left_ms,
-            other => panic!("not in a build phase: {other:?}"),
+            PhaseView::Ban(ban) => ban.timer_left_ms,
+            other => panic!("not in a ban phase: {other:?}"),
         },
         other => panic!("not in a match: {other:?}"),
     };
     session.update(1_000_000, Vec::new());
-    assert_eq!(timer(&session), Some(FLOW_CONSTANTS.build_phase_ms));
+    assert_eq!(timer(&session), FLOW_CONSTANTS.ban_phase_ms);
     session.update(1_000_250, Vec::new());
-    assert_eq!(timer(&session), Some(FLOW_CONSTANTS.build_phase_ms - 250));
+    assert_eq!(timer(&session), FLOW_CONSTANTS.ban_phase_ms - 250);
 }
 
 /// R7.10: the `walls` setting is off, one of the five layouts, or random;
@@ -763,15 +769,13 @@ fn r7_10_the_wall_layout_in_use_follows_the_setting_and_the_match_id() {
 // Sections 4.1, 4.2 and 12.4: the build phase and its timer.
 // ---------------------------------------------------------------------------
 
-/// Section 4.2: the build phase lasts 60 s. Section 4.1 and R8.28: "the
-/// timer end locks in automatically", with "the draft plan as it stands".
+/// Section 4.3 (A126): against the AI the build phase has no timer, and
+/// only locking in ends it (R8.28), however long the player takes. The 60 s
+/// of an online match are tested in `online.rs`.
 #[test]
-fn section_4_2_the_build_timer_runs_down_and_locks_in_when_it_ends() {
+fn section_4_3_against_the_ai_the_build_phase_has_no_timer() {
     let mut run = Run::started();
-    assert_eq!(run.build().1, Some(FLOW_CONSTANTS.build_phase_ms));
-
-    run.step(1_000);
-    assert_eq!(run.build().1, Some(FLOW_CONSTANTS.build_phase_ms - 1_000));
+    assert_eq!(run.build().1, None);
 
     // Section 5.4, step 1: a build action edits the local draft plan.
     run.ok(buy(UnitKind::Sniper));
@@ -779,14 +783,18 @@ fn section_4_2_the_build_timer_runs_down_and_locks_in_when_it_ends() {
     assert_eq!((round, stage, can_undo), (1, BuildStage::Planning, true));
     assert_eq!(plan.packs.len(), 1);
 
-    run.step(BUILD_MS - 1_001);
-    assert_eq!(run.build().1, Some(1));
+    // Far longer than an online build phase: nothing happens.
+    for _ in 0..10 {
+        assert_eq!(run.step(BUILD_MS), Output::default());
+    }
+    assert_eq!(run.build().1, None);
     assert_eq!(run.build().2, BuildStage::Planning);
     assert_eq!(run.phase(), Some(PhaseName::Build));
 
-    // The 60 s are over: the draft is locked in as it stands, the AI locks
-    // in "as soon as every human player has locked in" (section 8.12), and
-    // with every commitment and plan in the battle starts (R7.9).
+    // Locking in: the AI locks in "as soon as every human player has locked
+    // in" (section 8.12), and with every commitment and plan in the battle
+    // starts (R7.9).
+    run.ok(Command::LockIn);
     let output = run.step(1);
     let revealed: Vec<_> = output
         .game_events
@@ -831,20 +839,34 @@ fn r7_8_after_lock_in_the_plan_cannot_change() {
 /// the timers and the battle."
 #[test]
 fn section_4_1_the_escape_menu_pauses_the_timers_and_the_battle_against_the_ai() {
-    // The build timer.
-    let mut run = Run::started();
+    // The ban timer (the build phase has none against the AI, section 4.3).
+    let mut run = Run::started_with(MatchSettings {
+        draft_ban: true,
+        ..PLAIN
+    });
+    let ban_timer = |run: &Run| {
+        run.in_match(|view| match &view.phase {
+            PhaseView::Ban(ban) => ban.timer_left_ms,
+            other => panic!("not in a ban phase: {other:?}"),
+        })
+    };
     run.step(1_000);
     run.ok(Command::SetPaused(true));
     assert!(run.in_match(|view| view.paused));
-    assert_eq!(run.step(30_000), Output::default());
-    assert_eq!(run.build().1, Some(FLOW_CONSTANTS.build_phase_ms - 1_000));
+    assert_eq!(run.step(20_000), Output::default());
+    assert_eq!(ban_timer(&run), FLOW_CONSTANTS.ban_phase_ms - 1_000);
     // Longer than the whole phase: still nothing.
-    run.step(BUILD_MS);
-    assert_eq!(run.phase(), Some(PhaseName::Build));
+    run.step(BAN_MS);
+    assert_eq!(run.phase(), Some(PhaseName::Ban));
     run.ok(Command::SetPaused(false));
     assert!(!run.in_match(|view| view.paused));
     run.step(1_000);
-    assert_eq!(run.build().1, Some(FLOW_CONSTANTS.build_phase_ms - 2_000));
+    assert_eq!(ban_timer(&run), FLOW_CONSTANTS.ban_phase_ms - 2_000);
+    // The timer's end confirms the picks; the revealed bans show, then
+    // Build 1.
+    run.step(BAN_MS);
+    run.step(SHOW_BANS_MS);
+    assert_eq!(run.phase(), Some(PhaseName::Build));
 
     // The battle: both sides have units, far apart.
     run.ok(buy(UnitKind::Sniper));
@@ -1731,7 +1753,7 @@ fn section_4_2_the_result_screen_ends_after_4_s_or_on_continue() {
     assert_eq!(run.phase(), Some(PhaseName::Build));
     let (round, timer, stage, plan, can_undo) = run.build();
     assert_eq!(round, 2);
-    assert_eq!(timer, Some(FLOW_CONSTANTS.build_phase_ms));
+    assert_eq!(timer, None, "no build timer against the AI");
     assert_eq!(stage, BuildStage::Planning);
     assert_eq!(plan, RoundPlan::default(), "a new draft each build phase");
     assert!(!can_undo);
@@ -2441,7 +2463,7 @@ fn r8_29_the_ban_phase_picks_commits_reveals_and_bans() {
     let mut expected = build_one_state(WallLayoutId::NONE);
     expected.banned = vec![UnitKind::Chaff, UnitKind::Sniper];
     assert_eq!(run.state(), expected);
-    assert_eq!(run.build().1, Some(FLOW_CONSTANTS.build_phase_ms));
+    assert_eq!(run.build().1, None, "no build timer against the AI");
 
     // Domain rule 16: a banned kind cannot be bought by anyone.
     assert_eq!(

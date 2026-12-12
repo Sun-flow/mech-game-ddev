@@ -102,7 +102,8 @@ impl Match {
             None => BanStage::Choosing,
         };
         BanView {
-            timer_left_ms: ban.exchange.timer_left_ms,
+            // The ban phase always has its timer (section 4.2).
+            timer_left_ms: ban.exchange.timer_left_ms.unwrap_or(0),
             picks: &ban.picks,
             stage,
         }
@@ -120,8 +121,9 @@ impl Match {
         };
         BuildView {
             round: exchange.round,
-            // Section 4.1, Reveal: no timer runs.
-            timer_left_ms: (!exchange.revealing).then_some(exchange.timer_left_ms),
+            // Section 4.1, Reveal: no timer runs; against the AI the build
+            // phase has none at all (section 4.3).
+            timer_left_ms: exchange.timer_left_ms.filter(|_| !exchange.revealing),
             stage,
             plan: build.draft.plan(),
             can_undo: stage == BuildStage::Planning && build.draft.can_undo(),

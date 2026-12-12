@@ -57,7 +57,8 @@ pub struct BuildView<'a> {
     /// of the plan.
     pub round: u32,
     /// What is left of the build timer's 60 s, in milliseconds; `None` once
-    /// every commitment is in, when no timer runs (section 4.1, Reveal).
+    /// every commitment is in, when no timer runs (section 4.1, Reveal), and
+    /// always against the AI, whose build phase has no timer (section 4.3).
     pub timer_left_ms: Option<u32>,
     /// Where the phase stands.
     pub stage: BuildStage,
