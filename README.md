@@ -10,7 +10,7 @@ This is a playtest build, version 0.2.0. What changed in each version is in [PAT
 
 | | Windows | Linux |
 | --- | --- | --- |
-| System | Windows 10 or 11, 64-bit | x86-64, with a desktop under X11 or Wayland |
+| System | Windows 10 or 11, 64-bit | x86-64 with glibc 2.39 or newer (for example Ubuntu 24.04 or later), and a desktop under X11 or Wayland |
 | Graphics | Any graphics card or integrated graphics with up-to-date drivers | Drivers with Vulkan or OpenGL |
 | To install | Nothing | Nothing |
 | Online play | An internet connection; no router setup | An internet connection; no router setup |

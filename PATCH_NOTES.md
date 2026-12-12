@@ -46,6 +46,7 @@ The first playtest build. The game was rebuilt from the ground up. Carried over 
 | --- | --- | --- |
 | Install | The Windows build is not signed. Windows may show "Windows protected your PC". | Choose More info, then Run anyway. |
 | Install | A Windows PC with Smart App Control switched on refuses to run the game. | None yet; a signed build is needed. |
+| Install | The Linux build needs glibc 2.39 or newer (for example Ubuntu 24.04 or later). | Use a current distribution, or build from source (DEVELOPING.md). |
 | Online | Windows Firewall may ask about the game the first time you host or join. | Choose Allow access. |
 | Online | Matches are for 2 players. | Larger matches are planned. |
 | Online | A player who loses their connection cannot rejoin the match. | None yet. |
