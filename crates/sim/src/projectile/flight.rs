@@ -1222,7 +1222,7 @@ mod tests {
 
     #[test]
     fn r8_9_reflective_barrier_returns_3_20_of_the_damage_ignoring_armour() {
-        // A Dragoon (1,100 HP, armour 35) fires 180: 27 comes back.
+        // A Dragoon (1,000 HP, armour 35) fires 180: 27 comes back.
         let mut state = scene_with(UnitKind::Dragoon, vec![shield()]);
         give_techs(&mut state, 1, UnitKind::Shield, &[Tech::ReflectiveBarrier]);
         state
@@ -1232,7 +1232,7 @@ mod tests {
         let frame = run(&mut state);
 
         let dragoon = of(&state, GUN);
-        assert_eq!(dragoon.hp, whole(1_100 - 27));
+        assert_eq!(dragoon.hp, whole(1_000 - 27));
         assert_eq!(dragoon.damage_soaked, raw_of(27));
         assert_eq!(dragoon.damage_dealt, 0);
         let shield = of(&state, FOE);
@@ -1254,17 +1254,18 @@ mod tests {
 
     #[test]
     fn r6_10_the_reflected_damage_is_the_projectiles_damage_times_3_over_20_cut() {
-        // A Ranger with High-Caliber deals 195.5, raw 12,812,288 (example
-        // 6): x 3/20 is 1,921,843.2, cut to 1,921,843.
+        // A Ranger with High-Caliber deals 230, raw 15,073,280 (example
+        // 6): x 3/20 is 2,260,992 exactly; a damage that does not divide,
+        // raw 15,073,281, gives 2,260,992.15, cut to 2,260,992.
         let mut state = scene_with(UnitKind::Ranger, vec![shield()]);
         give_techs(&mut state, 1, UnitKind::Shield, &[Tech::ReflectiveBarrier]);
         let mut beam = bullet(1, 500, 500, 20);
-        beam.damage = Fx::from_raw(12_812_288);
+        beam.damage = Fx::from_raw(15_073_281);
         state.projectiles.push(beam);
 
         run(&mut state);
 
-        assert_eq!(of(&state, GUN).hp, whole(750) - Fx::from_raw(1_921_843));
+        assert_eq!(of(&state, GUN).hp, whole(850) - Fx::from_raw(2_260_992));
     }
 
     #[test]

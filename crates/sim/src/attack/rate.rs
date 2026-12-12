@@ -134,11 +134,11 @@ mod tests {
         assert_eq!(rate_of(UnitKind::Sentinel, &[], |_| {}), raw(52_429));
         // Lost HP changes nothing for a kind other than the Berserker.
         let hurt = |unit: &mut Unit| unit.hp = Fx::from_int(300);
-        assert_eq!(rate_of(UnitKind::Striker, &[], hurt), raw(98_304));
+        assert_eq!(rate_of(UnitKind::Striker, &[], hurt), raw(81_920));
         // The stat is the effective one (example 6: Rapid Fire).
         assert_eq!(
             rate_of(UnitKind::Striker, &[Tech::RapidFire], |_| {}),
-            raw(124_518)
+            raw(108_134)
         );
     }
 
