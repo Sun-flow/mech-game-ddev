@@ -279,6 +279,7 @@ fn section_10_2_send_feedback_opens_the_form() {
             "Send feedback",
             "Quit",
             "Display name",
+            "Units",
         ]
     );
     click(&mut harness, "Send feedback");

@@ -16,6 +16,11 @@ mod shop;
 mod texts;
 mod toolbar;
 
+// The Units guide (section 10.15) shows a kind's stats and techs in the
+// words and layout of the selected-pack panel.
+pub(crate) use panel::stats;
+pub(crate) use texts::{tech_effect, tech_name};
+
 #[cfg(test)]
 mod tests;
 
@@ -680,7 +685,7 @@ fn put(template: &str, values: &[(&str, &str)]) -> String {
 }
 
 /// A pack's unit count: "3 units", "1 unit".
-fn unit_count(kind: UnitKind) -> String {
+pub(crate) fn unit_count(kind: UnitKind) -> String {
     match pack(kind).size {
         1 => text(&texts::ONE_UNIT).to_string(),
         size => fill(&texts::UNITS, &[(NUMBER, &size.to_string())]),
@@ -704,7 +709,7 @@ fn refusal_words(refusal: EditRefusal) -> Option<String> {
 
 /// A number of the game as the panel shows it: whole numbers with commas
 /// ("1,500"), others with up to two decimals ("1.5").
-fn number(value: Fx) -> String {
+pub(crate) fn number(value: Fx) -> String {
     let raw = i64::from(value.raw());
     let one = 1_i64 << Fx::FRACTION_BITS;
     if raw % one == 0 {

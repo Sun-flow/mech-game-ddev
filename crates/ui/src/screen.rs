@@ -1,12 +1,13 @@
-//! The screen list (SPECS.md sections 10.1 to 10.10, 10.14 and 13.7).
+//! The screen list (SPECS.md sections 10.1 to 10.10, 10.14, 10.15 and
+//! 13.7).
 //!
 //! Written by package 2 and complete: no later package changes this file.
 
 use protocol::event::PhaseName;
 use session::view::Place;
 
-/// A screen of the interface. The first ten are the screens of sections
-/// 10.2 to 10.10 and 10.14, in the order of the sections; the Join panel is
+/// A screen of the interface. The first eleven are the screens of sections
+/// 10.2 to 10.10, 10.14 and 10.15, in the order of the sections; the Join panel is
 /// part of the main menu (10.2), chat is a panel (10.11) and the camera has
 /// no screen (10.12). The last is the debug tools' screen.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -31,6 +32,9 @@ pub enum Screen {
     EscapeMenu,
     /// Section 10.14: the feedback form.
     Feedback,
+    /// Section 10.15: the Units guide, a panel over the main menu, the
+    /// Escape menu or the Build screen.
+    Units,
     /// Section 13.7: the sandbox, reached from the main menu with debug
     /// tools on. English only, outside the text table and the accessibility
     /// checks.
@@ -38,9 +42,9 @@ pub enum Screen {
 }
 
 impl Screen {
-    /// The screens of sections 10.2 to 10.10 and 10.14, in the order of the
-    /// sections.
-    pub const SECTION_10: [Screen; 10] = [
+    /// The screens of sections 10.2 to 10.10, 10.14 and 10.15, in the order
+    /// of the sections.
+    pub const SECTION_10: [Screen; 11] = [
         Screen::MainMenu,
         Screen::Lobby,
         Screen::DraftBan,
@@ -51,10 +55,11 @@ impl Screen {
         Screen::Settings,
         Screen::EscapeMenu,
         Screen::Feedback,
+        Screen::Units,
     ];
 
     /// Every screen: those of section 10, then the debug screen.
-    pub const ALL: [Screen; 11] = [
+    pub const ALL: [Screen; 12] = [
         Screen::MainMenu,
         Screen::Lobby,
         Screen::DraftBan,
@@ -65,6 +70,7 @@ impl Screen {
         Screen::Settings,
         Screen::EscapeMenu,
         Screen::Feedback,
+        Screen::Units,
         Screen::Sandbox,
     ];
 
@@ -91,6 +97,10 @@ impl Screen {
     /// opens it on every screen.
     pub const FEEDBACK_BUTTON_ON: [Screen; 3] =
         [Screen::MainMenu, Screen::EscapeMenu, Screen::GameOver];
+
+    /// Section 10.15 (Q233): the Units icon, which opens the Units guide, is
+    /// on the Main menu, the Escape menu and the Build screen's top bar.
+    pub const UNITS_FROM: [Screen; 3] = [Screen::MainMenu, Screen::EscapeMenu, Screen::Build];
 
     /// Whether this is a debug screen (section 13.7): not in the text table
     /// and outside the accessibility checks of section 11.
