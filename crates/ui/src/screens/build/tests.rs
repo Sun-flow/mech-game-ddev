@@ -14,7 +14,7 @@ use session::view::{
     PlayerView, View,
 };
 use session::{Command, DraftEdit, DraftPlan};
-use settings::{Action, Bindings, KeyChord};
+use settings::{Action, Bindings};
 use sim::data::{LayoutId, layout};
 use sim::{
     Direction, Fx, MatchState, OwnedTech, PackId, PackTotals, PlacedPack, PlayerState, Slot,
@@ -24,7 +24,7 @@ use sim::{
 use super::*;
 use crate::Screen;
 use crate::base::access::harness::{
-    Fixture, arrow_walk_down, check_screen, focused_stop, press, tab_cycle,
+    Fixture, arrow_walk_down, check_screen, chord, focused_label, press, tab_cycle,
 };
 use crate::base::access::text_table_problems;
 use crate::base::text::{TextOwner, parts};
@@ -466,14 +466,6 @@ fn drop_at(harness: &mut Harness<'_, Driver>, at: Pos2, modifiers: Modifiers) {
     });
     harness.event(Event::ModifiersChanged(Modifiers::NONE));
     harness.run_ok();
-}
-
-fn focused_label(harness: &Harness<'_, Driver>) -> Option<String> {
-    focused_stop(harness).map(|stop| stop.label)
-}
-
-fn chord(text: &str) -> KeyChord {
-    KeyChord::parse(text).expect("a binding")
 }
 
 /// Chooses the shop item of `kind` with the keyboard, from a shop item

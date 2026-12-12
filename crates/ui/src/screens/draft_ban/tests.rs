@@ -11,14 +11,8 @@ use sim::data::{UnitKind, packs, rule_constants};
 
 use super::*;
 use crate::base::access::harness::{
-    Fixture, SampleMatch, arrow_walk_across, at_top_centre, check_screen, focused_label, press,
-};
-
-// `battle/tests.rs` takes the shared helpers from here, where they were
-// written; they are the test harness's.
-pub(crate) use crate::base::access::harness::{
-    Driven, check_screen_with_debug_tools, drive, driven_harness, focused_label as focused, shows,
-    shows_part, stops, with_debug_tools,
+    Fixture, SampleMatch, arrow_walk_across, at_top_centre, check_screen, driven_harness,
+    focused_label, press, shows, shows_part, stops,
 };
 
 // ---------------------------------------------------------------------------

@@ -15,13 +15,12 @@ use sim::data::UnitKind;
 use sim::{BattleEvent, BattleState, Fx, PlacedPack, Slot, UnitId, Vec2};
 
 use super::*;
-use crate::base::access::harness::{Fixture, SampleMatch, arrow_walk_across, check_screen, press};
+use crate::base::access::harness::{
+    Driven, Fixture, SampleMatch, arrow_walk_across, check_screen, check_screen_with_debug_tools,
+    drive, driven_harness, focused_label, press, shows, shows_part, stops, with_debug_tools,
+};
 use crate::base::context::ScreenContext;
 use crate::base::pieces::{ChatState, show_chat};
-use crate::screens::draft_ban::tests::{
-    Driven, check_screen_with_debug_tools, drive, driven_harness, focused, shows, shows_part,
-    stops, with_debug_tools,
-};
 
 // ---------------------------------------------------------------------------
 // A battle to show.
@@ -256,7 +255,7 @@ fn section_10_6_the_bars_and_the_arena_view() {
         online(Some(SyncLine::InSync { tick: 690 })),
     );
     let mut harness = driven_harness(&view, fixture(), show);
-    assert_eq!(focused(&harness), None, "no control focused at first");
+    assert_eq!(focused_label(&harness), None, "no control focused at first");
     for label in [
         "Round 3",
         "Battle clock",
@@ -419,9 +418,9 @@ fn section_10_1_the_speed_buttons_by_keyboard() {
     set_speeds(&mut view, BattleSpeed::X2, BattleSpeed::X2);
     let mut harness = driven_harness(&view, fixture(), show);
     press(&mut harness, Modifiers::NONE, Key::Tab);
-    assert_eq!(focused(&harness).as_deref(), Some("2x"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("2x"));
     press(&mut harness, Modifiers::NONE, Key::ArrowRight);
-    assert_eq!(focused(&harness).as_deref(), Some("4x"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("4x"));
     press(&mut harness, Modifiers::NONE, Key::Enter);
     assert_eq!(
         harness.state().state.commands,
