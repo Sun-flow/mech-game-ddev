@@ -15,6 +15,7 @@ use sim::{BattleEvent, BattleState, RoundResult, Slot, Unit, UnitId, Vec2};
 
 use super::Ctx;
 use super::game::{Match, MatchPhase, timer_ms};
+use super::placings::{OutHow, WentOut};
 use super::statistics;
 use crate::constants::FLOW_CONSTANTS;
 use crate::match_flow::fault::corrupt_if_due;
@@ -407,6 +408,20 @@ impl Match {
                 entry.damage = Some(ended.damage.clone());
             }
             apply_round_result(&mut self.state, &ended.result);
+            // R16.11: who went out on life points after this round.
+            let round = self.state.round;
+            for player in &mut self.players {
+                let out = self
+                    .state
+                    .player(player.slot)
+                    .is_some_and(|state| state.out);
+                if out && player.went_out.is_none() {
+                    player.went_out = Some(WentOut {
+                        round,
+                        how: OutHow::LifePoints,
+                    });
+                }
+            }
             for change in &mut ended.lp {
                 if let Some(player) = self.state.player(change.player) {
                     change.after = player.lp;

@@ -258,6 +258,11 @@ fn every_command() -> Vec<(Command, &'static str)> {
             "10.3 Match settings",
         ),
         (Command::StartMatch, "10.3 Start match"),
+        (
+            Command::AddAi { slot: Slot(1) },
+            "16.4 an AI in an empty seat",
+        ),
+        (Command::RemoveAi { slot: Slot(1) }, "16.4 the AI taken out"),
         (Command::ToggleBan(UnitKind::Sniper), "10.4 toggle a ban"),
         (Command::ConfirmBans, "10.4 Confirm bans"),
         (Command::Draft(DraftEdit::Undo), "10.5 the draft plan"),
@@ -288,7 +293,7 @@ fn every_command() -> Vec<(Command, &'static str)> {
 #[test]
 fn sections_4_1_and_10_every_player_action_is_a_command() {
     let commands = every_command();
-    assert_eq!(commands.len(), 21);
+    assert_eq!(commands.len(), 23);
     for (command, _named_in) in &commands {
         match command {
             Command::Host { .. }
@@ -300,6 +305,8 @@ fn sections_4_1_and_10_every_player_action_is_a_command() {
             | Command::SetReady(_)
             | Command::SetMatchSettings(_)
             | Command::StartMatch
+            | Command::AddAi { .. }
+            | Command::RemoveAi { .. }
             | Command::ToggleBan(_)
             | Command::ConfirmBans
             | Command::Draft(_)

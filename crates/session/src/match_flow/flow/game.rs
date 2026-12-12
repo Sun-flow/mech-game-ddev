@@ -4,7 +4,7 @@
 //! and 13.2).
 
 use ai::LastRound;
-use protocol::event::{EventKind, EventSeat, PhaseName};
+use protocol::event::{EventKind, EventSeat, PhaseName, Placing};
 use protocol::hash::walls_in_use;
 use protocol::match_file::{AttemptStatus, FileSeat, OutReason};
 use protocol::message::{self as wire, AiBuilder, BattleSpeed, LobbyState, PhaseKind, SeatKind};
@@ -16,6 +16,7 @@ use sim::{LayoutId, MatchState, Slot, TeamId, UnitKind};
 use super::Ctx;
 use super::exchange::Exchange;
 use super::fight::Fight;
+use super::placings::{OutHow, PlacingRule, Standing, WentOut, placings};
 use crate::command::{Command, Refusal, SurrenderBlocked};
 use crate::constants::FLOW_CONSTANTS;
 use crate::draft::DraftPlan;
@@ -90,6 +91,9 @@ pub(super) struct Player {
     /// For an AI seat, what its counter-picking builder knows of the last
     /// round that counted (R8.33).
     pub(super) last_round: LastRound,
+    /// When and how the player went out (R8.30), once they are out: what
+    /// the placings (R16.11) and Game over's table (section 16.7) go by.
+    pub(super) went_out: Option<WentOut>,
 }
 
 /// The states of section 4.1 after the lobby. Reveal is a stage of the ban
@@ -205,6 +209,7 @@ impl Match {
                     wants_rematch: kind == SeatKind::Ai,
                     gone: None,
                     last_round: LastRound::default(),
+                    went_out: None,
                 }
             })
             .collect();
@@ -300,6 +305,50 @@ impl Match {
     /// match at all.
     pub(super) fn is_out(&self, slot: Slot) -> bool {
         self.state.player(slot).is_none_or(|player| player.out)
+    }
+
+    /// R8.30: takes note of every player who is out and was not before, as
+    /// having gone out now, in the round the match is in, by `how`. Called
+    /// after each thing that puts players out: a round's life points, a
+    /// surrender, a forfeit.
+    pub(super) fn note_who_went_out(&mut self, how: OutHow) {
+        let round = self.state.round;
+        for player in &mut self.players {
+            let out = self
+                .state
+                .player(player.slot)
+                .is_some_and(|state| state.out);
+            if out && player.went_out.is_none() {
+                player.went_out = Some(WentOut { round, how });
+            }
+        }
+    }
+
+    /// What the placings go by (R16.11): one standing per player, in slot
+    /// order.
+    ///
+    /// The points of a free-for-all (R16.3) are not kept anywhere yet:
+    /// package 40 builds them, and reads them in here where it keeps them.
+    pub(super) fn standings(&self) -> Vec<Standing> {
+        self.players
+            .iter()
+            .map(|player| Standing {
+                slot: player.slot,
+                team: player.team,
+                points: 0,
+                out_round: player.went_out.map(|went| went.round),
+            })
+            .collect()
+    }
+
+    /// R16.11: every player's place in a match that ended with
+    /// `winner_team` as its winner, or with none.
+    pub(super) fn placings(&self, winner_team: Option<TeamId>) -> Vec<Placing> {
+        placings(
+            PlacingRule::of(self.state.layout),
+            winner_team,
+            &self.standings(),
+        )
     }
 
     /// Whether the match is on Game over.
@@ -671,6 +720,8 @@ impl Match {
             | Command::SetReady(_)
             | Command::SetMatchSettings(_)
             | Command::StartMatch
+            | Command::AddAi { .. }
+            | Command::RemoveAi { .. }
             | Command::Draft(_)
             | Command::SendChat(_)
             | Command::SetMuted { .. } => return Err(Refusal::NotNow),
