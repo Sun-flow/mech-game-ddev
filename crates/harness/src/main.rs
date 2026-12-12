@@ -5,10 +5,12 @@
 //! status: 0 on success, 1 when a check fails or a file cannot be read, and
 //! 2, after the usage text, for arguments it does not understand (section
 //! 13.1). Package 19 wrote `scenario`; package 24 adds `run`, `verify`,
-//! `compare` and `play` beside it; package 36 adds `feedback`.
+//! `compare` and `play` beside it; package 36 adds `feedback`; the balance
+//! pass adds `balance`.
 
 #![forbid(unsafe_code)]
 
+mod balance;
 mod compare;
 mod feedback;
 mod play;
@@ -38,6 +40,9 @@ usage:
   mech-harness play --seed N --rounds R --builder A --builder B --out FILE
                                            play a match of two AI players (A and B: random
                                            or counter) and write its match file
+  mech-harness balance SUITE [--seeds N] [--budget G] [--walls W] [--csv FILE]
+                                           run a balance suite (matrix, techs, mixes or a
+                                           JSON file) of headless battles and print its tables
 ";
 
 /// Section 13.8: the benchmark scenarios of section 9.3 run 900 ticks, but
@@ -68,6 +73,7 @@ fn main() -> ExitCode {
             "feedback" => feedback::feedback_command(rest),
             "scenario" => scenario_command(rest),
             "play" => play::play_command(rest),
+            "balance" => balance::balance_command(rest),
             _ => usage(),
         },
         None => usage(),

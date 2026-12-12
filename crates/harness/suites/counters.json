@@ -1,0 +1,22 @@
+{
+  "name": "counters",
+  "seeds": 4,
+  "walls": [0, 1, 3],
+  "matchups": [
+    {"id": "artillery-v-chaff", "a": {"packs": [["Sentinel", 2], ["Artillery", 2]]}, "b": {"packs": [["Sentinel", 2], ["Chaff", 6]]}, "expect": {"a_win_min": 65, "a_lost_min": 15}},
+    {"id": "artillery-v-skirmisher", "a": {"packs": [["Sentinel", 2], ["Artillery", 2]]}, "b": {"packs": [["Sentinel", 2], ["Skirmisher", 6]]}, "expect": {"a_win_min": 65, "a_lost_min": 15}},
+    {"id": "interceptor-v-artillery", "a": {"packs": [["Sentinel", 2], ["Interceptor", 3]]}, "b": {"packs": [["Sentinel", 2], ["Artillery", 2]]}, "expect": {"a_win_min": 65, "a_win_max": 90, "a_lost_min": 20}},
+    {"id": "berserker-v-artillery", "a": {"packs": [["Sentinel", 2], ["Berserker", 3]]}, "b": {"packs": [["Sentinel", 2], ["Artillery", 2]]}, "expect": {"a_win_min": 65, "a_lost_min": 15}},
+    {"id": "bruiser-v-chaff", "a": {"packs": [["Sentinel", 2], ["Bruiser", 3]]}, "b": {"packs": [["Sentinel", 2], ["Chaff", 6]]}, "expect": {"a_win_min": 65, "a_lost_min": 15}},
+    {"id": "striker-v-sentinel", "a": {"packs": [["Striker", 3]]}, "b": {"packs": [["Sentinel", 3]]}, "expect": {"a_win_min": 65, "a_lost_min": 15}},
+    {"id": "dragoon-v-ranger", "a": {"packs": [["Dragoon", 3]]}, "b": {"packs": [["Ranger", 3]]}, "expect": {"a_win_min": 65, "a_lost_min": 15}},
+    {"id": "shield-v-ranged", "a": {"packs": [["Sentinel", 2], ["Shield", 2], ["Ranger", 2]]}, "b": {"packs": [["Sentinel", 2], ["Ranger", 5]]}, "expect": {"a_win_min": 65, "a_lost_min": 15}},
+    {"id": "melee-v-shield", "a": {"packs": [["Sentinel", 2], ["Berserker", 4]]}, "b": {"packs": [["Sentinel", 2], ["Shield", 1], ["Striker", 2], ["Sniper", 1]]}, "expect": {"a_win_min": 65, "a_lost_min": 15}},
+    {"id": "scout-v-chaff", "a": {"packs": [["Scout", 6]]}, "b": {"packs": [["Chaff", 6]]}, "expect": {"a_win_min": 65, "a_lost_min": 15}},
+    {"id": "chaff-v-skirmisher", "a": {"packs": [["Chaff", 6]]}, "b": {"packs": [["Skirmisher", 6]]}, "expect": {"a_win_min": 65, "a_lost_min": 15}},
+    {"id": "sniper-v-sentinel", "a": {"packs": [["Chaff", 2], ["Sniper", 4]]}, "b": {"packs": [["Sentinel", 3]]}, "expect": {"a_win_min": 50, "a_lost_min": 15}},
+    {"id": "tier1-pack-v-tier2-pack", "a": {"packs": [["Scout", 1]]}, "b": {"packs": [["Striker", 1]]}, "expect": {"a_win_max": 50}},
+    {"id": "two-tier1-v-tier2-pack", "a": {"packs": [["Scout", 2]]}, "b": {"packs": [["Striker", 1]]}, "expect": {"a_win_min": 50}},
+    {"id": "mixed-even", "a": {"packs": [["Sentinel", 2], ["Striker", 2], ["Artillery", 1]]}, "b": {"packs": [["Dragoon", 2], ["Berserker", 2], ["Shield", 1]]}, "expect": {"a_win_min": 35, "a_win_max": 65}}
+  ]
+}
