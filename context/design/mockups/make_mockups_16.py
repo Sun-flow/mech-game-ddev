@@ -25,8 +25,8 @@ import make_mockups as mm  # noqa: E402
 from make_mockups import tag, label_value, chat_closed, TIER_STRIPE  # noqa: E402
 
 # Every person and AI of these images: (slot, team entry, name). Slot 0 is the local player.
-FFA = [(0, 1, "Kestrel"), (1, 2, "Halcyon"), (2, 3, "Marlin"), (3, 4, "AI 1")]
-RR = [(0, 1, "Kestrel"), (1, 2, "Halcyon"), (2, 3, "Marlin"), (3, 4, "Juniper"), (4, 5, "Osprey"), (5, 6, "Talon"), (6, 7, "AI 1"), (7, 8, "AI 2")]
+FFA = [(0, 1, "Kestrel"), (1, 2, "Halcyon"), (2, 3, "Marlin"), (3, 4, "Anvil")]
+RR = [(0, 1, "Kestrel"), (1, 2, "Halcyon"), (2, 3, "Marlin"), (3, 4, "Juniper"), (4, 5, "Osprey"), (5, 6, "Talon"), (6, 7, "Anvil"), (7, 8, "Bastion")]
 NAME = {t: n for _s, t, n in RR}
 FFA_NAME = {t: n for _s, t, n in FFA}
 ME = 1
@@ -253,7 +253,8 @@ def ffa_build_field(S, rect):
 # ------------------------------------------------------------------ top bars
 
 
-def ffa_top_bar(S, round_n, left_items, after=False, all_players=False):
+def ffa_top_bar(S, round_n, left_items, after=False, all_players=True):
+    """Every player's points, the local player first (Q276)."""
     S.panel(0, 0, W, 40)
     S.text(24, 26, f"Round {round_n}", 16)
     x = 130
@@ -266,7 +267,7 @@ def ffa_top_bar(S, round_n, left_items, after=False, all_players=False):
             xx = tag(S, xx, 26, team, name)
             pts = sum(FFA_POINTS[team]) if after else FFA_POINTS[team][0]
             xx += 10 + S.text(xx + 10, 26, f"{pts:,}", 16) + 30
-        S.text(1890 - 50, 26, "of 3,000", 13, MUTED, anchor="end")
+        S.text(xx - 16, 26, "of 3,000", 13, MUTED)
     else:
         xx = tag(S, 1460, 26, ME, NAME[ME])
         S.text(xx + 10, 26, points_text(ME, after), 16)
@@ -291,7 +292,7 @@ def rr_top_bar(S, round_n, left_items, against=True):
     S.bg = BG
 
 
-def board_tabs(S, x, named=False, view=2):
+def board_tabs(S, x, named=True, view=2):
     """The board tabs of 16.8 in the top bar: one per board with its pair's swatches; the local
     player's board is marked (a bar under its label, and "yours" or the player's name), the board
     in view is pressed (heavier frame, tick)."""
@@ -383,6 +384,8 @@ def seat_row(S, x, y, w, slot, kind, team=None, name="", ready=False, focus=Fals
         nx = tag(S, x + 84, y + 28, team, name)
         if slot == 0:
             S.text(nx + 10, y + 28, "host", 13, MUTED)
+        elif kind == "ai":
+            S.text(nx + 10, y + 28, "AI", 13, MUTED)
         rx_ = x + w - 210
         if ready:
             icon_check(S, rx_, y + 13, 16)
@@ -395,7 +398,7 @@ def seat_row(S, x, y, w, slot, kind, team=None, name="", ready=False, focus=Fals
 
 
 LOBBY_SEATS = [(0, "person", 1, "Kestrel", False), (1, "person", 2, "Halcyon", True), (2, "person", 3, "Marlin", True), (3, "person", 4, "Juniper", False),
-               (4, "person", 5, "Osprey", True), (5, "empty", None, "", False), (6, "ai", 7, "AI 1", True), (7, "ai", 8, "AI 2", True)]
+               (4, "person", 5, "Osprey", True), (5, "empty", None, "", False), (6, "ai", 7, "Anvil", True), (7, "ai", 8, "Bastion", True)]
 
 
 def lobby_common(S, x):
@@ -446,7 +449,7 @@ def team_entries(S, x, y, step=130, size=56):
             S.text(sx + 18, y + 20 + size + 42, "taken", 13, MUTED)
 
 
-def lobby(two_columns=False):
+def lobby(two_columns=False):  # treemom chose one column (Q275)
     if two_columns:
         S = Svg("16.8 (10.3)", "Lobby, round robin, seats in two columns", "host's view: Mode set to round robin, eight seats in two columns of four, five people, two AIs, one empty seat with focus on its Add AI; option B")
     else:
@@ -612,26 +615,20 @@ def ffa_battle_field(S, ended=False):
     return v, {t: f"{len(k)} units" for t, k in alive.items()}
 
 
-def battle_ffa(all_in_bar=False):
-    if all_in_bar:
-        S = Svg("16.8 (10.6)", "Battle, free-for-all, every player in the top bar", "fighting, round 5, the whole arena in view; all four players' points in the top bar as in the duel and no standings list; option B")
-    else:
-        S = Svg("16.8 (10.6)", "Battle, free-for-all", "fighting, round 5, the whole arena in view; the local player's points in the top bar; the standings open at the upper left; option A")
+def battle_ffa():
+    S = Svg("16.8 (10.6)", "Battle, free-for-all", "fighting, round 5, the camera zoomed in on the middle; every player's points in the top bar; the standings open at the upper left")
     S.after = False
     v, counts = ffa_battle_field(S)
-    ffa_top_bar(S, 5, [("Battle clock", "1:02")], all_players=all_in_bar)
-    if not all_in_bar:
-        standings(S, 16, 56, "ffa")
+    ffa_top_bar(S, 5, [("Battle clock", "1:02")])
+    standings(S, 16, 56, "ffa")
     unit_counts(S, [1, 2, 3, 4], counts, names=FFA_NAME)
     speed_row(S, "Halcyon and Marlin chose 1x.")
-    return ("16-06-battle-ffa-b" if all_in_bar else "16-06-battle-ffa"), S
+    return "16-06-battle-ffa", S
 
 
-def battle_rr(named=False):
-    if named:
-        S = Svg("16.8 (10.6)", "Battle, round robin, tabs with names", "fighting, round 5, on the player's own board 2; board tabs that name both players; the standings open; option B")
-    else:
-        S = Svg("16.8 (10.6)", "Battle, round robin", "fighting, round 5, on the player's own board 2; board tabs with numbers and the pair's swatches; the standings open; option A")
+def battle_rr():
+    S = Svg("16.8 (10.6)", "Battle, round robin", "fighting, round 5, on the player's own board 2; board tabs with both names (Q277), the own board marked with a bar; the standings open")
+    named = True
     S.after = False
     # reuse the duel battle of the first milestone: board 2 is Kestrel (entry 1) against Halcyon (entry 2)
     mm.battle_field(S, card=False)
@@ -648,8 +645,8 @@ def battle_rr(named=False):
     standings(S, 16, 56, "rr")
     unit_counts(S, [1, 2], {1: "8 units", 2: "22 units"})
     speed_row(S, "Halcyon chose 1x.")
-    chat_closed(S, 16, 958, [(5, "Osprey", "my copy is holding off AI 1")])
-    return ("16-06-battle-rr-b" if named else "16-06-battle-rr"), S
+    chat_closed(S, 16, 958, [(5, "Osprey", "my copy is holding off Anvil")])
+    return "16-06-battle-rr", S
 
 
 # ------------------------------------------------------------------ 10.7 Round result
@@ -714,7 +711,7 @@ RR_RESULTS = {  # board: headline kind, winner, LP change of the loser
     1: ("win", 5, 8, 410),
     2: ("win", 2, 1, 730),
     3: ("draw", None, None, 0),
-    4: ("win", 5, 7, 520),  # the copy of Osprey beat AI 1
+    4: ("win", 5, 7, 520),  # the copy of Osprey beat Anvil
 }
 
 
@@ -749,18 +746,15 @@ def board_block(S, x, y, w, board, compact=False):
     S.bg = PANEL
 
 
-def result_rr(grid=False):
-    if grid:
-        S = Svg("16.8 (10.7)", "Round result, round robin, boards in a grid", "round 5: the four boards in a 2 x 2 grid, the player's own first and marked; the damage chart of the board in view beside them; option B")
-    else:
-        S = Svg("16.8 (10.7)", "Round result, round robin", "round 5: one block per board in a column, the player's own first and marked; the damage chart of the board in view below; option A")
+def result_rr():
+    S = Svg("16.8 (10.7)", "Round result, round robin", "round 5: one block per board in a column, the player's own first and outlined, the damage chart of the board in view beside them (Q278); the board tabs stay in the top bar")
     S.after = True
     mm.battle_field(S, ended=True)
     S.panel(0, 0, W, 40)
     S.text(24, 26, "Round 5", 16)
     label_value(S, 130, 26, "Battle clock", "0:38", 16)
     S.bg = PANEL
-    board_tabs(S, 520)
+    board_tabs(S, 400)
     S.bg = PANEL
     xx = tag(S, 1620, 26, ME, NAME[ME])
     S.text(xx + 10, 26, f"{rr_lp(ME, True):,} LP", 16)
@@ -768,33 +762,19 @@ def result_rr(grid=False):
     S.bg = BG
     unit_counts(S, [1, 2], {1: "0 units", 2: "11 units"})
     speed_row(S, "Halcyon chose 1x.")
-    order = [2, 1, 3, 4]
     standings(S, 16, 56, "rr")
-    if grid:
-        x, y, w, h = 440, 150, 1440, 620
-        S.panel(x, y, w, h, outline=True, rx=6)
-        S.text(x + 32, y + 46, "Round 5 result", 16, MUTED)
-        for i, b in enumerate(order):
-            col, row = i % 2, i // 2
-            board_block(S, x + 32 + col * 392, y + 70 + row * 148, 376, b)
-        S.line(x + 820, y + 70, x + 820, y + h - 30, DIVIDER)
-        damage_chart(S, x + 852, y + 92, 556, RR_DAMAGE, n_show=8, bar_w=240)
-        S.text(x + 852, y + 450, "Board 2, the board in view", 13, MUTED)
-        button(S, x + 32, y + h - 84, 240, 56, "Continue", "primary", focus=True)
-        S.text(x + 296, y + h - 50, "Next round in 0:03", 16, MUTED)
-    else:
-        x, y, w, h = 560, 70, 800, 940
-        S.panel(x, y, w, h, outline=True, rx=6)
-        S.text(x + 32, y + 40, "Round 5 result", 16, MUTED)
-        for i, b in enumerate(order):
-            board_block(S, x + 32, y + 56 + i * 142, w - 64, b)
-        damage_chart(S, x + 32, y + 650, w - 64, RR_DAMAGE, n_show=3)
-        S.text(x + w - 32, y + 650, "Board 2, the board in view", 13, MUTED, anchor="end")
-        scrollbar(S, x + w - 18, y + 56, h - 160, 0.0, 0.74)
-        button(S, x + 32, y + h - 76, 240, 52, "Continue", "primary", focus=True)
-        S.text(x + 296, y + h - 44, "Next round in 0:03", 16, MUTED)
+    x, y, w, h = 440, 80, 1060, 880
+    S.panel(x, y, w, h, outline=True, rx=6)
+    S.text(x + 32, y + 44, "Round 5 result", 16, MUTED)
+    for i, b in enumerate([2, 1, 3, 4]):
+        board_block(S, x + 32, y + 64 + i * 148, 376, b)
+    S.line(x + 440, y + 64, x + 440, y + h - 32, DIVIDER)
+    damage_chart(S, x + 472, y + 90, 556, RR_DAMAGE, n_show=8, bar_w=240)
+    S.text(x + 472, y + 448, "Board 2, the board in view", 13, MUTED)
+    button(S, x + 32, y + h - 84, 240, 56, "Continue", "primary", focus=True)
+    S.text(x + 296, y + h - 50, "Next round in 0:03", 16, MUTED)
     S.bg = BG
-    return ("16-07-result-rr-b" if grid else "16-07-result-rr"), S
+    return "16-07-result-rr", S
 
 
 # ------------------------------------------------------------------ 10.8 Game over
@@ -866,12 +846,12 @@ def placings_table(S, x, y, w, mode, row_h=34):
     S.text(x + 24, y + 36, "Placings", 22)
     if mode == "ffa":
         cols = [("Place", 24), ("Player", 100), ("Points", w - 24)]
-        rows = [(1, 3, "Marlin", "3,120"), (2, 4, "AI 1", "2,690"), (3, 1, "Kestrel", "2,450"), (4, 2, "Halcyon", "1,580")]
+        rows = [(1, 3, "Marlin", "3,120"), (2, 4, "Anvil", "2,690"), (3, 1, "Kestrel", "2,450"), (4, 2, "Halcyon", "1,580")]
     else:
         cols = [("Place", 24), ("Player", 100), ("How", 330), ("LP at the end", w - 24)]
         rows = [(1, 5, "Osprey", "winner", "1,180"), (2, 2, "Halcyon", "0 LP in round 9", "0"), (3, 1, "Kestrel", "0 LP in round 8", "0"),
-                (3, 8, "AI 2", "0 LP in round 8", "0"), (5, 6, "Talon", "surrendered in round 7", "1,040"), (6, 3, "Marlin", "0 LP in round 6", "0"),
-                (7, 7, "AI 1", "0 LP in round 5", "0"), (8, 4, "Juniper", "0 LP in round 4", "0")]
+                (3, 8, "Bastion", "0 LP in round 8", "0"), (5, 6, "Talon", "surrendered in round 7", "1,040"), (6, 3, "Marlin", "0 LP in round 6", "0"),
+                (7, 7, "Anvil", "0 LP in round 5", "0"), (8, 4, "Juniper", "0 LP in round 4", "0")]
     hy = y + 68
     for label, at in cols:
         S.text(x + at, hy, label, 13, MUTED, anchor="end" if at == w - 24 else "start")
@@ -908,64 +888,163 @@ def stats_panel(S, x, y, w, h, teams, n, legend_rows=1, names=None, last=None):
 
 
 def game_over_buttons(S, y=968):
-    for i, name in enumerate(["Rematch", "Save match file", "Settings", "Main menu"]):
-        button(S, 60 + i * 340, y, 300, 56, name, "primary" if i == 0 else "normal", focus=i == 0)
-
-
-def game_over_ffa():
-    S = Svg("16.8 (10.8)", "Game over, free-for-all", "Marlin reached 3,000 points in round 7; the placings table above the charts")
-    S.text(W / 2, 92, "Match over", 22, MUTED, anchor="middle")
-    S.text(W / 2, 156, "Marlin wins the match", 56, anchor="middle")
-    lw = text_width("Marlin reached 3,000 points in round 7", 16) + 28
-    tag(S, W / 2 - lw / 2, 196, 3, "Marlin reached 3,000 points in round 7")
-    placings_table(S, 60, 230, 780, "ffa")
-    # the first milestone's "Best packs" panel, beside the placings
-    x, y = 860, 230
-    S.panel(x, y, 1000, 200, rx=6)
-    S.text(x + 24, y + 36, "Best packs of the match", 22)
-    best = [("Most damage dealt", 3, "Rangers", "Marlin", "18,320"), ("Most damage soaked", 1, "Sentinels", "Kestrel", "14,900"), ("Most kills", 4, "Skirmishers", "AI 1", "71")]
-    for i, (lab, team, pack, who, val) in enumerate(best):
-        bx = x + 24 + i * 324
-        S.text(bx, y + 76, lab, 13, MUTED)
-        unit(S, bx + 18, y + 112, PACK[pack][1], team, 14, 0)
-        S.text(bx + 44, y + 118, pack, 22)
-        tag(S, bx + 44, y + 146, team, who, 13, MUTED)
-        S.text(bx + 300, y + 182, val, 22, anchor="end")
-    S.bg = BG
-    stats_panel(S, 60, 456, 1800, 488, [3, 4, 1, 2], 7, names=FFA_NAME)
-    game_over_buttons(S)
-    return "16-08-game-over-ffa", S
+    for i, name in enumerate(["Rematch", "Save match file", "Send feedback", "Settings", "Main menu"]):
+        button(S, 60 + i * 352, y, 320, 56, name, "primary" if i == 0 else "normal", focus=i == 0)
 
 
 RR_LAST = {4: 4, 7: 5, 3: 6, 6: 7, 1: 8, 8: 8}  # the round each player went out in
 
+BEST = {
+    "ffa": [("Most damage dealt", 3, "Rangers", "Marlin", "18,320"), ("Most damage soaked", 1, "Sentinels", "Kestrel", "14,900"), ("Most kills", 4, "Skirmishers", "Anvil", "71")],
+    "rr": [("Most damage dealt", 5, "Artillery", "Osprey", "24,610"), ("Most damage soaked", 2, "Sentinels", "Halcyon", "19,300"), ("Most kills", 1, "Strikers", "Kestrel", "82")],
+}
 
-def game_over_rr(beside=False):
-    if beside:
-        S = Svg("16.8 (10.8)", "Game over, round robin, placings beside the charts", "Osprey won in round 9; the placings table at the left, the charts at the right; option B")
-    else:
-        S = Svg("16.8 (10.8)", "Game over, round robin", "Osprey won in round 9; the placings table above the charts; option A")
+
+def best_packs(S, x, y, w, h, mode):
+    S.panel(x, y, w, h, rx=6)
+    S.text(x + 24, y + 36, "Best packs of the match", 22)
+    col = (w - 48) / 3
+    for i, (lab, team, pack, who, val) in enumerate(BEST[mode]):
+        bx = x + 24 + i * col
+        S.text(bx, y + 76, lab, 13, MUTED)
+        unit(S, bx + 18, y + 112, PACK[pack][1], team, 14, 0)
+        S.text(bx + 44, y + 118, pack, 22)
+        tag(S, bx + 44, y + 146, team, who, 13, MUTED)
+        S.text(bx + col - 24, y + 182, val, 22, anchor="end")
+    S.bg = BG
+
+
+def page_scrollbar(S, frac_start, frac_len):
+    """Game over scrolls in the larger modes (Q286); the buttons below stay."""
+    scrollbar(S, 1896, 230, 714, frac_start, frac_len)
+
+
+def game_over_head(S, headline, line=None):
     S.text(W / 2, 92, "Match over", 22, MUTED, anchor="middle")
-    S.text(W / 2, 156, "Osprey wins the match", 56, anchor="middle")
-    teams = [5, 2, 1, 8, 6, 3, 7, 4]
-    if beside:
-        placings_table(S, 60, 200, 760, "rr", row_h=40)
-        stats_panel(S, 840, 200, 1020, 744, teams, 9, legend_rows=2, last=RR_LAST)
-    else:
-        placings_table(S, 360, 186, 1200, "rr", row_h=30)
-        stats_panel(S, 60, 556, 1800, 392, teams, 9, legend_rows=2, last=RR_LAST)
+    S.text(W / 2, 156, headline, 56, anchor="middle")
+    if line:
+        lw = text_width(line[1], 16) + 28
+        tag(S, W / 2 - lw / 2, 196, line[0], line[1])
+
+
+def game_over_ffa():
+    S = Svg("16.8 (10.8)", "Game over, free-for-all", "Marlin reached 3,000 points in round 7; the placings beside the best packs, the charts below; the screen scrolls to the Rounds panel and the damage by unit kind")
+    game_over_head(S, "Marlin wins the match", (3, "Marlin reached 3,000 points in round 7"))
+    placings_table(S, 60, 230, 780, "ffa")
+    best_packs(S, 860, 230, 1000, 200, "ffa")
+    stats_panel(S, 60, 456, 1800, 488, [3, 4, 1, 2], 7, names=FFA_NAME)
+    page_scrollbar(S, 0.0, 0.62)
     game_over_buttons(S)
-    return ("16-08-game-over-rr-b" if beside else "16-08-game-over-rr"), S
+    return "16-08-game-over-ffa", S
+
+
+def game_over_rr():
+    S = Svg("16.8 (10.8)", "Game over, round robin", "Osprey won in round 9; the placings of eight beside the best packs, the charts below, as the free-for-all (Q279, Q284); the screen scrolls")
+    game_over_head(S, "Osprey wins the match")
+    placings_table(S, 60, 200, 1000, "rr", row_h=30)
+    best_packs(S, 1080, 200, 780, 334, "rr")
+    stats_panel(S, 60, 556, 1800, 388, [5, 2, 1, 8, 6, 3, 7, 4], 9, legend_rows=2, last=RR_LAST)
+    page_scrollbar(S, 0.0, 0.55)
+    game_over_buttons(S)
+    return "16-08-game-over-rr", S
+
+
+FFA_ROUND_WINNERS = [None, 1, 3, None, None, 4, None]  # one army left, or several at the battle clock's end
+RR_ROUND_WINNERS = [  # each board's winner per round; 0 a draw; None no board
+    [5, 2, 0, 8], [1, 6, 5, 3], [2, 5, 8, 0], [5, 1, 6, 2], [5, 2, 0, 5],
+    [8, 5, 2, 1], [5, 1, 2, None], [2, 5, None, None], [5, None, None, None],
+]
+
+
+def kind_damage(S, x, y, w, h, players, names, rounds):
+    S.panel(x, y, w, h, rx=6)
+    S.text(x + 24, y + 38, "Damage by unit kind", 22)
+    S.text(x + 270, y + 38, "by round", 13, MUTED)
+    bx, by = x + 24, y + 56
+    for i, team in enumerate(players):
+        bw = 46 + text_width(names[team], 13) + 16
+        if bx + bw > x + w - 24:  # the row of player buttons wraps
+            bx, by = x + 24, by + 40
+        S.rect(bx, by, bw, 32, RAISED, stroke=TEXT if team == ME else LINE, sw=2 if team == ME else 1, rx=4)
+        S.bg = RAISED
+        tag(S, bx + 12, by + 21, team, names[team], 13, TEXT)
+        if team == ME:
+            icon_check(S, bx + bw - 14, by - 2, 9, TEXT)
+        S.bg = PANEL
+        bx += bw + 8
+    y += by - (y + 56)
+    data = [(k, v[:rounds]) for k, v in mm.KIND_DAMAGE]
+    top = max(v for _k, vals in data for v in vals if v)
+    cw, chh = min(82, (w - 220) / rounds - 6), 36
+    gx = x + 170
+    for i, (kind, vals) in enumerate(data):
+        ry = y + 110 + i * (chh + 8)
+        unit(S, x + 38, ry + chh / 2, kind, ME, min(KINDS[kind][0] * 0.8, 12), 0)
+        S.text(x + 60, ry + chh / 2 + 5, kind, 13, TEXT)
+        for r, v in enumerate(vals):
+            cx = gx + r * (cw + 6)
+            S.rect(cx, ry, cw, chh, BG, rx=2)
+            if v:
+                bh = max(chh * v / top, 2)
+                S.rect(cx + 8, ry + chh - bh, cw - 16, bh, TEXT)
+    for r in range(rounds):
+        S.text(gx + r * (cw + 6) + cw / 2, y + 110 + len(data) * (chh + 8) + 14, str(r + 1), 13, MUTED, anchor="middle")
+    S.bg = BG
+
+
+def game_over_lower(mode):
+    title = "free-for-all" if mode == "ffa" else "round robin"
+    S = Svg("16.8 (10.8)", f"Game over, {title}, scrolled down", "the lower part of the screen: the Rounds panel and the damage by unit kind of the duel, kept below the charts (Q286); the buttons stay")
+    # the bottom of the match statistics, scrolled up out of view
+    teams, names, n = ([3, 4, 1, 2], FFA_NAME, 7) if mode == "ffa" else ([5, 2, 1, 8, 6, 3, 7, 4], NAME, 9)
+    sh = 488 if mode == "ffa" else 388
+    stats_panel(S, 60, 128 - sh, 1800, sh, teams, n, legend_rows=1 if mode == "ffa" else 2, names=names, last=None if mode == "ffa" else RR_LAST)
+    y, h = 150, 794
+    if mode == "ffa":
+        x, w = 60, 520
+        S.panel(x, y, w, h, rx=6)
+        S.text(x + 24, y + 38, "Rounds", 22)
+        S.text(x + 24, y + 72, "Round", 13, MUTED)
+        S.text(x + 110, y + 72, "Winner", 13, MUTED)
+        for i, wnr in enumerate(FFA_ROUND_WINNERS):
+            ry = y + 108 + i * 40
+            S.text(x + 24, ry, str(i + 1), 16)
+            if wnr:
+                tag(S, x + 110, ry, wnr, FFA_NAME[wnr])
+            else:
+                S.text(x + 110, ry, "Time ran out", 16, MUTED)
+        S.bg = BG
+        kind_damage(S, 600, y, 1260, h, [1, 2, 3, 4], FFA_NAME, 7)
+    else:
+        x, w = 60, 900
+        S.panel(x, y, w, h, rx=6)
+        S.text(x + 24, y + 38, "Rounds", 22)
+        S.text(x + 24, y + 72, "Round", 13, MUTED)
+        for b in range(4):
+            S.text(x + 110 + b * 196, y + 72, f"Board {b + 1} winner", 13, MUTED)
+        for i, row in enumerate(RR_ROUND_WINNERS):
+            ry = y + 108 + i * 60
+            S.text(x + 24, ry, str(i + 1), 16)
+            for b, wnr in enumerate(row):
+                cx = x + 110 + b * 196
+                if wnr is None:
+                    continue
+                if wnr == 0:
+                    S.text(cx, ry, "Draw", 16, MUTED)
+                else:
+                    tag(S, cx, ry, wnr, NAME[wnr])
+        S.bg = BG
+        kind_damage(S, 980, y, 880, h, [1, 5, 2, 8, 6, 3, 7, 4], NAME, 9)
+    page_scrollbar(S, 0.45, 0.55)
+    game_over_buttons(S)
+    return f"16-08-game-over-{mode}-lower", S
 
 
 # ------------------------------------------------------------------ main
 
 SCREENS = [
-    lobby, lambda: lobby(True),
-    build_ffa, build_rr,
-    battle_ffa, lambda: battle_ffa(True), battle_rr, lambda: battle_rr(True),
-    result_ffa, result_rr, lambda: result_rr(True),
-    game_over_ffa, game_over_rr, lambda: game_over_rr(True),
+    lobby, build_ffa, build_rr, battle_ffa, battle_rr, result_ffa, result_rr,
+    game_over_ffa, lambda: game_over_lower("ffa"), game_over_rr, lambda: game_over_lower("rr"),
 ]
 
 

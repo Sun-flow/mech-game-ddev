@@ -62,7 +62,8 @@
 <rect x="284" y="639" width="20" height="20" fill="#CC79A7"/>
 <g clip-path="url(#m5)"><g transform="translate(294 649)"><path d="M 0 0 L -15 -15 L 15 -15 Z M 0 0 L -15 15 L 15 15 Z" fill="#14171C"/></g><g transform="translate(314 649)"><path d="M 0 0 L -15 -15 L 15 -15 Z M 0 0 L -15 15 L 15 15 Z" fill="#14171C"/></g></g>
 <rect x="284.5" y="639.5" width="19" height="19" fill="none" stroke="#E8ECF1" stroke-width="1"/>
-<text x="312" y="656" font-family="Ubuntu, Inter, 'DejaVu Sans', sans-serif" font-size="16" fill="#E8ECF1">AI 1</text>
+<text x="312" y="656" font-family="Ubuntu, Inter, 'DejaVu Sans', sans-serif" font-size="16" fill="#E8ECF1">Anvil</text>
+<text x="359.02" y="656" font-family="Ubuntu, Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#A9B4C2">AI</text>
 <path d="M 610 649.8 L 616.08 655.4 L 626 643.4" fill="none" stroke="#7BD88F" stroke-width="2.29" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="634" y="656" font-family="Ubuntu, Inter, 'DejaVu Sans', sans-serif" font-size="16" fill="#7BD88F">READY</text>
 <rect x="716" y="634" width="94" height="32" fill="#2A313B" rx="4" stroke="#6B7686" stroke-width="1"/>
@@ -72,7 +73,8 @@
 <rect x="284" y="691" width="20" height="20" fill="#BBBBBB"/>
 <g clip-path="url(#m6)"><g transform="translate(294 701)"><circle cx="0" cy="0" r="3.5" fill="none" stroke="#14171C" stroke-width="2"/><circle cx="0" cy="0" r="7.5" fill="none" stroke="#14171C" stroke-width="2"/></g><g transform="translate(314 701)"><circle cx="0" cy="0" r="3.5" fill="none" stroke="#14171C" stroke-width="2"/><circle cx="0" cy="0" r="7.5" fill="none" stroke="#14171C" stroke-width="2"/></g></g>
 <rect x="284.5" y="691.5" width="19" height="19" fill="none" stroke="#E8ECF1" stroke-width="1"/>
-<text x="312" y="708" font-family="Ubuntu, Inter, 'DejaVu Sans', sans-serif" font-size="16" fill="#E8ECF1">AI 2</text>
+<text x="312" y="708" font-family="Ubuntu, Inter, 'DejaVu Sans', sans-serif" font-size="16" fill="#E8ECF1">Bastion</text>
+<text x="378.06" y="708" font-family="Ubuntu, Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#A9B4C2">AI</text>
 <path d="M 610 701.8 L 616.08 707.4 L 626 695.4" fill="none" stroke="#7BD88F" stroke-width="2.29" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="634" y="708" font-family="Ubuntu, Inter, 'DejaVu Sans', sans-serif" font-size="16" fill="#7BD88F">READY</text>
 <rect x="716" y="686" width="94" height="32" fill="#2A313B" rx="4" stroke="#6B7686" stroke-width="1"/>
