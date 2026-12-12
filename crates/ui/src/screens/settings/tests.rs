@@ -12,7 +12,7 @@ use settings::{Action, DisplayMode, KeyChord, Settings};
 use super::rows::{NumberSpec, Page, Row, modes, number_text, step_number, video_mode_text};
 use super::*;
 use crate::base::access::harness::{
-    Driven, Fixture, Shown, arrow_walk_down, check_screen, check_screen_with, chord, drive,
+    Checks, Driven, Fixture, Shown, arrow_walk_down, check_screen, check_screen_with, chord, drive,
     focused_label, has_text, menu_view, press, requests, screen_harness, tab_cycle,
 };
 use crate::base::access::text_table_problems;
@@ -173,7 +173,13 @@ fn r11_8_every_question_passes_the_checks() {
     );
     let mut fixture = Fixture::default();
     fixture.app.display_confirmation_s = Some(10);
-    check_screen_with(&view, &fixture, State::default, show);
+    check_screen_with(
+        &view,
+        &fixture,
+        Checks::TAB_AT_EVERY_SCALE,
+        State::default,
+        show,
+    );
 }
 
 /// Section 10.9: with exclusive mode staged the resolution row is shown,
@@ -192,10 +198,22 @@ fn r11_8_the_display_page_in_every_mode_passes_the_checks() {
             refresh_mhz: 60_000,
         }],
     }]));
-    check_screen_with(&view, &fixture, State::default, show);
+    check_screen_with(
+        &view,
+        &fixture,
+        Checks::TAB_AT_EVERY_SCALE,
+        State::default,
+        show,
+    );
     let mut fixture = Fixture::default();
     fixture.app.exclusive_available = false;
-    check_screen_with(&view, &fixture, State::default, show);
+    check_screen_with(
+        &view,
+        &fixture,
+        Checks::TAB_AT_EVERY_SCALE,
+        State::default,
+        show,
+    );
 }
 
 // ---------------------------------------------------------------------------

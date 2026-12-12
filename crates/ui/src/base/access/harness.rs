@@ -721,6 +721,57 @@ pub(crate) fn arrow_walk_down<S>(harness: &mut Harness<'_, S>) -> Result<Vec<Str
 /// build; the layout checks still run at every whole per cent.
 pub(crate) const TAB_CYCLE_EVERY_PERCENT: u32 = 5;
 
+/// Where the checks of [`check_screen_with`] run. A test that does not take
+/// [`Checks::STANDARD`] keeps the cover it was written with.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Checks {
+    /// The screen is laid out and its targets measured at every scale that
+    /// is a multiple of this many per cent.
+    pub layout_every_percent: u32,
+    /// Of those scales, the Tab cycle is walked at every multiple of this
+    /// many per cent.
+    pub tab_every_percent: u32,
+    /// Whether a second frame is run before anything is measured.
+    pub settle: bool,
+}
+
+impl Checks {
+    /// What [`check_screen`] does: every whole per cent, with the Tab cycle
+    /// at every fifth.
+    pub const STANDARD: Checks = Checks {
+        layout_every_percent: scale::SCALE_STEP_PERCENT,
+        tab_every_percent: TAB_CYCLE_EVERY_PERCENT,
+        settle: false,
+    };
+
+    /// Every whole per cent, with the Tab cycle at each one.
+    pub const TAB_AT_EVERY_SCALE: Checks = Checks {
+        layout_every_percent: scale::SCALE_STEP_PERCENT,
+        tab_every_percent: scale::SCALE_STEP_PERCENT,
+        settle: false,
+    };
+
+    /// Every 25 per cent (75% to 200%, six scales), each after a second
+    /// frame and with the Tab cycle.
+    pub const SETTLED_AT_EVERY_QUARTER: Checks = Checks {
+        layout_every_percent: 25,
+        tab_every_percent: 25,
+        settle: true,
+    };
+
+    /// The scales the layout checks run at.
+    pub fn layout_scales(self) -> impl Iterator<Item = u32> {
+        scale::every_scale()
+            .filter(move |percent| percent.is_multiple_of(self.layout_every_percent))
+    }
+
+    /// Whether the Tab cycle is walked at this scale, one of
+    /// [`Checks::layout_scales`].
+    pub fn walks_tab_at(self, scale_percent: u32) -> bool {
+        scale_percent.is_multiple_of(self.tab_every_percent)
+    }
+}
+
 /// Runs every check on a screen in its state from `make_state`, and panics
 /// with all that failed:
 ///
@@ -735,19 +786,26 @@ pub(crate) fn check_screen<'a, S: 'a>(
     make_state: impl Fn() -> S,
     show: impl Fn(&mut ScreenContext<'_, '_>, &mut S) + Clone + 'a,
 ) {
-    check_screen_with(view, &Fixture::default(), make_state, show);
+    check_screen_with(
+        view,
+        &Fixture::default(),
+        Checks::STANDARD,
+        make_state,
+        show,
+    );
 }
 
-/// [`check_screen`] with a fixture of the test's own: other settings, or
-/// something `game` reports.
+/// The checks of [`check_screen`] with a fixture of the test's own (other
+/// settings, or something `game` reports), at the scales `checks` names.
 pub(crate) fn check_screen_with<'a, S: 'a>(
     view: &'a View<'a>,
     fixture: &Fixture,
+    checks: Checks,
     make_state: impl Fn() -> S,
     show: impl Fn(&mut ScreenContext<'_, '_>, &mut S) + Clone + 'a,
 ) {
     let mut problems = Vec::new();
-    for scale_percent in scale::every_scale() {
+    for scale_percent in checks.layout_scales() {
         let mut harness = screen_harness(
             view,
             fixture.clone(),
@@ -756,6 +814,9 @@ pub(crate) fn check_screen_with<'a, S: 'a>(
             make_state(),
             show.clone(),
         );
+        if checks.settle {
+            harness.run_ok();
+        }
         if scale_percent == 100 {
             problems.extend(
                 unnamed_controls(&harness)
@@ -768,24 +829,32 @@ pub(crate) fn check_screen_with<'a, S: 'a>(
                 .into_iter()
                 .map(|problem| format!("{scale_percent}%: {problem}")),
         );
-        if scale_percent % TAB_CYCLE_EVERY_PERCENT == 0
+        if checks.walks_tab_at(scale_percent)
             && let Err(problem) = tab_cycle(&mut harness)
         {
             problems.push(format!("{scale_percent}%: {problem}"));
         }
     }
-    assert!(problems.is_empty(), "{}", problems.join("\n"));
+    assert!(
+        problems.is_empty(),
+        "{}",
+        problems.join(
+            "
+"
+        )
+    );
 }
 
-/// [`check_screen`] with the debug tools on, which show the verification
-/// texts (section 10.1, Q203).
+/// The checks of [`check_screen`] with the debug tools on, which show the
+/// verification texts (section 10.1, Q203), and with the Tab cycle walked
+/// at every whole per cent.
 pub(crate) fn check_screen_with_debug_tools<S: 'static>(
     view: &View<'_>,
     make_state: impl Fn() -> S,
     show: fn(&mut ScreenContext<'_, '_>, &mut S),
 ) {
     let fixture = with_debug_tools(Fixture::default());
-    check_screen_with(view, &fixture, make_state, show);
+    check_screen_with(view, &fixture, Checks::TAB_AT_EVERY_SCALE, make_state, show);
 }
 
 /// The match the mockups show (`context/design/mockups/README.md`): Kestrel

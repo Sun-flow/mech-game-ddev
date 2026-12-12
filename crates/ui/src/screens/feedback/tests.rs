@@ -11,8 +11,8 @@ use session::view::View;
 
 use super::*;
 use crate::base::access::harness::{
-    Driven, Fixture, Shown, check_screen, check_screen_with, drive, focused_label, focused_stop,
-    menu_view, press, screen_harness, shows, shows_part, stops,
+    Checks, Driven, Fixture, Shown, check_screen, check_screen_with, drive, focused_label,
+    focused_stop, menu_view, press, screen_harness, shows, shows_part, stops,
 };
 use crate::base::context::ScreenRequest;
 use crate::frame::{FeedbackSave, FeedbackStatus, OfferedFile};
@@ -148,25 +148,29 @@ fn type_text(harness: &mut Form<'_>, text: &str) {
 fn r11_8_the_form_passes_the_checks() {
     let view = menu_view();
     check_screen(&view, opening, show);
-    check_screen_with(&view, &with_offered(), opening, show);
-    check_screen_with(
-        &view,
-        &with_offered(),
-        || State::opening(FeedbackScreen::Other, true),
-        show,
-    );
-    check_screen_with(
-        &view,
+    let check_with = |fixture: &Fixture, make_state: fn() -> State| {
+        check_screen_with(
+            &view,
+            fixture,
+            Checks::SETTLED_AT_EVERY_QUARTER,
+            make_state,
+            show,
+        );
+    };
+    check_with(&with_offered(), opening);
+    check_with(&with_offered(), || {
+        State::opening(FeedbackScreen::Other, true)
+    });
+    check_with(
         &with_feedback(FeedbackStatus {
             offered: offered(),
             save: FeedbackSave::Saving,
             browser_failed: false,
         }),
         opening,
-        show,
     );
-    check_screen_with(&view, &saved(5_000), opening, show);
-    check_screen_with(&view, &saved(30_000_000), opening, show);
+    check_with(&saved(5_000), opening);
+    check_with(&saved(30_000_000), opening);
 }
 
 // ---------------------------------------------------------------------------
