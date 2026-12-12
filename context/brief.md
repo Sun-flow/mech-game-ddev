@@ -56,6 +56,12 @@ B0.6 (2026-12-11 UTC, project chat, feedback from the first playtest):
 
 [Read as six findings, recorded in `playtests/2026-12-11-first-playtest.md`. Each becomes its own piece of work: the Units guide and the shop's stat block (Q232 to Q235); the controls (right drag, grabbing, scrolling a panel without zooming); the rules (no build timer against the AI, armour never below 1 damage). Each changes `SPECS.md` first.]
 
+B0.8 (2026-12-12 UTC, project thread, opening the second milestone):
+
+> i think id like to begin on a spec for larger battles. we could start with a 4 player build, free for all. or an eight player build, fighting in round robin style one board at a time. let's build a spec for both.
+
+[Read as: the second milestone is larger battles, in two modes: four players on one arena, each against all; and eight players paired off each round into duels, each on a board of its own, so that over the rounds everyone meets everyone. "One board at a time" is read as each player fighting on one board per round, the boards fought at the same time; the other reading, the duels fought one after another on one board, is asked as Q242. Written as `SPECS.md` section 16 on proposed defaults, with Q242 to Q251.]
+
 ## B1. The project
 
 You are starting **Mech Game Dev**.

@@ -1,8 +1,8 @@
 # Spec the larger battles: a 4-player free-for-all and an 8-player round robin
 
 - Branch: `claude/project-thread-x49a6e`. PR: not opened yet.
-- State: claimed; reading `SPECS.md` 4, 7, 8.8 to 8.12, 9, 10.3 to 10.8, 12.4, 12.5 and design note `arena-and-player-layout.md`.
-- Next action: write `SPECS.md` section 16 on proposed defaults, open questions from Q242, brief B0.8.
-- Tried and ruled out: nothing yet.
-- Waiting on treemom: nothing yet.
-- Last verified: `python3 context/check.py`, all checks passed, 2026-12-12.
+- State: `SPECS.md` section 16 written on proposed defaults (layouts `ffa-4` and `rr-8`, pairing, bye, boards, AI seats online, ban vote, placings, screens, protocol 2, budgets 11 to 13, AC73 to AC81, packages 37 to 44); brief B0.8; Q242 to Q251 open; todo Phase 8.
+- Next action: treemom answers Q242 to Q251 on the decision page; then a decision note, A rows in section 3, questions to Answered, and section 16 changed where she chose otherwise; closing commit.
+- Tried and ruled out: nothing.
+- Waiting on treemom: Q242 to Q251.
+- Last verified: `python3 context/check.py`, 2026-12-12.
