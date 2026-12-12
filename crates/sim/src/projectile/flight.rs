@@ -1515,8 +1515,8 @@ mod tests {
     // ---- Slow Shells ----
 
     #[test]
-    fn r8_5_a_slowing_projectile_slows_the_unit_it_hits_also_when_nothing_is_removed() {
-        // 30 against a Sentinel's armour of 60 removes nothing.
+    fn r8_5_a_slowing_projectile_slows_the_unit_it_hits_also_when_armour_leaves_only_1() {
+        // 30 against a Sentinel's armour of 60 removes 1 (A127).
         let mut state = scene(vec![unit(FOE, UnitKind::Sentinel, point(600, 500))]);
         let mut slowing = shot(1, GUN, point(560, 500), point(20, 0), 1_000, 30);
         slowing.slows = true;
@@ -1524,9 +1524,9 @@ mod tests {
 
         let frame = run(&mut state);
 
-        assert_eq!(of(&state, FOE).hp, whole(2_200));
+        assert_eq!(of(&state, FOE).hp, whole(2_199));
         assert_eq!(of(&state, FOE).slow_ticks, 60);
-        assert_eq!(frame.events, vec![hit(FOE, GUN, 0, point(600, 500))]);
+        assert_eq!(frame.events, vec![hit(FOE, GUN, 1, point(600, 500))]);
     }
 
     #[test]

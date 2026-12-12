@@ -391,6 +391,28 @@ impl Rig {
     }
 
     /// From the main menu into Build 1 of a match against the AI.
+    /// As [`Rig::start_match_against_the_ai`], with draft/ban on: the match
+    /// opens in the ban phase.
+    fn start_match_against_the_ai_with_bans(&mut self) {
+        self.activate("Play against the AI");
+        assert_eq!(self.place(), "lobby");
+        let settings = protocol::message::MatchSettings {
+            walls: 0,
+            draft_ban: true,
+            ai_builder: protocol::message::AiBuilder::Random,
+        };
+        assert_eq!(
+            self.core
+                .session
+                .command(session::Command::SetMatchSettings(settings)),
+            Ok(())
+        );
+        self.activate("Ready");
+        self.activate("Start match");
+        assert_eq!(self.place(), "ban");
+        self.frames(2);
+    }
+
     fn start_match_against_the_ai(&mut self) {
         self.activate("Play against the AI");
         assert_eq!(self.place(), "lobby");
@@ -441,11 +463,13 @@ impl Rig {
         }
     }
 
-    fn build_timer_ms(&self) -> u32 {
+    /// The ban timer: against the AI the build phase has none (section
+    /// 4.3), so the tests of the clock read this one.
+    fn ban_timer_ms(&self) -> u32 {
         match &self.core.session.view().place {
             Place::Match(in_match) => match &in_match.phase {
-                PhaseView::Build(build) => build.timer_left_ms.expect("the build timer runs"),
-                _ => panic!("not in a build phase"),
+                PhaseView::Ban(ban) => ban.timer_left_ms,
+                _ => panic!("not in a ban phase"),
             },
             _ => panic!("not in a match"),
         }
@@ -682,12 +706,12 @@ fn the_sessions_clock_is_the_frames_clock() {
     // R5.3: `session.update(now)` takes the time since the program started,
     // in milliseconds, from the clock `game` reads.
     let (mut rig, _log) = recording_rig();
-    rig.start_match_against_the_ai();
-    let before = rig.build_timer_ms();
+    rig.start_match_against_the_ai_with_bans();
+    let before = rig.ban_timer_ms();
     rig.frame_after(1_000_000);
-    assert_eq!(rig.build_timer_ms(), before - 1_000);
+    assert_eq!(rig.ban_timer_ms(), before - 1_000);
     rig.frame_after(2_500_000);
-    assert_eq!(rig.build_timer_ms(), before - 3_500);
+    assert_eq!(rig.ban_timer_ms(), before - 3_500);
 }
 
 // ---------------------------------------------------------------------------
@@ -711,11 +735,13 @@ fn the_escape_menu_pauses_a_match_against_the_ai_and_blocks_the_camera() {
     // The game stays visible behind the menu.
     assert_eq!(rig.world(), "planning");
 
-    // The timers stand still however long the menu is open.
-    let timer = rig.build_timer_ms();
+    // The match stands still however long the menu is open. The build
+    // phase has no timer against the AI (section 4.3); the session's own
+    // tests show the ban timer and the battle pausing.
     rig.frame_after(5_000_000);
     rig.frame_after(5_000_000);
-    assert_eq!(rig.build_timer_ms(), timer);
+    assert!(rig.paused());
+    assert_eq!(rig.place(), "build");
 
     // No key reaches the game or the camera (W6): nothing fires, and the
     // camera stays where it is.
@@ -742,14 +768,36 @@ fn the_escape_menu_pauses_a_match_against_the_ai_and_blocks_the_camera() {
     let _ = rig.core.key_released("KeyW");
     let _ = rig.core.key_released("Enter");
 
-    // Resume: the timer runs again, from where it stood.
+    // Resume: the match runs again, still in the build phase, which only
+    // locking in ends against the AI.
     rig.activate("Resume");
     assert!(!rig.paused());
     assert!(!rig.core.gate().menu_open);
-    let resumed = rig.build_timer_ms();
+    rig.frame_after(1_000_000);
+    assert_eq!(rig.place(), "build");
+}
+
+#[test]
+fn the_escape_menu_pauses_the_ban_timer_against_the_ai() {
+    let (mut rig, _log) = recording_rig();
+    rig.start_match_against_the_ai_with_bans();
+    rig.press("Escape", egui::Key::Escape, false);
+    rig.frames(2);
+    assert!(rig.paused(), "against the AI the escape menu pauses");
+
+    // The timer stands still however long the menu is open.
+    let timer = rig.ban_timer_ms();
+    rig.frame_after(5_000_000);
+    rig.frame_after(5_000_000);
+    assert_eq!(rig.ban_timer_ms(), timer);
+
+    // Resume: the timer runs again, from where it stood.
+    rig.activate("Resume");
+    assert!(!rig.paused());
+    let resumed = rig.ban_timer_ms();
     assert!(timer - resumed < 200, "{timer} then {resumed}");
     rig.frame_after(1_000_000);
-    assert_eq!(rig.build_timer_ms(), resumed - 1_000);
+    assert_eq!(rig.ban_timer_ms(), resumed - 1_000);
 }
 
 #[test]

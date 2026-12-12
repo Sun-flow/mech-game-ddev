@@ -1862,6 +1862,39 @@ fn section_7_5_the_sync_line_follows_the_digests() {
     }
 }
 
+/// Section 4.2 and R8.28, online: the build phase has its 60 s, and when
+/// they end the draft plan as it stands is locked in automatically. Against
+/// the AI there is no build timer (section 4.3; tested in `match_flow.rs`).
+#[test]
+fn section_4_2_online_the_build_timer_runs_down_and_locks_in_when_it_ends() {
+    let mut table = Table::duel(7, NONE, PLAIN);
+    let timer = |table: &Table, client: usize| {
+        table.in_match(client, |view| match &view.phase {
+            PhaseView::Build(build) => build.timer_left_ms,
+            other => panic!("not in a build phase: {other:?}"),
+        })
+    };
+    for client in 0..2 {
+        let left = timer(&table, client).expect("an online build phase has a timer");
+        assert!((59_000..=60_000).contains(&left), "{left}");
+    }
+    table.buy(0, UnitKind::Sniper, 100, 100);
+    table.run(FRAME_MS, 55_000);
+    for client in 0..2 {
+        assert_eq!(table.phase(client), Some(PhaseName::Build));
+        let left = timer(&table, client).expect("still running");
+        assert!((4_000..=5_000).contains(&left), "{left}");
+    }
+    // Nobody locked in: the timer's end does, for both, and the battle
+    // starts with player 0's Sniper.
+    table.until(
+        FRAME_MS,
+        10_000,
+        "the battle, begun by the timer",
+        |table| (0..2).all(|client| table.phase(client) == Some(PhaseName::Battle)),
+    );
+}
+
 /// Section 13.2: `digest_received` is written for "every digest received,
 /// once compared", with the round, the attempt and the tick.
 #[test]
