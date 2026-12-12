@@ -2,7 +2,7 @@
 
 This document is the single specification the game is built from. It records decisions that treemom made; it does not make any. A coding agent given only this file must be able to build the first milestone without asking a question. If the build needs something this file does not say, or must differ from it, this file changes first, in a commit of its own.
 
-**Marks.** Everything here belongs to the **first milestone** unless a sentence, row or section is marked **[Later]**. The acceptance criteria in section 14 carry their own mark. IDs such as HR1 or UN6 refer to the definition of done in `context/definition-of-done.md`; `Q`, `L` and `D` numbers refer to the open questions, the legacy audit and the design index in `context/`. Rules are numbered R, the section, and a number (R8.3); decisions are numbered A; acceptance criteria AC.
+**Marks.** Everything here belongs to the **first milestone** unless a sentence, row or section is marked **[Later]**, except section 16, which belongs as a whole to the **second milestone** (larger battles). The acceptance criteria in section 14 carry their own mark. IDs such as HR1 or UN6 refer to the definition of done in `context/definition-of-done.md`; `Q`, `L` and `D` numbers refer to the open questions, the legacy audit and the design index in `context/`. Rules are numbered R, the section, and a number (R8.3); decisions are numbered A; acceptance criteria AC.
 
 ## 1. Product description
 
@@ -1965,7 +1965,7 @@ The milestone is done when every first-milestone criterion of section 14 passes 
 
 Nothing here is started until treemom opens the next milestone.
 
-- Matches of 3 to 8 players on larger layouts; team modes, starting with two teams facing each other; the rules such modes need (shared or separate life points, bans with many players). The networking, protocol and simulation already allow them.
+- Team modes, starting with two teams facing each other, and the rules they need (shared or separate life points). The free-for-all of four and the round robin of eight are the second milestone, section 16.
 - Enforcing the 5,000-unit budget.
 - Reconnecting to a running match.
 - Destructible cover.
@@ -2166,3 +2166,151 @@ The longest chain, which sets how long the build takes however many agents run, 
 - **Battles before the battle code is in.** Until packages 16 to 18 are merged, a package that runs battles (21, 23, 28, 29) uses a battle with no units, which ends after one tick (section 6.6). Package 29's match on screen is accepted with real battles once they are in.
 - **Continuous integration.** Package 1's workflow runs the format check, the lints, the build and the tests. Package 19 adds the golden-scenario step, when the command it calls exists.
 - **The old code** stops being compiled when package 1 turns the root into a workspace, stays in the tree for reference, and is removed by package 34.
+
+## 16. The second milestone: larger battles
+
+This section belongs to the **second milestone**, which treemom opened on 2026-12-12 (brief B0.8): "i think id like to begin on a spec for larger battles. we could start with a 4 player build, free for all. or an eight player build, fighting in round robin style one board at a time. let's build a spec for both." It is not built until it is merged. Everything outside this section that it does not change holds for the new modes as written. Where a rule below rests on an open question, the question is named; the section is written on the proposed defaults of Q242 to Q251, and changes where treemom chooses otherwise.
+
+Two modes join the duel:
+
+- **Free-for-all**, four players on one arena, every player against every other at once, each on a team of their own.
+- **Round robin**, eight players who are paired off each round into duels, each duel on a board of its own; the four boards of a round are fought at the same time, and every player sees their own board and can switch to any other (Q242).
+
+Both use the match flow of section 4, the plan exchange of section 7.4, the confirmation of section 7.5, the economy of section 8.9 and the rule of section 8.11: a player at 0 LP or less is out, and the last team with a player in wins. The networking already handles eight connections (section 7.12). What is new is below: two layouts, how a round-robin round is paired and fought, AI players in an online match, the ban vote, the placings at the end, and what the screens show for more than two players. Starting LP, gold and the packs a player may buy per round are those of the duel in both modes (Q247).
+
+### 16.1 The layouts
+
+Two rows join the table of layouts in section 12.5. Numbers 0 and 1 are unchanged.
+
+| Layout | Number | Arena | Seats | Walls allowed | Offered in the lobby |
+| --- | --- | --- | --- | --- | --- |
+| `ffa-4` | 2 | 1,920 x 1,920 | 4 | none, 7, 8 | yes, as "Free-for-all (4 players)" |
+| `rr-8` | 3 | 960 x 1,680 for each board | 8 | none, 1 to 5 | yes, as "Round robin (8 players)" |
+
+The lobby offers the duel as "Duel (2 players)".
+
+**Seats of `ffa-4`.** One deploy zone in the middle of each edge, 1,080 long and 420 deep; the corners and a centre square of 1,080 x 1,080 belong to nobody. Every seat has the same view of the arena turned a quarter turn: an opposite player and two neighbours (Q245).
+
+| Slot | Team | Deploy zone (x from, x to, y from, y to) | Camera start: the world direction that points up the screen |
+| --- | --- | --- | --- |
+| 0 | 0 | 420, 1,500, 1,500, 1,920 | (0, -1) |
+| 1 | 1 | 0, 420, 420, 1,500 | (+1, 0) |
+| 2 | 2 | 420, 1,500, 0, 420 | (0, +1) |
+| 3 | 3 | 1,500, 1,920, 420, 1,500 | (-1, 0) |
+
+Two zones that are neighbours touch only at a corner point. Slot 0 faces slot 2 and slot 1 faces slot 3.
+
+**Wall layouts of `ffa-4`.** Two layouts join the table of section 12.5, each the same after a quarter turn about the centre (960, 960), so that no seat is favoured. The rules of section 12.5 hold: the blocked rectangles are at least 40 apart and at least 40 from the edge, and none touches a deploy zone.
+
+| Number | Name in the lobby | Walls |
+| --- | --- | --- |
+| 7 | Centre block | (960, 960, 80, 80) |
+| 8 | Four pillars | (720, 720, 30, 30), (1,200, 720, 30, 30), (720, 1,200, 30, 30), (1,200, 1,200, 30, 30) |
+
+**`rr-8`.** Each board is the duel arena, with the duel's two seats as its board seats 0 and 1. A player plans on their own half in the frame of the duel's slot 0, whatever board seat they fight from: their deploy zone is always x 0 to 480, y 0 to 1,680 (section 16.3). Team = slot. The duel's wall layouts are each the same after a half turn about the arena's centre, so a player's half looks the same from either board seat. The host's wall choice applies to every board for the whole match.
+
+- **R16.1 The walls setting.** The `walls` setting of the lobby takes 0 (off), a wall layout the chosen layout allows, or 6 (random). With random, the match uses the item v % k of the layout's allowed wall layouts in ascending number, k being their count and v the value of R7.10; for the duel this is R7.10 unchanged. A `walls` value the layout does not allow, which no lobby produces, gives no walls.
+
+### 16.2 Free-for-all
+
+A free-for-all round is one battle with every player who is not out, as R8.14 already creates it, with four teams.
+
+- **R16.2 Distance fields.** There is one per team with a player who is not out (R8.2); their refresh keeps the rule of section 6.6, so teams 0 to 3 rebuild on four different ticks of every six.
+- **R16.3 Round result.** R8.16 holds as written (Q246): if one team has living units at the end, it wins the round and every player of another team who was in the battle loses the sum of the unit values of the winner's living units; if none has, the round is a draw and nobody loses LP; if the time ran out with two or more teams alive, every player in the battle loses 1 LP for each living unit of every other team.
+- **The AI.** R8.34 places a pack along the zone's longer side and near the middle of its shorter side: in it, read "x" as the coordinate along the shorter side and "y" as the one along the longer side. For the duel, whose zones are longer along y, this is R8.34 unchanged. The counter-picking builder of R8.33 counts as "the opposing army" every unit of every other team at the start of the last battle that counted.
+
+### 16.3 Round robin
+
+- **R16.4 Pairing (Q243).** At the start of each build phase n, every client works out the round's pairs from the players who are not out, in ascending slot order, the same way. Let L be that list; if its length is odd, add a place called the bye at its end. Let m be the length of L, and k = (n - 1) % (m - 1). Keep L's first item where it is and turn the rest k places to the right (the last k move to the front of the rest), giving S. The pairs are S[i] and S[m - 1 - i] for i from 0 to m / 2 - 1. The pairs without the bye are fought on boards 1, 2, ... in the order of i. In each pair the lower slot takes board seat 0. With eight players and nobody out, every player meets every other once in rounds 1 to 7, and the order repeats from round 8. When a player goes out, the list is shorter from the next round on and the turning goes on from n.
+- **R16.5 The bye (Q244).** A player paired with the bye has no battle that round and their LP does not change. They plan as usual, and their packs fight again from the next round.
+- **R16.6 The battles.** Each pair's battle is created by R8.14 on the duel arena with the round's walls, from that pair's two players only. The player in board seat 1 has their army turned a half turn about the arena's centre: every unit that R8.23 places at (x, y) in that player's plans stands at (960 - x, 1,680 - y). Plans are validated in the planning frame (R8.24), before the turn. Each battle has its own seed: the first 8 bytes, as a little-endian `u64`, of BLAKE3(`mgd/board/1`, `match_id`, `round` as `u32` little-endian, `attempt` as one byte, the board number as one byte, the N of the pair's two players in slot order). The battles are independent states: `session` steps every board once per tick, in board order, and may step them on separate threads, because no board reads another.
+- **R16.7 Every client runs every board.** No client takes a board's result from the two players on it (B4.1, HR3). Each client creates and runs every board, sends a `Digest` for every board (section 16.5), and checks every board with every other player as section 7.5 says for one battle. The Battle state ends on a client when every board's battle is over (R8.15). A board that ends first stays on screen in its final state.
+- **R16.8 Round result.** Each board's result is that of R8.16 between its two players. A round is verified only when every board is verified; if any board is not verified, the round is not verified (R7.12) and every board is fought again as attempt 1; it is not confirmed as R7.13 says. LP changes are applied, all at once, only when the round is verified.
+- **Statistics.** Each pack's statistics come from the board it fought on (section 8.8).
+- **The AI.** The counter-picking builder of R8.33 counts as "the opposing army" the units of the player it fought in the last battle that counted; after a bye, the battle before that.
+
+### 16.4 AI players in an online match
+
+- **R16.9 AI seats (Q249).** In an online lobby of any layout the host can put an AI in any empty seat and take it out again; a joiner takes the lowest empty seat, never an AI's. Every client works out each AI's plans itself, by section 8.12 and R8.31, so nothing about an AI travels on the wire after `Start`. An AI's nonce for a round is BLAKE3(`mgd/ainonce/1`, `match_id`, `round` as `u32` little-endian, `attempt` as one byte, the AI's slot as one byte), its 32 bytes. An AI is never late and sends no digests: a round is checked between the people in the match. An AI locks in when every person who is not out has locked in, continues at once, and always agrees to a rematch. A match against the AI with no network keeps section 4.3 as written.
+- **Against the AI, offline.** "Play against the AI" offers the three layouts. In a free-for-all the player has three AI opponents, and in a round robin seven; the host's AI builder applies to all of them.
+
+### 16.5 Changes to the protocol
+
+The protocol version becomes 2 (R7.2). Clients of version 1 and 2 refuse each other as section 7.3 says.
+
+- `Lobby`: `walls` takes 0 to 8 (R16.1); `layout` takes 0, 2 or 3 in a lobby (1 only in tests); the host changes `layout` like any setting, which clears every `ready`. A layout with fewer seats than the lobby has people cannot be chosen; its AI seats beyond its seat count are removed.
+- `Digest` gains `board`: `u8` after `attempt`, 0 in the duel and the free-for-all, the board number 1 to 4 in a round robin. A `Digest` for a board that the round does not have is a protocol error.
+- A client's `last` digests are one per board. R7.14's case 4 holds while any of a player's `last` digests is missing.
+- Section 12.4 gains a limit for the host: during a round-robin battle the host sends at most 16 KiB per second, relayed digests included. Budget 8 holds for every other client.
+
+### 16.6 Bans with more players
+
+- **R16.10 The ban vote (Q248).** Each player still names 0, 1 or 2 kinds (R8.29). Count, for each kind, the players who named it. Order the named kinds by that count, highest first; kinds with the same count are put in the order of a shuffle seeded from the match, the first 8 bytes of BLAKE3(`mgd/bans/1`, `match_id`) as a xoshiro256++ seed (R6.23), the 13 kinds of section 12.1 shuffled by Fisher-Yates from the last place down, drawing `next value % (i + 1)` for place i. The first 4 kinds of that order, or all of them if fewer are named, are banned. In a duel at most 4 kinds can be named, so every named kind is banned, as before. Section 12.4 gains "Most kinds banned in a match: 4".
+
+### 16.7 The end of a match and placings
+
+- **R16.11 Placings (Q250).** Every player gets a place from 1 to the number of seats. The winning team's players are first. The others are placed by when they went out, later better: a player out after round n (on LP, R8.30) or during round n (surrender, forfeit) is placed above everyone out earlier. Players who went out in the same round share a place, and the next place after them is skipped as many times as they are minus one. A draw shares first place between the players who went out last.
+- Game over (section 10.8) shows the placings as a table, in place order: place, swatch, name, how they went out ("0 LP in round n", "surrendered in round n", "forfeited in round n", or "winner"), and their LP at the end.
+- `match_ended` (section 13.2) gains `placings`: a list of `player`, `place`; the match file (section 13.3) gains the same list after `outcome`, and `walls_in_use` takes 0 to 8.
+
+### 16.8 Screens
+
+The screens of section 10 change only where more than two players need it. Mockups of each changed screen come before the screen packages, as in the first milestone.
+
+- **Lobby (10.3).** A Mode setting, the first of the match settings: "Duel (2 players)", "Free-for-all (4 players)", "Round robin (8 players)". The seat list shows as many seats as the mode has. On an empty seat the host has "Add AI"; on an AI seat, "Remove". Terrain walls lists only the wall layouts of the chosen mode. Start needs every seat filled, by a person or an AI, and every person ready.
+- **The standings.** On the Build, Battle and Result screens of a match of more than two players, the top bar shows the local player's LP only, and a standings list floats at the upper left of the arena view, leaving the arena view unchanged: one row per player, ordered by LP, highest first (lower slot on a tie), each with swatch, name and LP; a player who is out is drawn as disabled with "out". In a round robin each row also names that player's board this round, or "bye". The list folds to its heading and opens again with a click or Enter; it starts open.
+- **Build (10.5), round robin.** The top bar adds "Board b against NAME" with the opponent's swatch, or "Bye this round". The field is the player's own board in their planning frame: their half at the bottom, and the opponent's packs from earlier rounds on the other half, turned as they will stand in the battle (R16.6). Free-for-all: the whole arena, with every other player's packs from earlier rounds.
+- **Battle (10.6), round robin.** A row of board tabs in the top bar, "1", "2", "3", "4", each with the two swatches of its pair; the local player's own board is shown first and marked. A tab, or `battle.next_board` and `battle.previous_board` (Page Down and Page Up; two actions that join section 12.10, active in Battle), shows that board. The camera keeps its focus and zoom; on the player's own board it is turned so that their half is at the bottom, and on another board as board seat 0 sees it. A player who is out, or has the bye, starts on board 1. The units-alive list at the lower left shows the players of the board in view.
+- **Result (10.7).** Free-for-all: a line per player as now. Round robin: one block per board, the local player's first, each with its headline ("NAME wins the board", "Draw", "Time ran out: draw") and its two players' lines; a bye is a line of its own, "NAME had the bye: no change". The damage chart shows the board in view.
+- **Game over (10.8).** The placings table of R16.11 above the charts. The headline is "You win" or "NAME wins the match".
+- **Replay (13.3).** A replay of a round robin shows every board, with the tabs, from slot 0's view.
+
+### 16.9 Logging, files and tools
+
+- `match_started` gains nothing: `layout` and `seats` already say the mode.
+- A new event, `pairings`, at the start of each round-robin build phase: `boards`, a list of `board`, `seat0`, `seat1` (slots), and `bye` (a slot, or 255).
+- `battle_started`, `digest_sent`, `mismatch` and `round_result` gain `board` (0 outside a round robin), with one `battle_started` and one `round_result` per board.
+- The mismatch report (13.4) gains `board`, and one report is written for each board that differs.
+- `mech-harness play` takes `--layout ffa-4` or `--layout rr-8`, and `run` and `verify` replay both modes.
+- Two benchmark scenarios join section 9.3: **`ffa4-3000`**, the `ffa-4` layout without walls, 750 units for each of the four players, in the order and proportions of `ffa-5000` scaled by 6/5 (every count multiplied by 6 and divided by 5, rounded down, the remainder added to Chaff), standing in rows from the inner edge of their zone in the pattern of `ffa-5000`; and **`rr8-4000`**, four boards of the duel layout with wall layout 2, each holding two players of 500 units in the first 500 places of the order of `duel-2000`, standing as in `duel-2000`. Their budgets are second-milestone budgets:
+
+| # | Budget | Limit | Scenario |
+| --- | --- | --- | --- |
+| 11 | Simulation tick, average | 12 ms | `ffa4-3000` |
+| 12 | Simulation tick, slowest single tick | 24 ms | `ffa4-3000` |
+| 13 | One step of every board, average | 12 ms | `rr8-4000` |
+
+- Golden scenarios (13.8) gain one battle of each mode: `ffa4-1`, a free-for-all round 1 with one fixed plan per seat and no walls, and `rr8-1`, round 1 of a round robin with eight fixed plans and wall layout 2, which checks the half turn of R16.6 and the board seeds.
+
+### 16.10 Acceptance criteria
+
+Their mark is "Second", the second milestone.
+
+| # | Mark | Criterion | Covers |
+| --- | --- | --- | --- |
+| AC73 | Second | A lobby offers the three modes; choosing one shows its seats and only its wall layouts; Start is enabled only with every seat filled and every person ready; the host can add and remove AI seats. | TC4 |
+| AC74 | Second | Four simulated clients on the in-memory transport play a free-for-all of at least three rounds, one of them going out on LP, and every round is verified on every client. | TC4, HR1 |
+| AC75 | Second | Eight simulated clients play a round robin of seven rounds with scripted plans: every pair meets once (R16.4), every board of every round is verified on every client, and a player out from round 3 leaves a bye in each later round. | TC4, HR1 |
+| AC76 | Second | A round robin in which one client corrupts one board's battle is not verified on every client and replays every board as attempt 1 (R16.8). | HR3 |
+| AC77 | Second | An online match with an AI seat produces the same AI plans on every client, and its match file replays to the same digests. | UN12, DV4 |
+| AC78 | Second | With eight players naming kinds, the ban vote bans at most 4 kinds, the same on every client; a duel's bans are unchanged. | TC4 |
+| AC79 | Second | Game over shows the placings of R16.11, and `match_ended` holds them. | TC4 |
+| AC80 | Second | Budgets 11 to 13 are within their limits on the reference machine (section 9.1). | HR4 |
+| AC81 | Playtest | Four machines play a free-for-all to Game over; then eight seats, people and AIs, play a round robin to Game over, switching boards during battles. | TC4 |
+
+### 16.11 Build plan
+
+The second milestone is built as packages 37 to 44, on the rules of section 15.6.
+
+| # | Package | Crate | Sections to read | Needs | Tier |
+| --- | --- | --- | --- | --- | --- |
+| 37 | The two layouts, wall layouts 7 and 8, the walls rule of R16.1, the new constants, the AI's placement along the longer side, and the two benchmark scenarios | `sim` | 12.4, 12.5, 16.1, 16.2, 16.9 | none | Standard |
+| 38 | Protocol version 2: `Digest` with `board`, the new ranges, the new events and fields | `protocol`, `gamelog` | 7.2, 13.2 to 13.4, 16.5, 16.7, 16.9 | none | Standard |
+| 39 | The ban vote, placings and AI seats online with their nonces | `session` | 8.10, 8.11, 8.12, 16.4, 16.6, 16.7 | 37, 38 | Deep |
+| 40 | Free-for-all in the match flow, and the four-client test | `session` | 4, 7.4 to 7.6, 16.2 | 39 | Deep |
+| 41 | Round robin: pairing, the bye, the boards and their seeds, per-board digests and verification, and the eight-client test | `session` | 4, 7.4 to 7.6, 8.8, 16.3, 16.5 | 39 | Deep |
+| 42 | Mockups of the changed screens, for treemom's review | `context/design/` | 10, 16.8 | none | Standard |
+| 43 | The screens: Mode and AI seats in the lobby, the standings, the board tabs, the Result blocks, the placings | `ui`, `game` | 10.3, 10.5 to 10.8, 12.10, 16.8 | 40, 41, 42 | Standard |
+| 44 | Harness, benchmark and golden scenarios for both modes; the second-milestone review with four machines | `harness`, `bench`, repository | 9.3, 13.5, 13.8, 16.9, 16.10 | 43 | Deep |
+
+Packages 37, 38 and 42 run side by side, then 39, then 40 and 41 side by side, then 43 and 44. Which mode is built first, if the two cannot both be, is Q251.
