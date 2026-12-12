@@ -2,16 +2,6 @@
 //! sections 5.4, 7.1 to 7.3 and 7.5 to 7.7).
 //!
 //! Owned by package 23, which fills in every body in this file.
-//!
-//! | File | Holds |
-//! | --- | --- |
-//! | `traffic.rs` | The two halves of an update's network step, and what follows each thing that happened |
-//! | `traffic/post.rs` | Transport requests and game events |
-//! | `traffic/host.rs` | The host's side: `Hello`, checking and relaying, who is gone |
-//! | `traffic/client.rs` | A client's side: joining, what the host says, a host that is gone |
-//! | `traffic/judge.rs` | R7.19: protocol error, ignored, kept or handled |
-//! | `traffic/confirm.rs` | Comparing digests and settling a round (section 7.5) |
-//! | `traffic/timing.rs` | Keep-alives, silence and the waiting allowance (section 7.6) |
 
 use net::TransportEvent;
 use protocol::event::EventKind;

@@ -5,14 +5,9 @@
 //!
 //! Owned by package 21, which fills in every body in this folder and may add
 //! private submodules beneath its files. This file belongs to the interface:
-//! it only lists the files and re-exports their items.
-//!
-//! | File | Holds |
-//! | --- | --- |
-//! | `flow.rs` | The state of the lobby and the match, and the functions [`crate::Session`] and [`crate::online`] call into; what the charts of the result screens show ([`damage_rows`], [`at_battle_start`]), which a replay in the game works out with the same code (section 13.3) |
-//! | `pacing.rs` | Battle pacing: ticks per frame from real time (section 5.4, step 3) |
-//! | `record.rs` | The match file's contents (section 13.3) |
-//! | `fault.rs` | The fault-injection hook (section 13.7) |
+//! it only lists the files and re-exports their items. [`damage_rows`] and
+//! [`at_battle_start`] are public because a replay in the game works out the
+//! charts of the result screens with the same code (section 13.3).
 
 mod fault;
 mod flow;

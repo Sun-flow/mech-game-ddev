@@ -1,12 +1,6 @@
 //! The state of the network side of a session (SPECS.md section 7).
 //!
 //! Owned by package 23, which chooses the private fields of [`Online`].
-//!
-//! | File | Holds |
-//! | --- | --- |
-//! | `state.rs` | The session with the network: hosting, joining, connections, chat |
-//! | `state/snapshot.rs` | Where the match flow stands, as the network side reads it |
-//! | `state/watch.rs` | What is kept about the match in flight: who committed and revealed, the digests, what is kept until it is due, each player's waiting allowance |
 
 use net::ConnectionId;
 use protocol::PathKind;

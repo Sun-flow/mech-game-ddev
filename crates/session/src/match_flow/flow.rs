@@ -14,10 +14,9 @@
 //! the host, or plays against the AI, the flow also paces the match: it
 //! writes the host's `Lobby`, `Start` and `Phase` messages (R7.1, R7.7).
 //!
-//! Package 23 builds on this file: it may call anything `pub(crate)` here
-//! and changes nothing here. That includes the two functions of a host's
-//! lobby, [`open_online_lobby`] and [`seat_joiner`], which are written here
-//! because the lobby is this module's (treemom, 2026-12-10).
+//! The two functions of a host's lobby, [`open_online_lobby`] and
+//! [`seat_joiner`], are here because the lobby is this module's (treemom,
+//! 2026-12-10).
 
 use protocol::match_file::{AttemptStatus, OutReason};
 use protocol::message::{self as wire, AiBuilder, PhaseKind};
@@ -47,7 +46,7 @@ mod tests;
 mod views;
 
 /// The state of the lobby and the match of one client. Its default is a
-/// session with no lobby and no match. Its private fields are package 21's.
+/// session with no lobby and no match.
 #[derive(Debug, Default)]
 pub(crate) struct Flow {
     /// The time the flow has counted up to, in milliseconds since the
@@ -328,11 +327,8 @@ pub(crate) struct Planning<'a> {
 }
 
 /// Carries out one command whose owner is the match
-/// ([`crate::CommandOwner::Match`]), or refuses it: the lobby's (colour,
-/// ready, match settings, start), the ban phase's, lock-in, the battle
-/// speed, Continue, rematch, pause, surrender and leaving, and "Play against
-/// the AI". Called by [`Session::command`] unless [`crate::online`] took the
-/// command.
+/// ([`crate::CommandOwner::Match`]), or refuses it. Called by
+/// [`Session::command`] unless [`crate::online`] took the command.
 pub(crate) fn command(session: &mut Session, command: Command) -> Result<(), Refusal> {
     let (flow, mut ctx, _) = parts(session);
     flow.command(&mut ctx, command)

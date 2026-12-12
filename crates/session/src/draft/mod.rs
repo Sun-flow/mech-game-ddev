@@ -12,12 +12,6 @@
 //! valid plan are `sim`'s (R8.22, R8.24); this module adds what the build
 //! screen needs on top: where a bought pack drops, which packs an edit may
 //! touch, the undo history, and the reason for each refusal.
-//!
-//! | File | Holds |
-//! | --- | --- |
-//! | `edit.rs` | The edits and the reasons for a refusal: plain data |
-//! | `plan.rs` | The draft plan and applying an edit to it |
-//! | `preview.rs` | Answers for the screen that change nothing: whether an edit would be accepted, whether a pack can be bought, the gold left |
 
 mod edit;
 mod plan;

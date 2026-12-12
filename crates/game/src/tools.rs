@@ -6,14 +6,6 @@
 //! At most one of them has the screen: a replay (from `--replay`), the
 //! bench scene (from `--bench-scene`), or the sandbox's battle (from the
 //! Sandbox screen's Run). Without any, the session's view is shown.
-//!
-//! | File | Holds |
-//! | --- | --- |
-//! | `runner.rs` | One battle shown: pacing, the fault injection, the positions one tick back, the last digest |
-//! | `replay.rs` | Replaying a match file in the game (section 13.3) |
-//! | `sandbox.rs` | The sandbox's battle (section 13.7) |
-//! | `bench.rs` | The bench scene (section 9.3) |
-//! | `views.rs` | What their views share |
 
 mod bench;
 mod replay;
