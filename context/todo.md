@@ -57,11 +57,16 @@ The plan, top to bottom. The first unticked box is the next action. Tick a box i
 - [x] Package 36: the feedback form and file (`SPECS.md` 10.14 and 13.10, `deliverables/prototype.md` section 3b); then the root `README.md` section "Report a problem or give feedback" points to it
 - [x] The Units guide and the shop's stat block (playtest finding F1; `SPECS.md` 10.15)
 
+## Phase 8: larger battles (second milestone)
+
+- [x] `SPECS.md` section 16: free-for-all of four and round robin of eight; treemom answers Q242 to Q251
+- [ ] Build packages 37 to 44 (`SPECS.md` 16.11)
+
 ## Later
 
 Beyond the first milestone. Nothing here is started until treemom opens the next milestone.
 
-- Matches of 3 to 8 players; team modes
+- Team modes
 - Destructible cover
 - Artillery that fires over cover: range without line of sight (treemom, 2026-12-10)
 - Player commands during battle
