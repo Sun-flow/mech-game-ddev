@@ -19,7 +19,7 @@ Q242 to Q251 were raised on 2026-12-12 by the larger battles of the second miles
 | Q248 | How does draft/ban work with four or eight players? | A vote: each player names up to 2 kinds and the most-named kinds are banned, at most 4, ties broken by a shuffle seeded from the match; a duel is unchanged. |
 | Q249 | Can AI players fill seats in an online match? | Yes: the host can put an AI in any empty seat of any mode, and every client works out its plans. |
 | Q250 | How are players placed at the end, and how are ties placed? | By when they went out, later better; players out in the same round share the place. |
-| Q251 | If the two modes cannot both be built at once, which comes first? | The free-for-all. |
+| Q251 | Which mode is built first? | Both side by side after the shared packages, as `SPECS.md` 16.11 plans them; if only one can be, the free-for-all. |
 
 ## Answered
 
