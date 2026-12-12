@@ -1941,8 +1941,8 @@ fn outside_the_build_phase_the_screen_draws_nothing() {
 /// show range circles, each with its units' attack range counting the
 /// techs the selected-pack panel counts: Kestrel's Strikers 200 + 40 for
 /// the Range she owns; her Rangers 300 + 40 once she buys Range for them
-/// this round; Halcyon's Artillery 450, under the pointer, whose Armour
-/// leaves its range alone.
+/// this round; Halcyon's Artillery 450 with its minimum range 150, under
+/// the pointer, whose Armour leaves both alone.
 #[test]
 fn a128_selected_and_hovered_packs_show_their_range_with_techs() {
     let ranges = |harness: &Harness<'_, Driver>| harness.state().out.world.ranges.clone();
@@ -1951,7 +1951,10 @@ fn a128_selected_and_hovered_packs_show_their_range_with_techs() {
 
     act(&mut harness, &[Action::BuildNextPack]);
     assert_eq!(selection(&harness), vec![STRIKERS]);
-    assert_eq!(ranges(&harness), vec![(STRIKERS, Fx::from_int(240))]);
+    assert_eq!(
+        ranges(&harness),
+        vec![(STRIKERS, Fx::from_int(240), Fx::ZERO)]
+    );
 
     let mut harness = started(|driver| {
         driver.edit(DraftEdit::BuyTech {
@@ -1964,14 +1967,20 @@ fn a128_selected_and_hovered_packs_show_their_range_with_techs() {
         &[Action::BuildNextPack, Action::BuildNextPack],
     );
     assert_eq!(selection(&harness), vec![RANGERS]);
-    assert_eq!(ranges(&harness), vec![(RANGERS, Fx::from_int(340))]);
+    assert_eq!(
+        ranges(&harness),
+        vec![(RANGERS, Fx::from_int(340), Fx::ZERO)]
+    );
 
     let artillery = on_screen(&harness, 700.0, 500.0);
     harness.event(Event::PointerMoved(artillery));
     harness.run_ok();
     assert_eq!(
         ranges(&harness),
-        vec![(RANGERS, Fx::from_int(340)), (id(1, 1), Fx::from_int(450)),]
+        vec![
+            (RANGERS, Fx::from_int(340), Fx::ZERO),
+            (id(1, 1), Fx::from_int(450), Fx::from_int(150)),
+        ]
     );
     // The world's drawing gets no card in the Build screen.
     assert_eq!(harness.state().out.world.carded_unit, None);

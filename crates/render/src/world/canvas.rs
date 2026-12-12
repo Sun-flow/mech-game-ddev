@@ -553,6 +553,50 @@ impl Canvas {
         }
     }
 
+    /// The area of a group of circles (centre and radius, in physical
+    /// pixels) filled once, so overlaps are no darker: a fan about their
+    /// mean centre, reaching along each ray to the farthest circle's edge,
+    /// while that centre is inside every circle, as it is for the units of
+    /// one pack and their minimum range; otherwise one disc each (A128).
+    pub(super) fn filled_union(&mut self, circles: &[([f32; 2], f32)], colour: Rgba) {
+        let count = circles.len() as f32;
+        if count == 0.0 {
+            return;
+        }
+        let mean = circles.iter().fold([0.0, 0.0], |sum, (c, _)| {
+            [sum[0] + c[0] / count, sum[1] + c[1] / count]
+        });
+        let inside_all = circles
+            .iter()
+            .all(|&(c, r)| (c[0] - mean[0]).hypot(c[1] - mean[1]) < r);
+        if !inside_all {
+            for &(centre, radius) in circles {
+                self.disc(centre, radius, colour);
+            }
+            return;
+        }
+        let reach = |turns: f32| {
+            let (sin, cos) = (turns * std::f32::consts::TAU).sin_cos();
+            let along = [sin, -cos];
+            let farthest = circles
+                .iter()
+                .map(|&(c, r)| {
+                    let d = [c[0] - mean[0], c[1] - mean[1]];
+                    let ahead = d[0] * along[0] + d[1] * along[1];
+                    let square = ahead * ahead - (d[0] * d[0] + d[1] * d[1]) + r * r;
+                    ahead + square.max(0.0).sqrt()
+                })
+                .fold(0.0, f32::max);
+            [mean[0] + along[0] * farthest, mean[1] + along[1] * farthest]
+        };
+        let steps = 2 * ROUND;
+        for k in 0..steps {
+            let a = reach(k as f32 / steps as f32);
+            let b = reach((k + 1) as f32 / steps as f32);
+            self.triangle([mean, a, b], colour);
+        }
+    }
+
     /// Part of a ring: from `start` turns to `start + sweep` turns, counted
     /// from straight up the screen and clockwise on it.
     pub(super) fn arc(

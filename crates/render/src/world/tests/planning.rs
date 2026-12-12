@@ -338,7 +338,7 @@ fn section_10_5_a_ringed_pack_shows_the_outer_edge_of_its_range_circles() {
     let build = Build::new();
     assert!(range_triangles(&frame_of(build.scene(&[]))).is_empty());
 
-    let ranges = [(PackId(id(0, 1).0), Fx::from_int(200))];
+    let ranges = [(PackId(id(0, 1).0), Fx::from_int(200), Fx::ZERO)];
     let mut scene = build.scene(&[]);
     scene.ranges = &ranges;
     let pieces = range_triangles(&frame_of(scene));
@@ -368,7 +368,7 @@ fn section_10_5_a_ringed_pack_shows_the_outer_edge_of_its_range_circles() {
 fn section_10_5_range_circles_follow_a_dragged_pack() {
     let build = Build::new();
     let dragged = [PackId(bruisers_id().0)];
-    let ranges = [(dragged[0], Fx::from_int(100))];
+    let ranges = [(dragged[0], Fx::from_int(100), Fx::ZERO)];
     let offset = [0.0, 60.0];
     let mut scene = build.scene(&dragged);
     scene.ranges = &ranges;
@@ -389,5 +389,55 @@ fn section_10_5_range_circles_follow_a_dragged_pack() {
             .map(|c| distance(*c, *piece))
             .fold(f32::INFINITY, f32::min);
         assert!(close(nearest, 100.0, 1.5), "{piece:?} at {nearest}");
+    }
+}
+
+/// Section 10.5 (A128): a minimum range above 0 shows the ground within it
+/// filled once in the minimum range colour, see-through, and outlined by a
+/// solid line of that colour: here the Bruisers given a minimum range of
+/// 150. With a minimum range of 0 nothing of it is drawn.
+#[test]
+fn section_10_5_a_minimum_range_is_a_red_see_through_area() {
+    let build = Build::new();
+    let red = world_colours().min_range;
+    let bruisers = PackId(bruisers_id().0);
+    let mut scene = build.scene(&[]);
+    let without = [(bruisers, Fx::from_int(300), Fx::ZERO)];
+    scene.ranges = &without;
+    assert!(!painted(&frame_of(scene), red));
+
+    let ranges = [(bruisers, Fx::from_int(300), Fx::from_int(150))];
+    let mut scene = build.scene(&[]);
+    scene.ranges = &ranges;
+    let list = frame_of(scene);
+    let fill = Rgba::translucent(red, crate::world::planning::MIN_RANGE_FILL);
+    let centres = units_of(UnitKind::Bruiser, BRUISERS);
+    // Inside: between the two units, and beside each, filled once only.
+    for p in [
+        // Off the fan's centre, which every triangle of the fill touches.
+        shifted(BRUISERS, [3.0, 7.0]),
+        shifted(centres[0], [-100.0, 3.0]),
+        shifted(centres[1], [100.0, 3.0]),
+    ] {
+        let fills = colours_at(&list, p)
+            .into_iter()
+            .filter(|c| *c == fill)
+            .count();
+        assert_eq!(fills, 1, "{p:?}");
+    }
+    // Outside the minimum range: no fill.
+    assert!(!colours_at(&list, shifted(centres[1], [170.0, 0.0])).contains(&fill));
+    // The solid outline lies on the outer edge only.
+    let outline: Vec<[f32; 2]> = triangles(&list)
+        .filter(|(_, c)| *c == Rgba::opaque(red))
+        .map(|(t, _)| t[0])
+        .collect();
+    assert!(outline.len() > 50);
+    for p in outline {
+        let nearest = centres
+            .iter()
+            .map(|c| distance(*c, p))
+            .fold(f32::INFINITY, f32::min);
+        assert!(close(nearest, 150.0, 2.0), "{p:?} at {nearest}");
     }
 }

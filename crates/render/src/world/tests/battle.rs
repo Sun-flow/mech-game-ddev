@@ -715,3 +715,31 @@ fn section_10_6_the_carded_unit_shows_its_range_circle() {
         assert!(close(distance(p, [500.0, 500.0]), 200.0, 1.5), "{p:?}");
     }
 }
+
+/// Section 10.6 (A128): a carded unit with a minimum range, a Sniper (150),
+/// shows a see-through disc of that radius in the minimum range colour,
+/// outlined by a solid line of it.
+#[test]
+fn section_10_6_the_carded_unit_shows_its_minimum_range() {
+    let red = world_colours().min_range;
+    let sniper = id(0, 1);
+    let state = battle(vec![unit(sniper, UnitKind::Sniper, [600.0, 600.0])]);
+    let camera = identity_camera();
+    let settings = settings();
+    let mut world = duel_world(battle_scene(&state, &[], 0.0, &[]));
+    if let Scene::Battle(scene) = &mut world.scene {
+        scene.carded_unit = Some(sniper);
+    }
+    let list = paint_once(&input(&camera, &settings, Some(world)));
+    let fill = Rgba::translucent(red, crate::world::planning::MIN_RANGE_FILL);
+    assert!(colours_at(&list, [600.0, 700.0]).contains(&fill));
+    assert!(!colours_at(&list, [600.0, 770.0]).contains(&fill));
+    let outline: Vec<[f32; 2]> = triangles(&list)
+        .filter(|(_, c)| *c == Rgba::opaque(red))
+        .map(|(t, _)| t[0])
+        .collect();
+    assert!(outline.len() > 50);
+    for p in outline {
+        assert!(close(distance(p, [600.0, 600.0]), 150.0, 2.0), "{p:?}");
+    }
+}

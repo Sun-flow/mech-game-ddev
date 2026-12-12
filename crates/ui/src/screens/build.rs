@@ -326,18 +326,18 @@ impl<'v> Build<'v> {
 
     /// Section 10.5 (A128): the range circles of the selected packs and of
     /// the pack under the pointer, each pack once, in that order, with its
-    /// units' attack range as the selected-pack panel counts it.
-    fn ranges(&self, selection: &[PackId], hovered: Option<PackId>) -> Vec<(PackId, Fx)> {
-        let mut ranges: Vec<(PackId, Fx)> = Vec::new();
+    /// units' attack range and minimum range as the selected-pack panel
+    /// counts them.
+    fn ranges(&self, selection: &[PackId], hovered: Option<PackId>) -> Vec<(PackId, Fx, Fx)> {
+        let mut ranges: Vec<(PackId, Fx, Fx)> = Vec::new();
         for id in selection.iter().copied().chain(hovered) {
-            if ranges.iter().any(|&(listed, _)| listed == id) {
+            if ranges.iter().any(|&(listed, _, _)| listed == id) {
                 continue;
             }
             if let Some(pack) = self.pack(id) {
-                let range =
-                    stats_with_techs(pack.kind, &panel::player_techs(self, pack.owner, pack.kind))
-                        .range;
-                ranges.push((id, range));
+                let techs = panel::player_techs(self, pack.owner, pack.kind);
+                let stats = stats_with_techs(pack.kind, &techs);
+                ranges.push((id, stats.range, stats.min_range));
             }
         }
         ranges

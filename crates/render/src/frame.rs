@@ -95,12 +95,14 @@ pub struct PlanningScene<'a> {
     /// [`PlanningColours::selection`]: any pack on the field can be
     /// selected.
     pub selection: &'a [PackId],
-    /// The packs whose units show a range circle, each with its units'
-    /// attack range, techs counted: every selected pack and the pack under
-    /// the pointer (section 10.5, A128). The circles are dashed, in the
-    /// light marks colour; where those of one pack overlap only their outer
-    /// edge is drawn. They follow a dragged pack.
-    pub ranges: &'a [(PackId, Fx)],
+    /// The packs whose units show their range, each with its units' attack
+    /// range and minimum range, techs counted: every selected pack and the
+    /// pack under the pointer (section 10.5, A128). The range circles are
+    /// dashed, in the light marks colour; a minimum range above 0 is a
+    /// see-through area outlined in the minimum range colour. Where those of
+    /// one pack overlap only their outer edge is drawn. They follow a
+    /// dragged pack.
+    pub ranges: &'a [(PackId, Fx, Fx)],
     /// The packs being dragged with the mouse, while a drag is under way.
     pub drag: Option<Drag<'a>>,
     /// Whether the grid is shown: lines every 10.
@@ -157,8 +159,9 @@ pub struct BattleScene<'a> {
     /// was hit.
     pub events: &'a [BattleEvent],
     /// The unit whose card shows, if it is alive: a dashed circle at its
-    /// attack range is drawn about it, in the light marks colour (section
-    /// 10.6, A128).
+    /// attack range is drawn about it, in the light marks colour, and its
+    /// minimum range, if above 0, as a see-through disc outlined in the
+    /// minimum range colour (section 10.6, A128).
     pub carded_unit: Option<UnitId>,
 }
 

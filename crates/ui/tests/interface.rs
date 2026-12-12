@@ -406,7 +406,7 @@ fn section_5_4_what_a_frame_returns() {
             valid: true,
         }),
         grid: true,
-        ranges: vec![(PackId(1), sim::Fx::from_int(200))],
+        ranges: vec![(PackId(1), sim::Fx::from_int(200), sim::Fx::ZERO)],
         carded_unit: None,
     };
     assert_ne!(overlay, WorldOverlay::default());

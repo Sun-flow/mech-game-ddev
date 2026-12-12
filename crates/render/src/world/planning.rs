@@ -40,6 +40,10 @@ const BRACKET_WIDTH: f32 = 3.0;
 pub(super) const RANGE_WIDTH: f32 = 1.5;
 pub(super) const RANGE_DASH: Dash = Dash { on: 8.0, off: 6.0 };
 pub(super) const RANGE_OPACITY: f32 = 0.85;
+/// The minimum range (A128): the outline's width in logical pixels, and
+/// the fill's opacity.
+pub(super) const MIN_RANGE_WIDTH: f32 = 2.0;
+pub(super) const MIN_RANGE_FILL: f32 = 0.25;
 /// The cross on an invalid spot: its size and its width, in logical
 /// pixels.
 const CROSS_SIZE: f32 = 26.0;
@@ -131,6 +135,16 @@ pub(super) fn paint(
     arena: &ArenaPlan,
 ) {
     let packs = packs_of(scene);
+    for &(id, _, min_range) in scene.ranges {
+        if let Some(pack) = packs.iter().find(|pack| pack.id == id) {
+            let radius = fx(min_range) * canvas.pixels_per_unit();
+            let circles: Vec<([f32; 2], f32)> = pack
+                .unit_centres()
+                .map(|centre| (canvas.to_screen(centre), radius))
+                .collect();
+            paint_min_range(canvas, &circles);
+        }
+    }
     for pack in &packs {
         let screen_box = canvas.screen_box(&pack.bounds());
         paint_mark(canvas, scene, pack.style, &screen_box);
@@ -148,7 +162,7 @@ pub(super) fn paint(
             paint_cross(canvas, screen_box.centre);
         }
     }
-    for &(id, range) in scene.ranges {
+    for &(id, range, _) in scene.ranges {
         if let Some(pack) = packs.iter().find(|pack| pack.id == id) {
             let radius = fx(range) * canvas.pixels_per_unit();
             let circles: Vec<([f32; 2], f32)> = pack
@@ -251,4 +265,22 @@ pub(super) fn paint_range_circles(canvas: &mut Canvas, circles: &[([f32; 2], f32
     let width = canvas.px(RANGE_WIDTH);
     let colour = Rgba::translucent(world_colours().light, RANGE_OPACITY);
     canvas.dashed_outline(circles, width, dash, colour);
+}
+
+/// Sections 10.5 and 10.6 (A128): the ground within a minimum range, each
+/// `(centre, radius)` in physical pixels: filled once in the minimum range
+/// colour, see-through, and outlined by a solid line of that colour where
+/// no other circle of the group covers it. Nothing where the radius is 0.
+pub(super) fn paint_min_range(canvas: &mut Canvas, circles: &[([f32; 2], f32)]) {
+    if circles.iter().all(|&(_, radius)| radius <= 0.0) {
+        return;
+    }
+    let colour = world_colours().min_range;
+    canvas.filled_union(circles, Rgba::translucent(colour, MIN_RANGE_FILL));
+    let solid = Dash {
+        on: canvas.exact_px(RANGE_DASH.on),
+        off: 0.0,
+    };
+    let width = canvas.px(MIN_RANGE_WIDTH);
+    canvas.dashed_outline(circles, width, solid, Rgba::opaque(colour));
 }
