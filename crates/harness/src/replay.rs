@@ -15,6 +15,7 @@ use protocol::match_file::{
 use protocol::message::{AiBuilder, SeatKind};
 use protocol::plan::{decode_ban_list, decode_round_plan, encode_ban_list, encode_round_plan};
 use protocol::{Nonce, StateDigest};
+use session::match_flow::ban_vote;
 use sim::data::rule_constants;
 use sim::rules::{
     MatchDecision, MatchState, RoundOutcome, RoundResult, apply_bans, apply_plan,
@@ -86,10 +87,12 @@ struct Replaying<'a> {
 }
 
 impl Replaying<'_> {
-    /// R8.29 and R7.11: each ban list, in slot order, is validated and
-    /// applied; a player whose list is not valid is out, and gets a
-    /// `forfeit` line for round 0. "The AI's pick list is always empty."
+    /// R8.29, R16.10 and R7.11: each ban list, in slot order, is validated;
+    /// a player whose list is not valid is out, and gets a `forfeit` line
+    /// for round 0; the vote over the valid lists is applied. "The AI's pick
+    /// list is always empty."
     fn ban_phase(&mut self) {
+        let mut lists = Vec::new();
         for ban in &self.file.bans {
             let slot = Slot(ban.slot);
             if !self.is_in(slot) {
@@ -105,10 +108,12 @@ impl Replaying<'_> {
                 .ok()
                 .and_then(|numbers| validate_ban_list(&numbers).ok());
             match picks {
-                Some(picks) => apply_bans(&mut self.state, &picks),
+                Some(picks) => lists.push(picks),
                 None => self.forfeit(0, slot),
             }
         }
+        // R16.10: the vote over the valid lists is what is banned.
+        apply_bans(&mut self.state, &ban_vote(&self.file.match_id, &lists));
     }
 
     /// One round: its build phase, then each of its attempts. False, with
