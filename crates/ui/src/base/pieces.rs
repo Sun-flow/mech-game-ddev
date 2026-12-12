@@ -935,80 +935,48 @@ pub(crate) fn hold_first_focus(ctx: &egui::Context, id: Id, opens: bool, first: 
     }
 }
 
-/// A dialog over the screen with a message and its buttons (section 10.9:
-/// "Discard" and "Keep editing", "Keep" and "Revert"). When it opens, focus
-/// is on button `safe`, which Escape also answers (W6); Tab stays inside
-/// it, the screen behind is dimmed and takes no input. A screen calls it
-/// every frame while the question is open, with an `id_salt` of its own,
-/// and stops when it answers: the index of the button pressed. Focus then
-/// goes back to what opened it. It sets the frame's `menu_open`, so no
-/// action reaches the game.
-pub(crate) fn dialog(
-    context: &mut ScreenContext<'_, '_>,
-    id_salt: &str,
-    message: &str,
-    buttons: &[&str],
-    safe: usize,
-) -> Option<usize> {
-    let id = Id::unique(("screens_dialog", id_salt));
-    dialog_with_id(context, id, message, buttons, safe)
-}
-
-/// [`dialog`], with the dialog's id made by the caller.
-fn dialog_with_id(
-    context: &mut ScreenContext<'_, '_>,
-    id: Id,
-    message: &str,
-    buttons: &[&str],
-    safe: usize,
-) -> Option<usize> {
-    let ctx = context.egui.clone();
-    let (opens, opener) = opening(&ctx, id);
-    context.out.menu_open = true;
-    let escape = focus::take_escape(&ctx);
-    let modal = egui::Modal::new(id).show(&ctx, |ui| {
-        ui.set_max_width(480.0);
-        ui.label(message);
-        ui.add_space(ITEM_SPACING_POINTS);
-        ui.horizontal_wrapped(|ui| {
-            let mut pressed = None;
-            for (index, words) in buttons.iter().enumerate() {
-                let button = ui.button(*words);
-                if index == safe {
-                    hold_first_focus(ui.ctx(), id, opens, &button);
-                }
-                if button.clicked() {
-                    pressed = Some(index);
-                }
-            }
-            pressed
-        })
-        .inner
-    });
-    let answer = modal.inner.or(escape.then_some(safe));
-    if answer.is_some() {
-        closed(&ctx, id, opener);
-    }
-    answer
-}
-
 /// A confirmation over the screen (section 10.10, "Confirming"): the
 /// question, the action's button and Cancel, with focus on Cancel when it
-/// opens and Escape cancelling: `dialog` with those two buttons. A screen
-/// calls it every frame while its confirmation is open, with an `id_salt`
-/// of its own, and stops when the answer is not [`Answer::Waiting`].
+/// opens. Tab stays inside it, the screen behind is dimmed and takes no
+/// input, and Escape cancels (W6). A screen calls it every frame while its
+/// confirmation is open, with an `id_salt` of its own, and stops when the
+/// answer is not [`Answer::Waiting`]; focus then goes back to what opened
+/// it. It sets the frame's `menu_open`, so no action reaches the game.
 pub fn confirmation_dialog(
     context: &mut ScreenContext<'_, '_>,
     id_salt: impl std::hash::Hash + std::fmt::Debug,
     question: &str,
     action: &str,
 ) -> Answer {
+    let ctx = context.egui.clone();
     let id = Id::unique(("confirmation_dialog", id_salt));
-    match dialog_with_id(context, id, question, &[action, text(&CANCEL)], 1) {
-        None => Answer::Waiting,
-        Some(0) => Answer::Confirmed,
-        Some(_) => Answer::Cancelled,
+    let (opens, opener) = opening(&ctx, id);
+    context.out.menu_open = true;
+    let escape = focus::take_escape(&ctx);
+    let modal = egui::Modal::new(id).show(&ctx, |ui| {
+        ui.set_max_width(480.0);
+        ui.label(question);
+        ui.add_space(ITEM_SPACING_POINTS);
+        ui.horizontal(|ui| {
+            let confirm = ui.button(action);
+            let cancel = ui.button(text(&CANCEL));
+            hold_first_focus(ui.ctx(), id, opens, &cancel);
+            (confirm.clicked(), cancel.clicked())
+        })
+        .inner
+    });
+    let (confirmed, cancelled) = modal.inner;
+    let answer = if confirmed {
+        Answer::Confirmed
+    } else if cancelled || escape {
+        Answer::Cancelled
+    } else {
+        Answer::Waiting
+    };
+    if answer != Answer::Waiting {
+        closed(&ctx, id, opener);
     }
+    answer
 }
 
 /// The size of an icon button, such as Mute, in points: square, as high as

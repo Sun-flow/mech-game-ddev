@@ -20,9 +20,9 @@ use protocol::feedback::{
 };
 
 use crate::base::context::{ScreenContext, text};
-use crate::base::controls::{alert_line, primary_button};
+use crate::base::controls::{alert_line, dialog, primary_button};
 use crate::base::focus::{self, Group, GroupAxis};
-use crate::base::pieces::{CANCEL, dialog, fill};
+use crate::base::pieces::{CANCEL, fill};
 use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{
     COLOURS, CONTROL_HEIGHT_POINTS, ITEM_SPACING_POINTS, PANEL_MARGIN_POINTS, colour,

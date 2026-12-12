@@ -1,7 +1,8 @@
 //! Controls several screens share beyond the pieces of a match screen
 //! (SPECS.md sections 10.2, 10.3, 10.9 and 10.14): the value stepper that
-//! Left, Right and Space change, the primary button, the alert and success
-//! lines with their marks, and the invite code drawn large.
+//! Left, Right and Space change, the dialog with its own button words, the
+//! primary button, the alert and success lines with their marks, and the
+//! invite code drawn large.
 //!
 //! Written by package 25 for the main menu, the Lobby and Settings, and used
 //! since by the Feedback and Game over screens too, which is why it is in
@@ -14,11 +15,12 @@ use egui::{
     RichText, Sense, Stroke, StrokeKind, TextStyle, Ui, Vec2, WidgetInfo,
 };
 
+use super::context::ScreenContext;
 use super::focus;
 use super::pieces;
 use super::theme::{
     BODY_POINTS, COLOURS, CONTROL_HEIGHT_POINTS, CONTROL_OUTLINE, CORNER_RADIUS_POINTS,
-    HEADING_POINTS, OUTLINE_POINTS, colour, font,
+    HEADING_POINTS, ITEM_SPACING_POINTS, OUTLINE_POINTS, colour, font,
 };
 
 /// Which way a value moves.
@@ -146,6 +148,63 @@ fn paint_stepper(painter: &Painter, rect: Rect, value: &str, enabled: bool) {
         font(&TextStyle::Body),
         ink,
     );
+}
+
+/// A dialog over the screen with a message and its buttons, for the
+/// questions whose second button is not the base's "Cancel" (section 10.9:
+/// "Discard" and "Keep editing", "Keep" and "Revert"). When it opens, focus
+/// is on button `safe`, which Escape also answers (W6); Tab stays inside it
+/// and the screen behind takes no input. A screen calls it every frame while
+/// the question is open and stops when it answers: the index of the button
+/// pressed. Focus then goes back to what opened it.
+pub(crate) fn dialog(
+    context: &mut ScreenContext<'_, '_>,
+    id_salt: &str,
+    message: &str,
+    buttons: &[&str],
+    safe: usize,
+) -> Option<usize> {
+    let ctx = context.egui.clone();
+    let id = Id::unique(("screens_dialog", id_salt));
+    let (opens, opener) = pieces::opening(&ctx, id);
+    // Focus goes to the safe button when the dialog opens. A mouse click
+    // that opens the dialog takes focus away again in the same frame (the
+    // click lands outside the new button), so the request is repeated until
+    // the button has held focus once.
+    let settled_id = id.with("settled");
+    let settled = !opens && ctx.data(|data| data.get_temp::<bool>(settled_id).unwrap_or(false));
+    context.out.menu_open = true;
+    let escape = focus::take_escape(&ctx);
+    let modal = egui::Modal::new(id).show(&ctx, |ui| {
+        ui.set_max_width(480.0);
+        ui.label(message);
+        ui.add_space(ITEM_SPACING_POINTS);
+        ui.horizontal_wrapped(|ui| {
+            let mut pressed = None;
+            for (index, words) in buttons.iter().enumerate() {
+                let button = ui.button(*words);
+                if index == safe {
+                    if button.has_focus() && !opens {
+                        ui.data_mut(|data| data.insert_temp(settled_id, true));
+                    } else if !settled {
+                        button.request_focus();
+                        ui.ctx().request_repaint();
+                    }
+                }
+                if button.clicked() {
+                    pressed = Some(index);
+                }
+            }
+            pressed
+        })
+        .inner
+    });
+    let answer = modal.inner.or(escape.then_some(safe));
+    if answer.is_some() {
+        ctx.data_mut(|data| data.remove::<bool>(settled_id));
+        pieces::closed(&ctx, id, opener);
+    }
+    answer
 }
 
 /// The primary button of a screen (Connect, Apply), filled with the accent

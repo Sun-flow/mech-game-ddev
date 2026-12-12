@@ -33,9 +33,9 @@ use settings::{Action, BindError, KeyChord, Settings};
 
 use self::rows::{Kind, Page, Row};
 use crate::base::context::{ScreenContext, text};
-use crate::base::controls::{self, Step, primary_button, stepper};
+use crate::base::controls::{self, Step, dialog, primary_button, stepper};
 use crate::base::focus::{self, Group, GroupAxis};
-use crate::base::pieces::{CANCEL, NUMBER, dialog, fill, key_label};
+use crate::base::pieces::{CANCEL, NUMBER, fill, key_label};
 use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{
     COLOURS, CONTROL_HEIGHT_POINTS, CONTROL_OUTLINE, CORNER_RADIUS_POINTS, HEADING_POINTS,
