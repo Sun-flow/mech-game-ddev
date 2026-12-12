@@ -11,22 +11,19 @@
 //! done > crates/sim/golden-digests.txt
 //! ```
 
+mod common;
+
 use std::path::PathBuf;
-use std::process::{Command, Output};
 use std::sync::Mutex;
 use std::thread;
 
+use common::harness;
 use protocol::hash::{state_digest, to_hex};
 use sim::scenario;
 use sim::state::{BattleStatus, TickFrame, step, write_state_bytes};
 
-fn harness(args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_mech-harness"))
-        .args(args)
-        .output()
-        .expect("mech-harness runs")
-}
-
+/// The standard output of a run that must succeed and, stricter than
+/// `common::stdout_of`, write nothing to the error stream.
 fn stdout_of(args: &[&str]) -> String {
     let output = harness(args);
     assert_eq!(output.status.code(), Some(0), "mech-harness {args:?}");

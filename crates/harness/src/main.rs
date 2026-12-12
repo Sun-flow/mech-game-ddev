@@ -19,7 +19,7 @@ use std::process::ExitCode;
 
 use protocol::hash::{DIGEST_EVERY_TICKS, battle_digest, to_hex};
 use sim::BattleState;
-use sim::rules::{RoundOutcome, round_result};
+use sim::rules::{RoundOutcome, RoundResult, round_result};
 use sim::scenario::{self, Scenario};
 use sim::state::{BattleStatus, TickFrame, step};
 
@@ -38,6 +38,9 @@ usage:
                                            play a match of two AI players (A and B: random
                                            or counter) and write its match file
 ";
+
+/// The game's version: every crate of the workspace shares it (section 7.2).
+const GAME_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// Section 13.8: the benchmark scenarios of section 9.3 run 900 ticks, but
 /// their golden digests cover only the first 300 ticks of each.
@@ -132,16 +135,7 @@ fn golden_lines(scenario: Scenario) -> String {
         }
     }
     let (outcome, winner) = if over {
-        let result = round_result(&state);
-        let outcome = match result.outcome {
-            RoundOutcome::Win => "win",
-            RoundOutcome::Draw => "draw",
-            RoundOutcome::Timeout => "timeout",
-        };
-        let winner = result
-            .winner_team
-            .map_or_else(|| "-".to_string(), |team| team.0.to_string());
-        (outcome, winner)
+        outcome_and_winner(&round_result(&state))
     } else {
         ("stopped", "-".to_string())
     };
@@ -150,6 +144,21 @@ fn golden_lines(scenario: Scenario) -> String {
         state.tick
     ));
     lines
+}
+
+/// The OUTCOME and WINNER_TEAM of a `result` line: `win`, `draw` or
+/// `timeout` (R8.16, the words of the event log), and the winning team's
+/// number or `-`.
+fn outcome_and_winner(result: &RoundResult) -> (&'static str, String) {
+    let outcome = match result.outcome {
+        RoundOutcome::Win => "win",
+        RoundOutcome::Draw => "draw",
+        RoundOutcome::Timeout => "timeout",
+    };
+    let winner = result
+        .winner_team
+        .map_or_else(|| "-".to_string(), |team| team.0.to_string());
+    (outcome, winner)
 }
 
 /// The line `digest NAME TICK HEX` for `state`, its digest taken as R6.27

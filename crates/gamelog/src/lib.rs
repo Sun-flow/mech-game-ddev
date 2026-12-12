@@ -28,4 +28,5 @@ pub mod log;
 
 pub use folders::{DataFolders, data_folders};
 pub use json::{ReportReadError, event_to_json, report_from_json, report_to_json};
+pub use log::files::write_replacing;
 pub use log::{DiagLevel, GameLog, Levels, LogConfig};
