@@ -735,11 +735,22 @@ pub(crate) fn check_screen<'a, S: 'a>(
     make_state: impl Fn() -> S,
     show: impl Fn(&mut ScreenContext<'_, '_>, &mut S) + Clone + 'a,
 ) {
+    check_screen_with(view, &Fixture::default(), make_state, show);
+}
+
+/// [`check_screen`] with a fixture of the test's own: other settings, or
+/// something `game` reports.
+pub(crate) fn check_screen_with<'a, S: 'a>(
+    view: &'a View<'a>,
+    fixture: &Fixture,
+    make_state: impl Fn() -> S,
+    show: impl Fn(&mut ScreenContext<'_, '_>, &mut S) + Clone + 'a,
+) {
     let mut problems = Vec::new();
     for scale_percent in scale::every_scale() {
         let mut harness = screen_harness(
             view,
-            Fixture::default(),
+            fixture.clone(),
             scale_percent,
             scale::SMALLEST_WINDOW,
             make_state(),
@@ -766,32 +777,15 @@ pub(crate) fn check_screen<'a, S: 'a>(
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
 
-/// The checks of `check_screen` (R11.8 b and c, section 10.13) with the
-/// debug tools on, which show the verification texts (section 10.1, Q203).
+/// [`check_screen`] with the debug tools on, which show the verification
+/// texts (section 10.1, Q203).
 pub(crate) fn check_screen_with_debug_tools<S: 'static>(
     view: &View<'_>,
     make_state: impl Fn() -> S,
     show: fn(&mut ScreenContext<'_, '_>, &mut S),
 ) {
-    let mut problems = Vec::new();
-    for scale_percent in scale::every_scale() {
-        let mut harness = screen_harness(
-            view,
-            with_debug_tools(Fixture::default()),
-            scale_percent,
-            scale::SMALLEST_WINDOW,
-            make_state(),
-            show,
-        );
-        if scale_percent == 100 {
-            problems.extend(unnamed_controls(&harness));
-        }
-        problems.extend(small_targets(&harness));
-        if let Err(problem) = tab_cycle(&mut harness) {
-            problems.push(format!("{scale_percent}%: {problem}"));
-        }
-    }
-    assert!(problems.is_empty(), "{}", problems.join("\n"));
+    let fixture = with_debug_tools(Fixture::default());
+    check_screen_with(view, &fixture, make_state, show);
 }
 
 /// The match the mockups show (`context/design/mockups/README.md`): Kestrel

@@ -13,12 +13,12 @@ use super::rows::{NumberSpec, Page, Row, modes, number_text, step_number, video_
 use super::shared::Step;
 use super::*;
 use crate::base::access::harness::{
-    Driven, Fixture, Shown, arrow_walk_down, check_screen, chord, drive, focused_label, has_text,
-    menu_view, press, requests, screen_harness, small_targets, tab_cycle, unnamed_controls,
+    Driven, Fixture, Shown, arrow_walk_down, check_screen, check_screen_with, chord, drive,
+    focused_label, has_text, menu_view, press, requests, screen_harness, tab_cycle,
 };
 use crate::base::access::text_table_problems;
 use crate::base::context::ScreenRequest;
-use crate::base::scale::{self, SMALLEST_WINDOW};
+use crate::base::scale::SMALLEST_WINDOW;
 use crate::base::text::{TextOwner, TextPart};
 use crate::frame::{Monitor, VideoMode};
 
@@ -93,29 +93,6 @@ fn applied(harness: &Harness<'_, Shown<Rec>>) -> Vec<Settings> {
             _ => None,
         })
         .collect()
-}
-
-/// The checks of `check_screen`, with a fixture of the test's own.
-fn check_with(view: &View<'_>, fixture: &Fixture, make: impl Fn() -> State) {
-    let mut problems = Vec::new();
-    for scale_percent in scale::every_scale() {
-        let mut harness = screen_harness(
-            view,
-            fixture.clone(),
-            scale_percent,
-            SMALLEST_WINDOW,
-            make(),
-            show,
-        );
-        if scale_percent == 100 {
-            problems.extend(unnamed_controls(&harness));
-        }
-        problems.extend(small_targets(&harness));
-        if let Err(problem) = tab_cycle(&mut harness) {
-            problems.push(format!("{scale_percent}%: {problem}"));
-        }
-    }
-    assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
 
 // ---------------------------------------------------------------------------
@@ -196,7 +173,7 @@ fn r11_8_every_question_passes_the_checks() {
     );
     let mut fixture = Fixture::default();
     fixture.app.display_confirmation_s = Some(10);
-    check_with(&view, &fixture, State::default);
+    check_screen_with(&view, &fixture, State::default, show);
 }
 
 /// Section 10.9: with exclusive mode staged the resolution row is shown,
@@ -215,10 +192,10 @@ fn r11_8_the_display_page_in_every_mode_passes_the_checks() {
             refresh_mhz: 60_000,
         }],
     }]));
-    check_with(&view, &fixture, State::default);
+    check_screen_with(&view, &fixture, State::default, show);
     let mut fixture = Fixture::default();
     fixture.app.exclusive_available = false;
-    check_with(&view, &fixture, State::default);
+    check_screen_with(&view, &fixture, State::default, show);
 }
 
 // ---------------------------------------------------------------------------

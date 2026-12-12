@@ -10,13 +10,11 @@ use protocol::feedback::{
 use session::view::View;
 
 use super::*;
-use crate::base::access::harness::{Driven, drive, focused_label, shows, shows_part, stops};
 use crate::base::access::harness::{
-    Fixture, Shown, check_screen, focused_stop, menu_view, press, screen_harness, small_targets,
-    tab_cycle, unnamed_controls,
+    Driven, Fixture, Shown, check_screen, check_screen_with, drive, focused_label, focused_stop,
+    menu_view, press, screen_harness, shows, shows_part, stops,
 };
 use crate::base::context::ScreenRequest;
-use crate::base::scale::{self, SMALLEST_WINDOW};
 use crate::frame::{FeedbackSave, FeedbackStatus, OfferedFile};
 
 const FILE: &str = "feedback-20261211-101507.json";
@@ -144,41 +142,20 @@ fn type_text(harness: &mut Form<'_>, text: &str) {
 // R11.8.
 // ---------------------------------------------------------------------------
 
-/// The checks of R11.8 (b, c) and section 10.13 with `fixture`.
-fn check_with(view: &View<'_>, fixture: &Fixture, make_state: impl Fn() -> State) {
-    let mut problems = Vec::new();
-    for scale_percent in scale::every_scale().filter(|percent| percent % 25 == 0) {
-        let mut harness = screen_harness(
-            view,
-            fixture.clone(),
-            scale_percent,
-            SMALLEST_WINDOW,
-            make_state(),
-            show,
-        );
-        harness.run_ok();
-        if scale_percent == 100 {
-            problems.extend(unnamed_controls(&harness));
-        }
-        problems.extend(small_targets(&harness));
-        if let Err(problem) = tab_cycle(&mut harness) {
-            problems.push(format!("{scale_percent}%: {problem}"));
-        }
-    }
-    assert!(problems.is_empty(), "{}", problems.join("\n"));
-}
-
 /// R11.8: the form as it opens, with no file and with files offered, for a
 /// problem, saving and saved, passes the checks.
 #[test]
 fn r11_8_the_form_passes_the_checks() {
     let view = menu_view();
     check_screen(&view, opening, show);
-    check_with(&view, &with_offered(), opening);
-    check_with(&view, &with_offered(), || {
-        State::opening(FeedbackScreen::Other, true)
-    });
-    check_with(
+    check_screen_with(&view, &with_offered(), opening, show);
+    check_screen_with(
+        &view,
+        &with_offered(),
+        || State::opening(FeedbackScreen::Other, true),
+        show,
+    );
+    check_screen_with(
         &view,
         &with_feedback(FeedbackStatus {
             offered: offered(),
@@ -186,9 +163,10 @@ fn r11_8_the_form_passes_the_checks() {
             browser_failed: false,
         }),
         opening,
+        show,
     );
-    check_with(&view, &saved(5_000), opening);
-    check_with(&view, &saved(30_000_000), opening);
+    check_screen_with(&view, &saved(5_000), opening, show);
+    check_screen_with(&view, &saved(30_000_000), opening, show);
 }
 
 // ---------------------------------------------------------------------------
