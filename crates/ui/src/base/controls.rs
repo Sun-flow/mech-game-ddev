@@ -1,12 +1,12 @@
-//! Controls the three screens outside a match share (SPECS.md sections
-//! 10.2, 10.3 and 10.9): the value stepper that Left, Right and Space
-//! change, the dialog with its own button words, the alert and success
-//! lines with their marks, and the invite code drawn large.
+//! Controls several screens share beyond the pieces of a match screen
+//! (SPECS.md sections 10.2, 10.3, 10.9 and 10.14): the value stepper that
+//! Left, Right and Space change, the dialog with its own button words, the
+//! primary button, the alert and success lines with their marks, and the
+//! invite code drawn large.
 //!
-//! Owned by package 25, with the screens that use it: the main menu, the
-//! Lobby and Settings. Nothing here is a piece of the base: the base's
-//! pieces are used where they fit (the confirmation dialog, the swatch, the
-//! focus rules), and these are what those screens add.
+//! Written by package 25 for the main menu, the Lobby and Settings, and used
+//! since by the Feedback and Game over screens too, which is why it is in
+//! the base. [`pieces`] holds what a match screen is built from.
 
 use egui::accesskit::Role;
 use egui::text::LayoutJob;
@@ -15,10 +15,10 @@ use egui::{
     RichText, Sense, Stroke, StrokeKind, TextStyle, Ui, Vec2, WidgetInfo,
 };
 
-use crate::base::context::ScreenContext;
-use crate::base::focus;
-use crate::base::pieces;
-use crate::base::theme::{
+use super::context::ScreenContext;
+use super::focus;
+use super::pieces;
+use super::theme::{
     BODY_POINTS, COLOURS, CONTROL_HEIGHT_POINTS, CONTROL_OUTLINE, CORNER_RADIUS_POINTS,
     HEADING_POINTS, ITEM_SPACING_POINTS, OUTLINE_POINTS, colour, font,
 };
@@ -251,33 +251,10 @@ pub(crate) fn paint_padlock(painter: &Painter, rect: Rect, ink: Color32) {
     painter.rect_stroke(shackle, 3.0, Stroke::new(1.5, ink), StrokeKind::Inside);
 }
 
-/// Paints the warning sign that goes with an alert: a triangle with an
-/// exclamation mark (R11.4: "Alerts carry an icon and words").
-fn paint_warning(painter: &Painter, rect: Rect, ink: Color32) {
-    let stroke = Stroke::new(1.5, ink);
-    let top = egui::pos2(rect.center().x, rect.top() + 1.0);
-    let left = egui::pos2(rect.left() + 1.0, rect.bottom() - 1.0);
-    let right = egui::pos2(rect.right() - 1.0, rect.bottom() - 1.0);
-    painter.add(egui::Shape::closed_line(vec![top, right, left], stroke));
-    let x = rect.center().x;
-    painter.line_segment(
-        [
-            egui::pos2(x, rect.top() + 5.0),
-            egui::pos2(x, rect.bottom() - 6.0),
-        ],
-        stroke,
-    );
-    painter.circle_filled(egui::pos2(x, rect.bottom() - 3.5), 1.0, ink);
-}
-
 /// Adds an alert: the warning sign and the words in the warning colour,
 /// wrapped where the line is too narrow.
 pub(crate) fn alert_line(ui: &mut Ui, words: &str) {
-    let ink = colour(COLOURS.warning);
-    ui.horizontal_wrapped(|ui| {
-        mark(ui, |painter, rect| paint_warning(painter, rect, ink));
-        ui.label(RichText::new(words).color(ink));
-    });
+    ui.horizontal_wrapped(|ui| pieces::alert_words(ui, words));
 }
 
 /// Adds a line of good news: a tick and the words in the success colour.

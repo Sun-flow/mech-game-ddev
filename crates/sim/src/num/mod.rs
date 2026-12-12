@@ -1,7 +1,5 @@
 //! Numbers, geometry, the generator and the identifiers (SPECS.md sections
 //! 6.2 to 6.4).
-//!
-//! Owned by package 3, which fills in every body in this folder.
 
 mod fx;
 mod geom;

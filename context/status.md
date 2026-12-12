@@ -15,7 +15,7 @@ FR is the Results section of [final-review.md](deliverables/final-review.md).
 | Harness `balance`: matrix, techs, mixes and the counter suite, same output twice | `cargo run --release -p harness -- balance matrix` | run on the balance branch, Linux (2026-12-12) |
 | Harness `compare` | `cargo run -p harness -- compare A B` | ? not run since it was built; a run on two mismatch reports would confirm it (2026-12-11) |
 | `mech-bench`: budgets 1 to 4 and 10 within limits | `cargo run --release -p bench` | FR, Linux (2026-12-11) |
-| Test gate: 2,441 passed, 0 failed, 2 ignored | `SPECS.md` 13.8 | package 38 branch after package 37, Linux (2026-12-12) |
+| Test gate: 2,443 passed, 0 failed, 2 ignored | `SPECS.md` 13.8 | cleanup branch, Linux (2026-12-12) |
 | CI on Windows and Ubuntu with the golden scenarios, on pull requests only | `.github/workflows/ci.yml` | passed at `58a35d3`, same code as `main` (2026-12-11) |
 
 ## Current release
@@ -40,7 +40,7 @@ The first unticked box of [todo.md](todo.md).
 | Final review | Not run: a life-point ending between two machines, B7.2 to B7.6 walkthroughs, sections D to F | (2026-12-11) | [log](log/2026-12-11-1215-package-35-final-review.md) |
 | Release | Windows builds are unsigned, and 0.2.0 and 0.3.0 go to outside playtesters that way; Smart App Control refuses it | (2026-12-11) | [decision](decisions/2026-12-11-unsigned-playtest-build.md) |
 | Release | The Linux zip needs glibc 2.39 or newer, as it was built on Ubuntu 24.04 | (2026-12-12) | [record](releases/0.3.0.md) |
-| Dependencies | Three unused dependencies stay, pinned by section 5.1's tests (G33-1) | (2026-12-11) | [log](log/2026-12-11-0800-package-33-performance-pass.md) |
+| Dependencies | Unused dependencies stay, pinned by section 5.1's tests (G33-1): cargo reports three, a search finds up to eleven | (2026-12-12) | [log](log/2026-12-11-0800-package-33-performance-pass.md) |
 | Session | With three or more players, a client told `Gone` naming itself stays in the match | (2026-12-11) | [log](log/2026-12-11-0500-online-match-fixes.md) |
 | Feedback | The Feedback screen's look, F8 on screen, and a real browser and file manager starting from it have not been seen (AC69 to AC71 are playtest checks) | (2026-12-11) | [log](log/2026-12-11-1500-package-36-feedback.md) |
 | Units guide | The guide's and the shop stat block's look on screen have not been seen; AC72 is a playtest check | (2026-12-12) | [log](log/2026-12-12-0020-units-guide.md) |

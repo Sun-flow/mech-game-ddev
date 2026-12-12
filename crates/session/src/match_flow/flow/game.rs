@@ -146,9 +146,15 @@ pub(super) enum MatchStep {
     Leave,
 }
 
+/// Whether the client in `local_slot` paces a lobby or a match: it is the
+/// host, or plays against the AI (section 7.3, R7.7).
+pub(super) fn paces(mode: PlayMode, local_slot: Slot) -> bool {
+    mode == PlayMode::AgainstAi || local_slot == Slot(0)
+}
+
 /// The first `Phase` after `Start`: (0, 0, ban) with draft/ban on, otherwise
 /// (1, 0, build) (section 7.3).
-pub(super) fn first_phase(lobby: &LobbyState) -> (u32, u8, PhaseKind) {
+pub(crate) fn first_phase(lobby: &LobbyState) -> (u32, u8, PhaseKind) {
     if lobby.settings.draft_ban {
         (0, 0, PhaseKind::Ban)
     } else {
@@ -273,10 +279,10 @@ impl Match {
         Some(game)
     }
 
-    /// Whether this client paces the match: it is the host, or plays
-    /// against the AI, and so writes the `Phase` messages (R7.7).
+    /// Whether this client paces the match, and so writes the `Phase`
+    /// messages (R7.7).
     pub(super) fn paces(&self) -> bool {
-        self.mode == PlayMode::AgainstAi || self.local_slot == Slot(0)
+        paces(self.mode, self.local_slot)
     }
 
     /// The player in `slot`.

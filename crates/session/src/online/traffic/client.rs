@@ -6,7 +6,7 @@ use net::{CloseReason, ConnectError, ConnectionId};
 use protocol::event::{ConnectionLostReason, EventKind, JoinFailure};
 use protocol::match_file::OutReason;
 use protocol::message::{
-    self as wire, GoneReason, PhaseKind, RefuseReason, decode_foreign_refuse, decode_message,
+    self as wire, GoneReason, RefuseReason, decode_foreign_refuse, decode_message,
 };
 use protocol::{CloseCode, DecodeError, Message, PathKind};
 use sim::Slot;
@@ -562,11 +562,7 @@ fn start_said(online: &mut Online, session: &mut Session, start: &wire::Start, m
     }
     // "Followed at once by the first Phase: (0, 0, ban) with draft/ban on,
     // otherwise (1, 0, build)."
-    client.starting = Some(if start.lobby.settings.draft_ban {
-        (0, 0, PhaseKind::Ban)
-    } else {
-        (1, 0, PhaseKind::Build)
-    });
+    client.starting = Some(match_flow::first_phase(&start.lobby));
     match_flow::receive(session, message);
 }
 
@@ -612,28 +608,23 @@ fn phase_said(online: &mut Online, session: &mut Session, phase: &wire::Phase, m
 
 /// R7.7 for a player who is out (treemom, 2026-12-11): the local player is
 /// out, and the host's `Phase` is a later one than this client's own match
-/// has reached. It is no protocol error: nobody waits for the client of a
-/// player who is out, and it follows the host.
+/// has reached. It is no protocol error: nobody waits for such a client,
+/// and it follows the host.
 ///
 /// The match flow is handed the `Phase` twice. The first time it finishes a
-/// battle that still runs, at once, or enters the phase if it can already.
-/// What that battle said is then sent and compared, and its round settled
-/// (section 7.5), so that this client holds the result it computed itself
-/// (HR3). The second time the phase follows from the match state in the
-/// ordinary way; where the first already entered it, the second is of no
-/// use to the flow and changes nothing.
+/// battle that still runs, at once, or enters the phase if it can already;
+/// what that battle said is then sent and compared, and its round settled
+/// (section 7.5, HR3). The second time the phase follows in the ordinary
+/// way, or changes nothing where the first already entered it.
 ///
-/// A `Phase` can be later and still be one the flow cannot follow from
-/// where this client stands: it skips a round, replays a round that was not
-/// played or an attempt this client verified, comes while the plans of a
-/// build phase are still awaited, or comes after a round that settled the
-/// match on this client. No honest host sends one to a client whose game
-/// agrees with the others', and the flow leaves the match where it stands,
-/// waiting for a `Phase` it was already sent. So the two hand-ins are
+/// A later `Phase` the flow cannot follow from where this client stands (it
+/// skips a round, replays a round that was not played or an attempt this
+/// client verified, or comes while plans are awaited or after the match was
+/// settled here) leaves the match where it stands. No honest host sends one
+/// to a client whose game agrees with the others'. So the two hand-ins are
 /// judged by what they did: unless the match is now in the round and
-/// attempt the `Phase` names, or over, the `Phase` did not follow from this
-/// client's match state, and it is the protocol error any such `Phase` is
-/// (R7.19), by the host (R7.20).
+/// attempt the `Phase` names, or over, it is the host's protocol error
+/// (R7.19, R7.20).
 fn follow_as_out(
     online: &mut Online,
     session: &mut Session,

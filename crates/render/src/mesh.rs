@@ -180,7 +180,7 @@ const MIN_DOUBLED_AREA: f32 = 1e-7;
 const MIN_EDGE: f32 = 1e-4;
 
 /// (b - a) x (c - a).
-fn doubled_area([a, b, c]: &Triangle) -> f32 {
+pub(crate) fn doubled_area([a, b, c]: &Triangle) -> f32 {
     (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
 }
 

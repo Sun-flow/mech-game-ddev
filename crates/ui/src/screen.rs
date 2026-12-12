@@ -92,12 +92,6 @@ impl Screen {
         Screen::GameOver,
     ];
 
-    /// Section 10.14 (Q229): the Feedback screen opens with "Send feedback"
-    /// from the Main menu, the Escape menu and Game over; `feedback.open`
-    /// opens it on every screen.
-    pub const FEEDBACK_BUTTON_ON: [Screen; 3] =
-        [Screen::MainMenu, Screen::EscapeMenu, Screen::GameOver];
-
     /// Section 10.15 (Q233): the Units icon, which opens the Units guide, is
     /// on the Main menu, the Escape menu and the Build screen's top bar.
     pub const UNITS_FROM: [Screen; 3] = [Screen::MainMenu, Screen::EscapeMenu, Screen::Build];

@@ -2,29 +2,27 @@
 //! 3, 6.7, 7.5 and 8.8, rules R7.12, R7.13 and R7.22).
 
 use ai::LastRound;
+use protocol::envelope::FROM_HOST;
 use protocol::event::{EventKind, LpChange, PhaseName, PlayerCount};
-use protocol::hash::{round_seed, state_digest};
-use protocol::match_file::{AttemptStatus, FileEndReason, MatchOutcome, OutReason};
+use protocol::hash::{DIGEST_EVERY_TICKS, battle_digest, round_seed};
+use protocol::match_file::{AttemptStatus, FileEndReason, MatchOutcome};
 use protocol::message::{self as wire, PhaseKind, SeatKind};
 use protocol::{EventContext, GameEvent, Message, Nonce, StateDigest};
 use sim::rules::{
     MatchDecision, apply_round_result, match_decision, record_statistics, round_result,
 };
-use sim::state::{BattleStatus, TickFrame, create_battle, step, write_state_bytes};
+use sim::state::{BattleStatus, TickFrame, create_battle, step};
 use sim::{BattleEvent, BattleState, RoundResult, Slot, Unit, UnitId, Vec2};
 
 use super::Ctx;
 use super::game::{Match, MatchPhase, timer_ms};
+use super::outcome::match_end;
 use super::statistics;
 use crate::constants::FLOW_CONSTANTS;
 use crate::match_flow::fault::corrupt_if_due;
 use crate::match_flow::pacing::BattlePacer;
 use crate::output::PresentationEvent;
-use crate::view::{DamageRow, MatchEnd, PlayMode, RoundCheck, RoundSummary, TickDigest};
-
-/// R6.28: a digest is taken after every tick whose new tick value is a
-/// multiple of this.
-const DIGEST_EVERY_TICKS: u32 = 30;
+use crate::view::{DamageRow, PlayMode, RoundCheck, RoundSummary, TickDigest};
 
 /// One battle of a round, and its Result screen once it is over.
 #[derive(Debug)]
@@ -70,13 +68,6 @@ pub(super) struct Ended {
     pub(super) done: bool,
 }
 
-/// R6.27: the digest of a battle state.
-fn digest_of(battle: &BattleState) -> StateDigest {
-    let mut bytes = Vec::new();
-    write_state_bytes(battle, &mut bytes);
-    state_digest(&bytes)
-}
-
 /// How many units of the battle each player has that satisfy `counted`, in
 /// slot order.
 fn count_per_player(battle: &BattleState, counted: impl Fn(&Unit) -> bool) -> Vec<PlayerCount> {
@@ -118,6 +109,18 @@ fn detail_event(battle: &BattleState, event: &BattleEvent) -> Option<EventKind> 
     }
 }
 
+/// Section 13.2: writes a game event of the battle of `context` with the
+/// tick it carries.
+fn log_at_tick(ctx: &mut Ctx<'_>, context: EventContext, tick: u32, kind: EventKind) {
+    ctx.pending.game_events.push(GameEvent {
+        context: EventContext {
+            tick: Some(tick),
+            ..context
+        },
+        kind,
+    });
+}
+
 /// Section 7.5: one digest of R6.28 of the battle in `context` (its match,
 /// round and attempt): said as `Digest` and written as `digest_sent`.
 /// Returns it with its tick, for the debug overlay.
@@ -138,17 +141,16 @@ fn say_digest(
         last,
         digest,
     }));
-    ctx.pending.game_events.push(GameEvent {
-        context: EventContext {
-            tick: Some(tick),
-            ..context
-        },
-        kind: EventKind::DigestSent {
+    log_at_tick(
+        ctx,
+        context,
+        tick,
+        EventKind::DigestSent {
             board: 0,
             last,
             digest,
         },
-    });
+    );
     TickDigest { tick, digest }
 }
 
@@ -189,7 +191,7 @@ impl Match {
             Some(entry) if entry.round == round => *entry = points,
             _ => self.statistics.push(points),
         }
-        let digest = digest_of(&battle);
+        let digest = battle_digest(&battle, &mut Vec::new());
         let units = count_per_player(&battle, |_| true);
         self.phase = MatchPhase::Fight(Box::new(Fight {
             round,
@@ -248,16 +250,14 @@ impl Match {
     }
 
     /// Runs at most `due` ticks of the battle, and ends it when it is over
-    /// (R8.15): what [`Match::run_battle`] does once it knows how many
-    /// ticks are due.
+    /// (R8.15).
     ///
-    /// `shown` says that the ticks are those of a battle the player
-    /// watches: their presentation events are passed on (R6.6). The ticks
-    /// of a battle that is caught up on within one update
-    /// ([`Match::out_player_follows`]) were never shown, and theirs are
-    /// dropped: "a slow frame never causes a burst" (section 5.4, step 3).
-    /// Everything else is the same either way: the state, the game events
-    /// of the log (section 13.2), the digests and the result.
+    /// `shown` says the player watches these ticks, so their presentation
+    /// events are passed on (R6.6). Those of a battle caught up on within
+    /// one update ([`Match::out_player_follows`]) are dropped: "a slow frame
+    /// never causes a burst" (section 5.4, step 3). The state, the game
+    /// events (section 13.2), the digests and the result are the same either
+    /// way.
     fn run_ticks(&mut self, ctx: &mut Ctx<'_>, due: u32, shown: bool) {
         let corrupt_tick = ctx.config.corrupt_tick;
         let context = self.context();
@@ -290,19 +290,13 @@ impl Match {
                 // A detail event carries the tick value after the tick it
                 // happened in, as that tick's digest does.
                 if let Some(kind) = detail_event(&fight.battle, event) {
-                    ctx.pending.game_events.push(GameEvent {
-                        context: EventContext {
-                            tick: Some(tick),
-                            ..context
-                        },
-                        kind,
-                    });
+                    log_at_tick(ctx, context, tick, kind);
                 }
             }
             // "When the battle ends on a 30th tick, one Digest is sent for
             // that tick, with last set."
             if over || tick.is_multiple_of(DIGEST_EVERY_TICKS) {
-                let digest = digest_of(&fight.battle);
+                let digest = battle_digest(&fight.battle, &mut Vec::new());
                 self.last_digest = Some(say_digest(
                     ctx,
                     self.local_slot,
@@ -334,16 +328,15 @@ impl Match {
             return;
         };
         let result = round_result(&fight.battle);
-        ctx.pending.game_events.push(GameEvent {
-            context: EventContext {
-                tick: Some(fight.battle.tick),
-                ..context
-            },
-            kind: EventKind::BattleEnded {
+        log_at_tick(
+            ctx,
+            context,
+            fight.battle.tick,
+            EventKind::BattleEnded {
                 survivors: count_per_player(&fight.battle, |unit| unit.alive),
                 digest,
             },
-        });
+        );
         ctx.pending.game_events.push(GameEvent {
             context,
             kind: EventKind::PhaseStarted {
@@ -423,22 +416,18 @@ impl Match {
             let round = self.state.round;
             self.decided = match match_decision(&self.state) {
                 MatchDecision::Undecided => None,
-                MatchDecision::Won(team) => Some(MatchEnd {
-                    outcome: MatchOutcome::Won,
-                    winner_team: Some(team),
-                    reason: FileEndReason::LifePoints,
-                    out_slot: None,
-                    out_reason: OutReason::None,
+                MatchDecision::Won(team) => Some(match_end(
+                    MatchOutcome::Won,
+                    Some(team),
+                    FileEndReason::LifePoints,
                     round,
-                }),
-                MatchDecision::Draw => Some(MatchEnd {
-                    outcome: MatchOutcome::Draw,
-                    winner_team: None,
-                    reason: FileEndReason::BothOut,
-                    out_slot: None,
-                    out_reason: OutReason::None,
+                )),
+                MatchDecision::Draw => Some(match_end(
+                    MatchOutcome::Draw,
+                    None,
+                    FileEndReason::BothOut,
                     round,
-                }),
+                )),
             };
         }
         self.record
@@ -607,16 +596,10 @@ impl Match {
         }
         if not_verified_again {
             // R7.12: "the match ends with ... no winner".
+            let round = self.state.round;
             self.end_match(
                 ctx,
-                MatchEnd {
-                    outcome: MatchOutcome::NotVerified,
-                    winner_team: None,
-                    reason: FileEndReason::None,
-                    out_slot: None,
-                    out_reason: OutReason::None,
-                    round: self.state.round,
-                },
+                match_end(MatchOutcome::NotVerified, None, FileEndReason::None, round),
             );
             return;
         }
@@ -629,34 +612,28 @@ impl Match {
         ctx.pending.match_files.push(self.record.file());
     }
 
-    /// R7.7 for a player who is out (treemom, 2026-12-11): the client of a
-    /// player who is out follows the host's later phases. Nobody waits for
-    /// that client (R8.30), so the host's `Phase` can arrive before its own
-    /// battle is over or its own round is settled, where it does not follow
-    /// from this client's state. `true` when `asked` is entered now, as if
-    /// it followed. Two phases can be followed from a battle or its Result
-    /// screen, and an honest host sends no other: the next build phase, and
-    /// the replay of the round, from attempt 0.
+    /// R7.7 for a player who is out (treemom, 2026-12-11): nobody waits for
+    /// the client of a player who is out (R8.30), so the host's `Phase` can
+    /// arrive before its own battle is over or its own round is settled.
+    /// `true` when `asked` is entered now, as if it followed: the next build
+    /// phase, or the replay of the round from attempt 0. An honest host
+    /// sends no other.
     ///
-    /// A battle that still runs is first run to its end, at once and without
-    /// waiting for real time: this client computes the round's result
-    /// itself (HR3), and "the battle still plays to its end" also when the
-    /// round is to be replayed (R7.12). Those ticks are not shown, so their
-    /// presentation events are not passed on. That answers `false`:
-    /// [`crate::online`] compares the digests, settles the round (section
-    /// 7.5), which writes its `round_result` and, where a digest differed,
-    /// the mismatch report and the `mismatch` event, and hands the `Phase`
-    /// in again. It then follows in the ordinary way, through the end of
-    /// the Result screen, where a player who is gone forfeits (section 7.6;
-    /// for a replay, before it begins: R7.12).
+    /// A battle that still runs is first run to its end, at once and
+    /// unshown: this client computes the round's result itself (HR3), and
+    /// "the battle still plays to its end" also before a replay (R7.12).
+    /// That answers `false`: [`crate::online`] compares the digests, settles
+    /// the round (section 7.5), which writes its `round_result` and, where a
+    /// digest differed, the mismatch report and the `mismatch` event, and
+    /// hands the `Phase` in again. It then follows in the ordinary way,
+    /// through the end of the Result screen, where a player who is gone
+    /// forfeits (section 7.6; for a replay, before it begins: R7.12).
     ///
     /// Where the round is still not settled after that, the phase is
     /// entered all the same, and the round does not count on this client.
     /// So is the next build phase after an attempt 0 that was not verified
     /// here. A replay is not followed from an attempt 0 that was verified
-    /// here, with its life points applied.
-    ///
-    /// A match that is decided on this client follows nothing.
+    /// here, and a match that is decided on this client follows nothing.
     fn out_player_follows(&mut self, ctx: &mut Ctx<'_>, asked: (u32, u8, PhaseKind)) -> bool {
         if !self.is_out(self.local_slot) || self.decided.is_some() {
             return false;
@@ -690,7 +667,7 @@ impl Match {
     /// arrives while the Result screen is still counting "ends the screen
     /// at once" (R7.22).
     pub(super) fn hear_phase(&mut self, ctx: &mut Ctx<'_>, said: &wire::Phase) {
-        if said.from != 0 {
+        if said.from != FROM_HOST {
             return;
         }
         let asked = (said.round, said.attempt, said.phase);

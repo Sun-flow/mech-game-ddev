@@ -6,8 +6,7 @@ use protocol::report::ReportDigest;
 use sim::Slot;
 
 /// Section 13.4: "the lowest tick at which a received digest differed from
-/// the local one", a digest with no counterpart counting at the tick section
-/// 7.5 gives it. `None` when no received digest differs.
+/// the local one". `None` when no received digest differs.
 ///
 /// Each received digest is judged as section 7.5 has a client judge it:
 ///

@@ -4,6 +4,11 @@
 //! gives, and check that the entry points have the signatures the frame loop
 //! of section 5.4 needs.
 
+mod api {
+    pub use session::*;
+}
+mod support;
+
 use net::{ConnectError, ConnectionId, HostError, TransportEvent};
 use protocol::event::{JoinFailure, LpChange, PhaseName};
 use protocol::match_file::{AttemptStatus, FileEndReason, MatchFile, MatchOutcome, OutReason};
@@ -29,6 +34,7 @@ use sim::{
     PlannedPack, Rng, RoundOutcome, RoundPlan, RoundResult, Slot, TeamId, Tech, TechFault, UnitId,
     UnitKind, Vec2, WallLayoutId,
 };
+use support::CountingSource;
 
 // ---------------------------------------------------------------------------
 // Values the tests build views from. All of them are plain data of `sim` and
@@ -571,19 +577,6 @@ fn r6_6_a_tick_event_is_passed_on_unchanged() {
     );
 }
 
-/// A random source for tests: it counts up, so a run is the same every time
-/// (R5.3, CQ5).
-struct CountingSource(u8);
-
-impl RandomSource for CountingSource {
-    fn fill(&mut self, bytes: &mut [u8]) {
-        for byte in bytes {
-            *byte = self.0;
-            self.0 = self.0.wrapping_add(1);
-        }
-    }
-}
-
 /// R5.3: the random source is a source of bytes that is handed in: 16 for a
 /// match ID, 32 for a nonce.
 #[test]
@@ -603,7 +596,7 @@ fn r5_3_the_random_source_is_handed_in_as_a_source_of_bytes() {
 #[test]
 fn a_session_is_constructed_from_its_configuration_and_a_random_source() {
     let config = SessionConfig {
-        game_version: "0.2.0".to_string(),
+        game_version: env!("CARGO_PKG_VERSION").to_string(),
         corrupt_tick: None,
     };
     let _session: Session = Session::new(config, Box::new(CountingSource(0)));

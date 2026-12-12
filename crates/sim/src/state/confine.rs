@@ -121,16 +121,14 @@ mod tests {
     use super::*;
     use crate::data::Wall;
     use crate::num::{len, within};
-    use crate::state::battle::testing::{battle, point};
-
-    const RAW_1: Fx = Fx::from_raw(1);
+    use crate::testing::{RAW_1, battle_of, point, whole};
 
     /// A wall whose rectangle is x 820 to 860, y 380 to 580. Grown by 15 it
     /// holds the cell centres x 805 to 875 and y 365 to 595, so its blocked
     /// rectangle is xl = 800, xr = 880 less raw 1, yt = 360, yb = 600 less
     /// raw 1.
     fn one_wall() -> BattleState {
-        battle(
+        battle_of(
             &[0, 1],
             vec![Wall {
                 centre: point(840, 480),
@@ -139,10 +137,6 @@ mod tests {
             }],
             Vec::new(),
         )
-    }
-
-    fn fx(n: i32) -> Fx {
-        Fx::from_int(n)
     }
 
     fn at(x: Fx, y: Fx) -> Vec2 {
@@ -158,11 +152,11 @@ mod tests {
             point(840, 300),
             point(10, 10),
         ] {
-            assert_eq!(confine_position(&state, pos, fx(10)), pos);
+            assert_eq!(confine_position(&state, pos, whole(10)), pos);
         }
-        let no_walls = battle(&[0, 1], Vec::new(), Vec::new());
+        let no_walls = battle_of(&[0, 1], Vec::new(), Vec::new());
         assert_eq!(
-            confine_position(&no_walls, point(840, 480), fx(10)),
+            confine_position(&no_walls, point(840, 480), whole(10)),
             point(840, 480)
         );
     }
@@ -170,11 +164,11 @@ mod tests {
     #[test]
     fn r8_4_step_4_a_point_in_a_blocked_cell_leaves_through_the_nearest_side() {
         let state = one_wall();
-        let radius = fx(5);
+        let radius = whole(5);
         // Left: x = xl less raw 1.
         assert_eq!(
             confine_position(&state, point(803, 480), radius),
-            at(fx(800) - RAW_1, fx(480))
+            at(whole(800) - RAW_1, whole(480))
         );
         // Right: x = xr plus raw 1 = 880.
         assert_eq!(
@@ -184,7 +178,7 @@ mod tests {
         // Top: y = yt less raw 1.
         assert_eq!(
             confine_position(&state, point(840, 362), radius),
-            at(fx(840), fx(360) - RAW_1)
+            at(whole(840), whole(360) - RAW_1)
         );
         // Bottom: y = yb plus raw 1 = 600.
         assert_eq!(
@@ -194,16 +188,16 @@ mod tests {
         // The edges of the blocked rectangle are part of it.
         assert_eq!(
             confine_position(&state, point(800, 480), radius),
-            at(fx(800) - RAW_1, fx(480))
+            at(whole(800) - RAW_1, whole(480))
         );
         assert_eq!(
-            confine_position(&state, at(fx(880) - RAW_1, fx(480)), radius),
+            confine_position(&state, at(whole(880) - RAW_1, whole(480)), radius),
             point(880, 480)
         );
         // Just outside it, nothing moves.
         assert_eq!(
-            confine_position(&state, at(fx(800) - RAW_1, fx(480)), radius),
-            at(fx(800) - RAW_1, fx(480))
+            confine_position(&state, at(whole(800) - RAW_1, whole(480)), radius),
+            at(whole(800) - RAW_1, whole(480))
         );
         assert_eq!(
             confine_position(&state, point(880, 480), radius),
@@ -223,25 +217,25 @@ mod tests {
             half_width: Fx::from_int(30),
             half_height: Fx::from_int(60),
         };
-        let state = battle(&[0, 1], vec![pillar(504), pillar(1_176)], Vec::new());
+        let state = battle_of(&[0, 1], vec![pillar(504), pillar(1_176)], Vec::new());
         assert_eq!(
-            confine_position(&state, point(442, 1_176), fx(5)),
-            at(fx(430) - RAW_1, fx(1_176))
+            confine_position(&state, point(442, 1_176), whole(5)),
+            at(whole(430) - RAW_1, whole(1_176))
         );
         assert_eq!(
-            confine_position(&state, point(480, 1_103), fx(5)),
-            at(fx(480), fx(1_100) - RAW_1)
+            confine_position(&state, point(480, 1_103), whole(5)),
+            at(whole(480), whole(1_100) - RAW_1)
         );
     }
 
     #[test]
     fn r8_4_step_4_ties_prefer_left_then_right_then_top_then_bottom() {
         let state = one_wall();
-        let radius = fx(5);
+        let radius = whole(5);
         // 3 from the left and 3 from the top: left.
         assert_eq!(
             confine_position(&state, point(803, 363), radius),
-            at(fx(800) - RAW_1, fx(363))
+            at(whole(800) - RAW_1, whole(363))
         );
         // xr - x = yb - y: right before bottom. xr and yb are each raw 1
         // below 880 and 600.
@@ -251,18 +245,18 @@ mod tests {
         );
         // xr - x = y - yt: right before top.
         assert_eq!(
-            confine_position(&state, at(fx(877) - RAW_1, fx(363)), radius),
-            at(fx(880), fx(363))
+            confine_position(&state, at(whole(877) - RAW_1, whole(363)), radius),
+            at(whole(880), whole(363))
         );
         // x - xl = yb - y: left before bottom.
         assert_eq!(
-            confine_position(&state, at(fx(803), fx(597) - RAW_1), radius),
-            at(fx(800) - RAW_1, fx(597) - RAW_1)
+            confine_position(&state, at(whole(803), whole(597) - RAW_1), radius),
+            at(whole(800) - RAW_1, whole(597) - RAW_1)
         );
         // y - yt = yb - y, with both sides further: top before bottom. The
         // rectangle is 80 wide and 240 high, so its middle row is nearer to
         // the left and right; a wall wider than high shows it.
-        let wide = battle(
+        let wide = battle_of(
             &[0, 1],
             vec![Wall {
                 centre: point(840, 480),
@@ -273,8 +267,8 @@ mod tests {
         );
         // Its blocked rectangle is y 440 to 520 less raw 1.
         assert_eq!(
-            confine_position(&wide, at(fx(840), fx(480) - RAW_1), radius),
-            at(fx(840), fx(440) - RAW_1)
+            confine_position(&wide, at(whole(840), whole(480) - RAW_1), radius),
+            at(whole(840), whole(440) - RAW_1)
         );
         assert_eq!(
             confine_position(&wide, point(840, 480), radius),
@@ -287,8 +281,8 @@ mod tests {
             point(880, 480)
         );
         assert_eq!(
-            confine_position(&state, at(fx(840) - RAW_1, fx(480)), radius),
-            at(fx(800) - RAW_1, fx(480))
+            confine_position(&state, at(whole(840) - RAW_1, whole(480)), radius),
+            at(whole(800) - RAW_1, whole(480))
         );
     }
 
@@ -298,26 +292,26 @@ mod tests {
         // Radius 30 is wider than the blocked cells (20 beside the wall).
         // Straight left of the wall: the nearest wall point is (820, 480).
         assert_eq!(
-            confine_position(&state, point(810, 480), fx(30)),
+            confine_position(&state, point(810, 480), whole(30)),
             point(790, 480)
         );
         assert_eq!(
-            confine_position(&state, point(795, 480), fx(30)),
+            confine_position(&state, point(795, 480), whole(30)),
             point(790, 480)
         );
         // Exactly at its radius it stays ("closer than").
         assert_eq!(
-            confine_position(&state, point(790, 480), fx(30)),
+            confine_position(&state, point(790, 480), whole(30)),
             point(790, 480)
         );
         // Below the wall: nearest point (840, 580).
         assert_eq!(
-            confine_position(&state, point(840, 605), fx(30)),
+            confine_position(&state, point(840, 605), whole(30)),
             point(840, 610)
         );
         // A unit of radius 10 at the same spots is clear of the wall.
         assert_eq!(
-            confine_position(&state, point(795, 480), fx(10)),
+            confine_position(&state, point(795, 480), whole(10)),
             point(795, 480)
         );
     }
@@ -328,14 +322,14 @@ mod tests {
         // The wall's top-left corner is (820, 380). (795, 355) is 25 left and
         // 25 above it, about 35.36 away, outside the blocked cells.
         let corner = point(820, 380);
-        let moved = confine_position(&state, point(795, 355), fx(40));
+        let moved = confine_position(&state, point(795, 355), whole(40));
         assert_eq!(moved.x - corner.x, moved.y - corner.y);
-        assert!(moved.x < fx(795));
+        assert!(moved.x < whole(795));
         let distance = len(moved.x - corner.x, moved.y - corner.y);
-        assert!((distance.raw() - fx(40).raw()).abs() <= 2);
+        assert!((distance.raw() - whole(40).raw()).abs() <= 2);
         // R6.14: each coordinate is -25 x 40 / len(25, 25), truncated.
-        let l = i64::from(len(fx(25), fx(25)).raw());
-        let step = i64::from(fx(-25).raw()) * i64::from(fx(40).raw()) / l;
+        let l = i64::from(len(whole(25), whole(25)).raw());
+        let step = i64::from(whole(-25).raw()) * i64::from(whole(40).raw()) / l;
         assert_eq!(i64::from((moved.x - corner.x).raw()), step);
     }
 
@@ -352,27 +346,27 @@ mod tests {
             half_width: Fx::from_int(5),
             half_height: Fx::from_int(5),
         };
-        let mut state = battle(&[0, 1], vec![wall(400), wall(440)], Vec::new());
+        let mut state = battle_of(&[0, 1], vec![wall(400), wall(440)], Vec::new());
         let start = point(420, 500);
         let (left_corner, right_corner) = (point(405, 485), point(435, 485));
         // R6.14 rounds the length down and each coordinate towards zero, so
         // the distance is the radius to within a few raw units either way.
         let at_radius = |p: Vec2, corner: Vec2| {
-            within(p, corner, fx(30) + Fx::from_raw(3))
-                && !within(p, corner, fx(30) - Fx::from_raw(3))
+            within(p, corner, whole(30) + Fx::from_raw(3))
+                && !within(p, corner, whole(30) - Fx::from_raw(3))
         };
 
-        let moved = confine_position(&state, start, fx(30));
+        let moved = confine_position(&state, start, whole(30));
         assert!(at_radius(moved, right_corner));
-        assert!(!within(moved, left_corner, fx(33)));
-        assert!(within(moved, left_corner, fx(34)));
+        assert!(!within(moved, left_corner, whole(33)));
+        assert!(within(moved, left_corner, whole(34)));
 
         // Listed the other way round, the left-hand wall is the last word.
         state.walls.reverse();
-        let moved = confine_position(&state, start, fx(30));
+        let moved = confine_position(&state, start, whole(30));
         assert!(at_radius(moved, left_corner));
-        assert!(!within(moved, right_corner, fx(33)));
-        assert!(within(moved, right_corner, fx(34)));
+        assert!(!within(moved, right_corner, whole(33)));
+        assert!(within(moved, right_corner, whole(34)));
     }
 
     #[test]
@@ -380,26 +374,26 @@ mod tests {
         // The arena is 960 along x by 1,680 along y: a radius of 10 keeps x
         // in 10 to 950 and y in 10 to 1,670; a radius of 15, x in 15 to 945;
         // a radius of 5, y up to 1,675.
-        let state = battle(&[0, 1], Vec::new(), Vec::new());
+        let state = battle_of(&[0, 1], Vec::new(), Vec::new());
         assert_eq!(
-            confine_position(&state, point(-5, 2_000), fx(10)),
+            confine_position(&state, point(-5, 2_000), whole(10)),
             point(10, 1_670)
         );
         assert_eq!(
-            confine_position(&state, point(1_700, -3), fx(15)),
+            confine_position(&state, point(1_700, -3), whole(15)),
             point(945, 15)
         );
         assert_eq!(
-            confine_position(&state, point(3, 1_675), fx(5)),
+            confine_position(&state, point(3, 1_675), whole(5)),
             point(5, 1_675)
         );
         // On the limit it stays.
         assert_eq!(
-            confine_position(&state, point(10, 1_670), fx(10)),
+            confine_position(&state, point(10, 1_670), whole(10)),
             point(10, 1_670)
         );
         assert_eq!(
-            confine_position(&state, point(950, 10), fx(10)),
+            confine_position(&state, point(950, 10), whole(10)),
             point(950, 10)
         );
     }
@@ -410,7 +404,7 @@ mod tests {
         // Inside the wall itself: out through the left side of the blocked
         // rectangle (step 4), then a radius of 30 moves it to 790 (step 5).
         assert_eq!(
-            confine_position(&state, point(825, 480), fx(30)),
+            confine_position(&state, point(825, 480), whole(30)),
             point(790, 480)
         );
     }

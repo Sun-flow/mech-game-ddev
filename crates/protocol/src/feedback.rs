@@ -6,6 +6,9 @@
 //! order of the fields below); `mech-harness feedback` reads one back. A
 //! feedback file never holds the display name, chat text, the relay
 //! address, the log folder or any full path (HR7, LG6).
+//!
+//! The `code()` and `ALL` of each enum of codes come from `word_enum!`
+//! (`words.rs`).
 
 use std::fmt;
 
@@ -15,100 +18,100 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::event::Os;
 use crate::hash::{MatchId, from_hex};
+use crate::words::word_enum;
 
 /// `format`: the version of the feedback file's layout.
 pub const FORMAT: u32 = 1;
 
-/// The About choice of the form, written as `kind` (section 10.14). The
-/// first four are the problems; the rest are feedback.
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, Serialize, Deserialize)]
-pub enum FeedbackKind {
-    /// "Bug".
-    #[serde(rename = "BUG")]
-    Bug,
-    /// "Crash or freeze".
-    #[serde(rename = "CRASH")]
-    Crash,
-    /// "Connection or results".
-    #[serde(rename = "NET")]
-    Net,
-    /// "Slow or stuttering".
-    #[serde(rename = "PERF")]
-    Perf,
-    /// "Balance".
-    #[serde(rename = "BAL")]
-    Balance,
-    /// "Feel": controls, camera, pace.
-    #[serde(rename = "FEEL")]
-    Feel,
-    /// "Interface".
-    #[serde(rename = "UX")]
-    Interface,
-    /// "Idea".
-    #[serde(rename = "IDEA")]
-    Idea,
-    /// "General".
-    #[serde(rename = "GEN")]
-    General,
+word_enum! {
+    serde
+    /// The About choice of the form, written as `kind` (section 10.14), in
+    /// the order of the form. The first four are the problems; the rest are
+    /// feedback.
+    #[derive(PartialOrd, Ord)]
+    FeedbackKind: code {
+        /// "Bug".
+        Bug = "BUG",
+        /// "Crash or freeze".
+        Crash = "CRASH",
+        /// "Connection or results".
+        Net = "NET",
+        /// "Slow or stuttering".
+        Perf = "PERF",
+        /// "Balance".
+        Balance = "BAL",
+        /// "Feel": controls, camera, pace.
+        Feel = "FEEL",
+        /// "Interface".
+        Interface = "UX",
+        /// "Idea".
+        Idea = "IDEA",
+        /// "General".
+        General = "GEN",
+    }
 }
 
-/// How bad a problem is, written as `severity`; "Not sure" is `null`.
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, Serialize, Deserialize)]
-pub enum Severity {
-    /// "Can't play".
-    #[serde(rename = "sev1")]
-    Sev1,
-    /// "Wrong, but I can play".
-    #[serde(rename = "sev2")]
-    Sev2,
-    /// "A problem with a way round".
-    #[serde(rename = "sev3")]
-    Sev3,
-    /// "Only looks wrong".
-    #[serde(rename = "sev4")]
-    Sev4,
+word_enum! {
+    serde
+    /// How bad a problem is, written as `severity`, in the order of the
+    /// form; "Not sure" is `null`.
+    #[derive(PartialOrd, Ord)]
+    Severity: code {
+        /// "Can't play".
+        Sev1 = "sev1",
+        /// "Wrong, but I can play".
+        Sev2 = "sev2",
+        /// "A problem with a way round".
+        Sev3 = "sev3",
+        /// "Only looks wrong".
+        Sev4 = "sev4",
+    }
 }
 
-/// Where it happened, written as `screen`.
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum FeedbackScreen {
-    /// "Main menu".
-    MainMenu,
-    /// "Lobby".
-    Lobby,
-    /// "Draft/ban".
-    DraftBan,
-    /// "Build".
-    Build,
-    /// "Battle".
-    Battle,
-    /// "Round result".
-    Result,
-    /// "Game over".
-    GameOver,
-    /// "Settings".
-    Settings,
-    /// "Replay".
-    Replay,
-    /// "Somewhere else".
-    Other,
-    /// "The whole game".
-    All,
+word_enum! {
+    serde
+    /// Where it happened, written as `screen`, in the order of the form.
+    #[derive(PartialOrd, Ord)]
+    FeedbackScreen: code {
+        /// "Main menu".
+        MainMenu = "main_menu",
+        /// "Lobby".
+        Lobby = "lobby",
+        /// "Draft/ban".
+        DraftBan = "draft_ban",
+        /// "Build".
+        Build = "build",
+        /// "Battle".
+        Battle = "battle",
+        /// "Round result".
+        Result = "result",
+        /// "Game over".
+        GameOver = "game_over",
+        /// "Settings".
+        Settings = "settings",
+        /// "Replay".
+        Replay = "replay",
+        /// "Somewhere else".
+        Other = "other",
+        /// "The whole game".
+        All = "all",
+    }
 }
 
-/// How often it happens, written as `repeats`.
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Repeats {
-    /// "Every time".
-    Always,
-    /// "Sometimes".
-    Sometimes,
-    /// "Once".
-    Once,
-    /// "Not tried again".
-    NotTried,
+word_enum! {
+    serde
+    /// How often it happens, written as `repeats`, in the order of the form.
+    #[derive(PartialOrd, Ord)]
+    Repeats: code {
+        /// "Every time".
+        Always = "always",
+        /// "Sometimes".
+        Sometimes = "sometimes",
+        /// "Once".
+        Once = "once",
+        /// "Not tried again".
+        NotTried = "not_tried",
+    }
 }
 
 /// The six ratings, each 1 to 5 or `None` for "Skip" (B0.5), in the order
@@ -129,33 +132,36 @@ pub struct Ratings {
     pub fun: Option<u8>,
 }
 
-/// The graphics interface in use, written as `graphics_backend`.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum GraphicsBackend {
-    /// Vulkan.
-    Vulkan,
-    /// Direct3D 12.
-    Dx12,
-    /// OpenGL.
-    Gl,
-    /// No graphics device was made.
-    None,
+word_enum! {
+    serde
+    /// The graphics interface in use, written as `graphics_backend`.
+    GraphicsBackend: code {
+        /// Vulkan.
+        Vulkan = "vulkan",
+        /// Direct3D 12.
+        Dx12 = "dx12",
+        /// OpenGL.
+        Gl = "gl",
+        /// No graphics device was made.
+        None = "none",
+    }
 }
 
-/// The kind of an attached file, written as its `type`, and named on the
-/// form by its kind ("Event log", and so on).
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum AttachmentType {
-    /// An event log, `events-YYYYMMDD-INSTANCE.jsonl`.
-    Events,
-    /// A diagnostics log, `diag-YYYYMMDD-INSTANCE.log`.
-    Diagnostics,
-    /// A match file, `match-YYYYMMDD-HHMMSS-XXXXXXXX.mgm`.
-    Match,
-    /// A mismatch report, `mismatch-XXXXXXXX-rN-aM.json`.
-    Report,
+word_enum! {
+    serde
+    /// The kind of an attached file, written as its `type`, and named on the
+    /// form by its kind ("Event log", and so on).
+    #[derive(PartialOrd, Ord)]
+    AttachmentType: code {
+        /// An event log, `events-YYYYMMDD-INSTANCE.jsonl`.
+        Events = "events",
+        /// A diagnostics log, `diag-YYYYMMDD-INSTANCE.log`.
+        Diagnostics = "diagnostics",
+        /// A match file, `match-YYYYMMDD-HHMMSS-XXXXXXXX.mgm`.
+        Match = "match",
+        /// A mismatch report, `mismatch-XXXXXXXX-rN-aM.json`.
+        Report = "report",
+    }
 }
 
 /// How an attached file's content is written.
@@ -251,34 +257,6 @@ pub struct FeedbackFile {
 }
 
 impl FeedbackKind {
-    /// Every choice, in the order of the form.
-    pub const ALL: [FeedbackKind; 9] = [
-        FeedbackKind::Bug,
-        FeedbackKind::Crash,
-        FeedbackKind::Net,
-        FeedbackKind::Perf,
-        FeedbackKind::Balance,
-        FeedbackKind::Feel,
-        FeedbackKind::Interface,
-        FeedbackKind::Idea,
-        FeedbackKind::General,
-    ];
-
-    /// The code written to the file: `BUG` and so on.
-    pub fn code(self) -> &'static str {
-        match self {
-            FeedbackKind::Bug => "BUG",
-            FeedbackKind::Crash => "CRASH",
-            FeedbackKind::Net => "NET",
-            FeedbackKind::Perf => "PERF",
-            FeedbackKind::Balance => "BAL",
-            FeedbackKind::Feel => "FEEL",
-            FeedbackKind::Interface => "UX",
-            FeedbackKind::Idea => "IDEA",
-            FeedbackKind::General => "GEN",
-        }
-    }
-
     /// Whether this is one of the four problems, for which How bad and How
     /// often apply.
     pub fn is_problem(self) -> bool {
@@ -286,80 +264,6 @@ impl FeedbackKind {
             self,
             FeedbackKind::Bug | FeedbackKind::Crash | FeedbackKind::Net | FeedbackKind::Perf
         )
-    }
-}
-
-impl Severity {
-    /// Every choice but "Not sure", in the order of the form.
-    pub const ALL: [Severity; 4] = [
-        Severity::Sev1,
-        Severity::Sev2,
-        Severity::Sev3,
-        Severity::Sev4,
-    ];
-
-    /// The code written to the file: `sev1` and so on.
-    pub fn code(self) -> &'static str {
-        match self {
-            Severity::Sev1 => "sev1",
-            Severity::Sev2 => "sev2",
-            Severity::Sev3 => "sev3",
-            Severity::Sev4 => "sev4",
-        }
-    }
-}
-
-impl FeedbackScreen {
-    /// Every choice, in the order of the form.
-    pub const ALL: [FeedbackScreen; 11] = [
-        FeedbackScreen::MainMenu,
-        FeedbackScreen::Lobby,
-        FeedbackScreen::DraftBan,
-        FeedbackScreen::Build,
-        FeedbackScreen::Battle,
-        FeedbackScreen::Result,
-        FeedbackScreen::GameOver,
-        FeedbackScreen::Settings,
-        FeedbackScreen::Replay,
-        FeedbackScreen::Other,
-        FeedbackScreen::All,
-    ];
-
-    /// The code written to the file: `main_menu` and so on.
-    pub fn code(self) -> &'static str {
-        match self {
-            FeedbackScreen::MainMenu => "main_menu",
-            FeedbackScreen::Lobby => "lobby",
-            FeedbackScreen::DraftBan => "draft_ban",
-            FeedbackScreen::Build => "build",
-            FeedbackScreen::Battle => "battle",
-            FeedbackScreen::Result => "result",
-            FeedbackScreen::GameOver => "game_over",
-            FeedbackScreen::Settings => "settings",
-            FeedbackScreen::Replay => "replay",
-            FeedbackScreen::Other => "other",
-            FeedbackScreen::All => "all",
-        }
-    }
-}
-
-impl Repeats {
-    /// Every choice, in the order of the form.
-    pub const ALL: [Repeats; 4] = [
-        Repeats::Always,
-        Repeats::Sometimes,
-        Repeats::Once,
-        Repeats::NotTried,
-    ];
-
-    /// The code written to the file: `always` and so on.
-    pub fn code(self) -> &'static str {
-        match self {
-            Repeats::Always => "always",
-            Repeats::Sometimes => "sometimes",
-            Repeats::Once => "once",
-            Repeats::NotTried => "not_tried",
-        }
     }
 }
 
@@ -393,30 +297,6 @@ impl Ratings {
             _ => return,
         };
         *slot = value;
-    }
-}
-
-impl GraphicsBackend {
-    /// The code written to the file: `vulkan` and so on.
-    pub fn code(self) -> &'static str {
-        match self {
-            GraphicsBackend::Vulkan => "vulkan",
-            GraphicsBackend::Dx12 => "dx12",
-            GraphicsBackend::Gl => "gl",
-            GraphicsBackend::None => "none",
-        }
-    }
-}
-
-impl AttachmentType {
-    /// The code written to the file: `events` and so on.
-    pub fn code(self) -> &'static str {
-        match self {
-            AttachmentType::Events => "events",
-            AttachmentType::Diagnostics => "diagnostics",
-            AttachmentType::Match => "match",
-            AttachmentType::Report => "report",
-        }
     }
 }
 

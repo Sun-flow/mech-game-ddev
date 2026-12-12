@@ -1,12 +1,6 @@
 //! The state of the network side of a session (SPECS.md section 7).
 //!
 //! Owned by package 23, which chooses the private fields of [`Online`].
-//!
-//! | File | Holds |
-//! | --- | --- |
-//! | `state.rs` | The session with the network: hosting, joining, connections, chat |
-//! | `state/snapshot.rs` | Where the match flow stands, as the network side reads it |
-//! | `state/watch.rs` | What is kept about the match in flight: who committed and revealed, the digests, what is kept until it is due, each player's waiting allowance |
 
 use net::ConnectionId;
 use protocol::PathKind;
@@ -341,13 +335,4 @@ pub(super) fn within_chat_rate(times_ms: &mut Vec<u64>, now_ms: u64) -> bool {
     }
     times_ms.push(now_ms);
     true
-}
-
-/// R7.6 and section 7.2: a display name as its sender sends it: control
-/// characters removed, trimmed, at most 24 characters.
-pub(super) fn clean_name(text: &str) -> String {
-    let most = usize::try_from(FLOW_CONSTANTS.display_name_max_chars).unwrap_or(usize::MAX);
-    let stripped: String = text.chars().filter(|c| !c.is_control()).collect();
-    let cut: String = stripped.trim().chars().take(most).collect();
-    cut.trim_end().to_string()
 }

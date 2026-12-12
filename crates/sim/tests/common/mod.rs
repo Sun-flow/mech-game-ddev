@@ -59,30 +59,16 @@ pub fn battle(
         let owner = state
             .player(Slot(unit.slot))
             .expect("a player of the battle");
-        let stats = owner.stats[unit.kind as usize];
-        let new = Unit {
+        let stats = &owner.stats[unit.kind as usize];
+        let new = Unit::at_full_strength(
             id,
-            owner: owner.slot,
-            team: owner.team,
-            kind: unit.kind,
-            pack_id: PackId(id.0),
-            alive: true,
-            pos: unit.at,
-            start_pos: unit.at,
-            hp: stats.max_hp,
-            barrier_hp: stats.barrier_hp,
-            target: UnitId::NONE,
-            cooldown: Fx::ZERO,
-            slow_ticks: 0,
-            still_ticks: 0,
-            anchor: unit.at,
-            expendable_stacks: 0,
-            expendable_ticks: 0,
-            charge_used: false,
-            damage_dealt: 0,
-            damage_soaked: 0,
-            kills: 0,
-        };
+            owner.slot,
+            owner.team,
+            unit.kind,
+            PackId(id.0),
+            unit.at,
+            stats,
+        );
         state.units.push(new);
     }
     state.units.sort_by_key(|unit| unit.id);

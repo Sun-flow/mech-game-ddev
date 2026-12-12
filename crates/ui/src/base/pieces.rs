@@ -10,8 +10,7 @@
 //! # Using the pieces
 //!
 //! - A team is always a swatch next to the player's name in normal text
-//!   (section 12.6): [`team_swatch`] then a label, or [`player_label`] for
-//!   both.
+//!   (section 12.6): [`team_swatch`] then a label.
 //! - A kind is its shape: [`kind_icon`], filled with the colour asked for
 //!   (the local player's team colour in the shop, the text colour where no
 //!   team is meant).
@@ -45,15 +44,17 @@ use egui::{
 };
 use render::look::{Rgb, Triangle};
 use render::team::{Pattern, TeamRow};
-use session::view::{Banner, MatchView, Place, View};
+use session::view::{Banner, MatchView, Place};
 use settings::{KeyChord, TeamPatterns};
-use sim::{Slot, UnitKind};
+use sim::{Fx, Slot, UnitKind};
 
 use super::context::{ScreenContext, text};
 use super::focus;
 use super::scale::MATCH_BAR_HEIGHT_POINTS;
-use super::text::TextEntry;
-use super::theme::{BODY_POINTS, COLOURS, ITEM_SPACING_POINTS, OUTLINE_POINTS, colour, font};
+use super::text::{TextEntry, entry, texts};
+use super::theme::{
+    BODY_POINTS, COLOURS, DIVIDER, ITEM_SPACING_POINTS, OUTLINE_POINTS, colour, font,
+};
 
 // ---------------------------------------------------------------------------
 // The base's texts.
@@ -70,299 +71,144 @@ pub const NUMBER: &str = "N";
 /// table writes this.
 pub const TIME: &str = "M:SS";
 
-/// Section 10.1, "Names": "Before a name is known the seat shows "Player"
-/// and the slot number plus 1."
-pub const PLAYER_FALLBACK: TextEntry = TextEntry {
-    key: "base.player_fallback",
-    english: "Player N",
-};
+texts! {
+    /// The base's part of the text table: the texts several screens share.
+    pub const TEXT;
 
-/// The LP strip: a player's life points, "2,602 LP".
-pub const LIFE_POINTS: TextEntry = TextEntry {
-    key: "base.life_points",
-    english: "N LP",
-};
+    /// Section 10.1, "Names": "Before a name is known the seat shows "Player"
+    /// and the slot number plus 1."
+    pub const PLAYER_FALLBACK: TextEntry = entry("base.player_fallback", "Player N");
 
-/// Section 10.1, "Banner".
-pub const BANNER_WAITING_FOR_OTHERS: TextEntry = TextEntry {
-    key: "base.banner.waiting_for_others",
-    english: "Waiting for the other player",
-};
+    /// The LP strip: a player's life points, "2,602 LP".
+    pub const LIFE_POINTS: TextEntry = entry("base.life_points", "N LP");
 
-/// Section 10.1, "Banner": a player late for 2 s, with the seconds of their
-/// allowance left (R7.14).
-pub const BANNER_WAITING_FOR: TextEntry = TextEntry {
-    key: "base.banner.waiting_for",
-    english: "Waiting for NAME (M:SS)",
-};
+    /// Section 10.1, "Banner".
+    pub const BANNER_WAITING_FOR_OTHERS: TextEntry = entry(
+        "base.banner.waiting_for_others",
+        "Waiting for the other player",
+    );
 
-/// Section 10.1, "Banner".
-pub const BANNER_DISCONNECTED: TextEntry = TextEntry {
-    key: "base.banner.disconnected",
-    english: "NAME disconnected",
-};
+    /// Section 10.1, "Banner": a player late for 2 s, with the seconds of their
+    /// allowance left (R7.14).
+    pub const BANNER_WAITING_FOR: TextEntry =
+        entry("base.banner.waiting_for", "Waiting for NAME (M:SS)");
 
-/// Section 10.1, "Banner".
-pub const BANNER_CONNECTION_LOST: TextEntry = TextEntry {
-    key: "base.banner.connection_lost",
-    english: "Connection lost",
-};
+    /// Section 10.1, "Banner".
+    pub const BANNER_DISCONNECTED: TextEntry =
+        entry("base.banner.disconnected", "NAME disconnected");
 
-/// Section 10.10: a confirmation's second button.
-pub const CANCEL: TextEntry = TextEntry {
-    key: "base.cancel",
-    english: "Cancel",
-};
+    /// Section 10.1, "Banner".
+    pub const BANNER_CONNECTION_LOST: TextEntry =
+        entry("base.banner.connection_lost", "Connection lost");
 
-/// Section 10.11: the open chat panel's heading.
-pub const CHAT_TITLE: TextEntry = TextEntry {
-    key: "base.chat.title",
-    english: "Chat",
-};
+    /// Section 10.10: a confirmation's second button.
+    pub const CANCEL: TextEntry = entry("base.cancel", "Cancel");
 
-/// Section 10.11: the name of the list of messages, a stop of its own.
-pub const CHAT_MESSAGES: TextEntry = TextEntry {
-    key: "base.chat.messages",
-    english: "Messages",
-};
+    /// Section 10.11: the open chat panel's heading.
+    pub const CHAT_TITLE: TextEntry = entry("base.chat.title", "Chat");
 
-/// Section 10.11: the name of the input field, shown in it while it is
-/// empty.
-pub const CHAT_FIELD: TextEntry = TextEntry {
-    key: "base.chat.field",
-    english: "Message",
-};
+    /// Section 10.11: the name of the list of messages, a stop of its own.
+    pub const CHAT_MESSAGES: TextEntry = entry("base.chat.messages", "Messages");
 
-/// Section 10.11: "The field accepts 200 characters and shows the count
-/// from 180 on."
-pub const CHAT_COUNT: TextEntry = TextEntry {
-    key: "base.chat.count",
-    english: "N / 200",
-};
+    /// Section 10.11: the name of the input field, shown in it while it is
+    /// empty.
+    pub const CHAT_FIELD: TextEntry = entry("base.chat.field", "Message");
 
-/// Section 10.11: the Mute button's tooltip.
-pub const CHAT_MUTE: TextEntry = TextEntry {
-    key: "base.chat.mute",
-    english: "Mute NAME",
-};
+    /// Section 10.11: "The field accepts 200 characters and shows the count
+    /// from 180 on."
+    pub const CHAT_COUNT: TextEntry = entry("base.chat.count", "N / 200");
 
-/// Section 10.11: the Mute button's tooltip while that player is muted.
-pub const CHAT_UNMUTE: TextEntry = TextEntry {
-    key: "base.chat.unmute",
-    english: "Unmute NAME",
-};
+    /// Section 10.11: the Mute button's tooltip.
+    pub const CHAT_MUTE: TextEntry = entry("base.chat.mute", "Mute NAME");
 
-/// Section 10.11: "their name is marked "muted"".
-pub const CHAT_MUTED: TextEntry = TextEntry {
-    key: "base.chat.muted",
-    english: "muted",
-};
+    /// Section 10.11: the Mute button's tooltip while that player is muted.
+    pub const CHAT_UNMUTE: TextEntry = entry("base.chat.unmute", "Unmute NAME");
 
-/// The names of the team entries of section 12.6, in the order of the
-/// table: `TEAM_NAMES[n - 1]` names entry n. They are text, so they live
-/// here and not in `render`'s team table (section 5.5).
-pub const TEAM_NAMES: [TextEntry; 8] = [
-    TextEntry {
-        key: "base.team.1",
-        english: "Orange",
-    },
-    TextEntry {
-        key: "base.team.2",
-        english: "Sky blue",
-    },
-    TextEntry {
-        key: "base.team.3",
-        english: "Green",
-    },
-    TextEntry {
-        key: "base.team.4",
-        english: "Yellow",
-    },
-    TextEntry {
-        key: "base.team.5",
-        english: "Blue",
-    },
-    TextEntry {
-        key: "base.team.6",
-        english: "Vermilion",
-    },
-    TextEntry {
-        key: "base.team.7",
-        english: "Purple",
-    },
-    TextEntry {
-        key: "base.team.8",
-        english: "Grey",
-    },
-];
+    /// Section 10.11: "their name is marked "muted"".
+    pub const CHAT_MUTED: TextEntry = entry("base.chat.muted", "muted");
 
-/// The words for the keys that are named by a word, for [`key_label`]:
-/// each a physical key name (section 12.10) and its text. Letters, digits,
-/// marks and function keys are written as they are printed on the key.
-pub const KEY_NAMES: [(&str, TextEntry); 15] = [
-    (
-        "Delete",
-        TextEntry {
-            key: "base.key.delete",
-            english: "Delete",
-        },
-    ),
-    (
-        "Insert",
-        TextEntry {
-            key: "base.key.insert",
-            english: "Insert",
-        },
-    ),
-    (
-        "Home",
-        TextEntry {
-            key: "base.key.home",
-            english: "Home",
-        },
-    ),
-    (
-        "End",
-        TextEntry {
-            key: "base.key.end",
-            english: "End",
-        },
-    ),
-    (
-        "PageUp",
-        TextEntry {
-            key: "base.key.page_up",
-            english: "Page Up",
-        },
-    ),
-    (
-        "PageDown",
-        TextEntry {
-            key: "base.key.page_down",
-            english: "Page Down",
-        },
-    ),
-    (
-        "Enter",
-        TextEntry {
-            key: "base.key.enter",
-            english: "Enter",
-        },
-    ),
-    (
-        "Space",
-        TextEntry {
-            key: "base.key.space",
-            english: "Space",
-        },
-    ),
-    (
-        "Escape",
-        TextEntry {
-            key: "base.key.escape",
-            english: "Escape",
-        },
-    ),
-    (
-        "Tab",
-        TextEntry {
-            key: "base.key.tab",
-            english: "Tab",
-        },
-    ),
-    (
-        "Backspace",
-        TextEntry {
-            key: "base.key.backspace",
-            english: "Backspace",
-        },
-    ),
-    (
-        "ArrowUp",
-        TextEntry {
-            key: "base.key.up",
-            english: "Up",
-        },
-    ),
-    (
-        "ArrowDown",
-        TextEntry {
-            key: "base.key.down",
-            english: "Down",
-        },
-    ),
-    (
-        "ArrowLeft",
-        TextEntry {
-            key: "base.key.left",
-            english: "Left",
-        },
-    ),
-    (
-        "ArrowRight",
-        TextEntry {
-            key: "base.key.right",
-            english: "Right",
-        },
-    ),
-];
+    /// Section 10.15: the name of the Units icon, its tooltip.
+    pub const UNITS_ICON: TextEntry = entry("base.units_icon", "Units");
 
-/// "Ctrl", in front of a key held with Ctrl.
-pub const KEY_CTRL: TextEntry = TextEntry {
-    key: "base.key.ctrl",
-    english: "Ctrl",
-};
+    /// The names of the team entries of section 12.6, in the order of the
+    /// table: `TEAM_NAMES[n - 1]` names entry n. They are text, so they live
+    /// here and not in `render`'s team table (section 5.5).
+    pub const TEAM_NAMES: [TextEntry; 8] = [
+        entry("base.team.1", "Orange"),
+        entry("base.team.2", "Sky blue"),
+        entry("base.team.3", "Green"),
+        entry("base.team.4", "Yellow"),
+        entry("base.team.5", "Blue"),
+        entry("base.team.6", "Vermilion"),
+        entry("base.team.7", "Purple"),
+        entry("base.team.8", "Grey"),
+    ];
 
-/// "Alt", in front of a key held with Alt.
-pub const KEY_ALT: TextEntry = TextEntry {
-    key: "base.key.alt",
-    english: "Alt",
-};
+    /// The words for the keys that are named by a word, for [`key_label`]:
+    /// each a physical key name (section 12.10) and its text. Letters, digits,
+    /// marks and function keys are written as they are printed on the key.
+    pub const KEY_NAMES: [(&str, TextEntry); 15] = [
+        ("Delete", entry("base.key.delete", "Delete")),
+        ("Insert", entry("base.key.insert", "Insert")),
+        ("Home", entry("base.key.home", "Home")),
+        ("End", entry("base.key.end", "End")),
+        ("PageUp", entry("base.key.page_up", "Page Up")),
+        ("PageDown", entry("base.key.page_down", "Page Down")),
+        ("Enter", entry("base.key.enter", "Enter")),
+        ("Space", entry("base.key.space", "Space")),
+        ("Escape", entry("base.key.escape", "Escape")),
+        ("Tab", entry("base.key.tab", "Tab")),
+        ("Backspace", entry("base.key.backspace", "Backspace")),
+        ("ArrowUp", entry("base.key.up", "Up")),
+        ("ArrowDown", entry("base.key.down", "Down")),
+        ("ArrowLeft", entry("base.key.left", "Left")),
+        ("ArrowRight", entry("base.key.right", "Right")),
+    ];
 
-/// A key of the number pad: "Numpad 5", "Numpad +".
-pub const KEY_NUMPAD: TextEntry = TextEntry {
-    key: "base.key.numpad",
-    english: "Numpad N",
-};
+    /// "Ctrl", in front of a key held with Ctrl.
+    pub const KEY_CTRL: TextEntry = entry("base.key.ctrl", "Ctrl");
 
-/// The kind names of section 12.1, in the order of the kinds (`kind as
-/// usize`): what every screen calls a kind.
-pub const KIND_NAMES: [TextEntry; UnitKind::COUNT] = [
-    name_entry("base.kind.striker", "Striker"),
-    name_entry("base.kind.sentinel", "Sentinel"),
-    name_entry("base.kind.ranger", "Ranger"),
-    name_entry("base.kind.scout", "Scout"),
-    name_entry("base.kind.bruiser", "Bruiser"),
-    name_entry("base.kind.artillery", "Artillery"),
-    name_entry("base.kind.chaff", "Chaff"),
-    name_entry("base.kind.sniper", "Sniper"),
-    name_entry("base.kind.skirmisher", "Skirmisher"),
-    name_entry("base.kind.dragoon", "Dragoon"),
-    name_entry("base.kind.berserker", "Berserker"),
-    name_entry("base.kind.shield", "Shield"),
-    name_entry("base.kind.interceptor", "Interceptor"),
-];
+    /// "Alt", in front of a key held with Alt.
+    pub const KEY_ALT: TextEntry = entry("base.key.alt", "Alt");
 
-/// The pack names of section 12.2, in the order of the kinds (`kind as
-/// usize`): what every screen calls a pack.
-pub const PACK_NAMES: [TextEntry; UnitKind::COUNT] = [
-    name_entry("base.pack.striker", "Strikers"),
-    name_entry("base.pack.sentinel", "Sentinels"),
-    name_entry("base.pack.ranger", "Rangers"),
-    name_entry("base.pack.scout", "Scouts"),
-    name_entry("base.pack.bruiser", "Bruisers"),
-    name_entry("base.pack.artillery", "Artillery"),
-    name_entry("base.pack.chaff", "Chaff"),
-    name_entry("base.pack.sniper", "Sniper"),
-    name_entry("base.pack.skirmisher", "Skirmishers"),
-    name_entry("base.pack.dragoon", "Dragoons"),
-    name_entry("base.pack.berserker", "Berserkers"),
-    name_entry("base.pack.shield", "Shields"),
-    name_entry("base.pack.interceptor", "Interceptors"),
-];
+    /// A key of the number pad: "Numpad 5", "Numpad +".
+    pub const KEY_NUMPAD: TextEntry = entry("base.key.numpad", "Numpad N");
 
-const fn name_entry(key: &'static str, english: &'static str) -> TextEntry {
-    TextEntry { key, english }
+    /// The kind names of section 12.1, in the order of the kinds (`kind as
+    /// usize`): what every screen calls a kind.
+    pub const KIND_NAMES: [TextEntry; UnitKind::COUNT] = [
+        entry("base.kind.striker", "Striker"),
+        entry("base.kind.sentinel", "Sentinel"),
+        entry("base.kind.ranger", "Ranger"),
+        entry("base.kind.scout", "Scout"),
+        entry("base.kind.bruiser", "Bruiser"),
+        entry("base.kind.artillery", "Artillery"),
+        entry("base.kind.chaff", "Chaff"),
+        entry("base.kind.sniper", "Sniper"),
+        entry("base.kind.skirmisher", "Skirmisher"),
+        entry("base.kind.dragoon", "Dragoon"),
+        entry("base.kind.berserker", "Berserker"),
+        entry("base.kind.shield", "Shield"),
+        entry("base.kind.interceptor", "Interceptor"),
+    ];
+
+    /// The pack names of section 12.2, in the order of the kinds (`kind as
+    /// usize`): what every screen calls a pack.
+    pub const PACK_NAMES: [TextEntry; UnitKind::COUNT] = [
+        entry("base.pack.striker", "Strikers"),
+        entry("base.pack.sentinel", "Sentinels"),
+        entry("base.pack.ranger", "Rangers"),
+        entry("base.pack.scout", "Scouts"),
+        entry("base.pack.bruiser", "Bruisers"),
+        entry("base.pack.artillery", "Artillery"),
+        entry("base.pack.chaff", "Chaff"),
+        entry("base.pack.sniper", "Sniper"),
+        entry("base.pack.skirmisher", "Skirmishers"),
+        entry("base.pack.dragoon", "Dragoons"),
+        entry("base.pack.berserker", "Berserkers"),
+        entry("base.pack.shield", "Shields"),
+        entry("base.pack.interceptor", "Interceptors"),
+    ];
 }
 
 /// The name of a kind, as the interface shows it: "Striker" (section
@@ -376,76 +222,6 @@ pub fn kind_name(kind: UnitKind) -> &'static str {
 pub fn pack_name(kind: UnitKind) -> &'static str {
     text(&PACK_NAMES[kind as usize])
 }
-
-/// The base's part of the text table: the texts several screens share.
-pub const TEXT: &[TextEntry] = &[
-    PLAYER_FALLBACK,
-    LIFE_POINTS,
-    BANNER_WAITING_FOR_OTHERS,
-    BANNER_WAITING_FOR,
-    BANNER_DISCONNECTED,
-    BANNER_CONNECTION_LOST,
-    CANCEL,
-    CHAT_TITLE,
-    CHAT_MESSAGES,
-    CHAT_FIELD,
-    CHAT_COUNT,
-    CHAT_MUTE,
-    CHAT_UNMUTE,
-    CHAT_MUTED,
-    TEAM_NAMES[0],
-    TEAM_NAMES[1],
-    TEAM_NAMES[2],
-    TEAM_NAMES[3],
-    TEAM_NAMES[4],
-    TEAM_NAMES[5],
-    TEAM_NAMES[6],
-    TEAM_NAMES[7],
-    KEY_NAMES[0].1,
-    KEY_NAMES[1].1,
-    KEY_NAMES[2].1,
-    KEY_NAMES[3].1,
-    KEY_NAMES[4].1,
-    KEY_NAMES[5].1,
-    KEY_NAMES[6].1,
-    KEY_NAMES[7].1,
-    KEY_NAMES[8].1,
-    KEY_NAMES[9].1,
-    KEY_NAMES[10].1,
-    KEY_NAMES[11].1,
-    KEY_NAMES[12].1,
-    KEY_NAMES[13].1,
-    KEY_NAMES[14].1,
-    KEY_CTRL,
-    KEY_ALT,
-    KEY_NUMPAD,
-    KIND_NAMES[0],
-    KIND_NAMES[1],
-    KIND_NAMES[2],
-    KIND_NAMES[3],
-    KIND_NAMES[4],
-    KIND_NAMES[5],
-    KIND_NAMES[6],
-    KIND_NAMES[7],
-    KIND_NAMES[8],
-    KIND_NAMES[9],
-    KIND_NAMES[10],
-    KIND_NAMES[11],
-    KIND_NAMES[12],
-    PACK_NAMES[0],
-    PACK_NAMES[1],
-    PACK_NAMES[2],
-    PACK_NAMES[3],
-    PACK_NAMES[4],
-    PACK_NAMES[5],
-    PACK_NAMES[6],
-    PACK_NAMES[7],
-    PACK_NAMES[8],
-    PACK_NAMES[9],
-    PACK_NAMES[10],
-    PACK_NAMES[11],
-    PACK_NAMES[12],
-];
 
 // ---------------------------------------------------------------------------
 // Words and numbers.
@@ -509,6 +285,68 @@ pub fn thousands(value: i64) -> String {
     out
 }
 
+/// A whole number of the data, as the interface writes it: "2,200". The
+/// tables hold whole numbers where the interface shows them; a fraction is
+/// cut off.
+pub(crate) fn whole(value: Fx) -> String {
+    thousands(i64::from(value.raw() >> Fx::FRACTION_BITS))
+}
+
+/// A number with a fraction, such as attacks per second: two decimals at
+/// most and one at least, "1.0", "1.5", "0.75".
+pub(crate) fn decimal(value: Fx) -> String {
+    let shown = format!("{:.2}", f64::from(value.raw()) / f64::from(Fx::ONE.raw()));
+    match shown.strip_suffix('0') {
+        Some(cut) if !cut.ends_with('.') => cut.to_string(),
+        _ => shown,
+    }
+}
+
+/// A summed statistic, a raw `Fx` sum, as a whole number cut down: "2,930".
+pub fn raw_sum(raw: i64) -> String {
+    thousands(raw >> Fx::FRACTION_BITS)
+}
+
+/// HP as the card shows it: rounded up, so a living unit never shows 0.
+pub fn hp(value: Fx) -> String {
+    let one = i64::from(Fx::ONE.raw());
+    thousands((i64::from(value.raw()) + one - 1).div_euclid(one))
+}
+
+/// A number of the game as the panel shows it: whole numbers with commas
+/// ("1,500"), others with up to two decimals ("1.5").
+pub(crate) fn number(value: Fx) -> String {
+    let raw = i64::from(value.raw());
+    let one = 1_i64 << Fx::FRACTION_BITS;
+    if raw % one == 0 {
+        return thousands(raw / one);
+    }
+    // Hundredths, rounded half away from zero, in whole numbers.
+    let hundredths = (raw * 100 + raw.signum() * one / 2) / one;
+    let whole = hundredths / 100;
+    let part = (hundredths % 100).abs();
+    let sign = if hundredths < 0 && whole == 0 {
+        "-"
+    } else {
+        ""
+    };
+    let mut words = format!("{sign}{}.{part:02}", thousands(whole));
+    while words.ends_with('0') {
+        words.pop();
+    }
+    if words.ends_with('.') {
+        words.pop();
+    }
+    words
+}
+
+/// A number of the simulation as a float, for drawing only: a position or
+/// a length in world units.
+pub(crate) fn world_units(value: Fx) -> f32 {
+    // An `Fx` is exact in an `f64`; the drawing needs no more than an `f32`.
+    (f64::from(value.raw()) / f64::from(Fx::ONE.raw())) as f32
+}
+
 /// A time as minutes and seconds, "0:43", from milliseconds. A part second
 /// counts as a whole one, so the time shows 0:00 only when nothing is left.
 pub fn clock(ms: u64) -> String {
@@ -535,8 +373,25 @@ pub fn display_name(name: &str, slot: Slot) -> String {
     }
 }
 
-/// R7.3: a display name is never longer than 24 characters.
-const MAX_NAME_CHARS: usize = 24;
+/// R7.3: a display name is never longer than 24 characters. The fields a
+/// player types a name into take no more.
+pub const MAX_NAME_CHARS: usize = protocol::message::MAX_NAME_CHARS;
+
+/// Small muted text: what a panel says beside its numbers.
+pub fn small_muted(words: impl Into<String>) -> RichText {
+    RichText::new(words)
+        .text_style(TextStyle::Small)
+        .color(colour(COLOURS.muted_text))
+}
+
+/// A thin line between the parts of a panel, with half an item's spacing
+/// above and below.
+pub fn divider(ui: &mut Ui) {
+    ui.add_space(ITEM_SPACING_POINTS / 2.0);
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 1.0), Sense::hover());
+    ui.painter().rect_filled(rect, 0, colour(DIVIDER));
+    ui.add_space(ITEM_SPACING_POINTS / 2.0);
+}
 
 /// The label of a key chord as a player reads it, for the Build screen's hint
 /// line and tooltips (section 10.5) and the Controls page (section 10.9):
@@ -672,7 +527,7 @@ fn mesh_in(triangles: &[Triangle], rect: Rect, fill: Color32) -> Mesh {
 pub fn paint_swatch(painter: &Painter, rect: Rect, team: &TeamRow, ink: &[Triangle]) {
     let painter = painter.with_clip_rect(painter.clip_rect().intersect(rect));
     painter.rect_filled(rect, 0, colour(team.colour));
-    painter.add(mesh_in(ink, rect, colour(INK)));
+    painter.add(mesh_in(ink, rect, colour(PATTERN_INK)));
     painter.rect_stroke(
         rect,
         0,
@@ -685,9 +540,6 @@ pub fn paint_swatch(painter: &Painter, rect: Rect, team: &TeamRow, ink: &[Triang
 /// pattern's ink on a unit and a swatch. The same as `render`'s
 /// `WorldColours::pattern_ink`, which a test checks.
 pub const PATTERN_INK: Rgb = Rgb::hex(0x14171C);
-
-/// The ink colour, as this file names it.
-const INK: Rgb = PATTERN_INK;
 
 /// Paints an empty seat's swatch: the outline alone.
 fn paint_empty_swatch(painter: &Painter, rect: Rect) {
@@ -720,23 +572,6 @@ pub fn team_swatch(ui: &mut Ui, looks: &Looks, entry: u8, weight: TeamPatterns) 
         }
     }
     response
-}
-
-/// Adds a team swatch and the player's name beside it in normal text: how a
-/// team is shown in the interface (section 12.6; W4: never by colour
-/// alone).
-pub fn player_label(
-    ui: &mut Ui,
-    looks: &Looks,
-    entry: u8,
-    weight: TeamPatterns,
-    name: &str,
-) -> Response {
-    ui.horizontal(|ui| {
-        team_swatch(ui, looks, entry, weight);
-        ui.label(name);
-    })
-    .response
 }
 
 /// Paints a kind's shape into `rect`, filled with `fill`, turned to face up
@@ -822,6 +657,13 @@ pub fn match_entry(view: &MatchView<'_>, slot: Slot) -> u8 {
         .map_or(0, |player| player.colour)
 }
 
+/// The team colour of the player in `slot` of a match, which a kind's icon
+/// or a chart's line is drawn in; the text colour for a slot with no player
+/// or no entry.
+pub fn team_colour(looks: &Looks, view: &MatchView<'_>, slot: Slot) -> Color32 {
+    (looks.team)(match_entry(view, slot)).map_or(colour(COLOURS.text), |team| colour(team.colour))
+}
+
 /// The players of a match in the order the heads-up display shows them:
 /// the local player first, then the others in slot order (section 5.4,
 /// "The local player").
@@ -899,6 +741,13 @@ pub fn warning_sign(ui: &mut Ui) -> Response {
     response
 }
 
+/// An alert in the line being laid out (R11.4: "Alerts carry an icon and
+/// words"): the warning sign, then the words in the warning colour.
+pub fn alert_words(ui: &mut Ui, words: &str) -> Response {
+    let _ = warning_sign(ui);
+    ui.label(RichText::new(words).color(colour(COLOURS.warning)))
+}
+
 /// The top bar of a match screen (section 10.1, "Bars" and "Banner"), one
 /// line high: `left` adds the screen's own items from the left edge (the
 /// round, the timer, gold ...); the banner line, when the view has one, is
@@ -940,8 +789,7 @@ pub fn match_top_bar_with(
                             .layout(Layout::right_to_left(Align::Center)),
                         |ui| {
                             if units_icon {
-                                icon_pressed =
-                                    crate::screens::units::icon_button(ui, false).clicked();
+                                icon_pressed = units_icon_button(ui, false).clicked();
                                 ui.add_space(ITEM_SPACING_POINTS);
                             }
                             lp_strip(ui, &looks, in_match, weight);
@@ -1211,20 +1059,52 @@ fn paint_speaker(painter: &Painter, rect: Rect, muted: bool) {
     }
 }
 
-/// The name of the player in `slot` in a lobby or a match, as shown; in a
-/// view with no players, "Player" and the slot number plus 1.
-pub fn name_in_view(view: &View<'_>, slot: Slot) -> String {
-    match &view.place {
-        Place::Match(in_match) => match_name(in_match, slot),
-        Place::Lobby(lobby) => {
-            let name = lobby
-                .lobby
-                .seats
-                .iter()
-                .find(|seat| seat.slot == slot.0)
-                .map_or("", |seat| seat.name.as_str());
-            display_name(name, slot)
-        }
-        Place::Menu => display_name("", slot),
+/// The Units icon (section 10.15): an open book on a button one control
+/// high and as wide, named "Units" by its tooltip, also on keyboard focus
+/// (R11.7). `pressed` draws it pressed in, as the guide's own icon is while
+/// the guide is open: the background colour with a full outline in the
+/// text colour, so it does not rely on colour (W4).
+pub fn units_icon_button(ui: &mut Ui, pressed: bool) -> Response {
+    let (rect, response) = ui.allocate_exact_size(Vec2::splat(ICON_BUTTON_POINTS), Sense::click());
+    let name = text(&UNITS_ICON);
+    response.widget_info(|| {
+        egui::WidgetInfo::selected(egui::accesskit::Role::Button, true, pressed, name)
+    });
+    if ui.is_rect_visible(rect) {
+        let painter = ui.painter();
+        let (fill_colour, outline) = if pressed {
+            (colour(COLOURS.background), colour(COLOURS.text))
+        } else {
+            (
+                colour(COLOURS.raised),
+                colour(super::theme::CONTROL_OUTLINE),
+            )
+        };
+        painter.rect_filled(rect, super::theme::CORNER_RADIUS_POINTS, fill_colour);
+        painter.rect_stroke(
+            rect,
+            super::theme::CORNER_RADIUS_POINTS,
+            Stroke::new(OUTLINE_POINTS, outline),
+            StrokeKind::Inside,
+        );
+        paint_book(painter, rect, colour(COLOURS.text));
+    }
+    focus::tooltip(response, name)
+}
+
+/// An open book, two pages meeting at the spine, in `rect`.
+fn paint_book(painter: &Painter, rect: Rect, ink: Color32) {
+    let s = rect.height() / 32.0;
+    let c = rect.center();
+    let p = |x: f32, y: f32| egui::pos2(c.x + x * s, c.y + y * s);
+    let stroke = Stroke::new(1.5 * s.max(1.0), ink);
+    for side in [-1.0, 1.0] {
+        let page = vec![
+            p(0.0, -6.0),
+            p(10.0 * side, -9.0),
+            p(10.0 * side, 7.0),
+            p(0.0, 10.0),
+        ];
+        painter.add(egui::Shape::closed_line(page, stroke));
     }
 }

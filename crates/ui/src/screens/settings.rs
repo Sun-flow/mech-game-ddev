@@ -20,7 +20,6 @@
 //! bindings, by the rules of `settings::Bindings` (section 12.10).
 
 mod rows;
-pub(super) mod shared;
 
 #[cfg(test)]
 mod tests;
@@ -33,15 +32,15 @@ use egui::{
 use settings::{Action, BindError, KeyChord, Settings};
 
 use self::rows::{Kind, Page, Row};
-use self::shared::{Step, dialog, primary_button, stepper};
 use crate::base::context::{ScreenContext, text};
+use crate::base::controls::{self, Step, dialog, primary_button, stepper};
 use crate::base::focus::{self, Group, GroupAxis};
 use crate::base::pieces::{CANCEL, NUMBER, fill, key_label};
-use crate::base::text::TextEntry;
+use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{
     COLOURS, CONTROL_HEIGHT_POINTS, CONTROL_OUTLINE, CORNER_RADIUS_POINTS, HEADING_POINTS,
-    ITEM_SPACING_POINTS, OUTLINE_POINTS, PANEL_CORNER_RADIUS_POINTS, PANEL_MARGIN_POINTS,
-    SMALL_POINTS, colour, font,
+    ITEM_SPACING_POINTS, OUTLINE_POINTS, PANEL_MARGIN_POINTS, SMALL_POINTS, colour, font,
+    panel_frame,
 };
 use crate::frame::{AppRequest, AppStatus};
 
@@ -427,26 +426,22 @@ fn draw(context: &mut ScreenContext<'_, '_>, state: &mut State, intents: &mut Ve
     in_rect(ui, list, |ui| page_list(ui, state, effective));
     let page = Page::at(state.pages.current());
     in_rect(ui, page_rect, |ui| {
-        egui::Frame::new()
-            .fill(colour(COLOURS.panel))
-            .corner_radius(PANEL_CORNER_RADIUS_POINTS)
-            .inner_margin(PANEL_MARGIN_POINTS)
-            .show(ui, |ui| {
-                ui.set_min_size(ui.available_size());
-                ui.label(RichText::new(text(page_text(page))).heading());
-                egui::ScrollArea::vertical()
-                    .id_salt(("settings_page", page as u8))
-                    .auto_shrink([false, false])
-                    .show(ui, |ui| {
-                        let mut drawer = PageDrawer {
-                            staged: &mut state.staged,
-                            effective,
-                            app,
-                            intents,
-                        };
-                        drawer.page(ui, page);
-                    });
-            });
+        panel_frame().show(ui, |ui| {
+            ui.set_min_size(ui.available_size());
+            ui.label(RichText::new(text(page_text(page))).heading());
+            egui::ScrollArea::vertical()
+                .id_salt(("settings_page", page as u8))
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    let mut drawer = PageDrawer {
+                        staged: &mut state.staged,
+                        effective,
+                        app,
+                        intents,
+                    };
+                    drawer.page(ui, page);
+                });
+        });
     });
     let changed = state.any_changed(effective);
     in_rect(ui, buttons, |ui| {
@@ -461,8 +456,8 @@ fn draw(context: &mut ScreenContext<'_, '_>, state: &mut State, intents: &mut Ve
     });
     // Apply and Back sit at the right edge, added after the reset buttons
     // so that Tab reaches them in reading order.
-    let back_width = shared::button_width(ui, text(&BACK));
-    let apply_width = shared::button_width(ui, text(&APPLY));
+    let back_width = controls::button_width(ui, text(&BACK));
+    let apply_width = controls::button_width(ui, text(&APPLY));
     let back_rect = Rect::from_min_max(
         egui::pos2(buttons.right() - back_width, buttons.top()),
         buttons.max,
@@ -683,8 +678,8 @@ impl PageDrawer<'_, '_> {
     fn bindings(&mut self, ui: &mut Ui) {
         let width = ui.available_width();
         let key_width = 88.0;
-        let change = shared::button_width(ui, text(&CHANGE));
-        let clear = shared::button_width(ui, text(&CLEAR));
+        let change = controls::button_width(ui, text(&CHANGE));
+        let clear = controls::button_width(ui, text(&CLEAR));
         let slot_width = key_width + change + clear + ITEM_SPACING_POINTS * 2.0;
         let label_width = 220.0;
         let one_line = width >= label_width + 2.0 * slot_width + 3.0 * ITEM_SPACING_POINTS;
@@ -852,307 +847,310 @@ const ACTION: &str = "ACTION";
 /// The placeholder of a key: "KEY is already used by ACTION.".
 const KEY: &str = "KEY";
 
-const fn entry(key: &'static str, english: &'static str) -> TextEntry {
-    TextEntry { key, english }
+texts! {
+    /// The screen's part of the text table.
+    pub const TEXT;
+
+    /// The screen's heading.
+    pub const TITLE: TextEntry = entry("settings.title", "Settings");
+    /// The page list.
+    pub const PAGE_DISPLAY: TextEntry = entry("settings.page.display", "Display");
+    /// The page list.
+    pub const PAGE_CONTROLS: TextEntry = entry("settings.page.controls", "Controls");
+    /// The page list.
+    pub const PAGE_INTERFACE: TextEntry = entry("settings.page.interface", "Interface");
+    /// The page list.
+    pub const PAGE_NETWORK: TextEntry = entry("settings.page.network", "Network");
+    /// The page list.
+    pub const PAGE_LOGGING: TextEntry = entry("settings.page.logging", "Logging");
+    /// "Reset this page" on each page.
+    pub const RESET_PAGE: TextEntry = entry("settings.reset_page", "Reset this page");
+    /// "Reset everything".
+    pub const RESET_ALL: TextEntry = entry("settings.reset_all", "Reset everything");
+    /// Apply.
+    pub const APPLY: TextEntry = entry("settings.apply", "Apply");
+    /// Back.
+    pub const BACK: TextEntry = entry("settings.back", "Back");
+    /// The mark of a changed row.
+    pub const CHANGED: TextEntry = entry("settings.changed", "changed");
+
+    /// Display.
+    pub const MODE: TextEntry = entry("settings.mode", "Mode");
+    /// Display.
+    pub const MONITOR: TextEntry = entry("settings.monitor", "Monitor");
+    /// Display, exclusive mode only.
+    pub const RESOLUTION: TextEntry = entry("settings.resolution", "Resolution and refresh rate");
+    /// Display.
+    pub const VSYNC: TextEntry = entry("settings.vsync", "Vertical sync");
+    /// Display.
+    pub const FRAME_CAP: TextEntry = entry("settings.frame_cap", "Frame-rate cap");
+    /// Display.
+    pub const INTERFACE_SCALE: TextEntry = entry("settings.interface_scale", "Interface scale");
+    /// Display: "Exclusive mode unavailable (Wayland)".
+    pub const EXCLUSIVE_UNAVAILABLE: TextEntry = entry(
+        "settings.exclusive_unavailable",
+        "Exclusive fullscreen is not available on this display system.",
+    );
+    /// A display mode.
+    pub const MODE_WINDOWED: TextEntry = entry("settings.mode.windowed", "Windowed");
+    /// A display mode.
+    pub const MODE_BORDERLESS: TextEntry = entry("settings.mode.borderless", "Borderless");
+    /// A display mode.
+    pub const MODE_EXCLUSIVE: TextEntry = entry("settings.mode.exclusive", "Exclusive");
+    /// The monitor setting's empty value, the primary monitor.
+    pub const PRIMARY_MONITOR: TextEntry = entry("settings.monitor.primary", "Primary monitor");
+    /// The resolution setting's zero value, the monitor's current mode.
+    pub const CURRENT_MODE: TextEntry = entry("settings.resolution.current", "Current mode");
+    /// A video mode: width, height and refresh rate.
+    pub const VIDEO_MODE: TextEntry = entry("settings.resolution.mode", "W x H, R Hz");
+
+    /// Controls.
+    pub const PAN_SPEED: TextEntry = entry("settings.pan_speed", "Pan speed");
+    /// Controls.
+    pub const ZOOM_SPEED: TextEntry = entry("settings.zoom_speed", "Zoom speed");
+    /// Controls.
+    pub const ROTATION_SPEED: TextEntry = entry("settings.rotation_speed", "Rotation speed");
+    /// Controls.
+    pub const EDGE_SCROLLING: TextEntry = entry("settings.edge_scrolling", "Edge scrolling");
+    /// Controls.
+    pub const CAMERA_EASING: TextEntry = entry("settings.camera_easing", "Camera easing");
+    /// Controls: the accessibility setting of section 12.11 (Q148).
+    pub const ARROWS_MOVE_PACKS: TextEntry =
+        entry("settings.arrows_move_packs", "Arrow keys move packs");
+    /// Controls: the line under "Arrow keys move packs" (section 10.9).
+    pub const ARROWS_MOVE_PACKS_NOTE: TextEntry = entry(
+        "settings.arrows_move_packs.note",
+        "Accessibility: on the Build screen the arrow keys move the selected packs, not the camera",
+    );
+    /// Controls: the heading of the key list's first column.
+    pub const COLUMN_ACTION: TextEntry = entry("settings.column.action", "Action");
+    /// Controls: the first key slot.
+    pub const COLUMN_FIRST: TextEntry = entry("settings.column.first", "First key");
+    /// Controls: the second key slot.
+    pub const COLUMN_SECOND: TextEntry = entry("settings.column.second", "Second key");
+    /// Controls: an empty key slot.
+    pub const KEY_NONE: TextEntry = entry("settings.key.none", "none");
+    /// Controls: a key slot's Change.
+    pub const CHANGE: TextEntry = entry("settings.key.change", "Change");
+    /// Controls: a key slot's Clear.
+    pub const CLEAR: TextEntry = entry("settings.key.clear", "Clear");
+    /// Controls: the heading of the fixed keys.
+    pub const FIXED_KEYS: TextEntry = entry("settings.fixed", "Fixed keys and buttons");
+
+    /// Interface.
+    pub const REDUCED_MOTION: TextEntry = entry("settings.reduced_motion", "Reduced motion");
+    /// Interface.
+    pub const TEAM_PATTERNS: TextEntry = entry("settings.team_patterns", "Team patterns");
+    /// Interface.
+    pub const HEALTH_BARS: TextEntry = entry("settings.health_bars", "Health bars");
+    /// Interface.
+    pub const DAMAGE_NUMBERS: TextEntry = entry("settings.damage_numbers", "Damage numbers");
+    /// Team patterns.
+    pub const PATTERNS_NORMAL: TextEntry = entry("settings.team_patterns.normal", "Normal");
+    /// Team patterns.
+    pub const PATTERNS_BOLD: TextEntry = entry("settings.team_patterns.bold", "Bold");
+    /// Health bars.
+    pub const HEALTH_ALWAYS: TextEntry = entry("settings.health_bars.always", "Always");
+    /// Health bars.
+    pub const HEALTH_DAMAGED: TextEntry = entry("settings.health_bars.damaged", "When damaged");
+    /// Health bars.
+    pub const HEALTH_NEVER: TextEntry = entry("settings.health_bars.never", "Never");
+
+    /// Network.
+    pub const DISPLAY_NAME: TextEntry = entry("settings.display_name", "Display name");
+    /// Network: the heading the relay address is under.
+    pub const ADVANCED: TextEntry = entry("settings.advanced", "Advanced");
+    /// Network, under "Advanced".
+    pub const RELAY: TextEntry = entry("settings.relay", "Relay address");
+
+    /// Logging.
+    pub const EVENT_LEVEL: TextEntry = entry("settings.event_level", "Game event level");
+    /// Logging.
+    pub const DIAG_LEVEL: TextEntry = entry("settings.diag_level", "Diagnostics level");
+    /// Logging.
+    pub const NETWORK_DIAGNOSTICS: TextEntry =
+        entry("settings.network_diagnostics", "Network diagnostics");
+    /// Logging: what network diagnostics does, under its name.
+    pub const NETWORK_DIAGNOSTICS_NOTE: TextEntry = entry(
+        "settings.network_diagnostics.note",
+        "Records network addresses in the diagnostics log",
+    );
+    /// Logging.
+    pub const OPEN_DATA_FOLDER: TextEntry = entry("settings.open_data_folder", "Open data folder");
+    /// Logging: the log folder is the default one.
+    pub const LOG_FOLDER_DEFAULT: TextEntry =
+        entry("settings.log_folder.default", "Log folder: default");
+    /// Logging: the log folder was set in the file or with `--log-dir`.
+    pub const LOG_FOLDER_CUSTOM: TextEntry =
+        entry("settings.log_folder.custom", "Log folder: custom");
+    /// Game event level.
+    pub const EVENTS_NORMAL: TextEntry = entry("settings.event_level.normal", "Normal");
+    /// Game event level.
+    pub const EVENTS_DETAIL: TextEntry = entry("settings.event_level.detail", "Detail");
+    /// Diagnostics level.
+    pub const DIAG_ERROR: TextEntry = entry("settings.diag_level.error", "Error");
+    /// Diagnostics level.
+    pub const DIAG_WARN: TextEntry = entry("settings.diag_level.warn", "Warn");
+    /// Diagnostics level.
+    pub const DIAG_INFO: TextEntry = entry("settings.diag_level.info", "Info");
+    /// Diagnostics level.
+    pub const DIAG_DEBUG: TextEntry = entry("settings.diag_level.debug", "Debug");
+
+    /// A switch that is off; also the frame-rate cap's "Off".
+    pub const OFF: TextEntry = entry("settings.off", "Off");
+    /// A switch that is on.
+    pub const ON: TextEntry = entry("settings.on", "On");
+    /// A percentage: interface scale, pan and zoom speed.
+    pub const UNIT_PERCENT: TextEntry = entry("settings.unit.percent", "N%");
+    /// The rotation speed.
+    pub const UNIT_DEGREES: TextEntry = entry("settings.unit.degrees", "N° per second");
+    /// The camera easing.
+    pub const UNIT_MS: TextEntry = entry("settings.unit.ms", "N ms");
+    /// The frame-rate cap.
+    pub const UNIT_FPS: TextEntry = entry("settings.unit.fps", "N fps");
+
+    /// "Changed: ... Back asks".
+    pub const DISCARD_QUESTION: TextEntry = entry("settings.discard.question", "Discard changes?");
+    /// The discard question's action.
+    pub const DISCARD: TextEntry = entry("settings.discard", "Discard");
+    /// The discard question's other button, focused.
+    pub const KEEP_EDITING: TextEntry = entry("settings.keep_editing", "Keep editing");
+    /// "Reset this page" asks.
+    pub const RESET_PAGE_QUESTION: TextEntry = entry(
+        "settings.reset_page.question",
+        "Reset this page to its defaults?",
+    );
+    /// "Reset everything" asks.
+    pub const RESET_ALL_QUESTION: TextEntry = entry(
+        "settings.reset_all.question",
+        "Reset every setting to its defaults?",
+    );
+    /// The reset questions' action.
+    pub const RESET: TextEntry = entry("settings.reset", "Reset");
+    /// "Display change applied", with the seconds left.
+    pub const DISPLAY_QUESTION: TextEntry = entry(
+        "settings.display.question",
+        "Keep these settings? The display changed. Reverting in N seconds.",
+    );
+    /// The display question's Keep.
+    pub const KEEP: TextEntry = entry("settings.display.keep", "Keep");
+    /// The display question's Revert, focused.
+    pub const REVERT: TextEntry = entry("settings.display.revert", "Revert");
+    /// "Waiting for a key (rebinding)".
+    pub const WAITING: TextEntry = entry(
+        "settings.key.waiting",
+        "Press a key for ACTION. Escape cancels.",
+    );
+    /// A fixed key pressed alone while waiting for a key.
+    pub const FIXED_KEY_NOTE: TextEntry = entry(
+        "settings.key.fixed",
+        "Tab, Enter, Space, Escape and the arrow keys need Ctrl or Alt.",
+    );
+    /// "On a conflict the page names the other action".
+    pub const CONFLICT: TextEntry =
+        entry("settings.key.conflict", "KEY is already used by ACTION.");
+    /// The conflict's action.
+    pub const SWAP: TextEntry = entry("settings.key.swap", "Swap");
+
+    /// The names of the actions of section 12.10, in the order of
+    /// `Action::ALL`.
+    pub const ACTION_NAMES: [TextEntry; Action::COUNT] = [
+        entry("settings.action.camera_pan_up", "Pan camera up"),
+        entry("settings.action.camera_pan_down", "Pan camera down"),
+        entry("settings.action.camera_pan_left", "Pan camera left"),
+        entry("settings.action.camera_pan_right", "Pan camera right"),
+        entry("settings.action.camera_rotate_left", "Rotate camera left"),
+        entry("settings.action.camera_rotate_right", "Rotate camera right"),
+        entry("settings.action.camera_zoom_in", "Zoom in"),
+        entry("settings.action.camera_zoom_out", "Zoom out"),
+        entry("settings.action.camera_recentre", "Recentre camera"),
+        entry(
+            "settings.action.camera_reset_rotation",
+            "Reset camera rotation",
+        ),
+        entry("settings.action.build_rotate", "Rotate pack"),
+        entry("settings.action.build_sell", "Sell pack"),
+        entry("settings.action.build_undo", "Undo"),
+        entry("settings.action.build_toggle_grid", "Show or hide grid"),
+        entry("settings.action.build_next_pack", "Next pack"),
+        entry("settings.action.build_previous_pack", "Previous pack"),
+        entry("settings.action.build_lock_in", "Lock in"),
+        entry("settings.action.battle_speed_up", "Battle speed up"),
+        entry("settings.action.battle_speed_down", "Battle speed down"),
+        entry("settings.action.battle_inspect_next", "Inspect next unit"),
+        entry(
+            "settings.action.battle_inspect_previous",
+            "Inspect previous unit",
+        ),
+        entry("settings.action.chat_open", "Open chat"),
+        entry("settings.action.gameover_rematch", "Rematch"),
+        entry(
+            "settings.action.display_toggle_fullscreen",
+            "Toggle fullscreen",
+        ),
+        entry("settings.action.feedback_open", "Send feedback"),
+        entry("settings.action.debug_overlay", "Debug overlay"),
+        entry("settings.action.debug_panel", "Debug panel"),
+    ];
+
+    /// The fixed keys and buttons of section 12.10, each with what it does.
+    pub const FIXED: [(TextEntry, TextEntry); 9] = [
+        (
+            entry("settings.fixed.tab", "Tab and Shift+Tab"),
+            entry(
+                "settings.fixed.tab.meaning",
+                "The next and the previous control",
+            ),
+        ),
+        (
+            entry("settings.fixed.enter", "Enter and Space"),
+            entry("settings.fixed.enter.meaning", "Activate"),
+        ),
+        (
+            entry("settings.fixed.escape", "Escape"),
+            entry(
+                "settings.fixed.escape.meaning",
+                "Back, cancel, clear the selection, or the escape menu",
+            ),
+        ),
+        (
+            entry("settings.fixed.arrows", "Arrow keys"),
+            entry(
+                "settings.fixed.arrows.meaning",
+                "Move inside a menu or a group, or change a value; on the field, pan the camera, or with \"Arrow keys move packs\" on, move the selected packs by 10, and pan the camera while none can be moved",
+            ),
+        ),
+        (
+            entry("settings.fixed.shift", "Shift"),
+            entry(
+                "settings.fixed.shift.meaning",
+                "With the arrow keys moving packs, a step of 1; with Next pack, Previous pack, a click or a drag box, add to the selection",
+            ),
+        ),
+        (
+            entry("settings.fixed.left_button", "Left button"),
+            entry(
+                "settings.fixed.left_button.meaning",
+                "Buy from the shop, select, drag and grab; a drag that starts on empty ground draws the selection box; a click on a selected pack grabs it, and the next click puts it down",
+            ),
+        ),
+        (
+            entry("settings.fixed.middle_button", "Middle button"),
+            entry("settings.fixed.middle_button.meaning", "Drag the camera"),
+        ),
+        (
+            entry("settings.fixed.right_button", "Right button"),
+            entry("settings.fixed.right_button.meaning", "Drag the camera"),
+        ),
+        (
+            entry("settings.fixed.wheel", "Wheel"),
+            entry(
+                "settings.fixed.wheel.meaning",
+                "Scroll the panel or list under the cursor; zoom over the arena",
+            ),
+        ),
+    ];
 }
-
-/// The screen's heading.
-pub const TITLE: TextEntry = entry("settings.title", "Settings");
-/// The page list.
-pub const PAGE_DISPLAY: TextEntry = entry("settings.page.display", "Display");
-/// The page list.
-pub const PAGE_CONTROLS: TextEntry = entry("settings.page.controls", "Controls");
-/// The page list.
-pub const PAGE_INTERFACE: TextEntry = entry("settings.page.interface", "Interface");
-/// The page list.
-pub const PAGE_NETWORK: TextEntry = entry("settings.page.network", "Network");
-/// The page list.
-pub const PAGE_LOGGING: TextEntry = entry("settings.page.logging", "Logging");
-/// "Reset this page" on each page.
-pub const RESET_PAGE: TextEntry = entry("settings.reset_page", "Reset this page");
-/// "Reset everything".
-pub const RESET_ALL: TextEntry = entry("settings.reset_all", "Reset everything");
-/// Apply.
-pub const APPLY: TextEntry = entry("settings.apply", "Apply");
-/// Back.
-pub const BACK: TextEntry = entry("settings.back", "Back");
-/// The mark of a changed row.
-pub const CHANGED: TextEntry = entry("settings.changed", "changed");
-
-/// Display.
-pub const MODE: TextEntry = entry("settings.mode", "Mode");
-/// Display.
-pub const MONITOR: TextEntry = entry("settings.monitor", "Monitor");
-/// Display, exclusive mode only.
-pub const RESOLUTION: TextEntry = entry("settings.resolution", "Resolution and refresh rate");
-/// Display.
-pub const VSYNC: TextEntry = entry("settings.vsync", "Vertical sync");
-/// Display.
-pub const FRAME_CAP: TextEntry = entry("settings.frame_cap", "Frame-rate cap");
-/// Display.
-pub const INTERFACE_SCALE: TextEntry = entry("settings.interface_scale", "Interface scale");
-/// Display: "Exclusive mode unavailable (Wayland)".
-pub const EXCLUSIVE_UNAVAILABLE: TextEntry = entry(
-    "settings.exclusive_unavailable",
-    "Exclusive fullscreen is not available on this display system.",
-);
-/// A display mode.
-pub const MODE_WINDOWED: TextEntry = entry("settings.mode.windowed", "Windowed");
-/// A display mode.
-pub const MODE_BORDERLESS: TextEntry = entry("settings.mode.borderless", "Borderless");
-/// A display mode.
-pub const MODE_EXCLUSIVE: TextEntry = entry("settings.mode.exclusive", "Exclusive");
-/// The monitor setting's empty value, the primary monitor.
-pub const PRIMARY_MONITOR: TextEntry = entry("settings.monitor.primary", "Primary monitor");
-/// The resolution setting's zero value, the monitor's current mode.
-pub const CURRENT_MODE: TextEntry = entry("settings.resolution.current", "Current mode");
-/// A video mode: width, height and refresh rate.
-pub const VIDEO_MODE: TextEntry = entry("settings.resolution.mode", "W x H, R Hz");
-
-/// Controls.
-pub const PAN_SPEED: TextEntry = entry("settings.pan_speed", "Pan speed");
-/// Controls.
-pub const ZOOM_SPEED: TextEntry = entry("settings.zoom_speed", "Zoom speed");
-/// Controls.
-pub const ROTATION_SPEED: TextEntry = entry("settings.rotation_speed", "Rotation speed");
-/// Controls.
-pub const EDGE_SCROLLING: TextEntry = entry("settings.edge_scrolling", "Edge scrolling");
-/// Controls.
-pub const CAMERA_EASING: TextEntry = entry("settings.camera_easing", "Camera easing");
-/// Controls: the accessibility setting of section 12.11 (Q148).
-pub const ARROWS_MOVE_PACKS: TextEntry =
-    entry("settings.arrows_move_packs", "Arrow keys move packs");
-/// Controls: the line under "Arrow keys move packs" (section 10.9).
-pub const ARROWS_MOVE_PACKS_NOTE: TextEntry = entry(
-    "settings.arrows_move_packs.note",
-    "Accessibility: on the Build screen the arrow keys move the selected packs, not the camera",
-);
-/// Controls: the heading of the key list's first column.
-pub const COLUMN_ACTION: TextEntry = entry("settings.column.action", "Action");
-/// Controls: the first key slot.
-pub const COLUMN_FIRST: TextEntry = entry("settings.column.first", "First key");
-/// Controls: the second key slot.
-pub const COLUMN_SECOND: TextEntry = entry("settings.column.second", "Second key");
-/// Controls: an empty key slot.
-pub const KEY_NONE: TextEntry = entry("settings.key.none", "none");
-/// Controls: a key slot's Change.
-pub const CHANGE: TextEntry = entry("settings.key.change", "Change");
-/// Controls: a key slot's Clear.
-pub const CLEAR: TextEntry = entry("settings.key.clear", "Clear");
-/// Controls: the heading of the fixed keys.
-pub const FIXED_KEYS: TextEntry = entry("settings.fixed", "Fixed keys and buttons");
-
-/// Interface.
-pub const REDUCED_MOTION: TextEntry = entry("settings.reduced_motion", "Reduced motion");
-/// Interface.
-pub const TEAM_PATTERNS: TextEntry = entry("settings.team_patterns", "Team patterns");
-/// Interface.
-pub const HEALTH_BARS: TextEntry = entry("settings.health_bars", "Health bars");
-/// Interface.
-pub const DAMAGE_NUMBERS: TextEntry = entry("settings.damage_numbers", "Damage numbers");
-/// Team patterns.
-pub const PATTERNS_NORMAL: TextEntry = entry("settings.team_patterns.normal", "Normal");
-/// Team patterns.
-pub const PATTERNS_BOLD: TextEntry = entry("settings.team_patterns.bold", "Bold");
-/// Health bars.
-pub const HEALTH_ALWAYS: TextEntry = entry("settings.health_bars.always", "Always");
-/// Health bars.
-pub const HEALTH_DAMAGED: TextEntry = entry("settings.health_bars.damaged", "When damaged");
-/// Health bars.
-pub const HEALTH_NEVER: TextEntry = entry("settings.health_bars.never", "Never");
-
-/// Network.
-pub const DISPLAY_NAME: TextEntry = entry("settings.display_name", "Display name");
-/// Network: the heading the relay address is under.
-pub const ADVANCED: TextEntry = entry("settings.advanced", "Advanced");
-/// Network, under "Advanced".
-pub const RELAY: TextEntry = entry("settings.relay", "Relay address");
-
-/// Logging.
-pub const EVENT_LEVEL: TextEntry = entry("settings.event_level", "Game event level");
-/// Logging.
-pub const DIAG_LEVEL: TextEntry = entry("settings.diag_level", "Diagnostics level");
-/// Logging.
-pub const NETWORK_DIAGNOSTICS: TextEntry =
-    entry("settings.network_diagnostics", "Network diagnostics");
-/// Logging: what network diagnostics does, under its name.
-pub const NETWORK_DIAGNOSTICS_NOTE: TextEntry = entry(
-    "settings.network_diagnostics.note",
-    "Records network addresses in the diagnostics log",
-);
-/// Logging.
-pub const OPEN_DATA_FOLDER: TextEntry = entry("settings.open_data_folder", "Open data folder");
-/// Logging: the log folder is the default one.
-pub const LOG_FOLDER_DEFAULT: TextEntry =
-    entry("settings.log_folder.default", "Log folder: default");
-/// Logging: the log folder was set in the file or with `--log-dir`.
-pub const LOG_FOLDER_CUSTOM: TextEntry = entry("settings.log_folder.custom", "Log folder: custom");
-/// Game event level.
-pub const EVENTS_NORMAL: TextEntry = entry("settings.event_level.normal", "Normal");
-/// Game event level.
-pub const EVENTS_DETAIL: TextEntry = entry("settings.event_level.detail", "Detail");
-/// Diagnostics level.
-pub const DIAG_ERROR: TextEntry = entry("settings.diag_level.error", "Error");
-/// Diagnostics level.
-pub const DIAG_WARN: TextEntry = entry("settings.diag_level.warn", "Warn");
-/// Diagnostics level.
-pub const DIAG_INFO: TextEntry = entry("settings.diag_level.info", "Info");
-/// Diagnostics level.
-pub const DIAG_DEBUG: TextEntry = entry("settings.diag_level.debug", "Debug");
-
-/// A switch that is off; also the frame-rate cap's "Off".
-pub const OFF: TextEntry = entry("settings.off", "Off");
-/// A switch that is on.
-pub const ON: TextEntry = entry("settings.on", "On");
-/// A percentage: interface scale, pan and zoom speed.
-pub const UNIT_PERCENT: TextEntry = entry("settings.unit.percent", "N%");
-/// The rotation speed.
-pub const UNIT_DEGREES: TextEntry = entry("settings.unit.degrees", "N° per second");
-/// The camera easing.
-pub const UNIT_MS: TextEntry = entry("settings.unit.ms", "N ms");
-/// The frame-rate cap.
-pub const UNIT_FPS: TextEntry = entry("settings.unit.fps", "N fps");
-
-/// "Changed: ... Back asks".
-pub const DISCARD_QUESTION: TextEntry = entry("settings.discard.question", "Discard changes?");
-/// The discard question's action.
-pub const DISCARD: TextEntry = entry("settings.discard", "Discard");
-/// The discard question's other button, focused.
-pub const KEEP_EDITING: TextEntry = entry("settings.keep_editing", "Keep editing");
-/// "Reset this page" asks.
-pub const RESET_PAGE_QUESTION: TextEntry = entry(
-    "settings.reset_page.question",
-    "Reset this page to its defaults?",
-);
-/// "Reset everything" asks.
-pub const RESET_ALL_QUESTION: TextEntry = entry(
-    "settings.reset_all.question",
-    "Reset every setting to its defaults?",
-);
-/// The reset questions' action.
-pub const RESET: TextEntry = entry("settings.reset", "Reset");
-/// "Display change applied", with the seconds left.
-pub const DISPLAY_QUESTION: TextEntry = entry(
-    "settings.display.question",
-    "Keep these settings? The display changed. Reverting in N seconds.",
-);
-/// The display question's Keep.
-pub const KEEP: TextEntry = entry("settings.display.keep", "Keep");
-/// The display question's Revert, focused.
-pub const REVERT: TextEntry = entry("settings.display.revert", "Revert");
-/// "Waiting for a key (rebinding)".
-pub const WAITING: TextEntry = entry(
-    "settings.key.waiting",
-    "Press a key for ACTION. Escape cancels.",
-);
-/// A fixed key pressed alone while waiting for a key.
-pub const FIXED_KEY_NOTE: TextEntry = entry(
-    "settings.key.fixed",
-    "Tab, Enter, Space, Escape and the arrow keys need Ctrl or Alt.",
-);
-/// "On a conflict the page names the other action".
-pub const CONFLICT: TextEntry = entry("settings.key.conflict", "KEY is already used by ACTION.");
-/// The conflict's action.
-pub const SWAP: TextEntry = entry("settings.key.swap", "Swap");
-
-/// The names of the actions of section 12.10, in the order of
-/// `Action::ALL`.
-pub const ACTION_NAMES: [TextEntry; Action::COUNT] = [
-    entry("settings.action.camera_pan_up", "Pan camera up"),
-    entry("settings.action.camera_pan_down", "Pan camera down"),
-    entry("settings.action.camera_pan_left", "Pan camera left"),
-    entry("settings.action.camera_pan_right", "Pan camera right"),
-    entry("settings.action.camera_rotate_left", "Rotate camera left"),
-    entry("settings.action.camera_rotate_right", "Rotate camera right"),
-    entry("settings.action.camera_zoom_in", "Zoom in"),
-    entry("settings.action.camera_zoom_out", "Zoom out"),
-    entry("settings.action.camera_recentre", "Recentre camera"),
-    entry(
-        "settings.action.camera_reset_rotation",
-        "Reset camera rotation",
-    ),
-    entry("settings.action.build_rotate", "Rotate pack"),
-    entry("settings.action.build_sell", "Sell pack"),
-    entry("settings.action.build_undo", "Undo"),
-    entry("settings.action.build_toggle_grid", "Show or hide grid"),
-    entry("settings.action.build_next_pack", "Next pack"),
-    entry("settings.action.build_previous_pack", "Previous pack"),
-    entry("settings.action.build_lock_in", "Lock in"),
-    entry("settings.action.battle_speed_up", "Battle speed up"),
-    entry("settings.action.battle_speed_down", "Battle speed down"),
-    entry("settings.action.battle_inspect_next", "Inspect next unit"),
-    entry(
-        "settings.action.battle_inspect_previous",
-        "Inspect previous unit",
-    ),
-    entry("settings.action.chat_open", "Open chat"),
-    entry("settings.action.gameover_rematch", "Rematch"),
-    entry(
-        "settings.action.display_toggle_fullscreen",
-        "Toggle fullscreen",
-    ),
-    entry("settings.action.feedback_open", "Send feedback"),
-    entry("settings.action.debug_overlay", "Debug overlay"),
-    entry("settings.action.debug_panel", "Debug panel"),
-];
-
-/// The fixed keys and buttons of section 12.10, each with what it does.
-pub const FIXED: [(TextEntry, TextEntry); 9] = [
-    (
-        entry("settings.fixed.tab", "Tab and Shift+Tab"),
-        entry(
-            "settings.fixed.tab.meaning",
-            "The next and the previous control",
-        ),
-    ),
-    (
-        entry("settings.fixed.enter", "Enter and Space"),
-        entry("settings.fixed.enter.meaning", "Activate"),
-    ),
-    (
-        entry("settings.fixed.escape", "Escape"),
-        entry(
-            "settings.fixed.escape.meaning",
-            "Back, cancel, clear the selection, or the escape menu",
-        ),
-    ),
-    (
-        entry("settings.fixed.arrows", "Arrow keys"),
-        entry(
-            "settings.fixed.arrows.meaning",
-            "Move inside a menu or a group, or change a value; on the field, pan the camera, or with \"Arrow keys move packs\" on, move the selected packs by 10, and pan the camera while none can be moved",
-        ),
-    ),
-    (
-        entry("settings.fixed.shift", "Shift"),
-        entry(
-            "settings.fixed.shift.meaning",
-            "With the arrow keys moving packs, a step of 1; with Next pack, Previous pack, a click or a drag box, add to the selection",
-        ),
-    ),
-    (
-        entry("settings.fixed.left_button", "Left button"),
-        entry(
-            "settings.fixed.left_button.meaning",
-            "Buy from the shop, select, drag and grab; a drag that starts on empty ground draws the selection box; a click on a selected pack grabs it, and the next click puts it down",
-        ),
-    ),
-    (
-        entry("settings.fixed.middle_button", "Middle button"),
-        entry("settings.fixed.middle_button.meaning", "Drag the camera"),
-    ),
-    (
-        entry("settings.fixed.right_button", "Right button"),
-        entry("settings.fixed.right_button.meaning", "Drag the camera"),
-    ),
-    (
-        entry("settings.fixed.wheel", "Wheel"),
-        entry(
-            "settings.fixed.wheel.meaning",
-            "Scroll the panel or list under the cursor; zoom over the arena",
-        ),
-    ),
-];
 
 /// The words of a page's name.
 fn page_text(page: Page) -> &'static TextEntry {
@@ -1206,132 +1204,3 @@ fn row_text(row: Row) -> &'static TextEntry {
 fn action_text(action: Action) -> &'static TextEntry {
     &ACTION_NAMES[action as usize]
 }
-
-/// The screen's part of the text table.
-pub const TEXT: &[TextEntry] = &[
-    TITLE,
-    PAGE_DISPLAY,
-    PAGE_CONTROLS,
-    PAGE_INTERFACE,
-    PAGE_NETWORK,
-    PAGE_LOGGING,
-    RESET_PAGE,
-    RESET_ALL,
-    APPLY,
-    BACK,
-    CHANGED,
-    MODE,
-    MONITOR,
-    RESOLUTION,
-    VSYNC,
-    FRAME_CAP,
-    INTERFACE_SCALE,
-    EXCLUSIVE_UNAVAILABLE,
-    MODE_WINDOWED,
-    MODE_BORDERLESS,
-    MODE_EXCLUSIVE,
-    PRIMARY_MONITOR,
-    CURRENT_MODE,
-    VIDEO_MODE,
-    PAN_SPEED,
-    ZOOM_SPEED,
-    ROTATION_SPEED,
-    EDGE_SCROLLING,
-    CAMERA_EASING,
-    ARROWS_MOVE_PACKS,
-    ARROWS_MOVE_PACKS_NOTE,
-    COLUMN_ACTION,
-    COLUMN_FIRST,
-    COLUMN_SECOND,
-    KEY_NONE,
-    CHANGE,
-    CLEAR,
-    FIXED_KEYS,
-    REDUCED_MOTION,
-    TEAM_PATTERNS,
-    HEALTH_BARS,
-    DAMAGE_NUMBERS,
-    PATTERNS_NORMAL,
-    PATTERNS_BOLD,
-    HEALTH_ALWAYS,
-    HEALTH_DAMAGED,
-    HEALTH_NEVER,
-    DISPLAY_NAME,
-    ADVANCED,
-    RELAY,
-    EVENT_LEVEL,
-    DIAG_LEVEL,
-    NETWORK_DIAGNOSTICS,
-    NETWORK_DIAGNOSTICS_NOTE,
-    OPEN_DATA_FOLDER,
-    LOG_FOLDER_DEFAULT,
-    LOG_FOLDER_CUSTOM,
-    EVENTS_NORMAL,
-    EVENTS_DETAIL,
-    DIAG_ERROR,
-    DIAG_WARN,
-    DIAG_INFO,
-    DIAG_DEBUG,
-    OFF,
-    ON,
-    UNIT_PERCENT,
-    UNIT_DEGREES,
-    UNIT_MS,
-    UNIT_FPS,
-    DISCARD_QUESTION,
-    DISCARD,
-    KEEP_EDITING,
-    RESET_PAGE_QUESTION,
-    RESET_ALL_QUESTION,
-    RESET,
-    DISPLAY_QUESTION,
-    KEEP,
-    REVERT,
-    WAITING,
-    FIXED_KEY_NOTE,
-    CONFLICT,
-    SWAP,
-    ACTION_NAMES[0],
-    ACTION_NAMES[1],
-    ACTION_NAMES[2],
-    ACTION_NAMES[3],
-    ACTION_NAMES[4],
-    ACTION_NAMES[5],
-    ACTION_NAMES[6],
-    ACTION_NAMES[7],
-    ACTION_NAMES[8],
-    ACTION_NAMES[9],
-    ACTION_NAMES[10],
-    ACTION_NAMES[11],
-    ACTION_NAMES[12],
-    ACTION_NAMES[13],
-    ACTION_NAMES[14],
-    ACTION_NAMES[15],
-    ACTION_NAMES[16],
-    ACTION_NAMES[17],
-    ACTION_NAMES[18],
-    ACTION_NAMES[19],
-    ACTION_NAMES[20],
-    ACTION_NAMES[21],
-    ACTION_NAMES[22],
-    ACTION_NAMES[23],
-    ACTION_NAMES[24],
-    ACTION_NAMES[25],
-    ACTION_NAMES[26],
-    FIXED[0].0,
-    FIXED[0].1,
-    FIXED[1].0,
-    FIXED[1].1,
-    FIXED[2].0,
-    FIXED[2].1,
-    FIXED[3].0,
-    FIXED[3].1,
-    FIXED[4].0,
-    FIXED[4].1,
-    FIXED[5].0,
-    FIXED[5].1,
-    FIXED[6].0,
-    FIXED[6].1,
-    FIXED[7].0,
-    FIXED[7].1,
-];

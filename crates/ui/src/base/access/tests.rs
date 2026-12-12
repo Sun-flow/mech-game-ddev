@@ -244,22 +244,14 @@ fn the_text_checks_find_each_fault() {
 
 mod harness_checks {
     use egui::{Key, Modifiers, Sense};
-    use session::view::{OnlineView, Place, View};
 
     use crate::base::access::harness::{
-        Fixture, arrow_walk_across, check_screen, press, screen_harness, small_targets, tab_cycle,
-        unnamed_controls,
+        Fixture, arrow_walk_across, check_screen, menu_view, press, screen_harness, small_targets,
+        tab_cycle, unnamed_controls,
     };
     use crate::base::context::ScreenContext;
     use crate::base::focus::{Group, GroupAxis};
     use crate::base::scale::SMALLEST_WINDOW;
-
-    fn menu_view() -> View<'static> {
-        View {
-            place: Place::Menu,
-            online: OnlineView::default(),
-        }
-    }
 
     /// R11.8 (c): a control with no label and no tooltip is found.
     #[test]

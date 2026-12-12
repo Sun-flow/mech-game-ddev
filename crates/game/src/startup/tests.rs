@@ -182,7 +182,7 @@ fn a_settings_file_that_cannot_be_written_at_start_is_reported_to_the_caller() {
 
 #[test]
 fn a_start_writes_app_started() {
-    let events = start_events("0.2.0", None);
+    let events = start_events(env!("CARGO_PKG_VERSION"), None);
     let os = if cfg!(windows) {
         Os::Windows
     } else {
@@ -193,7 +193,7 @@ fn a_start_writes_app_started() {
         vec![GameEvent {
             context: EventContext::default(),
             kind: EventKind::AppStarted {
-                version: "0.2.0".to_string(),
+                version: env!("CARGO_PKG_VERSION").to_string(),
                 protocol: 2,
                 os,
             },
@@ -207,7 +207,7 @@ fn a_settings_file_that_was_reset_writes_settings_reset_after_app_started() {
         (ResetReason::Unreadable, SettingsResetReason::Unreadable),
         (ResetReason::NewerVersion, SettingsResetReason::NewerVersion),
     ] {
-        let events = start_events("0.2.0", Some(reason));
+        let events = start_events(env!("CARGO_PKG_VERSION"), Some(reason));
         assert_eq!(events.len(), 2);
         assert!(matches!(events[0].kind, EventKind::AppStarted { .. }));
         assert_eq!(

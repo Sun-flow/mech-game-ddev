@@ -6,8 +6,8 @@ use protocol::Message;
 use protocol::event::{EventKind, MatchEndReason, PhaseName};
 use protocol::match_file::{FileEndReason, MatchOutcome, OutReason};
 use protocol::message as wire;
-use sim::Slot;
 use sim::rules::{MatchDecision, match_decision, put_out};
+use sim::{Slot, TeamId};
 
 use super::Ctx;
 use super::game::{Match, MatchPhase};
@@ -24,6 +24,23 @@ fn event_reason(reason: FileEndReason) -> MatchEndReason {
         FileEndReason::Forfeit => MatchEndReason::Forfeit,
         FileEndReason::BothOut => MatchEndReason::BothOut,
         FileEndReason::BothInvalid => MatchEndReason::BothInvalid,
+    }
+}
+
+/// The end of a match in `round` that names no player as out.
+pub(super) fn match_end(
+    outcome: MatchOutcome,
+    winner_team: Option<TeamId>,
+    reason: FileEndReason,
+    round: u32,
+) -> MatchEnd {
+    MatchEnd {
+        outcome,
+        winner_team,
+        reason,
+        out_slot: None,
+        out_reason: OutReason::None,
+        round,
     }
 }
 
@@ -100,25 +117,14 @@ impl Match {
             MatchDecision::Won(team) => self.end_match(
                 ctx,
                 MatchEnd {
-                    outcome: MatchOutcome::Won,
-                    winner_team: Some(team),
-                    reason,
                     out_slot: Some(out_slot),
                     out_reason,
-                    round,
+                    ..match_end(MatchOutcome::Won, Some(team), reason, round)
                 },
             ),
-            MatchDecision::Draw => self.end_match(
-                ctx,
-                MatchEnd {
-                    outcome: MatchOutcome::Draw,
-                    winner_team: None,
-                    reason: draw_reason,
-                    out_slot: None,
-                    out_reason: OutReason::None,
-                    round,
-                },
-            ),
+            MatchDecision::Draw => {
+                self.end_match(ctx, match_end(MatchOutcome::Draw, None, draw_reason, round))
+            }
         }
     }
 

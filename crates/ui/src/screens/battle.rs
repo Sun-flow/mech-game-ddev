@@ -30,14 +30,14 @@ use sim::{BattleEvent, BattleState, Fx, Unit, UnitId};
 use crate::base::context::{ScreenContext, text};
 use crate::base::focus::{self, Group, GroupAxis};
 use crate::base::pieces::{
-    NAME, NUMBER, clock, fill, hud_order, kind_name, match_entry, match_name, match_top_bar,
-    team_swatch, thousands,
+    NAME, NUMBER, alert_words, clock, closed_chat_top, fill, hp, hud_order, kind_name, match_entry,
+    match_name, match_top_bar, raw_sum, team_swatch, thousands, world_units,
 };
 use crate::base::scale::{self, MATCH_BAR_HEIGHT_POINTS};
-use crate::base::text::TextEntry;
+use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{
-    BODY_POINTS, COLOURS, CONTROL_OUTLINE, CORNER_RADIUS_POINTS, ITEM_SPACING_POINTS,
-    PANEL_MARGIN_POINTS, colour, font,
+    COLOURS, CONTROL_OUTLINE, CORNER_RADIUS_POINTS, ITEM_SPACING_POINTS, PANEL_MARGIN_POINTS,
+    colour, font,
 };
 
 #[cfg(test)]
@@ -111,133 +111,68 @@ pub const DAMAGE_NUMBER_MS: u64 = 600;
 /// reduced motion only (R11.5).
 const DAMAGE_NUMBER_RISE_POINTS: f32 = 16.0;
 
-/// Section 10.6: the top bar's round.
-pub const ROUND: TextEntry = TextEntry {
-    key: "battle.round",
-    english: "Round N",
-};
+texts! {
+    /// The screen's part of the text table.
+    pub const TEXT;
 
-/// Section 10.6: the name beside the battle clock (the mockup's label).
-pub const BATTLE_CLOCK: TextEntry = TextEntry {
-    key: "battle.clock",
-    english: "Battle clock",
-};
+    /// Section 10.6: the top bar's round.
+    pub const ROUND: TextEntry = entry("battle.round", "Round N");
 
-/// Section 10.6: a player's count of living units.
-pub const UNITS: TextEntry = TextEntry {
-    key: "battle.units",
-    english: "N units",
-};
+    /// Section 10.6: the name beside the battle clock (the mockup's label).
+    pub const BATTLE_CLOCK: TextEntry = entry("battle.clock", "Battle clock");
 
-/// The count when it is one.
-pub const ONE_UNIT: TextEntry = TextEntry {
-    key: "battle.one_unit",
-    english: "1 unit",
-};
+    /// Section 10.6: a player's count of living units.
+    pub const UNITS: TextEntry = entry("battle.units", "N units");
 
-/// Section 7.5: the sync line.
-pub const IN_SYNC: TextEntry = TextEntry {
-    key: "battle.sync.in_sync",
-    english: "In sync (tick N)",
-};
+    /// The count when it is one.
+    pub const ONE_UNIT: TextEntry = entry("battle.one_unit", "1 unit");
 
-/// Section 7.5: the sync line while another player's digests lag.
-pub const WAITING_FOR_CHECK: TextEntry = TextEntry {
-    key: "battle.sync.waiting",
-    english: "Waiting for the other player's check",
-};
+    /// Section 7.5: the sync line.
+    pub const IN_SYNC: TextEntry = entry("battle.sync.in_sync", "In sync (tick N)");
 
-/// Section 7.5: the sync line from the first mismatch on.
-pub const RESULTS_DIFFER: TextEntry = TextEntry {
-    key: "battle.sync.differ",
-    english: "Results differ",
-};
+    /// Section 7.5: the sync line while another player's digests lag.
+    pub const WAITING_FOR_CHECK: TextEntry = entry(
+        "battle.sync.waiting",
+        "Waiting for the other player's check",
+    );
 
-/// R7.18: the speed control's name.
-pub const SPEED: TextEntry = TextEntry {
-    key: "battle.speed",
-    english: "Speed",
-};
+    /// Section 7.5: the sync line from the first mismatch on.
+    pub const RESULTS_DIFFER: TextEntry = entry("battle.sync.differ", "Results differ");
 
-/// R7.18: the speeds' names, in the order of [`SPEEDS`].
-pub const SPEED_NAMES: [TextEntry; 3] = [
-    TextEntry {
-        key: "battle.speed.x1",
-        english: "1x",
-    },
-    TextEntry {
-        key: "battle.speed.x2",
-        english: "2x",
-    },
-    TextEntry {
-        key: "battle.speed.x4",
-        english: "4x",
-    },
-];
+    /// R7.18: the speed control's name.
+    pub const SPEED: TextEntry = entry("battle.speed", "Speed");
 
-/// R7.18: the player's own choice.
-pub const YOUR_CHOICE: TextEntry = TextEntry {
-    key: "battle.speed.choice",
-    english: "Your choice: SPEED.",
-};
+    /// R7.18: the speeds' names, in the order of [`SPEEDS`].
+    pub const SPEED_NAMES: [TextEntry; 3] = [
+        entry("battle.speed.x1", "1x"),
+        entry("battle.speed.x2", "2x"),
+        entry("battle.speed.x4", "4x"),
+    ];
 
-/// R7.18: the speed in use.
-pub const IN_USE: TextEntry = TextEntry {
-    key: "battle.speed.in_use",
-    english: "In use: SPEED.",
-};
+    /// R7.18: the player's own choice.
+    pub const YOUR_CHOICE: TextEntry = entry("battle.speed.choice", "Your choice: SPEED.");
 
-/// R7.18: who has chosen the slower speed.
-pub const CHOSE: TextEntry = TextEntry {
-    key: "battle.speed.chose",
-    english: "NAME chose SPEED.",
-};
+    /// R7.18: the speed in use.
+    pub const IN_USE: TextEntry = entry("battle.speed.in_use", "In use: SPEED.");
 
-/// Section 10.6: a unit's card, its HP.
-pub const CARD_HP: TextEntry = TextEntry {
-    key: "battle.card.hp",
-    english: "HP N of MAX",
-};
+    /// R7.18: who has chosen the slower speed.
+    pub const CHOSE: TextEntry = entry("battle.speed.chose", "NAME chose SPEED.");
 
-/// Section 10.6: a unit's card, its barrier HP.
-pub const CARD_BARRIER: TextEntry = TextEntry {
-    key: "battle.card.barrier",
-    english: "Barrier N of MAX",
-};
+    /// Section 10.6: a unit's card, its HP.
+    pub const CARD_HP: TextEntry = entry("battle.card.hp", "HP N of MAX");
 
-/// Section 10.6: a unit's card, the heading of its statistics.
-pub const CARD_THIS_ROUND: TextEntry = TextEntry {
-    key: "battle.card.this_round",
-    english: "This round",
-};
+    /// Section 10.6: a unit's card, its barrier HP.
+    pub const CARD_BARRIER: TextEntry = entry("battle.card.barrier", "Barrier N of MAX");
 
-/// Section 10.6: a unit's card, its statistics this round.
-pub const CARD_STATISTICS: TextEntry = TextEntry {
-    key: "battle.card.statistics",
-    english: "dealt DEALT · soaked SOAKED · kills KILLS",
-};
+    /// Section 10.6: a unit's card, the heading of its statistics.
+    pub const CARD_THIS_ROUND: TextEntry = entry("battle.card.this_round", "This round");
 
-/// The screen's part of the text table.
-pub const TEXT: &[TextEntry] = &[
-    ROUND,
-    BATTLE_CLOCK,
-    UNITS,
-    ONE_UNIT,
-    IN_SYNC,
-    WAITING_FOR_CHECK,
-    RESULTS_DIFFER,
-    SPEED,
-    SPEED_NAMES[0],
-    SPEED_NAMES[1],
-    SPEED_NAMES[2],
-    YOUR_CHOICE,
-    IN_USE,
-    CHOSE,
-    CARD_HP,
-    CARD_BARRIER,
-    CARD_THIS_ROUND,
-    CARD_STATISTICS,
-];
+    /// Section 10.6: a unit's card, its statistics this round.
+    pub const CARD_STATISTICS: TextEntry = entry(
+        "battle.card.statistics",
+        "dealt DEALT · soaked SOAKED · kills KILLS",
+    );
+}
 
 /// The placeholder of a speed in a text: "In use: SPEED.".
 const SPEED_PLACEHOLDER: &str = "SPEED";
@@ -251,22 +186,6 @@ pub const SPEEDS: [BattleSpeed; 3] = [BattleSpeed::X1, BattleSpeed::X2, BattleSp
 // ---------------------------------------------------------------------------
 // Numbers.
 // ---------------------------------------------------------------------------
-
-/// A value of the simulation as a float, for drawing.
-fn float(value: Fx) -> f32 {
-    value.raw() as f32 / Fx::ONE.raw() as f32
-}
-
-/// A summed statistic, a raw `Fx` sum, as a whole number cut down: "2,930".
-pub fn raw_sum(raw: i64) -> String {
-    thousands(raw >> Fx::FRACTION_BITS)
-}
-
-/// HP as the card shows it: rounded up, so a living unit never shows 0.
-pub fn hp(value: Fx) -> String {
-    let one = i64::from(Fx::ONE.raw());
-    thousands((i64::from(value.raw()) + one - 1).div_euclid(one))
-}
 
 /// Section 10.6: the battle clock counts down from 1:30 in battle time:
 /// what is left of the longest battle after `tick` ticks, in milliseconds.
@@ -385,12 +304,6 @@ pub fn report_arena(context: &mut ScreenContext<'_, '_>, arena: Rect) -> ViewRec
     view
 }
 
-/// The id of the closed chat lines' area, which the base draws at the
-/// lower left (section 10.11).
-fn chat_lines_id() -> Id {
-    Id::unique("chat_closed")
-}
-
 /// Section 10.6: at the lower left of the arena view, above the chat lines,
 /// each player's swatch, name and count of living units, "8 units".
 pub fn unit_counts(context: &mut ScreenContext<'_, '_>, battle: &BattleState, arena: Rect) {
@@ -398,14 +311,9 @@ pub fn unit_counts(context: &mut ScreenContext<'_, '_>, battle: &BattleState, ar
         return;
     };
     let ctx = context.egui.clone();
-    let chat_top = ctx.memory(|memory| {
-        let layer = egui::LayerId::new(Order::Middle, chat_lines_id());
-        if memory.areas().visible_last_frame(&layer) {
-            memory.area_rect(chat_lines_id()).map(|rect| rect.top())
-        } else {
-            None
-        }
-    });
+    // The closed chat lines, which the base draws at the lower left
+    // (section 10.11).
+    let chat_top = closed_chat_top(&ctx);
     let bottom =
         chat_top.map_or(arena.bottom(), |top| top.min(arena.bottom())) - ITEM_SPACING_POINTS;
     let looks = context.looks;
@@ -439,29 +347,6 @@ pub fn unit_counts(context: &mut ScreenContext<'_, '_>, battle: &BattleState, ar
                     });
                 });
         });
-}
-
-/// Paints the warning sign that goes with an alert (R11.4): a triangle with
-/// an exclamation mark in the warning colour, one body line high.
-pub fn warning_sign(ui: &mut Ui) -> Response {
-    let (rect, response) = ui.allocate_exact_size(egui::Vec2::splat(BODY_POINTS), Sense::hover());
-    let warning = colour(COLOURS.warning);
-    let stroke = Stroke::new(1.5, warning);
-    let top = egui::pos2(rect.center().x, rect.top() + 1.0);
-    let left = egui::pos2(rect.left() + 1.0, rect.bottom() - 1.0);
-    let right = egui::pos2(rect.right() - 1.0, rect.bottom() - 1.0);
-    let painter = ui.painter();
-    painter.add(egui::Shape::closed_line(vec![top, right, left], stroke));
-    let x = rect.center().x;
-    painter.line_segment(
-        [
-            egui::pos2(x, rect.top() + 5.0),
-            egui::pos2(x, rect.bottom() - 6.0),
-        ],
-        stroke,
-    );
-    painter.circle_filled(egui::pos2(x, rect.bottom() - 3.5), 1.0, warning);
-    response
 }
 
 // ---------------------------------------------------------------------------
@@ -573,8 +458,7 @@ fn status_row(
             if let Some(line) = sync {
                 let (words, alert) = sync_words(line);
                 if alert {
-                    warning_sign(ui);
-                    ui.label(RichText::new(words).color(colour(COLOURS.warning)));
+                    alert_words(ui, &words);
                 } else {
                     ui.label(words);
                 }
@@ -698,14 +582,14 @@ impl World<'_, '_> {
     /// and its place now, by the fraction of the tick that has passed
     /// (section 6.8).
     fn unit_at(&self, unit: &Unit) -> WorldPoint {
-        let now = (float(unit.pos.x), float(unit.pos.y));
+        let now = (world_units(unit.pos.x), world_units(unit.pos.y));
         let before = self
             .battle
             .previous_positions
             .binary_search_by_key(&unit.id, |(id, _)| *id)
             .ok()
             .and_then(|index| self.battle.previous_positions.get(index))
-            .map_or(now, |(_, pos)| (float(pos.x), float(pos.y)));
+            .map_or(now, |(_, pos)| (world_units(pos.x), world_units(pos.y)));
         let fraction = self.battle.tick_fraction;
         let t = if fraction.denominator == 0 {
             1.0
@@ -748,7 +632,7 @@ impl World<'_, '_> {
 
     /// A unit's radius, in world units.
     fn radius(&self, unit: &Unit) -> f32 {
-        float(self.battle.battle.stats_of(unit).radius)
+        world_units(self.battle.battle.stats_of(unit).radius)
     }
 
     /// The living units, in ID order.
@@ -947,8 +831,8 @@ fn damage_numbers(
             .map_or(0.0, |unit| world.radius(unit));
         state.numbers.push(DamageNumber {
             at: WorldPoint {
-                x: float(pos.x),
-                y: float(pos.y),
+                x: world_units(pos.x),
+                y: world_units(pos.y),
             },
             radius,
             words: hp(*removed),

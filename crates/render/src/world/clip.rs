@@ -2,6 +2,7 @@
 //! where the rim encloses (section 12.6) without a stencil.
 
 use crate::look::Triangle;
+use crate::mesh::doubled_area;
 
 /// A piece of a clipped triangle with less than this doubled area is
 /// dropped.
@@ -70,11 +71,6 @@ fn push_fan(mesh: &mut Vec<Triangle>, polygon: &[[f32; 2]]) {
             }
         }
     }
-}
-
-/// (b - a) x (c - a).
-fn doubled_area([a, b, c]: &Triangle) -> f32 {
-    (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
 }
 
 /// The smallest and largest x and y of a triangle.

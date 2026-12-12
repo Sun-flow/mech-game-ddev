@@ -1,6 +1,6 @@
 //! Where the match flow stands, as the network side reads it.
 //!
-//! The flow's fields are its own (package 21), so the network side reads
+//! The flow's fields are its own, so the network side reads
 //! what every screen reads: the view of section 5.1. This file turns that
 //! view into the few facts the checks of R7.19, the confirmation of section
 //! 7.5 and the waiting allowance of R7.14 ask about.

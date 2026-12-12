@@ -4,16 +4,12 @@
 use std::ops::RangeInclusive;
 
 use protocol::StateDigest;
-use protocol::hash::{entity_hash, state_digest};
+use protocol::hash::{DIGEST_EVERY_TICKS, battle_digest, entity_hash};
 use protocol::report::{EntityHash, ReportDigest, ReportTick};
 use sim::BattleState;
-use sim::state::{write_projectile_bytes, write_state_bytes, write_unit_bytes};
+use sim::state::{write_projectile_bytes, write_unit_bytes};
 
 use super::ticks::drive;
-
-/// R6.28: a digest is taken after every tick whose new tick count is a
-/// multiple of this.
-const DIGEST_EVERY_TICKS: u32 = 30;
 
 /// What the second run gave.
 pub(super) struct SecondRun {
@@ -60,7 +56,7 @@ pub(super) fn run(
         let digest_due = over || tick.is_multiple_of(DIGEST_EVERY_TICKS);
         let in_window = window.contains(&tick);
         if digest_due || in_window {
-            let digest = digest_of(state, &mut bytes);
+            let digest = battle_digest(state, &mut bytes);
             if digest_due {
                 second_run.digests.push((tick, over, digest));
             }
@@ -73,13 +69,6 @@ pub(super) fn run(
         tick < until
     });
     second_run
-}
-
-/// R6.27: the digest of `state`. `bytes` is reused for its canonical bytes.
-fn digest_of(state: &BattleState, bytes: &mut Vec<u8>) -> StateDigest {
-    bytes.clear();
-    write_state_bytes(state, bytes);
-    state_digest(bytes)
 }
 
 /// One tick of the window: the digest, and every unit and projectile with

@@ -170,19 +170,10 @@ impl PackTotals {
 pub(super) mod test_support {
     use super::{PlacedPack, PlayerState};
     use crate::data::{Tech, UnitKind};
-    use crate::num::{Fx, PackId, Rng, Slot, TeamId, UnitId, Vec2};
+    use crate::num::{Fx, PackId, Slot, TeamId, UnitId, Vec2};
     use crate::rules::{PlannedPack, PlannedTech, RoundPlan};
-    use crate::state::{BattlePlayer, BattleState, EffectiveStats, TechMask, Unit};
-
-    /// The smallest step an `Fx` can make: raw 1.
-    pub const RAW_ONE: Fx = Fx::from_raw(1);
-
-    pub fn point(x: i32, y: i32) -> Vec2 {
-        Vec2 {
-            x: Fx::from_int(x),
-            y: Fx::from_int(y),
-        }
-    }
+    use crate::state::{BattleState, Unit};
+    use crate::testing::{bare_battle, unit_on_team};
 
     /// A player as a match starts them (R8.20).
     pub fn fresh_player(slot: u8, team: u8) -> PlayerState {
@@ -244,28 +235,12 @@ pub(super) mod test_support {
     /// match rules read only its ID, owner, team, kind, pack, `alive` and
     /// statistics.
     pub fn unit(owner: u8, team: u8, counter: u32, kind: UnitKind, alive: bool) -> Unit {
+        let id = UnitId::from_parts(Slot(owner), counter);
         Unit {
-            id: UnitId::from_parts(Slot(owner), counter),
-            owner: Slot(owner),
-            team: TeamId(team),
-            kind,
             pack_id: PackId(0),
             alive,
-            pos: Vec2::ZERO,
-            start_pos: Vec2::ZERO,
             hp: if alive { Fx::ONE } else { Fx::ZERO },
-            barrier_hp: Fx::ZERO,
-            target: UnitId::NONE,
-            cooldown: Fx::ZERO,
-            slow_ticks: 0,
-            still_ticks: 0,
-            anchor: Vec2::ZERO,
-            expendable_stacks: 0,
-            expendable_ticks: 0,
-            charge_used: false,
-            damage_dealt: 0,
-            damage_soaked: 0,
-            kills: 0,
+            ..unit_on_team(id.0, team, kind, Vec2::ZERO)
         }
     }
 
@@ -283,51 +258,14 @@ pub(super) mod test_support {
             .collect()
     }
 
-    fn battle_player(slot: u8, team: u8) -> BattlePlayer {
-        let no_stats = EffectiveStats {
-            max_hp: Fx::ZERO,
-            damage: Fx::ZERO,
-            attack_range: Fx::ZERO,
-            min_range: Fx::ZERO,
-            attacks_per_second: Fx::ZERO,
-            projectile_speed_per_tick: Fx::ZERO,
-            move_speed_per_tick: Fx::ZERO,
-            radius: Fx::ZERO,
-            armour: Fx::ZERO,
-            splash_radius: Fx::ZERO,
-            barrier_radius: Fx::ZERO,
-            barrier_hp: Fx::ZERO,
-        };
-        BattlePlayer {
-            slot: Slot(slot),
-            team: TeamId(team),
-            stats: [no_stats; UnitKind::COUNT],
-            techs: [TechMask(0); UnitKind::COUNT],
-        }
-    }
-
     /// A battle that is over, at `tick`, with one player per entry of `teams`
     /// (slot = position in the list). It is built field by field, because
     /// the survivors of a worked example are given, not simulated.
     pub fn battle(tick: u32, teams: &[u8], mut units: Vec<Unit>) -> BattleState {
         units.sort_by_key(|unit| unit.id);
-        let players = teams
-            .iter()
-            .zip(0u8..)
-            .map(|(&team, slot)| battle_player(slot, team))
-            .collect();
         BattleState {
             tick,
-            rng: Rng { s: [1, 2, 3, 4] },
-            next_projectile_id: 1,
-            spawn_count: [0; Slot::COUNT],
-            arena_width: Fx::from_int(960),
-            arena_height: Fx::from_int(1_680),
-            walls: Vec::new(),
-            players,
-            units,
-            projectiles: Vec::new(),
-            fields: Vec::new(),
+            ..bare_battle(teams, Vec::new(), units)
         }
     }
 }

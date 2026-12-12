@@ -8,7 +8,8 @@ use settings::{Action, Bindings};
 use super::{Build, Press, State, hint_line, key_or_unbound, paint_tick, paint_warning, texts};
 use crate::base::context::{ScreenContext, text};
 use crate::base::focus;
-use crate::base::pieces::{NUMBER, clock, fill, match_top_bar_with, thousands};
+use crate::base::pieces::{NUMBER, clock, fill, match_top_bar_with, small_muted, thousands};
+use crate::base::text::TextEntry;
 use crate::base::theme::{
     COLOURS, ITEM_SPACING_POINTS, PANEL_MARGIN_POINTS, SMALL_POINTS, colour, font,
 };
@@ -47,23 +48,15 @@ pub(super) fn top_bar(context: &mut ScreenContext<'_, '_>, build: &Build<'_>) ->
 }
 
 /// A value of the top bar with its name in small muted text before it.
-fn labelled(ui: &mut Ui, name: &crate::base::text::TextEntry, value: String) {
+fn labelled(ui: &mut Ui, name: &TextEntry, value: String) {
     ui.add_space(ITEM_SPACING_POINTS * 2.0);
-    ui.label(
-        RichText::new(text(name))
-            .text_style(TextStyle::Small)
-            .color(colour(COLOURS.muted_text)),
-    );
+    ui.label(small_muted(text(name)));
     ui.label(value);
 }
 
 /// A button's tooltip: its name and the key bound to its action, or
 /// "unbound" where it has none (section 10.5; Q125).
-pub(super) fn tooltip_text(
-    name: &crate::base::text::TextEntry,
-    bindings: &Bindings,
-    action: Action,
-) -> String {
+pub(super) fn tooltip_text(name: &TextEntry, bindings: &Bindings, action: Action) -> String {
     let key = key_or_unbound(bindings, action);
     fill(&texts::WITH_KEY, &[("ACTION", text(name)), ("KEY", &key)])
 }

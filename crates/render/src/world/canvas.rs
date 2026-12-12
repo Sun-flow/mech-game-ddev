@@ -318,13 +318,21 @@ pub(super) struct Canvas {
 }
 
 impl Canvas {
-    /// An empty canvas.
-    pub(super) fn new(transform: ScreenTransform, scale_factor: f32, clip: ClipRect) -> Canvas {
+    /// An empty canvas. Its list is built in `vertices`, emptied first: the
+    /// painter hands in the list of the frame before, so that a frame
+    /// seldom allocates.
+    pub(super) fn new(
+        transform: ScreenTransform,
+        scale_factor: f32,
+        clip: ClipRect,
+        mut vertices: Vec<Vertex>,
+    ) -> Canvas {
+        vertices.clear();
         Canvas {
             transform,
             scale_factor,
             clip,
-            vertices: Vec::new(),
+            vertices,
         }
     }
 

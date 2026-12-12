@@ -1,5 +1,6 @@
 //! Layouts, deploy zones and walls (SPECS.md section 12.5).
 
+use super::whole;
 use crate::num::{Fx, Rect, Slot, TeamId, Vec2};
 
 /// A layout: the arena, its seats and the wall layouts it allows (TC4). The
@@ -148,10 +149,6 @@ pub fn layout(id: LayoutId) -> &'static LayoutRow {
 /// (0 means no walls, and 6 is the `walls` setting "random").
 pub fn wall_layout(id: WallLayoutId) -> Option<&'static WallLayoutRow> {
     WALL_LAYOUTS.iter().find(|row| row.id == id)
-}
-
-const fn whole(n: i32) -> Fx {
-    Fx::from_int(n)
 }
 
 const fn seat(

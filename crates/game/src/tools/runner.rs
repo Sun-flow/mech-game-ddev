@@ -6,18 +6,14 @@
 //! the debug overlay.
 
 use protocol::StateDigest;
-use protocol::hash::state_digest;
+use protocol::hash::{DIGEST_EVERY_TICKS, battle_digest};
 use session::match_flow::{BattlePacer, corrupt_if_due};
 use session::view::{TickDigest, TickFraction};
-use sim::state::{BattleStatus, TickFrame, step, write_state_bytes};
+use sim::state::{BattleStatus, TickFrame, step};
 use sim::{BattleEvent, BattleState, UnitId, Vec2};
 
 #[cfg(test)]
 mod tests;
-
-/// R6.28: a digest is taken after every tick whose new tick count is a
-/// multiple of this.
-const DIGEST_EVERY_TICKS: u32 = 30;
 
 /// A battle being shown, from its creation to its end.
 #[derive(Debug)]
@@ -155,8 +151,6 @@ impl Runner {
 }
 
 /// R6.27: the digest of a battle state.
-pub fn digest_of(battle: &BattleState) -> StateDigest {
-    let mut bytes = Vec::new();
-    write_state_bytes(battle, &mut bytes);
-    state_digest(&bytes)
+fn digest_of(battle: &BattleState) -> StateDigest {
+    battle_digest(battle, &mut Vec::new())
 }

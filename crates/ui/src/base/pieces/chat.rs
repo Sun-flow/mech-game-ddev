@@ -23,7 +23,8 @@ use crate::base::context::{ScreenContext, text};
 use crate::base::focus;
 use crate::base::scale::MATCH_BAR_HEIGHT_POINTS;
 use crate::base::theme::{
-    COLOURS, ITEM_SPACING_POINTS, PANEL_MARGIN_POINTS, SMALL_POINTS, colour, font,
+    COLOURS, CORNER_RADIUS_POINTS, ITEM_SPACING_POINTS, PANEL_MARGIN_POINTS, SMALL_POINTS, colour,
+    font,
 };
 
 /// Section 10.11: in the closed state a new message stays for 8 s.
@@ -38,7 +39,7 @@ pub const CLOSED_LINES: usize = 5;
 
 /// R7.15: "A message is at most 200 characters"; section 10.11: "The field
 /// accepts 200 characters".
-pub const MESSAGE_LIMIT: usize = 200;
+pub const MESSAGE_LIMIT: usize = protocol::message::MAX_CHAT_CHARS;
 
 /// Section 10.11: the field "shows the count from 180 on".
 pub const COUNT_FROM: usize = 180;
@@ -274,7 +275,7 @@ fn show_closed(
                     Frame::new()
                         .fill(colour(COLOURS.panel))
                         .inner_margin(egui::Margin::symmetric(8, 4))
-                        .corner_radius(4)
+                        .corner_radius(CORNER_RADIUS_POINTS)
                         .show(ui, |ui| {
                             ui.horizontal(|ui| {
                                 team_swatch(ui, &looks, entry, weight);

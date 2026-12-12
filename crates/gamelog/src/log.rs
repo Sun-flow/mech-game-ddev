@@ -282,11 +282,7 @@ impl GameLog {
     /// Writes a warning of this crate to this log's diagnostics file, if the
     /// diagnostics level lets it through. It names no path.
     fn warn(&self, message: &str) {
-        if diagnostics::allows(
-            &read_levels(&self.levels),
-            diagnostics::OWN_TARGET,
-            &tracing::Level::WARN,
-        ) {
+        if own_warnings_allowed(&self.levels) {
             self.send(diag_job(message));
         }
     }
@@ -319,18 +315,29 @@ impl Drop for GameLog {
     }
 }
 
-/// A warn line of this crate for the diagnostics file, made now.
-fn diag_job(message: &str) -> Job {
+/// Whether the diagnostics level lets a warning of this crate through.
+fn own_warnings_allowed(levels: &SharedLevels) -> bool {
+    let levels = read_levels(levels);
+    diagnostics::allows(&levels, diagnostics::OWN_TARGET, &tracing::Level::WARN)
+}
+
+/// A warn line of this crate for the diagnostics file, made now: its time
+/// and its text.
+fn own_warn_line(message: &str) -> (SystemTime, String) {
     let time = SystemTime::now();
-    Job::Diag {
+    let line = diagnostics::line(
         time,
-        line: diagnostics::line(
-            time,
-            &tracing::Level::WARN,
-            diagnostics::OWN_TARGET,
-            message,
-        ),
-    }
+        &tracing::Level::WARN,
+        diagnostics::OWN_TARGET,
+        message,
+    );
+    (time, line)
+}
+
+/// [`own_warn_line`] as a job for the writer.
+fn diag_job(message: &str) -> Job {
+    let (time, line) = own_warn_line(message);
+    Job::Diag { time, line }
 }
 
 /// The highest number tried after an instance name that is in use.
@@ -500,15 +507,8 @@ impl Writer {
     /// Writes a warning of this crate to the diagnostics file, if the
     /// diagnostics level lets it through. It names no path.
     fn note_problem(&mut self, message: &str) {
-        let levels = read_levels(&self.levels);
-        if diagnostics::allows(&levels, diagnostics::OWN_TARGET, &tracing::Level::WARN) {
-            let time = SystemTime::now();
-            let line = diagnostics::line(
-                time,
-                &tracing::Level::WARN,
-                diagnostics::OWN_TARGET,
-                message,
-            );
+        if own_warnings_allowed(&self.levels) {
+            let (time, line) = own_warn_line(message);
             self.write_diag(time, &line);
         }
     }
@@ -758,7 +758,6 @@ pub(crate) mod names {
     use std::time::SystemTime;
 
     use protocol::MatchId;
-    use protocol::hash::to_hex;
 
     use super::clock;
 
@@ -820,11 +819,10 @@ pub(crate) mod names {
     /// `match-YYYYMMDD-HHMMSS-XXXXXXXX.mgm`: the UTC start time and the first
     /// 8 hexadecimal digits of the match ID.
     pub fn match_file_name(start: SystemTime, match_id: &MatchId) -> String {
-        let [b0, b1, b2, b3, ..] = match_id.0;
         format!(
             "match-{}-{}.mgm",
             clock::compact_date_time(start),
-            to_hex(&[b0, b1, b2, b3])
+            match_id.short_hex()
         )
     }
 

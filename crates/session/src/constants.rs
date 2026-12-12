@@ -6,7 +6,7 @@
 //! them from this table (CQ12, section 5.5). A test compares the table with
 //! section 12.4.
 
-use protocol::message::BattleSpeed;
+use protocol::message::{BattleSpeed, MAX_CHAT_CHARS, MAX_NAME_CHARS};
 
 /// One table: the rows of section 12.4 from "Ban phase" to "Placement step
 /// by keyboard". Times are in milliseconds, the unit of the clock a session
@@ -67,10 +67,20 @@ pub const FLOW_CONSTANTS: FlowConstants = FlowConstants {
     silence_timeout_ms: 30_000,
     leave_surrender_wait_ms: 2_000,
     battle_speeds: [BattleSpeed::X1, BattleSpeed::X2, BattleSpeed::X4],
-    chat_max_chars: 200,
+    chat_max_chars: MAX_CHAT_CHARS as u32,
     chat_rate_messages: 5,
     chat_rate_window_ms: 10_000,
-    display_name_max_chars: 24,
+    display_name_max_chars: MAX_NAME_CHARS as u32,
     placement_step: 10,
     placement_step_fine: 1,
 };
+
+/// R7.6, sections 7.2 and 10.1: a display name as it is sent and shown:
+/// control characters removed, trimmed, cut to 24 characters. An empty name
+/// stays empty: the view says how the interface shows it.
+pub(crate) fn clean_name(text: &str) -> String {
+    let most = usize::try_from(FLOW_CONSTANTS.display_name_max_chars).unwrap_or(usize::MAX);
+    let stripped: String = text.chars().filter(|c| !c.is_control()).collect();
+    let cut: String = stripped.trim().chars().take(most).collect();
+    cut.trim_end().to_string()
+}

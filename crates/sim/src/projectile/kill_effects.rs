@@ -161,28 +161,18 @@ fn scavenge(
         let id = UnitId::spawned(killer.owner, *spawned);
         // Moved as steps 4 to 6 of R8.4 move a new position.
         let pos = confine_position(state, victim.pos + offset, stats.radius);
+        // A spawned Chaff has no barrier, whatever its owner's stats say.
         let chaff = Unit {
-            id,
-            owner: killer.owner,
-            team: killer.team,
-            kind: UnitKind::Chaff,
-            pack_id: killer.pack_id,
-            alive: true,
-            pos,
-            start_pos: pos,
-            hp: stats.max_hp,
             barrier_hp: Fx::ZERO,
-            target: UnitId::NONE,
-            cooldown: Fx::ZERO,
-            slow_ticks: 0,
-            still_ticks: 0,
-            anchor: pos,
-            expendable_stacks: 0,
-            expendable_ticks: 0,
-            charge_used: false,
-            damage_dealt: 0,
-            damage_soaked: 0,
-            kills: 0,
+            ..Unit::at_full_strength(
+                id,
+                killer.owner,
+                killer.team,
+                UnitKind::Chaff,
+                killer.pack_id,
+                pos,
+                &stats,
+            )
         };
         // The unit list stays in ID order.
         let place = state.units.partition_point(|unit| unit.id < id);
@@ -194,19 +184,19 @@ fn scavenge(
 
 #[cfg(test)]
 mod tests {
-    use super::super::flight::testing::{
-        SLOT_1, battle, dead, frame_of, give_techs, of, player, point, raw_of, unit, wall, whole,
-    };
+    use super::super::flight::testing::{battle, dead, unit};
     use super::*;
     use crate::num::{PackId, Slot, TeamId};
     use crate::state::{BattleStatus, step};
+    use crate::testing::{
+        RAW_1, SLOT_1, frame_of, give_techs, of, player, point, raw_of, wall, whole,
+    };
 
     /// The first unit of player 1.
     const FOE: u32 = SLOT_1 | 1;
     /// The first and second units spawned for player 0.
     const SPAWN_1: u32 = 0x0080_0001;
     const SPAWN_2: u32 = 0x0080_0002;
-    const RAW_1: Fx = Fx::from_raw(1);
 
     fn death(victim: u32, killer: u32) -> Death {
         Death {

@@ -37,8 +37,8 @@ use crate::constants::FLOW_CONSTANTS;
 use crate::draft::DraftEdit;
 use crate::match_flow::{advance, match_file};
 use crate::output::Output;
-use crate::random::RandomSource;
 use crate::session::{Session, SessionConfig};
+use crate::support::{CountingSource, buy, in_duel_zone, nonce_at};
 use crate::view::{
     BuildStage, Confirmation, DamageRow, MatchEnd, MatchView, PackDamage, PhaseView, Place,
     PlayMode, PlayerRoundStatistics, ResultClock, RoundStatistics,
@@ -52,23 +52,6 @@ const HOST_NONCE: Nonce = Nonce([7; 32]);
 
 /// The Result screen's 4 s, in the unit of the clock.
 const RESULT_MS: u64 = FLOW_CONSTANTS.result_screen_ms as u64;
-
-/// A random source that counts up from 0 (R5.3).
-struct CountingSource(u8);
-
-impl RandomSource for CountingSource {
-    fn fill(&mut self, bytes: &mut [u8]) {
-        for byte in bytes {
-            *byte = self.0;
-            self.0 = self.0.wrapping_add(1);
-        }
-    }
-}
-
-/// The nonce a session draws when `from` bytes were drawn before it.
-fn nonce_at(from: usize) -> Nonce {
-    Nonce(std::array::from_fn(|i| ((from + i) % 256) as u8))
-}
 
 /// A lobby of two people, both ready.
 fn lobby_of_two() -> LobbyState {
@@ -108,7 +91,7 @@ impl Client {
     /// A session at the main menu.
     fn new() -> Client {
         let config = SessionConfig {
-            game_version: "0.2.0".to_string(),
+            game_version: env!("CARGO_PKG_VERSION").to_string(),
             corrupt_tick: None,
         };
         Client {
@@ -2459,29 +2442,12 @@ fn section_13_7_the_match_status_follows_the_last_attempt_of_each_round() {
 // statistics (UI11).
 // ---------------------------------------------------------------------------
 
-/// A point `dx`, `dy` in from the top-left corner of the deploy zone of the
-/// player in `slot`, read from the layout data.
-fn in_zone(slot: u8, dx: i32, dy: i32) -> Vec2 {
-    let corner = layout(LayoutId::Duel).seats[usize::from(slot)]
-        .deploy_zone
-        .min;
-    Vec2 {
-        x: corner.x + Fx::from_int(dx),
-        y: corner.y + Fx::from_int(dy),
-    }
-}
-
-/// The local player buys a pack of `kind`, which drops into its zone.
-fn buy(kind: UnitKind) -> Command {
-    Command::Draft(DraftEdit::Buy { kind })
-}
-
 /// The host's plan of round 1 in these tests: one pack of Strikers.
 fn one_pack_of_strikers() -> Vec<u8> {
     encode_round_plan(&RoundPlan {
         packs: vec![PlannedPack {
             kind: UnitKind::Striker as u8,
-            centre: in_zone(0, 200, 200),
+            centre: in_duel_zone(0, 200, 200),
             rotated: false,
             first_unit_id: UnitId::from_parts(Slot(0), 1),
         }],

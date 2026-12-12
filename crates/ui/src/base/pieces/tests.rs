@@ -5,35 +5,20 @@
 use egui::{Event, Key, Modifiers};
 use egui_kittest::kittest::{NodeT, Queryable};
 use session::Command;
-use session::view::{Banner, ChatLine, ChatView, OnlineView, Place, View};
-use settings::{Action, Bindings, KeyChord};
+use session::view::{Banner, ChatLine, ChatView, OnlineView, Place};
+use settings::{Action, Bindings};
 use sim::Slot;
 
 use super::chat::{CLOSED_FADE_MS, CLOSED_SHOW_MS, COUNT_FROM, MESSAGE_LIMIT, closed_opacity};
 use super::*;
 use crate::base::access::harness::{
-    Fixture, SampleMatch, ban_phase, check_screen, focused_stop, press, screen_harness, tab_cycle,
-    test_looks,
+    Fixture, SampleMatch, ban_phase, check_screen, chord, focused_label, menu_view, press,
+    screen_harness, tab_cycle, test_looks,
 };
 use crate::base::access::text_table_problems;
 use crate::base::context::ScreenContext;
 use crate::base::scale::SMALLEST_WINDOW;
 use crate::base::text::{TextOwner, parts};
-
-fn chord(text: &str) -> KeyChord {
-    KeyChord::parse(text).expect("a binding")
-}
-
-fn menu_view() -> View<'static> {
-    View {
-        place: Place::Menu,
-        online: OnlineView::default(),
-    }
-}
-
-fn focused_label<S>(harness: &egui_kittest::Harness<'_, S>) -> Option<String> {
-    focused_stop(harness).map(|stop| stop.label)
-}
 
 // ---------------------------------------------------------------------------
 // Texts.
@@ -48,7 +33,7 @@ fn the_base_texts_are_sound() {
         .collect::<Vec<_>>();
     assert!(!base.is_empty());
     assert_eq!(text_table_problems(&base), Vec::<String>::new());
-    assert_eq!(TEXT.len(), 40 + 2 * sim::UnitKind::COUNT);
+    assert_eq!(TEXT.len(), 41 + 2 * sim::UnitKind::COUNT);
 }
 
 /// A placeholder is filled only where it is a word of its own, and a value
@@ -195,13 +180,13 @@ fn section_12_9_an_icon_fits_its_square_and_points_up() {
         assert!(rect.expand(0.01).contains(vertex.pos), "{:?}", vertex.pos);
     }
     let pattern = (looks.pattern)(Pattern::Stripes, TeamPatterns::Normal, 8.0);
-    let ink = mesh_in(&pattern, rect, colour(INK));
+    let ink = mesh_in(&pattern, rect, colour(PATTERN_INK));
     let xs: Vec<f32> = ink.vertices.iter().map(|vertex| vertex.pos.x).collect();
     assert!(xs.iter().all(|x| *x <= 8.0 + 0.01), "{xs:?}");
     assert!(
         ink.vertices
             .iter()
-            .all(|vertex| vertex.color == colour(INK))
+            .all(|vertex| vertex.color == colour(PATTERN_INK))
     );
 }
 
@@ -209,7 +194,7 @@ fn section_12_9_an_icon_fits_its_square_and_points_up() {
 /// input; the ink is the colour section 12.6 names.
 #[test]
 fn section_12_6_the_swatch_is_a_line_high_and_takes_no_input() {
-    assert_eq!(INK, Rgb::hex(0x14171C));
+    assert_eq!(PATTERN_INK, Rgb::hex(0x14171C));
     let view = menu_view();
     let harness = screen_harness(
         &view,

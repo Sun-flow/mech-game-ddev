@@ -9,15 +9,6 @@
 //! (`match_flow::open_online_lobby_on`). Everything else goes through the
 //! public interface, on the table of `tests/support`.
 
-mod api {
-    pub(crate) use crate::{
-        Command, PresentationEvent, RandomSource, Refusal, ReportRequest, Session, SessionConfig,
-        TransportInput, TransportRequest, draft, view,
-    };
-}
-#[path = "../../../tests/support/mod.rs"]
-mod support;
-
 use protocol::event::{ConnectionLostReason, EventKind, PhaseName, PlanInvalidReason};
 use protocol::hash::plan_commitment;
 use protocol::match_file::{AttemptStatus, FileEndReason, MatchOutcome, OutReason};
@@ -29,7 +20,9 @@ use protocol::plan::encode_round_plan;
 use protocol::{Commitment, GameEvent, MatchId, Message, Nonce, StateDigest};
 use sim::{LayoutId, PlannedPack, RoundPlan, Slot, TeamId, UnitId, UnitKind};
 
-use self::support::{FRAME_MS, Table, Wire, fixed_delay, in_zone, run_alive};
+use crate::support::{
+    FRAME_MS, Table, Wire, fixed_delay, in_zone, late_events, life_points, run_alive,
+};
 use crate::view::{Banner, Confirmation, ResultClock};
 use crate::{Command, Refusal, SessionConfig};
 
@@ -1245,23 +1238,6 @@ fn say_an_invalid_plan(wire: &mut Wire, match_id: &MatchId) {
     }));
 }
 
-/// The `late` and `allowance_ms` of every `player_late` a client wrote
-/// about `slot`, in order.
-fn late_events(table: &Table, client: usize, slot: u8) -> Vec<(bool, u32)> {
-    table.clients[client]
-        .events
-        .iter()
-        .filter_map(|event| match event.kind {
-            EventKind::PlayerLate {
-                player,
-                late,
-                allowance_ms,
-            } if player == Slot(slot) => Some((late, allowance_ms)),
-            _ => None,
-        })
-        .collect()
-}
-
 /// How many events of this name a client wrote.
 fn count_named(table: &Table, client: usize, name: &str) -> usize {
     table.clients[client]
@@ -1581,14 +1557,6 @@ fn r7_14_a_client_counts_a_host_who_is_out_as_late_for_a_phase_it_owes_and_at_0_
     assert_eq!(end.reason, FileEndReason::Forfeit);
 }
 
-/// The life points of every player as a client's match state holds them,
-/// in slot order.
-fn life_points_on(table: &Table, client: usize) -> Vec<i32> {
-    table.in_match(client, |view| {
-        view.state.players.iter().map(|player| player.lp).collect()
-    })
-}
-
 /// The `battle_ended` events a client wrote, in order: the survivors and
 /// the final digest of each battle it ran to its end.
 fn battles_ended_on(table: &Table, client: usize) -> Vec<EventKind> {
@@ -1607,8 +1575,8 @@ fn battle_events_shown_on(table: &Table, client: usize) -> Vec<sim::BattleEvent>
         .presentation
         .iter()
         .filter_map(|event| match event {
-            api::PresentationEvent::Battle(event) => Some(*event),
-            api::PresentationEvent::MatchStarted => None,
+            crate::PresentationEvent::Battle(event) => Some(*event),
+            crate::PresentationEvent::MatchStarted => None,
         })
         .collect()
 }
@@ -1741,7 +1709,7 @@ fn r7_7_with_eight_players_a_player_who_is_out_follows_the_hosts_phases_to_game_
         battles_ended_on(&table, 0)
     );
     assert_eq!(table.statuses(watcher), vec![AttemptStatus::Verified]);
-    assert_eq!(life_points_on(&table, watcher), life_points_on(&table, 0));
+    assert_eq!(life_points(&table, watcher), life_points(&table, 0));
     assert_eq!(count_named(&table, watcher, "mismatch"), 0);
     // The battle that was not shown passed on none of its ticks' events,
     // where the host, which showed it, passed on every one of them.
@@ -1792,7 +1760,7 @@ fn r7_7_with_eight_players_a_player_who_is_out_follows_the_hosts_phases_to_game_
             vec![AttemptStatus::Verified, AttemptStatus::Verified],
             "client {client}"
         );
-        assert_eq!(life_points_on(&table, client), life_points_on(&table, 0));
+        assert_eq!(life_points(&table, client), life_points(&table, 0));
     }
     assert_eq!(build_phases_said(&table), vec![1, 2, 3]);
 
@@ -1841,7 +1809,7 @@ fn r7_7_with_eight_players_a_player_who_is_out_follows_the_host_into_a_replay() 
     for n in 1..SEATS {
         let config = SessionConfig {
             corrupt_tick: (n == 2).then_some(0),
-            ..support::config()
+            ..crate::support::config()
         };
         let client = table.add_with(config);
         table.join(client, &invite, &format!("Player {}", n + 1));
@@ -1970,7 +1938,7 @@ fn r7_12_with_eight_players_a_gone_player_forfeits_before_the_replay_also_where_
     for n in 1..SEATS {
         let config = SessionConfig {
             corrupt_tick: (n == 2).then_some(0),
-            ..support::config()
+            ..crate::support::config()
         };
         let client = table.add_with(config);
         table.join(client, &invite, &format!("Player {}", n + 1));

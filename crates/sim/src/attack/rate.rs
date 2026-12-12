@@ -67,9 +67,9 @@ pub fn attack_interval(attacks_per_second: Fx) -> Fx {
 
 #[cfg(test)]
 mod tests {
-    use super::super::damage::testing::{battle, give_techs, point, unit};
     use super::*;
     use crate::data::{Tech, UnitKind};
+    use crate::testing::{battle, give_techs, point, unit};
 
     fn raw(value: i32) -> Fx {
         Fx::from_raw(value)

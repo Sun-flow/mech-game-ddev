@@ -3,20 +3,14 @@
 //! lives here, in the crate that writes the files and may use the JSON
 //! library (section 5.1).
 
-use protocol::event::{
-    ConnectionLostReason, DisplayModeName, DisplayOutcome, EventSeat, JoinFailure, LpChange,
-    MatchEndReason, Os, PairingBoard, PhaseName, Placing, PlanInvalidReason, PlayerCount,
-    PointsChange, SettingsResetReason,
-};
+use protocol::event::{EventSeat, LpChange, PairingBoard, Placing, PlayerCount, PointsChange};
 use protocol::feedback::Severity;
 use protocol::hash::{from_hex, to_hex};
 use protocol::match_file::{AttemptStatus, MatchOutcome, OutReason};
 use protocol::message::MAX_BOARD;
 use protocol::message::{BattleSpeed, SeatKind};
 use protocol::report::{EntityHash, ReportDigest, ReportTick};
-use protocol::{
-    EventContext, EventKind, GameEvent, MatchId, MismatchReport, PathKind, StateDigest,
-};
+use protocol::{EventContext, EventKind, GameEvent, MatchId, MismatchReport, StateDigest};
 use serde_json::{Map, Value, json};
 use sim::{
     Fx, PlannedPack, PlannedTech, RoundOutcome, RoundPlan, Slot, TeamId, Tech, UnitId, UnitKind,
@@ -62,28 +56,28 @@ fn event_fields(kind: &EventKind) -> Value {
             version,
             protocol,
             os,
-        } => json!({"version": version, "protocol": protocol, "os": os_name(*os)}),
-        EventKind::SettingsReset { reason } => json!({"reason": settings_reset_name(*reason)}),
+        } => json!({"version": version, "protocol": protocol, "os": os.name()}),
+        EventKind::SettingsReset { reason } => json!({"reason": reason.name()}),
         EventKind::DisplayChanged {
             mode,
             width,
             height,
             outcome,
         } => json!({
-            "mode": display_mode_name(*mode),
+            "mode": mode.name(),
             "width": width,
             "height": height,
-            "outcome": display_outcome_name(*outcome),
+            "outcome": outcome.name(),
         }),
         EventKind::SessionHosted | EventKind::JoinAttempt => json!({}),
-        EventKind::JoinFailed { reason } => json!({"reason": join_failure_name(*reason)}),
+        EventKind::JoinFailed { reason } => json!({"reason": reason.name()}),
         EventKind::ConnectionOpened { player, path }
         | EventKind::ConnectionPathChanged { player, path } => {
-            json!({"player": optional_slot(*player), "path": path_name(*path)})
+            json!({"player": optional_slot(*player), "path": path.name()})
         }
         EventKind::ConnectionLost { player, reason } => json!({
             "player": optional_slot(*player),
-            "reason": connection_lost_name(*reason),
+            "reason": reason.name(),
         }),
         EventKind::PlayerLate {
             player,
@@ -106,7 +100,7 @@ fn event_fields(kind: &EventKind) -> Value {
             "draft_ban": draft_ban,
             "seats": seats.iter().map(seat_json).collect::<Vec<_>>(),
         }),
-        EventKind::PhaseStarted { phase } => json!({"phase": phase_name(*phase)}),
+        EventKind::PhaseStarted { phase } => json!({"phase": phase.name()}),
         EventKind::PlanCommitted { player, commitment } => {
             json!({"player": player.0, "commitment": to_hex(&commitment.0)})
         }
@@ -121,7 +115,7 @@ fn event_fields(kind: &EventKind) -> Value {
             index,
         } => json!({
             "player": player.0,
-            "reason": plan_invalid_name(*reason),
+            "reason": reason.name(),
             "index": index,
         }),
         EventKind::BansRevealed { banned } => json!({
@@ -202,7 +196,7 @@ fn event_fields(kind: &EventKind) -> Value {
         } => json!({
             "outcome": match_outcome_name(*outcome),
             "winner_team": optional_team(*winner_team),
-            "reason": match_end_name(*reason),
+            "reason": reason.name(),
             "rounds": rounds,
             "placings": placings.iter().map(placing_json).collect::<Vec<_>>(),
         }),
@@ -351,97 +345,11 @@ fn tech_identifier(number: u8) -> Value {
         .map_or(Value::Null, |identifier| json!(identifier))
 }
 
-fn os_name(os: Os) -> &'static str {
-    match os {
-        Os::Windows => "windows",
-        Os::Linux => "linux",
-    }
-}
-
-fn settings_reset_name(reason: SettingsResetReason) -> &'static str {
-    match reason {
-        SettingsResetReason::Unreadable => "unreadable",
-        SettingsResetReason::NewerVersion => "newer_version",
-    }
-}
-
-fn display_mode_name(mode: DisplayModeName) -> &'static str {
-    match mode {
-        DisplayModeName::Windowed => "windowed",
-        DisplayModeName::Borderless => "borderless",
-        DisplayModeName::Exclusive => "exclusive",
-    }
-}
-
-fn display_outcome_name(outcome: DisplayOutcome) -> &'static str {
-    match outcome {
-        DisplayOutcome::Applied => "applied",
-        DisplayOutcome::Kept => "kept",
-        DisplayOutcome::Reverted => "reverted",
-    }
-}
-
-fn join_failure_name(reason: JoinFailure) -> &'static str {
-    match reason {
-        JoinFailure::InvalidInvite => "invalid_invite",
-        JoinFailure::Unreachable => "unreachable",
-        JoinFailure::Version => "version",
-        JoinFailure::Full => "full",
-        JoinFailure::Started => "started",
-        JoinFailure::Closed => "closed",
-        JoinFailure::Lost => "lost",
-    }
-}
-
-fn path_name(path: PathKind) -> &'static str {
-    match path {
-        PathKind::Direct => "direct",
-        PathKind::Relay => "relay",
-    }
-}
-
-fn connection_lost_name(reason: ConnectionLostReason) -> &'static str {
-    match reason {
-        ConnectionLostReason::Left => "left",
-        ConnectionLostReason::Closed => "closed",
-        ConnectionLostReason::Silent => "silent",
-        ConnectionLostReason::Overdue => "overdue",
-        ConnectionLostReason::ProtocolError => "protocol_error",
-        ConnectionLostReason::Version => "version",
-    }
-}
-
 fn seat_kind_name(kind: SeatKind) -> &'static str {
     match kind {
         SeatKind::Person => "person",
         SeatKind::Ai => "ai",
         SeatKind::Empty => "empty",
-    }
-}
-
-fn phase_name(phase: PhaseName) -> &'static str {
-    match phase {
-        PhaseName::Ban => "ban",
-        PhaseName::Build => "build",
-        PhaseName::Reveal => "reveal",
-        PhaseName::Battle => "battle",
-        PhaseName::Result => "result",
-        PhaseName::GameOver => "game_over",
-    }
-}
-
-fn plan_invalid_name(reason: PlanInvalidReason) -> &'static str {
-    match reason {
-        PlanInvalidReason::Commitment => "commitment",
-        PlanInvalidReason::Decode => "decode",
-        PlanInvalidReason::Leftover => "leftover",
-        PlanInvalidReason::PackCount => "pack_count",
-        PlanInvalidReason::Kind => "kind",
-        PlanInvalidReason::UnitId => "unit_id",
-        PlanInvalidReason::Placement => "placement",
-        PlanInvalidReason::Tech => "tech",
-        PlanInvalidReason::Gold => "gold",
-        PlanInvalidReason::BanList => "ban_list",
     }
 }
 
@@ -490,17 +398,6 @@ fn match_outcome_name(outcome: MatchOutcome) -> &'static str {
         MatchOutcome::Won => "win",
         MatchOutcome::Draw => "draw",
         MatchOutcome::NotVerified => "not_verified",
-    }
-}
-
-fn match_end_name(reason: MatchEndReason) -> &'static str {
-    match reason {
-        MatchEndReason::Lp => "lp",
-        MatchEndReason::Surrender => "surrender",
-        MatchEndReason::Forfeit => "forfeit",
-        MatchEndReason::BothOut => "both_out",
-        MatchEndReason::BothInvalid => "both_invalid",
-        MatchEndReason::NotVerified => "not_verified",
     }
 }
 
