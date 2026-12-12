@@ -2313,4 +2313,4 @@ The second milestone is built as packages 37 to 44, on the rules of section 15.6
 | 43 | The screens: Mode and AI seats in the lobby, the standings, the board tabs, the Result blocks, the placings | `ui`, `game` | 10.3, 10.5 to 10.8, 12.10, 16.8 | 40, 41, 42 | Standard |
 | 44 | Harness, benchmark and golden scenarios for both modes; the second-milestone review with four machines | `harness`, `bench`, repository | 9.3, 13.5, 13.8, 16.9, 16.10 | 43 | Deep |
 
-Packages 37, 38 and 42 run side by side, then 39, then 40 and 41 side by side, then 43 and 44. Which mode is built first, if the two cannot both be, is Q251.
+Packages 37, 38 and 42 run side by side, then 39, then 40 and 41 side by side, then 43 and 44. Which mode is built first is Q251.
