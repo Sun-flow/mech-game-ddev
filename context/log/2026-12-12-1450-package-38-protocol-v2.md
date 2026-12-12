@@ -9,7 +9,7 @@
   - `session`, `game`, `harness`: callers pass `board: 0`, no points and empty placings, and tests expect version 2. No behaviour of the new modes is built.
 - Player-facing: none yet; the modes reach players with packages 39 to 43.
 - Compatibility: `protocol`, `match-file`, `events`, `report`
-- Verified: `cargo fmt --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings` and `cargo test --workspace --locked` (2,418 passed, 0 failed, 2 ignored), `python3 context/check.py` OK, Linux, 2026-12-12. Golden digests unchanged.
+- Verified: `cargo fmt --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings` and `cargo test --workspace --locked` (2,418 passed, 0 failed, 2 ignored; 2,441 after merging package 37), `python3 context/check.py` OK, Linux, 2026-12-12. Golden digests unchanged.
 - Open:
   - Readings to confirm in `SPECS.md` 13.3, 13.4 and 16.9: `placings` sits right after the `outcome` byte; `points` is written as null and `board` as 0 outside the modes that use them; a 0.2.0 mismatch report no longer loads in `mech-harness compare`.
   - For package 41: one report per differing board needs the board in the report's file name, and `digest_received` and `battle_ended` carry no `board`, so four boards cannot be told apart in the log. Both need a spec line first.

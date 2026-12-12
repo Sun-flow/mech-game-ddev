@@ -25,7 +25,8 @@ pub const MAX_MATCH_FILE_PAYLOAD_LEN: usize = 16 * 1024 * 1024;
 /// `winner_team` and `out_slot` when there is none.
 pub const NOBODY: u8 = 255;
 
-/// Section 16.7: the highest `walls_in_use`, wall layout 8. 0 is none.
+/// Section 16.7: the highest `walls_in_use`, wall layout 8. 0 is none, and
+/// 6, the setting "random", is never a layout in use (R16.1).
 pub const MAX_WALLS_IN_USE: u8 = 8;
 
 wire_enum! {
@@ -226,7 +227,10 @@ pub fn decode_match_file(bytes: &[u8]) -> Result<MatchFile, DecodeError> {
 /// Fields 3 to 9 of section 13.3 hold only values the section allows.
 fn check_file(file: &MatchFile) -> Result<(), DecodeError> {
     require(is_layout(file.layout) && is_walls_setting(file.settings.walls))?;
-    require(file.walls_in_use <= MAX_WALLS_IN_USE)?;
+    // Section 16.7: 0 to 8, never 6, the setting "random" (R16.1).
+    require(
+        file.walls_in_use <= MAX_WALLS_IN_USE && file.walls_in_use != crate::message::WALLS_RANDOM,
+    )?;
     for seat in &file.seats {
         check_seat(seat)?;
     }

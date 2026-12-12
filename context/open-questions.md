@@ -6,7 +6,7 @@ When treemom answers: record the answer in `decisions/`, move the row to the tab
 
 ## Open
 
-Nothing is open. treemom answered Q242 to Q251 on 2026-12-12 ([decision note](decisions/2026-12-12-larger-battles.md)); every question up to Q251 is answered. A new question is added here with a proposed default.
+Nothing is open. treemom answered Q275 to Q286, her review of the larger battles mockups, on 2026-12-12 ([decision note](decisions/2026-12-12-larger-battles-mockups.md)). The balance pass's questions are recorded when she answers them. A new question is added here with a proposed default.
 
 ## Answered
 

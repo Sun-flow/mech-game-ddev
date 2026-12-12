@@ -687,17 +687,14 @@ pub(crate) fn is_colour(n: u8) -> bool {
     (1..=MAX_COLOUR).contains(&n)
 }
 
-/// Section 16.1: the number of layout `ffa-4`.
-const LAYOUT_FFA_4: u8 = 2;
-
-/// Section 16.1: the number of layout `rr-8`.
-const LAYOUT_RR_8: u8 = 3;
-
 /// Whether `n` is the number of a layout of sections 12.5 and 16.1: 0, 2 or
 /// 3, and 1 (`test-8`), which only tests use and the lobby never offers
 /// (section 16.5).
 pub(crate) fn is_layout(n: u8) -> bool {
-    n == LayoutId::Duel as u8 || n == LayoutId::Test8 as u8 || n == LAYOUT_FFA_4 || n == LAYOUT_RR_8
+    n == LayoutId::Duel as u8
+        || n == LayoutId::Test8 as u8
+        || n == LayoutId::Ffa4 as u8
+        || n == LayoutId::Rr8 as u8
 }
 
 /// Whether `n` is a `walls` setting: 0 off, 1 to 5, 7 or 8 a wall layout, 6

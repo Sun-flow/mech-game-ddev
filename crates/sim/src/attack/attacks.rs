@@ -311,7 +311,7 @@ mod tests {
         let frame = run(&mut state);
 
         assert_eq!(of(&state, FOE).hp, whole(600));
-        assert_eq!(of(&state, 1).cooldown, whole(20));
+        assert_eq!(of(&state, 1).cooldown, whole(24));
         assert_eq!(state.projectiles.len(), 1);
         let bullet = &state.projectiles[0];
         assert_eq!(bullet.id, ProjectileId(1));
@@ -506,7 +506,7 @@ mod tests {
 
         run(&mut state);
 
-        assert_eq!(of(&state, 1).cooldown, Fx::from_raw(20 * 65_536 - 40_000));
+        assert_eq!(of(&state, 1).cooldown, Fx::from_raw(24 * 65_536 - 40_000));
     }
 
     // ---- The list is fixed first ----
@@ -565,7 +565,7 @@ mod tests {
         assert_eq!(state.projectiles.len(), 1);
         assert_eq!(state.projectiles[0].attacker, UnitId(FOE));
         assert_eq!(state.projectiles[0].pos, point(540, 500));
-        assert_eq!(of(&state, FOE).cooldown, whole(20));
+        assert_eq!(of(&state, FOE).cooldown, whole(24));
     }
 
     #[test]
@@ -697,7 +697,7 @@ mod tests {
         assert_eq!(of(&state, FOE).hp, whole(2_200 - 100));
         assert_eq!(of(&state, FOE).damage_soaked, raw_of(100));
         // Splash with armour: 160 - 35.
-        assert_eq!(of(&state, FOE + 1).hp, whole(1_100 - 125));
+        assert_eq!(of(&state, FOE + 1).hp, whole(1_000 - 125));
         assert_eq!(of(&state, FOE + 2).hp, whole(600));
         assert!(!of(&state, FOE + 3).alive);
         assert_eq!(of(&state, 2).hp, whole(600));
@@ -749,7 +749,7 @@ mod tests {
         run(&mut state);
 
         assert_eq!(of(&state, FOE).hp, whole(2_200 - 100));
-        assert_eq!(of(&state, FOE + 1).hp, whole(1_100 - 160));
+        assert_eq!(of(&state, FOE + 1).hp, whole(1_000 - 160));
     }
 
     #[test]
@@ -771,7 +771,7 @@ mod tests {
         run(&mut state);
 
         assert!(!of(&state, FOE).alive);
-        assert_eq!(of(&state, FOE + 1).hp, whole(1_100 - 125));
+        assert_eq!(of(&state, FOE + 1).hp, whole(1_000 - 125));
     }
 
     #[test]
@@ -894,7 +894,7 @@ mod tests {
         state.units[0].kind = UnitKind::Skirmisher;
         give_techs(&mut state, 0, UnitKind::Skirmisher, &[Tech::Overwhelm]);
         run(&mut state);
-        assert_eq!(state.projectiles[0].damage, whole(25));
+        assert_eq!(state.projectiles[0].damage, whole(30));
     }
 
     // ---- Charge ----

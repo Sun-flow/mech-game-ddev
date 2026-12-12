@@ -12,6 +12,11 @@ pub enum LayoutId {
     Duel = 0,
     /// Layout 1, `test-8`: eight seats, for automated tests only.
     Test8 = 1,
+    /// Layout 2, `ffa-4`: the free-for-all of four (section 16.1).
+    Ffa4 = 2,
+    /// Layout 3, `rr-8`: the round robin of eight, fought as duels on
+    /// boards (section 16.1).
+    Rr8 = 3,
 }
 
 impl LayoutId {
@@ -20,22 +25,27 @@ impl LayoutId {
         match n {
             0 => Some(LayoutId::Duel),
             1 => Some(LayoutId::Test8),
+            2 => Some(LayoutId::Ffa4),
+            3 => Some(LayoutId::Rr8),
             _ => None,
         }
     }
 }
 
-/// The wall layout in use in a match: 1 to 5 from the table of section 12.5,
-/// or 0 for no walls. (The lobby's `walls` setting, which also has "random",
-/// is a message field of `protocol`.)
+/// The wall layout in use in a match: 1 to 5, 7 or 8 from the table of
+/// section 12.5 (7 and 8 joined it in section 16.1), or 0 for no walls.
+/// Number 6 is no wall layout: it is "random" in the lobby's `walls` setting,
+/// a message field of `protocol`.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, Default)]
 pub struct WallLayoutId(pub u8);
 
 impl WallLayoutId {
     /// No walls.
     pub const NONE: WallLayoutId = WallLayoutId(0);
-    /// The highest wall layout number.
-    pub const MAX: u8 = 5;
+    /// The highest wall layout number. Not every number up to it is a wall
+    /// layout (6 is not), and a layout allows only some of them
+    /// ([`LayoutRow::walls_allowed`]).
+    pub const MAX: u8 = 8;
 }
 
 /// A wall: an axis-aligned rectangle given as its centre and half extents.
@@ -78,13 +88,16 @@ pub struct SeatRow {
 pub struct LayoutRow {
     /// The layout.
     pub id: LayoutId,
-    /// Its fixed name: "duel" or "test-8".
+    /// Its fixed name: "duel", "test-8", "ffa-4" or "rr-8".
     pub name: &'static str,
-    /// The arena's width: its extent along x.
+    /// The arena's width: its extent along x. For `rr-8` the arena is one
+    /// board.
     pub arena_width: Fx,
     /// The arena's height: its extent along y.
     pub arena_height: Fx,
-    /// The seats, in slot order.
+    /// The seats, in slot order. Every seat of `rr-8` holds the planning
+    /// frame, the duel's slot 0: where a player stands in a battle is the
+    /// round's pairing (rules R16.4 and R16.6).
     pub seats: &'static [SeatRow],
     /// The wall layouts it allows, in ascending order; empty for none.
     pub walls_allowed: &'static [WallLayoutId],
@@ -92,11 +105,35 @@ pub struct LayoutRow {
     pub offered_in_lobby: bool,
 }
 
+impl LayoutRow {
+    /// R16.1: whether this layout allows wall layout `id`. No walls
+    /// ([`WallLayoutId::NONE`]) is not a wall layout, so it is not "allowed"
+    /// here; every layout can be played without walls.
+    pub fn allows_walls(&self, id: WallLayoutId) -> bool {
+        self.walls_allowed.contains(&id)
+    }
+
+    /// R16.1: the wall layout of a match whose `walls` setting is "random":
+    /// item `v` % k of the wall layouts this layout allows, in ascending
+    /// number, k being their count and `v` the value of R7.10. A layout that
+    /// allows none has no walls.
+    pub fn random_wall_layout(&self, v: u64) -> WallLayoutId {
+        let Ok(count) = u64::try_from(self.walls_allowed.len()) else {
+            return WallLayoutId::NONE;
+        };
+        v.checked_rem(count)
+            .and_then(|item| usize::try_from(item).ok())
+            .and_then(|item| self.walls_allowed.get(item))
+            .copied()
+            .unwrap_or(WallLayoutId::NONE)
+    }
+}
+
 /// One row of the wall-layout table of section 12.5. Its name in the lobby is
 /// player-facing text.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct WallLayoutRow {
-    /// The wall layout, 1 to 5.
+    /// The wall layout: 1 to 5, 7 or 8.
     pub id: WallLayoutId,
     /// Its walls, in layout order.
     pub walls: &'static [Wall],
@@ -107,11 +144,10 @@ pub fn layout(id: LayoutId) -> &'static LayoutRow {
     &LAYOUTS[id as usize]
 }
 
-/// The row of wall layout `id`, or `None` when `id` is not 1 to 5 (0 means
-/// no walls).
+/// The row of wall layout `id`, or `None` when `id` is not 1 to 5, 7 or 8
+/// (0 means no walls, and 6 is the `walls` setting "random").
 pub fn wall_layout(id: WallLayoutId) -> Option<&'static WallLayoutRow> {
-    let index = usize::from(id.0).checked_sub(1)?;
-    WALL_LAYOUTS.get(index)
+    WALL_LAYOUTS.iter().find(|row| row.id == id)
 }
 
 const fn whole(n: i32) -> Fx {
@@ -188,6 +224,40 @@ static TEST_8_SEATS: [SeatRow; 8] = [
     test_8_seat(7),
 ];
 
+/// Section 16.1: one zone in the middle of each edge, 1,080 long and 420
+/// deep, each the one before it turned a quarter turn about (960, 960).
+static FFA_4_SEATS: [SeatRow; 4] = [
+    seat(0, Direction { x: 0, y: -1 }, 420, 1500, 1500, 1920),
+    seat(1, Direction { x: 1, y: 0 }, 0, 420, 420, 1500),
+    seat(2, Direction { x: 0, y: 1 }, 420, 1500, 0, 420),
+    seat(3, Direction { x: -1, y: 0 }, 1500, 1920, 420, 1500),
+];
+
+/// Seat `slot` of `rr-8`: a team of its own, planning in the frame of the
+/// duel's slot 0 whatever board seat the round gives (section 16.1).
+const fn rr_8_seat(slot: u8) -> SeatRow {
+    let planning = DUEL_SEATS[0];
+    SeatRow {
+        slot: Slot(slot),
+        team: TeamId(slot),
+        deploy_zone: planning.deploy_zone,
+        camera_up: planning.camera_up,
+    }
+}
+
+static RR_8_SEATS: [SeatRow; 8] = [
+    rr_8_seat(0),
+    rr_8_seat(1),
+    rr_8_seat(2),
+    rr_8_seat(3),
+    rr_8_seat(4),
+    rr_8_seat(5),
+    rr_8_seat(6),
+    rr_8_seat(7),
+];
+
+static FFA_4_WALLS_ALLOWED: [WallLayoutId; 2] = [WallLayoutId(7), WallLayoutId(8)];
+
 static DUEL_WALLS_ALLOWED: [WallLayoutId; 5] = [
     WallLayoutId(1),
     WallLayoutId(2),
@@ -197,7 +267,7 @@ static DUEL_WALLS_ALLOWED: [WallLayoutId; 5] = [
 ];
 
 /// Indexed by the layout's number.
-static LAYOUTS: [LayoutRow; 2] = [
+static LAYOUTS: [LayoutRow; 4] = [
     LayoutRow {
         id: LayoutId::Duel,
         name: "duel",
@@ -216,10 +286,29 @@ static LAYOUTS: [LayoutRow; 2] = [
         walls_allowed: &[],
         offered_in_lobby: false,
     },
+    LayoutRow {
+        id: LayoutId::Ffa4,
+        name: "ffa-4",
+        arena_width: whole(1920),
+        arena_height: whole(1920),
+        seats: &FFA_4_SEATS,
+        walls_allowed: &FFA_4_WALLS_ALLOWED,
+        offered_in_lobby: true,
+    },
+    LayoutRow {
+        id: LayoutId::Rr8,
+        name: "rr-8",
+        arena_width: whole(960),
+        arena_height: whole(1680),
+        seats: &RR_8_SEATS,
+        walls_allowed: &DUEL_WALLS_ALLOWED,
+        offered_in_lobby: true,
+    },
 ];
 
-/// Wall layouts 1 to 5, in order.
-static WALL_LAYOUTS: [WallLayoutRow; 5] = [
+/// Wall layouts 1 to 5 (the duel arena) and 7 and 8 (`ffa-4`), in ascending
+/// number.
+static WALL_LAYOUTS: [WallLayoutRow; 7] = [
     WallLayoutRow {
         id: WallLayoutId(1),
         walls: &[wall(480, 840, 40, 80)],
@@ -243,6 +332,19 @@ static WALL_LAYOUTS: [WallLayoutRow; 5] = [
     WallLayoutRow {
         id: WallLayoutId(5),
         walls: &[wall(480, 336, 60, 30), wall(480, 1344, 60, 30)],
+    },
+    WallLayoutRow {
+        id: WallLayoutId(7),
+        walls: &[wall(960, 960, 80, 80)],
+    },
+    WallLayoutRow {
+        id: WallLayoutId(8),
+        walls: &[
+            wall(720, 720, 30, 30),
+            wall(1200, 720, 30, 30),
+            wall(720, 1200, 30, 30),
+            wall(1200, 1200, 30, 30),
+        ],
     },
 ];
 
@@ -279,11 +381,273 @@ mod tests {
     }
 
     #[test]
-    fn from_number_knows_layouts_zero_and_one() {
+    fn from_number_knows_layouts_zero_to_three() {
         assert_eq!(LayoutId::from_number(0), Some(LayoutId::Duel));
         assert_eq!(LayoutId::from_number(1), Some(LayoutId::Test8));
-        assert_eq!(LayoutId::from_number(2), None);
+        assert_eq!(LayoutId::from_number(2), Some(LayoutId::Ffa4));
+        assert_eq!(LayoutId::from_number(3), Some(LayoutId::Rr8));
+        assert_eq!(LayoutId::from_number(4), None);
         assert_eq!(LayoutId::from_number(255), None);
+    }
+
+    const ALL_LAYOUTS: [LayoutId; 4] = [
+        LayoutId::Duel,
+        LayoutId::Test8,
+        LayoutId::Ffa4,
+        LayoutId::Rr8,
+    ];
+
+    #[test]
+    fn every_layout_is_its_own_row_with_its_number() {
+        for (number, id) in (0u8..).zip(ALL_LAYOUTS) {
+            assert_eq!(id as u8, number);
+            assert_eq!(LayoutId::from_number(number), Some(id));
+            assert_eq!(layout(id).id, id);
+        }
+    }
+
+    /// Section 16.1: the row of `ffa-4` and its seat table.
+    #[test]
+    fn ffa_4_row_matches_section_16_1() {
+        let row = layout(LayoutId::Ffa4);
+        assert_eq!(row.name, "ffa-4");
+        assert_eq!(row.arena_width, whole(1920));
+        assert_eq!(row.arena_height, whole(1920));
+        assert!(row.offered_in_lobby);
+        assert_eq!(row.walls_allowed, [WallLayoutId(7), WallLayoutId(8)]);
+        assert_eq!(row.seats.len(), 4);
+        let expected = [
+            (zone(420, 1500, 1500, 1920), Direction { x: 0, y: -1 }),
+            (zone(0, 420, 420, 1500), Direction { x: 1, y: 0 }),
+            (zone(420, 1500, 0, 420), Direction { x: 0, y: 1 }),
+            (zone(1500, 1920, 420, 1500), Direction { x: -1, y: 0 }),
+        ];
+        for (number, (seat, (deploy_zone, camera_up))) in
+            (0u8..).zip(row.seats.iter().zip(expected))
+        {
+            assert_eq!(seat.slot, Slot(number));
+            assert_eq!(seat.team, TeamId(number), "a team of their own");
+            assert_eq!(seat.deploy_zone, deploy_zone, "seat {number}");
+            assert_eq!(seat.camera_up, camera_up, "seat {number}");
+        }
+    }
+
+    /// The point `p` turned a quarter turn about (960, 960), the turn that
+    /// takes slot 0's zone of `ffa-4` to slot 1's.
+    fn quarter_turn(p: Vec2) -> Vec2 {
+        Vec2 {
+            x: whole(1920) - p.y,
+            y: p.x,
+        }
+    }
+
+    /// Section 16.1: "Every seat has the same view of the arena turned a
+    /// quarter turn"; each zone is 1,080 long and 420 deep; a centre square
+    /// of 1,080 x 1,080 and the corners belong to nobody; neighbours touch
+    /// only at a corner point.
+    #[test]
+    fn ffa_4_seats_are_one_seat_turned_by_quarter_turns() {
+        let seats = layout(LayoutId::Ffa4).seats;
+        for (index, seat) in seats.iter().enumerate() {
+            let next = &seats[(index + 1) % 4];
+            let a = quarter_turn(seat.deploy_zone.min);
+            let b = quarter_turn(seat.deploy_zone.max);
+            let turned = Rect {
+                min: Vec2 {
+                    x: a.x.min(b.x),
+                    y: a.y.min(b.y),
+                },
+                max: Vec2 {
+                    x: a.x.max(b.x),
+                    y: a.y.max(b.y),
+                },
+            };
+            assert_eq!(turned, next.deploy_zone, "seat {index} turned");
+            assert_eq!(
+                (-seat.camera_up.y, seat.camera_up.x),
+                (next.camera_up.x, next.camera_up.y),
+                "the camera of seat {index} turned"
+            );
+
+            let width = seat.deploy_zone.max.x - seat.deploy_zone.min.x;
+            let height = seat.deploy_zone.max.y - seat.deploy_zone.min.y;
+            assert_eq!(
+                (width.max(height), width.min(height)),
+                (whole(1080), whole(420)),
+                "seat {index}"
+            );
+            // The centre square, 420 to 1,500 both ways, is outside the zone.
+            let overlaps_centre = seat.deploy_zone.min.x < whole(1500)
+                && seat.deploy_zone.max.x > whole(420)
+                && seat.deploy_zone.min.y < whole(1500)
+                && seat.deploy_zone.max.y > whole(420);
+            assert!(!overlaps_centre, "seat {index} reaches the centre square");
+            // The camera looks from the zone towards the centre.
+            let centre_x = (seat.deploy_zone.min.x + seat.deploy_zone.max.x).raw() / 2;
+            let centre_y = (seat.deploy_zone.min.y + seat.deploy_zone.max.y).raw() / 2;
+            let towards = (
+                (whole(960).raw() - centre_x).signum(),
+                (whole(960).raw() - centre_y).signum(),
+            );
+            assert_eq!(
+                towards,
+                (i32::from(seat.camera_up.x), i32::from(seat.camera_up.y)),
+                "seat {index}"
+            );
+            // Neighbours share no area: at most a corner point.
+            let shared_x = seat.deploy_zone.max.x.min(next.deploy_zone.max.x)
+                - seat.deploy_zone.min.x.max(next.deploy_zone.min.x);
+            let shared_y = seat.deploy_zone.max.y.min(next.deploy_zone.max.y)
+                - seat.deploy_zone.min.y.max(next.deploy_zone.min.y);
+            assert_eq!((shared_x, shared_y), (Fx::ZERO, Fx::ZERO), "seat {index}");
+        }
+    }
+
+    /// Section 16.1: each board of `rr-8` is the duel arena; every player is
+    /// a team of their own and plans in the frame of the duel's slot 0, with
+    /// the deploy zone x 0 to 480, y 0 to 1,680; the walls are the duel's.
+    #[test]
+    fn rr_8_row_matches_section_16_1() {
+        let row = layout(LayoutId::Rr8);
+        let duel = layout(LayoutId::Duel);
+        assert_eq!(row.name, "rr-8");
+        assert_eq!(row.arena_width, whole(960));
+        assert_eq!(row.arena_height, whole(1680));
+        assert!(row.offered_in_lobby);
+        assert_eq!(
+            row.walls_allowed,
+            [
+                WallLayoutId(1),
+                WallLayoutId(2),
+                WallLayoutId(3),
+                WallLayoutId(4),
+                WallLayoutId(5)
+            ]
+        );
+        assert_eq!(row.seats.len(), 8);
+        for (number, seat) in (0u8..).zip(row.seats) {
+            assert_eq!(seat.slot, Slot(number));
+            assert_eq!(seat.team, TeamId(number), "team = slot");
+            assert_eq!(seat.deploy_zone, zone(0, 480, 0, 1680), "seat {number}");
+            assert_eq!(seat.camera_up, duel.seats[0].camera_up, "seat {number}");
+        }
+    }
+
+    /// Section 16.1: "The duel's wall layouts are each the same after a half
+    /// turn about the arena's centre".
+    #[test]
+    fn the_duels_wall_layouts_are_the_same_after_a_half_turn() {
+        for id in layout(LayoutId::Rr8).walls_allowed {
+            let walls = wall_layout(*id).unwrap().walls;
+            for one in walls {
+                let turned = Wall {
+                    centre: Vec2 {
+                        x: whole(960) - one.centre.x,
+                        y: whole(1680) - one.centre.y,
+                    },
+                    ..*one
+                };
+                assert!(walls.contains(&turned), "wall layout {id:?}");
+            }
+        }
+    }
+
+    /// Section 16.1: wall layouts 7 and 8 are "each the same after a quarter
+    /// turn about the centre (960, 960)".
+    #[test]
+    fn the_wall_layouts_of_ffa_4_are_the_same_after_a_quarter_turn() {
+        for id in layout(LayoutId::Ffa4).walls_allowed {
+            let walls = wall_layout(*id).unwrap().walls;
+            for one in walls {
+                let turned = Wall {
+                    centre: quarter_turn(one.centre),
+                    half_width: one.half_height,
+                    half_height: one.half_width,
+                };
+                assert!(walls.contains(&turned), "wall layout {id:?}");
+            }
+        }
+    }
+
+    /// Section 16.1: on `ffa-4` no blocked rectangle touches a deploy zone.
+    #[test]
+    fn no_blocked_rectangle_of_ffa_4_touches_a_deploy_zone() {
+        let row = layout(LayoutId::Ffa4);
+        let growth = whole(15);
+        for id in row.walls_allowed {
+            for one in wall_layout(*id).unwrap().walls {
+                for seat in row.seats {
+                    let zone = seat.deploy_zone;
+                    let apart = one.centre.x + one.half_width + growth < zone.min.x
+                        || one.centre.x - one.half_width - growth > zone.max.x
+                        || one.centre.y + one.half_height + growth < zone.min.y
+                        || one.centre.y - one.half_height - growth > zone.max.y;
+                    assert!(apart, "wall layout {id:?}, seat {:?}", seat.slot);
+                }
+            }
+        }
+    }
+
+    /// R16.1: what each layout allows; none allows "no walls" as a wall
+    /// layout, 6 (random) or a number past the table.
+    #[test]
+    fn r16_1_allows_walls_follows_the_table() {
+        let allowed: [(LayoutId, &[u8]); 4] = [
+            (LayoutId::Duel, &[1, 2, 3, 4, 5]),
+            (LayoutId::Test8, &[]),
+            (LayoutId::Ffa4, &[7, 8]),
+            (LayoutId::Rr8, &[1, 2, 3, 4, 5]),
+        ];
+        for (id, numbers) in allowed {
+            for number in 0..=u8::MAX {
+                assert_eq!(
+                    layout(id).allows_walls(WallLayoutId(number)),
+                    numbers.contains(&number),
+                    "{id:?}, wall layout {number}"
+                );
+            }
+            // Ascending, and every allowed number is a wall layout.
+            let row = layout(id).walls_allowed;
+            assert!(row.windows(2).all(|pair| pair[0] < pair[1]), "{id:?}");
+            assert!(row.iter().all(|id| wall_layout(*id).is_some()), "{id:?}");
+        }
+    }
+
+    /// R16.1: "the item v % k of the layout's allowed wall layouts in
+    /// ascending number"; for the duel that is R7.10's 1 + (v % 5).
+    #[test]
+    fn r16_1_random_wall_layout_is_item_v_mod_k() {
+        let values = [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            4_999,
+            u64::MAX - 1,
+            u64::MAX,
+        ];
+        for v in values {
+            let r7_10 = WallLayoutId(1 + u8::try_from(v % 5).unwrap());
+            assert_eq!(layout(LayoutId::Duel).random_wall_layout(v), r7_10);
+            assert_eq!(layout(LayoutId::Rr8).random_wall_layout(v), r7_10);
+            let of_ffa_4 = if v % 2 == 0 { 7 } else { 8 };
+            assert_eq!(
+                layout(LayoutId::Ffa4).random_wall_layout(v),
+                WallLayoutId(of_ffa_4)
+            );
+            // A layout that allows none has no walls.
+            assert_eq!(
+                layout(LayoutId::Test8).random_wall_layout(v),
+                WallLayoutId::NONE
+            );
+        }
     }
 
     #[test]
@@ -392,19 +756,49 @@ mod tests {
     }
 
     #[test]
-    fn wall_layout_is_none_for_zero_and_above_five() {
+    fn wall_layouts_7_and_8_match_section_16_1() {
+        let expected: [(u8, Vec<Wall>); 2] = [
+            (7, vec![wall(960, 960, 80, 80)]),
+            (
+                8,
+                vec![
+                    wall(720, 720, 30, 30),
+                    wall(1200, 720, 30, 30),
+                    wall(720, 1200, 30, 30),
+                    wall(1200, 1200, 30, 30),
+                ],
+            ),
+        ];
+        assert_eq!(WallLayoutId::MAX, 8);
+        for (number, walls) in expected {
+            let row = wall_layout(WallLayoutId(number)).expect("wall layouts 7 and 8 exist");
+            assert_eq!(row.id, WallLayoutId(number));
+            assert_eq!(row.walls, walls.as_slice(), "wall layout {number}");
+        }
+    }
+
+    #[test]
+    fn wall_layout_is_none_for_zero_six_and_above_eight() {
         assert!(wall_layout(WallLayoutId(0)).is_none());
         assert!(wall_layout(WallLayoutId::NONE).is_none());
-        assert!(wall_layout(WallLayoutId(6)).is_none());
+        assert!(wall_layout(WallLayoutId(6)).is_none(), "6 is random");
+        assert!(wall_layout(WallLayoutId(9)).is_none());
         assert!(wall_layout(WallLayoutId(255)).is_none());
     }
 
     #[test]
     fn blocked_rectangles_are_at_least_40_apart_and_40_from_the_edge() {
-        let arena = layout(LayoutId::Duel);
         let growth = whole(15);
         let forty = whole(40);
-        for number in 1..=WallLayoutId::MAX {
+        let pairs = ALL_LAYOUTS.iter().flat_map(|id| {
+            layout(*id)
+                .walls_allowed
+                .iter()
+                .map(|walls| (layout(*id), walls.0))
+        });
+        let mut checked = 0;
+        for (arena, number) in pairs {
+            checked += 1;
             let walls = wall_layout(WallLayoutId(number)).unwrap().walls;
             for wall in walls {
                 assert!(wall.centre.x - wall.half_width - growth >= forty);
@@ -423,5 +817,7 @@ mod tests {
                 }
             }
         }
+        // The duel's five, the two of `ffa-4`, the five of `rr-8`.
+        assert_eq!(checked, 12);
     }
 }

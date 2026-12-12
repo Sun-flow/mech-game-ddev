@@ -482,12 +482,12 @@ fn section_7_5_a_digest_for_a_tick_after_the_local_end_counts_at_the_final_tick(
 fn section_13_4_the_window_holds_every_tick_from_30_before_the_first_bad_tick() {
     let snapshots = round_1_run();
     let mut digests = both_digests(&snapshots);
-    spoil(&mut digests, 1, 150);
+    spoil(&mut digests, 1, 210);
     let report = rerun(&round_1_request(digests));
 
-    assert_eq!(report.first_bad_tick, 150);
+    assert_eq!(report.first_bad_tick, 210);
     assert_eq!(report.window.len(), 31);
-    assert_eq!(window_of(&report), expected_window(&snapshots, 150));
+    assert_eq!(window_of(&report), expected_window(&snapshots, 210));
     for tick in &report.window {
         let snap = &snapshots[tick.tick as usize];
         assert_eq!(tick.units, snap.units, "units at tick {}", tick.tick);

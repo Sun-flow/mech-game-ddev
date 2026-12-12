@@ -498,6 +498,10 @@ mod tests {
         }
     }
 
+    /// These tests are on the duel arena, whose wall layouts are 1 to 5
+    /// (section 12.5).
+    const DUEL_WALL_LAYOUTS: u8 = 5;
+
     fn layout_walls(number: u8) -> Vec<Wall> {
         wall_layout(WallLayoutId(number))
             .expect("wall layouts 1 to 5 exist")
@@ -864,7 +868,7 @@ mod tests {
 
     #[test]
     fn r8_2_a_point_is_in_a_blocked_rectangle_exactly_when_its_cell_is_blocked_by_that_wall() {
-        for number in 1..=WallLayoutId::MAX {
+        for number in 1..=DUEL_WALL_LAYOUTS {
             for one_wall in layout_walls(number) {
                 let rect = blocked_rect(&one_wall);
                 let alone = [one_wall];
@@ -908,7 +912,7 @@ mod tests {
         let forty = Fx::from_int(40);
         let width = Fx::from_int(960);
         let height = Fx::from_int(1_680);
-        for number in 1..=WallLayoutId::MAX {
+        for number in 1..=DUEL_WALL_LAYOUTS {
             let rects: Vec<Rect> = layout_walls(number).iter().map(blocked_rect).collect();
             for (i, a) in rects.iter().enumerate() {
                 // The far edges are raw 1 short of the cell edge.
@@ -1247,7 +1251,7 @@ mod tests {
         ];
         units[1].alive = false;
         units[6].alive = false;
-        for number in 0..=WallLayoutId::MAX {
+        for number in 0..=DUEL_WALL_LAYOUTS {
             let walls = if number == 0 {
                 Vec::new()
             } else {
@@ -1638,7 +1642,7 @@ mod tests {
         // From every open cell of every wall layout, the chosen neighbour is
         // open, is next to the cell, and has a smaller dist; and a cell with
         // a path always has such a neighbour.
-        for number in 1..=WallLayoutId::MAX {
+        for number in 1..=DUEL_WALL_LAYOUTS {
             let walls = layout_walls(number);
             let state = duel(walls.clone(), vec![unit(2, 1, point(900, 835))]);
             for row in 0..DUEL.rows {

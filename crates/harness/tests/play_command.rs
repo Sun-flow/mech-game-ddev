@@ -12,7 +12,7 @@ use protocol::match_file::{
 };
 use protocol::message::{AiBuilder, MatchSettings, SeatKind};
 use protocol::{MatchFile, MatchId, Nonce};
-use sim::Rng;
+use sim::{LayoutId, Rng};
 
 /// Runs `play` and answers the status and the file it wrote, if any.
 fn play(name: &str, seed: &str, rounds: &str, a: &str, b: &str) -> (Option<i32>, Option<Vec<u8>>) {
@@ -85,7 +85,7 @@ fn section_13_5_play_writes_the_match_file_of_two_ai_seats() {
             ai_builder: AiBuilder::Random,
         }
     );
-    assert_eq!(file.walls_in_use, random_wall_layout(&id).0);
+    assert_eq!(file.walls_in_use, random_wall_layout(LayoutId::Duel, &id).0);
     let seat = |slot: u8, builder| FileSeat {
         slot,
         team: slot,

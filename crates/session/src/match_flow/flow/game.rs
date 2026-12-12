@@ -176,7 +176,7 @@ impl Match {
         builders: Option<[AiBuilder; 2]>,
     ) -> Option<Match> {
         let layout = LayoutId::from_number(lobby.layout)?;
-        let walls = walls_in_use(lobby.settings.walls, &match_id);
+        let walls = walls_in_use(layout, lobby.settings.walls, &match_id);
         let state = new_match(layout, walls);
         let players: Vec<Player> = state
             .players

@@ -343,9 +343,14 @@ fn section_13_3_settings_and_walls_ranges() {
     for walls in 0..=8 {
         let mut file = minimal_file();
         file.settings.walls = walls;
-        file.walls_in_use = walls;
+        // 6, the setting "random", is never a layout in use (R16.1).
+        file.walls_in_use = if walls == 6 { 0 } else { walls };
         assert_round_trips(&file);
     }
+
+    let mut file = minimal_file();
+    file.walls_in_use = 6;
+    assert_out_of_range(&file);
 
     let mut file = minimal_file();
     file.settings.walls = 9;
