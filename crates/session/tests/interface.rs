@@ -4,6 +4,11 @@
 //! gives, and check that the entry points have the signatures the frame loop
 //! of section 5.4 needs.
 
+mod api {
+    pub use session::*;
+}
+mod support;
+
 use net::{ConnectError, ConnectionId, HostError, TransportEvent};
 use protocol::event::{JoinFailure, LpChange, PhaseName};
 use protocol::match_file::{AttemptStatus, FileEndReason, MatchFile, MatchOutcome, OutReason};
@@ -29,6 +34,7 @@ use sim::{
     PlannedPack, Rng, RoundOutcome, RoundPlan, RoundResult, Slot, TeamId, Tech, TechFault, UnitId,
     UnitKind, Vec2, WallLayoutId,
 };
+use support::CountingSource;
 
 // ---------------------------------------------------------------------------
 // Values the tests build views from. All of them are plain data of `sim` and
@@ -569,19 +575,6 @@ fn r6_6_a_tick_event_is_passed_on_unchanged() {
         PresentationEvent::MatchStarted,
         PresentationEvent::Battle(event)
     );
-}
-
-/// A random source for tests: it counts up, so a run is the same every time
-/// (R5.3, CQ5).
-struct CountingSource(u8);
-
-impl RandomSource for CountingSource {
-    fn fill(&mut self, bytes: &mut [u8]) {
-        for byte in bytes {
-            *byte = self.0;
-            self.0 = self.0.wrapping_add(1);
-        }
-    }
 }
 
 /// R5.3: the random source is a source of bytes that is handed in: 16 for a

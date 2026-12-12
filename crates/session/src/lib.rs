@@ -34,6 +34,19 @@ pub mod report;
 mod session;
 pub mod view;
 
+/// The crate's items under the names the shared test table reads them by.
+#[cfg(test)]
+mod api {
+    pub(crate) use crate::{
+        Command, PresentationEvent, RandomSource, Refusal, ReportRequest, Session, SessionConfig,
+        TransportInput, TransportRequest, draft, view,
+    };
+}
+/// The table and helpers of `tests/support`, for the tests inside the crate.
+#[cfg(test)]
+#[path = "../tests/support/mod.rs"]
+mod support;
+
 pub use command::{Command, CommandOwner, Refusal, StartBlocked, SurrenderBlocked};
 pub use constants::{FLOW_CONSTANTS, FlowConstants};
 pub use draft::{DraftEdit, DraftPlan, EditRefusal};

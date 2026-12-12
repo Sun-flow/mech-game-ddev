@@ -15,7 +15,7 @@ mod api {
 mod support;
 
 use proptest::prelude::*;
-use protocol::hash::{entity_hash, round_seed, state_digest};
+use protocol::hash::{entity_hash, round_seed};
 use protocol::match_file::{
     AttemptStatus, FileAttempt, FileEndReason, FilePlan, FileRound, FileSeat, MatchOutcome, NOBODY,
     OutReason, encode_match_file,
@@ -26,20 +26,16 @@ use protocol::report::{EntityHash, ReportDigest};
 use protocol::{MatchFile, MatchId, Nonce, StateDigest};
 use session::report::rerun;
 use session::{ReportRequest, SessionConfig};
-use sim::data::layout;
 use sim::rules::{
     MatchState, apply_plan, apply_round_result, begin_round, new_match, round_result,
 };
 use sim::state::{
-    BattleStatus, TickFrame, create_battle, step, write_projectile_bytes, write_state_bytes,
-    write_unit_bytes,
+    BattleStatus, TickFrame, create_battle, step, write_projectile_bytes, write_unit_bytes,
 };
 use sim::{
     BattleState, Fx, LayoutId, PlannedPack, RoundPlan, Slot, UnitId, UnitKind, Vec2, WallLayoutId,
 };
-use support::{Table, config};
-
-const VERSION: &str = "0.2.0";
+use support::{Table, VERSION, config, digest_of, in_duel_zone};
 
 /// The match ID of the hand-made files.
 const MATCH: MatchId = MatchId([0x4D; 16]);
@@ -47,18 +43,6 @@ const MATCH: MatchId = MatchId([0x4D; 16]);
 // ---------------------------------------------------------------------------
 // Match files by hand.
 // ---------------------------------------------------------------------------
-
-/// The point `dx` and `dy` in from the top-left corner of the deploy zone of
-/// `slot` on `duel` (section 12.5).
-fn in_zone(slot: u8, dx: i32, dy: i32) -> Vec2 {
-    let corner = layout(LayoutId::Duel).seats[usize::from(slot)]
-        .deploy_zone
-        .min;
-    Vec2 {
-        x: corner.x + Fx::from_int(dx),
-        y: corner.y + Fx::from_int(dy),
-    }
-}
 
 /// A pack of `kind` for `slot` whose first unit has the counter `counter`.
 fn pack(slot: u8, kind: UnitKind, counter: u32, centre: Vec2) -> PlannedPack {
@@ -74,8 +58,8 @@ fn pack(slot: u8, kind: UnitKind, counter: u32, centre: Vec2) -> PlannedPack {
 fn plan_0_round_1() -> RoundPlan {
     RoundPlan {
         packs: vec![
-            pack(0, UnitKind::Chaff, 1, in_zone(0, 380, 800)),
-            pack(0, UnitKind::Sniper, 19, in_zone(0, 300, 900)),
+            pack(0, UnitKind::Chaff, 1, in_duel_zone(0, 380, 800)),
+            pack(0, UnitKind::Sniper, 19, in_duel_zone(0, 300, 900)),
         ],
         techs: Vec::new(),
     }
@@ -85,8 +69,8 @@ fn plan_0_round_1() -> RoundPlan {
 fn plan_1_round_1() -> RoundPlan {
     RoundPlan {
         packs: vec![
-            pack(1, UnitKind::Chaff, 1, in_zone(1, 100, 800)),
-            pack(1, UnitKind::Sniper, 19, in_zone(1, 180, 900)),
+            pack(1, UnitKind::Chaff, 1, in_duel_zone(1, 100, 800)),
+            pack(1, UnitKind::Sniper, 19, in_duel_zone(1, 180, 900)),
         ],
         techs: Vec::new(),
     }
@@ -96,7 +80,12 @@ fn plan_1_round_1() -> RoundPlan {
 fn plan_round_2(slot: u8) -> RoundPlan {
     let dx = if slot == 0 { 300 } else { 180 };
     RoundPlan {
-        packs: vec![pack(slot, UnitKind::Sniper, 20, in_zone(slot, dx, 700))],
+        packs: vec![pack(
+            slot,
+            UnitKind::Sniper,
+            20,
+            in_duel_zone(slot, dx, 700),
+        )],
         techs: Vec::new(),
     }
 }
@@ -210,12 +199,6 @@ struct Snapshot {
     units: Vec<EntityHash>,
     projectiles: Vec<EntityHash>,
     over: bool,
-}
-
-fn digest_of(battle: &BattleState) -> StateDigest {
-    let mut bytes = Vec::new();
-    write_state_bytes(battle, &mut bytes);
-    state_digest(&bytes)
 }
 
 /// Section 13.4: "the first 8 bytes of BLAKE3 over that entity's canonical
