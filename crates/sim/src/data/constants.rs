@@ -3,7 +3,9 @@
 use crate::num::{Fx, Ratio};
 
 /// The game's own constants of section 12.4, from "Starting life points" down
-/// to "Scavenge". Every rule and the interface read them from here (CQ12).
+/// to "Least damage of a hit after armour", and the two that section 16 adds
+/// for larger battles. Every rule and the interface read them from here
+/// (CQ12).
 ///
 /// The timers and limits of the match flow and the network, from "Ban phase"
 /// on, are not game numbers: the simulation never reads them, and they are
@@ -107,6 +109,10 @@ pub struct RuleConstants {
     pub expendable_rate_per_stack: Ratio,
     /// The least damage of a hit after armour: 1 (R8.12, A127).
     pub least_damage: Fx,
+    /// Points that win a free-for-all: 3,000 (R16.3).
+    pub free_for_all_winning_points: u32,
+    /// Most kinds banned in a match: 4 (R16.10).
+    pub most_kinds_banned: u32,
 }
 
 /// The constants of section 12.4.
@@ -163,6 +169,8 @@ static RULE_CONSTANTS: RuleConstants = RuleConstants {
     expendable_ticks: 90,
     expendable_rate_per_stack: ratio(3, 20),
     least_damage: Fx::ONE,
+    free_for_all_winning_points: 3000,
+    most_kinds_banned: 4,
 };
 
 #[cfg(test)]
@@ -184,6 +192,19 @@ mod tests {
         assert_eq!(constants.bans_per_player, 2);
         assert_eq!(constants.ticks_per_second, 30);
         assert_eq!(constants.longest_battle_ticks, 2700);
+    }
+
+    /// Section 16: R16.3, "Section 12.4 gains 'Points that win a
+    /// free-for-all: 3,000'", and R16.10, "Section 12.4 gains 'Most kinds
+    /// banned in a match: 4'".
+    #[test]
+    fn larger_battle_constants_match_section_16() {
+        let constants = rule_constants();
+        assert_eq!(constants.free_for_all_winning_points, 3000);
+        assert_eq!(constants.most_kinds_banned, 4);
+        // R16.10: in a duel at most 4 kinds can be named, so every named
+        // kind is banned, as before.
+        assert_eq!(constants.most_kinds_banned, 2 * constants.bans_per_player);
     }
 
     #[test]

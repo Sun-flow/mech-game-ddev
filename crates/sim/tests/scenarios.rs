@@ -397,7 +397,8 @@ fn section_13_8_every_tech_is_owned_by_a_player_with_units_of_its_kind() {
 #[test]
 fn section_13_8_each_wall_layout_and_eight_teams_are_covered() {
     let scenarios = small_scenarios();
-    for number in 1..=WallLayoutId::MAX {
+    // The duel's wall layouts are 1 to 5 (section 12.5).
+    for number in 1..=5 {
         let walls = wall_layout(WallLayoutId(number))
             .expect("a wall layout")
             .walls;

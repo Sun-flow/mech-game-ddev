@@ -93,9 +93,8 @@ const TECH_TRIALS: [&str; UnitKind::COUNT] = [
     "techs-interceptor",
 ];
 
-/// `walls-N` for wall layouts 1 to 5.
-const WALL_TRIALS: [&str; WallLayoutId::MAX as usize] =
-    ["walls-1", "walls-2", "walls-3", "walls-4", "walls-5"];
+/// `walls-N` for the duel's wall layouts, 1 to 5.
+const WALL_TRIALS: [&str; 5] = ["walls-1", "walls-2", "walls-3", "walls-4", "walls-5"];
 
 /// Eight teams on `test-8`.
 const FFA_8: &str = "ffa-8";

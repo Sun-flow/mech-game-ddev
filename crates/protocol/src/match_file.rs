@@ -6,7 +6,7 @@
 //! it reproduces every battle (DV4), and no names, chat or addresses.
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
-use sim::WallLayoutId;
+use sim::{LayoutId, WallLayoutId};
 
 use crate::envelope::{
     DecodeError, PROTOCOL_VERSION, decode_postcard, encode_with_header, split_header, take_payload,
@@ -207,10 +207,19 @@ pub fn decode_match_file(bytes: &[u8]) -> Result<MatchFile, DecodeError> {
     Ok(file)
 }
 
+/// Whether a match on the layout numbered `layout` can have wall layout
+/// `walls` in use: none, or one the layout allows (R16.1). Number 6, the
+/// setting "random", is never in use.
+fn is_walls_in_use(layout: u8, walls: u8) -> bool {
+    let id = WallLayoutId(walls);
+    id == WallLayoutId::NONE
+        || LayoutId::from_number(layout).is_some_and(|l| sim::data::layout(l).allows_walls(id))
+}
+
 /// Fields 3 to 9 of section 13.3 hold only values the section allows.
 fn check_file(file: &MatchFile) -> Result<(), DecodeError> {
     require(is_layout(file.layout) && is_walls_setting(file.settings.walls))?;
-    require(file.walls_in_use <= WallLayoutId::MAX)?;
+    require(is_walls_in_use(file.layout, file.walls_in_use))?;
     for seat in &file.seats {
         check_seat(seat)?;
     }

@@ -2,7 +2,7 @@
 //! stand. The battle is created exactly as a match creates one (R8.14),
 //! from a match state that holds both sides.
 
-use sim::data::{pack, techs_for};
+use sim::data::{layout, pack, techs_for};
 use sim::rules::{MatchState, OwnedTech, PlacedPack, PlannedPack, check_placement, new_match};
 use sim::state::create_battle;
 use sim::{BattleState, Fx, LayoutId, Rng, Slot, Tech, UnitId, UnitKind, Vec2, WallLayoutId};
@@ -152,7 +152,7 @@ const LONGEST_LINE: i32 = 1_560;
 /// front edge is at least its depth of [`LINE_DEPTHS`] from the middle line,
 /// and behind the line before it.
 pub fn build_battle(a: &Side, b: &Side, a_slot: u8, walls: u8, seed: u64) -> BattleState {
-    let wall_layout = if walls <= WallLayoutId::MAX {
+    let wall_layout = if layout(LAYOUT).allows_walls(WallLayoutId(walls)) {
         WallLayoutId(walls)
     } else {
         WallLayoutId::NONE
