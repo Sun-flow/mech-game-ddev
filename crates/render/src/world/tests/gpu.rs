@@ -7,6 +7,7 @@ use crate::look::Rgb;
 use crate::world::canvas::{Rgba, Vertex};
 use crate::world::gpu::{
     FRAGMENT_ENTRY, FRAGMENT_ENTRY_LINEAR, SHADER, VERTEX_BYTES, VERTEX_ENTRY, encode_vertices,
+    take_oversized,
 };
 
 /// The shader parses and validates, and has the entry points the pipeline
@@ -53,5 +54,27 @@ fn vertices_are_encoded_in_the_devices_coordinates() {
         let start = k * VERTEX_BYTES;
         assert_eq!((float(start), float(start + 4)), (x, y), "corner {k}");
         assert_eq!(&bytes[start + 8..start + 12], &[0x10, 0x20, 0x30, 128]);
+    }
+}
+
+/// A frame of more bytes than one buffer holds is taken out of the kept
+/// list, which is left with no storage, and cut to what the buffer holds; a
+/// frame that fits stays where it is, storage and all.
+#[test]
+fn a_frame_larger_than_one_buffer_is_not_kept() {
+    let frame = vec![7u8; 6 * VERTEX_BYTES];
+    let largest = 3 * VERTEX_BYTES as u64;
+
+    let mut kept = frame.clone();
+    let taken = take_oversized(&mut kept, largest).expect("the frame is too large");
+    assert_eq!(taken, frame[..3 * VERTEX_BYTES]);
+    assert_eq!((kept.len(), kept.capacity()), (0, 0));
+
+    for fits in [frame.len() as u64, frame.len() as u64 + 1] {
+        let mut kept = frame.clone();
+        let capacity = kept.capacity();
+        assert_eq!(take_oversized(&mut kept, fits), None);
+        assert_eq!(kept, frame);
+        assert_eq!(kept.capacity(), capacity);
     }
 }

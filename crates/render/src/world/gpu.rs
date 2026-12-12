@@ -98,7 +98,9 @@ impl GpuPainter {
 
     /// Uploads `list` and draws it into `frame`, a surface of `surface`
     /// (width, height) physical pixels, inside the list's clip rectangle,
-    /// over what the frame holds.
+    /// over what the frame holds. Whether the frame fitted one buffer: when
+    /// it did not, the painter has kept none of its bytes, and the caller
+    /// should let go of the list's storage as well.
     pub(super) fn draw(
         &mut self,
         device: &wgpu::Device,
@@ -106,19 +108,20 @@ impl GpuPainter {
         frame: &mut Frame,
         list: &DrawList,
         surface: [u32; 2],
-    ) {
+    ) -> bool {
         encode_vertices(&list.vertices, surface, &mut self.bytes);
-        let bytes = &mut self.bytes;
         let largest = whole_triangles(device.limits().max_buffer_size);
-        if bytes.len() as u64 > largest {
+        let oversized = take_oversized(&mut self.bytes, largest);
+        if oversized.is_some() {
             tracing::warn!(
                 triangles = list.vertices.len() / 3,
                 "the world has more triangles than one buffer holds; the rest are not drawn"
             );
-            bytes.truncate(largest as usize);
         }
+        let fitted = oversized.is_none();
+        let bytes: &[u8] = oversized.as_deref().unwrap_or(&self.bytes);
         if bytes.is_empty() {
-            return;
+            return fitted;
         }
         let buffer = buffer_for(&mut self.vertices, device, bytes.len() as u64);
         queue.write_buffer(buffer, 0, bytes);
@@ -143,7 +146,21 @@ impl GpuPainter {
         pass.set_pipeline(&self.pipeline);
         pass.set_vertex_buffer(0, buffer.slice(..bytes.len() as u64));
         pass.draw(0..(bytes.len() / VERTEX_BYTES) as u32, 0..1);
+        fitted
     }
+}
+
+/// A frame's bytes when they are more than the `largest` buffer holds: taken
+/// out of `kept`, which is left with no storage, and cut to `largest`. The
+/// caller draws from them and drops them, so a frame that large is not held
+/// for the painter's life. `None`, and `kept` untouched, when they fit.
+pub(super) fn take_oversized(kept: &mut Vec<u8>, largest: u64) -> Option<Vec<u8>> {
+    if kept.len() as u64 <= largest {
+        return None;
+    }
+    let mut bytes = std::mem::take(kept);
+    bytes.truncate(largest as usize);
+    Some(bytes)
 }
 
 /// A vertex buffer of at least `size` bytes: the one kept in `kept`, or a

@@ -87,9 +87,14 @@ impl WorldPainter {
             &mut self.spare,
         );
         if let Some(list) = list {
-            self.gpu
+            let fitted = self
+                .gpu
                 .draw(renderer.device(), renderer.queue(), frame, &list, surface);
-            self.spare = list.vertices;
+            // A frame too large for one buffer is not kept: its storage goes
+            // at the end of the frame, as the painter's bytes have.
+            if fitted {
+                self.spare = list.vertices;
+            }
         }
     }
 }
