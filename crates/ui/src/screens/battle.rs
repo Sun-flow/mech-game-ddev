@@ -34,7 +34,7 @@ use crate::base::pieces::{
     team_swatch, thousands,
 };
 use crate::base::scale::{self, MATCH_BAR_HEIGHT_POINTS};
-use crate::base::text::TextEntry;
+use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{
     BODY_POINTS, COLOURS, CONTROL_OUTLINE, CORNER_RADIUS_POINTS, ITEM_SPACING_POINTS,
     PANEL_MARGIN_POINTS, colour, font,
@@ -111,133 +111,62 @@ pub const DAMAGE_NUMBER_MS: u64 = 600;
 /// reduced motion only (R11.5).
 const DAMAGE_NUMBER_RISE_POINTS: f32 = 16.0;
 
-/// Section 10.6: the top bar's round.
-pub const ROUND: TextEntry = TextEntry {
-    key: "battle.round",
-    english: "Round N",
-};
+texts! {
+    /// The screen's part of the text table.
+    pub const TEXT;
 
-/// Section 10.6: the name beside the battle clock (the mockup's label).
-pub const BATTLE_CLOCK: TextEntry = TextEntry {
-    key: "battle.clock",
-    english: "Battle clock",
-};
+    /// Section 10.6: the top bar's round.
+    pub const ROUND: TextEntry = entry("battle.round", "Round N");
 
-/// Section 10.6: a player's count of living units.
-pub const UNITS: TextEntry = TextEntry {
-    key: "battle.units",
-    english: "N units",
-};
+    /// Section 10.6: the name beside the battle clock (the mockup's label).
+    pub const BATTLE_CLOCK: TextEntry = entry("battle.clock", "Battle clock");
 
-/// The count when it is one.
-pub const ONE_UNIT: TextEntry = TextEntry {
-    key: "battle.one_unit",
-    english: "1 unit",
-};
+    /// Section 10.6: a player's count of living units.
+    pub const UNITS: TextEntry = entry("battle.units", "N units");
 
-/// Section 7.5: the sync line.
-pub const IN_SYNC: TextEntry = TextEntry {
-    key: "battle.sync.in_sync",
-    english: "In sync (tick N)",
-};
+    /// The count when it is one.
+    pub const ONE_UNIT: TextEntry = entry("battle.one_unit", "1 unit");
 
-/// Section 7.5: the sync line while another player's digests lag.
-pub const WAITING_FOR_CHECK: TextEntry = TextEntry {
-    key: "battle.sync.waiting",
-    english: "Waiting for the other player's check",
-};
+    /// Section 7.5: the sync line.
+    pub const IN_SYNC: TextEntry = entry("battle.sync.in_sync", "In sync (tick N)");
 
-/// Section 7.5: the sync line from the first mismatch on.
-pub const RESULTS_DIFFER: TextEntry = TextEntry {
-    key: "battle.sync.differ",
-    english: "Results differ",
-};
+    /// Section 7.5: the sync line while another player's digests lag.
+    pub const WAITING_FOR_CHECK: TextEntry = entry("battle.sync.waiting", "Waiting for the other player's check");
 
-/// R7.18: the speed control's name.
-pub const SPEED: TextEntry = TextEntry {
-    key: "battle.speed",
-    english: "Speed",
-};
+    /// Section 7.5: the sync line from the first mismatch on.
+    pub const RESULTS_DIFFER: TextEntry = entry("battle.sync.differ", "Results differ");
 
-/// R7.18: the speeds' names, in the order of [`SPEEDS`].
-pub const SPEED_NAMES: [TextEntry; 3] = [
-    TextEntry {
-        key: "battle.speed.x1",
-        english: "1x",
-    },
-    TextEntry {
-        key: "battle.speed.x2",
-        english: "2x",
-    },
-    TextEntry {
-        key: "battle.speed.x4",
-        english: "4x",
-    },
-];
+    /// R7.18: the speed control's name.
+    pub const SPEED: TextEntry = entry("battle.speed", "Speed");
 
-/// R7.18: the player's own choice.
-pub const YOUR_CHOICE: TextEntry = TextEntry {
-    key: "battle.speed.choice",
-    english: "Your choice: SPEED.",
-};
+    /// R7.18: the speeds' names, in the order of [`SPEEDS`].
+    pub const SPEED_NAMES: [TextEntry; 3] = [
+        entry("battle.speed.x1", "1x"),
+        entry("battle.speed.x2", "2x"),
+        entry("battle.speed.x4", "4x"),
+    ];
 
-/// R7.18: the speed in use.
-pub const IN_USE: TextEntry = TextEntry {
-    key: "battle.speed.in_use",
-    english: "In use: SPEED.",
-};
+    /// R7.18: the player's own choice.
+    pub const YOUR_CHOICE: TextEntry = entry("battle.speed.choice", "Your choice: SPEED.");
 
-/// R7.18: who has chosen the slower speed.
-pub const CHOSE: TextEntry = TextEntry {
-    key: "battle.speed.chose",
-    english: "NAME chose SPEED.",
-};
+    /// R7.18: the speed in use.
+    pub const IN_USE: TextEntry = entry("battle.speed.in_use", "In use: SPEED.");
 
-/// Section 10.6: a unit's card, its HP.
-pub const CARD_HP: TextEntry = TextEntry {
-    key: "battle.card.hp",
-    english: "HP N of MAX",
-};
+    /// R7.18: who has chosen the slower speed.
+    pub const CHOSE: TextEntry = entry("battle.speed.chose", "NAME chose SPEED.");
 
-/// Section 10.6: a unit's card, its barrier HP.
-pub const CARD_BARRIER: TextEntry = TextEntry {
-    key: "battle.card.barrier",
-    english: "Barrier N of MAX",
-};
+    /// Section 10.6: a unit's card, its HP.
+    pub const CARD_HP: TextEntry = entry("battle.card.hp", "HP N of MAX");
 
-/// Section 10.6: a unit's card, the heading of its statistics.
-pub const CARD_THIS_ROUND: TextEntry = TextEntry {
-    key: "battle.card.this_round",
-    english: "This round",
-};
+    /// Section 10.6: a unit's card, its barrier HP.
+    pub const CARD_BARRIER: TextEntry = entry("battle.card.barrier", "Barrier N of MAX");
 
-/// Section 10.6: a unit's card, its statistics this round.
-pub const CARD_STATISTICS: TextEntry = TextEntry {
-    key: "battle.card.statistics",
-    english: "dealt DEALT · soaked SOAKED · kills KILLS",
-};
+    /// Section 10.6: a unit's card, the heading of its statistics.
+    pub const CARD_THIS_ROUND: TextEntry = entry("battle.card.this_round", "This round");
 
-/// The screen's part of the text table.
-pub const TEXT: &[TextEntry] = &[
-    ROUND,
-    BATTLE_CLOCK,
-    UNITS,
-    ONE_UNIT,
-    IN_SYNC,
-    WAITING_FOR_CHECK,
-    RESULTS_DIFFER,
-    SPEED,
-    SPEED_NAMES[0],
-    SPEED_NAMES[1],
-    SPEED_NAMES[2],
-    YOUR_CHOICE,
-    IN_USE,
-    CHOSE,
-    CARD_HP,
-    CARD_BARRIER,
-    CARD_THIS_ROUND,
-    CARD_STATISTICS,
-];
+    /// Section 10.6: a unit's card, its statistics this round.
+    pub const CARD_STATISTICS: TextEntry = entry("battle.card.statistics", "dealt DEALT · soaked SOAKED · kills KILLS");
+}
 
 /// The placeholder of a speed in a text: "In use: SPEED.".
 const SPEED_PLACEHOLDER: &str = "SPEED";
