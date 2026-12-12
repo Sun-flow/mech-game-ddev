@@ -3,6 +3,7 @@ title: treemom's rule changes from the first playtest: no build timer against th
 topic: decision
 sources:
   - treemom, project chat, 2026-12-11 23:36 UTC: feedback from the first playtest (brief B0.6), bullets 5 and 6
+  - treemom, project thread, 2026-12-12 00:24 UTC: why the armour change
 updated: 2026-12-11
 status: stable
 ---
@@ -18,6 +19,12 @@ From the first playtest's feedback (brief B0.6) treemom asked for two rule chang
 > remove build phase time limit vs AI opponents, giving the user time to explore more and familiarize themselves with units
 
 > Armor should reduce damage as much as possible, but should never bring damage below 1. Ie, regardless of armor value, units hit should always take at least 1 damage. If armor:30 and dmg:20, unit should take 1 damage instead of 0.
+
+Why, in her words (project thread, 2026-12-12 00:24 UTC):
+
+> The point of the armor change was to ensure that units could not infinitely survive vs opponents they out-armor, and also to give players more clarity about whether their attacks are hitting or missing or not.
+
+Every hit now removes HP, so it shows a damage number (section 10.6 shows none for a hit that removed nothing), and only a dodge (Evasion) or a barrier leaves a hit without one.
 
 ## How they are read
 
