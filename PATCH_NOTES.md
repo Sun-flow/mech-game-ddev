@@ -15,6 +15,9 @@ How these notes are kept:
 
 | Type | Area | Change |
 | --- | --- | --- |
+| New | Camera | Holding the right mouse button drags the camera, as the middle button does. |
+| New | Controls | Packs can be grabbed: click a pack that is already selected (or double-click one), or select packs with a drag box, and they follow the mouse without holding the button; the next click puts them down. Escape puts them back. |
+| Fixed | Controls | Scrolling the pack panel on the Build screen no longer zooms the camera too: the wheel scrolls whatever is under the cursor and zooms only over the open field. |
 
 ## 0.2.0 (2026-12-11)
 
