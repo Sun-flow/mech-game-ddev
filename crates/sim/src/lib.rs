@@ -14,7 +14,9 @@
 //! # Modules
 //!
 //! The modules follow the layout of section 15.6 ("One package, one place").
-//! An interface changes only in a pull request of its own.
+//! A module calls only into the modules its package needs: the Needs column
+//! of the table in section 15.6. An interface changes only in a pull request
+//! of its own.
 //!
 //! | Module | Holds |
 //! | --- | --- |

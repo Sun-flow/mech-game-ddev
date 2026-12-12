@@ -610,9 +610,11 @@ impl Match {
     /// unshown: this client computes the round's result itself (HR3), and
     /// "the battle still plays to its end" also before a replay (R7.12).
     /// That answers `false`: [`crate::online`] compares the digests, settles
-    /// the round (section 7.5) and hands the `Phase` in again, which then
-    /// follows in the ordinary way, through the end of the Result screen,
-    /// where a player who is gone forfeits (section 7.6).
+    /// the round (section 7.5), which writes its `round_result` and, where a
+    /// digest differed, the mismatch report and the `mismatch` event, and
+    /// hands the `Phase` in again. It then follows in the ordinary way,
+    /// through the end of the Result screen, where a player who is gone
+    /// forfeits (section 7.6; for a replay, before it begins: R7.12).
     ///
     /// Where the round is still not settled after that, the phase is
     /// entered all the same, and the round does not count on this client.

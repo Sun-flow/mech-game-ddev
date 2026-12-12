@@ -608,7 +608,8 @@ fn phase_said(online: &mut Online, session: &mut Session, phase: &wire::Phase, m
 
 /// R7.7 for a player who is out (treemom, 2026-12-11): the local player is
 /// out, and the host's `Phase` is a later one than this client's own match
-/// has reached. Nobody waits for such a client, so it follows the host.
+/// has reached. It is no protocol error: nobody waits for such a client,
+/// and it follows the host.
 ///
 /// The match flow is handed the `Phase` twice. The first time it finishes a
 /// battle that still runs, at once, or enters the phase if it can already;
@@ -619,7 +620,8 @@ fn phase_said(online: &mut Online, session: &mut Session, phase: &wire::Phase, m
 /// A later `Phase` the flow cannot follow from where this client stands (it
 /// skips a round, replays a round that was not played or an attempt this
 /// client verified, or comes while plans are awaited or after the match was
-/// settled here) leaves the match where it stands. So the two hand-ins are
+/// settled here) leaves the match where it stands. No honest host sends one
+/// to a client whose game agrees with the others'. So the two hand-ins are
 /// judged by what they did: unless the match is now in the round and
 /// attempt the `Phase` names, or over, it is the host's protocol error
 /// (R7.19, R7.20).
