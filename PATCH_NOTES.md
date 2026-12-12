@@ -20,6 +20,8 @@ How these notes are kept:
 | Changed | Balance | Armour can no longer stop a hit completely: every hit removes at least 1 HP. For example a Chaff hitting a Sentinel, 0 to 1. |
 | New | Screens | Send feedback, on the main menu, the escape menu and Game over, or F8 anywhere: a form for a problem or for your thoughts on balance, feel and the interface, with optional ratings. It saves one file with the logs you choose; then send it on a new GitHub issue that the game fills in, or yourself. The game uploads nothing. |
 | New | Screens | After the game crashes or is closed by the system, the next start offers to send a report with that run's logs. |
+| New | Units | A Units guide: the book icon at the top right of the main menu, in the escape menu and on the Build screen opens it, and the same icon or Escape closes it. It shows each unit's stats, how its range compares with every other unit's, how to play it and its techs. |
+| New | Units | In the Build shop, resting the pointer on a pack shows a short stat block beside it with a one-line summary of the unit, counting the techs you own. |
 
 ## 0.2.0 (2026-12-11)
 

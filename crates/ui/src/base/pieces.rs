@@ -906,13 +906,25 @@ pub fn warning_sign(ui: &mut Ui) -> Response {
 /// narrow the banner moves left of the LP strip and the left items are cut
 /// off before either, so nothing overlaps.
 pub fn match_top_bar(context: &mut ScreenContext<'_, '_>, left: impl FnOnce(&mut Ui)) -> Response {
+    match_top_bar_with(context, false, left).0
+}
+
+/// The same top bar, with the Units icon at its right end when
+/// `units_icon` (section 10.5, the Build screen; section 10.15). Returns
+/// the bar and whether the icon was pressed.
+pub fn match_top_bar_with(
+    context: &mut ScreenContext<'_, '_>,
+    units_icon: bool,
+    left: impl FnOnce(&mut Ui),
+) -> (Response, bool) {
+    let mut icon_pressed = false;
     let view = context.input.view;
     let looks = context.looks;
     let weight = context.input.settings.interface.team_patterns;
     let frame = egui::Frame::new()
         .fill(colour(COLOURS.panel))
         .inner_margin(egui::Margin::symmetric(16, 0));
-    egui::Panel::top("match_top_bar")
+    let bar = egui::Panel::top("match_top_bar")
         .exact_size(MATCH_BAR_HEIGHT_POINTS)
         .resizable(false)
         .show_separator_line(false)
@@ -926,7 +938,14 @@ pub fn match_top_bar(context: &mut ScreenContext<'_, '_>, left: impl FnOnce(&mut
                         UiBuilder::new()
                             .max_rect(bar)
                             .layout(Layout::right_to_left(Align::Center)),
-                        |ui| lp_strip(ui, &looks, in_match, weight),
+                        |ui| {
+                            if units_icon {
+                                icon_pressed =
+                                    crate::screens::units::icon_button(ui, false).clicked();
+                                ui.add_space(ITEM_SPACING_POINTS);
+                            }
+                            lp_strip(ui, &looks, in_match, weight);
+                        },
                     )
                     .response;
                 free_right = strip.rect.left() - ITEM_SPACING_POINTS;
@@ -987,7 +1006,8 @@ pub fn match_top_bar(context: &mut ScreenContext<'_, '_>, left: impl FnOnce(&mut
                 },
             );
         })
-        .response
+        .response;
+    (bar, icon_pressed)
 }
 
 // ---------------------------------------------------------------------------

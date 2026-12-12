@@ -43,6 +43,19 @@ B0.5 (2026-12-11 UTC, project thread, after her answers to Q226 to Q231):
 
 [Read as: the saved file gets a "send it myself" choice beside the GitHub issue, and the form takes feedback (balance, feel, interface, general) and ratings as well as problem reports, whichever way it is sent. Written into `SPECS.md` first; package 36 builds it.]
 
+B0.6 (2026-12-11 UTC, project chat, feedback from the first playtest):
+
+> Some feedback from our first playtest already:
+>
+> * a way to see the stats of a unit before purchasing. we should make an overlay menu that describes the unit's stats, ranges, and general playstyle, that can be opened by the player from the main menu or from the game menu. it should be like a brief wiki or unit encyclopedia, that can be opened by pressing an icon and then minimized again by pressing the same button. Also, when hovering over a unit in the shop, we can have a brief stat block with a one-line description of the unit appear beside the mouse, to give context to the purchaser about the unit.
+> * holding right click on the map should have the same functionality as holding middle click
+> * the original build had a difference between "selected" and "grabbed" units, and we seem to have lost the "grabbed" functionality. Behavior: If a unit that is already selected is clicked (or an unselected unit is double clicked, triggering selection first and then a second click for grab), or if any units are selected with the group selection tool, they should immediately become "grabbed", which is like dragging except you dont have to hold the mouse button. When you have a unit grabbed, it should follow the mouse (like when being dragged), and it should be placed when the player clicks.
+> * unit bar on the right of battle window often requires scroll, but scrolling still also triggers zoom. we should develop context-sensitive controls wherever they are relevant.
+> * remove build phase time limit vs AI opponents, giving the user time to explore more and familiarize themselves with units
+> * Armor should reduce damage as much as possible, but should never bring damage below 1. Ie, regardless of armor value, units hit should always take at least 1 damage. If armor:30 and dmg:20, unit should take 1 damage instead of 0.
+
+[Read as six findings, recorded in `playtests/2026-12-11-first-playtest.md`. Each becomes its own piece of work: the Units guide and the shop's stat block (Q232 to Q235); the controls (right drag, grabbing, scrolling a panel without zooming); the rules (no build timer against the AI, armour never below 1 damage). Each changes `SPECS.md` first.]
+
 B0.7 (2026-12-12 UTC, project thread, more feedback from the first playtest):
 
 > Selected units and hovered units should show their range in a dashed circle around them, so players can see how the unit will act during combat. This should include any increases to range that the unit has received, such as from techs.

@@ -18,6 +18,7 @@
 //! | [`settings`] | 10.9 Settings and display modes | 25 |
 //! | [`escape_menu`] | 10.10 Escape menu | 27 |
 //! | [`feedback`] | 10.14 Feedback | 36 |
+//! | [`units`] | 10.15 Units | playtest 1 |
 //! | [`sandbox`] | 13.7 Sandbox | 31 |
 
 pub mod battle;
@@ -31,3 +32,4 @@ pub mod main_menu;
 pub mod round_result;
 pub mod sandbox;
 pub mod settings;
+pub mod units;

@@ -16,6 +16,11 @@ mod shop;
 mod texts;
 mod toolbar;
 
+// The Units guide (section 10.15) shows a kind's stats and techs in the
+// words and layout of the selected-pack panel.
+pub(crate) use panel::stats;
+pub(crate) use texts::{tech_effect, tech_name};
+
 #[cfg(test)]
 mod tests;
 
@@ -26,7 +31,7 @@ use session::{Command, DraftEdit, EditRefusal};
 use settings::{Action, Bindings};
 use sim::data::{layout, pack, rule_constants};
 use sim::rules::army_value;
-use sim::state::{stats_with_techs, techs_of_kind};
+use sim::state::stats_with_techs;
 use sim::{Direction, Fx, MatchState, PackId, RoundPlan, SeatRow, Slot, Tech, UnitKind, Vec2};
 
 use crate::base::context::{ScreenContext, text};
@@ -319,27 +324,6 @@ impl<'v> Build<'v> {
         self.phase.stage == BuildStage::Planning
     }
 
-    /// The techs the owner of `pack` has for its kind, in purchase order:
-    /// what the match state holds, and for the local player the techs of
-    /// the draft plan too (section 10.5; Q139).
-    fn techs_of(&self, pack: &FieldPack) -> Vec<Tech> {
-        let mut techs: Vec<Tech> = self
-            .state()
-            .player(pack.owner)
-            .map(|player| techs_of_kind(&player.techs, pack.kind))
-            .unwrap_or_default();
-        if pack.owner == self.slot() {
-            techs.extend(
-                self.plan()
-                    .techs
-                    .iter()
-                    .filter(|planned| planned.kind == pack.kind as u8)
-                    .filter_map(|planned| Tech::from_number(planned.tech)),
-            );
-        }
-        techs
-    }
-
     /// Section 10.5 (A128): the range circles of the selected packs and of
     /// the pack under the pointer, each pack once, in that order, with its
     /// units' attack range as the selected-pack panel counts it.
@@ -350,7 +334,9 @@ impl<'v> Build<'v> {
                 continue;
             }
             if let Some(pack) = self.pack(id) {
-                let range = stats_with_techs(pack.kind, &self.techs_of(pack)).range;
+                let range =
+                    stats_with_techs(pack.kind, &panel::player_techs(self, pack.owner, pack.kind))
+                        .range;
                 ranges.push((id, range));
             }
         }
@@ -729,7 +715,7 @@ fn put(template: &str, values: &[(&str, &str)]) -> String {
 }
 
 /// A pack's unit count: "3 units", "1 unit".
-fn unit_count(kind: UnitKind) -> String {
+pub(crate) fn unit_count(kind: UnitKind) -> String {
     match pack(kind).size {
         1 => text(&texts::ONE_UNIT).to_string(),
         size => fill(&texts::UNITS, &[(NUMBER, &size.to_string())]),
@@ -753,7 +739,7 @@ fn refusal_words(refusal: EditRefusal) -> Option<String> {
 
 /// A number of the game as the panel shows it: whole numbers with commas
 /// ("1,500"), others with up to two decimals ("1.5").
-fn number(value: Fx) -> String {
+pub(crate) fn number(value: Fx) -> String {
     let raw = i64::from(value.raw());
     let one = 1_i64 << Fx::FRACTION_BITS;
     if raw % one == 0 {

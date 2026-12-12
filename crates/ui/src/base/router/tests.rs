@@ -5,7 +5,7 @@
 
 use egui::{Event, Key, Modifiers};
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use protocol::match_file::{FileEndReason, MatchOutcome, OutReason};
 use session::view::{
     ChatLine, ChatView, GameOverView, MatchEnd, OnlineView, PhaseView, Place, View,
@@ -1431,4 +1431,113 @@ fn q156_space_in_the_field_is_left_to_the_camera() {
     taken(&mut harness);
     key(&mut harness, Key::Space);
     assert_eq!(taken(&mut harness), Vec::new());
+}
+
+// ---------------------------------------------------------------------------
+// The Units guide (section 10.15).
+// ---------------------------------------------------------------------------
+
+/// The Units icon that is drawn pressed in: the guide's own.
+fn pressed_units_icon<'t>(harness: &'t Harness<'_, Driver<'_>>) -> egui_kittest::Node<'t> {
+    harness
+        .get_all_by_label("Units")
+        .find(|node| node.accesskit_node().data().toggled() == Some(egui::accesskit::Toggled::True))
+        .expect("the guide's pressed icon")
+}
+
+/// Section 10.15 and R11.6: the main menu's Units icon opens the guide over
+/// the menu; Escape closes it and gives focus back to the icon; opened
+/// again, its pressed icon closes it.
+#[test]
+fn section_10_15_the_main_menu_icon_opens_and_closes_the_guide() {
+    let mut harness = harness(Driver::new(menu_view()));
+    harness.run_ok();
+    harness.get_by_label("Units").focus();
+    harness.run_ok();
+    press(&mut harness, Modifiers::NONE, Key::Enter);
+    assert_eq!(top(&harness), Some(Screen::Units));
+    assert!(last(&harness).menu_open, "W6: the guide is a menu");
+    assert_eq!(focused_name(&harness).as_deref(), Some("Chaff"));
+    press(&mut harness, Modifiers::NONE, Key::Escape);
+    assert_eq!(top(&harness), Some(Screen::MainMenu));
+    assert_eq!(focused_name(&harness).as_deref(), Some("Units"));
+
+    press(&mut harness, Modifiers::NONE, Key::Enter);
+    assert_eq!(top(&harness), Some(Screen::Units));
+    pressed_units_icon(&harness).click();
+    harness.run_ok();
+    assert_eq!(top(&harness), Some(Screen::MainMenu));
+}
+
+/// Section 10.15 (Q232): the guide opens again on the kind last chosen.
+#[test]
+fn section_10_15_the_guide_keeps_the_chosen_kind() {
+    let mut harness = harness(Driver::new(menu_view()));
+    harness.run_ok();
+    ask(&mut harness, ScreenRequest::Open(Screen::Units));
+    press(&mut harness, Modifiers::NONE, Key::ArrowDown);
+    press(&mut harness, Modifiers::NONE, Key::ArrowDown);
+    assert_eq!(focused_name(&harness).as_deref(), Some("Scout"));
+    press(&mut harness, Modifiers::NONE, Key::Escape);
+    ask(&mut harness, ScreenRequest::Open(Screen::Units));
+    assert_eq!(focused_name(&harness).as_deref(), Some("Scout"));
+}
+
+/// Section 10.15 (Q233): from the Build screen the guide opens over it and
+/// closes when the session leaves Build; Escape over it closes the guide,
+/// not opens the Escape menu.
+#[test]
+fn section_10_15_the_guide_over_build_closes_with_it() {
+    let sample = SampleMatch::new();
+    let mut harness = build_harness(&sample);
+    ask(&mut harness, ScreenRequest::Open(Screen::Units));
+    assert_eq!(top(&harness), Some(Screen::Units));
+    press(&mut harness, Modifiers::NONE, Key::Escape);
+    assert_eq!(top(&harness), Some(Screen::Build));
+
+    ask(&mut harness, ScreenRequest::Open(Screen::Units));
+    assert_eq!(top(&harness), Some(Screen::Units));
+    harness.state_mut().view = sample.view(game_over_phase(), OnlineView::default());
+    harness.step();
+    harness.run_ok();
+    assert_eq!(top(&harness), Some(Screen::GameOver));
+    harness.step();
+    assert_eq!(top(&harness), Some(Screen::GameOver));
+}
+
+/// Section 10.15: from the Escape menu the guide opens over the menu, its
+/// closing returns to the menu, and it closes with the menu at Game over.
+/// It does not pause or resume anything itself.
+#[test]
+fn section_10_15_the_guide_over_the_escape_menu() {
+    let sample = SampleMatch::new();
+    let mut view = sample.view(ban_phase(), OnlineView::default());
+    set_mode(&mut view, PlayMode::AgainstAi);
+    let mut harness = harness(Driver::new(view));
+    harness.run_ok();
+    ask(&mut harness, ScreenRequest::Open(Screen::EscapeMenu));
+    ask(&mut harness, ScreenRequest::Open(Screen::Units));
+    assert_eq!(top(&harness), Some(Screen::Units));
+    ask(&mut harness, ScreenRequest::Close);
+    assert_eq!(top(&harness), Some(Screen::EscapeMenu));
+    assert_eq!(commands(&harness), [Command::SetPaused(true)]);
+
+    ask(&mut harness, ScreenRequest::Open(Screen::Units));
+    let mut over = sample.view(game_over_phase(), OnlineView::default());
+    set_mode(&mut over, PlayMode::AgainstAi);
+    harness.state_mut().view = over;
+    harness.step();
+    harness.run_ok();
+    assert_eq!(top(&harness), Some(Screen::GameOver));
+}
+
+/// Section 10.15: the guide opens only from the main menu, the Escape menu
+/// and the Build screen.
+#[test]
+fn section_10_15_the_guide_opens_only_where_its_icon_is() {
+    let sample = SampleMatch::new();
+    let mut harness = harness(Driver::new(sample.view(ban_phase(), OnlineView::default())));
+    harness.run_ok();
+    ask(&mut harness, ScreenRequest::Open(Screen::Units));
+    assert_eq!(top(&harness), Some(Screen::DraftBan));
 }

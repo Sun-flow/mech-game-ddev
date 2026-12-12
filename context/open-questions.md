@@ -6,7 +6,7 @@ When treemom answers: record the answer in `decisions/`, move the row to the tab
 
 ## Open
 
-Nothing is open. treemom answered the last fifteen questions, Q81, Q83 to Q85 and Q215 to Q225, on 2026-12-11 ([decision note](decisions/2026-12-11-last-build-questions.md)); every question up to Q225 is answered. A new question is added here with a proposed default.
+Nothing is open. treemom answered Q232 to Q235 on 2026-12-12 ([decision note](decisions/2026-12-12-units-guide.md)); every question up to Q235 is answered. A new question is added here with a proposed default.
 
 ## Answered
 
