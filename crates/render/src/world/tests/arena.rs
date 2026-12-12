@@ -26,6 +26,7 @@ fn build_frame_through(camera: &Camera, grid: bool) -> DrawList {
         draft: &draft,
         draft_movable: true,
         selection: &[],
+        ranges: &[],
         drag: None,
         grid,
         colours: PlanningColours {

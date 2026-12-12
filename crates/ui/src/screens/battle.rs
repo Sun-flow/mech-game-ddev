@@ -513,6 +513,8 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
         .or_else(|| state.inspected.map(|inspected| inspected.unit))
         .filter(|&id| Some(id) != state.selected);
     if let Some(unit) = state.selected.and_then(|id| battle.battle.unit(id)) {
+        // Section 10.6 (A128): its range circle, which `render` draws.
+        context.out.world.carded_units.push(unit.id);
         unit_card(
             context,
             in_match,
@@ -523,6 +525,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
         );
     }
     if let Some(unit) = carded.and_then(|id| battle.battle.unit(id)) {
+        context.out.world.carded_units.push(unit.id);
         unit_card(context, in_match, &world, arena, unit, "battle_unit_card");
     }
     context.ui.advance_cursor_after_rect(area);

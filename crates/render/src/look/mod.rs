@@ -204,6 +204,10 @@ pub struct WorldColours {
     pub deploy_zone_line: Rgb,
     /// The death mark, an X of the unit's size: `#A9B4C2` (section 12.9).
     pub death_mark: Rgb,
+    /// Minimum range: `#FF4D4D`, the outline and see-through fill of the
+    /// ground within a unit's minimum range, where it cannot fire (sections
+    /// 10.5 and 10.6, A128).
+    pub min_range: Rgb,
     /// The ink a team's pattern is drawn in, inside the shape: `#14171C`
     /// (section 12.6).
     pub pattern_ink: Rgb,
