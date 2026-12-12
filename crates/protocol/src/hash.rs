@@ -15,6 +15,15 @@ use crate::message::{PhaseKind, WALLS_RANDOM};
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 pub struct MatchId(pub [u8; 16]);
 
+impl MatchId {
+    /// The first 8 hexadecimal digits of the ID, as file names carry them
+    /// (sections 13.3 and 13.4).
+    pub fn short_hex(&self) -> String {
+        let [b0, b1, b2, b3, ..] = self.0;
+        to_hex(&[b0, b1, b2, b3])
+    }
+}
+
 /// A nonce: 32 bytes from the random source, drawn when a plan is committed
 /// (R7.8).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
