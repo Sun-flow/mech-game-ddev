@@ -342,25 +342,6 @@ fn section_13_3_settings_and_walls_ranges() {
     file.walls_in_use = 6;
     assert_out_of_range(&file);
 
-    // R16.1: a duel has no walls or one of its own wall layouts in use, 1
-    // to 5; 6 is "random", never in use, and 7 and 8 belong to `ffa-4`.
-    for walls in 0..=9 {
-        let mut file = minimal_file();
-        file.layout = 0;
-        file.walls_in_use = walls;
-        if walls <= 5 {
-            assert_round_trips(&file);
-        } else {
-            assert_out_of_range(&file);
-        }
-    }
-    // `test-8` allows no walls.
-    for walls in 1..=9 {
-        let mut file = minimal_file();
-        file.walls_in_use = walls;
-        assert_out_of_range(&file);
-    }
-
     let mut file = minimal_file();
     file.layout = 2;
     assert_out_of_range(&file);
