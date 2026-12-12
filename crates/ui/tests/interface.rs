@@ -170,8 +170,8 @@ fn section_15_6_each_screen_has_its_own_part_of_the_text_table() {
     let parts = parts();
     assert_eq!(
         parts.len(),
-        11,
-        "the base and the ten screens of section 10"
+        12,
+        "the base and the eleven screens of section 10"
     );
     assert_eq!(parts[0].owner, TextOwner::Base);
     for (index, screen) in Screen::SECTION_10.iter().enumerate() {
