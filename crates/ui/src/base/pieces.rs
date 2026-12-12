@@ -10,8 +10,7 @@
 //! # Using the pieces
 //!
 //! - A team is always a swatch next to the player's name in normal text
-//!   (section 12.6): [`team_swatch`] then a label, or [`player_label`] for
-//!   both.
+//!   (section 12.6): [`team_swatch`] then a label.
 //! - A kind is its shape: [`kind_icon`], filled with the colour asked for
 //!   (the local player's team colour in the shop, the text colour where no
 //!   team is meant).
@@ -45,7 +44,7 @@ use egui::{
 };
 use render::look::{Rgb, Triangle};
 use render::team::{Pattern, TeamRow};
-use session::view::{Banner, MatchView, Place, View};
+use session::view::{Banner, MatchView, Place};
 use settings::{KeyChord, TeamPatterns};
 use sim::{Slot, UnitKind};
 
@@ -494,23 +493,6 @@ pub fn team_swatch(ui: &mut Ui, looks: &Looks, entry: u8, weight: TeamPatterns) 
         }
     }
     response
-}
-
-/// Adds a team swatch and the player's name beside it in normal text: how a
-/// team is shown in the interface (section 12.6; W4: never by colour
-/// alone).
-pub fn player_label(
-    ui: &mut Ui,
-    looks: &Looks,
-    entry: u8,
-    weight: TeamPatterns,
-    name: &str,
-) -> Response {
-    ui.horizontal(|ui| {
-        team_swatch(ui, looks, entry, weight);
-        ui.label(name);
-    })
-    .response
 }
 
 /// Paints a kind's shape into `rect`, filled with `fill`, turned to face up
@@ -1070,23 +1052,5 @@ fn paint_book(painter: &Painter, rect: Rect, ink: Color32) {
             p(0.0, 10.0),
         ];
         painter.add(egui::Shape::closed_line(page, stroke));
-    }
-}
-
-/// The name of the player in `slot` in a lobby or a match, as shown; in a
-/// view with no players, "Player" and the slot number plus 1.
-pub fn name_in_view(view: &View<'_>, slot: Slot) -> String {
-    match &view.place {
-        Place::Match(in_match) => match_name(in_match, slot),
-        Place::Lobby(lobby) => {
-            let name = lobby
-                .lobby
-                .seats
-                .iter()
-                .find(|seat| seat.slot == slot.0)
-                .map_or("", |seat| seat.name.as_str());
-            display_name(name, slot)
-        }
-        Place::Menu => display_name("", slot),
     }
 }
