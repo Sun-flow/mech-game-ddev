@@ -105,6 +105,8 @@ pub struct RuleConstants {
     pub expendable_ticks: u16,
     /// Expendable: attack rate added per stack: 3/20 (section 8.5).
     pub expendable_rate_per_stack: Ratio,
+    /// The least damage of a hit after armour: 1 (R8.12, A127).
+    pub least_damage: Fx,
 }
 
 /// The constants of section 12.4.
@@ -160,6 +162,7 @@ static RULE_CONSTANTS: RuleConstants = RuleConstants {
     expendable_max_stacks: 3,
     expendable_ticks: 90,
     expendable_rate_per_stack: ratio(3, 20),
+    least_damage: Fx::ONE,
 };
 
 #[cfg(test)]
@@ -236,6 +239,7 @@ mod tests {
         assert_eq!(constants.expendable_max_stacks, 3);
         assert_eq!(constants.expendable_ticks, 90);
         assert_eq!(constants.expendable_rate_per_stack, ratio(3, 20));
+        assert_eq!(constants.least_damage, Fx::from_int(1));
     }
 
     #[test]

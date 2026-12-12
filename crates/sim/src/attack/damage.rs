@@ -1,5 +1,6 @@
 //! Damage (SPECS.md rule R8.12).
 
+use crate::data::rule_constants;
 use crate::num::{Fx, UnitId};
 use crate::state::{BattleEvent, BattleState, Death, TickFrame};
 
@@ -35,12 +36,15 @@ pub fn deal_damage(state: &mut BattleState, frame: &mut TickFrame, blow: Blow) -
         return Fx::ZERO;
     }
 
-    let armour = if blow.ignores_armour {
-        Fx::ZERO
+    // R8.12: armour reduces a hit, but never below the least damage of a
+    // hit (1), nor above the hit itself: max(x - armour, min(1, x)).
+    let amount = if blow.ignores_armour {
+        blow.amount
     } else {
-        state.stats_of(&victim).armour
-    };
-    let amount = (blow.amount - armour).max(Fx::ZERO);
+        let armour = state.stats_of(&victim).armour;
+        (blow.amount - armour).max(rule_constants().least_damage.min(blow.amount))
+    }
+    .max(Fx::ZERO);
     let removed = amount.min(victim.hp);
     let hp_left = victim.hp - removed;
     let died = hp_left <= Fx::ZERO;
@@ -253,7 +257,7 @@ mod tests {
     }
 
     #[test]
-    fn example_1_armour_is_taken_off_each_blow_and_never_below_zero() {
+    fn example_1_armour_is_taken_off_each_blow_and_never_below_one() {
         let mut state = two_sides();
         let mut frame = frame_of(&state);
 
@@ -262,10 +266,11 @@ mod tests {
         assert_eq!(removed, Fx::from_int(160));
         assert_eq!(hp(&state, SENTINEL), Fx::from_int(2_040));
 
-        // A Chaff (30) hits the same Sentinel: 0.
+        // A Chaff (30) hits the same Sentinel: 1, the least a hit removes
+        // after armour (A127).
         let removed = deal_damage(&mut state, &mut frame, blow(SENTINEL, CHAFF, 30));
-        assert_eq!(removed, Fx::ZERO);
-        assert_eq!(hp(&state, SENTINEL), Fx::from_int(2_040));
+        assert_eq!(removed, Fx::from_int(1));
+        assert_eq!(hp(&state, SENTINEL), Fx::from_int(2_039));
 
         // A Sniper with Armour Pierce hits it: 800.
         let piercing = Blow {
@@ -274,7 +279,39 @@ mod tests {
         };
         let removed = deal_damage(&mut state, &mut frame, piercing);
         assert_eq!(removed, Fx::from_int(800));
-        assert_eq!(hp(&state, SENTINEL), Fx::from_int(1_240));
+        assert_eq!(hp(&state, SENTINEL), Fx::from_int(1_239));
+    }
+
+    #[test]
+    fn r8_12_armour_above_the_hit_leaves_the_least_damage_of_1() {
+        // treemom's example (A127): armour 30 against a hit of 20 removes 1.
+        let mut state = two_sides();
+        give_techs(&mut state, 1, UnitKind::Sentinel, &[Tech::ArmourBoost]);
+        let mut frame = frame_of(&state);
+
+        // Armour 90 against 20, 60 and exactly 90: 1 each time.
+        for x in [20, 60, 90] {
+            let removed = deal_damage(&mut state, &mut frame, blow(SENTINEL, CHAFF, x));
+            assert_eq!(removed, Fx::from_int(1), "hit of {x}");
+        }
+        // 91 against 90: 1, by subtraction; 92: 2.
+        let removed = deal_damage(&mut state, &mut frame, blow(SENTINEL, CHAFF, 92));
+        assert_eq!(removed, Fx::from_int(2));
+    }
+
+    #[test]
+    fn r8_12_a_hit_below_1_is_never_raised_by_the_least_damage() {
+        // max(x - armour, min(1, x)): a hit of half an HP removes half an HP.
+        let mut state = two_sides();
+        let mut frame = frame_of(&state);
+        let half = Blow {
+            amount: Fx::from_raw(Fx::ONE.raw() / 2),
+            ..blow(SENTINEL, CHAFF, 0)
+        };
+
+        let removed = deal_damage(&mut state, &mut frame, half);
+
+        assert_eq!(removed, Fx::from_raw(Fx::ONE.raw() / 2));
     }
 
     #[test]
@@ -297,8 +334,9 @@ mod tests {
         deal_damage(&mut state, &mut frame, blow(SENTINEL, CHAFF, 30));
 
         let raw_160 = i64::from(Fx::from_int(160).raw());
+        let raw_1 = i64::from(Fx::from_int(1).raw());
         let sentinel = state.unit(UnitId(SENTINEL)).unwrap();
-        assert_eq!(sentinel.damage_soaked, 2 * raw_160);
+        assert_eq!(sentinel.damage_soaked, 2 * raw_160 + raw_1);
         assert_eq!(sentinel.damage_dealt, 0);
         assert_eq!(sentinel.kills, 0);
         assert!(sentinel.alive);
@@ -306,7 +344,7 @@ mod tests {
         assert_eq!(striker.damage_dealt, 2 * raw_160);
         assert_eq!(striker.damage_soaked, 0);
         assert_eq!(striker.kills, 0);
-        assert_eq!(state.unit(UnitId(CHAFF)).unwrap().damage_dealt, 0);
+        assert_eq!(state.unit(UnitId(CHAFF)).unwrap().damage_dealt, raw_1);
         assert!(frame.deaths.is_empty());
     }
 
@@ -418,7 +456,7 @@ mod tests {
     }
 
     #[test]
-    fn r6_6_a_blow_on_a_living_unit_is_a_hit_event_also_when_nothing_is_removed() {
+    fn r6_6_a_blow_on_a_living_unit_is_a_hit_event_also_when_armour_leaves_only_1() {
         let mut state = two_sides();
         let mut frame = frame_of(&state);
 
@@ -431,7 +469,7 @@ mod tests {
                 BattleEvent::Hit {
                     victim: UnitId(SENTINEL),
                     attacker: UnitId(CHAFF),
-                    removed: Fx::ZERO,
+                    removed: Fx::from_int(1),
                     pos: point(300, 100),
                 },
                 BattleEvent::Hit {
