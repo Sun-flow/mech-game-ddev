@@ -239,3 +239,9 @@ Every question treemom has answered, moved here from [open-questions.md](open-qu
 | Q233 | Where does the guide open during a match? | As proposed: the Escape menu and the right end of the Build top bar. | [2026-12-12-units-guide.md](decisions/2026-12-12-units-guide.md) |
 | Q234 | In a match, does the guide show stats before techs or the player's own? | As proposed: before techs, always. | [2026-12-12-units-guide.md](decisions/2026-12-12-units-guide.md) |
 | Q235 | The summary and playstyle text of each kind. | As proposed: as written in `SPECS.md` 10.15. | [2026-12-12-units-guide.md](decisions/2026-12-12-units-guide.md) |
+| Q236 | Which bar on the right scrolled and zoomed at the same time? | As proposed: the Build screen's pack panel. Her note adds clicking units in battle to keep their card (A124). | [2026-12-11-playtest-controls.md](decisions/2026-12-11-playtest-controls.md) |
+| Q237 | Where does a grabbed pack sit under the cursor? | Centred on the cursor; a group keeps its shape (her note on Q239). | [2026-12-11-playtest-controls.md](decisions/2026-12-11-playtest-controls.md) |
+| Q238 | What does a click on a refused spot do to grabbed packs? | Puts them back where they were, as a refused drag does (her word in review). | [2026-12-11-playtest-controls.md](decisions/2026-12-11-playtest-controls.md) |
+| Q239 | Does a drag box with Shift held grab too? | As proposed: yes; a box-grabbed group keeps its shape. | [2026-12-11-playtest-controls.md](decisions/2026-12-11-playtest-controls.md) |
+| Q240 | What do other actions do while packs are grabbed? | As proposed: Rotate keeps the grab; buying or selling ends it. | [2026-12-11-playtest-controls.md](decisions/2026-12-11-playtest-controls.md) |
+| Q241 | Does the toolbar's hint line name grabbing and right-drag? | Both: "Click twice or drag: move" and "Right drag: pan"; wording to be discussed later. | [2026-12-11-playtest-controls.md](decisions/2026-12-11-playtest-controls.md) |
