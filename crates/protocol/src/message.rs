@@ -71,51 +71,83 @@ macro_rules! wire_enum {
 }
 pub(crate) use wire_enum;
 
-wire_enum! {
-    /// The message type: the third field of the envelope (R7.2) and the
-    /// "Type" column of section 7.2.
-    MessageType {
-        /// Type 1.
-        Hello = 1,
-        /// Type 2.
-        Welcome = 2,
-        /// Type 3.
-        Refuse = 3,
-        /// Type 4.
-        Lobby = 4,
-        /// Type 5.
-        SetColour = 5,
-        /// Type 6.
-        SetReady = 6,
-        /// Type 7.
-        Start = 7,
-        /// Type 8.
-        Phase = 8,
-        /// Type 9.
-        Commit = 9,
-        /// Type 10.
-        Reveal = 10,
-        /// Type 11.
-        Digest = 11,
-        /// Type 12.
-        Continue = 12,
-        /// Type 13.
-        Surrender = 13,
-        /// Type 14.
-        Chat = 14,
-        /// Type 15.
-        Rematch = 15,
-        /// Type 16.
-        Leave = 16,
-        /// Type 17.
-        Gone = 17,
-        /// Type 18.
-        Ping = 18,
-        /// Type 19.
-        Pong = 19,
-        /// Type 20.
-        Speed = 20,
-    }
+/// Declares the twenty messages from one list of `Name = type number`
+/// (section 7.2): [`MessageType`], [`Message`] with a variant for the struct
+/// of each name, and every function that goes through all of them.
+macro_rules! messages {
+    ($($name:ident = $number:literal,)+) => {
+        wire_enum! {
+            /// The message type: the third field of the envelope (R7.2) and the
+            /// "Type" column of section 7.2.
+            MessageType {
+                $(#[doc = concat!("Type ", $number, ".")] $name = $number,)+
+            }
+        }
+
+        /// Any one of the twenty messages.
+        #[derive(Clone, PartialEq, Eq, Hash, Debug)]
+        pub enum Message {
+            $(#[doc = concat!("Type ", $number, ".")] $name($name),)+
+        }
+
+        impl Message {
+            /// The message's type.
+            pub fn message_type(&self) -> MessageType {
+                match self {
+                    $(Message::$name(_) => MessageType::$name,)+
+                }
+            }
+
+            /// R7.4: the message's `from`: the sender's slot, or 255 in `Hello`.
+            pub fn sender(&self) -> u8 {
+                match self {
+                    $(Message::$name(m) => m.from,)+
+                }
+            }
+        }
+
+        /// R7.2: the whole message as it travels: the 12 header bytes, then the
+        /// payload.
+        pub fn encode_message(message: &Message) -> Vec<u8> {
+            let message_type = message.message_type().number();
+            match message {
+                $(Message::$name(m) => encode_with_header(message_type, m),)+
+            }
+        }
+
+        /// The postcard payload of a message of type `message_type`.
+        fn decode_payload(
+            message_type: MessageType,
+            payload: &[u8],
+        ) -> Result<Message, DecodeError> {
+            Ok(match message_type {
+                $(MessageType::$name => Message::$name(decode_postcard(payload)?),)+
+            })
+        }
+    };
+}
+
+messages! {
+    Hello = 1,
+    Welcome = 2,
+    Refuse = 3,
+    Lobby = 4,
+    SetColour = 5,
+    SetReady = 6,
+    Start = 7,
+    Phase = 8,
+    Commit = 9,
+    Reveal = 10,
+    Digest = 11,
+    Continue = 12,
+    Surrender = 13,
+    Chat = 14,
+    Rematch = 15,
+    Leave = 16,
+    Gone = 17,
+    Ping = 18,
+    Pong = 19,
+    Speed = 20,
 }
 
 wire_enum! {
@@ -452,51 +484,6 @@ pub struct Speed {
     pub speed: BattleSpeed,
 }
 
-/// Any one of the twenty messages.
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub enum Message {
-    /// Type 1.
-    Hello(Hello),
-    /// Type 2.
-    Welcome(Welcome),
-    /// Type 3.
-    Refuse(Refuse),
-    /// Type 4.
-    Lobby(Lobby),
-    /// Type 5.
-    SetColour(SetColour),
-    /// Type 6.
-    SetReady(SetReady),
-    /// Type 7.
-    Start(Start),
-    /// Type 8.
-    Phase(Phase),
-    /// Type 9.
-    Commit(Commit),
-    /// Type 10.
-    Reveal(Reveal),
-    /// Type 11.
-    Digest(Digest),
-    /// Type 12.
-    Continue(Continue),
-    /// Type 13.
-    Surrender(Surrender),
-    /// Type 14.
-    Chat(Chat),
-    /// Type 15.
-    Rematch(Rematch),
-    /// Type 16.
-    Leave(Leave),
-    /// Type 17.
-    Gone(Gone),
-    /// Type 18.
-    Ping(Ping),
-    /// Type 19.
-    Pong(Pong),
-    /// Type 20.
-    Speed(Speed),
-}
-
 /// Section 7.2: the longest display name, in characters.
 const MAX_NAME_CHARS: usize = 24;
 
@@ -505,60 +492,6 @@ const MAX_CHAT_CHARS: usize = 200;
 
 /// Section 12.6: the highest colour entry.
 const MAX_COLOUR: u8 = 8;
-
-impl Message {
-    /// The message's type.
-    pub fn message_type(&self) -> MessageType {
-        match self {
-            Message::Hello(_) => MessageType::Hello,
-            Message::Welcome(_) => MessageType::Welcome,
-            Message::Refuse(_) => MessageType::Refuse,
-            Message::Lobby(_) => MessageType::Lobby,
-            Message::SetColour(_) => MessageType::SetColour,
-            Message::SetReady(_) => MessageType::SetReady,
-            Message::Start(_) => MessageType::Start,
-            Message::Phase(_) => MessageType::Phase,
-            Message::Commit(_) => MessageType::Commit,
-            Message::Reveal(_) => MessageType::Reveal,
-            Message::Digest(_) => MessageType::Digest,
-            Message::Continue(_) => MessageType::Continue,
-            Message::Surrender(_) => MessageType::Surrender,
-            Message::Chat(_) => MessageType::Chat,
-            Message::Rematch(_) => MessageType::Rematch,
-            Message::Leave(_) => MessageType::Leave,
-            Message::Gone(_) => MessageType::Gone,
-            Message::Ping(_) => MessageType::Ping,
-            Message::Pong(_) => MessageType::Pong,
-            Message::Speed(_) => MessageType::Speed,
-        }
-    }
-
-    /// R7.4: the message's `from`: the sender's slot, or 255 in `Hello`.
-    pub fn sender(&self) -> u8 {
-        match self {
-            Message::Hello(m) => m.from,
-            Message::Welcome(m) => m.from,
-            Message::Refuse(m) => m.from,
-            Message::Lobby(m) => m.from,
-            Message::SetColour(m) => m.from,
-            Message::SetReady(m) => m.from,
-            Message::Start(m) => m.from,
-            Message::Phase(m) => m.from,
-            Message::Commit(m) => m.from,
-            Message::Reveal(m) => m.from,
-            Message::Digest(m) => m.from,
-            Message::Continue(m) => m.from,
-            Message::Surrender(m) => m.from,
-            Message::Chat(m) => m.from,
-            Message::Rematch(m) => m.from,
-            Message::Leave(m) => m.from,
-            Message::Gone(m) => m.from,
-            Message::Ping(m) => m.from,
-            Message::Pong(m) => m.from,
-            Message::Speed(m) => m.from,
-        }
-    }
-}
 
 /// A `Refuse` read from a message of another protocol version (section 7.3).
 /// The layout of `Refuse` never changes, but a newer version may give a
@@ -571,34 +504,6 @@ pub struct ForeignRefuse {
     pub reason: u8,
     /// The host's game version.
     pub host_version: String,
-}
-
-/// R7.2: the whole message as it travels: the 12 header bytes, then the
-/// payload.
-pub fn encode_message(message: &Message) -> Vec<u8> {
-    let message_type = message.message_type().number();
-    match message {
-        Message::Hello(m) => encode_with_header(message_type, m),
-        Message::Welcome(m) => encode_with_header(message_type, m),
-        Message::Refuse(m) => encode_with_header(message_type, m),
-        Message::Lobby(m) => encode_with_header(message_type, m),
-        Message::SetColour(m) => encode_with_header(message_type, m),
-        Message::SetReady(m) => encode_with_header(message_type, m),
-        Message::Start(m) => encode_with_header(message_type, m),
-        Message::Phase(m) => encode_with_header(message_type, m),
-        Message::Commit(m) => encode_with_header(message_type, m),
-        Message::Reveal(m) => encode_with_header(message_type, m),
-        Message::Digest(m) => encode_with_header(message_type, m),
-        Message::Continue(m) => encode_with_header(message_type, m),
-        Message::Surrender(m) => encode_with_header(message_type, m),
-        Message::Chat(m) => encode_with_header(message_type, m),
-        Message::Rematch(m) => encode_with_header(message_type, m),
-        Message::Leave(m) => encode_with_header(message_type, m),
-        Message::Gone(m) => encode_with_header(message_type, m),
-        Message::Ping(m) => encode_with_header(message_type, m),
-        Message::Pong(m) => encode_with_header(message_type, m),
-        Message::Speed(m) => encode_with_header(message_type, m),
-    }
 }
 
 /// R7.2 and R7.3: reads one whole message, as a transport delivers it. Every
@@ -626,32 +531,6 @@ pub fn decode_message(bytes: &[u8]) -> Result<Message, DecodeError> {
     let message = decode_payload(message_type, payload)?;
     check_ranges(&message)?;
     Ok(message)
-}
-
-/// The postcard payload of a message of type `message_type`.
-fn decode_payload(message_type: MessageType, payload: &[u8]) -> Result<Message, DecodeError> {
-    Ok(match message_type {
-        MessageType::Hello => Message::Hello(decode_postcard(payload)?),
-        MessageType::Welcome => Message::Welcome(decode_postcard(payload)?),
-        MessageType::Refuse => Message::Refuse(decode_postcard(payload)?),
-        MessageType::Lobby => Message::Lobby(decode_postcard(payload)?),
-        MessageType::SetColour => Message::SetColour(decode_postcard(payload)?),
-        MessageType::SetReady => Message::SetReady(decode_postcard(payload)?),
-        MessageType::Start => Message::Start(decode_postcard(payload)?),
-        MessageType::Phase => Message::Phase(decode_postcard(payload)?),
-        MessageType::Commit => Message::Commit(decode_postcard(payload)?),
-        MessageType::Reveal => Message::Reveal(decode_postcard(payload)?),
-        MessageType::Digest => Message::Digest(decode_postcard(payload)?),
-        MessageType::Continue => Message::Continue(decode_postcard(payload)?),
-        MessageType::Surrender => Message::Surrender(decode_postcard(payload)?),
-        MessageType::Chat => Message::Chat(decode_postcard(payload)?),
-        MessageType::Rematch => Message::Rematch(decode_postcard(payload)?),
-        MessageType::Leave => Message::Leave(decode_postcard(payload)?),
-        MessageType::Gone => Message::Gone(decode_postcard(payload)?),
-        MessageType::Ping => Message::Ping(decode_postcard(payload)?),
-        MessageType::Pong => Message::Pong(decode_postcard(payload)?),
-        MessageType::Speed => Message::Speed(decode_postcard(payload)?),
-    })
 }
 
 /// `Ok` when `condition` holds, otherwise [`DecodeError::OutOfRange`].
