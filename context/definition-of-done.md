@@ -123,7 +123,7 @@ Each screen of the old game that treemom decided to bring over, redesigned. Layo
 | UI10 | M1: the round result shows the damage dealt in the round as a ranked bar chart, one bar per unit kind and owner, each bar divided by pack. | decision 2026-12-10-mockup-review.md | Compare the chart with a hand-counted battle |
 | UI11 | M1: the game over screen shows post-match statistics: army value by round, the share of each player's spending that went into techs by round, and damage by unit kind and round. | decision 2026-12-10-mockup-review.md | Compare the charts with the ledger of a scripted match |
 | UI12 | Playtest: a Units guide, opened and closed by one icon on the main menu and in a match, gives each kind's stats, its range against the other kinds and how it is played; resting the pointer on a shop item shows that pack's stats and a one-line summary beside it. | brief B0.6 | Walkthrough; the interface tests of `SPECS.md` R11.8 |
-| UI13 | Playtest: a selected or hovered unit shows its attack range, techs included, as a dashed circle around it, on the Build screen and in battle. | brief B0.7; decision 2026-12-12-range-circles.md | Select and hover packs with and without a range tech; hover a unit in battle |
+| UI13 | Playtest: a selected or hovered unit shows its attack range, techs included, as a dashed circle around it, and any minimum range as a red outlined, see-through area, on the Build screen and in battle. | brief B0.7; decision 2026-12-12-range-circles.md | Select and hover packs with and without a range tech; hover a unit in battle |
 
 ## CA. Camera
 
