@@ -156,8 +156,10 @@ pub fn random_wall_layout(match_id: &MatchId) -> WallLayoutId {
 /// R7.10: the wall layout in use for a `walls` setting (0 off, 1 to 5 that
 /// layout, 6 random) in the match `match_id`.
 ///
-/// A setting outside 0 to 6 never comes out of a decoder; it is read as no
-/// walls.
+/// A setting outside 0 to 6 is read as no walls. Since protocol version 2 a
+/// decoder lets 7 and 8 through (section 16.5); which wall layouts a layout
+/// allows, and so what those give, is R16.1's rule, which needs the layout
+/// and is not built here.
 pub fn walls_in_use(walls_setting: u8, match_id: &MatchId) -> WallLayoutId {
     match walls_setting {
         WALLS_RANDOM => random_wall_layout(match_id),

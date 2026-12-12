@@ -6,7 +6,6 @@
 //! it reproduces every battle (DV4), and no names, chat or addresses.
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
-use sim::WallLayoutId;
 
 use crate::envelope::{
     DecodeError, PROTOCOL_VERSION, decode_postcard, encode_with_header, split_header, take_payload,
@@ -25,6 +24,9 @@ pub const MAX_MATCH_FILE_PAYLOAD_LEN: usize = 16 * 1024 * 1024;
 
 /// `winner_team` and `out_slot` when there is none.
 pub const NOBODY: u8 = 255;
+
+/// Section 16.7: the highest `walls_in_use`, wall layout 8. 0 is none.
+pub const MAX_WALLS_IN_USE: u8 = 8;
 
 wire_enum! {
     /// The `status` of an attempt (section 13.3). The first three are also
@@ -134,6 +136,16 @@ pub struct FileAttempt {
     pub status: AttemptStatus,
 }
 
+/// One player's place at the end of the match (R16.11).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
+pub struct FilePlacing {
+    /// The player's slot.
+    pub player: u8,
+    /// The place, from 1 to the number of seats; players who share a place
+    /// share its number.
+    pub place: u8,
+}
+
 /// One round. It gets its entry when every `Reveal` of it is in.
 #[derive(Clone, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 pub struct FileRound {
@@ -145,8 +157,8 @@ pub struct FileRound {
     pub attempts: Vec<FileAttempt>,
 }
 
-/// The payload of a match file: fields 1 to 9 of section 13.3, in order. It
-/// has no `from`.
+/// The payload of a match file: fields 1 to 9 of section 13.3, in order,
+/// with `placings` after `outcome` (section 16.7). It has no `from`.
 #[derive(Clone, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 pub struct MatchFile {
     /// 1: the version of the game that played the match.
@@ -157,7 +169,7 @@ pub struct MatchFile {
     pub layout: u8,
     /// 4: the match settings, as in `Lobby`.
     pub settings: MatchSettings,
-    /// 5: the wall layout in use, 1 to 5, or 0 for none.
+    /// 5: the wall layout in use, 1 to 8, or 0 for none (section 16.7).
     pub walls_in_use: u8,
     /// 6: the seats.
     pub seats: Vec<FileSeat>,
@@ -168,6 +180,8 @@ pub struct MatchFile {
     pub rounds: Vec<FileRound>,
     /// 9: the outcome.
     pub outcome: MatchOutcome,
+    /// 9: every player's place (section 16.7), after `outcome`.
+    pub placings: Vec<FilePlacing>,
     /// 9: the winning team; 255 for none.
     pub winner_team: u8,
     /// 9: the reason of the outcome.
@@ -184,7 +198,9 @@ pub fn encode_match_file(file: &MatchFile) -> Vec<u8> {
 }
 
 /// Reads a whole match file. It never panics (R5.5); a file that cannot be
-/// read is an error. Whether its `game_version` is this game's is the
+/// read is an error. Its header carries the protocol version, so a file of
+/// another version (one of version 1, from the first milestone) is
+/// [`DecodeError::Version`]. Whether its `game_version` is this game's is the
 /// caller's question.
 ///
 /// Besides the checks of R7.3 it checks the ranges and the rules that section
@@ -210,7 +226,7 @@ pub fn decode_match_file(bytes: &[u8]) -> Result<MatchFile, DecodeError> {
 /// Fields 3 to 9 of section 13.3 hold only values the section allows.
 fn check_file(file: &MatchFile) -> Result<(), DecodeError> {
     require(is_layout(file.layout) && is_walls_setting(file.settings.walls))?;
-    require(file.walls_in_use <= WallLayoutId::MAX)?;
+    require(file.walls_in_use <= MAX_WALLS_IN_USE)?;
     for seat in &file.seats {
         check_seat(seat)?;
     }
@@ -221,7 +237,18 @@ fn check_file(file: &MatchFile) -> Result<(), DecodeError> {
             check_attempt(attempt)?;
         }
     }
+    check_placings(file)?;
     check_outcome(file)
+}
+
+/// Section 16.7: each placing names a slot 0 to 7 and a place from 1 to the
+/// number of seats (R16.11).
+fn check_placings(file: &MatchFile) -> Result<(), DecodeError> {
+    require(file.placings.iter().all(|placing| {
+        is_slot(placing.player)
+            && placing.place >= 1
+            && usize::from(placing.place) <= file.seats.len()
+    }))
 }
 
 /// Field 6: a person or the AI, never empty; slot and team 0 to 7; a colour

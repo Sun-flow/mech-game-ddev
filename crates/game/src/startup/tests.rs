@@ -194,7 +194,7 @@ fn a_start_writes_app_started() {
             context: EventContext::default(),
             kind: EventKind::AppStarted {
                 version: "0.2.0".to_string(),
-                protocol: 1,
+                protocol: 2,
                 os,
             },
         }]

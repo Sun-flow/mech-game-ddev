@@ -23,9 +23,9 @@ fn header_bytes(version: u16, message_type: u8, payload_len: usize) -> Vec<u8> {
     .to_vec()
 }
 
-/// A whole message of protocol version 1 with a hand-written payload.
+/// A whole message of protocol version 2 with a hand-written payload.
 fn raw_message(message_type: u8, payload: &[u8]) -> Vec<u8> {
-    let mut bytes = header_bytes(1, message_type, payload.len());
+    let mut bytes = header_bytes(2, message_type, payload.len());
     bytes.extend_from_slice(payload);
     bytes
 }
@@ -114,6 +114,7 @@ fn one_of_each() -> Vec<Message> {
             from: 0,
             round: 2,
             attempt: 0,
+            board: 4,
             tick: 2_700,
             last: true,
             digest: StateDigest([0x33; 16]),
@@ -174,7 +175,7 @@ fn message_types_and_header_types_agree() {
         );
         let bytes = encode_message(&message);
         assert_eq!(bytes[6], number, "{message:?}");
-        assert_eq!(&bytes[0..6], &[0x4D, 0x47, 0x44, 0x31, 0x01, 0x00]);
+        assert_eq!(&bytes[0..6], &[0x4D, 0x47, 0x44, 0x31, 0x02, 0x00]);
         assert_eq!(bytes[7], 0);
         let payload_len = u32::from_le_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]);
         assert_eq!(payload_len as usize, bytes.len() - HEADER_LEN);
@@ -235,7 +236,7 @@ fn ping_bytes() {
     assert_eq!(
         bytes,
         vec![
-            0x4D, 0x47, 0x44, 0x31, 0x01, 0x00, 18, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0xAC, 0x02
+            0x4D, 0x47, 0x44, 0x31, 0x02, 0x00, 18, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0xAC, 0x02
         ]
     );
 }
@@ -317,12 +318,13 @@ fn digest_bytes() {
         from: 1,
         round: 1,
         attempt: 0,
+        board: 3,
         tick: 2_700,
         last: true,
         digest: StateDigest([0xCD; 16]),
     }));
-    // tick 2,700 = 0xA8C: 8C 15.
-    let mut payload = vec![1, 1, 0, 0x8C, 0x15, 1];
+    // board 3 after attempt (section 16.5); tick 2,700 = 0xA8C: 8C 15.
+    let mut payload = vec![1, 1, 0, 3, 0x8C, 0x15, 1];
     payload.extend_from_slice(&[0xCD; 16]);
     assert_eq!(bytes, raw_message(11, &payload));
 }
@@ -451,7 +453,7 @@ fn r7_3_fewer_bytes_than_the_header_is_truncated() {
 
 #[test]
 fn r7_3_fewer_bytes_than_the_header_says_is_truncated() {
-    let mut bytes = header_bytes(1, 18, 3);
+    let mut bytes = header_bytes(2, 18, 3);
     bytes.extend_from_slice(&[1, 0xAC]);
     assert_eq!(decode_message(&bytes), Err(DecodeError::Truncated));
 }
@@ -475,7 +477,7 @@ fn r7_3_wrong_magic() {
 
 #[test]
 fn r7_3_different_protocol_version_has_close_code_2() {
-    for version in [0_u16, 2, 0x0100, u16::MAX] {
+    for version in [0_u16, 1, 3, 0x0200, u16::MAX] {
         let mut bytes = header_bytes(version, 18, 2);
         bytes.extend_from_slice(&[1, 0]);
         let error = decode_message(&bytes);
@@ -505,12 +507,12 @@ fn r7_3_unknown_type() {
 
 #[test]
 fn r7_3_length_over_the_limit() {
-    let mut bytes = header_bytes(1, 14, MAX_PAYLOAD_LEN + 1);
+    let mut bytes = header_bytes(2, 14, MAX_PAYLOAD_LEN + 1);
     bytes.extend_from_slice(&[0, 0]);
     assert_eq!(decode_message(&bytes), Err(DecodeError::TooLong));
 
     let huge = encode_header(Header {
-        version: 1,
+        version: 2,
         message_type: 14,
         payload_len: u32::MAX,
     });
@@ -709,28 +711,100 @@ fn lobby_message(lobby: LobbyState) -> Message {
     Message::Lobby(Lobby { from: 0, lobby })
 }
 
+/// Section 16.5: `walls` takes 0 to 8: off, wall layouts 1 to 5, random,
+/// and wall layouts 7 and 8 of `ffa-4`.
 #[test]
-fn lobby_walls_setting_is_0_to_6() {
-    for walls in 0..=6 {
+fn section_16_5_lobby_walls_setting_is_0_to_8() {
+    for walls in 0..=8 {
         let mut lobby = two_seat_lobby();
         lobby.settings.walls = walls;
         let message = lobby_message(lobby);
         assert_eq!(decode_message(&encode_message(&message)), Ok(message));
     }
-    let mut lobby = two_seat_lobby();
-    lobby.settings.walls = 7;
-    assert_out_of_range(&lobby_message(lobby));
+    for walls in [9, 100, 255] {
+        let mut lobby = two_seat_lobby();
+        lobby.settings.walls = walls;
+        assert_out_of_range(&lobby_message(lobby));
+    }
 }
 
+/// Section 16.5: `layout` takes 0, 2 or 3, and 1 (`test-8`) for tests.
 #[test]
-fn lobby_layout_is_a_layout_of_section_12_5() {
+fn section_16_5_lobby_layout_is_a_layout_of_sections_12_5_and_16_1() {
+    for layout in 0..=3 {
+        let mut lobby = two_seat_lobby();
+        lobby.layout = layout;
+        let message = lobby_message(lobby);
+        assert_eq!(decode_message(&encode_message(&message)), Ok(message));
+    }
+    for layout in [4, 100, 255] {
+        let mut lobby = two_seat_lobby();
+        lobby.layout = layout;
+        assert_out_of_range(&lobby_message(lobby));
+    }
+}
+
+/// The same ranges hold in `Welcome` and `Start`, which carry the lobby.
+#[test]
+fn section_16_5_the_new_ranges_hold_in_welcome_and_start_too() {
     let mut lobby = two_seat_lobby();
-    lobby.layout = 1;
-    let message = lobby_message(lobby);
-    assert_eq!(decode_message(&encode_message(&message)), Ok(message));
-    let mut lobby = two_seat_lobby();
-    lobby.layout = 2;
-    assert_out_of_range(&lobby_message(lobby));
+    lobby.layout = 3;
+    lobby.settings.walls = 8;
+    assert_round_trips(&Message::Welcome(Welcome {
+        from: 0,
+        your_slot: 1,
+        lobby: lobby.clone(),
+    }));
+    assert_round_trips(&Message::Start(Start {
+        from: 0,
+        match_id: MatchId([0; 16]),
+        lobby: lobby.clone(),
+    }));
+    lobby.settings.walls = 9;
+    assert_out_of_range(&Message::Start(Start {
+        from: 0,
+        match_id: MatchId([0; 16]),
+        lobby,
+    }));
+}
+
+fn digest_on_board(board: u8) -> Message {
+    Message::Digest(Digest {
+        from: 2,
+        round: 4,
+        attempt: 1,
+        board,
+        tick: 30,
+        last: false,
+        digest: StateDigest([0x5A; 16]),
+    })
+}
+
+/// Section 16.5: `board` is 0 in the duel and the free-for-all, 1 to 4 in a
+/// round robin; anything higher no round has.
+#[test]
+fn section_16_5_digest_board_is_0_to_4() {
+    for board in 0..=4 {
+        assert_round_trips(&digest_on_board(board));
+    }
+    for board in [5, 8, 255] {
+        assert_out_of_range(&digest_on_board(board));
+    }
+}
+
+/// Section 16.5: protocol version 2; a client of version 1 is refused with
+/// close code 2, whatever its message.
+#[test]
+fn section_16_5_protocol_version_2_refuses_version_1() {
+    assert_eq!(protocol::envelope::PROTOCOL_VERSION, 2);
+    for message in one_of_each() {
+        let mut bytes = encode_message(&message);
+        assert_eq!(&bytes[4..6], &[0x02, 0x00], "{message:?}");
+        bytes[4] = 1;
+        let error = decode_message(&bytes);
+        assert_eq!(error, Err(DecodeError::Version { found: 1 }), "{message:?}");
+        assert_eq!(error.unwrap_err().close_code().number(), 2);
+    }
 }
 
 #[test]
@@ -961,12 +1035,13 @@ fn foreign_refuse_bytes(version: u16, reason: u8, host_version: &str) -> Vec<u8>
 
 #[test]
 fn section_7_3_refuse_of_another_version_is_read() {
+    // Section 16.5: a host of version 1, the first milestone's.
     assert_eq!(
-        decode_foreign_refuse(&foreign_refuse_bytes(2, 1, "0.3.0")),
+        decode_foreign_refuse(&foreign_refuse_bytes(1, 1, "0.2.0")),
         Some(ForeignRefuse {
-            protocol_version: 2,
+            protocol_version: 1,
             reason: 1,
-            host_version: "0.3.0".to_string(),
+            host_version: "0.2.0".to_string(),
         })
     );
     // A reason this version does not know stays a number.
@@ -983,8 +1058,8 @@ fn section_7_3_refuse_of_another_version_is_read() {
 #[test]
 fn section_7_3_the_same_message_is_a_version_error_to_decode_message() {
     assert_eq!(
-        decode_message(&foreign_refuse_bytes(2, 1, "0.3.0")),
-        Err(DecodeError::Version { found: 2 })
+        decode_message(&foreign_refuse_bytes(1, 1, "0.2.0")),
+        Err(DecodeError::Version { found: 1 })
     );
 }
 
@@ -992,18 +1067,18 @@ fn section_7_3_the_same_message_is_a_version_error_to_decode_message() {
 fn section_7_3_foreign_refuse_is_none_for_anything_else() {
     // This client's own version.
     assert_eq!(
-        decode_foreign_refuse(&foreign_refuse_bytes(1, 1, "0.2.0")),
+        decode_foreign_refuse(&foreign_refuse_bytes(2, 1, "0.3.0")),
         None
     );
     // Another type.
-    let mut ping = header_bytes(2, 18, 2);
+    let mut ping = header_bytes(1, 18, 2);
     ping.extend_from_slice(&[0, 0]);
     assert_eq!(decode_foreign_refuse(&ping), None);
     // Broken bytes.
-    let mut bad_magic = foreign_refuse_bytes(2, 1, "0.3.0");
+    let mut bad_magic = foreign_refuse_bytes(1, 1, "0.2.0");
     bad_magic[1] = 0;
     assert_eq!(decode_foreign_refuse(&bad_magic), None);
-    let whole = foreign_refuse_bytes(2, 1, "0.3.0");
+    let whole = foreign_refuse_bytes(1, 1, "0.2.0");
     for len in 0..whole.len() {
         assert_eq!(decode_foreign_refuse(&whole[..len]), None, "{len}");
     }
@@ -1012,7 +1087,7 @@ fn section_7_3_foreign_refuse_is_none_for_anything_else() {
     assert_eq!(decode_foreign_refuse(&longer), None);
     // A host_version over 32 bytes.
     assert_eq!(
-        decode_foreign_refuse(&foreign_refuse_bytes(2, 1, &"9".repeat(33))),
+        decode_foreign_refuse(&foreign_refuse_bytes(1, 1, &"9".repeat(33))),
         None
     );
 }
@@ -1047,7 +1122,7 @@ proptest! {
 
     #[test]
     fn random_foreign_payloads_never_panic(
-        version in 2_u16..,
+        version in prop_oneof![Just(1_u16), 3_u16..],
         payload in proptest::collection::vec(any::<u8>(), 0..80),
     ) {
         let mut bytes = header_bytes(version, 3, payload.len());
@@ -1066,12 +1141,13 @@ proptest! {
         from in 0_u8..8,
         round: u32,
         attempt: u8,
+        board in 0_u8..=4,
         tick: u32,
         last: bool,
         digest: [u8; 16],
     ) {
         let message = Message::Digest(Digest {
-            from, round, attempt, tick, last, digest: StateDigest(digest),
+            from, round, attempt, board, tick, last, digest: StateDigest(digest),
         });
         prop_assert_eq!(decode_message(&encode_message(&message)), Ok(message));
     }

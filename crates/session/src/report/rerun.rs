@@ -77,6 +77,7 @@ pub fn rerun(request: &ReportRequest) -> MismatchReport {
         match_id: request.match_file.match_id,
         round: request.round,
         attempt: request.attempt,
+        board: 0,
         player: request.player,
         match_file: encode_match_file(&request.match_file),
         first_bad_tick,

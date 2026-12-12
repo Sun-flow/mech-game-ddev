@@ -197,14 +197,25 @@ wire_enum! {
 /// The `walls` setting: no walls.
 pub const WALLS_OFF: u8 = 0;
 
-/// The `walls` setting: a random wall layout (R7.10). 1 to 5 are the wall
-/// layouts of section 12.5.
+/// The `walls` setting: a random wall layout (R7.10, R16.1). 1 to 5, 7 and
+/// 8 are the wall layouts of sections 12.5 and 16.1.
 pub const WALLS_RANDOM: u8 = 6;
+
+/// The highest `walls` setting a `Lobby` may carry: wall layout 8 (section
+/// 16.5). Which settings a layout allows is R16.1's rule, not a range of the
+/// message.
+pub const MAX_WALLS_SETTING: u8 = 8;
+
+/// The highest `board` of a `Digest`: 0 in the duel and the free-for-all,
+/// 1 to 4 in a round robin (section 16.5). Whether the round has that board
+/// is left to the receiver's match state.
+pub const MAX_BOARD: u8 = 4;
 
 /// The match settings of the lobby, owned by the host.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 pub struct MatchSettings {
-    /// 0 off, 1 to 5 that wall layout of section 12.5, 6 random.
+    /// 0 off, 1 to 5, 7 or 8 that wall layout of sections 12.5 and 16.1, 6
+    /// random (R16.1).
     pub walls: u8,
     /// Whether there is a ban phase before round 1.
     pub draft_ban: bool,
@@ -363,6 +374,9 @@ pub struct Digest {
     pub round: u32,
     /// The attempt.
     pub attempt: u8,
+    /// The board: 0 in the duel and the free-for-all, 1 to 4 in a round
+    /// robin (section 16.5).
+    pub board: u8,
     /// The tick the digest is of.
     pub tick: u32,
     /// Whether this is the digest of the final state.
@@ -673,14 +687,23 @@ pub(crate) fn is_colour(n: u8) -> bool {
     (1..=MAX_COLOUR).contains(&n)
 }
 
-/// Whether `n` is the number of a layout of section 12.5.
+/// Section 16.1: the number of layout `ffa-4`.
+const LAYOUT_FFA_4: u8 = 2;
+
+/// Section 16.1: the number of layout `rr-8`.
+const LAYOUT_RR_8: u8 = 3;
+
+/// Whether `n` is the number of a layout of sections 12.5 and 16.1: 0, 2 or
+/// 3, and 1 (`test-8`), which only tests use and the lobby never offers
+/// (section 16.5).
 pub(crate) fn is_layout(n: u8) -> bool {
-    n == LayoutId::Duel as u8 || n == LayoutId::Test8 as u8
+    n == LayoutId::Duel as u8 || n == LayoutId::Test8 as u8 || n == LAYOUT_FFA_4 || n == LAYOUT_RR_8
 }
 
-/// Whether `n` is a `walls` setting: 0 off, 1 to 5 a layout, 6 random.
+/// Whether `n` is a `walls` setting: 0 off, 1 to 5, 7 or 8 a wall layout, 6
+/// random (section 16.5).
 pub(crate) fn is_walls_setting(n: u8) -> bool {
-    n <= WALLS_RANDOM
+    n <= MAX_WALLS_SETTING
 }
 
 /// Whether `text` is a game version: ASCII, at most 32 bytes (section 7.2).
@@ -729,6 +752,7 @@ fn check_ranges(message: &Message) -> Result<(), DecodeError> {
         }
         Message::Commit(m) => require(is_slot(m.from) && m.phase != PhaseKind::Replay),
         Message::Reveal(m) => require(is_slot(m.from) && m.phase != PhaseKind::Replay),
+        Message::Digest(m) => require(is_slot(m.from) && m.board <= MAX_BOARD),
         Message::Gone(m) => require(is_slot(m.from) && is_slot(m.slot)),
         Message::Chat(m) => require(is_slot(m.from) && is_chat_text(&m.text)),
         other => require(is_slot(other.sender())),
