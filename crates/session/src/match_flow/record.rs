@@ -138,7 +138,6 @@ impl MatchRecord {
 /// Outside a match there is nothing to record: the file then has this
 /// game's version and nothing else (no seats, no rounds, a match ID of zero
 /// bytes).
-#[allow(dead_code, reason = "called from package 21 on")]
 pub(crate) fn match_file(session: &Session) -> MatchFile {
     match session.flow.record() {
         Some(record) => record.file(),

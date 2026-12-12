@@ -1,9 +1,5 @@
 //! The session and its three entry points: commands, the update and the view
 //! (SPECS.md sections 5.1 and 5.4).
-//!
-//! This file belongs to the interface. Each entry point is written as calls
-//! into one function per module, so that the packages that fill the modules
-//! in never edit this file or each other's (section 15.6).
 
 use protocol::Message;
 use protocol::message::AiBuilder;
@@ -35,10 +31,6 @@ pub struct SessionConfig {
 /// `game` drives it each frame in the order of section 5.4: the commands of
 /// the frame, then one [`Session::update`], then [`Session::view`] for the
 /// interface and the renderer.
-#[allow(
-    dead_code,
-    reason = "the modules of packages 21 to 24 read these fields as they are filled in"
-)]
 pub struct Session {
     /// What the session was told when it was made.
     pub(crate) config: SessionConfig,
@@ -47,9 +39,9 @@ pub struct Session {
     /// R5.3: the time of the latest update, in milliseconds since the
     /// program started. A command is handled at this time.
     pub(crate) now_ms: u64,
-    /// The lobby and the match (package 21).
+    /// The lobby and the match.
     pub(crate) flow: Flow,
-    /// The network side of the lobby and the match (package 23).
+    /// The network side of the lobby and the match.
     pub(crate) online: Online,
     /// The messages of section 7.2 that the local client says, in order, as
     /// the match flow writes them: its own (`SetReady`, `Commit`, `Reveal`,

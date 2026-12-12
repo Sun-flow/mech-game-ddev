@@ -6,7 +6,10 @@
 //! them from this table (CQ12, section 5.5). A test compares the table with
 //! section 12.4.
 
+use protocol::hash::{StateDigest, state_digest};
 use protocol::message::BattleSpeed;
+use sim::BattleState;
+use sim::state::write_state_bytes;
 
 /// One table: the rows of section 12.4 from "Ban phase" to "Placement step
 /// by keyboard". Times are in milliseconds, the unit of the clock a session
@@ -74,3 +77,24 @@ pub const FLOW_CONSTANTS: FlowConstants = FlowConstants {
     placement_step: 10,
     placement_step_fine: 1,
 };
+
+/// R7.6, sections 7.2 and 10.1: a display name as it is sent and shown:
+/// control characters removed, trimmed, cut to 24 characters. An empty name
+/// stays empty: the view says how the interface shows it.
+pub(crate) fn clean_name(text: &str) -> String {
+    let most = usize::try_from(FLOW_CONSTANTS.display_name_max_chars).unwrap_or(usize::MAX);
+    let stripped: String = text.chars().filter(|c| !c.is_control()).collect();
+    let cut: String = stripped.trim().chars().take(most).collect();
+    cut.trim_end().to_string()
+}
+
+/// R6.28: a digest is taken after every tick whose new tick count is a
+/// multiple of this.
+pub(crate) const DIGEST_EVERY_TICKS: u32 = 30;
+
+/// R6.27: the digest of a battle state.
+pub(crate) fn digest_of(battle: &BattleState) -> StateDigest {
+    let mut bytes = Vec::new();
+    write_state_bytes(battle, &mut bytes);
+    state_digest(&bytes)
+}

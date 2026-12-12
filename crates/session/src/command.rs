@@ -110,14 +110,14 @@ pub enum Command {
 /// package, one place").
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum CommandOwner {
-    /// [`crate::match_flow`], package 21: everything a match against the AI
+    /// [`crate::match_flow`]: everything a match against the AI
     /// also has. In an online session [`crate::online`] is shown the command
     /// first, because a joiner's lobby and surrender go through the host
     /// (sections 7.3 and R7.21).
     Match,
-    /// [`crate::draft`], package 22: the edits of the draft plan.
+    /// [`crate::draft`]: the edits of the draft plan.
     Draft,
-    /// [`crate::online`], package 23: what exists only with a network
+    /// [`crate::online`]: what exists only with a network
     /// session: hosting, joining, the notice a failed session leaves on the
     /// main menu, and chat (section 4.3: "There is no waiting, no allowance
     /// and no chat").

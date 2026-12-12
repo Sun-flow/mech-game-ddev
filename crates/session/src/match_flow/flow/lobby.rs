@@ -7,8 +7,9 @@ use protocol::{MatchId, Message};
 use sim::{LayoutId, Slot};
 
 use super::Ctx;
+use super::game::paces;
 use crate::command::{Command, Refusal, StartBlocked};
-use crate::constants::FLOW_CONSTANTS;
+use crate::constants::clean_name;
 use crate::view::PlayMode;
 
 /// The team entries of section 12.6 are numbered 1 to this.
@@ -39,22 +40,10 @@ pub(super) enum LobbyStep {
     Start,
 }
 
-/// R7.6 and section 10.1: a display name as it is shown: control characters
-/// removed, trimmed, cut to 24 characters.
-///
-/// An empty name stays empty here: the view says the interface shows it as
-/// "Player" and the slot number plus 1.
-pub(super) fn display_name(text: &str) -> String {
-    let most = usize::try_from(FLOW_CONSTANTS.display_name_max_chars).unwrap_or(usize::MAX);
-    let stripped: String = text.chars().filter(|c| !c.is_control()).collect();
-    let cut: String = stripped.trim().chars().take(most).collect();
-    cut.trim_end().to_string()
-}
-
 /// R7.6: the name of a player of an online lobby as the host seats it: the
 /// display name, and for an empty one "Player" and the slot number plus 1.
 fn name_in_seat(name: &str, slot: u8) -> String {
-    let name = display_name(name);
+    let name = clean_name(name);
     if name.is_empty() {
         format!("Player {}", u32::from(slot) + 1)
     } else {
@@ -95,7 +84,7 @@ impl Lobby {
                     Seat {
                         slot: 0,
                         kind: SeatKind::Person,
-                        name: display_name(name),
+                        name: clean_name(name),
                         colour: 1,
                         ready: false,
                     },
@@ -229,10 +218,9 @@ impl Lobby {
         }
     }
 
-    /// Whether this client owns the lobby: it is the host, or plays against
-    /// the AI (section 7.3).
+    /// Whether this client owns the lobby (section 7.3).
     pub(super) fn paces(&self) -> bool {
-        self.mode == PlayMode::AgainstAi || self.local_slot == Slot(0)
+        paces(self.mode, self.local_slot)
     }
 
     /// Section 10.3: whether Start is possible, or why not.

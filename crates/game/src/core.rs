@@ -18,7 +18,9 @@ use protocol::event::{DisplayModeName, DisplayOutcome};
 use protocol::feedback::GraphicsBackend;
 use protocol::{EventContext, EventKind, GameEvent, MatchId};
 use session::view::Place;
-use session::{Command, Output, PresentationEvent, RandomSource, Session, SessionConfig};
+use session::{
+    Command, FLOW_CONSTANTS, Output, PresentationEvent, RandomSource, Session, SessionConfig,
+};
 use settings::{Action, Bindings, DisplayMode, Settings};
 use sim::BattleEvent;
 use ui::debug::DebugViewChoices;
@@ -44,7 +46,7 @@ use crate::worker::Worker;
 mod tests;
 
 /// The longest display name, in characters (section 12.11).
-const NAME_LIMIT: usize = 24;
+const NAME_LIMIT: usize = FLOW_CONSTANTS.display_name_max_chars as usize;
 
 /// The most clipboard text that is kept, in characters. The clipboard is
 /// outside input (R5.5) and may hold anything; the one field that takes it

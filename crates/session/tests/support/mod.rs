@@ -3,9 +3,10 @@
 //! source and a fake clock; and a bare transport end, for what a session
 //! would never say.
 //!
-//! Shared by `tests/online.rs` and by the tests inside the crate that need a
-//! lobby on the test layout. Each of them names the crate's public items in
-//! a module `api` beside this one.
+//! Shared by the test files beside this folder and, through `src/lib.rs`, by
+//! the tests inside the crate, with the small helpers more than one of them
+//! needs. Each names the crate's public items in a module `api` beside this
+//! one.
 
 #![allow(dead_code, reason = "each test file uses its own part of the table")]
 
@@ -14,14 +15,18 @@ use net::{
     TransportEvent,
 };
 use protocol::event::{EventKind, PhaseName};
+use protocol::hash::state_digest;
 use protocol::invite::parse_invite;
 use protocol::match_file::AttemptStatus;
 use protocol::message::{
     self as wire, LobbyState, MatchSettings, PhaseKind, decode_message, encode_message,
 };
-use protocol::{CloseCode, GameEvent, MatchFile, MatchId, Message, MessageType};
+use protocol::{
+    CloseCode, GameEvent, MatchFile, MatchId, Message, MessageType, Nonce, StateDigest,
+};
 use sim::data::layout;
-use sim::{Fx, LayoutId, PackId, Slot, UnitKind, Vec2};
+use sim::state::write_state_bytes;
+use sim::{BattleState, Fx, LayoutId, PackId, Slot, UnitKind, Vec2};
 
 use super::api::draft::DraftEdit;
 use super::api::view::{
@@ -77,6 +82,43 @@ impl RandomSource for Seeded {
             *byte = (z ^ (z >> 31)) as u8;
         }
     }
+}
+
+/// R5.3: a random source that counts up from a start value, so the n-th
+/// byte drawn is known: with start 0 it is `n % 256`.
+pub struct CountingSource(pub u8);
+
+impl RandomSource for CountingSource {
+    fn fill(&mut self, bytes: &mut [u8]) {
+        for byte in bytes {
+            *byte = self.0;
+            self.0 = self.0.wrapping_add(1);
+        }
+    }
+}
+
+/// The bytes number `from` to `from + N - 1` that a `CountingSource(0)`
+/// gives.
+pub fn drawn<const N: usize>(from: usize) -> [u8; N] {
+    std::array::from_fn(|i| ((from + i) % 256) as u8)
+}
+
+/// The nonce a session draws when `from` bytes were drawn before it.
+pub fn nonce_at(from: usize) -> Nonce {
+    Nonce(drawn(from))
+}
+
+/// R6.27: the digest of a battle state.
+pub fn digest_of(battle: &BattleState) -> StateDigest {
+    let mut bytes = Vec::new();
+    write_state_bytes(battle, &mut bytes);
+    state_digest(&bytes)
+}
+
+/// Buying one pack of `kind`: it drops into the local player's deploy zone
+/// at the free spot nearest the zone's centre (R8.25).
+pub fn buy(kind: UnitKind) -> Command {
+    Command::Draft(DraftEdit::Buy { kind })
 }
 
 /// The config of a test session on [`VERSION`].
@@ -632,6 +674,11 @@ pub fn in_zone(layout_id: LayoutId, slot: Slot, dx: i32, dy: i32) -> Vec2 {
     }
 }
 
+/// [`in_zone`] on `duel`, for the player in `slot`.
+pub fn in_duel_zone(slot: u8, dx: i32, dy: i32) -> Vec2 {
+    in_zone(LayoutId::Duel, Slot(slot), dx, dy)
+}
+
 /// The point `dx` and `dy` in from the bottom-right corner of the deploy
 /// zone of `slot` on `layout_id` (section 12.5).
 pub fn in_zone_far(layout_id: LayoutId, slot: Slot, dx: i32, dy: i32) -> Vec2 {
@@ -789,5 +836,30 @@ pub fn first_phase(messages: &[Message]) -> Option<(u32, u8, PhaseKind)> {
     messages.iter().find_map(|message| match message {
         Message::Phase(phase) => Some((phase.round, phase.attempt, phase.phase)),
         _ => None,
+    })
+}
+
+/// The `late` and `allowance_ms` of every `player_late` a client wrote
+/// about `slot`, in order.
+pub fn late_events(table: &Table, client: usize, slot: u8) -> Vec<(bool, u32)> {
+    table.clients[client]
+        .events
+        .iter()
+        .filter_map(|event| match event.kind {
+            EventKind::PlayerLate {
+                player,
+                late,
+                allowance_ms,
+            } if player == Slot(slot) => Some((late, allowance_ms)),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The life points of every player as a client's match state holds them,
+/// in slot order.
+pub fn life_points(table: &Table, client: usize) -> Vec<i32> {
+    table.in_match(client, |view| {
+        view.state.players.iter().map(|player| player.lp).collect()
     })
 }

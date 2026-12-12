@@ -46,7 +46,7 @@ use sim::{LayoutId, PlannedPack, RoundPlan, Slot, TeamId, UnitId, UnitKind};
 
 use support::{
     FRAME_MS, LOSSY, SLOW, Seeded, Table, VERSION, Wire, config, first_phase, fixed_delay, in_zone,
-    run_alive, types,
+    late_events, life_points, run_alive, types,
 };
 
 // ---------------------------------------------------------------------------
@@ -328,23 +328,6 @@ fn events_named<'a>(table: &'a Table, client: usize, name: &str) -> Vec<&'a Even
         .collect()
 }
 
-/// The `late` and `allowance_ms` of every `player_late` a client wrote
-/// about `slot`, in order.
-fn late_events(table: &Table, client: usize, slot: u8) -> Vec<(bool, u32)> {
-    table.clients[client]
-        .events
-        .iter()
-        .filter_map(|event| match event.kind {
-            EventKind::PlayerLate {
-                player,
-                late,
-                allowance_ms,
-            } if player == Slot(slot) => Some((late, allowance_ms)),
-            _ => None,
-        })
-        .collect()
-}
-
 /// Both clients of a duel buy one Sniper far from the other's and lock in:
 /// a battle that lasts well over 300 ticks, because the two must walk into
 /// range first (section 12.1: range 500, speed 45). The two stand in
@@ -367,13 +350,6 @@ fn quick_round(table: &mut Table) {
     table.buy(0, UnitKind::Sniper, 100, 100);
     table.lock_in_all();
     table.until_results_final(10_000);
-}
-
-/// The life points of both players as a client's match state holds them.
-fn life_points(table: &Table, client: usize) -> Vec<i32> {
-    table.in_match(client, |view| {
-        view.state.players.iter().map(|player| player.lp).collect()
-    })
 }
 
 // ---------------------------------------------------------------------------
