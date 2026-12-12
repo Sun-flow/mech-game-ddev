@@ -8,7 +8,7 @@
 
 use ai::LastRound;
 use protocol::MatchFile;
-use protocol::hash::{round_seed, state_digest, to_hex};
+use protocol::hash::{DIGEST_EVERY_TICKS, battle_digest, round_seed, to_hex};
 use protocol::match_file::{
     AttemptStatus, FileAttempt, FileEndReason, FilePlan, FileRound, MatchOutcome, NOBODY,
 };
@@ -21,12 +21,8 @@ use sim::rules::{
     apply_round_result, begin_round, match_decision, new_match, put_out, round_result,
     validate_ban_list,
 };
-use sim::state::{BattleStatus, TickFrame, create_battle, step, write_state_bytes};
+use sim::state::{BattleStatus, TickFrame, create_battle, step};
 use sim::{BattleState, LayoutId, Slot, TeamId, WallLayoutId};
-
-/// R6.28: a digest is taken after every tick whose new tick count is a
-/// multiple of this.
-const DIGEST_EVERY: u32 = 30;
 
 /// What a replay gave: the lines `run` prints, and every difference from
 /// what the file recorded, which `verify` reports.
@@ -239,7 +235,7 @@ impl Replaying<'_> {
     ) -> Fought {
         let mut bytes = Vec::new();
         let mut frame = TickFrame::default();
-        let mut digest = digest_of(&battle, &mut bytes);
+        let mut digest = battle_digest(&battle, &mut bytes);
         self.digest_line(round, attempt, 0, &digest);
         let mut over = false;
         for _ in 0..rule_constants().longest_battle_ticks {
@@ -247,13 +243,13 @@ impl Replaying<'_> {
                 break;
             }
             over = step(&mut battle, &mut frame) == BattleStatus::Over;
-            if over || battle.tick.is_multiple_of(DIGEST_EVERY) {
-                digest = digest_of(&battle, &mut bytes);
+            if over || battle.tick.is_multiple_of(DIGEST_EVERY_TICKS) {
+                digest = battle_digest(&battle, &mut bytes);
                 self.digest_line(round, attempt, battle.tick, &digest);
             }
         }
         if !over {
-            digest = digest_of(&battle, &mut bytes);
+            digest = battle_digest(&battle, &mut bytes);
         }
         Fought {
             battle,
@@ -414,13 +410,6 @@ impl Replaying<'_> {
 struct Fought {
     battle: BattleState,
     final_digest: StateDigest,
-}
-
-/// R6.27: the digest of `state`; `bytes` is reused for its canonical bytes.
-fn digest_of(state: &BattleState, bytes: &mut Vec<u8>) -> StateDigest {
-    bytes.clear();
-    write_state_bytes(state, bytes);
-    state_digest(bytes)
 }
 
 /// A match decision in the words of the event log.

@@ -17,11 +17,11 @@ mod run;
 use std::io::{self, Write};
 use std::process::ExitCode;
 
-use protocol::hash::{state_digest, to_hex};
+use protocol::hash::{DIGEST_EVERY_TICKS, battle_digest, to_hex};
 use sim::BattleState;
 use sim::rules::{RoundOutcome, round_result};
 use sim::scenario::{self, Scenario};
-use sim::state::{BattleStatus, TickFrame, step, write_state_bytes};
+use sim::state::{BattleStatus, TickFrame, step};
 
 /// The usage text, printed with status 2 for arguments that are not
 /// understood. Console output of the tools is outside the interface's text
@@ -45,10 +45,6 @@ const BENCHMARK_GOLDEN_TICKS: u32 = 300;
 
 /// The scenarios whose golden run is cut at [`BENCHMARK_GOLDEN_TICKS`].
 const BENCHMARK_SCENARIOS: [&str; 2] = ["duel-2000", "ffa-5000"];
-
-/// R6.28: a digest is taken after every tick whose new tick count is a
-/// multiple of this.
-const DIGEST_EVERY: u32 = 30;
 
 fn main() -> ExitCode {
     // Section 13.1: an argument that is not UTF-8 is not understood.
@@ -131,7 +127,7 @@ fn golden_lines(scenario: Scenario) -> String {
     while state.tick < limit && !over {
         over = step(&mut state, &mut frame) == BattleStatus::Over;
         let last = over || state.tick >= limit;
-        if last || state.tick.is_multiple_of(DIGEST_EVERY) {
+        if last || state.tick.is_multiple_of(DIGEST_EVERY_TICKS) {
             lines.push_str(&digest_line(name, &state, &mut bytes));
         }
     }
@@ -159,8 +155,6 @@ fn golden_lines(scenario: Scenario) -> String {
 /// The line `digest NAME TICK HEX` for `state`, its digest taken as R6.27
 /// says. `bytes` is reused for the canonical bytes.
 fn digest_line(name: &str, state: &BattleState, bytes: &mut Vec<u8>) -> String {
-    bytes.clear();
-    write_state_bytes(state, bytes);
-    let digest = state_digest(bytes);
+    let digest = battle_digest(state, bytes);
     format!("digest {name} {} {}\n", state.tick, to_hex(&digest.0))
 }

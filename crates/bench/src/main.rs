@@ -14,11 +14,11 @@ use std::hint::black_box;
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
-use protocol::hash::state_digest;
+use protocol::hash::battle_digest;
 use sim::field::rebuild_field;
 use sim::num::TeamId;
 use sim::scenario::{self, Scenario};
-use sim::state::{BattleStatus, TickFrame, step, write_state_bytes};
+use sim::state::{BattleStatus, TickFrame, step};
 
 /// The usage text. Console output of the tools is outside the interface's
 /// text table (section 13.5).
@@ -167,9 +167,7 @@ fn time_digest(scenario: &Scenario) -> Duration {
     let samples = (0..REPEATS)
         .map(|_| {
             let start = Instant::now();
-            bytes.clear();
-            write_state_bytes(&scenario.state, &mut bytes);
-            black_box(state_digest(&bytes));
+            black_box(battle_digest(&scenario.state, &mut bytes));
             start.elapsed()
         })
         .collect();

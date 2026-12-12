@@ -6,7 +6,8 @@
 //! terminator (section 7.4).
 
 use serde::{Deserialize, Serialize};
-use sim::WallLayoutId;
+use sim::state::write_state_bytes;
+use sim::{BattleState, WallLayoutId};
 
 use crate::message::{PhaseKind, WALLS_RANDOM};
 
@@ -36,6 +37,10 @@ impl StateDigest {
         format!("{}-{}", to_hex(&[b0, b1]), to_hex(&[b2, b3]))
     }
 }
+
+/// R6.28: a digest is taken at tick 0, after every tick whose new tick count
+/// is a multiple of this, and of the final state.
+pub const DIGEST_EVERY_TICKS: u32 = 30;
 
 /// Bytes as lower-case hexadecimal digits, two per byte: a digest is 32
 /// digits, a commitment 64 (sections 6.7 and 13.2).
@@ -100,6 +105,15 @@ fn first_u64(hash: &[u8; 32]) -> u64 {
 /// (`sim::state::write_state_bytes`).
 pub fn state_digest(canonical_bytes: &[u8]) -> StateDigest {
     StateDigest(first_bytes(&hash_of(&[canonical_bytes])))
+}
+
+/// R6.27: the digest of `state`. `bytes` is cleared and reused for its
+/// canonical bytes (R6.26), so a caller that takes many digests allocates
+/// once.
+pub fn battle_digest(state: &BattleState, bytes: &mut Vec<u8>) -> StateDigest {
+    bytes.clear();
+    write_state_bytes(state, bytes);
+    state_digest(bytes)
 }
 
 /// Section 13.4: the hash of one unit or projectile in a mismatch report: the
