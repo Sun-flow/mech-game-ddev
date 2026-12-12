@@ -231,6 +231,13 @@ pub struct UiOutput {
     /// The selected-pack panel of the Build screen floats over the field and
     /// never changes the arena view (section 10.5; A107).
     pub arena_view: ViewRect,
+    /// The parts of the arena view that the interface covers although it
+    /// draws them in the screen's own layer, in logical pixels: the Build
+    /// screen's selected-pack panel while it shows. There, as over anything
+    /// that floats over the arena, the wheel and the middle and right
+    /// buttons are the interface's, not the camera's (section 10.12,
+    /// "Whose the mouse is"; A123).
+    pub arena_covers: Vec<ViewRect>,
     /// Whether a menu or a dialog is open: it swallows every action but
     /// `display.toggle_fullscreen` (section 5.4, step 1; W6).
     pub menu_open: bool,

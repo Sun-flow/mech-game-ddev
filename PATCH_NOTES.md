@@ -15,6 +15,10 @@ How these notes are kept:
 
 | Type | Area | Change |
 | --- | --- | --- |
+| New | Camera | Holding the right mouse button drags the camera, as the middle button does. |
+| New | Controls | Packs can be grabbed: click a pack that is already selected (or double-click one), or select packs with a drag box, and they jump to the mouse, a group keeping its shape, and follow it without holding the button; the next click puts them down. A click where they can't go, or Escape, puts them back. |
+| New | Match | Click a unit during a battle to keep its card (HP, damage dealt and soaked, kills) beside it; click elsewhere or press Escape to close it. |
+| Fixed | Controls | Scrolling the pack panel on the Build screen no longer zooms the camera too: the wheel scrolls whatever is under the cursor and zooms only over the open field. |
 | Changed | Match | Against the AI the build phase has no time limit: take as long as you like to look at the units, then press Lock in. Online matches keep their 60 s. |
 | Changed | Balance | Armour can no longer stop a hit completely: every hit removes at least 1 HP. For example a Chaff hitting a Sentinel, 0 to 1. |
 | New | Screens | Send feedback, on the main menu, the escape menu and Game over, or F8 anywhere: a form for a problem or for your thoughts on balance, feel and the interface, with optional ratings. It saves one file with the logs you choose; then send it on a new GitHub issue that the game fills in, or yourself. The game uploads nothing. |

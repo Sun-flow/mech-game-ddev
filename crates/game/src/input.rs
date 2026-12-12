@@ -148,8 +148,10 @@ pub struct InputLayer {
     taken: Vec<String>,
     /// Where the cursor is, while it is inside the window.
     cursor: Option<ScreenPoint>,
-    /// Whether the middle button drags the camera.
-    dragging: bool,
+    /// Whether the middle and the right button are held in a drag of the
+    /// camera, in that order: the drag lasts while either is (section
+    /// 10.12; A123).
+    drag_buttons: [bool; 2],
     /// The wheel notches since the last frame.
     notches: f32,
 }
@@ -309,7 +311,32 @@ impl InputLayer {
     /// nothing of the interface floats over it, starts a drag of the
     /// camera; the release ends it.
     pub fn middle_button(&mut self, pressed: bool, arena: ViewRect, over_interface: bool) {
-        self.dragging = pressed && !over_interface && self.cursor_is_in(arena);
+        self.drag_button(0, pressed, arena, over_interface);
+    }
+
+    /// The right button went down or up: it drags the camera as the middle
+    /// button does (section 10.12; A123).
+    pub fn right_button(&mut self, pressed: bool, arena: ViewRect, over_interface: bool) {
+        self.drag_button(1, pressed, arena, over_interface);
+    }
+
+    /// One of the two buttons that drag the camera went down or up. A press
+    /// starts a drag only on open arena; while a drag is under way a press
+    /// of the other button joins it wherever the cursor is, and the drag
+    /// lasts until both are released (section 10.12, A123).
+    fn drag_button(&mut self, button: usize, pressed: bool, arena: ViewRect, over_interface: bool) {
+        self.drag_buttons[button] =
+            pressed && (self.is_dragging() || (!over_interface && self.cursor_is_in(arena)));
+    }
+
+    fn is_dragging(&self) -> bool {
+        self.drag_buttons.iter().any(|&held| held)
+    }
+
+    /// Whether the cursor is inside one of `rects`: the parts of the arena
+    /// view that the interface covers (`UiOutput::arena_covers`).
+    pub fn cursor_is_in_any(&self, rects: &[ViewRect]) -> bool {
+        rects.iter().any(|&rect| self.cursor_is_in(rect))
     }
 
     /// The wheel turned by `notches`; positive zooms in. It zooms the
@@ -329,7 +356,7 @@ impl InputLayer {
             press.down = false;
         }
         self.taken.clear();
-        self.dragging = false;
+        self.drag_buttons = [false; 2];
         self.notches = 0.0;
     }
 
@@ -366,7 +393,7 @@ impl InputLayer {
             zoom_notches,
             recentre: began.contains(&Action::CameraRecentre),
             reset_rotation: began.contains(&Action::CameraResetRotation),
-            drag: self.cursor.filter(|_| self.dragging),
+            drag: self.cursor.filter(|_| self.is_dragging()),
             cursor: self.cursor,
         }
     }

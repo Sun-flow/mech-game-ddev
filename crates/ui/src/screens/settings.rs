@@ -1097,7 +1097,7 @@ pub const ACTION_NAMES: [TextEntry; Action::COUNT] = [
 ];
 
 /// The fixed keys and buttons of section 12.10, each with what it does.
-pub const FIXED: [(TextEntry, TextEntry); 8] = [
+pub const FIXED: [(TextEntry, TextEntry); 9] = [
     (
         entry("settings.fixed.tab", "Tab and Shift+Tab"),
         entry(
@@ -1134,7 +1134,7 @@ pub const FIXED: [(TextEntry, TextEntry); 8] = [
         entry("settings.fixed.left_button", "Left button"),
         entry(
             "settings.fixed.left_button.meaning",
-            "Buy from the shop, select and drag; a drag that starts on empty ground draws the selection box",
+            "Buy from the shop, select, drag and grab; a drag that starts on empty ground draws the selection box; a click on a selected pack grabs it, and the next click puts it down",
         ),
     ),
     (
@@ -1142,8 +1142,15 @@ pub const FIXED: [(TextEntry, TextEntry); 8] = [
         entry("settings.fixed.middle_button.meaning", "Drag the camera"),
     ),
     (
+        entry("settings.fixed.right_button", "Right button"),
+        entry("settings.fixed.right_button.meaning", "Drag the camera"),
+    ),
+    (
         entry("settings.fixed.wheel", "Wheel"),
-        entry("settings.fixed.wheel.meaning", "Zoom"),
+        entry(
+            "settings.fixed.wheel.meaning",
+            "Scroll the panel or list under the cursor; zoom over the arena",
+        ),
     ),
 ];
 

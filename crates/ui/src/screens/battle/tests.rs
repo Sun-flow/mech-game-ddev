@@ -716,3 +716,56 @@ fn nothing_outside_the_battle_phase() {
     assert!(!shows(&harness, "Speed"));
     assert_eq!(harness.state().state.arena_view, ViewRect::default());
 }
+
+/// Section 10.6 (A124): a click on a unit selects it, and its card stays
+/// while the pointer moves away; hovering another unit shows that card
+/// too; a click away from every unit clears the selection, and so does
+/// Escape.
+#[test]
+fn a124_a_clicked_unit_keeps_its_card() {
+    let sample = SampleMatch::new();
+    let battle = sample_battle(&sample);
+    let view = sample.view(battle_phase(&battle, BattleSpeed::X1), online(None));
+    let mut harness = driven_harness(&view, fixture(), show);
+    let arena = harness.state().state.arena_view;
+    let selected = |harness: &egui_kittest::Harness<'_, _>| {
+        let shown: &crate::base::access::harness::Shown<Driven<State>> = harness.state();
+        shown.state.state.selected
+    };
+    let click = |harness: &mut egui_kittest::Harness<'_, _>, at: egui::Pos2| {
+        harness.hover_at(at);
+        for pressed in [true, false] {
+            harness.event(egui::Event::PointerButton {
+                pos: at,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            });
+        }
+        harness.run_ok();
+    };
+    click(&mut harness, on_screen(arena, unit_pos(&battle, 4)));
+    assert_eq!(selected(&harness), Some(UnitId(4)));
+    harness.hover_at(egui::pos2(20.0, 300.0));
+    harness.run_ok();
+    assert!(shows(&harness, "Shield"), "the card stays");
+    // Hovering a Sentinel shows its card as well as the Shield's.
+    harness.hover_at(on_screen(arena, unit_pos(&battle, HALCYON_FIRST)));
+    harness.run_ok();
+    assert!(shows(&harness, "Shield") && shows(&harness, "Sentinel"));
+    // Another unit clicked takes the selection.
+    click(
+        &mut harness,
+        on_screen(arena, unit_pos(&battle, HALCYON_FIRST)),
+    );
+    assert_eq!(selected(&harness), Some(UnitId(HALCYON_FIRST)));
+    // A click away from every unit clears it.
+    click(&mut harness, egui::pos2(20.0, 300.0));
+    assert_eq!(selected(&harness), None);
+    assert!(!shows(&harness, "This round"));
+    // Escape clears it too, and is not left for the escape menu.
+    click(&mut harness, on_screen(arena, unit_pos(&battle, 4)));
+    assert_eq!(selected(&harness), Some(UnitId(4)));
+    press(&mut harness, Modifiers::NONE, Key::Escape);
+    assert_eq!(selected(&harness), None);
+}
