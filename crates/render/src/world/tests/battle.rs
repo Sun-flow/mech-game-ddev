@@ -692,6 +692,7 @@ fn a_new_battle_forgets_the_marks_of_the_last() {
 fn section_10_6_the_carded_unit_shows_its_range_circle() {
     let colour = Rgba::translucent(world_colours().light, crate::world::planning::RANGE_OPACITY);
     let striker = id(0, 1);
+    let carded = [striker];
     let state = battle(vec![
         unit(striker, UnitKind::Striker, [500.0, 500.0]),
         unit(id(1, 1), UnitKind::Ranger, [900.0, 500.0]),
@@ -703,7 +704,7 @@ fn section_10_6_the_carded_unit_shows_its_range_circle() {
     assert!(!triangles(&none).any(|(_, c)| c == colour));
 
     if let Scene::Battle(scene) = &mut world.scene {
-        scene.carded_unit = Some(striker);
+        scene.carded_units = &carded;
     }
     let list = paint_once(&input(&camera, &settings, Some(world)));
     let pieces: Vec<[f32; 2]> = triangles(&list)
@@ -723,12 +724,13 @@ fn section_10_6_the_carded_unit_shows_its_range_circle() {
 fn section_10_6_the_carded_unit_shows_its_minimum_range() {
     let red = world_colours().min_range;
     let sniper = id(0, 1);
+    let carded = [sniper];
     let state = battle(vec![unit(sniper, UnitKind::Sniper, [600.0, 600.0])]);
     let camera = identity_camera();
     let settings = settings();
     let mut world = duel_world(battle_scene(&state, &[], 0.0, &[]));
     if let Scene::Battle(scene) = &mut world.scene {
-        scene.carded_unit = Some(sniper);
+        scene.carded_units = &carded;
     }
     let list = paint_once(&input(&camera, &settings, Some(world)));
     let fill = Rgba::translucent(red, crate::world::planning::MIN_RANGE_FILL);

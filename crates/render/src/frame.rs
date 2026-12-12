@@ -158,11 +158,11 @@ pub struct BattleScene<'a> {
     /// frame, in order: where a splash landed, where a unit died, which unit
     /// was hit.
     pub events: &'a [BattleEvent],
-    /// The unit whose card shows, if it is alive: a dashed circle at its
-    /// attack range is drawn about it, in the light marks colour, and its
+    /// The units whose cards show: about each living one a dashed circle
+    /// at its attack range is drawn, in the light marks colour, and its
     /// minimum range, if above 0, as a see-through disc outlined in the
     /// minimum range colour (section 10.6, A128).
-    pub carded_unit: Option<UnitId>,
+    pub carded_units: &'a [UnitId],
 }
 
 /// The views of the debug panel (section 13.7). All are off by default.

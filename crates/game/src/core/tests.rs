@@ -2258,3 +2258,59 @@ fn arrow_keys_that_move_packs_do_not_pan_the_camera() {
 mod feedback;
 mod online;
 mod tools;
+
+#[test]
+fn a123_the_wheel_over_the_pack_panel_does_not_zoom() {
+    // Section 10.12, "Whose the mouse is" (A123): the selected-pack panel
+    // of the Build screen covers part of the arena view; there the wheel
+    // scrolls the panel and the camera does not zoom, nor does the right
+    // button drag it. Over open arena both still work.
+    let (mut rig, _log) = recording_rig();
+    rig.start_match_against_the_ai();
+    let chaff = rig
+        .labels()
+        .into_iter()
+        .find(|label| label.starts_with("Chaff"))
+        .map(str::to_string)
+        .expect("the shop offers Chaff");
+    rig.activate(&chaff);
+    rig.frames(2);
+    let cover = *rig
+        .core
+        .shown
+        .arena_covers
+        .first()
+        .expect("the panel shows");
+    let view = rig.core.shown.arena_view;
+    let started = rig.core.camera.view_height.target;
+    let on_panel = camera::ScreenPoint {
+        x: cover.x + cover.width / 2.0,
+        y: cover.y + cover.height / 2.0,
+    };
+    rig.core.cursor_moved(Some(on_panel));
+    rig.core.wheel(3.0, false);
+    rig.core.right_button(true, false);
+    rig.frames(5);
+    assert_eq!(rig.core.camera.view_height.target, started);
+    rig.core.right_button(false, false);
+
+    let open = camera::ScreenPoint {
+        x: view.x + 20.0,
+        y: view.y + view.height / 2.0,
+    };
+    assert!(open.x < cover.x);
+    rig.core.cursor_moved(Some(open));
+    rig.core.wheel(1.0, false);
+    rig.frame();
+    assert!(rig.core.camera.view_height.target < started);
+    let focus = rig.core.camera.focus.target;
+    rig.core.right_button(true, false);
+    rig.frame();
+    rig.core.cursor_moved(Some(camera::ScreenPoint {
+        x: open.x + 40.0,
+        y: open.y,
+    }));
+    rig.frame();
+    rig.core.right_button(false, false);
+    assert_ne!(rig.core.camera.focus.target, focus);
+}

@@ -361,7 +361,7 @@ fn section_5_4_a_frame_is_handed_sim_values_the_camera_and_the_settings() {
         previous_positions: &[(UnitId(5), Vec2::ZERO)],
         tick_fraction: 0.5,
         events: &events,
-        carded_unit: None,
+        carded_units: &[],
     });
 
     for scene in [planning, fighting] {

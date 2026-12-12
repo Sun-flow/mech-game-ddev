@@ -161,6 +161,9 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     // so that it is on top and the pointer over it is its own; it never
     // changes the arena view (section 10.5; Q146).
     if !state.selection.is_empty() {
+        // Over the panel the wheel scrolls it and the camera neither zooms
+        // nor drags (section 10.12, "Whose the mouse is"; A123).
+        out.arena_covers.push(scale::view_rect(regions.panel, zoom));
         let mut panel_ui = region(ui, "build_panel", regions.panel);
         if let Some((kind, tech)) = panel::show(&mut panel_ui, state, &build, &looks) {
             state.buy_tech(&build, out, kind, tech, now_ms);
@@ -180,7 +183,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
         drag: shown.drag,
         grid: state.grid,
         ranges: build.ranges(&state.selection, hovered),
-        carded_unit: None,
+        carded_units: Vec::new(),
     };
     out.arena_view = scale::view_rect(regions.field, zoom);
 }
@@ -479,6 +482,15 @@ impl State {
         if !build.planning() && matches!(self.drag, Some(field::Drag::Packs { .. })) {
             self.drag = None;
         }
+        // A pack that an edit removed (a sale, an undone purchase) leaves a
+        // drag or a grab, which ends when no pack is left in it (section
+        // 10.5, "Grabbing"; A123).
+        if let Some(field::Drag::Packs { packs, .. }) = &mut self.drag {
+            packs.retain(|&id| build.pack(id).is_some_and(|pack| pack.this_round));
+            if packs.is_empty() {
+                self.drag = None;
+            }
+        }
         if self
             .notice
             .as_ref()
@@ -607,7 +619,8 @@ impl State {
         }
     }
 
-    /// Escape: cancels a drag, or else clears the selection; with neither it
+    /// Escape: cancels a drag or puts grabbed packs back, or else clears the
+    /// selection; with neither it
     /// is left for the escape menu
     /// (section 10.5, "Focus and the field").
     fn take_escape(&mut self, ctx: &egui::Context) {
@@ -805,9 +818,11 @@ fn key_or_unbound(bindings: &Bindings, action: Action) -> String {
 /// What names the control of one hint of the toolbar's hint line.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum HintKey {
-    /// A drag with the left button of the mouse, which is not rebindable
-    /// (section 12.10): "Drag".
+    /// Grabbing or dragging with the left button of the mouse, which is not
+    /// rebindable (section 12.10): "Click twice or drag" (Q241).
     Drag,
+    /// A drag with the right button of the mouse: "Right drag" (Q241).
+    RightDrag,
     /// The wheel of the mouse, which is not rebindable either: "Wheel".
     Wheel,
     /// The key bound to this action at that moment: the first of its two
@@ -830,6 +845,8 @@ pub enum HintEffect {
     Undo,
     /// "zoom".
     Zoom,
+    /// "pan" (Q241).
+    Pan,
 }
 
 /// One hint of the toolbar's hint line: a control and what it does, shown as
@@ -843,9 +860,10 @@ pub struct Hint {
 }
 
 /// Section 10.5, the toolbar: the hints of the hint line, in the order they
-/// are shown. With the default keys the line reads "Drag: move · R: rotate ·
-/// Delete: sell · G: grid · Ctrl+Z: undo · Wheel: zoom".
-pub const HINT_LINE: [Hint; 6] = [
+/// are shown. With the default keys the line reads "Click twice or drag:
+/// move · R: rotate · Z: sell · G: grid · Ctrl+Z: undo · Right drag: pan ·
+/// Wheel: zoom" (Q241).
+pub const HINT_LINE: [Hint; 7] = [
     Hint {
         key: HintKey::Drag,
         effect: HintEffect::Move,
@@ -867,6 +885,10 @@ pub const HINT_LINE: [Hint; 6] = [
         effect: HintEffect::Undo,
     },
     Hint {
+        key: HintKey::RightDrag,
+        effect: HintEffect::Pan,
+    },
+    Hint {
         key: HintKey::Wheel,
         effect: HintEffect::Zoom,
     },
@@ -886,6 +908,7 @@ pub fn hint_line(bindings: &Bindings) -> String {
         .map(|hint| {
             let key = match hint.key {
                 HintKey::Drag => text(&texts::HINT_DRAG).to_string(),
+                HintKey::RightDrag => text(&texts::HINT_RIGHT_DRAG).to_string(),
                 HintKey::Wheel => text(&texts::HINT_WHEEL).to_string(),
                 HintKey::Bound(action) => key_or_unbound(bindings, action),
             };
@@ -896,6 +919,7 @@ pub fn hint_line(bindings: &Bindings) -> String {
                 HintEffect::Grid => &texts::HINT_GRID,
                 HintEffect::Undo => &texts::HINT_UNDO,
                 HintEffect::Zoom => &texts::HINT_ZOOM,
+                HintEffect::Pan => &texts::HINT_PAN,
             });
             fill(&texts::HINT, &[("KEY", &key), ("EFFECT", effect)])
         })

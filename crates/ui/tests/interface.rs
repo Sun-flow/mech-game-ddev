@@ -361,6 +361,7 @@ fn section_5_4_what_a_frame_returns() {
         requests,
         camera,
         arena_view,
+        arena_covers,
         menu_open,
         text_field_focused,
         keys_taken,
@@ -373,6 +374,10 @@ fn section_5_4_what_a_frame_returns() {
     assert!(requests.is_empty());
     assert_eq!(camera, CameraInput::default());
     assert_eq!(arena_view, ViewRect::default());
+    // Section 10.12, "Whose the mouse is" (A123): the parts of the arena
+    // view the interface covers, where the wheel is not the camera's.
+    let _: &Vec<ViewRect> = &arena_covers;
+    assert!(arena_covers.is_empty());
     // Section 5.4, step 1: an open menu leaves `display.toggle_fullscreen`
     // working; a focused text field leaves no action at all.
     assert!(!menu_open);
@@ -392,10 +397,10 @@ fn section_5_4_what_a_frame_returns() {
         drag,
         grid,
         ranges,
-        carded_unit,
+        carded_units,
     } = WorldOverlay::default();
     assert!(selection.is_empty() && drag.is_none() && !grid);
-    assert!(ranges.is_empty() && carded_unit.is_none());
+    assert!(ranges.is_empty() && carded_units.is_empty());
     let overlay = WorldOverlay {
         selection: vec![PackId(1)],
         // Section 10.5, "Move": "drag a selected pack; all selected packs
@@ -407,7 +412,7 @@ fn section_5_4_what_a_frame_returns() {
         }),
         grid: true,
         ranges: vec![(PackId(1), sim::Fx::from_int(200), sim::Fx::ZERO)],
-        carded_unit: None,
+        carded_units: Vec::new(),
     };
     assert_ne!(overlay, WorldOverlay::default());
 }
@@ -463,14 +468,14 @@ fn section_10_5_a_bought_pack_is_turned_by_the_seats_camera_direction() {
 
 /// Section 10.5, the toolbar: "The hint line ... names the main controls
 /// with the keys bound at that moment; with the default keys it reads
-/// "Drag: move · R: rotate · Delete: sell · G: grid · Ctrl+Z: undo · Wheel:
-/// zoom"." Six hints in that order; the mouse's two are fixed (section
-/// 12.10: the mouse is not rebindable), the other four name the first key
-/// of an action.
+/// "Click twice or drag: move · R: rotate · Z: sell · G: grid · Ctrl+Z:
+/// undo · Right drag: pan · Wheel: zoom" (Q241)." Seven hints in that
+/// order; the mouse's three are fixed (section 12.10: the mouse is not
+/// rebindable), the other four name the first key of an action.
 #[test]
 fn section_10_5_the_hint_line_names_the_keys_bound_at_that_moment() {
     let line = [
-        (HintKey::Drag, HintEffect::Move, "Drag: move"),
+        (HintKey::Drag, HintEffect::Move, "Click twice or drag: move"),
         (
             HintKey::Bound(Action::BuildRotate),
             HintEffect::Rotate,
@@ -491,9 +496,10 @@ fn section_10_5_the_hint_line_names_the_keys_bound_at_that_moment() {
             HintEffect::Undo,
             "Ctrl+Z: undo",
         ),
+        (HintKey::RightDrag, HintEffect::Pan, "Right drag: pan"),
         (HintKey::Wheel, HintEffect::Zoom, "Wheel: zoom"),
     ];
-    assert_eq!(HINT_LINE.len(), 6);
+    assert_eq!(HINT_LINE.len(), 7);
     for (index, (key, effect, reads)) in line.into_iter().enumerate() {
         assert_eq!(HINT_LINE[index], Hint { key, effect }, "{reads}");
     }

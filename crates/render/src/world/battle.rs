@@ -133,9 +133,10 @@ pub(super) fn paint(
     if motion {
         paint_marks(canvas, memory, MarkKind::Splash);
     }
-    if let Some(drawn) = scene.carded_unit.and_then(|id| find(units, id))
-        && let Some(stats) = stats_of(scene, drawn.unit)
-    {
+    for drawn in scene.carded_units.iter().filter_map(|&id| find(units, id)) {
+        let Some(stats) = stats_of(scene, drawn.unit) else {
+            continue;
+        };
         let centre = canvas.to_screen(drawn.centre);
         let min_radius = fx(stats.min_range) * canvas.pixels_per_unit();
         paint_min_range(canvas, &[(centre, min_radius)]);

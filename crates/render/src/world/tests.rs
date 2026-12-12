@@ -157,7 +157,7 @@ pub(super) fn battle_scene<'a>(
         previous_positions,
         tick_fraction,
         events,
-        carded_unit: None,
+        carded_units: &[],
     })
 }
 

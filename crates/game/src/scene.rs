@@ -195,7 +195,7 @@ fn planning_scene<'a>(
 fn battle_scene<'a>(
     battle: &BattleView<'a>,
     events: &'a [BattleEvent],
-    overlay: &WorldOverlay,
+    overlay: &'a WorldOverlay,
 ) -> BattleScene<'a> {
     let fraction = battle.tick_fraction;
     let tick_fraction = if fraction.denominator == 0 {
@@ -208,7 +208,7 @@ fn battle_scene<'a>(
         previous_positions: battle.previous_positions,
         tick_fraction,
         events,
-        carded_unit: overlay.carded_unit,
+        carded_units: &overlay.carded_units,
     }
 }
 
@@ -220,7 +220,7 @@ fn final_scene<'a>(result: &ResultView<'a>) -> BattleScene<'a> {
         previous_positions: &[],
         tick_fraction: 0.0,
         events: &[],
-        carded_unit: None,
+        carded_units: &[],
     }
 }
 

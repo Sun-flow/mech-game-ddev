@@ -15,6 +15,10 @@ How these notes are kept:
 
 | Type | Area | Change |
 | --- | --- | --- |
+| New | Camera | Holding the right mouse button drags the camera, as the middle button does. |
+| New | Controls | Packs can be grabbed: click a pack that is already selected (or double-click one), or select packs with a drag box, and they jump to the mouse, a group keeping its shape, and follow it without holding the button; the next click puts them down. A click where they can't go, or Escape, puts them back. |
+| New | Match | Click a unit during a battle to keep its card (HP, damage dealt and soaked, kills) beside it; click elsewhere or press Escape to close it. |
+| Fixed | Controls | Scrolling the pack panel on the Build screen no longer zooms the camera too: the wheel scrolls whatever is under the cursor and zooms only over the open field. |
 | New | Screens | Select a pack, or rest the pointer on one, and a dashed circle shows how far each of its units can shoot, with your range techs counted; for Artillery and Snipers a red area shows the ground too close to fire at. In battle the unit whose card shows has them too. |
 | Changed | Match | Against the AI the build phase has no time limit: take as long as you like to look at the units, then press Lock in. Online matches keep their 60 s. |
 | Changed | Balance | Armour can no longer stop a hit completely: every hit removes at least 1 HP. For example a Chaff hitting a Sentinel, 0 to 1. |
@@ -47,6 +51,7 @@ The first playtest build. The game was rebuilt from the ground up. Carried over 
 | --- | --- | --- |
 | Install | The Windows build is not signed. Windows may show "Windows protected your PC". | Choose More info, then Run anyway. |
 | Install | A Windows PC with Smart App Control switched on refuses to run the game. | None yet; a signed build is needed. |
+| Install | The Linux build needs glibc 2.39 or newer (for example Ubuntu 24.04 or later). | Use a current distribution, or build from source (DEVELOPING.md). |
 | Online | Windows Firewall may ask about the game the first time you host or join. | Choose Allow access. |
 | Online | Matches are for 2 players. | Larger matches are planned. |
 | Online | A player who loses their connection cannot rejoin the match. | None yet. |

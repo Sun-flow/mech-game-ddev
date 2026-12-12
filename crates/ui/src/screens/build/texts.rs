@@ -81,7 +81,9 @@ pub const HINT: TextEntry = entry("build.hint", "KEY: EFFECT");
 /// Between two hints, with a space on each side.
 pub const HINT_SEPARATOR: TextEntry = entry("build.hint_separator", "·");
 /// The left button's drag, which is not rebindable.
-pub const HINT_DRAG: TextEntry = entry("build.hint.drag", "Drag");
+pub const HINT_DRAG: TextEntry = entry("build.hint.drag", "Click twice or drag");
+/// A drag with the right button, which is not rebindable (Q241).
+pub const HINT_RIGHT_DRAG: TextEntry = entry("build.hint.right_drag", "Right drag");
 /// The wheel, which is not rebindable.
 pub const HINT_WHEEL: TextEntry = entry("build.hint.wheel", "Wheel");
 /// In the hint line and the toolbar's tooltips, in place of the key of an
@@ -99,6 +101,8 @@ pub const HINT_GRID: TextEntry = entry("build.hint.grid", "grid");
 pub const HINT_UNDO: TextEntry = entry("build.hint.undo", "undo");
 /// What a hint's control does.
 pub const HINT_ZOOM: TextEntry = entry("build.hint.zoom", "zoom");
+/// What dragging with the right button does (Q241).
+pub const HINT_PAN: TextEntry = entry("build.hint.pan", "pan");
 
 // ---------------------------------------------------------------------------
 // The selected-pack panel.
@@ -286,7 +290,7 @@ pub const TECH_EFFECTS: [TextEntry; Tech::COUNT] = [
 ];
 
 /// The texts that stand alone, in the order of this file.
-const SINGLES: [TextEntry; 55] = [
+const SINGLES: [TextEntry; 57] = [
     ROUND,
     BUILD_TIME,
     GOLD,
@@ -312,6 +316,7 @@ const SINGLES: [TextEntry; 55] = [
     HINT,
     HINT_SEPARATOR,
     HINT_DRAG,
+    HINT_RIGHT_DRAG,
     HINT_WHEEL,
     UNBOUND,
     HINT_MOVE,
@@ -320,6 +325,7 @@ const SINGLES: [TextEntry; 55] = [
     HINT_GRID,
     HINT_UNDO,
     HINT_ZOOM,
+    HINT_PAN,
     HP,
     DAMAGE,
     RANGE,
