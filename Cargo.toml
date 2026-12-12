@@ -25,7 +25,7 @@ members = [
 [workspace.package]
 # The version of the `game` package is the game's version (sections 7.2 and
 # 13.9); every crate shares it.
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.100.1"
 publish = false
