@@ -292,6 +292,7 @@ fn digest(from: u8, tick: u32, last: bool, bytes: u8) -> Message {
         from,
         round: 1,
         attempt: 0,
+        board: 0,
         tick,
         last,
         digest: StateDigest([bytes; 16]),
@@ -924,8 +925,9 @@ fn section_7_3_the_host_refuses_another_protocol_version_and_closes_with_code_2(
         game_version: VERSION.to_string(),
         name: "Player 2".to_string(),
     }));
-    // R7.2: the protocol version is the `u16` after the four magic bytes.
-    hello[4] = 2;
+    // R7.2: the protocol version is the `u16` after the four magic bytes;
+    // version 1 is the first milestone's (section 16.5).
+    hello[4] = 1;
     wire.say_bytes(&hello);
     table.step(FRAME_MS);
     assert_eq!(
@@ -969,7 +971,7 @@ fn section_7_3_a_joiner_shows_the_version_message_for_another_protocol_version()
         reason: RefuseReason::MatchFull,
         host_version: OTHER_VERSION.to_string(),
     }));
-    refuse[4] = 2;
+    refuse[4] = 1;
     host.say_bytes(&refuse);
     table.step(FRAME_MS);
     version_failure(&table, Some(OTHER_VERSION));
@@ -981,7 +983,7 @@ fn section_7_3_a_joiner_shows_the_version_message_for_another_protocol_version()
         your_slot: 1,
         lobby: joined_lobby(false),
     }));
-    welcome[4] = 2;
+    welcome[4] = 1;
     host.say_bytes(&welcome);
     table.step(FRAME_MS);
     version_failure(&table, None);
@@ -1719,7 +1721,7 @@ fn plays_a_match_to_the_end(seed: u64, delay: net::DelayModel) {
             .events
             .iter()
             .filter_map(|event| match event.kind {
-                EventKind::DigestSent { last, digest } => Some((event.context, last, digest)),
+                EventKind::DigestSent { last, digest, .. } => Some((event.context, last, digest)),
                 _ => None,
             })
             .collect();
@@ -1911,7 +1913,13 @@ fn section_13_2_digest_received_carries_the_player_the_tick_and_the_verdict() {
             assert!(same);
             // It is what the other client wrote as sent.
             assert!(table.clients[other].events.iter().any(|sent| {
-                sent.context == event.context && sent.kind == EventKind::DigestSent { last, digest }
+                sent.context == event.context
+                    && sent.kind
+                        == EventKind::DigestSent {
+                            board: 0,
+                            last,
+                            digest,
+                        }
             }));
         }
     }
@@ -2230,6 +2238,7 @@ fn a_corrupted_client_gives_a_replay_and_then_no_result(seed: u64, delay: net::D
             assert_eq!(
                 event.kind,
                 EventKind::Mismatch {
+                    board: 0,
                     report: report_file_name(&match_id, 1, attempt)
                 }
             );
@@ -3584,6 +3593,7 @@ fn r7_20_a_protocol_error_in_a_match_forfeits_with_gone_reason_4() {
     };
     let digest_of = |round: u32, attempt: u8, tick: u32, last: bool| {
         Message::Digest(wire::Digest {
+            board: 0,
             from: 1,
             round,
             attempt,
@@ -3758,6 +3768,7 @@ fn r7_19_messages_about_something_over_are_ignored() {
             from: 1,
             round: 0,
             attempt: 0,
+            board: 0,
             tick: 0,
             last: false,
             digest: StateDigest([1; 16]),

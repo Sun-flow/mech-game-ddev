@@ -49,6 +49,7 @@ impl MatchRecord {
                 bans: Vec::new(),
                 rounds: Vec::new(),
                 outcome: MatchOutcome::NotFinished,
+                placings: Vec::new(),
                 winner_team: NOBODY,
                 reason: FileEndReason::None,
                 out_slot: NOBODY,

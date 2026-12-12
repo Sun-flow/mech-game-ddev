@@ -136,11 +136,21 @@ fn say_digest(
         from: from.0,
         round: context.round.unwrap_or(0),
         attempt: context.attempt.unwrap_or(0),
+        board: 0,
         tick,
         last,
         digest,
     }));
-    log_at_tick(ctx, context, tick, EventKind::DigestSent { last, digest });
+    log_at_tick(
+        ctx,
+        context,
+        tick,
+        EventKind::DigestSent {
+            board: 0,
+            last,
+            digest,
+        },
+    );
     TickDigest { tick, digest }
 }
 
@@ -205,6 +215,7 @@ impl Match {
         self.log(
             ctx,
             EventKind::BattleStarted {
+                board: 0,
                 seed,
                 units,
                 digest,
@@ -434,10 +445,12 @@ impl Match {
         ctx.pending.game_events.push(GameEvent {
             context,
             kind: EventKind::RoundResult {
+                board: 0,
                 outcome: ended.result.outcome,
                 winner_team: ended.result.winner_team,
                 lp: ended.lp.clone(),
                 status,
+                points: None,
             },
         });
     }

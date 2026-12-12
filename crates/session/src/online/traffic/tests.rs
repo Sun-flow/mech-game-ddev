@@ -662,6 +662,7 @@ fn r7_20_relayed_messages_go_unchanged_to_every_other_client_at_once() {
             from: 3,
             round: 1,
             attempt: 0,
+            board: 0,
             tick: 0,
             last: false,
             digest: StateDigest([9; 16]),

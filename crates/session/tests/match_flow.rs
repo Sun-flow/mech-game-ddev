@@ -998,6 +998,7 @@ fn r7_8_r7_9_the_commitments_the_plans_and_the_round_seed_of_both_seats() {
             event(
                 round,
                 EventKind::BattleStarted {
+                    board: 0,
                     seed,
                     units: counts(&battle, |_| true),
                     digest: tick_0,
@@ -1006,6 +1007,7 @@ fn r7_8_r7_9_the_commitments_the_plans_and_the_round_seed_of_both_seats() {
             event(
                 at_tick(id, 1, 0, 0),
                 EventKind::DigestSent {
+                    board: 0,
                     last: false,
                     digest: tick_0,
                 },
@@ -1478,7 +1480,7 @@ fn r6_28_a_digest_at_tick_0_every_30th_tick_and_the_final_state() {
     let sent: Vec<(u32, bool, StateDigest)> = run.events[events_before..]
         .iter()
         .filter_map(|event| match event.kind {
-            EventKind::DigestSent { last, digest } => {
+            EventKind::DigestSent { last, digest, .. } => {
                 assert_eq!(event.context, at_tick(id, 1, 0, event.context.tick?));
                 Some((event.context.tick?, last, digest))
             }
@@ -1610,7 +1612,11 @@ fn section_4_3_the_result_is_computed_by_this_game_and_lp_change_when_the_battle
         vec![
             event(
                 at_tick(id, 1, 0, 1),
-                EventKind::DigestSent { last: true, digest },
+                EventKind::DigestSent {
+                    board: 0,
+                    last: true,
+                    digest,
+                },
             ),
             event(
                 at_tick(id, 1, 0, 1),
@@ -1628,10 +1634,12 @@ fn section_4_3_the_result_is_computed_by_this_game_and_lp_change_when_the_battle
             event(
                 in_round(id, 1, 0),
                 EventKind::RoundResult {
+                    board: 0,
                     outcome: result.outcome,
                     winner_team: result.winner_team,
                     lp: lp.clone(),
                     status: AttemptStatus::Verified,
+                    points: None,
                 },
             ),
         ]
@@ -1937,6 +1945,7 @@ fn section_4_1_a_surrender_in_build_ends_the_match_for_the_other_player() {
                 reason: protocol::event::MatchEndReason::Surrender,
                 // No round reached its battle.
                 rounds: 0,
+                placings: Vec::new(),
             },
         ]
     );
@@ -2011,6 +2020,7 @@ fn r7_21_a_surrender_during_the_battle_leaves_the_attempt_unfinished() {
             winner_team: Some(TeamId(1)),
             reason: protocol::event::MatchEndReason::Surrender,
             rounds: 1,
+            placings: Vec::new(),
         })
     );
     let file = &output.match_files[0];
@@ -2246,6 +2256,7 @@ fn r7_21_leaving_on_the_result_screen_forfeits_as_a_player_who_left() {
                 winner_team: Some(TeamId(1)),
                 reason: protocol::event::MatchEndReason::Forfeit,
                 rounds: 1,
+                placings: Vec::new(),
             },
         ]
     );

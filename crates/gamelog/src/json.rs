@@ -3,10 +3,11 @@
 //! lives here, in the crate that writes the files and may use the JSON
 //! library (section 5.1).
 
-use protocol::event::{EventSeat, LpChange, PlayerCount};
+use protocol::event::{EventSeat, LpChange, PairingBoard, Placing, PlayerCount, PointsChange};
 use protocol::feedback::Severity;
 use protocol::hash::{from_hex, to_hex};
 use protocol::match_file::{AttemptStatus, MatchOutcome, OutReason};
+use protocol::message::MAX_BOARD;
 use protocol::message::{BattleSpeed, SeatKind};
 use protocol::report::{EntityHash, ReportDigest, ReportTick};
 use protocol::{EventContext, EventKind, GameEvent, MatchId, MismatchReport, StateDigest};
@@ -120,18 +121,25 @@ fn event_fields(kind: &EventKind) -> Value {
         EventKind::BansRevealed { banned } => json!({
             "banned": banned.iter().map(|kind| kind_name(*kind)).collect::<Vec<_>>(),
         }),
+        EventKind::Pairings { boards } => json!({
+            "boards": boards.iter().map(pairing_json).collect::<Vec<_>>(),
+        }),
         EventKind::BattleStarted {
+            board,
             seed,
             units,
             digest,
         } => json!({
+            "board": board,
             "seed": seed_hex(*seed),
             "units": player_counts(units),
             "digest": digest_hex(digest),
         }),
-        EventKind::DigestSent { last, digest } => {
-            json!({"last": last, "digest": digest_hex(digest)})
-        }
+        EventKind::DigestSent {
+            board,
+            last,
+            digest,
+        } => json!({"board": board, "last": last, "digest": digest_hex(digest)}),
         EventKind::DigestReceived {
             player,
             last,
@@ -148,17 +156,23 @@ fn event_fields(kind: &EventKind) -> Value {
             "digest": digest_hex(digest),
         }),
         EventKind::RoundResult {
+            board,
             outcome,
             winner_team,
             lp,
             status,
+            points,
         } => json!({
+            "board": board,
             "outcome": round_outcome_name(*outcome),
             "winner_team": optional_team(*winner_team),
             "lp": lp.iter().map(lp_json).collect::<Vec<_>>(),
             "status": attempt_status_name(*status),
+            "points": points
+                .as_ref()
+                .map(|points| points.iter().map(points_json).collect::<Vec<_>>()),
         }),
-        EventKind::Mismatch { report } => json!({"report": report}),
+        EventKind::Mismatch { board, report } => json!({"board": board, "report": report}),
         EventKind::SpeedChanged {
             player,
             speed,
@@ -178,11 +192,13 @@ fn event_fields(kind: &EventKind) -> Value {
             winner_team,
             reason,
             rounds,
+            placings,
         } => json!({
             "outcome": match_outcome_name(*outcome),
             "winner_team": optional_team(*winner_team),
             "reason": reason.name(),
             "rounds": rounds,
+            "placings": placings.iter().map(placing_json).collect::<Vec<_>>(),
         }),
         EventKind::MatchFileSaved { file } => json!({"file": file}),
         EventKind::FeedbackSaved {
@@ -256,6 +272,23 @@ fn player_counts(counts: &[PlayerCount]) -> Vec<Value> {
 
 fn lp_json(change: &LpChange) -> Value {
     json!({"player": change.player.0, "before": change.before, "after": change.after})
+}
+
+fn points_json(change: &PointsChange) -> Value {
+    json!({"player": change.player.0, "before": change.before, "after": change.after})
+}
+
+fn pairing_json(board: &PairingBoard) -> Value {
+    json!({
+        "board": board.board,
+        "seat0": board.seat0.0,
+        "seat1": board.seat1.0,
+        "copy": board.copy,
+    })
+}
+
+fn placing_json(placing: &Placing) -> Value {
+    json!({"player": placing.player.0, "place": placing.place})
 }
 
 /// A fixed-point value in world units: the raw value divided by 65,536,
@@ -374,6 +407,7 @@ pub fn report_to_json(report: &MismatchReport) -> Value {
         "match": to_hex(&report.match_id.0),
         "round": report.round,
         "attempt": report.attempt,
+        "board": report.board,
         "player": report.player.0,
         "match_file": to_hex(&report.match_file),
         "first_bad_tick": report.first_bad_tick,
@@ -432,6 +466,7 @@ fn read_report(value: &Value) -> Result<MismatchReport, ReportReadError> {
         match_id: MatchId(read_hex_array(value, "match")?),
         round: read_u32(value, "round")?,
         attempt: read_u8(value, "attempt")?,
+        board: read_board(value, "board")?,
         player: read_slot(value, "player")?,
         match_file: read_hex(value, "match_file")?,
         first_bad_tick: read_u32(value, "first_bad_tick")?,
@@ -493,6 +528,16 @@ fn read_slot(object: &Value, name: &'static str) -> Result<Slot, ReportReadError
     let slot = read_u8(object, name)?;
     if usize::from(slot) < Slot::COUNT {
         Ok(Slot(slot))
+    } else {
+        Err(ReportReadError::Field { field: name })
+    }
+}
+
+/// A board: 0 outside a round robin, 1 to 4 in one (section 16.9).
+fn read_board(object: &Value, name: &'static str) -> Result<u8, ReportReadError> {
+    let board = read_u8(object, name)?;
+    if board <= MAX_BOARD {
+        Ok(board)
     } else {
         Err(ReportReadError::Field { field: name })
     }

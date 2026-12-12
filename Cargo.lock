@@ -103,7 +103,7 @@ dependencies = [
 
 [[package]]
 name = "ai"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "protocol",
  "sim",
@@ -276,7 +276,7 @@ checksum = "2af50177e190e07a26ab74f8b1efbfe2ef87da2116221318cb1c2e82baf7de06"
 
 [[package]]
 name = "bench"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "protocol",
  "sim",
@@ -489,7 +489,7 @@ dependencies = [
 
 [[package]]
 name = "camera"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "tracing",
 ]
@@ -1450,7 +1450,7 @@ dependencies = [
 
 [[package]]
 name = "game"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "ai",
  "arboard",
@@ -1473,7 +1473,7 @@ dependencies = [
 
 [[package]]
 name = "gamelog"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "directories",
  "protocol",
@@ -1672,7 +1672,7 @@ dependencies = [
 
 [[package]]
 name = "harness"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "ai",
  "gamelog",
@@ -2727,7 +2727,7 @@ dependencies = [
 
 [[package]]
 name = "net"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "iroh",
  "protocol",
@@ -3696,7 +3696,7 @@ dependencies = [
 
 [[package]]
 name = "protocol"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "blake3",
  "postcard",
@@ -3886,7 +3886,7 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "render"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "bytemuck",
  "camera",
@@ -4262,7 +4262,7 @@ dependencies = [
 
 [[package]]
 name = "session"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "ai",
  "net",
@@ -4274,7 +4274,7 @@ dependencies = [
 
 [[package]]
 name = "settings"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "directories",
  "serde",
@@ -4335,7 +4335,7 @@ dependencies = [
 
 [[package]]
 name = "sim"
-version = "0.2.0"
+version = "0.3.0"
 
 [[package]]
 name = "simd-adler32"
@@ -5078,7 +5078,7 @@ checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
 
 [[package]]
 name = "ui"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "camera",
  "egui",

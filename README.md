@@ -4,7 +4,7 @@ An auto-battler strategy game. Each round you have 60 seconds to spend gold on p
 
 Play against another player over the internet, or alone against the AI. Both computers run every battle themselves and check that they got the same result, so neither player's machine decides the outcome.
 
-This is a playtest build, version 0.2.0. What changed in each version is in [PATCH_NOTES.md](PATCH_NOTES.md). If you want to build the game from source or work on it, read [DEVELOPING.md](DEVELOPING.md) instead.
+This is a playtest build, version 0.3.0. What changed in each version is in [PATCH_NOTES.md](PATCH_NOTES.md). If you want to build the game from source or work on it, read [DEVELOPING.md](DEVELOPING.md) instead.
 
 ## What you need
 
@@ -18,8 +18,8 @@ This is a playtest build, version 0.2.0. What changed in each version is in [PAT
 ## Download and install
 
 1. Download the zip for your system from the [Releases page](https://github.com/Sun-flow/mech-game-ddev/releases):
-   - Windows: `mech-game-0.2.0-windows-x86_64.zip`
-   - Linux: `mech-game-0.2.0-linux-x86_64.zip`
+   - Windows: `mech-game-0.3.0-windows-x86_64.zip`
+   - Linux: `mech-game-0.3.0-linux-x86_64.zip`
 2. Unzip it into any folder you like. Nothing else needs to be installed.
 
 The zip holds the game program and a short `README.txt` with the same instructions as this page.

@@ -7,7 +7,8 @@
 use gamelog::event_to_json;
 use protocol::event::{
     ConnectionLostReason, DisplayModeName, DisplayOutcome, EventSeat, JoinFailure, LpChange,
-    MatchEndReason, Os, PhaseName, PlanInvalidReason, PlayerCount, SettingsResetReason,
+    MatchEndReason, Os, PairingBoard, PhaseName, Placing, PlanInvalidReason, PlayerCount,
+    PointsChange, SettingsResetReason,
 };
 use protocol::match_file::{AttemptStatus, MatchOutcome, OutReason};
 use protocol::message::{BattleSpeed, SeatKind};
@@ -508,6 +509,7 @@ fn bans_revealed_lists_every_kind_by_its_lower_case_name() {
 #[test]
 fn battle_started_writes_seed_as_16_digits_and_units_per_player() {
     let event = EventKind::BattleStarted {
+        board: 0,
         seed: 0x0123_4567_89ab_cdef,
         units: vec![
             PlayerCount {
@@ -527,6 +529,7 @@ fn battle_started_writes_seed_as_16_digits_and_units_per_player() {
     };
     let mut expected = with_round_context(json!({
         "ev": "battle_started",
+        "board": 0,
         "seed": "0123456789abcdef",
         "units": [{"player": 0, "count": 120}, {"player": 1, "count": 118}],
         "digest": DIGEST_HEX,
@@ -538,6 +541,7 @@ fn battle_started_writes_seed_as_16_digits_and_units_per_player() {
     assert_eq!(json_of(context, event), expected);
 
     let small_seed = EventKind::BattleStarted {
+        board: 0,
         seed: 1,
         units: vec![],
         digest: StateDigest([0; 16]),
@@ -553,12 +557,14 @@ fn digest_sent_and_received_carry_tick_last_and_digest() {
         json_of(
             battle_context(),
             EventKind::DigestSent {
+                board: 0,
                 last: false,
                 digest: digest()
             }
         ),
         with_battle_context(json!({
             "ev": "digest_sent",
+            "board": 0,
             "last": false,
             "digest": DIGEST_HEX,
         }))
@@ -623,6 +629,7 @@ fn round_result_names_outcome_and_status_and_lists_lp_per_player() {
     for (outcome, outcome_text) in outcomes {
         for (status, status_text) in statuses {
             let event = EventKind::RoundResult {
+                board: 0,
                 outcome,
                 winner_team: Some(TeamId(1)),
                 lp: vec![
@@ -638,11 +645,13 @@ fn round_result_names_outcome_and_status_and_lists_lp_per_player() {
                     },
                 ],
                 status,
+                points: None,
             };
             assert_eq!(
                 json_of(round_context(), event),
                 with_round_context(json!({
                     "ev": "round_result",
+                    "board": 0,
                     "outcome": outcome_text,
                     "winner_team": 1,
                     "lp": [
@@ -650,15 +659,18 @@ fn round_result_names_outcome_and_status_and_lists_lp_per_player() {
                         {"player": 1, "before": 100, "after": 100},
                     ],
                     "status": status_text,
+                    "points": null,
                 }))
             );
         }
     }
     let draw = EventKind::RoundResult {
+        board: 0,
         outcome: RoundOutcome::Draw,
         winner_team: None,
         lp: vec![],
         status: AttemptStatus::Verified,
+        points: None,
     };
     assert_eq!(json_of(round_context(), draw)["winner_team"], Value::Null);
 }
@@ -671,6 +683,7 @@ fn mismatch_has_first_bad_tick_and_report_name() {
     };
     let mut expected = with_round_context(json!({
         "ev": "mismatch",
+        "board": 0,
         "report": "mismatch-00010203-r3-a1.json",
     }));
     expected
@@ -681,6 +694,7 @@ fn mismatch_has_first_bad_tick_and_report_name() {
         json_of(
             context,
             EventKind::Mismatch {
+                board: 0,
                 report: "mismatch-00010203-r3-a1.json".into()
             }
         ),
@@ -772,6 +786,7 @@ fn match_ended_names_outcome_and_reason() {
                 winner_team: Some(TeamId(0)),
                 reason,
                 rounds: 7,
+                placings: Vec::new(),
             };
             assert_eq!(
                 json_of(match_context(), event),
@@ -782,6 +797,7 @@ fn match_ended_names_outcome_and_reason() {
                     "winner_team": 0,
                     "reason": reason_text,
                     "rounds": 7,
+                    "placings": [],
                 })
             );
         }
@@ -791,6 +807,7 @@ fn match_ended_names_outcome_and_reason() {
         winner_team: None,
         reason: MatchEndReason::BothOut,
         rounds: 4,
+        placings: Vec::new(),
     };
     assert_eq!(json_of(match_context(), event)["winner_team"], Value::Null);
 }
@@ -900,4 +917,181 @@ fn every_event_writes_its_name_as_ev() {
         let name = kind.name();
         assert_eq!(json_of(battle_context(), kind)["ev"], json!(name));
     }
+}
+
+// ---------------------------------------------------------------------------
+// Section 16.7 and 16.9: the second milestone's events and fields
+
+/// Section 16.9: `pairings`, at the start of a round-robin build phase,
+/// lists every board with its two slots and whether seat 1 is a copy.
+#[test]
+fn section_16_9_pairings_lists_every_board() {
+    let event = EventKind::Pairings {
+        boards: vec![
+            PairingBoard {
+                board: 1,
+                seat0: Slot(2),
+                seat1: Slot(5),
+                copy: false,
+            },
+            PairingBoard {
+                board: 2,
+                seat0: Slot(0),
+                seat1: Slot(7),
+                copy: false,
+            },
+            PairingBoard {
+                board: 3,
+                seat0: Slot(1),
+                seat1: Slot(3),
+                copy: false,
+            },
+            PairingBoard {
+                board: 4,
+                seat0: Slot(6),
+                seat1: Slot(3),
+                copy: true,
+            },
+        ],
+    };
+    assert_eq!(event.name(), "pairings");
+    assert_eq!(event.level(), protocol::EventLevel::Normal);
+    assert_eq!(
+        json_of(round_context(), event),
+        with_round_context(json!({
+            "ev": "pairings",
+            "boards": [
+                {"board": 1, "seat0": 2, "seat1": 5, "copy": false},
+                {"board": 2, "seat0": 0, "seat1": 7, "copy": false},
+                {"board": 3, "seat0": 1, "seat1": 3, "copy": false},
+                {"board": 4, "seat0": 6, "seat1": 3, "copy": true},
+            ],
+        }))
+    );
+}
+
+/// Section 16.9: in a round robin `battle_started`, `digest_sent`,
+/// `mismatch` and `round_result` carry the board number 1 to 4.
+#[test]
+fn section_16_9_round_robin_events_carry_their_board() {
+    for board in 1..=4 {
+        let started = EventKind::BattleStarted {
+            board,
+            seed: 7,
+            units: vec![],
+            digest: digest(),
+        };
+        assert_eq!(json_of(round_context(), started)["board"], json!(board));
+        let sent = EventKind::DigestSent {
+            board,
+            last: true,
+            digest: digest(),
+        };
+        assert_eq!(json_of(battle_context(), sent)["board"], json!(board));
+        let mismatch = EventKind::Mismatch {
+            board,
+            report: "mismatch-00010203-r3-a1.json".into(),
+        };
+        assert_eq!(json_of(battle_context(), mismatch)["board"], json!(board));
+        let result = EventKind::RoundResult {
+            board,
+            outcome: RoundOutcome::Win,
+            winner_team: Some(TeamId(4)),
+            lp: vec![],
+            status: AttemptStatus::Verified,
+            points: None,
+        };
+        let json = json_of(round_context(), result);
+        assert_eq!(json["board"], json!(board));
+        assert_eq!(json["points"], Value::Null);
+    }
+}
+
+/// Section 16.9: in a free-for-all `round_result` lists every player's
+/// points before and after the round; its `board` is 0.
+#[test]
+fn section_16_9_free_for_all_round_result_lists_points_per_player() {
+    let event = EventKind::RoundResult {
+        board: 0,
+        outcome: RoundOutcome::Win,
+        winner_team: Some(TeamId(2)),
+        lp: vec![],
+        status: AttemptStatus::Verified,
+        points: Some(vec![
+            PointsChange {
+                player: Slot(0),
+                before: 0,
+                after: 0,
+            },
+            PointsChange {
+                player: Slot(1),
+                before: 1_200,
+                after: 1_200,
+            },
+            PointsChange {
+                player: Slot(2),
+                before: 2_150,
+                after: 3_040,
+            },
+            PointsChange {
+                player: Slot(3),
+                before: 900,
+                after: 900,
+            },
+        ]),
+    };
+    assert_eq!(
+        json_of(round_context(), event),
+        with_round_context(json!({
+            "ev": "round_result",
+            "board": 0,
+            "outcome": "win",
+            "winner_team": 2,
+            "lp": [],
+            "status": "verified",
+            "points": [
+                {"player": 0, "before": 0, "after": 0},
+                {"player": 1, "before": 1_200, "after": 1_200},
+                {"player": 2, "before": 2_150, "after": 3_040},
+                {"player": 3, "before": 900, "after": 900},
+            ],
+        }))
+    );
+}
+
+/// Section 16.7: `match_ended` lists every player's place; players who
+/// share a place share its number (R16.11).
+#[test]
+fn section_16_7_match_ended_lists_placings() {
+    let placings = [(3, 1), (0, 2), (1, 2), (2, 4)]
+        .into_iter()
+        .map(|(player, place)| Placing {
+            player: Slot(player),
+            place,
+        })
+        .collect();
+    let event = EventKind::MatchEnded {
+        outcome: MatchOutcome::Won,
+        winner_team: Some(TeamId(3)),
+        reason: MatchEndReason::Lp,
+        rounds: 9,
+        placings,
+    };
+    assert_eq!(
+        json_of(match_context(), event),
+        json!({
+            "ev": "match_ended",
+            "match": MATCH_HEX,
+            "outcome": "win",
+            "winner_team": 3,
+            "reason": "lp",
+            "rounds": 9,
+            "placings": [
+                {"player": 3, "place": 1},
+                {"player": 0, "place": 2},
+                {"player": 1, "place": 2},
+                {"player": 2, "place": 4},
+            ],
+        })
+    );
 }
