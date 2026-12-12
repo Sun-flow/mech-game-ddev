@@ -68,6 +68,12 @@ B0.8 (2026-12-12 UTC, project thread, opening the second milestone):
 
 [Read as: the second milestone is larger battles, in two modes: four players on one arena, each against all; and eight players paired off each round into duels, each on a board of its own, so that over the rounds everyone meets everyone. "One board at a time" is read as each player fighting on one board per round, the boards fought at the same time; the other reading, the duels fought one after another on one board, is asked as Q242. Written as `SPECS.md` section 16 on proposed defaults, with Q242 to Q251.]
 
+B0.9 (2026-12-12 UTC, project thread):
+
+> I'd also like to run a balance pass over the units and their techs proposing changes, improvements, testing numbers to see DPS averages and matchup tendencies, etc. certain units are designed to counter others, and should fill that role well without shutting others down completely (artillery vs interceptor, for example). build some test scenarios for different unit compositions, then run simulations, to get performance metrics for various units in general situations. help devise plans for testing and balancing units as we add and change them
+
+[Led to `mech-harness balance` (SPECS.md 13.5), context/design/balance-testing.md, and Q260 to Q274, recorded as A131.]
+
 ## B1. The project
 
 You are starting **Mech Game Dev**.
