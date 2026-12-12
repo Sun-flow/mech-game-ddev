@@ -760,7 +760,7 @@ fn r7_10_the_wall_layout_in_use_follows_the_setting_and_the_match_id() {
     assert_eq!(walls_of(3), ((3, 3), WallLayoutId(3)));
     assert_eq!(walls_of(5), ((5, 5), WallLayoutId(5)));
 
-    let random = random_wall_layout(&match_id_at(0));
+    let random = random_wall_layout(LayoutId::Duel, &match_id_at(0));
     assert!((1..=5).contains(&random.0));
     assert_eq!(walls_of(6), ((6, random.0), random));
 }
@@ -2658,7 +2658,7 @@ fn section_13_5_a_match_between_two_ai_seats_runs_by_itself() {
     );
     let output = run.step(0);
     let id = match_id_at(0);
-    let walls = random_wall_layout(&id);
+    let walls = random_wall_layout(LayoutId::Duel, &id);
 
     assert_eq!(
         output.game_events[0],

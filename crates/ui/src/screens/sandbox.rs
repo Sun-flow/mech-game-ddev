@@ -18,9 +18,9 @@
 
 use egui::{Button, CollapsingHeader, DragValue, RichText, ScrollArea};
 use session::view::{PhaseView, Place, PlayMode, View};
-use sim::data::techs_for;
+use sim::data::{layout, techs_for};
 use sim::state::tech_mask;
-use sim::{Tech, TechMask, UnitKind, WallLayoutId};
+use sim::{LayoutId, Tech, TechMask, UnitKind, WallLayoutId};
 
 use crate::base::context::ScreenContext;
 use crate::base::focus;
@@ -164,8 +164,9 @@ fn controls(ui: &mut egui::Ui, state: &mut State, asked: &mut Vec<SandboxRequest
     ui.horizontal_wrapped(|ui| {
         ui.label("Walls:");
         ui.radio_value(&mut state.wall_layout, 0, "None");
-        for layout in 1..=WallLayoutId::MAX {
-            ui.radio_value(&mut state.wall_layout, layout, format!("Layout {layout}"));
+        // The sandbox is a duel: only the duel's wall layouts (R16.1).
+        for WallLayoutId(number) in layout(LayoutId::Duel).walls_allowed.iter().copied() {
+            ui.radio_value(&mut state.wall_layout, number, format!("Layout {number}"));
         }
     });
     for (index, side) in state.sides.iter_mut().enumerate() {

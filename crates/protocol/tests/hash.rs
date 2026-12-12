@@ -11,7 +11,7 @@ use protocol::hash::{
     random_wall_layout, round_seed, state_digest, to_hex, walls_in_use,
 };
 use protocol::message::PhaseKind;
-use sim::WallLayoutId;
+use sim::{LayoutId, WallLayoutId};
 
 fn blake3_of(parts: &[&[u8]]) -> [u8; 32] {
     let mut all = Vec::new();
@@ -231,18 +231,85 @@ fn r7_10_random_wall_layout_is_1_plus_v_mod_5() {
         let match_id = MatchId([seed_byte; 16]);
         let v = first_8_as_u64(blake3_of(&[b"mgd/walls/1", &match_id.0]));
         let expected = 1 + u8::try_from(v % 5).unwrap();
-        assert_eq!(random_wall_layout(&match_id), WallLayoutId(expected));
+        assert_eq!(
+            random_wall_layout(LayoutId::Duel, &match_id),
+            WallLayoutId(expected)
+        );
     }
 }
 
 #[test]
 fn r7_10_walls_in_use_for_each_setting() {
     let match_id = sample_match_id();
-    assert_eq!(walls_in_use(0, &match_id), WallLayoutId::NONE);
+    let duel = LayoutId::Duel;
+    assert_eq!(walls_in_use(duel, 0, &match_id), WallLayoutId::NONE);
     for layout in 1..=5 {
-        assert_eq!(walls_in_use(layout, &match_id), WallLayoutId(layout));
+        assert_eq!(walls_in_use(duel, layout, &match_id), WallLayoutId(layout));
     }
-    assert_eq!(walls_in_use(6, &match_id), random_wall_layout(&match_id));
+    assert_eq!(
+        walls_in_use(duel, 6, &match_id),
+        random_wall_layout(duel, &match_id)
+    );
+}
+
+/// R16.1: "With random, the match uses the item v % k of the layout's
+/// allowed wall layouts in ascending number, k being their count and v the
+/// value of R7.10".
+#[test]
+fn r16_1_random_wall_layout_is_item_v_mod_k_of_the_layouts_wall_layouts() {
+    let mut seen_of_ffa_4 = [false; 2];
+    for seed_byte in 0..20_u8 {
+        let match_id = MatchId([seed_byte; 16]);
+        let v = first_8_as_u64(blake3_of(&[b"mgd/walls/1", &match_id.0]));
+        // `ffa-4` allows 7 and 8: k = 2.
+        let item = usize::try_from(v % 2).unwrap();
+        seen_of_ffa_4[item] = true;
+        assert_eq!(
+            random_wall_layout(LayoutId::Ffa4, &match_id),
+            WallLayoutId([7, 8][item])
+        );
+        // `rr-8` allows the duel's five: the same layout as a duel's.
+        assert_eq!(
+            random_wall_layout(LayoutId::Rr8, &match_id),
+            WallLayoutId(1 + u8::try_from(v % 5).unwrap())
+        );
+        // `test-8` allows none.
+        assert_eq!(
+            random_wall_layout(LayoutId::Test8, &match_id),
+            WallLayoutId::NONE
+        );
+    }
+    assert_eq!(seen_of_ffa_4, [true; 2], "both items are drawn");
+}
+
+/// R16.1: "The `walls` setting of the lobby takes 0 (off), a wall layout the
+/// chosen layout allows, or 6 (random)"; "A `walls` value the layout does not
+/// allow, which no lobby produces, gives no walls."
+#[test]
+fn r16_1_walls_in_use_for_each_setting_of_each_layout() {
+    let match_id = sample_match_id();
+    let allowed: [(LayoutId, &[u8]); 4] = [
+        (LayoutId::Duel, &[1, 2, 3, 4, 5]),
+        (LayoutId::Test8, &[]),
+        (LayoutId::Ffa4, &[7, 8]),
+        (LayoutId::Rr8, &[1, 2, 3, 4, 5]),
+    ];
+    for (layout, numbers) in allowed {
+        for setting in 0..=u8::MAX {
+            let expected = if setting == 6 {
+                random_wall_layout(layout, &match_id)
+            } else if numbers.contains(&setting) {
+                WallLayoutId(setting)
+            } else {
+                WallLayoutId::NONE
+            };
+            assert_eq!(
+                walls_in_use(layout, setting, &match_id),
+                expected,
+                "{layout:?}, walls {setting}"
+            );
+        }
+    }
 }
 
 #[test]
@@ -276,8 +343,10 @@ proptest! {
 
     #[test]
     fn random_wall_layout_is_always_1_to_5(id: [u8; 16]) {
-        let layout = random_wall_layout(&MatchId(id));
+        let layout = random_wall_layout(LayoutId::Duel, &MatchId(id));
         prop_assert!((1..=5).contains(&layout.0));
+        let layout = random_wall_layout(LayoutId::Ffa4, &MatchId(id));
+        prop_assert!((7..=8).contains(&layout.0));
     }
 
     #[test]
