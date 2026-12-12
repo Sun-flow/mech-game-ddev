@@ -389,14 +389,18 @@ fn section_5_4_what_a_frame_returns() {
     assert_eq!(world, WorldOverlay::default());
     assert_eq!(debug_views, DebugViewChoices::default());
 
-    // Section 10.5: the selection, a drag and the grid. The patterns name
-    // every field: there is no placement ghost (Q136).
+    // Section 10.5: the selection, a drag and the grid, and the range
+    // circles of sections 10.5 and 10.6 (A128). The patterns name every
+    // field: there is no placement ghost (Q136).
     let WorldOverlay {
         selection,
         drag,
         grid,
+        ranges,
+        carded_units,
     } = WorldOverlay::default();
     assert!(selection.is_empty() && drag.is_none() && !grid);
+    assert!(ranges.is_empty() && carded_units.is_empty());
     let overlay = WorldOverlay {
         selection: vec![PackId(1)],
         // Section 10.5, "Move": "drag a selected pack; all selected packs
@@ -407,6 +411,8 @@ fn section_5_4_what_a_frame_returns() {
             valid: true,
         }),
         grid: true,
+        ranges: vec![(PackId(1), sim::Fx::from_int(200), sim::Fx::ZERO)],
+        carded_units: Vec::new(),
     };
     assert_ne!(overlay, WorldOverlay::default());
 }

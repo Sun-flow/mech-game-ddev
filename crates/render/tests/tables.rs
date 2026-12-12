@@ -156,6 +156,7 @@ fn section_12_12_the_world_colours() {
         wall: Rgb::hex(0x6B7686),
         deploy_zone_line: Rgb::hex(0x8FA3B8),
         death_mark: Rgb::hex(0xA9B4C2),
+        min_range: Rgb::hex(0xFF4D4D),
         pattern_ink: Rgb::hex(0x14171C),
     };
     assert_eq!(*render::look::world_colours(), expected);

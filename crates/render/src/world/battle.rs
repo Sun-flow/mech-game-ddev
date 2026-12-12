@@ -7,6 +7,7 @@ use sim::{EffectiveStats, Projectile, ProjectileKind, Unit, UnitId};
 
 use super::canvas::{Canvas, Dash, Rgba, add, direction, fx, point, sub};
 use super::memory::{MarkKind, Memory};
+use super::planning::{paint_min_range, paint_range_circles};
 use super::unit_look::{UnitAt, UnitLooks, paint_unit, team_paint};
 use crate::frame::{BattleScene, World};
 use crate::look::{Rgb, look, proportions, world_colours};
@@ -131,6 +132,16 @@ pub(super) fn paint(
     }
     if motion {
         paint_marks(canvas, memory, MarkKind::Splash);
+    }
+    for drawn in scene.carded_units.iter().filter_map(|&id| find(units, id)) {
+        let Some(stats) = stats_of(scene, drawn.unit) else {
+            continue;
+        };
+        let centre = canvas.to_screen(drawn.centre);
+        let min_radius = fx(stats.min_range) * canvas.pixels_per_unit();
+        paint_min_range(canvas, &[(centre, min_radius)]);
+        let radius = fx(stats.attack_range) * canvas.pixels_per_unit();
+        paint_range_circles(canvas, &[(centre, radius)]);
     }
     for drawn in units {
         if let Some(stats) = stats_of(scene, drawn.unit) {

@@ -12,8 +12,8 @@ use settings::InterfaceSettings;
 
 use crate::look::Rgb;
 use sim::{
-    BattleEvent, BattleState, LayoutId, MatchState, PackId, RoundPlan, Slot, TeamId, UnitId, Vec2,
-    WallLayoutId,
+    BattleEvent, BattleState, Fx, LayoutId, MatchState, PackId, RoundPlan, Slot, TeamId, UnitId,
+    Vec2, WallLayoutId,
 };
 
 /// Everything one frame of the world is drawn from.
@@ -95,6 +95,14 @@ pub struct PlanningScene<'a> {
     /// [`PlanningColours::selection`]: any pack on the field can be
     /// selected.
     pub selection: &'a [PackId],
+    /// The packs whose units show their range, each with its units' attack
+    /// range and minimum range, techs counted: every selected pack and the
+    /// pack under the pointer (section 10.5, A128). The range circles are
+    /// dashed, in the light marks colour; a minimum range above 0 is a
+    /// see-through area outlined in the minimum range colour. Where those of
+    /// one pack overlap only their outer edge is drawn. They follow a
+    /// dragged pack.
+    pub ranges: &'a [(PackId, Fx, Fx)],
     /// The packs being dragged with the mouse, while a drag is under way.
     pub drag: Option<Drag<'a>>,
     /// Whether the grid is shown: lines every 10.
@@ -150,6 +158,11 @@ pub struct BattleScene<'a> {
     /// frame, in order: where a splash landed, where a unit died, which unit
     /// was hit.
     pub events: &'a [BattleEvent],
+    /// The units whose cards show: about each living one a dashed circle
+    /// at its attack range is drawn, in the light marks colour, and its
+    /// minimum range, if above 0, as a see-through disc outlined in the
+    /// minimum range colour (section 10.6, A128).
+    pub carded_units: &'a [UnitId],
 }
 
 /// The views of the debug panel (section 13.7). All are off by default.

@@ -8,6 +8,7 @@
 
 #![forbid(unsafe_code)]
 
+mod balance;
 mod compare;
 mod feedback;
 mod play;
@@ -37,6 +38,9 @@ usage:
   mech-harness play --seed N --rounds R --builder A --builder B --out FILE
                                            play a match of two AI players (A and B: random
                                            or counter) and write its match file
+  mech-harness balance SUITE [--seeds N] [--budget G] [--walls W] [--csv FILE]
+                                           run a balance suite (matrix, techs, mixes or a
+                                           JSON file) of headless battles and print its tables
 ";
 
 /// The game's version: every crate of the workspace shares it (section 7.2).
@@ -66,6 +70,7 @@ fn main() -> ExitCode {
             "feedback" => feedback::feedback_command(rest),
             "scenario" => scenario_command(rest),
             "play" => play::play_command(rest),
+            "balance" => balance::balance_command(rest),
             _ => usage(),
         },
         None => usage(),

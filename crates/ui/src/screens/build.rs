@@ -31,6 +31,7 @@ use session::{Command, DraftEdit, EditRefusal};
 use settings::{Action, Bindings};
 use sim::data::{layout, pack, rule_constants};
 use sim::rules::army_value;
+use sim::state::stats_with_techs;
 use sim::{Direction, Fx, MatchState, PackId, RoundPlan, SeatRow, Slot, Tech, UnitKind, Vec2};
 
 use crate::base::context::{ScreenContext, text};
@@ -169,10 +170,20 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
         }
     }
 
+    // The pointer over the floating panel is the panel's, not the pack's
+    // beneath it (Q146).
+    let hovered = shown.hovered.filter(|_| {
+        state.selection.is_empty()
+            || !ctx
+                .pointer_hover_pos()
+                .is_some_and(|at| regions.panel.contains(at))
+    });
     out.world = WorldOverlay {
         selection: state.selection.clone(),
         drag: shown.drag,
         grid: state.grid,
+        ranges: build.ranges(&state.selection, hovered),
+        carded_units: Vec::new(),
     };
     out.arena_view = scale::view_rect(regions.field, zoom);
 }
@@ -314,6 +325,25 @@ impl<'v> Build<'v> {
     /// reading the panel still work (section 10.5, "Locked in"; Q130).
     fn planning(&self) -> bool {
         self.phase.stage == BuildStage::Planning
+    }
+
+    /// Section 10.5 (A128): the range circles of the selected packs and of
+    /// the pack under the pointer, each pack once, in that order, with its
+    /// units' attack range and minimum range as the selected-pack panel
+    /// counts them.
+    fn ranges(&self, selection: &[PackId], hovered: Option<PackId>) -> Vec<(PackId, Fx, Fx)> {
+        let mut ranges: Vec<(PackId, Fx, Fx)> = Vec::new();
+        for id in selection.iter().copied().chain(hovered) {
+            if ranges.iter().any(|&(listed, _, _)| listed == id) {
+                continue;
+            }
+            if let Some(pack) = self.pack(id) {
+                let techs = panel::player_techs(self, pack.owner, pack.kind);
+                let stats = stats_with_techs(pack.kind, &techs);
+                ranges.push((id, stats.range, stats.min_range));
+            }
+        }
+        ranges
     }
 
     fn pack(&self, id: PackId) -> Option<&FieldPack> {
