@@ -15,6 +15,13 @@ How these notes are kept:
 
 | Type | Area | Change |
 | --- | --- | --- |
+
+## 0.3.0 (2026-12-12)
+
+The second playtest build, still for 2 players. Battle numbers changed, so 0.3.0 cannot play against 0.2.0: both players need 0.3.0.
+
+| Type | Area | Change |
+| --- | --- | --- |
 | New | Camera | Holding the right mouse button drags the camera, as the middle button does. |
 | New | Controls | Packs can be grabbed: click a pack that is already selected (or double-click one), or select packs with a drag box, and they jump to the mouse, a group keeping its shape, and follow it without holding the button; the next click puts them down. A click where they can't go, or Escape, puts them back. |
 | New | Match | Click a unit during a battle to keep its card (HP, damage dealt and soaked, kills) beside it; click elsewhere or press Escape to close it. |
@@ -33,6 +40,19 @@ How these notes are kept:
 | Changed | Balance | Skirmisher HP 70 to 90 and damage 25 to 30. |
 | Changed | Balance | Dragoon HP 1,100 to 1,000. |
 | Changed | Techs | Death Throes (Berserker): the explosion deals 250 instead of 150, to enemies within 60 instead of 40. |
+
+### Known issues
+
+| Area | Issue | Workaround |
+| --- | --- | --- |
+| Install | The Windows build is not signed. Windows may show "Windows protected your PC". | Choose More info, then Run anyway. |
+| Install | A Windows PC with Smart App Control switched on refuses to run the game. | None yet; a signed build is needed. |
+| Install | The Linux build needs glibc 2.39 or newer (for example Ubuntu 24.04 or later). | Use a current distribution, or build from source (DEVELOPING.md). |
+| Online | Windows Firewall may ask about the game the first time you host or join. | Choose Allow access. |
+| Online | A 0.2.0 player and a 0.3.0 player cannot play each other. | Both download 0.3.0. |
+| Online | Matches are for 2 players. | A 4-player free-for-all and an 8-player round robin come in the next build. |
+| Online | A player who loses their connection cannot rejoin the match. | None yet. |
+| Audio | No sound. | None yet. |
 
 ## 0.2.0 (2026-12-11)
 
