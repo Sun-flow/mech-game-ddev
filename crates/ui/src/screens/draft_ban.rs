@@ -26,12 +26,11 @@ use session::view::{BanStage, BanView, Banner, MatchView, PhaseView, Place, Reve
 use sim::Fx;
 use sim::data::{Category, ProjectileKind, UnitKind, category, pack, packs, unit_stats};
 
-use super::battle::warning_sign;
 use crate::base::context::{ScreenContext, text};
 use crate::base::focus::{Group, GroupAxis, scroll_into_view};
 use crate::base::pieces::{
     NUMBER, banner_is_alert, banner_text, clock, faded_painter, fill, kind_name, match_entry,
-    match_name, paint_kind_icon, team_swatch, thousands,
+    match_name, paint_kind_icon, team_swatch, thousands, warning_sign,
 };
 use crate::base::scale::MATCH_BAR_HEIGHT_POINTS;
 use crate::base::text::{TextEntry, entry, texts};

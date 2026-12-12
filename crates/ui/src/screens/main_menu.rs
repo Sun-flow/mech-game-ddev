@@ -20,11 +20,9 @@ use session::Command;
 use session::view::{HostingState, JoinState};
 use sim::UnitKind;
 
-use super::settings::shared::{
-    alert_line, invite_font, invite_job, paint_underline, primary_button,
-};
 use crate::Screen;
 use crate::base::context::{ScreenContext, text};
+use crate::base::controls::{alert_line, invite_font, invite_job, paint_underline, primary_button};
 use crate::base::focus;
 use crate::base::pieces::{CANCEL, NUMBER, fill, kind_icon};
 use crate::base::text::{TextEntry, entry, texts};
@@ -417,7 +415,7 @@ fn draw_units_icon(context: &mut ScreenContext<'_, '_>) {
     let pressed = context
         .ui
         .scope_builder(UiBuilder::new().max_rect(rect), |ui| {
-            crate::screens::units::icon_button(ui, false)
+            crate::base::pieces::units_icon_button(ui, false)
         })
         .inner;
     if pressed.clicked() {
@@ -534,7 +532,7 @@ fn draw_join_panel(context: &mut ScreenContext<'_, '_>, state: &mut State, colum
                     .size(SMALL_POINTS)
                     .color(colour(COLOURS.muted_text)),
             );
-            let paste_width = super::settings::shared::button_width(ui, text(&PASTE));
+            let paste_width = crate::base::controls::button_width(ui, text(&PASTE));
             let field_width = (ui.available_width() - paste_width - ITEM_SPACING_POINTS)
                 .max(CONTROL_HEIGHT_POINTS);
             let (field, paste_button) = ui

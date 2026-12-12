@@ -33,7 +33,7 @@ fn the_base_texts_are_sound() {
         .collect::<Vec<_>>();
     assert!(!base.is_empty());
     assert_eq!(text_table_problems(&base), Vec::<String>::new());
-    assert_eq!(TEXT.len(), 40 + 2 * sim::UnitKind::COUNT);
+    assert_eq!(TEXT.len(), 41 + 2 * sim::UnitKind::COUNT);
 }
 
 /// A placeholder is filled only where it is a word of its own, and a value

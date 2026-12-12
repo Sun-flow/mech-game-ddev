@@ -262,7 +262,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
             if let Some(rect) = icon_rect {
                 units = ui
                     .scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| {
-                        crate::screens::units::icon_button(ui, false)
+                        crate::base::pieces::units_icon_button(ui, false)
                     })
                     .inner
                     .clicked();

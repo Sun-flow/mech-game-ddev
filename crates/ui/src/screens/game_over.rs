@@ -25,14 +25,14 @@ use session::view::{
 use settings::Action;
 use sim::{MatchState, PackId, RoundOutcome, Slot, TeamId, UnitId, UnitKind};
 
-use super::battle::{raw_sum, warning_sign};
+use super::battle::raw_sum;
 use super::draft_ban::top_centre_lines;
 use crate::Screen;
 use crate::base::context::{ScreenContext, text};
 use crate::base::focus::{self, Group, GroupAxis};
 use crate::base::pieces::{
-    Looks, NAME, NUMBER, SWATCH_POINTS, fill, kind_name, match_entry, match_name, pack_name,
-    paint_kind_icon, paint_swatch, team_swatch, thousands,
+    Looks, NAME, NUMBER, SWATCH_POINTS, alert_words, fill, kind_name, match_entry, match_name,
+    pack_name, paint_kind_icon, paint_swatch, team_swatch, thousands, warning_sign,
 };
 use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{
@@ -795,7 +795,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
         .floor();
     let needed: f32 = buttons
         .iter()
-        .map(|button| super::settings::shared::button_width(ui, words_of(*button)).max(width))
+        .map(|button| crate::base::controls::button_width(ui, words_of(*button)).max(width))
         .sum::<f32>()
         + ITEM_SPACING_POINTS * (count - 1.0);
     let rows = if needed.ceil() > room.floor() {
@@ -1065,10 +1065,7 @@ fn rounds_table(ui: &mut Ui, parts: Parts<'_, '_>, rounds: &[RoundSummary]) {
                 }
                 match round_status(summary, parts.debug_tools) {
                     Some(status) => {
-                        ui.horizontal(|ui| {
-                            warning_sign(ui);
-                            ui.label(RichText::new(status).color(colour(COLOURS.warning)));
-                        });
+                        ui.horizontal(|ui| alert_words(ui, status));
                     }
                     None => {
                         ui.label("");

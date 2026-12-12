@@ -8,8 +8,8 @@
 use settings::values::{NumberSetting, range};
 use settings::{DiagLevel, DisplayMode, EventLevel, HealthBars, Settings, TeamPatterns};
 
-use super::shared::{Step, step_choice};
 use crate::base::context::text as words;
+use crate::base::controls::{Step, step_choice};
 use crate::base::pieces::{NUMBER, fill};
 use crate::frame::{AppStatus, Monitor, VideoMode};
 

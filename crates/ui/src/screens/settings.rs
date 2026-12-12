@@ -20,7 +20,6 @@
 //! bindings, by the rules of `settings::Bindings` (section 12.10).
 
 mod rows;
-pub(super) mod shared;
 
 #[cfg(test)]
 mod tests;
@@ -33,10 +32,10 @@ use egui::{
 use settings::{Action, BindError, KeyChord, Settings};
 
 use self::rows::{Kind, Page, Row};
-use self::shared::{Step, dialog, primary_button, stepper};
 use crate::base::context::{ScreenContext, text};
+use crate::base::controls::{self, Step, primary_button, stepper};
 use crate::base::focus::{self, Group, GroupAxis};
-use crate::base::pieces::{CANCEL, NUMBER, fill, key_label};
+use crate::base::pieces::{CANCEL, NUMBER, dialog, fill, key_label};
 use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{
     COLOURS, CONTROL_HEIGHT_POINTS, CONTROL_OUTLINE, CORNER_RADIUS_POINTS, HEADING_POINTS,
@@ -461,8 +460,8 @@ fn draw(context: &mut ScreenContext<'_, '_>, state: &mut State, intents: &mut Ve
     });
     // Apply and Back sit at the right edge, added after the reset buttons
     // so that Tab reaches them in reading order.
-    let back_width = shared::button_width(ui, text(&BACK));
-    let apply_width = shared::button_width(ui, text(&APPLY));
+    let back_width = controls::button_width(ui, text(&BACK));
+    let apply_width = controls::button_width(ui, text(&APPLY));
     let back_rect = Rect::from_min_max(
         egui::pos2(buttons.right() - back_width, buttons.top()),
         buttons.max,
@@ -683,8 +682,8 @@ impl PageDrawer<'_, '_> {
     fn bindings(&mut self, ui: &mut Ui) {
         let width = ui.available_width();
         let key_width = 88.0;
-        let change = shared::button_width(ui, text(&CHANGE));
-        let clear = shared::button_width(ui, text(&CLEAR));
+        let change = controls::button_width(ui, text(&CHANGE));
+        let clear = controls::button_width(ui, text(&CLEAR));
         let slot_width = key_width + change + clear + ITEM_SPACING_POINTS * 2.0;
         let label_width = 220.0;
         let one_line = width >= label_width + 2.0 * slot_width + 3.0 * ITEM_SPACING_POINTS;

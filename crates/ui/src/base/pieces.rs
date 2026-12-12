@@ -125,6 +125,9 @@ texts! {
     /// Section 10.11: "their name is marked "muted"".
     pub const CHAT_MUTED: TextEntry = entry("base.chat.muted", "muted");
 
+    /// Section 10.15: the name of the Units icon, its tooltip.
+    pub const UNITS_ICON: TextEntry = entry("base.units_icon", "Units");
+
     /// The names of the team entries of section 12.6, in the order of the
     /// table: `TEAM_NAMES[n - 1]` names entry n. They are text, so they live
     /// here and not in `render`'s team table (section 5.5).
@@ -670,6 +673,13 @@ pub fn warning_sign(ui: &mut Ui) -> Response {
     response
 }
 
+/// An alert in the line being laid out (R11.4: "Alerts carry an icon and
+/// words"): the warning sign, then the words in the warning colour.
+pub fn alert_words(ui: &mut Ui, words: &str) -> Response {
+    let _ = warning_sign(ui);
+    ui.label(RichText::new(words).color(colour(COLOURS.warning)))
+}
+
 /// The top bar of a match screen (section 10.1, "Bars" and "Banner"), one
 /// line high: `left` adds the screen's own items from the left edge (the
 /// round, the timer, gold ...); the banner line, when the view has one, is
@@ -711,8 +721,7 @@ pub fn match_top_bar_with(
                             .layout(Layout::right_to_left(Align::Center)),
                         |ui| {
                             if units_icon {
-                                icon_pressed =
-                                    crate::screens::units::icon_button(ui, false).clicked();
+                                icon_pressed = units_icon_button(ui, false).clicked();
                                 ui.add_space(ITEM_SPACING_POINTS);
                             }
                             lp_strip(ui, &looks, in_match, weight);
@@ -859,48 +868,80 @@ pub(crate) fn hold_first_focus(ctx: &egui::Context, id: Id, opens: bool, first: 
     }
 }
 
+/// A dialog over the screen with a message and its buttons (section 10.9:
+/// "Discard" and "Keep editing", "Keep" and "Revert"). When it opens, focus
+/// is on button `safe`, which Escape also answers (W6); Tab stays inside
+/// it, the screen behind is dimmed and takes no input. A screen calls it
+/// every frame while the question is open, with an `id_salt` of its own,
+/// and stops when it answers: the index of the button pressed. Focus then
+/// goes back to what opened it. It sets the frame's `menu_open`, so no
+/// action reaches the game.
+pub(crate) fn dialog(
+    context: &mut ScreenContext<'_, '_>,
+    id_salt: &str,
+    message: &str,
+    buttons: &[&str],
+    safe: usize,
+) -> Option<usize> {
+    let id = Id::unique(("screens_dialog", id_salt));
+    dialog_with_id(context, id, message, buttons, safe)
+}
+
+/// [`dialog`], with the dialog's id made by the caller.
+fn dialog_with_id(
+    context: &mut ScreenContext<'_, '_>,
+    id: Id,
+    message: &str,
+    buttons: &[&str],
+    safe: usize,
+) -> Option<usize> {
+    let ctx = context.egui.clone();
+    let (opens, opener) = opening(&ctx, id);
+    context.out.menu_open = true;
+    let escape = focus::take_escape(&ctx);
+    let modal = egui::Modal::new(id).show(&ctx, |ui| {
+        ui.set_max_width(480.0);
+        ui.label(message);
+        ui.add_space(ITEM_SPACING_POINTS);
+        ui.horizontal_wrapped(|ui| {
+            let mut pressed = None;
+            for (index, words) in buttons.iter().enumerate() {
+                let button = ui.button(*words);
+                if index == safe {
+                    hold_first_focus(ui.ctx(), id, opens, &button);
+                }
+                if button.clicked() {
+                    pressed = Some(index);
+                }
+            }
+            pressed
+        })
+        .inner
+    });
+    let answer = modal.inner.or(escape.then_some(safe));
+    if answer.is_some() {
+        closed(&ctx, id, opener);
+    }
+    answer
+}
+
 /// A confirmation over the screen (section 10.10, "Confirming"): the
 /// question, the action's button and Cancel, with focus on Cancel when it
-/// opens. Tab stays inside it, the screen behind is dimmed and takes no
-/// input, and Escape cancels (W6). A screen calls it every frame while its
-/// confirmation is open, with an `id_salt` of its own, and stops when the
-/// answer is not [`Answer::Waiting`]; focus then goes back to what opened
-/// it. It sets the frame's `menu_open`, so no action reaches the game.
+/// opens and Escape cancelling: `dialog` with those two buttons. A screen
+/// calls it every frame while its confirmation is open, with an `id_salt`
+/// of its own, and stops when the answer is not [`Answer::Waiting`].
 pub fn confirmation_dialog(
     context: &mut ScreenContext<'_, '_>,
     id_salt: impl std::hash::Hash + std::fmt::Debug,
     question: &str,
     action: &str,
 ) -> Answer {
-    let ctx = context.egui.clone();
     let id = Id::unique(("confirmation_dialog", id_salt));
-    let (opens, opener) = opening(&ctx, id);
-    context.out.menu_open = true;
-    let escape = focus::take_escape(&ctx);
-    let modal = egui::Modal::new(id).show(&ctx, |ui| {
-        ui.set_max_width(480.0);
-        ui.label(question);
-        ui.add_space(ITEM_SPACING_POINTS);
-        ui.horizontal(|ui| {
-            let confirm = ui.button(action);
-            let cancel = ui.button(text(&CANCEL));
-            hold_first_focus(ui.ctx(), id, opens, &cancel);
-            (confirm.clicked(), cancel.clicked())
-        })
-        .inner
-    });
-    let (confirmed, cancelled) = modal.inner;
-    let answer = if confirmed {
-        Answer::Confirmed
-    } else if cancelled || escape {
-        Answer::Cancelled
-    } else {
-        Answer::Waiting
-    };
-    if answer != Answer::Waiting {
-        closed(&ctx, id, opener);
+    match dialog_with_id(context, id, question, &[action, text(&CANCEL)], 1) {
+        None => Answer::Waiting,
+        Some(0) => Answer::Confirmed,
+        Some(_) => Answer::Cancelled,
     }
-    answer
 }
 
 /// The size of an icon button, such as Mute, in points: square, as high as
@@ -979,6 +1020,56 @@ fn paint_speaker(painter: &Painter, rect: Rect, muted: bool) {
                 .collect();
             painter.add(egui::Shape::line(points, stroke));
         }
+    }
+}
+
+/// The Units icon (section 10.15): an open book on a button one control
+/// high and as wide, named "Units" by its tooltip, also on keyboard focus
+/// (R11.7). `pressed` draws it pressed in, as the guide's own icon is while
+/// the guide is open: the background colour with a full outline in the
+/// text colour, so it does not rely on colour (W4).
+pub fn units_icon_button(ui: &mut Ui, pressed: bool) -> Response {
+    let (rect, response) = ui.allocate_exact_size(Vec2::splat(ICON_BUTTON_POINTS), Sense::click());
+    let name = text(&UNITS_ICON);
+    response.widget_info(|| {
+        egui::WidgetInfo::selected(egui::accesskit::Role::Button, true, pressed, name)
+    });
+    if ui.is_rect_visible(rect) {
+        let painter = ui.painter();
+        let (fill_colour, outline) = if pressed {
+            (colour(COLOURS.background), colour(COLOURS.text))
+        } else {
+            (
+                colour(COLOURS.raised),
+                colour(super::theme::CONTROL_OUTLINE),
+            )
+        };
+        painter.rect_filled(rect, super::theme::CORNER_RADIUS_POINTS, fill_colour);
+        painter.rect_stroke(
+            rect,
+            super::theme::CORNER_RADIUS_POINTS,
+            Stroke::new(OUTLINE_POINTS, outline),
+            StrokeKind::Inside,
+        );
+        paint_book(painter, rect, colour(COLOURS.text));
+    }
+    focus::tooltip(response, name)
+}
+
+/// An open book, two pages meeting at the spine, in `rect`.
+fn paint_book(painter: &Painter, rect: Rect, ink: Color32) {
+    let s = rect.height() / 32.0;
+    let c = rect.center();
+    let p = |x: f32, y: f32| egui::pos2(c.x + x * s, c.y + y * s);
+    let stroke = Stroke::new(1.5 * s.max(1.0), ink);
+    for side in [-1.0, 1.0] {
+        let page = vec![
+            p(0.0, -6.0),
+            p(10.0 * side, -9.0),
+            p(10.0 * side, 7.0),
+            p(0.0, 10.0),
+        ];
+        painter.add(egui::Shape::closed_line(page, stroke));
     }
 }
 

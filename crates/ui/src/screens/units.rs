@@ -3,7 +3,7 @@
 //!
 //! Added for the first playtest (brief B0.6, finding F1). The guide is a
 //! panel the router opens over the main menu, the escape menu or the Build
-//! screen when their Units icon is pressed ([`icon_button`]); its own icon,
+//! screen when their Units icon is pressed ([`units_icon_button`]); its own icon,
 //! drawn pressed in at its top right, and Escape close it. What it shows
 //! comes from the data tables of section 12 and from the texts below, never
 //! from the match: the stats are each kind's before techs (Q234). The
@@ -24,11 +24,11 @@ use sim::{Fx, UnitKind};
 use crate::base::context::{ScreenContext, text};
 use crate::base::focus::{self, Group, GroupAxis};
 use crate::base::pieces::{
-    ICON_BUTTON_POINTS, NAME, NUMBER, fill, kind_icon, kind_name, pack_name,
+    ICON_BUTTON_POINTS, NAME, NUMBER, fill, kind_icon, kind_name, pack_name, units_icon_button,
 };
 use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{
-    COLOURS, CONTROL_OUTLINE, CORNER_RADIUS_POINTS, DIVIDER, ITEM_SPACING_POINTS, OUTLINE_POINTS,
+    COLOURS, CORNER_RADIUS_POINTS, DIVIDER, ITEM_SPACING_POINTS, OUTLINE_POINTS,
     PANEL_CORNER_RADIUS_POINTS, PANEL_MARGIN_POINTS, SMALL_POINTS, colour, font,
 };
 use crate::screens::build::{number, stats, tech_effect, tech_name, unit_count};
@@ -97,51 +97,6 @@ pub(crate) fn corner_rect(window: Rect) -> Rect {
         ),
         Vec2::splat(ICON_BUTTON_POINTS),
     )
-}
-
-/// The Units icon (section 10.15): an open book on a button one control
-/// high and as wide, named "Units" by its tooltip, also on keyboard focus
-/// (R11.7). `pressed` draws it pressed in, as the guide's own icon is while
-/// the guide is open: the background colour with a full outline in the
-/// text colour, so it does not rely on colour (W4).
-pub(crate) fn icon_button(ui: &mut Ui, pressed: bool) -> Response {
-    let (rect, response) = ui.allocate_exact_size(Vec2::splat(ICON_BUTTON_POINTS), Sense::click());
-    let name = text(&ICON);
-    response.widget_info(|| WidgetInfo::selected(Role::Button, true, pressed, name));
-    if ui.is_rect_visible(rect) {
-        let painter = ui.painter();
-        let (fill_colour, outline) = if pressed {
-            (colour(COLOURS.background), colour(COLOURS.text))
-        } else {
-            (colour(COLOURS.raised), colour(CONTROL_OUTLINE))
-        };
-        painter.rect_filled(rect, CORNER_RADIUS_POINTS, fill_colour);
-        painter.rect_stroke(
-            rect,
-            CORNER_RADIUS_POINTS,
-            Stroke::new(OUTLINE_POINTS, outline),
-            StrokeKind::Inside,
-        );
-        paint_book(painter, rect, colour(COLOURS.text));
-    }
-    focus::tooltip(response, name)
-}
-
-/// An open book, two pages meeting at the spine, in `rect`.
-fn paint_book(painter: &egui::Painter, rect: Rect, ink: Color32) {
-    let s = rect.height() / 32.0;
-    let c = rect.center();
-    let p = |x: f32, y: f32| egui::pos2(c.x + x * s, c.y + y * s);
-    let stroke = Stroke::new(1.5 * s.max(1.0), ink);
-    for side in [-1.0, 1.0] {
-        let page = vec![
-            p(0.0, -6.0),
-            p(10.0 * side, -9.0),
-            p(10.0 * side, 7.0),
-            p(0.0, 10.0),
-        ];
-        painter.add(Shape::closed_line(page, stroke));
-    }
 }
 
 // ---------------------------------------------------------------------------
@@ -236,7 +191,7 @@ fn header(ui: &mut Ui) -> bool {
             .max_rect(bar)
             .layout(Layout::right_to_left(Align::Center)),
         |ui| {
-            pressed = icon_button(ui, true).clicked();
+            pressed = units_icon_button(ui, true).clicked();
             ui.add_space(ITEM_SPACING_POINTS);
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 ui.set_clip_rect(ui.max_rect().intersect(ui.clip_rect()));
@@ -560,8 +515,6 @@ texts! {
     /// The guide's part of the text table.
     pub const TEXT;
 
-    /// The icon's name, its tooltip.
-    pub const ICON: TextEntry = entry("units.icon", "Units");
     /// The guide's heading.
     pub const HEADING: TextEntry = entry("units.heading", "Units");
     /// The line beside the heading.

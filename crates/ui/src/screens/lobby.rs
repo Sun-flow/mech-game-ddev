@@ -20,12 +20,12 @@ use session::view::{LobbyView, Place, PlayMode};
 use settings::TeamPatterns;
 use sim::Slot;
 
-use super::settings::shared::{
+use crate::Screen;
+use crate::base::context::{ScreenContext, text};
+use crate::base::controls::{
     Step, invite_job, paint_padlock, paint_tick, paint_underline, step_choice, stepper,
     success_line,
 };
-use crate::Screen;
-use crate::base::context::{ScreenContext, text};
 use crate::base::focus::{self, Group, GroupAxis};
 use crate::base::pieces::{
     Answer, Looks, NUMBER, TEAM_NAMES, confirmation_dialog, display_name, fill, paint_swatch,

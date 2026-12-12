@@ -10,7 +10,6 @@ use session::view::View;
 use settings::{Action, DisplayMode, KeyChord, Settings};
 
 use super::rows::{NumberSpec, Page, Row, modes, number_text, step_number, video_mode_text};
-use super::shared::Step;
 use super::*;
 use crate::base::access::harness::{
     Driven, Fixture, Shown, arrow_walk_down, check_screen, check_screen_with, chord, drive,
@@ -18,6 +17,7 @@ use crate::base::access::harness::{
 };
 use crate::base::access::text_table_problems;
 use crate::base::context::ScreenRequest;
+use crate::base::controls::Step;
 use crate::base::scale::SMALLEST_WINDOW;
 use crate::base::text::{TextOwner, TextPart};
 use crate::frame::{Monitor, VideoMode};

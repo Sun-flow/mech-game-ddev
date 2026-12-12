@@ -27,11 +27,11 @@ use session::view::{
 };
 use sim::{RoundOutcome, Slot, TeamId};
 
-use super::battle::{raw_sum, report_arena, sync_words, top_bar, unit_counts, warning_sign};
+use super::battle::{raw_sum, report_arena, sync_words, top_bar, unit_counts};
 use crate::base::context::{ScreenContext, text};
 use crate::base::pieces::{
-    Looks, NAME, NUMBER, TIME, clock, fill, kind_name, match_entry, match_name, paint_kind_icon,
-    team_swatch, thousands,
+    Looks, NAME, NUMBER, TIME, alert_words, clock, fill, kind_name, match_entry, match_name,
+    paint_kind_icon, team_swatch, thousands, warning_sign,
 };
 use crate::base::scale::{CHART_SEGMENT_GAP_POINTS, DAMAGE_CHART_ROWS_SHOWN};
 use crate::base::text::{TextEntry, entry, texts};
@@ -595,8 +595,7 @@ fn contents(
         ui.horizontal(|ui| {
             let (words, alert) = sync_words(line);
             if alert {
-                warning_sign(ui);
-                ui.label(RichText::new(words).color(colour(COLOURS.warning)));
+                alert_words(ui, &words);
             } else {
                 ui.label(RichText::new(words).color(colour(COLOURS.muted_text)));
             }
