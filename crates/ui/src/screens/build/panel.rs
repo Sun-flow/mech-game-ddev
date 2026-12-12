@@ -92,35 +92,6 @@ fn divider(ui: &mut Ui) {
     ui.add_space(ITEM_SPACING_POINTS / 2.0);
 }
 
-/// The techs the owner of `pack` has for its kind, in purchase order: what
-/// the match state holds, and for the local player the techs of the draft
-/// plan too.
-fn techs_of(build: &Build<'_>, pack: &FieldPack) -> Vec<Tech> {
-    let mut techs: Vec<Tech> = build
-        .state()
-        .player(pack.owner)
-        .map(|player| {
-            player
-                .techs
-                .iter()
-                .filter(|owned| owned.kind == pack.kind)
-                .map(|owned| owned.tech)
-                .collect()
-        })
-        .unwrap_or_default();
-    if pack.owner == build.slot() {
-        techs.extend(
-            build
-                .plan()
-                .techs
-                .iter()
-                .filter(|planned| planned.kind == pack.kind as u8)
-                .filter_map(|planned| Tech::from_number(planned.tech)),
-        );
-    }
-    techs
-}
-
 /// One selected pack: its kind, stats, statistics, and for an own pack the
 /// tech cards.
 fn one_pack(
@@ -136,7 +107,7 @@ fn one_pack(
         ui.label(muted(unit_count(kind)));
     });
     ui.add_space(ITEM_SPACING_POINTS / 2.0);
-    let techs = techs_of(build, selected);
+    let techs = build.techs_of(selected);
     stats(ui, kind, &techs);
     divider(ui);
     statistics(ui, build, selected.id);

@@ -26,6 +26,7 @@ use session::{Command, DraftEdit, EditRefusal};
 use settings::{Action, Bindings};
 use sim::data::{layout, pack, rule_constants};
 use sim::rules::army_value;
+use sim::state::{stats_with_techs, techs_of_kind};
 use sim::{Direction, Fx, MatchState, PackId, RoundPlan, SeatRow, Slot, Tech, UnitKind, Vec2};
 
 use crate::base::context::{ScreenContext, text};
@@ -161,10 +162,20 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
         }
     }
 
+    // The pointer over the floating panel is the panel's, not the pack's
+    // beneath it (Q146).
+    let hovered = shown.hovered.filter(|_| {
+        state.selection.is_empty()
+            || !ctx
+                .pointer_hover_pos()
+                .is_some_and(|at| regions.panel.contains(at))
+    });
     out.world = WorldOverlay {
         selection: state.selection.clone(),
         drag: shown.drag,
         grid: state.grid,
+        ranges: build.ranges(&state.selection, hovered),
+        carded_unit: None,
     };
     out.arena_view = scale::view_rect(regions.field, zoom);
 }
@@ -306,6 +317,44 @@ impl<'v> Build<'v> {
     /// reading the panel still work (section 10.5, "Locked in"; Q130).
     fn planning(&self) -> bool {
         self.phase.stage == BuildStage::Planning
+    }
+
+    /// The techs the owner of `pack` has for its kind, in purchase order:
+    /// what the match state holds, and for the local player the techs of
+    /// the draft plan too (section 10.5; Q139).
+    fn techs_of(&self, pack: &FieldPack) -> Vec<Tech> {
+        let mut techs: Vec<Tech> = self
+            .state()
+            .player(pack.owner)
+            .map(|player| techs_of_kind(&player.techs, pack.kind))
+            .unwrap_or_default();
+        if pack.owner == self.slot() {
+            techs.extend(
+                self.plan()
+                    .techs
+                    .iter()
+                    .filter(|planned| planned.kind == pack.kind as u8)
+                    .filter_map(|planned| Tech::from_number(planned.tech)),
+            );
+        }
+        techs
+    }
+
+    /// Section 10.5 (A128): the range circles of the selected packs and of
+    /// the pack under the pointer, each pack once, in that order, with its
+    /// units' attack range as the selected-pack panel counts it.
+    fn ranges(&self, selection: &[PackId], hovered: Option<PackId>) -> Vec<(PackId, Fx)> {
+        let mut ranges: Vec<(PackId, Fx)> = Vec::new();
+        for id in selection.iter().copied().chain(hovered) {
+            if ranges.iter().any(|&(listed, _)| listed == id) {
+                continue;
+            }
+            if let Some(pack) = self.pack(id) {
+                let range = stats_with_techs(pack.kind, &self.techs_of(pack)).range;
+                ranges.push((id, range));
+            }
+        }
+        ranges
     }
 
     fn pack(&self, id: PackId) -> Option<&FieldPack> {

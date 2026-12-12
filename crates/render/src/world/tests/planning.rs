@@ -102,6 +102,7 @@ impl Build {
             draft: &self.draft,
             draft_movable: true,
             selection,
+            ranges: &[],
             drag: None,
             grid: false,
             colours: COLOURS,
@@ -311,4 +312,82 @@ fn section_10_5_dragged_packs_are_drawn_at_their_place_plus_the_offset() {
         ),
         "outline"
     );
+}
+
+/// The triangles of the range circles (A128): the light marks colour at
+/// the circles' opacity.
+fn range_triangles(list: &DrawList) -> Vec<[f32; 2]> {
+    let colour = Rgba::translucent(light(), crate::world::planning::RANGE_OPACITY);
+    triangles(list)
+        .filter(|(_, c)| *c == colour)
+        .map(|(t, _)| {
+            [
+                (t[0][0] + t[1][0] + t[2][0]) / 3.0,
+                (t[0][1] + t[1][1] + t[2][1]) / 3.0,
+            ]
+        })
+        .collect()
+}
+
+/// Section 10.5 (A128): each unit of a pack in `ranges` has a dashed
+/// circle at its range, and where the circles of the pack overlap only
+/// their outer edge is drawn: every piece of the Strikers' circles lies on
+/// one of them (range 200) and inside none of the others.
+#[test]
+fn section_10_5_a_ringed_pack_shows_the_outer_edge_of_its_range_circles() {
+    let build = Build::new();
+    assert!(range_triangles(&frame_of(build.scene(&[]))).is_empty());
+
+    let ranges = [(PackId(id(0, 1).0), Fx::from_int(200))];
+    let mut scene = build.scene(&[]);
+    scene.ranges = &ranges;
+    let pieces = range_triangles(&frame_of(scene));
+    assert!(pieces.len() > 100, "{}", pieces.len());
+    let centres = units_of(UnitKind::Striker, STRIKERS);
+    for piece in &pieces {
+        let nearest = centres
+            .iter()
+            .map(|c| distance(*c, *piece))
+            .fold(f32::INFINITY, f32::min);
+        assert!(close(nearest, 200.0, 1.5), "{piece:?} at {nearest}");
+    }
+    // The outer edge reaches round every side: straight out from the
+    // pack's two end units and above and below its middle one.
+    let left = centres[0][0] - 200.0;
+    let right = centres[2][0] + 200.0;
+    let near = |p: [f32; 2]| pieces.iter().any(|q| distance(*q, p) < 8.0);
+    assert!(near([left, STRIKERS[1]]) || near([left, STRIKERS[1] + 10.0]));
+    assert!(near([right, STRIKERS[1]]) || near([right, STRIKERS[1] + 10.0]));
+    assert!(
+        near([STRIKERS[0], STRIKERS[1] - 200.0]) || near([STRIKERS[0] + 10.0, STRIKERS[1] - 200.0])
+    );
+}
+
+/// Section 10.5 (A128): the circles follow a pack while it is dragged.
+#[test]
+fn section_10_5_range_circles_follow_a_dragged_pack() {
+    let build = Build::new();
+    let dragged = [PackId(bruisers_id().0)];
+    let ranges = [(dragged[0], Fx::from_int(100))];
+    let offset = [0.0, 60.0];
+    let mut scene = build.scene(&dragged);
+    scene.ranges = &ranges;
+    scene.drag = Some(Drag {
+        packs: &dragged,
+        delta: at(offset[0], offset[1]),
+        valid: true,
+    });
+    let pieces = range_triangles(&frame_of(scene));
+    assert!(!pieces.is_empty());
+    let centres: Vec<[f32; 2]> = units_of(UnitKind::Bruiser, BRUISERS)
+        .into_iter()
+        .map(|c| shifted(c, offset))
+        .collect();
+    for piece in &pieces {
+        let nearest = centres
+            .iter()
+            .map(|c| distance(*c, *piece))
+            .fold(f32::INFINITY, f32::min);
+        assert!(close(nearest, 100.0, 1.5), "{piece:?} at {nearest}");
+    }
 }

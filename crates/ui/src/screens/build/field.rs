@@ -64,6 +64,9 @@ pub(super) enum Drag {
 pub(super) struct Shown {
     /// The packs being dragged.
     pub drag: Option<DragPreview>,
+    /// The pack under the pointer, while the pointer rests on the field
+    /// (section 10.5: its range circles, A128).
+    pub hovered: Option<PackId>,
 }
 
 /// What the arrow keys do in the field this frame.
@@ -324,6 +327,11 @@ pub(super) fn show(
     };
 
     if let Some(projection) = projection {
+        shown.hovered = response
+            .hover_pos()
+            .and_then(|pos| projection.to_world(pos))
+            .and_then(|point| pack_at(build, point))
+            .map(|pack| pack.id);
         paint_labels(ui, rect, state, build, projection);
     }
     if let Some(Drag::Box { origin, corner, .. }) = &state.drag {

@@ -507,6 +507,8 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     let carded = hovered.or_else(|| state.inspected.map(|inspected| inspected.unit));
     if let Some(unit) = carded.and_then(|id| battle.battle.unit(id)) {
         unit_card(context, in_match, &world, arena, unit);
+        // Section 10.6 (A128): its range circle, which `render` draws.
+        context.out.world.carded_unit = Some(unit.id);
     }
     context.ui.advance_cursor_after_rect(area);
 }

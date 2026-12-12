@@ -12,8 +12,8 @@ use settings::InterfaceSettings;
 
 use crate::look::Rgb;
 use sim::{
-    BattleEvent, BattleState, LayoutId, MatchState, PackId, RoundPlan, Slot, TeamId, UnitId, Vec2,
-    WallLayoutId,
+    BattleEvent, BattleState, Fx, LayoutId, MatchState, PackId, RoundPlan, Slot, TeamId, UnitId,
+    Vec2, WallLayoutId,
 };
 
 /// Everything one frame of the world is drawn from.
@@ -95,6 +95,12 @@ pub struct PlanningScene<'a> {
     /// [`PlanningColours::selection`]: any pack on the field can be
     /// selected.
     pub selection: &'a [PackId],
+    /// The packs whose units show a range circle, each with its units'
+    /// attack range, techs counted: every selected pack and the pack under
+    /// the pointer (section 10.5, A128). The circles are dashed, in the
+    /// light marks colour; where those of one pack overlap only their outer
+    /// edge is drawn. They follow a dragged pack.
+    pub ranges: &'a [(PackId, Fx)],
     /// The packs being dragged with the mouse, while a drag is under way.
     pub drag: Option<Drag<'a>>,
     /// Whether the grid is shown: lines every 10.
@@ -150,6 +156,10 @@ pub struct BattleScene<'a> {
     /// frame, in order: where a splash landed, where a unit died, which unit
     /// was hit.
     pub events: &'a [BattleEvent],
+    /// The unit whose card shows, if it is alive: a dashed circle at its
+    /// attack range is drawn about it, in the light marks colour (section
+    /// 10.6, A128).
+    pub carded_unit: Option<UnitId>,
 }
 
 /// The views of the debug panel (section 13.7). All are off by default.

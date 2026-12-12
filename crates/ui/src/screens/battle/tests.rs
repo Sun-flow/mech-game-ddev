@@ -487,6 +487,12 @@ fn section_10_6_a_hovered_unit_shows_its_card() {
     ] {
         assert!(shows(&harness, label), "no `{label}`");
     }
+    // A128: the unit whose card shows gets its range circle.
+    let carded = |harness: &egui_kittest::Harness<'_, _>| {
+        let shown: &crate::base::access::harness::Shown<Driven<State>> = harness.state();
+        shown.out.world.carded_unit
+    };
+    assert_eq!(carded(&harness), Some(shield_id));
     assert_eq!(
         harness.query_all_by_label("Kestrel").count(),
         3,
@@ -502,6 +508,7 @@ fn section_10_6_a_hovered_unit_shows_its_card() {
     harness.hover_at(egui::pos2(20.0, 300.0));
     harness.run_ok();
     assert!(!shows(&harness, "This round"));
+    assert_eq!(carded(&harness), None);
 }
 
 /// Section 10.6: `battle.inspect_next` first shows the living unit nearest
@@ -536,6 +543,9 @@ fn section_10_6_inspecting_by_key() {
     harness.run_ok();
     assert_eq!(inspected(&harness), nearest);
     assert!(shows(&harness, "This round"), "its card is shown");
+    // A128: a card asked for by key gets the range circle too.
+    let shown: &crate::base::access::harness::Shown<Driven<State>> = harness.state();
+    assert_eq!(shown.out.world.carded_unit, nearest);
     let ids: Vec<UnitId> = battle.units.iter().map(|unit| unit.id).collect();
     let start = ids
         .iter()

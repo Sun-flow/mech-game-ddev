@@ -134,7 +134,7 @@ pub fn world<'a>(
             Some(in_match.local_slot),
         ),
         PhaseView::Battle(battle) => (
-            render::frame::Scene::Battle(battle_scene(battle, events)),
+            render::frame::Scene::Battle(battle_scene(battle, events, overlay)),
             None,
         ),
         PhaseView::Result(result) => (render::frame::Scene::Battle(final_scene(result)), None),
@@ -175,6 +175,7 @@ fn planning_scene<'a>(
         draft: build.plan,
         draft_movable: build.stage == BuildStage::Planning,
         selection: &overlay.selection,
+        ranges: &overlay.ranges,
         drag: overlay.drag.as_ref().map(|drag| Drag {
             packs: &drag.packs,
             delta: drag.delta,
@@ -191,7 +192,11 @@ fn planning_scene<'a>(
 
 /// The arena of the Battle screen, with each unit between its last two tick
 /// positions (section 6.8).
-fn battle_scene<'a>(battle: &BattleView<'a>, events: &'a [BattleEvent]) -> BattleScene<'a> {
+fn battle_scene<'a>(
+    battle: &BattleView<'a>,
+    events: &'a [BattleEvent],
+    overlay: &WorldOverlay,
+) -> BattleScene<'a> {
     let fraction = battle.tick_fraction;
     let tick_fraction = if fraction.denominator == 0 {
         0.0
@@ -203,6 +208,7 @@ fn battle_scene<'a>(battle: &BattleView<'a>, events: &'a [BattleEvent]) -> Battl
         previous_positions: battle.previous_positions,
         tick_fraction,
         events,
+        carded_unit: overlay.carded_unit,
     }
 }
 
@@ -214,6 +220,7 @@ fn final_scene<'a>(result: &ResultView<'a>) -> BattleScene<'a> {
         previous_positions: &[],
         tick_fraction: 0.0,
         events: &[],
+        carded_unit: None,
     }
 }
 
