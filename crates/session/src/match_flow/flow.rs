@@ -27,6 +27,7 @@ use sim::{LayoutId, MatchState, Slot};
 use self::game::{Match, MatchPhase, MatchStep, first_phase};
 use self::lobby::{Lobby, LobbyStep};
 pub use self::statistics::{at_battle_start, damage_rows};
+pub use self::vote::ban_vote;
 use super::record::MatchRecord;
 use crate::command::{Command, Refusal};
 use crate::draft::DraftPlan;
@@ -40,10 +41,12 @@ mod fight;
 mod game;
 mod lobby;
 mod outcome;
+mod placings;
 mod statistics;
 #[cfg(test)]
 mod tests;
 mod views;
+mod vote;
 
 /// The state of the lobby and the match of one client. Its default is a
 /// session with no lobby and no match. Its private fields are package 21's.

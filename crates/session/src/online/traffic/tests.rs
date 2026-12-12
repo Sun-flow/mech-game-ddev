@@ -15,6 +15,7 @@ mod api {
         TransportInput, TransportRequest, draft, view,
     };
 }
+mod larger;
 #[path = "../../../tests/support/mod.rs"]
 mod support;
 
