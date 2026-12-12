@@ -118,6 +118,8 @@ pub enum Effect {
 #[derive(Debug, Default)]
 struct Shown {
     arena_view: ViewRect,
+    /// The parts of the arena view the interface covers.
+    arena_covers: Vec<ViewRect>,
     menu_open: bool,
     text_field_focused: bool,
     world: WorldOverlay,
@@ -258,14 +260,32 @@ impl Core {
     /// The middle button went down or up. `over_interface` says whether a
     /// panel of the interface floats under the cursor.
     pub fn middle_button(&mut self, pressed: bool, over_interface: bool) {
+        let over = self.over_interface(over_interface);
         self.input
-            .middle_button(pressed, self.shown.arena_view, over_interface);
+            .middle_button(pressed, self.shown.arena_view, over);
+    }
+
+    /// The right button went down or up: it drags the camera as the middle
+    /// button does (section 10.12; A123).
+    pub fn right_button(&mut self, pressed: bool, over_interface: bool) {
+        let over = self.over_interface(over_interface);
+        self.input
+            .right_button(pressed, self.shown.arena_view, over);
     }
 
     /// The wheel turned by `notches`; positive zooms in.
     pub fn wheel(&mut self, notches: f32, over_interface: bool) {
-        self.input
-            .wheel(notches, self.shown.arena_view, over_interface);
+        let over = self.over_interface(over_interface);
+        self.input.wheel(notches, self.shown.arena_view, over);
+    }
+
+    /// Whether the interface has the pointer: a layer of it floats under
+    /// the cursor (`floating`, which the window's event loop knows), or the
+    /// last frame said the interface covers that part of the arena view,
+    /// as the Build screen's selected-pack panel does (section 10.12,
+    /// "Whose the mouse is"; A123).
+    fn over_interface(&self, floating: bool) -> bool {
+        floating || self.input.cursor_is_in_any(&self.shown.arena_covers)
     }
 
     /// The window lost the keyboard focus.
@@ -423,6 +443,7 @@ impl Core {
             .interface_used(&out.keys_taken, out.text_field_focused, out.menu_open);
         self.shown = Shown {
             arena_view: out.arena_view,
+            arena_covers: out.arena_covers,
             menu_open: out.menu_open,
             text_field_focused: out.text_field_focused,
             world: out.world,

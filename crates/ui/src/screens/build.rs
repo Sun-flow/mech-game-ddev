@@ -155,6 +155,9 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     // so that it is on top and the pointer over it is its own; it never
     // changes the arena view (section 10.5; Q146).
     if !state.selection.is_empty() {
+        // Over the panel the wheel scrolls it and the camera neither zooms
+        // nor drags (section 10.12, "Whose the mouse is"; A123).
+        out.arena_covers.push(scale::view_rect(regions.panel, zoom));
         let mut panel_ui = region(ui, "build_panel", regions.panel);
         if let Some((kind, tech)) = panel::show(&mut panel_ui, state, &build, &looks) {
             state.buy_tech(&build, out, kind, tech, now_ms);
@@ -444,6 +447,15 @@ impl State {
         if !build.planning() && matches!(self.drag, Some(field::Drag::Packs { .. })) {
             self.drag = None;
         }
+        // A pack that an edit removed (a sale, an undone purchase) leaves a
+        // drag or a grab, which ends when no pack is left in it (section
+        // 10.5, "Grabbing"; A123).
+        if let Some(field::Drag::Packs { packs, .. }) = &mut self.drag {
+            packs.retain(|&id| build.pack(id).is_some_and(|pack| pack.this_round));
+            if packs.is_empty() {
+                self.drag = None;
+            }
+        }
         if self
             .notice
             .as_ref()
@@ -572,7 +584,8 @@ impl State {
         }
     }
 
-    /// Escape: cancels a drag, or else clears the selection; with neither it
+    /// Escape: cancels a drag or puts grabbed packs back, or else clears the
+    /// selection; with neither it
     /// is left for the escape menu
     /// (section 10.5, "Focus and the field").
     fn take_escape(&mut self, ctx: &egui::Context) {

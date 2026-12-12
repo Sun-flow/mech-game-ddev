@@ -654,7 +654,7 @@ fn q148_arrow_keys_move_packs_is_a_switch_on_the_controls_page() {
 
 /// Section 12.10, "Fixed keys and buttons", after Q136 and Q148: there is
 /// no placement ghost, so the list names none, nor a button that cancels a
-/// placement; the arrow keys pan the camera on the field unless the
+/// placement (A123: the right button drags the camera); the arrow keys pan the camera on the field unless the
 /// setting gives them to the selected packs.
 #[test]
 fn section_12_10_the_fixed_keys_name_no_ghost() {
@@ -679,10 +679,17 @@ fn section_12_10_the_fixed_keys_name_no_ghost() {
     assert_eq!(
         meaning("Left button"),
         Some(
-            "Buy from the shop, select and drag; a drag that starts on empty ground draws the selection box"
+            "Buy from the shop, select, drag and grab; a drag that starts on empty ground draws the selection box; a click on a selected pack grabs it, and the next click puts it down"
         )
     );
-    assert_eq!(meaning("Right button"), None);
+    // A123: the right button drags the camera as the middle button does,
+    // in place of Q172's "the right button has no use"; the wheel belongs
+    // to what is under the cursor.
+    assert_eq!(meaning("Right button"), Some("Drag the camera"));
+    assert_eq!(
+        meaning("Wheel"),
+        Some("Scroll the panel or list under the cursor; zoom over the arena")
+    );
     let names: Vec<_> = FIXED.iter().map(|(name, _)| text(name)).collect();
     assert_eq!(
         names,
@@ -694,6 +701,7 @@ fn section_12_10_the_fixed_keys_name_no_ghost() {
             "Shift",
             "Left button",
             "Middle button",
+            "Right button",
             "Wheel"
         ]
     );

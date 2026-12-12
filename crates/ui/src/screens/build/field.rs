@@ -35,17 +35,23 @@ pub(super) fn field_id() -> Id {
     Id::unique("build_screen_field")
 }
 
-/// A drag with the left button over the field.
+/// A drag with the left button over the field, or packs grabbed.
 #[derive(Clone, PartialEq, Debug)]
 pub(super) enum Drag {
-    /// Own packs of this round being moved together (section 10.5, "Move").
+    /// Own packs of this round being moved together (section 10.5, "Move"):
+    /// dragged with the button held, or grabbed, when they follow the
+    /// cursor with no button held until the next click places them
+    /// (section 10.5, "Grabbing"; A123).
     Packs {
         /// The packs.
         packs: Vec<PackId>,
-        /// The ground point where the drag started, in world units.
+        /// The ground point where the drag started or the packs were
+        /// grabbed, in world units.
         origin: WorldPoint,
         /// The offset so far, in whole world units.
         delta: Vec2,
+        /// Whether the packs are grabbed rather than dragged.
+        grabbed: bool,
     },
     /// A selection box, from where it started on the screen to where the
     /// pointer is, in points (UN16).
@@ -399,6 +405,20 @@ fn mouse(
     out: &mut UiOutput,
 ) {
     let shift = ctx.input(|input| input.modifiers.shift);
+    if matches!(state.drag, Some(Drag::Packs { grabbed: true, .. })) {
+        // Grabbed packs follow the cursor wherever it is, and the next
+        // left click on the field, or the release that ends a left drag
+        // on it, places them (section 10.5, "Grabbing"; A123).
+        if let Some(pointer) = ctx.input(|input| input.pointer.latest_pos()) {
+            follow_drag(state, projection, pointer);
+        }
+        if response.clicked_by(PointerButton::Primary)
+            || response.drag_stopped_by(PointerButton::Primary)
+        {
+            place_grabbed(state, build, out);
+        }
+        return;
+    }
     if response.drag_started_by(PointerButton::Primary) {
         let origin = ctx
             .input(|input| input.pointer.press_origin())
@@ -411,12 +431,19 @@ fn mouse(
     if response.drag_stopped_by(PointerButton::Primary) {
         end_drag(state, build, projection, out);
     } else if response.clicked_by(PointerButton::Primary) {
-        let picked = response
+        let ground = response
             .interact_pointer_pos()
-            .and_then(|pos| projection.to_world(pos))
+            .and_then(|pos| projection.to_world(pos));
+        let picked = ground
             .and_then(|point| pack_at(build, point))
             .map(|pack| pack.id);
         match (picked, shift) {
+            // A click on a pack that is already selected grabs the
+            // selection's movable packs; if none can be moved it only
+            // selects, as before (section 10.5, "Grabbing"; A123).
+            (Some(id), false)
+                if state.selection.contains(&id)
+                    && ground.is_some_and(|origin| grab(state, build, origin)) => {}
             (Some(id), false) => state.selection = vec![id],
             (Some(id), true) => {
                 if state.selection.contains(&id) {
@@ -459,6 +486,7 @@ fn start_drag(
                 packs: build.movable(&state.selection),
                 origin: ground,
                 delta: Vec2::ZERO,
+                grabbed: false,
             });
         }
         _ => {
@@ -529,8 +557,48 @@ fn end_drag(state: &mut State, build: &Build<'_>, projection: Projection, out: &
                     state.selection.push(id);
                 }
             }
+            // The box grabs the movable packs of the selection it leaves,
+            // Shift held or not (section 10.5, "Grabbing"; A123).
+            if let Some(origin) = projection.to_world(corner) {
+                grab(state, build, origin);
+            }
         }
         None => {}
+    }
+}
+
+/// Grabs the movable packs of the selection, with `origin` the ground point
+/// under the cursor: they keep their offset from it (section 10.5,
+/// "Grabbing"; A123). Returns whether any pack was grabbed.
+fn grab(state: &mut State, build: &Build<'_>, origin: WorldPoint) -> bool {
+    let packs = build.movable(&state.selection);
+    if packs.is_empty() {
+        return false;
+    }
+    state.drag = Some(Drag::Packs {
+        packs,
+        origin,
+        delta: Vec2::ZERO,
+        grabbed: true,
+    });
+    true
+}
+
+/// The click that places grabbed packs: the move is sent as one edit and
+/// the grab ends; an offset of 0 sends nothing and ends it; where the move
+/// would be refused nothing is sent and the packs stay grabbed (section
+/// 10.5, "Grabbing"; A123).
+fn place_grabbed(state: &mut State, build: &Build<'_>, out: &mut UiOutput) {
+    let Some(Drag::Packs { packs, delta, .. }) = &state.drag else {
+        return;
+    };
+    let (packs, delta) = (packs.clone(), *delta);
+    if delta == Vec2::ZERO
+        || state
+            .edit(out, build, DraftEdit::Move { packs, delta })
+            .is_ok()
+    {
+        state.drag = None;
     }
 }
 

@@ -1196,3 +1196,53 @@ fn a_space_or_arrow_key_with_no_binding_waits_for_nothing() {
     input.interface_used(&[], false, false);
     assert_eq!(input.take_actions(), Vec::new());
 }
+
+/// Section 10.12 (A123): the right button drags the camera as the middle
+/// button does; with both held the drag lasts until both are released, and
+/// a press of the other button joins a drag wherever the cursor is.
+#[test]
+fn a123_the_right_button_drags_like_the_middle_button() {
+    let mut input = InputLayer::new();
+    let battle = gate(InputState::Battle);
+    input.cursor_moved(Some(IN_ARENA));
+    input.right_button(true, ARENA, false);
+    assert_eq!(input.camera_input(battle, &[]).drag, Some(IN_ARENA));
+    input.cursor_moved(Some(ON_TOP_BAR));
+    input.middle_button(true, ARENA, false);
+    input.right_button(false, ARENA, false);
+    assert_eq!(input.camera_input(battle, &[]).drag, Some(ON_TOP_BAR));
+    input.middle_button(false, ARENA, false);
+    assert_eq!(input.camera_input(battle, &[]).drag, None);
+
+    // Not from outside the arena or over the interface.
+    input.right_button(true, ARENA, false);
+    assert_eq!(input.camera_input(battle, &[]).drag, None);
+    input.right_button(false, ARENA, false);
+    input.cursor_moved(Some(IN_ARENA));
+    input.right_button(true, ARENA, true);
+    assert_eq!(input.camera_input(battle, &[]).drag, None);
+    input.right_button(false, ARENA, false);
+
+    input.right_button(true, ARENA, false);
+    input.focus_lost();
+    assert_eq!(input.camera_input(battle, &[]).drag, None);
+}
+
+/// Section 10.12, "Whose the mouse is" (A123): the parts of the arena view
+/// the interface covers are found by the cursor.
+#[test]
+fn a123_the_cursor_over_a_covered_part_of_the_arena() {
+    let mut input = InputLayer::new();
+    let cover = ViewRect {
+        x: IN_ARENA.x - 5.0,
+        y: IN_ARENA.y - 5.0,
+        width: 10.0,
+        height: 10.0,
+    };
+    assert!(!input.cursor_is_in_any(&[cover]));
+    input.cursor_moved(Some(IN_ARENA));
+    assert!(input.cursor_is_in_any(&[cover]));
+    assert!(!input.cursor_is_in_any(&[]));
+    input.cursor_moved(Some(ON_TOP_BAR));
+    assert!(!input.cursor_is_in_any(&[cover]));
+}

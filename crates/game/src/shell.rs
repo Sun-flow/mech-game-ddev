@@ -214,6 +214,15 @@ impl ApplicationHandler for Shell {
                 self.core
                     .middle_button(state == ElementState::Pressed, over_interface);
             }
+            WindowEvent::MouseInput {
+                state,
+                button: MouseButton::Right,
+                ..
+            } => {
+                let over_interface = view.pointer_over_interface();
+                self.core
+                    .right_button(state == ElementState::Pressed, over_interface);
+            }
             WindowEvent::MouseWheel { delta, .. } => {
                 let notches = match delta {
                     MouseScrollDelta::LineDelta(_, lines) => lines,
@@ -496,7 +505,8 @@ impl View {
 
     /// Whether something of the interface that floats over the arena (a
     /// card, a dialog, the chat) is under the cursor: the wheel and the
-    /// middle button are the interface's there, not the camera's.
+    /// middle and right buttons are the interface's there, not the
+    /// camera's (section 10.12; A123).
     fn pointer_over_interface(&self) -> bool {
         self.ctx
             .pointer_latest_pos()

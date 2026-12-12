@@ -29,7 +29,7 @@ use crate::base::access::harness::{
 use crate::base::access::text_table_problems;
 use crate::base::text::{TextOwner, parts};
 use crate::base::{focus, scale};
-use crate::frame::{UiInput, UiOutput};
+use crate::frame::{DragPreview, UiInput, UiOutput};
 
 // ---------------------------------------------------------------------------
 // The match the tests play: the mockups' match at round 3 (section 15.4,
@@ -1672,6 +1672,11 @@ fn un16_a_drag_box_selects_own_packs_of_this_round() {
         selection(&harness),
         vec![FIRST_NEW, PackId(FIRST_NEW.0 + 18)]
     );
+    // The box grabbed them (A123); Escape puts them back and keeps the
+    // selection, so the next box starts a selection box, not a placing.
+    assert!(harness.state().out.world.drag.is_some());
+    escape(&mut harness);
+    assert!(harness.state().out.world.drag.is_none());
     // Clear of the panel, which floats over the arena's right edge while
     // packs are selected (Q146).
     let from = on_screen(&harness, 30.0, 1150.0);
@@ -1933,4 +1938,175 @@ fn outside_the_build_phase_the_screen_draws_nothing() {
     );
     harness.run_ok();
     assert_eq!(harness.state().out, UiOutput::default());
+}
+
+// ---------------------------------------------------------------------------
+// Grabbing (section 10.5, "Grabbing"; A123).
+// ---------------------------------------------------------------------------
+
+/// The pointer moves to `at` with no button held.
+fn hover(harness: &mut Harness<'_, Driver>, at: Pos2) {
+    harness.event(Event::PointerMoved(at));
+    harness.run_ok();
+}
+
+fn grabbed(harness: &Harness<'_, Driver>) -> Option<DragPreview> {
+    harness.state().out.world.drag.clone()
+}
+
+/// A123: a click on a pack that is already selected grabs it; it follows
+/// the cursor with no button held, keeping its offset from it, and the
+/// next click places it as one move.
+#[test]
+fn a123_a_click_on_a_selected_pack_grabs_it_and_the_next_click_places_it() {
+    let mut harness = started(|driver| driver.place(UnitKind::Chaff, 100, 300, false));
+    let on_pack = on_screen(&harness, 110.0, 300.0);
+    click_at(&mut harness, on_pack, PointerButton::Primary, false);
+    assert_eq!(selection(&harness), vec![FIRST_NEW]);
+    assert!(grabbed(&harness).is_none());
+    click_at(&mut harness, on_pack, PointerButton::Primary, false);
+    let preview = grabbed(&harness).expect("grabbed");
+    assert_eq!(
+        (preview.packs, preview.delta),
+        (vec![FIRST_NEW], Vec2::ZERO)
+    );
+    // Followed with no button held, by the offset from where it was grabbed.
+    let free = on_screen(&harness, 130.0, 1300.0);
+    hover(&mut harness, free);
+    let preview = grabbed(&harness).expect("still grabbed");
+    assert_eq!(preview.delta, point(20, 1000));
+    assert!(preview.valid);
+    assert!(edits(&harness).is_empty());
+    click_at(&mut harness, free, PointerButton::Primary, false);
+    assert_eq!(
+        edits(&harness),
+        vec![DraftEdit::Move {
+            packs: vec![FIRST_NEW],
+            delta: point(20, 1000),
+        }]
+    );
+    assert!(grabbed(&harness).is_none());
+    assert_eq!(selection(&harness), vec![FIRST_NEW]);
+}
+
+/// A123: a double click on a pack that is not selected selects it with the
+/// first click and grabs it with the second.
+#[test]
+fn a123_a_double_click_selects_then_grabs() {
+    let mut harness = started(|driver| driver.place(UnitKind::Chaff, 100, 300, false));
+    let on_pack = on_screen(&harness, 100.0, 300.0);
+    click_at(&mut harness, on_pack, PointerButton::Primary, false);
+    click_at(&mut harness, on_pack, PointerButton::Primary, false);
+    assert_eq!(grabbed(&harness).expect("grabbed").packs, vec![FIRST_NEW]);
+}
+
+/// A123 and R8.27: a pack that cannot be moved is never grabbed; a second
+/// click on it only selects it again.
+#[test]
+fn a123_a_locked_pack_is_not_grabbed() {
+    let mut harness = started(|_| {});
+    let strikers = on_screen(&harness, 300.0, 600.0);
+    click_at(&mut harness, strikers, PointerButton::Primary, false);
+    click_at(&mut harness, strikers, PointerButton::Primary, false);
+    assert_eq!(selection(&harness), vec![STRIKERS]);
+    assert!(grabbed(&harness).is_none());
+}
+
+/// A123: a click where the move would be refused sends nothing and leaves
+/// the packs grabbed; Escape puts them back and keeps the selection.
+#[test]
+fn a123_a_refused_spot_keeps_the_grab_and_escape_puts_it_back() {
+    let mut harness = started(|driver| driver.place(UnitKind::Chaff, 100, 300, false));
+    let on_pack = on_screen(&harness, 100.0, 300.0);
+    click_at(&mut harness, on_pack, PointerButton::Primary, false);
+    click_at(&mut harness, on_pack, PointerButton::Primary, false);
+    let over_strikers = on_screen(&harness, 300.0, 600.0);
+    hover(&mut harness, over_strikers);
+    assert!(!grabbed(&harness).expect("grabbed").valid);
+    click_at(&mut harness, over_strikers, PointerButton::Primary, false);
+    assert!(edits(&harness).is_empty());
+    assert!(grabbed(&harness).is_some());
+    escape(&mut harness);
+    assert!(grabbed(&harness).is_none());
+    assert!(!harness.state().escape_left);
+    assert_eq!(selection(&harness), vec![FIRST_NEW]);
+    assert!(edits(&harness).is_empty());
+}
+
+/// A123: the drag box grabs the movable packs it selects, which then move
+/// together by the next click.
+#[test]
+fn a123_the_drag_box_grabs_what_it_selects() {
+    let mut harness = started(|driver| {
+        driver.place(UnitKind::Chaff, 100, 300, false);
+        driver.place(UnitKind::Chaff, 100, 700, false);
+    });
+    let from = on_screen(&harness, 30.0, 250.0);
+    let to = on_screen(&harness, 400.0, 800.0);
+    drag(&mut harness, from, to, Modifiers::NONE);
+    harness.run_ok();
+    drop_at(&mut harness, to, Modifiers::NONE);
+    let both = vec![FIRST_NEW, PackId(FIRST_NEW.0 + 18)];
+    // The box also covers the locked Strikers, which are not selected.
+    assert_eq!(selection(&harness), both);
+    let preview = grabbed(&harness).expect("grabbed");
+    assert_eq!((preview.packs, preview.delta), (both.clone(), Vec2::ZERO));
+    let lower = on_screen(&harness, 400.0, 1300.0);
+    hover(&mut harness, lower);
+    click_at(&mut harness, lower, PointerButton::Primary, false);
+    assert_eq!(
+        edits(&harness),
+        vec![DraftEdit::Move {
+            packs: both,
+            delta: point(0, 500),
+        }]
+    );
+    assert!(grabbed(&harness).is_none());
+}
+
+/// A123: grabbed packs can be rotated from the toolbar's key while they
+/// follow the cursor; selling them ends the grab; buying puts them back.
+#[test]
+fn a123_edits_while_grabbed() {
+    let mut harness = started(|driver| driver.place(UnitKind::Chaff, 100, 300, false));
+    let on_pack = on_screen(&harness, 100.0, 300.0);
+    click_at(&mut harness, on_pack, PointerButton::Primary, false);
+    click_at(&mut harness, on_pack, PointerButton::Primary, false);
+    act(&mut harness, &[Action::BuildRotate]);
+    assert_eq!(
+        edits(&harness),
+        vec![DraftEdit::Rotate {
+            packs: vec![FIRST_NEW]
+        }]
+    );
+    assert!(grabbed(&harness).is_some());
+    act(&mut harness, &[Action::BuildSell]);
+    harness.run_ok();
+    assert!(grabbed(&harness).is_none());
+
+    let mut harness = started(|driver| driver.place(UnitKind::Chaff, 100, 300, false));
+    let on_pack = on_screen(&harness, 100.0, 300.0);
+    click_at(&mut harness, on_pack, PointerButton::Primary, false);
+    click_at(&mut harness, on_pack, PointerButton::Primary, false);
+    to_the_shop(&mut harness);
+    key(&mut harness, Modifiers::NONE, Key::Enter);
+    assert!(grabbed(&harness).is_none());
+}
+
+/// Section 10.12, "Whose the mouse is" (A123): while the panel shows it is
+/// reported as covering the arena view, so the wheel scrolls it and does
+/// not zoom; with no selection nothing covers the arena.
+#[test]
+fn a123_the_panel_covers_the_arena_for_the_wheel() {
+    let mut harness = started(|_| {});
+    assert!(harness.state().out.arena_covers.is_empty());
+    act(&mut harness, &[Action::BuildNextPack]);
+    let covers = harness.state().out.arena_covers.clone();
+    let view = harness.state().out.arena_view;
+    let full = harness.state().full;
+    assert_eq!(covers.len(), 1);
+    let panel = covers[0];
+    assert_eq!(panel.x + panel.width, view.x + view.width);
+    assert_eq!((panel.y, panel.height), (view.y, view.height));
+    assert!(panel.x > full.right() - PANEL_POINTS - 1.0);
 }
