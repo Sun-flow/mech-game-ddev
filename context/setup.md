@@ -31,6 +31,8 @@ How to work in this repository. One set of rules is in force: this folder. The o
 - Test command (the gate for every new or rewritten file): `cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test`
 - Fast type-check while working: `cargo check`
 - On Windows, `cargo test` at full parallelism can run the linker out of memory (LNK1102, seen on a 23 GB machine on 2026-12-11); add `-j 2`.
+- Dependencies and `sim` are compiled with optimization in the development profile (`SPECS.md` 13.8), so the first build in a fresh target folder takes about six minutes on 4 cores and later ones are incremental; the whole test run then takes about a minute (it took seven before, 2026-12-12).
+- While fixing, run only what failed: one crate (`cargo test -p ui`) or one test by name (`cargo test -p ui -- router::tests`). Pass the same packages each time: `-p ui` alone and `--workspace` select different dependency features, so switching between them compiles the dependencies again once for each.
 
 ## Rules that are easy to break
 

@@ -30,6 +30,19 @@ edition = "2024"
 rust-version = "1.100.1"
 publish = false
 
+# SPECS.md section 13.8: `cargo test` and the debug harness compile every
+# dependency and `sim` at optimization level 2. Debug assertions and overflow
+# checks stay on, as everywhere in the development profile. The interface's
+# tests drive egui, which unoptimized made them take minutes; `sim` is integer
+# arithmetic only (section 6.1), so its results do not depend on this, and the
+# golden digests check it. The other workspace crates stay unoptimized, so an
+# edit to one of them rebuilds quickly. Release builds are not affected.
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.dev.package.sim]
+opt-level = 2
+
 # Cargo's unused-dependency lint is on: package 33 turned it back on once
 # every crate was built.
 [workspace.lints.cargo]
