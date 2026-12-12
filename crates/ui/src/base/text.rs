@@ -44,7 +44,7 @@ pub struct TextPart {
 
 /// The whole text table: the base's part, then the part of each screen of
 /// section 10 in the order of [`Screen::SECTION_10`].
-pub fn parts() -> [TextPart; 10] {
+pub fn parts() -> [TextPart; 11] {
     let screen = |screen: Screen, entries: &'static [TextEntry]| TextPart {
         owner: TextOwner::Screen(screen),
         entries,
@@ -63,5 +63,6 @@ pub fn parts() -> [TextPart; 10] {
         screen(Screen::GameOver, screens::game_over::TEXT),
         screen(Screen::Settings, screens::settings::TEXT),
         screen(Screen::EscapeMenu, screens::escape_menu::TEXT),
+        screen(Screen::Feedback, screens::feedback::TEXT),
     ]
 }

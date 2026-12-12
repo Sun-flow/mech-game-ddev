@@ -25,8 +25,8 @@ use ui::debug::{
     DebugRequest, DebugViewChoices, SandboxRequest, SandboxSetup, SandboxSide, SandboxSpeed,
 };
 use ui::frame::{
-    AppRequest, AppStatus, DebugTimings, DragPreview, Monitor, UiInput, UiOutput, VideoMode,
-    WorldOverlay,
+    AppRequest, AppStatus, DebugTimings, DragPreview, FeedbackAnswers, FeedbackSave,
+    FeedbackStatus, Monitor, OfferedFile, UiInput, UiOutput, VideoMode, WorldOverlay,
 };
 use ui::screens::build::{HINT_LINE, Hint, HintEffect, HintKey};
 use ui::{Screen, Ui};
@@ -35,10 +35,11 @@ use ui::{Screen, Ui};
 // The screen list (section 10).
 // ---------------------------------------------------------------------------
 
-/// Sections 10.2 to 10.10: the nine screens, in the order of the sections.
-/// (10.11 chat is a panel, 10.12 the camera and 10.13 the layout rules.)
+/// Sections 10.2 to 10.10 and 10.14: the ten screens, in the order of the
+/// sections. (10.11 chat is a panel, 10.12 the camera and 10.13 the layout
+/// rules.)
 #[test]
-fn section_10_the_screen_list_is_the_screens_of_sections_10_2_to_10_10() {
+fn section_10_the_screen_list_is_the_screens_of_sections_10_2_to_10_10_and_10_14() {
     let screens = [
         (Screen::MainMenu, "10.2 Main menu and the Join panel"),
         (Screen::Lobby, "10.3 Lobby"),
@@ -49,8 +50,9 @@ fn section_10_the_screen_list_is_the_screens_of_sections_10_2_to_10_10() {
         (Screen::GameOver, "10.8 Game over"),
         (Screen::Settings, "10.9 Settings and display modes"),
         (Screen::EscapeMenu, "10.10 Escape menu"),
+        (Screen::Feedback, "10.14 Feedback"),
     ];
-    assert_eq!(Screen::SECTION_10.len(), 9);
+    assert_eq!(Screen::SECTION_10.len(), 10);
     for (index, (screen, section)) in screens.into_iter().enumerate() {
         assert_eq!(Screen::SECTION_10[index], screen, "{section}");
         assert!(!screen.is_debug(), "{section} is not a debug screen");
@@ -62,9 +64,9 @@ fn section_10_the_screen_list_is_the_screens_of_sections_10_2_to_10_10() {
 /// checks. It is the only screen besides those of section 10.
 #[test]
 fn section_13_7_the_sandbox_is_the_one_debug_screen() {
-    assert_eq!(Screen::ALL.len(), 10);
-    assert_eq!(Screen::ALL[..9], Screen::SECTION_10);
-    assert_eq!(Screen::ALL[9], Screen::Sandbox);
+    assert_eq!(Screen::ALL.len(), 11);
+    assert_eq!(Screen::ALL[..10], Screen::SECTION_10);
+    assert_eq!(Screen::ALL[10], Screen::Sandbox);
     assert!(Screen::Sandbox.is_debug());
     for (index, screen) in Screen::ALL.iter().enumerate() {
         let first = Screen::ALL.iter().position(|other| other == screen);
@@ -81,6 +83,7 @@ fn section_13_7_the_sandbox_is_the_one_debug_screen() {
             | Screen::GameOver
             | Screen::Settings
             | Screen::EscapeMenu
+            | Screen::Feedback
             | Screen::Sandbox => {}
         }
     }
@@ -165,8 +168,8 @@ fn section_15_6_each_screen_has_its_own_part_of_the_text_table() {
     let parts = parts();
     assert_eq!(
         parts.len(),
-        10,
-        "the base and the nine screens of section 10"
+        11,
+        "the base and the ten screens of section 10"
     );
     assert_eq!(parts[0].owner, TextOwner::Base);
     for (index, screen) in Screen::SECTION_10.iter().enumerate() {
@@ -305,6 +308,13 @@ fn what_only_game_knows_is_handed_in() {
             refresh_mhz: 60_000,
         }],
     }];
+    // Section 10.14: the files the Feedback screen offers, by file name.
+    let offered = [OfferedFile {
+        kind: protocol::feedback::AttachmentType::Diagnostics,
+        name: "diag-20261211-main.log".to_string(),
+        bytes: 1_500,
+        holds_addresses: true,
+    }];
     let app = AppStatus {
         game_version: "0.2.0",
         debug_tools: false,
@@ -317,6 +327,15 @@ fn what_only_game_knows_is_handed_in() {
         kept_match_file: Some("match-20261210-120000-0a1b2c3d.mgm"),
         match_file_unreadable: false,
         timings: DebugTimings::default(),
+        crash_offer: true,
+        feedback: FeedbackStatus {
+            offered: &offered,
+            save: FeedbackSave::Saved {
+                file: "feedback-20261211-101500.json",
+                bytes: 2_048,
+            },
+            browser_failed: false,
+        },
     };
     assert_eq!(app.monitors.len(), 1);
 
@@ -594,6 +613,26 @@ fn every_request_a_screen_makes_of_game() {
         (AppRequest::CancelKeyCapture, "10.9 Escape cancels"),
         (AppRequest::OpenDataFolder, "10.9 Open data folder"),
         (
+            AppRequest::OpenFeedback { after_crash: false },
+            "10.14 opening the Feedback screen",
+        ),
+        (
+            AppRequest::SaveFeedback(Box::new(FeedbackAnswers {
+                kind: protocol::feedback::FeedbackKind::Balance,
+                severity: None,
+                screen: protocol::feedback::FeedbackScreen::All,
+                repeats: None,
+                ratings: protocol::feedback::Ratings::default(),
+                details: String::new(),
+                wanted: String::new(),
+                attach: Vec::new(),
+                settings: true,
+            })),
+            "10.14 Save",
+        ),
+        (AppRequest::SendFeedbackOnGitHub, "10.14 Send on GitHub"),
+        (AppRequest::ShowFeedbackFile, "10.14 Send it myself"),
+        (
             AppRequest::Debug(DebugRequest::Sandbox(SandboxRequest::Step)),
             "13.7 debug tools",
         ),
@@ -612,6 +651,10 @@ fn every_request_a_screen_makes_of_game() {
             | AppRequest::CaptureKey
             | AppRequest::CancelKeyCapture
             | AppRequest::OpenDataFolder
+            | AppRequest::OpenFeedback { .. }
+            | AppRequest::SaveFeedback(_)
+            | AppRequest::SendFeedbackOnGitHub
+            | AppRequest::ShowFeedbackFile
             | AppRequest::Debug(_) => {}
         }
     }

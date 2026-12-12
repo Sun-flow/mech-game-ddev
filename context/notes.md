@@ -31,7 +31,7 @@ What a session could not learn from the code, git or a command. Write an item in
 
 ## Where the code misleads
 
-- Nothing recorded yet. (2026-12-11)
+- egui's `top_modal_layer()` reports the previous frame, so a check "is a dialog showing?" made in the router (F8, `feedback.open`) sees a dialog one frame late; and `game` carries out the interface's requests at the start of the next frame, before it reads the worker's answers, so a screen must not assume its request and the answer arrive in different frames (package 36 found this as a Feedback screen stuck on "Saving..."). (2026-12-11)
 
 ## Hazards
 

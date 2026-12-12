@@ -9,6 +9,7 @@ mod cli;
 mod clock;
 mod core;
 mod display;
+mod feedback;
 mod input;
 mod keys;
 mod logsink;
@@ -72,6 +73,15 @@ fn main() -> ExitCode {
     }
     // What the start could only say once the log runs.
     start.report();
+    // Section 13.1 (Q230): once the log holds its lock, `INSTANCE.running`
+    // marks this run; one left by a run that did not close cleanly is
+    // `unclean_exit` and the main menu's offer of a report. A replay and the
+    // bench scene write no such file.
+    let writes_marker = options.replay.is_none() && options.bench_scene.is_none();
+    let (unclean_exit, events) = startup::mark_running(log.as_ref(), writes_marker);
+    for event in events {
+        log.event(event);
+    }
 
     let mut core = Core::new(
         CoreConfig {
@@ -83,6 +93,8 @@ fn main() -> ExitCode {
             settings_path,
             log_dir_custom,
             transports: transport::TransportFactory::network(),
+            unclean_exit,
+            running_marker: writes_marker,
         },
         Box::new(OsRandom),
         log,

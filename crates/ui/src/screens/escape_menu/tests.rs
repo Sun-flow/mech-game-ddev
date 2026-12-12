@@ -231,7 +231,11 @@ fn section_13_3_the_menu_in_a_replay() {
     assert!(shows(&harness, "Paused"));
     assert!(!shows(&harness, "Surrender"));
     assert!(!shows(&harness, "Leave match"));
-    assert_eq!(stops(&mut harness), ["Resume", "Settings", "Leave replay"]);
+    assert_eq!(
+        stops(&mut harness),
+        ["Resume", "Settings", "Send feedback", "Leave replay"]
+    );
+    press(&mut harness, Modifiers::NONE, Key::Tab);
     press(&mut harness, Modifiers::NONE, Key::Tab);
     press(&mut harness, Modifiers::NONE, Key::Tab);
     assert_eq!(focused(&harness).as_deref(), Some("Leave replay"));
@@ -259,25 +263,51 @@ fn section_10_10_the_contents() {
     assert!(harness.state().state.menu_open);
     assert_eq!(
         stops(&mut harness),
-        ["Resume", "Settings", "Surrender", "Leave match"]
+        [
+            "Resume",
+            "Settings",
+            "Send feedback",
+            "Surrender",
+            "Leave match"
+        ]
     );
 }
 
 /// Section 10.10: Resume returns to the screen underneath; Settings opens
 /// Settings.
 #[test]
-fn section_10_10_resume_and_settings() {
+fn section_10_10_resume_settings_and_send_feedback() {
     let sample = SampleMatch::new();
     let view = sample.view(ban_phase(), OnlineView::default());
     let mut harness = driven_harness(&view, Fixture::default(), show);
     press(&mut harness, Modifiers::NONE, Key::Enter);
     press(&mut harness, Modifiers::NONE, Key::Tab);
     press(&mut harness, Modifiers::NONE, Key::Enter);
+    press(&mut harness, Modifiers::NONE, Key::Tab);
+    press(&mut harness, Modifiers::NONE, Key::Enter);
     assert_eq!(
         harness.state().state.screens,
-        [ScreenRequest::Close, ScreenRequest::Open(Screen::Settings)]
+        [
+            ScreenRequest::Close,
+            ScreenRequest::Open(Screen::Settings),
+            ScreenRequest::Open(Screen::Feedback),
+        ]
     );
     assert!(harness.state().state.commands.is_empty());
+
+    // Section 13.3: also over a replay.
+    let (battle, result) = replay_view(&sample);
+    let view = as_replay(sample.view(
+        result_phase(&battle, &result, ResultClock::Running { left_ms: 4_000 }),
+        OnlineView::default(),
+    ));
+    let mut harness = driven_harness(&view, Fixture::default(), show);
+    harness.get_by_label("Send feedback").click();
+    harness.run_ok();
+    assert_eq!(
+        harness.state().state.screens,
+        [ScreenRequest::Open(Screen::Feedback)]
+    );
 }
 
 /// Section 10.10, Confirming: Surrender asks "Surrender? You will lose this
@@ -299,6 +329,7 @@ fn section_10_10_surrender_after_confirming() {
 
     // By keyboard: Cancel gives focus back to Surrender (R11.6).
     let mut harness = driven_harness(&view, Fixture::default(), show);
+    press(&mut harness, Modifiers::NONE, Key::Tab);
     press(&mut harness, Modifiers::NONE, Key::Tab);
     press(&mut harness, Modifiers::NONE, Key::Tab);
     assert_eq!(focused(&harness).as_deref(), Some("Surrender"));
@@ -390,7 +421,10 @@ fn r7_21_surrender_disabled_with_its_note() {
         if !debug_tools {
             assert!(!shows_part(&harness, "confirmed"), "Q203");
         }
-        assert_eq!(stops(&mut harness), ["Resume", "Settings", "Leave match"]);
+        assert_eq!(
+            stops(&mut harness),
+            ["Resume", "Settings", "Send feedback", "Leave match"]
+        );
         harness.get_by_label("Surrender").click();
         harness.run_ok();
         assert!(!shows(&harness, "Surrender? You will lose this match."));
