@@ -29,8 +29,8 @@ use sim::data::{Category, ProjectileKind, UnitKind, category, pack, packs, unit_
 use crate::base::context::{ScreenContext, text};
 use crate::base::focus::{Group, GroupAxis, scroll_into_view};
 use crate::base::pieces::{
-    NUMBER, banner_is_alert, banner_text, clock, faded_painter, fill, kind_name, match_entry,
-    match_name, paint_kind_icon, team_swatch, thousands, warning_sign,
+    NUMBER, banner_is_alert, banner_text, clock, decimal, faded_painter, fill, kind_name,
+    match_entry, match_name, paint_kind_icon, team_swatch, thousands, warning_sign, whole,
 };
 use crate::base::scale::MATCH_BAR_HEIGHT_POINTS;
 use crate::base::text::{TextEntry, entry, texts};
@@ -128,23 +128,6 @@ texts! {
 
     /// The role: the Interceptor (R8.7).
     pub const ROLE_INTERCEPTS: TextEntry = entry("draft_ban.role.intercepts", "shoots down rockets");
-}
-
-/// A whole number of the data, as the interface writes it: "2,200". The
-/// tables hold whole numbers where the interface shows them; a fraction is
-/// cut off.
-pub(crate) fn whole(value: Fx) -> String {
-    thousands(i64::from(value.raw() >> Fx::FRACTION_BITS))
-}
-
-/// A number with a fraction, such as attacks per second: two decimals at
-/// most and one at least, "1.0", "1.5", "0.75".
-pub(crate) fn decimal(value: Fx) -> String {
-    let shown = format!("{:.2}", f64::from(value.raw()) / f64::from(Fx::ONE.raw()));
-    match shown.strip_suffix('0') {
-        Some(cut) if !cut.ends_with('.') => cut.to_string(),
-        _ => shown,
-    }
 }
 
 /// Section 10.4: the role of a kind, put together from data: its category

@@ -25,14 +25,14 @@ use session::view::{
 use settings::Action;
 use sim::{MatchState, PackId, RoundOutcome, Slot, TeamId, UnitId, UnitKind};
 
-use super::battle::raw_sum;
 use super::draft_ban::top_centre_lines;
 use crate::Screen;
 use crate::base::context::{ScreenContext, text};
 use crate::base::focus::{self, Group, GroupAxis};
 use crate::base::pieces::{
     Looks, NAME, NUMBER, SWATCH_POINTS, alert_words, fill, kind_name, match_entry, match_name,
-    pack_name, paint_kind_icon, paint_swatch, team_colour, team_swatch, thousands, warning_sign,
+    pack_name, paint_kind_icon, paint_swatch, raw_sum, team_colour, team_swatch, thousands,
+    warning_sign,
 };
 use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{

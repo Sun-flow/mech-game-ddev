@@ -27,6 +27,7 @@ use crate::base::access::harness::{
     Fixture, arrow_walk_down, check_screen, chord, focused_label, press, tab_cycle,
 };
 use crate::base::access::text_table_problems;
+use crate::base::pieces::number;
 use crate::base::text::{TextOwner, parts};
 use crate::base::{focus, scale};
 use crate::frame::{DragPreview, UiInput, UiOutput};

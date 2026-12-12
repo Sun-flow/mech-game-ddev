@@ -30,8 +30,8 @@ use sim::{BattleEvent, BattleState, Fx, Unit, UnitId};
 use crate::base::context::{ScreenContext, text};
 use crate::base::focus::{self, Group, GroupAxis};
 use crate::base::pieces::{
-    NAME, NUMBER, alert_words, clock, closed_chat_top, fill, hud_order, kind_name, match_entry,
-    match_name, match_top_bar, team_swatch, thousands,
+    NAME, NUMBER, alert_words, clock, closed_chat_top, fill, hp, hud_order, kind_name, match_entry,
+    match_name, match_top_bar, raw_sum, team_swatch, thousands, world_units,
 };
 use crate::base::scale::{self, MATCH_BAR_HEIGHT_POINTS};
 use crate::base::text::{TextEntry, entry, texts};
@@ -180,22 +180,6 @@ pub const SPEEDS: [BattleSpeed; 3] = [BattleSpeed::X1, BattleSpeed::X2, BattleSp
 // ---------------------------------------------------------------------------
 // Numbers.
 // ---------------------------------------------------------------------------
-
-/// A value of the simulation as a float, for drawing.
-fn float(value: Fx) -> f32 {
-    value.raw() as f32 / Fx::ONE.raw() as f32
-}
-
-/// A summed statistic, a raw `Fx` sum, as a whole number cut down: "2,930".
-pub fn raw_sum(raw: i64) -> String {
-    thousands(raw >> Fx::FRACTION_BITS)
-}
-
-/// HP as the card shows it: rounded up, so a living unit never shows 0.
-pub fn hp(value: Fx) -> String {
-    let one = i64::from(Fx::ONE.raw());
-    thousands((i64::from(value.raw()) + one - 1).div_euclid(one))
-}
 
 /// Section 10.6: the battle clock counts down from 1:30 in battle time:
 /// what is left of the longest battle after `tick` ticks, in milliseconds.
@@ -592,14 +576,14 @@ impl World<'_, '_> {
     /// and its place now, by the fraction of the tick that has passed
     /// (section 6.8).
     fn unit_at(&self, unit: &Unit) -> WorldPoint {
-        let now = (float(unit.pos.x), float(unit.pos.y));
+        let now = (world_units(unit.pos.x), world_units(unit.pos.y));
         let before = self
             .battle
             .previous_positions
             .binary_search_by_key(&unit.id, |(id, _)| *id)
             .ok()
             .and_then(|index| self.battle.previous_positions.get(index))
-            .map_or(now, |(_, pos)| (float(pos.x), float(pos.y)));
+            .map_or(now, |(_, pos)| (world_units(pos.x), world_units(pos.y)));
         let fraction = self.battle.tick_fraction;
         let t = if fraction.denominator == 0 {
             1.0
@@ -642,7 +626,7 @@ impl World<'_, '_> {
 
     /// A unit's radius, in world units.
     fn radius(&self, unit: &Unit) -> f32 {
-        float(self.battle.battle.stats_of(unit).radius)
+        world_units(self.battle.battle.stats_of(unit).radius)
     }
 
     /// The living units, in ID order.
@@ -841,8 +825,8 @@ fn damage_numbers(
             .map_or(0.0, |unit| world.radius(unit));
         state.numbers.push(DamageNumber {
             at: WorldPoint {
-                x: float(pos.x),
-                y: float(pos.y),
+                x: world_units(pos.x),
+                y: world_units(pos.y),
             },
             radius,
             words: hp(*removed),

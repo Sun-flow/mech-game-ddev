@@ -24,15 +24,15 @@ use sim::{Fx, UnitKind};
 use crate::base::context::{ScreenContext, text};
 use crate::base::focus::{self, Group, GroupAxis};
 use crate::base::pieces::{
-    ICON_BUTTON_POINTS, NAME, NUMBER, divider, fill, kind_icon, kind_name, pack_name, small_muted,
-    units_icon_button,
+    ICON_BUTTON_POINTS, NAME, NUMBER, divider, fill, kind_icon, kind_name, number, pack_name,
+    small_muted, units_icon_button,
 };
 use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{
     COLOURS, CORNER_RADIUS_POINTS, DIVIDER, ITEM_SPACING_POINTS, OUTLINE_POINTS,
     PANEL_MARGIN_POINTS, SMALL_POINTS, colour, font, panel_frame,
 };
-use crate::screens::build::{number, stats, tech_effect, tech_name, unit_count};
+use crate::screens::build::{stats, tech_effect, tech_name, unit_count};
 
 /// What the guide keeps from one frame to the next, and from one opening to
 /// the next until the game closes: the chosen kind, and how far its

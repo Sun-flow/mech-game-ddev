@@ -750,33 +750,6 @@ fn refusal_words(refusal: EditRefusal) -> Option<String> {
     Some(words)
 }
 
-/// A number of the game as the panel shows it: whole numbers with commas
-/// ("1,500"), others with up to two decimals ("1.5").
-pub(crate) fn number(value: Fx) -> String {
-    let raw = i64::from(value.raw());
-    let one = 1_i64 << Fx::FRACTION_BITS;
-    if raw % one == 0 {
-        return crate::base::pieces::thousands(raw / one);
-    }
-    // Hundredths, rounded half away from zero, in whole numbers.
-    let hundredths = (raw * 100 + raw.signum() * one / 2) / one;
-    let whole = hundredths / 100;
-    let part = (hundredths % 100).abs();
-    let sign = if hundredths < 0 && whole == 0 {
-        "-"
-    } else {
-        ""
-    };
-    let mut words = format!("{sign}{}.{part:02}", crate::base::pieces::thousands(whole));
-    while words.ends_with('0') {
-        words.pop();
-    }
-    if words.ends_with('.') {
-        words.pop();
-    }
-    words
-}
-
 /// Paints a tick in `rect`: the mark of an owned tech and of the grid
 /// shown, so neither rests on colour (W4). The interface library's fonts
 /// have no tick, so it is drawn.

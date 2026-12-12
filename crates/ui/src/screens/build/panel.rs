@@ -13,17 +13,17 @@ use sim::rules::tech_cost;
 use sim::state::stats_with_techs;
 use sim::{Fx, PackId, Slot, StatTotals, Tech, TechFault, UnitKind, UnitStats};
 
-use super::{Build, FieldPack, State, number, pack_label, paint_tick, texts, unit_count};
+use super::{Build, FieldPack, State, pack_label, paint_tick, texts, unit_count};
 use crate::base::context::text;
 use crate::base::focus;
 use crate::base::pieces::{
-    Looks, NAME, NUMBER, divider, fill, kind_icon, kind_name, small_muted, team_colour, thousands,
+    Looks, NAME, NUMBER, divider, fill, kind_icon, kind_name, number, raw_sum, small_muted,
+    team_colour, thousands,
 };
 use crate::base::text::TextEntry;
 use crate::base::theme::{
     COLOURS, CORNER_RADIUS_POINTS, ITEM_SPACING_POINTS, PANEL_MARGIN_POINTS, SMALL_POINTS, colour,
 };
-use crate::screens::battle::raw_sum;
 
 /// Shows the panel in `ui`, its region, for the selection. Returns the tech
 /// whose Buy was pressed, if one was, whether it can be bought or not: the

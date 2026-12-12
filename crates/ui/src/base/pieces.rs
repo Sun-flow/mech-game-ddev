@@ -46,7 +46,7 @@ use render::look::{Rgb, Triangle};
 use render::team::{Pattern, TeamRow};
 use session::view::{Banner, MatchView, Place};
 use settings::{KeyChord, TeamPatterns};
-use sim::{Slot, UnitKind};
+use sim::{Fx, Slot, UnitKind};
 
 use super::context::{ScreenContext, text};
 use super::focus;
@@ -282,6 +282,68 @@ pub fn thousands(value: i64) -> String {
         out.insert(0, '-');
     }
     out
+}
+
+/// A whole number of the data, as the interface writes it: "2,200". The
+/// tables hold whole numbers where the interface shows them; a fraction is
+/// cut off.
+pub(crate) fn whole(value: Fx) -> String {
+    thousands(i64::from(value.raw() >> Fx::FRACTION_BITS))
+}
+
+/// A number with a fraction, such as attacks per second: two decimals at
+/// most and one at least, "1.0", "1.5", "0.75".
+pub(crate) fn decimal(value: Fx) -> String {
+    let shown = format!("{:.2}", f64::from(value.raw()) / f64::from(Fx::ONE.raw()));
+    match shown.strip_suffix('0') {
+        Some(cut) if !cut.ends_with('.') => cut.to_string(),
+        _ => shown,
+    }
+}
+
+/// A summed statistic, a raw `Fx` sum, as a whole number cut down: "2,930".
+pub fn raw_sum(raw: i64) -> String {
+    thousands(raw >> Fx::FRACTION_BITS)
+}
+
+/// HP as the card shows it: rounded up, so a living unit never shows 0.
+pub fn hp(value: Fx) -> String {
+    let one = i64::from(Fx::ONE.raw());
+    thousands((i64::from(value.raw()) + one - 1).div_euclid(one))
+}
+
+/// A number of the game as the panel shows it: whole numbers with commas
+/// ("1,500"), others with up to two decimals ("1.5").
+pub(crate) fn number(value: Fx) -> String {
+    let raw = i64::from(value.raw());
+    let one = 1_i64 << Fx::FRACTION_BITS;
+    if raw % one == 0 {
+        return thousands(raw / one);
+    }
+    // Hundredths, rounded half away from zero, in whole numbers.
+    let hundredths = (raw * 100 + raw.signum() * one / 2) / one;
+    let whole = hundredths / 100;
+    let part = (hundredths % 100).abs();
+    let sign = if hundredths < 0 && whole == 0 {
+        "-"
+    } else {
+        ""
+    };
+    let mut words = format!("{sign}{}.{part:02}", thousands(whole));
+    while words.ends_with('0') {
+        words.pop();
+    }
+    if words.ends_with('.') {
+        words.pop();
+    }
+    words
+}
+
+/// A number of the simulation as a float, for drawing only: a position or
+/// a length in world units.
+pub(crate) fn world_units(value: Fx) -> f32 {
+    // An `Fx` is exact in an `f64`; the drawing needs no more than an `f32`.
+    (f64::from(value.raw()) / f64::from(Fx::ONE.raw())) as f32
 }
 
 /// A time as minutes and seconds, "0:43", from milliseconds. A part second
