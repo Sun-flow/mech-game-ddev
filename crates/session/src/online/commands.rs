@@ -10,12 +10,11 @@ use protocol::{CloseCode, Message};
 use sim::Slot;
 
 use super::state::{
-    JoinFailed, Joining, Link, Online, Stage, Step, clean_chat, clean_name, snapshot,
-    within_chat_rate,
+    JoinFailed, Joining, Link, Online, Stage, Step, clean_chat, snapshot, within_chat_rate,
 };
 use super::traffic::{client, flush, post};
 use crate::command::{Command, Refusal};
-use crate::constants::FLOW_CONSTANTS;
+use crate::constants::{FLOW_CONSTANTS, clean_name};
 use crate::match_flow;
 use crate::output::TransportRequest;
 use crate::session::Session;

@@ -74,3 +74,13 @@ pub const FLOW_CONSTANTS: FlowConstants = FlowConstants {
     placement_step: 10,
     placement_step_fine: 1,
 };
+
+/// R7.6, sections 7.2 and 10.1: a display name as it is sent and shown:
+/// control characters removed, trimmed, cut to 24 characters. An empty name
+/// stays empty: the view says how the interface shows it.
+pub(crate) fn clean_name(text: &str) -> String {
+    let most = usize::try_from(FLOW_CONSTANTS.display_name_max_chars).unwrap_or(usize::MAX);
+    let stripped: String = text.chars().filter(|c| !c.is_control()).collect();
+    let cut: String = stripped.trim().chars().take(most).collect();
+    cut.trim_end().to_string()
+}
