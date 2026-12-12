@@ -735,6 +735,7 @@ fn section_10_8_contents_focus_and_order() {
             "Damage by unit kind",
             "Rematch",
             "Save match file",
+            "Send feedback",
             "Settings",
             "Main menu",
         ]
@@ -910,6 +911,16 @@ fn section_10_8_save_settings_and_main_menu() {
         harness.state().state.screens,
         vec![ScreenRequest::Open(Screen::Settings)]
     );
+    // Section 10.8: Send feedback opens the Feedback screen (section 10.14).
+    harness.get_by_label("Send feedback").click();
+    harness.run_ok();
+    assert_eq!(
+        harness.state().state.screens,
+        vec![
+            ScreenRequest::Open(Screen::Settings),
+            ScreenRequest::Open(Screen::Feedback)
+        ]
+    );
     harness.get_by_label("Main menu").click();
     harness.run_ok();
     assert_eq!(commands(&harness), vec![Command::Leave]);
@@ -1063,7 +1074,8 @@ fn ui11_the_chooser_starts_on_the_local_player() {
     assert!(shows(&harness, "Round 1: Striker 1,200 · Sentinel 450"));
 }
 
-/// W6 through the router: Back from Settings returns focus to Settings.
+/// W6 through the router: Back from Settings returns focus to Settings, and
+/// Cancel from the Feedback screen to Send feedback.
 #[test]
 fn section_10_8_settings_returns_here() {
     let sample = sample();
@@ -1102,6 +1114,15 @@ fn section_10_8_settings_returns_here() {
     harness.run_ok();
     assert!(shows(&harness, "Match over"));
     assert_eq!(focused(&harness).as_deref(), Some("Settings"));
+    // The same back from the Feedback screen (section 10.14: Cancel "leads
+    // back where it was opened").
+    harness.get_by_label("Send feedback").click();
+    harness.run_ok();
+    assert!(shows(&harness, "Feedback"));
+    press(&mut harness, Modifiers::NONE, Key::Escape);
+    harness.run_ok();
+    assert!(shows(&harness, "Match over"));
+    assert_eq!(focused(&harness).as_deref(), Some("Send feedback"));
 }
 
 /// The screen draws and asks nothing outside the game-over phase.

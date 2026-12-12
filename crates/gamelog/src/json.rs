@@ -7,6 +7,7 @@ use protocol::event::{
     ConnectionLostReason, DisplayModeName, DisplayOutcome, EventSeat, JoinFailure, LpChange,
     MatchEndReason, Os, PhaseName, PlanInvalidReason, PlayerCount, SettingsResetReason,
 };
+use protocol::feedback::Severity;
 use protocol::hash::{from_hex, to_hex};
 use protocol::match_file::{AttemptStatus, MatchOutcome, OutReason};
 use protocol::message::{BattleSpeed, SeatKind};
@@ -189,6 +190,20 @@ fn event_fields(kind: &EventKind) -> Value {
             "rounds": rounds,
         }),
         EventKind::MatchFileSaved { file } => json!({"file": file}),
+        EventKind::FeedbackSaved {
+            file,
+            kind,
+            severity,
+            screen,
+            attachments,
+        } => json!({
+            "file": file,
+            "kind": kind.code(),
+            "severity": severity.map(Severity::code),
+            "screen": screen.code(),
+            "attachments": attachments,
+        }),
+        EventKind::UncleanExit { started } => json!({"started": started}),
         EventKind::UnitDied { unit, kind, killer } => json!({
             "unit": unit.0,
             "kind": kind_name(*kind),

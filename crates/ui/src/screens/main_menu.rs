@@ -249,6 +249,8 @@ fn draw_menu(context: &mut ScreenContext<'_, '_>, state: &mut State) -> Rect {
     let mut requests = Vec::new();
     let mut open_join = None;
     let mut open_settings = false;
+    let mut open_feedback = false;
+    let mut open_crash_feedback = false;
     let mut open_sandbox = false;
     let whole = context.ui.max_rect().shrink(PANEL_MARGIN_POINTS);
     let width = COLUMN_POINTS.min(whole.width());
@@ -269,6 +271,17 @@ fn draw_menu(context: &mut ScreenContext<'_, '_>, state: &mut State) -> Rect {
                     ui.label(RichText::new(text(&TITLE)).size(TITLE_POINTS));
                     if let Some(entry) = notice {
                         alert_line(ui, text(entry));
+                    }
+                    // Section 10.2 (Q230): a start that found the last run
+                    // had not closed cleanly offers a report until the
+                    // player leaves the main menu.
+                    if input.app.crash_offer {
+                        alert_line(ui, text(&CRASHED));
+                        let offer = ui.button(text(&SEND_FEEDBACK));
+                        focus::scroll_into_view(&offer);
+                        if offer.clicked() {
+                            open_crash_feedback = true;
+                        }
                     }
                     ui.add_space(ITEM_SPACING_POINTS);
                     let full = |words: &str| {
@@ -309,6 +322,11 @@ fn draw_menu(context: &mut ScreenContext<'_, '_>, state: &mut State) -> Rect {
                     focus::scroll_into_view(&settings);
                     if settings.clicked() {
                         open_settings = true;
+                    }
+                    let feedback = ui.add(full(text(&SEND_FEEDBACK)));
+                    focus::scroll_into_view(&feedback);
+                    if feedback.clicked() {
+                        open_feedback = true;
                     }
                     if input.app.debug_tools {
                         let sandbox = ui.add(full(SANDBOX));
@@ -361,6 +379,12 @@ fn draw_menu(context: &mut ScreenContext<'_, '_>, state: &mut State) -> Rect {
     }
     if open_settings {
         context.open(Screen::Settings);
+    }
+    if open_crash_feedback {
+        context.open_feedback_after_crash();
+    }
+    if open_feedback {
+        context.open(Screen::Feedback);
     }
     if open_sandbox {
         context.open(Screen::Sandbox);
@@ -627,6 +651,14 @@ pub const JOIN: TextEntry = entry("main_menu.join", "Join match");
 pub const PLAY_AI: TextEntry = entry("main_menu.play_ai", "Play against the AI");
 /// Settings.
 pub const SETTINGS: TextEntry = entry("main_menu.settings", "Settings");
+/// Send feedback (section 10.14), also after the crash line.
+pub const SEND_FEEDBACK: TextEntry = entry("main_menu.send_feedback", "Send feedback");
+/// Section 10.2 (Q230): the line at a start that found the last run had not
+/// closed cleanly.
+pub const CRASHED: TextEntry = entry(
+    "main_menu.crashed",
+    "The game closed unexpectedly last time.",
+);
 /// Quit.
 pub const QUIT: TextEntry = entry("main_menu.quit", "Quit");
 /// The game version in a corner.
@@ -691,6 +723,8 @@ pub const TEXT: &[TextEntry] = &[
     JOIN,
     PLAY_AI,
     SETTINGS,
+    SEND_FEEDBACK,
+    CRASHED,
     QUIT,
     VERSION,
     DISPLAY_NAME,

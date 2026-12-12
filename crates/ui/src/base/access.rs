@@ -263,6 +263,7 @@ pub fn key_prefix(owner: TextOwner) -> &'static str {
             Screen::GameOver => "game_over",
             Screen::Settings => "settings",
             Screen::EscapeMenu => "escape_menu",
+            Screen::Feedback => "feedback",
             Screen::Sandbox => "sandbox",
         },
     }

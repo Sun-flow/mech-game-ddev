@@ -33,6 +33,18 @@ pub struct State {
     confirming: Option<Confirming>,
 }
 
+impl State {
+    /// Whether one of the menu's questions is open: a dialog over the menu.
+    pub(crate) fn is_asking(&self) -> bool {
+        self.confirming.is_some()
+    }
+}
+
+/// The id of the menu's dialog, and of its layer.
+pub(crate) fn layer_id() -> Id {
+    Id::unique("escape_menu")
+}
+
 /// The two questions of section 10.10, "Confirming".
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 enum Confirming {
@@ -56,6 +68,12 @@ pub const RESUME: TextEntry = TextEntry {
 pub const SETTINGS: TextEntry = TextEntry {
     key: "escape_menu.settings",
     english: "Settings",
+};
+
+/// Section 10.10: Send feedback (section 10.14).
+pub const SEND_FEEDBACK: TextEntry = TextEntry {
+    key: "escape_menu.send_feedback",
+    english: "Send feedback",
 };
 
 /// Section 10.10: Surrender, also the action of its confirmation.
@@ -160,6 +178,7 @@ pub const TEXT: &[TextEntry] = &[
     HEADING,
     RESUME,
     SETTINGS,
+    SEND_FEEDBACK,
     SURRENDER,
     LEAVE,
     LEAVE_REPLAY,
@@ -242,8 +261,9 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     let mut asked = None;
     let mut resume = false;
     let mut settings = false;
+    let mut feedback = false;
     let mut leave_replay = false;
-    egui::Modal::new(Id::unique("escape_menu")).show(&ctx, |ui| {
+    egui::Modal::new(layer_id()).show(&ctx, |ui| {
         ui.set_width(MENU_WIDTH_POINTS);
         ui.vertical_centered_justified(|ui| {
             ui.label(RichText::new(text(&HEADING)).heading());
@@ -258,6 +278,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
             }
             resume = resume_button.clicked();
             settings = ui.button(text(&SETTINGS)).clicked();
+            feedback = ui.button(text(&SEND_FEEDBACK)).clicked();
             if replay {
                 leave_replay = ui.button(text(&LEAVE_REPLAY)).clicked();
             } else {
@@ -290,6 +311,9 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     }
     if settings {
         context.open(Screen::Settings);
+    }
+    if feedback {
+        context.open(Screen::Feedback);
     }
     if leave_replay {
         context.out.commands.push(Command::Leave);
