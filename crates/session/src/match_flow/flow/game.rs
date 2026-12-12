@@ -243,7 +243,7 @@ impl Match {
             players,
             // Replaced at once, below, by the first phase.
             phase: MatchPhase::Ban(BanPhase {
-                exchange: Exchange::new(PhaseKind::Ban, 0, FLOW_CONSTANTS.ban_phase_ms),
+                exchange: Exchange::new(PhaseKind::Ban, 0, Some(FLOW_CONSTANTS.ban_phase_ms)),
                 picks: Vec::new(),
                 shown: None,
             }),
@@ -416,14 +416,15 @@ impl Match {
     }
 
     /// Starts the build phase of the next round (R8.20): the round's gold,
-    /// a new draft plan and the 60 s.
+    /// a new draft plan and the 60 s, or no timer against the AI (section
+    /// 4.3).
     pub(super) fn enter_build(&mut self, ctx: &mut Ctx<'_>) {
         begin_round(&mut self.state);
         self.phase = MatchPhase::Build(BuildPhase {
             exchange: Exchange::new(
                 PhaseKind::Build,
                 self.state.round,
-                FLOW_CONSTANTS.build_phase_ms,
+                (self.mode != PlayMode::AgainstAi).then_some(FLOW_CONSTANTS.build_phase_ms),
             ),
             draft: DraftPlan::new(self.local_slot),
         });

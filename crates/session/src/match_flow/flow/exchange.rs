@@ -22,8 +22,9 @@ pub(super) struct Exchange {
     pub(super) kind: PhaseKind,
     /// The round the plans are for: 0 in the ban phase.
     pub(super) round: u32,
-    /// What is left of the phase's timer, in milliseconds.
-    pub(super) timer_left_ms: u32,
+    /// What is left of the phase's timer, in milliseconds; `None` when the
+    /// phase has no timer: the build phase against the AI (section 4.3).
+    pub(super) timer_left_ms: Option<u32>,
     /// The commitments held, in the order they came.
     commitments: Vec<(Slot, Commitment)>,
     /// What this client keeps to itself until every commitment is in: the
@@ -50,8 +51,8 @@ enum Applied {
 
 impl Exchange {
     /// The exchange of a phase that just started, with its timer at
-    /// `timer_ms`.
-    pub(super) fn new(kind: PhaseKind, round: u32, timer_ms: u32) -> Exchange {
+    /// `timer_ms`, or with no timer.
+    pub(super) fn new(kind: PhaseKind, round: u32, timer_ms: Option<u32>) -> Exchange {
         Exchange {
             kind,
             round,
@@ -112,8 +113,11 @@ impl Match {
         if exchange.revealing {
             return;
         }
-        exchange.timer_left_ms = exchange.timer_left_ms.saturating_sub(timer_ms(elapsed_ms));
-        let (ended, kind) = (exchange.timer_left_ms == 0, exchange.kind);
+        let Some(left) = exchange.timer_left_ms.as_mut() else {
+            return;
+        };
+        *left = left.saturating_sub(timer_ms(elapsed_ms));
+        let (ended, kind) = (*left == 0, exchange.kind);
         if ended && self.local_may_commit(kind) {
             self.lock_in(ctx);
         }
