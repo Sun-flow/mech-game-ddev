@@ -76,4 +76,6 @@ Beyond the first milestone. Nothing here is started until treemom opens the next
 - A strike-out animation for kinds as they are banned on the Draft/ban screen, before they leave the pool for the match (treemom, 2026-12-11; Q218)
 - Other languages; screen-reader support
 - The game uploads feedback reports itself, to a server we run (treemom's note on Q226, 2026-12-11)
+- A tech redesign pass: rule changes for the techs that add little in `mech-harness balance techs`, judged with their units' interactions in mind, not by the numbers alone (treemom, Q270, 2026-12-12)
+- Measure tech prices again with playtest 2's armies before changing them from 200 + 200 (treemom, Q269, 2026-12-12)
 - Old backlog items listed at the end of `legacy.md`

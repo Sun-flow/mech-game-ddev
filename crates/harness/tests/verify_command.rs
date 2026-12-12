@@ -274,7 +274,7 @@ type Buy = (UnitKind, i32, i32);
 ///   field, and slot 0 loses their value each round (R8.16), down to 2 LP;
 /// - rounds 11 to 13: slot 0's Shields, which slot 1's Chaff and Skirmishers
 ///   hurt by only 1 HP a hit (R8.12), win with their Chaff and Skirmishers,
-///   and slot 1 loses the value of their survivors, down to 1 LP;
+///   and slot 1 loses the value of their survivors, down to 3 LP;
 /// - round 14: slot 0 adds six Shields and slot 1 four Sentinels (two
 ///   packs: with one, slot 0's Skirmishers wear the Sentinels down 1 HP a
 ///   hit), which neither side can kill in time: the time runs out with both sides alive,
@@ -311,7 +311,7 @@ const BOTH_OUT_ROUNDS: [(&[Buy], &[Buy]); 14] = [
     ),
     (
         &[
-            (UnitKind::Skirmisher, 250, 40),
+            (UnitKind::Skirmisher, 250, 60),
             (UnitKind::Skirmisher, 350, 240),
         ],
         &[],
@@ -368,7 +368,7 @@ fn both_out_file() -> MatchFile {
             attempts: vec![fought.attempt(0, AttemptStatus::Verified)],
         });
         if round == 13 {
-            assert_eq!(life_points(&state), vec![2, 1]);
+            assert_eq!(life_points(&state), vec![2, 3]);
         }
         if round < 14 {
             assert_eq!(

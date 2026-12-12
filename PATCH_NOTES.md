@@ -26,6 +26,13 @@ How these notes are kept:
 | New | Screens | After the game crashes or is closed by the system, the next start offers to send a report with that run's logs. |
 | New | Units | A Units guide: the book icon at the top right of the main menu, in the escape menu and on the Build screen opens it, and the same icon or Escape closes it. It shows each unit's stats, how its range compares with every other unit's, how to play it and its techs. |
 | New | Units | In the Build shop, resting the pointer on a pack shows a short stat block beside it with a one-line summary of the unit, counting the techs you own. |
+| Changed | Balance | Scout damage 100 to 80: Scouts still catch lone ranged units but now lose to Chaff. |
+| Changed | Balance | Striker attacks per second 1.5 to 1.25. |
+| Changed | Balance | Ranger HP 750 to 850 and damage 170 to 200. |
+| Changed | Balance | Sniper HP 500 to 650 and attacks per second 0.25 to 0.3. |
+| Changed | Balance | Skirmisher HP 70 to 90 and damage 25 to 30. |
+| Changed | Balance | Dragoon HP 1,100 to 1,000. |
+| Changed | Techs | Death Throes (Berserker): the explosion deals 250 instead of 150, to enemies within 60 instead of 40. |
 
 ## 0.2.0 (2026-12-11)
 
