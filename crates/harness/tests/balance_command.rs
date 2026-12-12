@@ -2,15 +2,11 @@
 //! bands of a JSON suite, the CSV file, the same output on every run, and
 //! the committed counter suite being a valid suite.
 
-use std::path::PathBuf;
-use std::process::{Command, Output};
+mod common;
 
-fn harness(args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_mech-harness"))
-        .args(args)
-        .output()
-        .expect("mech-harness runs")
-}
+use std::path::PathBuf;
+
+use common::harness;
 
 fn scratch(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("mech-balance-test-{}", std::process::id()));
