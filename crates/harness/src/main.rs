@@ -4,8 +4,7 @@
 //! one function here that reads the rest of the line and returns the exit
 //! status: 0 on success, 1 when a check fails or a file cannot be read, and
 //! 2, after the usage text, for arguments it does not understand (section
-//! 13.1). Package 19 wrote `scenario`; package 24 adds `run`, `verify`,
-//! `compare` and `play` beside it; package 36 adds `feedback`.
+//! 13.1).
 
 #![forbid(unsafe_code)]
 

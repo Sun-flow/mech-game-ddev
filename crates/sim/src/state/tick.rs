@@ -1,8 +1,7 @@
 //! The tick procedure (SPECS.md section 6.6).
 //!
 //! [`step`] is the whole procedure: it calls one function per step, and each
-//! of those lives in the module of the package that fills it, so that no two
-//! packages edit the same function or file (section 15.6).
+//! of those lives in the module of its part of the tick (section 15.6).
 
 use super::{BattleEvent, BattleState, UniformGrid};
 use crate::data::rule_constants;

@@ -34,10 +34,8 @@ impl Fx {
 
     /// The `Fx` whose raw value is `raw`.
     ///
-    /// This and [`Fx::raw`] are the definition of the type, not arithmetic.
-    /// Package 1 wrote them, alone among the functions of this folder, so
-    /// that the data tables and `protocol` can write and read raw values
-    /// before package 3 is merged.
+    /// This and [`Fx::raw`] are the definition of the type, not arithmetic:
+    /// the data tables and `protocol` write and read raw values with them.
     pub const fn from_raw(raw: i32) -> Fx {
         Fx(raw)
     }

@@ -14,7 +14,7 @@ const CELL_SIDE: Fx = Fx::from_int(50);
 /// It is rebuilt by a counting sort of the units in ID order. Its cell size
 /// is an implementation value and never changes a result: every rule is
 /// defined by distances, not by cells. It is working memory of the tick, not
-/// part of the state or its digest. Its private fields are package 14's.
+/// part of the state or its digest.
 #[derive(Clone, Debug, Default)]
 pub struct UniformGrid {
     /// How many cells the grid is wide; 0 before the first rebuild.

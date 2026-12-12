@@ -1,7 +1,7 @@
 //! Distance fields and line of sight (SPECS.md sections 8.2 and 8.3).
 //!
-//! Owned by package 13, which fills in every body in this folder. The field
-//! itself is part of the battle state ([`crate::state::DistanceField`]).
+//! The field itself is part of the battle state
+//! ([`crate::state::DistanceField`]).
 
 mod distance;
 mod sight;

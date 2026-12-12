@@ -151,9 +151,8 @@ pub struct Unit {
 
 impl Unit {
     /// Section 8.1: whether the unit has a barrier: it is alive and its
-    /// `barrier_hp` is above 0. Written by package 1, because the packages
-    /// that draw and that hit barriers both need it and neither needs the
-    /// other.
+    /// `barrier_hp` is above 0. The code that draws barriers and the code
+    /// that hits them both ask here.
     pub fn has_barrier(&self) -> bool {
         self.alive && self.barrier_hp > Fx::ZERO
     }

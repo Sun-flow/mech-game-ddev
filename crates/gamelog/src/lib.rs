@@ -3,9 +3,7 @@
 //! mismatch reports, feedback files, and the folders and file names they
 //! live in.
 //!
-//! Package 1 wrote every public type and signature. Package 8 owns the whole
-//! crate and fills in every body. An interface changes only in a pull request
-//! of its own (section 15.6).
+//! An interface changes only in a pull request of its own (section 15.6).
 //!
 //! | Module | Holds |
 //! | --- | --- |
