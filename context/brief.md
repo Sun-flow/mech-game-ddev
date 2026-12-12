@@ -43,6 +43,12 @@ B0.5 (2026-12-11 UTC, project thread, after her answers to Q226 to Q231):
 
 [Read as: the saved file gets a "send it myself" choice beside the GitHub issue, and the form takes feedback (balance, feel, interface, general) and ratings as well as problem reports, whichever way it is sent. Written into `SPECS.md` first; package 36 builds it.]
 
+B0.7 (2026-12-12 UTC, project thread, more feedback from the first playtest):
+
+> Selected units and hovered units should show their range in a dashed circle around them, so players can see how the unit will act during combat. This should include any increases to range that the unit has received, such as from techs.
+
+[Read as: on the Build screen, the units of selected packs and of the pack under the pointer; in battle, the unit whose card shows. Recorded as A128.]
+
 ## B1. The project
 
 You are starting **Mech Game Dev**.
