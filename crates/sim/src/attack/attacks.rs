@@ -209,14 +209,15 @@ fn melee_attack(
 
 #[cfg(test)]
 mod tests {
-    use super::super::damage::testing::{
-        SLOT_1, battle, frame_of, give_techs, point, rocket, unit, unit_aiming, wall,
-    };
+    use super::super::damage::testing::{rocket, unit_aiming};
     use super::super::{count_down_timers, intercept_rockets};
     use super::*;
     use crate::data::{ProjectileKind, Tech, UnitKind};
     use crate::num::{Fx, ProjectileId, Slot, TeamId, UnitId, Vec2};
-    use crate::state::{BattleEvent, Death, Unit};
+    use crate::state::{BattleEvent, Death};
+    use crate::testing::{
+        SLOT_1, battle, frame_of, give_techs, of, point, raw_of, unit, wall, whole,
+    };
 
     /// The first unit of player 1.
     const FOE: u32 = SLOT_1 | 1;
@@ -225,18 +226,6 @@ mod tests {
         let mut frame = frame_of(state);
         make_attacks(state, &mut frame);
         frame
-    }
-
-    fn of(state: &BattleState, id: u32) -> Unit {
-        *state.unit(UnitId(id)).unwrap()
-    }
-
-    fn whole(n: i32) -> Fx {
-        Fx::from_int(n)
-    }
-
-    fn raw_of(n: i32) -> i64 {
-        i64::from(Fx::from_int(n).raw())
     }
 
     /// Unit 1 of `kind` at (500, 500) aiming at a Striker of player 1 that

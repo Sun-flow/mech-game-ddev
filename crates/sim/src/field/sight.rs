@@ -78,31 +78,14 @@ pub fn has_line_of_sight(walls: &[Wall], a: Vec2, b: Vec2) -> bool {
 #[cfg(test)]
 mod tests {
     use super::{grown_wall, has_line_of_sight, point_in_rect, segment_touches_rect};
-    use crate::data::{Wall, WallLayoutId, wall_layout};
+    use crate::data::{WallLayoutId, wall_layout};
     use crate::num::{Fx, Rect, Vec2};
-
-    /// The smallest step an `Fx` can make: raw 1.
-    const RAW_ONE: Fx = Fx::from_raw(1);
-
-    fn point(x: i32, y: i32) -> Vec2 {
-        Vec2 {
-            x: Fx::from_int(x),
-            y: Fx::from_int(y),
-        }
-    }
+    use crate::testing::{RAW_1, point, wall};
 
     fn rect(left: i32, top: i32, right: i32, bottom: i32) -> Rect {
         Rect {
             min: point(left, top),
             max: point(right, bottom),
-        }
-    }
-
-    fn wall(centre_x: i32, centre_y: i32, half_width: i32, half_height: i32) -> Wall {
-        Wall {
-            centre: point(centre_x, centre_y),
-            half_width: Fx::from_int(half_width),
-            half_height: Fx::from_int(half_height),
         }
     }
 
@@ -127,10 +110,10 @@ mod tests {
     #[test]
     fn a_point_raw_1_outside_an_edge_does_not_lie_in_the_rectangle() {
         let r = rect(10, 20, 30, 40);
-        let left = Fx::from_int(10) - RAW_ONE;
-        let right = Fx::from_int(30) + RAW_ONE;
-        let top = Fx::from_int(20) - RAW_ONE;
-        let bottom = Fx::from_int(40) + RAW_ONE;
+        let left = Fx::from_int(10) - RAW_1;
+        let right = Fx::from_int(30) + RAW_1;
+        let top = Fx::from_int(20) - RAW_1;
+        let bottom = Fx::from_int(40) + RAW_1;
         let middle_x = Fx::from_int(20);
         let middle_y = Fx::from_int(30);
         assert!(!point_in_rect(
@@ -166,7 +149,7 @@ mod tests {
     #[test]
     fn a_wall_grows_by_the_same_amount_on_every_side() {
         // Centre block of section 12.5, grown by 3 and by 15.
-        let centre_block = wall(480, 840, 40, 80);
+        let centre_block = wall(point(480, 840), 40, 80);
         assert_eq!(
             grown_wall(&centre_block, Fx::from_int(3)),
             rect(437, 757, 523, 923)
@@ -224,7 +207,7 @@ mod tests {
     #[test]
     fn a_segment_raw_1_short_of_an_edge_does_not_touch() {
         let r = rect(10, 20, 30, 40);
-        let just_left = Fx::from_int(10) - RAW_ONE;
+        let just_left = Fx::from_int(10) - RAW_1;
         let a = Vec2 {
             x: Fx::ZERO,
             y: Fx::from_int(30),
@@ -234,7 +217,7 @@ mod tests {
             y: Fx::from_int(30),
         };
         assert!(!touches(a, b, &r));
-        let just_above = Fx::from_int(20) - RAW_ONE;
+        let just_above = Fx::from_int(20) - RAW_1;
         let c = Vec2 {
             x: Fx::ZERO,
             y: just_above,
@@ -249,7 +232,7 @@ mod tests {
     #[test]
     fn a_segment_raw_1_beyond_the_right_or_bottom_edge_does_not_touch() {
         let r = rect(10, 20, 30, 40);
-        let just_right = Fx::from_int(30) + RAW_ONE;
+        let just_right = Fx::from_int(30) + RAW_1;
         let a = Vec2 {
             x: just_right,
             y: Fx::from_int(30),
@@ -260,7 +243,7 @@ mod tests {
         };
         assert!(!touches(a, b, &r));
         assert!(touches(point(30, 30), b, &r));
-        let just_below = Fx::from_int(40) + RAW_ONE;
+        let just_below = Fx::from_int(40) + RAW_1;
         let c = Vec2 {
             x: Fx::ZERO,
             y: just_below,
@@ -283,10 +266,10 @@ mod tests {
         // Raw 1 short of the corner on the line x + y = 30 - raw 1.
         let a = Vec2 {
             x: Fx::ZERO,
-            y: Fx::from_int(30) - RAW_ONE,
+            y: Fx::from_int(30) - RAW_1,
         };
         let b = Vec2 {
-            x: Fx::from_int(30) - RAW_ONE,
+            x: Fx::from_int(30) - RAW_1,
             y: Fx::ZERO,
         };
         assert!(!touches(a, b, &r));
@@ -341,7 +324,7 @@ mod tests {
     fn r8_13_a_wall_grown_by_3_blocks_line_of_sight() {
         // Centre block: the wall is x 440 to 520, y 760 to 920; grown by 3 it
         // is x 437 to 523, y 757 to 923.
-        let walls = [wall(480, 840, 40, 80)];
+        let walls = [wall(point(480, 840), 40, 80)];
         // Straight through.
         assert!(!has_line_of_sight(&walls, point(340, 840), point(620, 840)));
         assert!(!has_line_of_sight(&walls, point(620, 840), point(340, 840)));
@@ -350,7 +333,7 @@ mod tests {
         // Along the grown rectangle's top edge: touching counts.
         assert!(!has_line_of_sight(&walls, point(340, 757), point(620, 757)));
         // Raw 1 above that edge: clear.
-        let y = Fx::from_int(757) - RAW_ONE;
+        let y = Fx::from_int(757) - RAW_1;
         let a = Vec2 {
             x: Fx::from_int(340),
             y,

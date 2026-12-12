@@ -195,14 +195,14 @@ fn settle(unit: &mut Unit, new_pos: Vec2) {
 #[cfg(test)]
 mod tests {
     use super::super::choose_targets;
-    use super::super::targeting::testing::{
-        RAW_1, SLOT_1, at, battle, frame_for, give_techs, layout_walls, point, unit,
-    };
     use super::move_units;
     use crate::data::{Tech, UnitKind, Wall};
     use crate::field::build_fields;
     use crate::num::{Fx, Rng, UnitId, Vec2, closer_than, len, step_towards};
     use crate::state::{BattleState, BattleStatus, TickFrame, confine_position, step};
+    use crate::testing::{
+        RAW_1, SLOT_1, at, battle, frame_of, give_techs, layout_walls, point, raw_point, unit,
+    };
 
     const ENEMY_1: u32 = SLOT_1 | 1;
     const ENEMY_2: u32 = SLOT_1 | 2;
@@ -218,20 +218,13 @@ mod tests {
 
     /// Runs step 3 on `state` as the tick does.
     fn run(state: &mut BattleState) {
-        let mut frame = frame_for(state);
+        let mut frame = frame_of(state);
         move_units(state, &mut frame);
         assert!(frame.events.is_empty(), "step 3 causes no event of R6.6");
     }
 
     fn pos_of(state: &BattleState, id: u32) -> Vec2 {
         state.units[at(state, id)].pos
-    }
-
-    fn raw_point(x: i32, y: i32) -> Vec2 {
-        Vec2 {
-            x: Fx::from_raw(x),
-            y: Fx::from_raw(y),
-        }
     }
 
     /// A Striker of slot 0 at `from` whose target is an idle Chaff of slot 1
@@ -1145,7 +1138,7 @@ mod tests {
                 unit(ENEMY_1, UnitKind::Chaff, point(340, 480)),
             ],
         );
-        let mut frame = frame_for(&state);
+        let mut frame = frame_of(&state);
         choose_targets(&mut state, &mut frame);
         move_units(&mut state, &mut frame);
         assert_eq!(state.units[0].target, UnitId(ENEMY_1));

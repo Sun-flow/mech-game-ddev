@@ -184,19 +184,19 @@ fn scavenge(
 
 #[cfg(test)]
 mod tests {
-    use super::super::flight::testing::{
-        SLOT_1, battle, dead, frame_of, give_techs, of, player, point, raw_of, unit, wall, whole,
-    };
+    use super::super::flight::testing::{battle, dead, unit};
     use super::*;
     use crate::num::{PackId, Slot, TeamId};
     use crate::state::{BattleStatus, step};
+    use crate::testing::{
+        RAW_1, SLOT_1, frame_of, give_techs, of, player, point, raw_of, wall, whole,
+    };
 
     /// The first unit of player 1.
     const FOE: u32 = SLOT_1 | 1;
     /// The first and second units spawned for player 0.
     const SPAWN_1: u32 = 0x0080_0001;
     const SPAWN_2: u32 = 0x0080_0002;
-    const RAW_1: Fx = Fx::from_raw(1);
 
     fn death(victim: u32, killer: u32) -> Death {
         Death {

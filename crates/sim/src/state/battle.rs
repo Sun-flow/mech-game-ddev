@@ -295,93 +295,11 @@ impl BattleState {
     }
 }
 
-/// Builders the tests of this folder share.
-#[cfg(test)]
-pub(super) mod testing {
-    use super::{BattlePlayer, BattleState, Unit};
-    use crate::data::{UnitKind, Wall};
-    use crate::num::{Fx, PackId, Rng, Slot, TeamId, UnitId, Vec2};
-    use crate::state::{effective_stats, tech_mask};
-
-    /// The point (`x`, `y`) in whole arena units.
-    pub fn point(x: i32, y: i32) -> Vec2 {
-        Vec2 {
-            x: Fx::from_int(x),
-            y: Fx::from_int(y),
-        }
-    }
-
-    /// A living unit with the given ID, owned by the slot in the ID's top
-    /// bits, at full HP of its kind without techs.
-    pub fn unit(id: u32, team: u8, kind: UnitKind, pos: Vec2) -> Unit {
-        let id = UnitId(id);
-        Unit {
-            id,
-            owner: id.owner(),
-            team: TeamId(team),
-            kind,
-            pack_id: PackId(id.0),
-            alive: true,
-            pos,
-            start_pos: pos,
-            hp: effective_stats(kind, &[]).max_hp,
-            barrier_hp: Fx::ZERO,
-            target: UnitId::NONE,
-            cooldown: Fx::ZERO,
-            slow_ticks: 0,
-            still_ticks: 0,
-            anchor: pos,
-            expendable_stacks: 0,
-            expendable_ticks: 0,
-            charge_used: false,
-            damage_dealt: 0,
-            damage_soaked: 0,
-            kills: 0,
-        }
-    }
-
-    /// A player with no techs.
-    pub fn player(slot: u8, team: u8) -> BattlePlayer {
-        BattlePlayer {
-            slot: Slot(slot),
-            team: TeamId(team),
-            stats: UnitKind::ALL.map(|kind| effective_stats(kind, &[])),
-            techs: UnitKind::ALL.map(|_| tech_mask(&[])),
-        }
-    }
-
-    /// A battle in an arena of the duel's size (960 along x by 1,680 along
-    /// y) with one player per entry of `teams` (slot 0 first), no projectiles
-    /// and no fields.
-    pub fn battle(teams: &[u8], walls: Vec<Wall>, units: Vec<Unit>) -> BattleState {
-        assert!(units.is_sorted_by_key(|unit| unit.id));
-        BattleState {
-            tick: 0,
-            rng: Rng::from_seed(1),
-            next_projectile_id: 1,
-            spawn_count: [0; Slot::COUNT],
-            arena_width: Fx::from_int(960),
-            arena_height: Fx::from_int(1_680),
-            walls,
-            players: teams
-                .iter()
-                .zip(0u8..)
-                .map(|(&team, slot)| player(slot, team))
-                .collect(),
-            units,
-            projectiles: Vec::new(),
-            fields: Vec::new(),
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use super::testing::{battle, point, unit};
     use super::*;
     use crate::state::{effective_stats, tech_mask};
-
-    const SLOT_1: u32 = 0x0100_0000;
+    use crate::testing::{SLOT_1, battle_of as battle, point, unit_on_team as unit};
 
     #[test]
     fn section_6_5_a_tech_mask_has_bit_number_minus_one_for_each_tech() {

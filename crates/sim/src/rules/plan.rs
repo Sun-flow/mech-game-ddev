@@ -441,10 +441,9 @@ mod tests {
     };
     use crate::data::{LayoutId, Tech, UnitKind, WallLayoutId};
     use crate::num::{Fx, PackId, Rect, Slot, UnitId, Vec2};
-    use crate::rules::match_state::test_support::{
-        RAW_ONE, placed_pack, plan, planned_pack, planned_tech, point,
-    };
+    use crate::rules::match_state::test_support::{placed_pack, plan, planned_pack, planned_tech};
     use crate::rules::{MatchState, OwnedTech, PackTotals, PlacedPack, StatTotals, new_match};
+    use crate::testing::{RAW_1, point};
 
     /// The highest counter of a unit from a bought pack (R6.19).
     const TOP_COUNTER: u32 = 8_388_607;
@@ -615,11 +614,11 @@ mod tests {
     fn r8_24_the_smallest_shared_area_is_an_overlap() {
         let a = rect(0, 0, 10, 10);
         let mut other = rect(10, 0, 20, 10);
-        other.min.x -= RAW_ONE;
+        other.min.x -= RAW_1;
         assert!(rects_overlap(&a, &other));
         assert!(rects_overlap(&other, &a));
         let mut below = rect(0, 10, 10, 20);
-        below.min.y -= RAW_ONE;
+        below.min.y -= RAW_1;
         assert!(rects_overlap(&a, &below));
     }
 

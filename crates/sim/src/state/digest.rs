@@ -252,8 +252,8 @@ mod tests {
     use super::*;
     use crate::data::{ProjectileKind, UnitKind, Wall};
     use crate::num::{Fx, PackId, ProjectileId, Rng, Slot, TeamId, UnitId, Vec2};
-    use crate::state::battle::testing::{battle, player, point, unit};
     use crate::state::{DistanceField, FieldCell};
+    use crate::testing::{battle_of as battle, player, point, unit_on_team as unit};
 
     /// A unit in which every field has a value of its own.
     fn sample_unit() -> Unit {

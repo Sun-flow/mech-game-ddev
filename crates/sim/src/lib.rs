@@ -50,6 +50,8 @@ pub mod projectile;
 pub mod rules;
 pub mod scenario;
 pub mod state;
+#[cfg(test)]
+pub(crate) mod testing;
 
 pub use attack::Blow;
 pub use data::{

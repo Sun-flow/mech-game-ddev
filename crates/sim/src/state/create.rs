@@ -128,10 +128,8 @@ mod tests {
     use crate::field::field_size;
     use crate::num::{Fx, PackId, Rng, Slot, TeamId, UnitId};
     use crate::rules::{OwnedTech, PlacedPack, PlayerState};
-    use crate::state::battle::testing::point;
     use crate::state::{effective_stats, tech_mask};
-
-    const SLOT_1: u32 = 0x0100_0000;
+    use crate::testing::{SLOT_1, point};
 
     fn placed(kind: UnitKind, centre: Vec2, rotated: bool, first_unit_id: u32) -> PlacedPack {
         PlacedPack {

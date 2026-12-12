@@ -147,10 +147,8 @@ mod tests {
     use crate::data::{ProjectileKind, UnitKind};
     use crate::field::build_fields;
     use crate::num::{Fx, ProjectileId, TeamId, Vec2};
-    use crate::state::battle::testing::{battle, point, unit};
     use crate::state::{Projectile, Unit};
-
-    const SLOT_1: u32 = 0x0100_0000;
+    use crate::testing::{SLOT_1, battle_of as battle, point, unit_on_team as unit};
 
     fn projectile() -> Projectile {
         Projectile {
