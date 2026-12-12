@@ -52,7 +52,7 @@ use sim::{Slot, UnitKind};
 use super::context::{ScreenContext, text};
 use super::focus;
 use super::scale::MATCH_BAR_HEIGHT_POINTS;
-use super::text::{TextEntry, entry};
+use super::text::{TextEntry, entry, texts};
 use super::theme::{BODY_POINTS, COLOURS, ITEM_SPACING_POINTS, OUTLINE_POINTS, colour, font};
 
 // ---------------------------------------------------------------------------
@@ -70,136 +70,141 @@ pub const NUMBER: &str = "N";
 /// table writes this.
 pub const TIME: &str = "M:SS";
 
-/// Section 10.1, "Names": "Before a name is known the seat shows "Player"
-/// and the slot number plus 1."
-pub const PLAYER_FALLBACK: TextEntry = entry("base.player_fallback", "Player N");
+texts! {
+    /// The base's part of the text table: the texts several screens share.
+    pub const TEXT;
 
-/// The LP strip: a player's life points, "2,602 LP".
-pub const LIFE_POINTS: TextEntry = entry("base.life_points", "N LP");
+    /// Section 10.1, "Names": "Before a name is known the seat shows "Player"
+    /// and the slot number plus 1."
+    pub const PLAYER_FALLBACK: TextEntry = entry("base.player_fallback", "Player N");
 
-/// Section 10.1, "Banner".
-pub const BANNER_WAITING_FOR_OTHERS: TextEntry = entry(
-    "base.banner.waiting_for_others",
-    "Waiting for the other player",
-);
+    /// The LP strip: a player's life points, "2,602 LP".
+    pub const LIFE_POINTS: TextEntry = entry("base.life_points", "N LP");
 
-/// Section 10.1, "Banner": a player late for 2 s, with the seconds of their
-/// allowance left (R7.14).
-pub const BANNER_WAITING_FOR: TextEntry =
-    entry("base.banner.waiting_for", "Waiting for NAME (M:SS)");
+    /// Section 10.1, "Banner".
+    pub const BANNER_WAITING_FOR_OTHERS: TextEntry = entry(
+        "base.banner.waiting_for_others",
+        "Waiting for the other player",
+    );
 
-/// Section 10.1, "Banner".
-pub const BANNER_DISCONNECTED: TextEntry = entry("base.banner.disconnected", "NAME disconnected");
+    /// Section 10.1, "Banner": a player late for 2 s, with the seconds of their
+    /// allowance left (R7.14).
+    pub const BANNER_WAITING_FOR: TextEntry =
+        entry("base.banner.waiting_for", "Waiting for NAME (M:SS)");
 
-/// Section 10.1, "Banner".
-pub const BANNER_CONNECTION_LOST: TextEntry =
-    entry("base.banner.connection_lost", "Connection lost");
+    /// Section 10.1, "Banner".
+    pub const BANNER_DISCONNECTED: TextEntry = entry("base.banner.disconnected", "NAME disconnected");
 
-/// Section 10.10: a confirmation's second button.
-pub const CANCEL: TextEntry = entry("base.cancel", "Cancel");
+    /// Section 10.1, "Banner".
+    pub const BANNER_CONNECTION_LOST: TextEntry =
+        entry("base.banner.connection_lost", "Connection lost");
 
-/// Section 10.11: the open chat panel's heading.
-pub const CHAT_TITLE: TextEntry = entry("base.chat.title", "Chat");
+    /// Section 10.10: a confirmation's second button.
+    pub const CANCEL: TextEntry = entry("base.cancel", "Cancel");
 
-/// Section 10.11: the name of the list of messages, a stop of its own.
-pub const CHAT_MESSAGES: TextEntry = entry("base.chat.messages", "Messages");
+    /// Section 10.11: the open chat panel's heading.
+    pub const CHAT_TITLE: TextEntry = entry("base.chat.title", "Chat");
 
-/// Section 10.11: the name of the input field, shown in it while it is
-/// empty.
-pub const CHAT_FIELD: TextEntry = entry("base.chat.field", "Message");
+    /// Section 10.11: the name of the list of messages, a stop of its own.
+    pub const CHAT_MESSAGES: TextEntry = entry("base.chat.messages", "Messages");
 
-/// Section 10.11: "The field accepts 200 characters and shows the count
-/// from 180 on."
-pub const CHAT_COUNT: TextEntry = entry("base.chat.count", "N / 200");
+    /// Section 10.11: the name of the input field, shown in it while it is
+    /// empty.
+    pub const CHAT_FIELD: TextEntry = entry("base.chat.field", "Message");
 
-/// Section 10.11: the Mute button's tooltip.
-pub const CHAT_MUTE: TextEntry = entry("base.chat.mute", "Mute NAME");
+    /// Section 10.11: "The field accepts 200 characters and shows the count
+    /// from 180 on."
+    pub const CHAT_COUNT: TextEntry = entry("base.chat.count", "N / 200");
 
-/// Section 10.11: the Mute button's tooltip while that player is muted.
-pub const CHAT_UNMUTE: TextEntry = entry("base.chat.unmute", "Unmute NAME");
+    /// Section 10.11: the Mute button's tooltip.
+    pub const CHAT_MUTE: TextEntry = entry("base.chat.mute", "Mute NAME");
 
-/// Section 10.11: "their name is marked "muted"".
-pub const CHAT_MUTED: TextEntry = entry("base.chat.muted", "muted");
+    /// Section 10.11: the Mute button's tooltip while that player is muted.
+    pub const CHAT_UNMUTE: TextEntry = entry("base.chat.unmute", "Unmute NAME");
 
-/// The names of the team entries of section 12.6, in the order of the
-/// table: `TEAM_NAMES[n - 1]` names entry n. They are text, so they live
-/// here and not in `render`'s team table (section 5.5).
-pub const TEAM_NAMES: [TextEntry; 8] = [
-    entry("base.team.1", "Orange"),
-    entry("base.team.2", "Sky blue"),
-    entry("base.team.3", "Green"),
-    entry("base.team.4", "Yellow"),
-    entry("base.team.5", "Blue"),
-    entry("base.team.6", "Vermilion"),
-    entry("base.team.7", "Purple"),
-    entry("base.team.8", "Grey"),
-];
+    /// Section 10.11: "their name is marked "muted"".
+    pub const CHAT_MUTED: TextEntry = entry("base.chat.muted", "muted");
 
-/// The words for the keys that are named by a word, for [`key_label`]:
-/// each a physical key name (section 12.10) and its text. Letters, digits,
-/// marks and function keys are written as they are printed on the key.
-pub const KEY_NAMES: [(&str, TextEntry); 15] = [
-    ("Delete", entry("base.key.delete", "Delete")),
-    ("Insert", entry("base.key.insert", "Insert")),
-    ("Home", entry("base.key.home", "Home")),
-    ("End", entry("base.key.end", "End")),
-    ("PageUp", entry("base.key.page_up", "Page Up")),
-    ("PageDown", entry("base.key.page_down", "Page Down")),
-    ("Enter", entry("base.key.enter", "Enter")),
-    ("Space", entry("base.key.space", "Space")),
-    ("Escape", entry("base.key.escape", "Escape")),
-    ("Tab", entry("base.key.tab", "Tab")),
-    ("Backspace", entry("base.key.backspace", "Backspace")),
-    ("ArrowUp", entry("base.key.up", "Up")),
-    ("ArrowDown", entry("base.key.down", "Down")),
-    ("ArrowLeft", entry("base.key.left", "Left")),
-    ("ArrowRight", entry("base.key.right", "Right")),
-];
+    /// The names of the team entries of section 12.6, in the order of the
+    /// table: `TEAM_NAMES[n - 1]` names entry n. They are text, so they live
+    /// here and not in `render`'s team table (section 5.5).
+    pub const TEAM_NAMES: [TextEntry; 8] = [
+        entry("base.team.1", "Orange"),
+        entry("base.team.2", "Sky blue"),
+        entry("base.team.3", "Green"),
+        entry("base.team.4", "Yellow"),
+        entry("base.team.5", "Blue"),
+        entry("base.team.6", "Vermilion"),
+        entry("base.team.7", "Purple"),
+        entry("base.team.8", "Grey"),
+    ];
 
-/// "Ctrl", in front of a key held with Ctrl.
-pub const KEY_CTRL: TextEntry = entry("base.key.ctrl", "Ctrl");
+    /// The words for the keys that are named by a word, for [`key_label`]:
+    /// each a physical key name (section 12.10) and its text. Letters, digits,
+    /// marks and function keys are written as they are printed on the key.
+    pub const KEY_NAMES: [(&str, TextEntry); 15] = [
+        ("Delete", entry("base.key.delete", "Delete")),
+        ("Insert", entry("base.key.insert", "Insert")),
+        ("Home", entry("base.key.home", "Home")),
+        ("End", entry("base.key.end", "End")),
+        ("PageUp", entry("base.key.page_up", "Page Up")),
+        ("PageDown", entry("base.key.page_down", "Page Down")),
+        ("Enter", entry("base.key.enter", "Enter")),
+        ("Space", entry("base.key.space", "Space")),
+        ("Escape", entry("base.key.escape", "Escape")),
+        ("Tab", entry("base.key.tab", "Tab")),
+        ("Backspace", entry("base.key.backspace", "Backspace")),
+        ("ArrowUp", entry("base.key.up", "Up")),
+        ("ArrowDown", entry("base.key.down", "Down")),
+        ("ArrowLeft", entry("base.key.left", "Left")),
+        ("ArrowRight", entry("base.key.right", "Right")),
+    ];
 
-/// "Alt", in front of a key held with Alt.
-pub const KEY_ALT: TextEntry = entry("base.key.alt", "Alt");
+    /// "Ctrl", in front of a key held with Ctrl.
+    pub const KEY_CTRL: TextEntry = entry("base.key.ctrl", "Ctrl");
 
-/// A key of the number pad: "Numpad 5", "Numpad +".
-pub const KEY_NUMPAD: TextEntry = entry("base.key.numpad", "Numpad N");
+    /// "Alt", in front of a key held with Alt.
+    pub const KEY_ALT: TextEntry = entry("base.key.alt", "Alt");
 
-/// The kind names of section 12.1, in the order of the kinds (`kind as
-/// usize`): what every screen calls a kind.
-pub const KIND_NAMES: [TextEntry; UnitKind::COUNT] = [
-    entry("base.kind.striker", "Striker"),
-    entry("base.kind.sentinel", "Sentinel"),
-    entry("base.kind.ranger", "Ranger"),
-    entry("base.kind.scout", "Scout"),
-    entry("base.kind.bruiser", "Bruiser"),
-    entry("base.kind.artillery", "Artillery"),
-    entry("base.kind.chaff", "Chaff"),
-    entry("base.kind.sniper", "Sniper"),
-    entry("base.kind.skirmisher", "Skirmisher"),
-    entry("base.kind.dragoon", "Dragoon"),
-    entry("base.kind.berserker", "Berserker"),
-    entry("base.kind.shield", "Shield"),
-    entry("base.kind.interceptor", "Interceptor"),
-];
+    /// A key of the number pad: "Numpad 5", "Numpad +".
+    pub const KEY_NUMPAD: TextEntry = entry("base.key.numpad", "Numpad N");
 
-/// The pack names of section 12.2, in the order of the kinds (`kind as
-/// usize`): what every screen calls a pack.
-pub const PACK_NAMES: [TextEntry; UnitKind::COUNT] = [
-    entry("base.pack.striker", "Strikers"),
-    entry("base.pack.sentinel", "Sentinels"),
-    entry("base.pack.ranger", "Rangers"),
-    entry("base.pack.scout", "Scouts"),
-    entry("base.pack.bruiser", "Bruisers"),
-    entry("base.pack.artillery", "Artillery"),
-    entry("base.pack.chaff", "Chaff"),
-    entry("base.pack.sniper", "Sniper"),
-    entry("base.pack.skirmisher", "Skirmishers"),
-    entry("base.pack.dragoon", "Dragoons"),
-    entry("base.pack.berserker", "Berserkers"),
-    entry("base.pack.shield", "Shields"),
-    entry("base.pack.interceptor", "Interceptors"),
-];
+    /// The kind names of section 12.1, in the order of the kinds (`kind as
+    /// usize`): what every screen calls a kind.
+    pub const KIND_NAMES: [TextEntry; UnitKind::COUNT] = [
+        entry("base.kind.striker", "Striker"),
+        entry("base.kind.sentinel", "Sentinel"),
+        entry("base.kind.ranger", "Ranger"),
+        entry("base.kind.scout", "Scout"),
+        entry("base.kind.bruiser", "Bruiser"),
+        entry("base.kind.artillery", "Artillery"),
+        entry("base.kind.chaff", "Chaff"),
+        entry("base.kind.sniper", "Sniper"),
+        entry("base.kind.skirmisher", "Skirmisher"),
+        entry("base.kind.dragoon", "Dragoon"),
+        entry("base.kind.berserker", "Berserker"),
+        entry("base.kind.shield", "Shield"),
+        entry("base.kind.interceptor", "Interceptor"),
+    ];
+
+    /// The pack names of section 12.2, in the order of the kinds (`kind as
+    /// usize`): what every screen calls a pack.
+    pub const PACK_NAMES: [TextEntry; UnitKind::COUNT] = [
+        entry("base.pack.striker", "Strikers"),
+        entry("base.pack.sentinel", "Sentinels"),
+        entry("base.pack.ranger", "Rangers"),
+        entry("base.pack.scout", "Scouts"),
+        entry("base.pack.bruiser", "Bruisers"),
+        entry("base.pack.artillery", "Artillery"),
+        entry("base.pack.chaff", "Chaff"),
+        entry("base.pack.sniper", "Sniper"),
+        entry("base.pack.skirmisher", "Skirmishers"),
+        entry("base.pack.dragoon", "Dragoons"),
+        entry("base.pack.berserker", "Berserkers"),
+        entry("base.pack.shield", "Shields"),
+        entry("base.pack.interceptor", "Interceptors"),
+    ];
+}
 
 /// The name of a kind, as the interface shows it: "Striker" (section
 /// 12.1).
@@ -212,76 +217,6 @@ pub fn kind_name(kind: UnitKind) -> &'static str {
 pub fn pack_name(kind: UnitKind) -> &'static str {
     text(&PACK_NAMES[kind as usize])
 }
-
-/// The base's part of the text table: the texts several screens share.
-pub const TEXT: &[TextEntry] = &[
-    PLAYER_FALLBACK,
-    LIFE_POINTS,
-    BANNER_WAITING_FOR_OTHERS,
-    BANNER_WAITING_FOR,
-    BANNER_DISCONNECTED,
-    BANNER_CONNECTION_LOST,
-    CANCEL,
-    CHAT_TITLE,
-    CHAT_MESSAGES,
-    CHAT_FIELD,
-    CHAT_COUNT,
-    CHAT_MUTE,
-    CHAT_UNMUTE,
-    CHAT_MUTED,
-    TEAM_NAMES[0],
-    TEAM_NAMES[1],
-    TEAM_NAMES[2],
-    TEAM_NAMES[3],
-    TEAM_NAMES[4],
-    TEAM_NAMES[5],
-    TEAM_NAMES[6],
-    TEAM_NAMES[7],
-    KEY_NAMES[0].1,
-    KEY_NAMES[1].1,
-    KEY_NAMES[2].1,
-    KEY_NAMES[3].1,
-    KEY_NAMES[4].1,
-    KEY_NAMES[5].1,
-    KEY_NAMES[6].1,
-    KEY_NAMES[7].1,
-    KEY_NAMES[8].1,
-    KEY_NAMES[9].1,
-    KEY_NAMES[10].1,
-    KEY_NAMES[11].1,
-    KEY_NAMES[12].1,
-    KEY_NAMES[13].1,
-    KEY_NAMES[14].1,
-    KEY_CTRL,
-    KEY_ALT,
-    KEY_NUMPAD,
-    KIND_NAMES[0],
-    KIND_NAMES[1],
-    KIND_NAMES[2],
-    KIND_NAMES[3],
-    KIND_NAMES[4],
-    KIND_NAMES[5],
-    KIND_NAMES[6],
-    KIND_NAMES[7],
-    KIND_NAMES[8],
-    KIND_NAMES[9],
-    KIND_NAMES[10],
-    KIND_NAMES[11],
-    KIND_NAMES[12],
-    PACK_NAMES[0],
-    PACK_NAMES[1],
-    PACK_NAMES[2],
-    PACK_NAMES[3],
-    PACK_NAMES[4],
-    PACK_NAMES[5],
-    PACK_NAMES[6],
-    PACK_NAMES[7],
-    PACK_NAMES[8],
-    PACK_NAMES[9],
-    PACK_NAMES[10],
-    PACK_NAMES[11],
-    PACK_NAMES[12],
-];
 
 // ---------------------------------------------------------------------------
 // Words and numbers.

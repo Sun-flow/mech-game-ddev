@@ -26,7 +26,7 @@ use crate::base::focus::{self, Group, GroupAxis};
 use crate::base::pieces::{
     ICON_BUTTON_POINTS, NAME, NUMBER, fill, kind_icon, kind_name, pack_name,
 };
-use crate::base::text::{TextEntry, entry};
+use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{
     COLOURS, CONTROL_OUTLINE, CORNER_RADIUS_POINTS, DIVIDER, ITEM_SPACING_POINTS, OUTLINE_POINTS,
     PANEL_CORNER_RADIUS_POINTS, PANEL_MARGIN_POINTS, SMALL_POINTS, colour, font,
@@ -556,178 +556,143 @@ fn playstyle(kind: UnitKind) -> &'static str {
 // The text table.
 // ---------------------------------------------------------------------------
 
-/// The icon's name, its tooltip.
-pub const ICON: TextEntry = entry("units.icon", "Units");
-/// The guide's heading.
-pub const HEADING: TextEntry = entry("units.heading", "Units");
-/// The line beside the heading.
-pub const BEFORE_TECHS: TextEntry = entry("units.before_techs", "Every kind, before techs");
-/// The heading of a tier in the list.
-pub const TIER: TextEntry = entry("units.tier", "Tier N");
-/// The name of the details, for the accessibility checks.
-pub const ABOUT: TextEntry = entry("units.about", "About NAME");
-/// The line under the kind's name.
-pub const PACK_LINE: TextEntry = entry("units.pack_line", "PACK pack · COUNT · N gold · tier TIER");
-/// The heading of the stats.
-pub const STATS: TextEntry = entry("units.stats", "Stats");
-/// The heading of the range chart.
-pub const RANGE: TextEntry = entry("units.range", "Range");
-/// The line beside it.
-pub const RANGE_NOTE: TextEntry = entry(
-    "units.range_note",
-    "against every kind; the dashed part is too close to fire at",
-);
-/// The heading of the techs.
-pub const TECHS: TextEntry = entry("units.techs", "Techs");
+texts! {
+    /// The guide's part of the text table.
+    pub const TEXT;
 
-/// Each kind's one-line summary, in the order of section 12.2.
-pub const SUMMARIES: [TextEntry; UnitKind::COUNT] = [
-    entry(
-        "units.summary.chaff",
-        "A cheap melee swarm: bodies that soak the enemy's big hits.",
-    ),
-    entry(
-        "units.summary.skirmisher",
-        "A ranged screen: cheap bodies with modest chip damage.",
-    ),
-    entry(
-        "units.summary.scout",
-        "The fastest unit: fragile, with hard-hitting but slow shots.",
-    ),
-    entry(
-        "units.summary.sniper",
-        "One fragile unit with a huge single shot at extreme range.",
-    ),
-    entry(
-        "units.summary.striker",
-        "The main ranged damage: steady, hard-hitting shots and no armour.",
-    ),
-    entry(
-        "units.summary.bruiser",
-        "Sturdy melee whose splash clears swarms.",
-    ),
-    entry(
-        "units.summary.sentinel",
-        "The wall: the most HP and armour, and little damage.",
-    ),
-    entry(
-        "units.summary.ranger",
-        "Long-range laser fire from behind the tanks.",
-    ),
-    entry(
-        "units.summary.dragoon",
-        "An armoured frontline unit that shoots back.",
-    ),
-    entry(
-        "units.summary.berserker",
-        "Melee that attacks faster the more it is hurt.",
-    ),
-    entry(
-        "units.summary.interceptor",
-        "Shoots down rockets; otherwise a moderate ranged unit.",
-    ),
-    entry(
-        "units.summary.artillery",
-        "Slow rockets with a large splash: crushes clumps, helpless up close.",
-    ),
-    entry(
-        "units.summary.shield",
-        "Projects a barrier that stops shots aimed at the units inside it.",
-    ),
-];
+    /// The icon's name, its tooltip.
+    pub const ICON: TextEntry = entry("units.icon", "Units");
+    /// The guide's heading.
+    pub const HEADING: TextEntry = entry("units.heading", "Units");
+    /// The line beside the heading.
+    pub const BEFORE_TECHS: TextEntry = entry("units.before_techs", "Every kind, before techs");
+    /// The heading of a tier in the list.
+    pub const TIER: TextEntry = entry("units.tier", "Tier N");
+    /// The name of the details, for the accessibility checks.
+    pub const ABOUT: TextEntry = entry("units.about", "About NAME");
+    /// The line under the kind's name.
+    pub const PACK_LINE: TextEntry = entry("units.pack_line", "PACK pack · COUNT · N gold · tier TIER");
+    /// The heading of the stats.
+    pub const STATS: TextEntry = entry("units.stats", "Stats");
+    /// The heading of the range chart.
+    pub const RANGE: TextEntry = entry("units.range", "Range");
+    /// The line beside it.
+    pub const RANGE_NOTE: TextEntry = entry(
+        "units.range_note",
+        "against every kind; the dashed part is too close to fire at",
+    );
+    /// The heading of the techs.
+    pub const TECHS: TextEntry = entry("units.techs", "Techs");
 
-/// Each kind's playstyle, in the order of section 12.2.
-pub const PLAYSTYLES: [TextEntry; UnitKind::COUNT] = [
-    entry(
-        "units.play.chaff",
-        "Eighteen units for 100 gold. A heavy shot that kills one Chaff is mostly wasted, so Chaff in front protect your expensive units. Armour stops their small hits, and splash melts them.",
-    ),
-    entry(
-        "units.play.skirmisher",
-        "Twelve light gunners that stand just behind the frontline, adding bodies and damage. Their range is short for a ranged unit, so where you place them matters. Armour shrugs off their hits, and splash melts them.",
-    ),
-    entry(
-        "units.play.scout",
-        "Scouts arrive before anything else and punish swarms and lone ranged units. They are fragile, so splash and steady fire take them apart quickly.",
-    ),
-    entry(
-        "units.play.sniper",
-        "A Sniper's shot threatens even armoured targets from 500 away, but it cannot fire at anything closer than 150. Screen it with a frontline or Chaff; two or three behind a line add up fast. Fast melee and splash are its counters.",
-    ),
-    entry(
-        "units.play.striker",
-        "The backbone of a ranged army. Strikers deal the most sustained damage of tier 2, and their large hits cut through armour better than most. With no armour of their own they need a frontline in front of them.",
-    ),
-    entry(
-        "units.play.bruiser",
-        "Bruisers hold a line, and their splash shreds groups of small units. They hit harder than Sentinels but take less punishment. Cleave makes their splash ignore armour; Charge doubles their first blow after a long run.",
-    ),
-    entry(
-        "units.play.sentinel",
-        "Put Sentinels in front so the enemy spends its fire on them. Small hits barely scratch them; heavy hits such as Strikers' and Snipers' wear them down. Taunt Aura pulls nearby enemies onto them, and Barrier shields the units behind.",
-    ),
-    entry(
-        "units.play.ranger",
-        "Rangers outrange most units and add up damage over a long fight, best when they hold still (Entrench). Armour blunts their moderate hits, so pair them with heavier damage or take Pierce. Keep them behind a frontline.",
-    ),
-    entry(
-        "units.play.dragoon",
-        "Dragoons tank like a lighter Sentinel and still fire at medium range. Their armour makes them strong against moderate ranged fire such as Rangers'; heavy hits and Snipers are their problem. Fortify makes them tougher still.",
-    ),
-    entry(
-        "units.play.berserker",
-        "Berserkers grow more dangerous as they lose HP and are fastest close to death. Send them into the enemy's line: Lifesteal keeps them going, Unstoppable catches units that run, and Death Throes punishes enemies that kill them up close.",
-    ),
-    entry(
-        "units.play.interceptor",
-        "Interceptors are the answer to Artillery: they shoot its rockets out of the air. Against an army without rockets they are an ordinary ranged unit. Flak Burst turns a downed rocket against the units around where it fell.",
-    ),
-    entry(
-        "units.play.artillery",
-        "Artillery wrecks swarms and packed armies from far away, but cannot fire at anything closer than 150. Keep it well back behind a frontline. Fast melee that closes the gap, and Interceptors, are its counters.",
-    ),
-    entry(
-        "units.play.shield",
-        "A Shield's barrier absorbs bullets, lasers and rockets until its barrier HP runs out, which makes it the counter to ranged armies. Melee walks straight through the barrier, and steady fire drains it. Fortress Mode turns it into a huge anchor that never moves.",
-    ),
-];
+    /// Each kind's one-line summary, in the order of section 12.2.
+    pub const SUMMARIES: [TextEntry; UnitKind::COUNT] = [
+        entry(
+            "units.summary.chaff",
+            "A cheap melee swarm: bodies that soak the enemy's big hits.",
+        ),
+        entry(
+            "units.summary.skirmisher",
+            "A ranged screen: cheap bodies with modest chip damage.",
+        ),
+        entry(
+            "units.summary.scout",
+            "The fastest unit: fragile, with hard-hitting but slow shots.",
+        ),
+        entry(
+            "units.summary.sniper",
+            "One fragile unit with a huge single shot at extreme range.",
+        ),
+        entry(
+            "units.summary.striker",
+            "The main ranged damage: steady, hard-hitting shots and no armour.",
+        ),
+        entry(
+            "units.summary.bruiser",
+            "Sturdy melee whose splash clears swarms.",
+        ),
+        entry(
+            "units.summary.sentinel",
+            "The wall: the most HP and armour, and little damage.",
+        ),
+        entry(
+            "units.summary.ranger",
+            "Long-range laser fire from behind the tanks.",
+        ),
+        entry(
+            "units.summary.dragoon",
+            "An armoured frontline unit that shoots back.",
+        ),
+        entry(
+            "units.summary.berserker",
+            "Melee that attacks faster the more it is hurt.",
+        ),
+        entry(
+            "units.summary.interceptor",
+            "Shoots down rockets; otherwise a moderate ranged unit.",
+        ),
+        entry(
+            "units.summary.artillery",
+            "Slow rockets with a large splash: crushes clumps, helpless up close.",
+        ),
+        entry(
+            "units.summary.shield",
+            "Projects a barrier that stops shots aimed at the units inside it.",
+        ),
+    ];
 
-/// The guide's part of the text table.
-pub const TEXT: &[TextEntry] = &[
-    ICON,
-    HEADING,
-    BEFORE_TECHS,
-    TIER,
-    ABOUT,
-    PACK_LINE,
-    STATS,
-    RANGE,
-    RANGE_NOTE,
-    TECHS,
-    SUMMARIES[0],
-    SUMMARIES[1],
-    SUMMARIES[2],
-    SUMMARIES[3],
-    SUMMARIES[4],
-    SUMMARIES[5],
-    SUMMARIES[6],
-    SUMMARIES[7],
-    SUMMARIES[8],
-    SUMMARIES[9],
-    SUMMARIES[10],
-    SUMMARIES[11],
-    SUMMARIES[12],
-    PLAYSTYLES[0],
-    PLAYSTYLES[1],
-    PLAYSTYLES[2],
-    PLAYSTYLES[3],
-    PLAYSTYLES[4],
-    PLAYSTYLES[5],
-    PLAYSTYLES[6],
-    PLAYSTYLES[7],
-    PLAYSTYLES[8],
-    PLAYSTYLES[9],
-    PLAYSTYLES[10],
-    PLAYSTYLES[11],
-    PLAYSTYLES[12],
-];
+    /// Each kind's playstyle, in the order of section 12.2.
+    pub const PLAYSTYLES: [TextEntry; UnitKind::COUNT] = [
+        entry(
+            "units.play.chaff",
+            "Eighteen units for 100 gold. A heavy shot that kills one Chaff is mostly wasted, so Chaff in front protect your expensive units. Armour stops their small hits, and splash melts them.",
+        ),
+        entry(
+            "units.play.skirmisher",
+            "Twelve light gunners that stand just behind the frontline, adding bodies and damage. Their range is short for a ranged unit, so where you place them matters. Armour shrugs off their hits, and splash melts them.",
+        ),
+        entry(
+            "units.play.scout",
+            "Scouts arrive before anything else and punish swarms and lone ranged units. They are fragile, so splash and steady fire take them apart quickly.",
+        ),
+        entry(
+            "units.play.sniper",
+            "A Sniper's shot threatens even armoured targets from 500 away, but it cannot fire at anything closer than 150. Screen it with a frontline or Chaff; two or three behind a line add up fast. Fast melee and splash are its counters.",
+        ),
+        entry(
+            "units.play.striker",
+            "The backbone of a ranged army. Strikers deal the most sustained damage of tier 2, and their large hits cut through armour better than most. With no armour of their own they need a frontline in front of them.",
+        ),
+        entry(
+            "units.play.bruiser",
+            "Bruisers hold a line, and their splash shreds groups of small units. They hit harder than Sentinels but take less punishment. Cleave makes their splash ignore armour; Charge doubles their first blow after a long run.",
+        ),
+        entry(
+            "units.play.sentinel",
+            "Put Sentinels in front so the enemy spends its fire on them. Small hits barely scratch them; heavy hits such as Strikers' and Snipers' wear them down. Taunt Aura pulls nearby enemies onto them, and Barrier shields the units behind.",
+        ),
+        entry(
+            "units.play.ranger",
+            "Rangers outrange most units and add up damage over a long fight, best when they hold still (Entrench). Armour blunts their moderate hits, so pair them with heavier damage or take Pierce. Keep them behind a frontline.",
+        ),
+        entry(
+            "units.play.dragoon",
+            "Dragoons tank like a lighter Sentinel and still fire at medium range. Their armour makes them strong against moderate ranged fire such as Rangers'; heavy hits and Snipers are their problem. Fortify makes them tougher still.",
+        ),
+        entry(
+            "units.play.berserker",
+            "Berserkers grow more dangerous as they lose HP and are fastest close to death. Send them into the enemy's line: Lifesteal keeps them going, Unstoppable catches units that run, and Death Throes punishes enemies that kill them up close.",
+        ),
+        entry(
+            "units.play.interceptor",
+            "Interceptors are the answer to Artillery: they shoot its rockets out of the air. Against an army without rockets they are an ordinary ranged unit. Flak Burst turns a downed rocket against the units around where it fell.",
+        ),
+        entry(
+            "units.play.artillery",
+            "Artillery wrecks swarms and packed armies from far away, but cannot fire at anything closer than 150. Keep it well back behind a frontline. Fast melee that closes the gap, and Interceptors, are its counters.",
+        ),
+        entry(
+            "units.play.shield",
+            "A Shield's barrier absorbs bullets, lasers and rockets until its barrier HP runs out, which makes it the counter to ranged armies. Melee walks straight through the barrier, and steady fire drains it. Fortress Mode turns it into a huge anchor that never moves.",
+        ),
+    ];
+}
