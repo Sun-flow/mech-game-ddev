@@ -12,8 +12,8 @@ use sim::Slot;
 
 use super::judge::{Verdict, judge};
 use super::post;
-use crate::match_flow;
-use crate::online::state::{Line, Link, Online, Peer, Stage, snapshot, within_chat_rate};
+use crate::match_flow::{self, At, snapshot};
+use crate::online::state::{Line, Link, Online, Peer, within_chat_rate};
 use crate::session::Session;
 
 /// Why the host lost a connection (section 7.6).
@@ -164,7 +164,7 @@ pub(super) fn lose(
             reason: loss.event_reason(),
         },
     );
-    let in_match = matches!(snapshot(session), Stage::Match(_));
+    let in_match = matches!(match_flow::at(session), At::Match { .. });
     if let Some(slot) = peer.slot
         && in_match
     {
@@ -336,7 +336,7 @@ pub(super) fn message(
         Message::SetColour(_) | Message::SetReady(_) => {
             // "SetColour or SetReady after Start" is ignored; "SetColour
             // for an entry another seat holds" changes nothing in the flow.
-            if matches!(snapshot(session), Stage::Lobby(_)) {
+            if match_flow::at(session) == At::Lobby {
                 match_flow::receive(session, &message);
             }
         }
@@ -387,10 +387,9 @@ fn first_message(
             return;
         }
     };
-    let stage = snapshot(session);
     let refused = if hello.game_version != session.config.game_version {
         Some(RefuseReason::VersionDiffers)
-    } else if matches!(stage, Stage::Match(_)) {
+    } else if matches!(match_flow::at(session), At::Match { .. }) {
         // "Refuse 3 from Start until the players are back in the lobby
         // (Game over included)".
         Some(RefuseReason::AlreadyStarted)
@@ -419,7 +418,7 @@ fn first_message(
     // goes out once, after `Welcome`, and never to the joiner: a `Lobby`
     // before `Welcome` is a protocol error there (R7.19).
     let said = std::mem::take(&mut session.outgoing);
-    let Stage::Lobby(lobby) = snapshot(session) else {
+    let Some(lobby) = match_flow::lobby_state(session).cloned() else {
         return;
     };
     // "Welcome with the lowest empty slot and the lowest free colour entry,
@@ -474,7 +473,7 @@ pub(super) fn turn_away(session: &mut Session, connection: ConnectionId) {
 /// included), unless the match is already over or that player is already
 /// out: those it ignores."
 fn surrender(online: &mut Online, session: &mut Session, slot: Slot, message: &Message) {
-    let Stage::Match(snap) = snapshot(session) else {
+    let Some(snap) = snapshot(session) else {
         return;
     };
     if snap.is_over() || !snap.is_in(slot) {
@@ -494,11 +493,10 @@ fn relayed(
     connection: ConnectionId,
     message: &Message,
 ) {
-    let stage = snapshot(session);
-    if !matches!(stage, Stage::Match(_)) {
+    let Some(snap) = snapshot(session) else {
         return;
-    }
-    match judge(online.watch.as_mut(), &stage, message) {
+    };
+    match judge(online.watch.as_mut(), Some(&snap), message) {
         Verdict::Offence(detail) => {
             offence(
                 online,

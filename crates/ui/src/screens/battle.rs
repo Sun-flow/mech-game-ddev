@@ -25,10 +25,11 @@ use protocol::event::PairingBoard;
 use protocol::message::{BattleSpeed, SeatKind};
 use session::view::{BattleView, BoardView, MatchView, PhaseView, Place, PlayMode, SyncLine};
 use session::{Command, PresentationEvent};
-use settings::Action;
+use settings::{Action, Bindings};
 use sim::{BattleEvent, BattleState, Fx, Unit, UnitId};
 
 use crate::base::context::{ScreenContext, text};
+use crate::base::controls::paint_tick;
 use crate::base::focus::{self, Group, GroupAxis};
 use crate::base::pieces::{
     BoardTabs, NAME, NUMBER, alert_words, board_tabs, clock, closed_chat_top, copy_of, fill, hp,
@@ -41,6 +42,7 @@ use crate::base::theme::{
     COLOURS, CONTROL_OUTLINE, CORNER_RADIUS_POINTS, ITEM_SPACING_POINTS, PANEL_MARGIN_POINTS,
     colour, font,
 };
+use crate::screens::build::key_or_unbound;
 
 #[cfg(test)]
 pub(crate) mod tests;
@@ -165,6 +167,12 @@ texts! {
     /// R7.18: who has chosen the slower speed.
     pub(crate) const CHOSE: TextEntry = entry("battle.speed.chose", "NAME chose SPEED.");
 
+    /// Section 10.6 (Q301): every speed button's tooltip, the keys of
+    /// `battle.speed_up` (UP) and `battle.speed_down` (DOWN) in the form of
+    /// the Build toolbar's tooltips.
+    pub(crate) const SPEED_KEYS: TextEntry =
+        entry("battle.speed.keys", "Faster: UP · Slower: DOWN");
+
     /// Section 10.6: a unit's card, its HP.
     pub(crate) const CARD_HP: TextEntry = entry("battle.card.hp", "HP N of MAX");
 
@@ -251,6 +259,21 @@ pub(crate) fn speed_sentence(in_match: &MatchView<'_>, in_use: BattleSpeed) -> S
         }
     }
     words.join("  ")
+}
+
+/// Section 10.6 (Q301): the tooltip of every speed button, naming the keys
+/// bound to `battle.speed_up` and `battle.speed_down` at that moment, or
+/// "unbound" where one has none: "Faster: ] · Slower: [" with the default
+/// keys. The keys step the speed up and down rather than choose one speed
+/// each, so the three buttons share it.
+pub(crate) fn speed_tooltip(bindings: &Bindings) -> String {
+    fill(
+        &SPEED_KEYS,
+        &[
+            ("UP", &key_or_unbound(bindings, Action::BattleSpeedUp)),
+            ("DOWN", &key_or_unbound(bindings, Action::BattleSpeedDown)),
+        ],
+    )
 }
 
 /// The local player's chosen speed.
@@ -573,6 +596,7 @@ fn status_row(
         }
     }
     let sentence = speed_sentence(in_match, battle.speed_in_use);
+    let tooltip = speed_tooltip(&context.input.settings.controls.bindings);
     let commands = &mut context.out.commands;
     context.ui.scope_builder(
         UiBuilder::new()
@@ -625,6 +649,9 @@ fn status_row(
                     GroupAxis::Horizontal,
                     |ui, sense| speed_button(ui, sense, *speed, *speed == own),
                 );
+                // Section 10.6 (Q301): on hover, and while it has focus
+                // (W7), the keys that step the speed.
+                let response = focus::tooltip(response, &tooltip);
                 if response.clicked() && *speed != own {
                     commands.push(Command::SetSpeed(*speed));
                 }
@@ -678,15 +705,12 @@ fn speed_button(ui: &mut Ui, sense: Sense, speed: BattleSpeed, chosen: bool) -> 
             colour(COLOURS.text),
         );
         if chosen {
-            let at = egui::pos2(rect.left() + 7.0, rect.center().y);
-            painter.add(egui::Shape::line(
-                vec![
-                    at + egui::vec2(0.0, 0.0),
-                    at + egui::vec2(3.0, 3.5),
-                    at + egui::vec2(8.0, -4.0),
-                ],
-                Stroke::new(2.0, colour(COLOURS.success)),
-            ));
+            // The tick of section 10.1 (Q294), its ink 8 points wide.
+            let mark = Rect::from_center_size(
+                egui::pos2(rect.left() + 11.0, rect.center().y),
+                egui::Vec2::splat(12.0),
+            );
+            paint_tick(painter, mark, colour(COLOURS.success));
         }
     }
     response

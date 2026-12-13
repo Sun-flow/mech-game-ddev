@@ -12,7 +12,8 @@ use protocol::report::ReportDigest;
 use sim::Slot;
 use sim::data::rule_constants;
 
-use crate::online::state::{MatchSnap, Received, Stage, Step, Watch};
+use crate::match_flow::{MatchSnap, Step};
+use crate::online::state::{Received, Watch};
 
 /// What the receiver does with a message (the table of R7.19).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -50,12 +51,17 @@ fn against(current: (u32, u8), round: u32, attempt: u8) -> Against {
 
 /// R7.19 for a relayed message of a match (`Commit`, `Reveal`, `Digest`,
 /// `Continue`, `Rematch`, `Speed`) that arrived from the player in its
-/// `from`, in the state `stage`. What is kept is kept in `watch`.
-pub(super) fn judge(watch: Option<&mut Watch>, stage: &Stage, message: &Message) -> Verdict {
+/// `from`, in the match as `snap` reads it; `None` outside a match. What is
+/// kept is kept in `watch`.
+pub(super) fn judge(
+    watch: Option<&mut Watch>,
+    snap: Option<&MatchSnap>,
+    message: &Message,
+) -> Verdict {
     // "A match message ... in the lobby or after the receiver reached Game
     // over" and "a Rematch that arrives when the receiver is back in the
     // lobby" are ignored.
-    let Stage::Match(snap) = stage else {
+    let Some(snap) = snap else {
         return Verdict::Ignore;
     };
     let Some(current) = snap.current() else {

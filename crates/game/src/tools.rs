@@ -24,6 +24,8 @@ use crate::cli::Options;
 use crate::core::Core;
 
 pub use bench::Bench;
+pub use bench::phases::Phase;
+pub use bench::phases::PhaseWatch;
 pub use replay::Replay;
 pub use replay::load;
 pub use replay::read_match_file;
@@ -239,9 +241,10 @@ impl Tools {
         now_ms: u64,
         frame_us: u32,
         window: (u32, u32),
+        spans: Option<&bench::phases::FrameSpans>,
     ) -> Option<ToolEvent> {
         let bench = self.bench.as_mut()?;
-        let (report, status) = bench.frame_presented(now_ms, frame_us, window)?;
+        let (report, status) = bench.frame_presented(now_ms, frame_us, window, spans)?;
         Some(ToolEvent::BenchFinished { report, status })
     }
 }

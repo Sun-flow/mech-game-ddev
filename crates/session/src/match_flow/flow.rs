@@ -25,8 +25,17 @@ use protocol::message::{self as wire, AiBuilder, PhaseKind};
 use protocol::{MatchId, Message};
 use sim::{LayoutId, MatchState, Slot};
 
-pub(crate) use self::game::first_phase;
-use self::game::{Match, MatchPhase, MatchStep};
+pub(crate) use self::facts::At;
+pub(crate) use self::facts::at;
+pub(crate) use self::facts::context;
+pub(crate) use self::facts::first_phase_awaited;
+pub(crate) use self::facts::has_person;
+pub(crate) use self::facts::lobby_state;
+pub(crate) use self::facts::match_id;
+pub(crate) use self::facts::others_are_gone;
+pub(crate) use self::facts::out_player_may_follow;
+pub(crate) use self::facts::phase_that_follows;
+use self::game::{Match, MatchPhase, MatchStep, first_phase};
 use self::lobby::{Lobby, LobbyStep};
 pub use self::placings::OutHow;
 pub use self::placings::WentOut;
@@ -38,6 +47,11 @@ pub use self::round_robin::board_result;
 pub use self::round_robin::counted_units;
 pub use self::round_robin::create_board;
 pub use self::round_robin::half_turned;
+pub(crate) use self::snap::MatchSnap;
+#[cfg(test)]
+pub(crate) use self::snap::PlayerSnap;
+pub(crate) use self::snap::Step;
+pub(crate) use self::snap::snapshot;
 pub use self::statistics::at_battle_start;
 pub use self::statistics::damage_rows;
 pub use self::vote::ban_vote;
@@ -50,6 +64,7 @@ use crate::session::{Session, SessionConfig};
 use crate::view::{Place, RoundRobinView};
 
 mod exchange;
+mod facts;
 mod fight;
 mod game;
 mod lobby;
@@ -58,6 +73,7 @@ mod placings;
 mod points;
 mod robin;
 mod round_robin;
+mod snap;
 mod statistics;
 #[cfg(test)]
 mod tests;
@@ -482,7 +498,10 @@ pub(crate) fn planning(session: &mut Session) -> Option<Planning<'_>> {
 
 /// Whether the match the session is in is decided (R8.30, R16.3): from the
 /// first match-ending event on, a round that decides it on life points or
-/// on points included, while its Result screen is still up.
+/// on points included, while its Result screen is still up. Only the tests
+/// of the points ask: the network side asks which `Phase` follows
+/// ([`phase_that_follows`]).
+#[cfg(test)]
 pub(crate) fn is_decided(session: &Session) -> bool {
     matches!(&session.flow.stage, Stage::Match(game) if game.decided.is_some())
 }

@@ -33,7 +33,6 @@ pub use flow::counted_units;
 pub use flow::create_board;
 pub use flow::damage_rows;
 pub use flow::half_turned;
-pub(crate) use flow::is_decided;
 pub(crate) use flow::planning;
 pub use flow::points_decision;
 pub use flow::points_gained;
@@ -42,13 +41,27 @@ pub(crate) use flow::start_ai_only_match;
 pub(crate) use flow::view;
 pub use pacing::BattlePacer;
 
+pub(crate) use flow::At;
+pub(crate) use flow::MatchSnap;
+#[cfg(test)]
+pub(crate) use flow::PlayerSnap;
+pub(crate) use flow::Step;
+pub(crate) use flow::at;
 pub(crate) use flow::boards_created_from;
-pub(crate) use flow::first_phase;
+pub(crate) use flow::context;
+pub(crate) use flow::first_phase_awaited;
+pub(crate) use flow::has_person;
+pub(crate) use flow::lobby_state;
+pub(crate) use flow::match_id;
 pub(crate) use flow::open_online_lobby;
 #[cfg(test)]
 pub(crate) use flow::open_online_lobby_on;
+pub(crate) use flow::others_are_gone;
+pub(crate) use flow::out_player_may_follow;
+pub(crate) use flow::phase_that_follows;
 pub(crate) use flow::player_gone;
 pub(crate) use flow::receive;
 pub(crate) use flow::seat_joiner;
 pub(crate) use flow::settle_round;
+pub(crate) use flow::snapshot;
 pub(crate) use record::match_file;

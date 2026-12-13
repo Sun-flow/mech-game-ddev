@@ -24,7 +24,8 @@ use sim::{
 use super::*;
 use crate::Screen;
 use crate::base::access::harness::{
-    Fixture, arrow_walk_down, check_screen, chord, focused_label, press, tab_cycle,
+    Fixture, arrow_walk_down, check_screen, chord, focused_label, painted_texts, press,
+    shows_warning, tab_cycle, warning_signs,
 };
 use crate::base::access::text_table_problems;
 use crate::base::pieces::number;
@@ -171,6 +172,16 @@ fn match_view<'a>(
     }
 }
 
+/// Sets the build timer of a view of the build phase: its time left, or
+/// none for a phase with no time limit.
+fn set_timer(view: &mut View<'_>, timer_left_ms: Option<u32>) {
+    if let Place::Match(in_match) = &mut view.place
+        && let PhaseView::Build(phase) = &mut in_match.phase
+    {
+        phase.timer_left_ms = timer_left_ms;
+    }
+}
+
 /// The camera's scene for Kestrel's seat of `duel` (section 12.5).
 fn scene() -> Scene {
     let world = |value: Fx| (f64::from(value.raw()) / 65_536.0) as f32;
@@ -213,6 +224,9 @@ struct Driver {
     match_state: MatchState,
     draft: DraftPlan,
     stage: BuildStage,
+    /// The build timer's time left; none for a phase with no time limit,
+    /// as against the AI (section 4.3).
+    timer_left_ms: Option<u32>,
     fixture: Fixture,
     camera: Camera,
     /// The actions of the next frame only.
@@ -236,6 +250,7 @@ impl Driver {
             match_state: match_state(),
             draft: DraftPlan::new(Slot(0)),
             stage: BuildStage::Planning,
+            timer_left_ms: Some(41_000),
             fixture: Fixture::default(),
             camera: Camera::default(),
             actions: Vec::new(),
@@ -302,7 +317,8 @@ impl Driver {
 
     fn frame(&mut self, ui: &mut egui::Ui) {
         let plan = self.draft.plan().clone();
-        let view = match_view(&self.match_state, &plan, self.stage, self.draft.can_undo());
+        let mut view = match_view(&self.match_state, &plan, self.stage, self.draft.can_undo());
+        set_timer(&mut view, self.timer_left_ms);
         let actions = std::mem::take(&mut self.actions);
         let input = UiInput {
             view: &view,
@@ -1915,6 +1931,10 @@ fn r11_8_the_screen_passes_the_checks() {
     );
     let locked = match_view(&state, &plan, BuildStage::LockedIn, false);
     check_screen(&locked, State::default, show);
+    // The build timer's warning (section 10.1, "Times"; Q300).
+    let mut warning = match_view(&state, &plan, BuildStage::Planning, true);
+    set_timer(&mut warning, Some(5_000));
+    check_screen(&warning, State::default, show);
 }
 
 /// The screen draws nothing outside the build phase, where the router may
@@ -2318,4 +2338,77 @@ fn r11_8_the_larger_build_screens_pass_the_checks() {
         let view = sample.view(larger_build(empty_plan()), OnlineView::default());
         check_screen(&view, State::default, show);
     }
+}
+
+/// Section 10.1, "Numbers", with 10.5 (Q294): attacks per second has at
+/// least one decimal in the selected-pack panel and the shop's stat block,
+/// its base value beside a changed one included; other numbers keep their
+/// form.
+#[test]
+fn q294_attacks_per_second_reads_1_0_in_the_panel_and_the_stat_block() {
+    let attacks = |lines: &[(&str, String, Option<String>)]| {
+        lines
+            .iter()
+            .find(|(name, _, _)| *name == "Attacks/s")
+            .map(|(_, value, base)| (value.clone(), base.clone()))
+    };
+    let bruiser = panel::stat_lines(UnitKind::Bruiser, &[]);
+    assert_eq!(attacks(&bruiser), Some(("1.0".to_string(), None)));
+    assert!(bruiser.contains(&("HP", "1,500".to_string(), None)));
+    let skirmisher = panel::stat_lines(UnitKind::Skirmisher, &[]);
+    assert_eq!(attacks(&skirmisher), Some(("2.0".to_string(), None)));
+    let striker = panel::stat_lines(UnitKind::Striker, &[Tech::RapidFire]);
+    assert_eq!(
+        attacks(&striker),
+        Some(("1.65".to_string(), Some("base 1.25".to_string())))
+    );
+
+    // On screen: the panel of a pack of Bruisers bought this round.
+    let harness = started(|driver| {
+        driver.edit(buy(UnitKind::Bruiser));
+        driver.screen.selection = vec![FIRST_NEW];
+    });
+    assert!(harness.query_by_label("Attacks/s").is_some());
+    assert!(harness.query_by_label("1.0").is_some());
+
+    // The shop's stat block, which is painted, not built of labels.
+    let mut harness = started(|_| {});
+    harness.get_by_label("Bruisers").hover();
+    harness.run_ok();
+    let painted = painted_texts(&harness);
+    assert!(painted.iter().any(|text| text.words == "Attacks/s"));
+    assert!(
+        painted.iter().any(|text| text.words == "1.0"),
+        "{painted:?}"
+    );
+    assert!(!painted.iter().any(|text| text.words == "1"));
+}
+
+/// Section 10.5 with 10.1, "Times" (Q300): the build timer in the top bar
+/// warns for its last 10 seconds, from the moment it shows 0:10 until it
+/// shows 0:00: the time in the warning colour with the warning sign beside
+/// it. At 0:11 it is drawn as before, and a build phase with no time limit
+/// (against the AI, section 4.3) shows no timer and no warning.
+#[test]
+fn q300_the_build_timer_warns_in_its_last_10_seconds() {
+    let text_colour = crate::base::theme::colour(crate::base::theme::COLOURS.text);
+    for (ms, time) in [(11_000, "0:11"), (10_001, "0:11")] {
+        let harness = started(|driver| driver.timer_left_ms = Some(ms));
+        assert!(harness.query_by_label(time).is_some(), "{ms} ms");
+        assert!(!shows_warning(&harness, time), "{ms} ms");
+        assert!(warning_signs(&harness).is_empty(), "{ms} ms");
+        let painted = painted_texts(&harness);
+        let timer = painted.iter().find(|text| text.words == time);
+        assert_eq!(timer.map(|text| text.colour), Some(text_colour), "{ms} ms");
+    }
+    for (ms, time) in [(10_000, "0:10"), (9_001, "0:10"), (0, "0:00")] {
+        let harness = started(|driver| driver.timer_left_ms = Some(ms));
+        assert!(harness.query_by_label("Build time").is_some(), "{ms} ms");
+        assert!(harness.query_by_label(time).is_some(), "{ms} ms");
+        assert!(shows_warning(&harness, time), "{ms} ms");
+        assert_eq!(warning_signs(&harness).len(), 1, "{ms} ms");
+    }
+    let harness = started(|driver| driver.timer_left_ms = None);
+    assert!(harness.query_by_label("Build time").is_none());
+    assert!(warning_signs(&harness).is_empty());
 }

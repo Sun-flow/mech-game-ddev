@@ -600,6 +600,19 @@ impl Match {
             .all(|player| fight.continued.contains(&player.slot))
     }
 
+    /// R7.7: the one `Phase` that follows from the match's state, if one
+    /// does: the first build phase once the bans are applied and shown
+    /// (R7.9), or what follows the Result screen
+    /// ([`Match::phase_after_result`]). None follows from a build phase or
+    /// from Game over.
+    pub(super) fn phase_that_follows(&self) -> Option<(u32, u8, PhaseKind)> {
+        match &self.phase {
+            MatchPhase::Ban(ban) => ban.shown.is_some().then_some((1, 0, PhaseKind::Build)),
+            MatchPhase::Fight(_) => self.phase_after_result(),
+            MatchPhase::Build(_) | MatchPhase::GameOver(_) => None,
+        }
+    }
+
     /// R7.7: the `Phase` that follows from the Result screen the match is
     /// on, if one does: the next build phase after a round that counted and
     /// did not decide the match, or the replay of a round that was not
@@ -703,6 +716,40 @@ impl Match {
         ctx.pending.match_files.push(self.record.file());
     }
 
+    /// R7.7 for a player who is out (treemom, 2026-12-11): whether the
+    /// local player is out and `asked` is a later phase than the one this
+    /// client is in. Such a client follows the host's later phases; the
+    /// order of rounds and phases still only moves forward. Later is a
+    /// build phase of a later round, the replay of a later round, or the
+    /// replay of the round whose attempt 0 this client is in. The ban phase
+    /// counts as round 0; nothing is later than Game over.
+    ///
+    /// Later is not yet "can be followed": whether the match can go there
+    /// from where this client stands is [`Match::out_player_follows`], and
+    /// a later `Phase` it cannot follow is still a protocol error
+    /// (`online/traffic/client.rs`, `follow_as_out`).
+    pub(super) fn out_player_may_follow(&self, asked: (u32, u8, PhaseKind)) -> bool {
+        if !self.is_out(self.local_slot) {
+            return false;
+        }
+        let (current_round, in_attempt_0) = match &self.phase {
+            MatchPhase::Ban(_) => (0, false),
+            MatchPhase::Build(build) => (build.exchange.round, false),
+            MatchPhase::Fight(fight) => (fight.round, fight.attempt == 0),
+            MatchPhase::GameOver(_) => return false,
+        };
+        let (round, attempt, kind) = asked;
+        // "Build phases use the round's number and attempt 0. A replay is
+        // announced with Phase (the round, attempt 1, phase 3)."
+        match kind {
+            PhaseKind::Ban => false,
+            PhaseKind::Build => attempt == 0 && round > current_round,
+            PhaseKind::Replay => {
+                attempt == 1 && (round > current_round || (round == current_round && in_attempt_0))
+            }
+        }
+    }
+
     /// R7.7 for a player who is out (treemom, 2026-12-11): nobody waits for
     /// the client of a player who is out (R8.30), so the host's `Phase` can
     /// arrive before its own battle is over or its own round is settled.
@@ -763,8 +810,8 @@ impl Match {
         }
         let asked = (said.round, said.attempt, said.phase);
         match &self.phase {
-            MatchPhase::Ban(ban) => {
-                if ban.shown.is_some() && asked == (1, 0, PhaseKind::Build) {
+            MatchPhase::Ban(_) => {
+                if self.phase_that_follows() == Some(asked) {
                     self.enter_build(ctx);
                 }
             }

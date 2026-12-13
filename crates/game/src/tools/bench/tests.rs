@@ -9,8 +9,14 @@ use sim::Scenario;
 use sim::{TechMask, UnitKind, WallLayoutId};
 use ui::debug::{SandboxSetup, SandboxSide};
 
+use super::phases::{FrameSpans, PhaseSums};
 use super::{Bench, FRAMES_NOT_COUNTED, LIMIT_US, SCENE_MS, camera_at, report, statistics};
 use crate::tools::sandbox::build_battle;
+
+/// What the result holds between the limit and the verdict then.
+const NO_PHASE_LINES: &str = "average -\nphase input -\nphase update -\nphase camera -\n\
+    phase interface -\nphase world -\nphase interface-draw -\nphase present -\n\
+    phase other -\nview-build -\n";
 
 /// The duel arena (960 by 1,680) seen from seat 0, in a 1,920 by 1,080
 /// arena view.
@@ -136,21 +142,23 @@ fn section_9_3_the_statistics_skip_the_first_120_frames() {
 fn section_9_3_the_report_and_the_exit_status() {
     let mut samples = vec![50_000; FRAMES_NOT_COUNTED];
     samples.extend(std::iter::repeat_n(LIMIT_US, 20));
-    let (text, status) = report(1920, 1080, &samples);
+    let (text, status) = report(1920, 1080, &samples, &PhaseSums::default());
     assert_eq!(status, 0, "16.7 ms is within the limit");
     assert_eq!(
         text,
-        "bench-scene duel-2000\nwindow 1920 x 1080 pixels\nframes 20\nmedian 16.700 ms\np95 16.700 ms\nlimit 16.700 ms\nok\n"
+        format!(
+            "bench-scene duel-2000\nwindow 1920 x 1080 pixels\nframes 20\nmedian 16.700 ms\np95 16.700 ms\nlimit 16.700 ms\n{NO_PHASE_LINES}ok\n"
+        )
     );
 
     samples.extend(std::iter::repeat_n(LIMIT_US + 1, 2));
-    let (text, status) = report(1920, 1080, &samples);
+    let (text, status) = report(1920, 1080, &samples, &PhaseSums::default());
     assert_eq!(status, 1);
     assert!(text.contains("frames 22\n"));
     assert!(text.contains("p95 16.701 ms\n"));
     assert!(text.ends_with("over\n"));
 
-    let (text, status) = report(800, 600, &[]);
+    let (text, status) = report(800, 600, &[], &PhaseSums::default());
     assert_eq!(status, 1, "no frame counted: no percentile");
     assert!(text.contains("window 800 x 600 pixels\nframes 0\nmedian -\np95 -\n"));
 }
@@ -162,12 +170,15 @@ fn section_9_3_the_report_and_the_exit_status() {
 fn section_13_1_the_result_for_the_diagnostics_file_is_one_line() {
     let mut samples = vec![50_000; FRAMES_NOT_COUNTED];
     samples.extend(std::iter::repeat_n(LIMIT_US, 20));
-    let (text, _) = report(1920, 1080, &samples);
+    let (text, _) = report(1920, 1080, &samples, &PhaseSums::default());
     let line = Bench::diagnostics_line(&text, "Intel(R) UHD Graphics (IntegratedGpu, Vulkan)");
     assert_eq!(
         line,
         "bench-scene duel-2000; window 1920 x 1080 pixels; frames 20; median 16.700 ms; \
-         p95 16.700 ms; limit 16.700 ms; ok; adapter Intel(R) UHD Graphics (IntegratedGpu, Vulkan)"
+         p95 16.700 ms; limit 16.700 ms; average -; phase input -; phase update -; \
+         phase camera -; phase interface -; phase world -; phase interface-draw -; \
+         phase present -; phase other -; view-build -; ok; \
+         adapter Intel(R) UHD Graphics (IntegratedGpu, Vulkan)"
     );
     assert!(!line.chars().any(char::is_control), "{line:?}");
 }
@@ -178,7 +189,7 @@ fn section_13_1_the_line_holds_every_line_of_the_report() {
     let mut over = vec![0; FRAMES_NOT_COUNTED];
     over.extend(std::iter::repeat_n(LIMIT_US + 1, 3));
     for (width, height, samples) in [(2560, 1440, over.as_slice()), (800, 600, &[][..])] {
-        let (text, _) = report(width, height, samples);
+        let (text, _) = report(width, height, samples, &PhaseSums::default());
         let line = Bench::diagnostics_line(&text, "Some Card (DiscreteGpu, Dx12)");
         let mut rest = line.as_str();
         let mut lines = 0;
@@ -189,7 +200,8 @@ fn section_13_1_the_line_holds_every_line_of_the_report() {
             rest = &rest[at + printed.len()..];
             lines += 1;
         }
-        assert_eq!(lines, 7, "{text:?}");
+        // Seven lines of the frame times and ten of the phases.
+        assert_eq!(lines, 17, "{text:?}");
         assert!(
             rest.ends_with("adapter Some Card (DiscreteGpu, Dx12)"),
             "{line:?}"
@@ -203,7 +215,7 @@ fn section_13_1_the_line_holds_every_line_of_the_report() {
 /// as for a value the report does not have.
 #[test]
 fn section_13_1_the_adapter_cannot_break_the_line() {
-    let (text, _) = report(1920, 1080, &[]);
+    let (text, _) = report(1920, 1080, &[], &PhaseSums::default());
     let line = Bench::diagnostics_line(&text, "Odd\r\nCard\t(Other,\u{1b}[0m Gl)\n\u{85}\u{2028}");
     assert!(
         line.ends_with("; over; adapter Odd Card (Other, [0m Gl)"),
@@ -269,16 +281,76 @@ fn section_9_3_the_scene_ends_after_60_seconds() {
     bench.advance(1_000, 0);
     for frame in 0..200_u64 {
         let now_ms = 1_000 + frame * 10;
-        assert_eq!(bench.frame_presented(now_ms, 5_000, (1920, 1080)), None);
+        assert_eq!(
+            bench.frame_presented(now_ms, 5_000, (1920, 1080), None),
+            None
+        );
     }
     let (text, status) = bench
-        .frame_presented(1_000 + SCENE_MS, 5_000, (1920, 1080))
+        .frame_presented(1_000 + SCENE_MS, 5_000, (1920, 1080), None)
         .expect("60 s are over");
     assert_eq!(status, 0);
     assert!(text.contains("frames 81\n"), "{text}");
     assert_eq!(
-        bench.frame_presented(1_000 + SCENE_MS + 10, 5_000, (1920, 1080)),
+        bench.frame_presented(1_000 + SCENE_MS + 10, 5_000, (1920, 1080), None),
         None
+    );
+}
+
+/// Section 9.3 (Q293): the phases stand between the limit and the verdict,
+/// decide nothing, and count the frames the frame times count.
+#[test]
+fn section_9_3_the_result_holds_the_phases_of_the_counted_frames() {
+    let spans = FrameSpans {
+        phases_ns: [
+            100_000, 2_000_000, 0, 1_000_000, 1_000_000, 500_000, 400_000,
+        ],
+        view_ns: 250,
+    };
+    let slow = FrameSpans {
+        phases_ns: [0, 90_000_000, 0, 0, 0, 0, 0],
+        view_ns: 9_000_000,
+    };
+    let mut bench = Bench::of(small_scenario(900), false, None);
+    bench.advance(1_000, 0);
+    // The first 120 frames are not counted, for the phases as well.
+    for _ in 0..FRAMES_NOT_COUNTED {
+        assert_eq!(
+            bench.frame_presented(1_000, 90_000, (1920, 1080), Some(&slow)),
+            None
+        );
+    }
+    for _ in 0..9 {
+        bench.frame_presented(1_001, 5_000, (1920, 1080), Some(&spans));
+    }
+    let (text, status) = bench
+        .frame_presented(1_000 + SCENE_MS, 5_000, (1920, 1080), Some(&spans))
+        .expect("60 s are over");
+    assert_eq!(status, 0, "the phases do not judge");
+    assert_eq!(
+        text,
+        "bench-scene duel-2000\nwindow 1920 x 1080 pixels\nframes 10\nmedian 5.000 ms\n\
+         p95 5.000 ms\nlimit 16.700 ms\naverage 5.000 ms\nphase input 0.100 ms 2.0%\n\
+         phase update 2.000 ms 40.0%\nphase camera 0.000 ms 0.0%\n\
+         phase interface 1.000 ms 20.0%\nphase world 1.000 ms 20.0%\n\
+         phase interface-draw 0.500 ms 10.0%\nphase present 0.400 ms 8.0%\n\
+         phase other 0.000 ms 0.0%\nview-build 0.000250 ms\nok\n"
+    );
+
+    // The phase lines do not change the status: with no frame counted it is
+    // 1 whatever the phases say, and they are printed all the same. A run
+    // with no phases timed prints dashes for them.
+    let (text, status) = report(1920, 1080, &[], &bench.phases);
+    assert_eq!(status, 1, "no frame counted");
+    assert!(text.contains("phase update 2.000 ms 40.0%\n"), "{text}");
+    let mut plain = Bench::of(small_scenario(900), false, None);
+    plain.advance(1_000, 0);
+    let (text, _) = plain
+        .frame_presented(1_000 + SCENE_MS, 5_000, (1920, 1080), None)
+        .expect("60 s are over");
+    assert!(
+        text.contains(&format!("limit 16.700 ms\n{NO_PHASE_LINES}over\n")),
+        "{text}"
     );
 }
 

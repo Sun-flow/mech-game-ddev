@@ -5,21 +5,16 @@
 use net::ConnectionId;
 use protocol::PathKind;
 use protocol::event::JoinFailure;
-use protocol::message::{LobbyState, PhaseKind, SeatKind};
+use protocol::message::{LobbyState, SeatKind};
 use sim::Slot;
 
 use crate::constants::FLOW_CONSTANTS;
+use crate::match_flow;
+use crate::session::Session;
 use crate::view::ChatLine;
 
-mod snapshot;
 mod watch;
 
-pub(super) use snapshot::MatchSnap;
-#[cfg(test)]
-pub(super) use snapshot::PlayerSnap;
-pub(super) use snapshot::Stage;
-pub(super) use snapshot::Step;
-pub(super) use snapshot::snapshot;
 pub(super) use watch::Battle;
 pub(super) use watch::BoardDigests;
 pub(super) use watch::Lateness;
@@ -165,9 +160,6 @@ pub(super) struct Client {
     pub(super) slot: Slot,
     /// What is known about the connection.
     pub(super) line: Line,
-    /// The first `Phase` that follows the `Start` that arrived (R7.7),
-    /// until it arrives.
-    pub(super) starting: Option<(u32, u8, PhaseKind)>,
     /// Whether the host said this client is gone: the close that follows
     /// is expected (section 7.6).
     pub(super) told_gone: bool,
@@ -286,23 +278,24 @@ impl Chat {
 
     /// Section 10.11 on a client, where the host's `Lobby` says who left
     /// (section 7.6): ends the mute of every seat that no longer holds the
-    /// player it held `before`, because `lobby` shows it empty or shows
-    /// another player in it. A player is the same while the name the host
-    /// gave the seat is; on the way back from a match (R7.16) the seats are
-    /// the same, and whoever was gone was named by `Gone`.
-    pub(super) fn end_mutes_of_players_who_left(&mut self, before: &Stage, lobby: &LobbyState) {
+    /// player it holds in `session`, where the host's `lobby` has not been
+    /// taken yet, because `lobby` shows it empty or shows another player in
+    /// it. A player is the same while the name the host gave the seat is;
+    /// on the way back from a match (R7.16) the seats are the same, and
+    /// whoever was gone was named by `Gone`.
+    pub(super) fn end_mutes_of_players_who_left(&mut self, session: &Session, lobby: &LobbyState) {
+        let before = match_flow::lobby_state(session);
         let stays = |slot: u8| {
             lobby.seats.iter().any(|seat| {
                 seat.slot == slot
                     && seat.kind == SeatKind::Person
                     && match before {
-                        Stage::Menu => false,
-                        Stage::Lobby(old) => old.seats.iter().any(|held| {
+                        Some(old) => old.seats.iter().any(|held| {
                             held.slot == slot
                                 && held.kind == SeatKind::Person
                                 && held.name == seat.name
                         }),
-                        Stage::Match(_) => before.has_person(Slot(slot)),
+                        None => match_flow::has_person(session, Slot(slot)),
                     }
             })
         };

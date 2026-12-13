@@ -14,8 +14,8 @@ use sim::Slot;
 use super::judge::{Verdict, judge};
 use super::post;
 use crate::command::Command;
-use crate::match_flow;
-use crate::online::state::{Client, JoinFailed, Line, Link, Online, Stage, snapshot};
+use crate::match_flow::{self, At, snapshot};
+use crate::online::state::{Client, JoinFailed, Line, Link, Online};
 use crate::session::Session;
 
 /// The host's slot (R7.4).
@@ -277,7 +277,6 @@ fn welcomed(
         connection: Some(connection),
         slot,
         line: Line::open(path, session.now_ms),
-        starting: None,
         told_gone: false,
         leaving_at_ms: None,
     });
@@ -333,9 +332,9 @@ fn host_is_gone(
             reason: lost,
         },
     );
-    match snapshot(session) {
-        Stage::Menu => online.go_offline(),
-        Stage::Lobby(_) => {
+    match match_flow::at(session) {
+        At::Menu => online.go_offline(),
+        At::Lobby => {
             match_flow::player_gone(session, HOST, out);
             // "Gone naming the host with reason 1 while in the lobby: 'The
             // host closed the lobby.'"; any other way: "Connection lost.".
@@ -346,7 +345,9 @@ fn host_is_gone(
             };
             back_to_menu(online, session, notice);
         }
-        Stage::Match(snap) => {
+        At::Match { .. } => {
+            // The players of the match, before anybody is told gone.
+            let players = snapshot(session).map_or_else(Vec::new, |snap| snap.players);
             if let Some(watch) = &mut online.watch {
                 watch.host_lost = true;
                 watch.stop_observing(HOST);
@@ -358,7 +359,7 @@ fn host_is_gone(
             // "Every other player": an AI seat too (R16.9). Its plans are
             // still worked out here, but the match it played in was the
             // host's, and nobody is left to start its phases.
-            for player in &snap.players {
+            for player in &players {
                 if player.slot != HOST && player.slot != local {
                     match_flow::player_gone(session, player.slot, OutReason::ConnectionLost);
                     online.chat.unmute(player.slot);
@@ -468,7 +469,7 @@ fn heard(online: &mut Online, session: &mut Session, bytes: &[u8]) {
             offence(online, session, CloseCode::ProtocolError, NOT_FROM_THE_HOST);
         }
         Message::Lobby(lobby) => lobby_said(online, session, lobby, &message),
-        Message::Start(start) => start_said(online, session, start, &message),
+        Message::Start(_) => start_said(online, session, &message),
         Message::Phase(phase) => phase_said(online, session, phase, &message),
         Message::Gone(gone) => gone_said(online, session, gone),
         Message::Ping(ping) => {
@@ -484,7 +485,7 @@ fn heard(online: &mut Online, session: &mut Session, bytes: &[u8]) {
             // "The host relays it to the players of that match and nobody
             // else": a line that names no other player is not shown.
             let from = Slot(chat.from);
-            if from != local && snapshot(session).has_person(from) {
+            if from != local && match_flow::has_person(session, from) {
                 online.chat.show(from, &chat.text, now_ms);
             }
         }
@@ -492,7 +493,7 @@ fn heard(online: &mut Online, session: &mut Session, bytes: &[u8]) {
             // R7.21: "a surrender takes effect on a client when the message
             // arrives from the host", the local player's own included.
             let leaving = client.leaving_at_ms.is_some();
-            if matches!(snapshot(session), Stage::Match(_)) {
+            if matches!(match_flow::at(session), At::Match { .. }) {
                 match_flow::receive(session, &message);
             }
             if leaving && surrender.from == local.0 {
@@ -516,8 +517,8 @@ fn heard(online: &mut Online, session: &mut Session, bytes: &[u8]) {
 
 /// R7.19 for what the host relays.
 fn relayed(online: &mut Online, session: &mut Session, message: &Message) {
-    let stage = snapshot(session);
-    match judge(online.watch.as_mut(), &stage, message) {
+    let snap = snapshot(session);
+    match judge(online.watch.as_mut(), snap.as_ref(), message) {
         Verdict::Offence(detail) => offence(online, session, CloseCode::ProtocolError, detail),
         Verdict::Handle => match_flow::receive(session, message),
         Verdict::Kept | Verdict::Ignore => {}
@@ -528,18 +529,17 @@ fn relayed(online: &mut Online, session: &mut Session, message: &Message) {
 /// Game over, the return to the lobby after a rematch. "Lobby ... arriving
 /// during a match before Game over" is a protocol error.
 fn lobby_said(online: &mut Online, session: &mut Session, lobby: &wire::Lobby, message: &Message) {
-    let starting = matches!(&online.link, Link::Client(client) if client.starting.is_some());
-    let before = snapshot(session);
-    let expected = match &before {
-        Stage::Menu => return,
+    let starting = match_flow::first_phase_awaited(session).is_some();
+    let expected = match match_flow::at(session) {
+        At::Menu => return,
         // Between `Start` and its first `Phase` the match has begun.
-        Stage::Lobby(_) => !starting,
-        Stage::Match(snap) => snap.is_over(),
+        At::Lobby => !starting,
+        At::Match { over } => over,
     };
     if expected {
         online
             .chat
-            .end_mutes_of_players_who_left(&before, &lobby.lobby);
+            .end_mutes_of_players_who_left(session, &lobby.lobby);
         match_flow::receive(session, message);
     } else {
         offence(
@@ -553,11 +553,11 @@ fn lobby_said(online: &mut Online, session: &mut Session, lobby: &wire::Lobby, m
 
 /// The host's `Start` (section 7.3): "Start arriving anywhere but in the
 /// lobby" is a protocol error.
-fn start_said(online: &mut Online, session: &mut Session, start: &wire::Start, message: &Message) {
-    let Link::Client(client) = &mut online.link else {
+fn start_said(online: &mut Online, session: &mut Session, message: &Message) {
+    if !matches!(online.link, Link::Client(_)) {
         return;
-    };
-    if !matches!(snapshot(session), Stage::Lobby(_)) || client.starting.is_some() {
+    }
+    if match_flow::at(session) != At::Lobby || match_flow::first_phase_awaited(session).is_some() {
         offence(
             online,
             session,
@@ -567,8 +567,8 @@ fn start_said(online: &mut Online, session: &mut Session, start: &wire::Start, m
         return;
     }
     // "Followed at once by the first Phase: (0, 0, ban) with draft/ban on,
-    // otherwise (1, 0, build)."
-    client.starting = Some(match_flow::first_phase(&start.lobby));
+    // otherwise (1, 0, build)": the lobby of the match flow awaits it from
+    // here on.
     match_flow::receive(session, message);
 }
 
@@ -582,23 +582,23 @@ const PHASE_DOES_NOT_FOLLOW: &str = "a Phase that does not follow from the match
 /// ignored (R7.19). The client of a player who is out also follows a later
 /// phase ([`follow_as_out`]).
 fn phase_said(online: &mut Online, session: &mut Session, phase: &wire::Phase, message: &Message) {
-    let Link::Client(client) = &mut online.link else {
+    if !matches!(online.link, Link::Client(_)) {
         return;
-    };
+    }
     let asked = (phase.round, phase.attempt, phase.phase);
-    let follows = match snapshot(session) {
-        Stage::Menu => return,
-        Stage::Lobby(_) => match client.starting.take() {
+    let follows = match match_flow::at(session) {
+        At::Menu => return,
+        At::Lobby => match match_flow::first_phase_awaited(session) {
             Some(first) => first == asked,
             None => return,
         },
-        Stage::Match(snap) if snap.is_over() => return,
-        Stage::Match(snap) if snap.phase_that_follows() == Some(asked) => true,
-        Stage::Match(snap) if snap.out_player_may_follow(asked) => {
+        At::Match { over: true } => return,
+        At::Match { over: false } if match_flow::phase_that_follows(session) == Some(asked) => true,
+        At::Match { over: false } if match_flow::out_player_may_follow(session, asked) => {
             follow_as_out(online, session, phase, message);
             return;
         }
-        Stage::Match(_) => false,
+        At::Match { over: false } => false,
     };
     if follows {
         match_flow::receive(session, message);
@@ -640,15 +640,12 @@ fn follow_as_out(
     match_flow::receive(session, message);
     super::follow_up(online, session);
     match_flow::receive(session, message);
-    let followed = match snapshot(session) {
-        Stage::Match(snap) => {
-            snap.is_over()
-                || snap
-                    .current()
-                    .is_some_and(|reached| reached >= (phase.round, phase.attempt))
-        }
-        Stage::Menu | Stage::Lobby(_) => true,
-    };
+    let followed = snapshot(session).is_none_or(|snap| {
+        snap.is_over()
+            || snap
+                .current()
+                .is_some_and(|reached| reached >= (phase.round, phase.attempt))
+    });
     if !followed {
         offence(
             online,
@@ -685,7 +682,7 @@ fn gone_said(online: &mut Online, session: &mut Session, gone: &wire::Gone) {
         }
         return;
     }
-    let in_match = matches!(snapshot(session), Stage::Match(_));
+    let in_match = matches!(match_flow::at(session), At::Match { .. });
     if slot == client.slot {
         if in_match {
             // "A client that receives Gone naming itself goes to Game over

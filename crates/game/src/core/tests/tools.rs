@@ -369,7 +369,7 @@ fn section_9_3_the_bench_scene_through_the_frame() {
     assert_eq!(camera.view_height.current, camera::arena_fit(&scene, arena));
     assert_eq!(camera.rotation.current, camera::start_rotation(&scene));
 
-    rig.core.bench_frame_presented(9_000, (1920, 1080));
+    rig.core.bench_frame_presented(9_000, (1920, 1080), None);
     assert!(
         !rig.core
             .take_effects()
@@ -377,7 +377,7 @@ fn section_9_3_the_bench_scene_through_the_frame() {
             .any(|effect| matches!(effect, Effect::BenchFinished { .. }))
     );
     rig.frame_after(61 * LONG_FRAME_US);
-    rig.core.bench_frame_presented(9_000, (1920, 1080));
+    rig.core.bench_frame_presented(9_000, (1920, 1080), None);
     let finished: Vec<(String, u8)> = rig
         .core
         .take_effects()
@@ -396,6 +396,36 @@ fn section_9_3_the_bench_scene_through_the_frame() {
     rig.core.closing();
     assert_eq!(settings_on_file(&path), before, "the file is not written");
     remove_folder_of(&path);
+}
+
+/// Section 9.3 (Q293): "outside the bench scene no frame is timed this way":
+/// the stopwatch of a frame's phases starts in the bench scene only, and
+/// there the frame marks the phases it runs.
+#[test]
+fn section_9_3_only_the_bench_scene_times_the_phases_of_a_frame() {
+    let mut rig = rig_with_fault(Arc::new(Recording::default()), None);
+    rig.core.bench_frame_started();
+    rig.frame();
+    assert!(rig.core.take_bench_watch().is_none(), "at the main menu");
+    // Nothing to mark, and nothing to report.
+    rig.core.bench_mark(crate::tools::Phase::Interface);
+    rig.core.bench_frame_presented(9_000, (1920, 1080), None);
+    assert!(rig.core.take_effects().is_empty());
+
+    let mut rig = rig_with_fault(Arc::new(Recording::default()), None);
+    rig.core.start_bench(false);
+    rig.frame();
+    assert!(
+        rig.core.take_bench_watch().is_none(),
+        "no watch until a frame starts one"
+    );
+    rig.core.bench_frame_started();
+    rig.frame_after(LONG_FRAME_US);
+    let watch = rig.core.take_bench_watch().expect("the bench scene's");
+    // The frame is over: the watch was handed on, once.
+    assert!(rig.core.take_bench_watch().is_none());
+    rig.core
+        .bench_frame_presented(9_000, (1920, 1080), Some(watch));
 }
 
 /// Section 13.7: "In an online match only the overlay, the fault injection

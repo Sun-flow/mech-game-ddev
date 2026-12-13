@@ -8,8 +8,8 @@ use protocol::event::EventKind;
 use protocol::invite::encode_invite;
 use protocol::message::encode_message;
 
-use super::state::{Host, Link, Online, Stage, Watch, snapshot};
-use crate::match_flow;
+use super::state::{Host, Link, Online, Watch};
+use crate::match_flow::{self, MatchSnap, snapshot};
 use crate::output::TransportInput;
 use crate::session::Session;
 
@@ -76,13 +76,13 @@ pub(super) fn flush(online: &mut Online, session: &mut Session) {
     let now_ms = session.now_ms;
     // A match that just started has a watch before its first messages go
     // out, so that what the local client says in it is noted.
-    if let Stage::Match(snap) = snapshot(session)
+    if let Some(match_id) = match_flow::match_id(session)
         && online
             .watch
             .as_ref()
-            .is_none_or(|watch| watch.match_id != snap.match_id)
+            .is_none_or(|watch| watch.match_id != match_id)
     {
-        online.watch = Some(Watch::new(snap.match_id, now_ms));
+        online.watch = Some(Watch::new(match_id, now_ms));
     }
     for message in &said {
         if let Some(watch) = &mut online.watch {
@@ -102,8 +102,8 @@ pub(super) fn flush(online: &mut Online, session: &mut Session) {
 
 /// Keeps the watch of the match in step with the match flow: one per match,
 /// none outside a match.
-fn follow(online: &mut Online, stage: &Stage, now_ms: u64) {
-    let Stage::Match(snap) = stage else {
+fn follow(online: &mut Online, snap: Option<&MatchSnap>, now_ms: u64) {
+    let Some(snap) = snap else {
         online.watch = None;
         return;
     };
@@ -126,10 +126,10 @@ fn follow_up(online: &mut Online, session: &mut Session) {
     loop {
         let now_ms = session.now_ms;
         flush(online, session);
-        let stage = snapshot(session);
-        follow(online, &stage, now_ms);
-        let due = match (&stage, &mut online.watch) {
-            (Stage::Match(snap), Some(watch)) => watch.take_due(snap),
+        let snap = snapshot(session);
+        follow(online, snap.as_ref(), now_ms);
+        let due = match (&snap, &mut online.watch) {
+            (Some(snap), Some(watch)) => watch.take_due(snap),
             _ => Vec::new(),
         };
         if !due.is_empty() {

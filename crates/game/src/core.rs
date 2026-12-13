@@ -5,6 +5,7 @@
 //! operating system can do, which come back as [`Effect`]s. A test drives
 //! the same code with a fake clock, fake input and a seeded random source.
 
+use std::hint::black_box;
 use std::num::NonZeroUsize;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -40,7 +41,7 @@ use crate::logsink::{LogSink, hand_to_log, levels_of};
 use crate::replays;
 use crate::scene;
 use crate::startup::save_settings;
-use crate::tools::{ToolEvent, Tools, current_view};
+use crate::tools::{Phase, PhaseWatch, ToolEvent, Tools, current_view};
 use crate::transport::{Online, TransportFactory, has_network_session};
 use crate::worker::Worker;
 
@@ -240,6 +241,9 @@ pub struct Core {
     replays: replays::Page,
     times: FrameTimes,
     ticks: TickTimes,
+    /// The stopwatch of this frame's phases; only the bench scene has one
+    /// (section 9.3; Q293).
+    watch: Option<PhaseWatch>,
     now_ms: u64,
     window: WindowInfo,
     effects: Vec<Effect>,
@@ -293,6 +297,7 @@ impl Core {
             replays: replays::Page::default(),
             times: FrameTimes::default(),
             ticks: TickTimes::default(),
+            watch: None,
             now_ms: 0,
             window: WindowInfo {
                 width: 0.0,
@@ -460,6 +465,7 @@ impl Core {
         }
         self.carry_out_what_the_interface_asked();
         self.revert_display_when_time_is_up();
+        self.bench_mark(Phase::Input);
 
         // Steps 2 and 3: the update, with the battle ticks that are due.
         self.take_feedback_outcome();
@@ -479,8 +485,11 @@ impl Core {
             self.crash_offer = false;
         }
 
+        self.bench_mark(Phase::Update);
+
         // Step 4: the camera, in the arena view that is on screen.
         self.advance_camera(&began, time.dt_s);
+        self.bench_mark(Phase::Camera);
 
         // Step 5: the interface, over the state and the camera the world
         // is drawn with.
@@ -531,6 +540,7 @@ impl Core {
             board_in_view: out.board_in_view,
         };
         self.follow_board();
+        self.bench_mark(Phase::Interface);
         picture
     }
 
@@ -671,12 +681,46 @@ impl Core {
         display.frame_cap = 0;
     }
 
+    /// A frame's input step begins: in the bench scene, and only there, a
+    /// stopwatch starts for the frame's phases (section 9.3; Q293).
+    pub fn bench_frame_started(&mut self) {
+        self.watch = self.tools.bench_runs().then(PhaseWatch::start);
+    }
+
+    /// The time since the last mark was `phase`'s, when the bench scene's
+    /// stopwatch runs.
+    pub fn bench_mark(&mut self, phase: Phase) {
+        if let Some(watch) = &mut self.watch {
+            watch.mark(phase);
+        }
+    }
+
+    /// Hands the frame's stopwatch to the event loop, which draws and
+    /// presents.
+    pub fn take_bench_watch(&mut self) -> Option<PhaseWatch> {
+        self.watch.take()
+    }
+
     /// A frame of the bench scene was presented: `frame_us` from the start
     /// of its input step to the end of presenting it, in a window of
-    /// `window` pixels. After 60 s the report and the exit status come back
-    /// as an effect.
-    pub fn bench_frame_presented(&mut self, frame_us: u32, window: (u32, u32)) {
-        if let Some(event) = self.tools.frame_presented(self.now_ms, frame_us, window) {
+    /// `window` pixels, with the stopwatch of its phases when one ran.
+    /// After 60 s the report and the exit status come back as an effect.
+    pub fn bench_frame_presented(
+        &mut self,
+        frame_us: u32,
+        window: (u32, u32),
+        mut watch: Option<PhaseWatch>,
+    ) {
+        // A frame builds the view shown in several of its phases, so one
+        // building is timed here, after the frame's time was taken.
+        if let Some(watch) = &mut watch {
+            watch.time_view(|| drop(black_box(current_view(&self.tools, &self.session))));
+        }
+        let spans = watch.map(|watch| watch.spans());
+        let presented = self
+            .tools
+            .frame_presented(self.now_ms, frame_us, window, spans.as_ref());
+        if let Some(event) = presented {
             self.tool_event(event);
         }
     }

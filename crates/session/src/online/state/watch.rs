@@ -8,8 +8,8 @@ use protocol::report::ReportDigest;
 use protocol::{MatchId, Message, StateDigest};
 use sim::Slot;
 
-use super::snapshot::{MatchSnap, Step};
 use crate::constants::FLOW_CONSTANTS;
+use crate::match_flow::{MatchSnap, Step};
 use crate::view::ResultClock;
 
 /// A flag per slot.

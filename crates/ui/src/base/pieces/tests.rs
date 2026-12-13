@@ -65,6 +65,24 @@ fn thousands_groups_by_three() {
     assert_eq!(thousands(i64::MIN), "-9,223,372,036,854,775,808");
 }
 
+/// Section 10.1, "Numbers" (Q294): attacks per second has at least one
+/// decimal and at most two, on every screen.
+#[test]
+fn q294_attacks_per_second_has_one_decimal_at_least() {
+    assert_eq!(attack_rate(Fx::ONE), "1.0");
+    assert_eq!(attack_rate(Fx::from_int(2)), "2.0");
+    assert_eq!(attack_rate(Fx::from_decimal(3, 10)), "0.3");
+    assert_eq!(attack_rate(Fx::from_decimal(125, 100)), "1.25");
+    assert_eq!(attack_rate(Fx::from_decimal(3, 2)), "1.5");
+    assert_eq!(attack_rate(Fx::from_decimal(11, 20)), "0.55");
+    // Rapid Fire on a Striker (section 12.3): 1.25 + 0.4.
+    assert_eq!(
+        attack_rate(Fx::from_decimal(125, 100) + Fx::from_decimal(2, 5)),
+        "1.65"
+    );
+    assert_eq!(attack_rate(Fx::ZERO), "0.0");
+}
+
 /// Section 10.1: times are M:SS, and a part second counts as a whole one.
 #[test]
 fn clock_rounds_up_to_the_second() {
@@ -74,6 +92,18 @@ fn clock_rounds_up_to_the_second() {
     assert_eq!(clock(42_001), "0:43");
     assert_eq!(clock(60_000), "1:00");
     assert_eq!(clock(125_500), "2:06");
+}
+
+/// Section 10.1, "Times" (Q300): a phase timer warns from the moment it
+/// shows 0:10 until it shows 0:00, by the seconds it shows.
+#[test]
+fn q300_a_timer_warns_from_0_10() {
+    assert!(!timer_warns(11_000));
+    assert!(!timer_warns(10_001), "shows 0:11");
+    assert!(timer_warns(10_000), "shows 0:10");
+    assert!(timer_warns(1));
+    assert!(timer_warns(0));
+    assert_eq!(TIMER_WARNING_SECONDS, 10);
 }
 
 /// Section 10.1, "Names": control characters removed, at most 24

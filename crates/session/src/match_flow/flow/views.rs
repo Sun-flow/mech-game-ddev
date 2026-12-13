@@ -99,7 +99,7 @@ impl Match {
     }
 
     /// The Ban state (section 10.4).
-    fn ban_view<'a>(&self, ban: &'a BanPhase) -> BanView<'a> {
+    pub(super) fn ban_view<'a>(&self, ban: &'a BanPhase) -> BanView<'a> {
         let stage = match &ban.shown {
             Some(shown) => BanStage::Revealed(&shown.bans),
             None if ban.exchange.has_committed(self.local_slot) => BanStage::Confirmed,
@@ -114,7 +114,7 @@ impl Match {
     }
 
     /// The Build and Reveal states (section 10.5).
-    fn build_view<'a>(&self, build: &'a BuildPhase) -> BuildView<'a> {
+    pub(super) fn build_view<'a>(&self, build: &'a BuildPhase) -> BuildView<'a> {
         let exchange = &build.exchange;
         let stage = if exchange.revealing {
             BuildStage::WaitingForPlans
@@ -136,7 +136,7 @@ impl Match {
 
     /// The Battle state, or the Result state once the battle is over
     /// (sections 10.6 and 10.7).
-    fn fight_view<'a>(&self, fight: &'a Fight) -> PhaseView<'a> {
+    pub(super) fn fight_view<'a>(&self, fight: &'a Fight) -> PhaseView<'a> {
         let speed_in_use = self.speed_in_use();
         // In a round robin, the board in view (section 16.8).
         let (battle, previous_positions) = fight.in_view();

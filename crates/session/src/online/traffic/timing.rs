@@ -14,7 +14,8 @@ use sim::data::rule_constants;
 use super::host::Loss;
 use super::{client, host, post};
 use crate::constants::FLOW_CONSTANTS;
-use crate::online::state::{Lateness, Link, MatchSnap, Online, Stage, Watch, snapshot};
+use crate::match_flow::{MatchSnap, snapshot};
+use crate::online::state::{Lateness, Link, Online, Watch};
 use crate::session::Session;
 
 /// Whether `limit_ms` have passed since `since_ms`.
@@ -174,7 +175,7 @@ pub(super) fn pass(online: &mut Online, session: &mut Session) {
 /// every other player's silence or lateness.
 fn host_pass(online: &mut Online, session: &mut Session) {
     let now_ms = session.now_ms;
-    let stage = snapshot(session);
+    let snap = snapshot(session);
     let Link::Host(host) = &mut online.link else {
         return;
     };
@@ -194,10 +195,10 @@ fn host_pass(online: &mut Online, session: &mut Session) {
                 &Message::Ping(wire::Ping { from: FROM_HOST, n }),
             );
         }
-        let has_allowance = match (&stage, &mut online.watch) {
+        let has_allowance = match (&snap, &mut online.watch) {
             // "From Start until Game over": the allowance, of a player who
             // is in the match.
-            (Stage::Match(snap), Some(watch)) if !snap.is_over() && snap.is_in(slot) => {
+            (Some(snap), Some(watch)) if !snap.is_over() && snap.is_in(slot) => {
                 if !snap.is_gone(slot)
                     && observe(watch, snap, session, slot, peer.line.heard_ms, false)
                 {
@@ -206,7 +207,7 @@ fn host_pass(online: &mut Online, session: &mut Session) {
                 true
             }
             // A player who is out is not waited for.
-            (Stage::Match(snap), Some(watch)) if !snap.is_over() => {
+            (Some(snap), Some(watch)) if !snap.is_over() => {
                 rest(watch, session, slot);
                 false
             }
@@ -258,7 +259,7 @@ fn client_pass(online: &mut Online, session: &mut Session) {
     let heard_ms = link.line.heard_ms;
     let host_slot = Slot(0);
     let waited_for = match (snapshot(session), &mut online.watch) {
-        (Stage::Match(snap), Some(watch)) if !snap.is_over() => {
+        (Some(snap), Some(watch)) if !snap.is_over() => {
             // "Every client observes the host in the same way, decides by
             // itself, and closes its connection." A host who is out is
             // observed too, for the one thing the match still waits on it

@@ -480,6 +480,11 @@ The steps run in this order; the rule for each is in section 8.
 A unit that dies in steps 5 to 8 has `alive = 0` from that moment: it can no longer be damaged, targeted or healed.
 The exception is step 6, where the list of attackers is fixed before the first attack, so that two units that kill each other in the same tick both land their blow whatever their IDs (R8.11).
 
+**The hook (Q293).** `step_with(state, frame, after)` is the same procedure, and calls `after` with the name of a part of the tick each time that part has finished: step 1 (with the emptying of the tick's working memory before it), the rebuild of the uniform grid before step 2 (R8.4), step 2, step 3, the rebuild of the grid after step 3, and steps 4 to 9, each on its own: eleven calls, in that order, in every tick.
+`after` is given the part's name and nothing else, so it can neither read nor change the state.
+`step` is `step_with` with an `after` that does nothing, so there is one procedure, and a caller that passes nothing pays nothing for the hook.
+`sim` still reads no clock (R6.2): a tool that wants to know where a tick's time goes reads its own clock in `after` (section 9.3).
+
 ### 6.7 The state digest
 
 - **R6.26 Canonical bytes.** The digest input is the ASCII text `mgd/state/1` followed by the state fields in the order of section 6.5.
@@ -1266,12 +1271,24 @@ A unit that starts closer to a wall than its radius, or outside the bounds of R8
 **`mech-bench`** first runs 30 ticks that are not timed and do not count towards the 900, then times every tick with the standard library's monotonic clock.
 It prints one line per budget (the name, the measured value, the limit, and "ok" or "over") and exits with status 1 if a first-milestone limit is exceeded (DV3, Q97).
 
+**`mech-bench steps`** (Q293) reports where a tick's time goes and judges nothing.
+For `duel-2000` and then `ffa-5000` it runs the same 30 untimed ticks and then times the scenario's run, reading the clock after each part of the tick through the hook of section 6.6.
+For each scenario it prints a heading with the number of ticks timed, one line per part in the tick's order (the part's name, its average time per tick, and its share of the whole tick in percent with one decimal) and a line for the total, the average time of the whole tick: the parts are added up before the average is taken, so the total can differ from the sum of the printed lines in its last digits.
+The shares are rounded so that they add up to 100.0.
+It exits with status 0 whatever the times are.
+`mech-bench` with no argument does not run it, so the ticks of the budgets are timed without the hook's clock reads.
+
 **The bench scene.** `mech-game --bench-scene duel-2000` opens a borderless window on the primary monitor, with vertical sync and the frame-rate cap off whatever the settings say, shows the Battle screen with the whole arena in view, and runs the scenario at 1x for 60 s, starting it again whenever it ends.
 With `--bench-camera` the camera also moves all the time: the focus circles the arena's centre at a radius of 200 once every 10 s, the rotation turns 36 degrees per second, and the view height swings between the arena fit and half of it every 5 s.
 A frame's time is measured from the start of its input step to the end of presenting it.
 The first 120 frames are not counted.
 At the end it prints the window's size in pixels, the number of frames, the median and the 95th percentile of the frame time and the limit, then exits: status 0 if the 95th percentile is within the limit, 1 if not.
 The budget is judged on a 1,920 x 1,080 display.
+**The frame's phases (Q293).** The bench scene also times the phases of every counted frame, as the frame of section 5.4 runs them: `input` (step 1), `update` (steps 2 and 3, with the battle ticks), `camera` (step 4), `interface` (laying out the screen), `world` (starting the frame's drawing and drawing the arena), `interface-draw` (turning the interface's shapes into triangles and drawing them), `present`, and `other` (what of the frame's time is in none of these).
+`game` reads its clock between its own calls; `session`, `camera`, `ui` and `render` are not timed from inside (R5.3).
+Between the limit and the verdict the result has the line `average`, the mean frame time, taken as the phases and `other` added up; one line per phase, `phase NAME`, with its average time per frame and its share of the frame time in percent with one decimal, the shares rounded so that they add up to 100.0; and the line `view-build`, the average time of building the view that is shown, once.
+A frame builds that view in several of its phases, so the scene builds it one more time after each frame's time has been taken, and times that.
+None of these lines changes the exit status, and outside the bench scene no frame is timed this way.
 
 ### 9.4 What the design measurements showed
 
@@ -1327,8 +1344,14 @@ One lobby, one escape menu and one end screen serve every way of playing; a larg
 - **Labels (W7).** Every control has a visible text label, or a tooltip that also appears when the control has keyboard focus.
 - **Disabled controls.** A disabled control stays where it is and is drawn whole at 50% opacity, with no colour of its own; the contrast rules of section 11 do not apply to it (Q107).
 - **Times.** A time left is shown as minutes and seconds, a part second counting as a whole one, so 42.2 s shows as 0:43 (Q110).
+  A timer that ends a phase by itself, the ban timer (section 10.4) and the build timer (section 10.5), warns for its last 10 seconds: from the moment it shows 0:10 until it shows 0:00 it is drawn in the warning colour with the warning sign beside it, the sign being there so the warning does not rest on colour (W4).
+  Nothing else changes: no sound, no flashing, no words.
+  A phase with no time limit shows no warning (Q300).
+- **Numbers.** Attacks per second is written with at least one decimal and at most two on every screen that shows it, as "1.0", "0.8" and "1.25": the Draft/ban detail line, the Build screen's selected-pack panel and shop stat block, and the Units guide (Q294).
+  Every other number keeps its form, so a whole number shows no decimals.
 - **Not colour alone (W4).** A team is a colour and a pattern swatch plus the player's name.
   States (ready, banned, taken, invalid, not verified) always carry a word, an icon or a mark of their own.
+  The tick, the mark of ready, of "yours" and "Copied to clipboard" in the lobby, of an owned tech, of the grid shown and of the chosen battle speed, has one shape on every screen (Q294).
 - **Banner.** The top centre of every match screen is reserved for one line of waiting and connection news: "Waiting for the other player", "Waiting for NAME (0:43)" (which replaces the former while a player is late, from 2 s of lateness on, section 12.4), "NAME disconnected", "Connection lost".
   One line shows at a time; when several apply, the first of this order wins: "Connection lost", "Waiting for NAME", "NAME disconnected" (the player gone most recently), "Waiting for the other player" (Q179).
   On Draft/ban and Game over, which have no top bar, the line keeps its place at the top centre of the screen (Q194).
@@ -1416,7 +1439,7 @@ Escape does nothing on the main menu when no panel is open.
 ### 10.4 Draft/ban
 
 **Contents.** No match top bar (section 10.1; Q194).
-The heading "Choose up to 2 kinds to ban"; the timer; 13 cards in the order of section 12.2, each with the kind's shape, name (the kind's, as "Bruiser", not the pack's; Q195) and tier; a detail line for the focused card (name, its role, HP, damage, range, attacks per second, pack size and cost; the role is put together from data: the kind's category of R8.33, "Frontline", "Ranged", "Support" or "Swarm", then "melee" or its projectile's name, then "splash" if it has a splash radius, "barrier" if it has one, and "shoots down rockets" for the Interceptor); "Your bans: n / 2"; Confirm bans.
+The heading "Choose up to 2 kinds to ban"; the timer, with the warning of section 10.1 for its last 10 seconds (Q300); 13 cards in the order of section 12.2, each with the kind's shape, name (the kind's, as "Bruiser", not the pack's; Q195) and tier; a detail line for the focused card (name, its role, HP, damage, range, attacks per second, written as "1.0 attacks per second" for one attack (section 10.1; Q294), pack size and cost; the role is put together from data: the kind's category of R8.33, "Frontline", "Ranged", "Support" or "Swarm", then "melee" or its projectile's name, then "splash" if it has a splash radius, "barrier" if it has one, and "shoots down rockets" for the Interceptor); "Your bans: n / 2"; Confirm bans.
 
 **States.**
 - Choosing: a card toggles between normal and banned (a cross and the word BANNED); a third pick is refused with "You can ban 2".
@@ -1430,7 +1453,7 @@ The heading "Choose up to 2 kinds to ban"; the timer; 13 cards in the order of s
 ### 10.5 Build
 
 **Contents.**
-- Top bar: "Round n", the build timer (not against the AI, which has none: section 4.3), the player's gold, "Packs k / 3", the army value (this round's packs included, R8.26; Q140), every player's LP with their swatch and name (the local player first), and at its right end the Units icon (section 10.15; Q233), the first stop of the Tab order.
+- Top bar: "Round n", the build timer (not against the AI, which has none: section 4.3), with the warning of section 10.1 for its last 10 seconds (Q300), the player's gold, "Packs k / 3", the army value (this round's packs included, R8.26; Q140), every player's LP with their swatch and name (the local player first), and at its right end the Units icon (section 10.15; Q233), the first stop of the Tab order.
 - The shop, at the left: the packs that are not banned, grouped by tier, each with its shape, name, unit count and cost, and a stripe 4 points wide down its left edge in its tier's colour (section 12.12).
   The tier is named by the group's heading, so the stripe is not its only sign (A99); the heading carries no price, since each item shows its own (Q152).
   An item that cannot be bought is drawn faded, as a disabled control is (section 10.1), and shows no reason until the player tries to buy it (Q129).
@@ -1442,13 +1465,13 @@ The heading "Choose up to 2 kinds to ban"; the timer; 13 cards in the order of s
 - The arena: the ground, walls, the centre line and the local player's deploy zone outlined; every player's packs from earlier rounds (other players' packs of this round are not known and not shown); this round's own packs, which the player can still move, each marked by an outline in the success colour around its box and a tint of that colour on the ground inside it (locked packs carry no mark at all, so the mark's presence, not its colour, tells them apart); the selection, as corner brackets around the pack's box, in the focus ring colour (section 12.12; Q212); a range circle around each unit of every selected pack and of the pack under the pointer: a dashed circle about the unit's centre whose radius is its attack range, with the techs the selected-pack panel counts for that pack, in the light marks colour (section 12.12), drawn over the units and following packs while they are dragged; where the circles of one pack overlap, only the parts of each circle outside the others are drawn, so the pack shows one outline; for a kind whose minimum range is above 0, the area within that distance of the pack's units, where they cannot fire, is filled with the minimum range colour at a quarter of full opacity and outlined in that colour by a solid line, again one outline per pack (section 12.12; A128); above each pack's box a label in small muted text with the pack's name and the round it was bought, as "Strikers · R2" (A99), which follows the pack while it is dragged (Q135); the optional grid (lines every 10).
   No health bars are drawn on the Build screen, whatever the Health bars setting, since every planned unit is at full health; they show in battle only (Q209).
 - A toolbar across the full width of the window, under the shop and the arena (Q145): Undo, Grid, Rotate, Sell, each with its key in the tooltip; a hint line; Lock in, at the right end.
-  While the grid is shown, Grid looks pressed in and carries a tick (Q128).
+  While the grid is shown, Grid looks pressed in and carries the tick of section 10.1 (Q128, Q294).
   The hint line is one line of small muted text between Sell and Lock in that names the main controls with the keys bound at that moment; with the default keys it reads "Click twice or drag: move · R: rotate · Z: sell · G: grid · Ctrl+Z: undo · Right drag: pan · Wheel: zoom" (Q159, Q241).
   An action with no key keeps its place, with "unbound" where the key would be, as "unbound: rotate", and so does its tooltip (Q125).
   It is cut at the end, never wrapped, where the toolbar is too narrow (A99).
 - The selected-pack panel (UI4), shown only while a pack is selected.
   It floats over the right edge of the arena, between the top bar and the toolbar, and never changes the arena view (section 10.12): nothing on the field moves when it opens or closes, also during a drag, and what lies under it is reached by panning the camera (Q146).
-  It holds the kind's name and unit count; its effective stats (HP, damage, range, attacks per second, move speed, armour, and minimum range, splash radius, barrier radius and barrier HP, each only when it is not 0; Q138), with a changed stat shown beside its base value; the pack's damage dealt, damage soaked and kills, last round and whole match (UN15); and one card per tech of that kind: name, effect text, and either "Owned", or the cost with Buy.
+  It holds the kind's name and unit count; its effective stats (HP, damage, range, attacks per second, move speed, armour, and minimum range, splash radius, barrier radius and barrier HP, each only when it is not 0; Q138), with a changed stat shown beside its base value, attacks per second and its base value written with at least one decimal, as "1.0" (section 10.1; Q294), here and in the shop's stat block; the pack's damage dealt, damage soaked and kills, last round and whole match (UN15); and one card per tech of that kind: name, effect text, and either "Owned" with the tick of section 10.1 (Q294), or the cost with Buy.
   For any of the local player's own packs, of this round or an earlier one, the stats and the costs count the techs bought this round (Q139), and techs can be bought from its cards (Q130); a card whose tech the player cannot afford is faded and shows no reason until the player tries to buy it, as in the shop (Q129).
 - The chat panel.
 
@@ -1526,7 +1549,10 @@ With several packs selected it reads "N packs selected" and "Total cost N gold",
 **Contents.** Top bar: "Round n", the battle clock, labelled "Battle clock", counting down from 1:30 in battle time, each player's swatch, name and LP (Q202).
 At the lower left of the arena view, above the chat lines: for each player the swatch, the name and the count of living units, as "8 units" (A99).
 The arena: walls; units as their shapes with team colour and pattern; a health bar above a unit (by the Health bars setting), which is a bar whose length shows HP and which also changes from a full outline to a notched one below half, so it does not rely on colour; barriers as a ring at their radius with a second arc showing remaining barrier HP; projectiles; a brief ring where a splash landed; a brief mark where a unit died; a hit flash (a unit's fill lightens for 100 ms when it is hit: each channel of its team colour moves halfway to white, and its pattern stays, drawn in the ink colour, so the team still shows; Q206); and, with the Damage numbers setting on, the HP each hit removed as a number above the unit for 0.6 s, rounded up, drawn by `ui` from the simulation's `Hit` events; a hit that removed no HP shows none (Q202).
-A status row: the sync line (section 7.5; only with the debug tools on, section 10.1; not shown against the AI or in a replay); the speed control: three buttons 1x, 2x, 4x showing the player's choice, the speed in use, and who has chosen slower (R7.18).
+A status row: the sync line (section 7.5; only with the debug tools on, section 10.1; not shown against the AI or in a replay); the speed control: three buttons 1x, 2x, 4x showing the player's choice, by a heavier frame and the tick of section 10.1 (Q294), the speed in use, and who has chosen slower (R7.18).
+Each speed button has a tooltip naming the keys of `battle.speed_up` and `battle.speed_down` as bound at that moment, shown on hover and on keyboard focus as the Build toolbar's tooltips are (section 10.5); as the keys step the speed up and down rather than choose one speed each, all three buttons carry the same tooltip, "Faster: KEY · Slower: KEY", which with the default keys reads "Faster: ] · Slower: [".
+The key follows a colon and is not in brackets, as the default keys are brackets themselves.
+An action with no key shows "unbound" where its key would be (Q301).
 The chat panel (not against the AI).
 The debug overlay when on (section 13.7).
 
@@ -1822,7 +1848,7 @@ Below, two columns:
 - The list, at the left: the 13 kinds in the order of section 12.2, under the headings "Tier 1", "Tier 2" and "Tier 3", each item the kind's shape in the local player's team colour (the first team entry outside a match) and the kind's name.
   A kind banned in the match is listed as any other.
   The chosen kind is drawn as a selected item.
-- The chosen kind, at the right, scrolling where it does not fit: the kind's shape and name (as "Artillery"); the line "PACK pack · N units · N gold · tier N"; the kind's one-line summary in body text; its playstyle in small muted text; the heading "Stats" and the stats of the kind's row in section 12.1, laid out as the selected-pack panel lays them out: HP, damage, range, attacks per second, move speed, armour, and minimum range, splash radius, barrier radius and barrier HP each only when not 0 (Q138); the heading "Range" with the line "against every kind; the dashed part is too close to fire at", over a bar chart with one row per kind, sorted by range and then by the order of section 12.2, each row the kind's name, a bar as long as its range on one scale from 0 to the longest range, and the number; the chosen kind's bar and name are drawn in the accent colour and the others in the muted colour, and a kind with a minimum range has that part of its bar drawn as a dashed outline without fill, so the chart does not rely on colour (R11.4); then the heading "Techs" and each tech the kind can buy (section 12.3, in the order of its row there), its name followed by its effect text as the selected-pack panel words it.
+- The chosen kind, at the right, scrolling where it does not fit: the kind's shape and name (as "Artillery"); the line "PACK pack · N units · N gold · tier N"; the kind's one-line summary in body text; its playstyle in small muted text; the heading "Stats" and the stats of the kind's row in section 12.1, laid out as the selected-pack panel lays them out: HP, damage, range, attacks per second, move speed, armour, and minimum range, splash radius, barrier radius and barrier HP each only when not 0 (Q138), attacks per second written with at least one decimal, as "1.0" (section 10.1; Q294); the heading "Range" with the line "against every kind; the dashed part is too close to fire at", over a bar chart with one row per kind, sorted by range and then by the order of section 12.2, each row the kind's name, a bar as long as its range on one scale from 0 to the longest range, and the number; the chosen kind's bar and name are drawn in the accent colour and the others in the muted colour, and a kind with a minimum range has that part of its bar drawn as a dashed outline without fill, so the chart does not rely on colour (R11.4); then the heading "Techs" and each tech the kind can buy (section 12.3, in the order of its row there), its name followed by its effect text as the selected-pack panel words it.
 
 | Kind | One-line summary (also in the shop's stat block) | Playstyle |
 | --- | --- | --- |
@@ -2503,7 +2529,7 @@ The only scene name in the first milestone is `duel-2000`.
 An option that is not understood, a name with other characters, an unknown scene, `--debug-corrupt` in a release build without `--debug`, or `--bench-camera` without `--bench-scene` prints a usage text and exits with status 2.
 
 On Windows `mech-game` is built as a window program, so no console window opens beside the game (the `windows_subsystem` attribute; no `unsafe` is needed).
-The usage text and the bench scene's result are written to standard output, which on Windows shows only when the program was started with its output sent to a file or a pipe; the README says so, and the bench scene's result is also written to the diagnostics file as one line, at level warn, with the graphics adapter's name, type and backend, so the default diagnostics level (warn) keeps it and the level "error" drops it (Q219).
+The usage text and the bench scene's result are written to standard output, which on Windows shows only when the program was started with its output sent to a file or a pipe; the README says so, and the bench scene's result, the frame's phases of section 9.3 included, is also written to the diagnostics file as one line, at level warn, with the graphics adapter's name, type and backend, so the default diagnostics level (warn) keeps it and the level "error" drops it (Q219).
 `mech-harness` and `mech-bench` are console programs; both exit with status 0 on success, 1 when a check fails or a file cannot be read, and 2, after a usage text, for arguments they do not understand.
 Their usage texts are written to the error stream (Q97).
 
@@ -2727,6 +2753,7 @@ A headless command-line program (DV1, DV4):
 ### 13.6 The benchmark: `mech-bench`
 
 Budgets 1 to 4 and 10 of section 9.3: `mech-bench duel-2000`, `mech-bench ffa-5000`, `mech-bench field`; `mech-bench` with no argument runs them all (DV3).
+`mech-bench steps` prints the average time of each part of the tick for both scenarios and judges no budget (section 9.3; Q293).
 The other budgets are measured by the game's bench scene, by the two-client test and by hand, as section 9.3 says.
 
 ### 13.7 Debug tools

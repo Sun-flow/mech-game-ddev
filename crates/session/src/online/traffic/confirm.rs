@@ -9,7 +9,8 @@ use protocol::{EventContext, MatchId};
 
 use super::post;
 use crate::match_flow;
-use crate::online::state::{Battle, BoardDigests, MatchSnap, Online, Stage, snapshot};
+use crate::match_flow::{MatchSnap, snapshot};
+use crate::online::state::{Battle, BoardDigests, Online};
 use crate::report::ReportRequest;
 use crate::session::Session;
 
@@ -135,7 +136,7 @@ pub(super) fn step(online: &mut Online, session: &mut Session) -> bool {
     let Some(watch) = &mut online.watch else {
         return false;
     };
-    let Stage::Match(snap) = snapshot(session) else {
+    let Some(snap) = snapshot(session) else {
         return false;
     };
     let match_id = watch.match_id;

@@ -10,15 +10,15 @@ use session::view::{
     View,
 };
 use session::{Command, PresentationEvent};
-use settings::Action;
+use settings::{Action, Bindings};
 use sim::data::UnitKind;
 use sim::{BattleEvent, BattleState, Fx, PlacedPack, Slot, UnitId, Vec2};
 
 use super::*;
 use crate::base::access::harness::{
     Driven, Fixture, LargerMatch, SampleMatch, arrow_walk_across, check_screen,
-    check_screen_with_debug_tools, drive, driven_harness, focused_label, press, shows, shows_part,
-    stops, with_debug_tools,
+    check_screen_with_debug_tools, chord, drive, driven_harness, focused_label, press, shows,
+    shows_part, stops, with_debug_tools,
 };
 use crate::base::context::ScreenContext;
 use crate::base::pieces::{ChatState, show_chat};
@@ -427,6 +427,60 @@ fn section_10_1_the_speed_buttons_by_keyboard() {
         harness.state().state.commands,
         [Command::SetSpeed(BattleSpeed::X4)]
     );
+}
+
+/// Section 10.6 (Q301): each speed button's tooltip names the keys of
+/// `battle.speed_up` and `battle.speed_down` as bound at that moment, in
+/// the form of the Build toolbar's tooltips; the keys step the speed, so
+/// all three buttons carry the same tooltip. A key that is not bound shows
+/// "unbound".
+#[test]
+fn q301_the_speed_tooltip_names_the_bound_keys() {
+    let defaults = Bindings::defaults();
+    assert_eq!(speed_tooltip(&defaults), "Faster: ] · Slower: [");
+    let mut rebound = Bindings::defaults();
+    rebound.slots[Action::BattleSpeedUp as usize] = [None, Some(chord("Ctrl+KeyF"))];
+    rebound.slots[Action::BattleSpeedDown as usize] = [None, None];
+    assert_eq!(speed_tooltip(&rebound), "Faster: Ctrl+F · Slower: unbound");
+}
+
+/// Section 10.6 (Q301): hovering a speed button, or giving it focus, shows
+/// that tooltip on the screen, and it follows a rebinding; a replay's speed
+/// buttons, the same control, show it too.
+#[test]
+fn q301_hovering_a_speed_button_shows_its_keys() {
+    let sample = SampleMatch::new();
+    let battle = sample_battle(&sample);
+    let mut view = sample.view(battle_phase(&battle, BattleSpeed::X1), online(None));
+    let mut rebound = fixture();
+    rebound.settings.controls.bindings.slots[Action::BattleSpeedUp as usize] =
+        [Some(chord("KeyF")), None];
+    for (fixture, tip) in [
+        (fixture(), "Faster: ] · Slower: ["),
+        (rebound, "Faster: F · Slower: ["),
+    ] {
+        for mode in [PlayMode::Online, PlayMode::Replay] {
+            set_mode(&mut view, mode);
+            for button in ["1x", "2x", "4x"] {
+                let mut harness = driven_harness(&view, fixture.clone(), show);
+                harness
+                    .ctx
+                    .all_styles_mut(|style| style.interaction.tooltip_delay = 0.0);
+                assert!(!shows(&harness, tip), "{mode:?} {button}");
+                harness.get_by_label(button).hover();
+                harness.run_ok();
+                harness.run_ok();
+                assert!(shows(&harness, tip), "{mode:?} {button}: {tip}");
+            }
+        }
+    }
+    // By keyboard: the focused button shows it too (section 10.1, W7).
+    set_mode(&mut view, PlayMode::Online);
+    let mut harness = driven_harness(&view, fixture(), show);
+    press(&mut harness, Modifiers::NONE, Key::Tab);
+    assert_eq!(focused_label(&harness).as_deref(), Some("1x"));
+    harness.run_ok();
+    assert!(shows(&harness, "Faster: ] · Slower: ["));
 }
 
 /// R11.8 (b) with section 10.1: inside the speed buttons Left and Right
