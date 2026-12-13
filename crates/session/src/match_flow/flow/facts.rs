@@ -24,3 +24,10 @@ pub(crate) fn phase_that_follows(session: &Session) -> Option<(u32, u8, PhaseKin
         Stage::Menu | Stage::Lobby(_) => None,
     }
 }
+
+/// R7.7 for a player who is out: whether the local player of the match the
+/// session is in is out and `asked`, as (round, attempt, phase), is a later
+/// phase than the one this client is in. `false` outside a match.
+pub(crate) fn out_player_may_follow(session: &Session, asked: (u32, u8, PhaseKind)) -> bool {
+    matches!(&session.flow.stage, Stage::Match(game) if game.out_player_may_follow(asked))
+}

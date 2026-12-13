@@ -594,7 +594,7 @@ fn phase_said(online: &mut Online, session: &mut Session, phase: &wire::Phase, m
         },
         Stage::Match(snap) if snap.is_over() => return,
         Stage::Match(_) if match_flow::phase_that_follows(session) == Some(asked) => true,
-        Stage::Match(snap) if snap.out_player_may_follow(asked) => {
+        Stage::Match(_) if match_flow::out_player_may_follow(session, asked) => {
             follow_as_out(online, session, phase, message);
             return;
         }
