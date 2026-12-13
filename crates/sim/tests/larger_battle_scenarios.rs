@@ -258,9 +258,9 @@ fn section_16_9_rr8_4000() {
     }
 }
 
-/// Section 16.9: the two scenarios are built by name; they join
-/// `mech-bench`, the harness's list and the golden file with package 44, so
-/// the list that the golden file follows does not hold them yet.
+/// Section 16.9: the two scenarios are built by name. `sim`'s list holds
+/// the scenarios of one battle that run to their end; the harness lists
+/// these two after it, with `rr8-1`, and the golden file follows that list.
 #[test]
 fn the_new_scenarios_are_built_by_name_and_only_their_own() {
     assert!(scenario::build_boards(FFA4_3000).is_none());
