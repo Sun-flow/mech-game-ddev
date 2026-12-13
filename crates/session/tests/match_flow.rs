@@ -379,6 +379,19 @@ fn build_one_state(walls: WallLayoutId) -> MatchState {
 // ---------------------------------------------------------------------------
 // Section 4.3 and section 10.3: the lobby against the AI.
 // ---------------------------------------------------------------------------
+/// R16.11 for a duel: the winner first and the other player second; with no
+/// winner (a draw, or a match that could not be verified) both share first
+/// place.
+fn duel_placings(winner: Option<u8>) -> Vec<protocol::event::Placing> {
+    let placing = |player: u8, place: u8| protocol::event::Placing {
+        player: Slot(player),
+        place,
+    };
+    match winner {
+        Some(winner) => vec![placing(winner, 1), placing(1 - winner, 2)],
+        None => vec![placing(0, 1), placing(1, 1)],
+    }
+}
 
 /// Section 4.3: "Play against the AI opens the same lobby with the AI in
 /// the second seat and no network session." Section 10.3: "seat 1 reads AI
@@ -1981,7 +1994,7 @@ fn section_4_1_a_surrender_in_build_ends_the_match_for_the_other_player() {
                 reason: protocol::event::MatchEndReason::Surrender,
                 // No round reached its battle.
                 rounds: 0,
-                placings: Vec::new(),
+                placings: duel_placings(Some(1)),
             },
         ]
     );
@@ -2056,7 +2069,7 @@ fn r7_21_a_surrender_during_the_battle_leaves_the_attempt_unfinished() {
             winner_team: Some(TeamId(1)),
             reason: protocol::event::MatchEndReason::Surrender,
             rounds: 1,
-            placings: Vec::new(),
+            placings: duel_placings(Some(1)),
         })
     );
     let file = &output.match_files[0];
@@ -2292,7 +2305,7 @@ fn r7_21_leaving_on_the_result_screen_forfeits_as_a_player_who_left() {
                 winner_team: Some(TeamId(1)),
                 reason: protocol::event::MatchEndReason::Forfeit,
                 rounds: 1,
-                placings: Vec::new(),
+                placings: duel_placings(Some(1)),
             },
         ]
     );

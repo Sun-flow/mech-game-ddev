@@ -11,6 +11,7 @@ use sim::rules::{MatchDecision, match_decision, put_out};
 
 use super::Ctx;
 use super::game::{Match, MatchPhase};
+use super::placings::{OutHow, file_placings};
 use crate::view::MatchEnd;
 
 /// The `reason` of the `match_ended` event for the reason field 9 of the
@@ -38,6 +39,7 @@ impl Match {
         }
         self.log_in_battle(ctx, EventKind::Surrender { player: slot });
         put_out(&mut self.state, slot);
+        self.note_who_went_out(OutHow::Surrender);
         self.decide_after_out(
             ctx,
             FileEndReason::Surrender,
@@ -69,6 +71,7 @@ impl Match {
             put_out(&mut self.state, *slot);
             first = first.or(Some(*slot));
         }
+        self.note_who_went_out(OutHow::Forfeit(reason));
         let Some(first) = first else {
             return;
         };
@@ -152,7 +155,10 @@ impl Match {
         // Section 10.10: the escape menu closes on Game over, and nothing
         // is left that could be paused.
         self.paused = false;
-        self.record.set_outcome(&end);
+        // R16.11 and section 16.7: every player's place, in `match_ended`
+        // and in the match file.
+        let placings = self.placings(end.winner_team);
+        self.record.set_outcome(&end, file_placings(&placings));
         self.log(
             ctx,
             EventKind::PhaseStarted {
@@ -169,7 +175,7 @@ impl Match {
                 winner_team: end.winner_team,
                 reason: event_reason(end.reason),
                 rounds,
-                placings: Vec::new(),
+                placings,
             },
         );
         ctx.pending.match_files.push(self.record.file());

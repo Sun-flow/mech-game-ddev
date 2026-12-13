@@ -59,6 +59,19 @@ pub enum Command {
     /// Lobby, Start match (section 10.3): the host's, possible when every
     /// seat is filled and ready.
     StartMatch,
+    /// Lobby, an empty seat (R16.9): the host of an online lobby puts an AI
+    /// in it. Refused for a seat that is not empty, by a joiner, and in a
+    /// lobby against the AI with no network (section 4.3).
+    AddAi {
+        /// The seat.
+        slot: Slot,
+    },
+    /// Lobby, an AI's seat (R16.9): the host of an online lobby takes the
+    /// AI out again, which leaves the seat empty.
+    RemoveAi {
+        /// The seat.
+        slot: Slot,
+    },
 
     /// Draft/ban (section 10.4): toggles a kind between normal and banned.
     /// A third pick is refused.
@@ -141,6 +154,8 @@ impl Command {
             | Command::SetReady(_)
             | Command::SetMatchSettings(_)
             | Command::StartMatch
+            | Command::AddAi { .. }
+            | Command::RemoveAi { .. }
             | Command::ToggleBan(_)
             | Command::ConfirmBans
             | Command::LockIn

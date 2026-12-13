@@ -294,6 +294,19 @@ fn outcome(file: &MatchFile) -> (MatchOutcome, u8, FileEndReason, u8, OutReason)
 // What the local client says (section 7.2), written as if a network were
 // there.
 // ---------------------------------------------------------------------------
+/// R16.11 for a duel: the winner first and the other player second; with no
+/// winner (a draw, or a match that could not be verified) both share first
+/// place.
+fn duel_placings(winner: Option<u8>) -> Vec<protocol::event::Placing> {
+    let placing = |player: u8, place: u8| protocol::event::Placing {
+        player: Slot(player),
+        place,
+    };
+    match winner {
+        Some(winner) => vec![placing(winner, 1), placing(1 - winner, 2)],
+        None => vec![placing(0, 1), placing(1, 1)],
+    }
+}
 
 /// Sections 4.3 and 7.3: against the AI the flow paces the match, so it
 /// writes the host's `Lobby`, `Start` and `Phase` and the local player's own
@@ -848,7 +861,7 @@ fn r7_11_a_plan_that_breaks_the_rules_forfeits_the_match() {
                     winner_team: Some(TeamId(1)),
                     reason: MatchEndReason::Forfeit,
                     rounds: 0,
-                    placings: Vec::new(),
+                    placings: duel_placings(Some(1)),
                 },
             ],
             "{case}"
@@ -974,7 +987,7 @@ fn r7_11_two_invalid_plans_make_the_match_a_draw() {
                 winner_team: None,
                 reason: MatchEndReason::BothInvalid,
                 rounds: 0,
-                placings: Vec::new(),
+                placings: duel_placings(None),
             },
         ]
     );
@@ -1302,7 +1315,7 @@ fn r7_12_a_round_that_is_not_verified_is_replayed_once_and_then_ends_the_match()
                 winner_team: None,
                 reason: MatchEndReason::NotVerified,
                 rounds: 1,
-                placings: Vec::new(),
+                placings: duel_placings(None),
             },
         ]
     );
@@ -1401,7 +1414,7 @@ fn r7_13_a_round_that_is_not_confirmed_ends_with_the_absent_players_forfeit() {
                 winner_team: Some(TeamId(1)),
                 reason: MatchEndReason::Forfeit,
                 rounds: 1,
-                placings: Vec::new(),
+                placings: duel_placings(Some(1)),
             },
         ]
     );
@@ -1458,7 +1471,7 @@ fn section_4_1_a_player_gone_in_build_or_reveal_forfeits_at_once() {
                 winner_team: Some(TeamId(1)),
                 reason: MatchEndReason::Forfeit,
                 rounds: 0,
-                placings: Vec::new(),
+                placings: duel_placings(Some(1)),
             },
         ]
     );
@@ -1523,7 +1536,7 @@ fn r7_21_a_surrender_takes_effect_when_it_arrives_from_the_host() {
                 winner_team: Some(TeamId(1)),
                 reason: MatchEndReason::Surrender,
                 rounds: 0,
-                placings: Vec::new(),
+                placings: duel_placings(Some(1)),
             },
         ]
     );
@@ -1648,7 +1661,7 @@ fn r8_30_a_player_at_0_lp_or_less_is_out_and_the_other_team_wins() {
                 winner_team: Some(TeamId(1)),
                 reason: MatchEndReason::Lp,
                 rounds: 5,
-                placings: Vec::new(),
+                placings: duel_placings(Some(1)),
             },
         ],
         "decided on life points: no forfeit"
@@ -2353,7 +2366,7 @@ fn r8_30_both_players_at_0_lp_in_the_same_round_make_the_match_a_draw() {
             winner_team: None,
             reason: MatchEndReason::BothOut,
             rounds: 1,
-            placings: Vec::new(),
+            placings: duel_placings(None),
         })
     );
     let file = output.match_files.last().expect("a file at Game over");

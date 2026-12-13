@@ -140,11 +140,13 @@ impl Exchange {
     }
 
     /// R7.9: whether a `Commit` is held "from every player still in the
-    /// match".
+    /// match". The commitments that arrive are those of people: an AI seat
+    /// sends none (R16.9), and the match flow makes its commitment the
+    /// moment every person's is held.
     pub(in crate::online) fn all_committed(&self, snap: &MatchSnap) -> bool {
         snap.players
             .iter()
-            .filter(|player| !player.out)
+            .filter(|player| player.person && !player.out)
             .all(|player| self.has_committed(player.slot))
     }
 }

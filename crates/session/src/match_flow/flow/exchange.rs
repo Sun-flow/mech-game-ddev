@@ -2,7 +2,7 @@
 //! R7.11), for round plans and for ban lists (R8.29).
 
 use protocol::event::{EventKind, PhaseName, PlanInvalidReason};
-use protocol::hash::plan_commitment;
+use protocol::hash::{ai_nonce, plan_commitment};
 use protocol::match_file::{FilePlan, OutReason};
 use protocol::message::{self as wire, PhaseKind, SeatKind};
 use protocol::plan::{decode_ban_list, decode_round_plan, encode_ban_list, encode_round_plan};
@@ -12,8 +12,9 @@ use sim::{RoundPlan, Slot, UnitKind};
 
 use super::Ctx;
 use super::game::{Match, MatchPhase, ShownBans, timer_ms};
+use super::vote::ban_vote;
 use crate::constants::FLOW_CONSTANTS;
-use crate::view::RevealedBan;
+use crate::view::{PlayMode, RevealedBan};
 
 /// The plan exchange of one phase: the ban phase's or a build phase's.
 #[derive(Debug)]
@@ -141,13 +142,28 @@ impl Match {
     /// (section 4.3): draws the nonce, keeps it with the plan's bytes, and
     /// hands the `Commit` in as every commitment is handed in. Only a
     /// person's is said: nobody listens to an AI seat's.
+    ///
+    /// R16.9: the nonce of an AI seat of an online match is not drawn: it
+    /// follows from the match, the round and the seat, so that every client
+    /// works out the same one. Plans are committed in attempt 0 (a replay
+    /// exchanges nothing again), so that is the attempt of the nonce; the
+    /// ban phase is round 0.
     fn commit(&mut self, ctx: &mut Ctx<'_>, slot: Slot, plan: Vec<u8>) {
         let Some(exchange) = self.exchange() else {
             return;
         };
         let (kind, round) = (exchange.kind, exchange.round);
-        let mut nonce = Nonce([0; 32]);
-        ctx.random.fill(&mut nonce.0);
+        let ai_seat_online = self.mode == PlayMode::Online
+            && self
+                .player(slot)
+                .is_some_and(|player| player.kind == SeatKind::Ai);
+        let nonce = if ai_seat_online {
+            ai_nonce(&self.match_id, round, 0, slot.0)
+        } else {
+            let mut nonce = Nonce([0; 32]);
+            ctx.random.fill(&mut nonce.0);
+            nonce
+        };
         let commitment = plan_commitment(&self.match_id, round, 0, kind, slot.0, &nonce, &plan);
         if let Some(exchange) = self.exchange_mut() {
             exchange.secrets.push(FilePlan {
@@ -385,6 +401,7 @@ impl Match {
         let mut invalid = Vec::new();
         let mut nonces = Vec::new();
         let mut bans = Vec::new();
+        let mut ban_lists = Vec::new();
         for reveal in &reveals {
             let slot = Slot(reveal.slot);
             let commitment = commitments
@@ -404,7 +421,8 @@ impl Match {
                     );
                 }
                 Ok(Applied::Bans(kinds)) => {
-                    bans.extend(kinds.into_iter().map(|kind| RevealedBan { slot, kind }));
+                    bans.extend(kinds.iter().map(|kind| RevealedBan { slot, kind: *kind }));
+                    ban_lists.push(kinds);
                 }
                 Err((reason, index)) => {
                     invalid.push(slot);
@@ -418,6 +436,12 @@ impl Match {
                     );
                 }
             }
+        }
+
+        // R16.10: the vote over every valid list decides the banned set; in
+        // a duel that is every named kind (R8.29).
+        if kind != PhaseKind::Build {
+            apply_bans(&mut self.state, &ban_vote(&self.match_id, &ban_lists));
         }
 
         // R7.11: "every player whose plan is invalid forfeits ... The battle
@@ -457,7 +481,8 @@ impl Match {
 
     /// R7.9 for one revealed plan: "it recomputes the commitment from the
     /// received N and P and compares, decodes P, and validates and applies
-    /// it (R8.22, or R8.29 for bans)". The error is the reason the plan is
+    /// it (R8.22, or R8.29 for bans)"; a ban list is only validated here,
+    /// and applied by the vote (R16.10). The error is the reason the plan is
     /// invalid (R7.11) and the index of the failing entry.
     fn check_and_apply(
         &mut self,
@@ -489,9 +514,10 @@ impl Match {
             PhaseKind::Ban | PhaseKind::Replay => {
                 let numbers =
                     decode_ban_list(&reveal.plan).map_err(|error| (error.into(), None))?;
+                // The list only names kinds: the vote over every list
+                // bans them (R16.10).
                 let picks = validate_ban_list(&numbers)
                     .map_err(|error| (error.fault.into(), error.index))?;
-                apply_bans(&mut self.state, &picks);
                 Ok(Applied::Bans(picks))
             }
         }

@@ -14,6 +14,14 @@ use crate::view::PlayMode;
 /// The team entries of section 12.6 are numbered 1 to this.
 const TEAM_ENTRIES: u8 = 8;
 
+/// Section 16.4: the made-up names of AI seats: a seat the host adds "takes
+/// the first name of this list that no seat of the lobby holds". The name
+/// travels in `Lobby`, so it is the host's session that gives it.
+pub(super) const AI_NAMES: [&str; 10] = [
+    "Anvil", "Bastion", "Cinder", "Dynamo", "Ember", "Flint", "Gauntlet", "Harrier", "Ironclad",
+    "Javelin",
+];
+
 /// A lobby on one client.
 #[derive(Debug)]
 pub(super) struct Lobby {
@@ -179,13 +187,7 @@ impl Lobby {
         if self.mode != PlayMode::Online || self.local_slot != Slot(0) {
             return None;
         }
-        let colour = (1..=TEAM_ENTRIES).find(|entry| {
-            !self
-                .state
-                .seats
-                .iter()
-                .any(|seat| seat.kind != SeatKind::Empty && seat.colour == *entry)
-        })?;
+        let colour = self.lowest_free_colour()?;
         let seat = self
             .state
             .seats
@@ -202,6 +204,77 @@ impl Lobby {
         };
         self.say_lobby(ctx);
         Some(slot)
+    }
+
+    /// R7.6: "the lowest free colour entry": the lowest team entry no seat
+    /// holds.
+    fn lowest_free_colour(&self) -> Option<u8> {
+        (1..=TEAM_ENTRIES).find(|entry| {
+            !self
+                .state
+                .seats
+                .iter()
+                .any(|seat| seat.kind != SeatKind::Empty && seat.colour == *entry)
+        })
+    }
+
+    /// R16.9: whether the local player may put AIs in seats and take them
+    /// out: "in an online lobby of any layout the host can". "A match
+    /// against the AI with no network keeps section 4.3 as written."
+    fn hosts_online(&self) -> bool {
+        self.mode == PlayMode::Online && self.local_slot == Slot(0)
+    }
+
+    /// R16.9: the host puts an AI in the empty seat `slot`. Section 16.4:
+    /// it takes "the first name of this list that no seat of the lobby
+    /// holds"; like a joiner it takes the lowest free colour entry (R7.6);
+    /// an AI's seat reads READY whatever happens (section 10.3). The new
+    /// `Lobby` says it.
+    ///
+    /// The other seats' ready flags stay: the spec clears them for a change
+    /// of a setting or of the layout (sections 7.3 and 16.5), and names
+    /// neither here.
+    fn add_ai(&mut self, ctx: &mut Ctx<'_>, slot: Slot) -> Result<(), Refusal> {
+        if !self.hosts_online() {
+            return Err(Refusal::NotNow);
+        }
+        let name = AI_NAMES
+            .iter()
+            .find(|name| !self.state.seats.iter().any(|seat| seat.name == **name))
+            .ok_or(Refusal::NotNow)?;
+        let colour = self.lowest_free_colour().ok_or(Refusal::NotNow)?;
+        let seat = self
+            .state
+            .seats
+            .iter_mut()
+            .find(|seat| seat.slot == slot.0 && seat.kind == SeatKind::Empty)
+            .ok_or(Refusal::NotNow)?;
+        *seat = Seat {
+            slot: slot.0,
+            kind: SeatKind::Ai,
+            name: (*name).to_string(),
+            colour,
+            ready: true,
+        };
+        self.say_lobby(ctx);
+        Ok(())
+    }
+
+    /// R16.9: the host takes the AI out of the seat `slot`, which is empty
+    /// again, and the new `Lobby` says it.
+    fn remove_ai(&mut self, ctx: &mut Ctx<'_>, slot: Slot) -> Result<(), Refusal> {
+        if !self.hosts_online() {
+            return Err(Refusal::NotNow);
+        }
+        let seat = self
+            .state
+            .seats
+            .iter_mut()
+            .find(|seat| seat.slot == slot.0 && seat.kind == SeatKind::Ai)
+            .ok_or(Refusal::NotNow)?;
+        *seat = empty(slot.0);
+        self.say_lobby(ctx);
+        Ok(())
     }
 
     /// Section 7.3: the lobby a joiner opens "on Welcome".
@@ -378,6 +451,8 @@ impl Lobby {
                 self.start_blocked().map_err(Refusal::Start)?;
                 return Ok(LobbyStep::Start);
             }
+            Command::AddAi { slot } => self.add_ai(ctx, slot)?,
+            Command::RemoveAi { slot } => self.remove_ai(ctx, slot)?,
             Command::Leave => return Ok(LobbyStep::Leave),
             _ => return Err(Refusal::NotNow),
         }

@@ -1,5 +1,5 @@
 //! The fixed-size values of the protocol and every BLAKE3 hash (SPECS.md
-//! rules R6.27, R7.8 to R7.10 and R8.31, and section 13.4).
+//! rules R6.27, R7.8 to R7.10, R8.31, R16.9 and R16.10, and section 13.4).
 //!
 //! Every hash input is a plain concatenation of the listed byte strings, with
 //! BLAKE3 in its plain hashing mode; the text labels are ASCII without a
@@ -178,4 +178,24 @@ pub fn ai_seed(match_id: &MatchId, round: u32, slot: u8) -> u64 {
         &round.to_le_bytes(),
         &[slot],
     ]))
+}
+
+/// R16.9: the nonce of an AI seat of an online match for one round: the 32
+/// bytes of BLAKE3(`mgd/ainonce/1`, the match ID, the round as `u32`
+/// little-endian, the attempt as one byte, the AI's slot as one byte). Every
+/// client works it out itself, so nothing about an AI travels on the wire.
+pub fn ai_nonce(match_id: &MatchId, round: u32, attempt: u8, slot: u8) -> Nonce {
+    Nonce(hash_of(&[
+        b"mgd/ainonce/1",
+        &match_id.0,
+        &round.to_le_bytes(),
+        &[attempt, slot],
+    ]))
+}
+
+/// R16.10: the seed of the shuffle that orders the kinds of a ban vote with
+/// the same count: the first 8 bytes, as a little-endian `u64`, of
+/// BLAKE3(`mgd/bans/1`, the match ID).
+pub fn ban_order_seed(match_id: &MatchId) -> u64 {
+    first_u64(&hash_of(&[b"mgd/bans/1", &match_id.0]))
 }
