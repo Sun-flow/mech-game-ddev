@@ -7,8 +7,9 @@
 mod common;
 
 use common::{
-    CANNOT_READ, battle_of, duel_file, fight, file_plan, file_plan_bytes, harness, life_points,
-    round_1_plan, round_2_plan, state_after_round_1_plans, stdout_of, write_match_file, write_temp,
+    CANNOT_READ, VERSION, battle_of, duel_file, fight, file_plan, file_plan_bytes, harness,
+    life_points, round_1_plan, round_2_plan, state_after_round_1_plans, stdout_of,
+    write_match_file, write_temp,
 };
 use protocol::StateDigest;
 use protocol::hash::to_hex;
@@ -307,9 +308,6 @@ fn section_13_5_two_runs_print_the_same_bytes() {
 /// sentence and exits with status 1."
 #[test]
 fn section_13_3_a_file_that_cannot_be_read_gives_the_sentence_and_status_1() {
-    let mut other_version = duel_file(Vec::new());
-    other_version.game_version = "0.1.9".to_string();
-    let other_version = write_match_file("run-other-version", &other_version);
     let garbage = write_temp("run-garbage", &[0x4D, 0x47, 0x00, 0x01, 0xFF, 0xFF]);
     let empty = write_temp("run-empty", &[]);
     let missing = common::temp_path("run-no-such-file")
@@ -320,12 +318,58 @@ fn section_13_3_a_file_that_cannot_be_read_gives_the_sentence_and_status_1() {
     let truncated = write_temp("run-truncated", &truncated);
 
     for command in ["run", "verify"] {
-        for path in [&other_version, &garbage, &empty, &missing, &truncated] {
+        for path in [&garbage, &empty, &missing, &truncated] {
             let output = harness(&[command, path]);
             assert_eq!(output.status.code(), Some(1), "{command} {path}");
             assert!(output.stdout.is_empty(), "{command} {path}");
             let errors = String::from_utf8_lossy(&output.stderr);
             assert_eq!(errors.trim_end(), CANNOT_READ, "{command} {path}");
+        }
+    }
+}
+
+/// Section 13.3 (Q303): "For a file of another version the harness then
+/// prints a second line, "The file is from version X; this is version Y."
+/// ... when the file's `game_version` is not 1 to 32 characters of
+/// printable ASCII (space to `~`), the line reads "The file is from another
+/// version; this is version Y."" The status stays 1.
+#[test]
+fn section_13_3_a_file_of_another_version_names_both_versions() {
+    let cases = [
+        ("0.1.9", "The file is from version 0.1.9;".to_string()),
+        (
+            "0.2.0-test build",
+            "The file is from version 0.2.0-test build;".to_string(),
+        ),
+        (
+            "12345678901234567890123456789012",
+            "The file is from version 12345678901234567890123456789012;".to_string(),
+        ),
+        ("", "The file is from another version;".to_string()),
+        (
+            "123456789012345678901234567890123",
+            "The file is from another version;".to_string(),
+        ),
+        ("0.1\n9", "The file is from another version;".to_string()),
+        (
+            "0.1.9\u{e9}",
+            "The file is from another version;".to_string(),
+        ),
+    ];
+    for (index, (version, start)) in cases.into_iter().enumerate() {
+        let mut file = duel_file(Vec::new());
+        file.game_version = version.to_string();
+        let path = write_match_file(&format!("run-other-version-{index}"), &file);
+        let expected = format!("{CANNOT_READ}\n{start} this is version {VERSION}.\n");
+        for command in ["run", "verify"] {
+            let output = harness(&[command, &path]);
+            assert_eq!(output.status.code(), Some(1), "{command} {version:?}");
+            assert!(output.stdout.is_empty(), "{command} {version:?}");
+            assert_eq!(
+                String::from_utf8_lossy(&output.stderr),
+                expected,
+                "{command} {version:?}"
+            );
         }
     }
 }
