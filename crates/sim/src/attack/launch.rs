@@ -71,18 +71,11 @@ pub fn create_projectile(
 
 #[cfg(test)]
 mod tests {
-    use super::super::damage::testing::{SLOT_1, battle, frame_of, give_techs, point, unit};
     use super::*;
     use crate::data::{ProjectileKind, Tech, UnitKind};
     use crate::num::TeamId;
     use crate::state::{BattleEvent, Projectile};
-
-    fn raw_point(x: i32, y: i32) -> Vec2 {
-        Vec2 {
-            x: Fx::from_raw(x),
-            y: Fx::from_raw(y),
-        }
-    }
+    use crate::testing::{SLOT_1, battle, frame_of, give_techs, point, raw_point, unit};
 
     /// One unit of `kind` of player 1 at (100, 100) whose owner has `bought`.
     fn shooter(kind: UnitKind, bought: &[Tech]) -> BattleState {

@@ -46,8 +46,13 @@ use sim::{LayoutId, PlannedPack, RoundPlan, Slot, TeamId, UnitId, UnitKind};
 
 use support::{
     FRAME_MS, LOSSY, SLOW, Seeded, Table, VERSION, Wire, config, first_phase, fixed_delay, in_zone,
-    run_alive, types,
+    late_events, life_points, run_alive, types,
 };
+
+/// Another game version than [`VERSION`], whatever the build's version is,
+/// and within the 32 bytes a version may have (section 7.2, "Text").
+const OTHER_VERSION: &str = concat!(env!("CARGO_PKG_VERSION"), "-other");
+const _: () = assert!(OTHER_VERSION.len() <= protocol::envelope::MAX_VERSION_BYTES);
 
 // ---------------------------------------------------------------------------
 // Helpers.
@@ -329,23 +334,6 @@ fn events_named<'a>(table: &'a Table, client: usize, name: &str) -> Vec<&'a Even
         .collect()
 }
 
-/// The `late` and `allowance_ms` of every `player_late` a client wrote
-/// about `slot`, in order.
-fn late_events(table: &Table, client: usize, slot: u8) -> Vec<(bool, u32)> {
-    table.clients[client]
-        .events
-        .iter()
-        .filter_map(|event| match event.kind {
-            EventKind::PlayerLate {
-                player,
-                late,
-                allowance_ms,
-            } if player == Slot(slot) => Some((late, allowance_ms)),
-            _ => None,
-        })
-        .collect()
-}
-
 /// Both clients of a duel buy one Sniper far from the other's and lock in:
 /// a battle that lasts well over 300 ticks, because the two must walk into
 /// range first (section 12.1: range 500, speed 45). The two stand in
@@ -368,13 +356,6 @@ fn quick_round(table: &mut Table) {
     table.buy(0, UnitKind::Sniper, 100, 100);
     table.lock_in_all();
     table.until_results_final(10_000);
-}
-
-/// The life points of both players as a client's match state holds them.
-fn life_points(table: &Table, client: usize) -> Vec<i32> {
-    table.in_match(client, |view| {
-        view.state.players.iter().map(|player| player.lp).collect()
-    })
 }
 
 // ---------------------------------------------------------------------------
@@ -639,7 +620,7 @@ fn r7_6_refuse_1_when_the_game_version_differs() {
     table.step(FRAME_MS);
     wire.say(Message::Hello(wire::Hello {
         from: 255,
-        game_version: "0.3.0".to_string(),
+        game_version: OTHER_VERSION.to_string(),
         name: "Player 2".to_string(),
     }));
     table.step(FRAME_MS);
@@ -663,7 +644,7 @@ fn section_7_3_a_joiner_on_another_game_version_is_shown_the_hosts_version() {
     let mut table = Table::new(1);
     let host = table.add();
     let joiner = table.add_with(SessionConfig {
-        game_version: "0.3.0".to_string(),
+        game_version: OTHER_VERSION.to_string(),
         corrupt_tick: None,
     });
     let invite = table.host(host, "Player 1");
@@ -988,12 +969,12 @@ fn section_7_3_a_joiner_shows_the_version_message_for_another_protocol_version()
     let mut refuse = encode_message(&Message::Refuse(wire::Refuse {
         from: 0,
         reason: RefuseReason::MatchFull,
-        host_version: "9.9.9".to_string(),
+        host_version: OTHER_VERSION.to_string(),
     }));
     refuse[4] = 1;
     host.say_bytes(&refuse);
     table.step(FRAME_MS);
-    version_failure(&table, Some("9.9.9"));
+    version_failure(&table, Some(OTHER_VERSION));
 
     // Any other message of another protocol version.
     let (mut table, mut host) = joiner_with_wire_host();

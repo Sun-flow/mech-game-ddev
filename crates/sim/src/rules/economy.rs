@@ -44,8 +44,9 @@ pub fn army_value(player: &PlayerState) -> u32 {
 mod tests {
     use super::{army_value, begin_round, round_gold, tech_cost};
     use crate::data::{LayoutId, UnitKind, WallLayoutId};
-    use crate::rules::match_state::test_support::{fresh_player, placed_pack, point};
+    use crate::rules::match_state::test_support::{fresh_player, placed_pack};
     use crate::rules::new_match;
+    use crate::testing::point;
 
     #[test]
     fn r8_20_round_n_grants_200_times_n_gold() {

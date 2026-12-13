@@ -11,7 +11,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use sim::{Fx, PlannedPack, PlannedTech, RoundPlan, UnitId, Vec2};
 
-use crate::envelope::encode_postcard;
+use crate::envelope::{DecodeError, decode_postcard, encode_postcard};
 
 /// R7.11: why the bytes of a revealed plan are not a plan. The event log
 /// names these `decode` and `leftover` (section 13.2).
@@ -84,13 +84,10 @@ impl From<WirePack> for PlannedPack {
 
 /// Reads bytes that must hold exactly one `T`.
 fn decode_exactly<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, PlanDecodeError> {
-    let (value, leftover) =
-        postcard::take_from_bytes::<T>(bytes).map_err(|_| PlanDecodeError::Decode)?;
-    if leftover.is_empty() {
-        Ok(value)
-    } else {
-        Err(PlanDecodeError::Leftover)
-    }
+    decode_postcard(bytes).map_err(|error| match error {
+        DecodeError::Leftover => PlanDecodeError::Leftover,
+        _ => PlanDecodeError::Decode,
+    })
 }
 
 impl std::error::Error for PlanDecodeError {}

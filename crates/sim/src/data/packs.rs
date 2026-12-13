@@ -5,7 +5,7 @@ use crate::num::Fx;
 
 /// One row of the pack table of section 12.2. There is one pack per kind
 /// (domain rule 3). The derived columns are stored as the table gives them; a
-/// test of package 4 checks them against their formulas (section 12.14).
+/// test checks them against their formulas (section 12.14).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct PackRow {
     /// The kind of every unit in the pack.

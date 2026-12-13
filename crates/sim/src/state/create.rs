@@ -3,7 +3,7 @@
 use super::{BattlePlayer, BattleState, Unit, effective_stats, tech_mask, techs_of_kind};
 use crate::data::{UnitKind, layout, pack, wall_layout};
 use crate::field::build_fields;
-use crate::num::{Fx, PackId, Rng, Slot, UnitId, Vec2};
+use crate::num::{PackId, Rng, Slot, UnitId, Vec2};
 use crate::rules::{MatchState, PlacedPack, PlayerState};
 
 /// R8.14: creates the battle state from the match state (the layout, the
@@ -78,29 +78,15 @@ fn create_pack_units(owner: &BattlePlayer, placed: &PlacedPack, units: &mut Vec<
     // Unit number n of the pack has the ID `first_unit_id + n` (R8.22), which
     // a valid plan keeps inside the owner's counter range.
     for (n, pos) in (0u32..).zip(positions) {
-        units.push(Unit {
-            id: UnitId(placed.first_unit_id.0.wrapping_add(n)),
-            owner: owner.slot,
-            team: owner.team,
-            kind: placed.kind,
-            pack_id: PackId(placed.first_unit_id.0),
-            alive: true,
+        units.push(Unit::at_full_strength(
+            UnitId(placed.first_unit_id.0.wrapping_add(n)),
+            owner.slot,
+            owner.team,
+            placed.kind,
+            PackId(placed.first_unit_id.0),
             pos,
-            start_pos: pos,
-            hp: stats.max_hp,
-            barrier_hp: stats.barrier_hp,
-            target: UnitId::NONE,
-            cooldown: Fx::ZERO,
-            slow_ticks: 0,
-            still_ticks: 0,
-            anchor: pos,
-            expendable_stacks: 0,
-            expendable_ticks: 0,
-            charge_used: false,
-            damage_dealt: 0,
-            damage_soaked: 0,
-            kills: 0,
-        });
+            stats,
+        ));
     }
 }
 
@@ -142,10 +128,8 @@ mod tests {
     use crate::field::field_size;
     use crate::num::{Fx, PackId, Rng, Slot, TeamId, UnitId};
     use crate::rules::{OwnedTech, PlacedPack, PlayerState};
-    use crate::state::battle::testing::point;
     use crate::state::{effective_stats, tech_mask};
-
-    const SLOT_1: u32 = 0x0100_0000;
+    use crate::testing::{SLOT_1, point};
 
     fn placed(kind: UnitKind, centre: Vec2, rotated: bool, first_unit_id: u32) -> PlacedPack {
         PlacedPack {

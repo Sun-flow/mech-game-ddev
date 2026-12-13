@@ -45,7 +45,7 @@ fn rig_on_disk(name: &str) -> (Rig, Arc<FileLog>, PathBuf) {
     log.event(GameEvent {
         context: protocol::EventContext::default(),
         kind: EventKind::AppStarted {
-            version: "0.2.0".to_string(),
+            version: env!("CARGO_PKG_VERSION").to_string(),
             protocol: protocol::envelope::PROTOCOL_VERSION,
             os: protocol::event::Os::Linux,
         },
@@ -60,7 +60,7 @@ fn rig_with(log: Arc<Recording>, change: impl FnOnce(&mut CoreConfig)) -> Rig {
     let mut settings = Settings::default();
     settings.network.display_name = "Player 1".to_string();
     let mut config = CoreConfig {
-        game_version: "0.2.0".to_string(),
+        game_version: env!("CARGO_PKG_VERSION").to_string(),
         debug_tools: false,
         corrupt_tick: None,
         settings,
@@ -187,7 +187,8 @@ fn section_10_14_from_the_main_menu_to_a_saved_file_and_its_issue() {
         })
         .expect("the browser is asked for");
     assert!(address.starts_with(&format!(
-        "{REPOSITORY}/issues/new?title=%5BIDEA%5D%20main_menu%2C%20version%200.2.0&body="
+        "{REPOSITORY}/issues/new?title=%5BIDEA%5D%20main_menu%2C%20version%20{}&body=",
+        env!("CARGO_PKG_VERSION")
     )));
     assert!(address.contains("rating%20balance%20%7C%204"), "{address}");
     assert!(!address.contains("Player"));

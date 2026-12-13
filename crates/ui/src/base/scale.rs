@@ -85,16 +85,6 @@ pub fn view_rect(rect: egui::Rect, zoom: f32) -> camera::ViewRect {
     }
 }
 
-/// The other way: a rectangle in logical pixels, such as the arena view a
-/// screen reported, in the points the interface lays out in.
-pub fn rect_in_points(view: camera::ViewRect, zoom: f32) -> egui::Rect {
-    let zoom = if zoom > 0.0 { zoom } else { 1.0 };
-    egui::Rect::from_min_size(
-        egui::pos2(view.x / zoom, view.y / zoom),
-        egui::vec2(view.width / zoom, view.height / zoom),
-    )
-}
-
 /// Section 10.13: "panels may become narrower but never overlap". The
 /// widths of panels docked side by side in a row `available` points wide,
 /// each as wide as it would like (`preferred`) while they fit and all

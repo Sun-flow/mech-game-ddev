@@ -4,9 +4,7 @@
 //! invite code, the match file's layout, and the game-event,
 //! mismatch-report and feedback-file types.
 //!
-//! Package 1 wrote every public type and signature. Package 5 owns the whole
-//! crate and fills in every body. An interface changes only in a pull request
-//! of its own (section 15.6).
+//! An interface changes only in a pull request of its own (section 15.6).
 //!
 //! | Module | Holds |
 //! | --- | --- |
@@ -35,6 +33,7 @@ pub mod match_file;
 pub mod message;
 pub mod plan;
 pub mod report;
+mod words;
 
 pub use envelope::{CloseCode, DecodeError, Header};
 pub use event::{EventContext, EventKind, EventLevel, GameEvent, PathKind};

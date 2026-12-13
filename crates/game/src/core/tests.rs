@@ -87,7 +87,7 @@ impl Rig {
         transports: TransportFactory,
     ) -> Rig {
         let config = CoreConfig {
-            game_version: "0.2.0".to_string(),
+            game_version: env!("CARGO_PKG_VERSION").to_string(),
             debug_tools,
             corrupt_tick: None,
             settings,
@@ -620,7 +620,7 @@ fn a_whole_match_against_the_ai_from_the_main_menu_to_game_over_and_back() {
     // ends in Game over gives one write".
     assert_eq!(files.len(), rounds);
     let last = decode_match_file(files.last().expect("the last write")).expect("a match file");
-    assert_eq!(last.game_version, "0.2.0");
+    assert_eq!(last.game_version, env!("CARGO_PKG_VERSION"));
     assert_eq!(last.match_id, match_id);
     assert_eq!(last.rounds.len(), rounds);
     assert_eq!(last.outcome, MatchOutcome::Won);
@@ -1723,7 +1723,7 @@ fn a_debug_key_emptied_at_start_is_not_written_until_the_player_applies_settings
     let start = crate::startup::load_settings(Some(&path), true, &mut Seeded::new(7));
     assert_ne!(start.settings.controls.bindings, on_file.controls.bindings);
     let config = CoreConfig {
-        game_version: "0.2.0".to_string(),
+        game_version: env!("CARGO_PKG_VERSION").to_string(),
         debug_tools: true,
         corrupt_tick: None,
         settings: start.settings,

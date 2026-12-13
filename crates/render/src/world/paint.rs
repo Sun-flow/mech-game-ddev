@@ -4,7 +4,7 @@
 
 use super::arena::{self, ArenaPlan};
 use super::battle;
-use super::canvas::{Canvas, ClipRect, DrawList, ScreenTransform};
+use super::canvas::{Canvas, ClipRect, DrawList, ScreenTransform, Vertex};
 use super::debug;
 use super::memory::Memory;
 use super::planning;
@@ -14,12 +14,15 @@ use crate::frame::{FrameInput, Scene};
 /// The world of `input` on a surface of `surface` (width, height) physical
 /// pixels, as a draw list; `None` when nothing is drawn: no world, or no
 /// arena view left on the surface. The painter's memory takes in the frame
-/// either way, so a battle's marks keep their time.
+/// either way, so a battle's marks keep their time. The list is built in
+/// the storage of `spare`, which is taken when a list is made; what it held
+/// is dropped.
 pub(super) fn paint(
     input: &FrameInput<'_>,
     surface: [u32; 2],
     memory: &mut Memory,
     looks: &mut UnitLooks,
+    spare: &mut Vec<Vertex>,
 ) -> Option<DrawList> {
     let Some(world) = &input.world else {
         memory.forget();
@@ -31,7 +34,7 @@ pub(super) fn paint(
     }
     let clip = ClipRect::of_view(input.view, input.scale_factor, surface)?;
     let transform = ScreenTransform::new(input.camera, input.view, input.scale_factor)?;
-    let mut canvas = Canvas::new(transform, input.scale_factor, clip);
+    let mut canvas = Canvas::new(transform, input.scale_factor, clip, std::mem::take(spare));
     let arena = ArenaPlan::of(world);
     let weight = input.settings.team_patterns;
     arena::paint_backdrop(&mut canvas, &arena);

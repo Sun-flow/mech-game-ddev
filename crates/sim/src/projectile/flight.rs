@@ -95,14 +95,7 @@ struct Reach {
 
 impl Reach {
     fn of(state: &BattleState) -> Reach {
-        let body = state
-            .players
-            .iter()
-            .flat_map(|player| player.stats.iter())
-            .map(|stats| stats.radius)
-            .max()
-            .unwrap_or(Fx::ZERO)
-            + rule_constants().projectile_hit_margin;
+        let body = state.widest_radius() + rule_constants().projectile_hit_margin;
         let barrier = state
             .units
             .iter()
@@ -433,64 +426,19 @@ fn splash(
     }
 }
 
-/// Builders the tests of this folder share.
+/// Builders only the tests of this folder need; the rest are in
+/// [`crate::testing`].
 #[cfg(test)]
 pub(super) mod testing {
-    use crate::data::{ProjectileKind, Tech, UnitKind, Wall};
-    use crate::num::{Fx, PackId, ProjectileId, Rng, Slot, TeamId, UnitId, Vec2};
-    use crate::state::{
-        BattlePlayer, BattleState, Projectile, TickFrame, Unit, effective_stats, tech_mask,
-    };
+    use crate::data::{ProjectileKind, UnitKind, Wall};
+    use crate::num::{Fx, ProjectileId, TeamId, UnitId, Vec2};
+    use crate::state::{BattleState, Projectile, Unit, effective_stats};
 
-    /// The first unit ID of slot 1.
-    pub const SLOT_1: u32 = 0x0100_0000;
-
-    /// The point (`x`, `y`) in whole arena units.
-    pub fn point(x: i32, y: i32) -> Vec2 {
-        Vec2 {
-            x: Fx::from_int(x),
-            y: Fx::from_int(y),
-        }
-    }
-
-    /// The whole number `n`.
-    pub fn whole(n: i32) -> Fx {
-        Fx::from_int(n)
-    }
-
-    /// The raw value of the whole number `n`, as the statistics count it.
-    pub fn raw_of(n: i32) -> i64 {
-        i64::from(Fx::from_int(n).raw())
-    }
-
-    /// A living unit with the given ID, owned by the slot in the ID's top
-    /// bits and on the team of that number, at full HP of its kind without
-    /// techs, with the barrier its kind starts with.
+    /// [`crate::testing::unit`] with the barrier its kind starts with.
     pub fn unit(id: u32, kind: UnitKind, pos: Vec2) -> Unit {
-        let id = UnitId(id);
-        let stats = effective_stats(kind, &[]);
         Unit {
-            id,
-            owner: id.owner(),
-            team: TeamId(id.owner().0),
-            kind,
-            pack_id: PackId(id.0),
-            alive: true,
-            pos,
-            start_pos: pos,
-            hp: stats.max_hp,
-            barrier_hp: stats.barrier_hp,
-            target: UnitId::NONE,
-            cooldown: Fx::ZERO,
-            slow_ticks: 0,
-            still_ticks: 0,
-            anchor: pos,
-            expendable_stacks: 0,
-            expendable_ticks: 0,
-            charge_used: false,
-            damage_dealt: 0,
-            damage_soaked: 0,
-            kills: 0,
+            barrier_hp: effective_stats(kind, &[]).barrier_hp,
+            ..crate::testing::unit(id, kind, pos)
         }
     }
 
@@ -503,65 +451,10 @@ pub(super) mod testing {
         }
     }
 
-    /// A player with no techs.
-    pub fn player(slot: u8, team: u8) -> BattlePlayer {
-        BattlePlayer {
-            slot: Slot(slot),
-            team: TeamId(team),
-            stats: UnitKind::ALL.map(|kind| effective_stats(kind, &[])),
-            techs: UnitKind::ALL.map(|_| tech_mask(&[])),
-        }
-    }
-
-    /// A duel in an arena of 960 along x by 1,680 along y: player 0 on team
-    /// 0 and player 1 on team 1, neither with techs, no projectiles and no
-    /// fields. The round seed is 1.
+    /// [`crate::testing::battle`] of `units` given in any order.
     pub fn battle(walls: Vec<Wall>, mut units: Vec<Unit>) -> BattleState {
         units.sort_by_key(|unit| unit.id);
-        BattleState {
-            tick: 0,
-            rng: Rng::from_seed(1),
-            next_projectile_id: 1,
-            spawn_count: [0; Slot::COUNT],
-            arena_width: Fx::from_int(960),
-            arena_height: Fx::from_int(1_680),
-            walls,
-            players: vec![player(0, 0), player(1, 1)],
-            units,
-            projectiles: Vec::new(),
-            fields: Vec::new(),
-        }
-    }
-
-    /// Gives the player in `slot` the techs `bought` for `kind`: the stats
-    /// and the mask, as creating a battle would (R8.1). Units already in the
-    /// state keep their HP and barrier HP.
-    pub fn give_techs(state: &mut BattleState, slot: u8, kind: UnitKind, bought: &[Tech]) {
-        let player = &mut state.players[usize::from(slot)];
-        player.stats[kind as usize] = effective_stats(kind, bought);
-        player.techs[kind as usize] = tech_mask(bought);
-    }
-
-    /// A frame whose grid holds the units of `state` where they stand now,
-    /// as it does after step 3 of a tick.
-    pub fn frame_of(state: &BattleState) -> TickFrame {
-        let mut frame = TickFrame::default();
-        frame.grid.rebuild(state);
-        frame
-    }
-
-    /// The unit with `id`.
-    pub fn of(state: &BattleState, id: u32) -> Unit {
-        *state.unit(UnitId(id)).unwrap()
-    }
-
-    /// A wall with the given centre and half extents, in whole arena units.
-    pub fn wall(centre: Vec2, half_width: i32, half_height: i32) -> Wall {
-        Wall {
-            centre,
-            half_width: Fx::from_int(half_width),
-            half_height: Fx::from_int(half_height),
-        }
+        crate::testing::battle(walls, units)
     }
 
     /// A bullet of the unit `attacker` at `pos` that moves `step` a tick, may
@@ -595,27 +488,20 @@ pub(super) mod testing {
 
 #[cfg(test)]
 mod tests {
-    use super::testing::{
-        SLOT_1, battle, dead, frame_of, give_techs, of, point, raw_of, shot, unit, wall, whole,
-    };
+    use super::testing::{battle, dead, shot, unit};
     use super::*;
     use crate::attack::create_projectile;
     use crate::data::{ProjectileKind, Tech, UnitKind};
     use crate::num::{ProjectileId, Rng, TeamId, UnitId};
     use crate::state::{BattleEvent, BattleStatus, Death, Unit, step};
+    use crate::testing::{
+        RAW_1, SLOT_1, frame_of, give_techs, of, point, raw_of, raw_point, wall, whole,
+    };
 
     /// The unit of player 0 that fires, far from every scene.
     const GUN: u32 = 1;
     /// The first unit of player 1.
     const FOE: u32 = SLOT_1 | 1;
-    const RAW_1: Fx = Fx::from_raw(1);
-
-    fn raw_point(x: i32, y: i32) -> Vec2 {
-        Vec2 {
-            x: Fx::from_raw(x),
-            y: Fx::from_raw(y),
-        }
-    }
 
     /// A Striker of player 0 at (100, 500), far from every scene, plus
     /// `more` units.

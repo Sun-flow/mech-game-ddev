@@ -2,7 +2,7 @@
 //! (SPECS.md section 13.5): an offline match between two AI players, played
 //! by `session` and written as its match file.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use protocol::MatchFile;
 use protocol::match_file::{MatchOutcome, encode_match_file};
@@ -10,10 +10,7 @@ use protocol::message::AiBuilder;
 use session::{RandomSource, Session, SessionConfig};
 use sim::Rng;
 
-use crate::usage;
-
-/// The game's version: every crate of the workspace shares it (section 7.2).
-const GAME_VERSION: &str = env!("CARGO_PKG_VERSION");
+use crate::{GAME_VERSION, usage};
 
 /// The fake clock's step between two updates, in milliseconds. A battle
 /// runs at 1x and an update runs at most 8 ticks (section 5.4), so a second
@@ -42,7 +39,9 @@ pub fn play_command(args: &[String]) -> u8 {
         eprintln!("The match did not reach a match file.");
         return 1;
     };
-    match write_replacing(&asked.out, &encode_match_file(&file)) {
+    // Written as match files are (section 13.3): to `NAME.tmp` beside it,
+    // which then replaces it.
+    match gamelog::write_replacing(&asked.out, &encode_match_file(&file)) {
         Ok(()) => 0,
         Err(_) => {
             eprintln!("The match file could not be written.");
@@ -152,16 +151,4 @@ impl RandomSource for SeededSource {
             self.used += 1;
         }
     }
-}
-
-/// Writes `bytes` to `NAME.tmp` beside `path` and renames it over `path`,
-/// as match files are written (section 13.3).
-fn write_replacing(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    let mut temporary = path.as_os_str().to_owned();
-    temporary.push(".tmp");
-    let temporary = PathBuf::from(temporary);
-    std::fs::write(&temporary, bytes)?;
-    std::fs::rename(&temporary, path).inspect_err(|_| {
-        let _ = std::fs::remove_file(&temporary);
-    })
 }
