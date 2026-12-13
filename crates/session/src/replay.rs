@@ -434,10 +434,13 @@ impl Stepper {
         self.count(AttemptStatus::Verified, run.battle());
     }
 
-    /// Section 13.7, the overlay's match line, over the attempts counted so
-    /// far: "verified while every finished round was; otherwise not
-    /// verified if the last attempt of some round was not verified, and not
-    /// confirmed if none was but one was not confirmed".
+    /// The worst status among the attempts counted so far: verified while
+    /// every one was, otherwise not verified if one was not verified, and not
+    /// confirmed if none was but one was not confirmed. This is section
+    /// 13.7's match line ("not verified if the last attempt of some round
+    /// was not verified") only for a caller that counts one attempt a round,
+    /// the last, as the game's replay does; a caller that also counts an
+    /// earlier attempt that was fought again gets that attempt's status too.
     pub fn match_status(&self) -> AttemptStatus {
         self.match_status
     }

@@ -191,8 +191,8 @@ fn slots_out(stepper: &Stepper) -> Vec<u8> {
 // Whole matches: the stepper against the match that was played.
 // ---------------------------------------------------------------------------
 
-/// Rebuilds `file` with the stepper as a replay does: every attempt of
-/// every round is run, one that never finished to the tick the file
+/// Rebuilds `file` with the stepper as `mech-harness run` does: every
+/// attempt of every round is run, one that never finished to the tick the file
 /// records, and every other is counted and must end at the tick and with
 /// the digest the file records (DV4). The stepper after the file's end.
 fn rebuilt(file: &MatchFile) -> Stepper {
@@ -325,8 +325,9 @@ fn section_16_9_the_stepper_matches_a_match_in_which_a_player_went_out_mid_round
     assert_eq!(points(&stepper), live.points);
     assert_eq!(life_points(&stepper), live.life_points);
     assert_eq!(slots_out(&stepper), live.out);
-    // "Not verified if the last attempt of some round was not verified":
-    // the stepper counts every attempt handed to it, attempt 0 too.
+    // On purpose not the live match's line, which ended verified: this
+    // test counts every attempt, attempt 0 too, which was not verified and
+    // was fought again, and the stepper keeps the worst status it counted.
     assert_eq!(stepper.match_status(), AttemptStatus::NotVerified);
 
     let live = live_end(&round_robin_with_leavers());
