@@ -2893,3 +2893,94 @@ fn r5_3_another_random_source_gives_another_match() {
     assert_eq!(id_b, Some(match_id_at(100)));
     assert_ne!(seed_a, seed_b);
 }
+
+/// Section 16.9, `play`: "Every seat of the layout is an AI. `--builder` is
+/// still given exactly twice: the seats with an even slot use A and those
+/// with an odd slot B ... Walls are random among those the layout allows
+/// (R16.1), and everything else is as section 13.5 says, the random source
+/// included."
+#[test]
+fn section_16_9_a_match_of_ai_seats_on_a_larger_layout_runs_by_itself() {
+    let builders = [AiBuilder::Random, AiBuilder::CounterPicking];
+    for (layout, seats) in [(LayoutId::Ffa4, 4u8), (LayoutId::Rr8, 8u8)] {
+        let mut run = Run::new();
+        assert_eq!(run.session.start_ai_only_match_on(layout, builders), Ok(()));
+        // "Refused unless the session is at the main menu."
+        assert_eq!(
+            run.session.start_ai_only_match_on(layout, builders),
+            Err(Refusal::NotNow)
+        );
+        run.step(0);
+        let id = match_id_at(0);
+        let walls = random_wall_layout(layout, &id);
+        run.until(1_000, 1_500, |run| {
+            run.files.len() >= 2 || run.phase() == Some(PhaseName::GameOver)
+        });
+        assert!(!names(&run.events).contains(&"plan_invalid"));
+        assert!(!names(&run.events).contains(&"forfeit"));
+
+        let last = run.files.last().expect("a match file");
+        assert_eq!(last.match_id, id);
+        assert_eq!(last.layout, layout as u8);
+        assert_eq!(
+            last.settings,
+            MatchSettings {
+                walls: 6,
+                draft_ban: false,
+                ai_builder: AiBuilder::Random,
+            }
+        );
+        assert_eq!(last.walls_in_use, walls.0);
+        let expected: Vec<FileSeat> = (0..seats)
+            .map(|slot| FileSeat {
+                slot,
+                team: slot,
+                kind: SeatKind::Ai,
+                colour: slot + 1,
+                builder: builders[usize::from(slot % 2)],
+            })
+            .collect();
+        assert_eq!(last.seats, expected, "{layout:?}");
+        assert!(last.bans.is_empty());
+        assert_eq!(last.rounds.len(), 2, "{layout:?}");
+        for (index, round) in last.rounds.iter().enumerate() {
+            assert_eq!(round.round, index as u32 + 1);
+            assert_eq!(round.plans.len(), usize::from(seats));
+            // The nonces are drawn in slot order, after the match ID.
+            for (slot, plan) in round.plans.iter().enumerate() {
+                assert_eq!(usize::from(plan.slot), slot);
+                let drawn_before = 16 + 32 * (usize::from(seats) * index + slot);
+                assert_eq!(plan.nonce, nonce_at(drawn_before), "{layout:?}");
+            }
+            assert_eq!(round.attempts.len(), 1);
+            assert_eq!(round.attempts[0].status, AttemptStatus::Verified);
+        }
+    }
+}
+
+/// Section 13.5: on the `duel` layout the entry with a layout is the one
+/// without.
+#[test]
+fn section_16_9_a_match_of_ai_seats_on_the_duel_layout_is_section_13_5s() {
+    let builders = [AiBuilder::CounterPicking, AiBuilder::Random];
+    let mut with_layout = Run::new();
+    let mut without = Run::new();
+    assert_eq!(
+        with_layout
+            .session
+            .start_ai_only_match_on(LayoutId::Duel, builders),
+        Ok(())
+    );
+    assert_eq!(without.session.start_ai_only_match(builders), Ok(()));
+    for run in [&mut with_layout, &mut without] {
+        run.until(1_000, 1_500, |run| !run.files.is_empty());
+    }
+    assert_eq!(with_layout.files, without.files);
+    // The test layout is not one a match is played on.
+    assert_eq!(
+        Run::new()
+            .session
+            .start_ai_only_match_on(LayoutId::Test8, builders),
+        Err(Refusal::NotNow)
+    );
+}

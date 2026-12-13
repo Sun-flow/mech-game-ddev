@@ -3,6 +3,7 @@
 
 use protocol::Message;
 use protocol::message::AiBuilder;
+use sim::LayoutId;
 
 use crate::command::{Command, CommandOwner, Refusal};
 use crate::match_flow::Flow;
@@ -97,7 +98,22 @@ impl Session {
     /// match is decided or it has seen enough rounds. The view's local slot
     /// is 0, as in a replay. Refused unless the session is at the main menu.
     pub fn start_ai_only_match(&mut self, builders: [AiBuilder; 2]) -> Result<(), Refusal> {
-        match_flow::start_ai_only_match(self, builders)
+        self.start_ai_only_match_on(LayoutId::Duel, builders)
+    }
+
+    /// Section 16.9, `mech-harness play --layout`: the same on `layout`,
+    /// `duel`, `ffa-4` or `rr-8`: "Every seat of the layout is an AI ... the
+    /// seats with an even slot use A and those with an odd slot B", which
+    /// are `builders[0]` and `builders[1]`. "Walls are random among those
+    /// the layout allows (R16.1), and everything else is as section 13.5
+    /// says." Refused unless the session is at the main menu, and for the
+    /// test layout, which no match is played on.
+    pub fn start_ai_only_match_on(
+        &mut self,
+        layout: LayoutId,
+        builders: [AiBuilder; 2],
+    ) -> Result<(), Refusal> {
+        match_flow::start_ai_only_match(self, layout, builders)
     }
 
     /// Section 5.4, step 1: an edit of the local player's draft plan. It is
