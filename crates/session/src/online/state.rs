@@ -13,15 +13,8 @@ use crate::match_flow;
 use crate::session::Session;
 use crate::view::ChatLine;
 
-mod snapshot;
 mod watch;
 
-pub(super) use snapshot::MatchSnap;
-#[cfg(test)]
-pub(super) use snapshot::PlayerSnap;
-pub(super) use snapshot::Stage;
-pub(super) use snapshot::Step;
-pub(super) use snapshot::snapshot;
 pub(super) use watch::Battle;
 pub(super) use watch::BoardDigests;
 pub(super) use watch::Lateness;

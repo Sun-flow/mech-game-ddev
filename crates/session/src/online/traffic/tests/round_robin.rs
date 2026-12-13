@@ -14,7 +14,8 @@ use protocol::match_file::MatchFile;
 
 use super::super::judge::{Verdict, judge};
 use super::*;
-use crate::online::state::{MatchSnap, PlayerSnap, Stage, Step, Watch};
+use crate::match_flow::{MatchSnap, PlayerSnap, Step};
+use crate::online::state::Watch;
 use crate::support::config;
 use crate::view::BuildStage;
 
@@ -785,8 +786,8 @@ fn ac76_one_corrupted_board_replays_every_board_as_attempt_1() {
 
 /// A match on `rr-8` in the Battle state of round 2, as the network side
 /// reads it: eight people, the local one in slot 0, and the round's boards.
-fn in_battle_2(boards: Vec<u8>) -> Stage {
-    Stage::Match(MatchSnap {
+fn in_battle_2(boards: Vec<u8>) -> MatchSnap {
+    MatchSnap {
         match_id: MatchId([7; 16]),
         local: Slot(0),
         step: Step::Battle {
@@ -803,7 +804,7 @@ fn in_battle_2(boards: Vec<u8>) -> Stage {
             })
             .collect(),
         boards,
-    })
+    }
 }
 
 fn digest_of(from: u8, board: u8, tick: u32, last: bool) -> Message {
@@ -829,25 +830,33 @@ fn section_16_5_a_digest_is_judged_by_its_board() {
     let no_board = Verdict::Offence("Digest for a board the round does not have");
     for board in [0, 5, 255] {
         assert_eq!(
-            judge(Some(&mut watch), &stage, &digest_of(3, board, 30, false)),
+            judge(
+                Some(&mut watch),
+                Some(&stage),
+                &digest_of(3, board, 30, false)
+            ),
             no_board,
             "board {board}"
         );
     }
     for board in 1..=4 {
         assert_eq!(
-            judge(Some(&mut watch), &stage, &digest_of(3, board, 30, false)),
+            judge(
+                Some(&mut watch),
+                Some(&stage),
+                &digest_of(3, board, 30, false)
+            ),
             Verdict::Kept,
             "board {board}"
         );
     }
     assert_eq!(
-        judge(Some(&mut watch), &stage, &digest_of(3, 2, 30, false)),
+        judge(Some(&mut watch), Some(&stage), &digest_of(3, 2, 30, false)),
         Verdict::Offence("a second Digest for the same round, attempt and tick")
     );
     // Another player's digest of that board and tick is its own.
     assert_eq!(
-        judge(Some(&mut watch), &stage, &digest_of(4, 2, 30, false)),
+        judge(Some(&mut watch), Some(&stage), &digest_of(4, 2, 30, false)),
         Verdict::Kept
     );
     for board in 1..=4 {
@@ -862,36 +871,33 @@ fn section_16_5_a_digest_is_judged_by_its_board() {
     let three = in_battle_2(vec![1, 2, 3]);
     let mut watch = Watch::new(MatchId([7; 16]), 0);
     assert_eq!(
-        judge(Some(&mut watch), &three, &digest_of(3, 4, 30, false)),
+        judge(Some(&mut watch), Some(&three), &digest_of(3, 4, 30, false)),
         no_board
     );
     let duel = in_battle_2(vec![0]);
     let mut watch = Watch::new(MatchId([7; 16]), 0);
     assert_eq!(
-        judge(Some(&mut watch), &duel, &digest_of(3, 1, 30, false)),
+        judge(Some(&mut watch), Some(&duel), &digest_of(3, 1, 30, false)),
         no_board
     );
     assert_eq!(
-        judge(Some(&mut watch), &duel, &digest_of(3, 0, 30, false)),
+        judge(Some(&mut watch), Some(&duel), &digest_of(3, 0, 30, false)),
         Verdict::Kept
     );
     // The boards are those of the round from the start of its build phase.
-    let Stage::Match(mut snap) = in_battle_2(vec![1, 2, 3, 4]) else {
-        unreachable!();
-    };
-    snap.step = Step::Build {
+    let mut build = in_battle_2(vec![1, 2, 3, 4]);
+    build.step = Step::Build {
         round: 2,
         stage: BuildStage::Planning,
         timer_left_ms: Some(30_000),
     };
-    let build = Stage::Match(snap);
     let mut watch = Watch::new(MatchId([7; 16]), 0);
     assert_eq!(
-        judge(Some(&mut watch), &build, &digest_of(3, 5, 0, false)),
+        judge(Some(&mut watch), Some(&build), &digest_of(3, 5, 0, false)),
         no_board
     );
     assert_eq!(
-        judge(Some(&mut watch), &build, &digest_of(3, 4, 0, false)),
+        judge(Some(&mut watch), Some(&build), &digest_of(3, 4, 0, false)),
         Verdict::Kept
     );
 }
@@ -905,11 +911,9 @@ fn section_16_5_a_digest_is_judged_by_its_board() {
 #[test]
 fn section_16_5_a_player_who_is_out_is_judged_before_the_board() {
     let with_out = |out: u8, boards: Vec<u8>| {
-        let Stage::Match(mut snap) = in_battle_2(boards) else {
-            unreachable!();
-        };
+        let mut snap = in_battle_2(boards);
         snap.players[usize::from(out)].out = true;
-        Stage::Match(snap)
+        snap
     };
     let no_board = Verdict::Offence("Digest for a board the round does not have");
 
@@ -919,7 +923,11 @@ fn section_16_5_a_player_who_is_out_is_judged_before_the_board() {
     let mut watch = Watch::new(MatchId([7; 16]), 0);
     for board in [0, 2, 5, 255] {
         assert_eq!(
-            judge(Some(&mut watch), &stage, &digest_of(3, board, 30, false)),
+            judge(
+                Some(&mut watch),
+                Some(&stage),
+                &digest_of(3, board, 30, false)
+            ),
             Verdict::Ignore,
             "board {board}"
         );
@@ -932,7 +940,7 @@ fn section_16_5_a_player_who_is_out_is_judged_before_the_board() {
     }));
     // Another sender, who is in, is still held to the round's boards.
     assert_eq!(
-        judge(Some(&mut watch), &stage, &digest_of(4, 5, 30, false)),
+        judge(Some(&mut watch), Some(&stage), &digest_of(4, 5, 30, false)),
         no_board
     );
 
@@ -942,7 +950,7 @@ fn section_16_5_a_player_who_is_out_is_judged_before_the_board() {
     let stage = with_out(0, vec![1, 2, 3]);
     let mut watch = Watch::new(MatchId([7; 16]), 0);
     assert_eq!(
-        judge(Some(&mut watch), &stage, &digest_of(3, 4, 30, false)),
+        judge(Some(&mut watch), Some(&stage), &digest_of(3, 4, 30, false)),
         Verdict::Ignore
     );
     assert!(
@@ -952,16 +960,16 @@ fn section_16_5_a_player_who_is_out_is_judged_before_the_board() {
             .is_none_or(|held| held.received.is_empty())
     );
     assert_eq!(
-        judge(Some(&mut watch), &stage, &digest_of(3, 2, 30, false)),
+        judge(Some(&mut watch), Some(&stage), &digest_of(3, 2, 30, false)),
         Verdict::Kept
     );
     // The other checks of R7.19 hold for a client that is out.
     assert_eq!(
-        judge(Some(&mut watch), &stage, &digest_of(3, 2, 30, false)),
+        judge(Some(&mut watch), Some(&stage), &digest_of(3, 2, 30, false)),
         Verdict::Offence("a second Digest for the same round, attempt and tick")
     );
     assert_eq!(
-        judge(Some(&mut watch), &stage, &digest_of(3, 4, 31, false)),
+        judge(Some(&mut watch), Some(&stage), &digest_of(3, 4, 31, false)),
         Verdict::Offence("Digest whose tick is not a multiple of 30 and that is not last")
     );
 }

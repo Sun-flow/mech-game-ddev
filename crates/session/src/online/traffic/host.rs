@@ -12,8 +12,8 @@ use sim::Slot;
 
 use super::judge::{Verdict, judge};
 use super::post;
-use crate::match_flow::{self, At};
-use crate::online::state::{Line, Link, Online, Peer, Stage, snapshot, within_chat_rate};
+use crate::match_flow::{self, At, snapshot};
+use crate::online::state::{Line, Link, Online, Peer, within_chat_rate};
 use crate::session::Session;
 
 /// Why the host lost a connection (section 7.6).
@@ -473,7 +473,7 @@ pub(super) fn turn_away(session: &mut Session, connection: ConnectionId) {
 /// included), unless the match is already over or that player is already
 /// out: those it ignores."
 fn surrender(online: &mut Online, session: &mut Session, slot: Slot, message: &Message) {
-    let Stage::Match(snap) = snapshot(session) else {
+    let Some(snap) = snapshot(session) else {
         return;
     };
     if snap.is_over() || !snap.is_in(slot) {
@@ -493,11 +493,10 @@ fn relayed(
     connection: ConnectionId,
     message: &Message,
 ) {
-    let stage = snapshot(session);
-    if !matches!(stage, Stage::Match(_)) {
+    let Some(snap) = snapshot(session) else {
         return;
-    }
-    match judge(online.watch.as_mut(), &stage, message) {
+    };
+    match judge(online.watch.as_mut(), Some(&snap), message) {
         Verdict::Offence(detail) => {
             offence(
                 online,

@@ -14,8 +14,8 @@ use sim::Slot;
 use super::judge::{Verdict, judge};
 use super::post;
 use crate::command::Command;
-use crate::match_flow::{self, At};
-use crate::online::state::{Client, JoinFailed, Line, Link, Online, Stage, snapshot};
+use crate::match_flow::{self, At, snapshot};
+use crate::online::state::{Client, JoinFailed, Line, Link, Online};
 use crate::session::Session;
 
 /// The host's slot (R7.4).
@@ -332,9 +332,9 @@ fn host_is_gone(
             reason: lost,
         },
     );
-    match snapshot(session) {
-        Stage::Menu => online.go_offline(),
-        Stage::Lobby => {
+    match match_flow::at(session) {
+        At::Menu => online.go_offline(),
+        At::Lobby => {
             match_flow::player_gone(session, HOST, out);
             // "Gone naming the host with reason 1 while in the lobby: 'The
             // host closed the lobby.'"; any other way: "Connection lost.".
@@ -345,7 +345,9 @@ fn host_is_gone(
             };
             back_to_menu(online, session, notice);
         }
-        Stage::Match(snap) => {
+        At::Match { .. } => {
+            // The players of the match, before anybody is told gone.
+            let players = snapshot(session).map_or_else(Vec::new, |snap| snap.players);
             if let Some(watch) = &mut online.watch {
                 watch.host_lost = true;
                 watch.stop_observing(HOST);
@@ -357,7 +359,7 @@ fn host_is_gone(
             // "Every other player": an AI seat too (R16.9). Its plans are
             // still worked out here, but the match it played in was the
             // host's, and nobody is left to start its phases.
-            for player in &snap.players {
+            for player in &players {
                 if player.slot != HOST && player.slot != local {
                     match_flow::player_gone(session, player.slot, OutReason::ConnectionLost);
                     online.chat.unmute(player.slot);
@@ -515,8 +517,8 @@ fn heard(online: &mut Online, session: &mut Session, bytes: &[u8]) {
 
 /// R7.19 for what the host relays.
 fn relayed(online: &mut Online, session: &mut Session, message: &Message) {
-    let stage = snapshot(session);
-    match judge(online.watch.as_mut(), &stage, message) {
+    let snap = snapshot(session);
+    match judge(online.watch.as_mut(), snap.as_ref(), message) {
         Verdict::Offence(detail) => offence(online, session, CloseCode::ProtocolError, detail),
         Verdict::Handle => match_flow::receive(session, message),
         Verdict::Kept | Verdict::Ignore => {}
@@ -638,15 +640,12 @@ fn follow_as_out(
     match_flow::receive(session, message);
     super::follow_up(online, session);
     match_flow::receive(session, message);
-    let followed = match snapshot(session) {
-        Stage::Match(snap) => {
-            snap.is_over()
-                || snap
-                    .current()
-                    .is_some_and(|reached| reached >= (phase.round, phase.attempt))
-        }
-        Stage::Menu | Stage::Lobby => true,
-    };
+    let followed = snapshot(session).is_none_or(|snap| {
+        snap.is_over()
+            || snap
+                .current()
+                .is_some_and(|reached| reached >= (phase.round, phase.attempt))
+    });
     if !followed {
         offence(
             online,

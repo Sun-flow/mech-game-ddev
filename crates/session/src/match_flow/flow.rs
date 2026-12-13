@@ -41,6 +41,11 @@ pub use self::round_robin::board_result;
 pub use self::round_robin::counted_units;
 pub use self::round_robin::create_board;
 pub use self::round_robin::half_turned;
+pub(crate) use self::snap::MatchSnap;
+#[cfg(test)]
+pub(crate) use self::snap::PlayerSnap;
+pub(crate) use self::snap::Step;
+pub(crate) use self::snap::snapshot;
 pub use self::statistics::at_battle_start;
 pub use self::statistics::damage_rows;
 pub use self::vote::ban_vote;
@@ -62,6 +67,7 @@ mod placings;
 mod points;
 mod robin;
 mod round_robin;
+mod snap;
 mod statistics;
 #[cfg(test)]
 mod tests;

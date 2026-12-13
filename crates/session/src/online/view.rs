@@ -5,7 +5,8 @@
 
 use sim::Slot;
 
-use super::state::{Link, MatchSnap, Online, Stage, Step, Watch, snapshot};
+use super::state::{Link, Online, Watch};
+use crate::match_flow::{self, At, MatchSnap, Step, snapshot};
 use crate::session::Session;
 use crate::view::{
     Banner, BuildStage, ChatView, ConnectionStatus, HostingState, JoinState, OnlineView, SyncLine,
@@ -49,9 +50,8 @@ pub(crate) fn view(session: &Session) -> OnlineView<'_> {
     if online.local_slot().is_none() {
         return shown;
     }
-    let stage = snapshot(session);
-    shown.invite = match (&online.link, &stage) {
-        (Link::Host(host), Stage::Lobby) => Some(host.invite.as_str()),
+    shown.invite = match &online.link {
+        Link::Host(host) if match_flow::at(session) == At::Lobby => Some(host.invite.as_str()),
         _ => None,
     };
     shown.chat = Some(ChatView {
@@ -59,9 +59,11 @@ pub(crate) fn view(session: &Session) -> OnlineView<'_> {
         muted: online.chat.muted,
     });
     shown.connections = connections(online);
-    if let (Stage::Match(snap), Some(watch)) = (&stage, &online.watch) {
-        shown.banner = banner(watch, snap, session.now_ms);
-        shown.sync = sync_line(watch, snap);
+    if let Some(watch) = &online.watch
+        && let Some(snap) = snapshot(session)
+    {
+        shown.banner = banner(watch, &snap, session.now_ms);
+        shown.sync = sync_line(watch, &snap);
     }
     shown
 }

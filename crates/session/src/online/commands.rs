@@ -10,13 +10,11 @@ use protocol::message::{self as wire, GoneReason, RefuseReason};
 use protocol::{CloseCode, Message};
 use sim::Slot;
 
-use super::state::{
-    JoinFailed, Joining, Link, Online, Stage, Step, clean_chat, snapshot, within_chat_rate,
-};
+use super::state::{JoinFailed, Joining, Link, Online, clean_chat, within_chat_rate};
 use super::traffic::{client, flush, post};
 use crate::command::{Command, Refusal};
 use crate::constants::{FLOW_CONSTANTS, clean_name};
-use crate::match_flow::{self, At};
+use crate::match_flow::{self, At, Step, snapshot};
 use crate::output::TransportRequest;
 use crate::session::Session;
 
@@ -240,7 +238,7 @@ fn leave(online: &mut Online, session: &mut Session) -> Option<Result<(), Refusa
 /// Result screen is up ("where there is no surrender, it sends Leave
 /// only"), or every other player is gone ("the match is settled").
 fn costs_a_surrender(session: &Session) -> bool {
-    let Stage::Match(snap) = snapshot(session) else {
+    let Some(snap) = snapshot(session) else {
         return false;
     };
     let in_a_phase_with_surrender = !matches!(snap.step, Step::Result { .. } | Step::Over);

@@ -42,6 +42,10 @@ pub(crate) use flow::view;
 pub use pacing::BattlePacer;
 
 pub(crate) use flow::At;
+pub(crate) use flow::MatchSnap;
+#[cfg(test)]
+pub(crate) use flow::PlayerSnap;
+pub(crate) use flow::Step;
 pub(crate) use flow::at;
 pub(crate) use flow::boards_created_from;
 pub(crate) use flow::context;
@@ -59,4 +63,5 @@ pub(crate) use flow::player_gone;
 pub(crate) use flow::receive;
 pub(crate) use flow::seat_joiner;
 pub(crate) use flow::settle_round;
+pub(crate) use flow::snapshot;
 pub(crate) use record::match_file;
