@@ -221,6 +221,8 @@ pub(crate) struct Driven<S> {
     /// What the last frame returned as the arena view and `menu_open`.
     pub arena_view: camera::ViewRect,
     pub menu_open: bool,
+    /// What the last frame returned as the board in view (section 16.8).
+    pub board_in_view: Option<u8>,
 }
 
 /// Shows a screen through [`Driven`]: the frame's actions and events come
@@ -254,6 +256,7 @@ pub(crate) fn drive<S>(
         driven.requests.extend(context.out.requests.iter().cloned());
         driven.arena_view = context.out.arena_view;
         driven.menu_open = context.out.menu_open;
+        driven.board_in_view = context.out.board_in_view;
         driven.screens.extend(requests.iter().copied());
         context.screen_requests.extend(requests);
     }
@@ -286,6 +289,7 @@ pub(crate) fn driven_harness_from<'a, S: 'a>(
         now_ms: None,
         arena_view: camera::ViewRect::default(),
         menu_open: false,
+        board_in_view: None,
     };
     let mut harness = screen_harness(
         view,

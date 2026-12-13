@@ -33,7 +33,7 @@ fn the_base_texts_are_sound() {
         .collect::<Vec<_>>();
     assert!(!base.is_empty());
     assert_eq!(text_table_problems(&base), Vec::<String>::new());
-    assert_eq!(TEXT.len(), 41 + 2 * sim::UnitKind::COUNT);
+    assert_eq!(TEXT.len(), 48 + 2 * sim::UnitKind::COUNT);
 }
 
 /// A placeholder is filled only where it is a word of its own, and a value
@@ -367,7 +367,7 @@ fn bar_and_standings(context: &mut ScreenContext<'_, '_>, _: &mut ()) {
         egui::pos2(0.0, bar.rect.bottom()),
         context.ui.max_rect().max,
     );
-    standings(context, arena);
+    let _ = standings(context, arena);
 }
 
 fn larger_harness<'a>(

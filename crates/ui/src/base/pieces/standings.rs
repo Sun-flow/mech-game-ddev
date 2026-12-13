@@ -158,13 +158,14 @@ fn rows(view: &MatchView<'_>) -> Vec<Row> {
 /// drawn as disabled with "out", and in a round robin each row naming that
 /// player's board this round. It "folds to its heading and opens again
 /// with a click or Enter; it starts open". It leaves the arena view as it
-/// is; the wheel over it is the interface's (section 10.12).
-pub fn standings(context: &mut ScreenContext<'_, '_>, arena: Rect) {
+/// is; the wheel over it is the interface's (section 10.12). Returns where
+/// the list stands, in points, when it is shown.
+pub fn standings(context: &mut ScreenContext<'_, '_>, arena: Rect) -> Option<Rect> {
     let Place::Match(in_match) = &context.input.view.place else {
-        return;
+        return None;
     };
     if !is_larger(in_match) {
-        return;
+        return None;
     }
     let ctx = context.egui.clone();
     let match_id = in_match.match_id;
@@ -212,6 +213,7 @@ pub fn standings(context: &mut ScreenContext<'_, '_>, arena: Rect) {
         .out
         .arena_covers
         .push(scale::view_rect(shown.response.rect, zoom));
+    Some(shown.response.rect)
 }
 
 /// The heading, "Standings" with a chevron: a button that folds the list

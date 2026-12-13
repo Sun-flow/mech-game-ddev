@@ -30,12 +30,17 @@
 //! screen in its context: `render`'s tables in the game, rows built by hand
 //! in the tests.
 
+mod boards;
 mod chat;
 mod standings;
 
 #[cfg(test)]
 mod tests;
 
+pub use boards::{
+    BoardTabs, board_tabs, board_words, own_board, shown_board, shown_board_view, step_boards,
+    tab_order,
+};
 pub use chat::{ChatPlayer, ChatState, chat_players, closed_chat_top, show_chat, show_docked_chat};
 pub use standings::{
     copy_of, is_free_for_all, is_larger, is_round_robin, opponent, own_pair, standings,
@@ -107,6 +112,10 @@ texts! {
     /// Section 16.8: what an unpaired player fights in a round robin
     /// (R16.5), in the standings list and the board tabs.
     pub const COPY_OF: TextEntry = entry("base.copy_of", "copy of NAME");
+
+    /// Section 16.8 (Q277): a round robin's board tab, its number and both
+    /// names: "2 Kestrel v Halcyon", "4 Anvil v copy of Osprey".
+    pub const BOARD_TAB: TextEntry = entry("base.board_tab", "N NAME v OTHER");
 
     /// Section 10.1, "Banner".
     pub const BANNER_WAITING_FOR_OTHERS: TextEntry = entry(

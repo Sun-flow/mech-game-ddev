@@ -21,8 +21,9 @@ use egui::{
     Align, Align2, Color32, Id, Layout, Order, Pos2, Rect, Response, RichText, Sense, Stroke,
     StrokeKind, TextStyle, Ui, UiBuilder, WidgetInfo,
 };
+use protocol::event::PairingBoard;
 use protocol::message::{BattleSpeed, SeatKind};
-use session::view::{BattleView, MatchView, PhaseView, Place, PlayMode, SyncLine};
+use session::view::{BattleView, BoardView, MatchView, PhaseView, Place, PlayMode, SyncLine};
 use session::{Command, PresentationEvent};
 use settings::Action;
 use sim::{BattleEvent, BattleState, Fx, Unit, UnitId};
@@ -30,8 +31,9 @@ use sim::{BattleEvent, BattleState, Fx, Unit, UnitId};
 use crate::base::context::{ScreenContext, text};
 use crate::base::focus::{self, Group, GroupAxis};
 use crate::base::pieces::{
-    NAME, NUMBER, alert_words, clock, closed_chat_top, fill, hp, hud_order, kind_name, match_entry,
-    match_name, match_top_bar, raw_sum, team_swatch, thousands, world_units,
+    BoardTabs, NAME, NUMBER, alert_words, board_tabs, clock, closed_chat_top, copy_of, fill, hp,
+    hud_order, kind_name, match_entry, match_name, match_top_bar, raw_sum, shown_board,
+    shown_board_view, standings, step_boards, team_swatch, thousands, world_units,
 };
 use crate::base::scale::{self, MATCH_BAR_HEIGHT_POINTS};
 use crate::base::text::{TextEntry, entry, texts};
@@ -62,6 +64,11 @@ pub struct State {
     /// The round and attempt of the battle shown: a new battle starts with
     /// no numbers and no card.
     battle: Option<(u32, u8)>,
+    /// A round robin's board tabs (section 16.8).
+    tabs: BoardTabs,
+    /// The board shown in a round robin: another board starts with no
+    /// numbers and no card.
+    board: Option<u8>,
 }
 
 /// A card asked for by key (section 10.6): it closes on Escape and on any
@@ -281,9 +288,19 @@ pub fn units_words(count: usize) -> String {
 // ---------------------------------------------------------------------------
 
 /// The top bar of the Battle and Round result screens: "Round n" and the
-/// battle clock at the left (section 10.6), the banner and the LP strip of
-/// the base.
-pub fn top_bar(context: &mut ScreenContext<'_, '_>, round: u32, tick: u32) {
+/// battle clock at the left (section 10.6), then a round robin's board tabs
+/// (section 16.8), the banner and the LP strip of the base. A tab shows its
+/// board from the next frame on; [`shown_board`] says which.
+pub fn top_bar(
+    context: &mut ScreenContext<'_, '_>,
+    round: u32,
+    attempt: u8,
+    tick: u32,
+    tabs: &mut BoardTabs,
+) {
+    let view = context.input.view;
+    let looks = context.looks;
+    let weight = context.input.settings.interface.team_patterns;
     match_top_bar(context, |ui| {
         ui.label(fill(&ROUND, &[(NUMBER, &round.to_string())]));
         ui.add_space(ITEM_SPACING_POINTS * 2.0);
@@ -293,7 +310,45 @@ pub fn top_bar(context: &mut ScreenContext<'_, '_>, round: u32, tick: u32) {
                 .color(colour(COLOURS.muted_text)),
         );
         ui.label(clock(battle_clock_ms(tick)));
+        if let Place::Match(in_match) = &view.place
+            && in_match.round_robin.is_some()
+        {
+            ui.add_space(ITEM_SPACING_POINTS * 2.0);
+            board_tabs(ui, &looks, weight, in_match, round, attempt, tabs);
+        }
     });
+}
+
+/// Section 16.8: the board a round robin's Battle or Result screen shows,
+/// as its tabs and `battle.next_board` and `battle.previous_board` chose
+/// it; `None` in every other mode. The board is reported to `game`, which
+/// draws it.
+pub fn shown_round_board<'v>(
+    context: &mut ScreenContext<'_, '_>,
+    in_match: &MatchView<'v>,
+    round: u32,
+    attempt: u8,
+) -> Option<BoardView<'v>> {
+    let board = shown_board(context.egui, in_match, round, attempt)
+        .and_then(|board| shown_board_view(in_match, board));
+    context.out.board_in_view = board.map(|board| board.pair.board);
+    board
+}
+
+/// The battle the Battle screen shows: that of the board in view in a round
+/// robin ([`shown_round_board`]), `battle` itself in every other mode.
+fn shown_battle<'v>(
+    context: &mut ScreenContext<'_, '_>,
+    in_match: &MatchView<'v>,
+    battle: &BattleView<'v>,
+) -> (Option<PairingBoard>, BattleView<'v>) {
+    let board = shown_round_board(context, in_match, battle.round, battle.attempt);
+    let shown = board.map_or(*battle, |board| BattleView {
+        battle: board.battle,
+        previous_positions: board.previous_positions,
+        ..*battle
+    });
+    (board.map(|board| board.pair), shown)
 }
 
 /// Reports the arena view, `arena` in points, as the frame's output wants
@@ -305,10 +360,50 @@ pub fn report_arena(context: &mut ScreenContext<'_, '_>, arena: Rect) -> ViewRec
 }
 
 /// Section 10.6: at the lower left of the arena view, above the chat lines,
-/// each player's swatch, name and count of living units, "8 units".
-pub fn unit_counts(context: &mut ScreenContext<'_, '_>, battle: &BattleState, arena: Rect) {
+/// each player's swatch, name and count of living units, "8 units". On a
+/// round robin's board, `pair`, only the players of that board, the local
+/// player first when they are one of them, a copy as "copy of NAME"
+/// (section 16.8).
+pub fn unit_counts(
+    context: &mut ScreenContext<'_, '_>,
+    battle: &BattleState,
+    arena: Rect,
+    pair: Option<PairingBoard>,
+) {
     let Place::Match(in_match) = &context.input.view.place else {
         return;
+    };
+    let lines: Vec<(u8, String, sim::Slot)> = match pair {
+        None => hud_order(in_match)
+            .into_iter()
+            .map(|player| {
+                (
+                    player.colour,
+                    match_name(in_match, player.slot),
+                    player.slot,
+                )
+            })
+            .collect(),
+        Some(pair) => {
+            let mut sides = vec![
+                (pair.seat0, match_name(in_match, pair.seat0)),
+                (
+                    pair.seat1,
+                    if pair.copy {
+                        copy_of(in_match, pair.seat1)
+                    } else {
+                        match_name(in_match, pair.seat1)
+                    },
+                ),
+            ];
+            if pair.seat1 == in_match.local_slot && !pair.copy {
+                sides.reverse();
+            }
+            sides
+                .into_iter()
+                .map(|(slot, name)| (match_entry(in_match, slot), name, slot))
+                .collect()
+        }
     };
     let ctx = context.egui.clone();
     // The closed chat lines, which the base draws at the lower left
@@ -330,14 +425,14 @@ pub fn unit_counts(context: &mut ScreenContext<'_, '_>, battle: &BattleState, ar
                 .corner_radius(CORNER_RADIUS_POINTS)
                 .show(ui, |ui| {
                     ui.horizontal(|ui| {
-                        for player in hud_order(in_match) {
+                        for (entry, name, slot) in &lines {
                             let living = battle
                                 .units
                                 .iter()
-                                .filter(|unit| unit.alive && unit.owner == player.slot)
+                                .filter(|unit| unit.alive && unit.owner == *slot)
                                 .count();
-                            team_swatch(ui, &looks, player.colour, weight);
-                            ui.label(match_name(in_match, player.slot));
+                            team_swatch(ui, &looks, *entry, weight);
+                            ui.label(name.as_str());
                             ui.label(
                                 RichText::new(units_words(living))
                                     .color(colour(COLOURS.muted_text)),
@@ -370,12 +465,38 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     if state.battle != Some((battle.round, battle.attempt)) {
         *state = State {
             speed: state.speed,
+            tabs: std::mem::take(&mut state.tabs),
             battle: Some((battle.round, battle.attempt)),
             ..State::default()
         };
     }
 
-    top_bar(context, battle.round, battle.battle.tick);
+    // Section 16.8: Page Down and Page Up step through a round robin's
+    // boards, a tab shows its board.
+    step_boards(context, in_match, battle.round, battle.attempt);
+    top_bar(
+        context,
+        battle.round,
+        battle.attempt,
+        battle.battle.tick,
+        &mut state.tabs,
+    );
+    let (pair, shown) = shown_battle(context, in_match, battle);
+    let board = pair.map(|pair| pair.board);
+    if state.board != board {
+        state.board = board;
+        state.selected = None;
+        state.inspected = None;
+        state.numbers.clear();
+    }
+    let battle = &shown;
+    // The presentation events are those of the session's own board in view
+    // (section 16.8): another board shows no damage numbers.
+    let own_events = board
+        == in_match
+            .round_robin
+            .as_deref()
+            .and_then(|robin| robin.board_in_view);
     let area = context.ui.available_rect_before_wrap();
     let status_top = (area.bottom() - MATCH_BAR_HEIGHT_POINTS).max(area.top());
     let arena = Rect::from_min_max(area.min, egui::pos2(area.right(), status_top));
@@ -383,16 +504,20 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     let arena_view = report_arena(context, arena);
 
     status_row(context, in_match, battle, status, state);
-    unit_counts(context, battle.battle, arena);
+    unit_counts(context, battle.battle, arena, pair);
+    let _ = standings(context, arena);
     let world = World {
         camera: context.input.camera,
         view: arena_view,
         zoom: context.egui.zoom_factor(),
         battle,
+        pair,
     };
     select(context, &world, arena, state);
     inspect(context, &world, state);
-    damage_numbers(context, &world, arena, state);
+    if own_events {
+        damage_numbers(context, &world, arena, state);
+    }
     let hovered = hovered_unit(context, &world, arena);
     let carded = hovered
         .or_else(|| state.inspected.map(|inspected| inspected.unit))
@@ -575,6 +700,9 @@ struct World<'w, 'v> {
     /// Logical pixels per point.
     zoom: f32,
     battle: &'w BattleView<'v>,
+    /// The round robin's board shown, whose copy is named "copy of NAME"
+    /// (section 16.8); `None` in every other mode.
+    pair: Option<PairingBoard>,
 }
 
 impl World<'_, '_> {
@@ -904,7 +1032,10 @@ fn unit_card(
             0.0,
         );
     let entry = match_entry(in_match, unit.owner);
-    let owner = match_name(in_match, unit.owner);
+    let owner = match world.pair {
+        Some(pair) if pair.copy && pair.seat1 == unit.owner => copy_of(in_match, unit.owner),
+        _ => match_name(in_match, unit.owner),
+    };
     let looks = context.looks;
     let weight = context.input.settings.interface.team_patterns;
     let ctx = context.egui.clone();

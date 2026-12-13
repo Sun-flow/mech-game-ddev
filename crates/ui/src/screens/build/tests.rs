@@ -613,7 +613,7 @@ fn section_10_5_the_screens_texts() {
     }
     // The names of packs and kinds are the base's part of the table, which
     // every screen shares; the screen's own part holds the rest.
-    assert_eq!(TEXT.len(), 57 + 2 * 31);
+    assert_eq!(TEXT.len(), 59 + 2 * 31);
     for name in crate::base::pieces::PACK_NAMES
         .iter()
         .chain(&crate::base::pieces::KIND_NAMES)
