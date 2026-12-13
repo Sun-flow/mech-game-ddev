@@ -16,7 +16,7 @@ FR is the Results section of [final-review.md](deliverables/final-review.md).
 | Harness `compare` | `cargo run -p harness -- compare A B` | ? not run since it was built; a run on two mismatch reports would confirm it (2026-12-11) |
 | `mech-bench`: budgets 1 to 4 and 10 within limits | `cargo run --release -p bench` | FR, Linux (2026-12-11) |
 | Test gate: 2,479 passed, 0 failed, 2 ignored | `SPECS.md` 13.8 | package 39 branch, Linux (2026-12-12) |
-| CI on Windows and Ubuntu with the golden scenarios, on pull requests only | `.github/workflows/ci.yml` | passed at `58a35d3`, same code as `main` (2026-12-11) |
+| CI on Windows and Ubuntu with the golden scenarios, on pull requests and pushes to `main`, with a build cache | `.github/workflows/ci.yml` | passed at `58a35d3`, same code as `main` (2026-12-11) |
 
 ## Current release
 
