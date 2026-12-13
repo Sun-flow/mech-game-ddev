@@ -6,7 +6,7 @@ One file per branch in flight. It tells the next session what the branch is for 
 - **Added** in the branch's first commit, and pushed at once: that is how work is claimed.
 - **Only its own branch edits it.**
 - **Deleted** in the branch's closing commit, the same commit that adds the log entry. No work file reaches `main`.
-- **Numbers** are claimed here before they are written anywhere (setup.md, "Parallel branches"); `check.py` reads the claims of every open branch.
+- **Numbers** are claimed here first (setup.md, "Parallel branches").
 - About 300 words.
 
 ## Format
