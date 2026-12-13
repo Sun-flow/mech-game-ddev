@@ -17,6 +17,7 @@ mod keys;
 mod logsink;
 mod name;
 mod random;
+mod replays;
 mod scene;
 mod shell;
 mod startup;

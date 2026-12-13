@@ -2257,6 +2257,7 @@ fn arrow_keys_that_move_packs_do_not_pan_the_camera() {
 
 mod feedback;
 mod online;
+mod replays;
 mod tools;
 
 #[test]

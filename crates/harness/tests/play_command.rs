@@ -92,6 +92,7 @@ fn section_13_5_play_writes_the_match_file_of_two_ai_seats() {
         kind: SeatKind::Ai,
         colour: slot + 1,
         builder,
+        name: String::new(),
     };
     assert_eq!(
         file.seats,

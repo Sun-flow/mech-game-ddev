@@ -1853,6 +1853,8 @@ fn section_13_3_the_match_file_after_every_result_screen_and_at_game_over() {
                 colour: 7,
                 // "0 for a person".
                 builder: AiBuilder::Random,
+                // A133: the name the match showed for the seat.
+                name: "Player 1".to_string(),
             },
             FileSeat {
                 slot: 1,
@@ -1860,6 +1862,8 @@ fn section_13_3_the_match_file_after_every_result_screen_and_at_game_over() {
                 kind: SeatKind::Ai,
                 colour: 2,
                 builder: AiBuilder::CounterPicking,
+                // A duel's AI seat has no name of its own (section 4.3).
+                name: String::new(),
             },
         ]
     );
@@ -1924,13 +1928,13 @@ fn section_13_3_the_match_file_after_every_result_screen_and_at_game_over() {
     assert_eq!(ended.out_reason, OutReason::None, "0 for a surrender");
     let bytes = encode_match_file(ended);
     assert_eq!(decode_match_file(&bytes).as_ref(), Ok(ended));
-    // No names anywhere in the file (HR7): the bytes do not hold the
+    // A133: of personal information the file holds only each seat's
     // display name.
     assert!(
-        !bytes
+        bytes
             .windows(b"Player 1".len())
             .any(|window| window == b"Player 1"),
-        "the match file holds a display name"
+        "the match file keeps the seat's display name"
     );
 }
 
@@ -2753,6 +2757,7 @@ fn section_13_5_a_match_between_two_ai_seats_runs_by_itself() {
                 kind: SeatKind::Ai,
                 colour: 1,
                 builder: AiBuilder::Random,
+                name: String::new(),
             },
             FileSeat {
                 slot: 1,
@@ -2760,6 +2765,7 @@ fn section_13_5_a_match_between_two_ai_seats_runs_by_itself() {
                 kind: SeatKind::Ai,
                 colour: 2,
                 builder: AiBuilder::CounterPicking,
+                name: String::new(),
             },
         ]
     );
@@ -2940,6 +2946,7 @@ fn section_16_9_a_match_of_ai_seats_on_a_larger_layout_runs_by_itself() {
                 team: slot,
                 kind: SeatKind::Ai,
                 colour: slot + 1,
+                name: String::new(),
                 builder: builders[usize::from(slot % 2)],
             })
             .collect();

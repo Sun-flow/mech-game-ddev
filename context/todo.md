@@ -84,4 +84,5 @@ Nothing here is started until treemom opens the next milestone.
 - Measure tech prices again with playtest 2's armies before changing them from 200 + 200 (treemom, Q269, 2026-12-12)
 - Reconnecting after a dropped connection; a font for names and chat in other scripts; a list for the exclusive-mode resolution (Q304)
 - After packages 37 to 44: retire the "Owned by package" notes and the tests that require them (Q290)
+- Replaying a match file made by another version (treemom, Q314, 2026-12-13)
 - Old backlog items listed at the end of `legacy.md`

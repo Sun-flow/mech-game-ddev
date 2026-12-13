@@ -26,6 +26,7 @@ egui-wgpu.workspace = true
 arboard.workspace = true
 pollster.workspace = true
 getrandom.workspace = true
+chrono.workspace = true
 tracing.workspace = true
 
 # Section 13.1 (Q296): the message box when the game cannot start.

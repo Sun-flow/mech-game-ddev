@@ -300,3 +300,9 @@ Every question treemom has answered, moved here from [open-questions.md](open-qu
 | Q302 | Does Escape on Game over ask first? | No: it stays "Main menu". | [2026-12-13-cleanup-proposals.md](decisions/2026-12-13-cleanup-proposals.md) |
 | Q303 | What does the harness do with old match files and mismatch reports? | It names the file's version, and writes out a report's match file. | [2026-12-13-cleanup-proposals.md](decisions/2026-12-13-cleanup-proposals.md) |
 | Q304 | Reconnecting, a font for other scripts, a resolution list? | All three go on the Later list. | [2026-12-13-cleanup-proposals.md](decisions/2026-12-13-cleanup-proposals.md) |
+| Q310 | Which matches does the Replays list show? | Saved, then Recent (the 20 recorded automatically), in two groups. | [2026-12-13-replays-screen.md](decisions/2026-12-13-replays-screen.md) |
+| Q311 | Can a recent match be saved from the list? | Yes: a Save button moves it to Saved. | [2026-12-13-replays-screen.md](decisions/2026-12-13-replays-screen.md) |
+| Q312 | What does each row of the Replays list show? | The players' names (in a duel), the date, the mode and so on; match files keep the players' names. | [2026-12-13-replays-screen.md](decisions/2026-12-13-replays-screen.md) |
+| Q313 | Where does leaving a replay go? | Back to the Replays list, with that match chosen. | [2026-12-13-replays-screen.md](decisions/2026-12-13-replays-screen.md) |
+| Q314 | What about matches from an older version? | Listed, faded, and cannot be watched; "for now versions should match". | [2026-12-13-replays-screen.md](decisions/2026-12-13-replays-screen.md) |
+| Q315 | The main menu button and the Replays screen | Approved as drawn. | [2026-12-13-replays-screen.md](decisions/2026-12-13-replays-screen.md) |

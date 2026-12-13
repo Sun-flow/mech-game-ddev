@@ -25,7 +25,8 @@ use settings::{Action, Bindings, DisplayMode, Settings};
 use sim::BattleEvent;
 use ui::debug::DebugViewChoices;
 use ui::frame::{
-    AppRequest, AppStatus, DebugTimings, FeedbackAnswers, Monitor, UiInput, UiOutput, WorldOverlay,
+    AppRequest, AppStatus, DebugTimings, FeedbackAnswers, Monitor, ReplaysMessage, UiInput,
+    UiOutput, WorldOverlay,
 };
 
 use crate::clock::{FrameTimes, TickTimes};
@@ -36,6 +37,7 @@ use crate::display::{
 use crate::feedback::{self, Form, Save};
 use crate::input::{Gate, InputLayer, KeyPress, KeyRoute};
 use crate::logsink::{LogSink, hand_to_log, levels_of};
+use crate::replays;
 use crate::scene;
 use crate::startup::save_settings;
 use crate::tools::{ToolEvent, Tools, current_view};
@@ -234,6 +236,8 @@ pub struct Core {
     feedback: Form,
     /// The file being replayed, for the files the Feedback screen offers.
     replay_path: Option<PathBuf>,
+    /// The Replays screen's part that only `game` holds (section 10.16).
+    replays: replays::Page,
     times: FrameTimes,
     ticks: TickTimes,
     now_ms: u64,
@@ -286,6 +290,7 @@ impl Core {
             graphics_backend: GraphicsBackend::None,
             feedback: Form::default(),
             replay_path: None,
+            replays: replays::Page::default(),
             times: FrameTimes::default(),
             ticks: TickTimes::default(),
             now_ms: 0,
@@ -458,6 +463,7 @@ impl Core {
 
         // Steps 2 and 3: the update, with the battle ticks that are due.
         self.take_feedback_outcome();
+        self.take_replays();
         let arrived = self.online.poll();
         let update_started = Instant::now();
         let output = self.session.update(time.now_ms, arrived);
@@ -635,7 +641,7 @@ impl Core {
         if file.is_none() {
             self.replay_path = None;
         }
-        let started = file.is_some_and(|file| self.tools.start_replay(file));
+        let started = file.is_some_and(|file| self.tools.start_replay(file, false));
         if !started {
             tracing::warn!("the match file to replay could not be read");
             self.match_file_unreadable = true;
@@ -699,10 +705,16 @@ impl Core {
     /// Answers what a tool did.
     fn tool_event(&mut self, event: ToolEvent) {
         match event {
-            ToolEvent::ReplayLeft => self.camera_of = None,
-            ToolEvent::ReplayUnreadable => {
+            ToolEvent::ReplayLeft { .. } => self.camera_of = None,
+            // Section 13.3: back to where the replay was started, with "That
+            // match file could not be read."
+            ToolEvent::ReplayUnreadable { from_list } => {
                 self.camera_of = None;
-                self.match_file_unreadable = true;
+                if from_list {
+                    self.replays.message = Some(ReplaysMessage::Unreadable);
+                } else {
+                    self.match_file_unreadable = true;
+                }
             }
             ToolEvent::BenchFinished { report, status } => {
                 self.effects.push(Effect::BenchFinished { report, status });
@@ -769,6 +781,7 @@ impl Core {
             },
             crash_offer: self.crash_offer,
             feedback: self.feedback.status(),
+            replays: self.replays.status(self.tools.replay_from_list()),
         };
         let input = UiInput {
             view: &view,
@@ -843,7 +856,64 @@ impl Core {
                     self.effects.push(Effect::ShowFile(saved.path.clone()));
                 }
             }
+            AppRequest::ListReplays => {
+                self.replays.message = None;
+                self.read_replays(None);
+            }
+            AppRequest::WatchReplay { name, saved } => self.watch_listed(&name, saved),
+            AppRequest::SaveReplay { name } => {
+                self.replays.message = None;
+                self.read_replays(Some(name));
+            }
             AppRequest::Debug(request) => self.tools.request(&request),
+        }
+    }
+
+    // -----------------------------------------------------------------
+    // The Replays screen (section 10.16).
+    // -----------------------------------------------------------------
+
+    /// Hands the worker a reading of the match files, after the Save of
+    /// `save` when it is given.
+    fn read_replays(&mut self, save: Option<String>) {
+        let job = replays::Job {
+            game_version: self.game_version.clone(),
+            save,
+        };
+        if self.worker.read_replays(job) {
+            self.replays.reading();
+        } else {
+            self.replays.nothing_read();
+        }
+    }
+
+    /// The worker's readings of the match files, when it has any.
+    fn take_replays(&mut self) {
+        while let Some(read) = self.worker.take_replays() {
+            self.replays.read(read);
+        }
+    }
+
+    /// Watch: the replay of a listed file, which returns to the Replays
+    /// screen. A file that was moved or changed since the list was read
+    /// gives "That match file could not be read." and the list is read
+    /// again.
+    fn watch_listed(&mut self, name: &str, saved: bool) {
+        self.replays.message = None;
+        let path = self
+            .log
+            .folders()
+            .and_then(|folders| replays::path_of(&folders, name, saved));
+        let file = path
+            .as_deref()
+            .and_then(|path| crate::tools::load(path, &self.game_version));
+        let started = file.is_some_and(|file| self.tools.start_replay(file, true));
+        if started {
+            self.replay_path = path;
+        } else {
+            tracing::warn!("the match file to watch could not be read");
+            self.replays.message = Some(ReplaysMessage::Unreadable);
+            self.read_replays(None);
         }
     }
 

@@ -23,7 +23,9 @@ use sim::UnitKind;
 use crate::base::context::{ScreenContext, ScreenRequest};
 use crate::base::pieces::Looks;
 use crate::base::{focus, scale, theme};
-use crate::frame::{AppRequest, AppStatus, DebugTimings, FeedbackStatus, UiInput, UiOutput};
+use crate::frame::{
+    AppRequest, AppStatus, DebugTimings, FeedbackStatus, ReplaysStatus, UiInput, UiOutput,
+};
 
 use super::MIN_TARGET_POINTS;
 
@@ -74,6 +76,7 @@ pub(crate) fn app_status() -> AppStatus<'static> {
         timings: DebugTimings::default(),
         crash_offer: false,
         feedback: FeedbackStatus::default(),
+        replays: ReplaysStatus::default(),
     }
 }
 

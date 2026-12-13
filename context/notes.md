@@ -48,6 +48,7 @@ A preference stated a second time is marked "(repeated)", and the session propos
 
 ## Where the code misleads
 
+- egui_kittest lets about 0.75 s pass between two clicks, so a double-click test needs a fresh harness and a larger `input_options.max_double_click_delay`; and an accessibility Click is a "fake primary click": `clicked()` is true, `clicked_by(Primary)` false, so it reads as a keyboard activation (Replays screen, 2026-12-13). (2026-12-13)
 - egui's `top_modal_layer()` reports the previous frame, so a check "is a dialog showing?" made in the router (F8, `feedback.open`) sees a dialog one frame late; and `game` carries out the interface's requests at the start of the next frame, before it reads the worker's answers, so a screen must not assume its request and the answer arrive in different frames (package 36 found this as a Feedback screen stuck on "Saving..."). (2026-12-11)
 
 ## Hazards
@@ -59,7 +60,8 @@ A preference stated a second time is marked "(repeated)", and the session propos
   When a rule or data change alters it on purpose, regenerate it on Linux, never by hand, with `python3 context/golden_digests.py --write`, in the same pull request as the spec change (`SPECS.md` 13.8).
   Without `--write` the script only compares. (2026-12-11)
 - **Same version, different numbers.** A host compares only the game version text with a joiner's (`SPECS.md` R7.6), so two builds with one version and different simulation numbers can join each other and will disagree on every battle.
-  Raise `version` in `[workspace.package]` of the root `Cargo.toml` before a zip with a changed simulation reaches players, and never rebuild a released version from another commit ([releases/](releases/README.md)). (2026-12-11)
+  Raise `version` in `[workspace.package]` of the root `Cargo.toml` before a zip with a changed simulation reaches players, and never rebuild a released version from another commit ([releases/](releases/README.md)).
+  A change to the match file's layout needs a raised version too: the Replays screen (`SPECS.md` 10.16) tells an older file apart only by its version, and lists one of the same version as "Cannot be read" (2026-12-13). (2026-12-11)
 - **Codes that look like IDs.** `check.py` reads a capital letter followed by a number as a definition-of-done ID or a question number anywhere in this folder.
   Playtest entries therefore write severities as `sev1` to `sev4` and testers as `tester-1`; new codes follow that pattern. (2026-12-11)
 - **A tester's data folder** (`logs/`, `matches/`, `reports/`) and settings file (`SPECS.md` 13.1) are never committed: the settings file holds the display name, the diagnostics file holds network addresses when network diagnostics are on, and a bug can leak more than the spec allows.

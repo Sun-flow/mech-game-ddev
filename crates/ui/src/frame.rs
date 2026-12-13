@@ -98,6 +98,130 @@ pub struct AppStatus<'a> {
     pub crash_offer: bool,
     /// What the Feedback screen shows of `game`'s work (section 10.14).
     pub feedback: FeedbackStatus<'a>,
+    /// What the Replays screen shows of `game`'s work (section 10.16).
+    pub replays: ReplaysStatus<'a>,
+}
+
+/// What `game` tells the Replays screen (section 10.16) and a replay's Game
+/// over screen (section 13.3).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct ReplaysStatus<'a> {
+    /// The match files listed, those of `matches/kept/` (saved) first and
+    /// then those of `matches/`, each group newest first by file name;
+    /// `None` until they are read, after [`AppRequest::ListReplays`].
+    pub rows: Option<&'a [ReplayRow]>,
+    /// The message line under the list, empty unless an action failed.
+    pub message: Option<ReplaysMessage>,
+    /// Whether the replay on screen was started from the Replays screen,
+    /// to which it returns: its Game over button is then "Back to replays"
+    /// (section 13.3).
+    pub from_list: bool,
+}
+
+/// The message line of the Replays screen (section 10.16, "States").
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum ReplaysMessage {
+    /// Watch failed, or the replay stopped on an unreadable part: "That
+    /// match file could not be read."
+    Unreadable,
+    /// Save failed: "That match could not be saved."
+    NotSaved,
+}
+
+/// One match file of the Replays screen's list (section 10.16).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct ReplayRow {
+    /// Its file name, never its path.
+    pub name: String,
+    /// Whether it is in `matches/kept/`: the group Saved.
+    pub saved: bool,
+    /// The start time in its name, in the computer's local time.
+    pub played: Option<LocalTime>,
+    /// What the file holds.
+    pub summary: ReplaySummary,
+}
+
+/// A date and time on the computer's clock, to the minute: `game` reads the
+/// clock and the time zone, which the interface never does (R5.3).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct LocalTime {
+    /// The year.
+    pub year: i32,
+    /// The month, 1 to 12.
+    pub month: u8,
+    /// The day of the month, 1 to 31.
+    pub day: u8,
+    /// The hour, 0 to 23.
+    pub hour: u8,
+    /// The minute, 0 to 59.
+    pub minute: u8,
+}
+
+/// What a listed match file holds, as its row shows it.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum ReplaySummary {
+    /// A file of this version that can be watched.
+    Match {
+        /// The column Mode.
+        mode: ReplayMode,
+        /// The column Players.
+        players: ReplayPlayers,
+        /// How many rounds the file holds.
+        rounds: u32,
+        /// The column Result.
+        result: ReplayResult,
+    },
+    /// A file whose `game_version` is not this game's, which it names: a
+    /// disabled row.
+    OtherVersion(String),
+    /// A file that cannot be read at all: a disabled row.
+    Unreadable,
+}
+
+/// The column Mode, from the file's `layout` and seats.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum ReplayMode {
+    /// "Duel".
+    Duel,
+    /// "Duel against the AI": a duel with an AI seat.
+    DuelAgainstAi,
+    /// "Free-for-all".
+    FreeForAll,
+    /// "Round robin".
+    RoundRobin,
+}
+
+/// A seat's name as the file holds it, with its slot: an empty name reads
+/// "Player" and the slot number plus 1 (section 10.1).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct ReplayName {
+    /// The seat's slot.
+    pub slot: u8,
+    /// The name, as the file holds it.
+    pub name: String,
+}
+
+/// The column Players.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum ReplayPlayers {
+    /// A duel: the two seats in slot order, "Kestrel vs Halcyon".
+    Duel([ReplayName; 2]),
+    /// A larger match: "4 players".
+    Count(u8),
+}
+
+/// The column Result.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum ReplayResult {
+    /// "NAME won": in a duel the player of the winning team; in a larger
+    /// match the player placed first.
+    Won(ReplayName),
+    /// "Draw".
+    Draw,
+    /// "Not finished": `outcome` 0.
+    NotFinished,
+    /// "Could not be completed": `outcome` 3.
+    NotCompleted,
 }
 
 /// What `game` tells the Feedback screen (section 10.14): the files it
@@ -374,6 +498,24 @@ pub enum AppRequest {
     /// Section 10.14, "Send it myself": show the saved file in the system's
     /// file manager (section 13.10).
     ShowFeedbackFile,
+    /// Section 10.16: the Replays screen opened, or asks again: read the
+    /// match files on the worker thread; they arrive in
+    /// [`ReplaysStatus::rows`].
+    ListReplays,
+    /// Section 10.16, Watch: start the replay of a listed file, returning
+    /// to the Replays screen after it.
+    WatchReplay {
+        /// Its file name, as listed.
+        name: String,
+        /// Whether it is listed under Saved.
+        saved: bool,
+    },
+    /// Section 10.16, Save: move a Recent file to `matches/kept/` under the
+    /// same name, then read the list again.
+    SaveReplay {
+        /// Its file name, as listed.
+        name: String,
+    },
     /// Section 13.7: a request of the debug tools.
     Debug(DebugRequest),
 }

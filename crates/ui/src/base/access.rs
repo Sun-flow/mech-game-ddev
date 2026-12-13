@@ -265,6 +265,7 @@ pub(crate) fn key_prefix(owner: TextOwner) -> &'static str {
             Screen::EscapeMenu => "escape_menu",
             Screen::Feedback => "feedback",
             Screen::Units => "units",
+            Screen::Replays => "replays",
             Screen::Sandbox => "sandbox",
         },
     }

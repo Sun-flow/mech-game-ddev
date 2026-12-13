@@ -57,6 +57,7 @@ A version changes only together with this table.
 | `toml` | 1.2.3 | Settings file | D12 |
 | `directories` | 6.0.0 | Per-user folders | D12 |
 | `arboard` | 3.7.0 | Clipboard, for the invite | D7 |
+| `chrono` | 0.4.45 | The local date and time of a recorded match on the Replays screen (in `game` only; default features off, `clock` on) | A133 |
 | `tracing` | 0.1.44 | Diagnostics | D14 |
 | `tracing-subscriber` | 0.3.23 | Diagnostics output | D14 |
 | `tracing-log` | 0.2.0 | Capturing dependencies' `log` output | D14 |
@@ -245,7 +246,7 @@ Dropping the transport closes every connection with code 0, waiting at most 3 s 
 - The main thread runs the window's event loop, the interface, `session` (including the battle ticks) and rendering.
 - `net` owns the async runtime's threads; it exchanges messages with the main thread through channels.
 - `gamelog` writes files on a background thread.
-- `game` has one worker thread for the re-run that a mismatch report needs (section 13.4).
+- `game` has one worker thread for the re-run that a mismatch report needs (section 13.4), which also reads the match files the Replays screen lists (section 10.16).
   It works on its own copy of the round's inputs and hands the finished report data to `gamelog`.
 - `game` starts hosting on a short-lived thread, which makes the network transport, waits for its sockets and hands the transport and its answer back to the main thread; the answer reaches `session` at the first update after it is in (section 5.2; Q298).
 - A battle state is only ever touched by one thread, and no battle is computed in parallel.
@@ -1296,6 +1297,7 @@ Main menu
   |-- Join match (panel) ---> Lobby --+--> [Ban] --> Build --> Battle --> Result --+
   |-- Play against the AI --> Lobby --+                ^                           |
   |-- Settings                                         +------- next round --------+
+  |-- Replays --> Replays (10.16) --> a replay (13.3) --> back to Replays          |
   \-- Quit                                                                         |
                                                        Game over <-- decided ------+
                                                           |-- Rematch --> Lobby
@@ -1303,6 +1305,7 @@ Main menu
 Escape menu: over Ban, Build, Battle and Result (Resume, Settings, Send feedback, Surrender, Leave match).
 Settings: from the Main menu, the Lobby, the Escape menu and Game over; Back returns to where it was opened.
 Feedback: "Send feedback" on the Main menu, the Escape menu and Game over, and F8 on any screen; Cancel and Done return to where it was opened.
+Replays: from the Main menu; a replay started there returns to it, a replay started with --replay to the Main menu.
 Units: the Units icon on the Main menu, the Escape menu and the Build top bar; the same icon, or Escape, closes it.
 ```
 
@@ -1343,7 +1346,7 @@ One lobby, one escape menu and one end screen serve every way of playing; a larg
 
 ### 10.2 Main menu and the Join panel
 
-**Contents.** The title; a message line under it, empty unless the player was just brought back here ("The host closed the lobby.", "Connection lost.", "That match file could not be read."), cleared by the next key press or click, which still does what it would otherwise do (Q118); or, at a start that found the game had not closed cleanly (section 13.1), "The game closed unexpectedly last time." followed by a "Send feedback" button, which stay until the player leaves the main menu (Q230); the buttons Host match, Join match, Play against the AI, Settings, Send feedback, Quit, and Sandbox while the debug tools are on (section 13.7; Q116); the game version in a corner, reading "Version N" (Q118); a Display name field; the Units icon in the top right corner (section 10.15; Q232).
+**Contents.** The title; a message line under it, empty unless the player was just brought back here ("The host closed the lobby.", "Connection lost.", "That match file could not be read."), cleared by the next key press or click, which still does what it would otherwise do (Q118); or, at a start that found the game had not closed cleanly (section 13.1), "The game closed unexpectedly last time." followed by a "Send feedback" button, which stay until the player leaves the main menu (Q230); the buttons Host match, Join match, Play against the AI, Replays, Settings, Send feedback, Quit, and Sandbox while the debug tools are on (section 13.7; Q116); the game version in a corner, reading "Version N" (Q118); a Display name field; the Units icon in the top right corner (section 10.15; Q232).
 
 **States.**
 - Default: focus on Host match.
@@ -1370,6 +1373,7 @@ One lobby, one escape menu and one end screen serve every way of playing; a larg
 | Cancel | Escape | Closes the panel; cancels a connection attempt |
 | Retry (under Host match, after hosting failed) | Enter | Tries to host again |
 | Play against the AI | Enter | The lobby with the AI in the second seat |
+| Replays | Enter | The Replays screen (section 10.16); Back returns here |
 | Settings | Enter | Settings; Back returns here |
 | Send feedback | Enter | The Feedback screen (section 10.14); Cancel or Done returns here |
 | Send feedback (after the line "The game closed unexpectedly last time.") | Enter | The same screen, with About set to "Crash or freeze" and the files of that run offered (Q230) |
@@ -1595,6 +1599,8 @@ A round that did not count has no statistics and shows as a gap.
 | Settings | Enter | Settings; Back returns here |
 | Main menu | Escape, or Enter on the button | The main menu, at once; leaves the session |
 
+In a replay, Game over has one button: "Back to replays" for a replay started from the Replays screen, which returns there with that match chosen, and otherwise Main menu (section 13.3).
+
 ### 10.9 Settings and display modes
 
 Opens from the main menu, the lobby, the escape menu and Game over, and shows the same client settings everywhere (ST1).
@@ -1652,7 +1658,7 @@ The game stays visible, dimmed, behind it.
 **Contents.** The Units icon at the top right of the menu, beside its heading (section 10.15); Resume, Settings, Send feedback, Surrender, Leave match; and a status line.
 In an online match: "Ban timer still running: 0:12", "Build timer still running: 0:31", "Waiting for the other player" (also on the Result screen while the countdown has not started or the host's phase is awaited, and while the revealed bans are shown), "The battle continues" or "Next round in 0:03".
 Against the AI and in a replay: "Paused" (Q204).
-In a replay the menu offers Resume, Settings, Send feedback and "Leave replay" (section 13.3); "Leave replay" returns to the main menu at once and asks nothing, since leaving a replay loses nothing (Q217).
+In a replay the menu offers Resume, Settings, Send feedback and "Leave replay" (section 13.3); "Leave replay" returns at once to the Replays screen, with that match chosen, or to the main menu for a replay started with `--replay`, and asks nothing, since leaving a replay loses nothing (Q217; A133).
 
 **States.** Confirming: Surrender asks "Surrender? You will lose this match." and Leave match asks "Leave? You will lose this match.", or only "Leave the match?" when leaving no longer costs the match (the other player is gone, or the round on the Result screen already settled it; R7.21); each has its action and Cancel, with focus on Cancel.
 On the Result screen Surrender is disabled, with the note "Not available on the Result screen", or, with the debug tools on, "The round is being confirmed" (R7.21; Q203).
@@ -1852,6 +1858,50 @@ Below, two columns:
 
 The panel's Tab order is the pressed icon, the list, then the right column; Tab stays inside it (section 10.1), and focus starts on the list, on the chosen kind.
 Closing returns focus to the icon that opened the guide (R11.6).
+
+### 10.16 Replays
+
+The recorded matches, to watch in the game (A133).
+Opened with Replays on the main menu.
+
+**Contents.** The heading "Replays"; under it the line "Matches you saved stay until you delete them; the 20 newest of the others are kept."; a list in two groups, "Saved" (the match files in `matches/kept/`) and then "Recent" (those in `matches/`), each newest first by file name, each group with the column headings Played, Mode, Players, Rounds and Result; a message line under the list, empty unless an action failed; the buttons Watch, Save, Open data folder and Back.
+A group with no files shows "No saved matches yet." or "No recent matches yet." in place of its rows.
+The files are read on `game`'s worker thread (section 5.3) when the screen opens and after Save; until they are read the list shows "Reading matches...".
+
+Each row is one match file:
+- **Played:** the start time in the file's name, in the computer's local time, as "13 Dec 2026, 14:05" (English month abbreviation, 24-hour clock).
+- **Mode:** "Duel", "Duel against the AI" (a duel with an AI seat), "Free-for-all" or "Round robin", from the file's `layout`.
+- **Players:** in a duel the two seats' names in slot order, as "Kestrel vs Halcyon"; a seat whose name is empty reads "Player" and its slot number plus 1 (section 10.1).
+  In a larger match, "4 players" or "8 players".
+- **Rounds:** how many rounds the file holds, as "6 rounds" or "1 round".
+- **Result:** "NAME won" (in a duel the player of the winning team; in a larger match the player placed first), "Draw", "Not finished" (`outcome` 0) or "Could not be completed" (`outcome` 3, and also `outcome` 1 when no player of the winning team can be found).
+- A file whose `game_version` is not this game's is a disabled row (section 10.1): Played as above, Result "Made by version N: cannot be watched" with the version it names, the other columns empty.
+  A file that cannot be read at all is a disabled row with Played and the Result "Cannot be read".
+  Disabled rows cannot be chosen.
+
+**States.**
+- Default: the newest row that can be chosen is chosen, Saved before Recent, and focus is on the list.
+  With no row that can be chosen, Watch and Save are disabled and focus is on Back.
+- Back from a replay started here: the match watched is chosen and focus is on the list.
+- A Saved match chosen: Save is disabled.
+- Watch failed (the file was moved or changed since the list was read): the message line reads "That match file could not be read." and the list is read again.
+  A replay that stops on an unreadable part (section 13.3) returns here with the same line.
+- Save failed, or a file of that name is already in `matches/kept/`: the message line reads "That match could not be saved." and nothing is overwritten.
+- The message line is cleared when the screen is opened from the main menu, and by Watch and Save.
+  The list is read again when the screen is opened from the main menu, after a Watch that failed and after Save, not on the way back from a replay; the chosen match is kept by file name.
+
+**Controls.**
+
+| Control | Keys | Leads to |
+| --- | --- | --- |
+| Choose a match | click a row; Up and Down in the list | The row is chosen |
+| Watch (also Enter, or a double click, on a row) | Enter | The replay of the chosen file (section 13.3); after it, back here |
+| Save (a Recent match chosen) | Enter | Moves the file to `matches/kept/` under the same name, as "Save match file" on Game over keeps a match, and writes `match_file_saved` (section 13.3); the match moves to Saved and stays chosen |
+| Open data folder | Enter | The system's file manager on the data folder, as on the Logging page (section 10.9) |
+| Back | Escape, or Enter on the button | The main menu, focus on Replays |
+
+The Tab order is the list, Watch, Save, Open data folder, Back.
+Nothing on this screen deletes a file: a player deletes one from the data folder.
 
 ## 11. Accessibility rules
 
@@ -2578,8 +2628,7 @@ Its fields, in order, with the encodings of section 7.2:
 3. `layout`: `u8`.
 4. `settings`: `walls` (`u8`), `draft_ban` (yes/no), `ai_builder` (`u8`), as in `Lobby`.
 5. `walls_in_use`: `u8`, the wall layout 1 to 5, or 0 for none.
-6. `seats`: a list of `slot` (`u8`), `team` (`u8`), `kind` (`u8`: 0 person, 1 AI), `colour` (`u8`), `builder` (`u8`: for an AI seat the builder it used, 0 random or 1 counter-picking; 0 for a person).
-   No names.
+6. `seats`: a list of `slot` (`u8`), `team` (`u8`), `kind` (`u8`: 0 person, 1 AI), `colour` (`u8`), `builder` (`u8`: for an AI seat the builder it used, 0 random or 1 counter-picking; 0 for a person), `name` (text: the name the match showed for the seat, at most 24 characters; A133).
 7. `bans`: a list in slot order, empty when draft/ban is off or the match ended before the bans were revealed, of `slot` (`u8`), `nonce` (32 bytes), `plan` (byte string: the ban list as it was revealed).
 8. `rounds`: a list of rounds, each: `round` (`u32`); `plans`: a list, in slot order, of `slot` (`u8`), `nonce` (32 bytes), `plan` (byte string, as it was revealed, valid or not), with one item per player who revealed; `attempts`: a list of `attempt` (`u8`), `final_tick` (`u32`), `digest` (16 bytes, the local final digest), `status` (`u8`: 1 verified, 2 not verified, 3 not confirmed, 4 not finished).
    A round gets its entry when every `Reveal` of it is in; a round that ended earlier has none.
@@ -2593,21 +2642,23 @@ Its fields, in order, with the encodings of section 7.2:
 
 A match file contains every input of the match, so replaying it reproduces every battle (DV4); section 16.9 adds each round's `pairs`, each attempt's `out` and `out_at_end`, which a file of any mode holds (A134).
 An AI seat's nonces and plans are stored like a person's; a replay also produces them again from R8.31, with the seat's `builder`, and compares.
-It contains no names, chat or addresses.
+Of personal information it holds only each seat's display name (A133): no chat and no addresses.
+A copy of a match file inside a mismatch report (section 13.4) or a feedback file (section 13.10) has every seat's `name` emptied.
 Reading a match file refuses one that breaks a range or a rule of the list above: an empty seat, a builder for a person, bans or plans out of slot order, an attempt above 1, a `digest` that is not zero with `status` 4, or a break of the rules of field 9; an `outcome` of 1 with `winner_team` 255 is not refused.
 
 **Replaying in the game.** `mech-game --replay FILE` opens the file and shows its battles on the Battle screen, in order, one per round (the attempt that counted, or the last one).
-The view is that of slot 0; players are named "Player 1" and "Player 2".
+A replay is started from the Replays screen (section 10.16) or with `--replay`.
+The view is that of slot 0; players are named as the file names its seats, an empty name as "Player" and the slot number plus 1.
 The battle controls work as in a match, and the speed buttons act at once.
-After each battle the Result screen shows that round's result and status from the file, for 4 s or until Continue; after the last round a Game over screen shows the outcome, with Main menu as its only button.
+After each battle the Result screen shows that round's result and status from the file, for 4 s or until Continue; after the last round a Game over screen shows the outcome, with one button: "Back to replays" for a replay started from the Replays screen, which returns there, and otherwise Main menu.
 Both show the same charts as a live match: the Result screen its "Damage this round" chart (section 10.7) and Game over the match statistics (section 10.8), which the replay works out from the battles it plays; a round that did not count shows no chart and is a gap in the statistics, as in a match (Q223).
 An attempt with status 4 (not finished: the match ended during that battle) is played to the tick the file records; then the replay moves on with no Result screen, to Game over if it was the last (Q224).
 The escape menu offers Resume, Settings and "Leave replay", and pauses the replay while it is open, as against the AI.
 The sync line is hidden, and the Result and Game over screens show the status recorded in the file.
-A file that cannot be read, or whose `game_version` is not this game's (its rules may differ), leads to the main menu with "That match file could not be read."; the harness prints the same sentence and exits with status 1.
+A file that cannot be read, or whose `game_version` is not this game's (its rules may differ), leads back to where the replay was started, the Replays screen or the main menu, with "That match file could not be read."; the harness prints the same sentence and exits with status 1.
 For a file of another version the harness then prints a second line, "The file is from version X; this is version Y.", X being the file's `game_version` and Y this build's; when the file's `game_version` is not 1 to 32 characters of printable ASCII (space to `~`), the line reads "The file is from another version; this is version Y." (Q303).
 A file that decodes but cannot be replayed to the end (its rounds out of order, for example) is not treated as unreadable by the harness: `run` and `verify` print the lines of everything they could replay, then the same sentence, and exit with status 1 (Q186).
-The game does the same: it shows the battles it can replay, then returns to the main menu with "That match file could not be read." (Q225).
+The game does the same: it shows the battles it can replay, then returns to where the replay was started with "That match file could not be read." (Q225).
 
 ### 13.4 The mismatch report
 
@@ -2617,7 +2668,7 @@ The re-run is a function of `session` that takes the round's recorded inputs and
 It is one JSON object:
 
 - `match`, `round`, `attempt`, `player` (the local slot);
-- `match_file`: a whole match file (its 12 header bytes included) as it stands at this point, as hexadecimal: the rounds up to and including this one, this attempt with the status it has (2, or 3 in the case of R7.13), and `outcome` 0;
+- `match_file`: a whole match file (its 12 header bytes included) as it stands at this point, every seat's `name` emptied (section 13.3), as hexadecimal: the rounds up to and including this one, this attempt with the status it has (2, or 3 in the case of R7.13), and `outcome` 0;
 - `first_bad_tick`: the lowest tick at which a received digest differed from the local one (it can be 0), a digest with no counterpart counting at the tick section 7.5 gives it; when no received digest differed (a round not confirmed, R7.13), the local final tick (Q181);
 - `digests`: a list of `player`, `tick`, `last`, `digest`, holding every digest sent (with the local slot) and received in the round;
 - `self_consistent`: whether the second run reproduced every digest this client sent during the battle, with the same tick, `last` flag and value (Q184);
@@ -2755,7 +2806,7 @@ Fields, in this order:
 | `after_crash` | `true` when saved from the crash offer, otherwise `false` |
 | `details`, `wanted` | the first and the second text of the form, as typed, with control characters other than line breaks removed; `""` when empty |
 | `settings` | when "Settings" is ticked, the settings in effect as one object of objects, by the sections and keys of the settings file (section 12.11), without `display_name`, `relay` and `log_dir`; otherwise `null` |
-| `files` | a list, in the order shown on the form, of the ticked files, each an object: `name` (the file name only), `type` (`events`, `diagnostics`, `match` or `report`), `bytes` (its size on disk), `truncated` (`true` or `false`), `encoding` (`text`, or `hex` for a match file) and `content` |
+| `files` | a list, in the order shown on the form, of the ticked files, each an object: `name` (the file name only), `type` (`events`, `diagnostics`, `match` or `report`), `bytes` (its size on disk), `truncated` (`true` or `false`), `encoding` (`text`, or `hex` for a match file) and `content`; a match file is written with every seat's `name` emptied (section 13.3) |
 
 An event or diagnostics log longer than 4 MiB is cut to its last 4 MiB, starting after the first line break of what is kept, and gets `truncated` `true`; match files and reports are never cut.
 A file that cannot be read when Save is pressed is left out, with a warn line in the diagnostics file that names the file by file name only.
@@ -2788,7 +2839,7 @@ Each criterion can be checked by a test, a command or a walkthrough, and names t
 | AC3 | First | With `--debug-corrupt` on one client and the debug tools on both, both clients show "Results differ" during the battle and "Round not counted" on the Result screen (a client without the debug tools shows no sync line and the same headline), no LP changes, the round is replayed, and both write a mismatch report from which `mech-harness compare` names the first differing tick and entity. | HR3, LG3 |
 | AC4 | First | A second mismatch in the same round ends the match on both clients with no winner. | HR3 |
 | AC5 | First | `mech-bench`, the game's bench scene, the two-client test's byte counters and the memory reading show that no budget of section 9.3 marked first is exceeded on the reference machine or one that is not faster, and review of the tick steps finds no loop over all pairs of units. | HR4, TC7, DV3 |
-| AC6 | First | A search of the repository, a two-client match's logs, its match file and a mismatch report finds no real name, email address, account, machine or user name, network address, home path, display name or chat text. | HR5, HR6, HR7 |
+| AC6 | First | A search of the repository, a two-client match's logs, its match file and a mismatch report finds no real name, email address, account, machine or user name, network address, home path, display name (other than the seats' names in the match file itself, A133) or chat text. | HR5, HR6, HR7 |
 | AC7 | First | No file from another game is in the repository; reference notes are in our own words. | HR8 |
 | AC8 | First | A test fails when a field is added to the battle state without being added to the digest; the golden digests match on Windows and Linux. | HR9 |
 | AC9 | First | A search of `sim` finds no random source other than the generator of section 6.4, and that generator's words are in the digest. | HR10 |
@@ -2855,6 +2906,7 @@ Each criterion can be checked by a test, a command or a walkthrough, and names t
 | AC70 | Playtest | A feedback file saved with network diagnostics on and every box ticked holds no display name, chat text, relay address, log folder or full path; the diagnostics log was offered unticked and marked "Holds network addresses". | LG6, HR7 |
 | AC71 | Playtest | After the game is ended by the system rather than closed, the next start shows "The game closed unexpectedly last time." on the main menu, and its "Send feedback" button opens the form with About "Crash or freeze" and that run's logs offered. | LG5 |
 | AC72 | Playtest | On the main menu, in the escape menu of a match and on the Build screen, the Units icon opens the Units guide and pressing it again or Escape closes it, focus returning to the icon; choosing each of the 13 kinds shows its stats as section 12.1 lists them, its range in the chart and its techs; with the Range tech bought for Strikers, resting the pointer on the Strikers shop item shows range 240 beside its base 200. | UI12 |
+| AC82 | Playtest | From the main menu, Replays lists the saved and the recent match files with the players' names; Watch plays the chosen one in the game and returns to the list; Save moves a recent one to Saved; a file from another version is listed, disabled. | UI14 |
 
 ## 15. Milestones and out of scope
 

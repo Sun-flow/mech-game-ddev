@@ -173,6 +173,23 @@ fn section_13_3_a_file_that_cannot_be_read_or_is_of_another_version_is_refused()
     assert_eq!(super::load(std::path::Path::new(""), VERSION), None);
 }
 
+/// Section 13.3 and A133: the players are named as the file names its
+/// seats; an empty name reads "Player" and the slot number plus 1.
+#[test]
+fn section_13_3_the_replay_names_the_players_from_the_file() {
+    let mut file = played(5, 1);
+    file.seats[0].name = "Kestrel".to_string();
+    file.seats[1].name = String::new();
+    let replay = Replay::start(file, None);
+    let view = replay.view().expect("not broken");
+    let names: Vec<&str> = in_match(&view)
+        .players
+        .iter()
+        .map(|player| player.name)
+        .collect();
+    assert_eq!(names, ["Kestrel", "Player 2"]);
+}
+
 /// DV4: every battle of the file, in order, one per round, ends with the
 /// digest and tick the file recorded; the Result screen shows the round's
 /// status from the file; Game over shows the file's outcome.

@@ -67,6 +67,10 @@ pub struct Ui {
     escape_menu: Option<Opened>,
     /// The Sandbox is open, from the main menu.
     sandbox: Option<Opened>,
+    /// The Replays screen is open, from the main menu (section 10.16). It
+    /// stays open while a replay started from it runs, so the replay
+    /// returns to it, with its State as it was.
+    replays: Option<Opened>,
     /// The Units guide is open (section 10.15), over the screen it was
     /// opened from: the main menu, the Escape menu or the Build screen.
     units: Option<UnitsOpened>,
@@ -96,6 +100,7 @@ struct States {
     escape_menu: screens::escape_menu::State,
     feedback: screens::feedback::State,
     units: screens::units::State,
+    replays: screens::replays::State,
     sandbox: screens::sandbox::State,
     debug_overlay: debug::overlay::State,
     debug_panel: debug::panel::State,
@@ -262,7 +267,7 @@ impl Ui {
             }
             if top == base && Screen::ESCAPE_MENU_OVER.contains(&base) && focus::take_escape(&ctx) {
                 frame.requests.push(ScreenRequest::Open(Screen::EscapeMenu));
-            } else if top == Screen::Sandbox {
+            } else if matches!(top, Screen::Sandbox | Screen::Replays) {
                 frame.close_on_free_escape();
             }
         }
@@ -310,7 +315,8 @@ impl Ui {
     }
 
     /// The screen on top: the Feedback screen, Settings, the Units guide,
-    /// the Escape menu, the Sandbox, or the screen of the session's place.
+    /// the Escape menu, the Sandbox, the Replays screen while the session is
+    /// at the main menu, or the screen of the session's place.
     fn top_screen(&self, base: Screen) -> Screen {
         if self.feedback.is_some() {
             Screen::Feedback
@@ -322,6 +328,8 @@ impl Ui {
             Screen::EscapeMenu
         } else if self.sandbox.is_some() {
             Screen::Sandbox
+        } else if self.replays.is_some() && base == Screen::MainMenu {
+            Screen::Replays
         } else {
             base
         }
@@ -454,6 +462,12 @@ impl Ui {
             {
                 self.sandbox = Some(opener);
             }
+            ScreenRequest::Open(Screen::Replays)
+                if self.replays.is_none() && top == Screen::MainMenu =>
+            {
+                self.replays = Some(opener);
+                self.states.replays = screens::replays::State::default();
+            }
             ScreenRequest::Close => {
                 let closed = if let Some(feedback) = self.feedback.take() {
                     self.states.feedback = screens::feedback::State::default();
@@ -468,6 +482,8 @@ impl Ui {
                         out.commands.push(Command::SetPaused(false));
                     }
                     Some(menu)
+                } else if let Some(replays) = self.replays.take() {
+                    Some(replays)
                 } else {
                     self.sandbox.take()
                 };
@@ -515,6 +531,9 @@ fn feedback_screen(top: Screen, base: Screen, input: &UiInput<'_>) -> FeedbackSc
     let screen = if top == Screen::EscapeMenu { base } else { top };
     match screen {
         Screen::Settings => FeedbackScreen::Settings,
+        // The Replays screen is a screen of replays: "Replay" is the
+        // nearest choice of Where.
+        Screen::Replays => FeedbackScreen::Replay,
         _ if replay => FeedbackScreen::Replay,
         Screen::MainMenu => FeedbackScreen::MainMenu,
         Screen::Lobby => FeedbackScreen::Lobby,
@@ -615,6 +634,7 @@ impl Frame<'_> {
             Screen::EscapeMenu => screens::escape_menu::show(context, &mut states.escape_menu),
             Screen::Feedback => screens::feedback::show(context, &mut states.feedback),
             Screen::Units => screens::units::show(context, &mut states.units),
+            Screen::Replays => screens::replays::show(context, &mut states.replays),
             Screen::Sandbox => screens::sandbox::show(context, &mut states.sandbox),
         }
     }

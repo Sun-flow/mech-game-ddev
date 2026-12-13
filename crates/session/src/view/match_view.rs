@@ -106,8 +106,8 @@ pub struct PlayerView<'a> {
     /// A person or the AI.
     pub kind: SeatKind,
     /// The display name as it is shown (section 10.1); empty is shown as
-    /// "Player" and the slot number plus 1. In a replay, "Player 1" and
-    /// "Player 2" (section 13.3).
+    /// "Player" and the slot number plus 1. In a replay, the name the match
+    /// file holds for the seat (section 13.3).
     pub name: &'a str,
     /// The team entry 1 to 8 of section 12.6: colour and pattern.
     pub colour: u8,

@@ -133,6 +133,7 @@ Layout and controls are specified from the wireframes in `design/wireframes/` on
 | UI11 | M1: the game over screen shows post-match statistics: army value by round, the share of each player's spending that went into techs by round, and damage by unit kind and round. | decision 2026-12-10-mockup-review.md | Compare the charts with the ledger of a scripted match |
 | UI12 | Playtest: a Units guide, opened and closed by one icon on the main menu and in a match, gives each kind's stats, its range against the other kinds and how it is played; resting the pointer on a shop item shows that pack's stats and a one-line summary beside it. | brief B0.6 | Walkthrough; the interface tests of `SPECS.md` R11.8 |
 | UI13 | Playtest: a selected or hovered unit shows its attack range, techs included, as a dashed circle around it, and any minimum range as a red outlined, see-through area, on the Build screen and in battle. | brief B0.7; decision 2026-12-12-range-circles.md | Select and hover packs with and without a range tech; hover a unit in battle |
+| UI14 | Playtest: the main menu's Replays button opens a list of the saved and recent match files, with the players' names, from which a match is watched in the game and the player returns to the list. | cleanup proposal CL-13; decision 2026-12-13-replays-screen.md | Save a match, open Replays, watch it, leave it |
 
 ## CA. Camera
 
