@@ -1,20 +1,31 @@
 # Playtests
 
-One entry per playtest session or batch of player feedback: what build was played, how, and what was found. Entries are the evidence that balance changes, fixes and questions cite.
+One entry per playtest session or batch of player feedback: what build was played, how, and what was found.
+Entries are the evidence that balance changes, fixes and questions cite.
 
 - **Name:** `YYYY-MM-DD-<slug>.md`, the UTC date of the session (or of the day the feedback arrived), slug in lower-case letters, digits and hyphens.
 - **Added** in a pull request of its own or with the work it led to.
-- **Anonymized before it is written** ([setup.md](../setup.md), "Rules that are easy to break", rule 6): testers are `tester-1`, `tester-2`... in the order they first appear in the entry; no names, handles, machine names, addresses or paths, and no chat text. A seat in a match is named as the logs name it, by slot (`slot 0`).
-- **Never committed:** a tester's data folder or anything from it (event and diagnostics logs, match files, mismatch reports). Where it lives is in `SPECS.md` 13.1. The entry names those files by file name only.
-- **Edited after merge only in the Status column,** in the pull request that fixes or answers the finding. Everything else is a record of what was seen.
-- A `BAL` finding leads to an entry in [../balance/](../balance/README.md), which cites it. A finding that needs treemom's choice becomes a question in [../open-questions.md](../open-questions.md), and its Status says which.
+- **Anonymized before it is written** ([setup.md](../setup.md), "Rules that are easy to break", rule 6): testers are `tester-1`, `tester-2`... in the order they first appear in the entry; no names, handles, machine names, addresses or paths, and no chat text.
+  A seat in a match is named as the logs name it, by slot (`slot 0`).
+- **Never committed:** a tester's data folder or anything from it (event and diagnostics logs, match files, mismatch reports).
+  Where it lives is in `SPECS.md` 13.1.
+  The entry names those files by file name only.
+- **Edited after merge only in the Status column,** in the pull request that fixes or answers the finding.
+  Everything else is a record of what was seen.
+- A `BAL` finding leads to an entry in [../balance/](../balance/README.md), which cites it.
+  A finding that needs treemom's choice becomes a question in [../open-questions.md](../open-questions.md), and its Status says which.
 
 ## Quoting the game instead of describing it
 
 The game writes codes a finding can quote:
 
-- **Game events** (`SPECS.md` 13.2): one JSON object per line in `events-YYYYMMDD-INSTANCE.jsonl`. The event type is defined in `crates/protocol/src/event.rs` and written by `crates/gamelog`. Quote the event name and its reason or field, for example `join_failed` with `reason` "unreachable", or `plan_invalid` with `reason` "placement". `match`, `round`, `attempt` and `tick` place it in a match.
-- **Mismatch reports** (`SPECS.md` 13.4): `reports/mismatch-XXXXXXXX-rN-aM.json`, type defined in `crates/protocol/src/report.rs`, named by the `mismatch` event. `mech-harness compare REPORT_A REPORT_B` prints the first tick and entity that differ; quote its two lines. `mech-harness report-match REPORT --out FILE` writes out the match file it holds, which `run` and `verify` then replay.
+- **Game events** (`SPECS.md` 13.2): one JSON object per line in `events-YYYYMMDD-INSTANCE.jsonl`.
+  The event type is defined in `crates/protocol/src/event.rs` and written by `crates/gamelog`.
+  Quote the event name and its reason or field, for example `join_failed` with `reason` "unreachable", or `plan_invalid` with `reason` "placement".
+  `match`, `round`, `attempt` and `tick` place it in a match.
+- **Mismatch reports** (`SPECS.md` 13.4): `reports/mismatch-XXXXXXXX-rN-aM.json`, type defined in `crates/protocol/src/report.rs`, named by the `mismatch` event.
+  `mech-harness compare REPORT_A REPORT_B` prints the first tick and entity that differ; quote its two lines.
+  `mech-harness report-match REPORT --out FILE` writes out the match file it holds, which `run` and `verify` then replay.
 - **Match files** (`SPECS.md` 13.3): `mech-harness run FILE` and `verify FILE` (13.5) replay one; quote their output lines.
 
 ## Codes

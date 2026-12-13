@@ -1,8 +1,13 @@
 # Design index
 
-One row per system or feature area of the game (brief B10.5). Each row names the question to settle, the note that lays out the options and evidence, my recommendation, what the first milestone (M1) needs from it, and treemom's decision. **A recommendation is only a proposal.** Nothing here is settled until treemom fills in the decision, in her own words, and it is recorded in `../decisions/` and in the note's Decision section (B10.1 rule 7). She decided every row on 2026-12-09: see [the decision note](../decisions/2026-12-09-design-choices-and-answers.md). `SPECS.md` is written only from decided rows.
+One row per system or feature area of the game (brief B10.5).
+Each row names the question to settle, the note that lays out the options and evidence, my recommendation, what the first milestone (M1) needs from it, and treemom's decision. **A recommendation is only a proposal.** Nothing here is settled until treemom fills in the decision, in her own words, and it is recorded in `../decisions/` and in the note's Decision section (B10.1 rule 7).
+She decided every row on 2026-12-09: see [the decision note](../decisions/2026-12-09-design-choices-and-answers.md).
+`SPECS.md` is written only from decided rows.
 
-treemom decided the legacy rows on 2026-12-09 ([decision note](../decisions/2026-12-09-legacy-fates.md)); the rows below that depend on them say so. All notes are dated 2026-12-09 and written against the proposed defaults in [open-questions.md](../open-questions.md), because the Gate 1 questions were still open. Where an answer from treemom changes a default, the note is revised first.
+treemom decided the legacy rows on 2026-12-09 ([decision note](../decisions/2026-12-09-legacy-fates.md)); the rows below that depend on them say so.
+All notes are dated 2026-12-09 and written against the proposed defaults in [open-questions.md](../open-questions.md), because the Gate 1 questions were still open.
+Where an answer from treemom changes a default, the note is revised first.
 
 ## How to read a note
 
@@ -55,7 +60,8 @@ These rows have no separate design note, either because the brief fixes the answ
 
 - **Fixed-point (D2) rules out a float physics engine (D4)** and makes canonical digest bytes simple (D13).
 - **The netcode (D5) depends completely on a deterministic simulation (D1, D2)** and needs only reliable ordered messages, which is why the transport (D6) can be chosen for convenience rather than speed.
-- **Rendering, windowing and UI (D8, D9, D10) are one set.** egui 0.38 needs winit 0.30 and wgpu 30. Choosing macroquad for any one of them changes all three, and puts the display modes (D12) and the automated accessibility check out of reach as written.
+- **Rendering, windowing and UI (D8, D9, D10) are one set.** egui 0.38 needs winit 0.30 and wgpu 30.
+  Choosing macroquad for any one of them changes all three, and puts the display modes (D12) and the automated accessibility check out of reach as written.
 - **The invite's form (D7) follows the transport (D6):** a long pasted code with iroh, a short typed one with a relay of our own.
 - **Team count and arena size (D18) set the cost of pathfinding (D3).**
 - **Dev tools (D15) assume the simulation is a library (D1, D17) and the transport is behind an interface (D6).**
@@ -72,13 +78,16 @@ These rows have no separate design note, either because the brief fixes the answ
 | Drawing 5,000 units and their projectiles with wgpu takes 2.7 ms per frame on a laptop's integrated graphics and 0.7 ms on its discrete graphics, at 1920 x 1080 | [render-speed](../../spikes/render-speed/README.md) |
 | iroh on Windows, both ends on one PC: connected in 88 ms, direct path after 180 ms. Home network to a cloud machine: connected through the relay in 79 ms, direct path after 336 ms, median round trip 26.8 ms. Two home routers facing each other: not run | [transport-connect](../../spikes/transport-connect/README.md) |
 
-Not measured anywhere yet: a connection between two home networks that are each behind their own router, drawing speed on the reference machine of the performance budget, and a whole simulation tick rather than separate kernels. Each note says so under Evidence.
+Not measured anywhere yet: a connection between two home networks that are each behind their own router, drawing speed on the reference machine of the performance budget, and a whole simulation tick rather than separate kernels.
+Each note says so under Evidence.
 
 ## First milestone, in one place
 
-Needed: D1 to D15, D17, D18 (duel only), D22 to D28 as treemom decided them in the legacy audit ([decision note](../decisions/2026-12-09-legacy-fates.md)): the 13 unit kinds, techs, economy, build phase, draft/ban, walls, the AI opponent, chat, key rebinding. Waiting: audio (D16), matches of more than two players (the networking already supports them), reconnect, screen-reader support, destructible cover.
+Needed: D1 to D15, D17, D18 (duel only), D22 to D28 as treemom decided them in the legacy audit ([decision note](../decisions/2026-12-09-legacy-fates.md)): the 13 unit kinds, techs, economy, build phase, draft/ban, walls, the AI opponent, chat, key rebinding.
+Waiting: audio (D16), matches of more than two players (the networking already supports them), reconnect, screen-reader support, destructible cover.
 
-One proposal beyond the legacy audit's M1 marks (B10.5 "if `legacy.md` holds something that should join the first milestone and is not named there, propose it"): none. The rows already marked M1 there are the ones these notes assume.
+One proposal beyond the legacy audit's M1 marks (B10.5 "if `legacy.md` holds something that should join the first milestone and is not named there, propose it"): none.
+The rows already marked M1 there are the ones these notes assume.
 
 ## Other files here
 

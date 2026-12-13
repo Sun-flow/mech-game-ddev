@@ -1,13 +1,18 @@
 # Releases
 
-One record per build given to players: what was built, from which commit, by whom, with which checks, and what was known to be wrong. No record is written for a build that players did not get.
+One record per build given to players: what was built, from which commit, by whom, with which checks, and what was known to be wrong.
+No record is written for a build that players did not get.
 
 - **Name:** `<version>.md`, the version of the `game` package (`version` in `[workspace.package]` of the root `Cargo.toml`), for example `0.2.0.md`.
-- **Added** in the pull request that sets the version and moves the "Unreleased" rows of PATCH_NOTES.md under that version's heading. The zips are built from a commit of that pull request, which the record names; commits after it in the same pull request may change only this record. The record is complete before the build goes out.
+- **Added** in the pull request that sets the version and moves the "Unreleased" rows of PATCH_NOTES.md under that version's heading.
+  The zips are built from a commit of that pull request, which the record names; commits after it in the same pull request may change only this record.
+  The record is complete before the build goes out.
 - **Never edited once players have the build,** except to add one line at the end: `Withdrawn: <UTC date>, <why>, <what replaces it>`.
-- **Built by** is `treemom`, `agent` (a cloud session of an agent) or `CI`, never a machine name. In the first milestone releases are built by hand (`SPECS.md` 13.9); no CI job builds one yet (2026-12-11).
+- **Built by** is `treemom`, `agent` (a cloud session of an agent) or `CI`, never a machine name.
+  In the first milestone releases are built by hand (`SPECS.md` 13.9); no CI job builds one yet (2026-12-11).
 - **Signing:** Windows builds are unsigned in the first milestone, and signing is decided before a build goes to playtesters beyond treemom's own machines (`SPECS.md` 2.3, Q28).
-- How to build and pack a zip is in `DEVELOPING.md`, "Making a release"; what the player reads is `release/README.txt`. Setting a new version also means changing the version shown in `release/README.txt` and in the zip names of the root `README.md`.
+- How to build and pack a zip is in `DEVELOPING.md`, "Making a release"; what the player reads is `release/README.txt`.
+  Setting a new version also means changing the version shown in `release/README.txt` and in the zip names of the root `README.md`.
 
 ## Checks
 
@@ -19,7 +24,8 @@ One record per build given to players: what was built, from which commit, by who
 | Zip starts | Each zip unpacked and started; the events file holds `app_started` with this version (`SPECS.md` 13.2) |
 | Two-machine match | An online match between two machines, hosted to Game over, in sync (final review C1) |
 
-Result is one of `pass`, `fail` or `not run`. A `fail` at release is also a row of the known problems.
+Result is one of `pass`, `fail` or `not run`.
+A `fail` at release is also a row of the known problems.
 
 ## Format
 

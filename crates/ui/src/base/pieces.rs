@@ -37,15 +37,26 @@ mod standings;
 #[cfg(test)]
 mod tests;
 
-pub use boards::{
-    BoardTabs, board_tabs, own_board, shown_board, shown_board_view, step_boards, tab_order,
-};
+pub use boards::BoardTabs;
+pub use boards::board_tabs;
+pub use boards::own_board;
+pub use boards::shown_board;
+pub use boards::shown_board_view;
+pub use boards::step_boards;
+pub use boards::tab_order;
+pub(crate) use chat::ChatState;
 #[cfg(test)]
 use chat::chat_players;
-pub(crate) use chat::{ChatState, closed_chat_top, show_chat, show_docked_chat};
-pub use standings::{
-    copy_of, is_free_for_all, is_larger, is_round_robin, opponent, own_pair, standings,
-};
+pub(crate) use chat::closed_chat_top;
+pub(crate) use chat::show_chat;
+pub(crate) use chat::show_docked_chat;
+pub use standings::copy_of;
+pub use standings::is_free_for_all;
+pub use standings::is_larger;
+pub use standings::is_round_robin;
+pub use standings::opponent;
+pub use standings::own_pair;
+pub use standings::standings;
 
 use egui::epaint::Mesh;
 use egui::{

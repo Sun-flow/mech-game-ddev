@@ -12,17 +12,37 @@ mod match_state;
 mod plan;
 mod result;
 
-pub use bans::{apply_bans, is_banned, validate_ban_list};
-pub use economy::{army_value, begin_round, tech_cost};
-pub use match_state::{
-    MatchState, OwnedTech, PackTotals, PlacedPack, PlayerState, StatTotals, new_match,
-};
+pub use bans::apply_bans;
+pub use bans::is_banned;
+pub use bans::validate_ban_list;
+pub use economy::army_value;
+pub use economy::begin_round;
+pub use economy::tech_cost;
+pub use match_state::MatchState;
+pub use match_state::OwnedTech;
+pub use match_state::PackTotals;
+pub use match_state::PlacedPack;
+pub use match_state::PlayerState;
+pub use match_state::StatTotals;
+pub use match_state::new_match;
+pub use plan::PlacementFault;
 pub(crate) use plan::PlanError;
-pub use plan::{
-    PlacementFault, PlanFault, PlannedPack, PlannedTech, RoundPlan, TechFault, apply_plan,
-    check_placement, pack_box, rects_overlap, validate_plan,
-};
-pub use result::{
-    LpLoss, MatchDecision, RoundOutcome, RoundResult, apply_round_result, match_decision, put_out,
-    record_statistics, round_result,
-};
+pub use plan::PlanFault;
+pub use plan::PlannedPack;
+pub use plan::PlannedTech;
+pub use plan::RoundPlan;
+pub use plan::TechFault;
+pub use plan::apply_plan;
+pub use plan::check_placement;
+pub use plan::pack_box;
+pub use plan::rects_overlap;
+pub use plan::validate_plan;
+pub use result::LpLoss;
+pub use result::MatchDecision;
+pub use result::RoundOutcome;
+pub use result::RoundResult;
+pub use result::apply_round_result;
+pub use result::match_decision;
+pub use result::put_out;
+pub use result::record_statistics;
+pub use result::round_result;

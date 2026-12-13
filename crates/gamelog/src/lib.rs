@@ -26,7 +26,14 @@ pub(crate) mod folders;
 pub(crate) mod json;
 pub(crate) mod log;
 
-pub use folders::{DataFolders, data_folders};
-pub use json::{ReportReadError, event_to_json, report_from_json, report_to_json};
+pub use folders::DataFolders;
+pub use folders::data_folders;
+pub use json::ReportReadError;
+pub use json::event_to_json;
+pub use json::report_from_json;
+pub use json::report_to_json;
+pub use log::DiagLevel;
+pub use log::GameLog;
+pub use log::Levels;
+pub use log::LogConfig;
 pub use log::files::write_replacing;
-pub use log::{DiagLevel, GameLog, Levels, LogConfig};

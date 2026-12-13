@@ -17,15 +17,28 @@ mod scavenge;
 mod techs;
 mod units;
 
-pub use categories::{Category, category};
+pub use categories::Category;
+pub use categories::category;
 pub use constants::rule_constants;
-pub use kinds::{ProjectileKind, UnitKind};
-pub use layouts::{Direction, LayoutId, SeatRow, Wall, WallLayoutId, layout, wall_layout};
-pub use packs::{pack, packs};
+pub use kinds::ProjectileKind;
+pub use kinds::UnitKind;
+pub use layouts::Direction;
+pub use layouts::LayoutId;
+pub use layouts::SeatRow;
+pub use layouts::Wall;
+pub use layouts::WallLayoutId;
+pub use layouts::layout;
+pub use layouts::wall_layout;
+pub use packs::pack;
+pub use packs::packs;
 pub(crate) use scavenge::scavenge_offsets;
-pub(crate) use techs::{Stat, StatChange, tech_row};
-pub use techs::{Tech, techs_for};
-pub use units::{UnitStats, unit_stats};
+pub(crate) use techs::Stat;
+pub(crate) use techs::StatChange;
+pub use techs::Tech;
+pub(crate) use techs::tech_row;
+pub use techs::techs_for;
+pub use units::UnitStats;
+pub use units::unit_stats;
 
 use crate::num::{Fx, Ratio};
 

@@ -1,6 +1,10 @@
 # Deliverable 3: the overhauled prototype (first milestone)
 
-The checklist for brief B6.3 and B7. It starts only after `SPECS.md` is on `main`. Build order follows B10.7: shared foundation, then feature areas, then cross-cutting passes, then the final review. The section list is refined from `SPECS.md` once it exists; the IDs below are the ones each stage must satisfy. IDs refer to [the definition of done](../definition-of-done.md).
+The checklist for brief B6.3 and B7.
+It starts only after `SPECS.md` is on `main`.
+Build order follows B10.7: shared foundation, then feature areas, then cross-cutting passes, then the final review.
+The section list is refined from `SPECS.md` once it exists; the IDs below are the ones each stage must satisfy.
+IDs refer to [the definition of done](../definition-of-done.md).
 
 Every stage: tests first, from the spec (CQ2, CQ3, CQ4, CQ5, CQ6); the spec leads (P11); each pull request names its spec sections and IDs (P12); the test command passes (CQ1); the code rules hold (CQ7, CQ8, CQ9, CQ10, CQ12, CQ13, CQ14, CQ15); no personal information or reference-game material is committed (HR5, HR6, HR8).
 

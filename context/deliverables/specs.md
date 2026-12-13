@@ -1,6 +1,8 @@
 # Deliverable 1: SPECS.md
 
-The checklist for brief B6.1. Tick a box in the commit that finishes it. IDs refer to [the definition of done](../definition-of-done.md).
+The checklist for brief B6.1.
+Tick a box in the commit that finishes it.
+IDs refer to [the definition of done](../definition-of-done.md).
 
 ## Before writing (design gate)
 
@@ -17,7 +19,8 @@ The checklist for brief B6.1. Tick a box in the commit that finishes it. IDs ref
 2. Tech stack and constraints, exact: toolchain and crate versions, target platforms, banned tools, each choice citing its design decision (S10).
 3. Decisions and assumptions: every answered question, legacy decision, design choice and accepted default, numbered A1, A2 ... with its source (S2, S9).
 4. Core loop and match flow: every phase as a state machine, with entry and exit conditions, timers, and what each player can do in it.
-5. Architecture: the modules, what each owns and may depend on, and the data flow of one frame. The simulation is separate from rendering, input, networking and I/O.
+5. Architecture: the modules, what each owns and may depend on, and the data flow of one frame.
+   The simulation is separate from rendering, input, networking and I/O.
 6. Simulation and determinism: tick rate, number representation, ordering rules, randomness, entity IDs, what is hashed, how clients confirm the same outcome, and what happens on a mismatch.
 7. Networking: topology, every message with its fields, hosting and joining, state sync, latency handling, disconnects, and how the design reaches 8 players.
 8. Entities and combat, with numbered specs: units, stats, targeting, movement, pathfinding, collision, projectiles, techs and economy.

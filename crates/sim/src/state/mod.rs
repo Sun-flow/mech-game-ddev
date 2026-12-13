@@ -13,15 +13,27 @@ mod grid;
 mod stats;
 mod tick;
 
-pub use battle::{
-    BattlePlayer, BattleState, DistanceField, EffectiveStats, FieldCell, Projectile, TechMask, Unit,
-};
+pub use battle::BattlePlayer;
+pub use battle::BattleState;
+pub use battle::DistanceField;
+pub use battle::EffectiveStats;
+pub use battle::FieldCell;
+pub use battle::Projectile;
+pub use battle::TechMask;
+pub use battle::Unit;
 pub(crate) use confine::confine_position;
-pub use create::{create_battle, pack_unit_positions};
-pub use digest::{write_projectile_bytes, write_state_bytes, write_unit_bytes};
+pub use create::create_battle;
+pub use create::pack_unit_positions;
+pub use digest::write_projectile_bytes;
+pub use digest::write_state_bytes;
+pub use digest::write_unit_bytes;
 pub use events::BattleEvent;
 pub(crate) use grid::UniformGrid;
+pub use stats::effective_stats;
+pub use stats::stats_with_techs;
+pub use stats::tech_mask;
 pub(crate) use stats::techs_of_kind;
-pub use stats::{effective_stats, stats_with_techs, tech_mask};
+pub use tick::BattleStatus;
 pub(crate) use tick::Death;
-pub use tick::{BattleStatus, TickFrame, step};
+pub use tick::TickFrame;
+pub use tick::step;

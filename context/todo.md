@@ -1,6 +1,9 @@
 # To-do
 
-The plan, top to bottom. The first unticked box is the next action. Tick a box in the commit that finishes it. Phases and gates are from brief B10.
+The plan, top to bottom.
+The first unticked box is the next action.
+Tick a box in the commit that finishes it.
+Phases and gates are from brief B10.
 
 ## Phase 0 to 2: orient, brief, rule book
 
@@ -64,7 +67,8 @@ The plan, top to bottom. The first unticked box is the next action. Tick a box i
 
 ## Later
 
-Beyond the first milestone. Nothing here is started until treemom opens the next milestone.
+Beyond the first milestone.
+Nothing here is started until treemom opens the next milestone.
 
 - Team modes
 - Destructible cover

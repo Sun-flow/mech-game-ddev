@@ -6,9 +6,16 @@
 mod distance;
 mod sight;
 
-pub use distance::{
-    UNREACHABLE, blocked_rect, build_fields, cell_of, field_of, field_size, is_blocked,
-    rebuild_field,
-};
-pub(crate) use distance::{blocking_wall, field_cell, follow_field};
-pub(crate) use sight::{has_line_of_sight, segment_touches_rect};
+pub use distance::UNREACHABLE;
+pub use distance::blocked_rect;
+pub(crate) use distance::blocking_wall;
+pub use distance::build_fields;
+pub use distance::cell_of;
+pub(crate) use distance::field_cell;
+pub use distance::field_of;
+pub use distance::field_size;
+pub(crate) use distance::follow_field;
+pub use distance::is_blocked;
+pub use distance::rebuild_field;
+pub(crate) use sight::has_line_of_sight;
+pub(crate) use sight::segment_touches_rect;

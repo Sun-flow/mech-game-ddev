@@ -1,11 +1,13 @@
 # Log
 
-One entry per merged piece of work. Entries replace the old changelog and handoff notes.
+One entry per merged piece of work.
+Entries replace the old changelog and handoff notes.
 
 - **Name:** `YYYY-MM-DD-HHMM-<slug>.md`, the UTC time the entry was written, slug in lower-case letters, digits and hyphens.
 - **Added** in the branch's closing commit, which also deletes the work file.
 - **Never edited once merged.** A correction is a new entry.
-- Nothing keeps a list of entries, so parallel branches never conflict. `ls context/log` is the index.
+- Nothing keeps a list of entries, so parallel branches never conflict.
+  `ls context/log` is the index.
 - **Player-facing and Compatibility** were added on 2026-12-11; entries already merged then do not carry them.
 
 ## Format
@@ -23,7 +25,8 @@ One entry per merged piece of work. Entries replace the old changelog and handof
 
 ## Compatibility codes
 
-Each code names one thing that an older build or an older file can no longer work with after the change. Only the protocol and the settings file have a version number of their own; for the rest, the game version (`[workspace.package]` of the root `Cargo.toml`) is what tells builds apart, so a change with any code ships only in a new game version ([../releases/](../releases/README.md)).
+Each code names one thing that an older build or an older file can no longer work with after the change.
+Only the protocol and the settings file have a version number of their own; for the rest, the game version (`[workspace.package]` of the root `Cargo.toml`) is what tells builds apart, so a change with any code ships only in a new game version ([../releases/](../releases/README.md)).
 
 | Code | What changed | Where (`SPECS.md`) |
 | --- | --- | --- |

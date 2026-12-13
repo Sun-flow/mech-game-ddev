@@ -27,8 +27,15 @@ pub(crate) mod memory;
 pub(crate) mod network;
 pub(crate) mod transport;
 
-pub use memory::{DelayModel, MemoryNetwork, MemoryTransport};
-pub use network::{NetworkConfig, NetworkTransport};
-pub use transport::{
-    CloseReason, ConnectError, ConnectionId, HostError, SendError, Transport, TransportEvent,
-};
+pub use memory::DelayModel;
+pub use memory::MemoryNetwork;
+pub use memory::MemoryTransport;
+pub use network::NetworkConfig;
+pub use network::NetworkTransport;
+pub use transport::CloseReason;
+pub use transport::ConnectError;
+pub use transport::ConnectionId;
+pub use transport::HostError;
+pub use transport::SendError;
+pub use transport::Transport;
+pub use transport::TransportEvent;

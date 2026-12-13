@@ -24,7 +24,9 @@ use crate::cli::Options;
 use crate::core::Core;
 
 pub use bench::Bench;
-pub use replay::{Replay, load, read_match_file};
+pub use replay::Replay;
+pub use replay::load;
+pub use replay::read_match_file;
 pub use sandbox::Sandbox;
 
 /// What the command line asked the tools for at start: `--replay`,

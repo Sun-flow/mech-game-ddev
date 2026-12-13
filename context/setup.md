@@ -1,52 +1,73 @@
 # Setup
 
-How to work in this repository. One set of rules is in force: this folder. The old agent setup in `.claude/` was retired on 2026-12-09 (brief B3.4); `.claude/GUIDELINES.md`, which described the old code only and set no rules (Q18), was removed by package 34 on 2026-12-11.
+How to work in this repository.
+One set of rules is in force: this folder.
+The old agent setup in `.claude/` was retired on 2026-12-09 (brief B3.4); `.claude/GUIDELINES.md`, which described the old code only and set no rules (Q18), was removed by package 34 on 2026-12-11.
 
 ## Session routine
 
-1. **Fetch**, then work on a branch cut from the current `origin/main`, or continue an unmerged branch that covers your task. `git fetch origin --prune` comes before reading anything.
+1. **Fetch**, then work on a branch cut from the current `origin/main`, or continue an unmerged branch that covers your task.
+   `git fetch origin --prune` comes before reading anything.
 2. **Read the "Start here" list** in [README.md](README.md).
-3. **Run `python3 context/check.py`** and read all of its output. If an unmerged branch covers the same work, read its work file and tell treemom before starting. Fix any failure you did not cause. If the failure is the spec-before-code rule, stop and tell treemom.
+3. **Run `python3 context/check.py`** and read all of its output.
+   If an unmerged branch covers the same work, read its work file and tell treemom before starting.
+   Fix any failure you did not cause.
+   If the failure is the spec-before-code rule, stop and tell treemom.
 4. **Claim:** in your branch's first commit, add its work file ([work/README.md](work/README.md)) and push.
 5. **While working,** record each fact in its home (table below) in the turn you learn it, keep the work file current, and push unfinished work.
-6. **Before stopping.** If unfinished: update the work file and push. If ready to merge: merge `origin/main` in, tick finished boxes in [todo.md](todo.md), and in one closing commit delete the work file and add a log entry ([log/README.md](log/README.md)). The closing commit also updates `status.md` and `notes.md` where the work changed them, and a change players can see adds its row to the "Unreleased" section of `PATCH_NOTES.md`. Run `check.py`, push, and open or update the pull request saying what it changes and what is left.
+6. **Before stopping.** If unfinished: update the work file and push.
+   If ready to merge: merge `origin/main` in, tick finished boxes in [todo.md](todo.md), and in one closing commit delete the work file and add a log entry ([log/README.md](log/README.md)).
+   The closing commit also updates `status.md` and `notes.md` where the work changed them, and a change players can see adds its row to the "Unreleased" section of `PATCH_NOTES.md`.
+   Run `check.py`, push, and open or update the pull request saying what it changes and what is left.
 
 ## Repository facts
 
-- Repository: `Sun-flow/mech-game-ddev`, public. Default branch: `main`.
-- Baseline commit: `e3d2a0f9df007d6b3daad2470d4c38c52e78891a` (`main` after PR 2 merged on 2026-12-09). `check.py` reads this line. The kickoff began at `9c2f526`; PR 2 then added three prototype commits from April 2026 that had existed only in treemom's local clone, at treemom's request (see `decisions/2026-12-09-local-prototype-commits.md`). Everything up to this commit is the old prototype.
-- Reviewer: treemom. Only treemom answers questions, makes design choices, approves exceptions and merges pull requests.
+- Repository: `Sun-flow/mech-game-ddev`, public.
+  Default branch: `main`.
+- Baseline commit: `e3d2a0f9df007d6b3daad2470d4c38c52e78891a` (`main` after PR 2 merged on 2026-12-09).
+  `check.py` reads this line.
+  The kickoff began at `9c2f526`; PR 2 then added three prototype commits from April 2026 that had existed only in treemom's local clone, at treemom's request (see `decisions/2026-12-09-local-prototype-commits.md`).
+  Everything up to this commit is the old prototype.
+- Reviewer: treemom.
+  Only treemom answers questions, makes design choices, approves exceptions and merges pull requests.
 - Baseline test results, run 2026-12-09 in a Linux cloud container (cargo 1.97.0):
   - `cargo test --locked`: 24 passed, 0 failed (18 at `9c2f526`, before PR 2).
   - `cargo fmt --check`: fails (known; old code is exempt, B9).
   - `cargo clippy --locked --all-targets -- -D warnings`: fails with 6 errors (known; three `too_many_arguments` in `src/ui.rs`, `src/settings.rs`, `src/phase_ui.rs`; three `type_complexity` in `src/net.rs`).
   - Do not change old files to make these pass.
 - CI: `.github/workflows/ci.yml`, added with the first build pull request (Q15; `SPECS.md` 13.9).
-- The old code in `src/` stayed untouched until `SPECS.md` was on `main`; it was replaced by the workspace under `crates/`, and package 34 removed it, with `balance/`, `docs/superpowers/` and `.claude/GUIDELINES.md`, on 2026-12-11. Git history keeps them at the baseline commit.
+- The old code in `src/` stayed untouched until `SPECS.md` was on `main`; it was replaced by the workspace under `crates/`, and package 34 removed it, with `balance/`, `docs/superpowers/` and `.claude/GUIDELINES.md`, on 2026-12-11.
+  Git history keeps them at the baseline commit.
 - The Mechabellum reference files are on treemom's Windows PC and are read only through a remote session treemom approves (B2.3, Q13).
 
 ## Commands
 
-- Check the rule book: `python3 context/check.py` (start of session and before every push). Its own test: `python3 context/test_check.py`.
+- Check the rule book: `python3 context/check.py` (start of session and before every push).
+  Its own test: `python3 context/test_check.py`.
 - Test command (the gate for every new or rewritten file): `cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test`
 - Fast type-check while working: `cargo check`
 - On Windows, `cargo test` at full parallelism can run the linker out of memory (LNK1102, seen on a 23 GB machine on 2026-12-11); add `-j 2`.
 - Dependencies and `sim` are compiled with optimization in the development profile (`SPECS.md` 13.8), so the first build in a fresh target folder takes about six minutes on 4 cores and later ones are incremental; the whole test run then takes about a minute (it took seven before, 2026-12-12).
-- While fixing, run only what failed: one crate (`cargo test -p ui`) or one test by name (`cargo test -p ui -- router::tests`). Pass the same packages each time: `-p ui` alone and `--workspace` select different dependency features, so switching between them compiles the dependencies again once for each.
+- While fixing, run only what failed: one crate (`cargo test -p ui`) or one test by name (`cargo test -p ui -- router::tests`).
+  Pass the same packages each time: `-p ui` alone and `--workspace` select different dependency features, so switching between them compiles the dependencies again once for each.
 
 ## Rules that are easy to break
 
-1. **Spec before code.** Before `SPECS.md` is on `main`, do not create, change or delete any file matching `src/**`, `**/*.rs`, `Cargo.toml`, `Cargo.lock` or `build.rs`, on any branch, even as scratch. The only exception is inside `spikes/`. Running `cargo` on the old code is fine, with `--locked` so `Cargo.lock` is not rewritten.
+1. **Spec before code.** Before `SPECS.md` is on `main`, do not create, change or delete any file matching `src/**`, `**/*.rs`, `Cargo.toml`, `Cargo.lock` or `build.rs`, on any branch, even as scratch.
+   The only exception is inside `spikes/`.
+   Running `cargo` on the old code is fine, with `--locked` so `Cargo.lock` is not rewritten.
 2. **Never commit to `main`.** Never merge your own pull request.
 3. **`SPECS.md` is committed alone,** in a pull request holding only that commit.
 4. **A default is not a decision.** Design choices and the fate of every legacy row need treemom's own choice, recorded in `decisions/`.
 5. **Never change the brief** except to add a dated context message from treemom (B0) or an approved departure.
-6. **Nothing private in a public repository:** no email addresses, surnames, account names, machine names, IP addresses or home paths; feedback is anonymized before it is written down (B4.3). The reviewer is named only by the handle treemom (Q19).
+6. **Nothing private in a public repository:** no email addresses, surnames, account names, machine names, IP addresses or home paths; feedback is anonymized before it is written down (B4.3).
+   The reviewer is named only by the handle treemom (Q19).
 7. **Nothing from the reference game is committed:** no files, assets or extracted data; notes are in our own words and cite the file (B2.3).
 8. **Nothing outside `spikes/` and `context/` may mention or depend on a path inside `spikes/`.** Nothing is copied from a spike into the build.
 9. **Verify with the test command before saying done.** A written file is not a compiled file. (Carried from the old `.claude/CLAUDE.md`, B3.4.)
 10. **Re-read a file before editing it, and check afterwards that the edit applied.** (Carried from the old `.claude/CLAUDE.md`, B3.4.)
-11. **When renaming anything, search separately** for calls and references, type-level uses (generics, trait bounds, `impl` blocks), string literals, `use` and `mod` lines, and re-exports. One search does not catch them all. (Carried from the old `.claude/CLAUDE.md`, B3.4.)
+11. **When renaming anything, search separately** for calls and references, type-level uses (generics, trait bounds, `impl` blocks), string literals, `use` and `mod` lines, and re-exports.
+    One search does not catch them all. (Carried from the old `.claude/CLAUDE.md`, B3.4.)
 12. **Tests come first and are never weakened** to get a green run (CQ2, CQ4).
 13. **Never force-push a shared branch.**
 
@@ -55,21 +76,33 @@ How to work in this repository. One set of rules is in force: this folder. The o
 Several branches are open at once, and each merge must leave the others mergeable. treemom's choices of 2026-12-13 ([decision note](decisions/2026-12-13-merge-conflicts.md)):
 
 - **No shared cell that every branch rewrites.** `status.md` holds no count that changes on each branch, such as the test gate's; a branch records its own counts in its log entry, under Verified.
-- **Files that only gain rows merge themselves.** `.gitattributes` marks `PATCH_NOTES.md`, `SPECS-decisions.md`, `context/questions-answered.md` and `context/brief.md` `merge=union`: when a session merges `main` into its branch, git keeps both sides' new lines. Add lines at the end of their table or section, one row per line. An existing row edited next to another branch's new rows can come back twice, old and new: check 14 fails on a row number, row or heading that appears twice, and the session keeps the right one by hand. GitHub's own merge does not use this setting, so merge `main` into the branch before asking for a merge.
+- **Files that only gain rows merge themselves.** `.gitattributes` marks `PATCH_NOTES.md`, `SPECS-decisions.md`, `context/questions-answered.md` and `context/brief.md` `merge=union`: when a session merges `main` into its branch, git keeps both sides' new lines.
+  Add lines at the end of their table or section, one row per line.
+  An existing row edited next to another branch's new rows can come back twice, old and new: check 14 fails on a row number, row or heading that appears twice, and the session keeps the right one by hand.
+  GitHub's own merge does not use this setting, so merge `main` into the branch before asking for a merge.
 - **An index that can be worked out is printed, not kept.** The spec's index by source is `python3 context/spec_index.py`.
-- **Numbers are claimed in the work file.** A branch that adds decision rows (`A`) or questions (`Q`) lists them in its work file's `Numbers:` line before writing them, taking the next free numbers after every claim on other open branches (check.py lists them). Check 15 fails on a number that two open branches claim or write, or that `main` already uses, and prints the next free numbers; it reads only what `git fetch` brought, adding about 0.3 s.
+- **Numbers are claimed in the work file.** A branch that adds decision rows (`A`) or questions (`Q`) lists them in its work file's `Numbers:` line before writing them, taking the next free numbers after every claim on other open branches (check.py lists them).
+  Check 15 fails on a number that two open branches claim or write, or that `main` already uses, and prints the next free numbers; it reads only what `git fetch` brought, adding about 0.3 s.
 - **Spec text two open packages both change merges first, alone.** The spec change goes in a small pull request of its own, merged before either package's code; spec before code still holds.
-- **Sweeps run between waves.** A change across many crates (renames, visibility, formatting) starts only when no package branch is open, or merges first with every open branch merging `main` right after. A milestone's build plan says which package owns which files, as "Code conventions for parallel work" below did for the first; the next milestone's plan has one table like it.
-- **One sentence per line** in `SPECS.md` and `context/`, and a reading added to a bullet becomes its own bullet; Markdown still shows a paragraph. In Rust, one re-export per `pub use` line. Text already written is reflowed in one pull request of its own, between waves.
-- **Check 16 warns** when another open branch with a work file changes a file this branch changes. Merge the smaller pull request first; the other merges `main` right after.
+- **Sweeps run between waves.** A change across many crates (renames, visibility, formatting) starts only when no package branch is open, or merges first with every open branch merging `main` right after.
+  A milestone's build plan says which package owns which files, as "Code conventions for parallel work" below did for the first; the next milestone's plan has one table like it.
+- **One sentence per line** in `SPECS.md` and `context/`, and a reading added to a bullet becomes its own bullet; Markdown still shows a paragraph.
+  In Rust, one re-export per `pub use` line.
+  Text already written is reflowed in one pull request of its own, between waves.
+- **Check 16 warns** when another open branch with a work file changes a file this branch changes.
+  Merge the smaller pull request first; the other merges `main` right after.
 
 ## Which source wins
 
-**On what to build**, in this order: the [brief](brief.md), then [decisions](decisions/README.md), then the [definition of done](definition-of-done.md), then `SPECS.md`, then the checklists in [deliverables/](deliverables/specs.md). When two disagree, correct the lower one. Never change the brief.
+**On what to build**, in this order: the [brief](brief.md), then [decisions](decisions/README.md), then the [definition of done](definition-of-done.md), then `SPECS.md`, then the checklists in [deliverables/](deliverables/specs.md).
+When two disagree, correct the lower one.
+Never change the brief.
 
-**On what exists:** git and the files themselves. Code, tests and history beat any note; a note that disagrees with them is wrong and gets fixed.
+**On what exists:** git and the files themselves.
+Code, tests and history beat any note; a note that disagrees with them is wrong and gets fixed.
 
-If this folder disagrees with the code, tests or git history, follow the code, tell treemom and fix the note before finishing; never change working code to match a note. Decisions and the rules in this file are the exception: they hold until treemom changes them.
+If this folder disagrees with the code, tests or git history, follow the code, tell treemom and fix the note before finishing; never change working code to match a note.
+Decisions and the rules in this file are the exception: they hold until treemom changes them.
 
 Reference games and the old code are evidence for design notes, never rules.
 
@@ -102,21 +135,27 @@ Reference games and the old code are evidence for design notes, never rules.
 
 ## Keeping this folder small
 
-- Every file and entry folder has a word limit in the index of [README.md](README.md), which `check.py` enforces: it fails on a file every session reads and warns on the others, because what every session reads costs every session. Only treemom changes a limit.
+- Every file and entry folder has a word limit in the index of [README.md](README.md), which `check.py` enforces: it fails on a file every session reads and warns on the others, because what every session reads costs every session.
+  Only treemom changes a limit.
 - Near a limit, remove what is stale or move it to its proper home; never compress sentences into fragments or drop a reason, because a later session needs the reason to apply the rule.
 - Store a fact only if a session would go wrong without it and git, the code or a command cannot report it, because anything else is a copy that goes stale.
-- A clean-up pass ("reconcile") happens when treemom asks or when the check warns on size or old dates. It runs on its own branch, so the review sees only the clean-up, and its log entry says what was removed and what moved.
+- A clean-up pass ("reconcile") happens when treemom asks or when the check warns on size or old dates.
+  It runs on its own branch, so the review sees only the clean-up, and its log entry says what was removed and what moved.
 
 ## Tools
 
-- Rust toolchain with `cargo`, `rustfmt` and `clippy`. The exact version is fixed in `SPECS.md`.
-- Python 3 and git, for `check.py`. Nothing else.
+- Rust toolchain with `cargo`, `rustfmt` and `clippy`.
+  The exact version is fixed in `SPECS.md`.
+- Python 3 and git, for `check.py`.
+  Nothing else.
 - GitHub pull requests for every change.
 - The `condense-repo` skill in `.claude/skills/` is kept for later cleanup passes (B3.4).
 
 ## Code conventions for parallel work
 
-Each crate under `crates/` is the marked region of one feature area (`SPECS.md` R5.6). Package 1 wrote the workspace and the public interface of `sim`, `protocol`, `net`, `settings`, `camera` and `gamelog`; the other crates are empty shells until their packages. Inside a crate that several packages share, each package owns one folder or file and fills in the bodies there:
+Each crate under `crates/` is the marked region of one feature area (`SPECS.md` R5.6).
+Package 1 wrote the workspace and the public interface of `sim`, `protocol`, `net`, `settings`, `camera` and `gamelog`; the other crates are empty shells until their packages.
+Inside a crate that several packages share, each package owns one folder or file and fills in the bodies there:
 
 | Where | Package |
 | --- | --- |
@@ -133,11 +172,16 @@ Each crate under `crates/` is the marked region of one feature area (`SPECS.md` 
 | `net/src/network.rs` | 10 |
 | `protocol/`, `settings/`, `camera/`, `gamelog/` | 5, 6, 7, 8 |
 
-Shared code, changed only by a pull request of its own that touches signatures and types and nothing else: every `lib.rs` and `mod.rs`, `net/src/transport.rs`, the root `Cargo.toml`, `Cargo.lock` and the CI workflow. Every crate already declares all the dependencies its row in section 5.1 allows, so a package does not edit a manifest; needing another cargo feature is an interface change.
+Shared code, changed only by a pull request of its own that touches signatures and types and nothing else: every `lib.rs` and `mod.rs`, `net/src/transport.rs`, the root `Cargo.toml`, `Cargo.lock` and the CI workflow.
+Every crate already declares all the dependencies its row in section 5.1 allows, so a package does not edit a manifest; needing another cargo feature is an interface change.
 
-A body not yet written is `todo!()` under a file-level `#![expect(unused_variables, reason = ...)]`; the package that fills a file removes that line (the lint then insists). Tick steps 2 to 8 are empty functions, not `todo!()`, so a battle with no units already runs. Cargo's unused-dependency lint was off in the root manifest until every crate was built; package 33 turned it back on as a warning (`warn`), which the gate does not fail on.
+A body not yet written is `todo!()` under a file-level `#![expect(unused_variables, reason = ...)]`; the package that fills a file removes that line (the lint then insists).
+Tick steps 2 to 8 are empty functions, not `todo!()`, so a battle with no units already runs.
+Cargo's unused-dependency lint was off in the root manifest until every crate was built; package 33 turned it back on as a warning (`warn`), which the gate does not fail on.
 
-The build plan is in `SPECS.md` section 15 (S12): work packages, what each needs, what runs in parallel, and an effort tier per package. The spec names the tiers; this is what each tier means in practice, and it is updated here when models change. The table is treemom's choice of 2026-12-09 ([decision note](decisions/2026-12-09-effort-tier-models.md)); the rule below it for a failing package is her choice of 2026-12-10 ([decision note](decisions/2026-12-10-before-the-spec-merges.md)); who does the second reading is her rule of 2026-12-10 ([decision note](decisions/2026-12-10-second-reader-model.md)):
+The build plan is in `SPECS.md` section 15 (S12): work packages, what each needs, what runs in parallel, and an effort tier per package.
+The spec names the tiers; this is what each tier means in practice, and it is updated here when models change.
+The table is treemom's choice of 2026-12-09 ([decision note](decisions/2026-12-09-effort-tier-models.md)); the rule below it for a failing package is her choice of 2026-12-10 ([decision note](decisions/2026-12-10-before-the-spec-merges.md)); who does the second reading is her rule of 2026-12-10 ([decision note](decisions/2026-12-10-second-reader-model.md)):
 
 | Tier | Agent | Review |
 | --- | --- | --- |
@@ -145,7 +189,8 @@ The build plan is in `SPECS.md` section 15 (S12): work packages, what each needs
 | Standard | Opus at high effort | the package's own tests |
 | Light | Sonnet | the package's own tests |
 
-A package whose agent has failed the package's own tests twice stops, and treemom decides what happens next. It is not retried again and not handed to a stronger agent without her word.
+A package whose agent has failed the package's own tests twice stops, and treemom decides what happens next.
+It is not retried again and not handed to a stronger agent without her word.
 
 To conserve tokens, an agent is given its package row, the spec sections that row lists and the interfaces it uses, not the whole spec; and no more agents are started than there are packages whose needs are met.
 

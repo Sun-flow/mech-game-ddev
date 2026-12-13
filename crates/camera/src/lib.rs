@@ -26,11 +26,19 @@ pub(crate) mod projection;
 pub(crate) mod value;
 
 pub use motion::notches_from_scroll_pixels;
-pub use projection::{
-    arena_fit, screen_to_world, start_rotation, world_to_screen, world_to_screen_transform,
-    zone_fit,
-};
-pub use value::{
-    Camera, CameraFrame, CameraInput, CameraSettings, Eased, Scene, ScreenPoint, ViewRect,
-    WorldPoint, WorldRect,
-};
+pub use projection::arena_fit;
+pub use projection::screen_to_world;
+pub use projection::start_rotation;
+pub use projection::world_to_screen;
+pub use projection::world_to_screen_transform;
+pub use projection::zone_fit;
+pub use value::Camera;
+pub use value::CameraFrame;
+pub use value::CameraInput;
+pub use value::CameraSettings;
+pub use value::Eased;
+pub use value::Scene;
+pub use value::ScreenPoint;
+pub use value::ViewRect;
+pub use value::WorldPoint;
+pub use value::WorldRect;

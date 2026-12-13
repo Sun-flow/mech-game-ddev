@@ -26,7 +26,10 @@ mod board;
 #[cfg(test)]
 mod tests;
 
-pub use board::{board_result, counted_units, create_board, half_turned};
+pub use board::board_result;
+pub use board::counted_units;
+pub use board::create_board;
+pub use board::half_turned;
 
 /// R16.4: "Up to 100 times: shuffle a copy of L".
 const SHUFFLES_TRIED: usize = 100;

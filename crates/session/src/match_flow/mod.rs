@@ -19,18 +19,36 @@ mod pacing;
 mod record;
 
 pub use fault::corrupt_if_due;
-pub(crate) use flow::{Flow, advance, command, is_decided, planning, start_ai_only_match, view};
-pub use flow::{OutHow, WentOut};
-pub use flow::{
-    PairingHistory, PointsGain, at_battle_start, ban_vote, board_result, counted_units,
-    create_board, damage_rows, half_turned, points_decision, points_gained, round_robin,
-};
+pub(crate) use flow::Flow;
+pub use flow::OutHow;
+pub use flow::PairingHistory;
+pub use flow::PointsGain;
+pub use flow::WentOut;
+pub(crate) use flow::advance;
+pub use flow::at_battle_start;
+pub use flow::ban_vote;
+pub use flow::board_result;
+pub(crate) use flow::command;
+pub use flow::counted_units;
+pub use flow::create_board;
+pub use flow::damage_rows;
+pub use flow::half_turned;
+pub(crate) use flow::is_decided;
+pub(crate) use flow::planning;
+pub use flow::points_decision;
+pub use flow::points_gained;
+pub use flow::round_robin;
+pub(crate) use flow::start_ai_only_match;
+pub(crate) use flow::view;
 pub use pacing::BattlePacer;
 
+pub(crate) use flow::boards_created_from;
+pub(crate) use flow::first_phase;
+pub(crate) use flow::open_online_lobby;
 #[cfg(test)]
 pub(crate) use flow::open_online_lobby_on;
-pub(crate) use flow::{
-    boards_created_from, first_phase, open_online_lobby, player_gone, receive, seat_joiner,
-    settle_round,
-};
+pub(crate) use flow::player_gone;
+pub(crate) use flow::receive;
+pub(crate) use flow::seat_joiner;
+pub(crate) use flow::settle_round;
 pub(crate) use record::match_file;

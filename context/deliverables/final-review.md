@@ -1,6 +1,8 @@
 # Final review script
 
-Mirrors how the work will be evaluated: the brief's hard rules (B4), the first-milestone list (B7), the technical constraints (B5) and the reused rules (B8). Run it against every first-milestone item of [the definition of done](../definition-of-done.md), on Windows and on Linux (B10.8). Record each result with the command or the steps taken; fix what fails and re-run only the failing checks.
+Mirrors how the work will be evaluated: the brief's hard rules (B4), the first-milestone list (B7), the technical constraints (B5) and the reused rules (B8).
+Run it against every first-milestone item of [the definition of done](../definition-of-done.md), on Windows and on Linux (B10.8).
+Record each result with the command or the steps taken; fix what fails and re-run only the failing checks.
 
 ## A. Repository and process
 
@@ -44,7 +46,8 @@ Mirrors how the work will be evaluated: the brief's hard rules (B4), the first-m
 
 ## G. Second milestone: larger battles (`SPECS.md` section 16)
 
-For treemom's machines. Results go in "Results, second milestone".
+For treemom's machines.
+Results go in "Results, second milestone".
 
 - [ ] The gate (with the four- and eight-client tests, AC74, AC75, AC77), the golden scenarios and `mech-harness play --layout ffa-4` and `rr-8` with `verify` pass on Windows and Linux
 - [ ] Budgets 11 to 13 on the reference machine: `cargo run --release -p bench` (AC80)
@@ -66,7 +69,9 @@ For treemom's machines. Results go in "Results, second milestone".
 
 ## Results
 
-Run of 2026-12-11 (package 35). A box is ticked only where the check was really run; what was not run is listed below. Machine classes only (HR5).
+Run of 2026-12-11 (package 35).
+A box is ticked only where the check was really run; what was not run is listed below.
+Machine classes only (HR5).
 
 - **Linux:** a cloud container, 4 cores (Xeon, 2.1 GHz), 15 GB, no graphics card (Mesa's software OpenGL and Vulkan under a virtual 1,920 x 1,080 X screen), Rust 1.100.1, branch `claude/project-thread-91qg0s`.
 - **Windows:** a laptop, 16 threads, 23 GB, a discrete graphics card and integrated graphics, a 1,920 x 1,080 display, commit `752de02` (treemom's machine, run through a remote session and by treemom by hand).
@@ -99,15 +104,21 @@ The OpenGL memory saw (Windows, Intel integrated graphics, 2026-12-11 12:15Z to 
 | OpenGL, no `WGPU_POWER_PREF` | yes | integrated (the OpenGL backend offers only that one) | 3.534 | 84 / 689 / 618 |
 | OpenGL, no `WGPU_POWER_PREF` | no | integrated | 3.452 | 89 / 698 / 699 |
 
-The peaks come every 27 to 30 s, each when the scenario starts again with 2,000 units, and memory falls steadily as units die: it follows the size of each frame's upload times the frame rate (about 650 to 750 frames per second with vertical sync off). Vulkan on the same adapter is flat, Linux's software OpenGL is flat, and bounding the frames in flight to two changes nothing, so the driver's OpenGL keeps freed upload memory for a while before it gives it back. Budget 7 is judged on the primary backend, where it passes; the fallback's peak is over 500 MB and is reported here, not hidden.
+The peaks come every 27 to 30 s, each when the scenario starts again with 2,000 units, and memory falls steadily as units die: it follows the size of each frame's upload times the frame rate (about 650 to 750 frames per second with vertical sync off).
+Vulkan on the same adapter is flat, Linux's software OpenGL is flat, and bounding the frames in flight to two changes nothing, so the driver's OpenGL keeps freed upload memory for a while before it gives it back.
+Budget 7 is judged on the primary backend, where it passes; the fallback's peak is over 500 MB and is reported here, not hidden.
 
-Not a defect: the events file that seemed to stop after `app_started` on the Windows host. Programs started from the Claude desktop app on Windows see a redirected copy of `%APPDATA%`; the copy of the game that hosted the match wrote all 88 lines to the real folder. Starting the same instance twice writes both lines (checked on Windows and Linux). For later reviews: start the game from Explorer or a normal terminal, or read the real folder.
+Not a defect: the events file that seemed to stop after `app_started` on the Windows host.
+Programs started from the Claude desktop app on Windows see a redirected copy of `%APPDATA%`; the copy of the game that hosted the match wrote all 88 lines to the real folder.
+Starting the same instance twice writes both lines (checked on Windows and Linux).
+For later reviews: start the game from Explorer or a normal terminal, or read the real folder.
 
 Not run: any budget on a machine of the reference class (9.1); the match decided on life points between two machines; B7.2 to B7.6 walkthroughs (camera, the failure cases of hosting and joining, every settings group and display mode, the logs of both clients joined); section D's walkthrough of the tools on screen; section E (accessibility) and F (mockup comparison).
 
 ### Results, second milestone
 
-Package 44, 2026-12-13. Linux is a cloud container (4 cores, Xeon, 2.3 GHz), not the reference machine.
+Package 44, 2026-12-13.
+Linux is a cloud container (4 cores, Xeon, 2.3 GHz), not the reference machine.
 
 | Item | Linux | Windows | Four machines |
 | --- | --- | --- | --- |

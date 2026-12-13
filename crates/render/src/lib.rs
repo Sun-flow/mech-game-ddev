@@ -44,6 +44,9 @@ mod mesh;
 pub mod team;
 mod world;
 
-pub use device::{Frame, Renderer, RendererError, SurfaceSize};
+pub use device::Frame;
+pub use device::Renderer;
+pub use device::RendererError;
+pub use device::SurfaceSize;
 pub use frame::FrameInput;
 pub use world::WorldPainter;
