@@ -10,7 +10,6 @@ use protocol::message::{LobbyState, PhaseKind, SeatKind};
 use sim::Slot;
 use sim::rules::{MatchDecision, match_decision};
 
-use crate::command::SurrenderBlocked;
 use crate::match_flow;
 use crate::session::Session;
 use crate::view::{BanStage, BuildStage, Confirmation, PhaseView, Place, ResultClock};
@@ -56,8 +55,6 @@ pub(in crate::online) struct MatchSnap {
     pub(in crate::online) players: Vec<PlayerSnap>,
     /// Whether more than one team is still in the match (R8.30).
     pub(in crate::online) undecided: bool,
-    /// R7.21: whether every other player still in the match is gone.
-    pub(in crate::online) others_gone: bool,
     /// The numbers of the boards of the round the match is in (R16.7): in a
     /// round robin those of the round's pairs, known from the start of its
     /// build phase (R16.4); in every other mode the one board 0 (section
@@ -297,7 +294,6 @@ pub(in crate::online) fn snapshot(session: &Session) -> Stage {
         // state does not hold: the match flow says whether it is decided.
         undecided: match_decision(view.state) == MatchDecision::Undecided
             && !match_flow::is_decided(session),
-        others_gone: view.escape.surrender == Err(SurrenderBlocked::OtherPlayerLeft),
         boards: match &robin {
             Some(robin) => robin.pairs.iter().map(|pair| pair.board).collect(),
             None => vec![0],

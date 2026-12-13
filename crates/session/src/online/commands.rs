@@ -244,7 +244,7 @@ fn costs_a_surrender(session: &Session) -> bool {
         return false;
     };
     let in_a_phase_with_surrender = !matches!(snap.step, Step::Result { .. } | Step::Over);
-    in_a_phase_with_surrender && snap.is_in(snap.local) && !snap.others_gone
+    in_a_phase_with_surrender && snap.is_in(snap.local) && !match_flow::others_are_gone(session)
 }
 
 /// Section 7.3: "A host that leaves, in the lobby or in a match, first

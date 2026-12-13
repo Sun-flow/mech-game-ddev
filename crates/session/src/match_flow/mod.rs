@@ -47,6 +47,7 @@ pub(crate) use flow::first_phase;
 pub(crate) use flow::open_online_lobby;
 #[cfg(test)]
 pub(crate) use flow::open_online_lobby_on;
+pub(crate) use flow::others_are_gone;
 pub(crate) use flow::player_gone;
 pub(crate) use flow::receive;
 pub(crate) use flow::seat_joiner;

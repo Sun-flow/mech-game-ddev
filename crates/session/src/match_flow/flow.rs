@@ -25,6 +25,7 @@ use protocol::message::{self as wire, AiBuilder, PhaseKind};
 use protocol::{MatchId, Message};
 use sim::{LayoutId, MatchState, Slot};
 
+pub(crate) use self::facts::others_are_gone;
 pub(crate) use self::game::first_phase;
 use self::game::{Match, MatchPhase, MatchStep};
 use self::lobby::{Lobby, LobbyStep};
@@ -50,6 +51,7 @@ use crate::session::{Session, SessionConfig};
 use crate::view::{Place, RoundRobinView};
 
 mod exchange;
+mod facts;
 mod fight;
 mod game;
 mod lobby;
