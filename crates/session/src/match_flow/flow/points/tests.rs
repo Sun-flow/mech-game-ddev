@@ -726,6 +726,26 @@ fn r16_3_a_player_who_is_out_counts_in_the_test_of_3000() {
     assert_eq!(client.placings(), [(0, 1), (1, 2), (2, 2), (3, 2)]);
 }
 
+/// The same surrender as above, reaching this client after the round's
+/// end: the points and the winner are the same.
+#[test]
+fn r16_3_a_surrender_heard_after_the_round_gives_the_same_points_and_winner() {
+    let mut client = Client::in_build_1();
+    client.set_points([2_950, 0, 0, 0]);
+    client.exchange(1, &only(0, &[UnitKind::Sniper]));
+    client.fight();
+    client.settle(AttemptStatus::Verified);
+    client.hear(Message::Surrender(Surrender { from: 0 }));
+    assert_eq!(client.points(), [3_050, 0, 0, 0]);
+    client.step(RESULT_MS);
+    client.step(0);
+    let end = client.game_over();
+    assert_eq!(end.outcome, MatchOutcome::Won);
+    assert_eq!(end.winner_team, Some(TeamId(0)));
+    assert_eq!(end.reason, FileEndReason::LifePoints);
+    assert_eq!(client.placings(), [(0, 1), (1, 2), (2, 2), (3, 2)]);
+}
+
 /// "When one player is left in the match, that player wins": the other
 /// three surrender one after another. R16.11: "the winner is always alone
 /// in first place", whatever the points of those who went out.

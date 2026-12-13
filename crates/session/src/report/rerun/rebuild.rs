@@ -46,6 +46,9 @@ pub(super) fn battle_of(
         if state.round != file_round.round {
             return None;
         }
+        if state.layout == LayoutId::Ffa4 {
+            put_out_the_planless(&mut state, &file_round.plans);
+        }
         let nonces = apply_round_plans(&mut state, &file_round.plans);
         if file_round.round == round {
             file_round
@@ -81,6 +84,24 @@ fn apply_ban_lists(state: &mut MatchState, match_id: &MatchId, bans: &[FilePlan]
         }
     }
     apply_bans(state, &ban_vote(match_id, &lists));
+}
+
+/// R16.3: in a free-for-all a player goes out only by surrendering or
+/// forfeiting, and the match goes on without them; the file records no
+/// such out, but a player who is out commits no plan. So a player still in
+/// whose plan a round does not hold is put out before that round, and their
+/// units are in none of its battles. A match file of a duel ends in the
+/// round a player goes out, so this is not needed there.
+fn put_out_the_planless(state: &mut MatchState, plans: &[FilePlan]) {
+    let planless: Vec<Slot> = state
+        .players
+        .iter()
+        .map(|player| player.slot)
+        .filter(|slot| is_in(state, *slot) && !plans.iter().any(|plan| plan.slot == slot.0))
+        .collect();
+    for slot in planless {
+        put_out(state, slot);
+    }
 }
 
 /// R7.9 and R7.11: each revealed plan of a round, in slot order, is decoded,
@@ -156,7 +177,7 @@ mod tests {
     use sim::rules::{apply_plan, begin_round, new_match};
     use sim::{Fx, LayoutId, PlannedPack, RoundPlan, Slot, UnitId, UnitKind, Vec2, WallLayoutId};
 
-    use super::{apply_ban_lists, count_verified_attempt};
+    use super::{apply_ban_lists, count_verified_attempt, put_out_the_planless};
     use crate::match_flow::ban_vote;
 
     /// The life points of every player after round 1 of a match on
@@ -231,6 +252,26 @@ mod tests {
             life_points_after_a_won_round(LayoutId::Test8),
             with_life_points
         );
+    }
+
+    /// R16.3: a player of a free-for-all who surrendered or forfeited
+    /// commits no plan for a later round, and the re-run puts them out
+    /// before it, so their units are not in its battle.
+    #[test]
+    fn r16_3_the_rerun_puts_out_a_player_with_no_plan_in_a_free_for_all() {
+        let mut state = new_match(LayoutId::Ffa4, WallLayoutId::NONE);
+        begin_round(&mut state);
+        let plans: Vec<FilePlan> = [0, 1, 2]
+            .into_iter()
+            .map(|slot| FilePlan {
+                slot,
+                nonce: Nonce([slot; 32]),
+                plan: Vec::new(),
+            })
+            .collect();
+        put_out_the_planless(&mut state, &plans);
+        let out: Vec<bool> = state.players.iter().map(|player| player.out).collect();
+        assert_eq!(out, [false, false, false, true]);
     }
 
     fn ban(slot: u8, kinds: &[UnitKind]) -> FilePlan {
