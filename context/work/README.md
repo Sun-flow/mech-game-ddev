@@ -1,11 +1,14 @@
 # Work files
 
-One file per branch in flight. It tells the next session what the branch is for and where it stopped.
+One file per branch in flight.
+It tells the next session what the branch is for and where it stopped.
 
-- **Name:** the branch name with every character other than a letter, digit, `.`, `_` or `-` replaced by `-`, plus `.md`. Branch `claude/camera-notes` gives `claude-camera-notes.md`.
+- **Name:** the branch name with every character other than a letter, digit, `.`, `_` or `-` replaced by `-`, plus `.md`.
+  Branch `claude/camera-notes` gives `claude-camera-notes.md`.
 - **Added** in the branch's first commit, and pushed at once: that is how work is claimed.
 - **Only its own branch edits it.**
-- **Deleted** in the branch's closing commit, the same commit that adds the log entry. No work file reaches `main`.
+- **Deleted** in the branch's closing commit, the same commit that adds the log entry.
+  No work file reaches `main`.
 - **Numbers** are claimed here first (setup.md, "Parallel branches").
 - About 300 words.
 

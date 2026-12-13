@@ -1,10 +1,14 @@
 # Project context
 
-**Mech Game Dev** is a Mechabellum-like auto-battler RTS in Rust: players plan in turns, then armies fight automatically, in online matches of 2 to 8 players (2 in the first milestone) that must end with the same, confirmable result on every client. It replaced a 2-player prototype from April 2026, whose code stays in git history at the baseline commit. The work went from a brief and rule book (this folder), through design decisions made with treemom, to `SPECS.md` and the build in `crates/`; the first milestone is built and goes to playtesters next. This folder is the project's memory: a new session knows only what is written here and in git.
+**Mech Game Dev** is a Mechabellum-like auto-battler RTS in Rust: players plan in turns, then armies fight automatically, in online matches of 2 to 8 players (2 in the first milestone) that must end with the same, confirmable result on every client.
+It replaced a 2-player prototype from April 2026, whose code stays in git history at the baseline commit.
+The work went from a brief and rule book (this folder), through design decisions made with treemom, to `SPECS.md` and the build in `crates/`; the first milestone is built and goes to playtesters next.
+This folder is the project's memory: a new session knows only what is written here and in git.
 
 ## Start here
 
-Every session reads four files in full, which the root `AGENTS.md` imports: this file, [status.md](status.md) (what works, the current release, known problems), [notes.md](notes.md) (preferences, gotchas, hazards) and [todo.md](todo.md) (the plan; the first unticked box is the next action). Then read [setup.md](setup.md), the session routine, the rules that are easy to break and which source wins, and run `python3 context/check.py`.
+Every session reads four files in full, which the root `AGENTS.md` imports: this file, [status.md](status.md) (what works, the current release, known problems), [notes.md](notes.md) (preferences, gotchas, hazards) and [todo.md](todo.md) (the plan; the first unticked box is the next action).
+Then read [setup.md](setup.md), the session routine, the rules that are easy to break and which source wins, and run `python3 context/check.py`.
 
 Open the rest when the task touches it:
 
@@ -21,7 +25,9 @@ Open the rest when the task touches it:
 
 ## Index
 
-The first four rows are read by every session (the root `AGENTS.md` imports them); the others are opened when the task needs them. A limit is the most words a file, or each entry of a folder, may hold. `check.py` fails a file every session reads that is over its limit and warns on any other; only treemom changes a limit ([setup.md](setup.md), "Keeping this folder small").
+The first four rows are read by every session (the root `AGENTS.md` imports them); the others are opened when the task needs them.
+A limit is the most words a file, or each entry of a folder, may hold.
+`check.py` fails a file every session reads that is over its limit and warns on any other; only treemom changes a limit ([setup.md](setup.md), "Keeping this folder small").
 
 | File or folder | What it holds | Limit |
 | --- | --- | --- |

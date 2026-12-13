@@ -1,14 +1,22 @@
 # Definition of done
 
-Every expectation in [the brief](brief.md) as a numbered, checkable item. A piece of work is done when every item it touches passes its check. Requirements change here first, then in `SPECS.md`, then in checklists (see "Which source wins" in [setup.md](setup.md)).
+Every expectation in [the brief](brief.md) as a numbered, checkable item.
+A piece of work is done when every item it touches passes its check.
+Requirements change here first, then in `SPECS.md`, then in checklists (see "Which source wins" in [setup.md](setup.md)).
 
 **Source column:** a brief section (`B4.1`), `derived` (follows from a brief rule without being stated), `legacy <ID>` (a row of [legacy.md](legacy.md) decided as keep or change), or `decision <file>`.
 
-**Prefixes.** `P` process, `S` spec content, `TC` technical constraints, `HR` hard rules, `UN` units and combat, `CA` camera, `NE` hosting, joining and state sync, `ST` settings and display, `LG` logging, `DV` dev tools and test environment, `VZ` visual proposals, `CQ` code quality and testing, `W` accessibility, `UI` screens and interface. `SPECS.md` keeps `A` for its decisions and assumptions and `AC` for acceptance criteria; `B`, `L` and `Q` belong to the brief, the legacy audit and the open questions. None of those is used here. The brief itself mentions other projects' IDs (W1-W9, A1-A5, V10); they are not this file's.
+**Prefixes.** `P` process, `S` spec content, `TC` technical constraints, `HR` hard rules, `UN` units and combat, `CA` camera, `NE` hosting, joining and state sync, `ST` settings and display, `LG` logging, `DV` dev tools and test environment, `VZ` visual proposals, `CQ` code quality and testing, `W` accessibility, `UI` screens and interface.
+`SPECS.md` keeps `A` for its decisions and assumptions and `AC` for acceptance criteria; `B`, `L` and `Q` belong to the brief, the legacy audit and the open questions.
+None of those is used here.
+The brief itself mentions other projects' IDs (W1-W9, A1-A5, V10); they are not this file's.
 
-**M1** marks items the first milestone must pass. Items without it apply to planning, or wait.
+**M1** marks items the first milestone must pass.
+Items without it apply to planning, or wait.
 
-treemom decided the legacy rows on 2026-12-09 ([decision note](decisions/2026-12-09-legacy-fates.md)). Each row decided as keep or change is an item of its own below, with the source `legacy <ID>`, or is named in the Source column of the item that already covers it (B10.5). The decision note maps every row to its item.
+treemom decided the legacy rows on 2026-12-09 ([decision note](decisions/2026-12-09-legacy-fates.md)).
+Each row decided as keep or change is an item of its own below, with the source `legacy <ID>`, or is named in the Source column of the item that already covers it (B10.5).
+The decision note maps every row to its item.
 
 ## P. Process
 
@@ -107,7 +115,8 @@ treemom decided the legacy rows on 2026-12-09 ([decision note](decisions/2026-12
 
 ## UI. Screens and interface
 
-Each screen of the old game that treemom decided to bring over, redesigned. Layout and controls are specified from the wireframes in `design/wireframes/` once treemom decides the screens row of the design index.
+Each screen of the old game that treemom decided to bring over, redesigned.
+Layout and controls are specified from the wireframes in `design/wireframes/` once treemom decides the screens row of the design index.
 
 | ID | Requirement | Source | How a reviewer checks it |
 | --- | --- | --- | --- |
@@ -192,7 +201,8 @@ Each screen of the old game that treemom decided to bring over, redesigned. Layo
 
 ## CQ. Code quality and testing
 
-Reused from past builds (B8), translated to Rust. They apply to every new or rewritten file; the old code is exempt until it is replaced (B9).
+Reused from past builds (B8), translated to Rust.
+They apply to every new or rewritten file; the old code is exempt until it is replaced (B9).
 
 | ID | Requirement | Source | How a reviewer checks it |
 | --- | --- | --- | --- |
@@ -214,7 +224,9 @@ Reused from past builds (B8), translated to Rust. They apply to every new or rew
 
 ## W. Accessibility
 
-Carried over from the web rule sets named in B8 (the fullest is AgentHub-Dashboard `context/definition-of-done.md` W1 to W9 and its decision note of 2026-11-20), translated to a native game UI as B8 directs. Web-only rules (ARIA attributes, landmarks, skip links, form errors announced through `aria-live`) are not carried over: there is no browser accessibility tree. Screen-reader support is recorded as an open question (Q16).
+Carried over from the web rule sets named in B8 (the fullest is AgentHub-Dashboard `context/definition-of-done.md` W1 to W9 and its decision note of 2026-11-20), translated to a native game UI as B8 directs.
+Web-only rules (ARIA attributes, landmarks, skip links, form errors announced through `aria-live`) are not carried over: there is no browser accessibility tree.
+Screen-reader support is recorded as an open question (Q16).
 
 | ID | Requirement | Source | How a reviewer checks it |
 | --- | --- | --- | --- |

@@ -1,6 +1,9 @@
 # Status
 
-The state of the default branch, `main`. Each item ends with `(YYYY-MM-DD)`, the UTC date it was last seen true; re-date an item only after checking it. Edit this file when what works, the current release, a known problem or an open question changes. Work in flight belongs in [work/](work/README.md), the plan in [todo.md](todo.md).
+The state of the default branch, `main`.
+Each item ends with `(YYYY-MM-DD)`, the UTC date it was last seen true; re-date an item only after checking it.
+Edit this file when what works, the current release, a known problem or an open question changes.
+Work in flight belongs in [work/](work/README.md), the plan in [todo.md](todo.md).
 
 ## Works
 

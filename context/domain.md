@@ -1,6 +1,8 @@
 # Domain
 
-The entities of the game, how they relate, and the consistency rules that any example, test fixture or hard-coded data must satisfy. It describes the game as it stands at the baseline plus what the brief fixes; the design phase may change entities, and this file changes with the decisions. Numbers live in the `SPECS.md` data tables once it exists; until then the baseline code is the reference (Q3).
+The entities of the game, how they relate, and the consistency rules that any example, test fixture or hard-coded data must satisfy.
+It describes the game as it stands at the baseline plus what the brief fixes; the design phase may change entities, and this file changes with the decisions.
+Numbers live in the `SPECS.md` data tables once it exists; until then the baseline code is the reference (Q3).
 
 ## Entities
 
@@ -31,23 +33,33 @@ The entities of the game, how they relate, and the consistency rules that any ex
 
 Any data, example or fixture must satisfy all of these.
 
-1. **Player IDs are canonical.** Every reference to a player is by player ID. No data is keyed by "local", "opponent", "host", "guest" or list position. A match has 2 to 8 distinct player IDs.
-2. **Unit IDs are unique within a match** and are assigned by the owning player's client. A unit's owner never changes.
-3. **Exactly 13 unit kinds exist**, named Striker, Sentinel, Ranger, Scout, Bruiser, Artillery, Chaff, Sniper, Skirmisher, Dragoon, Berserker, Shield, Interceptor (Q1). Each has exactly one pack.
-4. **Pack size = rows x columns**, at least 1. A placed pack lists exactly that many unit IDs.
-5. **Tier = pack cost / 100** and is 1, 2 or 3. Pack cost is a multiple of 100.
+1. **Player IDs are canonical.** Every reference to a player is by player ID.
+   No data is keyed by "local", "opponent", "host", "guest" or list position.
+   A match has 2 to 8 distinct player IDs.
+2. **Unit IDs are unique within a match** and are assigned by the owning player's client.
+   A unit's owner never changes.
+3. **Exactly 13 unit kinds exist**, named Striker, Sentinel, Ranger, Scout, Bruiser, Artillery, Chaff, Sniper, Skirmisher, Dragoon, Berserker, Shield, Interceptor (Q1).
+   Each has exactly one pack.
+4. **Pack size = rows x columns**, at least 1.
+   A placed pack lists exactly that many unit IDs.
+5. **Tier = pack cost / 100** and is 1, 2 or 3.
+   Pack cost is a multiple of 100.
 6. **Value of one unit = pack cost / pack size, rounded down** to a whole number of gold.
 7. **A tech lists the unit kinds it applies to;** a player can own a tech only for a kind on that list, and at most once per kind.
 8. **Tech cost for a kind = 200 + 200 x (techs already owned for that kind).**
-9. **A unit's stats = its kind's base stats with its owner's techs for that kind applied,** in purchase order. Nothing else changes stats at spawn.
+9. **A unit's stats = its kind's base stats with its owner's techs for that kind applied,** in purchase order.
+   Nothing else changes stats at spawn.
 10. **Melee means projectile speed 0.** A kind with a minimum range has minimum range < attack range.
-11. **HP is between 0 and max HP.** A unit with 0 HP is not alive. A dead unit never acts.
+11. **HP is between 0 and max HP.** A unit with 0 HP is not alive.
+    A dead unit never acts.
 12. **Gold never goes negative.** Gold at the start of round n = unspent gold + 200 x n.
-13. **LP starts at 3,000 and only falls.** A player with LP at or below 0 is out; the match ends when one team remains. When every remaining team reaches 0 in the same round, the match is a draw: no winner is recorded (Q35).
+13. **LP starts at 3,000 and only falls.** A player with LP at or below 0 is out; the match ends when one team remains.
+    When every remaining team reaches 0 in the same round, the match is a draw: no winner is recorded (Q35).
 14. **Round damage:** the losing side loses LP equal to the summed unit value (rule 6) of the winner's surviving units.
 15. **Every placed pack lies wholly inside its owner's deploy zone** and overlaps no other pack of that player.
 16. **A banned kind is absent from every player's purchases** in that match.
-17. **For the same inputs, every client's simulation state and result are identical** at every tick. Anything that is not part of the inputs or the simulation state (camera, settings, frame rate, wall-clock time) must not change it.
+17. **For the same inputs, every client's simulation state and result are identical** at every tick.
+    Anything that is not part of the inputs or the simulation state (camera, settings, frame rate, wall-clock time) must not change it.
 18. **No example uses a real person's name or details.** Use "Player 1", "Player 2" or obviously invented names.
 
 Rules 5, 6, 8 and 12 to 14 state the baseline values; if treemom changes a number, the rule's form stays and the number follows the data table.
