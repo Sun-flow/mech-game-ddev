@@ -125,7 +125,7 @@ impl Rig {
         // The view of the match carries the same, for the screens of
         // section 16.8.
         match self.session.view().place {
-            Place::Match(in_match) => assert_eq!(in_match.round_robin.as_ref(), Some(&view)),
+            Place::Match(in_match) => assert_eq!(in_match.round_robin.as_deref(), Some(&view)),
             other => panic!("not in a match: {other:?}"),
         }
         view.board_in_view

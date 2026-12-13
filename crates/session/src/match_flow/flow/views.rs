@@ -54,7 +54,7 @@ impl Match {
             last_digest: self.last_digest,
             last_round: self.last_check,
             match_check: self.match_check(),
-            round_robin: self.round_robin_view(),
+            round_robin: self.round_robin_view().map(Box::new),
         }
     }
 

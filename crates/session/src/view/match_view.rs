@@ -57,8 +57,9 @@ pub struct MatchView<'a> {
     /// What a round robin's screens show besides (section 16.8): the
     /// round's pairs, every board of the battle and how each board of every
     /// round ended, as [`crate::match_flow::round_robin`] gives it. `None`
-    /// in every other mode.
-    pub round_robin: Option<RoundRobinView<'a>>,
+    /// in every other mode. Boxed, so that a match's view stays close in
+    /// size to the lobby's.
+    pub round_robin: Option<Box<RoundRobinView<'a>>>,
 }
 
 /// How the last finished round was confirmed, for the debug overlay (section
