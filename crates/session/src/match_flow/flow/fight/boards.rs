@@ -431,6 +431,8 @@ impl Match {
                     after: player.lp,
                 })
                 .collect(),
+            // R16.3: points are the free-for-all's; a round robin has LP.
+            points: None,
             digest: boards.round_digest(),
             status: None,
             left_ms: 0,
