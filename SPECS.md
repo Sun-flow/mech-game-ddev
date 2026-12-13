@@ -1226,7 +1226,7 @@ Each row is one match file:
 - **Mode:** "Duel", "Duel against the AI" (a duel with an AI seat), "Free-for-all" or "Round robin", from the file's `layout`.
 - **Players:** in a duel the two seats' names in slot order, as "Kestrel vs Halcyon"; a seat whose name is empty reads "Player" and its slot number plus 1 (section 10.1). In a larger match, "4 players" or "8 players".
 - **Rounds:** how many rounds the file holds, as "6 rounds" or "1 round".
-- **Result:** "NAME won" (in a duel the player of the winning team; in a larger match the player placed first), "Draw", "Not finished" (`outcome` 0) or "Could not be completed" (`outcome` 3).
+- **Result:** "NAME won" (in a duel the player of the winning team; in a larger match the player placed first), "Draw", "Not finished" (`outcome` 0) or "Could not be completed" (`outcome` 3, and also `outcome` 1 when no player of the winning team can be found).
 - A file whose `game_version` is not this game's is a disabled row (section 10.1): Played as above, Result "Made by version N: cannot be watched" with the version it names, the other columns empty. A file that cannot be read at all is a disabled row with Played and the Result "Cannot be read". Disabled rows cannot be chosen.
 
 **States.**
@@ -1234,7 +1234,8 @@ Each row is one match file:
 - Back from a replay started here: the match watched is chosen and focus is on the list.
 - A Saved match chosen: Save is disabled.
 - Watch failed (the file was moved or changed since the list was read): the message line reads "That match file could not be read." and the list is read again. A replay that stops on an unreadable part (section 13.3) returns here with the same line.
-- Save failed: the message line reads "That match could not be saved."
+- Save failed, or a file of that name is already in `matches/kept/`: the message line reads "That match could not be saved." and nothing is overwritten.
+- The message line is cleared when the screen is opened from the main menu, and by Watch and Save. The list is read again when the screen is opened from the main menu, after a Watch that failed and after Save, not on the way back from a replay; the chosen match is kept by file name.
 
 **Controls.**
 
