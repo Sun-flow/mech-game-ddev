@@ -33,7 +33,7 @@ use protocol::message::BattleSpeed;
 use protocol::plan::{decode_ban_list, decode_round_plan};
 use protocol::{MatchFile, Nonce};
 use session::Command;
-use session::match_flow::{BattlePacer, at_battle_start, damage_rows};
+use session::match_flow::{BattlePacer, at_battle_start, ban_vote, damage_rows};
 use session::view::{
     BattleView, Confirmation, DamageRow, GameOverView, MatchCheck, MatchEnd, MatchView, OnlineView,
     PhaseView, Place, PlayMode, PlayerView, ResultClock, ResultView, RoundCheck, RoundStatistics,
@@ -310,9 +310,10 @@ impl Replay {
         }
     }
 
-    /// R8.29 and R7.11: each ban list, in slot order, is validated and
-    /// applied; a player whose list is not valid is out.
+    /// R8.29, R16.10 and R7.11: each ban list, in slot order, is validated;
+    /// a player whose list is not valid is out; the vote is applied.
     fn apply_ban_lists(&mut self) {
+        let mut lists = Vec::new();
         for ban in &self.file.bans {
             let slot = Slot(ban.slot);
             if !is_in(&self.state, slot) {
@@ -322,10 +323,12 @@ impl Replay {
                 .ok()
                 .and_then(|numbers| validate_ban_list(&numbers).ok());
             match picks {
-                Some(picks) => apply_bans(&mut self.state, &picks),
+                Some(picks) => lists.push(picks),
                 None => put_out(&mut self.state, slot),
             }
         }
+        // R16.10: the vote over the valid lists is what is banned.
+        apply_bans(&mut self.state, &ban_vote(&self.file.match_id, &lists));
     }
 
     /// Starts the battle of the next round that has one, or Game over after

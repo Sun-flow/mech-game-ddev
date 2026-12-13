@@ -9,7 +9,7 @@
 use protocol::hash::round_seed;
 use protocol::match_file::{AttemptStatus, FilePlan, FileRound};
 use protocol::plan::{decode_ban_list, decode_round_plan};
-use protocol::{MatchFile, Nonce};
+use protocol::{MatchFile, MatchId, Nonce};
 use sim::rules::{
     MatchState, apply_bans, apply_plan, apply_round_result, begin_round, new_match, put_out,
     round_result, validate_ban_list,
@@ -18,6 +18,7 @@ use sim::state::create_battle;
 use sim::{BattleState, LayoutId, Slot, WallLayoutId};
 
 use super::ticks::run_to_end;
+use crate::match_flow::ban_vote;
 
 /// The battle of `round` and `attempt` of `file` as it was created (R8.14),
 /// before any tick and before the fault injection. `None` when the file
@@ -39,7 +40,7 @@ pub(super) fn battle_of(
         return None;
     }
     let mut state = new_match(layout, WallLayoutId(file.walls_in_use));
-    apply_ban_lists(&mut state, &file.bans);
+    apply_ban_lists(&mut state, &file.match_id, &file.bans);
     for file_round in &file.rounds {
         begin_round(&mut state);
         if state.round != file_round.round {
@@ -61,9 +62,11 @@ pub(super) fn battle_of(
     None
 }
 
-/// R8.29 and R7.11: each ban list, in slot order, is validated and applied;
-/// a player whose list is not valid is out.
-fn apply_ban_lists(state: &mut MatchState, bans: &[FilePlan]) {
+/// R8.29, R16.10 and R7.11: each ban list, in slot order, is validated; a
+/// player whose list is not valid is out; the vote over the valid lists is
+/// applied.
+fn apply_ban_lists(state: &mut MatchState, match_id: &MatchId, bans: &[FilePlan]) {
+    let mut lists = Vec::new();
     for ban in bans {
         let slot = Slot(ban.slot);
         if !is_in(state, slot) {
@@ -73,10 +76,11 @@ fn apply_ban_lists(state: &mut MatchState, bans: &[FilePlan]) {
             .ok()
             .and_then(|numbers| validate_ban_list(&numbers).ok());
         match picks {
-            Some(picks) => apply_bans(state, &picks),
+            Some(picks) => lists.push(picks),
             None => put_out(state, slot),
         }
     }
+    apply_bans(state, &ban_vote(match_id, &lists));
 }
 
 /// R7.9 and R7.11: each revealed plan of a round, in slot order, is decoded,
@@ -130,4 +134,54 @@ fn count_verified_attempt(
 /// Whether the player in `slot` is in the match and not out.
 fn is_in(state: &MatchState, slot: Slot) -> bool {
     state.player(slot).is_some_and(|player| !player.out)
+}
+
+#[cfg(test)]
+mod tests {
+    use protocol::match_file::FilePlan;
+    use protocol::plan::encode_ban_list;
+    use protocol::{MatchId, Nonce};
+    use sim::rules::new_match;
+    use sim::{LayoutId, Slot, UnitKind, WallLayoutId};
+
+    use super::apply_ban_lists;
+    use crate::match_flow::ban_vote;
+
+    fn ban(slot: u8, kinds: &[UnitKind]) -> FilePlan {
+        let numbers: Vec<u8> = kinds.iter().map(|kind| *kind as u8).collect();
+        FilePlan {
+            slot,
+            nonce: Nonce([slot; 32]),
+            plan: encode_ban_list(&numbers),
+        }
+    }
+
+    /// R16.10: the re-run bans what the match banned: the vote over the
+    /// valid lists, not every named kind. R7.11: a player whose list is not
+    /// valid is out, and their picks do not count.
+    #[test]
+    fn r16_10_the_rerun_applies_the_ban_vote() {
+        let match_id = MatchId([0x39; 16]);
+        let lists = [
+            vec![UnitKind::Sniper, UnitKind::Chaff],
+            vec![UnitKind::Striker, UnitKind::Dragoon],
+            vec![UnitKind::Scout, UnitKind::Shield],
+        ];
+        let mut bans: Vec<FilePlan> = lists
+            .iter()
+            .zip(0..)
+            .map(|(list, slot)| ban(slot, list))
+            .collect();
+        // Slot 3 names a kind twice: not valid.
+        bans.push(ban(3, &[UnitKind::Ranger, UnitKind::Ranger]));
+        let mut state = new_match(LayoutId::Test8, WallLayoutId::NONE);
+        apply_ban_lists(&mut state, &match_id, &bans);
+
+        let mut expected = ban_vote(&match_id, &lists);
+        assert_eq!(expected.len(), 4);
+        expected.sort();
+        assert_eq!(state.banned, expected);
+        assert!(state.player(Slot(3)).is_some_and(|player| player.out));
+        assert!(state.player(Slot(0)).is_some_and(|player| !player.out));
+    }
 }

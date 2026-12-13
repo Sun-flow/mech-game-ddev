@@ -352,8 +352,11 @@ fn host_is_gone(
             // "A mute lasts as long as the session with that player"
             // (section 10.11), and for this client every session is over.
             online.chat.unmute(HOST);
+            // "Every other player": an AI seat too (R16.9). Its plans are
+            // still worked out here, but the match it played in was the
+            // host's, and nobody is left to start its phases.
             for player in &snap.players {
-                if player.slot != HOST && player.slot != local && player.person {
+                if player.slot != HOST && player.slot != local {
                     match_flow::player_gone(session, player.slot, OutReason::ConnectionLost);
                     online.chat.unmute(player.slot);
                 }

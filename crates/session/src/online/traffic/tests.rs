@@ -9,6 +9,8 @@
 //! (`match_flow::open_online_lobby_on`). Everything else goes through the
 //! public interface, on the table of `tests/support`.
 
+mod larger;
+
 use protocol::event::{ConnectionLostReason, EventKind, PhaseName, PlanInvalidReason};
 use protocol::hash::plan_commitment;
 use protocol::match_file::{AttemptStatus, FileEndReason, MatchOutcome, OutReason};

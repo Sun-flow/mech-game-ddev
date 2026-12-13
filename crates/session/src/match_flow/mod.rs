@@ -5,9 +5,9 @@
 //!
 //! Owned by package 21, which fills in every body in this folder and may add
 //! private submodules beneath its files. This file belongs to the interface:
-//! it only lists the files and re-exports their items. [`damage_rows`] and
-//! [`at_battle_start`] are public because a replay in the game works out the
-//! charts of the result screens with the same code (section 13.3).
+//! it only lists the files and re-exports their items. [`ban_vote`] (R16.10),
+//! [`damage_rows`] and [`at_battle_start`] are public because a replay in the
+//! game works them out with the same code (section 13.3).
 
 mod fault;
 mod flow;
@@ -16,7 +16,7 @@ mod record;
 
 pub use fault::corrupt_if_due;
 pub(crate) use flow::{Flow, advance, command, planning, start_ai_only_match, view};
-pub use flow::{at_battle_start, damage_rows};
+pub use flow::{at_battle_start, ban_vote, damage_rows};
 pub use pacing::BattlePacer;
 
 #[cfg(test)]

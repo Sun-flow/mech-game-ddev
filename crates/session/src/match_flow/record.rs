@@ -6,8 +6,8 @@
 //! [`crate::Output::match_files`].
 
 use protocol::match_file::{
-    AttemptStatus, FileAttempt, FileEndReason, FilePlan, FileRound, FileSeat, MatchOutcome, NOBODY,
-    OutReason,
+    AttemptStatus, FileAttempt, FileEndReason, FilePlacing, FilePlan, FileRound, FileSeat,
+    MatchOutcome, NOBODY, OutReason,
 };
 use protocol::message::{AiBuilder, LobbyState, MatchSettings};
 use protocol::{MatchFile, MatchId, StateDigest};
@@ -112,9 +112,11 @@ impl MatchRecord {
         }
     }
 
-    /// Field 9: how the match ended.
-    pub(super) fn set_outcome(&mut self, end: &MatchEnd) {
+    /// Field 9: how the match ended, with every player's place (section
+    /// 16.7).
+    pub(super) fn set_outcome(&mut self, end: &MatchEnd, placings: Vec<FilePlacing>) {
         self.file.outcome = end.outcome;
+        self.file.placings = placings;
         self.file.winner_team = end.winner_team.map_or(NOBODY, |team| team.0);
         self.file.reason = end.reason;
         self.file.out_slot = end.out_slot.map_or(NOBODY, |slot| slot.0);
