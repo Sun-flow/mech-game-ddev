@@ -53,14 +53,14 @@ For treemom's machines. Results go in "Results, second milestone".
   2. The lobby lists all three modes and shows four seats and only that mode's wall layouts; an added AI can be removed; Start needs every seat filled and ready (AC73).
   3. Play to Game over without surrendering: every machine shows the same points after each round.
   4. The match ends in the round a player first has 3,000 points, with the same placings on all four machines (AC79).
-  5. `mech-harness verify` of each match file exits 0 (see the limit in step 6 below).
+  5. `mech-harness verify` of each match file exits 0, also when a person went out mid-round.
 - [ ] AC81, round robin of eight seats, people and AIs:
   1. The host sets Mode to round robin, turns on draft and ban, three join, and the host adds an AI to each empty seat; every machine bans the same kinds, at most 4 (AC78).
   2. In each build phase every machine shows its own board and opponent.
   3. In each battle every person switches boards with the tabs, Page Down and Page Up; the camera follows, and a board shows the same battle everywhere.
   4. After a player is out, one player fights a copy each round, never the same player twice running.
   5. Play to Game over: the same placings and Rounds panel on all four machines.
-  6. `mech-harness verify` of each match file exits 0. If a person went out during a build phase, or before a round was fought again, a difference from that round on is the limit of section 16.9, not a fault.
+  6. `mech-harness verify` of each match file exits 0, also when a person went out mid-round (A134).
   7. `mech-game --replay` of the file shows every board with its tabs, and the placings.
 - [ ] A round robin with `--debug-corrupt 30` on one machine: every board is fought again, with one report per differing board (AC76)
 
