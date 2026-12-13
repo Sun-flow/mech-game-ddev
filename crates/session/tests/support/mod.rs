@@ -3,8 +3,9 @@
 //! source and a fake clock; and a bare transport end, for what a session
 //! would never say.
 //!
-//! Shared by the test files beside this folder and, through `src/lib.rs`, by
-//! the tests inside the crate, with the small helpers more than one of them
+//! Shared by the test files beside this folder, through `src/lib.rs` by the
+//! tests inside the crate, and by `#[path]` by `harness/tests/leavers.rs` and
+//! `game/src/tools/replay/tests/leavers.rs` (renaming here breaks those), with the small helpers more than one of them
 //! needs. Each names the crate's public items in a module `api` beside this
 //! one.
 

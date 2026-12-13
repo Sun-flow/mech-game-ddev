@@ -80,6 +80,9 @@ pub fn replay(file: &MatchFile) -> Result<Replay, CannotReplay> {
     }
     // Section 16.9: "After the last round it puts out every player of
     // `out_at_end`."
+    // Every player the replay itself has out must be in `out_at_end`, so
+    // that the life-point decision below still checks the replayed LP.
+    replaying.check_out_at_end();
     replaying.put_out_all(&file.out_at_end);
     if layout == LayoutId::Ffa4 {
         replaying.check_points_decision();
@@ -500,6 +503,24 @@ impl Replaying<'_> {
     /// Section 16.9: "Before a replay creates an attempt's battle or
     /// boards, it puts out every player of that attempt's `out` who is not
     /// out yet: their plans stay applied, they have no units (R8.14)".
+    /// Section 16.9: a player the replay has out (on life points, or an
+    /// invalid plan) and the file's `out_at_end` does not list is a
+    /// difference.
+    fn check_out_at_end(&mut self) {
+        let missing: Vec<u8> = self
+            .state
+            .players
+            .iter()
+            .filter(|player| player.out && !self.file.out_at_end.contains(&player.slot.0))
+            .map(|player| player.slot.0)
+            .collect();
+        for slot in missing {
+            self.differ(format!(
+                "the replay has slot {slot} out at the end, but the file's out_at_end does not list it"
+            ));
+        }
+    }
+
     fn put_out_all(&mut self, slots: &[u8]) {
         for slot in slots {
             put_out(&mut self.state, Slot(*slot));

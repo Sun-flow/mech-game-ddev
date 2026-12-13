@@ -130,7 +130,8 @@ fn section_16_9_a_round_robin_with_leavers_verifies_and_gives_the_live_life_poin
 /// last players left were put out by the last round's life points: reason
 /// `lp`, nobody named. With `out_at_end` as the match wrote it, only slot 0
 /// is left and `verify` agrees; without the players who surrendered, the
-/// replayed life points leave several teams in and decide nothing.
+/// replayed life points leave several teams in and decide nothing, and the
+/// players the replay has out (slots 2 and 5) are missing from the file.
 #[test]
 fn section_16_9_verify_judges_life_points_with_the_players_out_at_the_end() {
     let mut file = live_end(&round_robin_with_leavers()).file;
@@ -148,7 +149,9 @@ fn section_16_9_verify_judges_life_points_with_the_players_out_at_the_end() {
     assert_eq!(status, Some(1));
     assert_eq!(
         errors,
-        "difference: the file says the match was decided on life points, but the replayed life points give no decision\n"
+        "difference: the replay has slot 2 out at the end, but the file's out_at_end does not list it\n\
+         difference: the replay has slot 5 out at the end, but the file's out_at_end does not list it\n\
+         difference: the file says the match was decided on life points, but the replayed life points give no decision\n"
     );
 }
 
