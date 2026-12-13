@@ -14,7 +14,7 @@ use sim::Slot;
 use super::judge::{Verdict, judge};
 use super::post;
 use crate::command::Command;
-use crate::match_flow;
+use crate::match_flow::{self, At};
 use crate::online::state::{Client, JoinFailed, Line, Link, Online, Stage, snapshot};
 use crate::session::Session;
 
@@ -491,7 +491,7 @@ fn heard(online: &mut Online, session: &mut Session, bytes: &[u8]) {
             // R7.21: "a surrender takes effect on a client when the message
             // arrives from the host", the local player's own included.
             let leaving = client.leaving_at_ms.is_some();
-            if matches!(snapshot(session), Stage::Match(_)) {
+            if matches!(match_flow::at(session), At::Match { .. }) {
                 match_flow::receive(session, &message);
             }
             if leaving && surrender.from == local.0 {
@@ -556,9 +556,7 @@ fn start_said(online: &mut Online, session: &mut Session, message: &Message) {
     if !matches!(online.link, Link::Client(_)) {
         return;
     }
-    if !matches!(snapshot(session), Stage::Lobby(_))
-        || match_flow::first_phase_awaited(session).is_some()
-    {
+    if match_flow::at(session) != At::Lobby || match_flow::first_phase_awaited(session).is_some() {
         offence(
             online,
             session,
@@ -587,19 +585,19 @@ fn phase_said(online: &mut Online, session: &mut Session, phase: &wire::Phase, m
         return;
     }
     let asked = (phase.round, phase.attempt, phase.phase);
-    let follows = match snapshot(session) {
-        Stage::Menu => return,
-        Stage::Lobby(_) => match match_flow::first_phase_awaited(session) {
+    let follows = match match_flow::at(session) {
+        At::Menu => return,
+        At::Lobby => match match_flow::first_phase_awaited(session) {
             Some(first) => first == asked,
             None => return,
         },
-        Stage::Match(snap) if snap.is_over() => return,
-        Stage::Match(_) if match_flow::phase_that_follows(session) == Some(asked) => true,
-        Stage::Match(_) if match_flow::out_player_may_follow(session, asked) => {
+        At::Match { over: true } => return,
+        At::Match { over: false } if match_flow::phase_that_follows(session) == Some(asked) => true,
+        At::Match { over: false } if match_flow::out_player_may_follow(session, asked) => {
             follow_as_out(online, session, phase, message);
             return;
         }
-        Stage::Match(_) => false,
+        At::Match { over: false } => false,
     };
     if follows {
         match_flow::receive(session, message);
@@ -686,7 +684,7 @@ fn gone_said(online: &mut Online, session: &mut Session, gone: &wire::Gone) {
         }
         return;
     }
-    let in_match = matches!(snapshot(session), Stage::Match(_));
+    let in_match = matches!(match_flow::at(session), At::Match { .. });
     if slot == client.slot {
         if in_match {
             // "A client that receives Gone naming itself goes to Game over

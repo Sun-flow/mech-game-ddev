@@ -10,6 +10,32 @@ use super::Stage;
 use super::game::first_phase;
 use crate::session::Session;
 
+/// The top of the state machine of section 4.1: where the session is,
+/// without what is in it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum At {
+    /// No lobby and no match.
+    Menu,
+    /// The Lobby state.
+    Lobby,
+    /// Every state from Ban to Game over.
+    Match {
+        /// Whether the match is on Game over.
+        over: bool,
+    },
+}
+
+/// Where the session is.
+pub(crate) fn at(session: &Session) -> At {
+    match &session.flow.stage {
+        Stage::Menu => At::Menu,
+        Stage::Lobby(_) => At::Lobby,
+        Stage::Match(game) => At::Match {
+            over: game.is_over(),
+        },
+    }
+}
+
 /// R7.21: whether every other player still in the match the session is in
 /// is gone, which settles a duel: "the other player has left". `false`
 /// outside a match.

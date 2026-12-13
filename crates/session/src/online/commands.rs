@@ -16,7 +16,7 @@ use super::state::{
 use super::traffic::{client, flush, post};
 use crate::command::{Command, Refusal};
 use crate::constants::{FLOW_CONSTANTS, clean_name};
-use crate::match_flow;
+use crate::match_flow::{self, At};
 use crate::output::TransportRequest;
 use crate::session::Session;
 
@@ -47,7 +47,7 @@ pub(crate) fn command(session: &mut Session, command: Command) -> Result<(), Ref
 /// Whether a session can be hosted or joined now: from the main menu, with
 /// no network session and none being made.
 fn at_the_main_menu(online: &Online, session: &Session) -> bool {
-    online.is_off() && matches!(snapshot(session), Stage::Menu)
+    online.is_off() && match_flow::at(session) == At::Menu
 }
 
 /// Section 7.3, "Host match": asks the transport to start a session. The

@@ -41,6 +41,8 @@ pub(crate) use flow::start_ai_only_match;
 pub(crate) use flow::view;
 pub use pacing::BattlePacer;
 
+pub(crate) use flow::At;
+pub(crate) use flow::at;
 pub(crate) use flow::boards_created_from;
 pub(crate) use flow::context;
 pub(crate) use flow::first_phase_awaited;

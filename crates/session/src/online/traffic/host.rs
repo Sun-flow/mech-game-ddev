@@ -12,7 +12,7 @@ use sim::Slot;
 
 use super::judge::{Verdict, judge};
 use super::post;
-use crate::match_flow;
+use crate::match_flow::{self, At};
 use crate::online::state::{Line, Link, Online, Peer, Stage, snapshot, within_chat_rate};
 use crate::session::Session;
 
@@ -164,7 +164,7 @@ pub(super) fn lose(
             reason: loss.event_reason(),
         },
     );
-    let in_match = matches!(snapshot(session), Stage::Match(_));
+    let in_match = matches!(match_flow::at(session), At::Match { .. });
     if let Some(slot) = peer.slot
         && in_match
     {
@@ -336,7 +336,7 @@ pub(super) fn message(
         Message::SetColour(_) | Message::SetReady(_) => {
             // "SetColour or SetReady after Start" is ignored; "SetColour
             // for an entry another seat holds" changes nothing in the flow.
-            if matches!(snapshot(session), Stage::Lobby(_)) {
+            if match_flow::at(session) == At::Lobby {
                 match_flow::receive(session, &message);
             }
         }
@@ -387,10 +387,9 @@ fn first_message(
             return;
         }
     };
-    let stage = snapshot(session);
     let refused = if hello.game_version != session.config.game_version {
         Some(RefuseReason::VersionDiffers)
-    } else if matches!(stage, Stage::Match(_)) {
+    } else if matches!(match_flow::at(session), At::Match { .. }) {
         // "Refuse 3 from Start until the players are back in the lobby
         // (Game over included)".
         Some(RefuseReason::AlreadyStarted)
