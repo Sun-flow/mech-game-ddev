@@ -71,7 +71,7 @@ fn r5_3_and_section_2_4_no_float_clock_random_source_or_unordered_container() {
 }
 
 #[test]
-fn section_5_1_the_crate_depends_on_sim_protocol_and_tracing_only() {
+fn section_5_1_the_crate_depends_on_at_most_sim_protocol_and_tracing() {
     let manifest = fs::read_to_string(crate_dir().join("Cargo.toml")).expect("the manifest");
     let dependencies = manifest
         .split("[dependencies]")
@@ -83,5 +83,12 @@ fn section_5_1_the_crate_depends_on_sim_protocol_and_tracing_only() {
         .filter_map(|line| line.trim().split(['.', '=', ' ']).next())
         .filter(|name| !name.is_empty() && !name.starts_with('#'))
         .collect();
-    assert_eq!(names, ["sim", "protocol", "tracing"]);
+    // A row of section 5.1 is a ceiling (Q291): the crate declares only what
+    // it uses, all of it from this list.
+    for name in &names {
+        assert!(
+            ["sim", "protocol", "tracing"].contains(name),
+            "the ai crate depends on `{name}`"
+        );
+    }
 }
