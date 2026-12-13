@@ -15,7 +15,7 @@ FR is the Results section of [final-review.md](deliverables/final-review.md).
 | Harness `balance`: matrix, techs, mixes and the counter suite, same output twice | `cargo run --release -p harness -- balance matrix` | run on the balance branch, Linux (2026-12-12) |
 | Harness `compare` | `cargo run -p harness -- compare A B` | ? not run since it was built; a run on two mismatch reports would confirm it (2026-12-11) |
 | `mech-bench`: budgets 1 to 4 and 10 within limits | `cargo run --release -p bench` | FR, Linux (2026-12-11) |
-| Test gate: 2,479 passed, 0 failed, 2 ignored | `SPECS.md` 13.8 | package 39 branch, Linux (2026-12-12) |
+| Test gate: 2,519 passed, 0 failed, 2 ignored | `SPECS.md` 13.8 | Replays branch, Linux (2026-12-13) |
 | CI on Windows and Ubuntu with the golden scenarios, on pull requests and pushes to `main`, with a build cache | `.github/workflows/ci.yml` | passed at `58a35d3`, same code as `main` (2026-12-11) |
 
 ## Current release
@@ -44,6 +44,7 @@ The first unticked box of [todo.md](todo.md).
 | Session | With three or more players, a client told `Gone` naming itself stays in the match | (2026-12-11) | [log](log/2026-12-11-0500-online-match-fixes.md) |
 | Feedback | The Feedback screen's look, F8 on screen, and a real browser and file manager starting from it have not been seen (AC69 to AC71 are playtest checks) | (2026-12-11) | [log](log/2026-12-11-1500-package-36-feedback.md) |
 | Units guide | The guide's and the shop stat block's look on screen have not been seen; AC72 is a playtest check | (2026-12-12) | [log](log/2026-12-12-0020-units-guide.md) |
+| Replays | The screen's look has not been seen (AC82); 0.3.0 match files list as "Cannot be read" until the version is raised | (2026-12-13) | [log](log/2026-12-13-0320-replays-screen.md) |
 | Licence | None chosen | (2026-12-11) | `DEVELOPING.md`, "Licence" |
 
 ## Open questions

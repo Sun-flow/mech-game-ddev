@@ -15,6 +15,7 @@ How these notes are kept:
 
 | Type | Area | Change |
 | --- | --- | --- |
+| New | Screens | Replays on the main menu lists the matches you saved and the 20 most recent ones, with the players' names, the mode and the result. Watch plays one in the game and brings you back to the list; Save keeps a recent one for good. Matches from an older version are listed but cannot be watched. |
 
 ## 0.3.0 (2026-12-12)
 

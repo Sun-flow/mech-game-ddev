@@ -35,7 +35,7 @@ Every stage: tests first, from the spec (CQ2, CQ3, CQ4, CQ5, CQ6); the spec lead
 - [x] Feedback form and feedback file, `SPECS.md` 10.14 and 13.10 (LG5, LG6)
 - [x] Units guide and the shop's stat block, `SPECS.md` 10.5 and 10.15 (UI12)
 - [x] Range circles for selected and hovered units, `SPECS.md` 10.5 and 10.6 (UI13)
-- [ ] The Replays screen on the main menu, `SPECS.md` 10.16 and 13.3 (UI14)
+- [x] The Replays screen on the main menu, `SPECS.md` 10.16 and 13.3 (UI14)
 
 ## 4. Final review
 

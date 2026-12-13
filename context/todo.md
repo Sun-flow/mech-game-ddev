@@ -56,7 +56,7 @@ The plan, top to bottom. The first unticked box is the next action. Tick a box i
 
 - [x] Package 36: the feedback form and file (`SPECS.md` 10.14 and 13.10, `deliverables/prototype.md` section 3b); then the root `README.md` section "Report a problem or give feedback" points to it
 - [x] The Units guide and the shop's stat block (playtest finding F1; `SPECS.md` 10.15)
-- [ ] The Replays screen on the main menu (`SPECS.md` 10.16; UI14)
+- [x] The Replays screen on the main menu (`SPECS.md` 10.16; UI14)
 
 ## Phase 8: larger battles (second milestone)
 
