@@ -245,6 +245,19 @@ texts! {
         entry("base.pack.shield", "Shields"),
         entry("base.pack.interceptor", "Interceptors"),
     ];
+
+    /// Section 13.1 (Q296): the message box when the window or the graphics
+    /// cannot be opened at start. `game` shows it, outside the interface.
+    pub const CANNOT_START: TextEntry = entry(
+        "base.cannot_start",
+        "The game could not start: the window or the graphics could not be opened. \
+         Updating the graphics driver may help.",
+    );
+
+    /// Section 13.1 (Q296): the message box's last sentence, left out when the
+    /// log could not be started. FOLDER is the log's folder, as section 13.1
+    /// writes it.
+    pub const CANNOT_START_LOG: TextEntry = entry("base.cannot_start.log", "The log is in FOLDER.");
 }
 
 /// The name of a kind, as the interface shows it: "Striker" (section

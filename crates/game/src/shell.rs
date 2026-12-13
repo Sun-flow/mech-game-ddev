@@ -28,6 +28,7 @@ use winit::monitor::MonitorHandle;
 use winit::raw_window_handle::{HasDisplayHandle, RawDisplayHandle};
 use winit::window::{Fullscreen, Window, WindowId};
 
+use crate::cannot_start::{Failure, Notice};
 use crate::clock::{Clock, FramePacer};
 use crate::core::{Core, Effect, WindowInfo};
 use crate::display::{DisplayPlan, MonitorInfo, SMALLEST_WINDOW};
@@ -35,8 +36,9 @@ use crate::feedback::{Launch, launch_command};
 use crate::input::{KeyPress, KeyRoute};
 use crate::keys::{ctrl_and_alt, drop_typed_text, key_name};
 
-/// The window's title.
-const TITLE: &str = "Mech Game Dev";
+/// The window's title, also the caption of the message box when the game
+/// cannot start (section 13.1).
+pub const TITLE: &str = "Mech Game Dev";
 
 /// How often the list of monitors is read again, in microseconds. The
 /// window library has no event for a monitor that was plugged in or taken
@@ -50,13 +52,15 @@ const MONITOR_CHECK_US: u64 = 2_000_000;
 const UNDRAWN_FRAME_US: u64 = 16_667;
 
 /// Runs the game in its window until it is closed. `clock` is the
-/// program's clock, started when the program started.
-pub fn run(core: Core, clock: Clock) -> ExitCode {
+/// program's clock, started when the program started. `notice` is what the
+/// player is shown should the window or the graphics not open (section
+/// 13.1, Q296).
+pub fn run(core: Core, clock: Clock, notice: &Notice) -> ExitCode {
     let event_loop = match EventLoop::new() {
         Ok(event_loop) => event_loop,
         Err(error) => {
             tracing::error!(%error, "the window system cannot be reached");
-            return ExitCode::FAILURE;
+            return failed(Failure::WindowSystem, notice);
         }
     };
     let mut shell = Shell {
@@ -70,20 +74,31 @@ pub fn run(core: Core, clock: Clock) -> ExitCode {
         opened: Vec::new(),
         monitors_checked_us: 0,
         not_before_us: 0,
-        failed: false,
+        failure: None,
         exit_status: None,
     };
     if let Err(error) = event_loop.run_app(&mut shell) {
         tracing::error!(%error, "the event loop stopped with an error");
-        shell.failed = true;
+        shell.failure.get_or_insert(Failure::EventLoop);
     }
-    if shell.failed {
-        ExitCode::FAILURE
+    if let Some(failure) = shell.failure {
+        // The window is gone by now: the box stands alone.
+        drop(shell);
+        failed(failure, notice)
     } else if let Some(status) = shell.exit_status {
         ExitCode::from(status)
     } else {
         ExitCode::SUCCESS
     }
+}
+
+/// The game stops with a failure: the message box first, where section 13.1
+/// shows one, which the player closes; then the program's status.
+fn failed(failure: Failure, notice: &Notice) -> ExitCode {
+    if notice.shows_box(failure) {
+        crate::cannot_start::show(notice.text());
+    }
+    ExitCode::FAILURE
 }
 
 /// The game with its window.
@@ -104,8 +119,8 @@ struct Shell {
     /// No frame starts before this time: set after a frame that could not
     /// be drawn.
     not_before_us: u64,
-    /// Whether the game stops because it cannot draw.
-    failed: bool,
+    /// Why the game stops because it cannot draw, if it does.
+    failure: Option<Failure>,
     /// The exit status the bench scene asked for (section 9.3).
     exit_status: Option<u8>,
 }
@@ -144,11 +159,11 @@ impl ApplicationHandler for Shell {
             }
             Err(Unopened::Window(error)) => {
                 tracing::error!(%error, "the window cannot be opened");
-                self.fail(event_loop);
+                self.fail(event_loop, Failure::Window);
             }
             Err(Unopened::Renderer(error)) => {
                 tracing::error!(%error, "the game cannot draw");
-                self.fail(event_loop);
+                self.fail(event_loop, Failure::Graphics);
             }
         }
     }
@@ -345,7 +360,7 @@ impl Shell {
             Ok(false) => self.not_before_us = self.clock.now_us() + UNDRAWN_FRAME_US,
             Err(error) => {
                 tracing::error!(%error, "the game can no longer draw");
-                self.fail(event_loop);
+                self.fail(event_loop, Failure::Drawing);
             }
         }
     }
@@ -453,8 +468,9 @@ impl Shell {
     }
 
     /// The game cannot draw: it closes, and the program's status says so.
-    fn fail(&mut self, event_loop: &ActiveEventLoop) {
-        self.failed = true;
+    /// The first failure is the one that counts.
+    fn fail(&mut self, event_loop: &ActiveEventLoop, failure: Failure) {
+        self.failure.get_or_insert(failure);
         event_loop.exit();
     }
 }

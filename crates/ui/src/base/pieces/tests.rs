@@ -33,7 +33,7 @@ fn the_base_texts_are_sound() {
         .collect::<Vec<_>>();
     assert!(!base.is_empty());
     assert_eq!(text_table_problems(&base), Vec::<String>::new());
-    assert_eq!(TEXT.len(), 48 + 2 * sim::UnitKind::COUNT);
+    assert_eq!(TEXT.len(), 50 + 2 * sim::UnitKind::COUNT);
 }
 
 /// A placeholder is filled only where it is a word of its own, and a value
@@ -1113,6 +1113,27 @@ fn section_12_1_and_12_2_kind_and_pack_names() {
         ]
     );
     for entry in KIND_NAMES.iter().chain(PACK_NAMES.iter()) {
+        assert!(TEXT.contains(entry), "{} is in the base's part", entry.key);
+    }
+}
+
+/// Section 13.1 (Q296): the message box when the game cannot start reads
+/// "The game could not start: the window or the graphics could not be
+/// opened. Updating the graphics driver may help. The log is in FOLDER.",
+/// whose last sentence is left out when the log could not be started. Both
+/// parts are in the base's part of the table, which `game` reads.
+#[test]
+fn section_13_1_the_texts_of_the_message_box_when_the_game_cannot_start() {
+    assert_eq!(
+        crate::base::CANNOT_START.english,
+        "The game could not start: the window or the graphics could not be opened. \
+         Updating the graphics driver may help."
+    );
+    assert_eq!(
+        crate::base::CANNOT_START_LOG.english,
+        "The log is in FOLDER."
+    );
+    for entry in [&CANNOT_START, &CANNOT_START_LOG] {
         assert!(TEXT.contains(entry), "{} is in the base's part", entry.key);
     }
 }

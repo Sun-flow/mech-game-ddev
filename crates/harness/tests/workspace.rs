@@ -49,44 +49,53 @@ fn table_names(manifest: &str) -> Vec<String> {
 }
 
 /// Section 5.1: the crates, and for each what it may depend on in the
-/// workspace, the outside crates it may use, and its development-only
-/// dependencies.
+/// workspace, the outside crates it may use, the outside crates it may use
+/// on Windows only, and its development-only dependencies.
 struct Row {
     name: &'static str,
     workspace: &'static [&'static str],
     outside: &'static [&'static str],
+    windows: &'static [&'static str],
     development: &'static [&'static str],
 }
+
+/// The one table a crate declares its Windows-only dependencies in.
+const WINDOWS_TABLE: &str = "target.'cfg(windows)'.dependencies";
 
 const CRATES: [Row; 13] = [
     Row {
         name: "sim",
         workspace: &[],
         outside: &[],
+        windows: &[],
         development: &[],
     },
     Row {
         name: "protocol",
         workspace: &["sim"],
         outside: &["serde", "postcard", "blake3"],
+        windows: &[],
         development: &["proptest"],
     },
     Row {
         name: "net",
         workspace: &["protocol"],
         outside: &["iroh", "tokio"],
+        windows: &[],
         development: &[],
     },
     Row {
         name: "ai",
         workspace: &["sim", "protocol"],
         outside: &[],
+        windows: &[],
         development: &[],
     },
     Row {
         name: "session",
         workspace: &["sim", "protocol", "net", "ai"],
         outside: &[],
+        windows: &[],
         development: &["proptest"],
     },
     Row {
@@ -99,30 +108,35 @@ const CRATES: [Row; 13] = [
             "tracing-log",
             "directories",
         ],
+        windows: &[],
         development: &[],
     },
     Row {
         name: "settings",
         workspace: &[],
         outside: &["serde", "toml", "directories"],
+        windows: &[],
         development: &[],
     },
     Row {
         name: "camera",
         workspace: &[],
         outside: &[],
+        windows: &[],
         development: &[],
     },
     Row {
         name: "render",
         workspace: &["sim", "camera", "settings"],
         outside: &["wgpu", "bytemuck"],
+        windows: &[],
         development: &["toml"],
     },
     Row {
         name: "ui",
         workspace: &["sim", "protocol", "session", "settings", "camera", "render"],
         outside: &["egui"],
+        windows: &[],
         development: &["egui_kittest", "toml"],
     },
     Row {
@@ -139,25 +153,28 @@ const CRATES: [Row; 13] = [
             "pollster",
             "getrandom",
         ],
+        windows: &["win-msgbox"],
         development: &[],
     },
     Row {
         name: "harness",
         workspace: &["sim", "protocol", "ai", "session", "net", "gamelog"],
         outside: &["serde_json"],
+        windows: &[],
         development: &[],
     },
     Row {
         name: "bench",
         workspace: &["sim", "protocol"],
         outside: &[],
+        windows: &[],
         development: &[],
     },
 ];
 
 /// Section 2.2: the outside crates and their exact versions. `kira` is
 /// marked [Later] and is not in the manifest until its milestone.
-const VERSIONS: [(&str, &str); 22] = [
+const VERSIONS: [(&str, &str); 23] = [
     ("wgpu", "30.0.2"),
     ("winit", "0.30.13"),
     ("egui", "0.38.0"),
@@ -179,6 +196,7 @@ const VERSIONS: [(&str, &str); 22] = [
     ("bytemuck", "1.25.2"),
     ("pollster", "1.0.3"),
     ("getrandom", "0.4.4"),
+    ("win-msgbox", "0.2.2"),
     ("proptest", "1.12.0"),
 ];
 
@@ -248,6 +266,27 @@ fn section_5_1_each_crate_depends_on_at_most_what_its_row_lists() {
             row.name
         );
 
+        // A crate its row allows on Windows only is declared in the Windows
+        // table alone, and that table names nothing else.
+        let windows = table(&manifest, WINDOWS_TABLE);
+        let windows_allowed = set(row.windows);
+        let windows_names: BTreeSet<String> = windows
+            .iter()
+            .map(|(key, _)| key.trim_end_matches(".workspace").to_string())
+            .collect();
+        let beyond: Vec<&String> = windows_names.difference(&windows_allowed).collect();
+        assert!(
+            beyond.is_empty(),
+            "[{WINDOWS_TABLE}] of {} names what its row does not allow on Windows: {beyond:?}",
+            row.name
+        );
+        let everywhere: Vec<&String> = names.intersection(&windows_allowed).collect();
+        assert!(
+            everywhere.is_empty(),
+            "[dependencies] of {} names what its row allows on Windows only: {everywhere:?}",
+            row.name
+        );
+
         let development = table(&manifest, "dev-dependencies");
         let names: BTreeSet<String> = development
             .iter()
@@ -262,7 +301,7 @@ fn section_5_1_each_crate_depends_on_at_most_what_its_row_lists() {
         );
 
         // Versions and features live in the root manifest only.
-        for (key, value) in declared.iter().chain(&development) {
+        for (key, value) in declared.iter().chain(&windows).chain(&development) {
             assert!(
                 key.ends_with(".workspace") && value == "true",
                 "{}: `{key} = {value}` is not `name.workspace = true`",
@@ -272,15 +311,17 @@ fn section_5_1_each_crate_depends_on_at_most_what_its_row_lists() {
 
         // No other way to depend on something.
         for name in table_names(&manifest) {
+            let windows_table = name == WINDOWS_TABLE && !row.windows.is_empty();
             assert!(
                 !name.contains("dependencies")
                     || name == "dependencies"
-                    || name == "dev-dependencies",
+                    || name == "dev-dependencies"
+                    || windows_table,
                 "{}: unexpected table [{name}]",
                 row.name
             );
             assert!(
-                !name.starts_with("target"),
+                !name.starts_with("target") || windows_table,
                 "{}: unexpected table [{name}]",
                 row.name
             );

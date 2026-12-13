@@ -5,6 +5,7 @@
 // Other systems ignore the attribute.
 #![windows_subsystem = "windows"]
 
+mod cannot_start;
 mod cli;
 mod clock;
 mod core;
@@ -69,6 +70,15 @@ fn main() -> ExitCode {
             Arc::new(NoLog)
         }
     };
+    // Section 13.1 (Q296): what the player is shown should the window or
+    // the graphics not open. It names the log's folder, which is never
+    // written to the log.
+    let log_folder = log.folders().map(|folders| folders.logs);
+    let notice = cannot_start::Notice::new(
+        &options,
+        log_folder.as_deref(),
+        std::env::home_dir().as_deref(),
+    );
     // Section 13.2 (Q295): from here on a panic leaves its cause in the
     // diagnostics file.
     crash::install(Arc::clone(&log));
@@ -105,5 +115,5 @@ fn main() -> ExitCode {
     );
     // `--replay` and `--bench-scene` start once the game exists.
     tools::start(&options, &mut core);
-    shell::run(core, clock)
+    shell::run(core, clock, &notice)
 }

@@ -28,5 +28,9 @@ pollster.workspace = true
 getrandom.workspace = true
 tracing.workspace = true
 
+# Section 13.1 (Q296): the message box when the game cannot start.
+[target.'cfg(windows)'.dependencies]
+win-msgbox.workspace = true
+
 [lints]
 workspace = true
