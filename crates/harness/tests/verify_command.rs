@@ -260,6 +260,8 @@ fn section_13_5_a_life_point_decision_the_replay_gives_verifies() {
     file.outcome = MatchOutcome::Won;
     file.winner_team = winner.0;
     file.reason = FileEndReason::LifePoints;
+    // Section 16.9: `out_at_end` lists the loser, as the match writes it.
+    file.out_at_end = vec![1];
     let verified = verify("verify-lp-true", &file);
     assert_eq!(verified.status, Some(0), "{}", verified.stderr);
 
@@ -397,6 +399,8 @@ fn both_out_file() -> MatchFile {
     file.outcome = MatchOutcome::Draw;
     file.winner_team = NOBODY;
     file.reason = FileEndReason::BothOut;
+    // Section 16.9: `out_at_end` lists both players, as the match writes it.
+    file.out_at_end = vec![0, 1];
     file
 }
 

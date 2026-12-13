@@ -3,21 +3,54 @@
 //! of a match file ... uses what the file records, so that it matches the
 //! live match also when a player went out mid-round."
 //!
-//! The matches are played by sessions on the in-memory transport, with the
-//! table of `session`'s own tests; the file is the one client 0 wrote at
-//! Game over.
+//! The matches were played by sessions on the in-memory transport, with the
+//! table of `session`'s own tests; the harness has no transport (section
+//! 5.1), so their files are read from `tests/fixtures/`, each the file client
+//! 0 wrote at Game over, with the live match's life points and points beside
+//! it. `session`'s test `section_16_9_the_harness_fixtures_are_the_live_matches`
+//! keeps them those of the live matches.
 
 mod common;
-mod api {
-    pub use session::*;
-}
-#[path = "../../session/tests/support/mod.rs"]
-mod support;
 
 use common::{harness, stdout_of, write_match_file};
+use protocol::MatchFile;
 use protocol::hash::to_hex;
-use protocol::match_file::{FileEndReason, NOBODY, OutReason};
-use support::leavers::{free_for_all_with_a_leaver, live_end, round_robin_with_leavers};
+use protocol::match_file::{FileEndReason, NOBODY, OutReason, decode_match_file};
+
+/// A match's file and the live match's numbers, in slot order.
+struct LiveEnd {
+    file: MatchFile,
+    life_points: Vec<i32>,
+    points: Vec<u32>,
+}
+
+/// The fixture `name`: `name.mgm` and `name.txt` in `tests/fixtures/`.
+fn live_end(name: &str) -> LiveEnd {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+    let bytes = std::fs::read(dir.join(format!("{name}.mgm"))).expect("the fixture");
+    let file = decode_match_file(&bytes).expect("a match file");
+    let numbers = std::fs::read_to_string(dir.join(format!("{name}.txt"))).expect("the fixture");
+    let line = |word: &str| -> Vec<String> {
+        numbers
+            .lines()
+            .find_map(|line| line.strip_prefix(word))
+            .expect("the line")
+            .split_whitespace()
+            .map(str::to_string)
+            .collect()
+    };
+    LiveEnd {
+        file,
+        life_points: line("lp ")
+            .iter()
+            .map(|n| n.parse().expect("a number"))
+            .collect(),
+        points: line("points ")
+            .iter()
+            .map(|n| n.parse().expect("a number"))
+            .collect(),
+    }
+}
 
 /// `verify FILE`: its status, standard output and error stream.
 fn verify(path: &str) -> (Option<i32>, String, String) {
@@ -44,7 +77,7 @@ fn lines_of<'a>(text: &'a str, word: &str) -> Vec<Vec<&'a str>> {
 /// prints are those of the match (R16.3).
 #[test]
 fn section_16_9_a_free_for_all_with_a_leaver_verifies_and_gives_the_live_points() {
-    let live = live_end(&free_for_all_with_a_leaver());
+    let live = live_end("leaver-ffa");
     let path = write_match_file("leaver-ffa.mgm", &live.file);
     let (status, printed, errors) = verify(&path);
     assert_eq!(errors, "");
@@ -76,7 +109,7 @@ fn section_16_9_a_free_for_all_with_a_leaver_verifies_and_gives_the_live_points(
 /// file's attempt, and the last one holds the life points of the match.
 #[test]
 fn section_16_9_a_round_robin_with_leavers_verifies_and_gives_the_live_life_points() {
-    let live = live_end(&round_robin_with_leavers());
+    let live = live_end("leaver-rr");
     let file = &live.file;
     let path = write_match_file("leaver-rr.mgm", file);
     let (status, printed, errors) = verify(&path);
@@ -134,7 +167,7 @@ fn section_16_9_a_round_robin_with_leavers_verifies_and_gives_the_live_life_poin
 /// players the replay has out (slots 2 and 5) are missing from the file.
 #[test]
 fn section_16_9_verify_judges_life_points_with_the_players_out_at_the_end() {
-    let mut file = live_end(&round_robin_with_leavers()).file;
+    let mut file = live_end("leaver-rr").file;
     file.reason = FileEndReason::LifePoints;
     file.out_slot = NOBODY;
     file.out_reason = OutReason::None;
@@ -160,7 +193,7 @@ fn section_16_9_verify_judges_life_points_with_the_players_out_at_the_end() {
 /// of the rounds before it, then the sentence, and exits with status 1.
 #[test]
 fn section_16_9_a_round_robin_round_without_pairs_cannot_be_replayed() {
-    let mut file = live_end(&round_robin_with_leavers()).file;
+    let mut file = live_end("leaver-rr").file;
     let whole = stdout_of(&["run", &write_match_file("leaver-rr-whole.mgm", &file)]);
     file.rounds[1].pairs.clear();
     let path = write_match_file("leaver-rr-no-pairs.mgm", &file);

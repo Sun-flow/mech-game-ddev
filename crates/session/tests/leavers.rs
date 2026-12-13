@@ -207,3 +207,52 @@ fn section_16_9_the_rerun_of_a_free_for_all_puts_out_the_attempts_out() {
     nobody_out.rounds[0].attempts[1].out.clear();
     assert!(!rerun(&request(nobody_out)).self_consistent);
 }
+
+/// The harness cannot play a match itself (section 5.1 gives it no
+/// transport), so its tests of `run` and `verify` on these matches read the
+/// files from `crates/harness/tests/fixtures/`: each match's file as client
+/// 0 wrote it at Game over, and beside it the life points and points of the
+/// live match. This test keeps them those of the live matches. Run it with
+/// `MECH_WRITE_FIXTURES=1` to write them again after a change to the match
+/// file or to the matches.
+#[test]
+fn section_16_9_the_harness_fixtures_are_the_live_matches() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../harness/tests/fixtures");
+    let write = std::env::var_os("MECH_WRITE_FIXTURES").is_some();
+    for (name, table) in [
+        ("leaver-ffa", free_for_all_with_a_leaver()),
+        ("leaver-rr", round_robin_with_leavers()),
+    ] {
+        let live = live_end(&table);
+        let bytes = encode_match_file(&live.file);
+        let numbers = format!(
+            "lp {}\npoints {}\n",
+            live.life_points
+                .iter()
+                .map(i32::to_string)
+                .collect::<Vec<_>>()
+                .join(" "),
+            live.points
+                .iter()
+                .map(u32::to_string)
+                .collect::<Vec<_>>()
+                .join(" "),
+        );
+        let file_path = dir.join(format!("{name}.mgm"));
+        let numbers_path = dir.join(format!("{name}.txt"));
+        if write {
+            std::fs::write(&file_path, &bytes).expect("write the fixture");
+            std::fs::write(&numbers_path, &numbers).expect("write the fixture");
+        }
+        assert_eq!(
+            std::fs::read(&file_path).expect("the fixture"),
+            bytes,
+            "{name}.mgm is not the live match's file: run this test with MECH_WRITE_FIXTURES=1"
+        );
+        assert_eq!(
+            std::fs::read_to_string(&numbers_path).expect("the fixture"),
+            numbers,
+            "{name}.txt is not the live match's numbers: run this test with MECH_WRITE_FIXTURES=1"
+        );
+    }
+}
