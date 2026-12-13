@@ -14,8 +14,10 @@ use crate::view::ChatLine;
 mod snapshot;
 mod watch;
 
+#[cfg(test)]
+pub(super) use snapshot::PlayerSnap;
 pub(super) use snapshot::{MatchSnap, Stage, Step, snapshot};
-pub(super) use watch::{Battle, Lateness, Received, Watch};
+pub(super) use watch::{Battle, BoardDigests, Lateness, Received, Watch};
 
 /// Section 10.11: chat shows the last 50 messages.
 const CHAT_LINES_SHOWN: usize = 50;

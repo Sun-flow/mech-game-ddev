@@ -177,26 +177,43 @@ fn judge_digest(
         return Verdict::Offence("Digest whose tick is not a multiple of 30 and that is not last");
     }
     let slot = Slot(digest.from);
-    if watch
-        .battle
-        .from(slot)
-        .any(|received| received.digest.tick == digest.tick)
-    {
-        return Verdict::Offence("a second Digest for the same round, attempt and tick");
-    }
-    // A player who is out is not compared with (R8.30).
+    // Section 16.5: "two cases come before the board is looked at: a
+    // `Digest` from a player who is out is ignored whatever its board,
+    // since a player who is out is not compared with (R8.30)".
     if !snap.is_in(slot) {
         return Verdict::Ignore;
     }
-    watch.battle.received.push(Received {
-        digest: ReportDigest {
-            player: slot,
-            tick: digest.tick,
-            last: digest.last,
-            digest: digest.digest,
-        },
-        same: None,
-    });
+    if !snap.boards.contains(&digest.board) {
+        // "A client whose own player is out ignores a `Digest` for a board
+        // it does not have, since it follows the host's phases (R7.7) and
+        // may not hold the round's pairs."
+        if !snap.is_in(snap.local) {
+            return Verdict::Ignore;
+        }
+        // "A `Digest` for a board that the round does not have is a
+        // protocol error". Outside a round robin the round has board 0.
+        return Verdict::Offence("Digest for a board the round does not have");
+    }
+    if watch.battle.board(digest.board).is_some_and(|board| {
+        board
+            .from(slot)
+            .any(|received| received.digest.tick == digest.tick)
+    }) {
+        return Verdict::Offence("a second Digest for the same round, attempt and tick");
+    }
+    watch
+        .battle
+        .board_mut(digest.board)
+        .received
+        .push(Received {
+            digest: ReportDigest {
+                player: slot,
+                tick: digest.tick,
+                last: digest.last,
+                digest: digest.digest,
+            },
+            same: None,
+        });
     Verdict::Kept
 }
 

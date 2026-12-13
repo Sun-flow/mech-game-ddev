@@ -1,5 +1,6 @@
 //! The fixed-size values of the protocol and every BLAKE3 hash (SPECS.md
-//! rules R6.27, R7.8 to R7.10, R8.31, R16.9 and R16.10, and section 13.4).
+//! rules R6.27, R7.8 to R7.10, R8.31, R16.4, R16.6, R16.9 and R16.10, and
+//! sections 13.4 and 16.9).
 //!
 //! Every hash input is a plain concatenation of the listed byte strings, with
 //! BLAKE3 in its plain hashing mode; the text labels are ASCII without a
@@ -221,4 +222,46 @@ pub fn ai_nonce(match_id: &MatchId, round: u32, attempt: u8, slot: u8) -> Nonce 
 /// BLAKE3(`mgd/bans/1`, the match ID).
 pub fn ban_order_seed(match_id: &MatchId) -> u64 {
     first_u64(&hash_of(&[b"mgd/bans/1", &match_id.0]))
+}
+
+/// R16.4: the seed of the generator that pairs one round of a round robin:
+/// the first 8 bytes, as a little-endian `u64`, of BLAKE3(`mgd/pairs/1`, the
+/// match ID, the round as `u32` little-endian).
+pub fn pairs_seed(match_id: &MatchId, round: u32) -> u64 {
+    first_u64(&hash_of(&[
+        b"mgd/pairs/1",
+        &match_id.0,
+        &round.to_le_bytes(),
+    ]))
+}
+
+/// R16.6: the seed of one board's battle: the first 8 bytes, as a
+/// little-endian `u64`, of BLAKE3(`mgd/board/1`, the match ID, the round as
+/// `u32` little-endian, the attempt as one byte, the board number as one
+/// byte, then the nonces of the board).
+///
+/// `nonces` are "the N of the pair's two players in slot order, or for a
+/// copy the N of the real player and then that of the copied player", as the
+/// caller orders them; "a player with no plan applied this round adds no N".
+pub fn board_seed(match_id: &MatchId, round: u32, attempt: u8, board: u8, nonces: &[Nonce]) -> u64 {
+    let round_bytes = round.to_le_bytes();
+    let attempt_and_board = [attempt, board];
+    let mut parts: Vec<&[u8]> = vec![
+        b"mgd/board/1",
+        &match_id.0,
+        &round_bytes,
+        &attempt_and_board,
+    ];
+    parts.extend(nonces.iter().map(|nonce| nonce.0.as_slice()));
+    first_u64(&hash_of(&parts))
+}
+
+/// Section 16.9: the digest the match file holds for an attempt of a round
+/// robin: the first 16 bytes of BLAKE3(`mgd/round/1`, every board's final
+/// digest in board order, 16 bytes each). The round's result code (R6.27) is
+/// its start.
+pub fn round_digest(board_digests: &[StateDigest]) -> StateDigest {
+    let mut parts: Vec<&[u8]> = vec![b"mgd/round/1"];
+    parts.extend(board_digests.iter().map(|digest| digest.0.as_slice()));
+    StateDigest(first_bytes(&hash_of(&parts)))
 }

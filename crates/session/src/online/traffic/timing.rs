@@ -72,11 +72,13 @@ fn late_from(
         }
         // 4: "their last digest is missing and the observer's own battle
         // ended", with a whole battle more "if one of their digests already
-        // differed in this attempt".
+        // differed in this attempt". In a round robin the observer's
+        // battle has ended when every board has, and a player owes one
+        // `last` digest per board (R16.7).
         let battle = &watch.battle;
-        if let Some(end) = battle.ended
+        if let Some(end) = battle.ended(&snap.boards)
             && snap.current() == Some((battle.round, battle.attempt))
-            && !battle.has_last(slot)
+            && !battle.has_last(slot, &snap.boards)
         {
             let longer_ms = if battle.differed(slot) {
                 longest_battle_ms()

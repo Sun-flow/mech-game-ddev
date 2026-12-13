@@ -203,7 +203,8 @@ impl GameLog {
     }
 
     /// Writes a mismatch report as
-    /// `reports/mismatch-XXXXXXXX-rN-aM.json`
+    /// `reports/mismatch-XXXXXXXX-rN-aM.json`, or with `-bB` before the
+    /// ending for a board of a round robin
     /// (`protocol::report::report_file_name`).
     pub fn save_report(&self, report: MismatchReport) {
         self.send(Job::SaveReport { report });
@@ -570,7 +571,7 @@ impl Writer {
     }
 
     fn save_report(&mut self, report: &MismatchReport) {
-        let name = report_file_name(&report.match_id, report.round, report.attempt);
+        let name = report_file_name(&report.match_id, report.round, report.attempt, report.board);
         let text = report_to_json(report).to_string();
         let written = fs::create_dir_all(&self.folders.reports).and_then(|()| {
             files::write_replacing(&self.folders.reports.join(name), text.as_bytes())

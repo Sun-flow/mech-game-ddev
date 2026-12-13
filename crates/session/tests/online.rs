@@ -1730,11 +1730,13 @@ fn plays_a_match_to_the_end(seed: u64, delay: net::DelayModel) {
             .iter()
             .filter_map(|event| match event.kind {
                 EventKind::DigestReceived {
+                    board,
                     player,
                     last,
                     digest,
                     same,
                 } => {
+                    assert_eq!(board, 0);
                     assert_eq!(player, Slot(sender as u8));
                     assert!(same, "{event:?}");
                     Some((event.context, last, digest))
@@ -1900,6 +1902,7 @@ fn section_13_2_digest_received_carries_the_player_the_tick_and_the_verdict() {
             assert_eq!(event.context.attempt, Some(0));
             assert_eq!(event.context.tick, Some(tick));
             let EventKind::DigestReceived {
+                board: 0,
                 player,
                 last,
                 digest,
@@ -2239,7 +2242,7 @@ fn a_corrupted_client_gives_a_replay_and_then_no_result(seed: u64, delay: net::D
                 event.kind,
                 EventKind::Mismatch {
                     board: 0,
-                    report: report_file_name(&match_id, 1, attempt)
+                    report: report_file_name(&match_id, 1, attempt, 0)
                 }
             );
             assert_eq!(event.context.round, Some(1));
@@ -3907,6 +3910,7 @@ fn r7_19_a_digest_for_a_tick_not_reached_is_kept_and_one_with_no_counterpart_dif
     assert_eq!(
         received[0].kind,
         EventKind::DigestReceived {
+            board: 0,
             player: Slot(1),
             last: false,
             digest: StateDigest([0xAB; 16]),

@@ -74,6 +74,15 @@ impl MatchRecord {
         });
     }
 
+    /// The plans of the latest round as they were revealed, in slot order:
+    /// each player's nonce is the N of R7.9 and R16.6.
+    pub(super) fn latest_plans(&self) -> &[FilePlan] {
+        self.file
+            .rounds
+            .last()
+            .map_or(&[], |round| round.plans.as_slice())
+    }
+
     /// A battle of the latest round starts: its attempt is in the file from
     /// now on, not finished, at tick 0.
     pub(super) fn start_attempt(&mut self, attempt: u8) {

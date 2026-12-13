@@ -573,6 +573,7 @@ fn digest_sent_and_received_carry_tick_last_and_digest() {
         json_of(
             battle_context(),
             EventKind::DigestReceived {
+                board: 0,
                 player: Slot(1),
                 last: true,
                 digest: digest(),
@@ -581,6 +582,7 @@ fn digest_sent_and_received_carry_tick_last_and_digest() {
         ),
         with_battle_context(json!({
             "ev": "digest_received",
+            "board": 0,
             "player": 1,
             "last": true,
             "digest": DIGEST_HEX,
@@ -592,6 +594,7 @@ fn digest_sent_and_received_carry_tick_last_and_digest() {
 #[test]
 fn battle_ended_lists_survivors_per_player() {
     let event = EventKind::BattleEnded {
+        board: 0,
         survivors: vec![
             PlayerCount {
                 player: Slot(0),
@@ -608,6 +611,7 @@ fn battle_ended_lists_survivors_per_player() {
         json_of(battle_context(), event),
         with_battle_context(json!({
             "ev": "battle_ended",
+            "board": 0,
             "survivors": [{"player": 0, "count": 0}, {"player": 1, "count": 17}],
             "digest": DIGEST_HEX,
         }))
@@ -1004,6 +1008,22 @@ fn section_16_9_round_robin_events_carry_their_board() {
         let json = json_of(round_context(), result);
         assert_eq!(json["board"], json!(board));
         assert_eq!(json["points"], Value::Null);
+        // "`digest_received` and `battle_ended` gain `board` in the same
+        // way".
+        let received = EventKind::DigestReceived {
+            board,
+            player: Slot(1),
+            last: false,
+            digest: digest(),
+            same: true,
+        };
+        assert_eq!(json_of(battle_context(), received)["board"], json!(board));
+        let ended = EventKind::BattleEnded {
+            board,
+            survivors: vec![],
+            digest: digest(),
+        };
+        assert_eq!(json_of(battle_context(), ended)["board"], json!(board));
     }
 }
 
