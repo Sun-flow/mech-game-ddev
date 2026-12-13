@@ -28,6 +28,7 @@ use sim::{LayoutId, MatchState, Slot};
 pub(crate) use self::game::first_phase;
 use self::game::{Match, MatchPhase, MatchStep};
 use self::lobby::{Lobby, LobbyStep};
+pub use self::placings::{OutHow, WentOut};
 pub use self::points::{PointsGain, points_decision, points_gained};
 pub use self::round_robin::{
     PairingHistory, board_result, counted_units, create_board, half_turned,

@@ -1082,6 +1082,8 @@ texts! {
             "settings.action.battle_inspect_previous",
             "Inspect previous unit",
         ),
+        entry("settings.action.battle_next_board", "Next board"),
+        entry("settings.action.battle_previous_board", "Previous board"),
         entry("settings.action.chat_open", "Open chat"),
         entry("settings.action.gameover_rematch", "Rematch"),
         entry(

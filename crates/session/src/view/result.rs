@@ -6,7 +6,7 @@
 //! 13.7). A round or a match that could not be verified still says so here
 //! (HR3).
 
-use protocol::event::{LpChange, PointsChange};
+use protocol::event::{LpChange, Placing, PointsChange};
 use protocol::match_file::{AttemptStatus, FileEndReason, MatchOutcome, OutReason};
 use sim::{BattleState, PackId, RoundOutcome, RoundResult, Slot, TeamId, UnitKind};
 
@@ -138,6 +138,10 @@ pub struct GameOverView<'a> {
     pub statistics: &'a [RoundStatistics],
     /// Whether Rematch is available: not once a player is gone (R7.16).
     pub rematch_available: bool,
+    /// R16.11: every player's place, in place order, players who share a
+    /// place in slot order: the placings table at the top of the screen
+    /// (section 16.7).
+    pub placings: &'a [Placing],
 }
 
 /// One round of the match statistics (UI11): what the three charts of the

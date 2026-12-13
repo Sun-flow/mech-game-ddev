@@ -68,6 +68,10 @@ pub(super) struct Match {
     /// What a round robin keeps besides (section 16.3): the round's pairs,
     /// and what the next round is paired by. Empty in every other mode.
     pub(super) robin: Robin,
+    /// R16.11: every player's place, in place order, once the match is on
+    /// Game over; empty before. Game over's table shows them (section
+    /// 16.7).
+    pub(super) placings: Vec<Placing>,
 }
 
 /// One player of a match.
@@ -274,6 +278,7 @@ impl Match {
             last_check: None,
             last_digest: None,
             robin: Robin::default(),
+            placings: Vec::new(),
         };
         // `match_started` is outside any round, whatever the first phase is.
         game.log_in_match(ctx, started);

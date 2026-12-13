@@ -19,8 +19,8 @@ use egui::{
 use protocol::match_file::{AttemptStatus, FileEndReason, MatchOutcome, OutReason};
 use session::Command;
 use session::view::{
-    GameOverView, MatchView, PhaseView, Place, PlayMode, PlayerRoundStatistics, PlayerView,
-    RoundStatistics, RoundSummary,
+    BoardOutcome, GameOverView, MatchView, OutHow, PhaseView, Place, PlayMode,
+    PlayerRoundStatistics, PlayerView, RoundBoards, RoundStatistics, RoundSummary,
 };
 use settings::Action;
 use sim::{MatchState, PackId, RoundOutcome, Slot, TeamId, UnitId, UnitKind};
@@ -30,9 +30,9 @@ use crate::Screen;
 use crate::base::context::{ScreenContext, text};
 use crate::base::focus::{self, Group, GroupAxis};
 use crate::base::pieces::{
-    Looks, NAME, NUMBER, SWATCH_POINTS, alert_words, fill, kind_name, match_entry, match_name,
-    pack_name, paint_kind_icon, paint_swatch, raw_sum, team_colour, team_swatch, thousands,
-    warning_sign,
+    Looks, NAME, NUMBER, SWATCH_POINTS, YOU, alert_words, copy_of, fill, is_free_for_all,
+    is_larger, kind_name, match_entry, match_name, pack_name, paint_kind_icon, paint_swatch,
+    raw_sum, team_colour, team_swatch, thousands, warning_sign,
 };
 use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{
@@ -252,6 +252,47 @@ texts! {
 
     /// Section 10.8: Main menu.
     pub const MAIN_MENU: TextEntry = entry("game_over.main_menu", "Main menu");
+
+    /// Section 16.8: the reason of a free-for-all decided on points (R16.3;
+    /// the mockup).
+    pub const REACHED_POINTS: TextEntry = entry(
+        "game_over.reached_points",
+        "NAME reached POINTS points in round N",
+    );
+
+    /// Section 16.8: the heading of the placings table (R16.11).
+    pub const PLACINGS: TextEntry = entry("game_over.placings", "Placings");
+
+    /// The placings table's columns (the mockup): the place.
+    pub const PLACE: TextEntry = entry("game_over.place", "Place");
+
+    /// The placings table's column of players.
+    pub const PLAYER: TextEntry = entry("game_over.player", "Player");
+
+    /// The placings table's column of how each player finished.
+    pub const HOW: TextEntry = entry("game_over.how", "How");
+
+    /// The placings table's column of life points at the end.
+    pub const LP_AT_END: TextEntry = entry("game_over.lp_at_end", "LP at the end");
+
+    /// The placings table's column of points, in a free-for-all.
+    pub const POINTS: TextEntry = entry("game_over.points", "Points");
+
+    /// The placings table: how the winner finished.
+    pub const HOW_WINNER: TextEntry = entry("game_over.how.winner", "winner");
+
+    /// The placings table: how a player went out (R16.11), on life points.
+    pub const HOW_LP: TextEntry = entry("game_over.how.lp", "0 LP in round N");
+
+    /// The placings table: a player who surrendered.
+    pub const HOW_SURRENDERED: TextEntry =
+        entry("game_over.how.surrendered", "surrendered in round N");
+
+    /// The placings table: a player who forfeited.
+    pub const HOW_FORFEITED: TextEntry = entry("game_over.how.forfeited", "forfeited in round N");
+
+    /// Section 16.8: a round robin's Rounds panel, the column of a board.
+    pub const BOARD_WINNER: TextEntry = entry("game_over.board_winner", "Board N winner");
 }
 
 /// The placeholder of the kept file's name.
@@ -324,6 +365,29 @@ pub fn reason(in_match: &MatchView<'_>, over: &GameOverView<'_>) -> Option<(Stri
     };
     match end.reason {
         FileEndReason::None => None,
+        // R16.3: a free-for-all decided on points has the reason `lp`, "the
+        // round's score decided it": the winner reached 3,000 points.
+        FileEndReason::LifePoints if is_free_for_all(in_match) => {
+            let winner = end
+                .winner_team
+                .and_then(|team| team_player(in_match, team))?;
+            let points = thousands(i64::from(
+                sim::data::rule_constants().free_for_all_winning_points,
+            ));
+            Some((
+                fill(
+                    &REACHED_POINTS,
+                    &[
+                        (NAME, &match_name(in_match, winner.slot)),
+                        ("POINTS", &points),
+                        (NUMBER, &round),
+                    ],
+                ),
+                Some(winner.slot),
+            ))
+        }
+        // A round robin's placings say who went out on LP, and when.
+        FileEndReason::LifePoints if is_larger(in_match) => None,
         FileEndReason::LifePoints => {
             // The player out on life points is the one not on the winning
             // team; the file names no one for this reason.
@@ -409,6 +473,53 @@ pub fn round_status(summary: &RoundSummary, debug_tools: bool) -> Option<&'stati
         AttemptStatus::Verified | AttemptStatus::NotFinished => return None,
     };
     Some(text(entry))
+}
+
+/// Section 16.8: how a player finished, in the placings table: "winner",
+/// "0 LP in round n", "surrendered in round n", "forfeited in round n", or
+/// nothing for a player still in at the end who did not win.
+pub fn placing_how(in_match: &MatchView<'_>, over: &GameOverView<'_>, slot: Slot) -> String {
+    let player = in_match.players.iter().find(|player| player.slot == slot);
+    if let Some(out) = player.and_then(|player| player.went_out) {
+        let entry = match out.how {
+            OutHow::LifePoints => &HOW_LP,
+            OutHow::Surrender => &HOW_SURRENDERED,
+            OutHow::Forfeit(_) => &HOW_FORFEITED,
+        };
+        return fill(entry, &[(NUMBER, &out.round.to_string())]);
+    }
+    let won = over.end.outcome == MatchOutcome::Won
+        && player.is_some_and(|player| Some(player.team) == over.end.winner_team);
+    if won {
+        text(&HOW_WINNER).to_string()
+    } else {
+        String::new()
+    }
+}
+
+/// Section 16.8: a board's winner in a round robin's Rounds panel, and the
+/// player whose swatch goes with it: the winner's name, "copy of NAME" when
+/// the copy won, or "Draw".
+pub fn board_winner(in_match: &MatchView<'_>, board: &BoardOutcome) -> (String, Option<Slot>) {
+    let pair = &board.pair;
+    match board.outcome {
+        Some(RoundOutcome::Win) => {
+            let winner = board.winner_team.and_then(|team| {
+                [pair.seat0, pair.seat1]
+                    .into_iter()
+                    .find(|slot| team_player(in_match, team).is_some_and(|p| p.slot == *slot))
+            });
+            match winner {
+                Some(slot) if pair.copy && slot == pair.seat1 => {
+                    (copy_of(in_match, slot), Some(slot))
+                }
+                Some(slot) => (match_name(in_match, slot), Some(slot)),
+                None => (text(&ROUND_DRAW).to_string(), None),
+            }
+        }
+        Some(RoundOutcome::Draw | RoundOutcome::Timeout) => (text(&ROUND_DRAW).to_string(), None),
+        None => (text(&ROUND_NOT_FINISHED).to_string(), None),
+    }
 }
 
 /// What a best pack is best at.
@@ -702,6 +813,10 @@ const BUTTON_POINTS: f32 = 240.0;
 /// Where the window is at least this wide, the three panels stand side by
 /// side, as in the mockup.
 const THREE_COLUMNS_POINTS: f32 = 1180.0;
+/// Where the screen of a round robin is at least this wide, its Rounds
+/// panel, a column per board, and the damage by unit kind stand side by
+/// side (the mockup).
+const ROUND_ROBIN_ROUNDS_BESIDE_POINTS: f32 = 1600.0;
 /// Where it is at least this wide, the rounds and the best packs stand side
 /// by side above the statistics.
 const TWO_COLUMNS_POINTS: f32 = 600.0;
@@ -946,6 +1061,11 @@ fn contents(
     }
     ui.add_space(ITEM_SPACING_POINTS * 2.0);
 
+    if is_larger(in_match) {
+        larger_contents(ui, parts, over, state, room);
+        ui.add_space(ITEM_SPACING_POINTS);
+        return;
+    }
     if over.rounds.is_empty() && over.statistics.is_empty() {
         ui.vertical_centered(|ui| {
             ui.label(RichText::new(text(&NO_ROUNDS)).color(colour(COLOURS.muted_text)));
@@ -977,6 +1097,210 @@ fn contents(
         panel(ui, width, |ui| statistics(ui, parts, over, state, room));
     }
     ui.add_space(ITEM_SPACING_POINTS);
+}
+
+/// Section 16.8 (Q279, Q284, Q286): the panels of a match of more than two
+/// players: at the top the placings table with the best packs beside it,
+/// the match statistics' army value and tech share below them, and below
+/// those, reached by scrolling, the Rounds panel and the damage by unit
+/// kind.
+fn larger_contents(
+    ui: &mut Ui,
+    parts: Parts<'_, '_>,
+    over: &GameOverView<'_>,
+    state: &mut State,
+    room: f32,
+) {
+    let width = ui.available_width();
+    let gap = ITEM_SPACING_POINTS * 2.0;
+    // The placings and the best packs side by side only where both fit, as
+    // the three panels of a duel do; a round robin's Rounds panel, a column
+    // per board, needs more room still.
+    let side_by_side = width >= THREE_COLUMNS_POINTS;
+    let bottom_side_by_side = if parts.in_match.round_robin.is_some() {
+        width >= ROUND_ROBIN_ROUNDS_BESIDE_POINTS
+    } else {
+        side_by_side
+    };
+    let wide = ((width - gap) * 0.55).floor();
+    if side_by_side {
+        ui.horizontal_top(|ui| {
+            panel(ui, wide, |ui| placings_table(ui, parts, over));
+            let rest = ui.available_width();
+            panel(ui, rest, |ui| best_packs(ui, parts));
+        });
+    } else {
+        panel(ui, width, |ui| placings_table(ui, parts, over));
+        ui.add_space(gap);
+        panel(ui, width, |ui| best_packs(ui, parts));
+    }
+    if over.rounds.is_empty() && over.statistics.is_empty() {
+        return;
+    }
+    ui.add_space(gap);
+    panel(ui, width, |ui| line_charts(ui, parts, over, state));
+    ui.add_space(gap);
+    let rounds = |ui: &mut Ui| match parts.in_match.round_robin.as_deref() {
+        Some(robin) => board_rounds_table(ui, parts, robin.rounds, over.rounds),
+        None => rounds_table(ui, parts, over.rounds),
+    };
+    if bottom_side_by_side {
+        let half = ((width - gap) / 2.0).floor();
+        ui.horizontal_top(|ui| {
+            panel(ui, half, rounds);
+            let rest = ui.available_width();
+            panel(ui, rest, |ui| {
+                kind_damage_panel(ui, parts, over, state, room)
+            });
+        });
+    } else {
+        panel(ui, width, rounds);
+        ui.add_space(gap);
+        panel(ui, width, |ui| {
+            kind_damage_panel(ui, parts, over, state, room)
+        });
+    }
+}
+
+/// Section 16.8 with R16.11: the placings table: each player's place,
+/// swatch and name ("you" after the local player's, whose row is
+/// marked); in a free-for-all their points; otherwise how they finished
+/// and their LP at the end.
+fn placings_table(ui: &mut Ui, parts: Parts<'_, '_>, over: &GameOverView<'_>) {
+    let in_match = parts.in_match;
+    let points = is_free_for_all(in_match);
+    heading(ui, &PLACINGS);
+    let rows: Vec<(u8, Slot)> = if over.placings.is_empty() {
+        // Before the placings are known (a match file that ended without
+        // them): every player, in slot order, with no place.
+        in_match
+            .players
+            .iter()
+            .map(|player| (0, player.slot))
+            .collect()
+    } else {
+        over.placings
+            .iter()
+            .map(|placing| (placing.place, placing.player))
+            .collect()
+    };
+    egui::Grid::new("game_over_placings")
+        .num_columns(if points { 3 } else { 4 })
+        .striped(false)
+        .spacing(Vec2::new(
+            ITEM_SPACING_POINTS * 3.0,
+            ITEM_SPACING_POINTS / 2.0,
+        ))
+        .show(ui, |ui| {
+            ui.label(muted(text(&PLACE)).small());
+            ui.label(muted(text(&PLAYER)).small());
+            if points {
+                ui.label(muted(text(&POINTS)).small());
+            } else {
+                ui.label(muted(text(&HOW)).small());
+                ui.label(muted(text(&LP_AT_END)).small());
+            }
+            ui.end_row();
+            for (place, slot) in rows {
+                let local = slot == in_match.local_slot;
+                let words = |words: String| {
+                    let words = RichText::new(words);
+                    if local { words.strong() } else { words }
+                };
+                ui.label(words(if place == 0 {
+                    String::new()
+                } else {
+                    place.to_string()
+                }));
+                ui.horizontal(|ui| {
+                    team_swatch(ui, &parts.looks, match_entry(in_match, slot), parts.weight);
+                    ui.label(words(match_name(in_match, slot)));
+                    if local {
+                        ui.label(muted(text(&YOU)).small());
+                    }
+                });
+                let player = in_match.players.iter().find(|player| player.slot == slot);
+                if points {
+                    let value = player.map_or(0, |player| player.points);
+                    ui.label(words(thousands(i64::from(value))));
+                } else {
+                    let how = placing_how(in_match, over, slot);
+                    if how == text(&HOW_WINNER) {
+                        ui.label(RichText::new(how).color(colour(COLOURS.success)));
+                    } else {
+                        ui.label(words(how));
+                    }
+                    let lp = in_match.state.player(slot).map_or(0, |player| player.lp);
+                    ui.label(words(thousands(i64::from(lp))));
+                }
+                ui.end_row();
+            }
+        });
+}
+
+/// Section 16.8: a round robin's Rounds panel: for each round, the winner
+/// of each board, or "Draw"; and the words for a round that did not count.
+fn board_rounds_table(
+    ui: &mut Ui,
+    parts: Parts<'_, '_>,
+    rounds: &[RoundBoards],
+    summaries: &[RoundSummary],
+) {
+    heading(ui, &ROUNDS);
+    let boards = rounds
+        .iter()
+        .map(|round| round.boards.len())
+        .max()
+        .unwrap_or(0);
+    egui::Grid::new("game_over_board_rounds")
+        .num_columns(boards + 2)
+        .spacing(Vec2::new(ITEM_SPACING_POINTS * 2.0, ITEM_SPACING_POINTS))
+        .show(ui, |ui| {
+            ui.label(muted(text(&ROUND)).small());
+            for board in 1..=boards {
+                ui.label(muted(&fill(&BOARD_WINNER, &[(NUMBER, &board.to_string())])).small());
+            }
+            ui.label("");
+            ui.end_row();
+            for round in rounds {
+                ui.label(round.round.to_string());
+                for index in 0..boards {
+                    match round.boards.get(index) {
+                        Some(board) => {
+                            let (words, slot) = board_winner(parts.in_match, board);
+                            match slot {
+                                Some(slot) => parts.player(ui, slot, RichText::new(words)),
+                                None => {
+                                    ui.label(muted(&words));
+                                }
+                            }
+                        }
+                        None => {
+                            ui.label("");
+                        }
+                    }
+                }
+                let summary = summaries
+                    .iter()
+                    .find(|summary| summary.round == round.round)
+                    .copied()
+                    .unwrap_or(RoundSummary {
+                        round: round.round,
+                        outcome: None,
+                        winner_team: None,
+                        status: round.status,
+                    });
+                match round_status(&summary, parts.debug_tools) {
+                    Some(status) => {
+                        ui.horizontal(|ui| alert_words(ui, status));
+                    }
+                    None => {
+                        ui.label("");
+                    }
+                }
+                ui.end_row();
+            }
+        });
 }
 
 /// A line centred across the screen, with a swatch or the warning sign in
@@ -1120,33 +1444,72 @@ fn statistics(
     state: &mut State,
     room: f32,
 ) {
+    line_charts(ui, parts, over, state);
+    ui.add_space(ITEM_SPACING_POINTS);
+    kind_damage_panel(ui, parts, over, state, room);
+}
+
+/// UI11: "Match statistics": the legend and the two line charts.
+fn line_charts(ui: &mut Ui, parts: Parts<'_, '_>, over: &GameOverView<'_>, state: &mut State) {
     let in_match = parts.in_match;
     heading(ui, &STATISTICS);
-    ui.horizontal_wrapped(|ui| {
-        for player in &in_match.players {
-            let (rect, _) = ui.allocate_exact_size(Vec2::new(36.0, SWATCH_POINTS), Sense::hover());
-            let painter = ui.painter();
-            let y = rect.center().y;
-            let stroke = Stroke::new(2.0, parts.team_colour(player.slot));
-            paint_line(
-                painter,
-                &[Pos2::new(rect.left(), y), Pos2::new(rect.right(), y)],
-                stroke,
-                player.slot,
-            );
-            paint_marker(painter, rect.center(), stroke.color, player.slot);
-            parts.player(
-                ui,
-                player.slot,
-                RichText::new(match_name(in_match, player.slot)),
-            );
-            ui.add_space(ITEM_SPACING_POINTS);
-        }
-    });
+    // The legend: one entry per player, in as many columns as fit (a match
+    // of more than two players has up to eight, section 16.8).
+    let body = font(&TextStyle::Body);
+    let spacing = ui.spacing().item_spacing.x;
+    let entry_width = in_match
+        .players
+        .iter()
+        .map(|player| {
+            ui.painter()
+                .layout_no_wrap(
+                    match_name(in_match, player.slot),
+                    body.clone(),
+                    Color32::WHITE,
+                )
+                .size()
+                .x
+        })
+        .fold(0.0, f32::max)
+        + 36.0
+        + SWATCH_POINTS
+        + 3.0 * spacing
+        + ITEM_SPACING_POINTS;
+    let columns = ((ui.available_width() / (entry_width + ITEM_SPACING_POINTS)).floor() as usize)
+        .clamp(1, in_match.players.len().max(1));
+    egui::Grid::new("game_over_legend")
+        .num_columns(columns)
+        .spacing(Vec2::new(ITEM_SPACING_POINTS, ITEM_SPACING_POINTS / 2.0))
+        .show(ui, |ui| {
+            for (index, player) in in_match.players.iter().enumerate() {
+                ui.horizontal(|ui| {
+                    let (rect, _) =
+                        ui.allocate_exact_size(Vec2::new(36.0, SWATCH_POINTS), Sense::hover());
+                    let painter = ui.painter();
+                    let y = rect.center().y;
+                    let stroke = Stroke::new(2.0, parts.team_colour(player.slot));
+                    paint_line(
+                        painter,
+                        &[Pos2::new(rect.left(), y), Pos2::new(rect.right(), y)],
+                        stroke,
+                        player.slot,
+                    );
+                    paint_marker(painter, rect.center(), stroke.color, player.slot);
+                    parts.player(
+                        ui,
+                        player.slot,
+                        RichText::new(match_name(in_match, player.slot)),
+                    );
+                });
+                if (index + 1) % columns == 0 {
+                    ui.end_row();
+                }
+            }
+        });
     ui.add_space(ITEM_SPACING_POINTS);
     let width = ui.available_width();
     let gap = ITEM_SPACING_POINTS * 2.0;
-    let [army, tech, damage] = &mut state.charts;
+    let [army, tech, _] = &mut state.charts;
     if width >= 2.0 * 280.0 + gap {
         let half = (width - gap) / 2.0;
         ui.horizontal_top(|ui| {
@@ -1165,7 +1528,18 @@ fn statistics(
         ui.add_space(ITEM_SPACING_POINTS);
         line_chart(ui, parts, Line::Tech, over.statistics, tech);
     }
-    ui.add_space(ITEM_SPACING_POINTS);
+}
+
+/// UI11: "Damage by unit kind" with its chooser.
+fn kind_damage_panel(
+    ui: &mut Ui,
+    parts: Parts<'_, '_>,
+    over: &GameOverView<'_>,
+    state: &mut State,
+    room: f32,
+) {
+    let in_match = parts.in_match;
+    let damage = &mut state.charts[2];
     let chooser = state.chooser.get_or_insert_with(|| {
         Group::starting_at(
             in_match

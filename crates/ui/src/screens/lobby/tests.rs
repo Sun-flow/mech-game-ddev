@@ -60,11 +60,88 @@ fn settings(walls: u8, draft_ban: bool, ai_builder: AiBuilder) -> MatchSettings 
 
 /// A lobby as the view lends it, kept for the whole test.
 fn lobby_state(seats: Vec<Seat>, settings: MatchSettings) -> &'static LobbyState {
+    lobby_on(0, seats, settings)
+}
+
+/// A lobby on the layout numbered `layout` (section 16.1).
+fn lobby_on(layout: u8, seats: Vec<Seat>, settings: MatchSettings) -> &'static LobbyState {
     Box::leak(Box::new(LobbyState {
-        layout: 1,
+        layout,
         settings,
         seats,
     }))
+}
+
+/// An AI seat with a made-up name (section 16.4).
+fn named_ai(slot: u8, name: &str, colour: u8) -> Seat {
+    Seat {
+        name: name.to_string(),
+        ..ai(slot, colour)
+    }
+}
+
+/// The host of an online round robin (section 16.8, the mockup): five
+/// people, an empty seat and two AI seats.
+fn host_round_robin() -> View<'static> {
+    let lobby = lobby_on(
+        3,
+        vec![
+            person(0, "Kestrel", 1, false),
+            person(1, "Halcyon", 2, true),
+            person(2, "Marlin", 3, true),
+            person(3, "Juniper", 4, false),
+            person(4, "Osprey", 5, true),
+            empty(5),
+            named_ai(6, "Anvil", 7),
+            named_ai(7, "Bastion", 8),
+        ],
+        settings(2, true, AiBuilder::Random),
+    );
+    view(
+        PlayMode::Online,
+        0,
+        lobby,
+        Err(StartBlocked::SeatsNotFilled),
+        Some(invite()),
+    )
+}
+
+/// The host of an online free-for-all: two people, an AI and an empty
+/// seat, walls random.
+fn host_free_for_all() -> View<'static> {
+    let lobby = lobby_on(
+        2,
+        vec![
+            person(0, "Kestrel", 1, false),
+            person(1, "Halcyon", 2, true),
+            named_ai(2, "Anvil", 3),
+            empty(3),
+        ],
+        settings(WALLS_RANDOM, false, AiBuilder::Random),
+    );
+    view(
+        PlayMode::Online,
+        0,
+        lobby,
+        Err(StartBlocked::SeatsNotFilled),
+        Some(invite()),
+    )
+}
+
+/// A free-for-all against the AI with no network (section 16.4): three
+/// named AI seats.
+fn against_ai_free_for_all() -> View<'static> {
+    let lobby = lobby_on(
+        2,
+        vec![
+            person(0, "Kestrel", 1, false),
+            named_ai(1, "Anvil", 2),
+            named_ai(2, "Bastion", 3),
+            named_ai(3, "Cinder", 4),
+        ],
+        settings(WALLS_OFF, false, AiBuilder::Random),
+    );
+    view(PlayMode::AgainstAi, 0, lobby, Ok(()), None)
 }
 
 /// An invite as the host shows it.
@@ -224,6 +301,16 @@ fn r11_8_every_state_passes_the_checks() {
         },
         show,
     );
+}
+
+/// AC73 with R11.8: a round robin's eight seats, with Add AI and Remove,
+/// and a free-for-all against the AI pass the checks at every scale.
+#[test]
+fn r11_8_the_larger_lobbies_pass_the_checks() {
+    let round_robin = host_round_robin();
+    check_screen(&round_robin, State::default, show);
+    let free_for_all = against_ai_free_for_all();
+    check_screen(&free_for_all, State::default, show);
 }
 
 /// Outside a lobby the screen draws and asks nothing.
@@ -678,4 +765,257 @@ fn section_10_3_the_lobby_stays_left_of_the_docked_chat() {
             );
         }
     }
+}
+
+// ---------------------------------------------------------------------------
+// The modes and AI seats (sections 16.4, 16.5 and 16.8; AC73).
+// ---------------------------------------------------------------------------
+
+fn layouts_sent(harness: &Harness<'_, Shown<Rec>>) -> Vec<LayoutId> {
+    commands(harness)
+        .into_iter()
+        .filter_map(|command| match command {
+            Command::SetLayout(layout) => Some(layout),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Section 16.8: "A Mode setting, the first of the match settings", with
+/// the three modes' names; the host steps it with the arrows, which asks
+/// for the layout (section 16.5).
+#[test]
+fn section_16_8_the_mode_setting() {
+    let view = host_online(Err(StartBlocked::NotAllReady));
+    let mut harness = harness(&view);
+    let mode = harness
+        .get_by_role_and_label(Role::SpinButton, "Mode")
+        .value();
+    assert_eq!(mode.as_deref(), Some("Duel (2 players)"));
+    press_on_setting(&mut harness, "Mode", Key::ArrowRight);
+    press_on_setting(&mut harness, "Mode", Key::ArrowLeft);
+    assert_eq!(layouts_sent(&harness), [LayoutId::Ffa4, LayoutId::Rr8]);
+    // The setting comes first: before Terrain walls in the Tab order.
+    let spins: Vec<String> = harness
+        .query_all_by_role(Role::SpinButton)
+        .filter_map(|node| node.accesskit_node().label())
+        .collect();
+    assert_eq!(spins.first().map(String::as_str), Some("Mode"));
+
+    let round_robin = host_round_robin();
+    let harness = self::harness(&round_robin);
+    let mode = harness
+        .get_by_role_and_label(Role::SpinButton, "Mode")
+        .value();
+    assert_eq!(mode.as_deref(), Some("Round robin (8 players)"));
+    let free_for_all = host_free_for_all();
+    let harness = self::harness(&free_for_all);
+    let mode = harness
+        .get_by_role_and_label(Role::SpinButton, "Mode")
+        .value();
+    assert_eq!(mode.as_deref(), Some("Free-for-all (4 players)"));
+}
+
+/// Section 16.5: a layout that cannot be chosen is stepped over: with a
+/// person in seat 5 of a round robin neither the duel nor the free-for-all
+/// has their seat, so the Mode setting asks for nothing.
+#[test]
+fn section_16_5_a_layout_that_cannot_be_chosen_is_stepped_over() {
+    let lobby = lobby_on(
+        3,
+        vec![
+            person(0, "Kestrel", 1, false),
+            empty(1),
+            empty(2),
+            empty(3),
+            person(4, "Osprey", 5, false),
+            empty(5),
+            empty(6),
+            empty(7),
+        ],
+        settings(WALLS_OFF, false, AiBuilder::Random),
+    );
+    let view = view(
+        PlayMode::Online,
+        0,
+        lobby,
+        Err(StartBlocked::SeatsNotFilled),
+        None,
+    );
+    let mut harness = harness(&view);
+    press_on_setting(&mut harness, "Mode", Key::ArrowRight);
+    press_on_setting(&mut harness, "Mode", Key::ArrowLeft);
+    assert!(layouts_sent(&harness).is_empty());
+
+    // With the person in seat 3 only, the free-for-all can be chosen and
+    // the duel is stepped over.
+    let lobby = lobby_on(
+        3,
+        vec![
+            person(0, "Kestrel", 1, false),
+            empty(1),
+            empty(2),
+            person(3, "Juniper", 4, false),
+            empty(4),
+            empty(5),
+            empty(6),
+            empty(7),
+        ],
+        settings(WALLS_OFF, false, AiBuilder::Random),
+    );
+    let seated = self::view(
+        PlayMode::Online,
+        0,
+        lobby,
+        Err(StartBlocked::SeatsNotFilled),
+        None,
+    );
+    let mut harness = self::harness(&seated);
+    press_on_setting(&mut harness, "Mode", Key::ArrowRight);
+    assert_eq!(layouts_sent(&harness), [LayoutId::Ffa4]);
+}
+
+/// The joiner sees the host's mode, disabled.
+#[test]
+fn section_16_8_the_joiner_sees_the_mode_disabled() {
+    let view = joiner();
+    let mut harness = harness(&view);
+    assert!(is_disabled(&harness, Role::SpinButton, "Mode"));
+    press_on_setting(&mut harness, "Mode", Key::ArrowRight);
+    assert!(layouts_sent(&harness).is_empty());
+}
+
+/// Section 16.4: against the AI the player changes the layout there as a
+/// host does.
+#[test]
+fn section_16_4_against_the_ai_the_player_chooses_the_layout() {
+    let view = against_ai(Ok(()));
+    let mut harness = harness(&view);
+    assert!(!is_disabled(&harness, Role::SpinButton, "Mode"));
+    press_on_setting(&mut harness, "Mode", Key::ArrowRight);
+    assert_eq!(layouts_sent(&harness), [LayoutId::Ffa4]);
+}
+
+/// Section 16.8: "The seat list shows as many seats as the mode has", one
+/// list in seat order; an AI seat reads "AI" after its made-up name.
+#[test]
+fn section_16_8_the_seat_list_of_a_round_robin() {
+    let view = host_round_robin();
+    let harness = harness(&view);
+    for number in 1..=8 {
+        assert!(
+            has_text(&harness, &format!("Seat {number}")),
+            "seat {number}"
+        );
+    }
+    assert!(!has_text(&harness, "Seat 9"));
+    for words in ["Anvil", "Bastion", "Waiting for a player..."] {
+        assert!(has_text(&harness, words), "{words}");
+    }
+    assert_eq!(harness.query_all_by_label("AI").count(), 2);
+    assert!(!has_text(&harness, "AI opponent"));
+}
+
+/// R16.9 and section 16.8: the host has "Add AI" on an empty seat and
+/// "Remove" on an AI seat, which ask for the seat.
+#[test]
+fn section_16_8_the_host_adds_and_removes_ai_seats() {
+    let view = host_round_robin();
+    let mut harness = harness(&view);
+    assert_eq!(
+        harness
+            .query_all_by_role_and_label(Role::Button, "Add AI")
+            .count(),
+        1
+    );
+    assert_eq!(
+        harness
+            .query_all_by_role_and_label(Role::Button, "Remove")
+            .count(),
+        2
+    );
+    click(&mut harness, "Add AI");
+    assert_eq!(commands(&harness), vec![Command::AddAi { slot: Slot(5) }]);
+    harness
+        .query_all_by_role_and_label(Role::Button, "Remove")
+        .next()
+        .expect("a Remove")
+        .click();
+    harness.run_ok();
+    assert_eq!(
+        commands(&harness),
+        vec![
+            Command::AddAi { slot: Slot(5) },
+            Command::RemoveAi { slot: Slot(6) }
+        ]
+    );
+}
+
+/// R16.9: only the host of an online lobby adds and removes AI seats: a
+/// joiner sees neither button, and against the AI every other seat is an
+/// AI already (section 16.4).
+#[test]
+fn r16_9_no_ai_buttons_for_a_joiner_or_against_the_ai() {
+    let lobby = lobby_on(
+        2,
+        vec![
+            person(0, "Kestrel", 1, true),
+            person(1, "Halcyon", 2, false),
+            named_ai(2, "Anvil", 3),
+            empty(3),
+        ],
+        settings(WALLS_OFF, false, AiBuilder::Random),
+    );
+    let joining = view(
+        PlayMode::Online,
+        1,
+        lobby,
+        Err(StartBlocked::SeatsNotFilled),
+        None,
+    );
+    let offline = against_ai_free_for_all();
+    for view in [joining, offline] {
+        let harness = harness(&view);
+        assert!(
+            harness
+                .query_by_role_and_label(Role::Button, "Add AI")
+                .is_none()
+        );
+        assert!(
+            harness
+                .query_by_role_and_label(Role::Button, "Remove")
+                .is_none()
+        );
+    }
+}
+
+/// Section 16.8: "Terrain walls lists only the wall layouts of the chosen
+/// mode": in a free-for-all Off, Random, Centre block (7) and Four pillars
+/// (8).
+#[test]
+fn section_16_8_terrain_walls_lists_the_modes_wall_layouts() {
+    let view = host_free_for_all();
+    let mut harness = harness(&view);
+    let walls = harness
+        .get_by_role_and_label(Role::SpinButton, "Terrain walls")
+        .value();
+    assert_eq!(walls.as_deref(), Some("Random"));
+    press_on_setting(&mut harness, "Terrain walls", Key::ArrowRight);
+    press_on_setting(&mut harness, "Terrain walls", Key::ArrowLeft);
+    let sent: Vec<u8> = match_settings_sent(&harness)
+        .iter()
+        .map(|settings| settings.walls)
+        .collect();
+    assert_eq!(sent, [7, WALLS_OFF]);
+    assert_eq!(walls_text(7).english, "Centre block");
+    assert_eq!(walls_text(8).english, "Four pillars");
+    assert_eq!(walls_order(LayoutId::Ffa4), [WALLS_OFF, WALLS_RANDOM, 7, 8]);
+    assert_eq!(
+        walls_order(LayoutId::Rr8),
+        [WALLS_OFF, WALLS_RANDOM, 1, 2, 3, 4, 5]
+    );
+    assert_eq!(
+        walls_order(LayoutId::Duel),
+        [WALLS_OFF, WALLS_RANDOM, 1, 2, 3, 4, 5]
+    );
 }

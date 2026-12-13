@@ -44,6 +44,7 @@ impl Match {
                     wants_rematch: player.wants_rematch,
                     gone: player.gone.is_some(),
                     points: player.points,
+                    went_out: player.went_out,
                 })
                 .collect(),
             state: &self.state,
@@ -53,6 +54,7 @@ impl Match {
             last_digest: self.last_digest,
             last_round: self.last_check,
             match_check: self.match_check(),
+            round_robin: self.round_robin_view().map(Box::new),
         }
     }
 
@@ -91,6 +93,7 @@ impl Match {
                 rounds: &self.summaries,
                 statistics: &self.statistics,
                 rematch_available: self.rematch_available(),
+                placings: &self.placings,
             }),
         }
     }

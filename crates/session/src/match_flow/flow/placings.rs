@@ -13,7 +13,7 @@ use sim::{LayoutId, Slot, TeamId};
 /// 16.7): "0 LP in round n", "surrendered in round n", "forfeited in round
 /// n".
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub(crate) enum OutHow {
+pub enum OutHow {
     /// On life points, after a round that counted.
     LifePoints,
     /// By surrendering (R7.21).
@@ -24,12 +24,12 @@ pub(crate) enum OutHow {
 
 /// When and how a player went out.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub(crate) struct WentOut {
+pub struct WentOut {
     /// The round: n for a player "out after round n (on LP, R8.30) or
     /// during round n (surrender, forfeit)". The ban phase is round 0.
-    pub(crate) round: u32,
+    pub round: u32,
     /// How.
-    pub(crate) how: OutHow,
+    pub how: OutHow,
 }
 
 /// Which rule of R16.11 places the players of a match.

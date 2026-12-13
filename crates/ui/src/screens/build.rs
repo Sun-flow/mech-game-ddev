@@ -26,6 +26,7 @@ mod tests;
 
 use egui::{Rect, UiBuilder};
 use session::draft::{can_buy, check_edit, gold_left};
+use session::match_flow::half_turned;
 use session::view::{BuildStage, BuildView, MatchView, PhaseView, Place};
 use session::{Command, DraftEdit, EditRefusal};
 use settings::{Action, Bindings};
@@ -36,7 +37,9 @@ use sim::{Direction, Fx, MatchState, PackId, RoundPlan, SeatRow, Slot, Tech, Uni
 
 use crate::base::context::{ScreenContext, text};
 use crate::base::focus;
-use crate::base::pieces::{NUMBER, fill, key_label, pack_name};
+use crate::base::pieces::{
+    NUMBER, fill, is_round_robin, key_label, opponent, own_pair, pack_name, standings,
+};
 use crate::base::scale::{self, MATCH_BAR_HEIGHT_POINTS};
 use crate::base::text::TextEntry;
 use crate::frame::{UiOutput, WorldOverlay};
@@ -123,6 +126,9 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     let full = context.ui.max_rect();
     let top = toolbar::top_bar(context, &build).rect.bottom();
     let regions = Regions::new(full, top);
+    // Section 16.8: in a larger battle the standings float at the upper
+    // left of the field.
+    let _ = standings(context, regions.field);
     let zoom = scale::zoom(context.input.settings.display.interface_scale);
     let settings = context.input.settings;
     let looks = context.looks;
@@ -399,20 +405,64 @@ impl<'v> Build<'v> {
     }
 }
 
+/// Section 16.8, the Build screen of a round robin: the field is "the
+/// player's own board in their planning frame: their half at the bottom,
+/// and the opponent's packs from earlier rounds on the other half, turned
+/// as they will stand in the battle (R16.6)". The match state as that field
+/// shows it: the local player as they are, the opponent of this round's
+/// pair (for a copy, the copied player) with every pack turned a half turn
+/// about the arena's centre, and no other player. An opponent who has gone
+/// out since the pairing has no units on the board (R16.6), and shows
+/// none; a copy of such a player is still their army. `None` in every other
+/// mode, whose field shows the match state itself.
+///
+/// `game` hands the renderer the same state, so the world and the labels
+/// agree.
+pub fn planning_state(view: &MatchView<'_>) -> Option<MatchState> {
+    if !is_round_robin(view) {
+        return None;
+    }
+    let local = view.local_slot;
+    let facing = view
+        .round_robin
+        .as_ref()
+        .and_then(|robin| own_pair(robin.pairs, local))
+        .map(|pair| opponent(pair, local));
+    let row = layout(view.state.layout);
+    let mut state = view.state.clone();
+    state.players.retain_mut(|player| {
+        if player.slot == local {
+            return true;
+        }
+        let Some((other, copy)) = facing else {
+            return false;
+        };
+        if player.slot != other {
+            return false;
+        }
+        if player.out && !copy {
+            player.packs.clear();
+        }
+        for pack in &mut player.packs {
+            pack.centre = half_turned(row.arena_width, row.arena_height, pack.centre);
+        }
+        true
+    });
+    Some(state)
+}
+
 /// Every pack on the field in the order of [`Build::packs`]. Another
 /// player's packs of this round are not in the match state, so they are not
-/// shown.
+/// shown. In a round robin the field is the player's own board
+/// ([`planning_state`]).
 fn field_packs(view: &MatchView<'_>, phase: &BuildView<'_>) -> Vec<FieldPack> {
-    let mut slots: Vec<Slot> = view
-        .state
-        .players
-        .iter()
-        .map(|player| player.slot)
-        .collect();
+    let planning = planning_state(view);
+    let state = planning.as_ref().unwrap_or(view.state);
+    let mut slots: Vec<Slot> = state.players.iter().map(|player| player.slot).collect();
     slots.sort_by_key(|&slot| (slot != view.local_slot, slot));
     let mut packs = Vec::new();
     for slot in slots {
-        let Some(player) = view.state.player(slot) else {
+        let Some(player) = state.player(slot) else {
             continue;
         };
         packs.extend(player.packs.iter().map(|placed| FieldPack {
