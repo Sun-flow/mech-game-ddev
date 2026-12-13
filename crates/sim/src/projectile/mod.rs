@@ -4,5 +4,5 @@
 mod flight;
 mod kill_effects;
 
-pub use flight::fly_projectiles;
-pub use kill_effects::process_kill_effects;
+pub(crate) use flight::fly_projectiles;
+pub(crate) use kill_effects::process_kill_effects;

@@ -41,11 +41,16 @@ fn the_camera_depends_on_no_crate_of_the_workspace() {
     let manifest = fs::read_to_string(manifest_dir().join("Cargo.toml")).expect("the manifest");
     let crates = workspace_crates();
     assert!(crates.iter().any(|name| name == "sim"), "found {crates:?}");
-    let names = dependency_names(&manifest);
+    // The camera declares only what it uses (Q291), which may be nothing, so
+    // the reading is shown to work on a manifest that names the camera.
+    let render = fs::read_to_string(manifest_dir().join("../render/Cargo.toml"))
+        .expect("the manifest of render");
+    let render_names = dependency_names(&render);
     assert!(
-        names.iter().any(|name| name == "tracing"),
-        "found {names:?}"
+        render_names.iter().any(|name| name == "camera"),
+        "found {render_names:?}"
     );
+    let names = dependency_names(&manifest);
     for name in names {
         assert!(
             name == "camera" || !crates.contains(&name),

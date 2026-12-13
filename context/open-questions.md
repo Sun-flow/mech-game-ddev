@@ -6,7 +6,7 @@ When treemom answers: record the answer in `decisions/`, move the row to the tab
 
 ## Open
 
-Nothing is open. treemom answered Q310 to Q315, the Replays screen, on 2026-12-13 ([decision note](decisions/2026-12-13-replays-screen.md)), and Q275 to Q286, her review of the larger battles mockups, on 2026-12-12 ([decision note](decisions/2026-12-12-larger-battles-mockups.md)). The balance pass's questions are recorded when she answers them. A new question is added here with a proposed default.
+Nothing is open. treemom answered Q287 to Q304, the cleanup pass's proposals, on 2026-12-13 ([decision note](decisions/2026-12-13-cleanup-proposals.md)), and Q310 to Q315, the Replays screen, the same day ([decision note](decisions/2026-12-13-replays-screen.md)). The balance pass's questions are recorded when she answers them. A new question is added here with a proposed default.
 
 ## Answered
 

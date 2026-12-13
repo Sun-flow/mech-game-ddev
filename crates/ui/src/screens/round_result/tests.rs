@@ -3,7 +3,7 @@
 
 use egui::{Key, Modifiers};
 use egui_kittest::kittest::Queryable;
-use protocol::event::LpChange;
+use protocol::event::{LpChange, PointsChange};
 use session::Command;
 use session::view::{
     Confirmation, DamageRow, OnlineView, PackDamage, PhaseView, Place, ResultClock, ResultView,
@@ -14,7 +14,9 @@ use sim::data::UnitKind;
 use sim::{BattleState, Fx, LpLoss, PackId, RoundOutcome, RoundResult, Slot, TeamId};
 
 use super::*;
-use crate::base::access::harness::{Fixture, SampleMatch, arrow_walk_showing, check_screen, press};
+use crate::base::access::harness::{
+    Fixture, LargerMatch, SampleMatch, arrow_walk_showing, check_screen, press,
+};
 use crate::base::access::harness::{
     check_screen_with_debug_tools, driven_harness, focused_label, shows, shows_part, stops,
     with_debug_tools,
@@ -127,6 +129,7 @@ fn result_phase<'a>(
         battle,
         result,
         lp,
+        points: None,
         confirmation,
         damage,
         clock,
@@ -988,4 +991,341 @@ fn nothing_outside_the_result_phase() {
     };
     let harness = driven_harness(&view, Fixture::default(), show);
     assert!(!shows(&harness, "Continue"));
+}
+
+// ---------------------------------------------------------------------------
+// Section 16.8: the larger battles.
+// ---------------------------------------------------------------------------
+
+/// The free-for-all's round 5 of the mockup: time ran out, and the points
+/// before and after it.
+const FFA_POINTS: [PointsChange; 4] = [
+    PointsChange {
+        player: Slot(0),
+        before: 1240,
+        after: 1850,
+    },
+    PointsChange {
+        player: Slot(1),
+        before: 1580,
+        after: 1580,
+    },
+    PointsChange {
+        player: Slot(2),
+        before: 980,
+        after: 1910,
+    },
+    PointsChange {
+        player: Slot(3),
+        before: 1460,
+        after: 1880,
+    },
+];
+
+fn free_for_all_timeout() -> RoundResult {
+    RoundResult {
+        outcome: RoundOutcome::Timeout,
+        winner_team: None,
+        lp_losses: Vec::new(),
+    }
+}
+
+fn free_for_all_phase<'a>(
+    battle: &'a BattleState,
+    result: &'a RoundResult,
+    points: &'a [PointsChange],
+    confirmation: Confirmation,
+) -> PhaseView<'a> {
+    PhaseView::Result(ResultView {
+        round: 5,
+        attempt: 0,
+        battle,
+        result,
+        lp: &[],
+        points: Some(points),
+        confirmation,
+        damage: None,
+        clock: RUNNING,
+    })
+}
+
+/// The labels shown right of `left`, top to bottom, among `labels`.
+fn top_to_bottom<S>(
+    harness: &egui_kittest::Harness<'_, S>,
+    left: f32,
+    labels: &[&str],
+) -> Vec<String> {
+    let mut found: Vec<(f32, String)> = labels
+        .iter()
+        .flat_map(|label| {
+            harness
+                .query_all_by_label(label)
+                .filter(|node| node.rect().left() > left)
+                .map(|node| (node.rect().top(), (*label).to_string()))
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    found.sort_by(|a, b| a.0.total_cmp(&b.0));
+    found.into_iter().map(|(_, label)| label).collect()
+}
+
+/// Section 16.8: a free-for-all's Result has a line per player with points
+/// before, "+N" and points after, highest after first (the mockup).
+#[test]
+fn section_16_8_free_for_all_lines() {
+    let sample = LargerMatch::free_for_all();
+    let battle = sim::state::create_battle(&sample.state, 1);
+    let result = free_for_all_timeout();
+    let view = sample.view(
+        free_for_all_phase(&battle, &result, &FFA_POINTS, Confirmation::Verified),
+        OnlineView::default(),
+    );
+    let harness = driven_harness(&view, fixture(), show);
+    for label in [
+        "Round 5 result",
+        "Before",
+        "Gained",
+        "After",
+        "+930",
+        "+610",
+        "+420",
+        "+0",
+        "1,910",
+        "980",
+    ] {
+        assert!(shows(&harness, label), "no `{label}`");
+    }
+    assert!(!shows(&harness, "Change"), "points are gained, not changed");
+    // In the panel each player is named once more than in the top bar, the
+    // standings and the units-alive list; their lines are in order of the
+    // points after.
+    let lines: Vec<f32> = ["+930", "+420", "+610", "+0"]
+        .iter()
+        .map(|label| harness.get_by_label(label).rect().top() as f32)
+        .collect();
+    assert!(lines.windows(2).all(|pair| pair[0] < pair[1]), "{lines:?}");
+    assert!(!shows_part(&harness, "reached"));
+}
+
+/// Section 16.8: "NAME reached 3,000 points" when the round decides the
+/// match.
+#[test]
+fn section_16_8_free_for_all_reached_3000() {
+    let sample = LargerMatch::free_for_all();
+    let battle = sim::state::create_battle(&sample.state, 1);
+    let result = free_for_all_timeout();
+    let mut points = FFA_POINTS;
+    points[2].after = 3010;
+    let view = sample.view(
+        free_for_all_phase(&battle, &result, &points, Confirmation::Verified),
+        OnlineView::default(),
+    );
+    let harness = driven_harness(&view, fixture(), show);
+    assert!(shows(&harness, "Marlin reached 3,000 points"));
+}
+
+/// Section 16.8 with Q203: while the round is checked, without the debug
+/// tools the points are shown as this client works them out (R16.3); with
+/// them, pending; a round that does not count gains nothing.
+#[test]
+fn section_16_8_free_for_all_while_checking() {
+    let sample = LargerMatch::free_for_all();
+    let battle = sim::state::create_battle(&sample.state, 1);
+    let result = free_for_all_timeout();
+    let unchanged: Vec<PointsChange> = FFA_POINTS
+        .iter()
+        .map(|change| PointsChange {
+            after: change.before,
+            ..*change
+        })
+        .collect();
+    let kestrel = session::match_flow::points_gained(&battle)
+        .iter()
+        .find(|gain| gain.player == Slot(0))
+        .map_or(0, |gain| gain.points);
+    assert!(kestrel > 0);
+    let view = sample.view(
+        free_for_all_phase(&battle, &result, &unchanged, Confirmation::Checking),
+        OnlineView::default(),
+    );
+    let harness = driven_harness(&view, fixture(), show);
+    assert!(shows(
+        &harness,
+        &format!("+{}", thousands(i64::from(kestrel)))
+    ));
+    assert!(shows(&harness, &thousands(i64::from(1240 + kestrel))));
+    let harness = driven_harness(&view, with_debug_tools(fixture()), show);
+    assert!(shows(&harness, "pending"));
+    let view = sample.view(
+        free_for_all_phase(&battle, &result, &unchanged, Confirmation::NotVerified),
+        OnlineView::default(),
+    );
+    let harness = driven_harness(&view, fixture(), show);
+    assert_eq!(harness.query_all_by_label("no change").count(), 4);
+}
+
+/// The mockups' round robin with every board over: board 2 Halcyon wins
+/// (Kestrel -730), board 1 Osprey wins (Bastion -410), board 3 time ran
+/// out, board 4 the copy of Osprey wins (Anvil -520).
+fn round_robin_over() -> (LargerMatch, Vec<LpChange>) {
+    let mut sample = LargerMatch::round_robin();
+    let win = |team: u8, losses: &[(u8, i32)]| RoundResult {
+        outcome: RoundOutcome::Win,
+        winner_team: Some(TeamId(team)),
+        lp_losses: losses
+            .iter()
+            .map(|(slot, loss)| LpLoss {
+                slot: Slot(*slot),
+                loss: *loss,
+            })
+            .collect(),
+    };
+    sample.boards[0].result = Some(win(4, &[(4, 0), (7, 410)]));
+    sample.boards[0].damage = Some(vec![row(4, UnitKind::Striker, &[(1, 2400)])]);
+    sample.boards[1].result = Some(win(1, &[(0, 730), (1, 0)]));
+    sample.boards[1].damage = Some(damage_rows());
+    sample.boards[2].result = Some(RoundResult {
+        outcome: RoundOutcome::Timeout,
+        winner_team: None,
+        lp_losses: vec![
+            LpLoss {
+                slot: Slot(2),
+                loss: 0,
+            },
+            LpLoss {
+                slot: Slot(5),
+                loss: 0,
+            },
+        ],
+    });
+    sample.boards[2].damage = Some(Vec::new());
+    sample.boards[3].result = Some(win(4, &[(6, 520)]));
+    sample.boards[3].damage = Some(Vec::new());
+    let lp = sample
+        .state
+        .players
+        .iter()
+        .map(|player| {
+            let loss = match player.slot.0 {
+                0 => 730,
+                7 => 410,
+                6 => 520,
+                _ => 0,
+            };
+            LpChange {
+                player: player.slot,
+                before: player.lp,
+                after: player.lp - loss,
+            }
+        })
+        .collect();
+    (sample, lp)
+}
+
+fn round_robin_phase<'a>(
+    sample: &'a LargerMatch,
+    lp: &'a [LpChange],
+    confirmation: Confirmation,
+) -> PhaseView<'a> {
+    let own = &sample.boards[1];
+    PhaseView::Result(ResultView {
+        round: 5,
+        attempt: 0,
+        battle: &own.battle,
+        result: own.result.as_ref().expect("a result"),
+        lp,
+        points: None,
+        confirmation,
+        damage: own.damage.as_deref(),
+        clock: RUNNING,
+    })
+}
+
+/// Section 16.8 (Q278): a round robin's Result has one block per board in a
+/// column, the local player's first, each with its headline and its two
+/// players' lines; the copy is "Copy of NAME" with no LP line; beside the
+/// column the damage chart of the board in view; the tabs stay.
+#[test]
+fn section_16_8_round_robin_blocks() {
+    let (sample, lp) = round_robin_over();
+    let view = sample.view(
+        round_robin_phase(&sample, &lp, Confirmation::Verified),
+        OnlineView::default(),
+    );
+    let mut harness = driven_harness(&view, fixture(), show);
+    for label in [
+        "Round 5 result",
+        "Halcyon wins the board",
+        "Osprey wins the board",
+        "Time ran out: draw",
+        "Copy of Osprey wins the board",
+        "Copy of Osprey",
+        "no LP",
+        "-730",
+        "1,872",
+        "-410",
+        "2,365",
+        "-520",
+        "805",
+        "Damage this round",
+        "Board 2, the board in view",
+        "2 Kestrel v Halcyon",
+    ] {
+        assert!(shows(&harness, label), "no `{label}`");
+    }
+    assert_eq!(
+        // Right of the standings list, which names boards too.
+        top_to_bottom(
+            &harness,
+            330.0,
+            &["Board 2 · yours", "Board 1", "Board 3", "Board 4"]
+        ),
+        ["Board 2 · yours", "Board 1", "Board 3", "Board 4"]
+    );
+    let column = harness.get_by_label("Board 2 · yours").rect();
+    let chart = harness
+        .query_all_by_label("Damage this round")
+        .map(|node| node.rect().left())
+        .fold(f32::MAX, f32::min);
+    assert!(chart > column.right(), "the chart beside the column");
+    assert!(
+        harness.get_by_label("Round 5 result").rect().left() > 330.0,
+        "right of the standings"
+    );
+    // The tabs still show another board, and the chart follows it.
+    harness.get_by_label("1 Osprey v Bastion").click();
+    harness.run_ok();
+    assert!(shows(&harness, "Board 1, the board in view"));
+    assert_eq!(harness.state().state.board_in_view, Some(1));
+    let stops = stops(&mut harness);
+    for stop in [
+        "Continue",
+        "Damage this round",
+        "1 Osprey v Bastion",
+        "Standings",
+    ] {
+        assert!(stops.contains(&stop.to_string()), "{stops:?}");
+    }
+}
+
+/// R11.8: the larger battles' Result screens pass the checks.
+#[test]
+fn r11_8_the_larger_results_pass_the_checks() {
+    let sample = LargerMatch::free_for_all();
+    let battle = sim::state::create_battle(&sample.state, 1);
+    let result = free_for_all_timeout();
+    let view = sample.view(
+        free_for_all_phase(&battle, &result, &FFA_POINTS, Confirmation::Verified),
+        OnlineView::default(),
+    );
+    check_screen(&view, State::default, show);
+    let (sample, lp) = round_robin_over();
+    for confirmation in [Confirmation::Verified, Confirmation::NotVerified] {
+        let view = sample.view(
+            round_robin_phase(&sample, &lp, confirmation),
+            OnlineView::default(),
+        );
+        check_screen(&view, State::default, show);
+        check_screen_with_debug_tools(&view, State::default, show);
+    }
 }

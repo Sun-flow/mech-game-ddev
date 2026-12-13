@@ -282,6 +282,24 @@ Every question treemom has answered, moved here from [open-questions.md](open-qu
 | Q284 | The Game over mockup of the free-for-all | Approved as drawn; treemom: "this is a great postgame mockup, better than the one in Q279". | [2026-12-12-larger-battles-mockups.md](decisions/2026-12-12-larger-battles-mockups.md) |
 | Q285 | What are AI seats called? | A made-up name from a fixed list, like a player's. | [2026-12-12-larger-battles-mockups.md](decisions/2026-12-12-larger-battles-mockups.md) |
 | Q286 | What does Game over leave out in the larger modes? | Nothing: the Rounds panel and the damage by unit kind stay, below the rest, and the screen scrolls. | [2026-12-12-larger-battles-mockups.md](decisions/2026-12-12-larger-battles-mockups.md) |
+| Q287 | Replay a match file in one place? | The in-game replay and the mismatch report share one stepper; the harness keeps its own as a second opinion. | [2026-12-13-cleanup-proposals.md](decisions/2026-12-13-cleanup-proposals.md) |
+| Q288 | Does online play read the match flow directly? | Yes, one fact at a time. | [2026-12-13-cleanup-proposals.md](decisions/2026-12-13-cleanup-proposals.md) |
+| Q289 | Narrow public items so the compiler finds dead code? | Yes: an item is public only where another crate uses it. | [2026-12-13-cleanup-proposals.md](decisions/2026-12-13-cleanup-proposals.md) |
+| Q290 | What of the "Owned by package" notes and the tests that require them? | They are retired after packages 37 to 44. | [2026-12-13-cleanup-proposals.md](decisions/2026-12-13-cleanup-proposals.md) |
+| Q291 | What of the unused dependencies? | A row of section 5.1 is a ceiling; the unused ones are removed. | [2026-12-13-cleanup-proposals.md](decisions/2026-12-13-cleanup-proposals.md) |
+| Q292 | What of the slow interface tests? | Every screen walks the Tab order at every fifth interface scale. | [2026-12-13-cleanup-proposals.md](decisions/2026-12-13-cleanup-proposals.md) |
+| Q293 | What of per-frame and per-tick work? | Measure first; change only what shows. | [2026-12-13-cleanup-proposals.md](decisions/2026-12-13-cleanup-proposals.md) |
+| Q294 | "1.0" or "1" for attacks per second, and which tick mark? | "1.0" on every screen, and one tick mark. | [2026-12-13-cleanup-proposals.md](decisions/2026-12-13-cleanup-proposals.md) |
+| Q295 | What does a crash leave behind? | Its cause, in the diagnostics file. | [2026-12-13-cleanup-proposals.md](decisions/2026-12-13-cleanup-proposals.md) |
+| Q296 | What appears when the window or graphics cannot start? | A message box. | [2026-12-13-cleanup-proposals.md](decisions/2026-12-13-cleanup-proposals.md) |
+| Q297 | How are connection failures logged? | At the default level, with a reason code. | [2026-12-13-cleanup-proposals.md](decisions/2026-12-13-cleanup-proposals.md) |
+| Q298 | Do Host and Connect hold up the window? | No: the wait moves off the window's thread. | [2026-12-13-cleanup-proposals.md](decisions/2026-12-13-cleanup-proposals.md) |
+| Q299 | How is a saved match watched? | From "Replays" on the main menu: a list of the saved matches. | [2026-12-13-cleanup-proposals.md](decisions/2026-12-13-cleanup-proposals.md) |
+| Q300 | Is there a sign that a timer is about to end? | A warning for its last 10 seconds. | [2026-12-13-cleanup-proposals.md](decisions/2026-12-13-cleanup-proposals.md) |
+| Q301 | How does the Battle screen name its keys? | A tooltip on each speed button shows its key. | [2026-12-13-cleanup-proposals.md](decisions/2026-12-13-cleanup-proposals.md) |
+| Q302 | Does Escape on Game over ask first? | No: it stays "Main menu". | [2026-12-13-cleanup-proposals.md](decisions/2026-12-13-cleanup-proposals.md) |
+| Q303 | What does the harness do with old match files and mismatch reports? | It names the file's version, and writes out a report's match file. | [2026-12-13-cleanup-proposals.md](decisions/2026-12-13-cleanup-proposals.md) |
+| Q304 | Reconnecting, a font for other scripts, a resolution list? | All three go on the Later list. | [2026-12-13-cleanup-proposals.md](decisions/2026-12-13-cleanup-proposals.md) |
 | Q310 | Which matches does the Replays list show? | Saved, then Recent (the 20 recorded automatically), in two groups. | [2026-12-13-replays-screen.md](decisions/2026-12-13-replays-screen.md) |
 | Q311 | Can a recent match be saved from the list? | Yes: a Save button moves it to Saved. | [2026-12-13-replays-screen.md](decisions/2026-12-13-replays-screen.md) |
 | Q312 | What does each row of the Replays list show? | The players' names (in a duel), the date, the mode and so on; match files keep the players' names. | [2026-12-13-replays-screen.md](decisions/2026-12-13-replays-screen.md) |

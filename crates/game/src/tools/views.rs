@@ -35,6 +35,8 @@ pub fn duel_players(state: &MatchState, speed: BattleSpeed) -> Vec<PlayerView<'s
             speed,
             wants_rematch: false,
             gone: false,
+            points: 0,
+            went_out: None,
         })
         .collect()
 }

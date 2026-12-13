@@ -8,9 +8,9 @@ mod launch;
 mod rate;
 mod timers;
 
-pub use attacks::make_attacks;
-pub use damage::{Blow, deal_damage};
-pub use interception::intercept_rockets;
-pub use launch::create_projectile;
-pub use rate::{attack_interval, attacks_per_second, entrench_stacks};
-pub use timers::count_down_timers;
+pub(crate) use attacks::make_attacks;
+pub(crate) use damage::{Blow, deal_damage};
+pub(crate) use interception::intercept_rockets;
+pub(crate) use launch::create_projectile;
+pub(crate) use rate::{attack_interval, attacks_per_second};
+pub(crate) use timers::count_down_timers;

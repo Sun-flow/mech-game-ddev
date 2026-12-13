@@ -17,7 +17,7 @@ use protocol::event::Os;
 use protocol::event::{DisplayModeName, DisplayOutcome};
 use protocol::feedback::GraphicsBackend;
 use protocol::{EventContext, EventKind, GameEvent, MatchId};
-use session::view::Place;
+use session::view::{PhaseView, Place};
 use session::{
     Command, FLOW_CONSTANTS, Output, PresentationEvent, RandomSource, Session, SessionConfig,
 };
@@ -157,6 +157,22 @@ struct Shown {
     /// The interface's part of the camera's input, for the next frame's
     /// camera step.
     camera: CameraInput,
+    /// The board a round robin's Battle or Result screen shows (section
+    /// 16.8), which the world and the camera follow.
+    board_in_view: Option<u8>,
+}
+
+/// What the camera follows of a round robin's boards (section 16.8).
+#[derive(Clone, Copy, Default, Debug)]
+struct CameraBoard {
+    /// The board shown last frame; `None` outside a round robin's Battle
+    /// and Result screens.
+    board: Option<u8>,
+    /// Whether the camera is turned a half turn from the planning frame.
+    turned: bool,
+    /// Whether the next camera step turns the camera to the starting
+    /// direction of the board shown.
+    turn_to_start: bool,
 }
 
 /// The game without its window.
@@ -178,6 +194,11 @@ pub struct Core {
     camera: Camera,
     /// The match the camera was started for (section 10.12, "Start").
     camera_of: Option<MatchId>,
+    /// What the camera follows of a round robin (section 16.8): the board
+    /// it last showed, whether it is turned a half turn from the planning
+    /// frame, and whether the next camera step turns it to the board's
+    /// starting direction.
+    camera_board: CameraBoard,
     input: InputLayer,
     online: Online,
     log: Arc<dyn LogSink>,
@@ -247,6 +268,7 @@ impl Core {
             ui: ui::Ui::new(),
             camera: Camera::default(),
             camera_of: None,
+            camera_board: CameraBoard::default(),
             input: InputLayer::new(),
             online: Online::new(config.transports),
             worker: Worker::start(Arc::clone(&log), session::report::rerun),
@@ -506,7 +528,9 @@ impl Core {
             commands: out.commands,
             requests: out.requests,
             camera: out.camera,
+            board_in_view: out.board_in_view,
         };
+        self.follow_board();
         picture
     }
 
@@ -515,13 +539,25 @@ impl Core {
     /// and what the Build screen holds.
     pub fn with_world<R>(&self, draw: impl FnOnce(&render::FrameInput<'_>) -> R) -> R {
         let view = current_view(&self.tools, &self.session);
+        // Section 16.8: a round robin's Build screen shows the player's own
+        // board in their planning frame, as the interface lays it out.
+        let planning = match &view.place {
+            Place::Match(in_match) if matches!(in_match.phase, PhaseView::Build(_)) => {
+                ui::screens::build::planning_state(in_match)
+            }
+            _ => None,
+        };
+        let shown = scene::Shown {
+            board: self.shown.board_in_view,
+            planning: planning.as_ref(),
+        };
         let input = render::FrameInput {
             camera: &self.camera,
             view: self.shown.arena_view,
             scale_factor: self.window.scale_factor,
             settings: &self.settings.interface,
             now_ms: self.now_ms,
-            world: scene::world(&view, &self.shown.world, &self.battle_events),
+            world: scene::world(&view, &self.shown.world, &self.battle_events, shown),
             debug: scene::debug_views(&view, self.shown.debug_views),
         };
         draw(&input)
@@ -1187,14 +1223,17 @@ impl Core {
         if self.camera_of != Some(in_match.match_id) {
             return;
         }
-        let Some(scene) = scene::camera_scene(in_match.state.layout, in_match.local_slot) else {
+        let Some(scene) = scene::match_camera_scene(in_match, self.shown.board_in_view) else {
             return;
         };
-        let input = if gate.menu_open || gate.text_field {
+        let mut input = if gate.menu_open || gate.text_field {
             CameraInput::default()
         } else {
             scene::merged_camera_input(from_interface, game_input)
         };
+        // Section 16.8: another board's tab turns the camera to that
+        // board's starting direction, keeping its focus and zoom.
+        input.reset_rotation |= std::mem::take(&mut self.camera_board.turn_to_start);
         let frame = CameraFrame {
             scene,
             view: self.shown.arena_view,
@@ -1232,6 +1271,39 @@ impl Core {
             .bench_camera(self.now_ms, &scene, arena)
             .unwrap_or_else(|| Camera::start(&scene, arena));
         self.camera_of = Some(in_match.match_id);
+        self.camera_board = CameraBoard::default();
         true
+    }
+
+    /// Section 16.8: the camera follows the board a round robin's Battle and
+    /// Result screens show, after the interface has said which. Between the
+    /// Build screen and the player's own board, when they are in board seat
+    /// 1 and so turned (R16.6), the camera turns a half turn about the
+    /// arena's centre at once, and the picture stays as it was. Another
+    /// board's tab keeps the focus and zoom and turns the camera to that
+    /// board's starting direction in the next camera step.
+    fn follow_board(&mut self) {
+        let view = current_view(&self.tools, &self.session);
+        let Place::Match(in_match) = &view.place else {
+            return;
+        };
+        if self.camera_of != Some(in_match.match_id) {
+            return;
+        }
+        let board = self.shown.board_in_view;
+        let turned = scene::turned_board(in_match, board);
+        let followed = &mut self.camera_board;
+        if turned != followed.turned {
+            let switched = board.is_some() && followed.board.is_some() && board != followed.board;
+            if switched {
+                followed.turn_to_start = true;
+            } else if let Some(scene) =
+                scene::camera_scene(in_match.state.layout, in_match.local_slot)
+            {
+                scene::half_turn_camera(&mut self.camera, &scene);
+            }
+            followed.turned = turned;
+        }
+        followed.board = board;
     }
 }

@@ -6,7 +6,7 @@
 //! 13.7). A round or a match that could not be verified still says so here
 //! (HR3).
 
-use protocol::event::LpChange;
+use protocol::event::{LpChange, Placing, PointsChange};
 use protocol::match_file::{AttemptStatus, FileEndReason, MatchOutcome, OutReason};
 use sim::{BattleState, PackId, RoundOutcome, RoundResult, Slot, TeamId, UnitKind};
 
@@ -28,8 +28,15 @@ pub struct ResultView<'a> {
     /// slot order. They differ only once the changes are applied: when the
     /// round is verified, or against the AI when the battle ends (section
     /// 7.5). Until then, and when the round does not count, `after` equals
-    /// `before`, and the pending change is in `result`.
+    /// `before`, and the pending change is in `result`. Empty in a
+    /// free-for-all, where no player has life points and `result` holds no
+    /// losses (R16.3).
     pub lp: &'a [LpChange],
+    /// In a free-for-all, each player's points before the round and as they
+    /// stand now, in slot order, a player who is out included (R16.3). As
+    /// with `lp`, they differ only once the round counts. `None` in every
+    /// other match.
+    pub points: Option<&'a [PointsChange]>,
     /// The status line (UI6, HR3).
     pub confirmation: Confirmation,
     /// "Damage this round" (UI10): the rows of the bar chart, ranked by the
@@ -131,6 +138,10 @@ pub struct GameOverView<'a> {
     pub statistics: &'a [RoundStatistics],
     /// Whether Rematch is available: not once a player is gone (R7.16).
     pub rematch_available: bool,
+    /// R16.11: every player's place, in place order, players who share a
+    /// place in slot order: the placings table at the top of the screen
+    /// (section 16.7).
+    pub placings: &'a [Placing],
 }
 
 /// One round of the match statistics (UI11): what the three charts of the

@@ -107,6 +107,8 @@ fn players() -> Vec<PlayerView<'static>> {
             speed: BattleSpeed::X1,
             wants_rematch: false,
             gone: false,
+            points: 0,
+            went_out: None,
         },
         PlayerView {
             slot: Slot(1),
@@ -117,6 +119,8 @@ fn players() -> Vec<PlayerView<'static>> {
             speed: BattleSpeed::X1,
             wants_rematch: true,
             gone: false,
+            points: 0,
+            went_out: None,
         },
     ]
 }
@@ -140,6 +144,7 @@ fn match_view<'a>(state: &'a MatchState, phase: PhaseView<'a>) -> MatchView<'a> 
         }),
         last_round: None,
         match_check: None,
+        round_robin: None,
     }
 }
 
@@ -263,6 +268,7 @@ fn every_command() -> Vec<(Command, &'static str)> {
             }),
             "10.3 Match settings",
         ),
+        (Command::SetLayout(LayoutId::Ffa4), "16.8 Mode"),
         (Command::StartMatch, "10.3 Start match"),
         (
             Command::AddAi { slot: Slot(1) },
@@ -299,7 +305,7 @@ fn every_command() -> Vec<(Command, &'static str)> {
 #[test]
 fn sections_4_1_and_10_every_player_action_is_a_command() {
     let commands = every_command();
-    assert_eq!(commands.len(), 23);
+    assert_eq!(commands.len(), 24);
     for (command, _named_in) in &commands {
         match command {
             Command::Host { .. }
@@ -310,6 +316,7 @@ fn sections_4_1_and_10_every_player_action_is_a_command() {
             | Command::SetColour(_)
             | Command::SetReady(_)
             | Command::SetMatchSettings(_)
+            | Command::SetLayout(_)
             | Command::StartMatch
             | Command::AddAi { .. }
             | Command::RemoveAi { .. }
@@ -671,6 +678,7 @@ fn section_4_1_every_state_of_the_state_machine_has_a_view() {
         battle: &battle,
         result: &result,
         lp: &[],
+        points: None,
         confirmation: Confirmation::ComputedLocally,
         damage: Some(&rows),
         clock: ResultClock::Running { left_ms: 4_000 },
@@ -687,6 +695,7 @@ fn section_4_1_every_state_of_the_state_machine_has_a_view() {
         rounds: &[],
         statistics: &[],
         rematch_available: true,
+        placings: &[],
     });
 
     assert_eq!(ban.name(), PhaseName::Ban);
@@ -897,6 +906,7 @@ fn section_10_7_the_damage_of_a_round_by_kind_owner_and_pack() {
         battle: &battle,
         result: &result,
         lp: &[],
+        points: None,
         confirmation,
         damage,
         clock: ResultClock::NotStarted,
@@ -957,6 +967,7 @@ fn section_10_8_the_match_statistics_by_round() {
         rounds: &[],
         statistics: &statistics,
         rematch_available: false,
+        placings: &[],
     };
     assert_eq!(over.statistics.len(), 2);
 }

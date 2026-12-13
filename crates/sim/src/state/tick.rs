@@ -56,7 +56,7 @@ pub struct TickFrame {
 impl TickFrame {
     /// Empties the event list, the death list and the interception marks,
     /// keeping their memory for reuse.
-    pub fn reset(&mut self) {
+    pub(crate) fn reset(&mut self) {
         self.events.clear();
         self.deaths.clear();
         self.intercepted.clear();
@@ -101,7 +101,7 @@ pub fn step(state: &mut BattleState, frame: &mut TickFrame) -> BattleStatus {
 
 /// Step 1, fields: for each team, if `T % 6 == team % 6`, rebuild that team's
 /// distance field ([`crate::field::rebuild_field`], R8.2).
-pub fn fields_step(state: &mut BattleState) {
+pub(crate) fn fields_step(state: &mut BattleState) {
     let refresh = rule_constants().field_refresh_ticks;
     // "For each team" is ascending team ID (R6.5), the order of the list.
     for position in 0..state.fields.len() {
@@ -116,7 +116,7 @@ pub fn fields_step(state: &mut BattleState) {
 /// says so: at most one team has a living unit and no projectile exists, or
 /// `tick` is 2,700. This is the only place the end is tested, so every battle
 /// runs at least one tick.
-pub fn end_step(state: &mut BattleState) -> BattleStatus {
+pub(crate) fn end_step(state: &mut BattleState) -> BattleStatus {
     state.tick = state.tick.saturating_add(1);
     let out_of_time = state.tick >= rule_constants().longest_battle_ticks;
     let fought_out = state.projectiles.is_empty() && !two_teams_alive(state);

@@ -19,12 +19,12 @@
 //! | `access` | The accessibility checks, as a harness every screen plugs into; compiled for tests only | 12 |
 
 #[cfg(test)]
-pub mod access;
+pub(crate) mod access;
 pub mod context;
 pub(crate) mod controls;
-pub mod focus;
-pub mod pieces;
-pub mod router;
+pub(crate) mod focus;
+pub(crate) mod pieces;
+pub(crate) mod router;
 pub mod scale;
 pub mod text;
 pub mod theme;

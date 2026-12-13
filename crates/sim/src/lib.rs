@@ -38,33 +38,29 @@
 #![deny(clippy::disallowed_types)]
 #![warn(missing_docs)]
 
-pub mod attack;
+pub(crate) mod attack;
 pub mod data;
 pub mod field;
-pub mod movement;
+pub(crate) mod movement;
 pub mod num;
-pub mod projectile;
+pub(crate) mod projectile;
 pub mod rules;
 pub mod scenario;
 pub mod state;
 #[cfg(test)]
 pub(crate) mod testing;
 
-pub use attack::Blow;
 pub use data::{
-    Category, Direction, LayoutId, LayoutRow, PackRow, ProjectileKind, RuleConstants, SeatRow,
-    Stat, StatChange, Tech, TechRow, TechType, UnitKind, UnitStats, Wall, WallLayoutId,
-    WallLayoutRow,
+    Category, Direction, LayoutId, ProjectileKind, SeatRow, Tech, UnitKind, UnitStats, Wall,
+    WallLayoutId,
 };
-pub use field::{CellIndex, FieldSize};
-pub use num::{Fx, PackId, ProjectileId, Ratio, Rect, Rng, Slot, TeamId, UnitId, Vec2};
+pub use num::{Fx, PackId, ProjectileId, Rect, Rng, Slot, TeamId, UnitId, Vec2};
 pub use rules::{
-    LpLoss, MatchDecision, MatchState, OwnedTech, PackTotals, PlacedPack, PlacementFault,
-    PlanError, PlanFault, PlannedPack, PlannedTech, PlayerState, RoundOutcome, RoundPlan,
-    RoundResult, StatTotals, TechFault,
+    LpLoss, MatchState, OwnedTech, PackTotals, PlacedPack, PlacementFault, PlanFault, PlannedPack,
+    PlannedTech, PlayerState, RoundOutcome, RoundPlan, RoundResult, StatTotals, TechFault,
 };
 pub use scenario::Scenario;
 pub use state::{
-    BattleEvent, BattlePlayer, BattleState, BattleStatus, Death, DistanceField, EffectiveStats,
-    FieldCell, Projectile, TechMask, TickFrame, UniformGrid, Unit,
+    BattleEvent, BattlePlayer, BattleState, DistanceField, EffectiveStats, FieldCell, Projectile,
+    TechMask, Unit,
 };

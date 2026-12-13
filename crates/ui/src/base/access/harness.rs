@@ -224,6 +224,8 @@ pub(crate) struct Driven<S> {
     /// What the last frame returned as the arena view and `menu_open`.
     pub arena_view: camera::ViewRect,
     pub menu_open: bool,
+    /// What the last frame returned as the board in view (section 16.8).
+    pub board_in_view: Option<u8>,
 }
 
 /// Shows a screen through [`Driven`]: the frame's actions and events come
@@ -257,6 +259,7 @@ pub(crate) fn drive<S>(
         driven.requests.extend(context.out.requests.iter().cloned());
         driven.arena_view = context.out.arena_view;
         driven.menu_open = context.out.menu_open;
+        driven.board_in_view = context.out.board_in_view;
         driven.screens.extend(requests.iter().copied());
         context.screen_requests.extend(requests);
     }
@@ -289,6 +292,7 @@ pub(crate) fn driven_harness_from<'a, S: 'a>(
         now_ms: None,
         arena_view: camera::ViewRect::default(),
         menu_open: false,
+        board_in_view: None,
     };
     let mut harness = screen_harness(
         view,
@@ -724,8 +728,9 @@ pub(crate) fn arrow_walk_down<S>(harness: &mut Harness<'_, S>) -> Result<Vec<Str
 /// build; the layout checks still run at every whole per cent.
 pub(crate) const TAB_CYCLE_EVERY_PERCENT: u32 = 5;
 
-/// Where the checks of [`check_screen_with`] run. A test that does not take
-/// [`Checks::STANDARD`] keeps the cover it was written with.
+/// Where the checks of [`check_screen_with`] run. Every screen walks the Tab
+/// cycle at every fifth scale (Q292) with [`Checks::STANDARD`], or at fewer
+/// with the Feedback screen's [`Checks::SETTLED_AT_EVERY_QUARTER`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Checks {
     /// The screen is laid out and its targets measured at every scale that
@@ -741,36 +746,29 @@ pub(crate) struct Checks {
 impl Checks {
     /// What [`check_screen`] does: every whole per cent, with the Tab cycle
     /// at every fifth.
-    pub const STANDARD: Checks = Checks {
+    pub(crate) const STANDARD: Checks = Checks {
         layout_every_percent: scale::SCALE_STEP_PERCENT,
         tab_every_percent: TAB_CYCLE_EVERY_PERCENT,
         settle: false,
     };
 
-    /// Every whole per cent, with the Tab cycle at each one.
-    pub const TAB_AT_EVERY_SCALE: Checks = Checks {
-        layout_every_percent: scale::SCALE_STEP_PERCENT,
-        tab_every_percent: scale::SCALE_STEP_PERCENT,
-        settle: false,
-    };
-
     /// Every 25 per cent (75% to 200%, six scales), each after a second
     /// frame and with the Tab cycle.
-    pub const SETTLED_AT_EVERY_QUARTER: Checks = Checks {
+    pub(crate) const SETTLED_AT_EVERY_QUARTER: Checks = Checks {
         layout_every_percent: 25,
         tab_every_percent: 25,
         settle: true,
     };
 
     /// The scales the layout checks run at.
-    pub fn layout_scales(self) -> impl Iterator<Item = u32> {
+    pub(crate) fn layout_scales(self) -> impl Iterator<Item = u32> {
         scale::every_scale()
             .filter(move |percent| percent.is_multiple_of(self.layout_every_percent))
     }
 
     /// Whether the Tab cycle is walked at this scale, one of
     /// [`Checks::layout_scales`].
-    pub fn walks_tab_at(self, scale_percent: u32) -> bool {
+    pub(crate) fn walks_tab_at(self, scale_percent: u32) -> bool {
         scale_percent.is_multiple_of(self.tab_every_percent)
     }
 }
@@ -849,15 +847,14 @@ pub(crate) fn check_screen_with<'a, S: 'a>(
 }
 
 /// The checks of [`check_screen`] with the debug tools on, which show the
-/// verification texts (section 10.1, Q203), and with the Tab cycle walked
-/// at every whole per cent.
+/// verification texts (section 10.1, Q203).
 pub(crate) fn check_screen_with_debug_tools<S: 'static>(
     view: &View<'_>,
     make_state: impl Fn() -> S,
     show: fn(&mut ScreenContext<'_, '_>, &mut S),
 ) {
     let fixture = with_debug_tools(Fixture::default());
-    check_screen_with(view, &fixture, Checks::TAB_AT_EVERY_SCALE, make_state, show);
+    check_screen_with(view, &fixture, Checks::STANDARD, make_state, show);
 }
 
 /// The match the mockups show (`context/design/mockups/README.md`): Kestrel
@@ -872,7 +869,7 @@ pub(crate) struct SampleMatch {
 
 impl SampleMatch {
     /// The match at round 3.
-    pub fn new() -> SampleMatch {
+    pub(crate) fn new() -> SampleMatch {
         let player = |slot: u8, lp| sim::PlayerState {
             slot: sim::Slot(slot),
             team: sim::TeamId(slot),
@@ -897,7 +894,7 @@ impl SampleMatch {
 
     /// The view of the match in `phase`, online, with `online` as what the
     /// online session adds (the banner, chat).
-    pub fn view<'a>(
+    pub(crate) fn view<'a>(
         &'a self,
         phase: session::view::PhaseView<'a>,
         online: session::view::OnlineView<'a>,
@@ -913,6 +910,8 @@ impl SampleMatch {
             speed: BattleSpeed::X1,
             wants_rematch: false,
             gone: false,
+            points: 0,
+            went_out: None,
         };
         View {
             place: Place::Match(MatchView {
@@ -930,6 +929,7 @@ impl SampleMatch {
                 last_digest: None,
                 last_round: None,
                 match_check: None,
+                round_robin: None,
             }),
             online,
         }
@@ -943,4 +943,241 @@ pub(crate) fn ban_phase() -> session::view::PhaseView<'static> {
         picks: &[],
         stage: session::view::BanStage::Choosing,
     })
+}
+
+/// A match of more than two players, as the mockups of section 16.8 show
+/// them (`context/design/mockups/16-*`): a free-for-all of Kestrel, Halcyon,
+/// Marlin and Anvil in round 5, or a round robin of eight in round 5 with
+/// Juniper out and Anvil fighting a copy of Osprey. Kestrel (slot 0) is the
+/// local player. A test builds a view of it with [`LargerMatch::view`] in
+/// any phase.
+#[derive(Clone, Debug)]
+pub(crate) struct LargerMatch {
+    /// The match state.
+    pub state: sim::MatchState,
+    /// Each player's name, in slot order.
+    pub names: Vec<&'static str>,
+    /// Each player's points (a free-for-all), in slot order.
+    pub points: Vec<u32>,
+    /// How each player went out, in slot order.
+    pub went_out: Vec<Option<session::view::WentOut>>,
+    /// A round robin's pairs this round; empty in a free-for-all.
+    pub pairs: Vec<protocol::event::PairingBoard>,
+    /// A round robin's boards, in board order, each with its battle, its
+    /// result and its damage rows once over.
+    pub boards: Vec<SampleBoard>,
+    /// A round robin's rounds so far, for Game over.
+    pub rounds: Vec<session::view::RoundBoards>,
+    /// The board the session has in view (section 16.8).
+    pub board_in_view: Option<u8>,
+}
+
+/// One board of [`LargerMatch`].
+#[derive(Clone, Debug)]
+pub(crate) struct SampleBoard {
+    pub pair: protocol::event::PairingBoard,
+    pub battle: sim::BattleState,
+    pub result: Option<sim::RoundResult>,
+    pub damage: Option<Vec<session::view::DamageRow>>,
+}
+
+impl LargerMatch {
+    fn player(slot: u8, lp: i32, out: bool) -> sim::PlayerState {
+        sim::PlayerState {
+            slot: sim::Slot(slot),
+            team: sim::TeamId(slot),
+            lp,
+            gold: 300,
+            out,
+            packs: Vec::new(),
+            techs: Vec::new(),
+            next_unit_counter: 1,
+        }
+    }
+
+    fn pack(slot: u8, kind: UnitKind, x: i32, y: i32, round: u32) -> sim::PlacedPack {
+        sim::PlacedPack {
+            kind,
+            centre: sim::Vec2 {
+                x: sim::Fx::from_int(x),
+                y: sim::Fx::from_int(y),
+            },
+            rotated: false,
+            first_unit_id: sim::UnitId((u32::from(slot) << sim::UnitId::COUNTER_BITS) | round),
+            round,
+        }
+    }
+
+    /// The free-for-all of the mockups: round 5, every player in.
+    pub fn free_for_all() -> LargerMatch {
+        let mut players: Vec<_> = (0..4).map(|slot| Self::player(slot, 3000, false)).collect();
+        players[0].packs = vec![Self::pack(0, UnitKind::Striker, 960, 1700, 1)];
+        players[1].packs = vec![Self::pack(1, UnitKind::Chaff, 200, 960, 1)];
+        players[2].packs = vec![Self::pack(2, UnitKind::Sentinel, 960, 200, 1)];
+        players[3].packs = vec![Self::pack(3, UnitKind::Artillery, 1700, 960, 1)];
+        LargerMatch {
+            state: sim::MatchState {
+                layout: sim::LayoutId::Ffa4,
+                wall_layout: sim::WallLayoutId(8),
+                banned: Vec::new(),
+                round: 5,
+                players,
+                pack_totals: Vec::new(),
+            },
+            names: vec!["Kestrel", "Halcyon", "Marlin", "Anvil"],
+            points: vec![1240, 1580, 980, 1460],
+            went_out: vec![None; 4],
+            pairs: Vec::new(),
+            boards: Vec::new(),
+            rounds: Vec::new(),
+            board_in_view: None,
+        }
+    }
+
+    /// The round robin of the mockups: round 5, Juniper (slot 3) out in
+    /// round 4; board 1 Osprey v Bastion, board 2 Kestrel v Halcyon, board
+    /// 3 Marlin v Talon, board 4 Anvil v a copy of Osprey.
+    pub fn round_robin() -> LargerMatch {
+        use protocol::event::PairingBoard;
+        let lps = [2602, 2868, 1940, 0, 3410, 2210, 1325, 2775];
+        let mut players: Vec<_> = lps
+            .iter()
+            .enumerate()
+            .map(|(slot, &lp)| Self::player(slot as u8, lp, slot == 3))
+            .collect();
+        for (slot, player) in players.iter_mut().enumerate() {
+            let slot = slot as u8;
+            player.packs = vec![Self::pack(slot, UnitKind::Striker, 240, 600, 1)];
+        }
+        let pair = |board, seat0, seat1, copy| PairingBoard {
+            board,
+            seat0: sim::Slot(seat0),
+            seat1: sim::Slot(seat1),
+            copy,
+        };
+        let pairs = vec![
+            pair(1, 4, 7, false),
+            pair(2, 0, 1, false),
+            pair(3, 2, 5, false),
+            pair(4, 6, 4, true),
+        ];
+        let mut state = sim::MatchState {
+            layout: sim::LayoutId::Rr8,
+            wall_layout: sim::WallLayoutId(2),
+            banned: Vec::new(),
+            round: 5,
+            players,
+            pack_totals: Vec::new(),
+        };
+        let boards = pairs
+            .iter()
+            .map(|pair| {
+                let mut board = state.clone();
+                board
+                    .players
+                    .retain(|player| player.slot == pair.seat0 || player.slot == pair.seat1);
+                SampleBoard {
+                    pair: *pair,
+                    battle: sim::state::create_battle(&board, u64::from(pair.board)),
+                    result: None,
+                    damage: None,
+                }
+            })
+            .collect();
+        state.players[0].gold = 300;
+        let went_out = (0..8)
+            .map(|slot| {
+                (slot == 3).then_some(session::view::WentOut {
+                    round: 4,
+                    how: session::view::OutHow::LifePoints,
+                })
+            })
+            .collect();
+        LargerMatch {
+            state,
+            names: vec![
+                "Kestrel", "Halcyon", "Marlin", "Juniper", "Osprey", "Talon", "Anvil", "Bastion",
+            ],
+            points: vec![0; 8],
+            went_out,
+            pairs,
+            boards,
+            rounds: Vec::new(),
+            board_in_view: Some(2),
+        }
+    }
+
+    /// The view of the match in `phase`, online, with `online` as what the
+    /// online session adds.
+    pub fn view<'a>(
+        &'a self,
+        phase: session::view::PhaseView<'a>,
+        online: session::view::OnlineView<'a>,
+    ) -> View<'a> {
+        use protocol::message::{BattleSpeed, SeatKind};
+        use session::view::{
+            BoardView, EscapeOptions, MatchView, Place, PlayMode, PlayerView, RoundRobinView,
+        };
+        let players = self
+            .state
+            .players
+            .iter()
+            .enumerate()
+            .map(|(index, player)| PlayerView {
+                slot: player.slot,
+                team: player.team,
+                kind: if self.names[index] == "Anvil" || self.names[index] == "Bastion" {
+                    SeatKind::Ai
+                } else {
+                    SeatKind::Person
+                },
+                name: self.names[index],
+                colour: player.slot.0 + 1,
+                speed: BattleSpeed::X1,
+                wants_rematch: false,
+                gone: false,
+                points: self.points[index],
+                went_out: self.went_out[index],
+            })
+            .collect();
+        let round_robin = (self.state.layout == sim::LayoutId::Rr8).then(|| {
+            Box::new(RoundRobinView {
+                pairs: &self.pairs,
+                board_in_view: self.board_in_view,
+                boards: self
+                    .boards
+                    .iter()
+                    .map(|board| BoardView {
+                        pair: board.pair,
+                        seed: u64::from(board.pair.board),
+                        battle: &board.battle,
+                        previous_positions: &[],
+                        result: board.result.as_ref(),
+                        damage: board.damage.as_deref(),
+                    })
+                    .collect(),
+                rounds: &self.rounds,
+            })
+        });
+        View {
+            place: Place::Match(MatchView {
+                mode: PlayMode::Online,
+                match_id: protocol::MatchId([9; 16]),
+                local_slot: sim::Slot(0),
+                players,
+                state: &self.state,
+                phase,
+                escape: EscapeOptions {
+                    surrender: Ok(()),
+                    leaving_forfeits: true,
+                },
+                paused: false,
+                last_digest: None,
+                last_round: None,
+                match_check: None,
+                round_robin,
+            }),
+            online,
+        }
+    }
 }

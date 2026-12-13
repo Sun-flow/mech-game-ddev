@@ -387,6 +387,7 @@ fn section_5_4_what_a_frame_returns() {
         text_field_focused,
         keys_taken,
         world,
+        board_in_view,
         debug_views,
     } = UiOutput::default();
     let _: &Vec<Command> = &commands;
@@ -408,6 +409,9 @@ fn section_5_4_what_a_frame_returns() {
     let _: &Vec<settings::KeyChord> = &keys_taken;
     assert!(keys_taken.is_empty());
     assert_eq!(world, WorldOverlay::default());
+    // Section 16.8: the board a round robin's Battle or Result screen shows.
+    let _: &Option<u8> = &board_in_view;
+    assert_eq!(board_in_view, None);
     assert_eq!(debug_views, DebugViewChoices::default());
 
     // Section 10.5: the selection, a drag and the grid, and the range

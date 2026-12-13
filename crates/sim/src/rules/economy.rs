@@ -5,7 +5,7 @@ use crate::data::{pack, rule_constants};
 
 /// R8.20: the gold each player receives at the start of the build phase of
 /// round `round` (1, 2, ...): 200 x `round`.
-pub fn round_gold(round: u32) -> u32 {
+pub(crate) fn round_gold(round: u32) -> u32 {
     rule_constants().gold_per_round.saturating_mul(round)
 }
 

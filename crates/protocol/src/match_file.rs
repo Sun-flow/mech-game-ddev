@@ -28,7 +28,7 @@ pub const NOBODY: u8 = 255;
 
 /// Section 16.7: the highest `walls_in_use`, wall layout 8. 0 is none, and
 /// 6, the setting "random", is never a layout in use (R16.1).
-pub const MAX_WALLS_IN_USE: u8 = 8;
+pub(crate) const MAX_WALLS_IN_USE: u8 = 8;
 
 wire_enum! {
     /// The `status` of an attempt (section 13.3). The first three are also

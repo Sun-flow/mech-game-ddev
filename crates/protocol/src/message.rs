@@ -236,7 +236,7 @@ pub const WALLS_RANDOM: u8 = 6;
 /// The highest `walls` setting a `Lobby` may carry: wall layout 8 (section
 /// 16.5). Which settings a layout allows is R16.1's rule, not a range of the
 /// message.
-pub const MAX_WALLS_SETTING: u8 = 8;
+pub(crate) const MAX_WALLS_SETTING: u8 = 8;
 
 /// The highest `board` of a `Digest`: 0 in the duel and the free-for-all,
 /// 1 to 4 in a round robin (section 16.5). Whether the round has that board

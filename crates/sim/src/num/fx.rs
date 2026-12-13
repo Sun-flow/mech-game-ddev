@@ -62,7 +62,7 @@ impl Fx {
 
     /// The `Fx` of a raw value computed in `i64`, saturated at the `i32`
     /// limits, as rules R6.8 to R6.11 saturate their results.
-    pub const fn saturating_from_raw(raw: i64) -> Fx {
+    pub(crate) const fn saturating_from_raw(raw: i64) -> Fx {
         if raw > i32::MAX as i64 {
             Fx::MAX
         } else if raw < i32::MIN as i64 {
@@ -95,7 +95,7 @@ impl Fx {
     }
 
     /// R6.10 with the fraction as one value: `self.ratio(by.n, by.d)`.
-    pub fn scaled(self, by: Ratio) -> Fx {
+    pub(crate) fn scaled(self, by: Ratio) -> Fx {
         self.ratio(by.n, by.d)
     }
 

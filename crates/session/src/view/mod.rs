@@ -34,6 +34,8 @@ pub use result::{
 };
 pub use round_robin::{BoardOutcome, BoardView, RoundBoards, RoundRobinView};
 
+pub use crate::match_flow::{OutHow, WentOut};
+
 /// The whole view: where the session is, and what an online session adds.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct View<'a> {

@@ -107,7 +107,6 @@ version = "0.3.0"
 dependencies = [
  "protocol",
  "sim",
- "tracing",
 ]
 
 [[package]]
@@ -280,7 +279,6 @@ version = "0.3.0"
 dependencies = [
  "protocol",
  "sim",
- "tracing",
 ]
 
 [[package]]
@@ -490,9 +488,6 @@ dependencies = [
 [[package]]
 name = "camera"
 version = "0.3.0"
-dependencies = [
- "tracing",
-]
 
 [[package]]
 name = "cc"
@@ -1452,7 +1447,6 @@ dependencies = [
 name = "game"
 version = "0.3.0"
 dependencies = [
- "ai",
  "arboard",
  "camera",
  "chrono",
@@ -1478,7 +1472,6 @@ version = "0.3.0"
 dependencies = [
  "directories",
  "protocol",
- "serde",
  "serde_json",
  "sim",
  "tracing",
@@ -1677,12 +1670,10 @@ version = "0.3.0"
 dependencies = [
  "ai",
  "gamelog",
- "net",
  "protocol",
  "serde_json",
  "session",
  "sim",
- "tracing",
 ]
 
 [[package]]
@@ -3704,7 +3695,6 @@ dependencies = [
  "proptest",
  "serde",
  "sim",
- "tracing",
 ]
 
 [[package]]
@@ -3889,7 +3879,6 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 name = "render"
 version = "0.3.0"
 dependencies = [
- "bytemuck",
  "camera",
  "settings",
  "sim",
@@ -4270,7 +4259,6 @@ dependencies = [
  "proptest",
  "protocol",
  "sim",
- "tracing",
 ]
 
 [[package]]
@@ -4278,7 +4266,6 @@ name = "settings"
 version = "0.3.0"
 dependencies = [
  "directories",
- "serde",
  "toml",
  "tracing",
 ]

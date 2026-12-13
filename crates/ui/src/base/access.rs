@@ -42,23 +42,23 @@ pub(crate) mod harness;
 mod tests;
 
 /// R11.3: text needs a contrast of at least 4.5 : 1 against its background.
-pub const TEXT_CONTRAST: f64 = 4.5;
+pub(crate) const TEXT_CONTRAST: f64 = 4.5;
 
 /// R11.3: text of 24 pixels or more needs 3 : 1; R11.2 and section 12.12:
 /// the focus ring, team colours, walls and the deploy-zone line need 3 : 1,
 /// as does anything else that is not text but must be seen.
-pub const NON_TEXT_CONTRAST: f64 = 3.0;
+pub(crate) const NON_TEXT_CONTRAST: f64 = 3.0;
 
 /// The smallest a control may be in each direction, in points. Section 11
 /// gives no size; this is the minimum target of WCAG 2.2 (success criterion
 /// 2.5.8, 24 x 24 CSS pixels), so every control can be hit with the mouse at
 /// every scale.
-pub const MIN_TARGET_POINTS: f32 = 24.0;
+pub(crate) const MIN_TARGET_POINTS: f32 = 24.0;
 
 /// The relative luminance of a colour by the WCAG 2 formula: each channel
 /// as a fraction of 255, made linear, then weighted 0.2126, 0.7152 and
 /// 0.0722.
-pub fn relative_luminance(colour: Rgb) -> f64 {
+pub(crate) fn relative_luminance(colour: Rgb) -> f64 {
     let linear = |channel: u8| {
         let value = f64::from(channel) / 255.0;
         if value <= 0.040_45 {
@@ -72,7 +72,7 @@ pub fn relative_luminance(colour: Rgb) -> f64 {
 
 /// The contrast ratio of two colours by the WCAG 2 formula: (L1 + 0.05) /
 /// (L2 + 0.05), the lighter over the darker; from 1 to 21.
-pub fn contrast_ratio(first: Rgb, second: Rgb) -> f64 {
+pub(crate) fn contrast_ratio(first: Rgb, second: Rgb) -> f64 {
     let (a, b) = (relative_luminance(first), relative_luminance(second));
     let (lighter, darker) = if a >= b { (a, b) } else { (b, a) };
     (lighter + 0.05) / (darker + 0.05)
@@ -81,7 +81,7 @@ pub fn contrast_ratio(first: Rgb, second: Rgb) -> f64 {
 /// One pair of colours the automated check computes (R11.8 a): a colour on
 /// a background and the ratio it needs.
 #[derive(Clone, PartialEq, Debug)]
-pub struct ContrastPair {
+pub(crate) struct ContrastPair {
     /// What the pair is, for the message of a failure: "Text on a panel".
     pub what: String,
     /// The colour drawn.
@@ -94,12 +94,12 @@ pub struct ContrastPair {
 
 impl ContrastPair {
     /// The pair's contrast ratio.
-    pub fn ratio(&self) -> f64 {
+    pub(crate) fn ratio(&self) -> f64 {
         contrast_ratio(self.foreground, self.background)
     }
 
     /// Whether it meets its minimum.
-    pub fn passes(&self) -> bool {
+    pub(crate) fn passes(&self) -> bool {
         self.ratio() >= self.minimum
     }
 }
@@ -133,7 +133,7 @@ fn backgrounds(colours: &Colours) -> [(&'static str, Rgb); 3] {
 /// - each tier stripe on a raised control, at 3 : 1 ("a stripe needs 3 :
 ///   1");
 /// - the control outline on the background and on a panel, at 3 : 1.
-pub fn theme_pairs(colours: &Colours) -> Vec<ContrastPair> {
+pub(crate) fn theme_pairs(colours: &Colours) -> Vec<ContrastPair> {
     let roles = [
         ("Text", colours.text),
         ("Muted text", colours.muted_text),
@@ -189,7 +189,7 @@ pub fn theme_pairs(colours: &Colours) -> Vec<ContrastPair> {
 /// Section 12.12: "each team colour of section 12.6 on the arena ground
 /// and on each of the three backgrounds, at 3 : 1". The rows are `render`'s
 /// team table, or rows built by hand in a test.
-pub fn team_pairs(teams: &[TeamRow], ground: Rgb, colours: &Colours) -> Vec<ContrastPair> {
+pub(crate) fn team_pairs(teams: &[TeamRow], ground: Rgb, colours: &Colours) -> Vec<ContrastPair> {
     let mut pairs = Vec::new();
     for team in teams {
         pairs.push(pair(
@@ -212,7 +212,7 @@ pub fn team_pairs(teams: &[TeamRow], ground: Rgb, colours: &Colours) -> Vec<Cont
 
 /// Section 12.12: "walls and the deploy-zone line on the arena ground, at 3
 /// : 1". The colours are `render`'s look table, or built by hand in a test.
-pub fn world_pairs(world: &WorldColours) -> Vec<ContrastPair> {
+pub(crate) fn world_pairs(world: &WorldColours) -> Vec<ContrastPair> {
     vec![
         pair(
             "Walls on the arena ground".to_string(),
@@ -231,7 +231,7 @@ pub fn world_pairs(world: &WorldColours) -> Vec<ContrastPair> {
 
 /// The pairs that fail, each as a sentence with its ratio: empty when every
 /// pair passes.
-pub fn failing_pairs(pairs: &[ContrastPair]) -> Vec<String> {
+pub(crate) fn failing_pairs(pairs: &[ContrastPair]) -> Vec<String> {
     pairs
         .iter()
         .filter(|pair| !pair.passes())
@@ -250,7 +250,7 @@ pub fn failing_pairs(pairs: &[ContrastPair]) -> Vec<String> {
 /// (`base/text.rs`: "the owner's name, a dot, and the text's name"): `base`
 /// for the base, and for a screen the name of its module, such as `lobby`
 /// or `draft_ban`.
-pub fn key_prefix(owner: TextOwner) -> &'static str {
+pub(crate) fn key_prefix(owner: TextOwner) -> &'static str {
     match owner {
         TextOwner::Base => "base",
         TextOwner::Screen(screen) => match screen {
@@ -277,7 +277,7 @@ pub fn key_prefix(owner: TextOwner) -> &'static str {
 /// English is not empty, has no space at either end and no control
 /// character (section 10: every piece of player-facing text is in the
 /// table, so a hole in it is a missing text on screen).
-pub fn text_table_problems(parts: &[TextPart]) -> Vec<String> {
+pub(crate) fn text_table_problems(parts: &[TextPart]) -> Vec<String> {
     let mut problems = Vec::new();
     let mut seen: Vec<&str> = Vec::new();
     for part in parts {

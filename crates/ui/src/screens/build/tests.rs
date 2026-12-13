@@ -140,6 +140,8 @@ fn match_view<'a>(
         speed: BattleSpeed::X1,
         wants_rematch: false,
         gone: false,
+        points: 0,
+        went_out: None,
     };
     View {
         place: Place::Match(MatchView {
@@ -163,6 +165,7 @@ fn match_view<'a>(
             last_digest: None,
             last_round: None,
             match_check: None,
+            round_robin: None,
         }),
         online: OnlineView::default(),
     }
@@ -610,7 +613,7 @@ fn section_10_5_the_screens_texts() {
     }
     // The names of packs and kinds are the base's part of the table, which
     // every screen shares; the screen's own part holds the rest.
-    assert_eq!(TEXT.len(), 57 + 2 * 31);
+    assert_eq!(TEXT.len(), 59 + 2 * 31);
     for name in crate::base::pieces::PACK_NAMES
         .iter()
         .chain(&crate::base::pieces::KIND_NAMES)
@@ -2201,4 +2204,118 @@ fn section_10_5_the_shop_stat_block() {
     harness.run_ok();
     harness.step();
     assert!(!shown(&harness));
+}
+
+// ---------------------------------------------------------------------------
+// Larger battles (section 16.8).
+// ---------------------------------------------------------------------------
+
+/// No plan this round.
+fn empty_plan() -> &'static sim::RoundPlan {
+    Box::leak(Box::new(sim::RoundPlan {
+        packs: Vec::new(),
+        techs: Vec::new(),
+    }))
+}
+
+fn larger_build(plan: &sim::RoundPlan) -> PhaseView<'_> {
+    PhaseView::Build(BuildView {
+        round: 5,
+        timer_left_ms: Some(41_000),
+        stage: BuildStage::Planning,
+        plan,
+        can_undo: false,
+    })
+}
+
+/// Section 16.8, Build, round robin: "The top bar adds 'Board b against
+/// NAME' with the opponent's swatch", and the standings float over the
+/// field.
+#[test]
+fn section_16_8_a_round_robins_top_bar_names_the_board_and_opponent() {
+    let sample = crate::base::access::harness::LargerMatch::round_robin();
+    let view = sample.view(larger_build(empty_plan()), OnlineView::default());
+    let harness = crate::base::access::harness::driven_harness(&view, Fixture::default(), show);
+    let words = harness.get_by_label("Board 2 against").rect();
+    let halcyon = harness
+        .query_all_by_label("Halcyon")
+        .map(|node| node.rect())
+        .find(|rect| rect.top() < scale::MATCH_BAR_HEIGHT_POINTS)
+        .expect("Halcyon in the top bar");
+    assert!(words.right() < halcyon.left());
+    assert!(harness.query_by_label("Standings").is_some());
+}
+
+/// "Board b against a copy of NAME" for an unpaired player (R16.5).
+#[test]
+fn section_16_8_an_unpaired_player_is_against_a_copy() {
+    let mut sample = crate::base::access::harness::LargerMatch::round_robin();
+    sample.pairs[1].seat1 = Slot(4);
+    sample.pairs[1].copy = true;
+    let view = sample.view(larger_build(empty_plan()), OnlineView::default());
+    let harness = crate::base::access::harness::driven_harness(&view, Fixture::default(), show);
+    assert!(
+        harness
+            .query_by_label("Board 2 against a copy of Osprey")
+            .is_some()
+    );
+}
+
+/// Section 16.8 with R16.6: a round robin's field is the player's own
+/// board in their planning frame: their own packs as they are, the
+/// opponent's turned a half turn about the centre, and nobody else's.
+#[test]
+fn section_16_8_a_round_robins_field_is_the_players_own_board() {
+    let sample = crate::base::access::harness::LargerMatch::round_robin();
+    let view = sample.view(larger_build(empty_plan()), OnlineView::default());
+    let Place::Match(in_match) = &view.place else {
+        panic!("a match");
+    };
+    let state = planning_state(in_match).expect("a round robin");
+    let slots: Vec<Slot> = state.players.iter().map(|player| player.slot).collect();
+    assert_eq!(slots, [Slot(0), Slot(1)]);
+    assert_eq!(state.players[0].packs[0].centre, point(240, 600));
+    assert_eq!(state.players[1].packs[0].centre, point(720, 1080));
+    // The real state is unchanged.
+    assert_eq!(in_match.state.players.len(), 8);
+
+    // A copy: the copied player's packs, turned, even when that player is
+    // out; a real opponent who is out has none on the board.
+    let mut copy = crate::base::access::harness::LargerMatch::round_robin();
+    copy.pairs[1].seat1 = Slot(3);
+    copy.pairs[1].copy = true;
+    let view = copy.view(larger_build(empty_plan()), OnlineView::default());
+    let Place::Match(in_match) = &view.place else {
+        panic!("a match");
+    };
+    let state = planning_state(in_match).expect("a round robin");
+    assert_eq!(state.players[1].slot, Slot(3));
+    assert_eq!(state.players[1].packs[0].centre, point(720, 1080));
+    copy.pairs[1].copy = false;
+    let view = copy.view(larger_build(empty_plan()), OnlineView::default());
+    let Place::Match(in_match) = &view.place else {
+        panic!("a match");
+    };
+    let state = planning_state(in_match).expect("a round robin");
+    assert!(state.players[1].packs.is_empty());
+
+    // A free-for-all's field is the whole arena with every player's packs.
+    let free = crate::base::access::harness::LargerMatch::free_for_all();
+    let view = free.view(larger_build(empty_plan()), OnlineView::default());
+    let Place::Match(in_match) = &view.place else {
+        panic!("a match");
+    };
+    assert!(planning_state(in_match).is_none());
+}
+
+/// R11.8: the Build screen of both larger modes passes the checks.
+#[test]
+fn r11_8_the_larger_build_screens_pass_the_checks() {
+    for sample in [
+        crate::base::access::harness::LargerMatch::round_robin(),
+        crate::base::access::harness::LargerMatch::free_for_all(),
+    ] {
+        let view = sample.view(larger_build(empty_plan()), OnlineView::default());
+        check_screen(&view, State::default, show);
+    }
 }

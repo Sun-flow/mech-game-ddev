@@ -28,6 +28,8 @@ use sim::{LayoutId, MatchState, Slot};
 pub(crate) use self::game::first_phase;
 use self::game::{Match, MatchPhase, MatchStep};
 use self::lobby::{Lobby, LobbyStep};
+pub use self::placings::{OutHow, WentOut};
+pub use self::points::{PointsGain, points_decision, points_gained};
 pub use self::round_robin::{
     PairingHistory, board_result, counted_units, create_board, half_turned,
 };
@@ -47,6 +49,7 @@ mod game;
 mod lobby;
 mod outcome;
 mod placings;
+mod points;
 mod robin;
 mod round_robin;
 mod statistics;
@@ -467,6 +470,13 @@ pub(crate) fn planning(session: &mut Session) -> Option<Planning<'_>> {
         match_state: &game.state,
         draft: &mut build.draft,
     })
+}
+
+/// Whether the match the session is in is decided (R8.30, R16.3): from the
+/// first match-ending event on, a round that decides it on life points or
+/// on points included, while its Result screen is still up.
+pub(crate) fn is_decided(session: &Session) -> bool {
+    matches!(&session.flow.stage, Stage::Match(game) if game.decided.is_some())
 }
 
 /// Where the session is, with what its screens show: everything of the view

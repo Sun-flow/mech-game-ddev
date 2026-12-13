@@ -43,7 +43,8 @@ impl DraftPlan {
     }
 
     /// The player whose draft this is.
-    pub fn slot(&self) -> Slot {
+    #[cfg(test)]
+    pub(crate) fn slot(&self) -> Slot {
         self.slot
     }
 

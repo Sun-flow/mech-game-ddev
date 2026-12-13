@@ -5,7 +5,7 @@ use crate::state::BattleState;
 
 /// Step 4, timers: every living unit's cooldown and Expendable timer count
 /// down (R8.11).
-pub fn count_down_timers(state: &mut BattleState) {
+pub(crate) fn count_down_timers(state: &mut BattleState) {
     for unit in state.units.iter_mut().filter(|unit| unit.alive) {
         if unit.cooldown > Fx::ZERO {
             // One whole tick; the result may be below zero, and that

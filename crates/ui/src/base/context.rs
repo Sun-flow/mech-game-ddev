@@ -94,35 +94,28 @@ pub enum ScreenRequest {
 impl ScreenContext<'_, '_> {
     /// Asks the router to open `screen` over the present screen, from the
     /// next frame (see the module's documentation for which).
-    pub fn open(&mut self, screen: Screen) {
+    pub(crate) fn open(&mut self, screen: Screen) {
         self.screen_requests.push(ScreenRequest::Open(screen));
     }
 
     /// Asks the router to open the Feedback screen from the crash offer
     /// (section 10.2), from the next frame.
-    pub fn open_feedback_after_crash(&mut self) {
+    pub(crate) fn open_feedback_after_crash(&mut self) {
         self.screen_requests
             .push(ScreenRequest::OpenFeedbackAfterCrash);
     }
 
     /// Asks the router to close the screen that is open over another, from
     /// the next frame.
-    pub fn close(&mut self) {
+    pub(crate) fn close(&mut self) {
         self.screen_requests.push(ScreenRequest::Close);
-    }
-
-    /// The words of a text of the table in the language shown: in the first
-    /// milestone its English (section 2.3). Every piece of player-facing
-    /// text a screen draws comes through here or [`text`].
-    pub fn text(&self, entry: &TextEntry) -> &'static str {
-        text(entry)
     }
 }
 
 /// The words of a text of the table in the language shown. English is the
 /// only language of the first milestone, so this is the entry's English;
 /// another language would look the entry up by its key here.
-pub fn text(entry: &TextEntry) -> &'static str {
+pub(crate) fn text(entry: &TextEntry) -> &'static str {
     entry.english
 }
 

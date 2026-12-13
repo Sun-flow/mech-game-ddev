@@ -11,7 +11,7 @@ use crate::state::{BattleState, TickFrame, UniformGrid, Unit, confine_position};
 /// blocked cells, walls and bounds), and then the holding counter is updated
 /// (R8.4 to R8.6). `frame.grid` holds the snapshot's positions. Steps 4 to 6
 /// of R8.4 are [`crate::state::confine_position`].
-pub fn move_units(state: &mut BattleState, frame: &mut TickFrame) {
+pub(crate) fn move_units(state: &mut BattleState, frame: &mut TickFrame) {
     let blocked_rects: Vec<Rect> = state.walls.iter().map(blocked_rect).collect();
     // No two units further apart than 21/20 of a unit's radius plus the
     // widest radius push each other.

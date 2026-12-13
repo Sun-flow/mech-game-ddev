@@ -4,13 +4,13 @@ use crate::data::{Wall, rule_constants};
 use crate::num::{Fx, Rect, Vec2};
 
 /// Whether the point `p` lies in `rect`, edges included.
-pub fn point_in_rect(p: Vec2, rect: &Rect) -> bool {
+pub(crate) fn point_in_rect(p: Vec2, rect: &Rect) -> bool {
     rect.min.x <= p.x && p.x <= rect.max.x && rect.min.y <= p.y && p.y <= rect.max.y
 }
 
 /// Section 8.3, "segment against rectangle": whether the segment from `a` to
 /// `b` touches `rect`, edges included.
-pub fn segment_touches_rect(a: Vec2, b: Vec2, rect: &Rect) -> bool {
+pub(crate) fn segment_touches_rect(a: Vec2, b: Vec2, rect: &Rect) -> bool {
     // (1) Both ends strictly beyond the same edge.
     let both_left = a.x < rect.min.x && b.x < rect.min.x;
     let both_right = a.x > rect.max.x && b.x > rect.max.x;
@@ -54,7 +54,7 @@ fn side_of_line(a: Vec2, b: Vec2, p: Vec2) -> i128 {
 }
 
 /// The wall's rectangle grown by `by` on every side.
-pub fn grown_wall(wall: &Wall, by: Fx) -> Rect {
+pub(crate) fn grown_wall(wall: &Wall, by: Fx) -> Rect {
     let reach = Vec2 {
         x: wall.half_width + by,
         y: wall.half_height + by,
@@ -68,7 +68,7 @@ pub fn grown_wall(wall: &Wall, by: Fx) -> Rect {
 /// R8.13: whether the segment from `a` to `b` touches no wall rectangle grown
 /// by 3 on every side. With no walls it always holds. The same test stops a
 /// projectile (R8.8) and hides a rocket from an Interceptor (R8.7).
-pub fn has_line_of_sight(walls: &[Wall], a: Vec2, b: Vec2) -> bool {
+pub(crate) fn has_line_of_sight(walls: &[Wall], a: Vec2, b: Vec2) -> bool {
     let growth = rule_constants().wall_growth_sight;
     walls
         .iter()

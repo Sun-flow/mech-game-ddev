@@ -3,8 +3,8 @@
 //! the public interface.
 //!
 //! The tests with more than two seats are inside the crate, in
-//! `src/online/traffic/tests/larger.rs`, because no command opens a lobby
-//! on a layout other than the duel yet.
+//! `src/online/traffic/tests/larger.rs`, on the test layout, which no
+//! command opens a lobby on.
 
 mod api {
     pub use session::*;

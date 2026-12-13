@@ -98,7 +98,8 @@ impl Screen {
 
     /// Section 10.15 (Q233): the Units icon, which opens the Units guide, is
     /// on the Main menu, the Escape menu and the Build screen's top bar.
-    pub const UNITS_FROM: [Screen; 3] = [Screen::MainMenu, Screen::EscapeMenu, Screen::Build];
+    pub(crate) const UNITS_FROM: [Screen; 3] =
+        [Screen::MainMenu, Screen::EscapeMenu, Screen::Build];
 
     /// Whether this is a debug screen (section 13.7): not in the text table
     /// and outside the accessibility checks of section 11.

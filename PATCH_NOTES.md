@@ -15,6 +15,12 @@ How these notes are kept:
 
 | Type | Area | Change |
 | --- | --- | --- |
+| New | Screens | The lobby has a Mode setting: Duel (2 players), Free-for-all (4 players) or Round robin (8 players). The host can fill empty seats with "Add AI" and take them out with "Remove"; against the AI all three modes can be played offline. |
+| New | Screens | In a free-for-all or round robin, a Standings list at the upper left of the Build, Battle and Result screens shows every player's points or LP, highest first, and folds with a click. A free-for-all's top bar shows everyone's points "of 3,000". |
+| New | Screens | In a round robin the Build screen says which board you fight on and against whom, and your field shows your opponent's earlier packs where they will stand. |
+| New | Controls | In a round robin's battle, tabs in the top bar show every board; click one, or press Page Down and Page Up, to watch another board. |
+| New | Screens | The Result screen of a free-for-all lists each player's points before, gained and after. A round robin's lists every board's result beside the damage chart of the board you are watching. |
+| New | Screens | Game over in larger matches starts with the placings: who finished where, and how and when each player went out. In a round robin the Rounds panel lists every board's winner. |
 | New | Screens | Replays on the main menu lists the matches you saved and the 20 most recent ones, with the players' names, the mode and the result. Watch plays one in the game and brings you back to the list; Save keeps a recent one for good. Matches from an older version are listed but cannot be watched. |
 
 ## 0.3.0 (2026-12-12)

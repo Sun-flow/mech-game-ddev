@@ -388,6 +388,12 @@ pub struct UiOutput {
     pub keys_taken: Vec<KeyChord>,
     /// What the Build screen wants drawn in the world.
     pub world: WorldOverlay,
+    /// The board a round robin's Battle or Result screen shows (section
+    /// 16.8), chosen with its tabs or with `battle.next_board` and
+    /// `battle.previous_board`: `game` draws that board's battle and turns
+    /// the camera as section 16.8 says. `None` on every other screen and in
+    /// every other mode.
+    pub board_in_view: Option<u8>,
     /// The debug views that are switched on (section 13.7).
     pub debug_views: DebugViewChoices,
 }

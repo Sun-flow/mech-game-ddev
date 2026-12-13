@@ -430,6 +430,7 @@ fn section_13_7_no_debug_view_is_drawn_in_an_online_match() {
             last_digest: None,
             last_round: None,
             match_check: None,
+            round_robin: None,
         }),
         online: session::view::OnlineView::default(),
     };

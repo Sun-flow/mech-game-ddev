@@ -22,7 +22,8 @@ use crate::base::access::harness::{
     with_debug_tools,
 };
 use crate::base::access::harness::{
-    Fixture, SampleMatch, arrow_walk_across, arrow_walk_showing, ban_phase, check_screen, press,
+    Fixture, LargerMatch, SampleMatch, arrow_walk_across, arrow_walk_showing, ban_phase,
+    check_screen, press,
 };
 use crate::base::context::ScreenRequest;
 use crate::frame::AppRequest;
@@ -189,6 +190,7 @@ fn over<'a>(
         rounds,
         statistics,
         rematch_available,
+        placings: &[],
     })
 }
 
@@ -1177,4 +1179,263 @@ fn nothing_outside_game_over() {
     assert!(!shows(&harness, "Match over"));
     assert!(commands(&harness).is_empty());
     assert!(harness.state().state.requests.is_empty());
+}
+
+// ---------------------------------------------------------------------------
+// Section 16.8: the larger battles.
+// ---------------------------------------------------------------------------
+
+/// The round robin of the mockups, over: Osprey wins; Halcyon out on LP in
+/// round 7, Kestrel and Bastion in round 6 (both third), Talon surrendered
+/// in round 5, Marlin and Anvil out on LP, Juniper in round 4.
+fn round_robin_over() -> (LargerMatch, Vec<protocol::event::Placing>) {
+    use session::view::{BoardOutcome, OutHow, RoundBoards, WentOut};
+    let mut sample = LargerMatch::round_robin();
+    let out = |round, how| Some(WentOut { round, how });
+    sample.went_out = vec![
+        out(6, OutHow::LifePoints),
+        out(7, OutHow::LifePoints),
+        out(5, OutHow::LifePoints),
+        out(4, OutHow::LifePoints),
+        None,
+        out(5, OutHow::Surrender),
+        out(5, OutHow::LifePoints),
+        out(6, OutHow::LifePoints),
+    ];
+    for (player, lp) in sample
+        .state
+        .players
+        .iter_mut()
+        .zip([0, 0, 0, 0, 1180, 1040, 0, 0])
+    {
+        player.lp = lp;
+        player.out = player.slot != Slot(4);
+    }
+    let board = |board, seat0, seat1, copy, outcome, winner: Option<u8>| BoardOutcome {
+        pair: protocol::event::PairingBoard {
+            board,
+            seat0: Slot(seat0),
+            seat1: Slot(seat1),
+            copy,
+        },
+        outcome: Some(outcome),
+        winner_team: winner.map(TeamId),
+    };
+    sample.rounds = vec![
+        RoundBoards {
+            round: 1,
+            status: AttemptStatus::Verified,
+            boards: vec![
+                board(1, 4, 7, false, RoundOutcome::Win, Some(4)),
+                board(2, 0, 1, false, RoundOutcome::Win, Some(1)),
+                board(3, 2, 5, false, RoundOutcome::Timeout, None),
+                board(4, 6, 3, false, RoundOutcome::Win, Some(3)),
+            ],
+        },
+        RoundBoards {
+            round: 2,
+            status: AttemptStatus::Verified,
+            boards: vec![
+                board(1, 0, 2, false, RoundOutcome::Win, Some(0)),
+                board(2, 1, 5, false, RoundOutcome::Win, Some(5)),
+                board(3, 3, 4, false, RoundOutcome::Win, Some(4)),
+                board(4, 6, 4, true, RoundOutcome::Win, Some(4)),
+            ],
+        },
+    ];
+    let placings = [
+        (4, 1),
+        (1, 2),
+        (0, 3),
+        (7, 3),
+        (5, 5),
+        (2, 6),
+        (6, 7),
+        (3, 8),
+    ]
+    .into_iter()
+    .map(|(slot, place)| protocol::event::Placing {
+        player: Slot(slot),
+        place,
+    })
+    .collect();
+    (sample, placings)
+}
+
+fn osprey_wins() -> MatchEnd {
+    MatchEnd {
+        outcome: MatchOutcome::Won,
+        winner_team: Some(TeamId(4)),
+        reason: FileEndReason::LifePoints,
+        out_slot: None,
+        out_reason: OutReason::None,
+        round: 7,
+    }
+}
+
+/// Two rounds of statistics for every player of `players`.
+fn larger_statistics(players: u8) -> Vec<RoundStatistics> {
+    (1..=2)
+        .map(|round| RoundStatistics {
+            round,
+            players: (0..players)
+                .map(|slot| point(slot, 400 * round + 50 * u32::from(slot), 100))
+                .collect(),
+            damage: Some(vec![row(0, UnitKind::Striker, pack_id(0, 1), 900)]),
+        })
+        .collect()
+}
+
+fn larger_over<'a>(
+    end: MatchEnd,
+    statistics: &'a [RoundStatistics],
+    placings: &'a [protocol::event::Placing],
+) -> PhaseView<'a> {
+    PhaseView::GameOver(GameOverView {
+        end,
+        rounds: &[],
+        statistics,
+        rematch_available: true,
+        placings,
+    })
+}
+
+/// Section 16.8 (Q279, Q284, Q286): a round robin's Game over has the
+/// placings table at the top with how each player finished and their LP at
+/// the end, the charts below it, and below those the Rounds panel with
+/// every board's winner, or "Draw".
+#[test]
+fn section_16_8_the_placings_and_the_rounds_of_a_round_robin() {
+    let (sample, placings) = round_robin_over();
+    let statistics = larger_statistics(8);
+    let view = sample.view(
+        larger_over(osprey_wins(), &statistics, &placings),
+        OnlineView::default(),
+    );
+    let harness = driven_harness(&view, Fixture::default(), show);
+    for label in [
+        "Osprey wins the match",
+        "Placings",
+        "Place",
+        "How",
+        "LP at the end",
+        "winner",
+        "0 LP in round 7",
+        "surrendered in round 5",
+        "0 LP in round 4",
+        "1,180",
+        "1,040",
+        "you",
+        "Rounds",
+        "Board 1 winner",
+        "Board 4 winner",
+        "copy of Osprey",
+        "Draw",
+    ] {
+        assert!(shows(&harness, label), "no `{label}`");
+    }
+    assert_eq!(harness.query_all_by_label("0 LP in round 6").count(), 2);
+    assert!(!shows_part(&harness, "reached 0 LP"), "the placings say it");
+    let top = |label: &str| {
+        harness
+            .query_all_by_label(label)
+            .map(|node| node.rect().top())
+            .fold(f32::MAX, f32::min)
+    };
+    assert!(
+        top("Placings") < top("Army value"),
+        "the placings above the charts"
+    );
+    assert!(
+        top("Rounds") > top("Army value"),
+        "the Rounds panel below them"
+    );
+    assert!(top("Best packs of the match") < top("Army value"));
+}
+
+/// Section 16.8: a free-for-all's placings show each player's points; the
+/// reason names who reached 3,000 points; the local winner reads "You win".
+#[test]
+fn section_16_8_the_placings_of_a_free_for_all() {
+    let mut sample = LargerMatch::free_for_all();
+    sample.points = vec![2450, 1580, 3120, 2690];
+    let placings: Vec<protocol::event::Placing> = [(2, 1), (3, 2), (0, 3), (1, 4)]
+        .into_iter()
+        .map(|(slot, place)| protocol::event::Placing {
+            player: Slot(slot),
+            place,
+        })
+        .collect();
+    let statistics = larger_statistics(4);
+    let marlin_wins = MatchEnd {
+        winner_team: Some(TeamId(2)),
+        ..osprey_wins()
+    };
+    let view = sample.view(
+        larger_over(marlin_wins, &statistics, &placings),
+        OnlineView::default(),
+    );
+    let harness = driven_harness(&view, Fixture::default(), show);
+    for label in [
+        "Marlin wins the match",
+        "Marlin reached 3,000 points in round 7",
+        "Points",
+        "3,120",
+        "2,690",
+        "2,450",
+        "1,580",
+    ] {
+        assert!(shows(&harness, label), "no `{label}`");
+    }
+    assert!(!shows(&harness, "How"));
+    let rows: Vec<f32> = ["3,120", "2,690", "2,450", "1,580"]
+        .iter()
+        .map(|label| harness.get_by_label(label).rect().top())
+        .collect();
+    assert!(rows.windows(2).all(|pair| pair[0] < pair[1]), "{rows:?}");
+
+    let kestrel_wins = MatchEnd {
+        winner_team: Some(TeamId(0)),
+        ..osprey_wins()
+    };
+    let view = sample.view(
+        larger_over(kestrel_wins, &statistics, &placings),
+        OnlineView::default(),
+    );
+    let harness = driven_harness(&view, Fixture::default(), show);
+    assert!(shows(&harness, "You win"));
+}
+
+/// R11.8: the larger battles' Game over passes the checks, and the buttons
+/// stay at the bottom while the rest scrolls.
+#[test]
+fn r11_8_the_larger_game_overs_pass_the_checks() {
+    let (sample, placings) = round_robin_over();
+    let statistics = larger_statistics(8);
+    let view = sample.view(
+        larger_over(osprey_wins(), &statistics, &placings),
+        OnlineView::default(),
+    );
+    check_screen(&view, State::default, show);
+    let harness = driven_harness(&view, Fixture::default(), show);
+    let window = harness.ctx.content_rect();
+    let rematch = harness.get_by_label("Rematch").rect();
+    assert!(
+        rematch.bottom() <= window.bottom() + 0.5,
+        "{rematch:?} in {window:?}"
+    );
+
+    let sample = LargerMatch::free_for_all();
+    let placings: Vec<protocol::event::Placing> = (0..4)
+        .map(|slot| protocol::event::Placing {
+            player: Slot(slot),
+            place: slot + 1,
+        })
+        .collect();
+    let statistics = larger_statistics(4);
+    let view = sample.view(
+        larger_over(osprey_wins(), &statistics, &placings),
+        OnlineView::default(),
+    );
+    check_screen(&view, State::default, show);
 }

@@ -14,15 +14,15 @@ use super::theme::{COLOURS, CORNER_RADIUS_POINTS, colour};
 
 /// Section 10.1 (W2) and R11.2: the width of the focus ring, in points, so
 /// it scales with the interface: 2 pixels at 100%.
-pub const RING_WIDTH_POINTS: f32 = 2.0;
+pub(crate) const RING_WIDTH_POINTS: f32 = 2.0;
 
 /// R11.2: the ring is drawn around the control, one pixel away from it.
-pub const RING_GAP_POINTS: f32 = 1.0;
+pub(crate) const RING_GAP_POINTS: f32 = 1.0;
 
 /// The rectangle the focus ring is drawn on the outside of: the control's
 /// own rectangle grown by the gap. The ring then covers the band from 1 to
 /// 3 points outside the control.
-pub fn ring_rect(control: Rect) -> Rect {
+pub(crate) fn ring_rect(control: Rect) -> Rect {
     control.expand(RING_GAP_POINTS)
 }
 
@@ -31,7 +31,7 @@ pub fn ring_rect(control: Rect) -> Rect {
 /// what is under the control and never shows through a dialog over it. The
 /// router calls it once a frame, after every screen and panel has drawn. A
 /// screen never draws a ring of its own.
-pub fn paint_ring(ctx: &Context) {
+pub(crate) fn paint_ring(ctx: &Context) {
     let Some(id) = ctx.memory(|memory| memory.focused()) else {
         return;
     };
@@ -54,7 +54,7 @@ pub fn paint_ring(ctx: &Context) {
 }
 
 /// The control that has keyboard focus, if one has.
-pub fn focused(ctx: &Context) -> Option<Id> {
+pub(crate) fn focused(ctx: &Context) -> Option<Id> {
     ctx.memory(|memory| memory.focused())
 }
 
@@ -63,7 +63,7 @@ pub fn focused(ctx: &Context) -> Option<Id> {
 /// the first control that is added after this call in this frame, in
 /// reading order. The router calls it when a screen, a dialog or a panel
 /// opens, just before drawing it.
-pub fn start_on_first_control(ctx: &Context) {
+pub(crate) fn start_on_first_control(ctx: &Context) {
     clear(ctx);
     ctx.memory_mut(|memory| memory.move_focus(FocusDirection::Next));
 }
@@ -71,7 +71,7 @@ pub fn start_on_first_control(ctx: &Context) {
 /// For a screen that opens with no control focused (section 12.10: the
 /// Battle screen). Called by the screen in the frame it opens, before it
 /// adds its first control, it undoes [`start_on_first_control`].
-pub fn start_on_nothing(ctx: &Context) {
+pub(crate) fn start_on_nothing(ctx: &Context) {
     clear(ctx);
     ctx.memory_mut(|memory| memory.move_focus(FocusDirection::None));
 }
@@ -81,13 +81,13 @@ pub fn start_on_nothing(ctx: &Context) {
 /// field"). Called by the screen in the frame it opens, before it adds its
 /// first control, it undoes [`start_on_first_control`] and gives focus to
 /// the control `id`, which the screen adds in the same frame.
-pub fn start_on(ctx: &Context, id: Id) {
+pub(crate) fn start_on(ctx: &Context, id: Id) {
     start_on_nothing(ctx);
     ctx.memory_mut(|memory| memory.request_focus(id));
 }
 
 /// Takes keyboard focus from whatever control has it.
-pub fn clear(ctx: &Context) {
+pub(crate) fn clear(ctx: &Context) {
     ctx.memory_mut(|memory| {
         if let Some(id) = memory.focused() {
             memory.surrender_focus(id);
@@ -104,7 +104,7 @@ pub fn clear(ctx: &Context) {
 /// on the way: the library keeps a closing dialog's layer as the modal one
 /// for one more frame, and in that frame takes focus from any control
 /// behind it, the opener among them. [`end_frame`] makes the second request.
-pub fn restore(ctx: &Context, opener: Option<Id>) {
+pub(crate) fn restore(ctx: &Context, opener: Option<Id>) {
     match opener {
         Some(id) => {
             ctx.memory_mut(|memory| memory.request_focus(id));
@@ -138,7 +138,7 @@ fn pending_restore_id() -> Id {
 /// The end of every frame, after every screen, dialog and panel has drawn:
 /// finishes a [`restore`] from the frame before and paints the focus ring.
 /// The router calls it; a screen never does.
-pub fn end_frame(ctx: &Context) {
+pub(crate) fn end_frame(ctx: &Context) {
     let pending = ctx.data(|data| data.get_temp::<PendingRestore>(pending_restore_id()));
     if let Some(pending) = pending
         && ctx.cumulative_frame_nr() > pending.frame
@@ -159,7 +159,7 @@ pub fn end_frame(ctx: &Context) {
 /// they move packs, and otherwise does not use them (Q222). The router
 /// lists the held keys that are pressed or down in `UiOutput::keys_taken`
 /// at the end of the frame.
-pub fn hold_keys(ctx: &Context, keys: &[Key]) {
+pub(crate) fn hold_keys(ctx: &Context, keys: &[Key]) {
     ctx.data_mut(|data| {
         let held = data.get_temp_mut_or_default::<Vec<Key>>(held_keys_id());
         for key in keys {
@@ -176,7 +176,7 @@ pub fn hold_keys(ctx: &Context, keys: &[Key]) {
 /// (section 10.5). Called each frame it has focus. It matters where Space
 /// activates: on the Build screen, with the setting "Arrow keys move
 /// packs" on (Q216).
-pub fn leave_space(ctx: &Context, id: Id) {
+pub(crate) fn leave_space(ctx: &Context, id: Id) {
     ctx.data_mut(|data| data.insert_temp(leaves_space_id(), id));
 }
 
@@ -283,13 +283,13 @@ pub(crate) fn keys_taken(ctx: &Context, focus_at_start: Option<Id>) -> Vec<setti
 /// escape menu" (section 10.1): whatever uses a press for itself takes it,
 /// and the router opens the escape menu, closes Settings or the escape menu,
 /// with a press nothing took.
-pub fn take_escape(ctx: &Context) -> bool {
+pub(crate) fn take_escape(ctx: &Context) -> bool {
     ctx.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Escape))
 }
 
 /// Whether Escape was pressed this frame and nothing has taken it yet. It
 /// does not take the press.
-pub fn escape_pressed(ctx: &Context) -> bool {
+pub(crate) fn escape_pressed(ctx: &Context) -> bool {
     ctx.input(|input| input.key_pressed(Key::Escape))
 }
 
@@ -297,7 +297,7 @@ pub fn escape_pressed(ctx: &Context) -> bool {
 /// the list that scrolls around it (section 10.13: a list that does not fit
 /// "scrolls, by wheel and by arrow keys"). A screen calls it for each
 /// control of a scrolling list.
-pub fn scroll_into_view(response: &Response) {
+pub(crate) fn scroll_into_view(response: &Response) {
     if response.gained_focus() {
         response.scroll_to_me(None);
     }
@@ -307,7 +307,7 @@ pub fn scroll_into_view(response: &Response) {
 /// names itself with a tooltip, and the tooltip "also appears when the
 /// control has keyboard focus". The text is also the control's name for the
 /// accessibility checks (R11.8 c). A disabled control shows it on hover.
-pub fn tooltip(response: Response, text: &str) -> Response {
+pub(crate) fn tooltip(response: Response, text: &str) -> Response {
     let response = response.on_hover_text(text).on_disabled_hover_text(text);
     if response.has_focus() && !response.hovered() {
         response.show_tooltip_text(text);
@@ -317,7 +317,7 @@ pub fn tooltip(response: Response, text: &str) -> Response {
 
 /// How the arrow keys move inside a group.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum GroupAxis {
+pub(crate) enum GroupAxis {
     /// Left and Right: a row of cards or swatches.
     Horizontal,
     /// Up and Down: a list.
@@ -331,14 +331,14 @@ pub enum GroupAxis {
 /// on it and leaves after it, and the arrows move the current item and its
 /// focus along the group. A click makes the clicked item current.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
-pub struct Group {
+pub(crate) struct Group {
     current: usize,
     pending_focus: bool,
 }
 
 impl Group {
     /// A group whose current item is `current`.
-    pub fn starting_at(current: usize) -> Group {
+    pub(crate) fn starting_at(current: usize) -> Group {
         Group {
             current,
             pending_focus: false,
@@ -346,19 +346,19 @@ impl Group {
     }
 
     /// The current item: the one Tab lands on.
-    pub fn current(&self) -> usize {
+    pub(crate) fn current(&self) -> usize {
         self.current
     }
 
     /// Makes `index` the current item without moving focus.
-    pub fn set_current(&mut self, index: usize) {
+    pub(crate) fn set_current(&mut self, index: usize) {
         self.current = index;
     }
 
     /// Adds item `index` of `count`. `add` adds the item's control with the
     /// sense it is given: a stop for the current item, clickable only for
     /// the others. Returns the control's response.
-    pub fn item(
+    pub(crate) fn item(
         &mut self,
         ui: &mut Ui,
         index: usize,

@@ -225,7 +225,9 @@ fn section_5_1_the_workspace_is_a_virtual_manifest_of_the_thirteen_crates() {
 }
 
 #[test]
-fn section_5_1_each_crate_depends_on_exactly_what_its_row_lists() {
+fn section_5_1_each_crate_depends_on_at_most_what_its_row_lists() {
+    // A row is a ceiling, not a list to fill (Q291): a crate declares only
+    // the dependencies its code uses, and never one its row leaves out.
     for row in &CRATES {
         let manifest = read(&format!("crates/{}/Cargo.toml", row.name));
 
@@ -241,17 +243,23 @@ fn section_5_1_each_crate_depends_on_exactly_what_its_row_lists() {
             .iter()
             .map(|(key, _)| key.trim_end_matches(".workspace").to_string())
             .collect();
-        assert_eq!(names, allowed, "[dependencies] of {}", row.name);
+        let beyond: Vec<&String> = names.difference(&allowed).collect();
+        assert!(
+            beyond.is_empty(),
+            "[dependencies] of {} names what its row does not: {beyond:?}",
+            row.name
+        );
 
         let development = table(&manifest, "dev-dependencies");
         let names: BTreeSet<String> = development
             .iter()
             .map(|(key, _)| key.trim_end_matches(".workspace").to_string())
             .collect();
-        assert_eq!(
-            names,
-            set(row.development),
-            "[dev-dependencies] of {}",
+        let allowed = set(row.development);
+        let beyond: Vec<&String> = names.difference(&allowed).collect();
+        assert!(
+            beyond.is_empty(),
+            "[dev-dependencies] of {} names what its row does not: {beyond:?}",
             row.name
         );
 

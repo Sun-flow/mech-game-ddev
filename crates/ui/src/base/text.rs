@@ -26,7 +26,7 @@ pub struct TextEntry {
 
 /// A text of the table: its key and its English. Every part of the table
 /// writes its texts with this.
-pub const fn entry(key: &'static str, english: &'static str) -> TextEntry {
+pub(crate) const fn entry(key: &'static str, english: &'static str) -> TextEntry {
     TextEntry { key, english }
 }
 
