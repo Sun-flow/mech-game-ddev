@@ -480,6 +480,11 @@ The steps run in this order; the rule for each is in section 8.
 A unit that dies in steps 5 to 8 has `alive = 0` from that moment: it can no longer be damaged, targeted or healed.
 The exception is step 6, where the list of attackers is fixed before the first attack, so that two units that kill each other in the same tick both land their blow whatever their IDs (R8.11).
 
+**The hook (Q293).** `step_with(state, frame, after)` is the same procedure, and calls `after` with the name of a part of the tick each time that part has finished: step 1 (with the emptying of the tick's working memory before it), the rebuild of the uniform grid before step 2 (R8.4), step 2, step 3, the rebuild of the grid after step 3, and steps 4 to 9, each on its own: eleven calls, in that order, in every tick.
+`after` is given the part's name and nothing else, so it can neither read nor change the state.
+`step` is `step_with` with an `after` that does nothing, so there is one procedure, and a caller that passes nothing pays nothing for the hook.
+`sim` still reads no clock (R6.2): a tool that wants to know where a tick's time goes reads its own clock in `after` (section 9.3).
+
 ### 6.7 The state digest
 
 - **R6.26 Canonical bytes.** The digest input is the ASCII text `mgd/state/1` followed by the state fields in the order of section 6.5.
@@ -1266,12 +1271,24 @@ A unit that starts closer to a wall than its radius, or outside the bounds of R8
 **`mech-bench`** first runs 30 ticks that are not timed and do not count towards the 900, then times every tick with the standard library's monotonic clock.
 It prints one line per budget (the name, the measured value, the limit, and "ok" or "over") and exits with status 1 if a first-milestone limit is exceeded (DV3, Q97).
 
+**`mech-bench steps`** (Q293) reports where a tick's time goes and judges nothing.
+For `duel-2000` and then `ffa-5000` it runs the same 30 untimed ticks and then times the scenario's run, reading the clock after each part of the tick through the hook of section 6.6.
+For each scenario it prints a heading with the number of ticks timed, one line per part in the tick's order (the part's name, its average time per tick, and its share of the whole tick in percent with one decimal) and a line for the total, which is the sum of the parts.
+The shares are rounded so that they add up to 100.0.
+It exits with status 0 whatever the times are.
+`mech-bench` with no argument does not run it, so the ticks of the budgets are timed without the hook's clock reads.
+
 **The bench scene.** `mech-game --bench-scene duel-2000` opens a borderless window on the primary monitor, with vertical sync and the frame-rate cap off whatever the settings say, shows the Battle screen with the whole arena in view, and runs the scenario at 1x for 60 s, starting it again whenever it ends.
 With `--bench-camera` the camera also moves all the time: the focus circles the arena's centre at a radius of 200 once every 10 s, the rotation turns 36 degrees per second, and the view height swings between the arena fit and half of it every 5 s.
 A frame's time is measured from the start of its input step to the end of presenting it.
 The first 120 frames are not counted.
 At the end it prints the window's size in pixels, the number of frames, the median and the 95th percentile of the frame time and the limit, then exits: status 0 if the 95th percentile is within the limit, 1 if not.
 The budget is judged on a 1,920 x 1,080 display.
+**The frame's phases (Q293).** The bench scene also times the phases of every counted frame, as the frame of section 5.4 runs them: `input` (step 1), `update` (steps 2 and 3, with the battle ticks), `camera` (step 4), `interface` (laying out the screen), `world` (starting the frame's drawing and drawing the arena), `interface-draw` (turning the interface's shapes into triangles and drawing them), `present`, and `other` (what of the frame's time is in none of these).
+`game` reads its clock between its own calls; `session`, `camera`, `ui` and `render` are not timed from inside (R5.3).
+Between the limit and the verdict the result has the line `average`, the mean frame time; one line per phase, `phase NAME`, with its average time per frame and its share of the frame time in percent with one decimal, the shares rounded so that they add up to 100.0; and the line `view-build`, the average time of building the view that is shown, once.
+A frame builds that view in several of its phases, so the scene builds it one more time after each frame's time has been taken, and times that.
+None of these lines changes the exit status, and outside the bench scene no frame is timed this way.
 
 ### 9.4 What the design measurements showed
 
@@ -2512,7 +2529,7 @@ The only scene name in the first milestone is `duel-2000`.
 An option that is not understood, a name with other characters, an unknown scene, `--debug-corrupt` in a release build without `--debug`, or `--bench-camera` without `--bench-scene` prints a usage text and exits with status 2.
 
 On Windows `mech-game` is built as a window program, so no console window opens beside the game (the `windows_subsystem` attribute; no `unsafe` is needed).
-The usage text and the bench scene's result are written to standard output, which on Windows shows only when the program was started with its output sent to a file or a pipe; the README says so, and the bench scene's result is also written to the diagnostics file as one line, at level warn, with the graphics adapter's name, type and backend, so the default diagnostics level (warn) keeps it and the level "error" drops it (Q219).
+The usage text and the bench scene's result are written to standard output, which on Windows shows only when the program was started with its output sent to a file or a pipe; the README says so, and the bench scene's result, the frame's phases of section 9.3 included, is also written to the diagnostics file as one line, at level warn, with the graphics adapter's name, type and backend, so the default diagnostics level (warn) keeps it and the level "error" drops it (Q219).
 `mech-harness` and `mech-bench` are console programs; both exit with status 0 on success, 1 when a check fails or a file cannot be read, and 2, after a usage text, for arguments they do not understand.
 Their usage texts are written to the error stream (Q97).
 
@@ -2736,6 +2753,7 @@ A headless command-line program (DV1, DV4):
 ### 13.6 The benchmark: `mech-bench`
 
 Budgets 1 to 4 and 10 of section 9.3: `mech-bench duel-2000`, `mech-bench ffa-5000`, `mech-bench field`; `mech-bench` with no argument runs them all (DV3).
+`mech-bench steps` prints the average time of each part of the tick for both scenarios and judges no budget (section 9.3; Q293).
 The other budgets are measured by the game's bench scene, by the two-client test and by hand, as section 9.3 says.
 
 ### 13.7 Debug tools
