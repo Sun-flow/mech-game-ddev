@@ -681,6 +681,8 @@ Two things never change, so that clients of different versions can still tell ea
 - **R7.8 Commit.** When a player locks in (or their timer ends), the client encodes the plan to bytes P, draws a 32-byte nonce N from the random source, and sends `Commit` with commitment = BLAKE3(`mgd/plan/1`, `match_id`, `round` as `u32` little-endian, `attempt` as one byte, `phase` as one byte, the player's slot as one byte, N, P).
   After this the plan cannot change.
 - **R7.9 Reveal and the round seed.** When a client holds a `Commit` from every player still in the match, it sends its `Reveal` with N and P. When it holds every `Reveal`, it goes through the players in slot order: it recomputes the commitment from the received N and P and compares, decodes P, and validates and applies it (R8.22, or R8.29 for bans).
+  A `Commit` or `Reveal` that arrives from a player who is out by then is ignored, and the client of a player who is out sends neither (Q316).
+  A plan revealed before its player went out stays and is applied with the others.
   If any plan fails, R7.11 applies.
   Otherwise, after a build phase, the round seed is the first 8 bytes, as a little-endian `u64`, of BLAKE3(`mgd/seed/1`, `match_id`, `round` as `u32` little-endian, `attempt` as one byte, then the N of every player whose plan was applied this round, in slot order), and the client creates the battle (R8.14) and starts it at once.
   No start signal is needed, because clients do not have to run in step.
@@ -3405,6 +3407,7 @@ Mockups of each changed screen come before the screen packages, as in the first 
   A player who is out starts on board 1.
   The units-alive list at the lower left shows the players of the board in view.
 - **Result (10.7).** Free-for-all: a line per player with points before, "+N" and points after, and the line "NAME reached 3,000 points" when the round decides the match.
+  On a timeout the headline is "Time ran out", with the line "Survivors give points to their owner" under it, in place of "Time ran out: draw" (Q318).
   Round robin: one block per board in a column, the local player's first, each with its headline ("NAME wins the board", "Draw", "Time ran out: draw") and its two players' lines; on a copy's board the copy is named "Copy of NAME" and has no LP line.
   Beside the column, the damage chart of the board in view (Q278).
   The board tabs stay in the top bar, so the board in view can be changed.
