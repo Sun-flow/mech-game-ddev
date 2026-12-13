@@ -2,9 +2,9 @@
 //! the client held of the round (SPECS.md sections 16.3 and 16.9).
 //!
 //! "The re-run of a round robin's board is handed, besides the match file
-//! and the digests, two things the client holds and the file does not: the
-//! round's pairs (R16.4, R16.5) and the players who were out when that
-//! attempt's boards were created (R16.6) ... It applies the plans of the
+//! and the digests, two things the client holds, which the match file
+//! records too: the round's pairs (R16.4, R16.5) and the players who were
+//! out when that attempt's boards were created (R16.6) ... It applies the plans of the
 //! file's rounds up to this one, in order, as a replay does (a player whose
 //! plan is not valid is out, R7.11), then puts out the players it was
 //! handed and creates the board of the pair it was handed, by R16.6. Gold

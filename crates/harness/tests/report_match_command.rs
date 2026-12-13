@@ -35,6 +35,7 @@ fn match_file_bytes() -> Vec<u8> {
             file_plan(0, 1, &round_1_plan(0)),
             file_plan(1, 1, &round_1_plan(1)),
         ],
+        pairs: Vec::new(),
         attempts: vec![fought.attempt(0, AttemptStatus::NotVerified)],
     }]);
     encode_match_file(&file)

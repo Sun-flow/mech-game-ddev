@@ -60,11 +60,12 @@ pub(super) fn battle_of(request: &ReportRequest) -> Option<BattleState> {
         }
         let nonces = apply_round_plans(&mut state, &file_round.plans);
         if file_round.round == round {
-            file_round
+            let held = file_round
                 .attempts
                 .iter()
                 .find(|held| held.attempt == attempt)?;
             let seed = round_seed(&file.match_id, round, attempt, &only_nonces(&nonces?));
+            put_out_all(&mut state, &held.out);
             return Some(create_battle(&state, seed));
         }
         if let Some(nonces) = nonces {
@@ -102,8 +103,8 @@ fn apply_ban_lists(state: &mut MatchState, match_id: &MatchId, bans: &[FilePlan]
 }
 
 /// R16.3: in a free-for-all a player goes out only by surrendering or
-/// forfeiting, and the match goes on without them; the file records no
-/// such out, but a player who is out commits no plan. So a player still in
+/// forfeiting, and the match goes on without them; a player who is out
+/// commits no plan. So a player still in
 /// whose plan a round does not hold is put out before that round, and their
 /// units are in none of its battles. A match file of a duel ends in the
 /// round a player goes out, so this is not needed there.
@@ -173,8 +174,18 @@ fn count_verified_attempt(
         return;
     };
     let seed = round_seed(&file.match_id, file_round.round, verified.attempt, nonces);
+    put_out_all(state, &verified.out);
     let battle = run_to_end(create_battle(state, seed), corrupt_tick);
     apply_round_result(state, &round_result(&battle));
+}
+
+/// Section 16.9: "Outside a round robin the re-run ...: before it creates
+/// the battle of an attempt, the one asked for or an earlier one it runs
+/// again, it puts out the players of that attempt's `out` in the file."
+fn put_out_all(state: &mut MatchState, out: &[u8]) {
+    for slot in out {
+        put_out(state, Slot(*slot));
+    }
 }
 
 /// The nonces alone, in the order given: what the round seed of R7.9 is
@@ -227,11 +238,13 @@ mod tests {
         let file_round = FileRound {
             round: 1,
             plans: Vec::new(),
+            pairs: Vec::new(),
             attempts: vec![FileAttempt {
                 attempt: 0,
                 final_tick: 1,
                 digest: StateDigest([1; 16]),
                 status: AttemptStatus::Verified,
+                out: Vec::new(),
             }],
         };
         let file = MatchFile {
@@ -253,6 +266,7 @@ mod tests {
             reason: FileEndReason::None,
             out_slot: NOBODY,
             out_reason: OutReason::None,
+            out_at_end: Vec::new(),
         };
         count_verified_attempt(&mut state, &file, &file_round, &[Nonce([7; 32])], None);
         assert!(state.players.iter().all(|player| !player.out));

@@ -14,6 +14,8 @@ use sim::{Slot, TeamId};
 use super::{Answer, RESULT_MS, Replay, read_match_file};
 use crate::random::test_support::Seeded;
 
+mod leavers;
+
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// A frame long enough for the most ticks a frame runs at any speed.
@@ -314,14 +316,14 @@ fn section_13_3_a_file_whose_rounds_do_not_follow_is_broken() {
 #[test]
 fn section_13_3_which_attempt_is_shown_and_what_it_changes() {
     let file = played(5, 1);
-    let first = file.rounds[0].attempts[0];
+    let first = file.rounds[0].attempts[0].clone();
 
     // Attempt 0 not verified, attempt 1 verified: attempt 1 is shown.
     let mut replayed = file.clone();
     replayed.rounds[0].attempts = vec![
         protocol::match_file::FileAttempt {
             status: AttemptStatus::NotVerified,
-            ..first
+            ..first.clone()
         },
         protocol::match_file::FileAttempt {
             attempt: 1,
@@ -510,4 +512,265 @@ fn section_13_3_a_replay_keeps_the_pack_totals_of_the_live_match() {
     }
     let view = replay.view().expect("not broken");
     assert_eq!(in_match(&view).state.pack_totals, live);
+}
+
+// ---------------------------------------------------------------------------
+// Section 16.9, "Replaying in the game": the larger battles.
+// ---------------------------------------------------------------------------
+
+/// What Game over of a live match of AI seats showed, to compare a replay
+/// of its file with.
+struct LiveEnd {
+    file: MatchFile,
+    points: Vec<u32>,
+    went_out: Vec<Option<session::view::WentOut>>,
+    placings: Vec<protocol::event::Placing>,
+    life_points: Vec<i32>,
+    statistics: Vec<RoundStatistics>,
+    rounds: Vec<session::view::RoundBoards>,
+}
+
+/// A match of AI seats on `layout`, played by `session` until it is
+/// decided.
+fn larger_match_played_to_the_end(layout: sim::LayoutId, seed: u64) -> LiveEnd {
+    let config = SessionConfig {
+        game_version: VERSION.to_string(),
+        corrupt_tick: None,
+    };
+    let mut session = Session::new(config, Box::new(Seeded::new(seed)));
+    session
+        .start_ai_only_match_on(layout, [AiBuilder::Random, AiBuilder::CounterPicking])
+        .expect("a session at the main menu");
+    let mut now_ms = 0;
+    for _ in 0..100_000 {
+        let output = session.update(now_ms, Vec::new());
+        now_ms += LONG_FRAME_MS;
+        let decided = output
+            .match_files
+            .into_iter()
+            .find(|file| file.outcome != MatchOutcome::NotFinished);
+        if let Some(file) = decided {
+            let view = session.view();
+            let shown = in_match(&view);
+            let PhaseView::GameOver(over) = &shown.phase else {
+                panic!("a decided match is on Game over");
+            };
+            return LiveEnd {
+                file,
+                points: shown.players.iter().map(|player| player.points).collect(),
+                went_out: shown.players.iter().map(|player| player.went_out).collect(),
+                placings: over.placings.to_vec(),
+                life_points: shown.state.players.iter().map(|player| player.lp).collect(),
+                statistics: over.statistics.to_vec(),
+                rounds: shown
+                    .round_robin
+                    .as_ref()
+                    .map(|robin| robin.rounds.to_vec())
+                    .unwrap_or_default(),
+            };
+        }
+    }
+    panic!("the match was never decided");
+}
+
+/// Section 16.9: "A replay of a free-for-all shows the points it works out,
+/// on the standings and the Result screen", and "Game over shows the
+/// placings the file holds". The points are those the live match reached
+/// (R16.3), and the file's battles are reproduced.
+#[test]
+fn section_16_9_a_replay_of_a_free_for_all_shows_its_points_and_placings() {
+    let live = larger_match_played_to_the_end(sim::LayoutId::Ffa4, 7);
+    let file = &live.file;
+    let mut replay = Replay::start(file.clone(), None);
+    {
+        let view = replay.view().expect("not broken");
+        let shown = in_match(&view);
+        let names: Vec<&str> = shown.players.iter().map(|player| player.name).collect();
+        assert_eq!(names, ["Player 1", "Player 2", "Player 3", "Player 4"]);
+        assert!(shown.round_robin.is_none());
+        assert!(shown.players.iter().all(|player| player.points == 0));
+    }
+    let mut standing = vec![0u32; 4];
+    for file_round in &file.rounds {
+        let attempt = file_round.attempts.last().expect("an attempt");
+        assert_eq!(battle_on_screen(&replay).0, file_round.round);
+        watch_battle(&mut replay);
+        let view = replay.view().expect("not broken");
+        let shown = in_match(&view);
+        let check = shown.last_round.expect("the round's status");
+        assert_eq!(check.digest, attempt.digest, "DV4: the same final digest");
+        let PhaseView::Result(result) = &shown.phase else {
+            panic!("the Result screen");
+        };
+        assert_eq!(result.battle.tick, attempt.final_tick);
+        // R16.3: "no player has LP": the screen is shown points.
+        assert!(result.lp.is_empty());
+        let points = result.points.expect("the points of a free-for-all");
+        assert_eq!(points.len(), 4);
+        for (change, held) in points.iter().zip(&mut standing) {
+            assert_eq!(change.before, *held);
+            assert!(change.after >= change.before);
+            *held = change.after;
+        }
+        let on_standings: Vec<u32> = shown.players.iter().map(|player| player.points).collect();
+        assert_eq!(on_standings, standing);
+        assert!(
+            result.damage.is_some(),
+            "a round that counted has its chart"
+        );
+        drop(view);
+        assert_eq!(replay.command(&Command::Continue), Answer::Stays);
+    }
+    assert_eq!(phase(&replay), "game over");
+    assert_eq!(standing, live.points, "the points of the live match");
+    assert!(standing.iter().any(|points| *points >= 3_000));
+    let view = replay.view().expect("not broken");
+    let shown = in_match(&view);
+    let PhaseView::GameOver(over) = &shown.phase else {
+        panic!("Game over");
+    };
+    assert_eq!(over.placings, live.placings.as_slice());
+    assert_eq!(over.placings.len(), 4);
+    assert_eq!(over.end.outcome, file.outcome);
+    assert_eq!(over.statistics, live.statistics.as_slice());
+    // Nobody goes out on points (R16.3).
+    assert!(shown.players.iter().all(|player| player.went_out.is_none()));
+}
+
+/// Sections 16.8 and 16.9: "A replay of a round robin shows every board,
+/// with the tabs, from slot 0's view": the round-robin view is filled as a
+/// live match fills it. "The board in view at the start of a battle is slot
+/// 0's own, or board 1 when slot 0 is out"; every round's digest is the
+/// file's (`mgd/round/1`); Game over shows the file's placings, who went
+/// out on life points and when, and the Rounds panel of the live match.
+#[test]
+fn section_16_9_a_replay_of_a_round_robin_shows_every_board_and_the_placings() {
+    let live = larger_match_played_to_the_end(sim::LayoutId::Rr8, 7);
+    let file = &live.file;
+    let mut replay = Replay::start(file.clone(), None);
+    let mut slot_0_out = false;
+    let mut copies = 0;
+    for file_round in &file.rounds {
+        let attempt = file_round.attempts.last().expect("an attempt");
+        assert_eq!(battle_on_screen(&replay).0, file_round.round);
+        {
+            let view = replay.view().expect("not broken");
+            let shown = in_match(&view);
+            let robin = shown.round_robin.as_ref().expect("a round robin");
+            assert_eq!(robin.boards.len(), robin.pairs.len());
+            assert!(!robin.boards.is_empty());
+            let in_view = robin.board_in_view.expect("a board in view");
+            let own = robin
+                .pairs
+                .iter()
+                .find(|pair| pair.seat0 == Slot(0) || (pair.seat1 == Slot(0) && !pair.copy));
+            match own {
+                Some(pair) if !slot_0_out => assert_eq!(in_view, pair.board),
+                _ => assert_eq!(in_view, 1, "a player who is out starts on board 1"),
+            }
+            copies += robin.pairs.iter().filter(|pair| pair.copy).count();
+            for (number, board) in (1u8..).zip(&robin.boards) {
+                assert_eq!(board.pair.board, number);
+                assert_eq!(board.battle.tick, 0);
+                assert!(board.result.is_none());
+            }
+            // The match's view shows the board in view.
+            let PhaseView::Battle(battle) = &shown.phase else {
+                panic!("the Battle screen");
+            };
+            let board = &robin.boards[usize::from(in_view) - 1];
+            assert_eq!(battle.battle, board.battle);
+        }
+        watch_battle(&mut replay);
+        assert_eq!(phase(&replay), "result");
+        let view = replay.view().expect("not broken");
+        let shown = in_match(&view);
+        let check = shown.last_round.expect("the round's status");
+        assert_eq!(check.round, file_round.round);
+        assert_eq!(check.digest, attempt.digest, "the round's digest");
+        let robin = shown.round_robin.as_ref().expect("a round robin");
+        let last_tick = robin
+            .boards
+            .iter()
+            .map(|board| board.battle.tick)
+            .max()
+            .expect("a board");
+        assert_eq!(last_tick, attempt.final_tick);
+        assert!(robin.boards.iter().all(|board| board.result.is_some()));
+        assert!(robin.boards.iter().all(|board| board.damage.is_some()));
+        let PhaseView::Result(result) = &shown.phase else {
+            panic!("the Result screen");
+        };
+        assert_eq!(result.lp.len(), 8);
+        assert!(result.points.is_none());
+        let in_view = usize::from(robin.board_in_view.expect("a board in view")) - 1;
+        assert_eq!(Some(result.result), robin.boards[in_view].result);
+        slot_0_out = shown.state.player(Slot(0)).is_none_or(|player| player.out);
+        drop(view);
+        assert_eq!(replay.command(&Command::Continue), Answer::Stays);
+    }
+    assert!(copies > 0, "a player went out and another fought a copy");
+
+    assert_eq!(phase(&replay), "game over");
+    let view = replay.view().expect("not broken");
+    let shown = in_match(&view);
+    let PhaseView::GameOver(over) = &shown.phase else {
+        panic!("Game over");
+    };
+    assert_eq!(over.placings, live.placings.as_slice());
+    assert_eq!(over.placings.len(), 8);
+    assert_eq!(over.end.outcome, file.outcome);
+    assert_eq!(over.statistics, live.statistics.as_slice());
+    let went_out: Vec<_> = shown.players.iter().map(|player| player.went_out).collect();
+    assert_eq!(
+        went_out, live.went_out,
+        "AI seats go out on life points only"
+    );
+    assert_eq!(went_out.iter().filter(|out| out.is_none()).count(), 1);
+    let life_points: Vec<i32> = shown.state.players.iter().map(|player| player.lp).collect();
+    assert_eq!(life_points, live.life_points);
+    let robin = shown.round_robin.as_ref().expect("a round robin");
+    assert_eq!(robin.rounds, live.rounds.as_slice());
+    assert!(robin.boards.is_empty());
+}
+
+/// Section 16.9: of how a player went out a replay shows "the player of
+/// the file's `out_slot`, with the last round of the file", on Game over.
+#[test]
+fn section_16_9_game_over_names_the_player_the_file_says_surrendered() {
+    use protocol::match_file::{FileEndReason, OutReason};
+    use session::view::{OutHow, WentOut};
+
+    let mut file = played(5, 2);
+    file.outcome = MatchOutcome::Won;
+    file.winner_team = 0;
+    file.reason = FileEndReason::Surrender;
+    file.out_slot = 1;
+    file.out_reason = OutReason::None;
+    let rounds = file.rounds.len() as u32;
+    let mut replay = Replay::start(file, None);
+    let out_of = |replay: &Replay| {
+        let view = replay.view().expect("not broken");
+        let outs: Vec<Option<WentOut>> = in_match(&view)
+            .players
+            .iter()
+            .map(|player| player.went_out)
+            .collect();
+        outs
+    };
+    assert_eq!(out_of(&replay), [None, None], "nobody is out yet");
+    while phase(&replay) != "game over" {
+        watch_battle(&mut replay);
+        replay.command(&Command::Continue);
+    }
+    assert_eq!(
+        out_of(&replay),
+        [
+            None,
+            Some(WentOut {
+                round: rounds,
+                how: OutHow::Surrender
+            })
+        ]
+    );
 }

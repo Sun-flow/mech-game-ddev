@@ -21,6 +21,8 @@ How these notes are kept:
 | New | Controls | In a round robin's battle, tabs in the top bar show every board; click one, or press Page Down and Page Up, to watch another board. |
 | New | Screens | The Result screen of a free-for-all lists each player's points before, gained and after. A round robin's lists every board's result beside the damage chart of the board you are watching. |
 | New | Screens | Game over in larger matches starts with the placings: who finished where, and how and when each player went out. In a round robin the Rounds panel lists every board's winner. |
+| New | Screens | Replays of free-for-all and round-robin matches show the points or every board with its tabs, and the placings at Game over. |
+| Changed | Match | Saved match files record each round's pairings and who was out, so a replay matches the match even when a player left partway. Match files from earlier builds of this version can't be opened. |
 | New | Install | If the game cannot open its window or its graphics, a message box now says so and where the log is. Before, nothing appeared. |
 | Fixed | Online | Pressing Host match or Connect no longer freezes the window while the connection is set up. |
 

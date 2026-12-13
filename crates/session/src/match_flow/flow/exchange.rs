@@ -394,7 +394,10 @@ impl Match {
         let commitments = exchange.commitments.clone();
         // Section 13.3: the file holds what was revealed, valid or not.
         match kind {
-            PhaseKind::Build => self.record.add_round(round, reveals.clone()),
+            PhaseKind::Build => {
+                self.record
+                    .add_round(round, reveals.clone(), &self.robin.pairs);
+            }
             PhaseKind::Ban | PhaseKind::Replay => self.record.set_bans(reveals.clone()),
         }
 

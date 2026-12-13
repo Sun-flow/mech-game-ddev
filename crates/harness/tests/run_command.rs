@@ -28,6 +28,7 @@ fn round_1(attempts: Vec<FileAttempt>) -> FileRound {
             file_plan(0, 1, &round_1_plan(0)),
             file_plan(1, 1, &round_1_plan(1)),
         ],
+        pairs: Vec::new(),
         attempts,
     }
 }
@@ -102,6 +103,7 @@ fn section_13_5_an_attempt_with_status_4_is_run_to_its_tick_without_a_result() {
         final_tick: 75,
         digest: StateDigest([0; 16]),
         status: AttemptStatus::NotFinished,
+        out: Vec::new(),
     }])]);
     let path = write_match_file("run-unfinished", &file);
 
@@ -139,6 +141,7 @@ fn section_13_5_a_later_round_is_built_from_the_earlier_rounds() {
                 file_plan(0, 2, &round_2_plan(0)),
                 file_plan(1, 2, &round_2_plan(1)),
             ],
+            pairs: Vec::new(),
             attempts: vec![round_2_fight.attempt(0, AttemptStatus::Verified)],
         },
     ]);
@@ -170,6 +173,7 @@ fn section_13_5_an_invalid_plan_prints_a_forfeit_and_no_battle() {
             file_plan(0, 1, &round_1_plan(0)),
             file_plan(1, 1, &too_dear),
         ],
+        pairs: Vec::new(),
         attempts: Vec::new(),
     }]);
     file.outcome = MatchOutcome::Won;
@@ -191,6 +195,7 @@ fn section_13_5_an_invalid_plan_prints_a_forfeit_and_no_battle() {
             file_plan_bytes(0, 1, vec![0xFF, 0xFF, 0xFF]),
             file_plan_bytes(1, 1, Vec::new()),
         ],
+        pairs: Vec::new(),
         attempts: Vec::new(),
     }]);
     file.outcome = MatchOutcome::Draw;
@@ -384,6 +389,7 @@ fn section_13_3_rounds_out_of_order_print_what_was_replayed_then_the_sentence() 
     let file = duel_file(vec![FileRound {
         round: 2,
         plans: Vec::new(),
+        pairs: Vec::new(),
         attempts: Vec::new(),
     }]);
     let path = write_match_file("run-rounds-out-of-order", &file);
@@ -410,6 +416,7 @@ fn section_13_3_rounds_out_of_order_print_what_was_replayed_then_the_sentence() 
                 file_plan(0, 3, &round_2_plan(0)),
                 file_plan(1, 3, &round_2_plan(1)),
             ],
+            pairs: Vec::new(),
             attempts: Vec::new(),
         },
     ]);

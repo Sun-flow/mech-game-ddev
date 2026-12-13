@@ -1,0 +1,277 @@
+//! Matches of the larger battles in which a person leaves mid-round and the
+//! match goes on, played by sessions on the in-memory transport to Game
+//! over (SPECS.md section 16.9, A134).
+//!
+//! The match file of such a match records each round's pairs and who was
+//! out when each attempt's battle was created, so a replay of the file
+//! matches the match. The tests of `session`, of the harness and of the
+//! game's replay each play these matches and read what they need: the file
+//! a client wrote, and what Game over showed.
+
+use net::DelayModel;
+use protocol::MatchFile;
+use protocol::event::{EventKind, PhaseName};
+use protocol::match_file::AttemptStatus;
+use sim::{LayoutId, Slot, UnitKind};
+
+use super::super::api::view::Confirmation;
+use super::super::api::{Command, SessionConfig};
+use super::{FRAME_MS, Table, VERSION, config, fixed_delay};
+
+/// The tick at which client 3 of [`free_for_all_with_a_leaver`] corrupts
+/// its battles (section 13.7): late enough that a battle of one army, over
+/// at once, never reaches it.
+pub const CORRUPT_TICK: u32 = 20;
+
+/// What Game over of a live match showed on client 0, and the match file
+/// that client wrote at the end.
+pub struct LiveEnd {
+    /// The file written at Game over.
+    pub file: MatchFile,
+    /// Every player's life points, in slot order.
+    pub life_points: Vec<i32>,
+    /// Every player's points, in slot order.
+    pub points: Vec<u32>,
+    /// The players who were out, in slot order.
+    pub out: Vec<u8>,
+    /// `match_ended`'s placings, as (player, place).
+    pub placings: Vec<(u8, u8)>,
+}
+
+/// The players who are out as `client` holds the match, in slot order.
+pub fn out_on(table: &Table, client: usize) -> Vec<u8> {
+    table.in_match(client, |view| {
+        let mut out: Vec<u8> = view
+            .state
+            .players
+            .iter()
+            .filter(|player| player.out)
+            .map(|player| player.slot.0)
+            .collect();
+        out.sort_unstable();
+        out
+    })
+}
+
+/// What client 0 of a table whose match is over showed and wrote.
+pub fn live_end(table: &Table) -> LiveEnd {
+    let client = &table.clients[0];
+    let file = client.files.last().expect("a file at Game over").clone();
+    let placings = client
+        .events
+        .iter()
+        .find_map(|event| match &event.kind {
+            EventKind::MatchEnded { placings, .. } => Some(
+                placings
+                    .iter()
+                    .map(|placing| (placing.player.0, placing.place))
+                    .collect(),
+            ),
+            _ => None,
+        })
+        .expect("match_ended");
+    let (life_points, points) = table.in_match(0, |view| {
+        let mut players: Vec<(Slot, i32)> = view
+            .state
+            .players
+            .iter()
+            .map(|player| (player.slot, player.lp))
+            .collect();
+        players.sort_by_key(|(slot, _)| *slot);
+        (
+            players.iter().map(|(_, lp)| *lp).collect(),
+            view.players.iter().map(|player| player.points).collect(),
+        )
+    });
+    LiveEnd {
+        file,
+        life_points,
+        points,
+        out: out_on(table, 0),
+        placings,
+    }
+}
+
+/// A lobby on `layout` with a person in every seat, started: client n is in
+/// slot n, in Build 1.
+fn started(seed: u64, delay: DelayModel, layout: LayoutId, configs: Vec<SessionConfig>) -> Table {
+    let mut table = Table::new(seed);
+    table.network.set_delay(delay);
+    let mut configs = configs.into_iter();
+    let host = table.add_with(configs.next().expect("a config for the host"));
+    let invite = table.host(host, "Player 1");
+    table.ok(host, Command::SetLayout(layout));
+    for (n, config) in (2..).zip(configs) {
+        let client = table.add_with(config);
+        table.join(client, &invite, &format!("Player {n}"));
+    }
+    table.start();
+    for client in 0..table.clients.len() {
+        assert_eq!(table.phase(client), Some(PhaseName::Build));
+        assert_eq!(
+            table.in_match(client, |view| (view.state.layout, view.local_slot)),
+            (layout, Slot(client as u8))
+        );
+    }
+    table
+}
+
+/// Every player still in locks in, and the round is fought until every
+/// client's Result screen is final.
+fn fight(table: &mut Table) {
+    table.lock_in_all();
+    table.until_results_final(400_000);
+}
+
+/// The player of `client` surrenders, and every client is stepped until it
+/// holds exactly `out` as out.
+fn surrender(table: &mut Table, client: usize, out: &[u8]) {
+    table.ok(client, Command::Surrender);
+    let clients = table.clients.len();
+    table.until(FRAME_MS, 5_000, "the surrender everywhere", |table| {
+        (0..clients).all(|client| table.end(client).is_some() || out_on(table, client) == out)
+    });
+}
+
+/// Steps until every client is on Game over.
+fn until_game_over(table: &mut Table) {
+    let clients = table.clients.len();
+    table.until(FRAME_MS, 5_000, "game over everywhere", |table| {
+        (0..clients).all(|client| table.end(client).is_some())
+    });
+    table.step(FRAME_MS);
+}
+
+/// The confirmation of the Result screen of every client, which all share.
+fn confirmation(table: &Table) -> Confirmation {
+    let shown = table.result(0).expect("a Result screen").0;
+    for client in 0..table.clients.len() {
+        assert_eq!(
+            table.result(client).map(|(confirmation, _)| confirmation),
+            Some(shown),
+            "client {client}"
+        );
+    }
+    shown
+}
+
+/// A free-for-all of four people in which a player goes out before a round
+/// is fought again, and the match goes on (section 16.9).
+///
+/// Round 1: slots 0 and 1 field a Sniper each. Slot 1 surrenders during
+/// the battle. Client 3 corrupts its battle at [`CORRUPT_TICK`], so the
+/// round is not verified and is fought again, as attempt 1, without slot
+/// 1's Sniper (R8.14): slot 0's is alone, the battle is over at once, and
+/// the round is verified with 100 points for slot 0 (R16.3). Round 2:
+/// nobody buys, and slot 0 gains 100 more. In Build 3 slots 2 and 3
+/// surrender, and slot 0 wins.
+pub fn free_for_all_with_a_leaver() -> Table {
+    let corrupting = SessionConfig {
+        game_version: VERSION.to_string(),
+        corrupt_tick: Some(CORRUPT_TICK),
+    };
+    let configs = vec![config(), config(), config(), corrupting];
+    let mut table = started(0xA134, fixed_delay(0), LayoutId::Ffa4, configs);
+
+    table.buy(0, UnitKind::Sniper, 100, 40);
+    table.buy(1, UnitKind::Sniper, 100, 40);
+    table.lock_in_all();
+    assert_eq!(table.battle_of(1), Some((1, 0)));
+    assert!(table.result(1).is_none(), "the battle is still running");
+    surrender(&mut table, 1, &[1]);
+    table.until_results_final(400_000);
+    assert_eq!(confirmation(&table), Confirmation::NotVerified);
+    for client in 0..4 {
+        assert_eq!(table.battle_of(client), Some((1, 0)), "client {client}");
+    }
+    table.continue_all();
+    table.until_results_final(400_000);
+    for client in 0..4 {
+        assert_eq!(table.battle_of(client), Some((1, 1)), "client {client}");
+    }
+    assert_eq!(confirmation(&table), Confirmation::Verified);
+    table.continue_all();
+
+    fight(&mut table);
+    assert_eq!(confirmation(&table), Confirmation::Verified);
+    table.continue_all();
+    for client in 0..4 {
+        assert_eq!(table.end(client), None, "client {client}");
+    }
+
+    surrender(&mut table, 2, &[1, 2]);
+    table.ok(3, Command::Surrender);
+    until_game_over(&mut table);
+    table
+}
+
+/// A round robin of eight people in which players go out mid-round and the
+/// match goes on (section 16.9).
+///
+/// Round 1: the even slots field a Sniper each. Build 2: slot 5 surrenders
+/// after the round's pairs were worked out, which stand (R16.6); the slots
+/// whose number leaves 0 or 1 when divided by 4 buy a second Sniper. Round
+/// 3: everyone still in buys Scouts, and slot 2 surrenders during the
+/// battle. Round 4 is fought with what stands. In Build 5 slots 7, 6, 4, 3
+/// and 1 surrender in turn, and slot 0 wins.
+pub fn round_robin_with_leavers() -> Table {
+    let configs = (0..8).map(|_| config()).collect();
+    let mut table = started(0xA135, fixed_delay(0), LayoutId::Rr8, configs);
+
+    for client in [0, 2, 4, 6] {
+        table.buy(client, UnitKind::Sniper, 380, 800);
+    }
+    fight(&mut table);
+    assert_eq!(confirmation(&table), Confirmation::Verified);
+    table.continue_all();
+
+    surrender(&mut table, 5, &[5]);
+    for client in [0, 1, 4] {
+        table.buy(client, UnitKind::Sniper, 380, 880);
+    }
+    fight(&mut table);
+    assert_eq!(confirmation(&table), Confirmation::Verified);
+    table.continue_all();
+
+    for client in [0, 1, 2, 3, 4, 6, 7] {
+        table.buy(client, UnitKind::Scout, 440, 840);
+    }
+    table.lock_in_all();
+    assert_eq!(table.battle_of(2), Some((3, 0)));
+    assert!(table.result(2).is_none(), "the battle is still running");
+    surrender(&mut table, 2, &[2, 5]);
+    table.until_results_final(400_000);
+    assert_eq!(confirmation(&table), Confirmation::Verified);
+    table.continue_all();
+
+    fight(&mut table);
+    assert_eq!(confirmation(&table), Confirmation::Verified);
+    table.continue_all();
+    for client in 0..8 {
+        assert_eq!(table.end(client), None, "client {client}");
+    }
+
+    let mut out = vec![2, 5];
+    for leaver in [7u8, 6, 4, 3] {
+        out.push(leaver);
+        out.sort_unstable();
+        surrender(&mut table, usize::from(leaver), &out);
+    }
+    table.ok(1, Command::Surrender);
+    until_game_over(&mut table);
+    table
+}
+
+/// The statuses of every attempt of `file`, round by round.
+pub fn statuses(file: &MatchFile) -> Vec<Vec<AttemptStatus>> {
+    file.rounds
+        .iter()
+        .map(|round| {
+            round
+                .attempts
+                .iter()
+                .map(|attempt| attempt.status)
+                .collect()
+        })
+        .collect()
+}

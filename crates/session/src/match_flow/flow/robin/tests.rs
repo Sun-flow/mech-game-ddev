@@ -504,7 +504,7 @@ fn r16_6_to_r16_8_a_round_of_eight_is_four_boards_settled_at_once() {
     }
     // Section 16.9: the attempt in the match file.
     let file = match_file(&rig.session);
-    let attempt = file.rounds[0].attempts[0];
+    let attempt = file.rounds[0].attempts[0].clone();
     assert_eq!(attempt.status, AttemptStatus::Verified);
     assert_eq!(attempt.final_tick, final_tick);
     assert_eq!(attempt.digest, round_digest(&digests));

@@ -1,0 +1,21 @@
+# Package 44: harness, benchmarks, golden scenarios and replays of the larger battles
+
+- Date and who: 2026-12-13, written by a Fable agent at medium effort, read by an Opus agent at high effort, closed by the thread "Build the larger battles modes".
+- PR and branch: see the pull request of `claude/project-thread-xekqve`.
+- Input: treemom's go-ahead for packages 37 to 44 (2026-12-12) and `SPECS.md` 16.11 row 44.
+- Changed:
+  - `SPECS.md` 16.9 (commits before the code): `play --layout`; the `run` lines of both modes; what a game replay shows; how `mech-bench` times `rr8-4000`; `rr8-1` built by the harness; the list order; the replay limits for a player out during a build phase or before a replayed attempt.
+  - `crates/session`: `Session::start_ai_only_match_on(layout, builders)`; builder by slot parity (duel unchanged).
+  - `crates/harness`: `play --layout ffa-4|rr-8`, `run` and `verify` of both modes with session's own rules; `scenarios.rs`.
+  - `crates/sim`: golden scenario `ffa4-1`; `crates/sim/golden-digests.txt` regenerated with `--write`: 111 lines added, none changed.
+  - `crates/bench`: budgets 11 to 13.
+  - `crates/game/src/tools/replay.rs`, `replay/boards.rs`: replays of both modes with points, boards, placings.
+  - `context/deliverables/final-review.md` section G; `DEVELOPING.md`.
+- Player-facing: one row in `PATCH_NOTES.md` (replays of larger matches).
+- Compatibility: none for duels.
+- Verified: `cargo test --workspace --locked` 2,597 passed, 0 failed, 2 ignored; fmt, clippy clean; golden digests 906 lines match; `check.py` passed. Bench on a 4-core cloud container (not the reference machine): budget 11 1.59 ms (12), 12 4.87 ms (24), 13 5.12 ms (12). `play` seed 7: a 9-round free-for-all won on points and a 10-round round robin with copies, both `verify` exit 0.
+- Open:
+  - AC81 on four machines, AC80 on the reference machine, AC76 with fault injection, and Windows runs: section G, for treemom's machines.
+  - For treemom: should budgets 11 to 13 (and 3) make `mech-bench` exit 1 now that the second milestone is built? Today only first-milestone limits do (9.3).
+  - Replays of a match where a player went out mid-round can differ (`SPECS.md` 16.9); a match-file change recording each attempt's out players and each round's pairs would remove it. No test covers a surrender that does not end the match in a replay. `verify` does not check the file's placings.
+  - `final-review.md` is 2,047 of its 2,000 words.
