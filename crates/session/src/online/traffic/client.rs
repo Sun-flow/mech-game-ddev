@@ -148,9 +148,12 @@ pub(super) fn message(online: &mut Online, session: &mut Session, bytes: &[u8]) 
 
 /// The connection to the host closed.
 pub(super) fn closed(online: &mut Online, session: &mut Session, reason: CloseReason) {
-    // The transport's own idle limit is a closed connection like any
-    // other: "silent" is the 30 s limit outside a match (section 13.2).
-    let lost = ConnectionLostReason::Closed;
+    // "silent" is the 30 s limit outside a match; the transport's own idle
+    // limit is "timed_out" (section 13.2, Q297), any other close "closed".
+    let lost = match reason {
+        CloseReason::TimedOut => ConnectionLostReason::TimedOut,
+        CloseReason::Peer { .. } | CloseReason::Failed => ConnectionLostReason::Closed,
+    };
     match &mut online.link {
         Link::Joining(_) => {
             // "When it sees the connection closed with code 2, it shows the

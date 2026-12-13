@@ -2734,6 +2734,11 @@ fn r7_16_a_rematch_returns_both_clients_to_the_lobby_under_delay_and_loss() {
 /// is gone because its connection closed: a banner and a `connection_lost`
 /// event.
 fn assert_other_is_gone(table: &Table, stays: usize) {
+    assert_other_is_gone_with(table, stays, ConnectionLostReason::Closed);
+}
+
+/// [`assert_other_is_gone`], with the `connection_lost` event's `reason`.
+fn assert_other_is_gone_with(table: &Table, stays: usize, reason: ConnectionLostReason) {
     let other = 1 - stays as u8;
     let banner = if stays == 0 {
         // The host lost one client.
@@ -2745,7 +2750,7 @@ fn assert_other_is_gone(table: &Table, stays: usize) {
     assert_eq!(table.banner(stays), Some(banner));
     assert!(table.clients[stays].wrote(&EventKind::ConnectionLost {
         player: Some(Slot(other)),
-        reason: ConnectionLostReason::Closed,
+        reason,
     }));
     table.in_match(stays, |view| {
         assert!(view.players[usize::from(other)].gone);
@@ -4231,8 +4236,8 @@ fn section_7_6_a_joiner_whose_connection_closes_sees_the_host_forfeit() {
 /// they left, their game quit, or the transport gave up (its idle limit is
 /// set to 90 s so that the rules above decide first)". The in-memory
 /// transport never gives up, so the event is handed to the session as the
-/// transport would report it. Section 13.2: such a close is "closed";
-/// "silent" is the 30 s limit outside a match.
+/// transport would report it. Section 13.2: such a close is "timed_out"
+/// (Q297); "silent" is the 30 s limit outside a match.
 #[test]
 fn section_7_6_a_connection_the_transport_gave_up_on_makes_the_player_gone() {
     for stays in 0..2 {
@@ -4249,7 +4254,8 @@ fn section_7_6_a_connection_the_transport_gave_up_on_makes_the_player_gone() {
             table.end(stays),
             Some(forfeited(goes as u8, OutReason::ConnectionLost, 1))
         );
-        assert_other_is_gone(&table, stays);
+        // Q297: "timed_out", not "closed".
+        assert_other_is_gone_with(&table, stays, ConnectionLostReason::TimedOut);
     }
 }
 

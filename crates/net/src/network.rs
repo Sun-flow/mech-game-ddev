@@ -61,7 +61,7 @@ use protocol::{CloseCode, Invite, PathKind};
 use tokio::runtime::Runtime;
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinSet;
-use tracing::debug;
+use tracing::{debug, warn};
 
 use crate::transport::{
     CloseReason, ConnectError, ConnectionId, HostError, SendError, Transport, TransportEvent,
@@ -254,7 +254,9 @@ impl NetworkTransport {
         });
         let endpoint = receiver.recv_timeout(BIND_DEADLINE).ok().flatten();
         if endpoint.is_none() {
-            debug!("the network library could not bind an endpoint");
+            // Section 13.2 (Q297): a code, never the library's error, which
+            // can hold an address.
+            warn!("could not bind");
         }
         endpoint
     }
@@ -565,7 +567,8 @@ async fn join_host(
     match first_of(reports.closed(), open_stream(&endpoint, host)).await {
         Either::First(()) => {}
         Either::Second(Err(reason)) => {
-            debug!(connection = connection.0, ?reason, "could not connect");
+            let (word, code) = reason_fields(reason);
+            warn!(connection = connection.0, reason = %word, code = %code, "could not connect");
             let _ = reports.send(closed_report(connection, reason)).await;
         }
         Either::Second(Ok((conn, send, recv))) => {
@@ -630,7 +633,8 @@ async fn run_connection(
     if let Some(reason) = ending {
         // The reader ends with the connection; its messages come first.
         let _ = reader.await;
-        debug!(connection = connection.0, ?reason, "connection closed");
+        let (word, code) = reason_fields(reason);
+        warn!(connection = connection.0, reason = %word, code = %code, "connection closed");
         let _ = reports.send(closed_report(connection, reason)).await;
     }
 }
@@ -878,6 +882,17 @@ fn dial_failure(error: &DialError) -> CloseReason {
         .unwrap_or(CloseReason::Failed)
 }
 
+/// The `reason` and `code` of a diagnostics line about a closed connection
+/// (section 13.2, Q297): `peer` with the peer's close code, or `timed_out`
+/// or `failed` with `-`.
+fn reason_fields(reason: CloseReason) -> (&'static str, String) {
+    match reason {
+        CloseReason::Peer { code } => ("peer", code.to_string()),
+        CloseReason::TimedOut => ("timed_out", "-".to_string()),
+        CloseReason::Failed => ("failed", "-".to_string()),
+    }
+}
+
 fn closed_report(connection: ConnectionId, reason: CloseReason) -> Report {
     Report::Event(TransportEvent::Closed { connection, reason })
 }
@@ -963,7 +978,7 @@ mod tests {
     use protocol::envelope::{Header, MAX_MESSAGE_LEN, MAX_PAYLOAD_LEN, encode_header};
     use protocol::{CloseCode, Invite, PathKind};
 
-    use super::{NetworkConfig, NetworkTransport};
+    use super::{NetworkConfig, NetworkTransport, reason_fields};
     use crate::transport::{
         CloseReason, ConnectError, ConnectionId, HostError, SendError, Transport, TransportEvent,
     };
@@ -1452,6 +1467,24 @@ mod tests {
         let invite = with_relay.start_hosting().expect("hosting starts");
         assert_eq!(invite.relay.as_deref(), Some("http://127.0.0.1:9/"));
         assert!(PublicKey::from_bytes(&invite.endpoint_id).is_ok());
+    }
+
+    /// Section 13.2 (Q297): the `reason` and `code` of the lines about a
+    /// connection that could not be made or closed.
+    #[test]
+    fn a_close_is_logged_as_a_reason_code_and_a_close_code() {
+        assert_eq!(
+            reason_fields(CloseReason::Peer { code: 1 }),
+            ("peer", "1".to_string())
+        );
+        assert_eq!(
+            reason_fields(CloseReason::TimedOut),
+            ("timed_out", "-".to_string())
+        );
+        assert_eq!(
+            reason_fields(CloseReason::Failed),
+            ("failed", "-".to_string())
+        );
     }
 
     #[test]

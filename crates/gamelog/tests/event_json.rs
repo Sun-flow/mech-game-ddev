@@ -223,6 +223,7 @@ fn connection_lost_names_every_reason() {
     for (reason, text) in [
         (ConnectionLostReason::Left, "left"),
         (ConnectionLostReason::Closed, "closed"),
+        (ConnectionLostReason::TimedOut, "timed_out"),
         (ConnectionLostReason::Silent, "silent"),
         (ConnectionLostReason::Overdue, "overdue"),
         (ConnectionLostReason::ProtocolError, "protocol_error"),

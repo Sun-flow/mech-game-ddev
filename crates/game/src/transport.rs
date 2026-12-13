@@ -17,16 +17,18 @@
 //! a request about a connection of a transport that is gone reaches no
 //! other.
 //!
-//! What this module writes to the diagnostics log is fixed phrases and
-//! error kinds: never an invite, an address, a name or a message (section
-//! 13.2, HR7).
+//! What this module writes to the diagnostics log is fixed phrases, error
+//! kinds and codes: never an invite, an address, a name or a message
+//! (section 13.2, HR7). Every close it hands on is one warn line with its
+//! reason and close code (Q297).
 
 use std::collections::BTreeMap;
 use std::fmt;
 use std::sync::Arc;
 
 use net::{
-    ConnectError, ConnectionId, HostError, NetworkConfig, SendError, Transport, TransportEvent,
+    CloseReason, ConnectError, ConnectionId, HostError, NetworkConfig, SendError, Transport,
+    TransportEvent,
 };
 use protocol::CloseCode;
 use session::view::{HostingState, JoinState, OnlineView};
@@ -283,6 +285,14 @@ impl Current {
             TransportEvent::Closed { connection, reason } => {
                 let connection = self.outer_id(connection, next_id);
                 self.forget(connection);
+                // Section 13.2 (Q297): why, as codes, for every close.
+                let (word, code) = close_fields(reason);
+                tracing::warn!(
+                    connection = connection.0,
+                    reason = %word,
+                    code = %code,
+                    "connection closed"
+                );
                 TransportEvent::Closed { connection, reason }
             }
             TransportEvent::PathChanged { connection, path } => TransportEvent::PathChanged {
@@ -306,6 +316,17 @@ impl Current {
             self.transport.close(connection, code);
             self.forget(outer);
         }
+    }
+}
+
+/// The `reason` and `code` of the diagnostics line about a closed
+/// connection (section 13.2, Q297): `peer` with the peer's close code, or
+/// `timed_out` or `failed` with `-`.
+fn close_fields(reason: CloseReason) -> (&'static str, String) {
+    match reason {
+        CloseReason::Peer { code } => ("peer", code.to_string()),
+        CloseReason::TimedOut => ("timed_out", "-".to_string()),
+        CloseReason::Failed => ("failed", "-".to_string()),
     }
 }
 
