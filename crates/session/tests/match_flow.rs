@@ -1531,6 +1531,7 @@ fn r6_28_a_digest_at_tick_0_every_30th_tick_and_the_final_state() {
         vec![event(
             at_tick(id, 1, 0, final_tick),
             EventKind::BattleEnded {
+                board: 0,
                 survivors: counts(&beside, |unit| unit.alive),
                 digest: final_digest,
             }
@@ -1636,6 +1637,7 @@ fn section_4_3_the_result_is_computed_by_this_game_and_lp_change_when_the_battle
             event(
                 at_tick(id, 1, 0, 1),
                 EventKind::BattleEnded {
+                    board: 0,
                     survivors: counts(&final_state, |unit| unit.alive),
                     digest,
                 },

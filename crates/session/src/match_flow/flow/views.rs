@@ -135,12 +135,14 @@ impl Match {
     /// (sections 10.6 and 10.7).
     fn fight_view<'a>(&self, fight: &'a Fight) -> PhaseView<'a> {
         let speed_in_use = self.speed_in_use();
+        // In a round robin, the board in view (section 16.8).
+        let (battle, previous_positions) = fight.in_view();
         let Some(ended) = &fight.ended else {
             return PhaseView::Battle(BattleView {
                 round: fight.round,
                 attempt: fight.attempt,
-                battle: &fight.battle,
-                previous_positions: &fight.previous,
+                battle,
+                previous_positions,
                 tick_fraction: fight.pacer.tick_fraction(u32::from(speed_in_use.number())),
                 speed_in_use,
             });
@@ -173,7 +175,7 @@ impl Match {
         PhaseView::Result(ResultView {
             round: fight.round,
             attempt: fight.attempt,
-            battle: &fight.battle,
+            battle,
             result: &ended.result,
             lp: &ended.lp,
             points: ended.points.as_deref(),

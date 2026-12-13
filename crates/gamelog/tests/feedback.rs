@@ -232,6 +232,8 @@ fn section_13_10_file_names_of_section_13_1() {
         "match-20261211-101500-0a1b2c3d.mgm",
         "mismatch-0a1b2c3d-r2-a0.json",
         "mismatch-0a1b2c3d-r12-a1.json",
+        // Section 16.9: a board of a round robin.
+        "mismatch-0a1b2c3d-r2-a0-b3.json",
     ] {
         assert!(is_attachable_name(good), "{good}");
     }
@@ -246,6 +248,9 @@ fn section_13_10_file_names_of_section_13_1() {
         "match-20261211-101500-0a1b2c3.mgm",
         "mismatch-0a1b2c3d-r-a0.json",
         "mismatch-0a1b2c3g-r2-a0.json",
+        "mismatch-0a1b2c3d-r2-a0-b.json",
+        "mismatch-0a1b2c3d-r2-a0-c3.json",
+        "mismatch-0a1b2c3d-r2-a0-b3-b4.json",
         "feedback-20261211-101500.json",
         "details.txt",
     ] {

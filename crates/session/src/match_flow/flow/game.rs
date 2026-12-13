@@ -17,6 +17,7 @@ use super::Ctx;
 use super::exchange::Exchange;
 use super::fight::Fight;
 use super::placings::{OutHow, PlacingRule, Standing, WentOut, placings};
+use super::robin::Robin;
 use crate::command::{Command, Refusal, SurrenderBlocked};
 use crate::constants::FLOW_CONSTANTS;
 use crate::draft::DraftPlan;
@@ -64,6 +65,9 @@ pub(super) struct Match {
     pub(super) last_check: Option<RoundCheck>,
     /// The latest digest of the current battle (section 13.7).
     pub(super) last_digest: Option<TickDigest>,
+    /// What a round robin keeps besides (section 16.3): the round's pairs,
+    /// and what the next round is paired by. Empty in every other mode.
+    pub(super) robin: Robin,
 }
 
 /// One player of a match.
@@ -269,6 +273,7 @@ impl Match {
             statistics: Vec::new(),
             last_check: None,
             last_digest: None,
+            robin: Robin::default(),
         };
         // `match_started` is outside any round, whatever the first phase is.
         game.log_in_match(ctx, started);
@@ -413,7 +418,7 @@ impl Match {
     /// while its battle is not over.
     pub(super) fn context_in_battle(&self) -> EventContext {
         let tick = match &self.phase {
-            MatchPhase::Fight(fight) if fight.ended.is_none() => Some(fight.battle.tick),
+            MatchPhase::Fight(fight) if fight.ended.is_none() => Some(fight.ticks()),
             _ => None,
         };
         EventContext {
@@ -492,6 +497,9 @@ impl Match {
                 phase: PhaseName::Build,
             },
         );
+        // R16.4: "at the start of each build phase n, every client works
+        // out the round's pairs".
+        self.pair_round(ctx);
     }
 
     /// Section 5.4, step 2: lets `elapsed_ms` of real time pass for the

@@ -171,13 +171,12 @@ pub(in crate::online) struct Received {
     pub(in crate::online) same: Option<bool>,
 }
 
-/// The digests of one battle: a round and an attempt (section 7.5).
+/// The digests of one battle state (section 7.5): the one battle of a
+/// round, or in a round robin one board of it (R16.7).
 #[derive(Debug)]
-pub(in crate::online) struct Battle {
-    /// The round.
-    pub(in crate::online) round: u32,
-    /// The attempt.
-    pub(in crate::online) attempt: u8,
+pub(in crate::online) struct BoardDigests {
+    /// The board's number; 0 outside a round robin (section 16.5).
+    pub(in crate::online) board: u8,
     /// The digests this client sent, in order.
     pub(in crate::online) local: Vec<ReportDigest>,
     /// The local battle's end, once it is over.
@@ -186,6 +185,34 @@ pub(in crate::online) struct Battle {
     pub(in crate::online) received: Vec<Received>,
     /// The lowest tick at which a received digest differed.
     pub(in crate::online) first_bad_tick: Option<u32>,
+}
+
+impl BoardDigests {
+    /// The digests received from the player in `slot`.
+    pub(in crate::online) fn from(&self, slot: Slot) -> impl Iterator<Item = &Received> {
+        self.received
+            .iter()
+            .filter(move |received| received.digest.player == slot)
+    }
+
+    /// Whether a digest of the player in `slot` differed on this board.
+    pub(in crate::online) fn differed(&self, slot: Slot) -> bool {
+        self.from(slot).any(|received| received.same == Some(false))
+    }
+}
+
+/// The digests of one battle: a round and an attempt (section 7.5). In a
+/// round robin the battle is fought on boards, each with digests of its own
+/// (R16.7); in every other mode it has the one board 0.
+#[derive(Debug)]
+pub(in crate::online) struct Battle {
+    /// The round.
+    pub(in crate::online) round: u32,
+    /// The attempt.
+    pub(in crate::online) attempt: u8,
+    /// The digests of each board a digest was sent or received for, in the
+    /// order the boards were first heard of.
+    pub(in crate::online) boards: Vec<BoardDigests>,
     /// Whether the match flow was told how the confirmation ended.
     pub(in crate::online) settled: bool,
     /// Whose `Continue` arrived, handled or kept (R7.22).
@@ -200,31 +227,71 @@ impl Battle {
         Battle {
             round,
             attempt,
-            local: Vec::new(),
-            ended: None,
-            received: Vec::new(),
-            first_bad_tick: None,
+            boards: Vec::new(),
             settled: false,
             continued: [false; Slot::COUNT],
             continues: Vec::new(),
         }
     }
 
-    /// The digests received from the player in `slot`.
+    /// The digests of the board numbered `board`, if any were sent or
+    /// received.
+    pub(in crate::online) fn board(&self, board: u8) -> Option<&BoardDigests> {
+        self.boards.iter().find(|held| held.board == board)
+    }
+
+    /// The digests of the board numbered `board`, to add to.
+    pub(in crate::online) fn board_mut(&mut self, board: u8) -> &mut BoardDigests {
+        let index = match self.boards.iter().position(|held| held.board == board) {
+            Some(index) => index,
+            None => {
+                self.boards.push(BoardDigests {
+                    board,
+                    local: Vec::new(),
+                    ended: None,
+                    received: Vec::new(),
+                    first_bad_tick: None,
+                });
+                self.boards.len().saturating_sub(1)
+            }
+        };
+        // The index was found or pushed just above.
+        &mut self.boards[index]
+    }
+
+    /// The local battle's end, once it is over: in a round robin "the
+    /// Battle state ends on a client when every board's battle is over"
+    /// (R16.7), so the end of the board of `boards` (the round's boards)
+    /// that ended last; `None` while one of them still runs.
+    pub(in crate::online) fn ended(&self, boards: &[u8]) -> Option<LocalEnd> {
+        let mut latest: Option<LocalEnd> = None;
+        for board in boards {
+            let end = self.board(*board)?.ended?;
+            if latest.is_none_or(|held| (end.at_ms, end.tick) >= (held.at_ms, held.tick)) {
+                latest = Some(end);
+            }
+        }
+        latest
+    }
+
+    /// The digests received from the player in `slot`, on every board.
     pub(in crate::online) fn from(&self, slot: Slot) -> impl Iterator<Item = &Received> {
-        self.received
-            .iter()
-            .filter(move |received| received.digest.player == slot)
+        self.boards.iter().flat_map(move |board| board.from(slot))
     }
 
-    /// Whether the `last` digest of the player in `slot` arrived.
-    pub(in crate::online) fn has_last(&self, slot: Slot) -> bool {
-        self.from(slot).any(|received| received.digest.last)
+    /// Whether the `last` digest of the player in `slot` arrived, for every
+    /// board of `boards` (the round's boards): one per board (R16.7).
+    pub(in crate::online) fn has_last(&self, slot: Slot, boards: &[u8]) -> bool {
+        boards.iter().all(|board| {
+            self.board(*board)
+                .is_some_and(|held| held.from(slot).any(|received| received.digest.last))
+        })
     }
 
-    /// Whether a digest of the player in `slot` differed in this attempt.
+    /// Whether a digest of the player in `slot` differed in this attempt,
+    /// on any board.
     pub(in crate::online) fn differed(&self, slot: Slot) -> bool {
-        self.from(slot).any(|received| received.same == Some(false))
+        self.boards.iter().any(|board| board.differed(slot))
     }
 
     /// Whether a `Continue` of the player in `slot` arrived.
@@ -360,14 +427,15 @@ impl Watch {
                 if (digest.round, digest.attempt) != (self.battle.round, self.battle.attempt) {
                     return;
                 }
-                self.battle.local.push(ReportDigest {
+                let board = self.battle.board_mut(digest.board);
+                board.local.push(ReportDigest {
                     player: local,
                     tick: digest.tick,
                     last: digest.last,
                     digest: digest.digest,
                 });
                 if digest.last {
-                    self.battle.ended = Some(LocalEnd {
+                    board.ended = Some(LocalEnd {
                         tick: digest.tick,
                         digest: digest.digest,
                         at_ms: now_ms,
@@ -495,10 +563,84 @@ impl Watch {
 
 #[cfg(test)]
 mod tests {
-    use protocol::MatchId;
+    use protocol::report::ReportDigest;
+    use protocol::{MatchId, StateDigest};
     use sim::Slot;
 
-    use super::{Lateness, Watch};
+    use super::{Battle, Lateness, LocalEnd, Received, Watch};
+
+    /// A digest of `player` as it arrived, with how its comparison ended.
+    fn received(player: u8, tick: u32, last: bool, same: bool) -> Received {
+        Received {
+            digest: ReportDigest {
+                player: Slot(player),
+                tick,
+                last,
+                digest: StateDigest([0; 16]),
+            },
+            same: Some(same),
+        }
+    }
+
+    /// R16.7: "The Battle state ends on a client when every board's battle
+    /// is over", and every client "sends a `Digest` for every board": the
+    /// local battle has ended when every board of the round has, at the
+    /// moment the last one did, and a player's `last` digest is in when
+    /// one arrived for every board. R16.8: a difference on any board is a
+    /// difference of the round.
+    #[test]
+    fn r16_7_a_round_robin_battle_is_over_and_checked_board_by_board() {
+        let boards = [1, 2, 3];
+        let mut battle = Battle::new(4, 0);
+        assert!(battle.ended(&boards).is_none());
+        let end = |tick, at_ms| LocalEnd {
+            tick,
+            digest: StateDigest([0; 16]),
+            at_ms,
+        };
+        battle.board_mut(2).ended = Some(end(40, 1_500));
+        battle.board_mut(1).ended = Some(end(300, 10_000));
+        assert!(battle.ended(&boards).is_none(), "board 3 still runs");
+        battle.board_mut(3).ended = Some(end(90, 3_000));
+        let ended = battle.ended(&boards).expect("every board is over");
+        assert_eq!((ended.tick, ended.at_ms), (300, 10_000));
+
+        let player = Slot(5);
+        battle
+            .board_mut(1)
+            .received
+            .push(received(5, 0, false, true));
+        battle
+            .board_mut(1)
+            .received
+            .push(received(5, 300, true, true));
+        battle
+            .board_mut(2)
+            .received
+            .push(received(5, 40, true, true));
+        assert!(!battle.has_last(player, &boards), "board 3 is missing");
+        assert!(!battle.differed(player));
+        battle
+            .board_mut(3)
+            .received
+            .push(received(5, 90, true, false));
+        assert!(battle.has_last(player, &boards));
+        assert!(battle.differed(player));
+        assert!(!battle.has_last(Slot(6), &boards));
+        assert_eq!(battle.from(player).count(), 4);
+        // Each board keeps its own.
+        let on = |board: u8| battle.board(board).map(|held| held.differed(player));
+        assert_eq!(
+            (on(1), on(2), on(3), on(4)),
+            (Some(false), Some(false), Some(true), None)
+        );
+
+        // Outside a round robin the round has the one board 0.
+        let mut duel = Battle::new(1, 0);
+        assert!(duel.ended(&[0]).is_none());
+        duel.board_mut(0).ended = Some(end(77, 2_000));
+        assert_eq!(duel.ended(&[0]).map(|ended| ended.tick), Some(77));
+    }
 
     /// R7.14: "While a player is late their allowance decreases in real
     /// time ... When it reaches 0 the player is gone". The allowance is 60 s

@@ -19,6 +19,7 @@
 //! 2026-12-10).
 
 use protocol::envelope::FROM_HOST;
+use protocol::event::PairingBoard;
 use protocol::match_file::{AttemptStatus, OutReason};
 use protocol::message::{self as wire, AiBuilder, PhaseKind};
 use protocol::{MatchId, Message};
@@ -28,6 +29,9 @@ pub(crate) use self::game::first_phase;
 use self::game::{Match, MatchPhase, MatchStep};
 use self::lobby::{Lobby, LobbyStep};
 pub use self::points::{PointsGain, points_decision, points_gained};
+pub use self::round_robin::{
+    PairingHistory, board_result, counted_units, create_board, half_turned,
+};
 pub use self::statistics::{at_battle_start, damage_rows};
 pub use self::vote::ban_vote;
 use super::record::MatchRecord;
@@ -36,7 +40,7 @@ use crate::draft::DraftPlan;
 use crate::output::Output;
 use crate::random::RandomSource;
 use crate::session::{Session, SessionConfig};
-use crate::view::Place;
+use crate::view::{Place, RoundRobinView};
 
 mod exchange;
 mod fight;
@@ -45,6 +49,8 @@ mod lobby;
 mod outcome;
 mod placings;
 mod points;
+mod robin;
+mod round_robin;
 mod statistics;
 #[cfg(test)]
 mod tests;
@@ -480,4 +486,40 @@ pub(crate) fn view(session: &Session) -> Place<'_> {
         Stage::Lobby(lobby) => Place::Lobby(lobby.view()),
         Stage::Match(game) => Place::Match(game.view()),
     }
+}
+
+/// What the screens of a round robin are shown besides the view of the
+/// match (SPECS.md section 16.8): the round's pairs, every board of the
+/// battle, and how each board of every round ended. `None` outside a match
+/// and in every other mode.
+pub fn round_robin(session: &Session) -> Option<RoundRobinView<'_>> {
+    match &session.flow.stage {
+        Stage::Match(game) => game.round_robin_view(),
+        Stage::Menu | Stage::Lobby(_) => None,
+    }
+}
+
+/// Section 16.9: what the re-run of a mismatch report is handed of the
+/// round of a round robin whose boards are being fought or are on the
+/// Result screen: "the round's pairs (R16.4, R16.5) and the players who
+/// were out when that attempt's boards were created (R16.6)", the pairs in
+/// board order and the players in slot order. Both are empty outside such
+/// a round.
+pub(crate) fn boards_created_from(session: &Session) -> (Vec<PairingBoard>, Vec<Slot>) {
+    let Stage::Match(game) = &session.flow.stage else {
+        return (Vec::new(), Vec::new());
+    };
+    let boards = match &game.phase {
+        MatchPhase::Fight(fight) => fight.boards.as_ref(),
+        MatchPhase::Ban(_) | MatchPhase::Build(_) | MatchPhase::GameOver(_) => None,
+    };
+    boards.map_or_else(
+        || (Vec::new(), Vec::new()),
+        |boards| {
+            (
+                boards.boards.iter().map(|board| board.pair).collect(),
+                boards.out_at_start.clone(),
+            )
+        },
+    )
 }

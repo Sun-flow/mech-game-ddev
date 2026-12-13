@@ -10,6 +10,7 @@
 //! public interface, on the table of `tests/support`.
 
 mod larger;
+mod round_robin;
 
 use protocol::event::{ConnectionLostReason, EventKind, PhaseName, PlanInvalidReason};
 use protocol::hash::plan_commitment;

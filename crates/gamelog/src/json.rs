@@ -141,17 +141,24 @@ fn event_fields(kind: &EventKind) -> Value {
             digest,
         } => json!({"board": board, "last": last, "digest": digest_hex(digest)}),
         EventKind::DigestReceived {
+            board,
             player,
             last,
             digest,
             same,
         } => json!({
+            "board": board,
             "player": player.0,
             "last": last,
             "digest": digest_hex(digest),
             "same": same,
         }),
-        EventKind::BattleEnded { survivors, digest } => json!({
+        EventKind::BattleEnded {
+            board,
+            survivors,
+            digest,
+        } => json!({
+            "board": board,
             "survivors": player_counts(survivors),
             "digest": digest_hex(digest),
         }),
