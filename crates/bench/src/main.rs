@@ -320,7 +320,9 @@ fn time_steps(scenario: &Scenario) -> StepTimes {
 /// The shares of `parts` in their sum, in tenths of a percent, rounded so
 /// that they add up to 1,000 (100.0%): each is rounded down, and the tenths
 /// left over go to the parts that lost the largest fractions, the earlier
-/// one first among equals. All zero when the sum is zero.
+/// one first among equals. All zero when the sum is zero. The bench scene
+/// of `game` rounds its phases the same way with a copy of this function:
+/// the two crates share no crate this would belong in (section 5.1).
 fn shares(parts: &[u64]) -> Vec<u32> {
     let sum: u128 = parts.iter().map(|part| u128::from(*part)).sum();
     if sum == 0 {

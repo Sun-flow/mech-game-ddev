@@ -337,8 +337,9 @@ fn section_9_3_the_result_holds_the_phases_of_the_counted_frames() {
          phase other 0.000 ms 0.0%\nview-build 0.000250 ms\nok\n"
     );
 
-    // A slow phase does not fail a run whose frames are within the limit,
-    // and a run with no phases timed prints dashes for them.
+    // The phase lines do not change the status: with no frame counted it is
+    // 1 whatever the phases say, and they are printed all the same. A run
+    // with no phases timed prints dashes for them.
     let (text, status) = report(1920, 1080, &[], &bench.phases);
     assert_eq!(status, 1, "no frame counted");
     assert!(text.contains("phase update 2.000 ms 40.0%\n"), "{text}");
