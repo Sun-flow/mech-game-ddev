@@ -14,6 +14,15 @@
 //! the round's `pairs`, the players of an attempt's `out` are put out
 //! before its battle is created, and those of `out_at_end` after the last
 //! round.
+//!
+//! This replay is deliberately independent of `session`'s stepper
+//! (`session::replay`), which the game's replay and the mismatch report's
+//! re-run drive (section 13.3, "One stepper"; Q287). `run` and `verify`
+//! are a second opinion on a match file, so the rules of rebuilding a match
+//! are written out here a second time and must not be replaced by a call to
+//! that stepper: a mistake in one copy then shows as a difference. A test in
+//! `tests/stepper_cross_check.rs` puts the same files, of each mode,
+//! through both.
 
 mod boards;
 

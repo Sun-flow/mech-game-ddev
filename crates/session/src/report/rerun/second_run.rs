@@ -4,12 +4,12 @@
 use std::ops::RangeInclusive;
 
 use protocol::StateDigest;
-use protocol::hash::{DIGEST_EVERY_TICKS, battle_digest, entity_hash};
+use protocol::hash::entity_hash;
 use protocol::report::{EntityHash, ReportDigest, ReportTick};
 use sim::BattleState;
 use sim::state::{write_projectile_bytes, write_unit_bytes};
 
-use super::ticks::drive;
+use crate::replay::BattleRun;
 
 /// What the second run gave.
 pub(super) struct SecondRun {
@@ -36,37 +36,31 @@ impl SecondRun {
     }
 }
 
-/// Runs `battle` from its creation with the fault injection of
-/// `corrupt_tick`, until it is over or has reached `until`. It keeps the
-/// digests of R6.28 and, for each tick count in `window`, the state's digest
-/// and a hash of every unit and projectile.
-pub(super) fn run(
-    mut battle: BattleState,
-    corrupt_tick: Option<u32>,
-    window: RangeInclusive<u32>,
-    until: u32,
-) -> SecondRun {
+/// Runs `battle` on from its creation, with its fault injection, until it
+/// is over or has reached `until`. It keeps the digests of R6.28, at the
+/// ticks the battle run says one is due, and, for each tick count in
+/// `window`, the state's digest and a hash of every unit and projectile.
+pub(super) fn run(mut battle: BattleRun, window: RangeInclusive<u32>, until: u32) -> SecondRun {
     let mut second_run = SecondRun {
         digests: Vec::new(),
         window: Vec::new(),
     };
     let mut bytes = Vec::new();
-    drive(&mut battle, corrupt_tick, |state, over| {
-        let tick = state.tick;
-        let digest_due = over || tick.is_multiple_of(DIGEST_EVERY_TICKS);
+    battle.run_to(Some(until), |run| {
+        let tick = run.battle().tick;
+        let digest_due = run.digest_due();
         let in_window = window.contains(&tick);
         if digest_due || in_window {
-            let digest = battle_digest(state, &mut bytes);
+            let digest = run.digest(&mut bytes);
             if digest_due {
-                second_run.digests.push((tick, over, digest));
+                second_run.digests.push((tick, run.is_over(), digest));
             }
             if in_window {
                 second_run
                     .window
-                    .push(window_tick(state, digest, &mut bytes));
+                    .push(window_tick(run.battle(), digest, &mut bytes));
             }
         }
-        tick < until
     });
     second_run
 }

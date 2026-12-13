@@ -4,33 +4,29 @@
 //! board in view at the start of a battle is slot 0's own, or board 1 when
 //! slot 0 is out, and the board keys and tabs change it."
 //!
-//! The pairs are the file's and the boards come from the function
-//! `session` runs a match with (R16.6), so a replay and a match cannot
-//! differ in them.
-//! What the interface reads is the round-robin view a live match gives:
-//! with it the screens show the tabs, each board's result and the Rounds
-//! panel of Game over.
+//! The pairs are the file's, and `session`'s stepper creates the boards
+//! from them and counts what they end in (section 13.3, "One stepper"), so
+//! a replay and a match cannot differ in them. What is here is what the
+//! screens are shown: the boards as they run, each board's result and
+//! chart when it ends, and the round-robin view a live match gives, with
+//! which the screens show the tabs and the Rounds panel of Game over.
 
+use protocol::StateDigest;
 use protocol::event::PairingBoard;
 use protocol::hash::round_digest;
 use protocol::match_file::{AttemptStatus, FileAttempt};
 use protocol::message::BattleSpeed;
-use protocol::{Nonce, StateDigest};
-use session::match_flow::{
-    BattlePacer, at_battle_start, board_result, counted_units, create_board, damage_rows,
-};
+use session::match_flow::{BattlePacer, board_result, counted_units, damage_rows};
+use session::replay::{Board, CountedBoards, stop_tick};
 use session::view::{
     BattleView, BoardOutcome, BoardView, DamageRow, MatchCheck, RoundBoards, RoundCheck,
     RoundRobinView, RoundSummary, TickDigest,
 };
-use sim::rules::{MatchState, RoundResult, apply_round_result, record_statistics};
-use sim::{BattleState, RoundOutcome, Slot};
+use sim::rules::{MatchState, RoundResult};
+use sim::{BattleState, LayoutId, RoundOutcome, Slot};
 
 use super::super::runner::{Advanced, Runner};
-use super::{
-    RESULT_MS, Replay, Resulted, Stage, confirmation_of, life_points, lp_changes, match_status,
-    unfinished_stop,
-};
+use super::{RESULT_MS, Replay, Resulted, Stage};
 
 /// The boards of one round being shown on the Battle screen.
 #[derive(Debug)]
@@ -66,12 +62,50 @@ pub(super) struct BoardDone {
 }
 
 impl BoardsShown {
+    /// The boards of `attempt` of `round` as the stepper created them
+    /// (R16.6), started. `state` is the match state they were created from.
+    pub(super) fn begin(
+        round: u32,
+        attempt: FileAttempt,
+        boards: Vec<Board>,
+        state: &MatchState,
+    ) -> BoardsShown {
+        // Section 16.8: slot 0's own board, as itself and not as a copy;
+        // "a player who is out starts on board 1".
+        let local = Slot(0);
+        let local_is_in = state.player(local).is_some_and(|player| !player.out);
+        let own = |pair: &PairingBoard| pair.seat0 == local || (pair.seat1 == local && !pair.copy);
+        let shown = if local_is_in {
+            boards
+                .iter()
+                .position(|board| own(&board.pair))
+                .unwrap_or(0)
+        } else {
+            0
+        };
+        let boards = boards
+            .into_iter()
+            .map(|board| BoardRun {
+                pair: board.pair,
+                seed: board.seed,
+                runner: Runner::of(board.run),
+                end: None,
+            })
+            .collect();
+        BoardsShown {
+            round,
+            attempt,
+            boards,
+            shown,
+        }
+    }
+
     /// One frame: the ticks that are due, for every board alike, so that
     /// the boards run together (R16.6); a board that is over runs no
     /// longer. `state` is the match state the boards were created from.
     /// What is passed on of a frame's events is the board in view's.
     pub(super) fn advance(&mut self, state: &MatchState, elapsed_ms: u64, speed: u32) -> Advanced {
-        let stop_at = unfinished_stop(&self.attempt);
+        let stop_at = stop_tick(&self.attempt);
         let mut advanced = Advanced::default();
         for (index, board) in self.boards.iter_mut().enumerate() {
             let ran =
@@ -97,7 +131,7 @@ impl BoardsShown {
     /// R16.7: whether every board is over, or has reached the tick at which
     /// the file says the attempt stopped.
     pub(super) fn is_done(&self) -> bool {
-        let stop_at = unfinished_stop(&self.attempt);
+        let stop_at = stop_tick(&self.attempt);
         self.boards
             .iter()
             .all(|board| board.runner.is_done(stop_at))
@@ -125,61 +159,6 @@ impl BoardsShown {
 }
 
 impl Replay {
-    /// R16.6: creates every board of the round whose pairs the file holds,
-    /// for the attempt shown, and starts them. False when the round has no
-    /// board.
-    pub(super) fn begin_boards(
-        &mut self,
-        round: u32,
-        attempt: FileAttempt,
-        nonces: &[(Slot, Nonce)],
-    ) -> bool {
-        if self.pairs.is_empty() {
-            return false;
-        }
-        self.statistics.push(at_battle_start(&self.state, round));
-        let boards: Vec<BoardRun> = self
-            .pairs
-            .iter()
-            .map(|pair| {
-                let (seed, battle) = create_board(
-                    &self.state,
-                    &self.file.match_id,
-                    attempt.attempt,
-                    pair,
-                    nonces,
-                );
-                BoardRun {
-                    pair: *pair,
-                    seed,
-                    runner: Runner::new(battle, self.corrupt_tick),
-                    end: None,
-                }
-            })
-            .collect();
-        // Section 16.8: slot 0's own board, as itself and not as a copy;
-        // "a player who is out starts on board 1".
-        let local = Slot(0);
-        let local_is_in = self.state.player(local).is_some_and(|player| !player.out);
-        let shown = if local_is_in {
-            self.pairs
-                .iter()
-                .position(|pair| pair.seat0 == local || (pair.seat1 == local && !pair.copy))
-                .unwrap_or(0)
-        } else {
-            0
-        };
-        let shown = BoardsShown {
-            round,
-            attempt,
-            boards,
-            shown,
-        };
-        self.last_digest = shown.last_digest();
-        self.stage = Stage::Boards(Box::new(shown));
-        true
-    }
-
     /// R16.7 and R16.8: every board is over, or the attempt has reached the
     /// tick at which the file says it stopped. The round's result and the
     /// status the file recorded go to the Result screen, on the board in
@@ -248,23 +227,31 @@ impl Replay {
                 "the replayed boards do not end as the match file recorded"
             );
         }
-        let before = life_points(&self.state);
-        // R16.8: "LP changes are applied, all at once, only when the round
-        // is verified."
+        let Some(stepper) = &mut self.stepper else {
+            return;
+        };
+        // Section 16.3: "each pack's statistics come from the board it
+        // fought on", and a copy's count for nobody (R16.5): so does the
+        // round's damage in the match statistics, when the round counts.
         if status == AttemptStatus::Verified {
-            // Section 16.3: "each pack's statistics come from the board it
-            // fought on", and a copy's count for nobody (R16.5).
             let counted = counted_units(done.iter().map(|board| (&board.pair, &board.battle)));
-            record_statistics(&mut self.state, &counted);
             if let Some(entry) = self.statistics.last_mut() {
-                entry.damage = Some(damage_rows(&self.state, &counted));
+                entry.damage = Some(damage_rows(stepper.state(), &counted));
             }
-            for (result, _) in done.iter().filter_map(|board| board.end.as_ref()) {
-                apply_round_result(&mut self.state, result);
-            }
+        }
+        // R16.8: "LP changes are applied, all at once, only when the round
+        // is verified": the stepper counts every board's result.
+        let ended: Vec<(PairingBoard, &BattleState)> = done
+            .iter()
+            .map(|board| (board.pair, &board.battle))
+            .collect();
+        let CountedBoards {
+            lp, confirmation, ..
+        } = stepper.count_boards(status, &ended);
+        let match_status = stepper.match_status();
+        if status == AttemptStatus::Verified {
             self.note_out_on_life_points(round);
         }
-        let lp = lp_changes(&before, &life_points(&self.state));
         // The screen of every mode shows one result: that of the board in
         // view.
         let in_view = done.get(shown);
@@ -298,7 +285,7 @@ impl Replay {
             digest,
         });
         self.match_check = Some(MatchCheck {
-            status: match_status(&self.summaries),
+            status: match_status,
             digest,
         });
         self.stage = Stage::Result(Box::new(Resulted {
@@ -311,16 +298,16 @@ impl Replay {
             points: None,
             boards: done,
             shown,
-            confirmation: confirmation_of(status),
+            confirmation,
             left_ms: RESULT_MS,
         }));
     }
 
     /// What the screens of a round robin are shown besides the view of the
     /// match (section 16.8), as a live match gives it; `None` in every
-    /// other mode.
-    pub(super) fn round_robin_view(&self) -> Option<Box<RoundRobinView<'_>>> {
-        if self.state.layout != sim::LayoutId::Rr8 {
+    /// other mode. `layout` is the match's.
+    pub(super) fn round_robin_view(&self, layout: LayoutId) -> Option<Box<RoundRobinView<'_>>> {
+        if layout != LayoutId::Rr8 {
             return None;
         }
         let (in_view, boards): (Option<usize>, Vec<BoardView<'_>>) = match &self.stage {

@@ -3,13 +3,15 @@
 //! match's battle (section 5.4, step 3), goes through the fault injection
 //! like every battle on this client (section 13.7), and keeps what the view
 //! shows: the positions one tick back (section 6.8) and the last digest for
-//! the debug overlay.
+//! the debug overlay. The ticks, the fault injection and the ticks at which
+//! a digest is due are `session`'s [`BattleRun`], which the mismatch
+//! report's re-run drives too (section 13.3, "One stepper").
 
 use protocol::StateDigest;
-use protocol::hash::{DIGEST_EVERY_TICKS, battle_digest};
-use session::match_flow::{BattlePacer, corrupt_if_due};
+use protocol::hash::battle_digest;
+use session::match_flow::BattlePacer;
+use session::replay::BattleRun;
 use session::view::{TickDigest, TickFraction};
-use sim::state::{BattleStatus, TickFrame, step};
 use sim::{BattleEvent, BattleState, UnitId, Vec2};
 
 #[cfg(test)]
@@ -18,13 +20,10 @@ mod tests;
 /// A battle being shown, from its creation to its end.
 #[derive(Debug)]
 pub struct Runner {
-    battle: BattleState,
-    frame: TickFrame,
+    run: BattleRun,
     pacer: BattlePacer,
     previous: Vec<(UnitId, Vec2)>,
     last_digest: TickDigest,
-    corrupt_tick: Option<u32>,
-    over: bool,
 }
 
 /// What one frame of a battle gave.
@@ -40,22 +39,21 @@ impl Runner {
     /// The battle as it was created. With `--debug-corrupt 0` the fault is
     /// applied now, "when the battle is created", before the tick-0 digest
     /// (section 13.7).
-    pub fn new(mut battle: BattleState, corrupt_tick: Option<u32>) -> Runner {
-        if let Some(tick) = corrupt_tick {
-            corrupt_if_due(&mut battle, tick);
-        }
+    pub fn new(battle: BattleState, corrupt_tick: Option<u32>) -> Runner {
+        Runner::of(BattleRun::new(battle, corrupt_tick))
+    }
+
+    /// A battle the stepper handed out, as it was created: a replay's.
+    pub fn of(run: BattleRun) -> Runner {
         let last_digest = TickDigest {
-            tick: battle.tick,
-            digest: digest_of(&battle),
+            tick: run.battle().tick,
+            digest: digest_of(run.battle()),
         };
         Runner {
-            battle,
-            frame: TickFrame::default(),
+            run,
             pacer: BattlePacer::default(),
             previous: Vec::new(),
             last_digest,
-            corrupt_tick,
-            over: false,
         }
     }
 
@@ -95,32 +93,30 @@ impl Runner {
             return false;
         }
         self.previous.clear();
+        let units = &self.run.battle().units;
         self.previous
-            .extend(self.battle.units.iter().map(|unit| (unit.id, unit.pos)));
-        self.over = step(&mut self.battle, &mut self.frame) == BattleStatus::Over;
-        if let Some(tick) = self.corrupt_tick {
-            corrupt_if_due(&mut self.battle, tick);
-        }
-        if self.over || self.battle.tick.is_multiple_of(DIGEST_EVERY_TICKS) {
+            .extend(units.iter().map(|unit| (unit.id, unit.pos)));
+        self.run.tick();
+        if self.run.digest_due() {
             self.last_digest = TickDigest {
-                tick: self.battle.tick,
-                digest: digest_of(&self.battle),
+                tick: self.run.battle().tick,
+                digest: digest_of(self.run.battle()),
             };
         }
         advanced.ticks += 1;
-        advanced.events.extend_from_slice(&self.frame.events);
+        advanced.events.extend_from_slice(self.run.events());
         true
     }
 
     /// Whether no further tick runs: the battle is over, or has reached
     /// `stop_at`.
     pub fn is_done(&self, stop_at: Option<u32>) -> bool {
-        self.over || stop_at.is_some_and(|tick| self.battle.tick >= tick)
+        self.run.is_done(stop_at)
     }
 
     /// The battle after the latest tick.
     pub fn battle(&self) -> &BattleState {
-        &self.battle
+        self.run.battle()
     }
 
     /// Section 6.8: where each unit stood one tick before [`Runner::battle`].
@@ -141,12 +137,12 @@ impl Runner {
     /// The digest of the battle as it stands now: the final digest once it
     /// is over.
     pub fn digest_now(&self) -> StateDigest {
-        digest_of(&self.battle)
+        digest_of(self.run.battle())
     }
 
     /// The battle, given up: what the Result screen keeps showing.
     pub fn into_battle(self) -> BattleState {
-        self.battle
+        self.run.into_battle()
     }
 }
 

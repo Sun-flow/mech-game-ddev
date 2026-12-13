@@ -19,6 +19,8 @@
 //! In an online match [`online`] stands between the transport and the match
 //! flow: it turns what arrived into messages for the flow, and the messages
 //! the flow says into transport requests.
+//! [`replay`] rebuilds a match from its match file, for the replay in the
+//! game and for [`report`]'s re-run (section 13.3).
 
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
@@ -30,6 +32,7 @@ pub mod match_flow;
 pub(crate) mod online;
 mod output;
 mod random;
+pub mod replay;
 pub mod report;
 mod session;
 pub mod view;

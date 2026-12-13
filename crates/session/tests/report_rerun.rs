@@ -27,7 +27,7 @@ use protocol::{MatchFile, MatchId, Nonce, StateDigest};
 use session::report::rerun;
 use session::{ReportRequest, SessionConfig};
 use sim::rules::{
-    MatchState, apply_plan, apply_round_result, begin_round, new_match, round_result,
+    MatchState, apply_plan, apply_round_result, begin_round, new_match, put_out, round_result,
 };
 use sim::state::{
     BattleStatus, TickFrame, create_battle, step, write_projectile_bytes, write_unit_bytes,
@@ -35,7 +35,7 @@ use sim::state::{
 use sim::{
     BattleState, Fx, LayoutId, PlannedPack, RoundPlan, Slot, UnitId, UnitKind, Vec2, WallLayoutId,
 };
-use support::{Table, VERSION, config, digest_of, in_duel_zone};
+use support::{Table, VERSION, config, digest_of, in_duel_zone, in_zone};
 
 /// The match ID of the hand-made files.
 const MATCH: MatchId = MatchId([0x4D; 16]);
@@ -706,6 +706,80 @@ fn section_13_3_a_later_round_is_built_from_the_earlier_rounds() {
     assert_eq!(window_of(&report), expected_window(&snapshots, 30));
     // Round 1's units are in round 2's battle: 2 x (18 + 1) + 2 more.
     assert_eq!(report.window[0].units.len(), 40);
+}
+
+/// Section 16.9: the re-run reads a free-for-all's file by its mode, as a
+/// replay does: "a player who is in the match and has no plan in a round's
+/// list is out from the start of that round". Slot 3 fielded a Sniper in
+/// round 1 and reveals no plan in round 2: the battle of round 2 that is
+/// run again holds the other three Snipers and not theirs.
+#[test]
+fn section_16_9_the_rerun_of_a_free_for_all_leaves_out_a_player_with_no_plan() {
+    let sniper = |slot: u8| RoundPlan {
+        packs: vec![pack(
+            slot,
+            UnitKind::Sniper,
+            1,
+            in_zone(LayoutId::Ffa4, Slot(slot), 100, 100),
+        )],
+        techs: Vec::new(),
+    };
+    let nothing = RoundPlan {
+        packs: Vec::new(),
+        techs: Vec::new(),
+    };
+    let mut state = new_match(LayoutId::Ffa4, WallLayoutId::NONE);
+    begin_round(&mut state);
+    for slot in 0..4 {
+        apply_plan(&mut state, Slot(slot), &sniper(slot)).expect("the plan is valid");
+    }
+    // Round 1 counted, and takes no life points (R16.3). Round 2:
+    begin_round(&mut state);
+    put_out(&mut state, Slot(3));
+    let nonces: Vec<Nonce> = (0..3).map(|slot| nonce(slot, 2)).collect();
+    let battle = create_battle(&state, round_seed(&MATCH, 2, 0, &nonces));
+    assert_eq!(battle.units.len(), 3);
+    let snapshots = run(battle, None);
+
+    let round = |round: u32, plans: Vec<FilePlan>, status| FileRound {
+        round,
+        plans,
+        pairs: Vec::new(),
+        attempts: vec![attempt(0, status)],
+    };
+    let file = MatchFile {
+        layout: LayoutId::Ffa4 as u8,
+        ..duel_file(vec![
+            round(
+                1,
+                (0..4)
+                    .map(|slot| file_plan(slot, 1, &sniper(slot)))
+                    .collect(),
+                AttemptStatus::Verified,
+            ),
+            round(
+                2,
+                (0..3).map(|slot| file_plan(slot, 2, &nothing)).collect(),
+                AttemptStatus::NotVerified,
+            ),
+        ])
+    };
+    let mut digests = both_digests(&snapshots);
+    spoil(&mut digests, 1, 0);
+    let request = ReportRequest {
+        match_file: file,
+        round: 2,
+        ..round_1_request(digests)
+    };
+    let report = rerun(&request);
+    assert_eq!(report.first_bad_tick, 0);
+    assert!(report.self_consistent);
+    assert_eq!(window_of(&report), expected_window(&snapshots, 0));
+    let owners: Vec<u32> = report.window[0].units.iter().map(|unit| unit.id).collect();
+    let expected: Vec<u32> = (0..3)
+        .map(|slot| UnitId::from_parts(Slot(slot), 1).0)
+        .collect();
+    assert_eq!(owners, expected);
 }
 
 // ---------------------------------------------------------------------------
