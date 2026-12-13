@@ -93,7 +93,6 @@ toml = "=1.2.3"
 # Folders, clipboard, start-up.
 directories = "=6.0.0"
 arboard = "=3.7.0"
-bytemuck = "=1.25.2"
 pollster = "=1.0.3"
 getrandom = "=0.4.4"
 # Section 2.2: the local date and time of a recorded match on the Replays

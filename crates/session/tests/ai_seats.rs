@@ -127,9 +127,9 @@ fn r16_9_an_online_duel_against_an_ai_seat_plays_verifies_and_rematches() {
 
 /// R16.9: "A match against the AI with no network keeps section 4.3 as
 /// written": its lobby has the AI in the second seat and offers no AI seats
-/// to add or remove; section 16.4: "A duel against the AI keeps 'AI
-/// opponent'", so its seat has no made-up name; and the session draws the
-/// AI's nonce from its random source, as before.
+/// to add or remove; section 16.4 and A136: a duel's AI is named "the same
+/// way", so it is Anvil; and the session draws the AI's nonce from its
+/// random source, as before.
 #[test]
 fn r16_9_against_the_ai_with_no_network_section_4_3_holds_as_written() {
     let mut table = Table::new(3);
@@ -142,7 +142,7 @@ fn r16_9_against_the_ai_with_no_network_section_4_3_holds_as_written() {
     );
     let (_, lobby) = table.lobby(client).expect("the lobby");
     assert_eq!(lobby.seats[1].kind, SeatKind::Ai);
-    assert_eq!(lobby.seats[1].name, "");
+    assert_eq!(lobby.seats[1].name, "Anvil");
     assert_eq!(
         table.refused(client, Command::RemoveAi { slot: Slot(1) }),
         Refusal::NotNow

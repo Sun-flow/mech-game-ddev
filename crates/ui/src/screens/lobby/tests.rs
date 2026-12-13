@@ -216,10 +216,10 @@ fn joiner() -> View<'static> {
     )
 }
 
-/// A lobby against the AI: seat 1 is the AI's, ready.
+/// A lobby against the AI: seat 1 is the AI's, named and ready.
 fn against_ai(start: Result<(), StartBlocked>) -> View<'static> {
     let lobby = lobby_state(
-        vec![person(0, "Kestrel", 3, false), ai(1, 2)],
+        vec![person(0, "Kestrel", 3, false), named_ai(1, "Anvil", 2)],
         settings(WALLS_OFF, false, AiBuilder::CounterPicking),
     );
     view(PlayMode::AgainstAi, 0, lobby, start, None)
@@ -343,8 +343,8 @@ fn section_10_3_the_seat_list() {
     }
 }
 
-/// An empty seat waits for a player; the AI's seat is named as such and has
-/// no "host" mark in a lobby against the AI.
+/// An empty seat waits for a player; in a lobby against the AI the AI's seat
+/// reads its made-up name and "AI" after it, and has no "host" mark (A136).
 #[test]
 fn section_10_3_empty_and_ai_seats() {
     let waiting = host_waiting();
@@ -353,7 +353,8 @@ fn section_10_3_empty_and_ai_seats() {
 
     let ai = against_ai(Ok(()));
     let harness_ai = harness(&ai);
-    assert!(has_text(&harness_ai, "AI opponent"));
+    assert!(has_text(&harness_ai, "Anvil"));
+    assert_eq!(harness_ai.query_all_by_label("AI").count(), 1);
     assert!(!has_text(&harness_ai, "host"));
 }
 
@@ -913,7 +914,6 @@ fn section_16_8_the_seat_list_of_a_round_robin() {
         assert!(has_text(&harness, words), "{words}");
     }
     assert_eq!(harness.query_all_by_label("AI").count(), 2);
-    assert!(!has_text(&harness, "AI opponent"));
 }
 
 /// R16.9 and section 16.8: the host has "Add AI" on an empty seat and

@@ -80,13 +80,14 @@ fn empty(slot: u8) -> Seat {
 
 impl Lobby {
     /// Section 4.3: the lobby of "Play against the AI": the local player in
-    /// seat 0 under `name`, the AI in the second seat, always ready.
+    /// seat 0 under `name`, the AI in the second seat, always ready, with a
+    /// made-up name (section 16.4, A136).
     ///
     /// The spec does not say which match settings a lobby opens with: here
     /// each is at the first value its control lists (section 10.3): walls
     /// off, draft/ban off, the random builder.
     pub(super) fn against_ai(name: &str) -> Lobby {
-        Lobby {
+        let mut lobby = Lobby {
             mode: PlayMode::AgainstAi,
             local_slot: Slot(0),
             state: LobbyState {
@@ -104,17 +105,13 @@ impl Lobby {
                         colour: 1,
                         ready: false,
                     },
-                    Seat {
-                        slot: 1,
-                        kind: SeatKind::Ai,
-                        name: String::new(),
-                        colour: 2,
-                        ready: true,
-                    },
+                    empty(1),
                 ],
             },
             starting: None,
-        }
+        };
+        lobby.seat_ai_opponents();
+        lobby
     }
 
     /// Sections 13.5 and 16.9: the lobby a match of AI seats starts from:
@@ -216,6 +213,15 @@ impl Lobby {
         })
     }
 
+    /// Section 16.4: "the first name of this list that no seat of the lobby
+    /// holds".
+    fn free_ai_name(&self) -> Option<&'static str> {
+        AI_NAMES
+            .iter()
+            .copied()
+            .find(|name| !self.state.seats.iter().any(|seat| seat.name == *name))
+    }
+
     /// R16.9: whether the local player may put AIs in seats and take them
     /// out: "in an online lobby of any layout the host can". "A match
     /// against the AI with no network keeps section 4.3 as written."
@@ -236,10 +242,7 @@ impl Lobby {
         if !self.hosts_online() {
             return Err(Refusal::NotNow);
         }
-        let name = AI_NAMES
-            .iter()
-            .find(|name| !self.state.seats.iter().any(|seat| seat.name == **name))
-            .ok_or(Refusal::NotNow)?;
+        let name = self.free_ai_name().ok_or(Refusal::NotNow)?;
         let colour = self.lowest_free_colour().ok_or(Refusal::NotNow)?;
         let seat = self
             .state
@@ -250,7 +253,7 @@ impl Lobby {
         *seat = Seat {
             slot: slot.0,
             kind: SeatKind::Ai,
-            name: (*name).to_string(),
+            name: name.to_string(),
             colour,
             ready: true,
         };
@@ -305,7 +308,7 @@ impl Lobby {
             )
             .collect();
         if self.mode == PlayMode::AgainstAi {
-            self.seat_ai_opponents(layout);
+            self.seat_ai_opponents();
         }
         if !walls_setting_allowed(self.state.layout, self.state.settings.walls) {
             self.state.settings.walls = WALLS_OFF;
@@ -316,18 +319,17 @@ impl Lobby {
     }
 
     /// Section 16.4, against the AI with no network: every seat but the
-    /// player's holds an AI. The AIs of a free-for-all or round robin take
-    /// the made-up names "in slot order"; "a duel against the AI keeps 'AI
-    /// opponent'", a seat with no name (section 4.3). Each takes the lowest
-    /// free colour entry, in slot order.
-    fn seat_ai_opponents(&mut self, layout: LayoutId) {
+    /// player's holds an AI. The AIs, a duel's included, take the made-up
+    /// names "the same way, in slot order": each the first name of the list
+    /// that no seat holds (A136). Each takes the lowest free colour entry,
+    /// in slot order.
+    fn seat_ai_opponents(&mut self) {
         let local = self.local_slot.0;
         for seat in &mut self.state.seats {
             if seat.slot != local {
                 *seat = empty(seat.slot);
             }
         }
-        let mut names = AI_NAMES.iter();
         for index in 0..self.state.seats.len() {
             let is_empty = |seat: &Seat| seat.kind == SeatKind::Empty;
             if !self.state.seats.get(index).is_some_and(is_empty) {
@@ -336,12 +338,7 @@ impl Lobby {
             let Some(colour) = self.lowest_free_colour() else {
                 return;
             };
-            let name = match layout {
-                LayoutId::Duel => "",
-                LayoutId::Test8 | LayoutId::Ffa4 | LayoutId::Rr8 => {
-                    names.next().copied().unwrap_or_default()
-                }
-            };
+            let name = self.free_ai_name().unwrap_or_default();
             if let Some(seat) = self.state.seats.get_mut(index) {
                 *seat = Seat {
                     slot: seat.slot,
