@@ -3401,6 +3401,8 @@ Mockups of each changed screen come before the screen packages, as in the first 
 - **Build (10.5), round robin.** The top bar adds "Board b against NAME" with the opponent's swatch, or "Board b against a copy of NAME".
   The field is the player's own board in their planning frame: their half at the bottom, and the opponent's packs from earlier rounds on the other half, turned as they will stand in the battle (R16.6).
   Free-for-all: the whole arena, with every other player's packs from earlier rounds.
+- **Camera (10.12), free-for-all.** The camera starts on the whole field, as the mockups draw the Build and Battle screens: focus = the centre of the arena, view height = the arena fit, rotation = the seat's starting direction (Q320).
+  At the zone fit of a corner zone the armies, which meet in the middle, walked out of the view.
 - **Battle (10.6), round robin.** A row of board tabs in the top bar, one per board, each with the two swatches of its pair and the board number with both names, as "2 Kestrel v Halcyon" or "4 Anvil v copy of Osprey" (Q277); the local player's own board is shown first and marked with a bar under its tab, and the board in view is drawn pressed.
   A tab, or `battle.next_board` and `battle.previous_board` (Page Down and Page Up; two actions that join section 12.10, active in Battle), shows that board.
   The camera keeps its focus and zoom; on the player's own board it is turned so that their half is at the bottom, and on another board as board seat 0 sees it.
