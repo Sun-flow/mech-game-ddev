@@ -246,6 +246,7 @@ impl Replay {
                 battle: &resulted.battle,
                 result: &resulted.result,
                 lp: &resulted.lp,
+                points: None,
                 confirmation: resulted.confirmation,
                 damage: resulted.damage.as_deref(),
                 clock: ResultClock::Running {
@@ -293,6 +294,7 @@ impl Replay {
                 speed: self.speed,
                 wants_rematch: false,
                 gone: false,
+                points: 0,
             })
             .collect()
     }

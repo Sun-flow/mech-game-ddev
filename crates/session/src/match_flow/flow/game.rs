@@ -94,6 +94,9 @@ pub(super) struct Player {
     /// When and how the player went out (R8.30), once they are out: what
     /// the placings (R16.11) and Game over's table (section 16.7) go by.
     pub(super) went_out: Option<WentOut>,
+    /// The player's points in a free-for-all (R16.3); 0 in every other
+    /// match.
+    pub(super) points: u32,
 }
 
 /// The states of section 4.1 after the lobby. Reveal is a stage of the ban
@@ -210,6 +213,7 @@ impl Match {
                     gone: None,
                     last_round: LastRound::default(),
                     went_out: None,
+                    points: 0,
                 }
             })
             .collect();
@@ -325,17 +329,14 @@ impl Match {
     }
 
     /// What the placings go by (R16.11): one standing per player, in slot
-    /// order.
-    ///
-    /// The points of a free-for-all (R16.3) are not kept anywhere yet:
-    /// package 40 builds them, and reads them in here where it keeps them.
+    /// order, with the points of a free-for-all (R16.3).
     pub(super) fn standings(&self) -> Vec<Standing> {
         self.players
             .iter()
             .map(|player| Standing {
                 slot: player.slot,
                 team: player.team,
-                points: 0,
+                points: player.points,
                 out_round: player.went_out.map(|went| went.round),
             })
             .collect()

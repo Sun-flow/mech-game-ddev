@@ -2,7 +2,7 @@
 //! 3, 6.7, 7.5 and 8.8, rules R7.12, R7.13 and R7.22).
 
 use ai::LastRound;
-use protocol::event::{EventKind, LpChange, PhaseName, PlayerCount};
+use protocol::event::{EventKind, LpChange, PhaseName, PlayerCount, PointsChange};
 use protocol::hash::{round_seed, state_digest};
 use protocol::match_file::{AttemptStatus, FileEndReason, MatchOutcome, OutReason};
 use protocol::message::{self as wire, PhaseKind, SeatKind};
@@ -16,6 +16,7 @@ use sim::{BattleEvent, BattleState, RoundResult, Slot, Unit, UnitId, Vec2};
 use super::Ctx;
 use super::game::{Match, MatchPhase, timer_ms};
 use super::placings::{OutHow, WentOut};
+use super::points;
 use super::statistics;
 use crate::constants::FLOW_CONSTANTS;
 use crate::match_flow::fault::corrupt_if_due;
@@ -56,8 +57,12 @@ pub(super) struct Fight {
 pub(super) struct Ended {
     /// The round result this client computed (R8.16).
     pub(super) result: RoundResult,
-    /// Each player's life points before the round and as they stand.
+    /// Each player's life points before the round and as they stand; empty
+    /// in a free-for-all, where no player has any (R16.3).
     pub(super) lp: Vec<LpChange>,
+    /// In a free-for-all, each player's points before the round and as they
+    /// stand (R16.3); `None` in every other match.
+    pub(super) points: Option<Vec<PointsChange>>,
     /// "Damage this round" (UI10), from this client's own final state.
     pub(super) damage: Vec<DamageRow>,
     /// This client's final digest.
@@ -334,7 +339,12 @@ impl Match {
         let MatchPhase::Fight(fight) = &mut self.phase else {
             return;
         };
-        let result = round_result(&fight.battle);
+        let free_for_all = points::scores_points(self.state.layout);
+        let mut result = round_result(&fight.battle);
+        if free_for_all {
+            // R16.3: "R8.16's LP losses ... do not apply."
+            result.lp_losses.clear();
+        }
         ctx.pending.game_events.push(GameEvent {
             context: EventContext {
                 tick: Some(fight.battle.tick),
@@ -362,12 +372,14 @@ impl Match {
                 .state
                 .players
                 .iter()
+                .filter(|_| !free_for_all)
                 .map(|player| LpChange {
                     player: player.slot,
                     before: player.lp,
                     after: player.lp,
                 })
                 .collect(),
+            points: free_for_all.then(|| points::unchanged(&self.players)),
             digest,
             status: None,
             left_ms: 0,
@@ -407,7 +419,13 @@ impl Match {
             if let Some(entry) = self.statistics.last_mut() {
                 entry.damage = Some(ended.damage.clone());
             }
-            apply_round_result(&mut self.state, &ended.result);
+            let free_for_all = points::scores_points(self.state.layout);
+            if free_for_all {
+                // R16.3: points, not life points; nobody goes out on them.
+                ended.points = Some(points::count_round(&mut self.players, &fight.battle));
+            } else {
+                apply_round_result(&mut self.state, &ended.result);
+            }
             // R16.11: who went out on life points after this round.
             let round = self.state.round;
             for player in &mut self.players {
@@ -436,7 +454,13 @@ impl Match {
                 }
             }
             let round = self.state.round;
-            self.decided = match match_decision(&self.state) {
+            // R16.3: a free-for-all is decided on points, won or drawn.
+            let (decision, draw_reason) = if free_for_all {
+                (points::decision(&self.players), FileEndReason::LifePoints)
+            } else {
+                (match_decision(&self.state), FileEndReason::BothOut)
+            };
+            self.decided = match decision {
                 MatchDecision::Undecided => None,
                 MatchDecision::Won(team) => Some(MatchEnd {
                     outcome: MatchOutcome::Won,
@@ -449,7 +473,7 @@ impl Match {
                 MatchDecision::Draw => Some(MatchEnd {
                     outcome: MatchOutcome::Draw,
                     winner_team: None,
-                    reason: FileEndReason::BothOut,
+                    reason: draw_reason,
                     out_slot: None,
                     out_reason: OutReason::None,
                     round,
@@ -476,7 +500,7 @@ impl Match {
                 winner_team: ended.result.winner_team,
                 lp: ended.lp.clone(),
                 status,
-                points: None,
+                points: ended.points.clone(),
             },
         });
     }

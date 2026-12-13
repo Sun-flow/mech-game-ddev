@@ -101,6 +101,7 @@ fn players() -> Vec<PlayerView<'static>> {
             speed: BattleSpeed::X1,
             wants_rematch: false,
             gone: false,
+            points: 0,
         },
         PlayerView {
             slot: Slot(1),
@@ -111,6 +112,7 @@ fn players() -> Vec<PlayerView<'static>> {
             speed: BattleSpeed::X1,
             wants_rematch: true,
             gone: false,
+            points: 0,
         },
     ]
 }
@@ -680,6 +682,7 @@ fn section_4_1_every_state_of_the_state_machine_has_a_view() {
         battle: &battle,
         result: &result,
         lp: &[],
+        points: None,
         confirmation: Confirmation::ComputedLocally,
         damage: Some(&rows),
         clock: ResultClock::Running { left_ms: 4_000 },
@@ -906,6 +909,7 @@ fn section_10_7_the_damage_of_a_round_by_kind_owner_and_pack() {
         battle: &battle,
         result: &result,
         lp: &[],
+        points: None,
         confirmation,
         damage,
         clock: ResultClock::NotStarted,

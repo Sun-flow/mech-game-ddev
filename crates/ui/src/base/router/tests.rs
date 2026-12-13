@@ -1319,6 +1319,7 @@ fn q216_space_on_result_does_not_continue_and_enter_does() {
             battle: &battle,
             result: &result,
             lp: &lp,
+            points: None,
             confirmation: Confirmation::Verified,
             damage: None,
             clock: ResultClock::Running { left_ms: 2_100 },

@@ -3,8 +3,9 @@
 //! their made-up names, the ban vote (R16.10) and the placings (R16.11).
 //!
 //! On `test-8`, as the tests of the parent module: every rule here holds
-//! "in an online lobby of any layout", and the match flow of the
-//! free-for-all and the round robin is not built yet (packages 40 and 41).
+//! "in an online lobby of any layout". The free-for-all's own tests are in
+//! `tests/free_for_all.rs`; the match flow of the round robin is not built
+//! yet (package 41).
 
 use protocol::event::Placing;
 use protocol::hash::ai_nonce;

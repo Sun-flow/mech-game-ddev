@@ -280,7 +280,10 @@ pub(in crate::online) fn snapshot(session: &Session) -> Stage {
         local: view.local_slot,
         step,
         players,
-        undecided: match_decision(view.state) == MatchDecision::Undecided,
+        // A free-for-all is decided on points (R16.3), which the match
+        // state does not hold: the match flow says whether it is decided.
+        undecided: match_decision(view.state) == MatchDecision::Undecided
+            && !match_flow::is_decided(session),
         others_gone: view.escape.surrender == Err(SurrenderBlocked::OtherPlayerLeft),
     })
 }

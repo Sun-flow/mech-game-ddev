@@ -48,6 +48,7 @@ fn result_phase<'a>(
         battle,
         result,
         lp: &[],
+        points: None,
         confirmation: Confirmation::Verified,
         damage: None,
         clock,
