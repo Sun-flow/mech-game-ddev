@@ -3,8 +3,8 @@
 //! builds itself, with `PlayMode::Replay` or `PlayMode::Sandbox`, in place
 //! of the session's.
 //!
-//! At most one of them has the screen: a replay (from `--replay`), the
-//! bench scene (from `--bench-scene`), or the sandbox's battle (from the
+//! At most one of them has the screen: a replay (from `--replay` or the
+//! Replays screen), the bench scene (from `--bench-scene`), or the sandbox's battle (from the
 //! Sandbox screen's Run). Without any, the session's view is shown.
 
 mod bench;
@@ -24,7 +24,7 @@ use crate::cli::Options;
 use crate::core::Core;
 
 pub use bench::Bench;
-pub use replay::Replay;
+pub use replay::{Replay, load, read_match_file};
 pub use sandbox::Sandbox;
 
 /// What the command line asked the tools for at start: `--replay`,
@@ -43,11 +43,18 @@ pub fn start(options: &Options, core: &mut Core) {
 /// Something the tools did that the rest of `game` must answer.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum ToolEvent {
-    /// The replay was left: back to the main menu.
-    ReplayLeft,
-    /// The match file could not be replayed: back to the main menu with
-    /// "That match file could not be read." (section 13.3).
-    ReplayUnreadable,
+    /// The replay was left: back to where it was started, the Replays
+    /// screen or the main menu.
+    ReplayLeft {
+        /// Whether it was started from the Replays screen.
+        from_list: bool,
+    },
+    /// The match file could not be replayed: back to where the replay was
+    /// started, with "That match file could not be read." (section 13.3).
+    ReplayUnreadable {
+        /// Whether it was started from the Replays screen.
+        from_list: bool,
+    },
     /// The bench scene is over: print the report, exit with the status.
     BenchFinished {
         /// What is printed.
@@ -72,6 +79,9 @@ pub struct ToolFrame {
 #[derive(Debug)]
 pub struct Tools {
     replay: Option<Replay>,
+    /// Whether the replay was started from the Replays screen, to which it
+    /// returns (section 13.3), rather than with `--replay`.
+    replay_from_list: bool,
     bench: Option<Bench>,
     sandbox: Sandbox,
     corrupt_tick: Option<u32>,
@@ -87,6 +97,7 @@ impl Tools {
     pub fn new(corrupt_tick: Option<u32>) -> Tools {
         Tools {
             replay: None,
+            replay_from_list: false,
             bench: None,
             sandbox: Sandbox::new(corrupt_tick),
             corrupt_tick,
@@ -95,14 +106,21 @@ impl Tools {
         }
     }
 
-    /// Starts the replay of `file`; false when it cannot even start.
-    pub fn start_replay(&mut self, file: MatchFile) -> bool {
+    /// Starts the replay of `file`, from the Replays screen when
+    /// `from_list`; false when it cannot even start.
+    pub fn start_replay(&mut self, file: MatchFile, from_list: bool) -> bool {
         let replay = Replay::start(file, self.corrupt_tick);
         if replay.is_broken() {
             return false;
         }
         self.replay = Some(replay);
+        self.replay_from_list = from_list;
         true
+    }
+
+    /// Whether a replay started from the Replays screen runs.
+    pub fn replay_from_list(&self) -> bool {
+        self.replay.is_some() && self.replay_from_list
     }
 
     /// Starts the bench scene; false when `sim` has no such scenario.
@@ -149,7 +167,9 @@ impl Tools {
             let advanced = replay.advance(elapsed_ms);
             if replay.is_broken() {
                 self.replay = None;
-                frame.event = Some(ToolEvent::ReplayUnreadable);
+                frame.event = Some(ToolEvent::ReplayUnreadable {
+                    from_list: self.replay_from_list,
+                });
             }
             advanced
         } else if let Some(bench) = &mut self.bench {
@@ -167,7 +187,9 @@ impl Tools {
         if let Some(replay) = &mut self.replay {
             if replay.command(command) == replay::Answer::Leaves {
                 self.replay = None;
-                return Some(ToolEvent::ReplayLeft);
+                return Some(ToolEvent::ReplayLeft {
+                    from_list: self.replay_from_list,
+                });
             }
             return None;
         }

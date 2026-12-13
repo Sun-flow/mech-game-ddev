@@ -248,6 +248,7 @@ fn draw_menu(context: &mut ScreenContext<'_, '_>, state: &mut State) -> Rect {
     let mut open_feedback = false;
     let mut open_crash_feedback = false;
     let mut open_sandbox = false;
+    let mut open_replays = false;
     let whole = context.ui.max_rect().shrink(PANEL_MARGIN_POINTS);
     let width = COLUMN_POINTS.min(whole.width());
     let mut column = whole;
@@ -314,6 +315,11 @@ fn draw_menu(context: &mut ScreenContext<'_, '_>, state: &mut State) -> Rect {
                             name: state.name.clone(),
                         });
                     }
+                    let replays = ui.add(full(text(&REPLAYS)));
+                    focus::scroll_into_view(&replays);
+                    if replays.clicked() {
+                        open_replays = true;
+                    }
                     let settings = ui.add(full(text(&SETTINGS)));
                     focus::scroll_into_view(&settings);
                     if settings.clicked() {
@@ -372,6 +378,9 @@ fn draw_menu(context: &mut ScreenContext<'_, '_>, state: &mut State) -> Rect {
             ..JoinPanel::default()
         });
         context.out.requests.push(AppRequest::ReadClipboard);
+    }
+    if open_replays {
+        context.open(Screen::Replays);
     }
     if open_settings {
         context.open(Screen::Settings);
@@ -660,6 +669,8 @@ texts! {
     pub const JOIN: TextEntry = entry("main_menu.join", "Join match");
     /// Play against the AI.
     pub const PLAY_AI: TextEntry = entry("main_menu.play_ai", "Play against the AI");
+    /// Replays (section 10.16).
+    pub const REPLAYS: TextEntry = entry("main_menu.replays", "Replays");
     /// Settings.
     pub const SETTINGS: TextEntry = entry("main_menu.settings", "Settings");
     /// Send feedback (section 10.14), also after the crash line.

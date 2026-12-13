@@ -26,7 +26,8 @@ use ui::debug::{
 };
 use ui::frame::{
     AppRequest, AppStatus, DebugTimings, DragPreview, FeedbackAnswers, FeedbackSave,
-    FeedbackStatus, Monitor, OfferedFile, UiInput, UiOutput, VideoMode, WorldOverlay,
+    FeedbackStatus, LocalTime, Monitor, OfferedFile, ReplayRow, ReplaySummary, ReplaysMessage,
+    ReplaysStatus, UiInput, UiOutput, VideoMode, WorldOverlay,
 };
 use ui::screens::build::{HINT_LINE, Hint, HintEffect, HintKey};
 use ui::{Screen, Ui};
@@ -35,11 +36,11 @@ use ui::{Screen, Ui};
 // The screen list (section 10).
 // ---------------------------------------------------------------------------
 
-/// Sections 10.2 to 10.10, 10.14 and 10.15: the eleven screens, in the
+/// Sections 10.2 to 10.10 and 10.14 to 10.16: the twelve screens, in the
 /// order of the sections. (10.11 chat is a panel, 10.12 the camera and
 /// 10.13 the layout rules.)
 #[test]
-fn section_10_the_screen_list_is_the_screens_of_sections_10_2_to_10_10_10_14_and_10_15() {
+fn section_10_the_screen_list_is_the_screens_of_sections_10_2_to_10_10_and_10_14_to_10_16() {
     let screens = [
         (Screen::MainMenu, "10.2 Main menu and the Join panel"),
         (Screen::Lobby, "10.3 Lobby"),
@@ -52,8 +53,9 @@ fn section_10_the_screen_list_is_the_screens_of_sections_10_2_to_10_10_10_14_and
         (Screen::EscapeMenu, "10.10 Escape menu"),
         (Screen::Feedback, "10.14 Feedback"),
         (Screen::Units, "10.15 Units"),
+        (Screen::Replays, "10.16 Replays"),
     ];
-    assert_eq!(Screen::SECTION_10.len(), 11);
+    assert_eq!(Screen::SECTION_10.len(), 12);
     for (index, (screen, section)) in screens.into_iter().enumerate() {
         assert_eq!(Screen::SECTION_10[index], screen, "{section}");
         assert!(!screen.is_debug(), "{section} is not a debug screen");
@@ -65,9 +67,9 @@ fn section_10_the_screen_list_is_the_screens_of_sections_10_2_to_10_10_10_14_and
 /// checks. It is the only screen besides those of section 10.
 #[test]
 fn section_13_7_the_sandbox_is_the_one_debug_screen() {
-    assert_eq!(Screen::ALL.len(), 12);
-    assert_eq!(Screen::ALL[..11], Screen::SECTION_10);
-    assert_eq!(Screen::ALL[11], Screen::Sandbox);
+    assert_eq!(Screen::ALL.len(), 13);
+    assert_eq!(Screen::ALL[..12], Screen::SECTION_10);
+    assert_eq!(Screen::ALL[12], Screen::Sandbox);
     assert!(Screen::Sandbox.is_debug());
     for (index, screen) in Screen::ALL.iter().enumerate() {
         let first = Screen::ALL.iter().position(|other| other == screen);
@@ -86,6 +88,7 @@ fn section_13_7_the_sandbox_is_the_one_debug_screen() {
             | Screen::EscapeMenu
             | Screen::Feedback
             | Screen::Units
+            | Screen::Replays
             | Screen::Sandbox => {}
         }
     }
@@ -170,8 +173,8 @@ fn section_15_6_each_screen_has_its_own_part_of_the_text_table() {
     let parts = parts();
     assert_eq!(
         parts.len(),
-        12,
-        "the base and the eleven screens of section 10"
+        13,
+        "the base and the twelve screens of section 10"
     );
     assert_eq!(parts[0].owner, TextOwner::Base);
     for (index, screen) in Screen::SECTION_10.iter().enumerate() {
@@ -317,6 +320,18 @@ fn what_only_game_knows_is_handed_in() {
         bytes: 1_500,
         holds_addresses: true,
     }];
+    let rows = [ReplayRow {
+        name: "match-20261213-140500-0a1b2c3d.mgm".to_string(),
+        saved: true,
+        played: Some(LocalTime {
+            year: 2026,
+            month: 12,
+            day: 13,
+            hour: 14,
+            minute: 5,
+        }),
+        summary: ReplaySummary::OtherVersion("0.2.0".to_string()),
+    }];
     let app = AppStatus {
         game_version: "0.2.0",
         debug_tools: false,
@@ -338,8 +353,14 @@ fn what_only_game_knows_is_handed_in() {
             },
             browser_failed: false,
         },
+        replays: ReplaysStatus {
+            rows: Some(&rows),
+            message: Some(ReplaysMessage::NotSaved),
+            from_list: false,
+        },
     };
     assert_eq!(app.monitors.len(), 1);
+    assert_eq!(app.replays.rows.map(<[ReplayRow]>::len), Some(1));
 
     // The view of a session at the main menu, as `session` gives it.
     let view = View {
@@ -606,7 +627,7 @@ fn what_the_debug_overlay_reads(view: &MatchView<'_>) -> (Option<RoundCheck>, Op
     (view.last_round, view.match_check)
 }
 
-/// Sections 10.2, 10.3, 10.8, 10.9 and 13.7: everything a screen asks of
+/// Sections 10.2, 10.3, 10.8, 10.9, 10.16 and 13.7: everything a screen asks of
 /// `game`, which alone touches the window, the clipboard, the settings file
 /// and the data folder (R5.3).
 #[test]
@@ -646,6 +667,20 @@ fn every_request_a_screen_makes_of_game() {
         ),
         (AppRequest::SendFeedbackOnGitHub, "10.14 Send on GitHub"),
         (AppRequest::ShowFeedbackFile, "10.14 Send it myself"),
+        (AppRequest::ListReplays, "10.16 the list is read"),
+        (
+            AppRequest::WatchReplay {
+                name: "match-20261213-140500-0a1b2c3d.mgm".to_string(),
+                saved: false,
+            },
+            "10.16 Watch",
+        ),
+        (
+            AppRequest::SaveReplay {
+                name: "match-20261213-140500-0a1b2c3d.mgm".to_string(),
+            },
+            "10.16 Save",
+        ),
         (
             AppRequest::Debug(DebugRequest::Sandbox(SandboxRequest::Step)),
             "13.7 debug tools",
@@ -669,6 +704,9 @@ fn every_request_a_screen_makes_of_game() {
             | AppRequest::SaveFeedback(_)
             | AppRequest::SendFeedbackOnGitHub
             | AppRequest::ShowFeedbackFile
+            | AppRequest::ListReplays
+            | AppRequest::WatchReplay { .. }
+            | AppRequest::SaveReplay { .. }
             | AppRequest::Debug(_) => {}
         }
     }

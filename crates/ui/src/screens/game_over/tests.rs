@@ -968,6 +968,35 @@ fn section_13_4_a_replay_has_main_menu_only() {
     assert!(commands(&harness).is_empty());
 }
 
+/// Section 13.3: a replay started from the Replays screen has "Back to
+/// replays" as its one button, which leaves the replay as Main menu does
+/// (`game` returns to the list); Escape does the same.
+#[test]
+fn section_13_3_a_replay_from_the_list_has_back_to_replays() {
+    let sample = sample();
+    let (all_rounds, all_statistics) = (rounds(), statistics());
+    let mut view = sample.view(
+        over(kestrel_wins(), &all_rounds, &all_statistics, true),
+        OnlineView::default(),
+    );
+    in_match(&mut view).mode = PlayMode::Replay;
+    let mut fixture = Fixture::default();
+    fixture.app.replays.from_list = true;
+    let mut harness = driven_harness(&view, fixture.clone(), show);
+    assert!(shows(&harness, "Back to replays"));
+    assert!(!shows(&harness, "Main menu"));
+    assert_eq!(
+        stops(&mut harness).last().map(String::as_str),
+        Some("Back to replays")
+    );
+    harness.get_by_label("Back to replays").click();
+    harness.run_ok();
+    assert_eq!(commands(&harness), [Command::Leave]);
+    let mut harness = driven_harness(&view, fixture, show);
+    press(&mut harness, Modifiers::NONE, Key::Escape);
+    assert_eq!(commands(&harness), [Command::Leave]);
+}
+
 /// UI11: each chart is one stop; the arrow keys move from round to round
 /// and the focused round shows its values as text.
 #[test]

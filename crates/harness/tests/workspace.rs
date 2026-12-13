@@ -138,6 +138,7 @@ const CRATES: [Row; 13] = [
             "arboard",
             "pollster",
             "getrandom",
+            "chrono",
         ],
         development: &[],
     },
@@ -157,7 +158,7 @@ const CRATES: [Row; 13] = [
 
 /// Section 2.2: the outside crates and their exact versions. `kira` is
 /// marked [Later] and is not in the manifest until its milestone.
-const VERSIONS: [(&str, &str); 22] = [
+const VERSIONS: [(&str, &str); 23] = [
     ("wgpu", "30.0.2"),
     ("winit", "0.30.13"),
     ("egui", "0.38.0"),
@@ -172,6 +173,7 @@ const VERSIONS: [(&str, &str); 22] = [
     ("toml", "1.2.3"),
     ("directories", "6.0.0"),
     ("arboard", "3.7.0"),
+    ("chrono", "0.4.45"),
     ("tracing", "0.1.44"),
     ("tracing-subscriber", "0.3.23"),
     ("tracing-log", "0.2.0"),

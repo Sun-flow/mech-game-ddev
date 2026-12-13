@@ -1,8 +1,9 @@
 //! The worker thread (SPECS.md section 5.3): the re-run that a mismatch
 //! report needs (section 13.4) runs here, on its own copy of the round's
 //! inputs, and the finished report is handed to the log. A feedback file
-//! (section 13.10) is gathered and written here too, and the outcome comes
-//! back to the main thread.
+//! (section 13.10) is gathered and written here too, and the match files of
+//! the Replays screen are read (section 10.16); the outcomes come back to
+//! the main thread.
 
 use std::panic::{self, AssertUnwindSafe};
 use std::sync::Arc;
@@ -14,6 +15,7 @@ use protocol::MismatchReport;
 use session::ReportRequest;
 
 use crate::logsink::LogSink;
+use crate::replays;
 
 #[cfg(test)]
 mod tests;
@@ -33,6 +35,8 @@ pub struct Worker {
     feedback: Receiver<Option<SavedFeedback>>,
     /// Where an outcome is put when no thread can give one.
     no_thread: Sender<Option<SavedFeedback>>,
+    /// The readings of the Replays screen, in the order they finished.
+    replays: Receiver<replays::Read>,
     thread: Option<JoinHandle<()>>,
 }
 
@@ -42,6 +46,14 @@ enum Job {
     Report(ReportRequest),
     /// A feedback file to gather and write.
     Feedback(Box<FeedbackRequest>),
+    /// The Replays screen's Save, if any, then its reading.
+    Replays(replays::Job),
+}
+
+/// Where the worker sends its outcomes.
+struct Outcomes {
+    saved: Sender<Option<SavedFeedback>>,
+    replays: Sender<replays::Read>,
 }
 
 impl Worker {
@@ -50,10 +62,15 @@ impl Worker {
     pub fn start(log: Arc<dyn LogSink>, rerun: Rerun) -> Worker {
         let (requests, received) = mpsc::channel();
         let (saved, feedback) = mpsc::channel();
+        let (read, replays) = mpsc::channel();
         let no_thread = saved.clone();
+        let outcomes = Outcomes {
+            saved,
+            replays: read,
+        };
         let thread = thread::Builder::new()
             .name(THREAD_NAME.to_string())
-            .spawn(move || work(&received, &saved, log.as_ref(), rerun));
+            .spawn(move || work(&received, &outcomes, log.as_ref(), rerun));
         if thread.is_err() {
             tracing::error!("the worker thread for mismatch reports could not be started");
         }
@@ -61,6 +78,7 @@ impl Worker {
             requests: Some(requests),
             feedback,
             no_thread,
+            replays,
             thread: thread.ok(),
         }
     }
@@ -99,6 +117,23 @@ impl Worker {
         self.feedback.try_recv().ok()
     }
 
+    /// Section 10.16: hands the worker the Replays screen's Save, if any,
+    /// and a reading of the match files; the call does not wait. Returns
+    /// false when the thread is gone, and nothing will come back.
+    pub fn read_replays(&self, job: replays::Job) -> bool {
+        let sent = self.send(Job::Replays(job));
+        if !sent {
+            tracing::warn!("the match files were to be read, but the worker thread is gone");
+        }
+        sent
+    }
+
+    /// A reading of the match files the worker has finished since this was
+    /// last asked.
+    pub fn take_replays(&self) -> Option<replays::Read> {
+        self.replays.try_recv().ok()
+    }
+
     /// Lets the worker finish what it was handed and stops it.
     #[cfg(test)]
     pub fn finish(self) {
@@ -121,13 +156,9 @@ impl Drop for Worker {
 /// caught here, so it takes down neither this thread nor the main one; its
 /// report is lost and a diagnostics line says so. A feedback save's outcome
 /// goes back on `saved`: the file, or `None` when it could not be written
-/// (the log has written the warn line).
-fn work(
-    requests: &Receiver<Job>,
-    saved: &Sender<Option<SavedFeedback>>,
-    log: &dyn LogSink,
-    rerun: Rerun,
-) {
+/// (the log has written the warn line). A reading of the match files goes
+/// back on its own channel; one that panics comes back empty.
+fn work(requests: &Receiver<Job>, outcomes: &Outcomes, log: &dyn LogSink, rerun: Rerun) {
     for job in requests {
         match job {
             Job::Report(request) => {
@@ -151,7 +182,18 @@ fn work(
                     }
                 };
                 // The main thread may be gone at close: nothing waits then.
-                let _ = saved.send(written);
+                let _ = outcomes.saved.send(written);
+            }
+            Job::Replays(job) => {
+                let read = panic::catch_unwind(AssertUnwindSafe(|| replays::work(&job, log)))
+                    .unwrap_or_else(|_| {
+                        tracing::error!("reading the match files failed");
+                        replays::Read {
+                            rows: Vec::new(),
+                            saved: job.save.as_ref().map(|_| false),
+                        }
+                    });
+                let _ = outcomes.replays.send(read);
             }
         }
     }

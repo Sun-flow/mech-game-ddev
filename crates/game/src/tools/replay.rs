@@ -77,8 +77,9 @@ pub fn load(path: &Path, game_version: &str) -> Option<MatchFile> {
 pub enum Answer {
     /// The replay goes on.
     Stays,
-    /// The escape menu's Leave, or Game over's Main menu: back to the main
-    /// menu.
+    /// The escape menu's Leave, or Game over's Main menu or Back to
+    /// replays: back to the Replays screen or the main menu, whichever
+    /// started the replay.
     Leaves,
 }
 
@@ -172,7 +173,8 @@ impl Replay {
     }
 
     /// Whether the file could not be replayed to the end: the game goes to
-    /// the main menu with "That match file could not be read.", as the
+    /// the Replays screen or the main menu, whichever started the replay,
+    /// with "That match file could not be read.", as the
     /// harness prints that sentence after what it could replay.
     pub fn is_broken(&self) -> bool {
         matches!(self.stage, Stage::Broken)

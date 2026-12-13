@@ -96,6 +96,10 @@ arboard = "=3.7.0"
 bytemuck = "=1.25.2"
 pollster = "=1.0.3"
 getrandom = "=0.4.4"
+# Section 2.2: the local date and time of a recorded match on the Replays
+# screen, in `game` only. No default features: `clock` alone, for the
+# computer's time zone.
+chrono = { version = "=0.4.45", default-features = false, features = ["clock"] }
 
 # Diagnostics.
 tracing = "=0.1.44"
