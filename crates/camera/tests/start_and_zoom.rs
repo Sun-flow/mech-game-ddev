@@ -40,6 +40,22 @@ fn start_shows_the_local_zone_at_the_zone_fit() {
     assert_same_angle(camera.rotation.target, -FRAC_PI_2, "seat 1 rotation");
 }
 
+/// Section 16.8 (Q320): a free-for-all starts on the whole field: focus on
+/// the arena's centre at the arena fit, settled, with the seat's rotation.
+#[test]
+fn a_free_for_all_starts_on_the_whole_field() {
+    let scene = duel_scene(1);
+    let camera = Camera::start_on_field(&scene, WINDOW);
+    for focus in [camera.focus.current, camera.focus.target] {
+        assert_world_near(focus, world(480.0, 840.0), 1e-3, "arena centre");
+    }
+    for view_height in [camera.view_height.current, camera.view_height.target] {
+        assert_near(view_height, arena_fit(&scene, WINDOW), 0.01, "arena fit");
+    }
+    assert_same_angle(camera.rotation.current, -FRAC_PI_2, "seat 1 rotation");
+    assert_eq!(camera.grabbed, None);
+}
+
 #[test]
 fn recentre_shows_the_whole_field_and_keeps_the_rotation() {
     let scene = duel_scene(0);

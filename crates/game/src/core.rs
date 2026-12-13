@@ -23,7 +23,7 @@ use session::{
     Command, FLOW_CONSTANTS, Output, PresentationEvent, RandomSource, Session, SessionConfig,
 };
 use settings::{Action, Bindings, DisplayMode, Settings};
-use sim::BattleEvent;
+use sim::{BattleEvent, LayoutId};
 use ui::debug::DebugViewChoices;
 use ui::frame::{
     AppRequest, AppStatus, DebugTimings, FeedbackAnswers, Monitor, ReplaysMessage, UiInput,
@@ -1313,7 +1313,15 @@ impl Core {
         self.camera = self
             .tools
             .bench_camera(self.now_ms, &scene, arena)
-            .unwrap_or_else(|| Camera::start(&scene, arena));
+            .unwrap_or_else(|| {
+                // Section 16.8 (Q320): a free-for-all starts on the whole
+                // field.
+                if in_match.state.layout == LayoutId::Ffa4 {
+                    Camera::start_on_field(&scene, arena)
+                } else {
+                    Camera::start(&scene, arena)
+                }
+            });
         self.camera_of = Some(in_match.match_id);
         self.camera_board = CameraBoard::default();
         true

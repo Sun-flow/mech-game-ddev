@@ -181,6 +181,14 @@ texts! {
     /// in a free-for-all.
     pub const GAINED: TextEntry = entry("round_result.gained", "Gained");
 
+    /// Section 16.8 (Q318): a free-for-all's headline when the time ran out.
+    pub const FFA_TIMEOUT: TextEntry = entry("round_result.ffa_timeout", "Time ran out");
+
+    /// Section 16.8 (Q318): under a free-for-all's headline when the time
+    /// ran out.
+    pub const SURVIVORS_SCORE: TextEntry =
+        entry("round_result.survivors_score", "Survivors give points to their owner");
+
     /// Section 16.8: under a free-for-all's lines when the round decides the
     /// match (R16.3).
     pub const REACHED: TextEntry = entry("round_result.reached", "NAME reached N points");
@@ -303,8 +311,19 @@ pub(crate) fn headline(
             }
         }
         RoundOutcome::Draw => (text(&DRAW).to_string(), None),
+        // Section 16.8 (Q318): survivors score in a free-for-all, so its
+        // timeout is no draw.
+        RoundOutcome::Timeout if result.points.is_some() => (text(&FFA_TIMEOUT).to_string(), None),
         RoundOutcome::Timeout => (text(&TIMEOUT).to_string(), None),
     }
+}
+
+/// Section 16.8 (Q318): "Survivors give points to their owner" under a
+/// free-for-all's "Time ran out"; `None` for any other headline.
+pub fn survivors_line(result: &ResultView<'_>) -> Option<&'static str> {
+    let timed_out = result.result.outcome == RoundOutcome::Timeout
+        && result.confirmation != Confirmation::NotVerified;
+    (timed_out && result.points.is_some()).then(|| text(&SURVIVORS_SCORE))
 }
 
 /// One player's line of the panel: life points before, the change, after,
@@ -786,6 +805,9 @@ fn contents(
         }
         ui.label(RichText::new(words).heading());
     });
+    if let Some(words) = survivors_line(result) {
+        ui.label(words);
+    }
     ui.add_space(ITEM_SPACING_POINTS);
     match result.points {
         Some(points) => {

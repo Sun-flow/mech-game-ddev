@@ -48,6 +48,18 @@ impl Camera {
         }
     }
 
+    /// "Start" in a free-for-all (section 16.8, Q320): as [`Camera::start`],
+    /// but showing the whole field, as `camera.recentre` does: focus on the
+    /// centre of the arena, view height at the arena fit. The four armies
+    /// meet in the middle, away from every deploy zone.
+    pub fn start_on_field(scene: &Scene, view: ViewRect) -> Camera {
+        Camera {
+            focus: settled(rect_centre(scene.arena)),
+            view_height: settled(arena_fit(scene, view)),
+            ..Camera::start(scene, view)
+        }
+    }
+
     /// `camera.recentre`: shows the whole field: target focus on the centre
     /// of the arena, target view height at the arena fit, rotation unchanged.
     pub fn recentre(&mut self, scene: &Scene, view: ViewRect) {

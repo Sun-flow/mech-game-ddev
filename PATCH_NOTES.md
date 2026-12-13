@@ -28,6 +28,9 @@ How these notes are kept:
 | New | Screens | Replays on the main menu lists the matches you saved and the 20 most recent ones, with the players' names, the mode and the result. Watch plays one in the game and brings you back to the list; Save keeps a recent one for good. Matches from an older version are listed but cannot be watched. |
 | Changed | Screens | Attack speed is written the same way on every screen, with a decimal, as "1.0". |
 | New | Screens | The ban timer and the build timer turn red, with a warning sign, for their last 10 seconds. |
+| Changed | Camera | A free-for-all starts with the whole field in view, so you can watch the armies meet in the middle. Before, the camera stayed on your own corner. |
+| Changed | Screens | When a free-for-all round runs out of time, the Result screen says "Time ran out" and that survivors still give points, not "draw". |
+| Fixed | Online | A player who surrenders just after locking in no longer makes a round of a larger match fail with "Results differ". |
 | New | Controls | Resting the pointer on a battle speed button shows the keys that make the battle faster and slower. |
 
 ## 0.3.0 (2026-12-12)

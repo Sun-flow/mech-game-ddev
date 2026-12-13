@@ -4,8 +4,8 @@
 //! budget 3, `mech-bench field` budget 10; `mech-bench ffa4-3000` budgets
 //! 11 and 12 and `mech-bench rr8-4000` budget 13, the second milestone's
 //! (section 16.9); with no argument it runs them all. It prints one line per budget (the name, the measured value, the
-//! limit, and `ok` or `over`) and exits with status 1 if a first-milestone
-//! limit is exceeded, 0 otherwise, and 2 after the usage text for arguments
+//! limit, and `ok` or `over`) and exits with status 1 if a first- or
+//! second-milestone limit is exceeded (Q317), 0 otherwise, and 2 after the usage text for arguments
 //! it does not understand (section 13.1). It times itself with the standard
 //! library's monotonic clock (R5.3).
 //!
@@ -106,7 +106,8 @@ struct Measurement {
 }
 
 /// Section 9.3: `mech-bench` "exits with status 1 if a first-milestone
-/// limit is exceeded".
+/// limit, or one of the second-milestone limits of section 16.9, is
+/// exceeded" (Q317).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Held {
     /// A first-milestone limit: going over it fails the run.
@@ -114,8 +115,7 @@ enum Held {
     /// Budget 3: "reported in the first milestone, enforced later".
     Later,
     /// Budgets 11 to 13 are "second-milestone budgets" (section 16.9):
-    /// reported, and read against their limits on the reference machine
-    /// (AC80).
+    /// going over one fails the run, as a first-milestone limit does (Q317).
     Second,
 }
 
@@ -127,7 +127,7 @@ impl Measurement {
 
     /// Whether this measurement makes the run fail.
     fn fails(&self) -> bool {
-        self.held == Held::First && self.over()
+        self.held != Held::Later && self.over()
     }
 
     /// The printed line: budget, name, value, limit, `ok` or `over`.
@@ -741,11 +741,11 @@ mod tests {
         assert_eq!(milliseconds(Duration::from_nanos(16_700_400)), "16.700 ms");
     }
 
-    /// Section 16.9: budgets 11 to 13 are "second-milestone budgets": one
-    /// over its limit is printed as over, and the exit status stays that of
-    /// the first-milestone limits (section 9.3).
+    /// Section 16.9 (Q317): budgets 11 to 13 are "second-milestone
+    /// budgets", and "going over one makes `mech-bench` exit with status 1
+    /// as a first-milestone limit does".
     #[test]
-    fn section_16_9_a_second_milestone_budget_is_reported() {
+    fn section_16_9_a_second_milestone_budget_over_its_limit_fails() {
         let over = Measurement {
             budget: 13,
             name: "rr8-4000: one step of every board, average of 900".to_string(),
@@ -753,7 +753,7 @@ mod tests {
             limit: Duration::from_millis(12),
             held: Held::Second,
         };
-        assert!(over.over() && !over.fails());
+        assert!(over.over() && over.fails());
         assert!(over.line().starts_with("budget 13  rr8-4000: one step"));
         assert!(over.line().ends_with(" over (second milestone)"));
     }

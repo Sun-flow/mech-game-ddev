@@ -1107,6 +1107,42 @@ fn section_16_8_free_for_all_lines() {
     assert!(!shows_part(&harness, "reached"));
 }
 
+/// Section 16.8 (Q318): a free-for-all that ran out of time is headed
+/// "Time ran out", with "Survivors give points to their owner" under it
+/// (the mockup), not "Time ran out: draw"; a round that is not counted
+/// keeps "Round not counted" and has no such line.
+#[test]
+fn section_16_8_free_for_all_timeout_headline() {
+    let sample = LargerMatch::free_for_all();
+    let battle = sim::state::create_battle(&sample.state, 1);
+    let result = free_for_all_timeout();
+    let view = sample.view(
+        free_for_all_phase(&battle, &result, &FFA_POINTS, Confirmation::Verified),
+        OnlineView::default(),
+    );
+    let Place::Match(in_match) = &view.place else {
+        unreachable!()
+    };
+    let PhaseView::Result(shown) = &in_match.phase else {
+        unreachable!()
+    };
+    assert_eq!(
+        headline(in_match, shown),
+        ("Time ran out".to_string(), None)
+    );
+    let harness = driven_harness(&view, fixture(), show);
+    assert!(shows(&harness, "Time ran out"));
+    assert!(shows(&harness, "Survivors give points to their owner"));
+    assert!(!shows(&harness, "Time ran out: draw"));
+    let view = sample.view(
+        free_for_all_phase(&battle, &result, &FFA_POINTS, Confirmation::NotVerified),
+        OnlineView::default(),
+    );
+    let harness = driven_harness(&view, fixture(), show);
+    assert!(shows(&harness, "Round not counted"));
+    assert!(!shows(&harness, "Survivors give points to their owner"));
+}
+
 /// Section 16.8: "NAME reached 3,000 points" when the round decides the
 /// match.
 #[test]
