@@ -12,7 +12,7 @@ use sim::data::{UnitKind, packs, rule_constants};
 use super::*;
 use crate::base::access::harness::{
     Fixture, SampleMatch, arrow_walk_across, at_top_centre, check_screen, driven_harness,
-    focused_label, press, shows, shows_part, stops,
+    focused_label, painted_texts, press, shows, shows_part, shows_warning, stops, warning_signs,
 };
 
 // ---------------------------------------------------------------------------
@@ -22,6 +22,14 @@ use crate::base::access::harness::{
 fn ban<'a>(picks: &'a [UnitKind], stage: BanStage<'a>) -> PhaseView<'a> {
     PhaseView::Ban(BanView {
         timer_left_ms: 18_000,
+        picks,
+        stage,
+    })
+}
+
+fn ban_with_timer<'a>(picks: &'a [UnitKind], stage: BanStage<'a>, ms: u32) -> PhaseView<'a> {
+    PhaseView::Ban(BanView {
+        timer_left_ms: ms,
         picks,
         stage,
     })
@@ -113,6 +121,8 @@ fn r11_8_the_screen_passes_the_checks() {
         ban(&BERSERKER_PICKED, BanStage::Choosing),
         ban(&TWO_PICKED, BanStage::Confirmed),
         ban(&BERSERKER_PICKED, BanStage::Revealed(&revealed)),
+        // The timer's warning (section 10.1, "Times"; Q300).
+        ban_with_timer(&[], BanStage::Choosing, 5_000),
     ] {
         let view = sample.view(phase, OnlineView::default());
         check_screen(&view, State::default, show);
@@ -407,4 +417,47 @@ fn nothing_outside_the_ban_phase() {
     };
     let harness = driven_harness(&view, Fixture::default(), show);
     assert!(!shows(&harness, "Confirm bans"));
+}
+
+/// Section 10.4 with 10.1, "Times" (Q300): the ban timer warns for its last
+/// 10 seconds, from the moment it shows 0:10 until it shows 0:00: the time
+/// in the warning colour with the warning sign beside it. At 0:11, a part
+/// second over 10 s included, it is drawn as before, in the accent colour.
+#[test]
+fn q300_the_ban_timer_warns_in_its_last_10_seconds() {
+    let sample = SampleMatch::new();
+    let accent = colour(COLOURS.accent);
+    for (ms, time) in [(11_000, "0:11"), (10_001, "0:11")] {
+        let view = sample.view(
+            ban_with_timer(&[], BanStage::Choosing, ms),
+            OnlineView::default(),
+        );
+        let harness = driven_harness(&view, Fixture::default(), show);
+        assert!(shows(&harness, time), "{ms} ms");
+        assert!(!shows_warning(&harness, time), "{ms} ms");
+        assert!(warning_signs(&harness).is_empty(), "{ms} ms");
+        let painted = painted_texts(&harness);
+        let timer = painted.iter().find(|text| text.words == time);
+        assert_eq!(timer.map(|text| text.colour), Some(accent), "{ms} ms");
+    }
+    for (ms, time) in [(10_000, "0:10"), (9_001, "0:10"), (1, "0:01"), (0, "0:00")] {
+        let view = sample.view(
+            ban_with_timer(&[], BanStage::Choosing, ms),
+            OnlineView::default(),
+        );
+        let harness = driven_harness(&view, Fixture::default(), show);
+        assert!(shows(&harness, time), "{ms} ms");
+        assert!(shows_warning(&harness, time), "{ms} ms");
+        assert_eq!(warning_signs(&harness).len(), 1, "{ms} ms");
+        // The sign and the time stay centred under the heading.
+        let heading = harness.get_by_label(text(&HEADING)).rect();
+        let sign = warning_signs(&harness)[0];
+        let painted = painted_texts(&harness);
+        let timer = painted
+            .iter()
+            .find(|text| text.words == time)
+            .expect("the time");
+        let middle = (sign.left() + timer.rect.right()) / 2.0;
+        assert!((middle - heading.center().x).abs() < 2.0, "{ms} ms");
+    }
 }

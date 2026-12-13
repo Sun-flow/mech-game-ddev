@@ -94,6 +94,18 @@ fn clock_rounds_up_to_the_second() {
     assert_eq!(clock(125_500), "2:06");
 }
 
+/// Section 10.1, "Times" (Q300): a phase timer warns from the moment it
+/// shows 0:10 until it shows 0:00, by the seconds it shows.
+#[test]
+fn q300_a_timer_warns_from_0_10() {
+    assert!(!timer_warns(11_000));
+    assert!(!timer_warns(10_001), "shows 0:11");
+    assert!(timer_warns(10_000), "shows 0:10");
+    assert!(timer_warns(1));
+    assert!(timer_warns(0));
+    assert_eq!(TIMER_WARNING_SECONDS, 10);
+}
+
 /// Section 10.1, "Names": control characters removed, at most 24
 /// characters, an empty name "Player n".
 #[test]

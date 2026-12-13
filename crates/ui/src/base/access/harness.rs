@@ -419,6 +419,44 @@ pub(crate) fn painted_texts<S>(harness: &Harness<'_, S>) -> Vec<PaintedText> {
         .collect()
 }
 
+/// Where the last frame painted the warning sign of R11.4
+/// (`pieces::warning_sign`): a triangle outlined in the warning colour.
+pub(crate) fn warning_signs<S>(harness: &Harness<'_, S>) -> Vec<egui::Rect> {
+    let warning = theme::colour(theme::COLOURS.warning);
+    painted_shapes(harness)
+        .into_iter()
+        .filter_map(|shape| match &shape {
+            egui::Shape::Path(path)
+                if path.closed
+                    && path.points.len() == 3
+                    && path.stroke.color == egui::epaint::ColorMode::Solid(warning) =>
+            {
+                Some(shape.visual_bounding_rect())
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+/// Whether the last frame painted `words` as a warning (section 10.1,
+/// "Times"; R11.4): in the warning colour, with the warning sign just left
+/// of it on the same line.
+pub(crate) fn shows_warning<S>(harness: &Harness<'_, S>, words: &str) -> bool {
+    let warning = theme::colour(theme::COLOURS.warning);
+    let signs = warning_signs(harness);
+    painted_texts(harness)
+        .iter()
+        .filter(|text| text.words == words && text.colour == warning)
+        .any(|text| {
+            signs.iter().any(|sign| {
+                let gap = text.rect.left() - sign.right();
+                (-1.0..=2.0 * theme::BODY_POINTS).contains(&gap)
+                    && sign.center().y > text.rect.top()
+                    && sign.center().y < text.rect.bottom()
+            })
+        })
+}
+
 /// Section 10.1 (Q194): on a screen without a top bar, the banner line sits
 /// at the top centre of the screen: the harness draws a region 1,264 points
 /// wide from x = 8, so its centre is at 640. An alert's warning sign (16

@@ -413,8 +413,26 @@ pub(crate) fn world_units(value: Fx) -> f32 {
 /// A time as minutes and seconds, "0:43", from milliseconds. A part second
 /// counts as a whole one, so the time shows 0:00 only when nothing is left.
 pub(crate) fn clock(ms: u64) -> String {
-    let seconds = ms.div_ceil(1000);
+    let seconds = shown_seconds(ms);
     format!("{}:{:02}", seconds / 60, seconds % 60)
+}
+
+/// The whole seconds a time left shows (section 10.1, "Times"): a part
+/// second counts as a whole one.
+fn shown_seconds(ms: u64) -> u64 {
+    ms.div_ceil(1000)
+}
+
+/// Section 10.1, "Times" (Q300): a timer that ends a phase by itself warns
+/// for this many seconds before it ends.
+pub(crate) const TIMER_WARNING_SECONDS: u64 = 10;
+
+/// Whether a timer that ends a phase by itself, with `ms` left, warns: from
+/// the moment it shows 0:10 until it shows 0:00 (section 10.1, "Times";
+/// Q300). It goes by the seconds [`clock`] shows, so the warning starts
+/// exactly when the timer reads 0:10.
+pub(crate) fn timer_warns(ms: u64) -> bool {
+    shown_seconds(ms) <= TIMER_WARNING_SECONDS
 }
 
 /// A player's name as it is shown (section 10.1, "Names"): as received,
@@ -835,6 +853,40 @@ pub(crate) fn warning_sign(ui: &mut Ui) -> Response {
     );
     painter.circle_filled(egui::pos2(x, rect.bottom() - 3.5), 1.0, warning);
     response
+}
+
+/// A timer that ends a phase by itself, the ban or the build timer, with
+/// `ms` left: its time as [`clock`] writes it, drawn as `look` makes it. For
+/// its last 10 seconds ([`timer_warns`]) the time is drawn in the warning
+/// colour instead, with the warning sign beside it, so the warning does not
+/// rest on colour (section 10.1, "Times"; Q300). The sign and the time are
+/// one row, placed as the layout places one item, so a centred timer stays
+/// centred. Returns the time's label.
+pub(crate) fn phase_timer(
+    ui: &mut Ui,
+    ms: u64,
+    look: impl FnOnce(RichText) -> RichText,
+) -> Response {
+    let time = look(RichText::new(clock(ms)));
+    if !timer_warns(ms) {
+        return ui.label(time);
+    }
+    let time = egui::WidgetText::from(time.color(colour(COLOURS.warning))).into_galley(
+        ui,
+        Some(egui::TextWrapMode::Extend),
+        f32::INFINITY,
+        TextStyle::Body,
+    );
+    let spacing = ui.spacing().item_spacing.x;
+    let size = Vec2::new(
+        BODY_POINTS + spacing + time.size().x,
+        time.size().y.max(BODY_POINTS),
+    );
+    ui.allocate_ui_with_layout(size, Layout::left_to_right(Align::Center), |ui| {
+        let _ = warning_sign(ui);
+        ui.label(time)
+    })
+    .inner
 }
 
 /// An alert in the line being laid out (R11.4: "Alerts carry an icon and

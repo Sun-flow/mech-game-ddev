@@ -10,8 +10,8 @@ use crate::base::context::{ScreenContext, text};
 use crate::base::controls::paint_tick;
 use crate::base::focus;
 use crate::base::pieces::{
-    NAME, NUMBER, clock, fill, match_name, match_top_bar_with, opponent, own_pair, small_muted,
-    team_swatch, thousands,
+    NAME, NUMBER, fill, match_name, match_top_bar_with, opponent, own_pair, phase_timer,
+    small_muted, team_swatch, thousands,
 };
 use crate::base::text::TextEntry;
 use crate::base::theme::{
@@ -22,12 +22,13 @@ use crate::base::theme::{
 /// leaves 2 points of it free on each side.
 const TICK_POINTS: f32 = 12.0;
 
-/// The top bar (section 10.5): "Round n", the build timer, the player's
+/// The top bar (section 10.5): "Round n", the build timer with its warning
+/// for the last 10 seconds (section 10.1, "Times"; Q300), the player's
 /// gold, "Packs k / 3" and the army value at the left; the banner and every
 /// player's LP come from the shared bar.
 pub(super) fn top_bar(context: &mut ScreenContext<'_, '_>, build: &Build<'_>) -> Response {
     let round = fill(&texts::ROUND, &[(NUMBER, &build.phase.round.to_string())]);
-    let timer = build.phase.timer_left_ms.map(|ms| clock(u64::from(ms)));
+    let timer = build.phase.timer_left_ms.map(u64::from);
     let gold = thousands(build.gold().into());
     let packs_most = sim::data::rule_constants().packs_per_round.to_string();
     let packs = fill(
@@ -44,8 +45,12 @@ pub(super) fn top_bar(context: &mut ScreenContext<'_, '_>, build: &Build<'_>) ->
     let (bar, units) = match_top_bar_with(context, true, move |ui| {
         ui.spacing_mut().item_spacing.x = ITEM_SPACING_POINTS;
         ui.label(round);
-        if let Some(timer) = timer {
-            labelled(ui, &texts::BUILD_TIME, timer);
+        // Against the AI the build phase has no timer (section 4.3), and so
+        // no warning (section 10.1, "Times"; Q300).
+        if let Some(ms) = timer {
+            ui.add_space(ITEM_SPACING_POINTS * 2.0);
+            ui.label(small_muted(text(&texts::BUILD_TIME)));
+            phase_timer(ui, ms, |time| time);
         }
         labelled(ui, &texts::GOLD, gold);
         labelled(ui, &texts::PACKS, packs);
