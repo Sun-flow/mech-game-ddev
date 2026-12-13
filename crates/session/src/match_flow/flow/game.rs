@@ -227,6 +227,9 @@ impl Match {
                 kind: player.kind,
                 colour: player.colour,
                 builder: player.builder,
+                // Section 13.3, field 6: the name the match showed for the
+                // seat (A133).
+                name: player.name.clone(),
             })
             .collect();
         let record = MatchRecord::start(&ctx.config.game_version, match_id, &lobby, walls, seats);

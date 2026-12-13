@@ -7,7 +7,7 @@ use protocol::hash::{MatchId, Nonce, StateDigest};
 use protocol::match_file::{
     AttemptStatus, FileAttempt, FileEndReason, FilePlacing, FilePlan, FileRound, FileSeat,
     MAX_MATCH_FILE_PAYLOAD_LEN, MatchFile, MatchOutcome, NOBODY, OutReason, decode_match_file,
-    encode_match_file,
+    encode_match_file, read_game_version,
 };
 use protocol::message::{AiBuilder, MatchSettings, SeatKind};
 
@@ -38,6 +38,7 @@ fn sample_file() -> MatchFile {
                 kind: SeatKind::Person,
                 colour: 1,
                 builder: AiBuilder::Random,
+                name: "Kestrel".to_string(),
             },
             FileSeat {
                 slot: 1,
@@ -45,6 +46,7 @@ fn sample_file() -> MatchFile {
                 kind: SeatKind::Ai,
                 colour: 2,
                 builder: AiBuilder::CounterPicking,
+                name: "Bastion".to_string(),
             },
         ],
         bans: vec![
@@ -194,6 +196,7 @@ fn section_13_3_seat_plan_round_and_attempt_bytes() {
         kind: SeatKind::Ai,
         colour: 4,
         builder: AiBuilder::CounterPicking,
+        name: "Ké".to_string(),
     }];
     file.rounds = vec![FileRound {
         round: 130,
@@ -212,8 +215,9 @@ fn section_13_3_seat_plan_round_and_attempt_bytes() {
     let mut payload = vec![1, b'v'];
     payload.extend_from_slice(&[0xEE; 16]);
     payload.extend_from_slice(&[1, 0, 0, 0, 0]);
-    // seats: one seat of slot, team, kind, colour, builder.
-    payload.extend_from_slice(&[1, 1, 1, 1, 4, 1]);
+    // seats: one seat of slot, team, kind, colour, builder, name ("Ké" is
+    // three bytes of UTF-8).
+    payload.extend_from_slice(&[1, 1, 1, 1, 4, 1, 3, b'K', 0xC3, 0xA9]);
     // bans: none.
     payload.push(0);
     // rounds: one; round 130 = 82 01; one plan.
@@ -391,6 +395,7 @@ fn four_seats() -> Vec<FileSeat> {
             kind: SeatKind::Person,
             colour: slot + 1,
             builder: AiBuilder::Random,
+            name: String::new(),
         })
         .collect()
 }
@@ -420,7 +425,8 @@ fn section_16_7_placings_bytes_follow_the_outcome() {
     payload.extend_from_slice(&[2, 0, 0, 0, 0]);
     payload.push(4);
     for slot in 0..4 {
-        payload.extend_from_slice(&[slot, slot, 0, slot + 1, 0]);
+        // slot, team, kind, colour, builder, and an empty name.
+        payload.extend_from_slice(&[slot, slot, 0, slot + 1, 0, 0]);
     }
     // bans and rounds: none.
     payload.extend_from_slice(&[0, 0]);
@@ -482,6 +488,56 @@ fn section_13_3_seats() {
     let mut file = sample_file();
     file.seats[0].builder = AiBuilder::CounterPicking;
     assert_out_of_range(&file);
+
+    // A name of at most 24 characters (A133); empty is allowed.
+    let mut file = sample_file();
+    file.seats[0].name = "é".repeat(24);
+    assert_round_trips(&file);
+    file.seats[0].name = "é".repeat(25);
+    assert_out_of_range(&file);
+    let mut file = sample_file();
+    file.seats[1].name = String::new();
+    assert_round_trips(&file);
+}
+
+#[test]
+fn a133_without_names_empties_every_seat_name_and_nothing_else() {
+    let file = sample_file();
+    let copy = file.clone().without_names();
+    assert!(copy.seats.iter().all(|seat| seat.name.is_empty()));
+    let mut expected = file;
+    for seat in &mut expected.seats {
+        seat.name = String::new();
+    }
+    assert_eq!(copy, expected);
+}
+
+#[test]
+fn section_10_16_read_game_version_reads_field_1_alone() {
+    // A whole file of this protocol version.
+    let bytes = encode_match_file(&sample_file());
+    assert_eq!(read_game_version(&bytes), Some("0.2.0".to_string()));
+
+    // A file of another protocol version, whose other fields do not decode.
+    let mut payload = vec![5];
+    payload.extend_from_slice(b"0.1.0");
+    payload.extend_from_slice(&[0xFF; 7]);
+    let mut bytes = file_header(1, 100, payload.len());
+    bytes.extend_from_slice(&payload);
+    assert_eq!(
+        decode_match_file(&bytes),
+        Err(DecodeError::Version { found: 1 })
+    );
+    assert_eq!(read_game_version(&bytes), Some("0.1.0".to_string()));
+
+    // Not a match file, a short file, or a text that is not a game version.
+    let mut bytes = file_header(2, 1, payload.len());
+    bytes.extend_from_slice(&payload);
+    assert_eq!(read_game_version(&bytes), None);
+    assert_eq!(read_game_version(&[0x4D, 0x47]), None);
+    let mut bytes = file_header(2, 100, 3);
+    bytes.extend_from_slice(&[2, 0xC3, 0xA9]);
+    assert_eq!(read_game_version(&bytes), None);
 }
 
 #[test]
@@ -575,6 +631,14 @@ proptest! {
     }
 
     /// Flipping any one byte of a valid file never makes a panic.
+    /// The Replays screen reads field 1 of any file; it never panics.
+    #[test]
+    fn reading_the_version_of_random_bytes_never_panics(
+        bytes in proptest::collection::vec(any::<u8>(), 0..600),
+    ) {
+        let _ = read_game_version(&bytes);
+    }
+
     #[test]
     fn corrupted_files_never_panic(position in 0_usize..400, value: u8) {
         let mut bytes = encode_match_file(&sample_file());

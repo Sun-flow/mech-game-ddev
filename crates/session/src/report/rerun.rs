@@ -62,7 +62,9 @@ pub fn rerun(request: &ReportRequest) -> MismatchReport {
         attempt: request.attempt,
         board: 0,
         player: request.player,
-        match_file: encode_match_file(&request.match_file),
+        // Section 13.4: the copy in the report has every seat's name
+        // emptied (A133).
+        match_file: encode_match_file(&request.match_file.clone().without_names()),
         first_bad_tick,
         digests: request.digests.clone(),
         self_consistent,

@@ -18,7 +18,7 @@ use protocol::feedback::{
     GraphicsBackend, Ratings, Repeats, SettingsTable, Severity,
 };
 use protocol::hash::to_hex;
-use protocol::match_file::decode_match_file;
+use protocol::match_file::{decode_match_file, encode_match_file};
 
 use crate::folders::DataFolders;
 use crate::log::{OWN_TARGET, clock, files, names};
@@ -533,7 +533,13 @@ fn attachment(chosen: &FeedbackSource) -> Option<Attachment> {
     let bytes = fs::read(&chosen.path).ok()?;
     let size = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
     let (encoding, content, truncated) = match chosen.kind {
-        AttachmentType::Match => (Encoding::Hex, to_hex(&bytes), false),
+        // Section 13.10: a match file is written with every seat's name
+        // emptied (A133). One that does not decode cannot be emptied, so it
+        // is left out like a file that cannot be read.
+        AttachmentType::Match => {
+            let file = decode_match_file(&bytes).ok()?.without_names();
+            (Encoding::Hex, to_hex(&encode_match_file(&file)), false)
+        }
         AttachmentType::Report => (
             Encoding::Text,
             String::from_utf8_lossy(&bytes).into_owned(),

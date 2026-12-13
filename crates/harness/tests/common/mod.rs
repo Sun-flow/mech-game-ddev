@@ -138,6 +138,7 @@ pub fn people() -> Vec<FileSeat> {
             kind: SeatKind::Person,
             colour: slot + 1,
             builder: AiBuilder::Random,
+            name: String::new(),
         })
         .collect()
 }

@@ -3,7 +3,8 @@
 //! The file is the 12 header bytes of R7.2 with type 100, followed by a
 //! payload of up to 16 MiB: the fields of [`MatchFile`] in order, with the
 //! encodings of section 7.2. It holds every input of the match, so replaying
-//! it reproduces every battle (DV4), and no names, chat or addresses.
+//! it reproduces every battle (DV4). Of personal information it holds only each
+//! seat's display name (A133): no chat and no addresses.
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -12,8 +13,8 @@ use crate::envelope::{
 };
 use crate::hash::{MatchId, Nonce, StateDigest};
 use crate::message::{
-    AiBuilder, MatchSettings, SeatKind, is_colour, is_layout, is_slot, is_walls_setting, require,
-    wire_enum,
+    AiBuilder, MatchSettings, SeatKind, is_colour, is_game_version, is_layout, is_name, is_slot,
+    is_walls_setting, require, wire_enum,
 };
 
 /// The message type of a match file: a type that is never sent.
@@ -97,8 +98,8 @@ wire_enum! {
     }
 }
 
-/// One seat of a match file. No names.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
+/// One seat of a match file.
+#[derive(Clone, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 pub struct FileSeat {
     /// The slot.
     pub slot: u8,
@@ -110,6 +111,10 @@ pub struct FileSeat {
     pub colour: u8,
     /// For an AI seat the builder it used; random for a person.
     pub builder: AiBuilder,
+    /// The name the match showed for the seat, at most 24 characters
+    /// (A133); empty in the copy inside a mismatch report or a feedback
+    /// file.
+    pub name: String,
 }
 
 /// One revealed plan or ban list, as it was revealed, valid or not.
@@ -193,6 +198,18 @@ pub struct MatchFile {
     pub out_reason: OutReason,
 }
 
+impl MatchFile {
+    /// The same file with every seat's `name` emptied: the copy that goes
+    /// into a mismatch report (section 13.4) or a feedback file (section
+    /// 13.10), so what a tester sends holds no display name (A133).
+    pub fn without_names(mut self) -> MatchFile {
+        for seat in &mut self.seats {
+            seat.name.clear();
+        }
+        self
+    }
+}
+
 /// The whole file: the header with type 100, then the payload.
 pub fn encode_match_file(file: &MatchFile) -> Vec<u8> {
     encode_with_header(MATCH_FILE_TYPE, file)
@@ -222,6 +239,22 @@ pub fn decode_match_file(bytes: &[u8]) -> Result<MatchFile, DecodeError> {
     let file: MatchFile = decode_postcard(payload)?;
     check_file(&file)?;
     Ok(file)
+}
+
+/// Field 1 alone, `game_version`, of a file that [`decode_match_file`]
+/// cannot read: the Replays screen names the version of a file made by
+/// another version of the game (section 10.16), whose other fields may have
+/// another layout. The field is a text right after the 12 header bytes, so
+/// it is read from there whatever the protocol version in the header; `None`
+/// when the header is not that of a match file or the text is not a game
+/// version (ASCII, at most 32 bytes).
+pub fn read_game_version(bytes: &[u8]) -> Option<String> {
+    let (header, rest) = split_header(bytes).ok()?;
+    if header.message_type != MATCH_FILE_TYPE {
+        return None;
+    }
+    let (version, _) = postcard::take_from_bytes::<String>(rest).ok()?;
+    is_game_version(&version).then_some(version)
 }
 
 /// Fields 3 to 9 of section 13.3 hold only values the section allows.
@@ -256,10 +289,11 @@ fn check_placings(file: &MatchFile) -> Result<(), DecodeError> {
 }
 
 /// Field 6: a person or the AI, never empty; slot and team 0 to 7; a colour
-/// 1 to 8; builder 0 for a person.
+/// 1 to 8; builder 0 for a person; a name of at most 24 characters.
 fn check_seat(seat: &FileSeat) -> Result<(), DecodeError> {
     require(seat.kind != SeatKind::Empty)?;
     require(is_slot(seat.slot) && is_slot(seat.team) && is_colour(seat.colour))?;
+    require(is_name(&seat.name))?;
     require(seat.kind == SeatKind::Ai || seat.builder == AiBuilder::Random)
 }
 

@@ -26,10 +26,10 @@ use protocol::feedback::{
     SettingValue, SettingsTable, Severity,
 };
 use protocol::match_file::{
-    AttemptStatus, FileAttempt, FileEndReason, FileRound, MatchOutcome, OutReason,
-    encode_match_file,
+    AttemptStatus, FileAttempt, FileEndReason, FileRound, FileSeat, MatchOutcome, OutReason,
+    decode_match_file, encode_match_file,
 };
-use protocol::message::{AiBuilder, MatchSettings};
+use protocol::message::{AiBuilder, MatchSettings, SeatKind};
 use protocol::{EventContext, EventKind, EventLevel, GameEvent, MatchFile, MatchId, StateDigest};
 use serde_json::{Value, json};
 
@@ -615,6 +615,55 @@ fn section_13_10_building_a_feedback_file() {
     assert_eq!(file.severity, None);
     assert_eq!(file.repeats, None);
     assert_eq!(file.ratings.balance, Some(4));
+    remove_folders(&folders);
+}
+
+/// Section 13.10 and A133: a match file attached to a feedback file has every
+/// seat's name emptied; one that does not decode is left out.
+#[test]
+fn a133_a_feedback_file_holds_no_display_name() {
+    let folders = temp_folders("names");
+    create(&folders);
+    let mut named = decode_match_file(&match_file(match_id(), &[1])).unwrap();
+    named.seats = (0..2)
+        .map(|slot| FileSeat {
+            slot,
+            team: slot,
+            kind: SeatKind::Person,
+            colour: slot + 1,
+            builder: AiBuilder::Random,
+            name: format!("Kestrel{slot}"),
+        })
+        .collect();
+    let named_bytes = encode_match_file(&named);
+    let named_path = folders.matches.join("match-20261211-101500-0a010203.mgm");
+    fs::write(&named_path, &named_bytes).unwrap();
+    let broken_path = folders.matches.join("match-20261211-111500-0b010203.mgm");
+    fs::write(&broken_path, &named_bytes[..named_bytes.len() - 3]).unwrap();
+
+    let files = [named_path, broken_path]
+        .into_iter()
+        .map(|path| FeedbackSource {
+            kind: AttachmentType::Match,
+            path,
+        })
+        .collect();
+    let file = build_feedback(
+        &request(files),
+        at_seconds(seconds_of(2026, 12, 11, 12, 0, 0)),
+    );
+    assert_eq!(
+        file.files.len(),
+        1,
+        "the file that does not decode is left out"
+    );
+    let attached = &file.files[0];
+    assert_eq!(attached.bytes, u64::try_from(named_bytes.len()).unwrap());
+    assert_eq!(
+        attached.content,
+        protocol::hash::to_hex(&encode_match_file(&named.clone().without_names()))
+    );
+    assert!(!feedback_to_json(&file).contains("Kestrel"));
     remove_folders(&folders);
 }
 

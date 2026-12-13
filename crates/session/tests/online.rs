@@ -1591,9 +1591,10 @@ fn r7_15_a_muted_players_messages_are_dropped_on_the_muting_client_only() {
 }
 
 /// "Chat text is never written to a log, a match file or a mismatch
-/// report." Section 13.2: nor are display names.
+/// report." Section 13.2: nor are display names, but for the seats' names
+/// in the match file (A133).
 #[test]
-fn r7_15_chat_text_and_names_are_never_written_to_events_or_the_match_file() {
+fn r7_15_chat_text_and_names_are_never_written_to_events_nor_chat_to_the_match_file() {
     let mut table = Table::new(1);
     let host = table.add();
     let joiner = table.add();
@@ -1608,9 +1609,19 @@ fn r7_15_chat_text_and_names_are_never_written_to_events_or_the_match_file() {
     table.run(FRAME_MS, 5 * FRAME_MS);
     for (client, me) in table.clients.iter().enumerate() {
         assert!(!me.files.is_empty());
-        let written = format!("{:?} {:?}", me.events, me.files);
+        let events = format!("{:?}", me.events);
         for secret in ["xyzzy", "plover", "Player 1", "Player 2"] {
-            assert!(!written.contains(secret), "client {client} wrote {secret}");
+            assert!(!events.contains(secret), "client {client} logged {secret}");
+        }
+        let files = format!("{:?}", me.files);
+        for secret in ["xyzzy", "plover"] {
+            assert!(!files.contains(secret), "client {client} recorded {secret}");
+        }
+        // A133: the match file keeps each seat's display name, and nothing
+        // else of the players.
+        for file in &me.files {
+            let names: Vec<&str> = file.seats.iter().map(|seat| seat.name.as_str()).collect();
+            assert_eq!(names, ["Player 1", "Player 2"], "client {client}");
         }
     }
 }

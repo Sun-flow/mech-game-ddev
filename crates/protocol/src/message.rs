@@ -583,7 +583,7 @@ pub(crate) fn is_walls_setting(n: u8) -> bool {
 }
 
 /// Whether `text` is a game version: ASCII, at most 32 bytes (section 7.2).
-fn is_game_version(text: &str) -> bool {
+pub(crate) fn is_game_version(text: &str) -> bool {
     text.len() <= MAX_VERSION_BYTES && text.is_ascii()
 }
 
@@ -594,7 +594,7 @@ fn has_at_most_chars(text: &str, limit: usize) -> bool {
 }
 
 /// Whether `text` is a display name: at most 24 characters (R7.3).
-fn is_name(text: &str) -> bool {
+pub(crate) fn is_name(text: &str) -> bool {
     has_at_most_chars(text, MAX_NAME_CHARS)
 }
 
