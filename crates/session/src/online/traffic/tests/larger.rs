@@ -13,9 +13,9 @@ use protocol::match_file::MatchFile;
 use protocol::message::RefuseReason;
 use sim::rules::is_banned;
 
-use super::support::VERSION;
 use super::*;
 use crate::match_flow::ban_vote;
+use crate::support::VERSION;
 
 /// An AI's seat as the host's `Lobby` shows it: its made-up name, a team
 /// entry, and READY whatever happens (section 10.3).

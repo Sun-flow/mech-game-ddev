@@ -3,9 +3,7 @@
 //! clients, late and gone players, surrender, leaving, rematch and chat.
 //!
 //! Owned by package 23, which fills in every body in this folder and may add
-//! private submodules beneath its files. This file belongs to the interface:
-//! it only lists the files and re-exports their items. Nothing here is
-//! public yet.
+//! private submodules beneath its files.
 //!
 //! This module stands between the transport and the match flow. Coming in,
 //! it decodes what arrived, applies the checks of R7.3, R7.4 and R7.19 (and,
@@ -17,17 +15,8 @@
 //! (`match_flow::player_gone`), and asks for a mismatch report when one is
 //! due.
 //!
-//! Against the AI there is no network session (section 4.3). The functions
-//! below that every update and every view call are therefore empty until
-//! package 23 fills them, not placeholders that stop the program: a match
-//! against the AI runs without them.
-//!
-//! | File | Holds |
-//! | --- | --- |
-//! | `state.rs` | The state of the network side |
-//! | `commands.rs` | The commands of hosting, joining and chat; and the first look at a command of the match |
-//! | `traffic.rs` | What arrived from the transport, and what goes out to it |
-//! | `view.rs` | The online part of the view |
+//! Against the AI there is no network session (section 4.3), and a match
+//! runs without this module.
 
 mod commands;
 mod state;

@@ -114,6 +114,16 @@ pub const BUTTON_PADDING_POINTS: [f32; 2] = [12.0, 6.0];
 /// The inner margin of a panel or a dialog, in points.
 pub const PANEL_MARGIN_POINTS: f32 = 16.0;
 
+/// The frame of a panel: the panel colour, the panel's corners and
+/// [`PANEL_MARGIN_POINTS`] inside. A screen adds an outline or its own
+/// margins where its panel has them.
+pub fn panel_frame() -> egui::Frame {
+    egui::Frame::new()
+        .fill(colour(COLOURS.panel))
+        .corner_radius(PANEL_CORNER_RADIUS_POINTS)
+        .inner_margin(egui::Margin::same(PANEL_MARGIN_POINTS as i8))
+}
+
 /// Section 10.1, "Disabled controls" (Q107): a disabled control is drawn
 /// whole at this opacity, with no colour of its own. The theme sets it on
 /// the library's style, so a control a screen disables (with the library's

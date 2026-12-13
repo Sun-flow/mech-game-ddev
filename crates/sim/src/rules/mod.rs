@@ -2,9 +2,9 @@
 //! match state, the economy, plan validation, bans, the round result and the
 //! end of the match.
 //!
-//! Owned by package 15, which fills in every body in this folder. `session`
-//! keeps the match state and calls these functions; every client applies the
-//! same functions to the same inputs, so every client reaches the same state.
+//! `session` keeps the match state and calls these functions; every client
+//! applies the same functions to the same inputs, so every client reaches the
+//! same state.
 
 mod bans;
 mod economy;

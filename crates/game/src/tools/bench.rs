@@ -2,17 +2,11 @@
 //! `mech-game --bench-scene duel-2000 [--bench-camera]`.
 //!
 //! It shows the Battle screen with the whole arena in view and runs the
-//! scenario `duel-2000` at 1x for 60 s, starting it again whenever it ends.
-//! With `--bench-camera` the camera moves all the time: the focus circles
-//! the arena's centre at a radius of 200 once every 10 s, the rotation turns
-//! 36 degrees per second, and the view height swings between the arena fit
-//! and half of it every 5 s. A frame's time runs from the start of its input
-//! step to the end of presenting it; the first 120 frames are not counted.
-//! At the end it prints the window's size in pixels, the number of frames,
-//! the median and the 95th percentile of the frame time and the limit, and
-//! exits with status 0 if the 95th percentile is within the limit, 1 if not.
-//! The same result goes to the diagnostics file as one line (section 13.1),
-//! with the graphics adapter it was measured on.
+//! scenario at 1x, starting it again whenever it ends; with `--bench-camera`
+//! the camera moves all the time. A frame's time runs from the start of its
+//! input step to the end of presenting it. The result is printed, decides
+//! the exit status, and goes to the diagnostics file as one line (section
+//! 13.1), with the graphics adapter it was measured on.
 //!
 //! What can be measured without a window is here, as pure functions: the
 //! camera as a function of time, the statistics, the printed report and the

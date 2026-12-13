@@ -17,6 +17,42 @@ fn with_no_world_nothing_is_drawn() {
     );
 }
 
+/// The painter builds a frame's list in the storage of the frame before:
+/// the list holds nothing of that frame, and a frame that draws nothing
+/// leaves the storage as it was.
+#[test]
+fn a_list_built_in_the_storage_of_the_frame_before_is_the_same_list() {
+    let (camera, settings) = (identity_camera(), settings());
+    let crowded = battle(vec![unit(id(0, 1), UnitKind::Striker, [480.0, 840.0])]);
+    let empty = battle(Vec::new());
+    let with_a_unit = input(
+        &camera,
+        &settings,
+        Some(duel_world(battle_scene(&crowded, &[], 0.0, &[]))),
+    );
+    let without = input(
+        &camera,
+        &settings,
+        Some(duel_world(battle_scene(&empty, &[], 0.0, &[]))),
+    );
+    let fresh = paint_once(&without);
+
+    let mut spare = paint_once(&with_a_unit).vertices;
+    assert!(spare.len() > fresh.vertices.len());
+    let (mut memory, mut looks) = (Memory::default(), UnitLooks::default());
+    let built = paint(&without, SURFACE, &mut memory, &mut looks, &mut spare);
+    assert_eq!(built.as_ref(), Some(&fresh));
+    assert!(spare.is_empty(), "the storage was taken");
+
+    let mut spare = fresh.vertices.clone();
+    let nothing = input(&camera, &settings, None);
+    assert_eq!(
+        paint(&nothing, SURFACE, &mut memory, &mut looks, &mut spare),
+        None
+    );
+    assert_eq!(spare, fresh.vertices);
+}
+
 /// Section 10.12: the world is drawn inside the arena view, which is given
 /// in logical pixels; drawing is in physical pixels (`FrameInput`).
 #[test]

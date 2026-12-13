@@ -12,36 +12,13 @@
 //! local player"). Game rules, messages and files never say it; the
 //! presentation asks the view.
 //!
-//! # Modules and the packages that own them
-//!
-//! Section 15.6 gives each work package its own modules, so that two packages
-//! never edit the same file. Package 2 wrote every public type and signature,
-//! and the command handling, the update and the view of [`Session`] as calls
-//! into one function per module. Each later package fills in the bodies of
-//! its own files and changes nothing outside them; it may add private
-//! submodules beneath a file it owns. An interface changes only in a pull
-//! request of its own.
-//!
-//! | Module | Holds | Package |
-//! | --- | --- | --- |
-//! | `session`, `command`, `output`, `random`, `constants` | The interface: the session and its three entry points, the commands and their refusals, what an update takes and returns, the random source, the table of timers and limits (section 12.4) | 2 |
-//! | [`view`] | The view of the match that the interface is shown: plain data, with no behaviour | 2 |
-//! | [`match_flow`] | A match against the AI: the lobby, the state machine, timers, the plan exchange, battle pacing and speed, events, the match file's contents, the fault-injection hook (sections 4, 7.4, 7.5, 7.7) | 21 |
-//! | [`draft`] | The draft plan: buy, place, move, rotate, sell, undo, and the reason for each refusal (R8.25, section 10.5) | 22 |
-//! | [`online`] | Online play: hosting and joining, lobby messages, relaying, confirmation between clients, late and gone players, surrender, leaving, rematch, chat (sections 7.1 to 7.3, 7.5, 7.6, 7.9, 7.10) | 23 |
-//! | [`report`] | The re-run that builds a mismatch report (section 13.4) | 24 |
-//!
 //! # How the modules meet
 //!
-//! Against the AI there is no network session (section 4.3), so everything a
-//! match needs is in [`match_flow`], and the functions of [`online`] that
-//! every update and every view call are empty until package 23 fills them:
-//! a match against the AI runs without them. In an online match [`online`]
-//! stands between the transport and the match flow: it turns what arrived
-//! into messages for the flow, and the messages the flow says into transport
-//! requests. The crate-internal functions where the two meet are documented
-//! where they are declared, in `match_flow/flow.rs` and in the files of
-//! `online`.
+//! Each module's file says what it holds. Against the AI there is no network
+//! session (section 4.3), so everything a match needs is in [`match_flow`].
+//! In an online match [`online`] stands between the transport and the match
+//! flow: it turns what arrived into messages for the flow, and the messages
+//! the flow says into transport requests.
 
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
@@ -56,6 +33,19 @@ mod random;
 pub mod report;
 mod session;
 pub mod view;
+
+/// The crate's items under the names the shared test table reads them by.
+#[cfg(test)]
+mod api {
+    pub(crate) use crate::{
+        Command, PresentationEvent, RandomSource, Refusal, ReportRequest, Session, SessionConfig,
+        TransportInput, TransportRequest, draft, view,
+    };
+}
+/// The table and helpers of `tests/support`, for the tests inside the crate.
+#[cfg(test)]
+#[path = "../tests/support/mod.rs"]
+mod support;
 
 pub use command::{Command, CommandOwner, Refusal, StartBlocked, SurrenderBlocked};
 pub use constants::{FLOW_CONSTANTS, FlowConstants};

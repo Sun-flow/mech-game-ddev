@@ -12,18 +12,21 @@
 //! same inputs. A battle with units on one side only is over after one tick
 //! (R8.15).
 
+mod api {
+    pub use session::*;
+}
+mod support;
+
 use ai::LastRound;
 use protocol::event::{EventKind, EventSeat, LpChange, PhaseName, PlayerCount};
-use protocol::hash::{plan_commitment, random_wall_layout, round_seed, state_digest};
+use protocol::hash::{plan_commitment, random_wall_layout, round_seed};
 use protocol::match_file::{
     AttemptStatus, FileAttempt, FileEndReason, FilePlan, FileRound, FileSeat, MatchOutcome, NOBODY,
     OutReason, decode_match_file, encode_match_file,
 };
 use protocol::message::{AiBuilder, BattleSpeed, MatchSettings, PhaseKind, Seat, SeatKind};
 use protocol::plan::{decode_round_plan, encode_ban_list, encode_round_plan};
-use protocol::{
-    Commitment, EventContext, EventLevel, GameEvent, MatchFile, MatchId, Nonce, StateDigest,
-};
+use protocol::{Commitment, EventContext, EventLevel, GameEvent, MatchFile, MatchId, StateDigest};
 use session::draft::{DraftEdit, EditRefusal};
 use session::match_flow::BattlePacer;
 use session::view::{
@@ -32,54 +35,28 @@ use session::view::{
     ResultClock, RevealedBan, RoundCheck, RoundSummary, TickDigest,
 };
 use session::{
-    Command, FLOW_CONSTANTS, Output, PresentationEvent, RandomSource, Refusal, Session,
-    SessionConfig, StartBlocked, SurrenderBlocked,
+    Command, FLOW_CONSTANTS, Output, PresentationEvent, Refusal, Session, SessionConfig,
+    StartBlocked, SurrenderBlocked,
 };
 use sim::rules::{
     MatchDecision, apply_plan, apply_round_result, begin_round, match_decision, new_match,
     record_statistics, round_result,
 };
-use sim::state::{BattleStatus, TickFrame, create_battle, step, write_state_bytes};
+use sim::state::{BattleStatus, TickFrame, create_battle, step};
 use sim::{
     BattleState, Fx, LayoutId, MatchState, RoundPlan, Slot, TeamId, UnitId, UnitKind, Vec2,
     WallLayoutId,
 };
+use support::{CountingSource, VERSION, buy, digest_of, drawn, nonce_at};
 
 // ---------------------------------------------------------------------------
 // The fake clock, the fixed random source and a session that is driven by
 // both.
 // ---------------------------------------------------------------------------
 
-/// The game version the test sessions are told.
-const VERSION: &str = "0.2.0";
-
-/// R5.3: a random source for tests. It counts up from a start value, so the
-/// n-th byte drawn is known: with start 0 it is `n % 256`.
-struct CountingSource(u8);
-
-impl RandomSource for CountingSource {
-    fn fill(&mut self, bytes: &mut [u8]) {
-        for byte in bytes {
-            *byte = self.0;
-            self.0 = self.0.wrapping_add(1);
-        }
-    }
-}
-
-/// The bytes number `from` to `from + N - 1` that a `CountingSource(0)`
-/// gives.
-fn drawn<const N: usize>(from: usize) -> [u8; N] {
-    std::array::from_fn(|i| ((from + i) % 256) as u8)
-}
-
 /// The match ID a session draws when `from` bytes were drawn before it.
 fn match_id_at(from: usize) -> MatchId {
     MatchId(drawn(from))
-}
-
-/// The nonce a session draws when `from` bytes were drawn before it.
-fn nonce_at(from: usize) -> Nonce {
-    Nonce(drawn(from))
 }
 
 /// The settings a lobby opens with: no walls, no draft/ban, the random
@@ -278,19 +255,6 @@ impl Run {
         assert_eq!(self.files.len(), files_before + 1);
         self.files[files_before].clone()
     }
-}
-
-/// Buying one pack of `kind`: it drops into the local player's deploy zone
-/// at the free spot nearest the zone's centre (R8.25).
-fn buy(kind: UnitKind) -> Command {
-    Command::Draft(DraftEdit::Buy { kind })
-}
-
-/// R6.27: the digest of a battle state.
-fn digest_of(battle: &BattleState) -> StateDigest {
-    let mut bytes = Vec::new();
-    write_state_bytes(battle, &mut bytes);
-    state_digest(&bytes)
 }
 
 /// The events of the normal level: the table of section 13.2 without the

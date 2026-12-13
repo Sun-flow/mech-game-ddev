@@ -305,207 +305,68 @@ fn quoted(text: &str) -> String {
     Value::String(text.to_string()).to_string()
 }
 
-/// A name from a table of an enum setting's values, quoted.
-fn quoted_choice<T: Copy + PartialEq>(names: &[(&str, T)], value: T) -> String {
+/// An enum setting's value as the name the file writes for it.
+fn choice<T: Copy + PartialEq>(names: &[(&str, T)], value: T) -> FileValue {
     let name = names
         .iter()
         .find(|(_, candidate)| *candidate == value)
         .map_or("", |&(name, _)| name);
-    quoted(name)
+    FileValue::Text(name.to_string())
 }
 
-/// One line of the file: `key = value`, and the comment from its column, or
-/// after one space when the value is too long for that.
+/// One line of the file: `key = value`, and its comment, if it has one, from
+/// the comment column, or after one space when the value is too long for
+/// that.
 fn setting_line(key: &str, value: &str, comment: &str) -> String {
     let assignment = format!("{key} = {value}");
+    if comment.is_empty() {
+        return format!("{assignment}\n");
+    }
     let padding = COMMENT_COLUMN
         .saturating_sub(assignment.chars().count())
         .max(1);
     format!("{assignment}{}{comment}\n", " ".repeat(padding))
 }
 
-/// A line with no comment.
-fn plain_line(key: &str, value: &str) -> String {
-    format!("{key} = {value}\n")
-}
-
-/// The binding entries: one line per action that differs from its default,
-/// in table order.
-fn binding_lines(bindings: &Bindings) -> String {
-    let defaults = Bindings::defaults();
-    let mut text = String::new();
-    for action in Action::ALL {
-        if bindings.of(action) == defaults.of(action) {
-            continue;
-        }
-        let slots: Vec<String> = bindings
-            .of(action)
-            .iter()
-            .map(|slot| quoted(&slot.as_ref().map(KeyChord::to_text).unwrap_or_default()))
-            .collect();
-        text.push_str(&format!(
-            "{} = [{}]\n",
-            quoted(action.name()),
-            slots.join(", ")
-        ));
-    }
-    text
-}
-
-fn display_lines(settings: &Settings) -> String {
-    let display = &settings.display;
-    let mut text = String::from("[display]\n");
-    text.push_str(&setting_line(
-        "mode",
-        &quoted_choice(&DISPLAY_MODES, display.mode),
-        "# \"windowed\", \"borderless\", \"exclusive\"",
-    ));
-    text.push_str(&plain_line(
-        "window_width",
-        &display.window_width.to_string(),
-    ));
-    text.push_str(&plain_line(
-        "window_height",
-        &display.window_height.to_string(),
-    ));
-    text.push_str(&setting_line(
+/// The comment of each key that has one in the layout of section 12.11. No
+/// two groups share a key.
+const COMMENTS: &[(&str, &str)] = &[
+    ("mode", "# \"windowed\", \"borderless\", \"exclusive\""),
+    (
         "monitor",
-        &quoted(&display.monitor),
         "# the monitor's name as the system reports it; \"\" is the primary one",
-    ));
-    text.push_str(&setting_line(
+    ),
+    (
         "exclusive_width",
-        &display.exclusive_width.to_string(),
         "# 0 in all three: the monitor's current mode",
-    ));
-    text.push_str(&plain_line(
-        "exclusive_height",
-        &display.exclusive_height.to_string(),
-    ));
-    text.push_str(&plain_line(
-        "exclusive_refresh_mhz",
-        &display.exclusive_refresh_mhz.to_string(),
-    ));
-    text.push_str(&plain_line("vsync", &display.vsync.to_string()));
-    text.push_str(&setting_line(
+    ),
+    (
         "frame_cap",
-        &display.frame_cap.to_string(),
         "# 0 is off; otherwise 30 to 360 (1 to 29 are read as 30)",
-    ));
-    text.push_str(&setting_line(
-        "interface_scale",
-        &display.interface_scale.to_string(),
-        "# per cent, 75 to 200",
-    ));
-    text
-}
-
-fn controls_lines(settings: &Settings) -> String {
-    let controls = &settings.controls;
-    let mut text = String::from("[controls]\n");
-    text.push_str(&setting_line(
-        "pan_speed",
-        &controls.pan_speed.to_string(),
-        "# per cent, 25 to 300",
-    ));
-    text.push_str(&setting_line(
-        "zoom_speed",
-        &controls.zoom_speed.to_string(),
-        "# per cent, 25 to 300",
-    ));
-    text.push_str(&setting_line(
-        "rotation_speed",
-        &controls.rotation_speed.to_string(),
-        "# degrees per second, 30 to 180",
-    ));
-    text.push_str(&plain_line(
-        "edge_scrolling",
-        &controls.edge_scrolling.to_string(),
-    ));
-    text.push_str(&setting_line(
-        "camera_easing_ms",
-        &controls.camera_easing_ms.to_string(),
-        "# 0 to 300",
-    ));
-    text.push_str(&setting_line(
+    ),
+    ("interface_scale", "# per cent, 75 to 200"),
+    ("pan_speed", "# per cent, 25 to 300"),
+    ("zoom_speed", "# per cent, 25 to 300"),
+    ("rotation_speed", "# degrees per second, 30 to 180"),
+    ("camera_easing_ms", "# 0 to 300"),
+    (
         "arrows_move_packs",
-        &controls.arrows_move_packs.to_string(),
         "# accessibility: the arrow keys move the selected packs on the Build screen",
-    ));
-    text.push('\n');
-    text.push_str(&format!(
-        "{:<COMMENT_COLUMN$}# one entry per action that differs from its default\n",
-        "[controls.bindings]"
-    ));
-    text.push_str("# \"build.rotate\" = [\"KeyR\", \"\"]\n");
-    text.push_str(&binding_lines(&settings.controls.bindings));
-    text
-}
-
-fn interface_lines(settings: &Settings) -> String {
-    let interface = &settings.interface;
-    let mut text = String::from("[interface]\n");
-    text.push_str(&plain_line(
-        "reduced_motion",
-        &interface.reduced_motion.to_string(),
-    ));
-    text.push_str(&setting_line(
-        "team_patterns",
-        &quoted_choice(&TEAM_PATTERNS, interface.team_patterns),
-        "# \"normal\", \"bold\"",
-    ));
-    text.push_str(&setting_line(
-        "health_bars",
-        &quoted_choice(&HEALTH_BARS, interface.health_bars),
-        "# \"always\", \"damaged\", \"never\"",
-    ));
-    text.push_str(&plain_line(
-        "damage_numbers",
-        &interface.damage_numbers.to_string(),
-    ));
-    text
-}
-
-fn network_lines(settings: &Settings) -> String {
-    let network = &settings.network;
-    let mut text = String::from("[network]\n");
-    text.push_str(&setting_line(
+    ),
+    ("team_patterns", "# \"normal\", \"bold\""),
+    ("health_bars", "# \"always\", \"damaged\", \"never\""),
+    (
         "display_name",
-        &quoted(&network.display_name),
         "# the first start fills in \"Player\" and four digits",
-    ));
-    text.push_str(&setting_line(
+    ),
+    (
         "relay",
-        &quoted(&network.relay),
         "# \"\" is the library's public relays; otherwise a relay URL",
-    ));
-    text
-}
-
-fn logging_lines(settings: &Settings) -> String {
-    let logging = &settings.logging;
-    let mut text = String::from("[logging]\n");
-    text.push_str(&setting_line(
-        "event_level",
-        &quoted_choice(&EVENT_LEVELS, logging.event_level),
-        "# \"normal\", \"detail\"",
-    ));
-    text.push_str(&setting_line(
-        "diag_level",
-        &quoted_choice(&DIAG_LEVELS, logging.diag_level),
-        "# \"error\", \"warn\", \"info\", \"debug\"",
-    ));
-    text.push_str(&setting_line(
-        "log_dir",
-        &quoted(&logging.log_dir),
-        "# \"\" is the default folder",
-    ));
-    text.push_str(&plain_line(
-        "network_diagnostics",
-        &logging.network_diagnostics.to_string(),
-    ));
-    text
-}
+    ),
+    ("event_level", "# \"normal\", \"detail\""),
+    ("diag_level", "# \"error\", \"warn\", \"info\", \"debug\""),
+    ("log_dir", "# \"\" is the default folder"),
+];
 
 /// One value of the settings file, as plain data: what another crate needs
 /// to hand the settings on without the TOML library (the feedback file,
@@ -531,7 +392,6 @@ pub enum FileValue {
 pub fn to_groups(settings: &Settings) -> Vec<(&'static str, Vec<(String, FileValue)>)> {
     use FileValue::{Bool, Integer, Table, Text};
     let entry = |key: &str, value: FileValue| (key.to_string(), value);
-    let choice = |name: String| Text(name.trim_matches('"').to_string());
     let display = &settings.display;
     let controls = &settings.controls;
     let interface = &settings.interface;
@@ -554,7 +414,7 @@ pub fn to_groups(settings: &Settings) -> Vec<(&'static str, Vec<(String, FileVal
         (
             "display",
             vec![
-                entry("mode", choice(quoted_choice(&DISPLAY_MODES, display.mode))),
+                entry("mode", choice(&DISPLAY_MODES, display.mode)),
                 entry("window_width", Integer(display.window_width)),
                 entry("window_height", Integer(display.window_height)),
                 entry("monitor", Text(display.monitor.clone())),
@@ -587,12 +447,9 @@ pub fn to_groups(settings: &Settings) -> Vec<(&'static str, Vec<(String, FileVal
                 entry("reduced_motion", Bool(interface.reduced_motion)),
                 entry(
                     "team_patterns",
-                    choice(quoted_choice(&TEAM_PATTERNS, interface.team_patterns)),
+                    choice(&TEAM_PATTERNS, interface.team_patterns),
                 ),
-                entry(
-                    "health_bars",
-                    choice(quoted_choice(&HEALTH_BARS, interface.health_bars)),
-                ),
+                entry("health_bars", choice(&HEALTH_BARS, interface.health_bars)),
                 entry("damage_numbers", Bool(interface.damage_numbers)),
             ],
         ),
@@ -606,14 +463,8 @@ pub fn to_groups(settings: &Settings) -> Vec<(&'static str, Vec<(String, FileVal
         (
             "logging",
             vec![
-                entry(
-                    "event_level",
-                    choice(quoted_choice(&EVENT_LEVELS, logging.event_level)),
-                ),
-                entry(
-                    "diag_level",
-                    choice(quoted_choice(&DIAG_LEVELS, logging.diag_level)),
-                ),
+                entry("event_level", choice(&EVENT_LEVELS, logging.event_level)),
+                entry("diag_level", choice(&DIAG_LEVELS, logging.diag_level)),
                 entry("log_dir", Text(logging.log_dir.clone())),
                 entry("network_diagnostics", Bool(logging.network_diagnostics)),
             ],
@@ -621,18 +472,45 @@ pub fn to_groups(settings: &Settings) -> Vec<(&'static str, Vec<(String, FileVal
     ]
 }
 
+/// A value as the file writes it; a table is written by [`to_toml`].
+fn written(value: &FileValue) -> String {
+    match value {
+        FileValue::Bool(value) => value.to_string(),
+        FileValue::Integer(value) => value.to_string(),
+        FileValue::Text(text) => quoted(text),
+        FileValue::Slots([first, second]) => format!("[{}, {}]", quoted(first), quoted(second)),
+        FileValue::Table(_) => String::new(),
+    }
+}
+
 /// The text of the settings file for these settings, in the layout of
-/// section 12.11. `[controls.bindings]` holds one entry per action that
+/// section 12.11: the groups, keys and values of [`to_groups`], each key
+/// with its comment. `[controls.bindings]` holds one entry per action that
 /// differs from its default.
 pub fn to_toml(settings: &Settings) -> String {
-    let groups = [
-        display_lines(settings),
-        controls_lines(settings),
-        interface_lines(settings),
-        network_lines(settings),
-        logging_lines(settings),
-    ];
-    format!("version = {FILE_VERSION}\n\n{}", groups.join("\n"))
+    let comment_of = |key: &str| {
+        let found = COMMENTS.iter().find(|(name, _)| *name == key);
+        found.map_or("", |&(_, comment)| comment)
+    };
+    let mut text = format!("version = {FILE_VERSION}\n");
+    for (group, entries) in to_groups(settings) {
+        text.push_str(&format!("\n[{group}]\n"));
+        for (key, value) in &entries {
+            let FileValue::Table(bindings) = value else {
+                text.push_str(&setting_line(key, &written(value), comment_of(key)));
+                continue;
+            };
+            text.push_str(&format!(
+                "\n{:<COMMENT_COLUMN$}# one entry per action that differs from its default\n",
+                format!("[{group}.{key}]")
+            ));
+            text.push_str("# \"build.rotate\" = [\"KeyR\", \"\"]\n");
+            for (action, slots) in bindings {
+                text.push_str(&setting_line(&quoted(action), &written(slots), ""));
+            }
+        }
+    }
+    text
 }
 
 /// Where `settings.toml` lives: the per-user configuration folder for the

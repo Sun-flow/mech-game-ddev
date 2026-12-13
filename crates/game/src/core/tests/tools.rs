@@ -75,7 +75,7 @@ fn rig_with_fault(log: Arc<Recording>, corrupt_tick: Option<u32>) -> Rig {
     let mut settings = Settings::default();
     settings.network.display_name = "Player 1".to_string();
     let config = CoreConfig {
-        game_version: "0.2.0".to_string(),
+        game_version: env!("CARGO_PKG_VERSION").to_string(),
         debug_tools: true,
         corrupt_tick,
         settings,
@@ -106,7 +106,7 @@ fn rig_with_fault(log: Arc<Recording>, corrupt_tick: Option<u32>) -> Rig {
 /// one, of this game's version in the tests.
 fn one_round_file() -> MatchFile {
     let config = SessionConfig {
-        game_version: "0.2.0".to_string(),
+        game_version: env!("CARGO_PKG_VERSION").to_string(),
         corrupt_tick: None,
     };
     let mut session = Session::new(config, Box::new(Seeded::new(21)));

@@ -14,7 +14,7 @@ use sim::{Slot, TeamId};
 use super::{Answer, RESULT_MS, Replay, read_match_file};
 use crate::random::test_support::Seeded;
 
-const VERSION: &str = "0.2.0";
+const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// A frame long enough for the most ticks a frame runs at any speed.
 const LONG_FRAME_MS: u64 = 1_000;

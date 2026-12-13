@@ -135,20 +135,7 @@ pub fn step_towards(p: Vec2, q: Vec2, s: Fx) -> Vec2 {
 #[cfg(test)]
 mod tests {
     use super::{Fx, Vec2, closer_than, dist_sq, isqrt, len, step_towards, within};
-
-    fn point(x: i32, y: i32) -> Vec2 {
-        Vec2 {
-            x: Fx::from_int(x),
-            y: Fx::from_int(y),
-        }
-    }
-
-    fn raw_point(x: i32, y: i32) -> Vec2 {
-        Vec2 {
-            x: Fx::from_raw(x),
-            y: Fx::from_raw(y),
-        }
-    }
+    use crate::testing::{point, raw_point};
 
     #[test]
     fn r6_8_vectors_add_and_subtract_each_coordinate() {

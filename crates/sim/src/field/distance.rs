@@ -464,14 +464,11 @@ mod tests {
         CellIndex, FieldSize, UNREACHABLE, blocked_rect, blocking_wall, build_fields, cell_centre,
         cell_of, field_cell, field_of, field_size, follow_field, is_blocked, rebuild_field,
     };
-    use crate::data::{UnitKind, Wall, WallLayoutId, rule_constants, wall_layout};
-    use crate::num::{Fx, PackId, Rect, Rng, Slot, TeamId, UnitId, Vec2};
-    use crate::state::{
-        BattlePlayer, BattleState, DistanceField, EffectiveStats, FieldCell, TechMask, Unit,
-    };
+    use crate::data::{UnitKind, Wall, rule_constants};
+    use crate::num::{Fx, PackId, Rect, Slot, TeamId, UnitId, Vec2};
+    use crate::state::{BattleState, DistanceField, FieldCell, Unit};
 
-    /// The smallest step an `Fx` can make: raw 1.
-    const RAW_ONE: Fx = Fx::from_raw(1);
+    use crate::testing::{RAW_1, bare_battle, layout_walls, point, unit_on_team, wall};
 
     /// The duel grid of R8.2.
     const DUEL: FieldSize = FieldSize {
@@ -479,83 +476,21 @@ mod tests {
         rows: 168,
     };
 
-    fn point(x: i32, y: i32) -> Vec2 {
-        Vec2 {
-            x: Fx::from_int(x),
-            y: Fx::from_int(y),
-        }
-    }
-
     fn cell(col: u32, row: u32) -> CellIndex {
         CellIndex { col, row }
-    }
-
-    fn wall(centre_x: i32, centre_y: i32, half_width: i32, half_height: i32) -> Wall {
-        Wall {
-            centre: point(centre_x, centre_y),
-            half_width: Fx::from_int(half_width),
-            half_height: Fx::from_int(half_height),
-        }
     }
 
     /// These tests are on the duel arena, whose wall layouts are 1 to 5
     /// (section 12.5).
     const DUEL_WALL_LAYOUTS: u8 = 5;
 
-    fn layout_walls(number: u8) -> Vec<Wall> {
-        wall_layout(WallLayoutId(number))
-            .expect("wall layouts 1 to 5 exist")
-            .walls
-            .to_vec()
-    }
-
-    fn player(slot: u8, team: u8) -> BattlePlayer {
-        let no_stats = EffectiveStats {
-            max_hp: Fx::ZERO,
-            damage: Fx::ZERO,
-            attack_range: Fx::ZERO,
-            min_range: Fx::ZERO,
-            attacks_per_second: Fx::ZERO,
-            projectile_speed_per_tick: Fx::ZERO,
-            move_speed_per_tick: Fx::ZERO,
-            radius: Fx::ZERO,
-            armour: Fx::ZERO,
-            splash_radius: Fx::ZERO,
-            barrier_radius: Fx::ZERO,
-            barrier_hp: Fx::ZERO,
-        };
-        BattlePlayer {
-            slot: Slot(slot),
-            team: TeamId(team),
-            stats: [no_stats; UnitKind::COUNT],
-            techs: [TechMask(0); UnitKind::COUNT],
-        }
-    }
-
     /// A living unit; the field reads only its ID, team, `alive` and position.
     fn unit(id: u32, team: u8, pos: Vec2) -> Unit {
         Unit {
-            id: UnitId(id),
             owner: Slot(team),
-            team: TeamId(team),
-            kind: UnitKind::Striker,
             pack_id: PackId(1),
-            alive: true,
-            pos,
-            start_pos: pos,
             hp: Fx::ONE,
-            barrier_hp: Fx::ZERO,
-            target: UnitId::NONE,
-            cooldown: Fx::ZERO,
-            slow_ticks: 0,
-            still_ticks: 0,
-            anchor: pos,
-            expendable_stacks: 0,
-            expendable_ticks: 0,
-            charge_used: false,
-            damage_dealt: 0,
-            damage_soaked: 0,
-            kills: 0,
+            ..unit_on_team(id, team, UnitKind::Striker, pos)
         }
     }
 
@@ -568,24 +503,10 @@ mod tests {
         teams: &[u8],
         units: Vec<Unit>,
     ) -> BattleState {
-        assert!(units.is_sorted_by_key(|unit| unit.id));
-        let players = teams
-            .iter()
-            .zip(0u8..)
-            .map(|(&team, slot)| player(slot, team))
-            .collect();
         BattleState {
-            tick: 0,
-            rng: Rng { s: [1, 2, 3, 4] },
-            next_projectile_id: 1,
-            spawn_count: [0; Slot::COUNT],
             arena_width: Fx::from_int(width),
             arena_height: Fx::from_int(height),
-            walls,
-            players,
-            units,
-            projectiles: Vec::new(),
-            fields: Vec::new(),
+            ..bare_battle(teams, walls, units)
         }
     }
 
@@ -725,7 +646,7 @@ mod tests {
         assert_eq!(cell_of(DUEL, point(485, 845)), cell(48, 84));
         assert_eq!(cell_of(DUEL, point(959, 1_679)), cell(95, 167));
         // Raw 1 below 10 is still cell 0; 10 itself is cell 1.
-        let below_ten = Fx::from_int(10) - RAW_ONE;
+        let below_ten = Fx::from_int(10) - RAW_1;
         let p = Vec2 {
             x: below_ten,
             y: below_ten,
@@ -760,7 +681,7 @@ mod tests {
         // Centre block (480, 840, 40, 80) grown by 15: x 425 to 535, y 745 to
         // 935. Cell centres are at 5, 15, 25 and so on, so columns 42 (centre
         // 425, on the edge) to 53 (centre 535) and rows 74 (745) to 93 (935).
-        let walls = [wall(480, 840, 40, 80)];
+        let walls = [wall(point(480, 840), 40, 80)];
         assert!(is_blocked(&walls, cell(42, 74)));
         assert!(is_blocked(&walls, cell(53, 93)));
         assert!(is_blocked(&walls, cell(42, 93)));
@@ -799,8 +720,8 @@ mod tests {
         Rect {
             min: point(first_col * 10, first_row * 10),
             max: Vec2 {
-                x: Fx::from_int((last_col + 1) * 10) - RAW_ONE,
-                y: Fx::from_int((last_row + 1) * 10) - RAW_ONE,
+                x: Fx::from_int((last_col + 1) * 10) - RAW_1,
+                y: Fx::from_int((last_row + 1) * 10) - RAW_1,
             },
         }
     }
@@ -810,7 +731,7 @@ mod tests {
      {
         // Centre block: columns 42 to 53, rows 74 to 93, so (420, 740) to
         // (540 less raw 1, 940 less raw 1).
-        let rect = blocked_rect(&wall(480, 840, 40, 80));
+        let rect = blocked_rect(&wall(point(480, 840), 40, 80));
         assert_eq!(rect, rect_of_cells(42, 74, 53, 93));
         assert_eq!(rect.min, point(420, 740));
         assert_eq!(rect.max.x.raw(), 540 * 65_536 - 1);
@@ -879,8 +800,8 @@ mod tests {
                         let blocked = is_blocked(&alone, c);
                         let left = Fx::from_int(i32::try_from(col).unwrap() * 10);
                         let top = Fx::from_int(i32::try_from(row).unwrap() * 10);
-                        let right = left + Fx::from_int(10) - RAW_ONE;
-                        let bottom = top + Fx::from_int(10) - RAW_ONE;
+                        let right = left + Fx::from_int(10) - RAW_1;
+                        let bottom = top + Fx::from_int(10) - RAW_1;
                         let points = [
                             cell_centre(c),
                             Vec2 { x: left, y: top },
@@ -917,14 +838,11 @@ mod tests {
             for (i, a) in rects.iter().enumerate() {
                 // The far edges are raw 1 short of the cell edge.
                 assert!(a.min.x >= forty && a.min.y >= forty, "wall layout {number}");
-                assert!(width - (a.max.x + RAW_ONE) >= forty, "wall layout {number}");
-                assert!(
-                    height - (a.max.y + RAW_ONE) >= forty,
-                    "wall layout {number}"
-                );
+                assert!(width - (a.max.x + RAW_1) >= forty, "wall layout {number}");
+                assert!(height - (a.max.y + RAW_1) >= forty, "wall layout {number}");
                 for b in &rects[i + 1..] {
-                    let gap_x = (b.min.x - (a.max.x + RAW_ONE)).max(a.min.x - (b.max.x + RAW_ONE));
-                    let gap_y = (b.min.y - (a.max.y + RAW_ONE)).max(a.min.y - (b.max.y + RAW_ONE));
+                    let gap_x = (b.min.x - (a.max.x + RAW_1)).max(a.min.x - (b.max.x + RAW_1));
+                    let gap_y = (b.min.y - (a.max.y + RAW_1)).max(a.min.y - (b.max.y + RAW_1));
                     assert!(gap_x.max(gap_y) >= forty, "wall layout {number}");
                 }
             }
@@ -941,7 +859,7 @@ mod tests {
         // row 43; raw 1 left of it is the cell before.
         assert_eq!(blocking_wall(&walls, point(430, 430)), Some(0));
         let p = Vec2 {
-            x: Fx::from_int(430) - RAW_ONE,
+            x: Fx::from_int(430) - RAW_1,
             y: Fx::from_int(430),
         };
         assert_eq!(blocking_wall(&walls, p), None);
@@ -950,7 +868,7 @@ mod tests {
         assert_eq!(blocking_wall(&walls, point(480, 429)), None);
         assert_eq!(blocking_wall(&[], point(480, 504)), None);
         // Two walls that both hold the point: the first one is named.
-        let twice = [wall(480, 840, 40, 80), wall(480, 840, 40, 80)];
+        let twice = [wall(point(480, 840), 40, 80), wall(point(480, 840), 40, 80)];
         assert_eq!(blocking_wall(&twice, point(480, 840)), Some(0));
     }
 
@@ -1152,7 +1070,7 @@ mod tests {
     /// 40 each way, so cells 1 to 3 in each direction are blocked: a 3 x 3
     /// block in a 6 x 6 grid, with a ring of open cells around it.
     fn small_arena_with_block(units: Vec<Unit>) -> BattleState {
-        let mut state = battle(60, 60, vec![wall(25, 25, 0, 0)], &[0, 1], units);
+        let mut state = battle(60, 60, vec![wall(point(25, 25), 0, 0)], &[0, 1], units);
         build_fields(&mut state);
         state
     }
@@ -1198,7 +1116,7 @@ mod tests {
         // 50, grown by 15, is x -15 to 115 and y 35 to 65: rows 3 (centre 35)
         // to 6 (centre 65) are blocked in every column.
         let units = vec![unit(1, 0, point(55, 95)), unit(2, 1, point(55, 5))];
-        let mut state = battle(100, 100, vec![wall(50, 50, 50, 0)], &[0, 1], units);
+        let mut state = battle(100, 100, vec![wall(point(50, 50), 50, 0)], &[0, 1], units);
         build_fields(&mut state);
         // Team 0's unit is below the wall and its enemy above.
         for col in 0..10 {
@@ -1687,8 +1605,8 @@ mod tests {
         assert_eq!(cell_of(DUEL, point(-1, 25)), cell(0, 2));
         assert_eq!(cell_of(DUEL, point(25, -30)), cell(2, 0));
         let just_below = Vec2 {
-            x: Fx::ZERO - RAW_ONE,
-            y: Fx::ZERO - RAW_ONE,
+            x: Fx::ZERO - RAW_1,
+            y: Fx::ZERO - RAW_1,
         };
         assert_eq!(cell_of(DUEL, just_below), cell(0, 0));
     }
@@ -1696,7 +1614,7 @@ mod tests {
     #[test]
     fn an_arena_with_no_cells_has_empty_fields_and_nobody_moves() {
         let units = vec![unit(1, 0, point(0, 0)), unit(2, 1, point(5, 5))];
-        let mut state = battle(9, 9, vec![wall(5, 5, 1, 1)], &[0, 1], units);
+        let mut state = battle(9, 9, vec![wall(point(5, 5), 1, 1)], &[0, 1], units);
         build_fields(&mut state);
         assert_eq!(state.fields.len(), 2);
         assert!(state.fields.iter().all(|field| field.cells.is_empty()));

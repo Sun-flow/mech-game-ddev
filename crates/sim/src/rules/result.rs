@@ -206,13 +206,14 @@ mod tests {
     use crate::data::{LayoutId, Tech, UnitKind, WallLayoutId};
     use crate::num::{PackId, Slot, TeamId, UnitId};
     use crate::rules::match_state::test_support::{
-        battle, plan, planned_pack, planned_tech, point, unit, units,
+        battle, plan, planned_pack, planned_tech, unit, units,
     };
     use crate::rules::{
         MatchState, OwnedTech, PackTotals, PlanError, PlanFault, StatTotals, apply_plan,
         army_value, begin_round, new_match, validate_plan,
     };
     use crate::state::Unit;
+    use crate::testing::point;
 
     /// The tick at which a battle's time runs out (R8.15).
     const TIME_LIMIT: u32 = 2_700;

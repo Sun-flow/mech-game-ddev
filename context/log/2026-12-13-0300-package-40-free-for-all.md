@@ -14,7 +14,7 @@
   - `SPECS.md` 16.2, 16.4, 16.5, 16.9: readings pinned before the code (in the pull request for treemom).
 - Player-facing: none yet (no screen offers the free-for-all; package 43).
 - Compatibility: none. Duels are unchanged and the golden digests match.
-- Verified: `cargo fmt --check`, `cargo clippy --all-targets --locked -- -D warnings` clean; `cargo test --workspace --locked` 2,508 passed, 0 failed, 2 ignored; `python3 context/golden_digests.py` matches 795 lines; `check.py` passed. Linux only; Windows by CI.
+- Verified: `cargo fmt --check`, `cargo clippy --all-targets --locked -- -D warnings` clean; `cargo test --workspace --locked` 2,508 passed, 0 failed, 2 ignored, and 2,510 after merging `main` (the cleanup pass and the faster test gate); `python3 context/golden_digests.py` matches 795 lines; `check.py` passed. Linux only; Windows by CI.
 - Open:
   - treemom to confirm the `SPECS.md` readings, and whether a player who surrendered can win on points (asked in the project thread; built as yes).
   - A surrender that leaves one player and crosses the round's end can give clients different points and placings: R7.21's exception of two events crossing, now named in R16.3.
