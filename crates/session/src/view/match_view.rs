@@ -10,7 +10,9 @@ use sim::{MatchState, Slot, TeamId};
 use super::PlayMode;
 use super::phases::{BanView, BattleView, BuildStage, BuildView};
 use super::result::{GameOverView, ResultView};
+use super::round_robin::RoundRobinView;
 use crate::command::SurrenderBlocked;
+use crate::match_flow::WentOut;
 
 /// Every state from Ban to Game over: what all match screens share, and the
 /// phase the match is in.
@@ -52,6 +54,11 @@ pub struct MatchView<'a> {
     /// For the debug overlay (section 13.7): the status and the result code
     /// of the match so far. `None` until a round has finished.
     pub match_check: Option<MatchCheck>,
+    /// What a round robin's screens show besides (section 16.8): the
+    /// round's pairs, every board of the battle and how each board of every
+    /// round ended, as [`crate::match_flow::round_robin`] gives it. `None`
+    /// in every other mode.
+    pub round_robin: Option<RoundRobinView<'a>>,
 }
 
 /// How the last finished round was confirmed, for the debug overlay (section
@@ -115,6 +122,11 @@ pub struct PlayerView<'a> {
     /// life points of [`MatchView::state`] count; in a free-for-all those
     /// are not used.
     pub points: u32,
+    /// When and how the player went out of the match (R8.30, R16.11), once
+    /// they are out: what Game over's placings table says of them
+    /// ("0 LP in round n", "surrendered in round n", "forfeited in round
+    /// n"; section 16.7). `None` for a player still in.
+    pub went_out: Option<WentOut>,
 }
 
 /// What the escape menu offers in the present state (section 10.10, R7.21).

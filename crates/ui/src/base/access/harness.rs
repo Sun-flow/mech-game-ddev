@@ -911,6 +911,7 @@ impl SampleMatch {
             wants_rematch: false,
             gone: false,
             points: 0,
+            went_out: None,
         };
         View {
             place: Place::Match(MatchView {
@@ -928,6 +929,7 @@ impl SampleMatch {
                 last_digest: None,
                 last_round: None,
                 match_check: None,
+                round_robin: None,
             }),
             online,
         }

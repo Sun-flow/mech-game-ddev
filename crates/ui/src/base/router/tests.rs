@@ -157,6 +157,7 @@ fn game_over_phase() -> PhaseView<'static> {
         rounds: &[],
         statistics: &[],
         rematch_available: true,
+        placings: &[],
     })
 }
 

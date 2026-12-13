@@ -258,6 +258,7 @@ impl Replay {
                 rounds: &self.summaries,
                 statistics: &self.statistics,
                 rematch_available: false,
+                placings: &[],
             }),
             Stage::Broken => return None,
         };
@@ -274,6 +275,7 @@ impl Replay {
                 last_digest: self.last_digest,
                 last_round: self.last_round,
                 match_check: self.match_check,
+                round_robin: None,
             }),
             online: OnlineView::default(),
         })
@@ -295,6 +297,7 @@ impl Replay {
                 wants_rematch: false,
                 gone: false,
                 points: 0,
+                went_out: None,
             })
             .collect()
     }

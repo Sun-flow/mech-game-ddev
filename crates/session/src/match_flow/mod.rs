@@ -20,6 +20,7 @@ mod record;
 
 pub use fault::corrupt_if_due;
 pub(crate) use flow::{Flow, advance, command, is_decided, planning, start_ai_only_match, view};
+pub use flow::{OutHow, WentOut};
 pub use flow::{
     PairingHistory, PointsGain, at_battle_start, ban_vote, board_result, counted_units,
     create_board, damage_rows, half_turned, points_decision, points_gained, round_robin,

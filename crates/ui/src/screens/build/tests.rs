@@ -141,6 +141,7 @@ fn match_view<'a>(
         wants_rematch: false,
         gone: false,
         points: 0,
+        went_out: None,
     };
     View {
         place: Place::Match(MatchView {
@@ -164,6 +165,7 @@ fn match_view<'a>(
             last_digest: None,
             last_round: None,
             match_check: None,
+            round_robin: None,
         }),
         online: OnlineView::default(),
     }

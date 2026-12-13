@@ -189,6 +189,7 @@ fn over<'a>(
         rounds,
         statistics,
         rematch_available,
+        placings: &[],
     })
 }
 

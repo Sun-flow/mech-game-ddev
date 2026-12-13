@@ -108,6 +108,7 @@ fn players() -> Vec<PlayerView<'static>> {
             wants_rematch: false,
             gone: false,
             points: 0,
+            went_out: None,
         },
         PlayerView {
             slot: Slot(1),
@@ -119,6 +120,7 @@ fn players() -> Vec<PlayerView<'static>> {
             wants_rematch: true,
             gone: false,
             points: 0,
+            went_out: None,
         },
     ]
 }
@@ -142,6 +144,7 @@ fn match_view<'a>(state: &'a MatchState, phase: PhaseView<'a>) -> MatchView<'a> 
         }),
         last_round: None,
         match_check: None,
+        round_robin: None,
     }
 }
 
@@ -692,6 +695,7 @@ fn section_4_1_every_state_of_the_state_machine_has_a_view() {
         rounds: &[],
         statistics: &[],
         rematch_available: true,
+        placings: &[],
     });
 
     assert_eq!(ban.name(), PhaseName::Ban);
@@ -963,6 +967,7 @@ fn section_10_8_the_match_statistics_by_round() {
         rounds: &[],
         statistics: &statistics,
         rematch_available: false,
+        placings: &[],
     };
     assert_eq!(over.statistics.len(), 2);
 }

@@ -631,6 +631,7 @@ fn section_7_3_start_draws_the_match_id_and_opens_build_1() {
                     wants_rematch: false,
                     gone: false,
                     points: 0,
+                    went_out: None,
                 },
                 PlayerView {
                     slot: Slot(1),
@@ -643,6 +644,7 @@ fn section_7_3_start_draws_the_match_id_and_opens_build_1() {
                     wants_rematch: true,
                     gone: false,
                     points: 0,
+                    went_out: None,
                 },
             ],
             state: &state,
@@ -662,6 +664,7 @@ fn section_7_3_start_draws_the_match_id_and_opens_build_1() {
             // Section 13.7: "`None` until there is one."
             last_round: None,
             match_check: None,
+            round_robin: None,
         })
     );
 

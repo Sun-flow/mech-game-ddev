@@ -371,6 +371,7 @@ pub fn battle_view<'a>(
             last_digest: Some(runner.last_digest()),
             last_round: None,
             match_check: None,
+            round_robin: None,
         }),
         online: session::view::OnlineView::default(),
     }
