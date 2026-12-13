@@ -34,7 +34,10 @@ mod packs;
 mod placement;
 mod techs;
 
-pub use army::{CategoryCounts, LastRound, opposing_army, won_by_another_team};
+pub use army::CategoryCounts;
+pub use army::LastRound;
+pub use army::opposing_army;
+pub use army::won_by_another_team;
 
 use protocol::hash::MatchId;
 use protocol::message::AiBuilder;

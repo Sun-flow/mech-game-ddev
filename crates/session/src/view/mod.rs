@@ -21,20 +21,45 @@ mod result;
 mod round_robin;
 
 pub use lobby::LobbyView;
-pub use match_view::{
-    EscapeOptions, MatchCheck, MatchView, PhaseView, PlayerView, RoundCheck, TickDigest,
-};
-pub use online::{
-    Banner, ChatLine, ChatView, ConnectionStatus, HostingState, JoinState, OnlineView, SyncLine,
-};
-pub use phases::{BanStage, BanView, BattleView, BuildStage, BuildView, RevealedBan, TickFraction};
-pub use result::{
-    Confirmation, DamageRow, GameOverView, MatchEnd, PackDamage, PlayerRoundStatistics,
-    ResultClock, ResultView, RoundStatistics, RoundSummary,
-};
-pub use round_robin::{BoardOutcome, BoardView, RoundBoards, RoundRobinView};
+pub use match_view::EscapeOptions;
+pub use match_view::MatchCheck;
+pub use match_view::MatchView;
+pub use match_view::PhaseView;
+pub use match_view::PlayerView;
+pub use match_view::RoundCheck;
+pub use match_view::TickDigest;
+pub use online::Banner;
+pub use online::ChatLine;
+pub use online::ChatView;
+pub use online::ConnectionStatus;
+pub use online::HostingState;
+pub use online::JoinState;
+pub use online::OnlineView;
+pub use online::SyncLine;
+pub use phases::BanStage;
+pub use phases::BanView;
+pub use phases::BattleView;
+pub use phases::BuildStage;
+pub use phases::BuildView;
+pub use phases::RevealedBan;
+pub use phases::TickFraction;
+pub use result::Confirmation;
+pub use result::DamageRow;
+pub use result::GameOverView;
+pub use result::MatchEnd;
+pub use result::PackDamage;
+pub use result::PlayerRoundStatistics;
+pub use result::ResultClock;
+pub use result::ResultView;
+pub use result::RoundStatistics;
+pub use result::RoundSummary;
+pub use round_robin::BoardOutcome;
+pub use round_robin::BoardView;
+pub use round_robin::RoundBoards;
+pub use round_robin::RoundRobinView;
 
-pub use crate::match_flow::{OutHow, WentOut};
+pub use crate::match_flow::OutHow;
+pub use crate::match_flow::WentOut;
 
 /// The whole view: where the session is, and what an online session adds.
 #[derive(Clone, PartialEq, Eq, Debug)]

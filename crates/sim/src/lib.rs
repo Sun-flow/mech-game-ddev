@@ -50,17 +50,47 @@ pub mod state;
 #[cfg(test)]
 pub(crate) mod testing;
 
-pub use data::{
-    Category, Direction, LayoutId, ProjectileKind, SeatRow, Tech, UnitKind, UnitStats, Wall,
-    WallLayoutId,
-};
-pub use num::{Fx, PackId, ProjectileId, Rect, Rng, Slot, TeamId, UnitId, Vec2};
-pub use rules::{
-    LpLoss, MatchState, OwnedTech, PackTotals, PlacedPack, PlacementFault, PlanFault, PlannedPack,
-    PlannedTech, PlayerState, RoundOutcome, RoundPlan, RoundResult, StatTotals, TechFault,
-};
+pub use data::Category;
+pub use data::Direction;
+pub use data::LayoutId;
+pub use data::ProjectileKind;
+pub use data::SeatRow;
+pub use data::Tech;
+pub use data::UnitKind;
+pub use data::UnitStats;
+pub use data::Wall;
+pub use data::WallLayoutId;
+pub use num::Fx;
+pub use num::PackId;
+pub use num::ProjectileId;
+pub use num::Rect;
+pub use num::Rng;
+pub use num::Slot;
+pub use num::TeamId;
+pub use num::UnitId;
+pub use num::Vec2;
+pub use rules::LpLoss;
+pub use rules::MatchState;
+pub use rules::OwnedTech;
+pub use rules::PackTotals;
+pub use rules::PlacedPack;
+pub use rules::PlacementFault;
+pub use rules::PlanFault;
+pub use rules::PlannedPack;
+pub use rules::PlannedTech;
+pub use rules::PlayerState;
+pub use rules::RoundOutcome;
+pub use rules::RoundPlan;
+pub use rules::RoundResult;
+pub use rules::StatTotals;
+pub use rules::TechFault;
 pub use scenario::Scenario;
-pub use state::{
-    BattleEvent, BattlePlayer, BattleState, DistanceField, EffectiveStats, FieldCell, Projectile,
-    TechMask, Unit,
-};
+pub use state::BattleEvent;
+pub use state::BattlePlayer;
+pub use state::BattleState;
+pub use state::DistanceField;
+pub use state::EffectiveStats;
+pub use state::FieldCell;
+pub use state::Projectile;
+pub use state::TechMask;
+pub use state::Unit;

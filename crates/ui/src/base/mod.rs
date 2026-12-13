@@ -31,4 +31,5 @@ pub mod theme;
 
 /// Section 13.1 (Q296): the texts of the message box `game` shows when the
 /// game cannot start, the base's only texts used outside `ui`.
-pub use pieces::{CANNOT_START, CANNOT_START_LOG};
+pub use pieces::CANNOT_START;
+pub use pieces::CANNOT_START_LOG;

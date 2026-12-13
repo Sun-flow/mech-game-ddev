@@ -9,8 +9,10 @@ mod rate;
 mod timers;
 
 pub(crate) use attacks::make_attacks;
-pub(crate) use damage::{Blow, deal_damage};
+pub(crate) use damage::Blow;
+pub(crate) use damage::deal_damage;
 pub(crate) use interception::intercept_rockets;
 pub(crate) use launch::create_projectile;
-pub(crate) use rate::{attack_interval, attacks_per_second};
+pub(crate) use rate::attack_interval;
+pub(crate) use rate::attacks_per_second;
 pub(crate) use timers::count_down_timers;

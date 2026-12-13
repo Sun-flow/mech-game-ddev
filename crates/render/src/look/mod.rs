@@ -14,9 +14,13 @@ mod rows;
 
 use sim::UnitKind;
 
-pub use rows::{
-    inside_rim_mesh, kind_mesh, look, look_table, proportions, rim_mesh, world_colours,
-};
+pub use rows::inside_rim_mesh;
+pub use rows::kind_mesh;
+pub use rows::look;
+pub use rows::look_table;
+pub use rows::proportions;
+pub use rows::rim_mesh;
+pub use rows::world_colours;
 
 /// A colour as the spec's tables write it: `#E69F00`.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]

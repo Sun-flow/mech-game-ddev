@@ -23,7 +23,9 @@ mod state;
 mod traffic;
 mod view;
 
-pub(crate) use commands::{command, intercept};
+pub(crate) use commands::command;
+pub(crate) use commands::intercept;
 pub(crate) use state::Online;
-pub(crate) use traffic::{receive, send};
+pub(crate) use traffic::receive;
+pub(crate) use traffic::send;
 pub(crate) use view::view;

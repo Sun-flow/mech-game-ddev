@@ -37,20 +37,37 @@ pub mod view;
 /// The crate's items under the names the shared test table reads them by.
 #[cfg(test)]
 mod api {
-    pub(crate) use crate::{
-        Command, PresentationEvent, RandomSource, Refusal, ReportRequest, Session, SessionConfig,
-        TransportInput, TransportRequest, draft, view,
-    };
+    pub(crate) use crate::Command;
+    pub(crate) use crate::PresentationEvent;
+    pub(crate) use crate::RandomSource;
+    pub(crate) use crate::Refusal;
+    pub(crate) use crate::ReportRequest;
+    pub(crate) use crate::Session;
+    pub(crate) use crate::SessionConfig;
+    pub(crate) use crate::TransportInput;
+    pub(crate) use crate::TransportRequest;
+    pub(crate) use crate::draft;
+    pub(crate) use crate::view;
 }
 /// The table and helpers of `tests/support`, for the tests inside the crate.
 #[cfg(test)]
 #[path = "../tests/support/mod.rs"]
 mod support;
 
-pub use command::{Command, CommandOwner, Refusal, StartBlocked, SurrenderBlocked};
+pub use command::Command;
+pub use command::CommandOwner;
+pub use command::Refusal;
+pub use command::StartBlocked;
+pub use command::SurrenderBlocked;
 pub use constants::FLOW_CONSTANTS;
-pub use draft::{DraftEdit, DraftPlan, EditRefusal};
-pub use output::{Output, PresentationEvent, TransportInput, TransportRequest};
+pub use draft::DraftEdit;
+pub use draft::DraftPlan;
+pub use draft::EditRefusal;
+pub use output::Output;
+pub use output::PresentationEvent;
+pub use output::TransportInput;
+pub use output::TransportRequest;
 pub use random::RandomSource;
 pub use report::ReportRequest;
-pub use session::{Session, SessionConfig};
+pub use session::Session;
+pub use session::SessionConfig;

@@ -19,7 +19,8 @@ mod toolbar;
 // The Units guide (section 10.15) shows a kind's stats and techs in the
 // words and layout of the selected-pack panel.
 pub(crate) use panel::stats;
-pub(crate) use texts::{tech_effect, tech_name};
+pub(crate) use texts::tech_effect;
+pub(crate) use texts::tech_name;
 
 #[cfg(test)]
 mod tests;

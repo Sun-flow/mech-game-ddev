@@ -14,7 +14,10 @@
 
 mod rows;
 
-pub use rows::{pattern_mesh, pattern_proportions, team, team_table};
+pub use rows::pattern_mesh;
+pub use rows::pattern_proportions;
+pub use rows::team;
+pub use rows::team_table;
 
 use crate::look::Rgb;
 

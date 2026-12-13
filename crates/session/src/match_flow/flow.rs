@@ -28,12 +28,18 @@ use sim::{LayoutId, MatchState, Slot};
 pub(crate) use self::game::first_phase;
 use self::game::{Match, MatchPhase, MatchStep};
 use self::lobby::{Lobby, LobbyStep};
-pub use self::placings::{OutHow, WentOut};
-pub use self::points::{PointsGain, points_decision, points_gained};
-pub use self::round_robin::{
-    PairingHistory, board_result, counted_units, create_board, half_turned,
-};
-pub use self::statistics::{at_battle_start, damage_rows};
+pub use self::placings::OutHow;
+pub use self::placings::WentOut;
+pub use self::points::PointsGain;
+pub use self::points::points_decision;
+pub use self::points::points_gained;
+pub use self::round_robin::PairingHistory;
+pub use self::round_robin::board_result;
+pub use self::round_robin::counted_units;
+pub use self::round_robin::create_board;
+pub use self::round_robin::half_turned;
+pub use self::statistics::at_battle_start;
+pub use self::statistics::damage_rows;
 pub use self::vote::ban_vote;
 use super::record::MatchRecord;
 use crate::command::{Command, Refusal};
