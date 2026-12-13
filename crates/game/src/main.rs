@@ -8,6 +8,7 @@
 mod cli;
 mod clock;
 mod core;
+mod crash;
 mod display;
 mod feedback;
 mod input;
@@ -68,6 +69,9 @@ fn main() -> ExitCode {
             Arc::new(NoLog)
         }
     };
+    // Section 13.2 (Q295): from here on a panic leaves its cause in the
+    // diagnostics file.
+    crash::install(Arc::clone(&log));
     for event in startup::start_events(GAME_VERSION, start.reset) {
         log.event(event);
     }
