@@ -24,7 +24,8 @@ use crate::cli::Options;
 use crate::core::Core;
 
 pub use bench::Bench;
-pub use bench::phases::{Phase, PhaseWatch};
+pub use bench::phases::Phase;
+pub use bench::phases::PhaseWatch;
 pub use replay::Replay;
 pub use replay::load;
 pub use replay::read_match_file;

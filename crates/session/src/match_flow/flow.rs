@@ -25,10 +25,16 @@ use protocol::message::{self as wire, AiBuilder, PhaseKind};
 use protocol::{MatchId, Message};
 use sim::{LayoutId, MatchState, Slot};
 
-pub(crate) use self::facts::{
-    At, at, context, first_phase_awaited, has_person, lobby_state, match_id, others_are_gone,
-    out_player_may_follow, phase_that_follows,
-};
+pub(crate) use self::facts::At;
+pub(crate) use self::facts::at;
+pub(crate) use self::facts::context;
+pub(crate) use self::facts::first_phase_awaited;
+pub(crate) use self::facts::has_person;
+pub(crate) use self::facts::lobby_state;
+pub(crate) use self::facts::match_id;
+pub(crate) use self::facts::others_are_gone;
+pub(crate) use self::facts::out_player_may_follow;
+pub(crate) use self::facts::phase_that_follows;
 use self::game::{Match, MatchPhase, MatchStep, first_phase};
 use self::lobby::{Lobby, LobbyStep};
 pub use self::placings::OutHow;
