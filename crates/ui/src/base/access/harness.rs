@@ -721,8 +721,9 @@ pub(crate) fn arrow_walk_down<S>(harness: &mut Harness<'_, S>) -> Result<Vec<Str
 /// build; the layout checks still run at every whole per cent.
 pub(crate) const TAB_CYCLE_EVERY_PERCENT: u32 = 5;
 
-/// Where the checks of [`check_screen_with`] run. A test that does not take
-/// [`Checks::STANDARD`] keeps the cover it was written with.
+/// Where the checks of [`check_screen_with`] run. Every screen walks the Tab
+/// cycle at every fifth scale (Q292) with [`Checks::STANDARD`], or at fewer
+/// with the Feedback screen's [`Checks::SETTLED_AT_EVERY_QUARTER`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Checks {
     /// The screen is laid out and its targets measured at every scale that
@@ -741,13 +742,6 @@ impl Checks {
     pub const STANDARD: Checks = Checks {
         layout_every_percent: scale::SCALE_STEP_PERCENT,
         tab_every_percent: TAB_CYCLE_EVERY_PERCENT,
-        settle: false,
-    };
-
-    /// Every whole per cent, with the Tab cycle at each one.
-    pub const TAB_AT_EVERY_SCALE: Checks = Checks {
-        layout_every_percent: scale::SCALE_STEP_PERCENT,
-        tab_every_percent: scale::SCALE_STEP_PERCENT,
         settle: false,
     };
 
@@ -846,15 +840,14 @@ pub(crate) fn check_screen_with<'a, S: 'a>(
 }
 
 /// The checks of [`check_screen`] with the debug tools on, which show the
-/// verification texts (section 10.1, Q203), and with the Tab cycle walked
-/// at every whole per cent.
+/// verification texts (section 10.1, Q203).
 pub(crate) fn check_screen_with_debug_tools<S: 'static>(
     view: &View<'_>,
     make_state: impl Fn() -> S,
     show: fn(&mut ScreenContext<'_, '_>, &mut S),
 ) {
     let fixture = with_debug_tools(Fixture::default());
-    check_screen_with(view, &fixture, Checks::TAB_AT_EVERY_SCALE, make_state, show);
+    check_screen_with(view, &fixture, Checks::STANDARD, make_state, show);
 }
 
 /// The match the mockups show (`context/design/mockups/README.md`): Kestrel

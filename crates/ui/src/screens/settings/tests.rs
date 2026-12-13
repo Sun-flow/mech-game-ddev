@@ -173,13 +173,7 @@ fn r11_8_every_question_passes_the_checks() {
     );
     let mut fixture = Fixture::default();
     fixture.app.display_confirmation_s = Some(10);
-    check_screen_with(
-        &view,
-        &fixture,
-        Checks::TAB_AT_EVERY_SCALE,
-        State::default,
-        show,
-    );
+    check_screen_with(&view, &fixture, Checks::STANDARD, State::default, show);
 }
 
 /// Section 10.9: with exclusive mode staged the resolution row is shown,
@@ -198,22 +192,10 @@ fn r11_8_the_display_page_in_every_mode_passes_the_checks() {
             refresh_mhz: 60_000,
         }],
     }]));
-    check_screen_with(
-        &view,
-        &fixture,
-        Checks::TAB_AT_EVERY_SCALE,
-        State::default,
-        show,
-    );
+    check_screen_with(&view, &fixture, Checks::STANDARD, State::default, show);
     let mut fixture = Fixture::default();
     fixture.app.exclusive_available = false;
-    check_screen_with(
-        &view,
-        &fixture,
-        Checks::TAB_AT_EVERY_SCALE,
-        State::default,
-        show,
-    );
+    check_screen_with(&view, &fixture, Checks::STANDARD, State::default, show);
 }
 
 // ---------------------------------------------------------------------------
