@@ -21,12 +21,12 @@ VERSION = "Version 0.3.0"
 
 # (group, when, mode, players, rounds, outcome, playable)
 FILES = [
-    ("Saved", "13 Dec 2026, 14:05", "Online duel", "2 players", "6 rounds", "Player 1 won", True),
-    ("Saved", "12 Dec 2026, 21:40", "Duel against the AI", "2 players", "4 rounds", "Player 2 won", True),
-    ("Saved", "11 Dec 2026, 18:12", "Online duel", "2 players", "5 rounds", None, False),
-    ("Recent", "13 Dec 2026, 15:30", "Duel against the AI", "2 players", "3 rounds", "Not finished", True),
-    ("Recent", "13 Dec 2026, 13:22", "Online duel", "2 players", "7 rounds", "Draw", True),
-    ("Recent", "13 Dec 2026, 12:51", "Online duel", "2 players", "5 rounds", "Player 1 won", True),
+    ("Saved", "13 Dec 2026, 14:05", "Duel", "Kestrel vs Halcyon", "6 rounds", "Kestrel won", True),
+    ("Saved", "12 Dec 2026, 21:40", "Duel against the AI", "Kestrel vs Bastion", "4 rounds", "Bastion won", True),
+    ("Saved", "11 Dec 2026, 18:12", "", "", "", None, False),
+    ("Recent", "13 Dec 2026, 15:30", "Duel against the AI", "Kestrel vs Osprey", "3 rounds", "Not finished", True),
+    ("Recent", "13 Dec 2026, 13:22", "Duel", "Marlin vs Kestrel", "7 rounds", "Draw", True),
+    ("Recent", "13 Dec 2026, 12:51", "Duel", "Kestrel vs Halcyon", "5 rounds", "Halcyon won", True),
 ]
 CHOSEN = 0
 
