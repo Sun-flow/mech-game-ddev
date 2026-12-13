@@ -26,6 +26,9 @@ How these notes are kept:
 | New | Install | If the game cannot open its window or its graphics, a message box now says so and where the log is. Before, nothing appeared. |
 | Fixed | Online | Pressing Host match or Connect no longer freezes the window while the connection is set up. |
 | New | Screens | Replays on the main menu lists the matches you saved and the 20 most recent ones, with the players' names, the mode and the result. Watch plays one in the game and brings you back to the list; Save keeps a recent one for good. Matches from an older version are listed but cannot be watched. |
+| Changed | Screens | Attack speed is written the same way on every screen, with a decimal, as "1.0". |
+| New | Screens | The ban timer and the build timer turn red, with a warning sign, for their last 10 seconds. |
+| New | Controls | Resting the pointer on a battle speed button shows the keys that make the battle faster and slower. |
 
 ## 0.3.0 (2026-12-12)
 
