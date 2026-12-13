@@ -343,7 +343,7 @@ fn cards(ui: &mut Ui, parts: Parts<'_, '_>, ban: &BanView<'_>, state: &mut State
                         if pack(*kind).tier != tier {
                             continue;
                         }
-                        let facts = card_facts(*kind, ban, choosing);
+                        let facts = card_facts(*kind, ban, &parts.in_match.state.banned, choosing);
                         let response = if facts.enabled {
                             let response = state.cards.item(
                                 ui,
@@ -459,13 +459,21 @@ fn nearest_card(rects: &[Rect], from: Rect, direction: f32) -> Option<usize> {
         .map(|(index, _)| index)
 }
 
-/// What a card shows in the present stage.
-fn card_facts<'v>(kind: UnitKind, ban: &BanView<'v>, choosing: bool) -> CardFacts<'v> {
+/// What a card shows in the present stage. Once revealed a card is banned
+/// when the match bans its kind (`banned`, the match state's): with more
+/// than two players the vote bans at most 4 of the kinds named (R16.10),
+/// and every player who named the kind is listed on its card all the same.
+fn card_facts<'v>(
+    kind: UnitKind,
+    ban: &BanView<'v>,
+    banned: &[UnitKind],
+    choosing: bool,
+) -> CardFacts<'v> {
     match ban.stage {
         BanStage::Revealed(revealed) => {
             let by: Vec<&RevealedBan> = revealed.iter().filter(|ban| ban.kind == kind).collect();
             CardFacts {
-                banned: !by.is_empty(),
+                banned: banned.contains(&kind),
                 by,
                 enabled: false,
             }

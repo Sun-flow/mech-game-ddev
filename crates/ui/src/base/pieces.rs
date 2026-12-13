@@ -30,14 +30,22 @@
 //! screen in its context: `render`'s tables in the game, rows built by hand
 //! in the tests.
 
+mod boards;
 mod chat;
+mod standings;
 
 #[cfg(test)]
 mod tests;
 
+pub use boards::{
+    BoardTabs, board_tabs, own_board, shown_board, shown_board_view, step_boards, tab_order,
+};
 #[cfg(test)]
 use chat::chat_players;
 pub(crate) use chat::{ChatState, closed_chat_top, show_chat, show_docked_chat};
+pub use standings::{
+    copy_of, is_free_for_all, is_larger, is_round_robin, opponent, own_pair, standings,
+};
 
 use egui::epaint::Mesh;
 use egui::{
@@ -83,6 +91,32 @@ texts! {
 
     /// The LP strip: a player's life points, "2,602 LP".
     pub(crate) const LIFE_POINTS: TextEntry = entry("base.life_points", "N LP");
+
+    /// Section 16.8: after every player's points in a free-for-all's top
+    /// bar, the points that win (R16.3).
+    pub const OF_POINTS: TextEntry = entry("base.of_points", "of N");
+
+    /// Section 16.8: the heading of the standings list, which folds it.
+    pub const STANDINGS: TextEntry = entry("base.standings", "Standings");
+
+    /// Section 16.8 (the mockups): after the local player's name in the
+    /// standings list.
+    pub const YOU: TextEntry = entry("base.standings.you", "you");
+
+    /// Section 16.8: a player who is out, in the standings list.
+    pub const OUT: TextEntry = entry("base.standings.out", "out");
+
+    /// Section 16.8: a round robin's board, in the standings list and the
+    /// Result screen's blocks.
+    pub const BOARD: TextEntry = entry("base.board", "Board N");
+
+    /// Section 16.8: what an unpaired player fights in a round robin
+    /// (R16.5), in the standings list and the board tabs.
+    pub const COPY_OF: TextEntry = entry("base.copy_of", "copy of NAME");
+
+    /// Section 16.8 (Q277): a round robin's board tab, its number and both
+    /// names: "2 Kestrel v Halcyon", "4 Anvil v copy of Osprey".
+    pub const BOARD_TAB: TextEntry = entry("base.board_tab", "N NAME v OTHER");
 
     /// Section 10.1, "Banner".
     pub(crate) const BANNER_WAITING_FOR_OTHERS: TextEntry = entry(
@@ -677,21 +711,47 @@ pub(crate) fn hud_order<'v>(view: &'v MatchView<'v>) -> Vec<&'v session::view::P
 
 /// Adds the LP strip: for each player, local first, the swatch, the name
 /// and the life points ("Kestrel 2,602 LP"), laid out in the direction of
-/// `ui`'s layout.
-pub(crate) fn lp_strip(
+/// `ui`'s layout. Section 16.8: in a round robin the local player's LP
+/// only; in a free-for-all every player's points, local first and the
+/// others in slot order, then "of 3,000".
+pub fn lp_strip(
     ui: &mut Ui,
     looks: &Looks,
     view: &MatchView<'_>,
     weight: TeamPatterns,
 ) -> Response {
-    let players = hud_order(view);
+    let mut players = hud_order(view);
+    if is_round_robin(view) {
+        players.truncate(1);
+    }
+    let points = is_free_for_all(view);
+    let of_points = fill(
+        &OF_POINTS,
+        &[(
+            NUMBER,
+            &thousands(i64::from(
+                sim::data::rule_constants().free_for_all_winning_points,
+            )),
+        )],
+    );
     let right_to_left = !ui.layout().prefer_right_to_left();
     let order: Vec<_> = if right_to_left {
         players
     } else {
         players.into_iter().rev().collect()
     };
+    let small_of_points = |ui: &mut Ui| {
+        ui.label(
+            RichText::new(of_points.as_str())
+                .small()
+                .color(colour(COLOURS.muted_text)),
+        );
+    };
     ui.scope(|ui| {
+        if points && ui.layout().prefer_right_to_left() {
+            small_of_points(ui);
+            ui.add_space(ITEM_SPACING_POINTS);
+        }
         for player in order {
             let lp = view
                 .state
@@ -699,7 +759,11 @@ pub(crate) fn lp_strip(
                 .iter()
                 .find(|state| state.slot == player.slot)
                 .map_or(0, |state| state.lp);
-            let lp_text = fill(&LIFE_POINTS, &[(NUMBER, &thousands(i64::from(lp)))]);
+            let lp_text = if points {
+                thousands(i64::from(player.points))
+            } else {
+                fill(&LIFE_POINTS, &[(NUMBER, &thousands(i64::from(lp)))])
+            };
             let name = display_name(player.name, player.slot);
             ui.scope(|ui| {
                 ui.spacing_mut().item_spacing.x = ITEM_SPACING_POINTS;
@@ -714,6 +778,9 @@ pub(crate) fn lp_strip(
                 }
             });
             ui.add_space(ITEM_SPACING_POINTS * 3.0);
+        }
+        if points && !ui.layout().prefer_right_to_left() {
+            small_of_points(ui);
         }
     })
     .response

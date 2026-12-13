@@ -30,7 +30,7 @@ use crate::command::Command;
 use crate::constants::FLOW_CONSTANTS;
 use crate::random::RandomSource;
 use crate::session::{Session, SessionConfig};
-use crate::view::{MatchEnd, MatchView, PhaseView, Place};
+use crate::view::{MatchEnd, MatchView, OutHow, PhaseView, Place, WentOut};
 
 // ---------------------------------------------------------------------------
 // The pure functions.
@@ -464,18 +464,32 @@ impl Client {
             .expect("a round_result")
     }
 
-    /// The placings of `match_ended`, as (player, place) pairs.
+    /// The placings of `match_ended`, as (player, place) pairs. Game
+    /// over's view holds the same list, for its placings table (section
+    /// 16.7).
     fn placings(&self) -> Vec<(u8, u8)> {
-        self.events
+        let logged = self
+            .events
             .iter()
             .find_map(|event| match &event.kind {
                 EventKind::MatchEnded { placings, .. } => Some(placings.clone()),
                 _ => None,
             })
-            .expect("a match_ended")
+            .expect("a match_ended");
+        let shown = self.in_match(|view| match &view.phase {
+            PhaseView::GameOver(over) => over.placings.to_vec(),
+            other => panic!("not on Game over: {other:?}"),
+        });
+        assert_eq!(shown, logged, "Game over's view shows the placings logged");
+        logged
             .iter()
             .map(|Placing { player, place }| (player.0, *place))
             .collect()
+    }
+
+    /// How each player went out, as the view shows it, in slot order.
+    fn went_out(&self) -> Vec<Option<WentOut>> {
+        self.in_match(|view| view.players.iter().map(|player| player.went_out).collect())
     }
 }
 
@@ -773,4 +787,14 @@ fn r16_3_the_last_player_left_wins_whatever_the_points() {
     // They keep their points, and are placed by them below the winner.
     assert_eq!(client.points(), [500, 20, 900, 20]);
     assert_eq!(client.placings(), [(1, 1), (2, 2), (0, 3), (3, 4)]);
+    // Section 16.7: Game over says how each went out, "surrendered in
+    // round n"; the winner never went out.
+    let surrendered = Some(WentOut {
+        round: 1,
+        how: OutHow::Surrender,
+    });
+    assert_eq!(
+        client.went_out(),
+        [surrendered, None, surrendered, surrendered]
+    );
 }

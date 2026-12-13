@@ -54,6 +54,11 @@ pub enum Action {
     BattleInspectNext,
     /// `battle.inspect_previous`.
     BattleInspectPrevious,
+    /// `battle.next_board`: a round robin's next board tab (section 16.8).
+    BattleNextBoard,
+    /// `battle.previous_board`: a round robin's previous board tab (section
+    /// 16.8).
+    BattlePreviousBoard,
     /// `chat.open`.
     ChatOpen,
     /// `gameover.rematch`.
@@ -70,7 +75,7 @@ pub enum Action {
 
 impl Action {
     /// The number of actions.
-    pub const COUNT: usize = 27;
+    pub const COUNT: usize = 29;
 
     /// Every action in the order of the table of section 12.10.
     pub const ALL: [Action; Action::COUNT] = [
@@ -95,6 +100,8 @@ impl Action {
         Action::BattleSpeedDown,
         Action::BattleInspectNext,
         Action::BattleInspectPrevious,
+        Action::BattleNextBoard,
+        Action::BattlePreviousBoard,
         Action::ChatOpen,
         Action::GameoverRematch,
         Action::DisplayToggleFullscreen,
@@ -314,6 +321,18 @@ const ROWS: [(Action, &str, &str, ActiveWhen); Action::COUNT] = [
         Action::BattleInspectPrevious,
         "battle.inspect_previous",
         "Comma",
+        ActiveWhen::Battle,
+    ),
+    (
+        Action::BattleNextBoard,
+        "battle.next_board",
+        "PageDown",
+        ActiveWhen::Battle,
+    ),
+    (
+        Action::BattlePreviousBoard,
+        "battle.previous_board",
+        "PageUp",
         ActiveWhen::Battle,
     ),
     (Action::ChatOpen, "chat.open", "KeyT", ActiveWhen::Chat),

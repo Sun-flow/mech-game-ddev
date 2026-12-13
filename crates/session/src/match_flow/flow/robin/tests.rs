@@ -121,9 +121,14 @@ impl Rig {
     }
 
     fn board_in_view(&self) -> Option<u8> {
-        round_robin(&self.session)
-            .expect("a round robin")
-            .board_in_view
+        let view = round_robin(&self.session).expect("a round robin");
+        // The view of the match carries the same, for the screens of
+        // section 16.8.
+        match self.session.view().place {
+            Place::Match(in_match) => assert_eq!(in_match.round_robin.as_deref(), Some(&view)),
+            other => panic!("not in a match: {other:?}"),
+        }
+        view.board_in_view
     }
 
     fn boards(&self) -> Vec<Shown> {

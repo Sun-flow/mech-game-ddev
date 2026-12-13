@@ -165,6 +165,7 @@ impl Match {
         // and in the match file.
         let placings = self.placings(end.winner_team);
         self.record.set_outcome(&end, file_placings(&placings));
+        self.placings.clone_from(&placings);
         self.log(
             ctx,
             EventKind::PhaseStarted {

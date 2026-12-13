@@ -3,7 +3,7 @@
 
 use camera::{Camera, Eased, ViewRect, WorldPoint, world_to_screen};
 use egui::{Key, Modifiers};
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use protocol::message::{BattleSpeed, SeatKind};
 use session::view::{
     BattleView, ChatLine, ChatView, OnlineView, PhaseView, Place, PlayMode, SyncLine, TickFraction,
@@ -16,8 +16,9 @@ use sim::{BattleEvent, BattleState, Fx, PlacedPack, Slot, UnitId, Vec2};
 
 use super::*;
 use crate::base::access::harness::{
-    Driven, Fixture, SampleMatch, arrow_walk_across, check_screen, check_screen_with_debug_tools,
-    drive, driven_harness, focused_label, press, shows, shows_part, stops, with_debug_tools,
+    Driven, Fixture, LargerMatch, SampleMatch, arrow_walk_across, check_screen,
+    check_screen_with_debug_tools, drive, driven_harness, focused_label, press, shows, shows_part,
+    stops, with_debug_tools,
 };
 use crate::base::context::ScreenContext;
 use crate::base::pieces::{ChatState, show_chat};
@@ -783,4 +784,209 @@ fn a124_a_clicked_unit_keeps_its_card() {
     assert_eq!(selected(&harness), Some(UnitId(4)));
     press(&mut harness, Modifiers::NONE, Key::Escape);
     assert_eq!(selected(&harness), None);
+}
+
+// ---------------------------------------------------------------------------
+// Section 16.8: the larger battles.
+// ---------------------------------------------------------------------------
+
+/// The mockups' round robin in battle: the session shows Kestrel's own
+/// board, board 2.
+fn round_robin_phase(sample: &LargerMatch) -> PhaseView<'_> {
+    PhaseView::Battle(BattleView {
+        round: 5,
+        attempt: 0,
+        battle: &sample.boards[1].battle,
+        previous_positions: &[],
+        tick_fraction: TickFraction {
+            numerator: 0,
+            denominator: 1,
+        },
+        speed_in_use: BattleSpeed::X1,
+    })
+}
+
+/// The labels of the board tabs, left to right.
+fn tab_labels<S>(harness: &egui_kittest::Harness<'_, S>) -> Vec<String> {
+    let mut tabs: Vec<(f32, String)> = harness
+        .query_all_by_role(egui::accesskit::Role::Tab)
+        .map(|node| {
+            (
+                node.rect().left(),
+                node.accesskit_node()
+                    .label()
+                    .unwrap_or_default()
+                    .to_string(),
+            )
+        })
+        .collect();
+    tabs.sort_by(|a, b| a.0.total_cmp(&b.0));
+    tabs.into_iter().map(|(_, label)| label).collect()
+}
+
+/// The board tab that is drawn pressed.
+fn pressed_tab<S>(harness: &egui_kittest::Harness<'_, S>) -> Option<String> {
+    harness
+        .query_all_by_role(egui::accesskit::Role::Tab)
+        .find(|node| node.accesskit_node().data().toggled() == Some(egui::accesskit::Toggled::True))
+        .map(|node| {
+            node.accesskit_node()
+                .label()
+                .unwrap_or_default()
+                .to_string()
+        })
+}
+
+/// Section 16.8 (Q277): a round robin's battle has a row of board tabs in
+/// the top bar, one per board, each with both names, "4 Anvil v copy of
+/// Osprey"; the local player's own board first and drawn pressed, as the
+/// board in view; the board is reported to `game`.
+#[test]
+fn section_16_8_the_board_tabs() {
+    let sample = LargerMatch::round_robin();
+    let view = sample.view(round_robin_phase(&sample), online(None));
+    let mut harness = driven_harness(&view, fixture(), show);
+    assert_eq!(
+        tab_labels(&harness),
+        [
+            "2 Kestrel v Halcyon",
+            "1 Osprey v Bastion",
+            "3 Marlin v Talon",
+            "4 Anvil v copy of Osprey",
+        ]
+    );
+    assert_eq!(
+        pressed_tab(&harness).as_deref(),
+        Some("2 Kestrel v Halcyon")
+    );
+    assert_eq!(harness.state().state.board_in_view, Some(2));
+    let bar_bottom = harness.get_by_label("Round 5").rect().bottom();
+    for label in tab_labels(&harness) {
+        let tab = harness.get_by_label(&label).rect();
+        assert!(tab.bottom() < bar_bottom + 12.0, "`{label}` in the top bar");
+    }
+    // The tabs are one stop, on the board in view.
+    let stops = stops(&mut harness);
+    assert_eq!(
+        stops.iter().filter(|stop| stop.contains(" v ")).count(),
+        1,
+        "{stops:?}"
+    );
+    assert!(
+        stops.contains(&"2 Kestrel v Halcyon".to_string()),
+        "{stops:?}"
+    );
+}
+
+/// Section 16.8: a tab shows its board; `battle.next_board` and
+/// `battle.previous_board` step through the tabs, going round at the ends;
+/// the units-alive list shows the players of the board in view.
+#[test]
+fn section_16_8_a_tab_or_page_down_shows_another_board() {
+    let sample = LargerMatch::round_robin();
+    let view = sample.view(round_robin_phase(&sample), online(None));
+    let mut harness = driven_harness(&view, fixture(), show);
+    // Bastion is named once, in the standings, while board 2 is shown.
+    assert_eq!(harness.query_all_by_label("Bastion").count(), 1);
+    harness.get_by_label("1 Osprey v Bastion").click();
+    harness.run_ok();
+    assert_eq!(harness.state().state.board_in_view, Some(1));
+    assert_eq!(pressed_tab(&harness).as_deref(), Some("1 Osprey v Bastion"));
+    assert_eq!(
+        harness.query_all_by_label("Bastion").count(),
+        2,
+        "the units-alive list names the board's players"
+    );
+    let step = |harness: &mut Driven_<'_>, action: Action| {
+        harness.state_mut().state.actions = vec![action];
+        harness.run_ok();
+        harness.state().state.board_in_view
+    };
+    assert_eq!(step(&mut harness, Action::BattleNextBoard), Some(3));
+    assert_eq!(step(&mut harness, Action::BattleNextBoard), Some(4));
+    // A copy is named as one in the units-alive list.
+    assert_eq!(harness.query_all_by_label("copy of Osprey").count(), 2);
+    assert_eq!(step(&mut harness, Action::BattleNextBoard), Some(2));
+    assert_eq!(step(&mut harness, Action::BattlePreviousBoard), Some(4));
+    assert_eq!(step(&mut harness, Action::BattlePreviousBoard), Some(3));
+}
+
+type Driven_<'a> = egui_kittest::Harness<
+    'a,
+    crate::base::access::harness::Shown<crate::base::access::harness::Driven<State>>,
+>;
+
+/// Section 16.8: "A player who is out starts on board 1", and with no board
+/// of their own the tabs are in board order.
+#[test]
+fn section_16_8_a_player_who_is_out_starts_on_board_1() {
+    let mut sample = LargerMatch::round_robin();
+    sample.state.players[0].out = true;
+    sample.board_in_view = Some(1);
+    let view = sample.view(round_robin_phase(&sample), online(None));
+    let harness = driven_harness(&view, fixture(), show);
+    assert_eq!(
+        tab_labels(&harness).first().map(String::as_str),
+        Some("1 Osprey v Bastion")
+    );
+    assert_eq!(harness.state().state.board_in_view, Some(1));
+    assert_eq!(pressed_tab(&harness).as_deref(), Some("1 Osprey v Bastion"));
+}
+
+/// The presentation events are those of the player's own board: another
+/// board shows no damage numbers, and changing board starts with none.
+#[test]
+fn section_16_8_no_damage_numbers_on_another_board() {
+    let sample = LargerMatch::round_robin();
+    let view = sample.view(round_robin_phase(&sample), online(None));
+    let mut on = fixture();
+    on.settings.interface.damage_numbers = true;
+    let mut harness = driven_harness(&view, on, show);
+    let kestrel = sample.boards[1].battle.units[0];
+    let event = || {
+        PresentationEvent::Battle(BattleEvent::Hit {
+            victim: kestrel.id,
+            attacker: kestrel.id,
+            removed: Fx::from_int(40),
+            pos: kestrel.pos,
+        })
+    };
+    harness.state_mut().state.events = vec![event()];
+    harness.run_ok();
+    assert_eq!(harness.state().state.state.numbers.len(), 1);
+    harness.state_mut().state.actions = vec![Action::BattleNextBoard];
+    harness.run_ok();
+    assert!(harness.state().state.state.numbers.is_empty());
+    harness.state_mut().state.events = vec![event()];
+    harness.run_ok();
+    assert!(harness.state().state.state.numbers.is_empty());
+}
+
+/// Section 16.8: no tabs and no board outside a round robin; a
+/// free-for-all's units-alive list has every player.
+#[test]
+fn section_16_8_a_free_for_all_has_no_tabs() {
+    let sample = LargerMatch::free_for_all();
+    let battle = sim::state::create_battle(&sample.state, 1);
+    let view = sample.view(battle_phase(&battle, BattleSpeed::X1), online(None));
+    let harness = driven_harness(&view, fixture(), show);
+    assert!(tab_labels(&harness).is_empty());
+    assert_eq!(harness.state().state.board_in_view, None);
+    assert!(shows(&harness, "Standings"));
+    for name in ["Kestrel", "Halcyon", "Marlin", "Anvil"] {
+        // The top bar, the standings and the units-alive list.
+        assert_eq!(harness.query_all_by_label(name).count(), 3, "{name}");
+    }
+}
+
+/// R11.8: a round robin's and a free-for-all's battles pass the checks.
+#[test]
+fn r11_8_the_larger_battles_pass_the_checks() {
+    let sample = LargerMatch::round_robin();
+    let view = sample.view(round_robin_phase(&sample), online(None));
+    check_screen(&view, State::default, show);
+    let sample = LargerMatch::free_for_all();
+    let battle = sim::state::create_battle(&sample.state, 1);
+    let view = sample.view(battle_phase(&battle, BattleSpeed::X1), online(None));
+    check_screen(&view, State::default, show);
 }

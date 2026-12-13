@@ -27,7 +27,13 @@ texts! {
     /// The value of "Packs": bought this round of the most a round allows.
     pub(crate) const PACK_COUNT: TextEntry = entry("build.pack_count", "N / M");
     /// The army value (R8.26).
-    pub(crate) const ARMY_VALUE: TextEntry = entry("build.army_value", "Army value");
+    pub const ARMY_VALUE: TextEntry = entry("build.army_value", "Army value");
+    /// Section 16.8: a round robin's board and opponent, followed by the
+    /// opponent's swatch and name.
+    pub const BOARD_AGAINST: TextEntry = entry("build.board_against", "Board N against");
+    /// Section 16.8: an unpaired player's board, against a copy (R16.5).
+    pub const BOARD_AGAINST_COPY: TextEntry =
+        entry("build.board_against_copy", "Board N against a copy of NAME");
 
     // ---------------------------------------------------------------------------
     // The shop.

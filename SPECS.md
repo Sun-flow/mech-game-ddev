@@ -1504,6 +1504,7 @@ Every rebindable control is a named action in one table in the `settings` crate 
 | `build.lock_in` | Ctrl+Enter; none | Build |
 | `battle.speed_up`, `battle.speed_down` | ] and [; none | Battle |
 | `battle.inspect_next`, `battle.inspect_previous` | . and ,; none | Battle |
+| `battle.next_board`, `battle.previous_board` | Page Down and Page Up; none | Battle (section 16.8: a round robin's board tabs; nothing in another mode) |
 | `chat.open` | T; none | Lobby and every state of an online match |
 | `gameover.rematch` | R; none | Game over |
 | `display.toggle_fullscreen` | F11; none | everywhere |
