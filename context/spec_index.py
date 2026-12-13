@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+"""Print the index by source of the spec's decisions table.
+
+The decisions table (`SPECS-decisions.md`, section 3 of `SPECS.md`) names,
+in its Source column, the questions (Q), legacy rows (L) and design rows (D)
+each decision comes from. This prints the other direction: each source with
+the decisions that carry it. It is printed, never committed, so parallel
+branches that add decisions never conflict over it.
+
+    python3 context/spec_index.py            # the whole index
+    python3 context/spec_index.py Q260 L8    # only these sources
+
+Read-only. Standard library only.
+"""
+
+import os
+import re
+import subprocess
+import sys
+
+TABLE_FILE = "SPECS-decisions.md"
+ROW = re.compile(r"^\|\s*(A\d+)\s*\|")
+SOURCE_ID = re.compile(r"\b([QLD])(\d+)\b")
+SOURCE_RANGE = re.compile(r"\b([QLD])(\d+)\s*(?:-|–|to)\s*([QLD])(\d+)\b")
+GROUPS = (("Q", "Questions"), ("L", "Legacy rows"), ("D", "Design rows"))
+
+
+def sources_of(cell):
+    """Every Q, L or D number in a Source cell, ranges expanded."""
+    found = {(letter, int(number)) for letter, number in SOURCE_ID.findall(cell)}
+    for first, low, second, high in SOURCE_RANGE.findall(cell):
+        if first == second:
+            found |= {(first, n) for n in range(int(low), int(high) + 1)}
+    return found
+
+
+def build_index(text):
+    """{(letter, number): [decision numbers]} from the decisions table."""
+    index = {}
+    for line in text.splitlines():
+        match = ROW.match(line)
+        if not match:
+            continue
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if len(cells) < 3:
+            continue
+        decision = int(match.group(1)[1:])
+        for source in sources_of(cells[2]):
+            index.setdefault(source, set()).add(decision)
+    return {source: sorted(found) for source, found in index.items()}
+
+
+def format_index(index, only=None):
+    lines = []
+    for letter, name in GROUPS:
+        items = sorted(
+            (number, decisions)
+            for (source_letter, number), decisions in index.items()
+            if source_letter == letter and (only is None or (letter, number) in only)
+        )
+        if items:
+            lines.append("- %s: %s." % (name, ", ".join(
+                "%s%d: %s" % (letter, number, " ".join("A%d" % d for d in decisions))
+                for number, decisions in items
+            )))
+    return "\n".join(lines)
+
+
+def main(argv):
+    top = subprocess.run(["git", "rev-parse", "--show-toplevel"],
+                         capture_output=True, text=True, check=True).stdout.strip()
+    with open(os.path.join(top, TABLE_FILE), encoding="utf-8") as handle:
+        index = build_index(handle.read())
+    only = None
+    if argv:
+        only = set()
+        for arg in argv:
+            only |= sources_of(arg)
+    print(format_index(index, only) or "no decision names those sources")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
