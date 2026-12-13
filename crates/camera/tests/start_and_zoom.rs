@@ -8,6 +8,7 @@ use std::f32::consts::FRAC_PI_2;
 
 use camera::{
     Camera, CameraInput, Scene, ViewRect, arena_fit, notches_from_scroll_pixels, screen_to_world,
+    side_fit, zone_fit,
 };
 use common::{
     DOCKED_VIEW, WINDOW, assert_near, assert_same_angle, assert_world_near, at_rest,
@@ -40,20 +41,47 @@ fn start_shows_the_local_zone_at_the_zone_fit() {
     assert_same_angle(camera.rotation.target, -FRAC_PI_2, "seat 1 rotation");
 }
 
-/// Section 16.8 (Q320): a free-for-all starts on the whole field: focus on
-/// the arena's centre at the arena fit, settled, with the seat's rotation.
+/// Section 16.8 (Q323): a free-for-all starts on the player's side of the
+/// field: focus halfway between the zone's centre (720, 840) and the
+/// arena's (480, 840), at the side fit, settled, with the seat's rotation.
+/// The side fit holds the whole zone and the arena's centre, so it lies
+/// between the zone fit and the arena fit.
 #[test]
-fn a_free_for_all_starts_on_the_whole_field() {
+fn a_free_for_all_starts_on_the_players_side() {
     let scene = duel_scene(1);
-    let camera = Camera::start_on_field(&scene, WINDOW);
+    let camera = Camera::start_on_side(&scene, WINDOW);
     for focus in [camera.focus.current, camera.focus.target] {
-        assert_world_near(focus, world(480.0, 840.0), 1e-3, "arena centre");
+        assert_world_near(focus, world(600.0, 840.0), 1e-3, "side focus");
     }
+    let fit = side_fit(&scene, WINDOW);
     for view_height in [camera.view_height.current, camera.view_height.target] {
-        assert_near(view_height, arena_fit(&scene, WINDOW), 0.01, "arena fit");
+        assert_near(view_height, fit, 0.01, "side fit");
     }
+    assert!(zone_fit(&scene, WINDOW) <= fit && fit <= arena_fit(&scene, WINDOW));
     assert_same_angle(camera.rotation.current, -FRAC_PI_2, "seat 1 rotation");
     assert_eq!(camera.grabbed, None);
+}
+
+/// Section 16.8 (Q323): a later Build screen eases back to the side view:
+/// its targets, with the rotation kept.
+#[test]
+fn show_side_targets_the_side_view_and_keeps_the_rotation() {
+    let scene = duel_scene(1);
+    let mut camera = at_rest(&scene, WINDOW, world(100.0, 900.0), 500.0, 1.0);
+    camera.show_side(&scene, WINDOW);
+    assert_world_near(
+        camera.focus.target,
+        world(600.0, 840.0),
+        1e-3,
+        "focus target",
+    );
+    assert_near(
+        camera.view_height.target,
+        side_fit(&scene, WINDOW),
+        0.01,
+        "side fit",
+    );
+    assert_eq!(camera.rotation.target, 1.0);
 }
 
 #[test]

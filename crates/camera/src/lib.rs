@@ -32,6 +32,7 @@ pub use projection::start_rotation;
 pub use projection::world_to_screen;
 pub use projection::world_to_screen_transform;
 pub use projection::zone_fit;
+pub use projection::{side_fit, side_focus};
 pub use value::Camera;
 pub use value::CameraFrame;
 pub use value::CameraInput;

@@ -253,9 +253,9 @@ fn section_13_3_the_replay_shows_every_battle_in_order_and_reproduces_it() {
     assert_eq!(replay.command(&Command::Leave), Answer::Leaves);
 }
 
-/// "for 4 s or until Continue", and the escape menu pauses the replay.
+/// "for 10 s or until Continue", and the escape menu pauses the replay.
 #[test]
-fn section_13_3_the_result_screen_lasts_4_seconds_and_pauses_with_the_menu() {
+fn section_13_3_the_result_screen_lasts_10_seconds_and_pauses_with_the_menu() {
     let file = played(8, 2);
     assert!(file.rounds.len() >= 2 || file.outcome != MatchOutcome::NotFinished);
     let mut replay = Replay::start(file, None);
@@ -269,7 +269,7 @@ fn section_13_3_the_result_screen_lasts_4_seconds_and_pauses_with_the_menu() {
     replay.advance(u64::from(RESULT_MS) - 1);
     assert_eq!(phase(&replay), "result");
     replay.advance(1);
-    assert_ne!(phase(&replay), "result", "4 s are over");
+    assert_ne!(phase(&replay), "result", "10 s are over");
 
     if phase(&replay) == "battle" {
         replay.command(&Command::SetPaused(true));

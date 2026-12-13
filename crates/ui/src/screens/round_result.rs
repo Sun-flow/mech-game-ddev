@@ -689,7 +689,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     let board = shown_round_board(context, in_match, result.round, result.attempt);
     let shown_battle = board.map_or(result.battle, |board| board.battle);
     unit_counts(context, shown_battle, arena, board.map(|board| board.pair));
-    let list = standings(context, arena);
+    let list = standings(context, arena, false);
 
     let key = (result.round, result.attempt);
     let can_continue =

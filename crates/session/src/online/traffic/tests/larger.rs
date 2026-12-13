@@ -313,7 +313,7 @@ fn r16_9_every_client_works_out_the_ai_seats_plans_and_the_rounds_are_verified()
             );
         }
         // "Continues at once": with the two people's Continue the screen
-        // is done, well before its 4 s.
+        // is done, well before its 10 s.
         let before = table.now_ms;
         table.continue_all();
         assert!(table.now_ms - before < 1_000);

@@ -27,7 +27,10 @@ use crate::support::{
     FRAME_MS, Table, Wire, fixed_delay, in_zone, late_events, life_points, run_alive,
 };
 use crate::view::{Banner, Confirmation, ResultClock};
-use crate::{Command, Refusal, SessionConfig};
+use crate::{Command, FLOW_CONSTANTS, Refusal, SessionConfig};
+
+/// The Result screen's 10 s (Q325), in the unit of the clock.
+const RESULT_MS: u64 = FLOW_CONSTANTS.result_screen_ms as u64;
 
 /// The seats of `test-8`.
 const SEATS: u8 = 8;
@@ -1141,8 +1144,8 @@ fn a_round_of_nothing(
 fn section_7_6_with_eight_players_a_player_gone_after_the_result_screen_ended_is_out_at_once() {
     let (mut table, mut host, match_id) = test_8_match_of_wire_host();
     play_a_round_of_nothing(&mut table, &mut host, &match_id, 1, &[0, 2, 3, 4, 5, 6, 7]);
-    // The screen's 4 s, with no Continue from anybody.
-    run_alive(&mut table, &mut host, 0, 100, 4_100);
+    // The screen's 10 s, with no Continue from anybody.
+    run_alive(&mut table, &mut host, 0, 100, RESULT_MS + 100);
     assert_eq!(
         table.result(0),
         Some((Confirmation::Verified, ResultClock::WaitingForHost))
@@ -1477,9 +1480,9 @@ fn r7_14_a_client_counts_a_host_who_is_out_as_late_for_a_phase_it_owes_and_at_0_
     assert_eq!(out_on(&table, 0), vec![0]);
     assert_eq!(table.end(0), None);
 
-    // Round 1, and the screen's 4 s: the host owes `Phase` (2, 0, build).
+    // Round 1, and the screen's 10 s: the host owes `Phase` (2, 0, build).
     play_a_round_of_nothing(&mut table, &mut host, &match_id, 1, &others);
-    run_alive(&mut table, &mut host, 0, 100, 4_100);
+    run_alive(&mut table, &mut host, 0, 100, RESULT_MS + 100);
     assert_eq!(table.result(0), waiting_for_host);
     assert_eq!(late_events(&table, 0, 0), Vec::new());
     // More than 5 s after it was due: late, with close to all of its 60 s.
@@ -1522,7 +1525,7 @@ fn r7_14_a_client_counts_a_host_who_is_out_as_late_for_a_phase_it_owes_and_at_0_
     // Round 2: this time the `Phase` it owes never comes. Late again 5 s
     // after the screen was done.
     play_a_round_of_nothing(&mut table, &mut host, &match_id, 2, &others);
-    run_alive(&mut table, &mut host, 0, 100, 4_100);
+    run_alive(&mut table, &mut host, 0, 100, RESULT_MS + 100);
     assert_eq!(table.result(0), waiting_for_host);
     run_alive(&mut table, &mut host, 0, 100, 5_200);
     assert_eq!(late_events(&table, 0, 0).len(), 3);

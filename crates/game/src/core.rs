@@ -200,6 +200,10 @@ pub struct Core {
     /// frame, and whether the next camera step turns it to the board's
     /// starting direction.
     camera_board: CameraBoard,
+    /// Section 16.8 (Q323): in a free-for-all, whether the camera last
+    /// followed a battle (the Battle and Result screens) rather than a
+    /// build; `None` before the match's camera started.
+    camera_fighting: Option<bool>,
     input: InputLayer,
     online: Online,
     log: Arc<dyn LogSink>,
@@ -273,6 +277,7 @@ impl Core {
             camera: Camera::default(),
             camera_of: None,
             camera_board: CameraBoard::default(),
+            camera_fighting: None,
             input: InputLayer::new(),
             online: Online::new(config.transports),
             worker: Worker::start(Arc::clone(&log), session::report::rerun),
@@ -540,6 +545,7 @@ impl Core {
             board_in_view: out.board_in_view,
         };
         self.follow_board();
+        self.follow_phase();
         self.bench_mark(Phase::Interface);
         picture
     }
@@ -1314,17 +1320,50 @@ impl Core {
             .tools
             .bench_camera(self.now_ms, &scene, arena)
             .unwrap_or_else(|| {
-                // Section 16.8 (Q320): a free-for-all starts on the whole
-                // field.
+                // Section 16.8 (Q323): a free-for-all starts on the
+                // player's side of the field.
                 if in_match.state.layout == LayoutId::Ffa4 {
-                    Camera::start_on_field(&scene, arena)
+                    Camera::start_on_side(&scene, arena)
                 } else {
                     Camera::start(&scene, arena)
                 }
             });
         self.camera_of = Some(in_match.match_id);
         self.camera_board = CameraBoard::default();
+        self.camera_fighting = Some(false);
         true
+    }
+
+    /// Section 16.8 (Q323): a free-for-all's camera follows the phases:
+    /// each Battle screen starts by easing to the whole field, as
+    /// `camera.recentre` does, and each Build screen after it eases back to
+    /// the side view. Between those moments the camera is the player's.
+    fn follow_phase(&mut self) {
+        let view = current_view(&self.tools, &self.session);
+        let Place::Match(in_match) = &view.place else {
+            return;
+        };
+        if self.camera_of != Some(in_match.match_id) || in_match.state.layout != LayoutId::Ffa4 {
+            return;
+        }
+        let fighting = match in_match.phase {
+            PhaseView::Battle(_) | PhaseView::Result(_) => true,
+            PhaseView::Build(_) => false,
+            PhaseView::Ban(_) | PhaseView::GameOver(_) => return,
+        };
+        if self.camera_fighting == Some(fighting) {
+            return;
+        }
+        self.camera_fighting = Some(fighting);
+        let arena = self.shown.arena_view;
+        let Some(scene) = scene::camera_scene(in_match.state.layout, in_match.local_slot) else {
+            return;
+        };
+        if fighting {
+            self.camera.recentre(&scene, arena);
+        } else {
+            self.camera.show_side(&scene, arena);
+        }
     }
 
     /// Section 16.8: the camera follows the board a round robin's Battle and

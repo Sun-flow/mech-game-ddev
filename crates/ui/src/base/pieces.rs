@@ -113,6 +113,10 @@ texts! {
     /// standings list.
     pub const YOU: TextEntry = entry("base.standings.you", "you");
 
+    /// Section 16.8 (Q321): a person who has locked in, in the Build
+    /// screen's standings list.
+    pub const LOCKED_IN: TextEntry = entry("base.standings.locked_in", "locked in");
+
     /// Section 16.8: a player who is out, in the standings list.
     pub const OUT: TextEntry = entry("base.standings.out", "out");
 
@@ -133,6 +137,21 @@ texts! {
         "base.banner.waiting_for_others",
         "Waiting for the other player",
     );
+
+    /// Section 10.1, "Banner" (Q321): the waiting line of a larger match,
+    /// for one person.
+    pub(crate) const BANNER_WAITING_FOR_ONE: TextEntry =
+        entry("base.banner.waiting_for_one", "Waiting for NAME");
+
+    /// Section 10.1, "Banner" (Q321): the waiting line of a larger match,
+    /// for two people.
+    pub(crate) const BANNER_WAITING_FOR_TWO: TextEntry =
+        entry("base.banner.waiting_for_two", "Waiting for NAME and OTHER");
+
+    /// Section 10.1, "Banner" (Q321): the waiting line of a larger match,
+    /// for three people or more.
+    pub(crate) const BANNER_WAITING_FOR_MANY: TextEntry =
+        entry("base.banner.waiting_for_many", "Waiting for N players");
 
     /// Section 10.1, "Banner": a player late for 2 s, with the seconds of their
     /// allowance left (R7.14).
@@ -691,11 +710,41 @@ pub(crate) fn faded_painter(ui: &Ui, rect: Rect, faded: bool) -> Painter {
 // The top bar of a match screen: the banner line and the LP strip.
 // ---------------------------------------------------------------------------
 
+/// The placeholder of a second player's name in a text: "Waiting for NAME
+/// and OTHER".
+const OTHER: &str = "OTHER";
+
 /// Section 10.1, "Banner": the words of a banner, with the names of the
-/// players it names from `name_of`.
-pub(crate) fn banner_text(banner: &Banner, name_of: impl Fn(Slot) -> String) -> String {
+/// players it names from `name_of`. In a match of more than two `players`
+/// the waiting line names the people it waits for, `waiting` (Q321); in a
+/// duel, or while nobody in particular is waited for, it is "Waiting for
+/// the other player".
+pub(crate) fn banner_text(
+    banner: &Banner,
+    waiting: &[bool; Slot::COUNT],
+    players: usize,
+    name_of: impl Fn(Slot) -> String,
+) -> String {
     match *banner {
-        Banner::WaitingForOthers => text(&BANNER_WAITING_FOR_OTHERS).to_string(),
+        Banner::WaitingForOthers => {
+            let names: Vec<Slot> = (0..Slot::COUNT)
+                .filter(|&index| waiting[index])
+                .filter_map(|index| u8::try_from(index).ok().map(Slot))
+                .collect();
+            match names[..] {
+                _ if players <= 2 => text(&BANNER_WAITING_FOR_OTHERS).to_string(),
+                [] => text(&BANNER_WAITING_FOR_OTHERS).to_string(),
+                [one] => fill(&BANNER_WAITING_FOR_ONE, &[(NAME, &name_of(one))]),
+                [one, two] => fill(
+                    &BANNER_WAITING_FOR_TWO,
+                    &[(NAME, &name_of(one)), (OTHER, &name_of(two))],
+                ),
+                _ => fill(
+                    &BANNER_WAITING_FOR_MANY,
+                    &[(NUMBER, &names.len().to_string())],
+                ),
+            }
+        }
         Banner::WaitingFor {
             slot,
             allowance_left_ms,
@@ -898,9 +947,10 @@ pub(crate) fn alert_words(ui: &mut Ui, words: &str) -> Response {
 /// The top bar of a match screen (section 10.1, "Bars" and "Banner"), one
 /// line high: `left` adds the screen's own items from the left edge (the
 /// round, the timer, gold ...); the banner line, when the view has one, is
-/// at the top centre, and the LP strip at the right. Where the bar is too
-/// narrow the banner moves left of the LP strip and the left items are cut
-/// off before either, so nothing overlaps.
+/// at the top centre, and the LP strip at the right. The banner takes only
+/// the space the left items and the LP strip leave, moving off the centre
+/// and then cut with an ellipsis where that is narrow, so nothing overlaps
+/// (Q321).
 pub(crate) fn match_top_bar(
     context: &mut ScreenContext<'_, '_>,
     left: impl FnOnce(&mut Ui),
@@ -948,14 +998,43 @@ pub(crate) fn match_top_bar_with(
                     .response;
                 free_right = strip.rect.left() - ITEM_SPACING_POINTS;
             }
+            // Section 10.1, "Banner" (Q321): the left group and the right
+            // group are laid out first, and the banner takes the space
+            // between them, centred in the bar where it fits and cut with an
+            // ellipsis where it does not, so it never covers either group.
+            let left_rect = Rect::from_min_max(
+                bar.min,
+                egui::pos2(free_right.max(bar.left()), bar.bottom()),
+            );
+            let left_used = ui
+                .scope_builder(
+                    UiBuilder::new()
+                        .max_rect(left_rect)
+                        .layout(Layout::left_to_right(Align::Center)),
+                    |ui| {
+                        ui.set_clip_rect(left_rect);
+                        left(ui);
+                    },
+                )
+                .response
+                .rect;
+            let free_left = (left_used.right() + ITEM_SPACING_POINTS).min(left_rect.right());
             let banner = match (&view.place, &view.online.banner) {
                 (Place::Match(in_match), Some(banner)) => Some((
-                    banner_text(banner, |slot| match_name(in_match, slot)),
+                    banner_text(
+                        banner,
+                        &view.online.waiting_for,
+                        in_match.players.len(),
+                        |slot| match_name(in_match, slot),
+                    ),
                     banner_is_alert(banner),
                 )),
                 _ => None,
             };
-            if let Some((words, alert)) = banner {
+            let gap = free_right - free_left;
+            if let Some((words, alert)) = banner
+                && gap > 0.0
+            {
                 let galley = ui.painter().layout_no_wrap(
                     words.clone(),
                     font(&TextStyle::Body),
@@ -966,12 +1045,13 @@ pub(crate) fn match_top_bar_with(
                 } else {
                     0.0
                 };
-                let width = galley.size().x + sign;
-                let centred_left = bar.center().x - width / 2.0;
-                let banner_left = centred_left.min(free_right - width).max(bar.left());
+                let width = (galley.size().x + sign).min(gap);
+                let banner_left = (bar.center().x - width / 2.0)
+                    .min(free_right - width)
+                    .max(free_left);
                 let banner_rect = Rect::from_min_max(
                     egui::pos2(banner_left, bar.top()),
-                    egui::pos2(free_right.max(banner_left), bar.bottom()),
+                    egui::pos2(banner_left + width, bar.bottom()),
                 );
                 ui.scope_builder(
                     UiBuilder::new()
@@ -985,24 +1065,13 @@ pub(crate) fn match_top_bar_with(
                         } else {
                             colour(COLOURS.text)
                         };
-                        ui.label(RichText::new(words).color(colour_of_words));
+                        ui.add(
+                            egui::Label::new(RichText::new(words).color(colour_of_words))
+                                .truncate(),
+                        );
                     },
                 );
-                free_right = banner_left - ITEM_SPACING_POINTS;
             }
-            let left_rect = Rect::from_min_max(
-                bar.min,
-                egui::pos2(free_right.max(bar.left()), bar.bottom()),
-            );
-            ui.scope_builder(
-                UiBuilder::new()
-                    .max_rect(left_rect)
-                    .layout(Layout::left_to_right(Align::Center)),
-                |ui| {
-                    ui.set_clip_rect(left_rect);
-                    left(ui);
-                },
-            );
         })
         .response;
     (bar, icon_pressed)

@@ -127,7 +127,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     let regions = Regions::new(full, top);
     // Section 16.8: in a larger battle the standings float at the upper
     // left of the field.
-    let _ = standings(context, regions.field);
+    let _ = standings(context, regions.field, true);
     let zoom = scale::zoom(context.input.settings.display.interface_scale);
     let settings = context.input.settings;
     let looks = context.looks;

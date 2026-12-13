@@ -61,6 +61,12 @@ pub(crate) fn view(session: &Session) -> OnlineView<'_> {
         && let Some(snap) = snapshot(session)
     {
         shown.banner = banner(watch, &snap, session.now_ms);
+        if shown.banner == Some(Banner::WaitingForOthers) {
+            shown.waiting_for = waiting_for(watch, &snap);
+        }
+        if matches!(snap.step, Step::Build { .. }) && !watch.exchange.over {
+            shown.locked_in = locked_in(watch, &snap);
+        }
         shown.sync = sync_line(watch, &snap);
     }
     shown
@@ -120,6 +126,51 @@ fn banner(watch: &Watch, snap: &MatchSnap, now_ms: u64) -> Option<Banner> {
         Step::Battle { .. } | Step::Result { .. } | Step::Over => false,
     };
     waiting.then_some(Banner::WaitingForOthers)
+}
+
+/// Section 10.1 (Q321): whom the waiting line waits for: every other
+/// person still in the match whose `Commit` has not arrived, or once every
+/// commitment is in, whose `Reveal` has not. An AI sends neither (R16.9)
+/// and a player who is out is never waited for (Q180).
+fn waiting_for(watch: &Watch, snap: &MatchSnap) -> [bool; Slot::COUNT] {
+    let exchange = &watch.exchange;
+    let all_committed = exchange.all_committed(snap);
+    let mut waiting = [false; Slot::COUNT];
+    for player in &snap.players {
+        let awaited = player.person
+            && !player.out
+            && player.slot != snap.local
+            && if all_committed {
+                !exchange.has_revealed(player.slot)
+            } else {
+                !exchange.has_committed(player.slot)
+            };
+        if let Some(flag) = waiting.get_mut(usize::from(player.slot.0)) {
+            *flag = awaited;
+        }
+    }
+    waiting
+}
+
+/// Section 16.8 (Q321): the people whose `Commit` of this build phase is
+/// held, the local player's included once they have locked in.
+fn locked_in(watch: &Watch, snap: &MatchSnap) -> [bool; Slot::COUNT] {
+    let mut locked = [false; Slot::COUNT];
+    for player in &snap.players {
+        let held = player.person
+            && !player.out
+            && (watch.exchange.has_committed(player.slot)
+                || (player.slot == snap.local && local_locked_in(snap)));
+        if let Some(flag) = locked.get_mut(usize::from(player.slot.0)) {
+            *flag = held;
+        }
+    }
+    locked
+}
+
+/// Whether the local player has locked in the plan of this build phase.
+fn local_locked_in(snap: &MatchSnap) -> bool {
+    matches!(snap.step, Step::Build { stage, .. } if stage != BuildStage::Planning)
 }
 
 /// The sync line of the Battle screen, which stays up on the Result screen

@@ -93,6 +93,53 @@ pub fn zone_fit(scene: &Scene, view: ViewRect) -> f32 {
     fit_height(scene.zone, start_rotation(scene), view)
 }
 
+/// Section 16.8 (Q323): the focus of a free-for-all's side view, halfway
+/// between the centre of the local player's deploy zone and the centre of
+/// the arena.
+pub fn side_focus(scene: &Scene) -> WorldPoint {
+    let zone = centre_of(scene.zone);
+    let arena = centre_of(scene.arena);
+    WorldPoint {
+        x: (zone.x + arena.x) / 2.0,
+        y: (zone.y + arena.y) / 2.0,
+    }
+}
+
+/// Section 16.8 (Q323): the side fit, the smallest view height at which the
+/// local player's deploy zone and the arena's centre point, together, fit
+/// in the view about [`side_focus`] with the margins of the fit heights.
+pub fn side_fit(scene: &Scene, view: ViewRect) -> f32 {
+    let focus = side_focus(scene);
+    let arena = centre_of(scene.arena);
+    // The rectangle about the focus that holds the zone and the arena's
+    // centre: as far from the focus on each side as the furthest of them.
+    let half_x = (focus.x - scene.zone.min.x)
+        .max(scene.zone.max.x - focus.x)
+        .max((arena.x - focus.x).abs());
+    let half_y = (focus.y - scene.zone.min.y)
+        .max(scene.zone.max.y - focus.y)
+        .max((arena.y - focus.y).abs());
+    let around = WorldRect {
+        min: WorldPoint {
+            x: focus.x - half_x,
+            y: focus.y - half_y,
+        },
+        max: WorldPoint {
+            x: focus.x + half_x,
+            y: focus.y + half_y,
+        },
+    };
+    fit_height(around, start_rotation(scene), view)
+}
+
+/// The centre of a rectangle.
+fn centre_of(rectangle: WorldRect) -> WorldPoint {
+    WorldPoint {
+        x: (rectangle.min.x + rectangle.max.x) / 2.0,
+        y: (rectangle.min.y + rectangle.max.y) / 2.0,
+    }
+}
+
 /// The smallest view height at which a rectangle, turned by `rotation`, fits
 /// inside the view's margins.
 fn fit_height(rectangle: WorldRect, rotation: f32, view: ViewRect) -> f32 {

@@ -149,9 +149,14 @@ pub(super) struct UnitAt {
     pub facing: [f32; 2],
 }
 
-/// Draws a unit: its shape at its true size (section 10.13), turned to its
-/// facing, filled, with the pattern's ink inside the rim. A unit wholly
-/// outside the view is left out.
+/// Section 10.13 (Q323, a trial): the least radius a unit is drawn with, in
+/// logical pixels, so that a far zoom still shows each unit.
+const MIN_RADIUS_LOGICAL_PX: f32 = 3.0;
+
+/// Draws a unit: its shape at its true size (section 10.13), or with a
+/// radius of 3 pixels where its true size would be drawn smaller (Q323),
+/// turned to its facing, filled, with the pattern's ink inside the rim. A
+/// unit wholly outside the view is left out.
 pub(super) fn paint_unit(
     canvas: &mut Canvas,
     looks: &mut UnitLooks,
@@ -159,8 +164,14 @@ pub(super) fn paint_unit(
     unit: &UnitAt,
     paint: &UnitPaint,
 ) {
-    let radius = look(unit.kind).radius;
-    let radius_px = radius * canvas.pixels_per_unit();
+    let true_radius = look(unit.kind).radius;
+    let pixels_per_unit = canvas.pixels_per_unit();
+    let radius_px = (true_radius * pixels_per_unit).max(canvas.exact_px(MIN_RADIUS_LOGICAL_PX));
+    let radius = if pixels_per_unit > 0.0 {
+        radius_px / pixels_per_unit
+    } else {
+        true_radius
+    };
     let placement = placement(canvas, unit, radius);
     if !canvas.is_visible(placement.centre, radius_px) {
         return;

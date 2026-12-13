@@ -189,7 +189,7 @@ fn section_12_4_the_flow_constants_are_the_table_from_ban_phase_on() {
     assert_eq!(c.ban_phase_ms, 30_000, "Ban phase: 30 s");
     assert_eq!(c.show_bans_ms, 2_000, "Showing the revealed bans: 2 s");
     assert_eq!(c.build_phase_ms, 60_000, "Build phase: 60 s");
-    assert_eq!(c.result_screen_ms, 4_000, "Result screen: 4 s");
+    assert_eq!(c.result_screen_ms, 10_000, "Result screen: 10 s (Q325)");
     assert_eq!(c.waiting_allowance_ms, 60_000, "Waiting allowance: 60 s");
     assert_eq!(c.late_grace_ms, 5_000, "Grace before late: 5 s");
     assert_eq!(c.keep_alive_ms, 2_000, "Keep-alive interval: 2 s");
@@ -1139,6 +1139,8 @@ fn the_online_part_of_the_view_when_there_is_a_network() {
             muted: [false; Slot::COUNT],
         }),
         banner: Some(Banner::ConnectionLost),
+        waiting_for: [false; Slot::COUNT],
+        locked_in: [false; Slot::COUNT],
         sync: Some(SyncLine::ResultsDiffer),
         connections: vec![ConnectionStatus {
             slot: Slot(0),

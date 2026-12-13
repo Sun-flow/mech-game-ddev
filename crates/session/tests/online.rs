@@ -1941,7 +1941,7 @@ fn section_13_2_digest_received_carries_the_player_the_tick_and_the_verdict() {
 
 /// R7.22: "While a client is still waiting for a last digest from a player
 /// who is not gone, its Result screen shows 'Checking with the other
-/// player...', ... Continue is disabled, and the screen's 4 s timer has not
+/// player...', ... Continue is disabled, and the screen's 10 s timer has not
 /// started. The timer starts when the status is final ... The screen is done
 /// when the timer ends, or earlier when the local player and every other
 /// player who is not gone have sent Continue ... A client whose screen is
@@ -1987,11 +1987,11 @@ fn r7_22_the_result_screen_waits_for_the_check_and_then_for_the_host() {
                 && table.in_match(client, |view| view.state.round) == 2
         })
     });
-    // Well before the 4 s of the screen were over.
+    // Well before the 10 s of the screen were over.
     assert_eq!(table.statuses(0), vec![AttemptStatus::Verified]);
 }
 
-/// R7.22: without Continue the screen ends after its 4 s, and the host's
+/// R7.22: without Continue the screen ends after its 10 s, and the host's
 /// `Phase` starts the next build phase on both.
 #[test]
 fn r7_22_the_result_screen_ends_after_4_s_and_the_host_starts_the_next_round() {
@@ -3326,7 +3326,7 @@ fn r7_14_a_host_that_owes_a_phase_is_late_5_s_after_it_was_due() {
         table.result(0).map(|(confirmation, _)| confirmation),
         Some(Confirmation::Verified)
     );
-    // The screen's 4 s, with no Continue from the host.
+    // The screen's 10 s, with no Continue from the host.
     run_alive(&mut table, &mut host, 0, 100, 4_100);
     assert_eq!(
         table.result(0),

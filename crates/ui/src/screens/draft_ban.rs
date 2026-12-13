@@ -20,8 +20,8 @@ use egui::{
 };
 use session::Command;
 use session::view::{BanStage, BanView, Banner, MatchView, PhaseView, Place, RevealedBan};
-use sim::Fx;
 use sim::data::{Category, ProjectileKind, UnitKind, category, pack, packs, unit_stats};
+use sim::{Fx, Slot};
 
 use crate::base::context::{ScreenContext, text};
 use crate::base::focus::{Group, GroupAxis, scroll_into_view};
@@ -210,7 +210,13 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     let PhaseView::Ban(ban) = &in_match.phase else {
         return;
     };
-    top_centre_lines(context.ui, in_match, view.online.banner.as_ref(), &[]);
+    top_centre_lines(
+        context.ui,
+        in_match,
+        view.online.banner.as_ref(),
+        &view.online.waiting_for,
+        &[],
+    );
     let parts = Parts {
         in_match,
         looks: context.looks,
@@ -255,12 +261,15 @@ pub(crate) fn top_centre_lines(
     ui: &mut Ui,
     in_match: &MatchView<'_>,
     banner: Option<&Banner>,
+    waiting: &[bool; Slot::COUNT],
     more: &[String],
 ) {
     let mut lines: Vec<(String, Color32, bool)> = Vec::new();
     if let Some(banner) = banner {
         let alert = banner_is_alert(banner);
-        let words = banner_text(banner, |slot| match_name(in_match, slot));
+        let words = banner_text(banner, waiting, in_match.players.len(), |slot| {
+            match_name(in_match, slot)
+        });
         let tint = if alert {
             colour(COLOURS.warning)
         } else {

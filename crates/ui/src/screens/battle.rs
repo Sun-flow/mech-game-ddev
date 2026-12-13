@@ -525,7 +525,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
 
     status_row(context, in_match, battle, status, state);
     unit_counts(context, battle.battle, arena, pair);
-    let _ = standings(context, arena);
+    let _ = standings(context, arena, false);
     let world = World {
         camera: context.input.camera,
         view: arena_view,

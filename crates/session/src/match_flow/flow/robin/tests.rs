@@ -195,11 +195,11 @@ impl Rig {
         self.step(0);
     }
 
-    /// The Result screen's 4 s pass (R7.22), and the host starts the next
+    /// The Result screen's 10 s pass (R7.22), and the host starts the next
     /// build phase. With no person left in the match nobody is waited for,
     /// and the next battle begins at once.
     fn after_result(&mut self) {
-        self.step(4_000);
+        self.step(u64::from(crate::FLOW_CONSTANTS.result_screen_ms));
         self.step(16);
         assert!(
             matches!(self.phase(), PhaseView::Build(_) | PhaseView::Battle(_)),
@@ -799,7 +799,7 @@ fn section_16_9_the_rerun_of_a_replay_knows_who_went_out_after_attempt_0() {
     assert_eq!(boards_created_from(&rig.session), (pairs.clone(), vec![]));
 
     // R7.12: the round is fought again, with the same pairs.
-    rig.step(4_000);
+    rig.step(u64::from(crate::FLOW_CONSTANTS.result_screen_ms));
     rig.step(16);
     rig.until_battle();
     let PhaseView::Battle(battle) = rig.phase() else {
