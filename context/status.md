@@ -47,9 +47,9 @@ The first unticked box of [todo.md](todo.md).
 | Session | With three or more players, a client told `Gone` naming itself stays in the match | (2026-12-11) | [log](log/2026-12-11-0500-online-match-fixes.md) |
 | Feedback | The Feedback screen's look, F8 on screen, and a real browser and file manager starting from it have not been seen (AC69 to AC71 are playtest checks) | (2026-12-11) | [log](log/2026-12-11-1500-package-36-feedback.md) |
 | Units guide | The guide's and the shop stat block's look on screen have not been seen; AC72 is a playtest check | (2026-12-12) | [log](log/2026-12-12-0020-units-guide.md) |
-| Larger battles | Seen on a virtual display only: a free-for-all against three AI players (lobby, Build, Battle, Result); the round robin's screens and board camera not seen; the four-machine review (AC81), budgets 11 to 13 on the reference machine and Windows runs are not done (`final-review.md` section G) | (2026-12-13) | [log](log/2026-12-13-0415-package-44-harness-bench-golden.md) |
+| Larger battles | Only a free-for-all against AI players seen, on a virtual display; round robin screens not seen; the four-machine review (AC81), budgets 11 to 13 on the reference machine and Windows runs are not done (`final-review.md` section G) | (2026-12-13) | [log](log/2026-12-13-0415-package-44-harness-bench-golden.md) |
 | Licence | None chosen | (2026-12-11) | `DEVELOPING.md`, "Licence" |
 
 ## Open questions
 
-Q317 in [open-questions.md](open-questions.md) waits on treemom (2026-12-13).
+No row of the Open table in [open-questions.md](open-questions.md) waits on treemom (2026-12-13).

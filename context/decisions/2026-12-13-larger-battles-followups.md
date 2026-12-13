@@ -13,7 +13,7 @@ status: stable
 
 After packages 37 to 44 merged, five points left open by their log entries went to treemom on one page.
 She took the proposal on four.
-On the fifth, Q317, she wrote "not sure what is being asked here", so it was asked again in plainer words and stays open.
+On the fifth, Q317, she wrote "not sure what is being asked here"; asked again on a decision card in plainer words, she picked "Yes, count them" (07:19 UTC).
 The answers are decision A135 in `SPECS-decisions.md`.
 
 ## Details
@@ -23,7 +23,7 @@ The answers are decision A135 in `SPECS-decisions.md`.
   treemom picked it, with a note: "if a player sent a board, then surrendered later, the board should still arrive to everyone, and then the surrender. right? the round can still play out, but the player will no longer be a player in the game."
   That is the rule as written in R7.9: a `Commit` or `Reveal` that arrives after its sender is out is ignored, and an out player's client sends neither; a plan revealed before the surrender stays.
   Every client hears the host's messages in one order, so all agree.
-- **Q317, budgets 11 to 13 and `mech-bench`'s exit code.** Open: re-asked on a decision card.
+- **Q317, budgets 11 to 13 and `mech-bench`'s exit code.** The card asked "Should the 4- and 8-player speed limits count as failures in our speed test?"; she picked "Yes, count them". Budgets 11 to 13 now fail the run when over, as the first milestone's do; budget 3 (`ffa-5000` on `test-8`) stays reported only, as the card named the new modes' limits.
 - **Q318, the free-for-all timeout headline.** As the approved mockup (16-07): "Time ran out", with "Survivors give points to their owner" under it, in place of "Time ran out: draw".
   Duels and round-robin boards keep "Time ran out: draw".
   The Game over rounds table is not changed by this answer.
@@ -32,7 +32,7 @@ The answers are decision A135 in `SPECS-decisions.md`.
 
 ## Open questions
 
-- Q317 (above).
+none
 
 ## Related
 
