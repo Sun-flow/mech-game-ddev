@@ -117,10 +117,10 @@ impl Lobby {
         }
     }
 
-    /// Section 13.5: the lobby a match between two AI seats starts from:
-    /// the `duel` layout, walls random, no draft/ban. The file's
+    /// Sections 13.5 and 16.9: the lobby a match of AI seats starts from:
+    /// every seat of `layout` an AI, walls random, no draft/ban. The file's
     /// `ai_builder` setting holds slot 0's builder.
-    pub(super) fn of_two_ai_seats(builders: [AiBuilder; 2]) -> Lobby {
+    pub(super) fn of_ai_seats(layout: LayoutId, builders: [AiBuilder; 2]) -> Lobby {
         let seat = |slot: u8| Seat {
             slot,
             kind: SeatKind::Ai,
@@ -128,17 +128,18 @@ impl Lobby {
             colour: slot.saturating_add(1),
             ready: true,
         };
+        let count = u8::try_from(sim::data::layout(layout).seats.len()).unwrap_or(u8::MAX);
         Lobby {
             mode: PlayMode::AgainstAi,
             local_slot: Slot(0),
             state: LobbyState {
-                layout: LayoutId::Duel as u8,
+                layout: layout as u8,
                 settings: MatchSettings {
                     walls: WALLS_RANDOM,
                     draft_ban: false,
                     ai_builder: builders[0],
                 },
-                seats: vec![seat(0), seat(1)],
+                seats: (0..count).map(seat).collect(),
             },
             starting: None,
         }

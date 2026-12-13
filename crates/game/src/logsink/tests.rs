@@ -31,6 +31,7 @@ fn match_file(id: u8) -> MatchFile {
         reason: FileEndReason::None,
         out_slot: 255,
         out_reason: OutReason::None,
+        out_at_end: Vec::new(),
     }
 }
 
