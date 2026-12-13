@@ -5,7 +5,7 @@ use net::ConnectionId;
 use protocol::message::encode_message;
 use protocol::{CloseCode, EventContext, EventKind, GameEvent, Message};
 
-use crate::online::state::{Stage, Step, snapshot};
+use crate::match_flow;
 use crate::output::TransportRequest;
 use crate::session::Session;
 
@@ -34,30 +34,11 @@ pub(in crate::online) fn close(session: &mut Session, connection: ConnectionId, 
         .push(TransportRequest::Close { connection, code });
 }
 
-/// Section 13.2: the context of an event written now: inside a match, the
-/// match; inside a round, also the round and the attempt.
-pub(in crate::online) fn context(session: &Session) -> EventContext {
-    let Stage::Match(snap) = snapshot(session) else {
-        return EventContext::default();
-    };
-    let (round, attempt) = match snap.step {
-        Step::Build { round, .. } => (Some(round), Some(0)),
-        Step::Battle { round, attempt, .. } | Step::Result { round, attempt, .. } => {
-            (Some(round), Some(attempt))
-        }
-        Step::Ban { .. } | Step::Over => (None, None),
-    };
-    EventContext {
-        match_id: Some(snap.match_id),
-        round,
-        attempt,
-        tick: None,
-    }
-}
-
-/// Writes a game event with the context of the present state.
+/// Writes a game event with the context of the present state (section
+/// 13.2), which is the match flow's to say: inside a match, the match;
+/// inside a round, also the round and the attempt.
 pub(in crate::online) fn log(session: &mut Session, kind: EventKind) {
-    let context = context(session);
+    let context = match_flow::context(session);
     log_at(session, context, kind);
 }
 

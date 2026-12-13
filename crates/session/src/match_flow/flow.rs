@@ -25,7 +25,7 @@ use protocol::message::{self as wire, AiBuilder, PhaseKind};
 use protocol::{MatchId, Message};
 use sim::{LayoutId, MatchState, Slot};
 
-pub(crate) use self::facts::{others_are_gone, out_player_may_follow, phase_that_follows};
+pub(crate) use self::facts::{context, others_are_gone, out_player_may_follow, phase_that_follows};
 pub(crate) use self::game::first_phase;
 use self::game::{Match, MatchPhase, MatchStep};
 use self::lobby::{Lobby, LobbyStep};

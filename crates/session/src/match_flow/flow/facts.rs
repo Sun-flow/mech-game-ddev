@@ -3,6 +3,7 @@
 //! stands, each answered from the flow's own state and not from the view
 //! the screens are shown (Q288).
 
+use protocol::EventContext;
 use protocol::message::PhaseKind;
 
 use super::Stage;
@@ -30,4 +31,14 @@ pub(crate) fn phase_that_follows(session: &Session) -> Option<(u32, u8, PhaseKin
 /// phase than the one this client is in. `false` outside a match.
 pub(crate) fn out_player_may_follow(session: &Session, asked: (u32, u8, PhaseKind)) -> bool {
     matches!(&session.flow.stage, Stage::Match(game) if game.out_player_may_follow(asked))
+}
+
+/// Section 13.2: the context of an event written now, where the session
+/// is: inside a match, the match; inside a round, also the round and the
+/// attempt. Empty outside a match.
+pub(crate) fn context(session: &Session) -> EventContext {
+    match &session.flow.stage {
+        Stage::Match(game) => game.context(),
+        Stage::Menu | Stage::Lobby(_) => EventContext::default(),
+    }
 }
