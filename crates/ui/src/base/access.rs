@@ -1,7 +1,7 @@
 //! The accessibility checks of SPECS.md section 11, as a harness every
 //! screen's tests plug into.
 //!
-//! Owned by package 12, which writes this file. It has two halves:
+//! It has two halves:
 //!
 //! - Here, plain functions over tables, used by `cargo test` (R11.8): the
 //!   contrast of every colour pair of section 12.12 by the WCAG formula

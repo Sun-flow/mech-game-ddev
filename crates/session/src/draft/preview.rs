@@ -1,8 +1,7 @@
 //! Answers for the Build screen that change nothing (SPECS.md section 10.5).
 //!
-//! Owned by package 22, which fills in every body in this file. Each
-//! function is a pure function of the match state, the player's slot and the
-//! round plan as it stands, which is what the view hands the screen
+//! Each function is a pure function of the match state, the player's slot and
+//! the round plan as it stands, which is what the view hands the screen
 //! ([`crate::view::BuildView`]).
 
 use sim::rules::validate_plan;

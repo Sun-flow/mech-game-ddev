@@ -392,7 +392,7 @@ fn section_4_3_play_against_the_ai_opens_the_lobby_with_the_ai_in_the_second_sea
             Seat {
                 slot: 1,
                 kind: SeatKind::Ai,
-                name: String::new(),
+                name: "Anvil".to_string(),
                 colour: 2,
                 ready: true,
             },
@@ -637,7 +637,7 @@ fn section_7_3_start_draws_the_match_id_and_opens_build_1() {
                     slot: Slot(1),
                     team: TeamId(1),
                     kind: SeatKind::Ai,
-                    name: "",
+                    name: "Anvil",
                     colour: 2,
                     speed: BattleSpeed::X1,
                     // Section 8.12: the AI "always agrees to a rematch".
@@ -1863,7 +1863,7 @@ fn section_13_3_the_match_file_after_every_result_screen_and_at_game_over() {
                 colour: 2,
                 builder: AiBuilder::CounterPicking,
                 // A duel's AI seat has no name of its own (section 4.3).
-                name: String::new(),
+                name: "Anvil".to_string(),
             },
         ]
     );
@@ -2200,7 +2200,7 @@ fn r7_16_a_rematch_returns_to_the_lobby_with_the_same_seats_colours_and_settings
             Seat {
                 slot: 1,
                 kind: SeatKind::Ai,
-                name: String::new(),
+                name: "Anvil".to_string(),
                 colour: 2,
                 ready: true,
             },

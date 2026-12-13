@@ -1259,45 +1259,6 @@ fn section_13_7_the_fault_injection_hook_is_one_function() {
     let _hook: fn(&mut BattleState, u32) = session::match_flow::corrupt_if_due;
 }
 
-// ---------------------------------------------------------------------------
-// The module layout (section 15.6, "One package, one place").
-// ---------------------------------------------------------------------------
-
-/// Each later package of `session` has files of its own, and each of those
-/// files says which package fills it in. The interface files belong to
-/// package 2 and name no later package as their owner.
-#[test]
-fn section_15_6_each_package_of_session_has_files_of_its_own() {
-    let layout = [
-        ("match_flow/flow.rs", 21),
-        ("match_flow/pacing.rs", 21),
-        ("match_flow/record.rs", 21),
-        ("match_flow/fault.rs", 21),
-        ("draft/plan.rs", 22),
-        ("draft/preview.rs", 22),
-        ("online/state.rs", 23),
-        ("online/commands.rs", 23),
-        ("online/traffic.rs", 23),
-        ("online/view.rs", 23),
-        ("report/rerun.rs", 24),
-    ];
-    let src = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src");
-    for (file, package) in layout {
-        let text = std::fs::read_to_string(src.join(file))
-            .unwrap_or_else(|e| panic!("cannot read src/{file}: {e}"));
-        let owner = format!("Owned by package {package}");
-        assert!(text.contains(&owner), "src/{file} does not say `{owner}`");
-        for other in [21, 22, 23, 24] {
-            if other != package {
-                assert!(
-                    !text.contains(&format!("Owned by package {other}")),
-                    "src/{file} names two owners"
-                );
-            }
-        }
-    }
-}
-
 /// R5.3: `session` never reads a clock or a random source of its own. The
 /// search covers the code of every source file, comments left out.
 #[test]

@@ -1,6 +1,4 @@
 //! The state of the network side of a session (SPECS.md section 7).
-//!
-//! Owned by package 23, which chooses the private fields of [`Online`].
 
 use net::ConnectionId;
 use protocol::PathKind;

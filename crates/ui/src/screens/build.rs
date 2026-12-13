@@ -6,8 +6,6 @@
 //! (R8.25; Q136, Q147). The selected-pack panel floats over the arena and
 //! never changes the arena view (Q146).
 //!
-//! Owned by package 26, which fills in this file: the fields of [`State`],
-//! the bodies of [`show`] and [`hint_line`], and the entries of [`TEXT`].
 //! The table of the hint line, [`HINT_LINE`], belongs to the interface.
 
 mod field;

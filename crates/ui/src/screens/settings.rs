@@ -1,9 +1,6 @@
 //! Settings and display modes (SPECS.md sections 10.9, 12.10 and 12.11): the
 //! pages, staging and Apply (ST4), and rebinding.
 //!
-//! Owned by package 25, which fills in this file: the fields of [`State`],
-//! the body of [`show`] and the entries of [`TEXT`].
-//!
 //! # How it works
 //!
 //! When the screen opens it copies the settings in effect into a staged copy.

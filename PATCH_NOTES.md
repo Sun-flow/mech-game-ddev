@@ -32,6 +32,7 @@ How these notes are kept:
 | Changed | Screens | When a free-for-all round runs out of time, the Result screen says "Time ran out" and that survivors still give points, not "draw". |
 | Fixed | Online | A player who surrenders just after locking in no longer makes a round of a larger match fail with "Results differ". |
 | New | Controls | Resting the pointer on a battle speed button shows the keys that make the battle faster and slower. |
+| Changed | Screens | The AI you play against in a duel now has a name, as the AIs of larger matches do, so the lobby, the match screens and Replays name it instead of "AI opponent" or "Player 2". |
 
 ## 0.3.0 (2026-12-12)
 

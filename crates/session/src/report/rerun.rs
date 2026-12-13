@@ -1,7 +1,4 @@
 //! The re-run (SPECS.md section 13.4).
-//!
-//! Owned by package 24, which fills in the body in this file and its private
-//! submodules.
 
 mod first_bad;
 mod rebuild;

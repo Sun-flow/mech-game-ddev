@@ -9,8 +9,7 @@
 //! which the rim of section 12.6 is cut, and [`at_least_px`], the one-pixel
 //! minimum of the patterns' lines and of the rim.
 //!
-//! Owned by package 11. The look table's rows and the team table's rows both
-//! use it.
+//! The look table's rows and the team table's rows both use it.
 
 use crate::look::Triangle;
 

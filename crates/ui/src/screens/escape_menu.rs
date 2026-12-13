@@ -1,8 +1,5 @@
 //! The Escape menu (SPECS.md section 10.10, with R7.21).
 //!
-//! Owned by package 27, which fills in this file: the fields of [`State`],
-//! the body of [`show`] and the entries of [`TEXT`].
-//!
 //! The router opens the menu over Ban, Build, Battle and Result, closes it
 //! when the match leaves them, closes it on a press of Escape the menu did
 //! not take, and pauses a match against the AI while it is open (section

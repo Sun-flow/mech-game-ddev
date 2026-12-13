@@ -762,53 +762,6 @@ fn section_13_7_the_sandbox_requests() {
     assert_ne!(views, DebugViewChoices::default());
 }
 
-// ---------------------------------------------------------------------------
-// The module layout (section 15.6, "One package, one place").
-// ---------------------------------------------------------------------------
-
-/// Packages 12, 25, 26, 27 and 31 each have files of their own, and each of
-/// those files says which package fills it in.
-#[test]
-fn section_15_6_each_package_of_ui_has_files_of_its_own() {
-    let layout = [
-        ("base/theme.rs", 12),
-        ("base/scale.rs", 12),
-        ("base/focus.rs", 12),
-        ("base/router.rs", 12),
-        ("base/context.rs", 12),
-        ("base/pieces.rs", 12),
-        ("base/access.rs", 12),
-        ("screens/main_menu.rs", 25),
-        ("screens/lobby.rs", 25),
-        ("screens/settings.rs", 25),
-        ("screens/build.rs", 26),
-        ("screens/draft_ban.rs", 27),
-        ("screens/battle.rs", 27),
-        ("screens/round_result.rs", 27),
-        ("screens/game_over.rs", 27),
-        ("screens/escape_menu.rs", 27),
-        ("screens/sandbox.rs", 31),
-        ("debug/overlay.rs", 31),
-        ("debug/panel.rs", 31),
-    ];
-    let packages = [12, 25, 26, 27, 31];
-    let src = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src");
-    for (file, package) in layout {
-        let text = std::fs::read_to_string(src.join(file))
-            .unwrap_or_else(|e| panic!("cannot read src/{file}: {e}"));
-        let owner = format!("Owned by package {package}");
-        assert!(text.contains(&owner), "src/{file} does not say `{owner}`");
-        for other in packages {
-            if other != package {
-                assert!(
-                    !text.contains(&format!("Owned by package {other}")),
-                    "src/{file} names two owners"
-                );
-            }
-        }
-    }
-}
-
 /// R5.3: `ui` never reads a clock or a random source of its own. The search
 /// covers the code of every source file, comments left out.
 #[test]

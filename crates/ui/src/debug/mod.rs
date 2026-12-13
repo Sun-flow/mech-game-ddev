@@ -1,11 +1,9 @@
 //! The debug tools (SPECS.md section 13.7): what they ask of `game` and
 //! which debug views are on.
 //!
-//! The types in this file are written by package 2. The overlay and the
-//! debug panel are package 31's, as is the sandbox screen in
-//! `screens/sandbox.rs`. The debug screens are in English only, are not in
-//! the text table and are outside the accessibility checks of section 11,
-//! though they are built from the same controls.
+//! The sandbox screen is in `screens/sandbox.rs`. The debug screens are in
+//! English only, are not in the text table and are outside the accessibility
+//! checks of section 11, though they are built from the same controls.
 
 pub mod overlay;
 pub mod panel;

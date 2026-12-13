@@ -2,7 +2,7 @@
 //! unit kind is drawn (UI8, UI9).
 //!
 //! This file belongs to the interface: the types of the table. Its rows, and
-//! the geometry made from them, are in `rows.rs`, owned by package 11.
+//! the geometry made from them, are in `rows.rs`.
 //!
 //! Changing a row, for example to point at a model later, changes nothing
 //! outside this crate. That is why `ui` is not handed a shape to interpret:

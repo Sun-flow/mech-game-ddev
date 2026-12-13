@@ -1,9 +1,6 @@
 //! The lobby and the match state machine (SPECS.md sections 4 and 7.4), and
 //! the functions the rest of the crate calls into.
 //!
-//! Owned by package 21, which fills in every body in this file and chooses
-//! the private fields of [`Flow`].
-//!
 //! The flow is the whole of a match for one client, written as if a network
 //! were there: what the local client says goes into
 //! `Session::outgoing` as the messages of section 7.2, and what other

@@ -1,8 +1,8 @@
 //! The battle state (SPECS.md section 6.5).
 //!
 //! Every struct here lists its fields in digest order. A field added to one
-//! of them must be added to the canonical bytes too; a test of package 14
-//! fails otherwise (HR9).
+//! of them must be added to the canonical bytes too; a test fails
+//! otherwise (HR9).
 
 use crate::data::{ProjectileKind, Tech, UnitKind, Wall};
 use crate::num::{Fx, PackId, ProjectileId, Rng, Slot, TeamId, UnitId, Vec2};

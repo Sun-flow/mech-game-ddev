@@ -1,9 +1,5 @@
 //! The rows of the look table and the geometry made from them (SPECS.md
 //! section 12.9).
-//!
-//! Owned by package 11, which fills in every body in this file and adds the
-//! tests that compare the rows with section 12.9 and the colours with
-//! section 12.12.
 
 use sim::UnitKind;
 

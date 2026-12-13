@@ -1,7 +1,5 @@
 //! The screen list (SPECS.md sections 10.1 to 10.10, 10.14 to 10.16 and
 //! 13.7).
-//!
-//! Written by package 2; the screens of the playtests were added since.
 
 use protocol::event::PhaseName;
 use session::view::Place;

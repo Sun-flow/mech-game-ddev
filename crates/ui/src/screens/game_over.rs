@@ -1,8 +1,5 @@
 //! The Game over screen (SPECS.md section 10.8).
 //!
-//! Owned by package 27, which fills in this file: the fields of [`State`],
-//! the body of [`show`] and the entries of [`TEXT`].
-//!
 //! No match top bar (section 10.1, Q194): at the top centre the banner and
 //! a line for each other player who asked for a rematch; "Match over", the headline and the reason; a warning line naming
 //! the rounds that did not count; then the table of rounds, the best packs

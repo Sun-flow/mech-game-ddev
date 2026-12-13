@@ -1,8 +1,5 @@
 //! The Feedback screen (SPECS.md section 10.14).
 //!
-//! Owned by package 36, which fills in this file: the fields of [`State`],
-//! the body of [`show`] and the entries of [`TEXT`].
-//!
 //! The router opens it with "Send feedback" on the Main menu, the Escape
 //! menu and Game over, with the main menu's crash offer, and with
 //! `feedback.open` on every screen while no text field has focus and no

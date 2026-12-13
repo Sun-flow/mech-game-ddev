@@ -2,9 +2,7 @@
 //! phase, and where each pack stands, before it is locked in (SPECS.md rule
 //! R8.25 and section 10.5).
 //!
-//! Owned by package 22, which fills in every body in `plan.rs` and
-//! `preview.rs` and may add private submodules beneath them. This file and
-//! `edit.rs` belong to the interface.
+//! This file and `edit.rs` belong to the interface.
 //!
 //! Everything here works on `sim` values (the match state, a slot, a round
 //! plan), so the Build screen and its tests run the draft plan's edits

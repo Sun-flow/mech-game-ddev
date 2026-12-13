@@ -3,8 +3,7 @@
 //! line, the confirmation dialog and the chat panel, with the base's part
 //! of the text table.
 //!
-//! Owned by package 12, which writes the pieces and fills in [`TEXT`]. The
-//! swatch and the icon are painted from `render`'s team and look tables
+//! The swatch and the icon are painted from `render`'s team and look tables
 //! (UI8, UI9).
 //!
 //! # Using the pieces

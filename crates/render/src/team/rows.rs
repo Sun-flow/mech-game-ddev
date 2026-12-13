@@ -1,9 +1,5 @@
 //! The rows of the team table and the geometry made from them (SPECS.md
 //! section 12.6).
-//!
-//! Owned by package 11, which fills in every body in this file and adds the
-//! tests that compare the rows with section 12.6 and compute the contrasts
-//! of section 12.12.
 
 use settings::TeamPatterns;
 

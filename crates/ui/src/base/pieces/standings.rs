@@ -3,7 +3,7 @@
 //! view on the Build, Battle and Result screens, and the facts of a round
 //! robin's pairs that several screens name ("Board 2", "copy of Osprey").
 //!
-//! Written by package 43. The list shows only in a match of more than two
+//! The list shows only in a match of more than two
 //! players; a duel's screens are as section 10 draws them.
 
 use egui::accesskit::Role;

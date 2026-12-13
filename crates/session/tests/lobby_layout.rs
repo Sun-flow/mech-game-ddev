@@ -327,9 +327,8 @@ fn seats(table: &Table) -> Vec<(SeatKind, String, u8, bool)> {
 /// free-for-all the player has three AI opponents, and in a round robin
 /// seven"; "the player changes the layout there as a host does; every seat
 /// but the player's is then an AI again, each taking the lowest free colour
-/// in slot order". "The AIs of a free-for-all or round robin against the AI
-/// with no network are named the same way, in slot order. A duel against
-/// the AI keeps 'AI opponent'": its seat has no name (section 4.3).
+/// in slot order". "The AIs of a match against the AI with no network, a
+/// duel's included, are named the same way, in slot order" (A136).
 #[test]
 fn section_16_4_against_the_ai_every_other_seat_of_the_layout_is_an_ai() {
     let mut table = Table::new(0x406);
@@ -345,7 +344,7 @@ fn section_16_4_against_the_ai_every_other_seat_of_the_layout_is_an_ai() {
         duel,
         [
             (Person, "Player 1".to_string(), 1, false),
-            (Ai, String::new(), 2, true),
+            (Ai, "Anvil".to_string(), 2, true),
         ]
     );
     for layout in [LayoutId::Duel, LayoutId::Ffa4, LayoutId::Rr8] {
@@ -379,14 +378,14 @@ fn section_16_4_against_the_ai_every_other_seat_of_the_layout_is_an_ai() {
     let colours: Vec<u8> = seats(&table).into_iter().map(|seat| seat.2).collect();
     assert_eq!(colours, [3, 1, 2, 4, 5, 6, 7, 8]);
 
-    // Back to the duel: one AI again, with no name and the lowest colour
-    // the player does not hold.
+    // Back to the duel: one AI again, with the first name and the lowest
+    // colour the player does not hold.
     table.ok(0, Command::SetLayout(LayoutId::Duel));
     assert_eq!(
         seats(&table),
         [
             (Person, "Player 1".to_string(), 3, false),
-            (Ai, String::new(), 1, true),
+            (Ai, "Anvil".to_string(), 1, true),
         ]
     );
 
@@ -400,4 +399,29 @@ fn section_16_4_against_the_ai_every_other_seat_of_the_layout_is_an_ai() {
         assert_eq!(view.players.len(), 4);
         assert_eq!(view.players[3].name, "Cinder");
     });
+}
+
+/// Section 16.4 and A136: the AIs against the AI are named "the same way" as
+/// an AI a host adds, so a name the player holds is skipped, in a duel and in
+/// a larger layout.
+#[test]
+fn section_16_4_against_the_ai_skips_the_players_name() {
+    let mut table = Table::new(0x407);
+    let client = table.add();
+    table.ok(
+        client,
+        Command::PlayAgainstAi {
+            name: "Anvil".to_string(),
+        },
+    );
+    assert_eq!(
+        seats(&table),
+        [
+            (Person, "Anvil".to_string(), 1, false),
+            (Ai, "Bastion".to_string(), 2, true),
+        ]
+    );
+    table.ok(0, Command::SetLayout(LayoutId::Ffa4));
+    let names: Vec<String> = seats(&table).into_iter().map(|seat| seat.1).collect();
+    assert_eq!(names, ["Anvil", "Bastion", "Cinder", "Dynamo"]);
 }

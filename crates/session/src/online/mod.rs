@@ -2,9 +2,6 @@
 //! hosting and joining, lobby messages, relaying, confirmation between
 //! clients, late and gone players, surrender, leaving, rematch and chat.
 //!
-//! Owned by package 23, which fills in every body in this folder and may add
-//! private submodules beneath its files.
-//!
 //! This module stands between the transport and the match flow. Coming in,
 //! it decodes what arrived, applies the checks of R7.3, R7.4 and R7.19 (and,
 //! on the host, relays, R7.20), and hands the flow each message that is due

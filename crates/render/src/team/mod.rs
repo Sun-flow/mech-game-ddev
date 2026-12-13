@@ -3,11 +3,11 @@
 //! (W4, UN14).
 //!
 //! This file belongs to the interface: the types of the table. Its rows, and
-//! the geometry made from them, are in `rows.rs`, owned by package 11.
+//! the geometry made from them, are in `rows.rs`.
 //!
 //! The entries' names ("Orange", "Sky blue", ...) are player-facing text and
 //! live in the `ui` text table (section 5.5), not here. The "Contrast"
-//! column is not stored: package 11's test computes it.
+//! column is not stored: a test in `rows.rs` computes it.
 //!
 //! A team is a colour and a pattern and nothing else: there is no separate
 //! team marker on top of units (section 12.6).

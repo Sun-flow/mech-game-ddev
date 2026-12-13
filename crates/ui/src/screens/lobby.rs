@@ -1,8 +1,5 @@
 //! The Lobby (SPECS.md section 10.3).
 //!
-//! Owned by package 25, which fills in this file: the fields of [`State`],
-//! the body of [`show`] and the entries of [`TEXT`].
-//!
 //! The lobby is the host's (section 7.3): every change here is a command,
 //! and what the seats, the settings and Start look like comes back in the
 //! view (`LobbyView`). In an online lobby the router docks chat on the right
@@ -350,13 +347,9 @@ fn seat_row(
                         }
                         return;
                     }
-                    // Section 16.4: a duel against the AI keeps "AI
-                    // opponent"; an AI with a made-up name reads "AI" after
-                    // it, where a person's seat reads "host" (Q285).
-                    SeatKind::Ai if seat.name.is_empty() => {
-                        team_swatch(ui, looks, seat.colour, weight);
-                        ui.label(text(&AI_OPPONENT));
-                    }
+                    // Section 16.4: an AI has a made-up name and reads "AI"
+                    // after it, where a person's seat reads "host" (Q285,
+                    // A136).
                     SeatKind::Ai => {
                         team_swatch(ui, looks, seat.colour, weight);
                         ui.label(display_name(&seat.name, slot));
@@ -782,8 +775,6 @@ texts! {
     pub(crate) const NOT_READY_MARK: TextEntry = entry("lobby.not_ready_mark", "...");
     /// An empty seat.
     pub(crate) const EMPTY_SEAT: TextEntry = entry("lobby.empty_seat", "Waiting for a player...");
-    /// The AI's seat.
-    pub(crate) const AI_OPPONENT: TextEntry = entry("lobby.ai_opponent", "AI opponent");
     /// The match settings' heading.
     pub(crate) const MATCH_SETTINGS: TextEntry = entry("lobby.match_settings", "Match settings");
     /// A match setting.

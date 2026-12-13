@@ -62,7 +62,6 @@ A version changes only together with this table.
 | `tracing-subscriber` | 0.3.23 | Diagnostics output | D14 |
 | `tracing-log` | 0.2.0 | Capturing dependencies' `log` output | D14 |
 | `serde_json` | 1.0.157 | Game events as JSON lines | D14 |
-| `bytemuck` | 1.25.2 | Passing instance data to the graphics card | D8 |
 | `pollster` | 1.0.3 | Waiting for the graphics device at start | D8 |
 | `getrandom` | 0.4.4 | Nonces, match IDs and the first-run name, from the operating system (in `game` only) | D5 |
 | `win-msgbox` | 0.2.2 | The message box when the game cannot start; Windows only (section 13.1) | A132 (Q296) |
@@ -170,6 +169,7 @@ Each client runs its own timer from the moment it receives the phase message fro
 ### 4.3 Against the AI
 
 "Play against the AI" opens the same lobby with the AI in the second seat and no network session.
+The AI has a made-up name, as section 16.4 gives it (A136).
 Its settings start at terrain walls off, draft/ban off and the random builder, and the player can change all three before starting (Q90).
 The match runs through the same state machine, with the AI's plans produced by section 8.12.
 `session` produces the AI's nonce, commitment and plan itself and handles them exactly as if they had arrived from another player, so the round seed, the validation and the match file are the same as in an online match.
@@ -198,7 +198,7 @@ The old `src/` folder is removed as the new crates replace it.
 | `gamelog` | Everything written to the data folder: game events as JSON lines, diagnostics through `tracing`, match files, mismatch reports, feedback files; the folders and file names of section 13.1 | `sim` (read-only types: the events and reports of `protocol` are made of them), `protocol` | `serde`, `serde_json`, `tracing-subscriber`, `tracing-log`, `directories` |
 | `settings` | Client settings, the input-action table and key bindings; the TOML file | none | `serde`, `toml`, `directories` |
 | `camera` | The camera value and its maths (section 10.12), with no window | none | none |
-| `render` | The wgpu renderer, and the two tables that say how things look: the look table (section 12.9) and the team table (section 12.6). It creates the graphics device and surface for the window `game` hands it. It draws everything that lives in the world: ground, grid, centre and deploy-zone lines, walls, units with their patterns, health bars, barrier rings, projectiles, splash and death marks, hit flashes, pack outlines and the ground tint of this round's packs, the selection, range circles, the packs being dragged, and the debug views | `sim` (read-only types), `camera`, `settings` | `wgpu`, `bytemuck` |
+| `render` | The wgpu renderer, and the two tables that say how things look: the look table (section 12.9) and the team table (section 12.6). It creates the graphics device and surface for the window `game` hands it. It draws everything that lives in the world: ground, grid, centre and deploy-zone lines, walls, units with their patterns, health bars, barrier rings, projectiles, splash and death marks, hit flashes, pack outlines and the ground tint of this round's packs, the selection, range circles, the packs being dragged, and the debug views | `sim` (read-only types), `camera`, `settings` | `wgpu` |
 | `ui` | Every screen of section 10 in egui; the theme (section 12.12); the text table (all player-facing text, Q21). It draws everything that lives on the screen: panels, cards, the drag box, the unit card, damage numbers, and kind icons and team swatches, which it paints from `render`'s two tables | `sim`, `protocol`, `session`, `settings`, `camera`, `render` (the two tables only, read through `render`'s functions; `ui` keeps its own copies of the dragged-pack and debug-view types, so it names nothing else of `render`) | `egui` |
 | `game` | The binary `mech-game`: window, event loop, input layer, the frame loop, the clock, the random source, the clipboard, the first-run display name, the worker thread of section 5.3; the keep-or-revert countdown of a display change and the key capture of the Controls page (section 10.9); the view of a replay and of the sandbox (sections 13.3 and 13.7) | every crate above | `winit`, `egui-winit`, `egui-wgpu`, `arboard`, `pollster`, `getrandom`; on Windows only, `win-msgbox` |
 | `harness` | The binary `mech-harness` (section 13.5) | `sim`, `protocol`, `ai`, `session`, `net`, `gamelog` | `serde_json` |
@@ -1419,7 +1419,7 @@ Escape does nothing on the main menu when no panel is open.
 - Waiting for players: an empty seat reads "Waiting for a player..."; Start is disabled with the reason "Waiting for all seats to be filled".
 - Not all ready: Start is disabled with "Waiting for all players to be ready".
 - All ready: Start is enabled.
-- Against the AI: seat 1 reads "AI opponent" and READY; there is no invite.
+- Against the AI: seat 1 reads the AI's made-up name (section 16.4), "AI" after it, and READY; there is no invite (A136).
   The settings start as section 4.3 says (Q90).
 - Entry taken: a swatch another player holds is marked "taken" and cannot be picked; the arrow keys still stop on it (Q115).
 - Rematch: reached from Game over with the same seats, entries and settings, nobody ready.
@@ -3332,8 +3332,8 @@ A free-for-all round is one battle with every player who is not out, as R8.14 al
   A match against the AI with no network keeps section 4.3 as written.
 - **AI names (Q285).** An AI seat has a made-up name, like a player's: when the host adds it, it takes the first name of this list that no seat of the lobby holds: Anvil, Bastion, Cinder, Dynamo, Ember, Flint, Gauntlet, Harrier, Ironclad, Javelin.
   The name travels in `Lobby` as any seat's name does.
-  The AIs of a free-for-all or round robin against the AI with no network are named the same way, in slot order.
-  A duel against the AI keeps "AI opponent" (section 10.3).
+  The AIs of a match against the AI with no network, a duel's included, are named the same way, in slot order, so a duel's AI is Anvil unless the player's name is Anvil (A136).
+  The name is written in the match file as any seat's is, so the Replays screen and the replay name the AI (section 10.16).
 - **Against the AI, offline.** "Play against the AI" offers the three layouts.
   In a free-for-all the player has three AI opponents, and in a round robin seven; the host's AI builder applies to all of them.
   The player changes the layout there as a host does (section 16.5); every seat but the player's is then an AI again, each taking the lowest free colour in slot order.
