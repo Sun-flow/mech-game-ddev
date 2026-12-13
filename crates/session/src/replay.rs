@@ -319,10 +319,6 @@ impl Stepper {
     /// out when that attempt's boards were created ...; then puts out the
     /// players it was handed and creates the board of the pair it was
     /// handed" (section 16.9). `None` when the round has no battle.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the re-run drives it from the next commit on")
-    )]
     pub(crate) fn board(
         &mut self,
         begun: &RoundBegun,
@@ -423,10 +419,6 @@ impl Stepper {
     /// "has no life points and puts nobody out after a round" (R16.3), and
     /// a round robin's board needs "no earlier round's pairs ... and no
     /// earlier board" (section 16.9). Nor where the round has no battle.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the re-run drives it from the next commit on")
-    )]
     pub(crate) fn count_round(&mut self, begun: &RoundBegun, file_round: &FileRound) {
         if matches!(self.state.layout, LayoutId::Ffa4 | LayoutId::Rr8) {
             return;

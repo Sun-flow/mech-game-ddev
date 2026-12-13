@@ -5,9 +5,7 @@
 
 mod first_bad;
 mod rebuild;
-mod round_robin;
 mod second_run;
-mod ticks;
 
 use protocol::MismatchReport;
 use protocol::match_file::encode_match_file;
@@ -43,14 +41,8 @@ pub fn rerun(request: &ReportRequest) -> MismatchReport {
         .copied()
         .collect();
     let last_sent_tick = sent.iter().map(|digest| digest.tick).max().unwrap_or(0);
-    let second_run = rebuild::battle_of(request).map(|battle| {
-        second_run::run(
-            battle,
-            request.corrupt_tick,
-            window,
-            first_bad_tick.max(last_sent_tick),
-        )
-    });
+    let second_run = rebuild::battle_of(request)
+        .map(|battle| second_run::run(battle, window, first_bad_tick.max(last_sent_tick)));
     let self_consistent = second_run.as_ref().is_some_and(|run| run.reproduces(&sent));
     MismatchReport {
         match_id: request.match_file.match_id,
