@@ -50,6 +50,19 @@ How to work in this repository. One set of rules is in force: this folder. The o
 12. **Tests come first and are never weakened** to get a green run (CQ2, CQ4).
 13. **Never force-push a shared branch.**
 
+## Parallel branches
+
+Several branches are open at once, and each merge must leave the others mergeable. treemom's choices of 2026-12-13 ([decision note](decisions/2026-12-13-merge-conflicts.md)):
+
+- **No shared cell that every branch rewrites.** `status.md` holds no count that changes on each branch, such as the test gate's; a branch records its own counts in its log entry, under Verified.
+- **Files that only gain rows merge themselves.** `.gitattributes` marks `PATCH_NOTES.md`, `SPECS-decisions.md`, `context/questions-answered.md` and `context/brief.md` `merge=union`: when a session merges `main` into its branch, git keeps both sides' new lines. Add lines at the end of their table or section, one row per line. An existing row edited next to another branch's new rows can come back twice, old and new: check 14 fails on a row number, row or heading that appears twice, and the session keeps the right one by hand. GitHub's own merge does not use this setting, so merge `main` into the branch before asking for a merge.
+- **An index that can be worked out is printed, not kept.** The spec's index by source is `python3 context/spec_index.py`.
+- **Numbers are claimed in the work file.** A branch that adds decision rows (`A`) or questions (`Q`) lists them in its work file's `Numbers:` line before writing them, taking the next free numbers after every claim on other open branches (check.py lists them). Check 15 fails on a number that two open branches claim or write, or that `main` already uses, and prints the next free numbers; it reads only what `git fetch` brought, adding about 0.3 s.
+- **Spec text two open packages both change merges first, alone.** The spec change goes in a small pull request of its own, merged before either package's code; spec before code still holds.
+- **Sweeps run between waves.** A change across many crates (renames, visibility, formatting) starts only when no package branch is open, or merges first with every open branch merging `main` right after. A milestone's build plan says which package owns which files, as "Code conventions for parallel work" below did for the first; the next milestone's plan has one table like it.
+- **One sentence per line** in `SPECS.md` and `context/`, and a reading added to a bullet becomes its own bullet; Markdown still shows a paragraph. In Rust, one re-export per `pub use` line. Text already written is reflowed in one pull request of its own, between waves.
+- **Check 16 warns** when another open branch with a work file changes a file this branch changes. Merge the smaller pull request first; the other merges `main` right after.
+
 ## Which source wins
 
 **On what to build**, in this order: the [brief](brief.md), then [decisions](decisions/README.md), then the [definition of done](definition-of-done.md), then `SPECS.md`, then the checklists in [deliverables/](deliverables/specs.md). When two disagree, correct the lower one. Never change the brief.

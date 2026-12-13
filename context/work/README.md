@@ -6,6 +6,7 @@ One file per branch in flight. It tells the next session what the branch is for 
 - **Added** in the branch's first commit, and pushed at once: that is how work is claimed.
 - **Only its own branch edits it.**
 - **Deleted** in the branch's closing commit, the same commit that adds the log entry. No work file reaches `main`.
+- **Numbers** are claimed here first (setup.md, "Parallel branches").
 - About 300 words.
 
 ## Format
@@ -15,6 +16,7 @@ One file per branch in flight. It tells the next session what the branch is for 
     - Branch: `<name>`. PR: <link or "not opened yet">.
     - State: <what is done>
     - Next action: <the one next step>
+    - Numbers: <the decision (A) and question (Q) numbers this branch reserves, the next free ones that `check.py` prints, written as a list or a range with "to", or "none">
     - Tried and ruled out: <approaches that failed, and why>
     - Waiting on treemom: <questions or decisions, or "nothing">
     - Last verified: <command, result, UTC date>

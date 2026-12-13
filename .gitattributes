@@ -1,2 +1,9 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Files that only gain lines: git keeps both sides' new lines when a branch
+# merges main (context/setup.md, "Parallel branches"; check.py check 14).
+PATCH_NOTES.md merge=union
+SPECS-decisions.md merge=union
+context/questions-answered.md merge=union
+context/brief.md merge=union

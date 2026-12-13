@@ -16,6 +16,12 @@ Added later:
   (11) context/status.md items are dated (YYYY-MM-DD) and not stale (warnings)
   (12) entry names in context/playtests/, context/balance/, context/releases/
   (13) every AGENTS.md has a CLAUDE.md beside it
+  (14) the merge=union files hold no row number, row or heading twice
+  (15) A and Q numbers claimed in work files or written on open branches are
+       not claimed twice or already used on the default branch; prints the
+       next free numbers
+  (16) files this branch shares with other open branches (warnings)
+Checks 15 and 16 read only what the last `git fetch` brought.
 """
 
 import datetime
@@ -25,6 +31,12 @@ import subprocess
 import sys
 
 SPEC_FILE = "SPECS.md"
+DECISIONS_FILE = "SPECS-decisions.md"
+UNION_FILES = (
+    "PATCH_NOTES.md", DECISIONS_FILE, "context/questions-answered.md", "context/brief.md",
+)
+CLAIM_LINE = re.compile(r"^\s*-\s*Numbers:\s*(.*)$", re.MULTILINE)
+CLAIM_ID = re.compile(r"\b[AQ]\d+\b")
 CODE_BASENAMES = {"Cargo.toml", "Cargo.lock", "build.rs"}
 SPIKES_PREFIX = "spikes/"
 CONTEXT = "context"
@@ -440,6 +452,115 @@ def agents_without_claude(paths):
     return missing
 
 
+def union_damage(text):
+    """Check 14, on plain text: what a bad union merge leaves in a file.
+
+    A row number (`| A12 |`) twice anywhere, or the same heading, table row
+    or paragraph line twice within one section. Returns problem strings.
+    """
+    problems = []
+    seen_ids = {}
+    seen_headings = {}
+    section_lines = {}
+    parent = None
+    for number, line in enumerate(strip_fences(text).splitlines(), 1):
+        stripped = line.strip()
+        if not stripped:
+            continue
+        if stripped.startswith("#"):
+            level = len(stripped) - len(stripped.lstrip("#"))
+            if level <= 2:
+                parent = stripped
+                key = stripped
+            else:
+                key = (parent, stripped)
+            if key in seen_headings:
+                problems.append("line %d repeats heading %r (first on line %d)"
+                                % (number, stripped, seen_headings[key]))
+            seen_headings.setdefault(key, number)
+            section_lines = {}
+            continue
+        match = ROW_ID.match(stripped)
+        if match:
+            row = match.group(1)
+            if row in seen_ids:
+                problems.append("line %d repeats row %s (first on line %d)"
+                                % (number, row, seen_ids[row]))
+            seen_ids.setdefault(row, number)
+        if set(stripped) <= set("|-: ") or len(stripped) < 20:
+            continue
+        if stripped in section_lines and not match:
+            problems.append("line %d repeats line %d" % (number, section_lines[stripped]))
+        section_lines.setdefault(stripped, number)
+    return problems
+
+
+def parse_claims(work_text):
+    """The A and Q numbers a work file's `Numbers:` line reserves."""
+    claimed = set()
+    for cell in CLAIM_LINE.findall(work_text):
+        claimed |= expand_ids(cell, CLAIM_ID)
+    return claimed
+
+
+def claim_findings(own, others, used_on_main, added_here):
+    """Check 15, on plain data.
+
+    `own`: this branch's claimed numbers; `others`: {branch: claimed};
+    `used_on_main`: numbers with a row on the default branch; `added_here`:
+    rows this branch adds. Returns (failures, warnings).
+    """
+    failures = []
+    warnings = []
+    for branch, theirs in sorted(others.items()):
+        both = sorted(own & theirs, key=id_sort_key)
+        if both:
+            failures.append("this branch and %s both claim %s" % (branch, ", ".join(both)))
+    taken = sorted(own & used_on_main, key=id_sort_key)
+    if taken:
+        failures.append("this branch claims %s, already used on the default branch"
+                        % ", ".join(taken))
+    unclaimed = sorted(added_here - own, key=id_sort_key)
+    if unclaimed:
+        warnings.append("this branch adds %s without claiming it in its work file's Numbers: line"
+                        % ", ".join(unclaimed))
+    return failures, warnings
+
+
+def next_free(letter, used):
+    """The number after the highest of `letter` in `used`, as an ID."""
+    numbers = [int(item[1:]) for item in used if item.startswith(letter) and item[1:].isdigit()]
+    return "%s%d" % (letter, max(numbers, default=0) + 1)
+
+
+def id_sort_key(item):
+    return (item[0], int(item[1:]))
+
+
+def overlap_findings(own_files, others):
+    """Check 16, on plain data: files this branch shares with other open branches.
+
+    `others`: {branch: set of changed paths}. Work files and union files are
+    left out, since they never conflict. Returns warning strings.
+    """
+    def counted(paths):
+        return {path for path in paths
+                if not path.startswith("context/work/") and path not in UNION_FILES}
+
+    mine = counted(own_files)
+    warnings = []
+    for branch, theirs in sorted(others.items()):
+        shared = sorted(mine & counted(theirs))
+        if not shared:
+            continue
+        shown = ", ".join(shared[:5]) + (" and %d more" % (len(shared) - 5) if len(shared) > 5 else "")
+        smaller = "this branch" if len(mine) <= len(counted(theirs)) else branch
+        warnings.append("%s also changes %s (%d files here, %d there): merge %s first, "
+                        "and the other merges the default branch right after"
+                        % (branch, shown, len(mine), len(counted(theirs)), smaller))
+    return warnings
+
+
 # ------------------------------------------------------------------ git glue
 
 
@@ -579,7 +700,8 @@ def check_index(failures):
 
 def scanned_files():
     files = tracked_and_new_files(CONTEXT + "/") + tracked_and_new_files("design/")
-    files += [name for name in ("AGENTS.md", "CLAUDE.md", SPEC_FILE) if os.path.exists(name)]
+    files += [name for name in ("AGENTS.md", "CLAUDE.md", SPEC_FILE, DECISIONS_FILE)
+              if os.path.exists(name)]
     return [path for path in files if path not in ID_SCAN_SKIP and is_text(path)]
 
 
@@ -728,6 +850,100 @@ def check_agent_pairs(failures):
         failures.append("(13) %s has no CLAUDE.md beside it" % path)
 
 
+def check_union_files(failures):
+    """Check 14."""
+    for path in UNION_FILES:
+        if os.path.exists(path):
+            for problem in union_damage(read(path)):
+                failures.append("(14) %s: %s" % (path, problem))
+
+
+def rows_with_letters(text, letters):
+    rows = set()
+    for line in text.splitlines():
+        match = ROW_ID.match(line)
+        if match and match.group(1)[0] in letters and match.group(1)[1:].isdigit():
+            rows.add(match.group(1))
+    return rows
+
+
+def numbered_rows_at(ref):
+    """A and Q rows on `ref` (None for the working tree)."""
+    def text(path):
+        if ref is None:
+            return read(path) if os.path.exists(path) else ""
+        return git("show", "%s:%s" % (ref, path), check=False)
+    rows = rows_with_letters(text(DECISIONS_FILE) or text(SPEC_FILE), "A")
+    for path in ("context/open-questions.md", "context/questions-answered.md"):
+        rows |= rows_with_letters(text(path), "Q")
+    return rows
+
+
+def current_branch():
+    return git("rev-parse", "--abbrev-ref", "HEAD", check=False).strip()
+
+
+def open_work(default_branch, default_remote, with_work_file=True):
+    """{branch: (ref, work file text)} for unmerged remote branches.
+
+    Only those with a work file, unless `with_work_file` is false; a branch
+    that has closed its work and waits for a merge has none.
+    """
+    found = {}
+    out = git("for-each-ref", "--format=%(refname:short)", "refs/remotes/origin",
+              "--no-merged", default_remote)
+    for ref in out.splitlines():
+        branch = ref[len("origin/"):]
+        if branch in ("HEAD", default_branch) or ref == "origin":
+            continue
+        shown = git("show", "%s:context/work/%s.md" % (ref, sanitize_branch(branch)), check=False)
+        if shown or not with_work_file:
+            found[branch] = (ref, shown)
+    return found
+
+
+def check_claims(default_branch, default_remote, failures, warnings):
+    """Check 15. Returns a line naming the next free numbers."""
+    here = current_branch()
+    own_file = "context/work/%s.md" % sanitize_branch(here)
+    own = parse_claims(read(own_file)) if os.path.exists(own_file) else set()
+    on_main = numbered_rows_at(default_remote)
+    others = {}
+    for branch, (ref, text) in open_work(default_branch, default_remote, False).items():
+        if branch != here:
+            others[branch] = parse_claims(text) | (numbered_rows_at(ref) - on_main)
+    added = numbered_rows_at(None) - on_main
+    if here == default_branch:
+        added = set()
+    found_failures, found_warnings = claim_findings(own, others, on_main, added)
+    failures.extend("(15) " + item for item in found_failures)
+    warnings.extend("(15) " + item for item in found_warnings)
+    every = on_main | own | added
+    for claimed in others.values():
+        every |= claimed
+    return "Next free numbers after every claim: %s, %s" % (next_free("A", every), next_free("Q", every))
+
+
+def changed_files(ref, default_remote):
+    base = git("merge-base", default_remote, ref, check=False).strip()
+    if not base:
+        return set()
+    return set(git("diff", "--name-only", base, ref, check=False).split())
+
+
+def check_overlap(default_branch, default_remote, warnings):
+    """Check 16."""
+    here = current_branch()
+    if here == default_branch:
+        return
+    own = changed_files("HEAD", default_remote)
+    own |= set(git("diff", "--name-only", "HEAD", check=False).split())
+    others = {branch: changed_files(ref, default_remote)
+              for branch, (ref, _text) in open_work(default_branch, default_remote, False).items()
+              if branch != here}
+    warnings.extend("(16) " + item for item in overlap_findings(own, others))
+
+
 def branches_in_flight(default_branch, default_remote):
     lines = []
     out = git("for-each-ref", "--format=%(refname:short)", "refs/remotes/origin",
@@ -739,7 +955,9 @@ def branches_in_flight(default_branch, default_remote):
         work_file = "context/work/%s.md" % sanitize_branch(branch)
         shown = git("show", "%s:%s" % (ref, work_file), check=False)
         goal = shown.splitlines()[0].lstrip("# ").strip() if shown else "(no work file)"
-        lines.append("  %s: %s" % (branch, goal))
+        claimed = sorted(parse_claims(shown), key=id_sort_key) if shown else []
+        numbers = " [numbers: %s]" % ", ".join(claimed) if claimed else ""
+        lines.append("  %s: %s%s" % (branch, goal, numbers))
     return lines
 
 
@@ -769,10 +987,14 @@ def main():
     check_status(default_remote, warnings)
     check_entry_names(failures)
     check_agent_pairs(failures)
+    check_union_files(failures)
+    next_numbers = check_claims(default_branch, default_remote, failures, warnings)
+    check_overlap(default_branch, default_remote, warnings)
 
     print("Unmerged remote branches (as of the last fetch):")
     in_flight = branches_in_flight(default_branch, default_remote)
     print("\n".join(in_flight) if in_flight else "  none")
+    print(next_numbers)
     print()
     if always_read:
         print("Read by every session (words of limit):")
