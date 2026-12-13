@@ -419,6 +419,8 @@ impl Match {
         fight.ended = Some(Ended {
             result,
             damage: in_view.map_or_else(Vec::new, |end| end.damage.clone()),
+            // Round robin: life points, never points (R16.3 is the free-for-all's).
+            points: None,
             lp: self
                 .state
                 .players
