@@ -481,6 +481,36 @@ fn a_mismatch_report_is_written_as_its_file_name() {
     remove_folders(&folders);
 }
 
+/// Section 16.9: "one report is written for each board that differs ... In
+/// a round robin its file name gains the board ... so that two boards of one
+/// round do not write the same file."
+#[test]
+fn section_16_9_two_boards_of_one_round_write_two_reports() {
+    let folders = temp_folders("report-boards");
+    let log = GameLog::start_in(folders.clone(), config("main")).unwrap();
+    for board in [2, 4] {
+        log.save_report(MismatchReport { board, ..report() });
+    }
+    log.flush();
+    assert_eq!(
+        file_names(&folders.reports),
+        vec![
+            "mismatch-de010203-r4-a1-b2.json".to_string(),
+            "mismatch-de010203-r4-a1-b4.json".to_string(),
+        ]
+    );
+    for board in [2, 4] {
+        let name = format!("mismatch-de010203-r4-a1-b{board}.json");
+        let text = fs::read_to_string(folders.reports.join(name)).unwrap();
+        assert_eq!(
+            report_from_json(&text),
+            Ok(MismatchReport { board, ..report() })
+        );
+    }
+    drop(log);
+    remove_folders(&folders);
+}
+
 #[test]
 fn no_event_line_holds_a_path() {
     let folders = temp_folders("no-paths");

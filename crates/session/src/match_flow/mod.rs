@@ -7,7 +7,10 @@
 //! private submodules beneath its files. This file belongs to the interface:
 //! it only lists the files and re-exports their items. [`ban_vote`] (R16.10),
 //! [`damage_rows`] and [`at_battle_start`] are public because a replay in the
-//! game works them out with the same code (section 13.3).
+//! game works them out with the same code (section 13.3). The rules of a round robin
+//! ([`PairingHistory`], [`create_board`], [`board_result`], [`counted_units`],
+//! [`half_turned`]) and [`round_robin`] are public for the same reason and for
+//! its screens (sections 16.3 and 16.8).
 
 mod fault;
 mod flow;
@@ -16,12 +19,16 @@ mod record;
 
 pub use fault::corrupt_if_due;
 pub(crate) use flow::{Flow, advance, command, planning, start_ai_only_match, view};
-pub use flow::{at_battle_start, ban_vote, damage_rows};
+pub use flow::{
+    PairingHistory, at_battle_start, ban_vote, board_result, counted_units, create_board,
+    damage_rows, half_turned, round_robin,
+};
 pub use pacing::BattlePacer;
 
 #[cfg(test)]
 pub(crate) use flow::open_online_lobby_on;
 pub(crate) use flow::{
-    first_phase, open_online_lobby, player_gone, receive, seat_joiner, settle_round,
+    boards_created_from, first_phase, open_online_lobby, player_gone, receive, seat_joiner,
+    settle_round,
 };
 pub(crate) use record::match_file;

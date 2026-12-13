@@ -154,7 +154,7 @@ impl Match {
         // Section 13.3: an attempt whose status never became final keeps
         // "the tick it had reached".
         if let MatchPhase::Fight(fight) = &self.phase {
-            self.record.set_progress(fight.battle.tick);
+            self.record.set_progress(fight.ticks());
         }
         self.decided = Some(end);
         self.phase = MatchPhase::GameOver(end);

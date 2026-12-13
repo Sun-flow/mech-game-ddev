@@ -18,6 +18,7 @@ mod match_view;
 mod online;
 mod phases;
 mod result;
+mod round_robin;
 
 pub use lobby::LobbyView;
 pub use match_view::{
@@ -31,6 +32,7 @@ pub use result::{
     Confirmation, DamageRow, GameOverView, MatchEnd, PackDamage, PlayerRoundStatistics,
     ResultClock, ResultView, RoundStatistics, RoundSummary,
 };
+pub use round_robin::{BoardOutcome, BoardView, RoundBoards, RoundRobinView};
 
 /// The whole view: where the session is, and what an online session adds.
 #[derive(Clone, PartialEq, Eq, Debug)]

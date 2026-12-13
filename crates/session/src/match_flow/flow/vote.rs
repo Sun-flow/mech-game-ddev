@@ -9,14 +9,14 @@ use protocol::hash::ban_order_seed;
 use sim::data::rule_constants;
 use sim::{Rng, UnitKind};
 
-/// The Fisher-Yates shuffle of R16.4 and R16.10: "from the last place down,
-/// drawing `next value % (i + 1)` for place i", the item at place i changing
-/// places with the one at the place drawn.
+/// The Fisher-Yates shuffle of R16.4 and R16.10: "from the last place down
+/// to place 1, drawing `next value % (i + 1)` for place i (no value is
+/// drawn for place 0)", the item at place i changing places with the one at
+/// the place drawn.
 ///
-/// The places gone through are the last one down to place 1. Place 0 could
-/// only change places with itself; no value is drawn for it. The spec does
-/// not say whether one is: for the one shuffle of R16.10 it makes no
-/// difference, because nothing is drawn from the generator afterwards.
+/// Place 0 could only change places with itself. That no value is drawn
+/// for it matters in R16.4, where the same generator goes on to the next
+/// shuffle and to the copy's draw (R16.5).
 pub(crate) fn shuffle<T>(rng: &mut Rng, items: &mut [T]) {
     for place in (1..items.len()).rev() {
         let places = u64::try_from(place).map_or(u64::MAX, |place| place.saturating_add(1));

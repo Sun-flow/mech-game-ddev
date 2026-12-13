@@ -58,6 +58,11 @@ pub(in crate::online) struct MatchSnap {
     pub(in crate::online) undecided: bool,
     /// R7.21: whether every other player still in the match is gone.
     pub(in crate::online) others_gone: bool,
+    /// The numbers of the boards of the round the match is in (R16.7): in a
+    /// round robin those of the round's pairs, known from the start of its
+    /// build phase (R16.4); in every other mode the one board 0 (section
+    /// 16.5).
+    pub(in crate::online) boards: Vec<u8>,
 }
 
 /// One player of a match.
@@ -241,6 +246,7 @@ pub(in crate::online) fn snapshot(session: &Session) -> Stage {
         Place::Lobby(lobby) => return Stage::Lobby(lobby.lobby.clone()),
         Place::Match(view) => view,
     };
+    let robin = match_flow::round_robin(session);
     let step = match &view.phase {
         PhaseView::Ban(ban) => Step::Ban {
             confirmed: !matches!(ban.stage, BanStage::Choosing),
@@ -255,7 +261,14 @@ pub(in crate::online) fn snapshot(session: &Session) -> Stage {
         PhaseView::Battle(battle) => Step::Battle {
             round: battle.round,
             attempt: battle.attempt,
-            tick: battle.battle.tick,
+            // In a round robin the view shows one board; the local battle
+            // has reached the tick of the board that ran longest (R16.7).
+            tick: robin
+                .iter()
+                .flat_map(|robin| &robin.boards)
+                .map(|board| board.battle.tick)
+                .max()
+                .unwrap_or(battle.battle.tick),
         },
         PhaseView::Result(result) => Step::Result {
             round: result.round,
@@ -282,5 +295,9 @@ pub(in crate::online) fn snapshot(session: &Session) -> Stage {
         players,
         undecided: match_decision(view.state) == MatchDecision::Undecided,
         others_gone: view.escape.surrender == Err(SurrenderBlocked::OtherPlayerLeft),
+        boards: match &robin {
+            Some(robin) => robin.pairs.iter().map(|pair| pair.board).collect(),
+            None => vec![0],
+        },
     })
 }
