@@ -26,14 +26,14 @@ pub struct ReportRequest {
     /// that differs (section 16.9).
     pub board: u8,
     /// In a round robin, the round's pairs in board order (R16.4, R16.5),
-    /// as this client holds them: the match file does not, and the re-run
-    /// builds the board of the pair it is handed (section 16.9). Empty in
-    /// every other mode.
+    /// as this client holds them and the match file records them: the
+    /// re-run builds the board of the pair it is handed (section 16.9).
+    /// Empty in every other mode.
     pub pairs: Vec<PairingBoard>,
     /// In a round robin, the players who were out when this attempt's
-    /// boards were created (R16.6), in slot order: the match file does not
-    /// say when a player went out (section 16.9). Empty in every other
-    /// mode.
+    /// boards were created (R16.6), in slot order, as the attempt's `out`
+    /// in the match file has them (section 16.9). Empty in every other
+    /// mode, where the re-run reads the file's.
     pub out: Vec<Slot>,
     /// The local slot: the report's `player`.
     pub player: Slot,

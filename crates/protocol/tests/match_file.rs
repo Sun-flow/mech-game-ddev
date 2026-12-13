@@ -5,9 +5,9 @@ use proptest::prelude::*;
 use protocol::envelope::{DecodeError, Header, encode_header};
 use protocol::hash::{MatchId, Nonce, StateDigest};
 use protocol::match_file::{
-    AttemptStatus, FileAttempt, FileEndReason, FilePlacing, FilePlan, FileRound, FileSeat,
-    MAX_MATCH_FILE_PAYLOAD_LEN, MatchFile, MatchOutcome, NOBODY, OutReason, decode_match_file,
-    encode_match_file, read_game_version,
+    AttemptStatus, FileAttempt, FileEndReason, FilePair, FilePlacing, FilePlan, FileRound,
+    FileSeat, MAX_MATCH_FILE_PAYLOAD_LEN, MatchFile, MatchOutcome, NOBODY, OutReason,
+    decode_match_file, encode_match_file, read_game_version,
 };
 use protocol::message::{AiBuilder, MatchSettings, SeatKind};
 
@@ -76,18 +76,21 @@ fn sample_file() -> MatchFile {
                         plan: vec![0, 0],
                     },
                 ],
+                pairs: Vec::new(),
                 attempts: vec![
                     FileAttempt {
                         attempt: 0,
                         final_tick: 1_234,
                         digest: StateDigest([5; 16]),
                         status: AttemptStatus::NotVerified,
+                        out: Vec::new(),
                     },
                     FileAttempt {
                         attempt: 1,
                         final_tick: 1_234,
                         digest: StateDigest([6; 16]),
                         status: AttemptStatus::Verified,
+                        out: Vec::new(),
                     },
                 ],
             },
@@ -98,6 +101,7 @@ fn sample_file() -> MatchFile {
                     nonce: Nonce([7; 32]),
                     plan: vec![9, 9, 9],
                 }],
+                pairs: Vec::new(),
                 attempts: vec![],
             },
         ],
@@ -107,6 +111,7 @@ fn sample_file() -> MatchFile {
         reason: FileEndReason::Forfeit,
         out_slot: 0,
         out_reason: OutReason::InvalidPlan,
+        out_at_end: Vec::new(),
     }
 }
 
@@ -130,6 +135,7 @@ fn minimal_file() -> MatchFile {
         reason: FileEndReason::None,
         out_slot: NOBODY,
         out_reason: OutReason::None,
+        out_at_end: Vec::new(),
     }
 }
 
@@ -174,13 +180,14 @@ fn section_13_3_minimal_file_bytes() {
         0,   // reason
         255, // out_slot
         0,   // out_reason
+        0,   // out_at_end
     ]);
     let mut expected = file_header(2, 100, payload.len());
     expected.extend_from_slice(&payload);
     assert_eq!(
         &expected[0..12],
         &[
-            0x4D, 0x47, 0x44, 0x31, 0x02, 0x00, 100, 0x00, 32, 0x00, 0x00, 0x00
+            0x4D, 0x47, 0x44, 0x31, 0x02, 0x00, 100, 0x00, 33, 0x00, 0x00, 0x00
         ]
     );
     assert_eq!(encode_match_file(&minimal_file()), expected);
@@ -205,11 +212,13 @@ fn section_13_3_seat_plan_round_and_attempt_bytes() {
             nonce: Nonce([0xAA; 32]),
             plan: vec![0, 0],
         }],
+        pairs: Vec::new(),
         attempts: vec![FileAttempt {
             attempt: 0,
             final_tick: 2_700,
             digest: StateDigest([0xBB; 16]),
             status: AttemptStatus::NotConfirmed,
+            out: vec![1],
         }],
     }];
     let mut payload = vec![1, b'v'];
@@ -224,12 +233,16 @@ fn section_13_3_seat_plan_round_and_attempt_bytes() {
     payload.extend_from_slice(&[1, 0x82, 0x01, 1, 1]);
     payload.extend_from_slice(&[0xAA; 32]);
     payload.extend_from_slice(&[2, 0, 0]);
-    // one attempt: attempt 0, final_tick 2,700 = 8C 15, digest, status 3.
+    // pairs: none (section 16.9).
+    payload.push(0);
+    // one attempt: attempt 0, final_tick 2,700 = 8C 15, digest, status 3,
+    // and its `out`: one slot, 1.
     payload.extend_from_slice(&[1, 0, 0x8C, 0x15]);
     payload.extend_from_slice(&[0xBB; 16]);
-    payload.push(3);
-    // outcome, placings (none), winner_team, reason, out_slot, out_reason.
-    payload.extend_from_slice(&[0, 0, 255, 0, 255, 0]);
+    payload.extend_from_slice(&[3, 1, 1]);
+    // outcome, placings (none), winner_team, reason, out_slot, out_reason,
+    // out_at_end (none).
+    payload.extend_from_slice(&[0, 0, 255, 0, 255, 0, 0]);
     let mut expected = file_header(2, 100, payload.len());
     expected.extend_from_slice(&payload);
     assert_eq!(encode_match_file(&file), expected);
@@ -279,6 +292,7 @@ fn section_13_3_payload_up_to_16_mib() {
             nonce: Nonce([0; 32]),
             plan: vec![],
         }],
+        pairs: Vec::new(),
         attempts: vec![],
     }];
     let base = encode_match_file(&file).len() - 12;
@@ -325,7 +339,9 @@ fn section_13_3_payload_that_does_not_decode() {
 #[test]
 fn section_13_3_choice_numbers_out_of_range() {
     let good = encode_match_file(&minimal_file());
-    let last = good.len() - 1;
+    // The file's last byte is the length of `out_at_end` (section 16.9);
+    // `out_reason` is the byte before it.
+    let last = good.len() - 2;
     // out_reason 6.
     let mut bad = good.clone();
     bad[last] = 6;
@@ -420,6 +436,7 @@ fn section_16_7_placings_bytes_follow_the_outcome() {
     file.out_slot = 3;
     file.out_reason = OutReason::Left;
     file.placings = placings(&[(2, 1), (0, 2), (1, 2), (3, 4)]);
+    file.out_at_end = vec![3];
     let mut payload = vec![1, b'v'];
     payload.extend_from_slice(&[0xEE; 16]);
     payload.extend_from_slice(&[2, 0, 0, 0, 0]);
@@ -433,6 +450,8 @@ fn section_16_7_placings_bytes_follow_the_outcome() {
     // outcome 1; four placings; winner_team, reason, out_slot, out_reason.
     payload.extend_from_slice(&[1, 4, 2, 1, 0, 2, 1, 2, 3, 4]);
     payload.extend_from_slice(&[2, 3, 3, 1]);
+    // out_at_end: one slot, 3 (section 16.9).
+    payload.extend_from_slice(&[1, 3]);
     let mut expected = file_header(2, 100, payload.len());
     expected.extend_from_slice(&payload);
     assert_eq!(encode_match_file(&file), expected);
@@ -612,6 +631,141 @@ fn section_13_3_outcome_rules() {
     let mut file = sample_file();
     file.out_slot = 8;
     assert_out_of_range(&file);
+}
+
+/// A file of a round robin (layout 3) with one round: two pairs, the second
+/// against a copy, and one attempt with slots 2 and 5 out.
+fn round_robin_file() -> MatchFile {
+    let mut file = minimal_file();
+    file.layout = 3;
+    file.rounds = vec![FileRound {
+        round: 4,
+        plans: Vec::new(),
+        pairs: vec![
+            FilePair {
+                board: 1,
+                seat0: 0,
+                seat1: 7,
+                copy: false,
+            },
+            FilePair {
+                board: 2,
+                seat0: 3,
+                seat1: 0,
+                copy: true,
+            },
+        ],
+        attempts: vec![FileAttempt {
+            attempt: 0,
+            final_tick: 9,
+            digest: StateDigest([0xCC; 16]),
+            status: AttemptStatus::Verified,
+            out: vec![2, 5],
+        }],
+    }];
+    file.outcome = MatchOutcome::Won;
+    file.winner_team = 0;
+    file.reason = FileEndReason::Surrender;
+    file.out_slot = 7;
+    file.out_at_end = vec![2, 3, 5, 7];
+    file
+}
+
+/// Section 16.9: a round's `pairs` follow its `plans` as a list of `board`,
+/// `seat0`, `seat1`, `copy`, each one byte; an attempt's `out` follows its
+/// `status` and `out_at_end` follows `out_reason`, each a list of slots.
+#[test]
+fn section_16_9_pairs_and_out_bytes() {
+    let file = round_robin_file();
+    let mut payload = vec![1, b'v'];
+    payload.extend_from_slice(&[0xEE; 16]);
+    // layout 3, settings, walls_in_use, no seats, no bans.
+    payload.extend_from_slice(&[3, 0, 0, 0, 0, 0, 0]);
+    // rounds: one; round 4; no plans; two pairs.
+    payload.extend_from_slice(&[1, 4, 0, 2]);
+    payload.extend_from_slice(&[1, 0, 7, 0]);
+    payload.extend_from_slice(&[2, 3, 0, 1]);
+    // one attempt: attempt 0, final_tick 9, digest, status 1, out 2 and 5.
+    payload.extend_from_slice(&[1, 0, 9]);
+    payload.extend_from_slice(&[0xCC; 16]);
+    payload.extend_from_slice(&[1, 2, 2, 5]);
+    // outcome 1, no placings, winner_team 0, reason 2, out_slot 7,
+    // out_reason 0, out_at_end of four slots.
+    payload.extend_from_slice(&[1, 0, 0, 2, 7, 0]);
+    payload.extend_from_slice(&[4, 2, 3, 5, 7]);
+    let mut expected = file_header(2, 100, payload.len());
+    expected.extend_from_slice(&payload);
+    assert_eq!(encode_match_file(&file), expected);
+    assert_eq!(decode_match_file(&expected), Ok(file));
+}
+
+/// Section 16.9: "Reading a match file also refuses: `pairs` that is not
+/// empty outside a round robin; more than 4 pairs; a `board` that is not
+/// its place in the list, counted from 1; a seat that is not a slot 0 to 7;
+/// a pair whose two seats are the same slot".
+#[test]
+fn section_16_9_pairs_ranges() {
+    assert_round_trips(&round_robin_file());
+    let pair = |board, seat0, seat1| FilePair {
+        board,
+        seat0,
+        seat1,
+        copy: false,
+    };
+
+    // Pairs only in a round robin: not in a duel, the test layout or a
+    // free-for-all.
+    for layout in [0, 1, 2] {
+        let mut file = round_robin_file();
+        file.layout = layout;
+        assert_out_of_range(&file);
+        file.rounds[0].pairs.clear();
+        assert_round_trips(&file);
+    }
+
+    // At most 4 pairs.
+    let mut file = round_robin_file();
+    file.rounds[0].pairs = vec![pair(1, 0, 1), pair(2, 2, 3), pair(3, 4, 5), pair(4, 6, 7)];
+    assert_round_trips(&file);
+    file.rounds[0].pairs.push(pair(5, 0, 2));
+    assert_out_of_range(&file);
+
+    // A board is its place in the list, counted from 1.
+    for boards in [[0, 1], [2, 1], [1, 1], [1, 3], [2, 3]] {
+        let mut file = round_robin_file();
+        file.rounds[0].pairs = vec![pair(boards[0], 0, 1), pair(boards[1], 2, 3)];
+        assert_out_of_range(&file);
+    }
+
+    // A seat is a slot 0 to 7, and the two seats differ.
+    for (seat0, seat1) in [(8, 0), (0, 8), (255, 0), (4, 4)] {
+        let mut file = round_robin_file();
+        file.rounds[0].pairs = vec![pair(1, seat0, seat1)];
+        assert_out_of_range(&file);
+    }
+    let mut file = round_robin_file();
+    file.rounds[0].pairs = vec![pair(1, 7, 0)];
+    assert_round_trips(&file);
+}
+
+/// Section 16.9: "an `out` or `out_at_end` that is not slots 0 to 7 in
+/// ascending order, each at most once" is refused; they are held in every
+/// mode.
+#[test]
+fn section_16_9_out_ranges() {
+    for bad in [vec![8], vec![1, 0], vec![3, 3], vec![0, 255], vec![0, 2, 1]] {
+        let mut file = sample_file();
+        file.rounds[0].attempts[1].out.clone_from(&bad);
+        assert_out_of_range(&file);
+        let mut file = sample_file();
+        file.out_at_end = bad;
+        assert_out_of_range(&file);
+    }
+    let mut file = sample_file();
+    file.rounds[0].attempts[0].out = vec![1];
+    file.rounds[0].attempts[1].out = (0..8).collect();
+    file.out_at_end = vec![0, 7];
+    assert_round_trips(&file);
 }
 
 proptest! {

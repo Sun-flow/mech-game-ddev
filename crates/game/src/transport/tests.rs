@@ -14,7 +14,7 @@ use session::view::{ChatView, HostingState, JoinState, OnlineView};
 use session::{TransportInput, TransportRequest};
 use sim::Slot;
 
-use super::{IDLE_DROP_MS, Online, TransportFactory, has_network_session};
+use super::{IDLE_DROP_MS, Online, TransportFactory, close_fields, has_network_session};
 
 const RELAY: &str = "https://relay.example/";
 
@@ -37,6 +37,8 @@ struct Made {
     events: VecDeque<TransportEvent>,
     /// The thread it was dropped on, once it was.
     dropped_on: Option<ThreadId>,
+    /// The thread it started hosting on, once it did.
+    hosted_on: Option<ThreadId>,
 }
 
 /// What every transport of one factory shares with the test.
@@ -47,6 +49,11 @@ struct Script {
     fail: bool,
     /// The answer of `connect`.
     connect_answer: Option<Result<ConnectionId, ConnectError>>,
+    /// How long `start_hosting` takes, as the network transport's wait for
+    /// its sockets does (section 5.2).
+    hosting_takes: Duration,
+    /// Whether making a transport panics.
+    panic_on_make: bool,
 }
 
 #[derive(Clone, Default)]
@@ -61,6 +68,10 @@ impl Shared {
         let shared = self.clone();
         TransportFactory::new(move |config| {
             let mut script = shared.lock();
+            if script.panic_on_make {
+                drop(script);
+                panic!("the test's factory panics");
+            }
             if script.fail {
                 return Err(std::io::Error::other("no transport"));
             }
@@ -122,6 +133,12 @@ impl Scripted {
 impl Transport for Scripted {
     fn start_hosting(&mut self) -> Result<Invite, HostError> {
         self.record(Call::StartHosting);
+        let takes = {
+            let mut script = self.shared.lock();
+            script.made[self.index].hosted_on = Some(thread::current().id());
+            script.hosting_takes
+        };
+        thread::sleep(takes);
         Ok(invite(self.index))
     }
 
@@ -548,4 +565,162 @@ fn a_network_session_is_hosting_joining_or_a_session_with_chat() {
         ..OnlineView::default()
     };
     assert!(has_network_session(&in_session));
+}
+
+// ---------------------------------------------------------------------------
+// Why a connection closed, in the diagnostics file (section 13.2, Q297).
+// ---------------------------------------------------------------------------
+
+#[test]
+fn section_13_2_a_close_is_written_as_a_reason_code_and_a_close_code() {
+    assert_eq!(
+        close_fields(CloseReason::Peer { code: 2 }),
+        ("peer", "2".to_string())
+    );
+    assert_eq!(
+        close_fields(CloseReason::Peer { code: u32::MAX }),
+        ("peer", "4294967295".to_string())
+    );
+    assert_eq!(
+        close_fields(CloseReason::TimedOut),
+        ("timed_out", "-".to_string())
+    );
+    assert_eq!(
+        close_fields(CloseReason::Failed),
+        ("failed", "-".to_string())
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Hosting on a thread of its own (sections 5.2 and 5.3, Q298).
+// ---------------------------------------------------------------------------
+
+/// How long the scripted transports of these tests take to start hosting.
+const HOSTING_TAKES: Duration = Duration::from_millis(400);
+
+/// Polls until something arrives, at most 5 s.
+fn poll_until_some(online: &mut Online) -> Vec<TransportInput> {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    loop {
+        let arrived = online.poll();
+        if !arrived.is_empty() {
+            return arrived;
+        }
+        assert!(Instant::now() < deadline, "nothing arrived");
+        thread::sleep(Duration::from_millis(5));
+    }
+}
+
+fn slow_hosting() -> (Shared, Online) {
+    let shared = Shared::default();
+    shared.lock().hosting_takes = HOSTING_TAKES;
+    let online = Online::new(shared.factory().hosting_on_a_thread());
+    (shared, online)
+}
+
+/// "`game` makes that call on a thread of its own, so the window is not
+/// held up meanwhile"; "the answer reaches `session` at the first update
+/// after it is in".
+#[test]
+fn q298_hosting_starts_on_a_thread_and_its_answer_comes_once_it_is_in() {
+    let (shared, mut online) = slow_hosting();
+    let asked_at = Instant::now();
+    online.carry_out(vec![TransportRequest::StartHosting], "");
+    assert!(asked_at.elapsed() < HOSTING_TAKES / 2);
+    assert_eq!(online.poll(), Vec::new());
+    assert_eq!(
+        poll_until_some(&mut online),
+        vec![TransportInput::HostingStarted(Ok(invite(0)))]
+    );
+    assert!(asked_at.elapsed() >= HOSTING_TAKES);
+    assert!(online.has_transport());
+    let hosted_on = shared.lock().made[0].hosted_on;
+    assert!(hosted_on.is_some());
+    assert_ne!(hosted_on, Some(thread::current().id()));
+    // Its connections are the session's from now on.
+    shared.push_event(0, connected(5));
+    let arrived = online.poll();
+    assert_eq!(arrived.len(), 1, "{arrived:?}");
+    // Once only.
+    assert_eq!(online.poll(), Vec::new());
+}
+
+/// While the session waits for the answer it has a network session in the
+/// making (hosting is starting), and the transport being made is not
+/// dropped however long that takes.
+#[test]
+fn q298_a_transport_whose_hosting_is_starting_is_not_dropped() {
+    let (shared, mut online) = slow_hosting();
+    online.tend(0, false);
+    online.carry_out(vec![TransportRequest::StartHosting], "");
+    online.tend(IDLE_DROP_MS * 2, false);
+    assert_eq!(poll_until_some(&mut online).len(), 1);
+    assert!(online.has_transport());
+    assert_eq!(shared.dropped_on(0), None);
+}
+
+/// "in the order of the requests and before the transport's events": an
+/// answer still to come holds back the answers behind it and the events. A
+/// transport that started hosting after another request was made is not
+/// the current one: it is dropped on another thread.
+#[test]
+fn q298_answers_behind_a_hosting_that_is_starting_wait_for_it() {
+    let (shared, mut online) = slow_hosting();
+    online.carry_out(vec![TransportRequest::StartHosting], "");
+    online.carry_out(vec![connect()], RELAY);
+    let joining = shared
+        .lock()
+        .made
+        .iter()
+        .position(|made| made.relay == RELAY)
+        .expect("the connect made its transport");
+    shared.push_event(joining, connected(0));
+    assert_eq!(online.poll(), Vec::new());
+    let arrived = poll_until_some(&mut online);
+    assert_eq!(arrived.len(), 3, "{arrived:?}");
+    let hosting = 1 - joining;
+    assert_eq!(
+        arrived[0],
+        TransportInput::HostingStarted(Ok(invite(hosting)))
+    );
+    let connection = connect_answer(&arrived[1]);
+    assert_eq!(
+        arrived[2],
+        TransportInput::Event(TransportEvent::Connected {
+            connection,
+            path: PathKind::Direct,
+        })
+    );
+    assert_ne!(shared.wait_for_drop(hosting), thread::current().id());
+    assert_eq!(shared.dropped_on(joining), None);
+}
+
+/// A thread that ends without an answer (its transport could not be made
+/// and it panicked) is answered as hosting that could not start: "Could not
+/// start a session" (section 7.3).
+#[test]
+fn q298_a_hosting_thread_that_ends_without_an_answer_answers_unavailable() {
+    let shared = Shared::default();
+    shared.lock().panic_on_make = true;
+    let mut online = Online::new(shared.factory().hosting_on_a_thread());
+    online.carry_out(vec![TransportRequest::StartHosting], "");
+    assert_eq!(
+        poll_until_some(&mut online),
+        vec![TransportInput::HostingStarted(Err(HostError::Unavailable))]
+    );
+    assert!(!online.has_transport());
+}
+
+/// A transport that cannot be made answers unavailable on the thread too.
+#[test]
+fn q298_a_transport_that_cannot_be_made_on_the_thread_answers_unavailable() {
+    let shared = Shared::default();
+    shared.lock().fail = true;
+    let mut online = Online::new(shared.factory().hosting_on_a_thread());
+    online.carry_out(vec![TransportRequest::StartHosting], "");
+    assert_eq!(
+        poll_until_some(&mut online),
+        vec![TransportInput::HostingStarted(Err(HostError::Unavailable))]
+    );
+    assert!(!online.has_transport());
 }

@@ -185,9 +185,9 @@ pub(super) fn timer_ms(elapsed_ms: u64) -> u32 {
 
 impl Match {
     /// `Start` (section 7.3): the match of `lobby` with the ID `match_id`,
-    /// in its first phase. `builders` gives each of two AI seats its own
-    /// builder (section 13.5); otherwise an AI seat uses the lobby's
-    /// setting. `None` when the lobby's layout is not one of the game's.
+    /// in its first phase. `builders` gives the AI seats with an even slot
+    /// its first builder and those with an odd slot its second (sections
+    /// 13.5 and 16.9); otherwise an AI seat uses the lobby's setting. `None` when the lobby's layout is not one of the game's.
     pub(super) fn begin(
         ctx: &mut Ctx<'_>,
         mode: PlayMode,
@@ -206,7 +206,7 @@ impl Match {
                 let seat = lobby.seats.iter().find(|seat| seat.slot == player.slot.0);
                 let kind = seat.map_or(SeatKind::Empty, |seat| seat.kind);
                 let own_builder = builders
-                    .and_then(|builders| builders.get(usize::from(player.slot.0)).copied())
+                    .and_then(|builders| builders.get(usize::from(player.slot.0 % 2)).copied())
                     .unwrap_or(lobby.settings.ai_builder);
                 Player {
                     slot: player.slot,

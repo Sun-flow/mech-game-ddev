@@ -109,6 +109,7 @@ fn file_round(round: u32, plans: [&RoundPlan; 2], attempts: Vec<FileAttempt>) ->
     FileRound {
         round,
         plans: vec![file_plan(0, round, plans[0]), file_plan(1, round, plans[1])],
+        pairs: Vec::new(),
         attempts,
     }
 }
@@ -120,6 +121,7 @@ fn attempt(attempt: u8, status: AttemptStatus) -> FileAttempt {
         final_tick: 0,
         digest: StateDigest([0; 16]),
         status,
+        out: Vec::new(),
     }
 }
 
@@ -154,6 +156,7 @@ fn duel_file(rounds: Vec<FileRound>) -> MatchFile {
         reason: FileEndReason::None,
         out_slot: NOBODY,
         out_reason: OutReason::None,
+        out_at_end: Vec::new(),
     }
 }
 

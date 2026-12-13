@@ -113,6 +113,8 @@ word_enum! {
     ConnectionLostReason: name {
         Left = "left",
         Closed = "closed",
+        /// The transport gave up after its idle limit (Q297).
+        TimedOut = "timed_out",
         /// The 30 s limit outside a match.
         Silent = "silent",
         /// The waiting allowance ran out.

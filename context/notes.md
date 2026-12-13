@@ -14,7 +14,7 @@ What a session could not learn from the code, git or a command. Write an item in
 
 ## Gotchas
 
-- A cloud session cannot open a game window. Feel (camera, menus) needs a session on treemom's machine or her own report. (2026-12-09)
+- A cloud session can run the game on a virtual display with software graphics: start `Xvfb :99`, run the game with `DISPLAY=:99` and a `HOME` of its own, click and type with `xdotool`, take pictures with `import -window root` (packages `libxkbcommon-x11-0`, `xdotool`, `imagemagick`). That shows looks, layout, flows and log lines. Feel (camera, frame times) and budgets 5 to 7 still need treemom's machine, and a join does not connect there: the network policy keeps the transport's discovery host out. (2026-12-13)
 - treemom's local clone can hold work that GitHub does not. Ask before assuming GitHub is complete. (2026-12-09)
 - treemom once merged a pull request in the same minute as a push to its branch, and that commit was left out. After any merge, compare `origin/main` with the branch head before assuming everything landed, and never leave a temporary file on a branch that is ready to merge. (2026-12-09)
 - A workflow file added on a branch runs on GitHub's runners when its trigger names that branch, and a running job's log cannot be read through the API. (2026-12-09)

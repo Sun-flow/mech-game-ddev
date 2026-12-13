@@ -18,9 +18,14 @@
 //!
 //! - **Sessions.** Hosting binds one endpoint for the session; each
 //!   connection a joiner starts binds an endpoint of its own, set up from the
-//!   invite alone (R7.5). `start_hosting` and `connect` wait only for the
-//!   library to bind local sockets, which sends nothing; the rest happens on
-//!   the runtime's threads and arrives as events.
+//!   invite alone (R7.5). `start_hosting` waits only for the library to bind
+//!   local sockets, which sends nothing, because the invite comes from the
+//!   bound endpoint; `game` calls it on a thread of its own (Q298).
+//!   `connect` waits for nothing: the joiner's endpoint is bound on the
+//!   runtime's threads, and a bind that fails, or takes longer than
+//!   [`BIND_DEADLINE`], is reported as the connection closed with the
+//!   reason failed. The rest happens on the runtime's threads and arrives as
+//!   events.
 //! - **Framing.** Envelopes follow each other on the stream (R7.2), so the
 //!   receiver cuts it by each header's length. A header it cannot cut by (a
 //!   wrong first four bytes, a reserved byte that is not zero, or a length
@@ -61,7 +66,7 @@ use protocol::{CloseCode, Invite, PathKind};
 use tokio::runtime::Runtime;
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinSet;
-use tracing::debug;
+use tracing::{debug, warn};
 
 use crate::transport::{
     CloseReason, ConnectError, ConnectionId, HostError, SendError, Transport, TransportEvent,
@@ -85,8 +90,8 @@ const WIND_DOWN: Duration = Duration::from_secs(1);
 /// The longest a dropped transport waits for its sessions to end.
 const DROP_DEADLINE: Duration = Duration::from_secs(3);
 
-/// The longest `start_hosting` and `connect` wait for the library to bind
-/// local sockets.
+/// The longest the library may take to bind local sockets: `start_hosting`
+/// waits this long at most, and a joiner's bind that takes longer fails.
 const BIND_DEADLINE: Duration = Duration::from_secs(5);
 
 /// Reports waiting for `poll`. A full queue makes the readers wait, so a peer
@@ -139,6 +144,12 @@ struct EndpointOptions {
     loopback_only: bool,
     /// The idle limit of every connection, in milliseconds.
     idle_limit_ms: u32,
+    /// Tests only, with `loopback_only`: the port a joiner's endpoint binds
+    /// to on 127.0.0.1; 0 for any free one.
+    joiner_port: u16,
+    /// Tests only: how long a joiner's bind waits before it starts, to stand
+    /// for a library that is slow to bind.
+    bind_delay: Duration,
 }
 
 /// Which relays and address lookup an endpoint uses (R7.5).
@@ -214,6 +225,8 @@ impl NetworkTransport {
         let options = EndpointOptions {
             loopback_only: false,
             idle_limit_ms: IDLE_LIMIT_MS,
+            joiner_port: 0,
+            bind_delay: Duration::ZERO,
         };
         NetworkTransport::with_options(config, options)
     }
@@ -245,7 +258,8 @@ impl NetworkTransport {
         })
     }
 
-    /// Binds an endpoint on the runtime and waits for it on this thread.
+    /// Binds the hosted session's endpoint on the runtime and waits for it on
+    /// this thread.
     fn bind(&self, builder: Builder) -> Option<Endpoint> {
         let runtime = self.runtime.as_ref()?;
         let (sender, receiver) = std_mpsc::sync_channel(1);
@@ -254,7 +268,9 @@ impl NetworkTransport {
         });
         let endpoint = receiver.recv_timeout(BIND_DEADLINE).ok().flatten();
         if endpoint.is_none() {
-            debug!("the network library could not bind an endpoint");
+            // Section 13.2 (Q297): a code, never the library's error, which
+            // can hold an address.
+            warn!("could not bind");
         }
         endpoint
     }
@@ -272,7 +288,8 @@ impl NetworkTransport {
     }
 
     /// Starts connecting to the host of `invite` at `addresses`, through the
-    /// invite's relay if it has one.
+    /// invite's relay if it has one. Returns at once: the endpoint is bound
+    /// on the runtime (Q298).
     fn start_joining(
         &mut self,
         invite: &Invite,
@@ -286,15 +303,18 @@ impl NetworkTransport {
         let connection = next_connection_id(&self.next_connection);
         let builder = endpoint_builder(&Reach::from(relay), Role::Joiner, self.options)
             .ok_or(ConnectError::Unavailable)?;
-        let endpoint = self.bind(builder).ok_or(ConnectError::Unavailable)?;
+        if self.runtime.is_none() {
+            return Err(ConnectError::Unavailable);
+        }
         self.links.insert(connection, Link::Connecting);
         let host = EndpointAddr::from_parts(host, addresses);
-        self.spawn_session(join_host(
-            endpoint,
-            host,
-            connection,
-            self.report_sender.clone(),
-        ));
+        let reports = self.report_sender.clone();
+        let delay = self.options.bind_delay;
+        self.spawn_session(async move {
+            if let Some(endpoint) = bind_joiner(builder, delay, connection, &reports).await {
+                join_host(endpoint, host, connection, reports).await;
+            }
+        });
         Ok(connection)
     }
 
@@ -480,11 +500,15 @@ fn endpoint_builder(reach: &Reach, role: Role, options: EndpointOptions) -> Opti
     if !options.loopback_only {
         return Some(builder);
     }
+    let port = match role {
+        Role::Host => 0,
+        Role::Joiner => options.joiner_port,
+    };
     let builder = builder
         .clear_address_lookup()
         .portmapper_config(PortmapperConfig::Disabled)
         .clear_ip_transports()
-        .bind_addr(SocketAddr::from(([127, 0, 0, 1], 0)))
+        .bind_addr(SocketAddr::from(([127, 0, 0, 1], port)))
         .ok()?;
     Some(match reach {
         Reach::Public => builder.relay_mode(RelayMode::Disabled),
@@ -555,6 +579,37 @@ async fn serve_client(
     run_connection(conn, send, recv, connection, reports).await;
 }
 
+/// Binds a joiner's endpoint, after `delay` (tests only). A bind that fails
+/// or takes longer than [`BIND_DEADLINE`] is reported as the connection
+/// closed, failed; nothing is reported once the transport is dropped.
+async fn bind_joiner(
+    builder: Builder,
+    delay: Duration,
+    connection: ConnectionId,
+    reports: &mpsc::Sender<Report>,
+) -> Option<Endpoint> {
+    let bind = async {
+        tokio::time::sleep(delay).await;
+        tokio::time::timeout(BIND_DEADLINE, builder.bind())
+            .await
+            .ok()?
+            .ok()
+    };
+    match first_of(reports.closed(), bind).await {
+        Either::First(()) => None,
+        Either::Second(Some(endpoint)) => Some(endpoint),
+        Either::Second(None) => {
+            // Section 13.2 (Q297): a code, never the library's error, which
+            // can hold an address.
+            warn!(connection = connection.0, "could not bind");
+            let _ = reports
+                .send(closed_report(connection, CloseReason::Failed))
+                .await;
+            None
+        }
+    }
+}
+
 /// A joiner's session: one connection to the host.
 async fn join_host(
     endpoint: Endpoint,
@@ -565,7 +620,8 @@ async fn join_host(
     match first_of(reports.closed(), open_stream(&endpoint, host)).await {
         Either::First(()) => {}
         Either::Second(Err(reason)) => {
-            debug!(connection = connection.0, ?reason, "could not connect");
+            let (word, code) = reason_fields(reason);
+            warn!(connection = connection.0, reason = %word, code = %code, "could not connect");
             let _ = reports.send(closed_report(connection, reason)).await;
         }
         Either::Second(Ok((conn, send, recv))) => {
@@ -630,7 +686,8 @@ async fn run_connection(
     if let Some(reason) = ending {
         // The reader ends with the connection; its messages come first.
         let _ = reader.await;
-        debug!(connection = connection.0, ?reason, "connection closed");
+        let (word, code) = reason_fields(reason);
+        warn!(connection = connection.0, reason = %word, code = %code, "connection closed");
         let _ = reports.send(closed_report(connection, reason)).await;
     }
 }
@@ -878,6 +935,17 @@ fn dial_failure(error: &DialError) -> CloseReason {
         .unwrap_or(CloseReason::Failed)
 }
 
+/// The `reason` and `code` of a diagnostics line about a closed connection
+/// (section 13.2, Q297): `peer` with the peer's close code, or `timed_out`
+/// or `failed` with `-`.
+fn reason_fields(reason: CloseReason) -> (&'static str, String) {
+    match reason {
+        CloseReason::Peer { code } => ("peer", code.to_string()),
+        CloseReason::TimedOut => ("timed_out", "-".to_string()),
+        CloseReason::Failed => ("failed", "-".to_string()),
+    }
+}
+
 fn closed_report(connection: ConnectionId, reason: CloseReason) -> Report {
     Report::Event(TransportEvent::Closed { connection, reason })
 }
@@ -914,9 +982,22 @@ async fn first_of<A: Future, B: Future>(first: A, second: B) -> Either<A::Output
 impl NetworkTransport {
     /// A transport whose endpoints stay on 127.0.0.1, with this idle limit.
     fn on_loopback(config: NetworkConfig, idle_limit_ms: u32) -> std::io::Result<NetworkTransport> {
+        NetworkTransport::joiner_on_loopback(config, idle_limit_ms, 0, Duration::ZERO)
+    }
+
+    /// [`NetworkTransport::on_loopback`], whose joiners bind to
+    /// `joiner_port` (0 for any free port) after `bind_delay`.
+    fn joiner_on_loopback(
+        config: NetworkConfig,
+        idle_limit_ms: u32,
+        joiner_port: u16,
+        bind_delay: Duration,
+    ) -> std::io::Result<NetworkTransport> {
         let options = EndpointOptions {
             loopback_only: true,
             idle_limit_ms,
+            joiner_port,
+            bind_delay,
         };
         NetworkTransport::with_options(config, options)
     }
@@ -963,7 +1044,7 @@ mod tests {
     use protocol::envelope::{Header, MAX_MESSAGE_LEN, MAX_PAYLOAD_LEN, encode_header};
     use protocol::{CloseCode, Invite, PathKind};
 
-    use super::{NetworkConfig, NetworkTransport};
+    use super::{NetworkConfig, NetworkTransport, reason_fields};
     use crate::transport::{
         CloseReason, ConnectError, ConnectionId, HostError, SendError, Transport, TransportEvent,
     };
@@ -1452,6 +1533,110 @@ mod tests {
         let invite = with_relay.start_hosting().expect("hosting starts");
         assert_eq!(invite.relay.as_deref(), Some("http://127.0.0.1:9/"));
         assert!(PublicKey::from_bytes(&invite.endpoint_id).is_ok());
+    }
+
+    /// A joiner whose binds wait `bind_delay` first, or bind to `port`.
+    fn slow_or_fixed_joiner(port: u16, bind_delay: Duration) -> NetworkTransport {
+        NetworkTransport::joiner_on_loopback(
+            NetworkConfig::default(),
+            TEST_IDLE_LIMIT_MS,
+            port,
+            bind_delay,
+        )
+        .expect("the runtime starts")
+    }
+
+    /// Q298: `connect` waits for nothing. Its endpoint is bound on the
+    /// runtime: the call returns long before a slow bind is done, and the
+    /// connection comes up as an event afterwards, as before.
+    #[test]
+    fn connecting_returns_at_once_and_binds_on_the_runtime() {
+        let mut host = loopback("");
+        let invite = host.start_hosting().expect("hosting starts");
+        let address = host.host_address().expect("the host is bound");
+        let slow_bind = Duration::from_millis(1_500);
+        let mut joiner = slow_or_fixed_joiner(0, slow_bind);
+        let called_at = Instant::now();
+        let connection = joiner
+            .connect_to_address(&invite, address)
+            .expect("connecting starts");
+        assert!(called_at.elapsed() < Duration::from_millis(500));
+        assert_eq!(joiner.poll(), None);
+        assert_eq!(
+            next_event(&mut joiner),
+            TransportEvent::Connected {
+                connection,
+                path: PathKind::Direct
+            }
+        );
+        assert!(called_at.elapsed() >= slow_bind);
+    }
+
+    /// Q298 and section 5.2: "a bind that fails ... is reported as the
+    /// connection closed with the reason failed". The joiner is made to bind
+    /// to a port that a socket of the test holds.
+    #[test]
+    fn a_joiner_bind_that_fails_arrives_as_closed_failed() {
+        let (held, held_address) = silent_address();
+        let mut joiner = slow_or_fixed_joiner(held_address.port(), Duration::ZERO);
+        let (_silent, address) = silent_address();
+        let called_at = Instant::now();
+        let connection = joiner
+            .connect_to_address(&invite_to_nobody(), address)
+            .expect("connecting starts");
+        assert!(called_at.elapsed() < Duration::from_millis(500));
+        assert_eq!(
+            next_event(&mut joiner),
+            closed(connection, CloseReason::Failed)
+        );
+        assert_quiet_for(&mut joiner, Duration::from_millis(300));
+        drop(held);
+    }
+
+    /// A connect cancelled while its endpoint fails to bind reports nothing.
+    #[test]
+    fn a_cancelled_connect_whose_bind_fails_reports_nothing() {
+        let (held, held_address) = silent_address();
+        let mut joiner = slow_or_fixed_joiner(held_address.port(), Duration::from_millis(200));
+        let (_silent, address) = silent_address();
+        let connection = joiner
+            .connect_to_address(&invite_to_nobody(), address)
+            .expect("connecting starts");
+        joiner.close(connection, CloseCode::Normal);
+        assert_quiet_for(&mut joiner, Duration::from_millis(800));
+        drop(held);
+    }
+
+    /// Q298: dropping the transport while a joiner's endpoint is still being
+    /// bound neither waits for the bind nor panics.
+    #[test]
+    fn dropping_the_transport_during_a_bind_returns_at_once() {
+        let mut joiner = slow_or_fixed_joiner(0, Duration::from_secs(30));
+        let (_silent, address) = silent_address();
+        joiner
+            .connect_to_address(&invite_to_nobody(), address)
+            .expect("connecting starts");
+        let dropped_at = Instant::now();
+        drop(joiner);
+        assert!(dropped_at.elapsed() < Duration::from_secs(2));
+    }
+
+    /// Section 13.2 (Q297): the `reason` and `code` of the lines about a
+    /// connection that could not be made or closed.
+    #[test]
+    fn a_close_is_logged_as_a_reason_code_and_a_close_code() {
+        assert_eq!(
+            reason_fields(CloseReason::Peer { code: 1 }),
+            ("peer", "1".to_string())
+        );
+        assert_eq!(
+            reason_fields(CloseReason::TimedOut),
+            ("timed_out", "-".to_string())
+        );
+        assert_eq!(
+            reason_fields(CloseReason::Failed),
+            ("failed", "-".to_string())
+        );
     }
 
     #[test]

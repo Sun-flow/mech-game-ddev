@@ -36,6 +36,7 @@ fn seat(slot: u8, kind: SeatKind, name: &str) -> FileSeat {
 fn round(number: u32) -> FileRound {
     FileRound {
         round: number,
+        pairs: Vec::new(),
         plans: Vec::new(),
         attempts: Vec::new(),
     }
@@ -61,6 +62,7 @@ fn duel(rounds: u32) -> MatchFile {
         rounds: (1..=rounds).map(round).collect(),
         outcome: MatchOutcome::Won,
         placings: Vec::new(),
+        out_at_end: Vec::new(),
         winner_team: 0,
         reason: FileEndReason::LifePoints,
         out_slot: NOBODY,

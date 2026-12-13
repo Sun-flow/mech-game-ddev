@@ -347,18 +347,20 @@ pub(crate) fn command(session: &mut Session, command: Command) -> Result<(), Ref
     flow.command(&mut ctx, command)
 }
 
-/// Section 13.5: starts a match between two AI seats, each with its own
-/// builder, with no person in it. Called by
-/// [`Session::start_ai_only_match`].
+/// Sections 13.5 and 16.9: starts a match on `layout` in which every seat
+/// is an AI, with no person in it: the seats with an even slot use
+/// `builders[0]` and those with an odd slot `builders[1]`. Called by
+/// [`Session::start_ai_only_match_on`].
 pub(crate) fn start_ai_only_match(
     session: &mut Session,
+    layout: LayoutId,
     builders: [AiBuilder; 2],
 ) -> Result<(), Refusal> {
     let (flow, mut ctx, _) = parts(session);
-    if !matches!(flow.stage, Stage::Menu) {
+    if !matches!(flow.stage, Stage::Menu) || layout == LayoutId::Test8 {
         return Err(Refusal::NotNow);
     }
-    flow.stage = Stage::Lobby(Lobby::of_two_ai_seats(builders));
+    flow.stage = Stage::Lobby(Lobby::of_ai_seats(layout, builders));
     flow.start_match(&mut ctx, Some(builders));
     Ok(())
 }

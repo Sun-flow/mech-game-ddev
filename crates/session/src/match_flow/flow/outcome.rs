@@ -164,7 +164,8 @@ impl Match {
         // R16.11 and section 16.7: every player's place, in `match_ended`
         // and in the match file.
         let placings = self.placings(end.winner_team);
-        self.record.set_outcome(&end, file_placings(&placings));
+        self.record
+            .set_outcome(&end, file_placings(&placings), &self.state);
         self.placings.clone_from(&placings);
         self.log(
             ctx,

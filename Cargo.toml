@@ -100,6 +100,8 @@ getrandom = "=0.4.4"
 # screen, in `game` only. No default features: `clock` alone, for the
 # computer's time zone.
 chrono = { version = "=0.4.45", default-features = false, features = ["clock"] }
+# The message box when the game cannot start, on Windows only (section 13.1).
+win-msgbox = "=0.2.2"
 
 # Diagnostics.
 tracing = "=0.1.44"

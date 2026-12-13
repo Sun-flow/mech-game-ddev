@@ -165,6 +165,7 @@ pub fn duel_file(rounds: Vec<FileRound>) -> MatchFile {
         reason: FileEndReason::None,
         out_slot: NOBODY,
         out_reason: OutReason::None,
+        out_at_end: Vec::new(),
     }
 }
 
@@ -209,6 +210,7 @@ impl Fought {
             final_tick: self.final_tick(),
             digest: self.final_digest(),
             status,
+            out: Vec::new(),
         }
     }
 

@@ -483,7 +483,7 @@ fn ac75_eight_clients_play_seven_rounds_of_a_round_robin() {
             }
             // Section 16.9: the attempt in the match file.
             let file = crate::match_flow::match_file(&table.clients[client].session);
-            let attempt = file.rounds[round as usize - 1].attempts[0];
+            let attempt = file.rounds[round as usize - 1].attempts[0].clone();
             assert_eq!(attempt.status, AttemptStatus::Verified);
             assert_eq!(attempt.final_tick, ticks);
             assert_eq!(attempt.digest, round_digest(&digests));

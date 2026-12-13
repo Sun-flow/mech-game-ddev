@@ -196,7 +196,7 @@ fn transport_event(online: &mut Online, session: &mut Session, event: TransportE
         }
         TransportEvent::Closed { connection, reason } => {
             if matches!(online.link, Link::Host(_)) {
-                host::closed(online, session, connection);
+                host::closed(online, session, connection, reason);
             } else if client::owns(online, connection) {
                 client::closed(online, session, reason);
             }

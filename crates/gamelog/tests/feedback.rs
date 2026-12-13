@@ -63,11 +63,13 @@ fn match_file(id: MatchId, rounds: &[u32]) -> Vec<u8> {
             .map(|&round| FileRound {
                 round,
                 plans: Vec::new(),
+                pairs: Vec::new(),
                 attempts: vec![FileAttempt {
                     attempt: 0,
                     final_tick: 90,
                     digest: StateDigest([1; 16]),
                     status: AttemptStatus::Verified,
+                    out: Vec::new(),
                 }],
             })
             .collect(),
@@ -77,6 +79,7 @@ fn match_file(id: MatchId, rounds: &[u32]) -> Vec<u8> {
         reason: FileEndReason::None,
         out_slot: 255,
         out_reason: OutReason::None,
+        out_at_end: Vec::new(),
     })
 }
 

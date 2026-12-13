@@ -11,6 +11,18 @@ use crate::{GAME_VERSION, print_all, usage};
 /// read, or whose `game_version` is not this game's.
 const CANNOT_READ: &str = "That match file could not be read.";
 
+/// Section 13.3 (Q303): the longest `game_version` of another file that is
+/// printed as it is.
+const MOST_VERSION_BYTES: usize = 32;
+
+/// Why a match file was not replayed to its end.
+struct NotReplayed {
+    /// The lines of the part that could be replayed.
+    lines: String,
+    /// The file's `game_version`, when that is why it was not read.
+    other_version: Option<String>,
+}
+
 /// `mech-harness run FILE`: replays the file and prints its lines.
 pub fn run_command(args: &[String]) -> u8 {
     let [path] = args else {
@@ -18,7 +30,7 @@ pub fn run_command(args: &[String]) -> u8 {
     };
     match replay_file(path) {
         Ok(replayed) => print_all(&replayed.lines),
-        Err(replayed_lines) => cannot_read(&replayed_lines),
+        Err(not_replayed) => cannot_read(&not_replayed),
     }
 }
 
@@ -30,7 +42,7 @@ pub fn verify_command(args: &[String]) -> u8 {
     };
     let replayed = match replay_file(path) {
         Ok(replayed) => replayed,
-        Err(replayed_lines) => return cannot_read(&replayed_lines),
+        Err(not_replayed) => return cannot_read(&not_replayed),
     };
     let printed = print_all(&replayed.lines);
     for difference in &replayed.differences {
@@ -47,27 +59,53 @@ pub fn verify_command(args: &[String]) -> u8 {
 /// of another game version, or cannot be replayed to its end, the error holds
 /// the lines of the part that could be replayed: none for a file that is not
 /// read at all (treemom's decision on package 24).
-fn replay_file(path: &str) -> Result<Replay, String> {
-    let Some(file) = read_match_file(path) else {
-        return Err(String::new());
-    };
-    replay(&file).map_err(|cannot| cannot.lines)
+fn replay_file(path: &str) -> Result<Replay, NotReplayed> {
+    let file = read_match_file(path).map_err(|other_version| NotReplayed {
+        lines: String::new(),
+        other_version,
+    })?;
+    replay(&file).map_err(|cannot| NotReplayed {
+        lines: cannot.lines,
+        other_version: None,
+    })
 }
 
-/// Reads the match file at `path`: `None` when it cannot be read or its
-/// `game_version` is not this game's (section 13.3).
-fn read_match_file(path: &str) -> Option<MatchFile> {
-    let bytes = std::fs::read(path).ok()?;
-    let file = decode_match_file(&bytes).ok()?;
-    (file.game_version == GAME_VERSION).then_some(file)
+/// Reads the match file at `path`. The error is `None` when it cannot be
+/// read, and holds its `game_version` when that is not this game's (section
+/// 13.3).
+fn read_match_file(path: &str) -> Result<MatchFile, Option<String>> {
+    let bytes = std::fs::read(path).map_err(|_| None)?;
+    let file = decode_match_file(&bytes).map_err(|_| None)?;
+    if file.game_version != GAME_VERSION {
+        return Err(Some(file.game_version));
+    }
+    Ok(file)
 }
 
-/// Prints `replayed_lines`, the lines replayed before the file could not be
-/// replayed further, then the sentence of section 13.3 to the error stream:
-/// status 1.
-fn cannot_read(replayed_lines: &str) -> u8 {
+/// Prints the lines replayed before the file could not be replayed further,
+/// then the sentence of section 13.3 to the error stream, and for a file of
+/// another version the line that names both versions (Q303): status 1.
+fn cannot_read(not_replayed: &NotReplayed) -> u8 {
     // The status is 1 whether or not the lines could be written.
-    let _ = print_all(replayed_lines);
+    let _ = print_all(&not_replayed.lines);
     eprintln!("{CANNOT_READ}");
+    if let Some(version) = &not_replayed.other_version {
+        eprintln!("{}", other_version_line(version));
+    }
     1
+}
+
+/// Section 13.3 (Q303): "The file is from version X; this is version Y.",
+/// or "another version" in place of "version X" when X is not 1 to 32
+/// characters of printable ASCII: the file is outside input, and its text
+/// reaches the console only in that form.
+fn other_version_line(version: &str) -> String {
+    let printable = (1..=MOST_VERSION_BYTES).contains(&version.len())
+        && version.bytes().all(|byte| (b' '..=b'~').contains(&byte));
+    let from = if printable {
+        format!("version {version}")
+    } else {
+        "another version".to_string()
+    };
+    format!("The file is from {from}; this is version {GAME_VERSION}.")
 }
