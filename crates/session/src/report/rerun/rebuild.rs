@@ -55,6 +55,9 @@ pub(super) fn battle_of(request: &ReportRequest) -> Option<BattleState> {
         if state.round != file_round.round {
             return None;
         }
+        if state.layout == LayoutId::Ffa4 {
+            put_out_the_planless(&mut state, &file_round.plans);
+        }
         let nonces = apply_round_plans(&mut state, &file_round.plans);
         if file_round.round == round {
             file_round
@@ -98,6 +101,24 @@ fn apply_ban_lists(state: &mut MatchState, match_id: &MatchId, bans: &[FilePlan]
     apply_bans(state, &ban_vote(match_id, &lists));
 }
 
+/// R16.3: in a free-for-all a player goes out only by surrendering or
+/// forfeiting, and the match goes on without them; the file records no
+/// such out, but a player who is out commits no plan. So a player still in
+/// whose plan a round does not hold is put out before that round, and their
+/// units are in none of its battles. A match file of a duel ends in the
+/// round a player goes out, so this is not needed there.
+fn put_out_the_planless(state: &mut MatchState, plans: &[FilePlan]) {
+    let planless: Vec<Slot> = state
+        .players
+        .iter()
+        .map(|player| player.slot)
+        .filter(|slot| is_in(state, *slot) && !plans.iter().any(|plan| plan.slot == slot.0))
+        .collect();
+    for slot in planless {
+        put_out(state, slot);
+    }
+}
+
 /// R7.9 and R7.11: each revealed plan of a round, in slot order, is decoded,
 /// validated and applied; a player whose plan is not valid is out. The
 /// nonces of the plans applied, each with its player, in slot order, or
@@ -130,6 +151,10 @@ pub(super) fn apply_round_plans(
 /// Section 7.5: "LP changes are applied in exactly one case: the round is
 /// verified". The verified attempt of `file_round`, if it has one, is run
 /// again and its result applied (R8.16).
+///
+/// A free-for-all has no life points and puts nobody out after a round
+/// (R16.3), so nothing of an earlier battle shapes a later one: there the
+/// attempt is not run again.
 fn count_verified_attempt(
     state: &mut MatchState,
     file: &MatchFile,
@@ -137,6 +162,9 @@ fn count_verified_attempt(
     nonces: &[Nonce],
     corrupt_tick: Option<u32>,
 ) {
+    if state.layout == LayoutId::Ffa4 {
+        return;
+    }
     let Some(verified) = file_round
         .attempts
         .iter()
@@ -162,14 +190,113 @@ pub(super) fn is_in(state: &MatchState, slot: Slot) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use protocol::match_file::FilePlan;
+    use protocol::match_file::{
+        AttemptStatus, FileAttempt, FileEndReason, FilePlan, FileRound, MatchOutcome, NOBODY,
+        OutReason,
+    };
+    use protocol::message::{AiBuilder, MatchSettings};
     use protocol::plan::encode_ban_list;
-    use protocol::{MatchId, Nonce};
-    use sim::rules::new_match;
-    use sim::{LayoutId, Slot, UnitKind, WallLayoutId};
+    use protocol::{MatchFile, MatchId, Nonce, StateDigest};
+    use sim::data::layout;
+    use sim::rules::{apply_plan, begin_round, new_match};
+    use sim::{Fx, LayoutId, PlannedPack, RoundPlan, Slot, UnitId, UnitKind, Vec2, WallLayoutId};
 
-    use super::apply_ban_lists;
+    use super::{apply_ban_lists, count_verified_attempt, put_out_the_planless};
     use crate::match_flow::ban_vote;
+
+    /// The life points of every player after round 1 of a match on
+    /// `layout_id` is counted again: slot 0 fielded a Sniper against
+    /// nobody, and the round was verified.
+    fn life_points_after_a_won_round(layout_id: LayoutId) -> Vec<i32> {
+        let mut state = new_match(layout_id, WallLayoutId::NONE);
+        begin_round(&mut state);
+        let corner = layout(layout_id).seats[0].deploy_zone.min;
+        let plan = RoundPlan {
+            packs: vec![PlannedPack {
+                kind: UnitKind::Sniper as u8,
+                centre: Vec2 {
+                    x: corner.x + Fx::from_int(100),
+                    y: corner.y + Fx::from_int(100),
+                },
+                rotated: false,
+                first_unit_id: UnitId::from_parts(Slot(0), 1),
+            }],
+            techs: Vec::new(),
+        };
+        apply_plan(&mut state, Slot(0), &plan).expect("a valid plan");
+        let file_round = FileRound {
+            round: 1,
+            plans: Vec::new(),
+            attempts: vec![FileAttempt {
+                attempt: 0,
+                final_tick: 1,
+                digest: StateDigest([1; 16]),
+                status: AttemptStatus::Verified,
+            }],
+        };
+        let file = MatchFile {
+            game_version: "0.3.0".to_string(),
+            match_id: MatchId([0x40; 16]),
+            layout: layout_id as u8,
+            settings: MatchSettings {
+                walls: 0,
+                draft_ban: false,
+                ai_builder: AiBuilder::Random,
+            },
+            walls_in_use: 0,
+            seats: Vec::new(),
+            bans: Vec::new(),
+            rounds: vec![file_round.clone()],
+            outcome: MatchOutcome::NotFinished,
+            placings: Vec::new(),
+            winner_team: NOBODY,
+            reason: FileEndReason::None,
+            out_slot: NOBODY,
+            out_reason: OutReason::None,
+        };
+        count_verified_attempt(&mut state, &file, &file_round, &[Nonce([7; 32])], None);
+        assert!(state.players.iter().all(|player| !player.out));
+        state.players.iter().map(|player| player.lp).collect()
+    }
+
+    /// R16.3: "In a free-for-all no player has LP, R8.16's LP losses and
+    /// R8.30's rule on 0 LP do not apply": the re-run of a free-for-all
+    /// takes no life points for an earlier round, so nobody is missing from
+    /// a later battle. On a layout with life points the same round costs
+    /// every other player the Sniper's 100 (R8.16).
+    #[test]
+    fn r16_3_the_rerun_of_a_free_for_all_takes_no_life_points() {
+        assert_eq!(
+            life_points_after_a_won_round(LayoutId::Ffa4),
+            [3_000, 3_000, 3_000, 3_000]
+        );
+        let mut with_life_points = vec![2_900; 8];
+        with_life_points[0] = 3_000;
+        assert_eq!(
+            life_points_after_a_won_round(LayoutId::Test8),
+            with_life_points
+        );
+    }
+
+    /// R16.3: a player of a free-for-all who surrendered or forfeited
+    /// commits no plan for a later round, and the re-run puts them out
+    /// before it, so their units are not in its battle.
+    #[test]
+    fn r16_3_the_rerun_puts_out_a_player_with_no_plan_in_a_free_for_all() {
+        let mut state = new_match(LayoutId::Ffa4, WallLayoutId::NONE);
+        begin_round(&mut state);
+        let plans: Vec<FilePlan> = [0, 1, 2]
+            .into_iter()
+            .map(|slot| FilePlan {
+                slot,
+                nonce: Nonce([slot; 32]),
+                plan: Vec::new(),
+            })
+            .collect();
+        put_out_the_planless(&mut state, &plans);
+        let out: Vec<bool> = state.players.iter().map(|player| player.out).collect();
+        assert_eq!(out, [false, false, false, true]);
+    }
 
     fn ban(slot: u8, kinds: &[UnitKind]) -> FilePlan {
         let numbers: Vec<u8> = kinds.iter().map(|kind| *kind as u8).collect();

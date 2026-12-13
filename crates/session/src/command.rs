@@ -5,7 +5,7 @@
 //! which module of the crate handles a command.
 
 use protocol::message::{BattleSpeed, MatchSettings};
-use sim::{Slot, UnitKind};
+use sim::{LayoutId, Slot, UnitKind};
 
 use crate::draft::{DraftEdit, EditRefusal};
 
@@ -56,6 +56,16 @@ pub enum Command {
     /// Lobby, Match settings (section 10.3): the host's edit. Changing a
     /// setting clears every ready (section 7.3).
     SetMatchSettings(MatchSettings),
+    /// Lobby, Mode (sections 16.5 and 16.8): the host's choice of layout,
+    /// which clears every ready like any setting. The lobby then has the
+    /// seats of that layout: new seats are empty, AI seats beyond its seat
+    /// count are removed, and a walls setting it does not allow becomes off.
+    /// Refused for a layout the lobby does not offer and while a person
+    /// sits in a seat the layout does not have:
+    /// [`crate::view::LobbyView::can_choose_layout`] says so beforehand.
+    /// Against the AI with no network every other seat is an AI again
+    /// (section 16.4).
+    SetLayout(LayoutId),
     /// Lobby, Start match (section 10.3): the host's, possible when every
     /// seat is filled and ready.
     StartMatch,
@@ -153,6 +163,7 @@ impl Command {
             | Command::SetColour(_)
             | Command::SetReady(_)
             | Command::SetMatchSettings(_)
+            | Command::SetLayout(_)
             | Command::StartMatch
             | Command::AddAi { .. }
             | Command::RemoveAi { .. }

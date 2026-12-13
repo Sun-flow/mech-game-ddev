@@ -43,6 +43,7 @@ impl Match {
                     speed: player.speed,
                     wants_rematch: player.wants_rematch,
                     gone: player.gone.is_some(),
+                    points: player.points,
                 })
                 .collect(),
             state: &self.state,
@@ -177,6 +178,7 @@ impl Match {
             battle,
             result: &ended.result,
             lp: &ended.lp,
+            points: ended.points.as_deref(),
             confirmation,
             damage,
             clock,

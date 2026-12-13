@@ -140,6 +140,7 @@ fn match_view<'a>(
         speed: BattleSpeed::X1,
         wants_rematch: false,
         gone: false,
+        points: 0,
     };
     View {
         place: Place::Match(MatchView {

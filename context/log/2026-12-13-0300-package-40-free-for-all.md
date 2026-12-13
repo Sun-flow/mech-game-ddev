@@ -1,0 +1,23 @@
+# Package 40: the free-for-all in the match flow, its points, and the lobby's layout command
+
+- Date and who: 2026-12-13, written by a Fable agent at high effort, read by an Opus agent at high effort, closed by the thread "Build package 40: free-for-all".
+- PR and branch: see the pull request of `claude/project-thread-yik39g`.
+- Input: treemom's message of 2026-12-12 starting packages 37 to 44, and of 2026-12-13 starting 40 and 41 after package 39 merged (`SPECS.md` 16.11, row 40; the layout command of 16.5, which package 43 needs).
+- Changed:
+  - `crates/session/src/match_flow/flow/points.rs` (new, with 15 tests): R16.3 points gained from a battle's survivors (Scavenge spawns as Chaff) and the decision at 3,000, a shared lead a draw.
+  - `flow/game.rs`, `flow/fight.rs`: `Player.points`; `standings()` reports them; in `ffa-4` a round that counts adds points instead of life points, sends an empty `lp` list, and decides the match on points.
+  - `flow/views.rs`, `view/match_view.rs`, `view/result.rs`: `PlayerView.points`, `ResultView.points`.
+  - `flow/lobby.rs`, `command.rs`, `view/lobby.rs`: `Command::SetLayout` (16.5) and `LobbyView::can_choose_layout`.
+  - `online/state/snapshot.rs`: a match decided on points is not `undecided`.
+  - `report/rerun/rebuild.rs`: the re-run of a free-for-all takes no life points, and puts out a player still in with no plan in a later round.
+  - `tests/free_for_all.rs` (AC74 and four more), `tests/lobby_layout.rs` (7); literals for the new fields in `crates/ui` and `crates/game` tests and tools.
+  - `SPECS.md` 16.2, 16.4, 16.5, 16.9: readings pinned before the code (in the pull request for treemom).
+- Player-facing: none yet (no screen offers the free-for-all; package 43).
+- Compatibility: none. Duels are unchanged and the golden digests match.
+- Verified: `cargo fmt --check`, `cargo clippy --all-targets --locked -- -D warnings` clean; `cargo test --workspace --locked` 2,508 passed, 0 failed, 2 ignored, 2,510 after merging `main` (the cleanup pass and the faster test gate), and 2,544 after merging package 41; `python3 context/golden_digests.py` matches 795 lines; `check.py` passed. Linux only; Windows by CI.
+- Open:
+  - treemom to confirm the other `SPECS.md` readings. She chose that a player who surrendered can win on points, as built ([decision](../decisions/2026-12-13-free-for-all-surrender-points.md)).
+  - A surrender that leaves one player and crosses the round's end can give clients different points and placings: R7.21's exception of two events crossing, now named in R16.3.
+  - For 43 and 44: `crates/game/src/tools/replay.rs` and `crates/harness/src/replay.rs` still apply life points to a free-for-all file, so a replay of one goes wrong; the placings and "how they went out" are in no view yet; `SetLayout` refuses with `NotNow` only, no reason code.
+  - For 41: `rr-8` can now be chosen in the lobby; the re-run's `put_out_the_planless` here is the same as package 41's in `round_robin.rs`, so the second to merge can share one.
+  - `points.rs` copies `sim`'s private `unit_value`; no direct test of the snapshot's `undecided` change; AC74 takes about 37 s in debug.

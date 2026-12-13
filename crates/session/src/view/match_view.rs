@@ -110,6 +110,11 @@ pub struct PlayerView<'a> {
     /// Whether this player is gone: their connection closed or their
     /// waiting allowance ran out (section 7.6).
     pub gone: bool,
+    /// The player's points in a free-for-all (R16.3), as they stand: a
+    /// player who is out keeps theirs. 0 in every other match, where the
+    /// life points of [`MatchView::state`] count; in a free-for-all those
+    /// are not used.
+    pub points: u32,
 }
 
 /// What the escape menu offers in the present state (section 10.10, R7.21).
