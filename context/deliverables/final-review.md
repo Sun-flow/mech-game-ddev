@@ -42,6 +42,28 @@ Mirrors how the work will be evaluated: the brief's hard rules (B4), the first-m
 
 - [ ] Each screen compared with its mockup; divergences recorded (VZ2, VZ3, VZ4)
 
+## G. Second milestone: larger battles (`SPECS.md` section 16)
+
+For treemom's machines. Results go in "Results, second milestone".
+
+- [ ] The gate, the golden scenarios and `mech-harness play --layout ffa-4` and `rr-8` with `verify` pass on Windows and Linux
+- [ ] Budgets 11 to 13 on the reference machine: `cargo run --release -p bench` (AC80)
+- [ ] AC81, free-for-all on four machines:
+  1. Every machine starts the same build; one hosts and sets Mode to free-for-all; three join.
+  2. The lobby shows four seats and only that mode's wall layouts; Start needs every seat filled and ready (AC73).
+  3. Play to Game over without surrendering: every machine shows the same points after each round.
+  4. The match ends in the round a player first has 3,000 points, with the same placings on all four machines (AC79).
+  5. `mech-harness verify` of each match file exits 0.
+- [ ] AC81, round robin of eight seats, people and AIs:
+  1. The host sets Mode to round robin, three join, and the host adds an AI to each empty seat.
+  2. In each build phase every machine shows its own board and opponent.
+  3. In each battle every person switches boards with the tabs, Page Down and Page Up; the camera follows, and a board shows the same battle everywhere.
+  4. After a player is out, one player fights a copy each round, never the same player twice running.
+  5. Play to Game over: the same placings and Rounds panel on all four machines.
+  6. `mech-harness verify` of each match file exits 0. If a person went out during a build phase, a difference from that round on is the limit of section 16.9, not a fault.
+  7. `mech-game --replay` of the file shows every board with its tabs, and the placings.
+- [ ] A round robin with `--debug-corrupt 30` on one machine: every board is fought again, with one report per differing board (AC76)
+
 ## Results
 
 Run of 2026-12-11 (package 35). A box is ticked only where the check was really run; what was not run is listed below. Machine classes only (HR5).
@@ -82,3 +104,14 @@ The peaks come every 27 to 30 s, each when the scenario starts again with 2,000 
 Not a defect: the events file that seemed to stop after `app_started` on the Windows host. Programs started from the Claude desktop app on Windows see a redirected copy of `%APPDATA%`; the copy of the game that hosted the match wrote all 88 lines to the real folder. Starting the same instance twice writes both lines (checked on Windows and Linux). For later reviews: start the game from Explorer or a normal terminal, or read the real folder.
 
 Not run: any budget on a machine of the reference class (9.1); the match decided on life points between two machines; B7.2 to B7.6 walkthroughs (camera, the failure cases of hosting and joining, every settings group and display mode, the logs of both clients joined); section D's walkthrough of the tools on screen; section E (accessibility) and F (mockup comparison).
+
+### Results, second milestone
+
+Package 44, 2026-12-13. Linux is a cloud container (4 cores, Xeon, 2.3 GHz), not the reference machine.
+
+| Item | Linux | Windows | Four machines |
+| --- | --- | --- | --- |
+| Golden scenarios, with the four new ones | identical to the committed file, debug build | not run | |
+| `play --layout ffa-4` and `rr-8` to the end (seed 7), `verify` | exit 0; `run` twice byte-identical | not run | |
+| Budgets 11 to 13 | ok, not on reference hardware: 1.591 ms, 4.866 ms, 5.118 ms | not run | |
+| AC81 and AC76, every line above | | | not run |
