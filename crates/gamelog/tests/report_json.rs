@@ -18,6 +18,7 @@ fn report() -> MismatchReport {
         ]),
         round: 3,
         attempt: 1,
+        board: 0,
         player: Slot(1),
         match_file: vec![0x4d, 0x47, 0x00, 0xff],
         first_bad_tick: 12,
@@ -56,6 +57,7 @@ fn expected_json() -> Value {
         "match": MATCH_HEX,
         "round": 3,
         "attempt": 1,
+        "board": 0,
         "player": 1,
         "match_file": "4d4700ff",
         "first_bad_tick": 12,
@@ -95,6 +97,7 @@ fn an_empty_report_reads_back_as_itself() {
         match_id: MatchId([0xfe; 16]),
         round: u32::MAX,
         attempt: 255,
+        board: 0,
         player: Slot(7),
         match_file: vec![],
         first_bad_tick: 0,
@@ -149,6 +152,7 @@ fn each_missing_top_level_field_is_named() {
         "match",
         "round",
         "attempt",
+        "board",
         "player",
         "match_file",
         "first_bad_tick",
@@ -205,6 +209,10 @@ fn wrong_types_and_out_of_range_values_are_named() {
         ("/round", json!(1.5), "round"),
         ("/attempt", json!(256), "attempt"),
         ("/attempt", json!(null), "attempt"),
+        ("/board", json!(5), "board"),
+        ("/board", json!(-1), "board"),
+        ("/board", json!("1"), "board"),
+        ("/board", json!(null), "board"),
         ("/player", json!(8), "player"),
         ("/player", json!(-1), "player"),
         ("/player", json!("1"), "player"),
@@ -252,6 +260,19 @@ fn wrong_types_and_out_of_range_values_are_named() {
             field_error(field),
             "{pointer} = {value}"
         );
+    }
+}
+
+/// Section 16.9: the report names its board, 0 outside a round robin and 1
+/// to 4 in one, and reads back with it.
+#[test]
+fn section_16_9_a_report_names_its_board() {
+    for board in 0..=4 {
+        let mut original = report();
+        original.board = board;
+        let json = report_to_json(&original);
+        assert_eq!(json["board"], json!(board));
+        assert_eq!(report_from_json(&json.to_string()), Ok(original));
     }
 }
 

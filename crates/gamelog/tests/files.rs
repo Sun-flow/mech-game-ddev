@@ -450,6 +450,7 @@ fn report() -> MismatchReport {
         match_id: match_id(0xde),
         round: 4,
         attempt: 1,
+        board: 0,
         player: Slot(0),
         match_file: vec![1, 2, 3],
         first_bad_tick: 7,

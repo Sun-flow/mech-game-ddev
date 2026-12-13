@@ -3,7 +3,7 @@
 
 use protocol::event::{
     ConnectionLostReason, DisplayModeName, DisplayOutcome, EventKind, EventLevel, JoinFailure,
-    MatchEndReason, Os, PathKind, PhaseName, PlanInvalidReason, SettingsResetReason,
+    MatchEndReason, Os, PairingBoard, PathKind, PhaseName, PlanInvalidReason, SettingsResetReason,
 };
 use protocol::hash::{Commitment, MatchId, StateDigest};
 use protocol::match_file::{AttemptStatus, MatchOutcome, OutReason};
@@ -131,7 +131,19 @@ fn every_event() -> Vec<(EventKind, &'static str)> {
             "bans_revealed",
         ),
         (
+            EventKind::Pairings {
+                boards: vec![PairingBoard {
+                    board: 1,
+                    seat0: Slot(0),
+                    seat1: Slot(4),
+                    copy: false,
+                }],
+            },
+            "pairings",
+        ),
+        (
             EventKind::BattleStarted {
+                board: 0,
                 seed: 1,
                 units: vec![],
                 digest,
@@ -140,6 +152,7 @@ fn every_event() -> Vec<(EventKind, &'static str)> {
         ),
         (
             EventKind::DigestSent {
+                board: 0,
                 last: false,
                 digest,
             },
@@ -163,15 +176,18 @@ fn every_event() -> Vec<(EventKind, &'static str)> {
         ),
         (
             EventKind::RoundResult {
+                board: 0,
                 outcome: RoundOutcome::Timeout,
                 winner_team: None,
                 lp: vec![],
                 status: AttemptStatus::Verified,
+                points: None,
             },
             "round_result",
         ),
         (
             EventKind::Mismatch {
+                board: 0,
                 report: "mismatch-00000000-r1-a0.json".to_string(),
             },
             "mismatch",
@@ -205,6 +221,7 @@ fn every_event() -> Vec<(EventKind, &'static str)> {
                 winner_team: None,
                 reason: MatchEndReason::BothOut,
                 rounds: 7,
+                placings: Vec::new(),
             },
             "match_ended",
         ),
@@ -247,8 +264,9 @@ fn every_event() -> Vec<(EventKind, &'static str)> {
 #[test]
 fn section_13_2_event_names() {
     let events = every_event();
-    // 29 events in the table, 4 at the detail level.
-    assert_eq!(events.len(), 33);
+    // 29 events in the table, `pairings` of section 16.9, 4 at the detail
+    // level.
+    assert_eq!(events.len(), 34);
     for (event, name) in events {
         assert_eq!(event.name(), name, "{event:?}");
     }

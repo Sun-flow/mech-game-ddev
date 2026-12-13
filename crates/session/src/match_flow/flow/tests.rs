@@ -375,6 +375,7 @@ fn section_7_2_against_the_ai_the_flow_writes_the_local_and_the_hosts_messages()
         from: 0,
         round: 1,
         attempt: 0,
+        board: 0,
         tick: 0,
         last: false,
         digest: tick_0,
@@ -384,6 +385,7 @@ fn section_7_2_against_the_ai_the_flow_writes_the_local_and_the_hosts_messages()
     };
     let output = client.step(0);
     assert!(kinds(&output.game_events).contains(&EventKind::DigestSent {
+        board: 0,
         last: false,
         digest: tick_0
     }));
@@ -846,6 +848,7 @@ fn r7_11_a_plan_that_breaks_the_rules_forfeits_the_match() {
                     winner_team: Some(TeamId(1)),
                     reason: MatchEndReason::Forfeit,
                     rounds: 0,
+                    placings: Vec::new(),
                 },
             ],
             "{case}"
@@ -971,6 +974,7 @@ fn r7_11_two_invalid_plans_make_the_match_a_draw() {
                 winner_team: None,
                 reason: MatchEndReason::BothInvalid,
                 rounds: 0,
+                placings: Vec::new(),
             },
         ]
     );
@@ -1064,6 +1068,7 @@ fn r7_22_the_result_screen_waits_for_the_confirmation_and_then_for_the_host() {
     assert_eq!(
         kinds(&output.game_events),
         vec![EventKind::RoundResult {
+            board: 0,
             outcome: RoundOutcome::Win,
             winner_team: Some(TeamId(1)),
             lp: vec![
@@ -1079,6 +1084,7 @@ fn r7_22_the_result_screen_waits_for_the_confirmation_and_then_for_the_host() {
                 },
             ],
             status: AttemptStatus::Verified,
+            points: None,
         }]
     );
     assert_eq!(client.lp(), [2_900, 3_000]);
@@ -1215,6 +1221,7 @@ fn r7_12_a_round_that_is_not_verified_is_replayed_once_and_then_ends_the_match()
     assert_eq!(
         kinds(&output.game_events),
         vec![EventKind::RoundResult {
+            board: 0,
             outcome: RoundOutcome::Win,
             winner_team: Some(TeamId(1)),
             lp: vec![
@@ -1230,6 +1237,7 @@ fn r7_12_a_round_that_is_not_verified_is_replayed_once_and_then_ends_the_match()
                 },
             ],
             status: AttemptStatus::NotVerified,
+            points: None,
         }]
     );
     assert_eq!(client.result().0, Confirmation::NotVerified);
@@ -1294,6 +1302,7 @@ fn r7_12_a_round_that_is_not_verified_is_replayed_once_and_then_ends_the_match()
                 winner_team: None,
                 reason: MatchEndReason::NotVerified,
                 rounds: 1,
+                placings: Vec::new(),
             },
         ]
     );
@@ -1392,6 +1401,7 @@ fn r7_13_a_round_that_is_not_confirmed_ends_with_the_absent_players_forfeit() {
                 winner_team: Some(TeamId(1)),
                 reason: MatchEndReason::Forfeit,
                 rounds: 1,
+                placings: Vec::new(),
             },
         ]
     );
@@ -1448,6 +1458,7 @@ fn section_4_1_a_player_gone_in_build_or_reveal_forfeits_at_once() {
                 winner_team: Some(TeamId(1)),
                 reason: MatchEndReason::Forfeit,
                 rounds: 0,
+                placings: Vec::new(),
             },
         ]
     );
@@ -1512,6 +1523,7 @@ fn r7_21_a_surrender_takes_effect_when_it_arrives_from_the_host() {
                 winner_team: Some(TeamId(1)),
                 reason: MatchEndReason::Surrender,
                 rounds: 0,
+                placings: Vec::new(),
             },
         ]
     );
@@ -1636,6 +1648,7 @@ fn r8_30_a_player_at_0_lp_or_less_is_out_and_the_other_team_wins() {
                 winner_team: Some(TeamId(1)),
                 reason: MatchEndReason::Lp,
                 rounds: 5,
+                placings: Vec::new(),
             },
         ],
         "decided on life points: no forfeit"
@@ -1810,6 +1823,7 @@ fn a_message_the_flow_has_no_use_for_is_ignored() {
             from: 0,
             round: 1,
             attempt: 0,
+            board: 0,
             tick: 0,
             last: false,
             digest: StateDigest([1; 16]),
@@ -2298,6 +2312,7 @@ fn r8_30_both_players_at_0_lp_in_the_same_round_make_the_match_a_draw() {
     assert_eq!(
         kinds(&output.game_events),
         vec![EventKind::RoundResult {
+            board: 0,
             outcome: RoundOutcome::Timeout,
             winner_team: None,
             lp: vec![
@@ -2313,6 +2328,7 @@ fn r8_30_both_players_at_0_lp_in_the_same_round_make_the_match_a_draw() {
                 },
             ],
             status: AttemptStatus::Verified,
+            points: None,
         }]
     );
     assert_eq!(client.lp(), [0, 0]);
@@ -2337,6 +2353,7 @@ fn r8_30_both_players_at_0_lp_in_the_same_round_make_the_match_a_draw() {
             winner_team: None,
             reason: MatchEndReason::BothOut,
             rounds: 1,
+            placings: Vec::new(),
         })
     );
     let file = output.match_files.last().expect("a file at Game over");

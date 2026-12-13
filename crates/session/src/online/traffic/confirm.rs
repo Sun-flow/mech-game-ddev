@@ -168,6 +168,7 @@ pub(super) fn step(online: &mut Online, session: &mut Session) -> bool {
                 tick: Some(first_bad_tick),
             },
             EventKind::Mismatch {
+                board: 0,
                 report: report_file_name(&match_id, battle.round, battle.attempt),
             },
         );

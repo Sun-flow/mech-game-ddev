@@ -49,6 +49,7 @@ fn report(player: u8, window: Vec<ReportTick>) -> MismatchReport {
         match_id: MatchId([0x4D; 16]),
         round: 1,
         attempt: 0,
+        board: 0,
         player: Slot(player),
         match_file: Vec::new(),
         first_bad_tick: window.last().map_or(0, |last| last.tick),

@@ -250,6 +250,39 @@ pub struct LpChange {
     pub after: i32,
 }
 
+/// One player's points in `round_result` of a free-for-all (R16.3).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct PointsChange {
+    /// `player`.
+    pub player: Slot,
+    /// `before`.
+    pub before: u32,
+    /// `after`.
+    pub after: u32,
+}
+
+/// One board of `pairings` (section 16.9).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct PairingBoard {
+    /// `board`: 1 to 4.
+    pub board: u8,
+    /// `seat0`: the slot in board seat 0.
+    pub seat0: Slot,
+    /// `seat1`: the slot in board seat 1.
+    pub seat1: Slot,
+    /// `copy`: whether `seat1` is a copy of that player (R16.5).
+    pub copy: bool,
+}
+
+/// One player's place in `match_ended` (R16.11).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct Placing {
+    /// `player`.
+    pub player: Slot,
+    /// `place`: 1 to the number of seats.
+    pub place: u8,
+}
+
 /// The events of section 13.2. A variant's name is the event's name in upper
 /// camel case (`AppStarted` is `app_started`); its fields are the "extra
 /// fields" of the table, and `tick`, where the table lists it, is in the
@@ -333,9 +366,9 @@ pub enum EventKind {
     MatchStarted {
         /// The layout's number.
         layout: u8,
-        /// The `walls` setting, 0 to 6.
+        /// The `walls` setting, 0 to 8 (section 16.5).
         walls: u8,
-        /// The wall layout in use, 0 to 5.
+        /// The wall layout in use, 0 to 8 (section 16.7).
         walls_in_use: u8,
         /// Whether draft/ban is on.
         draft_ban: bool,
@@ -377,8 +410,15 @@ pub enum EventKind {
         /// The banned kinds.
         banned: Vec<UnitKind>,
     },
-    /// The battle is created.
+    /// The start of each round-robin build phase (section 16.9).
+    Pairings {
+        /// The round's boards, in board order.
+        boards: Vec<PairingBoard>,
+    },
+    /// The battle is created; in a round robin, one per board.
     BattleStarted {
+        /// The board: 0 outside a round robin (section 16.9).
+        board: u8,
         /// The round seed.
         seed: u64,
         /// The units of each player.
@@ -388,6 +428,8 @@ pub enum EventKind {
     },
     /// Every digest of R6.28. `tick` is in the context.
     DigestSent {
+        /// The board: 0 outside a round robin (section 16.9).
+        board: u8,
         /// Whether it is the final one.
         last: bool,
         /// The digest.
@@ -411,8 +453,10 @@ pub enum EventKind {
         /// The final digest.
         digest: StateDigest,
     },
-    /// The result is final.
+    /// The result is final; in a round robin, one per board.
     RoundResult {
+        /// The board: 0 outside a round robin (section 16.9).
+        board: u8,
         /// Win, draw or timeout.
         outcome: RoundOutcome,
         /// The winning team, if any.
@@ -421,9 +465,14 @@ pub enum EventKind {
         lp: Vec<LpChange>,
         /// Verified, not verified or not confirmed.
         status: AttemptStatus,
+        /// Every player's points in a free-for-all (section 16.9); `None`
+        /// (written `null`) in the other modes, where it does not apply.
+        points: Option<Vec<PointsChange>>,
     },
     /// R7.12. `tick` in the context is the report's `first_bad_tick`.
     Mismatch {
+        /// The board that differs: 0 outside a round robin (section 16.9).
+        board: u8,
         /// The report's file name.
         report: String,
     },
@@ -465,6 +514,8 @@ pub enum EventKind {
         reason: MatchEndReason,
         /// How many rounds were played.
         rounds: u32,
+        /// Every player's place (R16.11).
+        placings: Vec<Placing>,
     },
     /// A match file is written or kept.
     MatchFileSaved {
@@ -540,6 +591,7 @@ impl EventKind {
             EventKind::PlanRevealed { .. } => "plan_revealed",
             EventKind::PlanInvalid { .. } => "plan_invalid",
             EventKind::BansRevealed { .. } => "bans_revealed",
+            EventKind::Pairings { .. } => "pairings",
             EventKind::BattleStarted { .. } => "battle_started",
             EventKind::DigestSent { .. } => "digest_sent",
             EventKind::DigestReceived { .. } => "digest_received",

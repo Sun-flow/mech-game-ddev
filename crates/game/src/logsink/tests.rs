@@ -25,6 +25,7 @@ fn match_file(id: u8) -> MatchFile {
         seats: Vec::new(),
         bans: Vec::new(),
         rounds: Vec::new(),
+        placings: Vec::new(),
         outcome: MatchOutcome::NotFinished,
         winner_team: 255,
         reason: FileEndReason::None,
