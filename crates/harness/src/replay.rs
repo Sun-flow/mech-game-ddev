@@ -5,9 +5,21 @@
 //! replayed from `Start`: the ban lists, then each round's plans in slot
 //! order, then each attempt's battle; only a verified attempt changes life
 //! points (section 7.5). Nothing here panics on what the file holds (R5.5).
+//!
+//! The larger battles of section 16 are replayed as section 16.9 says: a
+//! free-for-all gives points where a duel gives life points (R16.3), and a
+//! round robin is fought board by board, which `replay/boards.rs` holds.
+//! The replay "uses what the file records, so that it matches the live
+//! match also when a player went out mid-round": a round robin's pairs are
+//! the round's `pairs`, the players of an attempt's `out` are put out
+//! before its battle is created, and those of `out_at_end` after the last
+//! round.
+
+mod boards;
 
 use ai::LastRound;
 use protocol::MatchFile;
+use protocol::event::PairingBoard;
 use protocol::hash::{DIGEST_EVERY_TICKS, battle_digest, round_seed, to_hex};
 use protocol::match_file::{
     AttemptStatus, FileAttempt, FileEndReason, FilePlan, FileRound, MatchOutcome, NOBODY,
@@ -15,7 +27,7 @@ use protocol::match_file::{
 use protocol::message::{AiBuilder, SeatKind};
 use protocol::plan::{decode_ban_list, decode_round_plan, encode_ban_list, encode_round_plan};
 use protocol::{Nonce, StateDigest};
-use session::match_flow::ban_vote;
+use session::match_flow::{ban_vote, points_decision, points_gained};
 use sim::data::rule_constants;
 use sim::rules::{
     MatchDecision, MatchState, RoundResult, apply_bans, apply_plan, apply_round_result,
@@ -55,6 +67,7 @@ pub fn replay(file: &MatchFile) -> Result<Replay, CannotReplay> {
         file,
         state: new_match(layout, WallLayoutId(file.walls_in_use)),
         last_rounds: Vec::new(),
+        points: Vec::new(),
         out: Replay::default(),
     };
     replaying.ban_phase();
@@ -65,7 +78,17 @@ pub fn replay(file: &MatchFile) -> Result<Replay, CannotReplay> {
             });
         }
     }
-    replaying.check_life_point_decision();
+    // Section 16.9: "After the last round it puts out every player of
+    // `out_at_end`."
+    // Every player the replay itself has out must be in `out_at_end`, so
+    // that the life-point decision below still checks the replayed LP.
+    replaying.check_out_at_end();
+    replaying.put_out_all(&file.out_at_end);
+    if layout == LayoutId::Ffa4 {
+        replaying.check_points_decision();
+    } else {
+        replaying.check_life_point_decision();
+    }
     replaying.end_line();
     Ok(replaying.out)
 }
@@ -78,6 +101,9 @@ struct Replaying<'a> {
     /// R8.33: per AI seat's slot, what its builder knows of the last round
     /// that counted.
     last_rounds: Vec<(Slot, LastRound)>,
+    /// R16.3: the points gained so far in a free-for-all, per player who
+    /// gained any; a player not in the list has 0.
+    points: Vec<(Slot, u32)>,
     out: Replay,
 }
 
@@ -112,14 +138,37 @@ impl Replaying<'_> {
     }
 
     /// One round: its build phase, then each of its attempts. False, with
-    /// nothing replayed, when the round's number is not the next one.
+    /// nothing replayed, when the round's number is not the next one, or
+    /// the round of a round robin has an attempt and no pairs (section
+    /// 16.9).
     fn round(&mut self, file_round: &FileRound) -> bool {
         begin_round(&mut self.state);
         if self.state.round != file_round.round {
             return false;
         }
+        let round_robin = self.state.layout == LayoutId::Rr8;
+        if round_robin && file_round.pairs.is_empty() && !file_round.attempts.is_empty() {
+            return false;
+        }
+        // Section 16.9: in the larger battles "a player who is in the
+        // match and has no plan in a round's list is out from the start of
+        // that round". A duel's file ends in the round a player goes out.
+        if round_robin || self.state.layout == LayoutId::Ffa4 {
+            self.put_out_the_planless(file_round);
+        }
         self.check_ai_plans(file_round);
-        let Some(nonces) = self.apply_plans(file_round) else {
+        // Section 16.9: "A round robin's pairs are those of the round's
+        // `pairs`; a replay works none out."
+        let pairs: Vec<PairingBoard> = file_round
+            .pairs
+            .iter()
+            .map(|pair| PairingBoard::from(*pair))
+            .collect();
+        let nonces = self.apply_plans(file_round);
+        if round_robin {
+            self.pairs_lines(file_round.round, &pairs);
+        }
+        let Some(nonces) = nonces else {
             if !file_round.attempts.is_empty() {
                 self.differ(format!(
                     "round {} has a battle although a plan is not valid",
@@ -128,10 +177,32 @@ impl Replaying<'_> {
             }
             return true;
         };
+        if round_robin {
+            self.boards_round(file_round, &pairs, &nonces);
+            return true;
+        }
+        let nonces: Vec<Nonce> = nonces.iter().map(|(_, nonce)| *nonce).collect();
         for attempt in &file_round.attempts {
             self.attempt(file_round.round, attempt, &nonces);
         }
         true
+    }
+
+    /// Section 16.9: every player still in whose plan the round does not
+    /// hold is out before the round: "a player who is out reveals no
+    /// plan".
+    fn put_out_the_planless(&mut self, file_round: &FileRound) {
+        let planless: Vec<Slot> = self
+            .state
+            .players
+            .iter()
+            .filter(|player| !player.out)
+            .map(|player| player.slot)
+            .filter(|slot| !file_round.plans.iter().any(|plan| plan.slot == slot.0))
+            .collect();
+        for slot in planless {
+            put_out(&mut self.state, slot);
+        }
     }
 
     /// Section 13.3: "a replay also produces them again from R8.31, with the
@@ -164,9 +235,10 @@ impl Replaying<'_> {
 
     /// R7.9 and R7.11: each revealed plan, in slot order, is decoded,
     /// validated and applied; a player whose plan is not valid is out and
-    /// gets a `forfeit` line. The nonces of the plans applied, in slot
-    /// order, or `None` when a plan was not valid and no battle is run.
-    fn apply_plans(&mut self, file_round: &FileRound) -> Option<Vec<Nonce>> {
+    /// gets a `forfeit` line. The nonces of the plans applied, each with its
+    /// player, in slot order, or `None` when a plan was not valid and no
+    /// battle is run.
+    fn apply_plans(&mut self, file_round: &FileRound) -> Option<Vec<(Slot, Nonce)>> {
         let mut nonces = Vec::new();
         let mut all_valid = true;
         for revealed in &file_round.plans {
@@ -175,7 +247,7 @@ impl Replaying<'_> {
                 continue;
             }
             if self.apply_plan(slot, revealed) {
-                nonces.push(revealed.nonce);
+                nonces.push((slot, revealed.nonce));
             } else {
                 all_valid = false;
                 self.forfeit(file_round.round, slot);
@@ -195,19 +267,21 @@ impl Replaying<'_> {
     /// One attempt of a round: its battle, its digest lines and, unless it
     /// never finished, its result line and the comparison with the file.
     fn attempt(&mut self, round: u32, attempt: &FileAttempt, nonces: &[Nonce]) {
+        self.put_out_all(&attempt.out);
         let seed = round_seed(&self.file.match_id, round, attempt.attempt, nonces);
         let battle = create_battle(&self.state, seed);
         // Section 13.5: "An attempt with `status` 4 is run to the tick the
         // file records and gets `digest` lines but no `result` line."
         let unfinished = attempt.status == AttemptStatus::NotFinished;
         let stop_at = unfinished.then_some(attempt.final_tick);
-        let fought = self.fight(battle, round, attempt.attempt, stop_at);
+        let fought = self.fight(battle, round, attempt.attempt, None, stop_at);
         if unfinished {
             return;
         }
         let Fought {
             battle,
             final_digest,
+            ..
         } = fought;
         if battle.tick != attempt.final_tick || final_digest != attempt.digest {
             self.differ(format!(
@@ -220,27 +294,62 @@ impl Replaying<'_> {
             ));
         }
         let result = round_result(&battle);
-        // "Life points change only after an attempt with `status` 1."
+        // "Life points change only after an attempt with `status` 1", and
+        // so do the points of a free-for-all (R16.3, section 16.9).
+        let free_for_all = self.state.layout == LayoutId::Ffa4;
         if attempt.status == AttemptStatus::Verified {
-            apply_round_result(&mut self.state, &result);
+            if free_for_all {
+                self.gain_points(&battle);
+            } else {
+                apply_round_result(&mut self.state, &result);
+            }
             self.remember_for_the_ai(&battle, &result);
         }
-        self.result_line(round, attempt.attempt, &result);
+        if free_for_all {
+            self.points_result_line(round, attempt.attempt, &result);
+        } else {
+            self.result_line(round, attempt.attempt, &result);
+        }
+    }
+
+    /// R16.3: "every player who was in the battle gains the sum of the unit
+    /// values of their own units alive in the final state".
+    fn gain_points(&mut self, battle: &BattleState) {
+        for gain in points_gained(battle) {
+            match self
+                .points
+                .iter_mut()
+                .find(|(slot, _)| *slot == gain.player)
+            {
+                Some((_, points)) => *points = points.saturating_add(gain.points),
+                None => self.points.push((gain.player, gain.points)),
+            }
+        }
+    }
+
+    /// The points of the player in `slot` so far (R16.3).
+    fn points_of(&self, slot: Slot) -> u32 {
+        self.points
+            .iter()
+            .find(|(held, _)| *held == slot)
+            .map_or(0, |(_, points)| *points)
     }
 
     /// Runs `battle` until it is over, or until its tick count reaches
-    /// `stop_at`, writing a digest line for each tick of R6.28.
+    /// `stop_at`, writing a digest line for each tick of R6.28, with the
+    /// board's number in a round robin (section 16.9).
     fn fight(
         &mut self,
         mut battle: BattleState,
         round: u32,
         attempt: u8,
+        board: Option<u8>,
         stop_at: Option<u32>,
     ) -> Fought {
         let mut bytes = Vec::new();
         let mut frame = TickFrame::default();
         let mut digest = battle_digest(&battle, &mut bytes);
-        self.digest_line(round, attempt, 0, &digest);
+        self.digest_line(round, attempt, 0, &digest, board);
         let mut over = false;
         for _ in 0..rule_constants().longest_battle_ticks {
             if over || stop_at.is_some_and(|tick| battle.tick >= tick) {
@@ -249,7 +358,7 @@ impl Replaying<'_> {
             over = step(&mut battle, &mut frame) == BattleStatus::Over;
             if over || battle.tick.is_multiple_of(DIGEST_EVERY_TICKS) {
                 digest = battle_digest(&battle, &mut bytes);
-                self.digest_line(round, attempt, battle.tick, &digest);
+                self.digest_line(round, attempt, battle.tick, &digest, board);
             }
         }
         if !over {
@@ -258,6 +367,7 @@ impl Replaying<'_> {
         Fought {
             battle,
             final_digest: digest,
+            over,
         }
     }
 
@@ -310,10 +420,19 @@ impl Replaying<'_> {
         }
     }
 
-    /// `digest ROUND ATTEMPT TICK HEX`.
-    fn digest_line(&mut self, round: u32, attempt: u8, tick: u32, digest: &StateDigest) {
+    /// `digest ROUND ATTEMPT TICK HEX`, and in a round robin `digest ROUND
+    /// ATTEMPT TICK HEX BOARD` (section 16.9).
+    fn digest_line(
+        &mut self,
+        round: u32,
+        attempt: u8,
+        tick: u32,
+        digest: &StateDigest,
+        board: Option<u8>,
+    ) {
+        let board = board.map_or_else(String::new, |board| format!(" {board}"));
         self.out.lines.push_str(&format!(
-            "digest {round} {attempt} {tick} {}\n",
+            "digest {round} {attempt} {tick} {}{board}\n",
             to_hex(&digest.0)
         ));
     }
@@ -333,6 +452,79 @@ impl Replaying<'_> {
         self.out.lines.push_str(&format!(
             "result {round} {attempt} {outcome} {winner}{lp}\n"
         ));
+    }
+
+    /// Section 16.9, a free-for-all: `result ROUND ATTEMPT OUTCOME
+    /// WINNER_TEAM POINTS...`, "every player's points after the round, in
+    /// slot order, where a duel's holds life points".
+    fn points_result_line(&mut self, round: u32, attempt: u8, result: &RoundResult) {
+        let (outcome, winner) = crate::outcome_and_winner(result);
+        let mut slots: Vec<Slot> = self.state.players.iter().map(|p| p.slot).collect();
+        slots.sort_unstable();
+        let points: String = slots
+            .iter()
+            .map(|slot| format!(" {}", self.points_of(*slot)))
+            .collect();
+        self.out.lines.push_str(&format!(
+            "result {round} {attempt} {outcome} {winner}{points}\n"
+        ));
+    }
+
+    /// Section 16.9: "where the file's reason is `lp`, `verify` checks that
+    /// the replayed points decide the match as the file says, a draw
+    /// included (R16.3)": the test of 3,000 "is made over every player,
+    /// whoever is out".
+    fn check_points_decision(&mut self) {
+        if self.file.reason != FileEndReason::LifePoints {
+            return;
+        }
+        let points: Vec<(TeamId, u32)> = self
+            .state
+            .players
+            .iter()
+            .map(|player| (player.team, self.points_of(player.slot)))
+            .collect();
+        let replayed = points_decision(&points);
+        let recorded = match self.file.outcome {
+            MatchOutcome::Won if self.file.winner_team != NOBODY => {
+                Some(MatchDecision::Won(TeamId(self.file.winner_team)))
+            }
+            MatchOutcome::Draw => Some(MatchDecision::Draw),
+            _ => None,
+        };
+        if recorded != Some(replayed) {
+            self.differ(format!(
+                "the file says the match was decided on points, but the replayed points give {}",
+                decision_words(replayed)
+            ));
+        }
+    }
+
+    /// Section 16.9: "Before a replay creates an attempt's battle or
+    /// boards, it puts out every player of that attempt's `out` who is not
+    /// out yet: their plans stay applied, they have no units (R8.14)".
+    /// Section 16.9: a player the replay has out (on life points, or an
+    /// invalid plan) and the file's `out_at_end` does not list is a
+    /// difference.
+    fn check_out_at_end(&mut self) {
+        let missing: Vec<u8> = self
+            .state
+            .players
+            .iter()
+            .filter(|player| player.out && !self.file.out_at_end.contains(&player.slot.0))
+            .map(|player| player.slot.0)
+            .collect();
+        for slot in missing {
+            self.differ(format!(
+                "the replay has slot {slot} out at the end, but the file's out_at_end does not list it"
+            ));
+        }
+    }
+
+    fn put_out_all(&mut self, slots: &[u8]) {
+        for slot in slots {
+            put_out(&mut self.state, Slot(*slot));
+        }
     }
 
     /// `forfeit ROUND SLOT invalid_plan`, and the player is out (R7.11).
@@ -407,6 +599,8 @@ impl Replaying<'_> {
 struct Fought {
     battle: BattleState,
     final_digest: StateDigest,
+    /// Whether the battle is over (R8.15), and not stopped at a tick.
+    over: bool,
 }
 
 /// A match decision in the words of the event log.

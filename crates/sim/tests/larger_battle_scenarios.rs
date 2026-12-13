@@ -258,9 +258,9 @@ fn section_16_9_rr8_4000() {
     }
 }
 
-/// Section 16.9: the two scenarios are built by name; they join
-/// `mech-bench`, the harness's list and the golden file with package 44, so
-/// the list that the golden file follows does not hold them yet.
+/// Section 16.9: the two scenarios are built by name. `sim`'s list holds
+/// the scenarios of one battle that run to their end; the harness lists
+/// these two after it, with `rr8-1`, and the golden file follows that list.
 #[test]
 fn the_new_scenarios_are_built_by_name_and_only_their_own() {
     assert!(scenario::build_boards(FFA4_3000).is_none());
@@ -305,4 +305,59 @@ fn rr8_4000_boards_run_the_same_twice() {
         assert!(first.states == second.states, "board {index}");
         assert_eq!(first.events, second.events, "board {index}");
     }
+}
+
+/// Section 16.9: "Golden scenarios (13.8) gain one battle of each mode:
+/// `ffa4-1`, a free-for-all round 1 with one fixed plan per seat and no
+/// walls". It is in the list after the first milestone's scenarios, and
+/// every seat's three packs stand inside its own deploy zone.
+#[test]
+fn section_16_9_ffa4_1_is_a_free_for_all_with_a_plan_per_seat() {
+    let names = scenario::names();
+    assert_eq!(names.last(), Some(&"ffa4-1"));
+    assert_eq!(names[names.len() - 2], "walls-5");
+    assert!(scenario::build_boards("ffa4-1").is_none());
+
+    let Scenario { name, ticks, state } = scenario::build("ffa4-1").expect("ffa4-1");
+    assert_eq!(name, "ffa4-1");
+    assert_eq!(ticks, 2_700, "it runs until its battle ends");
+    assert_starts_as_a_battle(name, &state);
+    assert_eq!(state.arena_width, Fx::from_int(1920));
+    assert_eq!(state.arena_height, Fx::from_int(1920));
+    assert!(state.walls.is_empty());
+    let teams: Vec<TeamId> = state.players.iter().map(|player| player.team).collect();
+    assert_eq!(teams, [TeamId(0), TeamId(1), TeamId(2), TeamId(3)]);
+
+    let mut kinds_seen = Vec::new();
+    for seat in layout(LayoutId::Ffa4).seats {
+        let own: Vec<_> = state
+            .units
+            .iter()
+            .filter(|unit| unit.owner == seat.slot)
+            .collect();
+        let mut kinds: Vec<UnitKind> = own.iter().map(|unit| unit.kind).collect();
+        kinds.dedup();
+        assert_eq!(kinds.len(), 3, "three packs for slot {:?}", seat.slot);
+        kinds_seen.extend(kinds);
+        let zone = seat.deploy_zone;
+        for unit in own {
+            assert!(
+                unit.pos.x > zone.min.x
+                    && unit.pos.x < zone.max.x
+                    && unit.pos.y > zone.min.y
+                    && unit.pos.y < zone.max.y,
+                "unit {:?} stands outside the zone of its seat",
+                unit.id
+            );
+        }
+    }
+    kinds_seen.sort();
+    kinds_seen.dedup();
+    assert_eq!(kinds_seen.len(), 12, "twelve kinds, each once");
+
+    // HR1: the same battle run twice gives the same states.
+    let first = run(state.clone(), 60);
+    let second = run(state, 60);
+    assert!(first.states == second.states);
+    assert!(first.states[60] != first.states[0], "nothing moved");
 }

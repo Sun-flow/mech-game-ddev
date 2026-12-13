@@ -181,7 +181,7 @@ impl Match {
             });
         }
 
-        self.record.start_attempt(attempt);
+        self.record.start_attempt(attempt, &self.state);
         let unfinished = RoundSummary {
             round,
             outcome: None,

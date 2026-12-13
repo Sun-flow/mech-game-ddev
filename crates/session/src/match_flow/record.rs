@@ -5,13 +5,15 @@
 //! after every Result screen and at Game over, through
 //! [`crate::Output::match_files`].
 
+use protocol::event::PairingBoard;
 use protocol::match_file::{
-    AttemptStatus, FileAttempt, FileEndReason, FilePlacing, FilePlan, FileRound, FileSeat,
-    MatchOutcome, NOBODY, OutReason,
+    AttemptStatus, FileAttempt, FileEndReason, FilePair, FilePlacing, FilePlan, FileRound,
+    FileSeat, MatchOutcome, NOBODY, OutReason,
 };
 use protocol::message::{AiBuilder, LobbyState, MatchSettings};
 use protocol::{MatchFile, MatchId, StateDigest};
 use sim::WallLayoutId;
+use sim::rules::MatchState;
 
 use crate::session::Session;
 use crate::view::MatchEnd;
@@ -54,6 +56,7 @@ impl MatchRecord {
                 reason: FileEndReason::None,
                 out_slot: NOBODY,
                 out_reason: OutReason::None,
+                out_at_end: Vec::new(),
             },
         }
     }
@@ -65,11 +68,13 @@ impl MatchRecord {
 
     /// Field 8: "a round gets its entry when every `Reveal` of it is in":
     /// its plans as they were revealed, valid or not, in slot order, and no
-    /// attempt yet.
-    pub(super) fn add_round(&mut self, round: u32, plans: Vec<FilePlan>) {
+    /// attempt yet; with the round's pairs as its `pairings` event has
+    /// them, none outside a round robin (section 16.9).
+    pub(super) fn add_round(&mut self, round: u32, plans: Vec<FilePlan>, pairs: &[PairingBoard]) {
         self.file.rounds.push(FileRound {
             round,
             plans,
+            pairs: pairs.iter().map(|pair| FilePair::from(*pair)).collect(),
             attempts: Vec::new(),
         });
     }
@@ -84,14 +89,16 @@ impl MatchRecord {
     }
 
     /// A battle of the latest round starts: its attempt is in the file from
-    /// now on, not finished, at tick 0.
-    pub(super) fn start_attempt(&mut self, attempt: u8) {
+    /// now on, not finished, at tick 0, with the players who are out as
+    /// its battle or boards are created (section 16.9).
+    pub(super) fn start_attempt(&mut self, attempt: u8, state: &MatchState) {
         if let Some(round) = self.file.rounds.last_mut() {
             round.attempts.push(FileAttempt {
                 attempt,
                 final_tick: 0,
                 digest: NO_DIGEST,
                 status: AttemptStatus::NotFinished,
+                out: out_slots(state),
             });
         }
     }
@@ -122,14 +129,20 @@ impl MatchRecord {
     }
 
     /// Field 9: how the match ended, with every player's place (section
-    /// 16.7).
-    pub(super) fn set_outcome(&mut self, end: &MatchEnd, placings: Vec<FilePlacing>) {
+    /// 16.7) and the players who are out as it ends (section 16.9).
+    pub(super) fn set_outcome(
+        &mut self,
+        end: &MatchEnd,
+        placings: Vec<FilePlacing>,
+        state: &MatchState,
+    ) {
         self.file.outcome = end.outcome;
         self.file.placings = placings;
         self.file.winner_team = end.winner_team.map_or(NOBODY, |team| team.0);
         self.file.reason = end.reason;
         self.file.out_slot = end.out_slot.map_or(NOBODY, |slot| slot.0);
         self.file.out_reason = end.out_reason;
+        self.file.out_at_end = out_slots(state);
     }
 
     /// The whole file as it stands.
@@ -141,6 +154,19 @@ impl MatchRecord {
     fn latest_attempt_mut(&mut self) -> Option<&mut FileAttempt> {
         self.file.rounds.last_mut()?.attempts.last_mut()
     }
+}
+
+/// Section 16.9: the players of `state` who are out, as slots in ascending
+/// order.
+fn out_slots(state: &MatchState) -> Vec<u8> {
+    let mut out: Vec<u8> = state
+        .players
+        .iter()
+        .filter(|player| player.out)
+        .map(|player| player.slot.0)
+        .collect();
+    out.sort_unstable();
+    out
 }
 
 /// The match file as it stands at this moment: every input of the match so

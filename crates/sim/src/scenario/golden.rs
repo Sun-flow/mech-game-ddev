@@ -1,6 +1,7 @@
 //! The golden set of section 13.8, whose exact contents the build chooses:
 //! each kind against three others, every tech in use, each wall layout, and
-//! eight teams on `test-8`. Every one of them runs until its battle ends:
+//! eight teams on `test-8`; and `ffa4-1`, the free-for-all battle section
+//! 16.9 adds. Every one of them runs until its battle ends:
 //! at the latest the longest battle of section 12.4.
 //!
 //! The packs are placed as a player's are (R8.22, R8.23), but without the
@@ -99,6 +100,9 @@ const WALL_TRIALS: [&str; 5] = ["walls-1", "walls-2", "walls-3", "walls-4", "wal
 /// Eight teams on `test-8`.
 const FFA_8: &str = "ffa-8";
 
+/// Section 16.9: one battle of a free-for-all.
+const FFA4_1: &str = "ffa4-1";
+
 /// The gold each side of a `kinds-A-vs-B` scenario spends on packs.
 const KIND_DUEL_GOLD: u32 = 600;
 
@@ -108,6 +112,7 @@ pub(super) fn names() -> Vec<&'static str> {
     names.extend(KIND_DUELS.iter().map(|duel| duel.name));
     names.extend(TECH_TRIALS);
     names.extend(WALL_TRIALS);
+    names.push(FFA4_1);
     names
 }
 
@@ -115,6 +120,9 @@ pub(super) fn names() -> Vec<&'static str> {
 pub(super) fn build(name: &str) -> Option<Scenario> {
     if name == FFA_8 {
         return Some(ffa_8());
+    }
+    if name == FFA4_1 {
+        return Some(ffa4_1());
     }
     if let Some((n, duel)) = (1u64..).zip(&KIND_DUELS).find(|(_, d)| d.name == name) {
         return Some(kind_duel(duel, n));
@@ -224,4 +232,42 @@ fn ffa_8() -> Scenario {
         }
     }
     to_the_end(FFA_8, &state, 8)
+}
+
+/// `ffa4-1` (section 16.9): "a free-for-all round 1 with one fixed plan per
+/// seat and no walls". On the `ffa-4` layout the player in slot s has a
+/// pack each of kinds s, s + 4 and s + 8 of section 12.1, placed along the
+/// longer side of its deploy zone: at the zone's centre and 240 to either
+/// side of it; no techs; round seed 4.
+fn ffa4_1() -> Scenario {
+    let mut state = new_match(LayoutId::Ffa4, WallLayoutId::NONE);
+    for seat in layout(LayoutId::Ffa4).seats {
+        let zone = seat.deploy_zone;
+        let width = zone.max.x - zone.min.x;
+        let height = zone.max.y - zone.min.y;
+        let centre = Vec2 {
+            x: zone.min.x + width.div_int(2),
+            y: zone.min.y + height.div_int(2),
+        };
+        let s = usize::from(seat.slot.0);
+        for (step, offset) in [(0usize, -240), (1, 0), (2, 240)] {
+            let Some(&kind) = UnitKind::ALL.get(s + 4 * step) else {
+                continue;
+            };
+            let along = Fx::from_int(offset);
+            let at = if width > height {
+                Vec2 {
+                    x: centre.x + along,
+                    y: centre.y,
+                }
+            } else {
+                Vec2 {
+                    x: centre.x,
+                    y: centre.y + along,
+                }
+            };
+            place_pack(&mut state, seat.slot, kind, at, false);
+        }
+    }
+    to_the_end(FFA4_1, &state, 4)
 }

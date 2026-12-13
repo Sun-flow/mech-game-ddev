@@ -57,6 +57,7 @@ fn true_file() -> MatchFile {
             file_plan(0, 1, &round_1_plan(0)),
             file_plan(1, 1, &round_1_plan(1)),
         ],
+        pairs: Vec::new(),
         attempts: vec![fought.attempt(0, AttemptStatus::Verified)],
     }])
 }
@@ -109,6 +110,7 @@ fn section_13_5_an_attempt_of_status_4_is_not_compared() {
         final_tick: 61,
         digest: StateDigest([0; 16]),
         status: AttemptStatus::NotFinished,
+        out: Vec::new(),
     };
     let verified = verify("verify-status-4", &file);
     assert_eq!(verified.status, Some(0), "{}", verified.stderr);
@@ -136,6 +138,7 @@ fn ai_file(builder: AiBuilder, ai_plan: impl FnOnce(&MatchState) -> Vec<u8>) -> 
                 plan: ai_bytes,
             },
         ],
+        pairs: Vec::new(),
         attempts: vec![fought.attempt(0, AttemptStatus::Verified)],
     }]);
     file.seats = people();
@@ -239,6 +242,7 @@ fn section_13_5_a_life_point_decision_the_replay_gives_verifies() {
                 file_plan(0, round, &plans[0]),
                 file_plan(1, round, &plans[1]),
             ],
+            pairs: Vec::new(),
             attempts: vec![fought.attempt(0, AttemptStatus::Verified)],
         });
         if let sim::rules::MatchDecision::Won(team) = sim::rules::match_decision(&state) {
@@ -256,6 +260,8 @@ fn section_13_5_a_life_point_decision_the_replay_gives_verifies() {
     file.outcome = MatchOutcome::Won;
     file.winner_team = winner.0;
     file.reason = FileEndReason::LifePoints;
+    // Section 16.9: `out_at_end` lists the loser, as the match writes it.
+    file.out_at_end = vec![1];
     let verified = verify("verify-lp-true", &file);
     assert_eq!(verified.status, Some(0), "{}", verified.stderr);
 
@@ -365,6 +371,7 @@ fn both_out_file() -> MatchFile {
                 file_plan(0, round, &plans[0]),
                 file_plan(1, round, &plans[1]),
             ],
+            pairs: Vec::new(),
             attempts: vec![fought.attempt(0, AttemptStatus::Verified)],
         });
         if round == 13 {
@@ -392,6 +399,8 @@ fn both_out_file() -> MatchFile {
     file.outcome = MatchOutcome::Draw;
     file.winner_team = NOBODY;
     file.reason = FileEndReason::BothOut;
+    // Section 16.9: `out_at_end` lists both players, as the match writes it.
+    file.out_at_end = vec![0, 1];
     file
 }
 

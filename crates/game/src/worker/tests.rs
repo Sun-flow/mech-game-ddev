@@ -33,6 +33,7 @@ fn request(round: u32) -> ReportRequest {
             reason: FileEndReason::None,
             out_slot: 255,
             out_reason: OutReason::None,
+            out_at_end: Vec::new(),
         },
         round,
         attempt: 0,
