@@ -26,8 +26,8 @@ use protocol::{MatchId, Message};
 use sim::{LayoutId, MatchState, Slot};
 
 pub(crate) use self::facts::{
-    At, at, context, first_phase_awaited, others_are_gone, out_player_may_follow,
-    phase_that_follows,
+    At, at, context, first_phase_awaited, has_person, lobby_state, others_are_gone,
+    out_player_may_follow, phase_that_follows,
 };
 use self::game::{Match, MatchPhase, MatchStep, first_phase};
 use self::lobby::{Lobby, LobbyStep};

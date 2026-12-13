@@ -4,7 +4,8 @@
 //! the screens are shown (Q288).
 
 use protocol::EventContext;
-use protocol::message::PhaseKind;
+use protocol::message::{LobbyState, PhaseKind, SeatKind};
+use sim::Slot;
 
 use super::Stage;
 use super::game::first_phase;
@@ -79,5 +80,31 @@ pub(crate) fn first_phase_awaited(session: &Session) -> Option<(u32, u8, PhaseKi
     match &session.flow.stage {
         Stage::Lobby(lobby) => lobby.starting.map(|_| first_phase(&lobby.state)),
         Stage::Menu | Stage::Match(_) => None,
+    }
+}
+
+/// The lobby the session is in, as it stands: on the client that owns it
+/// its own, on a joiner the host's values (section 7.3). `None` outside a
+/// lobby.
+pub(crate) fn lobby_state(session: &Session) -> Option<&LobbyState> {
+    match &session.flow.stage {
+        Stage::Lobby(lobby) => Some(&lobby.state),
+        Stage::Menu | Stage::Match(_) => None,
+    }
+}
+
+/// Whether a person sits in `slot`, in the lobby or in the match the
+/// session is in.
+pub(crate) fn has_person(session: &Session, slot: Slot) -> bool {
+    match &session.flow.stage {
+        Stage::Menu => false,
+        Stage::Lobby(lobby) => lobby
+            .state
+            .seats
+            .iter()
+            .any(|seat| seat.slot == slot.0 && seat.kind == SeatKind::Person),
+        Stage::Match(game) => game
+            .player(slot)
+            .is_some_and(|player| player.kind == SeatKind::Person),
     }
 }

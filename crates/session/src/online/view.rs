@@ -51,7 +51,7 @@ pub(crate) fn view(session: &Session) -> OnlineView<'_> {
     }
     let stage = snapshot(session);
     shown.invite = match (&online.link, &stage) {
-        (Link::Host(host), Stage::Lobby(_)) => Some(host.invite.as_str()),
+        (Link::Host(host), Stage::Lobby) => Some(host.invite.as_str()),
         _ => None,
     };
     shown.chat = Some(ChatView {

@@ -6,7 +6,7 @@
 //! 7.5 and the waiting allowance of R7.14 ask about.
 
 use protocol::MatchId;
-use protocol::message::{LobbyState, PhaseKind, SeatKind};
+use protocol::message::{PhaseKind, SeatKind};
 use sim::Slot;
 
 use crate::match_flow;
@@ -18,27 +18,10 @@ use crate::view::{BanStage, BuildStage, PhaseView, Place, ResultClock};
 pub(in crate::online) enum Stage {
     /// No lobby and no match.
     Menu,
-    /// The Lobby state, as it stands.
-    Lobby(LobbyState),
+    /// The Lobby state.
+    Lobby,
     /// Every state from Ban to Game over.
     Match(MatchSnap),
-}
-
-impl Stage {
-    /// Whether a person sits in `slot`, in the lobby or in the match.
-    pub(in crate::online) fn has_person(&self, slot: Slot) -> bool {
-        match self {
-            Stage::Menu => false,
-            Stage::Lobby(lobby) => lobby
-                .seats
-                .iter()
-                .any(|seat| seat.slot == slot.0 && seat.kind == SeatKind::Person),
-            Stage::Match(snap) => snap
-                .players
-                .iter()
-                .any(|player| player.slot == slot && player.person),
-        }
-    }
 }
 
 /// A match as the network side reads it.
@@ -176,7 +159,7 @@ impl MatchSnap {
 pub(in crate::online) fn snapshot(session: &Session) -> Stage {
     let view = match match_flow::view(session) {
         Place::Menu => return Stage::Menu,
-        Place::Lobby(lobby) => return Stage::Lobby(lobby.lobby.clone()),
+        Place::Lobby(_) => return Stage::Lobby,
         Place::Match(view) => view,
     };
     let robin = match_flow::round_robin(session);

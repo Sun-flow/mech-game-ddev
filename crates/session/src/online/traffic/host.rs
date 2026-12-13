@@ -418,7 +418,7 @@ fn first_message(
     // goes out once, after `Welcome`, and never to the joiner: a `Lobby`
     // before `Welcome` is a protocol error there (R7.19).
     let said = std::mem::take(&mut session.outgoing);
-    let Stage::Lobby(lobby) = snapshot(session) else {
+    let Some(lobby) = match_flow::lobby_state(session).cloned() else {
         return;
     };
     // "Welcome with the lowest empty slot and the lowest free colour entry,

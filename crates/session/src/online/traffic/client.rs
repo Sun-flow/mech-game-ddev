@@ -334,7 +334,7 @@ fn host_is_gone(
     );
     match snapshot(session) {
         Stage::Menu => online.go_offline(),
-        Stage::Lobby(_) => {
+        Stage::Lobby => {
             match_flow::player_gone(session, HOST, out);
             // "Gone naming the host with reason 1 while in the lobby: 'The
             // host closed the lobby.'"; any other way: "Connection lost.".
@@ -483,7 +483,7 @@ fn heard(online: &mut Online, session: &mut Session, bytes: &[u8]) {
             // "The host relays it to the players of that match and nobody
             // else": a line that names no other player is not shown.
             let from = Slot(chat.from);
-            if from != local && snapshot(session).has_person(from) {
+            if from != local && match_flow::has_person(session, from) {
                 online.chat.show(from, &chat.text, now_ms);
             }
         }
@@ -528,17 +528,16 @@ fn relayed(online: &mut Online, session: &mut Session, message: &Message) {
 /// during a match before Game over" is a protocol error.
 fn lobby_said(online: &mut Online, session: &mut Session, lobby: &wire::Lobby, message: &Message) {
     let starting = match_flow::first_phase_awaited(session).is_some();
-    let before = snapshot(session);
-    let expected = match &before {
-        Stage::Menu => return,
+    let expected = match match_flow::at(session) {
+        At::Menu => return,
         // Between `Start` and its first `Phase` the match has begun.
-        Stage::Lobby(_) => !starting,
-        Stage::Match(snap) => snap.is_over(),
+        At::Lobby => !starting,
+        At::Match { over } => over,
     };
     if expected {
         online
             .chat
-            .end_mutes_of_players_who_left(&before, &lobby.lobby);
+            .end_mutes_of_players_who_left(session, &lobby.lobby);
         match_flow::receive(session, message);
     } else {
         offence(
@@ -646,7 +645,7 @@ fn follow_as_out(
                     .current()
                     .is_some_and(|reached| reached >= (phase.round, phase.attempt))
         }
-        Stage::Menu | Stage::Lobby(_) => true,
+        Stage::Menu | Stage::Lobby => true,
     };
     if !followed {
         offence(
