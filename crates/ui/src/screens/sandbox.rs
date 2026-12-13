@@ -3,9 +3,6 @@
 //! the text table. What its buttons ask goes out as
 //! `AppRequest::Debug(DebugRequest::Sandbox(..))`.
 //!
-//! Owned by package 31, which fills in this file: the fields of [`State`]
-//! and the body of [`show`].
-//!
 //! For each of the two sides: a count from 0 to 10 for each pack kind and a
 //! check box for each tech of each kind. A seed field, a wall layout choice,
 //! the buttons Run, Pause, Step, Reset and Back, and a speed choice of 1x,

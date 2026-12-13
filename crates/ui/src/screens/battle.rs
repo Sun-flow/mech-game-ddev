@@ -1,8 +1,5 @@
 //! The Battle screen (SPECS.md sections 10.6 and 7.5 to 7.7).
 //!
-//! Owned by package 27, which fills in this file: the fields of [`State`],
-//! the body of [`show`] and the entries of [`TEXT`].
-//!
 //! `render` draws the world: units, bars, barriers, projectiles and marks
 //! (package 28). This screen draws what is text or a control: the top bar
 //! with the round and the battle clock, each player's count of living

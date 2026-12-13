@@ -4,9 +4,7 @@
 //! primary button, the alert and success lines with their marks, and the
 //! invite code drawn large.
 //!
-//! Written by package 25 for the main menu, the Lobby and Settings, and used
-//! since by the Feedback and Game over screens too, which is why it is in
-//! the base. [`pieces`] holds what a match screen is built from.
+//! [`pieces`] holds what a match screen is built from.
 
 use egui::accesskit::Role;
 use egui::text::LayoutJob;

@@ -1,7 +1,5 @@
 //! The commands of hosting, joining and chat, and the first look at a
 //! command of the match (SPECS.md sections 7.3, 7.9 and R7.21).
-//!
-//! Owned by package 23, which fills in every body in this file.
 
 use protocol::envelope::FROM_HOST;
 use protocol::event::{EventKind, JoinFailure};

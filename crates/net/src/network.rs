@@ -1,11 +1,9 @@
 //! The network transport, on the pinned network library (SPECS.md section
 //! 7.1).
 //!
-//! Owned by package 10, which fills in every body in this file and chooses
-//! the private fields of its types. Only this file names the network library
-//! and the async runtime (R5.2); before writing code against the library,
-//! read the source of the pinned version, because its interface changes
-//! between releases (section 2.2).
+//! Only this file names the network library and the async runtime (R5.2);
+//! before writing code against the library, read the source of the pinned
+//! version, because its interface changes between releases (section 2.2).
 //!
 //! Clients connect by the host's public endpoint ID, directly where the
 //! networks allow and through a relay otherwise, encrypted end to end. The

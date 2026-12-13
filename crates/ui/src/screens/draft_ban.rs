@@ -1,8 +1,5 @@
 //! The Draft/ban screen (SPECS.md sections 10.4 and 7.5).
 //!
-//! Owned by package 27, which fills in this file: the fields of [`State`],
-//! the body of [`show`] and the entries of [`TEXT`].
-//!
 //! The screen shows the 13 kinds as cards in the order of section 12.2,
 //! grouped by tier, and sends `Command::ToggleBan` and
 //! `Command::ConfirmBans`. A third pick is refused here, before it is sent,

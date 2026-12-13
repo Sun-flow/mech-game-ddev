@@ -1,8 +1,5 @@
 //! The Lobby (SPECS.md section 10.3).
 //!
-//! Owned by package 25, which fills in this file: the fields of [`State`],
-//! the body of [`show`] and the entries of [`TEXT`].
-//!
 //! The lobby is the host's (section 7.3): every change here is a command,
 //! and what the seats, the settings and Start look like comes back in the
 //! view (`LobbyView`). In an online lobby the router docks chat on the right

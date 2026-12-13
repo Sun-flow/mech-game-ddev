@@ -1,7 +1,5 @@
 //! The online part of the view (SPECS.md sections 7.3, 7.5, 7.6, 10.1 and
 //! 10.11).
-//!
-//! Owned by package 23, which fills in the body in this file.
 
 use sim::Slot;
 

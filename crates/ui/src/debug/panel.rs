@@ -2,9 +2,6 @@
 //! with a check box for each debug view. What is checked goes out in
 //! `UiOutput::debug_views`.
 //!
-//! Owned by package 31, which fills in this file and chooses the fields of
-//! [`State`].
-//!
 //! The views are the distance field of a chosen team (as shaded cells), the
 //! uniform grid, unit IDs, targets and hit discs; `render` draws them, the
 //! unit IDs as the full number of each ID (Q211). The panel is a debug

@@ -1,7 +1,4 @@
 //! The draft plan and applying an edit to it (SPECS.md rule R8.25).
-//!
-//! Owned by package 22, which fills in every body in this file and chooses
-//! the private fields of [`DraftPlan`].
 
 use sim::{MatchState, RoundPlan, Slot};
 

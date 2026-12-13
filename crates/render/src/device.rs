@@ -1,9 +1,6 @@
 //! The graphics device and surface, and the frame that is drawn into
 //! (SPECS.md section 5.1).
 //!
-//! Owned by package 11, which fills in every body in this file and chooses
-//! the private fields of [`Renderer`].
-//!
 //! This crate is the only one that depends on the graphics library. `game`
 //! paints the interface into the same frame with the library's types, which
 //! the interface's own painter re-exports, so they are part of this

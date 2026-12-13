@@ -1,8 +1,5 @@
 //! The Round result screen (SPECS.md sections 10.7, 7.5 and 7.7).
 //!
-//! Owned by package 27, which fills in this file: the fields of [`State`],
-//! the body of [`show`] and the entries of [`TEXT`].
-//!
 //! A panel in the centre of the screen over the final state of the field,
 //! with the Battle screen's top bar and unit counts around it, and the
 //! arena view reported so the camera still works. The panel never says that

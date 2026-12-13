@@ -1,9 +1,8 @@
 //! The text table (SPECS.md section 10: "Every piece of player-facing text
 //! comes from the `ui` text table").
 //!
-//! Written by package 2; [`entry`] and `texts!`, which every part writes
-//! its texts with, were added since. The table is in parts, so that a screen
-//! package adds its texts in its own file: the base's part is `TEXT` in
+//! Every part writes its texts with [`entry`] and `texts!`. The table is in
+//! parts, so that a screen adds its texts in its own file: the base's part is `TEXT` in
 //! `base/pieces.rs`, and each screen of section 10 has a `TEXT` in its own
 //! module. The debug screens are not in the table (section 13.7).
 

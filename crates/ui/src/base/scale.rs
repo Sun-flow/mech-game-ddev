@@ -2,9 +2,9 @@
 //! scale setting, and the helpers by which a screen keeps every control
 //! visible from 75% to 200%.
 //!
-//! Owned by package 12, which writes the rest of this file. The measures
-//! below belong to the interface: they are numbers section 10 gives for the
-//! match screens, kept once so that the screens which share them agree.
+//! The measures below belong to the interface: they are numbers section 10
+//! gives for the match screens, kept once so that the screens which share them
+//! agree.
 
 /// Section 10.1, "Bars": the height of the top bar of a match screen and of
 /// its bottom row (the Build toolbar, the Battle status row), in points.

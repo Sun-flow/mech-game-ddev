@@ -1,9 +1,8 @@
 //! Battle pacing: how many ticks a frame runs (SPECS.md section 5.4, step
 //! 3, and rule R7.18).
 //!
-//! Owned by package 21, which fills in every body in this file and chooses
-//! the private fields of its type. The game's replay and its sandbox pace
-//! their battles with the same type (sections 13.3 and 13.7).
+//! The game's replay and its sandbox pace their battles with the same type
+//! (sections 13.3 and 13.7).
 
 use sim::data::rule_constants;
 

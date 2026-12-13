@@ -470,31 +470,3 @@ fn section_5_4_the_entry_points_of_a_frame() {
     }
     let _into: fn(&mut Frame) = what_the_interface_is_painted_into;
 }
-
-// ---------------------------------------------------------------------------
-// The module layout (section 15.6, "One package, one place").
-// ---------------------------------------------------------------------------
-
-/// Packages 11 and 28 each have files of their own, and each of those files
-/// says which package fills it in.
-#[test]
-fn section_15_6_each_package_of_render_has_files_of_its_own() {
-    let layout = [
-        ("device.rs", 11),
-        ("look/rows.rs", 11),
-        ("team/rows.rs", 11),
-        ("world.rs", 28),
-    ];
-    let src = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src");
-    for (file, package) in layout {
-        let text = std::fs::read_to_string(src.join(file))
-            .unwrap_or_else(|e| panic!("cannot read src/{file}: {e}"));
-        let owner = format!("Owned by package {package}");
-        assert!(text.contains(&owner), "src/{file} does not say `{owner}`");
-        let other = if package == 11 { 28 } else { 11 };
-        assert!(
-            !text.contains(&format!("Owned by package {other}")),
-            "src/{file} names two owners"
-        );
-    }
-}

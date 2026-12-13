@@ -1,12 +1,9 @@
 //! What a screen is handed each frame.
 //!
-//! Owned by package 12, which may add to [`ScreenContext`] what its theme,
-//! scale, focus and text lookup need a screen to reach. The three fields
-//! `egui`, `input` and `out` are the interface package 2 fixed: the
-//! screens' `show` functions take this type. Package 12 added `ui`, where a
-//! screen draws; `opened`, which says that the screen has just opened;
-//! `screen_requests`, by which a screen asks the router for another screen;
-//! and `looks`, where team swatches and kind icons come from.
+//! The screens' `show` functions take this type: `egui`, `input` and `out`;
+//! `ui`, where a screen draws; `opened`, which says that the screen has just
+//! opened; `screen_requests`, by which a screen asks the router for another
+//! screen; and `looks`, where team swatches and kind icons come from.
 //!
 //! # Asking for another screen
 //!

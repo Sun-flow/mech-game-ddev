@@ -1,7 +1,7 @@
 //! What the interface is given each frame and what it returns (SPECS.md
 //! section 5.4, steps 1, 2 and 5).
 //!
-//! Written by package 2: plain data, with no behaviour. `game` builds a
+//! Plain data, with no behaviour. `game` builds a
 //! [`UiInput`] from the session's view, the settings, the camera and what
 //! only it knows, calls [`crate::Ui::frame`], and carries out the
 //! [`UiOutput`]: commands go to `session`, requests are `game`'s own to

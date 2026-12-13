@@ -6,9 +6,6 @@
 //! the view of the match (`MatchView::last_round` and
 //! `MatchView::match_check`); the result screens show neither.
 //!
-//! Owned by package 31, which fills in this file and chooses the fields of
-//! [`State`].
-//!
 //! The overlay is a debug screen: English only, not in the text table and
 //! outside the accessibility checks (section 13.7). It has no control, so
 //! nothing in it takes focus or a key. It works in an online match too.

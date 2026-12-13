@@ -1,7 +1,5 @@
 //! What arrived from the transport, and what goes out to it (SPECS.md
 //! sections 5.4, 7.1 to 7.3 and 7.5 to 7.7).
-//!
-//! Owned by package 23, which fills in every body in this file.
 
 use net::TransportEvent;
 use protocol::event::EventKind;

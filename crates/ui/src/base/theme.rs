@@ -1,11 +1,9 @@
 //! The theme (SPECS.md sections 10.13, 11 and 12.12): the interface's
 //! colours, type sizes and spacing, set on the interface library's context.
 //!
-//! Owned by package 12, which writes the rest of this file: the type sizes,
-//! the spacing, and setting the theme on the context. The table of colours,
-//! [`COLOURS`], belongs to the interface: its values are those of section
-//! 12.12, a test compares them, and a colour changes only together with
-//! that section.
+//! The table of colours, [`COLOURS`], belongs to the interface: its values are
+//! those of section 12.12, a test compares them, and a colour changes only
+//! together with that section.
 //!
 //! The router sets the theme on the interface library's context with
 //! [`apply`] whenever the context does not hold it yet, so a screen draws

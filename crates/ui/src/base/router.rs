@@ -1,11 +1,7 @@
 //! The screen router and the frame's entry point (SPECS.md sections 5.4 and
 //! 10.1).
 //!
-//! Owned by package 12, which fills in every body in this file and chooses
-//! the private fields of [`Ui`]: the state of each screen module, which
-//! screen is open over which (Settings and the Escape menu, the Sandbox),
-//! and what the base keeps between frames. It registers every screen
-//! module, each of which is empty until its own package fills it.
+//! It registers every screen module.
 //!
 //! # What the router does each frame
 //!

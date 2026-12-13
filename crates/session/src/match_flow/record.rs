@@ -1,8 +1,7 @@
 //! The match file's contents (SPECS.md section 13.3).
 //!
-//! Owned by package 21, which fills in every body in this file. The session
-//! produces the contents and `gamelog` writes them: the whole file again,
-//! after every Result screen and at Game over, through
+//! The session produces the contents and `gamelog` writes them: the whole file
+//! again, after every Result screen and at Game over, through
 //! [`crate::Output::match_files`].
 
 use protocol::event::PairingBoard;

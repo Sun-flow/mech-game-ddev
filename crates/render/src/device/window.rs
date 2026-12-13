@@ -1,9 +1,9 @@
 //! The window, shared between the graphics instance and the surface.
 //!
-//! Owned by package 11. The OpenGL backend needs the window's display
-//! when its instance is made (under Wayland it cannot present without it),
-//! and the surface needs the window itself, so both hold this handle to
-//! one window. It also lets a lost surface be made again.
+//! The OpenGL backend needs the window's display when its instance is made
+//! (under Wayland it cannot present without it), and the surface needs the
+//! window itself, so both hold this handle to one window. It also lets a lost
+//! surface be made again.
 
 use std::fmt;
 use std::sync::Arc;

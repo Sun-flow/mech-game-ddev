@@ -2,7 +2,7 @@
 //! Battle and Result screens show, the tabs in the top bar that choose it,
 //! and `battle.next_board` and `battle.previous_board`.
 //!
-//! Written by package 43. The board shown is kept in the interface's memory
+//! The board shown is kept in the interface's memory
 //! for the match, round and attempt it was chosen in, so that the Battle
 //! screen and the Result screen after it show the same board; a new battle
 //! starts on the board the session has in view: the player's own, or board

@@ -1,6 +1,4 @@
 //! The fault-injection hook (SPECS.md section 13.7).
-//!
-//! Owned by package 21, which fills in the body in this file.
 
 use sim::{BattleState, Fx};
 

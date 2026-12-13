@@ -1,8 +1,7 @@
 //! Drawing the world (SPECS.md sections 5.1, 6.8, 10.5, 10.6 and 13.7).
 //!
-//! Owned by package 28, which fills in every body in this file and chooses
-//! the private fields of [`WorldPainter`]. It builds on package 11's device,
-//! tables, shapes and patterns and changes nothing in them.
+//! It draws with this crate's device, tables, shapes and patterns and changes
+//! nothing in them.
 //!
 //! Drawing is split in two. The pure layer ([`paint`] and the modules it
 //! calls) turns a [`FrameInput`], with what the painter remembers from

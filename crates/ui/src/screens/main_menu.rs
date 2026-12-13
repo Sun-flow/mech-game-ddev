@@ -1,8 +1,5 @@
 //! The main menu and the Join panel (SPECS.md sections 10.2 and 7.3).
 //!
-//! Owned by package 25, which fills in this file: the fields of [`State`],
-//! the body of [`show`] and the entries of [`TEXT`].
-//!
 //! Hosting, joining and playing against the AI are commands to the session;
 //! what they lead to (the lobby, or a failure) comes back in the view
 //! (`OnlineView::hosting`, `joining` and `notice`). The clipboard, the
