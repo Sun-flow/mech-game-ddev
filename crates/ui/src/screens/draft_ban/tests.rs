@@ -352,6 +352,10 @@ fn section_10_4_revealed_shows_who_banned_what() {
             kind: UnitKind::Berserker,
         },
     ];
+    // The vote has banned both named kinds (R16.10): the match state holds
+    // them once they are revealed.
+    let mut sample = sample;
+    sample.state.banned = vec![UnitKind::Berserker, UnitKind::Artillery];
     let view = sample.view(
         ban(&BERSERKER_PICKED, BanStage::Revealed(&revealed)),
         OnlineView::default(),
@@ -364,6 +368,34 @@ fn section_10_4_revealed_shows_who_banned_what() {
     // LP strip (Q194).
     assert_eq!(harness.query_all_by_label("Kestrel").count(), 1);
     assert_eq!(harness.query_all_by_label("Halcyon").count(), 2);
+}
+
+/// R16.10 with section 10.4: with more players than the vote bans kinds
+/// for, the reveal marks banned only what the vote banned (the match
+/// state's `banned`), and still names who named every kind.
+#[test]
+fn r16_10_the_reveal_marks_only_the_kinds_the_vote_banned() {
+    let mut sample = SampleMatch::new();
+    sample.state.banned = vec![UnitKind::Berserker];
+    let revealed = [
+        RevealedBan {
+            slot: Slot(0),
+            kind: UnitKind::Berserker,
+        },
+        RevealedBan {
+            slot: Slot(1),
+            kind: UnitKind::Artillery,
+        },
+    ];
+    let view = sample.view(
+        ban(&BERSERKER_PICKED, BanStage::Revealed(&revealed)),
+        OnlineView::default(),
+    );
+    let harness = driven_harness(&view, Fixture::default(), show);
+    assert!(shows(&harness, "Berserker, BANNED"));
+    assert!(!shows(&harness, "Artillery, BANNED"));
+    assert!(shows(&harness, "Artillery, Tier 3"));
+    assert_eq!(harness.query_all_by_label("Halcyon").count(), 1);
 }
 
 /// The screen draws nothing when the view is not in the Ban phase.
