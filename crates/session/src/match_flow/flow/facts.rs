@@ -3,6 +3,8 @@
 //! stands, each answered from the flow's own state and not from the view
 //! the screens are shown (Q288).
 
+use protocol::message::PhaseKind;
+
 use super::Stage;
 use crate::session::Session;
 
@@ -11,4 +13,14 @@ use crate::session::Session;
 /// outside a match.
 pub(crate) fn others_are_gone(session: &Session) -> bool {
     matches!(&session.flow.stage, Stage::Match(game) if game.others_are_gone())
+}
+
+/// R7.7: the one `Phase` of the host, as (round, attempt, phase), that
+/// follows from the state of the match the session is in, if one does.
+/// `None` outside a match.
+pub(crate) fn phase_that_follows(session: &Session) -> Option<(u32, u8, PhaseKind)> {
+    match &session.flow.stage {
+        Stage::Match(game) => game.phase_that_follows(),
+        Stage::Menu | Stage::Lobby(_) => None,
+    }
 }

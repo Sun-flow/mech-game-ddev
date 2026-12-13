@@ -600,6 +600,19 @@ impl Match {
             .all(|player| fight.continued.contains(&player.slot))
     }
 
+    /// R7.7: the one `Phase` that follows from the match's state, if one
+    /// does: the first build phase once the bans are applied and shown
+    /// (R7.9), or what follows the Result screen
+    /// ([`Match::phase_after_result`]). None follows from a build phase or
+    /// from Game over.
+    pub(super) fn phase_that_follows(&self) -> Option<(u32, u8, PhaseKind)> {
+        match &self.phase {
+            MatchPhase::Ban(ban) => ban.shown.is_some().then_some((1, 0, PhaseKind::Build)),
+            MatchPhase::Fight(_) => self.phase_after_result(),
+            MatchPhase::Build(_) | MatchPhase::GameOver(_) => None,
+        }
+    }
+
     /// R7.7: the `Phase` that follows from the Result screen the match is
     /// on, if one does: the next build phase after a round that counted and
     /// did not decide the match, or the replay of a round that was not
@@ -763,8 +776,8 @@ impl Match {
         }
         let asked = (said.round, said.attempt, said.phase);
         match &self.phase {
-            MatchPhase::Ban(ban) => {
-                if ban.shown.is_some() && asked == (1, 0, PhaseKind::Build) {
+            MatchPhase::Ban(_) => {
+                if self.phase_that_follows() == Some(asked) {
                     self.enter_build(ctx);
                 }
             }

@@ -802,7 +802,6 @@ fn in_battle_2(boards: Vec<u8>) -> Stage {
                 out: false,
             })
             .collect(),
-        undecided: true,
         boards,
     })
 }

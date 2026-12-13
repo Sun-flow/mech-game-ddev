@@ -25,7 +25,7 @@ use protocol::message::{self as wire, AiBuilder, PhaseKind};
 use protocol::{MatchId, Message};
 use sim::{LayoutId, MatchState, Slot};
 
-pub(crate) use self::facts::others_are_gone;
+pub(crate) use self::facts::{others_are_gone, phase_that_follows};
 pub(crate) use self::game::first_phase;
 use self::game::{Match, MatchPhase, MatchStep};
 use self::lobby::{Lobby, LobbyStep};
@@ -484,7 +484,10 @@ pub(crate) fn planning(session: &mut Session) -> Option<Planning<'_>> {
 
 /// Whether the match the session is in is decided (R8.30, R16.3): from the
 /// first match-ending event on, a round that decides it on life points or
-/// on points included, while its Result screen is still up.
+/// on points included, while its Result screen is still up. Only the tests
+/// of the points ask: the network side asks which `Phase` follows
+/// ([`phase_that_follows`]).
+#[cfg(test)]
 pub(crate) fn is_decided(session: &Session) -> bool {
     matches!(&session.flow.stage, Stage::Match(game) if game.decided.is_some())
 }

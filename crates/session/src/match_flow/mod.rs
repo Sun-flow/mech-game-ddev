@@ -33,7 +33,6 @@ pub use flow::counted_units;
 pub use flow::create_board;
 pub use flow::damage_rows;
 pub use flow::half_turned;
-pub(crate) use flow::is_decided;
 pub(crate) use flow::planning;
 pub use flow::points_decision;
 pub use flow::points_gained;
@@ -48,6 +47,7 @@ pub(crate) use flow::open_online_lobby;
 #[cfg(test)]
 pub(crate) use flow::open_online_lobby_on;
 pub(crate) use flow::others_are_gone;
+pub(crate) use flow::phase_that_follows;
 pub(crate) use flow::player_gone;
 pub(crate) use flow::receive;
 pub(crate) use flow::seat_joiner;

@@ -8,11 +8,10 @@
 use protocol::MatchId;
 use protocol::message::{LobbyState, PhaseKind, SeatKind};
 use sim::Slot;
-use sim::rules::{MatchDecision, match_decision};
 
 use crate::match_flow;
 use crate::session::Session;
-use crate::view::{BanStage, BuildStage, Confirmation, PhaseView, Place, ResultClock};
+use crate::view::{BanStage, BuildStage, PhaseView, Place, ResultClock};
 
 /// The top of the state machine of section 4.1.
 #[derive(Debug)]
@@ -53,8 +52,6 @@ pub(in crate::online) struct MatchSnap {
     pub(in crate::online) step: Step,
     /// The players, in slot order.
     pub(in crate::online) players: Vec<PlayerSnap>,
-    /// Whether more than one team is still in the match (R8.30).
-    pub(in crate::online) undecided: bool,
     /// The numbers of the boards of the round the match is in (R16.7): in a
     /// round robin those of the round's pairs, known from the start of its
     /// build phase (R16.4); in every other mode the one board 0 (section
@@ -111,8 +108,6 @@ pub(in crate::online) enum Step {
         round: u32,
         /// The attempt.
         attempt: u8,
-        /// How the confirmation stands.
-        confirmation: Confirmation,
         /// The screen's clock.
         clock: ResultClock,
     },
@@ -210,30 +205,6 @@ impl MatchSnap {
             }
         }
     }
-
-    /// R7.7: the one `Phase` that follows from the match's state, if one
-    /// does.
-    pub(in crate::online) fn phase_that_follows(&self) -> Option<(u32, u8, PhaseKind)> {
-        match self.step {
-            Step::Ban { shown: true, .. } => Some((1, 0, PhaseKind::Build)),
-            Step::Result {
-                round,
-                attempt,
-                confirmation,
-                ..
-            } => match confirmation {
-                Confirmation::NotVerified if attempt == 0 => Some((round, 1, PhaseKind::Replay)),
-                // With more than two players a round that is not confirmed
-                // can leave the match undecided: the match flow then goes
-                // on to the next build phase, as after a verified round.
-                Confirmation::Verified | Confirmation::NotConfirmed if self.undecided => {
-                    Some((round.saturating_add(1), 0, PhaseKind::Build))
-                }
-                _ => None,
-            },
-            _ => None,
-        }
-    }
 }
 
 /// Where the session is, read from the view of the match flow.
@@ -270,7 +241,6 @@ pub(in crate::online) fn snapshot(session: &Session) -> Stage {
         PhaseView::Result(result) => Step::Result {
             round: result.round,
             attempt: result.attempt,
-            confirmation: result.confirmation,
             clock: result.clock,
         },
         PhaseView::GameOver(_) => Step::Over,
@@ -290,10 +260,6 @@ pub(in crate::online) fn snapshot(session: &Session) -> Stage {
         local: view.local_slot,
         step,
         players,
-        // A free-for-all is decided on points (R16.3), which the match
-        // state does not hold: the match flow says whether it is decided.
-        undecided: match_decision(view.state) == MatchDecision::Undecided
-            && !match_flow::is_decided(session),
         boards: match &robin {
             Some(robin) => robin.pairs.iter().map(|pair| pair.board).collect(),
             None => vec![0],
