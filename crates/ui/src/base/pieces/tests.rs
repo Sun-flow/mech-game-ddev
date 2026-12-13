@@ -5,15 +5,15 @@
 use egui::{Event, Key, Modifiers};
 use egui_kittest::kittest::{NodeT, Queryable};
 use session::Command;
-use session::view::{Banner, ChatLine, ChatView, OnlineView, Place};
+use session::view::{Banner, ChatLine, ChatView, OnlineView, Place, View};
 use settings::{Action, Bindings};
 use sim::Slot;
 
 use super::chat::{CLOSED_FADE_MS, CLOSED_SHOW_MS, COUNT_FROM, MESSAGE_LIMIT, closed_opacity};
 use super::*;
 use crate::base::access::harness::{
-    Fixture, SampleMatch, ban_phase, check_screen, chord, focused_label, menu_view, press,
-    screen_harness, tab_cycle, test_looks,
+    Fixture, LargerMatch, SampleMatch, ban_phase, check_screen, chord, focused_label, menu_view,
+    press, screen_harness, tab_cycle, test_looks,
 };
 use crate::base::access::text_table_problems;
 use crate::base::context::ScreenContext;
@@ -351,6 +351,206 @@ fn section_10_1_a_narrow_bar_does_not_overlap() {
     assert!(banner.right() <= strip_left, "{banner:?} and {strip_left}");
     let window = harness.ctx.content_rect();
     assert!(banner.left() >= window.left());
+}
+
+// ---------------------------------------------------------------------------
+// Larger battles: the top bar's strip and the standings (section 16.8).
+// ---------------------------------------------------------------------------
+
+/// The top bar and the standings over an arena below it, as the Build,
+/// Battle and Result screens draw them.
+fn bar_and_standings(context: &mut ScreenContext<'_, '_>, _: &mut ()) {
+    let bar = match_top_bar(context, |ui| {
+        ui.label("Round 5");
+    });
+    let arena = egui::Rect::from_min_max(
+        egui::pos2(0.0, bar.rect.bottom()),
+        context.ui.max_rect().max,
+    );
+    standings(context, arena);
+}
+
+fn larger_harness<'a>(
+    view: &'a View<'a>,
+) -> egui_kittest::Harness<'a, crate::base::access::harness::Shown<()>> {
+    let mut harness = screen_harness(
+        view,
+        Fixture::default(),
+        100,
+        SMALLEST_WINDOW,
+        (),
+        bar_and_standings,
+    );
+    harness.run_ok();
+    harness
+}
+
+/// The labels of the nodes inside the standings list, top to bottom.
+fn labels_below(
+    harness: &egui_kittest::Harness<'_, crate::base::access::harness::Shown<()>>,
+    top: f32,
+) -> Vec<String> {
+    let mut found: Vec<(f32, f32, String)> = harness
+        .query_all_by_role(egui::accesskit::Role::Label)
+        .filter_map(|node| {
+            let rect = node.rect();
+            let words = node.accesskit_node().value()?;
+            (rect.top() > top).then_some((rect.center().y, rect.left(), words))
+        })
+        .collect();
+    found.sort_by(|a, b| a.0.total_cmp(&b.0));
+    // One line is the texts whose centres are within a few points of each
+    // other (body and small text are centred on the line), read left to
+    // right.
+    let mut lines: Vec<Vec<(f32, f32, String)>> = Vec::new();
+    for item in found {
+        match lines.last_mut() {
+            Some(line) if (item.0 - line[0].0).abs() < 6.0 => line.push(item),
+            _ => lines.push(vec![item]),
+        }
+    }
+    lines
+        .into_iter()
+        .flat_map(|mut line| {
+            line.sort_by(|a, b| a.1.total_cmp(&b.1));
+            line.into_iter().map(|(_, _, words)| words)
+        })
+        .collect()
+}
+
+/// Section 16.8 (Q276): a free-for-all's top bar shows every player's
+/// swatch, name and points, the local player first and the others in slot
+/// order, then "of 3,000".
+#[test]
+fn section_16_8_the_free_for_alls_top_bar_shows_every_players_points() {
+    let sample = LargerMatch::free_for_all();
+    let view = sample.view(ban_phase(), OnlineView::default());
+    let harness = larger_harness(&view);
+    let bar_items: Vec<String> = labels_below(&harness, -1.0).into_iter().take(10).collect();
+    assert_eq!(
+        bar_items,
+        [
+            "Round 5", "Kestrel", "1,240", "Halcyon", "1,580", "Marlin", "980", "Anvil", "1,460",
+            "of 3,000"
+        ]
+    );
+    assert!(harness.query_by_label("1,240 LP").is_none());
+}
+
+/// Section 16.8: a round robin's top bar shows the local player's LP only.
+#[test]
+fn section_16_8_the_round_robins_top_bar_shows_the_local_lp_only() {
+    let sample = LargerMatch::round_robin();
+    let view = sample.view(ban_phase(), OnlineView::default());
+    let harness = larger_harness(&view);
+    let bar = harness.get_by_label("2,602 LP").rect();
+    assert!(bar.bottom() <= MATCH_BAR_HEIGHT_POINTS + 0.5);
+    assert!(harness.query_by_label("2,868 LP").is_none());
+}
+
+/// Section 16.8: the standings float at the upper left of the arena view,
+/// one row per player ordered by LP, highest first; each row names the
+/// player's board this round or "copy of NAME"; a player who is out reads
+/// "out". The local player is marked "you".
+#[test]
+fn section_16_8_the_round_robins_standings() {
+    let sample = LargerMatch::round_robin();
+    let view = sample.view(ban_phase(), OnlineView::default());
+    let harness = larger_harness(&view);
+    let heading = harness.get_by_label("Standings").rect();
+    assert!(heading.top() >= MATCH_BAR_HEIGHT_POINTS);
+    assert!(heading.left() < 40.0, "{heading:?}");
+    let rows = labels_below(&harness, heading.bottom());
+    assert_eq!(
+        rows,
+        [
+            "Osprey",
+            "Board 1",
+            "3,410",
+            "Halcyon",
+            "Board 2",
+            "2,868",
+            "Bastion",
+            "Board 1",
+            "2,775",
+            "Kestrel",
+            "you",
+            "Board 2",
+            "2,602",
+            "Talon",
+            "Board 3",
+            "2,210",
+            "Marlin",
+            "Board 3",
+            "1,940",
+            "Anvil",
+            "copy of Osprey",
+            "1,325",
+            "Juniper",
+            "out"
+        ]
+    );
+}
+
+/// The free-for-all's standings: by points, most first, with no board.
+#[test]
+fn section_16_8_the_free_for_alls_standings() {
+    let sample = LargerMatch::free_for_all();
+    let view = sample.view(ban_phase(), OnlineView::default());
+    let harness = larger_harness(&view);
+    let heading = harness.get_by_label("Standings").rect();
+    let rows = labels_below(&harness, heading.bottom());
+    assert_eq!(
+        rows,
+        [
+            "Halcyon", "1,580", "Anvil", "1,460", "Kestrel", "you", "1,240", "Marlin", "980"
+        ]
+    );
+}
+
+/// Section 16.8: "The list folds to its heading and opens again with a
+/// click or Enter; it starts open."
+#[test]
+fn section_16_8_the_standings_fold_and_open() {
+    let sample = LargerMatch::free_for_all();
+    let view = sample.view(ban_phase(), OnlineView::default());
+    let mut harness = larger_harness(&view);
+    let heading = harness.get_by_label("Standings").rect();
+    assert_eq!(labels_below(&harness, heading.bottom()).len(), 9, "open");
+    harness.get_by_label("Standings").click();
+    harness.run_ok();
+    let heading = harness.get_by_label("Standings").rect();
+    assert!(
+        labels_below(&harness, heading.bottom()).is_empty(),
+        "folded"
+    );
+    harness.get_by_label("Standings").focus();
+    harness.run_ok();
+    press(&mut harness, Modifiers::NONE, Key::Enter);
+    let heading = harness.get_by_label("Standings").rect();
+    assert_eq!(
+        labels_below(&harness, heading.bottom()).len(),
+        9,
+        "open again"
+    );
+}
+
+/// A duel has no standings list: section 10's screens are unchanged.
+#[test]
+fn section_16_8_a_duel_has_no_standings() {
+    let sample = SampleMatch::new();
+    let view = sample.view(ban_phase(), OnlineView::default());
+    let harness = larger_harness(&view);
+    assert!(harness.query_by_label("Standings").is_none());
+}
+
+/// R11.8: the top bar and the standings of both modes pass the checks.
+#[test]
+fn r11_8_the_larger_top_bars_and_standings_pass_the_checks() {
+    for sample in [LargerMatch::free_for_all(), LargerMatch::round_robin()] {
+        let view = sample.view(ban_phase(), OnlineView::default());
+        check_screen(&view, || (), bar_and_standings);
+    }
 }
 
 // ---------------------------------------------------------------------------

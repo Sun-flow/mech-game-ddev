@@ -8,7 +8,10 @@ use settings::{Action, Bindings};
 use super::{Build, Press, State, hint_line, key_or_unbound, paint_tick, paint_warning, texts};
 use crate::base::context::{ScreenContext, text};
 use crate::base::focus;
-use crate::base::pieces::{NUMBER, clock, fill, match_top_bar_with, small_muted, thousands};
+use crate::base::pieces::{
+    NAME, NUMBER, clock, fill, match_name, match_top_bar_with, opponent, own_pair, small_muted,
+    team_swatch, thousands,
+};
 use crate::base::text::TextEntry;
 use crate::base::theme::{
     COLOURS, ITEM_SPACING_POINTS, PANEL_MARGIN_POINTS, SMALL_POINTS, colour, font,
@@ -30,6 +33,9 @@ pub(super) fn top_bar(context: &mut ScreenContext<'_, '_>, build: &Build<'_>) ->
         ],
     );
     let army = thousands(build.army_value().into());
+    let board = board_line(build);
+    let looks = context.looks;
+    let weight = context.input.settings.interface.team_patterns;
     let (bar, units) = match_top_bar_with(context, true, move |ui| {
         ui.spacing_mut().item_spacing.x = ITEM_SPACING_POINTS;
         ui.label(round);
@@ -39,12 +45,55 @@ pub(super) fn top_bar(context: &mut ScreenContext<'_, '_>, build: &Build<'_>) ->
         labelled(ui, &texts::GOLD, gold);
         labelled(ui, &texts::PACKS, packs);
         labelled(ui, &texts::ARMY_VALUE, army);
+        if let Some(board) = board {
+            ui.add_space(ITEM_SPACING_POINTS * 4.0);
+            ui.label(board.words);
+            if let Some((entry, name)) = board.opponent {
+                let _ = team_swatch(ui, &looks, entry, weight);
+                ui.label(name);
+            }
+        }
     });
     // Section 10.15 (Q233): the Units icon at the bar's right end.
     if units {
         context.open(crate::Screen::Units);
     }
     bar
+}
+
+/// Section 16.8: what a round robin's top bar adds on the Build screen.
+struct BoardLine {
+    /// "Board b against", or "Board b against a copy of NAME".
+    words: String,
+    /// The opponent's team entry and name, after the words; none for a
+    /// copy.
+    opponent: Option<(u8, String)>,
+}
+
+/// Section 16.8: "Board b against NAME" with the opponent's swatch, or
+/// "Board b against a copy of NAME", for a round robin's player with a
+/// board this round; `None` otherwise.
+fn board_line(build: &Build<'_>) -> Option<BoardLine> {
+    let robin = build.view.round_robin.as_ref()?;
+    let local = build.view.local_slot;
+    let pair = own_pair(robin.pairs, local)?;
+    let (other, copy) = opponent(pair, local);
+    let number = pair.board.to_string();
+    let name = match_name(build.view, other);
+    Some(if copy {
+        BoardLine {
+            words: fill(
+                &texts::BOARD_AGAINST_COPY,
+                &[(NUMBER, &number), (NAME, &name)],
+            ),
+            opponent: None,
+        }
+    } else {
+        BoardLine {
+            words: fill(&texts::BOARD_AGAINST, &[(NUMBER, &number)]),
+            opponent: Some((crate::base::pieces::match_entry(build.view, other), name)),
+        }
+    })
 }
 
 /// A value of the top bar with its name in small muted text before it.
