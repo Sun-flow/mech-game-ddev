@@ -320,5 +320,62 @@ class EntryNameTest(unittest.TestCase):
         self.assertEqual(check.agents_without_claude(paths), ["crates/sim/AGENTS.md"])
 
 
+class ParallelBranchTest(unittest.TestCase):
+    def test_union_damage_finds_a_row_number_twice(self):
+        text = "| # | Decision |\n| --- | --- |\n| A1 | old wording of it |\n| A2 | x |\n| A1 | new wording of it |\n"
+        problems = check.union_damage(text)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("A1", problems[0])
+
+    def test_union_damage_finds_a_repeated_row_in_one_section(self):
+        row = "| New | Screens | A replays list on the main menu. |"
+        text = "## Unreleased\n\n| Type | Area | Change |\n| --- | --- | --- |\n%s\n%s\n" % (row, row)
+        self.assertEqual(len(check.union_damage(text)), 1)
+
+    def test_union_damage_allows_the_same_row_in_two_releases(self):
+        row = "| Windows | The build is unsigned; choose More info, then Run anyway. |"
+        text = "## 0.3.0\n\n### Known issues\n\n%s\n\n## 0.2.0\n\n### Known issues\n\n%s\n" % (row, row)
+        self.assertEqual(check.union_damage(text), [])
+
+    def test_union_damage_finds_a_repeated_top_heading(self):
+        text = "## Unreleased\n\nnothing yet here at all\n\n## Unreleased\n"
+        self.assertEqual(len(check.union_damage(text)), 1)
+
+    def test_parse_claims_reads_lists_and_ranges(self):
+        work = "# Goal\n\n- Numbers: A135, Q316 to Q318\n- Next action: x\n"
+        self.assertEqual(check.parse_claims(work), {"A135", "Q316", "Q317", "Q318"})
+        self.assertEqual(check.parse_claims("- Numbers: none\n"), set())
+        self.assertEqual(check.parse_claims("# Old work file without the line\n"), set())
+
+    def test_claim_findings(self):
+        failures, warnings = check.claim_findings(
+            own={"A135", "Q316"},
+            others={"claude/other": {"A135"}, "claude/third": {"Q400"}},
+            used_on_main={"Q316", "A1"},
+            added_here={"A135", "A136"},
+        )
+        self.assertEqual(len(failures), 2)
+        self.assertIn("claude/other", failures[0])
+        self.assertIn("Q316", failures[1])
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("A136", warnings[0])
+
+    def test_claim_findings_clean(self):
+        self.assertEqual(check.claim_findings({"A5"}, {"b": {"A6"}}, {"A4"}, {"A5"}), ([], []))
+
+    def test_next_free(self):
+        self.assertEqual(check.next_free("A", {"A9", "A134", "Q400"}), "A135")
+        self.assertEqual(check.next_free("Q", set()), "Q1")
+
+    def test_overlap_findings_leave_out_work_and_union_files(self):
+        mine = {"SPECS.md", "context/work/me.md", "PATCH_NOTES.md", "crates/a.rs"}
+        others = {"claude/b": {"context/work/b.md", "PATCH_NOTES.md", "crates/a.rs", "x", "y"},
+                  "claude/c": {"PATCH_NOTES.md"}}
+        warnings = check.overlap_findings(mine, others)
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("claude/b also changes crates/a.rs", warnings[0])
+        self.assertIn("merge this branch first", warnings[0])
+
+
 if __name__ == "__main__":
     unittest.main()
