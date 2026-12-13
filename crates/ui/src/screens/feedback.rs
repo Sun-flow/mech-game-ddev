@@ -33,16 +33,16 @@ use crate::frame::{AppRequest, FeedbackAnswers, FeedbackSave, FeedbackStatus, Of
 mod tests;
 
 /// The most characters the first text takes (section 10.14).
-pub const DETAILS_LIMIT: usize = 1_000;
+pub(crate) const DETAILS_LIMIT: usize = 1_000;
 /// From this many characters on, the first text shows its count.
-pub const DETAILS_COUNT_FROM: usize = 900;
+pub(crate) const DETAILS_COUNT_FROM: usize = 900;
 /// The most characters the second text takes.
-pub const WANTED_LIMIT: usize = 500;
+pub(crate) const WANTED_LIMIT: usize = 500;
 /// From this many characters on, the second text shows its count.
-pub const WANTED_COUNT_FROM: usize = 450;
+pub(crate) const WANTED_COUNT_FROM: usize = 450;
 /// The largest file a GitHub issue takes: 25 MB, read as 25,000,000 bytes
 /// (section 10.14, Q226).
-pub const GITHUB_FILE_LIMIT: u64 = 25_000_000;
+pub(crate) const GITHUB_FILE_LIMIT: u64 = 25_000_000;
 
 /// The widest the form is drawn, in points.
 const FORM_WIDTH_POINTS: f32 = 760.0;
@@ -52,7 +52,7 @@ const RATING_NAME_POINTS: f32 = 110.0;
 /// What the screen keeps from one frame to the next: the answers so far and
 /// what is open.
 #[derive(Debug, Default)]
-pub struct State {
+pub(crate) struct State {
     /// The answers.
     answers: Answers,
     /// The answers as the form opened, to tell whether any was given.
@@ -105,7 +105,7 @@ impl State {
     /// sure", How often "Not tried again", every rating "Skip", empty texts,
     /// Where set to `screen`; from the crash offer (`after_crash`), About is
     /// "Crash or freeze" and Where "Somewhere else".
-    pub fn opening(screen: FeedbackScreen, after_crash: bool) -> State {
+    pub(crate) fn opening(screen: FeedbackScreen, after_crash: bool) -> State {
         let (kind, screen) = if after_crash {
             (Some(FeedbackKind::Crash), FeedbackScreen::Other)
         } else {
@@ -219,7 +219,7 @@ enum Intent {
 
 /// Shows the screen for one frame: draws it from the frame's input and
 /// pushes what the player asks onto the frame's output.
-pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
+pub(crate) fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     context.out.menu_open = true;
     let status = context.input.app.feedback;
     if state
@@ -802,23 +802,23 @@ fn draw_bottom(
 
 texts! {
     /// The screen's part of the text table.
-    pub const TEXT;
+    pub(crate) const TEXT;
 
     /// The heading.
-    pub const HEADING: TextEntry = entry("feedback.heading", "Feedback");
+    pub(crate) const HEADING: TextEntry = entry("feedback.heading", "Feedback");
     /// The line under the heading.
-    pub const INTRO: TextEntry = entry(
+    pub(crate) const INTRO: TextEntry = entry(
         "feedback.intro",
         "The game sends nothing. It saves a file, and you choose how to send it.",
     );
     /// About.
-    pub const ABOUT: TextEntry = entry("feedback.about", "About");
+    pub(crate) const ABOUT: TextEntry = entry("feedback.about", "About");
     /// The first half of About's choices.
-    pub const PROBLEMS: TextEntry = entry("feedback.about.problems", "Problems");
+    pub(crate) const PROBLEMS: TextEntry = entry("feedback.about.problems", "Problems");
     /// The second half of About's choices.
-    pub const FEEDBACK: TextEntry = entry("feedback.about.feedback", "Feedback");
+    pub(crate) const FEEDBACK: TextEntry = entry("feedback.about.feedback", "Feedback");
     /// About's choices, in the order of `FeedbackKind::ALL`.
-    pub const KIND_NAMES: [TextEntry; 9] = [
+    pub(crate) const KIND_NAMES: [TextEntry; 9] = [
         entry("feedback.kind.bug", "Bug"),
         entry("feedback.kind.crash", "Crash or freeze"),
         entry("feedback.kind.net", "Connection or results"),
@@ -830,22 +830,22 @@ texts! {
         entry("feedback.kind.general", "General"),
     ];
     /// What "Feel" covers, its tooltip.
-    pub const FEEL_HINT: TextEntry = entry("feedback.kind.feel.hint", "Controls, camera, pace");
+    pub(crate) const FEEL_HINT: TextEntry = entry("feedback.kind.feel.hint", "Controls, camera, pace");
     /// How bad.
-    pub const HOW_BAD: TextEntry = entry("feedback.how_bad", "How bad");
+    pub(crate) const HOW_BAD: TextEntry = entry("feedback.how_bad", "How bad");
     /// How bad's choices, in the order of `Severity::ALL`.
-    pub const SEVERITY_NAMES: [TextEntry; 4] = [
+    pub(crate) const SEVERITY_NAMES: [TextEntry; 4] = [
         entry("feedback.severity.sev1", "Can't play"),
         entry("feedback.severity.sev2", "Wrong, but I can play"),
         entry("feedback.severity.sev3", "A problem with a way round"),
         entry("feedback.severity.sev4", "Only looks wrong"),
     ];
     /// How bad's last choice, written as `null`.
-    pub const NOT_SURE: TextEntry = entry("feedback.severity.not_sure", "Not sure");
+    pub(crate) const NOT_SURE: TextEntry = entry("feedback.severity.not_sure", "Not sure");
     /// Where.
-    pub const WHERE: TextEntry = entry("feedback.where", "Where");
+    pub(crate) const WHERE: TextEntry = entry("feedback.where", "Where");
     /// Where's choices, in the order of `FeedbackScreen::ALL`.
-    pub const SCREEN_NAMES: [TextEntry; 11] = [
+    pub(crate) const SCREEN_NAMES: [TextEntry; 11] = [
         entry("feedback.screen.main_menu", "Main menu"),
         entry("feedback.screen.lobby", "Lobby"),
         entry("feedback.screen.draft_ban", "Draft/ban"),
@@ -859,18 +859,18 @@ texts! {
         entry("feedback.screen.all", "The whole game"),
     ];
     /// How often.
-    pub const HOW_OFTEN: TextEntry = entry("feedback.how_often", "How often");
+    pub(crate) const HOW_OFTEN: TextEntry = entry("feedback.how_often", "How often");
     /// How often's choices, in the order of `Repeats::ALL`.
-    pub const REPEATS_NAMES: [TextEntry; 4] = [
+    pub(crate) const REPEATS_NAMES: [TextEntry; 4] = [
         entry("feedback.repeats.always", "Every time"),
         entry("feedback.repeats.sometimes", "Sometimes"),
         entry("feedback.repeats.once", "Once"),
         entry("feedback.repeats.not_tried", "Not tried again"),
     ];
     /// The heading of the ratings.
-    pub const RATINGS: TextEntry = entry("feedback.ratings", "How is it so far? (optional)");
+    pub(crate) const RATINGS: TextEntry = entry("feedback.ratings", "How is it so far? (optional)");
     /// The six rows of the ratings, in the order of `Ratings::NAMES`.
-    pub const RATING_NAMES: [TextEntry; 6] = [
+    pub(crate) const RATING_NAMES: [TextEntry; 6] = [
         entry("feedback.rating.balance", "Balance"),
         entry("feedback.rating.feel", "Feel"),
         entry("feedback.rating.interface", "Interface"),
@@ -879,11 +879,11 @@ texts! {
         entry("feedback.rating.fun", "Fun"),
     ];
     /// What a rating of 1 means.
-    pub const POOR: TextEntry = entry("feedback.rating.poor", "Poor");
+    pub(crate) const POOR: TextEntry = entry("feedback.rating.poor", "Poor");
     /// What a rating of 5 means.
-    pub const GREAT: TextEntry = entry("feedback.rating.great", "Great");
+    pub(crate) const GREAT: TextEntry = entry("feedback.rating.great", "Great");
     /// A rating's last choice, written as `null`.
-    pub const SKIP: TextEntry = entry("feedback.rating.skip", "Skip");
+    pub(crate) const SKIP: TextEntry = entry("feedback.rating.skip", "Skip");
     /// The first text, for a problem.
     pub const WHAT_HAPPENED: TextEntry = entry("feedback.details.problem", "What happened");
     /// The first text, otherwise.
@@ -896,17 +896,17 @@ texts! {
         entry("feedback.wanted.feedback", "What would make it better");
     /// The count of characters under a text, from near its limit on. N is the
     /// count and LIMIT the most the field takes.
-    pub const COUNT: TextEntry = entry("feedback.count", "N of LIMIT characters");
+    pub(crate) const COUNT: TextEntry = entry("feedback.count", "N of LIMIT characters");
     /// Under the first text.
-    pub const NO_PERSONAL_DETAILS: TextEntry = entry(
+    pub(crate) const NO_PERSONAL_DETAILS: TextEntry = entry(
         "feedback.no_personal_details",
         "Please write no names, addresses or other personal details.",
     );
     /// Attach.
-    pub const ATTACH: TextEntry = entry("feedback.attach", "Attach");
+    pub(crate) const ATTACH: TextEntry = entry("feedback.attach", "Attach");
     /// The kinds of the offered files, in the order of `AttachmentType`:
     /// events, diagnostics, match, report.
-    pub const FILE_KINDS: [TextEntry; 4] = [
+    pub(crate) const FILE_KINDS: [TextEntry; 4] = [
         entry("feedback.file.events", "Event log"),
         entry("feedback.file.diagnostics", "Diagnostics log"),
         entry("feedback.file.match", "Match file"),
@@ -914,59 +914,59 @@ texts! {
     ];
     /// One offered file's box: its kind, its file name and its size in KB
     /// rounded up.
-    pub const FILE_BOX: TextEntry = entry("feedback.file.box", "KIND: FILE (N KB)");
+    pub(crate) const FILE_BOX: TextEntry = entry("feedback.file.box", "KIND: FILE (N KB)");
     /// The mark of a diagnostics log that holds network addresses.
-    pub const HOLDS_ADDRESSES: TextEntry =
+    pub(crate) const HOLDS_ADDRESSES: TextEntry =
         entry("feedback.file.addresses", "Holds network addresses");
     /// The last box.
-    pub const SETTINGS_BOX: TextEntry = entry("feedback.settings", "Settings (without your name)");
+    pub(crate) const SETTINGS_BOX: TextEntry = entry("feedback.settings", "Settings (without your name)");
     /// With no file to offer.
-    pub const NO_LOGS: TextEntry = entry("feedback.no_logs", "No logs to attach.");
+    pub(crate) const NO_LOGS: TextEntry = entry("feedback.no_logs", "No logs to attach.");
     /// Save.
-    pub const SAVE: TextEntry = entry("feedback.save", "Save");
+    pub(crate) const SAVE: TextEntry = entry("feedback.save", "Save");
     /// Save's tooltip while it is disabled.
-    pub const CHOOSE_FIRST: TextEntry =
+    pub(crate) const CHOOSE_FIRST: TextEntry =
         entry("feedback.choose_first", "Choose what this is about first");
     /// The message line while saving.
-    pub const SAVING: TextEntry = entry("feedback.saving", "Saving...");
+    pub(crate) const SAVING: TextEntry = entry("feedback.saving", "Saving...");
     /// The message line once saved. FILE is the file name only.
-    pub const SAVED: TextEntry = entry(
+    pub(crate) const SAVED: TextEntry = entry(
         "feedback.saved",
         "Saved as FILE (N KB). How do you want to send it?",
     );
     /// The message line when the save failed.
-    pub const NOT_SAVED: TextEntry = entry("feedback.not_saved", "The file could not be saved.");
+    pub(crate) const NOT_SAVED: TextEntry = entry("feedback.not_saved", "The file could not be saved.");
     /// "Send on GitHub".
-    pub const SEND_ON_GITHUB: TextEntry = entry("feedback.github", "Send on GitHub");
+    pub(crate) const SEND_ON_GITHUB: TextEntry = entry("feedback.github", "Send on GitHub");
     /// The line of "Send on GitHub". FILE is the file name only.
-    pub const GITHUB_LINE: TextEntry = entry(
+    pub(crate) const GITHUB_LINE: TextEntry = entry(
         "feedback.github.line",
         "Opens a public page in your browser. Your GitHub name shows with what you post. Drag FILE into it.",
     );
     /// Why "Send on GitHub" is disabled for a file over 25 MB.
-    pub const TOO_LARGE: TextEntry = entry(
+    pub(crate) const TOO_LARGE: TextEntry = entry(
         "feedback.github.too_large",
         "Too large for a GitHub issue. Send it yourself.",
     );
     /// "Send it myself".
-    pub const SEND_MYSELF: TextEntry = entry("feedback.myself", "Send it myself");
+    pub(crate) const SEND_MYSELF: TextEntry = entry("feedback.myself", "Send it myself");
     /// The line of "Send it myself".
-    pub const MYSELF_LINE: TextEntry = entry(
+    pub(crate) const MYSELF_LINE: TextEntry = entry(
         "feedback.myself.line",
         "Shows the file. Send it the way your build's instructions say, for example attached to an email or a message.",
     );
     /// Done.
-    pub const DONE: TextEntry = entry("feedback.done", "Done");
+    pub(crate) const DONE: TextEntry = entry("feedback.done", "Done");
     /// The message line when the browser could not be started.
-    pub const BROWSER_FAILED: TextEntry =
+    pub(crate) const BROWSER_FAILED: TextEntry =
         entry("feedback.browser_failed", "Could not open the browser.");
     /// Cancel or Escape after a choice or some text.
-    pub const DISCARD_QUESTION: TextEntry =
+    pub(crate) const DISCARD_QUESTION: TextEntry =
         entry("feedback.discard.question", "Discard this feedback?");
     /// The question's action.
-    pub const DISCARD: TextEntry = entry("feedback.discard", "Discard");
+    pub(crate) const DISCARD: TextEntry = entry("feedback.discard", "Discard");
     /// The question's safe answer.
-    pub const KEEP_EDITING: TextEntry = entry("feedback.keep_editing", "Keep editing");
+    pub(crate) const KEEP_EDITING: TextEntry = entry("feedback.keep_editing", "Keep editing");
     /// Section 13.10: the ending of a text shortened to fit the address of a
     /// new issue.
     pub const CUT: TextEntry = entry(

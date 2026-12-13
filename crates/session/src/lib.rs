@@ -27,7 +27,7 @@ mod command;
 mod constants;
 pub mod draft;
 pub mod match_flow;
-pub mod online;
+pub(crate) mod online;
 mod output;
 mod random;
 pub mod report;
@@ -48,10 +48,9 @@ mod api {
 mod support;
 
 pub use command::{Command, CommandOwner, Refusal, StartBlocked, SurrenderBlocked};
-pub use constants::{FLOW_CONSTANTS, FlowConstants};
+pub use constants::FLOW_CONSTANTS;
 pub use draft::{DraftEdit, DraftPlan, EditRefusal};
 pub use output::{Output, PresentationEvent, TransportInput, TransportRequest};
 pub use random::RandomSource;
 pub use report::ReportRequest;
 pub use session::{Session, SessionConfig};
-pub use view::View;

@@ -15,10 +15,8 @@ sim.workspace = true
 protocol.workspace = true
 ai.workspace = true
 session.workspace = true
-net.workspace = true
 gamelog.workspace = true
 serde_json.workspace = true
-tracing.workspace = true
 
 [lints]
 workspace = true

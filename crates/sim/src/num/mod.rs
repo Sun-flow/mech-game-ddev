@@ -6,7 +6,9 @@ mod geom;
 mod ids;
 mod rng;
 
-pub use fx::{Fx, Ratio};
-pub use geom::{Rect, Vec2, closer_than, dist_sq, isqrt, len, step_towards, within};
+pub use fx::Fx;
+pub(crate) use fx::Ratio;
+pub use geom::{Rect, Vec2};
+pub(crate) use geom::{closer_than, dist_sq, len, step_towards, within};
 pub use ids::{PackId, ProjectileId, Slot, TeamId, UnitId};
 pub use rng::Rng;

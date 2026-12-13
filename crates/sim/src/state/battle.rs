@@ -251,7 +251,7 @@ pub struct FieldCell {
 impl BattleState {
     /// The position in `units` of the unit with `id`, found by binary search
     /// (R6.3), or `None` when no such unit exists.
-    pub fn unit_index(&self, id: UnitId) -> Option<usize> {
+    pub(crate) fn unit_index(&self, id: UnitId) -> Option<usize> {
         self.units.binary_search_by_key(&id, |unit| unit.id).ok()
     }
 
@@ -304,7 +304,7 @@ impl BattleState {
     }
 
     /// Whether the player in `slot` owns `tech` for `kind`.
-    pub fn has_tech(&self, slot: Slot, kind: UnitKind, tech: Tech) -> bool {
+    pub(crate) fn has_tech(&self, slot: Slot, kind: UnitKind, tech: Tech) -> bool {
         self.player(slot)
             .is_some_and(|player| player.techs[kind as usize].has(tech))
     }

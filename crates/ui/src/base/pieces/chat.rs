@@ -28,33 +28,33 @@ use crate::base::theme::{
 };
 
 /// Section 10.11: in the closed state a new message stays for 8 s.
-pub const CLOSED_SHOW_MS: u64 = 8_000;
+pub(crate) const CLOSED_SHOW_MS: u64 = 8_000;
 
 /// How long a message of the closed state takes to fade out after its 8 s.
 /// Section 10.11 does not say; one second.
-pub const CLOSED_FADE_MS: u64 = 1_000;
+pub(crate) const CLOSED_FADE_MS: u64 = 1_000;
 
 /// How many messages the closed state shows at most, the newest last.
-pub const CLOSED_LINES: usize = 5;
+pub(crate) const CLOSED_LINES: usize = 5;
 
 /// R7.15: "A message is at most 200 characters"; section 10.11: "The field
 /// accepts 200 characters".
-pub const MESSAGE_LIMIT: usize = protocol::message::MAX_CHAT_CHARS;
+pub(crate) const MESSAGE_LIMIT: usize = protocol::message::MAX_CHAT_CHARS;
 
 /// Section 10.11: the field "shows the count from 180 on".
-pub const COUNT_FROM: usize = 180;
+pub(crate) const COUNT_FROM: usize = 180;
 
 /// The width the open panel would like, in points; it is narrower in a
 /// narrow window.
-pub const PANEL_WIDTH_POINTS: f32 = 480.0;
+pub(crate) const PANEL_WIDTH_POINTS: f32 = 480.0;
 
 /// How many lines of messages the open panel shows before its list scrolls.
-pub const PANEL_LINES: f32 = 8.0;
+pub(crate) const PANEL_LINES: f32 = 8.0;
 
 /// One player of the chat: the open panel lists them, and a line names its
 /// sender with their swatch.
 #[derive(Clone, PartialEq, Eq, Debug)]
-pub struct ChatPlayer {
+pub(crate) struct ChatPlayer {
     /// The player's slot.
     pub slot: Slot,
     /// The name as it is shown (section 10.1, "Names").
@@ -65,7 +65,7 @@ pub struct ChatPlayer {
 
 /// The players of the lobby or the match of `view`, in slot order, with the
 /// local player's slot: the AI and empty seats are not in a chat.
-pub fn chat_players(view: &View<'_>) -> (Vec<ChatPlayer>, Option<Slot>) {
+pub(crate) fn chat_players(view: &View<'_>) -> (Vec<ChatPlayer>, Option<Slot>) {
     match &view.place {
         Place::Menu => (Vec::new(), None),
         Place::Lobby(lobby) => (
@@ -101,7 +101,7 @@ pub fn chat_players(view: &View<'_>) -> (Vec<ChatPlayer>, Option<Slot>) {
 /// What the chat keeps between frames: whether the panel is open, the text
 /// being typed, and what to give focus back to when it closes.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
-pub struct ChatState {
+pub(crate) struct ChatState {
     open: bool,
     draft: String,
     opener: Option<Id>,
@@ -114,19 +114,20 @@ pub struct ChatState {
 
 impl ChatState {
     /// Whether the panel is open.
-    pub fn is_open(&self) -> bool {
+    pub(crate) fn is_open(&self) -> bool {
         self.open
     }
 
     /// The text in the field.
-    pub fn draft(&self) -> &str {
+    #[cfg(test)]
+    pub(crate) fn draft(&self) -> &str {
         &self.draft
     }
 
     /// Opens the panel with focus in the input field (section 10.11),
     /// remembering what had focus. The text the opening key typed this
     /// frame is dropped, so `T` does not put a "t" in the field.
-    pub fn open(&mut self, ctx: &egui::Context) {
+    pub(crate) fn open(&mut self, ctx: &egui::Context) {
         if self.open {
             return;
         }
@@ -143,7 +144,7 @@ impl ChatState {
     /// Puts focus in the field of the chat docked in the lobby (section
     /// 10.3), as `chat.open` or Enter with nothing focused ask. The text the
     /// key typed this frame is dropped, as in [`ChatState::open`].
-    pub fn focus_docked_field(&mut self, ctx: &egui::Context) {
+    pub(crate) fn focus_docked_field(&mut self, ctx: &egui::Context) {
         if !self.focus_field {
             self.opener = focus::focused(ctx);
         }
@@ -157,7 +158,7 @@ impl ChatState {
 
     /// Closes the panel and gives focus back to what had it (R11.6). The
     /// text in the field is kept.
-    pub fn close(&mut self, ctx: &egui::Context) {
+    pub(crate) fn close(&mut self, ctx: &egui::Context) {
         if !self.open {
             return;
         }
@@ -170,7 +171,7 @@ impl ChatState {
 /// How much of a message of the closed state shows at `now_ms`: fully for
 /// 8 s after it arrived, then fading to nothing over [`CLOSED_FADE_MS`];
 /// with reduced motion it disappears at 8 s without fading (W5).
-pub fn closed_opacity(line: &ChatLine, now_ms: u64, reduced_motion: bool) -> f32 {
+pub(crate) fn closed_opacity(line: &ChatLine, now_ms: u64, reduced_motion: bool) -> f32 {
     let age = now_ms.saturating_sub(line.at_ms);
     if age < CLOSED_SHOW_MS {
         1.0
@@ -205,7 +206,7 @@ fn bottom_inset(view: &View<'_>) -> f32 {
 /// Shows the chat for one frame: nothing where the view has no chat, the
 /// fading lines while it is closed, the panel while it is open. A message
 /// sent and a mute changed go out as commands.
-pub fn show_chat(context: &mut ScreenContext<'_, '_>, state: &mut ChatState) {
+pub(crate) fn show_chat(context: &mut ScreenContext<'_, '_>, state: &mut ChatState) {
     let ctx = context.egui.clone();
     let Some(chat) = context.input.view.online.chat else {
         state.close(&ctx);
@@ -228,7 +229,7 @@ fn closed_area_id() -> Id {
 /// their area, in points, or `None` while no line shows. A screen that
 /// puts something at the lower left above the chat (the Battle screen's
 /// unit counts, section 10.6) reads it.
-pub fn closed_chat_top(ctx: &egui::Context) -> Option<f32> {
+pub(crate) fn closed_chat_top(ctx: &egui::Context) -> Option<f32> {
     ctx.memory(|memory| {
         let layer = egui::LayerId::new(Order::Middle, closed_area_id());
         if memory.areas().visible_last_frame(&layer) {
@@ -378,7 +379,7 @@ fn show_panel(
 /// the window where that is narrower, so the lobby keeps room at a large
 /// interface scale. The router draws it before the lobby, so the lobby lays
 /// out in the space left of it.
-pub fn show_docked_chat(context: &mut ScreenContext<'_, '_>, state: &mut ChatState) {
+pub(crate) fn show_docked_chat(context: &mut ScreenContext<'_, '_>, state: &mut ChatState) {
     let ctx = context.egui.clone();
     let Some(chat) = context.input.view.online.chat else {
         return;

@@ -59,7 +59,7 @@ pub const BAD_FILE_NAME: &str = "settings.toml.bad";
 
 /// The application name the per-user folders are found by, with no
 /// organisation name (section 13.1).
-pub const APPLICATION_NAME: &str = "mech-game";
+pub(crate) const APPLICATION_NAME: &str = "mech-game";
 
 /// Why the text of a settings file cannot be used (section 12.11).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]

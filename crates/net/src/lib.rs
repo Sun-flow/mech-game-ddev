@@ -23,9 +23,9 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
-pub mod memory;
-pub mod network;
-pub mod transport;
+pub(crate) mod memory;
+pub(crate) mod network;
+pub(crate) mod transport;
 
 pub use memory::{DelayModel, MemoryNetwork, MemoryTransport};
 pub use network::{NetworkConfig, NetworkTransport};

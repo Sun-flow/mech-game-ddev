@@ -32,11 +32,11 @@ pub const LOG_TAIL_BYTES: usize = 4 * 1024 * 1024;
 
 /// The message of the diagnostics line that marks a diagnostics file as one
 /// that holds network addresses (section 13.2).
-pub const NETWORK_DIAGNOSTICS_MESSAGE: &str = "network_diagnostics on";
+pub(crate) const NETWORK_DIAGNOSTICS_MESSAGE: &str = "network_diagnostics on";
 
 /// How long a match file found from the main menu is offered: its start
 /// time must be less than 24 hours old, in milliseconds.
-pub const RECENT_MATCH_MS: u64 = 24 * 60 * 60 * 1_000;
+pub(crate) const RECENT_MATCH_MS: u64 = 24 * 60 * 60 * 1_000;
 
 /// Which match the files are offered for (section 10.14, "Which files are
 /// offered").

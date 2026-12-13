@@ -5,7 +5,7 @@ use crate::num::{Fx, Ratio};
 use crate::state::{BattleState, Unit};
 
 /// R8.6: the Entrench stack count of a unit: `min(still_ticks / 30, 4)`.
-pub fn entrench_stacks(unit: &Unit) -> u32 {
+pub(crate) fn entrench_stacks(unit: &Unit) -> u32 {
     let constants = rule_constants();
     let stacks = unit.still_ticks / constants.entrench_ticks_per_stack;
     u32::from(stacks.min(constants.entrench_max_stacks))
@@ -14,7 +14,7 @@ pub fn entrench_stacks(unit: &Unit) -> u32 {
 /// Section 8.5, "attack rate": a unit's attacks per second at the moment it
 /// attacks: its stat, changed by Berserker rage, Entrench and Expendable, in
 /// that order.
-pub fn attacks_per_second(state: &BattleState, unit: &Unit) -> Fx {
+pub(crate) fn attacks_per_second(state: &BattleState, unit: &Unit) -> Fx {
     let constants = rule_constants();
     let stats = state.stats_of(unit);
     let mut rate = stats.attacks_per_second;
@@ -54,7 +54,7 @@ fn with_stacks(rate: Fx, per_stack: Ratio, stacks: u32) -> Fx {
 
 /// Section 8.5: the attack interval for a rate: `(30 << 32) / raw rate` in
 /// `i64`, truncated; a raw `Fx` number of ticks. The rate is above zero.
-pub fn attack_interval(attacks_per_second: Fx) -> Fx {
+pub(crate) fn attack_interval(attacks_per_second: Fx) -> Fx {
     let rate = i64::from(attacks_per_second.raw());
     if rate <= 0 {
         // No rule produces such a rate; a unit that had one would never

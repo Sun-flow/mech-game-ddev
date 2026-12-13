@@ -10,7 +10,7 @@ use crate::rules::OwnedTech;
 
 /// The techs of `kind` among a player's owned techs, in purchase order: the
 /// order R8.1 applies them in.
-pub fn techs_of_kind(owned: &[OwnedTech], kind: UnitKind) -> Vec<Tech> {
+pub(crate) fn techs_of_kind(owned: &[OwnedTech], kind: UnitKind) -> Vec<Tech> {
     owned
         .iter()
         .filter(|owned| owned.kind == kind)

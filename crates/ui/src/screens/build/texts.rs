@@ -17,15 +17,15 @@ texts! {
     // ---------------------------------------------------------------------------
 
     /// "Round n".
-    pub const ROUND: TextEntry = entry("build.round", "Round N");
+    pub(crate) const ROUND: TextEntry = entry("build.round", "Round N");
     /// The build timer's label.
-    pub const BUILD_TIME: TextEntry = entry("build.build_time", "Build time");
+    pub(crate) const BUILD_TIME: TextEntry = entry("build.build_time", "Build time");
     /// The player's gold.
-    pub const GOLD: TextEntry = entry("build.gold", "Gold");
+    pub(crate) const GOLD: TextEntry = entry("build.gold", "Gold");
     /// "Packs k / 3".
-    pub const PACKS: TextEntry = entry("build.packs", "Packs");
+    pub(crate) const PACKS: TextEntry = entry("build.packs", "Packs");
     /// The value of "Packs": bought this round of the most a round allows.
-    pub const PACK_COUNT: TextEntry = entry("build.pack_count", "N / M");
+    pub(crate) const PACK_COUNT: TextEntry = entry("build.pack_count", "N / M");
     /// The army value (R8.26).
     pub const ARMY_VALUE: TextEntry = entry("build.army_value", "Army value");
     /// Section 16.8: a round robin's board and opponent, followed by the
@@ -40,24 +40,24 @@ texts! {
     // ---------------------------------------------------------------------------
 
     /// The shop's heading.
-    pub const SHOP: TextEntry = entry("build.shop", "Shop");
+    pub(crate) const SHOP: TextEntry = entry("build.shop", "Shop");
     /// The heading of a tier's group, which names the tier (A99).
-    pub const TIER: TextEntry = entry("build.tier", "Tier N");
+    pub(crate) const TIER: TextEntry = entry("build.tier", "Tier N");
     /// A pack's unit count.
-    pub const UNITS: TextEntry = entry("build.units", "N units");
+    pub(crate) const UNITS: TextEntry = entry("build.units", "N units");
     /// A pack of one unit.
-    pub const ONE_UNIT: TextEntry = entry("build.one_unit", "1 unit");
+    pub(crate) const ONE_UNIT: TextEntry = entry("build.one_unit", "1 unit");
     /// A price.
-    pub const COST: TextEntry = entry("build.cost", "N gold");
+    pub(crate) const COST: TextEntry = entry("build.cost", "N gold");
 
     /// Section 10.5, "Cannot buy".
-    pub const NOT_ENOUGH_GOLD: TextEntry = entry("build.not_enough_gold", "Not enough gold");
+    pub(crate) const NOT_ENOUGH_GOLD: TextEntry = entry("build.not_enough_gold", "Not enough gold");
     /// Section 10.5, "Cannot buy": N is the most packs a round allows.
-    pub const PACK_LIMIT: TextEntry =
+    pub(crate) const PACK_LIMIT: TextEntry =
         entry("build.pack_limit", "N packs already bought this round");
     /// Section 10.5, "Cannot buy": the pack has no free spot in the deploy zone
     /// (R8.25).
-    pub const NO_ROOM: TextEntry = entry("build.no_room", "No room in the deploy zone");
+    pub(crate) const NO_ROOM: TextEntry = entry("build.no_room", "No room in the deploy zone");
 
     // ---------------------------------------------------------------------------
     // The field and the toolbar.
@@ -65,102 +65,102 @@ texts! {
 
     /// The name of the arena's stop in the Tab order (section 10.5, "Focus and
     /// the field").
-    pub const FIELD: TextEntry = entry("build.field", "Field");
+    pub(crate) const FIELD: TextEntry = entry("build.field", "Field");
     /// The label above a pack's box: its pack name and the round it was bought,
     /// "Strikers · R2" (A99). NAME is the pack's name, N the round.
-    pub const PACK_LABEL: TextEntry = entry("build.pack_label", "NAME · RN");
+    pub(crate) const PACK_LABEL: TextEntry = entry("build.pack_label", "NAME · RN");
     /// Toolbar.
-    pub const UNDO: TextEntry = entry("build.undo", "Undo");
+    pub(crate) const UNDO: TextEntry = entry("build.undo", "Undo");
     /// Toolbar.
-    pub const GRID: TextEntry = entry("build.grid", "Grid");
+    pub(crate) const GRID: TextEntry = entry("build.grid", "Grid");
     /// Toolbar.
-    pub const ROTATE: TextEntry = entry("build.rotate", "Rotate");
+    pub(crate) const ROTATE: TextEntry = entry("build.rotate", "Rotate");
     /// Toolbar.
-    pub const SELL: TextEntry = entry("build.sell", "Sell");
+    pub(crate) const SELL: TextEntry = entry("build.sell", "Sell");
     /// Toolbar.
-    pub const LOCK_IN: TextEntry = entry("build.lock_in", "Lock in");
+    pub(crate) const LOCK_IN: TextEntry = entry("build.lock_in", "Lock in");
     /// A toolbar button's tooltip, with the key bound to it.
-    pub const WITH_KEY: TextEntry = entry("build.with_key", "ACTION (KEY)");
+    pub(crate) const WITH_KEY: TextEntry = entry("build.with_key", "ACTION (KEY)");
 
     /// One hint of the hint line: "R: rotate".
-    pub const HINT: TextEntry = entry("build.hint", "KEY: EFFECT");
+    pub(crate) const HINT: TextEntry = entry("build.hint", "KEY: EFFECT");
     /// Between two hints, with a space on each side.
-    pub const HINT_SEPARATOR: TextEntry = entry("build.hint_separator", "·");
+    pub(crate) const HINT_SEPARATOR: TextEntry = entry("build.hint_separator", "·");
     /// The left button's drag, which is not rebindable.
-    pub const HINT_DRAG: TextEntry = entry("build.hint.drag", "Click twice or drag");
+    pub(crate) const HINT_DRAG: TextEntry = entry("build.hint.drag", "Click twice or drag");
     /// A drag with the right button, which is not rebindable (Q241).
-    pub const HINT_RIGHT_DRAG: TextEntry = entry("build.hint.right_drag", "Right drag");
+    pub(crate) const HINT_RIGHT_DRAG: TextEntry = entry("build.hint.right_drag", "Right drag");
     /// The wheel, which is not rebindable.
-    pub const HINT_WHEEL: TextEntry = entry("build.hint.wheel", "Wheel");
+    pub(crate) const HINT_WHEEL: TextEntry = entry("build.hint.wheel", "Wheel");
     /// In the hint line and the toolbar's tooltips, in place of the key of an
     /// action with no key: "unbound: rotate" (section 10.5; Q125).
-    pub const UNBOUND: TextEntry = entry("build.unbound", "unbound");
+    pub(crate) const UNBOUND: TextEntry = entry("build.unbound", "unbound");
     /// What a hint's control does.
-    pub const HINT_MOVE: TextEntry = entry("build.hint.move", "move");
+    pub(crate) const HINT_MOVE: TextEntry = entry("build.hint.move", "move");
     /// What a hint's control does.
-    pub const HINT_ROTATE: TextEntry = entry("build.hint.rotate", "rotate");
+    pub(crate) const HINT_ROTATE: TextEntry = entry("build.hint.rotate", "rotate");
     /// What a hint's control does.
-    pub const HINT_SELL: TextEntry = entry("build.hint.sell", "sell");
+    pub(crate) const HINT_SELL: TextEntry = entry("build.hint.sell", "sell");
     /// What a hint's control does.
-    pub const HINT_GRID: TextEntry = entry("build.hint.grid", "grid");
+    pub(crate) const HINT_GRID: TextEntry = entry("build.hint.grid", "grid");
     /// What a hint's control does.
-    pub const HINT_UNDO: TextEntry = entry("build.hint.undo", "undo");
+    pub(crate) const HINT_UNDO: TextEntry = entry("build.hint.undo", "undo");
     /// What a hint's control does.
-    pub const HINT_ZOOM: TextEntry = entry("build.hint.zoom", "zoom");
+    pub(crate) const HINT_ZOOM: TextEntry = entry("build.hint.zoom", "zoom");
     /// What dragging with the right button does (Q241).
-    pub const HINT_PAN: TextEntry = entry("build.hint.pan", "pan");
+    pub(crate) const HINT_PAN: TextEntry = entry("build.hint.pan", "pan");
 
     // ---------------------------------------------------------------------------
     // The selected-pack panel.
     // ---------------------------------------------------------------------------
 
     /// A stat.
-    pub const HP: TextEntry = entry("build.stat.hp", "HP");
+    pub(crate) const HP: TextEntry = entry("build.stat.hp", "HP");
     /// A stat.
-    pub const DAMAGE: TextEntry = entry("build.stat.damage", "Damage");
+    pub(crate) const DAMAGE: TextEntry = entry("build.stat.damage", "Damage");
     /// A stat.
-    pub const RANGE: TextEntry = entry("build.stat.range", "Range");
+    pub(crate) const RANGE: TextEntry = entry("build.stat.range", "Range");
     /// A stat, shown only where the kind has one.
-    pub const MIN_RANGE: TextEntry = entry("build.stat.min_range", "Minimum range");
+    pub(crate) const MIN_RANGE: TextEntry = entry("build.stat.min_range", "Minimum range");
     /// A stat.
-    pub const ATTACKS: TextEntry = entry("build.stat.attacks", "Attacks/s");
+    pub(crate) const ATTACKS: TextEntry = entry("build.stat.attacks", "Attacks/s");
     /// A stat.
-    pub const MOVE_SPEED: TextEntry = entry("build.stat.move_speed", "Move speed");
+    pub(crate) const MOVE_SPEED: TextEntry = entry("build.stat.move_speed", "Move speed");
     /// A stat.
-    pub const ARMOUR: TextEntry = entry("build.stat.armour", "Armour");
+    pub(crate) const ARMOUR: TextEntry = entry("build.stat.armour", "Armour");
     /// A stat, shown only where the kind has one.
-    pub const SPLASH: TextEntry = entry("build.stat.splash", "Splash radius");
+    pub(crate) const SPLASH: TextEntry = entry("build.stat.splash", "Splash radius");
     /// A stat, shown only where the kind has one.
-    pub const BARRIER_RADIUS: TextEntry = entry("build.stat.barrier_radius", "Barrier radius");
+    pub(crate) const BARRIER_RADIUS: TextEntry = entry("build.stat.barrier_radius", "Barrier radius");
     /// A stat, shown only where the kind has one.
-    pub const BARRIER_HP: TextEntry = entry("build.stat.barrier_hp", "Barrier HP");
+    pub(crate) const BARRIER_HP: TextEntry = entry("build.stat.barrier_hp", "Barrier HP");
     /// Beside a changed stat: its base value.
-    pub const BASE: TextEntry = entry("build.base", "base N");
+    pub(crate) const BASE: TextEntry = entry("build.base", "base N");
 
     /// The heading of the pack's statistics (UN15).
-    pub const STATISTICS: TextEntry = entry("build.statistics", "Statistics");
+    pub(crate) const STATISTICS: TextEntry = entry("build.statistics", "Statistics");
     /// A column of the statistics.
-    pub const LAST_ROUND: TextEntry = entry("build.last_round", "Last round");
+    pub(crate) const LAST_ROUND: TextEntry = entry("build.last_round", "Last round");
     /// A column of the statistics.
-    pub const WHOLE_MATCH: TextEntry = entry("build.whole_match", "Match");
+    pub(crate) const WHOLE_MATCH: TextEntry = entry("build.whole_match", "Match");
     /// A row of the statistics.
-    pub const DAMAGE_DEALT: TextEntry = entry("build.damage_dealt", "Damage dealt");
+    pub(crate) const DAMAGE_DEALT: TextEntry = entry("build.damage_dealt", "Damage dealt");
     /// A row of the statistics.
-    pub const DAMAGE_SOAKED: TextEntry = entry("build.damage_soaked", "Damage soaked");
+    pub(crate) const DAMAGE_SOAKED: TextEntry = entry("build.damage_soaked", "Damage soaked");
     /// A row of the statistics.
-    pub const KILLS: TextEntry = entry("build.kills", "Kills");
+    pub(crate) const KILLS: TextEntry = entry("build.kills", "Kills");
 
     /// The heading of the tech cards; NAME is the kind's name.
-    pub const TECHS_FOR: TextEntry = entry("build.techs_for", "Techs for NAME");
+    pub(crate) const TECHS_FOR: TextEntry = entry("build.techs_for", "Techs for NAME");
     /// A tech the player owns for that kind.
-    pub const OWNED: TextEntry = entry("build.owned", "Owned");
+    pub(crate) const OWNED: TextEntry = entry("build.owned", "Owned");
     /// A tech card's button.
-    pub const BUY: TextEntry = entry("build.buy", "Buy");
+    pub(crate) const BUY: TextEntry = entry("build.buy", "Buy");
 
     /// The panel with several packs selected: their number.
-    pub const SELECTED_COUNT: TextEntry = entry("build.selected_count", "N packs selected");
+    pub(crate) const SELECTED_COUNT: TextEntry = entry("build.selected_count", "N packs selected");
     /// The panel with several packs selected: their summed cost.
-    pub const SELECTED_COST: TextEntry = entry("build.selected_cost", "Total cost N gold");
+    pub(crate) const SELECTED_COST: TextEntry = entry("build.selected_cost", "Total cost N gold");
 
     // ---------------------------------------------------------------------------
     // Names and effects.
@@ -168,7 +168,7 @@ texts! {
 
     /// The tech names of section 12.3, in the order of the table (`tech as
     /// usize - 1`).
-    pub const TECH_NAMES: [TextEntry; Tech::COUNT] = [
+    pub(crate) const TECH_NAMES: [TextEntry; Tech::COUNT] = [
         entry("build.tech.range_boost", "Range"),
         entry("build.tech.armour_boost", "Armour"),
         entry("build.tech.splash_boost", "Splash"),
@@ -204,7 +204,7 @@ texts! {
 
     /// The effects of section 12.3, in the order of the table, without the
     /// numbers of the rules they cite.
-    pub const TECH_EFFECTS: [TextEntry; Tech::COUNT] = [
+    pub(crate) const TECH_EFFECTS: [TextEntry; Tech::COUNT] = [
         entry("build.effect.range_boost", "Attack range +40."),
         entry("build.effect.armour_boost", "Armour +30."),
         entry("build.effect.splash_boost", "Splash radius +15."),
@@ -299,14 +299,14 @@ texts! {
 /// The screen's whole part of the table: the texts that stand alone, then
 /// the tech names and the tech effects. The names of packs and kinds are
 /// the base's, which every screen shares. An array, as `build.rs` takes it.
-pub const ALL: [TextEntry; LIST.len()] = *LIST.first_chunk().expect("the whole list");
+pub(crate) const ALL: [TextEntry; LIST.len()] = *LIST.first_chunk().expect("the whole list");
 
 /// A tech's name.
-pub fn tech_name(tech: Tech) -> &'static str {
+pub(crate) fn tech_name(tech: Tech) -> &'static str {
     text(&TECH_NAMES[tech as usize - 1])
 }
 
 /// A tech's effect.
-pub fn tech_effect(tech: Tech) -> &'static str {
+pub(crate) fn tech_effect(tech: Tech) -> &'static str {
     text(&TECH_EFFECTS[tech as usize - 1])
 }

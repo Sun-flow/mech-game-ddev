@@ -176,7 +176,7 @@ pub(super) mod test_support {
     use crate::testing::{bare_battle, unit_on_team};
 
     /// A player as a match starts them (R8.20).
-    pub fn fresh_player(slot: u8, team: u8) -> PlayerState {
+    pub(crate) fn fresh_player(slot: u8, team: u8) -> PlayerState {
         PlayerState {
             slot: Slot(slot),
             team: TeamId(team),
@@ -191,7 +191,12 @@ pub(super) mod test_support {
 
     /// A pack of a plan, not rotated, whose first unit has `counter` in the
     /// ID range of `slot`.
-    pub fn planned_pack(kind: UnitKind, slot: u8, counter: u32, centre: Vec2) -> PlannedPack {
+    pub(crate) fn planned_pack(
+        kind: UnitKind,
+        slot: u8,
+        counter: u32,
+        centre: Vec2,
+    ) -> PlannedPack {
         PlannedPack {
             kind: kind as u8,
             centre,
@@ -200,14 +205,14 @@ pub(super) mod test_support {
         }
     }
 
-    pub fn planned_tech(kind: UnitKind, tech: Tech) -> PlannedTech {
+    pub(crate) fn planned_tech(kind: UnitKind, tech: Tech) -> PlannedTech {
         PlannedTech {
             kind: kind as u8,
             tech: tech as u8,
         }
     }
 
-    pub fn plan(packs: &[PlannedPack], techs: &[PlannedTech]) -> RoundPlan {
+    pub(crate) fn plan(packs: &[PlannedPack], techs: &[PlannedTech]) -> RoundPlan {
         RoundPlan {
             packs: packs.to_vec(),
             techs: techs.to_vec(),
@@ -215,7 +220,7 @@ pub(super) mod test_support {
     }
 
     /// A pack as the match state keeps it, not rotated.
-    pub fn placed_pack(
+    pub(crate) fn placed_pack(
         kind: UnitKind,
         slot: u8,
         counter: u32,
@@ -234,7 +239,7 @@ pub(super) mod test_support {
     /// A unit of the player in slot `owner`, whose ID has `counter`. The
     /// match rules read only its ID, owner, team, kind, pack, `alive` and
     /// statistics.
-    pub fn unit(owner: u8, team: u8, counter: u32, kind: UnitKind, alive: bool) -> Unit {
+    pub(crate) fn unit(owner: u8, team: u8, counter: u32, kind: UnitKind, alive: bool) -> Unit {
         let id = UnitId::from_parts(Slot(owner), counter);
         Unit {
             pack_id: PackId(0),
@@ -246,7 +251,7 @@ pub(super) mod test_support {
 
     /// `count` units of one kind for the player in slot `owner` (team =
     /// slot), with the counters `first_counter`, `first_counter + 1`, ...
-    pub fn units(
+    pub(crate) fn units(
         owner: u8,
         kind: UnitKind,
         first_counter: u32,
@@ -261,7 +266,7 @@ pub(super) mod test_support {
     /// A battle that is over, at `tick`, with one player per entry of `teams`
     /// (slot = position in the list). It is built field by field, because
     /// the survivors of a worked example are given, not simulated.
-    pub fn battle(tick: u32, teams: &[u8], mut units: Vec<Unit>) -> BattleState {
+    pub(crate) fn battle(tick: u32, teams: &[u8], mut units: Vec<Unit>) -> BattleState {
         units.sort_by_key(|unit| unit.id);
         BattleState {
             tick,

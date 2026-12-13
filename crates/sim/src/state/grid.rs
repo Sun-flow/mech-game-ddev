@@ -45,7 +45,7 @@ impl UniformGrid {
     /// Rebuilds the grid from the positions of the living units of `state`.
     /// The grid then answers for those positions until the next rebuild:
     /// whoever moves or adds units and needs them found rebuilds it.
-    pub fn rebuild(&mut self, state: &BattleState) {
+    pub(crate) fn rebuild(&mut self, state: &BattleState) {
         self.rebuild_with(state, |_| true);
     }
 
@@ -99,7 +99,7 @@ impl UniformGrid {
     /// distance `radius` itself counts). The list is in ascending ID order
     /// (R6.5). A rule that says "closer than" tests its candidates again with
     /// the strict comparison.
-    pub fn units_within(
+    pub(crate) fn units_within(
         &self,
         state: &BattleState,
         centre: Vec2,

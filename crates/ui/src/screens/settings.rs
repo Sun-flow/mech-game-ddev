@@ -852,209 +852,209 @@ texts! {
     pub const TEXT;
 
     /// The screen's heading.
-    pub const TITLE: TextEntry = entry("settings.title", "Settings");
+    pub(crate) const TITLE: TextEntry = entry("settings.title", "Settings");
     /// The page list.
-    pub const PAGE_DISPLAY: TextEntry = entry("settings.page.display", "Display");
+    pub(crate) const PAGE_DISPLAY: TextEntry = entry("settings.page.display", "Display");
     /// The page list.
-    pub const PAGE_CONTROLS: TextEntry = entry("settings.page.controls", "Controls");
+    pub(crate) const PAGE_CONTROLS: TextEntry = entry("settings.page.controls", "Controls");
     /// The page list.
-    pub const PAGE_INTERFACE: TextEntry = entry("settings.page.interface", "Interface");
+    pub(crate) const PAGE_INTERFACE: TextEntry = entry("settings.page.interface", "Interface");
     /// The page list.
-    pub const PAGE_NETWORK: TextEntry = entry("settings.page.network", "Network");
+    pub(crate) const PAGE_NETWORK: TextEntry = entry("settings.page.network", "Network");
     /// The page list.
-    pub const PAGE_LOGGING: TextEntry = entry("settings.page.logging", "Logging");
+    pub(crate) const PAGE_LOGGING: TextEntry = entry("settings.page.logging", "Logging");
     /// "Reset this page" on each page.
-    pub const RESET_PAGE: TextEntry = entry("settings.reset_page", "Reset this page");
+    pub(crate) const RESET_PAGE: TextEntry = entry("settings.reset_page", "Reset this page");
     /// "Reset everything".
-    pub const RESET_ALL: TextEntry = entry("settings.reset_all", "Reset everything");
+    pub(crate) const RESET_ALL: TextEntry = entry("settings.reset_all", "Reset everything");
     /// Apply.
-    pub const APPLY: TextEntry = entry("settings.apply", "Apply");
+    pub(crate) const APPLY: TextEntry = entry("settings.apply", "Apply");
     /// Back.
-    pub const BACK: TextEntry = entry("settings.back", "Back");
+    pub(crate) const BACK: TextEntry = entry("settings.back", "Back");
     /// The mark of a changed row.
-    pub const CHANGED: TextEntry = entry("settings.changed", "changed");
+    pub(crate) const CHANGED: TextEntry = entry("settings.changed", "changed");
 
     /// Display.
-    pub const MODE: TextEntry = entry("settings.mode", "Mode");
+    pub(crate) const MODE: TextEntry = entry("settings.mode", "Mode");
     /// Display.
-    pub const MONITOR: TextEntry = entry("settings.monitor", "Monitor");
+    pub(crate) const MONITOR: TextEntry = entry("settings.monitor", "Monitor");
     /// Display, exclusive mode only.
-    pub const RESOLUTION: TextEntry = entry("settings.resolution", "Resolution and refresh rate");
+    pub(crate) const RESOLUTION: TextEntry = entry("settings.resolution", "Resolution and refresh rate");
     /// Display.
-    pub const VSYNC: TextEntry = entry("settings.vsync", "Vertical sync");
+    pub(crate) const VSYNC: TextEntry = entry("settings.vsync", "Vertical sync");
     /// Display.
-    pub const FRAME_CAP: TextEntry = entry("settings.frame_cap", "Frame-rate cap");
+    pub(crate) const FRAME_CAP: TextEntry = entry("settings.frame_cap", "Frame-rate cap");
     /// Display.
-    pub const INTERFACE_SCALE: TextEntry = entry("settings.interface_scale", "Interface scale");
+    pub(crate) const INTERFACE_SCALE: TextEntry = entry("settings.interface_scale", "Interface scale");
     /// Display: "Exclusive mode unavailable (Wayland)".
-    pub const EXCLUSIVE_UNAVAILABLE: TextEntry = entry(
+    pub(crate) const EXCLUSIVE_UNAVAILABLE: TextEntry = entry(
         "settings.exclusive_unavailable",
         "Exclusive fullscreen is not available on this display system.",
     );
     /// A display mode.
-    pub const MODE_WINDOWED: TextEntry = entry("settings.mode.windowed", "Windowed");
+    pub(crate) const MODE_WINDOWED: TextEntry = entry("settings.mode.windowed", "Windowed");
     /// A display mode.
-    pub const MODE_BORDERLESS: TextEntry = entry("settings.mode.borderless", "Borderless");
+    pub(crate) const MODE_BORDERLESS: TextEntry = entry("settings.mode.borderless", "Borderless");
     /// A display mode.
-    pub const MODE_EXCLUSIVE: TextEntry = entry("settings.mode.exclusive", "Exclusive");
+    pub(crate) const MODE_EXCLUSIVE: TextEntry = entry("settings.mode.exclusive", "Exclusive");
     /// The monitor setting's empty value, the primary monitor.
-    pub const PRIMARY_MONITOR: TextEntry = entry("settings.monitor.primary", "Primary monitor");
+    pub(crate) const PRIMARY_MONITOR: TextEntry = entry("settings.monitor.primary", "Primary monitor");
     /// The resolution setting's zero value, the monitor's current mode.
-    pub const CURRENT_MODE: TextEntry = entry("settings.resolution.current", "Current mode");
+    pub(crate) const CURRENT_MODE: TextEntry = entry("settings.resolution.current", "Current mode");
     /// A video mode: width, height and refresh rate.
-    pub const VIDEO_MODE: TextEntry = entry("settings.resolution.mode", "W x H, R Hz");
+    pub(crate) const VIDEO_MODE: TextEntry = entry("settings.resolution.mode", "W x H, R Hz");
 
     /// Controls.
-    pub const PAN_SPEED: TextEntry = entry("settings.pan_speed", "Pan speed");
+    pub(crate) const PAN_SPEED: TextEntry = entry("settings.pan_speed", "Pan speed");
     /// Controls.
-    pub const ZOOM_SPEED: TextEntry = entry("settings.zoom_speed", "Zoom speed");
+    pub(crate) const ZOOM_SPEED: TextEntry = entry("settings.zoom_speed", "Zoom speed");
     /// Controls.
-    pub const ROTATION_SPEED: TextEntry = entry("settings.rotation_speed", "Rotation speed");
+    pub(crate) const ROTATION_SPEED: TextEntry = entry("settings.rotation_speed", "Rotation speed");
     /// Controls.
-    pub const EDGE_SCROLLING: TextEntry = entry("settings.edge_scrolling", "Edge scrolling");
+    pub(crate) const EDGE_SCROLLING: TextEntry = entry("settings.edge_scrolling", "Edge scrolling");
     /// Controls.
-    pub const CAMERA_EASING: TextEntry = entry("settings.camera_easing", "Camera easing");
+    pub(crate) const CAMERA_EASING: TextEntry = entry("settings.camera_easing", "Camera easing");
     /// Controls: the accessibility setting of section 12.11 (Q148).
-    pub const ARROWS_MOVE_PACKS: TextEntry =
+    pub(crate) const ARROWS_MOVE_PACKS: TextEntry =
         entry("settings.arrows_move_packs", "Arrow keys move packs");
     /// Controls: the line under "Arrow keys move packs" (section 10.9).
-    pub const ARROWS_MOVE_PACKS_NOTE: TextEntry = entry(
+    pub(crate) const ARROWS_MOVE_PACKS_NOTE: TextEntry = entry(
         "settings.arrows_move_packs.note",
         "Accessibility: on the Build screen the arrow keys move the selected packs, not the camera",
     );
     /// Controls: the heading of the key list's first column.
-    pub const COLUMN_ACTION: TextEntry = entry("settings.column.action", "Action");
+    pub(crate) const COLUMN_ACTION: TextEntry = entry("settings.column.action", "Action");
     /// Controls: the first key slot.
-    pub const COLUMN_FIRST: TextEntry = entry("settings.column.first", "First key");
+    pub(crate) const COLUMN_FIRST: TextEntry = entry("settings.column.first", "First key");
     /// Controls: the second key slot.
-    pub const COLUMN_SECOND: TextEntry = entry("settings.column.second", "Second key");
+    pub(crate) const COLUMN_SECOND: TextEntry = entry("settings.column.second", "Second key");
     /// Controls: an empty key slot.
-    pub const KEY_NONE: TextEntry = entry("settings.key.none", "none");
+    pub(crate) const KEY_NONE: TextEntry = entry("settings.key.none", "none");
     /// Controls: a key slot's Change.
-    pub const CHANGE: TextEntry = entry("settings.key.change", "Change");
+    pub(crate) const CHANGE: TextEntry = entry("settings.key.change", "Change");
     /// Controls: a key slot's Clear.
-    pub const CLEAR: TextEntry = entry("settings.key.clear", "Clear");
+    pub(crate) const CLEAR: TextEntry = entry("settings.key.clear", "Clear");
     /// Controls: the heading of the fixed keys.
-    pub const FIXED_KEYS: TextEntry = entry("settings.fixed", "Fixed keys and buttons");
+    pub(crate) const FIXED_KEYS: TextEntry = entry("settings.fixed", "Fixed keys and buttons");
 
     /// Interface.
-    pub const REDUCED_MOTION: TextEntry = entry("settings.reduced_motion", "Reduced motion");
+    pub(crate) const REDUCED_MOTION: TextEntry = entry("settings.reduced_motion", "Reduced motion");
     /// Interface.
-    pub const TEAM_PATTERNS: TextEntry = entry("settings.team_patterns", "Team patterns");
+    pub(crate) const TEAM_PATTERNS: TextEntry = entry("settings.team_patterns", "Team patterns");
     /// Interface.
-    pub const HEALTH_BARS: TextEntry = entry("settings.health_bars", "Health bars");
+    pub(crate) const HEALTH_BARS: TextEntry = entry("settings.health_bars", "Health bars");
     /// Interface.
-    pub const DAMAGE_NUMBERS: TextEntry = entry("settings.damage_numbers", "Damage numbers");
+    pub(crate) const DAMAGE_NUMBERS: TextEntry = entry("settings.damage_numbers", "Damage numbers");
     /// Team patterns.
-    pub const PATTERNS_NORMAL: TextEntry = entry("settings.team_patterns.normal", "Normal");
+    pub(crate) const PATTERNS_NORMAL: TextEntry = entry("settings.team_patterns.normal", "Normal");
     /// Team patterns.
-    pub const PATTERNS_BOLD: TextEntry = entry("settings.team_patterns.bold", "Bold");
+    pub(crate) const PATTERNS_BOLD: TextEntry = entry("settings.team_patterns.bold", "Bold");
     /// Health bars.
-    pub const HEALTH_ALWAYS: TextEntry = entry("settings.health_bars.always", "Always");
+    pub(crate) const HEALTH_ALWAYS: TextEntry = entry("settings.health_bars.always", "Always");
     /// Health bars.
-    pub const HEALTH_DAMAGED: TextEntry = entry("settings.health_bars.damaged", "When damaged");
+    pub(crate) const HEALTH_DAMAGED: TextEntry = entry("settings.health_bars.damaged", "When damaged");
     /// Health bars.
-    pub const HEALTH_NEVER: TextEntry = entry("settings.health_bars.never", "Never");
+    pub(crate) const HEALTH_NEVER: TextEntry = entry("settings.health_bars.never", "Never");
 
     /// Network.
-    pub const DISPLAY_NAME: TextEntry = entry("settings.display_name", "Display name");
+    pub(crate) const DISPLAY_NAME: TextEntry = entry("settings.display_name", "Display name");
     /// Network: the heading the relay address is under.
-    pub const ADVANCED: TextEntry = entry("settings.advanced", "Advanced");
+    pub(crate) const ADVANCED: TextEntry = entry("settings.advanced", "Advanced");
     /// Network, under "Advanced".
-    pub const RELAY: TextEntry = entry("settings.relay", "Relay address");
+    pub(crate) const RELAY: TextEntry = entry("settings.relay", "Relay address");
 
     /// Logging.
-    pub const EVENT_LEVEL: TextEntry = entry("settings.event_level", "Game event level");
+    pub(crate) const EVENT_LEVEL: TextEntry = entry("settings.event_level", "Game event level");
     /// Logging.
-    pub const DIAG_LEVEL: TextEntry = entry("settings.diag_level", "Diagnostics level");
+    pub(crate) const DIAG_LEVEL: TextEntry = entry("settings.diag_level", "Diagnostics level");
     /// Logging.
-    pub const NETWORK_DIAGNOSTICS: TextEntry =
+    pub(crate) const NETWORK_DIAGNOSTICS: TextEntry =
         entry("settings.network_diagnostics", "Network diagnostics");
     /// Logging: what network diagnostics does, under its name.
-    pub const NETWORK_DIAGNOSTICS_NOTE: TextEntry = entry(
+    pub(crate) const NETWORK_DIAGNOSTICS_NOTE: TextEntry = entry(
         "settings.network_diagnostics.note",
         "Records network addresses in the diagnostics log",
     );
     /// Logging.
-    pub const OPEN_DATA_FOLDER: TextEntry = entry("settings.open_data_folder", "Open data folder");
+    pub(crate) const OPEN_DATA_FOLDER: TextEntry = entry("settings.open_data_folder", "Open data folder");
     /// Logging: the log folder is the default one.
-    pub const LOG_FOLDER_DEFAULT: TextEntry =
+    pub(crate) const LOG_FOLDER_DEFAULT: TextEntry =
         entry("settings.log_folder.default", "Log folder: default");
     /// Logging: the log folder was set in the file or with `--log-dir`.
-    pub const LOG_FOLDER_CUSTOM: TextEntry =
+    pub(crate) const LOG_FOLDER_CUSTOM: TextEntry =
         entry("settings.log_folder.custom", "Log folder: custom");
     /// Game event level.
-    pub const EVENTS_NORMAL: TextEntry = entry("settings.event_level.normal", "Normal");
+    pub(crate) const EVENTS_NORMAL: TextEntry = entry("settings.event_level.normal", "Normal");
     /// Game event level.
-    pub const EVENTS_DETAIL: TextEntry = entry("settings.event_level.detail", "Detail");
+    pub(crate) const EVENTS_DETAIL: TextEntry = entry("settings.event_level.detail", "Detail");
     /// Diagnostics level.
-    pub const DIAG_ERROR: TextEntry = entry("settings.diag_level.error", "Error");
+    pub(crate) const DIAG_ERROR: TextEntry = entry("settings.diag_level.error", "Error");
     /// Diagnostics level.
-    pub const DIAG_WARN: TextEntry = entry("settings.diag_level.warn", "Warn");
+    pub(crate) const DIAG_WARN: TextEntry = entry("settings.diag_level.warn", "Warn");
     /// Diagnostics level.
-    pub const DIAG_INFO: TextEntry = entry("settings.diag_level.info", "Info");
+    pub(crate) const DIAG_INFO: TextEntry = entry("settings.diag_level.info", "Info");
     /// Diagnostics level.
-    pub const DIAG_DEBUG: TextEntry = entry("settings.diag_level.debug", "Debug");
+    pub(crate) const DIAG_DEBUG: TextEntry = entry("settings.diag_level.debug", "Debug");
 
     /// A switch that is off; also the frame-rate cap's "Off".
-    pub const OFF: TextEntry = entry("settings.off", "Off");
+    pub(crate) const OFF: TextEntry = entry("settings.off", "Off");
     /// A switch that is on.
-    pub const ON: TextEntry = entry("settings.on", "On");
+    pub(crate) const ON: TextEntry = entry("settings.on", "On");
     /// A percentage: interface scale, pan and zoom speed.
-    pub const UNIT_PERCENT: TextEntry = entry("settings.unit.percent", "N%");
+    pub(crate) const UNIT_PERCENT: TextEntry = entry("settings.unit.percent", "N%");
     /// The rotation speed.
-    pub const UNIT_DEGREES: TextEntry = entry("settings.unit.degrees", "N° per second");
+    pub(crate) const UNIT_DEGREES: TextEntry = entry("settings.unit.degrees", "N° per second");
     /// The camera easing.
-    pub const UNIT_MS: TextEntry = entry("settings.unit.ms", "N ms");
+    pub(crate) const UNIT_MS: TextEntry = entry("settings.unit.ms", "N ms");
     /// The frame-rate cap.
-    pub const UNIT_FPS: TextEntry = entry("settings.unit.fps", "N fps");
+    pub(crate) const UNIT_FPS: TextEntry = entry("settings.unit.fps", "N fps");
 
     /// "Changed: ... Back asks".
-    pub const DISCARD_QUESTION: TextEntry = entry("settings.discard.question", "Discard changes?");
+    pub(crate) const DISCARD_QUESTION: TextEntry = entry("settings.discard.question", "Discard changes?");
     /// The discard question's action.
-    pub const DISCARD: TextEntry = entry("settings.discard", "Discard");
+    pub(crate) const DISCARD: TextEntry = entry("settings.discard", "Discard");
     /// The discard question's other button, focused.
-    pub const KEEP_EDITING: TextEntry = entry("settings.keep_editing", "Keep editing");
+    pub(crate) const KEEP_EDITING: TextEntry = entry("settings.keep_editing", "Keep editing");
     /// "Reset this page" asks.
-    pub const RESET_PAGE_QUESTION: TextEntry = entry(
+    pub(crate) const RESET_PAGE_QUESTION: TextEntry = entry(
         "settings.reset_page.question",
         "Reset this page to its defaults?",
     );
     /// "Reset everything" asks.
-    pub const RESET_ALL_QUESTION: TextEntry = entry(
+    pub(crate) const RESET_ALL_QUESTION: TextEntry = entry(
         "settings.reset_all.question",
         "Reset every setting to its defaults?",
     );
     /// The reset questions' action.
-    pub const RESET: TextEntry = entry("settings.reset", "Reset");
+    pub(crate) const RESET: TextEntry = entry("settings.reset", "Reset");
     /// "Display change applied", with the seconds left.
-    pub const DISPLAY_QUESTION: TextEntry = entry(
+    pub(crate) const DISPLAY_QUESTION: TextEntry = entry(
         "settings.display.question",
         "Keep these settings? The display changed. Reverting in N seconds.",
     );
     /// The display question's Keep.
-    pub const KEEP: TextEntry = entry("settings.display.keep", "Keep");
+    pub(crate) const KEEP: TextEntry = entry("settings.display.keep", "Keep");
     /// The display question's Revert, focused.
-    pub const REVERT: TextEntry = entry("settings.display.revert", "Revert");
+    pub(crate) const REVERT: TextEntry = entry("settings.display.revert", "Revert");
     /// "Waiting for a key (rebinding)".
-    pub const WAITING: TextEntry = entry(
+    pub(crate) const WAITING: TextEntry = entry(
         "settings.key.waiting",
         "Press a key for ACTION. Escape cancels.",
     );
     /// A fixed key pressed alone while waiting for a key.
-    pub const FIXED_KEY_NOTE: TextEntry = entry(
+    pub(crate) const FIXED_KEY_NOTE: TextEntry = entry(
         "settings.key.fixed",
         "Tab, Enter, Space, Escape and the arrow keys need Ctrl or Alt.",
     );
     /// "On a conflict the page names the other action".
-    pub const CONFLICT: TextEntry =
+    pub(crate) const CONFLICT: TextEntry =
         entry("settings.key.conflict", "KEY is already used by ACTION.");
     /// The conflict's action.
-    pub const SWAP: TextEntry = entry("settings.key.swap", "Swap");
+    pub(crate) const SWAP: TextEntry = entry("settings.key.swap", "Swap");
 
     /// The names of the actions of section 12.10, in the order of
     /// `Action::ALL`.
-    pub const ACTION_NAMES: [TextEntry; Action::COUNT] = [
+    pub(crate) const ACTION_NAMES: [TextEntry; Action::COUNT] = [
         entry("settings.action.camera_pan_up", "Pan camera up"),
         entry("settings.action.camera_pan_down", "Pan camera down"),
         entry("settings.action.camera_pan_left", "Pan camera left"),
@@ -1096,7 +1096,7 @@ texts! {
     ];
 
     /// The fixed keys and buttons of section 12.10, each with what it does.
-    pub const FIXED: [(TextEntry, TextEntry); 9] = [
+    pub(crate) const FIXED: [(TextEntry, TextEntry); 9] = [
         (
             entry("settings.fixed.tab", "Tab and Shift+Tab"),
             entry(
