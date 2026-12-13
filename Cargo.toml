@@ -96,6 +96,8 @@ arboard = "=3.7.0"
 bytemuck = "=1.25.2"
 pollster = "=1.0.3"
 getrandom = "=0.4.4"
+# The message box when the game cannot start, on Windows only (section 13.1).
+win-msgbox = "=0.2.2"
 
 # Diagnostics.
 tracing = "=0.1.44"

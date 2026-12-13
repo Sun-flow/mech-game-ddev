@@ -13,6 +13,7 @@ mod compare;
 mod feedback;
 mod play;
 mod replay;
+mod report_match;
 mod run;
 mod scenarios;
 
@@ -29,6 +30,8 @@ usage:
   mech-harness run FILE                    replay a match file and print its digests and results
   mech-harness verify FILE                 replay a match file and check it against what it recorded
   mech-harness compare REPORT_A REPORT_B   name where two mismatch reports first differ
+  mech-harness report-match REPORT --out FILE
+                                           write out the match file a mismatch report holds
   mech-harness feedback FILE DIR           print a feedback file's codes and write its files into DIR
   mech-harness scenario NAME               run a golden scenario and print its digests
   mech-harness scenario --list             print the names of the golden scenarios
@@ -58,6 +61,7 @@ fn main() -> ExitCode {
             "run" => run::run_command(rest),
             "verify" => run::verify_command(rest),
             "compare" => compare::compare_command(rest),
+            "report-match" => report_match::report_match_command(rest),
             "feedback" => feedback::feedback_command(rest),
             "scenario" => scenario_command(rest),
             "play" => play::play_command(rest),

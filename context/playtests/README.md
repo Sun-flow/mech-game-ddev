@@ -14,7 +14,7 @@ One entry per playtest session or batch of player feedback: what build was playe
 The game writes codes a finding can quote:
 
 - **Game events** (`SPECS.md` 13.2): one JSON object per line in `events-YYYYMMDD-INSTANCE.jsonl`. The event type is defined in `crates/protocol/src/event.rs` and written by `crates/gamelog`. Quote the event name and its reason or field, for example `join_failed` with `reason` "unreachable", or `plan_invalid` with `reason` "placement". `match`, `round`, `attempt` and `tick` place it in a match.
-- **Mismatch reports** (`SPECS.md` 13.4): `reports/mismatch-XXXXXXXX-rN-aM.json`, type defined in `crates/protocol/src/report.rs`, named by the `mismatch` event. `mech-harness compare REPORT_A REPORT_B` prints the first tick and entity that differ; quote its two lines.
+- **Mismatch reports** (`SPECS.md` 13.4): `reports/mismatch-XXXXXXXX-rN-aM.json`, type defined in `crates/protocol/src/report.rs`, named by the `mismatch` event. `mech-harness compare REPORT_A REPORT_B` prints the first tick and entity that differ; quote its two lines. `mech-harness report-match REPORT --out FILE` writes out the match file it holds, which `run` and `verify` then replay.
 - **Match files** (`SPECS.md` 13.3): `mech-harness run FILE` and `verify FILE` (13.5) replay one; quote their output lines.
 
 ## Codes

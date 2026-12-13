@@ -224,6 +224,8 @@ pub mod test_support {
         pub folders: Option<DataFolders>,
         /// Whether a feedback file fails to be written.
         pub feedback_fails: bool,
+        /// How many times `flush` was called.
+        pub flushes: AtomicU32,
     }
 
     impl Recording {
@@ -266,7 +268,9 @@ pub mod test_support {
         fn data_folder(&self) -> Option<PathBuf> {
             Some(PathBuf::from("data-folder"))
         }
-        fn flush(&self) {}
+        fn flush(&self) {
+            self.flushes.fetch_add(1, Ordering::Relaxed);
+        }
         fn instance(&self) -> String {
             "main".to_string()
         }

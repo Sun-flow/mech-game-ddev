@@ -2,7 +2,7 @@
 //! R7.4, R7.6, R7.19 to R7.21): answering `Hello`, checking and relaying
 //! what clients say, and telling everyone who is gone.
 
-use net::ConnectionId;
+use net::{CloseReason, ConnectionId};
 use protocol::envelope::FROM_HOST;
 use protocol::event::{ConnectionLostReason, EventKind};
 use protocol::match_file::OutReason;
@@ -19,8 +19,11 @@ use crate::session::Session;
 /// Why the host lost a connection (section 7.6).
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Loss {
-    /// The transport reported it closed.
+    /// The transport reported it closed: the peer closed it, or the
+    /// transport lost it.
     Closed,
+    /// The transport reported it closed after its idle limit (section 7.6).
+    TimedOut,
     /// The player said `Leave`.
     Left,
     /// R7.20: a protocol error, with the close code and the check that
@@ -47,6 +50,8 @@ impl Loss {
             // "silent" is "the 30 s limit outside a match" (section 13.2).
             Loss::Silent => ConnectionLostReason::Silent,
             Loss::Closed | Loss::TurnedAway => ConnectionLostReason::Closed,
+            // Q297: "the transport gave up after its idle limit".
+            Loss::TimedOut => ConnectionLostReason::TimedOut,
             Loss::Left => ConnectionLostReason::Left,
             Loss::Offence {
                 code: CloseCode::Version,
@@ -62,7 +67,9 @@ impl Loss {
     /// for a protocol error (R7.20).
     fn gone_reason(self) -> GoneReason {
         match self {
-            Loss::Closed | Loss::Silent | Loss::TurnedAway => GoneReason::ConnectionLost,
+            Loss::Closed | Loss::TimedOut | Loss::Silent | Loss::TurnedAway => {
+                GoneReason::ConnectionLost
+            }
             Loss::Left => GoneReason::Left,
             Loss::Offence { .. } => GoneReason::ProtocolError,
             Loss::Overdue => GoneReason::Overdue,
@@ -72,7 +79,9 @@ impl Loss {
     /// The reason the match file and the `forfeit` event record.
     fn out_reason(self) -> OutReason {
         match self {
-            Loss::Closed | Loss::Silent | Loss::TurnedAway => OutReason::ConnectionLost,
+            Loss::Closed | Loss::TimedOut | Loss::Silent | Loss::TurnedAway => {
+                OutReason::ConnectionLost
+            }
             Loss::Left => OutReason::Left,
             Loss::Offence { .. } => OutReason::ProtocolError,
             Loss::Overdue => OutReason::Overdue,
@@ -83,7 +92,7 @@ impl Loss {
     /// already reported it closed.
     fn close_code(self) -> Option<CloseCode> {
         match self {
-            Loss::Closed => None,
+            Loss::Closed | Loss::TimedOut => None,
             Loss::Offence { code, .. } => Some(code),
             Loss::Left | Loss::Overdue | Loss::Silent | Loss::TurnedAway => Some(CloseCode::Normal),
         }
@@ -186,9 +195,18 @@ pub(super) fn lose(
     match_flow::player_gone(session, slot, loss.out_reason());
 }
 
-/// The transport reported a connection closed.
-pub(super) fn closed(online: &mut Online, session: &mut Session, connection: ConnectionId) {
-    lose(online, session, connection, Loss::Closed);
+/// The transport reported a connection closed, for `reason`.
+pub(super) fn closed(
+    online: &mut Online,
+    session: &mut Session,
+    connection: ConnectionId,
+    reason: CloseReason,
+) {
+    let loss = match reason {
+        CloseReason::TimedOut => Loss::TimedOut,
+        CloseReason::Peer { .. } | CloseReason::Failed => Loss::Closed,
+    };
+    lose(online, session, connection, loss);
 }
 
 /// A protocol error on `connection` (R7.3, R7.4, R7.19).

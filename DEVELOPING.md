@@ -48,6 +48,7 @@ Two command-line programs live beside the game:
   - `run FILE` replays a match file and prints its digests and results;
   - `verify FILE` replays a match file and checks it against what it recorded;
   - `compare REPORT_A REPORT_B` names where two mismatch reports first differ;
+  - `report-match REPORT --out FILE` writes out the match file a mismatch report holds, for `run` and `verify`;
   - `scenario NAME` runs a golden scenario and prints its digests, and `scenario --list` names them;
   - `play --seed N --rounds R --builder A --builder B --out FILE` plays a match between two AI players (`random` or `counter`) and writes its match file; with `--layout ffa-4` or `--layout rr-8` it plays a free-for-all of four or a round robin of eight AI players.
 - `mech-bench` (`cargo run --release -p bench -- ...`) measures the simulation's performance budgets: `duel-2000`, `ffa-5000`, `field`, `ffa4-3000` or `rr8-4000`, or all of them with no argument. It prints one line per budget and exits with status 1 if a first-milestone budget is over its limit.
