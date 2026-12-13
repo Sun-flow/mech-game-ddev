@@ -1357,7 +1357,7 @@ One lobby, one escape menu and one end screen serve every way of playing; a larg
   The tick, the mark of ready, of "yours" and "Copied to clipboard" in the lobby, of an owned tech, of the grid shown and of the chosen battle speed, has one shape on every screen (Q294).
 - **Banner.** The top centre of every match screen is reserved for one line of waiting and connection news: "Waiting for the other player", "Waiting for NAME (0:43)" (which replaces the former while a player is late, from 2 s of lateness on, section 12.4), "NAME disconnected", "Connection lost".
   "Waiting for the other player" is the words of a match of two players. With three or more players the line names the people it waits for, the players still in the match whose `Commit`, or once every commitment is in whose `Reveal`, has not arrived, in slot order: "Waiting for Beta", "Waiting for Beta and Delta"; with three or more of them, "Waiting for 3 players" (Q321). Wherever this specification quotes "Waiting for the other player" as the waiting line, these are its words in a larger match.
-  The top bar lays out its left group and its right group first and gives the banner the space between them, centred there and cut with an ellipsis where it does not fit, so it never covers the gold, the packs, the army value or the points (Q321).
+  The top bar lays out its left group and its right group first and gives the banner the space between them, centred there and cut with an ellipsis where it does not fit, so it never covers the gold, the packs, the army value or the points (Q321). Where the bar is too narrow for all of them, the banner keeps up to 240 points and the screen's own items at the left are cut first.
   One line shows at a time; when several apply, the first of this order wins: "Connection lost", "Waiting for NAME", "NAME disconnected" (the player gone most recently), "Waiting for the other player" (Q179).
   On Draft/ban and Game over, which have no top bar, the line keeps its place at the top centre of the screen (Q194).
 - **Bars.** The top bar of a match screen, and its bottom row (the Build toolbar, the Battle status row), are one line high: 40 points.
@@ -1786,7 +1786,7 @@ Buttons and fields are 32 points high, and everything that can be clicked is at 
 Every screen keeps all controls visible and usable at every scale from 75% to 200% in a window of 1,280 x 720 logical pixels and larger; where a list does not fit (the shop, the tech cards, the key list, the settings) it scrolls, by wheel and by arrow keys, and panels may become narrower but never overlap.
 The wheel belongs to what is under the cursor: a panel, list or chart that scrolls takes it, also where it floats over the arena, such as the Build screen's selected-pack panel, and the camera does not zoom there (section 10.12; A123).
 The arena view takes the space the docked panels leave.
-Units are drawn at their true size, except that a unit whose radius would be drawn under 3 pixels is drawn with a radius of 3 pixels, so that a far zoom still shows each unit (a trial, Q323); nothing else enlarges them.
+Units are drawn at their true size, except that a unit whose radius would be drawn under 3 pixels (at 100% scale) is drawn with a radius of 3 pixels, so that a far zoom still shows each unit (a trial, Q323); nothing else enlarges them.
 
 ### 10.14 Feedback
 
