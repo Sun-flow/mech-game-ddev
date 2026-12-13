@@ -57,89 +57,89 @@ texts! {
     pub const TEXT;
 
     /// The menu's heading (the mockup's).
-    pub const HEADING: TextEntry = entry("escape_menu.heading", "Menu");
+    pub(crate) const HEADING: TextEntry = entry("escape_menu.heading", "Menu");
 
     /// Section 10.10: Resume.
-    pub const RESUME: TextEntry = entry("escape_menu.resume", "Resume");
+    pub(crate) const RESUME: TextEntry = entry("escape_menu.resume", "Resume");
 
     /// Section 10.10: Settings.
-    pub const SETTINGS: TextEntry = entry("escape_menu.settings", "Settings");
+    pub(crate) const SETTINGS: TextEntry = entry("escape_menu.settings", "Settings");
 
     /// Section 10.10: Send feedback (section 10.14).
-    pub const SEND_FEEDBACK: TextEntry = entry("escape_menu.send_feedback", "Send feedback");
+    pub(crate) const SEND_FEEDBACK: TextEntry = entry("escape_menu.send_feedback", "Send feedback");
 
     /// Section 10.10: Surrender, also the action of its confirmation.
-    pub const SURRENDER: TextEntry = entry("escape_menu.surrender", "Surrender");
+    pub(crate) const SURRENDER: TextEntry = entry("escape_menu.surrender", "Surrender");
 
     /// Section 10.10: Leave match, also the action of its confirmation.
-    pub const LEAVE: TextEntry = entry("escape_menu.leave", "Leave match");
+    pub(crate) const LEAVE: TextEntry = entry("escape_menu.leave", "Leave match");
 
     /// Section 13.3: in a replay, Leave replay takes the place of Leave match.
-    pub const LEAVE_REPLAY: TextEntry = entry("escape_menu.leave_replay", "Leave replay");
+    pub(crate) const LEAVE_REPLAY: TextEntry = entry("escape_menu.leave_replay", "Leave replay");
 
     /// Section 10.10: the question before a surrender.
-    pub const SURRENDER_QUESTION: TextEntry = entry(
+    pub(crate) const SURRENDER_QUESTION: TextEntry = entry(
         "escape_menu.surrender_question",
         "Surrender? You will lose this match.",
     );
 
     /// Section 10.10: the question before leaving when it costs the match.
-    pub const LEAVE_FORFEITS_QUESTION: TextEntry = entry(
+    pub(crate) const LEAVE_FORFEITS_QUESTION: TextEntry = entry(
         "escape_menu.leave_forfeits_question",
         "Leave? You will lose this match.",
     );
 
     /// Section 10.10: the question before leaving when it no longer costs the
     /// match (R7.21).
-    pub const LEAVE_QUESTION: TextEntry = entry("escape_menu.leave_question", "Leave the match?");
+    pub(crate) const LEAVE_QUESTION: TextEntry = entry("escape_menu.leave_question", "Leave the match?");
 
     /// Section 10.10 and R7.21: why Surrender is disabled on the Result screen,
     /// with the debug tools on.
-    pub const ROUND_BEING_CONFIRMED: TextEntry = entry(
+    pub(crate) const ROUND_BEING_CONFIRMED: TextEntry = entry(
         "escape_menu.round_being_confirmed",
         "The round is being confirmed",
     );
 
     /// Section 10.10 and R7.21: why Surrender is disabled on the Result screen,
     /// without the debug tools, which say nothing about verification (Q203).
-    pub const NOT_ON_RESULT_SCREEN: TextEntry = entry(
+    pub(crate) const NOT_ON_RESULT_SCREEN: TextEntry = entry(
         "escape_menu.not_on_result_screen",
         "Not available on the Result screen",
     );
 
     /// R7.21: why Surrender is disabled once the other player of a duel is
     /// gone.
-    pub const OTHER_PLAYER_LEFT: TextEntry =
+    pub(crate) const OTHER_PLAYER_LEFT: TextEntry =
         entry("escape_menu.other_player_left", "The other player has left");
 
     /// Section 10.10: the status line, online, in Ban while choosing.
-    pub const BAN_TIMER: TextEntry = entry(
+    pub(crate) const BAN_TIMER: TextEntry = entry(
         "escape_menu.status.ban_timer",
         "Ban timer still running: M:SS",
     );
 
     /// Section 10.10: the status line, online, in Build while planning.
-    pub const BUILD_TIMER: TextEntry = entry(
+    pub(crate) const BUILD_TIMER: TextEntry = entry(
         "escape_menu.status.build_timer",
         "Build timer still running: M:SS",
     );
 
     /// Section 10.10: the status line, online, while the match waits on another
     /// player.
-    pub const WAITING: TextEntry =
+    pub(crate) const WAITING: TextEntry =
         entry("escape_menu.status.waiting", "Waiting for the other player");
 
     /// Section 10.10: the status line, online, in Battle.
-    pub const BATTLE_CONTINUES: TextEntry =
+    pub(crate) const BATTLE_CONTINUES: TextEntry =
         entry("escape_menu.status.battle", "The battle continues");
 
     /// Section 10.10: the status line, online, on the Result screen while its
     /// countdown runs.
-    pub const NEXT_ROUND: TextEntry = entry("escape_menu.status.next_round", "Next round in M:SS");
+    pub(crate) const NEXT_ROUND: TextEntry = entry("escape_menu.status.next_round", "Next round in M:SS");
 
     /// Section 10.10: the status line against the AI, where the menu pauses
     /// the match (section 4.1), and in a replay.
-    pub const PAUSED: TextEntry = entry("escape_menu.status.paused", "Paused");
+    pub(crate) const PAUSED: TextEntry = entry("escape_menu.status.paused", "Paused");
 }
 
 /// The width of the menu, in points.
@@ -149,7 +149,7 @@ const MENU_WIDTH_POINTS: f32 = 280.0;
 /// Against the AI and in a replay the menu pauses the match: "Paused".
 /// Online it says what keeps running: the ban or build timer, the wait for
 /// the other player, the battle, or the Result screen's countdown.
-pub fn status_line(in_match: &MatchView<'_>) -> Option<String> {
+pub(crate) fn status_line(in_match: &MatchView<'_>) -> Option<String> {
     if matches!(in_match.mode, PlayMode::AgainstAi | PlayMode::Replay) {
         return Some(text(&PAUSED).to_string());
     }

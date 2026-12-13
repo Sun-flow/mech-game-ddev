@@ -55,7 +55,7 @@ struct Scratch {
 
 /// Step 7, projectiles: every projectile, including those created in step 6,
 /// moves and is tested against walls, barriers and units (R8.8, R8.9).
-pub fn fly_projectiles(state: &mut BattleState, frame: &mut TickFrame) {
+pub(crate) fn fly_projectiles(state: &mut BattleState, frame: &mut TickFrame) {
     if state.projectiles.is_empty() {
         return;
     }
@@ -435,7 +435,7 @@ pub(super) mod testing {
     use crate::state::{BattleState, Projectile, Unit, effective_stats};
 
     /// [`crate::testing::unit`] with the barrier its kind starts with.
-    pub fn unit(id: u32, kind: UnitKind, pos: Vec2) -> Unit {
+    pub(crate) fn unit(id: u32, kind: UnitKind, pos: Vec2) -> Unit {
         Unit {
             barrier_hp: effective_stats(kind, &[]).barrier_hp,
             ..crate::testing::unit(id, kind, pos)
@@ -443,7 +443,7 @@ pub(super) mod testing {
     }
 
     /// The same unit, dead: no HP and `alive` off, as R8.12 leaves it.
-    pub fn dead(id: u32, kind: UnitKind, pos: Vec2) -> Unit {
+    pub(crate) fn dead(id: u32, kind: UnitKind, pos: Vec2) -> Unit {
         Unit {
             alive: false,
             hp: Fx::ZERO,
@@ -452,14 +452,14 @@ pub(super) mod testing {
     }
 
     /// [`crate::testing::battle`] of `units` given in any order.
-    pub fn battle(walls: Vec<Wall>, mut units: Vec<Unit>) -> BattleState {
+    pub(crate) fn battle(walls: Vec<Wall>, mut units: Vec<Unit>) -> BattleState {
         units.sort_by_key(|unit| unit.id);
         crate::testing::battle(walls, units)
     }
 
     /// A bullet of the unit `attacker` at `pos` that moves `step` a tick, may
     /// travel `travel` and does `damage`, with no splash and no techs.
-    pub fn shot(
+    pub(crate) fn shot(
         id: u32,
         attacker: u32,
         pos: Vec2,

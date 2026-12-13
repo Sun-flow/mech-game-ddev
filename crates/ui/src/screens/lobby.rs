@@ -591,46 +591,46 @@ texts! {
     pub const TEXT;
 
     /// The screen's heading.
-    pub const TITLE: TextEntry = entry("lobby.title", "Lobby");
+    pub(crate) const TITLE: TextEntry = entry("lobby.title", "Lobby");
     /// Leave, and the action of its confirmation.
-    pub const LEAVE: TextEntry = entry("lobby.leave", "Leave");
+    pub(crate) const LEAVE: TextEntry = entry("lobby.leave", "Leave");
     /// Leave's question for a joiner and against the AI.
-    pub const CONFIRM_LEAVE: TextEntry = entry("lobby.confirm_leave", "Leave the lobby?");
+    pub(crate) const CONFIRM_LEAVE: TextEntry = entry("lobby.confirm_leave", "Leave the lobby?");
     /// Leave's question for the host of an online lobby.
-    pub const CONFIRM_CLOSE: TextEntry = entry(
+    pub(crate) const CONFIRM_CLOSE: TextEntry = entry(
         "lobby.confirm_close",
         "Close the lobby? The other player returns to the main menu.",
     );
     /// The invite's label.
-    pub const INVITE_CODE: TextEntry = entry("lobby.invite_code", "Invite code");
+    pub(crate) const INVITE_CODE: TextEntry = entry("lobby.invite_code", "Invite code");
     /// Copy.
-    pub const COPY: TextEntry = entry("lobby.copy", "Copy");
+    pub(crate) const COPY: TextEntry = entry("lobby.copy", "Copy");
     /// After copying.
-    pub const COPIED: TextEntry = entry("lobby.copied", "Copied to clipboard");
+    pub(crate) const COPIED: TextEntry = entry("lobby.copied", "Copied to clipboard");
     /// Under the invite.
-    pub const SHARE: TextEntry = entry("lobby.share", "Share this code");
+    pub(crate) const SHARE: TextEntry = entry("lobby.share", "Share this code");
     /// The seat list's heading.
-    pub const PLAYERS: TextEntry = entry("lobby.players", "Players");
+    pub(crate) const PLAYERS: TextEntry = entry("lobby.players", "Players");
     /// A seat's number.
-    pub const SEAT: TextEntry = entry("lobby.seat", "Seat N");
+    pub(crate) const SEAT: TextEntry = entry("lobby.seat", "Seat N");
     /// The mark on seat 0.
-    pub const HOST: TextEntry = entry("lobby.host", "host");
+    pub(crate) const HOST: TextEntry = entry("lobby.host", "host");
     /// A ready seat.
-    pub const READY_MARK: TextEntry = entry("lobby.ready_mark", "READY");
+    pub(crate) const READY_MARK: TextEntry = entry("lobby.ready_mark", "READY");
     /// A seat that is not ready.
-    pub const NOT_READY_MARK: TextEntry = entry("lobby.not_ready_mark", "...");
+    pub(crate) const NOT_READY_MARK: TextEntry = entry("lobby.not_ready_mark", "...");
     /// An empty seat.
-    pub const EMPTY_SEAT: TextEntry = entry("lobby.empty_seat", "Waiting for a player...");
+    pub(crate) const EMPTY_SEAT: TextEntry = entry("lobby.empty_seat", "Waiting for a player...");
     /// The AI's seat.
-    pub const AI_OPPONENT: TextEntry = entry("lobby.ai_opponent", "AI opponent");
+    pub(crate) const AI_OPPONENT: TextEntry = entry("lobby.ai_opponent", "AI opponent");
     /// The match settings' heading.
-    pub const MATCH_SETTINGS: TextEntry = entry("lobby.match_settings", "Match settings");
+    pub(crate) const MATCH_SETTINGS: TextEntry = entry("lobby.match_settings", "Match settings");
     /// A match setting.
-    pub const WALLS: TextEntry = entry("lobby.walls", "Terrain walls");
+    pub(crate) const WALLS: TextEntry = entry("lobby.walls", "Terrain walls");
     /// Terrain walls: random.
-    pub const WALLS_RANDOM_TEXT: TextEntry = entry("lobby.walls.random", "Random");
+    pub(crate) const WALLS_RANDOM_TEXT: TextEntry = entry("lobby.walls.random", "Random");
     /// Terrain walls: the five layouts of section 12.5, in order.
-    pub const WALL_LAYOUTS: [TextEntry; 5] = [
+    pub(crate) const WALL_LAYOUTS: [TextEntry; 5] = [
         entry("lobby.walls.1", "Centre block"),
         entry("lobby.walls.2", "Two pillars"),
         entry("lobby.walls.3", "Three blocks"),
@@ -638,33 +638,33 @@ texts! {
         entry("lobby.walls.5", "Two bars"),
     ];
     /// A match setting.
-    pub const DRAFT_BAN: TextEntry = entry("lobby.draft_ban", "Draft/ban");
+    pub(crate) const DRAFT_BAN: TextEntry = entry("lobby.draft_ban", "Draft/ban");
     /// A match setting, with an AI seat only.
-    pub const AI_BUILDER: TextEntry = entry("lobby.ai_builder", "AI builder");
+    pub(crate) const AI_BUILDER: TextEntry = entry("lobby.ai_builder", "AI builder");
     /// AI builder.
-    pub const BUILDER_RANDOM: TextEntry = entry("lobby.ai_builder.random", "Random");
+    pub(crate) const BUILDER_RANDOM: TextEntry = entry("lobby.ai_builder.random", "Random");
     /// AI builder.
-    pub const BUILDER_COUNTER: TextEntry = entry("lobby.ai_builder.counter", "Counter-picking");
+    pub(crate) const BUILDER_COUNTER: TextEntry = entry("lobby.ai_builder.counter", "Counter-picking");
     /// Off: no walls, draft/ban off.
-    pub const OFF: TextEntry = entry("lobby.off", "Off");
+    pub(crate) const OFF: TextEntry = entry("lobby.off", "Off");
     /// On: draft/ban on.
-    pub const ON: TextEntry = entry("lobby.on", "On");
+    pub(crate) const ON: TextEntry = entry("lobby.on", "On");
     /// The row of team entries' heading.
-    pub const TEAM: TextEntry = entry("lobby.team", "Team colour and pattern");
+    pub(crate) const TEAM: TextEntry = entry("lobby.team", "Team colour and pattern");
     /// The local player's entry.
-    pub const YOURS: TextEntry = entry("lobby.team.yours", "yours");
+    pub(crate) const YOURS: TextEntry = entry("lobby.team.yours", "yours");
     /// An entry another player holds.
-    pub const TAKEN: TextEntry = entry("lobby.team.taken", "taken");
+    pub(crate) const TAKEN: TextEntry = entry("lobby.team.taken", "taken");
     /// Ready.
-    pub const READY: TextEntry = entry("lobby.ready", "Ready");
+    pub(crate) const READY: TextEntry = entry("lobby.ready", "Ready");
     /// Start match.
-    pub const START: TextEntry = entry("lobby.start", "Start match");
+    pub(crate) const START: TextEntry = entry("lobby.start", "Start match");
     /// Why Start is disabled: an empty seat.
-    pub const START_SEATS: TextEntry =
+    pub(crate) const START_SEATS: TextEntry =
         entry("lobby.start.seats", "Waiting for all seats to be filled");
     /// Why Start is disabled: a seat not ready.
-    pub const START_READY: TextEntry =
+    pub(crate) const START_READY: TextEntry =
         entry("lobby.start.ready", "Waiting for all players to be ready");
     /// Settings.
-    pub const SETTINGS: TextEntry = entry("lobby.settings", "Settings");
+    pub(crate) const SETTINGS: TextEntry = entry("lobby.settings", "Settings");
 }

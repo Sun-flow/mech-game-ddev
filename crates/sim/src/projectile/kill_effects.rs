@@ -46,7 +46,7 @@ impl Lookup {
 /// happened; effects that kill append to it, and the loop continues until the
 /// list is exhausted (R8.10: Death Throes, Expendable, Scavenge). A spawned
 /// unit is placed with [`crate::state::confine_position`].
-pub fn process_kill_effects(state: &mut BattleState, frame: &mut TickFrame) {
+pub(crate) fn process_kill_effects(state: &mut BattleState, frame: &mut TickFrame) {
     let mut lookup = Lookup::default();
     let mut next = 0;
     // The list grows while it is read: Death Throes appends its kills.

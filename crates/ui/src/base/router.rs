@@ -135,7 +135,7 @@ impl Ui {
     /// The same frame, drawn into `ui`, a region as large as the window: for
     /// a caller that already holds the library's root region, such as the
     /// interface library's test harness.
-    pub fn frame_in(&mut self, ui: &mut egui::Ui, input: &UiInput<'_>) -> UiOutput {
+    pub(crate) fn frame_in(&mut self, ui: &mut egui::Ui, input: &UiInput<'_>) -> UiOutput {
         let ctx = ui.ctx().clone();
         if !theme::is_applied(&ctx) {
             theme::apply(&ctx);

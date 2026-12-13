@@ -631,7 +631,7 @@ pub(crate) mod clock {
 
     /// A UTC date and time to the millisecond.
     #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-    pub struct UtcTime {
+    pub(crate) struct UtcTime {
         pub year: i64,
         pub month: i64,
         pub day: i64,
@@ -642,19 +642,19 @@ pub(crate) mod clock {
     }
 
     /// Milliseconds since 1970-01-01 UTC; a clock set before then reads 0.
-    pub fn millis_since_epoch(time: SystemTime) -> u64 {
+    pub(crate) fn millis_since_epoch(time: SystemTime) -> u64 {
         time.duration_since(UNIX_EPOCH)
             .map(|elapsed| u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX))
             .unwrap_or(0)
     }
 
     /// The UTC day number, counted from 1970-01-01.
-    pub fn days_since_epoch(time: SystemTime) -> i64 {
+    pub(crate) fn days_since_epoch(time: SystemTime) -> i64 {
         i64::try_from(millis_since_epoch(time) / MILLIS_PER_DAY).unwrap_or(i64::MAX)
     }
 
     /// The year, month and day of a day number.
-    pub fn civil_from_days(days: i64) -> (i64, i64, i64) {
+    pub(crate) fn civil_from_days(days: i64) -> (i64, i64, i64) {
         let shifted = days + EPOCH_SHIFT;
         let era = shifted.div_euclid(DAYS_PER_ERA);
         let day_of_era = shifted.rem_euclid(DAYS_PER_ERA);
@@ -687,7 +687,7 @@ pub(crate) mod clock {
     }
 
     /// The day number of a date, or `None` when it is no date.
-    pub fn days_from_civil(year: i64, month: i64, day: i64) -> Option<i64> {
+    pub(crate) fn days_from_civil(year: i64, month: i64, day: i64) -> Option<i64> {
         if !(1..=12).contains(&month) || day < 1 || day > days_in_month(year, month) {
             return None;
         }
@@ -701,7 +701,7 @@ pub(crate) mod clock {
     }
 
     /// The UTC date and time of a moment.
-    pub fn utc(time: SystemTime) -> UtcTime {
+    pub(crate) fn utc(time: SystemTime) -> UtcTime {
         let millis = millis_since_epoch(time);
         let days = i64::try_from(millis / MILLIS_PER_DAY).unwrap_or(i64::MAX);
         let millis_of_day = millis % MILLIS_PER_DAY;
@@ -718,13 +718,13 @@ pub(crate) mod clock {
     }
 
     /// `YYYYMMDD` of a day number.
-    pub fn compact_date(days: i64) -> String {
+    pub(crate) fn compact_date(days: i64) -> String {
         let (year, month, day) = civil_from_days(days);
         format!("{year:04}{month:02}{day:02}")
     }
 
     /// `YYYYMMDD-HHMMSS` in UTC.
-    pub fn compact_date_time(time: SystemTime) -> String {
+    pub(crate) fn compact_date_time(time: SystemTime) -> String {
         let utc = utc(time);
         format!(
             "{:04}{:02}{:02}-{:02}{:02}{:02}",
@@ -733,7 +733,7 @@ pub(crate) mod clock {
     }
 
     /// RFC 3339 in UTC with milliseconds: `YYYY-MM-DDTHH:MM:SS.mmmZ`.
-    pub fn rfc3339_millis(time: SystemTime) -> String {
+    pub(crate) fn rfc3339_millis(time: SystemTime) -> String {
         let utc = utc(time);
         format!(
             "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}.{:03}Z",
@@ -743,7 +743,7 @@ pub(crate) mod clock {
 
     /// The day number of a `YYYYMMDD` text, or `None` when it is not eight
     /// digits making a date.
-    pub fn parse_compact_date(text: &str) -> Option<i64> {
+    pub(crate) fn parse_compact_date(text: &str) -> Option<i64> {
         if text.len() != 8 || !text.bytes().all(|byte| byte.is_ascii_digit()) {
             return None;
         }
@@ -762,7 +762,7 @@ pub(crate) mod names {
     use super::clock;
 
     /// Whether a name is an instance name: letters, digits and hyphens.
-    pub fn is_instance_name(name: &str) -> bool {
+    pub(crate) fn is_instance_name(name: &str) -> bool {
         !name.is_empty()
             && name
                 .chars()
@@ -770,7 +770,7 @@ pub(crate) mod names {
     }
 
     /// An instance name goes into file names, so any other name is refused.
-    pub fn check_instance_name(name: &str) -> io::Result<()> {
+    pub(crate) fn check_instance_name(name: &str) -> io::Result<()> {
         if is_instance_name(name) {
             Ok(())
         } else {
@@ -782,7 +782,7 @@ pub(crate) mod names {
     }
 
     /// `NAME` for the first number, then `NAME-2`, `NAME-3` and so on.
-    pub fn numbered_instance(name: &str, number: u32) -> String {
+    pub(crate) fn numbered_instance(name: &str, number: u32) -> String {
         if number <= 1 {
             name.to_string()
         } else {
@@ -791,7 +791,12 @@ pub(crate) mod names {
     }
 
     /// `PREFIX-YYYYMMDD-INSTANCE.EXTENSION`.
-    pub fn dated_file_name(prefix: &str, days: i64, instance: &str, extension: &str) -> String {
+    pub(crate) fn dated_file_name(
+        prefix: &str,
+        days: i64,
+        instance: &str,
+        extension: &str,
+    ) -> String {
         format!(
             "{prefix}-{}-{instance}.{extension}",
             clock::compact_date(days)
@@ -801,7 +806,7 @@ pub(crate) mod names {
     /// The day in the name of one of our log files,
     /// `events-YYYYMMDD-INSTANCE.jsonl` or `diag-YYYYMMDD-INSTANCE.log`;
     /// `None` for any other name.
-    pub fn log_file_day(name: &str) -> Option<i64> {
+    pub(crate) fn log_file_day(name: &str) -> Option<i64> {
         let dated = name
             .strip_prefix("events-")
             .and_then(|rest| rest.strip_suffix(".jsonl"))
@@ -818,7 +823,7 @@ pub(crate) mod names {
 
     /// `match-YYYYMMDD-HHMMSS-XXXXXXXX.mgm`: the UTC start time and the first
     /// 8 hexadecimal digits of the match ID.
-    pub fn match_file_name(start: SystemTime, match_id: &MatchId) -> String {
+    pub(crate) fn match_file_name(start: SystemTime, match_id: &MatchId) -> String {
         format!(
             "match-{}-{}.mgm",
             clock::compact_date_time(start),
@@ -827,7 +832,7 @@ pub(crate) mod names {
     }
 
     /// Whether a name has the form of a match file's name.
-    pub fn is_match_file_name(name: &str) -> bool {
+    pub(crate) fn is_match_file_name(name: &str) -> bool {
         let Some(stem) = name
             .strip_prefix("match-")
             .and_then(|rest| rest.strip_suffix(".mgm"))
@@ -857,13 +862,13 @@ pub(crate) mod files {
     use super::{clock, names};
 
     /// Log files are kept while their date is at most this many days old.
-    pub const LOG_FILE_DAYS: i64 = 14;
+    pub(crate) const LOG_FILE_DAYS: i64 = 14;
     /// The number of match files kept in `matches/`.
-    pub const MATCH_FILES_KEPT: usize = 20;
+    pub(crate) const MATCH_FILES_KEPT: usize = 20;
 
     /// A file named by the UTC date, which starts a new file at each UTC
     /// midnight: `PREFIX-YYYYMMDD-INSTANCE.EXTENSION`, appended to.
-    pub struct DatedFile {
+    pub(crate) struct DatedFile {
         folder: PathBuf,
         prefix: &'static str,
         instance: String,
@@ -872,7 +877,7 @@ pub(crate) mod files {
     }
 
     impl DatedFile {
-        pub fn new(
+        pub(crate) fn new(
             folder: &Path,
             prefix: &'static str,
             instance: &str,
@@ -888,7 +893,7 @@ pub(crate) mod files {
         }
 
         /// Opens the file of the day of `time`, unless it is open already.
-        pub fn open_for(&mut self, time: SystemTime) -> io::Result<&mut BufWriter<File>> {
+        pub(crate) fn open_for(&mut self, time: SystemTime) -> io::Result<&mut BufWriter<File>> {
             let day = clock::days_since_epoch(time);
             if self
                 .open
@@ -913,13 +918,13 @@ pub(crate) mod files {
         }
 
         /// Appends one line, in the file of the day of `time`.
-        pub fn write_line(&mut self, time: SystemTime, line: &str) -> io::Result<()> {
+        pub(crate) fn write_line(&mut self, time: SystemTime, line: &str) -> io::Result<()> {
             let writer = self.open_for(time)?;
             writer.write_all(line.as_bytes())?;
             writer.write_all(b"\n")
         }
 
-        pub fn flush(&mut self) {
+        pub(crate) fn flush(&mut self) {
             if let Some((_, writer)) = &mut self.open {
                 let _ = writer.flush();
             }
@@ -928,7 +933,7 @@ pub(crate) mod files {
 
     /// The names of the entries of a folder that are text; none when the
     /// folder cannot be read.
-    pub fn entry_names(folder: &Path) -> Vec<String> {
+    pub(crate) fn entry_names(folder: &Path) -> Vec<String> {
         fs::read_dir(folder)
             .map(|entries| {
                 entries
@@ -942,7 +947,7 @@ pub(crate) mod files {
 
     /// Deletes our log files whose name carries a date more than 14 days
     /// before `today`. Other files are left alone.
-    pub fn delete_old_log_files(logs: &Path, today: i64) {
+    pub(crate) fn delete_old_log_files(logs: &Path, today: i64) {
         for name in entry_names(logs) {
             if names::log_file_day(&name).is_some_and(|day| today - day > LOG_FILE_DAYS) {
                 let _ = fs::remove_file(logs.join(name));
@@ -953,7 +958,7 @@ pub(crate) mod files {
     /// Deletes all but the 20 newest match files in `matches/`, newest by the
     /// start time in their name. `written` is never deleted: it is the file
     /// just written. Other files, and `matches/kept/`, are left alone.
-    pub fn keep_newest_match_files(matches: &Path, written: Option<&str>) {
+    pub(crate) fn keep_newest_match_files(matches: &Path, written: Option<&str>) {
         let mut match_files: Vec<String> = entry_names(matches)
             .into_iter()
             .filter(|name| names::is_match_file_name(name))
@@ -1004,7 +1009,7 @@ mod diagnostics {
     use super::{DiagLevel, Job, Levels, SharedLevels, clock, read_levels};
 
     /// The target this crate's own lines are written with.
-    pub const OWN_TARGET: &str = "gamelog";
+    pub(crate) const OWN_TARGET: &str = "gamelog";
 
     /// Our crates, by the first part of a `tracing` target: the library
     /// crates and the three programs. They log at the diagnostics level.
@@ -1105,7 +1110,7 @@ mod diagnostics {
     /// Section 13.2: our crates at the diagnostics level; the network
     /// library and its crates dropped, or at debug with network diagnostics
     /// on; other dependencies at warn.
-    pub fn allows(levels: &Levels, target: &str, level: &Level) -> bool {
+    pub(crate) fn allows(levels: &Levels, target: &str, level: &Level) -> bool {
         let most_verbose = match source_of(target) {
             Source::Ours => Some(diag_verbosity(levels.diag_level)),
             Source::NetworkLibrary => levels.network_diagnostics.then(|| verbosity(&Level::DEBUG)),
@@ -1115,7 +1120,7 @@ mod diagnostics {
     }
 
     /// One line of the diagnostics file, without its line break.
-    pub fn line(time: SystemTime, level: &Level, target: &str, message: &str) -> String {
+    pub(crate) fn line(time: SystemTime, level: &Level, target: &str, message: &str) -> String {
         format!(
             "{} {level:>5} {target}: {message}",
             clock::rfc3339_millis(time)
@@ -1134,7 +1139,7 @@ mod diagnostics {
     static INSTALL: Once = Once::new();
 
     /// Sends diagnostics to a log from now on; gives the route's number.
-    pub fn attach(jobs: Sender<Job>, levels: SharedLevels) -> u64 {
+    pub(crate) fn attach(jobs: Sender<Job>, levels: SharedLevels) -> u64 {
         INSTALL.call_once(install);
         let id = NEXT_ROUTE.fetch_add(1, Ordering::Relaxed);
         lock_routes().push(Route { id, jobs, levels });
@@ -1142,7 +1147,7 @@ mod diagnostics {
     }
 
     /// Stops sending diagnostics to a log.
-    pub fn detach(id: u64) {
+    pub(crate) fn detach(id: u64) {
         lock_routes().retain(|route| route.id != id);
     }
 

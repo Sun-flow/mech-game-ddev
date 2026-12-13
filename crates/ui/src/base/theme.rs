@@ -85,13 +85,13 @@ pub const COLOURS: Colours = Colours {
 };
 
 /// Section 10.13: body text, in points.
-pub const BODY_POINTS: f32 = 16.0;
+pub(crate) const BODY_POINTS: f32 = 16.0;
 
 /// Section 10.13: small text, in points.
-pub const SMALL_POINTS: f32 = 13.0;
+pub(crate) const SMALL_POINTS: f32 = 13.0;
 
 /// Section 10.13: headings, in points.
-pub const HEADING_POINTS: f32 = 22.0;
+pub(crate) const HEADING_POINTS: f32 = 22.0;
 
 /// The outline of a control on a panel: `#6B7686`. It is not in section
 /// 12.12; the approved mockups add it ("a control outline colour, the wall
@@ -105,19 +105,19 @@ pub const CONTROL_OUTLINE: Rgb = Rgb::hex(0x6B7686);
 pub const DIVIDER: Rgb = Rgb::hex(0x3A424E);
 
 /// The space between two neighbouring controls or lines, in points.
-pub const ITEM_SPACING_POINTS: f32 = 8.0;
+pub(crate) const ITEM_SPACING_POINTS: f32 = 8.0;
 
 /// The space between a button's edge and its label, across and down, in
 /// points.
-pub const BUTTON_PADDING_POINTS: [f32; 2] = [12.0, 6.0];
+pub(crate) const BUTTON_PADDING_POINTS: [f32; 2] = [12.0, 6.0];
 
 /// The inner margin of a panel or a dialog, in points.
-pub const PANEL_MARGIN_POINTS: f32 = 16.0;
+pub(crate) const PANEL_MARGIN_POINTS: f32 = 16.0;
 
 /// The frame of a panel: the panel colour, the panel's corners and
 /// [`PANEL_MARGIN_POINTS`] inside. A screen adds an outline or its own
 /// margins where its panel has them.
-pub fn panel_frame() -> egui::Frame {
+pub(crate) fn panel_frame() -> egui::Frame {
     egui::Frame::new()
         .fill(colour(COLOURS.panel))
         .corner_radius(PANEL_CORNER_RADIUS_POINTS)
@@ -130,30 +130,30 @@ pub fn panel_frame() -> egui::Frame {
 /// `add_enabled` or `disable`) is faded once, by the library; a screen that
 /// paints a disabled control of its own outside a disabled region fades it
 /// by this number, and never both.
-pub const DISABLED_OPACITY: f32 = 0.5;
+pub(crate) const DISABLED_OPACITY: f32 = 0.5;
 
 /// The height of a control (a button, a text field, a row of a list), in
 /// points. With body text it leaves room inside a bar of
 /// [`crate::base::scale::MATCH_BAR_HEIGHT_POINTS`].
-pub const CONTROL_HEIGHT_POINTS: f32 = 32.0;
+pub(crate) const CONTROL_HEIGHT_POINTS: f32 = 32.0;
 
 /// The rounding of a control's corners, in points.
-pub const CORNER_RADIUS_POINTS: u8 = 4;
+pub(crate) const CORNER_RADIUS_POINTS: u8 = 4;
 
 /// The rounding of a panel's or a dialog's corners, in points.
-pub const PANEL_CORNER_RADIUS_POINTS: u8 = 6;
+pub(crate) const PANEL_CORNER_RADIUS_POINTS: u8 = 6;
 
 /// The width of a control's outline, in points.
-pub const OUTLINE_POINTS: f32 = 1.0;
+pub(crate) const OUTLINE_POINTS: f32 = 1.0;
 
 /// A colour of the theme as the interface library takes it.
-pub const fn colour(rgb: Rgb) -> Color32 {
+pub(crate) const fn colour(rgb: Rgb) -> Color32 {
     Color32::from_rgb(rgb.r, rgb.g, rgb.b)
 }
 
 /// The font of a text style of section 10.13: one of the interface
 /// library's built-in fonts at the size of that style.
-pub fn font(style: &TextStyle) -> FontId {
+pub(crate) fn font(style: &TextStyle) -> FontId {
     match style {
         TextStyle::Small => FontId::new(SMALL_POINTS, FontFamily::Proportional),
         TextStyle::Heading => FontId::new(HEADING_POINTS, FontFamily::Proportional),
@@ -168,7 +168,7 @@ pub fn font(style: &TextStyle) -> FontId {
 /// library's widgets, the type sizes of section 10.13 and the spacing
 /// above. Built from the library's dark style, so whatever is not set here
 /// keeps the library's dark value.
-pub fn style() -> egui::Style {
+pub(crate) fn style() -> egui::Style {
     let mut style = egui::Style {
         visuals: egui::Visuals::dark(),
         ..egui::Style::default()
@@ -198,7 +198,7 @@ pub fn style() -> egui::Style {
 /// light and dark styles, and chooses the dark one, so the system's theme
 /// changes nothing. The router calls it when the context does not hold the
 /// theme yet ([`is_applied`]); `game` may call it once at start.
-pub fn apply(ctx: &egui::Context) {
+pub(crate) fn apply(ctx: &egui::Context) {
     let style = std::sync::Arc::new(style());
     ctx.set_style_of(egui::Theme::Dark, std::sync::Arc::clone(&style));
     ctx.set_style_of(egui::Theme::Light, style);
@@ -206,7 +206,7 @@ pub fn apply(ctx: &egui::Context) {
 }
 
 /// Whether the context already holds the theme of [`apply`].
-pub fn is_applied(ctx: &egui::Context) -> bool {
+pub(crate) fn is_applied(ctx: &egui::Context) -> bool {
     let style = ctx.global_style();
     style.visuals.panel_fill == colour(COLOURS.panel)
         && style.text_styles.get(&TextStyle::Body) == Some(&font(&TextStyle::Body))

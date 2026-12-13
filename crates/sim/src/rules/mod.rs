@@ -13,13 +13,14 @@ mod plan;
 mod result;
 
 pub use bans::{apply_bans, is_banned, validate_ban_list};
-pub use economy::{army_value, begin_round, round_gold, tech_cost};
+pub use economy::{army_value, begin_round, tech_cost};
 pub use match_state::{
     MatchState, OwnedTech, PackTotals, PlacedPack, PlayerState, StatTotals, new_match,
 };
+pub(crate) use plan::PlanError;
 pub use plan::{
-    PlacementFault, PlanError, PlanFault, PlannedPack, PlannedTech, RoundPlan, TechFault,
-    apply_plan, check_placement, pack_box, rects_overlap, validate_plan,
+    PlacementFault, PlanFault, PlannedPack, PlannedTech, RoundPlan, TechFault, apply_plan,
+    check_placement, pack_box, rects_overlap, validate_plan,
 };
 pub use result::{
     LpLoss, MatchDecision, RoundOutcome, RoundResult, apply_round_result, match_decision, put_out,

@@ -60,7 +60,7 @@ pub struct State {
 
 /// Where the keys are in the damage chart (UI10).
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
-pub struct ChartCursor {
+pub(crate) struct ChartCursor {
     /// The row the keys are on.
     pub row: usize,
     /// The segment of that row.
@@ -74,114 +74,114 @@ texts! {
     pub const TEXT;
 
     /// Section 10.7: the panel's title.
-    pub const TITLE: TextEntry = entry("round_result.title", "Round N result");
+    pub(crate) const TITLE: TextEntry = entry("round_result.title", "Round N result");
 
     /// Section 10.7: the headline when a team won the round.
-    pub const WINS: TextEntry = entry("round_result.wins", "NAME wins the round");
+    pub(crate) const WINS: TextEntry = entry("round_result.wins", "NAME wins the round");
 
     /// Section 10.7: the headline of a draw.
-    pub const DRAW: TextEntry = entry("round_result.draw", "Draw");
+    pub(crate) const DRAW: TextEntry = entry("round_result.draw", "Draw");
 
     /// Section 10.7: the headline when the time ran out.
-    pub const TIMEOUT: TextEntry = entry("round_result.timeout", "Time ran out: draw");
+    pub(crate) const TIMEOUT: TextEntry = entry("round_result.timeout", "Time ran out: draw");
 
     /// Section 10.7, "Not verified": the headline.
-    pub const NOT_COUNTED: TextEntry = entry("round_result.not_counted", "Round not counted");
+    pub(crate) const NOT_COUNTED: TextEntry = entry("round_result.not_counted", "Round not counted");
 
     /// The heading of the column of life points before the round (the mockup's).
-    pub const BEFORE: TextEntry = entry("round_result.before", "Before");
+    pub(crate) const BEFORE: TextEntry = entry("round_result.before", "Before");
 
     /// The heading of the column of the change.
-    pub const CHANGE: TextEntry = entry("round_result.change", "Change");
+    pub(crate) const CHANGE: TextEntry = entry("round_result.change", "Change");
 
     /// The heading of the column of life points after the round.
-    pub const AFTER: TextEntry = entry("round_result.after", "After");
+    pub(crate) const AFTER: TextEntry = entry("round_result.after", "After");
 
     /// Section 10.7: a line whose life points do not change.
-    pub const NO_CHANGE: TextEntry = entry("round_result.no_change", "no change");
+    pub(crate) const NO_CHANGE: TextEntry = entry("round_result.no_change", "no change");
 
     /// Section 10.7, "Checking", with the debug tools on: a change not yet
     /// applied.
-    pub const PENDING_CHANGE: TextEntry = entry("round_result.pending_change", "N (pending)");
+    pub(crate) const PENDING_CHANGE: TextEntry = entry("round_result.pending_change", "N (pending)");
 
     /// Section 10.7, "Checking", with the debug tools on: the life points after
     /// the round, not yet known.
-    pub const PENDING: TextEntry = entry("round_result.pending", "pending");
+    pub(crate) const PENDING: TextEntry = entry("round_result.pending", "pending");
 
     /// Section 10.7: under the loser's line.
-    pub const SURVIVORS_WORTH: TextEntry =
+    pub(crate) const SURVIVORS_WORTH: TextEntry =
         entry("round_result.survivors_worth", "survivors worth N");
 
     /// Section 10.7: under each line on a timeout.
-    pub const ENEMY_UNITS_ALIVE: TextEntry =
+    pub(crate) const ENEMY_UNITS_ALIVE: TextEntry =
         entry("round_result.enemy_units_alive", "N enemy units alive: -N");
 
     /// Section 10.7, "Checking" (R7.22), with the debug tools on.
-    pub const CHECKING: TextEntry =
+    pub(crate) const CHECKING: TextEntry =
         entry("round_result.checking", "Checking with the other player...");
 
     /// Section 10.7, "Not verified" on attempt 0 (R7.12), with the debug tools
     /// on.
-    pub const NOT_VERIFIED: TextEntry = entry(
+    pub(crate) const NOT_VERIFIED: TextEntry = entry(
         "round_result.not_verified",
         "The two games computed different results. This round does not count and will be replayed.",
     );
 
     /// Section 10.7, "Not verified" on attempt 1 (R7.12), with the debug tools
     /// on.
-    pub const NOT_VERIFIED_AGAIN: TextEntry = entry(
+    pub(crate) const NOT_VERIFIED_AGAIN: TextEntry = entry(
         "round_result.not_verified_again",
         "The two games computed different results again. This match cannot be completed.",
     );
 
     /// Section 10.7, "Not verified", with the debug tools on: where the report
     /// is.
-    pub const REPORT_SAVED: TextEntry = entry(
+    pub(crate) const REPORT_SAVED: TextEntry = entry(
         "round_result.report_saved",
         "A report was saved in the reports folder.",
     );
 
     /// Section 10.7, "Not confirmed" (R7.13), with the debug tools on.
-    pub const NOT_CONFIRMED: TextEntry = entry(
+    pub(crate) const NOT_CONFIRMED: TextEntry = entry(
         "round_result.not_confirmed",
         "The other player disconnected before confirming.",
     );
 
     /// Section 10.7, "Not verified" on attempt 0, without the debug tools
     /// (Q203).
-    pub const NOT_COUNTED_REPLAYED: TextEntry = entry(
+    pub(crate) const NOT_COUNTED_REPLAYED: TextEntry = entry(
         "round_result.not_counted_replayed",
         "This round does not count and will be replayed.",
     );
 
     /// Section 10.7, "Not verified" on attempt 1, without the debug tools
     /// (Q203).
-    pub const REPLAY_NOT_COUNTED: TextEntry = entry(
+    pub(crate) const REPLAY_NOT_COUNTED: TextEntry = entry(
         "round_result.replay_not_counted",
         "The replay does not count either. The match cannot be completed.",
     );
 
     /// Section 10.7, "Not confirmed", without the debug tools (Q203).
-    pub const DISCONNECTED_NOT_COUNTED: TextEntry = entry(
+    pub(crate) const DISCONNECTED_NOT_COUNTED: TextEntry = entry(
         "round_result.disconnected_not_counted",
         "The other player disconnected. This round does not count.",
     );
 
     /// Section 10.7: the chart's heading, also its name as a stop.
-    pub const DAMAGE: TextEntry = entry("round_result.damage", "Damage this round");
+    pub(crate) const DAMAGE: TextEntry = entry("round_result.damage", "Damage this round");
 
     /// Section 10.7, UI10: a hovered or focused segment.
-    pub const PACK_DAMAGE: TextEntry = entry("round_result.pack_damage", "Pack K: N");
+    pub(crate) const PACK_DAMAGE: TextEntry = entry("round_result.pack_damage", "Pack K: N");
 
     /// Section 10.7: Continue.
-    pub const CONTINUE: TextEntry = entry("round_result.continue", "Continue");
+    pub(crate) const CONTINUE: TextEntry = entry("round_result.continue", "Continue");
 
     /// Section 10.7: the countdown beside Continue (the words of section
     /// 10.10's status line and of the mockup).
-    pub const COUNTDOWN: TextEntry = entry("round_result.countdown", "Next round in M:SS");
+    pub(crate) const COUNTDOWN: TextEntry = entry("round_result.countdown", "Next round in M:SS");
 
     /// Section 10.7, "Done" (R7.22).
-    pub const WAITING_FOR_HOST: TextEntry =
+    pub(crate) const WAITING_FOR_HOST: TextEntry =
         entry("round_result.waiting_for_host", "Waiting for the host...");
 }
 
@@ -235,7 +235,10 @@ fn player_of_team(in_match: &MatchView<'_>, team: TeamId) -> Option<Slot> {
 /// with them: "NAME wins the round", "Draw", "Time ran out: draw", or, for
 /// a round that was not verified, "Round not counted". A round that was not
 /// confirmed shows the result this client computed.
-pub fn headline(in_match: &MatchView<'_>, result: &ResultView<'_>) -> (String, Option<Slot>) {
+pub(crate) fn headline(
+    in_match: &MatchView<'_>,
+    result: &ResultView<'_>,
+) -> (String, Option<Slot>) {
     if result.confirmation == Confirmation::NotVerified {
         return (text(&NOT_COUNTED).to_string(), None);
     }
@@ -261,7 +264,7 @@ pub fn headline(in_match: &MatchView<'_>, result: &ResultView<'_>) -> (String, O
 /// One player's line of the panel: life points before, the change, after,
 /// and the line under it.
 #[derive(Clone, PartialEq, Eq, Debug)]
-pub struct PlayerLine {
+pub(crate) struct PlayerLine {
     /// The player.
     pub slot: Slot,
     /// Life points before the round.
@@ -281,7 +284,7 @@ pub struct PlayerLine {
 /// as pending with the debug tools on, and without them as this client
 /// computed it, with no mark (Q203); a round that is not verified or not
 /// confirmed changes nothing; a counted round shows the change applied.
-pub fn player_lines(result: &ResultView<'_>, debug_tools: bool) -> Vec<PlayerLine> {
+pub(crate) fn player_lines(result: &ResultView<'_>, debug_tools: bool) -> Vec<PlayerLine> {
     result
         .lp
         .iter()
@@ -365,7 +368,10 @@ fn result_team_is(result: &ResultView<'_>, slot: Slot, team: TeamId) -> bool {
 /// warning icon. Empty for a verified round and against the AI (A94).
 /// Without the debug tools it is also empty while the round is checked, and
 /// a round that does not count says so in plain words (Q203).
-pub fn status_sentences(result: &ResultView<'_>, debug_tools: bool) -> (Vec<&'static str>, bool) {
+pub(crate) fn status_sentences(
+    result: &ResultView<'_>,
+    debug_tools: bool,
+) -> (Vec<&'static str>, bool) {
     match (result.confirmation, debug_tools) {
         (Confirmation::Checking, true) => (vec![text(&CHECKING)], false),
         (Confirmation::Checking, false)
@@ -393,7 +399,7 @@ pub fn status_sentences(result: &ResultView<'_>, debug_tools: bool) -> (Vec<&'st
 
 /// Section 10.7, UI10: the words of one segment, "Pack k: N", k counted from
 /// 1 in purchase order.
-pub fn pack_words(row: &DamageRow, segment: usize) -> Option<String> {
+pub(crate) fn pack_words(row: &DamageRow, segment: usize) -> Option<String> {
     let part = row.packs.get(segment)?;
     Some(fill(
         &PACK_DAMAGE,
@@ -407,7 +413,7 @@ pub fn pack_words(row: &DamageRow, segment: usize) -> Option<String> {
 /// Section 10.7, UI10: the segments of a bar `length` points long, one per
 /// pack in purchase order, each as long as its pack's share, with a gap of
 /// 2 points between two segments. Returns each segment's start and length.
-pub fn segments(row: &DamageRow, length: f32) -> Vec<(f32, f32)> {
+pub(crate) fn segments(row: &DamageRow, length: f32) -> Vec<(f32, f32)> {
     let count = row.packs.len();
     let total = row.total();
     let gaps = CHART_SEGMENT_GAP_POINTS * count.saturating_sub(1) as f32;
@@ -430,7 +436,7 @@ pub fn segments(row: &DamageRow, length: f32) -> Vec<(f32, f32)> {
 
 /// Section 10.7, UI10: the length of each row's bar as a fraction of the
 /// longest, which belongs to the highest row.
-pub fn bar_fractions(rows: &[DamageRow]) -> Vec<f32> {
+pub(crate) fn bar_fractions(rows: &[DamageRow]) -> Vec<f32> {
     let longest = rows.iter().map(DamageRow::total).max().unwrap_or(0);
     rows.iter()
         .map(|row| {

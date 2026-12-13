@@ -69,189 +69,189 @@ texts! {
     pub const TEXT;
 
     /// Section 10.8: the heading.
-    pub const HEADING: TextEntry = entry("game_over.heading", "Match over");
+    pub(crate) const HEADING: TextEntry = entry("game_over.heading", "Match over");
 
     /// Section 10.8: the headline when the local player's team won.
-    pub const YOU_WIN: TextEntry = entry("game_over.you_win", "You win");
+    pub(crate) const YOU_WIN: TextEntry = entry("game_over.you_win", "You win");
 
     /// Section 10.8: the headline when another team won.
-    pub const WINS: TextEntry = entry("game_over.wins", "NAME wins the match");
+    pub(crate) const WINS: TextEntry = entry("game_over.wins", "NAME wins the match");
 
     /// Section 10.8: the headline of a draw.
-    pub const DRAW: TextEntry = entry("game_over.draw", "Draw");
+    pub(crate) const DRAW: TextEntry = entry("game_over.draw", "Draw");
 
     /// Section 10.8: the headline when the results could not be verified, as
     /// the debug tools show it (Q214).
-    pub const NOT_VERIFIED: TextEntry = entry(
+    pub(crate) const NOT_VERIFIED: TextEntry = entry(
         "game_over.not_verified",
         "Match ended: results could not be verified",
     );
 
     /// Section 10.8: the same headline without the debug tools, which says
     /// nothing about verification (Q214).
-    pub const NOT_COMPLETED: TextEntry = entry(
+    pub(crate) const NOT_COMPLETED: TextEntry = entry(
         "game_over.not_completed",
         "Match ended: it could not be completed",
     );
 
     /// Section 10.8: the reason, on life points.
-    pub const REACHED_ZERO: TextEntry =
+    pub(crate) const REACHED_ZERO: TextEntry =
         entry("game_over.reached_zero", "NAME reached 0 LP in round N");
 
     /// Section 10.8: the reason, a surrender.
-    pub const SURRENDERED: TextEntry = entry("game_over.surrendered", "NAME surrendered");
+    pub(crate) const SURRENDERED: TextEntry = entry("game_over.surrendered", "NAME surrendered");
 
     /// Section 10.8: the reason, a forfeit for a lost connection.
-    pub const DISCONNECTED: TextEntry = entry("game_over.disconnected", "NAME disconnected");
+    pub(crate) const DISCONNECTED: TextEntry = entry("game_over.disconnected", "NAME disconnected");
 
     /// Section 10.8: the reason, a forfeit for using up the waiting allowance.
-    pub const OVERDUE: TextEntry = entry("game_over.overdue", "NAME ran out of waiting time");
+    pub(crate) const OVERDUE: TextEntry = entry("game_over.overdue", "NAME ran out of waiting time");
 
     /// Section 10.8: the reason, a forfeit for leaving.
-    pub const LEFT: TextEntry = entry("game_over.left", "NAME left the match");
+    pub(crate) const LEFT: TextEntry = entry("game_over.left", "NAME left the match");
 
     /// Section 10.8: the reason, a forfeit for a protocol error.
-    pub const PROTOCOL_ERROR: TextEntry = entry(
+    pub(crate) const PROTOCOL_ERROR: TextEntry = entry(
         "game_over.protocol_error",
         "NAME was disconnected: protocol error",
     );
 
     /// Section 10.8: the reason, a forfeit for an invalid plan.
-    pub const INVALID_PLAN: TextEntry = entry(
+    pub(crate) const INVALID_PLAN: TextEntry = entry(
         "game_over.invalid_plan",
         "NAME sent a plan that breaks the rules",
     );
 
     /// Section 10.8: the reason when both players reached 0 LP.
-    pub const BOTH_OUT: TextEntry =
+    pub(crate) const BOTH_OUT: TextEntry =
         entry("game_over.both_out", "Both players reached 0 LP in round N");
 
     /// Section 10.8: the reason when both plans were invalid.
-    pub const BOTH_INVALID: TextEntry = entry(
+    pub(crate) const BOTH_INVALID: TextEntry = entry(
         "game_over.both_invalid",
         "Both players sent a plan that breaks the rules",
     );
 
     /// Section 10.8: the warning line naming one round that did not count.
-    pub const DID_NOT_COUNT_ONE: TextEntry =
+    pub(crate) const DID_NOT_COUNT_ONE: TextEntry =
         entry("game_over.did_not_count_one", "Did not count: round N");
 
     /// Section 10.8: the warning line naming several rounds that did not count.
-    pub const DID_NOT_COUNT_MANY: TextEntry =
+    pub(crate) const DID_NOT_COUNT_MANY: TextEntry =
         entry("game_over.did_not_count_many", "Did not count: rounds N");
 
     /// A round named in the warning line that was not verified.
-    pub const ROUND_NOT_VERIFIED: TextEntry =
+    pub(crate) const ROUND_NOT_VERIFIED: TextEntry =
         entry("game_over.round_not_verified", "N (not verified)");
 
     /// A round named in the warning line that was not confirmed.
-    pub const ROUND_NOT_CONFIRMED: TextEntry =
+    pub(crate) const ROUND_NOT_CONFIRMED: TextEntry =
         entry("game_over.round_not_confirmed", "N (not confirmed)");
 
     /// The heading of the table of rounds (the mockup's).
-    pub const ROUNDS: TextEntry = entry("game_over.rounds", "Rounds");
+    pub(crate) const ROUNDS: TextEntry = entry("game_over.rounds", "Rounds");
 
     /// The table's column of round numbers.
-    pub const ROUND: TextEntry = entry("game_over.round", "Round");
+    pub(crate) const ROUND: TextEntry = entry("game_over.round", "Round");
 
     /// The table's column of winners.
-    pub const WINNER: TextEntry = entry("game_over.winner", "Winner");
+    pub(crate) const WINNER: TextEntry = entry("game_over.winner", "Winner");
 
     /// A round that ended in a draw.
-    pub const ROUND_DRAW: TextEntry = entry("game_over.round_draw", "Draw");
+    pub(crate) const ROUND_DRAW: TextEntry = entry("game_over.round_draw", "Draw");
 
     /// A round whose time ran out (the words of section 10.7).
-    pub const ROUND_TIMEOUT: TextEntry = entry("game_over.round_timeout", "Time ran out: draw");
+    pub(crate) const ROUND_TIMEOUT: TextEntry = entry("game_over.round_timeout", "Time ran out: draw");
 
     /// A round whose battle did not finish.
-    pub const ROUND_NOT_FINISHED: TextEntry = entry("game_over.round_not_finished", "Not finished");
+    pub(crate) const ROUND_NOT_FINISHED: TextEntry = entry("game_over.round_not_finished", "Not finished");
 
     /// A round in the table that did not count, without the debug tools
     /// (Q214).
-    pub const STATUS_DID_NOT_COUNT: TextEntry =
+    pub(crate) const STATUS_DID_NOT_COUNT: TextEntry =
         entry("game_over.status_did_not_count", "Did not count");
 
     /// A round in the table that was not verified, as the debug tools show it.
-    pub const STATUS_NOT_VERIFIED: TextEntry = entry(
+    pub(crate) const STATUS_NOT_VERIFIED: TextEntry = entry(
         "game_over.status_not_verified",
         "Did not count (not verified)",
     );
 
     /// A round in the table that was not confirmed, as the debug tools show it.
-    pub const STATUS_NOT_CONFIRMED: TextEntry = entry(
+    pub(crate) const STATUS_NOT_CONFIRMED: TextEntry = entry(
         "game_over.status_not_confirmed",
         "Did not count (not confirmed)",
     );
 
     /// When no round reached a battle: the match ended in the ban phase or in
     /// the first build phase.
-    pub const NO_ROUNDS: TextEntry = entry("game_over.no_rounds", "No round reached a battle.");
+    pub(crate) const NO_ROUNDS: TextEntry = entry("game_over.no_rounds", "No round reached a battle.");
 
     /// Section 10.8: the heading of the best packs.
-    pub const BEST_PACKS: TextEntry = entry("game_over.best_packs", "Best packs of the match");
+    pub(crate) const BEST_PACKS: TextEntry = entry("game_over.best_packs", "Best packs of the match");
 
     /// The best pack by damage dealt (the mockup's words).
-    pub const MOST_DEALT: TextEntry = entry("game_over.most_dealt", "Most damage dealt");
+    pub(crate) const MOST_DEALT: TextEntry = entry("game_over.most_dealt", "Most damage dealt");
 
     /// The best pack by damage soaked.
-    pub const MOST_SOAKED: TextEntry = entry("game_over.most_soaked", "Most damage soaked");
+    pub(crate) const MOST_SOAKED: TextEntry = entry("game_over.most_soaked", "Most damage soaked");
 
     /// The best pack by kills.
-    pub const MOST_KILLS: TextEntry = entry("game_over.most_kills", "Most kills");
+    pub(crate) const MOST_KILLS: TextEntry = entry("game_over.most_kills", "Most kills");
 
     /// When no pack has a value for a measure.
-    pub const NONE: TextEntry = entry("game_over.none", "None");
+    pub(crate) const NONE: TextEntry = entry("game_over.none", "None");
 
     /// UI11: the heading of the statistics (the mockup's).
-    pub const STATISTICS: TextEntry = entry("game_over.statistics", "Match statistics");
+    pub(crate) const STATISTICS: TextEntry = entry("game_over.statistics", "Match statistics");
 
     /// UI11: the first chart, also its name as a stop.
-    pub const ARMY_VALUE: TextEntry = entry("game_over.army_value", "Army value");
+    pub(crate) const ARMY_VALUE: TextEntry = entry("game_over.army_value", "Army value");
 
     /// UI11: the second chart, also its name as a stop.
-    pub const TECH_SHARE: TextEntry = entry("game_over.tech_share", "Tech share");
+    pub(crate) const TECH_SHARE: TextEntry = entry("game_over.tech_share", "Tech share");
 
     /// A tech share.
-    pub const PERCENT: TextEntry = entry("game_over.percent", "N%");
+    pub(crate) const PERCENT: TextEntry = entry("game_over.percent", "N%");
 
     /// UI11: the third chart, also its name as a stop.
-    pub const DAMAGE_BY_KIND: TextEntry = entry("game_over.damage_by_kind", "Damage by unit kind");
+    pub(crate) const DAMAGE_BY_KIND: TextEntry = entry("game_over.damage_by_kind", "Damage by unit kind");
 
     /// Beside the third chart's heading (the mockup's).
-    pub const BY_ROUND: TextEntry = entry("game_over.by_round", "by round");
+    pub(crate) const BY_ROUND: TextEntry = entry("game_over.by_round", "by round");
 
     /// UI11: the start of the values of the focused or hovered round.
-    pub const CAPTION_ROUND: TextEntry = entry("game_over.caption_round", "Round N:");
+    pub(crate) const CAPTION_ROUND: TextEntry = entry("game_over.caption_round", "Round N:");
 
     /// UI11: one value of the focused or hovered round.
-    pub const CAPTION_VALUE: TextEntry = entry("game_over.caption_value", "NAME N");
+    pub(crate) const CAPTION_VALUE: TextEntry = entry("game_over.caption_value", "NAME N");
 
     /// UI11: the values of a round that did not count: a gap.
-    pub const CAPTION_GAP: TextEntry = entry("game_over.caption_gap", "did not count");
+    pub(crate) const CAPTION_GAP: TextEntry = entry("game_over.caption_gap", "did not count");
 
     /// Section 10.8: the rematch banner.
-    pub const WANTS_REMATCH: TextEntry = entry("game_over.wants_rematch", "NAME wants a rematch");
+    pub(crate) const WANTS_REMATCH: TextEntry = entry("game_over.wants_rematch", "NAME wants a rematch");
 
     /// Section 10.8: Rematch.
-    pub const REMATCH: TextEntry = entry("game_over.rematch", "Rematch");
+    pub(crate) const REMATCH: TextEntry = entry("game_over.rematch", "Rematch");
 
     /// Rematch once asked for: takes the request back (R7.16).
-    pub const CANCEL_REMATCH: TextEntry = entry("game_over.cancel_rematch", "Cancel rematch");
+    pub(crate) const CANCEL_REMATCH: TextEntry = entry("game_over.cancel_rematch", "Cancel rematch");
 
     /// Section 10.8: Save match file.
-    pub const SAVE: TextEntry = entry("game_over.save", "Save match file");
+    pub(crate) const SAVE: TextEntry = entry("game_over.save", "Save match file");
 
     /// Section 10.8: the kept file's name, never its path.
-    pub const SAVED_AS: TextEntry = entry("game_over.saved_as", "Saved as FILE");
+    pub(crate) const SAVED_AS: TextEntry = entry("game_over.saved_as", "Saved as FILE");
 
     /// Section 10.8: Send feedback (section 10.14).
-    pub const SEND_FEEDBACK: TextEntry = entry("game_over.send_feedback", "Send feedback");
+    pub(crate) const SEND_FEEDBACK: TextEntry = entry("game_over.send_feedback", "Send feedback");
 
     /// Section 10.8: Settings.
-    pub const SETTINGS: TextEntry = entry("game_over.settings", "Settings");
+    pub(crate) const SETTINGS: TextEntry = entry("game_over.settings", "Settings");
 
     /// Section 10.8: Main menu.
-    pub const MAIN_MENU: TextEntry = entry("game_over.main_menu", "Main menu");
+    pub(crate) const MAIN_MENU: TextEntry = entry("game_over.main_menu", "Main menu");
 }
 
 /// The placeholder of the kept file's name.
@@ -271,7 +271,7 @@ fn team_player<'v>(in_match: &'v MatchView<'v>, team: TeamId) -> Option<&'v Play
 /// match", "Draw", or "Match ended: it could not be completed" ("Match
 /// ended: results could not be verified" with the debug tools on, Q214). A
 /// replay is seen from no one's side, so it always names the winner.
-pub fn headline(
+pub(crate) fn headline(
     in_match: &MatchView<'_>,
     over: &GameOverView<'_>,
     debug_tools: bool,
@@ -313,7 +313,10 @@ pub fn headline(
 
 /// Section 10.8: the reason line, and the player it names; `None` when the
 /// results could not be verified (no reason is recorded).
-pub fn reason(in_match: &MatchView<'_>, over: &GameOverView<'_>) -> Option<(String, Option<Slot>)> {
+pub(crate) fn reason(
+    in_match: &MatchView<'_>,
+    over: &GameOverView<'_>,
+) -> Option<(String, Option<Slot>)> {
     let end = &over.end;
     let round = end.round.to_string();
     let named = |entry: &TextEntry, slot: Slot| {
@@ -354,7 +357,7 @@ pub fn reason(in_match: &MatchView<'_>, over: &GameOverView<'_>) -> Option<(Stri
 /// or not confirmed; `None` when every round counted, so the screen says
 /// nothing about it (A94). Without the debug tools it names the rounds
 /// alone; with them, each with its verification words (Q214).
-pub fn did_not_count(rounds: &[RoundSummary], debug_tools: bool) -> Option<String> {
+pub(crate) fn did_not_count(rounds: &[RoundSummary], debug_tools: bool) -> Option<String> {
     let items: Vec<String> = rounds
         .iter()
         .filter_map(|summary| {
@@ -381,7 +384,10 @@ pub fn did_not_count(rounds: &[RoundSummary], debug_tools: bool) -> Option<Strin
 
 /// Section 10.8: a round's winner in the table, and the player whose swatch
 /// goes with it.
-pub fn round_winner(in_match: &MatchView<'_>, summary: &RoundSummary) -> (String, Option<Slot>) {
+pub(crate) fn round_winner(
+    in_match: &MatchView<'_>,
+    summary: &RoundSummary,
+) -> (String, Option<Slot>) {
     match summary.outcome {
         Some(RoundOutcome::Win) => {
             match summary
@@ -401,7 +407,7 @@ pub fn round_winner(in_match: &MatchView<'_>, summary: &RoundSummary) -> (String
 /// The table's words for a round that did not count, "Did not count", with
 /// the debug tools on followed by why in brackets (Q214); nothing for the
 /// others.
-pub fn round_status(summary: &RoundSummary, debug_tools: bool) -> Option<&'static str> {
+pub(crate) fn round_status(summary: &RoundSummary, debug_tools: bool) -> Option<&'static str> {
     let entry = match summary.status {
         AttemptStatus::NotVerified if debug_tools => &STATUS_NOT_VERIFIED,
         AttemptStatus::NotConfirmed if debug_tools => &STATUS_NOT_CONFIRMED,
@@ -413,7 +419,7 @@ pub fn round_status(summary: &RoundSummary, debug_tools: bool) -> Option<&'stati
 
 /// What a best pack is best at.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Measure {
+pub(crate) enum Measure {
     /// Damage dealt over the match.
     Dealt,
     /// Damage soaked over the match.
@@ -424,7 +430,7 @@ pub enum Measure {
 
 /// One best pack of the match.
 #[derive(Clone, PartialEq, Eq, Debug)]
-pub struct Best {
+pub(crate) struct Best {
     /// The pack.
     pub pack: PackId,
     /// Its kind, from its owner's placed packs.
@@ -438,7 +444,7 @@ pub struct Best {
 /// Section 10.8: the best pack of the match by `measure`, from the match
 /// totals (R8.16). A tie goes to the lower pack ID; a pack with nothing to
 /// show is never best.
-pub fn best_pack(state: &MatchState, measure: Measure) -> Option<Best> {
+pub(crate) fn best_pack(state: &MatchState, measure: Measure) -> Option<Best> {
     let value = |totals: &sim::StatTotals| match measure {
         Measure::Dealt => totals.damage_dealt,
         Measure::Soaked => totals.damage_soaked,
@@ -475,7 +481,7 @@ pub fn best_pack(state: &MatchState, measure: Measure) -> Option<Best> {
 
 /// The two line charts of UI11.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Line {
+pub(crate) enum Line {
     /// "Army value".
     Army,
     /// "Tech share".
@@ -510,7 +516,7 @@ impl Line {
 /// UI11: the tech share in whole percent, rounded to the nearest (a half
 /// up): the gold spent on techs as a share of that gold plus the army value.
 /// 0 when both are 0.
-pub fn tech_share(point: &PlayerRoundStatistics) -> u32 {
+pub(crate) fn tech_share(point: &PlayerRoundStatistics) -> u32 {
     let techs = u64::from(point.tech_gold);
     let whole = techs + u64::from(point.army_value);
     if whole == 0 {
@@ -522,7 +528,7 @@ pub fn tech_share(point: &PlayerRoundStatistics) -> u32 {
 /// The top of a chart's scale and the step between its lines: three steps of
 /// 1, 2 or 5 times a power of ten (at least 100) for the army value; steps
 /// of 20% for the tech share, up to 100%.
-pub fn axis(line: Line, largest: u64) -> (u64, u64) {
+pub(crate) fn axis(line: Line, largest: u64) -> (u64, u64) {
     match line {
         Line::Army => {
             let rough = largest.div_ceil(3).max(100);
@@ -549,7 +555,7 @@ fn counted(round: &RoundStatistics) -> bool {
 
 /// UI11: the values of round `index` of a line chart, as text: "Round 3:
 /// Kestrel 1,500 · Halcyon 1,200", or "Round 3: did not count".
-pub fn line_caption(
+pub(crate) fn line_caption(
     in_match: &MatchView<'_>,
     line: Line,
     statistics: &[RoundStatistics],
@@ -585,7 +591,7 @@ pub fn line_caption(
 /// UI11: the kinds the player in `slot` fielded, in the order of section
 /// 12.1: every kind of a pack they placed, and every kind with damage in
 /// some round.
-pub fn kinds_fielded(
+pub(crate) fn kinds_fielded(
     state: &MatchState,
     slot: Slot,
     statistics: &[RoundStatistics],
@@ -613,7 +619,7 @@ pub fn kinds_fielded(
 
 /// UI11: the damage the kind of the player in `slot` dealt in a round, a raw
 /// `Fx` sum; `None` for a round that did not count.
-pub fn kind_damage(round: &RoundStatistics, slot: Slot, kind: UnitKind) -> Option<i64> {
+pub(crate) fn kind_damage(round: &RoundStatistics, slot: Slot, kind: UnitKind) -> Option<i64> {
     let rows = round.damage.as_ref()?;
     Some(
         rows.iter()
@@ -625,7 +631,7 @@ pub fn kind_damage(round: &RoundStatistics, slot: Slot, kind: UnitKind) -> Optio
 
 /// UI11: the values of round `index` of "Damage by unit kind", as text:
 /// "Round 3: Striker 1,200 · Sentinel 450", or "Round 3: did not count".
-pub fn damage_caption(
+pub(crate) fn damage_caption(
     slot: Slot,
     kinds: &[UnitKind],
     statistics: &[RoundStatistics],
@@ -666,7 +672,7 @@ fn local_wants(in_match: &MatchView<'_>) -> bool {
 
 /// Section 10.8: the banner "NAME wants a rematch", once for each other
 /// player who asked and is still here.
-pub fn rematch_banners(in_match: &MatchView<'_>) -> Vec<String> {
+pub(crate) fn rematch_banners(in_match: &MatchView<'_>) -> Vec<String> {
     in_match
         .players
         .iter()

@@ -35,12 +35,11 @@ pub mod plan;
 pub mod report;
 mod words;
 
-pub use envelope::{CloseCode, DecodeError, Header};
+pub use envelope::{CloseCode, DecodeError};
 pub use event::{EventContext, EventKind, EventLevel, GameEvent, PathKind};
 pub use feedback::FeedbackFile;
 pub use hash::{Commitment, MatchId, Nonce, StateDigest};
-pub use invite::{Invite, InviteError};
+pub use invite::Invite;
 pub use match_file::MatchFile;
 pub use message::{Message, MessageType};
-pub use plan::PlanDecodeError;
 pub use report::MismatchReport;

@@ -18,14 +18,13 @@ mod techs;
 mod units;
 
 pub use categories::{Category, category};
-pub use constants::{RuleConstants, rule_constants};
+pub use constants::rule_constants;
 pub use kinds::{ProjectileKind, UnitKind};
-pub use layouts::{
-    Direction, LayoutId, LayoutRow, SeatRow, Wall, WallLayoutId, WallLayoutRow, layout, wall_layout,
-};
-pub use packs::{PackRow, pack, packs};
-pub use scavenge::scavenge_offsets;
-pub use techs::{Stat, StatChange, Tech, TechRow, TechType, tech_row, techs_for};
+pub use layouts::{Direction, LayoutId, SeatRow, Wall, WallLayoutId, layout, wall_layout};
+pub use packs::{pack, packs};
+pub(crate) use scavenge::scavenge_offsets;
+pub(crate) use techs::{Stat, StatChange, tech_row};
+pub use techs::{Tech, techs_for};
 pub use units::{UnitStats, unit_stats};
 
 use crate::num::{Fx, Ratio};

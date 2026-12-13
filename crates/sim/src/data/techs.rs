@@ -158,14 +158,14 @@ impl Tech {
     }
 
     /// Whether the tech can be bought for `kind`: the "Applies to" column.
-    pub fn applies_to(self, kind: UnitKind) -> bool {
+    pub(crate) fn applies_to(self, kind: UnitKind) -> bool {
         tech_row(self).applies_to.contains(&kind)
     }
 }
 
 /// The "Type" column of section 12.3.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum TechType {
+pub(crate) enum TechType {
     /// Changes the kind's stats when units are created (R8.1).
     Stat,
     /// Changes rules in battle.
@@ -175,7 +175,7 @@ pub enum TechType {
 /// A stat that a stat tech can change (R8.1). Speeds are per second here: the
 /// division into per-tick values comes after the techs.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum Stat {
+pub(crate) enum Stat {
     /// Maximum HP.
     MaxHp,
     /// Damage.
@@ -201,7 +201,7 @@ pub enum Stat {
 /// One change a stat tech makes to a stat, as the table of R8.1 lists them. A
 /// tech's changes are applied in the order its row gives them.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum StatChange {
+pub(crate) enum StatChange {
     /// The stat increases by the amount ("attack range + 40").
     Add(Stat, Fx),
     /// The stat is multiplied by the exact fraction, by R6.10 ("maximum HP x
@@ -214,7 +214,7 @@ pub enum StatChange {
 /// One row of the tech table of section 12.3. The name and the effect text
 /// are player-facing and live in the interface's text table.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub struct TechRow {
+pub(crate) struct TechRow {
     /// The tech.
     pub tech: Tech,
     /// Stat or behaviour.
@@ -227,7 +227,7 @@ pub struct TechRow {
 }
 
 /// The row of `tech` in the table of section 12.3.
-pub fn tech_row(tech: Tech) -> &'static TechRow {
+pub(crate) fn tech_row(tech: Tech) -> &'static TechRow {
     &TECH_ROWS[tech as usize - 1]
 }
 

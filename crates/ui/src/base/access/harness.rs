@@ -739,7 +739,7 @@ pub(crate) struct Checks {
 impl Checks {
     /// What [`check_screen`] does: every whole per cent, with the Tab cycle
     /// at every fifth.
-    pub const STANDARD: Checks = Checks {
+    pub(crate) const STANDARD: Checks = Checks {
         layout_every_percent: scale::SCALE_STEP_PERCENT,
         tab_every_percent: TAB_CYCLE_EVERY_PERCENT,
         settle: false,
@@ -747,21 +747,21 @@ impl Checks {
 
     /// Every 25 per cent (75% to 200%, six scales), each after a second
     /// frame and with the Tab cycle.
-    pub const SETTLED_AT_EVERY_QUARTER: Checks = Checks {
+    pub(crate) const SETTLED_AT_EVERY_QUARTER: Checks = Checks {
         layout_every_percent: 25,
         tab_every_percent: 25,
         settle: true,
     };
 
     /// The scales the layout checks run at.
-    pub fn layout_scales(self) -> impl Iterator<Item = u32> {
+    pub(crate) fn layout_scales(self) -> impl Iterator<Item = u32> {
         scale::every_scale()
             .filter(move |percent| percent.is_multiple_of(self.layout_every_percent))
     }
 
     /// Whether the Tab cycle is walked at this scale, one of
     /// [`Checks::layout_scales`].
-    pub fn walks_tab_at(self, scale_percent: u32) -> bool {
+    pub(crate) fn walks_tab_at(self, scale_percent: u32) -> bool {
         scale_percent.is_multiple_of(self.tab_every_percent)
     }
 }
@@ -862,7 +862,7 @@ pub(crate) struct SampleMatch {
 
 impl SampleMatch {
     /// The match at round 3.
-    pub fn new() -> SampleMatch {
+    pub(crate) fn new() -> SampleMatch {
         let player = |slot: u8, lp| sim::PlayerState {
             slot: sim::Slot(slot),
             team: sim::TeamId(slot),
@@ -887,7 +887,7 @@ impl SampleMatch {
 
     /// The view of the match in `phase`, online, with `online` as what the
     /// online session adds (the banner, chat).
-    pub fn view<'a>(
+    pub(crate) fn view<'a>(
         &'a self,
         phase: session::view::PhaseView<'a>,
         online: session::view::OnlineView<'a>,
