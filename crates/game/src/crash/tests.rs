@@ -22,11 +22,11 @@ fn a_path_in_the_workspace_is_written_from_its_folder_crates_on() {
         "crates/session/src/online.rs"
     );
     assert_eq!(
-        source_path("/home/somebody/work/mech-game/crates/game/src/core.rs"),
+        source_path("/build/tree/mech-game/crates/game/src/core.rs"),
         "crates/game/src/core.rs"
     );
     assert_eq!(
-        source_path(r"C:\Users\somebody\mech-game\crates\ui\src\lib.rs"),
+        source_path(r"C:\work\mech-game\crates\ui\src\lib.rs"),
         "crates/ui/src/lib.rs"
     );
     // The last folder `crates` counts: one higher up is not the workspace's.
@@ -41,13 +41,11 @@ fn a_path_in_the_workspace_is_written_from_its_folder_crates_on() {
 #[test]
 fn a_path_outside_the_workspace_is_written_as_its_file_name() {
     assert_eq!(
-        source_path(
-            "/home/somebody/.cargo/registry/src/index.crates.io-0000/wgpu-26.0.0/src/lib.rs"
-        ),
+        source_path("/opt/cargo/registry/src/index.crates.io-0000/wgpu-26.0.0/src/lib.rs"),
         "lib.rs"
     );
     assert_eq!(
-        source_path(r"C:\Users\somebody\.rustup\toolchains\stable\library\core\src\option.rs"),
+        source_path(r"C:\toolchains\stable\library\core\src\option.rs"),
         "option.rs"
     );
     assert_eq!(
