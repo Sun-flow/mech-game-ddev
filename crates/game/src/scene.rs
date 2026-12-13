@@ -11,7 +11,7 @@ use session::view::{
 };
 use settings::{InputContext, InputState, Settings};
 use sim::data::layout;
-use sim::{BattleEvent, Fx, LayoutId, Slot};
+use sim::{BattleEvent, Fx, LayoutId, MatchState, Slot};
 use ui::base::theme::COLOURS;
 use ui::debug::DebugViewChoices;
 use ui::frame::WorldOverlay;
@@ -75,6 +75,81 @@ pub fn camera_scene(layout_id: LayoutId, local: Slot) -> Option<camera::Scene> {
     })
 }
 
+/// Section 16.8: whether a round robin's Battle or Result screen shows
+/// `board` turned a half turn from the local player's planning frame: on
+/// "the player's own board it is turned so that their half is at the
+/// bottom", which for the player in board seat 1, whose army R16.6 turns,
+/// is the half turn of their planning frame; "another board" is shown "as
+/// board seat 0 sees it", which is the planning frame itself (every seat of
+/// `rr-8` plans in seat 0's place).
+pub fn turned_board(in_match: &MatchView<'_>, board: Option<u8>) -> bool {
+    if !matches!(in_match.phase, PhaseView::Battle(_) | PhaseView::Result(_)) {
+        return false;
+    }
+    let Some(robin) = in_match.round_robin.as_deref() else {
+        return false;
+    };
+    let local = in_match.local_slot;
+    if in_match.state.player(local).is_none_or(|player| player.out) {
+        return false;
+    }
+    robin
+        .pairs
+        .iter()
+        .find(|pair| Some(pair.board) == board)
+        .is_some_and(|pair| pair.seat1 == local && !pair.copy)
+}
+
+/// The camera's scene for what the match shows (section 10.12, 16.8): that
+/// of [`camera_scene`], turned a half turn about the arena's centre on a
+/// board that [`turned_board`] says is turned: the zone the local player's
+/// army stands in there, and the opposite starting direction.
+pub fn match_camera_scene(in_match: &MatchView<'_>, board: Option<u8>) -> Option<camera::Scene> {
+    let scene = camera_scene(in_match.state.layout, in_match.local_slot)?;
+    if !turned_board(in_match, board) {
+        return Some(scene);
+    }
+    let turn = |point: WorldPoint| half_turn(&scene, point);
+    let (a, b) = (turn(scene.zone.min), turn(scene.zone.max));
+    Some(camera::Scene {
+        zone: WorldRect {
+            min: WorldPoint {
+                x: a.x.min(b.x),
+                y: a.y.min(b.y),
+            },
+            max: WorldPoint {
+                x: a.x.max(b.x),
+                y: a.y.max(b.y),
+            },
+        },
+        up: WorldPoint {
+            x: -scene.up.x,
+            y: -scene.up.y,
+        },
+        ..scene
+    })
+}
+
+/// A point turned a half turn about the centre of the scene's arena: R16.6's
+/// (x, y) to (960 - x, 1,680 - y) on the duel arena.
+fn half_turn(scene: &camera::Scene, point: WorldPoint) -> WorldPoint {
+    WorldPoint {
+        x: scene.arena.min.x + scene.arena.max.x - point.x,
+        y: scene.arena.min.y + scene.arena.max.y - point.y,
+    }
+}
+
+/// Turns the camera a half turn about the arena's centre at once, current
+/// and target alike: the picture stays as it was while the frame it shows
+/// turns, as between a round robin's Build screen and the player's own
+/// board when they are in board seat 1 (section 16.8, R16.6).
+pub fn half_turn_camera(camera: &mut camera::Camera, scene: &camera::Scene) {
+    camera.focus.current = half_turn(scene, camera.focus.current);
+    camera.focus.target = half_turn(scene, camera.focus.target);
+    camera.rotation.current += std::f32::consts::PI;
+    camera.rotation.target += std::f32::consts::PI;
+}
+
 /// A simulation number in world units, as a float for the camera: outside
 /// the simulation, and never handed back to it (CA4).
 fn world_units(value: Fx) -> f32 {
@@ -116,28 +191,76 @@ pub fn merged_camera_input(interface: CameraInput, game: CameraInput) -> CameraI
     }
 }
 
+/// What the interface chose that the world follows (section 16.8): the
+/// board a round robin's Battle or Result screen shows, and the match state
+/// of a round robin's planning frame
+/// ([`ui::screens::build::planning_state`]).
+#[derive(Clone, Copy, Default, Debug)]
+pub struct Shown<'a> {
+    /// The board in view, from the interface's output.
+    pub board: Option<u8>,
+    /// The match state the Build screen's field shows, when it is not the
+    /// match's own.
+    pub planning: Option<&'a MatchState>,
+}
+
 /// Section 5.4, step 5: the world the renderer draws for the session's
 /// view: the packs being planned on the Build screen, the battle on the
 /// Battle screen, the final state behind the Result screen, and no arena on
-/// any other screen.
+/// any other screen. In a round robin, the Build screen's field is the
+/// player's own board in their planning frame, and the Battle and Result
+/// screens show the board in view, `shown.board`, with the battle events
+/// only on the session's own board, which they are of (section 16.8).
 pub fn world<'a>(
     view: &View<'a>,
     overlay: &'a WorldOverlay,
     events: &'a [BattleEvent],
+    shown: Shown<'a>,
 ) -> Option<World<'a>> {
     let Place::Match(in_match) = &view.place else {
         return None;
     };
+    let board = shown.board.and_then(|board| {
+        let robin = in_match.round_robin.as_deref()?;
+        let view = robin.boards.iter().find(|each| each.pair.board == board)?;
+        Some((*view, robin.board_in_view == Some(board)))
+    });
     let (scene, outlined_zone) = match &in_match.phase {
-        PhaseView::Build(build) => (
-            render::frame::Scene::Planning(planning_scene(in_match, build, overlay)),
-            Some(in_match.local_slot),
-        ),
-        PhaseView::Battle(battle) => (
-            render::frame::Scene::Battle(battle_scene(battle, events, overlay)),
-            None,
-        ),
-        PhaseView::Result(result) => (render::frame::Scene::Battle(final_scene(result)), None),
+        PhaseView::Build(build) => {
+            let mut planning = planning_scene(in_match, build, overlay);
+            if let Some(state) = shown.planning {
+                planning.match_state = state;
+            }
+            (
+                render::frame::Scene::Planning(planning),
+                Some(in_match.local_slot),
+            )
+        }
+        PhaseView::Battle(battle) => {
+            let scene = match board {
+                Some((board, own)) => battle_scene(
+                    &BattleView {
+                        battle: board.battle,
+                        previous_positions: board.previous_positions,
+                        ..*battle
+                    },
+                    if own { events } else { &[] },
+                    overlay,
+                ),
+                None => battle_scene(battle, events, overlay),
+            };
+            (render::frame::Scene::Battle(scene), None)
+        }
+        PhaseView::Result(result) => {
+            let result = match board {
+                Some((board, _)) => ResultView {
+                    battle: board.battle,
+                    ..*result
+                },
+                None => *result,
+            };
+            (render::frame::Scene::Battle(final_scene(&result)), None)
+        }
         PhaseView::Ban(_) | PhaseView::GameOver(_) => return None,
     };
     Some(World {
@@ -334,5 +457,271 @@ mod tests {
                 ..CameraInput::default()
             }
         );
+    }
+}
+
+/// Section 16.8: what the world and the camera follow of a round robin.
+#[cfg(test)]
+mod round_robin_tests {
+    use camera::{Camera, Eased, ViewRect, WorldPoint, world_to_screen};
+    use protocol::event::PairingBoard;
+    use protocol::message::{BattleSpeed, SeatKind};
+    use render::frame::Scene;
+    use session::view::{
+        BattleView, BoardView, EscapeOptions, MatchView, OnlineView, PhaseView, Place, PlayMode,
+        PlayerView, RoundRobinView, TickFraction, View,
+    };
+    use sim::{BattleEvent, BattleState, LayoutId, MatchState, Slot, TeamId, UnitId, WallLayoutId};
+    use ui::frame::WorldOverlay;
+
+    use super::{Shown, camera_scene, half_turn_camera, match_camera_scene, turned_board, world};
+
+    fn state() -> MatchState {
+        MatchState {
+            layout: LayoutId::Rr8,
+            wall_layout: WallLayoutId::NONE,
+            banned: Vec::new(),
+            round: 2,
+            players: (0..8)
+                .map(|slot| sim::PlayerState {
+                    slot: Slot(slot),
+                    team: TeamId(slot),
+                    lp: 3000,
+                    gold: 300,
+                    out: false,
+                    packs: Vec::new(),
+                    techs: Vec::new(),
+                    next_unit_counter: 1,
+                })
+                .collect(),
+            pack_totals: Vec::new(),
+        }
+    }
+
+    fn pair(board: u8, seat0: u8, seat1: u8, copy: bool) -> PairingBoard {
+        PairingBoard {
+            board,
+            seat0: Slot(seat0),
+            seat1: Slot(seat1),
+            copy,
+        }
+    }
+
+    /// Board 1: slots 2 and 3; board 2: slots 0 and 1; board 3: slots 4 and
+    /// 5; board 4: slot 6 against a copy of slot 1.
+    fn pairs() -> Vec<PairingBoard> {
+        vec![
+            pair(1, 2, 3, false),
+            pair(2, 0, 1, false),
+            pair(3, 4, 5, false),
+            pair(4, 6, 1, true),
+        ]
+    }
+
+    struct Fixture {
+        state: MatchState,
+        pairs: Vec<PairingBoard>,
+        battles: Vec<BattleState>,
+    }
+
+    impl Fixture {
+        fn new() -> Fixture {
+            let state = state();
+            let battles = (0..4)
+                .map(|seed| {
+                    let mut battle = sim::state::create_battle(&state, seed);
+                    battle.tick = 10 + seed as u32;
+                    battle
+                })
+                .collect();
+            Fixture {
+                state,
+                pairs: pairs(),
+                battles,
+            }
+        }
+
+        fn view(&self, local: u8, battle: bool) -> View<'_> {
+            let phase = if battle {
+                PhaseView::Battle(BattleView {
+                    round: 2,
+                    attempt: 0,
+                    battle: &self.battles[1],
+                    previous_positions: &[],
+                    tick_fraction: TickFraction {
+                        numerator: 0,
+                        denominator: 1,
+                    },
+                    speed_in_use: BattleSpeed::X1,
+                })
+            } else {
+                PhaseView::GameOver(session::view::GameOverView {
+                    end: session::view::MatchEnd {
+                        outcome: protocol::match_file::MatchOutcome::Draw,
+                        winner_team: None,
+                        reason: protocol::match_file::FileEndReason::LifePoints,
+                        out_slot: None,
+                        out_reason: protocol::match_file::OutReason::None,
+                        round: 2,
+                    },
+                    rounds: &[],
+                    statistics: &[],
+                    rematch_available: false,
+                    placings: &[],
+                })
+            };
+            View {
+                place: Place::Match(MatchView {
+                    mode: PlayMode::Online,
+                    match_id: protocol::MatchId([3; 16]),
+                    local_slot: Slot(local),
+                    players: self
+                        .state
+                        .players
+                        .iter()
+                        .map(|player| PlayerView {
+                            slot: player.slot,
+                            team: player.team,
+                            kind: SeatKind::Person,
+                            name: "",
+                            colour: player.slot.0 + 1,
+                            speed: BattleSpeed::X1,
+                            wants_rematch: false,
+                            gone: false,
+                            points: 0,
+                            went_out: None,
+                        })
+                        .collect(),
+                    state: &self.state,
+                    phase,
+                    escape: EscapeOptions {
+                        surrender: Ok(()),
+                        leaving_forfeits: true,
+                    },
+                    paused: false,
+                    last_digest: None,
+                    last_round: None,
+                    match_check: None,
+                    round_robin: Some(Box::new(RoundRobinView {
+                        pairs: &self.pairs,
+                        board_in_view: Some(2),
+                        boards: self
+                            .pairs
+                            .iter()
+                            .zip(&self.battles)
+                            .map(|(pair, battle)| BoardView {
+                                pair: *pair,
+                                seed: 1,
+                                battle,
+                                previous_positions: &[],
+                                result: None,
+                                damage: None,
+                            })
+                            .collect(),
+                        rounds: &[],
+                    })),
+                }),
+                online: OnlineView::default(),
+            }
+        }
+    }
+
+    fn in_match<'a>(view: &'a View<'a>) -> &'a MatchView<'a> {
+        match &view.place {
+            Place::Match(in_match) => in_match,
+            _ => unreachable!("a match"),
+        }
+    }
+
+    /// Section 16.8 with R16.6: only the player's own board, when they are in
+    /// board seat 1 (and not a copy), is turned from their planning frame;
+    /// another board is shown as board seat 0 sees it; nothing is turned
+    /// outside the Battle and Result screens.
+    #[test]
+    fn section_16_8_the_own_board_of_board_seat_1_is_turned() {
+        let fixture = Fixture::new();
+        let halcyon = fixture.view(1, true);
+        assert!(turned_board(in_match(&halcyon), Some(2)));
+        assert!(!turned_board(in_match(&halcyon), Some(1)));
+        assert!(!turned_board(in_match(&halcyon), Some(4)), "a copy of them");
+        let kestrel = fixture.view(0, true);
+        assert!(!turned_board(in_match(&kestrel), Some(2)));
+        let over = fixture.view(1, false);
+        assert!(!turned_board(in_match(&over), Some(2)));
+
+        let scene = match_camera_scene(in_match(&halcyon), Some(2)).expect("a scene");
+        let planning = camera_scene(LayoutId::Rr8, Slot(1)).expect("a seat");
+        assert_eq!(scene.arena, planning.arena);
+        assert_eq!((scene.up.x, scene.up.y), (-planning.up.x, -planning.up.y));
+        assert_eq!(scene.zone.min.x, 960.0 - planning.zone.max.x);
+        assert_eq!(scene.zone.max.x, 960.0 - planning.zone.min.x);
+        assert_eq!(scene.zone.min.y, 1680.0 - planning.zone.max.y);
+        assert_eq!(
+            match_camera_scene(in_match(&halcyon), Some(1)),
+            Some(planning)
+        );
+    }
+
+    /// The half turn between the Build screen and the own board of board
+    /// seat 1 leaves the picture as it was: a point turned by R16.6 is drawn
+    /// where it stood.
+    #[test]
+    fn r16_6_the_half_turn_keeps_the_picture() {
+        let scene = camera_scene(LayoutId::Rr8, Slot(1)).expect("a seat");
+        let view = ViewRect {
+            x: 0.0,
+            y: 40.0,
+            width: 1280.0,
+            height: 600.0,
+        };
+        let mut camera = Camera::start(&scene, view);
+        camera.focus = Eased {
+            current: WorldPoint { x: 300.0, y: 700.0 },
+            target: WorldPoint { x: 320.0, y: 690.0 },
+        };
+        let before = camera;
+        half_turn_camera(&mut camera, &scene);
+        assert_eq!(camera.focus.target, WorldPoint { x: 640.0, y: 990.0 });
+        for (x, y) in [(100.0, 200.0), (480.0, 840.0), (900.0, 1500.0)] {
+            let point = WorldPoint { x, y };
+            let turned = WorldPoint {
+                x: 960.0 - x,
+                y: 1680.0 - y,
+            };
+            let a = world_to_screen(&before, view, point);
+            let b = world_to_screen(&camera, view, turned);
+            assert!(
+                (a.x - b.x).abs() < 0.01 && (a.y - b.y).abs() < 0.01,
+                "{a:?} {b:?}"
+            );
+        }
+    }
+
+    /// Section 16.8: the world of a round robin's battle is the board in
+    /// view, and only the session's own board, which the battle events are
+    /// of, gets them.
+    #[test]
+    fn section_16_8_the_world_shows_the_board_in_view() {
+        let fixture = Fixture::new();
+        let view = fixture.view(0, true);
+        let overlay = WorldOverlay::default();
+        let events = [BattleEvent::Attacked {
+            attacker: UnitId(1),
+            target: UnitId(2),
+        }];
+        let scene_of = |board| {
+            let shown = Shown {
+                board,
+                planning: None,
+            };
+            match world(&view, &overlay, &events, shown).map(|world| world.scene) {
+                Some(Scene::Battle(scene)) => (scene.state.tick, scene.events.len()),
+                _ => panic!("a battle"),
+            }
+        };
+        assert_eq!(scene_of(Some(2)), (11, 1), "the own board, with its events");
+        assert_eq!(scene_of(Some(1)), (10, 0), "board 1, without them");
+        assert_eq!(scene_of(Some(4)), (13, 0));
+        assert_eq!(scene_of(None), (11, 1), "the session's battle");
     }
 }
