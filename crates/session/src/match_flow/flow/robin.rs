@@ -57,6 +57,11 @@ impl Match {
     /// the round's pairs.
     pub(super) fn board_in_view(&self) -> usize {
         let local = self.local_slot;
+        // "A player who is out starts on board 1", whatever board the
+        // round's pairs still give them (R16.6).
+        if self.state.player(local).is_none_or(|player| player.out) {
+            return 0;
+        }
         self.robin
             .pairs
             .iter()
@@ -74,11 +79,11 @@ impl Match {
             MatchPhase::Fight(fight) => fight.boards.as_ref(),
             MatchPhase::Ban(_) | MatchPhase::Build(_) | MatchPhase::GameOver(_) => None,
         };
-        let board_in_view = self
-            .robin
-            .pairs
-            .get(self.board_in_view())
-            .map(|pair| pair.board);
+        // While the boards are fought and on their Result screen, the board
+        // the battle began on: "a player who is out starts on board 1", and
+        // one who goes out during the battle stays on the board in view.
+        let in_view = boards.map_or_else(|| self.board_in_view(), |boards| boards.shown);
+        let board_in_view = self.robin.pairs.get(in_view).map(|pair| pair.board);
         Some(RoundRobinView {
             pairs: &self.robin.pairs,
             board_in_view,

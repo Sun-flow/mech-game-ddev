@@ -12,7 +12,7 @@ use protocol::hash::round_digest;
 use protocol::match_file::AttemptStatus;
 use protocol::message::{SeatKind, Surrender};
 use protocol::report::ReportDigest;
-use protocol::{GameEvent, MatchFile, Message, Nonce, StateDigest};
+use protocol::{GameEvent, MatchFile, Message, MismatchReport, Nonce, StateDigest};
 use sim::rules::{MatchState, StatTotals, round_result};
 use sim::state::create_battle;
 use sim::{BattleState, LayoutId, RoundOutcome, RoundResult, Slot, UnitKind};
@@ -20,7 +20,7 @@ use sim::{BattleState, LayoutId, RoundOutcome, RoundResult, Slot, UnitKind};
 use super::super::{Stage, open_online_lobby_on, receive, round_robin, settle_round};
 use crate::command::Command;
 use crate::draft::DraftEdit;
-use crate::match_flow::{board_result, create_board, match_file};
+use crate::match_flow::{board_result, boards_created_from, create_board, match_file};
 use crate::random::RandomSource;
 use crate::report::{ReportRequest, rerun};
 use crate::session::{Session, SessionConfig};
@@ -200,6 +200,50 @@ impl Rig {
             matches!(self.phase(), PhaseView::Build(_) | PhaseView::Battle(_)),
             "the next round began"
         );
+    }
+
+    /// Every digest this client sent for `board` in `round` and `attempt`,
+    /// as a mismatch report lists them (section 13.4).
+    fn sent_on(&self, round: u32, attempt: u8, board: u8) -> Vec<ReportDigest> {
+        self.events_of(round, "digest_sent")
+            .iter()
+            .filter(|event| event.context.attempt == Some(attempt))
+            .filter_map(|event| match event.kind {
+                EventKind::DigestSent {
+                    board: of,
+                    last,
+                    digest,
+                } if of == board => Some(ReportDigest {
+                    player: Slot(0),
+                    tick: event.context.tick.expect("a tick"),
+                    last,
+                    digest,
+                }),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// The re-run of section 13.4 for one board, handed the match file as
+    /// it stands, the digests this client sent, and the pairs and the
+    /// players out that section 16.9 names.
+    fn rerun_of(
+        &self,
+        (round, attempt, board): (u32, u8, u8),
+        pairs: &[PairingBoard],
+        out: &[Slot],
+    ) -> MismatchReport {
+        rerun(&ReportRequest {
+            match_file: match_file(&self.session),
+            round,
+            attempt,
+            board,
+            pairs: pairs.to_vec(),
+            out: out.to_vec(),
+            player: Slot(0),
+            digests: self.sent_on(round, attempt, board),
+            corrupt_tick: None,
+        })
     }
 
     /// The events of `round` with this name, in order.
@@ -491,10 +535,13 @@ fn r16_6_to_r16_8_a_round_of_eight_is_four_boards_settled_at_once() {
 #[test]
 fn r16_5_the_unpaired_of_seven_fights_a_copy_that_costs_nobody_else() {
     let mut rig = Rig::in_build_1();
+    let pairs_1 = rig.pairs();
     rig.ok(Command::LockIn);
     rig.until_battle();
     // The host goes out while the battle runs: the boards stand.
     receive(&mut rig.session, &Message::Surrender(Surrender { from: 0 }));
+    // Section 16.9: who was out when the boards were created.
+    assert_eq!(boards_created_from(&rig.session), (pairs_1.clone(), vec![]));
     rig.until_result();
     rig.verify();
     rig.after_result();
@@ -617,56 +664,29 @@ fn r16_5_the_unpaired_of_seven_fights_a_copy_that_costs_nobody_else() {
     let unpaired = rig.last_round_of(copy.seat0.0);
     assert_ne!(unpaired.opposing_army, ai::CategoryCounts::default());
 
-    // Section 16.9: the re-run finds every board of both rounds again from
-    // the match file, the copy's included.
+    // Section 16.9: the re-run builds every board of both rounds again,
+    // the copy's included, from the match file, the round's pairs and who
+    // was out when its boards were created: nobody in round 1, where the
+    // host went out during the battle, and the host in round 2.
     let file = match_file(&rig.session);
     assert_eq!(file.rounds[1].plans.len(), 7, "the host revealed no plan");
-    for round in 1..=2u32 {
+    let handed = [(1u32, &pairs_1, vec![]), (2u32, &pairs, vec![Slot(0)])];
+    for (round, pairs, out) in &handed {
         for board in 1..=4u8 {
-            let digests: Vec<ReportDigest> = rig
-                .events_of(round, "digest_sent")
-                .iter()
-                .filter_map(|event| match event.kind {
-                    EventKind::DigestSent {
-                        board: of,
-                        last,
-                        digest,
-                    } if of == board => Some(ReportDigest {
-                        player: Slot(0),
-                        tick: event.context.tick.expect("a tick"),
-                        last,
-                        digest,
-                    }),
-                    _ => None,
-                })
-                .collect();
-            assert!(digests.len() >= 2);
-            let report = rerun(&ReportRequest {
-                match_file: file.clone(),
-                round,
-                attempt: 0,
-                board,
-                player: Slot(0),
-                digests,
-                corrupt_tick: None,
-            });
+            assert!(rig.sent_on(*round, 0, board).len() >= 2);
+            let report = rig.rerun_of((*round, 0, board), pairs, out);
             assert_eq!(report.board, board);
             assert!(report.self_consistent, "round {round} board {board}");
             assert!(!report.window.is_empty());
         }
     }
-    // A board the round does not have gives no battle.
-    let report = rerun(&ReportRequest {
-        match_file: file.clone(),
-        round: 2,
-        attempt: 0,
-        board: 5,
-        player: Slot(0),
-        digests: Vec::new(),
-        corrupt_tick: None,
-    });
-    assert!(!report.self_consistent);
-    assert!(report.window.is_empty());
+    // A board the round does not have, or one whose pair the re-run is not
+    // handed, gives no battle.
+    for (board, pairs) in [(5, pairs.as_slice()), (4, &pairs[..3]), (1, &[])] {
+        let report = rig.rerun_of((2, 0, board), pairs, &[Slot(0)]);
+        assert!(!report.self_consistent);
+        assert!(report.window.is_empty());
+    }
 }
 
 /// R16.6: "The pairs stand for the whole round: a player who goes out
@@ -681,13 +701,34 @@ fn r16_6_a_player_out_after_the_pairing_leaves_an_empty_side_on_their_board() {
     rig.ok(Command::Draft(DraftEdit::Buy {
         kind: UnitKind::Sniper,
     }));
+    // Section 16.8: until then the host's own board is in view.
+    let own_number = pairs
+        .iter()
+        .find(|pair| pair.seat0 == Slot(0) || pair.seat1 == Slot(0))
+        .expect("the host has a board")
+        .board;
+    assert_ne!(own_number, 1, "the test needs a host who is not on board 1");
+    assert_eq!(rig.board_in_view(), Some(own_number));
     receive(&mut rig.session, &Message::Surrender(Surrender { from: 0 }));
+    // Section 16.8: "a player who is out starts on board 1", though the
+    // pairs still give them a board.
+    assert_eq!(rig.board_in_view(), Some(1));
     rig.until_battle();
     // The pairs are those of the start of the build phase.
     assert_eq!(rig.pairs(), pairs);
     assert_eq!(rig.events_of(1, "pairings").len(), 1);
     let boards = rig.boards();
     assert_eq!(boards.len(), 4);
+    assert_eq!(rig.board_in_view(), Some(1));
+    let PhaseView::Battle(shown) = rig.phase() else {
+        panic!("not in a battle");
+    };
+    assert_eq!(shown.battle, &boards[0].battle, "the view is board 1's");
+    // Section 16.9: the host was out when the boards were created.
+    assert_eq!(
+        boards_created_from(&rig.session),
+        (pairs.clone(), vec![Slot(0)])
+    );
     let own = own_board(&boards, Slot(0));
     assert!(own.battle.units.iter().all(|unit| unit.owner != Slot(0)));
     assert_eq!(own.battle.players.len(), 1);
@@ -706,7 +747,93 @@ fn r16_6_a_player_out_after_the_pairing_leaves_an_empty_side_on_their_board() {
         result.winner_team,
         rig.state().player(other).map(|p| p.team)
     );
+    // Section 16.9: the host has no plan in the match file, and a replay
+    // of the file would pair the round without them. The re-run is handed
+    // the pairs the match used and builds every board again.
+    assert_eq!(match_file(&rig.session).rounds[0].plans.len(), 7);
+    for board in 1..=4u8 {
+        let report = rig.rerun_of((1, 0, board), &pairs, &[Slot(0)]);
+        assert!(report.self_consistent, "board {board}");
+        assert!(!report.window.is_empty());
+    }
     rig.verify();
     assert_eq!(rig.lp()[usize::from(other.0)], 3_000);
     assert_eq!(rig.lp()[0], 3_000);
+}
+
+/// Section 16.9: the re-run of a replayed round's board is handed "the
+/// players who were out when that attempt's boards were created (R16.6), a
+/// player who went out ... on its Result screen included". The host fields
+/// a Sniper in attempt 0, the round is not verified, and the host's
+/// `Surrender` reaches the flow while the Result screen shows: in attempt 1
+/// its board is fought
+/// without its units (R16.6), though its plan is in the match file. The
+/// re-run of that board reproduces attempt 1 only when it knows the host
+/// was out, and attempt 0 only when it knows nobody was.
+#[test]
+fn section_16_9_the_rerun_of_a_replay_knows_who_went_out_after_attempt_0() {
+    let mut rig = Rig::in_build_1();
+    let pairs = rig.pairs();
+    let own = pairs
+        .iter()
+        .find(|pair| pair.seat0 == Slot(0) || pair.seat1 == Slot(0))
+        .expect("the host has a board")
+        .board;
+    rig.ok(Command::Draft(DraftEdit::Buy {
+        kind: UnitKind::Sniper,
+    }));
+    rig.ok(Command::LockIn);
+    rig.until_battle();
+    let with_host = own_board(&rig.boards(), Slot(0)).battle.units.len();
+    assert_eq!(boards_created_from(&rig.session), (pairs.clone(), vec![]));
+    rig.until_result();
+    settle_round(&mut rig.session, AttemptStatus::NotVerified);
+    rig.step(0);
+    receive(&mut rig.session, &Message::Surrender(Surrender { from: 0 }));
+    // What attempt 0 was created from stands while its Result screen does.
+    assert_eq!(boards_created_from(&rig.session), (pairs.clone(), vec![]));
+
+    // R7.12: the round is fought again, with the same pairs.
+    rig.step(4_000);
+    rig.step(16);
+    rig.until_battle();
+    let PhaseView::Battle(battle) = rig.phase() else {
+        panic!("not in a battle");
+    };
+    assert_eq!((battle.round, battle.attempt), (1, 1));
+    assert_eq!(rig.pairs(), pairs);
+    assert_eq!(
+        boards_created_from(&rig.session),
+        (pairs.clone(), vec![Slot(0)])
+    );
+    let boards = rig.boards();
+    let replayed = own_board(&boards, Slot(0));
+    assert!(
+        replayed
+            .battle
+            .units
+            .iter()
+            .all(|unit| unit.owner != Slot(0))
+    );
+    let without_host = replayed.battle.units.len();
+    assert!(without_host < with_host);
+    rig.until_result();
+
+    let file = match_file(&rig.session);
+    assert_eq!(file.rounds[0].plans.len(), 8, "the host's plan is in it");
+    assert_eq!(file.rounds[0].attempts.len(), 2);
+    for (attempt, out, units) in [(0, vec![], with_host), (1, vec![Slot(0)], without_host)] {
+        for board in 1..=4u8 {
+            let report = rig.rerun_of((1, attempt, board), &pairs, &out);
+            assert!(report.self_consistent, "attempt {attempt} board {board}");
+        }
+        let report = rig.rerun_of((1, attempt, own), &pairs, &out);
+        assert_eq!(report.window[0].units.len(), units, "attempt {attempt}");
+    }
+    // Handed the wrong players, the re-run builds another board.
+    assert!(!rig.rerun_of((1, 1, own), &pairs, &[]).self_consistent);
+    assert!(
+        !rig.rerun_of((1, 0, own), &pairs, &[Slot(0)])
+            .self_consistent
+    );
 }

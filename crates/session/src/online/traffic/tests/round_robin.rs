@@ -552,11 +552,18 @@ fn ac75_eight_clients_play_seven_rounds_of_a_round_robin() {
 /// not verified on every client and replays every board as attempt 1
 /// (R16.8)."
 ///
-/// Only the two players of one board field an army, so the fault injection
-/// of client 3 (section 13.7: the lowest-ID living unit of every battle on
-/// that client, at tick 30) changes that one board: the other boards have
-/// no unit and are over after one tick. One mismatch report is asked for,
-/// for that board (section 16.9). The replay is corrupted again, so the
+/// The fault injection of client 3 (section 13.7) changes "the lowest-ID
+/// living unit in every battle on this client" at tick 30, so it cannot be
+/// aimed at one board: it changes every board whose battle reaches tick 30
+/// with a unit alive. Two boards field armies here. Board 2's battle runs
+/// past tick 30 and is the one that differs. Board 1's is a Sniper against
+/// a Sniper, over before tick 30, so the fault never reaches it: its
+/// digests, the final one included, are the same on every client, and it is
+/// fought again all the same. The other boards have no unit and are over
+/// after one tick. One mismatch report is asked for, for board 2 (section
+/// 16.9), and its re-run is handed the round's pairs and who was out. The
+/// game of a player of an empty board quits on the Result screen; they
+/// forfeit before the replay, so attempt 1's re-run is handed that player. The replay is corrupted again, so the
 /// match ends not verified (R7.12).
 #[test]
 fn ac76_one_corrupted_board_replays_every_board_as_attempt_1() {
@@ -570,6 +577,11 @@ fn ac76_one_corrupted_board_replays_every_board_as_attempt_1() {
     // board runs past tick 30 and is over soon after.
     table.buy(usize::from(fielded.seat0.0), UnitKind::Sniper, 380, 800);
     table.buy(usize::from(fielded.seat1.0), UnitKind::Scout, 300, 840);
+    // A Sniper each: they shoot each other at once (section 12.2).
+    let quick = pairs[0];
+    assert_eq!((quick.board, quick.copy), (1, false));
+    table.buy(usize::from(quick.seat0.0), UnitKind::Sniper, 380, 800);
+    table.buy(usize::from(quick.seat1.0), UnitKind::Sniper, 380, 800);
     fight_round(&mut table);
 
     for client in 0..8 {
@@ -592,13 +604,37 @@ fn ac76_one_corrupted_board_replays_every_board_as_attempt_1() {
             // Section 7.5: no life points change.
             assert!(lp.iter().all(|change| change.before == change.after));
         }
+        // Board 1 had units on both sides and was over before the tick of
+        // the fault injection.
+        let started = events_of(&table, client, 1, 0, "battle_started");
+        let EventKind::BattleStarted {
+            board: 1, units, ..
+        } = &started[0].kind
+        else {
+            panic!("{:?}", started[0]);
+        };
+        assert_eq!(units.len(), 2);
+        assert!(units.iter().all(|count| count.count > 0), "{units:?}");
+        let ended = events_of(&table, client, 1, 0, "battle_ended");
+        assert_eq!(ended.len(), 4);
+        let quick_end = ended
+            .iter()
+            .find(|event| matches!(event.kind, EventKind::BattleEnded { board: 1, .. }))
+            .and_then(|event| event.context.tick)
+            .expect("board 1 ended at a tick");
+        assert!(
+            quick_end > 1 && quick_end < 30,
+            "board 1 ended at {quick_end}"
+        );
         // The board that differed, and only that one.
         let honest = client != CORRUPTING;
         let mut differed = [false; 5];
+        let mut quick_last_same = 0;
         for event in events_of(&table, client, 1, 0, "digest_received") {
             let EventKind::DigestReceived {
                 board,
                 player,
+                last,
                 same,
                 ..
             } = event.kind
@@ -606,6 +642,14 @@ fn ac76_one_corrupted_board_replays_every_board_as_attempt_1() {
                 panic!("{event:?}");
             };
             let tick = event.context.tick.expect("a tick");
+            if board == quick.board {
+                // The populated board the fault did not reach stays `same`.
+                assert!(same, "client {client}: {event:?}");
+                if last {
+                    assert_eq!(tick, quick_end);
+                    quick_last_same += 1;
+                }
+            }
             let with_fault = honest == (usize::from(player.0) == CORRUPTING);
             assert_eq!(
                 same,
@@ -615,6 +659,7 @@ fn ac76_one_corrupted_board_replays_every_board_as_attempt_1() {
             differed[usize::from(board)] |= !same;
         }
         assert_eq!(differed, [false, false, true, false, false]);
+        assert_eq!(quick_last_same, 7, "every other player's final digest");
         // Section 16.9: "one report is written for each board that
         // differs", and its file name has the board.
         let me = &table.clients[client];
@@ -636,6 +681,10 @@ fn ac76_one_corrupted_board_replays_every_board_as_attempt_1() {
         let request = &me.reports[0];
         assert_eq!((request.round, request.attempt, request.board), (1, 0, 2));
         assert_eq!(request.player, Slot(client as u8));
+        // Section 16.9: the re-run is handed the round's pairs and the
+        // players out when the boards were created: nobody.
+        assert_eq!(request.pairs, pairs);
+        assert_eq!(request.out, []);
         // The re-run builds that board again from the match file, with
         // this client's fault injection, and reproduces what it sent.
         let report = crate::report::rerun(request);
@@ -651,13 +700,33 @@ fn ac76_one_corrupted_board_replays_every_board_as_attempt_1() {
         assert!(table_tick.is_some_and(|tick| tick > 30));
     }
 
+    // A player of an empty board goes out on the Result screen, where a
+    // surrender is refused (R7.21).
+    let leaver = [
+        pairs[2].seat0,
+        pairs[2].seat1,
+        pairs[3].seat0,
+        pairs[3].seat1,
+    ]
+    .into_iter()
+    .find(|slot| slot.0 != 0 && usize::from(slot.0) != CORRUPTING)
+    .expect("a player of an empty board who is neither");
+    // Their game quits: they are gone, and forfeit when the Result screen
+    // ends, before the replay (R7.12).
+    table.unplug(usize::from(leaver.0));
+    let staying: Vec<usize> = (0..8)
+        .filter(|client| *client != usize::from(leaver.0))
+        .collect();
+    table.run(FRAME_MS, 500);
+
     // "Every board is fought again as attempt 1": the pairs stand, and
     // each board has the seed of attempt 1.
     table.continue_all();
     let file = crate::match_flow::match_file(&table.clients[0].session);
     let plans = &file.rounds[0].plans;
-    for client in 0..8 {
+    for client in staying.iter().copied() {
         assert_eq!(table.battle_of(client), Some((1, 1)));
+        assert_eq!(out_on(&table, client), [leaver.0], "client {client}");
         assert_eq!(pairs_shown(&table, client), pairs);
         assert_eq!(events_of(&table, client, 1, 0, "pairings").len(), 1);
         assert!(events_of(&table, client, 1, 1, "pairings").is_empty());
@@ -682,7 +751,7 @@ fn ac76_one_corrupted_board_replays_every_board_as_attempt_1() {
     // R7.12: not verified again: no winner.
     table.until_results_final(150_000);
     table.continue_all();
-    for client in 0..8 {
+    for client in staying.iter().copied() {
         let end = table.end(client).expect("Game over");
         assert_eq!(end.outcome, MatchOutcome::NotVerified, "client {client}");
         assert_eq!(end.winner_team, None);
@@ -700,6 +769,17 @@ fn ac76_one_corrupted_board_replays_every_board_as_attempt_1() {
             .collect();
         assert_eq!(names.len(), 1);
         assert!(names[0].ends_with("-r1-a1-b2.json"), "{names:?}");
+        // Section 16.9: attempt 1's re-run is handed the same pairs and the
+        // player who went out before its boards were created.
+        let me = &table.clients[client];
+        assert_eq!(me.reports.len(), 2, "client {client}");
+        let request = &me.reports[1];
+        assert_eq!((request.round, request.attempt, request.board), (1, 1, 2));
+        assert_eq!(request.pairs, pairs);
+        assert_eq!(request.out, [leaver]);
+        let report = crate::report::rerun(request);
+        assert_eq!((report.board, report.first_bad_tick), (2, 30));
+        assert!(report.self_consistent, "client {client}");
     }
 }
 
@@ -815,5 +895,75 @@ fn section_16_5_a_digest_is_judged_by_its_board() {
     assert_eq!(
         judge(Some(&mut watch), &build, &digest_of(3, 4, 0, false)),
         Verdict::Kept
+    );
+}
+
+/// Section 16.5: "Two cases come before the board is looked at: a `Digest`
+/// from a player who is out is ignored whatever its board, since a player
+/// who is out is not compared with (R8.30); and a client whose own player
+/// is out ignores a `Digest` for a board it does not have, since it follows
+/// the host's phases (R7.7) and may not hold the round's pairs." Neither is
+/// a protocol error, so nobody is disconnected over it.
+#[test]
+fn section_16_5_a_player_who_is_out_is_judged_before_the_board() {
+    let with_out = |out: u8, boards: Vec<u8>| {
+        let Stage::Match(mut snap) = in_battle_2(boards) else {
+            unreachable!();
+        };
+        snap.players[usize::from(out)].out = true;
+        Stage::Match(snap)
+    };
+    let no_board = Verdict::Offence("Digest for a board the round does not have");
+
+    // The sender is out: ignored on a board the round has and on one it
+    // does not, and nothing is kept.
+    let stage = with_out(3, vec![1, 2, 3, 4]);
+    let mut watch = Watch::new(MatchId([7; 16]), 0);
+    for board in [0, 2, 5, 255] {
+        assert_eq!(
+            judge(Some(&mut watch), &stage, &digest_of(3, board, 30, false)),
+            Verdict::Ignore,
+            "board {board}"
+        );
+    }
+    assert!((1..=4).all(|board| {
+        watch
+            .battle
+            .board(board)
+            .is_none_or(|held| held.received.is_empty())
+    }));
+    // Another sender, who is in, is still held to the round's boards.
+    assert_eq!(
+        judge(Some(&mut watch), &stage, &digest_of(4, 5, 30, false)),
+        no_board
+    );
+
+    // The local player (slot 0) is out and holds three boards where the
+    // players still in fight four: a digest for the fourth is ignored, and
+    // one for a board this client has is kept as ever.
+    let stage = with_out(0, vec![1, 2, 3]);
+    let mut watch = Watch::new(MatchId([7; 16]), 0);
+    assert_eq!(
+        judge(Some(&mut watch), &stage, &digest_of(3, 4, 30, false)),
+        Verdict::Ignore
+    );
+    assert!(
+        watch
+            .battle
+            .board(4)
+            .is_none_or(|held| held.received.is_empty())
+    );
+    assert_eq!(
+        judge(Some(&mut watch), &stage, &digest_of(3, 2, 30, false)),
+        Verdict::Kept
+    );
+    // The other checks of R7.19 hold for a client that is out.
+    assert_eq!(
+        judge(Some(&mut watch), &stage, &digest_of(3, 2, 30, false)),
+        Verdict::Offence("a second Digest for the same round, attempt and tick")
+    );
+    assert_eq!(
+        judge(Some(&mut watch), &stage, &digest_of(3, 4, 31, false)),
+        Verdict::Offence("Digest whose tick is not a multiple of 30 and that is not last")
     );
 }

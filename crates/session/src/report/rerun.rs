@@ -44,9 +44,9 @@ const WINDOW_TICKS_BEFORE: u32 = 30;
 /// Where the request leaves something open, it reads as follows. When no
 /// received digest differs, the first bad tick is the local final tick (0
 /// without one), so that the window shows the end of the battle. When the
-/// battle cannot be built from the file (an unknown layout, a round,
-/// attempt or board the file does not give, a plan of the round that is not
-/// valid),
+/// battle cannot be built from the file (an unknown layout, a round or
+/// attempt the file does not give, a plan of the round that is not valid,
+/// in a round robin a board whose pair the request does not hold),
 /// the window is empty and the report is not self-consistent. The window
 /// ends early if the second run's battle ends before the first bad tick.
 pub fn rerun(request: &ReportRequest) -> MismatchReport {
@@ -61,14 +61,7 @@ pub fn rerun(request: &ReportRequest) -> MismatchReport {
         .copied()
         .collect();
     let last_sent_tick = sent.iter().map(|digest| digest.tick).max().unwrap_or(0);
-    let second_run = rebuild::battle_of(
-        &request.match_file,
-        request.round,
-        request.attempt,
-        request.board,
-        request.corrupt_tick,
-    )
-    .map(|battle| {
+    let second_run = rebuild::battle_of(request).map(|battle| {
         second_run::run(
             battle,
             request.corrupt_tick,

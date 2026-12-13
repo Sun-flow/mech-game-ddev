@@ -19,6 +19,7 @@
 //! lobby, [`open_online_lobby`] and [`seat_joiner`], which are written here
 //! because the lobby is this module's (treemom, 2026-12-10).
 
+use protocol::event::PairingBoard;
 use protocol::match_file::{AttemptStatus, OutReason};
 use protocol::message::{self as wire, AiBuilder, PhaseKind};
 use protocol::{MatchId, Message};
@@ -495,4 +496,29 @@ pub fn round_robin(session: &Session) -> Option<RoundRobinView<'_>> {
         Stage::Match(game) => game.round_robin_view(),
         Stage::Menu | Stage::Lobby(_) => None,
     }
+}
+
+/// Section 16.9: what the re-run of a mismatch report is handed of the
+/// round of a round robin whose boards are being fought or are on the
+/// Result screen: "the round's pairs (R16.4, R16.5) and the players who
+/// were out when that attempt's boards were created (R16.6)", the pairs in
+/// board order and the players in slot order. Both are empty outside such
+/// a round.
+pub(crate) fn boards_created_from(session: &Session) -> (Vec<PairingBoard>, Vec<Slot>) {
+    let Stage::Match(game) = &session.flow.stage else {
+        return (Vec::new(), Vec::new());
+    };
+    let boards = match &game.phase {
+        MatchPhase::Fight(fight) => fight.boards.as_ref(),
+        MatchPhase::Ban(_) | MatchPhase::Build(_) | MatchPhase::GameOver(_) => None,
+    };
+    boards.map_or_else(
+        || (Vec::new(), Vec::new()),
+        |boards| {
+            (
+                boards.boards.iter().map(|board| board.pair).collect(),
+                boards.out_at_start.clone(),
+            )
+        },
+    )
 }

@@ -20,25 +20,24 @@ use sim::{BattleState, LayoutId, Slot, WallLayoutId};
 use super::round_robin;
 use super::ticks::run_to_end;
 use crate::match_flow::ban_vote;
+use crate::report::request::ReportRequest;
 
-/// The battle of `round` and `attempt` of `file` as it was created (R8.14),
+/// The battle of the request's round and attempt as it was created (R8.14),
 /// before any tick and before the fault injection: in a round robin that of
-/// the board numbered `board` (R16.6), in every other mode the round's one
-/// battle, whose board is 0. `None` when the file does not give one: an
-/// unknown layout or wall layout, a round, attempt or board the file does
-/// not hold, rounds out of order, or a plan of that round that is not
-/// valid.
+/// the request's board (R16.6), in every other mode the round's one battle,
+/// whose board is 0. `None` when the request does not give one: an unknown
+/// layout or wall layout, a round or attempt the file does not hold, rounds
+/// out of order, a plan of that round that is not valid, or a board that is
+/// not the mode's.
 ///
-/// The battles of the earlier rounds that counted are run again to get
-/// their results, with the fault injection of `corrupt_tick`, as they ran
-/// on this client (section 13.7).
-pub(super) fn battle_of(
-    file: &MatchFile,
-    round: u32,
-    attempt: u8,
-    board: u8,
-    corrupt_tick: Option<u32>,
-) -> Option<BattleState> {
+/// Outside a round robin the battles of the earlier rounds that counted
+/// are run again to get their results, with the request's fault injection,
+/// as they ran on this client (section 13.7). A round robin's board needs
+/// no earlier result (section 16.9).
+pub(super) fn battle_of(request: &ReportRequest) -> Option<BattleState> {
+    let file = &request.match_file;
+    let (round, attempt, board) = (request.round, request.attempt, request.board);
+    let corrupt_tick = request.corrupt_tick;
     let layout = LayoutId::from_number(file.layout)?;
     if file.walls_in_use > WallLayoutId::MAX {
         return None;
@@ -46,7 +45,7 @@ pub(super) fn battle_of(
     let mut state = new_match(layout, WallLayoutId(file.walls_in_use));
     apply_ban_lists(&mut state, &file.match_id, &file.bans);
     if layout == LayoutId::Rr8 {
-        return round_robin::board_of(state, file, round, attempt, board, corrupt_tick);
+        return round_robin::board_of(state, request);
     }
     if board != 0 {
         return None;

@@ -1237,6 +1237,8 @@ fn section_13_4_the_report_rerun_is_a_function_of_the_recorded_inputs() {
             round: 2,
             attempt: 0,
             board: 0,
+            pairs: Vec::new(),
+            out: Vec::new(),
             player: Slot(1),
             digests,
             corrupt_tick: Some(60),

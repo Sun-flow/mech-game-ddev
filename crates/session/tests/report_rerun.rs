@@ -315,6 +315,8 @@ fn round_1_request(digests: Vec<ReportDigest>) -> ReportRequest {
         round: 1,
         attempt: 0,
         board: 0,
+        pairs: Vec::new(),
+        out: Vec::new(),
         player: Slot(0),
         digests,
         corrupt_tick: None,

@@ -34,8 +34,8 @@ pub use pacing::BattlePacer;
     reason = "called by the online module from package 23 on"
 )]
 pub(crate) use flow::{
-    Planning, open_online_lobby, open_online_lobby_on, player_gone, receive, seat_joiner,
-    settle_round,
+    Planning, boards_created_from, open_online_lobby, open_online_lobby_on, player_gone, receive,
+    seat_joiner, settle_round,
 };
 #[allow(
     unused_imports,

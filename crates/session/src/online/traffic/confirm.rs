@@ -151,6 +151,9 @@ pub(super) fn step(online: &mut Online, session: &mut Session) -> bool {
         return false;
     };
     battle.settled = true;
+    // Section 16.9: what a round robin's re-run is handed. Read before the
+    // flow is told, which may begin the replay with other players out.
+    let (pairs, out) = match_flow::boards_created_from(session);
     match_flow::settle_round(session, status);
 
     // R7.12 and R7.13: "the mismatch report is still written" when a
@@ -176,6 +179,8 @@ pub(super) fn step(online: &mut Online, session: &mut Session) -> bool {
             round: battle.round,
             attempt: battle.attempt,
             board: board.board,
+            pairs: pairs.clone(),
+            out: out.clone(),
             player: snap.local,
             digests,
             corrupt_tick: session.config.corrupt_tick,

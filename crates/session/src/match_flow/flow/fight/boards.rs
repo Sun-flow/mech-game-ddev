@@ -45,7 +45,11 @@ pub(in crate::match_flow::flow) struct Boards {
     pub(in crate::match_flow::flow) boards: Vec<Board>,
     /// The board the view of the match shows (section 16.8), as an index
     /// into `boards`.
-    shown: usize,
+    pub(in crate::match_flow::flow) shown: usize,
+    /// The players who were out when these boards were created (R16.6), in
+    /// slot order: the re-run of a mismatch report is handed them (section
+    /// 16.9).
+    pub(in crate::match_flow::flow) out_at_start: Vec<Slot>,
 }
 
 /// One board: the battle of one pair (R16.6).
@@ -150,6 +154,14 @@ impl Match {
             self.robin.history.fought(&self.state, &pairs);
         }
         let shown = self.board_in_view();
+        let mut out_at_start: Vec<Slot> = self
+            .state
+            .players
+            .iter()
+            .filter(|player| player.out)
+            .map(|player| player.slot)
+            .collect();
+        out_at_start.sort_unstable();
         let mut boards = Vec::with_capacity(pairs.len());
         for pair in &pairs {
             let (seed, mut battle) =
@@ -227,7 +239,11 @@ impl Match {
             previous: Vec::new(),
             continued: Vec::new(),
             ended: None,
-            boards: Some(Boards { boards, shown }),
+            boards: Some(Boards {
+                boards,
+                shown,
+                out_at_start,
+            }),
         }));
         self.log(
             ctx,
