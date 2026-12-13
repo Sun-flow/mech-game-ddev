@@ -798,3 +798,90 @@ fn r16_3_the_last_player_left_wins_whatever_the_points() {
         [surrendered, None, surrendered, surrendered]
     );
 }
+
+// ---------------------------------------------------------------------------
+// Plans of a player who goes out during the exchange (R7.9, Q316).
+// ---------------------------------------------------------------------------
+
+impl Client {
+    /// The local player locks in an empty plan and every other player
+    /// commits to an empty plan: the Reveal state begins.
+    fn all_committed(&mut self, round: u32) {
+        assert_eq!(self.session.command(Command::LockIn), Ok(()));
+        for slot in [0, 2, 3] {
+            let commitment = plan_commitment(
+                &ID,
+                round,
+                0,
+                PhaseKind::Build,
+                slot,
+                &nonce_of(slot),
+                &encode_round_plan(&RoundPlan::default()),
+            );
+            self.hear(Message::Commit(Commit {
+                from: slot,
+                round,
+                attempt: 0,
+                phase: PhaseKind::Build,
+                commitment,
+            }));
+        }
+        assert_eq!(self.phase(), PhaseName::Reveal);
+    }
+
+    /// The `Reveal` of the player in `slot`, with an empty plan.
+    fn hear_empty_reveal(&mut self, round: u32, slot: u8) {
+        self.hear(Message::Reveal(Reveal {
+            from: slot,
+            round,
+            attempt: 0,
+            phase: PhaseKind::Build,
+            nonce: nonce_of(slot),
+            plan: encode_round_plan(&RoundPlan::default()),
+        }));
+    }
+
+    /// The players whose plans were gone through, from `plan_revealed`.
+    fn revealed(&mut self) -> Vec<u8> {
+        self.step(0);
+        self.events
+            .iter()
+            .filter_map(|event| match &event.kind {
+                EventKind::PlanRevealed { player, .. } => Some(player.0),
+                _ => None,
+            })
+            .collect()
+    }
+}
+
+/// R7.9 (Q316): "A `Commit` or `Reveal` that arrives from a player who is
+/// out by then is ignored." Slot 3 surrenders, and its `Reveal` comes after
+/// the surrender: it is not gone through, so this client resolves the round
+/// as a client that resolved before that `Reveal` arrived does.
+#[test]
+fn r7_9_a_reveal_heard_after_its_sender_is_out_is_ignored() {
+    let mut client = Client::in_build_1();
+    client.all_committed(1);
+    client.hear_empty_reveal(1, 0);
+    client.hear(Message::Surrender(Surrender { from: 3 }));
+    client.hear_empty_reveal(1, 3);
+    assert_eq!(client.phase(), PhaseName::Reveal);
+    client.hear_empty_reveal(1, 2);
+    assert_eq!(client.phase(), PhaseName::Battle);
+    assert_eq!(client.revealed(), [0, 1, 2]);
+}
+
+/// R7.9 (Q316): "A plan revealed before its player went out stays and is
+/// applied with the others." treemom: "the board should still arrive to
+/// everyone, and then the surrender."
+#[test]
+fn r7_9_a_plan_revealed_before_its_player_went_out_stays() {
+    let mut client = Client::in_build_1();
+    client.all_committed(1);
+    client.hear_empty_reveal(1, 0);
+    client.hear_empty_reveal(1, 3);
+    client.hear(Message::Surrender(Surrender { from: 3 }));
+    client.hear_empty_reveal(1, 2);
+    assert_eq!(client.phase(), PhaseName::Battle);
+    assert_eq!(client.revealed(), [0, 1, 2, 3]);
+}

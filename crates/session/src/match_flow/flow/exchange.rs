@@ -220,9 +220,15 @@ impl Match {
     }
 
     /// R7.9: a `Reveal` arrived. It is of use only once every commitment is
-    /// in, from a player whose commitment is held, once.
+    /// in, from a player whose commitment is held, once, and only while that
+    /// player is in the match: one heard after its sender is out is ignored
+    /// (Q316), so every client, hearing the host's messages in one order,
+    /// goes through the same plans.
     pub(super) fn hear_reveal(&mut self, reveal: &wire::Reveal) {
         let slot = Slot(reveal.from);
+        if self.is_out(slot) {
+            return;
+        }
         let Some(exchange) = self.exchange_mut() else {
             return;
         };
@@ -367,6 +373,10 @@ impl Match {
         }
         for secret in secrets {
             let slot = Slot(secret.slot);
+            // R7.9: "the client of a player who is out sends neither".
+            if self.is_out(slot) {
+                continue;
+            }
             let message = Message::Reveal(wire::Reveal {
                 from: secret.slot,
                 round,
