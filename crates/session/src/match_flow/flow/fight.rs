@@ -1,5 +1,10 @@
 //! The battle of a round and its Result screen (SPECS.md sections 5.4 step
 //! 3, 6.7, 7.5 and 8.8, rules R7.12, R7.13 and R7.22).
+//!
+//! | File | Holds |
+//! | --- | --- |
+//! | `fight.rs` | The one battle of a duel or free-for-all round, and the Result screen of every mode |
+//! | `fight/boards.rs` | The battles of a round-robin round, one per board (R16.6 to R16.8) |
 
 use ai::LastRound;
 use protocol::event::{EventKind, LpChange, PhaseName, PlayerCount};
@@ -13,6 +18,7 @@ use sim::rules::{
 use sim::state::{BattleStatus, TickFrame, create_battle, step, write_state_bytes};
 use sim::{BattleEvent, BattleState, RoundResult, Slot, Unit, UnitId, Vec2};
 
+use self::boards::Boards;
 use super::Ctx;
 use super::game::{Match, MatchPhase, timer_ms};
 use super::placings::{OutHow, WentOut};
@@ -22,6 +28,8 @@ use crate::match_flow::fault::corrupt_if_due;
 use crate::match_flow::pacing::BattlePacer;
 use crate::output::PresentationEvent;
 use crate::view::{DamageRow, MatchEnd, PlayMode, RoundCheck, RoundSummary, TickDigest};
+
+mod boards;
 
 /// R6.28: a digest is taken after every tick whose new tick value is a
 /// multiple of this.
@@ -49,6 +57,31 @@ pub(super) struct Fight {
     continued: Vec<Slot>,
     /// The Result screen, once the battle is over on this client.
     pub(super) ended: Option<Ended>,
+    /// R16.6: in a round robin, the round's battles, one per board. Then
+    /// `battle`, `frame` and `previous` hold nothing: the state in view is
+    /// a board's ([`Fight::in_view`]). `None` in every other mode.
+    pub(super) boards: Option<Boards>,
+}
+
+impl Fight {
+    /// The battle state the view of the match shows, with where each of its
+    /// units stood one tick before (section 6.8): the round's one battle,
+    /// or in a round robin the board in view (section 16.8).
+    pub(super) fn in_view(&self) -> (&BattleState, &[(UnitId, Vec2)]) {
+        match self.boards.as_ref().and_then(Boards::in_view) {
+            Some(board) => (&board.battle, &board.previous),
+            None => (&self.battle, &self.previous),
+        }
+    }
+
+    /// How many ticks of the round's battle have run: in a round robin,
+    /// those of the board that ran longest (R16.7).
+    pub(super) fn ticks(&self) -> u32 {
+        match &self.boards {
+            Some(boards) => boards.ticks(),
+            None => self.battle.tick,
+        }
+    }
 }
 
 /// The Result screen of a battle that is over (section 10.7).
@@ -121,11 +154,13 @@ fn detail_event(battle: &BattleState, event: &BattleEvent) -> Option<EventKind> 
 
 /// Section 7.5: one digest of R6.28 of the battle in `context` (its match,
 /// round and attempt): said as `Digest` and written as `digest_sent`.
+/// `board` is 0, or in a round robin the board's number (section 16.5).
 /// Returns it with its tick, for the debug overlay.
 fn say_digest(
     ctx: &mut Ctx<'_>,
     from: Slot,
     context: EventContext,
+    board: u8,
     tick: u32,
     last: bool,
     digest: StateDigest,
@@ -134,7 +169,7 @@ fn say_digest(
         from: from.0,
         round: context.round.unwrap_or(0),
         attempt: context.attempt.unwrap_or(0),
-        board: 0,
+        board,
         tick,
         last,
         digest,
@@ -145,7 +180,7 @@ fn say_digest(
             ..context
         },
         kind: EventKind::DigestSent {
-            board: 0,
+            board,
             last,
             digest,
         },
@@ -164,6 +199,11 @@ impl Match {
         attempt: u8,
         nonces: Vec<Nonce>,
     ) {
+        // R16.6: a round of a round robin is one battle per board.
+        if self.is_round_robin() {
+            self.begin_boards(ctx, round, attempt, nonces);
+            return;
+        }
         let seed = round_seed(&self.match_id, round, attempt, &nonces);
         let mut battle = create_battle(&self.state, seed);
         // Section 13.7: "for 0: when the battle is created", before the
@@ -202,6 +242,7 @@ impl Match {
             previous: Vec::new(),
             continued: Vec::new(),
             ended: None,
+            boards: None,
         }));
         self.log(
             ctx,
@@ -224,6 +265,7 @@ impl Match {
             ctx,
             self.local_slot,
             self.context(),
+            0,
             0,
             false,
             digest,
@@ -268,6 +310,11 @@ impl Match {
         if fight.ended.is_some() {
             return;
         }
+        // R16.6: "session steps every board once per tick".
+        if fight.boards.is_some() {
+            self.run_board_ticks(ctx, due, shown);
+            return;
+        }
         let mut final_digest = None;
         for _ in 0..due {
             fight.previous.clear();
@@ -308,6 +355,7 @@ impl Match {
                     ctx,
                     self.local_slot,
                     context,
+                    0,
                     tick,
                     over,
                     digest,
@@ -341,6 +389,7 @@ impl Match {
                 ..context
             },
             kind: EventKind::BattleEnded {
+                board: 0,
                 survivors: count_per_player(&fight.battle, |unit| unit.alive),
                 digest,
             },
@@ -391,6 +440,12 @@ impl Match {
         let MatchPhase::Fight(fight) = &mut self.phase else {
             return;
         };
+        // R16.8: a round of a round robin is settled for every board at
+        // once.
+        if fight.boards.is_some() {
+            self.settle_boards(ctx, status);
+            return;
+        }
         let Some(ended) = &mut fight.ended else {
             return;
         };

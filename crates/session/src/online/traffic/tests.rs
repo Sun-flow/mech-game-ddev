@@ -16,6 +16,7 @@ mod api {
     };
 }
 mod larger;
+mod round_robin;
 #[path = "../../../tests/support/mod.rs"]
 mod support;
 

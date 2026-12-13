@@ -36,6 +36,7 @@ fn request(round: u32) -> ReportRequest {
         },
         round,
         attempt: 0,
+        board: 0,
         player: Slot(1),
         digests: Vec::new(),
         corrupt_tick: None,

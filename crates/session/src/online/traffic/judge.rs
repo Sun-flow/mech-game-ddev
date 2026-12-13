@@ -178,27 +178,36 @@ fn judge_digest(
     if !digest.last && !digest.tick.is_multiple_of(DIGEST_EVERY_TICKS) {
         return Verdict::Offence("Digest whose tick is not a multiple of 30 and that is not last");
     }
+    // Section 16.5: "a `Digest` for a board that the round does not have is
+    // a protocol error". Outside a round robin the round has board 0.
+    if !snap.boards.contains(&digest.board) {
+        return Verdict::Offence("Digest for a board the round does not have");
+    }
     let slot = Slot(digest.from);
-    if watch
-        .battle
-        .from(slot)
-        .any(|received| received.digest.tick == digest.tick)
-    {
+    if watch.battle.board(digest.board).is_some_and(|board| {
+        board
+            .from(slot)
+            .any(|received| received.digest.tick == digest.tick)
+    }) {
         return Verdict::Offence("a second Digest for the same round, attempt and tick");
     }
     // A player who is out is not compared with (R8.30).
     if !snap.is_in(slot) {
         return Verdict::Ignore;
     }
-    watch.battle.received.push(Received {
-        digest: ReportDigest {
-            player: slot,
-            tick: digest.tick,
-            last: digest.last,
-            digest: digest.digest,
-        },
-        same: None,
-    });
+    watch
+        .battle
+        .board_mut(digest.board)
+        .received
+        .push(Received {
+            digest: ReportDigest {
+                player: slot,
+                tick: digest.tick,
+                last: digest.last,
+                digest: digest.digest,
+            },
+            same: None,
+        });
     Verdict::Kept
 }
 

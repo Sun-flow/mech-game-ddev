@@ -1236,6 +1236,7 @@ fn section_13_4_the_report_rerun_is_a_function_of_the_recorded_inputs() {
             match_file,
             round: 2,
             attempt: 0,
+            board: 0,
             player: Slot(1),
             digests,
             corrupt_tick: Some(60),

@@ -314,6 +314,7 @@ fn round_1_request(digests: Vec<ReportDigest>) -> ReportRequest {
         match_file: round_1_file(),
         round: 1,
         attempt: 0,
+        board: 0,
         player: Slot(0),
         digests,
         corrupt_tick: None,

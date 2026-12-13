@@ -26,6 +26,9 @@ use sim::{LayoutId, MatchState, Slot};
 
 use self::game::{Match, MatchPhase, MatchStep, first_phase};
 use self::lobby::{Lobby, LobbyStep};
+pub use self::round_robin::{
+    PairingHistory, board_result, counted_units, create_board, half_turned,
+};
 pub use self::statistics::{at_battle_start, damage_rows};
 pub use self::vote::ban_vote;
 use super::record::MatchRecord;
@@ -34,7 +37,7 @@ use crate::draft::DraftPlan;
 use crate::output::Output;
 use crate::random::RandomSource;
 use crate::session::{Session, SessionConfig};
-use crate::view::Place;
+use crate::view::{Place, RoundRobinView};
 
 mod exchange;
 mod fight;
@@ -42,6 +45,8 @@ mod game;
 mod lobby;
 mod outcome;
 mod placings;
+mod robin;
+mod round_robin;
 mod statistics;
 #[cfg(test)]
 mod tests;
@@ -478,5 +483,16 @@ pub(crate) fn view(session: &Session) -> Place<'_> {
         Stage::Menu => Place::Menu,
         Stage::Lobby(lobby) => Place::Lobby(lobby.view()),
         Stage::Match(game) => Place::Match(game.view()),
+    }
+}
+
+/// What the screens of a round robin are shown besides the view of the
+/// match (SPECS.md section 16.8): the round's pairs, every board of the
+/// battle, and how each board of every round ended. `None` outside a match
+/// and in every other mode.
+pub fn round_robin(session: &Session) -> Option<RoundRobinView<'_>> {
+    match &session.flow.stage {
+        Stage::Match(game) => game.round_robin_view(),
+        Stage::Menu | Stage::Lobby(_) => None,
     }
 }

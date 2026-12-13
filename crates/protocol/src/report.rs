@@ -76,10 +76,16 @@ pub struct MismatchReport {
 /// The report's file name: `mismatch-XXXXXXXX-rN-aM.json`, with the first 8
 /// hexadecimal digits of the match ID, the round and the attempt. The
 /// `mismatch` event names it.
-pub fn report_file_name(match_id: &MatchId, round: u32, attempt: u8) -> String {
+///
+/// In a round robin the name gains the board, `mismatch-XXXXXXXX-rN-aM-bB.json`,
+/// "so that two boards of one round do not write the same file" (section
+/// 16.9); `board` 0, every other mode's, gives the name of section 13.4.
+pub fn report_file_name(match_id: &MatchId, round: u32, attempt: u8, board: u8) -> String {
     let [b0, b1, b2, b3, ..] = match_id.0;
-    format!(
-        "mismatch-{}-r{round}-a{attempt}.json",
-        to_hex(&[b0, b1, b2, b3])
-    )
+    let id = to_hex(&[b0, b1, b2, b3]);
+    if board == 0 {
+        format!("mismatch-{id}-r{round}-a{attempt}.json")
+    } else {
+        format!("mismatch-{id}-r{round}-a{attempt}-b{board}.json")
+    }
 }

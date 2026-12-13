@@ -17,14 +17,17 @@ use sim::rules::{
 use sim::state::create_battle;
 use sim::{BattleState, LayoutId, Slot, WallLayoutId};
 
+use super::round_robin;
 use super::ticks::run_to_end;
 use crate::match_flow::ban_vote;
 
 /// The battle of `round` and `attempt` of `file` as it was created (R8.14),
-/// before any tick and before the fault injection. `None` when the file
-/// does not give one: an unknown layout or wall layout, a round or attempt
-/// the file does not hold, rounds out of order, or a plan of that round that
-/// is not valid.
+/// before any tick and before the fault injection: in a round robin that of
+/// the board numbered `board` (R16.6), in every other mode the round's one
+/// battle, whose board is 0. `None` when the file does not give one: an
+/// unknown layout or wall layout, a round, attempt or board the file does
+/// not hold, rounds out of order, or a plan of that round that is not
+/// valid.
 ///
 /// The battles of the earlier rounds that counted are run again to get
 /// their results, with the fault injection of `corrupt_tick`, as they ran
@@ -33,6 +36,7 @@ pub(super) fn battle_of(
     file: &MatchFile,
     round: u32,
     attempt: u8,
+    board: u8,
     corrupt_tick: Option<u32>,
 ) -> Option<BattleState> {
     let layout = LayoutId::from_number(file.layout)?;
@@ -41,6 +45,12 @@ pub(super) fn battle_of(
     }
     let mut state = new_match(layout, WallLayoutId(file.walls_in_use));
     apply_ban_lists(&mut state, &file.match_id, &file.bans);
+    if layout == LayoutId::Rr8 {
+        return round_robin::board_of(state, file, round, attempt, board, corrupt_tick);
+    }
+    if board != 0 {
+        return None;
+    }
     for file_round in &file.rounds {
         begin_round(&mut state);
         if state.round != file_round.round {
@@ -52,11 +62,17 @@ pub(super) fn battle_of(
                 .attempts
                 .iter()
                 .find(|held| held.attempt == attempt)?;
-            let seed = round_seed(&file.match_id, round, attempt, &nonces?);
+            let seed = round_seed(&file.match_id, round, attempt, &only_nonces(&nonces?));
             return Some(create_battle(&state, seed));
         }
         if let Some(nonces) = nonces {
-            count_verified_attempt(&mut state, file, file_round, &nonces, corrupt_tick);
+            count_verified_attempt(
+                &mut state,
+                file,
+                file_round,
+                &only_nonces(&nonces),
+                corrupt_tick,
+            );
         }
     }
     None
@@ -85,10 +101,13 @@ fn apply_ban_lists(state: &mut MatchState, match_id: &MatchId, bans: &[FilePlan]
 
 /// R7.9 and R7.11: each revealed plan of a round, in slot order, is decoded,
 /// validated and applied; a player whose plan is not valid is out. The
-/// nonces of the plans applied, in slot order, or `None` when a plan was
-/// not valid and the battle was not run. A plan of a player who is not in
-/// the match is not looked at.
-fn apply_round_plans(state: &mut MatchState, plans: &[FilePlan]) -> Option<Vec<Nonce>> {
+/// nonces of the plans applied, each with its player, in slot order, or
+/// `None` when a plan was not valid and the battle was not run. A plan of a
+/// player who is not in the match is not looked at.
+pub(super) fn apply_round_plans(
+    state: &mut MatchState,
+    plans: &[FilePlan],
+) -> Option<Vec<(Slot, Nonce)>> {
     let mut nonces = Vec::new();
     let mut all_valid = true;
     for revealed in plans {
@@ -100,7 +119,7 @@ fn apply_round_plans(state: &mut MatchState, plans: &[FilePlan]) -> Option<Vec<N
             .ok()
             .is_some_and(|plan| apply_plan(state, slot, &plan).is_ok());
         if applied {
-            nonces.push(revealed.nonce);
+            nonces.push((slot, revealed.nonce));
         } else {
             all_valid = false;
             put_out(state, slot);
@@ -131,8 +150,14 @@ fn count_verified_attempt(
     apply_round_result(state, &round_result(&battle));
 }
 
+/// The nonces alone, in the order given: what the round seed of R7.9 is
+/// made from.
+fn only_nonces(nonces: &[(Slot, Nonce)]) -> Vec<Nonce> {
+    nonces.iter().map(|(_, nonce)| *nonce).collect()
+}
+
 /// Whether the player in `slot` is in the match and not out.
-fn is_in(state: &MatchState, slot: Slot) -> bool {
+pub(super) fn is_in(state: &MatchState, slot: Slot) -> bool {
     state.player(slot).is_some_and(|player| !player.out)
 }
 

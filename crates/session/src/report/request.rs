@@ -20,10 +20,14 @@ pub struct ReportRequest {
     pub round: u32,
     /// The attempt.
     pub attempt: u8,
+    /// The board that differed: 0 outside a round robin, where the round
+    /// has one battle; in a round robin one request is made for each board
+    /// that differs (section 16.9).
+    pub board: u8,
     /// The local slot: the report's `player`.
     pub player: Slot,
     /// Every digest sent (with the local slot) and received in the round and
-    /// attempt.
+    /// attempt, for that board.
     pub digests: Vec<ReportDigest>,
     /// Fault injection (section 13.7): the tick of `--debug-corrupt`, which
     /// applies to the re-run as to every battle on this client.

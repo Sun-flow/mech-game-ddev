@@ -437,6 +437,8 @@ pub enum EventKind {
     },
     /// Every digest received, once compared. `tick` is in the context.
     DigestReceived {
+        /// The board: 0 outside a round robin (section 16.9).
+        board: u8,
         /// The player who sent it.
         player: Slot,
         /// Whether it is their final one.
@@ -446,8 +448,11 @@ pub enum EventKind {
         /// Whether it equals the local one.
         same: bool,
     },
-    /// The battle is over. `tick` is in the context.
+    /// The battle is over; in a round robin, one per board. `tick` is in the
+    /// context.
     BattleEnded {
+        /// The board: 0 outside a round robin (section 16.9).
+        board: u8,
         /// The living units of each player.
         survivors: Vec<PlayerCount>,
         /// The final digest.

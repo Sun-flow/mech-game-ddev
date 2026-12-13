@@ -7,8 +7,9 @@
 
 use proptest::prelude::*;
 use protocol::hash::{
-    Commitment, MatchId, Nonce, StateDigest, ai_nonce, ai_seed, ban_order_seed, entity_hash,
-    from_hex, plan_commitment, random_wall_layout, round_seed, state_digest, to_hex, walls_in_use,
+    Commitment, MatchId, Nonce, StateDigest, ai_nonce, ai_seed, ban_order_seed, board_seed,
+    entity_hash, from_hex, pairs_seed, plan_commitment, random_wall_layout, round_digest,
+    round_seed, state_digest, to_hex, walls_in_use,
 };
 use protocol::message::PhaseKind;
 use sim::{LayoutId, WallLayoutId};
@@ -362,6 +363,109 @@ fn r16_10_ban_order_seed_hashes_the_match() {
     let expected = first_8_as_u64(blake3_of(&[b"mgd/bans/1", &match_id.0]));
     assert_eq!(ban_order_seed(&match_id), expected);
     assert_ne!(ban_order_seed(&MatchId([7; 16])), expected);
+}
+
+/// R16.4: "Seed a xoshiro256++ generator (R6.23) with the first 8 bytes, as
+/// a little-endian `u64`, of BLAKE3(`mgd/pairs/1`, `match_id`, `round` as
+/// `u32` little-endian)."
+#[test]
+fn r16_4_pairs_seed_hashes_match_and_round() {
+    let match_id = sample_match_id();
+    let expected = first_8_as_u64(blake3_of(&[
+        b"mgd/pairs/1",
+        &match_id.0,
+        &[0x2C, 0x01, 0x00, 0x00],
+    ]));
+    assert_eq!(pairs_seed(&match_id, 300), expected);
+    assert_ne!(pairs_seed(&match_id, 301), expected);
+    assert_ne!(pairs_seed(&MatchId([7; 16]), 300), expected);
+    // It is no other seed of the protocol with the same inputs.
+    assert_ne!(
+        pairs_seed(&match_id, 300),
+        round_seed(&match_id, 300, 0, &[])
+    );
+    assert_ne!(pairs_seed(&match_id, 300), ban_order_seed(&match_id));
+}
+
+/// R16.6: "Each battle has its own seed: the first 8 bytes, as a
+/// little-endian `u64`, of BLAKE3(`mgd/board/1`, `match_id`, `round` as `u32`
+/// little-endian, `attempt` as one byte, the board number as one byte, the N
+/// of the pair's two players in slot order, or for a copy the N of the real
+/// player and then that of the copied player)"; "a player with no plan
+/// applied this round adds no N".
+#[test]
+fn r16_6_board_seed_hashes_match_round_attempt_board_and_the_nonces_in_order() {
+    let match_id = sample_match_id();
+    let (first, second) = (Nonce([0xA1; 32]), Nonce([0xB2; 32]));
+    let expected = first_8_as_u64(blake3_of(&[
+        b"mgd/board/1",
+        &match_id.0,
+        &7_u32.to_le_bytes(),
+        &[1],
+        &[3],
+        &[0xA1; 32],
+        &[0xB2; 32],
+    ]));
+    assert_eq!(board_seed(&match_id, 7, 1, 3, &[first, second]), expected);
+    // Every input counts: the round, the attempt, the board, each nonce and
+    // their order.
+    assert_ne!(board_seed(&match_id, 8, 1, 3, &[first, second]), expected);
+    assert_ne!(board_seed(&match_id, 7, 0, 3, &[first, second]), expected);
+    assert_ne!(board_seed(&match_id, 7, 1, 4, &[first, second]), expected);
+    assert_ne!(board_seed(&match_id, 7, 3, 1, &[first, second]), expected);
+    assert_ne!(board_seed(&match_id, 7, 1, 3, &[second, first]), expected);
+    assert_ne!(board_seed(&match_id, 7, 1, 3, &[first]), expected);
+    assert_ne!(
+        board_seed(&MatchId([7; 16]), 7, 1, 3, &[first, second]),
+        expected
+    );
+    // One nonce, or none, for players with no plan applied this round.
+    assert_eq!(
+        board_seed(&match_id, 7, 0, 2, &[first]),
+        first_8_as_u64(blake3_of(&[
+            b"mgd/board/1",
+            &match_id.0,
+            &7_u32.to_le_bytes(),
+            &[0],
+            &[2],
+            &[0xA1; 32],
+        ]))
+    );
+    assert_eq!(
+        board_seed(&match_id, 7, 0, 2, &[]),
+        first_8_as_u64(blake3_of(&[
+            b"mgd/board/1",
+            &match_id.0,
+            &7_u32.to_le_bytes(),
+            &[0],
+            &[2],
+        ]))
+    );
+    // It is not the round seed of the same nonces (R7.9).
+    assert_ne!(
+        board_seed(&match_id, 7, 1, 3, &[first, second]),
+        round_seed(&match_id, 7, 1, &[first, second])
+    );
+}
+
+/// Section 16.9: an attempt of a round robin holds, as `digest`, "the first
+/// 16 bytes of BLAKE3(`mgd/round/1`, every board's final digest in board
+/// order, 16 bytes each)".
+#[test]
+fn section_16_9_round_digest_hashes_the_boards_final_digests_in_board_order() {
+    let boards = [
+        StateDigest([0x11; 16]),
+        StateDigest([0x22; 16]),
+        StateDigest([0x33; 16]),
+    ];
+    let hash = blake3_of(&[b"mgd/round/1", &[0x11; 16], &[0x22; 16], &[0x33; 16]]);
+    assert_eq!(round_digest(&boards).0[..], hash[..16]);
+    // The order of the boards counts, and so does each board.
+    let swapped = [boards[1], boards[0], boards[2]];
+    assert_ne!(round_digest(&swapped), round_digest(&boards));
+    assert_ne!(round_digest(&boards[..2]), round_digest(&boards));
+    // One board's digest is not passed through unchanged.
+    assert_ne!(round_digest(&boards[..1]), boards[0]);
 }
 
 proptest! {

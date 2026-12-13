@@ -345,13 +345,13 @@ fn decoded_id(path: &Path) -> Option<MatchId> {
     Some(decode_match_file(&fs::read(path).ok()?).ok()?.match_id)
 }
 
-/// The mismatch reports of a match, by round and then attempt.
+/// The mismatch reports of a match, by round, then attempt, then board.
 fn reports_of(folders: &DataFolders, digits: &str) -> Vec<OfferedSource> {
-    let mut reports: Vec<((u32, u32), String)> = files::entry_names(&folders.reports)
+    let mut reports: Vec<((u32, u32, u32), String)> = files::entry_names(&folders.reports)
         .into_iter()
         .filter_map(|name| {
-            let (id, round, attempt) = report_parts(&name)?;
-            (id == digits).then_some(((round, attempt), name))
+            let (id, round, attempt, board) = report_parts(&name)?;
+            (id == digits).then_some(((round, attempt, board), name))
         })
         .collect();
     reports.sort();
@@ -361,12 +361,15 @@ fn reports_of(folders: &DataFolders, digits: &str) -> Vec<OfferedSource> {
         .collect()
 }
 
-/// The 8 digits, the round and the attempt of a report's name,
-/// `mismatch-XXXXXXXX-rN-aM.json`.
-fn report_parts(name: &str) -> Option<(&str, u32, u32)> {
+/// The 8 digits, the round, the attempt and the board of a report's name:
+/// `mismatch-XXXXXXXX-rN-aM.json`, whose board is 0, or
+/// `mismatch-XXXXXXXX-rN-aM-bB.json` for a board of a round robin (section
+/// 16.9).
+fn report_parts(name: &str) -> Option<(&str, u32, u32, u32)> {
     let stem = name.strip_prefix("mismatch-")?.strip_suffix(".json")?;
     let mut parts = stem.split('-');
     let (id, round, attempt) = (parts.next()?, parts.next()?, parts.next()?);
+    let board = parts.next();
     if parts.next().is_some() || id.len() != 8 || !id.bytes().all(|b| b.is_ascii_hexdigit()) {
         return None;
     }
@@ -377,7 +380,11 @@ fn report_parts(name: &str) -> Option<(&str, u32, u32)> {
         }
         digits.parse::<u32>().ok()
     };
-    Some((id, number(round, 'r')?, number(attempt, 'a')?))
+    let board = match board {
+        Some(text) => number(text, 'b')?,
+        None => 0,
+    };
+    Some((id, number(round, 'r')?, number(attempt, 'a')?, board))
 }
 
 /// Whether the text of a diagnostics file holds the line that marks network
