@@ -250,7 +250,10 @@ fn section_16_9_the_harness_fixtures_are_the_live_matches() {
             "{name}.mgm is not the live match's file: run this test with MECH_WRITE_FIXTURES=1"
         );
         assert_eq!(
-            std::fs::read_to_string(&numbers_path).expect("the fixture"),
+            // A Windows checkout may turn the line ends into CR LF.
+            std::fs::read_to_string(&numbers_path)
+                .expect("the fixture")
+                .replace("\r\n", "\n"),
             numbers,
             "{name}.txt is not the live match's numbers: run this test with MECH_WRITE_FIXTURES=1"
         );
