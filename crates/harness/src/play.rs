@@ -1,6 +1,7 @@
 //! `mech-harness play --seed N --rounds R --builder A --builder B --out FILE`
 //! (SPECS.md section 13.5): an offline match between two AI players, played
-//! by `session` and written as its match file.
+//! by `session` and written as its match file. With `--layout ffa-4` or
+//! `--layout rr-8` every seat of that layout is an AI (section 16.9).
 
 use std::path::PathBuf;
 
@@ -8,7 +9,7 @@ use protocol::MatchFile;
 use protocol::match_file::{MatchOutcome, encode_match_file};
 use protocol::message::AiBuilder;
 use session::{RandomSource, Session, SessionConfig};
-use sim::Rng;
+use sim::{LayoutId, Rng};
 
 use crate::{GAME_VERSION, usage};
 
@@ -27,6 +28,8 @@ struct PlayArgs {
     seed: u64,
     rounds: u32,
     builders: [AiBuilder; 2],
+    /// Section 16.9: "without it the layout is `duel`".
+    layout: LayoutId,
     out: PathBuf,
 }
 
@@ -52,12 +55,14 @@ pub fn play_command(args: &[String]) -> u8 {
 
 /// Reads the options, in any order: `--seed` a decimal `u64`, `--rounds` a
 /// decimal number from 1, `--builder` twice (slot 0's first), each `random`
-/// or `counter`, and `--out` once. Anything else is not understood.
+/// or `counter`, `--out` once, and `--layout` at most once: `duel`, `ffa-4`
+/// or `rr-8` (section 16.9). Anything else is not understood.
 fn parse(args: &[String]) -> Option<PlayArgs> {
     let mut seed = None;
     let mut rounds = None;
     let mut builders = Vec::new();
     let mut out = None;
+    let mut layout = None;
     let mut rest = args.iter();
     while let Some(option) = rest.next() {
         let value = rest.next()?;
@@ -68,6 +73,7 @@ fn parse(args: &[String]) -> Option<PlayArgs> {
             }
             "--builder" if builders.len() < 2 => builders.push(builder(value)?),
             "--out" if out.is_none() => out = Some(PathBuf::from(value)),
+            "--layout" if layout.is_none() => layout = Some(layout_named(value)?),
             _ => return None,
         }
     }
@@ -78,6 +84,7 @@ fn parse(args: &[String]) -> Option<PlayArgs> {
         seed: seed?,
         rounds: rounds?,
         builders: [*a, *b],
+        layout: layout.unwrap_or(LayoutId::Duel),
         out: out?,
     })
 }
@@ -91,6 +98,17 @@ fn builder(name: &str) -> Option<AiBuilder> {
     }
 }
 
+/// A layout's name on the command line (sections 12.5 and 16.1): one a
+/// match is played on.
+fn layout_named(name: &str) -> Option<LayoutId> {
+    match name {
+        "duel" => Some(LayoutId::Duel),
+        "ffa-4" => Some(LayoutId::Ffa4),
+        "rr-8" => Some(LayoutId::Rr8),
+        _ => None,
+    }
+}
+
 /// Plays the match until it is decided or `rounds` rounds were played, and
 /// returns its last match file. `None` if the session refused to start or
 /// stopped moving.
@@ -100,7 +118,9 @@ fn play(asked: &PlayArgs) -> Option<MatchFile> {
         corrupt_tick: None,
     };
     let mut session = Session::new(config, Box::new(SeededSource::new(asked.seed)));
-    session.start_ai_only_match(asked.builders).ok()?;
+    session
+        .start_ai_only_match_on(asked.layout, asked.builders)
+        .ok()?;
     let mut now_ms = 0;
     let mut quiet_updates = 0;
     while quiet_updates < MOST_UPDATES_PER_ROUND {

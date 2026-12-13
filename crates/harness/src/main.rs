@@ -35,9 +35,10 @@ usage:
   mech-harness feedback FILE DIR           print a feedback file's codes and write its files into DIR
   mech-harness scenario NAME               run a golden scenario and print its digests
   mech-harness scenario --list             print the names of the golden scenarios
-  mech-harness play --seed N --rounds R --builder A --builder B --out FILE
-                                           play a match of two AI players (A and B: random
-                                           or counter) and write its match file
+  mech-harness play --seed N --rounds R --builder A --builder B --out FILE [--layout L]
+                                           play a match of AI players (A and B: random or
+                                           counter; L: duel, ffa-4 or rr-8) and write its
+                                           match file
   mech-harness balance SUITE [--seeds N] [--budget G] [--walls W] [--csv FILE]
                                            run a balance suite (matrix, techs, mixes or a
                                            JSON file) of headless battles and print its tables
