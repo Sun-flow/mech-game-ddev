@@ -66,18 +66,9 @@ impl Match {
         let last = self.last_check?;
         // While a round is replayed its summary reads "not finished" again,
         // so the status of the attempt that just finished counts too.
-        let any = |status| {
-            last.status == status || self.summaries.iter().any(|round| round.status == status)
-        };
-        let status = if any(AttemptStatus::NotVerified) {
-            AttemptStatus::NotVerified
-        } else if any(AttemptStatus::NotConfirmed) {
-            AttemptStatus::NotConfirmed
-        } else {
-            AttemptStatus::Verified
-        };
+        let rounds = self.summaries.iter().map(|round| round.status);
         Some(MatchCheck {
-            status,
+            status: match_status(rounds.chain([last.status])),
             digest: last.digest,
         })
     }
@@ -150,14 +141,12 @@ impl Match {
                 speed_in_use,
             });
         };
-        let confirmation = match ended.status {
+        let confirmation = if self.mode == PlayMode::AgainstAi {
             // Section 4.3: against the AI "there is nobody to compare
             // with".
-            _ if self.mode == PlayMode::AgainstAi => Confirmation::ComputedLocally,
-            None | Some(AttemptStatus::NotFinished) => Confirmation::Checking,
-            Some(AttemptStatus::Verified) => Confirmation::Verified,
-            Some(AttemptStatus::NotVerified) => Confirmation::NotVerified,
-            Some(AttemptStatus::NotConfirmed) => Confirmation::NotConfirmed,
+            Confirmation::ComputedLocally
+        } else {
+            confirmation_of(ended.status)
         };
         let clock = if ended.status.is_none() {
             ResultClock::NotStarted
@@ -206,5 +195,32 @@ impl Match {
             surrender: self.surrender_blocked().map_or(Ok(()), Err),
             leaving_forfeits: self.local_is_person() && !settled && !self.others_are_gone(),
         }
+    }
+}
+
+/// Section 13.7, the overlay's match line, from the status of each attempt
+/// that finished: "verified while every finished round was; otherwise not
+/// verified if the last attempt of some round was not verified, and not
+/// confirmed if none was but one was not confirmed".
+pub(crate) fn match_status(statuses: impl IntoIterator<Item = AttemptStatus>) -> AttemptStatus {
+    let mut status = AttemptStatus::Verified;
+    for held in statuses {
+        match held {
+            AttemptStatus::NotVerified => return AttemptStatus::NotVerified,
+            AttemptStatus::NotConfirmed => status = AttemptStatus::NotConfirmed,
+            AttemptStatus::Verified | AttemptStatus::NotFinished => {}
+        }
+    }
+    status
+}
+
+/// Section 10.7: the Result screen's status line for the status a round
+/// has where results are compared: checking until it has one.
+pub(crate) fn confirmation_of(status: Option<AttemptStatus>) -> Confirmation {
+    match status {
+        None | Some(AttemptStatus::NotFinished) => Confirmation::Checking,
+        Some(AttemptStatus::Verified) => Confirmation::Verified,
+        Some(AttemptStatus::NotVerified) => Confirmation::NotVerified,
+        Some(AttemptStatus::NotConfirmed) => Confirmation::NotConfirmed,
     }
 }
