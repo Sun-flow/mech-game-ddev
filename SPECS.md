@@ -1273,7 +1273,7 @@ It prints one line per budget (the name, the measured value, the limit, and "ok"
 
 **`mech-bench steps`** (Q293) reports where a tick's time goes and judges nothing.
 For `duel-2000` and then `ffa-5000` it runs the same 30 untimed ticks and then times the scenario's run, reading the clock after each part of the tick through the hook of section 6.6.
-For each scenario it prints a heading with the number of ticks timed, one line per part in the tick's order (the part's name, its average time per tick, and its share of the whole tick in percent with one decimal) and a line for the total, which is the sum of the parts.
+For each scenario it prints a heading with the number of ticks timed, one line per part in the tick's order (the part's name, its average time per tick, and its share of the whole tick in percent with one decimal) and a line for the total, the average time of the whole tick: the parts are added up before the average is taken, so the total can differ from the sum of the printed lines in its last digits.
 The shares are rounded so that they add up to 100.0.
 It exits with status 0 whatever the times are.
 `mech-bench` with no argument does not run it, so the ticks of the budgets are timed without the hook's clock reads.
@@ -1286,7 +1286,7 @@ At the end it prints the window's size in pixels, the number of frames, the medi
 The budget is judged on a 1,920 x 1,080 display.
 **The frame's phases (Q293).** The bench scene also times the phases of every counted frame, as the frame of section 5.4 runs them: `input` (step 1), `update` (steps 2 and 3, with the battle ticks), `camera` (step 4), `interface` (laying out the screen), `world` (starting the frame's drawing and drawing the arena), `interface-draw` (turning the interface's shapes into triangles and drawing them), `present`, and `other` (what of the frame's time is in none of these).
 `game` reads its clock between its own calls; `session`, `camera`, `ui` and `render` are not timed from inside (R5.3).
-Between the limit and the verdict the result has the line `average`, the mean frame time; one line per phase, `phase NAME`, with its average time per frame and its share of the frame time in percent with one decimal, the shares rounded so that they add up to 100.0; and the line `view-build`, the average time of building the view that is shown, once.
+Between the limit and the verdict the result has the line `average`, the mean frame time, taken as the phases and `other` added up; one line per phase, `phase NAME`, with its average time per frame and its share of the frame time in percent with one decimal, the shares rounded so that they add up to 100.0; and the line `view-build`, the average time of building the view that is shown, once.
 A frame builds that view in several of its phases, so the scene builds it one more time after each frame's time has been taken, and times that.
 None of these lines changes the exit status, and outside the bench scene no frame is timed this way.
 
