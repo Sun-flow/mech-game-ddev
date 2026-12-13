@@ -257,6 +257,7 @@ fn every_command() -> Vec<(Command, &'static str)> {
             }),
             "10.3 Match settings",
         ),
+        (Command::SetLayout(LayoutId::Ffa4), "16.8 Mode"),
         (Command::StartMatch, "10.3 Start match"),
         (
             Command::AddAi { slot: Slot(1) },
@@ -293,7 +294,7 @@ fn every_command() -> Vec<(Command, &'static str)> {
 #[test]
 fn sections_4_1_and_10_every_player_action_is_a_command() {
     let commands = every_command();
-    assert_eq!(commands.len(), 23);
+    assert_eq!(commands.len(), 24);
     for (command, _named_in) in &commands {
         match command {
             Command::Host { .. }
@@ -304,6 +305,7 @@ fn sections_4_1_and_10_every_player_action_is_a_command() {
             | Command::SetColour(_)
             | Command::SetReady(_)
             | Command::SetMatchSettings(_)
+            | Command::SetLayout(_)
             | Command::StartMatch
             | Command::AddAi { .. }
             | Command::RemoveAi { .. }

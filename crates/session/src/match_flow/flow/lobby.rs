@@ -4,7 +4,7 @@ use protocol::message::{
     self as wire, AiBuilder, LobbyState, MatchSettings, Seat, SeatKind, WALLS_OFF, WALLS_RANDOM,
 };
 use protocol::{MatchId, Message};
-use sim::{LayoutId, Slot};
+use sim::{LayoutId, Slot, WallLayoutId};
 
 use super::Ctx;
 use crate::command::{Command, Refusal, StartBlocked};
@@ -68,6 +68,16 @@ fn name_in_seat(name: &str, slot: u8) -> String {
     } else {
         name
     }
+}
+
+/// R16.1: whether a lobby on the layout numbered `layout` can hold the
+/// `walls` setting: "0 (off), a wall layout the chosen layout allows, or 6
+/// (random)".
+fn walls_setting_allowed(layout: u8, walls: u8) -> bool {
+    walls == WALLS_OFF
+        || walls == WALLS_RANDOM
+        || LayoutId::from_number(layout)
+            .is_some_and(|layout| sim::data::layout(layout).allows_walls(WallLayoutId(walls)))
 }
 
 /// Section 7.2: a seat nobody sits in has no name and colour 0.
@@ -277,6 +287,93 @@ impl Lobby {
         Ok(())
     }
 
+    /// Section 16.5: the owner of the lobby chooses `layout`: "the host
+    /// changes `layout` like any setting, which clears every `ready`", and
+    /// the new `Lobby` says it. The lobby then has one seat per seat of the
+    /// layout: a seat the layout adds is empty, and "its AI seats beyond
+    /// its seat count are removed". A person keeps their seat: a layout
+    /// that has no seat for one of them cannot be chosen
+    /// ([`crate::view::LobbyView::can_choose_layout`]). A `walls` setting
+    /// the layout does not allow becomes off (R16.1). Against the AI with
+    /// no network "every seat but the player's is then an AI again"
+    /// (section 16.4). Choosing the layout the lobby already has changes
+    /// nothing.
+    fn set_layout(&mut self, ctx: &mut Ctx<'_>, layout: LayoutId) -> Result<(), Refusal> {
+        if !self.view().can_choose_layout(layout) {
+            return Err(Refusal::NotNow);
+        }
+        if self.state.layout == layout as u8 {
+            return Ok(());
+        }
+        self.state.layout = layout as u8;
+        let count = u8::try_from(sim::data::layout(layout).seats.len()).unwrap_or(u8::MAX);
+        let mut held = std::mem::take(&mut self.state.seats);
+        self.state.seats = (0..count)
+            .map(
+                |slot| match held.iter().position(|seat| seat.slot == slot) {
+                    Some(index) => held.swap_remove(index),
+                    None => empty(slot),
+                },
+            )
+            .collect();
+        if self.mode == PlayMode::AgainstAi {
+            self.seat_ai_opponents(layout);
+        }
+        if !walls_setting_allowed(self.state.layout, self.state.settings.walls) {
+            self.state.settings.walls = WALLS_OFF;
+        }
+        self.clear_ready();
+        self.say_lobby(ctx);
+        Ok(())
+    }
+
+    /// Section 16.4, against the AI with no network: every seat but the
+    /// player's holds an AI. The AIs of a free-for-all or round robin take
+    /// the made-up names "in slot order"; "a duel against the AI keeps 'AI
+    /// opponent'", a seat with no name (section 4.3). Each takes the lowest
+    /// free colour entry, in slot order.
+    fn seat_ai_opponents(&mut self, layout: LayoutId) {
+        let local = self.local_slot.0;
+        for seat in &mut self.state.seats {
+            if seat.slot != local {
+                *seat = empty(seat.slot);
+            }
+        }
+        let mut names = AI_NAMES.iter();
+        for index in 0..self.state.seats.len() {
+            let is_empty = |seat: &Seat| seat.kind == SeatKind::Empty;
+            if !self.state.seats.get(index).is_some_and(is_empty) {
+                continue;
+            }
+            let Some(colour) = self.lowest_free_colour() else {
+                return;
+            };
+            let name = match layout {
+                LayoutId::Duel => "",
+                LayoutId::Test8 | LayoutId::Ffa4 | LayoutId::Rr8 => {
+                    names.next().copied().unwrap_or_default()
+                }
+            };
+            if let Some(seat) = self.state.seats.get_mut(index) {
+                *seat = Seat {
+                    slot: seat.slot,
+                    kind: SeatKind::Ai,
+                    name: name.to_string(),
+                    colour,
+                    ready: true,
+                };
+            }
+        }
+    }
+
+    /// "Changing a setting clears every `ready`" (section 7.3). An AI's
+    /// seat reads READY whatever happens (section 10.3).
+    fn clear_ready(&mut self) {
+        for seat in &mut self.state.seats {
+            seat.ready = seat.kind == SeatKind::Ai;
+        }
+    }
+
     /// Section 7.3: the lobby a joiner opens "on Welcome".
     pub(super) fn joined(welcome: &wire::Welcome) -> Lobby {
         Lobby {
@@ -430,20 +527,19 @@ impl Lobby {
                 }
             }
             Command::SetMatchSettings(settings) => {
-                // The host's edit; the walls setting is 0 to 6 (section
-                // 7.2).
-                if !self.paces() || settings.walls > WALLS_RANDOM {
+                // The host's edit; the walls setting is off, random or a
+                // wall layout the lobby's layout allows (R16.1).
+                if !self.paces() || !walls_setting_allowed(self.state.layout, settings.walls) {
                     return Err(Refusal::NotNow);
                 }
                 if self.state.settings != settings {
                     self.state.settings = settings;
                     // "Changing a setting clears every ready."
-                    for seat in &mut self.state.seats {
-                        seat.ready = seat.kind == SeatKind::Ai;
-                    }
+                    self.clear_ready();
                     self.say_lobby(ctx);
                 }
             }
+            Command::SetLayout(layout) => self.set_layout(ctx, layout)?,
             Command::StartMatch => {
                 if !self.paces() {
                     return Err(Refusal::NotNow);

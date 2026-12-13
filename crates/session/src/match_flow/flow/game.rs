@@ -719,6 +719,7 @@ impl Match {
             | Command::SetColour(_)
             | Command::SetReady(_)
             | Command::SetMatchSettings(_)
+            | Command::SetLayout(_)
             | Command::StartMatch
             | Command::AddAi { .. }
             | Command::RemoveAi { .. }
