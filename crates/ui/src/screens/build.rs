@@ -824,7 +824,9 @@ fn bound_key(bindings: &Bindings, action: Action) -> Option<String> {
 
 /// The key of an action as the hint line and the toolbar's tooltips show
 /// it: its bound key, or "unbound" where it has none (section 10.5; Q125).
-fn key_or_unbound(bindings: &Bindings, action: Action) -> String {
+/// The Battle screen's speed tooltip names its keys the same way (section
+/// 10.6; Q301).
+pub(crate) fn key_or_unbound(bindings: &Bindings, action: Action) -> String {
     bound_key(bindings, action).unwrap_or_else(|| text(&texts::UNBOUND).to_string())
 }
 
