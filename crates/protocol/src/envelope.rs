@@ -94,8 +94,7 @@ pub enum CloseCode {
 }
 
 impl CloseCode {
-    /// The code's number. Written by package 1, because the in-memory
-    /// transport needs it before the rest of this crate is filled in.
+    /// The code's number.
     pub fn number(self) -> u32 {
         self as u32
     }

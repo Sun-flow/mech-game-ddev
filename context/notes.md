@@ -26,7 +26,8 @@ What a session could not learn from the code, git or a command. Write an item in
 
 - Definition-of-done IDs use the prefixes listed at the top of [definition-of-done.md](definition-of-done.md). Unit tiers are written "tier 1", never as a letter and number, which would look like an ID. `check.py` does not scan `brief.md` for IDs, because the brief quotes other projects' numbering. (2026-12-09)
 - Every game number lives in the data tables in `crates/sim/src/data/` and in `SPECS.md` section 12, and a test compares the two, so a balance change edits both in the same pull request ([SPECS.md](../SPECS.md) 5.5). (2026-12-11)
-- Every player-facing string lives in the text table of `crates/ui`: the `TEXT` of `base/pieces.rs` and of each screen's module (shape in `base/text.rs`), so a new string goes in its screen's `TEXT`, never inline. Debug screens are English only and outside it (`SPECS.md` 5.5, 13.7). (2026-12-11)
+- Every player-facing string lives in the text table of `crates/ui`: the `TEXT` of `base/pieces.rs` and of each screen's module (shape in `base/text.rs`), so a new string goes in its screen's `texts!` block, which lists it in `TEXT`, never inline; rustfmt does not format inside the block. Debug screens are English only and outside it (`SPECS.md` 5.5, 13.7). (2026-12-12)
+- Tests in `crates/sim/src` build units and battles with `crate::testing`; a screen's tests use the driver and `check_screen_with` of `ui/src/base/access/harness.rs`. Add to those before writing a helper in a test file. (2026-12-12)
 - Ideas ruled out for good: none yet. (2026-12-09)
 
 ## Where the code misleads

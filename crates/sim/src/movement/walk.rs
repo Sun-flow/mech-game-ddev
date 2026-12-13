@@ -13,7 +13,9 @@ use crate::state::{BattleState, TickFrame, UniformGrid, Unit, confine_position};
 /// of R8.4 are [`crate::state::confine_position`].
 pub fn move_units(state: &mut BattleState, frame: &mut TickFrame) {
     let blocked_rects: Vec<Rect> = state.walls.iter().map(blocked_rect).collect();
-    let widest_radius = widest_radius(state);
+    // No two units further apart than 21/20 of a unit's radius plus the
+    // widest radius push each other.
+    let widest_radius = state.widest_radius();
 
     // The positions in `state` are the snapshot: every new position is
     // computed before the first one is written.
@@ -35,18 +37,6 @@ pub fn move_units(state: &mut BattleState, frame: &mut TickFrame) {
             settle(unit, new_pos);
         }
     }
-}
-
-/// The largest radius any unit of the battle can have: no two units further
-/// apart than 21/20 of a unit's radius plus this one push each other.
-fn widest_radius(state: &BattleState) -> Fx {
-    state
-        .players
-        .iter()
-        .flat_map(|player| player.stats.iter())
-        .map(|stats| stats.radius)
-        .max()
-        .unwrap_or(Fx::ZERO)
 }
 
 /// R8.4 step 1: the distance `unit` may walk this tick. The slow counter is
@@ -83,7 +73,7 @@ fn wish_of(state: &BattleState, unit: &Unit, blocked_rects: &[Rect]) -> Vec2 {
 
     // No target: follow the field. After step 2 of the tick a target is a
     // living unit or none; anything else counts as none.
-    let Some(target) = state.unit(unit.target).filter(|target| target.alive) else {
+    let Some(target) = state.living_unit(unit.target) else {
         return step_along_field(state, unit, speed);
     };
     let t = target.pos;
@@ -195,14 +185,14 @@ fn settle(unit: &mut Unit, new_pos: Vec2) {
 #[cfg(test)]
 mod tests {
     use super::super::choose_targets;
-    use super::super::targeting::testing::{
-        RAW_1, SLOT_1, at, battle, frame_for, give_techs, layout_walls, point, unit,
-    };
     use super::move_units;
     use crate::data::{Tech, UnitKind, Wall};
     use crate::field::build_fields;
     use crate::num::{Fx, Rng, UnitId, Vec2, closer_than, len, step_towards};
     use crate::state::{BattleState, BattleStatus, TickFrame, confine_position, step};
+    use crate::testing::{
+        RAW_1, SLOT_1, at, battle, frame_of, give_techs, layout_walls, point, raw_point, unit,
+    };
 
     const ENEMY_1: u32 = SLOT_1 | 1;
     const ENEMY_2: u32 = SLOT_1 | 2;
@@ -218,20 +208,13 @@ mod tests {
 
     /// Runs step 3 on `state` as the tick does.
     fn run(state: &mut BattleState) {
-        let mut frame = frame_for(state);
+        let mut frame = frame_of(state);
         move_units(state, &mut frame);
         assert!(frame.events.is_empty(), "step 3 causes no event of R6.6");
     }
 
     fn pos_of(state: &BattleState, id: u32) -> Vec2 {
         state.units[at(state, id)].pos
-    }
-
-    fn raw_point(x: i32, y: i32) -> Vec2 {
-        Vec2 {
-            x: Fx::from_raw(x),
-            y: Fx::from_raw(y),
-        }
     }
 
     /// A Striker of slot 0 at `from` whose target is an idle Chaff of slot 1
@@ -1145,7 +1128,7 @@ mod tests {
                 unit(ENEMY_1, UnitKind::Chaff, point(340, 480)),
             ],
         );
-        let mut frame = frame_for(&state);
+        let mut frame = frame_of(&state);
         choose_targets(&mut state, &mut frame);
         move_units(&mut state, &mut frame);
         assert_eq!(state.units[0].target, UnitId(ENEMY_1));

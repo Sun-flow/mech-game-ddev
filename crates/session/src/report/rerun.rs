@@ -1,14 +1,7 @@
 //! The re-run (SPECS.md section 13.4).
 //!
 //! Owned by package 24, which fills in the body in this file and its private
-//! submodules:
-//!
-//! | File | Holds |
-//! | --- | --- |
-//! | `rerun/first_bad.rs` | The first bad tick, from the digests seen (section 7.5) |
-//! | `rerun/rebuild.rs` | The battle of a round and attempt, built again from the match file (section 13.3) |
-//! | `rerun/ticks.rs` | Running a battle tick by tick, with the fault injection (section 13.7) |
-//! | `rerun/second_run.rs` | The second run: its digests and its window (section 13.4) |
+//! submodules.
 
 mod first_bad;
 mod rebuild;
@@ -26,18 +19,8 @@ use super::request::ReportRequest;
 const WINDOW_TICKS_BEFORE: u32 = 30;
 
 /// Section 13.4: runs the battle of the request again from its recorded
-/// inputs and returns the report, touching nothing else.
-///
-/// The report holds the match, round, attempt and player; the match file as
-/// handed in; `first_bad_tick`, the lowest tick at which a received digest
-/// differed from the local one, a digest with no counterpart counting at the
-/// tick section 7.5 gives it; every digest of the request; whether this
-/// second run reproduced the digests this client sent; and the window of
-/// ticks before `first_bad_tick` with a hash per unit and projectile.
-///
-/// The match file comes from this client's own memory, but the function is
-/// also called by tools on files, so nothing in it may panic on its input
-/// (R5.5).
+/// inputs and returns the report, touching nothing else. Tools call it on
+/// files too, so nothing in it may panic on its input (R5.5).
 ///
 /// Where the request leaves something open, it reads as follows. When no
 /// received digest differs, the first bad tick is the local final tick (0

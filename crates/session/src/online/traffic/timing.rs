@@ -4,6 +4,7 @@
 //! themselves (section 7.3, R7.21).
 
 use net::ConnectionId;
+use protocol::envelope::FROM_HOST;
 use protocol::event::{EventKind, JoinFailure};
 use protocol::message as wire;
 use protocol::{CloseCode, Message};
@@ -30,18 +31,17 @@ fn longest_battle_ms() -> u64 {
 
 /// R7.14: since when the player in `slot` counts as late, if they are late
 /// now. `heard_ms` is when something last arrived from them; `owes_phases`
-/// says they are the host, observed by a client.
-///
-/// Each of the five cases names a moment and holds once that moment is
-/// "more than 5 s" ago; the player is late from the earliest such moment
-/// plus the 5 s.
+/// says they are the host, observed by a client. Each of the five cases
+/// names a moment and holds once that moment is "more than 5 s" ago, not
+/// at 5 s exactly; the player is late from the earliest such moment plus
+/// the 5 s.
 ///
 /// A player who is out "is never late, and nobody waits for them": the
 /// first four cases hold only for a player still in the match. The fifth
-/// holds for the host whether it is in the match or out, because a host who
-/// is out still starts every phase (R7.7) and every client waits on it for
-/// that. This is a reading: the sentence about a player who is out was
-/// written for a joiner.
+/// holds for the host in or out, because a host who is out still starts
+/// every phase (R7.7) and every client waits on it for that. This is a
+/// reading: the sentence about a player who is out was written for a
+/// joiner.
 fn late_from(
     watch: &Watch,
     snap: &MatchSnap,
@@ -189,7 +189,7 @@ fn host_pass(online: &mut Online, session: &mut Session) {
             post::send(
                 session,
                 peer.connection,
-                &Message::Ping(wire::Ping { from: 0, n }),
+                &Message::Ping(wire::Ping { from: FROM_HOST, n }),
             );
         }
         let has_allowance = match (&stage, &mut online.watch) {

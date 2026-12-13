@@ -3,6 +3,7 @@
 //! what clients say, and telling everyone who is gone.
 
 use net::ConnectionId;
+use protocol::envelope::FROM_HOST;
 use protocol::event::{ConnectionLostReason, EventKind};
 use protocol::match_file::OutReason;
 use protocol::message::{self as wire, GoneReason, RefuseReason, decode_message};
@@ -159,7 +160,7 @@ pub(super) fn lose(
         && in_match
     {
         let gone = Message::Gone(wire::Gone {
-            from: 0,
+            from: FROM_HOST,
             slot: slot.0,
             reason: loss.gone_reason(),
         });
@@ -299,7 +300,10 @@ pub(super) fn message(
             "a host-only type from a client",
         ),
         Message::Ping(ping) => {
-            let pong = Message::Pong(wire::Pong { from: 0, n: ping.n });
+            let pong = Message::Pong(wire::Pong {
+                from: FROM_HOST,
+                n: ping.n,
+            });
             post::send(session, connection, &pong);
         }
         Message::Pong(pong) => peer.line.answered(pong.n, now_ms),
@@ -348,21 +352,13 @@ fn first_message(
             );
             return;
         }
-        // "A host whose first message from a joiner has another protocol
-        // version in its envelope answers with Refuse 1 and closes with
-        // code 2."
-        Err(error @ DecodeError::Version { .. }) => {
-            refuse(session, connection, RefuseReason::VersionDiffers);
-            offence(
-                online,
-                session,
-                connection,
-                error.close_code(),
-                error.detail(),
-            );
-            return;
-        }
         Err(error) => {
+            // "A host whose first message from a joiner has another protocol
+            // version in its envelope answers with Refuse 1 and closes with
+            // code 2."
+            if matches!(error, DecodeError::Version { .. }) {
+                refuse(session, connection, RefuseReason::VersionDiffers);
+            }
             offence(
                 online,
                 session,
@@ -413,7 +409,7 @@ fn first_message(
     // host's side of the star yet, so "every client with a seat" is every
     // other client.
     let welcome = Message::Welcome(wire::Welcome {
-        from: 0,
+        from: FROM_HOST,
         your_slot: slot.0,
         lobby,
     });
@@ -440,7 +436,7 @@ fn first_message(
 /// Answers `Hello` with `Refuse` (R7.6).
 fn refuse(session: &mut Session, connection: ConnectionId, reason: RefuseReason) {
     let refuse = Message::Refuse(wire::Refuse {
-        from: 0,
+        from: FROM_HOST,
         reason,
         host_version: session.config.game_version.clone(),
     });

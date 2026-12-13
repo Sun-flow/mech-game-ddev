@@ -14,8 +14,8 @@ use session::view::{HostingState, JoinState, OnlineView, Place, View};
 
 use super::*;
 use crate::base::access::harness::{
-    Fixture, Shown, check_screen, focused_stop, press, screen_harness, small_targets, tab_cycle,
-    unnamed_controls,
+    Driven, Fixture, Shown, check_screen, commands, driven_harness_from, focused_label, has_text,
+    menu_view, press, requests, screen_harness, small_targets, tab_cycle, unnamed_controls,
 };
 use crate::base::access::text_table_problems;
 use crate::base::context::ScreenRequest;
@@ -27,10 +27,6 @@ fn view(online: OnlineView<'static>) -> View<'static> {
         place: Place::Menu,
         online,
     }
-}
-
-fn menu_view() -> View<'static> {
-    view(OnlineView::default())
 }
 
 /// An invite as the host shows it: 55 characters without a relay.
@@ -46,33 +42,10 @@ fn leaked(text: String) -> &'static str {
 }
 
 /// The screen with what each of its frames gave and asked kept.
-#[derive(Debug, Default)]
-struct Rec {
-    state: State,
-    commands: Vec<Command>,
-    requests: Vec<AppRequest>,
-}
-
-fn recording(context: &mut ScreenContext<'_, '_>, rec: &mut Rec) {
-    show(context, &mut rec.state);
-    rec.commands.extend(context.out.commands.iter().cloned());
-    rec.requests.extend(context.out.requests.iter().cloned());
-}
+type Rec = Driven<State>;
 
 fn harness<'a>(view: &'a View<'a>, fixture: Fixture, state: State) -> Harness<'a, Shown<Rec>> {
-    let mut harness = screen_harness(
-        view,
-        fixture,
-        100,
-        SMALLEST_WINDOW,
-        Rec {
-            state,
-            ..Rec::default()
-        },
-        recording,
-    );
-    harness.run_ok();
-    harness
+    driven_harness_from(view, fixture, state, show)
 }
 
 fn named(name: &str) -> Fixture {
@@ -81,25 +54,9 @@ fn named(name: &str) -> Fixture {
     fixture
 }
 
-fn commands(harness: &Harness<'_, Shown<Rec>>) -> Vec<Command> {
-    harness.state().state.commands.clone()
-}
-
-fn requests(harness: &Harness<'_, Shown<Rec>>) -> Vec<AppRequest> {
-    harness.state().state.requests.clone()
-}
-
-fn focused_label(harness: &Harness<'_, Shown<Rec>>) -> Option<String> {
-    focused_stop(harness).map(|stop| stop.label)
-}
-
 fn click(harness: &mut Harness<'_, Shown<Rec>>, label: &str) {
     harness.get_by_role_and_label(Role::Button, label).click();
     harness.run_ok();
-}
-
-fn has_text(harness: &Harness<'_, Shown<Rec>>, words: &str) -> bool {
-    harness.query_by_label(words).is_some()
 }
 
 /// The panel open, as after Join match with nothing on the clipboard.

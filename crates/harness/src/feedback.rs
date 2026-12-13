@@ -9,7 +9,6 @@ use std::path::Path;
 
 use gamelog::feedback::{feedback_from_json, is_attachable_name};
 use protocol::FeedbackFile;
-use protocol::event::Os;
 use protocol::feedback::Encoding;
 use protocol::hash::{from_hex, to_hex};
 
@@ -105,14 +104,10 @@ fn outputs_of(file: &FeedbackFile) -> Result<Vec<(String, Vec<u8>)>, String> {
 /// `rating NAME VALUE` for each of the six ratings, then
 /// `file NAME TYPE BYTES TRUNCATED` per file.
 pub fn feedback_lines(file: &FeedbackFile) -> String {
-    let os = match file.os {
-        Os::Windows => "windows",
-        Os::Linux => "linux",
-    };
     let or_dash = |value: Option<String>| value.unwrap_or_else(|| "-".to_string());
     let fields = [
         ("game_version", file.game_version.clone()),
-        ("os", os.to_string()),
+        ("os", file.os.name().to_string()),
         ("graphics_backend", file.graphics_backend.code().to_string()),
         ("kind", file.kind.code().to_string()),
         (

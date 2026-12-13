@@ -17,6 +17,7 @@ use sim::{Direction, Fx, PackId, Vec2};
 use super::{Build, FieldPack, State, pack_label, texts};
 use crate::base::context::text;
 use crate::base::focus;
+use crate::base::pieces::world_units;
 use crate::base::scale;
 use crate::base::theme::{COLOURS, colour, font};
 use crate::frame::{DragPreview, UiOutput};
@@ -198,23 +199,17 @@ fn whole(value: f32, grid: bool) -> Fx {
     Fx::from_int(rounded as i32)
 }
 
-/// A value of the world in world units, for drawing.
-fn units(value: Fx) -> f32 {
-    // An `Fx` is exact in an `f64`; the drawing needs no more than an `f32`.
-    (f64::from(value.raw()) / f64::from(Fx::ONE.raw())) as f32
-}
-
 /// A pack's box in world units, moved by `delta`.
 fn world_box(pack: &FieldPack, delta: Vec2) -> [WorldPoint; 2] {
     let placed = pack_box(pack.kind, pack.centre + delta, pack.rotated);
     [
         WorldPoint {
-            x: units(placed.min.x),
-            y: units(placed.min.y),
+            x: world_units(placed.min.x),
+            y: world_units(placed.min.y),
         },
         WorldPoint {
-            x: units(placed.max.x),
-            y: units(placed.max.y),
+            x: world_units(placed.max.x),
+            y: world_units(placed.max.y),
         },
     ]
 }
@@ -551,8 +546,8 @@ fn end_drag(state: &mut State, build: &Build<'_>, projection: Projection, out: &
                 .filter(|pack| pack.this_round)
                 .filter(|pack| {
                     area.contains(projection.to_screen(WorldPoint {
-                        x: units(pack.centre.x),
-                        y: units(pack.centre.y),
+                        x: world_units(pack.centre.x),
+                        y: world_units(pack.centre.y),
                     }))
                 })
                 .map(|pack| pack.id)

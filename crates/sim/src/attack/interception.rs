@@ -129,13 +129,12 @@ fn flak_burst(
 
 #[cfg(test)]
 mod tests {
-    use super::super::damage::testing::{
-        SLOT_1, battle, frame_of, give_techs, point, rocket, unit, wall,
-    };
+    use super::super::damage::testing::rocket;
     use super::*;
     use crate::data::{ProjectileKind, Tech, UnitKind};
     use crate::num::{Fx, ProjectileId, TeamId, UnitId, Vec2};
     use crate::state::{BattleEvent, Death, Unit};
+    use crate::testing::{SLOT_1, battle, frame_of, give_techs, point, unit, wall};
 
     /// The first Interceptor of player 0, at (500, 500).
     const GUARD: u32 = 1;

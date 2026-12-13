@@ -12,14 +12,6 @@
 //! [`MatchView::state`], and everything that depends on who the local player
 //! is from the `local_slot` of the lobby and match views (section 5.4, "The
 //! local player").
-//!
-//! | File | Holds | Filled by |
-//! | --- | --- | --- |
-//! | `lobby.rs` | The lobby (section 10.3) | `match_flow`, package 21 |
-//! | `match_view.rs` | What every match screen shows; the phases as one enum | `match_flow`, package 21 |
-//! | `phases.rs` | Ban, build and battle (sections 10.4 to 10.6) | `match_flow`, package 21 |
-//! | `result.rs` | Round result and game over (sections 10.7 and 10.8), with the damage chart and the match statistics | `match_flow`, package 21 |
-//! | `online.rs` | What only an online session shows: hosting and joining, the invite, chat, the banner, the sync line, connections | `online`, package 23 |
 
 mod lobby;
 mod match_view;
