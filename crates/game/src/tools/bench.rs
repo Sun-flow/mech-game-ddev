@@ -6,7 +6,8 @@
 //! the camera moves all the time. A frame's time runs from the start of its
 //! input step to the end of presenting it. The result is printed, decides
 //! the exit status, and goes to the diagnostics file as one line (section
-//! 13.1), with the graphics adapter it was measured on.
+//! 13.1), with the graphics adapter it was measured on. The result also says
+//! where a frame's time went, by phase ([`phases`]; Q293).
 //!
 //! What can be measured without a window is here, as pure functions: the
 //! camera as a function of time, the statistics, the printed report and the
@@ -26,8 +27,11 @@ use sim::{BattleState, LayoutId, WallLayoutId};
 use super::runner::{Advanced, Runner};
 use super::sandbox::battle_view;
 
+pub mod phases;
 #[cfg(test)]
 mod tests;
+
+use phases::{FrameSpans, PhaseSums};
 
 /// The scenario's name in `sim`'s scenario module.
 pub const SCENARIO: &str = "duel-2000";
@@ -134,8 +138,9 @@ pub fn statistics(samples: &[u32]) -> Option<FrameStatistics> {
 
 /// What the bench scene prints at the end, and its exit status: 0 if the
 /// 95th percentile is within the limit, 1 if not. With no frame counted
-/// there is no percentile, and the run fails.
-pub fn report(width: u32, height: u32, samples: &[u32]) -> (String, u8) {
+/// there is no percentile, and the run fails. Between the limit and the
+/// verdict stand the frame's phases, which decide nothing.
+pub fn report(width: u32, height: u32, samples: &[u32], phases: &PhaseSums) -> (String, u8) {
     let measured = statistics(samples);
     let frames = measured.map_or(0, |measured| measured.frames);
     let value = |pick: fn(&FrameStatistics) -> u32| {
@@ -145,10 +150,11 @@ pub fn report(width: u32, height: u32, samples: &[u32]) -> (String, u8) {
     };
     let within = measured.is_some_and(|measured| measured.p95_us <= LIMIT_US);
     let text = format!(
-        "bench-scene {SCENARIO}\nwindow {width} x {height} pixels\nframes {frames}\nmedian {}\np95 {}\nlimit {}\n{}\n",
+        "bench-scene {SCENARIO}\nwindow {width} x {height} pixels\nframes {frames}\nmedian {}\np95 {}\nlimit {}\n{}{}\n",
         value(|measured| measured.median_us),
         value(|measured| measured.p95_us),
         milliseconds(LIMIT_US),
+        phases.lines(),
         if within { "ok" } else { "over" },
     );
     (text, if within { 0 } else { 1 })
@@ -175,6 +181,8 @@ pub struct Bench {
     started_ms: Option<u64>,
     /// Every frame's time, in microseconds, in order.
     samples: Vec<u32>,
+    /// The phases of the frames that count, added up.
+    phases: PhaseSums,
     /// The window's size in pixels, as the last frame had it.
     window: (u32, u32),
     finished: bool,
@@ -198,6 +206,7 @@ impl Bench {
             state: new_match(LayoutId::Duel, BENCH_WALLS),
             started_ms: None,
             samples: Vec::new(),
+            phases: PhaseSums::default(),
             window: (0, 0),
             finished: false,
         }
@@ -223,18 +232,24 @@ impl Bench {
         camera_at(scene, view, self.moving, since_ms as f32 / 1_000.0)
     }
 
-    /// A frame took `frame_us`, in a window of `window` pixels. Returns the
-    /// report and the exit status once the 60 s are over, once.
+    /// A frame took `frame_us`, in a window of `window` pixels, in the
+    /// phases `spans` when they were timed. Returns the report and the exit
+    /// status once the 60 s are over, once.
     pub fn frame_presented(
         &mut self,
         now_ms: u64,
         frame_us: u32,
         window: (u32, u32),
+        spans: Option<&FrameSpans>,
     ) -> Option<(String, u8)> {
         if self.finished {
             return None;
         }
         self.samples.push(frame_us);
+        // "The first 120 frames are not counted", for the phases as well.
+        if let Some(spans) = spans.filter(|_| self.samples.len() > FRAMES_NOT_COUNTED) {
+            self.phases.add(frame_us, spans);
+        }
         self.window = window;
         let started = *self.started_ms.get_or_insert(now_ms);
         if now_ms.saturating_sub(started) < SCENE_MS {
@@ -246,7 +261,7 @@ impl Bench {
     /// Ends the scene now: the report of the frames so far.
     pub fn finish(&mut self) -> (String, u8) {
         self.finished = true;
-        report(self.window.0, self.window.1, &self.samples)
+        report(self.window.0, self.window.1, &self.samples, &self.phases)
     }
 
     /// The bench scene's result as one line for the diagnostics file (section

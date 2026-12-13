@@ -35,6 +35,7 @@ use crate::display::{DisplayPlan, MonitorInfo, SMALLEST_WINDOW};
 use crate::feedback::{Launch, launch_command};
 use crate::input::{KeyPress, KeyRoute};
 use crate::keys::{ctrl_and_alt, drop_typed_text, key_name};
+use crate::tools::{Phase, PhaseWatch};
 
 /// The window's title, also the caption of the message box when the game
 /// cannot start (section 13.1).
@@ -329,6 +330,7 @@ impl Shell {
         // Section 9.3: a frame's time is measured from the start of its
         // input step to the end of presenting it.
         let input_started_us = self.clock.now_us();
+        self.core.bench_frame_started();
         let raw = view.egui_state.take_egui_input(&view.window);
         let picture = self.core.frame(now_us, &view.ctx, raw, view.window_info());
         let egui::FullOutput {
@@ -342,12 +344,23 @@ impl Shell {
             .handle_platform_output(&view.window, platform_output);
 
         view.renderer.set_vsync(self.core.settings().display.vsync);
-        let drawn = view.draw(&self.core, textures_delta, shapes, pixels_per_point);
+        // The bench scene's stopwatch of the frame's phases goes on through
+        // the drawing (section 9.3).
+        self.core.bench_mark(Phase::Interface);
+        let mut watch = self.core.take_bench_watch();
+        let drawn = view.draw(
+            &self.core,
+            textures_delta,
+            shapes,
+            pixels_per_point,
+            watch.as_mut(),
+        );
         let presented_us = self.clock.now_us();
         let size = view.window.inner_size();
         self.core.bench_frame_presented(
             u32::try_from(presented_us.saturating_sub(input_started_us)).unwrap_or(u32::MAX),
             (size.width, size.height),
+            watch,
         );
 
         let effects = self.core.take_effects();
@@ -570,7 +583,13 @@ impl View {
         mut textures: egui::TexturesDelta,
         shapes: Vec<egui::epaint::ClippedShape>,
         pixels_per_point: f32,
+        mut watch: Option<&mut PhaseWatch>,
     ) -> Result<bool, render::RendererError> {
+        let mut mark = |phase: Phase| {
+            if let Some(watch) = watch.as_mut() {
+                watch.mark(phase);
+            }
+        };
         // The interface's textures are taken in every frame, drawn or not:
         // the interface hands each change over once, and the library does
         // not let one be dropped unseen.
@@ -588,6 +607,7 @@ impl View {
         let drawn = match self.renderer.begin_frame()? {
             Some(mut frame) => {
                 core.with_world(|input| self.world.draw(&self.renderer, &mut frame, input));
+                mark(Phase::World);
 
                 let size = self.window.inner_size();
                 let screen = egui_wgpu::ScreenDescriptor {
@@ -625,8 +645,10 @@ impl View {
                         .forget_lifetime();
                     self.egui_painter.render(&mut pass, &triangles, &screen);
                 }
+                mark(Phase::InterfaceDraw);
                 self.window.pre_present_notify();
                 self.renderer.present(frame);
+                mark(Phase::Present);
                 true
             }
             None => false,

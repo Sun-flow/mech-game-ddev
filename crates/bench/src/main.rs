@@ -8,6 +8,11 @@
 //! limit is exceeded, 0 otherwise, and 2 after the usage text for arguments
 //! it does not understand (section 13.1). It times itself with the standard
 //! library's monotonic clock (R5.3).
+//!
+//! `mech-bench steps` judges no budget: for both scenarios it prints the
+//! average time of each part of the tick and its share of the whole tick
+//! (section 9.3; Q293). It reads the clock in the hook of `sim`'s tick
+//! (section 6.6), since `sim` reads none.
 
 #![forbid(unsafe_code)]
 
@@ -19,13 +24,14 @@ use protocol::hash::battle_digest;
 use sim::field::rebuild_field;
 use sim::num::TeamId;
 use sim::scenario::{self, Scenario};
-use sim::state::{BattleStatus, TickFrame, step};
+use sim::state::{BattleStatus, TickFrame, TickPart, step, step_with};
 
 /// The usage text. Console output of the tools is outside the interface's
 /// text table (section 13.5).
 const USAGE: &str = "\
-usage: mech-bench [duel-2000 | ffa-5000 | field | ffa4-3000 | rr8-4000]
-  with no argument, every benchmark runs
+usage: mech-bench [duel-2000 | ffa-5000 | field | ffa4-3000 | rr8-4000 | steps]
+  with no argument, every budget's benchmark runs
+  steps prints the time of each part of the tick and judges no budget
 ";
 
 /// Section 9.3: ticks run before timing starts; they do not count towards
@@ -50,12 +56,21 @@ enum Bench {
     Rr8_4000,
 }
 
-/// The benchmarks the arguments ask for, or `None` when they are not
-/// understood.
-fn parse(args: &[String]) -> Option<Vec<Bench>> {
+/// What the command line asks for.
+#[derive(Clone, PartialEq, Eq, Debug)]
+enum Run {
+    /// These budgets' benchmarks, in this order.
+    Budgets(Vec<Bench>),
+    /// `steps`: the tick's parts, for both scenarios; no budget is judged.
+    Steps,
+}
+
+/// What the arguments ask for, or `None` when they are not understood.
+fn parse(args: &[String]) -> Option<Run> {
+    let budgets = |benches: &[Bench]| Some(Run::Budgets(benches.to_vec()));
     match args {
         // Section 16.9: "with no argument runs them after the others".
-        [] => Some(vec![
+        [] => budgets(&[
             Bench::Duel2000,
             Bench::Ffa5000,
             Bench::Field,
@@ -63,11 +78,12 @@ fn parse(args: &[String]) -> Option<Vec<Bench>> {
             Bench::Rr8_4000,
         ]),
         [one] => match one.as_str() {
-            "duel-2000" => Some(vec![Bench::Duel2000]),
-            "ffa-5000" => Some(vec![Bench::Ffa5000]),
-            "field" => Some(vec![Bench::Field]),
-            "ffa4-3000" => Some(vec![Bench::Ffa4_3000]),
-            "rr8-4000" => Some(vec![Bench::Rr8_4000]),
+            "duel-2000" => budgets(&[Bench::Duel2000]),
+            "ffa-5000" => budgets(&[Bench::Ffa5000]),
+            "field" => budgets(&[Bench::Field]),
+            "ffa4-3000" => budgets(&[Bench::Ffa4_3000]),
+            "rr8-4000" => budgets(&[Bench::Rr8_4000]),
+            "steps" => Some(Run::Steps),
             _ => None,
         },
         _ => None,
@@ -228,6 +244,154 @@ fn time_board_ticks(boards: &[Scenario]) -> TickTimes {
 /// A board's battle with the working memory of its ticks.
 type BattleStateOf = (sim::BattleState, TickFrame);
 
+/// The scenarios of `mech-bench steps`, in the order it runs them.
+const STEPS_SCENARIOS: [&str; 2] = ["duel-2000", "ffa-5000"];
+
+/// The printed name of a part of the tick.
+fn part_name(part: TickPart) -> &'static str {
+    match part {
+        TickPart::Fields => "step 1 fields",
+        TickPart::GridBeforeTargets => "grid rebuild before step 2",
+        TickPart::Targets => "step 2 targets",
+        TickPart::Movement => "step 3 movement",
+        TickPart::GridAfterMovement => "grid rebuild after step 3",
+        TickPart::Timers => "step 4 timers",
+        TickPart::Interception => "step 5 interception",
+        TickPart::Attacks => "step 6 attacks",
+        TickPart::Projectiles => "step 7 projectiles",
+        TickPart::KillEffects => "step 8 kill effects",
+        TickPart::End => "step 9 end",
+    }
+}
+
+/// The place of a part in [`TickPart::ALL`].
+fn part_index(part: TickPart) -> usize {
+    TickPart::ALL
+        .iter()
+        .position(|other| *other == part)
+        .unwrap_or_default()
+}
+
+/// What timing the parts of a scenario's ticks gave.
+#[derive(Clone, PartialEq, Eq, Debug)]
+struct StepTimes {
+    /// The scenario's name.
+    scenario: &'static str,
+    /// How many ticks were timed.
+    ticks: u32,
+    /// The time spent in each part over all of them, in nanoseconds, in the
+    /// order of [`TickPart::ALL`].
+    totals_ns: [u64; TickPart::ALL.len()],
+}
+
+/// Section 9.3: runs [`WARM_UP_TICKS`] untimed ticks of `scenario`, then
+/// times each part of every tick of its run through the tick's hook.
+fn time_steps(scenario: &Scenario) -> StepTimes {
+    let mut state = scenario.state.clone();
+    let mut frame = TickFrame::default();
+    for _ in 0..WARM_UP_TICKS {
+        if step(&mut state, &mut frame) == BattleStatus::Over {
+            break;
+        }
+    }
+    let mut ticks = 0u32;
+    let mut totals_ns = [0u64; TickPart::ALL.len()];
+    while ticks < scenario.ticks {
+        let mut last = Instant::now();
+        let status = step_with(&mut state, &mut frame, |part| {
+            let now = Instant::now();
+            let took = u64::try_from(now.duration_since(last).as_nanos()).unwrap_or(u64::MAX);
+            let total = &mut totals_ns[part_index(part)];
+            *total = total.saturating_add(took);
+            last = now;
+        });
+        ticks += 1;
+        if status == BattleStatus::Over {
+            break;
+        }
+    }
+    StepTimes {
+        scenario: scenario.name,
+        ticks,
+        totals_ns,
+    }
+}
+
+/// The shares of `parts` in their sum, in tenths of a percent, rounded so
+/// that they add up to 1,000 (100.0%): each is rounded down, and the tenths
+/// left over go to the parts that lost the largest fractions, the earlier
+/// one first among equals. All zero when the sum is zero.
+fn shares(parts: &[u64]) -> Vec<u32> {
+    let sum: u128 = parts.iter().map(|part| u128::from(*part)).sum();
+    if sum == 0 {
+        return vec![0; parts.len()];
+    }
+    let mut shares = Vec::with_capacity(parts.len());
+    let mut lost = Vec::with_capacity(parts.len());
+    for (index, part) in parts.iter().enumerate() {
+        let scaled = u128::from(*part) * 1_000;
+        shares.push(u32::try_from(scaled / sum).unwrap_or(u32::MAX));
+        lost.push((scaled % sum, index));
+    }
+    let given: u32 = shares.iter().sum();
+    lost.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+    for (_, index) in lost.iter().take(1_000usize.saturating_sub(given as usize)) {
+        shares[*index] += 1;
+    }
+    shares
+}
+
+/// Tenths of a percent as a percentage with one decimal, e.g. `41.7%`.
+fn percent(tenths: u32) -> String {
+    format!("{}.{}%", tenths / 10, tenths % 10)
+}
+
+impl StepTimes {
+    /// The printed lines: a heading, one line per part in the tick's order
+    /// (name, average time per tick, share of the whole tick) and the total,
+    /// the sum of the parts.
+    fn lines(&self) -> Vec<String> {
+        let ticks = u64::from(self.ticks.max(1));
+        let average = |total_ns: u64| milliseconds(Duration::from_nanos(total_ns / ticks));
+        let row = |name: &str, total_ns: u64, tenths: u32| {
+            format!(
+                "  {:<28} {:>10}  {:>6}",
+                name,
+                average(total_ns),
+                percent(tenths)
+            )
+        };
+        let mut lines = vec![format!(
+            "steps  {}: the tick's parts, average of {}",
+            self.scenario, self.ticks
+        )];
+        let shares = shares(&self.totals_ns);
+        for ((part, total_ns), tenths) in TickPart::ALL.iter().zip(self.totals_ns).zip(&shares) {
+            lines.push(row(part_name(*part), total_ns, *tenths));
+        }
+        let sum = self
+            .totals_ns
+            .iter()
+            .fold(0u64, |sum, total| sum.saturating_add(*total));
+        lines.push(row("total", sum, shares.iter().sum()));
+        lines
+    }
+}
+
+/// `mech-bench steps`: prints the parts of the tick for both scenarios.
+/// False if a scenario cannot be built.
+fn run_steps() -> bool {
+    for name in STEPS_SCENARIOS {
+        let Some(built) = scenario(name) else {
+            return false;
+        };
+        for line in time_steps(&built).lines() {
+            println!("{line}");
+        }
+    }
+    true
+}
+
 /// Budget 4: the median of [`REPEATS`] digests of the tick-0 state of
 /// `scenario`, each the canonical bytes (R6.26) and their hash (R6.27).
 fn time_digest(scenario: &Scenario) -> Duration {
@@ -363,9 +527,14 @@ fn run(bench: Bench) -> Option<Vec<Measurement>> {
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let Some(benches) = parse(&args) else {
-        eprint!("{USAGE}");
-        return ExitCode::from(2);
+    let benches = match parse(&args) {
+        Some(Run::Budgets(benches)) => benches,
+        // Reported only: the times never fail the run (section 9.3).
+        Some(Run::Steps) => return ExitCode::from(u8::from(!run_steps())),
+        None => {
+            eprint!("{USAGE}");
+            return ExitCode::from(2);
+        }
     };
     let mut failed = false;
     for bench in benches {
@@ -401,9 +570,10 @@ mod tests {
 
     #[test]
     fn section_13_6_no_argument_runs_every_benchmark_and_one_names_one() {
+        let budgets = |benches: &[Bench]| Some(Run::Budgets(benches.to_vec()));
         assert_eq!(
             parse(&args(&[])),
-            Some(vec![
+            budgets(&[
                 Bench::Duel2000,
                 Bench::Ffa5000,
                 Bench::Field,
@@ -411,11 +581,113 @@ mod tests {
                 Bench::Rr8_4000,
             ])
         );
-        assert_eq!(parse(&args(&["ffa4-3000"])), Some(vec![Bench::Ffa4_3000]));
-        assert_eq!(parse(&args(&["rr8-4000"])), Some(vec![Bench::Rr8_4000]));
-        assert_eq!(parse(&args(&["duel-2000"])), Some(vec![Bench::Duel2000]));
-        assert_eq!(parse(&args(&["ffa-5000"])), Some(vec![Bench::Ffa5000]));
-        assert_eq!(parse(&args(&["field"])), Some(vec![Bench::Field]));
+        assert_eq!(parse(&args(&["ffa4-3000"])), budgets(&[Bench::Ffa4_3000]));
+        assert_eq!(parse(&args(&["rr8-4000"])), budgets(&[Bench::Rr8_4000]));
+        assert_eq!(parse(&args(&["duel-2000"])), budgets(&[Bench::Duel2000]));
+        assert_eq!(parse(&args(&["ffa-5000"])), budgets(&[Bench::Ffa5000]));
+        assert_eq!(parse(&args(&["field"])), budgets(&[Bench::Field]));
+    }
+
+    #[test]
+    fn section_9_3_steps_is_asked_for_by_name_and_never_runs_with_the_budgets() {
+        assert_eq!(parse(&args(&["steps"])), Some(Run::Steps));
+        assert_ne!(parse(&args(&[])), Some(Run::Steps));
+        for words in [&["steps", "duel-2000"][..], &["Steps"], &["--steps"]] {
+            assert_eq!(parse(&args(words)), None, "{words:?}");
+        }
+        assert!(USAGE.contains("| steps]"), "{USAGE}");
+        assert!(USAGE.starts_with("usage: mech-bench "));
+    }
+
+    #[test]
+    fn section_9_3_shares_are_tenths_of_a_percent_that_add_up_to_100() {
+        assert_eq!(shares(&[1, 1, 1]), [334, 333, 333]);
+        assert_eq!(shares(&[1, 1, 1, 1, 1, 1]), [167, 167, 167, 167, 166, 166]);
+        assert_eq!(shares(&[3, 1]), [750, 250]);
+        assert_eq!(shares(&[0, 5, 0]), [0, 1_000, 0]);
+        assert_eq!(shares(&[0, 0]), [0, 0]);
+        assert_eq!(shares(&[]), Vec::<u32>::new());
+        // The largest lost fraction gets the tenth that is left over.
+        assert_eq!(shares(&[1_999, 8_001]), [200, 800]);
+        for parts in [
+            &[7u64, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43][..],
+            &[u64::MAX, u64::MAX, 1],
+            &[1, 999_999_999],
+        ] {
+            assert_eq!(shares(parts).iter().sum::<u32>(), 1_000, "{parts:?}");
+        }
+        assert_eq!(percent(417), "41.7%");
+        assert_eq!(percent(1_000), "100.0%");
+        assert_eq!(percent(3), "0.3%");
+    }
+
+    #[test]
+    fn section_9_3_steps_prints_a_heading_a_line_per_part_in_order_and_the_total() {
+        let mut totals_ns = [0u64; TickPart::ALL.len()];
+        for (index, total) in totals_ns.iter_mut().enumerate() {
+            // 100 ticks: part n takes n x 0.010 ms a tick on average.
+            *total = (index as u64 + 1) * 1_000_000;
+        }
+        let times = StepTimes {
+            scenario: "duel-2000",
+            ticks: 100,
+            totals_ns,
+        };
+        let lines = times.lines();
+        assert_eq!(lines.len(), 13);
+        assert_eq!(
+            lines[0],
+            "steps  duel-2000: the tick's parts, average of 100"
+        );
+        let names: Vec<&str> = TickPart::ALL.iter().map(|part| part_name(*part)).collect();
+        assert_eq!(
+            names,
+            [
+                "step 1 fields",
+                "grid rebuild before step 2",
+                "step 2 targets",
+                "step 3 movement",
+                "grid rebuild after step 3",
+                "step 4 timers",
+                "step 5 interception",
+                "step 6 attacks",
+                "step 7 projectiles",
+                "step 8 kill effects",
+                "step 9 end",
+            ]
+        );
+        for (line, name) in lines[1..12].iter().zip(&names) {
+            assert!(line.starts_with(&format!("  {name} ")), "{line}");
+        }
+        assert_eq!(
+            lines[1],
+            "  step 1 fields                  0.010 ms    1.5%"
+        );
+        assert_eq!(
+            lines[11],
+            "  step 9 end                     0.110 ms   16.7%"
+        );
+        assert_eq!(
+            lines[12],
+            "  total                          0.660 ms  100.0%"
+        );
+    }
+
+    #[test]
+    fn section_9_3_steps_times_every_tick_of_the_run_and_every_part() {
+        let scenario = scenario::build("duel-2000").unwrap();
+        let short = Scenario {
+            ticks: 5,
+            ..scenario
+        };
+        let times = time_steps(&short);
+        assert_eq!(times.ticks, 5);
+        assert_eq!(times.scenario, "duel-2000");
+        assert_eq!(part_index(TickPart::End), 10);
+        // No budget is judged: the lines hold no verdict.
+        for line in times.lines() {
+            assert!(!line.contains("ok") && !line.contains("over"), "{line}");
+        }
     }
 
     #[test]

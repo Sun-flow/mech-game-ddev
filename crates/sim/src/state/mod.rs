@@ -36,4 +36,6 @@ pub(crate) use stats::techs_of_kind;
 pub use tick::BattleStatus;
 pub(crate) use tick::Death;
 pub use tick::TickFrame;
+pub use tick::TickPart;
 pub use tick::step;
+pub use tick::step_with;

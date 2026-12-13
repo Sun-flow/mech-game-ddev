@@ -18,6 +18,52 @@ pub enum BattleStatus {
     Over,
 }
 
+/// A part of the tick, as the hook of [`step_with`] names it (section 6.6):
+/// the nine steps and the two rebuilds of the uniform grid, in the order
+/// they run.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum TickPart {
+    /// Step 1, with the emptying of the tick's working memory before it.
+    Fields,
+    /// The rebuild of the uniform grid before step 2 (R8.4).
+    GridBeforeTargets,
+    /// Step 2.
+    Targets,
+    /// Step 3.
+    Movement,
+    /// The rebuild of the uniform grid after step 3.
+    GridAfterMovement,
+    /// Step 4.
+    Timers,
+    /// Step 5.
+    Interception,
+    /// Step 6.
+    Attacks,
+    /// Step 7.
+    Projectiles,
+    /// Step 8.
+    KillEffects,
+    /// Step 9.
+    End,
+}
+
+impl TickPart {
+    /// Every part, in the order the tick runs them.
+    pub const ALL: [TickPart; 11] = [
+        TickPart::Fields,
+        TickPart::GridBeforeTargets,
+        TickPart::Targets,
+        TickPart::Movement,
+        TickPart::GridAfterMovement,
+        TickPart::Timers,
+        TickPart::Interception,
+        TickPart::Attacks,
+        TickPart::Projectiles,
+        TickPart::KillEffects,
+        TickPart::End,
+    ];
+}
+
 /// One entry of a tick's death list (R8.12), which step 8 processes in the
 /// order the deaths happened (R8.10).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -69,34 +115,62 @@ impl TickFrame {
 /// Let T be `state.tick` when it is called. The steps run in this order, and
 /// this function is the only place that fixes it. A unit that dies in steps 5
 /// to 8 has `alive = false` from that moment.
+///
+/// It is [`step_with`] with a hook that does nothing, which the compiler
+/// removes: there is one procedure.
 pub fn step(state: &mut BattleState, frame: &mut TickFrame) -> BattleStatus {
+    step_with(state, frame, |_| {})
+}
+
+/// Section 6.6, the hook: [`step`], calling `after` with the name of each
+/// part of the tick when that part has finished, eleven times in the order
+/// of [`TickPart::ALL`]. `after` gets the name and nothing else: it cannot
+/// read or change the state, and `sim` reads no clock for it (R6.2). A tool
+/// that wants to know where a tick's time goes reads its own clock there.
+pub fn step_with(
+    state: &mut BattleState,
+    frame: &mut TickFrame,
+    mut after: impl FnMut(TickPart),
+) -> BattleStatus {
     frame.reset();
 
     // 1. Fields.
     fields_step(state);
+    after(TickPart::Fields);
 
     // Steps 2 and 3 read the positions as they are at the start of the tick.
     frame.grid.rebuild(state);
+    after(TickPart::GridBeforeTargets);
     // 2. Targets.
     movement::choose_targets(state, frame);
+    after(TickPart::Targets);
     // 3. Movement.
     movement::move_units(state, frame);
+    after(TickPart::Movement);
 
     // Steps 5 to 8 read the positions after the move.
     frame.grid.rebuild(state);
+    after(TickPart::GridAfterMovement);
     // 4. Timers.
     attack::count_down_timers(state);
+    after(TickPart::Timers);
     // 5. Interception.
     attack::intercept_rockets(state, frame);
+    after(TickPart::Interception);
     // 6. Attacks.
     attack::make_attacks(state, frame);
+    after(TickPart::Attacks);
     // 7. Projectiles.
     projectile::fly_projectiles(state, frame);
+    after(TickPart::Projectiles);
     // 8. Kill effects.
     projectile::process_kill_effects(state, frame);
+    after(TickPart::KillEffects);
 
     // 9. End.
-    end_step(state)
+    let status = end_step(state);
+    after(TickPart::End);
+    status
 }
 
 /// Step 1, fields: for each team, if `T % 6 == team % 6`, rebuild that team's
@@ -416,6 +490,47 @@ mod tests {
             .grid
             .units_within(&state, point(200, 500), Fx::from_int(30), &mut out);
         assert_eq!(out, [0, 1]);
+    }
+
+    #[test]
+    fn section_6_6_the_hook_is_called_once_for_each_part_in_the_ticks_order() {
+        let mut state = duel(two_sides());
+        let mut frame = TickFrame::default();
+        for _ in 0..3 {
+            let mut called = Vec::new();
+            step_with(&mut state, &mut frame, |part| called.push(part));
+            assert_eq!(called, TickPart::ALL);
+        }
+        // Also in the tick that ends the battle.
+        let mut state = duel(one_side());
+        let mut called = Vec::new();
+        let status = step_with(&mut state, &mut frame, |part| called.push(part));
+        assert_eq!(status, BattleStatus::Over);
+        assert_eq!(called, TickPart::ALL);
+    }
+
+    #[test]
+    fn section_6_6_step_and_the_hooked_step_give_the_same_state_and_events() {
+        // A scenario with every kind and every tech, so every step has work.
+        let scenario = crate::scenario::build("duel-2000").unwrap();
+        let mut plain = scenario.state.clone();
+        let mut hooked = scenario.state;
+        let mut plain_frame = TickFrame::default();
+        let mut hooked_frame = TickFrame::default();
+        let mut calls = 0usize;
+        let mut events = 0usize;
+        for tick in 0..120 {
+            let plain_status = step(&mut plain, &mut plain_frame);
+            let hooked_status = step_with(&mut hooked, &mut hooked_frame, |_| calls += 1);
+            assert_eq!(plain_status, hooked_status, "tick {tick}");
+            assert_eq!(plain_frame.events, hooked_frame.events, "tick {tick}");
+            assert_eq!(plain_frame.deaths, hooked_frame.deaths, "tick {tick}");
+            assert_eq!(plain_frame.intercepted, hooked_frame.intercepted);
+            assert_eq!(plain, hooked, "tick {tick}");
+            events += plain_frame.events.len();
+        }
+        assert_eq!(calls, 120 * TickPart::ALL.len());
+        assert!(events > 0, "the scenario fights within 120 ticks");
     }
 
     #[test]
