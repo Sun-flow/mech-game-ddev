@@ -19,44 +19,40 @@
 //! plays, with the functions `session` uses in a match, so the two cannot
 //! differ. A round that did not count shows no chart and is a gap.
 //!
-//! The match state is replayed from `Start` as the harness does it: the ban
-//! lists, then each round's plans in slot order; only a verified attempt
-//! changes life points (section 7.5). Every battle goes through the fault
-//! injection of `--debug-corrupt` (section 13.7). Nothing here panics on what
-//! the file holds (R5.5).
+//! The match state is replayed from `Start` by `session`'s stepper, which
+//! the mismatch report's re-run drives too (section 13.3, "One stepper"):
+//! the ban lists, each round's plans in slot order, who is out at each
+//! attempt, a round robin's pairs, the battles with the fault injection of
+//! `--debug-corrupt` (section 13.7), and what a verified attempt changes
+//! (section 7.5). What is here is the replay's own part: which attempt of
+//! a round is shown, the pace, the screens and the charts. Nothing here
+//! panics on what the file holds (R5.5).
 //!
 //! The larger battles (section 16.9, "Replaying in the game"): a replay of
-//! a free-for-all shows the points it works out (R16.3); a replay of a
-//! round robin takes each round's pairs from the file and runs every board
-//! of it together, which `replay/boards.rs` holds, and shows them with the
-//! tabs from slot 0's view (section 16.8). Game over shows the placings the
-//! file holds. The players of an attempt's `out` are put out before its
-//! battle is created, and those of `out_at_end` after the last round, so
-//! the replay matches the match also when a player went out mid-round.
+//! a free-for-all shows the points the stepper works out (R16.3); a replay
+//! of a round robin runs every board of a round together, which
+//! `replay/boards.rs` holds, and shows them with the tabs from slot 0's
+//! view (section 16.8). Game over shows the placings the file holds, and of
+//! how each player went out what a replay can know.
 
 use std::path::Path;
 
+use protocol::MatchFile;
 use protocol::event::{LpChange, PairingBoard, Placing, PointsChange};
-use protocol::hash::round_seed;
 use protocol::match_file::{
-    AttemptStatus, FileAttempt, FileEndReason, FilePlan, FileRound, NOBODY, decode_match_file,
+    AttemptStatus, FileAttempt, FileEndReason, FileRound, NOBODY, decode_match_file,
 };
 use protocol::message::BattleSpeed;
-use protocol::plan::{decode_ban_list, decode_round_plan};
-use protocol::{MatchFile, Nonce};
 use session::Command;
-use session::match_flow::{BattlePacer, at_battle_start, ban_vote, damage_rows, points_gained};
+use session::match_flow::{BattlePacer, at_battle_start, damage_rows};
+use session::replay::{Counted, Stepper, stop_tick};
 use session::view::{
     BattleView, Confirmation, DamageRow, GameOverView, MatchCheck, MatchEnd, MatchView, OnlineView,
     OutHow, PhaseView, Place, PlayMode, PlayerView, ResultClock, ResultView, RoundBoards,
     RoundCheck, RoundStatistics, RoundSummary, TickDigest, View, WentOut,
 };
-use sim::rules::{
-    MatchState, RoundResult, apply_bans, apply_plan, apply_round_result, begin_round, new_match,
-    put_out, record_statistics, round_result, validate_ban_list,
-};
-use sim::state::create_battle;
-use sim::{BattleState, LayoutId, Slot, TeamId, WallLayoutId};
+use sim::rules::RoundResult;
+use sim::{BattleState, LayoutId, Slot, TeamId};
 
 use super::runner::{Advanced, Runner};
 use super::views::{player_name, quiet_escape};
@@ -99,9 +95,10 @@ pub enum Answer {
 #[derive(Debug)]
 pub struct Replay {
     file: MatchFile,
-    corrupt_tick: Option<u32>,
-    /// The match state as the clients held it.
-    state: MatchState,
+    /// The match rebuilt so far, with the match state as the clients held
+    /// it and, in a free-for-all, every player's points (R16.3); `None` for
+    /// a file whose layout or wall layout is not known.
+    stepper: Option<Stepper>,
     /// The index in the file of the next round to start.
     next_round: usize,
     stage: Stage,
@@ -114,9 +111,6 @@ pub struct Replay {
     last_round: Option<RoundCheck>,
     match_check: Option<MatchCheck>,
     last_digest: Option<TickDigest>,
-    /// R16.3: every player's points in a free-for-all, in slot order, as
-    /// the replay has worked them out so far; empty in every other match.
-    points: Vec<(Slot, u32)>,
     /// R16.11: when and how each player went out, as far as a replay can
     /// know (section 16.9): on life points, with the round.
     went_out: Vec<(Slot, WentOut)>,
@@ -180,20 +174,7 @@ impl Replay {
     /// Starts the replay of `file` at its first battle. `corrupt_tick` is
     /// the fault injection of `--debug-corrupt`.
     pub fn start(file: MatchFile, corrupt_tick: Option<u32>) -> Replay {
-        let layout = LayoutId::from_number(file.layout);
-        let walls_known = file.walls_in_use <= WallLayoutId::MAX;
-        let state = new_match(
-            layout.unwrap_or(LayoutId::Duel),
-            WallLayoutId(file.walls_in_use.min(WallLayoutId::MAX)),
-        );
-        // R16.3: "Every player starts with 0 points."
-        let points = if layout == Some(LayoutId::Ffa4) {
-            let mut slots: Vec<Slot> = state.players.iter().map(|player| player.slot).collect();
-            slots.sort_unstable();
-            slots.into_iter().map(|slot| (slot, 0)).collect()
-        } else {
-            Vec::new()
-        };
+        let stepper = Stepper::start(&file, corrupt_tick);
         let placings = file
             .placings
             .iter()
@@ -204,8 +185,7 @@ impl Replay {
             .collect();
         let mut replay = Replay {
             file,
-            corrupt_tick,
-            state,
+            stepper,
             next_round: 0,
             stage: Stage::Broken,
             speed: BattleSpeed::X1,
@@ -215,16 +195,12 @@ impl Replay {
             last_round: None,
             match_check: None,
             last_digest: None,
-            points,
             went_out: Vec::new(),
             placings,
             pairs: Vec::new(),
             robin_rounds: Vec::new(),
         };
-        if layout.is_some() && walls_known {
-            replay.apply_ban_lists();
-            replay.next_battle();
-        }
+        replay.next_battle();
         replay
     }
 
@@ -243,7 +219,7 @@ impl Replay {
         let speed = if self.paused { 0 } else { self.speed as u32 };
         match &mut self.stage {
             Stage::Battle(shown) => {
-                let stop_at = unfinished_stop(&shown.attempt);
+                let stop_at = stop_tick(&shown.attempt);
                 let advanced = shown.runner.advance(
                     elapsed_ms,
                     speed,
@@ -257,7 +233,10 @@ impl Replay {
                 advanced
             }
             Stage::Boards(shown) => {
-                let advanced = shown.advance(&self.state, elapsed_ms, speed);
+                let Some(stepper) = &self.stepper else {
+                    return Advanced::default();
+                };
+                let advanced = shown.advance(stepper.state(), elapsed_ms, speed);
                 self.last_digest = shown.last_digest();
                 if shown.is_done() {
                     self.end_boards();
@@ -300,6 +279,7 @@ impl Replay {
     /// The view of the replay: the place is a match in Battle, Result or
     /// Game over, with `PlayMode::Replay`. `None` once it is broken.
     pub fn view(&self) -> Option<View<'_>> {
+        let stepper = self.stepper.as_ref()?;
         let phase = match &self.stage {
             Stage::Battle(shown) => PhaseView::Battle(BattleView {
                 round: shown.round,
@@ -338,14 +318,14 @@ impl Replay {
                 match_id: self.file.match_id,
                 local_slot: Slot(0),
                 players: self.players(),
-                state: &self.state,
+                state: stepper.state(),
                 phase,
                 escape: quiet_escape(),
                 paused: self.paused,
                 last_digest: self.last_digest,
                 last_round: self.last_round,
                 match_check: self.match_check,
-                round_robin: self.round_robin_view(),
+                round_robin: self.round_robin_view(stepper.state().layout),
             }),
             online: OnlineView::default(),
         })
@@ -380,7 +360,8 @@ impl Replay {
     /// R16.3: the points of the player in `slot` so far; 0 outside a
     /// free-for-all.
     fn points_of(&self, slot: Slot) -> u32 {
-        self.points
+        let points = self.stepper.as_ref().map_or(&[][..], Stepper::points);
+        points
             .iter()
             .find(|(held, _)| *held == slot)
             .map_or(0, |(_, points)| *points)
@@ -417,7 +398,10 @@ impl Replay {
     /// R16.11: every player the life points have put out and who is not
     /// noted yet went out "after round n (on LP, R8.30)".
     fn note_out_on_life_points(&mut self, round: u32) {
-        for player in &self.state.players {
+        let Some(stepper) = &self.stepper else {
+            return;
+        };
+        for player in &stepper.state().players {
             if player.out && player.lp <= 0 && !self.went_out.iter().any(|(s, _)| *s == player.slot)
             {
                 self.went_out.push((
@@ -428,26 +412,6 @@ impl Replay {
                     },
                 ));
             }
-        }
-    }
-
-    /// Section 16.9: in the larger battles "a player who is in the match
-    /// and has no plan in a round's list is out from the start of that
-    /// round". A duel's file ends in the round a player goes out.
-    fn put_out_the_planless(&mut self, file_round: &FileRound) {
-        if !matches!(self.state.layout, LayoutId::Ffa4 | LayoutId::Rr8) {
-            return;
-        }
-        let planless: Vec<Slot> = self
-            .state
-            .players
-            .iter()
-            .filter(|player| !player.out)
-            .map(|player| player.slot)
-            .filter(|slot| !file_round.plans.iter().any(|plan| plan.slot == slot.0))
-            .collect();
-        for slot in planless {
-            put_out(&mut self.state, slot);
         }
     }
 
@@ -464,88 +428,53 @@ impl Replay {
         }
     }
 
-    /// R8.29, R16.10 and R7.11: each ban list, in slot order, is validated;
-    /// a player whose list is not valid is out; the vote is applied.
-    fn apply_ban_lists(&mut self) {
-        let mut lists = Vec::new();
-        for ban in &self.file.bans {
-            let slot = Slot(ban.slot);
-            if !is_in(&self.state, slot) {
-                continue;
-            }
-            let picks = decode_ban_list(&ban.plan)
-                .ok()
-                .and_then(|numbers| validate_ban_list(&numbers).ok());
-            match picks {
-                Some(picks) => lists.push(picks),
-                None => put_out(&mut self.state, slot),
-            }
-        }
-        // R16.10: the vote over the valid lists is what is banned.
-        apply_bans(&mut self.state, &ban_vote(&self.file.match_id, &lists));
-    }
-
     /// Starts the battle of the next round that has one, or Game over after
     /// the last round. A round whose plans were not all valid has no battle.
+    /// A file whose layout is not known, or whose next round cannot be
+    /// replayed (its number is not the next one, or in a round robin it has
+    /// an attempt and no pairs, section 16.9), ends the replay there.
     fn next_battle(&mut self) {
-        while let Some(file_round) = self.file.rounds.get(self.next_round).cloned() {
+        let Some(stepper) = &mut self.stepper else {
+            self.stage = Stage::Broken;
+            return;
+        };
+        while let Some(file_round) = self.file.rounds.get(self.next_round) {
             self.next_round += 1;
-            begin_round(&mut self.state);
-            if self.state.round != file_round.round {
+            let Ok(begun) = stepper.begin_round(file_round) else {
                 self.stage = Stage::Broken;
                 return;
-            }
-            self.put_out_the_planless(&file_round);
+            };
             // Section 16.9: "A round robin's pairs are those of the round's
-            // `pairs`; a replay works none out", and a round with an
-            // attempt and no pairs cannot be replayed.
-            let round_robin = self.state.layout == LayoutId::Rr8;
-            if round_robin {
-                if file_round.pairs.is_empty() && !file_round.attempts.is_empty() {
-                    self.stage = Stage::Broken;
-                    return;
-                }
-                self.pairs = file_round
-                    .pairs
-                    .iter()
-                    .map(|pair| PairingBoard::from(*pair))
-                    .collect();
-            }
-            let Some(nonces) = self.apply_plans(&file_round) else {
+            // `pairs`"; no other mode has any.
+            self.pairs.clone_from(&begun.pairs);
+            let Some(attempt) = shown_attempt(file_round) else {
                 continue;
             };
-            let Some(attempt) = shown_attempt(&file_round) else {
+            // The stepper puts out the players of the attempt's `out`
+            // before it creates the battle or the boards (section 16.9).
+            if stepper.state().layout == LayoutId::Rr8 {
+                let Some(boards) = stepper.boards(&begun, &attempt) else {
+                    continue;
+                };
+                self.statistics
+                    .push(at_battle_start(stepper.state(), begun.round));
+                let shown = BoardsShown::begin(begun.round, attempt, boards, stepper.state());
+                self.last_digest = shown.last_digest();
+                self.stage = Stage::Boards(Box::new(shown));
+                return;
+            }
+            let Some(run) = stepper.battle(&begun, &attempt) else {
                 continue;
             };
-            // Section 16.9: "Before a replay creates an attempt's battle or
-            // boards, it puts out every player of that attempt's `out` who
-            // is not out yet."
-            for slot in &attempt.out {
-                put_out(&mut self.state, Slot(*slot));
-            }
-            if round_robin {
-                if self.begin_boards(file_round.round, attempt, &nonces) {
-                    return;
-                }
-                continue;
-            }
-            let nonces: Vec<Nonce> = nonces.iter().map(|(_, nonce)| *nonce).collect();
-            let seed = round_seed(
-                &self.file.match_id,
-                file_round.round,
-                attempt.attempt,
-                &nonces,
-            );
             // Section 10.8: the round's entry in the match statistics, as it
             // stands when the battle starts; its damage is added when the
             // round counts.
             self.statistics
-                .push(at_battle_start(&self.state, file_round.round));
-            let battle = create_battle(&self.state, seed);
-            let runner = Runner::new(battle, self.corrupt_tick);
+                .push(at_battle_start(stepper.state(), begun.round));
+            let runner = Runner::of(run);
             self.last_digest = Some(runner.last_digest());
             self.stage = Stage::Battle(Box::new(Shown {
-                round: file_round.round,
+                round: begun.round,
                 attempt,
                 runner,
             }));
@@ -553,32 +482,8 @@ impl Replay {
         }
         // Section 16.9: "After the last round it puts out every player of
         // `out_at_end`."
-        for slot in self.file.out_at_end.clone() {
-            put_out(&mut self.state, Slot(slot));
-        }
+        stepper.finish(&self.file);
         self.stage = Stage::GameOver;
-    }
-
-    /// R7.9 and R7.11: each revealed plan, in slot order, is decoded,
-    /// validated and applied; a player whose plan is not valid is out. The
-    /// nonces of the plans applied, each with its player, or `None` when a
-    /// plan was not valid and no battle is run.
-    fn apply_plans(&mut self, file_round: &FileRound) -> Option<Vec<(Slot, Nonce)>> {
-        let mut nonces = Vec::new();
-        let mut all_valid = true;
-        for revealed in &file_round.plans {
-            let slot = Slot(revealed.slot);
-            if !is_in(&self.state, slot) {
-                continue;
-            }
-            if apply_revealed(&mut self.state, slot, revealed) {
-                nonces.push((slot, revealed.nonce));
-            } else {
-                all_valid = false;
-                put_out(&mut self.state, slot);
-            }
-        }
-        all_valid.then_some(nonces)
     }
 
     /// The battle shown is over, or has reached the tick at which the file
@@ -606,6 +511,9 @@ impl Replay {
             self.next_battle();
             return;
         }
+        let Some(stepper) = &mut self.stepper else {
+            return;
+        };
         let digest = runner.digest_now();
         let battle = runner.into_battle();
         if battle.tick != attempt.final_tick || digest != attempt.digest {
@@ -615,55 +523,30 @@ impl Replay {
                 "the replayed battle does not end as the match file recorded"
             );
         }
-        let result = round_result(&battle);
         // Sections 10.7 and 10.8: only a round that counts has a chart and
         // its damage in the match statistics; any other shows no chart and
         // "shows as a gap", because those statistics are discarded (Q223).
-        let damage = (status == AttemptStatus::Verified).then(|| damage_rows(&self.state, &battle));
+        // The chart is of the packs as they stood for the battle.
+        let damage =
+            (status == AttemptStatus::Verified).then(|| damage_rows(stepper.state(), &battle));
         if let Some(entry) = self.statistics.last_mut() {
             entry.damage.clone_from(&damage);
         }
-        let free_for_all = self.state.layout == LayoutId::Ffa4;
-        let before = life_points(&self.state);
-        let points_before = self.points.clone();
         // "Life points change only after an attempt with status 1", and so
-        // do the points of a free-for-all (R16.3).
+        // do the points of a free-for-all (R16.3), whose Result screen shows
+        // the points of every player of the match and no life points; the
+        // best packs of the match come from the rounds that counted, as in
+        // a live match (section 10.8, A117). The stepper counts all three.
+        let Counted {
+            result,
+            lp,
+            points,
+            confirmation,
+        } = stepper.count(status, &battle);
+        let match_status = stepper.match_status();
         if status == AttemptStatus::Verified {
-            // Section 10.8: the best packs of the match come from the
-            // rounds that counted, as in a live match (A117).
-            record_statistics(&mut self.state, &battle);
-            if free_for_all {
-                for gain in points_gained(&battle) {
-                    if let Some((_, points)) = self
-                        .points
-                        .iter_mut()
-                        .find(|(slot, _)| *slot == gain.player)
-                    {
-                        *points = points.saturating_add(gain.points);
-                    }
-                }
-            } else {
-                apply_round_result(&mut self.state, &result);
-                self.note_out_on_life_points(round);
-            }
+            self.note_out_on_life_points(round);
         }
-        // R16.3: "no player has LP" in a free-for-all: its Result screen
-        // shows the points, of every player of the match in slot order.
-        let lp = if free_for_all {
-            Vec::new()
-        } else {
-            lp_changes(&before, &life_points(&self.state))
-        };
-        let points = free_for_all.then(|| {
-            points_before
-                .iter()
-                .map(|&(player, before)| PointsChange {
-                    player,
-                    before,
-                    after: self.points_of(player),
-                })
-                .collect()
-        });
         self.summaries.push(RoundSummary {
             round,
             outcome: Some(result.outcome),
@@ -677,7 +560,7 @@ impl Replay {
             digest,
         });
         self.match_check = Some(MatchCheck {
-            status: match_status(&self.summaries),
+            status: match_status,
             digest,
         });
         self.stage = Stage::Result(Box::new(Resulted {
@@ -690,25 +573,10 @@ impl Replay {
             points,
             boards: Vec::new(),
             shown: 0,
-            confirmation: confirmation_of(status),
+            confirmation,
             left_ms: RESULT_MS,
         }));
     }
-}
-
-/// Every player's life points before and after, in slot order.
-fn lp_changes(before: &[(Slot, i32)], after: &[(Slot, i32)]) -> Vec<LpChange> {
-    before
-        .iter()
-        .map(|&(player, before)| LpChange {
-            player,
-            before,
-            after: after
-                .iter()
-                .find(|(slot, _)| *slot == player)
-                .map_or(before, |(_, after)| *after),
-        })
-        .collect()
 }
 
 /// Section 13.3: the attempt of a round that is shown: "the attempt that
@@ -720,56 +588,4 @@ fn shown_attempt(file_round: &FileRound) -> Option<FileAttempt> {
         .find(|attempt| attempt.status == AttemptStatus::Verified)
         .or_else(|| file_round.attempts.last())
         .cloned()
-}
-
-/// The tick at which a battle that never finished on the recording client
-/// stops: the tick the file says it had reached (section 13.5).
-fn unfinished_stop(attempt: &FileAttempt) -> Option<u32> {
-    (attempt.status == AttemptStatus::NotFinished).then_some(attempt.final_tick)
-}
-
-/// The Result screen's status line for the status the file recorded.
-fn confirmation_of(status: AttemptStatus) -> Confirmation {
-    match status {
-        AttemptStatus::Verified => Confirmation::Verified,
-        AttemptStatus::NotVerified => Confirmation::NotVerified,
-        AttemptStatus::NotConfirmed | AttemptStatus::NotFinished => Confirmation::NotConfirmed,
-    }
-}
-
-/// Section 13.7, the overlay's match line: verified while every finished
-/// round was; otherwise not verified if the last attempt of some round was
-/// not verified, and not confirmed if none was but one was not confirmed.
-fn match_status(summaries: &[RoundSummary]) -> AttemptStatus {
-    let has = |status| summaries.iter().any(|summary| summary.status == status);
-    if has(AttemptStatus::NotVerified) {
-        AttemptStatus::NotVerified
-    } else if has(AttemptStatus::NotConfirmed) {
-        AttemptStatus::NotConfirmed
-    } else {
-        AttemptStatus::Verified
-    }
-}
-
-/// Whether the plan of `revealed` decodes and is valid; if so it is applied.
-fn apply_revealed(state: &mut MatchState, slot: Slot, revealed: &FilePlan) -> bool {
-    decode_round_plan(&revealed.plan)
-        .ok()
-        .is_some_and(|plan| apply_plan(state, slot, &plan).is_ok())
-}
-
-/// Every player's life points, in slot order.
-fn life_points(state: &MatchState) -> Vec<(Slot, i32)> {
-    let mut points: Vec<(Slot, i32)> = state
-        .players
-        .iter()
-        .map(|player| (player.slot, player.lp))
-        .collect();
-    points.sort_by_key(|(slot, _)| *slot);
-    points
-}
-
-/// Whether the player in `slot` is in the match and not out.
-fn is_in(state: &MatchState, slot: Slot) -> bool {
-    state.player(slot).is_some_and(|player| !player.out)
 }
