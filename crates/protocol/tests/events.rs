@@ -160,6 +160,7 @@ fn every_event() -> Vec<(EventKind, &'static str)> {
         ),
         (
             EventKind::DigestReceived {
+                board: 0,
                 player,
                 last: true,
                 digest,
@@ -169,6 +170,7 @@ fn every_event() -> Vec<(EventKind, &'static str)> {
         ),
         (
             EventKind::BattleEnded {
+                board: 0,
                 survivors: vec![],
                 digest,
             },
@@ -344,11 +346,35 @@ fn section_13_4_report_file_name() {
         0x55,
     ]);
     assert_eq!(
-        report_file_name(&match_id, 3, 1),
+        report_file_name(&match_id, 3, 1, 0),
         "mismatch-9f3ac2e1-r3-a1.json"
     );
     assert_eq!(
-        report_file_name(&MatchId([0; 16]), 12, 0),
+        report_file_name(&MatchId([0; 16]), 12, 0, 0),
         "mismatch-00000000-r12-a0.json"
+    );
+}
+
+/// Section 16.9: "In a round robin its file name gains the board,
+/// `reports/mismatch-XXXXXXXX-rN-aM-bB.json`, so that two boards of one round
+/// do not write the same file; in the other modes the name is that of
+/// section 13.4."
+#[test]
+fn section_16_9_report_file_name_gains_the_board_in_a_round_robin() {
+    let match_id = MatchId([
+        0x9F, 0x3A, 0xC2, 0xE1, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55,
+        0x55,
+    ]);
+    assert_eq!(
+        report_file_name(&match_id, 3, 1, 2),
+        "mismatch-9f3ac2e1-r3-a1-b2.json"
+    );
+    assert_eq!(
+        report_file_name(&match_id, 3, 1, 4),
+        "mismatch-9f3ac2e1-r3-a1-b4.json"
+    );
+    assert_ne!(
+        report_file_name(&match_id, 3, 1, 1),
+        report_file_name(&match_id, 3, 1, 2)
     );
 }

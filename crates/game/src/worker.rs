@@ -43,7 +43,7 @@ pub struct Worker {
 /// One piece of work for the worker.
 enum Job {
     /// A mismatch report's re-run.
-    Report(ReportRequest),
+    Report(Box<ReportRequest>),
     /// A feedback file to gather and write.
     Feedback(Box<FeedbackRequest>),
     /// The Replays screen's Save, if any, then its reading.
@@ -85,7 +85,7 @@ impl Worker {
 
     /// Hands the worker a request; the call does not wait for the report.
     pub fn request(&self, request: ReportRequest) {
-        if !self.send(Job::Report(request)) {
+        if !self.send(Job::Report(Box::new(request))) {
             tracing::error!("a mismatch report was asked for, but the worker thread is gone");
         }
     }

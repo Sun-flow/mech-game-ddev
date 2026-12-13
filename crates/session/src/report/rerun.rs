@@ -5,6 +5,7 @@
 
 mod first_bad;
 mod rebuild;
+mod round_robin;
 mod second_run;
 mod ticks;
 
@@ -26,7 +27,8 @@ const WINDOW_TICKS_BEFORE: u32 = 30;
 /// received digest differs, the first bad tick is the local final tick (0
 /// without one), so that the window shows the end of the battle. When the
 /// battle cannot be built from the file (an unknown layout, a round or
-/// attempt the file does not hold, a plan of the round that is not valid),
+/// attempt the file does not give, a plan of the round that is not valid,
+/// in a round robin a board whose pair the request does not hold),
 /// the window is empty and the report is not self-consistent. The window
 /// ends early if the second run's battle ends before the first bad tick.
 pub fn rerun(request: &ReportRequest) -> MismatchReport {
@@ -41,13 +43,7 @@ pub fn rerun(request: &ReportRequest) -> MismatchReport {
         .copied()
         .collect();
     let last_sent_tick = sent.iter().map(|digest| digest.tick).max().unwrap_or(0);
-    let second_run = rebuild::battle_of(
-        &request.match_file,
-        request.round,
-        request.attempt,
-        request.corrupt_tick,
-    )
-    .map(|battle| {
+    let second_run = rebuild::battle_of(request).map(|battle| {
         second_run::run(
             battle,
             request.corrupt_tick,
@@ -60,7 +56,7 @@ pub fn rerun(request: &ReportRequest) -> MismatchReport {
         match_id: request.match_file.match_id,
         round: request.round,
         attempt: request.attempt,
-        board: 0,
+        board: request.board,
         player: request.player,
         // Section 13.4: the copy in the report has every seat's name
         // emptied (A133).
