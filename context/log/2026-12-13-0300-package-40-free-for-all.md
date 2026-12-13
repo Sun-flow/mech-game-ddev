@@ -16,7 +16,7 @@
 - Compatibility: none. Duels are unchanged and the golden digests match.
 - Verified: `cargo fmt --check`, `cargo clippy --all-targets --locked -- -D warnings` clean; `cargo test --workspace --locked` 2,508 passed, 0 failed, 2 ignored, and 2,510 after merging `main` (the cleanup pass and the faster test gate); `python3 context/golden_digests.py` matches 795 lines; `check.py` passed. Linux only; Windows by CI.
 - Open:
-  - treemom to confirm the `SPECS.md` readings, and whether a player who surrendered can win on points (asked in the project thread; built as yes).
+  - treemom to confirm the other `SPECS.md` readings. She chose that a player who surrendered can win on points, as built ([decision](../decisions/2026-12-13-free-for-all-surrender-points.md)).
   - A surrender that leaves one player and crosses the round's end can give clients different points and placings: R7.21's exception of two events crossing, now named in R16.3.
   - For 43 and 44: `crates/game/src/tools/replay.rs` and `crates/harness/src/replay.rs` still apply life points to a free-for-all file, so a replay of one goes wrong; the placings and "how they went out" are in no view yet; `SetLayout` refuses with `NotNow` only, no reason code.
   - For 41: `rr-8` can now be chosen in the lobby; the re-run's `put_out_the_planless` here is the same as package 41's in `round_robin.rs`, so the second to merge can share one.
