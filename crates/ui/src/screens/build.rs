@@ -801,17 +801,6 @@ fn refusal_words(refusal: EditRefusal) -> Option<String> {
     Some(words)
 }
 
-/// Paints a tick in `rect`: the mark of an owned tech and of the grid
-/// shown, so neither rests on colour (W4). The interface library's fonts
-/// have no tick, so it is drawn.
-fn paint_tick(painter: &egui::Painter, rect: Rect, colour: egui::Color32) {
-    let at = |x: f32, y: f32| rect.lerp_inside(egui::vec2(x, y));
-    painter.add(egui::Shape::line(
-        vec![at(0.1, 0.55), at(0.4, 0.85), at(0.9, 0.2)],
-        egui::Stroke::new(2.0, colour),
-    ));
-}
-
 /// Paints the warning sign that goes with a refusal said in words: a
 /// triangle with an exclamation mark, in the warning colour (R11.4: alerts
 /// carry an icon and words).

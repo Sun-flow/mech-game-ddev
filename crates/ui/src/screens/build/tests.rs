@@ -2319,3 +2319,47 @@ fn r11_8_the_larger_build_screens_pass_the_checks() {
         check_screen(&view, State::default, show);
     }
 }
+
+/// Section 10.1, "Numbers", with 10.5 (Q294): attacks per second has at
+/// least one decimal in the selected-pack panel and the shop's stat block,
+/// its base value beside a changed one included; other numbers keep their
+/// form.
+#[test]
+fn q294_attacks_per_second_reads_1_0_in_the_panel_and_the_stat_block() {
+    let attacks = |lines: &[(&str, String, Option<String>)]| {
+        lines
+            .iter()
+            .find(|(name, _, _)| *name == "Attacks/s")
+            .map(|(_, value, base)| (value.clone(), base.clone()))
+    };
+    let bruiser = panel::stat_lines(UnitKind::Bruiser, &[]);
+    assert_eq!(attacks(&bruiser), Some(("1.0".to_string(), None)));
+    assert!(bruiser.contains(&("HP", "1,500".to_string(), None)));
+    let skirmisher = panel::stat_lines(UnitKind::Skirmisher, &[]);
+    assert_eq!(attacks(&skirmisher), Some(("2.0".to_string(), None)));
+    let striker = panel::stat_lines(UnitKind::Striker, &[Tech::RapidFire]);
+    assert_eq!(
+        attacks(&striker),
+        Some(("1.65".to_string(), Some("base 1.25".to_string())))
+    );
+
+    // On screen: the panel of a pack of Bruisers bought this round.
+    let harness = started(|driver| {
+        driver.edit(buy(UnitKind::Bruiser));
+        driver.screen.selection = vec![FIRST_NEW];
+    });
+    assert!(harness.query_by_label("Attacks/s").is_some());
+    assert!(harness.query_by_label("1.0").is_some());
+
+    // The shop's stat block, which is painted, not built of labels.
+    let mut harness = started(|_| {});
+    harness.get_by_label("Bruisers").hover();
+    harness.run_ok();
+    let painted = crate::base::access::harness::painted_texts(&harness);
+    assert!(painted.iter().any(|text| text.words == "Attacks/s"));
+    assert!(
+        painted.iter().any(|text| text.words == "1.0"),
+        "{painted:?}"
+    );
+    assert!(!painted.iter().any(|text| text.words == "1"));
+}

@@ -365,6 +365,60 @@ pub(crate) fn has_text<S>(harness: &Harness<'_, S>, words: &str) -> bool {
     harness.query_by_label(words).is_some()
 }
 
+/// A text as the last frame painted it, whether a label or painted
+/// straight onto a painter (as the shop's stat block is).
+#[derive(Clone, PartialEq, Debug)]
+pub(crate) struct PaintedText {
+    /// Its words.
+    pub words: String,
+    /// The colour of its glyphs.
+    pub colour: egui::Color32,
+    /// Where it is, in points.
+    pub rect: egui::Rect,
+}
+
+/// Every shape the last frame painted, nested ones included.
+fn painted_shapes<S>(harness: &Harness<'_, S>) -> Vec<egui::Shape> {
+    fn walk(shape: &egui::Shape, out: &mut Vec<egui::Shape>) {
+        match shape {
+            egui::Shape::Vec(shapes) => shapes.iter().for_each(|shape| walk(shape, out)),
+            other => out.push(other.clone()),
+        }
+    }
+    let mut shapes = Vec::new();
+    for clipped in &harness.output().shapes {
+        walk(&clipped.shape, &mut shapes);
+    }
+    shapes
+}
+
+/// Every text the last frame painted.
+pub(crate) fn painted_texts<S>(harness: &Harness<'_, S>) -> Vec<PaintedText> {
+    painted_shapes(harness)
+        .into_iter()
+        .filter_map(|shape| {
+            let egui::Shape::Text(text) = &shape else {
+                return None;
+            };
+            let section = text
+                .galley
+                .job
+                .sections
+                .first()
+                .map(|section| section.format.color);
+            let colour = text.override_text_color.unwrap_or(match section {
+                Some(colour) if colour != egui::Color32::PLACEHOLDER => colour,
+                _ => text.fallback_color,
+            });
+            Some(PaintedText {
+                words: text.galley.text().to_string(),
+                colour,
+                rect: shape.visual_bounding_rect(),
+            })
+        })
+        .collect()
+}
+
 /// Section 10.1 (Q194): on a screen without a top bar, the banner line sits
 /// at the top centre of the screen: the harness draws a region 1,264 points
 /// wide from x = 8, so its centre is at 640. An alert's warning sign (16

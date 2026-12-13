@@ -13,12 +13,13 @@ use sim::rules::tech_cost;
 use sim::state::stats_with_techs;
 use sim::{Fx, PackId, Slot, StatTotals, Tech, TechFault, UnitKind, UnitStats};
 
-use super::{Build, FieldPack, State, pack_label, paint_tick, texts, unit_count};
+use super::{Build, FieldPack, State, pack_label, texts, unit_count};
 use crate::base::context::text;
+use crate::base::controls::paint_tick;
 use crate::base::focus;
 use crate::base::pieces::{
-    Looks, NAME, NUMBER, divider, fill, kind_icon, kind_name, number, raw_sum, small_muted,
-    team_colour, thousands,
+    Looks, NAME, NUMBER, attack_rate, divider, fill, kind_icon, kind_name, number, raw_sum,
+    small_muted, team_colour, thousands,
 };
 use crate::base::text::TextEntry;
 use crate::base::theme::{
@@ -136,14 +137,21 @@ fn one_pack(
     bought
 }
 
-/// A row of the stats: its name, how to read it from a kind's stats, and
-/// whether it is shown when the kind has none of it.
-type StatRow = (&'static TextEntry, fn(&UnitStats) -> Fx, bool);
+/// A row of the stats: its name, how to read it from a kind's stats, how
+/// to write it, and whether it is shown when the kind has none of it.
+type StatRow = (
+    &'static TextEntry,
+    fn(&UnitStats) -> Fx,
+    fn(Fx) -> String,
+    bool,
+);
 
 /// The lines of the stats: name, effective value, and the base value
 /// beside a changed one ("base 200"). Minimum range, splash and the barrier
-/// only where the kind has them. The shop's stat block paints the same
-/// lines (section 10.5).
+/// only where the kind has them. Attacks per second has one decimal at
+/// least, "1.0", and the other stats keep [`number`]'s form (section 10.1,
+/// "Numbers"; Q294). The shop's stat block paints the same lines (section
+/// 10.5), and the Units guide shows them (section 10.15).
 pub(crate) fn stat_lines(
     kind: UnitKind,
     techs: &[Tech],
@@ -151,26 +159,26 @@ pub(crate) fn stat_lines(
     let base = unit_stats(kind);
     let now = stats_with_techs(kind, techs);
     let rows: [StatRow; 10] = [
-        (&texts::HP, |s| s.hp, true),
-        (&texts::DAMAGE, |s| s.damage, true),
-        (&texts::RANGE, |s| s.range, true),
-        (&texts::MIN_RANGE, |s| s.min_range, false),
-        (&texts::ATTACKS, |s| s.attacks_per_second, true),
-        (&texts::MOVE_SPEED, |s| s.move_speed, true),
-        (&texts::ARMOUR, |s| s.armour, true),
-        (&texts::SPLASH, |s| s.splash_radius, false),
-        (&texts::BARRIER_RADIUS, |s| s.barrier_radius, false),
-        (&texts::BARRIER_HP, |s| s.barrier_hp, false),
+        (&texts::HP, |s| s.hp, number, true),
+        (&texts::DAMAGE, |s| s.damage, number, true),
+        (&texts::RANGE, |s| s.range, number, true),
+        (&texts::MIN_RANGE, |s| s.min_range, number, false),
+        (&texts::ATTACKS, |s| s.attacks_per_second, attack_rate, true),
+        (&texts::MOVE_SPEED, |s| s.move_speed, number, true),
+        (&texts::ARMOUR, |s| s.armour, number, true),
+        (&texts::SPLASH, |s| s.splash_radius, number, false),
+        (&texts::BARRIER_RADIUS, |s| s.barrier_radius, number, false),
+        (&texts::BARRIER_HP, |s| s.barrier_hp, number, false),
     ];
     rows.into_iter()
-        .filter_map(|(name, value_of, always)| {
+        .filter_map(|(name, value_of, write, always)| {
             let (before, after) = (value_of(base), value_of(&now));
             if !always && before == Fx::ZERO && after == Fx::ZERO {
                 return None;
             }
             let changed =
-                (before != after).then(|| fill(&texts::BASE, &[(NUMBER, &number(before))]));
-            Some((text(name), number(after), changed))
+                (before != after).then(|| fill(&texts::BASE, &[(NUMBER, &write(before))]));
+            Some((text(name), write(after), changed))
         })
         .collect()
 }

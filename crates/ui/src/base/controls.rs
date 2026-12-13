@@ -225,7 +225,10 @@ fn mark(ui: &mut Ui, draw: impl FnOnce(&Painter, Rect)) {
     }
 }
 
-/// Paints a tick in `ink` (R11.4: ready, yours, copied carry a mark).
+/// Paints the tick in `ink`, 2 points inside `rect` (R11.4: ready, yours,
+/// copied carry a mark). It is the one tick of every screen (section 10.1,
+/// "Not colour alone"; Q294): the lobby's, the Build screen's on the Grid
+/// button and an owned tech, and the Battle screen's on the chosen speed.
 pub(crate) fn paint_tick(painter: &Painter, rect: Rect, ink: Color32) {
     let stroke = Stroke::new(2.0, ink);
     let r = rect.shrink(2.0);

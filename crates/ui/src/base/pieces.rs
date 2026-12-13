@@ -352,13 +352,16 @@ pub(crate) fn whole(value: Fx) -> String {
     thousands(i64::from(value.raw() >> Fx::FRACTION_BITS))
 }
 
-/// A number with a fraction, such as attacks per second: two decimals at
-/// most and one at least, "1.0", "1.5", "0.75".
-pub(crate) fn decimal(value: Fx) -> String {
-    let shown = format!("{:.2}", f64::from(value.raw()) / f64::from(Fx::ONE.raw()));
-    match shown.strip_suffix('0') {
-        Some(cut) if !cut.ends_with('.') => cut.to_string(),
-        _ => shown,
+/// Attacks per second as every screen writes it (section 10.1, "Numbers";
+/// Q294): as [`number`] does, with one decimal at least, "1.0", "1.5",
+/// "0.75". The Draft/ban detail line, the selected-pack panel, the shop's
+/// stat block and the Units guide all write it with this.
+pub(crate) fn attack_rate(value: Fx) -> String {
+    let words = number(value);
+    if words.contains('.') {
+        words
+    } else {
+        format!("{words}.0")
     }
 }
 

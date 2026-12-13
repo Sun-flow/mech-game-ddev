@@ -29,6 +29,7 @@ use settings::Action;
 use sim::{BattleEvent, BattleState, Fx, Unit, UnitId};
 
 use crate::base::context::{ScreenContext, text};
+use crate::base::controls::paint_tick;
 use crate::base::focus::{self, Group, GroupAxis};
 use crate::base::pieces::{
     BoardTabs, NAME, NUMBER, alert_words, board_tabs, clock, closed_chat_top, copy_of, fill, hp,
@@ -678,15 +679,12 @@ fn speed_button(ui: &mut Ui, sense: Sense, speed: BattleSpeed, chosen: bool) -> 
             colour(COLOURS.text),
         );
         if chosen {
-            let at = egui::pos2(rect.left() + 7.0, rect.center().y);
-            painter.add(egui::Shape::line(
-                vec![
-                    at + egui::vec2(0.0, 0.0),
-                    at + egui::vec2(3.0, 3.5),
-                    at + egui::vec2(8.0, -4.0),
-                ],
-                Stroke::new(2.0, colour(COLOURS.success)),
-            ));
+            // The tick of section 10.1 (Q294), its ink 8 points wide.
+            let mark = Rect::from_center_size(
+                egui::pos2(rect.left() + 11.0, rect.center().y),
+                egui::Vec2::splat(12.0),
+            );
+            paint_tick(painter, mark, colour(COLOURS.success));
         }
     }
     response

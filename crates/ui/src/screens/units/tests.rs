@@ -143,3 +143,16 @@ fn section_10_15_the_texts_are_the_specs() {
         assert_eq!(summary(row.kind), text(&SUMMARIES[index]));
     }
 }
+
+/// Section 10.15 with 10.1, "Numbers" (Q294): attacks per second has at
+/// least one decimal in the guide too: the Skirmisher's 2 reads "2.0".
+#[test]
+fn q294_the_guide_writes_attacks_per_second_with_a_decimal() {
+    let view = menu_view();
+    let mut harness = driven_harness(&view, Fixture::default(), show);
+    press(&mut harness, Modifiers::NONE, Key::ArrowDown);
+    assert_eq!(harness.state().state.state.chosen(), UnitKind::Skirmisher);
+    assert!(shows(&harness, "Attacks/s"));
+    assert!(shows(&harness, "2.0"));
+    assert!(!shows(&harness, "2"));
+}

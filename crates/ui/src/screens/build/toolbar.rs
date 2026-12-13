@@ -5,8 +5,9 @@ use egui::{Button, Label, Layout, Response, RichText, TextStyle, Ui};
 use session::DraftEdit;
 use settings::{Action, Bindings};
 
-use super::{Build, Press, State, hint_line, key_or_unbound, paint_tick, paint_warning, texts};
+use super::{Build, Press, State, hint_line, key_or_unbound, paint_warning, texts};
 use crate::base::context::{ScreenContext, text};
+use crate::base::controls::paint_tick;
 use crate::base::focus;
 use crate::base::pieces::{
     NAME, NUMBER, clock, fill, match_name, match_top_bar_with, opponent, own_pair, small_muted,
@@ -16,6 +17,10 @@ use crate::base::text::TextEntry;
 use crate::base::theme::{
     COLOURS, ITEM_SPACING_POINTS, PANEL_MARGIN_POINTS, SMALL_POINTS, colour, font,
 };
+
+/// The square the Grid button's tick is drawn in, in points: the tick
+/// leaves 2 points of it free on each side.
+const TICK_POINTS: f32 = 12.0;
 
 /// The top bar (section 10.5): "Round n", the build timer, the player's
 /// gold, "Packs k / 3" and the army value at the left; the banner and every
@@ -155,10 +160,11 @@ pub(super) fn show(
         }
         let response = ui.add_enabled(enabled, widget);
         if selected == Some(true) {
-            // The grid is shown: a tick in the button's left padding.
+            // The grid is shown: the tick of section 10.1 (Q294) in the
+            // button's left padding, its ink 8 points wide.
             let mark = egui::Rect::from_center_size(
                 egui::pos2(response.rect.left() + 7.0, response.rect.center().y),
-                egui::Vec2::splat(9.0),
+                egui::Vec2::splat(TICK_POINTS),
             );
             paint_tick(ui.painter(), mark, colour(COLOURS.text));
         }
