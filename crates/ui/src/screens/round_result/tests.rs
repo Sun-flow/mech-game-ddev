@@ -127,6 +127,7 @@ fn result_phase<'a>(
         battle,
         result,
         lp,
+        points: None,
         confirmation,
         damage,
         clock,
