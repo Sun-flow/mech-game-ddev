@@ -128,6 +128,22 @@ pub fn shown_folder(folder: &Path, home: Option<&Path>, windows: bool) -> String
     })
 }
 
+/// An error of the window library as the log writes it. It words a system
+/// error "os error at FILE:LINE: ...", FILE being the full path of its own
+/// source file on the machine that built the game: only that file's name
+/// is written (HR7).
+pub fn logged_error(error: &impl std::fmt::Display) -> String {
+    const AT: &str = "os error at ";
+    let text = error.to_string();
+    let trimmed = text.split_once(AT).and_then(|(before, rest)| {
+        let (place, after) = rest.split_once(": ")?;
+        let (file, line) = place.rsplit_once(':')?;
+        let file = crate::crash::source_path(file);
+        Some(format!("{before}{AT}{file}:{line}: {after}"))
+    });
+    trimmed.unwrap_or(text)
+}
+
 /// The programs that show the box on Linux, in the order they are tried,
 /// each with its arguments. `--no-markup`: zenity reads its text as markup
 /// otherwise, and a folder's name can hold `&` or `<`.

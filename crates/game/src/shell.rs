@@ -28,7 +28,7 @@ use winit::monitor::MonitorHandle;
 use winit::raw_window_handle::{HasDisplayHandle, RawDisplayHandle};
 use winit::window::{Fullscreen, Window, WindowId};
 
-use crate::cannot_start::{Failure, Notice};
+use crate::cannot_start::{Failure, Notice, logged_error};
 use crate::clock::{Clock, FramePacer};
 use crate::core::{Core, Effect, WindowInfo};
 use crate::display::{DisplayPlan, MonitorInfo, SMALLEST_WINDOW};
@@ -59,7 +59,7 @@ pub fn run(core: Core, clock: Clock, notice: &Notice) -> ExitCode {
     let event_loop = match EventLoop::new() {
         Ok(event_loop) => event_loop,
         Err(error) => {
-            tracing::error!(%error, "the window system cannot be reached");
+            tracing::error!(error = %logged_error(&error), "the window system cannot be reached");
             return failed(Failure::WindowSystem, notice);
         }
     };
@@ -78,7 +78,7 @@ pub fn run(core: Core, clock: Clock, notice: &Notice) -> ExitCode {
         exit_status: None,
     };
     if let Err(error) = event_loop.run_app(&mut shell) {
-        tracing::error!(%error, "the event loop stopped with an error");
+        tracing::error!(error = %logged_error(&error), "the event loop stopped with an error");
         shell.failure.get_or_insert(Failure::EventLoop);
     }
     if let Some(failure) = shell.failure {
@@ -158,7 +158,7 @@ impl ApplicationHandler for Shell {
                 self.view = Some(view);
             }
             Err(Unopened::Window(error)) => {
-                tracing::error!(%error, "the window cannot be opened");
+                tracing::error!(error = %logged_error(&error), "the window cannot be opened");
                 self.fail(event_loop, Failure::Window);
             }
             Err(Unopened::Renderer(error)) => {

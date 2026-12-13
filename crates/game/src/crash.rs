@@ -64,7 +64,7 @@ fn cause(payload: &(dyn Any + Send)) -> &str {
 /// A source file's path from its last folder `crates` on, with `/`
 /// between its parts, or its file name alone when it has no such folder:
 /// never the folders above the workspace, which can name the user.
-fn source_path(file: &str) -> String {
+pub(crate) fn source_path(file: &str) -> String {
     let parts: Vec<&str> = file.split(['/', '\\']).collect();
     match parts.iter().rposition(|part| *part == "crates") {
         Some(start) => parts.get(start..).unwrap_or_default().join("/"),

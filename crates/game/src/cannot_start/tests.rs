@@ -3,7 +3,7 @@
 use std::ffi::OsString;
 use std::path::Path;
 
-use super::{Failure, Notice, linux_programs, message, shown_folder};
+use super::{Failure, Notice, linux_programs, logged_error, message, shown_folder};
 use crate::cli::{Options, parse};
 
 const WHOLE: &str = "The game could not start: the window or the graphics could not be opened. \
@@ -181,5 +181,31 @@ fn the_notice_holds_the_text_with_the_folder_as_shown() {
     assert_eq!(
         Notice::new(&options(&[]), None, Some(home)).text(),
         message(None)
+    );
+}
+
+#[test]
+fn hr7_a_system_error_is_logged_with_its_source_file_name_not_the_build_path() {
+    // winit writes "os error at FILE:LINE: ...", FILE being a full path on
+    // the machine that built the game.
+    assert_eq!(
+        logged_error(
+            &"os error at /build/registry/src/winit/src/platform_impl/linux/mod.rs:765: no display"
+        ),
+        "os error at mod.rs:765: no display"
+    );
+    assert_eq!(
+        logged_error(
+            &r"os error at D:\build\registry\winit\src\window.rs:12: Access is denied. (os error 5)"
+        ),
+        "os error at window.rs:12: Access is denied. (os error 5)"
+    );
+}
+
+#[test]
+fn hr7_an_error_without_a_source_path_is_logged_as_it_is() {
+    assert_eq!(
+        logged_error(&"the requested operation is not supported"),
+        "the requested operation is not supported"
     );
 }
