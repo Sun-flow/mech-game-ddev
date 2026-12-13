@@ -3,8 +3,8 @@
 //! stands, each answered from the flow's own state and not from the view
 //! the screens are shown (Q288).
 
-use protocol::EventContext;
 use protocol::message::{LobbyState, PhaseKind, SeatKind};
+use protocol::{EventContext, MatchId};
 use sim::Slot;
 
 use super::Stage;
@@ -106,5 +106,14 @@ pub(crate) fn has_person(session: &Session, slot: Slot) -> bool {
         Stage::Match(game) => game
             .player(slot)
             .is_some_and(|player| player.kind == SeatKind::Person),
+    }
+}
+
+/// The match ID of the match the session is in, from its `Start` (section
+/// 7.3). `None` outside a match.
+pub(crate) fn match_id(session: &Session) -> Option<MatchId> {
+    match &session.flow.stage {
+        Stage::Match(game) => Some(game.match_id),
+        Stage::Menu | Stage::Lobby(_) => None,
     }
 }

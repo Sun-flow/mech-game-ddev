@@ -76,13 +76,13 @@ pub(super) fn flush(online: &mut Online, session: &mut Session) {
     let now_ms = session.now_ms;
     // A match that just started has a watch before its first messages go
     // out, so that what the local client says in it is noted.
-    if let Stage::Match(snap) = snapshot(session)
+    if let Some(match_id) = match_flow::match_id(session)
         && online
             .watch
             .as_ref()
-            .is_none_or(|watch| watch.match_id != snap.match_id)
+            .is_none_or(|watch| watch.match_id != match_id)
     {
-        online.watch = Some(Watch::new(snap.match_id, now_ms));
+        online.watch = Some(Watch::new(match_id, now_ms));
     }
     for message in &said {
         if let Some(watch) = &mut online.watch {
