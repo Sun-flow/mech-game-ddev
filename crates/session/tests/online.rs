@@ -61,6 +61,9 @@ const _: () = assert!(OTHER_VERSION.len() <= protocol::envelope::MAX_VERSION_BYT
 /// No delay at all.
 const NONE: net::DelayModel = fixed_delay(0);
 
+/// The Result screen's 10 s (Q325), in milliseconds.
+const RESULT_MS: u64 = session::FLOW_CONSTANTS.result_screen_ms as u64;
+
 /// The settings a lobby opens with: no walls, no draft/ban, the random
 /// builder.
 const PLAIN: MatchSettings = MatchSettings {
@@ -1994,10 +1997,10 @@ fn r7_22_the_result_screen_waits_for_the_check_and_then_for_the_host() {
 /// R7.22: without Continue the screen ends after its 10 s, and the host's
 /// `Phase` starts the next build phase on both.
 #[test]
-fn r7_22_the_result_screen_ends_after_4_s_and_the_host_starts_the_next_round() {
+fn r7_22_the_result_screen_ends_after_10_s_and_the_host_starts_the_next_round() {
     let mut table = Table::duel(7, fixed_delay(50), PLAIN);
     quick_round(&mut table);
-    table.run(FRAME_MS, 3_800);
+    table.run(FRAME_MS, RESULT_MS - 200);
     assert_eq!(table.phase(0), Some(PhaseName::Result));
     assert_eq!(table.phase(1), Some(PhaseName::Result));
     table.run(FRAME_MS, 400);
@@ -2624,7 +2627,7 @@ fn r7_21_leaving_on_the_result_screen_sends_leave_only() {
         table.banner(0),
         Some(Banner::Disconnected { slot: Slot(1) })
     );
-    table.run(FRAME_MS, 4_000);
+    table.run(FRAME_MS, RESULT_MS);
     assert_eq!(table.end(0), Some(forfeited(1, OutReason::Left, 1)));
 }
 
@@ -2850,7 +2853,7 @@ fn r7_13_a_closed_connection_in_battle_leaves_the_round_not_confirmed() {
         // No digest differed: no mismatch report.
         assert!(table.clients[stays].reports.is_empty());
 
-        table.run(FRAME_MS, 3_900);
+        table.run(FRAME_MS, RESULT_MS - 100);
         assert_eq!(table.phase(stays), Some(PhaseName::Result));
         table.run(FRAME_MS, 200);
         assert_eq!(
@@ -2884,7 +2887,7 @@ fn section_7_6_a_closed_connection_in_result_forfeits_when_the_screen_ends() {
         assert_other_is_gone(&table, stays);
         // The round counts: its LP change stays.
         assert_eq!(life_points(&table, stays), vec![3_000, 2_900]);
-        table.run(FRAME_MS, 3_800);
+        table.run(FRAME_MS, RESULT_MS - 200);
         assert_eq!(table.phase(stays), Some(PhaseName::Result));
         table.run(FRAME_MS, 300);
         assert_eq!(
@@ -3189,7 +3192,7 @@ fn r7_14_an_allowance_that_reaches_0_as_the_player_is_heard_again_makes_them_gon
         table.result(0).map(|(confirmation, _)| confirmation),
         Some(Confirmation::NotConfirmed)
     );
-    table.run(500, 4_500);
+    table.run(500, RESULT_MS + 500);
     assert_eq!(table.end(0), Some(forfeited(1, OutReason::Overdue, 1)));
 }
 
@@ -3256,7 +3259,7 @@ fn r7_14_a_missing_last_digest_makes_a_player_late_5_s_after_the_battle_ended() 
         table.result(0).map(|(confirmation, _)| confirmation),
         Some(Confirmation::NotConfirmed)
     );
-    table.run(500, 4_500);
+    table.run(500, RESULT_MS + 500);
     assert_eq!(table.end(0), Some(forfeited(1, OutReason::Overdue, 1)));
     assert!(table.clients[0].reports.is_empty());
 }
@@ -3308,7 +3311,7 @@ fn r7_14_after_a_differing_digest_the_last_one_is_given_95_s() {
         Some(AttemptStatus::NotConfirmed)
     );
     assert_eq!(events_named(&table, 0, "mismatch").len(), 1);
-    table.run(500, 4_500);
+    table.run(500, RESULT_MS + 500);
     assert_eq!(table.end(0), Some(forfeited(1, OutReason::Overdue, 1)));
 }
 
@@ -3327,7 +3330,7 @@ fn r7_14_a_host_that_owes_a_phase_is_late_5_s_after_it_was_due() {
         Some(Confirmation::Verified)
     );
     // The screen's 10 s, with no Continue from the host.
-    run_alive(&mut table, &mut host, 0, 100, 4_100);
+    run_alive(&mut table, &mut host, 0, 100, RESULT_MS + 100);
     assert_eq!(
         table.result(0),
         Some((Confirmation::Verified, ResultClock::WaitingForHost))
@@ -3377,7 +3380,7 @@ fn section_7_6_a_host_gone_after_the_joiners_result_screen_ended_forfeits_at_onc
     // The host's game stalls: it says nothing more, and its connection
     // stays for now.
     table.clients[0].frozen = true;
-    table.run(FRAME_MS, 4_100);
+    table.run(FRAME_MS, RESULT_MS + 100);
     assert_eq!(
         table.result(1),
         Some((Confirmation::Verified, ResultClock::WaitingForHost))

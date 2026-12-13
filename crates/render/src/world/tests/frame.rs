@@ -137,11 +137,12 @@ fn section_10_12_the_camera_places_units_at_their_true_size() {
     );
 }
 
-/// Section 10.13: "Units are drawn at their true size at every zoom;
-/// nothing enlarges them." Zoomed out to 0.2 pixels per unit, a Chaff is a
-/// dot of one pixel's radius.
+/// Section 10.13 (Q323, a trial): "a unit whose radius would be drawn
+/// under 3 pixels is drawn with a radius of 3 pixels". Zoomed out to 0.2
+/// pixels per unit, a Chaff (radius 5, so 1 pixel) is drawn 3 pixels in
+/// radius, and no larger.
 #[test]
-fn section_10_13_nothing_enlarges_a_unit_when_zoomed_out() {
+fn section_10_13_a_unit_is_drawn_at_least_3_pixels_in_radius() {
     let camera = camera([500.0, 500.0], 5_000.0, 0.0);
     let settings = settings();
     let state = battle(vec![unit(id(0, 1), UnitKind::Chaff, [500.0, 500.0])]);
@@ -152,9 +153,12 @@ fn section_10_13_nothing_enlarges_a_unit_when_zoomed_out() {
     ));
     let corners = corners_of(&list, entry_colour(1));
     assert!(!corners.is_empty());
-    for corner in corners {
-        assert!(distance(corner, [500.0, 500.0]) <= 1.0 + 1e-3, "{corner:?}");
-    }
+    let farthest = corners
+        .iter()
+        .map(|corner| distance(*corner, [500.0, 500.0]))
+        .fold(0.0_f32, f32::max);
+    assert!(farthest <= 3.0 + 1e-3, "{farthest}");
+    assert!(farthest > 2.0, "enlarged from 1 pixel: {farthest}");
 }
 
 /// Sections 10.12 and 12.5: the camera's rotation turns what is drawn.

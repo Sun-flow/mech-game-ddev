@@ -219,7 +219,7 @@ fn section_4_2_the_timers_of_the_match_flow() {
     assert_eq!(FLOW_CONSTANTS.ban_phase_ms / 1_000, 30);
     assert_eq!(FLOW_CONSTANTS.show_bans_ms / 1_000, 2);
     assert_eq!(FLOW_CONSTANTS.build_phase_ms / 1_000, 60);
-    assert_eq!(FLOW_CONSTANTS.result_screen_ms / 1_000, 4);
+    assert_eq!(FLOW_CONSTANTS.result_screen_ms / 1_000, 10);
     assert_eq!(FLOW_CONSTANTS.waiting_allowance_ms / 1_000, 60);
     assert_eq!(FLOW_CONSTANTS.late_grace_ms / 1_000, 5);
 }

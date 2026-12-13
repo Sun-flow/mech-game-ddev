@@ -33,7 +33,7 @@ fn the_base_texts_are_sound() {
         .collect::<Vec<_>>();
     assert!(!base.is_empty());
     assert_eq!(text_table_problems(&base), Vec::<String>::new());
-    assert_eq!(TEXT.len(), 50 + 2 * sim::UnitKind::COUNT);
+    assert_eq!(TEXT.len(), 54 + 2 * sim::UnitKind::COUNT);
 }
 
 /// A placeholder is filled only where it is a word of its own, and a value
@@ -281,9 +281,34 @@ fn section_10_1_banner_words() {
         (Banner::ConnectionLost, "Connection lost", true),
     ];
     for (banner, words, alert) in cases {
-        assert_eq!(banner_text(&banner, name), words);
+        assert_eq!(banner_text(&banner, &[false; Slot::COUNT], 2, name), words);
         assert_eq!(banner_is_alert(&banner), alert, "{banner:?}");
     }
+}
+
+/// Section 10.1, "Banner" (Q321): with three or more players the waiting
+/// line names the people it waits for, in slot order; with three or more
+/// of them it counts them. A duel keeps "the other player", and so does a
+/// larger match while nobody in particular is waited for.
+#[test]
+fn section_10_1_the_waiting_line_of_a_larger_match_names_who_is_left() {
+    let names = ["Kestrel", "Halcyon", "Anvil", "Marlin"];
+    let name = |slot: Slot| names[usize::from(slot.0)].to_string();
+    let waiting = |slots: &[usize]| {
+        let mut set = [false; Slot::COUNT];
+        for &slot in slots {
+            set[slot] = true;
+        }
+        set
+    };
+    let words = |slots: &[usize], players: usize| {
+        banner_text(&Banner::WaitingForOthers, &waiting(slots), players, name)
+    };
+    assert_eq!(words(&[3], 4), "Waiting for Marlin");
+    assert_eq!(words(&[3, 1], 4), "Waiting for Halcyon and Marlin");
+    assert_eq!(words(&[1, 2, 3], 4), "Waiting for 3 players");
+    assert_eq!(words(&[], 4), "Waiting for the other player");
+    assert_eq!(words(&[1], 2), "Waiting for the other player");
 }
 
 /// Section 5.4: the local player comes first, then the others by slot.
@@ -397,7 +422,19 @@ fn bar_and_standings(context: &mut ScreenContext<'_, '_>, _: &mut ()) {
         egui::pos2(0.0, bar.rect.bottom()),
         context.ui.max_rect().max,
     );
-    let _ = standings(context, arena);
+    let _ = standings(context, arena, false);
+}
+
+/// The same with the standings as the Build screen draws them (Q323).
+fn bar_and_build_standings(context: &mut ScreenContext<'_, '_>, _: &mut ()) {
+    let bar = match_top_bar(context, |ui| {
+        ui.label("Round 5");
+    });
+    let arena = egui::Rect::from_min_max(
+        egui::pos2(0.0, bar.rect.bottom()),
+        context.ui.max_rect().max,
+    );
+    let _ = standings(context, arena, true);
 }
 
 fn larger_harness<'a>(
@@ -563,6 +600,85 @@ fn section_16_8_the_standings_fold_and_open() {
         9,
         "open again"
     );
+}
+
+/// Section 16.8 (Q323): on the Build screen the list starts folded; opened
+/// there, it shows "locked in" after each person whose `Commit` is held
+/// (Q321).
+#[test]
+fn section_16_8_the_build_standings_start_folded_and_mark_who_locked_in() {
+    let sample = LargerMatch::free_for_all();
+    let mut locked_in = [false; Slot::COUNT];
+    locked_in[1] = true;
+    let online = OnlineView {
+        locked_in,
+        ..OnlineView::default()
+    };
+    let view = sample.view(ban_phase(), online);
+    let mut harness = screen_harness(
+        &view,
+        Fixture::default(),
+        100,
+        SMALLEST_WINDOW,
+        (),
+        bar_and_build_standings,
+    );
+    harness.run_ok();
+    let heading = harness.get_by_label("Standings").rect();
+    assert!(
+        labels_below(&harness, heading.bottom()).is_empty(),
+        "folded"
+    );
+    harness.get_by_label("Standings").click();
+    harness.run_ok();
+    let heading = harness.get_by_label("Standings").rect();
+    assert_eq!(
+        labels_below(&harness, heading.bottom()),
+        [
+            "Halcyon",
+            "locked in",
+            "1,580",
+            "Anvil",
+            "1,460",
+            "Kestrel",
+            "you",
+            "1,240",
+            "Marlin",
+            "980"
+        ]
+    );
+}
+
+/// Section 10.1 (Q321): the banner takes only the space the left items
+/// leave, so the left items are never cut by it.
+#[test]
+fn section_10_1_the_banner_never_covers_the_left_items() {
+    let sample = LargerMatch::free_for_all();
+    let mut waiting_for = [false; Slot::COUNT];
+    waiting_for[1] = true;
+    waiting_for[3] = true;
+    let online = OnlineView {
+        banner: Some(Banner::WaitingForOthers),
+        waiting_for,
+        ..OnlineView::default()
+    };
+    let view = sample.view(ban_phase(), online);
+    let harness = screen_harness(
+        &view,
+        Fixture::default(),
+        100,
+        SMALLEST_WINDOW,
+        (),
+        |context: &mut ScreenContext<'_, '_>, _: &mut ()| {
+            match_top_bar(context, |ui| {
+                ui.label("Round 1");
+                ui.label("Army value 200");
+            });
+        },
+    );
+    let army = harness.get_by_label("Army value 200").rect();
+    let banner = harness.get_by_label("Waiting for Halcyon and Anvil").rect();
+    assert!(army.right() < banner.left(), "{army:?} and {banner:?}");
 }
 
 /// A duel has no standings list: section 10's screens are unchanged.

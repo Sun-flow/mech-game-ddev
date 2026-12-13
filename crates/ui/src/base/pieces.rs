@@ -944,6 +944,10 @@ pub(crate) fn alert_words(ui: &mut Ui, words: &str) -> Response {
     ui.label(RichText::new(words).color(colour(COLOURS.warning)))
 }
 
+/// Section 10.1 (Q321): where the top bar is too narrow for everything, the
+/// width the banner keeps before the screen's own items are cut.
+const BANNER_KEPT_POINTS: f32 = 240.0;
+
 /// The top bar of a match screen (section 10.1, "Bars" and "Banner"), one
 /// line high: `left` adds the screen's own items from the left edge (the
 /// round, the timer, gold ...); the banner line, when the view has one, is
@@ -998,13 +1002,43 @@ pub(crate) fn match_top_bar_with(
                     .response;
                 free_right = strip.rect.left() - ITEM_SPACING_POINTS;
             }
-            // Section 10.1, "Banner" (Q321): the left group and the right
-            // group are laid out first, and the banner takes the space
+            // Section 10.1, "Banner" (Q321): the right group, then the
+            // left group are laid out first, and the banner takes the space
             // between them, centred in the bar where it fits and cut with an
             // ellipsis where it does not, so it never covers either group.
+            // Where the bar is too narrow for all of it, the banner keeps up
+            // to BANNER_KEPT_POINTS and the left group is cut first.
+            let banner = match (&view.place, &view.online.banner) {
+                (Place::Match(in_match), Some(banner)) => Some((
+                    banner_text(
+                        banner,
+                        &view.online.waiting_for,
+                        in_match.players.len(),
+                        |slot| match_name(in_match, slot),
+                    ),
+                    banner_is_alert(banner),
+                )),
+                _ => None,
+            };
+            let banner_width = banner.as_ref().map(|(words, alert)| {
+                let galley = ui.painter().layout_no_wrap(
+                    words.clone(),
+                    font(&TextStyle::Body),
+                    colour(COLOURS.text),
+                );
+                let sign = if *alert {
+                    BODY_POINTS + ITEM_SPACING_POINTS
+                } else {
+                    0.0
+                };
+                galley.size().x + sign
+            });
+            let kept = banner_width.map_or(0.0, |width| {
+                width.min(BANNER_KEPT_POINTS) + ITEM_SPACING_POINTS
+            });
             let left_rect = Rect::from_min_max(
                 bar.min,
-                egui::pos2(free_right.max(bar.left()), bar.bottom()),
+                egui::pos2((free_right - kept).max(bar.left()), bar.bottom()),
             );
             let left_used = ui
                 .scope_builder(
@@ -1018,34 +1052,12 @@ pub(crate) fn match_top_bar_with(
                 )
                 .response
                 .rect;
-            let free_left = (left_used.right() + ITEM_SPACING_POINTS).min(left_rect.right());
-            let banner = match (&view.place, &view.online.banner) {
-                (Place::Match(in_match), Some(banner)) => Some((
-                    banner_text(
-                        banner,
-                        &view.online.waiting_for,
-                        in_match.players.len(),
-                        |slot| match_name(in_match, slot),
-                    ),
-                    banner_is_alert(banner),
-                )),
-                _ => None,
-            };
+            let free_left = left_used.right().min(left_rect.right()) + ITEM_SPACING_POINTS;
             let gap = free_right - free_left;
-            if let Some((words, alert)) = banner
+            if let (Some((words, alert)), Some(full_width)) = (banner, banner_width)
                 && gap > 0.0
             {
-                let galley = ui.painter().layout_no_wrap(
-                    words.clone(),
-                    font(&TextStyle::Body),
-                    colour(COLOURS.text),
-                );
-                let sign = if alert {
-                    BODY_POINTS + ITEM_SPACING_POINTS
-                } else {
-                    0.0
-                };
-                let width = (galley.size().x + sign).min(gap);
+                let width = full_width.min(gap);
                 let banner_left = (bar.center().x - width / 2.0)
                     .min(free_right - width)
                     .max(free_left);

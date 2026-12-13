@@ -880,8 +880,8 @@ fn section_10_5_packs_are_bought_in_a_row_from_the_shop() {
         selected.push(selection(&harness));
     }
     assert_eq!(edits(&harness), vec![buy(UnitKind::Sniper); 3]);
-    // Snipers are 20 x 20: the centre, then 20 from it with the smaller y,
-    // then 20 from it with the smaller x.
+    // Snipers are 20 x 20 and keep the margin of 20 (Q322): the centre,
+    // then 40 from it with the smaller y, then 40 from it with the smaller x.
     let centres: Vec<Vec2> = harness
         .state()
         .draft
@@ -892,7 +892,7 @@ fn section_10_5_packs_are_bought_in_a_row_from_the_shop() {
         .collect();
     assert_eq!(
         centres,
-        vec![point(240, 840), point(240, 820), point(220, 840)]
+        vec![point(240, 840), point(240, 800), point(200, 840)]
     );
     let third = PackId(FIRST_NEW.0 + 2);
     assert_eq!(
