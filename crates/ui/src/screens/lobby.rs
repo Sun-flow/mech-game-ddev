@@ -20,8 +20,8 @@ use sim::{LayoutId, Slot, WallLayoutId};
 use crate::Screen;
 use crate::base::context::{ScreenContext, text};
 use crate::base::controls::{
-    Step, invite_job, paint_padlock, paint_tick, paint_underline, step_choice, stepper,
-    success_line,
+    Step, button_width, invite_job, paint_padlock, paint_tick, paint_underline, step_choice,
+    stepper, success_line,
 };
 use crate::base::focus::{self, Group, GroupAxis};
 use crate::base::pieces::{
@@ -691,6 +691,36 @@ fn paint_entry(
     );
 }
 
+/// Section 10.3 (Q324): Ready, always drawn as a button, with or without
+/// focus. While the player is ready it is drawn selected, with the tick of
+/// section 10.1 in its left padding (the button keeps room for it either
+/// way, so it does not change width when pressed); pressed again, the
+/// player is not ready.
+fn ready_button(ui: &mut Ui, ready: bool) -> egui::Response {
+    let words = text(&READY);
+    let width = button_width(ui, words) + 2.0 * READY_TICK_POINTS;
+    let response = ui.add(
+        egui::Button::new(words)
+            .selected(ready)
+            .min_size(egui::vec2(width, 0.0)),
+    );
+    if ready {
+        let mark = egui::Rect::from_center_size(
+            egui::pos2(
+                response.rect.left() + READY_TICK_POINTS,
+                response.rect.center().y,
+            ),
+            egui::Vec2::splat(READY_TICK_POINTS),
+        );
+        paint_tick(ui.painter(), mark, colour(COLOURS.text));
+    }
+    response
+}
+
+/// The tick on a pressed Ready button, as the Build toolbar's Grid button
+/// draws it.
+const READY_TICK_POINTS: f32 = 12.0;
+
 /// Ready (focused when the lobby opens), Start match (the host's) with the
 /// reason it is disabled, and Settings.
 fn bottom_row(
@@ -702,7 +732,7 @@ fn bottom_row(
 ) {
     let ready = local_seat(lobby).is_some_and(|seat| seat.ready);
     ui.horizontal_wrapped(|ui| {
-        let button = ui.add(egui::Button::selectable(ready, text(&READY)));
+        let button = ready_button(ui, ready);
         if opened {
             button.request_focus();
         }

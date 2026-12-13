@@ -28,6 +28,16 @@ pub struct OnlineView<'a> {
     /// The one line of waiting and connection news at the top centre of
     /// every match screen (section 10.1).
     pub banner: Option<Banner>,
+    /// While the banner waits for the others' plans: the people it waits
+    /// for, by slot, so that a larger match's banner can name them
+    /// (section 10.1, Q321). Every other player still in the match whose
+    /// `Commit`, or once every commitment is in whose `Reveal`, has not
+    /// arrived; never the local player, an AI or a player who is out.
+    pub waiting_for: [bool; Slot::COUNT],
+    /// In an online build phase, the people whose `Commit` is held, by slot,
+    /// the local player's included: the Build screen's standings mark them
+    /// "locked in" (section 16.8, Q321).
+    pub locked_in: [bool; Slot::COUNT],
     /// The sync line of the Battle screen (section 7.5).
     pub sync: Option<SyncLine>,
     /// This client's connections, for the debug overlay (section 13.7): a

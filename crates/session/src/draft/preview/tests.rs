@@ -262,8 +262,8 @@ fn check_edit_answers_as_apply_does() {
     let edits = [
         buy(UnitKind::Sniper),
         buy(UnitKind::Sniper),
-        // Onto the second Sniper, 20 above the first.
-        move_by(&[pack_id(PLAYER_0, 1)], 0, -10),
+        // Onto the second Sniper, 40 above the first (Q322).
+        move_by(&[pack_id(PLAYER_0, 1)], 0, -30),
         // Rotated Strikers drop left of the first Sniper; turned, they
         // would lie on it.
         buy(UnitKind::Striker),

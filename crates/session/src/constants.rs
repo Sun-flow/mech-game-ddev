@@ -19,7 +19,7 @@ pub struct FlowConstants {
     pub show_bans_ms: u32,
     /// Build phase: 60 s (section 4.2).
     pub build_phase_ms: u32,
-    /// Result screen: 4 s, counted from the moment the status is final
+    /// Result screen: 10 s, counted from the moment the status is final
     /// (R7.22).
     pub result_screen_ms: u32,
     /// Waiting allowance per player per match: 60 s (R7.14).
@@ -58,7 +58,7 @@ pub const FLOW_CONSTANTS: FlowConstants = FlowConstants {
     ban_phase_ms: 30_000,
     show_bans_ms: 2_000,
     build_phase_ms: 60_000,
-    result_screen_ms: 4_000,
+    result_screen_ms: 10_000,
     waiting_allowance_ms: 60_000,
     late_grace_ms: 5_000,
     keep_alive_ms: 2_000,

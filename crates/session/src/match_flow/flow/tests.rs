@@ -50,7 +50,7 @@ const ID: MatchId = MatchId([9; 16]);
 /// The host's nonce in these tests.
 const HOST_NONCE: Nonce = Nonce([7; 32]);
 
-/// The Result screen's 4 s, in the unit of the clock.
+/// The Result screen's 10 s, in the unit of the clock.
 const RESULT_MS: u64 = FLOW_CONSTANTS.result_screen_ms as u64;
 
 /// A lobby of two people, both ready.
@@ -1010,7 +1010,7 @@ fn r7_11_two_invalid_plans_make_the_match_a_draw() {
 // ---------------------------------------------------------------------------
 
 /// R7.22: while the confirmation is awaited the Result screen shows
-/// "Checking with the other player...", Continue is disabled and the 4 s
+/// "Checking with the other player...", Continue is disabled and the 10 s
 /// have not started; "the timer starts when the status is final". Verified:
 /// the LP changes are applied. Then the host's `Phase` is awaited: "Waiting
 /// for the host...".
@@ -1094,7 +1094,7 @@ fn r7_22_the_result_screen_waits_for_the_confirmation_and_then_for_the_host() {
         )
     );
 
-    // The 4 s: the screen is done, the file is written, and the joiner
+    // The 10 s: the screen is done, the file is written, and the joiner
     // waits for the host (it never writes a `Phase` itself).
     client.step(RESULT_MS - 1);
     assert_eq!(client.result().1, ResultClock::Running { left_ms: 1 });

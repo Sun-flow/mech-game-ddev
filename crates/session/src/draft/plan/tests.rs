@@ -103,21 +103,23 @@ fn r8_25_buying_appends_the_pack_with_the_next_free_counter_as_its_id() {
     // The Sniper (20 x 20) takes the centre: box x 230 to 250, y 830 to 850.
     accept(&mut draft, &state, buy(UnitKind::Sniper));
     // A Sniper pack has 1 unit, so the next free counter is 1 + 1 = 2.
-    // Rotated Strikers are 20 x 70: their centre must be 20 from the
-    // Sniper's in x or 45 in y. Nearest: 20 to either side; the smaller x.
+    // Rotated Strikers are 20 x 70, and keep the margin of 20 (Q322):
+    // their centre must be 40 from the Sniper's in x or 65 in y. Nearest:
+    // 40 to either side; the smaller x.
     accept(&mut draft, &state, buy(UnitKind::Striker));
-    // Strikers have 3 units: 2 + 3 = 5. Rotated Chaff are 35 x 72.5: clear
-    // of the Sniper at 27.5 in x or 46.25 in y, of the Strikers at 27.5 in
-    // x or 71.25 in y. Right of the Sniper the first whole x is 240 + 28;
-    // left of the Strikers it is 220 - 28, which is 48 from the centre; any
-    // spot above or below is at least 47 away.
+    // Strikers have 3 units: 2 + 3 = 5. Rotated Chaff are 35 x 72.5: with
+    // the margin, clear of the Sniper at 47.5 in x or 66.25 in y, of the
+    // Strikers at 47.5 in x or 91.25 in y. Right of the Sniper the first
+    // whole x is 240 + 48; left of the Strikers it is 200 - 48, which is 88
+    // from the centre; above or below, the Strikers' margin reaches over
+    // the centre's column, so a spot there is at least 91 away.
     accept(&mut draft, &state, buy(UnitKind::Chaff));
     assert_eq!(
         draft.plan().packs,
         vec![
             planned(UnitKind::Sniper, 1, point(240, 840), true),
-            planned(UnitKind::Striker, 2, point(220, 840), true),
-            planned(UnitKind::Chaff, 5, point(268, 840), true),
+            planned(UnitKind::Striker, 2, point(200, 840), true),
+            planned(UnitKind::Chaff, 5, point(288, 840), true),
         ]
     );
     assert!(draft.plan().techs.is_empty());
@@ -128,18 +130,19 @@ fn r8_25_on_a_tie_the_drop_spot_has_the_smaller_y_then_the_smaller_x() {
     let state = open_round_one(1_000);
     let mut draft = DraftPlan::new(PLAYER_0);
     accept(&mut draft, &state, buy(UnitKind::Sniper));
-    // Around the first Sniper four spots are 20 away: (240, 820),
-    // (220, 840), (260, 840) and (240, 860). The smallest y wins.
+    // With the margin of 20 (Q322), four spots around the first Sniper are
+    // 40 away: (240, 800), (200, 840), (280, 840) and (240, 880). The
+    // smallest y wins.
     accept(&mut draft, &state, buy(UnitKind::Sniper));
-    // Left: (220, 840), (260, 840) and (240, 860), all free and 20 away.
+    // Left: (200, 840), (280, 840) and (240, 880), all clear and 40 away.
     // The smaller y, then the smaller x.
     accept(&mut draft, &state, buy(UnitKind::Sniper));
     assert_eq!(
         draft.plan().packs,
         vec![
             planned(UnitKind::Sniper, 1, point(240, 840), true),
-            planned(UnitKind::Sniper, 2, point(240, 820), true),
-            planned(UnitKind::Sniper, 3, point(220, 840), true),
+            planned(UnitKind::Sniper, 2, point(240, 800), true),
+            planned(UnitKind::Sniper, 3, point(200, 840), true),
         ]
     );
 }
@@ -147,8 +150,9 @@ fn r8_25_on_a_tie_the_drop_spot_has_the_smaller_y_then_the_smaller_x() {
 #[test]
 fn r8_25_the_drop_spot_is_in_whole_world_units() {
     // Earlier Chaff (72.5 x 35) on the centre: box x 203.75 to 276.25,
-    // y 822.5 to 857.5. A Sniper is clear of it 27.5 above or below, and
-    // the first whole y there is 28 away; the smaller y.
+    // y 822.5 to 857.5. With the margin of 20 (Q322) a Sniper is clear of
+    // it 47.5 above or below, and the first whole y there is 48 away; the
+    // smaller y.
     let earlier = RoundPlan {
         packs: vec![planned(UnitKind::Chaff, 1, point(240, 840), false)],
         techs: Vec::new(),
@@ -158,14 +162,15 @@ fn r8_25_the_drop_spot_is_in_whole_world_units() {
     accept(&mut draft, &state, buy(UnitKind::Sniper));
     assert_eq!(
         draft.plan().packs,
-        vec![planned(UnitKind::Sniper, 19, point(240, 812), true)]
+        vec![planned(UnitKind::Sniper, 19, point(240, 792), true)]
     );
 }
 
 #[test]
-fn r8_24_a_bought_pack_touches_a_pack_of_an_earlier_round_and_does_not_overlap_it() {
+fn r8_24_a_bought_pack_keeps_the_margin_from_a_pack_of_an_earlier_round() {
     // Earlier Strikers (70 x 20) on the centre: box x 205 to 275, y 830 to
-    // 850. A Sniper is clear of it 20 above or below: box y 810 to 830.
+    // 850. A Sniper is clear of it, with the margin of 20 (Q322), 40 above
+    // or below: box y 790 to 810.
     let earlier = RoundPlan {
         packs: vec![planned(UnitKind::Striker, 1, point(240, 840), false)],
         techs: Vec::new(),
@@ -175,7 +180,7 @@ fn r8_24_a_bought_pack_touches_a_pack_of_an_earlier_round_and_does_not_overlap_i
     accept(&mut draft, &state, buy(UnitKind::Sniper));
     assert_eq!(
         draft.plan().packs,
-        vec![planned(UnitKind::Sniper, 4, point(240, 820), true)]
+        vec![planned(UnitKind::Sniper, 4, point(240, 800), true)]
     );
 }
 
@@ -210,18 +215,18 @@ fn zone_filled_up_to_the_wall(gold: u32) -> sim::MatchState {
 fn r8_24_a_bought_pack_drops_clear_of_packs_and_of_a_walls_blocked_rectangle() {
     let state = zone_filled_up_to_the_wall(1_000);
     let mut draft = DraftPlan::new(PLAYER_0);
-    // A Sniper fits only right of the Berserkers, from x 415, and in the
-    // strip, from x 437.5. At (415, 840) its box, x 405 to 425, would lie
-    // on the blocked rectangle (from x 420), and so it would anywhere from
-    // y 731 to 949. Clear of the wall and of the Dragoons above and below
-    // are (415, 730), box y 720 to 740, and (415, 950), box y 940 to 960:
+    // With the margin of 20 (Q322) a Sniper fits only in the strip, from
+    // x 427.5 + 20 + 10, so from x 458; right of the Berserkers the margin
+    // leaves no room. In the strip its box would lie on the blocked
+    // rectangle (from x 420) anywhere from y 731 to 949. Clear of the wall
+    // are (458, 730), box y 720 to 740, and (458, 950), box y 940 to 960:
     // both 110 from the centre's y. The smaller y.
     accept(&mut draft, &state, buy(UnitKind::Sniper));
     let dropped = draft.plan().packs[0];
-    assert_eq!((dropped.centre, dropped.rotated), (point(415, 730), true));
+    assert_eq!((dropped.centre, dropped.rotated), (point(458, 730), true));
     // The next one takes the other.
     accept(&mut draft, &state, buy(UnitKind::Sniper));
-    assert_eq!(draft.plan().packs[1].centre, point(415, 950));
+    assert_eq!(draft.plan().packs[1].centre, point(458, 950));
 }
 
 /// Player 0's zone in round 2, tiled by hand with Snipers (20 x 20), 24
@@ -831,7 +836,7 @@ fn r8_25_undo_goes_on_past_a_sale_to_the_packs_earlier_steps() {
     accept(&mut draft, &state, sell(&[first]));
     assert_eq!(
         draft.plan().packs,
-        vec![planned(UnitKind::Sniper, 2, point(240, 820), true)]
+        vec![planned(UnitKind::Sniper, 2, point(240, 800), true)]
     );
     // The sale: the first Sniper is back where it was moved to.
     accept(&mut draft, &state, DraftEdit::Undo);
@@ -839,7 +844,7 @@ fn r8_25_undo_goes_on_past_a_sale_to_the_packs_earlier_steps() {
         draft.plan().packs,
         vec![
             planned(UnitKind::Sniper, 1, point(100, 900), true),
-            planned(UnitKind::Sniper, 2, point(240, 820), true),
+            planned(UnitKind::Sniper, 2, point(240, 800), true),
         ]
     );
     // The move.

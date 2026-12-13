@@ -1181,7 +1181,7 @@ fn section_13_2_the_events_of_a_round_in_order() {
     );
     assert!(fought.match_files.is_empty());
 
-    // Section 4.2: the Result screen lasts 4 s.
+    // Section 4.2: the Result screen lasts 10 s.
     let waited = run.step(RESULT_MS - 1);
     assert_eq!(waited, Output::default());
     let next = run.step(1);
@@ -1722,7 +1722,7 @@ fn section_4_3_the_result_is_computed_by_this_game_and_lp_change_when_the_battle
     assert_eq!(run.state().pack_totals, recorded.pack_totals);
 }
 
-/// Section 4.2 and R7.22: the Result screen lasts 4 s "or earlier when the
+/// Section 4.2 and R7.22: the Result screen lasts 10 s "or earlier when the
 /// local player ... sent Continue"; the AI "continues at once" (section
 /// 8.12). Then Build n + 1 (section 4.1), with 200 x n gold added to what
 /// the player kept (R8.20).

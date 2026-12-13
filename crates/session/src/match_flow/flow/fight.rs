@@ -100,7 +100,7 @@ pub(super) struct Ended {
     pub(super) digest: StateDigest,
     /// How the confirmation ended; `None` while it is awaited.
     pub(super) status: Option<AttemptStatus>,
-    /// What is left of the 4 s, counted from the moment the status is
+    /// What is left of the 10 s, counted from the moment the status is
     /// final (R7.22).
     pub(super) left_ms: u32,
     /// Whether the screen is done: what remains is the host's `Phase`.
@@ -435,7 +435,7 @@ impl Match {
     /// Section 7.5: the status of the round on the Result screen is final.
     /// "LP changes are applied in exactly one case: the round is verified
     /// (or, against the AI, the battle has ended)"; the statistics of a
-    /// round that does not count are discarded. The screen's 4 s start now
+    /// round that does not count are discarded. The screen's 10 s start now
     /// (R7.22).
     pub(super) fn settle(&mut self, ctx: &mut Ctx<'_>, status: AttemptStatus) {
         if status == AttemptStatus::NotFinished {
@@ -546,7 +546,7 @@ impl Match {
         });
     }
 
-    /// Lets the Result screen's 4 s run down, once the status is final.
+    /// Lets the Result screen's 10 s run down, once the status is final.
     pub(super) fn count_result_clock(&mut self, elapsed_ms: u64) {
         if let MatchPhase::Fight(fight) = &mut self.phase
             && let Some(ended) = &mut fight.ended

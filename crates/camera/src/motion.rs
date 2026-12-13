@@ -3,7 +3,9 @@
 
 use std::f32::consts::TAU;
 
-use crate::projection::{arena_fit, screen_to_world, start_rotation, view_centre, zone_fit};
+use crate::projection::{
+    arena_fit, screen_to_world, side_fit, side_focus, start_rotation, view_centre, zone_fit,
+};
 use crate::value::{
     Camera, CameraFrame, CameraInput, CameraSettings, Eased, Scene, ScreenPoint, ViewRect,
     WorldPoint, WorldRect,
@@ -48,16 +50,25 @@ impl Camera {
         }
     }
 
-    /// "Start" in a free-for-all (section 16.8, Q320): as [`Camera::start`],
-    /// but showing the whole field, as `camera.recentre` does: focus on the
-    /// centre of the arena, view height at the arena fit. The four armies
-    /// meet in the middle, away from every deploy zone.
-    pub fn start_on_field(scene: &Scene, view: ViewRect) -> Camera {
+    /// "Start" in a free-for-all (section 16.8, Q323): as [`Camera::start`],
+    /// but on the local player's side of the field: focus halfway between
+    /// the centre of their deploy zone and the centre of the arena, view
+    /// height at the side fit, which shows the zone and the lane in front
+    /// of it to the arena's centre.
+    pub fn start_on_side(scene: &Scene, view: ViewRect) -> Camera {
         Camera {
-            focus: settled(rect_centre(scene.arena)),
-            view_height: settled(arena_fit(scene, view)),
+            focus: settled(side_focus(scene)),
+            view_height: settled(side_fit(scene, view)),
             ..Camera::start(scene, view)
         }
+    }
+
+    /// Section 16.8 (Q323): a free-for-all's Build screen after the first
+    /// eases back to the side view of [`Camera::start_on_side`]: target
+    /// focus and view height as there, rotation unchanged.
+    pub fn show_side(&mut self, scene: &Scene, view: ViewRect) {
+        self.focus.target = side_focus(scene);
+        self.view_height.target = side_fit(scene, view);
     }
 
     /// `camera.recentre`: shows the whole field: target focus on the centre

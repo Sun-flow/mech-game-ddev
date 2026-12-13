@@ -132,7 +132,7 @@ A state is left only by the exits listed for it.
 | **Build n** | Ban is done, or the match starts without it (n = 1); a counted round n - 1 ended and the match goes on; with three or more players, also a round n - 1 that was not confirmed or had a plan that breaks the rules, when the match goes on (Q86) | Buy, place, move, rotate and sell this round's packs; undo; buy techs; inspect any pack; lock in; move the camera; chat | 60 s; none against the AI (section 4.3) | The local player has locked in (the timer end locks in automatically) and every player's commitment has arrived -> Reveal n |
 | **Reveal n** | Every commitment for round n is in | Move the camera; select and inspect packs; chat. Nothing that changes a plan; the Build screen stays up with every control that changes the plan disabled (Q130), and a banner says "Waiting for the other player" until the plans arrive | none (the waiting allowance, R7.14) | Every plan revealed, checked and applied -> Battle n. A plan that breaks the rules (R7.11): its player forfeits and the battle is not run; if two or more teams are left -> Build n + 1 (Q86) |
 | **Battle n** (attempt 0 or 1) | Reveal n is done; or a round that was not verified is replayed | Watch; move the camera; inspect units; choose a battle speed; chat. No action changes the fight | at most 2,700 ticks | The battle is over on this client (R8.15) -> Result n |
-| **Result n** | Battle n is over on this client | Read the result; move the camera over the final field; continue; chat | 4 s, counted from the moment the status is final (R7.22) | When the screen is done (R7.22): verified and the match goes on -> Build n + 1, on the host's `Phase`; verified and the match is decided (R8.30) -> Game over; not verified on attempt 0 -> Battle n attempt 1, on the host's `Phase`; not verified on attempt 1 -> Game over with no winner; not confirmed (no LP changes; the absent player forfeits) -> Game over if that leaves one team or none, as it always does in a duel, otherwise Build n + 1, on the host's `Phase` (Q86) |
+| **Result n** | Battle n is over on this client | Read the result; move the camera over the final field; continue; chat | 10 s, counted from the moment the status is final (R7.22; Q325) | When the screen is done (R7.22): verified and the match goes on -> Build n + 1, on the host's `Phase`; verified and the match is decided (R8.30) -> Game over; not verified on attempt 0 -> Battle n attempt 1, on the host's `Phase`; not verified on attempt 1 -> Game over with no winner; not confirmed (no LP changes; the absent player forfeits) -> Game over if that leaves one team or none, as it always does in a duel, otherwise Build n + 1, on the host's `Phase` (Q86) |
 | **Game over** | See above; or a surrender or a forfeit that ends the match, from any state after the lobby (R7.21) | See the outcome; ask for a rematch; save the match file; chat; go to the main menu | none | All players asked for a rematch -> Lobby (same seats, colours and settings). Main menu -> leaves the session |
 
 Rules that hold in every state after the lobby:
@@ -161,7 +161,7 @@ Each client runs its own timer from the moment it receives the phase message fro
 | Showing the revealed bans | 2 s |
 | Build phase | 60 s; none against the AI (section 4.3) |
 | Battle | at most 2,700 ticks (90 s) |
-| Result screen | 4 s |
+| Result screen | 10 s (Q325) |
 | Waiting allowance, per player, for the whole match | 60 s |
 | Grace before a player counts as late | 5 s |
 | Battle speed | 1x, 2x or 4x: the lowest any player has chosen (R7.18) |
@@ -718,7 +718,7 @@ Two things never change, so that clients of different versions can still tell ea
   A player who is gone after their `last` digest arrived changes nothing about the round: it is verified or not as usual, and the rule for a player gone in Result applies (section 7.6).
 - LP changes are applied in exactly one case: the round is verified (or, against the AI, the battle has ended).
   A round that is not verified or not confirmed never decides a match by life points.
-- **R7.22 The Result screen's clock, and what follows.** While a client is still waiting for a `last` digest from a player who is not gone, Continue is disabled and the screen's 4 s timer has not started; with the debug tools on, its Result screen also shows "Checking with the other player..." and the LP changes as pending (section 10.7; Q203).
+- **R7.22 The Result screen's clock, and what follows.** While a client is still waiting for a `last` digest from a player who is not gone, Continue is disabled and the screen's 10 s timer has not started; with the debug tools on, its Result screen also shows "Checking with the other player..." and the LP changes as pending (section 10.7; Q203).
   The timer starts when the status is final: verified, not verified (with every `last` digest in), or not confirmed.
   The screen is done when the timer ends, or earlier when the local player and every other player who is not gone have sent `Continue` for this round and attempt; a `Continue` that arrives while the local battle still runs is kept for the Result screen (Q94).
   Then:
@@ -1108,6 +1108,7 @@ Geometry follows section 6.2 exactly.
 - **R8.25 Editing a plan (the build screen's rules).** The draft plan must be valid after every edit; an edit that would make it invalid is not applied.
   In play only these edits can fail: a buy without the gold, after 3 packs this round or without room in the deploy zone, and a tech purchase without the gold, which the Build screen shows faded and explains when the player tries them; and a move or rotation onto a spot that is not valid, shown by the warning colour and a cross (section 10.5; Q126).
   Buying appends a pack, takes the next free counter value as its ID, and drops the pack into the deploy zone, turned as section 10.5 says (A90), at the free spot nearest the zone's centre: of all centres in whole world units at which its box is validly placed (R8.24), the one at the smallest straight-line distance from the centre of the deploy zone; on a tie, the one with the smaller y, then the smaller x (Q147).
+  The spot keeps a margin from the player's other packs so that the packs' labels stay apart (Q322): the search first takes only the centres at which the box, grown by 20 world units on every side, overlaps none of the boxes of the player's packs from earlier rounds and of this plan (the zone and the walls are judged as R8.24 says, without the margin); only when there is no such centre does it take the nearest validly placed one as above. A pack the player moves may go nearer than the margin.
   A buy is checked for the pack limit, then a banned kind, then gold, then room: a pack with no such spot cannot be bought; a buy for which the unit counters are used up is refused as the pack limit is.
   Selling removes a pack bought this round and refunds its full cost; the counter values it used are not given out again; the player keeps every tech they own, those bought this round included, also when the pack sold was their last of its kind (Q151).
   Undo reverts the most recent edit of this build phase that has not been undone, whatever it was: a buy, a move (of one pack or of a group moved together), a rotation, a sale or a tech purchase.
@@ -1355,6 +1356,8 @@ One lobby, one escape menu and one end screen serve every way of playing; a larg
   States (ready, banned, taken, invalid, not verified) always carry a word, an icon or a mark of their own.
   The tick, the mark of ready, of "yours" and "Copied to clipboard" in the lobby, of an owned tech, of the grid shown and of the chosen battle speed, has one shape on every screen (Q294).
 - **Banner.** The top centre of every match screen is reserved for one line of waiting and connection news: "Waiting for the other player", "Waiting for NAME (0:43)" (which replaces the former while a player is late, from 2 s of lateness on, section 12.4), "NAME disconnected", "Connection lost".
+  "Waiting for the other player" is the words of a match of two players. With three or more players the line names the people it waits for, the players still in the match whose `Commit`, or once every commitment is in whose `Reveal`, has not arrived, in slot order: "Waiting for Beta", "Waiting for Beta and Delta"; with three or more of them, "Waiting for 3 players" (Q321). Wherever this specification quotes "Waiting for the other player" as the waiting line, these are its words in a larger match.
+  The top bar lays out its left group and its right group first and gives the banner the space between them, centred there and cut with an ellipsis where it does not fit, so it never covers the gold, the packs, the army value or the points (Q321). Where the bar is too narrow for all of them, the banner keeps up to 240 points and the screen's own items at the left are cut first.
   One line shows at a time; when several apply, the first of this order wins: "Connection lost", "Waiting for NAME", "NAME disconnected" (the player gone most recently), "Waiting for the other player" (Q179).
   On Draft/ban and Game over, which have no top bar, the line keeps its place at the top centre of the screen (Q194).
 - **Bars.** The top bar of a match screen, and its bottom row (the Build toolbar, the Battle status row), are one line high: 40 points.
@@ -1416,6 +1419,7 @@ Escape does nothing on the main menu when no panel is open.
 
 **States.**
 - Opened: focus is on Ready (Q112).
+- Ready is always drawn as a button, with or without focus. It toggles: while the player is ready it is drawn selected (filled in the accent colour) and reads "✓ Ready" with the tick of section 10.1, and pressing it again makes the player not ready (Q324).
 - Waiting for players: an empty seat reads "Waiting for a player..."; Start is disabled with the reason "Waiting for all seats to be filled".
 - Not all ready: Start is disabled with "Waiting for all players to be ready".
 - All ready: Start is enabled.
@@ -1480,7 +1484,7 @@ The heading "Choose up to 2 kinds to ban"; the timer, with the warning of sectio
 **States.**
 - Planning: as above.
 - Buying: a click on a shop item, or Enter while it has focus, buys the pack at once (R8.25).
-  It drops into the local player's deploy zone at the free spot nearest the zone's centre and becomes the selection, alone, ready to be dragged or grabbed from there (Q147).
+  It drops into the local player's deploy zone at the free spot nearest the zone's centre, keeping the margin of R8.25 from the player's other packs where it can (Q322), and becomes the selection, alone, ready to be dragged or grabbed from there (Q147).
   It starts turned so that the pack's width runs across the owner's screen at the seat's starting camera direction: for a seat whose direction (section 12.5) is along x, as both seats of `duel` are, it starts rotated (A90); `build.rotate` turns it as usual.
   Focus stays on the shop item.
   There is no placement ghost and no placing with Shift (Q136).
@@ -1782,7 +1786,7 @@ Buttons and fields are 32 points high, and everything that can be clicked is at 
 Every screen keeps all controls visible and usable at every scale from 75% to 200% in a window of 1,280 x 720 logical pixels and larger; where a list does not fit (the shop, the tech cards, the key list, the settings) it scrolls, by wheel and by arrow keys, and panels may become narrower but never overlap.
 The wheel belongs to what is under the cursor: a panel, list or chart that scrolls takes it, also where it floats over the arena, such as the Build screen's selected-pack panel, and the camera does not zoom there (section 10.12; A123).
 The arena view takes the space the docked panels leave.
-Units are drawn at their true size at every zoom; nothing enlarges them.
+Units are drawn at their true size, except that a unit whose radius would be drawn under 3 pixels (at 100% scale) is drawn with a radius of 3 pixels, so that a far zoom still shows each unit (a trial, Q323); nothing else enlarges them.
 
 ### 10.14 Feedback
 
@@ -2109,7 +2113,7 @@ Every number below lives once and is read from there by rules and interface alik
 | Ban phase | 30 s | section 4 |
 | Showing the revealed bans | 2 s | R7.9 |
 | Build phase | 60 s; none against the AI | section 4 |
-| Result screen | 4 s | section 4 |
+| Result screen | 10 s | section 4 |
 | Waiting allowance per player per match | 60 s | R7.14 |
 | Grace before a player counts as late | 5 s | R7.14 |
 | Lateness before the banner "Waiting for NAME" shows | 2 s | R7.14, section 10.1 (Q179) |
@@ -2678,7 +2682,7 @@ Reading a match file refuses one that breaks a range or a rule of the list above
 A replay is started from the Replays screen (section 10.16) or with `--replay`.
 The view is that of slot 0; players are named as the file names its seats, an empty name as "Player" and the slot number plus 1.
 The battle controls work as in a match, and the speed buttons act at once.
-After each battle the Result screen shows that round's result and status from the file, for 4 s or until Continue; after the last round a Game over screen shows the outcome, with one button: "Back to replays" for a replay started from the Replays screen, which returns there, and otherwise Main menu.
+After each battle the Result screen shows that round's result and status from the file, for 10 s or until Continue; after the last round a Game over screen shows the outcome, with one button: "Back to replays" for a replay started from the Replays screen, which returns there, and otherwise Main menu.
 Both show the same charts as a live match: the Result screen its "Damage this round" chart (section 10.7) and Game over the match statistics (section 10.8), which the replay works out from the battles it plays; a round that did not count shows no chart and is a gap in the statistics, as in a match (Q223).
 An attempt with status 4 (not finished: the match ended during that battle) is played to the tick the file records; then the replay moves on with no Result screen, to Game over if it was the last (Q224).
 The escape menu offers Resume, Settings and "Leave replay", and pauses the replay while it is open, as against the AI.
@@ -3397,12 +3401,14 @@ Mockups of each changed screen come before the screen packages, as in the first 
 - **The standings.** On the Build, Battle and Result screens of a match of more than two players, the top bar of a round robin shows the local player's LP only; that of a free-for-all shows every player's swatch, name and points, the local player first and the others in slot order, then "of 3,000" (Q276).
   In both modes a standings list also floats at the upper left of the arena view, leaving the arena view unchanged: one row per player, ordered by LP, or points, highest first (lower slot on a tie), each with swatch, name and LP or points; a player who is out is drawn as disabled with "out".
   In a round robin each row also names that player's board this round, and an unpaired player's row reads "copy of NAME".
-  The list folds to its heading and opens again with a click or Enter; it starts open.
+  The list folds to its heading and opens again with a click or Enter; it starts folded on the Build screen, where the top bar already shows every player's points, and open on the Battle and Result screens; each of the two remembers its own state for the rest of the match (Q323).
+  On the Build screen, in an online match, the row of each person who has locked in (whose `Commit` is held) shows "locked in" after the name in small muted text, a word and not a colour (Q321).
 - **Build (10.5), round robin.** The top bar adds "Board b against NAME" with the opponent's swatch, or "Board b against a copy of NAME".
   The field is the player's own board in their planning frame: their half at the bottom, and the opponent's packs from earlier rounds on the other half, turned as they will stand in the battle (R16.6).
   Free-for-all: the whole arena, with every other player's packs from earlier rounds.
-- **Camera (10.12), free-for-all.** The camera starts on the whole field, as the mockups draw the Build and Battle screens: focus = the centre of the arena, view height = the arena fit, rotation = the seat's starting direction (Q320).
-  At the zone fit of a corner zone the armies, which meet in the middle, walked out of the view.
+- **Camera (10.12), free-for-all.** The camera starts on the local player's side of the field: focus = the point halfway between the centre of their deploy zone and the centre of the arena, view height = the side fit, rotation = the seat's starting direction (Q323).
+  The side fit is the smallest view height at which the deploy zone and the arena's centre point, together, fit in the view with the margins of the fit heights.
+  Each Battle screen starts by easing to the whole field, as `camera.recentre` does (Q320: at the zone fit of a corner zone the armies, which meet in the middle, walked out of the view), and each Build screen after the first eases back to the side view; between those moments the camera is the player's.
 - **Battle (10.6), round robin.** A row of board tabs in the top bar, one per board, each with the two swatches of its pair and the board number with both names, as "2 Kestrel v Halcyon" or "4 Anvil v copy of Osprey" (Q277); the local player's own board is shown first and marked with a bar under its tab, and the board in view is drawn pressed.
   A tab, or `battle.next_board` and `battle.previous_board` (Page Down and Page Up; two actions that join section 12.10, active in Battle), shows that board.
   The camera keeps its focus and zoom; on the player's own board it is turned so that their half is at the bottom, and on another board as board seat 0 sees it.

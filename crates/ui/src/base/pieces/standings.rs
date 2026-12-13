@@ -14,7 +14,8 @@ use session::view::{MatchView, Place};
 use sim::{LayoutId, Slot};
 
 use super::{
-    BOARD, COPY_OF, NAME, NUMBER, OUT, STANDINGS, YOU, fill, match_name, team_swatch, thousands,
+    BOARD, COPY_OF, LOCKED_IN, NAME, NUMBER, OUT, STANDINGS, YOU, fill, match_name, team_swatch,
+    thousands,
 };
 use crate::base::context::{ScreenContext, text};
 use crate::base::focus;
@@ -75,17 +76,23 @@ const BOARD_COLUMN_POINTS: f32 = 112.0;
 const VALUE_COLUMN_POINTS: f32 = 64.0;
 
 /// What the list remembers between frames and screens: folded or not, for
-/// the match it was folded in. A new match starts with it open.
+/// the match it was folded in. A new match starts with it as the screen
+/// says: folded on the Build screen, open on the others (Q323).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 struct Folded {
     match_id: MatchId,
     folded: bool,
 }
 
-/// Where [`Folded`] is kept: in the interface library's memory, so that the
-/// Build, Battle and Result screens share it.
-fn folded_id() -> Id {
-    Id::unique("standings_folded")
+/// Where [`Folded`] is kept: in the interface library's memory. The Build
+/// screen keeps its own, and the Battle and Result screens share theirs
+/// (Q323), so that each remembers what the player chose there.
+fn folded_id(on_build: bool) -> Id {
+    if on_build {
+        Id::unique("standings_folded_build")
+    } else {
+        Id::unique("standings_folded")
+    }
 }
 
 /// The id of the list's heading, the button that folds it.
@@ -100,6 +107,9 @@ struct Row {
     name: String,
     local: bool,
     out: bool,
+    /// The Build screen of an online match: this person has locked in
+    /// (Q321).
+    locked: bool,
     /// What a round robin's row says of this round: "Board 2", "copy of
     /// Osprey"; empty elsewhere.
     board: String,
@@ -109,7 +119,7 @@ struct Row {
 
 /// Section 16.8: the rows, "ordered by LP, or points, highest first (lower
 /// slot on a tie)".
-fn rows(view: &MatchView<'_>) -> Vec<Row> {
+fn rows(view: &MatchView<'_>, locked_in: &[bool; Slot::COUNT]) -> Vec<Row> {
     let points = is_free_for_all(view);
     let pairs = view
         .round_robin
@@ -143,6 +153,11 @@ fn rows(view: &MatchView<'_>) -> Vec<Row> {
                 name: match_name(view, player.slot),
                 local: player.slot == view.local_slot,
                 out,
+                locked: !out
+                    && locked_in
+                        .get(usize::from(player.slot.0))
+                        .copied()
+                        .unwrap_or(false),
                 board,
                 value,
             }
@@ -157,10 +172,13 @@ fn rows(view: &MatchView<'_>) -> Vec<Row> {
 /// per player with swatch, name and LP or points, a player who is out
 /// drawn as disabled with "out", and in a round robin each row naming that
 /// player's board this round. It "folds to its heading and opens again
-/// with a click or Enter; it starts open". It leaves the arena view as it
-/// is; the wheel over it is the interface's (section 10.12). Returns where
-/// the list stands, in points, when it is shown.
-pub fn standings(context: &mut ScreenContext<'_, '_>, arena: Rect) -> Option<Rect> {
+/// with a click or Enter"; it starts folded on the Build screen
+/// (`on_build`), where the top bar already shows every player's points, and
+/// open on the others (Q323). On the Build screen of an online match a
+/// person who has locked in is marked "locked in" (Q321). It leaves the
+/// arena view as it is; the wheel over it is the interface's (section
+/// 10.12). Returns where the list stands, in points, when it is shown.
+pub fn standings(context: &mut ScreenContext<'_, '_>, arena: Rect, on_build: bool) -> Option<Rect> {
     let Place::Match(in_match) = &context.input.view.place else {
         return None;
     };
@@ -170,10 +188,16 @@ pub fn standings(context: &mut ScreenContext<'_, '_>, arena: Rect) -> Option<Rec
     let ctx = context.egui.clone();
     let match_id = in_match.match_id;
     let mut folded = ctx
-        .data(|data| data.get_temp::<Folded>(folded_id()))
+        .data(|data| data.get_temp::<Folded>(folded_id(on_build)))
         .filter(|remembered| remembered.match_id == match_id)
-        .is_some_and(|remembered| remembered.folded);
-    let rows = rows(in_match);
+        .map_or(on_build, |remembered| remembered.folded);
+    let no_marks = [false; Slot::COUNT];
+    let locked_in = if on_build {
+        &context.input.view.online.locked_in
+    } else {
+        &no_marks
+    };
+    let rows = rows(in_match, locked_in);
     let round_robin = is_round_robin(in_match);
     let looks = context.looks;
     let weight = context.input.settings.interface.team_patterns;
@@ -207,7 +231,7 @@ pub fn standings(context: &mut ScreenContext<'_, '_>, arena: Rect) -> Option<Rec
                     }
                 });
         });
-    ctx.data_mut(|data| data.insert_temp(folded_id(), Folded { match_id, folded }));
+    ctx.data_mut(|data| data.insert_temp(folded_id(on_build), Folded { match_id, folded }));
     let zoom = context.egui.zoom_factor();
     context
         .out
@@ -294,6 +318,13 @@ fn row_line(
                 if row.local {
                     ui.label(
                         RichText::new(text(&YOU))
+                            .size(SMALL_POINTS)
+                            .color(colour(COLOURS.muted_text)),
+                    );
+                }
+                if row.locked {
+                    ui.label(
+                        RichText::new(text(&LOCKED_IN))
                             .size(SMALL_POINTS)
                             .color(colour(COLOURS.muted_text)),
                     );

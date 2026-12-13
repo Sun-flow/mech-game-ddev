@@ -242,7 +242,7 @@ fn r16_3_a_shared_lead_at_3000_or_more_is_a_draw() {
 /// The match ID of the host's `Start`.
 const ID: MatchId = MatchId([0x40; 16]);
 
-/// The Result screen's 4 s, in the unit of the clock.
+/// The Result screen's 10 s, in the unit of the clock.
 const RESULT_MS: u64 = FLOW_CONSTANTS.result_screen_ms as u64;
 
 /// The nonce the player in `slot` reveals with, in these tests.

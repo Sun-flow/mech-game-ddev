@@ -896,6 +896,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
         ui,
         in_match,
         view.online.banner.as_ref(),
+        &view.online.waiting_for,
         &rematch_banners(in_match),
     );
     let whole = ui.available_rect_before_wrap();

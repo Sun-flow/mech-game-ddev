@@ -114,7 +114,7 @@ pub enum ResultClock {
     NotStarted,
     /// The countdown runs.
     Running {
-        /// What is left of the 4 s, in milliseconds.
+        /// What is left of the 10 s, in milliseconds.
         left_ms: u32,
     },
     /// The screen is done and the host's next phase is awaited: "Waiting for

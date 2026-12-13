@@ -6,7 +6,7 @@
 //! view is that of slot 0, with the players named as the file names its
 //! seats, an empty name as "Player" and the slot number plus 1 (A133).
 //! After each battle the Result screen shows that round's result and the
-//! status the file recorded, for 4 s or until Continue; after the last round
+//! status the file recorded, for 10 s or until Continue; after the last round
 //! Game over shows the file's outcome, with one button: "Back to replays"
 //! for a replay started from the Replays screen (section 10.16), otherwise
 //! Main menu. The escape menu pauses the replay, as against the AI, and its
@@ -63,7 +63,7 @@ mod tests;
 
 use boards::{BoardDone, BoardsShown};
 
-/// Section 13.3: the Result screen shows "for 4 s or until Continue".
+/// Section 13.3: the Result screen shows "for 10 s or until Continue".
 pub const RESULT_MS: u32 = session::FLOW_CONSTANTS.result_screen_ms;
 
 /// Reads a match file for the replay: `None` when its bytes are not a match

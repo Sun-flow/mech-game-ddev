@@ -4,7 +4,9 @@
 //! the zone's centre: of all centres in whole world units at which its box
 //! is validly placed (R8.24), the one at the smallest straight-line distance
 //! from the centre of the deploy zone; on a tie, the one with the smaller y,
-//! then the smaller x (Q147).
+//! then the smaller x (Q147). Where the zone has room, the spot also keeps
+//! a margin of 20 world units from the player's other packs, so that their
+//! labels stay apart (Q322).
 //!
 //! The search is exact and works on raw fixed-point integers. The box of a
 //! pack centred on c overlaps an obstacle (the box of another pack of the
@@ -68,15 +70,41 @@ pub(super) fn drop_spot(
         let kind = UnitKind::from_number(planned.kind)?;
         Some(pack_box(kind, planned.centre, planned.rotated))
     });
-    let walls = wall_layout(state.wall_layout)
+    let packs: Vec<Rect> = from_earlier_rounds.chain(from_this_plan).collect();
+    let walls: Vec<Rect> = wall_layout(state.wall_layout)
         .into_iter()
         .flat_map(|row| row.walls)
-        .map(blocked_rect);
-    let obstacles: Vec<Rect> = from_earlier_rounds
-        .chain(from_this_plan)
-        .chain(walls)
+        .map(blocked_rect)
         .collect();
-    nearest_free_centre(&zone, half_size, &obstacles)
+    // Q322: first a spot clear of the other packs by the margin, so that
+    // their labels stay apart; only without one, any free spot.
+    let spaced: Vec<Rect> = packs
+        .iter()
+        .map(|pack| grow(pack, LABEL_MARGIN))
+        .chain(walls.iter().copied())
+        .collect();
+    nearest_free_centre(&zone, half_size, &spaced).or_else(|| {
+        let tight: Vec<Rect> = packs.into_iter().chain(walls).collect();
+        nearest_free_centre(&zone, half_size, &tight)
+    })
+}
+
+/// R8.25 (Q322): the margin a bought pack keeps, where the zone has room,
+/// from the boxes of the player's other packs: 20 world units on every
+/// side, about the size of a pack's label at the zoom the Build screen
+/// starts at, so the labels of neighbouring packs stay apart.
+const LABEL_MARGIN: i32 = 20;
+
+/// `rect` grown by `by` whole world units on every side.
+fn grow(rect: &Rect, by: i32) -> Rect {
+    let by = Vec2 {
+        x: Fx::from_int(by),
+        y: Fx::from_int(by),
+    };
+    Rect {
+        min: rect.min - by,
+        max: rect.max + by,
+    }
 }
 
 /// Of all points with whole coordinates at which a box of half size
