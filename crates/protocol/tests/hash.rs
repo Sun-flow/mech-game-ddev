@@ -7,8 +7,8 @@
 
 use proptest::prelude::*;
 use protocol::hash::{
-    Commitment, MatchId, Nonce, StateDigest, ai_seed, entity_hash, from_hex, plan_commitment,
-    random_wall_layout, round_seed, state_digest, to_hex, walls_in_use,
+    Commitment, MatchId, Nonce, StateDigest, ai_nonce, ai_seed, ban_order_seed, entity_hash,
+    from_hex, plan_commitment, random_wall_layout, round_seed, state_digest, to_hex, walls_in_use,
 };
 use protocol::message::PhaseKind;
 use sim::{LayoutId, WallLayoutId};
@@ -324,6 +324,44 @@ fn r8_31_ai_seed_hashes_match_round_and_slot() {
     assert_eq!(ai_seed(&match_id, 300, 1), expected);
     assert_ne!(ai_seed(&match_id, 300, 0), expected);
     assert_ne!(ai_seed(&match_id, 301, 1), expected);
+}
+
+/// R16.9: "An AI's nonce for a round is BLAKE3(`mgd/ainonce/1`, `match_id`,
+/// `round` as `u32` little-endian, `attempt` as one byte, the AI's slot as
+/// one byte), its 32 bytes."
+#[test]
+fn r16_9_ai_nonce_hashes_match_round_attempt_and_slot() {
+    let match_id = sample_match_id();
+    let expected = Nonce(blake3_of(&[
+        b"mgd/ainonce/1",
+        &match_id.0,
+        &300_u32.to_le_bytes(),
+        &[1],
+        &[3],
+    ]));
+    assert_eq!(ai_nonce(&match_id, 300, 1, 3), expected);
+    // Every input counts, and attempt and slot are not interchangeable.
+    assert_ne!(ai_nonce(&match_id, 301, 1, 3), expected);
+    assert_ne!(ai_nonce(&match_id, 300, 0, 3), expected);
+    assert_ne!(ai_nonce(&match_id, 300, 1, 2), expected);
+    assert_ne!(ai_nonce(&match_id, 300, 3, 1), expected);
+    assert_ne!(ai_nonce(&MatchId([7; 16]), 300, 1, 3), expected);
+    // It is no other hash of the protocol with the same inputs.
+    assert_ne!(
+        first_8_as_u64(ai_nonce(&match_id, 300, 0, 1).0),
+        ai_seed(&match_id, 300, 1)
+    );
+}
+
+/// R16.10: the shuffle that orders kinds with the same count is seeded with
+/// "the first 8 bytes of BLAKE3(`mgd/bans/1`, `match_id`)", read as a
+/// little-endian `u64` like every seed of the protocol (R7.9, R8.31).
+#[test]
+fn r16_10_ban_order_seed_hashes_the_match() {
+    let match_id = sample_match_id();
+    let expected = first_8_as_u64(blake3_of(&[b"mgd/bans/1", &match_id.0]));
+    assert_eq!(ban_order_seed(&match_id), expected);
+    assert_ne!(ban_order_seed(&MatchId([7; 16])), expected);
 }
 
 proptest! {
