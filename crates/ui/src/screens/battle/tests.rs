@@ -437,14 +437,11 @@ fn section_10_1_the_speed_buttons_by_keyboard() {
 #[test]
 fn q301_the_speed_tooltip_names_the_bound_keys() {
     let defaults = Bindings::defaults();
-    assert_eq!(speed_tooltip(&defaults), "Faster (]) · Slower ([)");
+    assert_eq!(speed_tooltip(&defaults), "Faster: ] · Slower: [");
     let mut rebound = Bindings::defaults();
     rebound.slots[Action::BattleSpeedUp as usize] = [None, Some(chord("Ctrl+KeyF"))];
     rebound.slots[Action::BattleSpeedDown as usize] = [None, None];
-    assert_eq!(
-        speed_tooltip(&rebound),
-        "Faster (Ctrl+F) · Slower (unbound)"
-    );
+    assert_eq!(speed_tooltip(&rebound), "Faster: Ctrl+F · Slower: unbound");
 }
 
 /// Section 10.6 (Q301): hovering a speed button, or giving it focus, shows
@@ -459,8 +456,8 @@ fn q301_hovering_a_speed_button_shows_its_keys() {
     rebound.settings.controls.bindings.slots[Action::BattleSpeedUp as usize] =
         [Some(chord("KeyF")), None];
     for (fixture, tip) in [
-        (fixture(), "Faster (]) · Slower ([)"),
-        (rebound, "Faster (F) · Slower ([)"),
+        (fixture(), "Faster: ] · Slower: ["),
+        (rebound, "Faster: F · Slower: ["),
     ] {
         for mode in [PlayMode::Online, PlayMode::Replay] {
             set_mode(&mut view, mode);
@@ -483,7 +480,7 @@ fn q301_hovering_a_speed_button_shows_its_keys() {
     press(&mut harness, Modifiers::NONE, Key::Tab);
     assert_eq!(focused_label(&harness).as_deref(), Some("1x"));
     harness.run_ok();
-    assert!(shows(&harness, "Faster (]) · Slower ([)"));
+    assert!(shows(&harness, "Faster: ] · Slower: ["));
 }
 
 /// R11.8 (b) with section 10.1: inside the speed buttons Left and Right

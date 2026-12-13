@@ -171,7 +171,7 @@ texts! {
     /// `battle.speed_up` (UP) and `battle.speed_down` (DOWN) in the form of
     /// the Build toolbar's tooltips.
     pub(crate) const SPEED_KEYS: TextEntry =
-        entry("battle.speed.keys", "Faster (UP) · Slower (DOWN)");
+        entry("battle.speed.keys", "Faster: UP · Slower: DOWN");
 
     /// Section 10.6: a unit's card, its HP.
     pub(crate) const CARD_HP: TextEntry = entry("battle.card.hp", "HP N of MAX");
@@ -263,7 +263,7 @@ pub(crate) fn speed_sentence(in_match: &MatchView<'_>, in_use: BattleSpeed) -> S
 
 /// Section 10.6 (Q301): the tooltip of every speed button, naming the keys
 /// bound to `battle.speed_up` and `battle.speed_down` at that moment, or
-/// "unbound" where one has none: "Faster (]) · Slower ([)" with the default
+/// "unbound" where one has none: "Faster: ] · Slower: [" with the default
 /// keys. The keys step the speed up and down rather than choose one speed
 /// each, so the three buttons share it.
 pub(crate) fn speed_tooltip(bindings: &Bindings) -> String {
