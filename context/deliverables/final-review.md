@@ -46,21 +46,21 @@ Mirrors how the work will be evaluated: the brief's hard rules (B4), the first-m
 
 For treemom's machines. Results go in "Results, second milestone".
 
-- [ ] The gate, the golden scenarios and `mech-harness play --layout ffa-4` and `rr-8` with `verify` pass on Windows and Linux
+- [ ] The gate (with the four- and eight-client tests, AC74, AC75, AC77), the golden scenarios and `mech-harness play --layout ffa-4` and `rr-8` with `verify` pass on Windows and Linux
 - [ ] Budgets 11 to 13 on the reference machine: `cargo run --release -p bench` (AC80)
 - [ ] AC81, free-for-all on four machines:
   1. Every machine starts the same build; one hosts and sets Mode to free-for-all; three join.
-  2. The lobby shows four seats and only that mode's wall layouts; Start needs every seat filled and ready (AC73).
+  2. The lobby lists all three modes and shows four seats and only that mode's wall layouts; an added AI can be removed; Start needs every seat filled and ready (AC73).
   3. Play to Game over without surrendering: every machine shows the same points after each round.
   4. The match ends in the round a player first has 3,000 points, with the same placings on all four machines (AC79).
-  5. `mech-harness verify` of each match file exits 0.
+  5. `mech-harness verify` of each match file exits 0 (see the limit in step 6 below).
 - [ ] AC81, round robin of eight seats, people and AIs:
-  1. The host sets Mode to round robin, three join, and the host adds an AI to each empty seat.
+  1. The host sets Mode to round robin, turns on draft and ban, three join, and the host adds an AI to each empty seat; every machine bans the same kinds, at most 4 (AC78).
   2. In each build phase every machine shows its own board and opponent.
   3. In each battle every person switches boards with the tabs, Page Down and Page Up; the camera follows, and a board shows the same battle everywhere.
   4. After a player is out, one player fights a copy each round, never the same player twice running.
   5. Play to Game over: the same placings and Rounds panel on all four machines.
-  6. `mech-harness verify` of each match file exits 0. If a person went out during a build phase, a difference from that round on is the limit of section 16.9, not a fault.
+  6. `mech-harness verify` of each match file exits 0. If a person went out during a build phase, or before a round was fought again, a difference from that round on is the limit of section 16.9, not a fault.
   7. `mech-game --replay` of the file shows every board with its tabs, and the placings.
 - [ ] A round robin with `--debug-corrupt 30` on one machine: every board is fought again, with one report per differing board (AC76)
 
