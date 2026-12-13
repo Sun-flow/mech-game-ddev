@@ -282,3 +282,9 @@ Every question treemom has answered, moved here from [open-questions.md](open-qu
 | Q284 | The Game over mockup of the free-for-all | Approved as drawn; treemom: "this is a great postgame mockup, better than the one in Q279". | [2026-12-12-larger-battles-mockups.md](decisions/2026-12-12-larger-battles-mockups.md) |
 | Q285 | What are AI seats called? | A made-up name from a fixed list, like a player's. | [2026-12-12-larger-battles-mockups.md](decisions/2026-12-12-larger-battles-mockups.md) |
 | Q286 | What does Game over leave out in the larger modes? | Nothing: the Rounds panel and the damage by unit kind stay, below the rest, and the screen scrolls. | [2026-12-12-larger-battles-mockups.md](decisions/2026-12-12-larger-battles-mockups.md) |
+| Q310 | Which matches does the Replays list show? | Saved, then Recent (the 20 recorded automatically), in two groups. | [2026-12-13-replays-screen.md](decisions/2026-12-13-replays-screen.md) |
+| Q311 | Can a recent match be saved from the list? | Yes: a Save button moves it to Saved. | [2026-12-13-replays-screen.md](decisions/2026-12-13-replays-screen.md) |
+| Q312 | What does each row of the Replays list show? | The players' names (in a duel), the date, the mode and so on; match files keep the players' names. | [2026-12-13-replays-screen.md](decisions/2026-12-13-replays-screen.md) |
+| Q313 | Where does leaving a replay go? | Back to the Replays list, with that match chosen. | [2026-12-13-replays-screen.md](decisions/2026-12-13-replays-screen.md) |
+| Q314 | What about matches from an older version? | Listed, faded, and cannot be watched; "for now versions should match". | [2026-12-13-replays-screen.md](decisions/2026-12-13-replays-screen.md) |
+| Q315 | The main menu button and the Replays screen | Approved as drawn. | [2026-12-13-replays-screen.md](decisions/2026-12-13-replays-screen.md) |
