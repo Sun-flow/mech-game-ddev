@@ -18,7 +18,7 @@ struct Rocket {
 
 /// Step 5, interception: Interceptors shoot down rockets (R8.7). Each
 /// Interceptor that does is noted in `frame.intercepted` for step 6.
-pub fn intercept_rockets(state: &mut BattleState, frame: &mut TickFrame) {
+pub(crate) fn intercept_rockets(state: &mut BattleState, frame: &mut TickFrame) {
     // The rockets still in flight, in ID order. Most ticks have none.
     let mut rockets: Vec<Rocket> = state
         .projectiles

@@ -38,7 +38,7 @@ use crate::screens::build::{stats, tech_effect, tech_name, unit_count};
 /// the next until the game closes: the chosen kind, and how far its
 /// details are scrolled.
 #[derive(Debug, Default)]
-pub struct State {
+pub(crate) struct State {
     /// The list of kinds; its current item is the chosen kind, Chaff at
     /// first (Q232).
     list: Group,
@@ -107,7 +107,7 @@ pub(crate) fn corner_rect(window: Rect) -> Rect {
 /// Shows the guide for one frame, over whatever opened it. The router
 /// opens it, draws the screen under it without input, and closes it on a
 /// press of Escape it did not take.
-pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
+pub(crate) fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     context.out.menu_open = true;
     let ctx = context.egui.clone();
     let window = context.ui.max_rect();
@@ -497,33 +497,33 @@ fn playstyle(kind: UnitKind) -> &'static str {
 
 texts! {
     /// The guide's part of the text table.
-    pub const TEXT;
+    pub(crate) const TEXT;
 
     /// The guide's heading.
-    pub const HEADING: TextEntry = entry("units.heading", "Units");
+    pub(crate) const HEADING: TextEntry = entry("units.heading", "Units");
     /// The line beside the heading.
-    pub const BEFORE_TECHS: TextEntry = entry("units.before_techs", "Every kind, before techs");
+    pub(crate) const BEFORE_TECHS: TextEntry = entry("units.before_techs", "Every kind, before techs");
     /// The heading of a tier in the list.
-    pub const TIER: TextEntry = entry("units.tier", "Tier N");
+    pub(crate) const TIER: TextEntry = entry("units.tier", "Tier N");
     /// The name of the details, for the accessibility checks.
-    pub const ABOUT: TextEntry = entry("units.about", "About NAME");
+    pub(crate) const ABOUT: TextEntry = entry("units.about", "About NAME");
     /// The line under the kind's name.
-    pub const PACK_LINE: TextEntry =
+    pub(crate) const PACK_LINE: TextEntry =
         entry("units.pack_line", "PACK pack · COUNT · N gold · tier TIER");
     /// The heading of the stats.
-    pub const STATS: TextEntry = entry("units.stats", "Stats");
+    pub(crate) const STATS: TextEntry = entry("units.stats", "Stats");
     /// The heading of the range chart.
-    pub const RANGE: TextEntry = entry("units.range", "Range");
+    pub(crate) const RANGE: TextEntry = entry("units.range", "Range");
     /// The line beside it.
-    pub const RANGE_NOTE: TextEntry = entry(
+    pub(crate) const RANGE_NOTE: TextEntry = entry(
         "units.range_note",
         "against every kind; the dashed part is too close to fire at",
     );
     /// The heading of the techs.
-    pub const TECHS: TextEntry = entry("units.techs", "Techs");
+    pub(crate) const TECHS: TextEntry = entry("units.techs", "Techs");
 
     /// Each kind's one-line summary, in the order of section 12.2.
-    pub const SUMMARIES: [TextEntry; UnitKind::COUNT] = [
+    pub(crate) const SUMMARIES: [TextEntry; UnitKind::COUNT] = [
         entry(
             "units.summary.chaff",
             "A cheap melee swarm: bodies that soak the enemy's big hits.",
@@ -579,7 +579,7 @@ texts! {
     ];
 
     /// Each kind's playstyle, in the order of section 12.2.
-    pub const PLAYSTYLES: [TextEntry; UnitKind::COUNT] = [
+    pub(crate) const PLAYSTYLES: [TextEntry; UnitKind::COUNT] = [
         entry(
             "units.play.chaff",
             "Eighteen units for 100 gold. A heavy shot that kills one Chaff is mostly wasted, so Chaff in front protect your expensive units. Armour stops their small hits, and splash melts them.",

@@ -38,10 +38,11 @@ mod standings;
 mod tests;
 
 pub use boards::{
-    BoardTabs, board_tabs, board_words, own_board, shown_board, shown_board_view, step_boards,
-    tab_order,
+    BoardTabs, board_tabs, own_board, shown_board, shown_board_view, step_boards, tab_order,
 };
-pub use chat::{ChatPlayer, ChatState, chat_players, closed_chat_top, show_chat, show_docked_chat};
+#[cfg(test)]
+use chat::chat_players;
+pub(crate) use chat::{ChatState, closed_chat_top, show_chat, show_docked_chat};
 pub use standings::{
     copy_of, is_free_for_all, is_larger, is_round_robin, opponent, own_pair, standings,
 };
@@ -70,26 +71,26 @@ use super::theme::{
 // ---------------------------------------------------------------------------
 
 /// The placeholder of a player's name in a text: "NAME disconnected".
-pub const NAME: &str = "NAME";
+pub(crate) const NAME: &str = "NAME";
 
 /// The placeholder of a number in a text: "N LP".
-pub const NUMBER: &str = "N";
+pub(crate) const NUMBER: &str = "N";
 
 /// The placeholder of a time in minutes and seconds: "Waiting for NAME
 /// (M:SS)". Section 10 writes an example time, such as "0:43", where the
 /// table writes this.
-pub const TIME: &str = "M:SS";
+pub(crate) const TIME: &str = "M:SS";
 
 texts! {
     /// The base's part of the text table: the texts several screens share.
-    pub const TEXT;
+    pub(crate) const TEXT;
 
     /// Section 10.1, "Names": "Before a name is known the seat shows "Player"
     /// and the slot number plus 1."
-    pub const PLAYER_FALLBACK: TextEntry = entry("base.player_fallback", "Player N");
+    pub(crate) const PLAYER_FALLBACK: TextEntry = entry("base.player_fallback", "Player N");
 
     /// The LP strip: a player's life points, "2,602 LP".
-    pub const LIFE_POINTS: TextEntry = entry("base.life_points", "N LP");
+    pub(crate) const LIFE_POINTS: TextEntry = entry("base.life_points", "N LP");
 
     /// Section 16.8: after every player's points in a free-for-all's top
     /// bar, the points that win (R16.3).
@@ -118,57 +119,57 @@ texts! {
     pub const BOARD_TAB: TextEntry = entry("base.board_tab", "N NAME v OTHER");
 
     /// Section 10.1, "Banner".
-    pub const BANNER_WAITING_FOR_OTHERS: TextEntry = entry(
+    pub(crate) const BANNER_WAITING_FOR_OTHERS: TextEntry = entry(
         "base.banner.waiting_for_others",
         "Waiting for the other player",
     );
 
     /// Section 10.1, "Banner": a player late for 2 s, with the seconds of their
     /// allowance left (R7.14).
-    pub const BANNER_WAITING_FOR: TextEntry =
+    pub(crate) const BANNER_WAITING_FOR: TextEntry =
         entry("base.banner.waiting_for", "Waiting for NAME (M:SS)");
 
     /// Section 10.1, "Banner".
-    pub const BANNER_DISCONNECTED: TextEntry =
+    pub(crate) const BANNER_DISCONNECTED: TextEntry =
         entry("base.banner.disconnected", "NAME disconnected");
 
     /// Section 10.1, "Banner".
-    pub const BANNER_CONNECTION_LOST: TextEntry =
+    pub(crate) const BANNER_CONNECTION_LOST: TextEntry =
         entry("base.banner.connection_lost", "Connection lost");
 
     /// Section 10.10: a confirmation's second button.
-    pub const CANCEL: TextEntry = entry("base.cancel", "Cancel");
+    pub(crate) const CANCEL: TextEntry = entry("base.cancel", "Cancel");
 
     /// Section 10.11: the open chat panel's heading.
-    pub const CHAT_TITLE: TextEntry = entry("base.chat.title", "Chat");
+    pub(crate) const CHAT_TITLE: TextEntry = entry("base.chat.title", "Chat");
 
     /// Section 10.11: the name of the list of messages, a stop of its own.
-    pub const CHAT_MESSAGES: TextEntry = entry("base.chat.messages", "Messages");
+    pub(crate) const CHAT_MESSAGES: TextEntry = entry("base.chat.messages", "Messages");
 
     /// Section 10.11: the name of the input field, shown in it while it is
     /// empty.
-    pub const CHAT_FIELD: TextEntry = entry("base.chat.field", "Message");
+    pub(crate) const CHAT_FIELD: TextEntry = entry("base.chat.field", "Message");
 
     /// Section 10.11: "The field accepts 200 characters and shows the count
     /// from 180 on."
-    pub const CHAT_COUNT: TextEntry = entry("base.chat.count", "N / 200");
+    pub(crate) const CHAT_COUNT: TextEntry = entry("base.chat.count", "N / 200");
 
     /// Section 10.11: the Mute button's tooltip.
-    pub const CHAT_MUTE: TextEntry = entry("base.chat.mute", "Mute NAME");
+    pub(crate) const CHAT_MUTE: TextEntry = entry("base.chat.mute", "Mute NAME");
 
     /// Section 10.11: the Mute button's tooltip while that player is muted.
-    pub const CHAT_UNMUTE: TextEntry = entry("base.chat.unmute", "Unmute NAME");
+    pub(crate) const CHAT_UNMUTE: TextEntry = entry("base.chat.unmute", "Unmute NAME");
 
     /// Section 10.11: "their name is marked "muted"".
-    pub const CHAT_MUTED: TextEntry = entry("base.chat.muted", "muted");
+    pub(crate) const CHAT_MUTED: TextEntry = entry("base.chat.muted", "muted");
 
     /// Section 10.15: the name of the Units icon, its tooltip.
-    pub const UNITS_ICON: TextEntry = entry("base.units_icon", "Units");
+    pub(crate) const UNITS_ICON: TextEntry = entry("base.units_icon", "Units");
 
     /// The names of the team entries of section 12.6, in the order of the
     /// table: `TEAM_NAMES[n - 1]` names entry n. They are text, so they live
     /// here and not in `render`'s team table (section 5.5).
-    pub const TEAM_NAMES: [TextEntry; 8] = [
+    pub(crate) const TEAM_NAMES: [TextEntry; 8] = [
         entry("base.team.1", "Orange"),
         entry("base.team.2", "Sky blue"),
         entry("base.team.3", "Green"),
@@ -182,7 +183,7 @@ texts! {
     /// The words for the keys that are named by a word, for [`key_label`]:
     /// each a physical key name (section 12.10) and its text. Letters, digits,
     /// marks and function keys are written as they are printed on the key.
-    pub const KEY_NAMES: [(&str, TextEntry); 15] = [
+    pub(crate) const KEY_NAMES: [(&str, TextEntry); 15] = [
         ("Delete", entry("base.key.delete", "Delete")),
         ("Insert", entry("base.key.insert", "Insert")),
         ("Home", entry("base.key.home", "Home")),
@@ -201,17 +202,17 @@ texts! {
     ];
 
     /// "Ctrl", in front of a key held with Ctrl.
-    pub const KEY_CTRL: TextEntry = entry("base.key.ctrl", "Ctrl");
+    pub(crate) const KEY_CTRL: TextEntry = entry("base.key.ctrl", "Ctrl");
 
     /// "Alt", in front of a key held with Alt.
-    pub const KEY_ALT: TextEntry = entry("base.key.alt", "Alt");
+    pub(crate) const KEY_ALT: TextEntry = entry("base.key.alt", "Alt");
 
     /// A key of the number pad: "Numpad 5", "Numpad +".
-    pub const KEY_NUMPAD: TextEntry = entry("base.key.numpad", "Numpad N");
+    pub(crate) const KEY_NUMPAD: TextEntry = entry("base.key.numpad", "Numpad N");
 
     /// The kind names of section 12.1, in the order of the kinds (`kind as
     /// usize`): what every screen calls a kind.
-    pub const KIND_NAMES: [TextEntry; UnitKind::COUNT] = [
+    pub(crate) const KIND_NAMES: [TextEntry; UnitKind::COUNT] = [
         entry("base.kind.striker", "Striker"),
         entry("base.kind.sentinel", "Sentinel"),
         entry("base.kind.ranger", "Ranger"),
@@ -229,7 +230,7 @@ texts! {
 
     /// The pack names of section 12.2, in the order of the kinds (`kind as
     /// usize`): what every screen calls a pack.
-    pub const PACK_NAMES: [TextEntry; UnitKind::COUNT] = [
+    pub(crate) const PACK_NAMES: [TextEntry; UnitKind::COUNT] = [
         entry("base.pack.striker", "Strikers"),
         entry("base.pack.sentinel", "Sentinels"),
         entry("base.pack.ranger", "Rangers"),
@@ -248,13 +249,13 @@ texts! {
 
 /// The name of a kind, as the interface shows it: "Striker" (section
 /// 12.1).
-pub fn kind_name(kind: UnitKind) -> &'static str {
+pub(crate) fn kind_name(kind: UnitKind) -> &'static str {
     text(&KIND_NAMES[kind as usize])
 }
 
 /// The name of a kind's pack, as the interface shows it: "Strikers"
 /// (section 12.2).
-pub fn pack_name(kind: UnitKind) -> &'static str {
+pub(crate) fn pack_name(kind: UnitKind) -> &'static str {
     text(&PACK_NAMES[kind as usize])
 }
 
@@ -268,7 +269,7 @@ pub fn pack_name(kind: UnitKind) -> &'static str {
 /// `fill(&BANNER_DISCONNECTED, &[(NAME, "Halcyon")])` is "Halcyon
 /// disconnected". A value is put in as it is, and never searched for
 /// placeholders itself.
-pub fn fill(entry: &TextEntry, values: &[(&str, &str)]) -> String {
+pub(crate) fn fill(entry: &TextEntry, values: &[(&str, &str)]) -> String {
     let mut out = String::new();
     let mut rest = text(entry);
     while let Some((at, placeholder, value)) = next_placeholder(rest, values) {
@@ -305,7 +306,7 @@ fn next_placeholder<'v>(
 
 /// A whole number with a comma between each group of three digits, as the
 /// mockups write life points and gold: 2602 is "2,602", -1250 is "-1,250".
-pub fn thousands(value: i64) -> String {
+pub(crate) fn thousands(value: i64) -> String {
     let digits = value.unsigned_abs().to_string();
     let mut out = String::new();
     for (index, digit) in digits.chars().enumerate() {
@@ -338,12 +339,12 @@ pub(crate) fn decimal(value: Fx) -> String {
 }
 
 /// A summed statistic, a raw `Fx` sum, as a whole number cut down: "2,930".
-pub fn raw_sum(raw: i64) -> String {
+pub(crate) fn raw_sum(raw: i64) -> String {
     thousands(raw >> Fx::FRACTION_BITS)
 }
 
 /// HP as the card shows it: rounded up, so a living unit never shows 0.
-pub fn hp(value: Fx) -> String {
+pub(crate) fn hp(value: Fx) -> String {
     let one = i64::from(Fx::ONE.raw());
     thousands((i64::from(value.raw()) + one - 1).div_euclid(one))
 }
@@ -384,7 +385,7 @@ pub(crate) fn world_units(value: Fx) -> f32 {
 
 /// A time as minutes and seconds, "0:43", from milliseconds. A part second
 /// counts as a whole one, so the time shows 0:00 only when nothing is left.
-pub fn clock(ms: u64) -> String {
+pub(crate) fn clock(ms: u64) -> String {
     let seconds = ms.div_ceil(1000);
     format!("{}:{:02}", seconds / 60, seconds % 60)
 }
@@ -392,7 +393,7 @@ pub fn clock(ms: u64) -> String {
 /// A player's name as it is shown (section 10.1, "Names"): as received,
 /// with control characters removed and at most 24 characters; an empty one
 /// is "Player" and the slot number plus 1.
-pub fn display_name(name: &str, slot: Slot) -> String {
+pub(crate) fn display_name(name: &str, slot: Slot) -> String {
     let cleaned: String = name
         .chars()
         .filter(|c| !c.is_control())
@@ -410,10 +411,10 @@ pub fn display_name(name: &str, slot: Slot) -> String {
 
 /// R7.3: a display name is never longer than 24 characters. The fields a
 /// player types a name into take no more.
-pub const MAX_NAME_CHARS: usize = protocol::message::MAX_NAME_CHARS;
+pub(crate) const MAX_NAME_CHARS: usize = protocol::message::MAX_NAME_CHARS;
 
 /// Small muted text: what a panel says beside its numbers.
-pub fn small_muted(words: impl Into<String>) -> RichText {
+pub(crate) fn small_muted(words: impl Into<String>) -> RichText {
     RichText::new(words)
         .text_style(TextStyle::Small)
         .color(colour(COLOURS.muted_text))
@@ -421,7 +422,7 @@ pub fn small_muted(words: impl Into<String>) -> RichText {
 
 /// A thin line between the parts of a panel, with half an item's spacing
 /// above and below.
-pub fn divider(ui: &mut Ui) {
+pub(crate) fn divider(ui: &mut Ui) {
     ui.add_space(ITEM_SPACING_POINTS / 2.0);
     let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 1.0), Sense::hover());
     ui.painter().rect_filled(rect, 0, colour(DIVIDER));
@@ -432,7 +433,7 @@ pub fn divider(ui: &mut Ui) {
 /// line and tooltips (section 10.5) and the Controls page (section 10.9):
 /// "R" for `KeyR`, "Ctrl+Z" for `Ctrl+KeyZ`. One function, so every screen
 /// names a key the same way.
-pub fn key_label(chord: &KeyChord) -> String {
+pub(crate) fn key_label(chord: &KeyChord) -> String {
     let mut label = String::new();
     if chord.ctrl {
         label.push_str(text(&KEY_CTRL));
@@ -515,7 +516,7 @@ pub struct Looks {
 
 impl Looks {
     /// `render`'s team and look tables.
-    pub const RENDER: Looks = Looks {
+    pub(crate) const RENDER: Looks = Looks {
         team: render::team::team,
         pattern: render::team::pattern_mesh,
         kind: render::look::kind_mesh,
@@ -530,7 +531,7 @@ impl Default for Looks {
 }
 
 /// The size of a swatch beside body text, in points: one body line.
-pub const SWATCH_POINTS: f32 = BODY_POINTS;
+pub(crate) const SWATCH_POINTS: f32 = BODY_POINTS;
 
 /// A point of a unit's own frame (facing +x, y down) turned so the unit
 /// faces up the screen, scaled by `half` about `centre`: +x becomes up and
@@ -559,7 +560,7 @@ fn mesh_in(triangles: &[Triangle], rect: Rect, fill: Color32) -> Mesh {
 /// Paints a team swatch into `rect` (section 12.6): the team's colour,
 /// its pattern in the ink colour turned as on a unit facing up, clipped to
 /// the swatch, and a one-pixel outline in the text colour.
-pub fn paint_swatch(painter: &Painter, rect: Rect, team: &TeamRow, ink: &[Triangle]) {
+pub(crate) fn paint_swatch(painter: &Painter, rect: Rect, team: &TeamRow, ink: &[Triangle]) {
     let painter = painter.with_clip_rect(painter.clip_rect().intersect(rect));
     painter.rect_filled(rect, 0, colour(team.colour));
     painter.add(mesh_in(ink, rect, colour(PATTERN_INK)));
@@ -574,7 +575,7 @@ pub fn paint_swatch(painter: &Painter, rect: Rect, team: &TeamRow, ink: &[Triang
 /// The ink colour of section 12.6, `#14171C`: the colour of a team
 /// pattern's ink on a unit and a swatch. The same as `render`'s
 /// `WorldColours::pattern_ink`, which a test checks.
-pub const PATTERN_INK: Rgb = Rgb::hex(0x14171C);
+pub(crate) const PATTERN_INK: Rgb = Rgb::hex(0x14171C);
 
 /// Paints an empty seat's swatch: the outline alone.
 fn paint_empty_swatch(painter: &Painter, rect: Rect) {
@@ -589,7 +590,7 @@ fn paint_empty_swatch(painter: &Painter, rect: Rect) {
 /// Adds the swatch of team entry `entry` (1 to 8; any other number is an
 /// empty seat's outline), one body line high, with the weight of the Team
 /// patterns setting. It takes no input.
-pub fn team_swatch(ui: &mut Ui, looks: &Looks, entry: u8, weight: TeamPatterns) -> Response {
+pub(crate) fn team_swatch(ui: &mut Ui, looks: &Looks, entry: u8, weight: TeamPatterns) -> Response {
     let (rect, response) = ui.allocate_exact_size(Vec2::splat(SWATCH_POINTS), Sense::hover());
     if ui.is_rect_visible(rect) {
         match (looks.team)(entry) {
@@ -612,13 +613,13 @@ pub fn team_swatch(ui: &mut Ui, looks: &Looks, entry: u8, weight: TeamPatterns) 
 /// Paints a kind's shape into `rect`, filled with `fill`, turned to face up
 /// the screen and as large as the rectangle allows (section 12.9: every
 /// shape is drawn inside the circle of its radius).
-pub fn paint_kind_icon(painter: &Painter, rect: Rect, shape: &[Triangle], fill: Color32) {
+pub(crate) fn paint_kind_icon(painter: &Painter, rect: Rect, shape: &[Triangle], fill: Color32) {
     painter.add(mesh_in(shape, rect, fill));
 }
 
 /// Adds the icon of a kind, one body line high, filled with `fill`. It
 /// takes no input.
-pub fn kind_icon(ui: &mut Ui, looks: &Looks, kind: UnitKind, fill: Color32) -> Response {
+pub(crate) fn kind_icon(ui: &mut Ui, looks: &Looks, kind: UnitKind, fill: Color32) -> Response {
     let (rect, response) = ui.allocate_exact_size(Vec2::splat(BODY_POINTS), Sense::hover());
     if ui.is_rect_visible(rect) {
         paint_kind_icon(ui.painter(), rect, &(looks.kind)(kind), fill);
@@ -634,7 +635,7 @@ pub fn kind_icon(ui: &mut Ui, looks: &Looks, kind: UnitKind, fill: Color32) -> R
 /// no click and it must take one to say why. A Ui that egui has disabled
 /// is already faded by that opacity, so there nothing is faded again: it is
 /// faded exactly once either way.
-pub fn faded_painter(ui: &Ui, rect: Rect, faded: bool) -> Painter {
+pub(crate) fn faded_painter(ui: &Ui, rect: Rect, faded: bool) -> Painter {
     let mut painter = ui.painter_at(rect);
     if faded && ui.is_enabled() {
         painter.multiply_opacity(ui.visuals().disabled_alpha());
@@ -648,7 +649,7 @@ pub fn faded_painter(ui: &Ui, rect: Rect, faded: bool) -> Painter {
 
 /// Section 10.1, "Banner": the words of a banner, with the names of the
 /// players it names from `name_of`.
-pub fn banner_text(banner: &Banner, name_of: impl Fn(Slot) -> String) -> String {
+pub(crate) fn banner_text(banner: &Banner, name_of: impl Fn(Slot) -> String) -> String {
     match *banner {
         Banner::WaitingForOthers => text(&BANNER_WAITING_FOR_OTHERS).to_string(),
         Banner::WaitingFor {
@@ -669,12 +670,12 @@ pub fn banner_text(banner: &Banner, name_of: impl Fn(Slot) -> String) -> String 
 /// Whether a banner is an alert: a player gone or the connection lost.
 /// R11.4: "Alerts carry an icon and words", so these are drawn in the
 /// warning colour with a warning sign.
-pub fn banner_is_alert(banner: &Banner) -> bool {
+pub(crate) fn banner_is_alert(banner: &Banner) -> bool {
     matches!(banner, Banner::Disconnected { .. } | Banner::ConnectionLost)
 }
 
 /// The name of the player in `slot` of a match, as it is shown.
-pub fn match_name(view: &MatchView<'_>, slot: Slot) -> String {
+pub(crate) fn match_name(view: &MatchView<'_>, slot: Slot) -> String {
     let name = view
         .players
         .iter()
@@ -685,7 +686,7 @@ pub fn match_name(view: &MatchView<'_>, slot: Slot) -> String {
 
 /// The team entry (colour and pattern) of the player in `slot` of a
 /// match; 0, no entry, for a slot with no player.
-pub fn match_entry(view: &MatchView<'_>, slot: Slot) -> u8 {
+pub(crate) fn match_entry(view: &MatchView<'_>, slot: Slot) -> u8 {
     view.players
         .iter()
         .find(|player| player.slot == slot)
@@ -695,14 +696,14 @@ pub fn match_entry(view: &MatchView<'_>, slot: Slot) -> u8 {
 /// The team colour of the player in `slot` of a match, which a kind's icon
 /// or a chart's line is drawn in; the text colour for a slot with no player
 /// or no entry.
-pub fn team_colour(looks: &Looks, view: &MatchView<'_>, slot: Slot) -> Color32 {
+pub(crate) fn team_colour(looks: &Looks, view: &MatchView<'_>, slot: Slot) -> Color32 {
     (looks.team)(match_entry(view, slot)).map_or(colour(COLOURS.text), |team| colour(team.colour))
 }
 
 /// The players of a match in the order the heads-up display shows them:
 /// the local player first, then the others in slot order (section 5.4,
 /// "The local player").
-pub fn hud_order<'v>(view: &'v MatchView<'v>) -> Vec<&'v session::view::PlayerView<'v>> {
+pub(crate) fn hud_order<'v>(view: &'v MatchView<'v>) -> Vec<&'v session::view::PlayerView<'v>> {
     let mut players: Vec<_> = view.players.iter().collect();
     players.sort_by_key(|player| (player.slot != view.local_slot, player.slot));
     players
@@ -788,7 +789,7 @@ pub fn lp_strip(
 /// Paints the warning sign that goes with an alert (R11.4): a triangle
 /// with an exclamation mark, in the warning colour, one body line high. It
 /// takes no input.
-pub fn warning_sign(ui: &mut Ui) -> Response {
+pub(crate) fn warning_sign(ui: &mut Ui) -> Response {
     let (rect, response) = ui.allocate_exact_size(Vec2::splat(BODY_POINTS), Sense::hover());
     let warning = colour(COLOURS.warning);
     let stroke = Stroke::new(1.5, warning);
@@ -811,7 +812,7 @@ pub fn warning_sign(ui: &mut Ui) -> Response {
 
 /// An alert in the line being laid out (R11.4: "Alerts carry an icon and
 /// words"): the warning sign, then the words in the warning colour.
-pub fn alert_words(ui: &mut Ui, words: &str) -> Response {
+pub(crate) fn alert_words(ui: &mut Ui, words: &str) -> Response {
     let _ = warning_sign(ui);
     ui.label(RichText::new(words).color(colour(COLOURS.warning)))
 }
@@ -822,14 +823,17 @@ pub fn alert_words(ui: &mut Ui, words: &str) -> Response {
 /// at the top centre, and the LP strip at the right. Where the bar is too
 /// narrow the banner moves left of the LP strip and the left items are cut
 /// off before either, so nothing overlaps.
-pub fn match_top_bar(context: &mut ScreenContext<'_, '_>, left: impl FnOnce(&mut Ui)) -> Response {
+pub(crate) fn match_top_bar(
+    context: &mut ScreenContext<'_, '_>,
+    left: impl FnOnce(&mut Ui),
+) -> Response {
     match_top_bar_with(context, false, left).0
 }
 
 /// The same top bar, with the Units icon at its right end when
 /// `units_icon` (section 10.5, the Build screen; section 10.15). Returns
 /// the bar and whether the icon was pressed.
-pub fn match_top_bar_with(
+pub(crate) fn match_top_bar_with(
     context: &mut ScreenContext<'_, '_>,
     units_icon: bool,
     left: impl FnOnce(&mut Ui),
@@ -932,7 +936,7 @@ pub fn match_top_bar_with(
 
 /// What the player answered a confirmation.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum Answer {
+pub(crate) enum Answer {
     /// Not yet: show the dialog again next frame.
     Waiting,
     /// The action's button.
@@ -1011,7 +1015,7 @@ pub(crate) fn hold_first_focus(ctx: &egui::Context, id: Id, opens: bool, first: 
 /// confirmation is open, with an `id_salt` of its own, and stops when the
 /// answer is not [`Answer::Waiting`]; focus then goes back to what opened
 /// it. It sets the frame's `menu_open`, so no action reaches the game.
-pub fn confirmation_dialog(
+pub(crate) fn confirmation_dialog(
     context: &mut ScreenContext<'_, '_>,
     id_salt: impl std::hash::Hash + std::fmt::Debug,
     question: &str,
@@ -1050,7 +1054,7 @@ pub fn confirmation_dialog(
 
 /// The size of an icon button, such as Mute, in points: square, as high as
 /// a control.
-pub const ICON_BUTTON_POINTS: f32 = super::theme::CONTROL_HEIGHT_POINTS;
+pub(crate) const ICON_BUTTON_POINTS: f32 = super::theme::CONTROL_HEIGHT_POINTS;
 
 /// Section 10.11: the Mute button, an icon button showing a speaker. While
 /// `muted` it is drawn pressed in (sunk to the background colour), its
@@ -1058,7 +1062,7 @@ pub const ICON_BUTTON_POINTS: f32 = super::theme::CONTROL_HEIGHT_POINTS;
 /// colour (W4); otherwise raised, with the speaker's sound waves in the
 /// text colour. `tooltip` names it ("Mute NAME" or "Unmute NAME") on hover
 /// and on keyboard focus.
-pub fn mute_button(ui: &mut Ui, sense: Sense, muted: bool, tooltip: &str) -> Response {
+pub(crate) fn mute_button(ui: &mut Ui, sense: Sense, muted: bool, tooltip: &str) -> Response {
     let (rect, response) = ui.allocate_exact_size(Vec2::splat(ICON_BUTTON_POINTS), sense);
     response.widget_info(|| {
         egui::WidgetInfo::selected(egui::accesskit::Role::Button, true, muted, tooltip)
@@ -1132,7 +1136,7 @@ fn paint_speaker(painter: &Painter, rect: Rect, muted: bool) {
 /// (R11.7). `pressed` draws it pressed in, as the guide's own icon is while
 /// the guide is open: the background colour with a full outline in the
 /// text colour, so it does not rely on colour (W4).
-pub fn units_icon_button(ui: &mut Ui, pressed: bool) -> Response {
+pub(crate) fn units_icon_button(ui: &mut Ui, pressed: bool) -> Response {
     let (rect, response) = ui.allocate_exact_size(Vec2::splat(ICON_BUTTON_POINTS), Sense::click());
     let name = text(&UNITS_ICON);
     response.widget_info(|| {

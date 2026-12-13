@@ -440,7 +440,7 @@ mod optional_match_id {
 
     use crate::hash::{MatchId, from_hex, to_hex};
 
-    pub fn serialize<S: Serializer>(
+    pub(crate) fn serialize<S: Serializer>(
         match_id: &Option<MatchId>,
         serializer: S,
     ) -> Result<S::Ok, S::Error> {
@@ -450,7 +450,7 @@ mod optional_match_id {
         }
     }
 
-    pub fn deserialize<'de, D: Deserializer<'de>>(
+    pub(crate) fn deserialize<'de, D: Deserializer<'de>>(
         deserializer: D,
     ) -> Result<Option<MatchId>, D::Error> {
         let Some(text) = Option::<String>::deserialize(deserializer)? else {

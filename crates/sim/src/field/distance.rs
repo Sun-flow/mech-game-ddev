@@ -105,7 +105,7 @@ pub fn cell_of(size: FieldSize, p: Vec2) -> CellIndex {
 }
 
 /// The centre of a cell.
-pub fn cell_centre(cell: CellIndex) -> Vec2 {
+pub(crate) fn cell_centre(cell: CellIndex) -> Vec2 {
     let side = cell_side_raw();
     let centre_along = |index: u32| Fx::saturating_from_raw(i64::from(index) * side + side / 2);
     Vec2 {
@@ -166,7 +166,7 @@ pub fn blocked_rect(wall: &Wall) -> Rect {
 
 /// The index in `walls` of the first wall whose blocked rectangle holds the
 /// point `p`, or `None` when `p` is not in a blocked cell (R8.2, R8.4 step 4).
-pub fn blocking_wall(walls: &[Wall], p: Vec2) -> Option<usize> {
+pub(crate) fn blocking_wall(walls: &[Wall], p: Vec2) -> Option<usize> {
     walls
         .iter()
         .position(|wall| point_in_rect(p, &blocked_rect(wall)))
@@ -419,7 +419,7 @@ pub fn field_of(state: &BattleState, team: TeamId) -> Option<&DistanceField> {
 
 /// The cell of the point `p` in the field of `team` (its `dist` and `label`),
 /// or `None` when that team has no field. R8.3 step 4 reads the label.
-pub fn field_cell(state: &BattleState, team: TeamId, p: Vec2) -> Option<FieldCell> {
+pub(crate) fn field_cell(state: &BattleState, team: TeamId, p: Vec2) -> Option<FieldCell> {
     let field = field_of(state, team)?;
     let size = field_size(state.arena_width, state.arena_height);
     field.cells.get(list_index(size, cell_of(size, p))).copied()
@@ -429,7 +429,7 @@ pub fn field_cell(state: &BattleState, team: TeamId, p: Vec2) -> Option<FieldCel
 /// Returns the centre of the neighbouring cell to step towards, or `None`
 /// when the unit does not move (its cell's `dist` is 0 or 65,535, or no
 /// neighbour qualifies). The caller makes the step (R6.14).
-pub fn follow_field(state: &BattleState, team: TeamId, p: Vec2) -> Option<Vec2> {
+pub(crate) fn follow_field(state: &BattleState, team: TeamId, p: Vec2) -> Option<Vec2> {
     let field = field_of(state, team)?;
     let size = field_size(state.arena_width, state.arena_height);
     let dist_of = |cell: CellIndex| field.cells.get(list_index(size, cell)).map(|c| c.dist);

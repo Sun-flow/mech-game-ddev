@@ -60,7 +60,8 @@ impl UnitId {
     }
 
     /// Whether this is ID 0, "no unit".
-    pub fn is_none(self) -> bool {
+    #[cfg(test)]
+    pub(crate) fn is_none(self) -> bool {
         self == UnitId::NONE
     }
 

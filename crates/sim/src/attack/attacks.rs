@@ -18,7 +18,7 @@ struct Attacker {
 
 /// Step 6, attacks: the list of attackers is fixed first, then each attacks:
 /// melee damage lands now, ranged attacks create projectiles (R8.11).
-pub fn make_attacks(state: &mut BattleState, frame: &mut TickFrame) {
+pub(crate) fn make_attacks(state: &mut BattleState, frame: &mut TickFrame) {
     let attackers = list_attackers(state, &frame.intercepted);
     let mut nearby = Vec::new();
     for attacker in attackers {

@@ -32,4 +32,4 @@ pub mod main_menu;
 pub mod round_result;
 pub mod sandbox;
 pub mod settings;
-pub mod units;
+pub(crate) mod units;

@@ -8,7 +8,7 @@ use crate::state::{BattleState, TickFrame, UniformGrid, Unit};
 /// Step 2, targets: every living unit chooses its target (R8.3), reading
 /// positions as they are at the start of the step. The search uses
 /// `frame.grid`, which holds those positions.
-pub fn choose_targets(state: &mut BattleState, frame: &mut TickFrame) {
+pub(crate) fn choose_targets(state: &mut BattleState, frame: &mut TickFrame) {
     // Step 1 of the rule is skipped for everyone when no player has the tech.
     let taunt_in_play = state
         .players

@@ -11,7 +11,6 @@ sim.workspace = true
 protocol.workspace = true
 net.workspace = true
 ai.workspace = true
-tracing.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true

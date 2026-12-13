@@ -8,7 +8,7 @@ use crate::state::{BattleEvent, BattleState, Projectile, TickFrame};
 /// position `target_pos`, with the damage `damage` (x of R8.11), appends it
 /// to the state's projectile list, adds a `ProjectileCreated` event and
 /// returns its ID.
-pub fn create_projectile(
+pub(crate) fn create_projectile(
     state: &mut BattleState,
     frame: &mut TickFrame,
     attacker: UnitId,

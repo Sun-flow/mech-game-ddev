@@ -6,7 +6,7 @@ use crate::state::{BattleEvent, BattleState, Death, TickFrame};
 
 /// One application of R8.12: "unit v takes x damage from unit k".
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub struct Blow {
+pub(crate) struct Blow {
     /// v: the unit that takes the damage.
     pub victim: UnitId,
     /// k: the unit credited with the damage and, if v dies, with the kill.
@@ -28,7 +28,7 @@ pub struct Blow {
 /// is added and the death is appended to `frame.deaths`.
 ///
 /// Every package that deals damage calls this one function.
-pub fn deal_damage(state: &mut BattleState, frame: &mut TickFrame, blow: Blow) -> Fx {
+pub(crate) fn deal_damage(state: &mut BattleState, frame: &mut TickFrame, blow: Blow) -> Fx {
     let Some(victim) = state.unit(blow.victim).copied() else {
         return Fx::ZERO;
     };
@@ -94,7 +94,7 @@ pub(super) mod testing {
     use crate::testing::unit;
 
     /// A [`unit`] with `target` as its target.
-    pub fn unit_aiming(id: u32, kind: UnitKind, pos: Vec2, target: u32) -> Unit {
+    pub(crate) fn unit_aiming(id: u32, kind: UnitKind, pos: Vec2, target: u32) -> Unit {
         Unit {
             target: UnitId(target),
             ..unit(id, kind, pos)
@@ -103,7 +103,7 @@ pub(super) mod testing {
 
     /// An Artillery shell without techs (damage 450, splash 45) of the unit
     /// `attacker`, standing still at `pos`.
-    pub fn rocket(id: u32, attacker: u32, pos: Vec2) -> Projectile {
+    pub(crate) fn rocket(id: u32, attacker: u32, pos: Vec2) -> Projectile {
         let attacker = UnitId(attacker);
         Projectile {
             id: ProjectileId(id),

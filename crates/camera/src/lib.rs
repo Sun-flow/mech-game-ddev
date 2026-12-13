@@ -21,13 +21,13 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
-pub mod motion;
-pub mod projection;
-pub mod value;
+pub(crate) mod motion;
+pub(crate) mod projection;
+pub(crate) mod value;
 
 pub use motion::notches_from_scroll_pixels;
 pub use projection::{
-    Affine, arena_fit, screen_to_world, start_rotation, world_to_screen, world_to_screen_transform,
+    arena_fit, screen_to_world, start_rotation, world_to_screen, world_to_screen_transform,
     zone_fit,
 };
 pub use value::{

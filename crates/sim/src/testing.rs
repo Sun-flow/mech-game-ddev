@@ -11,23 +11,23 @@ use crate::state::{
 /// Added to a counter, it gives a unit ID of slot 1: `SLOT_1 | 1` is the
 /// first unit of player 1. It leaves 4 when divided by 6, so the ID
 /// `SLOT_1 | n` leaves (4 + n) % 6.
-pub const SLOT_1: u32 = 0x0100_0000;
+pub(crate) const SLOT_1: u32 = 0x0100_0000;
 
 /// The smallest step an `Fx` can make.
-pub const RAW_1: Fx = Fx::from_raw(1);
+pub(crate) const RAW_1: Fx = Fx::from_raw(1);
 
 /// The whole number `n`.
-pub fn whole(n: i32) -> Fx {
+pub(crate) fn whole(n: i32) -> Fx {
     Fx::from_int(n)
 }
 
 /// The raw value of the whole number `n`, as the statistics count it.
-pub fn raw_of(n: i32) -> i64 {
+pub(crate) fn raw_of(n: i32) -> i64 {
     i64::from(Fx::from_int(n).raw())
 }
 
 /// The point (`x`, `y`) in whole arena units.
-pub fn point(x: i32, y: i32) -> Vec2 {
+pub(crate) fn point(x: i32, y: i32) -> Vec2 {
     Vec2 {
         x: Fx::from_int(x),
         y: Fx::from_int(y),
@@ -35,7 +35,7 @@ pub fn point(x: i32, y: i32) -> Vec2 {
 }
 
 /// The point (`x`, `y`) in raw `Fx` steps.
-pub fn raw_point(x: i32, y: i32) -> Vec2 {
+pub(crate) fn raw_point(x: i32, y: i32) -> Vec2 {
     Vec2 {
         x: Fx::from_raw(x),
         y: Fx::from_raw(y),
@@ -43,7 +43,7 @@ pub fn raw_point(x: i32, y: i32) -> Vec2 {
 }
 
 /// A wall with the given centre and half extents, in whole arena units.
-pub fn wall(centre: Vec2, half_width: i32, half_height: i32) -> Wall {
+pub(crate) fn wall(centre: Vec2, half_width: i32, half_height: i32) -> Wall {
     Wall {
         centre,
         half_width: Fx::from_int(half_width),
@@ -52,7 +52,7 @@ pub fn wall(centre: Vec2, half_width: i32, half_height: i32) -> Wall {
 }
 
 /// The walls of wall layout `number` (section 12.5).
-pub fn layout_walls(number: u8) -> Vec<Wall> {
+pub(crate) fn layout_walls(number: u8) -> Vec<Wall> {
     wall_layout(WallLayoutId(number))
         .expect("wall layouts 1 to 5 exist")
         .walls
@@ -64,7 +64,7 @@ pub fn layout_walls(number: u8) -> Vec<Wall> {
 /// barrier, no target and a cooldown of zero. The literal is written out
 /// here, apart from [`Unit::at_full_strength`], so that the tests do not
 /// lean on the code they test.
-pub fn unit_on_team(id: u32, team: u8, kind: UnitKind, pos: Vec2) -> Unit {
+pub(crate) fn unit_on_team(id: u32, team: u8, kind: UnitKind, pos: Vec2) -> Unit {
     let id = UnitId(id);
     Unit {
         id,
@@ -92,12 +92,12 @@ pub fn unit_on_team(id: u32, team: u8, kind: UnitKind, pos: Vec2) -> Unit {
 }
 
 /// [`unit_on_team`] on the team of its owner's slot number, as in the duel.
-pub fn unit(id: u32, kind: UnitKind, pos: Vec2) -> Unit {
+pub(crate) fn unit(id: u32, kind: UnitKind, pos: Vec2) -> Unit {
     unit_on_team(id, UnitId(id).owner().0, kind, pos)
 }
 
 /// A player with no techs.
-pub fn player(slot: u8, team: u8) -> BattlePlayer {
+pub(crate) fn player(slot: u8, team: u8) -> BattlePlayer {
     BattlePlayer {
         slot: Slot(slot),
         team: TeamId(team),
@@ -107,7 +107,7 @@ pub fn player(slot: u8, team: u8) -> BattlePlayer {
 }
 
 /// A player whose stats are all zero, for tests of code that reads none.
-pub fn bare_player(slot: u8, team: u8) -> BattlePlayer {
+pub(crate) fn bare_player(slot: u8, team: u8) -> BattlePlayer {
     let no_stats = EffectiveStats {
         max_hp: Fx::ZERO,
         damage: Fx::ZERO,
@@ -152,20 +152,20 @@ fn state(rng: Rng, players: Vec<BattlePlayer>, walls: Vec<Wall>, units: Vec<Unit
 /// A battle in an arena of the duel's size with one [`player`] per entry of
 /// `teams` (slot 0 first), no projectiles and no fields. The round seed is
 /// 1. `units` must be in ascending ID order.
-pub fn battle_of(teams: &[u8], walls: Vec<Wall>, units: Vec<Unit>) -> BattleState {
+pub(crate) fn battle_of(teams: &[u8], walls: Vec<Wall>, units: Vec<Unit>) -> BattleState {
     let players = teams.iter().zip(0u8..);
     let players = players.map(|(&team, slot)| player(slot, team)).collect();
     state(Rng::from_seed(1), players, walls, units)
 }
 
 /// [`battle_of`] the duel: player 0 on team 0 and player 1 on team 1.
-pub fn battle(walls: Vec<Wall>, units: Vec<Unit>) -> BattleState {
+pub(crate) fn battle(walls: Vec<Wall>, units: Vec<Unit>) -> BattleState {
     battle_of(&[0, 1], walls, units)
 }
 
 /// [`battle_of`] with a [`bare_player`] per entry of `teams` and a generator
 /// in a fixed state rather than seeded.
-pub fn bare_battle(teams: &[u8], walls: Vec<Wall>, units: Vec<Unit>) -> BattleState {
+pub(crate) fn bare_battle(teams: &[u8], walls: Vec<Wall>, units: Vec<Unit>) -> BattleState {
     let players = teams.iter().zip(0u8..);
     let players = players
         .map(|(&team, slot)| bare_player(slot, team))
@@ -176,7 +176,7 @@ pub fn bare_battle(teams: &[u8], walls: Vec<Wall>, units: Vec<Unit>) -> BattleSt
 /// Gives the player in `slot` the techs `bought` for `kind`: the stats and
 /// the mask, as creating a battle would (R8.1). Units already in the state
 /// keep their HP and barrier HP.
-pub fn give_techs(state: &mut BattleState, slot: u8, kind: UnitKind, bought: &[Tech]) {
+pub(crate) fn give_techs(state: &mut BattleState, slot: u8, kind: UnitKind, bought: &[Tech]) {
     let player = &mut state.players[usize::from(slot)];
     player.stats[kind as usize] = effective_stats(kind, bought);
     player.techs[kind as usize] = tech_mask(bought);
@@ -184,18 +184,18 @@ pub fn give_techs(state: &mut BattleState, slot: u8, kind: UnitKind, bought: &[T
 
 /// A frame whose grid holds the units of `state` where they stand now, as
 /// the tick hands it to steps 2 and 3 and as it is again after step 3.
-pub fn frame_of(state: &BattleState) -> TickFrame {
+pub(crate) fn frame_of(state: &BattleState) -> TickFrame {
     let mut frame = TickFrame::default();
     frame.grid.rebuild(state);
     frame
 }
 
 /// The unit with `id`.
-pub fn of(state: &BattleState, id: u32) -> Unit {
+pub(crate) fn of(state: &BattleState, id: u32) -> Unit {
     *state.unit(UnitId(id)).unwrap()
 }
 
 /// The place in `state.units` of the unit with ID `id`.
-pub fn at(state: &BattleState, id: u32) -> usize {
+pub(crate) fn at(state: &BattleState, id: u32) -> usize {
     state.unit_index(UnitId(id)).unwrap()
 }

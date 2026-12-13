@@ -83,7 +83,7 @@ impl UnitKind {
 
     /// Whether the kind attacks in melee: its projectile is "none" (section
     /// 8.1, domain rule 10).
-    pub fn is_melee(self) -> bool {
+    pub(crate) fn is_melee(self) -> bool {
         unit_stats(self).projectile.is_none()
     }
 }

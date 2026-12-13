@@ -4,5 +4,5 @@
 mod targeting;
 mod walk;
 
-pub use targeting::choose_targets;
-pub use walk::move_units;
+pub(crate) use targeting::choose_targets;
+pub(crate) use walk::move_units;

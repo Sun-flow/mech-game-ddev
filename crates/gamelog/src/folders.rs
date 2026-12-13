@@ -6,7 +6,7 @@ use directories::ProjectDirs;
 
 /// The application name the per-user folders are found by, with no
 /// organisation name.
-pub const APPLICATION_NAME: &str = "mech-game";
+pub(crate) const APPLICATION_NAME: &str = "mech-game";
 
 /// The folders of the data folder. They contain the operating system's user
 /// name, so a full path is never written to a log, sent over the network or

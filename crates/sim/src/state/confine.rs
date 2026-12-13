@@ -21,7 +21,7 @@ use crate::num::{Fx, Vec2, closer_than, step_towards};
 /// The movement step applies it to every unit (step 3 of the tick), and a
 /// unit that appears during a battle is placed by it (R8.10), so it lives
 /// here, where both can reach it.
-pub fn confine_position(state: &BattleState, pos: Vec2, radius: Fx) -> Vec2 {
+pub(crate) fn confine_position(state: &BattleState, pos: Vec2, radius: Fx) -> Vec2 {
     let out_of_blocked_cells = leave_blocked_cells(&state.walls, pos);
     let clear_of_walls = state
         .walls

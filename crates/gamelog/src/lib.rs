@@ -22,9 +22,9 @@
 #![warn(missing_docs)]
 
 pub mod feedback;
-pub mod folders;
-pub mod json;
-pub mod log;
+pub(crate) mod folders;
+pub(crate) mod json;
+pub(crate) mod log;
 
 pub use folders::{DataFolders, data_folders};
 pub use json::{ReportReadError, event_to_json, report_from_json, report_to_json};

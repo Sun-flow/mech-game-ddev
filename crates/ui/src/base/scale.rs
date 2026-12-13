@@ -25,22 +25,25 @@ pub const CHART_SEGMENT_GAP_POINTS: f32 = 2.0;
 pub const DAMAGE_CHART_ROWS_SHOWN: usize = 8;
 
 /// Section 10.13: the lowest interface scale, in per cent.
-pub const SCALE_MIN_PERCENT: u32 = 75;
+pub(crate) const SCALE_MIN_PERCENT: u32 = 75;
 
 /// Section 10.13: the highest interface scale, in per cent.
-pub const SCALE_MAX_PERCENT: u32 = 200;
+pub(crate) const SCALE_MAX_PERCENT: u32 = 200;
 
 /// Section 12.11: the interface scale moves in steps of 1% (Q118).
-pub const SCALE_STEP_PERCENT: u32 = 1;
+#[cfg(test)]
+pub(crate) const SCALE_STEP_PERCENT: u32 = 1;
 
 /// Section 10.13: the smallest window every screen must fit at every scale,
 /// in logical pixels: 1,280 x 720.
-pub const SMALLEST_WINDOW: egui::Vec2 = egui::vec2(1280.0, 720.0);
+#[cfg(test)]
+pub(crate) const SMALLEST_WINDOW: egui::Vec2 = egui::vec2(1280.0, 720.0);
 
 /// Every interface scale the settings offer, every whole per cent from 75%
 /// to 200%:
 /// the scales a layout is checked at (section 10.13, W10).
-pub fn every_scale() -> impl Iterator<Item = u32> {
+#[cfg(test)]
+pub(crate) fn every_scale() -> impl Iterator<Item = u32> {
     (SCALE_MIN_PERCENT..=SCALE_MAX_PERCENT).step_by(SCALE_STEP_PERCENT as usize)
 }
 
@@ -48,7 +51,7 @@ pub fn every_scale() -> impl Iterator<Item = u32> {
 /// one point is one logical pixel times this (section 10.13). A value
 /// outside 75 to 200 is taken as the nearest end, as the settings file's
 /// loader would clamp it (section 12.11).
-pub fn zoom(scale_percent: u32) -> f32 {
+pub(crate) fn zoom(scale_percent: u32) -> f32 {
     let clamped = scale_percent.clamp(SCALE_MIN_PERCENT, SCALE_MAX_PERCENT);
     // 75 to 200 are exact in an f32.
     clamped as f32 / 100.0
@@ -59,7 +62,7 @@ pub fn zoom(scale_percent: u32) -> f32 {
 /// holds this scale. The router calls it each frame with the setting in
 /// effect, so a changed scale takes effect at once after Apply (section
 /// 10.9).
-pub fn apply(ctx: &egui::Context, scale_percent: u32) {
+pub(crate) fn apply(ctx: &egui::Context, scale_percent: u32) {
     let zoom = zoom(scale_percent);
     if ctx.zoom_factor() != zoom {
         ctx.set_zoom_factor(zoom);
@@ -69,14 +72,15 @@ pub fn apply(ctx: &egui::Context, scale_percent: u32) {
 /// The size in points of a window of `window` logical pixels at an
 /// interface scale: 1,280 x 720 at 200% is 640 x 360 points. This is the
 /// room a screen has to lay out every control in.
-pub fn window_in_points(window: egui::Vec2, scale_percent: u32) -> egui::Vec2 {
+#[cfg(test)]
+pub(crate) fn window_in_points(window: egui::Vec2, scale_percent: u32) -> egui::Vec2 {
     window / zoom(scale_percent)
 }
 
 /// A rectangle laid out in points, as the camera and `render` take it: in
 /// logical pixels (section 10.12, "The view"). `zoom` is the context's zoom
 /// factor ([`zoom`] of the setting).
-pub fn view_rect(rect: egui::Rect, zoom: f32) -> camera::ViewRect {
+pub(crate) fn view_rect(rect: egui::Rect, zoom: f32) -> camera::ViewRect {
     camera::ViewRect {
         x: rect.min.x * zoom,
         y: rect.min.y * zoom,
@@ -91,7 +95,7 @@ pub fn view_rect(rect: egui::Rect, zoom: f32) -> camera::ViewRect {
 /// narrowed by the same factor when they do not, so that `keep_free` points
 /// stay between them for what is not docked (on a match screen, the arena
 /// view). Never negative.
-pub fn docked_widths<const N: usize>(
+pub(crate) fn docked_widths<const N: usize>(
     available: f32,
     preferred: [f32; N],
     keep_free: f32,

@@ -61,7 +61,7 @@ pub struct Rect {
 
 /// R6.12: the squared distance between `p` and `q`: dx x dx + dy x dy on the
 /// raw differences, in `i64`.
-pub fn dist_sq(p: Vec2, q: Vec2) -> i64 {
+pub(crate) fn dist_sq(p: Vec2, q: Vec2) -> i64 {
     let dx = i64::from(q.x.raw()) - i64::from(p.x.raw());
     let dy = i64::from(q.y.raw()) - i64::from(p.y.raw());
     sum_of_squares(dx, dy)
@@ -80,18 +80,18 @@ fn sum_of_squares(dx: i64, dy: i64) -> i64 {
 }
 
 /// R6.12: "within distance `r`": `dist_sq(p, q) <= (raw r) x (raw r)`.
-pub fn within(p: Vec2, q: Vec2, r: Fx) -> bool {
+pub(crate) fn within(p: Vec2, q: Vec2, r: Fx) -> bool {
     dist_sq(p, q) <= square(i64::from(r.raw()))
 }
 
 /// R6.12: "closer than `r`": `dist_sq(p, q) < (raw r) x (raw r)`.
-pub fn closer_than(p: Vec2, q: Vec2, r: Fx) -> bool {
+pub(crate) fn closer_than(p: Vec2, q: Vec2, r: Fx) -> bool {
     dist_sq(p, q) < square(i64::from(r.raw()))
 }
 
 /// R6.13: the length of the vector (`dx`, `dy`): the integer square root,
 /// rounded down, of dx x dx + dy x dy on raw values in `i64`.
-pub fn len(dx: Fx, dy: Fx) -> Fx {
+pub(crate) fn len(dx: Fx, dy: Fx) -> Fx {
     Fx::saturating_from_raw(isqrt(sum_of_squares(
         i64::from(dx.raw()),
         i64::from(dy.raw()),
@@ -100,7 +100,7 @@ pub fn len(dx: Fx, dy: Fx) -> Fx {
 
 /// The integer square root of `n`, rounded down, as R6.13 uses it. `n` is
 /// zero or positive.
-pub fn isqrt(n: i64) -> i64 {
+pub(crate) fn isqrt(n: i64) -> i64 {
     // Bit by bit, from the highest: keep each bit whose square still fits.
     // A root of an `i64` has at most 32 bits.
     let mut root: i64 = 0;
@@ -119,7 +119,7 @@ pub fn isqrt(n: i64) -> i64 {
 /// and l = `len(dx, dy)`: (0, 0) if l = 0, otherwise (dx x s / l, dy x s / l),
 /// each computed in `i64` on raw values and truncated towards zero. The
 /// result is the step, not the new position.
-pub fn step_towards(p: Vec2, q: Vec2, s: Fx) -> Vec2 {
+pub(crate) fn step_towards(p: Vec2, q: Vec2, s: Fx) -> Vec2 {
     let delta = q - p;
     let length = i64::from(len(delta.x, delta.y).raw());
     if length == 0 {

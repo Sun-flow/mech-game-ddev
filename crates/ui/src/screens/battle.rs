@@ -112,7 +112,7 @@ struct DamageNumber {
 }
 
 /// Section 10.6: how long a damage number is shown.
-pub const DAMAGE_NUMBER_MS: u64 = 600;
+pub(crate) const DAMAGE_NUMBER_MS: u64 = 600;
 
 /// How far a damage number rises while it is shown, in points; without
 /// reduced motion only (R11.5).
@@ -123,59 +123,59 @@ texts! {
     pub const TEXT;
 
     /// Section 10.6: the top bar's round.
-    pub const ROUND: TextEntry = entry("battle.round", "Round N");
+    pub(crate) const ROUND: TextEntry = entry("battle.round", "Round N");
 
     /// Section 10.6: the name beside the battle clock (the mockup's label).
-    pub const BATTLE_CLOCK: TextEntry = entry("battle.clock", "Battle clock");
+    pub(crate) const BATTLE_CLOCK: TextEntry = entry("battle.clock", "Battle clock");
 
     /// Section 10.6: a player's count of living units.
-    pub const UNITS: TextEntry = entry("battle.units", "N units");
+    pub(crate) const UNITS: TextEntry = entry("battle.units", "N units");
 
     /// The count when it is one.
-    pub const ONE_UNIT: TextEntry = entry("battle.one_unit", "1 unit");
+    pub(crate) const ONE_UNIT: TextEntry = entry("battle.one_unit", "1 unit");
 
     /// Section 7.5: the sync line.
-    pub const IN_SYNC: TextEntry = entry("battle.sync.in_sync", "In sync (tick N)");
+    pub(crate) const IN_SYNC: TextEntry = entry("battle.sync.in_sync", "In sync (tick N)");
 
     /// Section 7.5: the sync line while another player's digests lag.
-    pub const WAITING_FOR_CHECK: TextEntry = entry(
+    pub(crate) const WAITING_FOR_CHECK: TextEntry = entry(
         "battle.sync.waiting",
         "Waiting for the other player's check",
     );
 
     /// Section 7.5: the sync line from the first mismatch on.
-    pub const RESULTS_DIFFER: TextEntry = entry("battle.sync.differ", "Results differ");
+    pub(crate) const RESULTS_DIFFER: TextEntry = entry("battle.sync.differ", "Results differ");
 
     /// R7.18: the speed control's name.
-    pub const SPEED: TextEntry = entry("battle.speed", "Speed");
+    pub(crate) const SPEED: TextEntry = entry("battle.speed", "Speed");
 
     /// R7.18: the speeds' names, in the order of [`SPEEDS`].
-    pub const SPEED_NAMES: [TextEntry; 3] = [
+    pub(crate) const SPEED_NAMES: [TextEntry; 3] = [
         entry("battle.speed.x1", "1x"),
         entry("battle.speed.x2", "2x"),
         entry("battle.speed.x4", "4x"),
     ];
 
     /// R7.18: the player's own choice.
-    pub const YOUR_CHOICE: TextEntry = entry("battle.speed.choice", "Your choice: SPEED.");
+    pub(crate) const YOUR_CHOICE: TextEntry = entry("battle.speed.choice", "Your choice: SPEED.");
 
     /// R7.18: the speed in use.
-    pub const IN_USE: TextEntry = entry("battle.speed.in_use", "In use: SPEED.");
+    pub(crate) const IN_USE: TextEntry = entry("battle.speed.in_use", "In use: SPEED.");
 
     /// R7.18: who has chosen the slower speed.
-    pub const CHOSE: TextEntry = entry("battle.speed.chose", "NAME chose SPEED.");
+    pub(crate) const CHOSE: TextEntry = entry("battle.speed.chose", "NAME chose SPEED.");
 
     /// Section 10.6: a unit's card, its HP.
-    pub const CARD_HP: TextEntry = entry("battle.card.hp", "HP N of MAX");
+    pub(crate) const CARD_HP: TextEntry = entry("battle.card.hp", "HP N of MAX");
 
     /// Section 10.6: a unit's card, its barrier HP.
-    pub const CARD_BARRIER: TextEntry = entry("battle.card.barrier", "Barrier N of MAX");
+    pub(crate) const CARD_BARRIER: TextEntry = entry("battle.card.barrier", "Barrier N of MAX");
 
     /// Section 10.6: a unit's card, the heading of its statistics.
-    pub const CARD_THIS_ROUND: TextEntry = entry("battle.card.this_round", "This round");
+    pub(crate) const CARD_THIS_ROUND: TextEntry = entry("battle.card.this_round", "This round");
 
     /// Section 10.6: a unit's card, its statistics this round.
-    pub const CARD_STATISTICS: TextEntry = entry(
+    pub(crate) const CARD_STATISTICS: TextEntry = entry(
         "battle.card.statistics",
         "dealt DEALT · soaked SOAKED · kills KILLS",
     );
@@ -188,7 +188,7 @@ const SPEED_PLACEHOLDER: &str = "SPEED";
 const MAX: &str = "MAX";
 
 /// The speeds of the control, slowest first (R7.18).
-pub const SPEEDS: [BattleSpeed; 3] = [BattleSpeed::X1, BattleSpeed::X2, BattleSpeed::X4];
+pub(crate) const SPEEDS: [BattleSpeed; 3] = [BattleSpeed::X1, BattleSpeed::X2, BattleSpeed::X4];
 
 // ---------------------------------------------------------------------------
 // Numbers.
@@ -196,20 +196,20 @@ pub const SPEEDS: [BattleSpeed; 3] = [BattleSpeed::X1, BattleSpeed::X2, BattleSp
 
 /// Section 10.6: the battle clock counts down from 1:30 in battle time:
 /// what is left of the longest battle after `tick` ticks, in milliseconds.
-pub fn battle_clock_ms(tick: u32) -> u64 {
+pub(crate) fn battle_clock_ms(tick: u32) -> u64 {
     let constants = sim::data::rule_constants();
     let left = u64::from(constants.longest_battle_ticks.saturating_sub(tick));
     left * 1000 / u64::from(constants.ticks_per_second.max(1))
 }
 
 /// The words of a speed: "2x".
-pub fn speed_words(speed: BattleSpeed) -> String {
+pub(crate) fn speed_words(speed: BattleSpeed) -> String {
     let index = SPEEDS.iter().position(|each| *each == speed).unwrap_or(0);
     text(&SPEED_NAMES[index]).to_string()
 }
 
 /// R7.18: the speed one step faster or slower than `speed`, if there is one.
-pub fn step_speed(speed: BattleSpeed, faster: bool) -> Option<BattleSpeed> {
+pub(crate) fn step_speed(speed: BattleSpeed, faster: bool) -> Option<BattleSpeed> {
     let index = SPEEDS.iter().position(|each| *each == speed)?;
     let next = if faster {
         index.checked_add(1)?
@@ -222,7 +222,7 @@ pub fn step_speed(speed: BattleSpeed, faster: bool) -> Option<BattleSpeed> {
 /// R7.18: the sentence beside the speed buttons: the player's own choice,
 /// the speed in use, and, when the two differ, who has chosen the slower
 /// speed: "Your choice: 2x. In use: 1x. Halcyon chose 1x."
-pub fn speed_sentence(in_match: &MatchView<'_>, in_use: BattleSpeed) -> String {
+pub(crate) fn speed_sentence(in_match: &MatchView<'_>, in_use: BattleSpeed) -> String {
     let own = own_speed(in_match);
     let mut words = vec![
         fill(&YOUR_CHOICE, &[(SPEED_PLACEHOLDER, &speed_words(own))]),
@@ -263,7 +263,7 @@ fn own_speed(in_match: &MatchView<'_>) -> BattleSpeed {
 }
 
 /// Section 7.5: the words of the sync line, and whether it is an alert.
-pub fn sync_words(line: SyncLine) -> (String, bool) {
+pub(crate) fn sync_words(line: SyncLine) -> (String, bool) {
     match line {
         SyncLine::InSync { tick } => (
             fill(&IN_SYNC, &[(NUMBER, &thousands(i64::from(tick)))]),
@@ -275,7 +275,7 @@ pub fn sync_words(line: SyncLine) -> (String, bool) {
 }
 
 /// Section 10.6: a count of living units, "8 units".
-pub fn units_words(count: usize) -> String {
+pub(crate) fn units_words(count: usize) -> String {
     if count == 1 {
         text(&ONE_UNIT).to_string()
     } else {
@@ -353,7 +353,7 @@ fn shown_battle<'v>(
 
 /// Reports the arena view, `arena` in points, as the frame's output wants
 /// it: in logical pixels (section 10.13).
-pub fn report_arena(context: &mut ScreenContext<'_, '_>, arena: Rect) -> ViewRect {
+pub(crate) fn report_arena(context: &mut ScreenContext<'_, '_>, arena: Rect) -> ViewRect {
     let view = scale::view_rect(arena, context.egui.zoom_factor());
     context.out.arena_view = view;
     view
@@ -1005,7 +1005,7 @@ fn damage_numbers(
 /// How far a damage number has risen, in points, and how opaque it is,
 /// `age_ms` after it appeared. With reduced motion it neither moves nor
 /// fades (section 10.6, R11.5).
-pub fn number_motion(age_ms: u64, reduced_motion: bool) -> (f32, f32) {
+pub(crate) fn number_motion(age_ms: u64, reduced_motion: bool) -> (f32, f32) {
     if reduced_motion {
         return (0.0, 1.0);
     }

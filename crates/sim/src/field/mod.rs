@@ -7,7 +7,8 @@ mod distance;
 mod sight;
 
 pub use distance::{
-    CellIndex, FieldSize, UNREACHABLE, blocked_rect, blocking_wall, build_fields, cell_centre,
-    cell_of, field_cell, field_of, field_size, follow_field, is_blocked, rebuild_field,
+    UNREACHABLE, blocked_rect, build_fields, cell_of, field_of, field_size, is_blocked,
+    rebuild_field,
 };
-pub use sight::{grown_wall, has_line_of_sight, point_in_rect, segment_touches_rect};
+pub(crate) use distance::{blocking_wall, field_cell, follow_field};
+pub(crate) use sight::{has_line_of_sight, segment_touches_rect};

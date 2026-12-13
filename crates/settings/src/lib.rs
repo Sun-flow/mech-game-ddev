@@ -20,15 +20,14 @@
 #![warn(missing_docs)]
 
 pub mod actions;
-pub mod bindings;
+pub(crate) mod bindings;
 pub mod file;
 pub mod values;
 
-pub use actions::{Action, ActionRow, ActiveWhen, InputContext, InputState};
+pub use actions::{Action, ActiveWhen, InputContext, InputState};
 pub use bindings::{BindError, Bindings, KeyChord};
 pub use file::{FileError, FileValue, Loaded, ResetReason};
 pub use values::{
-    ControlSettings, DiagLevel, DisplayMode, DisplaySettings, EventLevel, HealthBars,
-    InterfaceSettings, LoggingSettings, NetworkSettings, NumberSetting, Settings, TeamPatterns,
-    ValueRange,
+    DiagLevel, DisplayMode, DisplaySettings, EventLevel, HealthBars, InterfaceSettings,
+    LoggingSettings, NumberSetting, Settings, TeamPatterns, ValueRange,
 };

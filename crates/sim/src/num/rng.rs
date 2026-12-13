@@ -14,7 +14,8 @@ pub struct Rng {
 
 impl Rng {
     /// R6.25: a chance roll is out of 16,777,216 (2 to the power 24).
-    pub const CHANCE_DENOMINATOR: u32 = 1 << 24;
+    #[cfg(test)]
+    pub(crate) const CHANCE_DENOMINATOR: u32 = 1 << 24;
 
     /// R6.23: seed the four words from a 64-bit seed with SplitMix64.
     pub fn from_seed(seed: u64) -> Rng {
@@ -46,7 +47,7 @@ impl Rng {
 
     /// R6.25: a roll with probability `n` / 16,777,216: it draws one value
     /// and succeeds when `(value >> 40) < n`. A 25% roll uses 4,194,304.
-    pub fn chance(&mut self, n: u32) -> bool {
+    pub(crate) fn chance(&mut self, n: u32) -> bool {
         (self.next_u64() >> 40) < u64::from(n)
     }
 }
