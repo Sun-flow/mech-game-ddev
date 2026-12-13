@@ -149,6 +149,7 @@ fn section_10_2_the_menu() {
         "Host match",
         "Join match",
         "Play against the AI",
+        "Replays",
         "Settings",
         "Quit",
         "Version 0.2.0",
@@ -212,6 +213,19 @@ fn section_10_2_settings_opens_over_the_menu() {
     );
 }
 
+/// Section 10.2: Replays, between Play against the AI and Settings, opens
+/// the Replays screen over the menu (section 10.16).
+#[test]
+fn section_10_2_replays_opens_the_replays_screen() {
+    let view = menu_view();
+    let mut harness = harness(&view, Fixture::default(), State::default());
+    click(&mut harness, "Replays");
+    assert_eq!(
+        harness.state().requests,
+        [ScreenRequest::Open(crate::Screen::Replays)]
+    );
+}
+
 /// Section 10.2: Send feedback, after Settings, opens the Feedback screen
 /// (section 10.14).
 #[test]
@@ -232,6 +246,7 @@ fn section_10_2_send_feedback_opens_the_form() {
             "Host match",
             "Join match",
             "Play against the AI",
+            "Replays",
             "Settings",
             "Send feedback",
             "Quit",

@@ -404,6 +404,66 @@ fn section_13_7_the_debug_actions_toggle_the_tools() {
 }
 
 // ---------------------------------------------------------------------------
+// The Replays screen (section 10.16).
+// ---------------------------------------------------------------------------
+
+/// Section 10.16: Replays opens from the main menu only; Escape that it did
+/// not take is Back, to the main menu; opened again it asks `game` for the
+/// list again.
+#[test]
+fn section_10_16_replays_open_from_the_main_menu_and_escape_is_back() {
+    let mut harness = harness(Driver::new(menu_view()));
+    ask(&mut harness, ScreenRequest::Open(Screen::Replays));
+    assert_eq!(top(&harness), Some(Screen::Replays));
+    assert_eq!(app_requests(&harness), [AppRequest::ListReplays]);
+    press(&mut harness, Modifiers::NONE, Key::Escape);
+    assert_eq!(top(&harness), Some(Screen::MainMenu));
+    ask(&mut harness, ScreenRequest::Open(Screen::Replays));
+    assert_eq!(top(&harness), Some(Screen::Replays));
+    assert_eq!(
+        app_requests(&harness),
+        [AppRequest::ListReplays, AppRequest::ListReplays]
+    );
+
+    let sample = SampleMatch::new();
+    let mut harness = self::harness(Driver::new(sample.view(ban_phase(), OnlineView::default())));
+    ask(&mut harness, ScreenRequest::Open(Screen::Replays));
+    assert_eq!(top(&harness), Some(Screen::DraftBan));
+}
+
+/// Section 13.3: a replay started from the Replays screen shows its own
+/// screens, and when it ends (the view is back at the menu) the Replays
+/// screen is on top again, as it was: the list is not asked for again.
+#[test]
+fn section_13_3_a_replay_started_from_the_list_returns_to_it() {
+    let sample = SampleMatch::new();
+    let mut harness = harness(Driver::new(menu_view()));
+    ask(&mut harness, ScreenRequest::Open(Screen::Replays));
+    let mut replay = sample.view(ban_phase(), OnlineView::default());
+    set_mode(&mut replay, PlayMode::Replay);
+    harness.state_mut().view = replay;
+    harness.run_ok();
+    assert_eq!(top(&harness), Some(Screen::DraftBan));
+    harness.state_mut().view = menu_view();
+    harness.run_ok();
+    assert_eq!(top(&harness), Some(Screen::Replays));
+    assert_eq!(app_requests(&harness), [AppRequest::ListReplays]);
+}
+
+/// Section 10.14: the Feedback screen opened over the Replays screen starts
+/// with Where on "Replay", and Cancel returns to the Replays screen.
+#[test]
+fn section_10_16_feedback_over_the_replays_screen() {
+    let mut harness = harness(Driver::new(menu_view()));
+    ask(&mut harness, ScreenRequest::Open(Screen::Replays));
+    press_feedback_open(&mut harness);
+    assert_eq!(top(&harness), Some(Screen::Feedback));
+    assert_eq!(about_and_where(&harness).1, Some(FeedbackScreen::Replay));
+    ask(&mut harness, ScreenRequest::Close);
+    assert_eq!(top(&harness), Some(Screen::Replays));
+}
+
+// ---------------------------------------------------------------------------
 // The Feedback screen (section 10.14).
 // ---------------------------------------------------------------------------
 
@@ -713,7 +773,11 @@ fn r11_8_every_screen_as_it_stands_passes_the_checks() {
     let in_match = sample.view(ban_phase(), with_chat(&lines));
     for screen in Screen::ALL {
         let view = match screen {
-            Screen::MainMenu | Screen::Lobby | Screen::Settings | Screen::Sandbox => &menu,
+            Screen::MainMenu
+            | Screen::Lobby
+            | Screen::Settings
+            | Screen::Replays
+            | Screen::Sandbox => &menu,
             _ => &in_match,
         };
         check_screen(view, States::default, move |context, states| {

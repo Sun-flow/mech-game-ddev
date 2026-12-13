@@ -8,7 +8,9 @@
 //! the rounds that did not count; then the table of rounds, the best packs
 //! of the match and the match statistics (UI11) in panels that scroll; and a
 //! fixed row of buttons at the bottom: Rematch, Save match file, Settings,
-//! Main menu. A replay shows Main menu only (section 13.4). The screen never
+//! Main menu. A replay shows one button: "Back to replays" for a replay
+//! started from the Replays screen, otherwise Main menu (section 13.3). The
+//! screen never
 //! says that the match was verified (A94).
 
 use egui::accesskit::Role;
@@ -252,6 +254,9 @@ texts! {
 
     /// Section 10.8: Main menu.
     pub const MAIN_MENU: TextEntry = entry("game_over.main_menu", "Main menu");
+    /// Section 13.3: the one button of a replay started from the Replays
+    /// screen.
+    pub const BACK_TO_REPLAYS: TextEntry = entry("game_over.back_to_replays", "Back to replays");
 
     /// Section 16.8: the reason of a free-for-all decided on points (R16.3;
     /// the mockup).
@@ -904,6 +909,9 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
         Button::Save => text(&SAVE),
         Button::Feedback => text(&SEND_FEEDBACK),
         Button::Settings => text(&SETTINGS),
+        // Section 13.3: a replay started from the Replays screen returns
+        // there.
+        Button::MainMenu if replay && context.input.app.replays.from_list => text(&BACK_TO_REPLAYS),
         Button::MainMenu => text(&MAIN_MENU),
     };
     // The buttons share the row; where their words do not fit side by side

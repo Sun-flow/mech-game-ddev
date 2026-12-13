@@ -3,12 +3,15 @@
 //!
 //! `mech-game --replay FILE` shows the file's battles on the Battle screen,
 //! in order, one per round: the attempt that counted, or the last one. The
-//! view is that of slot 0, with the players named "Player 1" and "Player 2".
+//! view is that of slot 0, with the players named as the file names its
+//! seats, an empty name as "Player" and the slot number plus 1 (A133).
 //! After each battle the Result screen shows that round's result and the
 //! status the file recorded, for 4 s or until Continue; after the last round
-//! Game over shows the file's outcome, with Main menu as its only button.
-//! The escape menu pauses the replay, as against the AI, and its Leave
-//! leaves the replay. There is no sync line.
+//! Game over shows the file's outcome, with one button: "Back to replays"
+//! for a replay started from the Replays screen (section 10.16), otherwise
+//! Main menu. The escape menu pauses the replay, as against the AI, and its
+//! Leave leaves the replay, back to where it was started. There is no sync
+//! line.
 //!
 //! Both screens show the same charts as a live match (Q223): the Result
 //! screen "Damage this round" (section 10.7) and Game over the match
@@ -86,8 +89,9 @@ pub fn load(path: &Path, game_version: &str) -> Option<MatchFile> {
 pub enum Answer {
     /// The replay goes on.
     Stays,
-    /// The escape menu's Leave, or Game over's Main menu: back to the main
-    /// menu.
+    /// The escape menu's Leave, or Game over's Main menu or Back to
+    /// replays: back to the Replays screen or the main menu, whichever
+    /// started the replay.
     Leaves,
 }
 
@@ -225,7 +229,8 @@ impl Replay {
     }
 
     /// Whether the file could not be replayed to the end: the game goes to
-    /// the main menu with "That match file could not be read.", as the
+    /// the Replays screen or the main menu, whichever started the replay,
+    /// with "That match file could not be read.", as the
     /// harness prints that sentence after what it could replay.
     pub fn is_broken(&self) -> bool {
         matches!(self.stage, Stage::Broken)
@@ -346,9 +351,10 @@ impl Replay {
         })
     }
 
-    /// The players, from the file's seats: named by slot (no names are in
-    /// a match file), each at the replay's speed.
-    fn players(&self) -> Vec<PlayerView<'static>> {
+    /// The players, from the file's seats: named as the file names them,
+    /// an empty name as "Player" and the slot number plus 1 (section 13.3,
+    /// A133), each at the replay's speed.
+    fn players(&self) -> Vec<PlayerView<'_>> {
         self.file
             .seats
             .iter()
@@ -356,7 +362,11 @@ impl Replay {
                 slot: Slot(seat.slot),
                 team: TeamId(seat.team),
                 kind: seat.kind,
-                name: player_name(seat.slot),
+                name: if seat.name.is_empty() {
+                    player_name(seat.slot)
+                } else {
+                    &seat.name
+                },
                 colour: seat.colour,
                 speed: self.speed,
                 wants_rematch: false,

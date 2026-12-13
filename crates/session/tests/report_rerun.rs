@@ -145,6 +145,7 @@ fn duel_file(rounds: Vec<FileRound>) -> MatchFile {
                 kind: SeatKind::Person,
                 colour: slot + 1,
                 builder: AiBuilder::Random,
+                name: String::new(),
             })
             .collect(),
         bans: Vec::new(),
@@ -365,6 +366,36 @@ fn section_13_4_the_report_names_the_match_and_carries_the_file_and_every_digest
     assert_eq!(report.player, Slot(0));
     assert_eq!(report.match_file, encode_match_file(&round_1_file()));
     assert_eq!(report.digests, digests);
+}
+
+/// Section 13.4 and A133: the report's copy of the match file has every
+/// seat's name emptied, and the re-run does not depend on the names.
+#[test]
+fn section_13_4_the_reports_match_file_holds_no_display_name() {
+    let snapshots = round_1_run();
+    let mut digests = both_digests(&snapshots);
+    spoil(&mut digests, 1, 60);
+    let plain = rerun(&round_1_request(digests.clone()));
+    let mut named = round_1_request(digests);
+    for (seat, name) in named
+        .match_file
+        .seats
+        .iter_mut()
+        .zip(["Kestrel", "Halcyon"])
+    {
+        seat.name = name.to_string();
+    }
+
+    let report = rerun(&named);
+
+    assert_eq!(report, plain);
+    assert_eq!(report.match_file, encode_match_file(&round_1_file()));
+    assert!(
+        !report
+            .match_file
+            .windows(7)
+            .any(|window| window == b"Kestrel")
+    );
 }
 
 /// Section 13.4: `first_bad_tick` is "the lowest tick at which a received

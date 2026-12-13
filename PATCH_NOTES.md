@@ -25,6 +25,7 @@ How these notes are kept:
 | Changed | Match | Saved match files record each round's pairings and who was out, so a replay matches the match even when a player left partway. Match files from earlier builds of this version can't be opened. |
 | New | Install | If the game cannot open its window or its graphics, a message box now says so and where the log is. Before, nothing appeared. |
 | Fixed | Online | Pressing Host match or Connect no longer freezes the window while the connection is set up. |
+| New | Screens | Replays on the main menu lists the matches you saved and the 20 most recent ones, with the players' names, the mode and the result. Watch plays one in the game and brings you back to the list; Save keeps a recent one for good. Matches from an older version are listed but cannot be watched. |
 
 ## 0.3.0 (2026-12-12)
 

@@ -24,7 +24,7 @@ use crate::tools::current_view;
 use crate::transport::test_support::no_transports;
 
 /// A second of real time: a frame that runs the most ticks a frame runs.
-const LONG_FRAME_US: u64 = 1_000_000;
+pub(super) const LONG_FRAME_US: u64 = 1_000_000;
 
 impl Rig {
     /// The place on screen, from the view shown: a tool's or the session's.
@@ -104,7 +104,7 @@ fn rig_with_fault(log: Arc<Recording>, corrupt_tick: Option<u32>) -> Rig {
 
 /// A one-round match between two AI players, as `mech-harness play` plays
 /// one, of this game's version in the tests.
-fn one_round_file() -> MatchFile {
+pub(super) fn one_round_file() -> MatchFile {
     let config = SessionConfig {
         game_version: env!("CARGO_PKG_VERSION").to_string(),
         corrupt_tick: None,

@@ -67,6 +67,7 @@ fn ai_seats(count: u8) -> Vec<FileSeat> {
             team: slot,
             kind: SeatKind::Ai,
             colour: slot + 1,
+            name: String::new(),
             builder: if slot % 2 == 0 {
                 AiBuilder::Random
             } else {

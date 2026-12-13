@@ -1449,6 +1449,7 @@ version = "0.3.0"
 dependencies = [
  "arboard",
  "camera",
+ "chrono",
  "egui-wgpu",
  "egui-winit",
  "gamelog",
