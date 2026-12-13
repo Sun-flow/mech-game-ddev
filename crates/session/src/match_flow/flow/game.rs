@@ -169,7 +169,7 @@ pub(super) fn paces(mode: PlayMode, local_slot: Slot) -> bool {
 
 /// The first `Phase` after `Start`: (0, 0, ban) with draft/ban on, otherwise
 /// (1, 0, build) (section 7.3).
-pub(crate) fn first_phase(lobby: &LobbyState) -> (u32, u8, PhaseKind) {
+pub(super) fn first_phase(lobby: &LobbyState) -> (u32, u8, PhaseKind) {
     if lobby.settings.draft_ban {
         (0, 0, PhaseKind::Ban)
     } else {

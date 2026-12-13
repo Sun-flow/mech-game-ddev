@@ -7,6 +7,7 @@ use protocol::EventContext;
 use protocol::message::PhaseKind;
 
 use super::Stage;
+use super::game::first_phase;
 use crate::session::Session;
 
 /// R7.21: whether every other player still in the match the session is in
@@ -40,5 +41,17 @@ pub(crate) fn context(session: &Session) -> EventContext {
     match &session.flow.stage {
         Stage::Match(game) => game.context(),
         Stage::Menu | Stage::Lobby(_) => EventContext::default(),
+    }
+}
+
+/// Section 7.3 and R7.7, on a joiner in the lobby: the first `Phase` of the
+/// host's `Start` that arrived, as (round, attempt, phase), until it
+/// arrives and the match begins: "(0, 0, ban) with draft/ban on, otherwise
+/// (1, 0, build)". `None` when no `Start` arrived in the lobby the session
+/// is in, and outside a lobby.
+pub(crate) fn first_phase_awaited(session: &Session) -> Option<(u32, u8, PhaseKind)> {
+    match &session.flow.stage {
+        Stage::Lobby(lobby) => lobby.starting.map(|_| first_phase(&lobby.state)),
+        Stage::Menu | Stage::Match(_) => None,
     }
 }

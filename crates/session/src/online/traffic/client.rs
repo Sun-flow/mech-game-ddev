@@ -277,7 +277,6 @@ fn welcomed(
         connection: Some(connection),
         slot,
         line: Line::open(path, session.now_ms),
-        starting: None,
         told_gone: false,
         leaving_at_ms: None,
     });
@@ -468,7 +467,7 @@ fn heard(online: &mut Online, session: &mut Session, bytes: &[u8]) {
             offence(online, session, CloseCode::ProtocolError, NOT_FROM_THE_HOST);
         }
         Message::Lobby(lobby) => lobby_said(online, session, lobby, &message),
-        Message::Start(start) => start_said(online, session, start, &message),
+        Message::Start(_) => start_said(online, session, &message),
         Message::Phase(phase) => phase_said(online, session, phase, &message),
         Message::Gone(gone) => gone_said(online, session, gone),
         Message::Ping(ping) => {
@@ -528,7 +527,7 @@ fn relayed(online: &mut Online, session: &mut Session, message: &Message) {
 /// Game over, the return to the lobby after a rematch. "Lobby ... arriving
 /// during a match before Game over" is a protocol error.
 fn lobby_said(online: &mut Online, session: &mut Session, lobby: &wire::Lobby, message: &Message) {
-    let starting = matches!(&online.link, Link::Client(client) if client.starting.is_some());
+    let starting = match_flow::first_phase_awaited(session).is_some();
     let before = snapshot(session);
     let expected = match &before {
         Stage::Menu => return,
@@ -553,11 +552,13 @@ fn lobby_said(online: &mut Online, session: &mut Session, lobby: &wire::Lobby, m
 
 /// The host's `Start` (section 7.3): "Start arriving anywhere but in the
 /// lobby" is a protocol error.
-fn start_said(online: &mut Online, session: &mut Session, start: &wire::Start, message: &Message) {
-    let Link::Client(client) = &mut online.link else {
+fn start_said(online: &mut Online, session: &mut Session, message: &Message) {
+    if !matches!(online.link, Link::Client(_)) {
         return;
-    };
-    if !matches!(snapshot(session), Stage::Lobby(_)) || client.starting.is_some() {
+    }
+    if !matches!(snapshot(session), Stage::Lobby(_))
+        || match_flow::first_phase_awaited(session).is_some()
+    {
         offence(
             online,
             session,
@@ -567,8 +568,8 @@ fn start_said(online: &mut Online, session: &mut Session, start: &wire::Start, m
         return;
     }
     // "Followed at once by the first Phase: (0, 0, ban) with draft/ban on,
-    // otherwise (1, 0, build)."
-    client.starting = Some(match_flow::first_phase(&start.lobby));
+    // otherwise (1, 0, build)": the lobby of the match flow awaits it from
+    // here on.
     match_flow::receive(session, message);
 }
 
@@ -582,13 +583,13 @@ const PHASE_DOES_NOT_FOLLOW: &str = "a Phase that does not follow from the match
 /// ignored (R7.19). The client of a player who is out also follows a later
 /// phase ([`follow_as_out`]).
 fn phase_said(online: &mut Online, session: &mut Session, phase: &wire::Phase, message: &Message) {
-    let Link::Client(client) = &mut online.link else {
+    if !matches!(online.link, Link::Client(_)) {
         return;
-    };
+    }
     let asked = (phase.round, phase.attempt, phase.phase);
     let follows = match snapshot(session) {
         Stage::Menu => return,
-        Stage::Lobby(_) => match client.starting.take() {
+        Stage::Lobby(_) => match match_flow::first_phase_awaited(session) {
             Some(first) => first == asked,
             None => return,
         },

@@ -5,7 +5,7 @@
 use net::ConnectionId;
 use protocol::PathKind;
 use protocol::event::JoinFailure;
-use protocol::message::{LobbyState, PhaseKind, SeatKind};
+use protocol::message::{LobbyState, SeatKind};
 use sim::Slot;
 
 use crate::constants::FLOW_CONSTANTS;
@@ -165,9 +165,6 @@ pub(super) struct Client {
     pub(super) slot: Slot,
     /// What is known about the connection.
     pub(super) line: Line,
-    /// The first `Phase` that follows the `Start` that arrived (R7.7),
-    /// until it arrives.
-    pub(super) starting: Option<(u32, u8, PhaseKind)>,
     /// Whether the host said this client is gone: the close that follows
     /// is expected (section 7.6).
     pub(super) told_gone: bool,
