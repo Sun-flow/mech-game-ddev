@@ -40,7 +40,7 @@ The first unticked box of [todo.md](todo.md).
 | Final review | Not run: a life-point ending between two machines, B7.2 to B7.6 walkthroughs, sections D to F | (2026-12-11) | [log](log/2026-12-11-1215-package-35-final-review.md) |
 | Release | Windows builds are unsigned, and 0.2.0 and 0.3.0 go to outside playtesters that way; Smart App Control refuses it | (2026-12-11) | [decision](decisions/2026-12-11-unsigned-playtest-build.md) |
 | Release | The Linux zip needs glibc 2.39 or newer, as it was built on Ubuntu 24.04 | (2026-12-12) | [record](releases/0.3.0.md) |
-| Dependencies | Three unused dependencies stay, pinned by section 5.1's tests (G33-1) | (2026-12-11) | [log](log/2026-12-11-0800-package-33-performance-pass.md) |
+| Dependencies | Unused dependencies stay, pinned by section 5.1's tests (G33-1): cargo reports three, a search finds up to eleven | (2026-12-12) | [log](log/2026-12-11-0800-package-33-performance-pass.md) |
 | Session | With three or more players, a client told `Gone` naming itself stays in the match | (2026-12-11) | [log](log/2026-12-11-0500-online-match-fixes.md) |
 | Feedback | The Feedback screen's look, F8 on screen, and a real browser and file manager starting from it have not been seen (AC69 to AC71 are playtest checks) | (2026-12-11) | [log](log/2026-12-11-1500-package-36-feedback.md) |
 | Units guide | The guide's and the shop stat block's look on screen have not been seen; AC72 is a playtest check | (2026-12-12) | [log](log/2026-12-12-0020-units-guide.md) |

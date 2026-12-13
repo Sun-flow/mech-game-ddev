@@ -18,13 +18,8 @@ use sim::{PackId, PlacementFault, Tech, TechFault, UnitKind, Vec2};
 pub enum DraftEdit {
     /// Buys a pack: appends it to the plan with the next free counter value
     /// as its ID, and drops it into the deploy zone at the free spot nearest
-    /// the zone's centre. Of all centres in whole world units at which its
-    /// box is validly placed (R8.24), it takes the one at the smallest
-    /// straight-line distance from the centre of the deploy zone; on a tie
-    /// the one with the smaller y, then the smaller x. It lies across its
-    /// owner's screen: rotated when the seat's direction (section 12.5) is
-    /// along x, as for both seats of `duel` (section 10.5, A90). The new
-    /// pack is the last of the plan's packs.
+    /// the zone's centre (R8.25, Q147), lying across its owner's screen
+    /// (section 10.5, A90). The new pack is the last of the plan's packs.
     Buy {
         /// The kind.
         kind: UnitKind,

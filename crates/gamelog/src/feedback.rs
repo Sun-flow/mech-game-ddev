@@ -177,7 +177,7 @@ pub fn offer(folders: &DataFolders, instance: &str, scope: &OfferScope, now: Sys
             offered.match_id = Some(*match_id);
             let path = file
                 .clone()
-                .or_else(|| find_match_file(folders, &eight_digits(match_id)));
+                .or_else(|| find_match_file(folders, &match_id.short_hex()));
             let start = path.as_deref().and_then(start_day_of);
             if let Some(path) = path {
                 offered.last_round = last_round_of(&path).map(|(_, round)| round);
@@ -185,7 +185,7 @@ pub fn offer(folders: &DataFolders, instance: &str, scope: &OfferScope, now: Sys
             }
             offered
                 .files
-                .extend(reports_of(folders, &eight_digits(match_id)));
+                .extend(reports_of(folders, &match_id.short_hex()));
             start.unwrap_or(today)
         }
         OfferScope::Recent => match newest_recent_match(folders, now) {
@@ -218,12 +218,6 @@ pub fn offer(folders: &DataFolders, instance: &str, scope: &OfferScope, now: Sys
         }
     }
     offered
-}
-
-/// The first 8 hexadecimal digits of a match ID, as file names carry them.
-fn eight_digits(match_id: &MatchId) -> String {
-    let [b0, b1, b2, b3, ..] = match_id.0;
-    to_hex(&[b0, b1, b2, b3])
 }
 
 /// A file as the form offers it, if it is there.

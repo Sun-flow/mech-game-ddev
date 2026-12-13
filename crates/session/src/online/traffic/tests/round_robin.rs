@@ -13,9 +13,9 @@ use protocol::hash::{board_seed, round_digest};
 use protocol::match_file::MatchFile;
 
 use super::super::judge::{Verdict, judge};
-use super::support::config;
 use super::*;
 use crate::online::state::{MatchSnap, PlayerSnap, Stage, Step, Watch};
+use crate::support::config;
 use crate::view::BuildStage;
 
 /// Budget 8 (section 9.3): a client sends at most 1 KiB per second during

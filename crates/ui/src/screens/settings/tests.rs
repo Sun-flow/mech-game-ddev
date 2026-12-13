@@ -6,32 +6,21 @@ use egui::accesskit::Role;
 use egui::{Key, Modifiers};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
-use session::view::{OnlineView, Place, View};
+use session::view::View;
 use settings::{Action, DisplayMode, KeyChord, Settings};
 
 use super::rows::{NumberSpec, Page, Row, modes, number_text, step_number, video_mode_text};
-use super::shared::Step;
 use super::*;
 use crate::base::access::harness::{
-    Fixture, Shown, arrow_walk_down, check_screen, focused_stop, press, screen_harness,
-    small_targets, tab_cycle, unnamed_controls,
+    Checks, Driven, Fixture, Shown, arrow_walk_down, check_screen, check_screen_with, chord, drive,
+    focused_label, has_text, menu_view, press, requests, screen_harness, tab_cycle,
 };
 use crate::base::access::text_table_problems;
 use crate::base::context::ScreenRequest;
-use crate::base::scale::{self, SMALLEST_WINDOW};
+use crate::base::controls::Step;
+use crate::base::scale::SMALLEST_WINDOW;
 use crate::base::text::{TextOwner, TextPart};
 use crate::frame::{Monitor, VideoMode};
-
-fn menu_view() -> View<'static> {
-    View {
-        place: Place::Menu,
-        online: OnlineView::default(),
-    }
-}
-
-fn chord(text: &str) -> KeyChord {
-    KeyChord::parse(text).expect("a binding")
-}
 
 /// A key `game` captured, for the whole test.
 fn captured(text: &str) -> &'static KeyChord {
@@ -39,15 +28,10 @@ fn captured(text: &str) -> &'static KeyChord {
 }
 
 /// The screen with what each of its frames asked of `game` kept.
-#[derive(Debug, Default)]
-struct Rec {
-    state: State,
-    requests: Vec<AppRequest>,
-}
+type Rec = Driven<State>;
 
 fn recording(context: &mut ScreenContext<'_, '_>, rec: &mut Rec) {
-    show(context, &mut rec.state);
-    rec.requests.extend(context.out.requests.iter().cloned());
+    drive(show)(context, rec);
     // ST5: nothing on the settings screen changes the match.
     assert!(
         context.out.commands.is_empty(),
@@ -71,7 +55,7 @@ fn harness<'a>(view: &'a View<'a>, fixture: Fixture, state: State) -> Harness<'a
         SMALLEST_WINDOW,
         Rec {
             state,
-            requests: Vec::new(),
+            ..Rec::default()
         },
         recording,
     );
@@ -83,16 +67,8 @@ fn staged<'h>(harness: &'h Harness<'_, Shown<Rec>>) -> &'h Settings {
     &harness.state().state.state.staged
 }
 
-fn requests(harness: &Harness<'_, Shown<Rec>>) -> Vec<AppRequest> {
-    harness.state().state.requests.clone()
-}
-
 fn screen_requests(harness: &Harness<'_, Shown<Rec>>) -> Vec<ScreenRequest> {
     harness.state().requests.clone()
-}
-
-fn focused_label(harness: &Harness<'_, Shown<Rec>>) -> Option<String> {
-    focused_stop(harness).map(|stop| stop.label)
 }
 
 /// Gives a value control focus and presses a key on it.
@@ -109,10 +85,6 @@ fn click(harness: &mut Harness<'_, Shown<Rec>>, label: &str) {
     harness.run_ok();
 }
 
-fn has_text(harness: &Harness<'_, Shown<Rec>>, words: &str) -> bool {
-    harness.query_by_label(words).is_some()
-}
-
 fn applied(harness: &Harness<'_, Shown<Rec>>) -> Vec<Settings> {
     requests(harness)
         .into_iter()
@@ -121,29 +93,6 @@ fn applied(harness: &Harness<'_, Shown<Rec>>) -> Vec<Settings> {
             _ => None,
         })
         .collect()
-}
-
-/// The checks of `check_screen`, with a fixture of the test's own.
-fn check_with(view: &View<'_>, fixture: &Fixture, make: impl Fn() -> State) {
-    let mut problems = Vec::new();
-    for scale_percent in scale::every_scale() {
-        let mut harness = screen_harness(
-            view,
-            fixture.clone(),
-            scale_percent,
-            SMALLEST_WINDOW,
-            make(),
-            show,
-        );
-        if scale_percent == 100 {
-            problems.extend(unnamed_controls(&harness));
-        }
-        problems.extend(small_targets(&harness));
-        if let Err(problem) = tab_cycle(&mut harness) {
-            problems.push(format!("{scale_percent}%: {problem}"));
-        }
-    }
-    assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
 
 // ---------------------------------------------------------------------------
@@ -224,7 +173,13 @@ fn r11_8_every_question_passes_the_checks() {
     );
     let mut fixture = Fixture::default();
     fixture.app.display_confirmation_s = Some(10);
-    check_with(&view, &fixture, State::default);
+    check_screen_with(
+        &view,
+        &fixture,
+        Checks::TAB_AT_EVERY_SCALE,
+        State::default,
+        show,
+    );
 }
 
 /// Section 10.9: with exclusive mode staged the resolution row is shown,
@@ -243,10 +198,22 @@ fn r11_8_the_display_page_in_every_mode_passes_the_checks() {
             refresh_mhz: 60_000,
         }],
     }]));
-    check_with(&view, &fixture, State::default);
+    check_screen_with(
+        &view,
+        &fixture,
+        Checks::TAB_AT_EVERY_SCALE,
+        State::default,
+        show,
+    );
     let mut fixture = Fixture::default();
     fixture.app.exclusive_available = false;
-    check_with(&view, &fixture, State::default);
+    check_screen_with(
+        &view,
+        &fixture,
+        Checks::TAB_AT_EVERY_SCALE,
+        State::default,
+        show,
+    );
 }
 
 // ---------------------------------------------------------------------------

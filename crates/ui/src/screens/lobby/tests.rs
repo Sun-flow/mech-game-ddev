@@ -12,7 +12,8 @@ use session::view::{OnlineView, View};
 
 use super::*;
 use crate::base::access::harness::{
-    Fixture, Shown, arrow_walk_across, check_screen, focused_stop, press, screen_harness,
+    Driven, Fixture, Shown, arrow_walk_across, check_screen, commands, drive, driven_harness,
+    focused_label, has_text, press, requests, screen_harness,
 };
 use crate::base::access::text_table_problems;
 use crate::base::context::ScreenRequest;
@@ -148,46 +149,10 @@ fn against_ai(start: Result<(), StartBlocked>) -> View<'static> {
 }
 
 /// The screen with what each of its frames gave and asked kept.
-#[derive(Debug, Default)]
-struct Rec {
-    state: State,
-    commands: Vec<Command>,
-    requests: Vec<AppRequest>,
-}
-
-fn recording(context: &mut ScreenContext<'_, '_>, rec: &mut Rec) {
-    show(context, &mut rec.state);
-    rec.commands.extend(context.out.commands.iter().cloned());
-    rec.requests.extend(context.out.requests.iter().cloned());
-}
+type Rec = Driven<State>;
 
 fn harness<'a>(view: &'a View<'a>) -> Harness<'a, Shown<Rec>> {
-    let mut harness = screen_harness(
-        view,
-        Fixture::default(),
-        100,
-        SMALLEST_WINDOW,
-        Rec::default(),
-        recording,
-    );
-    harness.run_ok();
-    harness
-}
-
-fn commands(harness: &Harness<'_, Shown<Rec>>) -> Vec<Command> {
-    harness.state().state.commands.clone()
-}
-
-fn requests(harness: &Harness<'_, Shown<Rec>>) -> Vec<AppRequest> {
-    harness.state().state.requests.clone()
-}
-
-fn focused_label(harness: &Harness<'_, Shown<Rec>>) -> Option<String> {
-    focused_stop(harness).map(|stop| stop.label)
-}
-
-fn has_text(harness: &Harness<'_, Shown<Rec>>, words: &str) -> bool {
-    harness.query_by_label(words).is_some()
+    driven_harness(view, Fixture::default(), show)
 }
 
 /// Clicks the last button of that name: with the leave question open, the
@@ -679,7 +644,7 @@ fn beside_docked_panel(context: &mut ScreenContext<'_, '_>, rec: &mut Rec) {
         .resizable(false)
         .exact_size(DOCKED_POINTS)
         .show(context.ui, |ui| ui.label("docked"));
-    recording(context, rec);
+    drive(show)(context, rec);
 }
 
 /// Section 10.3: the lobby lays out in the space left of the docked chat;

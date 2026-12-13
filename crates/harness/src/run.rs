@@ -5,14 +5,11 @@ use protocol::MatchFile;
 use protocol::match_file::decode_match_file;
 
 use crate::replay::{Replay, replay};
-use crate::{print_all, usage};
+use crate::{GAME_VERSION, print_all, usage};
 
 /// Section 13.3: what the harness prints for a match file that cannot be
 /// read, or whose `game_version` is not this game's.
 const CANNOT_READ: &str = "That match file could not be read.";
-
-/// The game's version: every crate of the workspace shares it (section 7.2).
-const GAME_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// `mech-harness run FILE`: replays the file and prints its lines.
 pub fn run_command(args: &[String]) -> u8 {

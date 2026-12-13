@@ -53,7 +53,7 @@ use super::views::{player_name, quiet_escape};
 mod tests;
 
 /// Section 13.3: the Result screen shows "for 4 s or until Continue".
-pub const RESULT_MS: u32 = 4_000;
+pub const RESULT_MS: u32 = session::FLOW_CONSTANTS.result_screen_ms;
 
 /// Reads a match file for the replay: `None` when its bytes are not a match
 /// file or its `game_version` is not `game_version` ("its rules may

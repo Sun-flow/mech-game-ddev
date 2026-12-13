@@ -5,7 +5,7 @@
 
 use sim::Slot;
 
-use crate::hash::{MatchId, StateDigest, to_hex};
+use crate::hash::{MatchId, StateDigest};
 
 /// One digest sent or received in the round.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -78,11 +78,10 @@ pub struct MismatchReport {
 /// `mismatch` event names it.
 ///
 /// In a round robin the name gains the board, `mismatch-XXXXXXXX-rN-aM-bB.json`,
-/// "so that two boards of one round do not write the same file" (section
-/// 16.9); `board` 0, every other mode's, gives the name of section 13.4.
+/// so that two boards of one round do not write the same file (section 16.9);
+/// `board` 0, every other mode's, gives the name of section 13.4.
 pub fn report_file_name(match_id: &MatchId, round: u32, attempt: u8, board: u8) -> String {
-    let [b0, b1, b2, b3, ..] = match_id.0;
-    let id = to_hex(&[b0, b1, b2, b3]);
+    let id = match_id.short_hex();
     if board == 0 {
         format!("mismatch-{id}-r{round}-a{attempt}.json")
     } else {

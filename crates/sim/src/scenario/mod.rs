@@ -1,8 +1,7 @@
 //! The fixed scenarios (SPECS.md sections 9.3 and 13.8).
 //!
-//! Owned by package 19, which fills in every body in this folder. Scenarios
-//! are built directly as battle states, so the benchmark, the harness and
-//! the game's bench scene all use the same ones.
+//! Scenarios are built directly as battle states, so the benchmark, the
+//! harness and the game's bench scene all use the same ones.
 //!
 //! Two of them are those of section 9.3, `duel-2000` and `ffa-5000`
 //! ([`benchmark`]). The rest are the golden set of section 13.8, whose

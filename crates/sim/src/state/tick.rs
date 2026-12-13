@@ -1,8 +1,7 @@
 //! The tick procedure (SPECS.md section 6.6).
 //!
 //! [`step`] is the whole procedure: it calls one function per step, and each
-//! of those lives in the module of the package that fills it, so that no two
-//! packages edit the same function or file (section 15.6).
+//! of those lives in the module of its part of the tick (section 15.6).
 
 use super::{BattleEvent, BattleState, UniformGrid};
 use crate::data::rule_constants;
@@ -147,10 +146,8 @@ mod tests {
     use crate::data::{ProjectileKind, UnitKind};
     use crate::field::build_fields;
     use crate::num::{Fx, ProjectileId, TeamId, Vec2};
-    use crate::state::battle::testing::{battle, point, unit};
     use crate::state::{Projectile, Unit};
-
-    const SLOT_1: u32 = 0x0100_0000;
+    use crate::testing::{SLOT_1, battle_of, point, unit_on_team};
 
     fn projectile() -> Projectile {
         Projectile {
@@ -172,9 +169,9 @@ mod tests {
 
     fn two_sides() -> Vec<Unit> {
         vec![
-            unit(1, 0, UnitKind::Striker, point(200, 480)),
-            unit(2, 0, UnitKind::Striker, point(200, 520)),
-            unit(SLOT_1 | 1, 1, UnitKind::Striker, point(900, 480)),
+            unit_on_team(1, 0, UnitKind::Striker, point(200, 480)),
+            unit_on_team(2, 0, UnitKind::Striker, point(200, 520)),
+            unit_on_team(SLOT_1 | 1, 1, UnitKind::Striker, point(900, 480)),
         ]
     }
 
@@ -185,7 +182,7 @@ mod tests {
     }
 
     fn duel(units: Vec<Unit>) -> BattleState {
-        let mut state = battle(&[0, 1], Vec::new(), units);
+        let mut state = battle_of(&[0, 1], Vec::new(), units);
         build_fields(&mut state);
         state
     }
@@ -201,7 +198,7 @@ mod tests {
 
     #[test]
     fn section_6_6_a_battle_with_one_side_ends_after_one_tick() {
-        let mut state = duel(vec![unit(1, 0, UnitKind::Striker, point(200, 480))]);
+        let mut state = duel(vec![unit_on_team(1, 0, UnitKind::Striker, point(200, 480))]);
         let mut frame = TickFrame::default();
         assert_eq!(step(&mut state, &mut frame), BattleStatus::Over);
         assert_eq!(state.tick, 1);
@@ -342,7 +339,7 @@ mod tests {
         let units: Vec<Unit> = (0u8..8)
             .map(|slot| {
                 let id = u32::from(slot) << 24 | 1;
-                unit(
+                unit_on_team(
                     id,
                     slot,
                     UnitKind::Sniper,
@@ -350,7 +347,7 @@ mod tests {
                 )
             })
             .collect();
-        let mut state = battle(&[0, 1, 2, 3, 4, 5, 6, 7], Vec::new(), units);
+        let mut state = battle_of(&[0, 1, 2, 3, 4, 5, 6, 7], Vec::new(), units);
         build_fields(&mut state);
         let old: Vec<_> = state.fields.iter().map(|f| f.cells.clone()).collect();
         for unit in &mut state.units {

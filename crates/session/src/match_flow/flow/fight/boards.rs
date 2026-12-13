@@ -27,7 +27,7 @@ use super::super::placings::{OutHow, WentOut};
 use super::super::round_robin::{board_result, counted_units, create_board};
 use super::super::statistics;
 use super::{
-    DIGEST_EVERY_TICKS, Ended, Fight, count_per_player, detail_event, digest_of, say_digest,
+    DIGEST_EVERY_TICKS, Ended, Fight, battle_digest, count_per_player, detail_event, say_digest,
 };
 use crate::constants::FLOW_CONSTANTS;
 use crate::match_flow::fault::corrupt_if_due;
@@ -223,7 +223,7 @@ impl Match {
                 (
                     board.pair.board,
                     board.seed,
-                    digest_of(&board.battle),
+                    battle_digest(&board.battle, &mut Vec::new()),
                     count_per_player(&board.battle, |_| true),
                 )
             })
@@ -343,7 +343,7 @@ impl Match {
                 if !over && !tick.is_multiple_of(DIGEST_EVERY_TICKS) {
                     continue;
                 }
-                let digest = digest_of(&board.battle);
+                let digest = battle_digest(&board.battle, &mut Vec::new());
                 let said = say_digest(ctx, local, context, board.pair.board, tick, over, digest);
                 if index == in_view {
                     self.last_digest = Some(said);

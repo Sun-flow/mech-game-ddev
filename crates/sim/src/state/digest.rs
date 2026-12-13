@@ -252,8 +252,8 @@ mod tests {
     use super::*;
     use crate::data::{ProjectileKind, UnitKind, Wall};
     use crate::num::{Fx, PackId, ProjectileId, Rng, Slot, TeamId, UnitId, Vec2};
-    use crate::state::battle::testing::{battle, player, point, unit};
     use crate::state::{DistanceField, FieldCell};
+    use crate::testing::{battle_of, player, point, unit_on_team};
 
     /// A unit in which every field has a value of its own.
     fn sample_unit() -> Unit {
@@ -383,7 +383,7 @@ mod tests {
 
     /// A state with nothing in any list.
     fn bare_state() -> BattleState {
-        let mut state = battle(&[], Vec::new(), Vec::new());
+        let mut state = battle_of(&[], Vec::new(), Vec::new());
         state.tick = 0x0102_0304;
         state.rng = Rng {
             s: [1, 0x0202_0202_0202_0202, 3, u64::MAX],
@@ -600,12 +600,12 @@ mod tests {
     #[test]
     fn r6_26_the_state_writes_each_entity_as_its_own_writer_does() {
         let state = {
-            let mut state = battle(
+            let mut state = battle_of(
                 &[0, 1],
                 Vec::new(),
                 vec![
-                    unit(1, 0, UnitKind::Striker, point(100, 100)),
-                    unit(0x0100_0001, 1, UnitKind::Chaff, point(900, 100)),
+                    unit_on_team(1, 0, UnitKind::Striker, point(100, 100)),
+                    unit_on_team(0x0100_0001, 1, UnitKind::Chaff, point(900, 100)),
                 ],
             );
             state.projectiles.push(sample_projectile());

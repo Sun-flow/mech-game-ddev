@@ -4,24 +4,26 @@
 //!
 //! A screen's test calls [`check_screen`] with a value of the view, the
 //! screen's `State::default` and its `show`. The pieces below are for tests
-//! of a screen's own behaviour.
+//! of a screen's own behaviour: [`driven_harness`] shows a screen and keeps
+//! what its frames asked, and the small helpers after it read the result.
 
 use camera::Camera;
 use egui::accesskit::{Action as AccessAction, Role};
 use egui::{Key, Modifiers};
 use egui_kittest::Harness;
-use egui_kittest::kittest::{AccessKitNode, NodeT};
+use egui_kittest::kittest::{AccessKitNode, NodeT, Queryable};
 use render::look::{Rgb, Triangle};
 use render::team::{Pattern, TeamRow};
-use session::view::View;
+use session::view::{OnlineView, Place, View};
+use session::{Command, PresentationEvent};
 use settings::TeamPatterns;
-use settings::{Action, Settings};
+use settings::{Action, KeyChord, Settings};
 use sim::UnitKind;
 
 use crate::base::context::{ScreenContext, ScreenRequest};
 use crate::base::pieces::Looks;
 use crate::base::{focus, scale, theme};
-use crate::frame::{AppStatus, DebugTimings, FeedbackStatus, UiInput, UiOutput};
+use crate::frame::{AppRequest, AppStatus, DebugTimings, FeedbackStatus, UiInput, UiOutput};
 
 use super::MIN_TARGET_POINTS;
 
@@ -200,6 +202,174 @@ pub(crate) fn screen_harness<'a, S: 'a>(
             },
             shown,
         )
+}
+
+/// A screen's state with what its frames gave: every command and request
+/// over every frame, and the actions and events to hand the next frame.
+#[derive(Debug, Default)]
+pub(crate) struct Driven<S> {
+    pub state: S,
+    pub commands: Vec<Command>,
+    pub requests: Vec<AppRequest>,
+    pub screens: Vec<ScreenRequest>,
+    /// Handed to the next frame only.
+    pub actions: Vec<Action>,
+    /// Handed to the next frame only.
+    pub events: Vec<PresentationEvent>,
+    /// The time of every frame from now on, when set.
+    pub now_ms: Option<u64>,
+    /// What the last frame returned as the arena view and `menu_open`.
+    pub arena_view: camera::ViewRect,
+    pub menu_open: bool,
+}
+
+/// Shows a screen through [`Driven`]: the frame's actions and events come
+/// from it, and what the frame asked is kept in it.
+pub(crate) fn drive<S>(
+    show: fn(&mut ScreenContext<'_, '_>, &mut S),
+) -> impl Fn(&mut ScreenContext<'_, '_>, &mut Driven<S>) + Clone {
+    move |context, driven| {
+        let actions = std::mem::take(&mut driven.actions);
+        let events = std::mem::take(&mut driven.events);
+        let input = UiInput {
+            actions: &actions,
+            events: &events,
+            now_ms: driven.now_ms.unwrap_or(context.input.now_ms),
+            ..*context.input
+        };
+        let mut requests = Vec::new();
+        {
+            let mut inner = ScreenContext {
+                egui: context.egui,
+                input: &input,
+                out: &mut *context.out,
+                ui: &mut *context.ui,
+                opened: context.opened,
+                screen_requests: &mut requests,
+                looks: context.looks,
+            };
+            show(&mut inner, &mut driven.state);
+        }
+        driven.commands.extend(context.out.commands.iter().cloned());
+        driven.requests.extend(context.out.requests.iter().cloned());
+        driven.arena_view = context.out.arena_view;
+        driven.menu_open = context.out.menu_open;
+        driven.screens.extend(requests.iter().copied());
+        context.screen_requests.extend(requests);
+    }
+}
+
+/// A harness at 100% in the smallest window that shows a screen through
+/// [`Driven`], from the screen's default state.
+pub(crate) fn driven_harness<'a, S: Default + 'a>(
+    view: &'a View<'a>,
+    fixture: Fixture,
+    show: fn(&mut ScreenContext<'_, '_>, &mut S),
+) -> Harness<'a, Shown<Driven<S>>> {
+    driven_harness_from(view, fixture, S::default(), show)
+}
+
+/// [`driven_harness`] from a state of the test's own.
+pub(crate) fn driven_harness_from<'a, S: 'a>(
+    view: &'a View<'a>,
+    fixture: Fixture,
+    state: S,
+    show: fn(&mut ScreenContext<'_, '_>, &mut S),
+) -> Harness<'a, Shown<Driven<S>>> {
+    let driven = Driven {
+        state,
+        commands: Vec::new(),
+        requests: Vec::new(),
+        screens: Vec::new(),
+        actions: Vec::new(),
+        events: Vec::new(),
+        now_ms: None,
+        arena_view: camera::ViewRect::default(),
+        menu_open: false,
+    };
+    let mut harness = screen_harness(
+        view,
+        fixture,
+        100,
+        scale::SMALLEST_WINDOW,
+        driven,
+        drive(show),
+    );
+    harness.run_ok();
+    harness
+}
+
+/// Every command the screen's frames gave so far.
+pub(crate) fn commands<S>(harness: &Harness<'_, Shown<Driven<S>>>) -> Vec<Command> {
+    harness.state().state.commands.clone()
+}
+
+/// Everything the screen's frames asked of `game` so far.
+pub(crate) fn requests<S>(harness: &Harness<'_, Shown<Driven<S>>>) -> Vec<AppRequest> {
+    harness.state().state.requests.clone()
+}
+
+/// The view outside a match and outside the lobby: the menus.
+pub(crate) fn menu_view() -> View<'static> {
+    View {
+        place: Place::Menu,
+        online: OnlineView::default(),
+    }
+}
+
+/// A binding from its text, such as "Ctrl+Z".
+pub(crate) fn chord(text: &str) -> KeyChord {
+    KeyChord::parse(text).expect("a binding")
+}
+
+/// The frame's input with the debug tools on (section 13.7).
+pub(crate) fn with_debug_tools(fixture: Fixture) -> Fixture {
+    let mut fixture = fixture;
+    fixture.app.debug_tools = true;
+    fixture
+}
+
+/// The name of the stop that has focus.
+pub(crate) fn focused_label<S>(harness: &Harness<'_, S>) -> Option<String> {
+    focused_stop(harness).map(|stop| stop.label)
+}
+
+/// The names of the stops in the order Tab visits them.
+pub(crate) fn stops<S>(harness: &mut Harness<'_, S>) -> Vec<String> {
+    tab_cycle(harness)
+        .expect("a sound Tab cycle")
+        .into_iter()
+        .map(|stop| stop.label)
+        .collect()
+}
+
+/// Whether some node of the accessibility tree has exactly this label.
+pub(crate) fn shows<S>(harness: &Harness<'_, S>, label: &str) -> bool {
+    harness.query_all_by_label(label).next().is_some()
+}
+
+/// Whether some node's label contains this text.
+pub(crate) fn shows_part<S>(harness: &Harness<'_, S>, part: &str) -> bool {
+    harness.query_all_by_label_contains(part).next().is_some()
+}
+
+/// [`shows`] for a text that stands once: panics where two nodes have it.
+pub(crate) fn has_text<S>(harness: &Harness<'_, S>, words: &str) -> bool {
+    harness.query_by_label(words).is_some()
+}
+
+/// Section 10.1 (Q194): on a screen without a top bar, the banner line sits
+/// at the top centre of the screen: the harness draws a region 1,264 points
+/// wide from x = 8, so its centre is at 640. An alert's warning sign (16
+/// points and a gap of 8) stands left of its words and is centred with
+/// them, which moves the words 12 points right.
+pub(crate) fn at_top_centre<S>(harness: &Harness<'_, S>, label: &str) {
+    let rect = harness.get_by_label(label).rect();
+    assert!(
+        (rect.center().x - 640.0).abs() <= 12.5,
+        "`{label}` is not centred: {rect:?}"
+    );
+    assert!(rect.top() < 48.0, "`{label}` is not at the top: {rect:?}");
 }
 
 /// A stop as Tab finds it: its name and where it is, in points.
@@ -551,6 +721,57 @@ pub(crate) fn arrow_walk_down<S>(harness: &mut Harness<'_, S>) -> Result<Vec<Str
 /// build; the layout checks still run at every whole per cent.
 pub(crate) const TAB_CYCLE_EVERY_PERCENT: u32 = 5;
 
+/// Where the checks of [`check_screen_with`] run. A test that does not take
+/// [`Checks::STANDARD`] keeps the cover it was written with.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Checks {
+    /// The screen is laid out and its targets measured at every scale that
+    /// is a multiple of this many per cent.
+    pub layout_every_percent: u32,
+    /// Of those scales, the Tab cycle is walked at every multiple of this
+    /// many per cent.
+    pub tab_every_percent: u32,
+    /// Whether a second frame is run before anything is measured.
+    pub settle: bool,
+}
+
+impl Checks {
+    /// What [`check_screen`] does: every whole per cent, with the Tab cycle
+    /// at every fifth.
+    pub const STANDARD: Checks = Checks {
+        layout_every_percent: scale::SCALE_STEP_PERCENT,
+        tab_every_percent: TAB_CYCLE_EVERY_PERCENT,
+        settle: false,
+    };
+
+    /// Every whole per cent, with the Tab cycle at each one.
+    pub const TAB_AT_EVERY_SCALE: Checks = Checks {
+        layout_every_percent: scale::SCALE_STEP_PERCENT,
+        tab_every_percent: scale::SCALE_STEP_PERCENT,
+        settle: false,
+    };
+
+    /// Every 25 per cent (75% to 200%, six scales), each after a second
+    /// frame and with the Tab cycle.
+    pub const SETTLED_AT_EVERY_QUARTER: Checks = Checks {
+        layout_every_percent: 25,
+        tab_every_percent: 25,
+        settle: true,
+    };
+
+    /// The scales the layout checks run at.
+    pub fn layout_scales(self) -> impl Iterator<Item = u32> {
+        scale::every_scale()
+            .filter(move |percent| percent.is_multiple_of(self.layout_every_percent))
+    }
+
+    /// Whether the Tab cycle is walked at this scale, one of
+    /// [`Checks::layout_scales`].
+    pub fn walks_tab_at(self, scale_percent: u32) -> bool {
+        scale_percent.is_multiple_of(self.tab_every_percent)
+    }
+}
+
 /// Runs every check on a screen in its state from `make_state`, and panics
 /// with all that failed:
 ///
@@ -565,16 +786,37 @@ pub(crate) fn check_screen<'a, S: 'a>(
     make_state: impl Fn() -> S,
     show: impl Fn(&mut ScreenContext<'_, '_>, &mut S) + Clone + 'a,
 ) {
+    check_screen_with(
+        view,
+        &Fixture::default(),
+        Checks::STANDARD,
+        make_state,
+        show,
+    );
+}
+
+/// The checks of [`check_screen`] with a fixture of the test's own (other
+/// settings, or something `game` reports), at the scales `checks` names.
+pub(crate) fn check_screen_with<'a, S: 'a>(
+    view: &'a View<'a>,
+    fixture: &Fixture,
+    checks: Checks,
+    make_state: impl Fn() -> S,
+    show: impl Fn(&mut ScreenContext<'_, '_>, &mut S) + Clone + 'a,
+) {
     let mut problems = Vec::new();
-    for scale_percent in scale::every_scale() {
+    for scale_percent in checks.layout_scales() {
         let mut harness = screen_harness(
             view,
-            Fixture::default(),
+            fixture.clone(),
             scale_percent,
             scale::SMALLEST_WINDOW,
             make_state(),
             show.clone(),
         );
+        if checks.settle {
+            harness.run_ok();
+        }
         if scale_percent == 100 {
             problems.extend(
                 unnamed_controls(&harness)
@@ -587,13 +829,32 @@ pub(crate) fn check_screen<'a, S: 'a>(
                 .into_iter()
                 .map(|problem| format!("{scale_percent}%: {problem}")),
         );
-        if scale_percent % TAB_CYCLE_EVERY_PERCENT == 0
+        if checks.walks_tab_at(scale_percent)
             && let Err(problem) = tab_cycle(&mut harness)
         {
             problems.push(format!("{scale_percent}%: {problem}"));
         }
     }
-    assert!(problems.is_empty(), "{}", problems.join("\n"));
+    assert!(
+        problems.is_empty(),
+        "{}",
+        problems.join(
+            "
+"
+        )
+    );
+}
+
+/// The checks of [`check_screen`] with the debug tools on, which show the
+/// verification texts (section 10.1, Q203), and with the Tab cycle walked
+/// at every whole per cent.
+pub(crate) fn check_screen_with_debug_tools<S: 'static>(
+    view: &View<'_>,
+    make_state: impl Fn() -> S,
+    show: fn(&mut ScreenContext<'_, '_>, &mut S),
+) {
+    let fixture = with_debug_tools(Fixture::default());
+    check_screen_with(view, &fixture, Checks::TAB_AT_EVERY_SCALE, make_state, show);
 }
 
 /// The match the mockups show (`context/design/mockups/README.md`): Kestrel

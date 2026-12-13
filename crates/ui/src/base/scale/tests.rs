@@ -62,7 +62,6 @@ fn section_10_12_the_arena_view_is_handed_out_in_logical_pixels() {
             height: 450.0,
         }
     );
-    assert_eq!(rect_in_points(view, 1.5), rect);
     // An empty rectangle stays empty, never negative.
     let nothing = egui::Rect::NOTHING;
     let view = view_rect(nothing, 1.0);

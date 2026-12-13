@@ -39,6 +39,9 @@ pub(super) struct GpuPainter {
     /// The vertex buffer, made on the first frame and grown when a frame
     /// needs more.
     vertices: Option<wgpu::Buffer>,
+    /// The frame's vertices as the bytes of that buffer, kept so that a
+    /// frame seldom allocates.
+    bytes: Vec<u8>,
 }
 
 impl GpuPainter {
@@ -89,12 +92,15 @@ impl GpuPainter {
         GpuPainter {
             pipeline,
             vertices: None,
+            bytes: Vec::new(),
         }
     }
 
     /// Uploads `list` and draws it into `frame`, a surface of `surface`
     /// (width, height) physical pixels, inside the list's clip rectangle,
-    /// over what the frame holds.
+    /// over what the frame holds. Whether the frame fitted one buffer: when
+    /// it did not, the painter has kept none of its bytes, and the caller
+    /// should let go of the list's storage as well.
     pub(super) fn draw(
         &mut self,
         device: &wgpu::Device,
@@ -102,21 +108,23 @@ impl GpuPainter {
         frame: &mut Frame,
         list: &DrawList,
         surface: [u32; 2],
-    ) {
-        let mut bytes = encode_vertices(&list.vertices, surface);
+    ) -> bool {
+        encode_vertices(&list.vertices, surface, &mut self.bytes);
         let largest = whole_triangles(device.limits().max_buffer_size);
-        if bytes.len() as u64 > largest {
+        let oversized = take_oversized(&mut self.bytes, largest);
+        if oversized.is_some() {
             tracing::warn!(
                 triangles = list.vertices.len() / 3,
                 "the world has more triangles than one buffer holds; the rest are not drawn"
             );
-            bytes.truncate(largest as usize);
         }
+        let fitted = oversized.is_none();
+        let bytes: &[u8] = oversized.as_deref().unwrap_or(&self.bytes);
         if bytes.is_empty() {
-            return;
+            return fitted;
         }
         let buffer = buffer_for(&mut self.vertices, device, bytes.len() as u64);
-        queue.write_buffer(buffer, 0, &bytes);
+        queue.write_buffer(buffer, 0, bytes);
 
         let mut pass = frame
             .encoder
@@ -138,7 +146,21 @@ impl GpuPainter {
         pass.set_pipeline(&self.pipeline);
         pass.set_vertex_buffer(0, buffer.slice(..bytes.len() as u64));
         pass.draw(0..(bytes.len() / VERTEX_BYTES) as u32, 0..1);
+        fitted
     }
+}
+
+/// A frame's bytes when they are more than the `largest` buffer holds: taken
+/// out of `kept`, which is left with no storage, and cut to `largest`. The
+/// caller draws from them and drops them, so a frame that large is not held
+/// for the painter's life. `None`, and `kept` untouched, when they fit.
+pub(super) fn take_oversized(kept: &mut Vec<u8>, largest: u64) -> Option<Vec<u8>> {
+    if kept.len() as u64 <= largest {
+        return None;
+    }
+    let mut bytes = std::mem::take(kept);
+    bytes.truncate(largest as usize);
+    Some(bytes)
 }
 
 /// A vertex buffer of at least `size` bytes: the one kept in `kept`, or a
@@ -175,9 +197,11 @@ fn whole_triangles(limit: u64) -> u64 {
 /// The bytes of `vertices` for the vertex buffer, their positions turned
 /// from physical pixels on a surface of `surface` (width, height) into the
 /// device's coordinates: -1 at the left and bottom, 1 at the right and top.
-pub(super) fn encode_vertices(vertices: &[Vertex], surface: [u32; 2]) -> Vec<u8> {
+/// They replace what `bytes` held.
+pub(super) fn encode_vertices(vertices: &[Vertex], surface: [u32; 2], bytes: &mut Vec<u8>) {
     let (width, height) = (surface[0].max(1) as f32, surface[1].max(1) as f32);
-    let mut bytes = Vec::with_capacity(vertices.len() * VERTEX_BYTES);
+    bytes.clear();
+    bytes.reserve(vertices.len() * VERTEX_BYTES);
     for vertex in vertices {
         let [x, y] = vertex.position;
         bytes.extend_from_slice(&(x / width * 2.0 - 1.0).to_ne_bytes());
@@ -185,5 +209,4 @@ pub(super) fn encode_vertices(vertices: &[Vertex], surface: [u32; 2]) -> Vec<u8>
         let colour = vertex.colour;
         bytes.extend_from_slice(&[colour.r, colour.g, colour.b, colour.a]);
     }
-    bytes
 }
