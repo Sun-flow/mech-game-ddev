@@ -24,9 +24,12 @@
 //!
 //! The larger battles (section 16.9, "Replaying in the game"): a replay of
 //! a free-for-all shows the points it works out (R16.3); a replay of a
-//! round robin pairs each round again and runs every board of it together,
-//! which `replay/boards.rs` holds, and shows them with the tabs from slot
-//! 0's view (section 16.8). Game over shows the placings the file holds.
+//! round robin takes each round's pairs from the file and runs every board
+//! of it together, which `replay/boards.rs` holds, and shows them with the
+//! tabs from slot 0's view (section 16.8). Game over shows the placings the
+//! file holds. The players of an attempt's `out` are put out before its
+//! battle is created, and those of `out_at_end` after the last round, so
+//! the replay matches the match also when a player went out mid-round.
 
 use std::path::Path;
 
@@ -39,9 +42,7 @@ use protocol::message::BattleSpeed;
 use protocol::plan::{decode_ban_list, decode_round_plan};
 use protocol::{MatchFile, Nonce};
 use session::Command;
-use session::match_flow::{
-    BattlePacer, PairingHistory, at_battle_start, ban_vote, damage_rows, points_gained,
-};
+use session::match_flow::{BattlePacer, at_battle_start, ban_vote, damage_rows, points_gained};
 use session::view::{
     BattleView, Confirmation, DamageRow, GameOverView, MatchCheck, MatchEnd, MatchView, OnlineView,
     OutHow, PhaseView, Place, PlayMode, PlayerView, ResultClock, ResultView, RoundBoards,
@@ -117,9 +118,8 @@ pub struct Replay {
     went_out: Vec<(Slot, WentOut)>,
     /// R16.11: the placings the file holds, for Game over.
     placings: Vec<Placing>,
-    /// R16.4: what a round robin's next round is paired by.
-    history: PairingHistory,
-    /// R16.4 and R16.5: the pairs of the round being shown, in board order.
+    /// R16.4 and R16.5: the pairs of the round being shown, in board order,
+    /// as the file holds them (section 16.9).
     pairs: Vec<PairingBoard>,
     /// Every round of a round robin that reached a battle, with how each
     /// board ended: the Rounds panel of Game over (section 16.8).
@@ -214,7 +214,6 @@ impl Replay {
             points,
             went_out: Vec::new(),
             placings,
-            history: PairingHistory::default(),
             pairs: Vec::new(),
             robin_rounds: Vec::new(),
         };
@@ -487,11 +486,20 @@ impl Replay {
                 return;
             }
             self.put_out_the_planless(&file_round);
-            // R16.4: the pairs are worked out at the start of the build
-            // phase, before any plan of the round is looked at.
+            // Section 16.9: "A round robin's pairs are those of the round's
+            // `pairs`; a replay works none out", and a round with an
+            // attempt and no pairs cannot be replayed.
             let round_robin = self.state.layout == LayoutId::Rr8;
             if round_robin {
-                self.pairs = self.history.pair(&self.file.match_id, &self.state);
+                if file_round.pairs.is_empty() && !file_round.attempts.is_empty() {
+                    self.stage = Stage::Broken;
+                    return;
+                }
+                self.pairs = file_round
+                    .pairs
+                    .iter()
+                    .map(|pair| PairingBoard::from(*pair))
+                    .collect();
             }
             let Some(nonces) = self.apply_plans(&file_round) else {
                 continue;
@@ -499,6 +507,12 @@ impl Replay {
             let Some(attempt) = shown_attempt(&file_round) else {
                 continue;
             };
+            // Section 16.9: "Before a replay creates an attempt's battle or
+            // boards, it puts out every player of that attempt's `out` who
+            // is not out yet."
+            for slot in &attempt.out {
+                put_out(&mut self.state, Slot(*slot));
+            }
             if round_robin {
                 if self.begin_boards(file_round.round, attempt, &nonces) {
                     return;
@@ -526,6 +540,11 @@ impl Replay {
                 runner,
             }));
             return;
+        }
+        // Section 16.9: "After the last round it puts out every player of
+        // `out_at_end`."
+        for slot in self.file.out_at_end.clone() {
+            put_out(&mut self.state, Slot(slot));
         }
         self.stage = Stage::GameOver;
     }
@@ -690,7 +709,7 @@ fn shown_attempt(file_round: &FileRound) -> Option<FileAttempt> {
         .iter()
         .find(|attempt| attempt.status == AttemptStatus::Verified)
         .or_else(|| file_round.attempts.last())
-        .copied()
+        .cloned()
 }
 
 /// The tick at which a battle that never finished on the recording client

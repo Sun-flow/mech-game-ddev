@@ -10,6 +10,8 @@
 
 #![allow(dead_code, reason = "each test file uses its own part of the table")]
 
+pub mod leavers;
+
 use net::{
     CloseReason, ConnectionId, DelayModel, MemoryNetwork, MemoryTransport, Transport,
     TransportEvent,

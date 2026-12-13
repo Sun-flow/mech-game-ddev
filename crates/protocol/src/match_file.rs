@@ -10,14 +10,24 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use crate::envelope::{
     DecodeError, PROTOCOL_VERSION, decode_postcard, encode_with_header, split_header, take_payload,
 };
+use crate::event::PairingBoard;
 use crate::hash::{MatchId, Nonce, StateDigest};
 use crate::message::{
     AiBuilder, MatchSettings, SeatKind, is_colour, is_layout, is_slot, is_walls_setting, require,
     wire_enum,
 };
+use sim::Slot;
 
 /// The message type of a match file: a type that is never sent.
 pub const MATCH_FILE_TYPE: u8 = 100;
+
+/// Section 16.9: the most pairs a round holds, the boards of a round robin
+/// of eight.
+pub const MAX_PAIRS: usize = 4;
+
+/// The number of the round-robin layout, `rr-8` (section 16.1): the only
+/// one whose rounds hold pairs.
+const ROUND_ROBIN_LAYOUT: u8 = sim::LayoutId::Rr8 as u8;
 
 /// The longest payload of a match file: 16 MiB.
 pub const MAX_MATCH_FILE_PAYLOAD_LEN: usize = 16 * 1024 * 1024;
@@ -123,8 +133,44 @@ pub struct FilePlan {
     pub plan: Vec<u8>,
 }
 
-/// One battle of a round.
+/// One pair of a round of a round robin, as its `pairings` event has it
+/// (section 16.9).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
+pub struct FilePair {
+    /// The board, 1 to 4: its place in the round's list, counted from 1.
+    pub board: u8,
+    /// The slot in board seat 0.
+    pub seat0: u8,
+    /// The slot in board seat 1.
+    pub seat1: u8,
+    /// Whether `seat1` is a copy of that player (R16.5).
+    pub copy: bool,
+}
+
+impl From<PairingBoard> for FilePair {
+    fn from(pair: PairingBoard) -> FilePair {
+        FilePair {
+            board: pair.board,
+            seat0: pair.seat0.0,
+            seat1: pair.seat1.0,
+            copy: pair.copy,
+        }
+    }
+}
+
+impl From<FilePair> for PairingBoard {
+    fn from(pair: FilePair) -> PairingBoard {
+        PairingBoard {
+            board: pair.board,
+            seat0: Slot(pair.seat0),
+            seat1: Slot(pair.seat1),
+            copy: pair.copy,
+        }
+    }
+}
+
+/// One battle of a round.
+#[derive(Clone, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 pub struct FileAttempt {
     /// 0, or 1 for the replay.
     pub attempt: u8,
@@ -135,6 +181,10 @@ pub struct FileAttempt {
     pub digest: StateDigest,
     /// The attempt's status.
     pub status: AttemptStatus,
+    /// Section 16.9: the players who were out when this attempt's battle
+    /// was created, or in a round robin its boards, in ascending slot
+    /// order; in every mode.
+    pub out: Vec<u8>,
 }
 
 /// One player's place at the end of the match (R16.11).
@@ -154,12 +204,16 @@ pub struct FileRound {
     pub round: u32,
     /// One item per player who revealed, in slot order.
     pub plans: Vec<FilePlan>,
+    /// Section 16.9: the round's pairs in board order (R16.4, R16.5); empty
+    /// outside a round robin.
+    pub pairs: Vec<FilePair>,
     /// The battles; empty for a round whose plans were invalid.
     pub attempts: Vec<FileAttempt>,
 }
 
 /// The payload of a match file: fields 1 to 9 of section 13.3, in order,
-/// with `placings` after `outcome` (section 16.7). It has no `from`.
+/// with `placings` after `outcome` (section 16.7) and `out_at_end` after
+/// `out_reason` (section 16.9). It has no `from`.
 #[derive(Clone, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 pub struct MatchFile {
     /// 1: the version of the game that played the match.
@@ -191,6 +245,9 @@ pub struct MatchFile {
     pub out_slot: u8,
     /// 9: why that player forfeited.
     pub out_reason: OutReason,
+    /// Section 16.9: the players who were out when the match ended, in
+    /// ascending slot order; empty while `outcome` is 0.
+    pub out_at_end: Vec<u8>,
 }
 
 /// The whole file: the header with type 100, then the payload.
@@ -237,12 +294,38 @@ fn check_file(file: &MatchFile) -> Result<(), DecodeError> {
     check_plans(&file.bans)?;
     for round in &file.rounds {
         check_plans(&round.plans)?;
+        check_pairs(file.layout, &round.pairs)?;
         for attempt in &round.attempts {
             check_attempt(attempt)?;
         }
     }
     check_placings(file)?;
+    check_out(&file.out_at_end)?;
     check_outcome(file)
+}
+
+/// Section 16.9: pairs only in a round robin, at most 4; each `board` is
+/// its place in the list, counted from 1; the seats are two different
+/// slots 0 to 7.
+fn check_pairs(layout: u8, pairs: &[FilePair]) -> Result<(), DecodeError> {
+    require(layout == ROUND_ROBIN_LAYOUT || pairs.is_empty())?;
+    require(pairs.len() <= MAX_PAIRS)?;
+    require(pairs.iter().zip(1_usize..).all(|(pair, place)| {
+        usize::from(pair.board) == place
+            && is_slot(pair.seat0)
+            && is_slot(pair.seat1)
+            && pair.seat0 != pair.seat1
+    }))
+}
+
+/// Section 16.9: `out` and `out_at_end` are slots 0 to 7 in ascending
+/// order, each at most once.
+fn check_out(out: &[u8]) -> Result<(), DecodeError> {
+    require(out.iter().all(|slot| is_slot(*slot)))?;
+    require(out.windows(2).all(|pair| match pair {
+        [first, second] => first < second,
+        _ => true,
+    }))
 }
 
 /// Section 16.7: each placing names a slot 0 to 7 and a place from 1 to the
@@ -273,9 +356,11 @@ fn check_plans(plans: &[FilePlan]) -> Result<(), DecodeError> {
 }
 
 /// Field 8: attempt 0 or 1; an attempt that is not finished has 16 zero
-/// bytes as its digest.
+/// bytes as its digest; its `out` is a list of slots in order (section
+/// 16.9).
 fn check_attempt(attempt: &FileAttempt) -> Result<(), DecodeError> {
     require(attempt.attempt <= 1)?;
+    check_out(&attempt.out)?;
     require(attempt.status != AttemptStatus::NotFinished || attempt.digest == StateDigest([0; 16]))
 }
 

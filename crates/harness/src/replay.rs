@@ -8,13 +8,18 @@
 //!
 //! The larger battles of section 16 are replayed as section 16.9 says: a
 //! free-for-all gives points where a duel gives life points (R16.3), and a
-//! round robin is paired again each round and fought board by board, which
-//! `replay/boards.rs` holds.
+//! round robin is fought board by board, which `replay/boards.rs` holds.
+//! The replay "uses what the file records, so that it matches the live
+//! match also when a player went out mid-round": a round robin's pairs are
+//! the round's `pairs`, the players of an attempt's `out` are put out
+//! before its battle is created, and those of `out_at_end` after the last
+//! round.
 
 mod boards;
 
 use ai::LastRound;
 use protocol::MatchFile;
+use protocol::event::PairingBoard;
 use protocol::hash::{DIGEST_EVERY_TICKS, battle_digest, round_seed, to_hex};
 use protocol::match_file::{
     AttemptStatus, FileAttempt, FileEndReason, FilePlan, FileRound, MatchOutcome, NOBODY,
@@ -22,7 +27,7 @@ use protocol::match_file::{
 use protocol::message::{AiBuilder, SeatKind};
 use protocol::plan::{decode_ban_list, decode_round_plan, encode_ban_list, encode_round_plan};
 use protocol::{Nonce, StateDigest};
-use session::match_flow::{PairingHistory, ban_vote, points_decision, points_gained};
+use session::match_flow::{ban_vote, points_decision, points_gained};
 use sim::data::rule_constants;
 use sim::rules::{
     MatchDecision, MatchState, RoundResult, apply_bans, apply_plan, apply_round_result,
@@ -63,7 +68,6 @@ pub fn replay(file: &MatchFile) -> Result<Replay, CannotReplay> {
         state: new_match(layout, WallLayoutId(file.walls_in_use)),
         last_rounds: Vec::new(),
         points: Vec::new(),
-        history: PairingHistory::default(),
         out: Replay::default(),
     };
     replaying.ban_phase();
@@ -74,6 +78,9 @@ pub fn replay(file: &MatchFile) -> Result<Replay, CannotReplay> {
             });
         }
     }
+    // Section 16.9: "After the last round it puts out every player of
+    // `out_at_end`."
+    replaying.put_out_all(&file.out_at_end);
     if layout == LayoutId::Ffa4 {
         replaying.check_points_decision();
     } else {
@@ -94,8 +101,6 @@ struct Replaying<'a> {
     /// R16.3: the points gained so far in a free-for-all, per player who
     /// gained any; a player not in the list has 0.
     points: Vec<(Slot, u32)>,
-    /// R16.4: what a round robin's next round is paired by.
-    history: PairingHistory,
     out: Replay,
 }
 
@@ -130,27 +135,32 @@ impl Replaying<'_> {
     }
 
     /// One round: its build phase, then each of its attempts. False, with
-    /// nothing replayed, when the round's number is not the next one.
+    /// nothing replayed, when the round's number is not the next one, or
+    /// the round of a round robin has an attempt and no pairs (section
+    /// 16.9).
     fn round(&mut self, file_round: &FileRound) -> bool {
         begin_round(&mut self.state);
         if self.state.round != file_round.round {
             return false;
         }
+        let round_robin = self.state.layout == LayoutId::Rr8;
+        if round_robin && file_round.pairs.is_empty() && !file_round.attempts.is_empty() {
+            return false;
+        }
         // Section 16.9: in the larger battles "a player who is in the
         // match and has no plan in a round's list is out from the start of
         // that round". A duel's file ends in the round a player goes out.
-        let round_robin = self.state.layout == LayoutId::Rr8;
         if round_robin || self.state.layout == LayoutId::Ffa4 {
             self.put_out_the_planless(file_round);
         }
         self.check_ai_plans(file_round);
-        // R16.4: the pairs are worked out at the start of the build phase,
-        // before any plan of the round is looked at.
-        let pairs = if round_robin {
-            self.history.pair(&self.file.match_id, &self.state)
-        } else {
-            Vec::new()
-        };
+        // Section 16.9: "A round robin's pairs are those of the round's
+        // `pairs`; a replay works none out."
+        let pairs: Vec<PairingBoard> = file_round
+            .pairs
+            .iter()
+            .map(|pair| PairingBoard::from(*pair))
+            .collect();
         let nonces = self.apply_plans(file_round);
         if round_robin {
             self.pairs_lines(file_round.round, &pairs);
@@ -176,9 +186,8 @@ impl Replaying<'_> {
     }
 
     /// Section 16.9: every player still in whose plan the round does not
-    /// hold is out before the round: the file records no surrender or
-    /// forfeit of a match that went on, but a player who is out reveals no
-    /// plan.
+    /// hold is out before the round: "a player who is out reveals no
+    /// plan".
     fn put_out_the_planless(&mut self, file_round: &FileRound) {
         let planless: Vec<Slot> = self
             .state
@@ -255,6 +264,7 @@ impl Replaying<'_> {
     /// One attempt of a round: its battle, its digest lines and, unless it
     /// never finished, its result line and the comparison with the file.
     fn attempt(&mut self, round: u32, attempt: &FileAttempt, nonces: &[Nonce]) {
+        self.put_out_all(&attempt.out);
         let seed = round_seed(&self.file.match_id, round, attempt.attempt, nonces);
         let battle = create_battle(&self.state, seed);
         // Section 13.5: "An attempt with `status` 4 is run to the tick the
@@ -484,6 +494,15 @@ impl Replaying<'_> {
                 "the file says the match was decided on points, but the replayed points give {}",
                 decision_words(replayed)
             ));
+        }
+    }
+
+    /// Section 16.9: "Before a replay creates an attempt's battle or
+    /// boards, it puts out every player of that attempt's `out` who is not
+    /// out yet: their plans stay applied, they have no units (R8.14)".
+    fn put_out_all(&mut self, slots: &[u8]) {
+        for slot in slots {
+            put_out(&mut self.state, Slot(*slot));
         }
     }
 

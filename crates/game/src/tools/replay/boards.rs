@@ -1,11 +1,12 @@
 //! A round of a round robin in a replay (SPECS.md sections 16.3, 16.8 and
-//! 16.9): "A replay of a round robin works out the pairs as above and runs
-//! every board of a round together, a tick of each in board order; the
+//! 16.9): "A replay of a round robin takes the pairs from the file as above
+//! and runs every board of a round together, a tick of each in board order; the
 //! board in view at the start of a battle is slot 0's own, or board 1 when
 //! slot 0 is out, and the board keys and tabs change it."
 //!
-//! The pairs and the boards come from the functions `session` runs a match
-//! with (R16.4 to R16.6), so a replay and a match cannot differ in them.
+//! The pairs are the file's and the boards come from the function
+//! `session` runs a match with (R16.6), so a replay and a match cannot
+//! differ in them.
 //! What the interface reads is the round-robin view a live match gives:
 //! with it the screens show the tabs, each board's result and the Rounds
 //! panel of Game over.
@@ -124,9 +125,9 @@ impl BoardsShown {
 }
 
 impl Replay {
-    /// R16.6: creates every board of the round the pairs were worked out
-    /// for, for the attempt shown, and starts them. False when the round
-    /// has no board: nobody was left to pair.
+    /// R16.6: creates every board of the round whose pairs the file holds,
+    /// for the attempt shown, and starts them. False when the round has no
+    /// board.
     pub(super) fn begin_boards(
         &mut self,
         round: u32,
@@ -136,10 +137,6 @@ impl Replay {
         if self.pairs.is_empty() {
             return false;
         }
-        // R16.4: "a battle is fought when its round's boards were created,
-        // whether or not the round then counted, and a round that is
-        // replayed is one battle".
-        self.history.fought(&self.state, &self.pairs);
         self.statistics.push(at_battle_start(&self.state, round));
         let boards: Vec<BoardRun> = self
             .pairs

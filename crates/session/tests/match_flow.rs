@@ -1077,11 +1077,13 @@ fn r7_8_r7_9_the_commitments_the_plans_and_the_round_seed_of_both_seats() {
                     plan: ai_bytes,
                 },
             ],
+            pairs: Vec::new(),
             attempts: vec![FileAttempt {
                 attempt: 0,
                 final_tick: 0,
                 digest: StateDigest([0; 16]),
                 status: AttemptStatus::NotFinished,
+                out: Vec::new(),
             }],
         }]
     );
@@ -2051,6 +2053,7 @@ fn r7_21_a_surrender_during_the_battle_leaves_the_attempt_unfinished() {
             final_tick: 6,
             digest: StateDigest([0; 16]),
             status: AttemptStatus::NotFinished,
+            out: Vec::new(),
         }]
     );
     let bytes = encode_match_file(file);

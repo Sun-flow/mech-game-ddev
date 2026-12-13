@@ -282,7 +282,7 @@ fn section_16_9_a_round_robin_is_played_to_its_end_and_replays_the_same() {
     let mut copies = 0;
     for (words, round) in rounds.iter().zip(&file.rounds) {
         // `round ROUND ATTEMPT TICK HEX LP...`: the file's attempt.
-        let attempt = round.attempts[0];
+        let attempt = round.attempts[0].clone();
         assert_eq!(attempt.status, AttemptStatus::Verified);
         assert_eq!(words.len(), 13, "{words:?}");
         assert_eq!(

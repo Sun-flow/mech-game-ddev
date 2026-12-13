@@ -14,6 +14,8 @@ use sim::{Slot, TeamId};
 use super::{Answer, RESULT_MS, Replay, read_match_file};
 use crate::random::test_support::Seeded;
 
+mod leavers;
+
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// A frame long enough for the most ticks a frame runs at any speed.
@@ -314,14 +316,14 @@ fn section_13_3_a_file_whose_rounds_do_not_follow_is_broken() {
 #[test]
 fn section_13_3_which_attempt_is_shown_and_what_it_changes() {
     let file = played(5, 1);
-    let first = file.rounds[0].attempts[0];
+    let first = file.rounds[0].attempts[0].clone();
 
     // Attempt 0 not verified, attempt 1 verified: attempt 1 is shown.
     let mut replayed = file.clone();
     replayed.rounds[0].attempts = vec![
         protocol::match_file::FileAttempt {
             status: AttemptStatus::NotVerified,
-            ..first
+            ..first.clone()
         },
         protocol::match_file::FileAttempt {
             attempt: 1,

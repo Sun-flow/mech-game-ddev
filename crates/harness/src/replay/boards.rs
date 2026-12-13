@@ -1,9 +1,9 @@
 //! Replaying a round of a round robin (SPECS.md sections 16.3 and 16.9):
 //! its pairs, each attempt's boards, and the round's digest.
 //!
-//! "A replay of a match file works out each round's pairs by R16.4", and
-//! creates each board by R16.6, with the functions `session` runs a match
-//! with, as the re-run of a mismatch report does. The boards are
+//! "A round robin's pairs are those of the round's `pairs`; a replay works
+//! none out", and it creates each board by R16.6, with the function
+//! `session` runs a match with, as the re-run of a mismatch report does. The boards are
 //! independent states (R16.6), so each is run on its own, one after another
 //! in board order.
 
@@ -44,12 +44,6 @@ impl Replaying<'_> {
         pairs: &[PairingBoard],
         nonces: &[(Slot, Nonce)],
     ) {
-        // R16.4: "a battle is fought when its round's boards were created,
-        // whether or not the round then counted, and a round that is
-        // replayed is one battle".
-        if !file_round.attempts.is_empty() {
-            self.history.fought(&self.state, pairs);
-        }
         for attempt in &file_round.attempts {
             self.boards_attempt(file_round.round, attempt, pairs, nonces);
         }
@@ -70,6 +64,7 @@ impl Replaying<'_> {
         // `digest` lines and no `result` or `round` line."
         let unfinished = attempt.status == AttemptStatus::NotFinished;
         let stop_at = unfinished.then_some(attempt.final_tick);
+        self.put_out_all(&attempt.out);
         let mut ended: Vec<EndedBoard> = Vec::new();
         let mut digests: Vec<StateDigest> = Vec::new();
         for pair in pairs {
