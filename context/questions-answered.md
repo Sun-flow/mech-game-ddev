@@ -306,3 +306,7 @@ Every question treemom has answered, moved here from [open-questions.md](open-qu
 | Q313 | Where does leaving a replay go? | Back to the Replays list, with that match chosen. | [2026-12-13-replays-screen.md](decisions/2026-12-13-replays-screen.md) |
 | Q314 | What about matches from an older version? | Listed, faded, and cannot be watched; "for now versions should match". | [2026-12-13-replays-screen.md](decisions/2026-12-13-replays-screen.md) |
 | Q315 | The main menu button and the Replays screen | Approved as drawn. | [2026-12-13-replays-screen.md](decisions/2026-12-13-replays-screen.md) |
+| Q316 | A player who surrenders after locking in: whose plan counts? | A plan revealed before the player went out counts; a `Commit` or `Reveal` arriving after they are out is ignored, and their client sends none. | [2026-12-13-larger-battles-followups.md](decisions/2026-12-13-larger-battles-followups.md) |
+| Q318 | The free-for-all Result headline when time runs out | As the mockup: "Time ran out" with "Survivors give points to their owner". | [2026-12-13-larger-battles-followups.md](decisions/2026-12-13-larger-battles-followups.md) |
+| Q319 | Keep `out_at_end` in the match file? | Keep it. | [2026-12-13-larger-battles-followups.md](decisions/2026-12-13-larger-battles-followups.md) |
+| Q320 | The battle field seen blank in round 1 of a free-for-all | Look into it now. | [2026-12-13-larger-battles-followups.md](decisions/2026-12-13-larger-battles-followups.md) |
