@@ -17,8 +17,10 @@ const SCROLL_PIXELS_PER_NOTCH: f32 = 40.0;
 const ZOOM_IN_FACTOR: f32 = 4.0 / 5.0;
 /// The time between the steps of a held zoom key: 8 a second.
 const ZOOM_REPEAT_S: f32 = 1.0 / 8.0;
-/// The closest zoom is the arena fit divided by this.
-const ZOOM_RANGE: f32 = 5.0;
+/// The closest zoom is the arena fit divided by this (A139).
+const ZOOM_IN_RANGE: f32 = 10.0;
+/// The farthest zoom is the arena fit times this (A139).
+const ZOOM_OUT_RANGE: f32 = 3.0;
 /// Pan speed at 100%, in view heights a second.
 const PAN_VIEW_HEIGHTS_PER_S: f32 = 0.8;
 /// Edge scrolling works within this many logical pixels of the window edge.
@@ -218,11 +220,12 @@ impl Camera {
         self.rotation.target = current + turn - TAU * (turn / TAU).round();
     }
 
-    /// Keeps the view height between the arena fit / 5 and the arena fit of
-    /// this frame's view.
+    /// Keeps the view height between the arena fit / 10 and 3 x the arena fit
+    /// of this frame's view.
     fn clamp_view_height(&mut self, scene: &Scene, view: ViewRect) {
-        let farthest = arena_fit(scene, view);
-        let closest = farthest / ZOOM_RANGE;
+        let fit = arena_fit(scene, view);
+        let farthest = fit * ZOOM_OUT_RANGE;
+        let closest = fit / ZOOM_IN_RANGE;
         self.view_height.target = self.view_height.target.clamp(closest, farthest);
         self.view_height.current = self.view_height.current.clamp(closest, farthest);
     }

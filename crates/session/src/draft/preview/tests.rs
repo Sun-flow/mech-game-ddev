@@ -104,26 +104,36 @@ fn r8_29_a_banned_kind_cannot_be_bought() {
 
 #[test]
 fn can_buy_never_answers_with_a_placement_fault() {
-    // Strikers lie on the zone's centre, (240, 840): the Sniper drops
+    // Strikers lie on the zone's centre, (360, 1,260): the Sniper drops
     // beside them, so the centre being taken is no reason.
     let state = open_round_one(1_000);
     let plan = RoundPlan {
-        packs: vec![planned(UnitKind::Striker, 1, point(240, 840), false)],
+        packs: vec![planned(UnitKind::Striker, 1, point(360, 1_260), false)],
         techs: Vec::new(),
     };
     assert_eq!(can_buy(&state, PLAYER_0, &plan, UnitKind::Sniper), Ok(()));
 }
 
-/// Player 0's zone in round 2, 480 x 1,680, tiled by hand with Sentinels
-/// (90 x 40): 5 across, x 0 to 450, and 42 down. The strip left, x 450 to
-/// 480, is 30 wide.
+/// Player 0's zone in round 2, 720 x 2,520, tiled by hand with Sentinels
+/// (90 x 40), 7 across, x 0 to 630, and 63 down (units 1 to 882), then
+/// Snipers (20 x 20), 3 across, x 630 to 690, and 126 down (units 883 to
+/// 1,260). The strip left, x 690 to 720, is 30 wide.
 fn zone_with_a_strip_30_wide(gold: u32) -> sim::MatchState {
     let mut packs = Vec::new();
-    for row in 0..42 {
-        for column in 0..5 {
+    for row in 0..63 {
+        for column in 0..7 {
             packs.push((
                 UnitKind::Sentinel,
                 point(45 + 90 * column, 20 + 40 * row),
+                false,
+            ));
+        }
+    }
+    for row in 0..126 {
+        for column in 0..3 {
+            packs.push((
+                UnitKind::Sniper,
+                point(640 + 20 * column, 10 + 20 * row),
                 false,
             ));
         }
@@ -170,9 +180,9 @@ fn r8_25_can_buy_checks_the_limit_then_the_ban_then_the_gold_then_the_room() {
     // the strip): the limit is named.
     let plan = RoundPlan {
         packs: vec![
-            planned(UnitKind::Dragoon, 421, point(465, 640), true),
-            planned(UnitKind::Dragoon, 425, point(465, 840), true),
-            planned(UnitKind::Dragoon, 429, point(465, 1_040), true),
+            planned(UnitKind::Dragoon, 1_261, point(705, 1_060), true),
+            planned(UnitKind::Dragoon, 1_265, point(705, 1_260), true),
+            planned(UnitKind::Dragoon, 1_269, point(705, 1_460), true),
         ],
         techs: Vec::new(),
     };
@@ -203,7 +213,7 @@ fn can_buy_answers_as_the_buy_does() {
     // No room; 300 against 250 gold; bought (50 left); no gold; no gold.
     assert_eq!(
         draft.plan().packs,
-        vec![planned(UnitKind::Dragoon, 421, point(465, 840), true)]
+        vec![planned(UnitKind::Dragoon, 1_261, point(705, 1_260), true)]
     );
 }
 
@@ -268,8 +278,8 @@ fn check_edit_answers_as_apply_does() {
         // would lie on it.
         buy(UnitKind::Striker),
         rotate(&[pack_id(PLAYER_0, 3)]),
-        // To the wall's blocked rectangle, which starts at x 420, and on.
-        move_by(&[pack_id(PLAYER_0, 1), pack_id(PLAYER_0, 2)], 170, 0),
+        // To the wall's blocked rectangle, which starts at x 640, and on.
+        move_by(&[pack_id(PLAYER_0, 1), pack_id(PLAYER_0, 2)], 270, 0),
         move_by(&[pack_id(PLAYER_0, 1), pack_id(PLAYER_0, 2)], 1, 0),
         move_by(&[pack_id(PLAYER_0, 1)], 0, 200),
         buy(UnitKind::Chaff),

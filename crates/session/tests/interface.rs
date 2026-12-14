@@ -1212,8 +1212,8 @@ fn the_draft_plan_works_on_sim_values() {
     assert_eq!(draft.apply(&state, &buy), Ok(()));
     let dropped = draft.plan().packs[0];
     let centre_of_the_zone = Vec2 {
-        x: sim::Fx::from_int(720),
-        y: sim::Fx::from_int(840),
+        x: sim::Fx::from_int(1_080),
+        y: sim::Fx::from_int(1_260),
     };
     assert_eq!(
         (dropped.centre, dropped.rotated),

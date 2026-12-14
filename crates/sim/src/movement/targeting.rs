@@ -161,7 +161,7 @@ mod tests {
     use crate::num::{Fx, Rng, UnitId, Vec2, dist_sq, within};
     use crate::state::BattleState;
     use crate::testing::{
-        RAW_1, SLOT_1, at, battle, frame_of, give_techs, layout_walls, point, unit,
+        RAW_1, SLOT_1, at, battle, frame_of, give_techs, point, test_arena_walls, unit,
     };
 
     /// Runs step 2 on `state` as the tick does.
@@ -279,7 +279,8 @@ mod tests {
 
     #[test]
     fn r8_3_a_candidate_in_line_of_sight_is_preferred_to_a_nearer_one_behind_a_wall() {
-        // Wall layout 1 is the block x 440 to 520, y 760 to 920. The enemy at
+        // Wall layout 1 of the test arena is the block x 440 to 520, y 760 to
+        // 920. The enemy at
         // (540, 840) is 140 away behind it; the one at (400, 660) is 180 away
         // in the open.
         let units = vec![
@@ -287,7 +288,7 @@ mod tests {
             unit(ENEMY_1, UnitKind::Chaff, point(540, 840)),
             unit(ENEMY_2, UnitKind::Chaff, point(400, 660)),
         ];
-        let mut state = battle(layout_walls(1), units.clone());
+        let mut state = battle(test_arena_walls(1), units.clone());
         run(&mut state);
         assert_eq!(target_of(&state, 1), UnitId(ENEMY_2));
 
@@ -298,7 +299,7 @@ mod tests {
 
         // If no candidate is in sight, the nearest candidate is taken: the
         // second enemy is now 180 away behind the block too.
-        let mut state = battle(layout_walls(1), units);
+        let mut state = battle(test_arena_walls(1), units);
         state.units[2].pos = point(580, 840);
         run(&mut state);
         assert_eq!(target_of(&state, 1), UnitId(ENEMY_1));
@@ -587,7 +588,7 @@ mod tests {
             UnitKind::Artillery,
             UnitKind::Scout,
         ];
-        for walls in [Vec::new(), layout_walls(3)] {
+        for walls in [Vec::new(), test_arena_walls(3)] {
             let mut units = Vec::new();
             for n in 1..=200u32 {
                 for slot_bits in [0, SLOT_1] {
@@ -649,13 +650,14 @@ mod tests {
     fn r6_5_a_tie_goes_to_the_lower_id_wherever_the_candidates_stand() {
         const ENEMY_4: u32 = SLOT_1 | 4;
         const ENEMY_5: u32 = SLOT_1 | 5;
-        // Wall layout 1 is the block x 440 to 520, y 760 to 920. From
+        // Wall layout 1 of the test arena is the block x 440 to 520, y 760 to
+        // 920. From
         // (400, 840) the enemies 1 and 5 are behind it, both at the same
         // distance (about 145.6); the enemies 2, 3 and 4 are in the open, all
         // 180 away. In each group the lowest ID stands furthest down the
         // arena, the higher ones above it or to its left.
         let mut state = battle(
-            layout_walls(1),
+            test_arena_walls(1),
             vec![
                 unit(1, UnitKind::Striker, point(400, 840)),
                 unit(ENEMY_1, UnitKind::Chaff, point(540, 880)),
@@ -756,7 +758,7 @@ mod tests {
                 }
             }
             units.sort_by_key(|unit| unit.id);
-            let mut state = battle(layout_walls(layout), units);
+            let mut state = battle(test_arena_walls(layout), units);
             give_techs(&mut state, 0, UnitKind::Sentinel, &[Tech::TauntAura]);
             give_techs(&mut state, 1, UnitKind::Sentinel, &[Tech::TauntAura]);
             build_fields(&mut state);

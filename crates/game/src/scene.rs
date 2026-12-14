@@ -131,7 +131,7 @@ pub fn match_camera_scene(in_match: &MatchView<'_>, board: Option<u8>) -> Option
 }
 
 /// A point turned a half turn about the centre of the scene's arena: R16.6's
-/// (x, y) to (960 - x, 1,680 - y) on the duel arena.
+/// (x, y) to (1,440 - x, 2,520 - y) on the duel arena.
 fn half_turn(scene: &camera::Scene, point: WorldPoint) -> WorldPoint {
     WorldPoint {
         x: scene.arena.min.x + scene.arena.max.x - point.x,
@@ -653,9 +653,9 @@ mod round_robin_tests {
         let planning = camera_scene(LayoutId::Rr8, Slot(1)).expect("a seat");
         assert_eq!(scene.arena, planning.arena);
         assert_eq!((scene.up.x, scene.up.y), (-planning.up.x, -planning.up.y));
-        assert_eq!(scene.zone.min.x, 960.0 - planning.zone.max.x);
-        assert_eq!(scene.zone.max.x, 960.0 - planning.zone.min.x);
-        assert_eq!(scene.zone.min.y, 1680.0 - planning.zone.max.y);
+        assert_eq!(scene.zone.min.x, 1440.0 - planning.zone.max.x);
+        assert_eq!(scene.zone.max.x, 1440.0 - planning.zone.min.x);
+        assert_eq!(scene.zone.min.y, 2520.0 - planning.zone.max.y);
         assert_eq!(
             match_camera_scene(in_match(&halcyon), Some(1)),
             Some(planning)
@@ -681,12 +681,18 @@ mod round_robin_tests {
         };
         let before = camera;
         half_turn_camera(&mut camera, &scene);
-        assert_eq!(camera.focus.target, WorldPoint { x: 640.0, y: 990.0 });
+        assert_eq!(
+            camera.focus.target,
+            WorldPoint {
+                x: 1120.0,
+                y: 1830.0
+            }
+        );
         for (x, y) in [(100.0, 200.0), (480.0, 840.0), (900.0, 1500.0)] {
             let point = WorldPoint { x, y };
             let turned = WorldPoint {
-                x: 960.0 - x,
-                y: 1680.0 - y,
+                x: 1440.0 - x,
+                y: 2520.0 - y,
             };
             let a = world_to_screen(&before, view, point);
             let b = world_to_screen(&camera, view, turned);

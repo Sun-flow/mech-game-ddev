@@ -104,7 +104,7 @@ fn add_duel_columns(state: &mut BattleState, slot: Slot, mirrored: bool, count: 
         let column = (p / 64) as i32;
         let row = (p % 64) as i32;
         let x = if mirrored {
-            924 - 24 * column
+            1404 - 24 * column
         } else {
             36 + 24 * column
         };
@@ -156,7 +156,7 @@ fn ffa4_3000_army() -> [(UnitKind, u32); 13] {
 }
 
 /// The point `p` of `ffa-4` turned `turns` quarter turns about the arena's
-/// centre, (960, 960): the turn that takes each seat's zone to the next
+/// centre, (1,440, 1,440): the turn that takes each seat's zone to the next
 /// slot's (section 16.1).
 fn quarter_turns(p: Vec2, turns: u8) -> Vec2 {
     let side = layout(LayoutId::Ffa4).arena_width;
@@ -172,8 +172,8 @@ fn quarter_turns(p: Vec2, turns: u8) -> Vec2 {
 /// techs.
 ///
 /// The pattern, for slot 0, whose inner edge is the zone's lowest y: unit p
-/// stands 18 + 16 x (p % 66) along the zone from its lowest x and 48 + 16 x
-/// (p / 66) from the inner edge. A row holds 66 units as a row of `ffa-5000`
+/// stands 18 + 16 x (p % 100) along the zone from its lowest x and 48 + 16 x
+/// (p / 100) from the inner edge. A row holds 100 units as a row of `ffa-5000`
 /// holds 25: as many as leave at least 18 at its far end too. Every other seat is
 /// slot 0 turned by quarter turns (section 16.1), and so are its units, so
 /// that every player has the same battle before them.
@@ -186,7 +186,7 @@ pub(super) fn ffa4_3000() -> Scenario {
     if let Some(first_seat) = seats.first() {
         let zone = first_seat.deploy_zone;
         let length = (zone.max.x - zone.min.x).raw() / Fx::ONE.raw();
-        // 66 in a zone 1,080 long, as 25 in the 420 of `ffa-5000`.
+        // 100 in a zone 1,620 long, as 25 in the 420 of `ffa-5000`.
         let in_a_row = ((length - 2 * FFA_ROW_MARGIN) / FFA_SPACING + 1).max(1) as u32;
         for (seat, turns) in seats.iter().zip(0u8..) {
             for p in 0..units {
