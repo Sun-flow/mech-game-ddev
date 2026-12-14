@@ -522,13 +522,19 @@ fn r16_4_one_player_has_no_board() {
     assert!(PairingHistory::default().pair(&MATCH, &state).is_empty());
 }
 
-/// R16.6: (x, y) goes to (960 - x, 1,680 - y) on the duel arena.
+/// R16.6: (x, y) goes to (1,440 - x, 2,520 - y) on the duel arena.
 #[test]
 fn r16_6_the_half_turn_is_about_the_arena_centre() {
-    let (width, height) = (Fx::from_int(960), Fx::from_int(1680));
-    assert_eq!(half_turned(width, height, point(0, 0)), point(960, 1680));
-    assert_eq!(half_turned(width, height, point(300, 800)), point(660, 880));
-    assert_eq!(half_turned(width, height, point(480, 840)), point(480, 840));
+    let (width, height) = (Fx::from_int(1440), Fx::from_int(2520));
+    assert_eq!(half_turned(width, height, point(0, 0)), point(1440, 2520));
+    assert_eq!(
+        half_turned(width, height, point(300, 800)),
+        point(1140, 1720)
+    );
+    assert_eq!(
+        half_turned(width, height, point(720, 1260)),
+        point(720, 1260)
+    );
     let half = Vec2 {
         x: Fx::from_decimal(1255, 10),
         y: Fx::from_decimal(25, 10),
@@ -536,8 +542,8 @@ fn r16_6_the_half_turn_is_about_the_arena_centre() {
     assert_eq!(
         half_turned(width, height, half),
         Vec2 {
-            x: Fx::from_decimal(8345, 10),
-            y: Fx::from_decimal(16775, 10),
+            x: Fx::from_decimal(13145, 10),
+            y: Fx::from_decimal(25175, 10),
         }
     );
 }
@@ -589,7 +595,7 @@ fn positions(battle: &BattleState, owner: u8) -> Vec<(UnitKind, Vec2)> {
 /// R16.6: "from that pair's two players only"; the player in board seat 0
 /// stands as planned and "the player in board seat 1 has their army turned
 /// a half turn about the arena's centre: every unit that R8.23 places at
-/// (x, y) in that player's plans stands at (960 - x, 1,680 - y)"; "on the
+/// (x, y) in that player's plans stands at (1,440 - x, 2,520 - y)"; "on the
 /// duel arena with the round's walls". A Striker pack is one row of three,
 /// 25 apart (section 12.1): centred on (400, 1,000) its units stand at x =
 /// 375, 400 and 425.
@@ -606,8 +612,8 @@ fn r16_6_a_board_is_the_pair_alone_with_seat_1_turned_a_half_turn() {
 
     let players: Vec<(Slot, TeamId)> = battle.players.iter().map(|p| (p.slot, p.team)).collect();
     assert_eq!(players, [(Slot(2), TeamId(2)), (Slot(5), TeamId(5))]);
-    assert_eq!(battle.arena_width, Fx::from_int(960));
-    assert_eq!(battle.arena_height, Fx::from_int(1680));
+    assert_eq!(battle.arena_width, Fx::from_int(1440));
+    assert_eq!(battle.arena_height, Fx::from_int(2520));
     assert_eq!(
         battle.walls,
         sim::data::wall_layout(WallLayoutId(2)).unwrap().walls
@@ -624,12 +630,12 @@ fn r16_6_a_board_is_the_pair_alone_with_seat_1_turned_a_half_turn() {
             (UnitKind::Striker, point(425, 1000)),
         ]
     );
-    // Seat 1: (100, 200) -> (860, 1,480); (440, 1,600) -> (520, 80).
+    // Seat 1: (100, 200) -> (1,340, 2,320); (440, 1,600) -> (1,000, 920).
     assert_eq!(
         positions(&battle, 5),
         [
-            (UnitKind::Sniper, point(860, 1480)),
-            (UnitKind::Sniper, point(520, 80)),
+            (UnitKind::Sniper, point(1340, 2320)),
+            (UnitKind::Sniper, point(1000, 920)),
         ]
     );
     for unit in &battle.units {
@@ -667,7 +673,7 @@ fn r16_6_a_turned_pack_stands_about_its_turned_centre() {
     buy(&mut state, 1, UnitKind::Chaff, 200, 300);
     let (_, battle) = create_board(&state, &MATCH, 0, &board(1, 0, 1, false), &[]);
     let mut turned: Vec<Vec2> = positions(&battle, 1).iter().map(|(_, pos)| *pos).collect();
-    let mut expected = sim::state::pack_unit_positions(UnitKind::Chaff, point(760, 1380), false);
+    let mut expected = sim::state::pack_unit_positions(UnitKind::Chaff, point(1240, 2220), false);
     let key = |pos: &Vec2| (pos.x.raw(), pos.y.raw());
     turned.sort_by_key(key);
     expected.sort_by_key(key);
@@ -698,15 +704,15 @@ fn r16_5_a_copy_is_the_copied_players_army_turned_and_seeded_real_player_first()
             (UnitKind::Sniper, point(440, 1600)),
         ]
     );
-    // The copy: (300, 800) -> (660, 880); the Strikers of this round at
-    // (375 | 400 | 425, 1,000) -> (585 | 560 | 535, 680).
+    // The copy: (300, 800) -> (1,140, 1,720); the Strikers of this round
+    // at (375 | 400 | 425, 1,000) -> (1,065 | 1,040 | 1,015, 1,520).
     assert_eq!(
         positions(&battle, 2),
         [
-            (UnitKind::Sniper, point(660, 880)),
-            (UnitKind::Striker, point(585, 680)),
-            (UnitKind::Striker, point(560, 680)),
-            (UnitKind::Striker, point(535, 680)),
+            (UnitKind::Sniper, point(1140, 1720)),
+            (UnitKind::Striker, point(1065, 1520)),
+            (UnitKind::Striker, point(1040, 1520)),
+            (UnitKind::Striker, point(1015, 1520)),
         ]
     );
     assert!(
