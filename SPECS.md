@@ -1786,7 +1786,7 @@ Buttons and fields are 32 points high, and everything that can be clicked is at 
 Every screen keeps all controls visible and usable at every scale from 75% to 200% in a window of 1,280 x 720 logical pixels and larger; where a list does not fit (the shop, the tech cards, the key list, the settings) it scrolls, by wheel and by arrow keys, and panels may become narrower but never overlap.
 The wheel belongs to what is under the cursor: a panel, list or chart that scrolls takes it, also where it floats over the arena, such as the Build screen's selected-pack panel, and the camera does not zoom there (section 10.12; A123).
 The arena view takes the space the docked panels leave.
-Units are drawn at their true size, except that a unit whose radius would be drawn under 3 pixels (at 100% scale) is drawn with a radius of 3 pixels, so that a far zoom still shows each unit (a trial, Q323); nothing else enlarges them.
+Units are drawn at their true size at every zoom; nothing enlarges them.
 
 ### 10.14 Feedback
 
@@ -2792,6 +2792,7 @@ The debug screens are in English only, are not in the text table, and are outsid
   In CI the clippy and test parts also get `--locked`.
 - The development profile, which `cargo test` and the debug harness use, compiles every dependency and `sim` at optimization level 2, keeping debug assertions and overflow checks on, so the whole test run takes about a minute rather than seven; the other workspace crates stay unoptimized so an edit rebuilds quickly.
   `sim` uses only integer arithmetic (section 6.1), so its results do not depend on the optimization level, and the golden digests run by the debug build are the check.
+  Its debug information is line tables only, so a backtrace still names files and lines while a target folder stays smaller.
   CI keeps the compiled dependencies between runs.
 - **Rule tests** in `sim`, written from sections 6, 8 and 12 before the code (CQ2, CQ3): at least one per rule number, per worked example of section 8.13, per unit kind (UN2) and per tech (UN6), and one that compares the data tables with section 12.
 - **Determinism tests:** the same battle run twice gives the same digest at every tick; a battle with 8 teams on `test-8` runs to the end (TC4); the digest function fails its test if a state field is not hashed.

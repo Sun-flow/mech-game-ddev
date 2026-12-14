@@ -26,7 +26,7 @@ How these notes are kept:
 | New | Controls | Resting the pointer on a battle speed button shows the keys that make the battle faster and slower. |
 | New | Install | If the game cannot open its window or its graphics, a message box now says so and where the log is. Before, nothing appeared. |
 | Changed | Screens | After you lock in, a free-for-all or round robin names who is still building ("Waiting for Beta and Delta"). The line no longer covers your gold or army value. |
-| Changed | Camera | In a free-for-all the Build screen starts on your side of the field and each battle on the whole field, so you can watch the armies meet in the middle. Units stay at least a few pixels across when zoomed far out. |
+| Changed | Camera | In a free-for-all the Build screen starts on your side of the field and each battle on the whole field, so you can watch the armies meet in the middle. |
 | Changed | Screens | When a free-for-all round runs out of time, the Result screen says "Time ran out" and that survivors still give points, not "draw". |
 | Changed | Match | The round result stays up for 10 seconds instead of 4; Continue still moves on sooner. |
 | Changed | Screens | Packs you buy drop with a little space around them, so their name labels no longer pile on top of each other. |

@@ -37,7 +37,8 @@ def main(argv):
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     os.chdir(root)
     subprocess.run(["cargo", "build", "-p", "harness", "--locked"], check=True)
-    harness = os.path.join("target", "debug", "mech-harness" + (".exe" if os.name == "nt" else ""))
+    target = os.environ.get("CARGO_TARGET_DIR") or "target"
+    harness = os.path.join(target, "debug", "mech-harness" + (".exe" if os.name == "nt" else ""))
     new = produce(harness)
     with open(GOLDEN, encoding="utf-8", newline="") as handle:
         old = handle.read().splitlines()

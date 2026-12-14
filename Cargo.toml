@@ -40,6 +40,13 @@ publish = false
 [profile.dev.package."*"]
 opt-level = 2
 
+# SPECS.md section 13.8: debug information is line tables only, so a panic's
+# backtrace still names files and lines, while the target folder of a full
+# check and test run is about 6 GB rather than 8.4 GB (2026-12-14); with
+# several worktrees, each with its own target folder, that adds up.
+[profile.dev]
+debug = "line-tables-only"
+
 [profile.dev.package.sim]
 opt-level = 2
 
