@@ -31,6 +31,8 @@ The numbers themselves live in `SPECS.md` section 12; the reasoning behind the o
 
     Read `git diff --stat crates/sim/golden-digests.txt`: a change to one unit's number should move only the scenarios that field it.
     The Windows job of CI in the same pull request compares Windows with the new file (`.github/workflows/ci.yml`, step "Golden scenarios"); the pull request merges only when it passes.
+
+    The harness's leaver tests read match files of live matches from `crates/harness/tests/fixtures/`; when they fail with "difference", write the fixtures again with `MECH_WRITE_FIXTURES=1 cargo test -p session --test leavers section_16_9_the_harness_fixtures` (seen 2026-12-14).
 6. Run the test gate (`SPECS.md` 13.8; the command is in [setup.md](../setup.md), "Commands").
    `mech-harness play` runs (13.5) with fixed seeds may be added as evidence.
 7. Add a row of Type Changed to the "Unreleased" section of PATCH_NOTES.md at the repository root.

@@ -15,6 +15,7 @@ How these notes are kept:
 
 | Type | Area | Change |
 | --- | --- | --- |
+| Changed | Balance | Ranger armour 10 to 0: only frontline and tanky units have armour now. |
 
 ## 0.4.0 (2026-12-14)
 
