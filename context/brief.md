@@ -74,6 +74,12 @@ B0.9 (2026-12-12 UTC, project thread):
 
 [Led to `mech-harness balance` (SPECS.md 13.5), context/design/balance-testing.md, and Q260 to Q274, recorded as A131.]
 
+B0.10 (2026-12-14 UTC, project thread, after playing 0.4.0):
+
+> increase max zoom and max board size
+
+[Read as: the camera zooms further, out and in (A139); and the arenas grow, which changes the simulation, so treemom chooses by how much.]
+
 ## B1. The project
 
 You are starting **Mech Game Dev**.
