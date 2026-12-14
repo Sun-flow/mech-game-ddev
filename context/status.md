@@ -25,7 +25,7 @@ FR is the Results section of [final-review.md](deliverables/final-review.md).
 
 | Version | Commit | Platforms | Given to players |
 | --- | --- | --- | --- |
-| 0.3.0 | in the [record](releases/0.3.0.md): the release pull request's build commit, from `main` at `3cad864` | Windows, Linux zips on [GitHub Releases](https://github.com/Sun-flow/mech-game-ddev/releases/tag/v0.3.0) | yes: balance pass 1 and playtest 1 changes, 2 players (2026-12-12) |
+| 0.4.0 | in the [record](releases/0.4.0.md): the release pull request's build commit | Windows, Linux zips on [GitHub Releases](https://github.com/Sun-flow/mech-game-ddev/releases/tag/v0.4.0) | not yet: free-for-all and round robin, the four-player fixes (2026-12-14) |
 
 Each released build gets a record in [releases/](releases/README.md); player-facing changes go in `PATCH_NOTES.md` at the repository root.
 
@@ -41,7 +41,7 @@ The first unticked box of [todo.md](todo.md).
 | Rendering | The OpenGL fallback's memory saws up to 737 MB on integrated graphics, over budget 7's 500 MB; Vulkan is flat | (2026-12-11) | FR |
 | Performance | No budget run on a reference-class machine | (2026-12-11) | FR, Not run |
 | Final review | Not run: a life-point ending between two machines, B7.2 to B7.6 walkthroughs, sections D to F | (2026-12-11) | [log](log/2026-12-11-1215-package-35-final-review.md) |
-| Release | Windows builds are unsigned, and 0.2.0 and 0.3.0 go to outside playtesters that way; Smart App Control refuses it | (2026-12-11) | [decision](decisions/2026-12-11-unsigned-playtest-build.md) |
+| Release | Windows builds are unsigned, and 0.2.0 to 0.4.0 go to outside playtesters that way; Smart App Control refuses it | (2026-12-11) | [decision](decisions/2026-12-11-unsigned-playtest-build.md) |
 | Release | The Linux zip needs glibc 2.39 or newer, as it was built on Ubuntu 24.04 | (2026-12-12) | [record](releases/0.3.0.md) |
 | Session | With three or more players, a client told `Gone` naming itself stays in the match | (2026-12-11) | [log](log/2026-12-11-0500-online-match-fixes.md) |
 | Feedback | The Feedback screen's look, F8 on screen, and a real browser and file manager starting from it have not been seen (AC69 to AC71 are playtest checks) | (2026-12-11) | [log](log/2026-12-11-1500-package-36-feedback.md) |
