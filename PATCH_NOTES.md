@@ -15,6 +15,13 @@ How these notes are kept:
 
 | Type | Area | Change |
 | --- | --- | --- |
+
+## 0.4.0 (2026-12-14)
+
+The third playtest build: matches for 4 and 8 players. Every player in a match needs 0.4.0.
+
+| Type | Area | Change |
+| --- | --- | --- |
 | New | Match | The lobby has a Mode setting: Duel (2 players), Free-for-all (4 players) or Round robin (8 players). The host can fill empty seats with "Add AI" and take them out with "Remove"; against the AI all three modes can be played offline. |
 | New | Screens | In a free-for-all or round robin, a Standings list at the upper left of the Build, Battle and Result screens shows every player's points or LP, highest first, marks who has locked in, and folds with a click; it starts folded while you build. A free-for-all's top bar shows everyone's points "of 3,000". |
 | New | Screens | In a round robin the Build screen says which board you fight on and against whom, and your field shows your opponent's earlier packs where they will stand. |
@@ -42,7 +49,7 @@ The known issues of 0.3.0 still apply, except that matches are no longer for 2 p
 
 | Area | Issue | Workaround |
 | --- | --- | --- |
-| Online | A 0.3.0 player and a player of this version cannot play each other. | Both download the new version. |
+| Online | A 0.3.0 player and a 0.4.0 player cannot play each other. | Both download 0.4.0. |
 | Screens | Replays saved by 0.3.0 are listed but cannot be watched. | None. |
 | Online | Larger matches have been played on one PC, not yet across four. | Report anything odd with Send feedback (F8). |
 
