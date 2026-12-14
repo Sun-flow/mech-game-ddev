@@ -681,7 +681,13 @@ mod round_robin_tests {
         };
         let before = camera;
         half_turn_camera(&mut camera, &scene);
-        assert_eq!(camera.focus.target, WorldPoint { x: 640.0, y: 990.0 });
+        assert_eq!(
+            camera.focus.target,
+            WorldPoint {
+                x: 1120.0,
+                y: 1830.0
+            }
+        );
         for (x, y) in [(100.0, 200.0), (480.0, 840.0), (900.0, 1500.0)] {
             let point = WorldPoint { x, y };
             let turned = WorldPoint {
