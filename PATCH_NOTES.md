@@ -17,7 +17,7 @@ How these notes are kept:
 | --- | --- | --- |
 | Changed | Screens | After you lock in, a free-for-all or round robin names who is still building ("Waiting for Beta and Delta"), and the Standings list marks who has locked in. The line no longer covers your gold or army value. |
 | Changed | Screens | Packs you buy drop with a little space around them, so their name labels no longer pile on top of each other. |
-| Changed | Camera | In a free-for-all the Build screen starts on your side of the field and each battle on the whole field; the Standings list starts folded while you build. Units stay at least a few pixels across when zoomed far out. |
+| Changed | Camera | In a free-for-all the Build screen starts on your side of the field and each battle on the whole field; the Standings list starts folded while you build. |
 | Changed | Screens | The lobby's Ready button always looks like a button and shows a tick while you are ready. |
 | Changed | Match | The round result stays up for 10 seconds instead of 4; Continue still moves on sooner. |
 | New | Screens | The lobby has a Mode setting: Duel (2 players), Free-for-all (4 players) or Round robin (8 players). The host can fill empty seats with "Add AI" and take them out with "Remove"; against the AI all three modes can be played offline. |

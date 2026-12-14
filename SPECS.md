@@ -1786,7 +1786,7 @@ Buttons and fields are 32 points high, and everything that can be clicked is at 
 Every screen keeps all controls visible and usable at every scale from 75% to 200% in a window of 1,280 x 720 logical pixels and larger; where a list does not fit (the shop, the tech cards, the key list, the settings) it scrolls, by wheel and by arrow keys, and panels may become narrower but never overlap.
 The wheel belongs to what is under the cursor: a panel, list or chart that scrolls takes it, also where it floats over the arena, such as the Build screen's selected-pack panel, and the camera does not zoom there (section 10.12; A123).
 The arena view takes the space the docked panels leave.
-Units are drawn at their true size, except that a unit whose radius would be drawn under 3 pixels (at 100% scale) is drawn with a radius of 3 pixels, so that a far zoom still shows each unit (a trial, Q323); nothing else enlarges them.
+Units are drawn at their true size at every zoom; nothing enlarges them.
 
 ### 10.14 Feedback
 
