@@ -637,13 +637,13 @@ mod tests {
 
     #[test]
     fn r8_24_a_box_on_the_edge_of_the_deploy_zone_is_inside() {
-        // Player 0's zone is x 0 to 480, y 0 to 1,680; the box is 20 x 20.
+        // Player 0's zone is x 0 to 720, y 0 to 2,520; the box is 20 x 20.
         let state = open_duel(0);
         for centre in [
             point(10, 10),
-            point(470, 10),
-            point(10, 1_670),
-            point(470, 1_670),
+            point(710, 10),
+            point(10, 2_510),
+            point(710, 2_510),
             point(400, 480),
         ] {
             assert_eq!(place(&state, 0, UnitKind::Sniper, centre), Ok(()));
@@ -656,11 +656,11 @@ mod tests {
         for centre in [
             nudged(point(10, 10), -1, 0),
             nudged(point(10, 10), 0, -1),
-            nudged(point(470, 1_670), 1, 0),
-            nudged(point(470, 1_670), 0, 1),
-            point(700, 480),
+            nudged(point(710, 2_510), 1, 0),
+            nudged(point(710, 2_510), 0, 1),
+            point(1_000, 480),
             point(-100, 480),
-            point(400, 2_000),
+            point(400, 3_000),
         ] {
             assert_eq!(
                 place(&state, 0, UnitKind::Sniper, centre),
@@ -672,15 +672,15 @@ mod tests {
 
     #[test]
     fn r8_24_each_player_places_in_their_own_zone() {
-        // Player 1's zone is x 480 to 960, y 0 to 1,680.
+        // Player 1's zone is x 720 to 1,440, y 0 to 2,520.
         let state = open_duel(0);
-        assert_eq!(place(&state, 1, UnitKind::Sniper, point(490, 10)), Ok(()));
+        assert_eq!(place(&state, 1, UnitKind::Sniper, point(730, 10)), Ok(()));
         assert_eq!(
-            place(&state, 1, UnitKind::Sniper, point(950, 1_670)),
+            place(&state, 1, UnitKind::Sniper, point(1_430, 2_510)),
             Ok(())
         );
         assert_eq!(
-            place(&state, 1, UnitKind::Sniper, nudged(point(490, 10), -1, 0)),
+            place(&state, 1, UnitKind::Sniper, nudged(point(730, 10), -1, 0)),
             Err(PlacementFault::OutsideDeployZone)
         );
         assert_eq!(
@@ -688,7 +688,7 @@ mod tests {
             Err(PlacementFault::OutsideDeployZone)
         );
         assert_eq!(
-            place(&state, 0, UnitKind::Sniper, point(490, 10)),
+            place(&state, 0, UnitKind::Sniper, point(730, 10)),
             Err(PlacementFault::OutsideDeployZone)
         );
     }
@@ -802,114 +802,161 @@ mod tests {
 
     #[test]
     fn r8_24_a_box_may_touch_a_walls_blocked_rectangle_but_not_overlap_it() {
-        // Centre block (480, 840, 40, 80), grown by 15: x 425 to 535, y 745
-        // to 935. The cells with their centres inside are columns 42 to 53
-        // and rows 74 to 93, so the blocked rectangle runs from (420, 740) to
-        // raw 1 short of (540, 940).
+        // Centre block (720, 1,260, 60, 120), grown by 15: x 645 to 795, y
+        // 1,125 to 1,395. The cells with their centres inside are columns 64
+        // to 79 and rows 112 to 139, so the blocked rectangle runs from (640,
+        // 1,120) to raw 1 short of (800, 1,400).
         let state = duel(WallLayoutId(1), 0);
-        // Left of it: the box ends at x 420.
-        assert_eq!(place(&state, 0, UnitKind::Sniper, point(410, 840)), Ok(()));
+        // Left of it: the box ends at x 640.
         assert_eq!(
-            place(&state, 0, UnitKind::Sniper, nudged(point(410, 840), 1, 0)),
-            Err(PlacementFault::OverlapsWall)
-        );
-        // Above it: the box ends at y 740.
-        assert_eq!(place(&state, 0, UnitKind::Sniper, point(440, 730)), Ok(()));
-        assert_eq!(
-            place(&state, 0, UnitKind::Sniper, nudged(point(440, 730), 0, 1)),
-            Err(PlacementFault::OverlapsWall)
-        );
-        // Right of it, for player 1: the rectangle's edge is raw 1 short of
-        // 540, so a box that starts there only touches it.
-        assert_eq!(place(&state, 1, UnitKind::Sniper, point(550, 840)), Ok(()));
-        assert_eq!(
-            place(&state, 1, UnitKind::Sniper, nudged(point(550, 840), -1, 0)),
+            place(&state, 0, UnitKind::Sniper, point(630, 1_260)),
             Ok(())
         );
         assert_eq!(
-            place(&state, 1, UnitKind::Sniper, nudged(point(550, 840), -2, 0)),
+            place(&state, 0, UnitKind::Sniper, nudged(point(630, 1_260), 1, 0)),
             Err(PlacementFault::OverlapsWall)
         );
-        // Below it: the same at y 940.
-        assert_eq!(place(&state, 1, UnitKind::Sniper, point(500, 950)), Ok(()));
+        // Above it: the box ends at y 1,120.
         assert_eq!(
-            place(&state, 1, UnitKind::Sniper, nudged(point(500, 950), 0, -2)),
+            place(&state, 0, UnitKind::Sniper, point(660, 1_110)),
+            Ok(())
+        );
+        assert_eq!(
+            place(&state, 0, UnitKind::Sniper, nudged(point(660, 1_110), 0, 1)),
+            Err(PlacementFault::OverlapsWall)
+        );
+        // Right of it, for player 1: the rectangle's edge is raw 1 short of
+        // 800, so a box that starts there only touches it.
+        assert_eq!(
+            place(&state, 1, UnitKind::Sniper, point(810, 1_260)),
+            Ok(())
+        );
+        assert_eq!(
+            place(
+                &state,
+                1,
+                UnitKind::Sniper,
+                nudged(point(810, 1_260), -1, 0)
+            ),
+            Ok(())
+        );
+        assert_eq!(
+            place(
+                &state,
+                1,
+                UnitKind::Sniper,
+                nudged(point(810, 1_260), -2, 0)
+            ),
+            Err(PlacementFault::OverlapsWall)
+        );
+        // Below it: the same at y 1,400.
+        assert_eq!(
+            place(&state, 1, UnitKind::Sniper, point(740, 1_410)),
+            Ok(())
+        );
+        assert_eq!(
+            place(
+                &state,
+                1,
+                UnitKind::Sniper,
+                nudged(point(740, 1_410), 0, -2)
+            ),
             Err(PlacementFault::OverlapsWall)
         );
         // On the wall itself, inside the zone.
         assert_eq!(
-            place(&state, 1, UnitKind::Sniper, point(490, 840)),
+            place(&state, 1, UnitKind::Sniper, point(730, 1_260)),
             Err(PlacementFault::OverlapsWall)
         );
     }
 
     #[test]
     fn r8_24_every_wall_of_the_layout_is_checked() {
-        // Two pillars: the blocked rectangles are x 430 to 530 with y 430 to
-        // 580 and y 1,100 to 1,250 (each far edge raw 1 short).
+        // Two pillars: the blocked rectangles are x 660 to 780 with y 650 to
+        // 860 and y 1,660 to 1,870 (each far edge raw 1 short).
         let state = duel(WallLayoutId(2), 0);
         assert_eq!(
-            place(&state, 0, UnitKind::Sniper, point(440, 504)),
+            place(&state, 0, UnitKind::Sniper, point(670, 756)),
             Err(PlacementFault::OverlapsWall)
         );
         assert_eq!(
-            place(&state, 0, UnitKind::Sniper, point(440, 1_176)),
+            place(&state, 0, UnitKind::Sniper, point(670, 1_764)),
             Err(PlacementFault::OverlapsWall)
         );
-        // A box that ends at x 430 touches the second pillar's rectangle; one
-        // between the pillars, at y 840, is clear of both.
+        // A box that ends at x 660 touches the second pillar's rectangle; one
+        // between the pillars, at y 1,260, is clear of both.
         assert_eq!(
-            place(&state, 0, UnitKind::Sniper, point(420, 1_176)),
+            place(&state, 0, UnitKind::Sniper, point(650, 1_764)),
             Ok(())
         );
-        assert_eq!(place(&state, 0, UnitKind::Sniper, point(440, 840)), Ok(()));
+        assert_eq!(
+            place(&state, 0, UnitKind::Sniper, point(670, 1_260)),
+            Ok(())
+        );
     }
 
     #[test]
     fn r8_24_walls_that_are_not_mirrored_block_each_side_differently() {
-        // Offset pair: (450, 672, 20, 60), grown by 15, is x 415 to 485, y
-        // 597 to 747 and blocks x 410 to 490, y 600 to 750; (510, 1,008, 20,
-        // 60) is x 475 to 545, y 933 to 1,083 and blocks x 470 to 550, y 930
-        // to 1,080 (each far edge raw 1 short). Both reach across the centre
-        // line at x 480.
+        // Offset pair: (675, 1,008, 30, 90), grown by 15, is x 630 to 720, y
+        // 903 to 1,113 and blocks x 630 to 720, y 900 to 1,110; (765, 1,512,
+        // 30, 90) is x 720 to 810, y 1,407 to 1,617 and blocks x 720 to 810,
+        // y 1,410 to 1,620 (each far edge raw 1 short). The upper wall stands
+        // in player 0's half and the lower one in player 1's, each reaching
+        // the centre line at x 720.
         let state = duel(WallLayoutId(4), 0);
-        // Player 0, left of the upper wall: the box ends at x 410.
-        assert_eq!(place(&state, 0, UnitKind::Sniper, point(400, 672)), Ok(()));
+        // Player 0, left of the upper wall: the box ends at x 630.
         assert_eq!(
-            place(&state, 0, UnitKind::Sniper, nudged(point(400, 672), 1, 0)),
-            Err(PlacementFault::OverlapsWall)
-        );
-        // Above the upper wall: the box ends at y 600.
-        assert_eq!(place(&state, 0, UnitKind::Sniper, point(440, 590)), Ok(()));
-        assert_eq!(
-            place(&state, 0, UnitKind::Sniper, nudged(point(440, 590), 0, 1)),
-            Err(PlacementFault::OverlapsWall)
-        );
-        // Player 0, left of the lower wall, which starts at x 470.
-        assert_eq!(
-            place(&state, 0, UnitKind::Sniper, point(460, 1_008)),
+            place(&state, 0, UnitKind::Sniper, point(620, 1_008)),
             Ok(())
         );
         assert_eq!(
-            place(&state, 0, UnitKind::Sniper, nudged(point(460, 1_008), 1, 0)),
+            place(&state, 0, UnitKind::Sniper, nudged(point(620, 1_008), 1, 0)),
             Err(PlacementFault::OverlapsWall)
         );
-        // Player 1: the upper wall reaches raw 1 short of x 490 in their half.
+        // Above the upper wall: the box ends at y 900.
+        assert_eq!(place(&state, 0, UnitKind::Sniper, point(670, 890)), Ok(()));
         assert_eq!(
-            place(&state, 1, UnitKind::Sniper, point(490, 672)),
+            place(&state, 0, UnitKind::Sniper, nudged(point(670, 890), 0, 1)),
             Err(PlacementFault::OverlapsWall)
         );
-        assert_eq!(place(&state, 1, UnitKind::Sniper, point(500, 672)), Ok(()));
+        // Player 0 beside the centre line: on the upper wall, and clear of
+        // the lower one, which starts at x 720.
         assert_eq!(
-            place(&state, 1, UnitKind::Sniper, nudged(point(500, 672), -2, 0)),
+            place(&state, 0, UnitKind::Sniper, point(710, 1_008)),
             Err(PlacementFault::OverlapsWall)
         );
-        // Between the two walls (y 750 to 930) and right of the upper one.
-        assert_eq!(place(&state, 1, UnitKind::Sniper, point(500, 840)), Ok(()));
-        // Right of the lower wall: the box starts at x 550.
         assert_eq!(
-            place(&state, 1, UnitKind::Sniper, point(560, 1_008)),
+            place(&state, 0, UnitKind::Sniper, point(710, 1_512)),
             Ok(())
+        );
+        // Player 1: the upper wall ends raw 1 short of x 720, so a box from
+        // the zone's edge only touches it; the lower wall is in their half.
+        assert_eq!(
+            place(&state, 1, UnitKind::Sniper, point(730, 1_008)),
+            Ok(())
+        );
+        assert_eq!(
+            place(&state, 1, UnitKind::Sniper, point(730, 1_512)),
+            Err(PlacementFault::OverlapsWall)
+        );
+        // Between the two walls (y 1,110 to 1,410).
+        assert_eq!(
+            place(&state, 1, UnitKind::Sniper, point(730, 1_260)),
+            Ok(())
+        );
+        // Right of the lower wall: the box starts at x 810.
+        assert_eq!(
+            place(&state, 1, UnitKind::Sniper, point(820, 1_512)),
+            Ok(())
+        );
+        assert_eq!(
+            place(
+                &state,
+                1,
+                UnitKind::Sniper,
+                nudged(point(820, 1_512), -2, 0)
+            ),
+            Err(PlacementFault::OverlapsWall)
         );
     }
 
@@ -935,11 +982,17 @@ mod tests {
 
     #[test]
     fn r8_24_without_a_wall_layout_no_wall_is_in_the_way() {
-        // Where the centre block's blocked rectangle (x 420 to 540, y 740 to
-        // 940) would be, on either side of the centre line.
+        // Where the centre block's blocked rectangle (x 640 to 800, y 1,120
+        // to 1,400) would be, on either side of the centre line.
         let state = open_duel(0);
-        assert_eq!(place(&state, 0, UnitKind::Sniper, point(440, 840)), Ok(()));
-        assert_eq!(place(&state, 1, UnitKind::Sniper, point(490, 840)), Ok(()));
+        assert_eq!(
+            place(&state, 0, UnitKind::Sniper, point(660, 1_260)),
+            Ok(())
+        );
+        assert_eq!(
+            place(&state, 1, UnitKind::Sniper, point(730, 1_260)),
+            Ok(())
+        );
     }
 
     #[test]
@@ -952,23 +1005,23 @@ mod tests {
     #[test]
     fn r8_24_the_zone_is_named_before_a_pack_and_a_pack_before_a_wall() {
         let mut state = duel(WallLayoutId(1), 0);
-        // The centre block's blocked rectangle is x 420 to 540, y 740 to 940.
-        // Strikers at (375, 840): x 340 to 410, clear of the wall at 420.
-        state.players[0].packs = vec![placed_pack(UnitKind::Striker, 0, 1, point(375, 840), 1)];
-        // x 465 to 485: over the zone's edge at 480 and over the wall.
+        // The centre block's blocked rectangle is x 640 to 800, y 1,120 to
+        // 1,400. Strikers at (595, 1,260): x 560 to 630, clear of the wall at
+        // 640.
+        state.players[0].packs = vec![placed_pack(UnitKind::Striker, 0, 1, point(595, 1_260), 1)];
+        // x 705 to 725: over the zone's edge at 720 and over the wall.
         assert_eq!(
-            place(&state, 0, UnitKind::Sniper, point(475, 840)),
+            place(&state, 0, UnitKind::Sniper, point(715, 1_260)),
             Err(PlacementFault::OutsideDeployZone)
         );
-        // x 395 to 465: over the placed pack and over the wall.
+        // x 615 to 685: over the placed pack and over the wall.
         assert_eq!(
-            place(&state, 0, UnitKind::Striker, point(430, 845)),
+            place(&state, 0, UnitKind::Striker, point(650, 1_265)),
             Err(PlacementFault::OverlapsPack)
         );
-        // x 410 to 480: it touches the pack and the zone's edge, and is over
-        // the wall only.
+        // x 630 to 700: it touches the pack, and is over the wall only.
         assert_eq!(
-            place(&state, 0, UnitKind::Striker, point(445, 840)),
+            place(&state, 0, UnitKind::Striker, point(665, 1_260)),
             Err(PlacementFault::OverlapsWall)
         );
     }
@@ -1127,12 +1180,12 @@ mod tests {
             validate_plan(&state, Slot(0), &plan(&[of_slot_1], &[])),
             rejected(PlanFault::UnitId, Some(0))
         );
-        let of_slot_0 = planned_pack(UnitKind::Sniper, 0, 1, point(700, 100));
+        let of_slot_0 = planned_pack(UnitKind::Sniper, 0, 1, point(1_000, 100));
         assert_eq!(
             validate_plan(&state, Slot(1), &plan(&[of_slot_0], &[])),
             rejected(PlanFault::UnitId, Some(0))
         );
-        let own = planned_pack(UnitKind::Sniper, 1, 1, point(700, 100));
+        let own = planned_pack(UnitKind::Sniper, 1, 1, point(1_000, 100));
         assert_eq!(own.first_unit_id, UnitId(0x0100_0001));
         assert_eq!(validate_plan(&state, Slot(1), &plan(&[own], &[])), Ok(900));
     }
@@ -1327,15 +1380,15 @@ mod tests {
 
     #[test]
     fn r8_22_step_3_a_pack_on_or_too_close_to_a_wall_is_refused() {
-        // Centre block: blocked from x 420 on, for y 740 to 940 (see the
+        // Centre block: blocked from x 640 on, for y 1,120 to 1,400 (see the
         // placement tests).
         let state = duel(WallLayoutId(1), 1_000);
         assert_eq!(
-            validate_plan(&state, Slot(0), &plan(&[sniper(1, point(440, 840))], &[])),
+            validate_plan(&state, Slot(0), &plan(&[sniper(1, point(660, 1_260))], &[])),
             rejected(PlanFault::Placement(PlacementFault::OverlapsWall), Some(0))
         );
         assert_eq!(
-            validate_plan(&state, Slot(0), &plan(&[sniper(1, point(410, 840))], &[])),
+            validate_plan(&state, Slot(0), &plan(&[sniper(1, point(630, 1_260))], &[])),
             Ok(900)
         );
     }

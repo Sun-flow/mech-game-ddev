@@ -147,8 +147,8 @@ fn to_the_end(name: &'static str, match_state: &MatchState, round_seed: u64) -> 
     }
 }
 
-/// Places `kinds` for `slot` in one column at `x`, centred on y = 840 (the
-/// middle of the duel arena), `gap` apart.
+/// Places `kinds` for `slot` in one column at `x`, centred on y = 1,260
+/// (the middle of the duel arena), `gap` apart.
 fn place_column(
     state: &mut MatchState,
     slot: Slot,
@@ -160,7 +160,7 @@ fn place_column(
     // At most 6 packs, so these are small whole numbers.
     let count = kinds.len() as i32;
     for (&kind, i) in kinds.iter().zip(0i32..) {
-        let y = 840 + gap * i - gap * (count - 1) / 2;
+        let y = 1_260 + gap * i - gap * (count - 1) / 2;
         place_pack(state, slot, kind, point(x, y), rotated);
     }
 }
@@ -170,7 +170,7 @@ fn place_column(
 /// 100 from the middle line of the arena; the n-th duel has round seed n.
 fn kind_duel(duel: &KindDuel, n: u64) -> Scenario {
     let mut state = new_match(LayoutId::Duel, WallLayoutId::NONE);
-    for (slot, kind, x) in [(Slot(0), duel.left, 380), (Slot(1), duel.right, 580)] {
+    for (slot, kind, x) in [(Slot(0), duel.left, 620), (Slot(1), duel.right, 820)] {
         let packs = KIND_DUEL_GOLD / pack(kind).cost;
         let kinds = vec![kind; packs as usize];
         place_column(&mut state, slot, &kinds, x, 60, false);
@@ -185,12 +185,12 @@ fn kind_duel(duel: &KindDuel, n: u64) -> Scenario {
 fn tech_trial(name: &'static str, kind: UnitKind) -> Scenario {
     let mut state = new_match(LayoutId::Duel, WallLayoutId::NONE);
     own_every_tech_of(&mut state, Slot(0), kind);
-    place_column(&mut state, Slot(0), &[kind; 3], 380, 150, true);
+    place_column(&mut state, Slot(0), &[kind; 3], 620, 150, true);
     place_column(
         &mut state,
         Slot(1),
         &[Striker, Artillery, Chaff, Bruiser],
-        600,
+        840,
         100,
         false,
     );
@@ -208,7 +208,7 @@ fn wall_trial(name: &'static str, walls: WallLayoutId) -> Scenario {
         let x = 120 + 180 * (i % 2);
         let y = 240 + 200 * (i / 2) + 100 * (i % 2);
         place_pack(&mut state, Slot(0), kind, point(x, y), false);
-        place_pack(&mut state, Slot(1), kind, point(960 - x, y), false);
+        place_pack(&mut state, Slot(1), kind, point(1_440 - x, y), false);
     }
     to_the_end(name, &state, 200 + u64::from(walls.0))
 }

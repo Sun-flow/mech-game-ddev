@@ -131,7 +131,7 @@ pub fn match_camera_scene(in_match: &MatchView<'_>, board: Option<u8>) -> Option
 }
 
 /// A point turned a half turn about the centre of the scene's arena: R16.6's
-/// (x, y) to (960 - x, 1,680 - y) on the duel arena.
+/// (x, y) to (1,440 - x, 2,520 - y) on the duel arena.
 fn half_turn(scene: &camera::Scene, point: WorldPoint) -> WorldPoint {
     WorldPoint {
         x: scene.arena.min.x + scene.arena.max.x - point.x,

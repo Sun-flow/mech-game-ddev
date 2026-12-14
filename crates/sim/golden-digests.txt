@@ -1,14 +1,14 @@
-digest duel-2000 0 f4b9e6e78258586ebf0980e1683825c2
-digest duel-2000 30 e1d970c6857961afc55cb56204708ed7
-digest duel-2000 60 589759efcb967481dc64a4977e36c9b6
-digest duel-2000 90 7faf6da1406edf34c5ae61b41c88f3be
-digest duel-2000 120 52b5b4f110709598345598a62ca1f5f5
-digest duel-2000 150 9649b90c9dbce851d980d12cb8556bbf
-digest duel-2000 180 72156d84760b71df7b84aa35e683a125
-digest duel-2000 210 660f34697b5c048ae3e8d6c6146ac0f5
-digest duel-2000 240 2759ad6ee571f6c16bed52780e3f9a7d
-digest duel-2000 270 9ac317441798a0d92e98ab94b655fa38
-digest duel-2000 300 21a417530e246f332e2dbd4264e927a5
+digest duel-2000 0 00d2a9fe3db1fda81b96ce7e78eddc62
+digest duel-2000 30 2678bd953dcd54ff74038019ad2150f9
+digest duel-2000 60 8d5e36d73b23e130c6dbaf75f569f93e
+digest duel-2000 90 5672a61db910faf6903255dfddb70e2b
+digest duel-2000 120 e2d84c422bba171c333f505ffec351bc
+digest duel-2000 150 72ce8d6434339faa47f603157ce412d4
+digest duel-2000 180 1b235a5b056ea8ea8898d65479834fd0
+digest duel-2000 210 66bffe9c17f8aa7cbf2289ec15ef6ff6
+digest duel-2000 240 1fca5cd9cc1b7fb77accfbd611fb0447
+digest duel-2000 270 16808f0a27c165be5c2bd8fbfd329371
+digest duel-2000 300 a1e67956ebe572c7c4186e233e116917
 result duel-2000 300 stopped -
 digest ffa-5000 0 ac553359d013dcc83ed03f36b76efa76
 digest ffa-5000 30 bb8671ba1c50c843e45284478b4499c4
@@ -52,855 +52,906 @@ digest ffa-8 780 9143cd943dd2aa5973c47f9b2f9ab37c
 digest ffa-8 810 e902c2a95a928d2d7f32f6d9e03e8899
 digest ffa-8 828 6d7d4276f69b9598f75d08080a7b6083
 result ffa-8 828 win 7
-digest kinds-striker-vs-sentinel 0 7927368f671961a2fc1e1b857e41d1d5
-digest kinds-striker-vs-sentinel 30 509e074bcf4d836c838fc1f5872d6e1f
-digest kinds-striker-vs-sentinel 60 7282cbe73985fb94fb33ac37526839a8
-digest kinds-striker-vs-sentinel 90 a79e1d9e6b5f0732646237f6df0ed4f8
-digest kinds-striker-vs-sentinel 120 5869e28b2608641095cab97704c96cc9
-digest kinds-striker-vs-sentinel 150 2fdcf99b33493e0b237e5a8b0594486b
-digest kinds-striker-vs-sentinel 180 17ede7651b546cbed472e0eae97dbfa4
-digest kinds-striker-vs-sentinel 210 c96e773a88119854e394d2c8d95cd907
-digest kinds-striker-vs-sentinel 240 1f494ccb408a3eb2bc9362b937853386
-digest kinds-striker-vs-sentinel 248 253fc7168952abf970083f1c465bafbf
+digest kinds-striker-vs-sentinel 0 fd0b2c936990b610e5a904c8859567e1
+digest kinds-striker-vs-sentinel 30 d712b2397e09f05c9687a739a2d29e76
+digest kinds-striker-vs-sentinel 60 a704d737cd032394c051e219ff553bf2
+digest kinds-striker-vs-sentinel 90 dc20216e45a79a66f3777069ea81f20b
+digest kinds-striker-vs-sentinel 120 14a0831385152fc3195c8b98747e951f
+digest kinds-striker-vs-sentinel 150 c6452f503b4b027eddb9425d36f1c881
+digest kinds-striker-vs-sentinel 180 5003614975a234af9d50c914a465cb55
+digest kinds-striker-vs-sentinel 210 8ebced79f11ff7f9d85b425a30218990
+digest kinds-striker-vs-sentinel 240 361683a08cd56f5039961216581ea18a
+digest kinds-striker-vs-sentinel 248 14d654eb5ead7a7c7f80f46d556fe876
 result kinds-striker-vs-sentinel 248 win 0
-digest kinds-striker-vs-ranger 0 86729fa0cd321e057d2d9f90f26fc714
-digest kinds-striker-vs-ranger 30 a04762ca7018f6a0ed13e2e5ae220c29
-digest kinds-striker-vs-ranger 60 bf303b9c15b43551cd10f46ae42ea0d7
-digest kinds-striker-vs-ranger 90 1d7c5f54354c646f1c97f3bd2dedb927
-digest kinds-striker-vs-ranger 120 2c4cd55fe34dd1f9d40de75f2564f734
-digest kinds-striker-vs-ranger 150 fd07bd8720be27bdf600553c06bc1aa3
-digest kinds-striker-vs-ranger 180 6f2fe7e79b029a8949f2c426e45c3aee
+digest kinds-striker-vs-ranger 0 8bee46a06d8183dc9fb2b170e46b8da3
+digest kinds-striker-vs-ranger 30 6590e44cdf52344d95d068be7a095c02
+digest kinds-striker-vs-ranger 60 5cd2f0f00ae4e3e9e6122481f1e16323
+digest kinds-striker-vs-ranger 90 cd73f25576a5a32f11100bbf9e5be7a1
+digest kinds-striker-vs-ranger 120 078184b59af29fdb5df24dd7cc7a8c2e
+digest kinds-striker-vs-ranger 150 0879e571074990669f98f5a06327c5d6
+digest kinds-striker-vs-ranger 180 99df373fba20b279cca574530b6fcdfd
 result kinds-striker-vs-ranger 180 win 1
-digest kinds-striker-vs-scout 0 90cdd5ef2051c0a40788f15bd92fa1e6
-digest kinds-striker-vs-scout 30 64996f8563f8cf57053b70701d2aacd3
-digest kinds-striker-vs-scout 60 7b286cd1b41fd49c09cadb06b8c4d8ef
-digest kinds-striker-vs-scout 86 fdac17442eff49422e3fa922508329b2
+digest kinds-striker-vs-scout 0 7eeb375fdb2ef50e695eb82590617316
+digest kinds-striker-vs-scout 30 17202e25ff66a6e6e7e3544cdd28f11a
+digest kinds-striker-vs-scout 60 1a97a1ea358639e67d1d024d93bd1409
+digest kinds-striker-vs-scout 86 ac7fa30a8c25c0ae46611736034a14e1
 result kinds-striker-vs-scout 86 win 1
-digest kinds-sentinel-vs-ranger 0 0c8928e6883fcf1a2ba26d4caaa6ed04
-digest kinds-sentinel-vs-ranger 30 438bcbbe3fa312e87ece7bdf95479d4d
-digest kinds-sentinel-vs-ranger 60 1e2b4e6a3376eb286ea672645776a19b
-digest kinds-sentinel-vs-ranger 90 28208f69e0de6bde66c33ee6d4cb59d6
-digest kinds-sentinel-vs-ranger 120 29cf6dace723b5a892e02a71423ee986
-digest kinds-sentinel-vs-ranger 150 d5f92c61bd6b9d54e58d6ee12dab74a1
-digest kinds-sentinel-vs-ranger 180 00284fac4c5c8bc4da18eb6f0c35c67d
-digest kinds-sentinel-vs-ranger 210 f2f6f18f9e0d2ec1032f589233566893
-digest kinds-sentinel-vs-ranger 240 3cefbf7c44b33bbffd412e1f58319e8e
-digest kinds-sentinel-vs-ranger 270 3acfc957460c2e79eb272db417b368dd
-digest kinds-sentinel-vs-ranger 300 0148ce6b330e46f0035421ef210314fb
-digest kinds-sentinel-vs-ranger 330 dc9529dcd420cd9130e86506dd5fe176
-digest kinds-sentinel-vs-ranger 360 1766a7c4fa3b19a462d5e2e6ecd86dd9
-digest kinds-sentinel-vs-ranger 390 61529598cdeac7d1e4a07666cfe6e3cf
-digest kinds-sentinel-vs-ranger 420 093bf8f17e3feb6d981ff96391173a09
-digest kinds-sentinel-vs-ranger 450 012c87dc3e2458246eefe240aaa7397d
-digest kinds-sentinel-vs-ranger 480 9b0d3701abb198a95019be1d746ef7f5
-digest kinds-sentinel-vs-ranger 510 6801574e3b800763d8e8144b1257e02a
-digest kinds-sentinel-vs-ranger 525 484caa626c8585dccc7be656ef30a43b
+digest kinds-sentinel-vs-ranger 0 51af4966c2a9efd7b8c1311370f996dc
+digest kinds-sentinel-vs-ranger 30 6ebbac59b6a06ac273829b1af698556c
+digest kinds-sentinel-vs-ranger 60 8b453bae91edcc663663bc82c07e0153
+digest kinds-sentinel-vs-ranger 90 194b8ebd300f86259d74ff29172353f1
+digest kinds-sentinel-vs-ranger 120 5659003d87e0a33a19dd7ab1413478b3
+digest kinds-sentinel-vs-ranger 150 bda533bbca07343e46d2fc76e0b3a7c2
+digest kinds-sentinel-vs-ranger 180 13dff4381634221405e8c5f1e45f6526
+digest kinds-sentinel-vs-ranger 210 a715201e27b817680cfb1d9a2ea75004
+digest kinds-sentinel-vs-ranger 240 b2e05d76223e9659a12c3868d5a6a1fb
+digest kinds-sentinel-vs-ranger 270 869c206977c5eeffde9f7f4afcf5b5a8
+digest kinds-sentinel-vs-ranger 300 53fbfc6279797c1001941c21ff807612
+digest kinds-sentinel-vs-ranger 330 534e925243bbf4a5ac11198b5e293774
+digest kinds-sentinel-vs-ranger 360 36021ee616d69de9503495fcbe68718e
+digest kinds-sentinel-vs-ranger 390 a1bd18ba9f63999d373174f08e1ba519
+digest kinds-sentinel-vs-ranger 420 2f861be9e43bbbe9f045dd3e5696f914
+digest kinds-sentinel-vs-ranger 450 ac3c81842db153a1fd771397a1cbca4e
+digest kinds-sentinel-vs-ranger 480 f423ae46034dd6da7843c3cc7f53055f
+digest kinds-sentinel-vs-ranger 510 9b7ff95f6158a8b255acf0370570e7b2
+digest kinds-sentinel-vs-ranger 525 9fa12c40e58f427d49bf11e4e602a0a7
 result kinds-sentinel-vs-ranger 525 win 1
-digest kinds-sentinel-vs-scout 0 f6261dfe8c9bfdda93473c1ff91692cb
-digest kinds-sentinel-vs-scout 30 c7e9d9b95d3b52c588d856697eee8eea
-digest kinds-sentinel-vs-scout 60 e59f99348472a5535744aad7a0db45a5
-digest kinds-sentinel-vs-scout 90 d6724c7c0d621d7e34a075074c1fb6be
-digest kinds-sentinel-vs-scout 120 527a042354bb52e6623f8aa86f839752
-digest kinds-sentinel-vs-scout 150 dc36e0df597d3729549a799aa04c32e1
-digest kinds-sentinel-vs-scout 180 bcd47cf932ec126706f6c32761f76baa
-digest kinds-sentinel-vs-scout 210 0222a35ef3a7d3a6758242da52977bea
-digest kinds-sentinel-vs-scout 240 c23f8dcbd8ac6b74f1d0159e465008ac
-digest kinds-sentinel-vs-scout 270 bed3ad67d6c82e8415b8f6ef7f1ac656
-digest kinds-sentinel-vs-scout 300 2bf4f43ecbcbf84958a563c833981629
-digest kinds-sentinel-vs-scout 330 92ef5841fdd69b40696e561e01eb3263
-digest kinds-sentinel-vs-scout 360 55c41fda169a152aa33b586735696e5d
-digest kinds-sentinel-vs-scout 390 0d5226c38c3b3f2cafe65da0c4884a13
-digest kinds-sentinel-vs-scout 420 d88fe57ce368ceb93eb8f13a9ca4a7fb
-digest kinds-sentinel-vs-scout 450 7709fbd1824bb118e330951181f4f95f
-digest kinds-sentinel-vs-scout 480 2cc317f8e2d424a2ba22e873dca9a5aa
-digest kinds-sentinel-vs-scout 510 8f35a53d6d6fe87bd196a757faed7497
-digest kinds-sentinel-vs-scout 540 a3bfa4618fc2c99a999e8b72893f89dd
-digest kinds-sentinel-vs-scout 570 61e0524732596a9f86dc3e4d3616e591
-digest kinds-sentinel-vs-scout 598 689fa73e99c18e36fd4aa8c29dc81e66
+digest kinds-sentinel-vs-scout 0 4aa959a3fe9e30cf0177c2aec1f443c7
+digest kinds-sentinel-vs-scout 30 1d79481942d582b4fc15209e40e4b98a
+digest kinds-sentinel-vs-scout 60 0a6b3b0312c0e6f119d4d064f02e82c3
+digest kinds-sentinel-vs-scout 90 f94f59de42c8006b0f5880a07c31331f
+digest kinds-sentinel-vs-scout 120 0d028fa73b78e9f85535040a65909153
+digest kinds-sentinel-vs-scout 150 6f90b55fbf2b7dd83a38a33100d4fea4
+digest kinds-sentinel-vs-scout 180 2d99c7e458d7b3061698f44943c86334
+digest kinds-sentinel-vs-scout 210 96804853c2376f8afe18a77783af6852
+digest kinds-sentinel-vs-scout 240 8ce1243af6a38b9735e395ec01e2625a
+digest kinds-sentinel-vs-scout 270 9599b2a5ee07ffeea9ebc8b28ab94960
+digest kinds-sentinel-vs-scout 300 cebce9e18e4c8a16655227230947b454
+digest kinds-sentinel-vs-scout 330 f799bb14c253e3ff887fdaae843ef7b8
+digest kinds-sentinel-vs-scout 360 6df7f601826b0367e5e6922ae5092559
+digest kinds-sentinel-vs-scout 390 e36f2b22ca44901afe871602e1b1558f
+digest kinds-sentinel-vs-scout 420 7ac365411de68d9678cdcdff5ebde2dc
+digest kinds-sentinel-vs-scout 450 f2f1827f0be59c674dc4a2663cc2d946
+digest kinds-sentinel-vs-scout 480 b8b7f439b3c8e06793f121fcb38d39f9
+digest kinds-sentinel-vs-scout 510 ff6ee87e9308c13159e6a87b0115733d
+digest kinds-sentinel-vs-scout 540 1fc57d527ea780d9260b1c7ca6a826bf
+digest kinds-sentinel-vs-scout 570 b139d20faa8ea6fc9c487622b3d05ddd
+digest kinds-sentinel-vs-scout 598 f52db20ce3424c3b58d9c7e8e08a33a9
 result kinds-sentinel-vs-scout 598 win 0
-digest kinds-sentinel-vs-bruiser 0 2f697fee4ebe0f3b3296e5e1a6821ff6
-digest kinds-sentinel-vs-bruiser 30 c3ad738936d99008b5c367f0461919bc
-digest kinds-sentinel-vs-bruiser 60 135e77c1e6cabaca6e5b69ae6eff5333
-digest kinds-sentinel-vs-bruiser 90 830c911f0122cd050931b630204768b5
-digest kinds-sentinel-vs-bruiser 120 368b311b56c8536608d4b4c9061efd1a
-digest kinds-sentinel-vs-bruiser 150 a8a09dfb83cf05008c71c6a6fd18da99
-digest kinds-sentinel-vs-bruiser 180 e1249e0cc098e97ef995e4dfd22bd1f3
-digest kinds-sentinel-vs-bruiser 210 1ea0259a77b08a11ffd00b4348fd220b
-digest kinds-sentinel-vs-bruiser 240 79d18a80b342d26df094a349d262a820
-digest kinds-sentinel-vs-bruiser 270 a59b06b6b8c666920ae7a803ba93e699
-digest kinds-sentinel-vs-bruiser 300 2c61cc0827fa23ed8c7607d6bbd3097c
-digest kinds-sentinel-vs-bruiser 330 7fe5185b99cd02b1e518dd732b819f97
-digest kinds-sentinel-vs-bruiser 360 86768203eddf352cd239b9f866ed9803
-digest kinds-sentinel-vs-bruiser 390 de88ecd528621f82d92f64585d1c9c28
-digest kinds-sentinel-vs-bruiser 420 6f19cf320660d92788aa9711681576f4
-digest kinds-sentinel-vs-bruiser 450 85409d501600322126fb9bec0402bf09
-digest kinds-sentinel-vs-bruiser 480 646afef096c007bac499b397a6147717
-digest kinds-sentinel-vs-bruiser 510 8ddbb1855eea0fdb6005032841616b62
-digest kinds-sentinel-vs-bruiser 540 9e41bf82e106610c7da7d97e15c19dfd
-digest kinds-sentinel-vs-bruiser 570 5fdaf8e6211f709e48a3fb178d54b945
-digest kinds-sentinel-vs-bruiser 600 a90895f1b18c62eeb7503f52bc212c05
-digest kinds-sentinel-vs-bruiser 630 ca130594d5265c673ddfee17cb95d842
-digest kinds-sentinel-vs-bruiser 660 80f47f1d317620f965b071cf35181893
-digest kinds-sentinel-vs-bruiser 690 80a54202781d57552c15813b734781f3
-digest kinds-sentinel-vs-bruiser 720 dc7c395bba11102a454bac41e305e248
-digest kinds-sentinel-vs-bruiser 750 a585bd3efe7300d18f9f69121148f5f2
-digest kinds-sentinel-vs-bruiser 780 f329a036ad9874a5341546bdd89231fe
-digest kinds-sentinel-vs-bruiser 810 c168e7cb24e0bb48f072bd2801fa4e13
-digest kinds-sentinel-vs-bruiser 840 cbdf169489bbbfc9ecd6b1f81da25213
-digest kinds-sentinel-vs-bruiser 870 54e5515bea714747301f15fadd3b1aa6
-digest kinds-sentinel-vs-bruiser 890 07d49ab4f3b59191a1a8087a8afbbfaa
+digest kinds-sentinel-vs-bruiser 0 30a934e09d383aae5a69c1dd0f1b5b85
+digest kinds-sentinel-vs-bruiser 30 89ee2899040e7504ad91c53ca5457a3c
+digest kinds-sentinel-vs-bruiser 60 6115fa932232cb6765b3ed5e2a06ac2b
+digest kinds-sentinel-vs-bruiser 90 2461dfa8879a5e49d58000c9aeed3131
+digest kinds-sentinel-vs-bruiser 120 a508a49b9691773d28273bb3cd725770
+digest kinds-sentinel-vs-bruiser 150 7b08e67fd0f0ad6419c2f70177318cd0
+digest kinds-sentinel-vs-bruiser 180 da78570b7704a94dba4ceb3881530b03
+digest kinds-sentinel-vs-bruiser 210 e1a53954d6461440d34630b61fa1f9bb
+digest kinds-sentinel-vs-bruiser 240 749711e0a229cf13f4e420e27377a7b3
+digest kinds-sentinel-vs-bruiser 270 54f5e0fae1d4fb8dd0d2de212d909ee6
+digest kinds-sentinel-vs-bruiser 300 4845d189606b3ac829e26bedcf64aaf8
+digest kinds-sentinel-vs-bruiser 330 033484ce771dc763863fe133f2175e24
+digest kinds-sentinel-vs-bruiser 360 71c06be9194796c75bc1371e7bb02f35
+digest kinds-sentinel-vs-bruiser 390 630f8beb1cc01285340c4958675b1c76
+digest kinds-sentinel-vs-bruiser 420 cd164d3979c315c1d9467e89825ffb7f
+digest kinds-sentinel-vs-bruiser 450 4f04d49bd6b9961009c4872142777562
+digest kinds-sentinel-vs-bruiser 480 913d67d3a5185be4e0c9897202818ebb
+digest kinds-sentinel-vs-bruiser 510 9f140144aeeb769a9bb6cd62c7cc75a6
+digest kinds-sentinel-vs-bruiser 540 371eb0c18e50dcca7f61c653eb90fff6
+digest kinds-sentinel-vs-bruiser 570 86a687b769128bd54f0bd342ec37dbdd
+digest kinds-sentinel-vs-bruiser 600 d23dfb991e28a25110aef989aa6783c1
+digest kinds-sentinel-vs-bruiser 630 354f1c462f38ee3bae86fea6370efca4
+digest kinds-sentinel-vs-bruiser 660 289e0a9f77a9c4089a34b4edf63efa0e
+digest kinds-sentinel-vs-bruiser 690 13d7b50365b0e0731f87ad95ec2caa9e
+digest kinds-sentinel-vs-bruiser 720 8015909c546ce40d6cac0c31eb106d8f
+digest kinds-sentinel-vs-bruiser 750 5c6fd85ed338d0bcc82d332290ab4de9
+digest kinds-sentinel-vs-bruiser 780 fa28e20d3f38d2ed60f33a59c32d6d01
+digest kinds-sentinel-vs-bruiser 810 45c267a2f41f1def2001c5ac9375a586
+digest kinds-sentinel-vs-bruiser 840 954c10de9034a539b86a0ad4eb383406
+digest kinds-sentinel-vs-bruiser 870 91fab6752fea588097b95787c4e61400
+digest kinds-sentinel-vs-bruiser 890 b002d3d866a69bdf5d31e5dc5cc3e7f8
 result kinds-sentinel-vs-bruiser 890 win 1
-digest kinds-ranger-vs-scout 0 913b3ebfa28f81da7e99661a6d1f832f
-digest kinds-ranger-vs-scout 30 98e9dc11888e81e7e4ccaf06d0d94324
-digest kinds-ranger-vs-scout 60 0c878c98f6135cbe5c04ee00080574c2
-digest kinds-ranger-vs-scout 90 8162f4994d41ced4f2b4c403e2b14319
-digest kinds-ranger-vs-scout 120 1e749320ea0f9355e8dea29c07de7382
-digest kinds-ranger-vs-scout 127 99ffe07589d3a57cfb9f660eaf5de808
+digest kinds-ranger-vs-scout 0 b2075647251b2600199d4fe41d482f6b
+digest kinds-ranger-vs-scout 30 ca2dfffedd6ed71f061834fd7ff322b3
+digest kinds-ranger-vs-scout 60 4a40d27520217bf0a1fb3328e5ac5d0c
+digest kinds-ranger-vs-scout 90 9ba116d2506b66dccd8c53c6ef317c43
+digest kinds-ranger-vs-scout 120 ceef69ccf87fb853157b9d31219eb14d
+digest kinds-ranger-vs-scout 127 87e02c1b6c773b1cb20223026cf9bba8
 result kinds-ranger-vs-scout 127 win 1
-digest kinds-ranger-vs-bruiser 0 167bf9b3856b85db3423d4c9f4739133
-digest kinds-ranger-vs-bruiser 30 f2454acd2c9be49477f397619c99dc0d
-digest kinds-ranger-vs-bruiser 60 d107d80f47b90e28391ee48c118b7239
-digest kinds-ranger-vs-bruiser 90 ec09139f548c74205f35b2734663f24b
-digest kinds-ranger-vs-bruiser 120 71ff5aaed02c777cefa389c981c511e2
-digest kinds-ranger-vs-bruiser 150 6276d85f4af8775c4cf5ecb876c085e5
-digest kinds-ranger-vs-bruiser 180 b5786e2629ac1ec31081098edee77641
-digest kinds-ranger-vs-bruiser 210 f552e2bf12874bb78b08d6efb3c71dee
-digest kinds-ranger-vs-bruiser 240 d2862a9a84c980b3d0a53ce3bfdc9e6c
-digest kinds-ranger-vs-bruiser 270 3c39ce31d6b4f3c0f22fc73e41964241
-digest kinds-ranger-vs-bruiser 277 45eb2f9346fe29b311f40d4ad9847bb2
+digest kinds-ranger-vs-bruiser 0 a6212ef9d7619220932e111ba69f43cc
+digest kinds-ranger-vs-bruiser 30 aadf4edc6519da52f96c23533b995e0b
+digest kinds-ranger-vs-bruiser 60 edc1fd1063a5e3e526e57061ceb6e967
+digest kinds-ranger-vs-bruiser 90 e6a83dd900780a1d4a26042beb867af3
+digest kinds-ranger-vs-bruiser 120 a58f6a1efb3d1e7edbd26e25f34f96cb
+digest kinds-ranger-vs-bruiser 150 043488de7d665b0d2c7f1d1846065bfd
+digest kinds-ranger-vs-bruiser 180 59ed109a26a8d02634346d014ab27a4a
+digest kinds-ranger-vs-bruiser 210 63733615f93526d94df01628379f1f71
+digest kinds-ranger-vs-bruiser 240 e79f1e0081f457c478e925cf0cc0546c
+digest kinds-ranger-vs-bruiser 270 b31bc86070b9cbd873a1a9310212761d
+digest kinds-ranger-vs-bruiser 277 3667eeb14a534e7f0b894b83df7c3d5a
 result kinds-ranger-vs-bruiser 277 win 1
-digest kinds-ranger-vs-artillery 0 2b02e447f25b0cbf14657ea75c0b6f0c
-digest kinds-ranger-vs-artillery 30 00383faa7371f4563e502adff5bfc803
-digest kinds-ranger-vs-artillery 60 b9a8528b165414957d84d869b09534ac
-digest kinds-ranger-vs-artillery 90 5b6bc925c0b54cec211d3c4a775b9209
-digest kinds-ranger-vs-artillery 97 90e84b8436c3cfc4084ef13bd4892979
+digest kinds-ranger-vs-artillery 0 2224a720518ca0e3df4de37d026df34e
+digest kinds-ranger-vs-artillery 30 8e1157b7c758f8dba37f14333b00eb20
+digest kinds-ranger-vs-artillery 60 9271dcfad832d732ecb9f27cf91f51f6
+digest kinds-ranger-vs-artillery 90 127212326a19fd74483cab60433a3983
+digest kinds-ranger-vs-artillery 97 4aaff99e69ac4f066e2e75b26bef504d
 result kinds-ranger-vs-artillery 97 win 0
-digest kinds-scout-vs-bruiser 0 b3e7dce8570a6dc7869637a5cf73e105
-digest kinds-scout-vs-bruiser 30 2a9b773ef078c8129664c348acf027f9
-digest kinds-scout-vs-bruiser 60 fd0802aeabfa0fe359e69b8df0f5f83e
-digest kinds-scout-vs-bruiser 90 32250f55ba95ac6ed9ff67b4395da08e
-digest kinds-scout-vs-bruiser 120 0c87968ff7ca947c71c1034276f1e732
-digest kinds-scout-vs-bruiser 145 10f0902519788ded991db23612c60d80
+digest kinds-scout-vs-bruiser 0 7d80b45504159caa5b39939486f3fc72
+digest kinds-scout-vs-bruiser 30 988dc4e4b825e7e1d94084879ef7483c
+digest kinds-scout-vs-bruiser 60 9b05afb31fbb6e4405b124be8af32dd5
+digest kinds-scout-vs-bruiser 90 ff1756faaca455ba2d1519c1f3f9c106
+digest kinds-scout-vs-bruiser 120 f138ebaf119d31d11222ff6545f1b581
+digest kinds-scout-vs-bruiser 145 b550b9b7f99bec363961bfdcd63b4cc0
 result kinds-scout-vs-bruiser 145 win 0
-digest kinds-scout-vs-artillery 0 195a7e8fe80ad9038386fe65639ff301
-digest kinds-scout-vs-artillery 30 971e803dca7b5bbbeb83268f76d05af5
-digest kinds-scout-vs-artillery 60 19d19ebd9b4a793a871da56facb74800
-digest kinds-scout-vs-artillery 90 3399dffd0ce3952c36be2b6c0a2b6768
+digest kinds-scout-vs-artillery 0 309f154f64e5feccc84d35a110e9a1bb
+digest kinds-scout-vs-artillery 30 ed6b7296d342a9833f9159eab159e4b5
+digest kinds-scout-vs-artillery 60 aef61b8e1a3a99e9934b7fef2bdb8918
+digest kinds-scout-vs-artillery 90 c3764ea423bf453c404907c17643a541
 result kinds-scout-vs-artillery 90 win 0
-digest kinds-scout-vs-chaff 0 44cb24b3c8fe0d7cdf2d65325018d5c6
-digest kinds-scout-vs-chaff 30 b95dd5065bd265bb3ef2e1c09bf3572c
-digest kinds-scout-vs-chaff 60 f56d3ad6e74819b0b79ac10c703bfef8
-digest kinds-scout-vs-chaff 90 6b4d8e001a86e2fb6c93e50beb10d8aa
-digest kinds-scout-vs-chaff 120 19c802cdd1acbcde0b4fb58f1cfc647a
-digest kinds-scout-vs-chaff 150 ded12c488d0b692989fe7ca588d40ed7
-digest kinds-scout-vs-chaff 180 a6ae778a0d9dc66599eea10da17cffc9
-digest kinds-scout-vs-chaff 210 f1e4ecef161539ea7272062536184417
-digest kinds-scout-vs-chaff 240 6956ff7ce55b0e62be24d0c4b2088e52
-digest kinds-scout-vs-chaff 258 fb70c293286d74bd209b212457bbbf91
+digest kinds-scout-vs-chaff 0 29c4be2ec912f37e537edcb97ec8014f
+digest kinds-scout-vs-chaff 30 6d610f2db444a8840d4fe2b9d6f9d877
+digest kinds-scout-vs-chaff 60 8df99a652645c57c19628f4dd36fdc4c
+digest kinds-scout-vs-chaff 90 1cbf30e12b4b90d4b76dba8b883d1f74
+digest kinds-scout-vs-chaff 120 12cdeec773bfca3547a32dbf998b6127
+digest kinds-scout-vs-chaff 150 d5b5e2db2ac392117589ef4fa119342e
+digest kinds-scout-vs-chaff 180 cba3a0cd2113780a3fd068f7410b24df
+digest kinds-scout-vs-chaff 210 f7211c579dce2e05d2396278d6554b49
+digest kinds-scout-vs-chaff 240 b21bc9804796aed2b07263d1772d567c
+digest kinds-scout-vs-chaff 258 e03c1d19b7b2b87e4ebf4c4fac458241
 result kinds-scout-vs-chaff 258 win 0
-digest kinds-bruiser-vs-artillery 0 c7b88eaad7d9d20a84061a5e6a24c534
-digest kinds-bruiser-vs-artillery 30 769427391a4ebce7c5591567bc1d0bc9
-digest kinds-bruiser-vs-artillery 60 0aa57eca3672991970eeb3e482fd4f2c
-digest kinds-bruiser-vs-artillery 90 d8070379599ad5c88ea307597c772aff
-digest kinds-bruiser-vs-artillery 120 17969d390e92c743dde2e3522b4e1cbb
-digest kinds-bruiser-vs-artillery 150 f5a3968c26ac8694f647bd9608452038
-digest kinds-bruiser-vs-artillery 176 04649dc0570fba86619f017de586f2f1
+digest kinds-bruiser-vs-artillery 0 d07153a526fa19c1f89b497a3f4ab172
+digest kinds-bruiser-vs-artillery 30 c461977d6a08c03c75997c932da6ddb0
+digest kinds-bruiser-vs-artillery 60 7c334bfcdcf290a4a1900623795e02ad
+digest kinds-bruiser-vs-artillery 90 64e10377fe29e9a3747cfb1c3b41d56d
+digest kinds-bruiser-vs-artillery 120 325a9dd379841c6eb23526afd0573f8c
+digest kinds-bruiser-vs-artillery 150 6a8ccf94d513940b468772387ae96936
+digest kinds-bruiser-vs-artillery 176 2227c1cd2c9bcbf3bcd27f0f41860d86
 result kinds-bruiser-vs-artillery 176 win 0
-digest kinds-bruiser-vs-chaff 0 7077d791d1f8850d367b6c8c98797140
-digest kinds-bruiser-vs-chaff 30 cfd31f0b073283e55d7aa24f28d7dafc
-digest kinds-bruiser-vs-chaff 60 982c0dcbedbbd891d8a71f3e60617911
-digest kinds-bruiser-vs-chaff 72 2dfd920a89307e2d5bb53f6915ca4264
+digest kinds-bruiser-vs-chaff 0 fb2707cd7eccf21f9dcd3263da3bd02b
+digest kinds-bruiser-vs-chaff 30 93e7f3a84e01f45d26b7c77ca5476c5e
+digest kinds-bruiser-vs-chaff 60 f9cd8ceecfe60b2d809f0f59642206ff
+digest kinds-bruiser-vs-chaff 72 651faa24601daee4c20b1c48b42043e9
 result kinds-bruiser-vs-chaff 72 win 0
-digest kinds-bruiser-vs-sniper 0 7eae4b3ef74fe4087464503ba6f95680
-digest kinds-bruiser-vs-sniper 30 b1fc909a0286d48961efdcf0249713e1
-digest kinds-bruiser-vs-sniper 60 582fd31576fd1e70bf35e3438a950539
-digest kinds-bruiser-vs-sniper 90 9759e19267787e80d8ead8e590dc562f
-digest kinds-bruiser-vs-sniper 120 8e0e48737212e9694975fab8e589e411
-digest kinds-bruiser-vs-sniper 150 c06aff964dc94ab41693704420aefb02
-digest kinds-bruiser-vs-sniper 180 77fa4c0dded9bf7fd1c5ab73395cef82
-digest kinds-bruiser-vs-sniper 210 6f2c12d9e4c7ba20d943fc6898490ca4
-digest kinds-bruiser-vs-sniper 240 8473eafe740d29fc40f24d2009614263
-digest kinds-bruiser-vs-sniper 270 ac2869ac75be80410b415c58f0319485
-digest kinds-bruiser-vs-sniper 300 38ca8af01a54772987dff86e7bcad096
-digest kinds-bruiser-vs-sniper 324 6de862d8b37ad27a6dcf3dc15eddd59c
+digest kinds-bruiser-vs-sniper 0 9423e09026f745af3807ae7425c784de
+digest kinds-bruiser-vs-sniper 30 e0b1bbad462761a21c0fa1c2cf667f9b
+digest kinds-bruiser-vs-sniper 60 1b71d7aac67dc674d4425ff8f89afcb5
+digest kinds-bruiser-vs-sniper 90 3e8fe39e5369fc0ef15503b59ec23a3a
+digest kinds-bruiser-vs-sniper 120 0c657ca51279e8790b58c82695101ff2
+digest kinds-bruiser-vs-sniper 150 f46f03cd683a2e9bed1395aec11ddd37
+digest kinds-bruiser-vs-sniper 180 21da849ef85fbccd14e358a8e0c82cbe
+digest kinds-bruiser-vs-sniper 210 fe938ce056000b99b58b621f87dee4e1
+digest kinds-bruiser-vs-sniper 240 af7547d32b69601dc5133699faf3bd50
+digest kinds-bruiser-vs-sniper 270 4a3e9958a411381c4501ba2463f17840
+digest kinds-bruiser-vs-sniper 300 bf5e8a113d6efca72c36c07b74c3a8f8
+digest kinds-bruiser-vs-sniper 324 60f2e50968c11d20e9b211290f7dfab0
 result kinds-bruiser-vs-sniper 324 win 0
-digest kinds-artillery-vs-chaff 0 356915f12420356f145e95e8e354c194
-digest kinds-artillery-vs-chaff 30 dbcc6ea5ef2f88c43e4ad9aa4d229c4c
-digest kinds-artillery-vs-chaff 60 cd17bf94abdcb256b87f35a564240bbd
-digest kinds-artillery-vs-chaff 90 e0d974b9a0db24c5bb0d81464fc19340
-digest kinds-artillery-vs-chaff 98 a12e3168a878565030ced09e2b67dc11
+digest kinds-artillery-vs-chaff 0 f1e63b884b77c2dc2026b3014fd7c048
+digest kinds-artillery-vs-chaff 30 a072f06cbc71678c79384b6f55ce205f
+digest kinds-artillery-vs-chaff 60 ac62757340d543d9f28a1c695dd2a7e2
+digest kinds-artillery-vs-chaff 90 c04c3ae38968df05974065177a7a6d6a
+digest kinds-artillery-vs-chaff 98 3b3769f44618627effe7b4aff9668959
 result kinds-artillery-vs-chaff 98 win 1
-digest kinds-artillery-vs-sniper 0 83848689bccab4d2f13e1b704a4cb34d
-digest kinds-artillery-vs-sniper 30 1113ea8b815b52b3399e748f720bcc28
-digest kinds-artillery-vs-sniper 60 4a3c9fae466069ae5a509c76e714c48e
-digest kinds-artillery-vs-sniper 90 b91ab199a35f88e2ae332a4a836586df
-digest kinds-artillery-vs-sniper 108 fa4e02696511c9e0bb5846ac2e852b05
+digest kinds-artillery-vs-sniper 0 36233db442ef9ebb355e132d17153dbc
+digest kinds-artillery-vs-sniper 30 051010cf7bffe641fa49ac02931016e8
+digest kinds-artillery-vs-sniper 60 7e2275a9929cad504d2b00122e78fbb1
+digest kinds-artillery-vs-sniper 90 cc7ca709daaec99b0666ea0bc20e5685
+digest kinds-artillery-vs-sniper 108 bc1166c661438eb3087815927c813305
 result kinds-artillery-vs-sniper 108 win 1
-digest kinds-artillery-vs-skirmisher 0 b2677bec5032fb0267b88d193ce8294a
-digest kinds-artillery-vs-skirmisher 30 dcc288781d9c4b9ed4b93728bec8cce6
-digest kinds-artillery-vs-skirmisher 60 9d061a0e99bc970a6b15d4e852ddad85
-digest kinds-artillery-vs-skirmisher 63 77e7110330428a214563479fde355a11
+digest kinds-artillery-vs-skirmisher 0 91e9d7dc4ca37f86b9a534af494f0466
+digest kinds-artillery-vs-skirmisher 30 9cf968ad338ba67d7d443d558267ed66
+digest kinds-artillery-vs-skirmisher 60 5fe2cf085b63a8eb699319763aa4fe24
+digest kinds-artillery-vs-skirmisher 63 258b2e236a200e9b9f244638c30cc3b0
 result kinds-artillery-vs-skirmisher 63 win 1
-digest kinds-chaff-vs-sniper 0 91a5c05e698b1e9b8c40b4e27db5673d
-digest kinds-chaff-vs-sniper 30 9041f3afdb710a45ccac14d3f3685d43
-digest kinds-chaff-vs-sniper 60 d5510889f09d7ef7536c2e6eddc0a07b
-digest kinds-chaff-vs-sniper 66 033e591518a3bc7ef2a92ef8ad4e4580
+digest kinds-chaff-vs-sniper 0 225292eb16c6c21be502eb013696c521
+digest kinds-chaff-vs-sniper 30 9fbff2b2e23d082c6728370dabe4ca49
+digest kinds-chaff-vs-sniper 60 1edc38d983b53bf6f934bba455e45fb8
+digest kinds-chaff-vs-sniper 66 835280b8e0ad75fca388e1166b818b05
 result kinds-chaff-vs-sniper 66 win 0
-digest kinds-chaff-vs-skirmisher 0 5d53e1cbc1f7f7621d0422939b1d6091
-digest kinds-chaff-vs-skirmisher 30 71dc155892f519ed58a2d08ae57edf5e
-digest kinds-chaff-vs-skirmisher 60 f2cdf4da180462258b2140c6546ca9b9
-digest kinds-chaff-vs-skirmisher 90 0480c89ec9abfaabeba56cefe2f586df
-digest kinds-chaff-vs-skirmisher 118 f968f028ddd15e8bf6acaa1ec4cf26f1
+digest kinds-chaff-vs-skirmisher 0 a6701b6b9d25dc94bdcf0f1190ac5479
+digest kinds-chaff-vs-skirmisher 30 e07e1c5cccb9f9cabbab1e6aced9641a
+digest kinds-chaff-vs-skirmisher 60 f6aae5be4271275bddf6ef151332ffdd
+digest kinds-chaff-vs-skirmisher 90 fa74bb69663bfcf095d8dd09b2c4abdc
+digest kinds-chaff-vs-skirmisher 118 161940a49c44d37a141e855090606012
 result kinds-chaff-vs-skirmisher 118 win 0
-digest kinds-chaff-vs-dragoon 0 8e8a03cfd91eac3235cf0f9bb3ed90d2
-digest kinds-chaff-vs-dragoon 30 946099e846888a777a91b678e05b239c
-digest kinds-chaff-vs-dragoon 60 85d6caeeaa9eaba05ac8f1c88cf6293d
-digest kinds-chaff-vs-dragoon 90 1fab4cd1a2cdb02607450eb51bb3fb3c
-digest kinds-chaff-vs-dragoon 120 2d7abc69da55aea7c9eb73b2c38ed990
-digest kinds-chaff-vs-dragoon 150 708f07b4732ba364ebee9ff88f5ddcae
-digest kinds-chaff-vs-dragoon 180 9cedd73163b5c53f6cdf911a8d5db1be
-digest kinds-chaff-vs-dragoon 210 1cb48a1270e4810a5366eb8822ce6766
-digest kinds-chaff-vs-dragoon 240 cec076bafb46d5241541707a407e32db
-digest kinds-chaff-vs-dragoon 270 40cd3e832596f259d89ecfa2c108f4b7
-digest kinds-chaff-vs-dragoon 300 a585981c51dd0470d919d855c0f8f285
-digest kinds-chaff-vs-dragoon 330 9bbbe9d87960fa52e2ab462c461c1141
-digest kinds-chaff-vs-dragoon 360 70e07f26f740e66c553e34156a09ef9f
-digest kinds-chaff-vs-dragoon 390 3cc888cf2c7654a8c2c0864ad4aaae20
-digest kinds-chaff-vs-dragoon 420 c31b57776fc105aae15961f38604de09
-digest kinds-chaff-vs-dragoon 450 3ff849fba2cdff231a4e77481fd689eb
-digest kinds-chaff-vs-dragoon 480 1300796fc312fdddf04317d2273aa810
-digest kinds-chaff-vs-dragoon 510 82aa3b83b4831ad603a8a2a14fa6c8fd
-digest kinds-chaff-vs-dragoon 513 62bd4819cbbcef96ddbf32e5f782a19b
+digest kinds-chaff-vs-dragoon 0 0167cd6d2489aa1c5acc7eea798b4532
+digest kinds-chaff-vs-dragoon 30 8f4d884254ce80961c5d12c1ec77a595
+digest kinds-chaff-vs-dragoon 60 bab7db5b3dd7cbcf22af1e5f13f2bed7
+digest kinds-chaff-vs-dragoon 90 3425d844297253dc13582fa4b0a79b8e
+digest kinds-chaff-vs-dragoon 120 4ad4eed48e6a32a215cab803ea023be4
+digest kinds-chaff-vs-dragoon 150 8a9c913fc9a3bb163192ac23d2018357
+digest kinds-chaff-vs-dragoon 180 4c29ec82c66fb4f4cad77eeac8b8ec50
+digest kinds-chaff-vs-dragoon 210 0919f96f49c63241017af009cb5d1107
+digest kinds-chaff-vs-dragoon 240 ce7cca3926483756c84d0f52e3bed380
+digest kinds-chaff-vs-dragoon 270 72c99c837db3ef8cd5f880e99d1f4c54
+digest kinds-chaff-vs-dragoon 300 c30134d8ad7db246df76803662e5b056
+digest kinds-chaff-vs-dragoon 330 8dadefb68f01ced5803c5fae223eb1f4
+digest kinds-chaff-vs-dragoon 360 cf60c69daca9cab5ce850707f79a6ebf
+digest kinds-chaff-vs-dragoon 390 c37a07abb80e9b4877f1a6e229a3930e
+digest kinds-chaff-vs-dragoon 420 ec728e54a0201838e335b9ff9161e94e
+digest kinds-chaff-vs-dragoon 450 40bc17000aeb9b322e46c145ac717865
+digest kinds-chaff-vs-dragoon 480 19bc8c9b4fa3d305f126129487c2f8e5
+digest kinds-chaff-vs-dragoon 510 fd22925978fa4b05ee7865e6fb8aba2e
+digest kinds-chaff-vs-dragoon 513 94ec99c149334d637e5cb55f2862db4a
 result kinds-chaff-vs-dragoon 513 win 1
-digest kinds-sniper-vs-skirmisher 0 c85ed3238dfdb1f75d8164c02a4aca1f
-digest kinds-sniper-vs-skirmisher 30 df028fd9223661667dc0da8f3e75e710
-digest kinds-sniper-vs-skirmisher 50 1633e1fd068024ce970e2a8958e934b8
+digest kinds-sniper-vs-skirmisher 0 cabc7f607224e785d966978c6f7ecdae
+digest kinds-sniper-vs-skirmisher 30 a46d29f7720ca79cb8510ceff1885d5f
+digest kinds-sniper-vs-skirmisher 50 b733152132f89ecdf8fc6987b028a016
 result kinds-sniper-vs-skirmisher 50 win 1
-digest kinds-sniper-vs-dragoon 0 af48ae33e5e2483fd88eda8bddaaced7
-digest kinds-sniper-vs-dragoon 30 9f778a09d846f04eae186b16ea76fc0c
-digest kinds-sniper-vs-dragoon 60 8d794fc97290c70b2632abbc8fbb77da
-digest kinds-sniper-vs-dragoon 90 86388273663afba67d52ab1c634df846
-digest kinds-sniper-vs-dragoon 120 87c31a203e899604a9eb14f49f59e62b
-digest kinds-sniper-vs-dragoon 137 2f015876b3900b0b12661001a5b21373
+digest kinds-sniper-vs-dragoon 0 05f4169b2f5edb0fb5f73c588f264d3b
+digest kinds-sniper-vs-dragoon 30 2a0d63af74d6380d2d0e610b414533a1
+digest kinds-sniper-vs-dragoon 60 2ae90653e8a4bc5445698bb1320fe851
+digest kinds-sniper-vs-dragoon 90 97226b6bfae6aeabb8c372fd4f482aaf
+digest kinds-sniper-vs-dragoon 120 4c56ee102972231997c5aae544c7de04
+digest kinds-sniper-vs-dragoon 137 65654296451543914a9ce921976cf96c
 result kinds-sniper-vs-dragoon 137 win 1
-digest kinds-sniper-vs-berserker 0 b73fbeb1ab531357b1dbb61a93f43c7e
-digest kinds-sniper-vs-berserker 30 4f686aeaa0aff1e6b423c231c3b31120
-digest kinds-sniper-vs-berserker 60 12405a2fc180546cdba075b3ab6e993c
-digest kinds-sniper-vs-berserker 90 083cd1986f2fca4a0fb06b1970ddd75b
-digest kinds-sniper-vs-berserker 120 396235fd72b1bb44d6f4b4b8b48a60f3
-digest kinds-sniper-vs-berserker 150 f41833ce6ed78c75088fef6537b7aaaa
-digest kinds-sniper-vs-berserker 166 82abc547ea876def7d220a265096d800
+digest kinds-sniper-vs-berserker 0 71f700d8dba4c60166d4a5c28706e316
+digest kinds-sniper-vs-berserker 30 9c20950e7c276766269a22244e98594c
+digest kinds-sniper-vs-berserker 60 871ef40c442b51b396c4d28f8bc9eabb
+digest kinds-sniper-vs-berserker 90 23905cf50e4b3eb03cd7c3b147f2b58b
+digest kinds-sniper-vs-berserker 120 81ea3a59fd1ec3c0c4a8df09af455eaf
+digest kinds-sniper-vs-berserker 150 548710e9b77512d1cdb33f7d0ee6b135
+digest kinds-sniper-vs-berserker 166 368eaba74737c8048191d06719056913
 result kinds-sniper-vs-berserker 166 win 1
-digest kinds-skirmisher-vs-dragoon 0 0ae4cb73595505d9b70e6bbca0a07781
-digest kinds-skirmisher-vs-dragoon 30 f1ecf5e3ed09d385329a801cb87a17a8
-digest kinds-skirmisher-vs-dragoon 60 829d739543fef051e5d3de6c0f7c8015
-digest kinds-skirmisher-vs-dragoon 90 5265a80976d4fb508848894f26b02717
-digest kinds-skirmisher-vs-dragoon 120 70cfd5aa08f279355081cb289d8bf797
-digest kinds-skirmisher-vs-dragoon 150 1c978a8de8ea75b74640ea229040a82b
-digest kinds-skirmisher-vs-dragoon 180 f433b5b3c2d5871f5f756197e023ae7a
-digest kinds-skirmisher-vs-dragoon 210 7682a4ce416919e9504561930ec20e7a
-digest kinds-skirmisher-vs-dragoon 240 b7fd798279741520d1b9a034389d9836
-digest kinds-skirmisher-vs-dragoon 270 5bd27875c05386c840a31a5ffe8c797c
-digest kinds-skirmisher-vs-dragoon 300 ada45369532e2da5a2155b2acfc1311e
-digest kinds-skirmisher-vs-dragoon 330 fcf55647459fa383f5b244b6f33defe8
-digest kinds-skirmisher-vs-dragoon 346 52cc4193ce3551fed9ecde2d14880ef8
+digest kinds-skirmisher-vs-dragoon 0 0fb0156dfcd2a88348ad46b07c41c21d
+digest kinds-skirmisher-vs-dragoon 30 44d036bec58df3187aaff029dabe0d96
+digest kinds-skirmisher-vs-dragoon 60 acdfeb9969897063ce03577312d1905a
+digest kinds-skirmisher-vs-dragoon 90 649b350878f1874f049d582c626b2b7d
+digest kinds-skirmisher-vs-dragoon 120 de03197260b57891384a6b47a9b3eff2
+digest kinds-skirmisher-vs-dragoon 150 6eae3b3f9fcd202cd98597fa971a18fe
+digest kinds-skirmisher-vs-dragoon 180 f1fcb09fc2dd94f16eca95fb0a0daf71
+digest kinds-skirmisher-vs-dragoon 210 c2c3a76e9f789541461b79b1f8cad31f
+digest kinds-skirmisher-vs-dragoon 240 8138ae191827e672b743ecbda7ae8f79
+digest kinds-skirmisher-vs-dragoon 270 98ba792b3720cf34206f6b6e3c42893a
+digest kinds-skirmisher-vs-dragoon 300 758a35c1317b81d2a8f88740c41dc145
+digest kinds-skirmisher-vs-dragoon 330 95e468958ef5a6c234dbf16d41105653
+digest kinds-skirmisher-vs-dragoon 346 4bbe519ef0cd47a25b503d4c3191674f
 result kinds-skirmisher-vs-dragoon 346 win 1
-digest kinds-skirmisher-vs-berserker 0 85ef20ea121fe77a01ada3966feb710f
-digest kinds-skirmisher-vs-berserker 30 09cddc681640826be7e49bb36719ab6d
-digest kinds-skirmisher-vs-berserker 60 97bd21be8d0bfeb786f5a40986193798
-digest kinds-skirmisher-vs-berserker 90 103c189f1fbcb83872af217750ae619e
-digest kinds-skirmisher-vs-berserker 120 9a2566316ee07fcc2e789ead04496e46
-digest kinds-skirmisher-vs-berserker 128 66c2f2ac2dd1b9c21e3cdda2fea13fb3
+digest kinds-skirmisher-vs-berserker 0 93147b9496c28409c32665f4f5fd226d
+digest kinds-skirmisher-vs-berserker 30 8dad477f92d9533e4a33e09c167b9bd3
+digest kinds-skirmisher-vs-berserker 60 e515d6c6db88d0624cbafb76a9fbdf43
+digest kinds-skirmisher-vs-berserker 90 323802f0b79075831c4a6430ef50a82c
+digest kinds-skirmisher-vs-berserker 120 00a89eeea08b20b15a763fed89b2782a
+digest kinds-skirmisher-vs-berserker 128 5d627e9e1e64174ab624369a748565a8
 result kinds-skirmisher-vs-berserker 128 win 1
-digest kinds-skirmisher-vs-shield 0 4b95a373e8a97632c8cfedfac826c5ef
-digest kinds-skirmisher-vs-shield 30 84483e146bf15b1162163b11d98b9efc
-digest kinds-skirmisher-vs-shield 60 8febec472fff454127a24eff493456e1
-digest kinds-skirmisher-vs-shield 90 9abb74bcd2555e244ff4206518352e47
-digest kinds-skirmisher-vs-shield 120 0e2ff704699b1d487c145f6408bd8594
-digest kinds-skirmisher-vs-shield 150 e5c1343cf9056dab6cbac5fd18726280
-digest kinds-skirmisher-vs-shield 180 b469d1e967dd1935ac912df308522679
-digest kinds-skirmisher-vs-shield 210 82a2386dd9989c544e1c43ced06deb27
-digest kinds-skirmisher-vs-shield 240 f64c67fe729f7e2b5fb059d7f9b37c72
-digest kinds-skirmisher-vs-shield 270 37988667feee11b6d2430ecd1350ff34
-digest kinds-skirmisher-vs-shield 300 d244c69d02fde8cbac7fe848235e4a31
-digest kinds-skirmisher-vs-shield 330 9bc6bad03a6863a08970386f43f8b15d
-digest kinds-skirmisher-vs-shield 360 9733986bb11e25e54f0c37815e7a1c29
-digest kinds-skirmisher-vs-shield 390 9af8b57f9b477d9a0ebd52ba7eba578e
-digest kinds-skirmisher-vs-shield 420 e4725c76683fe9105d2f37f61230b072
-digest kinds-skirmisher-vs-shield 450 b7bd9b7d24283f77dc174bcd521d2c34
-digest kinds-skirmisher-vs-shield 480 4854ba5567343cb2c216b18a227a1147
-digest kinds-skirmisher-vs-shield 510 ff1b00c2e405acf49fabcf5d15a7f1f2
-digest kinds-skirmisher-vs-shield 540 c8da0c2dbed35bb7dee36688e11ca379
-digest kinds-skirmisher-vs-shield 570 2fe8f7404d6d47edaa0dbdafcc0638d7
-digest kinds-skirmisher-vs-shield 600 9668a7f54f1fee10af1749ed7cf75c1f
-digest kinds-skirmisher-vs-shield 630 dc574fbdd99be1683c48c2ba58e7047f
-digest kinds-skirmisher-vs-shield 660 e5a0c9cadc038230d2b56fbdcf7fe7c6
-digest kinds-skirmisher-vs-shield 690 49015d787cf8d693e44aea3264105459
-digest kinds-skirmisher-vs-shield 720 cc8e1552464b31cdfd9253b3e6e834ed
-digest kinds-skirmisher-vs-shield 750 f0d0dc5a5565ee099dfcd1c7dbd4f66e
-digest kinds-skirmisher-vs-shield 780 44b07ce50deba28786168424a7e9b11a
-digest kinds-skirmisher-vs-shield 810 1e5638bc332f333b0a2ac75050fad734
-digest kinds-skirmisher-vs-shield 840 3996f20ef147c7b4e611a1becfd622b2
-digest kinds-skirmisher-vs-shield 870 5bf279b280d23882ae605e481b16cab5
-digest kinds-skirmisher-vs-shield 900 5bfd4ed8a1e5078b62f2ce55e7c8f863
-digest kinds-skirmisher-vs-shield 930 cebd1bb07d47cf06d3e31e81941f2b28
-digest kinds-skirmisher-vs-shield 960 b79cd9fffc610461cd8f02d3a308a0ef
-digest kinds-skirmisher-vs-shield 990 0fa8be68178a5050240880994d41435e
-digest kinds-skirmisher-vs-shield 1020 129b8fd120c4d97f638491f4b3cd58cd
-digest kinds-skirmisher-vs-shield 1050 c6efa9a8dd7eac1186f51b4bef020889
-digest kinds-skirmisher-vs-shield 1080 0c2514dd038f9a10c0180b653017528b
-digest kinds-skirmisher-vs-shield 1110 d6ff580a178a71720744a6537eac2fee
-digest kinds-skirmisher-vs-shield 1140 9314825d5bc0f3ec03786843083a5125
-digest kinds-skirmisher-vs-shield 1170 9c66dac54a49bbd75afdf439e9657064
-digest kinds-skirmisher-vs-shield 1200 80d922df44d206d731063a7db7a10a97
-digest kinds-skirmisher-vs-shield 1230 140671cf6eb415986c5715a2471eb468
-digest kinds-skirmisher-vs-shield 1260 562b80362b5c6cd02ce902c88bdeb5f0
-digest kinds-skirmisher-vs-shield 1290 d3ea61342c8b0c7f47e925e745e8caa9
-digest kinds-skirmisher-vs-shield 1320 a12a3591b73af03c20c023e6b1441ce3
-digest kinds-skirmisher-vs-shield 1350 236e58d5463d2b7f34743f3fdc8540da
-digest kinds-skirmisher-vs-shield 1380 732447edf7bec4b09937cf5b6456132c
-digest kinds-skirmisher-vs-shield 1410 81b28aec1e93f1adb6c10fd29781b60e
-digest kinds-skirmisher-vs-shield 1440 447af69af9e0fd3e2b4d6984b798deb6
-digest kinds-skirmisher-vs-shield 1470 5cebf92b4555cf5e1e341cc9bd1b31fa
-digest kinds-skirmisher-vs-shield 1500 2f58f78b63ea67210926c8cb6d4e9190
-digest kinds-skirmisher-vs-shield 1530 42d38795f76590bde714f731e9db65bf
-digest kinds-skirmisher-vs-shield 1560 b5963c23c579ed24131f52feee1dd040
-digest kinds-skirmisher-vs-shield 1590 92535846717ea0b24fc71701e63d4ef0
-digest kinds-skirmisher-vs-shield 1620 eed9127381c75327650c780f4c3cb6fa
-digest kinds-skirmisher-vs-shield 1650 4d5c76c45e9bccb71ca1800b9e532db2
-digest kinds-skirmisher-vs-shield 1680 42b3d1c5ab400685d18cf5645a169c2d
-digest kinds-skirmisher-vs-shield 1705 dd17027c53c3d2f0130f37472a158b84
+digest kinds-skirmisher-vs-shield 0 ade92f0dda1be91f90160341f6fbb745
+digest kinds-skirmisher-vs-shield 30 25c9fa5adc725aed9e5928101d27f365
+digest kinds-skirmisher-vs-shield 60 7e0f96fa6798b896674ac8a775f4e862
+digest kinds-skirmisher-vs-shield 90 8e1a96bb8dd889594fc9f527d81bd33c
+digest kinds-skirmisher-vs-shield 120 c6d59d2219567c436e6a552bdb9c2b7b
+digest kinds-skirmisher-vs-shield 150 065bd5aa76e5d34abe2d77daefb40326
+digest kinds-skirmisher-vs-shield 180 f6ccdb46a283ea2a2cd6704e28415cd7
+digest kinds-skirmisher-vs-shield 210 8aa1252bd40f85f1d701240310ff2883
+digest kinds-skirmisher-vs-shield 240 08ea73da5e9c9ff449c2221fc9fd2da0
+digest kinds-skirmisher-vs-shield 270 70361c29afbf558d7dc9950dfb021d23
+digest kinds-skirmisher-vs-shield 300 74e144ab8f94d5641997d7f2222f4602
+digest kinds-skirmisher-vs-shield 330 dde7192231d793078a8ad85b1a70c9c2
+digest kinds-skirmisher-vs-shield 360 2597fb400cb6fc1147e10c3ad3491bfc
+digest kinds-skirmisher-vs-shield 390 057fcd93fda3e1fd7a8e331e967b6bac
+digest kinds-skirmisher-vs-shield 420 fc54044419cb3259944ef8043cb8239c
+digest kinds-skirmisher-vs-shield 450 46a2e5903b14962c8902ff9e4e9c1cdd
+digest kinds-skirmisher-vs-shield 480 a26324421fb32547f5694566a8a30178
+digest kinds-skirmisher-vs-shield 510 9b88043b4b5c3e6a3a212a91d28d3e2d
+digest kinds-skirmisher-vs-shield 540 3dfbae4521e4ba9cf31504fb1a5f50f6
+digest kinds-skirmisher-vs-shield 570 68197507d5253f2d57229496262a39c5
+digest kinds-skirmisher-vs-shield 600 fe48de37bb889fc24abc9a4365995420
+digest kinds-skirmisher-vs-shield 630 c33a0ff8715b1ad975f9cd32c8b84bde
+digest kinds-skirmisher-vs-shield 660 79851436170d94601dd97b45ad0169ef
+digest kinds-skirmisher-vs-shield 690 a7967a1472491cc8d6dab4bae0df80ea
+digest kinds-skirmisher-vs-shield 720 894f7b5044abc71e4eefae563e224ed0
+digest kinds-skirmisher-vs-shield 750 a4c97019d197f165ebd222950290c010
+digest kinds-skirmisher-vs-shield 780 73b275de7d31c0ffcd4a30546bf16ba2
+digest kinds-skirmisher-vs-shield 810 56552bc8ce95fd9b626b128f9b476274
+digest kinds-skirmisher-vs-shield 840 86b4e4bf28a6442f663813c9d1e90f97
+digest kinds-skirmisher-vs-shield 870 e985a715167d2bf9c39fe30d2ebb110b
+digest kinds-skirmisher-vs-shield 900 a99a8cc5145f24d5fe7ff283c71b6bab
+digest kinds-skirmisher-vs-shield 930 1313f4648954389351dfae1623fce254
+digest kinds-skirmisher-vs-shield 960 147211fffe70dc7701fa3c0848e193f5
+digest kinds-skirmisher-vs-shield 990 20d87d045c3af43216ee45c72ea45f4b
+digest kinds-skirmisher-vs-shield 1020 bac2c05f801dcb4e8e915c275bc15d1e
+digest kinds-skirmisher-vs-shield 1050 bc8a343bd51975a7b8509aa6e34636c7
+digest kinds-skirmisher-vs-shield 1080 c200e734ab09800f6407de3c6d18380a
+digest kinds-skirmisher-vs-shield 1110 54e1fd32545f27f46af51cd9fdda86e1
+digest kinds-skirmisher-vs-shield 1140 deb9700597c74d398eee7595abe13824
+digest kinds-skirmisher-vs-shield 1170 67a0cda229f4e59517db6f565be18b3f
+digest kinds-skirmisher-vs-shield 1200 e31212184ec3c2a5d720be4874d6e60a
+digest kinds-skirmisher-vs-shield 1230 5ee5e6b376a2c06a5f8609bdabe8260b
+digest kinds-skirmisher-vs-shield 1260 4dbcf62a85f3f4de28a1cfa865d4578a
+digest kinds-skirmisher-vs-shield 1290 96aaeb957237764218e782ed85895524
+digest kinds-skirmisher-vs-shield 1320 91af9a4fdb7aa09e698e6036b51540a4
+digest kinds-skirmisher-vs-shield 1350 6ed1827aaacc8f255e41149e2eb5275e
+digest kinds-skirmisher-vs-shield 1380 697908eed86aa78b3582bb8004e7b668
+digest kinds-skirmisher-vs-shield 1410 33fb4514f19239298a707ff4e1bfe09a
+digest kinds-skirmisher-vs-shield 1440 e3a174e242f26af60f1ed74b1e6597de
+digest kinds-skirmisher-vs-shield 1470 dffefdc0e7f07b104b1fc9077ae7c496
+digest kinds-skirmisher-vs-shield 1500 970b926dba22f9916800998489d56aab
+digest kinds-skirmisher-vs-shield 1530 6792fa4f84a43c8b60788a3cc78b5942
+digest kinds-skirmisher-vs-shield 1560 e45ec786a2f835e55b8f7f75b0540b06
+digest kinds-skirmisher-vs-shield 1590 1e08c606429d736164bf299046120892
+digest kinds-skirmisher-vs-shield 1620 f025127c7e9eb79486fc2fe32332ca45
+digest kinds-skirmisher-vs-shield 1650 673ad1c078d22526e8d6b710160b80e8
+digest kinds-skirmisher-vs-shield 1680 30eeb29556557bc8546db7043eb01e7b
+digest kinds-skirmisher-vs-shield 1705 90020a5baf4d4051506d4fd49205cdf5
 result kinds-skirmisher-vs-shield 1705 win 0
-digest kinds-dragoon-vs-berserker 0 1ad4669ae09fe027ad11237a69fc4355
-digest kinds-dragoon-vs-berserker 30 cce0bbcbec6d40bb8b97d8c8dd4d6d46
-digest kinds-dragoon-vs-berserker 60 ff64586545039e500d26b0a1d4a115a7
-digest kinds-dragoon-vs-berserker 90 d219078e12b27dac14a0ac482c976ac1
-digest kinds-dragoon-vs-berserker 120 125d0a55b99d9fa28c065fcde986b0b6
-digest kinds-dragoon-vs-berserker 150 905691a564a130dfc3acaeeffdc0d209
-digest kinds-dragoon-vs-berserker 180 67e420cc9648ff2d378d3586cfc06aa5
-digest kinds-dragoon-vs-berserker 210 7d287c9569950ad02cc0f68897489779
-digest kinds-dragoon-vs-berserker 240 f3e1cebef7d4f50e95a1e9ca615f4c36
-digest kinds-dragoon-vs-berserker 270 4b219d7bce1207c5e01d834d599a0108
-digest kinds-dragoon-vs-berserker 300 f3e149159f133b4824adabe45bfa5443
-digest kinds-dragoon-vs-berserker 330 61476fe5affe3124799ca9dd098da54e
-digest kinds-dragoon-vs-berserker 360 59e6c7faf74f12c640433cdd115e2703
-digest kinds-dragoon-vs-berserker 363 28f619608c7effec0f25c8b3b9eba9d3
+digest kinds-dragoon-vs-berserker 0 bc147de3d0fd2308a930cfdf1695e1ef
+digest kinds-dragoon-vs-berserker 30 b4c8bb08f0a17eb8cbcca30aaac3bddb
+digest kinds-dragoon-vs-berserker 60 903390fb3dcb9bc5a79ba9176d02e8cf
+digest kinds-dragoon-vs-berserker 90 6322e16b12a2fd55e4a742a65ec67ad8
+digest kinds-dragoon-vs-berserker 120 188924515dd498afbb6af05f021869d2
+digest kinds-dragoon-vs-berserker 150 98d5c2d86d09a8f30349adbd4c04471b
+digest kinds-dragoon-vs-berserker 180 d188ba05c34f20d42979c53878ddff60
+digest kinds-dragoon-vs-berserker 210 4cf0e7b17f50cecf41f9b1caa08ae7cc
+digest kinds-dragoon-vs-berserker 240 726070c809bc41c6c28180552e89d7ec
+digest kinds-dragoon-vs-berserker 270 f3e187b0a7c4276ef538bd2fe8305527
+digest kinds-dragoon-vs-berserker 300 8d8d501f62df8f5531c898f887bf3a99
+digest kinds-dragoon-vs-berserker 330 133a71cf859333fb274dde12426ef300
+digest kinds-dragoon-vs-berserker 360 4529a913c9608f91f58cac78bb0948e5
+digest kinds-dragoon-vs-berserker 363 80da0996ece3b99dff636426bc46d363
 result kinds-dragoon-vs-berserker 363 win 1
-digest kinds-dragoon-vs-shield 0 89e98d72fb41ea0005bd09b6bdbe0e04
-digest kinds-dragoon-vs-shield 30 78103b5857791ad73c7ed02f2032854a
-digest kinds-dragoon-vs-shield 60 f04bcaab2f37d406f2b2968fd58e5887
-digest kinds-dragoon-vs-shield 90 66aaa77bb2d4ad098e53b196e5911516
-digest kinds-dragoon-vs-shield 120 be56b7b7afa77239090573b3215d4644
-digest kinds-dragoon-vs-shield 150 15a4079178ea15c48b855c5e8841a069
-digest kinds-dragoon-vs-shield 180 e65259eaa6f33f571bd0f66e9de8ae73
-digest kinds-dragoon-vs-shield 210 3a2eb12f8c32333671fc5bc85424fd1b
-digest kinds-dragoon-vs-shield 240 f7db065ffb56e6add69125d49d0e33f7
-digest kinds-dragoon-vs-shield 270 1ec2bf566ff1a0b8c8b6abf3be6dfcaf
-digest kinds-dragoon-vs-shield 300 0ab1350c0e30f47e37f94862ab9fb583
-digest kinds-dragoon-vs-shield 330 a1ffeffa2bccd2be16c50d80c9597903
-digest kinds-dragoon-vs-shield 360 a92aa1265305902a8f63b22ec0a7c58f
-digest kinds-dragoon-vs-shield 390 32a7effb1bbb8ea57c7364572a45b24d
-digest kinds-dragoon-vs-shield 420 51cc7d35553429a288a33d5753379047
-digest kinds-dragoon-vs-shield 450 3c0850224f021c633f12dc2e8ada5941
-digest kinds-dragoon-vs-shield 451 e6ad50a621e1c467b1b310388231ef29
+digest kinds-dragoon-vs-shield 0 d95f989b4398c6dae8538f25fbbceb25
+digest kinds-dragoon-vs-shield 30 3dae51998babb30ac92f351da9a4bf40
+digest kinds-dragoon-vs-shield 60 c08d4f9d14e3be0f912cd6eae37474c8
+digest kinds-dragoon-vs-shield 90 56bf416f7c4024a9a4e9d0165dfb26d3
+digest kinds-dragoon-vs-shield 120 277f525d0c7eaefa03c54966a2d9272b
+digest kinds-dragoon-vs-shield 150 5a12b0d8380ed9e44c0109b2d72b9d30
+digest kinds-dragoon-vs-shield 180 1874320116ae6f6d8de6960bb0b2b55e
+digest kinds-dragoon-vs-shield 210 ba548725b47a8674cb13310460ac55d0
+digest kinds-dragoon-vs-shield 240 bf885901709b458f4a0d25d7d4d9ce04
+digest kinds-dragoon-vs-shield 270 bcf2984310034587ada799304b1ed930
+digest kinds-dragoon-vs-shield 300 d43f0b59080703b2e053c7814d8de925
+digest kinds-dragoon-vs-shield 330 edf0597e253d61d83ee40372ca4ac857
+digest kinds-dragoon-vs-shield 360 3d87f0916548de92832ea52ef5714089
+digest kinds-dragoon-vs-shield 390 b3909a76b2600a4d23ced13d4431edf0
+digest kinds-dragoon-vs-shield 420 ecc928da34eedd0ba09c8f7f93c31890
+digest kinds-dragoon-vs-shield 450 d667000028d5a1356d4858f878af7fe8
+digest kinds-dragoon-vs-shield 451 9a3aa1618dd7b31bee7ee2751da68d57
 result kinds-dragoon-vs-shield 451 win 0
-digest kinds-dragoon-vs-interceptor 0 681c9433cbc031f8c063f6a2e684e72f
-digest kinds-dragoon-vs-interceptor 30 c77dad171288bd8c28ca9e3f2d72afa0
-digest kinds-dragoon-vs-interceptor 60 84bf4b2968dc3e57d603aba2bf600682
-digest kinds-dragoon-vs-interceptor 90 a8f29277e648c62438dbcacc09f629f7
-digest kinds-dragoon-vs-interceptor 120 49b21a27cbdb424312d6d966bd0a35dc
-digest kinds-dragoon-vs-interceptor 150 7551e6a4b8439a705082dc99ed9c41c7
-digest kinds-dragoon-vs-interceptor 180 12535f3b295c7284d65141c16d88f872
-digest kinds-dragoon-vs-interceptor 192 5b55139dc09c2443b98200bfbbad2fe2
+digest kinds-dragoon-vs-interceptor 0 87e411c1b94b3437fbe9dab8e5356058
+digest kinds-dragoon-vs-interceptor 30 fb797562881de2537ad488cd76f23f2a
+digest kinds-dragoon-vs-interceptor 60 7b3a267d5d4e185f2ea4c2d5445fe276
+digest kinds-dragoon-vs-interceptor 90 2d39f39d5ee807f6f3269f82ac41d791
+digest kinds-dragoon-vs-interceptor 120 66a5b863ef923aa37ce76d73b1c3ec03
+digest kinds-dragoon-vs-interceptor 150 ec4ba74cf91ce7567ecfcca43a6258b1
+digest kinds-dragoon-vs-interceptor 180 29d85cc56e8b62bf849c62a2c07434b3
+digest kinds-dragoon-vs-interceptor 192 3f27e016aafc710d93eb5b7d3fd6a436
 result kinds-dragoon-vs-interceptor 192 win 0
-digest kinds-berserker-vs-shield 0 5507b772c7f4993ca09852bab48aeeaf
-digest kinds-berserker-vs-shield 30 50022d1b50866246167bc1508593ae38
-digest kinds-berserker-vs-shield 60 978e7b022a57ce09219d96cd407571bb
-digest kinds-berserker-vs-shield 90 b51f4b969b7ee07a061e048093a661f1
-digest kinds-berserker-vs-shield 120 3c75b1bf459fe840671e66e414379a9e
-digest kinds-berserker-vs-shield 129 23f212d8708d9419903c5e2f8028f28c
+digest kinds-berserker-vs-shield 0 3d145cd1f7f52d7eff93fa266eb25c4c
+digest kinds-berserker-vs-shield 30 370959a64e559b6adb441eaa7ee6b6f3
+digest kinds-berserker-vs-shield 60 7ac209f3e206ea42207e1af190223a8e
+digest kinds-berserker-vs-shield 90 a6e721dc94f09b0c93ef9d11ec1063da
+digest kinds-berserker-vs-shield 120 192259ef6fe0c1fdd6f67aac82035f2b
+digest kinds-berserker-vs-shield 129 87dc7134a20a2fbba73dd26a52e8874d
 result kinds-berserker-vs-shield 129 win 0
-digest kinds-berserker-vs-interceptor 0 f6dbceb857470be010033842373bb9db
-digest kinds-berserker-vs-interceptor 30 c31634042dfe2055db84d75bde8b7965
-digest kinds-berserker-vs-interceptor 60 a911684b77c312d6245ba46f1ee04e5e
-digest kinds-berserker-vs-interceptor 90 962a7ee62a519e91fa8cc84c6e1c0e55
-digest kinds-berserker-vs-interceptor 93 1415964e31f7750a724027bc3ae387bf
+digest kinds-berserker-vs-interceptor 0 ba550585b11d81cdca4ca7d53c3c22dc
+digest kinds-berserker-vs-interceptor 30 ea62a36244aaa2ddf090ee954f9299bb
+digest kinds-berserker-vs-interceptor 60 cb465f2f2b3d6ae9c52409c41117a568
+digest kinds-berserker-vs-interceptor 90 6cdd643aa0584817faf0aac461133686
+digest kinds-berserker-vs-interceptor 93 bfdc414b615ecc77636aefbd67b30864
 result kinds-berserker-vs-interceptor 93 win 0
-digest kinds-berserker-vs-striker 0 adbf85a50f188a957eb1fe5d6e9e7adb
-digest kinds-berserker-vs-striker 30 02058289c06bf5f02cdfdce137604998
-digest kinds-berserker-vs-striker 60 77f733b750a9746729ed62c30961a7f8
-digest kinds-berserker-vs-striker 90 d3a32e8cb728c77981b21791873079b4
-digest kinds-berserker-vs-striker 120 34f060107e93697d5973485a2d4b637b
-digest kinds-berserker-vs-striker 150 366bcff85ecae8271fb9bbca8b41128f
-digest kinds-berserker-vs-striker 158 2e213093896debd9cab1b74ba3aa3399
+digest kinds-berserker-vs-striker 0 33d79aa78cd0d1ba6a7699df7cdf4e8d
+digest kinds-berserker-vs-striker 30 6998c658cfa290255b4d46d69bd65bb3
+digest kinds-berserker-vs-striker 60 f60d37d4e336492a58a7e1716510c9e4
+digest kinds-berserker-vs-striker 90 9fe33ce02a4720d36c7436f88add0cef
+digest kinds-berserker-vs-striker 120 e011cb3a89c929a7ba6f0511f922f12a
+digest kinds-berserker-vs-striker 150 38aca2f197bdc27e57f22fc6480542b2
+digest kinds-berserker-vs-striker 158 871c3826407ac657fa85f388a0a2f517
 result kinds-berserker-vs-striker 158 win 0
-digest kinds-shield-vs-interceptor 0 5f51e738b75977f21bd3f3f582fadabb
-digest kinds-shield-vs-interceptor 30 313c5e45bd6bfaad53d5b2acf4e6cf91
-digest kinds-shield-vs-interceptor 60 b5e69eb90e72f50ac97f718119fe524e
-digest kinds-shield-vs-interceptor 90 44ad139422286572b373e6b53af8f23b
-digest kinds-shield-vs-interceptor 120 a6c77627d2f81ae690991b7d63f67688
-digest kinds-shield-vs-interceptor 150 fd74617da740c2e87f5fd8c862b75efb
-digest kinds-shield-vs-interceptor 180 6a8a9644061084047b5b1fb4f8159524
-digest kinds-shield-vs-interceptor 210 0317e17cb837be9f5d6ec332926fa071
-digest kinds-shield-vs-interceptor 240 6f868dae61245a7d441200603ab7aea3
-digest kinds-shield-vs-interceptor 270 3dcce390757e896dbbe9e26dba7ae109
-digest kinds-shield-vs-interceptor 300 479adda86b8a91b4b535672a8994ab01
-digest kinds-shield-vs-interceptor 330 79c480b6fb07240df8f243fb9736983b
-digest kinds-shield-vs-interceptor 360 4fba1812cd55ee128d5de0bf52c1148e
-digest kinds-shield-vs-interceptor 390 e853db6d57703c3a6acc5fa48a7c91f3
-digest kinds-shield-vs-interceptor 420 7c41f9a526d7c9a7dfc3abdf30addab5
-digest kinds-shield-vs-interceptor 450 66724bc14de37c5709c282c9e740fd7a
-digest kinds-shield-vs-interceptor 464 767799ec6bb8e8798cf6ec9ae5d99ae2
+digest kinds-shield-vs-interceptor 0 f25eb2d9bad32f61dc4c0ac668c2b67b
+digest kinds-shield-vs-interceptor 30 3352ea072b7d4dddfe8780deb21ba3f7
+digest kinds-shield-vs-interceptor 60 e52fa1be4fd6a44f64872a51a795fd38
+digest kinds-shield-vs-interceptor 90 b92745dc7e1411a061e7a04b0ee83aca
+digest kinds-shield-vs-interceptor 120 928d87852a12817ab6b6bc9e0de8c650
+digest kinds-shield-vs-interceptor 150 46f965457320850092e7546c7f9566db
+digest kinds-shield-vs-interceptor 180 f4ab39f7a4a7f6d8f24a39ba9f2b5493
+digest kinds-shield-vs-interceptor 210 f79a5a011c5369354ca432a08611b672
+digest kinds-shield-vs-interceptor 240 4461726e2cd1137df322d55b8ebec4cf
+digest kinds-shield-vs-interceptor 270 88048d5ed24a2fd087ecc82e0b283e8d
+digest kinds-shield-vs-interceptor 300 e7cdb0ec5622e772c1f08908919b91e5
+digest kinds-shield-vs-interceptor 330 9d22ad628e749dd54b219e3a5dff9814
+digest kinds-shield-vs-interceptor 360 0e94bd8eb35b96a83a59cfa3d24ac0f6
+digest kinds-shield-vs-interceptor 390 bea79f9632bca5ed8ae8d26fd5494fc4
+digest kinds-shield-vs-interceptor 420 4a3fa9958e127ea6d0e27e9f7b19a01c
+digest kinds-shield-vs-interceptor 450 5942696c2c29fc7c94b21968fb566451
+digest kinds-shield-vs-interceptor 464 6d2a38dd4d19312abdf104e04703ea68
 result kinds-shield-vs-interceptor 464 win 1
-digest kinds-shield-vs-striker 0 8c6352aa1a24663242fc0b880e6b8313
-digest kinds-shield-vs-striker 30 9a9a5e37b28cd0627a995fef52128f64
-digest kinds-shield-vs-striker 60 80ea9f41c92cba6357f68141d8a3b268
-digest kinds-shield-vs-striker 90 20dabeb9c43b68413d37fc318df17b61
-digest kinds-shield-vs-striker 120 5794766c3ea3e464058701a5c1fdab9d
-digest kinds-shield-vs-striker 150 a493fb81efc946e45836c7949072cf71
-digest kinds-shield-vs-striker 180 f9af1a666f09260ba7492731af45bcfb
-digest kinds-shield-vs-striker 210 d40a8c9383f1174875af5e7df47609ec
-digest kinds-shield-vs-striker 231 cd4163f3dbef76bd5646c65ec5c282f1
+digest kinds-shield-vs-striker 0 ab8af82a3f76883634360e7f227bf5c1
+digest kinds-shield-vs-striker 30 172e3e2b79076e61bbd6f23b3131c6ea
+digest kinds-shield-vs-striker 60 7e3df3abd52c90850c930fa4585a7f81
+digest kinds-shield-vs-striker 90 a88b76a7755db3138ba2347dba50c658
+digest kinds-shield-vs-striker 120 1547ece98d25bdada6a07fdb9ea2b5eb
+digest kinds-shield-vs-striker 150 243cbb27822f4ebbe747826f985157e6
+digest kinds-shield-vs-striker 180 06a4f452ef6b9e07b39ad50016c6a45a
+digest kinds-shield-vs-striker 210 7879d15eaa83c83dd51d6dceeec18d75
+digest kinds-shield-vs-striker 231 2885dd0e44c1f49d524aa0b282b08e37
 result kinds-shield-vs-striker 231 win 1
-digest kinds-shield-vs-sentinel 0 036aa1740d32041da4c0b7f1a05dedb8
-digest kinds-shield-vs-sentinel 30 6482f302170e468afc1edb165e2ce2ef
-digest kinds-shield-vs-sentinel 60 d414975a0305c690fe393ca720f41586
-digest kinds-shield-vs-sentinel 90 592af7122aa73f85abfde3a7d796ae86
-digest kinds-shield-vs-sentinel 120 89f9dc5fdc42edcb83742b953aa831fb
-digest kinds-shield-vs-sentinel 150 7c100c5261370f967cac7e262ab24ee0
-digest kinds-shield-vs-sentinel 180 d48b22072c651807a4c61e80e0248abd
-digest kinds-shield-vs-sentinel 210 e8dff1bda40ae65259fe85d30a25ba16
-digest kinds-shield-vs-sentinel 240 ecfd18492c90b54e2ac76e7797b17c52
-digest kinds-shield-vs-sentinel 270 252077579329d254dc1885d60bfac98c
-digest kinds-shield-vs-sentinel 300 ba40410277f6b2829428eea590bbc958
-digest kinds-shield-vs-sentinel 330 4d1ac7825ed4f790e9ddf9edb15a6c52
-digest kinds-shield-vs-sentinel 360 70e7e56eb1d6afd0fd47a1d63f16cabf
-digest kinds-shield-vs-sentinel 390 612e9c7b4d432e6718781386bf15187e
-digest kinds-shield-vs-sentinel 420 a159dda5ff2ffb6cb2f3a80f87806921
-digest kinds-shield-vs-sentinel 450 ccc7e1c6f4e8487c1aea95abf6996335
-digest kinds-shield-vs-sentinel 480 999d3edd19553598ecf49f8260c0c3c2
-digest kinds-shield-vs-sentinel 510 c4626cbf44c4a91d519f8a028dc18ff1
-digest kinds-shield-vs-sentinel 540 fdecfe388f0341044f29eb6635a14b9d
-digest kinds-shield-vs-sentinel 570 3cde19dd86b7fbaa64273b6b3de72c2e
-digest kinds-shield-vs-sentinel 575 c1c6162c9bea962f3a58afadce229514
+digest kinds-shield-vs-sentinel 0 eb9ae0748a18e7134c2bba4f2628846b
+digest kinds-shield-vs-sentinel 30 ea85a7c652b675e8b8db75c9467d9439
+digest kinds-shield-vs-sentinel 60 167b51417e4339bdfc48ee66b21e8315
+digest kinds-shield-vs-sentinel 90 ed8a93b79eda57dc7c1523c590dda57e
+digest kinds-shield-vs-sentinel 120 612699078b00c11ece88932cecf2d99e
+digest kinds-shield-vs-sentinel 150 539f87d85c223f1b2f72967a1dee3a63
+digest kinds-shield-vs-sentinel 180 8290d91d2eccf4184d4ad32ebd631752
+digest kinds-shield-vs-sentinel 210 ad566c0faf1a7b4fda8651b5c4cb22a9
+digest kinds-shield-vs-sentinel 240 6d97cb678ce0a8b79e772f0f7c296c9f
+digest kinds-shield-vs-sentinel 270 1027a965ddf9c7b5e63f8c833fd49c05
+digest kinds-shield-vs-sentinel 300 947737e54bf6f283049ada51592bb59c
+digest kinds-shield-vs-sentinel 330 c68059fc8132dc5d6738d281956d9931
+digest kinds-shield-vs-sentinel 360 dc13256cfff058a6d6079dffd1033362
+digest kinds-shield-vs-sentinel 390 f6ddf120ddbe027f4737f8782f5f1c2c
+digest kinds-shield-vs-sentinel 420 6383e90e6452df46ad4dc6c42e71adda
+digest kinds-shield-vs-sentinel 450 f5b5cb23b44c49fc323e640fd46febd8
+digest kinds-shield-vs-sentinel 480 b61ff5ce71839aa7ba66226127a22cb0
+digest kinds-shield-vs-sentinel 510 b0b4b301683c3dcbdb8ef69568cfcedf
+digest kinds-shield-vs-sentinel 540 0d8b1c45da15fc8b83fef03c3a9f9691
+digest kinds-shield-vs-sentinel 570 83b67756f7598bbf31978b2b3215f688
+digest kinds-shield-vs-sentinel 575 f44ef6286e892ce0c0587b5e0da7d675
 result kinds-shield-vs-sentinel 575 win 1
-digest kinds-interceptor-vs-striker 0 6d0dea77c3aab086c8a8633d3441d916
-digest kinds-interceptor-vs-striker 30 a0e8c64d9f7200009a742f13efcca35e
-digest kinds-interceptor-vs-striker 60 0e4ffef9751b171bf25661d5477cad9f
-digest kinds-interceptor-vs-striker 87 9a52c51f1e7f08652a2391dadec58a08
+digest kinds-interceptor-vs-striker 0 b0a656e1f660a89af908b8f02e1104a1
+digest kinds-interceptor-vs-striker 30 c18a2bfa1cfa6699de9f38fbb9a97b87
+digest kinds-interceptor-vs-striker 60 c3d5846021312924a6cdbe6d901dfef6
+digest kinds-interceptor-vs-striker 87 38df52363f0ab84ac5bf9c1a0c8f248a
 result kinds-interceptor-vs-striker 87 win 1
-digest kinds-interceptor-vs-sentinel 0 28f8ff09d847ab6fc464c14c03b7a6ff
-digest kinds-interceptor-vs-sentinel 30 435980e0e02dd32da72366b359ef1863
-digest kinds-interceptor-vs-sentinel 60 752cc2621c0f7c347785a6b1d7917d07
-digest kinds-interceptor-vs-sentinel 90 eaa66068586f5d56be14b456a53883f3
-digest kinds-interceptor-vs-sentinel 120 7c39c7a42b4d05bb6588cabb125634e4
-digest kinds-interceptor-vs-sentinel 150 1473616c1c7fe27687635d2fb5166f72
-digest kinds-interceptor-vs-sentinel 180 d4fc5e9a5378288dacccfef18c10f631
-digest kinds-interceptor-vs-sentinel 210 723d791872d874ebc9f264485baf043d
-digest kinds-interceptor-vs-sentinel 240 1b00c831340408c51eec85d2bb57361e
-digest kinds-interceptor-vs-sentinel 270 f6a3630db30b3a076c9faa8d8d95f412
-digest kinds-interceptor-vs-sentinel 300 be82ffce2be4b5cc51f1f25342263d3b
-digest kinds-interceptor-vs-sentinel 330 97266d4d8799d2f07745763846d25ba3
-digest kinds-interceptor-vs-sentinel 360 41ecec7d06ff1ffd22a87b5cc54f5708
-digest kinds-interceptor-vs-sentinel 371 4183abf6e7e4c504841c8189cc620834
+digest kinds-interceptor-vs-sentinel 0 1027ad773f8684b63db20998da04dbe2
+digest kinds-interceptor-vs-sentinel 30 d4bf98c50ea40c105ee2fb4b2f8272f1
+digest kinds-interceptor-vs-sentinel 60 f86a06de7b68dc825c12b898e1a854c1
+digest kinds-interceptor-vs-sentinel 90 6d7e696099c140214dfeadc905209ee7
+digest kinds-interceptor-vs-sentinel 120 839076e94ed0c9cc52a850666ef9b83c
+digest kinds-interceptor-vs-sentinel 150 c7c8ed28fd399ab754afbf5435408f3b
+digest kinds-interceptor-vs-sentinel 180 95e10ff3077dcbfaa28eb59e72fdb5d5
+digest kinds-interceptor-vs-sentinel 210 8220a106c9e1a68593cb9ca3369139fe
+digest kinds-interceptor-vs-sentinel 240 302e8121b531ae3db5da6f61d912ccf5
+digest kinds-interceptor-vs-sentinel 270 729776c896182580a8a3f5c081e6f6a1
+digest kinds-interceptor-vs-sentinel 300 8d84a3d02e5979171d10dcf79e021764
+digest kinds-interceptor-vs-sentinel 330 aecf42dd4434f4bce5ef8136599440cd
+digest kinds-interceptor-vs-sentinel 360 83bcc95e325c47e353e32aa29ee9cfc0
+digest kinds-interceptor-vs-sentinel 371 71a3d6b753f529be67da0c8b206e82c7
 result kinds-interceptor-vs-sentinel 371 win 1
-digest kinds-interceptor-vs-ranger 0 87a642f5d44a5e3489188d3c935b903d
-digest kinds-interceptor-vs-ranger 30 9e8f0973b870d0d3e95796b394766e76
-digest kinds-interceptor-vs-ranger 60 24200b2cceef973a6276de6222db327c
-digest kinds-interceptor-vs-ranger 90 cecc3d8ec82f71170c2dcfd1675d28e4
-digest kinds-interceptor-vs-ranger 95 f541b477d2d33ed0017a7f208805f230
+digest kinds-interceptor-vs-ranger 0 fc9c8e1eb4f64496610b77504634b5a1
+digest kinds-interceptor-vs-ranger 30 e5e5ab61c72c368b04f5c6128ff37e68
+digest kinds-interceptor-vs-ranger 60 3a9c9e63187cae78c3e9fa476e55194f
+digest kinds-interceptor-vs-ranger 90 e98d719428fd81e5b3c34b0fca86e62c
+digest kinds-interceptor-vs-ranger 95 3c6a42a34fe9edc9739fe8e7ebb6cd8b
 result kinds-interceptor-vs-ranger 95 win 1
-digest techs-striker 0 86c5e4004de2be372454a6acf027c9ba
-digest techs-striker 30 3d252a07e71a77623fb26c6be3c131b2
-digest techs-striker 60 ee23b811eb0b32e0a88ed5f08d8ccff6
-digest techs-striker 90 f1a5adc3e97407a5115f9bae1d342311
-digest techs-striker 120 087043f08d99cdb4af743e03867882b2
-digest techs-striker 150 9cbaf86e67be39f8432198c490594828
-digest techs-striker 171 55e22a27737d202f94aa7758a739abae
+digest techs-striker 0 ba38f0f2de1b4a0c78ba7160b60155b9
+digest techs-striker 30 da03e20dbc4d11cd04007a27de410d8c
+digest techs-striker 60 1a81f603dda21958260153f3ad4d358c
+digest techs-striker 90 5d95961b66ad21fbe36926dbdd22b54c
+digest techs-striker 120 852892de53027136d78f8294d4284e6c
+digest techs-striker 150 39bafa65c0e411c5271462a680018843
+digest techs-striker 171 53e1ba4292d26ffda602a4df86ac1771
 result techs-striker 171 win 0
-digest techs-sentinel 0 2f264f5d77d7636364844141128bf216
-digest techs-sentinel 30 099c008dc93d9863324805e3103793d8
-digest techs-sentinel 60 0164d571ec9d41baf163be0556c0040e
-digest techs-sentinel 90 a7dc7ff9d3cff3a5c60af7da8e43f0d6
-digest techs-sentinel 120 08ae4647a5708a28e3392414d53e3f62
-digest techs-sentinel 150 c4ac1356429ae56e1cc95050effe35bd
-digest techs-sentinel 180 b68af7a0ffee1fe848b5e69e79e0d64f
-digest techs-sentinel 210 53c2f84139e3115b58a1ba3931f4d63c
-digest techs-sentinel 240 ed541ddefa41726f66a5816025de9ea1
-digest techs-sentinel 270 ce0251948098f46e5c654b9e53ea6df1
-digest techs-sentinel 300 3b02f6c1b6e2306a1abd1a2e4afdb835
-digest techs-sentinel 330 5e044a12ff1b72da5f1587b0d5bbf0b5
-digest techs-sentinel 360 a89fcd8d6e4939808accdd3b3ff2b0f8
-digest techs-sentinel 390 9b9e0e4358236260b938270b698ad744
-digest techs-sentinel 420 21fca1da72fe413b92f036c3c02988df
-digest techs-sentinel 435 e9b73149e16c38f1f4105f0df9924fb2
-result techs-sentinel 435 win 0
-digest techs-ranger 0 b8fcb6d74b88c317a22fbc604ff04b89
-digest techs-ranger 30 d44f8c33a112361bc8a3cf6b525c203f
-digest techs-ranger 60 e94d6f7855c9d0c498649e31f6211266
-digest techs-ranger 90 087f153886ca98b20a6cafed3b2d8593
-digest techs-ranger 120 acb6ffdf141af43fcdf4ccb8e591e555
-digest techs-ranger 150 8b6364ef4be76901d57219f9e00b57ec
-digest techs-ranger 180 56f3ce0f8e995547a40ebc3255a2a1b8
-digest techs-ranger 210 ce732e3b5aa31ba239a259ba53dd3c47
-digest techs-ranger 213 8fd5f2611ad803f9a46b640fe9765b40
+digest techs-sentinel 0 c6078fd454a3daa5f8c1ff4807c89b0c
+digest techs-sentinel 30 fa95ef7c65fe494ea899134cdf1dbcba
+digest techs-sentinel 60 b52bb8613b4f6c15698e3ef545e09745
+digest techs-sentinel 90 08e9448a28f1707b14cf5228130da7f2
+digest techs-sentinel 120 d71c56e1b64af9f215d90a91b0573100
+digest techs-sentinel 150 a821b7961f74144d1608227f8212dfd5
+digest techs-sentinel 180 3beab84f96089cbd035f8d47471f29b5
+digest techs-sentinel 210 d6f571474b89b0db2fc4746c3c8ef932
+digest techs-sentinel 240 25bfd4e1c411e1841589ec0d3753681b
+digest techs-sentinel 270 19682fa247b8e655da62a9fd42fcb88f
+digest techs-sentinel 300 aca268e5ad80da65ba81f14a481e76a5
+digest techs-sentinel 330 81d2033bb74ec4296c2268804dbca087
+digest techs-sentinel 360 bf05dd64d8a5af53f2f6bce12f71fb41
+digest techs-sentinel 390 5d3d173bde4bd0189a2af4688181c244
+digest techs-sentinel 420 20bb87c727ba62f140379145c8444ee3
+digest techs-sentinel 439 8bbc554b1a5fd2576740612efe2ea657
+result techs-sentinel 439 win 0
+digest techs-ranger 0 5b4e95f6bec0f05a7b02872b2e2c48c6
+digest techs-ranger 30 8acbb9386a025ad48716e40b7991e051
+digest techs-ranger 60 d9696b57df23a5cbe9d8f713bd573bfb
+digest techs-ranger 90 8ae2969fd709456f72de2466e4206f09
+digest techs-ranger 120 3ddacc820aef1baf1bdd985d0fc487e5
+digest techs-ranger 150 5207ba8664475f81d8df85f9b20ec676
+digest techs-ranger 180 f628097a0a4d21b78ad9f12454300dfe
+digest techs-ranger 210 e45e242acc15f0e73cc8a2cf9958f955
+digest techs-ranger 213 3b12f562c3d2941aaec95416acdf457d
 result techs-ranger 213 win 0
-digest techs-scout 0 831f043489338ddff2c5e11d549f1878
-digest techs-scout 30 bea3cc6285403a7737720c56955bca17
-digest techs-scout 60 5b465e184826b4110c12cb8cb99a51a6
-digest techs-scout 90 a0673c48f6411491f5cf4cc76f0b0fe4
-digest techs-scout 120 78e7502838fc502e39752a4e99681595
-digest techs-scout 150 f29dd696e0b302fb2e3a40cf59ad241d
-digest techs-scout 180 ffd96a28f0f634b9508dd1d1cd82dde2
-digest techs-scout 210 09e09778a808365aa5cb7376967144c6
-digest techs-scout 215 e8d63d20a5090f6f1487136568d347a9
+digest techs-scout 0 fcad11de7c9f77ad6c2742080beeec45
+digest techs-scout 30 2f9b958dca81ba354e4e04e6c350bb24
+digest techs-scout 60 c383b7da35b612765f13ce5413ee5652
+digest techs-scout 90 774298103037d61c41edb3c02e424d69
+digest techs-scout 120 8023cf0114c99d59b81cf153ddc68868
+digest techs-scout 150 23a19c443d693bc986f6e7ebf954a221
+digest techs-scout 180 215ed743ae727f069085e8ba95277657
+digest techs-scout 210 61e5d4a493a008a9fd6ae6e86b2ebd36
+digest techs-scout 215 099b40f3ff7b7aed9f2416d4c6f8c30d
 result techs-scout 215 win 1
-digest techs-bruiser 0 503f272cf7ce86532ee42e29d372e48b
-digest techs-bruiser 30 77d6a976b0be9a3946e6857706b453b5
-digest techs-bruiser 60 e12a6fd684b801a45bf932c47b6629ef
-digest techs-bruiser 90 27402ce54939660f98f91df61860bbf6
-digest techs-bruiser 120 d6b296b18ac51561464aa674489dab25
-digest techs-bruiser 150 5f5249c652386fce2b2b2a7686fe0714
-digest techs-bruiser 167 8b060394e82fd3754311c8a6014c331f
+digest techs-bruiser 0 574699e6f1733ec980cf970879046307
+digest techs-bruiser 30 d1f3ffb372b9f45ce24e74a1e9f13015
+digest techs-bruiser 60 a37853b104e4675c3c4e08cc8a4c8aa5
+digest techs-bruiser 90 06e90abfd04d4c7d2fcb6e56d8b1878d
+digest techs-bruiser 120 9da95d12463eb6fb2faff7e35a1e70c9
+digest techs-bruiser 150 7d855f56444e0353eb6a9d114a0d5fce
+digest techs-bruiser 167 6f274e5501ac5f62eb129a06629a8df6
 result techs-bruiser 167 win 0
-digest techs-artillery 0 57da6c52dbba5d751debd5125b9290ff
-digest techs-artillery 30 2b072f24e8a28ee0fa4bcc8a8dd8231f
-digest techs-artillery 60 dae813975bd4738c6d4581c5fb9096b8
-digest techs-artillery 90 8dfa1a441596e569187cd8194efa6b8c
-digest techs-artillery 120 b73239ca448610477cb6ebc02b16f342
-digest techs-artillery 150 a5b07f6f97e055eca3c7fa8d62c6e929
-digest techs-artillery 180 b243f2da3b09766df77efe55f450beda
-digest techs-artillery 201 4670ce9bc1fc4bf1fddbfc01057200aa
+digest techs-artillery 0 69020c3af35c84e3b223c7e9df86e0bd
+digest techs-artillery 30 ec00cfc047721998c25fe05fd51b7dc7
+digest techs-artillery 60 509c9c922334e3e7de53df67ffd16a10
+digest techs-artillery 90 878c79d8957a35d9c10ecd8439a4a02b
+digest techs-artillery 120 11a2602ec8b1ca02fd46410e3fc71004
+digest techs-artillery 150 63166bfd2850bece8cea121249259f85
+digest techs-artillery 180 f710f048676d9bb6fc89720c4d9addd1
+digest techs-artillery 201 28bb88e38b2177e776a99a259aaf7691
 result techs-artillery 201 win 0
-digest techs-chaff 0 ac5b240d7360b39d1a650e177e726e2e
-digest techs-chaff 30 6422d1f2110c74de9bec84eaf7a2b99e
-digest techs-chaff 60 7753b1ebed33768eb723ef68eb335425
-digest techs-chaff 90 f8e684a47d9afeb2e4fff5d49a9fed91
-digest techs-chaff 111 d7a86e7e56cb12188423f5ee6e7436ae
+digest techs-chaff 0 66766ead96f189bfac7d043380cbd1a8
+digest techs-chaff 30 a3311107b743a0f415df3a5f91117a5f
+digest techs-chaff 60 25084f3b1f068342aca38fe6389c613e
+digest techs-chaff 90 28dfc63bc98a2514f496e8beb20dd287
+digest techs-chaff 111 79ed93a32037247630e99f1f0d9f62e6
 result techs-chaff 111 win 1
-digest techs-sniper 0 90661e5a91b8bcbe81a73c693e7aca51
-digest techs-sniper 30 c5555ef6adb02c5ad388846f6f19d997
-digest techs-sniper 60 865ecabe45c799b3af465fa038e9ab06
-digest techs-sniper 90 5c2120c2b342a41edc1200d0c48b9220
-digest techs-sniper 120 9bfe32375ec56acdc097bfa9868f1635
-digest techs-sniper 124 3b4628b4a79b23b0cda329dced7314f1
+digest techs-sniper 0 574f69f9706c5a855570ec9ba7ba5f5e
+digest techs-sniper 30 376e9214cd8ef5dfeeb1cda0dc50b967
+digest techs-sniper 60 572bfead3892b093efbe1358f8a38fa9
+digest techs-sniper 90 7bf4879a35970f69a4b166db2662fc5d
+digest techs-sniper 120 3ae5ec0782e85b530e41f95796be7e31
+digest techs-sniper 124 b2c4177580b38305ec229be48d6f5203
 result techs-sniper 124 win 1
-digest techs-skirmisher 0 2ae4e21d441a0c7921fc75fa6652fe07
-digest techs-skirmisher 30 762534f8249605c47785a71122e2fe75
-digest techs-skirmisher 60 b85362cbe3b9d33d533294f1df0bde3a
-digest techs-skirmisher 90 73394dd5f0b1ec95c2183dbd5207c8eb
-digest techs-skirmisher 102 acc446c58487b3df4a275426fdd35e67
+digest techs-skirmisher 0 f9f452fa4498d59c7945af934c369c57
+digest techs-skirmisher 30 1f86f5600a00dd9ae60158b8e5ebf43a
+digest techs-skirmisher 60 965485a921c2262402b2f8ced9ca11a4
+digest techs-skirmisher 90 3f8ddb507ae006c8f43576d60eb894eb
+digest techs-skirmisher 102 d84f86262eed7dfb2bee65d627155478
 result techs-skirmisher 102 win 1
-digest techs-dragoon 0 a188eeaef1163e40b0a5bd52a788217c
-digest techs-dragoon 30 a3dcf38f98a3515cb5d4bd20563e8609
-digest techs-dragoon 60 327d66e80e30548b5c64c39df855725e
-digest techs-dragoon 90 2f22a689291863de21b6e5ce6519a51d
-digest techs-dragoon 120 993865808836070296407562b885b695
-digest techs-dragoon 150 78f5c00170fecc87d746c43055494917
-digest techs-dragoon 180 9590e74f27ce2060f978ea9d49d775a4
-digest techs-dragoon 210 c515ec39ca45266a27e3cb7b748cbbf1
-digest techs-dragoon 240 49dcd092235ce8b4d9296822a3f6fc6b
-digest techs-dragoon 270 69a2a40251ac035dc47bea77984d8d98
-digest techs-dragoon 300 94ec5943a8bcd164f92a8446f0739de3
-digest techs-dragoon 330 56527a626093ec71e4961fbff187c158
-digest techs-dragoon 360 dd8a5ec4d097b2478587340df5986210
-digest techs-dragoon 390 9cc7a12d61862ff95878e8c9575c87fa
-digest techs-dragoon 402 29c6c95bb983b8b17b453c517bd9a5b4
+digest techs-dragoon 0 b199335b891734409aaf2603f7fe7299
+digest techs-dragoon 30 fdc0dbcf2545ae21ac0b382b9a67abc8
+digest techs-dragoon 60 bfc366a51b22773b383689d115036433
+digest techs-dragoon 90 568ba80923d772e50e55a3e33e15fd44
+digest techs-dragoon 120 99e7689681840928949270d146fcfce6
+digest techs-dragoon 150 79d40beb6a80a91330426a9f7f1bd082
+digest techs-dragoon 180 a967897e475b101c4d013b1900a093a3
+digest techs-dragoon 210 3ab626addf6b8c2a85fef4003a282548
+digest techs-dragoon 240 1fe68147bb3303a2ee81a8f284eabd19
+digest techs-dragoon 270 c42c6ca73876b5bdcf74ed078e10fdde
+digest techs-dragoon 300 aac6d4bfd164f0c2804e88c4e6afdd30
+digest techs-dragoon 330 bd5969f4b134df23053745e637a8c215
+digest techs-dragoon 360 dc35788a8329d0a7bd3833f446b82b09
+digest techs-dragoon 390 7e1ef1a9eedb6e5b4a6b87d216f6de1c
+digest techs-dragoon 402 d5f9c91caf4b5c080a53ec6acdc75c73
 result techs-dragoon 402 win 0
-digest techs-berserker 0 cfa2b3fea690e4beeefa2ccc35e06c18
-digest techs-berserker 30 8e6529abad73f8d45331303a756b6011
-digest techs-berserker 60 470fbf50a1a56defca5d4d8cd68fbd2c
-digest techs-berserker 90 a464059fe44fe1d8ec487415b0ec012e
-digest techs-berserker 110 0b013a73159c517e9c4e5f3d37f1d93f
+digest techs-berserker 0 f89e6e74750dfe9fa1cc078b808a9fee
+digest techs-berserker 30 3ae988ed627d94cb0ab3224c0fa64175
+digest techs-berserker 60 9899b42a4ed9911d2cd1eb1be97faad2
+digest techs-berserker 90 a6c58653fee9190aae1d34a142d60aa8
+digest techs-berserker 110 6e83a8a1e168b253db7b40215b7c5ef8
 result techs-berserker 110 win 0
-digest techs-shield 0 685a234cc57f01b7796b096e42695e1b
-digest techs-shield 30 489f6de90a482998671f03a0cea45db5
-digest techs-shield 60 6e3ededf5a27300bfbf247119d3ee78e
-digest techs-shield 90 82a892294c717ab0a38390b4b84553ad
-digest techs-shield 120 879cfecd1b7d7d1de32ade822ad0a891
-digest techs-shield 150 73fc2c8814f9382676110bb00baa61f9
-digest techs-shield 180 ce8c6a7979d8012317460c364fdb47e5
-digest techs-shield 210 ed36977370a01a106ec2ca32e08b8bdf
-digest techs-shield 240 f23bc38257c3278cb67cc4aa4f298d98
-digest techs-shield 270 21a7d77c59743ebb43aca86efbf152de
-digest techs-shield 300 4aa836fa35ef9e17fa2f96385f8f9f08
-digest techs-shield 330 aa231db91690d5d1446f4b2c7627c7af
-digest techs-shield 360 f513c1e15deefb1129e099c70f70bd14
-digest techs-shield 390 2ba13051094ab4f26340b729d9062951
-digest techs-shield 420 e4bd3ee363765e5326aa9d393a47b4ed
-digest techs-shield 450 fa9b5ac6c179be0f2db64f59066da63b
-digest techs-shield 480 4eb472ea516c8fd4f0e653715fdbc130
-digest techs-shield 510 432e32fd8c4148496c52aceea189c29f
-digest techs-shield 540 be6dae820cca4553d199e5d5a1137867
-digest techs-shield 570 bf84ab90dea4239596952541cd41f9b0
-digest techs-shield 600 c5a9a86f42e2a0f232edd8660f18bc37
-digest techs-shield 630 c7a0637a4693e542b5c4beee2e0487c6
-digest techs-shield 660 7abededb2f0e3ffa5d95f34f06324455
-digest techs-shield 690 ca3e2dcb579416ed9df902447b2ee0a9
-digest techs-shield 720 4632314b07c1664a0618f8c549c3f008
-digest techs-shield 750 f800d24f73a4a3826bbfe5477e70da97
-digest techs-shield 780 8f0f9ed533a1b427710a7e1bf739d63c
-digest techs-shield 810 6928aa9e2fdff855ef3df2d2f9474f4d
-digest techs-shield 840 fb962b2d3dd34f77040c71b145945fff
-digest techs-shield 870 4852c8242c3c9c011efe8c72a6f716f6
-digest techs-shield 900 bcb0d6eb37a39b854cf9f0b084c986b1
-digest techs-shield 903 e2ad74108f221b351779664d4e706e35
+digest techs-shield 0 4099e4c012ce3338861098f9b30b18c4
+digest techs-shield 30 3916cf5878b126d29500143525b54af2
+digest techs-shield 60 fae1cf9880a6c6bb3d214882796e371d
+digest techs-shield 90 f11ab5aa4ed48cdc94a9ccf3b8b46a43
+digest techs-shield 120 39cd38854b8bd318712fa83d3e0c19a1
+digest techs-shield 150 b87a37d44d43fb9542aea68a389509a0
+digest techs-shield 180 61375ff9215c498307721217ab5f9aba
+digest techs-shield 210 70d9e2d879755bac197db5909c5cb877
+digest techs-shield 240 a6a63c147878eef3cbede5686fb2e7f6
+digest techs-shield 270 ab2c02503233965e2b3fbb4653747a2f
+digest techs-shield 300 3d7a4f3cbf935c7f0e824b876e7460ad
+digest techs-shield 330 a33355f18c79e466067bb7b679776664
+digest techs-shield 360 939302304ca17bdf53a9d05edd5795c9
+digest techs-shield 390 cc340e9b85c82fdcced73f345147c7f9
+digest techs-shield 420 5576fcdbe2650546071a8ba04def2f56
+digest techs-shield 450 d24d08e82c95177e6a7e6269874ac362
+digest techs-shield 480 179902f60da2c3d7059e64d1d955044b
+digest techs-shield 510 300e7aa65f0d39e9bca499f33b1facc2
+digest techs-shield 540 c2e5c2c4679e02559a2b83dd40dbbaf6
+digest techs-shield 570 9f5a6647cb3dbc5d43d7e8392421dc66
+digest techs-shield 600 e8f083d43116b7077ea6d6074b005ac0
+digest techs-shield 630 d2a65713d63d8e38f1a022bd8714ed14
+digest techs-shield 660 0c9a4ce9c31217c377d353a165a32b8b
+digest techs-shield 690 32318619fcf0305acb2f83e2e12ee690
+digest techs-shield 720 67c19e70270cb65b961346219ef068de
+digest techs-shield 750 c40657eedbb997c3c975ede6335d1785
+digest techs-shield 780 1b8ffe7237627e363e811188c4278eb4
+digest techs-shield 810 559111042e29c9849b38ab62ef65d9fb
+digest techs-shield 840 235b2ba27eaaf7103a128e896f34073a
+digest techs-shield 870 dffa36b820b6f28ebad7e52d6161ed07
+digest techs-shield 900 13088d4c52135ba87ee48ddea3f835b4
+digest techs-shield 903 caf774c28c30a4015f86c215440ef91c
 result techs-shield 903 win 1
-digest techs-interceptor 0 05a76e5deb72a8a1226ee0ded1eafe6d
-digest techs-interceptor 30 3ea5df2f2ae98d2c06b3b01a62bd2856
-digest techs-interceptor 60 81eb39376fe1cd259606744f533b06e3
-digest techs-interceptor 90 063de6445e01c4ae55046ffaf0acd55e
-digest techs-interceptor 120 3512687e1cd8e7ad3e64c1f875d1ae2c
-digest techs-interceptor 150 cc28a66c76f0d14fd83e060008c5c4e4
-digest techs-interceptor 180 e69c43d018824fc6ef13ab3db3f4f456
-digest techs-interceptor 182 d9894619c4a61df955fcb7078b424d30
+digest techs-interceptor 0 86373b3f4c0f12d6a75ae9dcd96fa985
+digest techs-interceptor 30 d3685a14cb3d5643c78c30db8d8e8fcf
+digest techs-interceptor 60 066024d4c349de47c3bd793ca193df07
+digest techs-interceptor 90 1e590267b21664987d3941afa6ea4f7a
+digest techs-interceptor 120 62ed6b0b195829388b618b1c83044af9
+digest techs-interceptor 150 219bcaf26d659a3968f3e00bbf7d3344
+digest techs-interceptor 180 ade670f96c6f316bf86f36b5632eed7c
+digest techs-interceptor 182 2c2598f11053560d4e73315a5c002561
 result techs-interceptor 182 win 1
-digest walls-1 0 8c3c1f19b216d35e4cf083fdc3c02937
-digest walls-1 30 d2f22acb61b9273b386e35859f0ab7e5
-digest walls-1 60 9f3a19cf07bfc1f42d98acf625d9f9d8
-digest walls-1 90 ac13d3a0c9bb1d4744da9f7581d85139
-digest walls-1 120 75183194f98ae96fa187b6fc175ae36e
-digest walls-1 150 085fc7d1eff6d95628580c8a51ac066f
-digest walls-1 180 b610d043da91edbb17148ac3bbd9dd64
-digest walls-1 210 71c1a8678786a34f91b39fb2d38ed6b1
-digest walls-1 240 cc4ea394956b2f0454bcda0846eaf7cf
-digest walls-1 270 5f6646d9ad19905af17ca72bc9ac8a41
-digest walls-1 300 d8a99660561e24f7068f3b6a15386dc3
-digest walls-1 330 85dbd195dd3fb38c41bc9b8fe94237de
-digest walls-1 360 6c3c5306d9491e76b13f9bd75846a8e4
-digest walls-1 390 35d86d813a4c042b566a8afa90807510
-digest walls-1 420 c5693fb453abfd9bae93a3f938d3e745
-digest walls-1 450 5819bb05eae530c65c785f31e1aae36d
-digest walls-1 480 f2c8bdf57c4d2d28a68e2421655c603a
-digest walls-1 510 e6a42d7b1828803e0a7da37c19eaddaa
-digest walls-1 540 92b2e31bacc8b7bf32f619a543dd554d
-digest walls-1 570 40e3011112a6c927f4c5053f621a8dc8
-digest walls-1 600 372d4c0f20e204bc650e154fb4f5a5ac
-digest walls-1 630 54d93d6ec8dc04ad7e50cebf0c0c1e9e
-digest walls-1 660 7a0aee427fa449b5de1038866b920f37
-digest walls-1 690 34a8d53e7087cd12d04631ed7dca06b0
-digest walls-1 703 a19ee7a950d5733b1bb5965f06c10853
-result walls-1 703 win 1
-digest walls-2 0 7b2970a4b0cb6440e118ed488eaf7e1b
-digest walls-2 30 db971066a4a39a8b9ce05236d2ebe7de
-digest walls-2 60 2257094fa72886c9b9d5a44727a85e41
-digest walls-2 90 97fd1d1e193612a8c8368205ccab4d28
-digest walls-2 120 4e38afc8ef3f3beded19b6216bac4807
-digest walls-2 150 004b71888561ad5acb5cca80c6e1f737
-digest walls-2 180 961880d84580f48918074f894c7b77db
-digest walls-2 210 044286d25986f6183b0518bcf9e5511b
-digest walls-2 240 12c94dd1261de669cf47ea10106a1cfd
-digest walls-2 270 abaa8775deb08de6cd83189368d7d938
-digest walls-2 300 0c61b66c6e7aef350e8db19082931750
-digest walls-2 330 56b53a57c3b4610da593429122943462
-digest walls-2 360 742e188d674e543e9852b8f468a70257
-digest walls-2 390 a30d27fe29c8449760a5dbfc8baaa665
-digest walls-2 420 b189a9522037e63700f5e634e93d0777
-digest walls-2 450 af6143b57044e8c4e888222c30b87bbb
-digest walls-2 480 914708b12c4e5b0778a901092457d11f
-digest walls-2 510 4cf873e1e27155362195987de7b22e0f
-digest walls-2 540 1a9b436bd4fd9cada6a4bc5bbff9b5fa
-digest walls-2 570 4cbbacc8af6d70c9fead06878936dde7
-digest walls-2 600 c981f476e9fbda83150ba8399e250a5e
-digest walls-2 630 03a1e98d428968c27b9c3bfb873de728
-digest walls-2 660 3f649b13c8559720d2e50cb1c9093b2c
-digest walls-2 671 f53d14c565743f4f6ed1039684c01ebd
-result walls-2 671 win 1
-digest walls-3 0 b2f95049a8fff3fcc5ef3adca3120d0e
-digest walls-3 30 e3683343c29c2e58883194362cd81b9a
-digest walls-3 60 6cf8430629c1ca493076cb086504abb4
-digest walls-3 90 266c168d01a66ab577549d42ad42a95a
-digest walls-3 120 f376eccfef2510205be713be54187028
-digest walls-3 150 a2b8b5ab257d307f764bd0eeaf282e3d
-digest walls-3 180 123d8c43390e4eff1b23984daa989351
-digest walls-3 210 a8132acbe7eacc04b5055dbbcaae1dae
-digest walls-3 240 d2ff83a8ac22de4099a8cec2c8243172
-digest walls-3 270 110f72b289e33645aef5c3b935fb1a3e
-digest walls-3 300 04a7a90b92b105264c366bfe9c804ad5
-digest walls-3 330 f1addb88c2806986cb3c06d8c8235acb
-digest walls-3 360 728fc2b34780748a5ab82a3901a66182
-digest walls-3 390 281f8924496919d54ce3dce83cd41a0b
-digest walls-3 420 a31317560a6b72955fead667837d2a0f
-digest walls-3 450 df9955846c7952fb25ff22ee8c36566e
-digest walls-3 480 ee50048b1157f02e9921ae5c4a29bd0c
-digest walls-3 510 c969a264cb28d350fda412dd298b898d
-digest walls-3 540 934077777116af0526e3eb34738cf93b
-digest walls-3 570 20981d91a4ba6cc7ddb26f5251b2a8dc
-digest walls-3 600 5351fb9f2b4626981fa90595c86f9a41
-digest walls-3 630 2b20d95634dc795ec46b15b514d6b174
-digest walls-3 660 a93d33f5e6944730d1ccc64e51f272b5
-digest walls-3 690 171ec6b56e20a5d60f6f2f6514703033
-digest walls-3 720 d6de7f562aa9f4b823206c5793330d4c
-digest walls-3 750 3d20e7b5d2b07d457115ea7b3e916069
-digest walls-3 780 3ed394edfce8766a1b46afffe825a8af
-digest walls-3 810 9b1c445ed0916d0517e76ff6abc9678c
-digest walls-3 840 cdd68093ba985dffa128791b1638139d
-digest walls-3 850 f707f8072eefe26508e98e7ad079473f
-result walls-3 850 win 0
-digest walls-4 0 1ff64e9f54441e3592146be826dac0aa
-digest walls-4 30 499498806ed539f50a6db971934ae5de
-digest walls-4 60 ad067e6cd36783729f344f0bee7dafb4
-digest walls-4 90 d463e33dc6f9e7cc4639126ce32a9480
-digest walls-4 120 c9c461942d813472ad8dfff31b247c0f
-digest walls-4 150 ade0e6fbe0bfc0bf2688d4bbbacf69f3
-digest walls-4 180 f57bd02717c48f9a76bbae8f71cc0f6a
-digest walls-4 210 c0f8657d78b540618772e365407b70f7
-digest walls-4 240 5fa50e44c54ff4b1c1bed036235dbd2e
-digest walls-4 270 19064cf3eb532824da43f4719a0ede3e
-digest walls-4 300 fd2cdc7eaed46916b96851670265e066
-digest walls-4 330 fe7f6b8ea1c98bb4669eecd924f4b910
-digest walls-4 360 266abb0d3286bdf8366ae49907bd03ee
-digest walls-4 390 b0d4388fc968e7003e9bf607066b4596
-digest walls-4 420 827cc637205e1d1c9eca091e7f297786
-digest walls-4 450 87281bc616daf0efa8efccb2c2632ffa
-digest walls-4 480 22bc810b984ec90b8d87778fb0478503
-digest walls-4 510 a0ef6b88e4ac2949f2d9db1c7aca07ea
-digest walls-4 540 2c9dcd7c45522b477f58025340a9b014
-digest walls-4 570 bff9c451ce46da8fc874462be914056e
-digest walls-4 600 22183ed1294756bf0497905bae1928a8
-digest walls-4 630 6a0b3469b782d9a4256b52ff3029f990
-digest walls-4 660 9fbf97206656aedff6105db045d98c26
-digest walls-4 690 fbffa9be701e9aaebb0ad027431e3722
-digest walls-4 720 4ba2c6833309500ddba851b4dc853956
-digest walls-4 739 6fcfdeac9904fbbad507ad0022567635
-result walls-4 739 win 1
-digest walls-5 0 579e5ed5cd8d55ab90c48b8c7bc4a39a
-digest walls-5 30 0ec866a264b2a27b848323dd3cc92b7b
-digest walls-5 60 bde8dbe9b1641f1e44c65d22c8c7b21d
-digest walls-5 90 c9a3559f88774a115e9ee8fc20a139fb
-digest walls-5 120 7ca2adf54799810d1c5e40fd4900d6a4
-digest walls-5 150 40259e59c66b4dd5d3e4626edfc1f07a
-digest walls-5 180 6c59676a6bfdb270684cdd8a70ee5450
-digest walls-5 210 aa9bf528f21256bc28982d1b7046b2ef
-digest walls-5 240 1d05167e66276917df44c5f03230c685
-digest walls-5 270 648eee9f961f47332ec8bf7127aa7c0f
-digest walls-5 300 6d6d7191808ce302cb2657265e1072f9
-digest walls-5 330 6f87a26de804816b8a12c273205627bc
-digest walls-5 360 30f782f36a8b062b28b9b54b92346537
-digest walls-5 390 013fa777a51e421f0e5bfa596029048f
-digest walls-5 420 6245072c8e53203a9eda707552799ff0
-digest walls-5 450 77c2c4ad383161dc78de10d636fdc821
-digest walls-5 480 54e9f8589ac88e832549c7206a367ee2
-digest walls-5 510 19b6c98bab7651265a8f0263e19402fe
-digest walls-5 540 7f46bbd13ed67f92147ff3c3305b9a97
-digest walls-5 570 1b95947405edec747dc2fd26a7caea9c
-digest walls-5 600 ac29bb6a6dc38efd961a336857ab02ea
-digest walls-5 630 885dd1e7c9b29f48209ad1a0b271a91a
-digest walls-5 660 67ec5ecf46e709fe4ef047b72212b5fd
-digest walls-5 690 690fe712909736d03c6ec4841de04867
-digest walls-5 720 9d64435dcc2498fa3bc1105feb117885
-digest walls-5 750 50e9780da2a9d4727c7cd2a6b8311f09
-digest walls-5 780 6aa25728afccb620f0d64729f1741c41
-digest walls-5 793 1723fea173728b20db27cd204e23f159
-result walls-5 793 win 0
-digest ffa4-1 0 4b7f0cd26feafa55fbca4f16e7465742
-digest ffa4-1 30 b12a30732fb435f4e55a00c1896c0496
-digest ffa4-1 60 247292a4c7b93e883e5e7eefc16008d2
-digest ffa4-1 90 04053bd01356a4b2ed7d9fdcbd38a102
-digest ffa4-1 120 f458699570f3751e5e4aad1b7a76401d
-digest ffa4-1 150 e1301e59331ef1d697c32860ca1b9d34
-digest ffa4-1 180 a6148e923e394c6918946a6dd94a6b40
-digest ffa4-1 210 5a96ea5d2504cb1ff53e0acdbf37292d
-digest ffa4-1 240 353135a0bfdcd52885ca51dab77a009d
-digest ffa4-1 270 e3422b22b1e8105eba8ef6337a9fc399
-digest ffa4-1 300 59deafa288ed1d43d2feeef83ddf30e3
-digest ffa4-1 330 7fc7fdfa23a04836f0d26d3ed87c2a86
-digest ffa4-1 360 6a478bb1c33196f87f4dfab029215b9f
-digest ffa4-1 390 87f3448a91666a6ef767ce343e043485
-digest ffa4-1 420 d7993bd4b6473127ee45ba03fc64b1e4
-digest ffa4-1 450 7bd34f428fd367e32cfdd203ea792368
-digest ffa4-1 480 cdfadf94a411dbe3cc153accb60f34cc
-digest ffa4-1 510 de4042b883427b2a9c10aa9e32a653cd
-digest ffa4-1 540 aa42d9905913b33517ac6645ccf5c855
-digest ffa4-1 570 cc4c9c40453230dba2d8f0f6f307b392
-digest ffa4-1 600 fc4524ffc822dfdf7a44ff12df788a28
-digest ffa4-1 630 b8bbabb58ebf6061ea8f5004d91e883a
-digest ffa4-1 660 78c8c266eb9fdb23113a92ce7879149f
-digest ffa4-1 690 ae44a04e4c1839cccc76af61983e6d0a
-digest ffa4-1 720 2ac14342354486b76cc080c509ff3bff
-digest ffa4-1 750 ad314570fa4db56d9bb2e76c30c809c6
-digest ffa4-1 780 4053afc90bdce8ab93a5288bedbbd807
-digest ffa4-1 810 2f1adb6fa692803baf85d2265309e172
-digest ffa4-1 833 dd7ba66b2d2ff5c0349602a3557d5ce4
-result ffa4-1 833 win 2
-digest ffa4-3000 0 098a44451868080a4bf7fd4e4a9d6a26
-digest ffa4-3000 30 a0be4a70df475b481d5ccca4a276463e
-digest ffa4-3000 60 afeff4800cdfa5faa8ca679bec23661d
-digest ffa4-3000 90 69d2322b0a4045585b90f6d67c97ce00
-digest ffa4-3000 120 4f54d8aa42a5961539fe6feb6eee86d8
-digest ffa4-3000 150 16bdca6dbf7c53116a098722f5c776b8
-digest ffa4-3000 180 855431df0e370a47bcd7e7e3dda848dd
-digest ffa4-3000 210 b5f1d483f05f125cfaa3b51c08afbfa0
-digest ffa4-3000 240 0087a72b052c70a50b2e7ac3c81dc0ef
-digest ffa4-3000 270 6bbd26409e3cc17a2c1cb4f9ec2c45c6
-digest ffa4-3000 300 c8eecd0eb4ae90ad7cfa863f0fc1acc7
+digest walls-1 0 d847dc1e29f776b68f95dbbb6f4dced2
+digest walls-1 30 420967d69139b87407eb263e2cf1b1c3
+digest walls-1 60 18f00c1f5e19e1c66edb571ca3862036
+digest walls-1 90 8aadab67680fbebe70e3f5a81d1e7574
+digest walls-1 120 ff32893bd201830d6806b22d2e06b75e
+digest walls-1 150 ece3222915fc38e0484bf27b83ccaa6d
+digest walls-1 180 100a958d2d7e912c9c54088a99b64ec0
+digest walls-1 210 302a6e8c44170a45493f8dd053ce50d3
+digest walls-1 240 4811b39daaded5b183a2ccf28bd336de
+digest walls-1 270 e1666fdd7b28fdf28a18f9952487770a
+digest walls-1 300 5fd8f10582f68a8523d7298d9cca22df
+digest walls-1 330 8390690ce7dd9155990ea51560901e8c
+digest walls-1 360 a04ba0bb52057b7e43da1cd6833310f3
+digest walls-1 390 d19853ad797ce81beefebf5afa86a2bc
+digest walls-1 420 c05dc34a910e341f657251c444c4d05c
+digest walls-1 450 48e25ad799e567b4e0f0792a83829c6c
+digest walls-1 480 5b2a1e0fe0755ca674d0603015860bc8
+digest walls-1 510 04fd38326d8426dc88333dc26e8db7bd
+digest walls-1 540 a990965c46e70dc1937a3c8be6b55aac
+digest walls-1 570 ed4cfb4cf3100bd2f865a8383e9fddf0
+digest walls-1 600 5fbe497dfd21adb5e79f5d0921b00f89
+digest walls-1 630 4a119ab6083ac071c173fd16641fe24c
+digest walls-1 660 2746bd6b206d5a6a22b9fac63d9e50d6
+digest walls-1 690 3ecbc3e76951e99587204b4cc31972c6
+digest walls-1 720 566871850096b7f73edad2268b2ba487
+digest walls-1 722 46a142e72007880783c03564864b820b
+result walls-1 722 win 0
+digest walls-2 0 c7e7ed462241068eb11be8cb3f1e14a7
+digest walls-2 30 c3c643e3f783e4bd7a6dd77fc71b2bdb
+digest walls-2 60 1b1a88c43e24f1bfd7e556f028f555c6
+digest walls-2 90 9b42c8c2eede0ab8e1e98378c146a71f
+digest walls-2 120 82c3955294550b64835adf5974c19a11
+digest walls-2 150 7f93cc22cae314f5d5860a1f1db5e41e
+digest walls-2 180 c4eae255f1d4bac7ca7c6e538fa02959
+digest walls-2 210 c2b2b46e7b9a77d670d0a42f5faf9f70
+digest walls-2 240 682aa87a637051581cfb4ac6fb24405b
+digest walls-2 270 7da8c9e2d40607f26efe7dee8e487a8b
+digest walls-2 300 a170290ef666e2d0612774b6dc722580
+digest walls-2 330 df78d4801b9021271e610dc65866ad2c
+digest walls-2 360 d065b1ba772700c2083a38da9b1058b7
+digest walls-2 390 b558466f6a5cc272001fa28aae1048e4
+digest walls-2 420 dbc73543fca651d717ce3e1d3f1d1aed
+digest walls-2 450 4aa3d605479e98e655893b2113ac969e
+digest walls-2 480 133da943948887bd9e45c09b68efb936
+digest walls-2 510 385248fbc699fa97ab93580d98b29bb2
+digest walls-2 540 7737e34fb9883ba9b94b226cabcb75b7
+digest walls-2 570 ba40c86c3107197d1aa3b2efaab8eeab
+digest walls-2 600 19c7f304ed2e33a36748739f6e320e61
+digest walls-2 630 f92223595c60ac8b88b294d24c3ba2ab
+digest walls-2 660 fe2d285b42ed31fd0f38bcfad91456dd
+digest walls-2 690 285d13a44abb70ff303b14c32c34f562
+digest walls-2 720 8a7a370c9db794333a4d59e2d08ef314
+digest walls-2 750 468c2d0d7db0791b7249d638c0f1887d
+digest walls-2 780 7526a80586da536ab43f4e52d59543c0
+digest walls-2 810 df11ac16d3491734f7182b12960c0fcb
+digest walls-2 840 31b5da3791fffb0b954979ff159c552e
+digest walls-2 868 aab24b74a6480e620f04fa6dd305f944
+result walls-2 868 win 0
+digest walls-3 0 6bd1979923312d0bb7807f5efeeed3da
+digest walls-3 30 37c1f153b9faecd31f912c101699329f
+digest walls-3 60 170449e1171cd1b3147627f2c83a786d
+digest walls-3 90 04b8afcd478f1b8f95dd07e943e25ffb
+digest walls-3 120 3fe87687cfcad3172f285040749a9278
+digest walls-3 150 cd2e9044e72d2e5c6c994cccfa62c8eb
+digest walls-3 180 e94d424cb583c6832d8ae6324377f357
+digest walls-3 210 2974717af9894899cbfc11b46bea2619
+digest walls-3 240 d9e0d55adc26fd0e02f8c920a9a95ec3
+digest walls-3 270 2b2820e808974b31adf8e6d2b52c9990
+digest walls-3 300 4d0fc55d7670d8a6333bb87f9bd1bd9a
+digest walls-3 330 d778565deca64c7f9817ec946c06c43a
+digest walls-3 360 226fe2300daa9dc7f0b41f3dcecad1bf
+digest walls-3 390 d3e7842ee7c7912672499d0dd8f4ef7d
+digest walls-3 420 cf427430acc62415d2faf66d7462e3a9
+digest walls-3 450 ffd7d64fc78f9c00e0284e0b9a751fc6
+digest walls-3 480 c870e33a95ab23fc31bd0204ab05ba9e
+digest walls-3 510 def7e2494052a24e95229213b4bd270a
+digest walls-3 540 5194a96b7bebf55618c5419eb0eb9558
+digest walls-3 570 9db434c93519f789afb6850da747e8c4
+digest walls-3 600 9f29cbe00606e45a04d7a8057d75829d
+digest walls-3 630 f713ed4492751a9e1821d4eb32813411
+digest walls-3 660 0d91255fef331fb635679c744b0a25e1
+digest walls-3 690 c914fe72b4b3ff52e9d00e5d3b279f84
+digest walls-3 720 a3daa172b81062aac62694998eef4846
+digest walls-3 750 c9f0934566913e560ba6ac41894dddd0
+digest walls-3 780 7663fb60a8083c480de43c9ca5c39905
+digest walls-3 810 a0556fda0ca7bb39743064d7b46c6464
+digest walls-3 840 4b92ce863f66040c578055604c7aa525
+digest walls-3 869 feff4f9be1e4ef6132ad244749f29dd2
+result walls-3 869 win 1
+digest walls-4 0 c7b5d50e541d30dc4273caf6fab7a3e2
+digest walls-4 30 96e4171cfdda30e73951a4d5ff58f46f
+digest walls-4 60 8339ec9f20a424f6faaff603306d889f
+digest walls-4 90 a43922793292f299c99e92daa0951860
+digest walls-4 120 a54425cf75cce314d3ef6bd8053fcc43
+digest walls-4 150 bb10d637ab4efc31f3d9e0673706ebc5
+digest walls-4 180 f9ed9a70ef62652f74f932cbc15af361
+digest walls-4 210 3174f30ecdb7a3673b85f7144125f688
+digest walls-4 240 3b7f2a91b140e8e30546901ad5148e25
+digest walls-4 270 453b8d886c3cc9905129ab1c74ba8ff4
+digest walls-4 300 fce1ca19c4648b19a7a3af6b33fd86e7
+digest walls-4 330 a7ef2ae0281c1c433875ed3fe702a8f4
+digest walls-4 360 a04e3eda640e6210761444eae311bbca
+digest walls-4 390 83b9e52687a746718ff303ec58c91caa
+digest walls-4 420 f307c3a1ce023bc5fefacb9d822c1abe
+digest walls-4 450 7d2f9496932c0ad581cbbc5db298541d
+digest walls-4 480 fdda38b7268c63fb7e9d592e79249f29
+digest walls-4 510 0e7c480c16ea341f5bb35a8a92652403
+digest walls-4 540 f5f4462b9f42b5f2aa540a52dca47a2e
+digest walls-4 570 af6280a3484bbcdf289a4c75db75131c
+digest walls-4 600 cce69a5d1d9137aba7bf61b637302417
+digest walls-4 630 48b75a8a1c22694bb57efecbb9c51bd7
+digest walls-4 660 9636c207724087813d434ada60d82a4a
+digest walls-4 690 51e13999eec7c25e05a892d037597227
+digest walls-4 720 dffc8ffa6e74a5cb6edaf6dfda728223
+digest walls-4 750 684db139b814db12315d56207e59bc83
+digest walls-4 780 d068037830f0ca2a545f94d949eb3ccb
+digest walls-4 810 9b6a8a429d5524571da7199060a7a033
+digest walls-4 836 345c7d26fe658eed83bf787fd7ab42aa
+result walls-4 836 win 0
+digest walls-5 0 6a7c89f9de45d4f746757c7ef56047e7
+digest walls-5 30 82beb30af7198ba8fe5005e673f1fd25
+digest walls-5 60 8f55e353996f5347246934b657269432
+digest walls-5 90 d9a713643e010417185b5dc58100fa71
+digest walls-5 120 10f1f210e80d6832fa22f0fc6637dbd2
+digest walls-5 150 c2e7db5d35c1831c25a901bfbffb6335
+digest walls-5 180 1c45b2ea8e16078a1a959d29659be91d
+digest walls-5 210 9b84aca57c1640a66b345d4f0a89a73b
+digest walls-5 240 6b010dcdf4dd8166c1611ed7fba4fe4f
+digest walls-5 270 510896e43c66c707dfdef4ed8d76415f
+digest walls-5 300 171dd7dcbd35a915f5cfe59054499fb7
+digest walls-5 330 2d466ebb5d7a8d493a78f6767f95a35f
+digest walls-5 360 82ab9d222da2a66ed2bfaa1cc08d0e45
+digest walls-5 390 9b6b85c30a5304c22cb82d3ab84ee953
+digest walls-5 420 840e5e33a62e916aa62726d487030892
+digest walls-5 450 7e06fd3d561810671265407ef1bc3096
+digest walls-5 480 ecebcee2dc3b18cbf7758190fc2d47a3
+digest walls-5 510 8cb4e80cdaf697ed03691ba1262848c6
+digest walls-5 540 aa1155e3b7554ac21c344b539176546f
+digest walls-5 570 e48a4e2ab3285e4b0ce6e4ec0ba4cfde
+digest walls-5 600 e9ee96c0e4d99a8d49a867a4e87f8a10
+digest walls-5 630 6a991880beeba290f652fbc8d0f5ebfe
+digest walls-5 660 8cc5fd3699cbbb3bdb55ee87e502aee5
+digest walls-5 690 ed3d1962b146150be951ef50682ae564
+digest walls-5 720 1ec0e59a353c0b9e30929a93a3514137
+digest walls-5 750 0978d79f6450e3c260072967e6f30e06
+digest walls-5 780 6dc7739d4f2cf7cab24174a88b1568ef
+digest walls-5 810 9c491f892d50cbb776785dfb2c13d004
+digest walls-5 840 23ed975121e874ba0e44f402bb854e53
+digest walls-5 862 383cfddcf6871320bcaa50dae8e2e19c
+result walls-5 862 win 1
+digest ffa4-1 0 45650658f327c9a26b5fa3ff3141069a
+digest ffa4-1 30 bd7c77d35b9aeba175fc8eaf9207d073
+digest ffa4-1 60 9a2866c684956d17c11f52d4c73c93f0
+digest ffa4-1 90 7939aab0eff801f2ff47b56a16dfdb8c
+digest ffa4-1 120 b3a1bdb0ebec5eed116f5c3962771bf9
+digest ffa4-1 150 78cc47dbb16956f84ccab0b4d56baa4c
+digest ffa4-1 180 2847c88893b5fcf888b7aa738bb9efc7
+digest ffa4-1 210 c8983d203a4fe5d12f8e486ed0d53b3a
+digest ffa4-1 240 c0ba6eacc34da280e5ca6e6f98ea9fee
+digest ffa4-1 270 33406fa2f79e983342c206392ca57192
+digest ffa4-1 300 eefcd67c2c01c5c433b42fee5e9942d6
+digest ffa4-1 330 0c01e4e68a00e28beaac6f3bced39d64
+digest ffa4-1 360 e28df6ba7e2d993dcd38fc46e45c2a30
+digest ffa4-1 390 fe5821e0b897415978a8c124d64e6cd1
+digest ffa4-1 420 53b6178ca880e7a062c1571c46bfc3b0
+digest ffa4-1 450 5edffdc4104489994d6d1ba2477ab535
+digest ffa4-1 480 85615435151aac3c639b5129df34aa3f
+digest ffa4-1 510 9f5b3f75c95af4a651961a7c343ccd44
+digest ffa4-1 540 771a825ed4d8df52ee4cd509e8a94c65
+digest ffa4-1 570 66e5dcf04abab36f4c442bc0083ab80e
+digest ffa4-1 600 5056202f48033b962ef33caccc98f084
+digest ffa4-1 630 25b401aa230f2a40ac1b2cf9c3665ad7
+digest ffa4-1 660 39e125aaee75536c3b11319e323492e1
+digest ffa4-1 690 3514fa73a79251933318bdd9d28beb31
+digest ffa4-1 720 170f0b2ac3aa0d5a10ada3d105ed58ce
+digest ffa4-1 750 ed5338d2f029f77fd18978d446662140
+digest ffa4-1 780 90c84a8832d32f79ff4b261c0efac5d9
+digest ffa4-1 810 f85b4bf82c4af2d1df8e825f9af61247
+digest ffa4-1 840 64e86833bbcfb523528e57085ad4d63a
+digest ffa4-1 870 384a4c948e4c3b8ab6e7aaa96c543ecb
+digest ffa4-1 900 4964f6e37e4f3583cfb1faa78925de20
+digest ffa4-1 930 9e763858d82e9add23e97abbb4f26093
+digest ffa4-1 960 b84f2a4f38bff07af8c362b3d1e3c375
+digest ffa4-1 990 c527a9a0848becc711be2416c91923cd
+digest ffa4-1 1020 2c134b63a34372651376d495cb1cef22
+digest ffa4-1 1050 a2030c612480712c3981f1d139781017
+digest ffa4-1 1080 665f521398026f052915d0f407e34a22
+digest ffa4-1 1103 acf54ac14e769d6119c6aeb05bc45d21
+result ffa4-1 1103 win 2
+digest ffa4-3000 0 1ee3da273a72eafda9fd76c015ded43e
+digest ffa4-3000 30 614ce0a6aa06299ab7d678cc1f5c83b9
+digest ffa4-3000 60 66516f308083fe11963ba51e42b196df
+digest ffa4-3000 90 81e95bda9df3b2383a21a0d8c79df3f0
+digest ffa4-3000 120 80f9236fb097a470db90504bd38f6dd8
+digest ffa4-3000 150 31703e130c270850bf2a640bb175367e
+digest ffa4-3000 180 dd01037a392d4c3b7adc57e3b2cc9ef0
+digest ffa4-3000 210 b855aa05808234b227f216af676e797e
+digest ffa4-3000 240 069a07a3448bcb1cb9982f2b38987d30
+digest ffa4-3000 270 86384a155abda23e333be8f5ba3cc753
+digest ffa4-3000 300 5cf01d6ea9dda919bbafa9798572eeef
 result ffa4-3000 300 stopped -
-digest rr8-4000 0 0089d1a287c75ae4372d1e51c3f7841e 1
-digest rr8-4000 30 9098ca9869cf0380c342fefb23a916d1 1
-digest rr8-4000 60 ac114cb99021163b53ada057926b6971 1
-digest rr8-4000 90 4aa84c5549dc305091d15ae7decd0a1a 1
-digest rr8-4000 120 d81b28e3ed73c88b3adb84fde2737688 1
-digest rr8-4000 132 1ed5dd400d41315de31fc19308a2436f 1
-result rr8-4000 132 win 0 1
-digest rr8-4000 0 a4fd3d0ec9e3a4589f14675c0f37d0f2 2
-digest rr8-4000 30 a8b4d10a56560751cf5d87577800979a 2
-digest rr8-4000 60 50ed4836fafba7ec518d43e8e483d013 2
-digest rr8-4000 90 44df0a8f4130920ca845fd4c8b902f49 2
-digest rr8-4000 120 3b570008fb82035a2a402b8277036d0a 2
-digest rr8-4000 150 3ccebd1a8d6e2354fd3fb687d460f7da 2
-digest rr8-4000 180 340d2b0b072e9522444c035c600f53ca 2
-digest rr8-4000 210 c46f0ffcc9153f49624eafede61d26ae 2
-digest rr8-4000 240 4349eb6d2ce2636dd4225b41d4684dfd 2
-digest rr8-4000 270 593afe40d39cab1d216f04be53a0047a 2
-digest rr8-4000 291 66194da8c27d9b9b4c1d3aae9cf505f0 2
-result rr8-4000 291 win 2 2
-digest rr8-4000 0 55c3df1bd83095877dac1cb175029b34 3
-digest rr8-4000 30 6094ad30e4657f3707e59bd39c2364d2 3
-digest rr8-4000 60 de02c4c568191a2ea25e0b20cebc8b41 3
-digest rr8-4000 90 b05c6813106b0f76e3801e59104f3f13 3
-digest rr8-4000 120 ba471ffdfee9e2b634afdd5c9b78aea9 3
-digest rr8-4000 150 dfa9848a775a0dc1058560da5a1ffeaa 3
-digest rr8-4000 180 5f77ff13cb4e17b11884f817466afb6f 3
-digest rr8-4000 189 5f4917caf5c944ea451b23f556386f3c 3
-result rr8-4000 189 win 4 3
-digest rr8-4000 0 1f427c36eaaf59ab55bb073c92da7e03 4
-digest rr8-4000 30 f559deaa6f60463cd08fc2ccdec04a9a 4
-digest rr8-4000 60 68edd7683348d06d607bdb0e5f5a648e 4
-digest rr8-4000 90 9f150b99ce3545c1bb04a8425b07c065 4
-digest rr8-4000 120 d14e15af11197d1d0f21ed90ec3bb74d 4
-digest rr8-4000 132 110fd7d36fa922f64ca3d1c69e7e4e9f 4
-result rr8-4000 132 win 6 4
-digest rr8-1 0 f73977146194eb68503f843d2cdf9f4b 1
-digest rr8-1 30 3bd7e3f1e7904a8762e3b37e3417fcd3 1
-digest rr8-1 60 33e9f9f2c84b066dc2dd1adabe5ab419 1
-digest rr8-1 90 6fcb330770ec6da7f6dd577f84421f13 1
-digest rr8-1 120 cdd8e6393e338faf498e73b306413d56 1
-digest rr8-1 150 b1c07f07db910604b914b8cab399e9a5 1
-digest rr8-1 180 d661816dad01b7ac4525c2c3c48b4f7b 1
-digest rr8-1 210 3576fe134f0fce542ff6aece255a5579 1
-digest rr8-1 240 dba2252bf2ac86db6f7b247760bc91a9 1
-digest rr8-1 270 db1ac8f3511d90bd0f7441725702c8f0 1
-digest rr8-1 300 76f9cc3340e02b72c8d3bc1f60288e87 1
-digest rr8-1 311 af76c055f81b660929b076c399c3ad05 1
-result rr8-1 311 win 3 1
-digest rr8-1 0 f563670e98acdc7f65f96a3dc6cacf61 2
-digest rr8-1 30 3314c49c2d53ca235cfc516e2aae43b9 2
-digest rr8-1 60 a7bea572e5c7238587d66cc0c45630c6 2
-digest rr8-1 90 54d86ab30f1d9a8dce78a76c3c7cd0a1 2
-digest rr8-1 118 75044dc0affe9d43cae6e4a93664d015 2
-result rr8-1 118 win 0 2
-digest rr8-1 0 f91826791a178180e05b92831be7c7a3 3
-digest rr8-1 30 8f74cc277a13f53f4ad111094e3ba5c4 3
-digest rr8-1 60 ac6a364326113a3084d425d20b057cb5 3
-digest rr8-1 90 ab889ab485d645f11a79ca93d0945ab4 3
-digest rr8-1 120 ce730d8172fe146c63db3f650ddb8a3a 3
-digest rr8-1 150 02d84299880b43367b5cdd1c0d706847 3
-digest rr8-1 164 ca95d9b86f30ae5f648a76e2a85bfa77 3
-result rr8-1 164 win 1 3
-digest rr8-1 0 983b67bfc4f0891d4703ce6f64b618f0 4
-digest rr8-1 30 b6bcc390b36dca55c3b9fb0ed2fe35d7 4
-digest rr8-1 60 75c91125ff8ab57c33c3787c99dbb55f 4
-digest rr8-1 90 95db63127136ecb74e853000ee0b317f 4
-digest rr8-1 120 e95c8e35df5ac80e630f49d947998528 4
-digest rr8-1 137 dff800574a1fd223afa9434f16b496ba 4
-result rr8-1 137 win 2 4
+digest rr8-4000 0 339d752ab7a9867d53355dcc55dca208 1
+digest rr8-4000 30 c1aa9161071107ba1d15fe9efe4d01c6 1
+digest rr8-4000 60 5d41cd916bba77f5842c0176a27cdc92 1
+digest rr8-4000 90 2946ba7479515f49c03875e55fae07ed 1
+digest rr8-4000 120 12416ab12a124926b63cf219cef2bd2a 1
+digest rr8-4000 150 c8ad6ab48cebb074220fef0c325abb5d 1
+digest rr8-4000 180 51c27c3b02277bcf783ed545a220544c 1
+digest rr8-4000 210 0433d137dd2cf5599de54c613c8db363 1
+digest rr8-4000 240 47330bc322c7a83591fc8f937af6d549 1
+digest rr8-4000 270 16af01217d7440dee1ab9d66cee487c8 1
+digest rr8-4000 277 6f013add41c7e21c44188d494f5e1545 1
+result rr8-4000 277 win 0 1
+digest rr8-4000 0 ba3f31cb8d65badbc997e5bd3bfd70f0 2
+digest rr8-4000 30 5aa5d18a2541a7441e54bef28aebf0fe 2
+digest rr8-4000 60 832dfbe8b7df4adb818b9319f0921744 2
+digest rr8-4000 90 26df83a80e7e44c47c7409c07069e03d 2
+digest rr8-4000 120 d04c488b83d2247338078e7f98b891cc 2
+digest rr8-4000 150 721a23083a0245433676952eed78a50e 2
+digest rr8-4000 180 141aede423ebe30880f3574ddcca797f 2
+digest rr8-4000 210 25d591a63dde68984804f61f83a95fbd 2
+digest rr8-4000 238 492399b34030ce91bc248006e08047d4 2
+result rr8-4000 238 win 2 2
+digest rr8-4000 0 90c12807e9ef0c56f6c17222106f1c26 3
+digest rr8-4000 30 cf995e64951cbe6a7888b33097426fb5 3
+digest rr8-4000 60 00184e5234751002ad875271790a44d7 3
+digest rr8-4000 90 4bc49a0be930aa8a0fbe886699dd2a22 3
+digest rr8-4000 120 950fff6ceb477c78365248461e76fc70 3
+digest rr8-4000 150 27486a4592031cb1be974468085f2dc1 3
+digest rr8-4000 180 b76b9a8479926be612e3646f99660cf9 3
+digest rr8-4000 204 ba5aa53df098938c9e29887faacd87b2 3
+result rr8-4000 204 win 4 3
+digest rr8-4000 0 52116328b68fc2663e87f60f13720b76 4
+digest rr8-4000 30 1556ab04a52aebcb73b2680947fa8437 4
+digest rr8-4000 60 389a56dab7b3255b8cb92e715edf1738 4
+digest rr8-4000 90 5f2bbaff297b9954ce80afdc19fe16c8 4
+digest rr8-4000 120 a54480d00862cb542da7e490795f27c9 4
+digest rr8-4000 150 e3e77c29eaaeb9ae366fe0e70cdfb9cf 4
+digest rr8-4000 180 2ff0b268899523f3a74217361aaad7d7 4
+digest rr8-4000 210 660d0848cb151f3a303d8b19064c9e39 4
+digest rr8-4000 240 c8a64232a96834e50a751acd732f93c2 4
+digest rr8-4000 270 6e3509a48cb456540d7a5fa78a62f7e5 4
+digest rr8-4000 277 023491e3cbbeef5629d036dfcbc9f645 4
+result rr8-4000 277 win 6 4
+digest rr8-1 0 82f7d20a87a96bb8d1daa9c2bc4e28da 1
+digest rr8-1 30 ec35e44152289d724b5000b406a40b41 1
+digest rr8-1 60 0ea392217df20d22bc5fbab68b317c7a 1
+digest rr8-1 90 40eb4400f8b366376e49e08736b36cc6 1
+digest rr8-1 120 42b66b4f04ebafe4e159a6b93ea54fe2 1
+digest rr8-1 150 515b6b792dd87004db0c7ce6a8d0ef61 1
+digest rr8-1 180 1e6942762c991615ab5a7828eab9c4f4 1
+digest rr8-1 210 01870ce153ccfc26c4a6197117412870 1
+digest rr8-1 240 53fa472ffda61d76bc6db413b10d7b21 1
+digest rr8-1 270 b896808b3cfa8f1e2ef8622588199401 1
+digest rr8-1 300 bdcaf484595d740f05235f6ef4813ec7 1
+digest rr8-1 330 377aec83fce8b61243054c2ccfe7bc7e 1
+digest rr8-1 360 213cc32381feef3f58ec8bc390c94861 1
+digest rr8-1 390 e4b1f496960b9742a7808895d29d15f1 1
+digest rr8-1 420 2d25b029b55dac78cdddb56c3fbcff8c 1
+digest rr8-1 450 17237e72e18b04f0373606a45e2e03a5 1
+digest rr8-1 480 408fe8c7387ab8ee8538b00f5a58dd89 1
+digest rr8-1 510 98949727a659c100cd3c11560560d214 1
+digest rr8-1 519 34fa4b324bc6dd0bb2ed434418fa891e 1
+result rr8-1 519 win 3 1
+digest rr8-1 0 d45d7be1d2f105bb4637854bc04c243e 2
+digest rr8-1 30 c4aa79fe2645dc3ee09454e5307925e4 2
+digest rr8-1 60 3122a99e33eca75f6bb724f4f42967a4 2
+digest rr8-1 90 1d96c9b2e7d3c76b5839d2bf7d96dcfa 2
+digest rr8-1 120 5ff34d431c626eef35550dd83fe59db8 2
+digest rr8-1 150 8f316819fa31122c93cf24a0e93ae2b4 2
+digest rr8-1 180 4ef6550daaf824e9c344d569de31d72d 2
+digest rr8-1 210 7eddbc7f9102868db89faca508cc2be6 2
+digest rr8-1 228 3a38b38ca68d4cd133ae9fe60f135fcd 2
+result rr8-1 228 win 0 2
+digest rr8-1 0 26f6c2a941bc41aa534c4a18dbd98ce9 3
+digest rr8-1 30 e802d91657e89e800bca608be6d45339 3
+digest rr8-1 60 9acb8a417310cfcd24d23e2c7609a295 3
+digest rr8-1 90 4808fae81ba9486665876db45dd88318 3
+digest rr8-1 120 ecd85e2576908aa7028d2add8221f728 3
+digest rr8-1 150 40e486989de5c97e15cdaf713e2be1ef 3
+digest rr8-1 180 a20cea22712f6eade4be211c8c93ddd8 3
+digest rr8-1 210 a59197246c0d08fb052df9ab4e53019b 3
+digest rr8-1 240 1f39c831ad608657e0ae2150caa94507 3
+digest rr8-1 270 f059e17f42c0557c5d56b11c3d23c0f8 3
+digest rr8-1 300 55b6ce8345982c5baf7efce053838344 3
+digest rr8-1 315 29a52d00f822b9fb29f75499092f8305 3
+result rr8-1 315 win 1 3
+digest rr8-1 0 be88e560c42074cd48f5a1fbc5f6aded 4
+digest rr8-1 30 3bfb263fe167034ee4b2b82940f5f1b6 4
+digest rr8-1 60 ba1dc9f0f8b0f50c2acf3f662b12704f 4
+digest rr8-1 90 d2020d770f55c570c4c7eae322c41633 4
+digest rr8-1 120 2ebb54c0729eeb80d3194aa7c0ebc6db 4
+digest rr8-1 150 3c033264b02ba96610fdaa7c9375acb0 4
+digest rr8-1 180 6537b381e633574904478088b9bc081d 4
+digest rr8-1 210 edf12a65ad043d84257458363562992d 4
+digest rr8-1 240 b7d8fe75ff7ac41e846889858aaf943e 4
+digest rr8-1 270 5cf04ffc928ecfbe365507324a6b2930 4
+digest rr8-1 300 2b1440c2e1cfbc93a6465c36506b5a47 4
+digest rr8-1 323 85a811ae3d0194236b485789ca13a6a9 4
+result rr8-1 323 win 2 4

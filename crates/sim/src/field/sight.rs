@@ -357,22 +357,22 @@ mod tests {
 
     #[test]
     fn r8_13_any_wall_of_the_layout_can_block() {
-        // Three blocks (wall layout 3): the third wall is (480, 1,260, 50,
-        // 40).
+        // Three blocks (wall layout 3): the third wall is (720, 1,890, 75,
+        // 60).
         let walls = wall_layout(WallLayoutId(3))
             .expect("wall layout 3 exists")
             .walls;
         assert!(!has_line_of_sight(
             walls,
-            point(340, 1_260),
-            point(620, 1_260)
+            point(510, 1_890),
+            point(930, 1_890)
         ));
-        assert!(!has_line_of_sight(walls, point(340, 420), point(620, 420)));
-        // Between the first and second wall: grown, they end at y 463 and
-        // begin at y 797.
-        assert!(has_line_of_sight(walls, point(340, 630), point(620, 630)));
+        assert!(!has_line_of_sight(walls, point(510, 630), point(930, 630)));
+        // Between the first and second wall: grown, they end at y 693 and
+        // begin at y 1,197.
+        assert!(has_line_of_sight(walls, point(510, 945), point(930, 945)));
         // From the top left to the bottom right, through the middle wall
-        // (its centre, (480, 840), is on that line).
-        assert!(!has_line_of_sight(walls, point(0, 0), point(960, 1_680)));
+        // (its centre, (720, 1,260), is on that line).
+        assert!(!has_line_of_sight(walls, point(0, 0), point(1_440, 2_520)));
     }
 }

@@ -239,8 +239,8 @@ fn section_9_3_duel_2000() {
     let duel = layout(LayoutId::Duel);
     assert_eq!(state.arena_width, duel.arena_width);
     assert_eq!(state.arena_height, duel.arena_height);
-    assert_eq!(state.arena_width, whole(960));
-    assert_eq!(state.arena_height, whole(1_680));
+    assert_eq!(state.arena_width, whole(1_440));
+    assert_eq!(state.arena_height, whole(2_520));
     assert_eq!(
         state.walls,
         wall_layout(WallLayoutId(2)).expect("wall layout 2").walls
@@ -275,7 +275,7 @@ fn section_9_3_duel_2000() {
             let x = if slot == 0 {
                 36 + 24 * column
             } else {
-                924 - 24 * column
+                1_404 - 24 * column
             };
             assert_eq!(unit.pos, point(x, 84 + 24 * row), "slot {slot} unit {p}");
             assert_eq!(unit.kind, kind_of_unit(&DUEL_2000_ARMY, p), "unit {p}");
@@ -288,8 +288,11 @@ fn section_9_3_duel_2000() {
     let first = state.unit(UnitId(1)).expect("unit 1");
     assert_eq!((first.kind, first.pos), (UnitKind::Chaff, point(36, 84)));
     let last = state.unit(UnitId(0x0100_0000 | 1_000)).expect("unit 1000");
-    // p = 999: column 15, row 39: x = 924 - 360, y = 84 + 936.
-    assert_eq!((last.kind, last.pos), (UnitKind::Sniper, point(564, 1_020)));
+    // p = 999: column 15, row 39: x = 1,404 - 360, y = 84 + 936.
+    assert_eq!(
+        (last.kind, last.pos),
+        (UnitKind::Sniper, point(1_044, 1_020))
+    );
 }
 
 #[test]
@@ -404,7 +407,7 @@ fn section_13_8_each_wall_layout_and_eight_teams_are_covered() {
             .walls;
         let found = scenarios.iter().find(|s| s.state.walls == walls);
         let scenario = found.unwrap_or_else(|| panic!("no scenario with wall layout {number}"));
-        assert_eq!(scenario.state.arena_width, whole(960));
+        assert_eq!(scenario.state.arena_width, whole(1_440));
         assert!(kinds_of(&scenario.state, 0).len() > 1, "{}", scenario.name);
         assert!(kinds_of(&scenario.state, 1).len() > 1, "{}", scenario.name);
     }
