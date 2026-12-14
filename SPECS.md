@@ -1758,7 +1758,7 @@ In the first milestone the tilt is fixed at straight down.
 - **Zoom (CA2).** Each wheel notch or `camera.zoom_in` / `camera.zoom_out` press multiplies the target view height by 4/5 or 5/4 (raised to the zoom speed setting).
   A zoom key steps at once when pressed and, held, repeats 8 times a second; holding both zoom keys cancels out; on a touchpad, 40 pixels of scrolling count as one notch.
   The focus point does not move, so the ground at the centre of the view stays fixed while zooming; zoom is never towards the cursor.
-  The target stays between the arena fit / 10 and 1.5 x the arena fit (A139), so the whole arena can be seen with room around it, and a single unit fills more of the view.
+  The target stays between the arena fit / 10 and 3 x the arena fit (A139), so a player can stand as far back as suits them, and a single unit fills more of the view.
 - **Pan by keys (CA1).** While pan actions are held, the target focus moves along the screen's right or up direction (from the transform; two directions together are normalised to the same speed) at 0.8 x the current view height (as it is at the start of the frame) per second, times the pan speed setting, so the ground moves at the same apparent speed at every zoom and rotation.
   Edge scrolling, when on, does the same while the cursor is inside the window and within 8 logical pixels of its edge (8 included).
   A key and the edge pushing the same way pan at one speed, not two (Q76).
