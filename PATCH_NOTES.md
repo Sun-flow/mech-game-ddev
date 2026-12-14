@@ -15,29 +15,36 @@ How these notes are kept:
 
 | Type | Area | Change |
 | --- | --- | --- |
-| Changed | Screens | After you lock in, a free-for-all or round robin names who is still building ("Waiting for Beta and Delta"), and the Standings list marks who has locked in. The line no longer covers your gold or army value. |
-| Changed | Screens | Packs you buy drop with a little space around them, so their name labels no longer pile on top of each other. |
-| Changed | Camera | In a free-for-all the Build screen starts on your side of the field and each battle on the whole field; the Standings list starts folded while you build. Units stay at least a few pixels across when zoomed far out. |
-| Changed | Screens | The lobby's Ready button always looks like a button and shows a tick while you are ready. |
-| Changed | Match | The round result stays up for 10 seconds instead of 4; Continue still moves on sooner. |
-| New | Screens | The lobby has a Mode setting: Duel (2 players), Free-for-all (4 players) or Round robin (8 players). The host can fill empty seats with "Add AI" and take them out with "Remove"; against the AI all three modes can be played offline. |
-| New | Screens | In a free-for-all or round robin, a Standings list at the upper left of the Build, Battle and Result screens shows every player's points or LP, highest first, and folds with a click. A free-for-all's top bar shows everyone's points "of 3,000". |
+| New | Match | The lobby has a Mode setting: Duel (2 players), Free-for-all (4 players) or Round robin (8 players). The host can fill empty seats with "Add AI" and take them out with "Remove"; against the AI all three modes can be played offline. |
+| New | Screens | In a free-for-all or round robin, a Standings list at the upper left of the Build, Battle and Result screens shows every player's points or LP, highest first, marks who has locked in, and folds with a click; it starts folded while you build. A free-for-all's top bar shows everyone's points "of 3,000". |
 | New | Screens | In a round robin the Build screen says which board you fight on and against whom, and your field shows your opponent's earlier packs where they will stand. |
 | New | Controls | In a round robin's battle, tabs in the top bar show every board; click one, or press Page Down and Page Up, to watch another board. |
 | New | Screens | The Result screen of a free-for-all lists each player's points before, gained and after. A round robin's lists every board's result beside the damage chart of the board you are watching. |
 | New | Screens | Game over in larger matches starts with the placings: who finished where, and how and when each player went out. In a round robin the Rounds panel lists every board's winner. |
-| New | Screens | Replays of free-for-all and round-robin matches show the points or every board with its tabs, and the placings at Game over. |
-| Changed | Match | Saved match files record each round's pairings and who was out, so a replay matches the match even when a player left partway. Match files from earlier builds of this version can't be opened. |
-| New | Install | If the game cannot open its window or its graphics, a message box now says so and where the log is. Before, nothing appeared. |
-| Fixed | Online | Pressing Host match or Connect no longer freezes the window while the connection is set up. |
-| New | Screens | Replays on the main menu lists the matches you saved and the 20 most recent ones, with the players' names, the mode and the result. Watch plays one in the game and brings you back to the list; Save keeps a recent one for good. Matches from an older version are listed but cannot be watched. |
-| Changed | Screens | Attack speed is written the same way on every screen, with a decimal, as "1.0". |
+| New | Screens | Replays on the main menu lists the matches you saved and the 20 most recent ones, with the players' names, the mode and the result. Watch plays one in the game and brings you back to the list; Save keeps a recent one for good. Replays of larger matches show the points or every board with its tabs, and the placings at Game over. |
 | New | Screens | The ban timer and the build timer turn red, with a warning sign, for their last 10 seconds. |
-| Changed | Camera | A free-for-all starts with the whole field in view, so you can watch the armies meet in the middle. Before, the camera stayed on your own corner. |
-| Changed | Screens | When a free-for-all round runs out of time, the Result screen says "Time ran out" and that survivors still give points, not "draw". |
-| Fixed | Online | A player who surrenders just after locking in no longer makes a round of a larger match fail with "Results differ". |
 | New | Controls | Resting the pointer on a battle speed button shows the keys that make the battle faster and slower. |
+| New | Install | If the game cannot open its window or its graphics, a message box now says so and where the log is. Before, nothing appeared. |
+| Changed | Screens | After you lock in, a free-for-all or round robin names who is still building ("Waiting for Beta and Delta"). The line no longer covers your gold or army value. |
+| Changed | Camera | In a free-for-all the Build screen starts on your side of the field and each battle on the whole field, so you can watch the armies meet in the middle. Units stay at least a few pixels across when zoomed far out. |
+| Changed | Screens | When a free-for-all round runs out of time, the Result screen says "Time ran out" and that survivors still give points, not "draw". |
+| Changed | Match | The round result stays up for 10 seconds instead of 4; Continue still moves on sooner. |
+| Changed | Screens | Packs you buy drop with a little space around them, so their name labels no longer pile on top of each other. |
+| Changed | Screens | The lobby's Ready button always looks like a button and shows a tick while you are ready. |
 | Changed | Screens | The AI you play against in a duel now has a name, as the AIs of larger matches do, so the lobby, the match screens and Replays name it instead of "AI opponent" or "Player 2". |
+| Changed | Screens | Attack speed is written the same way on every screen, with a decimal, as "1.0". |
+| Fixed | Online | Pressing Host match or Connect no longer freezes the window while the connection is set up. |
+| Fixed | Online | A player who surrenders just after locking in no longer makes a round of a larger match fail with "Results differ". |
+
+### Known issues
+
+The known issues of 0.3.0 still apply, except that matches are no longer for 2 players only. Also:
+
+| Area | Issue | Workaround |
+| --- | --- | --- |
+| Online | A 0.3.0 player and a player of this version cannot play each other. | Both download the new version. |
+| Screens | Replays saved by 0.3.0 are listed but cannot be watched. | None. |
+| Online | Larger matches have been played on one PC, not yet across four. | Report anything odd with Send feedback (F8). |
 
 ## 0.3.0 (2026-12-12)
 
