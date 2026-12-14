@@ -113,14 +113,14 @@ fn section_12_9_without_a_target_a_unit_faces_the_way_it_moves() {
 }
 
 /// Section 12.9: "and the centre of the arena before it has had either":
-/// the duel's centre is (480, 840), straight down from (480, 600).
+/// the duel's centre is (720, 1,260), straight down from (720, 600).
 #[test]
 fn section_12_9_before_either_a_unit_faces_the_centre_of_the_arena() {
-    let state = battle(vec![unit(id(0, 1), UnitKind::Striker, [480.0, 600.0])]);
+    let state = battle(vec![unit(id(0, 1), UnitKind::Striker, [720.0, 600.0])]);
     let list = frame_of(&state, &[], 0.0, &settings());
     assert!(points_along(
         &list,
-        [480.0, 600.0],
+        [720.0, 600.0],
         [0.0, 1.0],
         entry_colour(1)
     ));

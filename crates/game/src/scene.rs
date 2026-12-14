@@ -653,9 +653,9 @@ mod round_robin_tests {
         let planning = camera_scene(LayoutId::Rr8, Slot(1)).expect("a seat");
         assert_eq!(scene.arena, planning.arena);
         assert_eq!((scene.up.x, scene.up.y), (-planning.up.x, -planning.up.y));
-        assert_eq!(scene.zone.min.x, 960.0 - planning.zone.max.x);
-        assert_eq!(scene.zone.max.x, 960.0 - planning.zone.min.x);
-        assert_eq!(scene.zone.min.y, 1680.0 - planning.zone.max.y);
+        assert_eq!(scene.zone.min.x, 1440.0 - planning.zone.max.x);
+        assert_eq!(scene.zone.max.x, 1440.0 - planning.zone.min.x);
+        assert_eq!(scene.zone.min.y, 2520.0 - planning.zone.max.y);
         assert_eq!(
             match_camera_scene(in_match(&halcyon), Some(1)),
             Some(planning)
@@ -685,8 +685,8 @@ mod round_robin_tests {
         for (x, y) in [(100.0, 200.0), (480.0, 840.0), (900.0, 1500.0)] {
             let point = WorldPoint { x, y };
             let turned = WorldPoint {
-                x: 960.0 - x,
-                y: 1680.0 - y,
+                x: 1440.0 - x,
+                y: 2520.0 - y,
             };
             let a = world_to_screen(&before, view, point);
             let b = world_to_screen(&camera, view, turned);
