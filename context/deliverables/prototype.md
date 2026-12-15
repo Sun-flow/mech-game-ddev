@@ -40,6 +40,7 @@ Every stage: tests first, from the spec (CQ2, CQ3, CQ4, CQ5, CQ6); the spec lead
 - [x] Units guide and the shop's stat block, `SPECS.md` 10.5 and 10.15 (UI12)
 - [x] Range circles for selected and hovered units, `SPECS.md` 10.5 and 10.6 (UI13)
 - [x] The Replays screen on the main menu, `SPECS.md` 10.16 and 13.3 (UI14)
+- [ ] Host match settings in the lobby: build timer, last player timer, life points, points, bans, gold, packs, longest battle, remembered per mode, `SPECS.md` 4.4 and 10.3 (UI15)
 
 ## 4. Final review
 
