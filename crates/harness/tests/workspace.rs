@@ -162,7 +162,7 @@ const CRATES: [Row; 13] = [
         workspace: &["sim", "protocol", "ai", "session", "net", "gamelog"],
         outside: &["serde_json"],
         windows: &[],
-        development: &[],
+        development: &["net"],
     },
     Row {
         name: "bench",

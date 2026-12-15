@@ -240,7 +240,7 @@ The old `src/` folder is removed as the new crates replace it.
 | `bench` | The binary `mech-bench` (section 13.6) | `sim`, `protocol` | none |
 
 Besides its row, every crate except `sim` may use the `tracing` macros for diagnostics.
-Development-only dependencies: `proptest` in `protocol` and `session`; `egui_kittest` in `ui`; `toml` in `render` and `ui`, for the tests that read the palette file (section 12.12).
+Development-only dependencies: `proptest` in `protocol` and `session`; `net` in `harness`, for the tests that play the matches with leavers on the in-memory transport (A144); `egui_kittest` in `ui`; `toml` in `render` and `ui`, for the tests that read the palette file (section 12.12).
 Cargo features are the crates' defaults unless the first build pull request finds that one must change; a change is written in `Cargo.toml` with a comment saying why.
 
 Rules:
@@ -2013,7 +2013,7 @@ All values are before techs.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Striker | 600 | 220 | 200 | 0 | 1.25 | bullet | 400 | 120 | 10 | 0 | 0 | 0 | 0 |
 | Sentinel | 2,200 | 100 | 80 | 0 | 0.8 | none | 0 | 65 | 20 | 60 | 20 | 0 | 0 |
-| Ranger | 850 | 200 | 300 | 0 | 0.75 | laser | 500 | 80 | 10 | 10 | 0 | 0 | 0 |
+| Ranger | 850 | 200 | 300 | 0 | 0.75 | laser | 500 | 80 | 10 | 0 | 0 | 0 | 0 |
 | Scout | 350 | 80 | 100 | 0 | 1.5 | bullet | 300 | 190 | 8 | 0 | 0 | 0 | 0 |
 | Bruiser | 1,500 | 160 | 100 | 0 | 1.0 | none | 0 | 90 | 15 | 25 | 25 | 0 | 0 |
 | Artillery | 800 | 450 | 450 | 150 | 0.4 | rocket | 300 | 50 | 15 | 0 | 45 | 0 | 0 |
@@ -2857,12 +2857,14 @@ The debug screens are in English only, are not in the text table, and are outsid
   CI keeps the compiled dependencies between runs.
 - **Rule tests** in `sim`, written from sections 6, 8 and 12 before the code (CQ2, CQ3): at least one per rule number, per worked example of section 8.13, per unit kind (UN2) and per tech (UN6), and one that compares the data tables with section 12.
 - **Determinism tests:** the same battle run twice gives the same digest at every tick; a battle with 8 teams on `test-8` runs to the end (TC4); the digest function fails its test if a state field is not hashed.
-- **Golden digests:** a set of fixed scenarios in `sim` with their digests committed: each kind against each of three others; every tech in use at least once, that is, owned by a player who fields units of its kind in one of the small scenarios (any but the two of section 9.3), and, for a tech whose effect is an event of its own (a dodge, an intercepted rocket, a spawn, a barrier hit), seen to fire (Q99); each wall layout; and `duel-2000` and `ffa-5000`, each for its first 300 ticks (Q95).
+- **Golden digests:** a set of fixed scenarios in `sim` whose digests CI compares between `main` and each pull request: each kind against each of three others; every tech in use at least once, that is, owned by a player who fields units of its kind in one of the small scenarios (any but the two of section 9.3), and, for a tech whose effect is an event of its own (a dodge, an intercepted rocket, a spawn, a barrier hit), seen to fire (Q99); each wall layout; and `duel-2000` and `ffa-5000`, each for its first 300 ticks (Q95).
   Apart from those two (section 9.3), their exact contents (which opponents, positions and seeds) are chosen by the build and named in `mech-harness scenario --list`.
-  The committed digests are one text file in the `sim` crate: the output of `mech-harness scenario` for every scenario, one after another, in the order of `--list` (Q96).
-  They are regression pins, created from the first implementation once the rule tests pass, and committed from Linux; the Windows job of CI in the same pull request is the comparison of the two systems, and the pull request merges only when that job passes (Q98).
+  The digests of a build are one text: the output of `mech-harness scenario` for every scenario, one after another, in the order of `--list` (Q96).
+  They are not committed (A144): `main`'s are the regression pins, worked out by CI on each system from `main` itself, and a pull request's digests are compared with them.
+  They differ only when the pull request says it changes the simulation: its work file's `Sim: yes` or its log entry's `Compatibility` holding `sim` (`context/log/README.md`).
+  A last job of the same run compares the Windows digests with the Linux ones, and the pull request merges only when it passes (Q98).
   They are not expected values in the sense of CQ3.
-  A deliberate rule change updates them in the same pull request as the spec change.
+  `python3 context/golden_digests.py` makes the same comparison on a developer's machine.
 - **Two-client test** (DV2): two `session` instances in one process on the in-memory transport, with the delays of section 7.8, a seeded random source and a fake clock, play scripted matches to the end; variants cover a surrender, both players surrendering at once, a closed connection in each state, a waiting allowance running out, an invalid plan, a corrupted client (both sides report the mismatch, the round is replayed, a second mismatch ends the match), a rematch, and speed changes.
 - **Eight-client test** (NE6): section 7.12.
 - **Protocol tests:** round-trip of every message; random bytes and truncated messages never panic (CQ9); a different protocol version is refused with the version message; each row of R7.19.
@@ -2872,8 +2874,9 @@ The debug screens are in English only, are not in the text table, and are outsid
 
 ### 13.9 Continuous integration and releases
 
-Added with the first build pull request (Q15): a GitHub Actions workflow that, on every pull request and on each push to `main` (whose compiled dependencies every pull request's run can then reuse), on a current Windows runner and a current Ubuntu runner, runs `python3 context/check.py`, `cargo fmt --check`, `cargo clippy --all-targets --locked -- -D warnings`, `cargo test --workspace --locked`, and, from the pull request that adds the scenarios (package 19 of section 15.6), `mech-harness scenario` for every golden scenario, comparing against the committed digests.
-Each job compares its own output with the committed file and uploads its output when they differ; no job compares the two systems' outputs with each other, since both are held to the same file (Q98).
+Added with the first build pull request (Q15): a GitHub Actions workflow that, on every pull request and on each push to `main` (whose compiled dependencies every pull request's run can then reuse), on a current Windows runner and a current Ubuntu runner, runs `python3 context/check.py`, `cargo fmt --check`, `cargo clippy --all-targets --locked -- -D warnings`, `cargo test --workspace --locked`, and, from the pull request that adds the scenarios (package 19 of section 15.6), `mech-harness scenario` for every golden scenario.
+A run on `main` keeps its digests for each system; a pull request's run compares its own with those `main` kept for the same system, building `main`'s harness when none are kept, and passes a difference only as section 13.8 says (A144).
+Every run uploads its digests, and a last job compares the two systems' digests with each other (Q98).
 The workflow installs whatever system packages the pinned crates need on Linux and lists them in the workflow file.
 
 A release is built by hand in the first milestone: on each system with `cargo build --release --locked`, packed as `mech-game-VERSION-windows-x86_64.zip` or `mech-game-VERSION-linux-x86_64.zip`, (VERSION is the `game` package's version: 0.2.0 for the first playtest build, 0.3.0 from the build with balance pass 1 (A131), whose battle results differ, 0.4.0 from the build with the free-for-all and the round robin), holding the `mech-game` program and a `README.txt` (how to start it, how to host and join, where logs are, and the note on Windows of section 2.3).

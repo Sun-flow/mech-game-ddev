@@ -376,6 +376,25 @@ class ParallelBranchTest(unittest.TestCase):
         self.assertIn("claude/b also changes crates/a.rs", warnings[0])
         self.assertIn("merge this branch first", warnings[0])
 
+    def test_sim_findings_warn_when_two_branches_change_the_simulation(self):
+        mine = ("- Sim: yes\n", set())
+        others = {"claude/b": ("- Sim: no\n", {"crates/sim/src/data/units.rs"}),
+                  "claude/c": ("- Sim: yes\n", set()),
+                  "claude/d": ("- Sim: no\n", {"crates/ui/src/x.rs"})}
+        warnings = check.sim_findings(mine, others)
+        self.assertEqual(len(warnings), 2)
+        self.assertIn("claude/b also changes the simulation", warnings[0])
+        self.assertIn("claude/c also changes the simulation", warnings[1])
+
+    def test_sim_findings_quiet_when_this_branch_leaves_the_simulation_alone(self):
+        others = {"claude/b": ("- Sim: yes\n", set())}
+        self.assertEqual(check.sim_findings(("- Sim: no\n", {"crates/ui/a.rs"}), others), [])
+
+    def test_sim_findings_ask_for_the_line_when_simulation_code_changes(self):
+        warnings = check.sim_findings(("- Sim: no\n", {"crates/sim/src/a.rs"}), {})
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("does not say `Sim: yes`", warnings[0])
+
 
 if __name__ == "__main__":
     unittest.main()
