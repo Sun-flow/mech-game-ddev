@@ -44,6 +44,7 @@ A preference stated a second time is marked "(repeated)", and the session propos
   Debug screens are English only and outside it (`SPECS.md` 5.5, 13.7). (2026-12-12)
 - Tests in `crates/sim/src` build units and battles with `crate::testing`; a screen's tests use the driver and `check_screen_with` of `ui/src/base/access/harness.rs`.
   Add to those before writing a helper in a test file. (2026-12-12)
+- The numbers a host can change (`SPECS.md` 4.4: life points, gold, packs, bans, longest battle, points to win) are read from the match state's `rules`, never from `rule_constants()`, whose values are only where a lobby starts (A142). (2026-12-15)
 - Ideas ruled out for good: none yet. (2026-12-09)
 
 ## Where the code misleads
