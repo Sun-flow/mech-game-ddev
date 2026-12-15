@@ -2,11 +2,14 @@
 # integration"): on every pull request and every push to `main`, on a
 # current Windows runner and a current Ubuntu runner, the rule-book check,
 # the format check, the lints, the build and the tests. The lints, the build
-# and the tests use `--locked`. Then the golden scenarios (section 13.8):
-# `mech-harness scenario` for every scenario it lists, compared with the
-# digests committed in `crates/sim/golden-digests.txt`. Both systems compare with the same file,
-# so a job passes only if its system gives the committed digests; when one
-# does not, its digests are uploaded for a look.
+# and the tests use `--locked`. Then the golden scenarios (section 13.8,
+# A144): `mech-harness scenario` for every scenario it lists. The digests
+# are not committed: a run on `main` keeps its own for its system in the
+# cache, and a pull request's run compares its digests with those `main`
+# kept for the same system (building `main`'s harness when none are kept).
+# A difference passes only when the pull request says it changes the
+# simulation (`context/golden_digests.py`). Every run uploads its digests,
+# and the job "Golden digests agree" compares Windows with Linux.
 #
 # System packages on Linux: none. The pinned crates need a C compiler, which
 # the runner has, and nothing else to build or to run these tests: the window
@@ -83,22 +86,64 @@ jobs:
         run: cargo test --workspace --locked
 
       # Section 13.8: every golden scenario, run by the debug build of the
-      # build step, compared with the committed digests. Git for Windows may
-      # check the file out with `\r\n` line endings, which the comparison
-      # ignores.
-      - name: Golden scenarios
-        shell: bash
-        run: |
-          harness=target/debug/mech-harness
-          for name in $("$harness" scenario --list); do
-            "$harness" scenario "$name"
-          done > golden-digests.txt
-          diff --strip-trailing-cr crates/sim/golden-digests.txt golden-digests.txt
+      # build step.
+      - name: Golden digests of this build
+        run: ${{ matrix.python }} context/golden_digests.py --print golden/this.txt --no-build
 
-      - name: Upload the digests that differ
-        if: failure()
+      - name: Upload the golden digests
         uses: actions/upload-artifact@v4
         with:
-          name: golden-digests-${{ matrix.os }}
-          path: golden-digests.txt
-          if-no-files-found: ignore
+          name: golden-digests-${{ runner.os }}
+          path: golden/this.txt
+
+      # On `main`: keep this commit's digests for the pull requests that
+      # merge into it.
+      - name: Keep main's golden digests
+        if: github.event_name == 'push'
+        shell: bash
+        run: mkdir -p golden/main && cp golden/this.txt golden/main/digests.txt
+
+      - name: Save main's golden digests
+        if: github.event_name == 'push'
+        uses: actions/cache/save@v4
+        with:
+          path: golden/main/digests.txt
+          key: golden-${{ runner.os }}-${{ github.sha }}
+
+      # On a pull request: the checkout is the merge of the pull request
+      # into `main`, whose first parent is the `main` it is compared with.
+      - name: Base of the comparison
+        if: github.event_name == 'pull_request'
+        id: base
+        shell: bash
+        run: echo "sha=$(git rev-parse HEAD^1)" >> "$GITHUB_OUTPUT"
+
+      - name: Main's golden digests
+        if: github.event_name == 'pull_request'
+        id: main-digests
+        uses: actions/cache/restore@v4
+        with:
+          path: golden/main/digests.txt
+          key: golden-${{ runner.os }}-${{ steps.base.outputs.sha }}
+
+      - name: Main's golden digests, built when none were kept
+        if: github.event_name == 'pull_request' && steps.main-digests.outputs.cache-hit != 'true'
+        run: ${{ matrix.python }} context/golden_digests.py --base-build ${{ steps.base.outputs.sha }} golden/main/digests.txt
+
+      - name: Golden scenarios
+        if: github.event_name == 'pull_request'
+        run: ${{ matrix.python }} context/golden_digests.py --compare golden/main/digests.txt golden/this.txt --base ${{ steps.base.outputs.sha }}
+
+  # Section 13.8 (Q98): the two systems give the same digests.
+  golden-agree:
+    name: Golden digests agree
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download both systems' digests
+        uses: actions/download-artifact@v4
+        with:
+          pattern: golden-digests-*
+
+      - name: Compare Windows with Linux
+        run: diff --strip-trailing-cr golden-digests-Linux/this.txt golden-digests-Windows/this.txt

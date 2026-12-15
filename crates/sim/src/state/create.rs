@@ -323,15 +323,15 @@ mod tests {
         );
         assert_eq!(state.next_projectile_id, 1);
         assert_eq!(state.spawn_count, [0; 8]);
-        assert_eq!(state.arena_width, Fx::from_int(960));
-        assert_eq!(state.arena_height, Fx::from_int(1_680));
+        assert_eq!(state.arena_width, Fx::from_int(1_440));
+        assert_eq!(state.arena_height, Fx::from_int(2_520));
         // Wall layout 1, "Centre block".
         assert_eq!(
             state.walls,
             [Wall {
-                centre: point(480, 840),
-                half_width: Fx::from_int(40),
-                half_height: Fx::from_int(80),
+                centre: point(720, 1_260),
+                half_width: Fx::from_int(60),
+                half_height: Fx::from_int(120),
             }]
         );
         assert!(state.projectiles.is_empty());
@@ -344,8 +344,8 @@ mod tests {
         assert!(state.walls.is_empty());
         let two_pillars = create_battle(&duel_match(2, vec![]), 9);
         assert_eq!(two_pillars.walls.len(), 2);
-        assert_eq!(two_pillars.walls[0].centre, point(480, 504));
-        assert_eq!(two_pillars.walls[1].centre, point(480, 1_176));
+        assert_eq!(two_pillars.walls[0].centre, point(720, 756));
+        assert_eq!(two_pillars.walls[1].centre, point(720, 1_764));
     }
 
     #[test]
@@ -456,20 +456,20 @@ mod tests {
     fn r8_14_every_teams_field_is_built() {
         let state = create_battle(&two_armies(), 1);
         let size = field_size(state.arena_width, state.arena_height);
-        assert_eq!((size.cols, size.rows), (96, 168));
+        assert_eq!((size.cols, size.rows), (144, 252));
         assert_eq!(state.fields.len(), 2);
         assert_eq!(state.fields[0].team, TeamId(0));
         assert_eq!(state.fields[1].team, TeamId(1));
         for field in &state.fields {
-            assert_eq!(field.cells.len(), 96 * 168);
+            assert_eq!(field.cells.len(), 144 * 252);
         }
         // Team 0's sources are team 1's units: the Shield at (781.25, 300)
         // stands in column 78, row 30.
-        let cell = state.fields[0].cells[30 * 96 + 78];
+        let cell = state.fields[0].cells[30 * 144 + 78];
         assert_eq!((cell.dist, cell.label), (0, UnitId(SLOT_1 | 1)));
         // Team 1's sources are team 0's units: the Sentinel at (275, 200)
         // stands in column 27, row 20.
-        let cell = state.fields[1].cells[20 * 96 + 27];
+        let cell = state.fields[1].cells[20 * 144 + 27];
         assert_eq!((cell.dist, cell.label), (0, UnitId(1)));
         // The fields are exactly what a rebuild from the same positions gives.
         let mut rebuilt = state.clone();

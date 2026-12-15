@@ -3,53 +3,32 @@
 //! of a match file ... uses what the file records, so that it matches the
 //! live match also when a player went out mid-round."
 //!
-//! The matches were played by sessions on the in-memory transport, with the
-//! table of `session`'s own tests; the harness has no transport (section
-//! 5.1), so their files are read from `tests/fixtures/`, each the file client
-//! 0 wrote at Game over, with the live match's life points and points beside
-//! it. `session`'s test `section_16_9_the_harness_fixtures_are_the_live_matches`
-//! keeps them those of the live matches.
+//! The matches are played here by sessions on the in-memory transport, with
+//! the table of `session`'s own tests (A144); the file is the one client 0
+//! wrote at Game over.
 
+mod api {
+    pub use session::*;
+}
 mod common;
+#[path = "../../session/tests/support/mod.rs"]
+mod support;
 
 use common::{harness, stdout_of, write_match_file};
-use protocol::MatchFile;
 use protocol::hash::to_hex;
-use protocol::match_file::{FileEndReason, NOBODY, OutReason, decode_match_file};
+use protocol::match_file::{FileEndReason, NOBODY, OutReason};
 
-/// A match's file and the live match's numbers, in slot order.
-struct LiveEnd {
-    file: MatchFile,
-    life_points: Vec<i32>,
-    points: Vec<u32>,
-}
+use support::leavers::{LiveEnd, free_for_all_with_a_leaver, round_robin_with_leavers};
 
-/// The fixture `name`: `name.mgm` and `name.txt` in `tests/fixtures/`.
+/// The live end of the match `name`: `leaver-ffa`, a free-for-all with a
+/// round fought again, or `leaver-rr`, a round robin with a bye.
 fn live_end(name: &str) -> LiveEnd {
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
-    let bytes = std::fs::read(dir.join(format!("{name}.mgm"))).expect("the fixture");
-    let file = decode_match_file(&bytes).expect("a match file");
-    let numbers = std::fs::read_to_string(dir.join(format!("{name}.txt"))).expect("the fixture");
-    let line = |word: &str| -> Vec<String> {
-        numbers
-            .lines()
-            .find_map(|line| line.strip_prefix(word))
-            .expect("the line")
-            .split_whitespace()
-            .map(str::to_string)
-            .collect()
+    let table = match name {
+        "leaver-ffa" => free_for_all_with_a_leaver(),
+        "leaver-rr" => round_robin_with_leavers(),
+        other => panic!("no match {other}"),
     };
-    LiveEnd {
-        file,
-        life_points: line("lp ")
-            .iter()
-            .map(|n| n.parse().expect("a number"))
-            .collect(),
-        points: line("points ")
-            .iter()
-            .map(|n| n.parse().expect("a number"))
-            .collect(),
-    }
+    support::leavers::live_end(&table)
 }
 
 /// `verify FILE`: its status, standard output and error stream.

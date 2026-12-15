@@ -206,8 +206,8 @@ const fn wall(centre_x: i32, centre_y: i32, half_width: i32, half_height: i32) -
 }
 
 static DUEL_SEATS: [SeatRow; 2] = [
-    seat(0, Direction { x: 1, y: 0 }, 0, 480, 0, 1680),
-    seat(1, Direction { x: -1, y: 0 }, 480, 960, 0, 1680),
+    seat(0, Direction { x: 1, y: 0 }, 0, 720, 0, 2520),
+    seat(1, Direction { x: -1, y: 0 }, 720, 1440, 0, 2520),
 ];
 
 static TEST_8_SEATS: [SeatRow; 8] = [
@@ -221,13 +221,13 @@ static TEST_8_SEATS: [SeatRow; 8] = [
     test_8_seat(7),
 ];
 
-/// Section 16.1: one zone in the middle of each edge, 1,080 long and 420
-/// deep, each the one before it turned a quarter turn about (960, 960).
+/// Section 16.1: one zone in the middle of each edge, 1,620 long and 630
+/// deep, each the one before it turned a quarter turn about (1,440, 1,440).
 static FFA_4_SEATS: [SeatRow; 4] = [
-    seat(0, Direction { x: 0, y: -1 }, 420, 1500, 1500, 1920),
-    seat(1, Direction { x: 1, y: 0 }, 0, 420, 420, 1500),
-    seat(2, Direction { x: 0, y: 1 }, 420, 1500, 0, 420),
-    seat(3, Direction { x: -1, y: 0 }, 1500, 1920, 420, 1500),
+    seat(0, Direction { x: 0, y: -1 }, 630, 2250, 2250, 2880),
+    seat(1, Direction { x: 1, y: 0 }, 0, 630, 630, 2250),
+    seat(2, Direction { x: 0, y: 1 }, 630, 2250, 0, 630),
+    seat(3, Direction { x: -1, y: 0 }, 2250, 2880, 630, 2250),
 ];
 
 /// Seat `slot` of `rr-8`: a team of its own, planning in the frame of the
@@ -268,8 +268,8 @@ static LAYOUTS: [LayoutRow; 4] = [
     LayoutRow {
         id: LayoutId::Duel,
         name: "duel",
-        arena_width: whole(960),
-        arena_height: whole(1680),
+        arena_width: whole(1440),
+        arena_height: whole(2520),
         seats: &DUEL_SEATS,
         walls_allowed: &DUEL_WALLS_ALLOWED,
         offered_in_lobby: true,
@@ -286,8 +286,8 @@ static LAYOUTS: [LayoutRow; 4] = [
     LayoutRow {
         id: LayoutId::Ffa4,
         name: "ffa-4",
-        arena_width: whole(1920),
-        arena_height: whole(1920),
+        arena_width: whole(2880),
+        arena_height: whole(2880),
         seats: &FFA_4_SEATS,
         walls_allowed: &FFA_4_WALLS_ALLOWED,
         offered_in_lobby: true,
@@ -295,8 +295,8 @@ static LAYOUTS: [LayoutRow; 4] = [
     LayoutRow {
         id: LayoutId::Rr8,
         name: "rr-8",
-        arena_width: whole(960),
-        arena_height: whole(1680),
+        arena_width: whole(1440),
+        arena_height: whole(2520),
         seats: &RR_8_SEATS,
         walls_allowed: &DUEL_WALLS_ALLOWED,
         offered_in_lobby: true,
@@ -308,39 +308,39 @@ static LAYOUTS: [LayoutRow; 4] = [
 static WALL_LAYOUTS: [WallLayoutRow; 7] = [
     WallLayoutRow {
         id: WallLayoutId(1),
-        walls: &[wall(480, 840, 40, 80)],
+        walls: &[wall(720, 1260, 60, 120)],
     },
     WallLayoutRow {
         id: WallLayoutId(2),
-        walls: &[wall(480, 504, 30, 60), wall(480, 1176, 30, 60)],
+        walls: &[wall(720, 756, 45, 90), wall(720, 1764, 45, 90)],
     },
     WallLayoutRow {
         id: WallLayoutId(3),
         walls: &[
-            wall(480, 420, 50, 40),
-            wall(480, 840, 50, 40),
-            wall(480, 1260, 50, 40),
+            wall(720, 630, 75, 60),
+            wall(720, 1260, 75, 60),
+            wall(720, 1890, 75, 60),
         ],
     },
     WallLayoutRow {
         id: WallLayoutId(4),
-        walls: &[wall(450, 672, 20, 60), wall(510, 1008, 20, 60)],
+        walls: &[wall(675, 1008, 30, 90), wall(765, 1512, 30, 90)],
     },
     WallLayoutRow {
         id: WallLayoutId(5),
-        walls: &[wall(480, 336, 60, 30), wall(480, 1344, 60, 30)],
+        walls: &[wall(720, 504, 90, 45), wall(720, 2016, 90, 45)],
     },
     WallLayoutRow {
         id: WallLayoutId(7),
-        walls: &[wall(960, 960, 80, 80)],
+        walls: &[wall(1440, 1440, 120, 120)],
     },
     WallLayoutRow {
         id: WallLayoutId(8),
         walls: &[
-            wall(720, 720, 30, 30),
-            wall(1200, 720, 30, 30),
-            wall(720, 1200, 30, 30),
-            wall(1200, 1200, 30, 30),
+            wall(1080, 1080, 45, 45),
+            wall(1800, 1080, 45, 45),
+            wall(1080, 1800, 45, 45),
+            wall(1800, 1800, 45, 45),
         ],
     },
 ];
@@ -408,16 +408,16 @@ mod tests {
     fn ffa_4_row_matches_section_16_1() {
         let row = layout(LayoutId::Ffa4);
         assert_eq!(row.name, "ffa-4");
-        assert_eq!(row.arena_width, whole(1920));
-        assert_eq!(row.arena_height, whole(1920));
+        assert_eq!(row.arena_width, whole(2880));
+        assert_eq!(row.arena_height, whole(2880));
         assert!(row.offered_in_lobby);
         assert_eq!(row.walls_allowed, [WallLayoutId(7), WallLayoutId(8)]);
         assert_eq!(row.seats.len(), 4);
         let expected = [
-            (zone(420, 1500, 1500, 1920), Direction { x: 0, y: -1 }),
-            (zone(0, 420, 420, 1500), Direction { x: 1, y: 0 }),
-            (zone(420, 1500, 0, 420), Direction { x: 0, y: 1 }),
-            (zone(1500, 1920, 420, 1500), Direction { x: -1, y: 0 }),
+            (zone(630, 2250, 2250, 2880), Direction { x: 0, y: -1 }),
+            (zone(0, 630, 630, 2250), Direction { x: 1, y: 0 }),
+            (zone(630, 2250, 0, 630), Direction { x: 0, y: 1 }),
+            (zone(2250, 2880, 630, 2250), Direction { x: -1, y: 0 }),
         ];
         for (number, (seat, (deploy_zone, camera_up))) in
             (0u8..).zip(row.seats.iter().zip(expected))
@@ -429,18 +429,18 @@ mod tests {
         }
     }
 
-    /// The point `p` turned a quarter turn about (960, 960), the turn that
+    /// The point `p` turned a quarter turn about (1,440, 1,440), the turn that
     /// takes slot 0's zone of `ffa-4` to slot 1's.
     fn quarter_turn(p: Vec2) -> Vec2 {
         Vec2 {
-            x: whole(1920) - p.y,
+            x: whole(2880) - p.y,
             y: p.x,
         }
     }
 
     /// Section 16.1: "Every seat has the same view of the arena turned a
-    /// quarter turn"; each zone is 1,080 long and 420 deep; a centre square
-    /// of 1,080 x 1,080 and the corners belong to nobody; neighbours touch
+    /// quarter turn"; each zone is 1,620 long and 630 deep; a centre square
+    /// of 1,620 x 1,620 and the corners belong to nobody; neighbours touch
     /// only at a corner point.
     #[test]
     fn ffa_4_seats_are_one_seat_turned_by_quarter_turns() {
@@ -470,21 +470,21 @@ mod tests {
             let height = seat.deploy_zone.max.y - seat.deploy_zone.min.y;
             assert_eq!(
                 (width.max(height), width.min(height)),
-                (whole(1080), whole(420)),
+                (whole(1620), whole(630)),
                 "seat {index}"
             );
-            // The centre square, 420 to 1,500 both ways, is outside the zone.
-            let overlaps_centre = seat.deploy_zone.min.x < whole(1500)
-                && seat.deploy_zone.max.x > whole(420)
-                && seat.deploy_zone.min.y < whole(1500)
-                && seat.deploy_zone.max.y > whole(420);
+            // The centre square, 630 to 2,250 both ways, is outside the zone.
+            let overlaps_centre = seat.deploy_zone.min.x < whole(2250)
+                && seat.deploy_zone.max.x > whole(630)
+                && seat.deploy_zone.min.y < whole(2250)
+                && seat.deploy_zone.max.y > whole(630);
             assert!(!overlaps_centre, "seat {index} reaches the centre square");
             // The camera looks from the zone towards the centre.
             let centre_x = (seat.deploy_zone.min.x + seat.deploy_zone.max.x).raw() / 2;
             let centre_y = (seat.deploy_zone.min.y + seat.deploy_zone.max.y).raw() / 2;
             let towards = (
-                (whole(960).raw() - centre_x).signum(),
-                (whole(960).raw() - centre_y).signum(),
+                (whole(1440).raw() - centre_x).signum(),
+                (whole(1440).raw() - centre_y).signum(),
             );
             assert_eq!(
                 towards,
@@ -502,14 +502,14 @@ mod tests {
 
     /// Section 16.1: each board of `rr-8` is the duel arena; every player is
     /// a team of their own and plans in the frame of the duel's slot 0, with
-    /// the deploy zone x 0 to 480, y 0 to 1,680; the walls are the duel's.
+    /// the deploy zone x 0 to 720, y 0 to 2,520; the walls are the duel's.
     #[test]
     fn rr_8_row_matches_section_16_1() {
         let row = layout(LayoutId::Rr8);
         let duel = layout(LayoutId::Duel);
         assert_eq!(row.name, "rr-8");
-        assert_eq!(row.arena_width, whole(960));
-        assert_eq!(row.arena_height, whole(1680));
+        assert_eq!(row.arena_width, whole(1440));
+        assert_eq!(row.arena_height, whole(2520));
         assert!(row.offered_in_lobby);
         assert_eq!(
             row.walls_allowed,
@@ -525,7 +525,7 @@ mod tests {
         for (number, seat) in (0u8..).zip(row.seats) {
             assert_eq!(seat.slot, Slot(number));
             assert_eq!(seat.team, TeamId(number), "team = slot");
-            assert_eq!(seat.deploy_zone, zone(0, 480, 0, 1680), "seat {number}");
+            assert_eq!(seat.deploy_zone, zone(0, 720, 0, 2520), "seat {number}");
             assert_eq!(seat.camera_up, duel.seats[0].camera_up, "seat {number}");
         }
     }
@@ -539,8 +539,8 @@ mod tests {
             for one in walls {
                 let turned = Wall {
                     centre: Vec2 {
-                        x: whole(960) - one.centre.x,
-                        y: whole(1680) - one.centre.y,
+                        x: whole(1440) - one.centre.x,
+                        y: whole(2520) - one.centre.y,
                     },
                     ..*one
                 };
@@ -550,7 +550,7 @@ mod tests {
     }
 
     /// Section 16.1: wall layouts 7 and 8 are "each the same after a quarter
-    /// turn about the centre (960, 960)".
+    /// turn about the centre (1,440, 1,440)".
     #[test]
     fn the_wall_layouts_of_ffa_4_are_the_same_after_a_quarter_turn() {
         for id in layout(LayoutId::Ffa4).walls_allowed {
@@ -652,8 +652,8 @@ mod tests {
         let row = layout(LayoutId::Duel);
         assert_eq!(row.id, LayoutId::Duel);
         assert_eq!(row.name, "duel");
-        assert_eq!(row.arena_width, whole(960));
-        assert_eq!(row.arena_height, whole(1680));
+        assert_eq!(row.arena_width, whole(1440));
+        assert_eq!(row.arena_height, whole(2520));
         assert!(row.offered_in_lobby);
         assert_eq!(
             row.walls_allowed,
@@ -667,8 +667,8 @@ mod tests {
         );
         assert_eq!(row.seats.len(), 2);
         let expected = [
-            (0, 0, zone(0, 480, 0, 1680), Direction { x: 1, y: 0 }),
-            (1, 1, zone(480, 960, 0, 1680), Direction { x: -1, y: 0 }),
+            (0, 0, zone(0, 720, 0, 2520), Direction { x: 1, y: 0 }),
+            (1, 1, zone(720, 1440, 0, 2520), Direction { x: -1, y: 0 }),
         ];
         for (seat, (slot, team, deploy_zone, camera_up)) in row.seats.iter().zip(expected) {
             assert_eq!(seat.slot, Slot(slot));
@@ -732,18 +732,18 @@ mod tests {
     #[test]
     fn wall_layouts_match_section_12_5() {
         let expected: [(u8, Vec<Wall>); 5] = [
-            (1, vec![wall(480, 840, 40, 80)]),
-            (2, vec![wall(480, 504, 30, 60), wall(480, 1176, 30, 60)]),
+            (1, vec![wall(720, 1260, 60, 120)]),
+            (2, vec![wall(720, 756, 45, 90), wall(720, 1764, 45, 90)]),
             (
                 3,
                 vec![
-                    wall(480, 420, 50, 40),
-                    wall(480, 840, 50, 40),
-                    wall(480, 1260, 50, 40),
+                    wall(720, 630, 75, 60),
+                    wall(720, 1260, 75, 60),
+                    wall(720, 1890, 75, 60),
                 ],
             ),
-            (4, vec![wall(450, 672, 20, 60), wall(510, 1008, 20, 60)]),
-            (5, vec![wall(480, 336, 60, 30), wall(480, 1344, 60, 30)]),
+            (4, vec![wall(675, 1008, 30, 90), wall(765, 1512, 30, 90)]),
+            (5, vec![wall(720, 504, 90, 45), wall(720, 2016, 90, 45)]),
         ];
         for (number, walls) in expected {
             let row = wall_layout(WallLayoutId(number)).expect("wall layout 1 to 5 exists");
@@ -755,14 +755,14 @@ mod tests {
     #[test]
     fn wall_layouts_7_and_8_match_section_16_1() {
         let expected: [(u8, Vec<Wall>); 2] = [
-            (7, vec![wall(960, 960, 80, 80)]),
+            (7, vec![wall(1440, 1440, 120, 120)]),
             (
                 8,
                 vec![
-                    wall(720, 720, 30, 30),
-                    wall(1200, 720, 30, 30),
-                    wall(720, 1200, 30, 30),
-                    wall(1200, 1200, 30, 30),
+                    wall(1080, 1080, 45, 45),
+                    wall(1800, 1080, 45, 45),
+                    wall(1080, 1800, 45, 45),
+                    wall(1800, 1800, 45, 45),
                 ],
             ),
         ];

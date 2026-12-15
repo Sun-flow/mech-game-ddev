@@ -760,9 +760,9 @@ fn section_10_5_the_pack_panel_floats_over_the_field() {
         heading.left() > full.right() - PANEL_POINTS - 1.0,
         "{heading:?}"
     );
-    // Empty ground at (30, 1,600) lies under the panel's empty lower part:
+    // Empty ground at (30, 2,400) lies under the panel's empty lower part:
     // the click is the panel's, so the selection stays.
-    let under_panel = on_screen(&harness, 30.0, 1600.0);
+    let under_panel = on_screen(&harness, 30.0, 2400.0);
     assert!(under_panel.x > full.right() - PANEL_POINTS + 10.0);
     assert!(under_panel.y < full.bottom() - 50.0);
     click_at(&mut harness, under_panel, PointerButton::Primary, false);
@@ -808,7 +808,7 @@ fn q216_the_screen_opens_with_focus_on_the_field() {
 // ---------------------------------------------------------------------------
 
 /// Section 10.5, "Buying": Enter on a shop item buys the pack at once. It
-/// drops at the centre of the deploy zone, (240, 840), rotated for seat 0
+/// drops at the centre of the deploy zone, (360, 1,260), rotated for seat 0
 /// of `duel` (A90), and becomes the selection, alone; focus stays on the
 /// shop item. There is no placement ghost (Q136).
 #[test]
@@ -823,7 +823,7 @@ fn section_10_5_enter_on_a_shop_item_buys_the_pack_at_once() {
     assert_eq!(plan.packs.len(), 1);
     assert_eq!(
         (plan.packs[0].centre, plan.packs[0].rotated),
-        (point(240, 840), true)
+        (point(360, 1_260), true)
     );
     assert_eq!(PackId(plan.packs[0].first_unit_id.0), FIRST_NEW);
     assert_eq!(selection(&harness), vec![FIRST_NEW]);
@@ -842,7 +842,7 @@ fn section_10_5_a_click_on_a_shop_item_buys_the_pack() {
     assert_eq!(selection(&harness), vec![FIRST_NEW]);
     // Rotated Bruisers are 30 x 67.5 and the centre of the zone is free.
     let bought = harness.state().draft.plan().packs[0];
-    assert_eq!((bought.centre, bought.rotated), (point(240, 840), true));
+    assert_eq!((bought.centre, bought.rotated), (point(360, 1_260), true));
 }
 
 /// R11.8 (b) with sections 10.1 and 10.5: inside the shop Up and Down
@@ -892,7 +892,7 @@ fn section_10_5_packs_are_bought_in_a_row_from_the_shop() {
         .collect();
     assert_eq!(
         centres,
-        vec![point(240, 840), point(240, 800), point(200, 840)]
+        vec![point(360, 1_260), point(360, 1_220), point(320, 1_260)]
     );
     let third = PackId(FIRST_NEW.0 + 2);
     assert_eq!(
@@ -980,7 +980,7 @@ fn section_10_5_a_bought_pack_is_rotated_and_undone_from_where_it_dropped() {
         ]
     );
     let turned = harness.state().draft.plan().packs[0];
-    assert_eq!((turned.centre, turned.rotated), (point(240, 840), false));
+    assert_eq!((turned.centre, turned.rotated), (point(360, 1_260), false));
     act(&mut harness, &[Action::BuildUndo]);
     assert!(harness.state().draft.plan().packs[0].rotated);
     act(&mut harness, &[Action::BuildUndo]);
@@ -998,7 +998,7 @@ fn a93_a_bought_pack_is_dragged_from_where_it_dropped() {
     to_the_shop(&mut harness);
     choose(&mut harness, UnitKind::Striker);
     assert_eq!(selection(&harness), vec![FIRST_NEW]);
-    let dropped = on_screen(&harness, 240.0, 840.0);
+    let dropped = on_screen(&harness, 360.0, 1260.0);
     let over_strikers = on_screen(&harness, 300.0, 600.0);
     drag(&mut harness, dropped, over_strikers, Modifiers::NONE);
     harness.run_ok();
@@ -1008,8 +1008,8 @@ fn a93_a_bought_pack_is_dragged_from_where_it_dropped() {
     drop_at(&mut harness, over_strikers, Modifiers::NONE);
     assert_eq!(edits(&harness), vec![buy(UnitKind::Striker)]);
 
-    let dropped = on_screen(&harness, 240.0, 840.0);
-    let free = on_screen(&harness, 120.4, 1300.3);
+    let dropped = on_screen(&harness, 360.0, 1260.0);
+    let free = on_screen(&harness, 120.4, 1720.3);
     drag(&mut harness, dropped, free, Modifiers::NONE);
     harness.run_ok();
     drop_at(&mut harness, free, Modifiers::NONE);
@@ -1019,13 +1019,13 @@ fn a93_a_bought_pack_is_dragged_from_where_it_dropped() {
             buy(UnitKind::Striker),
             DraftEdit::Move {
                 packs: vec![FIRST_NEW],
-                delta: point(-120, 460),
+                delta: point(-240, 460),
             }
         ]
     );
     assert_eq!(
         harness.state().draft.plan().packs[0].centre,
-        point(120, 1300)
+        point(120, 1_720)
     );
 }
 
@@ -1109,18 +1109,19 @@ fn section_10_5_a_shop_item_that_cannot_be_bought() {
 
 /// Section 10.5, "Cannot buy", and R8.25 (Q147): an item whose pack has no
 /// room in the deploy zone is faded too, and says "No room in the deploy
-/// zone" when the player tries to buy it. Kestrel's zone, 480 x 1,680, is
-/// tiled by hand with Sentinels (90 x 40), 5 across and 42 down: the strip
-/// left, x 450 to 480, is 30 wide. Rotated Chaff are 35 wide and have no
+/// zone" when the player tries to buy it. Kestrel's zone, 720 x 2,520, is
+/// tiled by hand with Sentinels (90 x 40), 7 across and 63 down, then
+/// Snipers (20 x 20), 3 across and 126 down: the strip left, x 690 to 720,
+/// is 30 wide. Rotated Chaff are 35 wide and have no
 /// room; a Sniper, 20 wide, has, and is bought.
 #[test]
 fn r8_25_a_pack_with_no_room_is_faded_and_says_so() {
     let mut harness = started(|driver| {
         let kestrel = &mut driver.match_state.players[0];
         kestrel.packs.clear();
-        for row in 0..42 {
-            for column in 0..5 {
-                let counter = 1 + 2 * (5 * row + column);
+        for row in 0..63 {
+            for column in 0..7 {
+                let counter = 1 + 2 * (7 * row + column);
                 kestrel.packs.push(placed(
                     UnitKind::Sentinel,
                     0,
@@ -1130,7 +1131,19 @@ fn r8_25_a_pack_with_no_room_is_faded_and_says_so() {
                 ));
             }
         }
-        kestrel.next_unit_counter = 421;
+        for row in 0..126 {
+            for column in 0..3 {
+                let counter = 883 + 3 * row + column;
+                kestrel.packs.push(placed(
+                    UnitKind::Sniper,
+                    0,
+                    u32::try_from(counter).expect("a counter"),
+                    point(640 + 20 * column, 10 + 20 * row),
+                    1,
+                ));
+            }
+        }
+        kestrel.next_unit_counter = 1_261;
         driver.match_state.pack_totals.clear();
     });
     assert!(harness.get_by_label("Chaff").accesskit_node().is_disabled());
@@ -1153,7 +1166,7 @@ fn r8_25_a_pack_with_no_room_is_faded_and_says_so() {
     click_at(&mut harness, item, PointerButton::Primary, false);
     assert_eq!(edits(&harness), vec![buy(UnitKind::Sniper)]);
     assert!(harness.query_by_label_contains("No room").is_none());
-    assert_eq!(selection(&harness), vec![PackId(421)]);
+    assert_eq!(selection(&harness), vec![PackId(1_261)]);
 }
 
 /// Section 10.1, "Disabled controls", and section 10.5 (Q129): a shop item
@@ -1411,7 +1424,7 @@ fn q222_with_the_setting_the_arrow_keys_move_packs_whatever_they_are_bound_to() 
 fn r8_25_a_move_out_of_the_zone_is_not_sent() {
     let mut harness = started(|driver| {
         driver.fixture.settings.controls.arrows_move_packs = true;
-        driver.place(UnitKind::Chaff, 443, 200, false);
+        driver.place(UnitKind::Chaff, 683, 200, false);
     });
     assert_eq!(focused_label(&harness).as_deref(), Some("Field"));
     act(&mut harness, &[Action::BuildPreviousPack]);
@@ -2295,7 +2308,7 @@ fn section_16_8_a_round_robins_field_is_the_players_own_board() {
     let slots: Vec<Slot> = state.players.iter().map(|player| player.slot).collect();
     assert_eq!(slots, [Slot(0), Slot(1)]);
     assert_eq!(state.players[0].packs[0].centre, point(240, 600));
-    assert_eq!(state.players[1].packs[0].centre, point(720, 1080));
+    assert_eq!(state.players[1].packs[0].centre, point(1_200, 1_920));
     // The real state is unchanged.
     assert_eq!(in_match.state.players.len(), 8);
 
@@ -2310,7 +2323,7 @@ fn section_16_8_a_round_robins_field_is_the_players_own_board() {
     };
     let state = planning_state(in_match).expect("a round robin");
     assert_eq!(state.players[1].slot, Slot(3));
-    assert_eq!(state.players[1].packs[0].centre, point(720, 1080));
+    assert_eq!(state.players[1].packs[0].centre, point(1_200, 1_920));
     copy.pairs[1].copy = false;
     let view = copy.view(larger_build(empty_plan()), OnlineView::default());
     let Place::Match(in_match) = &view.place else {

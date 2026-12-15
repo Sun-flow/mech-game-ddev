@@ -270,7 +270,8 @@ fn section_13_5_a_life_point_decision_the_replay_gives_verifies() {
 }
 
 /// A pack bought in a build phase: its kind, and its centre `dx` and `dy` in
-/// from the top-left corner of the buyer's deploy zone.
+/// from the top-left corner of the buyer's deploy zone. Slot 0's zone ends
+/// at the centre line, 720 in: a `dx` of 590 stands 130 from it.
 type Buy = (UnitKind, i32, i32);
 
 /// A duel in which both players reach 0 life points in the same round, as
@@ -301,32 +302,32 @@ const BOTH_OUT_ROUNDS: [(&[Buy], &[Buy]); 14] = [
     (&[], &[]),
     (
         &[
-            (UnitKind::Shield, 350, 40),
-            (UnitKind::Shield, 350, 90),
-            (UnitKind::Skirmisher, 50, 40),
+            (UnitKind::Shield, 590, 40),
+            (UnitKind::Shield, 590, 90),
+            (UnitKind::Skirmisher, 290, 40),
         ],
         &[],
     ),
     (
         &[
-            (UnitKind::Shield, 350, 140),
-            (UnitKind::Chaff, 50, 90),
-            (UnitKind::Chaff, 350, 190),
+            (UnitKind::Shield, 590, 140),
+            (UnitKind::Chaff, 290, 90),
+            (UnitKind::Chaff, 590, 190),
         ],
         &[],
     ),
     (
         &[
-            (UnitKind::Skirmisher, 250, 60),
-            (UnitKind::Skirmisher, 350, 240),
+            (UnitKind::Skirmisher, 490, 60),
+            (UnitKind::Skirmisher, 590, 240),
         ],
         &[],
     ),
     (
         &[
-            (UnitKind::Shield, 350, 290),
-            (UnitKind::Shield, 350, 340),
-            (UnitKind::Shield, 350, 390),
+            (UnitKind::Shield, 590, 290),
+            (UnitKind::Shield, 590, 340),
+            (UnitKind::Shield, 590, 390),
         ],
         &[
             (UnitKind::Sentinel, 430, 90),

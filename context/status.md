@@ -13,12 +13,12 @@ FR is the Results section of [final-review.md](deliverables/final-review.md).
 | --- | --- | --- |
 | The game starts from its release zip, Linux and Windows | `cargo run --release -p game` | FR (2026-12-11) |
 | Two Windows PCs play online to Game over; fault injection shows "Results differ" | `mech-game --debug-corrupt 30` on the host | FR (2026-12-11) |
-| Harness lists the golden scenarios; `walls-1` matches its committed digests | `cargo run -p harness -- scenario --list` | run on `main` (2026-12-11) |
+| Harness lists the golden scenarios; their digests match the base's | `python3 context/golden_digests.py` | golden digests branch, Linux (2026-12-15) |
 | Harness `play`, `run` (byte-identical twice), `verify` | `cargo run -p harness -- play ...` | FR, Linux (2026-12-11) |
 | Harness `balance`: matrix, techs, mixes and the counter suite, same output twice | `cargo run --release -p harness -- balance matrix` | run on the balance branch, Linux (2026-12-12) |
 | Harness `compare` | `cargo run -p harness -- compare A B` | ? not run since it was built; a run on two mismatch reports would confirm it (2026-12-11) |
 | `mech-bench`: budgets 1 to 4 and 10 within limits | `cargo run --release -p bench` | FR, Linux (2026-12-11) |
-| Test gate passes, 0 failed; each branch's log entry has its counts | `SPECS.md` 13.8 | package 44 branch with A134, Linux (2026-12-13) |
+| Test gate passes, 0 failed; each branch's log entry has its counts | `SPECS.md` 13.8 | bigger arenas branch (A140), Linux (2026-12-14) |
 | CI on Windows and Ubuntu with the golden scenarios, on pull requests and pushes to `main`, with a build cache | `.github/workflows/ci.yml` | passed at `58a35d3`, same code as `main` (2026-12-11) |
 
 ## Current release

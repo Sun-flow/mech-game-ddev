@@ -55,10 +55,9 @@ A preference stated a second time is marked "(repeated)", and the session propos
 
 - **Determinism.** `crates/sim` must give the same result bit for bit on every platform, so it uses no floats, no clock, file, network, environment or global, no unordered containers and no threads (`SPECS.md` 6.1).
   `crates/sim/clippy.toml` makes most of these lint errors, but not a file or environment read. (2026-12-11)
-- **Golden digests.** `crates/sim/golden-digests.txt` is compared by CI on Windows and Linux ([ci.yml](../.github/workflows/ci.yml), step "Golden scenarios").
-  An unintended change to it means the code is wrong, not the file.
-  When a rule or data change alters it on purpose, regenerate it on Linux, never by hand, with `python3 context/golden_digests.py --write`, in the same pull request as the spec change (`SPECS.md` 13.8).
-  Without `--write` the script only compares. (2026-12-11)
+- **Golden digests.** They are not committed (A144): CI compares a pull request's digests with `main`'s on each system, and Windows with Linux ([ci.yml](../.github/workflows/ci.yml)); `python3 context/golden_digests.py` does it locally against the merge base.
+  A difference passes only when the branch says it changes the simulation (`Sim: yes` in its work file, `sim` in its log entry's Compatibility); otherwise the code is wrong.
+  Every player carries every kind's stats in the battle state, so any number, arena or rule change moves nearly every digest. (2026-12-15)
 - **Same version, different numbers.** A host compares only the game version text with a joiner's (`SPECS.md` R7.6), so two builds with one version and different simulation numbers can join each other and will disagree on every battle.
   Raise `version` in `[workspace.package]` of the root `Cargo.toml` before a zip with a changed simulation reaches players, and never rebuild a released version from another commit ([releases/](releases/README.md)).
   A change to the match file's layout needs a raised version too: the Replays screen (`SPECS.md` 10.16) tells an older file apart only by its version, and lists one of the same version as "Cannot be read" (2026-12-13). (2026-12-11)

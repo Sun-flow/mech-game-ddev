@@ -205,7 +205,7 @@ The old `src/` folder is removed as the new crates replace it.
 | `bench` | The binary `mech-bench` (section 13.6) | `sim`, `protocol` | none |
 
 Besides its row, every crate except `sim` may use the `tracing` macros for diagnostics.
-Development-only dependencies: `proptest` in `protocol` and `session`; `egui_kittest` in `ui`; `toml` in `render` and `ui`, for the tests that read the palette file (section 12.12).
+Development-only dependencies: `proptest` in `protocol` and `session`; `net` in `harness`, for the tests that play the matches with leavers on the in-memory transport (A144); `egui_kittest` in `ui`; `toml` in `render` and `ui`, for the tests that read the palette file (section 12.12).
 Cargo features are the crates' defaults unless the first build pull request finds that one must change; a change is written in `Cargo.toml` with a comment saying why.
 
 Rules:
@@ -344,7 +344,7 @@ Every position, distance, speed, HP value, damage value and cooldown is an `Fx`:
   Otherwise the step is (dx x s / l, dy x s / l), each computed in `i64` on raw values and truncated towards zero.
 - **R6.15 No angles.** `sim` has no sine, cosine or other transcendental function.
   Directions are vectors.
-- **R6.16 Ranges.** Unit coordinates stay inside the arena (at most 1,680); a projectile can fly past its edge, by at most a tenth of the distance it was fired over (R8.8), which the number type holds with room to spare.
+- **R6.16 Ranges.** Unit coordinates stay inside the arena (at most 2,880); a projectile can fly past its edge, by at most a tenth of the distance it was fired over (R8.8), which the number type holds with room to spare.
   HP, barrier HP and damage stay below 32,767.
   Sums that can exceed that (the damage statistics of rule R8.12) are `i64` raw values.
   Outside these ranges no operation panics or differs between debug and release builds: converting a whole number (R6.7), negating and dividing by a whole number (R6.11) saturate at the `i32` limits, the squares and sums of R6.12 and R6.13 saturate at the `i64` limits, and a length too large for an `Fx` gives the largest `Fx`.
@@ -868,7 +868,7 @@ Geometry follows section 6.2 exactly.
 
 ### 8.2 Finding the way: one distance field per team
 
-- **R8.2 Distance field.** The arena is divided into square cells of side 10: `cols = arena width / 10`, `rows = arena height / 10` (96 x 168 in the duel layout).
+- **R8.2 Distance field.** The arena is divided into square cells of side 10: `cols = arena width / 10`, `rows = arena height / 10` (144 x 252 in the duel layout).
   The cell of a point (x, y) is column `min(cols - 1, floor(x / 10))`, row `min(rows - 1, floor(y / 10))`; a coordinate below 0 counts as 0.
   Row 0 is at y = 0, the top (section 12.5: y grows downward), so "top" and "north" both mean the smaller y.
   A neighbour that would lie outside the grid does not exist: it is skipped in the search and when following the field.
@@ -1259,7 +1259,7 @@ A unit that starts closer to a wall than its radius, or outside the bounds of R8
 - **`duel-2000`:** the `duel` layout with wall layout 2.
   Each of the two players has 1,000 units, in this order: 400 Chaff, 150 Skirmisher, 100 Scout, 60 Striker, 60 Ranger, 50 Bruiser, 40 Sentinel, 40 Dragoon, 40 Berserker, 20 Interceptor, 20 Artillery, 10 Shield, 10 Sniper.
   Number a player's units p = 0 to 999 in that order.
-  Unit p stands at x = 36 + 24 x (p / 64) (whole-number division) for slot 0 and at x = 924 - 24 x (p / 64) for slot 1, the mirror image, and at y = 84 + 24 x (p % 64) for both; that keeps every unit out of the blocked cells of both pillars.
+  Unit p stands at x = 36 + 24 x (p / 64) (whole-number division) for slot 0 and at x = 1,404 - 24 x (p / 64) for slot 1, the mirror image, and at y = 84 + 24 x (p % 64) for both; that keeps every unit out of the blocked cells of both pillars.
   Unit p of slot s has the ID with slot s and counter p + 1, and is its own pack (`pack_id` = its ID).
   Both players own every tech of every kind, applied in the order of section 12.3.
   Round seed 1.
@@ -1758,7 +1758,7 @@ In the first milestone the tilt is fixed at straight down.
 - **Zoom (CA2).** Each wheel notch or `camera.zoom_in` / `camera.zoom_out` press multiplies the target view height by 4/5 or 5/4 (raised to the zoom speed setting).
   A zoom key steps at once when pressed and, held, repeats 8 times a second; holding both zoom keys cancels out; on a touchpad, 40 pixels of scrolling count as one notch.
   The focus point does not move, so the ground at the centre of the view stays fixed while zooming; zoom is never towards the cursor.
-  The target stays between the arena fit / 5 and the arena fit.
+  The target stays between the arena fit / 10 and 3 x the arena fit (A139), so a player can stand as far back as suits them, and a single unit fills more of the view.
 - **Pan by keys (CA1).** While pan actions are held, the target focus moves along the screen's right or up direction (from the transform; two directions together are normalised to the same speed) at 0.8 x the current view height (as it is at the start of the frame) per second, times the pan speed setting, so the ground moves at the same apparent speed at every zoom and rotation.
   Edge scrolling, when on, does the same while the cursor is inside the window and within 8 logical pixels of its edge (8 included).
   A key and the edge pushing the same way pan at one speed, not two (Q76).
@@ -2135,18 +2135,19 @@ Coordinates: x grows to the right and y grows downward in the layout's own frame
 
 | Layout | Number | Arena | Seats | Walls allowed | Offered in the lobby |
 | --- | --- | --- | --- | --- | --- |
-| `duel` | 0 | 960 x 1,680 | 2 | layouts 1 to 5 | yes |
+| `duel` | 0 | 1,440 x 2,520 | 2 | layouts 1 to 5 | yes |
 | `test-8` | 1 | 1,680 x 960 | 8 | none | no: automated tests only |
 
 Seats of `duel`:
 
 | Slot | Team | Deploy zone (x from, x to, y from, y to) | Camera start: the world direction that points up the screen |
 | --- | --- | --- | --- |
-| 0 | 0 | 0, 480, 0, 1,680 | (+1, 0) |
-| 1 | 1 | 480, 960, 0, 1,680 | (-1, 0) |
+| 0 | 0 | 0, 720, 0, 2,520 | (+1, 0) |
+| 1 | 1 | 720, 1,440, 0, 2,520 | (-1, 0) |
 
 Each player therefore starts with their own half at the bottom of the screen and the opponent's at the top, by rotating the camera; the world is never mirrored.
-The duel arena is wider than it is deep (A98): seen this way it is 1,680 across the screen and 960 from the player's back edge to the opponent's, so the whole field fills a wide window.
+The duel arena is wider than it is deep (A98): seen this way it is 2,520 across the screen and 1,440 from the player's back edge to the opponent's, so the whole field fills a wide window.
+The arenas of the duel, the free-for-all and the round robin, their deploy zones and their walls are 1.5 times the size they had up to version 0.4.0, the units and their ranges unchanged (A140); `test-8` keeps its size.
 
 Seats of `test-8`: slot s (0 to 7) has team s and the deploy zone x from 420 x (s % 4) to 420 x (s % 4) + 420, y from 480 x (s / 4) to 480 x (s / 4) + 480 (whole-number division).
 Camera start, the world direction that points up the screen: (0, +1) for slots 0 to 3 and (0, -1) for slots 4 to 7, so that each seat starts with its own zone at the bottom of the screen, as in `duel` (Q56).
@@ -2161,11 +2162,11 @@ A wall layout number outside 1 to 5, which no setting gives, means no walls.
 
 | Number | Name in the lobby | Walls |
 | --- | --- | --- |
-| 1 | Centre block | (480, 840, 40, 80) |
-| 2 | Two pillars | (480, 504, 30, 60), (480, 1,176, 30, 60) |
-| 3 | Three blocks | (480, 420, 50, 40), (480, 840, 50, 40), (480, 1,260, 50, 40) |
-| 4 | Offset pair | (450, 672, 20, 60), (510, 1,008, 20, 60) |
-| 5 | Two bars | (480, 336, 60, 30), (480, 1,344, 60, 30) |
+| 1 | Centre block | (720, 1,260, 60, 120) |
+| 2 | Two pillars | (720, 756, 45, 90), (720, 1,764, 45, 90) |
+| 3 | Three blocks | (720, 630, 75, 60), (720, 1,260, 75, 60), (720, 1,890, 75, 60) |
+| 4 | Offset pair | (675, 1,008, 30, 90), (765, 1,512, 30, 90) |
+| 5 | Two bars | (720, 504, 90, 45), (720, 2,016, 90, 45) |
 
 ### 12.6 Team colours and patterns
 
@@ -2796,12 +2797,14 @@ The debug screens are in English only, are not in the text table, and are outsid
   CI keeps the compiled dependencies between runs.
 - **Rule tests** in `sim`, written from sections 6, 8 and 12 before the code (CQ2, CQ3): at least one per rule number, per worked example of section 8.13, per unit kind (UN2) and per tech (UN6), and one that compares the data tables with section 12.
 - **Determinism tests:** the same battle run twice gives the same digest at every tick; a battle with 8 teams on `test-8` runs to the end (TC4); the digest function fails its test if a state field is not hashed.
-- **Golden digests:** a set of fixed scenarios in `sim` with their digests committed: each kind against each of three others; every tech in use at least once, that is, owned by a player who fields units of its kind in one of the small scenarios (any but the two of section 9.3), and, for a tech whose effect is an event of its own (a dodge, an intercepted rocket, a spawn, a barrier hit), seen to fire (Q99); each wall layout; and `duel-2000` and `ffa-5000`, each for its first 300 ticks (Q95).
+- **Golden digests:** a set of fixed scenarios in `sim` whose digests CI compares between `main` and each pull request: each kind against each of three others; every tech in use at least once, that is, owned by a player who fields units of its kind in one of the small scenarios (any but the two of section 9.3), and, for a tech whose effect is an event of its own (a dodge, an intercepted rocket, a spawn, a barrier hit), seen to fire (Q99); each wall layout; and `duel-2000` and `ffa-5000`, each for its first 300 ticks (Q95).
   Apart from those two (section 9.3), their exact contents (which opponents, positions and seeds) are chosen by the build and named in `mech-harness scenario --list`.
-  The committed digests are one text file in the `sim` crate: the output of `mech-harness scenario` for every scenario, one after another, in the order of `--list` (Q96).
-  They are regression pins, created from the first implementation once the rule tests pass, and committed from Linux; the Windows job of CI in the same pull request is the comparison of the two systems, and the pull request merges only when that job passes (Q98).
+  The digests of a build are one text: the output of `mech-harness scenario` for every scenario, one after another, in the order of `--list` (Q96).
+  They are not committed (A144): `main`'s are the regression pins, worked out by CI on each system from `main` itself, and a pull request's digests are compared with them.
+  They differ only when the pull request says it changes the simulation: its work file's `Sim: yes` or its log entry's `Compatibility` holding `sim` (`context/log/README.md`).
+  A last job of the same run compares the Windows digests with the Linux ones, and the pull request merges only when it passes (Q98).
   They are not expected values in the sense of CQ3.
-  A deliberate rule change updates them in the same pull request as the spec change.
+  `python3 context/golden_digests.py` makes the same comparison on a developer's machine.
 - **Two-client test** (DV2): two `session` instances in one process on the in-memory transport, with the delays of section 7.8, a seeded random source and a fake clock, play scripted matches to the end; variants cover a surrender, both players surrendering at once, a closed connection in each state, a waiting allowance running out, an invalid plan, a corrupted client (both sides report the mismatch, the round is replayed, a second mismatch ends the match), a rematch, and speed changes.
 - **Eight-client test** (NE6): section 7.12.
 - **Protocol tests:** round-trip of every message; random bytes and truncated messages never panic (CQ9); a different protocol version is refused with the version message; each row of R7.19.
@@ -2811,8 +2814,9 @@ The debug screens are in English only, are not in the text table, and are outsid
 
 ### 13.9 Continuous integration and releases
 
-Added with the first build pull request (Q15): a GitHub Actions workflow that, on every pull request and on each push to `main` (whose compiled dependencies every pull request's run can then reuse), on a current Windows runner and a current Ubuntu runner, runs `python3 context/check.py`, `cargo fmt --check`, `cargo clippy --all-targets --locked -- -D warnings`, `cargo test --workspace --locked`, and, from the pull request that adds the scenarios (package 19 of section 15.6), `mech-harness scenario` for every golden scenario, comparing against the committed digests.
-Each job compares its own output with the committed file and uploads its output when they differ; no job compares the two systems' outputs with each other, since both are held to the same file (Q98).
+Added with the first build pull request (Q15): a GitHub Actions workflow that, on every pull request and on each push to `main` (whose compiled dependencies every pull request's run can then reuse), on a current Windows runner and a current Ubuntu runner, runs `python3 context/check.py`, `cargo fmt --check`, `cargo clippy --all-targets --locked -- -D warnings`, `cargo test --workspace --locked`, and, from the pull request that adds the scenarios (package 19 of section 15.6), `mech-harness scenario` for every golden scenario.
+A run on `main` keeps its digests for each system; a pull request's run compares its own with those `main` kept for the same system, building `main`'s harness when none are kept, and passes a difference only as section 13.8 says (A144).
+Every run uploads its digests, and a last job compares the two systems' digests with each other (Q98).
 The workflow installs whatever system packages the pinned crates need on Linux and lists them in the workflow file.
 
 A release is built by hand in the first milestone: on each system with `cargo build --release --locked`, packed as `mech-game-VERSION-windows-x86_64.zip` or `mech-game-VERSION-linux-x86_64.zip`, (VERSION is the `game` package's version: 0.2.0 for the first playtest build, 0.3.0 from the build with balance pass 1 (A131), whose battle results differ, 0.4.0 from the build with the free-for-all and the round robin), holding the `mech-game` program and a `README.txt` (how to start it, how to host and join, where logs are, and the note on Windows of section 2.3).
@@ -3238,34 +3242,34 @@ Numbers 0 and 1 are unchanged.
 
 | Layout | Number | Arena | Seats | Walls allowed | Offered in the lobby |
 | --- | --- | --- | --- | --- | --- |
-| `ffa-4` | 2 | 1,920 x 1,920 | 4 | none, 7, 8 | yes, as "Free-for-all (4 players)" |
-| `rr-8` | 3 | 960 x 1,680 for each board | 8 | none, 1 to 5 | yes, as "Round robin (8 players)" |
+| `ffa-4` | 2 | 2,880 x 2,880 | 4 | none, 7, 8 | yes, as "Free-for-all (4 players)" |
+| `rr-8` | 3 | 1,440 x 2,520 for each board | 8 | none, 1 to 5 | yes, as "Round robin (8 players)" |
 
 The lobby offers the duel as "Duel (2 players)".
 
-**Seats of `ffa-4`.** One deploy zone in the middle of each edge, 1,080 long and 420 deep; the corners and a centre square of 1,080 x 1,080 belong to nobody.
+**Seats of `ffa-4`.** One deploy zone in the middle of each edge, 1,620 long and 630 deep; the corners and a centre square of 1,620 x 1,620 belong to nobody.
 Every seat has the same view of the arena turned a quarter turn: an opposite player and two neighbours (Q245).
 
 | Slot | Team | Deploy zone (x from, x to, y from, y to) | Camera start: the world direction that points up the screen |
 | --- | --- | --- | --- |
-| 0 | 0 | 420, 1,500, 1,500, 1,920 | (0, -1) |
-| 1 | 1 | 0, 420, 420, 1,500 | (+1, 0) |
-| 2 | 2 | 420, 1,500, 0, 420 | (0, +1) |
-| 3 | 3 | 1,500, 1,920, 420, 1,500 | (-1, 0) |
+| 0 | 0 | 630, 2,250, 2,250, 2,880 | (0, -1) |
+| 1 | 1 | 0, 630, 630, 2,250 | (+1, 0) |
+| 2 | 2 | 630, 2,250, 0, 630 | (0, +1) |
+| 3 | 3 | 2,250, 2,880, 630, 2,250 | (-1, 0) |
 
 Two zones that are neighbours touch only at a corner point.
 Slot 0 faces slot 2 and slot 1 faces slot 3.
 
-**Wall layouts of `ffa-4`.** Two layouts join the table of section 12.5, each the same after a quarter turn about the centre (960, 960), so that no seat is favoured.
+**Wall layouts of `ffa-4`.** Two layouts join the table of section 12.5, each the same after a quarter turn about the centre (1,440, 1,440), so that no seat is favoured.
 The rules of section 12.5 hold: the blocked rectangles are at least 40 apart and at least 40 from the edge, and none touches a deploy zone.
 
 | Number | Name in the lobby | Walls |
 | --- | --- | --- |
-| 7 | Centre block | (960, 960, 80, 80) |
-| 8 | Four pillars | (720, 720, 30, 30), (1,200, 720, 30, 30), (720, 1,200, 30, 30), (1,200, 1,200, 30, 30) |
+| 7 | Centre block | (1,440, 1,440, 120, 120) |
+| 8 | Four pillars | (1,080, 1,080, 45, 45), (1,800, 1,080, 45, 45), (1,080, 1,800, 45, 45), (1,800, 1,800, 45, 45) |
 
 **`rr-8`.** Each board is the duel arena, with the duel's two seats as its board seats 0 and 1.
-A player plans on their own half in the frame of the duel's slot 0, whatever board seat they fight from: their deploy zone is always x 0 to 480, y 0 to 1,680 (section 16.3).
+A player plans on their own half in the frame of the duel's slot 0, whatever board seat they fight from: their deploy zone is always x 0 to 720, y 0 to 2,520 (section 16.3).
 Team = slot.
 The duel's wall layouts are each the same after a half turn about the arena's centre, so a player's half looks the same from either board seat.
 The host's wall choice applies to every board for the whole match.
@@ -3312,7 +3316,7 @@ A free-for-all round is one battle with every player who is not out, as R8.14 al
   Only the real player's LP can change: if the copy wins the board, the real player loses the value of the copy's survivors as R8.16 says; if the real player wins, nobody else loses LP; a timeout costs the real player 1 LP per living unit of the copy.
   The copy's statistics count for nobody.
 - **R16.6 The battles.** Each pair's battle is created by R8.14 on the duel arena with the round's walls, from that pair's two players only, or from the player and the copy.
-  The player in board seat 1 has their army turned a half turn about the arena's centre: every unit that R8.23 places at (x, y) in that player's plans stands at (960 - x, 1,680 - y).
+  The player in board seat 1 has their army turned a half turn about the arena's centre: every unit that R8.23 places at (x, y) in that player's plans stands at (1,440 - x, 2,520 - y).
   Plans are validated in the planning frame (R8.24), before the turn.
   Each battle has its own seed: the first 8 bytes, as a little-endian `u64`, of BLAKE3(`mgd/board/1`, `match_id`, `round` as `u32` little-endian, `attempt` as one byte, the board number as one byte, the N of the pair's two players in slot order, or for a copy the N of the real player and then that of the copied player); a player with no plan applied this round adds no N. The pairs stand for the whole round: a player who goes out after they were worked out has no units on their board (R8.14), which is fought all the same, and a copy of such a player is still their army as it stood.
   The battles are independent states: `session` steps every board once per tick, in board order, and may step them on separate threads, because no board reads another.
@@ -3481,7 +3485,7 @@ Mockups of each changed screen come before the screen packages, as in the first 
 - **`mech-bench`** (13.6) measures the three budgets below with `mech-bench ffa4-3000` and `mech-bench rr8-4000`, and with no argument runs them after the others.
   For `rr8-4000` a tick is one step of every board that is not over, in board order, on one thread, timed as one; the 30 ticks that are not timed come first, as in section 9.3.
 - Two benchmark scenarios join section 9.3: **`ffa4-3000`**, the `ffa-4` layout without walls, 750 units for each of the four players, in the order and proportions of `ffa-5000` scaled by 6/5 (every count multiplied by 6 and divided by 5, rounded down, the remainder added to Chaff), standing in rows from the inner edge of their zone in the pattern of `ffa-5000`; and **`rr8-4000`**, four boards of the duel layout with wall layout 2, each holding two players of 500 units in the first 500 places of the order of `duel-2000`, standing as in `duel-2000`.
-  In `ffa4-3000` a row holds 66 units, as many as leave at least 18 at its far end as a row of 25 does in `ffa-5000`: slot 0's unit p stands at x = 438 + 16 x (p % 66), y = 1,548 + 16 x (p / 66), and every other seat, units included, is slot 0's turned about (960, 960): slot n's units are slot 0's with (x, y) taken to (1,920 - y, x) n times.
+  In `ffa4-3000` a row holds 100 units, as many as leave at least 18 at its far end as a row of 25 does in `ffa-5000`: slot 0's unit p stands at x = 648 + 16 x (p % 100), y = 2,298 + 16 x (p / 100), and every other seat, units included, is slot 0's turned about (1,440, 1,440): slot n's units are slot 0's with (x, y) taken to (2,880 - y, x) n times.
   In `rr8-4000` board b holds slots 2b - 2 and 2b - 1, the lower slot standing as `duel-2000`'s slot 0 and the other as its slot 1 (not the half turn of R16.6), each battle has only its pair's two players, every player has every tech, and every board has seed 1 and 900 ticks, as `duel-2000`.
   Their budgets are second-milestone budgets, and since the second milestone is built, going over one makes `mech-bench` exit with status 1 as a first-milestone limit does (Q317):
 

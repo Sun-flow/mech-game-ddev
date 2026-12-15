@@ -59,6 +59,25 @@ pub(crate) fn layout_walls(number: u8) -> Vec<Wall> {
         .to_vec()
 }
 
+/// The walls of wall layout `number` (1 to 5) as they stood on the duel
+/// arena up to version 0.4.0, two thirds of their size since A140: for
+/// tests on the 960 x 1,680 test arena of [`bare_battle`], where the walls of
+/// the layouts would stand off centre or past its edge.
+pub(crate) fn test_arena_walls(number: u8) -> Vec<Wall> {
+    let walls: &[(i32, i32, i32, i32)] = match number {
+        1 => &[(480, 840, 40, 80)],
+        2 => &[(480, 504, 30, 60), (480, 1_176, 30, 60)],
+        3 => &[(480, 420, 50, 40), (480, 840, 50, 40), (480, 1_260, 50, 40)],
+        4 => &[(450, 672, 20, 60), (510, 1_008, 20, 60)],
+        5 => &[(480, 336, 60, 30), (480, 1_344, 60, 30)],
+        _ => &[],
+    };
+    walls
+        .iter()
+        .map(|&(x, y, half_width, half_height)| wall(point(x, y), half_width, half_height))
+        .collect()
+}
+
 /// A living unit with the given ID on `team`, owned by the slot in the ID's
 /// top bits, its own pack, at full HP of its kind without techs, with no
 /// barrier, no target and a cooldown of zero. The literal is written out
@@ -130,8 +149,9 @@ pub(crate) fn bare_player(slot: u8, team: u8) -> BattlePlayer {
     }
 }
 
-/// A battle at tick 0 in an arena of the duel's size (960 along x by 1,680
-/// along y), with no projectiles and no fields.
+/// A battle at tick 0 in a test arena of 960 along x by 1,680 along y (the
+/// duel's size up to version 0.4.0, smaller than any arena of a match since
+/// A140), with no projectiles and no fields.
 fn state(rng: Rng, players: Vec<BattlePlayer>, walls: Vec<Wall>, units: Vec<Unit>) -> BattleState {
     assert!(units.is_sorted_by_key(|unit| unit.id));
     BattleState {

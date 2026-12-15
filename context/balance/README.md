@@ -22,17 +22,10 @@ The numbers themselves live in `SPECS.md` section 12; the reasoning behind the o
    Every game number comes from there alone (CQ12).
 4. Change the tests that pin it to the new `SPECS.md` value, and no other way: the expected rows in the same file (for example `every_row_matches_section_12_1` and `derived_values_match_section_12_13_and_their_formulas` in `units.rs`, the `*_match_section_12_4` tests in `constants.rs`), and any rule test or worked example in `crates/sim` that fails.
    Tests are never weakened ([setup.md](../setup.md) rule 12).
-5. Write the golden digests again, on Linux (`SPECS.md` 13.8):
-
-        python3 context/golden_digests.py --write
-
-    It builds the harness and runs every scenario, as the CI step does, and takes about two minutes.
-    Without `--write` it only compares and exits with status 1 on a difference.
-
-    Read `git diff --stat crates/sim/golden-digests.txt`: a change to one unit's number should move only the scenarios that field it.
-    The Windows job of CI in the same pull request compares Windows with the new file (`.github/workflows/ci.yml`, step "Golden scenarios"); the pull request merges only when it passes.
-
-    The harness's leaver tests read match files of live matches from `crates/harness/tests/fixtures/`; when they fail with "difference", write the fixtures again with `MECH_WRITE_FIXTURES=1 cargo test -p session --test leavers section_16_9_the_harness_fixtures` (seen 2026-12-14).
+5. Say in the work file that the branch changes the simulation, `- Sim: yes`, from its claim; the log entry later carries `Compatibility: sim`.
+   The golden digests are not committed (`SPECS.md` 13.8, A144): CI compares the pull request's with `main`'s, and passes the difference because of that line.
+   Every player carries every kind's stats in the battle state, so a change to one unit's number moves nearly every scenario, not only those that field it.
+   `python3 context/golden_digests.py` compares with the merge base locally, in a few minutes.
 6. Run the test gate (`SPECS.md` 13.8; the command is in [setup.md](../setup.md), "Commands").
    `mech-harness play` runs (13.5) with fixed seeds may be added as evidence.
 7. Add a row of Type Changed to the "Unreleased" section of PATCH_NOTES.md at the repository root.

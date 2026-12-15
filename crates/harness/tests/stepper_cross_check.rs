@@ -7,7 +7,12 @@
 //! from what the stepper gives, for a duel, a free-for-all and a round
 //! robin, and the two readings of a file must agree.
 
+mod api {
+    pub use session::*;
+}
 mod common;
+#[path = "../../session/tests/support/mod.rs"]
+mod support;
 
 use common::{
     battle_of, duel_file, fight, file_plan, file_plan_bytes, harness, round_1_plan, round_2_plan,
@@ -212,16 +217,20 @@ fn played(name: &str, layout: &str, seed: u64, rounds: u32) -> (String, MatchFil
     (out, decode_match_file(&bytes).expect("a match file"))
 }
 
-/// The match file `name.mgm` of `tests/fixtures/`: a match in which a
-/// person left mid-round and the match went on, as client 0 wrote it
-/// (`tests/leavers.rs` says where the fixtures come from).
+/// The match file of `name`, a match in which a person left mid-round and
+/// the match went on, as client 0 wrote it, played here on the in-memory
+/// transport with the table of `session`'s tests (A144), and its path.
 fn fixture(name: &str) -> (String, MatchFile) {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/fixtures")
-        .join(format!("{name}.mgm"));
-    let bytes = std::fs::read(&path).expect("the fixture");
-    let file = decode_match_file(&bytes).expect("a match file");
-    (path.to_string_lossy().into_owned(), file)
+    let table = match name {
+        "leaver-ffa" => support::leavers::free_for_all_with_a_leaver(),
+        "leaver-rr" => support::leavers::round_robin_with_leavers(),
+        other => panic!("no match {other}"),
+    };
+    let file = support::leavers::live_end(&table).file;
+    (
+        write_match_file(&format!("stepper-{name}.mgm"), &file),
+        file,
+    )
 }
 
 /// A duel between two AI seats played by `mech-harness play`: every

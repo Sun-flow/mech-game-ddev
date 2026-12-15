@@ -9,7 +9,7 @@
 
 | Effect | Value |
 | --- | --- |
-| Golden digests changed | yes |
+| Golden digests changed | yes (not committed since A144; CI compares with `main`) |
 | Versions raised | none |
 | Ships in version | unreleased |
 | Patch-notes row added | yes |

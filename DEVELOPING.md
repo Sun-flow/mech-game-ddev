@@ -38,7 +38,7 @@ cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test --w
 
 On Windows, linking every test program at once can run the linker out of memory (error LNK1102, seen with 23 GB); there, cap the parallel jobs with `cargo test --workspace --locked -j 2`.
 
-CI adds `--locked` to the clippy and test parts, runs `python3 context/check.py`, and compares every golden scenario with the digests committed in `crates/sim/golden-digests.txt`, on Windows and on Ubuntu (`.github/workflows/ci.yml`). Two tests need the internet and are ignored by default; run them with `cargo test --workspace --locked -- --ignored`.
+CI adds `--locked` to the clippy and test parts, runs `python3 context/check.py`, and compares every golden scenario's digests with those of `main`, on Windows and on Ubuntu, and the two systems' with each other (`.github/workflows/ci.yml`); `python3 context/golden_digests.py` makes the same comparison locally. The digests are not committed: a pull request that changes the battle result says so with `Sim: yes` in its work file or `sim` in its log entry's Compatibility line. Two tests need the internet and are ignored by default; run them with `cargo test --workspace --locked -- --ignored`.
 
 ## Tools
 

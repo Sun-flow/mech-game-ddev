@@ -12,8 +12,8 @@ use sim::{BattleState, Fx, Rng, RoundResult, Slot, Vec2};
 /// R16.6: where a point of the planning frame stands for the player in
 /// board seat 1, whose army is "turned a half turn about the arena's
 /// centre": (x, y) on an arena `width` wide and `height` high goes to
-/// (`width` - x, `height` - y), which on the duel arena is (960 - x,
-/// 1,680 - y).
+/// (`width` - x, `height` - y), which on the duel arena is (1,440 - x,
+/// 2,520 - y).
 pub fn half_turned(width: Fx, height: Fx, point: Vec2) -> Vec2 {
     Vec2 {
         x: width - point.x,
@@ -32,7 +32,7 @@ pub fn half_turned(width: Fx, height: Fx, point: Vec2) -> Vec2 {
 ///
 /// "The player in board seat 1 has their army turned a half turn about the
 /// arena's centre: every unit that R8.23 places at (x, y) in that player's
-/// plans stands at (960 - x, 1,680 - y)." The units keep their IDs, so the
+/// plans stands at (1,440 - x, 2,520 - y)." The units keep their IDs, so the
 /// unit list stays in ID order, and every team's distance field is built
 /// from where the units stand after the turn.
 ///

@@ -191,7 +191,7 @@ mod tests {
     use crate::num::{Fx, Rng, UnitId, Vec2, closer_than, len, step_towards};
     use crate::state::{BattleState, BattleStatus, TickFrame, confine_position, step};
     use crate::testing::{
-        RAW_1, SLOT_1, at, battle, frame_of, give_techs, layout_walls, point, raw_point, unit,
+        RAW_1, SLOT_1, at, battle, frame_of, give_techs, point, raw_point, test_arena_walls, unit,
     };
 
     const ENEMY_1: u32 = SLOT_1 | 1;
@@ -422,7 +422,7 @@ mod tests {
         // under the block through row 94: 3 south, 7 south-east, 13 east, 10
         // north-east, 398 in all. Its neighbours: south 388, south-east 384,
         // east 394. So it steps towards the centre of cell (35, 85).
-        let mut state = striker_and_target(layout_walls(1), point(340, 840), point(640, 840));
+        let mut state = striker_and_target(test_arena_walls(1), point(340, 840), point(640, 840));
         build_fields(&mut state);
         run(&mut state);
         let from = point(340, 840);
@@ -437,7 +437,7 @@ mod tests {
         // From cell (41, 84) the way round to cell (55, 84) is 10 south, 13
         // east, 1 north-east and 9 north (334); the south neighbour has 324
         // and is the smallest.
-        let mut state = striker_and_target(layout_walls(1), point(410, 840), point(550, 840));
+        let mut state = striker_and_target(test_arena_walls(1), point(410, 840), point(550, 840));
         build_fields(&mut state);
         run(&mut state);
         let from = point(410, 840);
@@ -450,7 +450,7 @@ mod tests {
         // At y = 750 the segment passes through the blocked rows (from 740)
         // but not through the wall grown by 3 (from 757): the unit sees its
         // target, is within nine tenths of its range, and holds.
-        let mut state = striker_and_target(layout_walls(1), point(410, 750), point(550, 750));
+        let mut state = striker_and_target(test_arena_walls(1), point(410, 750), point(550, 750));
         build_fields(&mut state);
         run(&mut state);
         assert_eq!(pos_of(&state, 1), point(410, 750));
@@ -459,7 +459,7 @@ mod tests {
     #[test]
     fn r8_4_a_unit_out_of_range_with_a_clear_walking_line_walks_straight_past_a_wall() {
         // At y = 730 the segment misses the blocked rectangle (y from 740).
-        let mut state = striker_and_target(layout_walls(1), point(340, 730), point(640, 730));
+        let mut state = striker_and_target(test_arena_walls(1), point(340, 730), point(640, 730));
         build_fields(&mut state);
         run(&mut state);
         assert_eq!(pos_of(&state, 1), point(344, 730));
@@ -861,7 +861,7 @@ mod tests {
         // left of 420 and keeps its y; the left one ends at 410 - 5.75 =
         // 404.25.
         let mut state = battle(
-            layout_walls(1),
+            test_arena_walls(1),
             vec![
                 unit(1, UnitKind::Striker, point(410, 840)),
                 unit(
@@ -1055,7 +1055,7 @@ mod tests {
             }
         }
         units.sort_by_key(|unit| unit.id);
-        let state = battle(layout_walls(1), units);
+        let state = battle(test_arena_walls(1), units);
         let expected: Vec<Vec2> = (0..state.units.len())
             .map(|index| {
                 if state.units[index].alive {
@@ -1086,7 +1086,7 @@ mod tests {
         // each has fired at most 3 times for 160 each, less than a Ranger's
         // 750 HP, so both are still alive and nothing asserted here changes.
         let mut state = battle(
-            layout_walls(2),
+            test_arena_walls(2),
             vec![
                 unit(1, UnitKind::Ranger, point(100, 840)),
                 unit(ENEMY_1, UnitKind::Ranger, point(860, 840)),

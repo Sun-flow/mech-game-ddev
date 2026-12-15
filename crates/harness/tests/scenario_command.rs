@@ -1,19 +1,13 @@
 //! `mech-harness scenario` (SPECS.md sections 13.5 and 13.8): the names it
-//! lists, the lines it prints, its exit statuses (section 13.1), and the
-//! golden digests committed in the `sim` crate.
+//! lists, the lines it prints and its exit statuses (section 13.1).
 //!
-//! These tests run the program itself. The golden file is written by
-//! running every listed scenario in turn (the CI step does the same):
-//!
-//! ```text
-//! for name in $(mech-harness scenario --list); do
-//!     mech-harness scenario "$name"
-//! done > crates/sim/golden-digests.txt
-//! ```
+//! These tests run the program itself. The golden digests are not
+//! committed (A144): CI compares every listed scenario's lines with those
+//! `main` prints, and `python3 context/golden_digests.py` does the same on
+//! a developer's machine.
 
 mod common;
 
-use std::path::PathBuf;
 use std::sync::Mutex;
 use std::thread;
 
@@ -32,17 +26,6 @@ fn stdout_of(args: &[&str]) -> String {
         "mech-harness {args:?} wrote errors"
     );
     String::from_utf8(output.stdout).expect("the output is text")
-}
-
-fn golden_file() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../sim/golden-digests.txt")
-}
-
-/// The lines of the golden file, each without its line ending (a checkout
-/// on Windows may turn `\n` into `\r\n`).
-fn golden_lines() -> Vec<String> {
-    let text = std::fs::read_to_string(golden_file()).expect("the golden digests are committed");
-    text.lines().map(str::to_string).collect()
 }
 
 /// Section 16.9: "`mech-harness scenario --list` names the new scenarios
@@ -184,20 +167,12 @@ fn running_a_scenario_twice_prints_the_same_bytes() {
     }
 }
 
-/// Section 13.8: every golden scenario still prints the lines committed in
-/// `crates/sim/golden-digests.txt`, which hold every listed scenario in the
-/// order of the list. A difference means the simulation's behaviour has
-/// changed: a deliberate rule change updates the file in the same pull
-/// request as the spec change (the command is at the top of this file).
+/// Section 13.8: every listed scenario runs and prints lines of its own
+/// name only, its `result` line last; what they hold is compared with
+/// `main`'s by CI (A144).
 #[test]
-fn every_golden_scenario_prints_its_committed_digests() {
-    let golden = golden_lines();
+fn every_golden_scenario_prints_its_own_lines() {
     let names = listed_names();
-
-    // The file holds the scenarios in the order of the list, each once.
-    let mut in_file: Vec<&str> = golden.iter().map(|line| name_of(line)).collect();
-    in_file.dedup();
-    assert_eq!(in_file, names, "the scenarios of the golden file");
 
     // The scenarios run side by side, as the debug build is slow; the
     // list is taken from its end, so the two long benchmarks start first.
@@ -212,12 +187,11 @@ fn every_golden_scenario_prints_its_committed_digests() {
                     let next = queue.lock().expect("the queue").pop();
                     let Some(name) = next else { break };
                     let printed = stdout_of(&["scenario", name]);
-                    let committed: Vec<&str> = golden
-                        .iter()
-                        .filter(|line| name_of(line) == name)
-                        .map(String::as_str)
-                        .collect();
-                    if printed.lines().collect::<Vec<_>>() != committed {
+                    let lines: Vec<&str> = printed.lines().collect();
+                    let own = lines.iter().all(|line| name_of(line) == name);
+                    let last_is_result =
+                        lines.last().is_some_and(|line| line.starts_with("result "));
+                    if !own || !last_is_result {
                         failures.lock().expect("the failures").push(name);
                     }
                 }
@@ -228,7 +202,7 @@ fn every_golden_scenario_prints_its_committed_digests() {
     failures.sort_unstable();
     assert!(
         failures.is_empty(),
-        "these scenarios no longer print their golden digests: {failures:?}"
+        "these scenarios print lines not their own or no result last: {failures:?}"
     );
 }
 
@@ -371,8 +345,8 @@ fn section_16_9_rr8_1_checks_the_half_turn_and_the_board_seeds() {
                 for unit in &mut battle.units {
                     if unit.owner == Slot(high) {
                         unit.pos = Vec2 {
-                            x: Fx::from_int(960) - unit.pos.x,
-                            y: Fx::from_int(1680) - unit.pos.y,
+                            x: Fx::from_int(1440) - unit.pos.x,
+                            y: Fx::from_int(2520) - unit.pos.y,
                         };
                         unit.start_pos = unit.pos;
                         unit.anchor = unit.pos;
