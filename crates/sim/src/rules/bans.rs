@@ -3,11 +3,18 @@
 use super::{MatchState, PlanError, PlanFault};
 use crate::data::{UnitKind, rule_constants};
 
-/// R8.29: checks one player's revealed pick list, given as kind numbers. A
-/// list with more than 2 entries, a repeated kind or an unknown kind is an
-/// invalid plan (R7.11): the error's fault is `BanList`.
+/// R8.29: checks one player's revealed pick list, given as kind numbers,
+/// at the bans per player a lobby starts at (2); see
+/// [`validate_ban_list_up_to`].
 pub fn validate_ban_list(picks: &[u8]) -> Result<Vec<UnitKind>, PlanError> {
-    let most_picks = rule_constants().bans_per_player;
+    validate_ban_list_up_to(picks, rule_constants().bans_per_player)
+}
+
+/// R8.29: checks one player's revealed pick list, given as kind numbers. A
+/// list with more entries than the match's bans per player `most_picks`
+/// (section 4.4), a repeated kind or an unknown kind is an invalid plan
+/// (R7.11): the error's fault is `BanList`.
+pub fn validate_ban_list_up_to(picks: &[u8], most_picks: u32) -> Result<Vec<UnitKind>, PlanError> {
     if u32::try_from(picks.len()).map_or(true, |count| count > most_picks) {
         return Err(PlanError::of_whole_plan(PlanFault::BanList));
     }

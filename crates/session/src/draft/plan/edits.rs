@@ -3,7 +3,7 @@
 //! both come here, so they always give the same answer. The rules of a
 //! valid plan are `sim`'s: every candidate plan goes through its validator.
 
-use sim::data::{layout, pack, rule_constants};
+use sim::data::{layout, pack};
 use sim::rules::{check_placement, is_banned, pack_box, validate_plan};
 use sim::{
     MatchState, PackId, PlacementFault, PlanFault, PlannedPack, PlannedTech, Rect, RoundPlan,
@@ -108,7 +108,7 @@ fn bought(
     // In the order of R8.22: the number of packs (step 1), with it the
     // counters of bought packs (step 2, R6.19), the kind (step 1), the gold
     // (step 5).
-    let packs_per_round = rule_constants().packs_per_round;
+    let packs_per_round = state.rules.packs_per_round;
     if u32::try_from(plan.packs.len()).map_or(true, |bought| bought >= packs_per_round) {
         return Err(EditRefusal::PackLimit);
     }

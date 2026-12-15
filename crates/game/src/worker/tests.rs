@@ -22,6 +22,7 @@ fn request(round: u32) -> ReportRequest {
                 walls: 0,
                 draft_ban: false,
                 ai_builder: AiBuilder::Random,
+                ..MatchSettings::online_start()
             },
             walls_in_use: 0,
             seats: Vec::new(),

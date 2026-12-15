@@ -54,8 +54,9 @@ pub use self::statistics::damage_rows;
 pub(crate) use self::views::confirmation_of;
 pub(crate) use self::views::match_status;
 pub use self::vote::ban_vote;
+pub use self::vote::match_bans;
 use super::record::MatchRecord;
-use crate::command::{Command, Refusal};
+use crate::command::{Command, Refusal, RememberedSettings};
 use crate::draft::DraftPlan;
 use crate::output::Output;
 use crate::random::RandomSource;
@@ -89,6 +90,9 @@ pub(crate) struct Flow {
     clock_ms: Option<u64>,
     /// Where the session is.
     stage: Stage,
+    /// Section 12.11: the host's remembered match settings, which a lobby
+    /// this client opens starts from (A142).
+    remembered: RememberedSettings,
 }
 
 /// The top of the state machine of section 4.1: no lobby and no match, the
@@ -172,7 +176,12 @@ impl Flow {
         };
         game.progress(ctx);
         if game.paces() && game.rematch_agreed() {
-            let lobby = Lobby::after_rematch(game.mode, game.local_slot, game.lobby.clone());
+            let lobby = Lobby::after_rematch(
+                game.mode,
+                game.local_slot,
+                game.lobby.clone(),
+                &self.remembered,
+            );
             lobby.say_lobby(ctx);
             self.stage = Stage::Lobby(lobby);
         }
@@ -232,10 +241,14 @@ impl Flow {
 
     /// Carries out one command of the match's, or refuses it.
     fn command(&mut self, ctx: &mut Ctx<'_>, command: Command) -> Result<(), Refusal> {
+        if let Command::Remember(remembered) = command {
+            self.remembered = *remembered;
+            return Ok(());
+        }
         match &mut self.stage {
             Stage::Menu => match command {
                 Command::PlayAgainstAi { name } => {
-                    self.stage = Stage::Lobby(Lobby::against_ai(&name));
+                    self.stage = Stage::Lobby(Lobby::against_ai(&name, &self.remembered));
                     Ok(())
                 }
                 _ => Err(Refusal::NotNow),
@@ -279,6 +292,7 @@ impl Flow {
                             local_slot: game.local_slot,
                             state: said.lobby.clone(),
                             starting: None,
+                            remembered: [None; 3],
                         });
                     }
                     return;
@@ -400,7 +414,8 @@ pub(crate) fn open_online_lobby(session: &mut Session, name: &str) {
 /// test of section 7.12 hosts its lobby on `test-8` through this.
 pub(crate) fn open_online_lobby_on(session: &mut Session, name: &str, layout: LayoutId) {
     if matches!(session.flow.stage, Stage::Menu) {
-        session.flow.stage = Stage::Lobby(Lobby::hosted(name, layout));
+        let lobby = Lobby::hosted(name, layout, &session.flow.remembered);
+        session.flow.stage = Stage::Lobby(lobby);
     }
 }
 

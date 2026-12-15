@@ -70,6 +70,7 @@ pub use num::TeamId;
 pub use num::UnitId;
 pub use num::Vec2;
 pub use rules::LpLoss;
+pub use rules::MatchRules;
 pub use rules::MatchState;
 pub use rules::OwnedTech;
 pub use rules::PackTotals;

@@ -61,6 +61,7 @@ fn lobby_of_two() -> LobbyState {
             walls: 0,
             draft_ban: false,
             ai_builder: AiBuilder::Random,
+            ..MatchSettings::online_start()
         },
         seats: vec![
             Seat {
@@ -1962,6 +1963,7 @@ fn section_7_3_hosting_opens_the_lobby_with_the_host_in_seat_0() {
                 walls: 0,
                 draft_ban: false,
                 ai_builder: AiBuilder::Random,
+                ..MatchSettings::online_start()
             },
             seats: vec![
                 Seat {

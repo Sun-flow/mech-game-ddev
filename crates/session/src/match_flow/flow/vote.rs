@@ -46,6 +46,23 @@ fn tie_order(match_id: &MatchId) -> [UnitKind; UnitKind::COUNT] {
 /// In a duel at most 4 kinds can be named, so every named kind is banned:
 /// the union of the lists, as R8.29 had it before.
 pub fn ban_vote(match_id: &MatchId, lists: &[Vec<UnitKind>]) -> Vec<UnitKind> {
+    let most = usize::try_from(rule_constants().most_kinds_banned).unwrap_or(usize::MAX);
+    vote_up_to(match_id, lists, most)
+}
+
+/// R16.10 with A142: the kinds a match of `seats` seats bans. "In a duel
+/// the vote is not held: every named kind is banned, as before, up to 6
+/// with 3 bans per player"; with more seats, [`ban_vote`].
+pub fn match_bans(match_id: &MatchId, lists: &[Vec<UnitKind>], seats: usize) -> Vec<UnitKind> {
+    if seats <= 2 {
+        vote_up_to(match_id, lists, usize::MAX)
+    } else {
+        ban_vote(match_id, lists)
+    }
+}
+
+/// The vote of R16.10, banning at most `most` kinds.
+fn vote_up_to(match_id: &MatchId, lists: &[Vec<UnitKind>], most: usize) -> Vec<UnitKind> {
     // The named kinds in the tie order, each with the players who named it.
     let mut named: Vec<(UnitKind, usize)> = tie_order(match_id)
         .into_iter()
@@ -57,7 +74,6 @@ pub fn ban_vote(match_id: &MatchId, lists: &[Vec<UnitKind>]) -> Vec<UnitKind> {
         .collect();
     // A stable sort: kinds with the same count keep the tie order.
     named.sort_by_key(|(_, players)| std::cmp::Reverse(*players));
-    let most = usize::try_from(rule_constants().most_kinds_banned).unwrap_or(usize::MAX);
     named.into_iter().take(most).map(|(kind, _)| kind).collect()
 }
 

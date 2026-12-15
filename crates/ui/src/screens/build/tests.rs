@@ -122,6 +122,7 @@ fn match_state() -> MatchState {
                 kills: 12,
             },
         }],
+        rules: sim::MatchRules::standard(),
     }
 }
 

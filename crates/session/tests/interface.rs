@@ -50,6 +50,7 @@ fn match_state() -> MatchState {
         round: 1,
         players: Vec::new(),
         pack_totals: Vec::new(),
+        rules: sim::MatchRules::standard(),
     }
 }
 
@@ -66,6 +67,7 @@ fn battle_state() -> BattleState {
         units: Vec::new(),
         projectiles: Vec::new(),
         fields: Vec::new(),
+        longest_battle_ticks: 2_700,
     }
 }
 
@@ -76,6 +78,7 @@ fn lobby_state() -> LobbyState {
             walls: 0,
             draft_ban: false,
             ai_builder: AiBuilder::Random,
+            ..MatchSettings::online_start()
         },
         seats: vec![
             Seat {
@@ -258,6 +261,10 @@ fn every_command() -> Vec<(Command, &'static str)> {
             "10.2 Play against the AI",
         ),
         (Command::DismissNotice, "10.2 message line"),
+        (
+            Command::Remember(Box::default()),
+            "12.11 remembered match settings",
+        ),
         (Command::SetColour(3), "10.3 Team entry"),
         (Command::SetReady(true), "10.3 Ready"),
         (
@@ -265,6 +272,7 @@ fn every_command() -> Vec<(Command, &'static str)> {
                 walls: 6,
                 draft_ban: true,
                 ai_builder: AiBuilder::CounterPicking,
+                ..MatchSettings::online_start()
             }),
             "10.3 Match settings",
         ),
@@ -305,7 +313,7 @@ fn every_command() -> Vec<(Command, &'static str)> {
 #[test]
 fn sections_4_1_and_10_every_player_action_is_a_command() {
     let commands = every_command();
-    assert_eq!(commands.len(), 24);
+    assert_eq!(commands.len(), 25);
     for (command, _named_in) in &commands {
         match command {
             Command::Host { .. }
@@ -313,6 +321,7 @@ fn sections_4_1_and_10_every_player_action_is_a_command() {
             | Command::CancelJoin
             | Command::PlayAgainstAi { .. }
             | Command::DismissNotice
+            | Command::Remember(_)
             | Command::SetColour(_)
             | Command::SetReady(_)
             | Command::SetMatchSettings(_)

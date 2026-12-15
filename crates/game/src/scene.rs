@@ -495,6 +495,7 @@ mod round_robin_tests {
                 })
                 .collect(),
             pack_totals: Vec::new(),
+            rules: sim::MatchRules::standard(),
         }
     }
 

@@ -70,6 +70,7 @@ const PLAIN: MatchSettings = MatchSettings {
     walls: 0,
     draft_ban: false,
     ai_builder: AiBuilder::Random,
+    ..MatchSettings::online_start()
 };
 
 /// The plain settings with draft/ban on.
@@ -77,6 +78,7 @@ const WITH_BANS: MatchSettings = MatchSettings {
     walls: 0,
     draft_ban: true,
     ai_builder: AiBuilder::Random,
+    ..MatchSettings::online_start()
 };
 
 /// A seat a person sits in.

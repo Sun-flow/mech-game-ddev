@@ -980,6 +980,7 @@ impl SampleMatch {
                 round: 3,
                 players: vec![player(0, 2602), player(1, 2868)],
                 pack_totals: Vec::new(),
+                rules: sim::MatchRules::standard(),
             },
         }
     }
@@ -1115,6 +1116,7 @@ impl LargerMatch {
                 round: 5,
                 players,
                 pack_totals: Vec::new(),
+                rules: sim::MatchRules::standard(),
             },
             names: vec!["Kestrel", "Halcyon", "Marlin", "Anvil"],
             points: vec![1240, 1580, 980, 1460],
@@ -1160,6 +1162,7 @@ impl LargerMatch {
             round: 5,
             players,
             pack_totals: Vec::new(),
+            rules: sim::MatchRules::standard(),
         };
         let boards = pairs
             .iter()

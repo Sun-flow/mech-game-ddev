@@ -1,7 +1,7 @@
 //! Buying packs (SPECS.md rule R8.33).
 
 use protocol::message::AiBuilder;
-use sim::data::{category, pack, rule_constants};
+use sim::data::{category, pack};
 use sim::rules::{MatchState, PlannedPack, PlayerState, is_banned};
 use sim::{UnitId, UnitKind};
 
@@ -24,7 +24,7 @@ pub(crate) fn buy_packs(
     gold_after_techs: u32,
     draws: &mut Draws,
 ) -> Vec<PlannedPack> {
-    let most_packs = usize::try_from(rule_constants().packs_per_round).unwrap_or(usize::MAX);
+    let most_packs = usize::try_from(state.rules.packs_per_round).unwrap_or(usize::MAX);
     let shares = target_shares(last_round);
     let mut remaining_gold = gold_after_techs;
     let mut spent_by_category: PerCategory = [0; 4];

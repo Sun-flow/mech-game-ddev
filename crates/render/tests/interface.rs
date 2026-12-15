@@ -26,6 +26,7 @@ fn match_state() -> MatchState {
         round: 2,
         players: Vec::new(),
         pack_totals: Vec::new(),
+        rules: sim::MatchRules::standard(),
     }
 }
 
@@ -42,6 +43,7 @@ fn battle_state() -> BattleState {
         units: Vec::new(),
         projectiles: Vec::new(),
         fields: Vec::new(),
+        longest_battle_ticks: 2_700,
     }
 }
 

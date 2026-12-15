@@ -53,6 +53,11 @@ fn match_started(id: MatchId) -> GameEvent {
             walls: 0,
             walls_in_use: 0,
             draft_ban: false,
+            settings: protocol::message::MatchSettings {
+                walls: 0,
+                draft_ban: false,
+                ..protocol::message::MatchSettings::online_start()
+            },
             seats: vec![],
         },
     }

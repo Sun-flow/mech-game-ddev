@@ -243,7 +243,41 @@ pub(crate) const MAX_WALLS_SETTING: u8 = 8;
 /// is left to the receiver's match state.
 pub const MAX_BOARD: u8 = 4;
 
-/// The match settings of the lobby, owned by the host.
+/// Section 4.4: the build timer's values in seconds, in the order the lobby
+/// offers them; 0 is No limit.
+pub const BUILD_TIMERS_S: [u16; 6] = [30, 60, 90, 120, 180, BUILD_TIMER_NO_LIMIT];
+
+/// Section 4.4: the build timer No limit.
+pub const BUILD_TIMER_NO_LIMIT: u16 = 0;
+
+/// Section 4.4: the starting life points the lobby offers by name: Short,
+/// Standard and Long. Custom is any value from 1 to
+/// [`MAX_STARTING_LP`].
+pub const STARTING_LP_CHOICES: [u16; 3] = [1_500, 3_000, 5_000];
+
+/// Section 4.4: the most starting life points, with Custom.
+pub const MAX_STARTING_LP: u16 = 10_000;
+
+/// Section 4.4: the points that win a free-for-all.
+pub const POINTS_TO_WIN_CHOICES: [u16; 3] = [2_000, 3_000, 5_000];
+
+/// Section 4.4: the bans per player.
+pub const BANS_PER_PLAYER_CHOICES: [u8; 3] = [1, 2, 3];
+
+/// Section 4.4: the gold per round, granted times the round number.
+pub const GOLD_PER_ROUND_CHOICES: [u16; 3] = [150, 200, 300];
+
+/// Section 4.4: the packs per round.
+pub const PACKS_PER_ROUND_CHOICES: [u8; 4] = [2, 3, 4, 5];
+
+/// Section 4.4: the longest battle in seconds.
+pub const LONGEST_BATTLE_CHOICES_S: [u16; 3] = [90, 120, 180];
+
+/// Section 4.4: the time the last player to lock in has left, with the last
+/// player timer on (R4.2), in milliseconds.
+pub const LAST_PLAYER_TIMER_MS: u32 = 60_000;
+
+/// The match settings of the lobby, owned by the host (section 4.4).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 pub struct MatchSettings {
     /// 0 off, 1 to 5, 7 or 8 that wall layout of sections 12.5 and 16.1, 6
@@ -253,6 +287,84 @@ pub struct MatchSettings {
     pub draft_ban: bool,
     /// The builder of an AI seat.
     pub ai_builder: AiBuilder,
+    /// The build timer in seconds, one of [`BUILD_TIMERS_S`]; 0 is No
+    /// limit (R4.1).
+    pub build_timer_s: u16,
+    /// Whether the last player to lock in has at most 60 s left (R4.2).
+    pub last_player_timer: bool,
+    /// Starting life points, 1 to 10,000 (R8.20).
+    pub starting_lp: u16,
+    /// Points that win a free-for-all, one of [`POINTS_TO_WIN_CHOICES`]
+    /// (R16.3).
+    pub points_to_win: u16,
+    /// Bans per player, 1 to 3 (R8.29).
+    pub bans_per_player: u8,
+    /// Gold per round, one of [`GOLD_PER_ROUND_CHOICES`] (R8.20).
+    pub gold_per_round: u16,
+    /// Packs per round, 2 to 5 (R8.22).
+    pub packs_per_round: u8,
+    /// The longest battle in seconds, one of [`LONGEST_BATTLE_CHOICES_S`]
+    /// (R8.15).
+    pub longest_battle_s: u16,
+}
+
+impl MatchSettings {
+    /// Section 4.4: the settings an online lobby starts at. The numbers are
+    /// those of section 12.4, which a test compares with `sim`'s table.
+    pub const fn online_start() -> MatchSettings {
+        MatchSettings {
+            walls: WALLS_OFF,
+            draft_ban: false,
+            ai_builder: AiBuilder::Random,
+            build_timer_s: 60,
+            last_player_timer: false,
+            starting_lp: 3_000,
+            points_to_win: 3_000,
+            bans_per_player: 2,
+            gold_per_round: 200,
+            packs_per_round: 3,
+            longest_battle_s: 90,
+        }
+    }
+
+    /// Section 4.4: the settings a lobby against the AI starts at: those of
+    /// an online lobby, with the build timer at No limit (A126).
+    pub const fn against_ai_start() -> MatchSettings {
+        let mut settings = MatchSettings::online_start();
+        settings.build_timer_s = BUILD_TIMER_NO_LIMIT;
+        settings
+    }
+
+    /// R4.3: the numbers the simulation reads from these settings.
+    pub fn rules(&self) -> sim::MatchRules {
+        let ticks_per_second = sim::data::rule_constants().ticks_per_second;
+        sim::MatchRules {
+            starting_life_points: i32::from(self.starting_lp),
+            gold_per_round: u32::from(self.gold_per_round),
+            packs_per_round: u32::from(self.packs_per_round),
+            bans_per_player: u32::from(self.bans_per_player),
+            longest_battle_ticks: u32::from(self.longest_battle_s).saturating_mul(ticks_per_second),
+            points_to_win: u32::from(self.points_to_win),
+        }
+    }
+
+    /// R4.1: the build phase's time in milliseconds, `None` with No limit.
+    pub fn build_timer_ms(&self) -> Option<u32> {
+        (self.build_timer_s != BUILD_TIMER_NO_LIMIT).then(|| u32::from(self.build_timer_s) * 1_000)
+    }
+
+    /// Section 4.4: whether every setting of section 4.4 holds one of its
+    /// values (a value outside its list is a protocol error, section 7.2).
+    /// The walls setting is checked apart (R16.1).
+    pub fn is_valid(&self) -> bool {
+        BUILD_TIMERS_S.contains(&self.build_timer_s)
+            && (1..=MAX_STARTING_LP).contains(&self.starting_lp)
+            && POINTS_TO_WIN_CHOICES.contains(&self.points_to_win)
+            && BANS_PER_PLAYER_CHOICES.contains(&self.bans_per_player)
+            && GOLD_PER_ROUND_CHOICES.contains(&self.gold_per_round)
+            && PACKS_PER_ROUND_CHOICES.contains(&self.packs_per_round)
+            && LONGEST_BATTLE_CHOICES_S.contains(&self.longest_battle_s)
+    }
 }
 
 /// One seat of the lobby.
@@ -638,6 +750,7 @@ fn check_ranges(message: &Message) -> Result<(), DecodeError> {
 /// The ranges of the `Lobby` fields, which `Welcome` and `Start` carry too.
 fn check_lobby(lobby: &LobbyState) -> Result<(), DecodeError> {
     require(is_layout(lobby.layout) && is_walls_setting(lobby.settings.walls))?;
+    require(lobby.settings.is_valid())?;
     require(lobby.seats.len() <= Slot::COUNT)?;
     for (index, seat) in lobby.seats.iter().enumerate() {
         require(usize::from(seat.slot) == index)?;

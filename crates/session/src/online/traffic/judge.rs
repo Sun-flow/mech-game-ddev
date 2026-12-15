@@ -10,7 +10,6 @@ use protocol::hash::DIGEST_EVERY_TICKS;
 use protocol::message as wire;
 use protocol::report::ReportDigest;
 use sim::Slot;
-use sim::data::rule_constants;
 
 use crate::match_flow::{MatchSnap, Step};
 use crate::online::state::{Received, Watch};
@@ -176,7 +175,7 @@ fn judge_digest(
     if matches!(snap.step, Step::Ban { .. }) {
         return Verdict::Ignore;
     }
-    if digest.tick > rule_constants().longest_battle_ticks {
+    if digest.tick > snap.longest_battle_ticks {
         return Verdict::Offence("Digest whose tick is over the longest battle");
     }
     if !digest.last && !digest.tick.is_multiple_of(DIGEST_EVERY_TICKS) {

@@ -55,6 +55,7 @@ fn settings(walls: u8, draft_ban: bool, ai_builder: AiBuilder) -> MatchSettings 
         walls,
         draft_ban,
         ai_builder,
+        ..MatchSettings::online_start()
     }
 }
 

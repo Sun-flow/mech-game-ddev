@@ -36,11 +36,10 @@ use protocol::match_file::{
 use protocol::message::{AiBuilder, SeatKind};
 use protocol::plan::{decode_ban_list, decode_round_plan, encode_ban_list, encode_round_plan};
 use protocol::{Nonce, StateDigest};
-use session::match_flow::{ban_vote, points_decision, points_gained};
-use sim::data::rule_constants;
+use session::match_flow::{match_bans, points_decision, points_gained};
 use sim::rules::{
     MatchDecision, MatchState, RoundResult, apply_bans, apply_plan, apply_round_result,
-    begin_round, match_decision, new_match, put_out, round_result, validate_ban_list,
+    begin_round, match_decision, new_match_with, put_out, round_result, validate_ban_list_up_to,
 };
 use sim::state::{BattleStatus, TickFrame, create_battle, step};
 use sim::{BattleState, LayoutId, Slot, TeamId, WallLayoutId};
@@ -74,7 +73,11 @@ pub fn replay(file: &MatchFile) -> Result<Replay, CannotReplay> {
     }
     let mut replaying = Replaying {
         file,
-        state: new_match(layout, WallLayoutId(file.walls_in_use)),
+        state: new_match_with(
+            layout,
+            WallLayoutId(file.walls_in_use),
+            file.settings.rules(),
+        ),
         last_rounds: Vec::new(),
         points: Vec::new(),
         out: Replay::default(),
@@ -134,16 +137,17 @@ impl Replaying<'_> {
                     ban.slot
                 ));
             }
-            let picks = decode_ban_list(&ban.plan)
-                .ok()
-                .and_then(|numbers| validate_ban_list(&numbers).ok());
+            let picks = decode_ban_list(&ban.plan).ok().and_then(|numbers| {
+                validate_ban_list_up_to(&numbers, self.state.rules.bans_per_player).ok()
+            });
             match picks {
                 Some(picks) => lists.push(picks),
                 None => self.forfeit(0, slot),
             }
         }
         // R16.10: the vote over the valid lists is what is banned.
-        apply_bans(&mut self.state, &ban_vote(&self.file.match_id, &lists));
+        let banned = match_bans(&self.file.match_id, &lists, self.state.players.len());
+        apply_bans(&mut self.state, &banned);
     }
 
     /// One round: its build phase, then each of its attempts. False, with
@@ -360,7 +364,7 @@ impl Replaying<'_> {
         let mut digest = battle_digest(&battle, &mut bytes);
         self.digest_line(round, attempt, 0, &digest, board);
         let mut over = false;
-        for _ in 0..rule_constants().longest_battle_ticks {
+        for _ in 0..battle.longest_battle_ticks {
             if over || stop_at.is_some_and(|tick| battle.tick >= tick) {
                 break;
             }
@@ -493,7 +497,7 @@ impl Replaying<'_> {
             .iter()
             .map(|player| (player.team, self.points_of(player.slot)))
             .collect();
-        let replayed = points_decision(&points);
+        let replayed = points_decision(&points, self.state.rules.points_to_win);
         let recorded = match self.file.outcome {
             MatchOutcome::Won if self.file.winner_team != NOBODY => {
                 Some(MatchDecision::Won(TeamId(self.file.winner_team)))

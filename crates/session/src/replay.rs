@@ -29,15 +29,15 @@ use protocol::match_file::{AttemptStatus, FileAttempt, FilePlan, FileRound};
 use protocol::plan::{decode_ban_list, decode_round_plan};
 use protocol::{MatchFile, MatchId, Nonce};
 use sim::rules::{
-    MatchState, RoundResult, apply_bans, apply_plan, apply_round_result, begin_round, new_match,
-    put_out, record_statistics, round_result, validate_ban_list,
+    MatchState, RoundResult, apply_bans, apply_plan, apply_round_result, begin_round,
+    new_match_with, put_out, record_statistics, round_result, validate_ban_list_up_to,
 };
 use sim::state::create_battle;
 use sim::{BattleState, LayoutId, Slot, WallLayoutId};
 
 pub use self::battle::BattleRun;
 use crate::match_flow::{
-    ban_vote, board_result, confirmation_of, counted_units, create_board, match_status,
+    board_result, confirmation_of, counted_units, create_board, match_bans, match_status,
     points_gained,
 };
 use crate::view::Confirmation;
@@ -149,7 +149,11 @@ impl Stepper {
         if file.walls_in_use > WallLayoutId::MAX {
             return None;
         }
-        let state = new_match(layout, WallLayoutId(file.walls_in_use));
+        let state = new_match_with(
+            layout,
+            WallLayoutId(file.walls_in_use),
+            file.settings.rules(),
+        );
         // R16.3: "Every player starts with 0 points."
         let points = if layout == LayoutId::Ffa4 {
             let mut slots: Vec<Slot> = state.players.iter().map(|player| player.slot).collect();
@@ -458,9 +462,9 @@ impl Stepper {
             if !self.is_in(slot) {
                 continue;
             }
-            let picks = decode_ban_list(&ban.plan)
-                .ok()
-                .and_then(|numbers| validate_ban_list(&numbers).ok());
+            let picks = decode_ban_list(&ban.plan).ok().and_then(|numbers| {
+                validate_ban_list_up_to(&numbers, self.state.rules.bans_per_player).ok()
+            });
             match picks {
                 Some(picks) => lists.push(picks),
                 None => {
@@ -470,7 +474,8 @@ impl Stepper {
             }
         }
         // R16.10: the vote over the valid lists is what is banned.
-        apply_bans(&mut self.state, &ban_vote(&self.match_id, &lists));
+        let banned = match_bans(&self.match_id, &lists, self.state.players.len());
+        apply_bans(&mut self.state, &banned);
     }
 
     /// Section 16.9: "a player out before the round's commitments reveals

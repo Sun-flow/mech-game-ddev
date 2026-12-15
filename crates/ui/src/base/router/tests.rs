@@ -861,6 +861,7 @@ fn lobby(mode: PlayMode, online: OnlineView<'static>) -> View<'static> {
             walls: 0,
             draft_ban: false,
             ai_builder: AiBuilder::Random,
+            ..MatchSettings::online_start()
         },
         seats: vec![seat(0, "Kestrel"), seat(1, "Halcyon")],
     }));

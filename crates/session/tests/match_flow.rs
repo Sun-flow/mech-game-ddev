@@ -65,6 +65,7 @@ const PLAIN: MatchSettings = MatchSettings {
     walls: 0,
     draft_ban: false,
     ai_builder: AiBuilder::Random,
+    ..MatchSettings::against_ai_start()
 };
 
 /// The flow's timers, in the unit of the clock.
@@ -476,6 +477,7 @@ fn section_10_3_the_lobby_against_the_ai_and_its_refusals() {
         walls: 3,
         draft_ban: true,
         ai_builder: AiBuilder::CounterPicking,
+        ..MatchSettings::against_ai_start()
     };
     run.ok(Command::SetMatchSettings(changed));
     let (lobby, start) = lobby_now(&run);
@@ -578,6 +580,11 @@ fn section_7_3_start_draws_the_match_id_and_opens_build_1() {
                     walls: 0,
                     walls_in_use: 0,
                     draft_ban: false,
+                    settings: protocol::message::MatchSettings {
+                        walls: 0,
+                        draft_ban: false,
+                        ..protocol::message::MatchSettings::against_ai_start()
+                    },
                     seats: vec![
                         EventSeat {
                             player: Slot(0),
@@ -697,6 +704,8 @@ fn r5_3_time_is_counted_from_one_update_to_the_next() {
         // (section 4.3).
         Command::SetMatchSettings(MatchSettings {
             draft_ban: true,
+            // R4.1: the ban phase has its timer while the build phase has one.
+            build_timer_s: 60,
             ..PLAIN
         }),
         Command::SetReady(true),
@@ -824,6 +833,8 @@ fn section_4_1_the_escape_menu_pauses_the_timers_and_the_battle_against_the_ai()
     // The ban timer (the build phase has none against the AI, section 4.3).
     let mut run = Run::started_with(MatchSettings {
         draft_ban: true,
+        // R4.1: the ban phase has its timer while the build phase has one.
+        build_timer_s: 60,
         ..PLAIN
     });
     let ban_timer = |run: &Run| {
@@ -1819,6 +1830,7 @@ fn section_13_3_the_match_file_after_every_result_screen_and_at_game_over() {
         walls: 2,
         draft_ban: false,
         ai_builder: AiBuilder::CounterPicking,
+        ..MatchSettings::against_ai_start()
     };
     let mut run = Run::in_lobby(settings, None);
     run.ok(Command::SetColour(7));
@@ -2159,6 +2171,7 @@ fn r7_16_a_rematch_returns_to_the_lobby_with_the_same_seats_colours_and_settings
         walls: 4,
         draft_ban: false,
         ai_builder: AiBuilder::CounterPicking,
+        ..MatchSettings::against_ai_start()
     };
     let mut run = Run::in_lobby(settings, None);
     run.ok(Command::SetColour(6));
@@ -2316,6 +2329,8 @@ fn r8_29_the_ban_phase_picks_commits_reveals_and_bans() {
     let mut run = Run::in_lobby(
         MatchSettings {
             draft_ban: true,
+            // R4.1: the ban phase has its timer while the build phase has one.
+            build_timer_s: 60,
             ..PLAIN
         },
         None,
@@ -2336,6 +2351,12 @@ fn r8_29_the_ban_phase_picks_commits_reveals_and_bans() {
                 walls: 0,
                 walls_in_use: 0,
                 draft_ban: true,
+                settings: protocol::message::MatchSettings {
+                    walls: 0,
+                    draft_ban: true,
+                    build_timer_s: 60,
+                    ..protocol::message::MatchSettings::against_ai_start()
+                },
                 seats: vec![
                     EventSeat {
                         player: Slot(0),
@@ -2465,7 +2486,7 @@ fn r8_29_the_ban_phase_picks_commits_reveals_and_bans() {
     let mut expected = build_one_state(WallLayoutId::NONE);
     expected.banned = vec![UnitKind::Chaff, UnitKind::Sniper];
     assert_eq!(run.state(), expected);
-    assert_eq!(run.build().1, None, "no build timer against the AI");
+    assert_eq!(run.build().1, Some(60_000), "the host's build timer");
 
     // Domain rule 16: a banned kind cannot be bought by anyone.
     assert_eq!(
@@ -2525,6 +2546,8 @@ fn r8_29_the_ban_phase_picks_commits_reveals_and_bans() {
 fn section_4_2_the_ban_timer_confirms_the_current_picks_when_it_ends() {
     let mut run = Run::started_with(MatchSettings {
         draft_ban: true,
+        // R4.1: the ban phase has its timer while the build phase has one.
+        build_timer_s: 60,
         ..PLAIN
     });
     run.ok(Command::ToggleBan(UnitKind::Scout));
@@ -2671,6 +2694,11 @@ fn section_13_5_a_match_between_two_ai_seats_runs_by_itself() {
                 walls: 6,
                 walls_in_use: walls.0,
                 draft_ban: false,
+                settings: protocol::message::MatchSettings {
+                    walls: 6,
+                    draft_ban: false,
+                    ..protocol::message::MatchSettings::against_ai_start()
+                },
                 seats: vec![
                     EventSeat {
                         player: Slot(0),
@@ -2745,6 +2773,7 @@ fn section_13_5_a_match_between_two_ai_seats_runs_by_itself() {
             walls: 6,
             draft_ban: false,
             ai_builder: AiBuilder::Random,
+            ..MatchSettings::against_ai_start()
         }
     );
     assert_eq!(last.walls_in_use, walls.0);
@@ -2823,6 +2852,7 @@ fn two_sessions_with_the_same_inputs_produce_the_same_outputs_and_match_files() 
                 walls: 6,
                 draft_ban: true,
                 ai_builder: AiBuilder::CounterPicking,
+                ..MatchSettings::against_ai_start()
             },
             None,
         );
@@ -2937,6 +2967,7 @@ fn section_16_9_a_match_of_ai_seats_on_a_larger_layout_runs_by_itself() {
                 walls: 6,
                 draft_ban: false,
                 ai_builder: AiBuilder::Random,
+                ..MatchSettings::against_ai_start()
             }
         );
         assert_eq!(last.walls_in_use, walls.0);

@@ -34,6 +34,9 @@ pub fn write_state_bytes(state: &BattleState, out: &mut Vec<u8>) {
         units,
         projectiles,
         fields,
+        // Not a field of section 6.5: it comes from the lobby settings and
+        // is in no digest (A142).
+        longest_battle_ticks: _,
     } = state;
     out.extend_from_slice(STATE_TEXT);
 

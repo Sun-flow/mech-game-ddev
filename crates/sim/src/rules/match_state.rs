@@ -24,6 +24,51 @@ pub struct MatchState {
     /// Each placed pack's statistics totals, in ascending pack ID order
     /// (R8.16, UN15).
     pub pack_totals: Vec<PackTotals>,
+    /// The match's own numbers of the host's settings (section 4.4, R4.3).
+    pub rules: MatchRules,
+}
+
+/// R4.3: the numbers of a match that the host sets in the lobby (section
+/// 4.4) and the rules read instead of section 12.4. The values a lobby
+/// starts at are section 12.4's, [`MatchRules::standard`].
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct MatchRules {
+    /// Starting life points (R8.20): 1 to 10,000; 3,000 to start.
+    pub starting_life_points: i32,
+    /// Gold granted at the start of round n is this times n (R8.20): 150,
+    /// 200 or 300; 200 to start.
+    pub gold_per_round: u32,
+    /// Packs a player may buy per round (R8.22): 2 to 5; 3 to start.
+    pub packs_per_round: u32,
+    /// Bans per player (R8.29): 1 to 3; 2 to start.
+    pub bans_per_player: u32,
+    /// The longest battle in ticks (R8.15): 2,700, 3,600 or 5,400; 2,700
+    /// to start.
+    pub longest_battle_ticks: u32,
+    /// Points that win a free-for-all (R16.3): 2,000, 3,000 or 5,000;
+    /// 3,000 to start.
+    pub points_to_win: u32,
+}
+
+impl MatchRules {
+    /// The values a lobby starts at: those of section 12.4.
+    pub fn standard() -> MatchRules {
+        let constants = rule_constants();
+        MatchRules {
+            starting_life_points: constants.starting_life_points,
+            gold_per_round: constants.gold_per_round,
+            packs_per_round: constants.packs_per_round,
+            bans_per_player: constants.bans_per_player,
+            longest_battle_ticks: constants.longest_battle_ticks,
+            points_to_win: constants.free_for_all_winning_points,
+        }
+    }
+}
+
+impl Default for MatchRules {
+    fn default() -> MatchRules {
+        MatchRules::standard()
+    }
 }
 
 /// One player's part of the match state (R8.17).
@@ -97,10 +142,20 @@ pub struct StatTotals {
     pub kills: u32,
 }
 
-/// R8.20: the match state at `Start`: one player per seat of `layout`, each
-/// with the starting life points, no gold, no packs, no techs and unit
-/// counter 1; nothing banned; round 0.
+/// R8.20: the match state at `Start` with the numbers a lobby starts at
+/// ([`MatchRules::standard`]); see [`new_match_with`].
 pub fn new_match(layout: LayoutId, wall_layout: WallLayoutId) -> MatchState {
+    new_match_with(layout, wall_layout, MatchRules::standard())
+}
+
+/// R8.20: the match state at `Start`: one player per seat of `layout`, each
+/// with the match's starting life points, no gold, no packs, no techs and
+/// unit counter 1; nothing banned; round 0.
+pub fn new_match_with(
+    layout: LayoutId,
+    wall_layout: WallLayoutId,
+    rules: MatchRules,
+) -> MatchState {
     MatchState {
         layout,
         wall_layout,
@@ -109,18 +164,19 @@ pub fn new_match(layout: LayoutId, wall_layout: WallLayoutId) -> MatchState {
         players: data::layout(layout)
             .seats
             .iter()
-            .map(starting_player)
+            .map(|seat| starting_player(seat, &rules))
             .collect(),
         pack_totals: Vec::new(),
+        rules,
     }
 }
 
 /// R8.20: the player of `seat` as a match starts them.
-fn starting_player(seat: &SeatRow) -> PlayerState {
+fn starting_player(seat: &SeatRow, rules: &MatchRules) -> PlayerState {
     PlayerState {
         slot: seat.slot,
         team: seat.team,
-        lp: rule_constants().starting_life_points,
+        lp: rules.starting_life_points,
         gold: 0,
         out: false,
         packs: Vec::new(),
@@ -294,6 +350,7 @@ mod tests {
                 round: 0,
                 players: vec![fresh_player(0, 0), fresh_player(1, 1)],
                 pack_totals: Vec::new(),
+                rules: crate::rules::MatchRules::standard(),
             }
         );
     }

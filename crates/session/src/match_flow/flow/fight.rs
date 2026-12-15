@@ -504,7 +504,10 @@ impl Match {
             let round = self.state.round;
             // R16.3: a free-for-all is decided on points, won or drawn.
             let (decision, draw_reason) = if free_for_all {
-                (points::decision(&self.players), FileEndReason::LifePoints)
+                (
+                    points::decision(&self.players, self.state.rules.points_to_win),
+                    FileEndReason::LifePoints,
+                )
             } else {
                 (match_decision(&self.state), FileEndReason::BothOut)
             };

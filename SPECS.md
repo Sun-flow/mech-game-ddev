@@ -207,7 +207,8 @@ The balance numbers and the AI builders were measured at those values only.
 
 - **R4.1 The build timer.** Each client runs the build timer of the setting from the moment the build phase's `Phase` arrives (R7.7); with No limit there is none, and the build phase ends only when every player still in the match has locked in.
   The ban phase follows it: 30 s, and no timer when the build timer is No limit.
-- **R4.2 The last player timer (treemom: "host can set an option to put a 60s timer on the final player to lock in once all other players have locked in").** With it on, once a client holds a `Commit` for the build phase from every player still in the match but one (its own included, a locally made AI's included), that one player's build time ends 60 s later by that client's clock, or when the build timer ends if that is sooner.
+- **R4.2 The last player timer (treemom: "host can set an option to put a 60s timer on the final player to lock in once all other players have locked in").** With it on, once a client holds a `Commit` for the build phase from every person still in the match but one (its own included), that one person's build time ends 60 s later by that client's clock, or when the build timer ends if that is sooner.
+  AI seats are not counted: they lock in after every person (section 8.12).
   On the last player's own client the build timer shows the time left and the plan is locked in when it ends, as R8.28 says; on the others it is the phase's timer of R7.14.
   It does not apply to the ban phase, nor to a player alone in the build phase.
 - **R4.3 What the simulation reads.** The starting life points (R8.20), the points to win (R16.3), the bans per player (R8.29, R16.10), the gold per round (R8.20), the packs per round (R8.22) and the longest battle (R8.15) are read from the match's settings instead of section 12.4, whose values are those a lobby starts at.
@@ -2420,7 +2421,8 @@ network_diagnostics = false
 ```
 
 The file may also hold the host's remembered match settings (section 4.4, A142), which no first start writes: one table per kind of lobby and mode, `[lobby.online_duel]`, `[lobby.online_ffa]`, `[lobby.online_rr]`, `[lobby.ai_duel]`, `[lobby.ai_ffa]` and `[lobby.ai_rr]`.
-The game writes a table when the local player, as host or against the AI, starts a match in that kind of lobby and mode, with the settings the match started with; a lobby opens, and the Mode setting changes to a mode, with that mode's table where there is one, and as section 4.4 says where there is none.
+The game writes a table when the local player, as host or against the AI, starts a match in that kind of lobby and mode, with the settings the match started with.
+A lobby opens on the duel with the duel's table, and as section 4.4 says where there is none; when the Mode setting changes, the mode chosen takes its table, or else the lobby keeps the settings it has, a walls setting the mode does not allow becoming off.
 
 ```toml
 [lobby.online_duel]

@@ -20,6 +20,7 @@ fn walls(walls: u8) -> MatchSettings {
         walls,
         draft_ban: false,
         ai_builder: AiBuilder::Random,
+        ..MatchSettings::online_start()
     }
 }
 

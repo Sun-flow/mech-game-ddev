@@ -192,13 +192,13 @@ fn standing(points: [u32; 4]) -> Vec<(TeamId, u32)> {
 /// match goes on, a shared lead included.
 #[test]
 fn r16_3_below_3000_points_the_match_goes_on() {
-    assert_eq!(points_decision(&[]), MatchDecision::Undecided);
+    assert_eq!(points_decision(&[], 3_000), MatchDecision::Undecided);
     assert_eq!(
-        points_decision(&standing([0, 0, 0, 0])),
+        points_decision(&standing([0, 0, 0, 0]), 3_000),
         MatchDecision::Undecided
     );
     assert_eq!(
-        points_decision(&standing([2_999, 100, 2_999, 0])),
+        points_decision(&standing([2_999, 100, 2_999, 0]), 3_000),
         MatchDecision::Undecided
     );
 }
@@ -208,16 +208,16 @@ fn r16_3_below_3000_points_the_match_goes_on() {
 #[test]
 fn r16_3_at_3000_points_the_player_with_the_most_wins() {
     assert_eq!(
-        points_decision(&standing([10, 3_000, 2_999, 0])),
+        points_decision(&standing([10, 3_000, 2_999, 0]), 3_000),
         MatchDecision::Won(TeamId(1))
     );
     assert_eq!(
-        points_decision(&standing([3_000, 0, 3_001, 2_000])),
+        points_decision(&standing([3_000, 0, 3_001, 2_000]), 3_000),
         MatchDecision::Won(TeamId(2))
     );
     // A tie below the lead changes nothing.
     assert_eq!(
-        points_decision(&standing([500, 500, 500, 3_400])),
+        points_decision(&standing([500, 500, 500, 3_400]), 3_000),
         MatchDecision::Won(TeamId(3))
     );
 }
@@ -226,11 +226,11 @@ fn r16_3_at_3000_points_the_player_with_the_most_wins() {
 #[test]
 fn r16_3_a_shared_lead_at_3000_or_more_is_a_draw() {
     assert_eq!(
-        points_decision(&standing([3_000, 3_000, 0, 0])),
+        points_decision(&standing([3_000, 3_000, 0, 0]), 3_000),
         MatchDecision::Draw
     );
     assert_eq!(
-        points_decision(&standing([3_120, 2_000, 3_120, 3_120])),
+        points_decision(&standing([3_120, 2_000, 3_120, 3_120]), 3_000),
         MatchDecision::Draw
     );
 }
@@ -270,6 +270,7 @@ fn lobby_of_four() -> LobbyState {
             walls: 0,
             draft_ban: false,
             ai_builder: AiBuilder::Random,
+            ..MatchSettings::online_start()
         },
         seats: (0..4)
             .map(|slot| Seat {

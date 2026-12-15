@@ -14,7 +14,7 @@ pub const MAGIC: [u8; 4] = [0x4D, 0x47, 0x44, 0x31];
 /// 1 in the first. A change to any message, field or order is a new protocol
 /// version (NE5); clients of different versions refuse each other (section
 /// 7.3).
-pub const PROTOCOL_VERSION: u16 = 2;
+pub const PROTOCOL_VERSION: u16 = 3;
 
 /// R7.2: the length of the header.
 pub const HEADER_LEN: usize = 12;

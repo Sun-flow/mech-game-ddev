@@ -85,6 +85,7 @@ fn budget_8_a_client_sends_at_most_1_kib_per_second_during_a_battle_at_1x() {
         walls: 0,
         draft_ban: false,
         ai_builder: AiBuilder::Random,
+        ..MatchSettings::online_start()
     };
     let mut table = Table::duel(33, LOSSY, settings);
     // Armies far apart, so the battle lasts: the two Snipers stand in

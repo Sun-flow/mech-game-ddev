@@ -13,6 +13,7 @@ use protocol::match_file::{
     AttemptStatus, FileEndReason, FilePair, MatchOutcome, decode_match_file, encode_match_file,
 };
 
+use protocol::message::MatchSettings;
 use support::Table;
 use support::leavers::{free_for_all_with_a_leaver, live_end, round_robin_with_leavers, statuses};
 
@@ -149,6 +150,7 @@ fn section_16_9_a_duel_records_no_pairs_and_who_was_out_at_the_end() {
             walls: 0,
             draft_ban: false,
             ai_builder: protocol::message::AiBuilder::Random,
+            ..MatchSettings::online_start()
         },
     );
     table.buy(0, sim::UnitKind::Sniper, 100, 40);

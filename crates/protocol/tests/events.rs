@@ -91,6 +91,11 @@ fn every_event() -> Vec<(EventKind, &'static str)> {
                 walls: 6,
                 walls_in_use: 2,
                 draft_ban: false,
+                settings: protocol::message::MatchSettings {
+                    walls: 6,
+                    draft_ban: false,
+                    ..protocol::message::MatchSettings::online_start()
+                },
                 seats: vec![],
             },
             "match_started",
