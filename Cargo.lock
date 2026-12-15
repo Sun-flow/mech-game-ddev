@@ -1671,6 +1671,7 @@ version = "0.4.0"
 dependencies = [
  "ai",
  "gamelog",
+ "net",
  "protocol",
  "serde_json",
  "session",

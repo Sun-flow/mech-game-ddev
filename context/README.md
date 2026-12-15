@@ -56,6 +56,6 @@ A limit is the most words a file, or each entry of a folder, may hold.
 | `_templates/` | `context-note.md`, the template for reference, design and decision notes | no limit: a template |
 | `check.py` | The rule-book check: read-only, exits 1 on any failure, prints warnings on size and old dates | no limit: a script |
 | `spec_index.py` | Prints the index by source of the spec's decisions table (`SPECS-decisions.md`): each question, legacy row and design row with its decisions | no limit: a script |
-| `golden_digests.py` | Compares the golden digests with what the harness gives, or rewrites the file with `--write` | no limit: a script |
+| `golden_digests.py` | Compares this branch's golden digests with its base's, as CI does; the digests are not committed (A144) | no limit: a script |
 | `clean_builds.py` | Lists the build output (`target/debug`, `target/release` and the like) in the checkout and every worktree, or deletes it with `--delete` | no limit: a script |
 | `test_check.py` | Tests for the pure functions of `check.py` | no limit: a script |

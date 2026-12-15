@@ -21,7 +21,10 @@ Added later:
        not claimed twice or already used on the default branch; prints the
        next free numbers
   (16) files this branch shares with other open branches (warnings)
-Checks 15 and 16 read only what the last `git fetch` brought.
+  (17) this branch and another open branch both change the simulation:
+       `Sim: yes` in the work file, or a change under crates/sim/src/
+       (warnings)
+Checks 15 to 17 read only what the last `git fetch` brought.
 """
 
 import datetime
@@ -37,6 +40,8 @@ UNION_FILES = (
 )
 CLAIM_LINE = re.compile(r"^\s*-\s*Numbers:\s*(.*)$", re.MULTILINE)
 CLAIM_ID = re.compile(r"\b[AQ]\d+\b")
+SIM_LINE = re.compile(r"^\s*-\s*Sim:\s*(\w+)", re.MULTILINE)
+SIM_CODE = "crates/sim/src/"
 CODE_BASENAMES = {"Cargo.toml", "Cargo.lock", "build.rs"}
 SPIKES_PREFIX = "spikes/"
 CONTEXT = "context"
@@ -561,6 +566,42 @@ def overlap_findings(own_files, others):
     return warnings
 
 
+def changes_sim(work_text, changed):
+    """Check 17, on plain data: whether a branch changes the simulation.
+
+    Its work file's `Sim:` line says so, or it changes a file under
+    crates/sim/src/. Returns (changes, declared): `declared` is the line's
+    word in lower case, or None when the work file has no `Sim:` line.
+    """
+    match = SIM_LINE.search(work_text or "")
+    declared = match.group(1).lower() if match else None
+    touches = any(path.startswith(SIM_CODE) for path in changed)
+    return (declared == "yes" or touches, declared)
+
+
+def sim_findings(mine, others):
+    """Check 17, on plain data: warnings for open branches that change the
+    simulation alongside this one.
+
+    `mine`: (work file text, changed paths) of this branch; `others`:
+    {branch: (work file text, changed paths)}. Returns warning strings.
+    """
+    warnings = []
+    own, declared = changes_sim(*mine)
+    if mine[1] and any(path.startswith(SIM_CODE) for path in mine[1]) and declared != "yes":
+        warnings.append("this branch changes %s but its work file does not say `Sim: yes`: "
+                        "if the battle result changes, write it there, or CI's golden "
+                        "digests fail" % SIM_CODE)
+    if not own:
+        return warnings
+    for branch, (text, changed) in sorted(others.items()):
+        if changes_sim(text, changed)[0]:
+            warnings.append("%s also changes the simulation: merge one first, then the other "
+                            "merges the default branch and re-runs its balance suite if it "
+                            "changes numbers (setup.md, \"Parallel branches\")" % branch)
+    return warnings
+
+
 # ------------------------------------------------------------------ git glue
 
 
@@ -944,6 +985,21 @@ def check_overlap(default_branch, default_remote, warnings):
     warnings.extend("(16) " + item for item in overlap_findings(own, others))
 
 
+def check_sim(default_branch, default_remote, warnings):
+    """Check 17."""
+    here = current_branch()
+    if here == default_branch:
+        return
+    own_file = "context/work/%s.md" % sanitize_branch(here)
+    own_text = read(own_file) if os.path.exists(own_file) else ""
+    own = changed_files("HEAD", default_remote)
+    own |= set(git("diff", "--name-only", "HEAD", check=False).split())
+    others = {branch: (text, changed_files(ref, default_remote))
+              for branch, (ref, text) in open_work(default_branch, default_remote, False).items()
+              if branch != here}
+    warnings.extend("(17) " + item for item in sim_findings((own_text, own), others))
+
+
 def branches_in_flight(default_branch, default_remote):
     lines = []
     out = git("for-each-ref", "--format=%(refname:short)", "refs/remotes/origin",
@@ -990,6 +1046,7 @@ def main():
     check_union_files(failures)
     next_numbers = check_claims(default_branch, default_remote, failures, warnings)
     check_overlap(default_branch, default_remote, warnings)
+    check_sim(default_branch, default_remote, warnings)
 
     print("Unmerged remote branches (as of the last fetch):")
     in_flight = branches_in_flight(default_branch, default_remote)

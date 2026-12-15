@@ -4,8 +4,9 @@
 //! would never say.
 //!
 //! Shared by the test files beside this folder, through `src/lib.rs` by the
-//! tests inside the crate, and by `#[path]` by `game/src/tools/replay/tests/leavers.rs` (renaming
-//! here breaks it), with the small helpers more than one of them
+//! tests inside the crate, and by `#[path]` by `game/src/tools/replay/tests/leavers.rs` and
+//! `harness/tests/leavers.rs` and `stepper_cross_check.rs` (renaming here
+//! breaks them), with the small helpers more than one of them
 //! needs. Each names the crate's public items in a module `api` beside this
 //! one.
 
