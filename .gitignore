@@ -2,3 +2,6 @@
 target/
 target-native/
 __pycache__/
+
+# The golden digests CI and context/golden_digests.py write (SPECS.md 13.8).
+/golden/
