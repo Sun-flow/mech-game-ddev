@@ -636,11 +636,19 @@ fn r7_3_choice_numbers_the_field_does_not_allow() {
         (20, vec![1, 3]),
         (20, vec![1, 8]),
         // A lobby whose ai_builder is 2.
-        (4, [&[0, 0, 0, 0, 2][..], &STARTING_SETTINGS_BYTES, &[0]].concat()),
+        (
+            4,
+            [&[0, 0, 0, 0, 2][..], &STARTING_SETTINGS_BYTES, &[0]].concat(),
+        ),
         // A lobby whose seat kind is 3.
         (
             4,
-            [&[0, 0, 0, 0, 0][..], &STARTING_SETTINGS_BYTES, &[1, 0, 3, 0, 0, 0]].concat(),
+            [
+                &[0, 0, 0, 0, 0][..],
+                &STARTING_SETTINGS_BYTES,
+                &[1, 0, 3, 0, 0, 0],
+            ]
+            .concat(),
         ),
     ];
     for (message_type, payload) in cases {
@@ -1273,12 +1281,14 @@ fn section_4_4_settings_outside_their_lists_are_out_of_range() {
         &|s| s.starting_lp = 7_777,
         &|s| s.starting_lp = 10_000,
         &|s| s.points_to_win = 5_000,
-        &|s| *s = MatchSettings {
-            bans_per_player: 3,
-            gold_per_round: 300,
-            packs_per_round: 5,
-            longest_battle_s: 180,
-            ..*s
+        &|s| {
+            *s = MatchSettings {
+                bans_per_player: 3,
+                gold_per_round: 300,
+                packs_per_round: 5,
+                longest_battle_s: 180,
+                ..*s
+            }
         },
         &|s| *s = MatchSettings::against_ai_start(),
     ];

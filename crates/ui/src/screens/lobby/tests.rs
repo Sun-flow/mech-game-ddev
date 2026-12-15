@@ -226,6 +226,21 @@ fn against_ai(start: Result<(), StartBlocked>) -> View<'static> {
     view(PlayMode::AgainstAi, 0, lobby, start, None)
 }
 
+/// The same lobby with other match settings.
+fn view_with_settings(shown: &View<'static>, settings: MatchSettings) -> View<'static> {
+    let Place::Lobby(lobby) = &shown.place else {
+        panic!("a lobby view");
+    };
+    let state = lobby_on(lobby.lobby.layout, lobby.lobby.seats.clone(), settings);
+    view(
+        lobby.mode,
+        lobby.local_slot.0,
+        state,
+        lobby.start,
+        shown.online.invite,
+    )
+}
+
 /// The screen with what each of its frames gave and asked kept.
 type Rec = Driven<State>;
 
@@ -241,6 +256,12 @@ fn click(harness: &mut Harness<'_, Shown<Rec>>, label: &str) {
         .last()
         .unwrap_or_else(|| panic!("no button {label}"))
         .click();
+    harness.run_ok();
+}
+
+/// Opens the fold "More settings" (A142), whatever its heading lists.
+fn open_more(harness: &mut Harness<'_, Shown<Rec>>) {
+    harness.get_by_label_contains("More settings").click();
     harness.run_ok();
 }
 
@@ -452,7 +473,8 @@ fn section_10_3_draft_ban_toggles() {
 #[test]
 fn section_10_3_ai_builder_only_with_an_ai_seat() {
     let online = host_online(Err(StartBlocked::NotAllReady));
-    let harness_online = harness(&online);
+    let mut harness_online = harness(&online);
+    open_more(&mut harness_online);
     assert!(
         harness_online
             .query_by_role_and_label(Role::SpinButton, "AI builder")
@@ -461,6 +483,7 @@ fn section_10_3_ai_builder_only_with_an_ai_seat() {
 
     let view = against_ai(Ok(()));
     let mut harness = harness(&view);
+    open_more(&mut harness);
     let value = harness
         .get_by_role_and_label(Role::SpinButton, "AI builder")
         .value();
@@ -637,6 +660,16 @@ fn section_10_3_start_match() {
     assert!(!has_text(&harness, "Waiting for all players to be ready"));
     click(&mut harness, "Start match");
     assert_eq!(commands(&harness), vec![Command::StartMatch]);
+    // Section 12.11 (A142): the settings it starts with are remembered for
+    // the duel against the AI.
+    assert_eq!(
+        requests(&harness),
+        vec![AppRequest::RememberMatchSettings {
+            against_ai: true,
+            mode: settings::LobbyMode::Duel,
+            settings: settings(WALLS_OFF, false, AiBuilder::CounterPicking),
+        }]
+    );
 }
 
 /// Start match is the host's: the joiner is not shown it.
@@ -1018,5 +1051,168 @@ fn section_16_8_terrain_walls_lists_the_modes_wall_layouts() {
     assert_eq!(
         walls_order(LayoutId::Duel),
         [WALLS_OFF, WALLS_RANDOM, 1, 2, 3, 4, 5]
+    );
+}
+
+// ---------------------------------------------------------------------------
+// The host's match settings of section 4.4 (A142).
+// ---------------------------------------------------------------------------
+
+fn value_of(harness: &Harness<'_, Shown<Rec>>, label: &str) -> Option<String> {
+    harness
+        .get_by_role_and_label(Role::SpinButton, label)
+        .value()
+}
+
+/// Build timer stands in the list and goes round 30 s, 60 s, 90 s, 2 min,
+/// 3 min and No limit.
+#[test]
+fn section_4_4_the_build_timer_goes_round_its_values() {
+    let view = host_online(Err(StartBlocked::NotAllReady));
+    let mut harness = harness(&view);
+    assert_eq!(value_of(&harness, "Build timer").as_deref(), Some("60 s"));
+    press_on_setting(&mut harness, "Build timer", Key::ArrowLeft);
+    let sent = match_settings_sent(&harness);
+    assert_eq!(sent.last().map(|settings| settings.build_timer_s), Some(30));
+
+    let ai = against_ai(Ok(()));
+    let mut harness = self::harness(&ai);
+    let mut no_limit = settings(WALLS_OFF, false, AiBuilder::CounterPicking);
+    no_limit.build_timer_s = 0;
+    let shown = view_with_settings(&ai, no_limit);
+    let mut harness_no_limit = self::harness(&shown);
+    assert_eq!(
+        value_of(&harness_no_limit, "Build timer").as_deref(),
+        Some("No limit")
+    );
+    press_on_setting(&mut harness_no_limit, "Build timer", Key::ArrowRight);
+    let sent = match_settings_sent(&harness_no_limit);
+    assert_eq!(sent.last().map(|settings| settings.build_timer_s), Some(30));
+    press_on_setting(&mut harness, "Build timer", Key::ArrowRight);
+    let sent = match_settings_sent(&harness);
+    assert_eq!(sent.last().map(|settings| settings.build_timer_s), Some(90));
+}
+
+/// The rest stand under the fold, closed when the lobby opens; its heading
+/// lists those that differ from where an online lobby starts.
+#[test]
+fn section_10_3_the_fold_holds_the_rest_and_lists_what_differs() {
+    let view = host_online(Err(StartBlocked::NotAllReady));
+    let mut harness = harness(&view);
+    assert!(
+        harness
+            .query_by_role_and_label(Role::SpinButton, "Packs per round")
+            .is_none()
+    );
+    open_more(&mut harness);
+    for label in [
+        "Last player timer",
+        "Starting life points",
+        "Gold per round",
+        "Packs per round",
+        "Longest battle",
+    ] {
+        assert!(
+            harness
+                .query_by_role_and_label(Role::SpinButton, label)
+                .is_some(),
+            "{label}"
+        );
+    }
+    // Draft/ban is off and this is a duel.
+    assert!(
+        harness
+            .query_by_role_and_label(Role::SpinButton, "Bans per player")
+            .is_none()
+    );
+    assert!(
+        harness
+            .query_by_role_and_label(Role::SpinButton, "Points to win")
+            .is_none()
+    );
+    assert_eq!(
+        value_of(&harness, "Gold per round").as_deref(),
+        Some("200 x round")
+    );
+    press_on_setting(&mut harness, "Packs per round", Key::ArrowRight);
+    let sent = match_settings_sent(&harness);
+    assert_eq!(
+        sent.last().map(|settings| settings.packs_per_round),
+        Some(4)
+    );
+
+    let mut changed = settings(WALLS_OFF, false, AiBuilder::Random);
+    changed.packs_per_round = 4;
+    changed.longest_battle_s = 180;
+    let shown = view_with_settings(&view, changed);
+    let harness = self::harness(&shown);
+    assert!(has_text(
+        &harness,
+        "More settings (Packs per round 4, Longest battle 3 min)"
+    ));
+}
+
+/// Starting life points: Custom shows a number field; a typed value is
+/// clamped to 1 to 10,000.
+#[test]
+fn section_10_3_custom_starting_life_points_are_clamped() {
+    let mut high = settings(WALLS_OFF, false, AiBuilder::Random);
+    high.starting_lp = 5_000;
+    let view = view_with_settings(&host_online(Err(StartBlocked::NotAllReady)), high);
+    let mut harness = harness(&view);
+    open_more(&mut harness);
+    assert_eq!(
+        value_of(&harness, "Starting life points").as_deref(),
+        Some("5,000")
+    );
+    press_on_setting(&mut harness, "Starting life points", Key::ArrowRight);
+    assert_eq!(
+        value_of(&harness, "Starting life points").as_deref(),
+        Some("Custom")
+    );
+    assert!(
+        match_settings_sent(&harness).is_empty(),
+        "Custom alone sends nothing"
+    );
+    let field = harness.get_by_role_and_label(Role::TextInput, "Life points (1 to 10,000)");
+    field.focus();
+    harness.run_ok();
+    harness
+        .get_by_role_and_label(Role::TextInput, "Life points (1 to 10,000)")
+        .type_text("0");
+    harness.run_ok();
+    press(&mut harness, Modifiers::NONE, Key::Enter);
+    let sent = match_settings_sent(&harness);
+    assert_eq!(
+        sent.last().map(|settings| settings.starting_lp),
+        Some(10_000)
+    );
+}
+
+/// In a free-for-all, Points to win stands in place of the starting life
+/// points; with Draft/ban on, Bans per player shows.
+#[test]
+fn section_10_3_points_in_a_free_for_all_and_bans_with_draft_ban() {
+    let view = host_free_for_all();
+    let mut harness = harness(&view);
+    open_more(&mut harness);
+    assert_eq!(
+        value_of(&harness, "Points to win").as_deref(),
+        Some("3,000")
+    );
+    assert!(
+        harness
+            .query_by_role_and_label(Role::SpinButton, "Starting life points")
+            .is_none()
+    );
+    let banning = host_round_robin();
+    let mut harness = self::harness(&banning);
+    open_more(&mut harness);
+    assert_eq!(value_of(&harness, "Bans per player").as_deref(), Some("2"));
+    press_on_setting(&mut harness, "Bans per player", Key::ArrowRight);
+    let sent = match_settings_sent(&harness);
+    assert_eq!(
+        sent.last().map(|settings| settings.bans_per_player),
+        Some(3)
     );
 }

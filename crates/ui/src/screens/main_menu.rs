@@ -286,6 +286,7 @@ fn draw_menu(context: &mut ScreenContext<'_, '_>, state: &mut State) -> Rect {
                     let host = ui.add_enabled(hosting != HostingState::Starting, full(text(&HOST)));
                     focus::scroll_into_view(&host);
                     if host.clicked() {
+                        commands.push(remember(input.settings));
                         commands.push(Command::Host {
                             name: state.name.clone(),
                         });
@@ -295,6 +296,7 @@ fn draw_menu(context: &mut ScreenContext<'_, '_>, state: &mut State) -> Rect {
                         let retry = ui.button(text(&RETRY));
                         focus::scroll_into_view(&retry);
                         if retry.clicked() {
+                            commands.push(remember(input.settings));
                             commands.push(Command::Host {
                                 name: state.name.clone(),
                             });
@@ -308,6 +310,7 @@ fn draw_menu(context: &mut ScreenContext<'_, '_>, state: &mut State) -> Rect {
                     let ai = ui.add(full(text(&PLAY_AI)));
                     focus::scroll_into_view(&ai);
                     if ai.clicked() {
+                        commands.push(remember(input.settings));
                         commands.push(Command::PlayAgainstAi {
                             name: state.name.clone(),
                         });
@@ -395,6 +398,14 @@ fn draw_menu(context: &mut ScreenContext<'_, '_>, state: &mut State) -> Rect {
 }
 
 /// The game version in the lower right corner, in small muted text.
+/// Section 12.11 (A142): hands the session the host's remembered match
+/// settings from the settings file, before a lobby opens.
+fn remember(settings: &settings::Settings) -> Command {
+    Command::Remember(Box::new(super::lobby::remembered::remembered_settings(
+        &settings.lobby,
+    )))
+}
+
 fn draw_version(context: &mut ScreenContext<'_, '_>) {
     let words = fill(&VERSION, &[(NUMBER, context.input.app.game_version)]);
     let corner = context.ui.max_rect().shrink(PANEL_MARGIN_POINTS);

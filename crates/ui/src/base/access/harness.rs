@@ -1032,7 +1032,7 @@ impl SampleMatch {
 /// The Ban phase with nothing picked: the simplest phase of a match view.
 pub(crate) fn ban_phase() -> session::view::PhaseView<'static> {
     session::view::PhaseView::Ban(session::view::BanView {
-        timer_left_ms: 30_000,
+        timer_left_ms: Some(30_000),
         picks: &[],
         stage: session::view::BanStage::Choosing,
     })

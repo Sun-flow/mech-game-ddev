@@ -98,7 +98,7 @@ impl Match {
         };
         BanView {
             // The ban phase always has its timer (section 4.2).
-            timer_left_ms: ban.exchange.timer_left_ms.unwrap_or(0),
+            timer_left_ms: ban.exchange.timer_left_ms,
             picks: &ban.picks,
             stage,
         }

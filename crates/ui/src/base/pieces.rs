@@ -822,9 +822,7 @@ pub fn lp_strip(
         &OF_POINTS,
         &[(
             NUMBER,
-            &thousands(i64::from(
-                sim::data::rule_constants().free_for_all_winning_points,
-            )),
+            &thousands(i64::from(view.state.rules.points_to_win)),
         )],
     );
     let right_to_left = !ui.layout().prefer_right_to_left();

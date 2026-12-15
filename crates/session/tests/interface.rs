@@ -656,7 +656,7 @@ fn section_4_1_every_state_of_the_state_machine_has_a_view() {
     let picks = [UnitKind::Sniper];
 
     let ban = PhaseView::Ban(BanView {
-        timer_left_ms: 30_000,
+        timer_left_ms: Some(30_000),
         picks: &picks,
         stage: BanStage::Choosing,
     });
@@ -759,7 +759,7 @@ fn section_5_4_the_view_names_the_local_slot() {
     let in_match = match_view(
         &state,
         PhaseView::Ban(BanView {
-            timer_left_ms: 30_000,
+            timer_left_ms: Some(30_000),
             picks: &picks,
             stage: BanStage::Confirmed,
         }),
@@ -992,7 +992,7 @@ fn section_13_7_the_status_and_result_code_for_the_debug_overlay() {
     let mut view = match_view(
         &state,
         PhaseView::Ban(BanView {
-            timer_left_ms: 30_000,
+            timer_left_ms: Some(30_000),
             picks: &picks,
             stage: BanStage::Choosing,
         }),

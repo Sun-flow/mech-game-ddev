@@ -138,13 +138,13 @@ const HALCYON_FIRST: u32 = (1 << UnitId::COUNTER_BITS) | 1;
 /// longest battle, 2,700 ticks at 30 a second, R8.15 and R6.4).
 #[test]
 fn section_10_6_the_battle_clock_counts_down_from_1_30() {
-    assert_eq!(clock(battle_clock_ms(0)), "1:30");
-    assert_eq!(clock(battle_clock_ms(1)), "1:30");
-    assert_eq!(clock(battle_clock_ms(30)), "1:29");
+    assert_eq!(clock(battle_clock_ms(0, 2_700)), "1:30");
+    assert_eq!(clock(battle_clock_ms(1, 2_700)), "1:30");
+    assert_eq!(clock(battle_clock_ms(30, 2_700)), "1:29");
     // Tick 690: 2,010 ticks left, 67 s.
-    assert_eq!(clock(battle_clock_ms(690)), "1:07");
-    assert_eq!(clock(battle_clock_ms(2700)), "0:00");
-    assert_eq!(clock(battle_clock_ms(5000)), "0:00");
+    assert_eq!(clock(battle_clock_ms(690, 2_700)), "1:07");
+    assert_eq!(clock(battle_clock_ms(2700, 2_700)), "0:00");
+    assert_eq!(clock(battle_clock_ms(5000, 2_700)), "0:00");
 }
 
 /// R7.18: the speeds step 1, 2, 4 and stop at the ends.

@@ -14,8 +14,8 @@ use toml::{Table, Value};
 use crate::actions::Action;
 use crate::bindings::{Bindings, KeyChord};
 use crate::values::{
-    DiagLevel, DisplayMode, EventLevel, FILE_VERSION, HealthBars, Settings, TeamPatterns,
-    is_display_name,
+    DiagLevel, DisplayMode, EventLevel, FILE_VERSION, HealthBars, LobbyAiBuilder, LobbyMode,
+    LobbyTable, LobbyTables, Settings, TeamPatterns, is_display_name,
 };
 
 /// The name of the temporary file a save is written to before it replaces the
@@ -44,6 +44,22 @@ const EVENT_LEVELS: [(&str, EventLevel); 2] = [
     ("normal", EventLevel::Normal),
     ("detail", EventLevel::Detail),
 ];
+const AI_BUILDERS: [(&str, LobbyAiBuilder); 2] = [
+    ("random", LobbyAiBuilder::Random),
+    ("counter", LobbyAiBuilder::Counter),
+];
+
+/// The `[lobby.*]` tables (section 12.11, A142): each table's name under
+/// `[lobby]`, whether it is a lobby against the AI, and its mode.
+const LOBBY_TABLES: [(&str, bool, LobbyMode); 6] = [
+    ("online_duel", false, LobbyMode::Duel),
+    ("online_ffa", false, LobbyMode::Ffa),
+    ("online_rr", false, LobbyMode::Rr),
+    ("ai_duel", true, LobbyMode::Duel),
+    ("ai_ffa", true, LobbyMode::Ffa),
+    ("ai_rr", true, LobbyMode::Rr),
+];
+
 const DIAG_LEVELS: [(&str, DiagLevel); 4] = [
     ("error", DiagLevel::Error),
     ("warn", DiagLevel::Warn),
@@ -130,6 +146,7 @@ fn parse_noting(text: &str) -> Result<Parsed, FileError> {
     read_interface(&group(&root, "interface"), &mut settings);
     let display_name_replaced = read_network(&group(&root, "network"), &mut settings);
     read_logging(&group(&root, "logging"), &mut settings);
+    read_lobby(&group(&root, "lobby"), &mut settings.lobby);
     settings.clamp();
     Ok(Parsed {
         settings,
@@ -243,6 +260,52 @@ fn read_logging(table: &Table, settings: &mut Settings) {
     logging.log_dir = read_string(table, "log_dir", &logging.log_dir);
     logging.network_diagnostics =
         read_bool(table, "network_diagnostics", logging.network_diagnostics);
+}
+
+/// The `[lobby.*]` tables: a table that is missing, or is not a table,
+/// stays `None`; within one, a key that is missing or of the wrong type is
+/// `None`.
+fn read_lobby(table: &Table, tables: &mut LobbyTables) {
+    for (name, against_ai, mode) in LOBBY_TABLES {
+        let Some(entries) = table.get(name).and_then(Value::as_table) else {
+            continue;
+        };
+        let number = |key: &str| {
+            entries
+                .get(key)
+                .and_then(Value::as_integer)
+                .map(|value| u32::try_from(value.clamp(0, i64::from(u32::MAX))).unwrap_or(u32::MAX))
+        };
+        let flag = |key: &str| entries.get(key).and_then(Value::as_bool);
+        let ai_builder = entries
+            .get("ai_builder")
+            .and_then(Value::as_str)
+            .and_then(|text| {
+                AI_BUILDERS
+                    .iter()
+                    .find(|(name, _)| *name == text)
+                    .map(|&(_, builder)| builder)
+            });
+        let read = LobbyTable {
+            walls: number("walls"),
+            draft_ban: flag("draft_ban"),
+            ai_builder,
+            build_timer_s: number("build_timer_s"),
+            last_player_timer: flag("last_player_timer"),
+            starting_lp: number("starting_lp"),
+            points_to_win: number("points_to_win"),
+            bans_per_player: number("bans_per_player"),
+            gold_per_round: number("gold_per_round"),
+            packs_per_round: number("packs_per_round"),
+            longest_battle_s: number("longest_battle_s"),
+        };
+        let slots = if against_ai {
+            &mut tables.against_ai
+        } else {
+            &mut tables.online
+        };
+        slots[mode as usize] = Some(read);
+    }
 }
 
 /// One slot as the file writes it: `""` is an empty slot. `None` for text
@@ -366,6 +429,18 @@ const COMMENTS: &[(&str, &str)] = &[
     ("event_level", "# \"normal\", \"detail\""),
     ("diag_level", "# \"error\", \"warn\", \"info\", \"debug\""),
     ("log_dir", "# \"\" is the default folder"),
+    (
+        "walls",
+        "# the walls setting of R16.1: 0 off, 6 random, or a wall layout the mode allows",
+    ),
+    ("ai_builder", "# \"random\", \"counter\""),
+    ("build_timer_s", "# 30, 60, 90, 120, 180, or 0 for No limit"),
+    ("starting_lp", "# 1 to 10,000"),
+    ("points_to_win", "# 2000, 3000, 5000"),
+    ("bans_per_player", "# 1 to 3"),
+    ("gold_per_round", "# 150, 200, 300"),
+    ("packs_per_round", "# 2 to 5"),
+    ("longest_battle_s", "# 90, 120, 180"),
 ];
 
 /// One value of the settings file, as plain data: what another crate needs
@@ -472,6 +547,58 @@ pub fn to_groups(settings: &Settings) -> Vec<(&'static str, Vec<(String, FileVal
     ]
 }
 
+/// The `[lobby.*]` tables the settings hold, as groups named
+/// `lobby.online_duel` and so on, in the order of section 12.11, each with
+/// the keys it has. [`to_groups`] leaves them out: they are not settings of
+/// the settings screen.
+pub fn lobby_groups(settings: &Settings) -> Vec<(&'static str, Vec<(String, FileValue)>)> {
+    const NAMES: [&str; 6] = [
+        "lobby.online_duel",
+        "lobby.online_ffa",
+        "lobby.online_rr",
+        "lobby.ai_duel",
+        "lobby.ai_ffa",
+        "lobby.ai_rr",
+    ];
+    let tables = settings
+        .lobby
+        .online
+        .iter()
+        .chain(&settings.lobby.against_ai);
+    NAMES
+        .into_iter()
+        .zip(tables)
+        .filter_map(|(name, table)| {
+            let table = table.as_ref()?;
+            let number = |value: Option<u32>| value.map(FileValue::Integer);
+            let flag = |value: Option<bool>| value.map(FileValue::Bool);
+            let values = [
+                ("walls", number(table.walls)),
+                ("draft_ban", flag(table.draft_ban)),
+                (
+                    "ai_builder",
+                    table
+                        .ai_builder
+                        .map(|builder| choice(&AI_BUILDERS, builder)),
+                ),
+                ("build_timer_s", number(table.build_timer_s)),
+                ("last_player_timer", flag(table.last_player_timer)),
+                ("starting_lp", number(table.starting_lp)),
+                ("points_to_win", number(table.points_to_win)),
+                ("bans_per_player", number(table.bans_per_player)),
+                ("gold_per_round", number(table.gold_per_round)),
+                ("packs_per_round", number(table.packs_per_round)),
+                ("longest_battle_s", number(table.longest_battle_s)),
+            ];
+            let entries = values
+                .into_iter()
+                .filter_map(|(key, value)| Some((key.to_string(), value?)))
+                .collect();
+            Some((name, entries))
+        })
+        .collect()
+}
+
 /// A value as the file writes it; a table is written by [`to_toml`].
 fn written(value: &FileValue) -> String {
     match value {
@@ -493,7 +620,10 @@ pub fn to_toml(settings: &Settings) -> String {
         found.map_or("", |&(_, comment)| comment)
     };
     let mut text = format!("version = {FILE_VERSION}\n");
-    for (group, entries) in to_groups(settings) {
+    for (group, entries) in to_groups(settings)
+        .into_iter()
+        .chain(lobby_groups(settings))
+    {
         text.push_str(&format!("\n[{group}]\n"));
         for (key, value) in &entries {
             let FileValue::Table(bindings) = value else {

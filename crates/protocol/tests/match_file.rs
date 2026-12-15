@@ -172,11 +172,11 @@ fn section_13_3_minimal_file_bytes() {
     let mut payload = vec![1, b'v'];
     payload.extend_from_slice(&[0xEE; 16]);
     payload.extend_from_slice(&[
-        1,   // layout
-        0,   // walls
-        0,   // draft_ban
-        0,   // ai_builder
-        60, 0, 0xB8, 0x17, 0xB8, 0x17, 2, 0xC8, 0x01, 3, 90, // the settings of section 4.4
+        1, // layout
+        0, // walls
+        0, // draft_ban
+        0, // ai_builder
+        60, 0, 0xB8, 0x17, 0xB8, 0x17, 2, 0xC8, 0x01, 3, 90,  // the settings of section 4.4
         0,   // walls_in_use
         0,   // seats
         0,   // bans

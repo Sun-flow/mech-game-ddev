@@ -199,11 +199,12 @@ pub(crate) const SPEEDS: [BattleSpeed; 3] = [BattleSpeed::X1, BattleSpeed::X2, B
 // Numbers.
 // ---------------------------------------------------------------------------
 
-/// Section 10.6: the battle clock counts down from 1:30 in battle time:
-/// what is left of the longest battle after `tick` ticks, in milliseconds.
-pub(crate) fn battle_clock_ms(tick: u32) -> u64 {
+/// Section 10.6: the battle clock counts down from the match's longest
+/// battle (1:30 to start; A142) in battle time: what is left of
+/// `longest_ticks` after `tick` ticks, in milliseconds.
+pub(crate) fn battle_clock_ms(tick: u32, longest_ticks: u32) -> u64 {
     let constants = sim::data::rule_constants();
-    let left = u64::from(constants.longest_battle_ticks.saturating_sub(tick));
+    let left = u64::from(longest_ticks.saturating_sub(tick));
     left * 1000 / u64::from(constants.ticks_per_second.max(1))
 }
 
@@ -329,7 +330,11 @@ pub fn top_bar(
                 .small()
                 .color(colour(COLOURS.muted_text)),
         );
-        ui.label(clock(battle_clock_ms(tick)));
+        let longest = match &view.place {
+            Place::Match(in_match) => in_match.state.rules.longest_battle_ticks,
+            _ => sim::data::rule_constants().longest_battle_ticks,
+        };
+        ui.label(clock(battle_clock_ms(tick, longest)));
         if let Place::Match(in_match) = &view.place
             && in_match.round_robin.is_some()
         {

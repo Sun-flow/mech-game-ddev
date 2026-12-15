@@ -29,7 +29,7 @@ use session::match_flow::half_turned;
 use session::view::{BuildStage, BuildView, MatchView, PhaseView, Place};
 use session::{Command, DraftEdit, EditRefusal};
 use settings::{Action, Bindings};
-use sim::data::{layout, pack, rule_constants};
+use sim::data::{layout, pack};
 use sim::rules::army_value;
 use sim::state::stats_with_techs;
 use sim::{Direction, Fx, MatchState, PackId, RoundPlan, SeatRow, Slot, Tech, UnitKind, Vec2};
@@ -574,8 +574,8 @@ impl State {
 
     /// Says why something cannot be bought, in place of the hint line, for
     /// 5 seconds or until the next edit (section 10.5, "Cannot buy"; Q129).
-    fn say(&mut self, refusal: EditRefusal, now_ms: u64) {
-        if let Some(words) = refusal_words(refusal) {
+    fn say(&mut self, refusal: EditRefusal, packs_most: u32, now_ms: u64) {
+        if let Some(words) = refusal_words(refusal, packs_most) {
             self.notice = Some(Notice {
                 words,
                 since_ms: now_ms,
@@ -697,7 +697,7 @@ impl State {
             return;
         }
         if let Err(refusal) = build.can_buy(kind) {
-            self.say(refusal, now_ms);
+            self.say(refusal, build.state().rules.packs_per_round, now_ms);
             return;
         }
         let before: Vec<PackId> = build
@@ -711,7 +711,7 @@ impl State {
                 self.drag = None;
                 self.awaiting_new_pack = Some(before);
             }
-            Err(refusal) => self.say(refusal, now_ms),
+            Err(refusal) => self.say(refusal, build.state().rules.packs_per_round, now_ms),
         }
     }
 
@@ -731,7 +731,7 @@ impl State {
             return;
         }
         if let Err(refusal) = self.edit(out, build, DraftEdit::BuyTech { kind, tech }) {
-            self.say(refusal, now_ms);
+            self.say(refusal, build.state().rules.packs_per_round, now_ms);
         }
     }
 }
@@ -786,13 +786,11 @@ pub(crate) fn unit_count(kind: UnitKind) -> String {
 
 /// Why a pack or a tech cannot be bought, in the words of section 10.5,
 /// "Cannot buy"; `None` for a refusal the screen does not say in words.
-fn refusal_words(refusal: EditRefusal) -> Option<String> {
+/// `packs_most` is the match's packs per round (A142).
+fn refusal_words(refusal: EditRefusal, packs_most: u32) -> Option<String> {
     let words = match refusal {
         EditRefusal::NotEnoughGold => text(&texts::NOT_ENOUGH_GOLD).to_string(),
-        EditRefusal::PackLimit => fill(
-            &texts::PACK_LIMIT,
-            &[(NUMBER, &rule_constants().packs_per_round.to_string())],
-        ),
+        EditRefusal::PackLimit => fill(&texts::PACK_LIMIT, &[(NUMBER, &packs_most.to_string())]),
         EditRefusal::NoRoom => text(&texts::NO_ROOM).to_string(),
         _ => return None,
     };

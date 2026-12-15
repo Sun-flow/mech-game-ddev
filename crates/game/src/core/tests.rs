@@ -469,7 +469,7 @@ impl Rig {
     fn ban_timer_ms(&self) -> u32 {
         match &self.core.session.view().place {
             Place::Match(in_match) => match &in_match.phase {
-                PhaseView::Ban(ban) => ban.timer_left_ms,
+                PhaseView::Ban(ban) => ban.timer_left_ms.expect("a ban timer"),
                 _ => panic!("not in a ban phase"),
             },
             _ => panic!("not in a match"),

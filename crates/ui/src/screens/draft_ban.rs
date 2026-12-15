@@ -63,7 +63,7 @@ texts! {
     pub const TEXT;
 
     /// Section 10.4: the heading.
-    pub(crate) const HEADING: TextEntry = entry("draft_ban.heading", "Choose up to 2 kinds to ban");
+    pub(crate) const HEADING: TextEntry = entry("draft_ban.heading", "Choose up to M kinds to ban");
 
     /// A card's tier, and the heading of a row of cards.
     pub(crate) const TIER: TextEntry = entry("draft_ban.tier", "Tier N");
@@ -72,10 +72,10 @@ texts! {
     pub(crate) const BANNED: TextEntry = entry("draft_ban.banned", "BANNED");
 
     /// Section 10.4: the count of the local player's picks.
-    pub(crate) const YOUR_BANS: TextEntry = entry("draft_ban.your_bans", "Your bans: N / 2");
+    pub(crate) const YOUR_BANS: TextEntry = entry("draft_ban.your_bans", "Your bans: N / M");
 
     /// Section 10.4, "Choosing": a third pick is refused with this.
-    pub(crate) const BAN_LIMIT: TextEntry = entry("draft_ban.ban_limit", "You can ban 2");
+    pub(crate) const BAN_LIMIT: TextEntry = entry("draft_ban.ban_limit", "You can ban M");
 
     /// Section 10.4: the button that confirms the picks.
     pub(crate) const CONFIRM: TextEntry = entry("draft_ban.confirm", "Confirm bans");
@@ -217,6 +217,8 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
         &view.online.waiting_for,
         &[],
     );
+    // Section 4.4 (A142): the bans per player of the match's settings.
+    let most = in_match.state.rules.bans_per_player.to_string();
     let parts = Parts {
         in_match,
         looks: context.looks,
@@ -230,12 +232,15 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
             ui.add_space(ITEM_SPACING_POINTS);
             let shown = ui
                 .vertical_centered(|ui| {
-                    ui.label(RichText::new(text(&HEADING)).heading());
+                    ui.label(RichText::new(fill(&HEADING, &[("M", &most)])).heading());
                     // Section 10.1, "Times" (Q300): its warning for the
                     // last 10 seconds.
-                    phase_timer(ui, u64::from(ban.timer_left_ms), |time| {
-                        time.heading().color(colour(COLOURS.accent))
-                    });
+                    // R4.1: no timer when the build timer is No limit.
+                    if let Some(left) = ban.timer_left_ms {
+                        phase_timer(ui, u64::from(left), |time| {
+                            time.heading().color(colour(COLOURS.accent))
+                        });
+                    }
                     cards(ui, parts, ban, state)
                 })
                 .inner;
@@ -245,7 +250,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
             ui.add_space(ITEM_SPACING_POINTS);
             ui.scope(|ui| {
                 ui.set_max_width(ui.available_width() - PANEL_MARGIN_POINTS);
-                footer(ui, ban, shown, state, commands);
+                footer(ui, ban, shown, state, &most, commands);
             });
         });
 }
@@ -387,7 +392,7 @@ fn cards(ui: &mut Ui, parts: Parts<'_, '_>, ban: &BanView<'_>, state: &mut State
     }
     state.card_rects = rects;
     if let Some(kind) = toggled {
-        state.toggle(kind, ban);
+        state.toggle(kind, ban, parts.in_match.state.rules.bans_per_player);
     }
     let current = kinds
         .get(state.cards.current())
@@ -401,8 +406,8 @@ impl State {
     /// than 2 are picked; a third pick is refused with "You can ban 2"
     /// (section 10.4). The command goes out from the footer, which holds the
     /// frame's output.
-    fn toggle(&mut self, kind: UnitKind, ban: &BanView<'_>) {
-        let limit = usize::try_from(sim::data::rule_constants().bans_per_player).unwrap_or(2);
+    fn toggle(&mut self, kind: UnitKind, ban: &BanView<'_>, most: u32) {
+        let limit = usize::try_from(most).unwrap_or(2);
         if ban.picks.contains(&kind) || ban.picks.len() < limit {
             self.refused = false;
             self.pending = Some(kind);
@@ -615,6 +620,7 @@ fn footer(
     ban: &BanView<'_>,
     kind: UnitKind,
     state: &State,
+    most: &str,
     commands: &mut Vec<Command>,
 ) {
     ui.horizontal_wrapped(|ui| {
@@ -625,10 +631,14 @@ fn footer(
     let choosing = matches!(ban.stage, BanStage::Choosing);
     ui.horizontal(|ui| {
         ui.add_space(PANEL_MARGIN_POINTS);
-        ui.label(fill(&YOUR_BANS, &[(NUMBER, &ban.picks.len().to_string())]));
+        ui.label(fill(
+            &YOUR_BANS,
+            &[(NUMBER, &ban.picks.len().to_string()), ("M", most)],
+        ));
         if state.refused && choosing {
             ui.add_space(ITEM_SPACING_POINTS);
-            ui.label(RichText::new(text(&BAN_LIMIT)).color(colour(COLOURS.warning)));
+            let limit = fill(&BAN_LIMIT, &[("M", most)]);
+            ui.label(RichText::new(limit).color(colour(COLOURS.warning)));
         }
     });
     ui.horizontal(|ui| {

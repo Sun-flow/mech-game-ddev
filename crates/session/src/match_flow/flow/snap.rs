@@ -59,8 +59,8 @@ pub(crate) enum Step {
         confirmed: bool,
         /// Whether the bans were applied and are shown (R7.9).
         shown: bool,
-        /// What is left of the phase's timer.
-        timer_left_ms: u32,
+        /// What is left of the phase's timer; `None` without one (R4.1).
+        timer_left_ms: Option<u32>,
     },
     /// Build n and Reveal n.
     Build {

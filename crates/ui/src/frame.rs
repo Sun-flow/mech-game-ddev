@@ -459,6 +459,17 @@ pub enum AppRequest {
     /// Section 10.2, Display name: save the name in the settings file at
     /// once.
     SaveDisplayName(String),
+    /// Section 12.11 (A142): the local player, as host or against the AI,
+    /// started a match: write these settings to the table of that kind of
+    /// lobby and mode.
+    RememberMatchSettings {
+        /// A lobby against the AI, not an online one.
+        against_ai: bool,
+        /// The lobby's mode.
+        mode: settings::LobbyMode,
+        /// The settings the match started with.
+        settings: protocol::message::MatchSettings,
+    },
     /// Section 10.2: the next key press or click clears the main menu's
     /// message line. `game` forgets its own notice; the session's is
     /// cleared with `Command::DismissNotice`.

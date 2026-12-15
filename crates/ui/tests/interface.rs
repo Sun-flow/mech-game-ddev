@@ -646,6 +646,14 @@ fn every_request_a_screen_makes_of_game() {
             "10.2 Display name",
         ),
         (AppRequest::DismissNotice, "10.2 message line"),
+        (
+            AppRequest::RememberMatchSettings {
+                against_ai: false,
+                mode: settings::LobbyMode::Duel,
+                settings: protocol::message::MatchSettings::online_start(),
+            },
+            "12.11 remembered match settings",
+        ),
         (AppRequest::KeepMatchFile, "10.8 Save match file"),
         (AppRequest::KeepDisplay, "10.9 Keep"),
         (AppRequest::RevertDisplay, "10.9 Revert"),
@@ -698,6 +706,7 @@ fn every_request_a_screen_makes_of_game() {
             | AppRequest::ReadClipboard
             | AppRequest::SaveDisplayName(_)
             | AppRequest::DismissNotice
+            | AppRequest::RememberMatchSettings { .. }
             | AppRequest::ApplySettings(_)
             | AppRequest::KeepMatchFile
             | AppRequest::KeepDisplay

@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use settings::file::{BAD_FILE_NAME, FILE_NAME, default_path, load, parse, save, to_toml};
 use settings::{
     Action, Bindings, DiagLevel, DisplayMode, EventLevel, FileError, HealthBars, KeyChord,
-    ResetReason, Settings, TeamPatterns,
+    LobbyAiBuilder, LobbyMode, LobbyTable, ResetReason, Settings, TeamPatterns,
 };
 
 fn chord(text: &str) -> KeyChord {
@@ -897,4 +897,71 @@ fn the_groups_of_the_file_as_plain_data() {
             Slots(["KeyY".to_string(), String::new()])
         )])
     );
+}
+
+/// Section 12.11 (A142): the block of a `[lobby]` table in the spec.
+const LOBBY_BLOCK: &str = r#"[lobby.online_duel]
+walls = 0                    # the walls setting of R16.1: 0 off, 6 random, or a wall layout the mode allows
+draft_ban = false
+ai_builder = "random"        # "random", "counter"
+build_timer_s = 60           # 30, 60, 90, 120, 180, or 0 for No limit
+last_player_timer = false
+starting_lp = 3000           # 1 to 10,000
+points_to_win = 3000         # 2000, 3000, 5000
+bans_per_player = 2          # 1 to 3
+gold_per_round = 200         # 150, 200, 300
+packs_per_round = 3          # 2 to 5
+longest_battle_s = 90        # 90, 120, 180
+"#;
+
+#[test]
+fn section_12_11_a_lobby_table_is_written_as_the_spec_shows_it() {
+    let mut settings = Settings::default();
+    settings.lobby.online[LobbyMode::Duel as usize] = Some(LobbyTable {
+        walls: Some(0),
+        draft_ban: Some(false),
+        ai_builder: Some(LobbyAiBuilder::Random),
+        build_timer_s: Some(60),
+        last_player_timer: Some(false),
+        starting_lp: Some(3000),
+        points_to_win: Some(3000),
+        bans_per_player: Some(2),
+        gold_per_round: Some(200),
+        packs_per_round: Some(3),
+        longest_battle_s: Some(90),
+    });
+    let text = to_toml(&settings);
+    assert!(text.ends_with(&format!("\n{LOBBY_BLOCK}")), "{text}");
+    assert_eq!(parsed(&text), settings);
+    // A first start writes no lobby table.
+    assert!(!to_toml(&Settings::default()).contains("[lobby"));
+}
+
+#[test]
+fn section_12_11_lobby_tables_are_read_per_kind_and_mode_with_wrong_keys_left_out() {
+    let settings = parsed(
+        "[lobby.ai_ffa]\nbuild_timer_s = 0\nstarting_lp = -4\nai_builder = \"counter\"\n\
+         points_to_win = \"many\"\n\n[lobby.online_rr]\nlast_player_timer = true\n\
+         ai_builder = \"clever\"\n\n[lobby.nowhere]\nwalls = 1\n",
+    );
+    let ffa = settings.lobby.against_ai[LobbyMode::Ffa as usize]
+        .clone()
+        .expect("the ai_ffa table");
+    assert_eq!(
+        ffa,
+        LobbyTable {
+            build_timer_s: Some(0),
+            starting_lp: Some(0),
+            ai_builder: Some(LobbyAiBuilder::Counter),
+            ..LobbyTable::default()
+        }
+    );
+    let rr = settings.lobby.online[LobbyMode::Rr as usize]
+        .clone()
+        .expect("the online_rr table");
+    assert_eq!(rr.last_player_timer, Some(true));
+    assert_eq!(rr.ai_builder, None);
+    let present = |tables: &[Option<LobbyTable>; 3]| tables.iter().filter(|t| t.is_some()).count();
+    assert_eq!(present(&settings.lobby.online), 1);
+    assert_eq!(present(&settings.lobby.against_ai), 1);
 }

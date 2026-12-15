@@ -40,7 +40,7 @@ use session::{
 };
 use sim::rules::{
     MatchDecision, apply_plan, apply_round_result, begin_round, match_decision, new_match,
-    record_statistics, round_result,
+    new_match_with, record_statistics, round_result,
 };
 use sim::state::{BattleStatus, TickFrame, create_battle, step};
 use sim::{
@@ -721,9 +721,9 @@ fn r5_3_time_is_counted_from_one_update_to_the_next() {
         other => panic!("not in a match: {other:?}"),
     };
     session.update(1_000_000, Vec::new());
-    assert_eq!(timer(&session), FLOW_CONSTANTS.ban_phase_ms);
+    assert_eq!(timer(&session), Some(FLOW_CONSTANTS.ban_phase_ms));
     session.update(1_000_250, Vec::new());
-    assert_eq!(timer(&session), FLOW_CONSTANTS.ban_phase_ms - 250);
+    assert_eq!(timer(&session), Some(FLOW_CONSTANTS.ban_phase_ms - 250));
 }
 
 /// R7.10: the `walls` setting is off, one of the five layouts, or random;
@@ -847,14 +847,14 @@ fn section_4_1_the_escape_menu_pauses_the_timers_and_the_battle_against_the_ai()
     run.ok(Command::SetPaused(true));
     assert!(run.in_match(|view| view.paused));
     assert_eq!(run.step(20_000), Output::default());
-    assert_eq!(ban_timer(&run), FLOW_CONSTANTS.ban_phase_ms - 1_000);
+    assert_eq!(ban_timer(&run), Some(FLOW_CONSTANTS.ban_phase_ms - 1_000));
     // Longer than the whole phase: still nothing.
     run.step(BAN_MS);
     assert_eq!(run.phase(), Some(PhaseName::Ban));
     run.ok(Command::SetPaused(false));
     assert!(!run.in_match(|view| view.paused));
     run.step(1_000);
-    assert_eq!(ban_timer(&run), FLOW_CONSTANTS.ban_phase_ms - 2_000);
+    assert_eq!(ban_timer(&run), Some(FLOW_CONSTANTS.ban_phase_ms - 2_000));
     // The timer's end confirms the picks; the revealed bans show, then
     // Build 1.
     run.step(BAN_MS);
@@ -1790,7 +1790,11 @@ fn section_4_2_the_result_screen_ends_after_4_s_or_on_continue() {
 /// the match state after the last round.
 fn replay(file: &MatchFile) -> MatchState {
     let layout = LayoutId::from_number(file.layout).expect("a known layout");
-    let mut state = new_match(layout, WallLayoutId(file.walls_in_use));
+    let mut state = new_match_with(
+        layout,
+        WallLayoutId(file.walls_in_use),
+        file.settings.rules(),
+    );
     for round in &file.rounds {
         begin_round(&mut state);
         assert_eq!(state.round, round.round);
@@ -2396,7 +2400,11 @@ fn r8_29_the_ban_phase_picks_commits_reveals_and_bans() {
     };
     assert_eq!(
         ban(&run),
-        (FLOW_CONSTANTS.ban_phase_ms, vec![], "choosing".to_string())
+        (
+            Some(FLOW_CONSTANTS.ban_phase_ms),
+            vec![],
+            "choosing".to_string()
+        )
     );
     // The match state before round 1: round 0, no gold yet (R8.20).
     assert_eq!(run.state(), new_match(LayoutId::Duel, WallLayoutId::NONE));
@@ -2418,7 +2426,7 @@ fn r8_29_the_ban_phase_picks_commits_reveals_and_bans() {
     assert_eq!(run.refused(Command::LockIn), Refusal::NotNow);
     assert_eq!(run.refused(buy(UnitKind::Scout)), Refusal::NotNow);
     run.step(1_000);
-    assert_eq!(ban(&run).0, FLOW_CONSTANTS.ban_phase_ms - 1_000);
+    assert_eq!(ban(&run).0, Some(FLOW_CONSTANTS.ban_phase_ms - 1_000));
 
     // Confirm: commit, the AI commits, both reveal, the bans are applied.
     run.ok(Command::ConfirmBans);
@@ -3024,4 +3032,137 @@ fn section_16_9_a_match_of_ai_seats_on_the_duel_layout_is_section_13_5s() {
             .start_ai_only_match_on(LayoutId::Test8, builders),
         Err(Refusal::NotNow)
     );
+}
+
+/// R4.1 (A142): the ban phase follows the build timer: with No limit it has
+/// no timer, and waits for the picks to be confirmed.
+#[test]
+fn r4_1_with_no_limit_the_ban_phase_has_no_timer() {
+    let mut run = Run::started_with(MatchSettings {
+        draft_ban: true,
+        ..PLAIN
+    });
+    let ban_timer = |run: &Run| {
+        run.in_match(|view| match &view.phase {
+            PhaseView::Ban(ban) => ban.timer_left_ms,
+            other => panic!("not in the ban phase: {other:?}"),
+        })
+    };
+    assert_eq!(ban_timer(&run), None);
+    for _ in 0..10 {
+        run.step(BUILD_MS);
+    }
+    assert_eq!(ban_timer(&run), None);
+    assert_eq!(run.phase(), Some(PhaseName::Ban));
+}
+
+/// R4.3 and R8.29 (A142): the match's settings give the starting life
+/// points, the gold, the packs per round and the bans per player.
+#[test]
+fn r4_3_the_match_reads_its_numbers_from_the_settings() {
+    let mut run = Run::started_with(MatchSettings {
+        starting_lp: 1_500,
+        gold_per_round: 300,
+        packs_per_round: 2,
+        ..PLAIN
+    });
+    let state = run.state();
+    assert!(state.players.iter().all(|player| player.lp == 1_500));
+    assert!(state.players.iter().all(|player| player.gold == 300));
+    // Two Chaff packs cost 2 x 20; a third is over the 2 packs per round.
+    run.ok(buy(UnitKind::Chaff));
+    run.ok(buy(UnitKind::Chaff));
+    assert_eq!(
+        run.refused(buy(UnitKind::Chaff)),
+        Refusal::Draft(session::EditRefusal::PackLimit)
+    );
+
+    let mut run = Run::started_with(MatchSettings {
+        draft_ban: true,
+        bans_per_player: 1,
+        build_timer_s: 60,
+        ..PLAIN
+    });
+    run.ok(Command::ToggleBan(UnitKind::Sniper));
+    assert_eq!(
+        run.refused(Command::ToggleBan(UnitKind::Chaff)),
+        Refusal::BanLimit
+    );
+}
+
+/// Section 12.11 (A142): a lobby opens with the settings remembered for its
+/// kind and mode; the mode chosen takes its own; remembered settings that
+/// are not all valid are not used.
+#[test]
+fn section_12_11_a_lobby_opens_with_the_remembered_settings() {
+    let settings_of = |run: &Run| match run.session.view().place {
+        Place::Lobby(lobby) => lobby.lobby.settings,
+        other => panic!("not in the lobby: {other:?}"),
+    };
+    let duel = MatchSettings {
+        build_timer_s: 120,
+        starting_lp: 5_000,
+        ..MatchSettings::against_ai_start()
+    };
+    let free_for_all = MatchSettings {
+        walls: 8,
+        points_to_win: 2_000,
+        ..MatchSettings::against_ai_start()
+    };
+    let mut run = Run::new();
+    run.ok(Command::Remember(Box::new(session::RememberedSettings {
+        online: [None; 3],
+        against_ai: [Some(duel), Some(free_for_all), None],
+    })));
+    run.ok(Command::PlayAgainstAi {
+        name: "Player 1".to_string(),
+    });
+    assert_eq!(settings_of(&run), duel);
+    run.ok(Command::SetLayout(LayoutId::Ffa4));
+    assert_eq!(settings_of(&run), free_for_all);
+    // No table for the round robin: the lobby keeps what it has, with a
+    // walls setting the mode does not allow made off.
+    run.ok(Command::SetLayout(LayoutId::Rr8));
+    assert_eq!(
+        settings_of(&run),
+        MatchSettings {
+            walls: 0,
+            ..free_for_all
+        }
+    );
+
+    let mut run = Run::new();
+    let broken = MatchSettings {
+        packs_per_round: 9,
+        ..duel
+    };
+    run.ok(Command::Remember(Box::new(session::RememberedSettings {
+        online: [None; 3],
+        against_ai: [Some(broken), None, None],
+    })));
+    run.ok(Command::PlayAgainstAi {
+        name: "Player 1".to_string(),
+    });
+    assert_eq!(settings_of(&run), PLAIN);
+}
+
+/// R4.3 and section 13.3 (A142): a match file of a match with other
+/// numbers replays to the same digests with `sim` alone, from the settings
+/// it records.
+#[test]
+fn r4_3_a_match_file_with_other_numbers_replays_the_same() {
+    let settings = MatchSettings {
+        starting_lp: 1_500,
+        gold_per_round: 300,
+        packs_per_round: 5,
+        longest_battle_s: 120,
+        ..PLAIN
+    };
+    let mut run = Run::started_with(settings);
+    run.quick_round();
+    let file = run.quick_round();
+    assert_eq!(file.settings, settings);
+    let replayed = replay(&file);
+    assert_eq!(replayed.rules, settings.rules());
+    assert_eq!(replayed.round, 2);
 }
