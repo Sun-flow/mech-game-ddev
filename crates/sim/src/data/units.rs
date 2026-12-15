@@ -87,7 +87,7 @@ static UNIT_STATS: [UnitStats; UnitKind::COUNT] = [
         projectile_speed: whole(500),
         move_speed: whole(80),
         radius: whole(10),
-        armour: whole(10),
+        armour: whole(0),
         splash_radius: whole(0),
         barrier_radius: whole(0),
         barrier_hp: whole(0),
@@ -277,7 +277,7 @@ mod tests {
         [
             row(UnitKind::Striker, 600, 220, 200, 0, (5, 4), Some(Bullet), 400, 120, 10, 0, 0, 0, 0),
             row(UnitKind::Sentinel, 2200, 100, 80, 0, (4, 5), None, 0, 65, 20, 60, 20, 0, 0),
-            row(UnitKind::Ranger, 850, 200, 300, 0, (3, 4), Some(Laser), 500, 80, 10, 10, 0, 0, 0),
+            row(UnitKind::Ranger, 850, 200, 300, 0, (3, 4), Some(Laser), 500, 80, 10, 0, 0, 0, 0),
             row(UnitKind::Scout, 350, 80, 100, 0, (3, 2), Some(Bullet), 300, 190, 8, 0, 0, 0, 0),
             row(UnitKind::Bruiser, 1500, 160, 100, 0, (1, 1), None, 0, 90, 15, 25, 25, 0, 0),
             row(UnitKind::Artillery, 800, 450, 450, 150, (2, 5), Some(Rocket), 300, 50, 15, 0, 45, 0, 0),
