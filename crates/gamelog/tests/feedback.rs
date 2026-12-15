@@ -54,6 +54,7 @@ fn match_file(id: MatchId, rounds: &[u32]) -> Vec<u8> {
             walls: 0,
             draft_ban: false,
             ai_builder: AiBuilder::Random,
+            ..MatchSettings::online_start()
         },
         walls_in_use: 0,
         seats: Vec::new(),

@@ -47,6 +47,11 @@ pub enum Command {
     /// Section 10.2: the next key press or click clears the main menu's
     /// message line.
     DismissNotice,
+    /// Section 12.11 (A142): the host's remembered match settings, as the
+    /// settings file holds them. A lobby this client opens, and a lobby
+    /// whose Mode changes, starts from them (section 4.4). The interface
+    /// gives them before Host and Play against the AI.
+    Remember(Box<RememberedSettings>),
 
     /// Lobby, Team entry (section 10.3): picks the entry 1 to 8 of section
     /// 12.6. Refused when another seat holds it.
@@ -160,6 +165,7 @@ impl Command {
             | Command::SendChat(_)
             | Command::SetMuted { .. } => CommandOwner::Online,
             Command::PlayAgainstAi { .. }
+            | Command::Remember(_)
             | Command::SetColour(_)
             | Command::SetReady(_)
             | Command::SetMatchSettings(_)
@@ -217,4 +223,29 @@ pub enum SurrenderBlocked {
     /// The other player of a duel is gone, so the match is settled: "The
     /// other player has left".
     OtherPlayerLeft,
+}
+
+/// Section 12.11 (A142): the match settings a host last started a match
+/// with, per mode: duel, free-for-all, round robin, in that order (the
+/// order of [`RememberedSettings::index`]). `None` where none is
+/// remembered.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct RememberedSettings {
+    /// The lobbies this client hosts online.
+    pub online: [Option<MatchSettings>; 3],
+    /// The lobbies against the AI.
+    pub against_ai: [Option<MatchSettings>; 3],
+}
+
+impl RememberedSettings {
+    /// The place of `layout` in each list: 0 duel, 1 free-for-all, 2 round
+    /// robin; `None` for a layout no lobby offers.
+    pub fn index(layout: LayoutId) -> Option<usize> {
+        match layout {
+            LayoutId::Duel => Some(0),
+            LayoutId::Ffa4 => Some(1),
+            LayoutId::Rr8 => Some(2),
+            LayoutId::Test8 => None,
+        }
+    }
 }

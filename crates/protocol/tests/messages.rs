@@ -14,6 +14,12 @@ use protocol::message::{
     Surrender, Welcome, decode_foreign_refuse, decode_message, encode_message,
 };
 
+/// The settings of section 4.4 an online lobby starts at, after `walls`,
+/// `draft_ban` and `ai_builder`, in postcard: build timer 60, last player
+/// timer off, 3,000 LP, 3,000 points (each `u16` 3,000 as B8 17), 2 bans, 200
+/// gold (C8 01), 3 packs, 90 s.
+const STARTING_SETTINGS_BYTES: [u8; 11] = [60, 0, 0xB8, 0x17, 0xB8, 0x17, 2, 0xC8, 0x01, 3, 90];
+
 fn header_bytes(version: u16, message_type: u8, payload_len: usize) -> Vec<u8> {
     encode_header(Header {
         version,
@@ -23,9 +29,9 @@ fn header_bytes(version: u16, message_type: u8, payload_len: usize) -> Vec<u8> {
     .to_vec()
 }
 
-/// A whole message of protocol version 2 with a hand-written payload.
+/// A whole message of protocol version 3 with a hand-written payload.
 fn raw_message(message_type: u8, payload: &[u8]) -> Vec<u8> {
-    let mut bytes = header_bytes(2, message_type, payload.len());
+    let mut bytes = header_bytes(3, message_type, payload.len());
     bytes.extend_from_slice(payload);
     bytes
 }
@@ -37,6 +43,7 @@ fn two_seat_lobby() -> LobbyState {
             walls: 6,
             draft_ban: true,
             ai_builder: AiBuilder::CounterPicking,
+            ..MatchSettings::online_start()
         },
         seats: vec![
             Seat {
@@ -175,7 +182,7 @@ fn message_types_and_header_types_agree() {
         );
         let bytes = encode_message(&message);
         assert_eq!(bytes[6], number, "{message:?}");
-        assert_eq!(&bytes[0..6], &[0x4D, 0x47, 0x44, 0x31, 0x02, 0x00]);
+        assert_eq!(&bytes[0..6], &[0x4D, 0x47, 0x44, 0x31, 0x03, 0x00]);
         assert_eq!(bytes[7], 0);
         let payload_len = u32::from_le_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]);
         assert_eq!(payload_len as usize, bytes.len() - HEADER_LEN);
@@ -236,7 +243,7 @@ fn ping_bytes() {
     assert_eq!(
         bytes,
         vec![
-            0x4D, 0x47, 0x44, 0x31, 0x02, 0x00, 18, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0xAC, 0x02
+            0x4D, 0x47, 0x44, 0x31, 0x03, 0x00, 18, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0xAC, 0x02
         ]
     );
 }
@@ -260,7 +267,9 @@ fn lobby_bytes() {
         from: 0,
         lobby: two_seat_lobby(),
     }));
-    let mut payload = vec![0, 0, 6, 1, 1, 2, 0, 0, 8];
+    let mut payload = vec![0, 0, 6, 1, 1];
+    payload.extend_from_slice(&STARTING_SETTINGS_BYTES);
+    payload.extend_from_slice(&[2, 0, 0, 8]);
     payload.extend_from_slice(b"Player 1");
     payload.extend_from_slice(&[3, 1, 1, 2, 0, 0, 0]);
     assert_eq!(bytes, raw_message(4, &payload));
@@ -275,7 +284,9 @@ fn start_bytes_put_the_match_id_before_the_lobby() {
     }));
     let mut payload = vec![0];
     payload.extend_from_slice(&[0xA5; 16]);
-    payload.extend_from_slice(&[0, 6, 1, 1, 2, 0, 0, 8]);
+    payload.extend_from_slice(&[0, 6, 1, 1]);
+    payload.extend_from_slice(&STARTING_SETTINGS_BYTES);
+    payload.extend_from_slice(&[2, 0, 0, 8]);
     payload.extend_from_slice(b"Player 1");
     payload.extend_from_slice(&[3, 1, 1, 2, 0, 0, 0]);
     assert_eq!(bytes, raw_message(7, &payload));
@@ -351,12 +362,13 @@ fn small_message_bytes() {
                         walls: 0,
                         draft_ban: false,
                         ai_builder: AiBuilder::Random,
+                        ..MatchSettings::online_start()
                     },
                     seats: vec![],
                 },
             }),
             2,
-            vec![0, 1, 0, 0, 0, 0, 0],
+            [&[0, 1, 0, 0, 0, 0][..], &STARTING_SETTINGS_BYTES, &[0]].concat(),
         ),
         (
             Message::SetColour(SetColour { from: 1, colour: 5 }),
@@ -453,7 +465,7 @@ fn r7_3_fewer_bytes_than_the_header_is_truncated() {
 
 #[test]
 fn r7_3_fewer_bytes_than_the_header_says_is_truncated() {
-    let mut bytes = header_bytes(2, 18, 3);
+    let mut bytes = header_bytes(3, 18, 3);
     bytes.extend_from_slice(&[1, 0xAC]);
     assert_eq!(decode_message(&bytes), Err(DecodeError::Truncated));
 }
@@ -477,7 +489,7 @@ fn r7_3_wrong_magic() {
 
 #[test]
 fn r7_3_different_protocol_version_has_close_code_2() {
-    for version in [0_u16, 1, 3, 0x0200, u16::MAX] {
+    for version in [0_u16, 1, 2, 0x0300, u16::MAX] {
         let mut bytes = header_bytes(version, 18, 2);
         bytes.extend_from_slice(&[1, 0]);
         let error = decode_message(&bytes);
@@ -507,12 +519,12 @@ fn r7_3_unknown_type() {
 
 #[test]
 fn r7_3_length_over_the_limit() {
-    let mut bytes = header_bytes(2, 14, MAX_PAYLOAD_LEN + 1);
+    let mut bytes = header_bytes(3, 14, MAX_PAYLOAD_LEN + 1);
     bytes.extend_from_slice(&[0, 0]);
     assert_eq!(decode_message(&bytes), Err(DecodeError::TooLong));
 
     let huge = encode_header(Header {
-        version: 2,
+        version: 3,
         message_type: 14,
         payload_len: u32::MAX,
     });
@@ -624,9 +636,20 @@ fn r7_3_choice_numbers_the_field_does_not_allow() {
         (20, vec![1, 3]),
         (20, vec![1, 8]),
         // A lobby whose ai_builder is 2.
-        (4, vec![0, 0, 0, 0, 2, 0]),
+        (
+            4,
+            [&[0, 0, 0, 0, 2][..], &STARTING_SETTINGS_BYTES, &[0]].concat(),
+        ),
         // A lobby whose seat kind is 3.
-        (4, vec![0, 0, 0, 0, 0, 1, 0, 3, 0, 0, 0]),
+        (
+            4,
+            [
+                &[0, 0, 0, 0, 0][..],
+                &STARTING_SETTINGS_BYTES,
+                &[1, 0, 3, 0, 0, 0],
+            ]
+            .concat(),
+        ),
     ];
     for (message_type, payload) in cases {
         assert_eq!(
@@ -792,14 +815,18 @@ fn section_16_5_digest_board_is_0_to_4() {
     }
 }
 
-/// Section 16.5: protocol version 2; a client of version 1 is refused with
-/// close code 2, whatever its message.
+/// Section 4.4 (A142): protocol version 3; a client of version 2 or 1 is
+/// refused with close code 2, whatever its message.
 #[test]
-fn section_16_5_protocol_version_2_refuses_version_1() {
-    assert_eq!(protocol::envelope::PROTOCOL_VERSION, 2);
+fn section_4_4_protocol_version_3_refuses_versions_2_and_1() {
+    assert_eq!(protocol::envelope::PROTOCOL_VERSION, 3);
     for message in one_of_each() {
         let mut bytes = encode_message(&message);
-        assert_eq!(&bytes[4..6], &[0x02, 0x00], "{message:?}");
+        assert_eq!(&bytes[4..6], &[0x03, 0x00], "{message:?}");
+        bytes[4] = 2;
+        let error = decode_message(&bytes);
+        assert_eq!(error, Err(DecodeError::Version { found: 2 }), "{message:?}");
+        assert_eq!(error.unwrap_err().close_code().number(), 2);
         bytes[4] = 1;
         let error = decode_message(&bytes);
         assert_eq!(error, Err(DecodeError::Version { found: 1 }), "{message:?}");
@@ -1067,7 +1094,7 @@ fn section_7_3_the_same_message_is_a_version_error_to_decode_message() {
 fn section_7_3_foreign_refuse_is_none_for_anything_else() {
     // This client's own version.
     assert_eq!(
-        decode_foreign_refuse(&foreign_refuse_bytes(2, 1, "0.3.0")),
+        decode_foreign_refuse(&foreign_refuse_bytes(3, 1, "0.3.0")),
         None
     );
     // Another type.
@@ -1216,4 +1243,76 @@ proptest! {
             prop_assert_eq!(decoded, Err(DecodeError::OutOfRange));
         }
     }
+}
+
+/// Section 4.4 (A142): a `Lobby` whose settings of section 4.4 hold a value
+/// outside their lists is a protocol error; every value of the lists is
+/// read.
+#[test]
+fn section_4_4_settings_outside_their_lists_are_out_of_range() {
+    let with = |change: &dyn Fn(&mut MatchSettings)| {
+        let mut lobby = two_seat_lobby();
+        change(&mut lobby.settings);
+        lobby_message(lobby)
+    };
+    let outside: [&dyn Fn(&mut MatchSettings); 13] = [
+        &|s| s.build_timer_s = 45,
+        &|s| s.build_timer_s = 300,
+        &|s| s.starting_lp = 0,
+        &|s| s.starting_lp = 10_001,
+        &|s| s.points_to_win = 4_000,
+        &|s| s.bans_per_player = 0,
+        &|s| s.bans_per_player = 4,
+        &|s| s.gold_per_round = 250,
+        &|s| s.packs_per_round = 1,
+        &|s| s.packs_per_round = 6,
+        &|s| s.longest_battle_s = 60,
+        &|s| s.longest_battle_s = 240,
+        &|s| s.gold_per_round = 0,
+    ];
+    for change in outside {
+        assert_out_of_range(&with(change));
+    }
+    let inside: [&dyn Fn(&mut MatchSettings); 9] = [
+        &|s| s.build_timer_s = 0,
+        &|s| s.build_timer_s = 180,
+        &|s| s.last_player_timer = true,
+        &|s| s.starting_lp = 1,
+        &|s| s.starting_lp = 7_777,
+        &|s| s.starting_lp = 10_000,
+        &|s| s.points_to_win = 5_000,
+        &|s| {
+            *s = MatchSettings {
+                bans_per_player: 3,
+                gold_per_round: 300,
+                packs_per_round: 5,
+                longest_battle_s: 180,
+                ..*s
+            }
+        },
+        &|s| *s = MatchSettings::against_ai_start(),
+    ];
+    for change in inside {
+        let message = with(change);
+        assert_eq!(decode_message(&encode_message(&message)), Ok(message));
+    }
+}
+
+/// Section 4.4: the numbers a lobby starts at are those of section 12.4,
+/// as `sim` holds them (R4.3).
+#[test]
+fn section_4_4_the_starting_settings_are_section_12_4s_numbers() {
+    let start = MatchSettings::online_start();
+    assert_eq!(start.rules(), sim::MatchRules::standard());
+    assert_eq!(start.build_timer_ms(), Some(60_000));
+    assert_eq!(MatchSettings::against_ai_start().build_timer_ms(), None);
+    assert_eq!(
+        MatchSettings {
+            longest_battle_s: 180,
+            ..start
+        }
+        .rules()
+        .longest_battle_ticks,
+        5_400
+    );
 }

@@ -593,7 +593,7 @@ pub fn reached_line(in_match: &MatchView<'_>, result: &ResultView<'_>) -> Option
     if !counted(result.confirmation) {
         return None;
     }
-    let winning = sim::data::rule_constants().free_for_all_winning_points;
+    let winning = in_match.state.rules.points_to_win;
     let most = points.iter().map(|change| change.after).max()?;
     let mut leaders = points.iter().filter(|change| change.after == most);
     let leader = leaders.next()?;

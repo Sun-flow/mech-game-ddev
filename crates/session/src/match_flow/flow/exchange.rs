@@ -7,12 +7,12 @@ use protocol::match_file::{FilePlan, OutReason};
 use protocol::message::{self as wire, PhaseKind, SeatKind};
 use protocol::plan::{decode_ban_list, decode_round_plan, encode_ban_list, encode_round_plan};
 use protocol::{Commitment, Message, Nonce};
-use sim::rules::{apply_bans, apply_plan, validate_ban_list};
+use sim::rules::{apply_bans, apply_plan, validate_ban_list_up_to};
 use sim::{RoundPlan, Slot, UnitKind};
 
 use super::Ctx;
 use super::game::{Match, MatchPhase, ShownBans, timer_ms};
-use super::vote::ban_vote;
+use super::vote::match_bans;
 use crate::constants::FLOW_CONSTANTS;
 use crate::view::{PlayMode, RevealedBan};
 
@@ -35,6 +35,8 @@ pub(super) struct Exchange {
     reveals: Vec<FilePlan>,
     /// Whether every commitment is in: the Reveal state of section 4.1.
     pub(super) revealing: bool,
+    /// Whether the last player timer has started (R4.2).
+    last_player_timer: bool,
 }
 
 /// What applying one revealed plan gave.
@@ -62,6 +64,7 @@ impl Exchange {
             secrets: Vec::new(),
             reveals: Vec::new(),
             revealing: false,
+            last_player_timer: false,
         }
     }
 
@@ -114,6 +117,10 @@ impl Match {
         if exchange.revealing {
             return;
         }
+        self.start_last_player_timer();
+        let Some(exchange) = self.exchange_mut() else {
+            return;
+        };
         let Some(left) = exchange.timer_left_ms.as_mut() else {
             return;
         };
@@ -121,6 +128,44 @@ impl Match {
         let (ended, kind) = (*left == 0, exchange.kind);
         if ended && self.local_may_commit(kind) {
             self.lock_in(ctx);
+        }
+    }
+
+    /// R4.2: with the last player timer on, once every person still in the
+    /// match but one has committed in a build phase, that one has at most
+    /// 60 s left from now, by this client's clock: the phase's timer is
+    /// shortened to it. AI seats are not counted, as they lock in after
+    /// every person (section 8.12); a person alone in the match has no last
+    /// player timer.
+    fn start_last_player_timer(&mut self) {
+        if !self.lobby.settings.last_player_timer {
+            return;
+        }
+        let people: Vec<Slot> = self
+            .players
+            .iter()
+            .filter(|player| player.kind == SeatKind::Person && !self.is_out(player.slot))
+            .map(|player| player.slot)
+            .collect();
+        let Some(exchange) = self.exchange_mut() else {
+            return;
+        };
+        if exchange.kind != PhaseKind::Build || exchange.last_player_timer || people.len() < 2 {
+            return;
+        }
+        let waiting = people
+            .iter()
+            .filter(|slot| !exchange.has_committed(**slot))
+            .count();
+        if waiting == 1 {
+            exchange.last_player_timer = true;
+            exchange.timer_left_ms = Some(
+                exchange
+                    .timer_left_ms
+                    .map_or(wire::LAST_PLAYER_TIMER_MS, |left| {
+                        left.min(wire::LAST_PLAYER_TIMER_MS)
+                    }),
+            );
         }
     }
 
@@ -454,7 +499,8 @@ impl Match {
         // R16.10: the vote over every valid list decides the banned set; in
         // a duel that is every named kind (R8.29).
         if kind != PhaseKind::Build {
-            apply_bans(&mut self.state, &ban_vote(&self.match_id, &ban_lists));
+            let banned = match_bans(&self.match_id, &ban_lists, self.state.players.len());
+            apply_bans(&mut self.state, &banned);
         }
 
         // R7.11: "every player whose plan is invalid forfeits ... The battle
@@ -529,7 +575,7 @@ impl Match {
                     decode_ban_list(&reveal.plan).map_err(|error| (error.into(), None))?;
                 // The list only names kinds: the vote over every list
                 // bans them (R16.10).
-                let picks = validate_ban_list(&numbers)
+                let picks = validate_ban_list_up_to(&numbers, self.state.rules.bans_per_player)
                     .map_err(|error| (error.fault.into(), error.index))?;
                 Ok(Applied::Bans(picks))
             }

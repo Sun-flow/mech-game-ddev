@@ -122,6 +122,7 @@ fn match_state() -> MatchState {
                 kills: 12,
             },
         }],
+        rules: sim::MatchRules::standard(),
     }
 }
 
@@ -583,15 +584,15 @@ fn section_10_5_the_screens_texts() {
     }
     // Section 10.5, "Cannot buy": the three reasons, word for word.
     assert_eq!(
-        refusal_words(EditRefusal::NotEnoughGold).as_deref(),
+        refusal_words(EditRefusal::NotEnoughGold, 3).as_deref(),
         Some("Not enough gold")
     );
     assert_eq!(
-        refusal_words(EditRefusal::PackLimit).as_deref(),
+        refusal_words(EditRefusal::PackLimit, 3).as_deref(),
         Some("3 packs already bought this round")
     );
     assert_eq!(
-        refusal_words(EditRefusal::NoRoom).as_deref(),
+        refusal_words(EditRefusal::NoRoom, 3).as_deref(),
         Some("No room in the deploy zone")
     );
     // Q152: the tier headings carry no price.

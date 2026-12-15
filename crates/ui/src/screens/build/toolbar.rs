@@ -30,7 +30,7 @@ pub(super) fn top_bar(context: &mut ScreenContext<'_, '_>, build: &Build<'_>) ->
     let round = fill(&texts::ROUND, &[(NUMBER, &build.phase.round.to_string())]);
     let timer = build.phase.timer_left_ms.map(u64::from);
     let gold = thousands(build.gold().into());
-    let packs_most = sim::data::rule_constants().packs_per_round.to_string();
+    let packs_most = build.state().rules.packs_per_round.to_string();
     let packs = fill(
         &texts::PACK_COUNT,
         &[

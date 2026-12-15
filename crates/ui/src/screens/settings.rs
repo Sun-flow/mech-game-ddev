@@ -149,6 +149,7 @@ impl State {
             .logging
             .log_dir
             .clone_from(&effective.logging.log_dir);
+        applied.lobby.clone_from(&effective.lobby);
         applied
     }
 

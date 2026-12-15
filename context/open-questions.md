@@ -9,7 +9,7 @@ When treemom answers: record the answer in `decisions/`, move the row to the tab
 ## Open
 
 Nothing is open.
-treemom answered Q316 to Q320, the larger battles' follow-ups, on 2026-12-13 ([decision note](decisions/2026-12-13-larger-battles-followups.md)), and Q321 to Q325, the four-player UI fixes, the same day ([decision note](decisions/2026-12-13-four-player-ui-fixes.md)).
+treemom answered Q326 to Q337, the host match settings, on 2026-12-15 ([decision note](decisions/2026-12-15-host-match-settings.md)).
 
 ## Answered
 

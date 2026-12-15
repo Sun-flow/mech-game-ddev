@@ -33,6 +33,8 @@ pub(crate) struct MatchSnap {
     /// build phase (R16.4); in every other mode the one board 0 (section
     /// 16.5).
     pub(crate) boards: Vec<u8>,
+    /// The match's longest battle in ticks (R8.15, section 4.4).
+    pub(crate) longest_battle_ticks: u32,
 }
 
 /// One player of a match.
@@ -57,8 +59,8 @@ pub(crate) enum Step {
         confirmed: bool,
         /// Whether the bans were applied and are shown (R7.9).
         shown: bool,
-        /// What is left of the phase's timer.
-        timer_left_ms: u32,
+        /// What is left of the phase's timer; `None` without one (R4.1).
+        timer_left_ms: Option<u32>,
     },
     /// Build n and Reveal n.
     Build {
@@ -203,6 +205,7 @@ impl Match {
             } else {
                 vec![0]
             },
+            longest_battle_ticks: self.state.rules.longest_battle_ticks,
         }
     }
 }

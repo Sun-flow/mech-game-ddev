@@ -250,6 +250,7 @@ fn r16_9_ai_seats_fill_the_lobby_and_stay_ready() {
             walls: 0,
             draft_ban: true,
             ai_builder: AiBuilder::CounterPicking,
+            ..MatchSettings::online_start()
         }),
     );
     table.run(FRAME_MS, 5 * FRAME_MS);
@@ -395,6 +396,7 @@ fn r16_10_the_ban_vote_bans_4_kinds_on_every_client() {
             walls: 0,
             draft_ban: true,
             ai_builder: AiBuilder::Random,
+            ..MatchSettings::online_start()
         }),
     );
     table.run(FRAME_MS, 5 * FRAME_MS);

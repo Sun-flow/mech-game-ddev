@@ -23,11 +23,11 @@ fn passed(now_ms: u64, since_ms: u64, limit_ms: u32) -> bool {
     now_ms.saturating_sub(since_ms) >= u64::from(limit_ms)
 }
 
-/// R7.14, case 4: the longest a battle can last, in milliseconds: "the
-/// other may honestly run a whole battle longer".
-fn longest_battle_ms() -> u64 {
-    let constants = rule_constants();
-    u64::from(constants.longest_battle_ticks) * 1_000 / u64::from(constants.ticks_per_second.max(1))
+/// R7.14, case 4: the longest a battle of the match can last, in
+/// milliseconds: "the other may honestly run a whole battle longer".
+fn longest_battle_ms(snap: &MatchSnap) -> u64 {
+    let ticks_per_second = rule_constants().ticks_per_second.max(1);
+    u64::from(snap.longest_battle_ticks) * 1_000 / u64::from(ticks_per_second)
 }
 
 /// R7.14: since when the player in `slot` counts as late, if they are late
@@ -82,7 +82,7 @@ fn late_from(
             && !battle.has_last(slot, &snap.boards)
         {
             let longer_ms = if battle.differed(slot) {
-                longest_battle_ms()
+                longest_battle_ms(snap)
             } else {
                 0
             };

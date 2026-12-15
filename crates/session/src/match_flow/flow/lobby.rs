@@ -9,7 +9,7 @@ use sim::{LayoutId, Slot, WallLayoutId};
 
 use super::Ctx;
 use super::game::paces;
-use crate::command::{Command, Refusal, StartBlocked};
+use crate::command::{Command, Refusal, RememberedSettings, StartBlocked};
 use crate::constants::clean_name;
 use crate::view::PlayMode;
 
@@ -33,6 +33,10 @@ pub(super) struct Lobby {
     /// On a joiner: the match ID of the host's `Start`, until the first
     /// `Phase` that follows it "at once" arrives and the match begins.
     pub(super) starting: Option<MatchId>,
+    /// Section 12.11 (A142): the settings each mode starts from when the
+    /// owner of the lobby chooses it, in the order of
+    /// [`RememberedSettings::index`], as the settings file remembers them.
+    pub(super) remembered: [Option<MatchSettings>; 3],
 }
 
 /// What a command of the lobby leaves the session in.
@@ -67,6 +71,27 @@ fn walls_setting_allowed(layout: u8, walls: u8) -> bool {
             .is_some_and(|layout| sim::data::layout(layout).allows_walls(WallLayoutId(walls)))
 }
 
+/// Section 4.4: the settings a lobby on `layout` opens with: the ones
+/// `remembered` holds for it, or `start`. A remembered walls setting the
+/// layout does not allow is off (R16.1); remembered settings that are not
+/// all valid are not used.
+fn opening_settings(
+    layout: LayoutId,
+    remembered: &[Option<MatchSettings>; 3],
+    start: MatchSettings,
+) -> MatchSettings {
+    let Some(mut settings) = RememberedSettings::index(layout)
+        .and_then(|index| remembered.get(index).copied().flatten())
+        .filter(|settings| settings.is_valid())
+    else {
+        return start;
+    };
+    if !walls_setting_allowed(layout as u8, settings.walls) {
+        settings.walls = WALLS_OFF;
+    }
+    settings
+}
+
 /// Section 7.2: a seat nobody sits in has no name and colour 0.
 fn empty(slot: u8) -> Seat {
     Seat {
@@ -83,20 +108,19 @@ impl Lobby {
     /// seat 0 under `name`, the AI in the second seat, always ready, with a
     /// made-up name (section 16.4, A136).
     ///
-    /// The spec does not say which match settings a lobby opens with: here
-    /// each is at the first value its control lists (section 10.3): walls
-    /// off, draft/ban off, the random builder.
-    pub(super) fn against_ai(name: &str) -> Lobby {
+    /// Its match settings are the duel's that `remembered` holds, or those
+    /// section 4.4 starts a lobby against the AI at.
+    pub(super) fn against_ai(name: &str, remembered: &RememberedSettings) -> Lobby {
         let mut lobby = Lobby {
             mode: PlayMode::AgainstAi,
             local_slot: Slot(0),
             state: LobbyState {
                 layout: LayoutId::Duel as u8,
-                settings: MatchSettings {
-                    walls: WALLS_OFF,
-                    draft_ban: false,
-                    ai_builder: AiBuilder::Random,
-                },
+                settings: opening_settings(
+                    LayoutId::Duel,
+                    &remembered.against_ai,
+                    MatchSettings::against_ai_start(),
+                ),
                 seats: vec![
                     Seat {
                         slot: 0,
@@ -109,6 +133,7 @@ impl Lobby {
                 ],
             },
             starting: None,
+            remembered: remembered.against_ai,
         };
         lobby.seat_ai_opponents();
         lobby
@@ -135,19 +160,23 @@ impl Lobby {
                     walls: WALLS_RANDOM,
                     draft_ban: false,
                     ai_builder: builders[0],
+                    ..MatchSettings::against_ai_start()
                 },
                 seats: (0..count).map(seat).collect(),
             },
             starting: None,
+            remembered: [None; 3],
         }
     }
 
     /// Section 7.3, Hosting: the lobby of an online session this client
     /// hosts on `layout`: "the host in seat 0" under `name`, and every other
-    /// seat of the layout empty. The match settings start as against the AI.
+    /// seat of the layout empty. The match settings are those `remembered`
+    /// holds for the layout, or those section 4.4 starts an online lobby
+    /// at.
     /// A host who emptied the name field "is shown to others as "Player" and
     /// their seat number" (section 10.2), as a joiner is (R7.6).
-    pub(super) fn hosted(name: &str, layout: LayoutId) -> Lobby {
+    pub(super) fn hosted(name: &str, layout: LayoutId, remembered: &RememberedSettings) -> Lobby {
         let mut seats = vec![Seat {
             slot: 0,
             kind: SeatKind::Person,
@@ -162,14 +191,15 @@ impl Lobby {
             local_slot: Slot(0),
             state: LobbyState {
                 layout: layout as u8,
-                settings: MatchSettings {
-                    walls: WALLS_OFF,
-                    draft_ban: false,
-                    ai_builder: AiBuilder::Random,
-                },
+                settings: opening_settings(
+                    layout,
+                    &remembered.online,
+                    MatchSettings::online_start(),
+                ),
                 seats,
             },
             starting: None,
+            remembered: remembered.online,
         }
     }
 
@@ -296,6 +326,14 @@ impl Lobby {
         if self.state.layout == layout as u8 {
             return Ok(());
         }
+        // Section 12.11: the mode chosen starts from its remembered
+        // settings, where there are any; otherwise the lobby keeps its own.
+        if let Some(settings) = RememberedSettings::index(layout)
+            .and_then(|index| self.remembered.get(index).copied().flatten())
+            .filter(|settings| settings.is_valid())
+        {
+            self.state.settings = settings;
+        }
         self.state.layout = layout as u8;
         let count = u8::try_from(sim::data::layout(layout).seats.len()).unwrap_or(u8::MAX);
         let mut held = std::mem::take(&mut self.state.seats);
@@ -366,13 +404,19 @@ impl Lobby {
             local_slot: Slot(welcome.your_slot),
             state: welcome.lobby.clone(),
             starting: None,
+            remembered: [None; 3],
         }
     }
 
     /// The lobby a rematch returns to (R7.16): "the same seats, colours and
     /// settings and every ready cleared". The AI's seat reads READY whatever
     /// happens (section 10.3).
-    pub(super) fn after_rematch(mode: PlayMode, local_slot: Slot, mut state: LobbyState) -> Lobby {
+    pub(super) fn after_rematch(
+        mode: PlayMode,
+        local_slot: Slot,
+        mut state: LobbyState,
+        remembered: &RememberedSettings,
+    ) -> Lobby {
         for seat in &mut state.seats {
             seat.ready = seat.kind == SeatKind::Ai;
         }
@@ -381,6 +425,11 @@ impl Lobby {
             local_slot,
             state,
             starting: None,
+            remembered: match mode {
+                PlayMode::AgainstAi => remembered.against_ai,
+                PlayMode::Online => remembered.online,
+                PlayMode::Replay | PlayMode::Sandbox => [None; 3],
+            },
         }
     }
 
@@ -512,8 +561,12 @@ impl Lobby {
             }
             Command::SetMatchSettings(settings) => {
                 // The host's edit; the walls setting is off, random or a
-                // wall layout the lobby's layout allows (R16.1).
-                if !self.paces() || !walls_setting_allowed(self.state.layout, settings.walls) {
+                // wall layout the lobby's layout allows (R16.1), and every
+                // other setting one of its values (section 4.4).
+                if !self.paces()
+                    || !walls_setting_allowed(self.state.layout, settings.walls)
+                    || !settings.is_valid()
+                {
                     return Err(Refusal::NotNow);
                 }
                 if self.state.settings != settings {

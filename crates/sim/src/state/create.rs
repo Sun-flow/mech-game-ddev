@@ -52,6 +52,7 @@ pub fn create_battle(match_state: &MatchState, round_seed: u64) -> BattleState {
         units,
         projectiles: Vec::new(),
         fields: Vec::new(),
+        longest_battle_ticks: match_state.rules.longest_battle_ticks,
     };
     build_fields(&mut state);
     state
@@ -162,6 +163,7 @@ mod tests {
             round: 1,
             players,
             pack_totals: Vec::new(),
+            rules: crate::rules::MatchRules::standard(),
         }
     }
 
@@ -516,6 +518,7 @@ mod tests {
                 round: 1,
                 players,
                 pack_totals: Vec::new(),
+                rules: crate::rules::MatchRules::standard(),
             },
             3,
         );
@@ -555,6 +558,7 @@ mod tests {
             round: 3,
             players,
             pack_totals: Vec::new(),
+            rules: crate::rules::MatchRules::standard(),
         }
     }
 

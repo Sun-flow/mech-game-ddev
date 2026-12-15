@@ -192,7 +192,7 @@ pub(crate) fn fields_step(state: &mut BattleState) {
 /// runs at least one tick.
 pub(crate) fn end_step(state: &mut BattleState) -> BattleStatus {
     state.tick = state.tick.saturating_add(1);
-    let out_of_time = state.tick >= rule_constants().longest_battle_ticks;
+    let out_of_time = state.tick >= state.longest_battle_ticks;
     let fought_out = state.projectiles.is_empty() && !two_teams_alive(state);
     if out_of_time || fought_out {
         BattleStatus::Over

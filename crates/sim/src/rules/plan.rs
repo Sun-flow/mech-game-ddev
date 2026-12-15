@@ -2,7 +2,7 @@
 //! R8.24).
 
 use super::{MatchState, OwnedTech, PlacedPack, PlayerState, is_banned, tech_cost};
-use crate::data::{Tech, UnitKind, WallLayoutId, layout, pack, rule_constants, wall_layout};
+use crate::data::{Tech, UnitKind, WallLayoutId, layout, pack, wall_layout};
 use crate::field::blocked_rect;
 use crate::num::{Fx, PackId, Rect, Slot, UnitId, Vec2};
 
@@ -188,7 +188,7 @@ fn check_pack_count_and_kinds(
     state: &MatchState,
     packs: &[PlannedPack],
 ) -> Result<Vec<UnitKind>, PlanError> {
-    let most_packs = rule_constants().packs_per_round;
+    let most_packs = state.rules.packs_per_round;
     if u32::try_from(packs.len()).map_or(true, |count| count > most_packs) {
         return Err(PlanError::of_whole_plan(PlanFault::PackCount));
     }

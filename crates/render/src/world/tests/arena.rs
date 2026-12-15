@@ -15,6 +15,7 @@ fn empty_match() -> MatchState {
         round: 1,
         players: Vec::new(),
         pack_totals: Vec::new(),
+        rules: sim::MatchRules::standard(),
     }
 }
 

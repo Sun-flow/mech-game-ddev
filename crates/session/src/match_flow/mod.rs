@@ -35,6 +35,7 @@ pub use flow::counted_units;
 pub use flow::create_board;
 pub use flow::damage_rows;
 pub use flow::half_turned;
+pub use flow::match_bans;
 pub(crate) use flow::planning;
 pub use flow::points_decision;
 pub use flow::points_gained;

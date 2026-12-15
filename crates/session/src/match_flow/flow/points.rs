@@ -11,7 +11,7 @@
 //! as a match (section 13.3).
 
 use protocol::event::PointsChange;
-use sim::data::{pack, rule_constants};
+use sim::data::pack;
 use sim::rules::MatchDecision;
 use sim::{BattleState, LayoutId, Slot, TeamId, Unit, UnitKind};
 
@@ -72,11 +72,11 @@ fn unit_value(unit: &Unit) -> u32 {
 /// points or more, the player with the most points wins the match; if two
 /// or more share the most, the match is a draw with no winner". Otherwise
 /// the match goes on.
-pub fn points_decision(points: &[(TeamId, u32)]) -> MatchDecision {
+pub fn points_decision(points: &[(TeamId, u32)], points_to_win: u32) -> MatchDecision {
     let Some(most) = points.iter().map(|(_, points)| *points).max() else {
         return MatchDecision::Undecided;
     };
-    if most < rule_constants().free_for_all_winning_points {
+    if most < points_to_win {
         return MatchDecision::Undecided;
     }
     let mut leaders = points
@@ -127,13 +127,14 @@ pub(super) fn count_round(players: &mut [Player], battle: &BattleState) -> Vec<P
     changes
 }
 
-/// R16.3: where the match stands on the points of `players`.
-pub(super) fn decision(players: &[Player]) -> MatchDecision {
+/// R16.3: where the match stands on the points of `players`, with the
+/// match's points to win (section 4.4).
+pub(super) fn decision(players: &[Player], points_to_win: u32) -> MatchDecision {
     let points: Vec<(TeamId, u32)> = players
         .iter()
         .map(|player| (player.team, player.points))
         .collect();
-    points_decision(&points)
+    points_decision(&points, points_to_win)
 }
 
 #[cfg(test)]

@@ -5,12 +5,18 @@
 //! view (`LobbyView`). In an online lobby the router docks chat on the right
 //! and the lobby lays out in the space left of it.
 
+pub mod remembered;
 #[cfg(test)]
 mod tests;
 
 use egui::accesskit::Role;
 use egui::{Align2, Rect, RichText, ScrollArea, Sense, Stroke, StrokeKind, Ui, WidgetInfo};
-use protocol::message::{AiBuilder, LobbyState, MatchSettings, SeatKind, WALLS_OFF, WALLS_RANDOM};
+use protocol::message::{
+    AiBuilder, BANS_PER_PLAYER_CHOICES, BUILD_TIMER_NO_LIMIT, BUILD_TIMERS_S,
+    GOLD_PER_ROUND_CHOICES, LONGEST_BATTLE_CHOICES_S, LobbyState, MAX_STARTING_LP, MatchSettings,
+    PACKS_PER_ROUND_CHOICES, POINTS_TO_WIN_CHOICES, STARTING_LP_CHOICES, SeatKind, WALLS_OFF,
+    WALLS_RANDOM,
+};
 use session::Command;
 use session::StartBlocked;
 use session::view::{LobbyView, Place, PlayMode};
@@ -26,7 +32,7 @@ use crate::base::controls::{
 use crate::base::focus::{self, Group, GroupAxis};
 use crate::base::pieces::{
     Answer, Looks, NUMBER, TEAM_NAMES, confirmation_dialog, display_name, fill, paint_swatch,
-    team_swatch,
+    team_swatch, thousands,
 };
 use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{
@@ -47,6 +53,25 @@ pub struct State {
     /// shows beside it. Nothing is copied before Copy is pressed (treemom's
     /// answer on section 7.3).
     copied: Option<String>,
+    /// The fold "More settings" and the Custom life points (section 10.3,
+    /// A142).
+    more: More,
+}
+
+/// The fold "More settings", for this player only, and the field of the
+/// Custom starting life points.
+#[derive(Debug, Default)]
+struct More {
+    /// Whether the fold is open; closed when the lobby opens.
+    open: bool,
+    /// The host chose Custom while the life points are still one of the
+    /// three choices.
+    custom: bool,
+    /// The text of the Custom number field while it is edited.
+    custom_text: String,
+    /// The Custom number field had focus last frame: its text is the
+    /// player's, not the life points'.
+    editing: bool,
 }
 
 /// The width of a match setting's label, in points.
@@ -93,6 +118,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     let local = local_seat(lobby);
     if context.opened {
         state.confirm_leave = false;
+        state.more = More::default();
         if let Some(seat) = local {
             state
                 .colours
@@ -155,13 +181,13 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
                             ui.add_space(spacing);
                             ui.vertical(|ui| {
                                 ui.set_width(settings_width);
-                                match_settings(ui, lobby, true, &mut commands);
+                                match_settings(ui, lobby, true, &mut state.more, &mut commands);
                             });
                         });
                     } else {
                         seat_list(ui, &looks, weight, lobby, &mut commands);
                         ui.add_space(ITEM_SPACING_POINTS);
-                        match_settings(ui, lobby, false, &mut commands);
+                        match_settings(ui, lobby, false, &mut state.more, &mut commands);
                     }
                     ui.add_space(ITEM_SPACING_POINTS);
                     ui.label(RichText::new(text(&TEAM)).heading());
@@ -174,6 +200,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     for command in commands {
         match command {
             Pushed::Command(command) => context.out.commands.push(command),
+            Pushed::Request(request) => context.out.requests.push(request),
             Pushed::Copy(invite) => {
                 state.copied = Some(invite.clone());
                 context
@@ -215,6 +242,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
 enum Pushed {
     Command(Command),
     Copy(String),
+    Request(AppRequest),
 }
 
 /// Pushes a copy of the invite.
@@ -436,9 +464,16 @@ fn mode_text(layout: Option<LayoutId>) -> &'static TextEntry {
 /// Space change one, and each change goes to every player at once; the
 /// others see the host's values, disabled. Mode comes first (section
 /// 16.8); whoever owns the lobby chooses it, the player against the AI too
-/// (section 16.4). `stacked` puts each label above its control, for the
-/// column beside the seat list.
-fn match_settings(ui: &mut Ui, lobby: &LobbyView<'_>, stacked: bool, pushed: &mut Vec<Pushed>) {
+/// (section 16.4). Mode, Build timer, Terrain walls and Draft/ban stand in
+/// the list, the rest under the fold "More settings" (A142). `stacked` puts
+/// each label above its control, for the column beside the seat list.
+fn match_settings(
+    ui: &mut Ui,
+    lobby: &LobbyView<'_>,
+    stacked: bool,
+    more: &mut More,
+    pushed: &mut Vec<Pushed>,
+) {
     ui.label(RichText::new(text(&MATCH_SETTINGS)).heading());
     let host = is_host(lobby);
     let settings = lobby.lobby.settings;
@@ -449,6 +484,13 @@ fn match_settings(ui: &mut Ui, lobby: &LobbyView<'_>, stacked: bool, pushed: &mu
         && let Some(mode) = stepped_mode(lobby, step)
     {
         pushed.push(Pushed::Command(Command::SetLayout(mode)));
+    }
+    let timer = time_text(settings.build_timer_s);
+    if let Some(step) = setting_row(ui, &BUILD_TIMER, &timer, host, stacked) {
+        changed = Some(MatchSettings {
+            build_timer_s: cycle(&BUILD_TIMERS_S, settings.build_timer_s, step),
+            ..settings
+        });
     }
     let order = layout.map_or_else(|| vec![WALLS_OFF, WALLS_RANDOM], walls_order);
     let walls_index = order
@@ -462,32 +504,294 @@ fn match_settings(ui: &mut Ui, lobby: &LobbyView<'_>, stacked: bool, pushed: &mu
             ..settings
         });
     }
-    let on_off = |on: bool| text(if on { &ON } else { &OFF });
     if setting_row(ui, &DRAFT_BAN, on_off(settings.draft_ban), host, stacked).is_some() {
         changed = Some(MatchSettings {
             draft_ban: !settings.draft_ban,
             ..settings
         });
     }
-    if has_ai_seat(lobby.lobby) {
-        let words = text(match settings.ai_builder {
-            AiBuilder::Random => &BUILDER_RANDOM,
-            AiBuilder::CounterPicking => &BUILDER_COUNTER,
+    let shown = Shown {
+        points: layout == Some(LayoutId::Ffa4),
+        bans: settings.draft_ban,
+        ai_builder: has_ai_seat(lobby.lobby),
+    };
+    let header = egui::CollapsingHeader::new(more_heading(&settings, shown))
+        .id_salt("lobby_more_settings")
+        .open(Some(more.open))
+        .show(ui, |ui| {
+            if let Some(more_changed) = more_settings(ui, settings, shown, host, stacked, more) {
+                changed = Some(more_changed);
+            }
         });
-        if setting_row(ui, &AI_BUILDER, words, host, stacked).is_some() {
-            let ai_builder = match settings.ai_builder {
-                AiBuilder::Random => AiBuilder::CounterPicking,
-                AiBuilder::CounterPicking => AiBuilder::Random,
-            };
-            changed = Some(MatchSettings {
-                ai_builder,
-                ..settings
-            });
-        }
+    focus::scroll_into_view(&header.header_response);
+    if header.header_response.clicked() {
+        more.open = !more.open;
     }
     if let Some(settings) = changed {
         pushed.push(Pushed::Command(Command::SetMatchSettings(settings)));
     }
+}
+
+/// Which settings of the fold the lobby shows besides those always there.
+#[derive(Clone, Copy)]
+struct Shown {
+    /// Points to win, in place of the starting life points: a free-for-all.
+    points: bool,
+    /// Bans per player: Draft/ban is on.
+    bans: bool,
+    /// AI builder: a seat is the AI's.
+    ai_builder: bool,
+}
+
+/// The settings under the fold, in the order of section 10.3. Returns the
+/// settings as the host changed them.
+fn more_settings(
+    ui: &mut Ui,
+    settings: MatchSettings,
+    shown: Shown,
+    host: bool,
+    stacked: bool,
+    more: &mut More,
+) -> Option<MatchSettings> {
+    let mut changed = None;
+    let last = if settings.last_player_timer {
+        time_text(60)
+    } else {
+        text(&OFF).to_string()
+    };
+    if setting_row(ui, &LAST_PLAYER_TIMER, &last, host, stacked).is_some() {
+        changed = Some(MatchSettings {
+            last_player_timer: !settings.last_player_timer,
+            ..settings
+        });
+    }
+    if shown.points {
+        let points = thousands(i64::from(settings.points_to_win));
+        if let Some(step) = setting_row(ui, &POINTS_TO_WIN, &points, host, stacked) {
+            changed = Some(MatchSettings {
+                points_to_win: cycle(&POINTS_TO_WIN_CHOICES, settings.points_to_win, step),
+                ..settings
+            });
+        }
+    } else if let Some(lp) = starting_lp(ui, settings.starting_lp, host, stacked, more) {
+        changed = Some(MatchSettings {
+            starting_lp: lp,
+            ..settings
+        });
+    }
+    if shown.bans {
+        let bans = settings.bans_per_player.to_string();
+        if let Some(step) = setting_row(ui, &BANS_PER_PLAYER, &bans, host, stacked) {
+            changed = Some(MatchSettings {
+                bans_per_player: cycle(&BANS_PER_PLAYER_CHOICES, settings.bans_per_player, step),
+                ..settings
+            });
+        }
+    }
+    let gold = gold_text(settings.gold_per_round);
+    if let Some(step) = setting_row(ui, &GOLD_PER_ROUND, &gold, host, stacked) {
+        changed = Some(MatchSettings {
+            gold_per_round: cycle(&GOLD_PER_ROUND_CHOICES, settings.gold_per_round, step),
+            ..settings
+        });
+    }
+    let packs = settings.packs_per_round.to_string();
+    if let Some(step) = setting_row(ui, &PACKS_PER_ROUND, &packs, host, stacked) {
+        changed = Some(MatchSettings {
+            packs_per_round: cycle(&PACKS_PER_ROUND_CHOICES, settings.packs_per_round, step),
+            ..settings
+        });
+    }
+    let longest = time_text(settings.longest_battle_s);
+    if let Some(step) = setting_row(ui, &LONGEST_BATTLE, &longest, host, stacked) {
+        changed = Some(MatchSettings {
+            longest_battle_s: cycle(&LONGEST_BATTLE_CHOICES_S, settings.longest_battle_s, step),
+            ..settings
+        });
+    }
+    if shown.ai_builder
+        && setting_row(
+            ui,
+            &AI_BUILDER,
+            builder_text(settings.ai_builder),
+            host,
+            stacked,
+        )
+        .is_some()
+    {
+        let ai_builder = match settings.ai_builder {
+            AiBuilder::Random => AiBuilder::CounterPicking,
+            AiBuilder::CounterPicking => AiBuilder::Random,
+        };
+        changed = Some(MatchSettings {
+            ai_builder,
+            ..settings
+        });
+    }
+    changed
+}
+
+/// Starting life points: 1,500, 3,000, 5,000 or Custom, with Custom's
+/// number field, which takes 1 to 10,000 and clamps anything outside.
+/// Returns the life points the host chose.
+fn starting_lp(ui: &mut Ui, lp: u16, host: bool, stacked: bool, more: &mut More) -> Option<u16> {
+    let custom_index = STARTING_LP_CHOICES.len();
+    let index = STARTING_LP_CHOICES
+        .iter()
+        .position(|&choice| choice == lp)
+        .filter(|_| !more.custom)
+        .unwrap_or(custom_index);
+    let value = match STARTING_LP_CHOICES.get(index) {
+        Some(&choice) => thousands(i64::from(choice)),
+        None => text(&CUSTOM).to_string(),
+    };
+    let mut chosen = None;
+    if let Some(step) = setting_row(ui, &STARTING_LP, &value, host, stacked) {
+        let next = step_choice(index, custom_index + 1, step);
+        match STARTING_LP_CHOICES.get(next) {
+            Some(&choice) => {
+                more.custom = false;
+                chosen = Some(choice);
+            }
+            None => {
+                // Nothing is sent until a number is typed; the next frame
+                // shows Custom and its field.
+                more.custom = true;
+                ui.ctx().request_repaint();
+            }
+        }
+    }
+    let is_custom = more.custom || !STARTING_LP_CHOICES.contains(&lp);
+    if !is_custom {
+        return chosen;
+    }
+    if !more.editing {
+        more.custom_text = lp.to_string();
+    }
+    let field = ui
+        .horizontal(|ui| {
+            let label = ui.label(
+                RichText::new(text(&CUSTOM_LP))
+                    .size(SMALL_POINTS)
+                    .color(colour(COLOURS.muted_text)),
+            );
+            ui.add_enabled(
+                host,
+                egui::TextEdit::singleline(&mut more.custom_text)
+                    .id_salt("lobby_custom_lp")
+                    .char_limit(6)
+                    .desired_width(SETTING_LABEL_POINTS / 2.0),
+            )
+            .labelled_by(label.id)
+        })
+        .inner;
+    focus::scroll_into_view(&field);
+    more.editing = field.has_focus();
+    more.custom_text
+        .retain(|character| character.is_ascii_digit());
+    if field.lost_focus() {
+        // Section 10.3: a value outside 1 to 10,000 is clamped to it;
+        // nothing typed keeps the value.
+        if let Ok(typed) = more.custom_text.parse::<u32>() {
+            let clamped = typed.clamp(1, u32::from(MAX_STARTING_LP));
+            let clamped = u16::try_from(clamped).unwrap_or(MAX_STARTING_LP);
+            more.custom_text = clamped.to_string();
+            if clamped != lp {
+                chosen = Some(clamped);
+            }
+        } else {
+            more.custom_text = lp.to_string();
+        }
+    }
+    chosen
+}
+
+/// The heading of the fold: "More settings", and after it the settings in
+/// it that differ from where an online lobby starts (section 10.3).
+fn more_heading(settings: &MatchSettings, shown: Shown) -> String {
+    let start = MatchSettings::online_start();
+    let mut differs: Vec<(&TextEntry, String)> = Vec::new();
+    if settings.last_player_timer != start.last_player_timer {
+        differs.push((&LAST_PLAYER_TIMER, time_text(60)));
+    }
+    if shown.points && settings.points_to_win != start.points_to_win {
+        differs.push((&POINTS_TO_WIN, thousands(i64::from(settings.points_to_win))));
+    }
+    if !shown.points && settings.starting_lp != start.starting_lp {
+        differs.push((&STARTING_LP, thousands(i64::from(settings.starting_lp))));
+    }
+    if shown.bans && settings.bans_per_player != start.bans_per_player {
+        differs.push((&BANS_PER_PLAYER, settings.bans_per_player.to_string()));
+    }
+    if settings.gold_per_round != start.gold_per_round {
+        differs.push((&GOLD_PER_ROUND, gold_text(settings.gold_per_round)));
+    }
+    if settings.packs_per_round != start.packs_per_round {
+        differs.push((&PACKS_PER_ROUND, settings.packs_per_round.to_string()));
+    }
+    if settings.longest_battle_s != start.longest_battle_s {
+        differs.push((&LONGEST_BATTLE, time_text(settings.longest_battle_s)));
+    }
+    if shown.ai_builder && settings.ai_builder != start.ai_builder {
+        differs.push((&AI_BUILDER, builder_text(settings.ai_builder).to_string()));
+    }
+    if differs.is_empty() {
+        return text(&MORE_SETTINGS).to_string();
+    }
+    let list = differs
+        .into_iter()
+        .map(|(name, value)| fill(&MORE_ITEM, &[(SETTING, text(name)), (VALUE, &value)]))
+        .reduce(|list, item| fill(&MORE_LIST_NEXT, &[(LIST, &list), (ITEM, &item)]))
+        .unwrap_or_default();
+    fill(&MORE_SETTINGS_DIFFER, &[(LIST, &list)])
+}
+
+/// The placeholders of the fold's heading.
+const SETTING: &str = "SETTING";
+const VALUE: &str = "VALUE";
+const LIST: &str = "LIST";
+const ITEM: &str = "ITEM";
+
+/// "Off" or "On".
+fn on_off(on: bool) -> &'static str {
+    text(if on { &ON } else { &OFF })
+}
+
+/// An AI builder's name.
+fn builder_text(builder: AiBuilder) -> &'static str {
+    text(match builder {
+        AiBuilder::Random => &BUILDER_RANDOM,
+        AiBuilder::CounterPicking => &BUILDER_COUNTER,
+    })
+}
+
+/// A time of the match settings: "30 s", "90 s", "2 min", or "No limit"
+/// for 0 (section 10.3).
+fn time_text(seconds: u16) -> String {
+    if seconds == BUILD_TIMER_NO_LIMIT {
+        return text(&NO_LIMIT).to_string();
+    }
+    if seconds > 90 && seconds.is_multiple_of(60) {
+        return fill(&MINUTES, &[(NUMBER, &(seconds / 60).to_string())]);
+    }
+    fill(&SECONDS, &[(NUMBER, &seconds.to_string())])
+}
+
+/// Gold per round: "200 x round".
+fn gold_text(gold: u16) -> String {
+    fill(&GOLD_TIMES_ROUND, &[(NUMBER, &gold.to_string())])
+}
+
+/// The value after `current` in `choices`, going round (section 10.3);
+/// from a value not in the list, the first.
+fn cycle<T: Copy + PartialEq>(choices: &[T], current: T, step: Step) -> T {
+    let Some(index) = choices.iter().position(|&choice| choice == current) else {
+        return choices.first().copied().unwrap_or(current);
+    };
+    choices
+        .get(step_choice(index, choices.len(), step))
+        .copied()
+        .unwrap_or(current)
 }
 
 /// One match setting: its label and its value control, side by side, or
@@ -745,6 +1049,15 @@ fn bottom_row(
             focus::scroll_into_view(&start);
             if start.clicked() {
                 pushed.push(Pushed::Command(Command::StartMatch));
+                // Section 12.11 (A142): the settings the match starts with
+                // are remembered for this kind of lobby and mode.
+                if let Some(mode) = lobby_layout(lobby).and_then(remembered::lobby_mode) {
+                    pushed.push(Pushed::Request(AppRequest::RememberMatchSettings {
+                        against_ai: lobby.mode == PlayMode::AgainstAi,
+                        mode,
+                        settings: lobby.lobby.settings,
+                    }));
+                }
             }
             if let Err(blocked) = lobby.start {
                 let reason = match blocked {
@@ -868,4 +1181,44 @@ texts! {
         entry("lobby.start.ready", "Waiting for all players to be ready");
     /// Settings.
     pub(crate) const SETTINGS: TextEntry = entry("lobby.settings", "Settings");
+    /// Section 4.4 (A142): a match setting.
+    pub(crate) const BUILD_TIMER: TextEntry = entry("lobby.build_timer", "Build timer");
+    /// A time of seconds.
+    pub(crate) const SECONDS: TextEntry = entry("lobby.seconds", "N s");
+    /// A time of minutes.
+    pub(crate) const MINUTES: TextEntry = entry("lobby.minutes", "N min");
+    /// Build timer: none.
+    pub(crate) const NO_LIMIT: TextEntry = entry("lobby.no_limit", "No limit");
+    /// The fold of the other settings.
+    pub(crate) const MORE_SETTINGS: TextEntry = entry("lobby.more", "More settings");
+    /// The fold's heading when settings in it differ from where an online
+    /// lobby starts: LIST is the list of them.
+    pub(crate) const MORE_SETTINGS_DIFFER: TextEntry =
+        entry("lobby.more.differ", "More settings (LIST)");
+    /// One item of that list.
+    pub(crate) const MORE_ITEM: TextEntry = entry("lobby.more.item", "SETTING VALUE");
+    /// That list with one more item.
+    pub(crate) const MORE_LIST_NEXT: TextEntry = entry("lobby.more.next", "LIST, ITEM");
+    /// A match setting.
+    pub(crate) const LAST_PLAYER_TIMER: TextEntry =
+        entry("lobby.last_player_timer", "Last player timer");
+    /// A match setting, outside a free-for-all.
+    pub(crate) const STARTING_LP: TextEntry = entry("lobby.starting_lp", "Starting life points");
+    /// Starting life points: any number.
+    pub(crate) const CUSTOM: TextEntry = entry("lobby.starting_lp.custom", "Custom");
+    /// The label of Custom's number field.
+    pub(crate) const CUSTOM_LP: TextEntry =
+        entry("lobby.starting_lp.field", "Life points (1 to 10,000)");
+    /// A match setting, in a free-for-all.
+    pub(crate) const POINTS_TO_WIN: TextEntry = entry("lobby.points_to_win", "Points to win");
+    /// A match setting, with Draft/ban on.
+    pub(crate) const BANS_PER_PLAYER: TextEntry = entry("lobby.bans_per_player", "Bans per player");
+    /// A match setting.
+    pub(crate) const GOLD_PER_ROUND: TextEntry = entry("lobby.gold_per_round", "Gold per round");
+    /// Gold per round's value.
+    pub(crate) const GOLD_TIMES_ROUND: TextEntry = entry("lobby.gold_per_round.value", "N x round");
+    /// A match setting.
+    pub(crate) const PACKS_PER_ROUND: TextEntry = entry("lobby.packs_per_round", "Packs per round");
+    /// A match setting.
+    pub(crate) const LONGEST_BATTLE: TextEntry = entry("lobby.longest_battle", "Longest battle");
 }

@@ -9,8 +9,7 @@ use protocol::hash::walls_in_use;
 use protocol::match_file::{AttemptStatus, FileSeat, OutReason};
 use protocol::message::{self as wire, AiBuilder, BattleSpeed, LobbyState, PhaseKind, SeatKind};
 use protocol::{EventContext, GameEvent, MatchId, Message};
-use sim::data::rule_constants;
-use sim::rules::{begin_round, new_match};
+use sim::rules::{begin_round, new_match_with};
 use sim::{LayoutId, MatchState, Slot, TeamId, UnitKind};
 
 use super::Ctx;
@@ -198,7 +197,7 @@ impl Match {
     ) -> Option<Match> {
         let layout = LayoutId::from_number(lobby.layout)?;
         let walls = walls_in_use(layout, lobby.settings.walls, &match_id);
-        let state = new_match(layout, walls);
+        let state = new_match_with(layout, walls, lobby.settings.rules());
         let players: Vec<Player> = state
             .players
             .iter()
@@ -250,6 +249,7 @@ impl Match {
             walls: lobby.settings.walls,
             walls_in_use: walls.0,
             draft_ban: lobby.settings.draft_ban,
+            settings: lobby.settings,
             seats: players
                 .iter()
                 .map(|player| EventSeat {
@@ -260,6 +260,11 @@ impl Match {
                 .collect(),
         };
         let draft_ban = lobby.settings.draft_ban;
+        // R4.1: the ban phase has no timer when the build timer is No limit.
+        let ban_timer_ms = lobby
+            .settings
+            .build_timer_ms()
+            .map(|_| FLOW_CONSTANTS.ban_phase_ms);
         let mut game = Match {
             mode,
             local_slot,
@@ -269,7 +274,7 @@ impl Match {
             players,
             // Replaced at once, below, by the first phase.
             phase: MatchPhase::Ban(BanPhase {
-                exchange: Exchange::new(PhaseKind::Ban, 0, Some(FLOW_CONSTANTS.ban_phase_ms)),
+                exchange: Exchange::new(PhaseKind::Ban, 0, ban_timer_ms),
                 picks: Vec::new(),
                 shown: None,
             }),
@@ -485,15 +490,15 @@ impl Match {
     }
 
     /// Starts the build phase of the next round (R8.20): the round's gold,
-    /// a new draft plan and the 60 s, or no timer against the AI (section
-    /// 4.3).
+    /// a new draft plan and the build timer of the match's settings, or none
+    /// with No limit (R4.1).
     pub(super) fn enter_build(&mut self, ctx: &mut Ctx<'_>) {
         begin_round(&mut self.state);
         self.phase = MatchPhase::Build(BuildPhase {
             exchange: Exchange::new(
                 PhaseKind::Build,
                 self.state.round,
-                (self.mode != PlayMode::AgainstAi).then_some(FLOW_CONSTANTS.build_phase_ms),
+                self.lobby.settings.build_timer_ms(),
             ),
             draft: DraftPlan::new(self.local_slot),
         });
@@ -738,6 +743,7 @@ impl Match {
             | Command::Join { .. }
             | Command::CancelJoin
             | Command::PlayAgainstAi { .. }
+            | Command::Remember(_)
             | Command::DismissNotice
             | Command::SetColour(_)
             | Command::SetReady(_)
@@ -766,7 +772,7 @@ impl Match {
             ban.picks.remove(index);
             return Ok(());
         }
-        let most = rule_constants().bans_per_player;
+        let most = self.state.rules.bans_per_player;
         if u32::try_from(ban.picks.len()).map_or(true, |count| count >= most) {
             return Err(Refusal::BanLimit);
         }

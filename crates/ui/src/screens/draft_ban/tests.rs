@@ -7,7 +7,7 @@ use egui_kittest::kittest::Queryable;
 use session::Command;
 use session::view::{BanStage, BanView, Banner, OnlineView, PhaseView, RevealedBan};
 use sim::Slot;
-use sim::data::{UnitKind, packs, rule_constants};
+use sim::data::{UnitKind, packs};
 
 use super::*;
 use crate::base::access::harness::{
@@ -21,7 +21,7 @@ use crate::base::access::harness::{
 
 fn ban<'a>(picks: &'a [UnitKind], stage: BanStage<'a>) -> PhaseView<'a> {
     PhaseView::Ban(BanView {
-        timer_left_ms: 18_000,
+        timer_left_ms: Some(18_000),
         picks,
         stage,
     })
@@ -29,7 +29,7 @@ fn ban<'a>(picks: &'a [UnitKind], stage: BanStage<'a>) -> PhaseView<'a> {
 
 fn ban_with_timer<'a>(picks: &'a [UnitKind], stage: BanStage<'a>, ms: u32) -> PhaseView<'a> {
     PhaseView::Ban(BanView {
-        timer_left_ms: ms,
+        timer_left_ms: Some(ms),
         picks,
         stage,
     })
@@ -42,14 +42,16 @@ const TWO_PICKED: [UnitKind; 2] = [UnitKind::Berserker, UnitKind::Sniper];
 // Texts and data.
 // ---------------------------------------------------------------------------
 
-/// The texts quote "2", the number of bans of R8.29: they hold while the
-/// data does.
+/// The texts name the bans per player of the match's settings (R8.29,
+/// A142): M stands for it.
 #[test]
-fn r8_29_the_texts_name_the_number_of_bans_in_the_data() {
-    assert_eq!(rule_constants().bans_per_player, 2);
-    assert!(text(&HEADING).contains(" 2 "));
-    assert!(text(&BAN_LIMIT).ends_with(" 2"));
-    assert!(text(&YOUR_BANS).ends_with("/ 2"));
+fn r8_29_the_texts_name_the_number_of_bans_of_the_match() {
+    assert_eq!(fill(&HEADING, &[("M", "3")]), "Choose up to 3 kinds to ban");
+    assert_eq!(fill(&BAN_LIMIT, &[("M", "1")]), "You can ban 1");
+    assert_eq!(
+        fill(&YOUR_BANS, &[(NUMBER, "0"), ("M", "2")]),
+        "Your bans: 0 / 2"
+    );
 }
 
 /// Section 10.4: the role is put together from data: category, melee or
@@ -450,7 +452,7 @@ fn q300_the_ban_timer_warns_in_its_last_10_seconds() {
         assert!(shows_warning(&harness, time), "{ms} ms");
         assert_eq!(warning_signs(&harness).len(), 1, "{ms} ms");
         // The sign and the time stay centred under the heading.
-        let heading = harness.get_by_label(text(&HEADING)).rect();
+        let heading = harness.get_by_label("Choose up to 2 kinds to ban").rect();
         let sign = warning_signs(&harness)[0];
         let painted = painted_texts(&harness);
         let timer = painted

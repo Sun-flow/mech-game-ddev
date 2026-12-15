@@ -60,6 +60,7 @@ mod support;
 pub use command::Command;
 pub use command::CommandOwner;
 pub use command::Refusal;
+pub use command::RememberedSettings;
 pub use command::StartBlocked;
 pub use command::SurrenderBlocked;
 pub use constants::FLOW_CONSTANTS;

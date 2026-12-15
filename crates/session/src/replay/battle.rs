@@ -3,7 +3,6 @@
 
 use protocol::StateDigest;
 use protocol::hash::{DIGEST_EVERY_TICKS, battle_digest};
-use sim::data::rule_constants;
 use sim::state::{BattleStatus, TickFrame, step};
 use sim::{BattleEvent, BattleState};
 
@@ -84,11 +83,11 @@ impl BattleRun {
 
     /// Runs the battle on from where it stands until it is done: over, or
     /// at `stop_at`. `visit` sees the run as it stands and again after
-    /// every tick. The battle ends by tick 2,700 at the latest (R8.15), and
-    /// one call never runs more ticks than that.
+    /// every tick. The battle ends by the match's longest battle at the
+    /// latest (R8.15), and one call never runs more ticks than that.
     pub fn run_to(&mut self, stop_at: Option<u32>, mut visit: impl FnMut(&BattleRun)) {
         visit(self);
-        for _ in 0..rule_constants().longest_battle_ticks {
+        for _ in 0..self.battle.longest_battle_ticks {
             if self.is_done(stop_at) || !self.tick() {
                 return;
             }

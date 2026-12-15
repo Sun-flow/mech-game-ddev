@@ -296,6 +296,11 @@ fn match_started_lists_seats_with_player_team_and_kind() {
         walls: 6,
         walls_in_use: 4,
         draft_ban: true,
+        settings: protocol::message::MatchSettings {
+            walls: 6,
+            draft_ban: true,
+            ..protocol::message::MatchSettings::online_start()
+        },
         seats: vec![
             EventSeat {
                 player: Slot(0),
@@ -318,6 +323,14 @@ fn match_started_lists_seats_with_player_team_and_kind() {
             "walls": 6,
             "walls_in_use": 4,
             "draft_ban": true,
+            "build_timer_s": 60,
+            "last_player_timer": false,
+            "starting_lp": 3000,
+            "points_to_win": 3000,
+            "bans_per_player": 2,
+            "gold_per_round": 200,
+            "packs_per_round": 3,
+            "longest_battle_s": 90,
             "seats": [
                 {"player": 0, "team": 0, "kind": "person"},
                 {"player": 1, "team": 1, "kind": "ai"},

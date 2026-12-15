@@ -881,6 +881,20 @@ impl Core {
                 self.settings.network.display_name = name.chars().take(NAME_LIMIT).collect();
                 self.write_settings();
             }
+            AppRequest::RememberMatchSettings {
+                against_ai,
+                mode,
+                settings,
+            } => {
+                let tables = if against_ai {
+                    &mut self.settings.lobby.against_ai
+                } else {
+                    &mut self.settings.lobby.online
+                };
+                tables[mode as usize] =
+                    Some(ui::screens::lobby::remembered::lobby_table(&settings));
+                self.write_settings();
+            }
             AppRequest::DismissNotice => self.match_file_unreadable = false,
             AppRequest::ApplySettings(staged) => self.apply_settings(*staged),
             AppRequest::KeepMatchFile => self.keep_match_file(),

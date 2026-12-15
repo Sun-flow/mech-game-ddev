@@ -376,9 +376,7 @@ pub(crate) fn reason(
             let winner = end
                 .winner_team
                 .and_then(|team| team_player(in_match, team))?;
-            let points = thousands(i64::from(
-                sim::data::rule_constants().free_for_all_winning_points,
-            ));
+            let points = thousands(i64::from(in_match.state.rules.points_to_win));
             Some((
                 fill(
                     &REACHED_POINTS,

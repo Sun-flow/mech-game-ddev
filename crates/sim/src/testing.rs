@@ -166,6 +166,7 @@ fn state(rng: Rng, players: Vec<BattlePlayer>, walls: Vec<Wall>, units: Vec<Unit
         units,
         projectiles: Vec::new(),
         fields: Vec::new(),
+        longest_battle_ticks: crate::data::rule_constants().longest_battle_ticks,
     }
 }
 

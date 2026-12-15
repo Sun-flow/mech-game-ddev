@@ -22,6 +22,12 @@ use crate::base::context::ScreenRequest;
 use crate::base::scale::SMALLEST_WINDOW;
 use crate::base::text::{TextOwner, TextPart};
 
+/// Section 12.11 (A142): what Host and Play against the AI hand the
+/// session first, from a settings file with no `[lobby]` table.
+fn remembered_none() -> Command {
+    Command::Remember(Box::default())
+}
+
 fn view(online: OnlineView<'static>) -> View<'static> {
     View {
         place: Place::Menu,
@@ -176,9 +182,11 @@ fn section_10_2_host_play_and_quit() {
     assert_eq!(
         commands(&harness),
         [
+            remembered_none(),
             Command::Host {
                 name: "Kestrel".to_string()
             },
+            remembered_none(),
             Command::PlayAgainstAi {
                 name: "Kestrel".to_string()
             },
@@ -195,9 +203,12 @@ fn section_10_2_enter_activates() {
     press(&mut harness, Modifiers::NONE, Key::Enter);
     assert_eq!(
         commands(&harness),
-        [Command::Host {
-            name: "Kestrel".to_string()
-        }]
+        [
+            remembered_none(),
+            Command::Host {
+                name: "Kestrel".to_string()
+            }
+        ]
     );
 }
 
@@ -364,9 +375,12 @@ fn section_10_2_the_display_name_is_saved() {
     click(&mut harness, "Host match");
     assert_eq!(
         commands(&harness),
-        [Command::Host {
-            name: "Player 4821 and a name t".to_string()
-        }]
+        [
+            remembered_none(),
+            Command::Host {
+                name: "Player 4821 and a name t".to_string()
+            }
+        ]
     );
 }
 
@@ -435,9 +449,12 @@ fn section_10_2_hosting_failed_offers_retry() {
     click(&mut harness, "Retry");
     assert_eq!(
         commands(&harness),
-        [Command::Host {
-            name: "Kestrel".to_string()
-        }]
+        [
+            remembered_none(),
+            Command::Host {
+                name: "Kestrel".to_string()
+            }
+        ]
     );
 }
 

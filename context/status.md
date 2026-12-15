@@ -18,7 +18,7 @@ FR is the Results section of [final-review.md](deliverables/final-review.md).
 | Harness `balance`: matrix, techs, mixes and the counter suite, same output twice | `cargo run --release -p harness -- balance matrix` | run on the balance branch, Linux (2026-12-12) |
 | Harness `compare` | `cargo run -p harness -- compare A B` | ? not run since it was built; a run on two mismatch reports would confirm it (2026-12-11) |
 | `mech-bench`: budgets 1 to 4 and 10 within limits | `cargo run --release -p bench` | FR, Linux (2026-12-11) |
-| Test gate passes, 0 failed; each branch's log entry has its counts | `SPECS.md` 13.8 | bigger arenas branch (A140), Linux (2026-12-14) |
+| Test gate passes, 0 failed; each branch's log entry has its counts | `SPECS.md` 13.8 | host match settings branch (A142), Linux (2026-12-15) |
 | CI on Windows and Ubuntu with the golden scenarios, on pull requests and pushes to `main`, with a build cache | `.github/workflows/ci.yml` | passed at `58a35d3`, same code as `main` (2026-12-11) |
 
 ## Current release

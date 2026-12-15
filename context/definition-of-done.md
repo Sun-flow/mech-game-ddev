@@ -134,6 +134,7 @@ Layout and controls are specified from the wireframes in `design/wireframes/` on
 | UI12 | Playtest: a Units guide, opened and closed by one icon on the main menu and in a match, gives each kind's stats, its range against the other kinds and how it is played; resting the pointer on a shop item shows that pack's stats and a one-line summary beside it. | brief B0.6 | Walkthrough; the interface tests of `SPECS.md` R11.8 |
 | UI13 | Playtest: a selected or hovered unit shows its attack range, techs included, as a dashed circle around it, and any minimum range as a red outlined, see-through area, on the Build screen and in battle. | brief B0.7; decision 2026-12-12-range-circles.md | Select and hover packs with and without a range tech; hover a unit in battle |
 | UI14 | Playtest: the main menu's Replays button opens a list of the saved and recent match files, with the players' names, from which a match is watched in the game and the player returns to the list. | cleanup proposal CL-13; decision 2026-12-13-replays-screen.md | Save a match, open Replays, watch it, leave it |
+| UI15 | Playtest: the host sets the match settings of `SPECS.md` section 4.4 in the lobby, the build timer with longer choices and No limit among them; every client and every replay uses them; a host's last settings per mode are remembered. | brief B0.12; decision 2026-12-15-host-match-settings.md | `SPECS.md` AC83 and AC84 |
 
 ## CA. Camera
 

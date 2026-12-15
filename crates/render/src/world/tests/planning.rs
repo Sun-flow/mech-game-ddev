@@ -82,6 +82,7 @@ impl Build {
                     ),
                 ],
                 pack_totals: Vec::new(),
+                rules: sim::MatchRules::standard(),
             },
             draft: RoundPlan {
                 packs: vec![PlannedPack {

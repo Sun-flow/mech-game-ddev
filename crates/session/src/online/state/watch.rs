@@ -367,7 +367,7 @@ impl Watch {
             exchange.all_in_ms = Some(now_ms);
         }
         let timer_left_ms = match snap.step {
-            Step::Ban { timer_left_ms, .. } => Some(timer_left_ms),
+            Step::Ban { timer_left_ms, .. } => timer_left_ms,
             Step::Build { timer_left_ms, .. } => timer_left_ms,
             _ => None,
         };

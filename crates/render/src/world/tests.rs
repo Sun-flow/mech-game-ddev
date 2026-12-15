@@ -234,6 +234,7 @@ pub(super) fn battle(mut units: Vec<Unit>) -> BattleState {
         units,
         projectiles: Vec::new(),
         fields: Vec::new(),
+        longest_battle_ticks: 2_700,
     }
 }
 

@@ -40,6 +40,7 @@ const PLAIN: MatchSettings = MatchSettings {
     walls: 0,
     draft_ban: false,
     ai_builder: AiBuilder::Random,
+    ..MatchSettings::online_start()
 };
 
 /// The lobby of `test-8` with "Player 1" to "Player n" in the first

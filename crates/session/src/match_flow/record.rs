@@ -187,6 +187,7 @@ pub(crate) fn match_file(session: &Session) -> MatchFile {
                     walls: 0,
                     draft_ban: false,
                     ai_builder: AiBuilder::Random,
+                    ..MatchSettings::online_start()
                 },
                 seats: Vec::new(),
             },

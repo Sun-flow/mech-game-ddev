@@ -76,6 +76,7 @@ pub fn create_board(
         round: state.round,
         players,
         pack_totals: Vec::new(),
+        rules: sim::MatchRules::standard(),
     };
 
     let nonce_of = |slot: Slot| {
@@ -141,6 +142,7 @@ pub fn counted_units<'a>(
         units: Vec::new(),
         projectiles: Vec::new(),
         fields: Vec::new(),
+        longest_battle_ticks: 0,
     };
     for (pair, battle) in boards {
         counted.tick = counted.tick.max(battle.tick);

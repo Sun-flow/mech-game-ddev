@@ -20,6 +20,70 @@ pub struct Settings {
     pub network: NetworkSettings,
     /// `[logging]`.
     pub logging: LoggingSettings,
+    /// The `[lobby.*]` tables: the host's remembered match settings (section
+    /// 4.4, A142). No first start writes them.
+    pub lobby: LobbyTables,
+}
+
+/// The `[lobby.*]` tables of the settings file (section 12.11, A142): one
+/// per kind of lobby and mode, `None` where the file has none.
+#[derive(Clone, PartialEq, Eq, Hash, Debug, Default)]
+pub struct LobbyTables {
+    /// `[lobby.online_duel]`, `[lobby.online_ffa]`, `[lobby.online_rr]`, in
+    /// the order of [`LobbyMode`].
+    pub online: [Option<LobbyTable>; 3],
+    /// `[lobby.ai_duel]`, `[lobby.ai_ffa]`, `[lobby.ai_rr]`.
+    pub against_ai: [Option<LobbyTable>; 3],
+}
+
+/// A mode of the lobby, the index of its table in [`LobbyTables`].
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum LobbyMode {
+    /// The duel.
+    Duel = 0,
+    /// The free-for-all of four.
+    Ffa = 1,
+    /// The round robin of eight.
+    Rr = 2,
+}
+
+/// One `[lobby.*]` table as the file holds it. A key that is missing or of
+/// the wrong type is `None`; whoever uses the table checks each value
+/// against its setting's values (section 12.11), as this crate does not
+/// know them.
+#[derive(Clone, PartialEq, Eq, Hash, Debug, Default)]
+pub struct LobbyTable {
+    /// `walls`.
+    pub walls: Option<u32>,
+    /// `draft_ban`.
+    pub draft_ban: Option<bool>,
+    /// `ai_builder`: "random" or "counter".
+    pub ai_builder: Option<LobbyAiBuilder>,
+    /// `build_timer_s`; 0 is No limit.
+    pub build_timer_s: Option<u32>,
+    /// `last_player_timer`.
+    pub last_player_timer: Option<bool>,
+    /// `starting_lp`.
+    pub starting_lp: Option<u32>,
+    /// `points_to_win`.
+    pub points_to_win: Option<u32>,
+    /// `bans_per_player`.
+    pub bans_per_player: Option<u32>,
+    /// `gold_per_round`.
+    pub gold_per_round: Option<u32>,
+    /// `packs_per_round`.
+    pub packs_per_round: Option<u32>,
+    /// `longest_battle_s`.
+    pub longest_battle_s: Option<u32>,
+}
+
+/// `lobby.*.ai_builder`.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum LobbyAiBuilder {
+    /// "random".
+    Random,
+    /// "counter": counter-picking.
+    Counter,
 }
 
 /// `[display]`.
@@ -264,6 +328,7 @@ impl Default for Settings {
                 log_dir: String::new(),
                 network_diagnostics: false,
             },
+            lobby: LobbyTables::default(),
         }
     }
 }

@@ -86,6 +86,12 @@ B0.11 (2026-12-14 UTC, project thread, on the bigger-arena pull request):
 
 [Read as: the camera's farthest view is 3 x the arena fit (A139, changed from 1.5 x).]
 
+B0.12 (2026-12-15 UTC, project thread):
+
+> i'd like to make build phase timers an adjustable option for the host, with extra time settings and also a "no time limit" setting. similar settings that seem prudent to let the host change, we should also make available. offer me any proposals for battle settings the host should have access to in setup.
+
+[Led to Q326 to Q337, recorded as A142: the host match settings of SPECS.md section 4.4.]
+
 ## B1. The project
 
 You are starting **Mech Game Dev**.

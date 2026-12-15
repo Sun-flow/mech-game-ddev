@@ -14,6 +14,7 @@ use sim::{PlanFault, RoundOutcome, RoundPlan, Slot, TeamId, UnitId, UnitKind};
 use crate::feedback::{FeedbackKind, FeedbackScreen, Severity};
 use crate::hash::{Commitment, MatchId, StateDigest};
 use crate::match_file::{AttemptStatus, MatchOutcome, OutReason};
+use crate::message::MatchSettings;
 use crate::message::{BattleSpeed, SeatKind};
 use crate::plan::PlanDecodeError;
 use crate::words::word_enum;
@@ -343,6 +344,9 @@ pub enum EventKind {
         walls_in_use: u8,
         /// Whether draft/ban is on.
         draft_ban: bool,
+        /// The match settings; the log writes those of section 4.4 beside
+        /// the fields above (A142).
+        settings: MatchSettings,
         /// The seats.
         seats: Vec<EventSeat>,
     },

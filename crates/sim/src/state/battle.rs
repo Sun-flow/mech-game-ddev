@@ -37,6 +37,10 @@ pub struct BattleState {
     /// One distance field per team that has a player, in ascending team
     /// order (R8.2).
     pub fields: Vec<DistanceField>,
+    /// The match's longest battle in ticks (R8.15, section 4.4). Not one of
+    /// the fields of section 6.5: it is in no canonical bytes and no digest
+    /// (A142).
+    pub longest_battle_ticks: u32,
 }
 
 /// One player of a battle: the header's `players` item of section 6.5.

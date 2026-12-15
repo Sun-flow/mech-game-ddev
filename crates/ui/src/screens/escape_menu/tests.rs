@@ -93,7 +93,7 @@ fn section_10_10_the_status_line() {
     let sample = SampleMatch::new();
     let online = OnlineView::default;
     let ban_choosing = PhaseView::Ban(BanView {
-        timer_left_ms: 12_000,
+        timer_left_ms: Some(12_000),
         picks: &[],
         stage: BanStage::Choosing,
     });
@@ -102,7 +102,7 @@ fn section_10_10_the_status_line() {
         Some("Ban timer still running: 0:12")
     );
     let ban_confirmed = PhaseView::Ban(BanView {
-        timer_left_ms: 12_000,
+        timer_left_ms: Some(12_000),
         picks: &[],
         stage: BanStage::Confirmed,
     });

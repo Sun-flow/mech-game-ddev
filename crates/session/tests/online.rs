@@ -70,6 +70,7 @@ const PLAIN: MatchSettings = MatchSettings {
     walls: 0,
     draft_ban: false,
     ai_builder: AiBuilder::Random,
+    ..MatchSettings::online_start()
 };
 
 /// The plain settings with draft/ban on.
@@ -77,6 +78,7 @@ const WITH_BANS: MatchSettings = MatchSettings {
     walls: 0,
     draft_ban: true,
     ai_builder: AiBuilder::Random,
+    ..MatchSettings::online_start()
 };
 
 /// A seat a person sits in.
@@ -4338,4 +4340,130 @@ fn r5_5_transport_input_about_unknown_connections_is_harmless() {
         }]
     );
     assert_eq!(session.view().online, OnlineView::default());
+}
+
+/// The build timer of the timer's phase on `client`.
+fn build_timer(table: &Table, client: usize) -> Option<u32> {
+    table.in_match(client, |view| match &view.phase {
+        PhaseView::Build(build) => build.timer_left_ms,
+        other => panic!("not in a build phase: {other:?}"),
+    })
+}
+
+/// R4.1 (A142): the build timer is the host's setting, on both clients.
+#[test]
+fn r4_1_the_build_timer_follows_the_hosts_setting() {
+    let table = Table::duel(
+        11,
+        NONE,
+        MatchSettings {
+            build_timer_s: 180,
+            ..PLAIN
+        },
+    );
+    for client in 0..2 {
+        let left = build_timer(&table, client).expect("a timer of 3 min");
+        assert!((179_000..=180_000).contains(&left), "{left}");
+    }
+}
+
+/// R4.1 (A142): with No limit there is no build timer online either, and
+/// the phase waits for every player to lock in.
+#[test]
+fn r4_1_no_limit_has_no_build_timer_online() {
+    let mut table = Table::duel(
+        12,
+        NONE,
+        MatchSettings {
+            build_timer_s: 0,
+            ..PLAIN
+        },
+    );
+    for client in 0..2 {
+        assert_eq!(build_timer(&table, client), None);
+    }
+    table.run(FRAME_MS, 200_000);
+    for client in 0..2 {
+        assert_eq!(table.phase(client), Some(PhaseName::Build));
+    }
+    table.ok(0, Command::LockIn);
+    table.ok(1, Command::LockIn);
+    table.until(FRAME_MS, 10_000, "the battle", |table| {
+        (0..2).all(|client| table.phase(client) == Some(PhaseName::Battle))
+    });
+}
+
+/// R4.2 (A142): with the last player timer on, once every other person has
+/// locked in, the last one has at most 60 s left; when they end, the plan
+/// is locked in.
+#[test]
+fn r4_2_the_last_player_has_60_s_once_every_other_person_locked_in() {
+    let mut table = Table::duel(
+        13,
+        NONE,
+        MatchSettings {
+            build_timer_s: 180,
+            last_player_timer: true,
+            ..PLAIN
+        },
+    );
+    table.run(FRAME_MS, 10_000);
+    table.ok(1, Command::LockIn);
+    table.run(FRAME_MS, 1_000);
+    let left = build_timer(&table, 0).expect("the last player's timer");
+    assert!((58_000..=60_000).contains(&left), "{left}");
+    table.run(FRAME_MS, 55_000);
+    assert_eq!(table.phase(0), Some(PhaseName::Build));
+    table.until(
+        FRAME_MS,
+        10_000,
+        "the battle, begun by the timer",
+        |table| (0..2).all(|client| table.phase(client) == Some(PhaseName::Battle)),
+    );
+}
+
+/// R4.2: without the setting, the last player keeps the whole build timer.
+#[test]
+fn r4_2_without_the_setting_the_last_player_keeps_the_build_timer() {
+    let mut table = Table::duel(
+        14,
+        NONE,
+        MatchSettings {
+            build_timer_s: 180,
+            ..PLAIN
+        },
+    );
+    table.run(FRAME_MS, 10_000);
+    table.ok(1, Command::LockIn);
+    table.run(FRAME_MS, 1_000);
+    let left = build_timer(&table, 0).expect("the build timer");
+    assert!((168_000..=170_000).contains(&left), "{left}");
+}
+
+/// R4.3 (A142): the host's starting life points, gold and packs reach both
+/// clients' match state.
+#[test]
+fn r4_3_the_hosts_numbers_are_in_both_match_states() {
+    let table = Table::duel(
+        15,
+        NONE,
+        MatchSettings {
+            starting_lp: 4_321,
+            gold_per_round: 300,
+            packs_per_round: 5,
+            longest_battle_s: 180,
+            ..PLAIN
+        },
+    );
+    for client in 0..2 {
+        table.in_match(client, |view| {
+            let rules = view.state.rules;
+            assert_eq!(rules.packs_per_round, 5);
+            assert_eq!(rules.longest_battle_ticks, 5_400);
+            for player in &view.state.players {
+                assert_eq!(player.lp, 4_321);
+                assert_eq!(player.gold, 300);
+            }
+        });
+    }
 }

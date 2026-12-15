@@ -128,10 +128,10 @@ A state is left only by the exits listed for it.
 | State | Entered when | What a player can do | Timer | Exits |
 | --- | --- | --- | --- | --- |
 | **Lobby** | A host opens a lobby; a joiner is welcomed; all players asked for a rematch | Pick a free colour; toggle ready; chat; leave. The host also edits the match settings and, once every seat is filled and ready, starts the match | none | Start (host) -> Ban if draft/ban is on, else Build 1. Leave or lost connection -> main menu |
-| **Ban** | The match starts with draft/ban on | Pick up to 2 kinds to ban; confirm; chat; camera does not apply | 30 s | All picks revealed and checked (a player whose list breaks the rules forfeits, R7.11), shown until the host's `Phase` arrives, 2 s later (R7.9) -> Build 1. Timer end confirms the current picks |
-| **Build n** | Ban is done, or the match starts without it (n = 1); a counted round n - 1 ended and the match goes on; with three or more players, also a round n - 1 that was not confirmed or had a plan that breaks the rules, when the match goes on (Q86) | Buy, place, move, rotate and sell this round's packs; undo; buy techs; inspect any pack; lock in; move the camera; chat | 60 s; none against the AI (section 4.3) | The local player has locked in (the timer end locks in automatically) and every player's commitment has arrived -> Reveal n |
+| **Ban** | The match starts with draft/ban on | Pick up to the match's bans per player (section 4.4), 2 to start; confirm; chat; camera does not apply | 30 s; none when the build timer is No limit (section 4.4) | All picks revealed and checked (a player whose list breaks the rules forfeits, R7.11), shown until the host's `Phase` arrives, 2 s later (R7.9) -> Build 1. Timer end confirms the current picks |
+| **Build n** | Ban is done, or the match starts without it (n = 1); a counted round n - 1 ended and the match goes on; with three or more players, also a round n - 1 that was not confirmed or had a plan that breaks the rules, when the match goes on (Q86) | Buy, place, move, rotate and sell this round's packs; undo; buy techs; inspect any pack; lock in; move the camera; chat | the build timer of section 4.4: 60 s to start online, none to start against the AI; shortened by the last player timer (section 4.4) | The local player has locked in (the timer end locks in automatically) and every player's commitment has arrived -> Reveal n |
 | **Reveal n** | Every commitment for round n is in | Move the camera; select and inspect packs; chat. Nothing that changes a plan; the Build screen stays up with every control that changes the plan disabled (Q130), and a banner says "Waiting for the other player" until the plans arrive | none (the waiting allowance, R7.14) | Every plan revealed, checked and applied -> Battle n. A plan that breaks the rules (R7.11): its player forfeits and the battle is not run; if two or more teams are left -> Build n + 1 (Q86) |
-| **Battle n** (attempt 0 or 1) | Reveal n is done; or a round that was not verified is replayed | Watch; move the camera; inspect units; choose a battle speed; chat. No action changes the fight | at most 2,700 ticks | The battle is over on this client (R8.15) -> Result n |
+| **Battle n** (attempt 0 or 1) | Reveal n is done; or a round that was not verified is replayed | Watch; move the camera; inspect units; choose a battle speed; chat. No action changes the fight | at most the match's longest battle (section 4.4), 2,700 ticks to start | The battle is over on this client (R8.15) -> Result n |
 | **Result n** | Battle n is over on this client | Read the result; move the camera over the final field; continue; chat | 10 s, counted from the moment the status is final (R7.22; Q325) | When the screen is done (R7.22): verified and the match goes on -> Build n + 1, on the host's `Phase`; verified and the match is decided (R8.30) -> Game over; not verified on attempt 0 -> Battle n attempt 1, on the host's `Phase`; not verified on attempt 1 -> Game over with no winner; not confirmed (no LP changes; the absent player forfeits) -> Game over if that leaves one team or none, as it always does in a duel, otherwise Build n + 1, on the host's `Phase` (Q86) |
 | **Game over** | See above; or a surrender or a forfeit that ends the match, from any state after the lobby (R7.21) | See the outcome; ask for a rematch; save the match file; chat; go to the main menu | none | All players asked for a rematch -> Lobby (same seats, colours and settings). Main menu -> leaves the session |
 
@@ -157,10 +157,11 @@ Each client runs its own timer from the moment it receives the phase message fro
 
 | Timer or limit | Value |
 | --- | --- |
-| Ban phase | 30 s |
+| Ban phase | 30 s; none when the build timer is No limit (section 4.4) |
 | Showing the revealed bans | 2 s |
-| Build phase | 60 s; none against the AI (section 4.3) |
-| Battle | at most 2,700 ticks (90 s) |
+| Build phase | the build timer of section 4.4: 60 s to start online, none to start against the AI |
+| The last player's build time, with the last player timer on | at most 60 s (section 4.4) |
+| Battle | at most the match's longest battle (section 4.4): 2,700 ticks (90 s) to start |
 | Result screen | 10 s (Q325) |
 | Waiting allowance, per player, for the whole match | 60 s |
 | Grace before a player counts as late | 5 s |
@@ -170,14 +171,48 @@ Each client runs its own timer from the moment it receives the phase message fro
 
 "Play against the AI" opens the same lobby with the AI in the second seat and no network session.
 The AI has a made-up name, as section 16.4 gives it (A136).
-Its settings start at terrain walls off, draft/ban off and the random builder, and the player can change all three before starting (Q90).
+Its settings start as section 4.4 says, and the player can change them before starting (Q90, A142).
 The match runs through the same state machine, with the AI's plans produced by section 8.12.
 `session` produces the AI's nonce, commitment and plan itself and handles them exactly as if they had arrived from another player, so the round seed, the validation and the match file are the same as in an online match.
 There is no waiting, no allowance and no chat.
-The build phase has no timer: it lasts until the player locks in, however long that takes, so a new player can take their time with the units (A126); the ban phase keeps its timer.
+The build timer starts at No limit: the build phase lasts until the player locks in, however long that takes, so a new player can take their time with the units (A126); the player can choose a timer instead (section 4.4, A142).
 The AI's battle speed does not count.
 Results need no confirmation (there is nobody to compare with) and, like a verified round, show nothing about it on the Result screen (section 10.7, A94); the digests are still computed and written to the log (as `digest_sent` events) and the match file, where each finished battle has the status "verified".
 LP changes are applied when the battle ends.
+
+### 4.4 Match settings
+
+The host chooses the match settings in the lobby (section 10.3); against the AI the player does.
+They hold for the whole match, a rematch keeps them, `Lobby` and `Start` carry them (section 7.2) and the match file records them (section 13.3), so every client and every replay uses the same values (A142).
+Their fields in `Lobby` make the protocol version 3 (R7.2); clients of version 2 and 3 refuse each other as section 7.3 says.
+
+| Setting | Values | Starts at online | Starts at against the AI | Changes the simulation |
+| --- | --- | --- | --- | --- |
+| Mode | Duel, Free-for-all, Round robin (section 16.1) | Duel | Duel | yes: the layout |
+| Build timer | 30 s, 60 s, 90 s, 2 min, 3 min, No limit | 60 s | No limit | no |
+| Terrain walls | section 10.3 and R16.1 | Off | Off | yes |
+| Draft/ban | on, off | off | off | yes |
+| Last player timer | off, 60 s | off | off | no |
+| Starting life points (duel and round robin) | 1,500, 3,000, 5,000, or Custom: any whole number from 1 to 10,000 | 3,000 | 3,000 | yes |
+| Points to win (free-for-all) | 2,000, 3,000, 5,000 | 3,000 | 3,000 | yes |
+| Bans per player (while draft/ban is on) | 1, 2, 3 | 2 | 2 | yes: plan checking (R8.29) |
+| Gold per round | 150, 200, 300 x n | 200 x n | 200 x n | yes |
+| Packs per round | 2, 3, 4, 5 | 3 | 3 | yes: plan checking (R8.22) |
+| Longest battle | 90 s, 2 min, 3 min: 2,700, 3,600 or 5,400 ticks | 90 s | 90 s | yes |
+| AI builder (with an AI seat) | Random, Counter-picking | Random | Random | no: the AI's plans are inputs like any player's |
+
+A host whose settings file remembers a match they hosted in a mode starts that mode's lobby from it instead (section 12.11).
+At the values a lobby starts at online, a battle is the same as before A142, and the golden digests do not change.
+The balance numbers and the AI builders were measured at those values only.
+
+- **R4.1 The build timer.** Each client runs the build timer of the setting from the moment the build phase's `Phase` arrives (R7.7); with No limit there is none, and the build phase ends only when every player still in the match has locked in.
+  The ban phase follows it: 30 s, and no timer when the build timer is No limit.
+- **R4.2 The last player timer (treemom: "host can set an option to put a 60s timer on the final player to lock in once all other players have locked in").** With it on, once a client holds a `Commit` for the build phase from every person still in the match but one (its own included), that one person's build time ends 60 s later by that client's clock, or when the build timer ends if that is sooner.
+  AI seats are not counted: they lock in after every person (section 8.12).
+  On the last player's own client the build timer shows the time left and the plan is locked in when it ends, as R8.28 says; on the others it is the phase's timer of R7.14.
+  It does not apply to the ban phase, nor to a player alone in the build phase.
+- **R4.3 What the simulation reads.** The starting life points (R8.20), the points to win (R16.3), the bans per player (R8.29, R16.10), the gold per round (R8.20), the packs per round (R8.22) and the longest battle (R8.15) are read from the match's settings instead of section 12.4, whose values are those a lobby starts at.
+  They are part of the match state (R8.17), and the longest battle also of the battle state, outside its canonical bytes (section 6.5).
 
 ## 5. Architecture
 
@@ -406,6 +441,7 @@ Its fields, in digest order:
 
 Effective stats of one kind, in this order, all `Fx`: maximum HP, damage, attack range, minimum range, attacks per second, projectile speed per tick, move speed per tick, radius, armour, splash radius, barrier radius, barrier HP.
 The tech mask of a kind is a `u32` with bit (tech number - 1) set for each tech of section 12.3 the player owns for that kind, stat techs and behaviour techs alike.
+The battle also holds the match's longest battle in ticks (R8.15), which is not one of its fields above: it is in no canonical bytes and no digest, as every client takes it from the same lobby settings; a battle stopped at another limit ends on another tick, which its `last` digest shows (A142).
 
 **Units**, a list in ascending ID order.
 Dead units stay in the list until the battle ends.
@@ -563,7 +599,7 @@ During a battle the network carries only digests, chat, speed choices and keep-a
 | 1 | `Hello` | joiner to host | `game_version`: text; `name`: text, at most 24 characters |
 | 2 | `Welcome` | host to joiner | `your_slot`: `u8`; `lobby`: the `Lobby` fields below |
 | 3 | `Refuse` | host to joiner | `reason`: `u8` (1 version differs, 2 match is full, 3 match already started, 4 lobby closed); `host_version`: text |
-| 4 | `Lobby` | host to all | `layout`: `u8` (section 12.5); `settings`: `walls` (`u8`: 0 off, 1 to 5 that wall layout of section 12.5, 6 random), `draft_ban` (yes/no), `ai_builder` (`u8`: 0 random, 1 counter-picking); `seats`: a list with one item per seat of the layout, in slot order: `slot` (`u8`), `kind` (`u8`: 0 person, 1 AI, 2 empty), `name` (text; empty for an empty seat), `colour` (`u8`: the entry number 1 to 8 of section 12.6; 0 for an empty seat), `ready` (yes/no) |
+| 4 | `Lobby` | host to all | `layout`: `u8` (section 12.5); `settings`: `walls` (`u8`: 0 off, 1 to 5 that wall layout of section 12.5, 6 random), `draft_ban` (yes/no), `ai_builder` (`u8`: 0 random, 1 counter-picking), then the settings of section 4.4 (A142): `build_timer_s` (`u16`: 30, 60, 90, 120 or 180, or 0 for No limit), `last_player_timer` (yes/no), `starting_lp` (`u16`: 1 to 10,000), `points_to_win` (`u16`: 2,000, 3,000 or 5,000), `bans_per_player` (`u8`: 1 to 3), `gold_per_round` (`u16`: 150, 200 or 300), `packs_per_round` (`u8`: 2 to 5), `longest_battle_s` (`u16`: 90, 120 or 180); a value outside its list is a protocol error; `seats`: a list with one item per seat of the layout, in slot order: `slot` (`u8`), `kind` (`u8`: 0 person, 1 AI, 2 empty), `name` (text; empty for an empty seat), `colour` (`u8`: the entry number 1 to 8 of section 12.6; 0 for an empty seat), `ready` (yes/no) |
 | 5 | `SetColour` | client to host | `colour`: `u8`, 1 to 8 |
 | 6 | `SetReady` | client to host | `ready`: yes/no |
 | 7 | `Start` | host to all | `match_id`: 16 bytes; then the `Lobby` fields as they stand |
@@ -598,7 +634,7 @@ Two things never change, so that clients of different versions can still tell ea
 
   | Case | What the receiver does |
   | --- | --- |
-  | A host-only type (`Welcome`, `Refuse`, `Lobby`, `Start`, `Phase`, `Gone`) arriving at the host; `Hello` a second time; a second `Commit` or `Reveal` from the same player for the same round and phase; a second `Digest` from the same player for the same round, attempt and tick; a `Digest` whose tick is not a multiple of 30 and that is not `last`, or whose tick is over 2,700; a `Phase` that does not follow from the receiver's match state (R7.7); a client-only type (`Hello`, `SetColour`, `SetReady`, `Leave`) arriving at a client; a second `Welcome`; `Lobby` or `Start` arriving during a match before Game over; a first message to the host that is not `Hello`; `Start` arriving anywhere but in the lobby; `Lobby` before `Welcome`; `Refuse` after `Welcome`; a `Commit`, `Reveal`, `Digest` or `Continue` for a round or attempt that has not started yet, or a `Commit` or `Reveal` whose `attempt` is not 0; a host-only type whose `from` is not the host's slot 0 | Protocol error |
+  | A host-only type (`Welcome`, `Refuse`, `Lobby`, `Start`, `Phase`, `Gone`) arriving at the host; `Hello` a second time; a second `Commit` or `Reveal` from the same player for the same round and phase; a second `Digest` from the same player for the same round, attempt and tick; a `Digest` whose tick is not a multiple of 30 and that is not `last`, or whose tick is over the match's longest battle in ticks (section 4.4); a `Phase` that does not follow from the receiver's match state (R7.7); a client-only type (`Hello`, `SetColour`, `SetReady`, `Leave`) arriving at a client; a second `Welcome`; `Lobby` or `Start` arriving during a match before Game over; a first message to the host that is not `Hello`; `Start` arriving anywhere but in the lobby; `Lobby` before `Welcome`; `Refuse` after `Welcome`; a `Commit`, `Reveal`, `Digest` or `Continue` for a round or attempt that has not started yet, or a `Commit` or `Reveal` whose `attempt` is not 0; a host-only type whose `from` is not the host's slot 0 | Protocol error |
   | Anything about a round, attempt or phase that is already over (`Commit`, `Reveal`, `Digest`, `Continue`); `SetColour` or `SetReady` after `Start`; a match message (`Phase`, `Commit`, `Reveal`, `Digest`, `Continue`, `Surrender`, `Speed`) in the lobby or after the receiver reached Game over; `SetColour` for an entry another seat holds; a second `Continue` for the same round and attempt; a `Rematch` that arrives when the receiver is back in the lobby | Ignored |
   | `Reveal` before the receiver has every `Commit`; `Digest` for the current round and attempt at a tick the receiver's battle has not reached (handled when it gets there, or as a difference if its battle ends first, section 7.5); `Continue` before the receiver's Result screen; `Rematch` before the receiver reached Game over | Kept, and handled when the receiver gets there |
   | `Chat`, `Ping`, `Pong`, `Speed` during a match | Handled in every state |
@@ -735,9 +771,9 @@ Two things never change, so that clients of different versions can still tell ea
   It only runs down, and only while the match is waiting on that player.
   A player is **late** while any of these holds, by the observer's own clock:
   1. nothing has arrived from them for more than 5 s;
-  2. their `Commit` is missing and the phase's timer ended more than 5 s ago;
+  2. their `Commit` is missing and the phase's timer ended more than 5 s ago, the phase's timer being the build timer or, for the last player, the last player timer (R4.2); with no timer this never holds;
   3. their `Reveal` is missing and every commitment has been in for more than 5 s;
-  4. their `last` digest is missing and the observer's own battle ended more than 5 s ago (more than 95 s ago if one of their digests already differed in this attempt: the two battles are then no longer the same length, and the other may honestly run a whole battle longer);
+  4. their `last` digest is missing and the observer's own battle ended more than 5 s ago (more than the match's longest battle plus 5 s ago, 95 s to start, if one of their digests already differed in this attempt: the two battles are then no longer the same length, and the other may honestly run a whole battle longer);
   5. they are the host, and a `Phase` it owes is missing more than 5 s after it was due: the one after the bans (due 2 s after the observer applied them, R7.9) or the one after a Result screen (due when the observer's screen was done, R7.22).
      While a player is late their allowance decreases in real time (once, however many of the five hold).
      When it reaches 0 the player is **gone**: they forfeit.
@@ -1056,7 +1092,7 @@ Geometry follows section 6.2 exactly.
   The generator is seeded (R6.23).
   Every team's distance field is built.
   `tick` = 0.
-- **R8.15 End of the battle.** After a tick, the battle is over when at most one team has a living unit and no projectile exists, or when `tick` reaches 2,700 (90 seconds; tested as 2,700 or more).
+- **R8.15 End of the battle.** After a tick, the battle is over when at most one team has a living unit and no projectile exists, or when `tick` reaches the match's longest battle (section 4.4), 2,700 ticks (90 seconds) to start, tested as that many or more.
 - **R8.16 Round result.** Count the teams with a living unit in the final state.
   - **One:** that team wins the round.
     Every player on another team loses LP equal to the sum of the unit values (section 12.2; domain rules 6 and 14) of the winner's living units.
@@ -1075,17 +1111,17 @@ Geometry follows section 6.2 exactly.
   Per player (by slot): `team`; `lp` (a whole number that may go below 0); `gold`; `out` (yes or no); the placed packs in purchase order, each with its kind, centre, rotation, first unit ID and the round it was bought in; the techs owned, per kind, in purchase order; the next free unit counter.
   For the match: the layout, the wall layout in use, the banned kinds, the round number, and each pack's statistics totals (R8.16).
   All of it follows from the match's inputs (the lobby settings, the ban lists and the plans), which is why a match file can reproduce it.
-- **R8.20 Match constants.** Each player starts with 3,000 LP and 0 gold.
-  At the start of the build phase of round n (n = 1, 2, ...) each player receives 200 x n gold (a player who is out also receives it, though they no longer plan: R7.9 collects plans only from the players still in the match), added to what they kept (domain rule 12).
-  A player may buy at most 3 packs per round.
-  All of these are data (section 12.4).
+- **R8.20 Match constants.** Each player starts with the match's starting life points (section 4.4), 3,000 to start, and 0 gold.
+  At the start of the build phase of round n (n = 1, 2, ...) each player receives the match's gold per round x n gold, 200 x n to start, (a player who is out also receives it, though they no longer plan: R7.9 collects plans only from the players still in the match), added to what they kept (domain rule 12).
+  A player may buy at most the match's packs per round, 3 to start.
+  Their values to start are data (section 12.4); the match's are its settings (R4.3).
 - **R8.21 The round plan.** What a player does in a build phase is recorded as one `RoundPlan`:
   - `packs`: the packs bought this round, in purchase order; each is `kind`, `centre` (x, y as `Fx`), `rotated` (yes or no), `first_unit_id`.
   - `techs`: the techs bought this round, in purchase order; each is `kind`, `tech`.
     Selling a pack bought this round, moving it, rotating it and undoing are edits of the plan before it is locked in; they leave no trace in it.
     Packs from earlier rounds cannot be moved, rotated or sold (R8.27); techs for their kinds can still be bought.
 - **R8.22 Validating and applying a plan.** Every client applies every player's plan with the same function, which checks, in this order, and rejects the plan at the first failure with the reason and the index of the failing entry:
-  1. At most 3 packs.
+  1. At most the match's packs per round (R8.20).
      Each `kind` is one of the 13 and is not banned in this match.
   2. For each pack in order: `first_unit_id` has the player's slot in its top 8 bits; its counter part is at least the player's next free counter (1 at the start of the match; after a pack, that pack's counter + its size) and counter + size - 1 is at most 8,388,607.
      The pack's units get the IDs `first_unit_id`, `first_unit_id + 1`, ... in the order of R8.23.
@@ -1120,17 +1156,17 @@ Geometry follows section 6.2 exactly.
 - **R8.27 Armies persist.** Every pack a player has placed takes part in every later battle: at the start of each battle all its units are created again at full strength, with the player's current techs.
   Once a round's battle has started, that round's packs are locked: they cannot be moved, rotated or sold for the rest of the match.
   Locking concerns only where a pack stands and that it stays in the army: a locked pack can still be selected and inspected, and techs for its kind can be bought from its panel (Q130, Q150).
-- **R8.28 Lock-in.** A player ends their build phase by locking in; when the build timer ends, the draft plan as it stands is locked in automatically.
-  Against the AI there is no build timer, so only locking in ends it (section 4.3).
+- **R8.28 Lock-in.** A player ends their build phase by locking in; when the build timer ends, or the last player timer for the last player (R4.2), the draft plan as it stands is locked in automatically.
+  With the build timer at No limit, which is where it starts against the AI (section 4.3), only locking in or the last player timer ends it.
   What happens next is section 7.4.
 
 ### 8.10 Draft and ban
 
 - **R8.29** When the host turned draft/ban on, there is one ban phase before round 1.
-  Each player picks 0, 1 or 2 different unit kinds.
+  Each player picks up to the match's bans per player (section 4.4), 2 to start, different unit kinds.
   Picks are exchanged like plans (commit, then reveal).
   The banned set of the match is the union of all players' picks; a banned kind cannot be bought by anyone for the whole match (domain rule 16), and is absent from every shop.
-  A pick list with more than 2 entries, a repeated kind or an unknown kind is an invalid plan (R7.11).
+  A pick list with more entries than the bans per player, a repeated kind or an unknown kind is an invalid plan (R7.11).
   The length is checked first, with no index, then the entries in order.
   The AI's pick list is always empty.
 
@@ -1147,7 +1183,7 @@ Geometry follows section 6.2 exactly.
 ### 8.12 The AI opponent
 
 The AI is a player whose plans are produced by code instead of a person (UN12).
-It follows every rule a player follows: its plan goes through R8.22 like any other, it may buy at most 3 packs per round, and its unspent gold carries over.
+It follows every rule a player follows: its plan goes through R8.22 like any other, it may buy at most the match's packs per round, and its unspent gold carries over.
 The host picks its builder in the lobby: **random** or **counter-picking**.
 It never bans a kind, never chats, locks in as soon as every human player has locked in, continues at once on the Result screen, and always agrees to a rematch.
 
@@ -1415,7 +1451,7 @@ Escape does nothing on the main menu when no panel is open.
 
 ### 10.3 Lobby
 
-**Contents.** A Leave button; the invite code above its Copy button (host, online only; Q114) and the line "Copied to clipboard" after Copy was pressed, the code drawn as in the Join panel (monospace, accent colour, heading size, on an underline) with the line "Share this code" under it; the seat list: for each seat the team swatch, the name, "host" on seat 0 in an online lobby (Q115), and READY or "..."; the match settings (the host edits them; others see the host's values, disabled): Terrain walls (Off, Random, Centre block, Two pillars, Three blocks, Offset pair, Two bars), Draft/ban (on or off), AI builder (Random or Counter-picking; shown only with an AI seat); the eight team entries of section 12.6 as a row of swatches; Ready; Start match (host only); Settings; in an online lobby, the chat panel, docked at the right beside everything else and always open (section 10.11; Q111).
+**Contents.** A Leave button; the invite code above its Copy button (host, online only; Q114) and the line "Copied to clipboard" after Copy was pressed, the code drawn as in the Join panel (monospace, accent colour, heading size, on an underline) with the line "Share this code" under it; the seat list: for each seat the team swatch, the name, "host" on seat 0 in an online lobby (Q115), and READY or "..."; the match settings of section 4.4 (the host edits them; others see the host's values, disabled), in a list of Mode, Build timer ("30 s", "60 s", "90 s", "2 min", "3 min", "No limit"), Terrain walls (Off, Random, Centre block, Two pillars, Three blocks, Offset pair, Two bars) and Draft/ban (on or off), and under a fold "More settings", closed when the lobby opens, the rest in this order: Last player timer ("Off", "60 s"), Starting life points ("1,500", "3,000", "5,000", "Custom"; with Custom, a number field beside it that takes 1 to 10,000; not in a free-for-all) or Points to win ("2,000", "3,000", "5,000"; free-for-all only), Bans per player (1, 2, 3; shown only with Draft/ban on), Gold per round ("150 x round", "200 x round", "300 x round"), Packs per round (2 to 5), Longest battle ("90 s", "2 min", "3 min"), AI builder (Random or Counter-picking; shown only with an AI seat) (A142); the fold's heading lists the settings in it that differ from where an online lobby starts, so a player who does not open it still sees them; the eight team entries of section 12.6 as a row of swatches; Ready; Start match (host only); Settings; in an online lobby, the chat panel, docked at the right beside everything else and always open (section 10.11; Q111).
 
 **States.**
 - Opened: focus is on Ready (Q112).
@@ -1435,7 +1471,8 @@ Escape does nothing on the main menu when no panel is open.
 | --- | --- | --- |
 | Leave | Escape, then confirm ("Leave the lobby?", also against the AI; for the host of an online lobby: "Close the lobby? The other player returns to the main menu."; Q115) | The main menu; if the host leaves, the lobby closes for everyone |
 | Copy | Enter | Copies the invite to the clipboard; nothing is copied before it is pressed (Q113) |
-| Match settings | Tab to each; Left and Right or Space change it: Left and Right each flip Draft/ban and AI builder, and Terrain walls goes round its seven values, from Two bars back to Off (Q115) | Sent to all players at once |
+| Match settings | Tab to each; Left and Right or Space change it: Left and Right each flip Draft/ban, Last player timer and AI builder, and every other setting goes round its values, from the last back to the first (Q115); in the Custom number field, typing and Enter set the value, and a value outside 1 to 10,000 is clamped to it | Sent to all players at once |
+| More settings | Enter or Space | Opens or closes the fold, for this player only |
 | Team entry | arrow keys, Enter | Changes this player's colour and pattern, for everyone |
 | Settings | Enter | Settings; Back returns here. The lobby keeps running underneath |
 | Ready | Enter | Toggles ready |
@@ -1445,7 +1482,7 @@ Escape does nothing on the main menu when no panel is open.
 ### 10.4 Draft/ban
 
 **Contents.** No match top bar (section 10.1; Q194).
-The heading "Choose up to 2 kinds to ban"; the timer, with the warning of section 10.1 for its last 10 seconds (Q300); 13 cards in the order of section 12.2, each with the kind's shape, name (the kind's, as "Bruiser", not the pack's; Q195) and tier; a detail line for the focused card (name, its role, HP, damage, range, attacks per second, written as "1.0 attacks per second" for one attack (section 10.1; Q294), pack size and cost; the role is put together from data: the kind's category of R8.33, "Frontline", "Ranged", "Support" or "Swarm", then "melee" or its projectile's name, then "splash" if it has a splash radius, "barrier" if it has one, and "shoots down rockets" for the Interceptor); "Your bans: n / 2"; Confirm bans.
+The heading "Choose up to m kinds to ban", m being the bans per player (section 4.4), "Choose 1 kind to ban" when it is 1; the timer, with the warning of section 10.1 for its last 10 seconds (Q300); 13 cards in the order of section 12.2, each with the kind's shape, name (the kind's, as "Bruiser", not the pack's; Q195) and tier; a detail line for the focused card (name, its role, HP, damage, range, attacks per second, written as "1.0 attacks per second" for one attack (section 10.1; Q294), pack size and cost; the role is put together from data: the kind's category of R8.33, "Frontline", "Ranged", "Support" or "Swarm", then "melee" or its projectile's name, then "splash" if it has a splash radius, "barrier" if it has one, and "shoots down rockets" for the Interceptor); "Your bans: n / m", m being the bans per player (section 4.4); Confirm bans.
 
 **States.**
 - Choosing: a card toggles between normal and banned (a cross and the word BANNED); a third pick is refused with "You can ban 2".
@@ -1459,7 +1496,7 @@ The heading "Choose up to 2 kinds to ban"; the timer, with the warning of sectio
 ### 10.5 Build
 
 **Contents.**
-- Top bar: "Round n", the build timer (not against the AI, which has none: section 4.3), with the warning of section 10.1 for its last 10 seconds (Q300), the player's gold, "Packs k / 3", the army value (this round's packs included, R8.26; Q140), every player's LP with their swatch and name (the local player first), and at its right end the Units icon (section 10.15; Q233), the first stop of the Tab order.
+- Top bar: "Round n", the build timer (not with No limit, section 4.4, unless the last player timer runs for this player), with the warning of section 10.1 for its last 10 seconds (Q300), the player's gold, "Packs k / m", m being the packs per round (section 4.4), the army value (this round's packs included, R8.26; Q140), every player's LP with their swatch and name (the local player first), and at its right end the Units icon (section 10.15; Q233), the first stop of the Tab order.
 - The shop, at the left: the packs that are not banned, grouped by tier, each with its shape, name, unit count and cost, and a stripe 4 points wide down its left edge in its tier's colour (section 12.12).
   The tier is named by the group's heading, so the stripe is not its only sign (A99); the heading carries no price, since each item shows its own (Q152).
   An item that cannot be bought is drawn faded, as a disabled control is (section 10.1), and shows no reason until the player tries to buy it (Q129).
@@ -1552,7 +1589,7 @@ With several packs selected it reads "N packs selected" and "Total cost N gold",
 
 ### 10.6 Battle
 
-**Contents.** Top bar: "Round n", the battle clock, labelled "Battle clock", counting down from 1:30 in battle time, each player's swatch, name and LP (Q202).
+**Contents.** Top bar: "Round n", the battle clock, labelled "Battle clock", counting down from the match's longest battle (1:30 to start; section 4.4) in battle time, each player's swatch, name and LP (Q202).
 At the lower left of the arena view, above the chat lines: for each player the swatch, the name and the count of living units, as "8 units" (A99).
 The arena: walls; units as their shapes with team colour and pattern; a health bar above a unit (by the Health bars setting), which is a bar whose length shows HP and which also changes from a full outline to a notched one below half, so it does not rely on colour; barriers as a ring at their radius with a second arc showing remaining barrier HP; projectiles; a brief ring where a splash landed; a brief mark where a unit died; a hit flash (a unit's fill lightens for 100 ms when it is hit: each channel of its team colour moves halfway to white, and its pattern stays, drawn in the ink colour, so the team still shows; Q206); and, with the Damage numbers setting on, the HP each hit removed as a number above the unit for 0.6 s, rounded up, drawn by `ui` from the simulation's `Hit` events; a hit that removed no HP shows none (Q202).
 A status row: the sync line (section 7.5; only with the debug tools on, section 10.1; not shown against the AI or in a replay); the speed control: three buttons 1x, 2x, 4x showing the player's choice, by a heavier frame and the tick of section 10.1 (Q294), the speed in use, and who has chosen slower (R7.18).
@@ -2078,13 +2115,13 @@ Every number below lives once and is read from there by rules and interface alik
 
 | Constant | Value | Used by |
 | --- | --- | --- |
-| Starting life points | 3,000 | R8.20 |
-| Gold granted at the start of round n | 200 x n | R8.20 |
-| Packs a player may buy per round | 3 | R8.22 |
+| Starting life points | 3,000, the value a lobby starts at; the host's setting (section 4.4) | R8.20 |
+| Gold granted at the start of round n | 200 x n, the value a lobby starts at; the host's setting | R8.20 |
+| Packs a player may buy per round | 3, the value a lobby starts at; the host's setting | R8.22 |
 | Tech cost | 200 + 200 x techs already owned for that kind | R8.22 |
-| Bans per player | 2 | R8.29 |
+| Bans per player | 2, the value a lobby starts at; the host's setting | R8.29 |
 | Ticks per second | 30 | R6.4 |
-| Longest battle | 2,700 ticks | R8.15 |
+| Longest battle | 2,700 ticks, the value a lobby starts at; the host's setting | R8.15 |
 | Distance-field cell | 10 | R8.2 |
 | Distance-field refresh | every 6 ticks, team t on ticks where T % 6 = t % 6 | section 6.6 |
 | Wall growth for paths | 15 | R8.2 |
@@ -2110,9 +2147,10 @@ Every number below lives once and is read from there by rules and interface alik
 | Expendable | within 40; at most 3 stacks; 90 ticks; + 3/20 rate per stack | R8.10 |
 | Scavenge | 1, 2 or 3 Chaff by the victim's tier | R8.10 |
 | Least damage of a hit after armour | 1 | R8.12 (A127) |
-| Ban phase | 30 s | section 4 |
+| Ban phase | 30 s; none when the build timer is No limit | section 4 |
 | Showing the revealed bans | 2 s | R7.9 |
-| Build phase | 60 s; none against the AI | section 4 |
+| Build phase | 60 s online and none against the AI, the values a lobby starts at; the host's setting | section 4 |
+| Last player timer | 60 s | R4.2 |
 | Result screen | 10 s | section 4 |
 | Waiting allowance per player per match | 60 s | R7.14 |
 | Grace before a player counts as late | 5 s | R7.14 |
@@ -2382,6 +2420,27 @@ log_dir = ""                 # "" is the default folder
 network_diagnostics = false
 ```
 
+The file may also hold the host's remembered match settings (section 4.4, A142), which no first start writes: one table per kind of lobby and mode, `[lobby.online_duel]`, `[lobby.online_ffa]`, `[lobby.online_rr]`, `[lobby.ai_duel]`, `[lobby.ai_ffa]` and `[lobby.ai_rr]`.
+The game writes a table when the local player, as host or against the AI, starts a match in that kind of lobby and mode, with the settings the match started with.
+A lobby opens on the duel with the duel's table, and as section 4.4 says where there is none; when the Mode setting changes, the mode chosen takes its table, or else the lobby keeps the settings it has, a walls setting the mode does not allow becoming off.
+
+```toml
+[lobby.online_duel]
+walls = 0                    # the walls setting of R16.1: 0 off, 6 random, or a wall layout the mode allows
+draft_ban = false
+ai_builder = "random"        # "random", "counter"
+build_timer_s = 60           # 30, 60, 90, 120, 180, or 0 for No limit
+last_player_timer = false
+starting_lp = 3000           # 1 to 10,000
+points_to_win = 3000         # 2000, 3000, 5000
+bans_per_player = 2          # 1 to 3
+gold_per_round = 200         # 150, 200, 300
+packs_per_round = 3          # 2 to 5
+longest_battle_s = 90        # 90, 120, 180
+```
+
+In a `[lobby]` table a value that is not one of its setting's values, or a walls setting the mode does not allow, takes the value section 4.4 starts the setting at.
+
 Loading: a value outside its range is clamped; a value of the wrong type, or a missing key, takes its default; unknown keys are ignored.
 No number has a step when it is loaded: every number, the interface scale included, keeps any whole value in its range (Q119).
 A negative number is read as 0 before it is clamped, and a `version` of the wrong type counts as 1.
@@ -2416,6 +2475,7 @@ A binding is the key's physical name with `Ctrl+` and `Alt+` in front where they
 | Logging | Diagnostics level (our own crates; other crates stay at warn) | error, warn, info, debug | warn | yes |
 | Logging | Log folder | empty (the default folder), or a folder | empty | no: the file or `--log-dir` only; the screen shows "default" or "custom" |
 | Logging | Network diagnostics | on, off | off | yes |
+| Lobby | The host's last match settings, per kind of lobby and mode | section 4.4 | none: section 4.4's | no: kept when a match starts (A142) |
 
 ### 12.12 Interface colours
 
@@ -2509,8 +2569,8 @@ The numbers were recomputed by hand for this check (S7).
 | 9. Stats = base stats with the owner's techs in purchase order | R8.1 |
 | 10. Melee means projectile speed 0; minimum range < range | 12.1: the five kinds with projectile "none" have speed 0; Artillery 150 < 450, Sniper 150 < 500 (75 with Stabilizer) |
 | 11. HP between 0 and maximum; dead units never act | R8.12 (HP never below 0), R8.11 (Lifesteal capped), section 6.6 |
-| 12. Gold never negative; 200 x n per round plus unspent | R8.20, R8.22 step 5; the ledger of 12.8 |
-| 13. LP starts at 3,000 and only falls; out at 0 or below; all out in the same round is a draw | R8.20, R8.16 (LP is only ever subtracted), R8.30; example 17 of 8.13 |
+| 12. Gold never negative; the match's gold per round x n, 200 x n to start, plus unspent | R8.20, R8.22 step 5; the ledger of 12.8 |
+| 13. LP starts at the match's starting life points, 3,000 to start, and only falls; out at 0 or below; all out in the same round is a draw | R8.20, R8.16 (LP is only ever subtracted), R8.30; example 17 of 8.13 |
 | 14. Round damage = value of the winner's survivors | R8.16; example 15 of 8.13 |
 | 15. Packs inside the deploy zone, not overlapping | R8.24 |
 | 16. A banned kind is absent from purchases | R8.29, R8.22 step 1 |
@@ -2615,7 +2675,7 @@ A status or outcome of an attempt or match that has not finished is written "not
 | `connection_lost` | `player`, `reason` ("left", "closed", "timed_out", "silent", "overdue", "protocol_error", "version") | a connection closes ("silent": only the 30 s silence limit, outside a match or for a player who is out, R7.14; "timed_out": the transport gave up after its idle limit, section 7.6 (Q297); a connection the transport lost for another reason or that the peer closed, a refused join and a connection that never sent `Hello` are "closed"; "overdue": the waiting allowance ran out; Q178) |
 | `player_late` | `player`, `late` (true when it starts, false when it stops), `allowance_ms` | a player becomes late, and when they stop being late |
 | `protocol_error` | `player`, `detail` (a fixed phrase naming the check that failed, never the message's contents) | R7.3, R7.4 or R7.19 |
-| `match_started` | `layout`, `walls` (the setting, 0 to 6), `walls_in_use` (0 to 5), `draft_ban`, `seats`: list of `player`, `team`, `kind` ("person" or "ai") | `Start`; on a joiner, the first `Phase` after it (Q87) |
+| `match_started` | `layout`, `walls` (the setting, 0 to 6), `walls_in_use` (0 to 5), `draft_ban`, the settings of section 4.4 as `Lobby` names them (`build_timer_s`, `last_player_timer`, `starting_lp`, `points_to_win`, `bans_per_player`, `gold_per_round`, `packs_per_round`, `longest_battle_s`; A142), `seats`: list of `player`, `team`, `kind` ("person" or "ai") | `Start`; on a joiner, the first `Phase` after it (Q87) |
 | `phase_started` | `phase` ("ban", "build", "reveal", "battle", "result", "game_over") | a state of section 4 is entered |
 | `plan_committed` | `player`, `commitment` | a `Commit` is sent or received |
 | `plan_revealed` | `player`, `packs`: list of `kind`, `x`, `y`, `rotated`, `first_unit_id`; `techs`: list of `kind`, `tech`; `gold_after` | a plan is applied |
@@ -2659,7 +2719,7 @@ Its fields, in order, with the encodings of section 7.2:
 1. `game_version`: text.
 2. `match_id`: 16 bytes.
 3. `layout`: `u8`.
-4. `settings`: `walls` (`u8`), `draft_ban` (yes/no), `ai_builder` (`u8`), as in `Lobby`.
+4. `settings`: `walls` (`u8`), `draft_ban` (yes/no), `ai_builder` (`u8`), then the settings of section 4.4, as in `Lobby` (A142).
 5. `walls_in_use`: `u8`, the wall layout 1 to 5, or 0 for none.
 6. `seats`: a list of `slot` (`u8`), `team` (`u8`), `kind` (`u8`: 0 person, 1 AI), `colour` (`u8`), `builder` (`u8`: for an AI seat the builder it used, 0 random or 1 counter-picking; 0 for a person), `name` (text: the name the match showed for the seat, at most 24 characters; A133).
 7. `bans`: a list in slot order, empty when draft/ban is off or the match ended before the bans were revealed, of `slot` (`u8`), `nonce` (32 bytes), `plan` (byte string: the ban list as it was revealed).
@@ -2948,6 +3008,8 @@ Each criterion can be checked by a test, a command or a walkthrough, and names t
 | AC70 | Playtest | A feedback file saved with network diagnostics on and every box ticked holds no display name, chat text, relay address, log folder or full path; the diagnostics log was offered unticked and marked "Holds network addresses". | LG6, HR7 |
 | AC71 | Playtest | After the game is ended by the system rather than closed, the next start shows "The game closed unexpectedly last time." on the main menu, and its "Send feedback" button opens the form with About "Crash or freeze" and that run's logs offered. | LG5 |
 | AC72 | Playtest | On the main menu, in the escape menu of a match and on the Build screen, the Units icon opens the Units guide and pressing it again or Escape closes it, focus returning to the icon; choosing each of the 13 kinds shows its stats as section 12.1 lists them, its range in the chart and its techs; with the Range tech bought for Strikers, resting the pointer on the Strikers shop item shows range 240 beside its base 200. | UI12 |
+| AC83 | Playtest | Automated: a lobby's match settings of section 4.4 reach every client in `Lobby` and `Start` and the match file; with each non-starting value the match uses it (the build timer and No limit, the ban timer following it, the last player timer, starting life points including a custom value, points to win, bans per player, gold, packs and the longest battle), a replay of its match file gives the same digests, and at the starting values the golden digests are unchanged. | UI15 |
+| AC84 | Playtest | In the lobby the host changes each setting of section 4.4, the others see it disabled, "More settings" opens and closes, and a match started with changed settings is remembered: the next lobby of that mode, online or against the AI, opens with them. | UI15 |
 | AC82 | Playtest | From the main menu, Replays lists the saved and the recent match files with the players' names; Watch plays the chosen one in the game and returns to the list; Save moves a recent one to Saved; a file from another version is listed, disabled. | UI14 |
 
 ## 15. Milestones and out of scope
@@ -3230,7 +3292,7 @@ Two modes join the duel:
 
 Both use the match flow of section 4, the plan exchange of section 7.4, the confirmation of section 7.5 and the economy of section 8.9.
 The round robin also keeps life points and the rule of section 8.11: a player at 0 LP or less is out, and the last team with a player in wins.
-The free-for-all has no life points: players score points, and the first to 3,000 wins (R16.3).
+The free-for-all has no life points: players score points, and the first to the match's points to win, 3,000 to start (section 4.4), wins (R16.3).
 The networking already handles eight connections (section 7.12).
 What is new is below: two layouts, points, how a round-robin round is paired and fought, AI players in an online match, the ban vote, the placings at the end, and what the screens show for more than two players.
 Starting LP, gold and the packs a player may buy per round are those of the duel (Q247).
@@ -3286,7 +3348,7 @@ A free-for-all round is one battle with every player who is not out, as R8.14 al
 - **R16.3 Points, not life points (Q246).** treemom: "surviving units give points to their owner, totaling at 3000. the first player to reach 3000 wins the game." In a free-for-all no player has LP, R8.16's LP losses and R8.30's rule on 0 LP do not apply, and nobody goes out except by surrendering or forfeiting.
   Every player starts with 0 points.
   After each round that counts (R7.12), every player who was in the battle gains the sum of the unit values (section 12.2) of their own units alive in the final state, units spawned by Scavenge counting as Chaff, whether one team, none or several were left.
-  Then, if any player has 3,000 points or more, the player with the most points wins the match; if two or more share the most, the match is a draw with no winner.
+  Then, if any player has the match's points to win (section 4.4), 3,000 to start, or more, the player with the most points wins the match; if two or more share the most, the match is a draw with no winner.
   A player who surrenders or forfeits is out at once and keeps their points; when one player is left in the match, that player wins.
   A player who surrenders or forfeits while a battle runs was in that battle and still gains its points when the round counts, and the test of 3,000 and of the most points is made over every player, whoever is out, so every client gives the same points and the same winner whenever the message reached it, except when the surrender or forfeit leaves one player in the match and so ends it before the round's end on some clients: that case is R7.21's exception of two events crossing.
   A match decided on points, won or drawn, has the reason `lp` in `match_ended` and reason 1 in the match file (sections 13.2 and 13.3), read there as "the round's score decided it", and names no player as out.
@@ -3370,11 +3432,11 @@ Clients of version 1 and 2 refuse each other as section 7.3 says.
 
 ### 16.6 Bans with more players
 
-- **R16.10 The ban vote (Q248).** Each player still names 0, 1 or 2 kinds (R8.29).
+- **R16.10 The ban vote (Q248).** Each player still names up to the match's bans per player (R8.29).
   Count, for each kind, the players who named it.
   Order the named kinds by that count, highest first; kinds with the same count are put in the order of a shuffle seeded from the match, the first 8 bytes of BLAKE3(`mgd/bans/1`, `match_id`) as a xoshiro256++ seed (R6.23), the 13 kinds of section 12.1 shuffled by Fisher-Yates from the last place down to place 1, drawing `next value % (i + 1)` for place i (no value is drawn for place 0).
   The first 4 kinds of that order, or all of them if fewer are named, are banned.
-  In a duel at most 4 kinds can be named, so every named kind is banned, as before.
+  In a duel the vote is not held: every named kind is banned, as before, up to 6 with 3 bans per player (A142).
   Section 12.4 gains "Most kinds banned in a match: 4".
 
 ### 16.7 The end of a match and placings
@@ -3419,7 +3481,7 @@ Mockups of each changed screen come before the screen packages, as in the first 
   The camera keeps its focus and zoom; on the player's own board it is turned so that their half is at the bottom, and on another board as board seat 0 sees it.
   A player who is out starts on board 1.
   The units-alive list at the lower left shows the players of the board in view.
-- **Result (10.7).** Free-for-all: a line per player with points before, "+N" and points after, and the line "NAME reached 3,000 points" when the round decides the match.
+- **Result (10.7).** Free-for-all: a line per player with points before, "+N" and points after, and the line "NAME reached N points", N being the points to win, when the round decides the match.
   On a timeout the headline is "Time ran out", with the line "Survivors give points to their owner" under it, in place of "Time ran out: draw" (Q318).
   Round robin: one block per board in a column, the local player's first, each with its headline ("NAME wins the board", "Draw", "Time ran out: draw") and its two players' lines; on a copy's board the copy is named "Copy of NAME" and has no LP line.
   Beside the column, the damage chart of the board in view (Q278).

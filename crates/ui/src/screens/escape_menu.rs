@@ -152,12 +152,11 @@ pub(crate) fn status_line(in_match: &MatchView<'_>) -> Option<String> {
     }
     let waiting = || Some(text(&WAITING).to_string());
     match &in_match.phase {
-        PhaseView::Ban(ban) => match ban.stage {
-            BanStage::Choosing => Some(fill(
-                &BAN_TIMER,
-                &[(TIME, &clock(u64::from(ban.timer_left_ms)))],
-            )),
-            BanStage::Confirmed | BanStage::Revealed(_) => waiting(),
+        PhaseView::Ban(ban) => match (ban.stage, ban.timer_left_ms) {
+            (BanStage::Choosing, Some(left)) => {
+                Some(fill(&BAN_TIMER, &[(TIME, &clock(u64::from(left)))]))
+            }
+            _ => waiting(),
         },
         PhaseView::Build(build) => match (build.stage, build.timer_left_ms) {
             (BuildStage::Planning, Some(left)) => {

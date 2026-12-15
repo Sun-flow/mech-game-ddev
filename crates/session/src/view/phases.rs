@@ -7,8 +7,9 @@ use sim::{BattleState, RoundPlan, Slot, UnitId, UnitKind, Vec2};
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct BanView<'a> {
     /// What is left of the phase's 30 s, in milliseconds. When it ends the
-    /// current picks are confirmed.
-    pub timer_left_ms: u32,
+    /// current picks are confirmed. `None` when the build timer is No limit:
+    /// the ban phase then has no timer (R4.1).
+    pub timer_left_ms: Option<u32>,
     /// The local player's picks, in the order picked: at most 2 (R8.29).
     pub picks: &'a [UnitKind],
     /// Where the phase stands.

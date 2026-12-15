@@ -4,7 +4,9 @@ use super::{MatchState, PlayerState};
 use crate::data::{pack, rule_constants};
 
 /// R8.20: the gold each player receives at the start of the build phase of
-/// round `round` (1, 2, ...): 200 x `round`.
+/// round `round` (1, 2, ...) at the gold per round a lobby starts at: 200 x
+/// `round`.
+#[cfg(test)]
 pub(crate) fn round_gold(round: u32) -> u32 {
     rule_constants().gold_per_round.saturating_mul(round)
 }
@@ -14,7 +16,7 @@ pub(crate) fn round_gold(round: u32) -> u32 {
 /// (domain rule 12).
 pub fn begin_round(state: &mut MatchState) {
     state.round = state.round.saturating_add(1);
-    let granted = round_gold(state.round);
+    let granted = state.rules.gold_per_round.saturating_mul(state.round);
     for player in &mut state.players {
         player.gold = player.gold.saturating_add(granted);
     }

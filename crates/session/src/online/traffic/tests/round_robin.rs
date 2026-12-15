@@ -804,6 +804,7 @@ fn in_battle_2(boards: Vec<u8>) -> MatchSnap {
             })
             .collect(),
         boards,
+        longest_battle_ticks: 2_700,
     }
 }
 

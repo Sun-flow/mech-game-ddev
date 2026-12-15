@@ -448,7 +448,7 @@ fn section_13_7_no_debug_view_is_drawn_in_an_online_match() {
             players: Vec::new(),
             state: &state,
             phase: PhaseView::Ban(session::view::BanView {
-                timer_left_ms: 0,
+                timer_left_ms: Some(0),
                 picks: &[],
                 stage: session::view::BanStage::Choosing,
             }),

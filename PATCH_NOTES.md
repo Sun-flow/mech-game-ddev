@@ -18,6 +18,9 @@ How these notes are kept:
 | Changed | Balance | Ranger armour 10 to 0: only frontline and tanky units have armour now. |
 | Changed | Match | Every arena is 1.5 times as large: duel and round robin boards are 1,440 x 2,520, the free-for-all field 2,880 x 2,880, and deploy zones and walls grow with them. Units, their ranges and speeds are unchanged, so armies start further apart. Every player in a match needs the new version. |
 | Changed | Camera | The camera zooms twice as far in (down to a tenth of the whole arena's height) and much further out (up to 3 times the whole arena), so you can pick the distance that suits you. |
+| New | Screens | The host chooses more in the lobby: the build timer (30 s, 60 s, 90 s, 2 min, 3 min or No limit; against the AI it starts at No limit) beside Mode, Terrain walls and Draft/ban, and under "More settings" a 60 s timer for the last player still building, starting life points (1,500, 3,000, 5,000 or any number up to 10,000), points to win a free-for-all, bans per player, gold per round, packs per round and the longest battle. The heading of "More settings" lists any that differ from the usual. Every player in a match needs the new version. |
+| Changed | Match | With the build timer at No limit, the ban phase has no timer either. |
+| New | Settings | A new lobby starts with the settings you last started a match with in that mode; online and against the AI are remembered apart. |
 
 ## 0.4.0 (2026-12-14)
 

@@ -83,6 +83,7 @@ fn section_13_5_play_writes_the_match_file_of_two_ai_seats() {
             walls: 6,
             draft_ban: false,
             ai_builder: AiBuilder::Random,
+            ..MatchSettings::against_ai_start()
         }
     );
     assert_eq!(file.walls_in_use, random_wall_layout(LayoutId::Duel, &id).0);
