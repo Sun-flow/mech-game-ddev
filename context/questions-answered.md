@@ -316,3 +316,15 @@ Every question treemom has answered, moved here from [open-questions.md](open-qu
 | Q323 | Small units on a field that fills part of the window | Build starts framed on the own deploy zone, standings folded in the build phase, and a minimum drawn size when zoomed out (a trial). | [2026-12-13-four-player-ui-fixes.md](decisions/2026-12-13-four-player-ui-fixes.md) |
 | Q324 | The lobby's Ready button looks like text | Always a button; pressed, a filled "✓ Ready" that is pressed again to stop being ready. | [2026-12-13-four-player-ui-fixes.md](decisions/2026-12-13-four-player-ui-fixes.md) |
 | Q325 | How long the Result screen stays | 10 s in every mode for now; Continue still ends it early. | [2026-12-13-four-player-ui-fixes.md](decisions/2026-12-13-four-player-ui-fixes.md) |
+| Q326 | Build timer choices | 30 s, 60 s, 90 s, 2 min, 3 min or No limit; 60 s to start online. | [2026-12-15-host-match-settings.md](decisions/2026-12-15-host-match-settings.md) |
+| Q327 | The build timer against the AI | The same setting, starting at No limit. | [2026-12-15-host-match-settings.md](decisions/2026-12-15-host-match-settings.md) |
+| Q328 | The ban timer | Follows the build timer: none with No limit, else 30 s. | [2026-12-15-host-match-settings.md](decisions/2026-12-15-host-match-settings.md) |
+| Q329 | With No limit, the last player to lock in | Everyone waits; a host setting, Last player timer, gives the last player at most 60 s once all others locked in. | [2026-12-15-host-match-settings.md](decisions/2026-12-15-host-match-settings.md) |
+| Q330 | Starting life points | 1,500, 3,000 or 5,000, or Custom: any whole number from 1 to 10,000. | [2026-12-15-host-match-settings.md](decisions/2026-12-15-host-match-settings.md) |
+| Q331 | Points to win a free-for-all | 2,000, 3,000 or 5,000. | [2026-12-15-host-match-settings.md](decisions/2026-12-15-host-match-settings.md) |
+| Q332 | Bans per player | 1, 2 or 3 while Draft/ban is on. | [2026-12-15-host-match-settings.md](decisions/2026-12-15-host-match-settings.md) |
+| Q333 | Gold per round | 150, 200 or 300 x n. | [2026-12-15-host-match-settings.md](decisions/2026-12-15-host-match-settings.md) |
+| Q334 | Packs per round | 2 to 5. | [2026-12-15-host-match-settings.md](decisions/2026-12-15-host-match-settings.md) |
+| Q335 | Longest battle | 90 s, 2 min or 3 min. | [2026-12-15-host-match-settings.md](decisions/2026-12-15-host-match-settings.md) |
+| Q336 | The lobby's settings | Mode, Build timer, Terrain walls and Draft/ban in the list; the rest under a "More settings" fold. | [2026-12-15-host-match-settings.md](decisions/2026-12-15-host-match-settings.md) |
+| Q337 | Remembered settings | Yes: the last match hosted in each mode, and the AI lobby on its own, in the settings file. | [2026-12-15-host-match-settings.md](decisions/2026-12-15-host-match-settings.md) |
