@@ -30,7 +30,7 @@ Only the protocol and the settings file have a version number of their own; for 
 
 | Code | What changed | Where (`SPECS.md`) |
 | --- | --- | --- |
-| `sim` | The battle result for the same inputs: golden digests change, old match files replay differently, an older build disagrees in a match | `crates/sim`, `crates/sim/golden-digests.txt` (6, 12, 13.8) |
+| `sim` | The battle result for the same inputs: golden digests change, old match files replay differently, an older build disagrees in a match | `crates/sim`; the work file says `Sim: yes` (6, 12, 13.8) |
 | `protocol` | A message, field or order; `PROTOCOL_VERSION` is raised | `crates/protocol/src/envelope.rs` (R7.2) |
 | `invite` | The invite code's text; an older build reads it as an invalid invite, not as another version | `INVITE_PREFIX` in `crates/protocol/src/invite.rs` (R7.5) |
 | `match-file` | The match file's layout | `crates/protocol/src/match_file.rs` (13.3) |

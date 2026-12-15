@@ -93,6 +93,8 @@ Several branches are open at once, and each merge must leave the others mergeabl
   Text already written is reflowed in one pull request of its own, between waves.
 - **Check 16 warns** when another open branch with a work file changes a file this branch changes.
   Merge the smaller pull request first; the other merges `main` right after.
+- **Two branches that change the simulation.** The work file's `Sim:` line says from the claim whether the branch changes the battle result; check 17 warns when another open branch does too.
+  The golden digests are derived, not committed (A144), so nothing is rebuilt after a merge; a balance branch that merges second re-runs its balance suite on the merged code.
 
 ## Which source wins
 
