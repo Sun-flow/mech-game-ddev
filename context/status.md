@@ -26,7 +26,7 @@ FR is the Results section of [final-review.md](deliverables/final-review.md).
 
 | Version | Commit | Platforms | Given to players |
 | --- | --- | --- | --- |
-| 0.5.0 | in the [record](releases/0.5.0.md): the release pull request's build commit | Windows, Linux zips on [GitHub Releases](https://github.com/Sun-flow/mech-game-ddev/releases/tag/v0.5.0) | not yet: larger arenas, wider zoom, Ranger armour 0, host match settings; 0.4.0 was given to players on 2026-12-14 (2026-12-16) |
+| 0.5.0 | `6e2b4b7` ([record](releases/0.5.0.md)) | Windows, Linux zips on [GitHub Releases](https://github.com/Sun-flow/mech-game-ddev/releases/tag/v0.5.0) | yes (2026-12-16) |
 
 Each released build gets a record in [releases/](releases/README.md); player-facing changes go in `PATCH_NOTES.md` at the repository root.
 
