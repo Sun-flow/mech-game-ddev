@@ -1,4 +1,4 @@
-Mech Game Dev 0.4.0
+Mech Game Dev 0.5.0
 ===================
 
 An auto-battler: each round you buy and place packs of units, then both

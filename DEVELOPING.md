@@ -75,20 +75,20 @@ One Cargo workspace (`SPECS.md` section 5.1):
 
 ## Making a release
 
-A release is built by hand on each system (`SPECS.md` 13.9) and is a zip holding the program and [`release/README.txt`](release/README.txt). Before building one, write the release's section of [`PATCH_NOTES.md`](PATCH_NOTES.md), following the rules at the top of that file. VERSION is the version of the `game` package, `0.4.0` today. On Windows the C runtime is linked statically, by [`.cargo/config.toml`](.cargo/config.toml); Windows builds are not signed in the first milestone, which the README in the zip explains.
+A release is built by hand on each system (`SPECS.md` 13.9) and is a zip holding the program and [`release/README.txt`](release/README.txt). Before building one, write the release's section of [`PATCH_NOTES.md`](PATCH_NOTES.md), following the rules at the top of that file. VERSION is the version of the `game` package, `0.5.0` today. On Windows the C runtime is linked statically, by [`.cargo/config.toml`](.cargo/config.toml); Windows builds are not signed in the first milestone, which the README in the zip explains.
 
 On Windows, in PowerShell:
 
 ```powershell
 cargo build --release --locked
-Compress-Archive -Path target\release\mech-game.exe, release\README.txt -DestinationPath mech-game-0.4.0-windows-x86_64.zip
+Compress-Archive -Path target\release\mech-game.exe, release\README.txt -DestinationPath mech-game-0.5.0-windows-x86_64.zip
 ```
 
 On Linux:
 
 ```bash
 cargo build --release --locked
-zip -j mech-game-0.4.0-linux-x86_64.zip target/release/mech-game release/README.txt
+zip -j mech-game-0.5.0-linux-x86_64.zip target/release/mech-game release/README.txt
 ```
 
 ## How the project is run
