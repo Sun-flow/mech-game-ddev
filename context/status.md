@@ -25,7 +25,7 @@ FR is the Results section of [final-review.md](deliverables/final-review.md).
 
 | Version | Commit | Platforms | Given to players |
 | --- | --- | --- | --- |
-| 0.4.0 | in the [record](releases/0.4.0.md): the release pull request's build commit | Windows, Linux zips on [GitHub Releases](https://github.com/Sun-flow/mech-game-ddev/releases/tag/v0.4.0) | not yet: free-for-all and round robin, the four-player fixes (2026-12-14) |
+| 0.4.0 | in the [record](releases/0.4.0.md): the release pull request's build commit | Windows, Linux zips on [GitHub Releases](https://github.com/Sun-flow/mech-game-ddev/releases/tag/v0.4.0) | yes: free-for-all and round robin, the four-player fixes (2026-12-14) |
 
 Each released build gets a record in [releases/](releases/README.md); player-facing changes go in `PATCH_NOTES.md` at the repository root.
 
