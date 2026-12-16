@@ -40,7 +40,7 @@ The first unticked box of [todo.md](todo.md).
 | Tests, Windows | Linking every test at once runs the linker out of memory (LNK1102); use `-j 2` | (2026-12-11) | FR, A5 |
 | Rendering | The OpenGL fallback's memory saws up to 737 MB on integrated graphics, over budget 7's 500 MB; Vulkan is flat | (2026-12-11) | FR |
 | Performance | No budget run on a reference-class machine | (2026-12-11) | FR, Not run |
-| Final review | Not run: a life-point ending between two machines, B7.2 to B7.6 walkthroughs, sections D to F | (2026-12-11) | [log](log/2026-12-11-1215-package-35-final-review.md) |
+| Final review | Not run: a life-point ending between two machines, B7.2 to B7.6 walkthroughs, section D, the E walkthrough, F | (2026-12-16) | [log](log/2026-12-16-0045-overhaul-build-closed-out.md) |
 | Release | Windows builds are unsigned, and 0.2.0 to 0.4.0 go to outside playtesters that way; Smart App Control refuses it | (2026-12-11) | [decision](decisions/2026-12-11-unsigned-playtest-build.md) |
 | Release | The Linux zip needs glibc 2.39 or newer, as it was built on Ubuntu 24.04 | (2026-12-12) | [record](releases/0.3.0.md) |
 | Session | With three or more players, a client told `Gone` naming itself stays in the match | (2026-12-11) | [log](log/2026-12-11-0500-online-match-fixes.md) |
