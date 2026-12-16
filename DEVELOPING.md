@@ -75,21 +75,42 @@ One Cargo workspace (`SPECS.md` section 5.1):
 
 ## Making a release
 
-A release is built by hand on each system (`SPECS.md` 13.9) and is a zip holding the program and [`release/README.txt`](release/README.txt). Before building one, write the release's section of [`PATCH_NOTES.md`](PATCH_NOTES.md), following the rules at the top of that file. VERSION is the version of the `game` package, `0.4.0` today. On Windows the C runtime is linked statically, by [`.cargo/config.toml`](.cargo/config.toml); Windows builds are not signed in the first milestone, which the README in the zip explains.
+A release is built and published by GitHub Actions ([`.github/workflows/release.yml`](.github/workflows/release.yml), `SPECS.md` 13.9) and is a zip per system holding the program and [`release/README.txt`](release/README.txt). VERSION is the version of the `game` package. On Windows the C runtime is linked statically, by [`.cargo/config.toml`](.cargo/config.toml); Windows builds are not signed in the first milestone, which the README in the zip explains.
 
-On Windows, in PowerShell:
+1. Make sure the **Unreleased** section of [`PATCH_NOTES.md`](PATCH_NOTES.md) holds every change players will see, following the rules at the top of that file.
+2. Make the release pull request from the newest `main`:
+
+   ```bash
+   python3 context/release.py prepare 0.5.1 --summary "The fifth playtest build: what it brings."
+   ```
+
+   It raises the version in `Cargo.toml` and `Cargo.lock`, moves the Unreleased rows under `## 0.5.1 (date)` (New, then Changed, Fixed, Removed) with the usual Known issues for a new version, and changes the version in `README.md`, `release/README.txt` and `context/status.md`. It writes the record `context/releases/0.5.1.md` and a log entry, runs `context/check.py`, pushes the branch `release-0.5.1` and opens the pull request with `gh` (or prints its link). `--no-push` stops before pushing; `--final-review "pass | sections B and E"` fills the record's final-review row.
+3. Read the pull request, change any wording in it, and merge it once CI passes.
+4. Push the tag:
+
+   ```bash
+   python3 context/release.py tag 0.5.1
+   ```
+
+   The Release workflow waits for CI on that commit of `main`, then builds both zips on GitHub's Windows and Ubuntu 24.04 runners, starts each one until its events file says `app_started` 0.5.1, and publishes the release `v0.5.1` with the patch notes section as its text, both zips and `SHA256SUMS.txt`. Follow it under Actions, Release. It refuses a version that is already released.
+
+To build the zips without publishing, run the workflow by hand (Actions, Release, Run workflow, on any branch): the zips are kept as the run's artifacts. A pull request that changes the workflow, `context/release.py` or `release/` does the same.
+
+To build a zip by hand instead, on Windows in PowerShell:
 
 ```powershell
 cargo build --release --locked
-Compress-Archive -Path target\release\mech-game.exe, release\README.txt -DestinationPath mech-game-0.4.0-windows-x86_64.zip
+Compress-Archive -Path target\release\mech-game.exe, release\README.txt -DestinationPath mech-game-VERSION-windows-x86_64.zip
 ```
 
 On Linux:
 
 ```bash
 cargo build --release --locked
-zip -j mech-game-0.4.0-linux-x86_64.zip target/release/mech-game release/README.txt
+zip -j mech-game-VERSION-linux-x86_64.zip target/release/mech-game release/README.txt
 ```
+
+`python3 context/release.py smoke ZIP VERSION` checks a zip the way the workflow does.
 
 ## How the project is run
 
