@@ -2879,7 +2879,12 @@ A run on `main` keeps its digests for each system; a pull request's run compares
 Every run uploads its digests, and a last job compares the two systems' digests with each other (Q98).
 The workflow installs whatever system packages the pinned crates need on Linux and lists them in the workflow file.
 
-A release is built by hand in the first milestone: on each system with `cargo build --release --locked`, packed as `mech-game-VERSION-windows-x86_64.zip` or `mech-game-VERSION-linux-x86_64.zip`, (VERSION is the `game` package's version: 0.2.0 for the first playtest build, 0.3.0 from the build with balance pass 1 (A131), whose battle results differ, 0.4.0 from the build with the free-for-all and the round robin), holding the `mech-game` program and a `README.txt` (how to start it, how to host and join, where logs are, and the note on Windows of section 2.3).
+A release is built by a second GitHub Actions workflow, `.github/workflows/release.yml`, when a tag `vVERSION` is pushed (VERSION is the `game` package's version; which version carried which change is in `PATCH_NOTES.md` and `context/releases/`).
+It builds nothing until the tag names a commit on `main` whose `game` version is VERSION, whose `PATCH_NOTES.md` has a section for VERSION and whose `context/releases/` has its record, no release of VERSION exists yet, and the CI run of the push to `main` of that commit has passed.
+Then, on a Windows runner and an Ubuntu 24.04 runner, it runs `cargo build --release --locked`, packs `mech-game-VERSION-windows-x86_64.zip` or `mech-game-VERSION-linux-x86_64.zip`, holding the `mech-game` program and a `README.txt` (how to start it, how to host and join, where logs are, and the note on Windows of section 2.3), unpacks the zip and starts the program until its events file holds `app_started` with VERSION (section 13.2).
+Last it creates the GitHub release `vVERSION`, titled `Mech Game Dev VERSION`, whose text is VERSION's section of `PATCH_NOTES.md`, with both zips and a `SHA256SUMS.txt` of them.
+The same workflow, started by hand or by a pull request that changes it, builds, packs and starts the zips without publishing anything.
+`python3 context/release.py` prepares the release pull request (the version, the patch notes, the record) and, once it is merged, pushes the tag.
 The static C runtime on Windows is set in `.cargo/config.toml` (`-C target-feature=+crt-static` for the MSVC target).
 
 ### 13.10 The feedback file

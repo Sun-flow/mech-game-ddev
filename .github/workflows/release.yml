@@ -1,0 +1,203 @@
+# Releases (SPECS.md section 13.9; context/releases/README.md).
+#
+# Pushing a tag `vVERSION` (`python3 context/release.py tag VERSION`, after
+# treemom has merged the release pull request that
+# `python3 context/release.py prepare VERSION` opened) builds, packs, starts
+# and publishes the Windows and Linux zips as the GitHub release `vVERSION`.
+# Nothing is built until the tagged commit is on `main`, holds VERSION, its
+# patch notes and its record, no release of VERSION exists, and the CI run
+# of its push to `main` has passed.
+#
+# Started by hand (Actions > Release > Run workflow) or by a pull request
+# that changes the release files, it builds, packs and starts the zips of
+# that commit and keeps them as the run's artifacts, publishing nothing.
+#
+# The Linux zip is built on Ubuntu 24.04, so it needs glibc 2.39 or newer,
+# as the zips built by hand did (releases/0.2.0.md). System packages on
+# Linux: none, as in ci.yml; the program finds no display on the runner and
+# is stopped once its events file holds `app_started`.
+
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - context/release.py
+      - release/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  PYTHONUTF8: "1"
+
+jobs:
+  gate:
+    name: Ready to build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      publish: ${{ steps.version.outputs.publish }}
+    steps:
+      - name: Check out, with main's history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Version and whether to publish
+        id: version
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            version=$(python3 -c "import sys; sys.path.insert(0, 'context'); import release; print(release.workspace_version(open('Cargo.toml').read()))")
+            echo "version=$version" >> "$GITHUB_OUTPUT"
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Version, patch notes and record
+        if: steps.version.outputs.publish == 'true'
+        run: python3 context/release.py check ${{ steps.version.outputs.version }}
+
+      - name: The tagged commit is on main
+        if: steps.version.outputs.publish == 'true'
+        shell: bash
+        run: |
+          git fetch -q origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$GITHUB_REF_NAME names $GITHUB_SHA, which is not on main"
+            exit 1
+          fi
+
+      - name: No release of this version yet
+        if: steps.version.outputs.publish == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "::error::the release $GITHUB_REF_NAME exists already; a released version is never rebuilt"
+            exit 1
+          fi
+
+      # CI runs on each push to `main`; the release waits for that run on
+      # the tagged commit, up to an hour. A run that was cancelled (by a
+      # later push to main) or failed stops the release: run CI again on
+      # that commit, then re-run this workflow.
+      - name: CI passed on this commit
+        if: steps.version.outputs.publish == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for attempt in $(seq 1 120); do
+            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&event=push&per_page=1" \
+              --jq '.workflow_runs[0] | select(.) | "\(.status) \(.conclusion) \(.html_url)"')
+            echo "CI: ${run:-no run yet}"
+            case "$run" in
+              "completed success "*) exit 0 ;;
+              completed*) echo "::error::CI on $GITHUB_SHA did not pass: $run"; exit 1 ;;
+            esac
+            sleep 30
+          done
+          echo "::error::no finished CI run on $GITHUB_SHA within an hour"
+          exit 1
+
+  build:
+    name: Zip (${{ matrix.system }})
+    needs: gate
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - os: windows-2025
+            system: windows
+            python: python
+          - os: ubuntu-24.04
+            system: linux
+            python: python3
+    env:
+      ZIP: mech-game-${{ needs.gate.outputs.version }}-${{ matrix.system }}-x86_64.zip
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      # The version and the components come from rust-toolchain.toml.
+      - name: Install the pinned toolchain
+        run: rustup toolchain install
+
+      - name: Build cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: release
+
+      - name: Build
+        run: cargo build --release --locked
+
+      - name: Pack (Windows)
+        if: matrix.system == 'windows'
+        shell: pwsh
+        run: Compress-Archive -Path target\release\mech-game.exe, release\README.txt -DestinationPath $env:ZIP
+
+      - name: Pack (Linux)
+        if: matrix.system == 'linux'
+        run: zip -j "$ZIP" target/release/mech-game release/README.txt
+
+      - name: The zip starts
+        shell: bash
+        run: ${{ matrix.python }} context/release.py smoke "$ZIP" ${{ needs.gate.outputs.version }}
+
+      - name: Keep the zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ZIP }}
+          path: ${{ env.ZIP }}
+          if-no-files-found: error
+
+  publish:
+    name: Publish
+    needs: [gate, build]
+    if: needs.gate.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Both zips
+        uses: actions/download-artifact@v4
+        with:
+          path: zips
+          merge-multiple: true
+
+      - name: Checksums and release text
+        run: |
+          cd zips && sha256sum mech-game-*.zip | tee SHA256SUMS.txt && cd ..
+          python3 context/release.py notes ${{ needs.gate.outputs.version }} notes.md
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.gate.outputs.version }}
+        run: |
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Mech Game Dev $VERSION" --notes-file notes.md \
+            zips/mech-game-*.zip zips/SHA256SUMS.txt
+          echo "Published https://github.com/$GITHUB_REPOSITORY/releases/tag/v$VERSION" >> "$GITHUB_STEP_SUMMARY"
+          cat zips/SHA256SUMS.txt >> "$GITHUB_STEP_SUMMARY"

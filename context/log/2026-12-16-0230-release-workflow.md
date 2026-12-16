@@ -1,0 +1,10 @@
+# Releases built and published by GitHub Actions on a version tag
+
+- Date and who: 2026-12-16, the thread "Automate builds and releases with GitHub Actions" (Opus).
+- PR and branch: https://github.com/Sun-flow/mech-game-ddev/pull/137, `claude/project-thread-gwvcjp`.
+- Input: treemom in the project thread, 2026-12-16: a tool to build the project and release faster, with fewer steps that need a model; she chose the GitHub Actions route.
+- Changed: `SPECS.md` 13.9 (alone, first): releases are built by a workflow on a tag `vVERSION`, and the list of versions left the spec, so a version bump no longer edits it; `.github/workflows/release.yml` (new): checks the tagged commit (on `main`, version, patch notes section, record, no release yet, CI on its push passed), builds on `windows-2025` and `ubuntu-24.04`, packs, starts each zip until `app_started`, publishes with the patch notes section and `SHA256SUMS.txt`; by hand or on a pull request that changes it, a dry run that keeps the zips as artifacts; `context/release.py` (new): `prepare`, `tag`, `check`, `notes`, `smoke`; `context/test_release.py` (new); `DEVELOPING.md` "Making a release"; `context/releases/README.md`; `context/README.md` index rows; `context/status.md` Works row.
+- Player-facing: none.
+- Compatibility: none.
+- Verified: `release.py prepare 0.5.0 --no-push` on a clone of `main` gave the same `PATCH_NOTES.md`, `Cargo.lock`, `README.md` and `release/README.txt` as the hand-made bump of PR 136; `release.py smoke` on the 0.5.0 Linux zip passed, and failed with a wrong version; `python3 context/test_release.py` 9 passed; `python3 context/check.py` passed; the PR's Release dry run passed on both systems (run 49699578181: both zips start, `app_started` 0.4.0; cold build 10 min on Windows, 4.5 min on Linux). Not run: a tag, so publishing itself is first seen on the next release.
+- Open: a tag run cannot read a pull request's cache, so each release builds cold (about 10 minutes). The Linux zip still needs glibc 2.39.
