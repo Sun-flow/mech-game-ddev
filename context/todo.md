@@ -45,8 +45,8 @@ Phases and gates are from brief B10.
 
 ## Phase 5: build the first milestone
 
-- [ ] Shared foundation (`deliverables/prototype.md` section 1)
-- [ ] Feature areas (section 2), replacing the old code in `src/`
+- [x] Shared foundation (`deliverables/prototype.md` section 1)
+- [x] Feature areas (section 2), replacing the old code in `src/`
 - [ ] Cross-cutting passes (section 3)
 - [x] Replays show the damage chart and match statistics (Q223)
 
