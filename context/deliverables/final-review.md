@@ -23,8 +23,8 @@ Record each result with the command or the steps taken; fix what fails and re-ru
 ## C. First milestone, item by item (B7)
 
 - [x] A 2-player online match plays from hosting to game over between two machines, in sync throughout (NE1, NE3, TC4)
-- [ ] B7.1 units: each of the 13 kinds bought, fielded and functioning (UN1, UN2)
-- [ ] B7.2 camera: pan and zoom walkthrough at several zooms and rotations, during a full-size battle (CA1, CA2, CA3, CA4)
+- [x] B7.1 units: each of the 13 kinds bought, fielded and functioning (UN1, UN2)
+- [x] B7.2 camera: pan and zoom walkthrough at several zooms and rotations, during a full-size battle (CA1, CA2, CA3, CA4)
 - [ ] B7.3 hosting and joining: step count, and every failure case (NE1, NE2, NE4, NE5)
 - [ ] B7.4 settings: every group, every display mode, persistence, no effect on the outcome (ST1, ST2, ST3, ST4, ST5)
 - [ ] B7.5 logging: one match traced end to end across both clients' logs; mismatch report; two clients on one machine (LG1, LG2, LG3, LG4)
@@ -33,7 +33,7 @@ Record each result with the command or the steps taken; fix what fails and re-ru
 ## D. Technical constraints and tools
 
 - [ ] Rust only; simulation headless and separate; simple visuals; runs on Windows and Linux (TC1, TC5, TC6, TC8)
-- [ ] Harness, two-client rig, replay and debug tools work as the spec says (DV1, DV2, DV4, DV5, DV6)
+- [x] Harness, two-client rig, replay and debug tools work as the spec says (DV1, DV2, DV4, DV5, DV6)
 
 ## E. Accessibility walkthrough
 
@@ -42,7 +42,7 @@ Record each result with the command or the steps taken; fix what fails and re-ru
 
 ## F. Visual proposals
 
-- [ ] Each screen compared with its mockup; divergences recorded (VZ2, VZ3, VZ4)
+- [x] Each screen compared with its mockup; divergences recorded (VZ2, VZ3, VZ4)
 
 ## G. Second milestone: larger battles (`SPECS.md` section 16)
 
@@ -113,7 +113,23 @@ Programs started from the Claude desktop app on Windows see a redirected copy of
 Starting the same instance twice writes both lines (checked on Windows and Linux).
 For later reviews: start the game from Explorer or a normal terminal, or read the real folder.
 
-Not run: any budget on a machine of the reference class (9.1); the match decided on life points between two machines; B7.2 to B7.6 walkthroughs (camera, the failure cases of hosting and joining, every settings group and display mode, the logs of both clients joined); section D's walkthrough of the tools on screen; section E (accessibility) and F (mockup comparison).
+Not run on 2026-12-11: any budget on a machine of the reference class (9.1); the match decided on life points between two machines; the walkthroughs of sections C to F, since run on a virtual screen (below).
+
+### Virtual-screen run
+
+2026-12-16, Linux only: a cloud container, a virtual X screen with a window manager, software OpenGL, a debug build of `main` at `c67a89a`.
+Detail and the defects found are in the [log entry](../log/2026-12-16-0400-virtual-screen-review.md).
+
+| Box | Result | Still open |
+| --- | --- | --- |
+| B7.1 units | pass: each kind fielded in a mirror battle and losing units on both sides; all 13 bought and sold in a match | |
+| B7.2 camera | pass: in an 831-unit battle, drag pan at five zooms and rotations kept the grabbed point within 3 px; keys pan, zoom, rotate, recentre | feel and frame time |
+| B7.3 hosting and joining | partial: invalid code message and log lines; hosting offline | a join, its failure cases |
+| B7.4 settings | pass on Linux: five pages, three display modes, F11, Keep/revert, persistence; one battle gave one digest under default and changed settings | Windows display modes |
+| B7.5 logging | partial: three copies, separate files; a match traced in one log, its 21 digests equal to `mech-harness run` | both clients, mismatch report |
+| D tools | pass: `verify`, `run` twice, `scenario --list`, `play`, the online tests; replay, sandbox, overlay and debug views on screen | D1 needs the shader ruling |
+| E accessibility | partial: keyboard only on every screen; greyscale; 75%; 200% | defects at 200%, reduced motion |
+| F mockups | pass: every screen of section 10 compared; divergences in the log | |
 
 ### Results, second milestone
 
