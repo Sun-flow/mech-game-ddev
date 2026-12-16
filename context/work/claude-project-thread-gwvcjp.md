@@ -1,8 +1,8 @@
 # Build and publish releases with GitHub Actions
 
-- Branch: `claude/project-thread-gwvcjp`. PR: not opened yet.
-- State: claimed; plan is a tag-triggered workflow `.github/workflows/release.yml` that builds, packs, starts and publishes both zips, and `context/release.py` that prepares the release pull request and pushes the tag.
-- Next action: spec 13.9 first, alone; then the workflow and the script.
+- Branch: `claude/project-thread-gwvcjp`. PR: https://github.com/Sun-flow/mech-game-ddev/pull/137.
+- State: workflow, script, tests and docs pushed; PR open.
+- Next action: read the Release dry run of the PR on both systems, then close out.
 - Sim: no
 - Numbers: none
 - Tried and ruled out: nothing yet.
