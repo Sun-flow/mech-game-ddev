@@ -37,7 +37,7 @@ Record each result with the command or the steps taken; fix what fails and re-ru
 
 ## E. Accessibility walkthrough
 
-- [ ] Automated check passes (W8)
+- [x] Automated check passes (W8)
 - [ ] Manual walkthrough of every screen, keyboard only, in greyscale, with reduced motion on, at minimum and maximum interface scale; results recorded here per screen (W1, W2, W3, W4, W5, W6, W7, W9, W10)
 
 ## F. Visual proposals
