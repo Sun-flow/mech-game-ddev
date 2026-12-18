@@ -1378,7 +1378,10 @@ One lobby, one escape menu and one end screen serve every way of playing; a larg
   Space activates too, except on the Build, Battle and Result screens while no menu or dialog is open over them: there Space activates nothing and its binding fires whatever has focus, so by default it recentres the camera, unless the setting "Arrow keys move packs" is on, when it activates there as everywhere else (section 12.10; Q216).
   Escape goes back, cancels, or opens the escape menu: on a screen the escape menu opens over, an Escape that the screen does not use opens it (Q110).
   Every screen can be used from start to finish without a mouse; on the Build screen the arrow keys move packs once the accessibility setting "Arrow keys move packs" is on (section 12.11; Q148).
-- **Focus (W2).** The focused control has a 2-pixel ring in the focus colour, scaled with the interface.
+- **Focus (W2).** The focused control has a 2-pixel ring in the focus colour, scaled with the interface, while the keyboard is in use (A155).
+  The keyboard is in use from a press of Tab or Shift+Tab, or of an arrow key or Enter while a control has focus on a screen other than Build, Battle and Result (or with a menu, dialog or panel open over them), until the next press of a mouse button; with the setting "Arrow keys move packs" on it is always in use.
+  Focus moves and keys act as this section says whether or not the ring shows: only the ring, and the marks a chart draws on its focused item, wait for it.
+  A control that loses focus because it was pressed (Apply turns disabled, a line appears above Save match file) does not leave focus on nothing: focus goes to the control named for it (sections 10.8 and 10.9; A155).
   When a screen opens, focus is on its first control unless stated; the Build screen opens with focus on the field (section 10.5; Q216).
 - **Labels (W7).** Every control has a visible text label, or a tooltip that also appears when the control has keyboard focus.
 - **Disabled controls.** A disabled control stays where it is and is drawn whole at 50% opacity, with no colour of its own; the contrast rules of section 11 do not apply to it (Q107).
@@ -1505,7 +1508,7 @@ The heading "Choose up to m kinds to ban", m being the bans per player (section 
   It holds the kind's shape, the pack's name, its unit count and cost; the kind's one-line summary (section 10.15); and the pack's effective stats as the selected-pack panel shows them: HP, damage, range, attacks per second, move speed, armour, and minimum range, splash radius, barrier radius and barrier HP each only when not 0, counting the local player's techs for that kind, those bought this round included, with a changed stat shown beside its base value (Q138, Q139).
   It holds no control and takes no click; it goes as soon as the pointer leaves the item or focus leaves the shop, and it is not shown while locked in.
   It serves as the item's tooltip for R11.7.
-- The arena: the ground, walls, the centre line and the local player's deploy zone outlined; every player's packs from earlier rounds (other players' packs of this round are not known and not shown); this round's own packs, which the player can still move, each marked by an outline in the success colour around its box and a tint of that colour on the ground inside it (locked packs carry no mark at all, so the mark's presence, not its colour, tells them apart); the selection, as corner brackets around the pack's box, in the focus ring colour (section 12.12; Q212); a range circle around each unit of every selected pack and of the pack under the pointer: a dashed circle about the unit's centre whose radius is its attack range, with the techs the selected-pack panel counts for that pack, in the light marks colour (section 12.12), drawn over the units and following packs while they are dragged; where the circles of one pack overlap, only the parts of each circle outside the others are drawn, so the pack shows one outline; for a kind whose minimum range is above 0, the area within that distance of the pack's units, where they cannot fire, is filled with the minimum range colour at a quarter of full opacity and outlined in that colour by a solid line, again one outline per pack (section 12.12; A128); above each pack's box a label in small muted text with the pack's name and the round it was bought, as "Strikers · R2" (A99), which follows the pack while it is dragged (Q135); the optional grid (lines every 10).
+- The arena: the ground, walls, the centre line and the local player's deploy zone outlined; every player's packs from earlier rounds (other players' packs of this round are not known and not shown); this round's own packs, which the player can still move, each marked by an outline in the success colour around its box and a tint of that colour on the ground inside it (locked packs carry no mark at all, so the mark's presence, not its colour, tells them apart); the selection, as corner brackets around the pack's box, in the focus ring colour (section 12.12; Q212); a range circle around each unit of every selected pack and of the pack under the pointer: a dashed circle about the unit's centre whose radius is its attack range, with the techs the selected-pack panel counts for that pack, in the light marks colour (section 12.12), drawn over the units and following packs while they are dragged; where the circles of one pack overlap, only the parts of each circle outside the others are drawn, so the pack shows one outline; for a kind whose minimum range is above 0, the area within that distance of the pack's units, where they cannot fire, is filled with the minimum range colour at a quarter of full opacity and outlined in that colour by a solid line, again one outline per pack (section 12.12; A128); above each pack's box a label in small muted text with the pack's name and the round it was bought, as "Strikers · R2" (A99), which follows the pack while it is dragged (Q135); labels never overlap: they are placed one by one, those of the dragged, the selected and the hovered packs first, then the rest in the order the packs were bought, each just above its box or, where that would cover a label already placed, raised by one or two label heights, and a label that still covers one is not drawn (A157); the optional grid (lines every 10).
   No health bars are drawn on the Build screen, whatever the Health bars setting, since every planned unit is at full health; they show in battle only (Q209).
 - A toolbar across the full width of the window, under the shop and the arena (Q145): Undo, Grid, Rotate, Sell, each with its key in the tooltip; a hint line; Lock in, at the right end.
   While the grid is shown, Grid looks pressed in and carries the tick of section 10.1 (Q128, Q294).
@@ -1663,7 +1666,7 @@ A round that did not count has no statistics and shows as a gap.
 | Control | Keys | Leads to |
 | --- | --- | --- |
 | Rematch | `gameover.rematch`, or Enter on the button | Sends the request; the lobby when everyone has asked. Once asked, the button reads "Cancel rematch" and takes the request back (R7.16; Q199) |
-| Save match file | Enter | Keeps this match's file (section 13.3) and shows its file name, never its full path |
+| Save match file | Enter | Keeps this match's file (section 13.3) and shows its file name, never its full path; focus stays on it (A155) |
 | Send feedback | Enter | The Feedback screen with this match's files (section 10.14); Cancel or Done returns here |
 | Settings | Enter | Settings; Back returns here |
 | Main menu | Escape, or Enter on the button | The main menu, at once; leaves the session |
@@ -1682,7 +1685,7 @@ The settings of the chosen page, each with its label and current value (section 
 Numbers read "N%", "N° per second", "N ms" and "N fps", and Settings opens on the page it was last left on (Q121).
 
 **Pages.**
-- **Display:** Mode; Monitor ("Primary monitor", then each monitor by name); Resolution and refresh rate ("Current mode", then the chosen monitor's modes; shown for exclusive mode only); Vertical sync; Frame-rate cap; Interface scale.
+- **Display:** Mode; Monitor ("Primary monitor", then each monitor by name); Resolution and refresh rate ("Current mode", then the chosen monitor's modes, each as "1920 x 1080, 59.94 Hz", or "1920 x 1080" where the monitor reports no rate; shown for exclusive mode only); Vertical sync; Frame-rate cap; Interface scale.
 - **Controls:** the key-binding list (every action of section 12.10, the debug actions included also while the debug tools are off (Q120), with its two key slots, each with Change and Clear; then the fixed keys, read-only; in a narrow window an action's key slots stack under its name, Q121); pan speed, zoom speed, rotation speed, edge scrolling, camera easing; "Arrow keys move packs", with the line "Accessibility: on the Build screen the arrow keys move the selected packs, not the camera" under its name (Q148).
 - **Interface:** reduced motion; team patterns; health bars; damage numbers.
 - **Network:** display name; under "Advanced", the relay address, a field of up to 255 characters that the screen does not check (Q121).
@@ -1700,7 +1703,7 @@ A setting changed from outside the screen while it is open shows its new value i
 Settings are read once at start.
 
 **States.**
-- Unchanged: Apply is disabled.
+- Unchanged: Apply is disabled; when Apply turns disabled while it has focus, as after it is pressed, focus moves to Back (A155).
 - Changed: each changed row is marked with a dot and the word "changed"; Apply is enabled; Back asks "Discard changes?", with the buttons Discard and "Keep editing" and focus on "Keep editing".
   The reset buttons ask "Reset this page to its defaults?" or "Reset every setting to its defaults?", with Reset and Cancel and focus on Cancel.
 - Display change applied: when Apply changes Mode, Monitor or Resolution, the dialog "Keep these settings? The display changed. Reverting in 10 seconds." appears, with Keep and Revert; focus on Revert; the number counts down each second, the text always saying "seconds"; Escape is Revert, and no answer reverts (Q121).
@@ -1748,7 +1751,7 @@ In the lobby and on every screen of an online match (NE7); there is no chat agai
 On the screens of a match it has two states, closed and open; the lobby has neither, only a docked panel of its own (Q111).
 Chat is hidden while the settings or the escape menu is open (Q110).
 
-- **Closed** (match screens): new messages appear at the lower left, each as swatch, name and text, at most the 5 newest at a time; each stays for 8 s and then fades out over 1 s (Q108; with reduced motion they disappear without fading).
+- **Closed** (match screens): new messages appear at the lower left of the arena view, on the Build screen to the right of the shop, clear of it (A158), each as swatch, name and text, at most the 5 newest at a time; each stays for 8 s and then fades out over 1 s (Q108; with reduced motion they disappear without fading).
 - **Open** (match screens): a panel 480 points wide with the players of the match (swatch, name and, for every other player, a Mute button), the last 50 messages (8 lines show before the list scrolls, Q108; the Up and Down keys or the wheel scroll them) and the input field, named "Message" (Q110).
   `chat.open` (T by default, and rebindable like every action), the Enter key while no control of the interface has keyboard focus, or a click on the chat area, opens the panel with focus in the input field (Q75).
   Enter sends the text and closes the panel (with an empty field it only closes); Escape closes it without sending; Tab moves between the field, the list and the Mute buttons.
@@ -1817,10 +1820,10 @@ In the first milestone the tilt is fixed at straight down.
 ### 10.13 Scale and layout
 
 The interface is laid out in points.
-One point is one logical pixel (a physical pixel times the operating system's scale factor) times the interface scale setting, which runs from 75% to 200% (W10).
+One point is one logical pixel (a physical pixel times the operating system's scale factor) times the interface scale setting, which runs from 75% to 150% (W10; A156).
 Body text is 16 points, small text 13, headings 22; the interface uses the interface library's built-in fonts.
 Buttons and fields are 32 points high, and everything that can be clicked is at least 24 points on each side (Q109).
-Every screen keeps all controls visible and usable at every scale from 75% to 200% in a window of 1,280 x 720 logical pixels and larger; where a list does not fit (the shop, the tech cards, the key list, the settings) it scrolls, by wheel and by arrow keys, and panels may become narrower but never overlap.
+Every screen keeps all controls visible and usable at every scale from 75% to 150% in a window of 1,280 x 720 logical pixels and larger; where a list does not fit (the shop, the tech cards, the key list, the settings) it scrolls, by wheel and by arrow keys, and panels may become narrower but never overlap.
 The wheel belongs to what is under the cursor: a panel, list or chart that scrolls takes it, also where it floats over the arena, such as the Build screen's selected-pack panel, and the camera does not zoom there (section 10.12; A123).
 The arena view takes the space the docked panels leave.
 Units are drawn at their true size at every zoom; nothing enlarges them.
@@ -1980,7 +1983,7 @@ The first milestone has no screen-reader support (Q16) and no sound.
 
 - **R11.1 Keyboard (W1).** Every menu and control can be reached and used by keyboard alone, in the visual order: the main menu, hosting and joining, the lobby, settings and rebinding, bans, the shop (buying drops the pack into the deploy zone), selecting, moving (with the arrow keys, once the setting "Arrow keys move packs" of section 12.11 is on; Q148), rotating and selling packs, techs, locking in, the battle's speed and inspection controls, chat and mute, the escape menu, and the result screens.
   The keys are those of sections 10.1 and 12.10.
-- **R11.2 Focus indicator (W2).** The focused control shows a ring in the focus colour, at least 2 pixels wide at 100% scale, with at least 3 : 1 contrast against the surface the control sits on (the ring is drawn around the control, one pixel away from it; section 12.12).
+- **R11.2 Focus indicator (W2).** While the keyboard is in use (section 10.1; A155), the focused control shows a ring in the focus colour, at least 2 pixels wide at 100% scale, with at least 3 : 1 contrast against the surface the control sits on (the ring is drawn around the control, one pixel away from it; section 12.12).
 - **R11.3 Text contrast (W3).** Text has a contrast of at least 4.5 : 1 against its background (3 : 1 for text of 24 pixels or more), on every screen; the text of a disabled control is exempt (section 10.1; Q107).
   Text is never drawn on a team colour (section 12.6).
 - **R11.4 Not colour alone (W4).** Teams differ by colour and pattern and are named in text.
@@ -1993,7 +1996,7 @@ The first milestone has no screen-reader support (Q16) and no sound.
   An open menu, dialog or text field blocks game and camera input.
 - **R11.7 Labels (W7).** Every control has a visible text label or a tooltip naming it, also shown on keyboard focus.
   The key bindings are listed on the Controls page of the settings.
-- **R11.8 Automated check (W8).** `cargo test` includes: (a) for every colour pair listed at the end of section 12.12, the contrast computed by the WCAG formula meets the ratio given there; (b) for every screen of section 10 in its default state, and for every dialog and panel that opens over one, driven through the interface library's test harness: pressing Tab from the first stop visits every enabled stop exactly once and returns to the first, without leaving an open dialog, and inside every group the arrow keys reach every item; (c) every control exposes a label or tooltip text; (d) on those screens, at every interface scale from 75% to 200%, everything that can be clicked is at least 24 points on each side (Q109).
+- **R11.8 Automated check (W8).** `cargo test` includes: (a) for every colour pair listed at the end of section 12.12, the contrast computed by the WCAG formula meets the ratio given there; (b) for every screen of section 10 in its default state, and for every dialog and panel that opens over one, driven through the interface library's test harness: pressing Tab from the first stop visits every enabled stop exactly once and returns to the first, without leaving an open dialog, and inside every group the arrow keys reach every item; (c) every control exposes a label or tooltip text; (d) on those screens, at every interface scale from 75% to 150%, everything that can be clicked is at least 24 points on each side (Q109).
   The debug screens of section 13.7 are outside these checks.
 - **R11.9 Manual walkthrough (W9).** The final review walks every screen against R11.1 to R11.7 on Windows and Linux and records the result.
 - **R11.10 Scale (W10).** Section 10.13.
@@ -2457,7 +2460,7 @@ A binding is the key's physical name with `Ctrl+` and `Alt+` in front where they
 | Display | Resolution and refresh rate (exclusive only) | the modes the monitor reports | the monitor's current mode | yes |
 | Display | Vertical sync | on, off | on | yes |
 | Display | Frame-rate cap | off, or 30 to 360 | off | yes |
-| Display | Interface scale | 75% to 200% in steps of 1% (Q119) | 100% | yes |
+| Display | Interface scale | 75% to 150% in steps of 1% (Q119; A156) | 100% | yes |
 | Controls | Key bindings | section 12.10 | section 12.10 | yes |
 | Controls | Pan speed | 25% to 300% | 100% | yes |
 | Controls | Zoom speed | 25% to 300% | 100% | yes |
@@ -2998,7 +3001,7 @@ Each criterion can be checked by a test, a command or a walkthrough, and names t
 | AC55 | First | Every screen can be operated from start to finish by keyboard alone, in visual order, with a visible focus ring; on the Build screen packs are moved with the arrow keys once the setting "Arrow keys move packs" is on. | W1, W2 |
 | AC56 | First | The automated checks of R11.8 pass: contrast of every colour pair, focus order of every screen, a label on every control. | W3, W8 |
 | AC57 | First | The manual walkthrough of every screen against R11.1 to R11.7 is recorded in the final review on Windows and Linux. | W9 |
-| AC58 | First | At 75% and at 200% interface scale, at 1,280 x 720 and in each display mode, every control of every screen is visible and usable. | W10 |
+| AC58 | First | At 75% and at 150% interface scale, at 1,280 x 720 and in each display mode, every control of every screen is visible and usable. | W10 |
 | AC59 | First | The game builds with the pinned toolchain and starts on Windows 10 or 11 and on Linux under X11 and Wayland. | TC1, TC6 |
 | AC60 | First | `sim` has no dependencies, and a headless test runs a whole battle with it alone. | TC8 |
 | AC61 | First | The game is played with flat shapes only; no feature needs more than the instanced shape renderer. | TC5 |
