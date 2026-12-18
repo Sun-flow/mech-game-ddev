@@ -29,6 +29,9 @@ pub(crate) fn ring_rect(control: Rect) -> Rect {
 /// router calls it once a frame, after every screen and panel has drawn. A
 /// screen never draws a ring of its own.
 pub(crate) fn paint_ring(ctx: &Context) {
+    if !ring_shown(ctx) {
+        return;
+    }
     let Some(id) = ctx.memory(|memory| memory.focused()) else {
         return;
     };
@@ -48,6 +51,83 @@ pub(crate) fn paint_ring(ctx: &Context) {
         Stroke::new(RING_WIDTH_POINTS, colour(COLOURS.focus_ring)),
         StrokeKind::Outside,
     );
+}
+
+/// Section 10.1, "Focus" (A155): whether the keyboard is in use, so the
+/// focus ring shows. A screen that draws a mark of its own on a focused
+/// item (a chart's cursor) draws it only while this is true.
+pub(crate) fn ring_shown(ctx: &Context) -> bool {
+    ctx.data(|data| {
+        data.get_temp::<bool>(keyboard_in_use_id()).unwrap_or(false)
+            || data.get_temp::<bool>(always_in_use_id()).unwrap_or(false)
+    })
+}
+
+/// Marks the keyboard as in use, or not, until the next key or mouse
+/// button press says otherwise ([`note_keyboard_use`]). Tests use it to
+/// draw a screen as a keyboard player sees it.
+#[cfg(test)]
+pub(crate) fn set_keyboard_in_use(ctx: &Context, in_use: bool) {
+    ctx.data_mut(|data| data.insert_temp(keyboard_in_use_id(), in_use));
+}
+
+/// Where the router keeps whether the keyboard is in use.
+fn keyboard_in_use_id() -> Id {
+    Id::unique("focus::keyboard_in_use")
+}
+
+/// Where the router keeps, each frame, whether the setting "Arrow keys
+/// move packs" is on, when the keyboard always counts as in use.
+fn always_in_use_id() -> Id {
+    Id::unique("focus::always_in_use")
+}
+
+/// Section 10.1, "Focus" (A155): the router's start of a frame. The
+/// keyboard is in use from a press of Tab or Shift+Tab, or of an arrow key
+/// or Enter while a control has focus and `in_game` is false (no Build,
+/// Battle or Result screen with nothing open over it, where the arrow
+/// keys pan and Enter does not move focus), until the next press of a mouse
+/// button; with `always` (the setting "Arrow keys move packs") it always
+/// is.
+pub(crate) fn note_keyboard_use(ctx: &Context, in_game: bool, always: bool) {
+    let focused_now = focused(ctx).is_some();
+    let was = ctx.data(|data| data.get_temp::<bool>(keyboard_in_use_id()).unwrap_or(false));
+    let in_use = ctx.input(|input| keyboard_in_use_after(was, &input.events, focused_now, in_game));
+    ctx.data_mut(|data| {
+        data.insert_temp(keyboard_in_use_id(), in_use);
+        data.insert_temp(always_in_use_id(), always);
+    });
+}
+
+/// [`note_keyboard_use`]'s rule on one frame's `events`: whether the
+/// keyboard is in use after them, given whether it was, whether a control
+/// had focus, and whether the frame is on Build, Battle or Result with
+/// nothing open over them.
+pub(crate) fn keyboard_in_use_after(
+    was: bool,
+    events: &[egui::Event],
+    focused: bool,
+    in_game: bool,
+) -> bool {
+    let mut in_use = was;
+    for event in events {
+        match event {
+            egui::Event::PointerButton { pressed: true, .. } => in_use = false,
+            egui::Event::Key {
+                key, pressed: true, ..
+            } => match key {
+                Key::Tab => in_use = true,
+                Key::Enter | Key::ArrowUp | Key::ArrowDown | Key::ArrowLeft | Key::ArrowRight
+                    if focused && !in_game =>
+                {
+                    in_use = true;
+                }
+                _ => {}
+            },
+            _ => {}
+        }
+    }
+    in_use
 }
 
 /// The control that has keyboard focus, if one has.

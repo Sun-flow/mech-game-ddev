@@ -4,14 +4,14 @@
 use super::*;
 
 /// Section 10.13: "the interface scale setting, which runs from 75% to
-/// 200%"; section 12.11: in steps of 1% (Q118), so "every scale" of 10.13
+/// 150%" (A156); section 12.11: in steps of 1% (Q118), so "every scale" of 10.13
 /// and R11.8 is every whole per cent.
 #[test]
-fn section_10_13_the_scales_run_from_75_to_200_in_steps_of_1() {
+fn section_10_13_the_scales_run_from_75_to_150_in_steps_of_1() {
     let scales: Vec<u32> = every_scale().collect();
     assert_eq!(scales.first(), Some(&75));
-    assert_eq!(scales.last(), Some(&200));
-    assert_eq!(scales.len(), 126);
+    assert_eq!(scales.last(), Some(&150));
+    assert_eq!(scales.len(), 76);
     assert!(scales.windows(2).all(|pair| pair[1] - pair[0] == 1));
 }
 
@@ -21,22 +21,21 @@ fn section_10_13_the_scales_run_from_75_to_200_in_steps_of_1() {
 fn section_10_13_a_point_is_a_logical_pixel_times_the_scale() {
     assert_eq!(zoom(100), 1.0);
     assert_eq!(zoom(75), 0.75);
-    assert_eq!(zoom(200), 2.0);
+    assert_eq!(zoom(150), 1.5);
     assert_eq!(zoom(125), 1.25);
     // Section 12.11: a value outside the range is clamped.
     assert_eq!(zoom(50), 0.75);
-    assert_eq!(zoom(400), 2.0);
+    assert_eq!(zoom(200), 1.5);
 }
 
 /// Section 10.13: a window of 1,280 x 720 logical pixels and larger; at
-/// 200% that is 640 x 360 points to lay out in, at 75% about 1,707 x 960.
+/// 150% that is about 853 x 480 points to lay out in, at 75% about 1,707 x 960.
 #[test]
 fn section_10_13_the_smallest_window_in_points() {
     assert_eq!(SMALLEST_WINDOW, egui::vec2(1280.0, 720.0));
-    assert_eq!(
-        window_in_points(SMALLEST_WINDOW, 200),
-        egui::vec2(640.0, 360.0)
-    );
+    let at_150 = window_in_points(SMALLEST_WINDOW, 150);
+    assert!((at_150.x - 853.333).abs() < 0.01);
+    assert!((at_150.y - 480.0).abs() < 0.01);
     assert_eq!(
         window_in_points(SMALLEST_WINDOW, 100),
         egui::vec2(1280.0, 720.0)

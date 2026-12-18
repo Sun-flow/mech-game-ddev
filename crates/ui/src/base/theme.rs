@@ -203,6 +203,22 @@ pub(crate) fn apply(ctx: &egui::Context) {
     ctx.set_theme(egui::ThemePreference::Dark);
 }
 
+/// Section 10.1, "Focus" (A155): while the keyboard is not in use, a focused
+/// control is drawn with the plain outline, not the brighter one it shares
+/// with a hovered or pressed control, so only a control the pointer is on
+/// lights up. The router sets it each frame; it changes the style only when
+/// the outline differs.
+pub(crate) fn quiet_focus(ctx: &egui::Context, quiet: bool) {
+    let wanted = if quiet {
+        Stroke::new(OUTLINE_POINTS, colour(CONTROL_OUTLINE))
+    } else {
+        Stroke::new(OUTLINE_POINTS, colour(COLOURS.text))
+    };
+    if ctx.global_style().visuals.widgets.active.bg_stroke != wanted {
+        ctx.all_styles_mut(|style| style.visuals.widgets.active.bg_stroke = wanted);
+    }
+}
+
 /// Whether the context already holds the theme of [`apply`].
 pub(crate) fn is_applied(ctx: &egui::Context) -> bool {
     let style = ctx.global_style();

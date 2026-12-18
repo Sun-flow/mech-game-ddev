@@ -47,6 +47,7 @@ pub(crate) use chat::ChatState;
 #[cfg(test)]
 use chat::chat_players;
 pub(crate) use chat::closed_chat_top;
+pub(crate) use chat::set_closed_chat_left;
 pub(crate) use chat::show_chat;
 pub(crate) use chat::show_docked_chat;
 pub use standings::copy_of;

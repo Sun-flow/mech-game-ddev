@@ -145,6 +145,22 @@ impl Ui {
 
         let focus_at_start = focus::focus_at_start(&ctx);
         let base = Screen::for_place(&input.view.place);
+        // Section 10.1, "Focus" (A155): whether the keyboard is in use, so
+        // the focus ring shows. On Build, Battle and Result with nothing
+        // open over them the arrow keys pan, so they do not count there.
+        {
+            let top = self.top_screen(base);
+            let in_game = matches!(top, Screen::Build | Screen::Battle | Screen::RoundResult)
+                && !self.chat.is_open();
+            focus::note_keyboard_use(&ctx, in_game, input.settings.controls.arrows_move_packs);
+            // A focused control lights up like a hovered one only while the
+            // keyboard is in use, or while the pointer is on it or pressed.
+            let pointed = focus::focused(&ctx)
+                .and_then(|id| ctx.read_response(id))
+                .is_some_and(|response| response.hovered());
+            let pressed = ctx.input(|input| input.pointer.any_down());
+            theme::quiet_focus(&ctx, !focus::ring_shown(&ctx) && !pointed && !pressed);
+        }
         let pauses = escape_menu_pauses(input);
         let mut out = UiOutput::default();
         self.close_what_no_longer_applies(base, pauses, &mut out);

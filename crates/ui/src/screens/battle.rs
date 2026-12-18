@@ -323,18 +323,42 @@ pub fn top_bar(
     let looks = context.looks;
     let weight = context.input.settings.interface.team_patterns;
     match_top_bar(context, |ui| {
-        ui.label(fill(&ROUND, &[(NUMBER, &round.to_string())]));
-        ui.add_space(ITEM_SPACING_POINTS * 2.0);
-        ui.label(
-            RichText::new(text(&BATTLE_CLOCK))
-                .small()
-                .color(colour(COLOURS.muted_text)),
-        );
         let longest = match &view.place {
             Place::Match(in_match) => in_match.state.rules.longest_battle_ticks,
             _ => sim::data::rule_constants().longest_battle_ticks,
         };
-        ui.label(clock(battle_clock_ms(tick, longest)));
+        let round_words = fill(&ROUND, &[(NUMBER, &round.to_string())]);
+        let time = clock(battle_clock_ms(tick, longest));
+        // Where the bar is narrow (the sandbox beside its controls, a large
+        // interface scale) the caption gives way first, then "Round n", so
+        // the clock itself always shows whole (vs-4).
+        let width_of = |ui: &egui::Ui, words: &str, style: &TextStyle| {
+            ui.painter()
+                .layout_no_wrap(words.to_string(), font(style), colour(COLOURS.text))
+                .size()
+                .x
+        };
+        let gap = ui.spacing().item_spacing.x;
+        let time_width = width_of(ui, &time, &TextStyle::Body);
+        let round_width =
+            width_of(ui, &round_words, &TextStyle::Body) + ITEM_SPACING_POINTS * 2.0 + gap;
+        let caption_width = width_of(ui, text(&BATTLE_CLOCK), &TextStyle::Small) + gap;
+        let room = ui.available_width();
+        if room >= round_width + time_width {
+            ui.add(egui::Label::new(round_words).extend());
+            ui.add_space(ITEM_SPACING_POINTS * 2.0);
+        }
+        if room >= round_width + caption_width + time_width {
+            ui.add(
+                egui::Label::new(
+                    RichText::new(text(&BATTLE_CLOCK))
+                        .small()
+                        .color(colour(COLOURS.muted_text)),
+                )
+                .extend(),
+            );
+        }
+        ui.add(egui::Label::new(time).extend());
         if let Place::Match(in_match) = &view.place
             && in_match.round_robin.is_some()
         {

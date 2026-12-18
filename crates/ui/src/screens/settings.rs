@@ -467,15 +467,22 @@ fn draw(context: &mut ScreenContext<'_, '_>, state: &mut State, intents: &mut Ve
         ),
         egui::pos2(back_rect.left() - ITEM_SPACING_POINTS, buttons.bottom()),
     );
-    if ui
-        .put(apply_rect, |ui: &mut Ui| {
-            ui.add_enabled(changed, primary_button(text(&APPLY)))
-        })
-        .clicked()
-    {
+    let apply = ui.put(apply_rect, |ui: &mut Ui| {
+        ui.add_enabled(changed, primary_button(text(&APPLY)))
+    });
+    // Section 10.9 (A155): when Apply turns disabled while it has focus, as
+    // after it is pressed, focus moves to Back instead of to nothing. The
+    // library takes focus from a disabled control, so the frame it is
+    // pressed in is the one to hand it over.
+    let hand_to_back = apply.clicked() && apply.has_focus();
+    if apply.clicked() {
         intents.push(Intent::Apply);
     }
-    if ui.put(back_rect, egui::Button::new(text(&BACK))).clicked() {
+    let back = ui.put(back_rect, egui::Button::new(text(&BACK)));
+    if hand_to_back {
+        back.request_focus();
+    }
+    if back.clicked() {
         intents.push(Intent::Back);
     }
 }
@@ -901,6 +908,9 @@ texts! {
     pub(crate) const CURRENT_MODE: TextEntry = entry("settings.resolution.current", "Current mode");
     /// A video mode: width, height and refresh rate.
     pub(crate) const VIDEO_MODE: TextEntry = entry("settings.resolution.mode", "W x H, R Hz");
+    /// A video mode whose monitor reports no refresh rate: width and height.
+    pub(crate) const VIDEO_MODE_NO_RATE: TextEntry =
+        entry("settings.resolution.mode_no_rate", "W x H");
 
     /// Controls.
     pub(crate) const PAN_SPEED: TextEntry = entry("settings.pan_speed", "Pan speed");
@@ -1094,7 +1104,7 @@ texts! {
     ];
 
     /// The fixed keys and buttons of section 12.10, each with what it does.
-    pub(crate) const FIXED: [(TextEntry, TextEntry); 9] = [
+    pub(crate) const FIXED: [(TextEntry, TextEntry); 10] = [
         (
             entry("settings.fixed.tab", "Tab and Shift+Tab"),
             entry(
@@ -1103,8 +1113,15 @@ texts! {
             ),
         ),
         (
-            entry("settings.fixed.enter", "Enter and Space"),
+            entry("settings.fixed.enter", "Enter"),
             entry("settings.fixed.enter.meaning", "Activate"),
+        ),
+        (
+            entry("settings.fixed.space", "Space"),
+            entry(
+                "settings.fixed.space.meaning",
+                "Activate in menus and dialogs; in a match, recentre the camera unless \"Arrow keys move packs\" is on",
+            ),
         ),
         (
             entry("settings.fixed.escape", "Escape"),

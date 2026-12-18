@@ -225,33 +225,40 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
         weight: context.input.settings.interface.team_patterns,
     };
     let commands = &mut context.out.commands;
-    egui::ScrollArea::vertical()
-        .id_salt("draft_ban")
-        .auto_shrink([false, false])
-        .show(context.ui, |ui| {
-            ui.add_space(ITEM_SPACING_POINTS);
-            let shown = ui
-                .vertical_centered(|ui| {
-                    ui.label(RichText::new(fill(&HEADING, &[("M", &most)])).heading());
-                    // Section 10.1, "Times" (Q300): its warning for the
-                    // last 10 seconds.
-                    // R4.1: no timer when the build timer is No limit.
-                    if let Some(left) = ban.timer_left_ms {
-                        phase_timer(ui, u64::from(left), |time| {
-                            time.heading().color(colour(COLOURS.accent))
-                        });
+    // Section 10.4 (vs-8): the cards keep the outer margin of the other
+    // screens, as the mockup draws them.
+    let inset = context
+        .ui
+        .available_rect_before_wrap()
+        .shrink2(egui::vec2(PANEL_MARGIN_POINTS, 0.0));
+    context
+        .ui
+        .scope_builder(egui::UiBuilder::new().max_rect(inset), |ui| {
+            egui::ScrollArea::vertical()
+                .id_salt("draft_ban")
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    ui.add_space(ITEM_SPACING_POINTS);
+                    let shown = ui
+                        .vertical_centered(|ui| {
+                            ui.label(RichText::new(fill(&HEADING, &[("M", &most)])).heading());
+                            // Section 10.1, "Times" (Q300): its warning for the
+                            // last 10 seconds.
+                            // R4.1: no timer when the build timer is No limit.
+                            if let Some(left) = ban.timer_left_ms {
+                                phase_timer(ui, u64::from(left), |time| {
+                                    time.heading().color(colour(COLOURS.accent))
+                                });
+                            }
+                            cards(ui, parts, ban, state)
+                        })
+                        .inner;
+                    if let Some(kind) = state.pending.take() {
+                        commands.push(Command::ToggleBan(kind));
                     }
-                    cards(ui, parts, ban, state)
-                })
-                .inner;
-            if let Some(kind) = state.pending.take() {
-                commands.push(Command::ToggleBan(kind));
-            }
-            ui.add_space(ITEM_SPACING_POINTS);
-            ui.scope(|ui| {
-                ui.set_max_width(ui.available_width() - PANEL_MARGIN_POINTS);
-                footer(ui, ban, shown, state, &most, commands);
-            });
+                    ui.add_space(ITEM_SPACING_POINTS);
+                    footer(ui, ban, shown, state, &most, commands);
+                });
         });
 }
 

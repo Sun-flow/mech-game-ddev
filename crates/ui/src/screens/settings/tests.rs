@@ -471,7 +471,7 @@ fn section_10_9_the_number_steps() {
     use Step::{Back, Forward};
     assert_eq!(step(Row::InterfaceScale, 100, Forward), 101);
     assert_eq!(step(Row::InterfaceScale, 100, Back), 99);
-    assert_eq!(step(Row::InterfaceScale, 200, Forward), 200);
+    assert_eq!(step(Row::InterfaceScale, 150, Forward), 150);
     assert_eq!(step(Row::InterfaceScale, 75, Back), 75);
     assert_eq!(step(Row::PanSpeed, 100, Forward), 101);
     assert_eq!(step(Row::ZoomSpeed, 25, Back), 25);
@@ -644,7 +644,8 @@ fn section_12_10_the_fixed_keys_name_no_ghost() {
         names,
         [
             "Tab and Shift+Tab",
-            "Enter and Space",
+            "Enter",
+            "Space",
             "Escape",
             "Arrow keys",
             "Shift",
@@ -785,6 +786,31 @@ fn section_10_9_monitors_and_modes() {
         }),
         "1920 x 1080, 60 Hz"
     );
+    // A monitor that reports no rate (vs-5).
+    assert_eq!(
+        video_mode_text(&VideoMode {
+            width: 1920,
+            height: 1080,
+            refresh_mhz: 0
+        }),
+        "1920 x 1080"
+    );
+}
+
+/// Section 10.9 (A155): Apply pressed from the keyboard hands focus to
+/// Back, so the next Tab does not start again at the first control.
+#[test]
+fn a155_apply_hands_focus_to_back() {
+    let view = menu_view();
+    let mut harness = harness(&view, Fixture::default(), State::default());
+    press_on(&mut harness, "Vertical sync", Key::ArrowRight);
+    harness.get_by_label("Apply").focus();
+    harness.run_ok();
+    assert_eq!(focused_label(&harness).as_deref(), Some("Apply"));
+    press(&mut harness, Modifiers::NONE, Key::Enter);
+    harness.run_ok();
+    assert_eq!(applied(&harness).len(), 1);
+    assert_eq!(focused_label(&harness).as_deref(), Some("Back"));
 }
 
 /// "Display change applied": the dialog with the seconds left, Keep and

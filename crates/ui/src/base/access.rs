@@ -13,7 +13,7 @@
 //!   Tab visiting every stop once and coming back (R11.8 b), every stop in
 //!   view when it has focus and every control at least
 //!   [`MIN_TARGET_POINTS`] in size, at every interface scale from 75% to
-//!   200% in the smallest window (section 10.13, W10).
+//!   150% in the smallest window (section 10.13, W10).
 //!
 //! # How a screen plugs in
 //!
