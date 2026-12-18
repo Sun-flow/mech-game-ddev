@@ -5,12 +5,16 @@
 # `python3 context/release.py prepare VERSION` opened) builds, packs, starts
 # and publishes the Windows and Linux zips as the GitHub release `vVERSION`.
 # Nothing is built until the tagged commit is on `main`, holds VERSION, its
-# patch notes and its record, no release of VERSION exists, and the CI run
-# of its push to `main` has passed.
+# patch notes and its record, and no release of VERSION exists. The zips are
+# built while the job "CI passed" waits for the CI run of that commit's push
+# to `main`; nothing is published until it has passed.
 #
-# Started by hand (Actions > Release > Run workflow) or by a pull request
-# that changes the release files, it builds, packs and starts the zips of
-# that commit and keeps them as the run's artifacts, publishing nothing.
+# Started by hand (Actions > Release > Run workflow), by a pull request that
+# changes the release files or by a push to `main`, it builds, packs and
+# starts the zips of that commit and keeps them as the run's artifacts,
+# publishing nothing. Only the runs of pushes to `main` save the build cache:
+# a tag's run can read `main`'s cache but no other ref's, so this is what
+# keeps a release build warm (about 2 minutes instead of 10 on Windows).
 #
 # The Linux zip is built on Ubuntu 24.04, so it needs glibc 2.39 or newer,
 # as the zips built by hand did (releases/0.2.0.md). System packages on
@@ -22,6 +26,7 @@ name: Release
 on:
   push:
     tags: ["v*"]
+    branches: [main]
   workflow_dispatch:
   pull_request:
     paths:
@@ -32,9 +37,11 @@ on:
 permissions:
   contents: read
 
+# A newer push to `main` replaces a run still warming the cache; a tag's run
+# is never cancelled.
 concurrency:
   group: release-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.ref == 'refs/heads/main' }}
 
 env:
   CARGO_TERM_COLOR: always
@@ -94,12 +101,21 @@ jobs:
             exit 1
           fi
 
-      # CI runs on each push to `main`; the release waits for that run on
-      # the tagged commit, up to an hour. A run that was cancelled (by a
-      # later push to main) or failed stops the release: run CI again on
-      # that commit, then re-run this workflow.
+  ci:
+    name: CI passed
+    needs: gate
+    if: needs.gate.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      # CI runs on each push to `main`; nothing is published until that
+      # run on the tagged commit has passed, waiting up to an hour while the
+      # zips build. A run that was cancelled (by a later push to main) or
+      # failed stops the release: run CI again on that commit, then re-run
+      # this workflow.
       - name: CI passed on this commit
-        if: steps.version.outputs.publish == 'true'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -141,10 +157,12 @@ jobs:
       - name: Install the pinned toolchain
         run: rustup toolchain install
 
+      # Restored on every run; saved only by pushes to `main` (see above).
       - name: Build cache
         uses: Swatinem/rust-cache@v2
         with:
           shared-key: release
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Build
         run: cargo build --release --locked
@@ -171,7 +189,7 @@ jobs:
 
   publish:
     name: Publish
-    needs: [gate, build]
+    needs: [gate, ci, build]
     if: needs.gate.outputs.publish == 'true'
     runs-on: ubuntu-24.04
     permissions:
