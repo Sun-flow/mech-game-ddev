@@ -92,9 +92,9 @@ A release is built and published by GitHub Actions ([`.github/workflows/release.
    python3 context/release.py tag 0.5.1
    ```
 
-   The Release workflow waits for CI on that commit of `main`, then builds both zips on GitHub's Windows and Ubuntu 24.04 runners, starts each one until its events file says `app_started` 0.5.1, and publishes the release `v0.5.1` with the patch notes section as its text, both zips and `SHA256SUMS.txt`. Follow it under Actions, Release. It refuses a version that is already released.
+   The Release workflow builds both zips on GitHub's Windows and Ubuntu 24.04 runners, starts each one until its events file says `app_started` 0.5.1, and, once CI on that commit of `main` has passed, publishes the release `v0.5.1` with the patch notes section as its text, both zips and `SHA256SUMS.txt`. Follow it under Actions, Release. It refuses a version that is already released.
 
-To build the zips without publishing, run the workflow by hand (Actions, Release, Run workflow, on any branch): the zips are kept as the run's artifacts. A pull request that changes the workflow, `context/release.py` or `release/` does the same.
+To build the zips without publishing, run the workflow by hand (Actions, Release, Run workflow, on any branch): the zips are kept as the run's artifacts. A pull request that changes the workflow, `context/release.py` or `release/` does the same, and so does each push to `main`, which keeps the build cache warm for the next tag: a release build then takes about 2 minutes instead of 10.
 
 To build a zip by hand instead, on Windows in PowerShell:
 
