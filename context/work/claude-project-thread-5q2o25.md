@@ -1,6 +1,6 @@
 # Spec playtest 2: units, the Echo, levels, tech levels and the info box
 
-- Branch: `claude/project-thread-5q2o25`. PR: not opened yet.
+- Branch: `claude/project-thread-5q2o25`. PR: https://github.com/Sun-flow/mech-game-ddev/pull/143.
 - State: treemom's answers to Q338 to Q352 are recorded (decision note, brief B0.13, playtest entry, definition of done UN21 to UN25, UI16, UI17); `SPECS.md` section 17 and rows A145 to A154 are written (commit 4d80152).
 - Next action: when treemom answers Q353 to Q359, record them (decision note, questions-answered), change section 17 where an answer differs from its default or adds ground effects, then close out (log entry, this file deleted).
 - Sim: no (this branch changes only the spec and `context/`; the build packages of section 17 change the simulation)
