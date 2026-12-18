@@ -2393,7 +2393,7 @@ exclusive_height = 0
 exclusive_refresh_mhz = 0
 vsync = true
 frame_cap = 0                # 0 is off; otherwise 30 to 360 (1 to 29 are read as 30)
-interface_scale = 100        # per cent, 75 to 200
+interface_scale = 100        # per cent, 75 to 150
 
 [controls]
 pan_speed = 100              # per cent, 25 to 300
