@@ -1380,7 +1380,7 @@ One lobby, one escape menu and one end screen serve every way of playing; a larg
   Every screen can be used from start to finish without a mouse; on the Build screen the arrow keys move packs once the accessibility setting "Arrow keys move packs" is on (section 12.11; Q148).
 - **Focus (W2).** The focused control has a 2-pixel ring in the focus colour, scaled with the interface, while the keyboard is in use (A155).
   The keyboard is in use from a press of Tab or Shift+Tab, or of an arrow key or Enter while a control has focus on a screen other than Build, Battle and Result (or with a menu, dialog or panel open over them), until the next press of a mouse button; with the setting "Arrow keys move packs" on it is always in use.
-  Focus moves and keys act as this section says whether or not the ring shows: only the ring, and the marks a chart draws on its focused item, wait for it.
+  Focus moves and keys act as this section says whether or not the ring shows: only the ring, the brighter outline a focused control otherwise shares with a hovered one, and the marks a chart draws on its focused item wait for it.
   A control that loses focus because it was pressed (Apply turns disabled, a line appears above Save match file) does not leave focus on nothing: focus goes to the control named for it (sections 10.8 and 10.9; A155).
   When a screen opens, focus is on its first control unless stated; the Build screen opens with focus on the field (section 10.5; Q216).
 - **Labels (W7).** Every control has a visible text label, or a tooltip that also appears when the control has keyboard focus.
