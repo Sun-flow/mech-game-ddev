@@ -67,8 +67,8 @@ Phases and gates are from brief B10.
 
 ## Phase 9: playtest 2
 
-- [ ] `SPECS.md` section 17; Q353 to Q359 answered
-- [ ] Build packages 45 to 52 (`SPECS.md` 17.12)
+- [ ] `SPECS.md` section 17; Q360 answered
+- [ ] Build packages 45 to 53 (`SPECS.md` 17.13)
 
 ## Later
 

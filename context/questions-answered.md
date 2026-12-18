@@ -343,3 +343,10 @@ Every question treemom has answered, moved here from [open-questions.md](open-qu
 | Q350 | Status effects | Poison as a Ranger tech (50% a hit, % of maximum HP by stacks), Burn as a Skirmisher tech (30%); ground effects to be proposed. | [2026-12-18-playtest-2.md](decisions/2026-12-18-playtest-2.md) |
 | Q351 | 300 starting gold | A Starting gold setting of 0, 100 or 200, 100 to start. | [2026-12-18-playtest-2.md](decisions/2026-12-18-playtest-2.md) |
 | Q352 | The smaller info box and target lines | Approved; the lines end in an arrowhead. | [2026-12-18-playtest-2.md](decisions/2026-12-18-playtest-2.md) |
+| Q353 | Splash damage to the units around the target | 70% for melee attacks; blasts stay at full damage. | [2026-12-18-playtest-2.md](decisions/2026-12-18-playtest-2.md) |
+| Q354 | The Echo's splash radius | 15. | [2026-12-18-playtest-2.md](decisions/2026-12-18-playtest-2.md) |
+| Q355 | The Echo's second blast | Half the shot's damage. | [2026-12-18-playtest-2.md](decisions/2026-12-18-playtest-2.md) |
+| Q356 | Poison and Burn numbers | Poison 2% of maximum HP per second per stack, 5 stacks, 4 s; Burn 20 per second for 3 s. | [2026-12-18-playtest-2.md](decisions/2026-12-18-playtest-2.md) |
+| Q357 | Does burning ground burn the owner's units | Yes: everyone in it. | [2026-12-18-playtest-2.md](decisions/2026-12-18-playtest-2.md) |
+| Q358 | Freezing ground on the Artillery | Superseded by Q359: the ground techs go to the new kind; the Artillery keeps Slow Shells. | [2026-12-18-playtest-2.md](decisions/2026-12-18-playtest-2.md) |
+| Q359 | A kind that only lays ground effects | Now: it holds the ground techs, fires at a random enemy in range, and has a tech for a second canister. | [2026-12-18-playtest-2.md](decisions/2026-12-18-playtest-2.md) |

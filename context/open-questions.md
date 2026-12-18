@@ -8,19 +8,13 @@ When treemom answers: record the answer in `decisions/`, move the row to the tab
 
 ## Open
 
-The second playtest's follow-ups (treemom's notes on Q341, Q343 and Q350, 2026-12-18).
-On a second decision page; `SPECS.md` section 17 is written on the defaults and says where.
-treemom answered Q338 to Q352 on 2026-12-18 ([decision note](decisions/2026-12-18-playtest-2.md)).
+The ground-effect kind of the third milestone (treemom's answer to Q359, 2026-12-18).
+On a card in the project thread; `SPECS.md` section 17.9 is written on the default and says so.
+treemom answered Q338 to Q359 on 2026-12-18 ([decision note](decisions/2026-12-18-playtest-2.md)).
 
 | # | Question | Proposed default |
 | --- | --- | --- |
-| Q353 | Does splash deal less damage to the units around the target? | Melee splash deals 70% to units other than the target; the Echo's and the Artillery's blasts stay at full damage. |
-| Q354 | The Echo's splash radius: 20, 25 or 30? | 25: about half of a fresh Chaff pack per shot. |
-| Q355 | The damage of the Echo's second blast (Aftershock) | Half the shot's damage. |
-| Q356 | Poison and Burn numbers | Poison: 1% of maximum HP per second per stack, 5 stacks, 4 s. Burn: 20 per second for 3 s. |
-| Q357 | Burning ground as an Artillery tech: does it burn the owner's units too? | Enemies only; 40 damage per second for 4 s inside the shell's splash radius. Not in the spec until answered. |
-| Q358 | Freezing ground as an Artillery tech: beside Slow Shells or in its place? | In its place on the Artillery. Not in the spec until answered. |
-| Q359 | A kind that only lays ground effects | Later, after the Artillery techs are played. |
+| Q360 | What does the ground-effect kind (working name Seeder) lay before any tech is bought? | Ground that slows; the fire tech adds burning and the frost tech the periodic freeze. |
 
 ## Answered
 

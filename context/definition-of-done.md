@@ -117,6 +117,7 @@ The decision note maps every row to its item.
 | UN23 | Playtest: the techs that add a number can be bought up to three times, the later levels at half effect. | brief B0.13; decision 2026-12-18-playtest-2.md | `SPECS.md` 17.6; the data table against the spec |
 | UN24 | Playtest: the Sniper's shot lands at once on its target; a Ranger's shot passes through units at 70% damage per further unit; Poison and Burn exist as techs. | brief B0.13; decision 2026-12-18-playtest-2.md | `SPECS.md` 17.2, 17.3, 17.8; a test per rule |
 | UN25 | Playtest: the numbers of treemom's answers of 2026-12-18 are in the data tables (Chaff, Sentinel, Bruiser, Berserker, Striker, Ranger, the Splash tech, starting gold). | brief B0.13; decision 2026-12-18-playtest-2.md | The data tables against `SPECS.md` section 12; the balance entry's before and after tables |
+| UN26 | Playtest: a fifteenth kind lays ground effects and deals no damage itself: ground that burns or freezes any unit standing in it; it fires at a random enemy in range. | brief B0.13; decision 2026-12-18-playtest-2.md | `SPECS.md` 17.9; a test per rule |
 
 ## UI. Screens and interface
 
@@ -140,7 +141,7 @@ Layout and controls are specified from the wireframes in `design/wireframes/` on
 | UI13 | Playtest: a selected or hovered unit shows its attack range, techs included, as a dashed circle around it, and any minimum range as a red outlined, see-through area, on the Build screen and in battle. | brief B0.7; decision 2026-12-12-range-circles.md | Select and hover packs with and without a range tech; hover a unit in battle |
 | UI14 | Playtest: the main menu's Replays button opens a list of the saved and recent match files, with the players' names, from which a match is watched in the game and the player returns to the list. | cleanup proposal CL-13; decision 2026-12-13-replays-screen.md | Save a match, open Replays, watch it, leave it |
 | UI15 | Playtest: the host sets the match settings of `SPECS.md` section 4.4 in the lobby, the build timer with longer choices and No limit among them; every client and every replay uses them; a host's last settings per mode are remembered. | brief B0.12; decision 2026-12-15-host-match-settings.md | `SPECS.md` AC83 and AC84 |
-| UI16 | Playtest: the selected-pack panel is a small box in the lower right corner with icons for stat names, the pack's level and experience, its damage and kills, and its techs as a row of tiles; for an opponent's pack it shows that opponent's techs. | brief B0.13; decision 2026-12-18-playtest-2.md | Walkthrough against `SPECS.md` 17.9 and the approved picture |
+| UI16 | Playtest: the selected-pack panel is a small box in the lower right corner with icons for stat names, the pack's level and experience, its damage and kills, and its techs as a row of tiles; for an opponent's pack it shows that opponent's techs. | brief B0.13; decision 2026-12-18-playtest-2.md | Walkthrough against `SPECS.md` 17.10 and the approved picture |
 | UI17 | Playtest: on the Build screen each unit faces the enemy it will aim at first, and a selected pack draws an arrowed line to each enemy pack its units aim at. | brief B0.13; decision 2026-12-18-playtest-2.md | Walkthrough; a test compares the preview with the battle's first targets |
 
 ## CA. Camera

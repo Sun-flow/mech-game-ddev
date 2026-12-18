@@ -22,6 +22,6 @@
 | F9 | `UX` | Build (10.5) | `sev3` | Selecting an opponent's pack does not show that opponent's techs. | `open` | A153 |
 | F10 | `UX` | Build (10.5), Battle (10.6) | `sev3` | Each pack's damage and kills, for the round and the match, should be easy to read for one's own and the opponents' packs. | `open` | A153 |
 | F11 | `IDEA` | `sim` | `sev4` | tester-1: a unit with a sweeping laser. | `open` | Q345, answered: later |
-| F12 | `IDEA` | `sim` | `sev4` | Units with utility effects such as poison, fire, slow and freeze, and effects that lie on the ground. | `question Q357` | Q350 answered; Q356 to Q359 |
+| F12 | `IDEA` | `sim` | `sev4` | Units with utility effects such as poison, fire, slow and freeze, and effects that lie on the ground. | `question Q360` | Q350, Q356 to Q359, answered; Q360 |
 | F13 | `IDEA` | `sim` (8.9) | `sev3` | Packs should earn experience from kills and be able to buy a level that doubles HP and damage. | `open` | Q346 to Q348, answered |
-| F14 | `BAL` | `sim` (12.1) | `sev3` | Melee kinds are the only reliable splash damage: melee splash and the Bruiser's splash tech should shrink, and a ranged kind with an area shot, the Echo, should exist. | `question Q353` | Q341 to Q343, answered; Q353 to Q355 |
+| F14 | `BAL` | `sim` (12.1) | `sev3` | Melee kinds are the only reliable splash damage: melee splash and the Bruiser's splash tech should shrink, and a ranged kind with an area shot, the Echo, should exist. | `open` | Q341 to Q343, Q353 to Q355, answered |
