@@ -56,13 +56,32 @@ pub fn place_pack(state: &mut MatchState, slot: Slot, kind: UnitKind, centre: Ve
 /// creates a pack's unit: its owner from the ID, its own pack, full HP and
 /// its barrier HP. The caller sorts the units and builds the fields once
 /// every unit is in ([`finish`]).
-pub(super) fn add_unit(battle: &mut BattleState, id: UnitId, kind: UnitKind, pos: Vec2) {
+fn add_unit(battle: &mut BattleState, id: UnitId, kind: UnitKind, pos: Vec2) {
     let Some(owner) = battle.player(id.owner()) else {
         return;
     };
     let stats = &owner.stats[kind as usize];
     let unit = Unit::at_full_strength(id, owner.slot, owner.team, kind, PackId(id.0), pos, stats);
     battle.units.push(unit);
+}
+
+/// Adds the first `count` units of `army`, kinds with their counts in
+/// order, to `battle` for the player in `slot`: unit number p (from 0) has
+/// the counter p + 1 and stands at `place(p)`. Every benchmark scenario
+/// fills its armies with it; the caller ends with [`finish`].
+pub(super) fn add_army(
+    battle: &mut BattleState,
+    slot: Slot,
+    army: &[(UnitKind, u32)],
+    count: u32,
+    place: impl Fn(u32) -> Vec2,
+) {
+    for p in 0..count {
+        let Some(kind) = kind_of_unit(army, p) else {
+            continue;
+        };
+        add_unit(battle, UnitId::from_parts(slot, p + 1), kind, place(p));
+    }
 }
 
 /// Puts the units of `battle` in ID order and builds every team's field
@@ -74,7 +93,7 @@ pub(super) fn finish(battle: &mut BattleState) {
 
 /// Unit number `p` (from 0) of an army given as kinds with their counts, in
 /// order; `None` past its end.
-pub(super) fn kind_of_unit(army: &[(UnitKind, u32)], p: u32) -> Option<UnitKind> {
+fn kind_of_unit(army: &[(UnitKind, u32)], p: u32) -> Option<UnitKind> {
     let mut first = 0;
     for &(kind, count) in army {
         if p < first + count {
