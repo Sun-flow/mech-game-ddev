@@ -3612,8 +3612,7 @@ Packages 37, 38 and 42 run side by side, then 39, then 40 and 41 side by side, t
 
 This section belongs to the **third milestone**, which treemom opened on 2026-12-16 with her list after the second playtest (brief B0.13).
 It is not built until it is merged.
-It is written from her answers to Q338 to Q359 (A145 to A155), each named where it applies; everything outside this section that it does not change holds as written.
-One rule rests on a question that is still open, Q360 (R17.18), and says so with its proposed default; it is not built until the question is answered, and the answer changes this section first.
+It is written from her answers to Q338 to Q360 (A145 to A155), each named where it applies; everything outside this section that it does not change holds as written.
 
 **How this section meets the rest of the spec.** Sections 4 to 13 describe the game as it is built today, and a test compares section 12 with the data tables.
 Each package of section 17.13 therefore moves the numbers and rules it builds from this section into the sections they belong to (12.1 to 12.4, 8, 10, 13), in its own pull request, in a commit before its code.
@@ -3882,7 +3881,7 @@ Range and Hardened Frame gain the Seeder in their "Applies to" column.
   It is created as a ground, an item of a list of the battle state after the delayed blasts, in the order created: `team` (`u8`), `attacker` (`u32`, the Seeder), `pos` (2 x `Fx`: the position of the unit picked, as it is when the canister is created), `radius` (`Fx`: the Seeder's splash radius), `delay` (`u16`: the distance from the Seeder to `pos` divided by its projectile speed per tick, rounded up, at least 1), `ticks_left` (`u16`, 120), `burns` and `freezes` (`u8` each: 1 when the Seeder's owner has Incendiary Canisters, or Cryo Canisters).
   At the end of step 7 of the tick, after the delayed blasts, for each ground in list order: if `delay` is above 0 it decreases by 1, and the ground lies from the tick after it reaches 0; otherwise `ticks_left` decreases by 1 and at 0 the ground is removed.
   A ground that lies acts on every living unit whose centre is within `radius` of `pos`, whichever team it is on, its owner's units included (Q357; treemom: "anything standing on top of it").
-  What a ground does with neither tech is Q360, open; the proposed default is that every ground slows, as the first effect of R17.19 says.
+  Every ground slows, with or without a tech, as the first effect of R17.19 says (Q360: treemom chose "Slowing ground from the start"); the two ground techs each add an effect to it.
   Grounds do not keep a battle from ending (R8.15).
 - **R17.19 Standing on ground.** Each unit gains `fire_ticks`, `frost_ticks` and `frozen_ticks` (`u16` each), 0 at the start of a battle.
   In step 4 of the tick, for every living unit u in ID order, after the damage over time of R17.15, with G the grounds that lie and hold u, in list order:
@@ -4003,7 +4002,7 @@ Every package but 50 and 51 changes the simulation, and says so in its work file
 | 50 | The info box, the icons, the shop's stat block, the battle card, an opponent's techs | `ui`, `game` | 10.5, 10.6, 11, 17.10 | 48 | Standard |
 | 51 | First targets, facing and focus lines | `sim`, `ui`, `render`, `game` | 8.3, 8.8, 12.9, 17.10 | none | Standard |
 | 52 | Harness: the Echo's and the Seeder's line, pack levels in suites, the new counter checks, `xp`, the golden scenario; the balance measurement of every first number, with a page for treemom where a number misses its target; the patch notes and the review | `harness`, `bench`, repository | 9.3, 13.5, 13.8, 17.11, 17.12 | 48, 49, 50, 51, 53 | Deep |
-| 53 | The Seeder and ground effects, once Q360 is answered: the fifteenth kind, canisters, the grounds, its random target, its three techs, its look and guide text | `sim`, `ai`, `render`, `ui` | 6.4, 6.5, 8.3, 8.5, 12.1 to 12.3, 12.9, 17.9 | 48, 49 | Deep |
+| 53 | The Seeder and ground effects: the fifteenth kind, canisters, the grounds, its random target, its three techs, its look and guide text | `sim`, `ai`, `render`, `ui` | 6.4, 6.5, 8.3, 8.5, 12.1 to 12.3, 12.9, 17.9 | 48, 49 | Deep |
 
 Packages 45 and 51 run side by side; then 46 and 47; then 48 and 49; then 50 and 53; then 52.
 So that the pairs do not meet in one file:
