@@ -36,8 +36,8 @@ use crate::base::pieces::{
 };
 use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{
-    COLOURS, CONTROL_HEIGHT_POINTS, CONTROL_OUTLINE, CORNER_RADIUS_POINTS, HEADING_POINTS,
-    ITEM_SPACING_POINTS, OUTLINE_POINTS, PANEL_MARGIN_POINTS, colour, font, panel_frame,
+    COLOURS, CONTROL_HEIGHT_POINTS, HEADING_POINTS, ITEM_SPACING_POINTS, PANEL_MARGIN_POINTS,
+    choice_outline, colour, font, outline_stroke, paint_control_box, panel_frame,
 };
 use crate::frame::AppRequest;
 
@@ -1628,19 +1628,11 @@ fn chooser_item(
         } else {
             colour(COLOURS.panel)
         };
-        painter.rect_filled(rect, CORNER_RADIUS_POINTS, fill_colour);
-        let (width, outline) = if chosen {
-            (2.0, colour(COLOURS.text))
-        } else if response.hovered() {
-            (OUTLINE_POINTS, colour(COLOURS.text))
-        } else {
-            (OUTLINE_POINTS, colour(CONTROL_OUTLINE))
-        };
-        painter.rect_stroke(
+        paint_control_box(
+            painter,
             rect,
-            CORNER_RADIUS_POINTS,
-            Stroke::new(width, outline),
-            StrokeKind::Inside,
+            fill_colour,
+            choice_outline(chosen, response.hovered()),
         );
         let swatch = Rect::from_min_size(
             Pos2::new(
@@ -1765,7 +1757,7 @@ fn line_chart(
             let y = y_of(value);
             painter.line_segment(
                 [Pos2::new(plot.left(), y), Pos2::new(plot.right(), y)],
-                Stroke::new(OUTLINE_POINTS, colour(COLOURS.raised)),
+                outline_stroke(COLOURS.raised),
             );
             painter.text(
                 Pos2::new(plot.left() - 6.0, y),

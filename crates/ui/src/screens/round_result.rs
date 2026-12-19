@@ -34,8 +34,8 @@ use crate::base::pieces::{
 use crate::base::scale::{CHART_SEGMENT_GAP_POINTS, DAMAGE_CHART_ROWS_SHOWN};
 use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{
-    COLOURS, CONTROL_HEIGHT_POINTS, CONTROL_OUTLINE, ITEM_SPACING_POINTS, OUTLINE_POINTS,
-    PANEL_MARGIN_POINTS, colour, font, panel_frame,
+    COLOURS, CONTROL_HEIGHT_POINTS, CONTROL_OUTLINE, ITEM_SPACING_POINTS, PANEL_MARGIN_POINTS,
+    choice_outline, colour, font, outline_stroke, panel_frame,
 };
 
 #[cfg(test)]
@@ -675,7 +675,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
         .constrain_to(arena)
         .show(&ctx, |ui| {
             panel_frame()
-                .stroke(Stroke::new(OUTLINE_POINTS, colour(CONTROL_OUTLINE)))
+                .stroke(outline_stroke(CONTROL_OUTLINE))
                 .show(ui, |ui| {
                     ui.set_width(width - 2.0 * PANEL_MARGIN_POINTS);
                     egui::ScrollArea::vertical()
@@ -898,13 +898,8 @@ fn board_block(
     (pair, board): (&PairingBoard, &RoundBoard<'_>),
     own: bool,
 ) {
-    let stroke = if own {
-        Stroke::new(2.0, colour(COLOURS.text))
-    } else {
-        Stroke::new(OUTLINE_POINTS, colour(CONTROL_OUTLINE))
-    };
     egui::Frame::new()
-        .stroke(stroke)
+        .stroke(choice_outline(own, false))
         .corner_radius(crate::base::theme::CORNER_RADIUS_POINTS)
         .inner_margin(egui::Margin::same(ITEM_SPACING_POINTS as i8 + 4))
         .show(ui, |ui| {
@@ -1183,12 +1178,7 @@ fn paint_bar(
         paint_kind_icon(&clipped, tile, ink, INK);
         left += side;
     }
-    painter.rect_stroke(
-        rect,
-        0,
-        Stroke::new(OUTLINE_POINTS, colour(COLOURS.text)),
-        StrokeKind::Inside,
-    );
+    painter.rect_stroke(rect, 0, outline_stroke(COLOURS.text), StrokeKind::Inside);
 }
 
 /// Up and Down between rows, Left and Right between a row's segments, while

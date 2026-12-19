@@ -9,7 +9,7 @@
 //! 1 for a player who is out.
 
 use egui::accesskit::Role;
-use egui::{Align2, Id, Rect, Response, Sense, Stroke, StrokeKind, TextStyle, Ui, WidgetInfo};
+use egui::{Align2, Id, Rect, Response, Sense, Stroke, TextStyle, Ui, WidgetInfo};
 use protocol::MatchId;
 use protocol::event::PairingBoard;
 use session::view::{MatchView, RoundBoard};
@@ -22,7 +22,7 @@ use super::{
 use crate::base::context::ScreenContext;
 use crate::base::focus::{Group, GroupAxis};
 use crate::base::theme::{
-    COLOURS, CONTROL_OUTLINE, CORNER_RADIUS_POINTS, ITEM_SPACING_POINTS, colour, font,
+    COLOURS, ITEM_SPACING_POINTS, choice_outline, colour, font, paint_control_box,
 };
 
 /// What a screen with board tabs keeps from one frame to the next: where
@@ -319,19 +319,11 @@ impl Tab<'_> {
         } else {
             COLOURS.panel
         };
-        painter.rect_filled(rect, CORNER_RADIUS_POINTS, colour(fill_colour));
-        let (width, outline) = if self.pressed {
-            (2.0, colour(COLOURS.text))
-        } else if response.hovered() {
-            (1.0, colour(COLOURS.text))
-        } else {
-            (1.0, colour(CONTROL_OUTLINE))
-        };
-        painter.rect_stroke(
+        paint_control_box(
+            painter,
             rect,
-            CORNER_RADIUS_POINTS,
-            Stroke::new(width, outline),
-            StrokeKind::Inside,
+            colour(fill_colour),
+            choice_outline(self.pressed, response.hovered()),
         );
         let mut left = rect.left() + TAB_PADDING_POINTS;
         if self.fit != Fit::Number {

@@ -16,7 +16,7 @@
 use egui::accesskit::Role;
 use egui::{
     Align, Color32, EventFilter, Key, Layout, Modifiers, Rect, Response, RichText, Sense, Stroke,
-    StrokeKind, TextStyle, Ui, UiBuilder, Vec2, WidgetInfo,
+    TextStyle, Ui, UiBuilder, Vec2, WidgetInfo,
 };
 use session::Command;
 use session::view::{BanStage, BanView, Banner, MatchView, PhaseView, Place, RevealedBan};
@@ -33,8 +33,8 @@ use crate::base::pieces::{
 use crate::base::scale::MATCH_BAR_HEIGHT_POINTS;
 use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{
-    BODY_POINTS, COLOURS, CONTROL_OUTLINE, CORNER_RADIUS_POINTS, ITEM_SPACING_POINTS,
-    PANEL_MARGIN_POINTS, colour, font,
+    BODY_POINTS, COLOURS, CONTROL_OUTLINE, ITEM_SPACING_POINTS, PANEL_MARGIN_POINTS, colour, font,
+    outline_stroke, paint_control_box,
 };
 
 #[cfg(test)]
@@ -534,18 +534,12 @@ fn card(
     } else {
         colour(COLOURS.raised)
     };
-    painter.rect_filled(rect, CORNER_RADIUS_POINTS, fill_colour);
     let outline = if banned {
-        colour(COLOURS.warning)
+        COLOURS.warning
     } else {
-        colour(CONTROL_OUTLINE)
+        CONTROL_OUTLINE
     };
-    painter.rect_stroke(
-        rect,
-        CORNER_RADIUS_POINTS,
-        Stroke::new(1.0, outline),
-        StrokeKind::Inside,
-    );
+    paint_control_box(&painter, rect, fill_colour, outline_stroke(outline));
     let icon = Rect::from_center_size(
         egui::pos2(rect.center().x, rect.top() + 8.0 + CARD_ICON_POINTS / 2.0),
         Vec2::splat(CARD_ICON_POINTS),

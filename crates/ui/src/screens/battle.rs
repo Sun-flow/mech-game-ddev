@@ -15,8 +15,8 @@
 use camera::{Camera, ScreenPoint, ViewRect, WorldPoint, screen_to_world, world_to_screen};
 use egui::accesskit::Role;
 use egui::{
-    Align, Align2, Id, Layout, Order, Pos2, Rect, Response, RichText, Sense, Stroke, StrokeKind,
-    TextStyle, Ui, UiBuilder, WidgetInfo,
+    Align, Align2, Id, Layout, Order, Pos2, Rect, Response, RichText, Sense, TextStyle, Ui,
+    UiBuilder, WidgetInfo,
 };
 use protocol::event::PairingBoard;
 use protocol::message::{BattleSpeed, SeatKind};
@@ -37,7 +37,7 @@ use crate::base::scale::{self, MATCH_BAR_HEIGHT_POINTS};
 use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{
     COLOURS, CONTROL_OUTLINE, CORNER_RADIUS_POINTS, ITEM_SPACING_POINTS, PANEL_MARGIN_POINTS,
-    colour, font,
+    choice_outline, colour, font, outline_stroke, paint_control_box,
 };
 use crate::screens::build::key_or_unbound;
 
@@ -696,19 +696,11 @@ fn speed_button(ui: &mut Ui, sense: Sense, speed: BattleSpeed, chosen: bool) -> 
     response.widget_info(|| WidgetInfo::selected(Role::Button, true, chosen, &words));
     if ui.is_rect_visible(rect) {
         let painter = ui.painter();
-        painter.rect_filled(rect, CORNER_RADIUS_POINTS, colour(COLOURS.raised));
-        let (width, outline) = if chosen {
-            (2.0, colour(COLOURS.text))
-        } else if response.hovered() {
-            (1.0, colour(COLOURS.text))
-        } else {
-            (1.0, colour(CONTROL_OUTLINE))
-        };
-        painter.rect_stroke(
+        paint_control_box(
+            painter,
             rect,
-            CORNER_RADIUS_POINTS,
-            Stroke::new(width, outline),
-            StrokeKind::Inside,
+            colour(COLOURS.raised),
+            choice_outline(chosen, response.hovered()),
         );
         let centre = if chosen {
             rect.center() + egui::vec2(6.0, 0.0)
@@ -1090,7 +1082,7 @@ fn unit_card(
         .show(&ctx, |ui| {
             egui::Frame::new()
                 .fill(colour(COLOURS.panel))
-                .stroke(Stroke::new(1.0, colour(CONTROL_OUTLINE)))
+                .stroke(outline_stroke(CONTROL_OUTLINE))
                 .inner_margin(egui::Margin::same(ITEM_SPACING_POINTS as i8))
                 .corner_radius(CORNER_RADIUS_POINTS)
                 .show(ui, |ui| {
