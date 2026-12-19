@@ -374,6 +374,17 @@ impl Canvas {
         logical * self.scale_factor
     }
 
+    /// A dash pattern given in logical pixels, as the painters' constants
+    /// hold them, in the physical pixels the dashed shapes take. The
+    /// arena's centre line, a barrier's ring, a range circle, a focus line
+    /// and an invalid spot's outline all scale theirs here.
+    pub(super) fn dash(&self, logical: Dash) -> Dash {
+        Dash {
+            on: self.exact_px(logical.on),
+            off: self.exact_px(logical.off),
+        }
+    }
+
     /// Whether anything within `radius` pixels of `centre` can be seen.
     pub(super) fn is_visible(&self, centre: [f32; 2], radius: f32) -> bool {
         self.clip.touches(centre, radius)
@@ -446,6 +457,16 @@ impl Canvas {
         if let Some(quad) = Canvas::line_quad(a, b, width) {
             self.quad(quad, colour);
         }
+    }
+
+    /// A cross upright on the screen at `centre`: the two diagonals of the
+    /// square that reaches `half` pixels each way, `width` pixels wide. A
+    /// death mark (section 12.9) and an invalid spot's cross are drawn
+    /// with it.
+    pub(super) fn cross(&mut self, centre: [f32; 2], half: f32, width: f32, colour: Rgba) {
+        let [x, y] = centre;
+        self.line([x - half, y - half], [x + half, y + half], width, colour);
+        self.line([x - half, y + half], [x + half, y - half], width, colour);
     }
 
     /// A line from the world point `a` to the world point `b`, `width`

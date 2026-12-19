@@ -19,7 +19,7 @@ use super::game::Player;
 
 /// R16.3: whether a match on `layout` is played for points, with no life
 /// points: the free-for-all.
-pub(super) fn scores_points(layout: LayoutId) -> bool {
+pub(crate) fn scores_points(layout: LayoutId) -> bool {
     match layout {
         LayoutId::Ffa4 => true,
         LayoutId::Duel | LayoutId::Test8 | LayoutId::Rr8 => false,

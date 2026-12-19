@@ -66,6 +66,7 @@ pub(crate) use flow::out_player_may_follow;
 pub(crate) use flow::phase_that_follows;
 pub(crate) use flow::player_gone;
 pub(crate) use flow::receive;
+pub(crate) use flow::scores_points;
 pub(crate) use flow::seat_joiner;
 pub(crate) use flow::settle_round;
 pub(crate) use flow::snapshot;
