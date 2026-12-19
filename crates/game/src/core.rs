@@ -362,7 +362,7 @@ impl Core {
     /// Whether the interface has the pointer: a layer of it floats under
     /// the cursor (`floating`, which the window's event loop knows), or the
     /// last frame said the interface covers that part of the arena view,
-    /// as the Build screen's selected-pack panel does (section 10.12,
+    /// as the Build screen's info box does (section 10.12,
     /// "Whose the mouse is"; A123).
     fn over_interface(&self, floating: bool) -> bool {
         floating || self.input.cursor_is_in_any(&self.shown.arena_covers)

@@ -3,20 +3,21 @@
 //! `Command::Draft`, and hands the selection, a drag under way and the grid
 //! out in `UiOutput::world`. There is no placement ghost: a shop item buys
 //! its pack at once, and the draft plan drops it into the deploy zone
-//! (R8.25; Q136, Q147). The selected-pack panel floats over the arena and
-//! never changes the arena view (Q146).
+//! (R8.25; Q136, Q147). The info box floats over the arena's lower right
+//! corner and never changes the arena view (Q146; UI16).
 //!
 //! The table of the hint line, [`HINT_LINE`], belongs to the interface.
 
 mod field;
-mod panel;
+mod icons;
+mod info_box;
 mod shop;
 mod texts;
 mod toolbar;
 
-// The Units guide (section 10.15) shows a kind's stats and techs in the
-// words and layout of the selected-pack panel.
-pub(crate) use panel::stats;
+// The Units guide (section 10.15) shows a kind's stats as lines with
+// their names, and its techs in this screen's words.
+pub(crate) use info_box::stats;
 pub(crate) use texts::tech_effect;
 pub(crate) use texts::tech_name;
 
@@ -66,6 +67,12 @@ pub struct State {
     awaiting_new_pack: Option<Vec<PackId>>,
     /// A refusal said in words, and when it was said.
     notice: Option<Notice>,
+    /// The info box's Level up and tiles, one stop in the Tab order after
+    /// the field (section 10.5, "Focus and the field").
+    info_box: focus::Group,
+    /// The selection the info box was last shown for: it starts at Level
+    /// up for each new one.
+    box_of: Vec<PackId>,
     /// How many edits of the plan were sent this frame. Every edit asked
     /// for is sent, in order (section 10.5; Q133); only the first of a
     /// frame meets the plan this frame's view shows, so only it is held
@@ -88,12 +95,9 @@ const NOTICE_MS: u64 = 5_000;
 /// The shop's preferred width, in points.
 const SHOP_POINTS: f32 = 280.0;
 
-/// The selected-pack panel's preferred width, in points.
-const PANEL_POINTS: f32 = 380.0;
-
-/// What the shop and the floating panel always leave of the arena view
-/// uncovered, in points.
-const ARENA_MIN_POINTS: f32 = 160.0;
+/// What the shop always leaves of the arena view, in points: the info
+/// box's width and a strip beside it.
+const ARENA_MIN_POINTS: f32 = info_box::BOX_POINTS + 160.0;
 
 /// Shows the screen for one frame: draws it from the frame's input and
 /// pushes what the player asks onto the frame's output.
@@ -150,6 +154,25 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     };
     let shown = field::show(&mut field_ui, state, &build, projection, keys, out);
 
+    // The info box floats over the arena's lower right corner, drawn after
+    // the field so that it is on top and the pointer over it is its own,
+    // and before the toolbar, as it comes after the field in the Tab
+    // order; it never changes the arena view (section 10.5; Q146, UI16).
+    let box_rect = info_box::place(state, &build, regions.field);
+    if let Some(box_rect) = box_rect {
+        // Over the box the camera neither zooms nor drags (section 10.12,
+        // "Whose the mouse is"; A123).
+        out.arena_covers.push(scale::view_rect(box_rect, zoom));
+        let mut box_ui = region(ui, "build_info_box", regions.field);
+        match info_box::show(&mut box_ui, box_rect, state, &build, &looks) {
+            Some(info_box::Asked::Tech(kind, tech)) => {
+                state.buy_tech(&build, out, kind, tech, now_ms);
+            }
+            Some(info_box::Asked::Level(pack)) => state.buy_level(&build, out, pack, now_ms),
+            None => {}
+        }
+    }
+
     let mut toolbar_ui = region(ui, "build_toolbar", regions.toolbar);
     let press = toolbar::show(
         &mut toolbar_ui,
@@ -162,26 +185,11 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
         state.press(press, &build, out);
     }
 
-    // The panel floats over the arena's right edge, drawn after the field
-    // so that it is on top and the pointer over it is its own; it never
-    // changes the arena view (section 10.5; Q146).
-    if !state.selection.is_empty() {
-        // Over the panel the wheel scrolls it and the camera neither zooms
-        // nor drags (section 10.12, "Whose the mouse is"; A123).
-        out.arena_covers.push(scale::view_rect(regions.panel, zoom));
-        let mut panel_ui = region(ui, "build_panel", regions.panel);
-        if let Some((kind, tech)) = panel::show(&mut panel_ui, state, &build, &looks) {
-            state.buy_tech(&build, out, kind, tech, now_ms);
-        }
-    }
-
-    // The pointer over the floating panel is the panel's, not the pack's
-    // beneath it (Q146).
+    // The pointer over the info box is the box's, not the pack's beneath
+    // it (Q146).
     let hovered = shown.hovered.filter(|_| {
-        state.selection.is_empty()
-            || !ctx
-                .pointer_hover_pos()
-                .is_some_and(|at| regions.panel.contains(at))
+        !ctx.pointer_hover_pos()
+            .is_some_and(|at| box_rect.is_some_and(|rect| rect.contains(at)))
     });
     out.world = WorldOverlay {
         selection: state.selection.clone(),
@@ -215,10 +223,6 @@ struct Regions {
     /// toolbar, whether a pack is selected or not (section 10.12, "The
     /// view"; Q146).
     field: Rect,
-    /// The selected-pack panel, floating over the arena's right edge,
-    /// between the top bar and the toolbar, while a pack is selected
-    /// (section 10.5; Q146).
-    panel: Rect,
     /// The toolbar: the bottom row, one line high, the window's full width,
     /// under the shop and the arena (Q145).
     toolbar: Rect,
@@ -234,27 +238,17 @@ impl Regions {
             egui::pos2(full.left(), top),
             egui::pos2(full.right(), bottom),
         );
-        // Sized as if the two were docked side by side, whether the panel
-        // is shown or not, so the shop never changes width with the
-        // selection and the panel leaves part of the arena uncovered.
-        let [shop_width, panel_width] = scale::docked_widths(
-            middle.width(),
-            [SHOP_POINTS, PANEL_POINTS],
-            ARENA_MIN_POINTS,
-        );
+        // The shop keeps its width whatever is selected, and leaves the
+        // arena view room for the info box.
+        let [shop_width] = scale::docked_widths(middle.width(), [SHOP_POINTS], ARENA_MIN_POINTS);
         let shop = Rect::from_min_max(
             middle.min,
             egui::pos2(middle.left() + shop_width, middle.bottom()),
         );
         let field = Rect::from_min_max(egui::pos2(shop.right(), middle.top()), middle.max);
-        let panel = Rect::from_min_max(
-            egui::pos2(field.right() - panel_width, field.top()),
-            field.max,
-        );
         Regions {
             shop,
             field,
-            panel,
             toolbar,
         }
     }
@@ -282,6 +276,10 @@ struct FieldPack {
     /// Whether it is a pack of the local player's draft plan: an own pack of
     /// this round.
     this_round: bool,
+    /// Its level in the match state (R17.6); 1 for a pack of this round.
+    level: u32,
+    /// Its experience in the match state; 0 for a pack of this round.
+    xp: u32,
 }
 
 /// The facts of one frame of the screen, from the view.
@@ -334,7 +332,7 @@ impl<'v> Build<'v> {
 
     /// Section 10.5 (A128): the range circles of the selected packs and of
     /// the pack under the pointer, each pack once, in that order, with its
-    /// units' attack range and minimum range as the selected-pack panel
+    /// units' attack range and minimum range as the info box
     /// counts them.
     fn ranges(&self, selection: &[PackId], hovered: Option<PackId>) -> Vec<(PackId, Fx, Fx)> {
         let mut ranges: Vec<(PackId, Fx, Fx)> = Vec::new();
@@ -343,7 +341,7 @@ impl<'v> Build<'v> {
                 continue;
             }
             if let Some(pack) = self.pack(id) {
-                let techs = panel::player_techs(self, pack.owner, pack.kind);
+                let techs = info_box::player_techs(self, pack.owner, pack.kind);
                 let stats = stats_with_techs(pack.kind, &techs);
                 ranges.push((id, stats.range, stats.min_range));
             }
@@ -472,6 +470,8 @@ fn field_packs(view: &MatchView<'_>, phase: &BuildView<'_>) -> Vec<FieldPack> {
             rotated: placed.rotated,
             round: placed.round,
             this_round: false,
+            level: placed.level,
+            xp: placed.xp,
         }));
         if slot == view.local_slot {
             packs.extend(phase.plan.packs.iter().filter_map(|planned| {
@@ -483,6 +483,8 @@ fn field_packs(view: &MatchView<'_>, phase: &BuildView<'_>) -> Vec<FieldPack> {
                     rotated: planned.rotated,
                     round: phase.round,
                     this_round: true,
+                    level: 1,
+                    xp: 0,
                 })
             }));
         }
@@ -715,10 +717,24 @@ impl State {
         }
     }
 
-    /// Buy was pressed on a tech card: the tech is bought, from the panel of
-    /// any own pack, of this round or an earlier one (R8.27; Q130). A card
-    /// the player cannot afford buys nothing and says why, as the shop does
-    /// (section 10.5, "Contents"; Q129).
+    /// Level up was pressed in the info box: the level is bought for the
+    /// pack (R17.10). A pack that cannot level, or a player without the
+    /// gold, buys nothing and says why: "Not enough XP" or "Not enough
+    /// gold" (section 10.5, "Cannot buy").
+    fn buy_level(&mut self, build: &Build<'_>, out: &mut UiOutput, pack: PackId, now_ms: u64) {
+        if !build.planning() {
+            return;
+        }
+        if let Err(refusal) = self.edit(out, build, DraftEdit::BuyLevel { pack }) {
+            self.say(refusal, build.state().rules.packs_per_round, now_ms);
+        }
+    }
+
+    /// A tech's tile was clicked in the info box, or Enter pressed on it:
+    /// its next level is bought, from the box of any own pack, of this
+    /// round or an earlier one (R8.27; Q130). A tile the player cannot
+    /// afford buys nothing and says why, as the shop does (section 10.5,
+    /// "Contents"; Q129).
     fn buy_tech(
         &mut self,
         build: &Build<'_>,
@@ -792,6 +808,7 @@ fn refusal_words(refusal: EditRefusal, packs_most: u32) -> Option<String> {
         EditRefusal::NotEnoughGold => text(&texts::NOT_ENOUGH_GOLD).to_string(),
         EditRefusal::PackLimit => fill(&texts::PACK_LIMIT, &[(NUMBER, &packs_most.to_string())]),
         EditRefusal::NoRoom => text(&texts::NO_ROOM).to_string(),
+        EditRefusal::Level(_) => text(&texts::NOT_ENOUGH_XP).to_string(),
         _ => return None,
     };
     Some(words)
