@@ -3681,6 +3681,7 @@ A change to any number in this table, or to Chaff's HP or Hardened Frame, is che
   So a Bruiser's swing of 160 kills the Chaff it is aimed at and takes 112 from each Chaff around it, which kills them too at 110 HP (the first breakpoint table above).
 
 Measured on `main` at `f0c35a6`, with Chaff at 150 HP (before A160), the Berserker at 135 damage, 1.5 attacks per second and splash radius 12, the Sentinel's and Bruiser's radii above, and a Splash tech of + 8: the worth of Chaff per 100 gold went from -1.3 to +0.9, the Sentinel's from 2.3 to 1.0, the Bruiser's from 0.2 to -0.8, the Berserker's from 1.1 to 0.7; with the Striker's row as well, the Striker's from 2.8 to 1.8.
+Measured on `main` at `903f284` with every row of the first table above, melee splash at 70%, the Splash tech per kind and the Ranger's pierce: Chaff at 150 HP was worth +3.4 per 100 gold at 2,000 gold, and at 110 HP (A160) +0.8, with +0.1 at 4,000; the spread of worth across the kinds went from 1.78 to 1.49 at 2,000 gold, and the counter suite stayed at 10 of 15.
 The Sentinel's damage of 85, the Berserker's splash of 0, the Splash tech's values and R17.1 were not in that run.
 
 ### 17.2 The Sniper's instant shot
