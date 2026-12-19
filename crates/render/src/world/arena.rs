@@ -69,9 +69,7 @@ impl ArenaPlan {
             },
             centre_line,
             zone: world.outlined_zone.and_then(|slot| {
-                row.seats
-                    .iter()
-                    .find(|seat| seat.slot == slot)
+                row.seat(slot)
                     .map(|seat| Bounds::of_rect(&seat.deploy_zone))
             }),
             walls: walls.iter().map(wall_bounds).collect(),

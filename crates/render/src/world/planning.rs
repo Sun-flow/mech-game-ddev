@@ -262,9 +262,7 @@ pub(super) fn planned_facing(
 /// of length 1; +y for a slot with no seat.
 fn seat_up(world: &World<'_>, slot: Slot) -> [f32; 2] {
     layout(world.layout)
-        .seats
-        .iter()
-        .find(|seat| seat.slot == slot)
+        .seat(slot)
         .and_then(|seat| {
             direction(
                 [0.0, 0.0],

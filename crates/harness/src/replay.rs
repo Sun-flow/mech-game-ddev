@@ -32,7 +32,7 @@ mod boards;
 use ai::LastRound;
 use protocol::MatchFile;
 use protocol::event::PairingBoard;
-use protocol::hash::{DIGEST_EVERY_TICKS, battle_digest, round_digest, round_seed, to_hex};
+use protocol::hash::{battle_digest, digest_due, round_digest, round_seed, to_hex};
 use protocol::match_file::{
     AttemptStatus, FileAttempt, FileEndReason, FilePlan, FileRound, MatchOutcome, NOBODY,
 };
@@ -467,7 +467,7 @@ impl Replaying<'_> {
                 break;
             }
             over = step(&mut battle, &mut frame) == BattleStatus::Over;
-            if over || battle.tick.is_multiple_of(DIGEST_EVERY_TICKS) {
+            if digest_due(battle.tick, over) {
                 digest = battle_digest(&battle, &mut bytes);
                 self.digest_line(round, attempt, battle.tick, &digest, board);
             }

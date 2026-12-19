@@ -157,10 +157,7 @@ fn find_position(state: &MatchState, slot: Slot, kind: UnitKind, rng: &mut Rng) 
 /// The deploy zone of the seat of `slot`, its edges rounded down to whole
 /// numbers.
 fn deploy_zone(state: &MatchState, slot: Slot) -> Option<Zone> {
-    let seat = layout(state.layout)
-        .seats
-        .iter()
-        .find(|seat| seat.slot == slot)?;
+    let seat = layout(state.layout).seat(slot)?;
     let Rect { min, max } = seat.deploy_zone;
     Some(Zone {
         x0: whole_part(min.x),

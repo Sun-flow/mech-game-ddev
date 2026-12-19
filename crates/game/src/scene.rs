@@ -53,7 +53,7 @@ fn match_state(phase: &PhaseView<'_>) -> InputState {
 /// (section 12.5). `None` for a slot the layout has no seat for.
 pub fn camera_scene(layout_id: LayoutId, local: Slot) -> Option<camera::Scene> {
     let row = layout(layout_id);
-    let seat = row.seats.iter().find(|seat| seat.slot == local)?;
+    let seat = row.seat(local)?;
     let point = |point: sim::Vec2| WorldPoint {
         x: world_units(point.x),
         y: world_units(point.y),

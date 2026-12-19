@@ -299,10 +299,7 @@ struct Build<'v> {
 
 impl<'v> Build<'v> {
     fn new(view: &'v MatchView<'v>, phase: &'v BuildView<'v>) -> Build<'v> {
-        let seat = layout(view.state.layout)
-            .seats
-            .iter()
-            .find(|seat| seat.slot == view.local_slot);
+        let seat = layout(view.state.layout).seat(view.local_slot);
         Build {
             view,
             phase,
