@@ -16,7 +16,9 @@ use session::view::{BanStage, BuildStage, MatchView, PhaseView, Place, PlayMode,
 use crate::Screen;
 use crate::base::context::{ScreenContext, text};
 use crate::base::focus;
-use crate::base::pieces::{Answer, ICON_BUTTON_POINTS, TIME, clock, confirmation_dialog, fill};
+use crate::base::pieces::{
+    Answer, ICON_BUTTON_POINTS, TIME, clock, confirmation_dialog, fill, small_muted,
+};
 use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{COLOURS, ITEM_SPACING_POINTS, colour};
 
@@ -240,11 +242,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
                     egui::Button::new(text(&SURRENDER)),
                 );
                 if let Err(blocked) = escape.surrender {
-                    ui.label(
-                        RichText::new(surrender_note(blocked, debug_tools))
-                            .small()
-                            .color(colour(COLOURS.muted_text)),
-                    );
+                    ui.label(small_muted(surrender_note(blocked, debug_tools)));
                 }
                 if surrender.clicked() {
                     asked = Some(Confirming::Surrender);

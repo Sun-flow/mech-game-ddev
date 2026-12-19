@@ -6,8 +6,7 @@
 //! the chat area.
 
 use egui::{
-    Align, Align2, Event, Frame, Id, Key, Layout, Modifiers, Order, RichText, Sense, TextStyle,
-    UiKind,
+    Align, Align2, Event, Frame, Id, Key, Layout, Modifiers, Order, Sense, TextStyle, UiKind,
 };
 use protocol::message::SeatKind;
 use session::Command;
@@ -17,14 +16,13 @@ use sim::Slot;
 
 use super::{
     CHAT_COUNT, CHAT_FIELD, CHAT_MESSAGES, CHAT_MUTE, CHAT_MUTED, CHAT_TITLE, CHAT_UNMUTE, Looks,
-    NAME, NUMBER, display_name, fill, mute_button, team_swatch,
+    NAME, NUMBER, display_name, fill, mute_button, small_muted, team_swatch,
 };
 use crate::base::context::{ScreenContext, text};
 use crate::base::focus;
 use crate::base::scale::MATCH_BAR_HEIGHT_POINTS;
 use crate::base::theme::{
-    COLOURS, CORNER_RADIUS_POINTS, ITEM_SPACING_POINTS, PANEL_MARGIN_POINTS, SMALL_POINTS, colour,
-    font,
+    COLOURS, CORNER_RADIUS_POINTS, ITEM_SPACING_POINTS, PANEL_MARGIN_POINTS, colour, font,
 };
 
 /// Section 10.11: in the closed state a new message stays for 8 s.
@@ -307,11 +305,7 @@ fn show_closed(
                         .show(ui, |ui| {
                             ui.horizontal(|ui| {
                                 team_swatch(ui, &looks, entry, weight);
-                                ui.label(
-                                    RichText::new(name)
-                                        .small()
-                                        .color(colour(COLOURS.muted_text)),
-                                );
+                                ui.label(small_muted(name));
                                 ui.label(line.text.as_str());
                             });
                         });
@@ -503,11 +497,7 @@ fn panel_body(
                 .copied()
                 .unwrap_or(false);
             if muted {
-                ui.label(
-                    RichText::new(text(&CHAT_MUTED))
-                        .size(SMALL_POINTS)
-                        .color(colour(COLOURS.muted_text)),
-                );
+                ui.label(small_muted(text(&CHAT_MUTED)));
             }
             if Some(player.slot) != local {
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -550,11 +540,10 @@ fn panel_body(
     }
     let count = state.draft.chars().count();
     if count >= COUNT_FROM {
-        ui.label(
-            RichText::new(fill(&CHAT_COUNT, &[(NUMBER, &count.to_string())]))
-                .size(SMALL_POINTS)
-                .color(colour(COLOURS.muted_text)),
-        );
+        ui.label(small_muted(fill(
+            &CHAT_COUNT,
+            &[(NUMBER, &count.to_string())],
+        )));
     }
     if field.lost_focus() && ui.input(|input| input.key_pressed(Key::Enter)) {
         send = true;
@@ -616,11 +605,7 @@ fn messages(
                 let (name, entry) = sender_name(players, line.from);
                 ui.horizontal_wrapped(|ui| {
                     team_swatch(ui, looks, entry, weight);
-                    ui.label(
-                        RichText::new(name)
-                            .size(SMALL_POINTS)
-                            .color(colour(COLOURS.muted_text)),
-                    );
+                    ui.label(small_muted(name));
                     ui.label(line.text.as_str());
                 });
             }

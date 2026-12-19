@@ -829,11 +829,7 @@ pub fn lp_strip(
         players.into_iter().rev().collect()
     };
     let small_of_points = |ui: &mut Ui| {
-        ui.label(
-            RichText::new(of_points.as_str())
-                .small()
-                .color(colour(COLOURS.muted_text)),
-        );
+        ui.label(small_muted(of_points.as_str()));
     };
     ui.scope(|ui| {
         if points && ui.layout().prefer_right_to_left() {

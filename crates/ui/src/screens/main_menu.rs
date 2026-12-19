@@ -21,11 +21,11 @@ use crate::Screen;
 use crate::base::context::{ScreenContext, text};
 use crate::base::controls::{alert_line, invite_font, invite_job, paint_underline, primary_button};
 use crate::base::focus;
-use crate::base::pieces::{CANCEL, MAX_NAME_CHARS, NUMBER, fill, kind_icon};
+use crate::base::pieces::{CANCEL, MAX_NAME_CHARS, NUMBER, fill, kind_icon, small_muted};
 use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{
     COLOURS, CONTROL_HEIGHT_POINTS, HEADING_POINTS, ITEM_SPACING_POINTS, PANEL_MARGIN_POINTS,
-    SMALL_POINTS, colour,
+    colour,
 };
 use crate::frame::AppRequest;
 
@@ -343,11 +343,7 @@ fn draw_menu(context: &mut ScreenContext<'_, '_>, state: &mut State) -> Rect {
                         requests.push(AppRequest::Quit);
                     }
                     ui.add_space(ITEM_SPACING_POINTS * 2.0);
-                    let label = ui.label(
-                        RichText::new(text(&DISPLAY_NAME))
-                            .size(SMALL_POINTS)
-                            .color(colour(COLOURS.muted_text)),
-                    );
+                    let label = ui.label(small_muted(text(&DISPLAY_NAME)));
                     let field = egui::TextEdit::singleline(&mut state.name)
                         .id_salt("main_menu_name")
                         .char_limit(MAX_NAME_CHARS)
@@ -409,9 +405,7 @@ fn remember(settings: &settings::Settings) -> Command {
 fn draw_version(context: &mut ScreenContext<'_, '_>) {
     let words = fill(&VERSION, &[(NUMBER, context.input.app.game_version)]);
     let corner = context.ui.max_rect().shrink(PANEL_MARGIN_POINTS);
-    let text = RichText::new(words)
-        .size(SMALL_POINTS)
-        .color(colour(COLOURS.muted_text));
+    let text = small_muted(words);
     let galley = egui::WidgetText::from(text.clone()).into_galley(
         context.ui,
         Some(egui::TextWrapMode::Extend),
@@ -541,11 +535,7 @@ fn draw_join_panel(context: &mut ScreenContext<'_, '_>, state: &mut State, colum
                 cancel |= cancel_button.clicked();
                 return;
             }
-            let label = ui.label(
-                RichText::new(text(&INVITE_CODE))
-                    .size(SMALL_POINTS)
-                    .color(colour(COLOURS.muted_text)),
-            );
+            let label = ui.label(small_muted(text(&INVITE_CODE)));
             let paste_width = crate::base::controls::button_width(ui, text(&PASTE));
             let field_width = (ui.available_width() - paste_width - ITEM_SPACING_POINTS)
                 .max(CONTROL_HEIGHT_POINTS);

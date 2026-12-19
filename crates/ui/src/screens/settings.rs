@@ -31,7 +31,7 @@ use self::rows::{Kind, Page, Row};
 use crate::base::context::{ScreenContext, text};
 use crate::base::controls::{self, Step, dialog, primary_button, stepper};
 use crate::base::focus::{self, Group, GroupAxis};
-use crate::base::pieces::{CANCEL, NUMBER, fill, key_label};
+use crate::base::pieces::{CANCEL, NUMBER, fill, key_label, small_muted};
 use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{
     COLOURS, CONTROL_HEIGHT_POINTS, CONTROL_OUTLINE, HEADING_POINTS, ITEM_SPACING_POINTS,
@@ -633,11 +633,7 @@ impl PageDrawer<'_, '_> {
                         ui.set_width(label_width);
                         let label = ui.label(text(row_text(row)));
                         if let Some(note) = row_note(row) {
-                            ui.label(
-                                RichText::new(text(note))
-                                    .size(SMALL_POINTS)
-                                    .color(colour(COLOURS.muted_text)),
-                            );
+                            ui.label(small_muted(text(note)));
                         }
                         if changed {
                             changed_mark(ui);
@@ -689,9 +685,9 @@ impl PageDrawer<'_, '_> {
         let slots_on_one_line = width >= 2.0 * slot_width + ITEM_SPACING_POINTS;
         if one_line {
             ui.horizontal(|ui| {
-                small_muted(ui, text(&COLUMN_ACTION), label_width);
-                small_muted(ui, text(&COLUMN_FIRST), slot_width);
-                small_muted(ui, text(&COLUMN_SECOND), slot_width);
+                column_heading(ui, text(&COLUMN_ACTION), label_width);
+                column_heading(ui, text(&COLUMN_FIRST), slot_width);
+                column_heading(ui, text(&COLUMN_SECOND), slot_width);
             });
         }
         for action in Action::ALL {
@@ -809,17 +805,13 @@ fn fixed_keys(ui: &mut Ui) {
 }
 
 /// A heading of a column: small muted text in a cell of `width`.
-fn small_muted(ui: &mut Ui, words: &str, width: f32) {
+fn column_heading(ui: &mut Ui, words: &str, width: f32) {
     ui.allocate_ui_with_layout(
         egui::vec2(width, SMALL_POINTS),
         Layout::left_to_right(Align::Center),
         |ui| {
             ui.set_width(width);
-            ui.label(
-                RichText::new(words)
-                    .size(SMALL_POINTS)
-                    .color(colour(COLOURS.muted_text)),
-            );
+            ui.label(small_muted(words));
         },
     );
 }

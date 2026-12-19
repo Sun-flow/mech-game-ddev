@@ -19,11 +19,9 @@ use protocol::feedback::{
 use crate::base::context::{ScreenContext, text};
 use crate::base::controls::{alert_line, dialog, primary_button};
 use crate::base::focus::{self, Group, GroupAxis};
-use crate::base::pieces::{CANCEL, fill};
+use crate::base::pieces::{CANCEL, fill, small_muted};
 use crate::base::text::{TextEntry, entry, texts};
-use crate::base::theme::{
-    COLOURS, CONTROL_HEIGHT_POINTS, ITEM_SPACING_POINTS, PANEL_MARGIN_POINTS, colour,
-};
+use crate::base::theme::{CONTROL_HEIGHT_POINTS, ITEM_SPACING_POINTS, PANEL_MARGIN_POINTS};
 use crate::frame::{AppRequest, FeedbackAnswers, FeedbackSave, FeedbackStatus, OfferedFile};
 
 #[cfg(test)]
@@ -403,11 +401,7 @@ fn choice_group(
         let end = rows.get(row + 1).map_or(count, |next| next.0);
         ui.horizontal_wrapped(|ui| {
             if !label.is_empty() {
-                ui.label(
-                    RichText::new(label)
-                        .small()
-                        .color(colour(COLOURS.muted_text)),
-                );
+                ui.label(small_muted(label));
             }
             for index in first..end {
                 let words = &names[index];
@@ -561,11 +555,7 @@ fn draw_choices(ui: &mut Ui, state: &mut State) {
                 Sense::hover(),
             );
             ui.put(rect, egui::Label::new(row_name));
-            ui.label(
-                RichText::new(text(&POOR))
-                    .small()
-                    .color(colour(COLOURS.muted_text)),
-            );
+            ui.label(small_muted(text(&POOR)));
             picked = choice_group(
                 ui,
                 &mut state.ratings[row],
@@ -580,11 +570,11 @@ fn draw_choices(ui: &mut Ui, state: &mut State) {
             state.answers.ratings.set(row, value);
         }
     }
-    ui.label(
-        RichText::new(format!("1 {}, 5 {}", text(&POOR), text(&GREAT)))
-            .small()
-            .color(colour(COLOURS.muted_text)),
-    );
+    ui.label(small_muted(format!(
+        "1 {}, 5 {}",
+        text(&POOR),
+        text(&GREAT)
+    )));
 }
 
 /// The two texts, with their counts near their limits.
@@ -606,11 +596,7 @@ fn draw_texts(ui: &mut Ui, state: &mut State) {
         width,
         (DETAILS_LIMIT, DETAILS_COUNT_FROM, 5),
     );
-    ui.label(
-        RichText::new(text(&NO_PERSONAL_DETAILS))
-            .small()
-            .color(colour(COLOURS.muted_text)),
-    );
+    ui.label(small_muted(text(&NO_PERSONAL_DETAILS)));
     ui.add_space(ITEM_SPACING_POINTS);
     let label = group_label(ui, second);
     text_field(
@@ -646,14 +632,10 @@ fn text_field(
     focus::scroll_into_view(&field);
     let count = value.chars().count();
     if count >= count_from {
-        ui.label(
-            RichText::new(fill(
-                &COUNT,
-                &[("N", &count.to_string()), ("LIMIT", &limit.to_string())],
-            ))
-            .small()
-            .color(colour(COLOURS.muted_text)),
-        );
+        ui.label(small_muted(fill(
+            &COUNT,
+            &[("N", &count.to_string()), ("LIMIT", &limit.to_string())],
+        )));
     }
 }
 
@@ -761,21 +743,13 @@ fn draw_bottom(
             } else {
                 text(&TOO_LARGE).to_string()
             };
-            ui.label(
-                RichText::new(line)
-                    .small()
-                    .color(colour(COLOURS.muted_text)),
-            );
+            ui.label(small_muted(line));
             let myself = ui.button(text(&SEND_MYSELF));
             focus::scroll_into_view(&myself);
             if myself.clicked() {
                 intents.push(Intent::SendMyself);
             }
-            ui.label(
-                RichText::new(text(&MYSELF_LINE))
-                    .small()
-                    .color(colour(COLOURS.muted_text)),
-            );
+            ui.label(small_muted(text(&MYSELF_LINE)));
             ui.add_space(ITEM_SPACING_POINTS);
             let done = ui.button(text(&DONE));
             focus::scroll_into_view(&done);
