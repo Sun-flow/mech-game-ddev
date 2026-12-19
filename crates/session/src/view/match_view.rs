@@ -62,6 +62,16 @@ pub struct MatchView<'a> {
     pub round_robin: Option<Box<RoundRobinView<'a>>>,
 }
 
+/// R16.3: whether a match on `layout` is played for points, with no life
+/// points: the free-for-all. What a screen shows of a match or of a lobby's
+/// settings before it follows from this.
+pub fn scores_points(layout: LayoutId) -> bool {
+    match layout {
+        LayoutId::Ffa4 => true,
+        LayoutId::Duel | LayoutId::Test8 | LayoutId::Rr8 => false,
+    }
+}
+
 impl<'a> MatchView<'a> {
     /// The player in `slot`, when the match has one.
     pub fn player(&self, slot: Slot) -> Option<&PlayerView<'a>> {
@@ -79,13 +89,10 @@ impl<'a> MatchView<'a> {
         self.players.iter().find(|player| player.team == team)
     }
 
-    /// R16.3: whether the match is played for points, with no life points:
-    /// the free-for-all.
+    /// R16.3: whether the match is played for points, with no life points
+    /// ([`scores_points`]).
     pub fn scores_points(&self) -> bool {
-        match self.state.layout {
-            LayoutId::Ffa4 => true,
-            LayoutId::Duel | LayoutId::Test8 | LayoutId::Rr8 => false,
-        }
+        scores_points(self.state.layout)
     }
 
     /// How the player in `slot` stands, as every list of the players shows

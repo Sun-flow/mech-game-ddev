@@ -19,7 +19,7 @@ use protocol::message::{
 };
 use session::Command;
 use session::StartBlocked;
-use session::view::{LobbyView, Place, PlayMode};
+use session::view::{LobbyView, Place, PlayMode, scores_points};
 use settings::TeamPatterns;
 use sim::{LayoutId, Slot, WallLayoutId};
 
@@ -511,7 +511,7 @@ fn match_settings(
         });
     }
     let shown = Shown {
-        points: layout == Some(LayoutId::Ffa4),
+        points: layout.is_some_and(scores_points),
         bans: settings.draft_ban,
         ai_builder: has_ai_seat(lobby.lobby),
     };

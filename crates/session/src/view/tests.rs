@@ -14,7 +14,7 @@ use sim::{
 use super::{
     BanStage, BanView, BattleView, BoardView, Confirmation, DamageRow, EscapeOptions, MatchView,
     PhaseView, PlayMode, PlayerView, ResultClock, ResultView, RoundRobinView, StandingChange,
-    TickFraction, fights_as_self, opponent, own_pair,
+    TickFraction, fights_as_self, opponent, own_pair, scores_points,
 };
 
 /// A match on `layout` as it starts, with the first player's life points
@@ -122,6 +122,8 @@ fn r16_3_a_player_stands_at_points_in_a_free_for_all_and_at_life_points_elsewher
     let free_for_all = state(LayoutId::Ffa4);
     let shown = view(&free_for_all, 0, None);
     assert!(shown.scores_points());
+    assert!(scores_points(LayoutId::Ffa4));
+    assert!(!scores_points(LayoutId::Test8));
     assert_eq!(shown.standing(Slot(0)), 40);
     assert_eq!(shown.standing(Slot(3)), 340);
     assert_eq!(shown.standing(Slot(6)), 0);

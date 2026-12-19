@@ -33,6 +33,7 @@ pub use match_view::PhaseView;
 pub use match_view::PlayerView;
 pub use match_view::RoundCheck;
 pub use match_view::TickDigest;
+pub use match_view::scores_points;
 pub use online::Banner;
 pub use online::ChatLine;
 pub use online::ChatView;
