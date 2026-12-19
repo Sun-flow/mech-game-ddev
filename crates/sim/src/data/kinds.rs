@@ -86,6 +86,12 @@ impl UnitKind {
     pub(crate) fn is_melee(self) -> bool {
         unit_stats(self).projectile.is_none()
     }
+
+    /// Whether the kind's attack is an instant shot: its projectile is
+    /// "instant", and it creates no projectile (R8.11 sub-step 4).
+    pub(crate) fn shoots_instantly(self) -> bool {
+        unit_stats(self).projectile == Some(ProjectileKind::InstantShot)
+    }
 }
 
 /// The kind of a projectile, with the number the battle state and its digest
@@ -99,6 +105,10 @@ pub enum ProjectileKind {
     Laser = 2,
     /// Number 3. Interceptors shoot rockets down (R8.7).
     Rocket = 3,
+    /// The unit table's "instant" (section 12.1): the attack lands at once
+    /// and no projectile is created (R8.11), so no projectile of the battle
+    /// state has this kind; its 0 is outside the numbers the state carries.
+    InstantShot = 0,
 }
 
 #[cfg(test)]
@@ -149,5 +159,17 @@ mod tests {
         for kind in IN_NUMBER_ORDER {
             assert_eq!(kind.is_melee(), melee.contains(&kind), "{kind:?}");
         }
+    }
+
+    #[test]
+    fn only_the_sniper_shoots_instantly_and_it_is_not_melee() {
+        for kind in IN_NUMBER_ORDER {
+            assert_eq!(
+                kind.shoots_instantly(),
+                kind == UnitKind::Sniper,
+                "{kind:?}"
+            );
+        }
+        assert!(!UnitKind::Sniper.is_melee());
     }
 }

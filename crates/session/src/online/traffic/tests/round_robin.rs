@@ -578,11 +578,13 @@ fn ac76_one_corrupted_board_replays_every_board_as_attempt_1() {
     // board runs past tick 30 and is over soon after.
     table.buy(usize::from(fielded.seat0.0), UnitKind::Sniper, 620, 1_220);
     table.buy(usize::from(fielded.seat1.0), UnitKind::Scout, 540, 1_260);
-    // A Sniper each: they shoot each other at once (section 12.2).
+    // A Sniper each, 560 apart: they walk into range and shoot each other
+    // at once. Their shots are instant (R8.11), so they stand farther apart
+    // than their range, or the board would be over in its first tick.
     let quick = pairs[0];
     assert_eq!((quick.board, quick.copy), (1, false));
-    table.buy(usize::from(quick.seat0.0), UnitKind::Sniper, 620, 1_220);
-    table.buy(usize::from(quick.seat1.0), UnitKind::Sniper, 620, 1_220);
+    table.buy(usize::from(quick.seat0.0), UnitKind::Sniper, 440, 1_220);
+    table.buy(usize::from(quick.seat1.0), UnitKind::Sniper, 440, 1_220);
     fight_round(&mut table);
 
     for client in 0..8 {

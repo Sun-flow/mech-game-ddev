@@ -57,7 +57,7 @@ fn section_10_15_the_details_of_artillery() {
         "Artillery pack · 2 units · 300 gold · tier 3"
     ));
     for (name, value) in [
-        ("HP", "800"),
+        ("HP", "850"),
         ("Damage", "450"),
         ("Range", "450"),
         ("Minimum range", "150"),

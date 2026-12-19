@@ -142,6 +142,9 @@ fn section_12_9_the_proportions_and_times_are_part_of_the_table() {
         laser_width: 1.5,
         rocket_length: 8.0,
         rocket_width: 4.0,
+        // R8.11: "a line 2 pixels wide ... drawn for 150 ms".
+        shot_line_px: 2.0,
+        shot_line_ms: 150,
     };
     assert_eq!(spec.damage_number_ms - spec.damage_number_fade_ms, 400);
     // The narrow diamond's long corners are on the circle of radius r, like

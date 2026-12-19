@@ -1,7 +1,8 @@
 //! What the painter remembers from one frame to the next: each unit's
 //! facing (section 12.9: display only, not in the simulation state), the
-//! marks that last a set time (sections 10.6 and 12.9), timed by the clock
-//! `game` hands in, and the Build screen's first targets (R17.16).
+//! marks and instant shots' lines that last a set time (sections 10.6 and
+//! 12.9), timed by the clock `game` hands in, and the Build screen's first
+//! targets (R17.16).
 
 use std::collections::HashMap;
 
@@ -46,6 +47,29 @@ struct FirstTargets {
     targets: Vec<FirstTarget>,
 }
 
+/// The line of one instant shot (section 12.9).
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(super) struct ShotLine {
+    /// Where the shooter stood, in world units.
+    pub from: [f32; 2],
+    /// Where the shot ended, in world units.
+    pub to: [f32; 2],
+    /// The shooter's owner, whose team colour the line is drawn in.
+    pub owner: Slot,
+    /// The time it is gone, in the clock's milliseconds.
+    ends_ms: u64,
+}
+
+impl ShotLine {
+    /// How much of its time is left at `now_ms`, from 1 when it starts to 0
+    /// when it is gone: the line fades out with it unless motion is reduced.
+    pub(super) fn left_at(&self, now_ms: u64) -> f32 {
+        let length = proportions().shot_line_ms;
+        let left = self.ends_ms.saturating_sub(now_ms);
+        (left as f32 / length.max(1) as f32).clamp(0.0, 1.0)
+    }
+}
+
 /// Facings, timed marks and first targets.
 #[derive(Default)]
 pub(super) struct Memory {
@@ -60,6 +84,10 @@ pub(super) struct Memory {
     marks: Vec<Mark>,
     /// The time each unit's hit flash ends.
     flashes: HashMap<UnitId, u64>,
+    /// The lines of instant shots.
+    shots: Vec<ShotLine>,
+    /// The clock's time of the frame last taken in, in milliseconds.
+    now_ms: u64,
 }
 
 impl Memory {
@@ -107,6 +135,7 @@ impl Memory {
             self.forget();
         }
         self.tick = Some(scene.state.tick);
+        self.now_ms = now_ms;
         let times = proportions();
         for event in scene.events {
             match *event {
@@ -130,16 +159,38 @@ impl Memory {
                     self.flashes
                         .insert(victim, now_ms.saturating_add(u64::from(times.hit_flash_ms)));
                 }
+                BattleEvent::Shot { attacker, end } => {
+                    // Dead units stay in the list, so the shooter is there.
+                    if let Some(unit) = scene.state.unit(attacker) {
+                        self.shots.push(ShotLine {
+                            from: point(unit.pos),
+                            to: point(end),
+                            owner: unit.owner,
+                            ends_ms: now_ms.saturating_add(u64::from(times.shot_line_ms)),
+                        });
+                    }
+                }
                 _ => {}
             }
         }
         self.marks.retain(|mark| now_ms < mark.ends_ms);
+        self.shots.retain(|shot| now_ms < shot.ends_ms);
         self.flashes.retain(|_, ends_ms| now_ms < *ends_ms);
     }
 
     /// The splash rings and death marks still drawn.
     pub(super) fn marks(&self) -> &[Mark] {
         &self.marks
+    }
+
+    /// The lines of instant shots still drawn.
+    pub(super) fn shots(&self) -> &[ShotLine] {
+        &self.shots
+    }
+
+    /// The clock's time of the frame last taken in, in milliseconds.
+    pub(super) fn now_ms(&self) -> u64 {
+        self.now_ms
     }
 
     /// Whether `unit`'s fill is lightened by a hit.

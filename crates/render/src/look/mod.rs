@@ -171,6 +171,10 @@ pub struct Proportions {
     pub rocket_length: f32,
     /// A rocket's width, in world units: 4.
     pub rocket_width: f32,
+    /// An instant shot is a line this wide, in pixels: 2 (R8.11).
+    pub shot_line_px: f32,
+    /// How long an instant shot's line is drawn, in milliseconds: 150.
+    pub shot_line_ms: u32,
 }
 
 /// The colours of the world. Section 12.12: "The world colours are every

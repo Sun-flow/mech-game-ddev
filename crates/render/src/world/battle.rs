@@ -130,6 +130,7 @@ pub(super) fn paint(
     for projectile in &scene.state.projectiles {
         paint_projectile(canvas, world, projectile, scene.tick_fraction);
     }
+    paint_shots(canvas, world, memory, motion);
     if motion {
         paint_marks(canvas, memory, MarkKind::Splash);
     }
@@ -205,6 +206,24 @@ fn paint_marks(canvas: &mut Canvas, memory: &Memory, kind: MarkKind) {
                 );
             }
         }
+    }
+}
+
+/// Section 12.9: each instant shot still drawn, as a line 2 pixels wide from
+/// the shooter to where the shot ended, in the shooter's team colour, fading
+/// out over its 150 ms; with reduced motion (`motion` false) it is drawn for
+/// the same time without fading.
+fn paint_shots(canvas: &mut Canvas, world: &World<'_>, memory: &Memory, motion: bool) {
+    let width = canvas.px(proportions().shot_line_px);
+    for shot in memory.shots() {
+        let opacity = if motion {
+            shot.left_at(memory.now_ms())
+        } else {
+            1.0
+        };
+        let colour = team_paint(&world.team_entries, shot.owner, opacity).fill;
+        let (from, to) = (canvas.to_screen(shot.from), canvas.to_screen(shot.to));
+        canvas.line(from, to, width, colour);
     }
 }
 
@@ -377,6 +396,9 @@ fn paint_projectile(
             let width = at_least(p.laser_width);
             canvas.line(sub(centre, half), add(centre, half), width, colour);
         }
+        // No projectile of the state is instant (R8.11): its shot is a line
+        // of `paint_shots`.
+        ProjectileKind::InstantShot => {}
         ProjectileKind::Rocket => {
             let half_length = ahead(at_least(p.rocket_length) / 2.0);
             let half_width = at_least(p.rocket_width) / 2.0;

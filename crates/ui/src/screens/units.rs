@@ -594,7 +594,7 @@ texts! {
         ),
         entry(
             "units.play.sniper",
-            "A Sniper's shot threatens even armoured targets from 500 away, but it cannot fire at anything closer than 150. Screen it with a frontline or Chaff; two or three behind a line add up fast. Fast melee and splash are its counters.",
+            "A Sniper's shot lands the instant it fires and threatens even armoured targets from 500 away, but it cannot fire at anything closer than 150. Screen it with a frontline or Chaff; two or three behind a line add up fast. A barrier stops its shot, and fast melee and splash are its counters.",
         ),
         entry(
             "units.play.striker",
@@ -610,7 +610,7 @@ texts! {
         ),
         entry(
             "units.play.ranger",
-            "Rangers outrange most units and add up damage over a long fight, best when they hold still (Entrench). Armour blunts their moderate hits, so pair them with heavier damage or take Pierce. Keep them behind a frontline.",
+            "Rangers outrange most units and add up damage over a long fight, best when they hold still (Entrench). Each shot passes through the first unit it hits into the one behind it, at 70% of its damage, and Pierce lets it pass through two more. Armour blunts their moderate hits, so pair them with heavier damage. Keep them behind a frontline.",
         ),
         entry(
             "units.play.dragoon",
@@ -630,7 +630,7 @@ texts! {
         ),
         entry(
             "units.play.shield",
-            "A Shield's barrier absorbs bullets, lasers and rockets until its barrier HP runs out, which makes it the counter to ranged armies. Melee walks straight through the barrier, and steady fire drains it. Fortress Mode turns it into a huge anchor that never moves.",
+            "A Shield's barrier absorbs bullets, lasers, rockets and Sniper shots until its barrier HP runs out, which makes it the counter to ranged armies. Melee walks straight through the barrier, and steady fire drains it. Fortress Mode turns it into a huge anchor that never moves.",
         ),
     ];
 }

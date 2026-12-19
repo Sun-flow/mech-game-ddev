@@ -344,9 +344,9 @@ Everything in this section is a rule of that crate, except the BLAKE3 hashing of
   The simulation never sees real time.
 - **R6.5 One order.** "For each unit" always means ascending unit ID; "for each projectile" ascending projectile ID; "for each player" ascending slot; "for each team" ascending team ID.
   Whenever two candidates are equally good ("nearest", "smallest"), the one with the lower ID wins.
-- **R6.6 Events out, nothing else.** `sim` returns a list of presentation events from each tick, in the order they happened: `Attacked` (attacker ID, target ID); `ProjectileCreated` (projectile ID, attacker ID, kind, position); `Hit` (victim ID, attacker ID, HP removed as raw `Fx`, position); `Dodged` (unit ID, projectile ID); `Died` (victim ID, killer ID, position); `BarrierHit` (barrier unit ID, amount absorbed, position); `BarrierBroken` (barrier unit ID), when a barrier reaches 0; `Spawned` (unit ID, position); `Splash` (position, radius); `RocketIntercepted` (interceptor ID, projectile ID, position).
+- **R6.6 Events out, nothing else.** `sim` returns a list of presentation events from each tick, in the order they happened: `Attacked` (attacker ID, target ID); `ProjectileCreated` (projectile ID, attacker ID, kind, position); `Hit` (victim ID, attacker ID, HP removed as raw `Fx`, position); `Dodged` (unit ID, projectile ID, none for an instant shot); `Died` (victim ID, killer ID, position); `BarrierHit` (barrier unit ID, amount absorbed, position); `BarrierBroken` (barrier unit ID), when a barrier reaches 0; `Spawned` (unit ID, position); `Splash` (position, radius); `RocketIntercepted` (interceptor ID, projectile ID, position); `Shot` (attacker ID, end position).
   Rendering, logging and (later) sound read them.
-  When each is produced: `Attacked` in R8.11 for every attack made, also for a melee attack whose target died earlier in the same step (Q79); `ProjectileCreated` in R8.8; `Hit` every time R8.12 is applied to a living unit, also when nothing is removed; `Dodged` on a successful Evasion roll; `Died` when R8.12 kills; `BarrierHit` and `BarrierBroken` in R8.9; `Spawned` in R8.10; `Splash` for every area effect, at its centre and radius, also when no unit is inside it (Q79) (a splashing shot or melee blow, a shot that bursts at the end of its flight, Flak Burst, Death Throes); `RocketIntercepted` in R8.7.
+  When each is produced: `Attacked` in R8.11 for every attack made, also for a melee attack whose target died earlier in the same step (Q79); `ProjectileCreated` in R8.8; `Hit` every time R8.12 is applied to a living unit, also when nothing is removed; `Dodged` on a successful Evasion roll; `Died` when R8.12 kills; `BarrierHit` and `BarrierBroken` in R8.9; `Spawned` in R8.10; `Splash` for every area effect, at its centre and radius, also when no unit is inside it (Q79) (a splashing shot or melee blow, a shot that bursts at the end of its flight, Flak Burst, Death Throes); `RocketIntercepted` in R8.7; `Shot` for every instant shot of R8.11 that is made, before the events of what it did (A146).
   The events of one hit come in the order: the `Hit` (and `Died`) of the unit hit, then `Splash`, then the splash hits in ID order.
   `BarrierHit` is placed at the point of the segment nearest the barrier unit's centre, and `BarrierBroken` follows it, before the `Hit` of a reflected shot.
   Events never feed back into the state and are not part of the digest.
@@ -882,7 +882,7 @@ Geometry follows section 6.2 exactly.
   | --- | --- |
   | Range | attack range + 40 |
   | Armour | armour + 30 |
-  | Splash | splash radius + 15 |
+  | Splash | Sentinel and Bruiser: splash radius + 10; Berserker: splash radius = 12; Artillery: splash radius + 15 (A145) |
   | Hardened Frame | maximum HP x 6/5 |
   | Overdrive | move speed x 6/5 |
   | High-Caliber | damage x 23/20 |
@@ -899,6 +899,7 @@ Geometry follows section 6.2 exactly.
   A unit starts a battle with HP = maximum HP and barrier HP = its barrier HP stat.
   Techs are applied as owned, without checking again that each applies to the kind: R8.22 step 4 has refused any other plan.
 - A kind is **melee** when its projectile is "none" (domain rule 10); otherwise it is **ranged**.
+  A ranged kind whose projectile is "instant" (the Sniper) creates no projectile: its attack lands at once (R8.11 sub-step 4; A146).
 - A unit **has a barrier** while it is alive and its `barrier_hp` is above 0.
   Shields have one from the start; Sentinels have one with the Barrier tech.
 
@@ -1020,13 +1021,22 @@ Geometry follows section 6.2 exactly.
     Then, for each attacker in that order, even if it has died since the list was made:
     1. `cooldown = cooldown + interval`. (The cooldown was between -1 and 0, so the fraction of a tick carries over and the long-run rate is exact.)
     2. The damage x = u's damage stat.
-       Overwhelm (Chaff whose owner has it): x increases by 3 for each other living Chaff of the same owner within 50 of u, counting at most 10.
+       Overwhelm (Chaff whose owner has it): x increases by 3 for each other living Chaff of the same owner within 50 of u, counting at most 6 (A167).
        Charge (Bruiser whose owner has it, `charge_used` = 0, and u is at least 100 from its `start_pos`): x = x x 2 and `charge_used` becomes 1.
     3. **Melee:** let h be u's HP before this attack. t takes x from u (R8.12).
-       If u's splash radius is above 0: every living enemy of u other than t that is within the splash radius of t's position takes x from u, in ID order; with Cleave these splash hits ignore armour (the hit on t never does).
+       If u's splash radius is above 0: every living enemy of u other than t that is within the splash radius of t's position takes x x 7/10 (R6.10) from u, in ID order; with Cleave these splash hits ignore armour (the hit on t never does), and otherwise armour applies to that amount (A145, Q353).
+       So a Bruiser's swing of 160 removes 160 from the Chaff it is aimed at and 112 from each Chaff around it.
        Lifesteal (Berserker whose owner has it, and u is still alive): u's HP increases by (the total `removed` of this attack) x 3/10 x (maximum HP - h) / maximum HP, computed as two R6.10 ratios in that order on raw HP values, up to maximum HP.
     4. **Ranged:** a projectile is created at u's position (R8.8) aimed at t's position as it is now.
        If t has died earlier in this step, the projectile is still created.
+       **Instant shot** (u's projectile is "instant"; A146, Q339): no projectile is created.
+       If t died earlier in this step, nothing more happens (the cooldown is spent).
+       Otherwise let S be the segment from u's position to t's position:
+       1. **Barrier.** If S touches the barrier disc (R8.8) of any enemy unit of u that has a barrier, t's own included, the barrier whose unit is nearest to u (lower ID on a tie) absorbs x as R8.9 says, Reflective Barrier included, and nothing more happens.
+       2. **Evasion.** Otherwise, if t is a Scout whose owner has Evasion, make the 25% roll of R8.8; on success nothing more happens.
+       3. **Hit.** Otherwise t takes x from u (R8.12), ignoring armour if u's owner has Armour Pierce for u's kind.
+       Units between u and t are not touched, and no wall test is made: the attack already needed line of sight to t.
+       The `Shot` event (R6.6) ends at t's position, or at the centre of the barrier unit that absorbed it.
   - If t died earlier in this step, a melee attack does nothing further after sub-step 2 (the cooldown is still spent, and so is a Charge that sub-step 2 used).
 - **R8.7 Interception** (step 5).
   For each living Interceptor i in ID order with `cooldown <= 0`: find the nearest rocket of another team whose position is within i's attack range of i and in i's line of sight, which means that the segment from i's centre to the rocket's position does not touch any wall rectangle grown by 3 (the test of R8.13); lower projectile ID on a tie.
@@ -1036,7 +1046,7 @@ Geometry follows section 6.2 exactly.
 ### 8.6 Projectiles and barriers
 
 - **R8.8 Projectiles.**
-  - **Creation.** For attacker u and target position q: `id` = the state's `next_projectile_id`, which then increases by 1; `team` = u's team; `attacker` = u's ID; `pos` = u's position; `step` = the R6.14 step from `pos` towards q of length (u's projectile speed per tick), or (that length, 0) if q equals `pos`; `travel_left` = (distance from `pos` to q) x 11/10; `damage` = x from R8.11; `splash_radius` = u's splash radius; `armour_pierce` = 1 if u's owner has Armour Pierce for u's kind; `slows` = 1 if u's owner has Slow Shells for u's kind; `pierce_left` = 1 if u's owner has Pierce for u's kind, else 0; `tested` is empty; `kind` from the unit table.
+  - **Creation.** For attacker u and target position q: `id` = the state's `next_projectile_id`, which then increases by 1; `team` = u's team; `attacker` = u's ID; `pos` = u's position; `step` = the R6.14 step from `pos` towards q of length (u's projectile speed per tick), or (that length, 0) if q equals `pos`; `travel_left` = (distance from `pos` to q) x 11/10; `damage` = x from R8.11; `splash_radius` = u's splash radius; `armour_pierce` = 1 if u's owner has Armour Pierce for u's kind; `slows` = 1 if u's owner has Slow Shells for u's kind; `pierce_left` = 1 for a Ranger and 3 for a Ranger whose owner has Pierce, else 0 (A147, Q344); `tested` is empty; `kind` from the unit table.
   - **Each tick** (step 7), for each projectile in ID order.
     Let a = `pos`, s = the length of `step`, m = min(s, `travel_left`), and b = a + `step` if m = s, else the point at distance m from a towards a + `step`.
     1. **Wall.** If the segment a to b touches a wall rectangle grown by 3, the projectile is removed.
@@ -1053,7 +1063,8 @@ Geometry follows section 6.2 exactly.
          If `slows`, its `slow_ticks` becomes 60 (even if armour brought the damage down to 1; not if it died).
          If `splash_radius` is above 0: every living enemy other than the hit unit within `splash_radius` of c takes `damage` in the same way (armour and slow as above), in ID order.
          The unit that was hit is damaged once, not again by the splash.
-         Then, if `pierce_left` is above 0 it decreases by 1 and the projectile continues; otherwise the projectile is removed.
+         Then, if `pierce_left` is above 0 it decreases by 1, `damage` becomes `damage` x 7/10 (R6.10), and the projectile continues; otherwise the projectile is removed (A147).
+         A dodge is not a hit: it uses no `pierce_left` and leaves `damage` as it is.
     4. **Move on.** If it still exists: `pos` = b and `travel_left` decreases by m.
        If `travel_left` is now 0 or less, its flight is over.
        If `splash_radius` is above 0 (in the data of section 12.1 only the Artillery's shell, whose projectile kind is the rocket) it bursts at b: every living enemy within `splash_radius` of b takes `damage` from the attacker, in ID order, with armour, `armour_pierce` and `slows` applying as for a hit, and no Evasion roll.
@@ -1070,7 +1081,8 @@ Geometry follows section 6.2 exactly.
 - **R8.9 Barriers.** When a barrier absorbs a projectile: the barrier unit's `barrier_hp` decreases by the projectile's `damage` (armour does not apply) and stops at 0; the amount actually removed is added to the barrier unit's `damage_soaked`, and nothing is added to the shooter's `damage_dealt`.
   Reflective Barrier (the barrier unit's owner has it): the projectile's attacker, if alive, takes `damage` x 3/20 from the barrier unit, ignoring armour.
   A barrier at 0 HP absorbs nothing more in that battle.
-  Barriers stop projectiles only; they do not affect melee attacks, splash from melee, or movement.
+  Barriers stop projectiles and instant shots (R8.11) only; they do not affect melee attacks, splash from melee, or movement.
+  An instant shot is absorbed in the same way, with its x as the projectile's `damage` and its attacker as the projectile's attacker.
   A projectile fired from inside an enemy barrier's disc is absorbed on its first tick.
 
 ### 8.7 Kill effects
@@ -1224,29 +1236,31 @@ It never bans a kind, never chats, locks in as soon as every human player has lo
 Each of these was computed by hand from the rules above and the tables in section 12.
 Tests are written from them (CQ3).
 
-1. **Armour.** A Striker (damage 220) hits a Sentinel (armour 60): 160 HP removed.
+1. **Armour.** A Striker (damage 210) hits a Sentinel (armour 60): 150 HP removed.
    A Chaff (30) hits the same Sentinel: 1, the least a hit removes after armour.
    A Sniper with Armour Pierce hits it: 800.
 2. **Attack interval carries its remainder.** A Sentinel attacks 0.8 times per second: raw rate 52,429, interval = (30 << 32) / 52,429 = 2,457,590 raw ticks (just under 37.5).
    With a target in range from tick 0 it attacks on ticks 0, 38, 75, 113, 150 and 188.
    A Dragoon (0.55 per second, interval 3,574,671 raw) attacks on ticks 0, 55, 110, 164, 219 and 273.
-3. **Berserker rage.** A Berserker at 500 of 1,000 HP: rate = 65,536 x (2,000 + 1,500) / 2,000 = 114,688 raw (1.75 per second); interval = 1,123,474 raw ticks (about 17.14).
+3. **Berserker rage.** A Berserker at 500 of 1,000 HP: rate = 98,304 x (2,000 + 1,500) / 2,000 = 172,032 raw (2.625 per second); interval = 748,982 raw ticks (about 11.43).
 4. **Entrench.** A Ranger that has stayed within 10 of its anchor for 95 ticks has 3 stacks: rate = 49,152 x 34 / 25 = 66,846 raw; interval = 1,927,550 raw ticks (about 29.41, against 40 with no stacks).
    A Skirmisher with 4 stacks: rate 131,072 x 37 / 25 = 193,986 raw; interval 664,218 raw ticks (about 10.14, against 15).
 5. **Expendable.** A Chaff with 3 stacks: rate = 98,304 x 29 / 20 = 142,540 raw; interval = 903,949 raw ticks (about 13.79, against 20).
-6. **Stat techs.** A Striker with Hardened Frame has 720 HP; with High-Caliber its damage is 253; with Rapid Fire its rate is 81,920 + 26,214 = 108,134 raw and its interval 1,191,568 raw ticks (about 18.18).
-   A Ranger with High-Caliber deals 230 (raw 15,073,280).
+6. **Stat techs.** A Striker with Hardened Frame has 720 HP; with Rapid Fire its rate is 81,920 + 26,214 = 108,134 raw and its interval 1,191,568 raw ticks (about 18.18).
+   With High-Caliber a Striker deals 241.5 (raw 15,826,944) and a Ranger 212.75 (raw 13,942,784).
    A Sentinel with Overdrive moves 78 per second: 170,393 raw per tick (141,994 without).
-7. **Overwhelm.** A Chaff with four other living Chaff of its owner within 50 deals 30 + 12 = 42; with fourteen, 30 + 30 = 60.
-8. **Lifesteal.** A Berserker at 400 of 1,000 HP removes 185 HP with an attack: it heals 185 x 3/10 x 600/1,000 = 33.3 (raw 2,182,348).
-9. **Projectile.** A Striker fires at a target 200 away.
-   The bullet moves 873,813 raw (about 13.33) per tick and may travel 220.
-   If it meets nothing it is removed on its 17th tick, after 220.
-10. **Shell splash.** An Artillery shell (450, splash 45) hits a Chaff with five other enemy Chaff within 45 of the impact point: all six take 450 and die.
+7. **Overwhelm.** A Chaff with four other living Chaff of its owner within 50 deals 30 + 12 = 42; with fourteen, 30 + 18 = 48, as only 6 are counted.
+8. **Lifesteal.** A Berserker at 400 of 1,000 HP hits another Berserker (armour 15) and removes 135 - 15 = 120 HP: it heals 120 x 3/10 x 600/1,000 = 21.6 (raw 1,415,577).
+9. **Projectile.** A Striker fires at a target 150 away.
+   The bullet moves 873,813 raw (about 13.33) per tick and may travel 165.
+   If it meets nothing it is removed on its 13th tick, after 165.
+10. **Shell splash.** An Artillery shell (450, splash 45) hits a Chaff with five other enemy Chaff within 45 of the impact point: all six take 450 and die; a projectile's splash is not cut to 7/10 as a melee blow's is.
     The Chaff that was hit takes 450 once.
     A shell that reaches the end of its flight without hitting a unit bursts there: every enemy within 45 of that point takes 450.
-11. **Pierce.** A piercing Ranger shot passes through two enemy units standing in its path: each takes 200 once.
+11. **Pass-through.** A Ranger's shot passes through the first enemy unit standing in its path into the second: the first takes 185 and the second 129.5 (raw 8,486,912).
     A third unit behind them is not touched.
+    With Pierce it goes on through four: 185, 129.5, then raw 5,940,838 (about 90.65) and raw 4,158,586 (about 63.455), each R6.10 ratio truncated; a fifth is not touched.
+    An evading Scout that dodges it in between uses none of the four and leaves the damage as it was.
 12. **Evasion.** With round seed 1, the first three shots that would hit an evading Scout: hit, hit, dodged (the rolls of section 6.4).
 13. **Pack positions.** A Strikers pack (1 row, 3 columns, spacing 25) with centre (400, 480) and first ID `0x00000001`: units 1, 2, 3 stand at (375, 480), (400, 480), (425, 480).
     Rotated, they stand at (400, 455), (400, 480), (400, 505).
@@ -1260,6 +1274,9 @@ Tests are written from them (CQ3).
 18. **Dual Weapon.** An Interceptor (interval 1,638,404 raw, just over 25 ticks) with cooldown 0 shoots down a rocket in tick T. Without Dual Weapon it does not attack in tick T and next attacks or intercepts in tick T + 26.
     With Dual Weapon and a living target in range it also fires at that target in tick T, and its cooldown is the same as without the tech.
 19. **A match ledger** is in section 12.8.
+20. **Instant shot.** A Sniper (800) fires at a Sentinel (armour 60) 300 away: the Sentinel takes 740 in the same tick, and no projectile is created.
+    With a Shield (barrier HP 3,500) of the Sentinel's owner standing between them, the barrier absorbs 800 and has 2,700 left; the Sentinel takes nothing.
+    With Armour Pierce and no barrier in the way the Sentinel takes 800.
 
 ## 9. Performance budgets
 
@@ -1489,7 +1506,7 @@ Escape does nothing on the main menu when no panel is open.
 ### 10.4 Draft/ban
 
 **Contents.** No match top bar (section 10.1; Q194).
-The heading "Choose up to m kinds to ban", m being the bans per player (section 4.4), "Choose 1 kind to ban" when it is 1; the timer, with the warning of section 10.1 for its last 10 seconds (Q300); 13 cards in the order of section 12.2, each with the kind's shape, name (the kind's, as "Bruiser", not the pack's; Q195) and tier; a detail line for the focused card (name, its role, HP, damage, range, attacks per second, written as "1.0 attacks per second" for one attack (section 10.1; Q294), pack size and cost; the role is put together from data: the kind's category of R8.33, "Frontline", "Ranged", "Support" or "Swarm", then "melee" or its projectile's name, then "splash" if it has a splash radius, "barrier" if it has one, and "shoots down rockets" for the Interceptor); "Your bans: n / m", m being the bans per player (section 4.4); Confirm bans.
+The heading "Choose up to m kinds to ban", m being the bans per player (section 4.4), "Choose 1 kind to ban" when it is 1; the timer, with the warning of section 10.1 for its last 10 seconds (Q300); 13 cards in the order of section 12.2, each with the kind's shape, name (the kind's, as "Bruiser", not the pack's; Q195) and tier; a detail line for the focused card (name, its role, HP, damage, range, attacks per second, written as "1.0 attacks per second" for one attack (section 10.1; Q294), pack size and cost; the role is put together from data: the kind's category of R8.33, "Frontline", "Ranged", "Support" or "Swarm", then "melee" or its projectile's name ("instant" for the Sniper), then "splash" if it has a splash radius, "barrier" if it has one, and "shoots down rockets" for the Interceptor); "Your bans: n / m", m being the bans per player (section 4.4); Confirm bans.
 
 **States.**
 - Choosing: a card toggles between normal and banned (a cross and the word BANNED); a third pick is refused with "You can ban 2".
@@ -1603,7 +1620,7 @@ With several packs selected it reads "N packs selected" and "Total cost N gold",
 
 **Contents.** Top bar: "Round n", the battle clock, labelled "Battle clock", counting down from the match's longest battle (1:30 to start; section 4.4) in battle time, each player's swatch, name and LP (Q202).
 At the lower left of the arena view, above the chat lines: for each player the swatch, the name and the count of living units, as "8 units" (A99).
-The arena: walls; units as their shapes with team colour and pattern; a health bar above a unit (by the Health bars setting), which is a bar whose length shows HP and which also changes from a full outline to a notched one below half, so it does not rely on colour; barriers as a ring at their radius with a second arc showing remaining barrier HP; projectiles; a brief ring where a splash landed; a brief mark where a unit died; a hit flash (a unit's fill lightens for 100 ms when it is hit: each channel of its team colour moves halfway to white, and its pattern stays, drawn in the ink colour, so the team still shows; Q206); and, with the Damage numbers setting on, the HP each hit removed as a number above the unit for 0.6 s, rounded up, drawn by `ui` from the simulation's `Hit` events; a hit that removed no HP shows none (Q202).
+The arena: walls; units as their shapes with team colour and pattern; a health bar above a unit (by the Health bars setting), which is a bar whose length shows HP and which also changes from a full outline to a notched one below half, so it does not rely on colour; barriers as a ring at their radius with a second arc showing remaining barrier HP; projectiles; a brief line for an instant shot (section 12.9); a brief ring where a splash landed; a brief mark where a unit died; a hit flash (a unit's fill lightens for 100 ms when it is hit: each channel of its team colour moves halfway to white, and its pattern stays, drawn in the ink colour, so the team still shows; Q206); and, with the Damage numbers setting on, the HP each hit removed as a number above the unit for 0.6 s, rounded up, drawn by `ui` from the simulation's `Hit` events; a hit that removed no HP shows none (Q202).
 A status row: the sync line (section 7.5; only with the debug tools on, section 10.1; not shown against the AI or in a replay); the speed control: three buttons 1x, 2x, 4x showing the player's choice, by a heavier frame and the tick of section 10.1 (Q294), the speed in use, and who has chosen slower (R7.18).
 Each speed button has a tooltip naming the keys of `battle.speed_up` and `battle.speed_down` as bound at that moment, shown on hover and on keyboard focus as the Build toolbar's tooltips are (section 10.5); as the keys step the speed up and down rather than choose one speed each, all three buttons carry the same tooltip, "Faster: KEY · Slower: KEY", which with the default keys reads "Faster: ] · Slower: [".
 The key follows a colon and is not in brackets, as the default keys are brackets themselves.
@@ -1903,23 +1920,23 @@ Below, two columns:
 - The list, at the left: the 13 kinds in the order of section 12.2, under the headings "Tier 1", "Tier 2" and "Tier 3", each item the kind's shape in the local player's team colour (the first team entry outside a match) and the kind's name.
   A kind banned in the match is listed as any other.
   The chosen kind is drawn as a selected item.
-- The chosen kind, at the right, scrolling where it does not fit: the kind's shape and name (as "Artillery"); the line "PACK pack · N units · N gold · tier N"; the kind's one-line summary in body text; its playstyle in small muted text; the heading "Stats" and the stats of the kind's row in section 12.1, laid out as the selected-pack panel lays them out: HP, damage, range, attacks per second, move speed, armour, and minimum range, splash radius, barrier radius and barrier HP each only when not 0 (Q138), attacks per second written with at least one decimal, as "1.0" (section 10.1; Q294); the heading "Range" with the line "against every kind; the dashed part is too close to fire at", over a bar chart with one row per kind, sorted by range and then by the order of section 12.2, each row the kind's name, a bar as long as its range on one scale from 0 to the longest range, and the number; the chosen kind's bar and name are drawn in the accent colour and the others in the muted colour, and a kind with a minimum range has that part of its bar drawn as a dashed outline without fill, so the chart does not rely on colour (R11.4); then the heading "Techs" and each tech the kind can buy (section 12.3, in the order of its row there), its name followed by its effect text as the selected-pack panel words it.
+- The chosen kind, at the right, scrolling where it does not fit: the kind's shape and name (as "Artillery"); the line "PACK pack · N units · N gold · tier N"; the kind's one-line summary in body text; its playstyle in small muted text; the heading "Stats" and the stats of the kind's row in section 12.1, laid out as the selected-pack panel lays them out: HP, damage, range, attacks per second, move speed, armour, and minimum range, splash radius, barrier radius and barrier HP each only when not 0 (Q138), attacks per second written with at least one decimal, as "1.0" (section 10.1; Q294); projectile speed is not among them, so the Sniper's "instant" shot (R8.11) shows only in its texts and in the role of the Draft/ban screen (section 10.4); the heading "Range" with the line "against every kind; the dashed part is too close to fire at", over a bar chart with one row per kind, sorted by range and then by the order of section 12.2, each row the kind's name, a bar as long as its range on one scale from 0 to the longest range, and the number; the chosen kind's bar and name are drawn in the accent colour and the others in the muted colour, and a kind with a minimum range has that part of its bar drawn as a dashed outline without fill, so the chart does not rely on colour (R11.4); then the heading "Techs" and each tech the kind can buy (section 12.3, in the order of its row there), its name followed by its effect text as the selected-pack panel words it.
 
 | Kind | One-line summary (also in the shop's stat block) | Playstyle |
 | --- | --- | --- |
 | Chaff | A cheap melee swarm: bodies that soak the enemy's big hits. | Eighteen units for 100 gold. A heavy shot that kills one Chaff is mostly wasted, so Chaff in front protect your expensive units. Armour stops their small hits, and splash melts them. |
 | Skirmisher | A ranged screen: cheap bodies with modest chip damage. | Twelve light gunners that stand just behind the frontline, adding bodies and damage. Their range is short for a ranged unit, so where you place them matters. Armour shrugs off their hits, and splash melts them. |
 | Scout | The fastest unit: fragile, with hard-hitting but slow shots. | Scouts arrive before anything else and punish lone ranged units. They are fragile, so swarms, splash and steady fire take them apart quickly. |
-| Sniper | One fragile unit with a huge single shot at extreme range. | A Sniper's shot threatens even armoured targets from 500 away, but it cannot fire at anything closer than 150. Screen it with a frontline or Chaff; two or three behind a line add up fast. Fast melee and splash are its counters. |
+| Sniper | One fragile unit with a huge single shot at extreme range. | A Sniper's shot lands the instant it fires and threatens even armoured targets from 500 away, but it cannot fire at anything closer than 150. Screen it with a frontline or Chaff; two or three behind a line add up fast. A barrier stops its shot, and fast melee and splash are its counters. |
 | Striker | The main ranged damage: steady, hard-hitting shots and no armour. | The backbone of a ranged army. Strikers deal the most sustained damage of tier 2, and their large hits cut through armour better than most. With no armour of their own they need a frontline in front of them. |
 | Bruiser | Sturdy melee whose splash clears swarms. | Bruisers hold a line, and their splash shreds groups of small units. They hit harder than Sentinels but take less punishment. Cleave makes their splash ignore armour; Charge doubles their first blow after a long run. |
 | Sentinel | The wall: the most HP and armour, and little damage. | Put Sentinels in front so the enemy spends its fire on them. Small hits barely scratch them; heavy hits such as Strikers' and Snipers' wear them down. Taunt Aura pulls nearby enemies onto them, and Barrier shields the units behind. |
-| Ranger | Long-range laser fire from behind the tanks. | Rangers outrange most units and add up damage over a long fight, best when they hold still (Entrench). Armour blunts their moderate hits, so pair them with heavier damage or take Pierce. Keep them behind a frontline. |
+| Ranger | Long-range laser fire from behind the tanks. | Rangers outrange most units and add up damage over a long fight, best when they hold still (Entrench). Each shot passes through the first unit it hits into the one behind it, at 70% of its damage, and Pierce lets it pass through two more. Armour blunts their moderate hits, so pair them with heavier damage. Keep them behind a frontline. |
 | Dragoon | An armoured frontline unit that shoots back. | Dragoons tank like a lighter Sentinel and still fire at medium range. Their armour makes them strong against moderate ranged fire such as Rangers'; heavy hits and Snipers are their problem. Fortify makes them tougher still. |
 | Berserker | Melee that attacks faster the more it is hurt. | Berserkers grow more dangerous as they lose HP and are fastest close to death. Send them into the enemy's line: Lifesteal keeps them going, Unstoppable catches units that run, and Death Throes punishes enemies that kill them up close. |
 | Interceptor | Shoots down rockets; otherwise a moderate ranged unit. | Interceptors are the answer to Artillery: they shoot its rockets out of the air. Against an army without rockets they are an ordinary ranged unit. Flak Burst turns a downed rocket against the units around where it fell. |
 | Artillery | Slow rockets with a large splash: crushes clumps, helpless up close. | Artillery wrecks swarms and packed armies from far away, but cannot fire at anything closer than 150. Keep it well back behind a frontline. Fast melee that closes the gap, and Interceptors, are its counters. |
-| Shield | Projects a barrier that stops shots aimed at the units inside it. | A Shield's barrier absorbs bullets, lasers and rockets until its barrier HP runs out, which makes it the counter to ranged armies. Melee walks straight through the barrier, and steady fire drains it. Fortress Mode turns it into a huge anchor that never moves. |
+| Shield | Projects a barrier that stops shots aimed at the units inside it. | A Shield's barrier absorbs bullets, lasers, rockets and Sniper shots until its barrier HP runs out, which makes it the counter to ranged armies. Melee walks straight through the barrier, and steady fire drains it. Fortress Mode turns it into a huge anchor that never moves. |
 
 **States.**
 - Closed: only the icon shows.
@@ -2019,22 +2036,25 @@ They are the only source of the game's numbers: the `sim` data tables hold exact
 
 Distances are arena units; speeds are arena units per second; "attacks/s" is attacks per second.
 A kind whose projectile is "none" attacks in melee (domain rule 10).
+A kind whose projectile is "instant" is ranged and creates no projectile (R8.11); its projectile speed is 0.
+"Instant" is not a projectile kind of the battle state (section 6.5), as no projectile has it.
 All values are before techs.
+The numbers changed for the third milestone (A145 to A147, A160 to A166) are recorded with their reasons in section 17.1.
 
 | Kind | HP | Damage | Range | Min range | Attacks/s | Projectile | Projectile speed | Move speed | Radius | Armour | Splash radius | Barrier radius | Barrier HP |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Striker | 600 | 220 | 200 | 0 | 1.25 | bullet | 400 | 120 | 10 | 0 | 0 | 0 | 0 |
-| Sentinel | 2,200 | 100 | 80 | 0 | 0.8 | none | 0 | 65 | 20 | 60 | 20 | 0 | 0 |
-| Ranger | 850 | 200 | 300 | 0 | 0.75 | laser | 500 | 80 | 10 | 0 | 0 | 0 | 0 |
-| Scout | 350 | 80 | 100 | 0 | 1.5 | bullet | 300 | 190 | 8 | 0 | 0 | 0 | 0 |
-| Bruiser | 1,500 | 160 | 100 | 0 | 1.0 | none | 0 | 90 | 15 | 25 | 25 | 0 | 0 |
-| Artillery | 800 | 450 | 450 | 150 | 0.4 | rocket | 300 | 50 | 15 | 0 | 45 | 0 | 0 |
-| Chaff | 100 | 30 | 30 | 0 | 1.5 | none | 0 | 150 | 5 | 0 | 0 | 0 | 0 |
-| Sniper | 650 | 800 | 500 | 150 | 0.3 | laser | 1100 | 45 | 10 | 0 | 0 | 0 | 0 |
+| Striker | 600 | 210 | 160 | 0 | 1.25 | bullet | 400 | 140 | 10 | 0 | 0 | 0 | 0 |
+| Sentinel | 2,200 | 85 | 80 | 0 | 0.8 | none | 0 | 65 | 20 | 60 | 12 | 0 | 0 |
+| Ranger | 850 | 185 | 300 | 0 | 0.75 | laser | 500 | 80 | 10 | 0 | 0 | 0 | 0 |
+| Scout | 340 | 80 | 100 | 0 | 1.5 | bullet | 300 | 190 | 8 | 0 | 0 | 0 | 0 |
+| Bruiser | 1,500 | 160 | 100 | 0 | 1.0 | none | 0 | 90 | 15 | 25 | 15 | 0 | 0 |
+| Artillery | 850 | 450 | 450 | 150 | 0.4 | rocket | 300 | 50 | 15 | 0 | 45 | 0 | 0 |
+| Chaff | 110 | 30 | 30 | 0 | 1.5 | none | 0 | 150 | 5 | 0 | 0 | 0 | 0 |
+| Sniper | 650 | 800 | 500 | 150 | 0.3 | instant | 0 | 45 | 10 | 0 | 0 | 0 | 0 |
 | Skirmisher | 90 | 30 | 160 | 0 | 2.0 | bullet | 350 | 150 | 5 | 0 | 0 | 0 | 0 |
-| Dragoon | 1,000 | 180 | 150 | 0 | 0.55 | bullet | 350 | 85 | 15 | 35 | 0 | 0 | 0 |
-| Berserker | 1,000 | 200 | 60 | 0 | 1.0 | none | 0 | 130 | 15 | 15 | 12 | 0 | 0 |
-| Shield | 1,300 | 60 | 100 | 0 | 0.5 | none | 0 | 55 | 15 | 40 | 0 | 80 | 2,500 |
+| Dragoon | 900 | 180 | 150 | 0 | 0.55 | bullet | 350 | 85 | 15 | 35 | 0 | 0 | 0 |
+| Berserker | 1,000 | 135 | 60 | 0 | 1.5 | none | 0 | 130 | 15 | 15 | 0 | 0 | 0 |
+| Shield | 1,300 | 60 | 100 | 0 | 0.5 | none | 0 | 55 | 15 | 40 | 0 | 80 | 3,500 |
 | Interceptor | 600 | 120 | 250 | 0 | 1.2 | bullet | 450 | 100 | 10 | 0 | 0 | 0 | 0 |
 
 ### 12.2 Packs
@@ -2073,7 +2093,7 @@ Multipliers are exact fractions (R6.10).
 | --- | --- | --- | --- | --- | --- |
 | 1 | `range_boost` | Range | stat | Striker, Ranger, Scout, Skirmisher, Dragoon, Interceptor | Attack range +40. |
 | 2 | `armour_boost` | Armour | stat | every kind except Chaff | Armour +30. |
-| 3 | `splash_boost` | Splash | stat | Sentinel, Bruiser, Artillery, Berserker | Splash radius +15. |
+| 3 | `splash_boost` | Splash | stat | Sentinel, Bruiser, Artillery, Berserker | Splash radius +10 for the Sentinel and the Bruiser, +15 for the Artillery; the Berserker's becomes 12. |
 | 4 | `hardened_frame` | Hardened Frame | stat | Chaff, Scout, Striker, Ranger, Interceptor, Sniper, Artillery | Maximum HP x 6/5. |
 | 5 | `overdrive` | Overdrive | stat | Chaff, Sentinel, Bruiser, Dragoon, Artillery, Shield | Move speed x 6/5. |
 | 6 | `high_caliber` | High-Caliber | stat | Striker, Ranger, Dragoon, Interceptor, Berserker, Bruiser | Damage x 23/20. |
@@ -2085,12 +2105,12 @@ Multipliers are exact fractions (R6.10).
 | 12 | `blast_radius` | Blast Radius | stat | Artillery | Splash radius +25. |
 | 13 | `fortify` | Fortify | stat | Dragoon | Maximum HP +250 and armour +15. |
 | 14 | `fortress_mode` | Fortress Mode | stat | Shield | Barrier HP +1,500; move speed becomes 0. |
-| 15 | `pierce` | Pierce | behaviour | Ranger | Each shot can hit two different units (R8.8). |
+| 15 | `pierce` | Pierce | behaviour | Ranger | Each shot can pass through two more units (R8.8). |
 | 16 | `evasion` | Evasion | behaviour | Scout | 25% chance to dodge each projectile that would hit it directly (R8.8). |
 | 17 | `cleave` | Cleave | behaviour | Bruiser | Its splash damage ignores armour (the main target still uses armour). |
 | 18 | `slow_shells` | Slow Shells | behaviour | Artillery | Every unit its shell hits, directly or by splash, is slowed for 60 ticks (R8.5). |
-| 19 | `overwhelm` | Overwhelm | behaviour | Chaff | Damage +3 for each other living Chaff of the same owner within 50, counting at most 10. |
-| 20 | `armour_pierce` | Armour Pierce | behaviour | Sniper, Striker | Its projectiles ignore armour. |
+| 19 | `overwhelm` | Overwhelm | behaviour | Chaff | Damage +3 for each other living Chaff of the same owner within 50, counting at most 6. |
+| 20 | `armour_pierce` | Armour Pierce | behaviour | Sniper, Striker | Its shots ignore armour. |
 | 21 | `lifesteal` | Lifesteal | behaviour | Berserker | After each attack it heals 3/10 of the damage dealt x (1 - its HP fraction when it attacked), up to maximum HP. |
 | 22 | `dual_weapon` | Dual Weapon | behaviour | Interceptor | In a tick in which it shoots down a rocket it may also attack a unit; the one cooldown covers both (R8.11). |
 | 23 | `entrench` | Entrench | behaviour | Skirmisher, Ranger | Attacks per second x (1 + 3/25 per stack); one stack per 30 ticks spent holding position, at most 4 (R8.6). |
@@ -2148,7 +2168,9 @@ Every number below lives once and is read from there by rules and interface alik
 | Slow | half speed for 60 ticks | R8.5 |
 | Entrench | hold within 10 of the anchor; 1 stack per 30 ticks, at most 4; + 3/25 rate per stack | R8.6 |
 | Taunt Aura radius | 120 | R8.3 |
-| Overwhelm | + 3 damage per Chaff within 50, at most 10 counted | R8.11 |
+| Overwhelm | + 3 damage per Chaff within 50, at most 6 counted | R8.11 |
+| Melee splash | 7/10 of the blow's damage to each unit other than the target | R8.11 (A145) |
+| Pass-through | a Ranger's shot passes through 1 unit, 3 with Pierce; 7/10 of its damage each time it goes on | R8.8 (A147) |
 | Charge | double damage at 100 or more from the start position, once | R8.11 |
 | Lifesteal | 3/10 of HP removed x missing-HP fraction | R8.11 |
 | Berserker rage | rate x (1 + 3/2 x missing-HP fraction) | R8.11 |
@@ -2316,6 +2338,7 @@ The health bar is 2 r wide and r / 4 high, never less than 3 pixels high, and si
 A splash ring is drawn at the splash radius for 300 ms; a death mark, an X of the unit's size in the colour `#A9B4C2`, for 600 ms.
 A damage number rises by 12 points during its 0.6 s and fades over the last 0.2 s.
 Projectiles, in world units and never smaller than 2 pixels: a bullet is a dot of radius 2, a laser a line 12 long and 1.5 wide along its direction, a rocket a diamond 8 long and 4 wide.
+An instant shot (R8.11) is a line 2 pixels wide from the attacker to the point where the shot ended, in the attacker's team colour, drawn for 150 ms and fading out over that time; with reduced motion on it is drawn for the same time without fading (A146).
 
 ### 12.10 Input actions and default keys
 
@@ -2551,17 +2574,17 @@ The nominal interval is 30 divided by the rate; the game uses the raw interval o
 
 | Kind | Attacks/s raw | Nominal interval, ticks | Interval raw | Move per tick raw | Projectile per tick raw | Damage per second | Unit value | Pack HP |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Striker | 81,920 | 24 | 1,572,864 | 262,144 | 873,813 | 275 | 66 | 1,800 |
-| Sentinel | 52,429 | 37.5 | 2,457,590 | 141,994 | - | 80 | 100 | 4,400 |
-| Ranger | 49,152 | 40 | 2,621,440 | 174,762 | 1,092,266 | 150 | 66 | 2,550 |
-| Scout | 98,304 | 20 | 1,310,720 | 415,061 | 655,360 | 120 | 16 | 2,100 |
+| Striker | 81,920 | 24 | 1,572,864 | 305,834 | 873,813 | 262.5 | 66 | 1,800 |
+| Sentinel | 52,429 | 37.5 | 2,457,590 | 141,994 | - | 68 | 100 | 4,400 |
+| Ranger | 49,152 | 40 | 2,621,440 | 174,762 | 1,092,266 | 138.75 | 66 | 2,550 |
+| Scout | 98,304 | 20 | 1,310,720 | 415,061 | 655,360 | 120 | 16 | 2,040 |
 | Bruiser | 65,536 | 30 | 1,966,080 | 196,608 | - | 160 | 100 | 3,000 |
-| Artillery | 26,214 | 75 | 4,915,275 | 109,226 | 655,360 | 180 | 150 | 1,600 |
-| Chaff | 98,304 | 20 | 1,310,720 | 327,680 | - | 45 | 5 | 1,800 |
-| Sniper | 19,661 | 100 | 6,553,533 | 98,304 | 2,402,986 | 240 | 100 | 650 |
+| Artillery | 26,214 | 75 | 4,915,275 | 109,226 | 655,360 | 180 | 150 | 1,700 |
+| Chaff | 98,304 | 20 | 1,310,720 | 327,680 | - | 45 | 5 | 1,980 |
+| Sniper | 19,661 | 100 | 6,553,533 | 98,304 | - (instant) | 240 | 100 | 650 |
 | Skirmisher | 131,072 | 15 | 983,040 | 327,680 | 764,586 | 60 | 8 | 1,080 |
-| Dragoon | 36,045 | 54.5455 | 3,574,671 | 185,685 | 764,586 | 99 | 50 | 4,000 |
-| Berserker | 65,536 | 30 | 1,966,080 | 283,989 | - | 200 | 66 | 3,000 |
+| Dragoon | 36,045 | 54.5455 | 3,574,671 | 185,685 | 764,586 | 99 | 50 | 3,600 |
+| Berserker | 98,304 | 20 | 1,310,720 | 283,989 | - | 202.5 | 66 | 3,000 |
 | Shield | 32,768 | 60 | 3,932,160 | 120,149 | - | 30 | 150 | 2,600 |
 | Interceptor | 78,643 | 25 | 1,638,404 | 218,453 | 983,040 | 144 | 66 | 1,800 |
 
@@ -2581,7 +2604,7 @@ The numbers were recomputed by hand for this check (S7).
 | 7. A tech lists its kinds; owned at most once per kind | 12.3 "Applies to"; R8.22 step 4 |
 | 8. Tech cost = 200 + 200 x owned for that kind | R8.22 step 4; example 14 of 8.13 |
 | 9. Stats = base stats with the owner's techs in purchase order | R8.1 |
-| 10. Melee means projectile speed 0; minimum range < range | 12.1: the five kinds with projectile "none" have speed 0; Artillery 150 < 450, Sniper 150 < 500 (75 with Stabilizer) |
+| 10. Melee means projectile "none", with projectile speed 0; minimum range < range | 12.1: the five kinds with projectile "none" have speed 0, and the only other kind with speed 0 is the Sniper, whose projectile is "instant" (ranged, R8.11); Artillery 150 < 450, Sniper 150 < 500 (75 with Stabilizer) |
 | 11. HP between 0 and maximum; dead units never act | R8.12 (HP never below 0), R8.11 (Lifesteal capped), section 6.6 |
 | 12. Gold never negative; the match's gold per round x n, 200 x n to start, plus unspent | R8.20, R8.22 step 5; the ledger of 12.8 |
 | 13. LP starts at the match's starting life points, 3,000 to start, and only falls; out at 0 or below; all out in the same round is a draw | R8.20, R8.16 (LP is only ever subtracted), R8.30; example 17 of 8.13 |
@@ -3027,7 +3050,7 @@ Each criterion can be checked by a test, a command or a walkthrough, and names t
 | AC69 | Playtest | From the main menu, the escape menu of an online match and Game over, and with F8, the Feedback screen opens; saved with every box ticked, it writes one feedback file, the game opens no connection for it, `mech-harness feedback` prints its codes and writes back files identical to those in the data folder, "Send on GitHub" opens the browser on a new issue of the repository whose title and table hold the file's codes and ratings, and "Send it myself" shows the file in the file manager. A feedback file saved with About "Balance" and three ratings holds `severity` and `repeats` `null` and those ratings. | LG5 |
 | AC70 | Playtest | A feedback file saved with network diagnostics on and every box ticked holds no display name, chat text, relay address, log folder or full path; the diagnostics log was offered unticked and marked "Holds network addresses". | LG6, HR7 |
 | AC71 | Playtest | After the game is ended by the system rather than closed, the next start shows "The game closed unexpectedly last time." on the main menu, and its "Send feedback" button opens the form with About "Crash or freeze" and that run's logs offered. | LG5 |
-| AC72 | Playtest | On the main menu, in the escape menu of a match and on the Build screen, the Units icon opens the Units guide and pressing it again or Escape closes it, focus returning to the icon; choosing each of the 13 kinds shows its stats as section 12.1 lists them, its range in the chart and its techs; with the Range tech bought for Strikers, resting the pointer on the Strikers shop item shows range 240 beside its base 200. | UI12 |
+| AC72 | Playtest | On the main menu, in the escape menu of a match and on the Build screen, the Units icon opens the Units guide and pressing it again or Escape closes it, focus returning to the icon; choosing each of the 13 kinds shows its stats as section 12.1 lists them, its range in the chart and its techs; with the Range tech bought for Strikers, resting the pointer on the Strikers shop item shows range 200 beside its base 160. | UI12 |
 | AC83 | Playtest | Automated: a lobby's match settings of section 4.4 reach every client in `Lobby` and `Start` and the match file; with each non-starting value the match uses it (the build timer and No limit, the ban timer following it, the last player timer, starting life points including a custom value, points to win, bans per player, gold, packs and the longest battle), a replay of its match file gives the same digests, and at the starting values the golden digests are unchanged. | UI15 |
 | AC84 | Playtest | In the lobby the host changes each setting of section 4.4, the others see it disabled, "More settings" opens and closes, and a match started with changed settings is remembered: the next lobby of that mode, online or against the AI, opens with them. | UI15 |
 | AC82 | Playtest | From the main menu, Replays lists the saved and the recent match files with the players' names; Watch plays the chosen one in the game and returns to the list; Save moves a recent one to Saved; a file from another version is listed, disabled. | UI14 |
@@ -3633,6 +3656,9 @@ All of its numbers that are marked "measured" were run with `mech-harness balanc
 
 ### 17.1 Changed numbers of the existing kinds
 
+**Moved by package 45.** The numbers of this section now live in sections 12.1, 12.3 and 12.4, the melee splash rule in R8.11 and the Overwhelm limit in R8.11 and 12.3; where this section and those differ, they hold.
+The tables and measurements below stay as the record of why the numbers were chosen.
+
 Rows of section 12.1 (A145, A147, A160 to A166):
 
 | Kind | Stat | Old | New | Source |
@@ -3705,6 +3731,9 @@ The Sentinel's damage of 85, the Berserker's splash of 0, the Splash tech's valu
 
 ### 17.2 The Sniper's instant shot
 
+**Moved by package 45.** This rule now lives in R8.11 sub-step 4, R8.9 and R6.6, its look in section 12.9 and its texts in sections 10.4 and 10.15; where this section and those differ, they hold.
+One reading was made in the move, for treemom to confirm: the Units guide and the shop's stat block show no projectile speed for any kind, so the word "instant" stands in the Sniper's texts and in its Draft/ban role, not in a stat row (section 10.15).
+
 - **R17.2 (Q339, A146).** A kind whose projectile is "instant" is ranged (it is not "none"), and creates no projectile.
   In R8.11 sub-step 4, for attacker u with such a kind and target t: if t died earlier in this step, nothing more happens (the cooldown is spent).
   Otherwise let S be the segment from u's position to t's position.
@@ -3717,6 +3746,8 @@ The Sentinel's damage of 85, the Berserker's splash of 0, the Splash tech's valu
 - The Sniper's row in the Units guide and the shop reads "instant" where a projectile speed would stand.
 
 ### 17.3 The Ranger's pass-through shot
+
+**Moved by package 45.** This rule now lives in R8.8 and section 12.4, and Pierce's text in section 12.3; where this section and those differ, they hold.
 
 - **R17.3 (Q344, A147).** Every Ranger's projectile is created with `pierce_left` = 1, and with 3 when its owner has Pierce for the Ranger (the tech now adds two more units; section 12.3's text for Pierce becomes "Each shot can pass through two more units").
   In R8.8 step 3, when a projectile hits a unit and continues because `pierce_left` was above 0, its `damage` becomes `damage` x 7/10 (R6.10) before it goes on.

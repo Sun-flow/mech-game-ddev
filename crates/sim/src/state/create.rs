@@ -418,7 +418,7 @@ mod tests {
         assert_eq!(shield.id, UnitId(SLOT_1 | 1));
         assert_eq!((shield.owner, shield.team), (Slot(1), TeamId(1)));
         assert_eq!(shield.pack_id, PackId(SLOT_1 | 1));
-        assert_eq!(shield.barrier_hp, Fx::from_int(2_500));
+        assert_eq!(shield.barrier_hp, Fx::from_int(3_500));
         assert_eq!(shield.hp, Fx::from_int(1_300));
 
         // The last Chaff of 18.

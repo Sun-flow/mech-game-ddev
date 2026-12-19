@@ -317,7 +317,7 @@ mod tests {
 
         assert!(!of(&state, FOE + 1).alive);
         assert_eq!(of(&state, 1).kills, 1);
-        assert_eq!(of(&state, 1).damage_dealt, raw_of(100));
+        assert_eq!(of(&state, 1).damage_dealt, raw_of(110));
         assert_eq!(
             frame.deaths,
             vec![death(1, FOE), by_death_throes(FOE + 1, 1)]
@@ -326,7 +326,7 @@ mod tests {
             frame.events,
             vec![
                 splash(point(500, 500)),
-                hit(FOE + 1, 1, 100, point(520, 500)),
+                hit(FOE + 1, 1, 110, point(520, 500)),
                 died(FOE + 1, 1, point(520, 500)),
             ]
         );
@@ -428,7 +428,7 @@ mod tests {
         assert!(!of(&state, FOE).alive);
         let survivor = of(&state, FOE + 1);
         assert!(survivor.alive);
-        assert_eq!(survivor.hp, whole(100));
+        assert_eq!(survivor.hp, whole(110));
         assert_eq!(survivor.expendable_stacks, 1);
         assert_eq!(survivor.expendable_ticks, 90);
         assert_eq!(
@@ -455,10 +455,10 @@ mod tests {
             frame.events,
             vec![
                 splash(point(600, 500)),
-                hit(2, FOE, 100, point(610, 500)),
+                hit(2, FOE, 110, point(610, 500)),
                 died(2, FOE, point(610, 500)),
                 splash(point(500, 500)),
-                hit(FOE + 1, 1, 100, point(510, 500)),
+                hit(FOE + 1, 1, 110, point(510, 500)),
                 died(FOE + 1, 1, point(510, 500)),
             ]
         );
@@ -622,7 +622,7 @@ mod tests {
             alive: true,
             pos,
             start_pos: pos,
-            hp: whole(100),
+            hp: whole(110),
             barrier_hp: Fx::ZERO,
             target: UnitId::NONE,
             cooldown: Fx::ZERO,
@@ -714,7 +714,7 @@ mod tests {
 
     #[test]
     fn r8_10_the_new_chaff_have_the_owners_effective_chaff_stats() {
-        // With Hardened Frame a Chaff has 120 HP.
+        // With Hardened Frame a Chaff has 132 HP.
         let mut state = scavenged(UnitKind::Sniper, Vec::new());
         give_techs(
             &mut state,
@@ -725,7 +725,7 @@ mod tests {
 
         run(&mut state, vec![death(FOE, SCAVENGER)]);
 
-        assert_eq!(of(&state, SPAWN_1).hp, whole(120));
+        assert_eq!(of(&state, SPAWN_1).hp, whole(132));
     }
 
     #[test]
@@ -910,7 +910,7 @@ mod tests {
         // Both new Chaff are 22.4 from the Berserker: 250 kills them.
         assert!(!of(&state, SPAWN_1).alive);
         assert!(!of(&state, SPAWN_2).alive);
-        assert_eq!(of(&state, SPAWN_1).damage_soaked, raw_of(100));
+        assert_eq!(of(&state, SPAWN_1).damage_soaked, raw_of(110));
         assert_eq!(of(&state, FOE + 1).kills, 2);
         assert_eq!(
             frame.deaths[2..],
@@ -925,9 +925,9 @@ mod tests {
                 spawned(SPAWN_1, point(510, 500)),
                 spawned(SPAWN_2, point(490, 500)),
                 splash(point(500, 520)),
-                hit(SPAWN_1, FOE + 1, 100, point(510, 500)),
+                hit(SPAWN_1, FOE + 1, 110, point(510, 500)),
                 died(SPAWN_1, FOE + 1, point(510, 500)),
-                hit(SPAWN_2, FOE + 1, 100, point(490, 500)),
+                hit(SPAWN_2, FOE + 1, 110, point(490, 500)),
                 died(SPAWN_2, FOE + 1, point(490, 500)),
             ]
         );
@@ -996,13 +996,13 @@ mod tests {
         let frame = run(&mut state, vec![death(FOE, SCAVENGER)]);
 
         assert!(!of(&state, SCAVENGER).alive);
-        assert_eq!(of(&state, SPAWN_1).hp, whole(100));
-        assert_eq!(of(&state, SPAWN_2).hp, whole(100));
+        assert_eq!(of(&state, SPAWN_1).hp, whole(110));
+        assert_eq!(of(&state, SPAWN_2).hp, whole(110));
         assert_eq!(
             frame.events,
             vec![
                 splash(point(500, 500)),
-                hit(SCAVENGER, FOE, 100, point(505, 500)),
+                hit(SCAVENGER, FOE, 110, point(505, 500)),
                 died(SCAVENGER, FOE, point(505, 500)),
                 spawned(SPAWN_1, point(510, 500)),
                 spawned(SPAWN_2, point(490, 500)),

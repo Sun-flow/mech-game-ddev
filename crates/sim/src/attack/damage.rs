@@ -260,17 +260,17 @@ mod tests {
         let mut state = two_sides();
         let mut frame = frame_of(&state);
 
-        // A Chaff has 100 HP and no armour.
+        // A Chaff has 110 HP and no armour.
         let removed = deal_damage(&mut state, &mut frame, blow(ENEMY_CHAFF, STRIKER, 220));
 
-        assert_eq!(removed, Fx::from_int(100));
-        let raw_100 = i64::from(Fx::from_int(100).raw());
+        assert_eq!(removed, Fx::from_int(110));
+        let raw_110 = i64::from(Fx::from_int(110).raw());
         let chaff = state.unit(UnitId(ENEMY_CHAFF)).unwrap();
         assert_eq!(chaff.hp, Fx::ZERO);
         assert!(!chaff.alive);
-        assert_eq!(chaff.damage_soaked, raw_100);
+        assert_eq!(chaff.damage_soaked, raw_110);
         let striker = state.unit(UnitId(STRIKER)).unwrap();
-        assert_eq!(striker.damage_dealt, raw_100);
+        assert_eq!(striker.damage_dealt, raw_110);
         assert_eq!(striker.kills, 1);
         assert_eq!(
             frame.deaths,
@@ -289,7 +289,7 @@ mod tests {
         let mut state = two_sides();
         let mut frame = frame_of(&state);
 
-        deal_damage(&mut state, &mut frame, blow(ENEMY_CHAFF, STRIKER, 99));
+        deal_damage(&mut state, &mut frame, blow(ENEMY_CHAFF, STRIKER, 109));
         assert!(state.unit(UnitId(ENEMY_CHAFF)).unwrap().alive);
         assert_eq!(hp(&state, ENEMY_CHAFF), Fx::ONE);
 
@@ -344,7 +344,7 @@ mod tests {
         deal_damage(&mut state, &mut frame, blow(ENEMY_CHAFF, STRIKER, 220));
 
         let striker = state.unit(UnitId(STRIKER)).unwrap();
-        assert_eq!(striker.damage_dealt, i64::from(Fx::from_int(100).raw()));
+        assert_eq!(striker.damage_dealt, i64::from(Fx::from_int(110).raw()));
         assert_eq!(striker.kills, 1);
         assert_eq!(frame.deaths[0].killer, UnitId(STRIKER));
     }
@@ -382,7 +382,7 @@ mod tests {
                 BattleEvent::Hit {
                     victim: UnitId(ENEMY_CHAFF),
                     attacker: UnitId(STRIKER),
-                    removed: Fx::from_int(100),
+                    removed: Fx::from_int(110),
                     pos: point(300, 140),
                 },
                 BattleEvent::Died {
