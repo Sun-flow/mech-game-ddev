@@ -8,7 +8,7 @@
 //! built by the harness and not by `sim`, because the pairs and the board
 //! seeds are `session`'s and `protocol`'s".
 
-use protocol::hash::{DIGEST_EVERY_TICKS, battle_digest, to_hex};
+use protocol::hash::{battle_digest, digest_due, to_hex};
 use protocol::{MatchId, Nonce};
 use session::match_flow::{PairingHistory, create_board};
 use sim::data::{layout, packs, rule_constants};
@@ -105,7 +105,7 @@ fn golden_lines(scenario: Scenario, board: Option<u8>) -> String {
     while state.tick < limit && !over {
         over = step(&mut state, &mut frame) == BattleStatus::Over;
         let last = over || state.tick >= limit;
-        if last || state.tick.is_multiple_of(DIGEST_EVERY_TICKS) {
+        if digest_due(state.tick, last) {
             lines.push_str(&digest_line(name, &state, &mut bytes, &board));
         }
     }

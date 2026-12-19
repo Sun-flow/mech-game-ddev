@@ -10,7 +10,7 @@
 
 use ai::LastRound;
 use protocol::event::{EventKind, LpChange, PhaseName, PlayerCount, PointsChange};
-use protocol::hash::{DIGEST_EVERY_TICKS, battle_digest, round_seed};
+use protocol::hash::{battle_digest, digest_due, round_seed};
 use protocol::match_file::{AttemptStatus, FileEndReason, MatchOutcome};
 use protocol::message::{self as wire, SeatKind};
 use protocol::{EventContext, GameEvent, Message, Nonce, StateDigest};
@@ -517,7 +517,7 @@ impl Match {
                 }
                 // "When the battle ends on a 30th tick, one Digest is sent
                 // for that tick, with last set."
-                if !over && !tick.is_multiple_of(DIGEST_EVERY_TICKS) {
+                if !digest_due(tick, over) {
                     continue;
                 }
                 let digest = battle_digest(&board.battle, &mut Vec::new());

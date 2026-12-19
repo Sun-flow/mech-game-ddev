@@ -6,7 +6,7 @@
 //! (R7.20); a client applies it to what the host relays.
 
 use protocol::Message;
-use protocol::hash::DIGEST_EVERY_TICKS;
+use protocol::hash::digest_due;
 use protocol::message as wire;
 use sim::Slot;
 
@@ -177,7 +177,7 @@ fn judge_digest(
     if digest.tick > snap.longest_battle_ticks {
         return Verdict::Offence("Digest whose tick is over the longest battle");
     }
-    if !digest.last && !digest.tick.is_multiple_of(DIGEST_EVERY_TICKS) {
+    if !digest_due(digest.tick, digest.last) {
         return Verdict::Offence("Digest whose tick is not a multiple of 30 and that is not last");
     }
     let slot = Slot(digest.from);
