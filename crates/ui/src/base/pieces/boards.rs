@@ -12,7 +12,7 @@ use egui::accesskit::Role;
 use egui::{Align2, Id, Rect, Response, Sense, Stroke, StrokeKind, TextStyle, Ui, WidgetInfo};
 use protocol::MatchId;
 use protocol::event::PairingBoard;
-use session::view::{BoardView, MatchView};
+use session::view::{MatchView, RoundBoard};
 use settings::{Action, TeamPatterns};
 
 use super::{
@@ -64,19 +64,30 @@ const TAB_PADDING_POINTS: f32 = 8.0;
 /// The width of the tick on the pressed tab, with its space, in points.
 const TICK_POINTS: f32 = 14.0;
 
-/// Section 16.8: the tabs, one per board of the battle: "the local
-/// player's own board is shown first", the others in board order. Empty
-/// outside a round robin's battle and its Result screen.
-pub fn tab_order(view: &MatchView<'_>) -> Vec<PairingBoard> {
-    let Some(robin) = view.round_robin.as_deref() else {
-        return Vec::new();
-    };
+/// Section 16.8: a round robin's boards in the order of their tabs, each
+/// with its pair: "the local player's own board is shown first", the
+/// others in board order. Empty outside a round robin's battle and its
+/// Result screen: the one battle of every other mode has no tab.
+pub fn boards_in_tab_order<'a>(view: &MatchView<'a>) -> Vec<(PairingBoard, RoundBoard<'a>)> {
     let own = view.own_board();
-    let pairs = robin.boards.iter().map(|board| board.pair);
-    pairs
-        .clone()
-        .filter(|pair| Some(pair.board) == own)
-        .chain(pairs.filter(|pair| Some(pair.board) != own))
+    let boards = view.boards();
+    let paired = || {
+        boards
+            .iter()
+            .filter_map(|board| Some((board.pair?, *board)))
+    };
+    paired()
+        .filter(|(pair, _)| Some(pair.board) == own)
+        .chain(paired().filter(|(pair, _)| Some(pair.board) != own))
+        .collect()
+}
+
+/// Section 16.8: the tabs, one per board of a round robin's battle, in
+/// the order of [`boards_in_tab_order`].
+pub fn tab_order(view: &MatchView<'_>) -> Vec<PairingBoard> {
+    boards_in_tab_order(view)
+        .into_iter()
+        .map(|(pair, _)| pair)
         .collect()
 }
 
@@ -147,14 +158,20 @@ pub fn step_boards(context: &ScreenContext<'_, '_>, view: &MatchView<'_>, round:
     }
 }
 
-/// The board `board` of the battle, when there is one.
-pub fn shown_board_view<'a>(view: &MatchView<'a>, board: u8) -> Option<BoardView<'a>> {
-    view.round_robin
-        .as_deref()?
-        .boards
-        .iter()
-        .find(|each| each.pair.board == board)
-        .copied()
+/// The board the Battle or the Result screen shows in this round and
+/// attempt: in a round robin the one of [`shown_board`], in every other
+/// mode the one battle of the round (section 16.5). `None` outside a
+/// battle and its Result screen.
+pub fn shown_round_board<'a>(
+    ctx: &egui::Context,
+    view: &MatchView<'a>,
+    round: u32,
+    attempt: u8,
+) -> Option<RoundBoard<'a>> {
+    let number = shown_board(ctx, view, round, attempt);
+    view.boards()
+        .into_iter()
+        .find(|board| board.pair.map(|pair| pair.board) == number)
 }
 
 /// Section 16.8 (Q277): the words of a tab, "2 Kestrel v Halcyon" or "4

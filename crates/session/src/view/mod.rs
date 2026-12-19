@@ -13,6 +13,7 @@
 //! is from the `local_slot` of the lobby and match views (section 5.4, "The
 //! local player").
 
+mod boards;
 mod lobby;
 mod match_view;
 mod online;
@@ -23,6 +24,7 @@ mod round_robin;
 #[cfg(test)]
 mod tests;
 
+pub use boards::RoundBoard;
 pub use lobby::LobbyView;
 pub use match_view::EscapeOptions;
 pub use match_view::MatchCheck;

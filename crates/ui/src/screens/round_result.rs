@@ -19,8 +19,8 @@ use egui::{
 use protocol::event::{LpChange, PairingBoard, PointsChange};
 use session::Command;
 use session::view::{
-    BoardView, Confirmation, DamageRow, MatchView, PhaseView, Place, PlayMode, ResultClock,
-    ResultView, SyncLine,
+    Confirmation, DamageRow, MatchView, PhaseView, Place, PlayMode, ResultClock, ResultView,
+    RoundBoard, SyncLine,
 };
 use sim::{RoundOutcome, Slot, TeamId};
 
@@ -599,11 +599,10 @@ pub fn reached_line(in_match: &MatchView<'_>, result: &ResultView<'_>) -> Option
     ))
 }
 
-/// The result of one board of a round robin, read as the Result view of
-/// that board: its battle, its result and its damage, with the round's
-/// status and life points (section 16.8). `None` while the board has no
-/// result.
-fn board_result<'v>(result: &ResultView<'v>, board: &BoardView<'v>) -> Option<ResultView<'v>> {
+/// The result of one board, read as the Result view of that board: its
+/// battle, its result and its damage, with the round's status and life
+/// points (section 16.8). `None` while the board has no result.
+fn board_result<'v>(result: &ResultView<'v>, board: &RoundBoard<'v>) -> Option<ResultView<'v>> {
     Some(ResultView {
         battle: board.battle,
         result: board.result?,
@@ -676,9 +675,14 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     );
     let arena = context.ui.available_rect_before_wrap();
     report_arena(context, arena);
-    let board = shown_round_board(context, in_match, result.round, result.attempt);
-    let shown_battle = board.map_or(result.battle, |board| board.battle);
-    unit_counts(context, shown_battle, arena, board.map(|board| board.pair));
+    let board = shown_round_board(
+        context,
+        in_match,
+        result.round,
+        result.attempt,
+        result.into(),
+    );
+    unit_counts(context, board.battle, arena, board.pair);
     let list = standings(context, arena, false);
 
     let key = (result.round, result.attempt);
@@ -691,7 +695,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
 
     // Section 16.8: the panel stands beside the standings list when there is
     // room, over the arena's centre otherwise.
-    let wanted = if board.is_some() {
+    let wanted = if board.pair.is_some() {
         ROUND_ROBIN_PANEL_POINTS
     } else {
         PANEL_WIDTH_POINTS
@@ -732,12 +736,12 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
                     egui::ScrollArea::vertical()
                         .id_salt("round_result_contents")
                         .max_height(content_height)
-                        .show(ui, |ui| match board {
-                            Some(board) => round_robin_contents(
+                        .show(ui, |ui| match board.pair {
+                            Some(pair) => round_robin_contents(
                                 ui,
                                 parts,
                                 result,
-                                &board,
+                                (&pair, &board),
                                 content_height,
                                 &mut state.chart,
                             ),
@@ -942,7 +946,7 @@ fn round_robin_contents(
     ui: &mut Ui,
     parts: Parts<'_, '_>,
     result: &ResultView<'_>,
-    board: &BoardView<'_>,
+    board: (&PairingBoard, &RoundBoard<'_>),
     room: f32,
     cursor: &mut ChartCursor,
 ) {
@@ -951,13 +955,10 @@ fn round_robin_contents(
     ui.add_space(ITEM_SPACING_POINTS);
     let in_match = parts.in_match;
     let own = in_match.own_board();
-    let boards: Vec<BoardView<'_>> = crate::base::pieces::tab_order(in_match)
-        .iter()
-        .filter_map(|pair| crate::base::pieces::shown_board_view(in_match, pair.board))
-        .collect();
+    let boards = crate::base::pieces::boards_in_tab_order(in_match);
     let column = |ui: &mut Ui| {
-        for each in &boards {
-            board_block(ui, parts, result, each, Some(each.pair.board) == own);
+        for (pair, each) in &boards {
+            board_block(ui, parts, result, (pair, each), Some(pair.board) == own);
             ui.add_space(ITEM_SPACING_POINTS);
         }
     };
@@ -983,10 +984,9 @@ fn board_block(
     ui: &mut Ui,
     parts: Parts<'_, '_>,
     result: &ResultView<'_>,
-    board: &BoardView<'_>,
+    (pair, board): (&PairingBoard, &RoundBoard<'_>),
     own: bool,
 ) {
-    let pair = board.pair;
     let stroke = if own {
         Stroke::new(2.0, colour(COLOURS.text))
     } else {
@@ -1012,7 +1012,7 @@ fn board_block(
             let Some(over) = board_result(result, board) else {
                 return;
             };
-            let (words, winner) = board_headline(parts.in_match, &pair, &over);
+            let (words, winner) = board_headline(parts.in_match, pair, &over);
             ui.horizontal(|ui| {
                 if let Some(slot) = winner {
                     team_swatch(
@@ -1036,7 +1036,7 @@ fn board_block(
                                 match_entry(parts.in_match, slot),
                                 parts.weight,
                             );
-                            ui.label(side_name(parts.in_match, &pair, slot));
+                            ui.label(side_name(parts.in_match, pair, slot));
                         });
                         let lp = result.lp.iter().find(|lp| lp.player == slot);
                         match lp {
@@ -1072,7 +1072,7 @@ fn board_chart(
     ui: &mut Ui,
     parts: Parts<'_, '_>,
     result: &ResultView<'_>,
-    board: &BoardView<'_>,
+    (pair, board): (&PairingBoard, &RoundBoard<'_>),
     room: f32,
     cursor: &mut ChartCursor,
 ) {
@@ -1088,12 +1088,9 @@ fn board_chart(
         .min(fits.max(1.0) as usize);
     damage_chart(ui, parts, rows, shown, cursor);
     ui.label(
-        RichText::new(fill(
-            &CHART_BOARD,
-            &[(NUMBER, &board.pair.board.to_string())],
-        ))
-        .small()
-        .color(colour(COLOURS.muted_text)),
+        RichText::new(fill(&CHART_BOARD, &[(NUMBER, &pair.board.to_string())]))
+            .small()
+            .color(colour(COLOURS.muted_text)),
     );
 }
 

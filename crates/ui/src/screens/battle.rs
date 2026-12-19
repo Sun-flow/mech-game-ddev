@@ -20,7 +20,7 @@ use egui::{
 };
 use protocol::event::PairingBoard;
 use protocol::message::{BattleSpeed, SeatKind};
-use session::view::{BattleView, BoardView, MatchView, PhaseView, Place, PlayMode, SyncLine};
+use session::view::{BattleView, MatchView, PhaseView, Place, PlayMode, RoundBoard, SyncLine};
 use session::{Command, PresentationEvent};
 use settings::{Action, Bindings};
 use sim::{BattleEvent, BattleState, Fx, Unit, UnitId};
@@ -30,8 +30,8 @@ use crate::base::controls::paint_tick;
 use crate::base::focus::{self, Group, GroupAxis};
 use crate::base::pieces::{
     BoardTabs, NAME, NUMBER, alert_words, board_tabs, clock, closed_chat_top, copy_of, fill, hp,
-    hud_order, kind_name, match_entry, match_name, match_top_bar, raw_sum, shown_board,
-    shown_board_view, standings, step_boards, team_swatch, thousands, world_units,
+    hud_order, kind_name, match_entry, match_name, match_top_bar, raw_sum, standings, step_boards,
+    team_swatch, thousands, world_units,
 };
 use crate::base::scale::{self, MATCH_BAR_HEIGHT_POINTS};
 use crate::base::text::{TextEntry, entry, texts};
@@ -361,36 +361,44 @@ pub fn top_bar(
     });
 }
 
-/// Section 16.8: the board a round robin's Battle or Result screen shows,
-/// as its tabs and `battle.next_board` and `battle.previous_board` chose
-/// it; `None` in every other mode. The board is reported to `game`, which
-/// draws it.
+/// The board the Battle or the Result screen shows (section 16.8): in a
+/// round robin the one its tabs and `battle.next_board` and
+/// `battle.previous_board` chose, in every other mode the one battle of
+/// the round, which is `own`, the screen's own state read as a board. A
+/// round robin's board is reported to `game`, which draws it.
 pub fn shown_round_board<'v>(
     context: &mut ScreenContext<'_, '_>,
     in_match: &MatchView<'v>,
     round: u32,
     attempt: u8,
-) -> Option<BoardView<'v>> {
-    let board = shown_board(context.egui, in_match, round, attempt)
-        .and_then(|board| shown_board_view(in_match, board));
-    context.out.board_in_view = board.map(|board| board.pair.board);
+    own: RoundBoard<'v>,
+) -> RoundBoard<'v> {
+    let board = crate::base::pieces::shown_round_board(context.egui, in_match, round, attempt)
+        .unwrap_or(own);
+    context.out.board_in_view = board.pair.map(|pair| pair.board);
     board
 }
 
-/// The battle the Battle screen shows: that of the board in view in a round
-/// robin ([`shown_round_board`]), `battle` itself in every other mode.
+/// The battle the Battle screen shows: that of the board in view
+/// ([`shown_round_board`]), with the pair of a round robin's board.
 fn shown_battle<'v>(
     context: &mut ScreenContext<'_, '_>,
     in_match: &MatchView<'v>,
     battle: &BattleView<'v>,
 ) -> (Option<PairingBoard>, BattleView<'v>) {
-    let board = shown_round_board(context, in_match, battle.round, battle.attempt);
-    let shown = board.map_or(*battle, |board| BattleView {
+    let board = shown_round_board(
+        context,
+        in_match,
+        battle.round,
+        battle.attempt,
+        battle.into(),
+    );
+    let shown = BattleView {
         battle: board.battle,
         previous_positions: board.previous_positions,
         ..*battle
-    });
-    (board.map(|board| board.pair), shown)
+    };
+    (board.pair, shown)
 }
 
 /// Reports the arena view, `arena` in points, as the frame's output wants

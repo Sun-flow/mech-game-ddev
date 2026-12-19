@@ -4,11 +4,13 @@
 use protocol::MatchId;
 use protocol::event::PairingBoard;
 use protocol::message::{BattleSpeed, SeatKind};
-use sim::rules::new_match;
-use sim::{LayoutId, MatchState, Slot, TeamId, WallLayoutId};
+use sim::rules::{new_match, round_result};
+use sim::state::create_battle;
+use sim::{LayoutId, MatchState, Slot, TeamId, UnitId, Vec2, WallLayoutId};
 
 use super::{
-    BanStage, BanView, EscapeOptions, MatchView, PhaseView, PlayMode, PlayerView, RoundRobinView,
+    BanStage, BanView, BattleView, BoardView, Confirmation, DamageRow, EscapeOptions, MatchView,
+    PhaseView, PlayMode, PlayerView, ResultClock, ResultView, RoundRobinView, TickFraction,
     fights_as_self, opponent, own_pair,
 };
 
@@ -182,4 +184,106 @@ fn section_16_8_the_own_board_of_the_local_player() {
     let duel = self::state(LayoutId::Duel);
     assert!(view(&duel, 0, None).pairs().is_empty());
     assert_eq!(view(&duel, 0, None).own_board(), None);
+}
+
+/// Sections 16.5 and 16.8: every mode's round is fought on boards. The
+/// one battle of a duel is the one board, with no pair and the number 0,
+/// while it is fought and on its Result screen; a round robin's boards
+/// are those the view lists, each with its pair; outside a battle there
+/// is none.
+#[test]
+fn section_16_5_a_round_has_its_boards_in_every_mode() {
+    let duel = state(LayoutId::Duel);
+    let battle = create_battle(&duel, 7);
+    let previous = [(UnitId(1), Vec2::default())];
+    let mut shown = view(&duel, 0, None);
+    assert!(shown.boards().is_empty(), "the ban phase has no battle");
+
+    shown.phase = PhaseView::Battle(BattleView {
+        round: 1,
+        attempt: 0,
+        battle: &battle,
+        previous_positions: &previous,
+        tick_fraction: TickFraction {
+            numerator: 0,
+            denominator: 1,
+        },
+        speed_in_use: BattleSpeed::X1,
+    });
+    let boards = shown.boards();
+    assert_eq!(boards.len(), 1);
+    assert_eq!((boards[0].pair, boards[0].number()), (None, 0));
+    assert!(std::ptr::eq(boards[0].battle, &raw const battle));
+    assert_eq!(boards[0].previous_positions, &previous[..]);
+    assert_eq!((boards[0].result, boards[0].damage), (None, None));
+
+    let result = round_result(&battle);
+    let damage: Vec<DamageRow> = Vec::new();
+    shown.phase = PhaseView::Result(ResultView {
+        round: 1,
+        attempt: 0,
+        battle: &battle,
+        result: &result,
+        lp: &[],
+        points: None,
+        confirmation: Confirmation::ComputedLocally,
+        damage: Some(&damage),
+        clock: ResultClock::NotStarted,
+    });
+    let boards = shown.boards();
+    assert_eq!(boards.len(), 1);
+    assert_eq!((boards[0].pair, boards[0].number()), (None, 0));
+    assert!(std::ptr::eq(boards[0].battle, &raw const battle));
+    assert!(boards[0].previous_positions.is_empty());
+    assert_eq!(boards[0].result, Some(&result));
+    assert_eq!(boards[0].damage, Some(&damage[..]));
+
+    // A round robin: the boards the view lists, in their order, each with
+    // its pair, whatever the Result state itself shows.
+    let robin_state = state(LayoutId::Rr8);
+    let pairs = pairs();
+    let board_battles: Vec<_> = pairs
+        .iter()
+        .map(|pair| create_battle(&robin_state, u64::from(pair.board)))
+        .collect();
+    let mut robin = view(
+        &robin_state,
+        0,
+        Some(RoundRobinView {
+            pairs: &pairs,
+            board_in_view: Some(2),
+            boards: pairs
+                .iter()
+                .zip(&board_battles)
+                .map(|(pair, battle)| BoardView {
+                    pair: *pair,
+                    seed: u64::from(pair.board),
+                    battle,
+                    previous_positions: &previous,
+                    result: (pair.board == 1).then_some(&result),
+                    damage: None,
+                })
+                .collect(),
+            rounds: &[],
+        }),
+    );
+    robin.phase = shown.phase.clone();
+    let boards = robin.boards();
+    assert_eq!(
+        boards.iter().map(|board| board.pair).collect::<Vec<_>>(),
+        pairs.iter().copied().map(Some).collect::<Vec<_>>()
+    );
+    assert_eq!(
+        boards
+            .iter()
+            .map(|board| board.number())
+            .collect::<Vec<_>>(),
+        [1, 2, 3, 4]
+    );
+    for (board, battle) in boards.iter().zip(&board_battles) {
+        assert!(std::ptr::eq(board.battle, battle));
+        assert_eq!(board.previous_positions, &previous[..]);
+    }
+    assert_eq!(boards[0].result, Some(&result));
+    assert_eq!(boards[1].result, None);
 }
