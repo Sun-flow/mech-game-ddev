@@ -3,7 +3,9 @@
 //! from a match state that holds both sides.
 
 use sim::data::{layout, pack, techs_for};
-use sim::rules::{MatchState, OwnedTech, PlacedPack, PlannedPack, check_placement, new_match};
+use sim::rules::{
+    MatchState, OwnedTech, PlacedPack, PlannedPack, check_placement, new_match, tech_cost,
+};
 use sim::state::create_battle;
 use sim::{BattleState, Fx, LayoutId, Rng, Slot, Tech, UnitId, UnitKind, Vec2, WallLayoutId};
 
@@ -36,14 +38,9 @@ impl Side {
             .iter()
             .map(|&(kind, count)| pack(kind).cost * count)
             .sum();
-        let mut techs = 0;
-        for (index, &(kind, _)) in self.techs.iter().enumerate() {
-            let earlier = self.techs[..index]
-                .iter()
-                .filter(|&&(other, _)| other == kind)
-                .count();
-            techs += 200 + 200 * u32::try_from(earlier).unwrap_or(0);
-        }
+        let techs: u32 = (0..self.techs.len())
+            .map(|index| tech_price(&self.techs[..index], self.techs[index].0))
+            .sum();
         packs + techs
     }
 
@@ -72,6 +69,13 @@ impl Side {
             .find(|&&(k, _)| k == kind)
             .map_or_else(|| line_of(kind), |&(_, line)| line.min(2))
     }
+}
+
+/// The price of one more tech for `kind` for a side that owns `owned`:
+/// that of R8.22 for the techs it already owns for that kind.
+pub fn tech_price(owned: &[(UnitKind, Tech)], kind: UnitKind) -> u32 {
+    let for_kind = owned.iter().filter(|&&(other, _)| other == kind).count();
+    tech_cost(u32::try_from(for_kind).unwrap_or(0))
 }
 
 /// The name of `kind`, as section 12.1 writes it.

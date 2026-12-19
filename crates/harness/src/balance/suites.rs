@@ -5,7 +5,7 @@ use serde_json::Value;
 use sim::data::{pack, techs_for};
 use sim::{Rng, Tech, UnitKind};
 
-use super::army::{Side, kind_name, kind_named, tech_name, tech_named};
+use super::army::{Side, kind_name, kind_named, tech_name, tech_named, tech_price};
 
 /// What a matchup is expected to give, from side A's point of view; every
 /// bound is optional.
@@ -291,7 +291,7 @@ pub fn random_army(budget: u32, seed: u64) -> Side {
                 .filter(|&&(k, _)| k == kind)
                 .map(|&(_, t)| t)
                 .collect();
-            let price = 200 + 200 * u32::try_from(owned.len()).unwrap_or(0);
+            let price = tech_price(&side.techs, kind);
             let free: Vec<Tech> = techs_for(kind)
                 .iter()
                 .copied()
