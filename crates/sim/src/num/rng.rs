@@ -69,6 +69,40 @@ mod tests {
         assert_eq!(Rng::from_seed(1).s, SEED_1_STATE);
     }
 
+    /// R6.23: the four words are the first four values of SplitMix64 from
+    /// the seed. Seed 0 gives the algorithm's published values; the fourth
+    /// seed checks that the state wraps at 64 bits.
+    #[test]
+    fn r6_23_the_words_are_the_first_four_values_of_splitmix64() {
+        assert_eq!(
+            Rng::from_seed(0).s,
+            [
+                0xE220_A839_7B1D_CDAF,
+                0x6E78_9E6A_A1B9_65F4,
+                0x06C4_5D18_8009_454F,
+                0xF88B_B8A8_724C_81EC,
+            ]
+        );
+        assert_eq!(
+            Rng::from_seed(1_234_567).s,
+            [
+                0x599E_D017_FB08_FC85,
+                0x2C73_F084_5854_0FA5,
+                0x883E_BCE5_A3F2_7C77,
+                0x3FBE_F740_E917_7B3F,
+            ]
+        );
+        assert_eq!(
+            Rng::from_seed(u64::MAX).s,
+            [
+                0xE4D9_7177_1B65_2C20,
+                0xE99F_F867_DBF6_82C9,
+                0x382F_F84C_B272_81E9,
+                0x6D1D_B36C_CBA9_82D2,
+            ]
+        );
+    }
+
     #[test]
     fn r6_24_seed_1_gives_the_first_three_values_of_the_test_vectors() {
         let mut rng = Rng::from_seed(1);
