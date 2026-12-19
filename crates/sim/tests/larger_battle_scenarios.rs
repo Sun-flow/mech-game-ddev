@@ -4,23 +4,15 @@
 
 mod common;
 
-use common::run;
+use common::{kind_of_unit, point, run};
 use sim::data::{LayoutId, layout, techs_for, wall_layout};
-use sim::field::{cell_of, field_size, is_blocked};
-use sim::num::{Fx, PackId, Rng, Slot, TeamId, UnitId, Vec2};
+use sim::num::{Fx, PackId, Rng, Slot, TeamId, UnitId};
 use sim::scenario::{self, Scenario};
 use sim::state::{effective_stats, tech_mask};
 use sim::{BattleState, UnitKind, WallLayoutId};
 
 const FFA4_3000: &str = "ffa4-3000";
 const RR8_4000: &str = "rr8-4000";
-
-fn point(x: i32, y: i32) -> Vec2 {
-    Vec2 {
-        x: Fx::from_int(x),
-        y: Fx::from_int(y),
-    }
-}
 
 /// Each player's 750 units in `ffa4-3000`: the counts of `ffa-5000` (254,
 /// 93, 62, 37, 37, 31, 25, 25, 25, 12, 12, 6, 6) times 6, divided by 5 and
@@ -42,55 +34,16 @@ const FFA4_3000_ARMY: [(UnitKind, u32); 13] = [
     (UnitKind::Sniper, 7),
 ];
 
-/// The kind of unit p of an army given as (kind, count) in order.
-fn kind_of_unit(army: &[(UnitKind, u32)], p: u32) -> UnitKind {
-    let mut first = 0;
-    for &(kind, count) in army {
-        if p < first + count {
-            return kind;
-        }
-        first += count;
-    }
-    panic!("unit {p} is past the army");
-}
-
 /// What every scenario's state holds at tick 0 (R8.14), and section 9.3's
-/// one limit: no unit in a blocked cell; nor outside the arena.
+/// one limit: no unit in a blocked cell; nor outside the arena. In these
+/// scenarios every player is a team of their own, so there is one field per
+/// player, in slot order.
 fn assert_starts_as_a_battle(name: &str, state: &BattleState) {
-    assert_eq!(state.tick, 0, "{name}");
-    assert_eq!(state.next_projectile_id, 1, "{name}");
-    assert_eq!(state.spawn_count, [0; Slot::COUNT], "{name}");
-    assert!(state.projectiles.is_empty(), "{name}");
-    assert!(
-        state.units.windows(2).all(|pair| pair[0].id < pair[1].id),
-        "{name}: the units are not in ascending ID order, each once"
-    );
+    common::assert_starts_as_a_battle(name, state);
+    common::assert_no_unit_is_blocked_or_outside(name, state);
     let teams: Vec<TeamId> = state.players.iter().map(|p| p.team).collect();
     let field_teams: Vec<TeamId> = state.fields.iter().map(|f| f.team).collect();
     assert_eq!(field_teams, teams, "{name}: one field per team");
-    let size = field_size(state.arena_width, state.arena_height);
-    for unit in &state.units {
-        assert!(unit.alive, "{name}");
-        assert_eq!(unit.start_pos, unit.pos, "{name}");
-        assert_eq!(unit.anchor, unit.pos, "{name}");
-        assert_eq!(unit.target, UnitId::NONE, "{name}");
-        let owner = state.player(unit.owner).expect("the unit's owner");
-        let stats = owner.stats[unit.kind as usize];
-        assert_eq!((unit.hp, unit.barrier_hp), (stats.max_hp, stats.barrier_hp));
-        assert!(
-            !is_blocked(&state.walls, cell_of(size, unit.pos)),
-            "{name}: unit {:?} stands in a blocked cell",
-            unit.id
-        );
-        assert!(
-            unit.pos.x > Fx::ZERO
-                && unit.pos.y > Fx::ZERO
-                && unit.pos.x < state.arena_width
-                && unit.pos.y < state.arena_height,
-            "{name}: unit {:?} stands outside the arena",
-            unit.id
-        );
-    }
 }
 
 /// Section 16.9, `ffa4-3000`: "the `ffa-4` layout without walls, 750 units
