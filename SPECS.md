@@ -3721,6 +3721,7 @@ The Sentinel's damage of 85, the Berserker's splash of 0, the Splash tech's valu
 ### 17.2 The Sniper's instant shot
 
 **Moved by package 45.** This rule now lives in R8.11 sub-step 4, R8.9 and R6.6, its look in section 12.9 and its texts in sections 10.4 and 10.15; where this section and those differ, they hold.
+One reading was made in the move, for treemom to confirm: the Units guide and the shop's stat block show no projectile speed for any kind, so the word "instant" stands in the Sniper's texts and in its Draft/ban role, not in a stat row (section 10.15).
 
 - **R17.2 (Q339, A146).** A kind whose projectile is "instant" is ranged (it is not "none"), and creates no projectile.
   In R8.11 sub-step 4, for attacker u with such a kind and target t: if t died earlier in this step, nothing more happens (the cooldown is spent).
