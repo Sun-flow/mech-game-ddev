@@ -506,7 +506,8 @@ mod tests {
 
         // Hits to kill one Chaff standing in the splash: attacker, its techs,
         // the splash damage as a fraction, hits at 110 HP, hits at 132 HP.
-        let splash: [(UnitKind, &[Tech], (i64, i64), i32, i32); 8] = [
+        type SplashRow = (UnitKind, &'static [Tech], (i64, i64), i32, i32);
+        let splash: [SplashRow; 8] = [
             (UnitKind::Sentinel, &[], (595, 10), 2, 3),
             (UnitKind::Berserker, &[Tech::SplashBoost], (945, 10), 2, 2),
             (

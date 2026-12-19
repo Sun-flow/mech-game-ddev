@@ -939,7 +939,7 @@ mod tests {
                     let mut changed = state.clone();
                     changed.players[0].techs[kind as usize].set(tech, level);
                     let bytes = bytes_of(&changed);
-                    let at = levels_at + kind as usize * 31 + (tech as usize - 1);
+                    let at = levels_at + kind as usize * Tech::COUNT + (tech as usize - 1);
                     let differing: Vec<usize> =
                         (0..base.len()).filter(|&i| bytes[i] != base[i]).collect();
                     assert_eq!(differing, [at], "{tech:?} of {kind:?}");

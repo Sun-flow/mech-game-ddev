@@ -1596,8 +1596,8 @@ mod tests {
                 );
             }
         }
-        // 46 pairs of a kind and a tech with levels (section 12.3).
-        assert_eq!(seen, 46);
+        // 50 pairs of a kind and a tech with levels (section 12.3).
+        assert_eq!(seen, 50);
     }
 
     #[test]
