@@ -34,6 +34,9 @@ pub struct BattleState {
     /// The projectiles, in ascending ID order. A projectile is removed when
     /// it dies.
     pub projectiles: Vec<Projectile>,
+    /// The delayed blasts, in the order they were created. A delayed blast
+    /// is removed when it goes off (R8.8).
+    pub delayed_blasts: Vec<DelayedBlast>,
     /// One distance field per team that has a player, in ascending team
     /// order (R8.2).
     pub fields: Vec<DistanceField>,
@@ -234,7 +237,7 @@ pub struct Projectile {
     /// The unit that fired it, for statistics and kill credit, even if that
     /// unit has died. Its top 8 bits are the owner's slot.
     pub attacker: UnitId,
-    /// Bullet, laser or rocket.
+    /// Bullet, laser, rocket or pulse.
     pub kind: ProjectileKind,
     /// Its position. It may lie outside the arena (R8.8).
     pub pos: Vec2,
@@ -254,6 +257,26 @@ pub struct Projectile {
     pub pierce_left: u8,
     /// The units it has already been tested against, in the order tested.
     pub tested: Vec<UnitId>,
+}
+
+/// One delayed blast (section 6.5): the second blast of a pulse whose owner
+/// has Aftershock, waiting to go off (R8.8).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct DelayedBlast {
+    /// The team of the unit whose pulse made it.
+    pub team: TeamId,
+    /// That unit, for statistics and kill credit, even if it has died.
+    pub attacker: UnitId,
+    /// The point the pulse's splash was centred on.
+    pub pos: Vec2,
+    /// Ticks until it goes off; 30 when created.
+    pub ticks_left: u16,
+    /// Its damage: half the pulse's.
+    pub damage: Fx,
+    /// Its splash radius: the pulse's.
+    pub splash_radius: Fx,
+    /// Whether it slows the units it damages (R8.5).
+    pub slows: bool,
 }
 
 /// The distance field of one team (R8.2).

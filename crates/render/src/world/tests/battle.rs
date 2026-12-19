@@ -805,3 +805,123 @@ fn section_10_6_the_carded_unit_shows_its_minimum_range() {
         assert!(close(distance(p, [600.0, 600.0]), 150.0, 2.0), "{p:?}");
     }
 }
+
+// ---------------------------------------------------------------------------
+// Section 12.9: the Echo's pulse and Aftershock's delayed blast (A148).
+// ---------------------------------------------------------------------------
+
+/// Section 12.9: "A pulse is a ring of radius 4": its outer edge is 4 from
+/// its centre and its middle is not filled, in its team's colour.
+#[test]
+fn section_12_9_a_pulse_is_a_ring_of_radius_4() {
+    let state = with_projectile(projectile(
+        ProjectileKind::Pulse,
+        [300.0, 300.0],
+        [0.0, 0.0],
+    ));
+    let list = frame_of(&state, &[], 0.0, &settings());
+    let blue = entry_colour(2);
+    for (dx, dy) in [(3.9, 0.0), (-3.9, 0.0), (0.0, 3.9), (0.0, -3.9)] {
+        let p = [300.0 + dx, 300.0 + dy];
+        assert_eq!(top_rgb_at(&list, p), Some(blue), "{p:?}");
+    }
+    assert_eq!(top_at(&list, [304.1, 300.0]), None);
+    assert_eq!(top_at(&list, [300.0, 300.0]), None, "a ring, not a dot");
+    assert_eq!(top_at(&list, [302.0, 300.0]), None, "a ring, not a dot");
+    assert_eq!(proportions().pulse_radius, 4.0);
+}
+
+/// Section 12.9: a pulse is "never smaller than 3 pixels": at 0.2 pixels per
+/// unit its radius would be 0.8 pixels; it is drawn 3 pixels across.
+#[test]
+fn section_12_9_a_pulse_is_never_smaller_than_3_pixels() {
+    let camera = camera([500.0, 500.0], 5_000.0, 0.0);
+    let settings = settings();
+    let state = with_projectile(projectile(
+        ProjectileKind::Pulse,
+        [500.0, 500.0],
+        [0.0, 0.0],
+    ));
+    let list = paint_once(&input(
+        &camera,
+        &settings,
+        Some(duel_world(battle_scene(&state, &[], 0.0, &[]))),
+    ));
+    let blue = entry_colour(2);
+    assert_eq!(top_rgb_at(&list, [501.45, 500.0]), Some(blue));
+    assert_eq!(top_at(&list, [501.55, 500.0]), None);
+    assert_eq!(proportions().pulse_min_px, 3.0);
+}
+
+/// A state with one delayed blast of slot 1 at (400, 400), radius 15, with
+/// `ticks_left` to wait.
+fn with_blast(ticks_left: u16) -> BattleState {
+    let mut state = battle(Vec::new());
+    state.delayed_blasts.push(sim::DelayedBlast {
+        team: TeamId(1),
+        attacker: id(1, 1),
+        pos: at(400.0, 400.0),
+        ticks_left,
+        damage: Fx::from_int(80),
+        splash_radius: Fx::from_int(15),
+        slows: false,
+    });
+    state
+}
+
+/// Whether `list` holds a ring in `colour` about (400, 400) at `radius`.
+fn blast_ring_at(list: &DrawList, colour: Rgb, radius: f32) -> bool {
+    let ring = corners_of(list, colour);
+    !ring.is_empty()
+        && ring
+            .iter()
+            .all(|p| close(distance(*p, [400.0, 400.0]), radius, 1.0))
+}
+
+/// Section 12.9: "A delayed blast (R8.8) shows a thin ring at its splash
+/// radius that closes to its centre over the second it waits, its radius
+/// being the splash radius x `ticks_left` / 30", in its team's colour.
+#[test]
+fn section_12_9_a_delayed_blast_is_a_ring_that_closes_over_its_second() {
+    let blue = entry_colour(2);
+    for (ticks_left, radius) in [(30, 15.0), (20, 10.0), (10, 5.0), (2, 1.0)] {
+        let list = frame_of(&with_blast(ticks_left), &[], 0.0, &settings());
+        assert!(blast_ring_at(&list, blue, radius), "{ticks_left} ticks");
+        // Thin: nothing is drawn at its centre.
+        if radius > 2.0 {
+            assert_eq!(top_at(&list, [400.0, 400.0]), None);
+        }
+    }
+    // Without a blast nothing is drawn there.
+    let list = frame_of(&battle(Vec::new()), &[], 0.0, &settings());
+    assert!(corners_of(&list, blue).is_empty());
+}
+
+/// Section 12.9: "with reduced motion: a still ring at the splash radius".
+#[test]
+fn section_12_9_with_reduced_motion_a_delayed_blast_is_a_still_ring() {
+    let mut calm = settings();
+    calm.reduced_motion = true;
+    let blue = entry_colour(2);
+    for ticks_left in [30, 20, 10, 1] {
+        let list = frame_of(&with_blast(ticks_left), &[], 0.0, &calm);
+        assert!(blast_ring_at(&list, blue, 15.0), "{ticks_left} ticks");
+    }
+}
+
+/// Section 12.9: the Echo is drawn as a filled circle inside a ring, in its
+/// team's colour: its centre and its ring are painted and the gap between
+/// them is not.
+#[test]
+fn section_12_9_an_echo_is_drawn_as_a_filled_circle_inside_a_ring() {
+    let state = battle(vec![unit(id(1, 1), UnitKind::Echo, [300.0, 300.0])]);
+    let list = frame_of(&state, &[], 0.0, &settings());
+    let blue = entry_colour(2);
+    // Radius 12: the ring from 10 to 12, the centre out to 6.
+    assert!(painted_at(&list, [311.0, 300.0], blue));
+    assert!(painted_at(&list, [300.0, 289.0], blue));
+    assert!(painted_at(&list, [305.5, 300.0], blue));
+    assert!(colours_at(&list, [308.0, 300.0]).is_empty());
+    assert!(colours_at(&list, [300.0, 308.0]).is_empty());
+    assert!(colours_at(&list, [312.5, 300.0]).is_empty());
+}

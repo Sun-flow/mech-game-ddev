@@ -1,6 +1,7 @@
-//! Tick steps 7 and 8: projectiles in flight, barriers and kill effects
-//! (SPECS.md sections 8.6 and 8.7).
+//! Tick steps 7 and 8: projectiles in flight, barriers, delayed blasts and
+//! kill effects (SPECS.md sections 8.6 and 8.7).
 
+mod delayed_blast;
 mod flight;
 mod kill_effects;
 

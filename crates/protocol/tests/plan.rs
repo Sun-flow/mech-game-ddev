@@ -48,12 +48,13 @@ fn plan_with_several_packs_and_techs_round_trips() {
     let plan = RoundPlan {
         packs: vec![
             pack(0, 0, 0, false, 1),
-            pack(12, i32::MIN, i32::MAX, true, u32::MAX),
+            pack(13, i32::MIN, i32::MAX, true, u32::MAX),
             pack(255, -1, 1, false, 0x0700_0010),
         ],
         techs: vec![
             PlannedTech { kind: 0, tech: 1 },
-            PlannedTech { kind: 12, tech: 31 },
+            // The Echo with Aftershock: the last kind and the last tech.
+            PlannedTech { kind: 13, tech: 32 },
             PlannedTech {
                 kind: 200,
                 tech: 255,
@@ -67,13 +68,13 @@ fn plan_with_several_packs_and_techs_round_trips() {
 /// `sim::rules::validate_plan` rejects it.
 #[test]
 fn plan_decoding_does_not_judge_kinds() {
-    // packs: count 1; kind 13; x 0; y 0; rotated 0; first_unit_id 1.
+    // packs: count 1; kind 14; x 0; y 0; rotated 0; first_unit_id 1.
     // techs: count 0.
-    let bytes = [1, 13, 0, 0, 0, 1, 0];
+    let bytes = [1, 14, 0, 0, 0, 1, 0];
     assert_eq!(
         decode_round_plan(&bytes),
         Ok(RoundPlan {
-            packs: vec![pack(13, 0, 0, false, 1)],
+            packs: vec![pack(14, 0, 0, false, 1)],
             techs: vec![],
         })
     );

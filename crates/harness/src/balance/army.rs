@@ -110,7 +110,8 @@ pub fn line_of(kind: UnitKind) -> usize {
         | UnitKind::Dragoon
         | UnitKind::Scout => 0,
         UnitKind::Striker | UnitKind::Skirmisher | UnitKind::Interceptor | UnitKind::Shield => 1,
-        UnitKind::Ranger | UnitKind::Artillery | UnitKind::Sniper => 2,
+        // The Echo stands in the back line with the Ranger (section 17.11).
+        UnitKind::Ranger | UnitKind::Artillery | UnitKind::Sniper | UnitKind::Echo => 2,
     }
 }
 

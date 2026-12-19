@@ -200,6 +200,7 @@ texts! {
         entry("build.tech.scavenge", "Scavenge"),
         entry("build.tech.reflective_barrier", "Reflective Barrier"),
         entry("build.tech.flak_burst", "Flak Burst"),
+        entry("build.tech.aftershock", "Aftershock"),
     ];
 
     /// The effects of section 12.3, in the order of the table, without the
@@ -295,6 +296,10 @@ texts! {
         entry(
             "build.effect.flak_burst",
             "A rocket it shoots down explodes there: enemy units inside the rocket's splash radius take the rocket's damage, reduced by armour.",
+        ),
+        entry(
+            "build.effect.aftershock",
+            "One second after its shot bursts, a second blast in the same area deals half the shot's damage.",
         ),
     ];
 }

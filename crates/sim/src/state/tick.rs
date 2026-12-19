@@ -187,13 +187,14 @@ pub(crate) fn fields_step(state: &mut BattleState) {
 }
 
 /// Step 9, end: `state.tick` becomes T + 1, and the battle is over if R8.15
-/// says so: at most one team has a living unit and no projectile exists, or
-/// `tick` is 2,700. This is the only place the end is tested, so every battle
+/// says so: at most one team has a living unit and neither a projectile nor a
+/// delayed blast exists, or `tick` is 2,700. This is the only place the end is tested, so every battle
 /// runs at least one tick.
 pub(crate) fn end_step(state: &mut BattleState) -> BattleStatus {
     state.tick = state.tick.saturating_add(1);
     let out_of_time = state.tick >= state.longest_battle_ticks;
-    let fought_out = state.projectiles.is_empty() && !two_teams_alive(state);
+    let nothing_pending = state.projectiles.is_empty() && state.delayed_blasts.is_empty();
+    let fought_out = nothing_pending && !two_teams_alive(state);
     if out_of_time || fought_out {
         BattleStatus::Over
     } else {
@@ -220,7 +221,7 @@ mod tests {
     use crate::data::{ProjectileKind, UnitKind};
     use crate::field::build_fields;
     use crate::num::{Fx, ProjectileId, TeamId, Vec2};
-    use crate::state::{Projectile, Unit};
+    use crate::state::{DelayedBlast, Projectile, Unit};
     use crate::testing::{SLOT_1, battle_of, point, unit_on_team};
 
     fn projectile() -> Projectile {
@@ -323,6 +324,52 @@ mod tests {
         assert_eq!(end_step(&mut state), BattleStatus::Running);
         state.projectiles.clear();
         assert_eq!(end_step(&mut state), BattleStatus::Over);
+    }
+
+    #[test]
+    fn r8_15_a_delayed_blast_keeps_the_battle_going() {
+        let mut state = duel(one_side());
+        state.delayed_blasts.push(DelayedBlast {
+            team: TeamId(0),
+            attacker: UnitId(1),
+            pos: point(500, 500),
+            ticks_left: 3,
+            damage: Fx::from_int(80),
+            splash_radius: Fx::from_int(15),
+            slows: false,
+        });
+        assert_eq!(end_step(&mut state), BattleStatus::Running);
+        // Nobody alive at all: the blast still waits.
+        state.units[0].alive = false;
+        state.units[1].alive = false;
+        assert_eq!(end_step(&mut state), BattleStatus::Running);
+        state.delayed_blasts.clear();
+        assert_eq!(end_step(&mut state), BattleStatus::Over);
+    }
+
+    #[test]
+    fn r8_15_a_battle_fought_out_goes_on_until_its_last_delayed_blast_has_gone_off() {
+        // One side only, and a blast with 3 ticks to wait: the battle runs
+        // three more ticks, and the blast goes off in the last of them.
+        let mut state = duel(one_side());
+        state.delayed_blasts.push(DelayedBlast {
+            team: TeamId(1),
+            attacker: UnitId(SLOT_1 | 1),
+            pos: point(200, 480),
+            ticks_left: 3,
+            damage: Fx::from_int(80),
+            splash_radius: Fx::from_int(15),
+            slows: false,
+        });
+        let mut frame = TickFrame::default();
+        assert_eq!(step(&mut state, &mut frame), BattleStatus::Running);
+        assert_eq!(step(&mut state, &mut frame), BattleStatus::Running);
+        assert_eq!(state.delayed_blasts[0].ticks_left, 1);
+        assert_eq!(state.units[0].hp, Fx::from_int(600));
+        assert_eq!(step(&mut state, &mut frame), BattleStatus::Over);
+        assert!(state.delayed_blasts.is_empty());
+        assert_eq!(state.units[0].hp, Fx::from_int(520));
+        assert_eq!(state.tick, 3);
     }
 
     #[test]

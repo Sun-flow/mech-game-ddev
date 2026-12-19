@@ -72,6 +72,7 @@ fn section_10_4_the_role_is_put_together_from_data() {
     );
     assert_eq!(role(UnitKind::Chaff), "Swarm, melee");
     assert_eq!(role(UnitKind::Sniper), "Ranged, instant");
+    assert_eq!(role(UnitKind::Echo), "Ranged, pulse, splash");
 }
 
 /// Section 10.4: the detail line holds the role, HP, damage, range, attacks
@@ -132,14 +133,16 @@ fn r11_8_the_screen_passes_the_checks() {
     }
 }
 
-/// Section 10.4: 13 cards in the order of section 12.2; the cards are one
+/// Section 10.4: 14 cards in the order of section 12.2; the cards are one
 /// stop, then Confirm bans; focus starts on the first card (section 10.1).
 #[test]
-fn section_10_4_thirteen_cards_in_order_as_one_stop() {
+fn section_10_4_fourteen_cards_in_order_as_one_stop() {
     let sample = SampleMatch::new();
     let view = sample.view(ban(&[], BanStage::Choosing), OnlineView::default());
     let mut harness = driven_harness(&view, Fixture::default(), show);
     assert_eq!(focused_label(&harness).as_deref(), Some("Chaff, Tier 1"));
+    assert_eq!(packs().len(), 14);
+    assert!(shows(&harness, "Echo, Tier 2"));
     for row in packs() {
         let label = format!("{}, Tier {}", kind_name(row.kind), row.tier);
         assert!(shows(&harness, &label), "no card `{label}`");
@@ -183,7 +186,7 @@ fn section_10_4_the_arrow_keys_move_between_cards() {
     assert_eq!(focused_label(&harness).as_deref(), Some("Shield, Tier 3"));
 }
 
-/// R11.8 (b) with section 10.1: Left and Right reach all 13 cards, in the
+/// R11.8 (b) with section 10.1: Left and Right reach all 14 cards, in the
 /// order of section 12.2, and stop at the first and the last; a banned card
 /// is reached like any other.
 #[test]
@@ -237,7 +240,7 @@ fn section_10_1_locked_cards_are_drawn_at_half_opacity() {
         let view = sample.view(ban(&TWO_PICKED, stage), OnlineView::default());
         let harness = driven_harness(&view, Fixture::default(), show);
         let fills = card_fills(&harness);
-        assert_eq!(fills.len(), 13, "{stage:?}: {fills:?}");
+        assert_eq!(fills.len(), 14, "{stage:?}: {fills:?}");
         for fill in fills {
             assert!(
                 fill.a().abs_diff(alpha) <= 1,

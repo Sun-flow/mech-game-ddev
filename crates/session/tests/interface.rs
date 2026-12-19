@@ -66,6 +66,7 @@ fn battle_state() -> BattleState {
         players: Vec::new(),
         units: Vec::new(),
         projectiles: Vec::new(),
+        delayed_blasts: Vec::new(),
         fields: Vec::new(),
         longest_battle_ticks: 2_700,
     }
