@@ -2,16 +2,19 @@
 //! (SPECS.md sections 5.4, 16.3 and 16.8).
 
 use protocol::MatchId;
-use protocol::event::PairingBoard;
+use protocol::event::{LpChange, PairingBoard, PointsChange};
 use protocol::message::{BattleSpeed, SeatKind};
 use sim::rules::{new_match, round_result};
 use sim::state::create_battle;
-use sim::{LayoutId, MatchState, Slot, TeamId, UnitId, Vec2, WallLayoutId};
+use sim::{
+    LayoutId, LpLoss, MatchState, RoundOutcome, RoundResult, Slot, TeamId, UnitId, Vec2,
+    WallLayoutId,
+};
 
 use super::{
     BanStage, BanView, BattleView, BoardView, Confirmation, DamageRow, EscapeOptions, MatchView,
-    PhaseView, PlayMode, PlayerView, ResultClock, ResultView, RoundRobinView, TickFraction,
-    fights_as_self, opponent, own_pair,
+    PhaseView, PlayMode, PlayerView, ResultClock, ResultView, RoundRobinView, StandingChange,
+    TickFraction, fights_as_self, opponent, own_pair,
 };
 
 /// A match on `layout` as it starts, with the first player's life points
@@ -286,4 +289,104 @@ fn section_16_5_a_round_has_its_boards_in_every_mode() {
     }
     assert_eq!(boards[0].result, Some(&result));
     assert_eq!(boards[1].result, None);
+}
+
+/// Sections 10.7 and 16.8: a round changes each player's standing, read
+/// the same way in every mode: life points with the loss this client
+/// computed (R8.16), zero for a player the result does not name; in a
+/// free-for-all points with the gain this client works out from its own
+/// final state (R16.3).
+#[test]
+fn section_10_7_a_round_changes_each_players_standing() {
+    let duel = state(LayoutId::Duel);
+    let battle = create_battle(&duel, 7);
+    let result = RoundResult {
+        outcome: RoundOutcome::Win,
+        winner_team: Some(TeamId(1)),
+        lp_losses: vec![LpLoss {
+            slot: Slot(0),
+            loss: 730,
+        }],
+    };
+    let lp = [
+        LpChange {
+            player: Slot(0),
+            before: 2_602,
+            after: 1_872,
+        },
+        LpChange {
+            player: Slot(1),
+            before: 2_868,
+            after: 2_868,
+        },
+    ];
+    let mut shown = ResultView {
+        round: 1,
+        attempt: 0,
+        battle: &battle,
+        result: &result,
+        lp: &lp,
+        points: None,
+        confirmation: Confirmation::Verified,
+        damage: None,
+        clock: ResultClock::NotStarted,
+    };
+    assert!(!shown.scores_points());
+    assert_eq!((shown.lp_loss(Slot(0)), shown.lp_loss(Slot(1))), (730, 0));
+    assert_eq!(
+        shown.standing_changes(),
+        [
+            StandingChange {
+                player: Slot(0),
+                before: 2_602,
+                computed: -730,
+                after: 1_872,
+            },
+            StandingChange {
+                player: Slot(1),
+                before: 2_868,
+                computed: 0,
+                after: 2_868,
+            },
+        ]
+    );
+
+    // A free-for-all: the points, and what the final state gives each
+    // player; nobody has a unit alive here, and a player the battle does
+    // not hold gains nothing.
+    let free_for_all = state(LayoutId::Ffa4);
+    let battle = create_battle(&free_for_all, 7);
+    let points = [
+        PointsChange {
+            player: Slot(0),
+            before: 1_200,
+            after: 2_130,
+        },
+        PointsChange {
+            player: Slot(9),
+            before: 5,
+            after: 5,
+        },
+    ];
+    shown.battle = &battle;
+    shown.lp = &[];
+    shown.points = Some(&points);
+    assert!(shown.scores_points());
+    assert_eq!(
+        shown.standing_changes(),
+        [
+            StandingChange {
+                player: Slot(0),
+                before: 1_200,
+                computed: 0,
+                after: 2_130,
+            },
+            StandingChange {
+                player: Slot(9),
+                before: 5,
+                computed: 0,
+                after: 5,
+            },
+        ]
+    );
 }

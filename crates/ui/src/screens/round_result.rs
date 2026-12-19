@@ -16,11 +16,11 @@ use egui::{
     Align2, EventFilter, Id, Key, Modifiers, Order, Pos2, Rect, Response, RichText, Sense, Stroke,
     StrokeKind, TextStyle, Ui, Vec2, WidgetInfo,
 };
-use protocol::event::{LpChange, PairingBoard, PointsChange};
+use protocol::event::PairingBoard;
 use session::Command;
 use session::view::{
     Confirmation, DamageRow, MatchView, PhaseView, Place, PlayMode, ResultClock, ResultView,
-    RoundBoard, SyncLine,
+    RoundBoard, StandingChange, SyncLine,
 };
 use sim::{RoundOutcome, Slot, TeamId};
 
@@ -313,96 +313,120 @@ pub fn survivors_line(result: &ResultView<'_>) -> Option<&'static str> {
     (timed_out && result.points.is_some()).then(|| text(&SURVIVORS_SCORE))
 }
 
-/// One player's line of the panel: life points before, the change, after,
-/// and the line under it.
+/// One player's line of the panel: where they stood before the round, the
+/// change, where they stand after, and the line under it; in life points
+/// or, in a free-for-all, in points.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub(crate) struct PlayerLine {
     /// The player.
     pub slot: Slot,
-    /// Life points before the round.
+    /// Life points or points before the round.
     pub before: String,
-    /// The change: "-730", "no change", or, with the debug tools on while
-    /// the round is checked, "-730 (pending)".
+    /// The change: "-730" or "no change" of life points, "+930" or "+0" of
+    /// points, "no change" for a round that does not count; with the debug
+    /// tools on while the round is checked, "-730 (pending)".
     pub change: String,
-    /// Life points after the round, or, with the debug tools on while the
-    /// round is checked, "pending".
+    /// Life points or points after the round, or, with the debug tools on
+    /// while the round is checked, "pending".
     pub after: String,
-    /// Under the line: "survivors worth X" for the loser, "N enemy units
-    /// alive: -N" on a timeout; empty otherwise.
+    /// Under a line of life points: "survivors worth X" for the loser, "N
+    /// enemy units alive: -N" on a timeout; empty otherwise.
     pub under: String,
 }
 
-/// Section 10.7: each player's line. While checking, the change is shown
-/// as pending with the debug tools on, and without them as this client
-/// computed it, with no mark (Q203); a round that is not verified or not
-/// confirmed changes nothing; a counted round shows the change applied.
+/// Sections 10.7 and 16.8: each player's line. While checking, the change
+/// is the one this client computed from its own final state (R8.16, R16.3),
+/// shown as pending with the debug tools on, and without them with no mark
+/// (Q203); a round that is not verified or not confirmed changes nothing; a
+/// counted round shows the change applied. Lines of life points are in
+/// slot order; a free-for-all's are "highest first" by the points after
+/// (the mockup), the lower slot on a tie.
 pub(crate) fn player_lines(result: &ResultView<'_>, debug_tools: bool) -> Vec<PlayerLine> {
-    result
-        .lp
+    let mut lines: Vec<(i64, PlayerLine)> = result
+        .standing_changes()
         .iter()
-        .map(|lp| player_line(result, lp, debug_tools))
-        .collect()
+        .map(|change| player_line(result, change, debug_tools))
+        .collect();
+    if result.scores_points() {
+        lines.sort_by_key(|(after, line)| (std::cmp::Reverse(*after), line.slot));
+    }
+    lines.into_iter().map(|(_, line)| line).collect()
 }
 
-fn player_line(result: &ResultView<'_>, lp: &LpChange, debug_tools: bool) -> PlayerLine {
-    let loss = result
-        .result
-        .lp_losses
-        .iter()
-        .find(|loss| loss.slot == lp.player)
-        .map_or(0, |loss| loss.loss);
-    let before = thousands(i64::from(lp.before));
-    let no_change = text(&NO_CHANGE).to_string();
-    let (change, after) = match result.confirmation {
+/// One player's line, and the number its "After" stands for, which a
+/// free-for-all's lines are ordered by.
+fn player_line(
+    result: &ResultView<'_>,
+    change: &StandingChange,
+    debug_tools: bool,
+) -> (i64, PlayerLine) {
+    let points = result.scores_points();
+    // A gain of points always reads as a number; life points that stay
+    // read "no change".
+    let words = |delta: i64| {
+        if points {
+            gained(delta)
+        } else if delta == 0 {
+            text(&NO_CHANGE).to_string()
+        } else {
+            signed(delta)
+        }
+    };
+    let (change_words, after_words, after) = match result.confirmation {
+        Confirmation::Checking if debug_tools && change.computed != 0 => (
+            fill(&PENDING_CHANGE, &[(NUMBER, &words(change.computed))]),
+            text(&PENDING).to_string(),
+            change.before,
+        ),
         Confirmation::Checking => {
-            let change = signed(-i64::from(loss));
-            if loss == 0 {
-                (no_change, before.clone())
-            } else if debug_tools {
-                (
-                    fill(&PENDING_CHANGE, &[(NUMBER, &change)]),
-                    text(&PENDING).to_string(),
-                )
+            // LP may fall below 0 (R8.17): the change is only added.
+            let after = change.before + change.computed;
+            (words(change.computed), thousands(after), after)
+        }
+        Confirmation::NotVerified | Confirmation::NotConfirmed => (
+            text(&NO_CHANGE).to_string(),
+            thousands(change.before),
+            change.before,
+        ),
+        Confirmation::Verified | Confirmation::ComputedLocally => (
+            words(change.after - change.before),
+            thousands(change.after),
+            change.after,
+        ),
+    };
+    let line = PlayerLine {
+        slot: change.player,
+        before: thousands(change.before),
+        change: change_words,
+        after: after_words,
+        under: under_line(result, change.player),
+    };
+    (after, line)
+}
+
+/// Section 10.7: the words under a player's line of life points: "survivors
+/// worth X" for the loser, "N enemy units alive: -N" on a timeout. Empty
+/// otherwise, for a round that was not verified, and under a line of
+/// points.
+fn under_line(result: &ResultView<'_>, slot: Slot) -> String {
+    if result.scores_points() || result.confirmation == Confirmation::NotVerified {
+        return String::new();
+    }
+    let loss = thousands(i64::from(result.lp_loss(slot)));
+    match result.result.outcome {
+        RoundOutcome::Win => {
+            let lost = result
+                .result
+                .winner_team
+                .is_some_and(|winner| !result_team_is(result, slot, winner));
+            if lost {
+                fill(&SURVIVORS_WORTH, &[(NUMBER, &loss)])
             } else {
-                // LP may fall below 0 (R8.17): the change is only subtracted.
-                let after = i64::from(lp.before) - i64::from(loss);
-                (change, thousands(after))
+                String::new()
             }
         }
-        Confirmation::NotVerified | Confirmation::NotConfirmed => (no_change, before.clone()),
-        Confirmation::Verified | Confirmation::ComputedLocally => {
-            let delta = i64::from(lp.after) - i64::from(lp.before);
-            let change = if delta == 0 { no_change } else { signed(delta) };
-            (change, thousands(i64::from(lp.after)))
-        }
-    };
-    let under = if result.confirmation == Confirmation::NotVerified {
-        String::new()
-    } else {
-        match result.result.outcome {
-            RoundOutcome::Win => {
-                let lost = result
-                    .result
-                    .winner_team
-                    .is_some_and(|winner| !result_team_is(result, lp.player, winner));
-                if lost {
-                    fill(&SURVIVORS_WORTH, &[(NUMBER, &thousands(i64::from(loss)))])
-                } else {
-                    String::new()
-                }
-            }
-            RoundOutcome::Timeout => {
-                fill(&ENEMY_UNITS_ALIVE, &[(NUMBER, &thousands(i64::from(loss)))])
-            }
-            RoundOutcome::Draw => String::new(),
-        }
-    };
-    PlayerLine {
-        slot: lp.player,
-        before,
-        change,
-        after,
-        under,
+        RoundOutcome::Timeout => fill(&ENEMY_UNITS_ALIVE, &[(NUMBER, &loss)]),
+        RoundOutcome::Draw => String::new(),
     }
 }
 
@@ -504,75 +528,6 @@ pub(crate) fn bar_fractions(rows: &[DamageRow]) -> Vec<f32> {
 /// A gain of points: "+930", "+0".
 fn gained(points: i64) -> String {
     format!("+{}", thousands(points))
-}
-
-/// One player's line of a free-for-all's panel (section 16.8): points
-/// before, gained and after.
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub struct PointsLine {
-    /// The player.
-    pub slot: Slot,
-    /// Points before the round.
-    pub before: String,
-    /// "+930"; "no change" for a round that does not count; with the debug
-    /// tools on while the round is checked, "+930 (pending)".
-    pub gained: String,
-    /// Points after the round, or "pending".
-    pub after: String,
-    /// The points after, as a number, which the lines are ordered by.
-    after_points: i64,
-}
-
-/// Section 16.8: a free-for-all's lines, one per player, "highest first"
-/// by the points after (the mockup), the lower slot on a tie. While the
-/// round is checked, the points are those this client works out from its
-/// own final state (R16.3), pending with the debug tools on (Q203); a round
-/// that does not count gains nothing.
-pub fn points_lines(
-    result: &ResultView<'_>,
-    points: &[PointsChange],
-    debug_tools: bool,
-) -> Vec<PointsLine> {
-    let gains = session::match_flow::points_gained(result.battle);
-    let mut lines: Vec<PointsLine> = points
-        .iter()
-        .map(|change| {
-            let before = i64::from(change.before);
-            let (gain_words, after, after_points) = match result.confirmation {
-                Confirmation::Checking => {
-                    let gain = gains
-                        .iter()
-                        .find(|gain| gain.player == change.player)
-                        .map_or(0, |gain| i64::from(gain.points));
-                    if debug_tools && gain > 0 {
-                        (
-                            fill(&PENDING_CHANGE, &[(NUMBER, &gained(gain))]),
-                            text(&PENDING).to_string(),
-                            before,
-                        )
-                    } else {
-                        (gained(gain), thousands(before + gain), before + gain)
-                    }
-                }
-                Confirmation::NotVerified | Confirmation::NotConfirmed => {
-                    (text(&NO_CHANGE).to_string(), thousands(before), before)
-                }
-                Confirmation::Verified | Confirmation::ComputedLocally => {
-                    let after = i64::from(change.after);
-                    (gained(after - before), thousands(after), after)
-                }
-            };
-            PointsLine {
-                slot: change.player,
-                before: thousands(before),
-                gained: gain_words,
-                after,
-                after_points,
-            }
-        })
-        .collect();
-    lines.sort_by_key(|line| (std::cmp::Reverse(line.after_points), line.slot));
-    lines
 }
 
 /// Section 16.8: "NAME reached 3,000 points" when the round counted and
@@ -800,15 +755,10 @@ fn contents(
         ui.label(words);
     }
     ui.add_space(ITEM_SPACING_POINTS);
-    match result.points {
-        Some(points) => {
-            points_grid(ui, parts, result, points);
-            if let Some(words) = reached_line(parts.in_match, result) {
-                ui.add_space(ITEM_SPACING_POINTS);
-                ui.label(RichText::new(words).strong());
-            }
-        }
-        None => lp_grid(ui, parts, result),
+    lines_grid(ui, parts, result);
+    if let Some(words) = reached_line(parts.in_match, result) {
+        ui.add_space(ITEM_SPACING_POINTS);
+        ui.label(RichText::new(words).strong());
     }
     status_lines(ui, parts, result);
     let rows = match result.damage {
@@ -825,9 +775,16 @@ fn contents(
     damage_chart(ui, parts, rows, shown, cursor);
 }
 
-/// Section 10.7: each player's line of life points, under the headings.
-fn lp_grid(ui: &mut Ui, parts: Parts<'_, '_>, result: &ResultView<'_>) {
-    egui::Grid::new("round_result_lines")
+/// Sections 10.7 and 16.8: each player's line under the headings "Before",
+/// "Change" and "After"; a free-for-all's lines are of points, and their
+/// middle heading is "Gained".
+fn lines_grid(ui: &mut Ui, parts: Parts<'_, '_>, result: &ResultView<'_>) {
+    let (id, change) = if result.scores_points() {
+        ("round_result_points", &GAINED)
+    } else {
+        ("round_result_lines", &CHANGE)
+    };
+    egui::Grid::new(id)
         .num_columns(4)
         .spacing(egui::vec2(
             ITEM_SPACING_POINTS * 3.0,
@@ -835,7 +792,7 @@ fn lp_grid(ui: &mut Ui, parts: Parts<'_, '_>, result: &ResultView<'_>) {
         ))
         .show(ui, |ui| {
             ui.label("");
-            for heading in [&BEFORE, &CHANGE, &AFTER] {
+            for heading in [&BEFORE, change, &AFTER] {
                 ui.label(RichText::new(text(heading)).color(colour(COLOURS.muted_text)));
             }
             ui.end_row();
@@ -861,44 +818,6 @@ fn lp_grid(ui: &mut Ui, parts: Parts<'_, '_>, result: &ResultView<'_>) {
                     );
                     ui.end_row();
                 }
-            }
-        });
-}
-
-/// Section 16.8: a free-for-all's lines of points, under the headings
-/// "Before", "Gained" and "After".
-fn points_grid(
-    ui: &mut Ui,
-    parts: Parts<'_, '_>,
-    result: &ResultView<'_>,
-    points: &[PointsChange],
-) {
-    egui::Grid::new("round_result_points")
-        .num_columns(4)
-        .spacing(egui::vec2(
-            ITEM_SPACING_POINTS * 3.0,
-            ITEM_SPACING_POINTS / 2.0,
-        ))
-        .show(ui, |ui| {
-            ui.label("");
-            for heading in [&BEFORE, &GAINED, &AFTER] {
-                ui.label(RichText::new(text(heading)).color(colour(COLOURS.muted_text)));
-            }
-            ui.end_row();
-            for line in points_lines(result, points, parts.debug_tools) {
-                ui.horizontal(|ui| {
-                    team_swatch(
-                        ui,
-                        &parts.looks,
-                        match_entry(parts.in_match, line.slot),
-                        parts.weight,
-                    );
-                    ui.label(match_name(parts.in_match, line.slot));
-                });
-                ui.label(line.before);
-                ui.label(line.gained);
-                ui.label(line.after);
-                ui.end_row();
             }
         });
 }
@@ -1024,6 +943,7 @@ fn board_block(
                 }
                 ui.label(words);
             });
+            let changes = over.standing_changes();
             egui::Grid::new(("round_result_board", pair.board))
                 .num_columns(4)
                 .spacing(egui::vec2(ITEM_SPACING_POINTS * 2.0, 2.0))
@@ -1038,10 +958,10 @@ fn board_block(
                             );
                             ui.label(side_name(parts.in_match, pair, slot));
                         });
-                        let lp = result.lp.iter().find(|lp| lp.player == slot);
-                        match lp {
-                            Some(lp) if !(pair.copy && slot == pair.seat1) => {
-                                let line = player_line(&over, lp, parts.debug_tools);
+                        let change = changes.iter().find(|change| change.player == slot);
+                        match change {
+                            Some(change) if !(pair.copy && slot == pair.seat1) => {
+                                let (_, line) = player_line(&over, change, parts.debug_tools);
                                 ui.label(
                                     RichText::new(line.before)
                                         .small()

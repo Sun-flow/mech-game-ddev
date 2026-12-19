@@ -58,6 +58,7 @@ pub use result::ResultClock;
 pub use result::ResultView;
 pub use result::RoundStatistics;
 pub use result::RoundSummary;
+pub use result::StandingChange;
 pub use round_robin::BoardOutcome;
 pub use round_robin::BoardView;
 pub use round_robin::RoundBoards;
