@@ -3,6 +3,7 @@
 
 use protocol::MatchId;
 use protocol::event::{LpChange, PairingBoard, PointsChange};
+use protocol::match_file::{AttemptStatus, FileEndReason, MatchOutcome, OutReason};
 use protocol::message::{BattleSpeed, SeatKind};
 use sim::rules::{new_match, round_result};
 use sim::state::create_battle;
@@ -12,8 +13,9 @@ use sim::{
 };
 
 use super::{
-    BanStage, BanView, BattleView, BoardView, Confirmation, DamageRow, EscapeOptions, MatchView,
-    PhaseView, PlayMode, PlayerView, ResultClock, ResultView, RoundRobinView, StandingChange,
+    BanStage, BanView, BattleOutcome, BattleView, BoardOutcome, BoardView, Confirmation, DamageRow,
+    EscapeOptions, GameOverView, MatchEnd, MatchView, PhaseView, PlayMode, PlayerView, ResultClock,
+    ResultView, RoundBoards, RoundOutcomes, RoundRobinView, RoundSummary, StandingChange,
     TickFraction, fights_as_self, opponent, own_pair, scores_points,
 };
 
@@ -391,4 +393,133 @@ fn section_10_7_a_round_changes_each_players_standing() {
             },
         ]
     );
+}
+
+/// Sections 10.8 and 16.8: a match that is over lists its rounds one way
+/// in every mode: one battle a round, or a round robin's boards in board
+/// order, whose round takes the status of the round's summary and its own
+/// where there is none. Before Game over there are none.
+#[test]
+fn section_10_8_a_finished_match_lists_its_rounds_in_every_mode() {
+    let summaries = [
+        RoundSummary {
+            round: 1,
+            outcome: Some(RoundOutcome::Win),
+            winner_team: Some(TeamId(1)),
+            status: AttemptStatus::Verified,
+        },
+        RoundSummary {
+            round: 2,
+            outcome: Some(RoundOutcome::Timeout),
+            winner_team: None,
+            status: AttemptStatus::NotConfirmed,
+        },
+    ];
+    let over = PhaseView::GameOver(GameOverView {
+        end: MatchEnd {
+            outcome: MatchOutcome::Won,
+            winner_team: Some(TeamId(1)),
+            reason: FileEndReason::LifePoints,
+            out_slot: None,
+            out_reason: OutReason::None,
+            round: 2,
+        },
+        rounds: &summaries,
+        statistics: &[],
+        rematch_available: false,
+        placings: &[],
+    });
+
+    let duel = state(LayoutId::Duel);
+    let mut shown = view(&duel, 0, None);
+    assert!(shown.round_outcomes().is_empty(), "the ban phase");
+    shown.phase = over.clone();
+    assert_eq!(
+        shown.round_outcomes(),
+        [
+            RoundOutcomes {
+                round: 1,
+                status: AttemptStatus::Verified,
+                battles: vec![BattleOutcome {
+                    pair: None,
+                    outcome: Some(RoundOutcome::Win),
+                    winner_team: Some(TeamId(1)),
+                }],
+            },
+            RoundOutcomes {
+                round: 2,
+                status: AttemptStatus::NotConfirmed,
+                battles: vec![BattleOutcome {
+                    pair: None,
+                    outcome: Some(RoundOutcome::Timeout),
+                    winner_team: None,
+                }],
+            },
+        ]
+    );
+
+    // A round robin: rounds 2 and 3 with their boards. Round 2 has a
+    // summary, whose status it takes; round 3 has none and keeps its own.
+    let robin_state = state(LayoutId::Rr8);
+    let pairs = pairs();
+    let board = |pair: &PairingBoard, winner: Option<u8>| BoardOutcome {
+        pair: *pair,
+        outcome: Some(if winner.is_some() {
+            RoundOutcome::Win
+        } else {
+            RoundOutcome::Draw
+        }),
+        winner_team: winner.map(TeamId),
+    };
+    let rounds = [
+        RoundBoards {
+            round: 2,
+            status: AttemptStatus::Verified,
+            boards: vec![board(&pairs[0], Some(4)), board(&pairs[3], None)],
+        },
+        RoundBoards {
+            round: 3,
+            status: AttemptStatus::NotVerified,
+            boards: vec![board(&pairs[1], Some(1))],
+        },
+    ];
+    let mut robin = view(
+        &robin_state,
+        0,
+        Some(RoundRobinView {
+            pairs: &pairs,
+            board_in_view: None,
+            boards: Vec::new(),
+            rounds: &rounds,
+        }),
+    );
+    robin.phase = over;
+    let listed = robin.round_outcomes();
+    assert_eq!(
+        listed
+            .iter()
+            .map(|round| (round.round, round.status))
+            .collect::<Vec<_>>(),
+        [
+            (2, AttemptStatus::NotConfirmed),
+            (3, AttemptStatus::NotVerified)
+        ]
+    );
+    assert_eq!(
+        listed[0].battles,
+        [
+            BattleOutcome {
+                pair: Some(pairs[0]),
+                outcome: Some(RoundOutcome::Win),
+                winner_team: Some(TeamId(4)),
+            },
+            BattleOutcome {
+                pair: Some(pairs[3]),
+                outcome: Some(RoundOutcome::Draw),
+                winner_team: None,
+            },
+        ]
+    );
+    assert_eq!(listed[1].battles.len(), 1);
+    assert_eq!(listed[1].battles[0].pair, Some(pairs[1]));
 }

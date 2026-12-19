@@ -24,7 +24,9 @@ mod round_robin;
 #[cfg(test)]
 mod tests;
 
+pub use boards::BattleOutcome;
 pub use boards::RoundBoard;
+pub use boards::RoundOutcomes;
 pub use lobby::LobbyView;
 pub use match_view::EscapeOptions;
 pub use match_view::MatchCheck;

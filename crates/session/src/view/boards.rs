@@ -9,14 +9,17 @@
 //! mode chooses which boards there are, not how one is read.
 
 use protocol::event::PairingBoard;
-use sim::{BattleState, RoundResult, UnitId, Vec2};
+use protocol::match_file::AttemptStatus;
+use sim::{BattleState, RoundOutcome, RoundResult, TeamId, UnitId, Vec2};
 
 use super::BattleView;
+use super::BoardOutcome;
 use super::BoardView;
 use super::DamageRow;
 use super::MatchView;
 use super::PhaseView;
 use super::ResultView;
+use super::RoundSummary;
 
 /// One board of the battle being fought, or of its Result screen.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -104,5 +107,91 @@ impl<'a> MatchView<'a> {
             PhaseView::Result(result) => vec![result.into()],
             PhaseView::Ban(_) | PhaseView::Build(_) | PhaseView::GameOver(_) => Vec::new(),
         }
+    }
+}
+
+/// How one battle of a finished round ended: the round's one battle, or
+/// one board of a round robin.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct BattleOutcome {
+    /// In a round robin, the board's number and who fought on it. `None`
+    /// for the one battle of every other mode.
+    pub pair: Option<PairingBoard>,
+    /// How the battle ended on this client; `None` when it did not finish.
+    pub outcome: Option<RoundOutcome>,
+    /// The team that won it, when one did: a copy's is the copied
+    /// player's.
+    pub winner_team: Option<TeamId>,
+}
+
+impl From<&RoundSummary> for BattleOutcome {
+    fn from(summary: &RoundSummary) -> Self {
+        BattleOutcome {
+            pair: None,
+            outcome: summary.outcome,
+            winner_team: summary.winner_team,
+        }
+    }
+}
+
+impl From<&BoardOutcome> for BattleOutcome {
+    fn from(board: &BoardOutcome) -> Self {
+        BattleOutcome {
+            pair: Some(board.pair),
+            outcome: board.outcome,
+            winner_team: board.winner_team,
+        }
+    }
+}
+
+/// One round of a match that is over, as the Game over screen's Rounds
+/// panel lists it in every mode (sections 10.8 and 16.8).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct RoundOutcomes {
+    /// The round.
+    pub round: u32,
+    /// The status of the round's last attempt: one for all its battles
+    /// (R16.8).
+    pub status: AttemptStatus,
+    /// The round's battles: one, or in a round robin its boards in board
+    /// order.
+    pub battles: Vec<BattleOutcome>,
+}
+
+impl MatchView<'_> {
+    /// The rounds of a match that is over, each with how its battles
+    /// ended: the rounds of the Game over state, one battle each, or in a
+    /// round robin the rounds its view lists, with their boards. A round
+    /// robin's round takes its status from the Game over state's summary
+    /// of that round, which the screen's warning line is made from too,
+    /// and its own where there is none. Empty before Game over.
+    pub fn round_outcomes(&self) -> Vec<RoundOutcomes> {
+        let PhaseView::GameOver(over) = &self.phase else {
+            return Vec::new();
+        };
+        let Some(robin) = self.round_robin.as_deref() else {
+            return over
+                .rounds
+                .iter()
+                .map(|summary| RoundOutcomes {
+                    round: summary.round,
+                    status: summary.status,
+                    battles: vec![summary.into()],
+                })
+                .collect();
+        };
+        robin
+            .rounds
+            .iter()
+            .map(|round| RoundOutcomes {
+                round: round.round,
+                status: over
+                    .rounds
+                    .iter()
+                    .find(|summary| summary.round == round.round)
+                    .map_or(round.status, |summary| summary.status),
+                battles: round.boards.iter().map(BattleOutcome::from).collect(),
+            })
+            .collect()
     }
 }

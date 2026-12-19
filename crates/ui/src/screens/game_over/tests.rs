@@ -423,7 +423,7 @@ fn section_10_8_each_rounds_winner() {
     let all = rounds();
     let winners: Vec<(String, Option<Slot>)> = all
         .iter()
-        .map(|summary| round_winner(in_match, summary))
+        .map(|summary| battle_winner(in_match, &summary.into()))
         .collect();
     assert_eq!(
         winners,
@@ -435,33 +435,42 @@ fn section_10_8_each_rounds_winner() {
         ]
     );
     let draw = summary(5, RoundOutcome::Draw, None);
-    assert_eq!(round_winner(in_match, &draw).0, "Draw");
+    assert_eq!(battle_winner(in_match, &(&draw).into()).0, "Draw");
     let unfinished = RoundSummary {
         outcome: None,
         status: AttemptStatus::NotFinished,
         ..draw
     };
-    assert_eq!(round_winner(in_match, &unfinished).0, "Not finished");
-    assert_eq!(round_status(&unfinished, false), None);
-    assert_eq!(round_status(&unfinished, true), None);
+    assert_eq!(
+        battle_winner(in_match, &(&unfinished).into()).0,
+        "Not finished"
+    );
+    assert_eq!(round_status(unfinished.status, false), None);
+    assert_eq!(round_status(unfinished.status, true), None);
     // Q214: "Did not count", with the debug tools on followed by the
     // verification words in brackets.
     let not_confirmed = RoundSummary {
         status: AttemptStatus::NotConfirmed,
         ..draw
     };
-    assert_eq!(round_status(&not_confirmed, false), Some("Did not count"));
     assert_eq!(
-        round_status(&not_confirmed, true),
+        round_status(not_confirmed.status, false),
+        Some("Did not count")
+    );
+    assert_eq!(
+        round_status(not_confirmed.status, true),
         Some("Did not count (not confirmed)")
     );
     let not_verified = RoundSummary {
         status: AttemptStatus::NotVerified,
         ..draw
     };
-    assert_eq!(round_status(&not_verified, false), Some("Did not count"));
     assert_eq!(
-        round_status(&not_verified, true),
+        round_status(not_verified.status, false),
+        Some("Did not count")
+    );
+    assert_eq!(
+        round_status(not_verified.status, true),
         Some("Did not count (not verified)")
     );
 }
