@@ -351,3 +351,4 @@ Every question treemom has answered, moved here from [open-questions.md](open-qu
 | Q358 | Freezing ground on the Artillery | Superseded by Q359: the ground techs go to the new kind; the Artillery keeps Slow Shells. | [2026-12-18-playtest-2.md](decisions/2026-12-18-playtest-2.md) |
 | Q359 | A kind that only lays ground effects | Now: it holds the ground techs, fires at a random enemy in range, and has a tech for a second canister. | [2026-12-18-playtest-2.md](decisions/2026-12-18-playtest-2.md) |
 | Q360 | What the ground-effect kind lays before any tech | Ground that slows; the fire tech adds burning and the frost tech the periodic freeze. | [2026-12-18-playtest-2.md](decisions/2026-12-18-playtest-2.md) |
+| Q370 | Chaff's HP under the 70% melee splash | 110 (132 with Hardened Frame): the splash breakpoints of 17.1 come back. | [2026-12-19-chaff-hp-110.md](decisions/2026-12-19-chaff-hp-110.md) |
