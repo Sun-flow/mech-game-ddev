@@ -12,9 +12,7 @@ use protocol::message::{BattleSpeed, SeatKind};
 use protocol::report::{EntityHash, ReportDigest, ReportTick};
 use protocol::{EventContext, EventKind, GameEvent, MatchId, MismatchReport, StateDigest};
 use serde_json::{Map, Value, json};
-use sim::{
-    Fx, PlannedPack, PlannedTech, RoundOutcome, RoundPlan, Slot, TeamId, Tech, UnitId, UnitKind,
-};
+use sim::{Fx, PlannedPack, PlannedTech, RoundPlan, Slot, TeamId, Tech, UnitId, UnitKind};
 
 /// Section 13.2: the event as one JSON object without `t` and `instance`:
 /// `ev`, then `match`, `round`, `attempt` and `tick` where the context has
@@ -180,7 +178,7 @@ fn event_fields(kind: &EventKind) -> Value {
             points,
         } => json!({
             "board": board,
-            "outcome": round_outcome_name(*outcome),
+            "outcome": outcome.name(),
             "winner_team": optional_team(*winner_team),
             "lp": list(lp, lp_json),
             "status": attempt_status_name(*status),
@@ -344,24 +342,19 @@ fn optional_unit(unit: UnitId) -> Value {
 }
 
 fn kind_name(kind: UnitKind) -> Value {
-    kind_number_name(kind as u8)
+    json!(kind.name())
 }
 
 /// The name of the kind with a number, or `null` for a number that is no
 /// kind.
 fn kind_number_name(number: u8) -> Value {
-    UnitKind::NAMES
-        .get(usize::from(number))
-        .map_or(Value::Null, |name| json!(name))
+    UnitKind::from_number(number).map_or(Value::Null, kind_name)
 }
 
 /// The identifier of the tech with a number (techs are numbered from 1), or
 /// `null` for a number that is no tech.
 fn tech_identifier(number: u8) -> Value {
-    usize::from(number)
-        .checked_sub(1)
-        .and_then(|index| Tech::IDENTIFIERS.get(index))
-        .map_or(Value::Null, |identifier| json!(identifier))
+    Tech::from_number(number).map_or(Value::Null, |tech| json!(tech.identifier()))
 }
 
 fn seat_kind_name(kind: SeatKind) -> &'static str {
@@ -369,14 +362,6 @@ fn seat_kind_name(kind: SeatKind) -> &'static str {
         SeatKind::Person => "person",
         SeatKind::Ai => "ai",
         SeatKind::Empty => "empty",
-    }
-}
-
-fn round_outcome_name(outcome: RoundOutcome) -> &'static str {
-    match outcome {
-        RoundOutcome::Win => "win",
-        RoundOutcome::Draw => "draw",
-        RoundOutcome::Timeout => "timeout",
     }
 }
 
