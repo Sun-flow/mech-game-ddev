@@ -304,12 +304,7 @@ pub(super) fn paint(
             .map(|index| centres[index].1)
     };
     for &(id, _, min_range) in scene.ranges {
-        if let Some(pack) = packs.iter().find(|pack| pack.id == id) {
-            let radius = fx(min_range) * canvas.pixels_per_unit();
-            let circles: Vec<([f32; 2], f32)> = pack
-                .unit_centres()
-                .map(|centre| (canvas.to_screen(centre), radius))
-                .collect();
+        if let Some(circles) = circles_around(canvas, &packs, id, min_range) {
             paint_min_range(canvas, &circles);
         }
     }
@@ -343,12 +338,7 @@ pub(super) fn paint(
         }
     }
     for &(id, range, _) in scene.ranges {
-        if let Some(pack) = packs.iter().find(|pack| pack.id == id) {
-            let radius = fx(range) * canvas.pixels_per_unit();
-            let circles: Vec<([f32; 2], f32)> = pack
-                .unit_centres()
-                .map(|centre| (canvas.to_screen(centre), radius))
-                .collect();
+        if let Some(circles) = circles_around(canvas, &packs, id, range) {
             paint_range_circles(canvas, &circles);
         }
     }
@@ -529,6 +519,25 @@ fn paint_brackets(canvas: &mut Canvas, screen_box: &ScreenBox, colour: Rgb) {
             canvas.line(start, end, width, colour);
         }
     }
+}
+
+/// A circle of `radius` world units around each unit of the pack `id`, each
+/// `(centre, radius)` in physical pixels: what a pack's range circles and
+/// its minimum range are drawn from. `None` when no pack of `packs` has the
+/// ID.
+fn circles_around(
+    canvas: &Canvas,
+    packs: &[PackDraw],
+    id: PackId,
+    radius: sim::Fx,
+) -> Option<Vec<([f32; 2], f32)>> {
+    let pack = packs.iter().find(|pack| pack.id == id)?;
+    let radius = fx(radius) * canvas.pixels_per_unit();
+    Some(
+        pack.unit_centres()
+            .map(|centre| (canvas.to_screen(centre), radius))
+            .collect(),
+    )
 }
 
 /// Sections 10.5 and 10.6 (A128): range circles, dashed in the light marks
