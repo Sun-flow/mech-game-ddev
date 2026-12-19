@@ -65,7 +65,7 @@ use egui::{
 };
 use render::look::{Rgb, Triangle};
 use render::team::{Pattern, TeamRow};
-use session::view::{Banner, MatchView, Place};
+use session::view::{Banner, MatchView, Place, View};
 use settings::{KeyChord, TeamPatterns};
 use sim::{Fx, Slot, UnitKind};
 
@@ -999,31 +999,10 @@ pub(crate) fn match_top_bar_with(
             // ellipsis where it does not, so it never covers either group.
             // Where the bar is too narrow for all of it, the banner keeps up
             // to BANNER_KEPT_POINTS and the left group is cut first.
-            let banner = match (&view.place, &view.online.banner) {
-                (Place::Match(in_match), Some(banner)) => Some((
-                    banner_text(
-                        banner,
-                        &view.online.waiting_for,
-                        in_match.players.len(),
-                        |slot| match_name(in_match, slot),
-                    ),
-                    banner_is_alert(banner),
-                )),
-                _ => None,
-            };
-            let banner_width = banner.as_ref().map(|(words, alert)| {
-                let galley = ui.painter().layout_no_wrap(
-                    words.clone(),
-                    font(&TextStyle::Body),
-                    colour(COLOURS.text),
-                );
-                let sign = if *alert {
-                    BODY_POINTS + ITEM_SPACING_POINTS
-                } else {
-                    0.0
-                };
-                galley.size().x + sign
-            });
+            let banner = top_bar_banner(view);
+            let banner_width = banner
+                .as_ref()
+                .map(|(words, alert)| banner_full_width(ui, words, *alert));
             let kept = banner_width.map_or(0.0, |width| {
                 width.min(BANNER_KEPT_POINTS) + ITEM_SPACING_POINTS
             });
@@ -1044,40 +1023,86 @@ pub(crate) fn match_top_bar_with(
                 .response
                 .rect;
             let free_left = left_used.right().min(left_rect.right()) + ITEM_SPACING_POINTS;
-            let gap = free_right - free_left;
             if let (Some((words, alert)), Some(full_width)) = (banner, banner_width)
-                && gap > 0.0
+                && let Some(banner_rect) = banner_place(bar, free_left, free_right, full_width)
             {
-                let width = full_width.min(gap);
-                let banner_left = (bar.center().x - width / 2.0)
-                    .min(free_right - width)
-                    .max(free_left);
-                let banner_rect = Rect::from_min_max(
-                    egui::pos2(banner_left, bar.top()),
-                    egui::pos2(banner_left + width, bar.bottom()),
-                );
-                ui.scope_builder(
-                    UiBuilder::new()
-                        .max_rect(banner_rect)
-                        .layout(Layout::left_to_right(Align::Center)),
-                    |ui| {
-                        ui.set_clip_rect(banner_rect);
-                        let colour_of_words = if alert {
-                            let _ = warning_sign(ui);
-                            colour(COLOURS.warning)
-                        } else {
-                            colour(COLOURS.text)
-                        };
-                        ui.add(
-                            egui::Label::new(RichText::new(words).color(colour_of_words))
-                                .truncate(),
-                        );
-                    },
-                );
+                show_banner(ui, banner_rect, words, alert);
             }
         })
         .response;
     (bar, icon_pressed)
+}
+
+/// The top bar's banner in a match (section 10.1, "Banner"): its words and
+/// whether it is an alert. `None` outside a match and with no banner.
+fn top_bar_banner(view: &View<'_>) -> Option<(String, bool)> {
+    match (&view.place, &view.online.banner) {
+        (Place::Match(in_match), Some(banner)) => Some((
+            banner_text(
+                banner,
+                &view.online.waiting_for,
+                in_match.players.len(),
+                |slot| match_name(in_match, slot),
+            ),
+            banner_is_alert(banner),
+        )),
+        _ => None,
+    }
+}
+
+/// The width the whole banner takes: its words on one line, and its
+/// warning sign when it is an alert.
+fn banner_full_width(ui: &Ui, words: &str, alert: bool) -> f32 {
+    let galley = ui.painter().layout_no_wrap(
+        words.to_string(),
+        font(&TextStyle::Body),
+        colour(COLOURS.text),
+    );
+    let sign = if alert {
+        BODY_POINTS + ITEM_SPACING_POINTS
+    } else {
+        0.0
+    };
+    galley.size().x + sign
+}
+
+/// Where the banner stands in `bar` (Q321): between the end of the left
+/// group, `free_left`, and the start of the right group, `free_right`;
+/// centred in the bar where it fits, and no wider than the gap, so it never
+/// covers either group. `None` when there is no gap.
+fn banner_place(bar: Rect, free_left: f32, free_right: f32, full_width: f32) -> Option<Rect> {
+    let gap = free_right - free_left;
+    if gap <= 0.0 {
+        return None;
+    }
+    let width = full_width.min(gap);
+    let banner_left = (bar.center().x - width / 2.0)
+        .min(free_right - width)
+        .max(free_left);
+    Some(Rect::from_min_max(
+        egui::pos2(banner_left, bar.top()),
+        egui::pos2(banner_left + width, bar.bottom()),
+    ))
+}
+
+/// Draws the banner in `rect`, cut with an ellipsis where it does not fit:
+/// an alert behind its warning sign and in the warning colour.
+fn show_banner(ui: &mut Ui, rect: Rect, words: String, alert: bool) {
+    ui.scope_builder(
+        UiBuilder::new()
+            .max_rect(rect)
+            .layout(Layout::left_to_right(Align::Center)),
+        |ui| {
+            ui.set_clip_rect(rect);
+            let colour_of_words = if alert {
+                let _ = warning_sign(ui);
+                colour(COLOURS.warning)
+            } else {
+                colour(COLOURS.text)
+            };
+            ui.add(egui::Label::new(RichText::new(words).color(colour_of_words)).truncate());
+        },
+    );
 }
 
 // ---------------------------------------------------------------------------
