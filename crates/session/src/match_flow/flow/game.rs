@@ -189,6 +189,66 @@ pub(super) fn note_who_went_out(state: &MatchState, players: &mut [Player], how:
     }
 }
 
+/// The players of a match as it starts (section 7.3), in slot order: one
+/// per player of `state`, each with what the lobby's seat of that slot
+/// holds. `builders` is that of [`Match::begin`].
+fn players_at_start(
+    state: &MatchState,
+    lobby: &LobbyState,
+    builders: Option<[AiBuilder; 2]>,
+) -> Vec<Player> {
+    state
+        .players
+        .iter()
+        .map(|player| {
+            let seat = lobby.seats.iter().find(|seat| seat.slot == player.slot.0);
+            let kind = seat.map_or(SeatKind::Empty, |seat| seat.kind);
+            let own_builder = builders
+                .and_then(|builders| builders.get(usize::from(player.slot.0 % 2)).copied())
+                .unwrap_or(lobby.settings.ai_builder);
+            Player {
+                slot: player.slot,
+                team: player.team,
+                kind,
+                name: seat.map(|seat| seat.name.clone()).unwrap_or_default(),
+                colour: seat.map_or(0, |seat| seat.colour),
+                // Section 13.3: "0 for a person".
+                builder: if kind == SeatKind::Ai {
+                    own_builder
+                } else {
+                    AiBuilder::Random
+                },
+                // Section 7.3: "Every player's battle speed is 1 at
+                // Start."
+                speed: BattleSpeed::X1,
+                wants_rematch: kind == SeatKind::Ai,
+                gone: None,
+                last_round: LastRound::default(),
+                went_out: None,
+                points: 0,
+            }
+        })
+        .collect()
+}
+
+/// Section 13.3: the seats of the match file, one per player of the match,
+/// in slot order.
+fn file_seats(players: &[Player]) -> Vec<FileSeat> {
+    players
+        .iter()
+        .map(|player| FileSeat {
+            slot: player.slot.0,
+            team: player.team.0,
+            kind: player.kind,
+            colour: player.colour,
+            builder: player.builder,
+            // Section 13.3, field 6: the name the match showed for the
+            // seat (A133).
+            name: player.name.clone(),
+        })
+        .collect()
+}
+
 /// A number of milliseconds as a timer counts it: more than a timer can hold
 /// ends any timer.
 pub(super) fn timer_ms(elapsed_ms: u64) -> u32 {
@@ -199,7 +259,8 @@ impl Match {
     /// `Start` (section 7.3): the match of `lobby` with the ID `match_id`,
     /// in its first phase. `builders` gives the AI seats with an even slot
     /// its first builder and those with an odd slot its second (sections
-    /// 13.5 and 16.9); otherwise an AI seat uses the lobby's setting. `None` when the lobby's layout is not one of the game's.
+    /// 13.5 and 16.9); otherwise an AI seat uses the lobby's setting. `None`
+    /// when the lobby's layout is not one of the game's.
     pub(super) fn begin(
         ctx: &mut Ctx<'_>,
         mode: PlayMode,
@@ -211,52 +272,14 @@ impl Match {
         let layout = LayoutId::from_number(lobby.layout)?;
         let walls = walls_in_use(layout, lobby.settings.walls, &match_id);
         let state = new_match_with(layout, walls, lobby.settings.rules());
-        let players: Vec<Player> = state
-            .players
-            .iter()
-            .map(|player| {
-                let seat = lobby.seats.iter().find(|seat| seat.slot == player.slot.0);
-                let kind = seat.map_or(SeatKind::Empty, |seat| seat.kind);
-                let own_builder = builders
-                    .and_then(|builders| builders.get(usize::from(player.slot.0 % 2)).copied())
-                    .unwrap_or(lobby.settings.ai_builder);
-                Player {
-                    slot: player.slot,
-                    team: player.team,
-                    kind,
-                    name: seat.map(|seat| seat.name.clone()).unwrap_or_default(),
-                    colour: seat.map_or(0, |seat| seat.colour),
-                    // Section 13.3: "0 for a person".
-                    builder: if kind == SeatKind::Ai {
-                        own_builder
-                    } else {
-                        AiBuilder::Random
-                    },
-                    // Section 7.3: "Every player's battle speed is 1 at
-                    // Start."
-                    speed: BattleSpeed::X1,
-                    wants_rematch: kind == SeatKind::Ai,
-                    gone: None,
-                    last_round: LastRound::default(),
-                    went_out: None,
-                    points: 0,
-                }
-            })
-            .collect();
-        let seats = players
-            .iter()
-            .map(|player| FileSeat {
-                slot: player.slot.0,
-                team: player.team.0,
-                kind: player.kind,
-                colour: player.colour,
-                builder: player.builder,
-                // Section 13.3, field 6: the name the match showed for the
-                // seat (A133).
-                name: player.name.clone(),
-            })
-            .collect();
-        let record = MatchRecord::start(&ctx.config.game_version, match_id, &lobby, walls, seats);
+        let players = players_at_start(&state, &lobby, builders);
+        let record = MatchRecord::start(
+            &ctx.config.game_version,
+            match_id,
+            &lobby,
+            walls,
+            file_seats(&players),
+        );
         let started = EventKind::MatchStarted {
             layout: lobby.layout,
             walls: lobby.settings.walls,
@@ -646,15 +669,12 @@ impl Match {
     /// Whether the local player may still commit in a phase of `kind`: a
     /// person who is in the match, in that phase, before their commitment.
     pub(super) fn local_may_commit(&self, kind: PhaseKind) -> bool {
-        let exchange = match &self.phase {
-            MatchPhase::Ban(ban) => &ban.exchange,
-            MatchPhase::Build(build) => &build.exchange,
-            MatchPhase::Fight(_) | MatchPhase::GameOver(_) => return false,
-        };
-        exchange.kind == kind
-            && !exchange.has_committed(self.local_slot)
-            && self.local_is_person()
-            && !self.is_out(self.local_slot)
+        self.exchange().is_some_and(|exchange| {
+            exchange.kind == kind
+                && !exchange.has_committed(self.local_slot)
+                && self.local_is_person()
+                && !self.is_out(self.local_slot)
+        })
     }
 
     /// Carries out one command of the local player in a match, or refuses

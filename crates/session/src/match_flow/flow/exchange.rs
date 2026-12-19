@@ -52,6 +52,22 @@ enum Applied {
     Bans(Vec<UnitKind>),
 }
 
+/// What going through the revealed plans of a phase gave (R7.9).
+#[derive(Default)]
+struct Revealed {
+    /// The players whose plan is invalid (R7.11), in slot order.
+    invalid: Vec<Slot>,
+    /// R7.9 and R16.6: the nonce of every round plan that was applied, with
+    /// its player, in slot order.
+    nonces: Vec<(Slot, Nonce)>,
+    /// The kinds of every valid ban list, each with the player who named
+    /// it, in slot order: what the Draft/ban screen shows.
+    bans: Vec<RevealedBan>,
+    /// Every valid ban list, in slot order: what the vote goes over
+    /// (R16.10).
+    ban_lists: Vec<Vec<UnitKind>>,
+}
+
 impl Exchange {
     /// The exchange of a phase that just started, with its timer at
     /// `timer_ms`, or with no timer.
@@ -81,7 +97,7 @@ impl Exchange {
 
 impl Match {
     /// The plan exchange of the phase the match is in, if it has one.
-    fn exchange(&self) -> Option<&Exchange> {
+    pub(super) fn exchange(&self) -> Option<&Exchange> {
         match &self.phase {
             MatchPhase::Ban(ban) => Some(&ban.exchange),
             MatchPhase::Build(build) => Some(&build.exchange),
@@ -104,6 +120,21 @@ impl Match {
             .iter()
             .map(|player| player.slot)
             .filter(|slot| !self.is_out(*slot))
+            .collect()
+    }
+
+    /// The slots of the seats of `kind` still in the match that have not
+    /// committed in `exchange`, in slot order: the people a phase waits
+    /// for, or the AI seats that lock in after them (section 8.12).
+    fn yet_to_commit(&self, exchange: &Exchange, kind: SeatKind) -> Vec<Slot> {
+        self.players
+            .iter()
+            .filter(|player| {
+                player.kind == kind
+                    && !self.is_out(player.slot)
+                    && !exchange.has_committed(player.slot)
+            })
+            .map(|player| player.slot)
             .collect()
     }
 
@@ -141,23 +172,22 @@ impl Match {
         if !self.lobby.settings.last_player_timer {
             return;
         }
-        let people: Vec<Slot> = self
+        let Some(exchange) = self.exchange() else {
+            return;
+        };
+        if exchange.kind != PhaseKind::Build || exchange.last_player_timer {
+            return;
+        }
+        let people = self
             .players
             .iter()
             .filter(|player| player.kind == SeatKind::Person && !self.is_out(player.slot))
-            .map(|player| player.slot)
-            .collect();
-        let Some(exchange) = self.exchange_mut() else {
-            return;
-        };
-        if exchange.kind != PhaseKind::Build || exchange.last_player_timer || people.len() < 2 {
-            return;
-        }
-        let waiting = people
-            .iter()
-            .filter(|slot| !exchange.has_committed(**slot))
             .count();
-        if waiting == 1 {
+        let waiting = self.yet_to_commit(exchange, SeatKind::Person).len();
+        if people >= 2
+            && waiting == 1
+            && let Some(exchange) = self.exchange_mut()
+        {
             exchange.last_player_timer = true;
             exchange.timer_left_ms = Some(
                 exchange
@@ -217,24 +247,32 @@ impl Match {
                 plan,
             });
         }
-        let message = Message::Commit(wire::Commit {
-            from: slot.0,
-            round,
-            attempt: 0,
-            phase: kind,
-            commitment,
-        });
-        if self.is_said(slot) {
+        self.seat_says(
+            ctx,
+            slot,
+            Message::Commit(wire::Commit {
+                from: slot.0,
+                round,
+                attempt: 0,
+                phase: kind,
+                commitment,
+            }),
+        );
+    }
+
+    /// A message of the plan exchange from the seat in `slot` of this
+    /// client, the local player's or an AI's: it is handed in as every such
+    /// message is when it arrives, and said to the other clients if a
+    /// person sits there. An AI seat's is only handed in: nobody listens to
+    /// it (section 4.3).
+    fn seat_says(&mut self, ctx: &mut Ctx<'_>, slot: Slot, message: Message) {
+        let said = self
+            .player(slot)
+            .is_some_and(|player| player.kind == SeatKind::Person);
+        if said {
             ctx.outgoing.push(message.clone());
         }
         self.hear(ctx, &message);
-    }
-
-    /// Whether a message of the seat in `slot` is said to other clients: a
-    /// person's is, an AI seat's is only handed in (section 4.3).
-    fn is_said(&self, slot: Slot) -> bool {
-        self.player(slot)
-            .is_some_and(|player| player.kind == SeatKind::Person)
     }
 
     /// R7.8: a `Commit` arrived. The first one of a player stands: "after
@@ -356,24 +394,11 @@ impl Match {
             return false;
         };
         let kind = exchange.kind;
-        let waiting_for_a_person = self.players.iter().any(|player| {
-            player.kind == SeatKind::Person
-                && !self.is_out(player.slot)
-                && !exchange.has_committed(player.slot)
-        });
+        let waiting_for_a_person = !self.yet_to_commit(exchange, SeatKind::Person).is_empty();
         if waiting_for_a_person {
             return false;
         }
-        let to_commit: Vec<Slot> = self
-            .players
-            .iter()
-            .filter(|player| {
-                player.kind == SeatKind::Ai
-                    && !self.is_out(player.slot)
-                    && !exchange.has_committed(player.slot)
-            })
-            .map(|player| player.slot)
-            .collect();
+        let to_commit = self.yet_to_commit(exchange, SeatKind::Ai);
         for slot in &to_commit {
             let plan = match kind {
                 PhaseKind::Build => {
@@ -422,18 +447,18 @@ impl Match {
             if self.is_out(slot) {
                 continue;
             }
-            let message = Message::Reveal(wire::Reveal {
-                from: secret.slot,
-                round,
-                attempt: 0,
-                phase: kind,
-                nonce: secret.nonce,
-                plan: secret.plan,
-            });
-            if self.is_said(slot) {
-                ctx.outgoing.push(message.clone());
-            }
-            self.hear(ctx, &message);
+            self.seat_says(
+                ctx,
+                slot,
+                Message::Reveal(wire::Reveal {
+                    from: secret.slot,
+                    round,
+                    attempt: 0,
+                    phase: kind,
+                    nonce: secret.nonce,
+                    plan: secret.plan,
+                }),
+            );
         }
     }
 
@@ -455,12 +480,56 @@ impl Match {
             }
             PhaseKind::Ban | PhaseKind::Replay => self.record.set_bans(reveals.clone()),
         }
+        let revealed = self.apply_reveals(ctx, kind, round, &reveals, &commitments);
 
-        let mut invalid = Vec::new();
-        let mut nonces = Vec::new();
-        let mut bans = Vec::new();
-        let mut ban_lists = Vec::new();
-        for reveal in &reveals {
+        // R16.10: the vote over every valid list decides the banned set; in
+        // a duel that is every named kind (R8.29).
+        if kind != PhaseKind::Build {
+            let banned = match_bans(
+                &self.match_id,
+                &revealed.ban_lists,
+                self.state.players.len(),
+            );
+            apply_bans(&mut self.state, &banned);
+        }
+
+        // R7.11: "every player whose plan is invalid forfeits ... The battle
+        // is not run."
+        if !revealed.invalid.is_empty() {
+            self.forfeit(ctx, &revealed.invalid, OutReason::InvalidPlan);
+            if self.is_over() {
+                return;
+            }
+        }
+        match kind {
+            PhaseKind::Build if revealed.invalid.is_empty() => {
+                self.begin_battle(ctx, round, 0, revealed.nonces);
+            }
+            // With more than two players a match can go on after an invalid
+            // plan, and the spec does not say how (the first milestone has
+            // two). The battle is not run; read literally, the round is
+            // over, so every client goes on to the next build phase by
+            // itself: all hold the same bytes and reach the same verdict.
+            PhaseKind::Build => self.enter_build(ctx),
+            PhaseKind::Ban | PhaseKind::Replay => self.show_bans(ctx, revealed.bans),
+        }
+    }
+
+    /// R7.9: goes through the revealed plans of a phase, in slot order:
+    /// each is checked against its player's commitment, decoded, validated
+    /// and applied ([`Match::check_and_apply`]), and written to the log as
+    /// `plan_revealed` or `plan_invalid`. A ban list is only gathered: the
+    /// vote applies them (R16.10).
+    fn apply_reveals(
+        &mut self,
+        ctx: &mut Ctx<'_>,
+        kind: PhaseKind,
+        round: u32,
+        reveals: &[FilePlan],
+        commitments: &[(Slot, Commitment)],
+    ) -> Revealed {
+        let mut revealed = Revealed::default();
+        for reveal in reveals {
             let slot = Slot(reveal.slot);
             let commitment = commitments
                 .iter()
@@ -468,7 +537,7 @@ impl Match {
                 .map(|(_, commitment)| *commitment);
             match self.check_and_apply(kind, round, commitment, reveal) {
                 Ok(Applied::Plan { plan, gold_after }) => {
-                    nonces.push((slot, reveal.nonce));
+                    revealed.nonces.push((slot, reveal.nonce));
                     self.log(
                         ctx,
                         EventKind::PlanRevealed {
@@ -479,11 +548,13 @@ impl Match {
                     );
                 }
                 Ok(Applied::Bans(kinds)) => {
-                    bans.extend(kinds.iter().map(|kind| RevealedBan { slot, kind: *kind }));
-                    ban_lists.push(kinds);
+                    revealed
+                        .bans
+                        .extend(kinds.iter().map(|kind| RevealedBan { slot, kind: *kind }));
+                    revealed.ban_lists.push(kinds);
                 }
                 Err((reason, index)) => {
-                    invalid.push(slot);
+                    revealed.invalid.push(slot);
                     self.log(
                         ctx,
                         EventKind::PlanInvalid {
@@ -495,46 +566,25 @@ impl Match {
                 }
             }
         }
+        revealed
+    }
 
-        // R16.10: the vote over every valid list decides the banned set; in
-        // a duel that is every named kind (R8.29).
-        if kind != PhaseKind::Build {
-            let banned = match_bans(&self.match_id, &ban_lists, self.state.players.len());
-            apply_bans(&mut self.state, &banned);
-        }
-
-        // R7.11: "every player whose plan is invalid forfeits ... The battle
-        // is not run."
-        if !invalid.is_empty() {
-            self.forfeit(ctx, &invalid, OutReason::InvalidPlan);
-            if self.is_over() {
-                return;
-            }
-        }
-        match kind {
-            PhaseKind::Build if invalid.is_empty() => self.begin_battle(ctx, round, 0, nonces),
-            // With more than two players a match can go on after an invalid
-            // plan, and the spec does not say how (the first milestone has
-            // two). The battle is not run; read literally, the round is
-            // over, so every client goes on to the next build phase by
-            // itself: all hold the same bytes and reach the same verdict.
-            PhaseKind::Build => self.enter_build(ctx),
-            PhaseKind::Ban | PhaseKind::Replay => {
-                // "bans_revealed ... the ban phase ends": written when the
-                // bans are applied; the 2 s of showing them follow.
-                self.log(
-                    ctx,
-                    EventKind::BansRevealed {
-                        banned: self.state.banned.clone(),
-                    },
-                );
-                if let MatchPhase::Ban(ban) = &mut self.phase {
-                    ban.shown = Some(ShownBans {
-                        bans,
-                        left_ms: FLOW_CONSTANTS.show_bans_ms,
-                    });
-                }
-            }
+    /// R7.9: the bans are applied, and the ban phase shows every player's
+    /// for 2 s before the first build phase.
+    fn show_bans(&mut self, ctx: &mut Ctx<'_>, bans: Vec<RevealedBan>) {
+        // "bans_revealed ... the ban phase ends": written when the bans are
+        // applied; the 2 s of showing them follow.
+        self.log(
+            ctx,
+            EventKind::BansRevealed {
+                banned: self.state.banned.clone(),
+            },
+        );
+        if let MatchPhase::Ban(ban) = &mut self.phase {
+            ban.shown = Some(ShownBans {
+                bans,
+                left_ms: FLOW_CONSTANTS.show_bans_ms,
+            });
         }
     }
 
