@@ -86,6 +86,10 @@ struct PackDraw {
     /// How far it is drawn from its place, in world units: a drag's offset.
     offset: [f32; 2],
     style: PackStyle,
+    /// Whether it is an opponent's pack on a round robin's board, whose
+    /// centre is turned: its units stand turned about that centre too
+    /// (R16.6).
+    turned: bool,
 }
 
 impl PackDraw {
@@ -96,9 +100,18 @@ impl PackDraw {
 
     /// Where its units are drawn.
     fn unit_centres(&self) -> impl Iterator<Item = [f32; 2]> + '_ {
+        let centre = point(self.centre);
         pack_unit_positions(self.kind, self.centre, self.rotated)
             .into_iter()
-            .map(|p| add(point(p), self.offset))
+            .map(move |p| {
+                let p = point(p);
+                let at = if self.turned {
+                    [2.0 * centre[0] - p[0], 2.0 * centre[1] - p[1]]
+                } else {
+                    p
+                };
+                add(at, self.offset)
+            })
     }
 
     /// Its units' IDs, in the order of [`PackDraw::unit_centres`]: unit
@@ -120,6 +133,9 @@ fn packs_of(scene: &PlanningScene<'_>) -> Vec<PackDraw> {
             rotated: pack.rotated,
             offset: [0.0, 0.0],
             style: PackStyle::Plain,
+            turned: scene
+                .board
+                .is_some_and(|board| board.opponent == player.slot),
         })
     });
     let draft = scene.draft.packs.iter().filter_map(|pack| {
@@ -139,6 +155,7 @@ fn packs_of(scene: &PlanningScene<'_>) -> Vec<PackDraw> {
             rotated: pack.rotated,
             offset: drag.map_or([0.0, 0.0], |drag| point(drag.delta)),
             style,
+            turned: false,
         })
     });
     locked.chain(draft).collect()
@@ -148,9 +165,28 @@ fn packs_of(scene: &PlanningScene<'_>) -> Vec<PackDraw> {
 /// scene's match state, with the draft plan's packs placed for its owner
 /// and the techs it buys owned, as they stand. An entry of the draft with no
 /// kind or tech is left out, as the plan check would refuse it.
+///
+/// On a round robin's board (R16.6) the opponent's packs go back to where
+/// their plans put them, since the battle turns units, not packs, and the
+/// opponent is in the battle: a copy of a player who is out still fights,
+/// and one who is out and no copy has no pack in the scene.
 pub(super) fn with_draft(scene: &PlanningScene<'_>) -> MatchState {
     let mut state = scene.match_state.clone();
     let round = state.round;
+    if let Some(board) = scene.board {
+        let row = layout(state.layout);
+        for player in &mut state.players {
+            if player.slot == board.opponent {
+                player.out = false;
+                for pack in &mut player.packs {
+                    pack.centre = Vec2 {
+                        x: row.arena_width - pack.centre.x,
+                        y: row.arena_height - pack.centre.y,
+                    };
+                }
+            }
+        }
+    }
     let Some(owner) = state
         .players
         .iter_mut()
@@ -250,7 +286,16 @@ pub(super) fn paint(
     arena: &ArenaPlan,
 ) {
     let packs = packs_of(scene);
-    let targets = memory.first_targets(with_draft(scene)).to_vec();
+    // R16.6: on a round robin's board the army of board seat 1 is turned.
+    let seat_1 = scene.board.map(|board| {
+        if board.local_seat_1 {
+            scene.owner
+        } else {
+            board.opponent
+        }
+    });
+    let local_turned = scene.board.is_some_and(|board| board.local_seat_1);
+    let targets = memory.first_targets(with_draft(scene), seat_1).to_vec();
     let centres = drawn_centres(&packs);
     let centre_of = |unit: UnitId| {
         centres
@@ -276,7 +321,16 @@ pub(super) fn paint(
         for (id, centre) in pack.unit_ids().zip(pack.unit_centres()) {
             let target = target_of(&targets, id).and_then(|first| centre_of(first.target));
             let facing = planned_facing(centre, target, up, arena.centre());
-            memory.face(id, facing);
+            // The battle of a player in board seat 1 is this frame turned
+            // a half turn, and so is the way a unit faces in it.
+            memory.face(
+                id,
+                if local_turned {
+                    [-facing[0], -facing[1]]
+                } else {
+                    facing
+                },
+            );
             let unit = UnitAt {
                 kind: pack.kind,
                 centre,
@@ -302,7 +356,8 @@ pub(super) fn paint(
         .iter()
         .filter(|pack| scene.selection.contains(&pack.id))
     {
-        for (target, share) in focus_of(pack, &targets) {
+        let ids: Vec<UnitId> = pack.unit_ids().take(pack.unit_centres().count()).collect();
+        for (target, share) in focus_of(pack.id, &ids, &targets) {
             if let Some(target) = packs.iter().find(|each| each.id == target) {
                 let from = canvas.screen_box(&pack.bounds());
                 let to = canvas.screen_box(&target.bounds());
@@ -319,21 +374,19 @@ pub(super) fn paint(
     }
 }
 
-/// Section 10.5 (UI17): the packs `pack`'s units target first, each with
-/// the share of its units that target it, in the order of their first
-/// targeting unit. A unit of the same pack is never one, as targets are
-/// enemies.
-fn focus_of(pack: &PackDraw, targets: &[FirstTarget]) -> Vec<(PackId, f32)> {
-    let ids: Vec<UnitId> = pack.unit_ids().take(pack.unit_centres().count()).collect();
+/// Section 10.5 (UI17): the packs that the units `ids` of the pack `own`
+/// target first, each with the share of those units that target it, in the
+/// order of their first targeting unit.
+pub(super) fn focus_of(own: PackId, ids: &[UnitId], targets: &[FirstTarget]) -> Vec<(PackId, f32)> {
     let mut counts: Vec<(PackId, u32)> = Vec::new();
-    for &id in &ids {
+    for &id in ids {
         let Some(first) = target_of(targets, id) else {
             continue;
         };
-        let Some(target) = target_of_any(targets, first.target) else {
+        let Some(target) = pack_of(targets, first.target) else {
             continue;
         };
-        if target == pack.id {
+        if target == own {
             continue;
         }
         match counts.iter_mut().find(|(each, _)| *each == target) {
@@ -349,7 +402,7 @@ fn focus_of(pack: &PackDraw, targets: &[FirstTarget]) -> Vec<(PackId, f32)> {
 }
 
 /// The pack of `unit`, a unit of the battle the first targets come from.
-fn target_of_any(targets: &[FirstTarget], unit: UnitId) -> Option<PackId> {
+fn pack_of(targets: &[FirstTarget], unit: UnitId) -> Option<PackId> {
     let index = targets.binary_search_by_key(&unit, |each| each.unit).ok()?;
     Some(targets[index].pack)
 }

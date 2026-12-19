@@ -62,6 +62,7 @@ pub use data::Wall;
 pub use data::WallLayoutId;
 pub use movement::FirstTarget;
 pub use movement::first_targets;
+pub use movement::first_targets_on_board;
 pub use num::Fx;
 pub use num::PackId;
 pub use num::ProjectileId;

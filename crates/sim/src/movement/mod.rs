@@ -8,5 +8,6 @@ mod walk;
 
 pub use first_targets::FirstTarget;
 pub use first_targets::first_targets;
+pub use first_targets::first_targets_on_board;
 pub(crate) use targeting::choose_targets;
 pub(crate) use walk::move_units;

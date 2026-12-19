@@ -5,9 +5,10 @@
 //! and 12.9).
 
 use super::choose_targets;
-use crate::num::{PackId, UnitId};
+use crate::field::build_fields;
+use crate::num::{PackId, Slot, UnitId, Vec2};
 use crate::rules::MatchState;
-use crate::state::{TickFrame, create_battle, fields_step};
+use crate::state::{BattleState, TickFrame, create_battle, fields_step};
 
 /// One unit's first target.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -28,7 +29,35 @@ pub struct FirstTarget {
 /// draws a random number, so the round seed does not matter, and none is
 /// taken.
 pub fn first_targets(match_state: &MatchState) -> Vec<FirstTarget> {
+    targets_after_step_2(create_battle(match_state, 0))
+}
+
+/// R17.16 in a round robin: the first targets on the board that R16.6
+/// creates from `match_state`, which holds the pair's two players (or the
+/// player and the copy, as a player who is not out): the battle of R8.14
+/// with every unit of `seat_1`, the player in board seat 1, turned a half
+/// turn about the arena's centre, and the fields built from where the units
+/// then stand.
+pub fn first_targets_on_board(match_state: &MatchState, seat_1: Slot) -> Vec<FirstTarget> {
     let mut state = create_battle(match_state, 0);
+    let (width, height) = (state.arena_width, state.arena_height);
+    for unit in &mut state.units {
+        if unit.owner == seat_1 {
+            unit.pos = Vec2 {
+                x: width - unit.pos.x,
+                y: height - unit.pos.y,
+            };
+            unit.start_pos = unit.pos;
+            unit.anchor = unit.pos;
+        }
+    }
+    build_fields(&mut state);
+    targets_after_step_2(state)
+}
+
+/// The targets the units of `state`, a battle at tick 0, hold after steps 1
+/// and 2 of its first tick.
+fn targets_after_step_2(mut state: BattleState) -> Vec<FirstTarget> {
     let mut frame = TickFrame::default();
     // As in `step_with`: step 1, the grid of the positions at the start of
     // the tick, step 2.
@@ -50,7 +79,7 @@ pub fn first_targets(match_state: &MatchState) -> Vec<FirstTarget> {
 mod tests {
     use super::*;
     use crate::data::{LayoutId, UnitKind, WallLayoutId};
-    use crate::num::{Slot, TeamId};
+    use crate::num::{Slot, TeamId, Vec2};
     use crate::rules::{MatchRules, PlacedPack, PlayerState};
     use crate::state::{TickFrame, create_battle, step};
     use crate::testing::{SLOT_1, point};
@@ -200,6 +229,60 @@ mod tests {
                 .collect();
             assert_eq!(targets, pairs(&first_targets(&state)), "seed {seed}");
         }
+    }
+
+    #[test]
+    fn ac94_first_targets_in_a_free_for_all() {
+        let mut state = armies(0);
+        state.layout = LayoutId::Ffa4;
+        for (slot, x, y) in [(2u8, 2_400, 2_300), (3, 2_500, 500)] {
+            let id = (u32::from(slot) << 24) | 1;
+            state
+                .players
+                .push(player(slot, vec![placed(UnitKind::Dragoon, x, y, id)]));
+        }
+        let first = first_targets(&state);
+        assert_eq!(pairs(&first), after_first_tick(&state));
+        assert!(first.iter().any(|each| each.unit.0 >> 24 == 3));
+    }
+
+    #[test]
+    fn r17_16_on_a_board_seat_1_is_turned_unit_by_unit() {
+        // The board as R16.6 creates it: both players plan in seat 0's
+        // place, and seat 1's units are turned.
+        let mut state = armies(1);
+        state.players[1].packs = vec![
+            placed(UnitKind::Ranger, 300, 800, SLOT_1 | 1),
+            placed(UnitKind::Bruiser, 600, 1_500, SLOT_1 | 4),
+        ];
+        let mut board = create_battle(&state, 7);
+        let (width, height) = (board.arena_width, board.arena_height);
+        for unit in &mut board.units {
+            if unit.owner == Slot(1) {
+                unit.pos = Vec2 {
+                    x: width - unit.pos.x,
+                    y: height - unit.pos.y,
+                };
+                unit.start_pos = unit.pos;
+                unit.anchor = unit.pos;
+            }
+        }
+        crate::field::build_fields(&mut board);
+        let mut frame = TickFrame::default();
+        step(&mut board, &mut frame);
+        let fought: Vec<(UnitId, UnitId)> = board
+            .units
+            .iter()
+            .map(|unit| (unit.id, unit.target))
+            .collect();
+        let first = first_targets_on_board(&state, Slot(1));
+        assert_eq!(pairs(&first), fought);
+        assert!(first.iter().all(|each| each.target != UnitId(0)));
+        assert_ne!(
+            pairs(&first),
+            pairs(&first_targets(&state)),
+            "the turn matters"
+        );
     }
 
     #[test]

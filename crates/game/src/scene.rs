@@ -5,7 +5,9 @@
 //! references out of the view.
 
 use camera::{CameraInput, CameraSettings, WorldPoint, WorldRect};
-use render::frame::{BattleScene, DebugViews, Drag, PlanningColours, PlanningScene, World};
+use render::frame::{
+    BattleScene, DebugViews, Drag, PlanningBoard, PlanningColours, PlanningScene, World,
+};
 use session::view::{
     BattleView, BuildStage, BuildView, MatchView, PhaseView, Place, PlayMode, ResultView, View,
 };
@@ -230,6 +232,7 @@ pub fn world<'a>(
             let mut planning = planning_scene(in_match, build, overlay);
             if let Some(state) = shown.planning {
                 planning.match_state = state;
+                planning.board = planning_board(in_match);
             }
             (
                 render::frame::Scene::Planning(planning),
@@ -272,6 +275,24 @@ pub fn world<'a>(
     })
 }
 
+/// Section 16.8: the local player's board of a round robin, as the Build
+/// screen's field shows it; `None` for a player with no board this round.
+fn planning_board(in_match: &MatchView<'_>) -> Option<PlanningBoard> {
+    let local = in_match.local_slot;
+    let robin = in_match.round_robin.as_deref()?;
+    // R16.4 and R16.5: the pair in which the local player fights as
+    // themselves: on board seat 0, or on board seat 1 when that is no copy.
+    let pair = robin
+        .pairs
+        .iter()
+        .find(|pair| pair.seat0 == local || (pair.seat1 == local && !pair.copy))?;
+    let local_seat_1 = pair.seat0 != local;
+    Some(PlanningBoard {
+        opponent: if local_seat_1 { pair.seat0 } else { pair.seat1 },
+        local_seat_1,
+    })
+}
+
 /// Per slot, the team entry its units are drawn with; 0 for a slot with no
 /// player.
 fn team_entries(in_match: &MatchView<'_>) -> [u8; Slot::COUNT] {
@@ -299,6 +320,7 @@ fn planning_scene<'a>(
         draft_movable: build.stage == BuildStage::Planning,
         selection: &overlay.selection,
         ranges: &overlay.ranges,
+        board: None,
         drag: overlay.drag.as_ref().map(|drag| Drag {
             packs: &drag.packs,
             delta: drag.delta,

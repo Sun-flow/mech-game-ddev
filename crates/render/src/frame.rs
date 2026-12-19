@@ -105,12 +105,31 @@ pub struct PlanningScene<'a> {
     /// one pack overlap only their outer edge is drawn. They follow a
     /// dragged pack.
     pub ranges: &'a [(PackId, Fx, Fx)],
+    /// In a round robin, the board the field shows (section 16.8); `None`
+    /// in every other mode.
+    pub board: Option<PlanningBoard>,
     /// The packs being dragged with the mouse, while a drag is under way.
     pub drag: Option<Drag<'a>>,
     /// Whether the grid is shown: lines every 10.
     pub grid: bool,
     /// The interface colours this scene is drawn with.
     pub colours: PlanningColours,
+}
+
+/// A round robin's board as the Build screen shows it (section 16.8): the
+/// local player's own board in their planning frame. The scene's match
+/// state holds the pair's two players, the opponent's packs each with its
+/// centre turned a half turn about the arena's centre.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct PlanningBoard {
+    /// The other player of the pair, or the player a copy is of. Each unit
+    /// of their packs is drawn where R16.6 places it, seen in the planning
+    /// frame: turned about the arena's centre from where its plan put it.
+    pub opponent: Slot,
+    /// Whether the local player takes board seat 1, whose army R16.6 turns
+    /// in the battle: the board is then the planning frame turned a half
+    /// turn.
+    pub local_seat_1: bool,
 }
 
 /// The three colours of the interface's theme that the Build screen's world

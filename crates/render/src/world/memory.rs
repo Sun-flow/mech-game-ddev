@@ -5,7 +5,9 @@
 
 use std::collections::HashMap;
 
-use sim::{BattleEvent, FirstTarget, MatchState, UnitId, first_targets};
+use sim::{
+    BattleEvent, FirstTarget, MatchState, Slot, UnitId, first_targets, first_targets_on_board,
+};
 
 use super::canvas::{fx, point};
 use crate::frame::BattleScene;
@@ -37,8 +39,9 @@ pub(super) struct Mark {
 /// state they were worked out from.
 #[derive(Default)]
 struct FirstTargets {
-    /// The match state with the draft plan in it.
-    of: Option<MatchState>,
+    /// The match state with the draft plan in it, and on a round robin's
+    /// board the player in board seat 1.
+    of: Option<(MatchState, Option<Slot>)>,
     /// Its units' first targets, in ascending unit ID.
     targets: Vec<FirstTarget>,
 }
@@ -69,12 +72,22 @@ impl Memory {
     }
 
     /// R17.16: the first targets of the units of `state`, in ascending unit
-    /// ID, worked out again only when `state` differs from the last one.
-    pub(super) fn first_targets(&mut self, state: MatchState) -> &[FirstTarget] {
+    /// ID, worked out again only when `state` or `seat_1` differs from the
+    /// last one. `seat_1` is the player in board seat 1 when `state` is a
+    /// round robin's board (R16.6).
+    pub(super) fn first_targets(
+        &mut self,
+        state: MatchState,
+        seat_1: Option<Slot>,
+    ) -> &[FirstTarget] {
         let cache = &mut self.first_targets;
-        if cache.of.as_ref() != Some(&state) {
-            cache.targets = first_targets(&state);
-            cache.of = Some(state);
+        let of = (state, seat_1);
+        if cache.of.as_ref() != Some(&of) {
+            cache.targets = match seat_1 {
+                Some(slot) => first_targets_on_board(&of.0, slot),
+                None => first_targets(&of.0),
+            };
+            cache.of = Some(of);
         }
         &cache.targets
     }
