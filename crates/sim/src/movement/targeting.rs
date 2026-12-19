@@ -205,12 +205,12 @@ mod tests {
 
     #[test]
     fn r8_3_the_search_reaches_attack_range_plus_50_and_no_further() {
-        // A Striker's range is 200: an enemy at exactly 250 is a candidate.
+        // A Striker's range is 160: an enemy at exactly 210 is a candidate.
         let mut state = battle(
             Vec::new(),
             vec![
                 unit(1, UnitKind::Striker, point(100, 100)),
-                unit(ENEMY_1, UnitKind::Chaff, point(350, 100)),
+                unit(ENEMY_1, UnitKind::Chaff, point(310, 100)),
             ],
         );
         run(&mut state);
@@ -221,16 +221,16 @@ mod tests {
             Vec::new(),
             vec![
                 unit(1, UnitKind::Striker, point(100, 100)),
-                unit(ENEMY_1, UnitKind::Chaff, point(350, 100)),
+                unit(ENEMY_1, UnitKind::Chaff, point(310, 100)),
             ],
         );
         state.units[1].pos.x += RAW_1;
         run(&mut state);
         assert_eq!(target_of(&state, 1), UnitId::NONE);
 
-        // With the Range tech the range is 240 and the search reaches 290.
+        // With the Range tech the range is 200 and the search reaches 250.
         give_techs(&mut state, 0, UnitKind::Striker, &[Tech::RangeBoost]);
-        state.units[1].pos = point(390, 100);
+        state.units[1].pos = point(350, 100);
         run(&mut state);
         assert_eq!(target_of(&state, 1), UnitId(ENEMY_1));
         state.units[0].target = UnitId::NONE;

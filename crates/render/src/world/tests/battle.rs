@@ -336,12 +336,12 @@ fn section_12_11_health_bars_follow_the_setting() {
 
 /// Section 10.6: "barriers as a ring at their radius with a second arc
 /// showing remaining barrier HP". The Shield's barrier has radius 80 and
-/// 2,500 HP (section 12.1); at half of it the arc runs from the top of the
+/// 3,500 HP (section 12.1); at half of it the arc runs from the top of the
 /// ring clockwise to its bottom, so on the right.
 #[test]
 fn section_10_6_a_barrier_is_a_ring_with_an_arc_for_its_hp() {
     let mut shield = unit(id(1, 1), UnitKind::Shield, [500.0, 500.0]);
-    shield.barrier_hp = Fx::from_int(1_250);
+    shield.barrier_hp = Fx::from_int(1_750);
     let state = battle(vec![shield]);
     let list = frame_of(&state, &[], 0.0, &settings());
     let centre = [500.0, 500.0];
@@ -609,6 +609,66 @@ fn section_10_6_a_hit_lightens_the_units_fill_for_100_ms() {
     assert_eq!(top_rgb_at(&over, [500.0, 501.0]), Some(orange));
 }
 
+/// Section 12.9: "An instant shot is a line 2 pixels wide from the
+/// attacker to the point where the shot ended, in the attacker's team
+/// colour, drawn for 150 ms and fading out over that time" (R8.11). The
+/// Sniper of slot 1 stands at (300, 300); the shot ended at (600, 300).
+fn shot_scene() -> (BattleState, [BattleEvent; 1]) {
+    let state = battle(vec![unit(id(1, 1), UnitKind::Sniper, [300.0, 300.0])]);
+    let shot = [BattleEvent::Shot {
+        attacker: id(1, 1),
+        end: at(600.0, 300.0),
+    }];
+    (state, shot)
+}
+
+#[test]
+fn section_12_9_an_instant_shot_is_a_line_2_pixels_wide_for_150_ms_that_fades() {
+    let (state, shot) = shot_scene();
+    let blue = entry_colour(2);
+    let mut painter = Painter::new();
+
+    let list = frame_at(&mut painter, &state, &shot, 1_000, &settings());
+    for (p, inside) in [
+        ([450.0, 300.0], true),
+        ([590.0, 300.9], true),
+        ([450.0, 301.1], false),
+        ([450.0, 298.9], false),
+        ([610.0, 300.0], false),
+    ] {
+        assert_eq!(top_rgb_at(&list, p) == Some(blue), inside, "{p:?}");
+    }
+    assert_eq!(top_at(&list, [450.0, 300.0]).map(|c| c.a), Some(255));
+
+    // Half way through it is half faded, and it is gone at 150 ms.
+    let half = frame_at(&mut painter, &state, &[], 1_075, &settings());
+    let faded = top_at(&half, [450.0, 300.0]).expect("still drawn");
+    assert_eq!(faded.rgb(), blue);
+    assert!((120..=135).contains(&faded.a), "{faded:?}");
+    let last = frame_at(&mut painter, &state, &[], 1_149, &settings());
+    assert!(top_at(&last, [450.0, 300.0]).is_some());
+    let gone = frame_at(&mut painter, &state, &[], 1_150, &settings());
+    assert_eq!(top_at(&gone, [450.0, 300.0]), None);
+}
+
+/// Section 12.9: "with reduced motion on it is drawn for the same time
+/// without fading".
+#[test]
+fn section_12_9_with_reduced_motion_an_instant_shot_is_drawn_150_ms_without_fading() {
+    let (state, shot) = shot_scene();
+    let mut calm = settings();
+    calm.reduced_motion = true;
+    let mut painter = Painter::new();
+
+    let first = frame_at(&mut painter, &state, &shot, 1_000, &calm);
+    assert_eq!(top_at(&first, [450.0, 300.0]).map(|c| c.a), Some(255));
+    let half = frame_at(&mut painter, &state, &[], 1_075, &calm);
+    let full = top_at(&half, [450.0, 300.0]).expect("still drawn");
+    assert_eq!((full.rgb(), full.a), (entry_colour(2), 255));
+    let gone = frame_at(&mut painter, &state, &[], 1_150, &calm);
+    assert_eq!(top_at(&gone, [450.0, 300.0]), None);
+}
+
 /// Section 10.6 and R11.5: "With reduced motion on, splash rings, death
 /// marks and hit flashes are not drawn"; "units, projectiles and health
 /// still are drawn".
@@ -686,7 +746,7 @@ fn a_new_battle_forgets_the_marks_of_the_last() {
 }
 
 /// Section 10.6 (A128): the unit whose card shows has a dashed circle about
-/// it at its attack range in its owner's effective stats: a Striker's 200.
+/// it at its attack range in its owner's effective stats: a Striker's 160.
 /// No other unit has one, and with no card there is none.
 #[test]
 fn section_10_6_the_carded_unit_shows_its_range_circle() {
@@ -713,7 +773,7 @@ fn section_10_6_the_carded_unit_shows_its_range_circle() {
         .collect();
     assert!(pieces.len() > 50, "{}", pieces.len());
     for p in pieces {
-        assert!(close(distance(p, [500.0, 500.0]), 200.0, 1.5), "{p:?}");
+        assert!(close(distance(p, [500.0, 500.0]), 160.0, 1.5), "{p:?}");
     }
 }
 

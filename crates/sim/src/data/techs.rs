@@ -221,9 +221,25 @@ pub(crate) struct TechRow {
     pub tech_type: TechType,
     /// The kinds it can be bought for, in the order of section 12.1.
     pub applies_to: &'static [UnitKind],
-    /// What a stat tech does to the stats, from the table of R8.1; empty for
-    /// a behaviour tech.
+    /// What a stat tech does to the stats of every kind it applies to, from
+    /// the table of R8.1; empty for a behaviour tech, and for a stat tech
+    /// whose changes differ by kind.
     pub stat_changes: &'static [StatChange],
+    /// What a stat tech whose changes differ by kind does to each, in the
+    /// order of section 12.1 (Splash, A145); empty for every other tech.
+    pub kind_changes: &'static [(UnitKind, &'static [StatChange])],
+}
+
+impl TechRow {
+    /// What the tech does to the stats of `kind`, in the order R8.1 applies
+    /// the changes: its changes for that kind if it has some, else its
+    /// changes for every kind.
+    pub(crate) fn changes_for(&self, kind: UnitKind) -> &'static [StatChange] {
+        self.kind_changes
+            .iter()
+            .find(|(of, _)| *of == kind)
+            .map_or(self.stat_changes, |(_, changes)| changes)
+    }
 }
 
 /// The row of `tech` in the table of section 12.3.
@@ -245,6 +261,7 @@ static TECH_ROWS: [TechRow; Tech::COUNT] = [
             UnitKind::Interceptor,
         ],
         stat_changes: &[StatChange::Add(Stat::AttackRange, whole(40))],
+        kind_changes: &[],
     },
     TechRow {
         tech: Tech::ArmourBoost,
@@ -264,6 +281,7 @@ static TECH_ROWS: [TechRow; Tech::COUNT] = [
             UnitKind::Interceptor,
         ],
         stat_changes: &[StatChange::Add(Stat::Armour, whole(30))],
+        kind_changes: &[],
     },
     TechRow {
         tech: Tech::SplashBoost,
@@ -274,7 +292,25 @@ static TECH_ROWS: [TechRow; Tech::COUNT] = [
             UnitKind::Artillery,
             UnitKind::Berserker,
         ],
-        stat_changes: &[StatChange::Add(Stat::SplashRadius, whole(15))],
+        stat_changes: &[],
+        kind_changes: &[
+            (
+                UnitKind::Sentinel,
+                &[StatChange::Add(Stat::SplashRadius, whole(10))],
+            ),
+            (
+                UnitKind::Bruiser,
+                &[StatChange::Add(Stat::SplashRadius, whole(10))],
+            ),
+            (
+                UnitKind::Artillery,
+                &[StatChange::Add(Stat::SplashRadius, whole(15))],
+            ),
+            (
+                UnitKind::Berserker,
+                &[StatChange::Set(Stat::SplashRadius, whole(12))],
+            ),
+        ],
     },
     TechRow {
         tech: Tech::HardenedFrame,
@@ -289,6 +325,7 @@ static TECH_ROWS: [TechRow; Tech::COUNT] = [
             UnitKind::Interceptor,
         ],
         stat_changes: &[StatChange::Scale(Stat::MaxHp, ratio(6, 5))],
+        kind_changes: &[],
     },
     TechRow {
         tech: Tech::Overdrive,
@@ -302,6 +339,7 @@ static TECH_ROWS: [TechRow; Tech::COUNT] = [
             UnitKind::Shield,
         ],
         stat_changes: &[StatChange::Scale(Stat::MoveSpeed, ratio(6, 5))],
+        kind_changes: &[],
     },
     TechRow {
         tech: Tech::HighCaliber,
@@ -315,6 +353,7 @@ static TECH_ROWS: [TechRow; Tech::COUNT] = [
             UnitKind::Interceptor,
         ],
         stat_changes: &[StatChange::Scale(Stat::Damage, ratio(23, 20))],
+        kind_changes: &[],
     },
     TechRow {
         tech: Tech::RapidFire,
@@ -324,6 +363,7 @@ static TECH_ROWS: [TechRow; Tech::COUNT] = [
             Stat::AttacksPerSecond,
             Fx::from_decimal(4, 10),
         )],
+        kind_changes: &[],
     },
     TechRow {
         tech: Tech::Frenzy,
@@ -333,12 +373,14 @@ static TECH_ROWS: [TechRow; Tech::COUNT] = [
             Stat::AttacksPerSecond,
             Fx::from_decimal(5, 10),
         )],
+        kind_changes: &[],
     },
     TechRow {
         tech: Tech::Stabilizer,
         tech_type: TechType::Stat,
         applies_to: &[UnitKind::Sniper],
         stat_changes: &[StatChange::Set(Stat::MinRange, whole(75))],
+        kind_changes: &[],
     },
     TechRow {
         tech: Tech::Barrier,
@@ -348,18 +390,21 @@ static TECH_ROWS: [TechRow; Tech::COUNT] = [
             StatChange::Set(Stat::BarrierRadius, whole(40)),
             StatChange::Set(Stat::BarrierHp, whole(1500)),
         ],
+        kind_changes: &[],
     },
     TechRow {
         tech: Tech::ExpandBarrier,
         tech_type: TechType::Stat,
         applies_to: &[UnitKind::Shield],
         stat_changes: &[StatChange::Add(Stat::BarrierRadius, whole(30))],
+        kind_changes: &[],
     },
     TechRow {
         tech: Tech::BlastRadius,
         tech_type: TechType::Stat,
         applies_to: &[UnitKind::Artillery],
         stat_changes: &[StatChange::Add(Stat::SplashRadius, whole(25))],
+        kind_changes: &[],
     },
     TechRow {
         tech: Tech::Fortify,
@@ -369,6 +414,7 @@ static TECH_ROWS: [TechRow; Tech::COUNT] = [
             StatChange::Add(Stat::MaxHp, whole(250)),
             StatChange::Add(Stat::Armour, whole(15)),
         ],
+        kind_changes: &[],
     },
     TechRow {
         tech: Tech::FortressMode,
@@ -378,108 +424,126 @@ static TECH_ROWS: [TechRow; Tech::COUNT] = [
             StatChange::Add(Stat::BarrierHp, whole(1500)),
             StatChange::Set(Stat::MoveSpeed, whole(0)),
         ],
+        kind_changes: &[],
     },
     TechRow {
         tech: Tech::Pierce,
         tech_type: TechType::Behaviour,
         applies_to: &[UnitKind::Ranger],
         stat_changes: &[],
+        kind_changes: &[],
     },
     TechRow {
         tech: Tech::Evasion,
         tech_type: TechType::Behaviour,
         applies_to: &[UnitKind::Scout],
         stat_changes: &[],
+        kind_changes: &[],
     },
     TechRow {
         tech: Tech::Cleave,
         tech_type: TechType::Behaviour,
         applies_to: &[UnitKind::Bruiser],
         stat_changes: &[],
+        kind_changes: &[],
     },
     TechRow {
         tech: Tech::SlowShells,
         tech_type: TechType::Behaviour,
         applies_to: &[UnitKind::Artillery],
         stat_changes: &[],
+        kind_changes: &[],
     },
     TechRow {
         tech: Tech::Overwhelm,
         tech_type: TechType::Behaviour,
         applies_to: &[UnitKind::Chaff],
         stat_changes: &[],
+        kind_changes: &[],
     },
     TechRow {
         tech: Tech::ArmourPierce,
         tech_type: TechType::Behaviour,
         applies_to: &[UnitKind::Striker, UnitKind::Sniper],
         stat_changes: &[],
+        kind_changes: &[],
     },
     TechRow {
         tech: Tech::Lifesteal,
         tech_type: TechType::Behaviour,
         applies_to: &[UnitKind::Berserker],
         stat_changes: &[],
+        kind_changes: &[],
     },
     TechRow {
         tech: Tech::DualWeapon,
         tech_type: TechType::Behaviour,
         applies_to: &[UnitKind::Interceptor],
         stat_changes: &[],
+        kind_changes: &[],
     },
     TechRow {
         tech: Tech::Entrench,
         tech_type: TechType::Behaviour,
         applies_to: &[UnitKind::Ranger, UnitKind::Skirmisher],
         stat_changes: &[],
+        kind_changes: &[],
     },
     TechRow {
         tech: Tech::TauntAura,
         tech_type: TechType::Behaviour,
         applies_to: &[UnitKind::Sentinel],
         stat_changes: &[],
+        kind_changes: &[],
     },
     TechRow {
         tech: Tech::Unstoppable,
         tech_type: TechType::Behaviour,
         applies_to: &[UnitKind::Berserker],
         stat_changes: &[],
+        kind_changes: &[],
     },
     TechRow {
         tech: Tech::DeathThroes,
         tech_type: TechType::Behaviour,
         applies_to: &[UnitKind::Berserker],
         stat_changes: &[],
+        kind_changes: &[],
     },
     TechRow {
         tech: Tech::Charge,
         tech_type: TechType::Behaviour,
         applies_to: &[UnitKind::Bruiser],
         stat_changes: &[],
+        kind_changes: &[],
     },
     TechRow {
         tech: Tech::Expendable,
         tech_type: TechType::Behaviour,
         applies_to: &[UnitKind::Chaff],
         stat_changes: &[],
+        kind_changes: &[],
     },
     TechRow {
         tech: Tech::Scavenge,
         tech_type: TechType::Behaviour,
         applies_to: &[UnitKind::Chaff],
         stat_changes: &[],
+        kind_changes: &[],
     },
     TechRow {
         tech: Tech::ReflectiveBarrier,
         tech_type: TechType::Behaviour,
         applies_to: &[UnitKind::Shield],
         stat_changes: &[],
+        kind_changes: &[],
     },
     TechRow {
         tech: Tech::FlakBurst,
         tech_type: TechType::Behaviour,
         applies_to: &[UnitKind::Interceptor],
         stat_changes: &[],
+        kind_changes: &[],
     },
 ];
 
@@ -606,6 +670,8 @@ mod tests {
         /// The "Applies to" cell in the order it is written there.
         applies_to: &'static [UnitKind],
         stat_changes: Vec<StatChange>,
+        /// The changes of a tech whose changes differ by kind, by kind.
+        kind_changes: Vec<(UnitKind, Vec<StatChange>)>,
     }
 
     fn expected_row(
@@ -619,6 +685,17 @@ mod tests {
             tech_type,
             applies_to,
             stat_changes,
+            kind_changes: Vec::new(),
+        }
+    }
+
+    impl Expected {
+        /// The changes the table gives the tech for `kind`.
+        fn changes_for(&self, kind: UnitKind) -> Vec<StatChange> {
+            self.kind_changes
+                .iter()
+                .find(|(of, _)| *of == kind)
+                .map_or_else(|| self.stat_changes.clone(), |(_, changes)| changes.clone())
         }
     }
 
@@ -656,12 +733,20 @@ mod tests {
                 every_kind_except_chaff,
                 vec![add(Armour, 30)],
             ),
-            expected_row(
-                Tech::SplashBoost,
-                StatTech,
-                &[Sentinel, Bruiser, Artillery, Berserker],
-                vec![add(SplashRadius, 15)],
-            ),
+            Expected {
+                kind_changes: vec![
+                    (Sentinel, vec![add(SplashRadius, 10)]),
+                    (Bruiser, vec![add(SplashRadius, 10)]),
+                    (Artillery, vec![add(SplashRadius, 15)]),
+                    (Berserker, vec![set(SplashRadius, 12)]),
+                ],
+                ..expected_row(
+                    Tech::SplashBoost,
+                    StatTech,
+                    &[Sentinel, Bruiser, Artillery, Berserker],
+                    vec![],
+                )
+            },
             expected_row(
                 Tech::HardenedFrame,
                 StatTech,
@@ -788,7 +873,36 @@ mod tests {
                 expected.stat_changes.as_slice(),
                 "{tech:?} stat changes"
             );
+            for &kind in expected.applies_to {
+                assert_eq!(
+                    row.changes_for(kind),
+                    expected.changes_for(kind).as_slice(),
+                    "{tech:?} stat changes for {kind:?}"
+                );
+            }
+            let kinds_with_their_own: Vec<UnitKind> =
+                row.kind_changes.iter().map(|(kind, _)| *kind).collect();
+            let expected_kinds: Vec<UnitKind> = expected
+                .kind_changes
+                .iter()
+                .map(|(kind, _)| *kind)
+                .collect();
+            assert_eq!(
+                kinds_with_their_own,
+                in_kind_number_order(&expected_kinds),
+                "{tech:?} kinds with changes of their own"
+            );
         }
+    }
+
+    #[test]
+    fn the_splash_tech_differs_by_kind() {
+        let row = tech_row(Tech::SplashBoost);
+        let ten = [add(Stat::SplashRadius, 10)];
+        assert_eq!(row.changes_for(Sentinel), ten);
+        assert_eq!(row.changes_for(Bruiser), ten);
+        assert_eq!(row.changes_for(Artillery), [add(Stat::SplashRadius, 15)]);
+        assert_eq!(row.changes_for(Berserker), [set(Stat::SplashRadius, 12)]);
     }
 
     #[test]
@@ -809,11 +923,16 @@ mod tests {
     fn only_stat_techs_have_stat_changes() {
         for tech in Tech::ALL {
             let row = tech_row(tech);
-            assert_eq!(
-                row.stat_changes.is_empty(),
-                row.tech_type == TechType::Behaviour,
-                "{tech:?}"
-            );
+            for &kind in row.applies_to {
+                assert_eq!(
+                    row.changes_for(kind).is_empty(),
+                    row.tech_type == TechType::Behaviour,
+                    "{tech:?} for {kind:?}"
+                );
+            }
+            if row.tech_type == TechType::Behaviour {
+                assert!(row.kind_changes.is_empty(), "{tech:?}");
+            }
         }
     }
 

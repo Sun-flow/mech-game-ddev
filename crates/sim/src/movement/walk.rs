@@ -203,8 +203,14 @@ mod tests {
         y: Fx::ZERO,
     };
 
-    /// A Striker's move speed per tick: 120 / 30 = 4.
-    const STRIKER_SPEED: Fx = Fx::from_int(4);
+    /// A Striker's move speed per tick: 140 / 30, raw 305,834 (section
+    /// 12.13).
+    const STRIKER_SPEED: Fx = Fx::from_raw(305_834);
+
+    /// The point `raw_x` raw units east of (`x`, `y`).
+    fn east_of(x: i32, y: i32, raw_x: i32) -> Vec2 {
+        point(x, y) + raw_point(raw_x, 0)
+    }
 
     /// Runs step 3 on `state` as the tick does.
     fn run(state: &mut BattleState) {
@@ -237,41 +243,42 @@ mod tests {
     fn r8_4_a_unit_far_from_its_target_steps_towards_it_by_its_speed() {
         let mut state = striker_and_target(Vec::new(), point(100, 480), point(900, 480));
         run(&mut state);
-        assert_eq!(pos_of(&state, 1), point(104, 480));
+        assert_eq!(pos_of(&state, 1), east_of(100, 480, 305_834));
         assert_eq!(pos_of(&state, ENEMY_1), point(900, 480));
     }
 
     #[test]
     fn r6_14_the_step_towards_a_target_is_split_along_the_direction_and_truncated() {
-        // Direction (300, 400), length 500, speed 4: the step is (2.4, 3.2),
-        // which is raw 157,286.4 and 209,715.2, truncated.
+        // Direction (300, 400), length 500, speed raw 305,834: the step is
+        // raw 305,834 x 3/5 = 183,500.4 and 305,834 x 4/5 = 244,667.2,
+        // truncated.
         let mut state = striker_and_target(Vec::new(), point(100, 100), point(400, 500));
         run(&mut state);
         assert_eq!(
             pos_of(&state, 1),
-            point(100, 100) + raw_point(157_286, 209_715)
+            point(100, 100) + raw_point(183_500, 244_667)
         );
     }
 
     #[test]
     fn r8_4_a_unit_holds_within_nine_tenths_of_its_range_and_advances_beyond() {
-        // A Striker's range is 200, so it advances when further than 180.
-        let mut state = striker_and_target(Vec::new(), point(100, 480), point(280, 480));
+        // A Striker's range is 160, so it advances when further than 144.
+        let mut state = striker_and_target(Vec::new(), point(100, 480), point(244, 480));
         run(&mut state);
         assert_eq!(pos_of(&state, 1), point(100, 480));
 
         state.units[1].pos.x += RAW_1;
         run(&mut state);
-        assert_eq!(pos_of(&state, 1), point(104, 480));
+        assert_eq!(pos_of(&state, 1), east_of(100, 480, 305_834));
     }
 
     #[test]
     fn r8_4_the_advance_distance_uses_the_effective_range() {
-        // With the Range tech the range is 240: it holds up to 216.
-        let mut state = striker_and_target(Vec::new(), point(100, 480), point(316, 480));
+        // With the Range tech the range is 200: it holds up to 180.
+        let mut state = striker_and_target(Vec::new(), point(100, 480), point(280, 480));
         run(&mut state);
-        assert_eq!(pos_of(&state, 1), point(104, 480));
-        let mut state = striker_and_target(Vec::new(), point(100, 480), point(316, 480));
+        assert_eq!(pos_of(&state, 1), east_of(100, 480, 305_834));
+        let mut state = striker_and_target(Vec::new(), point(100, 480), point(280, 480));
         give_techs(&mut state, 0, UnitKind::Striker, &[Tech::RangeBoost]);
         run(&mut state);
         assert_eq!(pos_of(&state, 1), point(100, 480));
@@ -392,8 +399,10 @@ mod tests {
     #[test]
     fn r8_4_a_slowed_unit_follows_the_field_at_half_speed() {
         // As the test without a target below: towards (115, 485), direction
-        // (15, 5), whose raw length is 1,036,215. At speed 2 (raw 131,072)
-        // the step is raw 124,345 and 41,448, truncated.
+        // (15, 5), whose raw length is 1,036,215. At half speed (raw
+        // 305,834 x 1/2 = 152,917) the step is raw 983,040 x 152,917 /
+        // 1,036,215 = 145,069.6 and 327,680 x 152,917 / 1,036,215 =
+        // 48,356.5, truncated.
         let mut state = striker_and_target(Vec::new(), point(100, 480), point(900, 480));
         state.units[0].target = UnitId::NONE;
         state.units[0].slow_ticks = 3;
@@ -401,7 +410,7 @@ mod tests {
         run(&mut state);
         assert_eq!(
             pos_of(&state, 1),
-            point(100, 480) + raw_point(124_345, 41_448)
+            point(100, 480) + raw_point(145_069, 48_356)
         );
         assert_eq!(state.units[0].slow_ticks, 2);
     }
@@ -433,7 +442,8 @@ mod tests {
 
     #[test]
     fn r8_4_a_unit_in_range_without_line_of_sight_walks_round_instead_of_holding() {
-        // 140 apart, inside nine tenths of the range, with the wall between.
+        // 140 apart, inside nine tenths of the range (144), with the wall
+        // between.
         // From cell (41, 84) the way round to cell (55, 84) is 10 south, 13
         // east, 1 north-east and 9 north (334); the south neighbour has 324
         // and is the smallest.
@@ -462,7 +472,7 @@ mod tests {
         let mut state = striker_and_target(test_arena_walls(1), point(340, 730), point(640, 730));
         build_fields(&mut state);
         run(&mut state);
-        assert_eq!(pos_of(&state, 1), point(344, 730));
+        assert_eq!(pos_of(&state, 1), east_of(340, 730, 305_834));
     }
 
     #[test]
@@ -536,15 +546,16 @@ mod tests {
     #[test]
     fn r8_4_a_slowed_unit_moves_at_half_speed_and_its_slow_counts_down() {
         let mut state = striker_and_target(Vec::new(), point(100, 480), point(900, 480));
+        // Half of raw 305,834 is 152,917.
         state.units[0].slow_ticks = 2;
         run(&mut state);
-        assert_eq!(pos_of(&state, 1), point(102, 480));
+        assert_eq!(pos_of(&state, 1), east_of(100, 480, 152_917));
         assert_eq!(state.units[0].slow_ticks, 1);
         run(&mut state);
-        assert_eq!(pos_of(&state, 1), point(104, 480));
+        assert_eq!(pos_of(&state, 1), east_of(100, 480, 2 * 152_917));
         assert_eq!(state.units[0].slow_ticks, 0);
         run(&mut state);
-        assert_eq!(pos_of(&state, 1), point(108, 480));
+        assert_eq!(pos_of(&state, 1), east_of(100, 480, 2 * 152_917 + 305_834));
         assert_eq!(state.units[0].slow_ticks, 0);
     }
 
@@ -608,7 +619,7 @@ mod tests {
         give_techs(&mut state, 0, UnitKind::Berserker, &[Tech::Unstoppable]);
         state.units[0].hp = Fx::from_int(1);
         run(&mut state);
-        assert_eq!(pos_of(&state, 1), point(104, 480));
+        assert_eq!(pos_of(&state, 1), east_of(100, 480, 305_834));
     }
 
     #[test]
@@ -797,8 +808,8 @@ mod tests {
 
     #[test]
     fn r8_4_the_wish_and_the_pushes_are_added() {
-        // The Striker walks 4 east towards its target and is pushed 5.5 west
-        // by the ally 10 to its east.
+        // The Striker walks raw 305,834 east towards its target and is
+        // pushed 5.5 (raw 360,448) west by the ally 10 to its east.
         let mut state = battle(
             Vec::new(),
             vec![
@@ -811,7 +822,7 @@ mod tests {
         run(&mut state);
         assert_eq!(
             pos_of(&state, 1),
-            raw_point(98 * 65_536 + 32_768, 480 * 65_536)
+            raw_point(100 * 65_536 + 305_834 - 360_448, 480 * 65_536)
         );
     }
 
@@ -827,8 +838,8 @@ mod tests {
         state.units[0].target = UnitId(ENEMY_1);
         state.units[1].target = UnitId(1);
         run(&mut state);
-        assert_eq!(pos_of(&state, 1), point(104, 480));
-        assert_eq!(pos_of(&state, ENEMY_1), point(396, 480));
+        assert_eq!(pos_of(&state, 1), east_of(100, 480, 305_834));
+        assert_eq!(pos_of(&state, ENEMY_1), east_of(400, 480, -305_834));
     }
 
     #[test]
@@ -937,8 +948,9 @@ mod tests {
 
     #[test]
     fn r8_6_a_walking_unit_loses_its_still_ticks_when_it_leaves_its_anchors_range() {
-        // A Striker walks 4 per tick: 4 and 8 from the anchor are within 10,
-        // 12 is not. Then the anchor moves to where it is.
+        // A Striker walks raw 305,834 (about 4.67) per tick: about 4.67 and
+        // 9.33 from the anchor are within 10, about 14 is not. Then the
+        // anchor moves to where it is.
         let mut state = striker_and_target(Vec::new(), point(100, 480), point(900, 480));
         state.units[0].still_ticks = 90;
         run(&mut state);
@@ -948,10 +960,10 @@ mod tests {
         assert_eq!(state.units[0].anchor, point(100, 480));
         run(&mut state);
         assert_eq!(state.units[0].still_ticks, 0);
-        assert_eq!(state.units[0].anchor, point(112, 480));
+        assert_eq!(state.units[0].anchor, east_of(100, 480, 3 * 305_834));
         run(&mut state);
         assert_eq!(state.units[0].still_ticks, 1);
-        assert_eq!(state.units[0].anchor, point(112, 480));
+        assert_eq!(state.units[0].anchor, east_of(100, 480, 3 * 305_834));
     }
 
     #[test]
@@ -1125,13 +1137,13 @@ mod tests {
             Vec::new(),
             vec![
                 unit(1, UnitKind::Striker, point(100, 480)),
-                unit(ENEMY_1, UnitKind::Chaff, point(340, 480)),
+                unit(ENEMY_1, UnitKind::Chaff, point(300, 480)),
             ],
         );
         let mut frame = frame_of(&state);
         choose_targets(&mut state, &mut frame);
         move_units(&mut state, &mut frame);
         assert_eq!(state.units[0].target, UnitId(ENEMY_1));
-        assert_eq!(pos_of(&state, 1), point(104, 480));
+        assert_eq!(pos_of(&state, 1), east_of(100, 480, 305_834));
     }
 }

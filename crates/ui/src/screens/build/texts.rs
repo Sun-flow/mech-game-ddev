@@ -207,7 +207,10 @@ texts! {
     pub(crate) const TECH_EFFECTS: [TextEntry; Tech::COUNT] = [
         entry("build.effect.range_boost", "Attack range +40."),
         entry("build.effect.armour_boost", "Armour +30."),
-        entry("build.effect.splash_boost", "Splash radius +15."),
+        entry(
+            "build.effect.splash_boost",
+            "Splash radius +10 for the Sentinel and the Bruiser, +15 for the Artillery; the Berserker's becomes 12.",
+        ),
         entry("build.effect.hardened_frame", "Maximum HP x 6/5."),
         entry("build.effect.overdrive", "Move speed x 6/5."),
         entry("build.effect.high_caliber", "Damage x 23/20."),
@@ -227,7 +230,7 @@ texts! {
         ),
         entry(
             "build.effect.pierce",
-            "Each shot can hit two different units.",
+            "Each shot can pass through two more units.",
         ),
         entry(
             "build.effect.evasion",
@@ -243,11 +246,11 @@ texts! {
         ),
         entry(
             "build.effect.overwhelm",
-            "Damage +3 for each other living Chaff of the same owner within 50, counting at most 10.",
+            "Damage +3 for each other living Chaff of the same owner within 50, counting at most 6.",
         ),
         entry(
             "build.effect.armour_pierce",
-            "Its projectiles ignore armour.",
+            "Its shots ignore armour.",
         ),
         entry(
             "build.effect.lifesteal",

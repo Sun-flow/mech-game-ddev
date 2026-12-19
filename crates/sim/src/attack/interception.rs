@@ -410,7 +410,7 @@ mod tests {
 
         assert_eq!(
             state.unit(UnitId(SLOT_1 | 2)).unwrap().hp,
-            Fx::from_int(100)
+            Fx::from_int(110)
         );
         assert!(frame.deaths.is_empty());
         assert_eq!(frame.events.len(), 1);
@@ -445,7 +445,7 @@ mod tests {
         // The credit goes to the Interceptor, not to the gun.
         assert_eq!(
             of(GUARD).damage_dealt,
-            i64::from(Fx::from_int(390 + 100).raw())
+            i64::from(Fx::from_int(390 + 110).raw())
         );
         assert_eq!(of(GUARD).kills, 1);
         assert_eq!(of(GUN).damage_dealt, 0);
@@ -478,7 +478,7 @@ mod tests {
                 BattleEvent::Hit {
                     victim: UnitId(SLOT_1 | 3),
                     attacker: UnitId(GUARD),
-                    removed: Fx::from_int(100),
+                    removed: Fx::from_int(110),
                     pos: point(600, 470),
                 },
                 BattleEvent::Died {
@@ -518,7 +518,7 @@ mod tests {
 
         assert_eq!(
             state.unit(UnitId(SLOT_1 | 2)).unwrap().hp,
-            Fx::from_int(100)
+            Fx::from_int(110)
         );
         assert_eq!(frame.events.len(), 2);
     }

@@ -1,6 +1,8 @@
 //! Tick step 6: attacks (SPECS.md rule R8.11).
 
-use super::{Blow, attack_interval, attacks_per_second, create_projectile, deal_damage};
+use super::{
+    Blow, attack_interval, attacks_per_second, create_projectile, deal_damage, shoot_instantly,
+};
 use crate::data::{Tech, UnitKind, rule_constants};
 use crate::field::has_line_of_sight;
 use crate::num::{Fx, UnitId, closer_than, within};
@@ -102,6 +104,12 @@ fn attack(
         if target.alive {
             melee_attack(state, frame, index, &target, damage, nearby);
         }
+    } else if unit.kind.shoots_instantly() {
+        // 4. An instant shot: if the target died earlier in this step,
+        // nothing further happens either.
+        if target.alive {
+            shoot_instantly(state, frame, &unit, &target, damage);
+        }
     } else {
         // 4. Aimed at the target's position as it is now, also if the target
         // died earlier in this step.
@@ -161,16 +169,16 @@ fn melee_attack(
     let unit = state.units[index];
     let stats = *state.stats_of(&unit);
     let has_tech = |state: &BattleState, tech: Tech| state.has_tech(unit.owner, unit.kind, tech);
-    let blow_on = |victim: UnitId, ignores_armour: bool| Blow {
+    let blow_on = |victim: UnitId, amount: Fx, ignores_armour: bool| Blow {
         victim,
         attacker: unit.id,
-        amount: damage,
+        amount,
         ignores_armour,
         death_throes: false,
     };
 
     // The blow on the target never ignores armour.
-    let mut removed = deal_damage(state, frame, blow_on(target.id, false));
+    let mut removed = deal_damage(state, frame, blow_on(target.id, damage, false));
 
     if stats.splash_radius > Fx::ZERO {
         frame.events.push(BattleEvent::Splash {
@@ -178,6 +186,8 @@ fn melee_attack(
             radius: stats.splash_radius,
         });
         let cleaves = unit.kind == UnitKind::Bruiser && has_tech(state, Tech::Cleave);
+        // The units around the target take 7/10 of the blow (A145).
+        let splash_damage = damage.scaled(rule_constants().melee_splash);
         frame
             .grid
             .units_within(state, target.pos, stats.splash_radius, nearby);
@@ -186,7 +196,7 @@ fn melee_attack(
             if victim.team == unit.team || victim.id == target.id {
                 continue;
             }
-            removed += deal_damage(state, frame, blow_on(victim.id, cleaves));
+            removed += deal_damage(state, frame, blow_on(victim.id, splash_damage, cleaves));
         }
     }
 
@@ -262,14 +272,14 @@ mod tests {
 
     #[test]
     fn r8_11_a_melee_attack_lands_at_once() {
-        // A Sentinel (100 damage, range 80) and a Striker (600 HP, no armour).
+        // A Sentinel (85 damage, range 80) and a Striker (600 HP, no armour).
         let mut state = pair(UnitKind::Sentinel, 60);
 
         let frame = run(&mut state);
 
-        assert_eq!(of(&state, FOE).hp, whole(500));
+        assert_eq!(of(&state, FOE).hp, whole(515));
         assert_eq!(of(&state, 1).cooldown, Fx::from_raw(2_457_590));
-        assert_eq!(of(&state, 1).damage_dealt, raw_of(100));
+        assert_eq!(of(&state, 1).damage_dealt, raw_of(85));
         assert!(state.projectiles.is_empty());
         assert_eq!(
             frame.events,
@@ -281,13 +291,13 @@ mod tests {
                 BattleEvent::Hit {
                     victim: UnitId(FOE),
                     attacker: UnitId(1),
-                    removed: whole(100),
+                    removed: whole(85),
                     pos: point(560, 500),
                 },
-                // A Sentinel's blow splashes (radius 20).
+                // A Sentinel's blow splashes (radius 12).
                 BattleEvent::Splash {
                     pos: point(560, 500),
-                    radius: whole(20),
+                    radius: whole(12),
                 },
             ]
         );
@@ -295,7 +305,7 @@ mod tests {
 
     #[test]
     fn r8_11_a_ranged_attack_creates_a_projectile_aimed_at_the_targets_position() {
-        let mut state = pair(UnitKind::Striker, 200);
+        let mut state = pair(UnitKind::Striker, 160);
 
         let frame = run(&mut state);
 
@@ -306,8 +316,8 @@ mod tests {
         assert_eq!(bullet.id, ProjectileId(1));
         assert_eq!(bullet.attacker, UnitId(1));
         assert_eq!(bullet.pos, point(500, 500));
-        assert_eq!(bullet.damage, whole(220));
-        assert_eq!(bullet.travel_left, whole(220));
+        assert_eq!(bullet.damage, whole(210));
+        assert_eq!(bullet.travel_left, whole(176));
         assert_eq!(
             bullet.step,
             Vec2 {
@@ -347,47 +357,47 @@ mod tests {
 
     #[test]
     fn r8_11_a_unit_on_cooldown_does_not_attack() {
-        let mut state = pair(UnitKind::Striker, 200);
+        let mut state = pair(UnitKind::Striker, 160);
         state.units[0].cooldown = Fx::from_raw(1);
         assert!(!attacks(state));
 
-        let mut state = pair(UnitKind::Striker, 200);
+        let mut state = pair(UnitKind::Striker, 160);
         state.units[0].cooldown = Fx::from_raw(-1);
         assert!(attacks(state));
     }
 
     #[test]
     fn r8_11_a_unit_without_a_living_target_does_not_attack() {
-        let mut no_target = pair(UnitKind::Striker, 200);
+        let mut no_target = pair(UnitKind::Striker, 160);
         no_target.units[0].target = UnitId::NONE;
         assert!(!attacks(no_target));
 
-        let mut unknown_target = pair(UnitKind::Striker, 200);
+        let mut unknown_target = pair(UnitKind::Striker, 160);
         unknown_target.units[0].target = UnitId(99);
         assert!(!attacks(unknown_target));
 
-        let mut dead_target = pair(UnitKind::Striker, 200);
+        let mut dead_target = pair(UnitKind::Striker, 160);
         dead_target.units[1].alive = false;
         assert!(!attacks(dead_target));
     }
 
     #[test]
     fn r8_11_a_dead_unit_is_not_in_the_list() {
-        let mut state = pair(UnitKind::Striker, 200);
+        let mut state = pair(UnitKind::Striker, 160);
         state.units[0].alive = false;
         assert!(!attacks(state));
     }
 
     #[test]
     fn r8_11_the_target_must_be_within_the_attack_range() {
-        // A Striker's range is 200.
-        assert!(attacks(pair(UnitKind::Striker, 200)));
-        let mut beyond = pair(UnitKind::Striker, 200);
+        // A Striker's range is 160.
+        assert!(attacks(pair(UnitKind::Striker, 160)));
+        let mut beyond = pair(UnitKind::Striker, 160);
         beyond.units[1].pos.x += Fx::from_raw(1);
         assert!(!attacks(beyond));
 
         // The range is the effective one: Range adds 40.
-        let mut boosted = pair(UnitKind::Striker, 240);
+        let mut boosted = pair(UnitKind::Striker, 200);
         assert!(!attacks(boosted.clone()));
         give_techs(&mut boosted, 0, UnitKind::Striker, &[Tech::RangeBoost]);
         assert!(attacks(boosted));
@@ -414,7 +424,7 @@ mod tests {
     fn r8_11_a_unit_that_cannot_see_its_target_keeps_its_cooldown_melee_included() {
         let blocking = || wall(point(530, 500), 5, 40);
 
-        let mut ranged = pair(UnitKind::Striker, 200);
+        let mut ranged = pair(UnitKind::Striker, 160);
         ranged.walls.push(blocking());
         assert!(!attacks(ranged));
 
@@ -447,7 +457,7 @@ mod tests {
 
     #[test]
     fn example_2_the_attack_interval_carries_its_remainder() {
-        // A Sentinel, 0.8 per second. Each blow removes 100 of the target's
+        // A Sentinel, 0.8 per second. Each blow removes 85 of the target's
         // 600 HP, so the target is given enough for six.
         let mut sentinel = pair(UnitKind::Sentinel, 60);
         sentinel.units[1].hp = whole(10_000);
@@ -471,7 +481,7 @@ mod tests {
         let mut berserker = pair(UnitKind::Berserker, 40);
         berserker.units[0].hp = whole(500);
         run(&mut berserker);
-        assert_eq!(of(&berserker, 1).cooldown, Fx::from_raw(1_123_474));
+        assert_eq!(of(&berserker, 1).cooldown, Fx::from_raw(748_982));
 
         // Example 4: a Ranger with Entrench that has held for 95 ticks.
         let mut ranger = pair(UnitKind::Ranger, 250);
@@ -490,7 +500,7 @@ mod tests {
 
     #[test]
     fn r8_11_the_interval_is_added_to_what_is_left_of_the_cooldown() {
-        let mut state = pair(UnitKind::Striker, 200);
+        let mut state = pair(UnitKind::Striker, 160);
         state.units[0].cooldown = Fx::from_raw(-40_000);
 
         run(&mut state);
@@ -502,7 +512,7 @@ mod tests {
 
     #[test]
     fn r8_11_two_units_that_kill_each_other_both_land_their_blow() {
-        // Two Berserkers (200 damage, armour 15) with 100 HP each.
+        // Two Berserkers (135 damage, armour 15) with 100 HP each.
         let mut first = unit_aiming(1, UnitKind::Berserker, point(500, 500), FOE);
         let mut second = unit_aiming(FOE, UnitKind::Berserker, point(540, 500), 1);
         first.hp = whole(100);
@@ -531,8 +541,8 @@ mod tests {
             ]
         );
         // The dead attacker's cooldown is spent too. At 0 HP its rage is
-        // x 2.5: 30 ticks / 2.5 = 12.
-        assert_eq!(of(&state, FOE).cooldown, whole(12));
+        // x 2.5: 30 ticks / (1.5 x 2.5) = 8.
+        assert_eq!(of(&state, FOE).cooldown, whole(8));
     }
 
     #[test]
@@ -589,7 +599,7 @@ mod tests {
 
     #[test]
     fn r8_11_a_melee_attack_on_a_dead_target_splashes_nobody() {
-        // The Chaff kills the target; the Sentinel's blow (splash 20) then
+        // The Chaff kills the target; the Sentinel's blow (splash 12) then
         // does nothing, also not to the enemy standing beside the target.
         let mut state = battle(
             Vec::new(),
@@ -656,8 +666,9 @@ mod tests {
 
     // ---- Melee splash and Cleave ----
 
-    /// A Bruiser (160 damage, splash 25) of player 0 aiming at a Sentinel
-    /// (armour 60), with units around the Sentinel.
+    /// A Bruiser (160 damage, splash 15) of player 0 aiming at a Sentinel
+    /// (armour 60), with units around the Sentinel. The units other than
+    /// the target take 160 x 7/10 = 112 (A145).
     fn bruiser_scene() -> BattleState {
         battle(
             Vec::new(),
@@ -666,11 +677,11 @@ mod tests {
                 // An ally of the Bruiser beside the target.
                 unit(2, UnitKind::Striker, point(560, 510)),
                 unit(FOE, UnitKind::Sentinel, point(560, 500)),
-                // A Dragoon (armour 35) 25 from the target: inside.
-                unit(FOE + 1, UnitKind::Dragoon, point(585, 500)),
-                // A Striker 26 from the target: outside.
-                unit(FOE + 2, UnitKind::Striker, point(560, 474)),
-                // A Chaff 15 from the target: inside.
+                // A Dragoon (armour 35) 15 from the target: inside.
+                unit(FOE + 1, UnitKind::Dragoon, point(575, 500)),
+                // A Striker 16 from the target: outside.
+                unit(FOE + 2, UnitKind::Striker, point(560, 484)),
+                // A Chaff (110 HP) 15 from the target: inside.
                 unit(FOE + 3, UnitKind::Chaff, point(560, 515)),
             ],
         )
@@ -685,13 +696,14 @@ mod tests {
         // The target once, with armour: 160 - 60.
         assert_eq!(of(&state, FOE).hp, whole(2_200 - 100));
         assert_eq!(of(&state, FOE).damage_soaked, raw_of(100));
-        // Splash with armour: 160 - 35.
-        assert_eq!(of(&state, FOE + 1).hp, whole(1_000 - 125));
+        // Splash at 7/10, with armour: 112 - 35.
+        assert_eq!(of(&state, FOE + 1).hp, whole(900 - 77));
         assert_eq!(of(&state, FOE + 2).hp, whole(600));
+        // 112 kills a Chaff of 110 HP.
         assert!(!of(&state, FOE + 3).alive);
         assert_eq!(of(&state, 2).hp, whole(600));
         assert_eq!(of(&state, 1).hp, whole(1_500));
-        assert_eq!(of(&state, 1).damage_dealt, raw_of(100 + 125 + 100));
+        assert_eq!(of(&state, 1).damage_dealt, raw_of(100 + 77 + 110));
         assert_eq!(
             frame.events,
             vec![
@@ -707,18 +719,18 @@ mod tests {
                 },
                 BattleEvent::Splash {
                     pos: point(560, 500),
-                    radius: whole(25),
+                    radius: whole(15),
                 },
                 BattleEvent::Hit {
                     victim: UnitId(FOE + 1),
                     attacker: UnitId(1),
-                    removed: whole(125),
-                    pos: point(585, 500),
+                    removed: whole(77),
+                    pos: point(575, 500),
                 },
                 BattleEvent::Hit {
                     victim: UnitId(FOE + 3),
                     attacker: UnitId(1),
-                    removed: whole(100),
+                    removed: whole(110),
                     pos: point(560, 515),
                 },
                 BattleEvent::Died {
@@ -737,19 +749,20 @@ mod tests {
 
         run(&mut state);
 
+        // The splash is still 7/10 of the blow; Cleave takes away armour.
         assert_eq!(of(&state, FOE).hp, whole(2_200 - 100));
-        assert_eq!(of(&state, FOE + 1).hp, whole(1_000 - 160));
+        assert_eq!(of(&state, FOE + 1).hp, whole(900 - 112));
     }
 
     #[test]
     fn r8_11_the_splash_radius_is_the_effective_one_and_centred_on_the_target() {
         let mut state = bruiser_scene();
-        // Splash adds 15: the Striker 26 away is now inside.
+        // Splash adds 10 for a Bruiser: the Striker 16 away is now inside.
         give_techs(&mut state, 0, UnitKind::Bruiser, &[Tech::SplashBoost]);
 
         run(&mut state);
 
-        assert_eq!(of(&state, FOE + 2).hp, whole(600 - 160));
+        assert_eq!(of(&state, FOE + 2).hp, whole(600 - 112));
     }
 
     #[test]
@@ -760,7 +773,36 @@ mod tests {
         run(&mut state);
 
         assert!(!of(&state, FOE).alive);
-        assert_eq!(of(&state, FOE + 1).hp, whole(1_000 - 125));
+        assert_eq!(of(&state, FOE + 1).hp, whole(900 - 77));
+    }
+
+    #[test]
+    fn r8_11_melee_splash_deals_seven_tenths_to_every_unit_but_the_target() {
+        // A Sentinel (85, splash 12) hits a Chaff with another Chaff 10
+        // from it: the target takes 85, the other 85 x 7/10 = 59.5 (raw
+        // 3,899,392), so two splashes kill it at 110 HP (section 17.1).
+        let mut state = battle(
+            Vec::new(),
+            vec![
+                unit_aiming(1, UnitKind::Sentinel, point(500, 500), FOE),
+                unit(FOE, UnitKind::Chaff, point(560, 500)),
+                unit(FOE + 1, UnitKind::Chaff, point(570, 500)),
+            ],
+        );
+
+        run(&mut state);
+
+        assert_eq!(of(&state, FOE).hp, whole(110 - 85));
+        assert_eq!(
+            of(&state, FOE + 1).hp,
+            Fx::from_raw(110 * 65_536 - 3_899_392)
+        );
+        // A second blow on the first Chaff splashes the other again: 59.5
+        // twice kills it.
+        state.units[0].cooldown = Fx::ZERO;
+        run(&mut state);
+        assert!(!of(&state, FOE).alive);
+        assert!(!of(&state, FOE + 1).alive);
     }
 
     #[test]
@@ -801,18 +843,26 @@ mod tests {
     }
 
     #[test]
-    fn example_7_overwhelm_adds_3_for_each_other_chaff_nearby_counting_at_most_10() {
+    fn example_7_overwhelm_adds_3_for_each_other_chaff_nearby_counting_at_most_6() {
         let mut four = swarm(4);
         run(&mut four);
         assert_eq!(of(&four, FOE).hp, whole(600 - 42));
 
         let mut fourteen = swarm(14);
         run(&mut fourteen);
-        assert_eq!(of(&fourteen, FOE).hp, whole(600 - 60));
+        assert_eq!(of(&fourteen, FOE).hp, whole(600 - 48));
 
-        let mut ten = swarm(10);
-        run(&mut ten);
-        assert_eq!(of(&ten, FOE).hp, whole(600 - 60));
+        let mut six = swarm(6);
+        run(&mut six);
+        assert_eq!(of(&six, FOE).hp, whole(600 - 48));
+
+        let mut five = swarm(5);
+        run(&mut five);
+        assert_eq!(of(&five, FOE).hp, whole(600 - 45));
+
+        let mut seven = swarm(7);
+        run(&mut seven);
+        assert_eq!(of(&seven, FOE).hp, whole(600 - 48));
 
         let mut alone = swarm(0);
         run(&mut alone);
@@ -947,20 +997,22 @@ mod tests {
         sentinel.units[0].kind = UnitKind::Sentinel;
         give_techs(&mut sentinel, 0, UnitKind::Sentinel, &[Tech::Charge]);
         run(&mut sentinel);
-        assert_eq!(of(&sentinel, FOE).hp, whole(600 - 100));
+        assert_eq!(of(&sentinel, FOE).hp, whole(600 - 85));
         assert!(!of(&sentinel, 1).charge_used);
     }
 
     #[test]
     fn charge_doubles_the_splash_too() {
+        // A second Striker 12 from the target, inside the splash of 15,
+        // takes 7/10 of the doubled blow: 320 x 7/10.
         let mut state = charger(100);
         state
             .units
-            .push(unit(FOE + 1, UnitKind::Striker, point(560, 520)));
+            .push(unit(FOE + 1, UnitKind::Striker, point(560, 512)));
 
         run(&mut state);
 
-        assert_eq!(of(&state, FOE + 1).hp, whole(600 - 320));
+        assert_eq!(of(&state, FOE + 1).hp, whole(600 - 224));
     }
 
     #[test]
@@ -987,7 +1039,7 @@ mod tests {
     // ---- Lifesteal ----
 
     /// A Berserker of player 0 with Lifesteal at `hp`, aiming at a Berserker
-    /// (armour 15, so 185 is removed) 40 away.
+    /// (armour 15, so 135 - 15 = 120 is removed) 40 away.
     fn leech(hp: i32) -> BattleState {
         let mut state = battle(
             Vec::new(),
@@ -1007,23 +1059,36 @@ mod tests {
 
         run(&mut state);
 
-        assert_eq!(of(&state, FOE).hp, whole(1_000 - 185));
-        // 185 x 3/10 x 600/1,000 = 33.3: raw 2,182,348.
-        assert_eq!(of(&state, 1).hp, Fx::from_raw(400 * 65_536 + 2_182_348));
+        assert_eq!(of(&state, FOE).hp, whole(1_000 - 120));
+        // 120 x 3/10 x 600/1,000 = 21.6: raw 1,415,577.
+        assert_eq!(of(&state, 1).hp, Fx::from_raw(400 * 65_536 + 1_415_577));
     }
 
     #[test]
     fn lifesteal_counts_the_hp_removed_by_the_splash_as_well() {
         let mut state = leech(400);
-        // A second Berserker 12 from the target: inside the splash of 12.
+        // With the Splash tech a Berserker's splash radius is 12. A second
+        // Berserker 12 from the target is inside it and takes 135 x 7/10 -
+        // 15 = 79.5.
+        give_techs(
+            &mut state,
+            0,
+            UnitKind::Berserker,
+            &[Tech::Lifesteal, Tech::SplashBoost],
+        );
         state
             .units
             .push(unit(FOE + 1, UnitKind::Berserker, point(540, 512)));
 
         run(&mut state);
 
-        // 370 x 3/10 x 600/1,000 = 66.6: raw 4,364,697.
-        assert_eq!(of(&state, 1).hp, Fx::from_raw(400 * 65_536 + 4_364_697));
+        assert_eq!(
+            of(&state, FOE + 1).hp,
+            Fx::from_raw(1_000 * 65_536 - 5_210_112)
+        );
+        // (120 + 79.5) x 3/10 x 600/1,000: raw 13,074,432 x 3/10 =
+        // 3,922,329, x 3/5 = 2,353,397.
+        assert_eq!(of(&state, 1).hp, Fx::from_raw(400 * 65_536 + 2_353_397));
     }
 
     #[test]
@@ -1043,11 +1108,17 @@ mod tests {
         run(&mut full);
         assert_eq!(of(&full, 1).hp, whole(1_000));
 
-        // Twenty Strikers stand on the target: with the target, 185 + 20 x
-        // 200 = 4,185 removed; x 3/10 x 500/1,000 = 627.75, more than the
-        // 500 missing.
+        // Forty Strikers stand on the target, inside the splash of 12 that
+        // the Splash tech gives: with the target, 120 + 40 x 94.5 = 3,900
+        // removed; x 3/10 x 500/1,000 = 585, more than the 500 missing.
         let mut crowd = leech(500);
-        for n in 1..=20 {
+        give_techs(
+            &mut crowd,
+            0,
+            UnitKind::Berserker,
+            &[Tech::Lifesteal, Tech::SplashBoost],
+        );
+        for n in 1..=40 {
             crowd
                 .units
                 .push(unit(FOE + n, UnitKind::Striker, point(540, 500)));
@@ -1064,17 +1135,18 @@ mod tests {
         assert_eq!(of(&no_tech, 1).hp, whole(400));
 
         // Both have the tech and kill each other. Unit 1 attacks first and
-        // heals 100 x 3/10 x 900/1,000 = 27 while it lives; the blow of the
-        // dead FOE then removes its 127. FOE, dead, heals nothing.
-        let mut both = leech(100);
-        both.units[1].hp = whole(100);
+        // heals 90 x 3/10 x 910/1,000 = 24.57 (raw 1,610,219) while it
+        // lives; the blow of the dead FOE then removes all of it, 120 being
+        // more. FOE, dead, heals nothing.
+        let mut both = leech(90);
+        both.units[1].hp = whole(90);
         both.units[1].target = UnitId(1);
         give_techs(&mut both, 1, UnitKind::Berserker, &[Tech::Lifesteal]);
         run(&mut both);
         assert_eq!(of(&both, 1).hp, Fx::ZERO);
         assert_eq!(of(&both, FOE).hp, Fx::ZERO);
         assert!(!of(&both, 1).alive && !of(&both, FOE).alive);
-        assert_eq!(of(&both, 1).damage_soaked, raw_of(127));
+        assert_eq!(of(&both, 1).damage_soaked, raw_of(90) + 1_610_219);
     }
 
     // ---- Dual Weapon ----

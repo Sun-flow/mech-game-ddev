@@ -59,7 +59,7 @@ fn r8_29_the_texts_name_the_number_of_bans_of_the_match() {
 /// Interceptor. Expected values from the table of section 12.1 and R8.33.
 #[test]
 fn section_10_4_the_role_is_put_together_from_data() {
-    assert_eq!(role(UnitKind::Berserker), "Swarm, melee, splash");
+    assert_eq!(role(UnitKind::Berserker), "Swarm, melee");
     assert_eq!(role(UnitKind::Striker), "Ranged, bullet");
     assert_eq!(role(UnitKind::Ranger), "Ranged, laser");
     assert_eq!(role(UnitKind::Artillery), "Ranged, rocket, splash");
@@ -71,6 +71,7 @@ fn section_10_4_the_role_is_put_together_from_data() {
         "Support, bullet, shoots down rockets"
     );
     assert_eq!(role(UnitKind::Chaff), "Swarm, melee");
+    assert_eq!(role(UnitKind::Sniper), "Ranged, instant");
 }
 
 /// Section 10.4: the detail line holds the role, HP, damage, range, attacks
@@ -79,8 +80,8 @@ fn section_10_4_the_role_is_put_together_from_data() {
 fn section_10_4_the_detail_line() {
     assert_eq!(
         detail(UnitKind::Berserker),
-        "Swarm, melee, splash   ·   HP 1,000   ·   Damage 200   ·   Range 60   ·   \
-         1.0 attacks per second   ·   Pack of 3   ·   200 gold"
+        "Swarm, melee   ·   HP 1,000   ·   Damage 135   ·   Range 60   ·   \
+         1.5 attacks per second   ·   Pack of 3   ·   200 gold"
     );
     assert!(detail(UnitKind::Ranger).contains("0.75 attacks per second"));
     assert!(detail(UnitKind::Sentinel).contains("HP 2,200"));

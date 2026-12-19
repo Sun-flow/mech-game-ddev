@@ -1,6 +1,6 @@
 //! Creating a projectile (SPECS.md rule R8.8, "Creation").
 
-use crate::data::{ProjectileKind, Tech, rule_constants, unit_stats};
+use crate::data::{ProjectileKind, Tech, UnitKind, rule_constants, unit_stats};
 use crate::num::{Fx, ProjectileId, UnitId, Vec2, len, step_towards};
 use crate::state::{BattleEvent, BattleState, Projectile, TickFrame};
 
@@ -53,7 +53,7 @@ pub(crate) fn create_projectile(
         splash_radius: stats.splash_radius,
         armour_pierce: has_tech(Tech::ArmourPierce),
         slows: has_tech(Tech::SlowShells),
-        pierce_left: u8::from(has_tech(Tech::Pierce)),
+        pierce_left: pass_through(unit.kind, has_tech(Tech::Pierce)),
         tested: Vec::new(),
     };
 
@@ -67,6 +67,17 @@ pub(crate) fn create_projectile(
         pos: unit.pos,
     });
     id
+}
+
+/// R8.8, "creation": how many units a projectile of `kind` can pass
+/// through: 1 for a Ranger's, 3 when its owner has Pierce (A147), else 0.
+fn pass_through(kind: UnitKind, has_pierce: bool) -> u8 {
+    let constants = rule_constants();
+    match (kind, has_pierce) {
+        (UnitKind::Ranger, false) => constants.ranger_pass_through,
+        (UnitKind::Ranger, true) => constants.ranger_pass_through_with_pierce,
+        _ => 0,
+    }
 }
 
 #[cfg(test)]
@@ -100,12 +111,12 @@ mod tests {
     }
 
     #[test]
-    fn example_9_a_striker_fires_at_a_target_200_away() {
+    fn example_9_a_striker_fires_at_a_target_150_away() {
         let mut state = shooter(UnitKind::Striker, &[]);
 
-        let bullet = fire(&mut state, point(300, 100), 220);
+        let bullet = fire(&mut state, point(250, 100), 210);
 
-        // 400 per second is 873,813 raw per tick; it may travel 220.
+        // 400 per second is 873,813 raw per tick; it may travel 165.
         assert_eq!(
             bullet,
             Projectile {
@@ -115,8 +126,8 @@ mod tests {
                 kind: ProjectileKind::Bullet,
                 pos: point(100, 100),
                 step: raw_point(873_813, 0),
-                travel_left: Fx::from_int(220),
-                damage: Fx::from_int(220),
+                travel_left: Fx::from_int(165),
+                damage: Fx::from_int(210),
                 splash_radius: Fx::ZERO,
                 armour_pierce: false,
                 slows: false,
@@ -212,10 +223,10 @@ mod tests {
         assert!(!shell.slows && !shell.armour_pierce);
         assert_eq!(shell.pierce_left, 0);
 
-        let beam = fire(&mut shooter(UnitKind::Sniper, &[]), point(400, 100), 800);
+        let beam = fire(&mut shooter(UnitKind::Ranger, &[]), point(400, 100), 185);
         assert_eq!(beam.kind, ProjectileKind::Laser);
-        // 1,100 per second.
-        assert_eq!(beam.step, raw_point(2_402_986, 0));
+        // 500 per second.
+        assert_eq!(beam.step, raw_point(1_092_266, 0));
         assert_eq!(beam.splash_radius, Fx::ZERO);
     }
 
@@ -233,9 +244,9 @@ mod tests {
     #[test]
     fn r8_8_the_owners_techs_for_the_attackers_kind_mark_the_projectile() {
         let piercing = fire(
-            &mut shooter(UnitKind::Sniper, &[Tech::ArmourPierce]),
+            &mut shooter(UnitKind::Striker, &[Tech::ArmourPierce]),
             point(400, 100),
-            800,
+            210,
         );
         assert!(piercing.armour_pierce);
         assert!(!piercing.slows);
@@ -253,19 +264,59 @@ mod tests {
         let through = fire(
             &mut shooter(UnitKind::Ranger, &[Tech::Pierce]),
             point(400, 100),
-            170,
+            185,
         );
-        assert_eq!(through.pierce_left, 1);
+        assert_eq!(through.pierce_left, 3);
         assert!(!through.slows && !through.armour_pierce);
     }
 
     #[test]
-    fn r8_8_a_tech_owned_for_another_kind_or_by_another_player_marks_nothing() {
-        let mut state = shooter(UnitKind::Sniper, &[]);
-        give_techs(&mut state, 1, UnitKind::Striker, &[Tech::ArmourPierce]);
-        give_techs(&mut state, 0, UnitKind::Sniper, &[Tech::ArmourPierce]);
+    fn r8_8_every_rangers_shot_passes_through_one_unit_and_three_with_pierce() {
+        let plain = fire(&mut shooter(UnitKind::Ranger, &[]), point(400, 100), 185);
+        assert_eq!(plain.pierce_left, 1);
+        let with_others = fire(
+            &mut shooter(UnitKind::Ranger, &[Tech::RangeBoost, Tech::Entrench]),
+            point(400, 100),
+            185,
+        );
+        assert_eq!(with_others.pierce_left, 1);
+        let piercing = fire(
+            &mut shooter(UnitKind::Ranger, &[Tech::Entrench, Tech::Pierce]),
+            point(400, 100),
+            185,
+        );
+        assert_eq!(piercing.pierce_left, 3);
+        // No other kind's shot passes through anything.
+        for kind in [
+            UnitKind::Striker,
+            UnitKind::Scout,
+            UnitKind::Artillery,
+            UnitKind::Skirmisher,
+            UnitKind::Dragoon,
+            UnitKind::Interceptor,
+        ] {
+            assert_eq!(
+                fire(&mut shooter(kind, &[]), point(400, 100), 100).pierce_left,
+                0,
+                "{kind:?}"
+            );
+        }
+    }
 
-        assert!(!fire(&mut state, point(400, 100), 800).armour_pierce);
+    #[test]
+    fn r8_8_pierce_owned_by_another_player_leaves_one() {
+        let mut state = shooter(UnitKind::Ranger, &[]);
+        give_techs(&mut state, 0, UnitKind::Ranger, &[Tech::Pierce]);
+        assert_eq!(fire(&mut state, point(400, 100), 185).pierce_left, 1);
+    }
+
+    #[test]
+    fn r8_8_a_tech_owned_for_another_kind_or_by_another_player_marks_nothing() {
+        let mut state = shooter(UnitKind::Striker, &[]);
+        give_techs(&mut state, 1, UnitKind::Sniper, &[Tech::ArmourPierce]);
+        give_techs(&mut state, 0, UnitKind::Striker, &[Tech::ArmourPierce]);
+
+        assert!(!fire(&mut state, point(400, 100), 210).armour_pierce);
     }
 
     #[test]

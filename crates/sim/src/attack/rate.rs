@@ -145,11 +145,11 @@ mod tests {
     #[test]
     fn example_3_berserker_rage_rises_in_a_straight_line_to_two_and_a_half_times() {
         let at = |hp: i32| rate_of(UnitKind::Berserker, &[], |unit| unit.hp = Fx::from_int(hp));
-        assert_eq!(at(1_000), raw(65_536));
-        assert_eq!(at(500), raw(114_688));
-        assert_eq!(at(0), raw(163_840));
-        // 65,536 x (2,000 + 3 x 999) / 2,000 = 163,741.696.
-        assert_eq!(at(1), raw(163_741));
+        assert_eq!(at(1_000), raw(98_304));
+        assert_eq!(at(500), raw(172_032));
+        assert_eq!(at(0), raw(245_760));
+        // 98,304 x (2,000 + 3 x 999) / 2,000 = 245,612.544.
+        assert_eq!(at(1), raw(245_612));
     }
 
     #[test]
@@ -209,9 +209,9 @@ mod tests {
             unit.hp = Fx::from_int(333);
             unit.expendable_stacks = 3;
         });
-        // 65,536 x (2,000 + 3 x 667) / 2,000 = 131,104.768, cut to 131,104;
-        // x 29 / 20 = 190,100.8, cut to 190,100. The other order gives
-        // 95,027 x 4,001 / 2,000 = 190,101.5135, cut to 190,101.
-        assert_eq!(rate, raw(190_100));
+        // 98,304 x (2,000 + 3 x 667) / 2,000 = 196,657.152, cut to 196,657;
+        // x 29 / 20 = 285,152.65, cut to 285,152. The other order gives
+        // 142,540 x 4,001 / 2,000 = 285,151.27, cut to 285,151.
+        assert_eq!(rate, raw(285_152));
     }
 }

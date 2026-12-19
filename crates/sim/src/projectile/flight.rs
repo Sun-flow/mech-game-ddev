@@ -4,7 +4,7 @@
 use crate::attack::{Blow, deal_damage};
 use crate::data::{Tech, UnitKind, rule_constants};
 use crate::field::has_line_of_sight;
-use crate::num::{Fx, UnitId, Vec2, dist_sq, len, step_towards, within};
+use crate::num::{Fx, TeamId, UnitId, Vec2, dist_sq, len, step_towards, within};
 use crate::state::{BattleEvent, BattleState, Projectile, TickFrame, UniformGrid, Unit};
 
 /// What became of a projectile in one tick.
@@ -151,8 +151,17 @@ fn fly(
         .units_within(state, a, speed + reach.body + Fx::ONE, near);
 
     // 2. Barrier.
-    if let Some((index, at)) = nearest_barrier_touched(state, projectile, a, b, shielding) {
-        absorb(state, frame, projectile, index, at);
+    if let Some((index, at)) =
+        nearest_barrier_touched(state, projectile.team, a, b, shielding.iter().copied())
+    {
+        absorb(
+            state,
+            frame,
+            projectile.attacker,
+            projectile.damage,
+            index,
+            at,
+        );
         return Fate::Removed;
     }
 
@@ -222,23 +231,25 @@ fn touch(a: Vec2, b: Vec2, centre: Vec2, radius: Fx) -> Option<Approach> {
     within(approach.nearest, centre, radius).then_some(approach)
 }
 
-/// R8.8 step 2: of the enemy units of `near` (the units that may have a
-/// barrier in reach, in ascending ID order) that have a barrier whose disc
-/// the segment touches, the one nearest to `a` (the lower ID on a tie): its
-/// place in `state.units`, and the point of the segment nearest to it.
-fn nearest_barrier_touched(
+/// R8.8 step 2, and step 1 of an instant shot (R8.11): of the units of
+/// `near` (places in `state.units`, in ascending ID order: the units that
+/// may have a barrier in reach) that are enemies of `team` and have a
+/// barrier whose disc the segment from `a` to `b` touches, the one nearest
+/// to `a` (the lower ID on a tie): its place in `state.units`, and the point
+/// of the segment nearest to it.
+pub(crate) fn nearest_barrier_touched(
     state: &BattleState,
-    projectile: &Projectile,
+    team: TeamId,
     a: Vec2,
     b: Vec2,
-    near: &[usize],
+    near: impl IntoIterator<Item = usize>,
 ) -> Option<(usize, Vec2)> {
     let mut nearest: Option<(i64, usize, Vec2)> = None;
     // `near` is in ascending ID order, so only a strictly nearer unit
     // replaces an earlier one.
-    for &index in near {
+    for index in near {
         let unit = &state.units[index];
-        if unit.team == projectile.team || !unit.has_barrier() {
+        if unit.team == team || !unit.has_barrier() {
             continue;
         }
         let distance = dist_sq(unit.pos, a);
@@ -253,18 +264,20 @@ fn nearest_barrier_touched(
     nearest.map(|(_, index, at)| (index, at))
 }
 
-/// R8.9: the barrier of the unit at `index` absorbs `projectile` at `at`.
-fn absorb(
+/// R8.9: the barrier of the unit at `index` absorbs, at `at`, a projectile
+/// or an instant shot of `attacker` with the damage `damage`.
+pub(crate) fn absorb(
     state: &mut BattleState,
     frame: &mut TickFrame,
-    projectile: &Projectile,
+    attacker: UnitId,
+    damage: Fx,
     index: usize,
     at: Vec2,
 ) {
     let unit = &mut state.units[index];
     let (barrier_unit, owner, kind) = (unit.id, unit.owner, unit.kind);
     // Armour does not apply, and the barrier stops at 0.
-    let absorbed = projectile.damage.min(unit.barrier_hp);
+    let absorbed = damage.min(unit.barrier_hp);
     unit.barrier_hp -= absorbed;
     unit.damage_soaked = unit.damage_soaked.saturating_add(i64::from(absorbed.raw()));
     let broken = unit.barrier_hp <= Fx::ZERO;
@@ -283,11 +296,9 @@ fn absorb(
     if reflects {
         // The attacker takes it only if alive, as R8.12 has it.
         let blow = Blow {
-            victim: projectile.attacker,
+            victim: attacker,
             attacker: barrier_unit,
-            amount: projectile
-                .damage
-                .scaled(rule_constants().reflective_barrier),
+            amount: damage.scaled(rule_constants().reflective_barrier),
             ignores_armour: true,
             death_throes: false,
         };
@@ -350,7 +361,7 @@ fn meet_unit(
         projectile.tested.push(unit.id);
         frame.events.push(BattleEvent::Dodged {
             unit: unit.id,
-            projectile: projectile.id,
+            projectile: Some(projectile.id),
         });
         return Fate::FliesOn;
     }
@@ -372,7 +383,11 @@ fn meet_unit(
         // projectile.
         return Fate::Removed;
     }
+    // It passes through, keeping 7/10 of its damage each time (A147).
     projectile.pierce_left -= 1;
+    projectile.damage = projectile
+        .damage
+        .scaled(rule_constants().pass_through_damage);
     projectile.tested.push(unit.id);
     Fate::FliesOn
 }
@@ -516,7 +531,7 @@ mod tests {
         battle(Vec::new(), units)
     }
 
-    /// A Striker's bullet (220) of the gun at (`x`, `y`) flying right at
+    /// A bullet of 220 of the gun at (`x`, `y`) flying right at
     /// `speed` a tick, with far to travel.
     fn bullet(id: u32, x: i32, y: i32, speed: i32) -> Projectile {
         shot(id, GUN, point(x, y), point(speed, 0), 1_000, 220)
@@ -733,7 +748,7 @@ mod tests {
 
     #[test]
     fn r6_5_projectiles_fly_in_id_order_and_the_list_stays_in_id_order() {
-        // Bullets 2 and 4 both reach the one Chaff (100 HP) this tick: 2
+        // Bullets 2 and 4 both reach the one Chaff (110 HP) this tick: 2
         // kills it and 4, finding nobody alive, flies on. 3 and 5 are
         // elsewhere.
         let mut state = scene(vec![unit(FOE, UnitKind::Chaff, point(610, 500))]);
@@ -749,7 +764,7 @@ mod tests {
         assert_eq!(
             frame.events,
             vec![
-                hit(FOE, GUN, 100, point(610, 500)),
+                hit(FOE, GUN, 110, point(610, 500)),
                 died(FOE, GUN, point(610, 500)),
             ]
         );
@@ -836,13 +851,13 @@ mod tests {
         let frame = run(&mut state);
 
         assert!(state.projectiles.is_empty());
-        assert_eq!(of(&state, FOE).hp, whole(100));
+        assert_eq!(of(&state, FOE).hp, whole(110));
         assert!(frame.events.is_empty());
     }
 
     // ---- Barriers ----
 
-    /// A Shield of player 1 at (600, 500): barrier radius 80, 2,500 HP.
+    /// A Shield of player 1 at (600, 500): barrier radius 80, 3,500 HP.
     fn shield() -> Unit {
         unit(FOE, UnitKind::Shield, point(600, 500))
     }
@@ -857,7 +872,7 @@ mod tests {
 
         assert!(state.projectiles.is_empty());
         let shield = of(&state, FOE);
-        assert_eq!(shield.barrier_hp, whole(2_500 - 220));
+        assert_eq!(shield.barrier_hp, whole(3_500 - 220));
         // The unit itself is unharmed, and what the barrier took counts as
         // soaked by it; nothing is added to the shooter's damage.
         assert_eq!(shield.hp, whole(1_300));
@@ -883,11 +898,11 @@ mod tests {
 
         run(&mut state);
         assert_eq!(state.projectiles.len(), 1);
-        assert_eq!(of(&state, FOE).barrier_hp, whole(2_500));
+        assert_eq!(of(&state, FOE).barrier_hp, whole(3_500));
 
         run(&mut state);
         assert!(state.projectiles.is_empty());
-        assert_eq!(of(&state, FOE).barrier_hp, whole(2_280));
+        assert_eq!(of(&state, FOE).barrier_hp, whole(3_280));
     }
 
     #[test]
@@ -900,7 +915,7 @@ mod tests {
 
         run(&mut state);
 
-        assert_eq!(of(&state, FOE).barrier_hp, whole(2_470));
+        assert_eq!(of(&state, FOE).barrier_hp, whole(3_470));
         assert_eq!(of(&state, FOE).damage_soaked, raw_of(30));
     }
 
@@ -919,9 +934,9 @@ mod tests {
         let frame = run(&mut state);
 
         assert!(state.projectiles.is_empty());
-        assert_eq!(of(&state, FOE + 1).hp, whole(100));
-        assert_eq!(of(&state, FOE + 2).hp, whole(100));
-        assert_eq!(of(&state, FOE).barrier_hp, whole(2_280));
+        assert_eq!(of(&state, FOE + 1).hp, whole(110));
+        assert_eq!(of(&state, FOE + 2).hp, whole(110));
+        assert_eq!(of(&state, FOE).barrier_hp, whole(3_280));
         assert_eq!(frame.events.len(), 1);
     }
 
@@ -987,7 +1002,7 @@ mod tests {
         own.projectiles.push(bullet(1, 500, 500, 20));
         run(&mut own);
         assert_eq!(ids(&own), vec![1]);
-        assert_eq!(of(&own, 2).barrier_hp, whole(2_500));
+        assert_eq!(of(&own, 2).barrier_hp, whole(3_500));
 
         // A dead Shield has no barrier, whatever its barrier HP says.
         let mut gone = scene(vec![shield()]);
@@ -995,7 +1010,7 @@ mod tests {
         gone.projectiles.push(bullet(1, 500, 500, 20));
         run(&mut gone);
         assert_eq!(ids(&gone), vec![1]);
-        assert_eq!(of(&gone, FOE).barrier_hp, whole(2_500));
+        assert_eq!(of(&gone, FOE).barrier_hp, whole(3_500));
     }
 
     #[test]
@@ -1011,8 +1026,8 @@ mod tests {
 
         run(&mut state);
 
-        assert_eq!(of(&state, FOE).barrier_hp, whole(2_500));
-        assert_eq!(of(&state, FOE + 1).barrier_hp, whole(2_280));
+        assert_eq!(of(&state, FOE).barrier_hp, whole(3_500));
+        assert_eq!(of(&state, FOE + 1).barrier_hp, whole(3_280));
     }
 
     #[test]
@@ -1025,8 +1040,8 @@ mod tests {
 
         run(&mut state);
 
-        assert_eq!(of(&state, FOE).barrier_hp, whole(2_280));
-        assert_eq!(of(&state, FOE + 1).barrier_hp, whole(2_500));
+        assert_eq!(of(&state, FOE).barrier_hp, whole(3_280));
+        assert_eq!(of(&state, FOE + 1).barrier_hp, whole(3_500));
     }
 
     #[test]
@@ -1047,7 +1062,7 @@ mod tests {
         fly_projectiles(&mut state, &mut frame);
 
         assert!(state.projectiles.is_empty());
-        assert_eq!(of(&state, FOE).barrier_hp, whole(2_280));
+        assert_eq!(of(&state, FOE).barrier_hp, whole(3_280));
         assert_eq!(
             frame.events,
             vec![BattleEvent::BarrierHit {
@@ -1069,8 +1084,8 @@ mod tests {
             of(&state, FOE).barrier_hp
         };
 
-        assert_eq!(fly_to_490(&[]), whole(2_500));
-        assert_eq!(fly_to_490(&[Tech::ExpandBarrier]), whole(2_280));
+        assert_eq!(fly_to_490(&[]), whole(3_500));
+        assert_eq!(fly_to_490(&[Tech::ExpandBarrier]), whole(3_280));
     }
 
     #[test]
@@ -1101,14 +1116,14 @@ mod tests {
         let frame = run(&mut state);
 
         assert!(state.projectiles.is_empty());
-        assert_eq!(of(&state, FOE).barrier_hp, whole(2_050));
-        assert_eq!(of(&state, FOE + 1).hp, whole(100));
+        assert_eq!(of(&state, FOE).barrier_hp, whole(3_050));
+        assert_eq!(of(&state, FOE + 1).hp, whole(110));
         assert_eq!(frame.events.len(), 1);
     }
 
     #[test]
     fn r8_9_reflective_barrier_returns_3_20_of_the_damage_ignoring_armour() {
-        // A Dragoon (1,000 HP, armour 35) fires 180: 27 comes back.
+        // A Dragoon (900 HP, armour 35) fires 180: 27 comes back.
         let mut state = scene_with(UnitKind::Dragoon, vec![shield()]);
         give_techs(&mut state, 1, UnitKind::Shield, &[Tech::ReflectiveBarrier]);
         state
@@ -1118,11 +1133,11 @@ mod tests {
         let frame = run(&mut state);
 
         let dragoon = of(&state, GUN);
-        assert_eq!(dragoon.hp, whole(1_000 - 27));
+        assert_eq!(dragoon.hp, whole(900 - 27));
         assert_eq!(dragoon.damage_soaked, raw_of(27));
         assert_eq!(dragoon.damage_dealt, 0);
         let shield = of(&state, FOE);
-        assert_eq!(shield.barrier_hp, whole(2_500 - 180));
+        assert_eq!(shield.barrier_hp, whole(3_500 - 180));
         assert_eq!(shield.damage_dealt, raw_of(27));
         assert_eq!(shield.damage_soaked, raw_of(180));
         assert_eq!(
@@ -1300,7 +1315,7 @@ mod tests {
 
         run(&mut state);
 
-        assert_eq!(of(&state, FOE).hp, whole(100));
+        assert_eq!(of(&state, FOE).hp, whole(110));
         assert_eq!(state.projectiles.len(), 1);
 
         // The projectile's team is what counts, not its attacker's now.
@@ -1309,7 +1324,7 @@ mod tests {
         turned.team = TeamId(1);
         state.projectiles.push(turned);
         run(&mut state);
-        assert_eq!(of(&state, FOE).hp, whole(100));
+        assert_eq!(of(&state, FOE).hp, whole(110));
     }
 
     #[test]
@@ -1380,7 +1395,7 @@ mod tests {
         let frame = run(&mut state);
 
         let gun = of(&state, GUN);
-        assert_eq!(gun.damage_dealt, raw_of(100));
+        assert_eq!(gun.damage_dealt, raw_of(110));
         assert_eq!(gun.kills, 1);
         assert_eq!(
             frame.deaths,
@@ -1393,7 +1408,7 @@ mod tests {
         assert_eq!(
             frame.events,
             vec![
-                hit(FOE, GUN, 100, point(600, 500)),
+                hit(FOE, GUN, 110, point(600, 500)),
                 died(FOE, GUN, point(600, 500)),
             ]
         );
@@ -1476,17 +1491,17 @@ mod tests {
             let chaff = of(&state, id);
             assert!(!chaff.alive, "{id:#x}");
             assert_eq!(chaff.hp, Fx::ZERO);
-            // Each took the shell once: all of its 100 HP, no more.
-            assert_eq!(chaff.damage_soaked, raw_of(100));
+            // Each took the shell once: all of its 110 HP, no more.
+            assert_eq!(chaff.damage_soaked, raw_of(110));
         }
         let gun = of(&state, GUN);
         assert_eq!(gun.kills, 6);
-        assert_eq!(gun.damage_dealt, raw_of(600));
+        assert_eq!(gun.damage_dealt, raw_of(660));
 
         // The Chaff that was hit comes first, then the splash in ID order.
         let at = |id: u32| of(&state, id).pos;
         let mut expected = vec![
-            hit(FOE + 2, GUN, 100, at(FOE + 2)),
+            hit(FOE + 2, GUN, 110, at(FOE + 2)),
             died(FOE + 2, GUN, at(FOE + 2)),
             BattleEvent::Splash {
                 pos: point(600, 500),
@@ -1494,7 +1509,7 @@ mod tests {
             },
         ];
         for id in [FOE, FOE + 1, FOE + 3, FOE + 4, FOE + 5] {
-            expected.push(hit(id, GUN, 100, at(id)));
+            expected.push(hit(id, GUN, 110, at(id)));
             expected.push(died(id, GUN, at(id)));
         }
         assert_eq!(frame.events, expected);
@@ -1569,7 +1584,7 @@ mod tests {
 
         let frame = run(&mut state);
 
-        assert_eq!(of(&state, 2).hp, whole(100));
+        assert_eq!(of(&state, 2).hp, whole(110));
         assert_eq!(of(&state, FOE + 1), corpse);
         assert_eq!(frame.deaths.len(), 1);
     }
@@ -1616,7 +1631,7 @@ mod tests {
         let frame = run(&mut state);
 
         assert!(!of(&state, FOE).alive);
-        assert_eq!(of(&state, FOE + 1).hp, whole(100));
+        assert_eq!(of(&state, FOE + 1).hp, whole(110));
         assert_eq!(frame.events.len(), 2);
     }
 
@@ -1650,8 +1665,8 @@ mod tests {
         // Every enemy within 45 of that point takes 450, less its armour.
         assert_eq!(of(&state, FOE).hp, whole(2_200 - 390));
         assert_eq!(of(&state, FOE + 1).hp, whole(600 - 450));
-        assert_eq!(of(&state, FOE + 2).hp, whole(100));
-        assert_eq!(of(&state, 2).hp, whole(100));
+        assert_eq!(of(&state, FOE + 2).hp, whole(110));
+        assert_eq!(of(&state, 2).hp, whole(110));
         assert_eq!(of(&state, GUN).damage_dealt, raw_of(840));
         assert_eq!(
             frame.events,
@@ -1709,7 +1724,7 @@ mod tests {
         let frame = run(&mut state);
 
         assert_eq!(ids(&state), vec![1]);
-        assert_eq!(of(&state, FOE).hp, whole(100));
+        assert_eq!(of(&state, FOE).hp, whole(110));
         assert!(frame.events.is_empty());
     }
 
@@ -1731,27 +1746,83 @@ mod tests {
     // ---- Pierce ----
 
     #[test]
-    fn example_11_a_piercing_ranger_shot_passes_through_two_units_and_stops() {
-        // A Ranger with Pierce fires along a row of three enemy Strikers
-        // (600 HP, no armour) 50, 100 and 150 away.
-        let mut state = scene_with(
-            UnitKind::Ranger,
-            vec![
-                unit(FOE, UnitKind::Striker, point(150, 500)),
-                unit(FOE + 1, UnitKind::Striker, point(200, 500)),
-                unit(FOE + 2, UnitKind::Striker, point(250, 500)),
-            ],
+    fn example_11_a_rangers_shot_passes_through_one_unit_at_seven_tenths_and_stops() {
+        // A Ranger (185) fires along a row of enemy Strikers (600 HP, no
+        // armour) 50, 100 and 150 away.
+        let (state, frame, ticks) = ranger_fires_along_a_row(&[], 3);
+
+        // The first takes 185, the second 185 x 7/10 = 129.5 (raw
+        // 8,486,912); the third is not touched.
+        assert_eq!(of(&state, FOE).hp, whole(415));
+        assert_eq!(
+            of(&state, FOE + 1).hp,
+            Fx::from_raw(600 * 65_536 - 8_486_912)
         );
-        give_techs(&mut state, 0, UnitKind::Ranger, &[Tech::Pierce]);
+        assert_eq!(of(&state, FOE + 2).hp, whole(600));
+        assert_eq!(of(&state, GUN).damage_dealt, raw_of(185) + 8_486_912);
+        assert_eq!(
+            frame.events,
+            vec![
+                hit(FOE, GUN, 185, point(150, 500)),
+                BattleEvent::Hit {
+                    victim: UnitId(FOE + 1),
+                    attacker: UnitId(GUN),
+                    removed: Fx::from_raw(8_486_912),
+                    pos: point(200, 500),
+                },
+            ]
+        );
+        // The laser moves 16.67 a tick and the second Striker's disc starts
+        // at 187: it is reached on the 6th tick, long before the shot's 330
+        // are flown.
+        assert_eq!(ticks, 6);
+    }
+
+    #[test]
+    fn example_11_with_pierce_it_passes_through_three_units_each_time_at_seven_tenths() {
+        // Five Strikers 50 to 250 away. Each R6.10 ratio is truncated:
+        // 185, 129.5, then raw 5,940,838 (about 90.65) and raw 4,158,586
+        // (about 63.455); the fifth is not touched.
+        let (state, frame, ticks) = ranger_fires_along_a_row(&[Tech::Pierce], 5);
+
+        let removed = [12_124_160, 8_486_912, 5_940_838, 4_158_586];
+        for (n, raw) in (0..).zip(removed) {
+            assert_eq!(
+                of(&state, FOE + n).hp,
+                Fx::from_raw(600 * 65_536 - raw),
+                "Striker {n}"
+            );
+        }
+        assert_eq!(of(&state, FOE + 4).hp, whole(600));
+        let total: i64 = removed.iter().map(|&raw| i64::from(raw)).sum();
+        assert_eq!(of(&state, GUN).damage_dealt, total);
+        assert_eq!(frame.events.len(), 4);
+        // The fourth Striker's disc starts at 287, 187 from the gun: the
+        // 12th tick's segment reaches it.
+        assert_eq!(ticks, 12);
+    }
+
+    /// A Ranger of player 0 (the gun, at (100, 500)) that owns `bought` fires
+    /// its 185 at (400, 500) along a row of `count` enemy Strikers standing
+    /// from 50 away, 50 apart; the shot flies until it is removed. The state,
+    /// the events of the flight, and the ticks it flew.
+    fn ranger_fires_along_a_row(bought: &[Tech], count: u32) -> (BattleState, TickFrame, u32) {
+        let strikers = (0..count).map(|n| {
+            let x = 150 + 50 * i32::try_from(n).unwrap();
+            unit(FOE + n, UnitKind::Striker, point(x, 500))
+        });
+        let mut state = scene_with(UnitKind::Ranger, strikers.collect());
+        give_techs(&mut state, 0, UnitKind::Ranger, bought);
         let mut frame = frame_of(&state);
         create_projectile(
             &mut state,
             &mut frame,
             UnitId(GUN),
             point(400, 500),
-            whole(170),
+            whole(185),
         );
-        assert_eq!(state.projectiles[0].pierce_left, 1);
+        let pass_through = if bought.contains(&Tech::Pierce) { 3 } else { 1 };
+        assert_eq!(state.projectiles[0].pierce_left, pass_through);
         frame.events.clear();
 
         let mut ticks = 0;
@@ -1760,23 +1831,7 @@ mod tests {
             ticks += 1;
             assert!(ticks < 30);
         }
-
-        // Each of the first two takes 170 once; the third is not touched.
-        assert_eq!(of(&state, FOE).hp, whole(430));
-        assert_eq!(of(&state, FOE + 1).hp, whole(430));
-        assert_eq!(of(&state, FOE + 2).hp, whole(600));
-        assert_eq!(of(&state, GUN).damage_dealt, raw_of(340));
-        assert_eq!(
-            frame.events,
-            vec![
-                hit(FOE, GUN, 170, point(150, 500)),
-                hit(FOE + 1, GUN, 170, point(200, 500)),
-            ]
-        );
-        // The laser moves 16.67 a tick and the second Striker's disc starts
-        // at 187: it is reached on the 6th tick, long before the shot's 330
-        // are flown.
-        assert_eq!(ticks, 6);
+        (state, frame, ticks)
     }
 
     #[test]
@@ -1873,9 +1928,10 @@ mod tests {
     #[test]
     fn r8_8_a_piercing_splash_shot_that_hits_and_then_ends_its_flight_still_bursts() {
         // Step 4 applies "if it still exists". The shell hits the Chaff at
-        // the end of its 20 of travel and pierces; its splash and then its
-        // burst, both at (600, 500), each take 450 - 60 from the Sentinel 40
-        // away, which the segment itself does not touch.
+        // the end of its 20 of travel and passes through, keeping 7/10 of
+        // its damage; its splash (450 - 60) and then its burst (315 - 60),
+        // both at (600, 500), damage the Sentinel 40 away, which the segment
+        // itself does not touch.
         let mut state = scene_with(
             UnitKind::Artillery,
             vec![
@@ -1890,7 +1946,7 @@ mod tests {
         run(&mut state);
 
         assert!(!of(&state, FOE).alive);
-        assert_eq!(of(&state, FOE + 1).hp, whole(2_200 - 390 - 390));
+        assert_eq!(of(&state, FOE + 1).hp, whole(2_200 - 390 - 255));
         assert!(state.projectiles.is_empty());
     }
 
@@ -1934,7 +1990,7 @@ mod tests {
         let frame = run(&mut state);
 
         assert!(state.projectiles.is_empty());
-        assert_eq!(of(&state, FOE).barrier_hp, whole(2_500));
+        assert_eq!(of(&state, FOE).barrier_hp, whole(3_500));
         assert!(frame.events.is_empty());
     }
 
@@ -1993,7 +2049,7 @@ mod tests {
 
         let frame = run(&mut state);
 
-        assert_eq!(of(&state, FOE).hp, whole(350 - 50));
+        assert_eq!(of(&state, FOE).hp, whole(340 - 50));
         assert_eq!(
             frame.events,
             vec![
@@ -2001,7 +2057,7 @@ mod tests {
                 hit(FOE, GUN, 25, point(600, 500)),
                 BattleEvent::Dodged {
                     unit: UnitId(FOE),
-                    projectile: ProjectileId(3),
+                    projectile: Some(ProjectileId(3)),
                 },
             ]
         );
@@ -2031,7 +2087,7 @@ mod tests {
 
         assert_eq!(ids(&state), vec![3]);
         assert_eq!(state.projectiles[0].pos, point(615, 500));
-        assert_eq!(of(&state, FOE).hp, whole(300));
+        assert_eq!(of(&state, FOE).hp, whole(290));
         assert_eq!(state.rng, rng_after_three);
     }
 
@@ -2052,22 +2108,24 @@ mod tests {
 
         let frame = run(&mut state);
 
-        assert_eq!(of(&state, FOE).hp, whole(350));
-        assert_eq!(of(&state, FOE + 1).hp, whole(75));
+        assert_eq!(of(&state, FOE).hp, whole(340));
+        assert_eq!(of(&state, FOE + 1).hp, whole(85));
         assert_eq!(
             frame.events,
             vec![
                 BattleEvent::Dodged {
                     unit: UnitId(FOE),
-                    projectile: ProjectileId(1),
+                    projectile: Some(ProjectileId(1)),
                 },
                 hit(FOE + 1, GUN, 25, point(620, 500)),
             ]
         );
-        // The dodge used no pierce: the hit on the Chaff used the one it
-        // had, and the shot flies on.
+        // The dodge used no pierce and left the damage as it was: the Chaff
+        // took the full 25, its hit used the one pass it had, and the shot
+        // flies on with 25 x 7/10 = 17.5 (raw 1,146,880).
         assert_eq!(ids(&state), vec![1]);
         assert_eq!(state.projectiles[0].pierce_left, 0);
+        assert_eq!(state.projectiles[0].damage, Fx::from_raw(1_146_880));
         assert_eq!(
             state.projectiles[0].tested,
             vec![UnitId(FOE), UnitId(FOE + 1)]
@@ -2081,7 +2139,7 @@ mod tests {
         give_techs(&mut plain, 1, UnitKind::Scout, &[]);
         run(&mut plain);
         assert_eq!(plain.rng, Rng::from_seed(1));
-        assert_eq!(of(&plain, FOE).hp, whole(325));
+        assert_eq!(of(&plain, FOE).hp, whole(315));
 
         // The shooter's side having it means nothing.
         let mut shooters = scout_under_fire(1);
@@ -2215,22 +2273,22 @@ mod tests {
 
         assert_eq!(step(&mut state, &mut frame), BattleStatus::Running);
 
-        assert_eq!(of(&state, FOE).hp, whole(380));
+        assert_eq!(of(&state, FOE).hp, whole(390));
         assert!(
             state
                 .projectiles
                 .iter()
                 .all(|projectile| projectile.attacker != UnitId(GUN))
         );
-        assert!(frame.events.contains(&hit(FOE, GUN, 220, point(525, 500))));
+        assert!(frame.events.contains(&hit(FOE, GUN, 210, point(525, 500))));
     }
 
     // ---- The lookups reach as far as the discs do ----
 
     #[test]
     fn r8_9_a_barrier_is_touched_from_as_far_as_its_disc_reaches() {
-        // The fastest shot covers 36 a tick: its segment runs from (500, 500)
-        // to (536, 500). A barrier of radius 80 whose unit stands 80 beyond
+        // A shot that covers 36 a tick, faster than any kind's: its segment
+        // runs from (500, 500) to (536, 500). A barrier of radius 80 whose unit stands 80 beyond
         // the end, or 80 to the side of it, is touched at the end point; one
         // raw unit further it is not, and the shot flies on.
         let absorbed = |x: i32, y: i32, further: Vec2| {
@@ -2244,7 +2302,7 @@ mod tests {
             ]);
             state.projectiles.push(bullet(1, 500, 500, 36));
             let frame = run(&mut state);
-            let hit_barrier = of(&state, FOE).barrier_hp == whole(2_500 - 220);
+            let hit_barrier = of(&state, FOE).barrier_hp == whole(3_500 - 220);
             assert_eq!(hit_barrier, state.projectiles.is_empty());
             assert_eq!(hit_barrier, !frame.events.is_empty());
             hit_barrier
@@ -2274,7 +2332,7 @@ mod tests {
             run(&mut state);
             let full = of(&state, FOE).hp == state.stats_of(&of(&state, FOE)).max_hp;
             assert_eq!(full, !state.projectiles.is_empty());
-            assert_eq!(of(&state, 2).barrier_hp, whole(2_500));
+            assert_eq!(of(&state, 2).barrier_hp, whole(3_500));
             !full
         };
         let nothing = Vec2::ZERO;

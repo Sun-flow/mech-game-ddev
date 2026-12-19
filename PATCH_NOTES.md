@@ -23,6 +23,22 @@ How these notes are kept:
 | Fixed | Screens | The ban cards and the Game over panels keep a margin from the window's left edge. |
 | Fixed | Screens | At large interface scales the lobby's colour names wrap onto two rows and the "More settings" line wraps, instead of running into each other or off the edge. |
 | Fixed | Settings | The Controls page explains Space on its own line: it presses buttons in menus and dialogs, and recentres the camera in a match. A screen mode with no known refresh rate no longer shows "0 Hz". |
+| Changed | Balance | Chaff HP 100 to 110. |
+| Changed | Balance | Sentinel damage 100 to 85, and splash radius 20 to 12. |
+| Changed | Balance | Bruiser splash radius 25 to 15. |
+| Changed | Balance | Berserker damage 200 to 135, attacks per second 1.0 to 1.5, and splash radius 12 to 0: it hits one unit, faster. |
+| Changed | Balance | Striker damage 220 to 210, range 200 to 160, and move speed 120 to 140. |
+| Changed | Balance | Ranger damage 200 to 185. |
+| Changed | Balance | Scout HP 350 to 340. |
+| Changed | Balance | Artillery HP 800 to 850. |
+| Changed | Balance | Dragoon HP 1,000 to 900. |
+| Changed | Balance | Shield barrier HP 2,500 to 3,500. |
+| Changed | Balance | The Splash tech: Sentinel and Bruiser splash radius +15 to +10; Berserker splash radius +15 to "becomes 12"; Artillery stays +15. |
+| Changed | Balance | Overwhelm counts at most 10 to at most 6 other Chaff nearby, so it adds at most +18 damage instead of +30. |
+| Changed | Units | Melee splash is weaker: the units around the one a Sentinel, Bruiser or Berserker hits take 70% of the blow, while the unit it aims at still takes all of it. Artillery shells still splash at full damage. |
+| New | Units | The Sniper's shot is instant: it lands the moment the Sniper fires, with nothing in flight, shown as a thin line in the Sniper's colour. A barrier in the way still stops it, an evading Scout can still dodge it, and it never hits the units between the Sniper and its target. |
+| New | Units | A Ranger's shot passes through the first unit it hits and goes on to the next one, which takes 70% of its damage. |
+| Changed | Techs | Pierce lets a Ranger's shot pass through two more units, four in all; it loses 30% of its damage each time it passes through one. |
 
 ## 0.5.0 (2026-12-16)
 

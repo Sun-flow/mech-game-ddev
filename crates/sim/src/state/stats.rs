@@ -25,7 +25,7 @@ pub(crate) fn techs_of_kind(owned: &[OwnedTech], kind: UnitKind) -> Vec<Tech> {
 pub fn stats_with_techs(kind: UnitKind, techs: &[Tech]) -> UnitStats {
     let mut stats = *unit_stats(kind);
     for &tech in techs {
-        for &change in tech_row(tech).stat_changes {
+        for &change in tech_row(tech).changes_for(kind) {
             apply_change(&mut stats, change);
         }
     }
@@ -149,7 +149,8 @@ mod tests {
     fn worked_example_6_stat_techs() {
         let striker = |techs: &[Tech]| effective_stats(UnitKind::Striker, techs);
         assert_eq!(striker(&[Tech::HardenedFrame]).max_hp, Fx::from_int(720));
-        assert_eq!(striker(&[Tech::HighCaliber]).damage, Fx::from_int(253));
+        // 210 x 23/20 = 241.5.
+        assert_eq!(striker(&[Tech::HighCaliber]).damage.raw(), 15_826_944);
         assert_eq!(striker(&[]).attacks_per_second.raw(), 81_920);
         assert_eq!(
             striker(&[Tech::RapidFire]).attacks_per_second.raw(),
@@ -157,7 +158,8 @@ mod tests {
         );
 
         let ranger = effective_stats(UnitKind::Ranger, &[Tech::HighCaliber]);
-        assert_eq!(ranger.damage.raw(), 15_073_280);
+        // 185 x 23/20 = 212.75.
+        assert_eq!(ranger.damage.raw(), 13_942_784);
 
         let sentinel = |techs: &[Tech]| effective_stats(UnitKind::Sentinel, techs);
         assert_eq!(
@@ -186,11 +188,25 @@ mod tests {
 
         assert_eq!(with(UnitKind::Scout, Tech::RangeBoost).range, fx(140));
         assert_eq!(with(UnitKind::Sentinel, Tech::ArmourBoost).armour, fx(90));
+        // Splash differs by kind (A145): + 10, + 10, + 15, and the
+        // Berserker's becomes 12.
         assert_eq!(
             with(UnitKind::Bruiser, Tech::SplashBoost).splash_radius,
-            fx(40)
+            fx(25)
         );
-        assert_eq!(with(UnitKind::Chaff, Tech::HardenedFrame).hp, fx(120));
+        assert_eq!(
+            with(UnitKind::Sentinel, Tech::SplashBoost).splash_radius,
+            fx(22)
+        );
+        assert_eq!(
+            with(UnitKind::Artillery, Tech::SplashBoost).splash_radius,
+            fx(60)
+        );
+        assert_eq!(
+            with(UnitKind::Berserker, Tech::SplashBoost).splash_radius,
+            fx(12)
+        );
+        assert_eq!(with(UnitKind::Chaff, Tech::HardenedFrame).hp, fx(132));
         assert_eq!(with(UnitKind::Chaff, Tech::Overdrive).move_speed, fx(180));
         assert_eq!(with(UnitKind::Dragoon, Tech::HighCaliber).damage, fx(207));
         // 1.5 + 0.5 is exact; 1.5 + 0.4 is 98,304 + 26,214 raw.
@@ -213,11 +229,11 @@ mod tests {
             fx(70)
         );
         let fortify = with(UnitKind::Dragoon, Tech::Fortify);
-        assert_eq!((fortify.hp, fortify.armour), (fx(1_250), fx(50)));
+        assert_eq!((fortify.hp, fortify.armour), (fx(1_150), fx(50)));
         let fortress = with(UnitKind::Shield, Tech::FortressMode);
         assert_eq!(
             (fortress.barrier_hp, fortress.move_speed),
-            (fx(4_000), fx(0))
+            (fx(5_000), fx(0))
         );
     }
 
@@ -228,7 +244,7 @@ mod tests {
         assert_eq!(
             boosted,
             UnitStats {
-                range: Fx::from_int(240),
+                range: Fx::from_int(200),
                 ..base
             }
         );
@@ -259,7 +275,7 @@ mod tests {
         let after = effective_stats(UnitKind::Shield, &[Tech::FortressMode, Tech::Overdrive]);
         assert_eq!(before.move_speed_per_tick, fx(0));
         assert_eq!(after.move_speed_per_tick, fx(0));
-        assert_eq!(before.barrier_hp, fx(4_000));
+        assert_eq!(before.barrier_hp, fx(5_000));
 
         // A full Striker: every stat tech at once.
         let striker = effective_stats(
@@ -273,10 +289,10 @@ mod tests {
                 Tech::ArmourPierce,
             ],
         );
-        assert_eq!(striker.attack_range, fx(240));
+        assert_eq!(striker.attack_range, fx(200));
         assert_eq!(striker.armour, fx(30));
         assert_eq!(striker.max_hp, fx(720));
-        assert_eq!(striker.damage, fx(253));
+        assert_eq!(striker.damage.raw(), 15_826_944);
         assert_eq!(striker.attacks_per_second.raw(), 108_134);
     }
 

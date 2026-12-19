@@ -44,8 +44,9 @@ pub enum BattleEvent {
     Dodged {
         /// The unit that dodged.
         unit: UnitId,
-        /// The projectile it dodged.
-        projectile: ProjectileId,
+        /// The projectile it dodged; `None` for an instant shot, which has
+        /// none (R8.11).
+        projectile: Option<ProjectileId>,
     },
     /// R8.12 killed a unit.
     Died {
@@ -93,5 +94,14 @@ pub enum BattleEvent {
         projectile: ProjectileId,
         /// Where the rocket was.
         pos: Vec2,
+    },
+    /// An instant shot was made (R8.11 sub-step 4), before the events of
+    /// what it did; for drawing only.
+    Shot {
+        /// The unit that fired it.
+        attacker: UnitId,
+        /// Where it ended: its target's position, or the centre of the unit
+        /// whose barrier absorbed it.
+        end: Vec2,
     },
 }
