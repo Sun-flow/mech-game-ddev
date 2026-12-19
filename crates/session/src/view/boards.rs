@@ -5,8 +5,9 @@
 //! player; a round robin on one board per pair. The view holds the one
 //! battle in its Battle and Result states and a round robin's boards in
 //! [`crate::view::RoundRobinView`]. [`MatchView::boards`] gives both as
-//! one list, so whoever shows a battle or its result does it one way: the
-//! mode chooses which boards there are, not how one is read.
+//! one list, and [`MatchView::board_shown`] the one of them that is looked
+//! at, so whoever shows a battle or its result does it one way: the mode
+//! chooses which boards there are, not how one is read.
 
 use protocol::event::PairingBoard;
 use protocol::match_file::AttemptStatus;
@@ -108,6 +109,52 @@ impl<'a> MatchView<'a> {
             PhaseView::Result(result) => vec![result.into()],
             PhaseView::Ban(_) | PhaseView::Build(_) | PhaseView::GameOver(_) => Vec::new(),
         }
+    }
+
+    /// The number of the board the Battle and Result states of this view
+    /// are of (section 16.8): in a round robin the board the session has
+    /// in view, the local player's own or board 1 for one who is out.
+    /// `None` in every other mode, whose one battle has no number to
+    /// choose, and while a round robin's round has no boards.
+    pub fn board_in_view(&self) -> Option<u8> {
+        self.round_robin
+            .as_deref()
+            .and_then(|robin| robin.board_in_view)
+    }
+
+    /// The board that is looked at, of the battle being fought or of its
+    /// Result screen: the one of [`MatchView::boards`] with the number
+    /// `chosen`, which the interface chose with a round robin's tabs and
+    /// board keys (section 16.8); with no such board, the battle of the
+    /// Battle or Result state itself, which is the one battle of a duel or
+    /// a free-for-all and, in a round robin, the board the session has in
+    /// view. `None` in every other state.
+    ///
+    /// The one place that says which battle is on screen in every mode:
+    /// the Battle and Result screens read it for what they write about the
+    /// battle, and `game` for the world it hands the renderer.
+    pub fn board_shown(&self, chosen: Option<u8>) -> Option<RoundBoard<'a>> {
+        self.boards()
+            .into_iter()
+            .find(|board| board.pair.map(|pair| pair.board) == chosen)
+            .or_else(|| match &self.phase {
+                PhaseView::Battle(battle) => Some(battle.into()),
+                PhaseView::Result(result) => Some(result.into()),
+                PhaseView::Ban(_) | PhaseView::Build(_) | PhaseView::GameOver(_) => None,
+            })
+    }
+
+    /// Whether the battle events the session hands out this frame are of
+    /// the board of `pair` (section 16.8): they are of the battle of the
+    /// Battle state, which is the one battle of a duel or a free-for-all,
+    /// no pair's, and in a round robin the board in view
+    /// ([`MatchView::board_in_view`]). Another board is shown without
+    /// them: no damage numbers and no effects.
+    ///
+    /// Asked by the Battle screen for its damage numbers and by `game` for
+    /// the events it hands the renderer.
+    pub fn events_are_of(&self, pair: Option<&PairingBoard>) -> bool {
+        pair.is_none_or(|pair| self.board_in_view() == Some(pair.board))
     }
 }
 

@@ -109,11 +109,7 @@ pub fn shown_board(
         })
         .map(|chosen| chosen.board)
         .filter(exists);
-    let in_view = view
-        .round_robin
-        .as_deref()
-        .and_then(|robin| robin.board_in_view)
-        .filter(exists);
+    let in_view = view.board_in_view().filter(exists);
     chosen
         .or(in_view)
         .or_else(|| order.first().map(|pair| pair.board))
@@ -156,22 +152,6 @@ pub fn step_boards(context: &ScreenContext<'_, '_>, view: &MatchView<'_>, round:
         };
         choose(context.egui, view, round, attempt, order[next].board);
     }
-}
-
-/// The board the Battle or the Result screen shows in this round and
-/// attempt: in a round robin the one of [`shown_board`], in every other
-/// mode the one battle of the round (section 16.5). `None` outside a
-/// battle and its Result screen.
-pub fn shown_round_board<'a>(
-    ctx: &egui::Context,
-    view: &MatchView<'a>,
-    round: u32,
-    attempt: u8,
-) -> Option<RoundBoard<'a>> {
-    let number = shown_board(ctx, view, round, attempt);
-    view.boards()
-        .into_iter()
-        .find(|board| board.pair.map(|pair| pair.board) == number)
 }
 
 /// Section 16.8 (Q277): the words of a tab, "2 Kestrel v Halcyon" or "4

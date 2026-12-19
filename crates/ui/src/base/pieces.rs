@@ -39,7 +39,7 @@ mod tests;
 pub use boards::BoardTabs;
 pub use boards::board_tabs;
 pub use boards::boards_in_tab_order;
-pub use boards::shown_round_board;
+pub use boards::shown_board;
 pub use boards::step_boards;
 pub(crate) use chat::ChatState;
 #[cfg(test)]

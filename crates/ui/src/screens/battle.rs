@@ -350,11 +350,12 @@ pub fn top_bar(
     });
 }
 
-/// The board the Battle or the Result screen shows (section 16.8): in a
-/// round robin the one its tabs and `battle.next_board` and
-/// `battle.previous_board` chose, in every other mode the one battle of
-/// the round, which is `own`, the screen's own state read as a board. A
-/// round robin's board is reported to `game`, which draws it.
+/// The board the Battle or the Result screen shows (section 16.8): the
+/// one the view gives ([`MatchView::board_shown`]) for the number a round
+/// robin's tabs and `battle.next_board` and `battle.previous_board` chose;
+/// in every other mode that is the one battle of the round, which is
+/// `own`, the screen's own state read as a board. A round robin's board is
+/// reported to `game`, which draws the same board from the same call.
 pub fn shown_round_board<'v>(
     context: &mut ScreenContext<'_, '_>,
     in_match: &MatchView<'v>,
@@ -362,8 +363,8 @@ pub fn shown_round_board<'v>(
     attempt: u8,
     own: RoundBoard<'v>,
 ) -> RoundBoard<'v> {
-    let board = crate::base::pieces::shown_round_board(context.egui, in_match, round, attempt)
-        .unwrap_or(own);
+    let chosen = crate::base::pieces::shown_board(context.egui, in_match, round, attempt);
+    let board = in_match.board_shown(chosen).unwrap_or(own);
     context.out.board_in_view = board.pair.map(|pair| pair.board);
     board
 }
@@ -531,11 +532,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     let battle = &shown;
     // The presentation events are those of the session's own board in view
     // (section 16.8): another board shows no damage numbers.
-    let own_events = board
-        == in_match
-            .round_robin
-            .as_deref()
-            .and_then(|robin| robin.board_in_view);
+    let own_events = in_match.events_are_of(pair.as_ref());
     let area = context.ui.available_rect_before_wrap();
     let status_top = (area.bottom() - MATCH_BAR_HEIGHT_POINTS).max(area.top());
     let arena = Rect::from_min_max(area.min, egui::pos2(area.right(), status_top));
