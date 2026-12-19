@@ -30,8 +30,8 @@ use crate::base::controls::paint_tick;
 use crate::base::focus::{self, Group, GroupAxis};
 use crate::base::pieces::{
     BoardTabs, NAME, NUMBER, alert_words, board_tabs, clock, closed_chat_top, copy_of, fill, hp,
-    hud_order, kind_name, match_entry, match_name, match_top_bar, raw_sum, standings, step_boards,
-    team_swatch, text_width, thousands, world_units,
+    hud_order, kind_name, match_entry, match_name, match_top_bar, raw_sum, small_muted, standings,
+    step_boards, team_swatch, text_width, thousands, world_units,
 };
 use crate::base::scale::{self, MATCH_BAR_HEIGHT_POINTS};
 use crate::base::text::{TextEntry, entry, texts};
@@ -338,14 +338,7 @@ pub fn top_bar(
             ui.add_space(ITEM_SPACING_POINTS * 2.0);
         }
         if room >= round_width + caption_width + time_width {
-            ui.add(
-                egui::Label::new(
-                    RichText::new(text(&BATTLE_CLOCK))
-                        .small()
-                        .color(colour(COLOURS.muted_text)),
-                )
-                .extend(),
-            );
+            ui.add(egui::Label::new(small_muted(text(&BATTLE_CLOCK))).extend());
         }
         ui.add(egui::Label::new(time).extend());
         if let Place::Match(in_match) = &view.place
@@ -1105,11 +1098,7 @@ fn unit_card(
                             ));
                         }
                     });
-                    ui.label(
-                        RichText::new(text(&CARD_THIS_ROUND))
-                            .small()
-                            .color(colour(COLOURS.muted_text)),
-                    );
+                    ui.label(small_muted(text(&CARD_THIS_ROUND)));
                     ui.label(fill(
                         &CARD_STATISTICS,
                         &[

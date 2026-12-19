@@ -244,7 +244,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
                     ui.add_space(ITEM_SPACING_POINTS);
                     let shown = ui
                         .vertical_centered(|ui| {
-                            ui.label(RichText::new(fill(&HEADING, &[("M", &most)])).heading());
+                            ui.heading(fill(&HEADING, &[("M", &most)]));
                             // Section 10.1, "Times" (Q300): its warning for the
                             // last 10 seconds.
                             // R4.1: no timer when the build timer is No limit.

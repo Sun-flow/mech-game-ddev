@@ -28,8 +28,8 @@ use super::battle::{report_arena, shown_round_board, sync_words, top_bar, unit_c
 use crate::base::context::{ScreenContext, text};
 use crate::base::pieces::{
     BOARD, BoardTabs, Looks, NAME, NUMBER, TIME, alert_words, clock, fill, kind_name, match_entry,
-    match_name, paint_entry_swatch, paint_kind_icon, player_swatch, raw_sum, standings, thousands,
-    warning_sign,
+    match_name, paint_entry_swatch, paint_kind_icon, player_swatch, raw_sum, small_muted,
+    standings, thousands, warning_sign,
 };
 use crate::base::scale::{CHART_SEGMENT_GAP_POINTS, DAMAGE_CHART_ROWS_SHOWN};
 use crate::base::text::{TextEntry, entry, texts};
@@ -752,7 +752,7 @@ fn contents(
     room: f32,
     cursor: &mut ChartCursor,
 ) {
-    ui.label(RichText::new(fill(&TITLE, &[(NUMBER, &result.round.to_string())])).heading());
+    ui.heading(fill(&TITLE, &[(NUMBER, &result.round.to_string())]));
     let (words, winner) = headline(parts.in_match, result);
     headline_row(ui, parts, winner, RichText::new(words).heading());
     if let Some(words) = survivors_line(result) {
@@ -803,11 +803,7 @@ fn lines_grid(ui: &mut Ui, parts: Parts<'_, '_>, result: &ResultView<'_>) {
                 ui.label(line.after);
                 ui.end_row();
                 if !line.under.is_empty() {
-                    ui.label(
-                        RichText::new(line.under)
-                            .small()
-                            .color(colour(COLOURS.muted_text)),
-                    );
+                    ui.label(small_muted(line.under));
                     ui.end_row();
                 }
             }
@@ -861,7 +857,7 @@ fn round_robin_contents(
     room: f32,
     cursor: &mut ChartCursor,
 ) {
-    ui.label(RichText::new(fill(&TITLE, &[(NUMBER, &result.round.to_string())])).heading());
+    ui.heading(fill(&TITLE, &[(NUMBER, &result.round.to_string())]));
     status_lines(ui, parts, result);
     ui.add_space(ITEM_SPACING_POINTS);
     let in_match = parts.in_match;
@@ -910,11 +906,7 @@ fn board_block(
             } else {
                 fill(&BOARD, &[(NUMBER, &number)])
             };
-            ui.label(
-                RichText::new(label)
-                    .small()
-                    .color(colour(COLOURS.muted_text)),
-            );
+            ui.label(small_muted(label));
             let Some(over) = board_result(result, board) else {
                 return;
             };
@@ -934,22 +926,14 @@ fn board_block(
                         match change {
                             Some(change) if !(pair.copy && slot == pair.seat1) => {
                                 let (_, line) = player_line(&over, change, parts.debug_tools);
-                                ui.label(
-                                    RichText::new(line.before)
-                                        .small()
-                                        .color(colour(COLOURS.muted_text)),
-                                );
+                                ui.label(small_muted(line.before));
                                 ui.label(line.change);
                                 ui.label(line.after);
                             }
                             _ => {
                                 ui.label("");
                                 ui.label("");
-                                ui.label(
-                                    RichText::new(text(&NO_LP))
-                                        .small()
-                                        .color(colour(COLOURS.muted_text)),
-                                );
+                                ui.label(small_muted(text(&NO_LP)));
                             }
                         }
                         ui.end_row();
@@ -972,11 +956,10 @@ fn board_chart(
         return;
     };
     headed_chart(ui, parts, rows, room, 4.0, cursor);
-    ui.label(
-        RichText::new(fill(&CHART_BOARD, &[(NUMBER, &pair.board.to_string())]))
-            .small()
-            .color(colour(COLOURS.muted_text)),
-    );
+    ui.label(small_muted(fill(
+        &CHART_BOARD,
+        &[(NUMBER, &pair.board.to_string())],
+    )));
 }
 
 /// The chart is shown while checking and for a counted round; a round that
@@ -1149,11 +1132,7 @@ fn damage_chart(
                 .then_some((cursor.row, cursor.segment))
         })
         .and_then(|(index, segment)| rows.get(index).and_then(|row| pack_words(row, segment)));
-    ui.label(
-        RichText::new(caption.unwrap_or_default())
-            .small()
-            .color(colour(COLOURS.muted_text)),
-    );
+    ui.label(small_muted(caption.unwrap_or_default()));
     response
 }
 

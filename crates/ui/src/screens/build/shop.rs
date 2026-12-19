@@ -16,8 +16,8 @@ use super::{Build, State, texts, unit_count};
 use crate::base::context::text;
 use crate::base::focus::GroupAxis;
 use crate::base::pieces::{
-    Looks, NUMBER, faded_painter, fill, pack_name, paint_kind_icon, team_colour, text_width,
-    thousands,
+    Looks, NUMBER, faded_painter, fill, pack_name, paint_kind_icon, small_muted, team_colour,
+    text_width, thousands,
 };
 use crate::base::scale::TIER_STRIPE_WIDTH_POINTS;
 use crate::base::theme::{
@@ -254,11 +254,10 @@ fn stat_block(
 /// so the heading carries none (section 10.5; Q152).
 fn tier_heading(ui: &mut Ui, tier: u32) {
     ui.add_space(ITEM_SPACING_POINTS / 2.0);
-    ui.label(
-        RichText::new(fill(&texts::TIER, &[(NUMBER, &tier.to_string())]))
-            .text_style(TextStyle::Small)
-            .color(colour(COLOURS.muted_text)),
-    );
+    ui.label(small_muted(fill(
+        &texts::TIER,
+        &[(NUMBER, &tier.to_string())],
+    )));
 }
 
 /// One shop item: the tier's stripe down its left edge, the kind's shape,

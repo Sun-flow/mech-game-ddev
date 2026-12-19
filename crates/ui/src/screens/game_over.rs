@@ -32,7 +32,7 @@ use crate::base::focus::{self, Group, GroupAxis};
 use crate::base::pieces::{
     Looks, NAME, NUMBER, SWATCH_POINTS, YOU, alert_words, copy_of, fill, is_larger, kind_name,
     match_entry, match_name, pack_name, paint_entry_swatch, paint_kind_icon, player_swatch,
-    raw_sum, team_colour, text_width, thousands, warning_sign,
+    raw_sum, small_muted, team_colour, text_width, thousands, warning_sign,
 };
 use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{
@@ -1214,13 +1214,13 @@ fn placings_table(ui: &mut Ui, parts: Parts<'_, '_>, over: &GameOverView<'_>) {
             ITEM_SPACING_POINTS / 2.0,
         ))
         .show(ui, |ui| {
-            ui.label(muted(text(&PLACE)).small());
-            ui.label(muted(text(&PLAYER)).small());
+            ui.label(small_muted(text(&PLACE)));
+            ui.label(small_muted(text(&PLAYER)));
             if points {
-                ui.label(muted(text(&POINTS)).small());
+                ui.label(small_muted(text(&POINTS)));
             } else {
-                ui.label(muted(text(&HOW)).small());
-                ui.label(muted(text(&LP_AT_END)).small());
+                ui.label(small_muted(text(&HOW)));
+                ui.label(small_muted(text(&LP_AT_END)));
             }
             ui.end_row();
             for (place, slot) in rows {
@@ -1238,7 +1238,7 @@ fn placings_table(ui: &mut Ui, parts: Parts<'_, '_>, over: &GameOverView<'_>) {
                     parts.swatch(ui, slot);
                     ui.label(words(match_name(in_match, slot)));
                     if local {
-                        ui.label(muted(text(&YOU)).small());
+                        ui.label(small_muted(text(&YOU)));
                     }
                 });
                 if !points {
@@ -1397,9 +1397,9 @@ fn rounds_table(
         .num_columns(headings.len() + 2)
         .spacing(Vec2::new(ITEM_SPACING_POINTS * 2.0, ITEM_SPACING_POINTS))
         .show(ui, |ui| {
-            ui.label(muted(text(&ROUND)).small());
+            ui.label(small_muted(text(&ROUND)));
             for heading in &headings {
-                ui.label(muted(heading).small());
+                ui.label(small_muted(heading));
             }
             ui.label("");
             ui.end_row();
@@ -1439,7 +1439,7 @@ fn best_packs(ui: &mut Ui, parts: Parts<'_, '_>) {
         (&MOST_KILLS, Measure::Kills),
     ] {
         ui.add_space(ITEM_SPACING_POINTS);
-        ui.label(muted(text(entry)).small());
+        ui.label(small_muted(text(entry)));
         let Some(best) = best_pack(parts.in_match.state, measure) else {
             ui.label(muted(text(&NONE)));
             continue;
@@ -1462,7 +1462,7 @@ fn best_packs(ui: &mut Ui, parts: Parts<'_, '_>) {
         parts.player(
             ui,
             best.owner,
-            muted(&match_name(parts.in_match, best.owner)).small(),
+            small_muted(match_name(parts.in_match, best.owner)),
         );
     }
 }
@@ -1575,7 +1575,7 @@ fn kind_damage_panel(
     let mut chosen = in_match.local_slot;
     ui.horizontal_wrapped(|ui| {
         ui.label(RichText::new(text(&DAMAGE_BY_KIND)).strong());
-        ui.label(muted(text(&BY_ROUND)).small());
+        ui.label(small_muted(text(&BY_ROUND)));
         ui.add_space(ITEM_SPACING_POINTS);
         chosen = player_chooser(ui, parts, chooser);
     });
@@ -1705,7 +1705,7 @@ fn chart_round(ui: &Ui, response: &Response, columns: &[f32], cursor: &mut usize
 /// The caption under a chart: the values of the focused or hovered round,
 /// or an empty line, so the screen does not move.
 fn caption(ui: &mut Ui, words: String) {
-    ui.add(egui::Label::new(muted(&words).small()).wrap());
+    ui.add(egui::Label::new(small_muted(words)).wrap());
 }
 
 /// UI11: a line chart, one stop: one line per player over the rounds, with
