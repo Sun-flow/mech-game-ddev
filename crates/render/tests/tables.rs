@@ -65,6 +65,7 @@ const LOOK: [(UnitKind, Shape, f32); UnitKind::COUNT] = [
     (UnitKind::Berserker, Shape::Star, 15.0),
     (UnitKind::Shield, Shape::Trapezoid, 15.0),
     (UnitKind::Interceptor, Shape::ThreeArms, 10.0),
+    (UnitKind::Echo, Shape::RingedDot, 12.0),
 ];
 
 #[test]
@@ -115,6 +116,8 @@ fn section_12_9_the_proportions_and_times() {
         narrow_diamond_length: 2.0,
         narrow_diamond_width: 11.0 / 10.0,
         ring_hole: 1.0 / 2.0,
+        ringed_dot_centre: 1.0 / 2.0,
+        ringed_dot_ring_width: 1.0 / 6.0,
         arm_width: 1.0 / 3.0,
         star_inner: 1.0 / 2.0,
         trapezoid_top: 1.0 / 2.0,
@@ -136,6 +139,8 @@ fn section_12_9_the_proportions_and_times() {
         laser_width: 1.5,
         rocket_length: 8.0,
         rocket_width: 4.0,
+        pulse_radius: 4.0,
+        pulse_min_px: 3.0,
         // R8.11: "a line 2 pixels wide ... drawn for 150 ms".
         shot_line_px: 2.0,
         shot_line_ms: 150,

@@ -48,7 +48,7 @@ fn section_10_15_opens_on_chaff_and_the_arrows_choose() {
 fn section_10_15_the_details_of_artillery() {
     let view = menu_view();
     let mut harness = driven_harness(&view, Fixture::default(), show);
-    for _ in 0..11 {
+    for _ in 0..12 {
         press(&mut harness, Modifiers::NONE, Key::ArrowDown);
     }
     assert_eq!(harness.state().state.state.chosen(), UnitKind::Artillery);
@@ -74,6 +74,55 @@ fn section_10_15_the_details_of_artillery() {
     assert!(shows_part(
         &harness,
         "the dashed part is too close to fire at"
+    ));
+}
+
+/// Section 10.15 with A148: the Echo is listed after the Interceptor, the
+/// last kind of tier 2, with its summary, its playstyle, its stats and its
+/// six techs.
+#[test]
+fn section_10_15_the_details_of_the_echo() {
+    let view = menu_view();
+    let mut harness = driven_harness(&view, Fixture::default(), show);
+    for _ in 0..10 {
+        press(&mut harness, Modifiers::NONE, Key::ArrowDown);
+    }
+    assert_eq!(harness.state().state.state.chosen(), UnitKind::Interceptor);
+    press(&mut harness, Modifiers::NONE, Key::ArrowDown);
+    assert_eq!(harness.state().state.state.chosen(), UnitKind::Echo);
+    assert_eq!(focused_label(&harness).as_deref(), Some("Echo"));
+    assert!(shows(&harness, "Echoes pack · 2 units · 200 gold · tier 2"));
+    assert!(shows(&harness, "A slow shot that bursts over an area."));
+    assert!(shows(
+        &harness,
+        "Clears swarms from behind a front line. Its shot is weak against anything sturdy, and it fires only once every two and a half seconds, so fast units that reach it win."
+    ));
+    assert_eq!(
+        summary(UnitKind::Echo),
+        "A slow shot that bursts over an area."
+    );
+    for (name, value) in [
+        ("HP", "700"),
+        ("Damage", "160"),
+        ("Range", "280"),
+        ("Attacks/s", "0.4"),
+        ("Move speed", "75"),
+        ("Splash radius", "15"),
+    ] {
+        assert!(shows(&harness, name), "{name}");
+        assert!(shows(&harness, value), "{name} {value}");
+    }
+    assert!(!shows(&harness, "Minimum range"), "only where not 0");
+    assert!(!shows(&harness, "Barrier HP"), "only where not 0");
+    let techs = techs_for(UnitKind::Echo);
+    assert_eq!(techs.len(), 6);
+    for tech in techs {
+        assert!(shows(&harness, tech_name(*tech)), "{tech:?}");
+    }
+    assert!(shows(&harness, "Aftershock"));
+    assert!(shows(
+        &harness,
+        "One second after its shot bursts, a second blast in the same area deals half the shot's damage."
     ));
 }
 

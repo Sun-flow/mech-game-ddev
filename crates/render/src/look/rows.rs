@@ -21,6 +21,7 @@ static LOOK_TABLE: [LookRow; UnitKind::COUNT] = [
     row(UnitKind::Berserker, Shape::Star, 15.0),
     row(UnitKind::Shield, Shape::Trapezoid, 15.0),
     row(UnitKind::Interceptor, Shape::ThreeArms, 10.0),
+    row(UnitKind::Echo, Shape::RingedDot, 12.0),
 ];
 
 const fn row(kind: UnitKind, shape: Shape, radius: f32) -> LookRow {
@@ -36,6 +37,8 @@ static PROPORTIONS: Proportions = Proportions {
     narrow_diamond_length: 2.0,
     narrow_diamond_width: 11.0 / 10.0,
     ring_hole: 1.0 / 2.0,
+    ringed_dot_centre: 1.0 / 2.0,
+    ringed_dot_ring_width: 1.0 / 6.0,
     arm_width: 1.0 / 3.0,
     star_inner: 1.0 / 2.0,
     trapezoid_top: 1.0 / 2.0,
@@ -55,6 +58,8 @@ static PROPORTIONS: Proportions = Proportions {
     laser_width: 1.5,
     rocket_length: 8.0,
     rocket_width: 4.0,
+    pulse_radius: 4.0,
+    pulse_min_px: 3.0,
     shot_line_px: 2.0,
     shot_line_ms: 150,
 };
@@ -156,12 +161,36 @@ pub fn inside_rim_mesh(kind: UnitKind, radius_px: f32) -> Vec<Triangle> {
 fn rim_and_inside(kind: UnitKind, radius_px: f32) -> (Vec<Triangle>, Vec<Triangle>) {
     let measures = crate::team::pattern_proportions();
     let width = at_least_px(measures.rim_width, measures.rim_min_px, radius_px);
-    shape_outline(look(kind).shape, &PROPORTIONS).rim(width)
+    let mut rim = Vec::new();
+    let mut inside = Vec::new();
+    // Each part has its own rim: where one is too thin to hold a pattern,
+    // as the Echo's ring is, the others still show it.
+    for part in shape_parts(look(kind).shape, &PROPORTIONS) {
+        let (part_rim, part_inside) = part.rim(width);
+        rim.extend(part_rim);
+        inside.extend(part_inside);
+    }
+    (rim, inside)
 }
 
 /// The triangles of `shape`.
 fn shape_mesh(shape: Shape, p: &Proportions) -> Vec<Triangle> {
-    shape_outline(shape, p).mesh()
+    shape_parts(shape, p)
+        .iter()
+        .flat_map(Outline::mesh)
+        .collect()
+}
+
+/// The parts `shape` is made of, which do not touch: one for every shape
+/// but the Echo's, whose ring and centre are two.
+fn shape_parts(shape: Shape, p: &Proportions) -> Vec<Outline> {
+    match shape {
+        Shape::RingedDot => vec![
+            ring(1.0 - p.ringed_dot_ring_width),
+            Outline::convex(circle([0.0, 0.0], p.ringed_dot_centre, ROUND)),
+        ],
+        _ => vec![shape_outline(shape, p)],
+    }
 }
 
 /// Section 12.9: "each polygon is the regular one with its corners on the
@@ -215,6 +244,8 @@ fn shape_outline(shape: Shape, p: &Proportions) -> Outline {
         }
         Shape::Trapezoid => Outline::convex(trapezoid(p.trapezoid_top).to_vec()),
         Shape::ThreeArms => three_arms(p.arm_width / 2.0),
+        // Its two parts are in `shape_parts`; this is the ring.
+        Shape::RingedDot => ring(1.0 - p.ringed_dot_ring_width),
     }
 }
 
@@ -362,5 +393,23 @@ mod tests {
             .map(|v| v[0].hypot(v[1]))
             .fold(f32::MAX, f32::min);
         assert!((nearest - 0.25).abs() < 1e-6);
+    }
+
+    /// The Echo's two measures reach its geometry too.
+    #[test]
+    fn the_echos_shape_follows_its_proportions() {
+        let mut changed = PROPORTIONS;
+        changed.ringed_dot_centre = 0.3;
+        changed.ringed_dot_ring_width = 0.25;
+        let mesh = shape_mesh(Shape::RingedDot, &changed);
+        let mut radii: Vec<f32> = mesh.iter().flatten().map(|v| v[0].hypot(v[1])).collect();
+        radii.sort_by(f32::total_cmp);
+        radii.dedup_by(|a, b| (*a - *b).abs() < 1e-5);
+        // The centre of the disc's fan is one of its own corners, so the
+        // radii are the disc's edge, the ring's inner edge and the circle.
+        assert_eq!(radii.len(), 3);
+        for (radius, expected) in radii.iter().zip([0.3, 0.75, 1.0]) {
+            assert!((radius - expected).abs() < 1e-5, "{radius}");
+        }
     }
 }

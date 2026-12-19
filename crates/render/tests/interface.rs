@@ -42,6 +42,7 @@ fn battle_state() -> BattleState {
         players: Vec::new(),
         units: Vec::new(),
         projectiles: Vec::new(),
+        delayed_blasts: Vec::new(),
         fields: Vec::new(),
         longest_battle_ticks: 2_700,
     }
@@ -77,7 +78,7 @@ fn section_12_9_a_row_of_the_look_table_has_the_tables_columns() {
     assert_eq!(radius, 10.0);
 }
 
-/// Section 12.9 and UI8: thirteen shapes, one per kind, in the order of the
+/// Section 12.9 and UI8: fourteen shapes, one per kind, in the order of the
 /// table's rows, and no two the same. "No two kinds are the same shape
 /// turned": the Ranger is a narrow diamond, not the Sentinel's square on its
 /// corner, and the Interceptor has three arms, not the Sniper's plus sign
@@ -98,8 +99,9 @@ fn section_12_9_there_is_one_shape_per_kind_in_table_order() {
         (UnitKind::Berserker, Shape::Star),
         (UnitKind::Shield, Shape::Trapezoid),
         (UnitKind::Interceptor, Shape::ThreeArms),
+        (UnitKind::Echo, Shape::RingedDot),
     ];
-    assert_eq!(Shape::COUNT, 13);
+    assert_eq!(Shape::COUNT, 14);
     assert_eq!(Shape::COUNT, UnitKind::COUNT);
     for (index, (kind, shape)) in table.into_iter().enumerate() {
         // The rows of 12.9 are in the order of the kinds' numbers.
@@ -120,6 +122,10 @@ fn section_12_9_the_proportions_and_times_are_part_of_the_table() {
         narrow_diamond_length: 2.0,
         narrow_diamond_width: 1.1,
         ring_hole: 0.5,
+        // "a filled circle of radius r / 2 inside a ring of outer radius r
+        // and width r / 6".
+        ringed_dot_centre: 0.5,
+        ringed_dot_ring_width: 1.0 / 6.0,
         // "the arms of the plus sign and of the three-armed shape are r / 3
         // wide and reach from the centre to the circle".
         arm_width: 1.0 / 3.0,
@@ -142,6 +148,9 @@ fn section_12_9_the_proportions_and_times_are_part_of_the_table() {
         laser_width: 1.5,
         rocket_length: 8.0,
         rocket_width: 4.0,
+        // "A pulse is a ring of radius 4, never smaller than 3 pixels."
+        pulse_radius: 4.0,
+        pulse_min_px: 3.0,
         // R8.11: "a line 2 pixels wide ... drawn for 150 ms".
         shot_line_px: 2.0,
         shot_line_ms: 150,

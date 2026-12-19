@@ -243,6 +243,58 @@ fn section_12_9_a_round_edge_looks_round() {
     }
 }
 
+/// Section 12.9: "the Echo is a filled circle of radius r / 2 inside a ring
+/// of outer radius r and width r / 6, which has no front, as the Scout's
+/// ring has none, and differs from it by its filled centre" (A148).
+#[test]
+fn section_12_9_the_echo_is_a_filled_circle_inside_a_ring() {
+    let echo = shape_of(UnitKind::Echo);
+    let scout = shape_of(UnitKind::Scout);
+    let inner_edge = 1.0 - 1.0 / 6.0;
+    for k in 0..720 {
+        // The same at every angle: it has no front.
+        let degrees = k as f32 / 2.0 + 0.13;
+        for radius in [0.02, 0.25, 0.497] {
+            assert!(inked(&echo, polar(radius, degrees)), "centre: {radius}");
+            assert!(!inked(&scout, polar(radius, degrees)), "Scout: {radius}");
+        }
+        for radius in [0.503, 0.66, inner_edge - 0.003] {
+            assert!(!inked(&echo, polar(radius, degrees)), "gap: {radius}");
+        }
+        for radius in [inner_edge + 0.003, 0.92, 0.995] {
+            assert!(inked(&echo, polar(radius, degrees)), "ring: {radius}");
+        }
+    }
+    // π (1/4 + 1 - 25/36), less what the 48-cornered polygons cut off.
+    let want = std::f32::consts::PI * (0.25 + 1.0 - 25.0 / 36.0);
+    assert!((area(&echo) - want).abs() < 0.01, "{}", area(&echo));
+}
+
+/// Section 12.6 on the Echo: its ring, r / 6 wide, has no room inside a rim
+/// of r / 10 on each edge, so it is all rim and stays whole; the team's
+/// pattern is drawn on its centre, inside that circle's own rim.
+#[test]
+fn section_12_6_the_echos_ring_is_all_rim_and_its_centre_holds_the_pattern() {
+    let (rim_mesh, inside) = (
+        rim(UnitKind::Echo, LARGE),
+        inside_rim(UnitKind::Echo, LARGE),
+    );
+    for k in 0..72 {
+        let degrees = k as f32 * 5.0 + 0.7;
+        for radius in [0.84, 0.92, 0.99, 0.41, 0.49] {
+            assert!(inked(&rim_mesh, polar(radius, degrees)), "rim: {radius}");
+            assert!(!inked(&inside, polar(radius, degrees)), "rim: {radius}");
+        }
+        for radius in [0.05, 0.2, 0.39] {
+            assert!(inked(&inside, polar(radius, degrees)), "inside: {radius}");
+            assert!(
+                !inked(&rim_mesh, polar(radius, degrees)),
+                "inside: {radius}"
+            );
+        }
+    }
+}
+
 fn has_corner(mesh: &[Triangle], corner: [f32; 2]) -> bool {
     vertices(mesh).any(|v| (v[0] - corner[0]).abs() < 1e-5 && (v[1] - corner[1]).abs() < 1e-5)
 }

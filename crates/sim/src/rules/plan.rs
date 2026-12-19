@@ -22,7 +22,7 @@ pub struct RoundPlan {
 /// One pack of a round plan (R8.21).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct PlannedPack {
-    /// The kind's number, 0 to 12 when valid.
+    /// The kind's number, 0 to 13 when valid.
     pub kind: u8,
     /// The centre of the pack.
     pub centre: Vec2,
@@ -35,9 +35,9 @@ pub struct PlannedPack {
 /// One tech purchase of a round plan (R8.21).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct PlannedTech {
-    /// The number of the kind it is bought for, 0 to 12 when valid.
+    /// The number of the kind it is bought for, 0 to 13 when valid.
     pub kind: u8,
-    /// The tech's number from section 12.3, 1 to 31 when valid.
+    /// The tech's number from section 12.3, 1 to 32 when valid.
     pub tech: u8,
 }
 
@@ -59,7 +59,7 @@ pub struct PlanError {
 pub enum PlanFault {
     /// R8.22 step 1: more than 3 packs.
     PackCount,
-    /// R8.22 step 1: a kind that is not one of the 13, or is banned.
+    /// R8.22 step 1: a kind that is not one of the 14, or is banned.
     Kind,
     /// R8.22 step 2: a first unit ID with the wrong slot or a counter outside
     /// its range.
@@ -1039,7 +1039,7 @@ mod tests {
     fn r8_24_an_earlier_entry_with_an_unknown_kind_has_no_box() {
         let state = open_duel(0);
         let mut unknown = sniper(1, point(400, 480));
-        unknown.kind = 13;
+        unknown.kind = 14;
         assert_eq!(
             check_placement(
                 &state,
@@ -1105,15 +1105,15 @@ mod tests {
     }
 
     #[test]
-    fn r8_22_step_1_a_kind_must_be_one_of_the_13() {
-        // Kind 12, the Interceptors (cost 200), is the last one.
-        let last_kind = planned_pack(UnitKind::Interceptor, 0, 1, point(100, 100));
-        assert_eq!(last_kind.kind, 12);
+    fn r8_22_step_1_a_kind_must_be_one_of_the_14() {
+        // Kind 13, the Echoes (cost 200), is the last one.
+        let last_kind = planned_pack(UnitKind::Echo, 0, 1, point(100, 100));
+        assert_eq!(last_kind.kind, 13);
         assert_eq!(
             validate_plan(&open_duel(200), Slot(0), &plan(&[last_kind], &[])),
             Ok(0)
         );
-        for number in [13, 14, 200, 255] {
+        for number in [14, 15, 200, 255] {
             let mut unknown = sniper(2, point(100, 200));
             unknown.kind = number;
             assert_eq!(
@@ -1449,9 +1449,9 @@ mod tests {
     }
 
     #[test]
-    fn r8_22_step_4_a_tech_number_must_be_one_of_the_31() {
+    fn r8_22_step_4_a_tech_number_must_be_one_of_the_32() {
         let state = duel_with_strikers(1_000);
-        for number in [0, 32, 255] {
+        for number in [0, 33, 255] {
             let unknown = PlannedTech {
                 kind: UnitKind::Striker as u8,
                 tech: number,
@@ -1462,13 +1462,19 @@ mod tests {
                 "tech {number}"
             );
         }
-        // Tech 31, Flak Burst, is the last one, and it is for Interceptors.
-        let interceptors = planned_pack(UnitKind::Interceptor, 0, 4, point(100, 100));
-        let last = planned_tech(UnitKind::Interceptor, Tech::FlakBurst);
-        assert_eq!(last.tech, 31);
+        // Tech 32, Aftershock, is the last one, and it is for Echoes.
+        let echoes = planned_pack(UnitKind::Echo, 0, 4, point(100, 100));
+        let last = planned_tech(UnitKind::Echo, Tech::Aftershock);
+        assert_eq!(last.tech, 32);
         assert_eq!(
-            validate_plan(&state, Slot(0), &plan(&[interceptors], &[last])),
+            validate_plan(&state, Slot(0), &plan(&[echoes], &[last])),
             Ok(600)
+        );
+        // It applies to no other kind.
+        let on_strikers = planned_tech(UnitKind::Striker, Tech::Aftershock);
+        assert_eq!(
+            validate_plan(&state, Slot(0), &plan(&[], &[on_strikers])),
+            rejected(PlanFault::Tech(TechFault::NotForKind), Some(0))
         );
     }
 
@@ -1491,7 +1497,7 @@ mod tests {
     #[test]
     fn r8_22_step_4_a_tech_for_an_unknown_kind_applies_to_nothing() {
         let state = duel_with_strikers(1_000);
-        for number in [13, 255] {
+        for number in [14, 255] {
             let tech = PlannedTech {
                 kind: number,
                 tech: Tech::ArmourBoost as u8,
@@ -1961,7 +1967,7 @@ mod tests {
         let with_packs = |packs: &[PlannedPack]| plan(packs, &good.techs);
         let with_techs = |techs: &[PlannedTech]| plan(&good.packs, techs);
         let mut unknown_kind = good.packs[1];
-        unknown_kind.kind = 13;
+        unknown_kind.kind = 14;
         let mut wrong_owner = good.packs[1];
         wrong_owner.first_unit_id = UnitId(0x0100_001E);
         let mut on_the_strikers = good.packs[1];

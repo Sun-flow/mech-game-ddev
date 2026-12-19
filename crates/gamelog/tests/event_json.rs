@@ -514,7 +514,7 @@ fn bans_revealed_lists_every_kind_by_its_lower_case_name() {
             "match": MATCH_HEX,
             "banned": [
                 "striker", "sentinel", "ranger", "scout", "bruiser", "artillery", "chaff",
-                "sniper", "skirmisher", "dragoon", "berserker", "shield", "interceptor",
+                "sniper", "skirmisher", "dragoon", "berserker", "shield", "interceptor", "echo",
             ],
         })
     );

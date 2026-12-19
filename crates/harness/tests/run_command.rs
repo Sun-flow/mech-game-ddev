@@ -214,8 +214,8 @@ fn section_13_5_an_invalid_ban_list_prints_a_forfeit_in_round_0() {
     file.settings.draft_ban = true;
     file.bans = vec![
         file_plan_bytes(0, 0, encode_ban_list(&[2])),
-        // Kind 13 does not exist.
-        file_plan_bytes(1, 0, encode_ban_list(&[13])),
+        // Kind 14 does not exist.
+        file_plan_bytes(1, 0, encode_ban_list(&[14])),
     ];
     file.outcome = MatchOutcome::Won;
     file.winner_team = 0;

@@ -242,6 +242,21 @@ static UNIT_STATS: [UnitStats; UnitKind::COUNT] = [
         barrier_radius: whole(0),
         barrier_hp: whole(0),
     }, // Interceptor
+    UnitStats {
+        hp: whole(700),
+        damage: whole(160),
+        range: whole(280),
+        min_range: whole(0),
+        attacks_per_second: Fx::from_decimal(2, 5),
+        projectile: Some(ProjectileKind::Pulse),
+        projectile_speed: whole(250),
+        move_speed: whole(75),
+        radius: whole(12),
+        armour: whole(0),
+        splash_radius: whole(15),
+        barrier_radius: whole(0),
+        barrier_hp: whole(0),
+    }, // Echo
 ];
 
 #[cfg(test)]
@@ -269,8 +284,8 @@ mod tests {
     }
 
     #[rustfmt::skip]
-    fn section_12_1() -> [Expected; 13] {
-        use ProjectileKind::{Bullet, InstantShot, Laser, Rocket};
+    fn section_12_1() -> [Expected; 14] {
+        use ProjectileKind::{Bullet, InstantShot, Laser, Pulse, Rocket};
         let row = |kind, hp, damage, range, min_range, rate, projectile, projectile_speed, move_speed, radius, armour, splash_radius, barrier_radius, barrier_hp| Expected {
             kind, hp, damage, range, min_range, rate, projectile, projectile_speed, move_speed, radius, armour, splash_radius, barrier_radius, barrier_hp,
         };
@@ -288,6 +303,7 @@ mod tests {
             row(UnitKind::Berserker, 1000, 135, 60, 0, (3, 2), None, 0, 130, 15, 15, 0, 0, 0),
             row(UnitKind::Shield, 1300, 60, 100, 0, (1, 2), None, 0, 55, 15, 40, 0, 80, 3500),
             row(UnitKind::Interceptor, 600, 120, 250, 0, (6, 5), Some(Bullet), 450, 100, 10, 0, 0, 0, 0),
+            row(UnitKind::Echo, 700, 160, 280, 0, (2, 5), Some(Pulse), 250, 75, 12, 0, 15, 0, 0),
         ]
     }
 
@@ -379,7 +395,7 @@ mod tests {
     }
 
     #[rustfmt::skip]
-    fn section_12_13() -> [Derived; 13] {
+    fn section_12_13() -> [Derived; 14] {
         let row = |kind, rate_raw, interval_raw, move_per_tick_raw, projectile_per_tick_raw, damage_per_second_hundredths, rate_is_exact, unit_value, pack_hp| Derived {
             kind, rate_raw, interval_raw, move_per_tick_raw, projectile_per_tick_raw, damage_per_second_hundredths, rate_is_exact, unit_value, pack_hp,
         };
@@ -397,6 +413,7 @@ mod tests {
             row(UnitKind::Berserker, 98_304, 1_310_720, 283_989, None, 20250, true, 66, 3000),
             row(UnitKind::Shield, 32_768, 3_932_160, 120_149, None, 3000, true, 150, 2600),
             row(UnitKind::Interceptor, 78_643, 1_638_404, 218_453, Some(983_040), 14400, false, 66, 1800),
+            row(UnitKind::Echo, 26_214, 4_915_275, 163_840, Some(546_133), 6400, false, 100, 1400),
         ]
     }
 

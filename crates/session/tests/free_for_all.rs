@@ -32,7 +32,7 @@ fn unit_value(kind: UnitKind) -> u32 {
         UnitKind::Chaff => 5,
         UnitKind::Skirmisher => 8,
         UnitKind::Scout => 16,
-        UnitKind::Sniper | UnitKind::Bruiser | UnitKind::Sentinel => 100,
+        UnitKind::Sniper | UnitKind::Bruiser | UnitKind::Sentinel | UnitKind::Echo => 100,
         UnitKind::Striker | UnitKind::Ranger | UnitKind::Berserker | UnitKind::Interceptor => 66,
         UnitKind::Dragoon => 50,
         UnitKind::Artillery | UnitKind::Shield => 150,

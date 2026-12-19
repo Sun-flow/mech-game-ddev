@@ -568,6 +568,7 @@ texts! {
             "units.summary.interceptor",
             "Shoots down rockets; otherwise a moderate ranged unit.",
         ),
+        entry("units.summary.echo", "A slow shot that bursts over an area."),
         entry(
             "units.summary.artillery",
             "Slow rockets with a large splash: crushes clumps, helpless up close.",
@@ -623,6 +624,10 @@ texts! {
         entry(
             "units.play.interceptor",
             "Interceptors are the answer to Artillery: they shoot its rockets out of the air. Against an army without rockets they are an ordinary ranged unit. Flak Burst turns a downed rocket against the units around where it fell.",
+        ),
+        entry(
+            "units.play.echo",
+            "Clears swarms from behind a front line. Its shot is weak against anything sturdy, and it fires only once every two and a half seconds, so fast units that reach it win.",
         ),
         entry(
             "units.play.artillery",

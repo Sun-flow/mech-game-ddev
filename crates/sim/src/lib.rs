@@ -89,6 +89,7 @@ pub use scenario::Scenario;
 pub use state::BattleEvent;
 pub use state::BattlePlayer;
 pub use state::BattleState;
+pub use state::DelayedBlast;
 pub use state::DistanceField;
 pub use state::EffectiveStats;
 pub use state::FieldCell;

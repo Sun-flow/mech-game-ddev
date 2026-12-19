@@ -29,7 +29,7 @@ fn every_tech_of_every_kind() -> Vec<PlannedTech> {
     let mut all = Vec::new();
     for kind in UnitKind::ALL {
         for number in 1..=u8::try_from(Tech::COUNT).unwrap() {
-            let tech = Tech::from_number(number).expect("techs are numbered 1 to 31");
+            let tech = Tech::from_number(number).expect("techs are numbered 1 to 32");
             if techs_for(kind).contains(&tech) {
                 all.push(PlannedTech {
                     kind: kind as u8,
@@ -128,9 +128,11 @@ fn budget_9_the_largest_round_plan_the_rules_allow_is_under_200_bytes() {
 
     // Whatever the positions and IDs, no plan of that many entries is
     // longer than this: a count of one byte per list; a pack of a kind byte,
-    // two coordinates and an ID of at most 5 bytes each, and a yes/no byte;
-    // a tech of two bytes.
-    let longest = 1 + plan.packs.len() * (1 + 5 + 5 + 1 + 5) + 1 + plan.techs.len() * 2;
+    // two coordinates of at most 5 bytes each, a yes/no byte and an ID of at
+    // most 4 bytes (R6.19: the slot, at most 7, is its top 8 bits, so an ID
+    // is below 2^27 and its varint has no fifth byte); a tech of two bytes.
+    assert!(UnitId((7 << 24) | 0xFF_FFFF).0 < 1 << 28);
+    let longest = 1 + plan.packs.len() * (1 + 5 + 5 + 1 + 4) + 1 + plan.techs.len() * 2;
     assert!(bytes.len() <= longest);
     assert!(
         longest < PLAN_LIMIT,

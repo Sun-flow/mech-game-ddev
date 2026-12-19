@@ -15,6 +15,7 @@ mod tick;
 
 pub use battle::BattlePlayer;
 pub use battle::BattleState;
+pub use battle::DelayedBlast;
 pub use battle::DistanceField;
 pub use battle::EffectiveStats;
 pub use battle::FieldCell;
@@ -24,6 +25,7 @@ pub use battle::Unit;
 pub(crate) use confine::confine_position;
 pub use create::create_battle;
 pub use create::pack_unit_positions;
+pub use digest::write_delayed_blast_bytes;
 pub use digest::write_projectile_bytes;
 pub use digest::write_state_bytes;
 pub use digest::write_unit_bytes;

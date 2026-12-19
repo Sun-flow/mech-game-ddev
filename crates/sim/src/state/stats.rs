@@ -310,6 +310,7 @@ mod tests {
             tech_mask(&[Tech::Evasion, Tech::HardenedFrame]),
             tech_mask(&[Tech::HardenedFrame, Tech::Evasion])
         );
-        assert_eq!(tech_mask(&Tech::ALL), TechMask(0x7FFF_FFFF));
+        assert_eq!(tech_mask(&[Tech::Aftershock]), TechMask(1 << 31));
+        assert_eq!(tech_mask(&Tech::ALL), TechMask(0xFFFF_FFFF));
     }
 }

@@ -181,6 +181,18 @@ static PACKS: [PackRow; UnitKind::COUNT] = [
         height: Fx::from_decimal(200, 10),
     },
     PackRow {
+        kind: UnitKind::Echo,
+        rows: 1,
+        columns: 2,
+        size: 2,
+        cost: 200,
+        tier: 2,
+        unit_value: 100,
+        spacing: Fx::from_decimal(300, 10),
+        width: Fx::from_decimal(540, 10),
+        height: Fx::from_decimal(240, 10),
+    },
+    PackRow {
         kind: UnitKind::Artillery,
         rows: 1,
         columns: 2,
@@ -227,7 +239,7 @@ mod tests {
     }
 
     #[rustfmt::skip]
-    fn section_12_2() -> [Expected; 13] {
+    fn section_12_2() -> [Expected; 14] {
         let row = |kind, rows, columns, size, cost, tier, unit_value, spacing_tenths, width_tenths, height_tenths| Expected {
             kind, rows, columns, size, cost, tier, unit_value, spacing_tenths, width_tenths, height_tenths,
         };
@@ -243,6 +255,7 @@ mod tests {
             row(UnitKind::Dragoon, 1, 4, 4, 200, 2, 50, 375, 1425, 300),
             row(UnitKind::Berserker, 1, 3, 3, 200, 2, 66, 375, 1050, 300),
             row(UnitKind::Interceptor, 1, 3, 3, 200, 2, 66, 250, 700, 200),
+            row(UnitKind::Echo, 1, 2, 2, 200, 2, 100, 300, 540, 240),
             row(UnitKind::Artillery, 1, 2, 2, 300, 3, 150, 375, 675, 300),
             row(UnitKind::Shield, 1, 2, 2, 300, 3, 150, 375, 675, 300),
         ]

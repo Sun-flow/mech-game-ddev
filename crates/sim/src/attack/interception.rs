@@ -265,6 +265,23 @@ mod tests {
     }
 
     #[test]
+    fn ac88_an_interceptor_in_range_does_not_shoot_a_pulse_down() {
+        // An enemy pulse well inside the guard's range, in plain sight, and
+        // the guard free to fire: the pulse is not a rocket.
+        let mut state = scene(Vec::new(), &[point(600, 500)]);
+        state.projectiles[0].kind = ProjectileKind::Pulse;
+        state.projectiles[0].splash_radius = Fx::from_int(15);
+        let before = state.clone();
+
+        let frame = run(&mut state);
+
+        assert_eq!(state, before);
+        assert_eq!(rocket_ids(&state), vec![1]);
+        assert!(frame.intercepted.is_empty());
+        assert!(frame.events.is_empty());
+    }
+
+    #[test]
     fn r8_7_a_rocket_at_exactly_the_attack_range_is_in_range_and_one_beyond_is_not() {
         // An Interceptor's range is 250.
         let mut at_range = scene(Vec::new(), &[point(750, 500)]);

@@ -611,15 +611,22 @@ fn section_10_5_the_screens_texts() {
         "Dragoons",
         "Berserkers",
         "Interceptors",
+        "Echoes",
         "Artillery",
         "Shields",
     ];
+    assert_eq!(packs.len(), shop::SHOP_ORDER.len());
     for (kind, name) in shop::SHOP_ORDER.into_iter().zip(packs) {
         assert_eq!(pack_name(kind), name);
     }
     assert_eq!(texts::tech_name(Tech::RangeBoost), "Range");
     assert_eq!(texts::tech_name(Tech::HighCaliber), "High-Caliber");
     assert_eq!(texts::tech_name(Tech::FlakBurst), "Flak Burst");
+    assert_eq!(texts::tech_name(Tech::Aftershock), "Aftershock");
+    assert_eq!(
+        texts::tech_effect(Tech::Aftershock),
+        "One second after its shot bursts, a second blast in the same area deals half the shot's damage."
+    );
     assert_eq!(texts::tech_effect(Tech::HighCaliber), "Damage x 23/20.");
     // Q126, Q151: the two sentences no edit can lead to any more are gone.
     for gone in [
@@ -630,7 +637,7 @@ fn section_10_5_the_screens_texts() {
     }
     // The names of packs and kinds are the base's part of the table, which
     // every screen shares; the screen's own part holds the rest.
-    assert_eq!(TEXT.len(), 59 + 2 * 31);
+    assert_eq!(TEXT.len(), 59 + 2 * 32);
     for name in crate::base::pieces::PACK_NAMES
         .iter()
         .chain(&crate::base::pieces::KIND_NAMES)
