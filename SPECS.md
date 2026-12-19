@@ -961,6 +961,10 @@ Geometry follows section 6.2 exactly.
      If there are no candidates and u's old target is still alive, u keeps it.
   4. **Fall back to the field.** If u still has no living target, its target is the `label` of its cell in its team's field if that unit is alive, and otherwise 0.
 - The search in step 3 must use the uniform grid of R8.4, so its cost depends on the units nearby, not on all units (HR4).
+- **R17.16 First targets (A153).** `sim` gives a function that takes what R8.14 takes and returns, for every unit, the target it holds after step 2 of the first tick (R8.3), without advancing the battle; it draws no random number.
+  The Build screen calls it with the packs it shows: every player's packs of earlier rounds, with the techs and levels they had in the last battle, and the local player's draft plan with their techs and levels as they stand (section 10.5).
+  It is worked out again after an edit of the draft plan, at most once a frame.
+  In a round robin the battle is the player's own board as R16.6 creates it: the pair's two players, or the player and the copy, with the army of board seat 1 turned unit by unit, so the targets are those of the board's first tick for either seat.
 
 ### 8.4 Movement, separation and walls
 
@@ -1548,6 +1552,11 @@ The heading "Choose up to m kinds to ban", m being the bans per player (section 
   It holds no control and takes no click; it goes as soon as the pointer leaves the item or focus leaves the shop, and it is not shown while locked in.
   It serves as the item's tooltip for R11.7.
 - The arena: the ground, walls, the centre line and the local player's deploy zone outlined; every player's packs from earlier rounds (other players' packs of this round are not known and not shown); this round's own packs, which the player can still move, each marked by an outline in the success colour around its box and a tint of that colour on the ground inside it (locked packs carry no mark at all, so the mark's presence, not its colour, tells them apart); the selection, as corner brackets around the pack's box, in the focus ring colour (section 12.12; Q212); a range circle around each unit of every selected pack and of the pack under the pointer: a dashed circle about the unit's centre whose radius is its attack range, with the techs the selected-pack panel counts for that pack, in the light marks colour (section 12.12), drawn over the units and following packs while they are dragged; where the circles of one pack overlap, only the parts of each circle outside the others are drawn, so the pack shows one outline; for a kind whose minimum range is above 0, the area within that distance of the pack's units, where they cannot fire, is filled with the minimum range colour at a quarter of full opacity and outlined in that colour by a solid line, again one outline per pack (section 12.12; A128); above each pack's box a label in small muted text with the pack's name and the round it was bought, as "Strikers · R2" (A99), which follows the pack while it is dragged (Q135); labels never overlap: they are placed one by one, those of the dragged, the selected and the hovered packs first, then the rest in the order the packs were bought, each just above its box or, where that would cover a label already placed, raised by one or two label heights, and a label that still covers one is not drawn (A157); the optional grid (lines every 10).
+- Focus lines (UI17, A153): for each selected pack, any player's, one line from the centre of its box to the centre of the box of each enemy pack that at least one of its units targets, by the first targets of R17.16.
+  A line is dashed, 8 points on and 5 off, in the focus ring colour; its width is 1 point plus 2 points x the share of the pack's units that target that pack; it ends at the edge of the target's box in a filled arrowhead 10 points long and 8 wide.
+  Lines are drawn over the units and under the labels, follow packs that are dragged, and show while locked in.
+  A target that is a unit of no placed pack does not occur on the Build screen.
+  The Battle screen draws no focus lines.
   No health bars are drawn on the Build screen, whatever the Health bars setting, since every planned unit is at full health; they show in battle only (Q209).
 - A toolbar across the full width of the window, under the shop and the arena (Q145): Undo, Grid, Rotate, Sell, each with its key in the tooltip; a hint line; Lock in, at the right end.
   While the grid is shown, Grid looks pressed in and carries the tick of section 10.1 (Q128, Q294).
@@ -2345,8 +2354,10 @@ Changing a row, for example to point at a model later, changes nothing outside `
 | Interceptor | three arms, 120 degrees apart, one pointing the way the unit faces | 10 |
 | Echo | ring with a filled centre (a filled circle inside a ring) | 12 |
 
-A unit faces its target, or its direction of movement when it has none, and the centre of the arena before it has had either; facing is display only and is not in the simulation state.
-The units of planned packs on the Build screen follow the same rule, so they face the centre of the arena and do not turn when the battle starts (Q205).
+A unit faces its target, or its direction of movement when it has none, and before it has had either the way it faced on the Build screen, or the centre of the arena where no Build screen showed it; facing is display only and is not in the simulation state.
+On the Build screen each unit faces its first target (R17.16, A153), the target it takes in the battle's first tick, so it does not turn when the battle starts (Q205).
+On a round robin's Build screen each unit of the opponent's packs is drawn where R16.6 places it, seen in the local player's planning frame.
+A planned unit with no first target, as in round 1 before any enemy pack is known, faces along its seat's starting camera direction (section 12.5), towards the enemy side; a unit standing beyond the arena's centre along that direction, as an opponent's packs turned onto the far half of a round robin's board do (section 16.8), faces the opposite way.
 Every shape turns with the facing, and its pattern with it.
 No two kinds are the same shape turned (A86).
 
@@ -3753,6 +3764,7 @@ The Sentinel's damage of 85, the Berserker's splash of 0, the Splash tech's valu
 ### 17.2 The Sniper's instant shot
 
 **Moved by package 45.** This rule now lives in R8.11 sub-step 4, R8.9 and R6.6, its look in section 12.9 and its texts in sections 10.4 and 10.15; where this section and those differ, they hold.
+One reading was made in the move, for treemom to confirm: the Units guide and the shop's stat block show no projectile speed for any kind, so the word "instant" stands in the Sniper's texts and in its Draft/ban role, not in a stat row (section 10.15).
 
 - **R17.2 (Q339, A146).** A kind whose projectile is "instant" is ranged (it is not "none"), and creates no projectile.
   In R8.11 sub-step 4, for attacker u with such a kind and target t: if t died earlier in this step, nothing more happens (the cooldown is spent).
@@ -4035,18 +4047,7 @@ treemom approved the picture of 2026-12-16: "smaller info box looks great. Love 
 - **In battle (section 10.6).** The unit card adds the pack's level and a line with the pack's damage and kills for this round and for the match, for any player's unit, so a player can see which of an opponent's packs do the most.
 
 **Targets before battle (UI17).** treemom: "Aiming lines look good too. Put an arrow at the end, to indicate the directionality of the information".
-
-- **R17.16 First targets.** `sim` gives a function that takes what R8.14 takes and returns, for every unit, the target it holds after step 2 of the first tick (R8.3), without advancing the battle; it draws no random number.
-  The Build screen calls it with the packs it shows: every player's packs of earlier rounds, with the techs and levels they had in the last battle, and the local player's draft plan with their techs and levels as they stand.
-  It is worked out again after an edit of the draft plan, at most once a frame.
-- **Facing.** On the Build screen each unit faces its first target.
-  A unit with none, as in round 1 before any enemy pack is known, faces along its seat's starting camera direction (section 12.5), towards the enemy side.
-  This replaces the rule of section 12.9 that planned units face the centre of the arena.
-- **Focus lines.** For each selected pack, any player's: one line from the centre of its box to the centre of the box of each enemy pack that at least one of its units targets.
-  A line is dashed, 8 points on and 5 off, in the focus ring colour; its width is 1 point plus 2 points x the share of the pack's units that target that pack; it ends at the edge of the target's box in a filled arrowhead 10 points long and 8 wide.
-  Lines are drawn over the units and under the labels, follow packs that are dragged, and show while locked in.
-  A target that is a unit of no placed pack does not occur on the Build screen.
-- The Battle screen draws no focus lines.
+Package 51 moved its rules into the sections they belong to: R17.16 First targets to section 8.3, the facing to section 12.9, and the focus lines to section 10.5.
 
 ### 17.11 Protocol, files and tools
 
