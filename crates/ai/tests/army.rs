@@ -2,24 +2,16 @@
 //! counted: whether another team won it, and the opposing army that fought
 //! it, counted by category.
 
+mod common;
+
 use ai::{CategoryCounts, LastRound, opposing_army, won_by_another_team};
+use common::placed_by;
 use sim::rules::{LpLoss, PlacedPack, RoundOutcome, RoundResult, new_match};
 use sim::state::create_battle;
-use sim::{
-    BattleState, Category, Fx, LayoutId, Slot, TeamId, UnitId, UnitKind, Vec2, WallLayoutId,
-};
+use sim::{BattleState, Category, LayoutId, Slot, TeamId, UnitId, UnitKind, WallLayoutId};
 
 fn pack(slot: u8, kind: UnitKind, counter: u32, x: i32, y: i32) -> PlacedPack {
-    PlacedPack {
-        kind,
-        centre: Vec2 {
-            x: Fx::from_int(x),
-            y: Fx::from_int(y),
-        },
-        rotated: false,
-        first_unit_id: UnitId::from_parts(Slot(slot), counter),
-        round: 1,
-    }
+    placed_by(Slot(slot), kind, counter, x, y)
 }
 
 /// A duel's battle at tick 0. Player 0 fielded Strikers (3 ranged),
