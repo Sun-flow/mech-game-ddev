@@ -13,7 +13,7 @@ use session::view::{
 };
 use session::{Command, PresentationEvent, StartBlocked};
 use settings::{Action, Bindings, KeyChord, Settings};
-use sim::{PackId, Slot, TechMask, UnitKind, Vec2, WallLayoutId};
+use sim::{PackId, Slot, TechLevels, UnitKind, Vec2, WallLayoutId};
 use ui::base::context::ScreenContext;
 use ui::base::scale::{
     CHART_SEGMENT_GAP_POINTS, DAMAGE_CHART_ROWS_SHOWN, MATCH_BAR_HEIGHT_POINTS,
@@ -735,7 +735,7 @@ fn every_request_a_screen_makes_of_game() {
 fn section_13_7_the_sandbox_requests() {
     let side = SandboxSide {
         packs: [0; UnitKind::COUNT],
-        techs: [TechMask(0); UnitKind::COUNT],
+        techs: [TechLevels::NONE; UnitKind::COUNT],
     };
     let setup = SandboxSetup {
         sides: [side, side],
@@ -743,7 +743,7 @@ fn section_13_7_the_sandbox_requests() {
         wall_layout: WallLayoutId(2),
     };
     let requests = [
-        SandboxRequest::Run(setup),
+        SandboxRequest::Run(Box::new(setup)),
         SandboxRequest::Pause,
         SandboxRequest::Step,
         SandboxRequest::Reset,

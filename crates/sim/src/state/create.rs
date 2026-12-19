@@ -1,6 +1,6 @@
 //! Creating a battle (SPECS.md rules R8.14 and R8.23).
 
-use super::{BattlePlayer, BattleState, Unit, effective_stats, tech_mask, techs_of_kind};
+use super::{BattlePlayer, BattleState, Unit, effective_stats, tech_levels, techs_of_kind};
 use crate::data::{UnitKind, layout, pack, wall_layout};
 use crate::field::build_fields;
 use crate::num::{PackId, Rng, Slot, UnitId, Vec2};
@@ -59,14 +59,14 @@ pub fn create_battle(match_state: &MatchState, round_seed: u64) -> BattleState {
 }
 
 /// The header's item for one player: the effective stats (R8.1) and the tech
-/// mask of each kind, from the techs the player owns for it.
+/// levels of each kind, from the techs the player owns for it.
 fn battle_player(player: &PlayerState) -> BattlePlayer {
     let techs = UnitKind::ALL.map(|kind| techs_of_kind(&player.techs, kind));
     BattlePlayer {
         slot: player.slot,
         team: player.team,
         stats: UnitKind::ALL.map(|kind| effective_stats(kind, &techs[kind as usize])),
-        techs: UnitKind::ALL.map(|kind| tech_mask(&techs[kind as usize])),
+        techs: UnitKind::ALL.map(|kind| tech_levels(&techs[kind as usize])),
     }
 }
 
@@ -129,7 +129,7 @@ mod tests {
     use crate::field::field_size;
     use crate::num::{Fx, PackId, Rng, Slot, TeamId, UnitId};
     use crate::rules::{OwnedTech, PlacedPack, PlayerState};
-    use crate::state::{effective_stats, tech_mask};
+    use crate::state::{effective_stats, tech_levels};
     use crate::testing::{SLOT_1, point};
 
     fn placed(kind: UnitKind, centre: Vec2, rotated: bool, first_unit_id: u32) -> PlacedPack {
@@ -371,15 +371,60 @@ mod tests {
                 _ => &[],
             };
             assert_eq!(p0.stats[i], effective_stats(kind, techs_0));
-            assert_eq!(p0.techs[i], tech_mask(techs_0));
+            assert_eq!(p0.techs[i], tech_levels(techs_0));
             assert_eq!(p1.stats[i], effective_stats(kind, techs_1));
-            assert_eq!(p1.techs[i], tech_mask(techs_1));
+            assert_eq!(p1.techs[i], tech_levels(techs_1));
         }
         assert_eq!(
             p0.stats[UnitKind::Striker as usize].max_hp,
             Fx::from_int(720)
         );
-        assert_eq!(p0.techs[UnitKind::Striker as usize].0, 1 << 3 | 1 << 19);
+        let mut striker_levels = [0; Tech::COUNT];
+        striker_levels[3] = 1;
+        striker_levels[19] = 1;
+        assert_eq!(p0.techs[UnitKind::Striker as usize].0, striker_levels);
+    }
+
+    #[test]
+    fn r8_14_a_tech_owned_at_a_level_is_in_the_stats_and_the_tech_levels() {
+        // Hardened Frame at level 3 with Range between its purchases, and a
+        // Ranger tech bought among them.
+        let mut state = two_armies();
+        state.players[0].techs = [
+            (UnitKind::Striker, Tech::HardenedFrame),
+            (UnitKind::Striker, Tech::RangeBoost),
+            (UnitKind::Ranger, Tech::HardenedFrame),
+            (UnitKind::Striker, Tech::HardenedFrame),
+            (UnitKind::Striker, Tech::HardenedFrame),
+        ]
+        .map(|(kind, tech)| OwnedTech { kind, tech })
+        .to_vec();
+        let battle = create_battle(&state, 1);
+        let player = &battle.players[0];
+        let striker = UnitKind::Striker as usize;
+        let ranger = UnitKind::Ranger as usize;
+
+        let mut levels = [0; Tech::COUNT];
+        levels[0] = 1;
+        levels[3] = 3;
+        assert_eq!(player.techs[striker].0, levels);
+        assert_eq!(player.techs[striker].level(Tech::HardenedFrame), 3);
+        assert_eq!(player.techs[ranger].level(Tech::HardenedFrame), 1);
+        // 600 x 6/5 x 11/10 x 11/10, each truncated (R6.10).
+        assert_eq!(player.stats[striker].max_hp.raw(), 57_094_963);
+        assert_eq!(player.stats[striker].attack_range, Fx::from_int(200));
+        // Every Striker starts at that HP.
+        for unit in battle.units.iter().filter(|unit| unit.owner == Slot(0)) {
+            if unit.kind == UnitKind::Striker {
+                assert_eq!(unit.hp.raw(), 57_094_963);
+            }
+        }
+        assert!(
+            battle
+                .units
+                .iter()
+                .any(|unit| unit.owner == Slot(0) && unit.kind == UnitKind::Striker)
+        );
     }
 
     #[test]
