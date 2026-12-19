@@ -45,12 +45,14 @@ A preference stated a second time is marked "(repeated)", and the session propos
   Debug screens are English only and outside it (`SPECS.md` 5.5, 13.7). (2026-12-12)
 - Tests in `crates/sim/src` build units and battles with `crate::testing`; a screen's tests use the driver and `check_screen_with` of `ui/src/base/access/harness.rs`.
   Add to those before writing a helper in a test file. (2026-12-12)
+  `session`'s tests take a lone session (`Solo`), seats and plain settings from `tests/support`; a screen's test clicks with the harness's `click`. (2026-12-19)
 - The numbers a host can change (`SPECS.md` 4.4: life points, gold, packs, bans, longest battle, points to win) are read from the match state's `rules`, never from `rule_constants()`, whose values are only where a lobby starts (A142). (2026-12-15)
 - Ideas ruled out for good: none yet. (2026-12-09)
 
 ## Where the code misleads
 
 - egui_kittest lets about 0.75 s pass between two clicks, so a double-click test needs a fresh harness and a larger `input_options.max_double_click_delay`; and an accessibility Click is a "fake primary click": `clicked()` is true, `clicked_by(Primary)` false, so it reads as a keyboard activation (Replays screen, 2026-12-13). (2026-12-13)
+- The router's first pass is drawn before the theme applies: a text style has egui's own size there and a written-out size the theme's, so `small_muted` and `small_muted_points` are not interchangeable. (2026-12-19)
 - egui's `top_modal_layer()` reports the previous frame, so a check "is a dialog showing?" made in the router (F8, `feedback.open`) sees a dialog one frame late; and `game` carries out the interface's requests at the start of the next frame, before it reads the worker's answers, so a screen must not assume its request and the answer arrive in different frames (package 36 found this as a Feedback screen stuck on "Saving..."). (2026-12-11)
 
 ## Hazards

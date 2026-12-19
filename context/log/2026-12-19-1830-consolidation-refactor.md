@@ -1,0 +1,37 @@
+# Consolidation and refactor pass: one implementation per behaviour, in every crate
+
+- Date and who: 2026-12-19, a Claude session in the project thread; eight subagents (Fable, high effort) each surveyed and refactored one area in a worktree of its own, in two waves and a last pass; four second readings (Opus, high effort) of the whole diff
+- PR and branch: PR_LINK, `claude/project-thread-56qx1i`
+- Input: treemom asked (project thread, 2026-12-19) for a pass that breaks behaviour into small named functions and removes code repeated for the same purpose, with duel, free-for-all and round robin on the same mechanics for what the interface shows, battles and deployment; and to assess the whole repository, networking, interface and balance tools included. Behaviour was to stay as it is
+- Changed: 96 commits by the agents, each one consolidation, and two at the merge; 183 files under `crates/`, 8,518 lines added and 7,550 removed (about 900 added lines are new tests that pin output; the rest of the growth is doc comments of the shared functions).
+  - `session`: every round is fought on boards in every mode (a duel's or a free-for-all's battle is board 0): one begin, tick, end, settle and count in `match_flow/flow/fight.rs` and `fight/boards.rs`; `flow/round_boards.rs` holds the rules of a round's boards once for the live match and the stepper of `replay.rs`; host and client share what both say and record; the view answers who a player is, how they stand, a round's boards, the board looked at and a finished match's rounds in one shape for every mode (`view/`); `points::scores_points` and `round_robin::is_round_robin` are the two facts the modes differ by
+  - `protocol`: `PairingBoard` says who fights on its board (`is_fought_by`, `is_turned_for`, `has_copy_of`, `opponent_of`); `hash::digest_due` (R6.28); seeds, list hashes, the version check and slot order written once
+  - `ui`: the Result and Game over screens have no per-mode twins (one player line and grid, one headline rule, one Rounds panel); the base gained `small_muted`, `small_muted_points`, `question_over_screen`, `paint_control_box`, `outline_stroke`, `choice_outline`, an icon button, `paint_entry_swatch`; one table says where each Settings row's value lives; long screen functions are named steps
+  - `game`: a replay shows every round as boards on one path; one `follow_screen` moves the camera for every mode (`scene::camera_follows`); the sandbox places packs with `sim::scenario::place_pack`; the core's repeated steps are named
+  - `settings`: one table of keys reads, writes and lists the file; one list generates the actions
+  - `gamelog`: file names are taken apart and old files deleted in one place each
+  - `net`: the two transports share their common rules; the close-reason words are one table, read by `game`
+  - `harness` and `bench`: one table writer for the balance report, shared option reading and failing, the harness's own replay on one path for every mode (still apart from the session's stepper, Q287); one warm-up, tick timer and budget table
+  - `sim`: additions only, outside the rule code: `UnitKind::name`, `Tech::identifier`, `RoundOutcome::name`, `LayoutRow::seat`, `num::split_mix_64`, `scenario::place_pack` and `rules::unit_value` made public; the benchmark scenarios built from shared parts
+  - `ai`: one function reads a pair along a zone's sides
+  - tests: shared helpers in each crate's support (`session`'s `Solo`, the interface harness's `click`)
+  - `context/notes.md`: the test helpers; the first pass before the theme. `context/status.md`: the round robin's longest battle
+- Player-facing: none
+- Compatibility: none
+- Verified: `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`: 2,821 passed, 0 failed, 2 ignored, Linux, 2026-12-19; `python3 context/golden_digests.py`: the 1,023 lines match the base's; `python3 context/check.py`. Old against new, by the agents, all identical: `mech-harness` output of every command on all three modes and `mech-bench`'s text (times masked); the settings file, file names, report readers, hashes and decoders on generated inputs; the session's events, messages and match files on AI and online matches; every painted shape of every interface test; the stepper's results and the game's replay on 77 match files; a frame-by-frame trace of camera, world and labels in all three modes, live and replayed. The second readings found no behaviour difference. Not run: Windows; nothing was looked at on a screen; the network transport between two machines
+- Open:
+  - For treemom, found and left as they are because a fix changes behaviour:
+    - a round robin's boards ignore the host's longest battle and always run 90 seconds (`flow/round_robin/board.rs` builds each board with the standard rules)
+    - the router's first pass is drawn before the theme applies (texts at the library's sizes)
+    - a dialog left unanswered (the keep-settings countdown) can open next time without focus on its safe button
+    - three readers disagree on which names are a match file (upper-case hex, loose prefixes)
+    - a failed settings write leaves `settings.toml.tmp`
+    - `settings::range`'s `step` is 1 everywhere and unread
+    - one close writes two "connection closed" lines on the network transport
+    - a zero change reads "no change" for life points and "+0" for points, and a timeout has three wordings
+    - the stepper keeps a free-for-all round's LP losses that the live match clears
+    - the sandbox has its own copy of the AI's placement search (R8.34), and `bench` and `game` each have `shares`: sharing needs a change to the crate table of 5.1
+    - whole-number helpers on `Fx` would replace six copies but are not among section 6's operations
+  - After packages 46 to 53 merge: the simulation's rule code was surveyed and not moved (15 items: repeated distance, targeting and damage arithmetic, per-kind and per-tech arms that could be table rows, plan checks, a `run_until` for the tools' "step until over" loops); `layout.seat` in `rules/plan.rs`; one `placed` builder for the screens' tests
+  - Left on purpose: the stepper's old calls remain as wrappers for its tests; "who has committed" is held by the network side and the flow at different moments (R7.19)
+  - This branch conflicts with the open pull requests of packages 46 (1 file), 47 (1) and 48 (about 10); it merges `main` after each lands and resolves them here
