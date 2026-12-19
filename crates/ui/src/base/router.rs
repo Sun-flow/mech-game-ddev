@@ -145,22 +145,7 @@ impl Ui {
 
         let focus_at_start = focus::focus_at_start(&ctx);
         let base = Screen::for_place(&input.view.place);
-        // Section 10.1, "Focus" (A155): whether the keyboard is in use, so
-        // the focus ring shows. On Build, Battle and Result with nothing
-        // open over them the arrow keys pan, so they do not count there.
-        {
-            let top = self.top_screen(base);
-            let in_game = matches!(top, Screen::Build | Screen::Battle | Screen::RoundResult)
-                && !self.chat.is_open();
-            focus::note_keyboard_use(&ctx, in_game, input.settings.controls.arrows_move_packs);
-            // A focused control lights up like a hovered one only while the
-            // keyboard is in use, or while the pointer is on it or pressed.
-            let pointed = focus::focused(&ctx)
-                .and_then(|id| ctx.read_response(id))
-                .is_some_and(|response| response.hovered());
-            let pressed = ctx.input(|input| input.pointer.any_down());
-            theme::quiet_focus(&ctx, !focus::ring_shown(&ctx) && !pointed && !pressed);
-        }
+        self.note_keyboard_use(&ctx, base, input);
         let pauses = escape_menu_pauses(input);
         let mut out = UiOutput::default();
         self.close_what_no_longer_applies(base, pauses, &mut out);
@@ -171,27 +156,7 @@ impl Ui {
         let opened = self.top != Some(top);
         let start_focus = opened && !std::mem::take(&mut self.focus_restored);
 
-        // Section 10.14: chat is hidden while the Feedback screen is open.
-        let chat_shown = input.view.online.chat.is_some()
-            && self.feedback.is_none()
-            && self.settings.is_none()
-            && self.units.is_none()
-            && self.escape_menu.is_none();
-        // Section 10.11, "In the lobby": chat is docked on the right and always
-        // open; elsewhere it is the closed lines and the panel of 10.11.
-        let docked = chat_shown && base == Screen::Lobby && top == Screen::Lobby;
-        if docked {
-            self.chat.close(&ctx);
-            if self.chat_asked(&ctx, input) {
-                self.chat.focus_docked_field(&ctx);
-            }
-        } else if chat_shown {
-            if !self.chat.is_open() && self.chat_asked(&ctx, input) {
-                self.chat.open(&ctx);
-            }
-        } else {
-            self.chat.close(&ctx);
-        }
+        let (chat_shown, docked) = self.place_chat(&ctx, base, top, input);
 
         // Section 12.10 (Q216): on Build, Battle and Result, with no menu,
         // dialog or panel open over them, Space activates nothing.
@@ -292,11 +257,7 @@ impl Ui {
             }
         }
 
-        out.menu_open |= self.feedback.is_some()
-            || self.settings.is_some()
-            || self.units.is_some()
-            || self.escape_menu.is_some()
-            || self.chat.is_open();
+        out.menu_open |= self.screen_open_over() || self.chat.is_open();
         self.top = Some(top);
         if !requests.is_empty() {
             // A request takes effect in the next frame: ask for it now.
@@ -324,6 +285,64 @@ impl Ui {
             matches!(top, Screen::Build | Screen::Battle | Screen::RoundResult) && !out.menu_open;
         focus::set_wasd_moves(&ctx, !panning && !out.text_field_focused);
         out
+    }
+
+    /// Section 10.1, "Focus" (A155): notes whether the keyboard is in use,
+    /// so the focus ring shows, and sets how a focused control is outlined.
+    /// The first step of a frame.
+    fn note_keyboard_use(&self, ctx: &egui::Context, base: Screen, input: &UiInput<'_>) {
+        // On Build, Battle and Result with nothing open over them the arrow
+        // keys pan, so they do not count there.
+        let top = self.top_screen(base);
+        let in_game = matches!(top, Screen::Build | Screen::Battle | Screen::RoundResult)
+            && !self.chat.is_open();
+        focus::note_keyboard_use(ctx, in_game, input.settings.controls.arrows_move_packs);
+        // A focused control lights up like a hovered one only while the
+        // keyboard is in use, or while the pointer is on it or pressed.
+        let pointed = focus::focused(ctx)
+            .and_then(|id| ctx.read_response(id))
+            .is_some_and(|response| response.hovered());
+        let pressed = ctx.input(|input| input.pointer.any_down());
+        theme::quiet_focus(ctx, !focus::ring_shown(ctx) && !pointed && !pressed);
+    }
+
+    /// Whether a screen is open over the session's own: the Feedback
+    /// screen, Settings, the Units guide or the Escape menu.
+    fn screen_open_over(&self) -> bool {
+        self.feedback.is_some()
+            || self.settings.is_some()
+            || self.units.is_some()
+            || self.escape_menu.is_some()
+    }
+
+    /// Decides where chat is this frame and opens or closes its panel for
+    /// it: whether chat is shown at all, and whether it is the lobby's
+    /// docked panel.
+    fn place_chat(
+        &mut self,
+        ctx: &egui::Context,
+        base: Screen,
+        top: Screen,
+        input: &UiInput<'_>,
+    ) -> (bool, bool) {
+        // Section 10.14: chat is hidden while the Feedback screen is open.
+        let chat_shown = input.view.online.chat.is_some() && !self.screen_open_over();
+        // Section 10.11, "In the lobby": chat is docked on the right and always
+        // open; elsewhere it is the closed lines and the panel of 10.11.
+        let docked = chat_shown && base == Screen::Lobby && top == Screen::Lobby;
+        if docked {
+            self.chat.close(ctx);
+            if self.chat_asked(ctx, input) {
+                self.chat.focus_docked_field(ctx);
+            }
+        } else if chat_shown {
+            if !self.chat.is_open() && self.chat_asked(ctx, input) {
+                self.chat.open(ctx);
+            }
+        } else {
+            self.chat.close(ctx);
+        }
+        (chat_shown, docked)
     }
 
     /// The screen on top: the Feedback screen, Settings, the Units guide,
