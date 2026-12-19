@@ -13,6 +13,7 @@ mod army;
 mod report;
 mod run;
 mod suites;
+mod table;
 
 use std::path::PathBuf;
 
