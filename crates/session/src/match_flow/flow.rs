@@ -47,6 +47,7 @@ pub use self::round_boards::boards_of_round;
 pub use self::round_boards::counted;
 pub use self::round_boards::create_round_battle;
 pub use self::round_boards::result_on;
+pub use self::round_boards::starting_board;
 pub use self::round_robin::PairingHistory;
 pub use self::round_robin::board_result;
 pub use self::round_robin::counted_units;

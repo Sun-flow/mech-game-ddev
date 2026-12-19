@@ -5,9 +5,9 @@
 //! Every round is fought on boards, whatever the mode. A duel and a
 //! free-for-all have the one battle of every player, which is board 0 and
 //! no pair's (section 16.5); a round robin has one board per pair of the
-//! round. These functions say which boards a round has, how a board's
-//! battle is created, what its result is, which units a round counts and
-//! which digest an attempt has.
+//! round. These functions say which boards a round has, which of them a
+//! player's screens start on, how a board's battle is created, what its
+//! result is, which units a round counts and which digest an attempt has.
 //!
 //! The live match (`fight.rs` and `fight/boards.rs`) and the stepper that
 //! rebuilds a match from its file ([`crate::replay`]) both call them, so a
@@ -46,6 +46,25 @@ pub fn boards_of_round(layout: LayoutId, pairs: &[PairingBoard]) -> Vec<Option<P
     } else {
         vec![None]
     }
+}
+
+/// Section 16.8: the board a player's screens start a battle on, as its
+/// index into `boards`, the round's boards in board order: the first one
+/// the player in `viewer` fights on as themselves, not as a copy (R16.5);
+/// "a player who is out starts on board 1", the first, whatever board the
+/// round's pairs still give them (R16.6), and so does one with no board.
+/// The one battle of a duel or a free-for-all is everybody's.
+///
+/// The live match asks it for its local player, and the replay in the game
+/// for slot 0, whose view a replay shows (section 16.9).
+pub fn starting_board(state: &MatchState, boards: &[Option<PairingBoard>], viewer: Slot) -> usize {
+    if state.player(viewer).is_none_or(|player| player.out) {
+        return 0;
+    }
+    boards
+        .iter()
+        .position(|pair| pair.is_none_or(|pair| pair.is_fought_by(viewer)))
+        .unwrap_or(0)
 }
 
 /// The number of the board of `pair`: in a round robin that of the pair, 1,

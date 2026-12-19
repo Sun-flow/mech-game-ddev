@@ -18,7 +18,7 @@ use protocol::StateDigest;
 use protocol::event::PairingBoard;
 use protocol::match_file::{AttemptStatus, FileAttempt};
 use protocol::message::BattleSpeed;
-use session::match_flow::{BattlePacer, damage_rows};
+use session::match_flow::{BattlePacer, damage_rows, starting_board};
 use session::replay::{
     AttemptBoard, CountedAttempt, Fought, attempt_digest, counted, result_on, stop_tick,
 };
@@ -78,20 +78,10 @@ impl BoardsShown {
         boards: Vec<AttemptBoard>,
         state: &MatchState,
     ) -> BoardsShown {
-        // Section 16.8: slot 0's own board, as itself and not as a copy;
-        // "a player who is out starts on board 1". The one battle of every
-        // other mode is everybody's.
-        let local = Slot(0);
-        let local_is_in = state.player(local).is_some_and(|player| !player.out);
-        let own = |pair: &Option<PairingBoard>| pair.is_none_or(|pair| pair.is_fought_by(local));
-        let shown = if local_is_in {
-            boards
-                .iter()
-                .position(|board| own(&board.pair))
-                .unwrap_or(0)
-        } else {
-            0
-        };
+        // Section 16.9: "the board in view at the start of a battle is
+        // slot 0's own, or board 1 when slot 0 is out".
+        let pairs: Vec<Option<PairingBoard>> = boards.iter().map(|board| board.pair).collect();
+        let shown = starting_board(state, &pairs, Slot(0));
         let boards = boards
             .into_iter()
             .map(|board| BoardRun {

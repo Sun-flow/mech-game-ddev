@@ -12,7 +12,7 @@ use protocol::match_file::AttemptStatus;
 use super::Ctx;
 use super::fight::{Board, put_round};
 use super::game::{Match, MatchPhase};
-use super::round_boards::boards_of_round;
+use super::round_boards::{boards_of_round, starting_board};
 use super::round_robin::{PairingHistory, is_round_robin};
 use crate::view::{BoardOutcome, BoardView, RoundBoards, RoundRobinView};
 
@@ -126,21 +126,10 @@ impl Match {
     }
 
     /// The board the view of the match shows in Battle and Result (section
-    /// 16.8): the board the local player fights on, as themselves and not
-    /// as a copy; "a player who is out starts on board 1". The index into
-    /// the round's pairs.
+    /// 16.8): the one [`starting_board`] gives the local player, as its
+    /// index into the round's boards.
     pub(super) fn board_in_view(&self) -> usize {
-        let local = self.local_slot;
-        // "A player who is out starts on board 1", whatever board the
-        // round's pairs still give them (R16.6).
-        if self.state.player(local).is_none_or(|player| player.out) {
-            return 0;
-        }
-        self.robin
-            .pairs
-            .iter()
-            .position(|pair| pair.is_fought_by(local))
-            .unwrap_or(0)
+        starting_board(&self.state, &self.boards_of_round(), self.local_slot)
     }
 
     /// What the screens of a round robin are shown besides the view of the

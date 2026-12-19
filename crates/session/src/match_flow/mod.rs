@@ -16,9 +16,10 @@
 //! and 16.8). [`scores_points`] and [`is_round_robin`], the two facts of a
 //! layout by which the modes differ, are public because the view hands them
 //! on to the screens and the game. The rules of a round's boards in every
-//! mode ([`boards_of_round`], [`board_number`], [`create_round_battle`],
-//! [`result_on`], [`counted`], [`attempt_digest`], with [`Fought`]) are
-//! public because the stepper hands them on to the replay in the game.
+//! mode ([`boards_of_round`], [`board_number`], [`starting_board`],
+//! [`create_round_battle`], [`result_on`], [`counted`], [`attempt_digest`],
+//! with [`Fought`]) are public because the stepper and the replay in the
+//! game use them as the live match does.
 
 mod fault;
 mod flow;
@@ -55,6 +56,7 @@ pub use flow::result_on;
 pub use flow::round_robin;
 pub use flow::scores_points;
 pub(crate) use flow::start_ai_only_match;
+pub use flow::starting_board;
 pub(crate) use flow::view;
 pub use pacing::BattlePacer;
 
