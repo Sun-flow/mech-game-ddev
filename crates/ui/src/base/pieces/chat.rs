@@ -16,7 +16,7 @@ use sim::Slot;
 
 use super::{
     CHAT_COUNT, CHAT_FIELD, CHAT_MESSAGES, CHAT_MUTE, CHAT_MUTED, CHAT_TITLE, CHAT_UNMUTE, Looks,
-    NAME, NUMBER, display_name, fill, mute_button, small_muted, team_swatch,
+    NAME, NUMBER, display_name, fill, mute_button, small_muted, small_muted_points, team_swatch,
 };
 use crate::base::context::{ScreenContext, text};
 use crate::base::focus;
@@ -294,7 +294,9 @@ fn show_closed(
                         .inner_margin(egui::Margin::symmetric(8, 4))
                         .corner_radius(CORNER_RADIUS_POINTS)
                         .show(ui, |ui| {
-                            ui.horizontal(|ui| message(ui, players, &looks, weight, line));
+                            ui.horizontal(|ui| {
+                                message(ui, players, &looks, weight, line, small_muted)
+                            });
                         });
                 });
             }
@@ -504,7 +506,7 @@ fn panel_body(
                 .copied()
                 .unwrap_or(false);
             if muted {
-                ui.label(small_muted(text(&CHAT_MUTED)));
+                ui.label(small_muted_points(text(&CHAT_MUTED)));
             }
             if Some(player.slot) != local {
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -547,7 +549,7 @@ fn panel_body(
     }
     let count = state.draft.chars().count();
     if count >= COUNT_FROM {
-        ui.label(small_muted(fill(
+        ui.label(small_muted_points(fill(
             &CHAT_COUNT,
             &[(NUMBER, &count.to_string())],
         )));
@@ -584,16 +586,19 @@ fn list_scroll(ctx: &egui::Context, list_id: Id) -> f32 {
 
 /// One message in a row, as the closed lines and the panel's list both
 /// write it: the sender's swatch, their name in small muted text, the text.
+/// `small` is which of the two small muted texts the caller writes the name
+/// in: the closed lines name the text style, the panel's list the size.
 fn message(
     ui: &mut egui::Ui,
     players: &[ChatPlayer],
     looks: &super::Looks,
     weight: settings::TeamPatterns,
     line: &ChatLine,
+    small: fn(String) -> egui::RichText,
 ) {
     let (name, entry) = sender_name(players, line.from);
     team_swatch(ui, looks, entry, weight);
-    ui.label(small_muted(name));
+    ui.label(small(name));
     ui.label(line.text.as_str());
 }
 
@@ -624,7 +629,9 @@ fn messages(
                 ui.scroll_with_delta(egui::vec2(0.0, scroll));
             }
             for line in chat.lines {
-                ui.horizontal_wrapped(|ui| message(ui, players, looks, weight, line));
+                ui.horizontal_wrapped(|ui| {
+                    message(ui, players, looks, weight, line, small_muted_points);
+                });
             }
         });
     let list = ui.interact(output.inner_rect, list_id, Sense::FOCUSABLE);

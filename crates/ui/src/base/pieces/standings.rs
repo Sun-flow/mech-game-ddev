@@ -7,21 +7,21 @@
 //! players; a duel's screens are as section 10 draws them.
 
 use egui::accesskit::Role;
-use egui::{Align, Align2, Id, Layout, Order, Rect, RichText, Sense, Stroke, Ui, WidgetInfo};
+use egui::{Align, Align2, Id, Layout, Order, Rect, Sense, Stroke, Ui, WidgetInfo};
 use protocol::MatchId;
 use session::view::{MatchView, Place, own_pair};
 use sim::{LayoutId, Slot};
 
 use super::{
-    BOARD, COPY_OF, LOCKED_IN, NAME, NUMBER, OUT, STANDINGS, YOU, fill, match_name, team_swatch,
-    thousands,
+    BOARD, COPY_OF, LOCKED_IN, NAME, NUMBER, OUT, STANDINGS, YOU, fill, match_name,
+    small_muted_points, team_swatch, thousands,
 };
 use crate::base::context::{ScreenContext, text};
 use crate::base::focus;
 use crate::base::scale;
 use crate::base::theme::{
     COLOURS, CONTROL_HEIGHT_POINTS, DISABLED_OPACITY, ITEM_SPACING_POINTS,
-    PANEL_CORNER_RADIUS_POINTS, PANEL_MARGIN_POINTS, SMALL_POINTS, colour,
+    PANEL_CORNER_RADIUS_POINTS, PANEL_MARGIN_POINTS, colour,
 };
 
 /// Section 16.8: whether a match has more than two players, whose Build,
@@ -279,18 +279,10 @@ fn row_line(
                 ui.set_width(name_width.max(0.0));
                 ui.add(egui::Label::new(row.name.as_str()).truncate());
                 if row.local {
-                    ui.label(
-                        RichText::new(text(&YOU))
-                            .size(SMALL_POINTS)
-                            .color(colour(COLOURS.muted_text)),
-                    );
+                    ui.label(small_muted_points(text(&YOU)));
                 }
                 if row.locked {
-                    ui.label(
-                        RichText::new(text(&LOCKED_IN))
-                            .size(SMALL_POINTS)
-                            .color(colour(COLOURS.muted_text)),
-                    );
+                    ui.label(small_muted_points(text(&LOCKED_IN)));
                 }
             },
         );
@@ -300,14 +292,7 @@ fn row_line(
                 Layout::left_to_right(Align::Center),
                 |ui| {
                     ui.set_width(BOARD_COLUMN_POINTS);
-                    ui.add(
-                        egui::Label::new(
-                            RichText::new(row.board.as_str())
-                                .size(SMALL_POINTS)
-                                .color(colour(COLOURS.muted_text)),
-                        )
-                        .truncate(),
-                    );
+                    ui.add(egui::Label::new(small_muted_points(row.board.as_str())).truncate());
                 },
             );
         }

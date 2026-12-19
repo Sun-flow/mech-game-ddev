@@ -69,7 +69,7 @@ use super::focus;
 use super::scale::MATCH_BAR_HEIGHT_POINTS;
 use super::text::{TextEntry, entry, texts};
 use super::theme::{
-    BODY_POINTS, COLOURS, DIVIDER, ITEM_SPACING_POINTS, colour, font, outline_stroke,
+    BODY_POINTS, COLOURS, DIVIDER, ITEM_SPACING_POINTS, SMALL_POINTS, colour, font, outline_stroke,
     paint_control_box,
 };
 
@@ -477,6 +477,17 @@ pub(crate) const MAX_NAME_CHARS: usize = protocol::message::MAX_NAME_CHARS;
 pub(crate) fn small_muted(words: impl Into<String>) -> RichText {
     RichText::new(words)
         .text_style(TextStyle::Small)
+        .color(colour(COLOURS.muted_text))
+}
+
+/// Small muted text with its size written out. Once the theme is applied it
+/// reads exactly as [`small_muted`] does; in a pass drawn before that (the
+/// router's first), a text style still has the library's own size and this
+/// one already has the theme's, so the places that wrote the size out keep
+/// doing so.
+pub(crate) fn small_muted_points(words: impl Into<String>) -> RichText {
+    RichText::new(words)
+        .size(SMALL_POINTS)
         .color(colour(COLOURS.muted_text))
 }
 

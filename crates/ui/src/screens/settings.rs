@@ -31,7 +31,7 @@ use self::rows::{Kind, Page, Row};
 use crate::base::context::{ScreenContext, text};
 use crate::base::controls::{self, Step, dialog, primary_button, stepper};
 use crate::base::focus::{self, Group, GroupAxis};
-use crate::base::pieces::{CANCEL, NUMBER, fill, key_label, small_muted};
+use crate::base::pieces::{CANCEL, NUMBER, fill, key_label, small_muted_points};
 use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{
     COLOURS, CONTROL_HEIGHT_POINTS, CONTROL_OUTLINE, HEADING_POINTS, ITEM_SPACING_POINTS,
@@ -645,7 +645,7 @@ impl PageDrawer<'_, '_> {
                         ui.set_width(label_width);
                         let label = ui.label(text(row_text(row)));
                         if let Some(note) = row_note(row) {
-                            ui.label(small_muted(text(note)));
+                            ui.label(small_muted_points(text(note)));
                         }
                         if changed {
                             changed_mark(ui);
@@ -823,7 +823,7 @@ fn column_heading(ui: &mut Ui, words: &str, width: f32) {
         Layout::left_to_right(Align::Center),
         |ui| {
             ui.set_width(width);
-            ui.label(small_muted(words));
+            ui.label(small_muted_points(words));
         },
     );
 }
