@@ -1,6 +1,6 @@
 //! Scale and layout (SPECS.md section 10.13, W10): points, the interface
 //! scale setting, and the helpers by which a screen keeps every control
-//! visible from 75% to 200%.
+//! visible from 75% to 150% (A156).
 //!
 //! The measures below belong to the interface: they are numbers section 10
 //! gives for the match screens, kept once so that the screens which share them
@@ -28,7 +28,7 @@ pub const DAMAGE_CHART_ROWS_SHOWN: usize = 8;
 pub(crate) const SCALE_MIN_PERCENT: u32 = 75;
 
 /// Section 10.13: the highest interface scale, in per cent.
-pub(crate) const SCALE_MAX_PERCENT: u32 = 200;
+pub(crate) const SCALE_MAX_PERCENT: u32 = 150;
 
 /// Section 12.11: the interface scale moves in steps of 1% (Q118).
 #[cfg(test)]
@@ -40,7 +40,7 @@ pub(crate) const SCALE_STEP_PERCENT: u32 = 1;
 pub(crate) const SMALLEST_WINDOW: egui::Vec2 = egui::vec2(1280.0, 720.0);
 
 /// Every interface scale the settings offer, every whole per cent from 75%
-/// to 200%:
+/// to 150%:
 /// the scales a layout is checked at (section 10.13, W10).
 #[cfg(test)]
 pub(crate) fn every_scale() -> impl Iterator<Item = u32> {
@@ -49,11 +49,11 @@ pub(crate) fn every_scale() -> impl Iterator<Item = u32> {
 
 /// The interface library's zoom factor for an interface scale in per cent:
 /// one point is one logical pixel times this (section 10.13). A value
-/// outside 75 to 200 is taken as the nearest end, as the settings file's
+/// outside 75 to 150 is taken as the nearest end, as the settings file's
 /// loader would clamp it (section 12.11).
 pub(crate) fn zoom(scale_percent: u32) -> f32 {
     let clamped = scale_percent.clamp(SCALE_MIN_PERCENT, SCALE_MAX_PERCENT);
-    // 75 to 200 are exact in an f32.
+    // 75 to 150 are exact in an f32.
     clamped as f32 / 100.0
 }
 
@@ -70,7 +70,7 @@ pub(crate) fn apply(ctx: &egui::Context, scale_percent: u32) {
 }
 
 /// The size in points of a window of `window` logical pixels at an
-/// interface scale: 1,280 x 720 at 200% is 640 x 360 points. This is the
+/// interface scale: 1,280 x 720 at 150% is about 853 x 480 points. This is the
 /// room a screen has to lay out every control in.
 #[cfg(test)]
 pub(crate) fn window_in_points(window: egui::Vec2, scale_percent: u32) -> egui::Vec2 {

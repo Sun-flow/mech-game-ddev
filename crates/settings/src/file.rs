@@ -407,7 +407,7 @@ const COMMENTS: &[(&str, &str)] = &[
         "frame_cap",
         "# 0 is off; otherwise 30 to 360 (1 to 29 are read as 30)",
     ),
-    ("interface_scale", "# per cent, 75 to 200"),
+    ("interface_scale", "# per cent, 75 to 150"),
     ("pan_speed", "# per cent, 25 to 300"),
     ("zoom_speed", "# per cent, 25 to 300"),
     ("rotation_speed", "# degrees per second, 30 to 180"),

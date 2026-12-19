@@ -7,8 +7,8 @@
 
 use camera::{Camera, ScreenPoint, ViewRect, WorldPoint};
 use egui::{
-    Align2, Color32, EventFilter, Id, Key, PointerButton, Pos2, Rect, Response, Role, Sense,
-    Stroke, StrokeKind, TextStyle, Ui, WidgetInfo,
+    Color32, EventFilter, Id, Key, PointerButton, Pos2, Rect, Response, Role, Sense, Stroke,
+    StrokeKind, TextStyle, Ui, WidgetInfo,
 };
 use session::DraftEdit;
 use sim::rules::pack_box;
@@ -277,6 +277,8 @@ pub(super) fn show(
     let rect = ui.max_rect();
     let id = field_id();
     let mut shown = Shown::default();
+    // Section 10.11 (A158): the closed chat lines sit right of the shop.
+    crate::base::pieces::set_closed_chat_left(&ctx, rect.left());
 
     if keys.focused && keys.arrows_move_packs {
         move_by_arrow_keys(&ctx, state, build, projection, out);
@@ -333,7 +335,7 @@ pub(super) fn show(
             .and_then(|pos| projection.to_world(pos))
             .and_then(|point| pack_at(build, point))
             .map(|pack| pack.id);
-        paint_labels(ui, rect, state, build, projection);
+        paint_labels(ui, rect, state, build, projection, shown.hovered);
     }
     if let Some(Drag::Box { origin, corner, .. }) = &state.drag {
         let painter = ui.painter_at(rect);
@@ -634,12 +636,42 @@ fn place_grabbed(state: &mut State, build: &Build<'_>, out: &mut UiOutput) {
 }
 
 /// Above each pack's box, its name and round in small muted text (A99). The
-/// packs being dragged carry their label along.
-fn paint_labels(ui: &Ui, rect: Rect, state: &State, build: &Build<'_>, projection: Projection) {
+/// packs being dragged carry their label along. Labels never overlap
+/// (A157): they are placed one by one, the dragged, selected and hovered
+/// packs' first, then the rest in the order the packs were bought, each
+/// just above its box or raised by one or two label heights to clear those
+/// already placed; one that still covers a placed label is not drawn.
+fn paint_labels(
+    ui: &Ui,
+    rect: Rect,
+    state: &State,
+    build: &Build<'_>,
+    projection: Projection,
+    hovered: Option<PackId>,
+) {
     let painter = ui.painter_at(rect);
     let small = font(&TextStyle::Small);
     let muted: Color32 = colour(COLOURS.muted_text);
-    for pack in &build.packs {
+    let dragged: &[PackId] = match &state.drag {
+        Some(Drag::Packs { packs, .. }) => packs,
+        _ => &[],
+    };
+    let rank = |pack: &FieldPack| {
+        if dragged.contains(&pack.id) {
+            0
+        } else if state.selection.contains(&pack.id) {
+            1
+        } else if hovered == Some(pack.id) {
+            2
+        } else {
+            3
+        }
+    };
+    let mut order: Vec<&FieldPack> = build.packs.iter().collect();
+    // A stable sort keeps the order the packs were bought within a rank.
+    order.sort_by_key(|pack| rank(pack));
+    let mut placed: Vec<Rect> = Vec::new();
+    for pack in order {
         let delta = match &state.drag {
             Some(Drag::Packs { packs, delta, .. }) if packs.contains(&pack.id) => *delta,
             _ => Vec2::ZERO,
@@ -657,14 +689,23 @@ fn paint_labels(ui: &Ui, rect: Rect, state: &State, build: &Build<'_>, projectio
             .fold(f32::MAX, f32::min);
         let centre_x = corners.iter().map(|corner| corner.x).sum::<f32>() / 4.0;
         let anchor = egui::pos2(centre_x, top - 2.0);
-        if rect.expand(40.0).contains(anchor) {
-            painter.text(
-                anchor,
-                Align2::CENTER_BOTTOM,
-                pack_label(pack.kind, pack.round),
-                small.clone(),
-                muted,
-            );
+        if !rect.expand(40.0).contains(anchor) {
+            continue;
+        }
+        let galley =
+            painter.layout_no_wrap(pack_label(pack.kind, pack.round), small.clone(), muted);
+        let size = galley.size();
+        let spot = (0..3)
+            .map(|raise| anchor - egui::vec2(0.0, size.y * raise as f32))
+            .find(|at| {
+                let label =
+                    Rect::from_min_size(egui::pos2(at.x - size.x / 2.0, at.y - size.y), size);
+                !placed.iter().any(|other| other.intersects(label))
+            });
+        if let Some(at) = spot {
+            let label = Rect::from_min_size(egui::pos2(at.x - size.x / 2.0, at.y - size.y), size);
+            placed.push(label);
+            painter.galley(label.min, galley, muted);
         }
     }
 }

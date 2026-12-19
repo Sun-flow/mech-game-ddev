@@ -2,7 +2,7 @@
 //! R7.16, 10.1, 11 and 13.4).
 
 use egui::{Key, Modifiers};
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use protocol::match_file::{AttemptStatus, FileEndReason, MatchOutcome, OutReason};
 use session::Command;
 use session::view::{
@@ -939,6 +939,17 @@ fn section_10_8_save_settings_and_main_menu() {
         &harness,
         "Saved as match-20261210-101500-07070707.mgm"
     ));
+    // Section 10.8 (A155): the "Saved as" line does not change the buttons'
+    // ids, so Save match file keeps focus after it is pressed.
+    let saved_id = harness
+        .get_by_label("Save match file")
+        .accesskit_node()
+        .id();
+    let before = driven_harness(&view, Fixture::default(), show);
+    assert_eq!(
+        before.get_by_label("Save match file").accesskit_node().id(),
+        saved_id
+    );
 }
 
 /// Section 13.4: after a replay Game over has Main menu as its only button,
@@ -1011,8 +1022,12 @@ fn ui11_the_charts_by_keyboard() {
         OnlineView::default(),
     );
     let mut harness = driven_harness(&view, Fixture::default(), show);
-    // Focus starts on the first chart (Q198), so its first round shows.
+    // Focus starts on the first chart (Q198); its first round shows once
+    // the keyboard is in use (A155).
     assert_eq!(focused_label(&harness).as_deref(), Some("Army value"));
+    harness.run_ok();
+    assert!(!shows(&harness, "Round 1: Kestrel 600 · Halcyon 500"));
+    press(&mut harness, Modifiers::NONE, Key::ArrowLeft);
     harness.run_ok();
     assert!(shows(&harness, "Round 1: Kestrel 600 · Halcyon 500"));
     press(&mut harness, Modifiers::NONE, Key::ArrowRight);
@@ -1059,6 +1074,9 @@ fn r11_8_b_the_arrow_keys_reach_every_round_and_player() {
         OnlineView::default(),
     );
     let mut harness = driven_harness(&view, Fixture::default(), show);
+    // As a keyboard player sees it (A155).
+    crate::base::focus::set_keyboard_in_use(&harness.ctx, true);
+    harness.run_ok();
     let is_caption = |label: &str| label.starts_with("Round ") && label.contains(": ");
     let rounds_shown = all_statistics.len();
     for chart in ["Army value", "Tech share", "Damage by unit kind"] {

@@ -240,6 +240,29 @@ pub(crate) fn closed_chat_top(ctx: &egui::Context) -> Option<f32> {
     })
 }
 
+/// Section 10.11 (A158): a screen whose arena view does not start at the
+/// window's left edge (the Build screen, with the shop at its left) says
+/// where it starts, in points, each frame before chat is drawn; the closed
+/// lines then sit at the lower left of the arena view, clear of the shop.
+pub(crate) fn set_closed_chat_left(ctx: &egui::Context, left: f32) {
+    let frame = ctx.cumulative_frame_nr();
+    ctx.data_mut(|data| data.insert_temp(closed_left_id(), (left, frame)));
+}
+
+/// Where [`set_closed_chat_left`] keeps its value.
+fn closed_left_id() -> Id {
+    Id::unique("chat_closed_left")
+}
+
+/// The left edge of the closed lines this frame: the arena view's, where
+/// the screen said so this frame, else the window's.
+fn closed_chat_left(ctx: &egui::Context) -> f32 {
+    let frame = ctx.cumulative_frame_nr();
+    ctx.data(|data| data.get_temp::<(f32, u64)>(closed_left_id()))
+        .filter(|(_, at)| *at == frame)
+        .map_or(0.0, |(left, _)| left)
+}
+
 /// The closed state: new messages at the lower left, each as swatch, name
 /// and text, for 8 s, then fading out. A click on them opens the panel.
 fn show_closed(
@@ -264,9 +287,13 @@ fn show_closed(
         return;
     }
     let inset = bottom_inset(context.input.view);
+    let left = closed_chat_left(&ctx);
     let clicked = egui::Area::new(closed_area_id())
         .order(Order::Middle)
-        .anchor(Align2::LEFT_BOTTOM, egui::vec2(PANEL_MARGIN_POINTS, -inset))
+        .anchor(
+            Align2::LEFT_BOTTOM,
+            egui::vec2(left + PANEL_MARGIN_POINTS, -inset),
+        )
         .interactable(true)
         .show(&ctx, |ui| {
             for (line, opacity) in recent {

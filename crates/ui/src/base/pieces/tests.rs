@@ -392,7 +392,7 @@ fn section_10_1_a_narrow_bar_does_not_overlap() {
     let harness = screen_harness(
         &view,
         Fixture::default(),
-        200,
+        150,
         SMALLEST_WINDOW,
         (),
         |context: &mut ScreenContext<'_, '_>, _: &mut ()| {

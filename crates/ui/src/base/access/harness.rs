@@ -183,6 +183,11 @@ pub(crate) fn screen_harness<'a, S: 'a>(
                 };
                 let ctx = ui.ctx().clone();
                 let opened = shown.frames == 0;
+                // As the router does (section 10.1, A155): Tab, and the
+                // arrow keys and Enter on a focused control, put the
+                // keyboard in use. The harness draws a screen alone, so it
+                // counts the keys as on a menu screen.
+                focus::note_keyboard_use(&ctx, false, input.settings.controls.arrows_move_packs);
                 if opened {
                     focus::start_on_first_control(&ctx);
                 }
@@ -815,7 +820,7 @@ pub(crate) fn arrow_walk_down<S>(harness: &mut Harness<'_, S>) -> Result<Vec<Str
 }
 
 /// The scales, in per cent, at which [`check_screen`] walks the whole Tab
-/// cycle: every fifth, 75% and 200% among them. Walking it at every whole
+/// cycle: every fifth, 75% and 150% among them. Walking it at every whole
 /// per cent made the interface's tests take about eleven minutes in a debug
 /// build; the layout checks still run at every whole per cent.
 pub(crate) const TAB_CYCLE_EVERY_PERCENT: u32 = 5;
@@ -844,7 +849,7 @@ impl Checks {
         settle: false,
     };
 
-    /// Every 25 per cent (75% to 200%, six scales), each after a second
+    /// Every 25 per cent (75% to 150%, four scales), each after a second
     /// frame and with the Tab cycle.
     pub(crate) const SETTLED_AT_EVERY_QUARTER: Checks = Checks {
         layout_every_percent: 25,
@@ -869,7 +874,7 @@ impl Checks {
 /// with all that failed:
 ///
 /// - at 100% in the smallest window: every control is named (R11.8 c);
-/// - at every scale from 75% to 200% in the smallest window (section 10.13),
+/// - at every scale from 75% to 150% in the smallest window (section 10.13),
 ///   every whole per cent: the screen lays out, and no stop is smaller than
 ///   [`MIN_TARGET_POINTS`];
 /// - at every fifth per cent of those: Tab visits every stop once and

@@ -108,7 +108,7 @@ pub struct DisplaySettings {
     pub vsync: bool,
     /// `frame_cap`: 0 is off; otherwise 30 to 360 (1 to 29 are read as 30).
     pub frame_cap: u32,
-    /// `interface_scale`: per cent, 75 to 200; default 100.
+    /// `interface_scale`: per cent, 75 to 150; default 100 (A156).
     pub interface_scale: u32,
 }
 
@@ -258,7 +258,7 @@ pub struct ValueRange {
 pub fn range(setting: NumberSetting) -> ValueRange {
     let (min, max, step, default) = match setting {
         NumberSetting::FrameCap => (30, 360, 1, 0),
-        NumberSetting::InterfaceScale => (75, 200, 1, 100),
+        NumberSetting::InterfaceScale => (75, 150, 1, 100),
         NumberSetting::PanSpeed | NumberSetting::ZoomSpeed => (25, 300, 1, 100),
         NumberSetting::RotationSpeed => (30, 180, 1, 90),
         NumberSetting::CameraEasingMs => (0, 300, 1, 100),
