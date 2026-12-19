@@ -101,6 +101,53 @@ pub fn turned_board(in_match: &MatchView<'_>, board: Option<u8>) -> bool {
         .is_some_and(|pair| pair.is_turned_for(local))
 }
 
+/// Section 16.8 (Q323): whether the camera of a match on `layout` has a
+/// side view: it starts on the player's side of the field, eases to the
+/// whole field for each battle and back to the side for each build. The
+/// free-for-all's field is the one too large to plan on as a whole.
+///
+/// The one place that says so: [`camera_follows`] and the camera's start
+/// in `core` ask it.
+pub fn has_side_view(layout: LayoutId) -> bool {
+    match layout {
+        LayoutId::Ffa4 => true,
+        LayoutId::Duel | LayoutId::Test8 | LayoutId::Rr8 => false,
+    }
+}
+
+/// What the camera follows of the screen a match shows, in every mode
+/// (sections 10.12 and 16.8).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct CameraFollows {
+    /// The number of the board the Battle or Result screen shows, from the
+    /// interface's output: only a round robin's boards have one.
+    pub board: Option<u8>,
+    /// Whether that board is shown turned a half turn from the local
+    /// player's planning frame ([`turned_board`]).
+    pub turned: bool,
+    /// Where the layout has a side view ([`has_side_view`]): whether the
+    /// match shows a battle (its Battle and Result screens) rather than a
+    /// build. `None` on every other layout, and on the screens the camera
+    /// follows nothing of (Ban, Game over).
+    pub fighting: Option<bool>,
+}
+
+/// What the camera follows of the match's screen this frame, `board` being
+/// the board the interface said it shows. `core` asks it once a frame,
+/// after the interface, and moves the camera when the answer changed.
+pub fn camera_follows(in_match: &MatchView<'_>, board: Option<u8>) -> CameraFollows {
+    let fighting = match in_match.phase {
+        PhaseView::Battle(_) | PhaseView::Result(_) => Some(true),
+        PhaseView::Build(_) => Some(false),
+        PhaseView::Ban(_) | PhaseView::GameOver(_) => None,
+    };
+    CameraFollows {
+        board,
+        turned: turned_board(in_match, board),
+        fighting: fighting.filter(|_| has_side_view(in_match.state.layout)),
+    }
+}
+
 /// The camera's scene for what the match shows (section 10.12, 16.8): that
 /// of [`camera_scene`], turned a half turn about the arena's centre on a
 /// board that [`turned_board`] says is turned: the zone the local player's
