@@ -295,7 +295,7 @@ mod tests {
     }
 
     #[test]
-    fn example_21_buying_the_level_takes_the_threshold_and_the_packs_cost() {
+    fn example_24_buying_the_level_takes_the_threshold_and_the_packs_cost() {
         // The pack held 1,200 and its Striker earned 360 in the battle.
         let mut state = round_two(1_200, 500);
         let mut fighters: Vec<Unit> = (1..=3)

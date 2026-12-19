@@ -167,7 +167,7 @@ mod tests {
     }
 
     #[test]
-    fn example_21_the_killer_gets_half_and_four_assists_share_the_other_half() {
+    fn example_24_the_killer_gets_half_and_four_assists_share_the_other_half() {
         // A level 2 Sentinel: w = 720 x 2 / 2 = 720.
         let mut state = one_against(UnitKind::Sentinel, 2);
         for helper in HELPERS {

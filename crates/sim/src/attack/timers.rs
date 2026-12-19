@@ -53,15 +53,18 @@ fn damage_over_time(state: &mut BattleState, frame: &mut TickFrame, index: usize
             unit.poison_stacks = 0;
         }
         if ticks_left.is_multiple_of(every) {
-            let unit = state.units[index];
+            let unit = &state.units[index];
+            let attacker = unit.poison_by;
             let per_stack = constants.poison_damage_per_stack;
+            // The unit's own maximum HP: its kind's for its owner, at its
+            // level (R17.7).
             let amount = state
-                .stats_of(&unit)
+                .stats_of(unit)
                 .max_hp
                 .ratio(i64::from(stacks) * per_stack.n, per_stack.d);
             let blow = Blow {
                 victim,
-                attacker: unit.poison_by,
+                attacker,
                 amount,
                 ignores_armour: true,
                 death_throes: false,
@@ -304,6 +307,49 @@ mod tests {
         give_techs(&mut state, 1, UnitKind::Striker, &[Tech::HardenedFrame]);
         state.units[2].hp = whole(100);
         assert_eq!(losses(&mut state, FOE, 1), vec![(1, 1_415_577)]);
+    }
+
+    #[test]
+    fn r8_11_poison_takes_a_share_of_the_units_own_maximum_hp_at_its_level() {
+        // A level 2 Sentinel has 4,400 HP (R17.7): three stacks take 132.
+        let mut state = scene(vec![Unit {
+            level: 2,
+            hp: whole(4_400),
+            ..poisoned(FOE, UnitKind::Sentinel, 3, 1)
+        }]);
+        state.players[1].levelled = vec![crate::state::LevelledStats {
+            kind: UnitKind::Sentinel,
+            level: 2,
+            stats: crate::state::effective_stats_at_level(UnitKind::Sentinel, &[], 2),
+        }];
+        assert_eq!(losses(&mut state, FOE, 1), vec![(1, 132 * 65_536)]);
+    }
+
+    #[test]
+    fn r17_8_poison_and_burn_name_their_units_as_damagers_and_a_kill_shares_experience() {
+        // A Chaff (tier 1, a pack of 18: w = 360 / 18 = 20) with 15 HP left,
+        // burning by the Skirmisher and poisoned by the Ranger.
+        let mut state = scene(vec![Unit {
+            hp: whole(15),
+            burn_ticks: 16,
+            burn_by: UnitId(SKIRMISHER),
+            ..poisoned(FOE, UnitKind::Chaff, 5, 32)
+        }]);
+
+        // Call 1: the burn takes 10. Call 2: the poison takes the 5 left.
+        step_4(&mut state);
+        assert_eq!(of(&state, FOE).damagers, vec![UnitId(SKIRMISHER)]);
+        step_4(&mut state);
+
+        let chaff = of(&state, FOE);
+        assert!(!chaff.alive);
+        assert_eq!(chaff.damagers, vec![UnitId(RANGER), UnitId(SKIRMISHER)]);
+        let whole_kill = crate::rules::kill_experience(UnitKind::Chaff, 1);
+        // The killer is the Ranger; the Skirmisher, the one other damager,
+        // earns half.
+        assert_eq!(of(&state, SKIRMISHER).xp_earned, whole_kill / 2);
+        assert_eq!(of(&state, RANGER).xp_earned, whole_kill - whole_kill / 2);
+        assert_eq!(of(&state, RANGER).kills, 1);
     }
 
     #[test]
