@@ -132,11 +132,7 @@ impl ChatState {
         self.open = true;
         self.opener = focus::focused(ctx);
         self.focus_field = true;
-        ctx.input_mut(|input| {
-            input
-                .events
-                .retain(|event| !matches!(event, Event::Text(_)))
-        });
+        drop_typed_text(ctx);
     }
 
     /// Puts focus in the field of the chat docked in the lobby (section
@@ -147,11 +143,7 @@ impl ChatState {
             self.opener = focus::focused(ctx);
         }
         self.focus_field = true;
-        ctx.input_mut(|input| {
-            input
-                .events
-                .retain(|event| !matches!(event, Event::Text(_)))
-        });
+        drop_typed_text(ctx);
     }
 
     /// Closes the panel and gives focus back to what had it (R11.6). The
@@ -439,6 +431,16 @@ pub(crate) fn show_docked_chat(context: &mut ScreenContext<'_, '_>, state: &mut 
         focus::restore(&ctx, state.opener.take());
     }
     state.docked_field_had_focus = ctx.memory(|memory| memory.has_focus(field_id));
+}
+
+/// Drops the text typed this frame, so the key that puts focus in the
+/// chat field does not also type its letter there.
+fn drop_typed_text(ctx: &egui::Context) {
+    ctx.input_mut(|input| {
+        input
+            .events
+            .retain(|event| !matches!(event, Event::Text(_)))
+    });
 }
 
 /// Hands what the panel's body gathered to the session, for the open panel
