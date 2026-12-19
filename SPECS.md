@@ -1517,7 +1517,7 @@ One lobby, one escape menu and one end screen serve every way of playing; a larg
   A timer that ends a phase by itself, the ban timer (section 10.4) and the build timer (section 10.5), warns for its last 10 seconds: from the moment it shows 0:10 until it shows 0:00 it is drawn in the warning colour with the warning sign beside it, the sign being there so the warning does not rest on colour (W4).
   Nothing else changes: no sound, no flashing, no words.
   A phase with no time limit shows no warning (Q300).
-- **Numbers.** Attacks per second is written with at least one decimal and at most two on every screen that shows it, as "1.0", "0.8" and "1.25": the Draft/ban detail line, the Build screen's selected-pack panel and shop stat block, and the Units guide (Q294).
+- **Numbers.** Attacks per second is written with at least one decimal and at most two on every screen that shows it, as "1.0", "0.8" and "1.25": the Draft/ban detail line, the Build screen's info box and shop stat block, and the Units guide (Q294).
   Every other number keeps its form, so a whole number shows no decimals.
 - **Not colour alone (W4).** A team is a colour and a pattern swatch plus the player's name.
   States (ready, banned, taken, invalid, not verified) always carry a word, an icon or a mark of their own.
@@ -1633,7 +1633,7 @@ The heading "Choose up to m kinds to ban", m being the bans per player (section 
   An item that cannot be bought is drawn faded, as a disabled control is (section 10.1), and shows no reason until the player tries to buy it (Q129).
 - The shop's stat block (Q232).
   While the pointer rests on a shop item, faded or not, a small panel shows beside the pointer, below and to the right of it, moved inside the window where it would not fit; while a shop item has keyboard focus and the pointer is not on an item, it shows beside that item, at its right.
-  It holds the kind's shape, the pack's name, its unit count and cost; the kind's one-line summary (section 10.15); and the pack's effective stats as the selected-pack panel shows them: HP, damage, range, attacks per second, move speed, armour, and minimum range, splash radius, barrier radius and barrier HP each only when not 0, counting the local player's techs for that kind, those bought this round included, with a changed stat shown beside its base value (Q138, Q139).
+  It holds the kind's shape, the pack's name, its unit count and cost; the kind's one-line summary (section 10.15); and the pack's effective stats with the info box's icons, in its grid of three columns (UI16): HP, damage, range, attacks per second, move speed, armour, and minimum range, splash radius, barrier radius and barrier HP each only when not 0, counting the local player's techs for that kind, those bought this round included, at level 1, as a pack is bought, with a changed stat's base value beside it in small muted text (Q138, Q139).
   It holds no control and takes no click; it goes as soon as the pointer leaves the item or focus leaves the shop, and it is not shown while locked in.
   It serves as the item's tooltip for R11.7.
 - The arena: the ground, walls, the centre line and the local player's deploy zone outlined; every player's packs from earlier rounds (other players' packs of this round are not known and not shown); this round's own packs, which the player can still move, each marked by an outline in the success colour around its box and a tint of that colour on the ground inside it (locked packs carry no mark at all, so the mark's presence, not its colour, tells them apart); the selection, as corner brackets around the pack's box, in the focus ring colour (section 12.12; Q212); a range circle around each unit of every selected pack and of the pack under the pointer: a dashed circle about the unit's centre whose radius is its attack range, with the techs the selected-pack panel counts for that pack, in the light marks colour (section 12.12), drawn over the units and following packs while they are dragged; where the circles of one pack overlap, only the parts of each circle outside the others are drawn, so the pack shows one outline; for a kind whose minimum range is above 0, the area within that distance of the pack's units, where they cannot fire, is filled with the minimum range colour at a quarter of full opacity and outlined in that colour by a solid line, again one outline per pack (section 12.12; A128); above each pack's box a label in small muted text with the pack's name and the round it was bought, as "Strikers · R2" (A99), which follows the pack while it is dragged (Q135); labels never overlap: they are placed one by one, those of the dragged, the selected and the hovered packs first, then the rest in the order the packs were bought, each just above its box or, where that would cover a label already placed, raised by one or two label heights, and a label that still covers one is not drawn (A157); the optional grid (lines every 10).
@@ -1648,11 +1648,27 @@ The heading "Choose up to m kinds to ban", m being the bans per player (section 
   The hint line is one line of small muted text between Sell and Lock in that names the main controls with the keys bound at that moment; with the default keys it reads "Click twice or drag: move · R: rotate · Z: sell · G: grid · Ctrl+Z: undo · Right drag: pan · Wheel: zoom" (Q159, Q241).
   An action with no key keeps its place, with "unbound" where the key would be, as "unbound: rotate", and so does its tooltip (Q125).
   It is cut at the end, never wrapped, where the toolbar is too narrow (A99).
-- The selected-pack panel (UI4), shown only while a pack is selected.
-  It floats over the right edge of the arena, between the top bar and the toolbar, and never changes the arena view (section 10.12): nothing on the field moves when it opens or closes, also during a drag, and what lies under it is reached by panning the camera (Q146).
-  It holds the kind's name and unit count; its effective stats (HP, damage, range, attacks per second, move speed, armour, and minimum range, splash radius, barrier radius and barrier HP, each only when it is not 0; Q138), with a changed stat shown beside its base value, attacks per second and its base value written with at least one decimal, as "1.0" (section 10.1; Q294), here and in the shop's stat block; the pack's damage dealt, damage soaked and kills, last round and whole match (UN15); and one card per tech of that kind: name, effect text, and either "Owned" with the tick of section 10.1 (Q294), or the cost with Buy.
-  A tech with levels (R8.1) shows its cost and Buy until every level is owned, and "Owned" after that; until package 50 builds the card of section 17.10, its effect text is the first level's.
-  For any of the local player's own packs, of this round or an earlier one, the stats and the costs count the techs bought this round (Q139), and techs can be bought from its cards (Q130); a card whose tech the player cannot afford is faded and shows no reason until the player tries to buy it, as in the shop (Q129).
+- The info box (UI16, A153; the selected-pack panel of UI4 until package 50), shown only while a pack is selected.
+  It floats over the arena and never changes the arena view (section 10.12): nothing on the field moves when it opens or closes, also during a drag, and what lies under it is reached by panning the camera (Q146).
+  - **Place and size.** In the lower right corner of the arena view, 10 points from its right edge and from the toolbar, 300 points wide, as high as its contents.
+  - **Contents, top to bottom.**
+    1. The kind's shape and name, the unit count as "x3", the round it was bought as "· R2" in small muted text; at the right "Lv N", the pack's level (R17.6).
+    2. A bar showing `xp` against the threshold (R17.10), full when the pack can level, and under it "XP a / b"; for the local player's own packs, at the right, the button "Level up · COST", COST being the pack's cost, faded while the pack cannot level or the player lacks the gold, with the reason shown on a try as "Cannot buy" below says: "Not enough XP" or "Not enough gold".
+       A pack of this round is at level 1 with no experience, and its Level up is faded.
+    3. The stats in a grid of three columns, each an icon and the value: HP, damage, range, attacks per second, move speed, armour, and then minimum range, splash radius, barrier radius and barrier HP each only when not 0 (Q138); attacks per second and its base value written with at least one decimal, as "1.0" (section 10.1; Q294), here and in the shop's stat block.
+       A stat changed by techs or a level shows its base value, the kind's own at level 1, beside it in small muted text.
+       Each icon has the stat's name as its tooltip and as its label for R11.8.
+    4. A table of two rows, Damage and Kills, and two columns, "Last round" and "Match": the pack's damage dealt and kills (UN15).
+       Damage soaked is not in the box; it stays in the statistics and the match file.
+    5. "Techs", then one tile per tech of the kind in table order, 34 points square, in a row that wraps after seven.
+       A tile shows the tech's icon and, in its lower right corner, the cost of its next level, or the level it is owned at as I, II or III once no further level can be bought.
+       A tile of a tech the player owns has its outline in the success colour, and shows the level reached, in its lower left corner, beside the cost while another level can be bought.
+       Hovering or focusing a tile opens a card to the left of the box with the tech's name and next level, as "High-Caliber II" (a tech with one level shows its name alone), that level's effect text and its cost, or, once no further level can be bought, the level reached, its effect text and "Owned" with the tick of section 10.1 (Q294).
+       The effect text of a level 1 is the tech's text of section 12.3; that of a level 2 or 3 is the change of the column "Levels 2 and 3, each" of R8.1, in the same words, as "Attack range +20.".
+       A click, or Enter, buys the next level; a tile the player cannot afford is faded and shows no reason until the player tries to buy it, as in the shop (Q129).
+  - **Icons.** One per stat, drawn by `ui` in the text colour: HP a heart, damage a blade, range a dashed circle with a dot, attacks per second three bars of rising length, move speed an arrow, armour a shield, minimum range a dashed circle crossed out, splash radius a burst, barrier radius a ring, barrier HP a ring with a bar.
+    A stat tech's tile shows the icon of the stat it changes, the first of them where it changes two (Fortify: HP; Barrier: barrier radius; Fortress Mode: barrier HP); a behaviour tech's tile shows two letters from the text table, as "Pi" for Pierce.
+  - **Whose packs.** For any of the local player's own packs, of this round or an earlier one, the level, the stats and the costs count the techs and levels bought this round (Q139), and techs can be bought from its tiles (Q130); a level can be bought for a pack of an earlier round (R17.10).
 - The chat panel.
 
 **States.**
@@ -1666,11 +1682,12 @@ The heading "Choose up to m kinds to ban", m being the bans per player (section 
   Any pack on the field can be selected to inspect it, another player's included; only the local player's packs of this round can be moved, rotated or sold.
   A click on empty ground, or Escape, clears the selection.
 - Waiting for plans (the Reveal state): as "Locked in".
-- Cannot buy: a shop item is faded when the player lacks the gold, has bought 3 packs this round, or has no room for it in the deploy zone (R8.25); a tech card is faded when the player lacks the gold.
+- Cannot buy: a shop item is faded when the player lacks the gold, has bought 3 packs this round, or has no room for it in the deploy zone (R8.25); a tech tile is faded when the player lacks the gold, and Level up while the pack cannot level or the player lacks the gold.
   The arrow keys still reach a faded item.
-  A click on it, or Enter, buys nothing and shows the reason in place of the hint line for 5 seconds or until the next edit: "Not enough gold", "3 packs already bought this round" or "No room in the deploy zone" (Q129).
+  A click on it, or Enter, buys nothing and shows the reason in place of the hint line for 5 seconds or until the next edit: "Not enough gold", "3 packs already bought this round", "No room in the deploy zone" or, for a level, "Not enough XP" (Q129).
+  A pack that cannot level says "Not enough XP" whatever the player's gold.
 - Grabbed: the movable packs of the selection follow the cursor with no button held, as in a drag, and are placed by the next click (A123); see "Grabbing" below.
-- Locked in: every control that changes the plan is disabled, and nothing is grabbed; selecting packs (by click, drag box or `build.next_pack` and `build.previous_pack`) and reading the panel still work, and so do the camera and chat (Q130).
+- Locked in: every control that changes the plan is disabled, and nothing is grabbed; selecting packs (by click, drag box or `build.next_pack` and `build.previous_pack`) and reading the info box still work, and so do the camera and chat (Q130).
   In an online match the banner reads "Waiting for the other player"; against the AI no waiting line is shown (Q144).
 - Timer ended: locks in automatically.
 
@@ -1686,7 +1703,8 @@ The heading "Choose up to m kinds to ban", m being the bans per player (section 
 | Sell | toolbar | `build.sell`: each selected pack of this round |
 | Undo | toolbar | `build.undo` |
 | Grid | toolbar | `build.toggle_grid`; while the grid is shown, dragging snaps to multiples of 10 |
-| Buy a tech | click Buy on its card | Tab into the panel, Enter on Buy |
+| Buy a tech, or its next level | click its tile in the info box | Tab into the info box, arrow keys to the tile, Enter |
+| Buy a level for a pack | click Level up in the info box | Tab into the info box, Enter on Level up |
 | Lock in | button | `build.lock_in` |
 | Camera | section 10.12 | section 10.12 |
 | Put grabbed packs back | | Escape |
@@ -1705,13 +1723,14 @@ The grid toggle lasts until the game closes and is not saved.
 A drag box grabs the movable packs of the selection it leaves, Shift held or not.
 If none of them can be moved, nothing is grabbed and the click or the box only selects, as before.
 Grabbed packs are centred on the cursor and keep their places relative to one another (A124, Q237): the origin is the centre of the box around all the grabbed packs, and each frame they are drawn moved by the offset from it to the ground point under the cursor, so they jump to the cursor when grabbed, in whole units, snapped to the grid while it is shown, exactly as in a drag, with the warning colour and cross over a spot where the move would be refused (A93).
-They follow the cursor wherever it is, also while it is over the shop, the panel or the toolbar, and while the camera moves.
+They follow the cursor wherever it is, also while it is over the shop, the info box or the toolbar, and while the camera moves.
 The next left click on the field, or the release that ends a left drag on it, places them: the move is sent as one edit and the grab ends; an offset of 0 sends nothing and ends the grab; a spot where the move would be refused sends nothing, ends the grab and leaves them where they were before they were grabbed, as a refused drag does.
 Escape puts them back where they were and keeps the selection.
-A click on a toolbar button or the panel acts as usual and does not place them, so the grabbed packs can be rotated while they follow the cursor; buying a pack puts them back, since the new pack becomes the selection alone; an edit that removes a grabbed pack (selling it, undoing its purchase) drops it from the grab, and the grab ends when no grabbed pack is left or the plan is locked in.
+A click on a toolbar button or the info box acts as usual and does not place them, so the grabbed packs can be rotated while they follow the cursor; buying a pack puts them back, since the new pack becomes the selection alone; an edit that removes a grabbed pack (selling it, undoing its purchase) drops it from the grab, and the grab ends when no grabbed pack is left or the plan is locked in.
 While packs are grabbed, holding the middle or right button drags the camera and the packs stay under the cursor.
 
 **Focus and the field.** The arena is one stop in the Tab order, called the field, between the shop and the toolbar.
+While a pack is selected the info box is one stop too, after the field and before the toolbar: Tab enters it at Level up, or at the first tile where the box has no Level up, the arrow keys Left and Right move between Level up and the tiles in their order, and Enter buys (UI16); a box with neither is no stop.
 The screen opens with focus on the field (Q216), and a click on the arena also gives it focus.
 The field has no tooltip; its label "Field" serves the check of R11.8 (Q142).
 The field does not use the arrow keys itself: while it has focus the camera pans only through the bindings of the pan actions, whose second slots hold the arrow keys by default, so a player who rebinds or clears the arrow keys pans with the keys they chose (Q148, Q153, Q222).
@@ -1721,8 +1740,9 @@ While focus is on a control outside the field that uses the arrow keys, such as 
 Enter activates the focused control, such as a shop item or a toolbar button.
 Space activates nothing on this screen, outside a menu or dialog open over it, while the setting "Arrow keys move packs" is off: its binding fires wherever focus is, so by default it recentres the camera; with the setting on, Space activates the focused control as Enter does and recentres only while no control it activates has focus (section 12.10; Q216).
 
-**The panel for other selections.** For another player's pack the panel shows its kind, its stats with that player's techs as they were in the last battle, and its statistics, with no tech cards.
-With several packs selected it reads "N packs selected" and "Total cost N gold", then one line per pack with its round and cost, with no tech cards (Q152).
+**The info box for other selections.** For another player's pack it is the same box with that player's level, experience and statistics, the stats with their techs and level as they were in the last battle, no Level up, and tiles only for the techs they own, with their levels; nothing can be bought, and a tile's card reads "Owned".
+Techs and levels that player bought this round are not known and not shown.
+With several packs selected the box, in the same corner, reads "N packs selected" and "Total cost N gold", then one line per pack with its round and cost, with no tiles (Q152).
 
 ### 10.6 Battle
 
@@ -1736,7 +1756,7 @@ An action with no key shows "unbound" where its key would be (Q301).
 The chat panel (not against the AI).
 The debug overlay when on (section 13.7).
 
-**States.** Fighting; waiting for the other player's check and results differ (both shown only with the debug tools on, section 10.1); other player disconnected (banner; the battle continues); a unit hovered or focused, or selected with a click, shows a card with its kind, HP of maximum, barrier HP if any, owner swatch and name, and its damage dealt, soaked and kills this round; such a unit also shows a range circle about it in the arena: a dashed circle at its attack range in its owner's effective stats (R8.1), in the light marks colour, and where its minimum range is above 0 a disc of that radius filled with the minimum range colour at a quarter of full opacity and outlined by a solid line in that colour (section 12.12; A128).
+**States.** Fighting; waiting for the other player's check and results differ (both shown only with the debug tools on, section 10.1); other player disconnected (banner; the battle continues); a unit hovered or focused, or selected with a click, shows a card with its kind, its pack's level as "Lv N" (the unit's own `level`, so 1 for a spawned unit; R17.7), HP of maximum, barrier HP if any, owner swatch and name, its damage dealt, soaked and kills this round, and a line with its pack's damage dealt and kills for this round so far and for the match, this round included, for any player's unit, so a player can see which of an opponent's packs do the most (UI16); such a unit also shows a range circle about it in the arena: a dashed circle at its attack range in its owner's effective stats (R8.1), in the light marks colour, and where its minimum range is above 0 a disc of that radius filled with the minimum range colour at a quarter of full opacity and outlined by a solid line in that colour (section 12.12; A128).
 HP is shown rounded up, so a living unit never shows 0, and summed statistics rounded down (Q202).
 
 **Controls.** Camera (section 10.12); hover a unit to see its card; click a unit to select it: its card stays beside it, also while the camera moves, until another unit is clicked, a click lands on the arena away from any unit, Escape is pressed or the unit dies, and hovering another unit meanwhile shows that unit's card too (A124); `battle.inspect_next` and `battle.inspect_previous`: the first press shows the card of the living unit nearest the centre of the view (lower ID on a tie), further presses step through the living units inside the view in the order of their IDs, going round from the last to the first, and Escape, any camera movement or the unit's death closes the card (Q202); the speed buttons or `battle.speed_up` and `battle.speed_down`, a focused button pressed with Enter; Space recentres the camera also while a button has focus, unless the setting "Arrow keys move packs" is on (section 12.10; Q216); Escape opens the escape menu.
@@ -1926,7 +1946,7 @@ In the first milestone the tilt is fixed at straight down.
   `session` reports the start of a match with a presentation event of its own.
   The camera is not reset between rounds.
   `camera.recentre` shows the whole field: focus = the centre of the arena, view height = the arena fit, rotation unchanged.
-- **Whose the mouse is (A123).** The wheel and the middle and right buttons act on the camera only while the cursor is on the arena view and nothing of the interface covers that point: a floating panel, card, chart or dialog, or a panel of a screen drawn over the arena such as the Build screen's selected-pack panel.
+- **Whose the mouse is (A123).** The wheel and the middle and right buttons act on the camera only while the cursor is on the arena view and nothing of the interface covers that point: a floating panel, card, chart or dialog, or a panel of a screen drawn over the arena such as the Build screen's info box.
   Over those the wheel scrolls what is under the cursor, where it scrolls, and the buttons do nothing to the camera.
   A drag that started on open arena goes on when the cursor passes over the interface.
 - **Zoom (CA2).** Each wheel notch or `camera.zoom_in` / `camera.zoom_out` press multiplies the target view height by 4/5 or 5/4 (raised to the zoom speed setting).
@@ -1958,7 +1978,7 @@ One point is one logical pixel (a physical pixel times the operating system's sc
 Body text is 16 points, small text 13, headings 22; the interface uses the interface library's built-in fonts.
 Buttons and fields are 32 points high, and everything that can be clicked is at least 24 points on each side (Q109).
 Every screen keeps all controls visible and usable at every scale from 75% to 150% in a window of 1,280 x 720 logical pixels and larger; where a list does not fit (the shop, the tech cards, the key list, the settings) it scrolls, by wheel and by arrow keys, and panels may become narrower but never overlap.
-The wheel belongs to what is under the cursor: a panel, list or chart that scrolls takes it, also where it floats over the arena, such as the Build screen's selected-pack panel, and the camera does not zoom there (section 10.12; A123).
+The wheel belongs to what is under the cursor: a panel, list or chart that scrolls takes it, also where it floats over the arena, and the camera does not zoom there; nor does it over the Build screen's info box, which does not scroll (section 10.12; A123).
 The arena view takes the space the docked panels leave.
 Units are drawn at their true size at every zoom; nothing enlarges them.
 
@@ -2028,7 +2048,7 @@ Below, two columns:
 - The list, at the left: the 14 kinds in the order of section 12.2, under the headings "Tier 1", "Tier 2" and "Tier 3", each item the kind's shape in the local player's team colour (the first team entry outside a match) and the kind's name.
   A kind banned in the match is listed as any other.
   The chosen kind is drawn as a selected item.
-- The chosen kind, at the right, scrolling where it does not fit: the kind's shape and name (as "Artillery"); the line "PACK pack · N units · N gold · tier N"; the kind's one-line summary in body text; its playstyle in small muted text; the heading "Stats" and the stats of the kind's row in section 12.1, laid out as the selected-pack panel lays them out: HP, damage, range, attacks per second, move speed, armour, and minimum range, splash radius, barrier radius and barrier HP each only when not 0 (Q138), attacks per second written with at least one decimal, as "1.0" (section 10.1; Q294); projectile speed is not among them, so the Sniper's "instant" shot (R8.11) shows only in its texts and in the role of the Draft/ban screen (section 10.4); the heading "Range" with the line "against every kind; the dashed part is too close to fire at", over a bar chart with one row per kind, sorted by range and then by the order of section 12.2, each row the kind's name, a bar as long as its range on one scale from 0 to the longest range, and the number; the chosen kind's bar and name are drawn in the accent colour and the others in the muted colour, and a kind with a minimum range has that part of its bar drawn as a dashed outline without fill, so the chart does not rely on colour (R11.4); then the heading "Techs" and each tech the kind can buy (section 12.3, in the order of its row there), its name followed by its effect text as the selected-pack panel words it.
+- The chosen kind, at the right, scrolling where it does not fit: the kind's shape and name (as "Artillery"); the line "PACK pack · N units · N gold · tier N"; the kind's one-line summary in body text; its playstyle in small muted text; the heading "Stats" and the stats of the kind's row in section 12.1, one line per stat with its name and value, as the selected-pack panel laid them out before the info box (the guide keeps the names; the icons are the info box's and the shop's): HP, damage, range, attacks per second, move speed, armour, and minimum range, splash radius, barrier radius and barrier HP each only when not 0 (Q138), attacks per second written with at least one decimal, as "1.0" (section 10.1; Q294); projectile speed is not among them, so the Sniper's "instant" shot (R8.11) shows only in its texts and in the role of the Draft/ban screen (section 10.4); the heading "Range" with the line "against every kind; the dashed part is too close to fire at", over a bar chart with one row per kind, sorted by range and then by the order of section 12.2, each row the kind's name, a bar as long as its range on one scale from 0 to the longest range, and the number; the chosen kind's bar and name are drawn in the accent colour and the others in the muted colour, and a kind with a minimum range has that part of its bar drawn as a dashed outline without fill, so the chart does not rely on colour (R11.4); then the heading "Techs" and each tech the kind can buy (section 12.3, in the order of its row there), its name followed by its effect text as the selected-pack panel words it.
 
 | Kind | One-line summary (also in the shop's stat block) | Playstyle |
 | --- | --- | --- |
@@ -2116,7 +2136,7 @@ These apply to every screen of section 10.
 The first milestone has no screen-reader support (Q16) and no sound.
 [Later: screen-reader support.]
 
-- **R11.1 Keyboard (W1).** Every menu and control can be reached and used by keyboard alone, in the visual order: the main menu, hosting and joining, the lobby, settings and rebinding, bans, the shop (buying drops the pack into the deploy zone), selecting, moving (with the arrow keys, once the setting "Arrow keys move packs" of section 12.11 is on; Q148), rotating and selling packs, techs, locking in, the battle's speed and inspection controls, chat and mute, the escape menu, and the result screens.
+- **R11.1 Keyboard (W1).** Every menu and control can be reached and used by keyboard alone, in the visual order: the main menu, hosting and joining, the lobby, settings and rebinding, bans, the shop (buying drops the pack into the deploy zone), selecting, moving (with the arrow keys, once the setting "Arrow keys move packs" of section 12.11 is on; Q148), rotating and selling packs, techs and pack levels (the info box), locking in, the battle's speed and inspection controls, chat and mute, the escape menu, and the result screens.
   The keys are those of sections 10.1 and 12.10.
 - **R11.2 Focus indicator (W2).** While the keyboard is in use (section 10.1; A155), the focused control shows a ring in the focus colour, at least 2 pixels wide at 100% scale, with at least 3 : 1 contrast against the surface the control sits on (the ring is drawn around the control, one pixel away from it; section 12.12).
 - **R11.3 Text contrast (W3).** Text has a contrast of at least 4.5 : 1 against its background (3 : 1 for text of 24 pixels or more), on every screen; the text of a disabled control is exempt (section 10.1; Q107).
@@ -2124,7 +2144,7 @@ The first milestone has no screen-reader support (Q16) and no sound.
 - **R11.4 Not colour alone (W4).** Teams differ by colour and pattern and are named in text.
   Health is a bar length and a shape change.
   Alerts carry an icon and words.
-  Selection is an outline shape; a pack that can still be moved carries an outline and a ground tint that a locked pack lacks; packs dragged onto an invalid spot carry a cross as well as the warning colour; a banned kind carries a cross and the word BANNED; a muted player's button is pressed in and slashed; a round that does not count carries an icon and a sentence; the lines of a chart differ by marker and dash.
+  Selection is an outline shape; a pack that can still be moved carries an outline and a ground tint that a locked pack lacks; packs dragged onto an invalid spot carry a cross as well as the warning colour; a banned kind carries a cross and the word BANNED; an owned tech's tile carries its level as I, II or III as well as its outline in the success colour, and a stat's icon has its name as tooltip and label; a muted player's button is pressed in and slashed; a round that does not count carries an icon and a sentence; the lines of a chart differ by marker and dash.
 - **R11.5 Reduced motion (W5).** With the setting on: camera easing is off; there is no screen shake, flash, fading or animated transition; splash rings, death marks and hit flashes are not drawn.
   Units and projectiles still move, because that is the game itself.
 - **R11.6 Escape and blocking (W6).** Escape closes the open menu, panel or dialog and returns focus to the control it came from.
@@ -3141,7 +3161,7 @@ Each criterion can be checked by a test, a command or a walkthrough, and names t
 | AC21 | First | A full match against the AI can be played from the main menu with each builder; every AI plan passes validation; the same match file replays to the same AI plans. | UN12 |
 | AC22 | First | Surrender from the escape menu shows Game over on both clients, with the same player named as having surrendered also when both surrender at the same moment; when both ask for a rematch both return to the lobby with the same seats, entries and settings. | UN13 |
 | AC23 | First | Each of the 8 team entries can be picked; no two players hold the same one; units show colour and pattern, and every kind is recognisable by shape and size in greyscale, judged at 1,920 x 1,080 with the view height at half the arena fit or closer. | UN14, UI8, W4 |
-| AC24 | First | The selected-pack panel's damage dealt, damage soaked and kills equal a hand count of a scripted battle, per round and in total. | UN15, UI4 |
+| AC24 | First | The info box's damage dealt and kills (the selected-pack panel's until package 50), and the damage soaked of the statistics behind them, equal a hand count of a scripted battle, per round and in total. | UN15, UI4 |
 | AC25 | First | Changing one row of the look table changes how that kind is drawn and needs no change outside `render`. | UI9 |
 | AC26 | First | From the main menu a player reaches a hosted lobby in one action and a joined lobby in two (with the invite on the clipboard), and every control of the lobby works as section 10.3 says. | UI1, NE1 |
 | AC27 | First | The build screen shows the shop, gold, timer, pack count, army value, every player's LP and the placement overlays of section 10.5. | UI3 |
@@ -4096,31 +4116,24 @@ Lingering Ground is a behaviour tech with levels, the one exception to R17.12's 
 
 Decision A153, from Q352 and two items of B0.13 that needed no question.
 
-**The info box (UI16).** It replaces the selected-pack panel of section 10.5 and keeps every rule of it that is not changed here (it floats over the arena and never changes the arena view; which packs can be bought for; Q129's fading).
+**Moved by package 50.** The info box (UI16) now lives in section 10.5: its place, contents, icons, keys, and what it shows for another player's pack and for several packs; the shop's stat block with the same icons and grid in section 10.5; the unit card's level and pack line in section 10.6; sections 10.1, 10.12, 10.13, 10.15 and 11 name the box where they named the selected-pack panel.
+Where this section and those differ, they hold.
 treemom approved the picture of 2026-12-16: "smaller info box looks great. Love it."
-
-- **Place and size.** In the lower right corner of the arena view, 10 points from its right edge and from the toolbar, 300 points wide, as high as its contents.
-- **Contents, top to bottom.**
-  1. The kind's shape and name, the unit count as "x3", the round it was bought as "· R2" in small muted text; at the right "Lv N".
-  2. A bar showing `xp` against the threshold (R17.10), full when the pack can level, and under it "XP a / b"; for the local player's own packs, at the right, the button "Level up · COST", faded while the pack cannot level or the player lacks the gold, with the reason shown on a try as section 10.5 does: "Not enough XP" or "Not enough gold".
-  3. The stats in a grid of three columns, each an icon and the value: HP, damage, range, attacks per second, move speed, armour, and then minimum range, splash radius, barrier radius and barrier HP each only when not 0.
-     A stat changed by techs or a level shows its base value beside it in small muted text.
-     Each icon has the stat's name as its tooltip, on hover and on keyboard focus, and as its label for R11.8.
-  4. A table of two rows, Damage and Kills, and two columns: "Last round" and "Match" on the Build screen (UN15).
-     Damage soaked is not in the box; it stays in the statistics and the match file.
-  5. "Techs", then one tile per tech of the kind in table order, 34 points square, in a row that wraps after seven.
-     A tile shows the tech's icon and, in its lower right corner, the cost of its next level, or the level it is owned at as I, II or III once no further level can be bought.
-     A tile of a tech the player owns has its outline in the success colour, and shows the level reached beside the cost while another level can be bought.
-     Hovering or focusing a tile opens a card to the left of the box with the tech's name and next level, its effect text and its cost, or "Owned".
-     A click, or Enter, buys the next level; a tile the player cannot afford is faded, and a try shows "Not enough gold".
-- **Icons.** One per stat, drawn by `ui` in the text colour: HP a heart, damage a blade, range a dashed circle with a dot, attacks per second three bars of rising length, move speed an arrow, armour a shield, minimum range a dashed circle crossed out, splash radius a burst, barrier radius a ring, barrier HP a ring with a bar.
-  A stat tech's tile shows the icon of the stat it changes; a behaviour tech's tile shows two letters from the text table, as "Pi" for Pierce.
-- **Another player's pack.** The same box with that player's level, experience and statistics, the stats with their techs as they were in the last battle, and tiles only for the techs they own, with their levels; nothing can be bought.
-  Techs and levels that player bought this round are not known and not shown.
-- **Several packs.** As section 10.5: "N packs selected", "Total cost N gold" and one line per pack, in the same corner.
-- **Keys.** The box is one stop in the Tab order after the field: Tab enters it at Level up, the arrow keys move between the tiles, Enter buys.
-- **The shop's stat block** (section 10.5) shows its stats with the same icons and grid.
-- **In battle (section 10.6).** The unit card adds the pack's level and a line with the pack's damage and kills for this round and for the match, for any player's unit, so a player can see which of an opponent's packs do the most.
+Readings made in moving it, for treemom to confirm:
+- "Lv N" is written as words and a number only; the picture's row of diamonds beside it is not built.
+- The name in the box is the kind's, as the panel had it ("Striker"), and the count is written "x3".
+- A changed stat's base value is the bare number in small muted text, as the picture draws it, without the word "base" the panel had.
+- A stat's icon shows its name as a tooltip on hover and carries it as its label; the icons are not stops for the keyboard, since Tab enters the box at Level up and the arrow keys move between the tiles.
+- Level up and the tiles are one group: Left and Right step through Level up, then the tiles in table order, also across the rows; the box starts at Level up each time the selection changes.
+- The level, the experience and the stats of an own pack count the levels bought this round, as they count this round's techs (Q139): after a Level up the box shows the next level and the experience left.
+- A level's cost on the button is a bare number, as "Level up · 200", and a tile's cost too; the card writes "N gold".
+- A tile's level reached stands in its lower left corner, the cost in its lower right.
+- A tech's card shows the effect text of the level it names: the next level to buy, or the level reached once nothing more can be bought, as for every tile of another player's pack.
+- A stat tech that changes two stats shows the icon of the first: Fortify the heart, Barrier the ring, Fortress Mode the ring with a bar.
+- Another player's pack with no techs has no "Techs" heading.
+- A pack that cannot level and whose owner also lacks the gold says "Not enough XP".
+- The unit card's pack line counts the match total as the match so far plus this round's battle so far, and the level it shows is the unit's own, so a Chaff spawned by Scavenge shows "Lv 1".
+- The Units guide (section 10.15) keeps its stats as lines with names; the icons are for the info box and the shop's stat block.
 
 **Targets before battle (UI17).** treemom: "Aiming lines look good too. Put an arrow at the end, to indicate the directionality of the information".
 Package 51 moved its rules into the sections they belong to: R17.16 First targets to section 8.3, the facing to section 12.9, and the focus lines to section 10.5.
