@@ -10,7 +10,7 @@ use super::memory::{MarkKind, Memory};
 use super::planning::{paint_min_range, paint_range_circles};
 use super::unit_look::{UnitAt, UnitLooks, paint_unit, team_paint};
 use crate::frame::{BattleScene, World};
-use crate::look::{Rgb, look, proportions, world_colours};
+use crate::look::{Rgb, Triangle, look, proportions, world_colours};
 
 /// A barrier's ring, in logical pixels, as in the mockups: its width and
 /// its dashes.
@@ -324,7 +324,8 @@ fn shows_health_bar(setting: HealthBars, unit: &Unit, stats: &EffectiveStats) ->
 /// Sections 10.6 and 12.9: the health bar, 2 r wide and r / 4 high (never
 /// less than 3 pixels), r / 2 above the shape, upright on the screen. Its
 /// length shows HP: light on the ink of the pattern. Its outline, a pixel
-/// outside it, is whole at half HP and above, and notched below.
+/// outside it, is whole at half HP and above, and notched below. A poisoned
+/// unit's mark stands at its left end and a burning unit's at its right.
 fn paint_health_bar(canvas: &mut Canvas, drawn: &DrawnUnit<'_>, stats: &EffectiveStats) {
     let p = proportions();
     let radius = look(drawn.unit.kind).radius * canvas.pixels_per_unit();
@@ -368,6 +369,40 @@ fn paint_health_bar(canvas: &mut Canvas, drawn: &DrawnUnit<'_>, stats: &Effectiv
         canvas.screen_rect(from, top - line, to, top, light);
         canvas.screen_rect(from, bottom, to, bottom + line, light);
     }
+
+    // Section 12.9: the marks are twice the bar's height each way, just
+    // outside the outline at their end, their middle at the bar's
+    // mid-height. Two shapes on two sides: neither relies on colour.
+    let size = p.status_mark * height;
+    let middle = (top + bottom) / 2.0;
+    if drawn.unit.poison_stacks > 0 {
+        let mark = poison_mark([left - line - size / 2.0, middle], size);
+        canvas.triangle(mark, light);
+    }
+    if drawn.unit.burn_ticks > 0 {
+        let mark = burn_mark([right + line + size / 2.0, middle], size);
+        canvas.triangles(&mark, light);
+    }
+}
+
+/// Section 12.9: the poison mark, a filled triangle pointing down, `size`
+/// wide and high about `centre`, in physical pixels.
+fn poison_mark(centre: [f32; 2], size: f32) -> Triangle {
+    let [x, y] = centre;
+    let half = size / 2.0;
+    [[x - half, y - half], [x + half, y - half], [x, y + half]]
+}
+
+/// Section 12.9: the burn mark, a filled chevron pointing up: a triangle
+/// `size` wide and high about `centre` whose base is notched to its centre.
+fn burn_mark(centre: [f32; 2], size: f32) -> [Triangle; 2] {
+    let [x, y] = centre;
+    let half = size / 2.0;
+    let tip = [x, y - half];
+    [
+        [tip, [x - half, y + half], centre],
+        [tip, centre, [x + half, y + half]],
+    ]
 }
 
 /// The stretches from `from` to `to` that are left when `gaps`, in order

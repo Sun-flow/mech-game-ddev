@@ -256,7 +256,7 @@ mod tests {
         let mut attacked_in = Vec::new();
         for tick in 0..ticks {
             let mut frame = frame_of(state);
-            count_down_timers(state);
+            count_down_timers(state, &mut frame);
             make_attacks(state, &mut frame);
             let attacked = frame.events.iter().any(|event| {
                 matches!(event, BattleEvent::Attacked { attacker, .. } if *attacker == UnitId(1))
@@ -1166,7 +1166,7 @@ mod tests {
     /// Steps 4 to 6 of one tick.
     fn steps_4_to_6(state: &mut BattleState) -> TickFrame {
         let mut frame = frame_of(state);
-        count_down_timers(state);
+        count_down_timers(state, &mut frame);
         intercept_rockets(state, &mut frame);
         make_attacks(state, &mut frame);
         frame

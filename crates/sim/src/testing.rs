@@ -107,6 +107,11 @@ pub(crate) fn unit_on_team(id: u32, team: u8, kind: UnitKind, pos: Vec2) -> Unit
         damage_dealt: 0,
         damage_soaked: 0,
         kills: 0,
+        poison_stacks: 0,
+        poison_ticks: 0,
+        poison_by: UnitId::NONE,
+        burn_ticks: 0,
+        burn_by: UnitId::NONE,
     }
 }
 

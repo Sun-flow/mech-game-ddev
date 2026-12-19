@@ -37,7 +37,7 @@ pub struct PlannedPack {
 pub struct PlannedTech {
     /// The number of the kind it is bought for, 0 to 13 when valid.
     pub kind: u8,
-    /// The tech's number from section 12.3, 1 to 32 when valid.
+    /// The tech's number from section 12.3, 1 to 34 when valid.
     pub tech: u8,
 }
 
@@ -1457,9 +1457,9 @@ mod tests {
     }
 
     #[test]
-    fn r8_22_step_4_a_tech_number_must_be_one_of_the_32() {
+    fn r8_22_step_4_a_tech_number_must_be_one_of_the_34() {
         let state = duel_with_strikers(1_000);
-        for number in [0, 33, 255] {
+        for number in [0, 35, 255] {
             let unknown = PlannedTech {
                 kind: UnitKind::Striker as u8,
                 tech: number,
@@ -1470,7 +1470,7 @@ mod tests {
                 "tech {number}"
             );
         }
-        // Tech 32, Aftershock, is the last one, and it is for Echoes.
+        // Tech 32, Aftershock, is for Echoes.
         let echoes = planned_pack(UnitKind::Echo, 0, 4, point(100, 100));
         let last = planned_tech(UnitKind::Echo, Tech::Aftershock);
         assert_eq!(last.tech, 32);
@@ -1484,6 +1484,36 @@ mod tests {
             validate_plan(&state, Slot(0), &plan(&[], &[on_strikers])),
             rejected(PlanFault::Tech(TechFault::NotForKind), Some(0))
         );
+        // Tech 33, Toxin, is for Rangers and tech 34, Incendiary Rounds, the
+        // last one, for Skirmishers (A152); neither is for the other, and
+        // each has one level.
+        let rangers = planned_pack(UnitKind::Ranger, 0, 4, point(100, 100));
+        let skirmishers = planned_pack(UnitKind::Skirmisher, 0, 4, point(100, 100));
+        let toxin = planned_tech(UnitKind::Ranger, Tech::Toxin);
+        let incendiary = planned_tech(UnitKind::Skirmisher, Tech::IncendiaryRounds);
+        assert_eq!((toxin.tech, incendiary.tech), (33, 34));
+        let left = |pack, techs: &[PlannedTech]| {
+            validate_plan(&duel_with_strikers(1_000), Slot(0), &plan(&[pack], techs))
+        };
+        assert_eq!(left(rangers, &[toxin]), Ok(1_000 - 200 - 200));
+        assert_eq!(left(skirmishers, &[incendiary]), Ok(1_000 - 100 - 200));
+        assert_eq!(
+            left(rangers, &[toxin, toxin]),
+            rejected(PlanFault::Tech(TechFault::AlreadyOwned), Some(1))
+        );
+        assert_eq!(
+            left(skirmishers, &[incendiary, incendiary]),
+            rejected(PlanFault::Tech(TechFault::AlreadyOwned), Some(1))
+        );
+        for wrong in [
+            planned_tech(UnitKind::Skirmisher, Tech::Toxin),
+            planned_tech(UnitKind::Ranger, Tech::IncendiaryRounds),
+        ] {
+            assert_eq!(
+                validate_plan(&state, Slot(0), &plan(&[], &[wrong])),
+                rejected(PlanFault::Tech(TechFault::NotForKind), Some(0))
+            );
+        }
     }
 
     #[test]

@@ -628,6 +628,19 @@ fn section_10_5_the_screens_texts() {
         "One second after its shot bursts, a second blast in the same area deals half the shot's damage."
     );
     assert_eq!(texts::tech_effect(Tech::HighCaliber), "Damage x 23/20.");
+    assert_eq!(texts::tech_name(Tech::Toxin), "Toxin");
+    assert_eq!(
+        texts::tech_effect(Tech::Toxin),
+        "Each unit its shot hits has a 50% chance to gain a stack of poison."
+    );
+    assert_eq!(
+        texts::tech_name(Tech::IncendiaryRounds),
+        "Incendiary Rounds"
+    );
+    assert_eq!(
+        texts::tech_effect(Tech::IncendiaryRounds),
+        "Each hit has a 30% chance to set the unit burning."
+    );
     // Q126, Q151: the two sentences no edit can lead to any more are gone.
     for gone in [
         "You need a pack of this kind",
@@ -637,7 +650,7 @@ fn section_10_5_the_screens_texts() {
     }
     // The names of packs and kinds are the base's part of the table, which
     // every screen shares; the screen's own part holds the rest.
-    assert_eq!(TEXT.len(), 59 + 2 * 32);
+    assert_eq!(TEXT.len(), 59 + 2 * 34);
     for name in crate::base::pieces::PACK_NAMES
         .iter()
         .chain(&crate::base::pieces::KIND_NAMES)

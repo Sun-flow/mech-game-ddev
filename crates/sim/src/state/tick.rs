@@ -88,7 +88,7 @@ pub struct TickFrame {
     /// happened. The caller reads them after [`step`] returns.
     pub events: Vec<BattleEvent>,
     /// R8.12: this tick's death list, in the order the deaths happened.
-    /// Steps 5 to 8 append to it; step 8 processes it (R8.10).
+    /// Steps 4 to 8 append to it; step 8 processes it (R8.10).
     pub deaths: Vec<Death>,
     /// R8.7: the Interceptors that shot down a rocket in step 5 of this
     /// tick, in ascending ID order. Step 6 reads it (R8.11).
@@ -152,7 +152,7 @@ pub fn step_with(
     frame.grid.rebuild(state);
     after(TickPart::GridAfterMovement);
     // 4. Timers.
-    attack::count_down_timers(state);
+    attack::count_down_timers(state, frame);
     after(TickPart::Timers);
     // 5. Interception.
     attack::intercept_rockets(state, frame);
@@ -239,6 +239,8 @@ mod tests {
             slows: false,
             pierce_left: 0,
             tested: Vec::new(),
+            poisons: false,
+            burns: false,
         }
     }
 
@@ -277,6 +279,55 @@ mod tests {
         let mut frame = TickFrame::default();
         assert_eq!(step(&mut state, &mut frame), BattleStatus::Over);
         assert_eq!(state.tick, 1);
+    }
+
+    #[test]
+    fn section_6_6_a_unit_that_dies_of_poison_in_step_4_does_not_attack_and_step_8_handles_its_death()
+     {
+        use crate::data::Tech;
+        use crate::state::BattleEvent;
+        use crate::testing::{give_techs, of, whole};
+
+        // A Berserker of player 1 with 1 HP left and a stack of poison due
+        // this tick, 40 from a Striker it would hit; its owner has Death
+        // Throes. The Ranger whose shot poisoned it stands far away.
+        let berserker = SLOT_1 | 1;
+        let mut state = duel(vec![
+            unit_on_team(1, 0, UnitKind::Striker, point(400, 480)),
+            unit_on_team(2, 0, UnitKind::Ranger, point(400, 1_400)),
+            Unit {
+                hp: whole(1),
+                poison_stacks: 1,
+                poison_ticks: 1,
+                poison_by: UnitId(2),
+                ..unit_on_team(berserker, 1, UnitKind::Berserker, point(440, 480))
+            },
+        ]);
+        give_techs(&mut state, 1, UnitKind::Berserker, &[Tech::DeathThroes]);
+        let mut frame = TickFrame::default();
+
+        assert_eq!(step(&mut state, &mut frame), BattleStatus::Over);
+
+        // Step 4: 1,000 x 1 / 100 = 10 is more than it had.
+        assert!(!of(&state, berserker).alive);
+        assert_eq!(of(&state, berserker).poison_stacks, 0);
+        assert_eq!(of(&state, 2).kills, 1);
+        assert_eq!(of(&state, 2).damage_dealt, crate::testing::raw_of(1));
+        // Step 6: dead, it did not attack, and the Striker had no living
+        // target. Step 8: its Death Throes took 250 from the Striker.
+        assert!(!frame.events.iter().any(|event| matches!(
+            event,
+            BattleEvent::Attacked { .. } | BattleEvent::ProjectileCreated { .. }
+        )));
+        assert_eq!(of(&state, 1).hp, whole(600 - 250));
+        assert_eq!(
+            frame.deaths,
+            vec![Death {
+                victim: UnitId(berserker),
+                killer: UnitId(2),
+                by_death_throes: false,
+            }]
+        );
     }
 
     #[test]

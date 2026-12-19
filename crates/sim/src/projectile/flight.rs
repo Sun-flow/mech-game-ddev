@@ -2,6 +2,7 @@
 //! R8.9).
 
 use super::delayed_blast::{count_down_delayed_blasts, leave_delayed_blast};
+use super::status::roll_statuses;
 use crate::attack::{Blow, deal_damage};
 use crate::data::{Tech, UnitKind, rule_constants};
 use crate::field::has_line_of_sight;
@@ -378,6 +379,8 @@ fn meet_unit(
     }
 
     strike(state, frame, projectile, unit.id);
+    // Poison and Burn: the rolls of a hit, never of its splash (A152).
+    roll_statuses(state, projectile, unit.id);
     if projectile.splash_radius > Fx::ZERO {
         // The unit that was hit is damaged once, not again by the splash.
         splash(
@@ -511,6 +514,8 @@ pub(super) mod testing {
             slows: false,
             pierce_left: 0,
             tested: Vec::new(),
+            poisons: false,
+            burns: false,
         }
     }
 }

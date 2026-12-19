@@ -201,6 +201,8 @@ texts! {
         entry("build.tech.reflective_barrier", "Reflective Barrier"),
         entry("build.tech.flak_burst", "Flak Burst"),
         entry("build.tech.aftershock", "Aftershock"),
+        entry("build.tech.toxin", "Toxin"),
+        entry("build.tech.incendiary_rounds", "Incendiary Rounds"),
     ];
 
     /// The effects of section 12.3, in the order of the table, without the
@@ -300,6 +302,14 @@ texts! {
         entry(
             "build.effect.aftershock",
             "One second after its shot bursts, a second blast in the same area deals half the shot's damage.",
+        ),
+        entry(
+            "build.effect.toxin",
+            "Each unit its shot hits has a 50% chance to gain a stack of poison.",
+        ),
+        entry(
+            "build.effect.incendiary_rounds",
+            "Each hit has a 30% chance to set the unit burning.",
         ),
     ];
 }

@@ -65,8 +65,10 @@ fn techs_are_numbered_as_in_section_12_3() {
         (Tech::ReflectiveBarrier, 30),
         (Tech::FlakBurst, 31),
         (Tech::Aftershock, 32),
+        (Tech::Toxin, 33),
+        (Tech::IncendiaryRounds, 34),
     ];
-    assert_eq!(Tech::COUNT, 32);
+    assert_eq!(Tech::COUNT, 34);
     assert_eq!(table.len(), Tech::COUNT);
     for (index, (tech, number)) in table.into_iter().enumerate() {
         assert_eq!(tech as u8, number, "{tech:?}");
@@ -136,6 +138,8 @@ fn techs_have_the_identifiers_of_section_12_3() {
         "reflective_barrier",
         "flak_burst",
         "aftershock",
+        "toxin",
+        "incendiary_rounds",
     ];
     assert_eq!(Tech::IDENTIFIERS, identifiers);
     assert_eq!(

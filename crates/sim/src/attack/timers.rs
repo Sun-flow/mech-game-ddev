@@ -1,12 +1,21 @@
-//! Tick step 4: timers (SPECS.md rule R8.11).
+//! Tick step 4: timers, and the damage of poison and burn (SPECS.md rule
+//! R8.11).
 
+use super::{Blow, deal_damage};
+use crate::data::rule_constants;
 use crate::num::Fx;
-use crate::state::BattleState;
+use crate::state::{BattleState, TickFrame};
 
 /// Step 4, timers: every living unit's cooldown and Expendable timer count
-/// down (R8.11).
-pub(crate) fn count_down_timers(state: &mut BattleState) {
-    for unit in state.units.iter_mut().filter(|unit| unit.alive) {
+/// down, then its poison and its burn count down and do their damage, unit
+/// after unit in ID order (R8.11).
+pub(crate) fn count_down_timers(state: &mut BattleState, frame: &mut TickFrame) {
+    // No unit is added in step 4, so the places stay as they are.
+    for index in 0..state.units.len() {
+        let unit = &mut state.units[index];
+        if !unit.alive {
+            continue;
+        }
         if unit.cooldown > Fx::ZERO {
             // One whole tick; the result may be below zero, and that
             // fraction of a tick carries over into the next interval.
@@ -18,16 +27,75 @@ pub(crate) fn count_down_timers(state: &mut BattleState) {
                 unit.expendable_stacks = 0;
             }
         }
+        if unit.poison_ticks > 0 || unit.burn_ticks > 0 {
+            damage_over_time(state, frame, index);
+        }
+    }
+}
+
+/// R8.11, "damage over time", for the living unit at `index`: its poison
+/// counts down and, each 15 ticks, takes its maximum HP x stacks / 100; then,
+/// if it is still alive, its burn counts down and, each 15 ticks, takes 10.
+/// Both ignore armour and are credited to the unit whose shot applied them,
+/// alive or not; a death joins this tick's death list.
+fn damage_over_time(state: &mut BattleState, frame: &mut TickFrame, index: usize) {
+    let constants = rule_constants();
+    let every = constants.status_damage_ticks;
+
+    let unit = &mut state.units[index];
+    let victim = unit.id;
+    if unit.poison_ticks > 0 {
+        unit.poison_ticks -= 1;
+        let ticks_left = unit.poison_ticks;
+        // The damage of the last time is that of the stacks it had.
+        let stacks = unit.poison_stacks;
+        if ticks_left == 0 {
+            unit.poison_stacks = 0;
+        }
+        if ticks_left.is_multiple_of(every) {
+            let unit = state.units[index];
+            let per_stack = constants.poison_damage_per_stack;
+            let amount = state
+                .stats_of(&unit)
+                .max_hp
+                .ratio(i64::from(stacks) * per_stack.n, per_stack.d);
+            let blow = Blow {
+                victim,
+                attacker: unit.poison_by,
+                amount,
+                ignores_armour: true,
+                death_throes: false,
+            };
+            deal_damage(state, frame, blow);
+        }
+    }
+
+    let unit = &mut state.units[index];
+    if unit.alive && unit.burn_ticks > 0 {
+        unit.burn_ticks -= 1;
+        if unit.burn_ticks.is_multiple_of(every) {
+            let blow = Blow {
+                victim,
+                attacker: unit.burn_by,
+                amount: constants.burn_damage,
+                ignores_armour: true,
+                death_throes: false,
+            };
+            deal_damage(state, frame, blow);
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::data::Tech;
     use crate::data::UnitKind;
     use crate::num::Fx;
+    use crate::num::UnitId;
     use crate::state::Unit;
-    use crate::testing::{battle, point, unit};
+    use crate::state::{BattleEvent, Death};
+    use crate::testing::{SLOT_1, battle, give_techs, of, point, raw_of, unit, whole};
 
     fn one_unit(change: impl Fn(&mut Unit)) -> BattleState {
         let mut state = battle(Vec::new(), vec![unit(1, UnitKind::Chaff, point(100, 100))]);
@@ -37,7 +105,7 @@ mod tests {
 
     fn cooldown_after_step_4(raw_before: i32) -> i32 {
         let mut state = one_unit(|unit| unit.cooldown = Fx::from_raw(raw_before));
-        count_down_timers(&mut state);
+        count_down_timers(&mut state, &mut TickFrame::default());
         state.units[0].cooldown.raw()
     }
 
@@ -65,15 +133,15 @@ mod tests {
             unit.expendable_ticks = 2;
         });
 
-        count_down_timers(&mut state);
+        count_down_timers(&mut state, &mut TickFrame::default());
         assert_eq!(state.units[0].expendable_ticks, 1);
         assert_eq!(state.units[0].expendable_stacks, 3);
 
-        count_down_timers(&mut state);
+        count_down_timers(&mut state, &mut TickFrame::default());
         assert_eq!(state.units[0].expendable_ticks, 0);
         assert_eq!(state.units[0].expendable_stacks, 0);
 
-        count_down_timers(&mut state);
+        count_down_timers(&mut state, &mut TickFrame::default());
         assert_eq!(state.units[0].expendable_ticks, 0);
         assert_eq!(state.units[0].expendable_stacks, 0);
     }
@@ -85,10 +153,10 @@ mod tests {
             unit.expendable_ticks = 90;
         });
         for _ in 0..89 {
-            count_down_timers(&mut state);
+            count_down_timers(&mut state, &mut TickFrame::default());
         }
         assert_eq!(state.units[0].expendable_stacks, 2);
-        count_down_timers(&mut state);
+        count_down_timers(&mut state, &mut TickFrame::default());
         assert_eq!(state.units[0].expendable_stacks, 0);
     }
 
@@ -105,7 +173,7 @@ mod tests {
         expected.units[0].cooldown = Fx::from_int(2);
         expected.units[0].expendable_ticks = 4;
 
-        count_down_timers(&mut state);
+        count_down_timers(&mut state, &mut TickFrame::default());
 
         assert_eq!(state, expected);
     }
@@ -120,8 +188,342 @@ mod tests {
         });
         let before = state.clone();
 
-        count_down_timers(&mut state);
+        count_down_timers(&mut state, &mut TickFrame::default());
 
         assert_eq!(state, before);
+    }
+
+    // -----------------------------------------------------------------------
+    // Damage over time (R8.11; A152).
+    // -----------------------------------------------------------------------
+
+    /// The Ranger of player 0 whose shots poisoned.
+    const RANGER: u32 = 1;
+    /// The Skirmisher of player 0 whose shots set units burning.
+    const SKIRMISHER: u32 = 2;
+    /// The first unit of player 1.
+    const FOE: u32 = SLOT_1 | 1;
+
+    /// The two shooters of player 0 and `victims` of player 1, far apart.
+    fn scene(victims: Vec<Unit>) -> BattleState {
+        let mut units = vec![
+            unit(RANGER, UnitKind::Ranger, point(100, 100)),
+            unit(SKIRMISHER, UnitKind::Skirmisher, point(100, 140)),
+        ];
+        units.extend(victims);
+        battle(Vec::new(), units)
+    }
+
+    fn poisoned(id: u32, kind: UnitKind, stacks: u8, ticks: u16) -> Unit {
+        Unit {
+            poison_stacks: stacks,
+            poison_ticks: ticks,
+            poison_by: UnitId(RANGER),
+            ..unit(id, kind, point(800, 800))
+        }
+    }
+
+    fn burning(id: u32, kind: UnitKind, ticks: u16) -> Unit {
+        Unit {
+            burn_ticks: ticks,
+            burn_by: UnitId(SKIRMISHER),
+            ..unit(id, kind, point(800, 800))
+        }
+    }
+
+    /// Step 4 once, with the frame it filled.
+    fn step_4(state: &mut BattleState) -> TickFrame {
+        let mut frame = TickFrame::default();
+        count_down_timers(state, &mut frame);
+        frame
+    }
+
+    /// The step-4 calls, counted from 1, of the first `calls` in which the
+    /// unit `id` lost HP, each with the raw amount.
+    fn losses(state: &mut BattleState, id: u32, calls: u32) -> Vec<(u32, i32)> {
+        let mut lost = Vec::new();
+        for call in 1..=calls {
+            let before = of(state, id).hp;
+            step_4(state);
+            let after = of(state, id).hp;
+            if after != before {
+                lost.push((call, (before - after).raw()));
+            }
+        }
+        lost
+    }
+
+    #[test]
+    fn example_22_three_stacks_take_66_from_a_sentinel_each_15_ticks_eight_times() {
+        // 2,200 x 3 / 100 = 66, with the Sentinel's armour of 60 ignored.
+        let mut state = scene(vec![poisoned(FOE, UnitKind::Sentinel, 3, 120)]);
+
+        let lost = losses(&mut state, FOE, 119);
+        let expected: Vec<(u32, i32)> = (1..=7).map(|n| (15 * n, 66 * 65_536)).collect();
+        assert_eq!(lost, expected);
+        // One tick is left, and the stacks are still there.
+        assert_eq!(of(&state, FOE).poison_ticks, 1);
+        assert_eq!(of(&state, FOE).poison_stacks, 3);
+
+        // The eighth and last comes as the time reaches 0, with the stacks
+        // it had; then they are gone.
+        assert_eq!(losses(&mut state, FOE, 1), vec![(1, 66 * 65_536)]);
+        let sentinel = of(&state, FOE);
+        assert_eq!(sentinel.hp, whole(2_200 - 528));
+        assert_eq!(sentinel.poison_ticks, 0);
+        assert_eq!(sentinel.poison_stacks, 0);
+        // Who applied it stays written.
+        assert_eq!(sentinel.poison_by, UnitId(RANGER));
+        assert_eq!(sentinel.damage_soaked, raw_of(528));
+        assert_eq!(of(&state, RANGER).damage_dealt, raw_of(528));
+
+        // Nothing more happens.
+        assert_eq!(losses(&mut state, FOE, 40), vec![]);
+    }
+
+    #[test]
+    fn example_22_the_damage_is_maximum_hp_times_stacks_over_100() {
+        let first_loss = |kind: UnitKind, stacks: u8| {
+            let mut state = scene(vec![poisoned(FOE, kind, stacks, 1)]);
+            losses(&mut state, FOE, 1)
+        };
+        // A Sentinel of 2,200 HP with five stacks: 110.
+        assert_eq!(first_loss(UnitKind::Sentinel, 5), vec![(1, 110 * 65_536)]);
+        assert_eq!(first_loss(UnitKind::Sentinel, 1), vec![(1, 22 * 65_536)]);
+        // A Chaff of 110 HP with five stacks: 5.5, raw 360,448.
+        assert_eq!(first_loss(UnitKind::Chaff, 5), vec![(1, 360_448)]);
+        // A Striker of 600 HP with two: 12.
+        assert_eq!(first_loss(UnitKind::Striker, 2), vec![(1, 12 * 65_536)]);
+    }
+
+    #[test]
+    fn r8_11_poison_takes_a_share_of_the_maximum_hp_with_techs_not_of_the_hp_left() {
+        // A Striker with Hardened Frame has 720 HP: three stacks take 21.6,
+        // which is 720 x 65,536 x 3 / 100 = 1,415,577.6, truncated (R6.10).
+        let mut state = scene(vec![poisoned(FOE, UnitKind::Striker, 3, 1)]);
+        give_techs(&mut state, 1, UnitKind::Striker, &[Tech::HardenedFrame]);
+        state.units[2].hp = whole(100);
+        assert_eq!(losses(&mut state, FOE, 1), vec![(1, 1_415_577)]);
+    }
+
+    #[test]
+    fn example_22_a_new_stack_starts_the_time_again() {
+        // A third stack at tick T; a fourth lands in step 7 of tick T + 20.
+        let mut state = scene(vec![poisoned(FOE, UnitKind::Sentinel, 3, 120)]);
+        assert_eq!(losses(&mut state, FOE, 20), vec![(15, 66 * 65_536)]);
+        state.units[2].poison_stacks = 4;
+        state.units[2].poison_ticks = 120;
+
+        // 88 in ticks T + 35 to T + 140: calls 15 to 120 from here.
+        let lost = losses(&mut state, FOE, 130);
+        let expected: Vec<(u32, i32)> = (1..=8).map(|n| (15 * n, 88 * 65_536)).collect();
+        assert_eq!(lost, expected);
+        assert_eq!(of(&state, FOE).poison_stacks, 0);
+    }
+
+    #[test]
+    fn example_23_a_burn_takes_10_each_15_ticks_six_times_ignoring_armour() {
+        // A Sentinel has armour 60: the 10 is taken whole.
+        let mut state = scene(vec![burning(FOE, UnitKind::Sentinel, 90)]);
+
+        let lost = losses(&mut state, FOE, 130);
+
+        let expected: Vec<(u32, i32)> = (1..=6).map(|n| (15 * n, 10 * 65_536)).collect();
+        assert_eq!(lost, expected);
+        let sentinel = of(&state, FOE);
+        assert_eq!(sentinel.hp, whole(2_200 - 60));
+        assert_eq!(sentinel.burn_ticks, 0);
+        assert_eq!(sentinel.burn_by, UnitId(SKIRMISHER));
+        assert_eq!(of(&state, SKIRMISHER).damage_dealt, raw_of(60));
+        assert_eq!(of(&state, RANGER).damage_dealt, 0);
+    }
+
+    #[test]
+    fn example_23_a_new_burn_starts_the_time_again_and_takes_no_more_each_time() {
+        let mut state = scene(vec![burning(FOE, UnitKind::Sentinel, 90)]);
+        assert_eq!(
+            losses(&mut state, FOE, 40),
+            vec![(15, 10 * 65_536), (30, 10 * 65_536)]
+        );
+        assert_eq!(of(&state, FOE).burn_ticks, 50);
+        // Set burning again in step 7 of tick T + 40.
+        state.units[2].burn_ticks = 90;
+
+        // 10 in ticks T + 55 to T + 130: calls 15 to 90 from here.
+        let lost = losses(&mut state, FOE, 100);
+        let expected: Vec<(u32, i32)> = (1..=6).map(|n| (15 * n, 10 * 65_536)).collect();
+        assert_eq!(lost, expected);
+    }
+
+    #[test]
+    fn r8_11_poison_comes_before_burn_and_each_is_credited_to_its_own_unit() {
+        let mut state = scene(vec![Unit {
+            burn_ticks: 31,
+            burn_by: UnitId(SKIRMISHER),
+            ..poisoned(FOE, UnitKind::Sentinel, 2, 16)
+        }]);
+
+        let frame = step_4(&mut state);
+
+        let pos = point(800, 800);
+        assert_eq!(
+            frame.events,
+            vec![
+                BattleEvent::Hit {
+                    victim: UnitId(FOE),
+                    attacker: UnitId(RANGER),
+                    removed: whole(44),
+                    pos,
+                },
+                BattleEvent::Hit {
+                    victim: UnitId(FOE),
+                    attacker: UnitId(SKIRMISHER),
+                    removed: whole(10),
+                    pos,
+                },
+            ]
+        );
+        assert!(frame.deaths.is_empty());
+        assert_eq!(of(&state, RANGER).damage_dealt, raw_of(44));
+        assert_eq!(of(&state, SKIRMISHER).damage_dealt, raw_of(10));
+        let sentinel = of(&state, FOE);
+        assert_eq!(sentinel.damage_soaked, raw_of(54));
+        assert_eq!((sentinel.poison_ticks, sentinel.burn_ticks), (15, 30));
+    }
+
+    #[test]
+    fn r8_11_a_death_by_poison_joins_the_death_list_and_credits_a_dead_ranger() {
+        let mut state = scene(vec![
+            Unit {
+                hp: whole(5),
+                burn_ticks: 16,
+                burn_by: UnitId(SKIRMISHER),
+                ..poisoned(FOE, UnitKind::Chaff, 5, 31)
+            },
+            poisoned(FOE + 1, UnitKind::Sentinel, 1, 31),
+        ]);
+        // The Ranger died before its poison did its work.
+        state.units[0].alive = false;
+        state.units[0].hp = Fx::ZERO;
+
+        let frame = step_4(&mut state);
+
+        // 110 x 5 / 100 = 5.5, of which the Chaff had 5.
+        let chaff = of(&state, FOE);
+        assert!(!chaff.alive);
+        assert_eq!(chaff.hp, Fx::ZERO);
+        assert_eq!(chaff.damage_soaked, raw_of(5));
+        // Dead of the poison, it does not burn: its burn stays as it was.
+        assert_eq!(chaff.burn_ticks, 16);
+        assert_eq!(chaff.poison_ticks, 30);
+        let ranger = of(&state, RANGER);
+        assert_eq!(ranger.kills, 1);
+        assert_eq!(ranger.damage_dealt, raw_of(5 + 22));
+        assert_eq!(of(&state, SKIRMISHER).kills, 0);
+        assert_eq!(
+            frame.deaths,
+            vec![Death {
+                victim: UnitId(FOE),
+                killer: UnitId(RANGER),
+                by_death_throes: false,
+            }]
+        );
+        let pos = point(800, 800);
+        assert_eq!(
+            frame.events,
+            vec![
+                BattleEvent::Hit {
+                    victim: UnitId(FOE),
+                    attacker: UnitId(RANGER),
+                    removed: whole(5),
+                    pos,
+                },
+                BattleEvent::Died {
+                    victim: UnitId(FOE),
+                    killer: UnitId(RANGER),
+                    pos,
+                },
+                // The next unit in ID order follows.
+                BattleEvent::Hit {
+                    victim: UnitId(FOE + 1),
+                    attacker: UnitId(RANGER),
+                    removed: whole(22),
+                    pos,
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn r8_11_a_death_by_burn_credits_the_unit_that_set_it_burning_alive_or_not() {
+        for skirmisher_alive in [true, false] {
+            let mut state = scene(vec![Unit {
+                hp: whole(10),
+                ..burning(FOE, UnitKind::Striker, 46)
+            }]);
+            state.units[1].alive = skirmisher_alive;
+
+            let frame = step_4(&mut state);
+
+            assert!(!of(&state, FOE).alive);
+            assert_eq!(of(&state, SKIRMISHER).kills, 1);
+            assert_eq!(of(&state, SKIRMISHER).damage_dealt, raw_of(10));
+            assert_eq!(of(&state, RANGER).kills, 0);
+            assert_eq!(
+                frame.deaths,
+                vec![Death {
+                    victim: UnitId(FOE),
+                    killer: UnitId(SKIRMISHER),
+                    by_death_throes: false,
+                }]
+            );
+        }
+    }
+
+    #[test]
+    fn r8_11_between_two_multiples_of_15_the_statuses_only_count_down() {
+        let mut state = scene(vec![Unit {
+            burn_ticks: 44,
+            burn_by: UnitId(SKIRMISHER),
+            ..poisoned(FOE, UnitKind::Sentinel, 5, 107)
+        }]);
+        let mut expected = state.clone();
+        expected.units[2].poison_ticks = 106;
+        expected.units[2].burn_ticks = 43;
+
+        let frame = step_4(&mut state);
+
+        assert_eq!(state, expected);
+        assert!(frame.events.is_empty());
+    }
+
+    #[test]
+    fn r8_11_a_dead_units_poison_and_burn_do_not_count_down() {
+        let mut state = scene(vec![Unit {
+            alive: false,
+            hp: Fx::ZERO,
+            burn_ticks: 16,
+            burn_by: UnitId(SKIRMISHER),
+            ..poisoned(FOE, UnitKind::Sentinel, 5, 16)
+        }]);
+        let expected = state.clone();
+
+        let frame = step_4(&mut state);
+
+        assert_eq!(state, expected);
+        assert!(frame.events.is_empty());
+        assert!(frame.deaths.is_empty());
+    }
+
+    #[test]
+    fn r8_11_no_value_of_the_generator_is_used() {
+        let mut state = scene(vec![Unit {
+            burn_ticks: 16,
+            burn_by: UnitId(SKIRMISHER),
+            ..poisoned(FOE, UnitKind::Sentinel, 5, 16)
+        }]);
+        let rng = state.rng;
+        step_4(&mut state);
+        assert_eq!(state.rng, rng);
     }
 }

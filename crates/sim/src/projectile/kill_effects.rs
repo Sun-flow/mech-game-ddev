@@ -635,6 +635,11 @@ mod tests {
             damage_dealt: 0,
             damage_soaked: 0,
             kills: 0,
+            poison_stacks: 0,
+            poison_ticks: 0,
+            poison_by: UnitId::NONE,
+            burn_ticks: 0,
+            burn_by: UnitId::NONE,
         };
         assert_eq!(of(&state, SPAWN_1), chaff_at(SPAWN_1, point(510, 500)));
         assert_eq!(of(&state, SPAWN_2), chaff_at(SPAWN_2, point(490, 500)));

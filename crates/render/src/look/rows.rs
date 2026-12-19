@@ -46,6 +46,7 @@ static PROPORTIONS: Proportions = Proportions {
     health_bar_height: 1.0 / 4.0,
     health_bar_min_px: 3.0,
     health_bar_gap: 1.0 / 2.0,
+    status_mark: 2.0,
     splash_ring_ms: 300,
     death_mark_ms: 600,
     hit_flash_ms: 100,

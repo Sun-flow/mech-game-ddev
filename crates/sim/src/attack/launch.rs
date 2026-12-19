@@ -55,6 +55,8 @@ pub(crate) fn create_projectile(
         slows: has_tech(Tech::SlowShells),
         pierce_left: pass_through(unit.kind, has_tech(Tech::Pierce)),
         tested: Vec::new(),
+        poisons: has_tech(Tech::Toxin),
+        burns: has_tech(Tech::IncendiaryRounds),
     };
 
     state.next_projectile_id = state.next_projectile_id.saturating_add(1);
@@ -133,6 +135,8 @@ mod tests {
                 slows: false,
                 pierce_left: 0,
                 tested: Vec::new(),
+                poisons: false,
+                burns: false,
             }
         );
         assert_eq!(state.next_projectile_id, 2);

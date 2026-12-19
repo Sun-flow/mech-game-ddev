@@ -4,6 +4,7 @@
 mod delayed_blast;
 mod flight;
 mod kill_effects;
+mod status;
 
 pub(crate) use flight::absorb;
 pub(crate) use flight::fly_projectiles;

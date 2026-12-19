@@ -119,6 +119,8 @@ pub(super) mod testing {
             slows: false,
             pierce_left: 0,
             tested: Vec::new(),
+            poisons: false,
+            burns: false,
         }
     }
 }

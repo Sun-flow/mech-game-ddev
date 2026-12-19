@@ -179,6 +179,18 @@ pub struct Unit {
     pub damage_soaked: i64,
     /// Kills.
     pub kills: u32,
+    /// Stacks of poison, 0 to 5 (R8.11).
+    pub poison_stacks: u8,
+    /// Remaining ticks of those stacks.
+    pub poison_ticks: u16,
+    /// The unit whose shot gave the newest stack, credited with the poison's
+    /// damage, or [`UnitId::NONE`].
+    pub poison_by: UnitId,
+    /// Remaining ticks of its burn (R8.11).
+    pub burn_ticks: u16,
+    /// The unit whose shot set it burning last, credited with the burn's
+    /// damage, or [`UnitId::NONE`].
+    pub burn_by: UnitId,
 }
 
 impl Unit {
@@ -223,6 +235,11 @@ impl Unit {
             damage_dealt: 0,
             damage_soaked: 0,
             kills: 0,
+            poison_stacks: 0,
+            poison_ticks: 0,
+            poison_by: UnitId::NONE,
+            burn_ticks: 0,
+            burn_by: UnitId::NONE,
         }
     }
 }
@@ -257,6 +274,10 @@ pub struct Projectile {
     pub pierce_left: u8,
     /// The units it has already been tested against, in the order tested.
     pub tested: Vec<UnitId>,
+    /// Whether a hit may add a stack of poison (Toxin, R8.8).
+    pub poisons: bool,
+    /// Whether a hit may set the unit burning (Incendiary Rounds, R8.8).
+    pub burns: bool,
 }
 
 /// One delayed blast (section 6.5): the second blast of a pulse whose owner

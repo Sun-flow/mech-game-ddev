@@ -234,10 +234,12 @@ fn r8_32_a_kind_with_no_level_left_to_buy_continues_to_the_next_attempt() {
 
 #[test]
 fn r8_32_a_tech_owned_once_is_listed_while_it_has_a_level_to_buy() {
-    // The AI owns each Skirmisher tech once: Range and Armour have levels
-    // left, Entrench has none. Gold 3,000, budget 1,000.
-    // Attempt 1: d0 % 2 = 1, Skirmisher: [Range, Armour], cost 200 + 200 x
-    //   3 = 800; d1 % 2 = 1: Armour. Spent 800.
+    // The AI owns three Skirmisher techs once: Range and Armour have levels
+    // left, Entrench has none; Incendiary Rounds is not owned. Gold 3,000,
+    // budget 1,000.
+    // Attempt 1: d0 % 2 = 1, Skirmisher: [Range, Armour, Incendiary
+    //   Rounds], cost 200 + 200 x 3 = 800; d1 % 3 = 0: Range, its second
+    //   level. Spent 800.
     // Attempts 2 and 3: d2 and d3 % 2 = 1, Skirmisher: 800 + 1,000 > 1,000,
     //   continue; no tech is drawn.
     // Attempt 4: d4 % 2 = 0, Striker: 800 + 200 is not more than 1,000;
@@ -245,9 +247,10 @@ fn r8_32_a_tech_owned_once_is_listed_while_it_has_a_level_to_buy() {
     // Attempt 5: d6 % 2 = 1, Skirmisher: over the budget.
     let d = draws(2, 3, AI, 7);
     assert_eq!(
-        [d[0] % 2, d[1] % 2, d[2] % 2, d[3] % 2, d[4] % 2, d[6] % 2],
-        [1, 1, 1, 1, 0, 1]
+        [d[0] % 2, d[2] % 2, d[3] % 2, d[4] % 2, d[6] % 2],
+        [1, 1, 1, 0, 1]
     );
+    assert_eq!(d[1] % 3, 0);
     assert_eq!(d[5] % 6, 0);
     let mut state = strikers_and_skirmishers(3_000);
     give_techs(
@@ -262,7 +265,7 @@ fn r8_32_a_tech_owned_once_is_listed_while_it_has_a_level_to_buy() {
     assert_eq!(
         plan.techs,
         vec![
-            tech(UnitKind::Skirmisher, Tech::ArmourBoost),
+            tech(UnitKind::Skirmisher, Tech::RangeBoost),
             tech(UnitKind::Striker, Tech::RangeBoost),
         ]
     );

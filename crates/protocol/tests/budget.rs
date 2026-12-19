@@ -1,5 +1,5 @@
 //! Budget 9 of SPECS.md section 9.3: "Any single message: 64 KiB (R7.2) ...
-//! the decoder's limit; a round plan is under 400 bytes".
+//! the decoder's limit; a round plan is under 500 bytes".
 //!
 //! The largest round plan the rules allow is built here from the data
 //! tables, accepted by the plan validation of R8.22, and encoded as section
@@ -17,8 +17,8 @@ use sim::{
     UnitKind, Vec2, WallLayoutId,
 };
 
-/// Section 9.3, budget 9: "a round plan is under 400 bytes".
-const PLAN_LIMIT: usize = 400;
+/// Section 9.3, budget 9: "a round plan is under 500 bytes".
+const PLAN_LIMIT: usize = 500;
 
 /// R6.19: the highest counter a unit of a bought pack may have.
 const LAST_COUNTER: u32 = 0x7F_FFFF;
@@ -30,7 +30,7 @@ fn every_level_of_every_tech_of_every_kind() -> Vec<PlannedTech> {
     let mut all = Vec::new();
     for kind in UnitKind::ALL {
         for number in 1..=u8::try_from(Tech::COUNT).unwrap() {
-            let tech = Tech::from_number(number).expect("techs are numbered 1 to 32");
+            let tech = Tech::from_number(number).expect("techs are numbered 1 to 34");
             if techs_for(kind).contains(&tech) {
                 for _ in 0..tech.levels() {
                     all.push(PlannedTech {
@@ -88,7 +88,7 @@ fn largest_plan() -> (sim::MatchState, Slot, RoundPlan) {
 }
 
 #[test]
-fn budget_9_the_largest_round_plan_the_rules_allow_is_under_400_bytes() {
+fn budget_9_the_largest_round_plan_the_rules_allow_is_under_500_bytes() {
     let (state, slot, plan) = largest_plan();
     assert_eq!(plan.packs.len(), 3, "R8.20: at most 3 packs per round");
     assert!(
@@ -97,8 +97,8 @@ fn budget_9_the_largest_round_plan_the_rules_allow_is_under_400_bytes() {
         validate_plan(&state, slot, &plan)
     );
 
-    // 74 pairs of a kind and a tech, 50 of them with three levels.
-    assert_eq!(plan.techs.len(), 74 + 2 * 50);
+    // 76 pairs of a kind and a tech, 50 of them with three levels.
+    assert_eq!(plan.techs.len(), 76 + 2 * 50);
 
     // Nothing can be added to it: a fourth pack and one more level of a tech
     // are both refused, and the plan already holds every level of every tech

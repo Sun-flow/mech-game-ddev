@@ -152,6 +152,9 @@ pub struct Proportions {
     pub health_bar_min_px: f32,
     /// How far the health bar sits above the shape, in r: 1/2.
     pub health_bar_gap: f32,
+    /// The width and the height of the poison mark and of the burn mark at
+    /// the ends of the health bar, in heights of the bar: 2.
+    pub status_mark: f32,
     /// How long a splash ring is drawn, in milliseconds: 300.
     pub splash_ring_ms: u32,
     /// How long a death mark is drawn, in milliseconds: 600.
