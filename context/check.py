@@ -24,7 +24,10 @@ Added later:
   (17) this branch and another open branch both change the simulation:
        `Sim: yes` in the work file, or a change under crates/sim/src/
        (warnings)
-Checks 15 to 17 read only what the last `git fetch` brought.
+  (18) the files of patch-notes/ are named like log entries and hold valid
+       rows; a branch adds no row to an Unreleased section of PATCH_NOTES.md
+       (a release branch, `release-*`, is exempt)
+Checks 15 to 18 read only what the last `git fetch` brought.
 """
 
 import datetime
@@ -42,6 +45,7 @@ CLAIM_LINE = re.compile(r"^\s*-\s*Numbers:\s*(.*)$", re.MULTILINE)
 CLAIM_ID = re.compile(r"\b[AQ]\d+\b")
 SIM_LINE = re.compile(r"^\s*-\s*Sim:\s*(\w+)", re.MULTILINE)
 SIM_CODE = "crates/sim/src/"
+PATCH_NOTES_DIR = "patch-notes"
 CODE_BASENAMES = {"Cargo.toml", "Cargo.lock", "build.rs"}
 SPIKES_PREFIX = "spikes/"
 CONTEXT = "context"
@@ -891,6 +895,75 @@ def check_agent_pairs(failures):
         failures.append("(13) %s has no CLAUDE.md beside it" % path)
 
 
+def unreleased_rows(text):
+    """Check 18: the change rows of the Unreleased section of PATCH_NOTES.md."""
+    match = re.search(r"^## Unreleased\s*$", text or "", re.M)
+    if not match:
+        return set()
+    rest = text[match.end():]
+    end = re.search(r"^## ", rest, re.M)
+    body = rest[:end.start()] if end else rest
+    return {line.strip() for line in body.splitlines()
+            if line.startswith("| ") and not line.startswith(("| Type ", "| ---", "| Area "))}
+
+
+def fragment_findings(name, text):
+    """Check 18 on one file of patch-notes/: problem strings."""
+    if name == "README.md":
+        return []
+    if not LOG_NAME.match(name):
+        return ["is not named like a log entry, YYYY-MM-DD-HHMM-<slug>.md"]
+    release = load_release()
+    try:
+        changes, _issues = release.read_fragments([(name, text)])
+    except release.ReleaseError as error:
+        return [str(error)]
+    return [] if changes else ["holds no row under a `| Type | Area | Change |` header"]
+
+
+def load_release():
+    sys.dont_write_bytecode = True
+    here = os.path.dirname(os.path.abspath(__file__))
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import release
+    return release
+
+
+def check_patch_notes(default_branch, default_remote, failures):
+    """Check 18."""
+    for path in tracked_and_new_files(PATCH_NOTES_DIR + "/"):
+        if os.path.exists(path):
+            for problem in fragment_findings(os.path.basename(path), read(path)):
+                failures.append("(18) %s %s" % (path, problem))
+    here = current_branch()
+    if here == default_branch or here.startswith("release-") or not os.path.exists("PATCH_NOTES.md"):
+        return
+    base = git("merge-base", default_remote, "HEAD", check=False).strip()
+    if not base:
+        return
+    added = unreleased_rows(read("PATCH_NOTES.md")) - unreleased_rows(
+        git("show", "%s:PATCH_NOTES.md" % base, check=False))
+    if added:
+        failures.append(
+            "(18) PATCH_NOTES.md: this branch adds %d row(s) to Unreleased; put them in a file of "
+            "%s/ named like your log entry instead (%s/README.md)" % (len(added), PATCH_NOTES_DIR, PATCH_NOTES_DIR))
+
+
+def open_question_count():
+    """How many Q rows the Open section of open-questions.md holds."""
+    path = "context/open-questions.md"
+    if not os.path.exists(path):
+        return 0
+    text = read(path)
+    match = re.search(r"^## Open\s*$", text, re.M)
+    if not match:
+        return 0
+    rest = text[match.end():]
+    end = re.search(r"^## ", rest, re.M)
+    return len(rows_with_letters(rest[:end.start()] if end else rest, "Q"))
+
+
 def check_union_files(failures):
     """Check 14."""
     for path in UNION_FILES:
@@ -1047,11 +1120,13 @@ def main():
     next_numbers = check_claims(default_branch, default_remote, failures, warnings)
     check_overlap(default_branch, default_remote, warnings)
     check_sim(default_branch, default_remote, warnings)
+    check_patch_notes(default_branch, default_remote, failures)
 
     print("Unmerged remote branches (as of the last fetch):")
     in_flight = branches_in_flight(default_branch, default_remote)
     print("\n".join(in_flight) if in_flight else "  none")
     print(next_numbers)
+    print("Open questions waiting on treemom: %d" % open_question_count())
     print()
     if always_read:
         print("Read by every session (words of limit):")

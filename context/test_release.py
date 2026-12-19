@@ -41,7 +41,8 @@ class PatchNotesTest(unittest.TestCase):
         )
         self.assertIn("| Changed | Match | Every player in a match needs 0.5.0. |", section)
         self.assertIn("A 0.4.0 player and a 0.5.0 player cannot play each other.", section)
-        self.assertIn("## Unreleased\n\n| Type | Area | Change |\n| --- | --- | --- |\n\n## 0.5.0", text)
+        self.assertNotIn("## Unreleased", text)
+        self.assertIn("Intro.\n\n## 0.5.0 (2026-12-16)", text)
         self.assertIn("## 0.4.0 (2026-12-14)\n\nOld.", text)
 
     def test_known_issues_written_ahead_are_kept(self):
@@ -55,6 +56,41 @@ class PatchNotesTest(unittest.TestCase):
         )
         self.assertIn("| Online | Breaks in 0.5.0. | None. |", section)
         self.assertNotIn("still apply", section)
+
+    def test_rows_from_patch_notes_files_join_the_unreleased_rows(self):
+        fragments = [
+            ("2026-12-19-1200-a.md", "# A\n\n" + release.TABLE_HEAD + "\n| Fixed | Units | A unit fix. |\n"),
+            ("2026-12-19-1300-b.md", release.TABLE_HEAD + "\n| New | Techs | A tech. |\n\n"
+             "| Area | Issue | Workaround |\n| --- | --- | --- |\n| Units | Odd in this version. | None. |\n"),
+        ]
+        text = release.roll_patch_notes(NOTES, "0.4.0", "0.5.0", "2026-12-16", None, fragments)
+        section = release.version_section(text, "0.5.0")
+        rows = [line.split("|")[1].strip() for line in section.splitlines()
+                if line.startswith("| ") and "---" not in line and "Type" not in line][:6]
+        self.assertEqual(rows, ["New", "New", "Changed", "Changed", "Fixed", "Fixed"])
+        self.assertLess(section.index("| Fixed | Online |"), section.index("| Fixed | Units |"))
+        self.assertIn("| Units | Odd in 0.5.0. | None. |", section)
+        self.assertIn("still apply", section)
+
+    def test_patch_notes_files_alone_need_no_unreleased_section(self):
+        notes = NOTES.split("## Unreleased")[0] + "## 0.4.0" + NOTES.split("## 0.4.0")[1]
+        fragments = [("x.md", release.TABLE_HEAD + "\n| Changed | Balance | Chaff HP 100 to 110. |\n")]
+        text = release.roll_patch_notes(notes, "0.4.0", "0.5.0", "2026-12-16", None, fragments)
+        self.assertIn("Intro.\n\n## 0.5.0 (2026-12-16)", text)
+        self.assertIn("| Changed | Balance | Chaff HP 100 to 110. |", text)
+        self.assertIn("## 0.4.0 (2026-12-14)\n\nOld.", text)
+        with self.assertRaises(release.ReleaseError):
+            release.roll_patch_notes(notes, "0.4.0", "0.5.0", "2026-12-16", None, [])
+
+    def test_a_bad_row_in_a_patch_notes_file_is_refused(self):
+        for row in ("| Tweaked | Units | x |", "| New | Weather | x |", "| New | Units |"):
+            with self.assertRaises(release.ReleaseError):
+                release.read_fragments([("x.md", release.TABLE_HEAD + "\n" + row + "\n")])
+
+    def test_pending_lists_both_sources_in_type_order(self):
+        table = release.pending_table(NOTES, [("x.md", release.TABLE_HEAD + "\n| New | Techs | A tech. |\n")])
+        kinds = [line.split("|")[1].strip() for line in table.splitlines()[2:]]
+        self.assertEqual(kinds, ["New", "New", "Changed", "Changed", "Fixed"])
 
     def test_an_empty_unreleased_section_is_refused(self):
         empty = NOTES.split("| Fixed")[0] + "\n## 0.4.0 (2026-12-14)\n"

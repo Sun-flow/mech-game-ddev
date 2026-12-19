@@ -396,5 +396,24 @@ class ParallelBranchTest(unittest.TestCase):
         self.assertIn("does not say `Sim: yes`", warnings[0])
 
 
+class PatchNotesTest(unittest.TestCase):
+    HEAD = "| Type | Area | Change |\n| --- | --- | --- |\n"
+
+    def test_unreleased_rows_leave_out_headers_and_other_sections(self):
+        text = ("## Unreleased\n\n" + self.HEAD + "| New | Units | A. |\n\n## 0.5.0 (2026-12-16)\n\n"
+                + self.HEAD + "| New | Units | B. |\n")
+        self.assertEqual(check.unreleased_rows(text), {"| New | Units | A. |"})
+        self.assertEqual(check.unreleased_rows("## 0.5.0 (d)\n"), set())
+
+    def test_fragment_findings(self):
+        good = self.HEAD + "| Fixed | Screens | A fix. |\n"
+        self.assertEqual(check.fragment_findings("2026-12-19-1200-a-fix.md", good), [])
+        self.assertEqual(check.fragment_findings("README.md", "anything"), [])
+        self.assertIn("named like a log entry", check.fragment_findings("fix.md", good)[0])
+        self.assertIn("no row", check.fragment_findings("2026-12-19-1200-a.md", "nothing\n")[0])
+        self.assertIn("area", check.fragment_findings(
+            "2026-12-19-1200-a.md", self.HEAD + "| Fixed | Weather | x |\n")[0])
+
+
 if __name__ == "__main__":
     unittest.main()

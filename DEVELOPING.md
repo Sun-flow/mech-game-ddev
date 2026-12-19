@@ -77,14 +77,14 @@ One Cargo workspace (`SPECS.md` section 5.1):
 
 A release is built and published by GitHub Actions ([`.github/workflows/release.yml`](.github/workflows/release.yml), `SPECS.md` 13.9) and is a zip per system holding the program and [`release/README.txt`](release/README.txt). VERSION is the version of the `game` package. On Windows the C runtime is linked statically, by [`.cargo/config.toml`](.cargo/config.toml); Windows builds are not signed in the first milestone, which the README in the zip explains.
 
-1. Make sure the **Unreleased** section of [`PATCH_NOTES.md`](PATCH_NOTES.md) holds every change players will see, following the rules at the top of that file.
+1. Make sure [`patch-notes/`](patch-notes/README.md) holds every change players will see, one file per merged piece of work, following the rules at the top of [`PATCH_NOTES.md`](PATCH_NOTES.md). `python3 context/release.py pending` prints the rows the release will list.
 2. Make the release pull request from the newest `main`:
 
    ```bash
    python3 context/release.py prepare 0.5.1 --summary "The fifth playtest build: what it brings."
    ```
 
-   It raises the version in `Cargo.toml` and `Cargo.lock`, moves the Unreleased rows under `## 0.5.1 (date)` (New, then Changed, Fixed, Removed) with the usual Known issues for a new version, and changes the version in `README.md`, `release/README.txt` and `context/status.md`. It writes the record `context/releases/0.5.1.md` and a log entry, runs `context/check.py`, pushes the branch `release-0.5.1` and opens the pull request with `gh` (or prints its link). `--no-push` stops before pushing; `--final-review "pass | sections B and E"` fills the record's final-review row.
+   It raises the version in `Cargo.toml` and `Cargo.lock`, gathers the rows of `patch-notes/` (and any left in an Unreleased section) under `## 0.5.1 (date)` (New, then Changed, Fixed, Removed) with the usual Known issues for a new version and deletes those files, and changes the version in `README.md`, `release/README.txt` and `context/status.md`. It writes the record `context/releases/0.5.1.md` and a log entry, runs `context/check.py`, pushes the branch `release-0.5.1` and opens the pull request with `gh` (or prints its link). `--no-push` stops before pushing; `--final-review "pass | sections B and E"` fills the record's final-review row.
 3. Read the pull request, change any wording in it, and merge it once CI passes.
 4. Push the tag:
 
