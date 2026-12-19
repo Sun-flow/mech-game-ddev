@@ -1166,6 +1166,39 @@ pub(crate) fn hold_first_focus(ctx: &egui::Context, id: Id, opens: bool, first: 
     }
 }
 
+/// The shell of a question over the screen, which the two dialogs share
+/// ([`confirmation_dialog`] and the screens' own
+/// [`dialog`](super::controls::dialog)): the screen behind is dimmed and
+/// takes no input, and Tab stays inside (W6). It shows `message` and, under
+/// it, what `buttons` adds, which is told whether the dialog opens this
+/// frame and returns the answer a button gave; Escape answers `on_escape`.
+/// It sets the frame's `menu_open`, so no action reaches the game. Once
+/// there is an answer the dialog is forgotten and focus goes back to what
+/// opened it (R11.6).
+pub(crate) fn question_over_screen<T>(
+    context: &mut ScreenContext<'_, '_>,
+    id: Id,
+    message: &str,
+    on_escape: T,
+    buttons: impl FnOnce(&mut Ui, bool) -> Option<T>,
+) -> Option<T> {
+    let ctx = context.egui.clone();
+    let (opens, opener) = opening(&ctx, id);
+    context.out.menu_open = true;
+    let escape = focus::take_escape(&ctx);
+    let modal = egui::Modal::new(id).show(&ctx, |ui| {
+        ui.set_max_width(480.0);
+        ui.label(message);
+        ui.add_space(ITEM_SPACING_POINTS);
+        buttons(ui, opens)
+    });
+    let answer = modal.inner.or(escape.then_some(on_escape));
+    if answer.is_some() {
+        closed(&ctx, id, opener);
+    }
+    answer
+}
+
 /// A confirmation over the screen (section 10.10, "Confirming"): the
 /// question, the action's button and Cancel, with focus on Cancel when it
 /// opens. Tab stays inside it, the screen behind is dimmed and takes no
@@ -1179,35 +1212,23 @@ pub(crate) fn confirmation_dialog(
     question: &str,
     action: &str,
 ) -> Answer {
-    let ctx = context.egui.clone();
     let id = Id::unique(("confirmation_dialog", id_salt));
-    let (opens, opener) = opening(&ctx, id);
-    context.out.menu_open = true;
-    let escape = focus::take_escape(&ctx);
-    let modal = egui::Modal::new(id).show(&ctx, |ui| {
-        ui.set_max_width(480.0);
-        ui.label(question);
-        ui.add_space(ITEM_SPACING_POINTS);
+    let answer = question_over_screen(context, id, question, Answer::Cancelled, |ui, opens| {
         ui.horizontal(|ui| {
             let confirm = ui.button(action);
             let cancel = ui.button(text(&CANCEL));
             hold_first_focus(ui.ctx(), id, opens, &cancel);
-            (confirm.clicked(), cancel.clicked())
+            if confirm.clicked() {
+                Some(Answer::Confirmed)
+            } else if cancel.clicked() {
+                Some(Answer::Cancelled)
+            } else {
+                None
+            }
         })
         .inner
     });
-    let (confirmed, cancelled) = modal.inner;
-    let answer = if confirmed {
-        Answer::Confirmed
-    } else if cancelled || escape {
-        Answer::Cancelled
-    } else {
-        Answer::Waiting
-    };
-    if answer != Answer::Waiting {
-        closed(&ctx, id, opener);
-    }
-    answer
+    answer.unwrap_or(Answer::Waiting)
 }
 
 /// The size of an icon button, such as Mute, in points: square, as high as

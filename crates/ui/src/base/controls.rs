@@ -18,7 +18,7 @@ use super::focus;
 use super::pieces;
 use super::theme::{
     BODY_POINTS, COLOURS, CONTROL_HEIGHT_POINTS, CONTROL_OUTLINE, CORNER_RADIUS_POINTS,
-    HEADING_POINTS, ITEM_SPACING_POINTS, OUTLINE_POINTS, colour, font,
+    HEADING_POINTS, OUTLINE_POINTS, colour, font,
 };
 
 /// Which way a value moves.
@@ -164,19 +164,13 @@ pub(crate) fn dialog(
 ) -> Option<usize> {
     let ctx = context.egui.clone();
     let id = Id::unique(("screens_dialog", id_salt));
-    let (opens, opener) = pieces::opening(&ctx, id);
-    // Focus goes to the safe button when the dialog opens. A mouse click
-    // that opens the dialog takes focus away again in the same frame (the
-    // click lands outside the new button), so the request is repeated until
-    // the button has held focus once.
     let settled_id = id.with("settled");
-    let settled = !opens && ctx.data(|data| data.get_temp::<bool>(settled_id).unwrap_or(false));
-    context.out.menu_open = true;
-    let escape = focus::take_escape(&ctx);
-    let modal = egui::Modal::new(id).show(&ctx, |ui| {
-        ui.set_max_width(480.0);
-        ui.label(message);
-        ui.add_space(ITEM_SPACING_POINTS);
+    let answer = pieces::question_over_screen(context, id, message, safe, |ui, opens| {
+        // Focus goes to the safe button when the dialog opens. A mouse
+        // click that opens the dialog takes focus away again in the same
+        // frame (the click lands outside the new button), so the request is
+        // repeated until the button has held focus once.
+        let settled = !opens && ui.data(|data| data.get_temp::<bool>(settled_id).unwrap_or(false));
         ui.horizontal_wrapped(|ui| {
             let mut pressed = None;
             for (index, words) in buttons.iter().enumerate() {
@@ -197,10 +191,8 @@ pub(crate) fn dialog(
         })
         .inner
     });
-    let answer = modal.inner.or(escape.then_some(safe));
     if answer.is_some() {
         ctx.data_mut(|data| data.remove::<bool>(settled_id));
-        pieces::closed(&ctx, id, opener);
     }
     answer
 }
