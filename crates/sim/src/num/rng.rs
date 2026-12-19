@@ -19,14 +19,10 @@ impl Rng {
 
     /// R6.23: seed the four words from a 64-bit seed with SplitMix64.
     pub fn from_seed(seed: u64) -> Rng {
-        let mut z = seed;
+        let mut state = seed;
         let mut s = [0_u64; 4];
         for word in &mut s {
-            z = z.wrapping_add(0x9E37_79B9_7F4A_7C15);
-            let mut x = z;
-            x = (x ^ (x >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-            x = (x ^ (x >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-            *word = x ^ (x >> 31);
+            *word = split_mix_64(&mut state);
         }
         Rng { s }
     }
@@ -50,6 +46,18 @@ impl Rng {
     pub(crate) fn chance(&mut self, n: u32) -> bool {
         (self.next_u64() >> 40) < u64::from(n)
     }
+}
+
+/// One step of SplitMix64: advances `state` and gives the next value. All
+/// of its arithmetic wraps at 64 bits. R6.23 seeds the generator with four
+/// of these; the seeded random sources of the tests of `session` and `game`
+/// draw their bytes from it.
+pub fn split_mix_64(state: &mut u64) -> u64 {
+    *state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
+    let mut x = *state;
+    x = (x ^ (x >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    x = (x ^ (x >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    x ^ (x >> 31)
 }
 
 #[cfg(test)]
