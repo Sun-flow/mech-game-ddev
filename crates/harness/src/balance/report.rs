@@ -345,25 +345,29 @@ fn tech_table(out: &mut String, suite: &Suite, summaries: &[MatchupSummary]) {
     table.write_to(out);
 }
 
-/// Per kind over every battle of the suite: what its units did for their
-/// gold.
-fn kind_table(out: &mut String, results: &[BattleResult]) {
-    #[derive(Default, Clone, Copy)]
-    struct Sum {
-        sides: u64,
-        gold: u64,
-        units: u64,
-        damage: i64,
-        soaked: i64,
-        kills: u64,
-        alive_ticks: u64,
-        value_left_milli: u64,
-        side_points: u64,
-        gold_share_permille: u64,
-        damage_share_permille: u64,
-        soak_share_permille: u64,
-    }
-    let mut sums = [Sum::default(); UnitKind::COUNT];
+/// What one kind did over every battle of a suite, summed over the sides
+/// that fielded it.
+#[derive(Default, Clone, Copy)]
+struct KindSum {
+    sides: u64,
+    gold: u64,
+    units: u64,
+    damage: i64,
+    soaked: i64,
+    kills: u64,
+    alive_ticks: u64,
+    value_left_milli: u64,
+    side_points: u64,
+    gold_share_permille: u64,
+    damage_share_permille: u64,
+    soak_share_permille: u64,
+}
+
+/// The sums of every kind, in table order: each side of each battle adds
+/// its tally of a kind it paid gold for, the side's points, and the kind's
+/// shares of the side's pack gold, damage dealt and damage taken.
+fn kind_sums(results: &[BattleResult]) -> [KindSum; UnitKind::COUNT] {
+    let mut sums = [KindSum::default(); UnitKind::COUNT];
     for r in results {
         for (side, points) in [
             (&r.a, r.outcome.a_points()),
@@ -394,6 +398,13 @@ fn kind_table(out: &mut String, results: &[BattleResult]) {
             }
         }
     }
+    sums
+}
+
+/// Per kind over every battle of the suite: what its units did for their
+/// gold.
+fn kind_table(out: &mut String, results: &[BattleResult]) {
+    let sums = kind_sums(results);
     let _ = writeln!(
         out,
         "## Kinds\n\nOver every battle of the suite. Per 100 gold: of the kind's packs. DPS: damage per second of one living unit. Value left: of the kind's gold, at the end. Win %: of the sides that fielded the kind. Damage and soak share: the kind's share of its side's damage dealt and taken, divided by its share of the side's pack gold, in hundredths (100 = its fair share).\n"
