@@ -430,10 +430,7 @@ pub(super) fn paint_focus_line(
     let base = [tip[0] - along[0] * arrow, tip[1] - along[1] * arrow];
     let colour = Rgba::opaque(colour);
     let width = canvas.px(FOCUS_WIDTH + FOCUS_WIDTH_PER_SHARE * share.clamp(0.0, 1.0));
-    let dash = Dash {
-        on: canvas.exact_px(FOCUS_DASH.on),
-        off: canvas.exact_px(FOCUS_DASH.off),
-    };
+    let dash = canvas.dash(FOCUS_DASH);
     canvas.dashed_line(from.centre, base, width, dash, colour);
     let half = canvas.exact_px(ARROW_WIDTH) / 2.0;
     let normal = [-along[1] * half, along[0] * half];
@@ -488,10 +485,7 @@ fn paint_mark(
     screen_box: &ScreenBox,
 ) {
     let (pad, width) = (canvas.exact_px(MARK_PAD), canvas.px(MARK_WIDTH));
-    let dash = Dash {
-        on: canvas.exact_px(INVALID_DASH.on),
-        off: canvas.exact_px(INVALID_DASH.off),
-    };
+    let dash = canvas.dash(INVALID_DASH);
     match style {
         PackStyle::Plain => {}
         PackStyle::Movable => {
@@ -510,10 +504,7 @@ fn paint_mark(
 /// The cross of an invalid spot, upright on the screen, at `centre`.
 fn paint_cross(canvas: &mut Canvas, centre: [f32; 2]) {
     let (half, width) = (canvas.exact_px(CROSS_SIZE) / 2.0, canvas.px(CROSS_WIDTH));
-    let colour = Rgba::opaque(world_colours().light);
-    let [x, y] = centre;
-    canvas.line([x - half, y - half], [x + half, y + half], width, colour);
-    canvas.line([x - half, y + half], [x + half, y - half], width, colour);
+    canvas.cross(centre, half, width, Rgba::opaque(world_colours().light));
 }
 
 /// Section 10.5: the selection, "as corner brackets around the pack's box,
@@ -544,10 +535,7 @@ fn paint_brackets(canvas: &mut Canvas, screen_box: &ScreenBox, colour: Rgb) {
 /// colour, each `(centre, radius)` in physical pixels; where they overlap
 /// only their outer edge is drawn.
 pub(super) fn paint_range_circles(canvas: &mut Canvas, circles: &[([f32; 2], f32)]) {
-    let dash = Dash {
-        on: canvas.exact_px(RANGE_DASH.on),
-        off: canvas.exact_px(RANGE_DASH.off),
-    };
+    let dash = canvas.dash(RANGE_DASH);
     let width = canvas.px(RANGE_WIDTH);
     let colour = Rgba::translucent(world_colours().light, RANGE_OPACITY);
     canvas.dashed_outline(circles, width, dash, colour);
