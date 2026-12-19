@@ -214,17 +214,24 @@ pub fn file_plan(slot: u8, round: u32, plan: &RoundPlan) -> FilePlan {
     file_plan_bytes(slot, round, encode_round_plan(plan))
 }
 
+/// The seat of `slot` as a match file holds it when no player chose a
+/// team, a colour or a name: its own team, the colour after its slot's
+/// number, no name.
+pub fn seat(slot: u8, kind: SeatKind, builder: AiBuilder) -> FileSeat {
+    FileSeat {
+        slot,
+        team: slot,
+        kind,
+        colour: slot + 1,
+        builder,
+        name: String::new(),
+    }
+}
+
 /// The seats of a duel: slot 0 and slot 1, teams 0 and 1, both people.
 pub fn people() -> Vec<FileSeat> {
     (0..2)
-        .map(|slot| FileSeat {
-            slot,
-            team: slot,
-            kind: SeatKind::Person,
-            colour: slot + 1,
-            builder: AiBuilder::Random,
-            name: String::new(),
-        })
+        .map(|slot| seat(slot, SeatKind::Person, AiBuilder::Random))
         .collect()
 }
 
@@ -312,21 +319,27 @@ impl Fought {
 
     /// The `result` line of this battle with the life points `lp`.
     pub fn result_line(&self, round: u32, attempt: u8, lp: &[i32]) -> String {
-        let outcome = match self.result.outcome {
-            RoundOutcome::Win => "win",
-            RoundOutcome::Draw => "draw",
-            RoundOutcome::Timeout => "timeout",
-        };
-        let winner = self
-            .result
-            .winner_team
-            .map_or_else(|| "-".to_string(), |team| team.0.to_string());
         let lp: Vec<String> = lp.iter().map(i32::to_string).collect();
         format!(
-            "result {round} {attempt} {outcome} {winner} {}\n",
+            "result {round} {attempt} {} {}\n",
+            outcome_and_winner(&self.result),
             lp.join(" ")
         )
     }
+}
+
+/// The words of a result as `run` prints them: the outcome and the winning
+/// team, or `-` for none (section 13.5).
+pub fn outcome_and_winner(result: &RoundResult) -> String {
+    let outcome = match result.outcome {
+        RoundOutcome::Win => "win",
+        RoundOutcome::Draw => "draw",
+        RoundOutcome::Timeout => "timeout",
+    };
+    let winner = result
+        .winner_team
+        .map_or_else(|| "-".to_string(), |team| team.0.to_string());
+    format!("{outcome} {winner}")
 }
 
 /// Runs `battle` to its end, taking the digests of R6.28: tick 0, after

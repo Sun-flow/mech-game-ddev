@@ -15,30 +15,16 @@ mod common;
 mod support;
 
 use common::{
-    battle_of, duel_file, fight, file_plan, file_plan_bytes, played_on, round_1_plan, round_2_plan,
-    state_after_round_1_plans, stdout_of, write_match_file,
+    battle_of, duel_file, fight, file_plan, file_plan_bytes, outcome_and_winner, played_on,
+    round_1_plan, round_2_plan, state_after_round_1_plans, stdout_of, write_match_file,
 };
 use protocol::event::PairingBoard;
 use protocol::hash::{round_digest, to_hex};
 use protocol::match_file::{AttemptStatus, FileAttempt, FileRound};
 use protocol::{MatchFile, StateDigest};
 use session::replay::{BattleRun, Stepper, stop_tick};
-use sim::rules::{RoundOutcome, RoundResult, apply_plan, apply_round_result, begin_round};
+use sim::rules::{apply_plan, apply_round_result, begin_round};
 use sim::{BattleState, LayoutId, Slot, UnitKind};
-
-/// The words of a result as `run` prints them: the outcome and the
-/// winning team (section 13.5).
-fn outcome_and_winner(result: &RoundResult) -> String {
-    let outcome = match result.outcome {
-        RoundOutcome::Win => "win",
-        RoundOutcome::Draw => "draw",
-        RoundOutcome::Timeout => "timeout",
-    };
-    let winner = result
-        .winner_team
-        .map_or_else(|| "-".to_string(), |team| team.0.to_string());
-    format!("{outcome} {winner}")
-}
 
 /// Runs `run` to its end, or to the tick an attempt that never finished
 /// had reached, and gives its `digest` lines: one at each tick of R6.28,

@@ -10,7 +10,7 @@
 mod common;
 
 use common::{
-    fight, fresh_path, harness, lines_of, played_on, stdout_of, verify, write_match_file,
+    fight, fresh_path, harness, lines_of, played_on, seat, stdout_of, verify, write_match_file,
 };
 use protocol::hash::{round_seed, to_hex};
 use protocol::match_file::{AttemptStatus, FileEndReason, FileSeat, MatchOutcome, NOBODY};
@@ -26,17 +26,13 @@ use sim::{LayoutId, Slot, UnitKind, WallLayoutId};
 /// the seats with an even slot use A and those with an odd slot B".
 fn ai_seats(count: u8) -> Vec<FileSeat> {
     (0..count)
-        .map(|slot| FileSeat {
-            slot,
-            team: slot,
-            kind: SeatKind::Ai,
-            colour: slot + 1,
-            name: String::new(),
-            builder: if slot % 2 == 0 {
+        .map(|slot| {
+            let builder = if slot % 2 == 0 {
                 AiBuilder::Random
             } else {
                 AiBuilder::CounterPicking
-            },
+            };
+            seat(slot, SeatKind::Ai, builder)
         })
         .collect()
 }

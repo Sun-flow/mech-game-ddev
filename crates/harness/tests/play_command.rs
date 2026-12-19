@@ -5,11 +5,9 @@
 
 mod common;
 
-use common::{VERSION, fresh_path, harness, temp_path, usage_of};
+use common::{VERSION, fresh_path, harness, seat, temp_path, usage_of};
 use protocol::hash::random_wall_layout;
-use protocol::match_file::{
-    AttemptStatus, FileEndReason, FileSeat, MatchOutcome, NOBODY, decode_match_file,
-};
+use protocol::match_file::{AttemptStatus, FileEndReason, MatchOutcome, NOBODY, decode_match_file};
 use protocol::message::{AiBuilder, MatchSettings, SeatKind};
 use protocol::{MatchFile, MatchId, Nonce};
 use sim::{LayoutId, Rng};
@@ -85,14 +83,7 @@ fn section_13_5_play_writes_the_match_file_of_two_ai_seats() {
         }
     );
     assert_eq!(file.walls_in_use, random_wall_layout(LayoutId::Duel, &id).0);
-    let seat = |slot: u8, builder| FileSeat {
-        slot,
-        team: slot,
-        kind: SeatKind::Ai,
-        colour: slot + 1,
-        builder,
-        name: String::new(),
-    };
+    let seat = |slot: u8, builder| seat(slot, SeatKind::Ai, builder);
     assert_eq!(
         file.seats,
         vec![
