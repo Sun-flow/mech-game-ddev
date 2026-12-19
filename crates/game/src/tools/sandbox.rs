@@ -70,6 +70,8 @@ pub fn build_battle(setup: &SandboxSetup) -> (MatchState, BattleState) {
                         rotated: planned.rotated,
                         first_unit_id: planned.first_unit_id,
                         round: SANDBOX_ROUND,
+                        level: 1,
+                        xp: 0,
                     })
                 })
                 .collect();

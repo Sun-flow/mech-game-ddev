@@ -1,6 +1,7 @@
 //! The round plan: validating, applying and placing (SPECS.md rules R8.21 to
 //! R8.24).
 
+use super::experience::{LevelledPack, check_levels, levels_cost};
 use super::{MatchState, OwnedTech, PlacedPack, PlayerState, is_banned, tech_cost};
 use crate::data::{Tech, UnitKind, WallLayoutId, layout, pack, wall_layout};
 use crate::field::blocked_rect;
@@ -17,6 +18,9 @@ pub struct RoundPlan {
     pub packs: Vec<PlannedPack>,
     /// The techs bought this round, in purchase order.
     pub techs: Vec<PlannedTech>,
+    /// The packs levelled this round, in purchase order, each named by its
+    /// `first_unit_id`; a pack may appear more than once (R17.10).
+    pub levels: Vec<UnitId>,
 }
 
 /// One pack of a round plan (R8.21).
@@ -47,14 +51,14 @@ pub struct PlannedTech {
 pub struct PlanError {
     /// What failed.
     pub fault: PlanFault,
-    /// The index of the failing entry in `packs` or `techs` (or in the ban
-    /// list), or `None` when the failure is not about one entry.
+    /// The index of the failing entry in `packs`, `techs` or `levels` (or in
+    /// the ban list), or `None` when the failure is not about one entry.
     pub index: Option<u32>,
 }
 
 /// The checks of R8.22 and R8.29, in the order R8.22 makes them. The event
 /// log names them `pack_count`, `kind`, `unit_id`, `placement`, `tech`,
-/// `gold` and `ban_list` (section 13.2).
+/// `level`, `gold` and `ban_list` (section 13.2).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum PlanFault {
     /// R8.22 step 1: more than 3 packs.
@@ -68,7 +72,11 @@ pub enum PlanFault {
     Placement(PlacementFault),
     /// R8.22 step 4: a tech that cannot be bought.
     Tech(TechFault),
-    /// R8.22 step 5: the packs and techs cost more than the player's gold.
+    /// R8.22, the step between 4 and 5: a level that cannot be bought
+    /// (R17.10).
+    Level(LevelFault),
+    /// R8.22 step 5: the packs, techs and levels cost more than the player's
+    /// gold.
     Gold,
     /// R8.29: a ban list with more than 2 entries, a repeated kind or an
     /// unknown kind.
@@ -97,6 +105,16 @@ pub enum TechFault {
     AlreadyOwned,
 }
 
+/// Why a level cannot be bought (R17.10; R8.22, the step between 4 and 5).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum LevelFault {
+    /// The entry names no pack the player placed in an earlier round.
+    NoSuchPack,
+    /// The pack's `xp` is below its threshold, counting the entries before
+    /// it.
+    NotEnoughXp,
+}
+
 /// R8.22: checks the plan of the player in `slot` against the match state,
 /// in the order of the rule, and rejects it at the first failure. On success
 /// it returns the player's gold after the round. An empty plan is valid. The
@@ -115,6 +133,12 @@ pub fn apply_plan(state: &mut MatchState, slot: Slot, plan: &RoundPlan) -> Resul
     player.gold = accepted.gold_after;
     player.next_unit_counter = accepted.next_unit_counter;
     player.techs.extend_from_slice(&accepted.techs);
+    for levelled in &accepted.levelled {
+        if let Some(placed) = player.packs.get_mut(levelled.index) {
+            placed.level = levelled.level;
+            placed.xp = levelled.xp;
+        }
+    }
     player.packs.extend_from_slice(&accepted.packs);
     for placed in &accepted.packs {
         // Looking the totals up is what creates them, at zero.
@@ -148,20 +172,25 @@ struct AcceptedPlan {
     packs: Vec<PlacedPack>,
     /// The plan's techs as the match state keeps them, in purchase order.
     techs: Vec<OwnedTech>,
+    /// The packs of earlier rounds the plan levels, each once, with the
+    /// level and the experience it has after the plan's levels (R17.10).
+    levelled: Vec<LevelledPack>,
     /// The player's next free unit counter after the plan's packs.
     next_unit_counter: u32,
     /// The player's gold after the round.
     gold_after: u32,
 }
 
-/// R8.22: the five checks, in the rule's order.
+/// R8.22: the five checks, and the levels between 4 and 5, in the rule's
+/// order.
 fn check_plan(state: &MatchState, slot: Slot, plan: &RoundPlan) -> Result<AcceptedPlan, PlanError> {
     let player = state.player(slot).ok_or(NO_PLAYER_IN_SLOT)?;
     let kinds = check_pack_count_and_kinds(state, &plan.packs)?;
     let next_unit_counter = check_unit_ids(player, &plan.packs, &kinds)?;
     check_placements(state, slot, &plan.packs, &kinds)?;
     let techs = check_techs(player, &plan.techs)?;
-    let gold_after = gold_after_buying(player, &kinds, &techs)
+    let levelled = check_levels(player, &plan.levels)?;
+    let gold_after = gold_after_buying(player, &kinds, &techs, &plan.levels)
         .ok_or(PlanError::of_whole_plan(PlanFault::Gold))?;
     let packs = plan
         .packs
@@ -173,11 +202,14 @@ fn check_plan(state: &MatchState, slot: Slot, plan: &RoundPlan) -> Result<Accept
             rotated: planned.rotated,
             first_unit_id: planned.first_unit_id,
             round: state.round,
+            level: 1,
+            xp: 0,
         })
         .collect();
     Ok(AcceptedPlan {
         packs,
         techs,
+        levelled,
         next_unit_counter,
         gold_after,
     })
@@ -296,14 +328,17 @@ fn tech_for_kind(planned: &PlannedTech) -> Option<OwnedTech> {
     tech.applies_to(kind).then_some(OwnedTech { kind, tech })
 }
 
-/// R8.22 step 5: the player's gold less the cost of the plan's packs and
-/// techs, or `None` when they cost more than the player has.
+/// R8.22 step 5: the player's gold less the cost of the plan's packs, techs
+/// and levels, or `None` when they cost more than the player has.
 fn gold_after_buying(
     player: &PlayerState,
     bought_kinds: &[UnitKind],
     bought_techs: &[OwnedTech],
+    bought_levels: &[UnitId],
 ) -> Option<u32> {
-    let cost = packs_cost(bought_kinds)?.checked_add(techs_cost(player, bought_techs)?)?;
+    let cost = packs_cost(bought_kinds)?
+        .checked_add(techs_cost(player, bought_techs)?)?
+        .checked_add(levels_cost(player, bought_levels)?)?;
     player.gold.checked_sub(cost)
 }
 
@@ -1980,6 +2015,7 @@ mod tests {
                 };
                 1_000
             ],
+            levels: Vec::new(),
         };
         assert_eq!(
             validate_plan(&state, Slot(0), &noise),
@@ -1988,6 +2024,7 @@ mod tests {
         let only_techs = RoundPlan {
             packs: Vec::new(),
             techs: noise.techs.clone(),
+            levels: Vec::new(),
         };
         assert_eq!(
             validate_plan(&state, Slot(0), &only_techs),
@@ -2057,6 +2094,8 @@ mod tests {
                     rotated: true,
                     first_unit_id: UnitId(30),
                     round: 2,
+                    level: 1,
+                    xp: 0,
                 },
             ]
         );

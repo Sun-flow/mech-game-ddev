@@ -187,6 +187,8 @@ pub(crate) fn earlier_pack(
         rotated,
         first_unit_id: unit_id(PLAYER_0, counter),
         round: 1,
+        level: 1,
+        xp: 0,
     }
 }
 
@@ -233,6 +235,14 @@ pub(crate) fn rotate(packs: &[PackId]) -> DraftEdit {
 pub(crate) fn sell(packs: &[PackId]) -> DraftEdit {
     DraftEdit::Sell {
         packs: packs.to_vec(),
+    }
+}
+
+/// The edit that buys a level for the pack whose first unit has `counter`
+/// and belongs to player 0.
+pub(crate) fn buy_level(counter: u32) -> DraftEdit {
+    DraftEdit::BuyLevel {
+        pack: pack_id(PLAYER_0, counter),
     }
 }
 

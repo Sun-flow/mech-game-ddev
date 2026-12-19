@@ -14,8 +14,8 @@ use sim::data::layout;
 use sim::rules::{apply_plan, begin_round, new_match, put_out, round_result};
 use sim::state::create_battle;
 use sim::{
-    BattleState, Fx, LayoutId, PlannedPack, RoundPlan, Slot, TeamId, UnitId, UnitKind, Vec2,
-    WallLayoutId,
+    BattleState, Fx, LayoutId, MatchState, PlannedPack, RoundPlan, Slot, TeamId, UnitId, UnitKind,
+    Vec2, WallLayoutId,
 };
 
 use super::{BattleRun, CannotReplay, Stepper, stop_tick};
@@ -92,6 +92,7 @@ fn plan_of(layout_id: LayoutId, slot: u8, sniper: bool) -> RoundPlan {
     RoundPlan {
         packs,
         techs: Vec::new(),
+        levels: Vec::new(),
     }
 }
 
@@ -309,6 +310,80 @@ fn section_13_3_a_duel_the_session_played_is_rebuilt_from_its_file() {
         .map(|player| player.team.0)
         .collect();
     assert_eq!(standing, [file.winner_team]);
+}
+
+/// The level and the experience of every pack of every player, in slot
+/// order and each player's in purchase order.
+fn levels_and_xp(state: &MatchState) -> Vec<Vec<(u32, u32)>> {
+    let mut players: Vec<_> = state.players.iter().collect();
+    players.sort_by_key(|player| player.slot);
+    players
+        .iter()
+        .map(|player| {
+            player
+                .packs
+                .iter()
+                .map(|placed| (placed.level, placed.xp))
+                .collect()
+        })
+        .collect()
+}
+
+/// R17.9, R17.10, AC93 and section 13.3: the file records the Starting gold
+/// setting and each plan's levels, so the stepper ends with every pack at
+/// the level and with the experience the live match held, having matched
+/// every battle's digest on the way ([`rebuilt`]).
+#[test]
+fn r17_9_a_replayed_duel_holds_the_live_matchs_levels_and_experience() {
+    let config = SessionConfig {
+        corrupt_tick: None,
+        ..config()
+    };
+    let mut session = Session::new(config, Box::new(Seeded(7)));
+    session
+        .start_ai_only_match([AiBuilder::Random, AiBuilder::CounterPicking])
+        .expect("a session at the main menu");
+    let mut file = None;
+    let mut now_ms = 0;
+    while file.is_none() {
+        assert!(now_ms < 100_000_000, "the match was never decided");
+        let output = session.update(now_ms, Vec::new());
+        now_ms += 1_000;
+        file = output
+            .match_files
+            .into_iter()
+            .find(|file| file.outcome != MatchOutcome::NotFinished);
+    }
+    let file = file.expect("a decided match");
+    let view = session.view();
+    let Place::Match(shown) = &view.place else {
+        panic!("a decided match is on Game over");
+    };
+    let live = levels_and_xp(shown.state);
+
+    // R17.13: the setting starts at 100 and is in the file.
+    assert_eq!(file.settings.starting_gold, 100);
+    // The AI bought levels (section 8.12), and the file holds them.
+    let levels_bought: usize = file
+        .rounds
+        .iter()
+        .flat_map(|round| &round.plans)
+        .map(|plan| {
+            protocol::plan::decode_round_plan(&plan.plan)
+                .expect("a plan that decodes")
+                .levels
+                .len()
+        })
+        .sum();
+    assert!(levels_bought > 0, "no level was bought in the match");
+    assert!(
+        live.iter().flatten().any(|&(level, _)| level > 1),
+        "{live:?}"
+    );
+    assert!(live.iter().flatten().any(|&(_, xp)| xp > 0), "{live:?}");
+
+    let stepper = rebuilt(&file);
+    assert_eq!(levels_and_xp(stepper.state()), live);
 }
 
 /// Section 16.9: a replay "uses what the file records, so that it matches
@@ -950,6 +1025,7 @@ fn a_battle(corrupt_tick: Option<u32>) -> BattleRun {
             pack(LayoutId::Duel, slot, UnitKind::Sniper, 19, sniper, 900),
         ],
         techs: Vec::new(),
+        levels: Vec::new(),
     };
     let round = FileRound {
         round: 1,

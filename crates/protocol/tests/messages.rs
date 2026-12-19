@@ -17,8 +17,9 @@ use protocol::message::{
 /// The settings of section 4.4 an online lobby starts at, after `walls`,
 /// `draft_ban` and `ai_builder`, in postcard: build timer 60, last player
 /// timer off, 3,000 LP, 3,000 points (each `u16` 3,000 as B8 17), 2 bans, 200
-/// gold (C8 01), 3 packs, 90 s.
-const STARTING_SETTINGS_BYTES: [u8; 11] = [60, 0, 0xB8, 0x17, 0xB8, 0x17, 2, 0xC8, 0x01, 3, 90];
+/// gold (C8 01), 3 packs, 90 s, and 100 starting gold (R17.13).
+const STARTING_SETTINGS_BYTES: [u8; 12] =
+    [60, 0, 0xB8, 0x17, 0xB8, 0x17, 2, 0xC8, 0x01, 3, 90, 100];
 
 fn header_bytes(version: u16, message_type: u8, payload_len: usize) -> Vec<u8> {
     encode_header(Header {
@@ -29,9 +30,9 @@ fn header_bytes(version: u16, message_type: u8, payload_len: usize) -> Vec<u8> {
     .to_vec()
 }
 
-/// A whole message of protocol version 3 with a hand-written payload.
+/// A whole message of protocol version 4 with a hand-written payload.
 fn raw_message(message_type: u8, payload: &[u8]) -> Vec<u8> {
-    let mut bytes = header_bytes(3, message_type, payload.len());
+    let mut bytes = header_bytes(4, message_type, payload.len());
     bytes.extend_from_slice(payload);
     bytes
 }
@@ -182,7 +183,7 @@ fn message_types_and_header_types_agree() {
         );
         let bytes = encode_message(&message);
         assert_eq!(bytes[6], number, "{message:?}");
-        assert_eq!(&bytes[0..6], &[0x4D, 0x47, 0x44, 0x31, 0x03, 0x00]);
+        assert_eq!(&bytes[0..6], &[0x4D, 0x47, 0x44, 0x31, 0x04, 0x00]);
         assert_eq!(bytes[7], 0);
         let payload_len = u32::from_le_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]);
         assert_eq!(payload_len as usize, bytes.len() - HEADER_LEN);
@@ -243,7 +244,7 @@ fn ping_bytes() {
     assert_eq!(
         bytes,
         vec![
-            0x4D, 0x47, 0x44, 0x31, 0x03, 0x00, 18, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0xAC, 0x02
+            0x4D, 0x47, 0x44, 0x31, 0x04, 0x00, 18, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0xAC, 0x02
         ]
     );
 }
@@ -465,7 +466,7 @@ fn r7_3_fewer_bytes_than_the_header_is_truncated() {
 
 #[test]
 fn r7_3_fewer_bytes_than_the_header_says_is_truncated() {
-    let mut bytes = header_bytes(3, 18, 3);
+    let mut bytes = header_bytes(4, 18, 3);
     bytes.extend_from_slice(&[1, 0xAC]);
     assert_eq!(decode_message(&bytes), Err(DecodeError::Truncated));
 }
@@ -489,7 +490,7 @@ fn r7_3_wrong_magic() {
 
 #[test]
 fn r7_3_different_protocol_version_has_close_code_2() {
-    for version in [0_u16, 1, 2, 0x0300, u16::MAX] {
+    for version in [0_u16, 1, 2, 3, 0x0400, u16::MAX] {
         let mut bytes = header_bytes(version, 18, 2);
         bytes.extend_from_slice(&[1, 0]);
         let error = decode_message(&bytes);
@@ -519,12 +520,12 @@ fn r7_3_unknown_type() {
 
 #[test]
 fn r7_3_length_over_the_limit() {
-    let mut bytes = header_bytes(3, 14, MAX_PAYLOAD_LEN + 1);
+    let mut bytes = header_bytes(4, 14, MAX_PAYLOAD_LEN + 1);
     bytes.extend_from_slice(&[0, 0]);
     assert_eq!(decode_message(&bytes), Err(DecodeError::TooLong));
 
     let huge = encode_header(Header {
-        version: 3,
+        version: 4,
         message_type: 14,
         payload_len: u32::MAX,
     });
@@ -815,22 +816,21 @@ fn section_16_5_digest_board_is_0_to_4() {
     }
 }
 
-/// Section 4.4 (A142): protocol version 3; a client of version 2 or 1 is
-/// refused with close code 2, whatever its message.
+/// Section 4.4 (A142, A151): protocol version 4; a client of version 3, 2
+/// or 1 is refused with close code 2, whatever its message.
 #[test]
-fn section_4_4_protocol_version_3_refuses_versions_2_and_1() {
-    assert_eq!(protocol::envelope::PROTOCOL_VERSION, 3);
+fn section_4_4_protocol_version_4_refuses_versions_3_2_and_1() {
+    assert_eq!(protocol::envelope::PROTOCOL_VERSION, 4);
     for message in one_of_each() {
         let mut bytes = encode_message(&message);
-        assert_eq!(&bytes[4..6], &[0x03, 0x00], "{message:?}");
-        bytes[4] = 2;
-        let error = decode_message(&bytes);
-        assert_eq!(error, Err(DecodeError::Version { found: 2 }), "{message:?}");
-        assert_eq!(error.unwrap_err().close_code().number(), 2);
-        bytes[4] = 1;
-        let error = decode_message(&bytes);
-        assert_eq!(error, Err(DecodeError::Version { found: 1 }), "{message:?}");
-        assert_eq!(error.unwrap_err().close_code().number(), 2);
+        assert_eq!(&bytes[4..6], &[0x04, 0x00], "{message:?}");
+        for older in [3, 2, 1] {
+            bytes[4] = older;
+            let error = decode_message(&bytes);
+            let found = u16::from(older);
+            assert_eq!(error, Err(DecodeError::Version { found }), "{message:?}");
+            assert_eq!(error.unwrap_err().close_code().number(), 2);
+        }
     }
 }
 
@@ -1094,7 +1094,7 @@ fn section_7_3_the_same_message_is_a_version_error_to_decode_message() {
 fn section_7_3_foreign_refuse_is_none_for_anything_else() {
     // This client's own version.
     assert_eq!(
-        decode_foreign_refuse(&foreign_refuse_bytes(3, 1, "0.3.0")),
+        decode_foreign_refuse(&foreign_refuse_bytes(4, 1, "0.3.0")),
         None
     );
     // Another type.
@@ -1149,7 +1149,7 @@ proptest! {
 
     #[test]
     fn random_foreign_payloads_never_panic(
-        version in prop_oneof![Just(1_u16), 3_u16..],
+        version in prop_oneof![1_u16..4, 5_u16..],
         payload in proptest::collection::vec(any::<u8>(), 0..80),
     ) {
         let mut bytes = header_bytes(version, 3, payload.len());
@@ -1255,7 +1255,10 @@ fn section_4_4_settings_outside_their_lists_are_out_of_range() {
         change(&mut lobby.settings);
         lobby_message(lobby)
     };
-    let outside: [&dyn Fn(&mut MatchSettings); 13] = [
+    let outside: [&dyn Fn(&mut MatchSettings); 16] = [
+        &|s| s.starting_gold = 50,
+        &|s| s.starting_gold = 150,
+        &|s| s.starting_gold = 300,
         &|s| s.build_timer_s = 45,
         &|s| s.build_timer_s = 300,
         &|s| s.starting_lp = 0,
@@ -1273,7 +1276,10 @@ fn section_4_4_settings_outside_their_lists_are_out_of_range() {
     for change in outside {
         assert_out_of_range(&with(change));
     }
-    let inside: [&dyn Fn(&mut MatchSettings); 9] = [
+    let inside: [&dyn Fn(&mut MatchSettings); 12] = [
+        &|s| s.starting_gold = 0,
+        &|s| s.starting_gold = 100,
+        &|s| s.starting_gold = 200,
         &|s| s.build_timer_s = 0,
         &|s| s.build_timer_s = 180,
         &|s| s.last_player_timer = true,
@@ -1315,4 +1321,16 @@ fn section_4_4_the_starting_settings_are_section_12_4s_numbers() {
         .longest_battle_ticks,
         5_400
     );
+    // R17.13: Starting gold starts at 100 online and against the AI, and
+    // the match reads the host's value.
+    assert_eq!(start.starting_gold, 100);
+    assert_eq!(MatchSettings::against_ai_start().starting_gold, 100);
+    for starting_gold in [0_u16, 100, 200] {
+        let rules = MatchSettings {
+            starting_gold,
+            ..start
+        }
+        .rules();
+        assert_eq!(rules.starting_gold, u32::from(starting_gold));
+    }
 }

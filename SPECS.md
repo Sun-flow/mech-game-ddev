@@ -185,6 +185,7 @@ LP changes are applied when the battle ends.
 The host chooses the match settings in the lobby (section 10.3); against the AI the player does.
 They hold for the whole match, a rematch keeps them, `Lobby` and `Start` carry them (section 7.2) and the match file records them (section 13.3), so every client and every replay uses the same values (A142).
 Their fields in `Lobby` make the protocol version 3 (R7.2); clients of version 2 and 3 refuse each other as section 7.3 says.
+Starting gold (R17.13) and the round plan's `levels` (R8.21) make it version 4; clients of versions 3 and 4 refuse each other the same way.
 
 | Setting | Values | Starts at online | Starts at against the AI | Changes the simulation |
 | --- | --- | --- | --- | --- |
@@ -197,13 +198,14 @@ Their fields in `Lobby` make the protocol version 3 (R7.2); clients of version 2
 | Points to win (free-for-all) | 2,000, 3,000, 5,000 | 3,000 | 3,000 | yes |
 | Bans per player (while draft/ban is on) | 1, 2, 3 | 2 | 2 | yes: plan checking (R8.29) |
 | Gold per round | 150, 200, 300 x n | 200 x n | 200 x n | yes |
+| Starting gold | 0, 100, 200 | 100 | 100 | yes: plan checking (R8.22) |
 | Packs per round | 2, 3, 4, 5 | 3 | 3 | yes: plan checking (R8.22) |
 | Longest battle | 90 s, 2 min, 3 min: 2,700, 3,600 or 5,400 ticks | 90 s | 90 s | yes |
 | AI builder (with an AI seat) | Random, Counter-picking | Random | Random | no: the AI's plans are inputs like any player's |
 
 A host whose settings file remembers a match they hosted in a mode starts that mode's lobby from it instead (section 12.11).
-At the values a lobby starts at online, a battle is the same as before A142, and the golden digests do not change.
-The balance numbers and the AI builders were measured at those values only.
+At the values a lobby starts at online, but for Starting gold (R17.13), a battle is the same as before A142.
+The balance numbers and the AI builders were measured at those values only, but for Starting gold, with which they were measured at 0 (R17.13).
 
 - **R4.1 The build timer.** Each client runs the build timer of the setting from the moment the build phase's `Phase` arrives (R7.7); with No limit there is none, and the build phase ends only when every player still in the match has locked in.
   The ban phase follows it: 30 s, and no timer when the build timer is No limit.
@@ -211,8 +213,12 @@ The balance numbers and the AI builders were measured at those values only.
   AI seats are not counted: they lock in after every person (section 8.12).
   On the last player's own client the build timer shows the time left and the plan is locked in when it ends, as R8.28 says; on the others it is the phase's timer of R7.14.
   It does not apply to the ban phase, nor to a player alone in the build phase.
-- **R4.3 What the simulation reads.** The starting life points (R8.20), the points to win (R16.3), the bans per player (R8.29, R16.10), the gold per round (R8.20), the packs per round (R8.22) and the longest battle (R8.15) are read from the match's settings instead of section 12.4, whose values are those a lobby starts at.
+- **R4.3 What the simulation reads.** The starting life points (R8.20), the points to win (R16.3), the bans per player (R8.29, R16.10), the gold per round (R8.20), the starting gold (R8.20), the packs per round (R8.22) and the longest battle (R8.15) are read from the match's settings instead of section 12.4, whose values are those a lobby starts at.
   They are part of the match state (R8.17), and the longest battle also of the battle state, outside its canonical bytes (section 6.5).
+- **R17.13 Starting gold (Q351, A151).** A match setting: 0, 100 or 200, starting at 100 online and against the AI, shown under "More settings" in the lobby (section 10.3) after Gold per round.
+  Each player starts the match with that much gold instead of 0 (R8.20), so at the values a lobby starts at round 1 has 300 gold, and later rounds grant 400, 600 and so on as before.
+  It changes the simulation (plan checking), is the field `starting_gold` (`u16`) of the lobby settings (section 7.2), is recorded in the match file (section 13.3) and is remembered with the host's other settings (section 12.11).
+  The balance numbers and the AI builders were measured with 0.
 
 ## 5. Architecture
 
@@ -445,6 +451,7 @@ Its fields, in digest order:
 Effective stats of one kind, in this order, all `Fx`: maximum HP, damage, attack range, minimum range, attacks per second, projectile speed per tick, move speed per tick, radius, armour, splash radius, barrier radius, barrier HP.
 The tech levels of a kind are 34 `u8`, one per tech of section 12.3 in table order, stat techs and behaviour techs alike: how many times the player owns that tech for that kind, which is its level (R8.1), and 0 for a tech not owned (A150).
 A tech without levels is at 0 or 1, and a behaviour tech applies when its level is 1.
+The header keeps each player's effective stats per kind at level 1; a unit's maximum HP, damage and armour are those of its `level` (R17.7).
 The battle also holds the match's longest battle in ticks (R8.15), which is not one of its fields above: it is in no canonical bytes and no digest, as every client takes it from the same lobby settings; a battle stopped at another limit ends on another tick, which its `last` digest shows (A142).
 
 **Units**, a list in ascending ID order.
@@ -473,11 +480,14 @@ Dead units stay in the list until the battle ends.
 | 19 | `damage_dealt` | `i64` | Raw `Fx` total |
 | 20 | `damage_soaked` | `i64` | Raw `Fx` total |
 | 21 | `kills` | `u32` | |
-| 22 | `poison_stacks` | `u8` | 0 to 5 (R8.11; A152) |
-| 23 | `poison_ticks` | `u16` | Remaining time of those stacks |
-| 24 | `poison_by` | `u32` | ID of the unit whose shot gave the newest stack, or 0 |
-| 25 | `burn_ticks` | `u16` | Remaining time of its burn |
-| 26 | `burn_by` | `u32` | ID of the unit whose shot set it burning last, or 0 |
+| 22 | `level` | `u8` | Its pack's level when the battle was created; 1 for a spawned unit (R17.7) |
+| 23 | `xp_earned` | `u32` | The experience it has earned in this battle (R17.8) |
+| 24 | `damagers` | list of `u32` | IDs of the units that have damaged it, in ascending order (R17.8) |
+| 25 | `poison_stacks` | `u8` | 0 to 5 (R8.11; A152) |
+| 26 | `poison_ticks` | `u16` | Remaining time of those stacks |
+| 27 | `poison_by` | `u32` | ID of the unit whose shot gave the newest stack, or 0 |
+| 28 | `burn_ticks` | `u16` | Remaining time of its burn |
+| 29 | `burn_by` | `u32` | ID of the unit whose shot set it burning last, or 0 |
 
 **Projectiles**, a list in ascending ID order.
 A projectile is removed from the list when it dies.
@@ -588,7 +598,7 @@ During a battle the network carries only digests, chat, speed choices and keep-a
 
 ### 7.2 Messages on the wire
 
-- **R7.2 Envelope.** Every message is 12 header bytes followed by a payload: the four bytes `4D 47 44 31`; the protocol version as `u16` little-endian (1 in the first milestone); the message type as one byte; one zero byte; the payload length as `u32` little-endian.
+- **R7.2 Envelope.** Every message is 12 header bytes followed by a payload: the four bytes `4D 47 44 31`; the protocol version as `u16` little-endian (1 in the first milestone, 4 since the third: section 4.4); the message type as one byte; one zero byte; the payload length as `u32` little-endian.
   The payload is the message's fields in the listed order, encoded with postcard 1 (`serde` derive on a struct with exactly those fields).
   The payload is at most 65,536 bytes.
   On the stream, envelopes follow each other with nothing between them: a reader takes 12 bytes, checks them, then takes the payload.
@@ -624,7 +634,7 @@ During a battle the network carries only digests, chat, speed choices and keep-a
 | 1 | `Hello` | joiner to host | `game_version`: text; `name`: text, at most 24 characters |
 | 2 | `Welcome` | host to joiner | `your_slot`: `u8`; `lobby`: the `Lobby` fields below |
 | 3 | `Refuse` | host to joiner | `reason`: `u8` (1 version differs, 2 match is full, 3 match already started, 4 lobby closed); `host_version`: text |
-| 4 | `Lobby` | host to all | `layout`: `u8` (section 12.5); `settings`: `walls` (`u8`: 0 off, 1 to 5 that wall layout of section 12.5, 6 random), `draft_ban` (yes/no), `ai_builder` (`u8`: 0 random, 1 counter-picking), then the settings of section 4.4 (A142): `build_timer_s` (`u16`: 30, 60, 90, 120 or 180, or 0 for No limit), `last_player_timer` (yes/no), `starting_lp` (`u16`: 1 to 10,000), `points_to_win` (`u16`: 2,000, 3,000 or 5,000), `bans_per_player` (`u8`: 1 to 3), `gold_per_round` (`u16`: 150, 200 or 300), `packs_per_round` (`u8`: 2 to 5), `longest_battle_s` (`u16`: 90, 120 or 180); a value outside its list is a protocol error; `seats`: a list with one item per seat of the layout, in slot order: `slot` (`u8`), `kind` (`u8`: 0 person, 1 AI, 2 empty), `name` (text; empty for an empty seat), `colour` (`u8`: the entry number 1 to 8 of section 12.6; 0 for an empty seat), `ready` (yes/no) |
+| 4 | `Lobby` | host to all | `layout`: `u8` (section 12.5); `settings`: `walls` (`u8`: 0 off, 1 to 5 that wall layout of section 12.5, 6 random), `draft_ban` (yes/no), `ai_builder` (`u8`: 0 random, 1 counter-picking), then the settings of section 4.4 (A142): `build_timer_s` (`u16`: 30, 60, 90, 120 or 180, or 0 for No limit), `last_player_timer` (yes/no), `starting_lp` (`u16`: 1 to 10,000), `points_to_win` (`u16`: 2,000, 3,000 or 5,000), `bans_per_player` (`u8`: 1 to 3), `gold_per_round` (`u16`: 150, 200 or 300), `packs_per_round` (`u8`: 2 to 5), `longest_battle_s` (`u16`: 90, 120 or 180), `starting_gold` (`u16`: 0, 100 or 200; R17.13); a value outside its list is a protocol error; `seats`: a list with one item per seat of the layout, in slot order: `slot` (`u8`), `kind` (`u8`: 0 person, 1 AI, 2 empty), `name` (text; empty for an empty seat), `colour` (`u8`: the entry number 1 to 8 of section 12.6; 0 for an empty seat), `ready` (yes/no) |
 | 5 | `SetColour` | client to host | `colour`: `u8`, 1 to 8 |
 | 6 | `SetReady` | client to host | `ready`: yes/no |
 | 7 | `Start` | host to all | `match_id`: 16 bytes; then the `Lobby` fields as they stand |
@@ -642,7 +652,7 @@ During a battle the network carries only digests, chat, speed choices and keep-a
 | 19 | `Pong` | the reply | `n`: `u32`, the value of the `Ping` it answers |
 | 20 | `Speed` | relayed | `speed`: `u8` (1, 2 or 4) |
 
-The `plan` of a `Reveal` is the postcard encoding of a `RoundPlan` (R8.21: `packs` as a list of `kind` `u8`, `x` `i32`, `y` `i32`, `rotated` yes/no, `first_unit_id` `u32`; then `techs` as a list of `kind` `u8`, `tech` `u8` with the tech's number from section 12.3) in a build phase, or of a ban list (a list of kind numbers as `u8`) in the ban phase.
+The `plan` of a `Reveal` is the postcard encoding of a `RoundPlan` (R8.21: `packs` as a list of `kind` `u8`, `x` `i32`, `y` `i32`, `rotated` yes/no, `first_unit_id` `u32`; then `techs` as a list of `kind` `u8`, `tech` `u8` with the tech's number from section 12.3; then `levels` as a list of `u32`, each a pack's `first_unit_id`) in a build phase, or of a ban list (a list of kind numbers as `u8`) in the ban phase.
 `x` and `y` are the raw `Fx` values of the pack's centre.
 Kind numbers are 0 to 13 in the order of section 12.1.
 Bytes left over after decoding a `plan` make it an invalid plan (R7.11).
@@ -1147,12 +1157,25 @@ Geometry follows section 6.2 exactly.
 
 - **R8.14 Creating the battle.** Input: the layout, the wall layout in use (or none), the slot, team, placed packs (from every round so far) and techs of every player who is not out, and the round seed.
   A player who is out has no units in any later battle (Q77); in a duel this never arises, because the match ends when a player is out.
-  For every placed pack, its units are created at the positions of R8.23 with the IDs of R8.22, the pack's owner, team, kind and pack ID, `alive` = 1, full HP, their barrier HP, `start_pos` and `anchor` = their position, and zero in every other field (`target`, `cooldown`, the timers, the stacks, `charge_used`, the statistics, and the poison and burn fields).
+  For every placed pack, its units are created at the positions of R8.23 with the IDs of R8.22, the pack's owner, team, kind and pack ID, `alive` = 1, full HP, their barrier HP, `start_pos` and `anchor` = their position, `level` = their pack's level (R17.7), and zero in every other field (`target`, `cooldown`, the timers, the stacks, `charge_used`, the statistics, `xp_earned`, and the poison and burn fields), with `damagers` empty.
   `spawn_count` is zero for every slot and `next_projectile_id` is 1.
   The unit list is sorted by ID.
   The generator is seeded (R6.23).
   Every team's distance field is built.
   `tick` = 0.
+- **R17.7 A levelled unit's stats (A149).** A unit's level is its pack's level when the battle is created (R8.14); a unit spawned by Scavenge has level 1, whatever the level of the pack it counts towards.
+  A unit's stats are those of R8.1 computed from its kind's row with HP, damage and armour each multiplied by its level, and every other value of the row as it is; the owner's techs are then applied as R8.1 says.
+  So a level 2 Sentinel has 4,400 HP, 170 damage and armour 120 before techs, and with Armour 150; a level 3 one 6,600, 255 and 180 (Q347: "the base again per level").
+  Flat amounts in rules and techs (Overwhelm's + 3, Death Throes' 250, Fortify's + 250, barrier HP) do not change with level.
+  The battle state's header keeps each player's effective stats per kind at level 1; each unit has the field `level` (`u8`), and its maximum HP, damage and armour are those of this rule.
+- **R17.8 Experience from a kill.** Each unit has the fields `xp_earned` (`u32`, 0 at the start of a battle) and `damagers` (a list of unit IDs in ascending order, empty at the start).
+  Whenever unit v takes damage from unit k and `removed` is above 0 (R8.12; a barrier's absorbing is not damage to a unit), k's ID is added to v's `damagers` if it is not there.
+  When v dies, killed by k, let w = (the experience v's pack gives in all at level 1, by its tier: section 12.4) x v's level / the size of v's pack (section 12.2); for a spawned Chaff the pack is the Chaff pack and the level 1.
+  Let A be v's `damagers` without k, and n its length.
+  If n is 0, k's `xp_earned` increases by w.
+  Otherwise each unit of A gains s = (w / 2) / n, both divisions rounded down, and k gains w - n x s (treemom: "killer gets 50% exp total, then other 50% is divided evenly amongst units that participated in the kill").
+  Dead units earn as living ones do, and a unit that assists earns whichever player owns it, so in a free-for-all two players can share one kill.
+  A death by Death Throes, by Poison or by Burn (section 17.8) has the killer those rules name.
 - **R8.15 End of the battle.** After a tick, the battle is over when at most one team has a living unit and neither a projectile nor a delayed blast (R8.8) exists, or when `tick` reaches the match's longest battle (section 4.4), 2,700 ticks (90 seconds) to start, tested as that many or more.
 - **R8.16 Round result.** Count the teams with a living unit in the final state.
   - **One:** that team wins the round.
@@ -1165,14 +1188,20 @@ Geometry follows section 6.2 exactly.
     No client takes it from another (section 7).
 - **Statistics (UN15).** After a battle, each unit's `damage_dealt`, `damage_soaked` and `kills` are added to its pack's totals for the round and for the match; spawned units count towards the pack of the Chaff that spawned them.
   Starting a round's statistics first sets every pack's last-round totals to 0; a pack ID not seen before gets a row.
+- **R17.9 Experience into the pack.** After a battle, with the statistics of R8.16, each unit's `xp_earned` is added to its pack's `xp` (R17.6); a spawned unit's goes to the pack it counts towards.
+  A round that is not verified or not confirmed adds nothing, as its statistics are discarded.
+- **R17.11 What a level does not change (Q348).** A unit's value for the round result (R8.16) is its pack's unit value whatever its level.
+  The army value (R8.26) counts placed packs only, as before.
 
 ### 8.9 Planning: economy, buying and placing
 
 - **R8.17 The match state.** What the rules of this section and of section 8.11 read and change, kept by `session` with types from `sim`.
-  Per player (by slot): `team`; `lp` (a whole number that may go below 0); `gold`; `out` (yes or no); the placed packs in purchase order, each with its kind, centre, rotation, first unit ID and the round it was bought in; the techs owned, per kind, in purchase order, a tech owned at level 2 or 3 standing in it once for each level; the next free unit counter.
+  Per player (by slot): `team`; `lp` (a whole number that may go below 0); `gold`; `out` (yes or no); the placed packs in purchase order, each with its kind, centre, rotation, first unit ID, the round it was bought in, its `level` and its `xp` (R17.6); the techs owned, per kind, in purchase order, a tech owned at level 2 or 3 standing in it once for each level; the next free unit counter.
   For the match: the layout, the wall layout in use, the banned kinds, the round number, and each pack's statistics totals (R8.16).
   All of it follows from the match's inputs (the lobby settings, the ban lists and the plans), which is why a match file can reproduce it.
-- **R8.20 Match constants.** Each player starts with the match's starting life points (section 4.4), 3,000 to start, and 0 gold.
+- **R17.6 What a pack holds (A149, from Q346 to Q348).** Each placed pack has a `level` (a whole number, 1 when it is bought) and `xp` (a whole number, 0 when it is bought), part of the match state (R8.17) and kept for the whole match.
+  They follow from the match's inputs like the rest of that state.
+- **R8.20 Match constants.** Each player starts with the match's starting life points (section 4.4), 3,000 to start, and the match's starting gold (R17.13), 100 to start.
   At the start of the build phase of round n (n = 1, 2, ...) each player receives the match's gold per round x n gold, 200 x n to start, (a player who is out also receives it, though they no longer plan: R7.9 collects plans only from the players still in the match), added to what they kept (domain rule 12).
   A player may buy at most the match's packs per round, 3 to start.
   Their values to start are data (section 12.4); the match's are its settings (R4.3).
@@ -1180,8 +1209,10 @@ Geometry follows section 6.2 exactly.
   - `packs`: the packs bought this round, in purchase order; each is `kind`, `centre` (x, y as `Fx`), `rotated` (yes or no), `first_unit_id`.
   - `techs`: the techs bought this round, in purchase order; each is `kind`, `tech`.
     A level of a tech (R8.1) is bought as one more entry with the same `kind` and `tech`.
-    Selling a pack bought this round, moving it, rotating it and undoing are edits of the plan before it is locked in; they leave no trace in it.
-    Packs from earlier rounds cannot be moved, rotated or sold (R8.27); techs for their kinds can still be bought.
+  - `levels`: the packs levelled this round (R17.10), in purchase order, each named by its `first_unit_id`; a pack may appear more than once.
+
+  Selling a pack bought this round, moving it, rotating it and undoing are edits of the plan before it is locked in; they leave no trace in it.
+  Packs from earlier rounds cannot be moved, rotated or sold (R8.27); techs for their kinds can still be bought.
 - **R8.22 Validating and applying a plan.** Every client applies every player's plan with the same function, which checks, in this order, and rejects the plan at the first failure with the reason and the index of the failing entry:
   1. At most the match's packs per round (R8.20).
      Each `kind` is one of the 13 and is not banned in this match.
@@ -1191,11 +1222,22 @@ Geometry follows section 6.2 exactly.
   4. For each tech in order: the tech applies to that kind (section 12.3) and the player owns fewer than its levels for that kind, earlier entries of this plan included: 3 for the techs with levels, 1 for the rest (R8.1; A150).
      A pack of that kind is not needed: a tech stays owned when the last pack of its kind is sold (R8.25; Q151).
      Its cost is 200 + 200 x (techs and tech levels the player already owns for that kind, including earlier ones in this plan) (domain rule 8): each purchase, a first level or a later one, counts as one.
-  5. The cost of all packs plus all techs is not more than the player's gold.
+
+     Then the levels (R17.10), a step between 4 and 5: each entry of `levels`, in order, must name a pack the player placed in an earlier round, and that pack must be able to level, counting the entries before it; applying an entry takes the threshold from the pack's `xp` and adds 1 to its `level`.
+     A level costs the pack's cost (section 12.2), each time.
+     A plan that fails this step is rejected with the reason `level` and the entry's index.
+  5. The cost of all packs plus all techs plus all levels is not more than the player's gold.
      The remainder is the player's gold after the round.
      An empty plan is valid.
      When a placement fails more than one test, the fault named is the first in the order of R8.24: the deploy zone, the other packs, the walls.
      Cases no real plan reaches: a plan for a slot with no player fails as a `unit_id` fault with no index; a pack of a slot with no seat fails as outside the deploy zone; a plan whose cost does not fit 32 bits fails as a `gold` fault.
+- **R17.10 Buying a level.** A pack can level while its `xp` is at least its threshold: (the base threshold of its tier, section 12.4) x `level` x `level`.
+  The `RoundPlan` (R8.21) names the packs levelled this round in `levels`, and R8.22 checks them after the techs, as its step between 4 and 5.
+  A level costs the pack's cost (section 12.2), each time; step 5 adds the levels' cost to the packs' and the techs'.
+  A level does not count towards the packs per round.
+  It takes effect in the battle of the round it was bought in.
+  Buying a level is an edit of R8.25: it fails only without the gold, and Undo reverts it like any other.
+  There is no highest level.
 - **R8.23 Where a pack's units stand.** A pack has `rows` and `columns` from section 12.2 and `spacing` = 2.5 x the kind's radius.
   If the pack is rotated, swap `rows` and `columns` first.
   The unit in row r, column c (both from 0) stands at centre + ((c - (columns - 1) / 2) x spacing, (r - (rows - 1) / 2) x spacing), and is unit number r x columns + c of the pack.
@@ -1252,6 +1294,8 @@ It never bans a kind, never chats, locks in as soon as every human player has lo
 - **R8.31 Its own generator.** For each round the AI uses a separate xoshiro256++ generator (R6.23, R6.24) seeded with the first 8 bytes, read as a little-endian `u64`, of BLAKE3(`mgd/ai/1`, the 16-byte match ID, the round as `u32` little-endian, the AI's slot as one byte).
   "Pick one of n at random" means index `next value % n` into the list in the stated order; a value is drawn also when n is 1.
   Its plans are therefore the same on every replay of the match file.
+- **Levels before techs (R17.10).** Before R8.32, for each of its placed packs in purchase order that can level and whose cost is not more than the gold it has left: it picks one of two at random (R8.31), and on the first it buys the level.
+  The gold left is the G of R8.32.
 - **R8.32 Techs first.** Let G be the AI's gold.
   Budget = G / 3 (whole-number division); spent = 0.
   Five times: if the AI has no placed pack, stop.
@@ -1337,6 +1381,9 @@ Tests are written from them (CQ3).
     A unit that dies of it is the kill of the Ranger whose shot gave the newest stack, alive or dead.
 23. **Burn.** A unit set burning in tick T loses 10 in step 4 of ticks T + 15, T + 30, T + 45, T + 60, T + 75 and T + 90: 60 in all, armour ignored.
     Set burning again in tick T + 40, it loses 10 in ticks T + 15 and T + 30, then in ticks T + 55 to T + 130: a new burn starts the time again and takes nothing more each time.
+24. **A kill's experience and a level (A149).** A level 1 pack of Strikers (tier 2, threshold 1,440) with 1,200 `xp` fights a battle in which one Striker lands the kill on a level 2 Sentinel (w = 720 x 2 / 2 = 720) that four units of other packs had damaged: each of the four earns (720 / 2) / 4 = 90 and the Striker 720 - 360 = 360.
+    The pack then holds 1,560, can level, and after buying the level for 200 gold holds 120 at level 2; its next threshold is 1,440 x 2 x 2 = 5,760, and each of its Strikers now gives 720 x 2 / 3 = 480.
+    A level 2 Sentinel has 4,400 HP, 170 damage and armour 120 before techs, and with Armour 150; a level 3 one 6,600, 255 and 180 (R17.7).
 
 ## 9. Performance budgets
 
@@ -1535,7 +1582,7 @@ Escape does nothing on the main menu when no panel is open.
 
 ### 10.3 Lobby
 
-**Contents.** A Leave button; the invite code above its Copy button (host, online only; Q114) and the line "Copied to clipboard" after Copy was pressed, the code drawn as in the Join panel (monospace, accent colour, heading size, on an underline) with the line "Share this code" under it; the seat list: for each seat the team swatch, the name, "host" on seat 0 in an online lobby (Q115), and READY or "..."; the match settings of section 4.4 (the host edits them; others see the host's values, disabled), in a list of Mode, Build timer ("30 s", "60 s", "90 s", "2 min", "3 min", "No limit"), Terrain walls (Off, Random, Centre block, Two pillars, Three blocks, Offset pair, Two bars) and Draft/ban (on or off), and under a fold "More settings", closed when the lobby opens, the rest in this order: Last player timer ("Off", "60 s"), Starting life points ("1,500", "3,000", "5,000", "Custom"; with Custom, a number field beside it that takes 1 to 10,000; not in a free-for-all) or Points to win ("2,000", "3,000", "5,000"; free-for-all only), Bans per player (1, 2, 3; shown only with Draft/ban on), Gold per round ("150 x round", "200 x round", "300 x round"), Packs per round (2 to 5), Longest battle ("90 s", "2 min", "3 min"), AI builder (Random or Counter-picking; shown only with an AI seat) (A142); the fold's heading lists the settings in it that differ from where an online lobby starts, so a player who does not open it still sees them; the eight team entries of section 12.6 as a row of swatches; Ready; Start match (host only); Settings; in an online lobby, the chat panel, docked at the right beside everything else and always open (section 10.11; Q111).
+**Contents.** A Leave button; the invite code above its Copy button (host, online only; Q114) and the line "Copied to clipboard" after Copy was pressed, the code drawn as in the Join panel (monospace, accent colour, heading size, on an underline) with the line "Share this code" under it; the seat list: for each seat the team swatch, the name, "host" on seat 0 in an online lobby (Q115), and READY or "..."; the match settings of section 4.4 (the host edits them; others see the host's values, disabled), in a list of Mode, Build timer ("30 s", "60 s", "90 s", "2 min", "3 min", "No limit"), Terrain walls (Off, Random, Centre block, Two pillars, Three blocks, Offset pair, Two bars) and Draft/ban (on or off), and under a fold "More settings", closed when the lobby opens, the rest in this order: Last player timer ("Off", "60 s"), Starting life points ("1,500", "3,000", "5,000", "Custom"; with Custom, a number field beside it that takes 1 to 10,000; not in a free-for-all) or Points to win ("2,000", "3,000", "5,000"; free-for-all only), Bans per player (1, 2, 3; shown only with Draft/ban on), Gold per round ("150 x round", "200 x round", "300 x round"), Starting gold ("0", "100", "200"; R17.13), Packs per round (2 to 5), Longest battle ("90 s", "2 min", "3 min"), AI builder (Random or Counter-picking; shown only with an AI seat) (A142); the fold's heading lists the settings in it that differ from where an online lobby starts, so a player who does not open it still sees them; the eight team entries of section 12.6 as a row of swatches; Ready; Start match (host only); Settings; in an online lobby, the chat panel, docked at the right beside everything else and always open (section 10.11; Q111).
 
 **States.**
 - Opened: focus is on Ready (Q112).
@@ -2220,6 +2267,7 @@ Every number below lives once and is read from there by rules and interface alik
 | --- | --- | --- |
 | Starting life points | 3,000, the value a lobby starts at; the host's setting (section 4.4) | R8.20 |
 | Gold granted at the start of round n | 200 x n, the value a lobby starts at; the host's setting | R8.20 |
+| Starting gold | 100, the value a lobby starts at; the host's setting | R8.20, R17.13 (A151) |
 | Packs a player may buy per round | 3, the value a lobby starts at; the host's setting | R8.22 |
 | Tech cost | 200 + 200 x techs and tech levels already owned for that kind | R8.22 |
 | Bans per player | 2, the value a lobby starts at; the host's setting | R8.29 |
@@ -2257,6 +2305,9 @@ Every number below lives once and is read from there by rules and interface alik
 | Expendable | within 40; at most 3 stacks; 90 ticks; + 3/20 rate per stack | R8.10 |
 | Scavenge | 1, 2 or 3 Chaff by the victim's tier | R8.10 |
 | Least damage of a hit after armour | 1 | R8.12 (A127) |
+| Experience a pack's units give in all, at level 1 | 360 x the pack's tier: 360, 720, 1,080 | R17.8 (A149) |
+| Base experience threshold of a pack | 720 x the pack's tier: 720, 1,440, 2,160 | R17.10 (A149) |
+| Share of a kill's experience divided among the units that assisted | 1/2 | R17.8 |
 | Ban phase | 30 s; none when the build timer is No limit | section 4 |
 | Showing the revealed bans | 2 s | R7.9 |
 | Build phase | 60 s online and none against the AI, the values a lobby starts at; the host's setting | section 4 |
@@ -2275,6 +2326,9 @@ Every number below lives once and is read from there by rules and interface alik
 | Chat rate limit | 5 messages in 10 s per sender | R7.15 |
 | Display name length | 24 characters | R7.6 |
 | Step of the arrow keys moving packs (with the setting of section 12.11) | 10 (1 with Shift) | section 10.5 |
+
+The experience numbers are first numbers by the tier of a pack (treemom: "come up with provisional numbers based on tier, and we can assess units in particular later").
+360 divides by every pack size (18, 12, 6, 4, 3, 2 and 1), so the experience one unit gives is a whole number: a Chaff 20, a Skirmisher 30, a Scout 60, a Sniper 360, a Dragoon 180, a unit of a pack of three of tier 2 240, a unit of a pack of two of tier 2 360 and of tier 3 540.
 
 ### 12.5 Layouts, deploy zones and walls
 
@@ -2368,6 +2422,7 @@ These are the points at distance 10 at 0, 120 and 240 degrees (10 x 0.8660254 = 
 
 A hand-computed example of the economy (UN7).
 The survivors of each battle are given, not simulated; the point is the arithmetic.
+It is worked with the Starting gold setting at 0 (R17.13); at 100 every "gold after" is 100 higher.
 
 | Round | Gold granted | Player 0 buys | Player 0 gold after | Player 1 buys | Player 1 gold after | Battle | Player 0 LP | Player 1 LP |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -2556,6 +2611,7 @@ bans_per_player = 2          # 1 to 3
 gold_per_round = 200         # 150, 200, 300
 packs_per_round = 3          # 2 to 5
 longest_battle_s = 90        # 90, 120, 180
+starting_gold = 100          # 0, 100, 200
 ```
 
 In a `[lobby]` table a value that is not one of its setting's values, or a walls setting the mode does not allow, takes the value section 4.4 starts the setting at.
@@ -2799,7 +2855,7 @@ A status or outcome of an attempt or match that has not finished is written "not
 | `phase_started` | `phase` ("ban", "build", "reveal", "battle", "result", "game_over") | a state of section 4 is entered |
 | `plan_committed` | `player`, `commitment` | a `Commit` is sent or received |
 | `plan_revealed` | `player`, `packs`: list of `kind`, `x`, `y`, `rotated`, `first_unit_id`; `techs`: list of `kind`, `tech`; `gold_after` | a plan is applied |
-| `plan_invalid` | `player`, `reason` ("commitment", "decode", "leftover", "pack_count", "kind", "unit_id", "placement", "tech", "gold", "ban_list"), `index` (of the failing entry, or `null`) | R7.11 |
+| `plan_invalid` | `player`, `reason` ("commitment", "decode", "leftover", "pack_count", "kind", "unit_id", "placement", "tech", "level", "gold", "ban_list"), `index` (of the failing entry, or `null`) | R7.11 |
 | `bans_revealed` | `banned`: list of kinds | the ban phase ends |
 | `battle_started` | `seed`, `units`: list of `player`, `count`; `digest` (tick 0) | the battle is created |
 | `digest_sent` | `tick`, `last`, `digest` | every digest of R6.28 |
@@ -2839,11 +2895,11 @@ Its fields, in order, with the encodings of section 7.2:
 1. `game_version`: text.
 2. `match_id`: 16 bytes.
 3. `layout`: `u8`.
-4. `settings`: `walls` (`u8`), `draft_ban` (yes/no), `ai_builder` (`u8`), then the settings of section 4.4, as in `Lobby` (A142).
+4. `settings`: `walls` (`u8`), `draft_ban` (yes/no), `ai_builder` (`u8`), then the settings of section 4.4, as in `Lobby` (A142), `starting_gold` included (R17.13).
 5. `walls_in_use`: `u8`, the wall layout 1 to 5, or 0 for none.
 6. `seats`: a list of `slot` (`u8`), `team` (`u8`), `kind` (`u8`: 0 person, 1 AI), `colour` (`u8`), `builder` (`u8`: for an AI seat the builder it used, 0 random or 1 counter-picking; 0 for a person), `name` (text: the name the match showed for the seat, at most 24 characters; A133).
 7. `bans`: a list in slot order, empty when draft/ban is off or the match ended before the bans were revealed, of `slot` (`u8`), `nonce` (32 bytes), `plan` (byte string: the ban list as it was revealed).
-8. `rounds`: a list of rounds, each: `round` (`u32`); `plans`: a list, in slot order, of `slot` (`u8`), `nonce` (32 bytes), `plan` (byte string, as it was revealed, valid or not), with one item per player who revealed; `attempts`: a list of `attempt` (`u8`), `final_tick` (`u32`), `digest` (16 bytes, the local final digest), `status` (`u8`: 1 verified, 2 not verified, 3 not confirmed, 4 not finished).
+8. `rounds`: a list of rounds, each: `round` (`u32`); `plans`: a list, in slot order, of `slot` (`u8`), `nonce` (32 bytes), `plan` (byte string, as it was revealed, valid or not; a build plan carries its `levels`, R8.21), with one item per player who revealed; `attempts`: a list of `attempt` (`u8`), `final_tick` (`u32`), `digest` (16 bytes, the local final digest), `status` (`u8`: 1 verified, 2 not verified, 3 not confirmed, 4 not finished).
    A round gets its entry when every `Reveal` of it is in; a round that ended earlier has none.
    A round whose plans were invalid has its plans and an empty `attempts` list.
    An attempt whose status never became final on this client has `status` 4, the tick it had reached and 16 zero bytes as `digest`: the match ended first, through a surrender, or because this client was itself told it is gone. (When another player is gone during a battle, the battle finishes here and the attempt is not confirmed, status 3.)
@@ -3886,48 +3942,8 @@ Range, Hardened Frame, High-Caliber and Slow Shells each gain the Echo in their 
 treemom (B0.13): "units should be able to "level up" after gaining experience from killing other units. each pack should have an XP threshold that, when it reaches it, allows an upgrade for it to be purchased (repeat the cost of deploying the unit). By leveling up a unit, hp and damage should double, while all other values remain the same. Units that have armor should gain their base armor value again, as well. [...] Xp to level = base xp threshold * (lvl^2). Xp given on kill = base xp given * lvl."
 Decision A149, from Q346 to Q348.
 
-Numbers for section 12.4, by the tier of a pack (first numbers; treemom: "come up with provisional numbers based on tier, and we can assess units in particular later"):
-
-| Tier | A pack's units give in all, at level 1 | Base threshold |
-| --- | --- | --- |
-| 1 | 360 | 720 |
-| 2 | 720 | 1,440 |
-| 3 | 1,080 | 2,160 |
-
-360 divides by every pack size (18, 12, 6, 4, 3, 2 and 1), so the experience one unit gives is a whole number: a Chaff 20, a Skirmisher 30, a Scout 60, a Sniper 360, a Dragoon 180, a unit of a pack of three of tier 2 240, a unit of a pack of two of tier 2 360 and of tier 3 540.
-
-- **R17.6 What a pack holds.** Each placed pack has a `level` (a whole number, 1 when it is bought) and `xp` (a whole number, 0 when it is bought), part of the match state (R8.17) and kept for the whole match.
-  They follow from the match's inputs like the rest of that state.
-- **R17.7 A levelled unit's stats.** A unit's level is its pack's level when the battle is created (R8.14); a unit spawned by Scavenge has level 1, whatever the level of the pack it counts towards.
-  A unit's stats are those of R8.1 computed from its kind's row with HP, damage and armour each multiplied by its level, and every other value of the row as it is; the owner's techs are then applied as R8.1 says.
-  So a level 2 Sentinel has 4,400 HP, 170 damage and armour 120 before techs, and with Armour 150; a level 3 one 6,600, 255 and 180 (Q347: "the base again per level").
-  Flat amounts in rules and techs (Overwhelm's + 3, Death Throes' 250, Fortify's + 250, barrier HP) do not change with level.
-  The battle state's header keeps each player's effective stats per kind at level 1; each unit gains the field `level` (`u8`), and its maximum HP, damage and armour are those of this rule.
-- **R17.8 Experience from a kill.** Each unit gains the fields `xp_earned` (`u32`, 0 at the start of a battle) and `damagers` (a list of unit IDs in ascending order, empty at the start).
-  Whenever unit v takes damage from unit k and `removed` is above 0 (R8.12; a barrier's absorbing is not damage to a unit), k's ID is added to v's `damagers` if it is not there.
-  When v dies, killed by k, let w = (the experience v's pack gives in all at level 1, by its tier) x v's level / the size of v's pack (section 12.2); for a spawned Chaff the pack is the Chaff pack and the level 1.
-  Let A be v's `damagers` without k, and n its length.
-  If n is 0, k's `xp_earned` increases by w.
-  Otherwise each unit of A gains s = (w / 2) / n, both divisions rounded down, and k gains w - n x s (treemom: "killer gets 50% exp total, then other 50% is divided evenly amongst units that participated in the kill").
-  Dead units earn as living ones do, and a unit that assists earns whichever player owns it, so in a free-for-all two players can share one kill.
-  A death by Death Throes, by Poison or by Burn (section 17.8) has the killer those rules name.
-- **R17.9 Experience into the pack.** After a battle, with the statistics of R8.16, each unit's `xp_earned` is added to its pack's `xp`; a spawned unit's goes to the pack it counts towards.
-  A round that is not verified or not confirmed adds nothing, as its statistics are discarded.
-- **R17.10 Buying a level.** A pack can level while its `xp` is at least its threshold: (the base threshold of its tier) x `level` x `level`.
-  The `RoundPlan` (R8.21) gains `levels`: the packs levelled this round, in purchase order, each named by its `first_unit_id`; a pack may appear more than once.
-  R8.22 checks them after the techs, as a step between 4 and 5: each entry must name a pack the player placed in an earlier round, and that pack must be able to level, counting the entries before it; applying an entry takes the threshold from the pack's `xp` and adds 1 to its `level`.
-  A level costs the pack's cost (section 12.2), each time; step 5 adds the levels' cost to the packs' and the techs'.
-  A level does not count towards the packs per round.
-  It takes effect in the battle of the round it was bought in.
-  Buying a level is an edit of R8.25: it fails only without the gold, and Undo reverts it like any other.
-  There is no highest level.
-  A plan that fails this step is rejected with the reason `level` and the entry's index.
-- **R17.11 What a level does not change (Q348).** A unit's value for the round result (R8.16) is its pack's unit value whatever its level.
-  The army value (R8.26) counts placed packs only, as before.
-- **Worked example.** A level 1 pack of Strikers (tier 2, threshold 1,440) with 1,200 `xp` fights a battle in which one Striker lands the kill on a level 2 Sentinel (w = 720 x 2 / 2 = 720) that four units of other packs had damaged: each of the four earns (720 / 2) / 4 = 90 and the Striker 720 - 360 = 360.
-  The pack then holds 1,560, can level, and after buying the level for 200 gold holds 120 at level 2; its next threshold is 1,440 x 2 x 2 = 5,760, and each of its Strikers now gives 720 x 2 / 3 = 480.
-- **The AI (section 8.12).** Before R8.32, for each of its placed packs in purchase order that can level and whose cost is not more than its gold: it picks one of two at random (R8.31), and on the first it buys the level.
-  The gold left is the G of R8.32.
+**Moved by package 48.** Its rules now live in the sections they belong to, under their own numbers: R17.6 (what a pack holds) and R17.10 (buying a level) in section 8.9, with the plan's `levels` in R8.21 and their check in R8.22; R17.7 (a levelled unit's stats), R17.8 (experience from a kill), R17.9 (experience into the pack) and R17.11 (what a level does not change) in section 8.8; the unit fields in section 6.5; the numbers by tier in section 12.4; the worked example as example 21 of section 8.13, which AC89 tests; the AI's rule in section 8.12, before R8.32.
+Where this section and those differ, they hold.
 
 ### 17.6 Tech levels
 
@@ -3936,6 +3952,7 @@ The rows of Wide Canisters and Lingering Ground stay the law here until package 
 Readings made in moving it, for treemom to confirm: a later level of Splash adds to whatever the first level left, so the Berserker's radius goes 12, 17, 22; levels and other techs of a kind are applied in one purchase order, so the match state keeps one entry per purchase and a plan buys a level as one more `techs` entry (the `levels` list of section 17.11 is the pack levels of section 17.5); a tech with levels is in force from its first level, so "applies when its level is 1" is read as "1 or more" for the state's reader, which for a behaviour tech is the same thing; the digest's opening text stays `mgd/state/1`.
 A derived value moved with it: the largest legal round plan now names every level of every tech of every kind, 160 entries where it had 68, so budget 9 of section 9.3 reads "a round plan is under 400 bytes" (3 packs of at most 17 bytes, 160 techs of 2 bytes and the two counts: at most 374).
 With the Echo (package 46) it names 174: the Echo's six techs, four of them with levels; a pack is at most 16 bytes, as a unit ID's varint has at most 4 (R6.19), so the plan is at most 3 x 16 + 174 x 2 + 3 = 399 bytes.
+Package 48's `levels` adds a third count, 400 bytes with no level, and at most 5 bytes for each level a plan buys, with no highest count (Q371).
 
 - **R17.12 (Q349, A150).** The thirteen techs below can each be owned up to three times for a kind, a second and a third purchase being its levels 2 and 3; every other tech stays single.
   In R8.22 step 4, "the player does not own it for that kind already" becomes "the player owns fewer than its levels for that kind": 3 for these techs, 1 for the rest.
@@ -3967,17 +3984,14 @@ With the Echo (package 46) it names 174: the Echo's six techs, four of them with
 
 ### 17.7 Starting gold
 
-- **R17.13 (Q351, A151).** A match setting, Starting gold: 0, 100 or 200, starting at 100 online and against the AI, shown under "More settings" in the lobby (section 10.3) after Gold per round.
-  Each player starts the match with that much gold instead of 0 (R8.20), so at the values a lobby starts at round 1 has 300 gold, and later rounds grant 400, 600 and so on as before.
-  It is a row of section 4.4 that changes the simulation (plan checking), a field `starting_gold` (`u16`) of the lobby settings (section 7.2), recorded in the match file and remembered with the host's other settings (section 12.11).
-  The balance numbers and the AI builders were measured with 0.
+**Moved by package 48.** R17.13 (Q351, A151) now lives in section 4.4, with its row of the settings table; the field `starting_gold` is in sections 7.2 and 13.3, the lobby's control in section 10.3, the remembered setting in section 12.11, the start of a match in R8.20 and the value a lobby starts at in section 12.4.
 
 ### 17.8 Status effects
 
 **Moved by package 49.** Toxin and Incendiary Rounds now live in section 12.3 and their numbers in section 12.4, the rolls in sections 6.4 and R8.8 (creation and step 3), the unit's and the projectile's fields in section 6.5, the damage over time in section 6.6 step 4 and R8.11, the marks in sections 10.6 and 12.9, and worked examples 21 to 23 in section 8.13; where this section and those differ, they hold.
 The unit card's names, "Poison x3" and "Burning", stay the law here until package 53 builds them, and the techs are 34 until it adds the Seeder's five.
-Readings made in moving it, for treemom to confirm: 30% is 5,033,165 in 16,777,216, as written below; the poison's last damage, when its time reaches 0, is dealt with the stacks it had, which are cleared after it; "maximum HP" is the effective maximum HP of the unit's kind for its owner (R8.1); a unit the hit killed, and a unit that dodged, get no roll, and so use no value of the generator; the rolls come straight after the hit's damage and slow, before the hit's splash, which changes nothing while no kind has both; `poison_by` and `burn_by` keep their value when the time has run out; each mark is twice the bar's height in width and height, just outside the outline at its end of the bar, and is drawn only when the health bar is (a hit unit is damaged, so "when damaged" shows it).
-A derived value moved with it: the largest legal round plan names 176 purchases with the two techs, at most 3 x 16 + 176 x 2 + 3 = 403 bytes, so budget 9 of section 9.3 reads "a round plan is under 500 bytes", which leaves room for the Seeder's techs.
+Readings made in moving it, for treemom to confirm: 30% is 5,033,165 in 16,777,216, as written below; the poison's last damage, when its time reaches 0, is dealt with the stacks it had, which are cleared after it; "maximum HP" is the unit's own effective maximum HP: that of its kind for its owner (R8.1) at the unit's level (R17.7), so a level 2 Sentinel with three stacks loses 132 each time; a unit the hit killed, and a unit that dodged, get no roll, and so use no value of the generator; the rolls come straight after the hit's damage and slow, before the hit's splash, which changes nothing while no kind has both; `poison_by` and `burn_by` keep their value when the time has run out; each mark is twice the bar's height in width and height, just outside the outline at its end of the bar, and is drawn only when the health bar is (a hit unit is damaged, so "when damaged" shows it).
+A derived value moved with it: the largest legal round plan names 176 purchases with the two techs, at most 3 x 16 + 176 x 2 + 3 = 403 bytes, and 404 with the count of package 48's `levels` when the plan buys no pack level, so budget 9 of section 9.3 reads "a round plan is under 500 bytes", which leaves room for the Seeder's techs; each pack level a plan buys adds at most 5 bytes (Q371).
 
 Two effects, each given by a tech (Q350, A152; treemom: "give rangers poison and skirmishers burn (as techs), with a chance on hit to apply the status. poison should deal %max hp damage, based on stacks. skirmisher chance should be low, like 30%, and ranger can be around 50%").
 Their strengths and times are treemom's answer to Q356.
@@ -4113,12 +4127,13 @@ Package 51 moved its rules into the sections they belong to: R17.16 First target
 
 ### 17.11 Protocol, files and tools
 
-- **Protocol version 4 (R7.2).** `kind` fields allow 0 to 14 and `tech` fields 1 to 39; the `RoundPlan` encoding gains `levels`, a list of `u32`, after `techs`; the lobby settings gain `starting_gold` (`u16`).
-  Clients of versions 3 and 4 refuse each other as section 7.3 says.
-- **The match file (section 13.3)** carries the new setting and the new plan field; a file of an earlier game version is listed as section 10.16 says.
+- **Protocol version 4 (R7.2).** `kind` fields allow 0 to 14 and `tech` fields 1 to 39, which packages 46 and 53 widen with their kinds.
+  Moved by package 48: the version, the `RoundPlan`'s `levels` after `techs` and the lobby settings' `starting_gold` (`u16`, after `longest_battle_s`) are in sections 4.4 and 7.2.
+- **The match file (section 13.3)** carries the new setting and the new plan field (moved by package 48: section 13.3); a file of an earlier game version is listed as section 10.16 says.
 - **The mismatch report (section 13.4)** holds the battle state with its new fields.
-- **Events (section 13.2).** `plan_invalid` gains the reason `level`.
-- **The battle state (section 6.5)** gains, in digest order: per unit, after `kills`: `level`, `xp_earned`, `damagers` (its length as `u32`, then the IDs), `poison_stacks`, `poison_ticks`, `poison_by`, `burn_ticks`, `burn_by`, `fire_ticks`, `frost_ticks`, `frozen_ticks`; per projectile, after `tested`: `poisons`, `burns` (the poison and burn fields done by package 49: section 6.5, where the unit's five follow `kills` until package 48 adds its three before them); the delayed blasts after the projectiles, then the grounds (R17.18); the tech levels in place of the tech masks (done by package 47: section 6.5).
+- **Events (section 13.2).** `plan_invalid` has the reason `level` (moved by package 48: section 13.2).
+- **The battle state (section 6.5)** gains, in digest order: per unit, after `kills`: `level`, `xp_earned`, `damagers` (its length as `u32`, then the IDs), `poison_stacks`, `poison_ticks`, `poison_by`, `burn_ticks`, `burn_by`, `fire_ticks`, `frost_ticks`, `frozen_ticks`; per projectile, after `tested`: `poisons`, `burns` (the poison and burn fields done by package 49: section 6.5); the delayed blasts after the projectiles, then the grounds (R17.18); the tech levels in place of the tech masks (done by package 47: section 6.5).
+  Package 48 moved `level`, `xp_earned` and `damagers` to section 6.5 as fields 22 to 24, before package 49's five (25 to 29).
   The test of HR9 covers them.
 - **The game version** is raised before any build with a package of this section reaches players (`context/releases/README.md`).
 - **The harness (section 13.5).**

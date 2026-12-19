@@ -481,7 +481,7 @@ fn section_12_9_a_mark_is_never_less_than_6_pixels() {
 fn section_10_6_a_barrier_is_a_ring_with_an_arc_for_its_hp() {
     let mut shield = unit(id(1, 1), UnitKind::Shield, [500.0, 500.0]);
     shield.barrier_hp = Fx::from_int(1_750);
-    let state = battle(vec![shield]);
+    let state = battle(vec![shield.clone()]);
     let list = frame_of(&state, &[], 0.0, &settings());
     let centre = [500.0, 500.0];
 

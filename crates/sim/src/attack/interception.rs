@@ -40,13 +40,14 @@ pub(crate) fn intercept_rockets(state: &mut BattleState, frame: &mut TickFrame) 
         }
         // Read afresh for each unit: a Flak Burst earlier in this step may
         // have killed it.
-        let interceptor = state.units[index];
+        let interceptor = &state.units[index];
         if !interceptor.alive
             || interceptor.kind != UnitKind::Interceptor
             || interceptor.cooldown > Fx::ZERO
         {
             continue;
         }
+        let interceptor = interceptor.clone();
         let Some(nearest) = nearest_rocket(state, &rockets, &interceptor) else {
             continue;
         };
@@ -112,7 +113,7 @@ fn flak_burst(
         .grid
         .units_within(state, rocket.pos, rocket.splash_radius, in_burst);
     for &index in in_burst.iter() {
-        let victim = state.units[index];
+        let victim = &state.units[index];
         if victim.team == interceptor.team {
             continue;
         }
@@ -453,7 +454,7 @@ mod tests {
 
         let frame = run(&mut state);
 
-        let of = |id: u32| *state.unit(UnitId(id)).unwrap();
+        let of = |id: u32| state.unit(UnitId(id)).unwrap().clone();
         assert_eq!(of(2).hp, Fx::from_int(600));
         assert_eq!(of(SLOT_1 | 2).hp, Fx::from_int(2_200 - 390));
         assert_eq!(of(SLOT_1 | 2).slow_ticks, 0);

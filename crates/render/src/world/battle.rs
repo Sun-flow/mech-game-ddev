@@ -160,13 +160,14 @@ pub(super) fn paint(
     }
 }
 
-/// The effective stats of `unit`, from its owner's; `None` if its owner is
-/// not a player of the battle, which R8.14 does not make.
+/// The effective stats of `unit`, from its owner's at the unit's level
+/// (R17.7); `None` if its owner is not a player of the battle, which R8.14
+/// does not make.
 pub(super) fn stats_of<'a>(scene: &BattleScene<'a>, unit: &Unit) -> Option<&'a EffectiveStats> {
     let state = scene.state;
     state
         .player(unit.owner)
-        .map(|player| &player.stats[unit.kind as usize])
+        .map(|player| player.stats_at(unit.kind, unit.level))
 }
 
 /// Section 10.6: "a unit's fill lightens": halfway to white.

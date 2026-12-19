@@ -66,6 +66,7 @@ fn plan_of(slot: u8, kinds: &[UnitKind]) -> RoundPlan {
     RoundPlan {
         packs,
         techs: Vec::new(),
+        levels: Vec::new(),
     }
 }
 
@@ -154,11 +155,12 @@ fn r16_3_dead_units_give_no_points() {
 #[test]
 fn r16_3_a_spawned_unit_counts_as_chaff() {
     let mut battle = battle_of_four();
-    let mut spawned = *battle
+    let mut spawned = battle
         .units
         .iter()
         .find(|unit| unit.kind == UnitKind::Artillery)
-        .expect("an Artillery unit of slot 2");
+        .expect("an Artillery unit of slot 2")
+        .clone();
     spawned.id = UnitId::spawned(Slot(2), 1);
     assert!(spawned.id.is_spawned());
     battle.units.push(spawned);

@@ -41,6 +41,8 @@ fn placed(kind: UnitKind, centre: Vec2, slot: u8, counter: u32) -> PlacedPack {
         rotated: false,
         first_unit_id: UnitId((u32::from(slot) << UnitId::COUNTER_BITS) | counter),
         round: 1,
+        level: 1,
+        xp: 0,
     }
 }
 
@@ -996,7 +998,7 @@ fn section_16_8_no_damage_numbers_on_another_board() {
     let mut on = fixture();
     on.settings.interface.damage_numbers = true;
     let mut harness = driven_harness(&view, on, show);
-    let kestrel = sample.boards[1].battle.units[0];
+    let kestrel = sample.boards[1].battle.units[0].clone();
     let event = || {
         PresentationEvent::Battle(BattleEvent::Hit {
             victim: kestrel.id,

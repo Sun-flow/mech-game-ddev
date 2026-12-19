@@ -13,8 +13,8 @@ use protocol::hash::{round_digest, to_hex};
 use protocol::match_file::{AttemptStatus, FileAttempt, FileRound};
 use protocol::message::SeatKind;
 use protocol::{Nonce, StateDigest};
-use session::match_flow::{board_result, create_board};
-use sim::rules::{RoundResult, apply_round_result};
+use session::match_flow::{board_result, counted_units, create_board};
+use sim::rules::{RoundResult, apply_round_result, record_experience};
 use sim::{BattleState, Slot};
 
 use super::{Fought, Replaying};
@@ -118,6 +118,11 @@ impl Replaying<'_> {
             for (_, _, result) in &ended {
                 apply_round_result(&mut self.state, result);
             }
+            // R17.9, R16.5: experience goes into the packs of the boards'
+            // real players, with the statistics; a copy's counts for
+            // nobody.
+            let counted = counted_units(ended.iter().map(|(pair, battle, _)| (pair, battle)));
+            record_experience(&mut self.state, &counted);
             self.remember_boards_for_the_ai(&ended);
         }
         let mut players: Vec<(Slot, i32)> = self

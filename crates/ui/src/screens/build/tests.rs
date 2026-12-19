@@ -56,6 +56,8 @@ fn placed(kind: UnitKind, slot: u8, counter: u32, centre: Vec2, round: u32) -> P
         rotated: false,
         first_unit_id: UnitId::from_parts(Slot(slot), counter),
         round,
+        level: 1,
+        xp: 0,
     }
 }
 
@@ -2325,6 +2327,7 @@ fn empty_plan() -> &'static sim::RoundPlan {
     Box::leak(Box::new(sim::RoundPlan {
         packs: Vec::new(),
         techs: Vec::new(),
+        levels: Vec::new(),
     }))
 }
 

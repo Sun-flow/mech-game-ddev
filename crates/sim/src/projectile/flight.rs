@@ -364,7 +364,7 @@ fn meet_unit(
     // One that an earlier hit of this same tick has killed is still handled
     // as written: it rolls, or it is "hit", which removes no HP (R8.12) but
     // splashes and uses the projectile or its pierce up.
-    let unit = state.units[touched.index];
+    let unit = state.units[touched.index].clone();
 
     let evades = unit.kind == UnitKind::Scout
         && state.has_tech(unit.owner, unit.kind, Tech::Evasion)

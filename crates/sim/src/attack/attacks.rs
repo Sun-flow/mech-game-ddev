@@ -89,13 +89,13 @@ fn attack(
     // 2. The damage.
     let damage = attack_damage(state, frame, index, nearby);
 
-    let unit = state.units[index];
+    let unit = state.units[index].clone();
     frame.events.push(BattleEvent::Attacked {
         attacker: unit.id,
         target: unit.target,
     });
     // The target was alive when the list was made, so it is in the list.
-    let Some(target) = state.unit(unit.target).copied() else {
+    let Some(target) = state.unit(unit.target).cloned() else {
         return;
     };
     if unit.kind.is_melee() {
@@ -126,7 +126,7 @@ fn attack_damage(
     nearby: &mut Vec<usize>,
 ) -> Fx {
     let constants = rule_constants();
-    let unit = state.units[index];
+    let unit = state.units[index].clone();
     let mut damage = state.stats_of(&unit).damage;
     let has_tech = |tech: Tech| state.has_tech(unit.owner, unit.kind, tech);
 
@@ -166,7 +166,7 @@ fn melee_attack(
     damage: Fx,
     nearby: &mut Vec<usize>,
 ) {
-    let unit = state.units[index];
+    let unit = state.units[index].clone();
     let stats = *state.stats_of(&unit);
     let has_tech = |state: &BattleState, tech: Tech| state.has_tech(unit.owner, unit.kind, tech);
     let blow_on = |victim: UnitId, amount: Fx, ignores_armour: bool| Blow {
@@ -192,11 +192,12 @@ fn melee_attack(
             .grid
             .units_within(state, target.pos, stats.splash_radius, nearby);
         for &other in nearby.iter() {
-            let victim = state.units[other];
+            let victim = &state.units[other];
             if victim.team == unit.team || victim.id == target.id {
                 continue;
             }
-            removed += deal_damage(state, frame, blow_on(victim.id, splash_damage, cleaves));
+            let victim = victim.id;
+            removed += deal_damage(state, frame, blow_on(victim, splash_damage, cleaves));
         }
     }
 

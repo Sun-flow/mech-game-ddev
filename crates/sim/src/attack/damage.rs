@@ -1,5 +1,6 @@
 //! Damage (SPECS.md rule R8.12).
 
+use super::experience::{note_damager, share_kill_experience};
 use crate::data::rule_constants;
 use crate::num::{Fx, UnitId};
 use crate::state::{BattleEvent, BattleState, Death, TickFrame};
@@ -25,28 +26,29 @@ pub(crate) struct Blow {
 /// is not alive nothing happens and the result is zero. Otherwise the HP and
 /// both units' statistics change, a `Hit` event is added, and if the victim's
 /// HP reaches 0 it dies at once: the killer's `kills` goes up, a `Died` event
-/// is added and the death is appended to `frame.deaths`.
+/// is added and the death is appended to `frame.deaths`. A blow that removes
+/// HP names its attacker among the victim's `damagers`, and a kill's
+/// experience is shared out (R17.8).
 ///
 /// Every package that deals damage calls this one function.
 pub(crate) fn deal_damage(state: &mut BattleState, frame: &mut TickFrame, blow: Blow) -> Fx {
-    let Some(victim) = state.unit(blow.victim).copied() else {
+    let Some(victim) = state.living_unit(blow.victim) else {
         return Fx::ZERO;
     };
-    if !victim.alive {
-        return Fx::ZERO;
-    }
+    let victim_hp = victim.hp;
+    let victim_pos = victim.pos;
 
     // R8.12: armour reduces a hit, but never below the least damage of a
     // hit (1), nor above the hit itself: max(x - armour, min(1, x)).
     let amount = if blow.ignores_armour {
         blow.amount
     } else {
-        let armour = state.stats_of(&victim).armour;
+        let armour = state.stats_of(victim).armour;
         (blow.amount - armour).max(rule_constants().least_damage.min(blow.amount))
     }
     .max(Fx::ZERO);
-    let removed = amount.min(victim.hp);
-    let hp_left = victim.hp - removed;
+    let removed = amount.min(victim_hp);
+    let hp_left = victim_hp - removed;
     let died = hp_left <= Fx::ZERO;
     let removed_raw = i64::from(removed.raw());
 
@@ -54,6 +56,9 @@ pub(crate) fn deal_damage(state: &mut BattleState, frame: &mut TickFrame, blow: 
         unit.hp = hp_left;
         unit.damage_soaked = unit.damage_soaked.saturating_add(removed_raw);
         unit.alive = !died;
+        if removed > Fx::ZERO {
+            note_damager(unit, blow.attacker);
+        }
     }
     // Dead units stay in the list, so a dead attacker is still credited.
     if let Some(unit) = state.unit_mut(blow.attacker) {
@@ -67,13 +72,14 @@ pub(crate) fn deal_damage(state: &mut BattleState, frame: &mut TickFrame, blow: 
         victim: blow.victim,
         attacker: blow.attacker,
         removed,
-        pos: victim.pos,
+        pos: victim_pos,
     });
     if died {
+        share_kill_experience(state, blow.victim, blow.attacker);
         frame.events.push(BattleEvent::Died {
             victim: blow.victim,
             killer: blow.attacker,
-            pos: victim.pos,
+            pos: victim_pos,
         });
         frame.deaths.push(Death {
             victim: blow.victim,
@@ -189,6 +195,21 @@ mod tests {
         let removed = deal_damage(&mut state, &mut frame, piercing);
         assert_eq!(removed, Fx::from_int(800));
         assert_eq!(hp(&state, SENTINEL), Fx::from_int(1_239));
+    }
+
+    #[test]
+    fn r17_7_a_levelled_units_armour_is_its_levels() {
+        // A level 2 Sentinel has armour 120: a Striker's 210 removes 90.
+        let mut state = two_sides();
+        state.unit_mut(UnitId(SENTINEL)).unwrap().level = 2;
+        state.players[1].levelled = vec![crate::state::LevelledStats {
+            kind: UnitKind::Sentinel,
+            level: 2,
+            stats: crate::state::effective_stats_at_level(UnitKind::Sentinel, &[], 2),
+        }];
+        let mut frame = frame_of(&state);
+        let removed = deal_damage(&mut state, &mut frame, blow(SENTINEL, STRIKER, 210));
+        assert_eq!(removed, Fx::from_int(90));
     }
 
     #[test]

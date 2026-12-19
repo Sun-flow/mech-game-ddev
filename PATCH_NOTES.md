@@ -47,6 +47,9 @@ How these notes are kept:
 | New | Techs | Incendiary Rounds, a Skirmisher tech: each hit has a 30% chance to set the unit burning, which takes 20 HP a second for 3 seconds, whatever its armour. A new burn starts the 3 seconds again; burns do not add up. |
 | New | Screens | A poisoned unit shows a small triangle pointing down at the left end of its health bar, and a burning unit a small chevron pointing up at the right end. |
 | Changed | Techs | The AI opponent can buy Toxin and Incendiary Rounds. |
+| New | Match | Every player starts with 100 extra gold, so round 1 has 300. The host can set Starting gold to 0, 100 or 200 under More settings in the lobby. |
+| New | Units | Packs earn experience from kills and assists. A pack with enough experience can be levelled for its cost: level 2 doubles its units' HP, damage and armour, level 3 triples them. The AI levels its packs; your own Level up button arrives with the new info box. |
+| Changed | Online | The online protocol changed: every player needs this version to play together. |
 
 ## 0.5.0 (2026-12-16)
 

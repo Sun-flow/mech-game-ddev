@@ -75,6 +75,8 @@ pub struct LobbyTable {
     pub packs_per_round: Option<u32>,
     /// `longest_battle_s`.
     pub longest_battle_s: Option<u32>,
+    /// `starting_gold` (R17.13).
+    pub starting_gold: Option<u32>,
 }
 
 /// `lobby.*.ai_builder`.

@@ -17,9 +17,10 @@ pub(crate) fn create_projectile(
 ) -> ProjectileId {
     // Step 6 creates projectiles only for units of its attacker list, which
     // are in the unit list, dead or alive.
-    let unit = *state
+    let unit = state
         .unit(attacker)
-        .expect("the attacker of a projectile is a unit of the battle");
+        .expect("the attacker of a projectile is a unit of the battle")
+        .clone();
     let stats = *state.stats_of(&unit);
     let has_tech = |tech: Tech| state.has_tech(unit.owner, unit.kind, tech);
 

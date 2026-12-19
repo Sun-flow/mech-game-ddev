@@ -3,12 +3,13 @@
 //!
 //! Plain data: this file has no behaviour.
 
-use sim::{PackId, PlacementFault, Tech, TechFault, UnitKind, Vec2};
+use sim::{LevelFault, PackId, PlacementFault, Tech, TechFault, UnitKind, Vec2};
 
 /// One edit of the draft plan (R8.25). The draft plan must be valid after
 /// every edit, so an edit that would make it invalid is refused. In play
-/// only a buy, a tech purchase, a move and a rotation can be refused; a sale
-/// of an own pack of this round and an Undo with a step to revert never are.
+/// only a buy, a tech purchase, a level, a move and a rotation can be
+/// refused; a sale of an own pack of this round and an Undo with a step to
+/// revert never are.
 ///
 /// A pack is named by its ID, which is its `first_unit_id` in the plan
 /// (R6.20). An edit that names packs may name any pack on the field: it acts
@@ -58,9 +59,16 @@ pub enum DraftEdit {
         /// The tech.
         tech: Tech,
     },
+    /// Buys a level for a pack placed in an earlier round (R17.10): the
+    /// pack must be able to level, counting the levels already bought for
+    /// it in this plan, and the level costs the pack's cost.
+    BuyLevel {
+        /// The pack.
+        pack: PackId,
+    },
     /// Reverts the most recent edit of this build phase that has not been
-    /// undone, whatever it was: a buy, a move, a rotation, a sale or a tech
-    /// purchase. Each Undo returns the plan to the state it was in before
+    /// undone, whatever it was: a buy, a move, a rotation, a sale, a tech
+    /// purchase or a level. Each Undo returns the plan to the state it was in before
     /// that edit, so it is never refused while a step is left; it reaches
     /// back to the first edit of the build phase and never into an earlier
     /// one (Q143). The counter values of an undone buy are not given out
@@ -97,6 +105,10 @@ pub enum EditRefusal {
     /// the card shows as "Owned", or it is not a tech of that kind. The
     /// screen offers neither.
     Tech(TechFault),
+    /// The level cannot be bought (R17.10): the pack has not the
+    /// experience, "Not enough XP", or it is no pack of an earlier round of
+    /// the player's, for which the screen offers no level.
+    Level(LevelFault),
     /// Undo with no step to revert: no edit of this build phase is left to
     /// undo. The screen disables Undo then; an Undo is never refused
     /// otherwise.

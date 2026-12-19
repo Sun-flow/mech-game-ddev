@@ -53,7 +53,7 @@ pub(crate) fn process_kill_effects(state: &mut BattleState, frame: &mut TickFram
     while let Some(&death) = frame.deaths.get(next) {
         next += 1;
         // Every death in the list is of a unit of the battle (R8.12).
-        let Some(victim) = state.unit(death.victim).copied() else {
+        let Some(victim) = state.unit(death.victim).cloned() else {
             continue;
         };
         let victims_owner_has = |tech: Tech| state.has_tech(victim.owner, victim.kind, tech);
@@ -141,7 +141,7 @@ fn scavenge(
     if death.by_death_throes {
         return;
     }
-    let Some(killer) = state.unit(death.killer).copied() else {
+    let Some(killer) = state.unit(death.killer).cloned() else {
         return;
     };
     if killer.kind != UnitKind::Chaff
@@ -151,8 +151,14 @@ fn scavenge(
         return;
     }
 
-    // The killer is a Chaff, so these are its owner's effective Chaff stats.
-    let stats = *state.stats_of(&killer);
+    // The killer is a Chaff, so these are its owner's effective Chaff
+    // stats; a spawned Chaff has level 1, whatever the killer's (R17.7).
+    let Some(stats) = state
+        .player(killer.owner)
+        .map(|owner| *owner.stats_at(UnitKind::Chaff, 1))
+    else {
+        return;
+    };
     for &offset in scavenge_offsets(pack(victim.kind).tier) {
         let Some(spawned) = state.spawn_count.get_mut(usize::from(killer.owner.0)) else {
             return;
@@ -603,6 +609,29 @@ mod tests {
     }
 
     #[test]
+    fn r17_7_a_spawned_chaff_has_level_1_whatever_its_packs_level() {
+        let mut state = scavenged(UnitKind::Striker, Vec::new());
+        // The Chaff pack is at level 3: 330 HP a unit.
+        let scavenger = crate::testing::at(&state, SCAVENGER);
+        state.units[scavenger].level = 3;
+        state.players[0].levelled = vec![crate::state::LevelledStats {
+            kind: UnitKind::Chaff,
+            level: 3,
+            stats: crate::state::effective_stats_at_level(UnitKind::Chaff, &[Tech::Scavenge], 3),
+        }];
+        assert_eq!(state.stats_of(&state.units[scavenger]).max_hp, whole(330));
+
+        run(&mut state, vec![death(FOE, SCAVENGER)]);
+
+        for spawned in [SPAWN_1, SPAWN_2] {
+            let chaff = of(&state, spawned);
+            assert_eq!((chaff.level, chaff.hp), (1, whole(110)));
+            assert_eq!(chaff.pack_id, PackId(3));
+            assert_eq!(state.stats_of(&chaff).max_hp, whole(110));
+        }
+    }
+
+    #[test]
     fn r8_10_scavenge_makes_new_chaff_for_the_killers_owner_at_the_victims_position() {
         // A Striker's pack is tier 2: two Chaff, 10 to its right and left.
         let mut state = scavenged(UnitKind::Striker, Vec::new());
@@ -635,6 +664,9 @@ mod tests {
             damage_dealt: 0,
             damage_soaked: 0,
             kills: 0,
+            level: 1,
+            xp_earned: 0,
+            damagers: Vec::new(),
             poison_stacks: 0,
             poison_ticks: 0,
             poison_by: UnitId::NONE,

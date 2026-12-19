@@ -47,7 +47,7 @@ mod tests {
     use super::{army_value, begin_round, round_gold, tech_cost};
     use crate::data::{LayoutId, UnitKind, WallLayoutId};
     use crate::rules::match_state::test_support::{fresh_player, placed_pack};
-    use crate::rules::new_match;
+    use crate::rules::{MatchRules, new_match, new_match_with};
     use crate::testing::point;
 
     #[test]
@@ -65,11 +65,33 @@ mod tests {
 
     #[test]
     fn r8_20_the_first_build_phase_is_round_1_and_grants_200() {
+        // R17.13: at the values a lobby starts at, round 1 has 300 gold:
+        // the starting 100 and the 200 granted.
         let mut state = new_match(LayoutId::Duel, WallLayoutId::NONE);
+        assert_eq!(state.players[0].gold, 100);
         begin_round(&mut state);
         assert_eq!(state.round, 1);
-        assert_eq!(state.players[0].gold, 200);
-        assert_eq!(state.players[1].gold, 200);
+        assert_eq!(state.players[0].gold, 300);
+        assert_eq!(state.players[1].gold, 300);
+    }
+
+    #[test]
+    fn r17_13_each_player_starts_with_the_matchs_starting_gold() {
+        for starting_gold in [0, 100, 200] {
+            let rules = MatchRules {
+                starting_gold,
+                ..MatchRules::standard()
+            };
+            let mut state = new_match_with(LayoutId::Duel, WallLayoutId::NONE, rules);
+            assert_eq!(state.players[0].gold, starting_gold);
+            assert_eq!(state.players[1].gold, starting_gold);
+            // Later rounds grant 200, 400, 600 as before.
+            begin_round(&mut state);
+            assert_eq!(state.players[0].gold, starting_gold + 200);
+            begin_round(&mut state);
+            assert_eq!(state.players[1].gold, starting_gold + 600);
+        }
+        assert_eq!(MatchRules::standard().starting_gold, 100);
     }
 
     #[test]
@@ -93,7 +115,7 @@ mod tests {
         state.players[0].gold = u32::MAX - 100;
         begin_round(&mut state);
         assert_eq!(state.players[0].gold, u32::MAX);
-        assert_eq!(state.players[1].gold, 200);
+        assert_eq!(state.players[1].gold, 300);
     }
 
     #[test]
@@ -108,8 +130,8 @@ mod tests {
         expected.players[5].lp = 12;
         expected.players[6].out = true;
         for player in &mut expected.players {
-            // 200 for round 1 and 400 for round 2.
-            player.gold = 600;
+            // The starting 100, 200 for round 1 and 400 for round 2.
+            player.gold = 700;
         }
         assert_eq!(state, expected);
     }
