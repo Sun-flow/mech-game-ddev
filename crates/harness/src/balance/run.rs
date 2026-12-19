@@ -3,7 +3,7 @@
 use sim::data::pack;
 use sim::rules::{RoundOutcome, round_result};
 use sim::state::{BattleStatus, TickFrame, step};
-use sim::{BattleEvent, Fx, UnitKind};
+use sim::{BattleEvent, BattleState, Fx, UnitKind};
 
 use super::army::{Side, build_battle};
 
@@ -135,67 +135,110 @@ pub struct BattleResult {
 /// Raw `Fx` units per whole HP.
 const ONE: i64 = Fx::ONE.raw() as i64;
 
-/// Runs a battle between `a` and `b` to its end.
-pub fn run_battle(a: &Side, b: &Side, a_slot: u8, walls: u8, seed: u64) -> BattleResult {
-    let mut state = build_battle(a, b, a_slot, walls, seed);
-    let mut frame = TickFrame::default();
-    let mut tallies = [SideTally::new(a), SideTally::new(b)];
-    let side_of = |slot: u8| usize::from(slot != a_slot);
-    for unit in &state.units {
-        tallies[side_of(unit.owner.0)].kinds[unit.kind as usize].units += 1;
-    }
-    let mut absorbed = [0i64; 2];
-    loop {
-        for unit in state.units.iter().filter(|u| u.alive) {
-            tallies[side_of(unit.owner.0)].kinds[unit.kind as usize].alive_ticks += 1;
+/// What both sides did in a battle while it runs: side A's measurements
+/// first. Damage and absorbed HP are summed in raw `Fx` units and cut to
+/// whole HP once, at the end.
+struct Tallies {
+    sides: [SideTally; 2],
+    /// The slot side A stands in; every other slot is side B's.
+    a_slot: u8,
+    /// Projectile damage each side's barriers absorbed, in raw `Fx` units.
+    absorbed_raw: [i64; 2],
+}
+
+impl Tallies {
+    fn new(a: &Side, b: &Side, a_slot: u8) -> Tallies {
+        Tallies {
+            sides: [SideTally::new(a), SideTally::new(b)],
+            a_slot,
+            absorbed_raw: [0; 2],
         }
-        let status = step(&mut state, &mut frame);
-        for event in &frame.events {
+    }
+
+    /// The side of the player in `slot`: 0 for A, 1 for B.
+    fn side_of(&self, slot: u8) -> usize {
+        usize::from(slot != self.a_slot)
+    }
+
+    /// The tally of `kind` on the side of the player in `slot`.
+    fn kind_mut(&mut self, slot: u8, kind: UnitKind) -> &mut KindTally {
+        let side = self.side_of(slot);
+        &mut self.sides[side].kinds[kind as usize]
+    }
+
+    /// Before the first tick: the units each kind starts with.
+    fn count_units_at_start(&mut self, state: &BattleState) {
+        for unit in &state.units {
+            self.kind_mut(unit.owner.0, unit.kind).units += 1;
+        }
+    }
+
+    /// Before each tick: one unit-tick for every living unit.
+    fn count_living_units(&mut self, state: &BattleState) {
+        for unit in state.units.iter().filter(|u| u.alive) {
+            self.kind_mut(unit.owner.0, unit.kind).alive_ticks += 1;
+        }
+    }
+
+    /// After each tick: the rockets shot down, the damage barriers
+    /// absorbed and the units spawned in it.
+    fn count_events(&mut self, state: &BattleState, events: &[BattleEvent]) {
+        for event in events {
             match *event {
                 BattleEvent::RocketIntercepted { interceptor, .. } => {
-                    tallies[side_of(interceptor.owner().0)].intercepts += 1;
+                    let side = self.side_of(interceptor.owner().0);
+                    self.sides[side].intercepts += 1;
                 }
                 BattleEvent::BarrierHit {
                     unit, absorbed: hp, ..
                 } => {
-                    absorbed[side_of(unit.owner().0)] += i64::from(hp.raw());
+                    let side = self.side_of(unit.owner().0);
+                    self.absorbed_raw[side] += i64::from(hp.raw());
                 }
                 BattleEvent::Spawned { unit, .. } => {
                     if let Some(spawned) = state.unit(unit) {
-                        tallies[side_of(spawned.owner.0)].kinds[spawned.kind as usize].spawned += 1;
+                        self.kind_mut(spawned.owner.0, spawned.kind).spawned += 1;
                     }
                 }
                 _ => {}
             }
         }
-        if status == BattleStatus::Over {
-            break;
+    }
+
+    /// After the last tick: what each unit dealt, soaked and killed, who
+    /// survived and with what value left; then the sums in whole HP. Gives
+    /// side A's measurements and side B's.
+    fn finish(mut self, state: &BattleState) -> [SideTally; 2] {
+        for (side, absorbed_raw) in self.sides.iter_mut().zip(self.absorbed_raw) {
+            side.absorbed = absorbed_raw / ONE;
         }
-    }
-    for (index, side) in tallies.iter_mut().enumerate() {
-        side.absorbed = absorbed[index] / ONE;
-    }
-    for unit in &state.units {
-        let tally = &mut tallies[side_of(unit.owner.0)].kinds[unit.kind as usize];
-        tally.damage += unit.damage_dealt;
-        tally.soaked += unit.damage_soaked;
-        tally.kills += unit.kills;
-        if unit.alive {
-            tally.survivors += 1;
-            let max = state.stats_of(unit).max_hp.raw().max(1);
-            let value = u64::from(pack(unit.kind).unit_value);
-            let hp = u64::try_from(unit.hp.raw().max(0)).unwrap_or(0);
-            tally.value_left_milli += value * 1_000 * hp / u64::try_from(max).unwrap_or(1);
+        for unit in &state.units {
+            let tally = self.kind_mut(unit.owner.0, unit.kind);
+            tally.damage += unit.damage_dealt;
+            tally.soaked += unit.damage_soaked;
+            tally.kills += unit.kills;
+            if unit.alive {
+                tally.survivors += 1;
+                let max = state.stats_of(unit).max_hp.raw().max(1);
+                let value = u64::from(pack(unit.kind).unit_value);
+                let hp = u64::try_from(unit.hp.raw().max(0)).unwrap_or(0);
+                tally.value_left_milli += value * 1_000 * hp / u64::try_from(max).unwrap_or(1);
+            }
         }
-    }
-    for side in &mut tallies {
-        for kind in &mut side.kinds {
-            kind.damage /= ONE;
-            kind.soaked /= ONE;
+        for side in &mut self.sides {
+            for kind in &mut side.kinds {
+                kind.damage /= ONE;
+                kind.soaked /= ONE;
+            }
         }
+        self.sides
     }
-    let result = round_result(&state);
-    let outcome = match result.outcome {
+}
+
+/// How a battle that is over ended for side A (R8.16): a win goes to the
+/// side of the first living unit.
+fn outcome_of(state: &BattleState, a_slot: u8) -> Outcome {
+    match round_result(state).outcome {
         RoundOutcome::Draw => Outcome::Draw,
         RoundOutcome::Timeout => Outcome::Timeout,
         RoundOutcome::Win => {
@@ -210,14 +253,31 @@ pub fn run_battle(a: &Side, b: &Side, a_slot: u8, walls: u8, seed: u64) -> Battl
                 Outcome::BWins
             }
         }
-    };
-    let [ta, tb] = tallies;
+    }
+}
+
+/// Runs a battle between `a` and `b` to its end.
+pub fn run_battle(a: &Side, b: &Side, a_slot: u8, walls: u8, seed: u64) -> BattleResult {
+    let mut state = build_battle(a, b, a_slot, walls, seed);
+    let mut frame = TickFrame::default();
+    let mut tallies = Tallies::new(a, b, a_slot);
+    tallies.count_units_at_start(&state);
+    loop {
+        tallies.count_living_units(&state);
+        let status = step(&mut state, &mut frame);
+        tallies.count_events(&state, &frame.events);
+        if status == BattleStatus::Over {
+            break;
+        }
+    }
+    let outcome = outcome_of(&state, a_slot);
+    let [a, b] = tallies.finish(&state);
     BattleResult {
         seed,
         a_slot,
         outcome,
         ticks: state.tick,
-        a: ta,
-        b: tb,
+        a,
+        b,
     }
 }
