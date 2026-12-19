@@ -411,15 +411,18 @@ Every position, distance, speed, HP value, damage value and cooldown is an `Fx`:
 - **R6.22 One generator.** The battle state holds one generator: xoshiro256++, four `u64` words `s0..s3`.
   Every random number that affects the outcome comes from it (HR10).
   In the first milestone the only use is the Evasion roll (rule R8.8).
+  The third milestone adds the rolls of Toxin and Incendiary Rounds (R8.8; A152).
   All arithmetic below wraps at 64 bits.
 - **R6.23 Seeding.** The generator is seeded from the 64-bit round seed (rule R7.9) with SplitMix64: set z to the seed; four times, do `z += 0x9E3779B97F4A7C15`, then `x = z`, `x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9`, `x = (x ^ (x >> 27)) * 0x94D049BB133111EB`, and output `x ^ (x >> 31)`.
   The four outputs are `s0`, `s1`, `s2`, `s3`.
 - **R6.24 Next value.** `result = rotl(s0 + s3, 23) + s0`; then `t = s1 << 17; s2 ^= s0; s3 ^= s1; s1 ^= s2; s0 ^= s3; s2 ^= t; s3 = rotl(s3, 45)`.
 - **R6.25 Chance roll.** A roll with probability n / 16,777,216 succeeds when `(next value >> 40) < n`.
   A 25% roll uses n = 4,194,304.
+  Toxin's roll uses n = 8,388,608 (50%) and Incendiary Rounds' n = 5,033,165 (30%: 16,777,216 x 3/10, rounded to the nearest whole number).
 - **Test vectors** (computed by hand from R6.23 and R6.24, not from game code).
   Seed 1 gives the state `0x910A2DEC89025CC1`, `0xBEEB8DA1658EEC67`, `0xF893A2EEFB32555E`, `0x71C18690EE42C90B`; the first three values are `0xCFC5D07F6F03C29B`, `0xBF424132963FE08D`, `0x19A37D5757AAF520`; their top 24 bits are 13,616,592, 12,534,337 and 1,680,253, so three 25% rolls give fail, fail, succeed.
   Seed 0 gives first value `0x53175D61490B23DF`.
+  Seed 2's first five values have the top 24 bits 12,838,517, 9,012,094, 10,926,859, 4,927,973 and 8,236,445: the fourth passes a 50% and a 30% roll and fails a 25% roll, and the fifth passes a 50% roll and fails a 30% roll.
 
 ### 6.5 The battle state
 
@@ -440,7 +443,7 @@ Its fields, in digest order:
 | 7 | `players` | list | Per player in the battle (every player who is not out, R8.14), in slot order: `slot` (`u8`), `team` (`u8`), then the effective stats of each of the 14 kinds in table order (rule R8.1), then the tech levels of each of the 14 kinds |
 
 Effective stats of one kind, in this order, all `Fx`: maximum HP, damage, attack range, minimum range, attacks per second, projectile speed per tick, move speed per tick, radius, armour, splash radius, barrier radius, barrier HP.
-The tech levels of a kind are 32 `u8`, one per tech of section 12.3 in table order, stat techs and behaviour techs alike: how many times the player owns that tech for that kind, which is its level (R8.1), and 0 for a tech not owned (A150).
+The tech levels of a kind are 34 `u8`, one per tech of section 12.3 in table order, stat techs and behaviour techs alike: how many times the player owns that tech for that kind, which is its level (R8.1), and 0 for a tech not owned (A150).
 A tech without levels is at 0 or 1, and a behaviour tech applies when its level is 1.
 The battle also holds the match's longest battle in ticks (R8.15), which is not one of its fields above: it is in no canonical bytes and no digest, as every client takes it from the same lobby settings; a battle stopped at another limit ends on another tick, which its `last` digest shows (A142).
 
@@ -470,6 +473,11 @@ Dead units stay in the list until the battle ends.
 | 19 | `damage_dealt` | `i64` | Raw `Fx` total |
 | 20 | `damage_soaked` | `i64` | Raw `Fx` total |
 | 21 | `kills` | `u32` | |
+| 22 | `poison_stacks` | `u8` | 0 to 5 (R8.11; A152) |
+| 23 | `poison_ticks` | `u16` | Remaining time of those stacks |
+| 24 | `poison_by` | `u32` | ID of the unit whose shot gave the newest stack, or 0 |
+| 25 | `burn_ticks` | `u16` | Remaining time of its burn |
+| 26 | `burn_by` | `u32` | ID of the unit whose shot set it burning last, or 0 |
 
 **Projectiles**, a list in ascending ID order.
 A projectile is removed from the list when it dies.
@@ -489,6 +497,8 @@ A projectile is removed from the list when it dies.
 | 11 | `slows` | `u8` | 1 or 0 |
 | 12 | `pierce_left` | `u8` | How many more units it can pass through after a hit |
 | 13 | `tested` | list of `u32` | IDs of the units it has already been tested against, in the order tested |
+| 14 | `poisons` | `u8` | 1 or 0: a hit may add a stack of poison (R8.8) |
+| 15 | `burns` | `u8` | 1 or 0: a hit may set the unit burning |
 
 **Delayed blasts**, a list in the order they were created (R8.8; A148).
 A delayed blast is removed from the list when it goes off.
@@ -518,7 +528,7 @@ The steps run in this order; the rule for each is in section 8.
 2. **Targets.** Every living unit chooses its target (R8.3).
 3. **Movement.** Every living unit's new position is computed from one snapshot of all positions: its own move, the pushes of separation, then walls and bounds.
    Then the holding counter is updated (R8.4 to R8.6).
-4. **Timers.** Every living unit's cooldown and Expendable timer count down (R8.11).
+4. **Timers.** Every living unit's cooldown and Expendable timer count down; then its poison and its burn count down and do their damage (R8.11).
 5. **Interception.** Interceptors shoot down rockets (R8.7).
 6. **Attacks.** Units attack: melee damage lands now, ranged attacks create projectiles (R8.11).
 7. **Projectiles.** Every projectile, including those created in step 6, moves and is tested for hits (R8.8, R8.9).
@@ -528,7 +538,7 @@ The steps run in this order; the rule for each is in section 8.
    The battle is over if rule R8.15 says so.
    This is the only place the end is tested, so every battle runs at least one tick, also when one side has no units.
 
-A unit that dies in steps 5 to 8 has `alive = 0` from that moment: it can no longer be damaged, targeted or healed.
+A unit that dies in steps 4 to 8 has `alive = 0` from that moment: it can no longer be damaged, targeted or healed.
 The exception is step 6, where the list of attackers is fixed before the first attack, so that two units that kill each other in the same tick both land their blow whatever their IDs (R8.11).
 
 **The hook (Q293).** `step_with(state, frame, after)` is the same procedure, and calls `after` with the name of a part of the tick each time that part has finished: step 1 (with the emptying of the tick's working memory before it), the rebuild of the uniform grid before step 2 (R8.4), step 2, step 3, the rebuild of the grid after step 3, and steps 4 to 9, each on its own: eleven calls, in that order, in every tick.
@@ -1033,6 +1043,12 @@ Geometry follows section 6.2 exactly.
 - **R8.11 Timers and attacks.**
   - Step 4 of the tick: for every living unit, if `cooldown > 0` then `cooldown` decreases by 1 (one whole tick).
     If `expendable_ticks > 0` it decreases by 1, and when it reaches 0 `expendable_stacks` becomes 0.
+    **Damage over time (A152, Q356).** Then, for the same unit, before the next unit in ID order:
+    if `poison_ticks` is above 0 it decreases by 1; if it is then a multiple of 15 (0 included), the unit takes (its maximum HP x `poison_stacks` / 100, one R6.10 ratio) from the unit `poison_by`, ignoring armour (R8.12); when it has reached 0, `poison_stacks` becomes 0, after that damage.
+    Then, if the unit is still alive and `burn_ticks` is above 0, it decreases by 1; if it is then a multiple of 15, the unit takes 10 from the unit `burn_by`, ignoring armour.
+    So a stack of poison removes 2% of maximum HP a second for 4 seconds from the newest stack, in eight parts (a Sentinel of 2,200 HP with five stacks loses 110 each 15 ticks, 220 a second), and a burn 20 a second for 3 seconds, in six parts of 10; a new burn starts the time again and does not stack.
+    The damage is R8.12's: it counts for the statistics of the unit named, alive or not, and a death goes to this tick's death list with that unit as the killer, for step 8.
+    A unit that dies of poison keeps its `burn_ticks` as they were; `poison_by` and `burn_by` stay as they were when the time has run out.
   - Step 6 of the tick: first make the list of attackers: every living unit u, in ID order, with `cooldown <= 0`, a living target t, distance d to t with minimum range <= d <= attack range (R6.12), and line of sight to t (R8.13), both taken from the positions after this tick's movement; an Interceptor that shot down a rocket in step 5 of this tick is not in the list.
     Dual Weapon is the exception: a living Interceptor whose owner has it and that shot down a rocket in step 5 is in the list if it has a living target at such a distance and in line of sight, whatever its cooldown, and sub-step 1 is skipped for it, because the interception already spent its cooldown.
     An attack needs both: a unit in range of a target it cannot see does not attack, melee included, and keeps its cooldown; the movement rule (R8.4) walks it round the wall instead.
@@ -1066,7 +1082,7 @@ Geometry follows section 6.2 exactly.
 ### 8.6 Projectiles and barriers
 
 - **R8.8 Projectiles.**
-  - **Creation.** For attacker u and target position q: `id` = the state's `next_projectile_id`, which then increases by 1; `team` = u's team; `attacker` = u's ID; `pos` = u's position; `step` = the R6.14 step from `pos` towards q of length (u's projectile speed per tick), or (that length, 0) if q equals `pos`; `travel_left` = (distance from `pos` to q) x 11/10; `damage` = x from R8.11; `splash_radius` = u's splash radius; `armour_pierce` = 1 if u's owner has Armour Pierce for u's kind; `slows` = 1 if u's owner has Slow Shells for u's kind; `pierce_left` = 1 for a Ranger and 3 for a Ranger whose owner has Pierce, else 0 (A147, Q344); `tested` is empty; `kind` from the unit table.
+  - **Creation.** For attacker u and target position q: `id` = the state's `next_projectile_id`, which then increases by 1; `team` = u's team; `attacker` = u's ID; `pos` = u's position; `step` = the R6.14 step from `pos` towards q of length (u's projectile speed per tick), or (that length, 0) if q equals `pos`; `travel_left` = (distance from `pos` to q) x 11/10; `damage` = x from R8.11; `splash_radius` = u's splash radius; `armour_pierce` = 1 if u's owner has Armour Pierce for u's kind; `slows` = 1 if u's owner has Slow Shells for u's kind; `pierce_left` = 1 for a Ranger and 3 for a Ranger whose owner has Pierce, else 0 (A147, Q344); `tested` is empty; `poisons` = 1 if u's owner has Toxin for u's kind and `burns` = 1 if u's owner has Incendiary Rounds for u's kind (A152); `kind` from the unit table.
   - **Each tick** (step 7), for each projectile in ID order.
     Let a = `pos`, s = the length of `step`, m = min(s, `travel_left`), and b = a + `step` if m = s, else the point at distance m from a towards a + `step`.
     1. **Wall.** If the segment a to b touches a wall rectangle grown by 3, the projectile is removed.
@@ -1081,13 +1097,15 @@ Geometry follows section 6.2 exactly.
          Let c be the point of the segment nearest to the unit's centre.
          The unit takes `damage` from the attacker, ignoring armour if `armour_pierce`.
          If `slows`, its `slow_ticks` becomes 60 (even if armour brought the damage down to 1; not if it died).
-         If `splash_radius` is above 0: every living enemy other than the hit unit within `splash_radius` of c takes `damage` in the same way (armour and slow as above), in ID order.
+         **Poison and Burn (A152, Q350, Q356).** Then, only if the unit hit is still alive: if `poisons`, make a roll of 8,388,608 in 16,777,216 (R6.25), and on success its `poison_stacks` becomes min(5, stacks + 1), its `poison_ticks` 120 and its `poison_by` the attacker's ID; then, if `burns`, make a roll of 5,033,165 in 16,777,216, and on success its `burn_ticks` becomes 90 and its `burn_by` the attacker's ID.
+         The rolls are made in that order, after the Evasion roll where there was one, and for each unit a passing shot hits; a unit that dodged, or that the hit killed, gets no roll.
+         If `splash_radius` is above 0: every living enemy other than the hit unit within `splash_radius` of c takes `damage` in the same way (armour and slow as above), in ID order; splash applies neither poison nor burn and makes no roll.
          The unit that was hit is damaged once, not again by the splash.
          Then, if `pierce_left` is above 0 it decreases by 1, `damage` becomes `damage` x 7/10 (R6.10), and the projectile continues; otherwise the projectile is removed (A147).
          A dodge is not a hit: it uses no `pierce_left` and leaves `damage` as it is.
     4. **Move on.** If it still exists: `pos` = b and `travel_left` decreases by m.
        If `travel_left` is now 0 or less, its flight is over.
-       If `splash_radius` is above 0 (in the data of section 12.1 the Artillery's shell, whose projectile kind is the rocket, and the Echo's pulse) it bursts at b: every living enemy within `splash_radius` of b takes `damage` from the attacker, in ID order, with armour, `armour_pierce` and `slows` applying as for a hit, and no Evasion roll.
+       If `splash_radius` is above 0 (in the data of section 12.1 the Artillery's shell, whose projectile kind is the rocket, and the Echo's pulse) it bursts at b: every living enemy within `splash_radius` of b takes `damage` from the attacker, in ID order, with armour, `armour_pierce` and `slows` applying as for a hit, and no Evasion roll, no poison and no burn.
        Then the projectile is removed.
        A shot without splash that hits nothing does nothing.
        A projectile stopped by a wall (1) or absorbed by a barrier (2) does not burst.
@@ -1121,7 +1139,7 @@ Geometry follows section 6.2 exactly.
   2. **Expendable** (v is a Chaff whose owner has it): every living Chaff of the same owner within 40 of v's position gets `expendable_stacks` = min(3, stacks + 1) and `expendable_ticks` = 90.
   3. **Scavenge** (k is a Chaff whose owner has Scavenge, whether or not k is still alive when the death is processed; v is an enemy of k, and v was not killed by Death Throes): n new Chaff appear for k's owner, n being the tier of v's kind (1, 2 or 3; section 12.2).
      The i-th appears at v's position plus the i-th offset for n in section 12.7, then moved as steps 4 to 6 of R8.4 move a new position: out of a blocked cell, clear of every wall by a Chaff's radius, and inside the bounds.
-     Each gets the next spawn ID of that owner (R6.19), k's `owner`, `team` and `pack_id`, the kind Chaff with the owner's effective Chaff stats, `alive` = 1, full HP, `start_pos` and `anchor` = its position, and zero in every other field (`barrier_hp`, `target`, `cooldown`, the timers, the stacks, `charge_used` and the statistics).
+     Each gets the next spawn ID of that owner (R6.19), k's `owner`, `team` and `pack_id`, the kind Chaff with the owner's effective Chaff stats, `alive` = 1, full HP, `start_pos` and `anchor` = its position, and zero in every other field (`barrier_hp`, `target`, `cooldown`, the timers, the stacks, `charge_used`, the statistics, and the poison and burn fields).
      They are inserted so the unit list stays in ID order, and act from the next tick.
      From the moment they appear they are living units like any other: a later death in the same step 8 can damage them (Death Throes) or give them a stack (Expendable).
 
@@ -1129,7 +1147,7 @@ Geometry follows section 6.2 exactly.
 
 - **R8.14 Creating the battle.** Input: the layout, the wall layout in use (or none), the slot, team, placed packs (from every round so far) and techs of every player who is not out, and the round seed.
   A player who is out has no units in any later battle (Q77); in a duel this never arises, because the match ends when a player is out.
-  For every placed pack, its units are created at the positions of R8.23 with the IDs of R8.22, the pack's owner, team, kind and pack ID, `alive` = 1, full HP, their barrier HP, `start_pos` and `anchor` = their position, and zero in every other field (`target`, `cooldown`, the timers, the stacks, `charge_used` and the statistics).
+  For every placed pack, its units are created at the positions of R8.23 with the IDs of R8.22, the pack's owner, team, kind and pack ID, `alive` = 1, full HP, their barrier HP, `start_pos` and `anchor` = their position, and zero in every other field (`target`, `cooldown`, the timers, the stacks, `charge_used`, the statistics, and the poison and burn fields).
   `spawn_count` is zero for every slot and `next_projectile_id` is 1.
   The unit list is sorted by ID.
   The generator is seeded (R6.23).
@@ -1308,6 +1326,17 @@ Tests are written from them (CQ3).
 20. **Instant shot.** A Sniper (800) fires at a Sentinel (armour 60) 300 away: the Sentinel takes 740 in the same tick, and no projectile is created.
     With a Shield (barrier HP 3,500) of the Sentinel's owner standing between them, the barrier absorbs 800 and has 2,700 left; the Sentinel takes nothing.
     With Armour Pierce and no barrier in the way the Sentinel takes 800.
+21. **Toxin and Incendiary Rounds.** With round seed 1, the first three hits of a Ranger with Toxin on units that have no Evasion: no stack, no stack, a stack (the rolls of section 6.4: 13,616,592 and 12,534,337 are not below 8,388,608; 1,680,253 is).
+    The first three hits of a Skirmisher with Incendiary Rounds with that seed: nothing, nothing, burning (1,680,253 is below 5,033,165).
+    With round seed 2, a Ranger with Toxin fires at an evading Scout: the first shot is not dodged (12,838,517) and adds no stack (9,012,094); the second is not dodged (10,926,859) and adds one (4,927,973).
+    A shot that passes through two units makes its roll for the first, then for the second.
+22. **Poison.** A Sentinel (2,200 HP, armour 60) that gains its third stack in tick T loses 2,200 x 3 / 100 = 66 in step 4 of ticks T + 15, T + 30 and so on to T + 120, eight times, 528 in all, armour ignored; after the eighth its stacks are 0.
+    A fourth stack in tick T + 20 starts the time again: 66 in tick T + 15, then 88 in ticks T + 35 to T + 140.
+    A sixth stack leaves the stacks at 5 and starts the time again.
+    A Chaff (110 HP) with five stacks loses 5.5 (raw 360,448) each time.
+    A unit that dies of it is the kill of the Ranger whose shot gave the newest stack, alive or dead.
+23. **Burn.** A unit set burning in tick T loses 10 in step 4 of ticks T + 15, T + 30, T + 45, T + 60, T + 75 and T + 90: 60 in all, armour ignored.
+    Set burning again in tick T + 40, it loses 10 in ticks T + 15 and T + 30, then in ticks T + 55 to T + 130: a new burn starts the time again and takes nothing more each time.
 
 ## 9. Performance budgets
 
@@ -1336,7 +1365,7 @@ A real duel reaches a few hundred units; the benchmark scenarios are built direc
 | 6 | Frame time while the camera pans, zooms and rotates continuously | as budget 5 | as budget 5, with scripted camera motion | the same command with `--bench-camera` | first |
 | 7 | Memory in use by the game | 500 MB | as budget 5, during the last 10 s of its 60 s | read by hand from the operating system's own tools (the memory column of the task manager on Windows, the resident size on Linux) and recorded in the review | first |
 | 8 | Network traffic during a battle, per client, sent | 1 KiB per second at 1x | a two-client match | byte counters in the two-client test | first |
-| 9 | Any single message | 64 KiB (R7.2) | all | the decoder's limit; a round plan is under 400 bytes | first |
+| 9 | Any single message | 64 KiB (R7.2) | all | the decoder's limit; a round plan is under 500 bytes | first |
 | 10 | One distance-field rebuild | 3 ms | team 0's field on the tick-0 state of `duel-2000` | `mech-bench field`: the median of 100 rebuilds | first |
 
 Scenarios.
@@ -1652,7 +1681,7 @@ With several packs selected it reads "N packs selected" and "Total cost N gold",
 
 **Contents.** Top bar: "Round n", the battle clock, labelled "Battle clock", counting down from the match's longest battle (1:30 to start; section 4.4) in battle time, each player's swatch, name and LP (Q202).
 At the lower left of the arena view, above the chat lines: for each player the swatch, the name and the count of living units, as "8 units" (A99).
-The arena: walls; units as their shapes with team colour and pattern; a health bar above a unit (by the Health bars setting), which is a bar whose length shows HP and which also changes from a full outline to a notched one below half, so it does not rely on colour; barriers as a ring at their radius with a second arc showing remaining barrier HP; projectiles; a brief line for an instant shot (section 12.9); a brief ring where a splash landed; a brief mark where a unit died; a hit flash (a unit's fill lightens for 100 ms when it is hit: each channel of its team colour moves halfway to white, and its pattern stays, drawn in the ink colour, so the team still shows; Q206); and, with the Damage numbers setting on, the HP each hit removed as a number above the unit for 0.6 s, rounded up, drawn by `ui` from the simulation's `Hit` events; a hit that removed no HP shows none (Q202).
+The arena: walls; units as their shapes with team colour and pattern; a health bar above a unit (by the Health bars setting), which is a bar whose length shows HP and which also changes from a full outline to a notched one below half, so it does not rely on colour, with a mark at its left end while the unit is poisoned and one at its right end while it burns (section 12.9); barriers as a ring at their radius with a second arc showing remaining barrier HP; projectiles; a brief line for an instant shot (section 12.9); a brief ring where a splash landed; a brief mark where a unit died; a hit flash (a unit's fill lightens for 100 ms when it is hit: each channel of its team colour moves halfway to white, and its pattern stays, drawn in the ink colour, so the team still shows; Q206); and, with the Damage numbers setting on, the HP each hit removed as a number above the unit for 0.6 s, rounded up, drawn by `ui` from the simulation's `Hit` events; a hit that removed no HP shows none (Q202).
 A status row: the sync line (section 7.5; only with the debug tools on, section 10.1; not shown against the AI or in a replay); the speed control: three buttons 1x, 2x, 4x showing the player's choice, by a heavier frame and the tick of section 10.1 (Q294), the speed in use, and who has chosen slower (R7.18).
 Each speed button has a tooltip naming the keys of `battle.speed_up` and `battle.speed_down` as bound at that moment, shown on hover and on keyboard focus as the Build toolbar's tooltips are (section 10.5); as the keys step the speed up and down rather than choose one speed each, all three buttons carry the same tooltip, "Faster: KEY · Slower: KEY", which with the default keys reads "Faster: ] · Slower: [".
 The key follows a colon and is not in brackets, as the default keys are brackets themselves.
@@ -2119,7 +2148,7 @@ Width and height are the pack's bounding box when not rotated: (columns - 1) x s
 
 ### 12.3 Techs
 
-32 techs.
+34 techs.
 A tech is bought for one unit kind and applies to every unit of that kind the player owns (domain rules 7 to 9).
 "Stat" techs change the kind's stats when units are created; "behaviour" techs change rules in battle.
 Multipliers are exact fractions (R6.10).
@@ -2161,6 +2190,8 @@ Every other tech has one level.
 | 30 | `reflective_barrier` | Reflective Barrier | behaviour | Shield | When its barrier absorbs a projectile, the unit that fired it takes 3/20 of the projectile's damage, ignoring armour. |
 | 31 | `flak_burst` | Flak Burst | behaviour | Interceptor | A rocket it shoots down explodes there: enemy units inside the rocket's splash radius take the rocket's damage, reduced by armour (R8.7). |
 | 32 | `aftershock` | Aftershock | behaviour | Echo | One second after its shot bursts, a second blast in the same area deals half the shot's damage (R8.8). |
+| 33 | `toxin` | Toxin | behaviour | Ranger | Each unit its shot hits has a 50% chance to gain a stack of poison (R8.8, R8.11). |
+| 34 | `incendiary_rounds` | Incendiary Rounds | behaviour | Skirmisher | Each hit has a 30% chance to set the unit burning (R8.8, R8.11). |
 
 Techs available to each kind, in table order:
 
@@ -2168,13 +2199,13 @@ Techs available to each kind, in table order:
 | --- | --- | --- |
 | Striker | 6 | Range, Armour, Hardened Frame, High-Caliber, Rapid Fire, Armour Pierce |
 | Sentinel | 5 | Armour, Splash, Overdrive, Barrier, Taunt Aura |
-| Ranger | 6 | Range, Armour, Hardened Frame, High-Caliber, Pierce, Entrench |
+| Ranger | 7 | Range, Armour, Hardened Frame, High-Caliber, Pierce, Entrench, Toxin |
 | Scout | 4 | Range, Armour, Hardened Frame, Evasion |
 | Bruiser | 6 | Armour, Splash, Overdrive, High-Caliber, Cleave, Charge |
 | Artillery | 6 | Armour, Splash, Hardened Frame, Overdrive, Blast Radius, Slow Shells |
 | Chaff | 6 | Hardened Frame, Overdrive, Frenzy, Overwhelm, Expendable, Scavenge |
 | Sniper | 4 | Armour, Hardened Frame, Stabilizer, Armour Pierce |
-| Skirmisher | 3 | Range, Armour, Entrench |
+| Skirmisher | 4 | Range, Armour, Entrench, Incendiary Rounds |
 | Dragoon | 5 | Range, Armour, Overdrive, High-Caliber, Fortify |
 | Berserker | 6 | Armour, Splash, High-Caliber, Lifesteal, Unstoppable, Death Throes |
 | Shield | 5 | Armour, Overdrive, Expand Barrier, Fortress Mode, Reflective Barrier |
@@ -2218,6 +2249,10 @@ Every number below lives once and is read from there by rules and interface alik
 | Evasion | 4,194,304 in 16,777,216 (25%) | R8.8 |
 | Reflective Barrier | 3/20 of the projectile's damage | R8.9 |
 | Aftershock | a delayed blast 30 ticks after the pulse's splash, with 1/2 of the pulse's damage | R8.8 (A148) |
+| Toxin | 8,388,608 in 16,777,216 (50%) for each unit the shot hits | R8.8 (A152) |
+| Poison | at most 5 stacks; 120 ticks from the newest stack; each 15 ticks, maximum HP x stacks / 100, ignoring armour | R8.11 (A152) |
+| Incendiary Rounds | 5,033,165 in 16,777,216 (30%) for each hit | R8.8 (A152) |
+| Burn | 90 ticks from the newest; each 15 ticks, 10, ignoring armour | R8.11 (A152) |
 | Death Throes | 250 damage within 60 | R8.10 (A131) |
 | Expendable | within 40; at most 3 stacks; 90 ticks; + 3/20 rate per stack | R8.10 |
 | Scavenge | 1, 2 or 3 Chaff by the victim's tier | R8.10 |
@@ -2377,6 +2412,9 @@ No two kinds are the same shape turned (A86).
 Proportions and times, starting values that the mockups (section 15) may change through this table.
 With r the kind's radius: each polygon is the regular one with its corners on the circle of radius r, the triangle, the pentagon and the hexagon with a corner at the front and the square and the octagon with a side at the front (Q101); the narrow diamond is 2 r long and 11/10 r wide; the ring's hole has radius r / 2; the Echo is a filled circle of radius r / 2 inside a ring of outer radius r and width r / 6, which has no front, as the Scout's ring has none, and differs from it by its filled centre (A148); the arms of the plus sign and of the three-armed shape are r / 3 wide and reach from the centre to the circle, each ending in a straight edge whose two corners lie on the circle (Q102); the star's inner corners are at r / 2, with an outer corner at the front (Q101); the chevron is a triangle whose back is notched to its centre; the trapezoid's base has its corners at 120 and 240 degrees from the front, and its top is half as wide, all four corners on the circle (Q102).
 The health bar is 2 r wide and r / 4 high, never less than 3 pixels high, and sits r / 2 above the shape.
+A poisoned unit (`poison_stacks` above 0) shows a small filled triangle pointing down at the left end of its health bar, and a burning one (`burn_ticks` above 0) a small filled chevron pointing up, a triangle whose base is notched to its centre, at the right end, both in the light marks colour, so neither relies on colour (A152).
+Each mark is twice as wide and twice as high as the bar is high, so never less than 6 pixels; it stands just outside the bar's outline at its end, touching it, with its middle at the bar's mid-height, so it hides none of the bar's length.
+The marks are part of the health bar: they are drawn when the bar is, by the Health bars setting.
 A splash ring is drawn at the splash radius for 300 ms; a death mark, an X of the unit's size in the colour `#A9B4C2`, for 600 ms.
 A damage number rises by 12 points during its 0.6 s and fades over the last 0.2 s.
 Projectiles, in world units and never smaller than 2 pixels: a bullet is a dot of radius 2, a laser a line 12 long and 1.5 wide along its direction, a rocket a diamond 8 long and 4 wide.
@@ -3035,7 +3073,7 @@ Each criterion can be checked by a test, a command or a walkthrough, and names t
 | AC9 | First | A search of `sim` finds no random source other than the generator of section 6.4, and that generator's words are in the digest. | HR10 |
 | AC10 | First | Each of the 14 packs can be bought and fielded, and the data test shows every value of sections 12.1 and 12.2. | UN1, UN5 |
 | AC11 | First | For each of the 14 kinds a test written from section 8 shows it moving, choosing a target, attacking and dying, and its defining behaviour (rage, barrier, interception, retreat inside minimum range, splash). | UN2, UN9 |
-| AC12 | First | For each of the 32 techs a test written from sections 8 and 12.3 shows its effect; Chaff cannot buy Armour; a Sentinel with Barrier absorbs projectiles until 1,500 damage. | UN6 |
+| AC12 | First | For each of the 34 techs a test written from sections 8 and 12.3 shows its effect; Chaff cannot buy Armour; a Sentinel with Barrier absorbs projectiles until 1,500 damage. | UN6 |
 | AC13 | First | Tests show the rulings of 2026-12-09: Death Throes damages the dead Berserker's enemies; Expendable triggers when a Chaff is shot dead; a shell damages the unit it hit once; a piercing shot hits two different units; an evading Scout rolls once per shot; an entrenched unit keeps its stacks when nudged by less than 10 and loses them when it walks further. | UN17 |
 | AC14 | First | Tests show the rulings of 2026-12-10: two units that kill each other in the same tick both die; a shell that ends its flight without a hit bursts there, and one stopped by a wall does not; an Interceptor does not shoot down a rocket behind a wall; no unit is ever in a blocked cell, whether by a push, by its own step, by placement or when it appears; Scavenge spawns Chaff when the Chaff that made the kill died in the same tick. | UN20 |
 | AC15 | First | Each worked example of section 8.13 passes as a test with the numbers printed there. | UN9, S7 |
@@ -3936,6 +3974,11 @@ With the Echo (package 46) it names 174: the Echo's six techs, four of them with
 
 ### 17.8 Status effects
 
+**Moved by package 49.** Toxin and Incendiary Rounds now live in section 12.3 and their numbers in section 12.4, the rolls in sections 6.4 and R8.8 (creation and step 3), the unit's and the projectile's fields in section 6.5, the damage over time in section 6.6 step 4 and R8.11, the marks in sections 10.6 and 12.9, and worked examples 21 to 23 in section 8.13; where this section and those differ, they hold.
+The unit card's names, "Poison x3" and "Burning", stay the law here until package 53 builds them, and the techs are 34 until it adds the Seeder's five.
+Readings made in moving it, for treemom to confirm: 30% is 5,033,165 in 16,777,216, as written below; the poison's last damage, when its time reaches 0, is dealt with the stacks it had, which are cleared after it; "maximum HP" is the effective maximum HP of the unit's kind for its owner (R8.1); a unit the hit killed, and a unit that dodged, get no roll, and so use no value of the generator; the rolls come straight after the hit's damage and slow, before the hit's splash, which changes nothing while no kind has both; `poison_by` and `burn_by` keep their value when the time has run out; each mark is twice the bar's height in width and height, just outside the outline at its end of the bar, and is drawn only when the health bar is (a hit unit is damaged, so "when damaged" shows it).
+A derived value moved with it: the largest legal round plan names 176 purchases with the two techs, at most 3 x 16 + 176 x 2 + 3 = 403 bytes, so budget 9 of section 9.3 reads "a round plan is under 500 bytes", which leaves room for the Seeder's techs.
+
 Two effects, each given by a tech (Q350, A152; treemom: "give rangers poison and skirmishers burn (as techs), with a chance on hit to apply the status. poison should deal %max hp damage, based on stacks. skirmisher chance should be low, like 30%, and ranger can be around 50%").
 Their strengths and times are treemom's answer to Q356.
 
@@ -4075,7 +4118,7 @@ Package 51 moved its rules into the sections they belong to: R17.16 First target
 - **The match file (section 13.3)** carries the new setting and the new plan field; a file of an earlier game version is listed as section 10.16 says.
 - **The mismatch report (section 13.4)** holds the battle state with its new fields.
 - **Events (section 13.2).** `plan_invalid` gains the reason `level`.
-- **The battle state (section 6.5)** gains, in digest order: per unit, after `kills`: `level`, `xp_earned`, `damagers` (its length as `u32`, then the IDs), `poison_stacks`, `poison_ticks`, `poison_by`, `burn_ticks`, `burn_by`, `fire_ticks`, `frost_ticks`, `frozen_ticks`; per projectile, after `tested`: `poisons`, `burns`; the delayed blasts after the projectiles, then the grounds (R17.18); the tech levels in place of the tech masks (done by package 47: section 6.5).
+- **The battle state (section 6.5)** gains, in digest order: per unit, after `kills`: `level`, `xp_earned`, `damagers` (its length as `u32`, then the IDs), `poison_stacks`, `poison_ticks`, `poison_by`, `burn_ticks`, `burn_by`, `fire_ticks`, `frost_ticks`, `frozen_ticks`; per projectile, after `tested`: `poisons`, `burns` (the poison and burn fields done by package 49: section 6.5, where the unit's five follow `kills` until package 48 adds its three before them); the delayed blasts after the projectiles, then the grounds (R17.18); the tech levels in place of the tech masks (done by package 47: section 6.5).
   The test of HR9 covers them.
 - **The game version** is raised before any build with a package of this section reaches players (`context/releases/README.md`).
 - **The harness (section 13.5).**
