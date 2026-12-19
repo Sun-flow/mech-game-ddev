@@ -6,9 +6,12 @@
 //! order, then each attempt's battle; only a verified attempt changes life
 //! points (section 7.5). Nothing here panics on what the file holds (R5.5).
 //!
-//! The larger battles of section 16 are replayed as section 16.9 says: a
-//! free-for-all gives points where a duel gives life points (R16.3), and a
-//! round robin is fought board by board, which `replay/boards.rs` holds.
+//! Every attempt is replayed as the boards it was fought on, one way for
+//! every mode: the one battle of a duel or a free-for-all, or a round
+//! robin's boards, one per pair. The larger battles of section 16 differ as
+//! section 16.9 says: a free-for-all gives points where a duel gives life
+//! points (R16.3), and a round robin prints its pairs, a result per board
+//! and a `round` line, which `replay/boards.rs` holds.
 //! The replay "uses what the file records, so that it matches the live
 //! match also when a player went out mid-round": a round robin's pairs are
 //! the round's `pairs`, the players of an attempt's `out` are put out
@@ -29,14 +32,14 @@ mod boards;
 use ai::LastRound;
 use protocol::MatchFile;
 use protocol::event::PairingBoard;
-use protocol::hash::{DIGEST_EVERY_TICKS, battle_digest, round_seed, to_hex};
+use protocol::hash::{DIGEST_EVERY_TICKS, battle_digest, round_digest, round_seed, to_hex};
 use protocol::match_file::{
     AttemptStatus, FileAttempt, FileEndReason, FilePlan, FileRound, MatchOutcome, NOBODY,
 };
 use protocol::message::{AiBuilder, SeatKind};
 use protocol::plan::{decode_ban_list, decode_round_plan, encode_ban_list, encode_round_plan};
 use protocol::{Nonce, StateDigest};
-use session::match_flow::{match_bans, points_decision, points_gained};
+use session::match_flow::{board_result, create_board, match_bans, points_decision, points_gained};
 use sim::rules::{
     MatchDecision, MatchState, RoundResult, apply_bans, apply_plan, apply_round_result,
     begin_round, match_decision, new_match_with, put_out, round_result, validate_ban_list_up_to,
@@ -190,13 +193,15 @@ impl Replaying<'_> {
             }
             return true;
         };
-        if round_robin {
-            self.boards_round(file_round, &pairs, &nonces);
-            return true;
-        }
-        let nonces: Vec<Nonce> = nonces.iter().map(|(_, nonce)| *nonce).collect();
+        // A round robin is fought on one board per pair (R16.6); every
+        // other mode on the one battle of every player, which is no pair's.
+        let boards: Vec<Option<PairingBoard>> = if round_robin {
+            pairs.into_iter().map(Some).collect()
+        } else {
+            vec![None]
+        };
         for attempt in &file_round.attempts {
-            self.attempt(file_round.round, attempt, &nonces);
+            self.attempt(file_round.round, attempt, &boards, &nonces);
         }
         true
     }
@@ -277,51 +282,144 @@ impl Replaying<'_> {
             .is_some_and(|plan| apply_plan(&mut self.state, slot, &plan).is_ok())
     }
 
-    /// One attempt of a round: its battle, its digest lines and, unless it
-    /// never finished, its result line and the comparison with the file.
-    fn attempt(&mut self, round: u32, attempt: &FileAttempt, nonces: &[Nonce]) {
-        self.put_out_all(&attempt.out);
-        let seed = round_seed(&self.file.match_id, round, attempt.attempt, nonces);
-        let battle = create_battle(&self.state, seed);
+    /// One attempt of a round, in any mode: every board of `boards` in
+    /// board order with its digest lines; and, unless the attempt never
+    /// finished, a round robin's result line after each board, the
+    /// comparison with the file, what a verified attempt changes, and the
+    /// attempt's own line. `nonces` holds the nonce of every plan applied
+    /// this round, with its player, in slot order.
+    fn attempt(
+        &mut self,
+        round: u32,
+        attempt: &FileAttempt,
+        boards: &[Option<PairingBoard>],
+        nonces: &[(Slot, Nonce)],
+    ) {
         // Section 13.5: "An attempt with `status` 4 is run to the tick the
-        // file records and gets `digest` lines but no `result` line."
+        // file records and gets `digest` lines but no `result` line"; in a
+        // round robin it "has every board run to the tick the file records,
+        // or to its end if that comes first, and gets `digest` lines and no
+        // `result` or `round` line" (section 16.9).
         let unfinished = attempt.status == AttemptStatus::NotFinished;
         let stop_at = unfinished.then_some(attempt.final_tick);
-        let fought = self.fight(battle, round, attempt.attempt, None, stop_at);
+        self.put_out_all(&attempt.out);
+        let mut ended: Vec<EndedBoard> = Vec::new();
+        for pair in boards {
+            let battle = self.create(round, attempt.attempt, pair.as_ref(), nonces);
+            let board = pair.as_ref().map(|pair| pair.board);
+            let Fought {
+                battle,
+                final_digest,
+            } = self.fight(battle, round, attempt.attempt, board, stop_at);
+            // A battle that was not stopped at a tick ran to its end
+            // (R8.15).
+            if unfinished {
+                continue;
+            }
+            let result = match pair {
+                Some(pair) => {
+                    let result = board_result(pair, &battle);
+                    self.board_result_line(round, attempt.attempt, pair, &result);
+                    result
+                }
+                None => round_result(&battle),
+            };
+            ended.push(EndedBoard {
+                pair: *pair,
+                battle,
+                final_digest,
+                result,
+            });
+        }
         if unfinished {
             return;
         }
-        let Fought {
-            battle,
-            final_digest,
-            ..
-        } = fought;
-        if battle.tick != attempt.final_tick || final_digest != attempt.digest {
+        // The file holds the tick on which the battle ended and its final
+        // digest (section 13.3); in a round robin "the tick on which its
+        // last board ended" and the digest of every board's final digest
+        // (section 16.9).
+        let tick = ended
+            .iter()
+            .map(|board| board.battle.tick)
+            .max()
+            .unwrap_or(0);
+        let digest = match ended.as_slice() {
+            [
+                EndedBoard {
+                    pair: None,
+                    final_digest,
+                    ..
+                },
+            ] => *final_digest,
+            _ => {
+                let finals: Vec<StateDigest> =
+                    ended.iter().map(|board| board.final_digest).collect();
+                round_digest(&finals)
+            }
+        };
+        if tick != attempt.final_tick || digest != attempt.digest {
             self.differ(format!(
-                "round {round} attempt {}: the replay ends at tick {} with digest {}, the file has tick {} with digest {}",
+                "round {round} attempt {}: the replay ends at tick {tick} with digest {}, the file has tick {} with digest {}",
                 attempt.attempt,
-                battle.tick,
-                to_hex(&final_digest.0),
+                to_hex(&digest.0),
                 attempt.final_tick,
                 to_hex(&attempt.digest.0),
             ));
         }
-        let result = round_result(&battle);
-        // "Life points change only after an attempt with `status` 1", and
-        // so do the points of a free-for-all (R16.3, section 16.9).
+        // "Life points change only after an attempt with `status` 1", in a
+        // round robin "all at once, only when the round is verified"
+        // (R16.8), where each player is a real player of one board; and so
+        // do the points of a free-for-all (R16.3, section 16.9).
         let free_for_all = self.state.layout == LayoutId::Ffa4;
         if attempt.status == AttemptStatus::Verified {
-            if free_for_all {
-                self.gain_points(&battle);
-            } else {
-                apply_round_result(&mut self.state, &result);
+            for board in &ended {
+                if free_for_all {
+                    self.gain_points(&board.battle);
+                } else {
+                    apply_round_result(&mut self.state, &board.result);
+                }
             }
-            self.remember_for_the_ai(&battle, &result);
+            self.remember_for_the_ai(&ended);
         }
-        if free_for_all {
-            self.points_result_line(round, attempt.attempt, &result);
-        } else {
-            self.result_line(round, attempt.attempt, &result);
+        // The attempt's own line: the result of the one battle, with the
+        // life points or the points after it; a round robin's boards have
+        // their result lines, and the round has a `round` line.
+        match ended.as_slice() {
+            [
+                EndedBoard {
+                    pair: None, result, ..
+                },
+            ] => {
+                if free_for_all {
+                    self.points_result_line(round, attempt.attempt, result);
+                } else {
+                    self.result_line(round, attempt.attempt, result);
+                }
+            }
+            _ => self.round_line(round, attempt.attempt, tick, &digest),
+        }
+    }
+
+    /// One battle of `attempt` of `round`, as it is created from the
+    /// applied plans: the board of `pair`, from its two players and its
+    /// own seed, with the function `session` runs a match with, as the
+    /// re-run of a mismatch report does (R16.6); or, for no pair, the
+    /// battle of every player who is not out, from the round seed of R7.9
+    /// (R8.14).
+    fn create(
+        &self,
+        round: u32,
+        attempt: u8,
+        pair: Option<&PairingBoard>,
+        nonces: &[(Slot, Nonce)],
+    ) -> BattleState {
+        match pair {
+            Some(pair) => create_board(&self.state, &self.file.match_id, attempt, pair, nonces).1,
+            None => {
+                let in_slot_order: Vec<Nonce> = nonces.iter().map(|(_, nonce)| *nonce).collect();
+                let seed = round_seed(&self.file.match_id, round, attempt, &in_slot_order);
+                create_battle(&self.state, seed)
+            }
         }
     }
 
@@ -380,12 +478,15 @@ impl Replaying<'_> {
         Fought {
             battle,
             final_digest: digest,
-            over,
         }
     }
 
-    /// R8.33: after a round that counted, every AI seat remembers it.
-    fn remember_for_the_ai(&mut self, battle: &BattleState, result: &RoundResult) {
+    /// R8.33: after a round that counted, every AI seat remembers it: the
+    /// one battle of a duel or a free-for-all; in a round robin the board
+    /// it was a real player of, as its counter-picking builder "counts as
+    /// the opposing army the units it fought in the last battle that
+    /// counted, a copy's included" (section 16.3).
+    fn remember_for_the_ai(&mut self, ended: &[EndedBoard]) {
         for seat in &self.file.seats {
             if seat.kind != SeatKind::Ai {
                 continue;
@@ -394,7 +495,15 @@ impl Replaying<'_> {
             let Some(player) = self.state.player(slot) else {
                 continue;
             };
-            let known = LastRound::of_battle(battle, result, player.team);
+            let own = ended.iter().find(|board| {
+                board
+                    .pair
+                    .is_none_or(|pair| pair.seat0 == slot || (pair.seat1 == slot && !pair.copy))
+            });
+            let Some(own) = own else {
+                continue;
+            };
+            let known = LastRound::of_battle(&own.battle, &own.result, player.team);
             match self.last_rounds.iter_mut().find(|(held, _)| *held == slot) {
                 Some((_, last)) => *last = known,
                 None => self.last_rounds.push((slot, known)),
@@ -454,6 +563,16 @@ impl Replaying<'_> {
     /// life points after the round in slot order.
     fn result_line(&mut self, round: u32, attempt: u8, result: &RoundResult) {
         let (outcome, winner) = crate::outcome_and_winner(result);
+        let lp = self.life_points_words();
+        self.out.lines.push_str(&format!(
+            "result {round} {attempt} {outcome} {winner}{lp}\n"
+        ));
+    }
+
+    /// Every player's life points as they stand, in slot order, each after
+    /// a space: the end of a `result` line and of a round robin's `round`
+    /// line.
+    fn life_points_words(&self) -> String {
         let mut players: Vec<(Slot, i32)> = self
             .state
             .players
@@ -461,10 +580,7 @@ impl Replaying<'_> {
             .map(|player| (player.slot, player.lp))
             .collect();
         players.sort_by_key(|(slot, _)| *slot);
-        let lp: String = players.iter().map(|(_, lp)| format!(" {lp}")).collect();
-        self.out.lines.push_str(&format!(
-            "result {round} {attempt} {outcome} {winner}{lp}\n"
-        ));
+        players.iter().map(|(_, lp)| format!(" {lp}")).collect()
     }
 
     /// Section 16.9, a free-for-all: `result ROUND ATTEMPT OUTCOME
@@ -612,8 +728,18 @@ impl Replaying<'_> {
 struct Fought {
     battle: BattleState,
     final_digest: StateDigest,
-    /// Whether the battle is over (R8.15), and not stopped at a tick.
-    over: bool,
+}
+
+/// A board of an attempt that finished.
+struct EndedBoard {
+    /// Who fought on it in a round robin; `None` for the one battle of
+    /// every other mode.
+    pair: Option<PairingBoard>,
+    /// Its final state.
+    battle: BattleState,
+    final_digest: StateDigest,
+    /// Its result (R8.16, R16.8).
+    result: RoundResult,
 }
 
 /// A match decision in the words of the event log.
