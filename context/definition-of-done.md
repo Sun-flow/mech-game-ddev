@@ -241,7 +241,7 @@ Screen-reader support is recorded as an open question (Q16).
 | ID | Requirement | Source | How a reviewer checks it |
 | --- | --- | --- | --- |
 | W1 | M1: every menu and control can be reached and used by keyboard alone, in the visual order: lobby, hosting and joining, settings, shop, buying and moving packs (moving them by keyboard once the accessibility setting for it, off by default, is on), techs, the escape menu, result screens. | B8; AgentHub-Dashboard W1; decision 2026-12-11-package-26-build-screen.md | Keyboard walkthrough of every screen, no mouse |
-| W2 | M1: the focused control always shows a visible focus indicator with at least 3:1 contrast against its background. | B8; AgentHub-Dashboard W2, W5 | Keyboard walkthrough; contrast check |
+| W2 | M1: while the keyboard is in use, the focused control always shows a visible focus indicator with at least 3:1 contrast against its background (A155). | B8; AgentHub-Dashboard W2, W5 | Keyboard walkthrough; contrast check |
 | W3 | M1: text meets WCAG AA contrast, 4.5:1 (3:1 for large text), on every screen and for every team colour it sits on. | B8; AgentHub-Dashboard W5 | Automated palette check (W8) plus spot checks |
 | W4 | M1: no information is shown by colour alone: teams, health, alerts and selection each also differ by shape, pattern, icon, position or text. | B8; AgentHub-Dashboard W4 | View in greyscale; walkthrough |
 | W5 | M1: a reduced-motion setting removes non-essential motion (screen shake, flashes, animated transitions, camera easing). | B8; AgentHub-Dashboard W6 | Toggle it; walkthrough |

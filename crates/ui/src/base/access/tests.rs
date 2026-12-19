@@ -280,7 +280,7 @@ mod harness_checks {
         let mut harness = screen_harness(
             &view,
             Fixture::default(),
-            200,
+            150,
             SMALLEST_WINDOW,
             (),
             |context: &mut ScreenContext<'_, '_>, _: &mut ()| {

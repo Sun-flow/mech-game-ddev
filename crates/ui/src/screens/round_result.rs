@@ -1234,7 +1234,11 @@ fn damage_chart(
             if hover.is_some_and(|at| piece.expand2(Vec2::new(1.0, 0.0)).contains(at)) {
                 hovered = Some((index, segment));
             }
-            if response.has_focus() && index == cursor.row && segment == cursor.segment {
+            if response.has_focus()
+                && crate::base::focus::ring_shown(ui.ctx())
+                && index == cursor.row
+                && segment == cursor.segment
+            {
                 painter.rect_stroke(
                     piece.expand(2.0),
                     0,
@@ -1252,7 +1256,10 @@ fn damage_chart(
         );
     }
     let caption = hovered
-        .or_else(|| response.has_focus().then_some((cursor.row, cursor.segment)))
+        .or_else(|| {
+            (response.has_focus() && crate::base::focus::ring_shown(ui.ctx()))
+                .then_some((cursor.row, cursor.segment))
+        })
         .and_then(|(index, segment)| rows.get(index).and_then(|row| pack_words(row, segment)));
     ui.label(
         RichText::new(caption.unwrap_or_default())

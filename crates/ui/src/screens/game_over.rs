@@ -941,7 +941,10 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     let split = (whole.bottom() - footer_height).max(whole.top());
     let content = Rect::from_min_max(whole.min, Pos2::new(whole.right(), split));
     let footer = Rect::from_min_max(Pos2::new(whole.left(), split), whole.max);
-    ui.scope_builder(UiBuilder::new().max_rect(content), |ui| {
+    // Section 10.8 (vs-8): the panels keep the outer margin the footer and
+    // the other screens have, as the mockup draws them.
+    let inset = content.shrink2(Vec2::new(PANEL_MARGIN_POINTS, 0.0));
+    ui.scope_builder(UiBuilder::new().max_rect(inset), |ui| {
         egui::ScrollArea::vertical()
             .id_salt("game_over_contents")
             .auto_shrink([false, false])
@@ -951,32 +954,45 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
             });
     });
     ui.painter().rect_filled(footer, 0, colour(COLOURS.panel));
-    ui.scope_builder(
-        UiBuilder::new()
-            .max_rect(footer.shrink2(Vec2::new(PANEL_MARGIN_POINTS, ITEM_SPACING_POINTS))),
-        |ui| {
-            if let Some(file) = kept {
-                ui.label(fill(&SAVED_AS, &[(FILE, file)]));
-                ui.add_space(ITEM_SPACING_POINTS);
-            }
-            ui.horizontal_wrapped(|ui| {
-                for button in buttons {
-                    let words = words_of(*button);
-                    let enabled = *button != Button::Rematch || can_rematch;
-                    let response = ui.add_enabled(
-                        enabled,
-                        egui::Button::new(words).min_size(Vec2::new(width, CONTROL_HEIGHT_POINTS)),
-                    );
-                    if focus_on == Some(*button) {
-                        response.request_focus();
-                    }
-                    if response.clicked() {
-                        pressed.push(*button);
-                    }
-                }
-            });
-        },
+    let inner = footer.shrink2(Vec2::new(PANEL_MARGIN_POINTS, ITEM_SPACING_POINTS));
+    let saved_height = if kept.is_some() {
+        line_height + ITEM_SPACING_POINTS
+    } else {
+        0.0
+    };
+    let buttons_rect = Rect::from_min_max(
+        Pos2::new(
+            inner.left(),
+            (inner.top() + saved_height).min(inner.bottom()),
+        ),
+        inner.max,
     );
+    // Section 10.8 (A155): the buttons are added before the "Saved as" line
+    // above them, so their ids do not change when it appears and Save match
+    // file keeps focus after it is pressed.
+    ui.scope_builder(UiBuilder::new().max_rect(buttons_rect), |ui| {
+        ui.horizontal_wrapped(|ui| {
+            for button in buttons {
+                let words = words_of(*button);
+                let enabled = *button != Button::Rematch || can_rematch;
+                let response = ui.add_enabled(
+                    enabled,
+                    egui::Button::new(words).min_size(Vec2::new(width, CONTROL_HEIGHT_POINTS)),
+                );
+                if focus_on == Some(*button) {
+                    response.request_focus();
+                }
+                if response.clicked() {
+                    pressed.push(*button);
+                }
+            }
+        });
+    });
+    if let Some(file) = kept {
+        ui.scope_builder(UiBuilder::new().max_rect(inner), |ui| {
+            ui.label(fill(&SAVED_AS, &[(FILE, file)]));
+        });
+    }
 
     let mut asked_rematch = false;
     let mut left = false;
@@ -1696,7 +1712,10 @@ fn chart_round(ui: &Ui, response: &Response, columns: &[f32], cursor: &mut usize
             .min_by(|(_, a), (_, b)| (*a - at.x).abs().total_cmp(&(*b - at.x).abs()))
             .map(|(index, _)| index)
     });
-    hovered.or_else(|| (response.has_focus() && count > 0).then_some(*cursor))
+    // Section 10.1 (A155): the focused chart marks its round only while
+    // the keyboard is in use.
+    let keyboard = response.has_focus() && crate::base::focus::ring_shown(ui.ctx());
+    hovered.or_else(|| (keyboard && count > 0).then_some(*cursor))
 }
 
 /// The caption under a chart: the values of the focused or hovered round,

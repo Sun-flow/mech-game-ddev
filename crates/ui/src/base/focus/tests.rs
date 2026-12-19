@@ -104,7 +104,7 @@ fn section_12_10_a_screen_can_open_with_nothing_focused() {
 #[test]
 fn r11_2_the_focused_control_has_the_ring() {
     let view = menu_view();
-    let harness = screen_harness(
+    let mut harness = screen_harness(
         &view,
         Fixture::default(),
         100,
@@ -112,6 +112,8 @@ fn r11_2_the_focused_control_has_the_ring() {
         (),
         three_buttons,
     );
+    set_keyboard_in_use(&harness.ctx, true);
+    harness.run_ok();
     let button = focused_stop(&harness)
         .expect("the first button has focus")
         .rect;
@@ -281,4 +283,112 @@ fn r11_6_focus_returns_to_the_opener() {
     assert_eq!(focused(&ctx), Some(opener));
     restore(&ctx, None);
     assert_eq!(focused(&ctx), None);
+}
+
+/// The shapes of the focus ring a frame painted.
+fn ring_shapes<S>(harness: &egui_kittest::Harness<'_, S>) -> usize {
+    harness
+        .output()
+        .shapes
+        .iter()
+        .filter(|clipped| {
+            matches!(&clipped.shape,
+                Shape::Rect(rect) if rect.stroke.color == colour(COLOURS.focus_ring))
+        })
+        .count()
+}
+
+/// Section 10.1, "Focus" (A155): focus starts on the first control, but
+/// its ring waits until the keyboard is in use.
+#[test]
+fn a155_the_ring_waits_for_the_keyboard() {
+    let view = menu_view();
+    let mut harness = screen_harness(
+        &view,
+        Fixture::default(),
+        100,
+        SMALLEST_WINDOW,
+        (),
+        three_buttons,
+    );
+    assert!(focused_stop(&harness).is_some(), "focus starts as before");
+    assert_eq!(ring_shapes(&harness), 0);
+    set_keyboard_in_use(&harness.ctx, true);
+    harness.run_ok();
+    assert_eq!(ring_shapes(&harness), 1);
+}
+
+/// Section 10.1, "Focus" (A155): which presses put the keyboard in use and
+/// which take it out.
+#[test]
+fn a155_what_puts_the_keyboard_in_use() {
+    let key = |key| egui::Event::Key {
+        key,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: Modifiers::NONE,
+    };
+    let click = egui::Event::PointerButton {
+        pos: egui::pos2(1.0, 1.0),
+        button: egui::PointerButton::Primary,
+        pressed: true,
+        modifiers: Modifiers::NONE,
+    };
+    // Tab, anywhere, with or without focus.
+    assert!(keyboard_in_use_after(false, &[key(Key::Tab)], false, true));
+    // Arrows and Enter on a focused control, outside the match screens.
+    assert!(keyboard_in_use_after(
+        false,
+        &[key(Key::ArrowDown)],
+        true,
+        false
+    ));
+    assert!(keyboard_in_use_after(
+        false,
+        &[key(Key::Enter)],
+        true,
+        false
+    ));
+    // Not with nothing focused, and not on Build, Battle and Result, where
+    // the arrow keys pan.
+    assert!(!keyboard_in_use_after(
+        false,
+        &[key(Key::ArrowDown)],
+        false,
+        false
+    ));
+    assert!(!keyboard_in_use_after(
+        false,
+        &[key(Key::ArrowLeft)],
+        true,
+        true
+    ));
+    assert!(!keyboard_in_use_after(
+        false,
+        &[key(Key::Enter)],
+        true,
+        true
+    ));
+    // Other keys change nothing.
+    assert!(!keyboard_in_use_after(
+        false,
+        &[key(Key::Space)],
+        true,
+        false
+    ));
+    assert!(keyboard_in_use_after(true, &[key(Key::Space)], true, false));
+    // A mouse button press ends it; the last event wins.
+    assert!(!keyboard_in_use_after(
+        true,
+        std::slice::from_ref(&click),
+        true,
+        false
+    ));
+    assert!(keyboard_in_use_after(
+        false,
+        &[click, key(Key::Tab)],
+        true,
+        false
+    ));
 }

@@ -15,6 +15,14 @@ How these notes are kept:
 
 | Type | Area | Change |
 | --- | --- | --- |
+| Changed | Controls | The yellow focus ring, and the brighter outline of the focused button, show only once you use the keyboard (Tab, or the arrow keys or Enter on a menu); a mouse click hides them again. With "Arrow keys move packs" on they always show. |
+| Fixed | Controls | Pressing Apply in Settings moves the keyboard focus to Back, and Save match file keeps it, instead of losing it. |
+| Changed | Settings | The interface scale goes up to 150% (it was 200%); a larger saved value becomes 150%. |
+| Fixed | Screens | Pack names on the Build field no longer draw over each other: a crowded label moves up, or hides when there is no room. |
+| Fixed | Screens | A chat line sent during Build appears over the field, not over the shop. |
+| Fixed | Screens | The ban cards and the Game over panels keep a margin from the window's left edge. |
+| Fixed | Screens | At large interface scales the lobby's colour names wrap onto two rows and the "More settings" line wraps, instead of running into each other or off the edge. |
+| Fixed | Settings | The Controls page explains Space on its own line: it presses buttons in menus and dialogs, and recentres the camera in a match. A screen mode with no known refresh rate no longer shows "0 Hz". |
 
 ## 0.5.0 (2026-12-16)
 

@@ -304,7 +304,7 @@ camera_easing_ms = 9223372036854775807
     assert_eq!(settings.display.window_width, 0);
     assert_eq!(settings.display.window_height, u32::MAX);
     assert_eq!(settings.display.frame_cap, 0);
-    assert_eq!(settings.display.interface_scale, 200);
+    assert_eq!(settings.display.interface_scale, 150);
     assert_eq!(settings.display.exclusive_width, u32::MAX);
     assert_eq!(settings.display.exclusive_height, u32::MAX);
     assert_eq!(settings.controls.pan_speed, 25);
@@ -542,7 +542,7 @@ fn busy_settings() -> Settings {
     settings.display.exclusive_refresh_mhz = 59_940;
     settings.display.vsync = false;
     settings.display.frame_cap = 240;
-    settings.display.interface_scale = 175;
+    settings.display.interface_scale = 135;
     settings.controls.pan_speed = 40;
     settings.controls.zoom_speed = 250;
     settings.controls.rotation_speed = 45;

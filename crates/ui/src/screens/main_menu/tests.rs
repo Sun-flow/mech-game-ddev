@@ -307,7 +307,7 @@ fn section_10_2_the_crash_offer() {
         [ScreenRequest::OpenFeedbackAfterCrash]
     );
 
-    for scale_percent in [75, 100, 150, 200] {
+    for scale_percent in [75, 100, 125, 150] {
         let mut harness = screen_harness(
             &view,
             fixture.clone(),
@@ -665,7 +665,8 @@ fn section_10_2_retry_until_the_field_is_edited() {
 }
 
 /// The field draws the code at heading size and wraps it onto a second
-/// line where it does not fit: an invite of 55 characters at 200%.
+/// line where it does not fit: an invite of 55 characters at 150% in a
+/// window 960 wide.
 #[test]
 fn section_10_2_a_code_wraps_onto_a_second_line() {
     let view = menu_view();
@@ -674,8 +675,8 @@ fn section_10_2_a_code_wraps_onto_a_second_line() {
         let mut harness = screen_harness(
             &view,
             Fixture::default(),
-            200,
-            SMALLEST_WINDOW,
+            150,
+            egui::vec2(960.0, 720.0),
             panel_open(code, false),
             show,
         );

@@ -601,6 +601,16 @@ fn monitor_modes<'a>(settings: &Settings, app: &AppStatus<'a>) -> &'a [VideoMode
 
 /// A video mode as it is shown: "1920 x 1080, 59.94 Hz".
 pub(crate) fn video_mode_text(mode: &VideoMode) -> String {
+    // Section 10.9: a mode whose monitor reports no rate shows none.
+    if mode.refresh_mhz == 0 {
+        return fill(
+            &super::VIDEO_MODE_NO_RATE,
+            &[
+                ("W", &mode.width.to_string()),
+                ("H", &mode.height.to_string()),
+            ],
+        );
+    }
     let whole = mode.refresh_mhz / 1000;
     let part = mode.refresh_mhz % 1000;
     let hertz = if part == 0 {

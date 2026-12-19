@@ -515,8 +515,11 @@ fn match_settings(
         bans: settings.draft_ban,
         ai_builder: has_ai_seat(lobby.lobby),
     };
+    // The summary wraps inside the column instead of running past it
+    // (section 10.13; vs-3).
     let header = egui::CollapsingHeader::new(more_heading(&settings, shown))
         .id_salt("lobby_more_settings")
+        .wrap_mode(egui::TextWrapMode::Wrap)
         .open(Some(more.open))
         .show(ui, |ui| {
             if let Some(more_changed) = more_settings(ui, settings, shown, host, stacked, more) {
@@ -878,30 +881,65 @@ fn team_entries(
         })
     };
     let count = TEAM_NAMES.len();
-    let item_width = (ui.available_width() / count as f32).min(ENTRY_MAX_POINTS);
+    // The entries share one row; where a name would not fit its entry (a
+    // narrow column at a large interface scale) they take two rows, so no
+    // name runs into the next (section 10.13).
+    let width_of = |words: &str| {
+        ui.painter()
+            .layout_no_wrap(
+                words.to_string(),
+                egui::FontId::proportional(SMALL_POINTS),
+                egui::Color32::WHITE,
+            )
+            .size()
+            .x
+    };
+    let marks = [&YOURS, &TAKEN]
+        .iter()
+        .map(|mark| SMALL_POINTS + 4.0 + width_of(text(mark)));
+    let widest = TEAM_NAMES
+        .iter()
+        .map(|name| width_of(text(name)))
+        .chain(marks)
+        .fold(0.0, f32::max)
+        + 8.0;
+    let per_row = if ui.available_width() / count as f32 >= widest {
+        count
+    } else {
+        count.div_ceil(2)
+    };
+    let item_width = (ui.available_width() / per_row as f32).min(ENTRY_MAX_POINTS);
     let item_height = ENTRY_SWATCH_POINTS + ITEM_SPACING_POINTS + SMALL_POINTS * 2.0 + 8.0;
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 0.0;
-        for (index, name) in TEAM_NAMES.iter().enumerate() {
-            let entry = u8::try_from(index + 1).unwrap_or(1);
-            let is_own = entry == own;
-            let is_taken = taken(entry);
-            let response = group.item(ui, index, count, GroupAxis::Horizontal, |ui, sense| {
-                let (rect, response) =
-                    ui.allocate_exact_size(egui::vec2(item_width, item_height), sense);
-                let label = entry_label(name, is_own, is_taken);
-                response
-                    .widget_info(|| WidgetInfo::selected(Role::RadioButton, true, is_own, &label));
-                if ui.is_rect_visible(rect) {
-                    paint_entry(ui, looks, weight, rect, entry, text(name), is_own, is_taken);
+    for row in 0..count.div_ceil(per_row) {
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 0.0;
+            for (index, name) in TEAM_NAMES
+                .iter()
+                .enumerate()
+                .skip(row * per_row)
+                .take(per_row)
+            {
+                let entry = u8::try_from(index + 1).unwrap_or(1);
+                let is_own = entry == own;
+                let is_taken = taken(entry);
+                let response = group.item(ui, index, count, GroupAxis::Horizontal, |ui, sense| {
+                    let (rect, response) =
+                        ui.allocate_exact_size(egui::vec2(item_width, item_height), sense);
+                    let label = entry_label(name, is_own, is_taken);
+                    response.widget_info(|| {
+                        WidgetInfo::selected(Role::RadioButton, true, is_own, &label)
+                    });
+                    if ui.is_rect_visible(rect) {
+                        paint_entry(ui, looks, weight, rect, entry, text(name), is_own, is_taken);
+                    }
+                    response
+                });
+                if response.clicked() && !is_taken && !is_own {
+                    pushed.push(Pushed::Command(Command::SetColour(entry)));
                 }
-                response
-            });
-            if response.clicked() && !is_taken && !is_own {
-                pushed.push(Pushed::Command(Command::SetColour(entry)));
             }
-        }
-    });
+        });
+    }
 }
 
 /// The name a team entry goes by, with its state in words.
