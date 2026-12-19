@@ -619,6 +619,27 @@ fn r17_16_the_draft_is_placed_in_the_match_state() {
     assert_eq!(state.players[1], build.match_state.players[1]);
 }
 
+/// R17.16 and R8.1: the first targets use "the local player's draft plan
+/// with their techs and levels as they stand", so a draft that buys a tech
+/// again keeps every purchase: each entry is one level.
+#[test]
+fn r17_16_a_draft_keeps_every_level_of_a_tech() {
+    let range = sim::OwnedTech {
+        kind: UnitKind::Bruiser,
+        tech: sim::Tech::RangeBoost,
+    };
+    let mut build = Build::new();
+    build.match_state.players[0].techs.push(range);
+    for _ in 0..2 {
+        build.draft.techs.push(sim::PlannedTech {
+            kind: UnitKind::Bruiser as u8,
+            tech: sim::Tech::RangeBoost as u8,
+        });
+    }
+    let state = with_draft(&build.scene(&[]));
+    assert_eq!(state.players[0].techs, vec![range; 3]);
+}
+
 /// Section 10.5 and R11.4: this round's own packs, while they can be moved,
 /// are "each marked by an outline in the success colour around its box and
 /// a tint of that colour on the ground inside it (locked packs carry no
