@@ -272,37 +272,57 @@ fn counted(confirmation: Confirmation) -> bool {
     )
 }
 
-/// Section 10.7: the headline's words, and the player whose swatch goes
-/// with them: "NAME wins the round", "Draw", "Time ran out: draw", or, for
-/// a round that was not verified, "Round not counted". A round that was not
-/// confirmed shows the result this client computed.
+/// Section 10.7: the round's headline, and the player whose swatch goes
+/// with it: "NAME wins the round", "Draw", "Time ran out: draw", in a
+/// free-for-all "Time ran out" (Q318), or, for a round that was not
+/// verified, "Round not counted". A round that was not confirmed shows the
+/// result this client computed.
 pub(crate) fn headline(
     in_match: &MatchView<'_>,
+    result: &ResultView<'_>,
+) -> (String, Option<Slot>) {
+    headline_of(in_match, None, result)
+}
+
+/// The headline of a round's battle, and the winner whose swatch goes with
+/// it: the round's own (section 10.7) with no `pair`, and with one that of
+/// a round robin's board (section 16.8), whose winner is one of the pair's
+/// two sides and reads "NAME wins the board".
+fn headline_of(
+    in_match: &MatchView<'_>,
+    pair: Option<&PairingBoard>,
     result: &ResultView<'_>,
 ) -> (String, Option<Slot>) {
     if result.confirmation == Confirmation::NotVerified {
         return (text(&NOT_COUNTED).to_string(), None);
     }
-    match result.result.outcome {
+    let words = match result.result.outcome {
         RoundOutcome::Win => {
-            let winner = result
-                .result
-                .winner_team
-                .and_then(|team| in_match.player_of_team(team));
-            match winner {
-                Some(player) => (
-                    fill(&WINS, &[(NAME, &match_name(in_match, player.slot))]),
-                    Some(player.slot),
-                ),
-                None => (text(&DRAW).to_string(), None),
+            let winner = result.result.winner_team.and_then(|team| match pair {
+                Some(pair) => [pair.seat0, pair.seat1]
+                    .into_iter()
+                    .find(|slot| result_team_is(result, *slot, team)),
+                None => in_match.player_of_team(team).map(|player| player.slot),
+            });
+            match (winner, pair) {
+                (Some(slot), Some(pair)) => {
+                    let name = side_name(in_match, pair, slot);
+                    return (fill(&BOARD_WINS, &[(NAME, &name)]), Some(slot));
+                }
+                (Some(slot), None) => {
+                    let name = match_name(in_match, slot);
+                    return (fill(&WINS, &[(NAME, &name)]), Some(slot));
+                }
+                (None, _) => &DRAW,
             }
         }
-        RoundOutcome::Draw => (text(&DRAW).to_string(), None),
+        RoundOutcome::Draw => &DRAW,
         // Section 16.8 (Q318): survivors score in a free-for-all, so its
         // timeout is no draw.
-        RoundOutcome::Timeout if result.points.is_some() => (text(&FFA_TIMEOUT).to_string(), None),
-        RoundOutcome::Timeout => (text(&TIMEOUT).to_string(), None),
-    }
+        RoundOutcome::Timeout if pair.is_none() && result.scores_points() => &FFA_TIMEOUT,
+        RoundOutcome::Timeout => &TIMEOUT,
+    };
+    (text(words).to_string(), None)
 }
 
 /// Section 16.8 (Q318): "Survivors give points to their owner" under a
@@ -576,37 +596,6 @@ fn side_name(in_match: &MatchView<'_>, pair: &PairingBoard, slot: Slot) -> Strin
     }
 }
 
-/// Section 16.8: a board's headline, "NAME wins the board", "Draw" or
-/// "Time ran out: draw", and the winner whose swatch goes with it; "Round
-/// not counted" when the round was not verified.
-pub fn board_headline(
-    in_match: &MatchView<'_>,
-    pair: &PairingBoard,
-    result: &ResultView<'_>,
-) -> (String, Option<Slot>) {
-    if result.confirmation == Confirmation::NotVerified {
-        return (text(&NOT_COUNTED).to_string(), None);
-    }
-    match result.result.outcome {
-        RoundOutcome::Win => {
-            let winner = result.result.winner_team.and_then(|team| {
-                [pair.seat0, pair.seat1]
-                    .into_iter()
-                    .find(|slot| result_team_is(result, *slot, team))
-            });
-            match winner {
-                Some(slot) => (
-                    fill(&BOARD_WINS, &[(NAME, &side_name(in_match, pair, slot))]),
-                    Some(slot),
-                ),
-                None => (text(&DRAW).to_string(), None),
-            }
-        }
-        RoundOutcome::Draw => (text(&DRAW).to_string(), None),
-        RoundOutcome::Timeout => (text(&TIMEOUT).to_string(), None),
-    }
-}
-
 // ---------------------------------------------------------------------------
 // The screen.
 // ---------------------------------------------------------------------------
@@ -729,6 +718,35 @@ struct Parts<'c, 'v> {
     sync: Option<SyncLine>,
 }
 
+impl Parts<'_, '_> {
+    /// Adds the swatch of the player in `slot`, before their name or a
+    /// headline that names them.
+    fn swatch(&self, ui: &mut Ui, slot: Slot) {
+        team_swatch(
+            ui,
+            &self.looks,
+            match_entry(self.in_match, slot),
+            self.weight,
+        );
+    }
+}
+
+/// A headline's row: the winner's swatch, when a player won, and the
+/// words; the round's (section 10.7) and each board's (section 16.8).
+fn headline_row(
+    ui: &mut Ui,
+    parts: Parts<'_, '_>,
+    winner: Option<Slot>,
+    words: impl Into<egui::WidgetText>,
+) {
+    ui.horizontal(|ui| {
+        if let Some(slot) = winner {
+            parts.swatch(ui, slot);
+        }
+        ui.label(words);
+    });
+}
+
 /// The panel's contents above Continue: the title, the headline, each
 /// player's line, the status line and the damage chart.
 fn contents(
@@ -740,17 +758,7 @@ fn contents(
 ) {
     ui.label(RichText::new(fill(&TITLE, &[(NUMBER, &result.round.to_string())])).heading());
     let (words, winner) = headline(parts.in_match, result);
-    ui.horizontal(|ui| {
-        if let Some(slot) = winner {
-            team_swatch(
-                ui,
-                &parts.looks,
-                match_entry(parts.in_match, slot),
-                parts.weight,
-            );
-        }
-        ui.label(RichText::new(words).heading());
-    });
+    headline_row(ui, parts, winner, RichText::new(words).heading());
     if let Some(words) = survivors_line(result) {
         ui.label(words);
     }
@@ -761,18 +769,11 @@ fn contents(
         ui.label(RichText::new(words).strong());
     }
     status_lines(ui, parts, result);
-    let rows = match result.damage {
-        Some(rows) if counted_or_checking(result.confirmation) && !rows.is_empty() => rows,
-        _ => return,
+    let Some(rows) = chart_rows(result.confirmation, result.damage) else {
+        return;
     };
     ui.add_space(ITEM_SPACING_POINTS);
-    ui.label(RichText::new(text(&DAMAGE)).strong());
-    let fits = ((room - 3.0 * CHART_ROW_POINTS) / CHART_ROW_POINTS).floor();
-    let shown = rows
-        .len()
-        .min(DAMAGE_CHART_ROWS_SHOWN)
-        .min(fits.max(1.0) as usize);
-    damage_chart(ui, parts, rows, shown, cursor);
+    headed_chart(ui, parts, rows, room, 3.0, cursor);
 }
 
 /// Sections 10.7 and 16.8: each player's line under the headings "Before",
@@ -798,12 +799,7 @@ fn lines_grid(ui: &mut Ui, parts: Parts<'_, '_>, result: &ResultView<'_>) {
             ui.end_row();
             for line in player_lines(result, parts.debug_tools) {
                 ui.horizontal(|ui| {
-                    team_swatch(
-                        ui,
-                        &parts.looks,
-                        match_entry(parts.in_match, line.slot),
-                        parts.weight,
-                    );
+                    parts.swatch(ui, line.slot);
                     ui.label(match_name(parts.in_match, line.slot));
                 });
                 ui.label(line.before);
@@ -931,18 +927,8 @@ fn board_block(
             let Some(over) = board_result(result, board) else {
                 return;
             };
-            let (words, winner) = board_headline(parts.in_match, pair, &over);
-            ui.horizontal(|ui| {
-                if let Some(slot) = winner {
-                    team_swatch(
-                        ui,
-                        &parts.looks,
-                        match_entry(parts.in_match, slot),
-                        parts.weight,
-                    );
-                }
-                ui.label(words);
-            });
+            let (words, winner) = headline_of(parts.in_match, Some(pair), &over);
+            headline_row(ui, parts, winner, words);
             let changes = over.standing_changes();
             egui::Grid::new(("round_result_board", pair.board))
                 .num_columns(4)
@@ -950,12 +936,7 @@ fn board_block(
                 .show(ui, |ui| {
                     for slot in [pair.seat0, pair.seat1] {
                         ui.horizontal(|ui| {
-                            team_swatch(
-                                ui,
-                                &parts.looks,
-                                match_entry(parts.in_match, slot),
-                                parts.weight,
-                            );
+                            parts.swatch(ui, slot);
                             ui.label(side_name(parts.in_match, pair, slot));
                         });
                         let change = changes.iter().find(|change| change.player == slot);
@@ -996,17 +977,10 @@ fn board_chart(
     room: f32,
     cursor: &mut ChartCursor,
 ) {
-    let rows = match board.damage {
-        Some(rows) if counted_or_checking(result.confirmation) && !rows.is_empty() => rows,
-        _ => return,
+    let Some(rows) = chart_rows(result.confirmation, board.damage) else {
+        return;
     };
-    ui.label(RichText::new(text(&DAMAGE)).strong());
-    let fits = ((room - 4.0 * CHART_ROW_POINTS) / CHART_ROW_POINTS).floor();
-    let shown = rows
-        .len()
-        .min(DAMAGE_CHART_ROWS_SHOWN)
-        .min(fits.max(1.0) as usize);
-    damage_chart(ui, parts, rows, shown, cursor);
+    headed_chart(ui, parts, rows, room, 4.0, cursor);
     ui.label(
         RichText::new(fill(&CHART_BOARD, &[(NUMBER, &pair.board.to_string())]))
             .small()
@@ -1018,6 +992,33 @@ fn board_chart(
 /// was not verified or not confirmed has no statistics (UI10).
 fn counted_or_checking(confirmation: Confirmation) -> bool {
     counted(confirmation) || confirmation == Confirmation::Checking
+}
+
+/// The rows of a battle's damage that the chart shows: none for a round
+/// that has no statistics, and none when no kind was fielded (UI10).
+fn chart_rows(confirmation: Confirmation, damage: Option<&[DamageRow]>) -> Option<&[DamageRow]> {
+    damage.filter(|rows| counted_or_checking(confirmation) && !rows.is_empty())
+}
+
+/// "Damage this round" over the chart of `rows`: as many rows as fit in
+/// `room` points once `around` rows' height is left for what stands with
+/// the chart, at least one and at most the scale's count (UI10). The
+/// round's chart and a round robin's (section 16.8).
+fn headed_chart(
+    ui: &mut Ui,
+    parts: Parts<'_, '_>,
+    rows: &[DamageRow],
+    room: f32,
+    around: f32,
+    cursor: &mut ChartCursor,
+) {
+    ui.label(RichText::new(text(&DAMAGE)).strong());
+    let fits = ((room - around * CHART_ROW_POINTS) / CHART_ROW_POINTS).floor();
+    let shown = rows
+        .len()
+        .min(DAMAGE_CHART_ROWS_SHOWN)
+        .min(fits.max(1.0) as usize);
+    damage_chart(ui, parts, rows, shown, cursor);
 }
 
 /// Continue with the countdown, or "Waiting for the host...". Returns
