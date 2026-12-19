@@ -18,8 +18,8 @@ use sim::{
 use super::*;
 use crate::Screen;
 use crate::base::access::harness::{
-    Driven, at_top_centre, driven_harness, focused_label, shows, shows_part, stops,
-    with_debug_tools,
+    Driven, at_top_centre, click, commands, driven_harness, focused_label, requests, shows,
+    shows_part, stops, with_debug_tools,
 };
 use crate::base::access::harness::{
     Fixture, LargerMatch, SampleMatch, arrow_walk_across, arrow_walk_showing, ban_phase,
@@ -226,10 +226,6 @@ fn tab_to(harness: &mut egui_kittest::Harness<'_, Shown>, label: &str) {
     panic!("Tab never reached `{label}`");
 }
 
-fn commands(harness: &egui_kittest::Harness<'_, Shown>) -> Vec<Command> {
-    harness.state().state.commands.clone()
-}
-
 // ---------------------------------------------------------------------------
 // What the screen says.
 // ---------------------------------------------------------------------------
@@ -427,7 +423,7 @@ fn section_10_8_each_rounds_winner() {
     let all = rounds();
     let winners: Vec<(String, Option<Slot>)> = all
         .iter()
-        .map(|summary| round_winner(in_match, summary))
+        .map(|summary| battle_winner(in_match, &summary.into()))
         .collect();
     assert_eq!(
         winners,
@@ -439,33 +435,42 @@ fn section_10_8_each_rounds_winner() {
         ]
     );
     let draw = summary(5, RoundOutcome::Draw, None);
-    assert_eq!(round_winner(in_match, &draw).0, "Draw");
+    assert_eq!(battle_winner(in_match, &(&draw).into()).0, "Draw");
     let unfinished = RoundSummary {
         outcome: None,
         status: AttemptStatus::NotFinished,
         ..draw
     };
-    assert_eq!(round_winner(in_match, &unfinished).0, "Not finished");
-    assert_eq!(round_status(&unfinished, false), None);
-    assert_eq!(round_status(&unfinished, true), None);
+    assert_eq!(
+        battle_winner(in_match, &(&unfinished).into()).0,
+        "Not finished"
+    );
+    assert_eq!(round_status(unfinished.status, false), None);
+    assert_eq!(round_status(unfinished.status, true), None);
     // Q214: "Did not count", with the debug tools on followed by the
     // verification words in brackets.
     let not_confirmed = RoundSummary {
         status: AttemptStatus::NotConfirmed,
         ..draw
     };
-    assert_eq!(round_status(&not_confirmed, false), Some("Did not count"));
     assert_eq!(
-        round_status(&not_confirmed, true),
+        round_status(not_confirmed.status, false),
+        Some("Did not count")
+    );
+    assert_eq!(
+        round_status(not_confirmed.status, true),
         Some("Did not count (not confirmed)")
     );
     let not_verified = RoundSummary {
         status: AttemptStatus::NotVerified,
         ..draw
     };
-    assert_eq!(round_status(&not_verified, false), Some("Did not count"));
     assert_eq!(
-        round_status(&not_verified, true),
+        round_status(not_verified.status, false),
+        Some("Did not count")
+    );
+    assert_eq!(
+        round_status(not_verified.status, true),
         Some("Did not count (not verified)")
     );
 }
@@ -796,8 +801,7 @@ fn section_10_8_rematch() {
     );
     {
         let mut harness = driven_harness(&view, Fixture::default(), show);
-        harness.get_by_label("Rematch").click();
-        harness.run_ok();
+        click(&mut harness, "Rematch");
         assert_eq!(commands(&harness), vec![Command::SetRematch(true)]);
         harness.state_mut().state.actions = vec![Action::GameoverRematch];
         harness.run_ok();
@@ -812,8 +816,7 @@ fn section_10_8_rematch() {
     harness.state_mut().state.actions = vec![Action::GameoverRematch];
     harness.run_ok();
     assert!(commands(&harness).is_empty());
-    harness.get_by_label("Cancel rematch").click();
-    harness.run_ok();
+    click(&mut harness, "Cancel rematch");
     assert_eq!(commands(&harness), vec![Command::SetRematch(false)]);
 }
 
@@ -832,8 +835,7 @@ fn section_10_8_rematch_disabled_when_a_player_is_gone() {
     let mut harness = driven_harness(&view, Fixture::default(), show);
     assert_eq!(focused_label(&harness).as_deref(), Some("Army value"));
     assert!(!shows(&harness, "Halcyon wants a rematch"));
-    harness.get_by_label("Rematch").click();
-    harness.run_ok();
+    click(&mut harness, "Rematch");
     harness.state_mut().state.actions = vec![Action::GameoverRematch];
     harness.run_ok();
     assert!(commands(&harness).is_empty());
@@ -902,21 +904,15 @@ fn section_10_8_save_settings_and_main_menu() {
         OnlineView::default(),
     );
     let mut harness = driven_harness(&view, Fixture::default(), show);
-    harness.get_by_label("Save match file").click();
-    harness.run_ok();
-    assert_eq!(
-        harness.state().state.requests,
-        vec![AppRequest::KeepMatchFile]
-    );
-    harness.get_by_label("Settings").click();
-    harness.run_ok();
+    click(&mut harness, "Save match file");
+    assert_eq!(requests(&harness), vec![AppRequest::KeepMatchFile]);
+    click(&mut harness, "Settings");
     assert_eq!(
         harness.state().state.screens,
         vec![ScreenRequest::Open(Screen::Settings)]
     );
     // Section 10.8: Send feedback opens the Feedback screen (section 10.14).
-    harness.get_by_label("Send feedback").click();
-    harness.run_ok();
+    click(&mut harness, "Send feedback");
     assert_eq!(
         harness.state().state.screens,
         vec![
@@ -924,8 +920,7 @@ fn section_10_8_save_settings_and_main_menu() {
             ScreenRequest::Open(Screen::Feedback)
         ]
     );
-    harness.get_by_label("Main menu").click();
-    harness.run_ok();
+    click(&mut harness, "Main menu");
     assert_eq!(commands(&harness), vec![Command::Leave]);
 
     let mut harness = driven_harness(&view, Fixture::default(), show);
@@ -1002,8 +997,7 @@ fn section_13_3_a_replay_from_the_list_has_back_to_replays() {
         stops(&mut harness).last().map(String::as_str),
         Some("Back to replays")
     );
-    harness.get_by_label("Back to replays").click();
-    harness.run_ok();
+    click(&mut harness, "Back to replays");
     assert_eq!(commands(&harness), [Command::Leave]);
     let mut harness = driven_harness(&view, fixture, show);
     press(&mut harness, Modifiers::NONE, Key::Escape);
@@ -1168,16 +1162,14 @@ fn section_10_8_settings_returns_here() {
         Some("Army value"),
         "Q198"
     );
-    harness.get_by_label("Settings").click();
-    harness.run_ok();
+    click(&mut harness, "Settings");
     press(&mut harness, Modifiers::NONE, Key::Escape);
     harness.run_ok();
     assert!(shows(&harness, "Match over"));
     assert_eq!(focused_label(&harness).as_deref(), Some("Settings"));
     // The same back from the Feedback screen (section 10.14: Cancel "leads
     // back where it was opened").
-    harness.get_by_label("Send feedback").click();
-    harness.run_ok();
+    click(&mut harness, "Send feedback");
     assert!(shows(&harness, "Feedback"));
     press(&mut harness, Modifiers::NONE, Key::Escape);
     harness.run_ok();
@@ -1196,7 +1188,7 @@ fn nothing_outside_game_over() {
     harness.run_ok();
     assert!(!shows(&harness, "Match over"));
     assert!(commands(&harness).is_empty());
-    assert!(harness.state().state.requests.is_empty());
+    assert!(requests(&harness).is_empty());
 }
 
 // ---------------------------------------------------------------------------

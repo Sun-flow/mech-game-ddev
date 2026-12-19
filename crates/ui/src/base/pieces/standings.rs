@@ -9,8 +9,7 @@
 use egui::accesskit::Role;
 use egui::{Align, Align2, Id, Layout, Order, Rect, RichText, Sense, Stroke, Ui, WidgetInfo};
 use protocol::MatchId;
-use protocol::event::PairingBoard;
-use session::view::{MatchView, Place};
+use session::view::{MatchView, Place, own_pair};
 use sim::{LayoutId, Slot};
 
 use super::{
@@ -31,34 +30,9 @@ pub fn is_larger(view: &MatchView<'_>) -> bool {
     view.players.len() > 2
 }
 
-/// Whether the match is a free-for-all (section 16.1), which counts points
-/// and no life points (R16.3).
-pub fn is_free_for_all(view: &MatchView<'_>) -> bool {
-    view.state.layout == LayoutId::Ffa4
-}
-
 /// Whether the match is a round robin (section 16.1).
 pub fn is_round_robin(view: &MatchView<'_>) -> bool {
     view.state.layout == LayoutId::Rr8
-}
-
-/// R16.4 and R16.5: the pair in which `slot` fights as themselves this
-/// round: on board seat 0, or on board seat 1 when that is not a copy.
-/// `None` for a player with no board.
-pub fn own_pair(pairs: &[PairingBoard], slot: Slot) -> Option<&PairingBoard> {
-    pairs
-        .iter()
-        .find(|pair| pair.seat0 == slot || (pair.seat1 == slot && !pair.copy))
-}
-
-/// The other side of `pair` as `slot`, who fights on it, sees it: the
-/// opponent's slot, and whether it is a copy of that player (R16.5).
-pub fn opponent(pair: &PairingBoard, slot: Slot) -> (Slot, bool) {
-    if pair.seat0 == slot {
-        (pair.seat1, pair.copy)
-    } else {
-        (pair.seat0, false)
-    }
 }
 
 /// "copy of NAME" (section 16.8), the copied player's name in it.
@@ -120,26 +94,15 @@ struct Row {
 /// Section 16.8: the rows, "ordered by LP, or points, highest first (lower
 /// slot on a tie)".
 fn rows(view: &MatchView<'_>, locked_in: &[bool; Slot::COUNT]) -> Vec<Row> {
-    let points = is_free_for_all(view);
-    let pairs = view
-        .round_robin
-        .as_ref()
-        .map_or(&[][..], |robin| robin.pairs);
     let mut rows: Vec<Row> = view
         .players
         .iter()
         .map(|player| {
-            let state = view.state.player(player.slot);
-            let out = state.is_some_and(|state| state.out);
-            let value = if points {
-                i64::from(player.points)
-            } else {
-                state.map_or(0, |state| i64::from(state.lp))
-            };
+            let out = view.is_out(player.slot);
             let board = if out || !is_round_robin(view) {
                 String::new()
             } else {
-                match own_pair(pairs, player.slot) {
+                match own_pair(view.pairs(), player.slot) {
                     Some(pair) if pair.seat0 == player.slot && pair.copy => {
                         copy_of(view, pair.seat1)
                     }
@@ -159,7 +122,7 @@ fn rows(view: &MatchView<'_>, locked_in: &[bool; Slot::COUNT]) -> Vec<Row> {
                         .copied()
                         .unwrap_or(false),
                 board,
-                value,
+                value: view.standing(player.slot),
             }
         })
         .collect();

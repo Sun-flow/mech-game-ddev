@@ -38,11 +38,9 @@ mod tests;
 
 pub use boards::BoardTabs;
 pub use boards::board_tabs;
-pub use boards::own_board;
-pub use boards::shown_board;
-pub use boards::shown_board_view;
+pub use boards::boards_in_tab_order;
+pub use boards::shown_round_board;
 pub use boards::step_boards;
-pub use boards::tab_order;
 pub(crate) use chat::ChatState;
 #[cfg(test)]
 use chat::chat_players;
@@ -51,11 +49,8 @@ pub(crate) use chat::set_closed_chat_left;
 pub(crate) use chat::show_chat;
 pub(crate) use chat::show_docked_chat;
 pub use standings::copy_of;
-pub use standings::is_free_for_all;
 pub use standings::is_larger;
 pub use standings::is_round_robin;
-pub use standings::opponent;
-pub use standings::own_pair;
 pub use standings::standings;
 
 use egui::epaint::Mesh;
@@ -647,27 +642,62 @@ fn paint_empty_swatch(painter: &Painter, rect: Rect) {
     );
 }
 
+/// Paints the swatch of team entry `entry` into the square `rect`, its
+/// pattern with the weight of the Team patterns setting and sized to the
+/// swatch in pixels. Returns `false`, having painted nothing, when the
+/// entry is no team's. For a control that paints itself: a board tab, the
+/// lobby's colour entries, a row of the damage chart, an entry of the Game
+/// over screen's chooser; [`team_swatch`] adds one as a widget.
+pub(crate) fn paint_entry_swatch(
+    painter: &Painter,
+    rect: Rect,
+    looks: &Looks,
+    entry: u8,
+    weight: TeamPatterns,
+) -> bool {
+    let Some(team) = (looks.team)(entry) else {
+        return false;
+    };
+    let ink = (looks.pattern)(
+        team.pattern,
+        weight,
+        rect.width() / 2.0 * painter.ctx().pixels_per_point(),
+    );
+    paint_swatch(painter, rect, team, &ink);
+    true
+}
+
 /// Adds the swatch of team entry `entry` (1 to 8; any other number is an
 /// empty seat's outline), one body line high, with the weight of the Team
 /// patterns setting. It takes no input.
 pub(crate) fn team_swatch(ui: &mut Ui, looks: &Looks, entry: u8, weight: TeamPatterns) -> Response {
     let (rect, response) = ui.allocate_exact_size(Vec2::splat(SWATCH_POINTS), Sense::hover());
-    if ui.is_rect_visible(rect) {
-        match (looks.team)(entry) {
-            Some(team) => paint_swatch(
-                ui.painter(),
-                rect,
-                team,
-                &(looks.pattern)(
-                    team.pattern,
-                    weight,
-                    rect.width() / 2.0 * ui.ctx().pixels_per_point(),
-                ),
-            ),
-            None => paint_empty_swatch(ui.painter(), rect),
-        }
+    if ui.is_rect_visible(rect) && !paint_entry_swatch(ui.painter(), rect, looks, entry, weight) {
+        paint_empty_swatch(ui.painter(), rect);
     }
     response
+}
+
+/// Adds the swatch of the player in `slot` of a match, as [`team_swatch`]
+/// does: before a player's name or a line that names them, on the Result
+/// and Game over screens.
+pub(crate) fn player_swatch(
+    ui: &mut Ui,
+    looks: &Looks,
+    view: &MatchView<'_>,
+    slot: Slot,
+    weight: TeamPatterns,
+) -> Response {
+    team_swatch(ui, looks, match_entry(view, slot), weight)
+}
+
+/// The width of `words` on one line in `font`, in points: what a screen
+/// measures to choose a layout before it adds or paints the words.
+pub(crate) fn text_width(ui: &Ui, words: &str, font: egui::FontId) -> f32 {
+    ui.painter()
+        .layout_no_wrap(words.to_string(), font, Color32::WHITE)
+        .size()
+        .x
 }
 
 /// Paints a kind's shape into `rect`, filled with `fill`, turned to face up
@@ -766,21 +796,14 @@ pub(crate) fn banner_is_alert(banner: &Banner) -> bool {
 
 /// The name of the player in `slot` of a match, as it is shown.
 pub(crate) fn match_name(view: &MatchView<'_>, slot: Slot) -> String {
-    let name = view
-        .players
-        .iter()
-        .find(|player| player.slot == slot)
-        .map_or("", |player| player.name);
+    let name = view.player(slot).map_or("", |player| player.name);
     display_name(name, slot)
 }
 
 /// The team entry (colour and pattern) of the player in `slot` of a
 /// match; 0, no entry, for a slot with no player.
 pub(crate) fn match_entry(view: &MatchView<'_>, slot: Slot) -> u8 {
-    view.players
-        .iter()
-        .find(|player| player.slot == slot)
-        .map_or(0, |player| player.colour)
+    view.player(slot).map_or(0, |player| player.colour)
 }
 
 /// The team colour of the player in `slot` of a match, which a kind's icon
@@ -814,7 +837,7 @@ pub fn lp_strip(
     if is_round_robin(view) {
         players.truncate(1);
     }
-    let points = is_free_for_all(view);
+    let points = view.scores_points();
     let of_points = fill(
         &OF_POINTS,
         &[(
@@ -837,16 +860,11 @@ pub fn lp_strip(
             ui.add_space(ITEM_SPACING_POINTS);
         }
         for player in order {
-            let lp = view
-                .state
-                .players
-                .iter()
-                .find(|state| state.slot == player.slot)
-                .map_or(0, |state| state.lp);
+            let standing = thousands(view.standing(player.slot));
             let lp_text = if points {
-                thousands(i64::from(player.points))
+                standing
             } else {
-                fill(&LIFE_POINTS, &[(NUMBER, &thousands(i64::from(lp)))])
+                fill(&LIFE_POINTS, &[(NUMBER, &standing)])
             };
             let name = display_name(player.name, player.slot);
             ui.scope(|ui| {

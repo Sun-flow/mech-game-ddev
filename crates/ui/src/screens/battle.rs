@@ -15,12 +15,12 @@
 use camera::{Camera, ScreenPoint, ViewRect, WorldPoint, screen_to_world, world_to_screen};
 use egui::accesskit::Role;
 use egui::{
-    Align, Align2, Color32, Id, Layout, Order, Pos2, Rect, Response, RichText, Sense, Stroke,
-    StrokeKind, TextStyle, Ui, UiBuilder, WidgetInfo,
+    Align, Align2, Id, Layout, Order, Pos2, Rect, Response, RichText, Sense, TextStyle, Ui,
+    UiBuilder, WidgetInfo,
 };
 use protocol::event::PairingBoard;
 use protocol::message::{BattleSpeed, SeatKind};
-use session::view::{BattleView, BoardView, MatchView, PhaseView, Place, PlayMode, SyncLine};
+use session::view::{BattleView, MatchView, PhaseView, Place, PlayMode, RoundBoard, SyncLine};
 use session::{Command, PresentationEvent};
 use settings::{Action, Bindings};
 use sim::{BattleEvent, BattleState, Fx, Unit, UnitId};
@@ -30,14 +30,14 @@ use crate::base::controls::paint_tick;
 use crate::base::focus::{self, Group, GroupAxis};
 use crate::base::pieces::{
     BoardTabs, NAME, NUMBER, alert_words, board_tabs, clock, closed_chat_top, copy_of, fill, hp,
-    hud_order, kind_name, match_entry, match_name, match_top_bar, raw_sum, shown_board,
-    shown_board_view, standings, step_boards, team_swatch, thousands, world_units,
+    hud_order, kind_name, match_entry, match_name, match_top_bar, raw_sum, small_muted, standings,
+    step_boards, team_swatch, text_width, thousands, world_units,
 };
 use crate::base::scale::{self, MATCH_BAR_HEIGHT_POINTS};
 use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{
     COLOURS, CONTROL_OUTLINE, CORNER_RADIUS_POINTS, ITEM_SPACING_POINTS, PANEL_MARGIN_POINTS,
-    colour, font,
+    choice_outline, colour, font, outline_stroke, paint_control_box,
 };
 use crate::screens::build::key_or_unbound;
 
@@ -236,15 +236,10 @@ pub(crate) fn speed_sentence(in_match: &MatchView<'_>, in_use: BattleSpeed) -> S
     ];
     if own != in_use {
         for player in &in_match.players {
-            let out = in_match
-                .state
-                .players
-                .iter()
-                .any(|state| state.slot == player.slot && state.out);
             let counts = player.slot != in_match.local_slot
                 && player.kind == SeatKind::Person
                 && !player.gone
-                && !out;
+                && !in_match.is_out(player.slot);
             if counts && player.speed == in_use {
                 words.push(fill(
                     &CHOSE,
@@ -277,9 +272,7 @@ pub(crate) fn speed_tooltip(bindings: &Bindings) -> String {
 /// The local player's chosen speed.
 fn own_speed(in_match: &MatchView<'_>) -> BattleSpeed {
     in_match
-        .players
-        .iter()
-        .find(|player| player.slot == in_match.local_slot)
+        .local_player()
         .map_or(BattleSpeed::X1, |player| player.speed)
 }
 
@@ -332,12 +325,8 @@ pub fn top_bar(
         // Where the bar is narrow (the sandbox beside its controls, a large
         // interface scale) the caption gives way first, then "Round n", so
         // the clock itself always shows whole (vs-4).
-        let width_of = |ui: &egui::Ui, words: &str, style: &TextStyle| {
-            ui.painter()
-                .layout_no_wrap(words.to_string(), font(style), colour(COLOURS.text))
-                .size()
-                .x
-        };
+        let width_of =
+            |ui: &egui::Ui, words: &str, style: &TextStyle| text_width(ui, words, font(style));
         let gap = ui.spacing().item_spacing.x;
         let time_width = width_of(ui, &time, &TextStyle::Body);
         let round_width =
@@ -349,14 +338,7 @@ pub fn top_bar(
             ui.add_space(ITEM_SPACING_POINTS * 2.0);
         }
         if room >= round_width + caption_width + time_width {
-            ui.add(
-                egui::Label::new(
-                    RichText::new(text(&BATTLE_CLOCK))
-                        .small()
-                        .color(colour(COLOURS.muted_text)),
-                )
-                .extend(),
-            );
+            ui.add(egui::Label::new(small_muted(text(&BATTLE_CLOCK))).extend());
         }
         ui.add(egui::Label::new(time).extend());
         if let Place::Match(in_match) = &view.place
@@ -368,36 +350,44 @@ pub fn top_bar(
     });
 }
 
-/// Section 16.8: the board a round robin's Battle or Result screen shows,
-/// as its tabs and `battle.next_board` and `battle.previous_board` chose
-/// it; `None` in every other mode. The board is reported to `game`, which
-/// draws it.
+/// The board the Battle or the Result screen shows (section 16.8): in a
+/// round robin the one its tabs and `battle.next_board` and
+/// `battle.previous_board` chose, in every other mode the one battle of
+/// the round, which is `own`, the screen's own state read as a board. A
+/// round robin's board is reported to `game`, which draws it.
 pub fn shown_round_board<'v>(
     context: &mut ScreenContext<'_, '_>,
     in_match: &MatchView<'v>,
     round: u32,
     attempt: u8,
-) -> Option<BoardView<'v>> {
-    let board = shown_board(context.egui, in_match, round, attempt)
-        .and_then(|board| shown_board_view(in_match, board));
-    context.out.board_in_view = board.map(|board| board.pair.board);
+    own: RoundBoard<'v>,
+) -> RoundBoard<'v> {
+    let board = crate::base::pieces::shown_round_board(context.egui, in_match, round, attempt)
+        .unwrap_or(own);
+    context.out.board_in_view = board.pair.map(|pair| pair.board);
     board
 }
 
-/// The battle the Battle screen shows: that of the board in view in a round
-/// robin ([`shown_round_board`]), `battle` itself in every other mode.
+/// The battle the Battle screen shows: that of the board in view
+/// ([`shown_round_board`]), with the pair of a round robin's board.
 fn shown_battle<'v>(
     context: &mut ScreenContext<'_, '_>,
     in_match: &MatchView<'v>,
     battle: &BattleView<'v>,
 ) -> (Option<PairingBoard>, BattleView<'v>) {
-    let board = shown_round_board(context, in_match, battle.round, battle.attempt);
-    let shown = board.map_or(*battle, |board| BattleView {
+    let board = shown_round_board(
+        context,
+        in_match,
+        battle.round,
+        battle.attempt,
+        battle.into(),
+    );
+    let shown = BattleView {
         battle: board.battle,
         previous_positions: board.previous_positions,
         ..*battle
-    });
-    (board.map(|board| board.pair), shown)
+    };
+    (board.pair, shown)
 }
 
 /// Reports the arena view, `arena` in points, as the frame's output wants
@@ -643,12 +633,7 @@ fn status_row(
             }
             let label = text(&SPEED);
             let body = font(&TextStyle::Body);
-            let width_of = |ui: &Ui, words: &str| {
-                ui.painter()
-                    .layout_no_wrap(words.to_string(), body.clone(), Color32::WHITE)
-                    .size()
-                    .x
-            };
+            let width_of = |ui: &Ui, words: &str| text_width(ui, words, body.clone());
             let spacing = ui.spacing().item_spacing.x;
             let block = width_of(ui, label)
                 + 3.0 * (SPEED_BUTTON.x + spacing)
@@ -704,19 +689,11 @@ fn speed_button(ui: &mut Ui, sense: Sense, speed: BattleSpeed, chosen: bool) -> 
     response.widget_info(|| WidgetInfo::selected(Role::Button, true, chosen, &words));
     if ui.is_rect_visible(rect) {
         let painter = ui.painter();
-        painter.rect_filled(rect, CORNER_RADIUS_POINTS, colour(COLOURS.raised));
-        let (width, outline) = if chosen {
-            (2.0, colour(COLOURS.text))
-        } else if response.hovered() {
-            (1.0, colour(COLOURS.text))
-        } else {
-            (1.0, colour(CONTROL_OUTLINE))
-        };
-        painter.rect_stroke(
+        paint_control_box(
+            painter,
             rect,
-            CORNER_RADIUS_POINTS,
-            Stroke::new(width, outline),
-            StrokeKind::Inside,
+            colour(COLOURS.raised),
+            choice_outline(chosen, response.hovered()),
         );
         let centre = if chosen {
             rect.center() + egui::vec2(6.0, 0.0)
@@ -1098,7 +1075,7 @@ fn unit_card(
         .show(&ctx, |ui| {
             egui::Frame::new()
                 .fill(colour(COLOURS.panel))
-                .stroke(Stroke::new(1.0, colour(CONTROL_OUTLINE)))
+                .stroke(outline_stroke(CONTROL_OUTLINE))
                 .inner_margin(egui::Margin::same(ITEM_SPACING_POINTS as i8))
                 .corner_radius(CORNER_RADIUS_POINTS)
                 .show(ui, |ui| {
@@ -1121,11 +1098,7 @@ fn unit_card(
                             ));
                         }
                     });
-                    ui.label(
-                        RichText::new(text(&CARD_THIS_ROUND))
-                            .small()
-                            .color(colour(COLOURS.muted_text)),
-                    );
+                    ui.label(small_muted(text(&CARD_THIS_ROUND)));
                     ui.label(fill(
                         &CARD_STATISTICS,
                         &[

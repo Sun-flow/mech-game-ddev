@@ -156,10 +156,27 @@ pub(crate) fn outline_stroke(rgb: Rgb) -> Stroke {
     Stroke::new(OUTLINE_POINTS, colour(rgb))
 }
 
+/// The outline of one of a set of controls painted by hand, where one of
+/// the set is the chosen one: twice as heavy and in the text colour when
+/// `chosen` (R11.4: not by colour alone), in the text colour under the
+/// pointer, and otherwise the controls' own. The battle's speed buttons, a
+/// round robin's board tabs and the block of the player's own board, and
+/// the Game over screen's player chooser take it.
+pub(crate) fn choice_outline(chosen: bool, hovered: bool) -> Stroke {
+    if chosen {
+        Stroke::new(2.0 * OUTLINE_POINTS, colour(COLOURS.text))
+    } else if hovered {
+        outline_stroke(COLOURS.text)
+    } else {
+        outline_stroke(CONTROL_OUTLINE)
+    }
+}
+
 /// Paints the box of a control painted by hand: `fill` under `outline`,
 /// which is drawn inside `rect`, at the controls' corner radius. The
-/// stepper, the icon buttons, the Settings screen's page list and key box
-/// and the Replays screen's chosen row call it.
+/// stepper, the icon buttons, the Settings screen's page list and key box,
+/// the Replays screen's chosen row, and the cards, tabs and buttons that
+/// the match screens paint call it.
 pub(crate) fn paint_control_box(
     painter: &egui::Painter,
     rect: egui::Rect,

@@ -5,7 +5,7 @@ use protocol::event::PhaseName;
 use protocol::match_file::AttemptStatus;
 use protocol::message::{BattleSpeed, SeatKind};
 use protocol::{MatchId, StateDigest};
-use sim::{MatchState, Slot, TeamId};
+use sim::{LayoutId, MatchState, Slot, TeamId};
 
 use super::PlayMode;
 use super::phases::{BanView, BattleView, BuildStage, BuildView};
@@ -60,6 +60,61 @@ pub struct MatchView<'a> {
     /// in every other mode. Boxed, so that a match's view stays close in
     /// size to the lobby's.
     pub round_robin: Option<Box<RoundRobinView<'a>>>,
+}
+
+/// R16.3: whether a match on `layout` is played for points, with no life
+/// points: the free-for-all. What a screen shows of a match or of a lobby's
+/// settings before it follows from this.
+pub fn scores_points(layout: LayoutId) -> bool {
+    match layout {
+        LayoutId::Ffa4 => true,
+        LayoutId::Duel | LayoutId::Test8 | LayoutId::Rr8 => false,
+    }
+}
+
+impl<'a> MatchView<'a> {
+    /// The player in `slot`, when the match has one.
+    pub fn player(&self, slot: Slot) -> Option<&PlayerView<'a>> {
+        self.players.iter().find(|player| player.slot == slot)
+    }
+
+    /// The local player.
+    pub fn local_player(&self) -> Option<&PlayerView<'a>> {
+        self.player(self.local_slot)
+    }
+
+    /// The player of `team`: in every mode so far a team has one player
+    /// (section 16.1); the first in slot order.
+    pub fn player_of_team(&self, team: TeamId) -> Option<&PlayerView<'a>> {
+        self.players.iter().find(|player| player.team == team)
+    }
+
+    /// R16.3: whether the match is played for points, with no life points
+    /// ([`scores_points`]).
+    pub fn scores_points(&self) -> bool {
+        scores_points(self.state.layout)
+    }
+
+    /// How the player in `slot` stands, as every list of the players shows
+    /// it: their points where the match is played for points
+    /// ([`MatchView::scores_points`]), their life points otherwise. 0 for
+    /// a slot with no player.
+    pub fn standing(&self, slot: Slot) -> i64 {
+        if self.scores_points() {
+            self.player(slot)
+                .map_or(0, |player| i64::from(player.points))
+        } else {
+            self.state
+                .player(slot)
+                .map_or(0, |player| i64::from(player.lp))
+        }
+    }
+
+    /// Whether the player in `slot` is out of the match (R8.30). `false`
+    /// for a slot the match state has no player in.
+    pub fn is_out(&self, slot: Slot) -> bool {
+        self.state.player(slot).is_some_and(|player| player.out)
+    }
 }
 
 /// How the last finished round was confirmed, for the debug overlay (section

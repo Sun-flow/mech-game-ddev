@@ -13,6 +13,7 @@
 //! is from the `local_slot` of the lobby and match views (section 5.4, "The
 //! local player").
 
+mod boards;
 mod lobby;
 mod match_view;
 mod online;
@@ -20,6 +21,12 @@ mod phases;
 mod result;
 mod round_robin;
 
+#[cfg(test)]
+mod tests;
+
+pub use boards::BattleOutcome;
+pub use boards::RoundBoard;
+pub use boards::RoundOutcomes;
 pub use lobby::LobbyView;
 pub use match_view::EscapeOptions;
 pub use match_view::MatchCheck;
@@ -28,6 +35,7 @@ pub use match_view::PhaseView;
 pub use match_view::PlayerView;
 pub use match_view::RoundCheck;
 pub use match_view::TickDigest;
+pub use match_view::scores_points;
 pub use online::Banner;
 pub use online::ChatLine;
 pub use online::ChatView;
@@ -53,10 +61,14 @@ pub use result::ResultClock;
 pub use result::ResultView;
 pub use result::RoundStatistics;
 pub use result::RoundSummary;
+pub use result::StandingChange;
 pub use round_robin::BoardOutcome;
 pub use round_robin::BoardView;
 pub use round_robin::RoundBoards;
 pub use round_robin::RoundRobinView;
+pub use round_robin::fights_as_self;
+pub use round_robin::opponent;
+pub use round_robin::own_pair;
 
 pub use crate::match_flow::OutHow;
 pub use crate::match_flow::WentOut;
