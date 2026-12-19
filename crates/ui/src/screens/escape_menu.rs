@@ -212,7 +212,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     egui::Modal::new(layer_id()).show(&ctx, |ui| {
         ui.set_width(MENU_WIDTH_POINTS);
         ui.vertical_centered_justified(|ui| {
-            let heading = ui.label(RichText::new(text(&HEADING)).heading());
+            let heading = ui.heading(text(&HEADING));
             // Section 10.10: the Units icon at the menu's top right, beside
             // its heading; it is added last, so it is the last stop.
             icon_rect = Some(egui::Rect::from_min_size(

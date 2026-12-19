@@ -330,7 +330,7 @@ fn draw(
     context
         .ui
         .scope_builder(UiBuilder::new().max_rect(column), |ui| {
-            ui.label(RichText::new(text(&HEADING)).heading());
+            ui.heading(text(&HEADING));
             ui.label(text(&INTRO));
             ui.add_space(ITEM_SPACING_POINTS);
             ScrollArea::vertical()

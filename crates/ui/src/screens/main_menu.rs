@@ -506,7 +506,7 @@ fn draw_join_panel(context: &mut ScreenContext<'_, '_>, state: &mut State, colum
         .frame(Frame::window(&ctx.global_style()))
         .show(&ctx, |ui| {
             ui.set_width(width - PANEL_MARGIN_POINTS * 2.0);
-            ui.label(RichText::new(text(&JOIN_TITLE)).heading());
+            ui.heading(text(&JOIN_TITLE));
             let wanted = panel.focus;
             if shown == Shown::Connecting {
                 ui.label(text(&CONNECTING));

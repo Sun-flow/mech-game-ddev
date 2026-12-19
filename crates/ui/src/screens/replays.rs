@@ -129,7 +129,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     );
     let footer = Rect::from_min_max(egui::pos2(whole.left(), body.bottom()), whole.max);
     ui.scope_builder(UiBuilder::new().max_rect(body), |ui| {
-        ui.label(RichText::new(text(&HEADING)).heading());
+        ui.heading(text(&HEADING));
         ui.label(small_muted(text(&KEPT_LINE)));
         ui.add_space(ITEM_SPACING_POINTS);
         let message_height = if status.message.is_some() {
@@ -279,7 +279,7 @@ fn list(
                 if !saved {
                     ui.add_space(ITEM_SPACING_POINTS * 2.0);
                 }
-                ui.label(RichText::new(text(heading)).heading());
+                ui.heading(text(heading));
                 column_headings(ui);
                 let in_group: Vec<Shown> = rows
                     .iter()

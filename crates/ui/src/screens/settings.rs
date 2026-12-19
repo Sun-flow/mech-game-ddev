@@ -418,14 +418,14 @@ fn draw(context: &mut ScreenContext<'_, '_>, state: &mut State, intents: &mut Ve
 
     let ui = &mut *context.ui;
     in_rect(ui, heading, |ui| {
-        ui.label(RichText::new(text(&TITLE)).heading());
+        ui.heading(text(&TITLE));
     });
     in_rect(ui, list, |ui| page_list(ui, state, effective));
     let page = Page::at(state.pages.current());
     in_rect(ui, page_rect, |ui| {
         panel_frame().show(ui, |ui| {
             ui.set_min_size(ui.available_size());
-            ui.label(RichText::new(text(page_text(page))).heading());
+            ui.heading(text(page_text(page)));
             egui::ScrollArea::vertical()
                 .id_salt(("settings_page", page as u8))
                 .auto_shrink([false, false])
