@@ -3612,7 +3612,7 @@ Packages 37, 38 and 42 run side by side, then 39, then 40 and 41 side by side, t
 
 This section belongs to the **third milestone**, which treemom opened on 2026-12-16 with her list after the second playtest (brief B0.13).
 It is not built until it is merged.
-It is written from her answers to Q338 to Q360 (A145 to A154 and A159), each named where it applies; everything outside this section that it does not change holds as written.
+It is written from her answers to Q338 to Q360 and Q370 (A145 to A154, A159 and A160), each named where it applies; everything outside this section that it does not change holds as written.
 
 **How this section meets the rest of the spec.** Sections 4 to 13 describe the game as it is built today, and a test compares section 12 with the data tables.
 Each package of section 17.13 therefore moves the numbers and rules it builds from this section into the sections they belong to (12.1 to 12.4, 8, 10, 13), in its own pull request, in a commit before its code.
@@ -3622,11 +3622,11 @@ All of its numbers that are marked "measured" were run with `mech-harness balanc
 
 ### 17.1 Changed numbers of the existing kinds
 
-Rows of section 12.1 (A145, A147):
+Rows of section 12.1 (A145, A147, A160):
 
 | Kind | Stat | Old | New | Source |
 | --- | --- | --- | --- | --- |
-| Chaff | HP | 100 | 150 | Q338 |
+| Chaff | HP | 100 | 110 | Q338, Q370 |
 | Sentinel | Damage | 100 | 85 | Q338 |
 | Sentinel | Splash radius | 20 | 12 | Q341 |
 | Bruiser | Splash radius | 25 | 15 | Q341 |
@@ -3649,17 +3649,28 @@ The Splash tech (section 12.3, tech 3; Q342) no longer adds 15 for every kind:
 
 The Berserker's is a set value because two units never stand nearer than 10.5 (two Chaff, the separation distance of section 12.4), so a radius below that reaches nobody.
 
-**The breakpoints these numbers are chosen for (Q338).** Hits needed to kill one Chaff, at 150 HP and at 180 HP with Hardened Frame, for the unit the attack is aimed at:
+**The breakpoints these numbers are chosen for (Q338, Q370).** Chaff's HP is set by the splash of the melee area hitters, which reaches the units around the one aimed at at 70% (R17.1): 110 is the HP at which their splash needs as many hits as their full splash needed against the 150 HP chosen first, with and without Hardened Frame (x 6/5, 132 HP), except two High-Caliber cases that need one hit more: a Berserker's splash with the Splash tech on a Chaff of 110 HP, and a Bruiser's on a Chaff with Hardened Frame.
+Hits needed to kill one Chaff standing in the splash, at 110 HP and at 132 HP with Hardened Frame:
 
-| Attacker | Damage | Chaff, 150 HP | Chaff with Hardened Frame, 180 HP |
+| Attacker | Splash damage | Chaff, 110 HP | Chaff with Hardened Frame, 132 HP |
 | --- | --- | --- | --- |
-| Sentinel | 85 | 2 | 3 |
-| Berserker | 135 | 2 | 2 |
-| Berserker with High-Caliber | 155.25 | 1 | 2 |
-| Bruiser | 160 | 1 | 2 |
-| Bruiser with High-Caliber | 184 | 1 | 1 |
-| Echo (section 17.4) | 160 | 1 | 2 |
+| Sentinel | 59.5 | 2 | 3 |
+| Berserker with the Splash tech | 94.5 | 2 | 2 |
+| Berserker with High-Caliber and the Splash tech | 108.675 | 2 | 2 |
+| Bruiser | 112 | 1 | 2 |
+| Bruiser with High-Caliber | 128.8 | 1 | 2 |
+| Echo (section 17.4; not melee, full splash) | 160 | 1 | 1 |
 | Echo with High-Caliber | 184 | 1 | 1 |
+| Artillery (not melee, full splash) | 450 | 1 | 1 |
+
+Hits needed to kill the Chaff the attack is aimed at:
+
+| Attacker | Damage | Chaff, 110 HP | Chaff with Hardened Frame, 132 HP |
+| --- | --- | --- | --- |
+| Scout | 80 | 2 | 2 |
+| Sentinel | 85 | 2 | 2 |
+| Berserker | 135 | 1 | 1 |
+| Bruiser, Echo | 160 | 1 | 1 |
 | Dragoon | 180 | 1 | 1 |
 | Artillery | 450 | 1 | 1 |
 
@@ -3667,9 +3678,9 @@ A change to any number in this table, or to Chaff's HP or Hardened Frame, is che
 
 - **R17.1 Melee splash deals less to the units around the target (Q353).** In R8.11 sub-step 3, every unit other than t that a melee attack's splash reaches takes x x 7/10 (R6.10), not x; Cleave and armour apply to that amount as before.
   The splash of a projectile and of a burst (R8.8) is unchanged: every unit it reaches takes the projectile's full damage.
-  So a Bruiser's swing of 160 kills the Chaff it is aimed at and takes 112 from each Chaff around it, which then need a second swing; the breakpoint table above holds for the unit aimed at.
+  So a Bruiser's swing of 160 kills the Chaff it is aimed at and takes 112 from each Chaff around it, which kills them too at 110 HP (the first breakpoint table above).
 
-Measured on `main` at `f0c35a6`, with Chaff at 150 HP, the Berserker at 135 damage, 1.5 attacks per second and splash radius 12, the Sentinel's and Bruiser's radii above, and a Splash tech of + 8: the worth of Chaff per 100 gold went from -1.3 to +0.9, the Sentinel's from 2.3 to 1.0, the Bruiser's from 0.2 to -0.8, the Berserker's from 1.1 to 0.7; with the Striker's row as well, the Striker's from 2.8 to 1.8.
+Measured on `main` at `f0c35a6`, with Chaff at 150 HP (before A160), the Berserker at 135 damage, 1.5 attacks per second and splash radius 12, the Sentinel's and Bruiser's radii above, and a Splash tech of + 8: the worth of Chaff per 100 gold went from -1.3 to +0.9, the Sentinel's from 2.3 to 1.0, the Bruiser's from 0.2 to -0.8, the Berserker's from 1.1 to 0.7; with the Striker's row as well, the Striker's from 2.8 to 1.8.
 The Sentinel's damage of 85, the Berserker's splash of 0, the Splash tech's values and R17.1 were not in that run.
 
 ### 17.2 The Sniper's instant shot
@@ -3987,7 +3998,7 @@ Their mark is "Third", the third milestone.
 
 | # | Mark | Criterion | Covers |
 | --- | --- | --- | --- |
-| AC85 | Third | The data tables hold the rows of sections 17.1 and 17.4, and a test works the breakpoint table of 17.1 from them: each attacker kills a Chaff of 150 and of 180 HP in the stated number of hits. | UN21, UN25 |
+| AC85 | Third | The data tables hold the rows of sections 17.1 and 17.4, and a test works the breakpoint table of 17.1 from them: each attacker kills a Chaff of 110 and of 132 HP in the stated number of hits, with splash at 70% where the attack is melee. | UN21, UN25 |
 | AC86 | Third | A Sniper's attack removes its damage from its target in the tick it fires, with a unit of the target's team standing between them untouched; with a barrier on the line the barrier loses that much and the target nothing. | UN24 |
 | AC87 | Third | A Ranger's shot fired along a line of four enemy units deals 170 and 119 without Pierce and 170, 119, 83.3 and 58.31 with it. | UN24 |
 | AC88 | Third | An Echo's pulse that hits one of a group damages every enemy within its splash radius and no other; with Aftershock the same units still within the radius 30 ticks later take the second blast; an Interceptor in range does not shoot the pulse down. | UN21 |
