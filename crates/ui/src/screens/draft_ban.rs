@@ -110,7 +110,7 @@ texts! {
     pub(crate) const ROLE_MELEE: TextEntry = entry("draft_ban.role.melee", "melee");
 
     /// The role: the projectiles' names, in the order bullet, laser,
-    /// rocket, instant (section 12.1).
+    /// rocket, instant, pulse (section 12.1).
     pub(crate) const PROJECTILE_NAMES: [TextEntry; 5] = [
         entry("draft_ban.role.bullet", "bullet"),
         entry("draft_ban.role.laser", "laser"),

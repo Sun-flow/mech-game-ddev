@@ -40,6 +40,8 @@ How these notes are kept:
 | New | Units | The Sniper's shot is instant: it lands the moment the Sniper fires, with nothing in flight, shown as a thin line in the Sniper's colour. A barrier in the way still stops it, an evading Scout can still dodge it, and it never hits the units between the Sniper and its target. |
 | New | Units | A Ranger's shot passes through the first unit it hits and goes on to the next one, which takes 70% of its damage. |
 | Changed | Techs | Pierce lets a Ranger's shot pass through two more units, four in all; it loses 30% of its damage each time it passes through one. |
+| New | Units | A new unit, the Echo: tier 2, a pack of 2 for 200 gold. Its slow pulse bursts over a small area when it hits, which clears Chaff and Skirmishers from behind a front line; it fires only once every two and a half seconds, so sturdy or fast units beat it. Interceptors do not shoot its pulse down. |
+| New | Techs | The Echo can buy Range, Armour, Hardened Frame, High-Caliber, Slow Shells and a new tech, Aftershock: one second after its shot bursts, a second blast in the same area deals half the shot's damage. |
 
 ## 0.5.0 (2026-12-16)
 
