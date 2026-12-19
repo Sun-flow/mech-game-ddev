@@ -5,7 +5,7 @@ use gamelog::report_from_json;
 use protocol::MismatchReport;
 use protocol::report::{EntityHash, ReportTick};
 
-use crate::{print_all, usage};
+use crate::{fail, print_all, usage};
 
 /// `mech-harness compare REPORT_A REPORT_B`.
 pub fn compare_command(args: &[String]) -> u8 {
@@ -13,8 +13,7 @@ pub fn compare_command(args: &[String]) -> u8 {
         return usage();
     };
     let (Some(a), Some(b)) = (read_report(path_a), read_report(path_b)) else {
-        eprintln!("A mismatch report could not be read.");
-        return 1;
+        return fail("A mismatch report could not be read.");
     };
     match first_difference(&a.window, &b.window) {
         Some((tick, entity)) => print_all(&format!("tick {tick}\n{entity}\n")),
@@ -27,8 +26,9 @@ pub fn compare_command(args: &[String]) -> u8 {
     }
 }
 
-/// Reads the report at `path`, or `None` when it cannot be read.
-fn read_report(path: &str) -> Option<MismatchReport> {
+/// Reads the report at `path`, or `None` when it cannot be read: for
+/// `compare` and `report-match`.
+pub(crate) fn read_report(path: &str) -> Option<MismatchReport> {
     let text = std::fs::read_to_string(path).ok()?;
     report_from_json(&text).ok()
 }

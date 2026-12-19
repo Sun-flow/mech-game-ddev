@@ -8,6 +8,7 @@ use sim::data::techs_for;
 
 use super::army::{kind_name, tech_name};
 use super::run::{BattleResult, Outcome};
+use super::table::{Table, cells, csv_line};
 use sim::Tech;
 
 use super::suites::{Matchup, REFERENCES, Suite, TechCase};
@@ -108,99 +109,98 @@ pub fn passes(matchup: &Matchup, summary: &MatchupSummary) -> Option<bool> {
     )
 }
 
-/// The whole report, as Markdown tables.
+/// The whole report, as Markdown tables, and whether no matchup missed its
+/// bands.
 pub fn report(suite: &Suite, results: &[BattleResult], per_matchup: usize) -> (String, bool) {
-    let mut out = String::new();
-    let summaries: Vec<MatchupSummary> = suite
-        .matchups
-        .iter()
-        .enumerate()
-        .map(|(i, _)| {
+    let summaries: Vec<MatchupSummary> = (0..suite.matchups.len())
+        .map(|i| {
             let own: Vec<&BattleResult> = results[i * per_matchup..(i + 1) * per_matchup]
                 .iter()
                 .collect();
             MatchupSummary::of(&own)
         })
         .collect();
-    let walls: Vec<String> = suite.walls.iter().map(u8::to_string).collect();
-    let _ = writeln!(
-        out,
-        "# Balance suite `{}`\n\n| Matchups | Battles each | Battles | Seeds | Wall layouts |\n| --- | --- | --- | --- | --- |\n| {} | {} | {} | {} | {} |\n",
-        suite.name,
-        suite.matchups.len(),
-        per_matchup,
-        results.len(),
-        suite.seeds,
-        walls.join(" ")
-    );
-    let mut all_pass = true;
-    let any_expect = suite.matchups.iter().any(|m| m.expect.is_set());
+    let mut out = String::new();
+    suite_table(&mut out, suite, results.len(), per_matchup);
     if suite.grid {
         grids(&mut out, suite, &summaries);
     } else if suite.matchups.iter().any(|m| m.tech.is_some()) {
         tech_table(&mut out, suite, &summaries);
     }
+    matchup_table(&mut out, suite, &summaries);
+    kind_table(&mut out, results);
+    if suite.fit {
+        fit_table(&mut out, results);
+    }
+    let all_pass = suite
+        .matchups
+        .iter()
+        .zip(&summaries)
+        .all(|(m, s)| passes(m, s) != Some(false));
+    (out, all_pass)
+}
+
+/// The report's title and the size of the suite.
+fn suite_table(out: &mut String, suite: &Suite, battles: usize, per_matchup: usize) {
+    let _ = writeln!(out, "# Balance suite `{}`\n", suite.name);
+    let walls: Vec<String> = suite.walls.iter().map(u8::to_string).collect();
+    let mut table = Table::new([
+        "Matchups",
+        "Battles each",
+        "Battles",
+        "Seeds",
+        "Wall layouts",
+    ]);
+    table.row(cells![
+        suite.matchups.len(),
+        per_matchup,
+        battles,
+        suite.seeds,
+        walls.join(" "),
+    ]);
+    table.write_to(out);
+}
+
+/// One row per matchup; the bands and whether they were met only when some
+/// matchup of the suite has bands.
+fn matchup_table(out: &mut String, suite: &Suite, summaries: &[MatchupSummary]) {
     let _ = writeln!(out, "## Matchups\n");
-    let _ = write!(
-        out,
-        "| Id | A | B | A gold | B gold | W-D-L | Timeouts | A win % | A lost % | B lost % | Margin | Seconds | Code |"
-    );
+    let any_expect = suite.matchups.iter().any(|m| m.expect.is_set());
+    let mut headings = vec![
+        "Id", "A", "B", "A gold", "B gold", "W-D-L", "Timeouts", "A win %", "A lost %", "B lost %",
+        "Margin", "Seconds", "Code",
+    ];
     if any_expect {
-        let _ = write!(out, " Expect | Pass |");
+        headings.extend(["Expect", "Pass"]);
     }
-    let _ = writeln!(out);
-    let _ = write!(
-        out,
-        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"
-    );
-    if any_expect {
-        let _ = write!(out, " --- | --- |");
-    }
-    let _ = writeln!(out);
-    for (m, s) in suite.matchups.iter().zip(&summaries) {
-        let _ = write!(
-            out,
-            "| {} | {} | {} | {} | {} | {}-{}-{} | {} | {} | {} | {} | {} | {} | {} |",
+    let mut table = Table::new(headings);
+    for (m, s) in suite.matchups.iter().zip(summaries) {
+        let mut row = cells![
             m.id,
             m.a.label(),
             m.b.label(),
             m.a.cost(),
             m.b.cost(),
-            s.wins,
-            s.draws,
-            s.losses,
+            format!("{}-{}-{}", s.wins, s.draws, s.losses),
             s.timeouts,
             s.a_win_pct,
             s.a_lost_pct,
             s.b_lost_pct,
             s.margin(),
             s.seconds,
-            s.code()
-        );
+            s.code(),
+        ];
         if any_expect {
-            let pass = passes(m, s);
-            if pass == Some(false) {
-                all_pass = false;
-            }
-            let _ = write!(
-                out,
-                " {} | {} |",
-                m.expect.code(),
-                match pass {
-                    Some(true) => "true",
-                    Some(false) => "false",
-                    None => "-",
-                }
-            );
+            let pass = match passes(m, s) {
+                Some(true) => "true",
+                Some(false) => "false",
+                None => "-",
+            };
+            row.extend(cells![m.expect.code(), pass]);
         }
-        let _ = writeln!(out);
+        table.row(row);
     }
-    let _ = writeln!(out);
-    kind_table(&mut out, results);
-    if suite.fit {
-        fit_table(&mut out, results);
-    }
-    (out, all_pass)
+    table.write_to(out);
 }
 
 /// The 13 x 13 grids of the `matrix` suite: the row kind's win percentage
@@ -219,35 +219,28 @@ fn grids(out: &mut String, suite: &Suite, summaries: &[MatchupSummary]) {
         code[a][b] = s.code().to_string();
         code[b][a] = flip(s.code()).to_string();
     }
-    let header: Vec<&str> = UnitKind::ALL.iter().map(|&k| short(k)).collect();
+    let headings = || UnitKind::ALL.iter().map(|&k| short(k)).chain(["Mean"]);
     for (title, cell) in [
         ("Row's win % against column", 0),
         ("Row's verdict against column", 1),
     ] {
         let _ = writeln!(out, "## {title}\n");
-        let _ = writeln!(out, "| | {} | Mean |", header.join(" | "));
-        let _ = writeln!(out, "| --- |{} --- |", " --- |".repeat(n));
+        let mut table = Table::with_row_names(headings());
         for (i, &kind) in UnitKind::ALL.iter().enumerate() {
-            let cells: Vec<String> = (0..n)
-                .map(|j| {
-                    if cell == 0 {
-                        win[i][j].to_string()
-                    } else {
-                        code[i][j].clone()
-                    }
-                })
-                .collect();
             let others: Vec<u32> = (0..n).filter(|&j| j != i).map(|j| win[i][j]).collect();
             let mean = others.iter().sum::<u32>() / u32::try_from(others.len()).unwrap_or(1);
-            let _ = writeln!(
-                out,
-                "| {} | {} | {} |",
-                short(kind),
-                cells.join(" | "),
-                mean
-            );
+            let mut row = cells![short(kind)];
+            row.extend((0..n).map(|j| {
+                if cell == 0 {
+                    win[i][j].to_string()
+                } else {
+                    code[i][j].clone()
+                }
+            }));
+            row.push(mean.to_string());
+            table.row(row);
         }
-        let _ = writeln!(out);
+        table.write_to(out);
     }
 }
 
@@ -299,11 +292,11 @@ fn tech_table(out: &mut String, suite: &Suite, summaries: &[MatchupSummary]) {
         "## Techs\n\nThe kind's base army (2 packs of Sentinels in front and 600 gold of the kind: tier 1 6 packs, tier 2 3, tier 3 2; for the Sentinel, 5 packs of Sentinels) against each reference army ({}). Margin: the reference's value lost less the base army's, in points. Each tech's column is what it adds to the base army's margin; Gold is what the tech's 200 gold adds as packs instead (tier 1: 2 packs, tier 2: 1, tier 3: 1 pack, 300 gold). Mean: over the references.\n",
         names.join(", ")
     );
-    let _ = writeln!(
-        out,
-        "| Kind | Tech | {} | Mean | Gold mean | Worth its price |\n| --- | --- |{} --- | --- | --- |",
-        names.join(" | "),
-        " --- |".repeat(refs)
+    let mut table = Table::new(
+        ["Kind", "Tech"]
+            .into_iter()
+            .chain(names.iter().copied())
+            .chain(["Mean", "Gold mean", "Worth its price"]),
     );
     let margin_of = |kind: UnitKind, tech: Option<Tech>, extra: bool, reference: usize| {
         suite
@@ -328,16 +321,10 @@ fn tech_table(out: &mut String, suite: &Suite, summaries: &[MatchupSummary]) {
         let gold: Vec<i32> = (0..refs)
             .map(|r| margin_of(kind, None, true, r) - base[r])
             .collect();
-        let _ = writeln!(
-            out,
-            "| {} | (base margin) | {} | {} | - | - |",
-            kind_name(kind),
-            base.iter()
-                .map(i32::to_string)
-                .collect::<Vec<_>>()
-                .join(" | "),
-            mean(&base)
-        );
+        let mut row = cells![kind_name(kind), "(base margin)"];
+        row.extend(base.iter().map(i32::to_string));
+        row.extend(cells![mean(&base), "-", "-"]);
+        table.row(row);
         for &tech in techs_for(kind) {
             let adds: Vec<i32> = (0..refs)
                 .map(|r| margin_of(kind, Some(tech), false, r) - base[r])
@@ -350,22 +337,13 @@ fn tech_table(out: &mut String, suite: &Suite, summaries: &[MatchupSummary]) {
             } else {
                 "part"
             };
-            let _ = writeln!(
-                out,
-                "| {} | {} | {} | {} | {} | {} |",
-                kind_name(kind),
-                tech_name(tech),
-                adds.iter()
-                    .map(i32::to_string)
-                    .collect::<Vec<_>>()
-                    .join(" | "),
-                m,
-                g,
-                worth
-            );
+            let mut row = cells![kind_name(kind), tech_name(tech)];
+            row.extend(adds.iter().map(i32::to_string));
+            row.extend(cells![m, g, worth]);
+            table.row(row);
         }
     }
-    let _ = writeln!(out);
+    table.write_to(out);
 }
 
 /// Per kind over every battle of the suite: what its units did for their
@@ -419,8 +397,20 @@ fn kind_table(out: &mut String, results: &[BattleResult]) {
     }
     let _ = writeln!(
         out,
-        "## Kinds\n\nOver every battle of the suite. Per 100 gold: of the kind's packs. DPS: damage per second of one living unit. Value left: of the kind's gold, at the end. Win %: of the sides that fielded the kind. Damage and soak share: the kind's share of its side's damage dealt and taken, divided by its share of the side's pack gold, in hundredths (100 = its fair share).\n\n| Kind | Sides | Damage per 100 gold | DPS per unit | Soaked per 100 gold | Kills per 1,000 gold | Value left % | Win % | Damage share | Soak share |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"
+        "## Kinds\n\nOver every battle of the suite. Per 100 gold: of the kind's packs. DPS: damage per second of one living unit. Value left: of the kind's gold, at the end. Win %: of the sides that fielded the kind. Damage and soak share: the kind's share of its side's damage dealt and taken, divided by its share of the side's pack gold, in hundredths (100 = its fair share).\n"
     );
+    let mut table = Table::new([
+        "Kind",
+        "Sides",
+        "Damage per 100 gold",
+        "DPS per unit",
+        "Soaked per 100 gold",
+        "Kills per 1,000 gold",
+        "Value left %",
+        "Win %",
+        "Damage share",
+        "Soak share",
+    ]);
     for kind in UnitKind::ALL {
         let s = sums[kind as usize];
         if s.sides == 0 {
@@ -431,9 +421,7 @@ fn kind_table(out: &mut String, results: &[BattleResult]) {
             .checked_div(s.alive_ticks)
             .unwrap_or(0);
         let share = |v: u64| v * 100 / s.gold_share_permille.max(1);
-        let _ = writeln!(
-            out,
-            "| {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |",
+        table.row(cells![
             kind_name(kind),
             s.sides,
             per_100(s.damage),
@@ -444,22 +432,36 @@ fn kind_table(out: &mut String, results: &[BattleResult]) {
             s.side_points * 50 / s.sides,
             share(s.damage_share_permille),
             share(s.soak_share_permille),
-        );
+        ]);
     }
-    let _ = writeln!(out);
+    table.write_to(out);
 }
 
 /// One CSV line per battle, with a header line first.
 pub fn csv(suite: &Suite, results: &[BattleResult], per_matchup: usize) -> String {
-    let mut out = String::from(
-        "suite,matchup,seed,walls,a_slot,outcome,ticks,a_cost,b_cost,a_value_left_pct,b_value_left_pct,a_damage,b_damage,a_intercepts,b_intercepts,a_absorbed,b_absorbed\n",
-    );
+    let mut out = csv_line([
+        "suite",
+        "matchup",
+        "seed",
+        "walls",
+        "a_slot",
+        "outcome",
+        "ticks",
+        "a_cost",
+        "b_cost",
+        "a_value_left_pct",
+        "b_value_left_pct",
+        "a_damage",
+        "b_damage",
+        "a_intercepts",
+        "b_intercepts",
+        "a_absorbed",
+        "b_absorbed",
+    ]);
     for (i, r) in results.iter().enumerate() {
         let m = &suite.matchups[i / per_matchup];
         let walls = suite.walls[(i % per_matchup) / (2 * suite.seeds.max(1) as usize)];
-        let _ = writeln!(
-            out,
-            "{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
+        out += &csv_line(cells![
             suite.name,
             m.id,
             r.seed,
@@ -476,8 +478,8 @@ pub fn csv(suite: &Suite, results: &[BattleResult], per_matchup: usize) -> Strin
             r.a.intercepts,
             r.b.intercepts,
             r.a.absorbed,
-            r.b.absorbed
-        );
+            r.b.absorbed,
+        ]);
     }
     out
 }
@@ -516,8 +518,9 @@ fn fit_table(out: &mut String, results: &[BattleResult]) {
     let mean = beta[..UnitKind::COUNT].iter().sum::<f64>() / UnitKind::COUNT as f64;
     let _ = writeln!(
         out,
-        "## Worth per 100 gold (fit)\n\nA ridge least-squares fit of each battle's result (win 1, draw 0, loss -1) to the two sides' difference in gold per kind and in techs. Worth: how many points of win percentage 100 gold of the kind gives over 100 gold of the average kind. Tech gold: the same for 100 gold of techs, against the average kind. Rank 1 is the best value.\n\n| Kind | Worth | Rank |\n| --- | --- | --- |"
+        "## Worth per 100 gold (fit)\n\nA ridge least-squares fit of each battle's result (win 1, draw 0, loss -1) to the two sides' difference in gold per kind and in techs. Worth: how many points of win percentage 100 gold of the kind gives over 100 gold of the average kind. Tech gold: the same for 100 gold of techs, against the average kind. Rank 1 is the best value.\n"
     );
+    let mut table = Table::new(["Kind", "Worth", "Rank"]);
     let mut ranked: Vec<(usize, f64)> = beta
         .iter()
         .take(UnitKind::COUNT)
@@ -534,9 +537,9 @@ fn fit_table(out: &mut String, results: &[BattleResult]) {
         } else {
             "(tech gold)"
         };
-        let _ = writeln!(out, "| {name} | {worth:.1} | {rank} |");
+        table.row(cells![name, format!("{worth:.1}"), rank]);
     }
-    let _ = writeln!(out);
+    table.write_to(out);
 }
 
 /// Solves `a x = b` by Gaussian elimination with partial pivoting.

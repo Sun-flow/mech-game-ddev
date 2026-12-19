@@ -1,8 +1,8 @@
 //! Shared values for the tests of the AI's builders (SPECS.md section 8.12).
 //!
 //! Every test plays a duel without walls (section 12.5) in which the AI is
-//! player 1: its deploy zone runs from x 480 to 960 and from y 0 to 1,680,
-//! so R8.34's random x is 720 + (`next value % 101`) - 50.
+//! player 1: its deploy zone runs from x 720 to 1,440 and from y 0 to 2,520,
+//! so R8.34's random x is 1,080 + (`next value % 101`) - 50.
 //!
 //! Expected plans are worked out by hand from the generator's values: a test
 //! takes those values from `sim`'s generator seeded with `protocol`'s AI
@@ -76,16 +76,22 @@ pub fn point(x: i32, y: i32) -> Vec2 {
     }
 }
 
-/// A pack of the AI from round 1, not rotated, at (`x`, `y`), whose first
-/// unit has `counter`.
-pub fn placed(kind: UnitKind, counter: u32, x: i32, y: i32) -> PlacedPack {
+/// A pack of the player in `slot` from round 1, not rotated, at (`x`,
+/// `y`), whose first unit has `counter`.
+pub fn placed_by(slot: Slot, kind: UnitKind, counter: u32, x: i32, y: i32) -> PlacedPack {
     PlacedPack {
         kind,
         centre: point(x, y),
         rotated: false,
-        first_unit_id: UnitId::from_parts(AI, counter),
+        first_unit_id: UnitId::from_parts(slot, counter),
         round: 1,
     }
+}
+
+/// A pack of the AI from round 1, not rotated, at (`x`, `y`), whose first
+/// unit has `counter`.
+pub fn placed(kind: UnitKind, counter: u32, x: i32, y: i32) -> PlacedPack {
+    placed_by(AI, kind, counter, x, y)
 }
 
 /// A pack of the AI's plan, not rotated, at (`x`, `y`), whose first unit

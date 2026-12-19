@@ -18,7 +18,7 @@ mod common;
 
 use std::fs;
 
-use common::{harness, stdout_of, temp_path, write_temp};
+use common::{harness, stdout_of, temp_path, usage_of, write_temp};
 use gamelog::feedback::feedback_to_json;
 use protocol::event::Os;
 use protocol::feedback::{
@@ -353,9 +353,7 @@ fn section_13_10_feedback_needs_a_file_and_a_folder() {
         vec!["feedback", path.as_str()],
         vec!["feedback", path.as_str(), "a", "b"],
     ] {
-        let output = harness(&args);
-        assert_eq!(output.status.code(), Some(2), "{args:?}");
-        let usage = String::from_utf8(output.stderr).unwrap();
+        let usage = usage_of(&args);
         assert!(usage.contains("mech-harness feedback FILE DIR"), "{usage}");
     }
 }

@@ -4,11 +4,11 @@
 //! Packs are listed by kind in the order of section 12.1. Half boxes for
 //! R8.34, rounded up (section 12.2): Sentinels 45 x 20, Rangers, Strikers
 //! and Interceptors 35 x 10, Scouts 28 x 18, Skirmishers 24 x 18, Dragoons
-//! 72 x 15, Shields 34 x 15, Sniper 10 x 10. The AI's zone runs from x 480
-//! to 960 and from y 0 to 1,680 (section 12.5): the random x is 720 +
+//! 72 x 15, Shields 34 x 15, Sniper 10 x 10. The AI's zone runs from x 720
+//! to 1,440 and from y 0 to 2,520 (section 12.5): the random x is 1,080 +
 //! `next value % 101` - 50 and the random y is y0 + hh +
-//! `next value % (1,680 - 2 x hh + 1)`: % 1,661 for hh = 10, % 1,651 for
-//! 15, % 1,645 for 18 and % 1,641 for 20.
+//! `next value % (2,520 - 2 x hh + 1)`: % 2,501 for hh = 10, % 2,491 for
+//! 15, % 2,485 for 18 and % 2,481 for 20.
 
 mod common;
 
