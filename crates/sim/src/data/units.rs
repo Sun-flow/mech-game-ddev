@@ -242,6 +242,21 @@ static UNIT_STATS: [UnitStats; UnitKind::COUNT] = [
         barrier_radius: whole(0),
         barrier_hp: whole(0),
     }, // Interceptor
+    UnitStats {
+        hp: whole(700),
+        damage: whole(160),
+        range: whole(280),
+        min_range: whole(0),
+        attacks_per_second: Fx::from_decimal(2, 5),
+        projectile: Some(ProjectileKind::Pulse),
+        projectile_speed: whole(250),
+        move_speed: whole(75),
+        radius: whole(12),
+        armour: whole(0),
+        splash_radius: whole(15),
+        barrier_radius: whole(0),
+        barrier_hp: whole(0),
+    }, // Echo
 ];
 
 #[cfg(test)]
@@ -269,8 +284,8 @@ mod tests {
     }
 
     #[rustfmt::skip]
-    fn section_12_1() -> [Expected; 13] {
-        use ProjectileKind::{Bullet, InstantShot, Laser, Rocket};
+    fn section_12_1() -> [Expected; 14] {
+        use ProjectileKind::{Bullet, InstantShot, Laser, Pulse, Rocket};
         let row = |kind, hp, damage, range, min_range, rate, projectile, projectile_speed, move_speed, radius, armour, splash_radius, barrier_radius, barrier_hp| Expected {
             kind, hp, damage, range, min_range, rate, projectile, projectile_speed, move_speed, radius, armour, splash_radius, barrier_radius, barrier_hp,
         };
@@ -288,6 +303,7 @@ mod tests {
             row(UnitKind::Berserker, 1000, 135, 60, 0, (3, 2), None, 0, 130, 15, 15, 0, 0, 0),
             row(UnitKind::Shield, 1300, 60, 100, 0, (1, 2), None, 0, 55, 15, 40, 0, 80, 3500),
             row(UnitKind::Interceptor, 600, 120, 250, 0, (6, 5), Some(Bullet), 450, 100, 10, 0, 0, 0, 0),
+            row(UnitKind::Echo, 700, 160, 280, 0, (2, 5), Some(Pulse), 250, 75, 12, 0, 15, 0, 0),
         ]
     }
 
@@ -379,7 +395,7 @@ mod tests {
     }
 
     #[rustfmt::skip]
-    fn section_12_13() -> [Derived; 13] {
+    fn section_12_13() -> [Derived; 14] {
         let row = |kind, rate_raw, interval_raw, move_per_tick_raw, projectile_per_tick_raw, damage_per_second_hundredths, rate_is_exact, unit_value, pack_hp| Derived {
             kind, rate_raw, interval_raw, move_per_tick_raw, projectile_per_tick_raw, damage_per_second_hundredths, rate_is_exact, unit_value, pack_hp,
         };
@@ -397,6 +413,7 @@ mod tests {
             row(UnitKind::Berserker, 98_304, 1_310_720, 283_989, None, 20250, true, 66, 3000),
             row(UnitKind::Shield, 32_768, 3_932_160, 120_149, None, 3000, true, 150, 2600),
             row(UnitKind::Interceptor, 78_643, 1_638_404, 218_453, Some(983_040), 14400, false, 66, 1800),
+            row(UnitKind::Echo, 26_214, 4_915_275, 163_840, Some(546_133), 6400, false, 100, 1400),
         ]
     }
 
@@ -460,6 +477,85 @@ mod tests {
                 expected.pack_hp,
                 "{kind:?} pack hp"
             );
+        }
+    }
+
+    /// How many hits of `damage` remove `hp`: the smallest whole number n
+    /// with n x damage at least hp. Chaff has no armour, so every hit takes
+    /// its whole damage (R8.12).
+    fn hits_to_kill(damage: Fx, hp: Fx) -> i32 {
+        assert!(damage.raw() > 0);
+        (hp.raw() + damage.raw() - 1) / damage.raw()
+    }
+
+    /// AC85: the breakpoint tables of section 17.1, worked from the data
+    /// tables. Each attacker kills a Chaff of 110 HP and one with Hardened
+    /// Frame, 132 HP, in the stated number of hits, with splash at seven
+    /// tenths where the attack is melee (R8.11).
+    #[test]
+    fn ac85_the_breakpoints_of_section_17_1_follow_from_the_tables() {
+        use crate::data::{Tech, rule_constants};
+        use crate::state::stats_with_techs;
+
+        let chaff = unit_stats(UnitKind::Chaff);
+        assert_eq!(chaff.armour, whole(0));
+        let plain = chaff.hp;
+        let hardened = stats_with_techs(UnitKind::Chaff, &[Tech::HardenedFrame]).hp;
+        assert_eq!(plain, whole(110));
+        assert_eq!(hardened, whole(132));
+
+        // Hits to kill one Chaff standing in the splash: attacker, its techs,
+        // the splash damage as a fraction, hits at 110 HP, hits at 132 HP.
+        type SplashRow = (UnitKind, &'static [Tech], (i64, i64), i32, i32);
+        let splash: [SplashRow; 8] = [
+            (UnitKind::Sentinel, &[], (595, 10), 2, 3),
+            (UnitKind::Berserker, &[Tech::SplashBoost], (945, 10), 2, 2),
+            (
+                UnitKind::Berserker,
+                &[Tech::HighCaliber, Tech::SplashBoost],
+                (108_675, 1000),
+                2,
+                2,
+            ),
+            (UnitKind::Bruiser, &[], (112, 1), 1, 2),
+            (UnitKind::Bruiser, &[Tech::HighCaliber], (1288, 10), 1, 2),
+            (UnitKind::Echo, &[], (160, 1), 1, 1),
+            (UnitKind::Echo, &[Tech::HighCaliber], (184, 1), 1, 1),
+            (UnitKind::Artillery, &[], (450, 1), 1, 1),
+        ];
+        for (kind, techs, (n, d), at_110, at_132) in splash {
+            let stats = stats_with_techs(kind, techs);
+            assert!(stats.splash_radius > whole(0), "{kind:?} {techs:?}");
+            // A melee attack's splash deals seven tenths; a projectile's
+            // burst deals its full damage (R8.8, R8.11).
+            let damage = if stats.projectile.is_none() {
+                stats.damage.scaled(rule_constants().melee_splash)
+            } else {
+                stats.damage
+            };
+            // The table's decimal, to within one raw unit: two fractions
+            // applied one after the other each truncate (R6.10).
+            let off = (damage.raw() - Fx::from_decimal(n, d).raw()).abs();
+            assert!(off <= 1, "{kind:?} {techs:?}: {damage:?}");
+            assert_eq!(hits_to_kill(damage, plain), at_110, "{kind:?} {techs:?}");
+            assert_eq!(hits_to_kill(damage, hardened), at_132, "{kind:?} {techs:?}");
+        }
+
+        // Hits to kill the Chaff the attack is aimed at.
+        let aimed = [
+            (UnitKind::Scout, 80, 2, 2),
+            (UnitKind::Sentinel, 85, 2, 2),
+            (UnitKind::Berserker, 135, 1, 1),
+            (UnitKind::Bruiser, 160, 1, 1),
+            (UnitKind::Echo, 160, 1, 1),
+            (UnitKind::Dragoon, 180, 1, 1),
+            (UnitKind::Artillery, 450, 1, 1),
+        ];
+        for (kind, damage, at_110, at_132) in aimed {
+            let stats = unit_stats(kind);
+            assert_eq!(stats.damage, whole(damage), "{kind:?}");
+            assert_eq!(hits_to_kill(stats.damage, plain), at_110, "{kind:?}");
+            assert_eq!(hits_to_kill(stats.damage, hardened), at_132, "{kind:?}");
         }
     }
 }

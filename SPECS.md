@@ -346,7 +346,7 @@ Everything in this section is a rule of that crate, except the BLAKE3 hashing of
   Whenever two candidates are equally good ("nearest", "smallest"), the one with the lower ID wins.
 - **R6.6 Events out, nothing else.** `sim` returns a list of presentation events from each tick, in the order they happened: `Attacked` (attacker ID, target ID); `ProjectileCreated` (projectile ID, attacker ID, kind, position); `Hit` (victim ID, attacker ID, HP removed as raw `Fx`, position); `Dodged` (unit ID, projectile ID, none for an instant shot); `Died` (victim ID, killer ID, position); `BarrierHit` (barrier unit ID, amount absorbed, position); `BarrierBroken` (barrier unit ID), when a barrier reaches 0; `Spawned` (unit ID, position); `Splash` (position, radius); `RocketIntercepted` (interceptor ID, projectile ID, position); `Shot` (attacker ID, end position).
   Rendering, logging and (later) sound read them.
-  When each is produced: `Attacked` in R8.11 for every attack made, also for a melee attack whose target died earlier in the same step (Q79); `ProjectileCreated` in R8.8; `Hit` every time R8.12 is applied to a living unit, also when nothing is removed; `Dodged` on a successful Evasion roll; `Died` when R8.12 kills; `BarrierHit` and `BarrierBroken` in R8.9; `Spawned` in R8.10; `Splash` for every area effect, at its centre and radius, also when no unit is inside it (Q79) (a splashing shot or melee blow, a shot that bursts at the end of its flight, Flak Burst, Death Throes); `RocketIntercepted` in R8.7; `Shot` for every instant shot of R8.11 that is made, before the events of what it did (A146).
+  When each is produced: `Attacked` in R8.11 for every attack made, also for a melee attack whose target died earlier in the same step (Q79); `ProjectileCreated` in R8.8; `Hit` every time R8.12 is applied to a living unit, also when nothing is removed; `Dodged` on a successful Evasion roll; `Died` when R8.12 kills; `BarrierHit` and `BarrierBroken` in R8.9; `Spawned` in R8.10; `Splash` for every area effect, at its centre and radius, also when no unit is inside it (Q79) (a splashing shot or melee blow, a shot that bursts at the end of its flight, a delayed blast going off (R8.8), Flak Burst, Death Throes); `RocketIntercepted` in R8.7; `Shot` for every instant shot of R8.11 that is made, before the events of what it did (A146).
   The events of one hit come in the order: the `Hit` (and `Died`) of the unit hit, then `Splash`, then the splash hits in ID order.
   `BarrierHit` is placed at the point of the segment nearest the barrier unit's centre, and `BarrierBroken` follows it, before the `Hit` of a reflected shot.
   Events never feed back into the state and are not part of the digest.
@@ -437,7 +437,7 @@ Its fields, in digest order:
 | 4 | `spawn_count` | 8 x `u32` | Per slot, how many units were spawned in this battle |
 | 5 | `arena_width`, `arena_height` | 2 x `Fx` | From the layout (section 12.5) |
 | 6 | `walls` | list | Each wall: centre x, centre y, half width, half height (`Fx` each), in layout order |
-| 7 | `players` | list | Per player in the battle (every player who is not out, R8.14), in slot order: `slot` (`u8`), `team` (`u8`), then the effective stats of each of the 13 kinds in table order (rule R8.1), then the tech bit mask of each of the 13 kinds |
+| 7 | `players` | list | Per player in the battle (every player who is not out, R8.14), in slot order: `slot` (`u8`), `team` (`u8`), then the effective stats of each of the 14 kinds in table order (rule R8.1), then the tech bit mask of each of the 14 kinds |
 
 Effective stats of one kind, in this order, all `Fx`: maximum HP, damage, attack range, minimum range, attacks per second, projectile speed per tick, move speed per tick, radius, armour, splash radius, barrier radius, barrier HP.
 The tech mask of a kind is a `u32` with bit (tech number - 1) set for each tech of section 12.3 the player owns for that kind, stat techs and behaviour techs alike.
@@ -451,7 +451,7 @@ Dead units stay in the list until the battle ends.
 | 1 | `id` | `u32` | Rule R6.19 |
 | 2 | `owner` | `u8` | Slot |
 | 3 | `team` | `u8` | |
-| 4 | `kind` | `u8` | 0 to 12 in the order of section 12.1 |
+| 4 | `kind` | `u8` | 0 to 13 in the order of section 12.1 |
 | 5 | `pack_id` | `u32` | The placed pack it came from; for a spawned unit, the pack of the unit that spawned it |
 | 6 | `alive` | `u8` | 1 or 0 |
 | 7 | `pos` | 2 x `Fx` | x, y |
@@ -478,7 +478,7 @@ A projectile is removed from the list when it dies.
 | 1 | `id` | `u32` | Rule R6.21 |
 | 2 | `team` | `u8` | The team of the unit that fired it |
 | 3 | `attacker` | `u32` | Unit ID of the unit that fired it (its top 8 bits are the owner's slot) |
-| 4 | `kind` | `u8` | 1 bullet, 2 laser, 3 rocket |
+| 4 | `kind` | `u8` | 1 bullet, 2 laser, 3 rocket, 4 pulse |
 | 5 | `pos` | 2 x `Fx` | |
 | 6 | `step` | 2 x `Fx` | Movement per tick |
 | 7 | `travel_left` | `Fx` | Distance it may still travel |
@@ -488,6 +488,19 @@ A projectile is removed from the list when it dies.
 | 11 | `slows` | `u8` | 1 or 0 |
 | 12 | `pierce_left` | `u8` | How many more units it can pass through after a hit |
 | 13 | `tested` | list of `u32` | IDs of the units it has already been tested against, in the order tested |
+
+**Delayed blasts**, a list in the order they were created (R8.8; A148).
+A delayed blast is removed from the list when it goes off.
+
+| # | Field | Type | Meaning |
+| --- | --- | --- | --- |
+| 1 | `team` | `u8` | The team of the unit whose pulse made it |
+| 2 | `attacker` | `u32` | Unit ID of that unit |
+| 3 | `pos` | 2 x `Fx` | The point the pulse's splash was centred on |
+| 4 | `ticks_left` | `u16` | Ticks until it goes off; 30 when created |
+| 5 | `damage` | `Fx` | |
+| 6 | `splash_radius` | `Fx` | |
+| 7 | `slows` | `u8` | 1 or 0 |
 
 **Distance fields**, a list with one item per team that has a player in the match, in ascending team order (rule R8.2).
 Each item is the team ID (`u8`) followed by the list of that field's cells in row order (row 0 first, each row from column 0; the count is rows x columns), each cell being `dist` (`u16`) then `label` (`u32`).
@@ -508,6 +521,7 @@ The steps run in this order; the rule for each is in section 8.
 5. **Interception.** Interceptors shoot down rockets (R8.7).
 6. **Attacks.** Units attack: melee damage lands now, ranged attacks create projectiles (R8.11).
 7. **Projectiles.** Every projectile, including those created in step 6, moves and is tested for hits (R8.8, R8.9).
+   Then every delayed blast that existed before this step counts down, and goes off at 0 (R8.8).
 8. **Kill effects.** The deaths of this tick are processed in the order they happened (R8.10).
 9. **End.** `state.tick` becomes T + 1.
    The battle is over if rule R8.15 says so.
@@ -619,7 +633,7 @@ During a battle the network carries only digests, chat, speed choices and keep-a
 
 The `plan` of a `Reveal` is the postcard encoding of a `RoundPlan` (R8.21: `packs` as a list of `kind` `u8`, `x` `i32`, `y` `i32`, `rotated` yes/no, `first_unit_id` `u32`; then `techs` as a list of `kind` `u8`, `tech` `u8` with the tech's number from section 12.3) in a build phase, or of a ban list (a list of kind numbers as `u8`) in the ban phase.
 `x` and `y` are the raw `Fx` values of the pack's centre.
-Kind numbers are 0 to 12 in the order of section 12.1.
+Kind numbers are 0 to 13 in the order of section 12.1.
 Bytes left over after decoding a `plan` make it an invalid plan (R7.11).
 
 The ban phase uses `round` 0 and `attempt` 0 in `Phase`, `Commit` and `Reveal`.
@@ -987,7 +1001,7 @@ Geometry follows section 6.2 exactly.
   The cell size is an implementation value (50 to start with) and must not change any result: every rule above is defined by distances, not by cells, so when and how often it is rebuilt within a tick (step 2 reads positions from before the move, steps 5 to 8 from after it, and step 8 adds units) is the implementation's choice.
   No step of the tick may compare every unit with every other unit (HR4).
   The grid holds living units only, answers for the positions at its last rebuild and leaves out a unit that has died since; a lookup with a negative radius finds nothing, and a position outside the arena counts in the nearest edge cell.
-- **R8.5 Slow.** Slow Shells sets the `slow_ticks` of every unit the shell hits, directly or by splash, to 60 (R8.8; it does not add up).
+- **R8.5 Slow.** Slow Shells sets the `slow_ticks` of every unit the shell or the pulse hits, directly or by splash, and of every unit a delayed blast of such a pulse damages, to 60 (R8.8; it does not add up).
   A slowed unit moves at half speed (R8.4 step 1).
   Slow changes nothing else.
 - **R8.6 Holding position and Entrench.** Every unit has an `anchor`, the spot where it settled; at the start of a battle it is the unit's position.
@@ -1042,6 +1056,7 @@ Geometry follows section 6.2 exactly.
   For each living Interceptor i in ID order with `cooldown <= 0`: find the nearest rocket of another team whose position is within i's attack range of i and in i's line of sight, which means that the segment from i's centre to the rocket's position does not touch any wall rectangle grown by 3 (the test of R8.13); lower projectile ID on a tie.
   If there is one: the rocket is removed at once, `i.cooldown = i.cooldown + interval`, and i is marked as having intercepted this tick (a note that lives only until the end of step 6 and is not part of the state).
   Flak Burst (i's owner has it): every living enemy of i within the rocket's splash radius of the rocket's position takes the rocket's damage from i, in ID order, with armour applying; the credit goes to i, and the rocket's Slow Shells and Armour Pierce do not apply.
+  Only a projectile whose kind is the rocket is shot down: the Echo's pulse (projectile kind 4) is not a rocket, so Interceptors leave it alone (A148).
 
 ### 8.6 Projectiles and barriers
 
@@ -1067,7 +1082,7 @@ Geometry follows section 6.2 exactly.
          A dodge is not a hit: it uses no `pierce_left` and leaves `damage` as it is.
     4. **Move on.** If it still exists: `pos` = b and `travel_left` decreases by m.
        If `travel_left` is now 0 or less, its flight is over.
-       If `splash_radius` is above 0 (in the data of section 12.1 only the Artillery's shell, whose projectile kind is the rocket) it bursts at b: every living enemy within `splash_radius` of b takes `damage` from the attacker, in ID order, with armour, `armour_pierce` and `slows` applying as for a hit, and no Evasion roll.
+       If `splash_radius` is above 0 (in the data of section 12.1 the Artillery's shell, whose projectile kind is the rocket, and the Echo's pulse) it bursts at b: every living enemy within `splash_radius` of b takes `damage` from the attacker, in ID order, with armour, `armour_pierce` and `slows` applying as for a hit, and no Evasion roll.
        Then the projectile is removed.
        A shot without splash that hits nothing does nothing.
        A projectile stopped by a wall (1) or absorbed by a barrier (2) does not burst.
@@ -1078,6 +1093,13 @@ Geometry follows section 6.2 exactly.
     Otherwise the nearest point is a + d x `wd` / `dd` (each coordinate computed in `i128` and truncated) and the key is `wd`.
     The segment touches the disc when the nearest point is within r of c (R6.12).
   - The attacker of a projectile is the unit that fired it, for statistics and kill credit, even if that unit has died.
+  - **The pulse (A148, Q343).** The Echo's projectile, kind 4, follows the steps above as written: it hits the first enemy unit its path touches and its splash lands around c, the point of the hit; if its flight ends without a hit it bursts at b, as the Artillery's shell does.
+  - **Delayed blasts (Aftershock; A148, Q355).** When a pulse whose attacker's owner has Aftershock for the Echo lands its splash, by a hit (step 3) or at the end of its flight (step 4), a delayed blast is added to the end of the state's list (section 6.5): `team` and `attacker` are the pulse's, `pos` is the point the splash was centred on (c or b), `ticks_left` = 30, `damage` = the pulse's `damage` x 1/2 (R6.10), `splash_radius` and `slows` are the pulse's.
+    The owner is the slot in the attacker's ID, so a pulse whose Echo has died still makes one.
+    A pulse removed by a wall (1) or absorbed by a barrier (2) creates none.
+    At the end of step 7, after every projectile has been handled, for each delayed blast that existed before this tick's step 7, in list order: `ticks_left` decreases by 1; at 0, a `Splash` event is emitted, every living enemy of its team within `splash_radius` of `pos` takes `damage` from the attacker (R8.12), in ID order, with armour applying and, if `slows`, `slow_ticks` set to 60 as for a burst, and the blast is removed.
+    A blast created in this tick's step 7 is counted down from the next tick, so it goes off in step 7 of the 30th tick after the one that created it.
+    It hits whoever is within its radius when it goes off, whether or not the pulse hit them; its deaths join the tick's death list (R8.10), and its attacker has the credit even if that unit has died.
 - **R8.9 Barriers.** When a barrier absorbs a projectile: the barrier unit's `barrier_hp` decreases by the projectile's `damage` (armour does not apply) and stops at 0; the amount actually removed is added to the barrier unit's `damage_soaked`, and nothing is added to the shooter's `damage_dealt`.
   Reflective Barrier (the barrier unit's owner has it): the projectile's attacker, if alive, takes `damage` x 3/20 from the barrier unit, ignoring armour.
   A barrier at 0 HP absorbs nothing more in that battle.
@@ -1108,7 +1130,7 @@ Geometry follows section 6.2 exactly.
   The generator is seeded (R6.23).
   Every team's distance field is built.
   `tick` = 0.
-- **R8.15 End of the battle.** After a tick, the battle is over when at most one team has a living unit and no projectile exists, or when `tick` reaches the match's longest battle (section 4.4), 2,700 ticks (90 seconds) to start, tested as that many or more.
+- **R8.15 End of the battle.** After a tick, the battle is over when at most one team has a living unit and neither a projectile nor a delayed blast (R8.8) exists, or when `tick` reaches the match's longest battle (section 4.4), 2,700 ticks (90 seconds) to start, tested as that many or more.
 - **R8.16 Round result.** Count the teams with a living unit in the final state.
   - **One:** that team wins the round.
     Every player on another team loses LP equal to the sum of the unit values (section 12.2; domain rules 6 and 14) of the winner's living units.
@@ -1218,7 +1240,7 @@ It never bans a kind, never chats, locks in as soon as every human player has lo
   Place it (R8.34); if no position is found, stop (techs already bought stay in the plan).
   The AI does not check the unit-counter limit of R8.22 step 2, which no match reaches.
   - **Random builder:** pick one of the affordable packs at random.
-  - **Counter-picking builder:** the kinds belong to four categories (a data table in `sim`, which the interface also reads): frontline (Sentinel, Bruiser, Dragoon), ranged (Striker, Ranger, Artillery, Sniper), support (Shield, Interceptor), swarm (Chaff, Skirmisher, Scout, Berserker).
+  - **Counter-picking builder:** the kinds belong to four categories (a data table in `sim`, which the interface also reads): frontline (Sentinel, Bruiser, Dragoon), ranged (Striker, Ranger, Artillery, Sniper, Echo), support (Shield, Interceptor), swarm (Chaff, Skirmisher, Scout, Berserker).
     The target shares are frontline 35, ranged 35, support 15, swarm 15.
     If the last round that counted was won by another team (a draw or a timeout does not count as lost), adjust them from the opposing army that fought it (every unit the opponents fielded at the start of that battle, counted by category, N in total): if ranged units x 5 > N x 2, then support + 15, swarm + 10, ranged - 15, frontline - 10; if frontline units x 5 > N x 2, then ranged + 15, frontline - 15; if swarm units x 5 > N x 2, then frontline + 10, ranged + 5, swarm - 15 (each adjustment applies independently).
     Then pick the category with the largest value of (share x B - 100 x gold spent on packs of that category this round; techs do not count), preferring frontline, ranged, support, swarm in that order on a tie.
@@ -1506,7 +1528,7 @@ Escape does nothing on the main menu when no panel is open.
 ### 10.4 Draft/ban
 
 **Contents.** No match top bar (section 10.1; Q194).
-The heading "Choose up to m kinds to ban", m being the bans per player (section 4.4), "Choose 1 kind to ban" when it is 1; the timer, with the warning of section 10.1 for its last 10 seconds (Q300); 13 cards in the order of section 12.2, each with the kind's shape, name (the kind's, as "Bruiser", not the pack's; Q195) and tier; a detail line for the focused card (name, its role, HP, damage, range, attacks per second, written as "1.0 attacks per second" for one attack (section 10.1; Q294), pack size and cost; the role is put together from data: the kind's category of R8.33, "Frontline", "Ranged", "Support" or "Swarm", then "melee" or its projectile's name ("instant" for the Sniper), then "splash" if it has a splash radius, "barrier" if it has one, and "shoots down rockets" for the Interceptor); "Your bans: n / m", m being the bans per player (section 4.4); Confirm bans.
+The heading "Choose up to m kinds to ban", m being the bans per player (section 4.4), "Choose 1 kind to ban" when it is 1; the timer, with the warning of section 10.1 for its last 10 seconds (Q300); 14 cards in the order of section 12.2, each with the kind's shape, name (the kind's, as "Bruiser", not the pack's; Q195) and tier; a detail line for the focused card (name, its role, HP, damage, range, attacks per second, written as "1.0 attacks per second" for one attack (section 10.1; Q294), pack size and cost; the role is put together from data: the kind's category of R8.33, "Frontline", "Ranged", "Support" or "Swarm", then "melee" or its projectile's name ("instant" for the Sniper), then "splash" if it has a splash radius, "barrier" if it has one, and "shoots down rockets" for the Interceptor); "Your bans: n / m", m being the bans per player (section 4.4); Confirm bans.
 
 **States.**
 - Choosing: a card toggles between normal and banned (a cross and the word BANNED); a third pick is refused with "You can ban 2".
@@ -1917,7 +1939,7 @@ It shows the same in every place: what it shows comes from the data tables of se
 **Contents.** A panel anchored to the window's top right corner, 16 points from each edge, as wide as 1,000 points or the window less 32 points, whichever is less, and as tall as the window less 32 points.
 Its header holds the heading "Units", the line "Every kind, before techs" in small muted text, and at its top right the Units icon drawn pressed in, so on the main menu and the Build screen it lies over the icon that opened it.
 Below, two columns:
-- The list, at the left: the 13 kinds in the order of section 12.2, under the headings "Tier 1", "Tier 2" and "Tier 3", each item the kind's shape in the local player's team colour (the first team entry outside a match) and the kind's name.
+- The list, at the left: the 14 kinds in the order of section 12.2, under the headings "Tier 1", "Tier 2" and "Tier 3", each item the kind's shape in the local player's team colour (the first team entry outside a match) and the kind's name.
   A kind banned in the match is listed as any other.
   The chosen kind is drawn as a selected item.
 - The chosen kind, at the right, scrolling where it does not fit: the kind's shape and name (as "Artillery"); the line "PACK pack · N units · N gold · tier N"; the kind's one-line summary in body text; its playstyle in small muted text; the heading "Stats" and the stats of the kind's row in section 12.1, laid out as the selected-pack panel lays them out: HP, damage, range, attacks per second, move speed, armour, and minimum range, splash radius, barrier radius and barrier HP each only when not 0 (Q138), attacks per second written with at least one decimal, as "1.0" (section 10.1; Q294); projectile speed is not among them, so the Sniper's "instant" shot (R8.11) shows only in its texts and in the role of the Draft/ban screen (section 10.4); the heading "Range" with the line "against every kind; the dashed part is too close to fire at", over a bar chart with one row per kind, sorted by range and then by the order of section 12.2, each row the kind's name, a bar as long as its range on one scale from 0 to the longest range, and the number; the chosen kind's bar and name are drawn in the accent colour and the others in the muted colour, and a kind with a minimum range has that part of its bar drawn as a dashed outline without fill, so the chart does not rely on colour (R11.4); then the heading "Techs" and each tech the kind can buy (section 12.3, in the order of its row there), its name followed by its effect text as the selected-pack panel words it.
@@ -1935,6 +1957,7 @@ Below, two columns:
 | Dragoon | An armoured frontline unit that shoots back. | Dragoons tank like a lighter Sentinel and still fire at medium range. Their armour makes them strong against moderate ranged fire such as Rangers'; heavy hits and Snipers are their problem. Fortify makes them tougher still. |
 | Berserker | Melee that attacks faster the more it is hurt. | Berserkers grow more dangerous as they lose HP and are fastest close to death. Send them into the enemy's line: Lifesteal keeps them going, Unstoppable catches units that run, and Death Throes punishes enemies that kill them up close. |
 | Interceptor | Shoots down rockets; otherwise a moderate ranged unit. | Interceptors are the answer to Artillery: they shoot its rockets out of the air. Against an army without rockets they are an ordinary ranged unit. Flak Burst turns a downed rocket against the units around where it fell. |
+| Echo | A slow shot that bursts over an area. | Clears swarms from behind a front line. Its shot is weak against anything sturdy, and it fires only once every two and a half seconds, so fast units that reach it win. |
 | Artillery | Slow rockets with a large splash: crushes clumps, helpless up close. | Artillery wrecks swarms and packed armies from far away, but cannot fire at anything closer than 150. Keep it well back behind a frontline. Fast melee that closes the gap, and Interceptors, are its counters. |
 | Shield | Projects a barrier that stops shots aimed at the units inside it. | A Shield's barrier absorbs bullets, lasers, rockets and Sniper shots until its barrier HP runs out, which makes it the counter to ranged armies. Melee walks straight through the barrier, and steady fire drains it. Fortress Mode turns it into a huge anchor that never moves. |
 
@@ -2039,7 +2062,7 @@ A kind whose projectile is "none" attacks in melee (domain rule 10).
 A kind whose projectile is "instant" is ranged and creates no projectile (R8.11); its projectile speed is 0.
 "Instant" is not a projectile kind of the battle state (section 6.5), as no projectile has it.
 All values are before techs.
-The numbers changed for the third milestone (A145 to A147, A160 to A166) are recorded with their reasons in section 17.1.
+The numbers changed for the third milestone (A145 to A147, A160 to A166) are recorded with their reasons in section 17.1, and the Echo's row (A148) in section 17.4.
 
 | Kind | HP | Damage | Range | Min range | Attacks/s | Projectile | Projectile speed | Move speed | Radius | Armour | Splash radius | Barrier radius | Barrier HP |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -2056,6 +2079,7 @@ The numbers changed for the third milestone (A145 to A147, A160 to A166) are rec
 | Berserker | 1,000 | 135 | 60 | 0 | 1.5 | none | 0 | 130 | 15 | 15 | 0 | 0 | 0 |
 | Shield | 1,300 | 60 | 100 | 0 | 0.5 | none | 0 | 55 | 15 | 40 | 0 | 80 | 3,500 |
 | Interceptor | 600 | 120 | 250 | 0 | 1.2 | bullet | 450 | 100 | 10 | 0 | 0 | 0 | 0 |
+| Echo | 700 | 160 | 280 | 0 | 0.4 | pulse | 250 | 75 | 12 | 0 | 15 | 0 | 0 |
 
 ### 12.2 Packs
 
@@ -2079,24 +2103,25 @@ Width and height are the pack's bounding box when not rotated: (columns - 1) x s
 | Dragoons | Dragoon | 1 | 4 | 4 | 200 | 2 | 50 | 37.5 | 142.5 | 30 |
 | Berserkers | Berserker | 1 | 3 | 3 | 200 | 2 | 66 | 37.5 | 105 | 30 |
 | Interceptors | Interceptor | 1 | 3 | 3 | 200 | 2 | 66 | 25 | 70 | 20 |
+| Echoes | Echo | 1 | 2 | 2 | 200 | 2 | 100 | 30 | 54 | 24 |
 | Artillery | Artillery | 1 | 2 | 2 | 300 | 3 | 150 | 37.5 | 67.5 | 30 |
 | Shields | Shield | 1 | 2 | 2 | 300 | 3 | 150 | 37.5 | 67.5 | 30 |
 
 ### 12.3 Techs
 
-31 techs.
+32 techs.
 A tech is bought for one unit kind and applies to every unit of that kind the player owns (domain rules 7 to 9).
 "Stat" techs change the kind's stats when units are created; "behaviour" techs change rules in battle.
 Multipliers are exact fractions (R6.10).
 
 | # | Identifier | Name | Type | Applies to | Effect |
 | --- | --- | --- | --- | --- | --- |
-| 1 | `range_boost` | Range | stat | Striker, Ranger, Scout, Skirmisher, Dragoon, Interceptor | Attack range +40. |
+| 1 | `range_boost` | Range | stat | Striker, Ranger, Scout, Skirmisher, Dragoon, Interceptor, Echo | Attack range +40. |
 | 2 | `armour_boost` | Armour | stat | every kind except Chaff | Armour +30. |
 | 3 | `splash_boost` | Splash | stat | Sentinel, Bruiser, Artillery, Berserker | Splash radius +10 for the Sentinel and the Bruiser, +15 for the Artillery; the Berserker's becomes 12. |
-| 4 | `hardened_frame` | Hardened Frame | stat | Chaff, Scout, Striker, Ranger, Interceptor, Sniper, Artillery | Maximum HP x 6/5. |
+| 4 | `hardened_frame` | Hardened Frame | stat | Chaff, Scout, Striker, Ranger, Interceptor, Sniper, Artillery, Echo | Maximum HP x 6/5. |
 | 5 | `overdrive` | Overdrive | stat | Chaff, Sentinel, Bruiser, Dragoon, Artillery, Shield | Move speed x 6/5. |
-| 6 | `high_caliber` | High-Caliber | stat | Striker, Ranger, Dragoon, Interceptor, Berserker, Bruiser | Damage x 23/20. |
+| 6 | `high_caliber` | High-Caliber | stat | Striker, Ranger, Dragoon, Interceptor, Berserker, Bruiser, Echo | Damage x 23/20. |
 | 7 | `rapid_fire` | Rapid Fire | stat | Striker | Attacks per second +0.4. |
 | 8 | `frenzy` | Frenzy | stat | Chaff | Attacks per second +0.5. |
 | 9 | `stabilizer` | Stabilizer | stat | Sniper | Minimum range becomes 75. |
@@ -2108,7 +2133,7 @@ Multipliers are exact fractions (R6.10).
 | 15 | `pierce` | Pierce | behaviour | Ranger | Each shot can pass through two more units (R8.8). |
 | 16 | `evasion` | Evasion | behaviour | Scout | 25% chance to dodge each projectile that would hit it directly (R8.8). |
 | 17 | `cleave` | Cleave | behaviour | Bruiser | Its splash damage ignores armour (the main target still uses armour). |
-| 18 | `slow_shells` | Slow Shells | behaviour | Artillery | Every unit its shell hits, directly or by splash, is slowed for 60 ticks (R8.5). |
+| 18 | `slow_shells` | Slow Shells | behaviour | Artillery, Echo | Every unit its shell hits, directly or by splash, is slowed for 60 ticks (R8.5). |
 | 19 | `overwhelm` | Overwhelm | behaviour | Chaff | Damage +3 for each other living Chaff of the same owner within 50, counting at most 6. |
 | 20 | `armour_pierce` | Armour Pierce | behaviour | Sniper, Striker | Its shots ignore armour. |
 | 21 | `lifesteal` | Lifesteal | behaviour | Berserker | After each attack it heals 3/10 of the damage dealt x (1 - its HP fraction when it attacked), up to maximum HP. |
@@ -2122,6 +2147,7 @@ Multipliers are exact fractions (R6.10).
 | 29 | `scavenge` | Scavenge | behaviour | Chaff | When it kills an enemy unit, 1, 2 or 3 new Chaff (the victim's tier) appear at the victim's position, even if the Chaff that made the kill has died (R8.10). |
 | 30 | `reflective_barrier` | Reflective Barrier | behaviour | Shield | When its barrier absorbs a projectile, the unit that fired it takes 3/20 of the projectile's damage, ignoring armour. |
 | 31 | `flak_burst` | Flak Burst | behaviour | Interceptor | A rocket it shoots down explodes there: enemy units inside the rocket's splash radius take the rocket's damage, reduced by armour (R8.7). |
+| 32 | `aftershock` | Aftershock | behaviour | Echo | One second after its shot bursts, a second blast in the same area deals half the shot's damage (R8.8). |
 
 Techs available to each kind, in table order:
 
@@ -2140,6 +2166,7 @@ Techs available to each kind, in table order:
 | Berserker | 6 | Armour, Splash, High-Caliber, Lifesteal, Unstoppable, Death Throes |
 | Shield | 5 | Armour, Overdrive, Expand Barrier, Fortress Mode, Reflective Barrier |
 | Interceptor | 6 | Range, Armour, Hardened Frame, High-Caliber, Dual Weapon, Flak Burst |
+| Echo | 6 | Range, Armour, Hardened Frame, High-Caliber, Slow Shells, Aftershock |
 
 ### 12.4 Match, economy and rule constants
 
@@ -2177,6 +2204,7 @@ Every number below lives once and is read from there by rules and interface alik
 | Unstoppable | below half HP: no slow, speed x 6/5 | R8.4 |
 | Evasion | 4,194,304 in 16,777,216 (25%) | R8.8 |
 | Reflective Barrier | 3/20 of the projectile's damage | R8.9 |
+| Aftershock | a delayed blast 30 ticks after the pulse's splash, with 1/2 of the pulse's damage | R8.8 (A148) |
 | Death Throes | 250 damage within 60 | R8.10 (A131) |
 | Expendable | within 40; at most 3 stacks; 90 ticks; + 3/20 rate per stack | R8.10 |
 | Scavenge | 1, 2 or 3 Chaff by the victim's tier | R8.10 |
@@ -2324,6 +2352,7 @@ Changing a row, for example to point at a model later, changes nothing outside `
 | Berserker | five-pointed star | 15 |
 | Shield | trapezoid, wide side at the base | 15 |
 | Interceptor | three arms, 120 degrees apart, one pointing the way the unit faces | 10 |
+| Echo | ring with a filled centre (a filled circle inside a ring) | 12 |
 
 A unit faces its target, or its direction of movement when it has none, and before it has had either the way it faced on the Build screen, or the centre of the arena where no Build screen showed it; facing is display only and is not in the simulation state.
 On the Build screen each unit faces its first target (R17.16, A153), the target it takes in the battle's first tick, so it does not turn when the battle starts (Q205).
@@ -2333,11 +2362,13 @@ Every shape turns with the facing, and its pattern with it.
 No two kinds are the same shape turned (A86).
 
 Proportions and times, starting values that the mockups (section 15) may change through this table.
-With r the kind's radius: each polygon is the regular one with its corners on the circle of radius r, the triangle, the pentagon and the hexagon with a corner at the front and the square and the octagon with a side at the front (Q101); the narrow diamond is 2 r long and 11/10 r wide; the ring's hole has radius r / 2; the arms of the plus sign and of the three-armed shape are r / 3 wide and reach from the centre to the circle, each ending in a straight edge whose two corners lie on the circle (Q102); the star's inner corners are at r / 2, with an outer corner at the front (Q101); the chevron is a triangle whose back is notched to its centre; the trapezoid's base has its corners at 120 and 240 degrees from the front, and its top is half as wide, all four corners on the circle (Q102).
+With r the kind's radius: each polygon is the regular one with its corners on the circle of radius r, the triangle, the pentagon and the hexagon with a corner at the front and the square and the octagon with a side at the front (Q101); the narrow diamond is 2 r long and 11/10 r wide; the ring's hole has radius r / 2; the Echo is a filled circle of radius r / 2 inside a ring of outer radius r and width r / 6, which has no front, as the Scout's ring has none, and differs from it by its filled centre (A148); the arms of the plus sign and of the three-armed shape are r / 3 wide and reach from the centre to the circle, each ending in a straight edge whose two corners lie on the circle (Q102); the star's inner corners are at r / 2, with an outer corner at the front (Q101); the chevron is a triangle whose back is notched to its centre; the trapezoid's base has its corners at 120 and 240 degrees from the front, and its top is half as wide, all four corners on the circle (Q102).
 The health bar is 2 r wide and r / 4 high, never less than 3 pixels high, and sits r / 2 above the shape.
 A splash ring is drawn at the splash radius for 300 ms; a death mark, an X of the unit's size in the colour `#A9B4C2`, for 600 ms.
 A damage number rises by 12 points during its 0.6 s and fades over the last 0.2 s.
 Projectiles, in world units and never smaller than 2 pixels: a bullet is a dot of radius 2, a laser a line 12 long and 1.5 wide along its direction, a rocket a diamond 8 long and 4 wide.
+A pulse is a ring of radius 4, never smaller than 3 pixels.
+A delayed blast (R8.8) shows a thin ring at its splash radius that closes to its centre over the second it waits, its radius being the splash radius x `ticks_left` / 30 (with reduced motion: a still ring at the splash radius); when it goes off, the splash ring above is drawn (A148).
 An instant shot (R8.11) is a line 2 pixels wide from the attacker to the point where the shot ended, in the attacker's team colour, drawn for 150 ms and fading out over that time; with reduced motion on it is drawn for the same time without fading (A146).
 
 ### 12.10 Input actions and default keys
@@ -2570,7 +2601,7 @@ In the first milestone the game does not read these files when it runs; loading 
 
 Computed from the tables above with the arithmetic of section 6; each was recomputed independently of any game code.
 "Raw" is the fixed-point integer (value x 65,536).
-The nominal interval is 30 divided by the rate; the game uses the raw interval of section 8.5, which differs from it in the last digits where the rate is not exact in binary (Sentinel, Artillery, Sniper, Dragoon, Interceptor).
+The nominal interval is 30 divided by the rate; the game uses the raw interval of section 8.5, which differs from it in the last digits where the rate is not exact in binary (Sentinel, Artillery, Sniper, Dragoon, Interceptor, Echo).
 
 | Kind | Attacks/s raw | Nominal interval, ticks | Interval raw | Move per tick raw | Projectile per tick raw | Damage per second | Unit value | Pack HP |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -2587,6 +2618,7 @@ The nominal interval is 30 divided by the rate; the game uses the raw interval o
 | Berserker | 98,304 | 20 | 1,310,720 | 283,989 | - | 202.5 | 66 | 3,000 |
 | Shield | 32,768 | 60 | 3,932,160 | 120,149 | - | 30 | 150 | 2,600 |
 | Interceptor | 78,643 | 25 | 1,638,404 | 218,453 | 983,040 | 144 | 66 | 1,800 |
+| Echo | 26,214 | 75 | 4,915,275 | 163,840 | 546,133 | 64 | 100 | 1,400 |
 
 ### 12.14 The data against the domain rules
 
@@ -2597,8 +2629,8 @@ The numbers were recomputed by hand for this check (S7).
 | --- | --- |
 | 1. Player IDs are canonical | Slots 0 to 7 (R6.17); every message carries `from` (R7.4); the layouts key seats by slot (12.5) |
 | 2. Unit IDs unique, assigned by the owner | R6.19, R8.22: the slot is in the ID, no two packs hold the same counter at the same time (Q81), spawned units use a separate range |
-| 3. Exactly 13 kinds, one pack each | 12.1 has 13 rows; 12.2 has 13 rows, one per kind |
-| 4. Pack size = rows x columns | 12.2: 18, 12, 6, 1, 3, 2, 2, 3, 4, 3, 3, 2, 2; R8.23 creates exactly that many units |
+| 3. Exactly 14 kinds, one pack each | 12.1 has 14 rows; 12.2 has 14 rows, one per kind |
+| 4. Pack size = rows x columns | 12.2: 18, 12, 6, 1, 3, 2, 2, 3, 4, 3, 3, 2, 2, 2; R8.23 creates exactly that many units |
 | 5. Tier = cost / 100, in 1 to 3 | 12.2: costs 100, 200, 300 only |
 | 6. Unit value = cost / size, rounded down | 12.2: 100/18 = 5, 100/12 = 8, 100/6 = 16, 100/1 = 100, 200/3 = 66, 200/2 = 100, 200/4 = 50, 300/2 = 150 |
 | 7. A tech lists its kinds; owned at most once per kind | 12.3 "Applies to"; R8.22 step 4 |
@@ -2812,7 +2844,7 @@ When the match file cannot rebuild the battle, the report is still written, with
 
 Reading a report back requires `player` to be 0 to 7, accepts upper-case hexadecimal and ignores unknown fields.
 
-`mech-harness compare REPORT_A REPORT_B` prints two lines: `tick T`, the first tick both windows hold at which their digests differ, and `unit ID` or `projectile ID`, the first entity at that tick (units by ID, then projectiles by ID) whose hash differs or that only one side has (LG3); IDs are printed as decimal numbers, and when no entity differs at that tick (the difference is in the tick count, the generator or a distance field) the second line is `state`.
+`mech-harness compare REPORT_A REPORT_B` prints two lines: `tick T`, the first tick both windows hold at which their digests differ, and `unit ID` or `projectile ID`, the first entity at that tick (units by ID, then projectiles by ID) whose hash differs or that only one side has (LG3); IDs are printed as decimal numbers, and when no entity differs at that tick (the difference is in the tick count, the generator, a delayed blast or a distance field) the second line is `state`.
 If the two windows share no tick or do not differ, it prints `no difference` and exits with status 1.
 It does not check that both reports are of the same match (Q192).
 The `mismatch` event names the file.
@@ -2988,9 +3020,9 @@ Each criterion can be checked by a test, a command or a walkthrough, and names t
 | AC7 | First | No file from another game is in the repository; reference notes are in our own words. | HR8 |
 | AC8 | First | A test fails when a field is added to the battle state without being added to the digest; the golden digests match on Windows and Linux. | HR9 |
 | AC9 | First | A search of `sim` finds no random source other than the generator of section 6.4, and that generator's words are in the digest. | HR10 |
-| AC10 | First | Each of the 13 packs can be bought and fielded, and the data test shows every value of sections 12.1 and 12.2. | UN1, UN5 |
-| AC11 | First | For each of the 13 kinds a test written from section 8 shows it moving, choosing a target, attacking and dying, and its defining behaviour (rage, barrier, interception, retreat inside minimum range, splash). | UN2, UN9 |
-| AC12 | First | For each of the 31 techs a test written from sections 8 and 12.3 shows its effect; Chaff cannot buy Armour; a Sentinel with Barrier absorbs projectiles until 1,500 damage. | UN6 |
+| AC10 | First | Each of the 14 packs can be bought and fielded, and the data test shows every value of sections 12.1 and 12.2. | UN1, UN5 |
+| AC11 | First | For each of the 14 kinds a test written from section 8 shows it moving, choosing a target, attacking and dying, and its defining behaviour (rage, barrier, interception, retreat inside minimum range, splash). | UN2, UN9 |
+| AC12 | First | For each of the 32 techs a test written from sections 8 and 12.3 shows its effect; Chaff cannot buy Armour; a Sentinel with Barrier absorbs projectiles until 1,500 damage. | UN6 |
 | AC13 | First | Tests show the rulings of 2026-12-09: Death Throes damages the dead Berserker's enemies; Expendable triggers when a Chaff is shot dead; a shell damages the unit it hit once; a piercing shot hits two different units; an evading Scout rolls once per shot; an entrenched unit keeps its stacks when nudged by less than 10 and loses them when it walks further. | UN17 |
 | AC14 | First | Tests show the rulings of 2026-12-10: two units that kill each other in the same tick both die; a shell that ends its flight without a hit bursts there, and one stopped by a wall does not; an Interceptor does not shoot down a rocket behind a wall; no unit is ever in a blocked cell, whether by a push, by its own step, by placement or when it appears; Scavenge spawns Chaff when the Chaff that made the kill died in the same tick. | UN20 |
 | AC15 | First | Each worked example of section 8.13 passes as a test with the numbers printed there. | UN9, S7 |
@@ -3050,7 +3082,7 @@ Each criterion can be checked by a test, a command or a walkthrough, and names t
 | AC69 | Playtest | From the main menu, the escape menu of an online match and Game over, and with F8, the Feedback screen opens; saved with every box ticked, it writes one feedback file, the game opens no connection for it, `mech-harness feedback` prints its codes and writes back files identical to those in the data folder, "Send on GitHub" opens the browser on a new issue of the repository whose title and table hold the file's codes and ratings, and "Send it myself" shows the file in the file manager. A feedback file saved with About "Balance" and three ratings holds `severity` and `repeats` `null` and those ratings. | LG5 |
 | AC70 | Playtest | A feedback file saved with network diagnostics on and every box ticked holds no display name, chat text, relay address, log folder or full path; the diagnostics log was offered unticked and marked "Holds network addresses". | LG6, HR7 |
 | AC71 | Playtest | After the game is ended by the system rather than closed, the next start shows "The game closed unexpectedly last time." on the main menu, and its "Send feedback" button opens the form with About "Crash or freeze" and that run's logs offered. | LG5 |
-| AC72 | Playtest | On the main menu, in the escape menu of a match and on the Build screen, the Units icon opens the Units guide and pressing it again or Escape closes it, focus returning to the icon; choosing each of the 13 kinds shows its stats as section 12.1 lists them, its range in the chart and its techs; with the Range tech bought for Strikers, resting the pointer on the Strikers shop item shows range 200 beside its base 160. | UI12 |
+| AC72 | Playtest | On the main menu, in the escape menu of a match and on the Build screen, the Units icon opens the Units guide and pressing it again or Escape closes it, focus returning to the icon; choosing each of the 14 kinds shows its stats as section 12.1 lists them, its range in the chart and its techs; with the Range tech bought for Strikers, resting the pointer on the Strikers shop item shows range 200 beside its base 160. | UI12 |
 | AC83 | Playtest | Automated: a lobby's match settings of section 4.4 reach every client in `Lobby` and `Start` and the match file; with each non-starting value the match uses it (the build timer and No limit, the ban timer following it, the last player timer, starting life points including a custom value, points to win, bans per player, gold, packs and the longest battle), a replay of its match file gives the same digests, and at the starting values the golden digests are unchanged. | UI15 |
 | AC84 | Playtest | In the lobby the host changes each setting of section 4.4, the others see it disabled, "More settings" opens and closes, and a match started with changed settings is remembered: the next lobby of that mode, online or against the AI, opens with them. | UI15 |
 | AC82 | Playtest | From the main menu, Replays lists the saved and the recent match files with the players' names; Watch plays the chosen one in the game and returns to the list; Save moves a recent one to Saved; a file from another version is listed, disabled. | UI14 |
@@ -3479,7 +3511,7 @@ Clients of version 1 and 2 refuse each other as section 7.3 says.
 
 - **R16.10 The ban vote (Q248).** Each player still names up to the match's bans per player (R8.29).
   Count, for each kind, the players who named it.
-  Order the named kinds by that count, highest first; kinds with the same count are put in the order of a shuffle seeded from the match, the first 8 bytes of BLAKE3(`mgd/bans/1`, `match_id`) as a xoshiro256++ seed (R6.23), the 13 kinds of section 12.1 shuffled by Fisher-Yates from the last place down to place 1, drawing `next value % (i + 1)` for place i (no value is drawn for place 0).
+  Order the named kinds by that count, highest first; kinds with the same count are put in the order of a shuffle seeded from the match, the first 8 bytes of BLAKE3(`mgd/bans/1`, `match_id`) as a xoshiro256++ seed (R6.23), the 14 kinds of section 12.1 shuffled by Fisher-Yates from the last place down to place 1, drawing `next value % (i + 1)` for place i (no value is drawn for place 0).
   The first 4 kinds of that order, or all of them if fewer are named, are banned.
   In a duel the vote is not held: every named kind is banned, as before, up to 6 with 3 bans per player (A142).
   Section 12.4 gains "Most kinds banned in a match: 4".
@@ -3755,6 +3787,9 @@ One reading was made in the move, for treemom to confirm: the Units guide and th
   A dodge by Evasion is not a hit: it uses no `pierce_left` and does not lower the damage.
 
 ### 17.4 The Echo
+
+**Moved by package 46.** The Echo's rows now live in sections 12.1 to 12.3, its category in R8.33, the pulse in R8.7 and R8.8, Aftershock and the delayed blasts in sections 6.5 and 6.6, R8.8, R8.15 and section 12.4, its look in section 12.9 and its texts in sections 10.4 and 10.15; where this section and those differ, they hold.
+The kinds are 14 and the range of a `kind` field 0 to 13 until package 53 adds the Seeder of section 17.9; the text below stays as the record.
 
 A fourteenth kind (Q343, Q354, Q355, A148): a ranged kind whose slow shot bursts over an area.
 It is meant to beat Chaff and Skirmishers and to lose to Strikers, Dragoons and Berserkers at equal gold.

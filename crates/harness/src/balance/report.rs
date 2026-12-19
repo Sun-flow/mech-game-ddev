@@ -280,6 +280,7 @@ fn short(kind: UnitKind) -> &'static str {
         UnitKind::Berserker => "Ber",
         UnitKind::Shield => "Shi",
         UnitKind::Interceptor => "Int",
+        UnitKind::Echo => "Ech",
     }
 }
 

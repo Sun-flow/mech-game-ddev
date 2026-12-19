@@ -319,7 +319,8 @@ mod tests {
     #[test]
     fn r8_16_each_living_unit_of_the_winner_counts_its_unit_value() {
         // One unit of each kind, with the unit values of section 12.2:
-        // 66 + 100 + 66 + 16 + 100 + 150 + 5 + 100 + 8 + 50 + 66 + 150 + 66.
+        // 66 + 100 + 66 + 16 + 100 + 150 + 5 + 100 + 8 + 50 + 66 + 150 + 66 +
+        // 100.
         let survivors: Vec<Unit> = UnitKind::ALL
             .into_iter()
             .zip(1u32..)
@@ -327,7 +328,7 @@ mod tests {
             .collect();
         assert_eq!(
             round_result(&battle(600, &[0, 1], survivors)),
-            win(1, &[943, 0])
+            win(1, &[1_043, 0])
         );
     }
 

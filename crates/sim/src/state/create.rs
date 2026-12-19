@@ -51,6 +51,7 @@ pub fn create_battle(match_state: &MatchState, round_seed: u64) -> BattleState {
         players,
         units,
         projectiles: Vec::new(),
+        delayed_blasts: Vec::new(),
         fields: Vec::new(),
         longest_battle_ticks: match_state.rules.longest_battle_ticks,
     };
