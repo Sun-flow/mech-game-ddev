@@ -181,7 +181,7 @@ fn controls(ui: &mut egui::Ui, state: &mut State, asked: &mut Vec<SandboxRequest
 /// section 12.3.
 fn side_controls(ui: &mut egui::Ui, index: usize, side: &mut SandboxSide) {
     for kind in UnitKind::ALL {
-        let name = UnitKind::NAMES[kind as usize];
+        let name = kind.name();
         ui.horizontal(|ui| {
             let label = ui.label(name);
             if let Some(count) = side.packs.get_mut(kind as usize) {
@@ -213,10 +213,7 @@ fn side_controls(ui: &mut egui::Ui, index: usize, side: &mut SandboxSide) {
 
 /// A tech's identifier from section 12.3, as the logs write it.
 fn tech_name(tech: Tech) -> &'static str {
-    Tech::IDENTIFIERS
-        .get(usize::from(tech as u8).saturating_sub(1))
-        .copied()
-        .unwrap_or_default()
+    tech.identifier()
 }
 
 /// The seed field's number: a whole number from 0 to the largest `u64`,

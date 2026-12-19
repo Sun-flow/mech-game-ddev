@@ -17,6 +17,8 @@ mod api {
 }
 mod support;
 
+use std::ops::{Deref, DerefMut};
+
 use ai::LastRound;
 use protocol::event::{EventKind, EventSeat, LpChange, PhaseName, PlayerCount};
 use protocol::hash::{plan_commitment, random_wall_layout, round_seed};
@@ -47,7 +49,9 @@ use sim::{
     BattleState, Fx, LayoutId, MatchState, RoundPlan, Slot, TeamId, UnitId, UnitKind, Vec2,
     WallLayoutId,
 };
-use support::{CountingSource, VERSION, ai_seat, buy, digest_of, drawn, nonce_at, person_seat};
+use support::{
+    CountingSource, Solo, VERSION, ai_seat, buy, digest_of, drawn, nonce_at, person_seat,
+};
 
 // ---------------------------------------------------------------------------
 // The fake clock, the fixed random source and a session that is driven by
@@ -74,13 +78,26 @@ const SHOW_BANS_MS: u64 = FLOW_CONSTANTS.show_bans_ms as u64;
 const BUILD_MS: u64 = FLOW_CONSTANTS.build_phase_ms as u64;
 const RESULT_MS: u64 = FLOW_CONSTANTS.result_screen_ms as u64;
 
-/// A session with its fake clock, and everything its updates returned.
+/// A session with its fake clock, and everything its updates returned: the
+/// rig the match flow's tests share, with every update's whole output kept
+/// too.
 struct Run {
-    session: Session,
-    now_ms: u64,
+    solo: Solo,
     outputs: Vec<Output>,
-    events: Vec<GameEvent>,
-    files: Vec<MatchFile>,
+}
+
+impl Deref for Run {
+    type Target = Solo;
+
+    fn deref(&self) -> &Solo {
+        &self.solo
+    }
+}
+
+impl DerefMut for Run {
+    fn deref_mut(&mut self) -> &mut Solo {
+        &mut self.solo
+    }
 }
 
 impl Run {
@@ -92,11 +109,8 @@ impl Run {
             corrupt_tick,
         };
         let mut run = Run {
-            session: Session::new(config, Box::new(CountingSource(0))),
-            now_ms: 5_000,
+            solo: Solo::new(config, 5_000),
             outputs: Vec::new(),
-            events: Vec::new(),
-            files: Vec::new(),
         };
         run.step(0);
         run
@@ -136,18 +150,9 @@ impl Run {
 
     /// Lets `dt_ms` of real time pass and updates the session once.
     fn step(&mut self, dt_ms: u64) -> Output {
-        self.now_ms += dt_ms;
-        let output = self.session.update(self.now_ms, Vec::new());
-        self.events.extend(output.game_events.iter().cloned());
-        self.files.extend(output.match_files.iter().cloned());
+        let output = self.solo.step(dt_ms);
         self.outputs.push(output.clone());
         output
-    }
-
-    /// Gives a command that must be carried out.
-    fn ok(&mut self, command: Command) {
-        let shown = format!("{command:?}");
-        assert_eq!(self.session.command(command), Ok(()), "{shown}");
     }
 
     /// Gives a command that must be refused, and answers why it was.
@@ -156,14 +161,6 @@ impl Run {
         self.session
             .command(command)
             .expect_err(&format!("{shown} was carried out"))
-    }
-
-    /// What the match view shows, through `read`.
-    fn in_match<R>(&self, read: impl FnOnce(&MatchView<'_>) -> R) -> R {
-        match self.session.view().place {
-            Place::Match(view) => read(&view),
-            other => panic!("the session is not in a match: {other:?}"),
-        }
     }
 
     /// The state of section 4.1 the match is in, or `None` outside a match.

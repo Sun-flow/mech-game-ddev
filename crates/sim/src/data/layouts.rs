@@ -128,6 +128,13 @@ impl LayoutRow {
             .copied()
             .unwrap_or(WallLayoutId::NONE)
     }
+
+    /// The seat of `slot` in this layout, or `None` when no seat holds that
+    /// slot (section 12.5). Whoever needs a player's deploy zone, team or
+    /// starting camera direction asks here.
+    pub fn seat(&self, slot: Slot) -> Option<&'static SeatRow> {
+        self.seats.iter().find(|seat| seat.slot == slot)
+    }
 }
 
 /// One row of the wall-layout table of section 12.5. Its name in the lobby is

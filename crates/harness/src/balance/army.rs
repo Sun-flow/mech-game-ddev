@@ -54,12 +54,12 @@ impl Side {
             .packs
             .iter()
             .filter(|(_, count)| *count > 0)
-            .map(|&(kind, count)| format!("{count}x{}", kind_name(kind)))
+            .map(|&(kind, count)| format!("{count}x{}", kind.name()))
             .collect();
         parts.extend(
             self.techs
                 .iter()
-                .map(|&(kind, tech)| format!("{}:{}", kind_name(kind), tech_name(tech))),
+                .map(|&(kind, tech)| format!("{}:{}", kind.name(), tech.identifier())),
         );
         parts.join("+")
     }
@@ -82,26 +82,18 @@ pub fn tech_price(owned: &[(UnitKind, Tech)], kind: UnitKind) -> u32 {
     tech_cost(u32::try_from(for_kind).unwrap_or(0))
 }
 
-/// The name of `kind`, as section 12.1 writes it.
-pub fn kind_name(kind: UnitKind) -> &'static str {
-    UnitKind::NAMES[kind as usize]
-}
-
-/// The identifier of `tech`, as section 12.3 writes it.
-pub fn tech_name(tech: Tech) -> &'static str {
-    Tech::IDENTIFIERS[tech as usize - 1]
-}
-
 /// The kind named `name` (case ignored).
 pub fn kind_named(name: &str) -> Option<UnitKind> {
     UnitKind::ALL
         .into_iter()
-        .find(|&kind| kind_name(kind).eq_ignore_ascii_case(name))
+        .find(|&kind| kind.name().eq_ignore_ascii_case(name))
 }
 
 /// The tech whose identifier is `name`.
 pub fn tech_named(name: &str) -> Option<Tech> {
-    Tech::ALL.into_iter().find(|&tech| tech_name(tech) == name)
+    Tech::ALL
+        .into_iter()
+        .find(|&tech| tech.identifier() == name)
 }
 
 /// Which line of the formation a kind stands in: 0 is the front.
@@ -332,10 +324,10 @@ mod tests {
     #[test]
     fn names_round_trip() {
         for kind in UnitKind::ALL {
-            assert_eq!(kind_named(kind_name(kind)), Some(kind));
+            assert_eq!(kind_named(kind.name()), Some(kind));
         }
         for tech in Tech::ALL {
-            assert_eq!(tech_named(tech_name(tech)), Some(tech));
+            assert_eq!(tech_named(tech.identifier()), Some(tech));
         }
     }
 }

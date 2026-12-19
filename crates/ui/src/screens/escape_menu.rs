@@ -11,7 +11,9 @@
 use egui::{Id, RichText};
 use session::Command;
 use session::SurrenderBlocked;
-use session::view::{BanStage, BuildStage, MatchView, PhaseView, Place, PlayMode, ResultClock};
+use session::view::{
+    BanStage, BuildStage, EscapeOptions, MatchView, PhaseView, Place, PlayMode, ResultClock,
+};
 
 use crate::Screen;
 use crate::base::context::{ScreenContext, text};
@@ -289,6 +291,17 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
         }
         return;
     };
+    answer_question(context, state, confirming, escape);
+}
+
+/// The question that is open over the menu (section 10.10), "Surrender?" or
+/// "Leave match?", and what its answer does.
+fn answer_question(
+    context: &mut ScreenContext<'_, '_>,
+    state: &mut State,
+    confirming: Confirming,
+    escape: EscapeOptions,
+) {
     let (question, action, command) = match confirming {
         Confirming::Surrender => (
             text(&SURRENDER_QUESTION),

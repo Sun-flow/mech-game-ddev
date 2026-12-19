@@ -512,6 +512,12 @@ fn draw_choices(ui: &mut Ui, state: &mut State) {
     });
     ui.add_space(ITEM_SPACING_POINTS);
 
+    draw_ratings(ui, state);
+}
+
+/// The six ratings: a row each of 1 to 5 and Skip, between "poor" and
+/// "great".
+fn draw_ratings(ui: &mut Ui, state: &mut State) {
     group_label(ui, &RATINGS);
     let values = state.answers.ratings.values();
     for (row, name) in RATING_NAMES.iter().enumerate() {
@@ -668,10 +674,20 @@ fn draw_bottom(
     intents: &mut Vec<Intent>,
 ) {
     let saved_name = match status.save {
-        FeedbackSave::Saved { file, .. } => Some(file),
-        _ => None,
+        FeedbackSave::Saved { file, .. } => file,
+        _ => "",
     };
-    // The message line.
+    draw_message_line(ui, status, stage, saved_name);
+    ui.add_space(ITEM_SPACING_POINTS);
+    match stage {
+        Stage::Answering | Stage::Saving => draw_save_buttons(ui, state, stage, intents),
+        Stage::Saved { bytes } => draw_send_buttons(ui, state, saved_name, bytes, intents),
+    }
+}
+
+/// The message line: saving, saved with the file's name and size, or why
+/// the browser or the save failed.
+fn draw_message_line(ui: &mut Ui, status: &FeedbackStatus<'_>, stage: Stage, saved_name: &str) {
     match (stage, status.save) {
         (Stage::Saving, _) => {
             ui.label(text(&SAVING));
@@ -680,72 +696,75 @@ fn draw_bottom(
         (Stage::Saved { bytes }, _) => {
             ui.label(fill(
                 &SAVED,
-                &[
-                    ("FILE", saved_name.unwrap_or_default()),
-                    ("N", &kilobytes(bytes)),
-                ],
+                &[("FILE", saved_name), ("N", &kilobytes(bytes))],
             ));
         }
         (Stage::Answering, FeedbackSave::NotSaved) => alert_line(ui, text(&NOT_SAVED)),
         _ => {}
     }
+}
+
+/// Save and Cancel, both off while the file is being saved.
+fn draw_save_buttons(ui: &mut Ui, state: &State, stage: Stage, intents: &mut Vec<Intent>) {
+    let answering = stage == Stage::Answering;
+    ui.horizontal(|ui| {
+        let ready = answering && state.answers.kind.is_some();
+        let save = ui.add_enabled(ready, primary_button(text(&SAVE)));
+        let save = if answering && !ready {
+            focus::tooltip(save, text(&CHOOSE_FIRST))
+        } else {
+            save
+        };
+        focus::scroll_into_view(&save);
+        if save.clicked() {
+            intents.push(Intent::Save);
+        }
+        let cancel = ui.add_enabled(answering, egui::Button::new(text(&CANCEL)));
+        focus::scroll_into_view(&cancel);
+        if cancel.clicked() {
+            intents.push(Intent::Cancel);
+        }
+    });
+}
+
+/// The two ways to send the saved file, each with its line, and Done.
+fn draw_send_buttons(
+    ui: &mut Ui,
+    state: &mut State,
+    saved_name: &str,
+    bytes: u64,
+    intents: &mut Vec<Intent>,
+) {
+    let fits = bytes <= GITHUB_FILE_LIMIT;
+    let github = ui.add_enabled(fits, primary_button(text(&SEND_ON_GITHUB)));
+    focus::scroll_into_view(&github);
+    if github.clicked() {
+        intents.push(Intent::SendOnGitHub);
+    }
+    let line = if fits {
+        fill(&GITHUB_LINE, &[("FILE", saved_name)])
+    } else {
+        text(&TOO_LARGE).to_string()
+    };
+    ui.label(small_muted(line));
+    let myself = ui.button(text(&SEND_MYSELF));
+    focus::scroll_into_view(&myself);
+    if myself.clicked() {
+        intents.push(Intent::SendMyself);
+    }
+    ui.label(small_muted(text(&MYSELF_LINE)));
     ui.add_space(ITEM_SPACING_POINTS);
-    match stage {
-        Stage::Answering | Stage::Saving => {
-            let answering = stage == Stage::Answering;
-            ui.horizontal(|ui| {
-                let ready = answering && state.answers.kind.is_some();
-                let save = ui.add_enabled(ready, primary_button(text(&SAVE)));
-                let save = if answering && !ready {
-                    focus::tooltip(save, text(&CHOOSE_FIRST))
-                } else {
-                    save
-                };
-                focus::scroll_into_view(&save);
-                if save.clicked() {
-                    intents.push(Intent::Save);
-                }
-                let cancel = ui.add_enabled(answering, egui::Button::new(text(&CANCEL)));
-                focus::scroll_into_view(&cancel);
-                if cancel.clicked() {
-                    intents.push(Intent::Cancel);
-                }
-            });
-        }
-        Stage::Saved { bytes } => {
-            let name = saved_name.unwrap_or_default();
-            let fits = bytes <= GITHUB_FILE_LIMIT;
-            let github = ui.add_enabled(fits, primary_button(text(&SEND_ON_GITHUB)));
-            focus::scroll_into_view(&github);
-            if github.clicked() {
-                intents.push(Intent::SendOnGitHub);
-            }
-            let line = if fits {
-                fill(&GITHUB_LINE, &[("FILE", name)])
-            } else {
-                text(&TOO_LARGE).to_string()
-            };
-            ui.label(small_muted(line));
-            let myself = ui.button(text(&SEND_MYSELF));
-            focus::scroll_into_view(&myself);
-            if myself.clicked() {
-                intents.push(Intent::SendMyself);
-            }
-            ui.label(small_muted(text(&MYSELF_LINE)));
-            ui.add_space(ITEM_SPACING_POINTS);
-            let done = ui.button(text(&DONE));
-            focus::scroll_into_view(&done);
-            if done.clicked() {
-                intents.push(Intent::Done);
-            }
-            // Section 10.14: focus on "Send on GitHub" once saved (on "Send
-            // it myself" when the file is too large for an issue).
-            if !state.saved_focus_given {
-                let first = if fits { &github } else { &myself };
-                first.request_focus();
-                state.saved_focus_given = true;
-            }
-        }
+    let done = ui.button(text(&DONE));
+    focus::scroll_into_view(&done);
+    if done.clicked() {
+        intents.push(Intent::Done);
+    }
+    // Section 10.14: focus on "Send on GitHub" once saved (on "Send it
+    // myself" when the file is too large for an issue).
+    if !state.saved_focus_given {
+        let first = if fits { &github } else { &myself };
+        first.request_focus();
+        state.saved_focus_given = true;
     }
 }
 

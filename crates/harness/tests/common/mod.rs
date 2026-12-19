@@ -19,7 +19,7 @@ use protocol::message::{AiBuilder, MatchSettings, SeatKind};
 use protocol::plan::encode_round_plan;
 use protocol::{MatchFile, MatchId, Nonce, StateDigest};
 use sim::data::layout;
-use sim::rules::{MatchState, RoundOutcome, RoundResult, apply_plan, begin_round, round_result};
+use sim::rules::{MatchState, RoundResult, apply_plan, begin_round, round_result};
 use sim::state::{BattleStatus, TickFrame, create_battle, step, write_state_bytes};
 use sim::{BattleState, Fx, LayoutId, PlannedPack, RoundPlan, Slot, UnitId, UnitKind, Vec2};
 
@@ -331,15 +331,10 @@ impl Fought {
 /// The words of a result as `run` prints them: the outcome and the winning
 /// team, or `-` for none (section 13.5).
 pub fn outcome_and_winner(result: &RoundResult) -> String {
-    let outcome = match result.outcome {
-        RoundOutcome::Win => "win",
-        RoundOutcome::Draw => "draw",
-        RoundOutcome::Timeout => "timeout",
-    };
     let winner = result
         .winner_team
         .map_or_else(|| "-".to_string(), |team| team.0.to_string());
-    format!("{outcome} {winner}")
+    format!("{} {winner}", result.outcome.name())
 }
 
 /// Runs `battle` to its end, taking the digests of R6.28: tick 0, after

@@ -52,6 +52,15 @@ impl StateDigest {
 /// is a multiple of this, and of the final state.
 pub const DIGEST_EVERY_TICKS: u32 = 30;
 
+/// R6.28: whether a digest is taken of the state at this tick count: of the
+/// final state (`last`), and otherwise at every multiple of
+/// [`DIGEST_EVERY_TICKS`], tick 0 included. The live match, the replays, the
+/// harness's golden lines and the check of a received `Digest` (R7.19) all ask
+/// here.
+pub fn digest_due(tick: u32, last: bool) -> bool {
+    last || tick.is_multiple_of(DIGEST_EVERY_TICKS)
+}
+
 /// Bytes as lower-case hexadecimal digits, two per byte: a digest is 32
 /// digits, a commitment 64 (sections 6.7 and 13.2).
 pub fn to_hex(bytes: &[u8]) -> String {

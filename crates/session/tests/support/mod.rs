@@ -30,6 +30,7 @@ use protocol::{
     CloseCode, GameEvent, MatchFile, MatchId, Message, MessageType, Nonce, StateDigest,
 };
 use sim::data::layout;
+use sim::num::split_mix_64;
 use sim::state::write_state_bytes;
 use sim::{BattleState, Fx, LayoutId, PackId, Slot, UnitKind, Vec2};
 
@@ -39,8 +40,8 @@ use super::api::view::{
     RoundSummary, SyncLine,
 };
 use super::api::{
-    Command, PresentationEvent, RandomSource, Refusal, ReportRequest, Session, SessionConfig,
-    TransportInput, TransportRequest,
+    Command, Output, PresentationEvent, RandomSource, Refusal, ReportRequest, Session,
+    SessionConfig, TransportInput, TransportRequest,
 };
 
 /// The game version the test sessions are told.
@@ -80,11 +81,7 @@ pub struct Seeded(pub u64);
 impl RandomSource for Seeded {
     fn fill(&mut self, bytes: &mut [u8]) {
         for byte in bytes {
-            self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
-            let mut z = self.0;
-            z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-            z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-            *byte = (z ^ (z >> 31)) as u8;
+            *byte = split_mix_64(&mut self.0) as u8;
         }
     }
 }
@@ -175,6 +172,56 @@ pub fn config() -> SessionConfig {
     SessionConfig {
         game_version: VERSION.to_string(),
         corrupt_tick: None,
+    }
+}
+
+/// One session with no network and a fake clock (R5.3), and the game events
+/// and match files its updates returned. The tests of the match flow each
+/// drive one with commands and time; what a test hands in or reads besides
+/// is its own, on a type that wraps this one.
+pub struct Solo {
+    pub session: Session,
+    pub now_ms: u64,
+    pub events: Vec<GameEvent>,
+    pub files: Vec<MatchFile>,
+}
+
+impl Solo {
+    /// A session at the main menu on `config`, with a counting source that
+    /// starts at 0 and its clock at `now_ms`, a time since the program
+    /// started.
+    pub fn new(config: SessionConfig, now_ms: u64) -> Solo {
+        Solo {
+            session: Session::new(config, Box::new(CountingSource(0))),
+            now_ms,
+            events: Vec::new(),
+            files: Vec::new(),
+        }
+    }
+
+    /// Lets `dt_ms` of real time pass and updates the session once. The
+    /// update's game events and match files are kept, and all of what it
+    /// returned is handed back.
+    pub fn step(&mut self, dt_ms: u64) -> Output {
+        self.now_ms += dt_ms;
+        let output = self.session.update(self.now_ms, Vec::new());
+        self.events.extend(output.game_events.iter().cloned());
+        self.files.extend(output.match_files.iter().cloned());
+        output
+    }
+
+    /// Gives a command that must be carried out.
+    pub fn ok(&mut self, command: Command) {
+        let shown = format!("{command:?}");
+        assert_eq!(self.session.command(command), Ok(()), "{shown}");
+    }
+
+    /// What the match view shows, through `read`.
+    pub fn in_match<R>(&self, read: impl FnOnce(&MatchView<'_>) -> R) -> R {
+        match self.session.view().place {
+            Place::Match(view) => read(&view),
+            other => panic!("the session is not in a match: {other:?}"),
+        }
     }
 }
 

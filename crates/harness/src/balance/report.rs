@@ -6,7 +6,6 @@ use std::fmt::Write as _;
 use sim::UnitKind;
 use sim::data::techs_for;
 
-use super::army::{kind_name, tech_name};
 use super::run::{BattleResult, Outcome};
 use super::table::{Table, cells, csv_line};
 use sim::Tech;
@@ -321,7 +320,7 @@ fn tech_table(out: &mut String, suite: &Suite, summaries: &[MatchupSummary]) {
         let gold: Vec<i32> = (0..refs)
             .map(|r| margin_of(kind, None, true, r) - base[r])
             .collect();
-        let mut row = cells![kind_name(kind), "(base margin)"];
+        let mut row = cells![kind.name(), "(base margin)"];
         row.extend(base.iter().map(i32::to_string));
         row.extend(cells![mean(&base), "-", "-"]);
         table.row(row);
@@ -337,7 +336,7 @@ fn tech_table(out: &mut String, suite: &Suite, summaries: &[MatchupSummary]) {
             } else {
                 "part"
             };
-            let mut row = cells![kind_name(kind), tech_name(tech)];
+            let mut row = cells![kind.name(), tech.identifier()];
             row.extend(adds.iter().map(i32::to_string));
             row.extend(cells![m, g, worth]);
             table.row(row);
@@ -346,25 +345,29 @@ fn tech_table(out: &mut String, suite: &Suite, summaries: &[MatchupSummary]) {
     table.write_to(out);
 }
 
-/// Per kind over every battle of the suite: what its units did for their
-/// gold.
-fn kind_table(out: &mut String, results: &[BattleResult]) {
-    #[derive(Default, Clone, Copy)]
-    struct Sum {
-        sides: u64,
-        gold: u64,
-        units: u64,
-        damage: i64,
-        soaked: i64,
-        kills: u64,
-        alive_ticks: u64,
-        value_left_milli: u64,
-        side_points: u64,
-        gold_share_permille: u64,
-        damage_share_permille: u64,
-        soak_share_permille: u64,
-    }
-    let mut sums = [Sum::default(); UnitKind::COUNT];
+/// What one kind did over every battle of a suite, summed over the sides
+/// that fielded it.
+#[derive(Default, Clone, Copy)]
+struct KindSum {
+    sides: u64,
+    gold: u64,
+    units: u64,
+    damage: i64,
+    soaked: i64,
+    kills: u64,
+    alive_ticks: u64,
+    value_left_milli: u64,
+    side_points: u64,
+    gold_share_permille: u64,
+    damage_share_permille: u64,
+    soak_share_permille: u64,
+}
+
+/// The sums of every kind, in table order: each side of each battle adds
+/// its tally of a kind it paid gold for, the side's points, and the kind's
+/// shares of the side's pack gold, damage dealt and damage taken.
+fn kind_sums(results: &[BattleResult]) -> [KindSum; UnitKind::COUNT] {
+    let mut sums = [KindSum::default(); UnitKind::COUNT];
     for r in results {
         for (side, points) in [
             (&r.a, r.outcome.a_points()),
@@ -395,6 +398,13 @@ fn kind_table(out: &mut String, results: &[BattleResult]) {
             }
         }
     }
+    sums
+}
+
+/// Per kind over every battle of the suite: what its units did for their
+/// gold.
+fn kind_table(out: &mut String, results: &[BattleResult]) {
+    let sums = kind_sums(results);
     let _ = writeln!(
         out,
         "## Kinds\n\nOver every battle of the suite. Per 100 gold: of the kind's packs. DPS: damage per second of one living unit. Value left: of the kind's gold, at the end. Win %: of the sides that fielded the kind. Damage and soak share: the kind's share of its side's damage dealt and taken, divided by its share of the side's pack gold, in hundredths (100 = its fair share).\n"
@@ -422,7 +432,7 @@ fn kind_table(out: &mut String, results: &[BattleResult]) {
             .unwrap_or(0);
         let share = |v: u64| v * 100 / s.gold_share_permille.max(1);
         table.row(cells![
-            kind_name(kind),
+            kind.name(),
             s.sides,
             per_100(s.damage),
             dps,
@@ -533,7 +543,7 @@ fn fit_table(out: &mut String, results: &[BattleResult]) {
     for (index, worth) in &ranked {
         let rank = order.iter().position(|(i, _)| i == index).unwrap_or(0) + 1;
         let name = if *index < UnitKind::COUNT {
-            kind_name(UnitKind::ALL[*index])
+            UnitKind::ALL[*index].name()
         } else {
             "(tech gold)"
         };

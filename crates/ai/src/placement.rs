@@ -99,10 +99,7 @@ pub(crate) fn find_position(
 /// The deploy zone of the seat of `slot`, its edges rounded down to whole
 /// numbers (every zone of section 12.5 is whole already).
 fn deploy_zone(state: &MatchState, slot: Slot) -> Option<Zone> {
-    let seat = layout(state.layout)
-        .seats
-        .iter()
-        .find(|seat| seat.slot == slot)?;
+    let seat = layout(state.layout).seat(slot)?;
     let Rect { min, max } = seat.deploy_zone;
     Some(Zone::new(
         (whole_part(min.x), whole_part(max.x)),

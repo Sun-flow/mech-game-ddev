@@ -15,7 +15,7 @@
 //! | [`transport`] | The `Transport` trait and its types: the interface | 1 |
 //! | [`memory`] | The in-memory transport with the delay model for tests (section 7.8) | 9 |
 //! | [`network`] | The network transport on the pinned library (section 7.1) | 10 |
-//! | [`shared`] | What both transports do the same way: the length limit of a message, the connection an event is about | 9 and 10 |
+//! | [`shared`] | What both transports do the same way: the length limit of a message, the connection an event is about, the words of a close reason in a diagnostics line | 9 and 10 |
 //!
 //! Package 1 wrote every public type and signature; packages 9 and 10 each
 //! fill in the bodies of their own module and change nothing outside it. An
@@ -34,6 +34,7 @@ pub use memory::MemoryNetwork;
 pub use memory::MemoryTransport;
 pub use network::NetworkConfig;
 pub use network::NetworkTransport;
+pub use shared::close_reason_fields;
 pub use transport::CloseReason;
 pub use transport::ConnectError;
 pub use transport::ConnectionId;

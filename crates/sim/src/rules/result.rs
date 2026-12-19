@@ -19,6 +19,19 @@ pub enum RoundOutcome {
     Timeout,
 }
 
+impl RoundOutcome {
+    /// The outcome's fixed word: `win`, `draw` or `timeout`. The event log
+    /// (section 13.2) and the `result` lines of `mech-harness` (section 13.5)
+    /// write it; it is a fixed identifier, not player-facing text.
+    pub fn name(self) -> &'static str {
+        match self {
+            RoundOutcome::Win => "win",
+            RoundOutcome::Draw => "draw",
+            RoundOutcome::Timeout => "timeout",
+        }
+    }
+}
+
 /// The life points one player loses in a round.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct LpLoss {

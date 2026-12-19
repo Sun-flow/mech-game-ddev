@@ -8,11 +8,11 @@
 //! built by the harness and not by `sim`, because the pairs and the board
 //! seeds are `session`'s and `protocol`'s".
 
-use protocol::hash::{DIGEST_EVERY_TICKS, battle_digest, to_hex};
+use protocol::hash::{battle_digest, digest_due, to_hex};
 use protocol::{MatchId, Nonce};
 use session::match_flow::{PairingHistory, create_board};
 use sim::data::{layout, packs, rule_constants};
-use sim::rules::{RoundOutcome, RoundResult, apply_plan, begin_round, new_match, round_result};
+use sim::rules::{RoundResult, apply_plan, begin_round, new_match, round_result};
 use sim::scenario::{self, Scenario};
 use sim::state::{BattleStatus, TickFrame, step};
 use sim::{BattleState, Fx, LayoutId, PlannedPack, RoundPlan, Slot, UnitId, Vec2, WallLayoutId};
@@ -105,7 +105,7 @@ fn golden_lines(scenario: Scenario, board: Option<u8>) -> String {
     while state.tick < limit && !over {
         over = step(&mut state, &mut frame) == BattleStatus::Over;
         let last = over || state.tick >= limit;
-        if last || state.tick.is_multiple_of(DIGEST_EVERY_TICKS) {
+        if digest_due(state.tick, last) {
             lines.push_str(&digest_line(name, &state, &mut bytes, &board));
         }
     }
@@ -125,15 +125,10 @@ fn golden_lines(scenario: Scenario, board: Option<u8>) -> String {
 /// `timeout` (R8.16, the words of the event log), and the winning team's
 /// number or `-`.
 pub fn outcome_and_winner(result: &RoundResult) -> (&'static str, String) {
-    let outcome = match result.outcome {
-        RoundOutcome::Win => "win",
-        RoundOutcome::Draw => "draw",
-        RoundOutcome::Timeout => "timeout",
-    };
     let winner = result
         .winner_team
         .map_or_else(|| "-".to_string(), |team| team.0.to_string());
-    (outcome, winner)
+    (result.outcome.name(), winner)
 }
 
 /// The line `digest NAME TICK HEX` for `state`, its digest taken as R6.27

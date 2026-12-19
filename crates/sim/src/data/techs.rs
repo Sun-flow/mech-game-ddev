@@ -161,6 +161,13 @@ impl Tech {
     pub(crate) fn applies_to(self, kind: UnitKind) -> bool {
         tech_row(self).applies_to.contains(&kind)
     }
+
+    /// The tech's identifier from section 12.3: its row of
+    /// [`Tech::IDENTIFIERS`], which starts at tech 1. The event log, the
+    /// balance tool and the sandbox panel write a tech with it.
+    pub fn identifier(self) -> &'static str {
+        Tech::IDENTIFIERS[self as usize - 1]
+    }
 }
 
 /// The "Type" column of section 12.3.
