@@ -49,8 +49,8 @@ use sim::{BattleState, LayoutId, Slot, WallLayoutId};
 
 pub use self::battle::BattleRun;
 use crate::match_flow::{
-    board_result, confirmation_of, counted_units, create_board, match_bans, match_status,
-    points_gained, scores_points,
+    board_result, confirmation_of, counted_units, create_board, is_round_robin, match_bans,
+    match_status, points_gained, scores_points,
 };
 use crate::view::Confirmation;
 
@@ -688,7 +688,7 @@ impl Stepper {
     /// Whether the match is a round robin: its rounds are fought on the
     /// boards of the file's pairs (R16.4 to R16.6).
     pub(crate) fn is_round_robin(&self) -> bool {
-        self.state.layout == LayoutId::Rr8
+        is_round_robin(self.state.layout)
     }
 
     /// Section 16.9: "In a free-for-all and a round robin, a player who is

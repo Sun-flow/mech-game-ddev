@@ -13,7 +13,9 @@
 //! [`board_result`], [`counted_units`], [`half_turned`]) and [`round_robin`]
 //! are public for the harness's replay and scenarios, for what the replay in
 //! the game shows of a board, and for the round robin's screens (sections 16.3
-//! and 16.8).
+//! and 16.8). [`scores_points`] and [`is_round_robin`], the two facts of a
+//! layout by which the modes differ, are public because the view hands them
+//! on to the screens and the game.
 
 mod fault;
 mod flow;
@@ -35,11 +37,13 @@ pub use flow::counted_units;
 pub use flow::create_board;
 pub use flow::damage_rows;
 pub use flow::half_turned;
+pub use flow::is_round_robin;
 pub use flow::match_bans;
 pub(crate) use flow::planning;
 pub use flow::points_decision;
 pub use flow::points_gained;
 pub use flow::round_robin;
+pub use flow::scores_points;
 pub(crate) use flow::start_ai_only_match;
 pub(crate) use flow::view;
 pub use pacing::BattlePacer;
@@ -66,7 +70,6 @@ pub(crate) use flow::out_player_may_follow;
 pub(crate) use flow::phase_that_follows;
 pub(crate) use flow::player_gone;
 pub(crate) use flow::receive;
-pub(crate) use flow::scores_points;
 pub(crate) use flow::seat_joiner;
 pub(crate) use flow::settle_round;
 pub(crate) use flow::snapshot;

@@ -24,7 +24,7 @@ use session::replay::{
 };
 use session::view::{
     BattleView, BoardOutcome, BoardView, DamageRow, MatchCheck, RoundBoards, RoundCheck,
-    RoundRobinView, RoundSummary, TickDigest,
+    RoundRobinView, RoundSummary, TickDigest, is_round_robin,
 };
 use sim::rules::{MatchState, RoundResult};
 use sim::{BattleState, LayoutId, RoundOutcome, Slot};
@@ -337,7 +337,7 @@ impl Replay {
     /// match (section 16.8), as a live match gives it; `None` in every
     /// other mode. `layout` is the match's.
     pub(super) fn round_robin_view(&self, layout: LayoutId) -> Option<Box<RoundRobinView<'_>>> {
-        if layout != LayoutId::Rr8 {
+        if !is_round_robin(layout) {
             return None;
         }
         let (in_view, boards): (Option<usize>, Vec<BoardView<'_>>) = match &self.stage {

@@ -8,12 +8,11 @@
 
 use protocol::event::{EventKind, PairingBoard};
 use protocol::match_file::AttemptStatus;
-use sim::LayoutId;
 
 use super::Ctx;
 use super::fight::{Board, put_round};
 use super::game::{Match, MatchPhase};
-use super::round_robin::PairingHistory;
+use super::round_robin::{PairingHistory, is_round_robin};
 use crate::view::{BoardOutcome, BoardView, RoundBoards, RoundRobinView};
 
 /// What a match keeps of a round robin. Its default is a match that is not
@@ -59,7 +58,7 @@ impl Match {
     /// Whether the match is a round robin: its layout is `rr-8` (section
     /// 16.1).
     pub(super) fn is_round_robin(&self) -> bool {
-        self.state.layout == LayoutId::Rr8
+        is_round_robin(self.state.layout)
     }
 
     /// R16.4: "At the start of each build phase n, every client works out

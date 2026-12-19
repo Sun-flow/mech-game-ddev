@@ -50,7 +50,6 @@ pub(crate) use chat::show_chat;
 pub(crate) use chat::show_docked_chat;
 pub use standings::copy_of;
 pub use standings::is_larger;
-pub use standings::is_round_robin;
 pub use standings::standings;
 
 use egui::epaint::Mesh;
@@ -845,7 +844,7 @@ pub fn lp_strip(
     weight: TeamPatterns,
 ) -> Response {
     let mut players = hud_order(view);
-    if is_round_robin(view) {
+    if view.is_round_robin() {
         players.truncate(1);
     }
     let points = view.scores_points();

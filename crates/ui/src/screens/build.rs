@@ -36,7 +36,7 @@ use sim::{Direction, Fx, MatchState, PackId, RoundPlan, SeatRow, Slot, Tech, Uni
 
 use crate::base::context::{ScreenContext, text};
 use crate::base::focus;
-use crate::base::pieces::{NUMBER, fill, is_round_robin, key_label, pack_name, standings};
+use crate::base::pieces::{NUMBER, fill, key_label, pack_name, standings};
 use crate::base::scale::{self, MATCH_BAR_HEIGHT_POINTS};
 use crate::base::text::TextEntry;
 use crate::frame::{UiOutput, WorldOverlay};
@@ -413,7 +413,7 @@ impl<'v> Build<'v> {
 /// `game` hands the renderer the same state, so the world and the labels
 /// agree.
 pub fn planning_state(view: &MatchView<'_>) -> Option<MatchState> {
-    if !is_round_robin(view) {
+    if !view.is_round_robin() {
         return None;
     }
     let local = view.local_slot;

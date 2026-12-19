@@ -19,7 +19,12 @@ use super::game::Player;
 
 /// R16.3: whether a match on `layout` is played for points, with no life
 /// points: the free-for-all.
-pub(crate) fn scores_points(layout: LayoutId) -> bool {
+///
+/// The one place that says so. The match flow, the stepper of
+/// [`crate::replay`] and the placings ask it, and the view hands it on as
+/// [`crate::view::scores_points`], which the screens ask of a match and of
+/// a lobby's settings.
+pub fn scores_points(layout: LayoutId) -> bool {
     match layout {
         LayoutId::Ffa4 => true,
         LayoutId::Duel | LayoutId::Test8 | LayoutId::Rr8 => false,

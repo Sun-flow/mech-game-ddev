@@ -10,7 +10,7 @@ use egui::accesskit::Role;
 use egui::{Align, Align2, Id, Layout, Order, Rect, Sense, Stroke, Ui, WidgetInfo};
 use protocol::MatchId;
 use session::view::{MatchView, Place, own_pair};
-use sim::{LayoutId, Slot};
+use sim::Slot;
 
 use super::{
     BOARD, COPY_OF, LOCKED_IN, NAME, NUMBER, OUT, STANDINGS, YOU, fill, match_name,
@@ -28,11 +28,6 @@ use crate::base::theme::{
 /// Battle and Result screens show the standings.
 pub fn is_larger(view: &MatchView<'_>) -> bool {
     view.players.len() > 2
-}
-
-/// Whether the match is a round robin (section 16.1).
-pub fn is_round_robin(view: &MatchView<'_>) -> bool {
-    view.state.layout == LayoutId::Rr8
 }
 
 /// "copy of NAME" (section 16.8), the copied player's name in it.
@@ -99,7 +94,7 @@ fn rows(view: &MatchView<'_>, locked_in: &[bool; Slot::COUNT]) -> Vec<Row> {
         .iter()
         .map(|player| {
             let out = view.is_out(player.slot);
-            let board = if out || !is_round_robin(view) {
+            let board = if out || !view.is_round_robin() {
                 String::new()
             } else {
                 match own_pair(view.pairs(), player.slot) {
@@ -161,7 +156,7 @@ pub fn standings(context: &mut ScreenContext<'_, '_>, arena: Rect, on_build: boo
         &no_marks
     };
     let rows = rows(in_match, locked_in);
-    let round_robin = is_round_robin(in_match);
+    let round_robin = in_match.is_round_robin();
     let looks = context.looks;
     let weight = context.input.settings.interface.team_patterns;
     let width = LIST_POINTS

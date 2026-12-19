@@ -39,12 +39,13 @@ pub use self::placings::WentOut;
 pub use self::points::PointsGain;
 pub use self::points::points_decision;
 pub use self::points::points_gained;
-pub(crate) use self::points::scores_points;
+pub use self::points::scores_points;
 pub use self::round_robin::PairingHistory;
 pub use self::round_robin::board_result;
 pub use self::round_robin::counted_units;
 pub use self::round_robin::create_board;
 pub use self::round_robin::half_turned;
+pub use self::round_robin::is_round_robin;
 pub(crate) use self::snap::MatchSnap;
 #[cfg(test)]
 pub(crate) use self::snap::PlayerSnap;
