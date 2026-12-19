@@ -347,15 +347,7 @@ impl Match {
             if shown.left_ms > 0 || !self.paces() {
                 return false;
             }
-            self.say_and_hear(
-                ctx,
-                Message::Phase(wire::Phase {
-                    from: self.local_slot.0,
-                    round: 1,
-                    attempt: 0,
-                    phase: PhaseKind::Build,
-                }),
-            );
+            self.say_phase(ctx, (1, 0, PhaseKind::Build));
             return true;
         }
         let Some(exchange) = self.exchange() else {

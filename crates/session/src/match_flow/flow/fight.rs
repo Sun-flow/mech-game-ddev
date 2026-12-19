@@ -789,17 +789,9 @@ impl Match {
         }
         // "The host sends the next Phase when its own screen is done."
         if self.paces()
-            && let Some((round, attempt, phase)) = self.phase_after_result()
+            && let Some(next) = self.phase_after_result()
         {
-            self.say_and_hear(
-                ctx,
-                Message::Phase(wire::Phase {
-                    from: self.local_slot.0,
-                    round,
-                    attempt,
-                    phase,
-                }),
-            );
+            self.say_phase(ctx, next);
             return true;
         }
         false
@@ -818,8 +810,7 @@ impl Match {
             return;
         };
         ended.done = true;
-        let not_verified_again =
-            ended.status == Some(AttemptStatus::NotVerified) && fight.attempt > 0;
+        let not_verified_again = self.not_verified_again();
         if let Some(end) = self.decided {
             self.end_match(ctx, end);
             return;

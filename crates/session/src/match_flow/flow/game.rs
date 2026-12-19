@@ -516,6 +516,22 @@ impl Match {
         self.hear(ctx, &message);
     }
 
+    /// R7.7: the client that paces the match starts the phase `next` (a
+    /// round, an attempt and a phase): it says the host's `Phase` and
+    /// enters the phase as every client does when the message arrives.
+    pub(super) fn say_phase(&mut self, ctx: &mut Ctx<'_>, next: (u32, u8, PhaseKind)) {
+        let (round, attempt, phase) = next;
+        self.say_and_hear(
+            ctx,
+            Message::Phase(wire::Phase {
+                from: self.local_slot.0,
+                round,
+                attempt,
+                phase,
+            }),
+        );
+    }
+
     /// Starts the build phase of the next round (R8.20): the round's gold,
     /// a new draft plan and the build timer of the match's settings, or none
     /// with No limit (R4.1).
