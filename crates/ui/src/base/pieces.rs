@@ -74,7 +74,8 @@ use super::focus;
 use super::scale::MATCH_BAR_HEIGHT_POINTS;
 use super::text::{TextEntry, entry, texts};
 use super::theme::{
-    BODY_POINTS, COLOURS, DIVIDER, ITEM_SPACING_POINTS, OUTLINE_POINTS, colour, font,
+    BODY_POINTS, COLOURS, DIVIDER, ITEM_SPACING_POINTS, colour, font, outline_stroke,
+    paint_control_box,
 };
 
 // ---------------------------------------------------------------------------
@@ -628,12 +629,7 @@ pub(crate) fn paint_swatch(painter: &Painter, rect: Rect, team: &TeamRow, ink: &
     let painter = painter.with_clip_rect(painter.clip_rect().intersect(rect));
     painter.rect_filled(rect, 0, colour(team.colour));
     painter.add(mesh_in(ink, rect, colour(PATTERN_INK)));
-    painter.rect_stroke(
-        rect,
-        0,
-        Stroke::new(OUTLINE_POINTS, colour(COLOURS.text)),
-        StrokeKind::Inside,
-    );
+    painter.rect_stroke(rect, 0, outline_stroke(COLOURS.text), StrokeKind::Inside);
 }
 
 /// The ink colour of section 12.6, `#14171C`: the colour of a team
@@ -646,7 +642,7 @@ fn paint_empty_swatch(painter: &Painter, rect: Rect) {
     painter.rect_stroke(
         rect,
         0,
-        Stroke::new(OUTLINE_POINTS, colour(COLOURS.muted_text)),
+        outline_stroke(COLOURS.muted_text),
         StrokeKind::Inside,
     );
 }
@@ -1242,31 +1238,43 @@ pub(crate) const ICON_BUTTON_POINTS: f32 = super::theme::CONTROL_HEIGHT_POINTS;
 /// text colour. `tooltip` names it ("Mute NAME" or "Unmute NAME") on hover
 /// and on keyboard focus.
 pub(crate) fn mute_button(ui: &mut Ui, sense: Sense, muted: bool, tooltip: &str) -> Response {
+    icon_button(
+        ui,
+        sense,
+        tooltip,
+        muted.then_some(COLOURS.muted_text),
+        |painter, rect| paint_speaker(painter, rect, muted),
+    )
+}
+
+/// An icon button: a square one control high that is named by `name`, its
+/// tooltip on hover and on keyboard focus (R11.7) and its accessibility
+/// label. It is drawn raised with the controls' outline, or, with
+/// `pressed` holding an outline colour, pressed in: sunk to the background
+/// colour under that outline, and reported as selected. `paint` draws the
+/// icon over the box. [`mute_button`] and [`units_icon_button`] are the
+/// two.
+fn icon_button(
+    ui: &mut Ui,
+    sense: Sense,
+    name: &str,
+    pressed: Option<Rgb>,
+    paint: impl FnOnce(&Painter, Rect),
+) -> Response {
     let (rect, response) = ui.allocate_exact_size(Vec2::splat(ICON_BUTTON_POINTS), sense);
     response.widget_info(|| {
-        egui::WidgetInfo::selected(egui::accesskit::Role::Button, true, muted, tooltip)
+        egui::WidgetInfo::selected(egui::accesskit::Role::Button, true, pressed.is_some(), name)
     });
     if ui.is_rect_visible(rect) {
         let painter = ui.painter();
-        let (fill, outline) = if muted {
-            (colour(COLOURS.background), colour(COLOURS.muted_text))
-        } else {
-            (
-                colour(COLOURS.raised),
-                colour(super::theme::CONTROL_OUTLINE),
-            )
+        let (fill, outline) = match pressed {
+            Some(outline) => (COLOURS.background, outline),
+            None => (COLOURS.raised, super::theme::CONTROL_OUTLINE),
         };
-        let corners = super::theme::CORNER_RADIUS_POINTS;
-        painter.rect_filled(rect, corners, fill);
-        painter.rect_stroke(
-            rect,
-            corners,
-            Stroke::new(OUTLINE_POINTS, outline),
-            StrokeKind::Inside,
-        );
-        paint_speaker(painter, rect, muted);
+        paint_control_box(painter, rect, colour(fill), outline_stroke(outline));
+        paint(painter, rect);
     }
-    focus::tooltip(response, tooltip)
+    focus::tooltip(response, name)
 }
 
 /// The speaker of the Mute button: a box and a cone; with sound waves when
@@ -1316,31 +1324,13 @@ fn paint_speaker(painter: &Painter, rect: Rect, muted: bool) {
 /// the guide is open: the background colour with a full outline in the
 /// text colour, so it does not rely on colour (W4).
 pub(crate) fn units_icon_button(ui: &mut Ui, pressed: bool) -> Response {
-    let (rect, response) = ui.allocate_exact_size(Vec2::splat(ICON_BUTTON_POINTS), Sense::click());
-    let name = text(&UNITS_ICON);
-    response.widget_info(|| {
-        egui::WidgetInfo::selected(egui::accesskit::Role::Button, true, pressed, name)
-    });
-    if ui.is_rect_visible(rect) {
-        let painter = ui.painter();
-        let (fill_colour, outline) = if pressed {
-            (colour(COLOURS.background), colour(COLOURS.text))
-        } else {
-            (
-                colour(COLOURS.raised),
-                colour(super::theme::CONTROL_OUTLINE),
-            )
-        };
-        painter.rect_filled(rect, super::theme::CORNER_RADIUS_POINTS, fill_colour);
-        painter.rect_stroke(
-            rect,
-            super::theme::CORNER_RADIUS_POINTS,
-            Stroke::new(OUTLINE_POINTS, outline),
-            StrokeKind::Inside,
-        );
-        paint_book(painter, rect, colour(COLOURS.text));
-    }
-    focus::tooltip(response, name)
+    icon_button(
+        ui,
+        Sense::click(),
+        text(&UNITS_ICON),
+        pressed.then_some(COLOURS.text),
+        |painter, rect| paint_book(painter, rect, colour(COLOURS.text)),
+    )
 }
 
 /// An open book, two pages meeting at the spine, in `rect`.

@@ -17,8 +17,8 @@ use super::context::ScreenContext;
 use super::focus;
 use super::pieces;
 use super::theme::{
-    BODY_POINTS, COLOURS, CONTROL_HEIGHT_POINTS, CONTROL_OUTLINE, CORNER_RADIUS_POINTS,
-    HEADING_POINTS, OUTLINE_POINTS, colour, font,
+    BODY_POINTS, COLOURS, CONTROL_HEIGHT_POINTS, CONTROL_OUTLINE, HEADING_POINTS, colour, font,
+    outline_stroke, paint_control_box,
 };
 
 /// Which way a value moves.
@@ -118,13 +118,7 @@ fn paint_stepper(painter: &Painter, rect: Rect, value: &str, enabled: bool) {
     } else {
         (colour(COLOURS.panel), colour(COLOURS.muted_text))
     };
-    painter.rect_filled(rect, CORNER_RADIUS_POINTS, fill);
-    painter.rect_stroke(
-        rect,
-        CORNER_RADIUS_POINTS,
-        Stroke::new(OUTLINE_POINTS, colour(CONTROL_OUTLINE)),
-        StrokeKind::Inside,
-    );
+    paint_control_box(painter, rect, fill, outline_stroke(CONTROL_OUTLINE));
     let arrow = CONTROL_HEIGHT_POINTS;
     let stroke = Stroke::new(1.5, ink);
     let half = 5.0;

@@ -23,8 +23,7 @@ mod tests;
 
 use egui::accesskit::Role;
 use egui::{
-    Align, Align2, Layout, Rect, Response, RichText, Sense, Stroke, StrokeKind, TextStyle, Ui,
-    UiBuilder, WidgetInfo,
+    Align, Align2, Layout, Rect, Response, RichText, Sense, TextStyle, Ui, UiBuilder, WidgetInfo,
 };
 use settings::{Action, BindError, KeyChord, Settings};
 
@@ -35,8 +34,8 @@ use crate::base::focus::{self, Group, GroupAxis};
 use crate::base::pieces::{CANCEL, NUMBER, fill, key_label};
 use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{
-    COLOURS, CONTROL_HEIGHT_POINTS, CONTROL_OUTLINE, CORNER_RADIUS_POINTS, HEADING_POINTS,
-    ITEM_SPACING_POINTS, OUTLINE_POINTS, PANEL_MARGIN_POINTS, SMALL_POINTS, colour, font,
+    COLOURS, CONTROL_HEIGHT_POINTS, CONTROL_OUTLINE, HEADING_POINTS, ITEM_SPACING_POINTS,
+    PANEL_MARGIN_POINTS, SMALL_POINTS, colour, font, outline_stroke, paint_control_box,
     panel_frame,
 };
 use crate::frame::{AppRequest, AppStatus};
@@ -528,12 +527,11 @@ fn page_list(ui: &mut Ui, state: &mut State, effective: &Settings) {
 fn paint_page_item(ui: &Ui, rect: Rect, name: &str, shown: bool, changed: bool) {
     let painter = ui.painter();
     let ink = if shown {
-        painter.rect_filled(rect, CORNER_RADIUS_POINTS, colour(COLOURS.raised));
-        painter.rect_stroke(
+        paint_control_box(
+            painter,
             rect,
-            CORNER_RADIUS_POINTS,
-            Stroke::new(OUTLINE_POINTS, colour(CONTROL_OUTLINE)),
-            StrokeKind::Inside,
+            colour(COLOURS.raised),
+            outline_stroke(CONTROL_OUTLINE),
         );
         let bar = Rect::from_min_size(rect.min, egui::vec2(4.0, rect.height()));
         painter.rect_filled(bar, 0.0, colour(COLOURS.text));
@@ -764,12 +762,11 @@ fn key_box(ui: &mut Ui, chord: Option<&KeyChord>, width: f32) -> Response {
     response.widget_info(|| WidgetInfo::labeled(Role::Label, true, &words));
     if ui.is_rect_visible(rect) {
         let painter = ui.painter();
-        painter.rect_filled(rect, CORNER_RADIUS_POINTS, colour(COLOURS.background));
-        painter.rect_stroke(
+        paint_control_box(
+            painter,
             rect,
-            CORNER_RADIUS_POINTS,
-            Stroke::new(OUTLINE_POINTS, colour(CONTROL_OUTLINE)),
-            StrokeKind::Inside,
+            colour(COLOURS.background),
+            outline_stroke(CONTROL_OUTLINE),
         );
         let (style, ink) = if chord.is_some() {
             (TextStyle::Monospace, colour(COLOURS.text))
