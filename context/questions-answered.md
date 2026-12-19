@@ -350,3 +350,4 @@ Every question treemom has answered, moved here from [open-questions.md](open-qu
 | Q357 | Does burning ground burn the owner's units | Yes: everyone in it. | [2026-12-18-playtest-2.md](decisions/2026-12-18-playtest-2.md) |
 | Q358 | Freezing ground on the Artillery | Superseded by Q359: the ground techs go to the new kind; the Artillery keeps Slow Shells. | [2026-12-18-playtest-2.md](decisions/2026-12-18-playtest-2.md) |
 | Q359 | A kind that only lays ground effects | Now: it holds the ground techs, fires at a random enemy in range, and has a tech for a second canister. | [2026-12-18-playtest-2.md](decisions/2026-12-18-playtest-2.md) |
+| Q360 | What the ground-effect kind lays before any tech | Ground that slows; the fire tech adds burning and the frost tech the periodic freeze. | [2026-12-18-playtest-2.md](decisions/2026-12-18-playtest-2.md) |

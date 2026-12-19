@@ -8,13 +8,8 @@ When treemom answers: record the answer in `decisions/`, move the row to the tab
 
 ## Open
 
-The ground-effect kind of the third milestone (treemom's answer to Q359, 2026-12-18).
-On a card in the project thread; `SPECS.md` section 17.9 is written on the default and says so.
-treemom answered Q338 to Q359 on 2026-12-18 ([decision note](decisions/2026-12-18-playtest-2.md)).
-
-| # | Question | Proposed default |
-| --- | --- | --- |
-| Q360 | What does the ground-effect kind (working name Seeder) lay before any tech is bought? | Ground that slows; the fire tech adds burning and the frost tech the periodic freeze. |
+Nothing is open.
+treemom answered Q338 to Q360, the second playtest's changes, on 2026-12-18 and 2026-12-19 ([decision note](decisions/2026-12-18-playtest-2.md)).
 
 ## Answered
 
