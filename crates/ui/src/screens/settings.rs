@@ -361,27 +361,33 @@ fn show_dialogs(context: &mut ScreenContext<'_, '_>, state: &mut State) -> bool 
             }
         }
         Question::ResetPage(page) => {
-            let buttons = [text(&RESET), text(&CANCEL)];
             let asked = text(&RESET_PAGE_QUESTION);
-            if let Some(answer) = dialog(context, "settings_reset_page", asked, &buttons, 1) {
-                if answer == 0 {
-                    state.reset(&[page]);
-                }
-                state.question = None;
-            }
+            ask_reset(context, state, "settings_reset_page", asked, &[page]);
         }
         Question::ResetAll => {
-            let buttons = [text(&RESET), text(&CANCEL)];
             let asked = text(&RESET_ALL_QUESTION);
-            if let Some(answer) = dialog(context, "settings_reset_all", asked, &buttons, 1) {
-                if answer == 0 {
-                    state.reset(&Page::ALL);
-                }
-                state.question = None;
-            }
+            ask_reset(context, state, "settings_reset_all", asked, &Page::ALL);
         }
     }
     true
+}
+
+/// Asks whether to reset `pages`, with Reset and Cancel, and on Reset puts
+/// their staged values back to the defaults.
+fn ask_reset(
+    context: &mut ScreenContext<'_, '_>,
+    state: &mut State,
+    id: &str,
+    asked: &str,
+    pages: &[Page],
+) {
+    let buttons = [text(&RESET), text(&CANCEL)];
+    if let Some(answer) = dialog(context, id, asked, &buttons, 1) {
+        if answer == 0 {
+            state.reset(pages);
+        }
+        state.question = None;
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -441,6 +447,12 @@ fn draw(context: &mut ScreenContext<'_, '_>, state: &mut State, intents: &mut Ve
         });
     });
     let changed = state.any_changed(effective);
+    draw_buttons(ui, buttons, page, changed, intents);
+}
+
+/// The bottom row: the two reset buttons at the left; Apply, enabled when a
+/// staged value differs, and Back at the right.
+fn draw_buttons(ui: &mut Ui, buttons: Rect, page: Page, changed: bool, intents: &mut Vec<Intent>) {
     in_rect(ui, buttons, |ui| {
         ui.horizontal(|ui| {
             if ui.button(text(&RESET_PAGE)).clicked() {
