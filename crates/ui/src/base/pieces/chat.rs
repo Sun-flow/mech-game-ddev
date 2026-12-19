@@ -375,16 +375,10 @@ fn show_panel(
         })
         .inner;
 
-    for (slot, muted) in mute_changes {
-        context.out.commands.push(Command::SetMuted { slot, muted });
-    }
+    hand_over(context, state, mute_changes, send);
     if send {
         // Section 10.11: "Enter sends the text and closes the panel (with an
-        // empty field it only closes)". The session trims and cleans it.
-        let message = std::mem::take(&mut state.draft);
-        if !message.trim().is_empty() {
-            context.out.commands.push(Command::SendChat(message));
-        }
+        // empty field it only closes)".
         state.close(&ctx);
     } else if escape {
         state.close(&ctx);
@@ -434,14 +428,8 @@ pub(crate) fn show_docked_chat(context: &mut ScreenContext<'_, '_>, state: &mut 
         .exact_size(width)
         .show(context.ui, |ui| panel_body(ui, state, &parts))
         .inner;
-    for (slot, muted) in mute_changes {
-        context.out.commands.push(Command::SetMuted { slot, muted });
-    }
+    hand_over(context, state, mute_changes, send);
     if send {
-        let message = std::mem::take(&mut state.draft);
-        if !message.trim().is_empty() {
-            context.out.commands.push(Command::SendChat(message));
-        }
         state.focus_field = true;
         ctx.request_repaint();
     } else if escape {
@@ -451,6 +439,28 @@ pub(crate) fn show_docked_chat(context: &mut ScreenContext<'_, '_>, state: &mut 
         focus::restore(&ctx, state.opener.take());
     }
     state.docked_field_had_focus = ctx.memory(|memory| memory.has_focus(field_id));
+}
+
+/// Hands what the panel's body gathered to the session, for the open panel
+/// and the docked one: a mute command for each player whose Mute button
+/// was used, then, when Enter was pressed, the field's text as a chat
+/// message unless it is blank. The field is emptied; the session trims and
+/// cleans the text.
+fn hand_over(
+    context: &mut ScreenContext<'_, '_>,
+    state: &mut ChatState,
+    mute_changes: Vec<(Slot, bool)>,
+    send: bool,
+) {
+    for (slot, muted) in mute_changes {
+        context.out.commands.push(Command::SetMuted { slot, muted });
+    }
+    if send {
+        let message = std::mem::take(&mut state.draft);
+        if !message.trim().is_empty() {
+            context.out.commands.push(Command::SendChat(message));
+        }
+    }
 }
 
 /// What the panel's body is drawn from.
