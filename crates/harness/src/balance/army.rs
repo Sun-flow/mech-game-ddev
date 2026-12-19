@@ -21,12 +21,17 @@ pub struct Side {
 }
 
 impl Side {
-    /// `count` packs of `kind`, no techs.
-    pub fn mono(kind: UnitKind, count: u32) -> Side {
+    /// The side with `packs`, each kind in its own line, and no techs.
+    pub fn of_packs(packs: Vec<(UnitKind, u32)>) -> Side {
         Side {
-            packs: vec![(kind, count)],
+            packs,
             ..Side::default()
         }
+    }
+
+    /// `count` packs of `kind`, no techs.
+    pub fn mono(kind: UnitKind, count: u32) -> Side {
+        Side::of_packs(vec![(kind, count)])
     }
 
     /// The gold the side costs: its packs, and its techs at the price of
