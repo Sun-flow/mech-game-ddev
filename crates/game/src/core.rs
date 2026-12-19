@@ -255,6 +255,32 @@ pub struct Core {
     interface_saw: Option<(Camera, ViewRect)>,
 }
 
+/// What the two interface passes of a match's first frame returned, as
+/// one: the second pass's output, with the first pass's commands and
+/// requests before its own and the keys either pass took. A press is in
+/// the first pass's events only, so a key the first pass lists stays
+/// listed. [`Core::frame`] calls it.
+fn merged_passes(first: UiOutput, second: UiOutput) -> UiOutput {
+    let UiOutput {
+        mut commands,
+        mut requests,
+        mut keys_taken,
+        ..
+    } = first;
+    let mut out = second;
+    commands.append(&mut out.commands);
+    requests.append(&mut out.requests);
+    out.commands = commands;
+    out.requests = requests;
+    for key in std::mem::take(&mut out.keys_taken) {
+        if !keys_taken.contains(&key) {
+            keys_taken.push(key);
+        }
+    }
+    out.keys_taken = keys_taken;
+    out
+}
+
 impl Core {
     /// The game at the main menu.
     pub fn new(config: CoreConfig, random: Box<dyn RandomSource>, log: Arc<dyn LogSink>) -> Core {
@@ -507,25 +533,7 @@ impl Core {
             // for a pass it discards: with the same input less its events.
             let (newer, again) = self.interface_frame(ctx, raw.take(), &[], false);
             picture.append(newer);
-            let UiOutput {
-                mut commands,
-                mut requests,
-                mut keys_taken,
-                ..
-            } = out;
-            out = again;
-            commands.append(&mut out.commands);
-            requests.append(&mut out.requests);
-            out.commands = commands;
-            out.requests = requests;
-            // A press is in the first pass's events only: the keys either
-            // pass lists were taken.
-            for key in std::mem::take(&mut out.keys_taken) {
-                if !keys_taken.contains(&key) {
-                    keys_taken.push(key);
-                }
-            }
-            out.keys_taken = keys_taken;
+            out = merged_passes(out, again);
         }
         // Step 1 of this frame's keys, finished: the interface has now said
         // which of Space and the arrow keys a focused control used
