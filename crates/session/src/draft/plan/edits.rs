@@ -304,10 +304,7 @@ fn rule_order(fault: PlacementFault) -> u8 {
 
 /// The seat of `slot` in the match's layout (section 12.5).
 fn seat(state: &MatchState, slot: Slot) -> Option<&'static SeatRow> {
-    layout(state.layout)
-        .seats
-        .iter()
-        .find(|seat| seat.slot == slot)
+    layout(state.layout).seat(slot)
 }
 
 /// The deploy zone of `slot` in the match's layout (section 12.5).

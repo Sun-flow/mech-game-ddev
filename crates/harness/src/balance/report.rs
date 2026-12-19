@@ -6,7 +6,6 @@ use std::fmt::Write as _;
 use sim::UnitKind;
 use sim::data::techs_for;
 
-use super::army::{kind_name, tech_name};
 use super::run::{BattleResult, Outcome};
 use super::table::{Table, cells, csv_line};
 use sim::Tech;
@@ -321,7 +320,7 @@ fn tech_table(out: &mut String, suite: &Suite, summaries: &[MatchupSummary]) {
         let gold: Vec<i32> = (0..refs)
             .map(|r| margin_of(kind, None, true, r) - base[r])
             .collect();
-        let mut row = cells![kind_name(kind), "(base margin)"];
+        let mut row = cells![kind.name(), "(base margin)"];
         row.extend(base.iter().map(i32::to_string));
         row.extend(cells![mean(&base), "-", "-"]);
         table.row(row);
@@ -337,7 +336,7 @@ fn tech_table(out: &mut String, suite: &Suite, summaries: &[MatchupSummary]) {
             } else {
                 "part"
             };
-            let mut row = cells![kind_name(kind), tech_name(tech)];
+            let mut row = cells![kind.name(), tech.identifier()];
             row.extend(adds.iter().map(i32::to_string));
             row.extend(cells![m, g, worth]);
             table.row(row);
@@ -422,7 +421,7 @@ fn kind_table(out: &mut String, results: &[BattleResult]) {
             .unwrap_or(0);
         let share = |v: u64| v * 100 / s.gold_share_permille.max(1);
         table.row(cells![
-            kind_name(kind),
+            kind.name(),
             s.sides,
             per_100(s.damage),
             dps,
@@ -533,7 +532,7 @@ fn fit_table(out: &mut String, results: &[BattleResult]) {
     for (index, worth) in &ranked {
         let rank = order.iter().position(|(i, _)| i == index).unwrap_or(0) + 1;
         let name = if *index < UnitKind::COUNT {
-            kind_name(UnitKind::ALL[*index])
+            UnitKind::ALL[*index].name()
         } else {
             "(tech gold)"
         };

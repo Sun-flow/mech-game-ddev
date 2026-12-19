@@ -5,7 +5,7 @@ use serde_json::Value;
 use sim::data::{pack, techs_for};
 use sim::{Rng, Tech, UnitKind};
 
-use super::army::{Side, kind_name, kind_named, tech_name, tech_named, tech_price};
+use super::army::{Side, kind_named, tech_named, tech_price};
 
 /// What a matchup is expected to give, from side A's point of view; every
 /// bound is optional.
@@ -188,7 +188,7 @@ fn matrix(budget: u32, seeds: u32, walls: Vec<u8>) -> Suite {
     for (i, &a) in UnitKind::ALL.iter().enumerate() {
         for &b in &UnitKind::ALL[i..] {
             matchups.push(Matchup::plain(
-                format!("{}-v-{}", kind_name(a), kind_name(b)),
+                format!("{}-v-{}", a.name(), b.name()),
                 Side::mono(a, budget / pack(a).cost),
                 Side::mono(b, budget / pack(b).cost),
             ));
@@ -235,7 +235,7 @@ fn techs(seeds: u32, walls: Vec<u8>) -> Suite {
         for (tech, extra) in cases {
             for (reference, &(name, packs)) in REFERENCES.iter().enumerate() {
                 let label = match (tech, extra) {
-                    (Some(tech), _) => tech_name(tech).to_string(),
+                    (Some(tech), _) => tech.identifier().to_string(),
                     (None, true) => "gold".to_string(),
                     (None, false) => "base".to_string(),
                 };
@@ -252,7 +252,7 @@ fn techs(seeds: u32, walls: Vec<u8>) -> Suite {
                 matchups.push(Matchup {
                     tech: Some(case),
                     ..Matchup::plain(
-                        format!("{}:{label}-v-{name}", kind_name(kind)),
+                        format!("{}:{label}-v-{name}", kind.name()),
                         a,
                         Side::of_packs(packs.to_vec()),
                     )
