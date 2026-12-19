@@ -352,3 +352,12 @@ Every question treemom has answered, moved here from [open-questions.md](open-qu
 | Q359 | A kind that only lays ground effects | Now: it holds the ground techs, fires at a random enemy in range, and has a tech for a second canister. | [2026-12-18-playtest-2.md](decisions/2026-12-18-playtest-2.md) |
 | Q360 | What the ground-effect kind lays before any tech | Ground that slows; the fire tech adds burning and the frost tech the periodic freeze. | [2026-12-18-playtest-2.md](decisions/2026-12-18-playtest-2.md) |
 | Q370 | Chaff's HP under the 70% melee splash | 110 (132 with Hardened Frame): the splash breakpoints of 17.1 come back. | [2026-12-19-chaff-hp-110.md](decisions/2026-12-19-chaff-hp-110.md) |
+| Q361 | Ranger damage | 185 (was 170). | [2026-12-19-balance-review.md](decisions/2026-12-19-balance-review.md) |
+| Q362 | Dragoon HP | 900 (was 1,000). | [2026-12-19-balance-review.md](decisions/2026-12-19-balance-review.md) |
+| Q363 | Striker damage | 210 (was 220). | [2026-12-19-balance-review.md](decisions/2026-12-19-balance-review.md) |
+| Q364 | Artillery HP | 850 (was 800): it survives one Sniper shot. | [2026-12-19-balance-review.md](decisions/2026-12-19-balance-review.md) |
+| Q365 | Scout HP | 340 (was 350). | [2026-12-19-balance-review.md](decisions/2026-12-19-balance-review.md) |
+| Q366 | Bruiser splash at full damage | No: melee splash stays 70% for every kind, to keep the rule simple. | [2026-12-19-balance-review.md](decisions/2026-12-19-balance-review.md) |
+| Q367 | Shield barrier HP | 3,500 (was 2,500); the Shield is still meant to lose every one-kind matchup. | [2026-12-19-balance-review.md](decisions/2026-12-19-balance-review.md) |
+| Q368 | Overwhelm | Counts at most 6 Chaff (was 10). | [2026-12-19-balance-review.md](decisions/2026-12-19-balance-review.md) |
+| Q369 | The berserker-v-artillery counter | Measured with the Berserkers on a flank, in package 52. | [2026-12-19-balance-review.md](decisions/2026-12-19-balance-review.md) |
