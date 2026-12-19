@@ -4,37 +4,11 @@
 use std::path::PathBuf;
 
 use protocol::event::PhaseName;
-use protocol::match_file::{FileEndReason, MatchOutcome, OutReason, encode_match_file};
-use protocol::message::{AiBuilder, MatchSettings};
+use protocol::match_file::encode_match_file;
 use protocol::{EventContext, EventKind, EventLevel, GameEvent, MatchFile, MatchId};
 
-use super::test_support::{Entry, Recording, temp_folder};
+use super::test_support::{Entry, Recording, match_file, temp_folder};
 use super::{FileLog, LogSink, NoLog, hand_to_log, kept_file_name, levels_of, log_dir_of};
-
-fn match_file(id: u8) -> MatchFile {
-    MatchFile {
-        game_version: "0.2.0".to_string(),
-        match_id: MatchId([id; 16]),
-        layout: 0,
-        settings: MatchSettings {
-            walls: 0,
-            draft_ban: false,
-            ai_builder: AiBuilder::Random,
-            ..MatchSettings::online_start()
-        },
-        walls_in_use: 0,
-        seats: Vec::new(),
-        bans: Vec::new(),
-        rounds: Vec::new(),
-        placings: Vec::new(),
-        outcome: MatchOutcome::NotFinished,
-        winner_team: 255,
-        reason: FileEndReason::None,
-        out_slot: 255,
-        out_reason: OutReason::None,
-        out_at_end: Vec::new(),
-    }
-}
 
 fn phase(id: u8, phase: PhaseName) -> GameEvent {
     GameEvent {
