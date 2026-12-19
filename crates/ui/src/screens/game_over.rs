@@ -15,14 +15,15 @@ use egui::{
     Align, Align2, Color32, EventFilter, Id, Key, Layout, Modifiers, Pos2, Rect, Response,
     RichText, Sense, Shape, Stroke, StrokeKind, TextStyle, Ui, UiBuilder, Vec2, WidgetInfo,
 };
+use protocol::event::PairingBoard;
 use protocol::match_file::{AttemptStatus, FileEndReason, MatchOutcome, OutReason};
 use session::Command;
 use session::view::{
-    BoardOutcome, GameOverView, MatchView, OutHow, PhaseView, Place, PlayMode,
-    PlayerRoundStatistics, RoundBoards, RoundStatistics, RoundSummary,
+    GameOverView, MatchView, OutHow, PhaseView, Place, PlayMode, PlayerRoundStatistics,
+    RoundRobinView, RoundStatistics, RoundSummary,
 };
 use settings::Action;
-use sim::{MatchState, PackId, RoundOutcome, Slot, UnitId, UnitKind};
+use sim::{MatchState, PackId, RoundOutcome, Slot, TeamId, UnitId, UnitKind};
 
 use super::draft_ban::top_centre_lines;
 use crate::Screen;
@@ -443,27 +444,53 @@ pub(crate) fn round_winner(
     in_match: &MatchView<'_>,
     summary: &RoundSummary,
 ) -> (String, Option<Slot>) {
-    match summary.outcome {
+    battle_winner(in_match, None, summary.outcome, summary.winner_team)
+}
+
+/// The Rounds panel's words for how one battle ended, and the player whose
+/// swatch goes with them. With no `pair` the battle is a round's own
+/// (section 10.8): the winner's name, "Draw", "Time ran out: draw" or "Not
+/// finished". With one it is a round robin's board (section 16.8): the
+/// winner is one of the pair's two sides, reads "copy of NAME" when the
+/// copy won, and a board whose time ran out reads "Draw".
+fn battle_winner(
+    in_match: &MatchView<'_>,
+    pair: Option<&PairingBoard>,
+    outcome: Option<RoundOutcome>,
+    winner_team: Option<TeamId>,
+) -> (String, Option<Slot>) {
+    let words = match outcome {
         Some(RoundOutcome::Win) => {
-            match summary
-                .winner_team
+            let winner = winner_team
                 .and_then(|team| in_match.player_of_team(team))
-            {
-                Some(player) => (match_name(in_match, player.slot), Some(player.slot)),
-                None => (text(&ROUND_DRAW).to_string(), None),
+                .map(|player| player.slot)
+                .filter(|slot| pair.is_none_or(|pair| [pair.seat0, pair.seat1].contains(slot)));
+            match winner {
+                Some(slot) if pair.is_some_and(|pair| pair.copy && slot == pair.seat1) => {
+                    return (copy_of(in_match, slot), Some(slot));
+                }
+                Some(slot) => return (match_name(in_match, slot), Some(slot)),
+                None => &ROUND_DRAW,
             }
         }
-        Some(RoundOutcome::Draw) => (text(&ROUND_DRAW).to_string(), None),
-        Some(RoundOutcome::Timeout) => (text(&ROUND_TIMEOUT).to_string(), None),
-        None => (text(&ROUND_NOT_FINISHED).to_string(), None),
-    }
+        Some(RoundOutcome::Timeout) if pair.is_none() => &ROUND_TIMEOUT,
+        Some(RoundOutcome::Draw | RoundOutcome::Timeout) => &ROUND_DRAW,
+        None => &ROUND_NOT_FINISHED,
+    };
+    (text(words).to_string(), None)
 }
 
 /// The table's words for a round that did not count, "Did not count", with
 /// the debug tools on followed by why in brackets (Q214); nothing for the
 /// others.
 pub(crate) fn round_status(summary: &RoundSummary, debug_tools: bool) -> Option<&'static str> {
-    let entry = match summary.status {
+    status_words(summary.status, debug_tools)
+}
+
+/// The words of [`round_status`] for a round whose last attempt has
+/// `status`.
+fn status_words(status: AttemptStatus, debug_tools: bool) -> Option<&'static str> {
+    let entry = match status {
         AttemptStatus::NotVerified if debug_tools => &STATUS_NOT_VERIFIED,
         AttemptStatus::NotConfirmed if debug_tools => &STATUS_NOT_CONFIRMED,
         AttemptStatus::NotVerified | AttemptStatus::NotConfirmed => &STATUS_DID_NOT_COUNT,
@@ -491,33 +518,6 @@ pub fn placing_how(in_match: &MatchView<'_>, over: &GameOverView<'_>, slot: Slot
         text(&HOW_WINNER).to_string()
     } else {
         String::new()
-    }
-}
-
-/// Section 16.8: a board's winner in a round robin's Rounds panel, and the
-/// player whose swatch goes with it: the winner's name, "copy of NAME" when
-/// the copy won, or "Draw".
-pub fn board_winner(in_match: &MatchView<'_>, board: &BoardOutcome) -> (String, Option<Slot>) {
-    let pair = &board.pair;
-    match board.outcome {
-        Some(RoundOutcome::Win) => {
-            let winner = board.winner_team.and_then(|team| {
-                [pair.seat0, pair.seat1].into_iter().find(|slot| {
-                    in_match
-                        .player_of_team(team)
-                        .is_some_and(|p| p.slot == *slot)
-                })
-            });
-            match winner {
-                Some(slot) if pair.copy && slot == pair.seat1 => {
-                    (copy_of(in_match, slot), Some(slot))
-                }
-                Some(slot) => (match_name(in_match, slot), Some(slot)),
-                None => (text(&ROUND_DRAW).to_string(), None),
-            }
-        }
-        Some(RoundOutcome::Draw | RoundOutcome::Timeout) => (text(&ROUND_DRAW).to_string(), None),
-        None => (text(&ROUND_NOT_FINISHED).to_string(), None),
     }
 }
 
@@ -1094,7 +1094,7 @@ fn contents(
     let gap = ITEM_SPACING_POINTS * 2.0;
     if width >= THREE_COLUMNS_POINTS {
         ui.horizontal_top(|ui| {
-            panel(ui, 240.0, |ui| rounds_table(ui, parts, over.rounds));
+            panel(ui, 240.0, |ui| rounds_table(ui, parts, over.rounds, None));
             panel(ui, 320.0, |ui| best_packs(ui, parts));
             let rest = ui.available_width();
             panel(ui, rest, |ui| statistics(ui, parts, over, state, room));
@@ -1102,13 +1102,13 @@ fn contents(
     } else if width >= TWO_COLUMNS_POINTS {
         let half = (width - gap) / 2.0;
         ui.horizontal_top(|ui| {
-            panel(ui, half, |ui| rounds_table(ui, parts, over.rounds));
+            panel(ui, half, |ui| rounds_table(ui, parts, over.rounds, None));
             panel(ui, half, |ui| best_packs(ui, parts));
         });
         ui.add_space(gap);
         panel(ui, width, |ui| statistics(ui, parts, over, state, room));
     } else {
-        panel(ui, width, |ui| rounds_table(ui, parts, over.rounds));
+        panel(ui, width, |ui| rounds_table(ui, parts, over.rounds, None));
         ui.add_space(gap);
         panel(ui, width, |ui| best_packs(ui, parts));
         ui.add_space(gap);
@@ -1158,9 +1158,13 @@ fn larger_contents(
     ui.add_space(gap);
     panel(ui, width, |ui| line_charts(ui, parts, over, state));
     ui.add_space(gap);
-    let rounds = |ui: &mut Ui| match parts.in_match.round_robin.as_deref() {
-        Some(robin) => board_rounds_table(ui, parts, robin.rounds, over.rounds),
-        None => rounds_table(ui, parts, over.rounds),
+    let rounds = |ui: &mut Ui| {
+        rounds_table(
+            ui,
+            parts,
+            over.rounds,
+            parts.in_match.round_robin.as_deref(),
+        );
     };
     if bottom_side_by_side {
         let half = ((width - gap) / 2.0).floor();
@@ -1251,71 +1255,6 @@ fn placings_table(ui: &mut Ui, parts: Parts<'_, '_>, over: &GameOverView<'_>) {
         });
 }
 
-/// Section 16.8: a round robin's Rounds panel: for each round, the winner
-/// of each board, or "Draw"; and the words for a round that did not count.
-fn board_rounds_table(
-    ui: &mut Ui,
-    parts: Parts<'_, '_>,
-    rounds: &[RoundBoards],
-    summaries: &[RoundSummary],
-) {
-    heading(ui, &ROUNDS);
-    let boards = rounds
-        .iter()
-        .map(|round| round.boards.len())
-        .max()
-        .unwrap_or(0);
-    egui::Grid::new("game_over_board_rounds")
-        .num_columns(boards + 2)
-        .spacing(Vec2::new(ITEM_SPACING_POINTS * 2.0, ITEM_SPACING_POINTS))
-        .show(ui, |ui| {
-            ui.label(muted(text(&ROUND)).small());
-            for board in 1..=boards {
-                ui.label(muted(&fill(&BOARD_WINNER, &[(NUMBER, &board.to_string())])).small());
-            }
-            ui.label("");
-            ui.end_row();
-            for round in rounds {
-                ui.label(round.round.to_string());
-                for index in 0..boards {
-                    match round.boards.get(index) {
-                        Some(board) => {
-                            let (words, slot) = board_winner(parts.in_match, board);
-                            match slot {
-                                Some(slot) => parts.player(ui, slot, RichText::new(words)),
-                                None => {
-                                    ui.label(muted(&words));
-                                }
-                            }
-                        }
-                        None => {
-                            ui.label("");
-                        }
-                    }
-                }
-                let summary = summaries
-                    .iter()
-                    .find(|summary| summary.round == round.round)
-                    .copied()
-                    .unwrap_or(RoundSummary {
-                        round: round.round,
-                        outcome: None,
-                        winner_team: None,
-                        status: round.status,
-                    });
-                match round_status(&summary, parts.debug_tools) {
-                    Some(status) => {
-                        ui.horizontal(|ui| alert_words(ui, status));
-                    }
-                    None => {
-                        ui.label("");
-                    }
-                }
-                ui.end_row();
-            }
-        });
-}
-
 /// A line centred across the screen, with a swatch or the warning sign in
 /// front of its words.
 fn centred_line(
@@ -1376,28 +1315,113 @@ fn muted(words: &str) -> RichText {
     RichText::new(words).color(colour(COLOURS.muted_text))
 }
 
-/// Section 10.8: the table of rounds with each round's winner, and the word
+/// One row of the Rounds panel.
+struct RoundsRow {
+    /// The round.
+    round: u32,
+    /// One cell per column of battles: how the battle ended and the player
+    /// whose swatch goes with the words; `None` where the round has no
+    /// such battle.
+    battles: Vec<Option<(String, Option<Slot>)>>,
+    /// The words for a round that did not count.
+    status: Option<&'static str>,
+}
+
+/// The Rounds panel as data: the table's name, the headings of its columns
+/// of battles, and its rows. With no `robin` each round is one battle
+/// under "Winner" (section 10.8); a round robin's has a column per board,
+/// and its status is that of the round's summary, or the round's own
+/// (section 16.8).
+fn rounds_rows(
+    parts: Parts<'_, '_>,
+    summaries: &[RoundSummary],
+    robin: Option<&RoundRobinView<'_>>,
+) -> (&'static str, Vec<String>, Vec<RoundsRow>) {
+    let in_match = parts.in_match;
+    let Some(robin) = robin else {
+        let rows = summaries
+            .iter()
+            .map(|summary| RoundsRow {
+                round: summary.round,
+                battles: vec![Some(round_winner(in_match, summary))],
+                status: round_status(summary, parts.debug_tools),
+            })
+            .collect();
+        return ("game_over_rounds", vec![text(&WINNER).to_string()], rows);
+    };
+    let boards = robin
+        .rounds
+        .iter()
+        .map(|round| round.boards.len())
+        .max()
+        .unwrap_or(0);
+    let headings = (1..=boards)
+        .map(|board| fill(&BOARD_WINNER, &[(NUMBER, &board.to_string())]))
+        .collect();
+    let rows = robin
+        .rounds
+        .iter()
+        .map(|round| RoundsRow {
+            round: round.round,
+            battles: (0..boards)
+                .map(|index| {
+                    round.boards.get(index).map(|board| {
+                        battle_winner(
+                            in_match,
+                            Some(&board.pair),
+                            board.outcome,
+                            board.winner_team,
+                        )
+                    })
+                })
+                .collect(),
+            status: status_words(
+                summaries
+                    .iter()
+                    .find(|summary| summary.round == round.round)
+                    .map_or(round.status, |summary| summary.status),
+                parts.debug_tools,
+            ),
+        })
+        .collect();
+    ("game_over_board_rounds", headings, rows)
+}
+
+/// Sections 10.8 and 16.8: the Rounds panel: for each round the winner of
+/// its battle, or in a round robin, `robin`, of each board, and the words
 /// for a round that did not count.
-fn rounds_table(ui: &mut Ui, parts: Parts<'_, '_>, rounds: &[RoundSummary]) {
+fn rounds_table(
+    ui: &mut Ui,
+    parts: Parts<'_, '_>,
+    summaries: &[RoundSummary],
+    robin: Option<&RoundRobinView<'_>>,
+) {
     heading(ui, &ROUNDS);
-    egui::Grid::new("game_over_rounds")
-        .num_columns(3)
+    let (id, headings, rows) = rounds_rows(parts, summaries, robin);
+    egui::Grid::new(id)
+        .num_columns(headings.len() + 2)
         .spacing(Vec2::new(ITEM_SPACING_POINTS * 2.0, ITEM_SPACING_POINTS))
         .show(ui, |ui| {
             ui.label(muted(text(&ROUND)).small());
-            ui.label(muted(text(&WINNER)).small());
+            for heading in &headings {
+                ui.label(muted(heading).small());
+            }
             ui.label("");
             ui.end_row();
-            for summary in rounds {
-                ui.label(summary.round.to_string());
-                let (words, slot) = round_winner(parts.in_match, summary);
-                match slot {
-                    Some(slot) => parts.player(ui, slot, RichText::new(words)),
-                    None => {
-                        ui.label(muted(&words));
+            for row in rows {
+                ui.label(row.round.to_string());
+                for battle in row.battles {
+                    match battle {
+                        Some((words, Some(slot))) => parts.player(ui, slot, RichText::new(words)),
+                        Some((words, None)) => {
+                            ui.label(muted(&words));
+                        }
+                        None => {
+                            ui.label("");
+                        }
                     }
                 }
-                match round_status(summary, parts.debug_tools) {
+                match row.status {
                     Some(status) => {
                         ui.horizontal(|ui| alert_words(ui, status));
                     }
