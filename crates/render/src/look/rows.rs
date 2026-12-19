@@ -55,6 +55,8 @@ static PROPORTIONS: Proportions = Proportions {
     laser_width: 1.5,
     rocket_length: 8.0,
     rocket_width: 4.0,
+    shot_line_px: 2.0,
+    shot_line_ms: 150,
 };
 
 /// Sections 12.6, 12.9 and 12.12.

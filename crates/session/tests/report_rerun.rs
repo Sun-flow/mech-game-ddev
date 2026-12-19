@@ -54,38 +54,35 @@ fn pack(slot: u8, kind: UnitKind, counter: u32, centre: Vec2) -> PlannedPack {
     }
 }
 
-/// Round 1 of slot 0: a Chaff pack near the middle line (200 gold).
+/// Round 1 of slot 0: a Scout pack at the back of the zone and a Sniper
+/// (200 gold). The Scouts' bullets are the battle's projectiles, as the
+/// Sniper's shots are instant (R8.11); the battle lasts to tick 240.
 fn plan_0_round_1() -> RoundPlan {
     RoundPlan {
         packs: vec![
-            pack(0, UnitKind::Chaff, 1, in_duel_zone(0, 380, 800)),
-            pack(0, UnitKind::Sniper, 19, in_duel_zone(0, 300, 900)),
+            pack(0, UnitKind::Scout, 1, in_duel_zone(0, 100, 800)),
+            pack(0, UnitKind::Sniper, 7, in_duel_zone(0, 300, 900)),
         ],
         techs: Vec::new(),
     }
 }
 
-/// Round 1 of slot 1: a Chaff pack and a Sniper near the middle line.
+/// Round 1 of slot 1: a Scout pack at the back of the zone and a Sniper.
 fn plan_1_round_1() -> RoundPlan {
     RoundPlan {
         packs: vec![
-            pack(1, UnitKind::Chaff, 1, in_duel_zone(1, 100, 800)),
-            pack(1, UnitKind::Sniper, 19, in_duel_zone(1, 180, 900)),
+            pack(1, UnitKind::Scout, 1, in_duel_zone(1, 620, 800)),
+            pack(1, UnitKind::Sniper, 7, in_duel_zone(1, 180, 900)),
         ],
         techs: Vec::new(),
     }
 }
 
-/// Round 2 of slot `slot`: one more Sniper (the next counter is 20).
+/// Round 2 of slot `slot`: one more Sniper (the next counter is 8).
 fn plan_round_2(slot: u8) -> RoundPlan {
     let dx = if slot == 0 { 300 } else { 180 };
     RoundPlan {
-        packs: vec![pack(
-            slot,
-            UnitKind::Sniper,
-            20,
-            in_duel_zone(slot, dx, 700),
-        )],
+        packs: vec![pack(slot, UnitKind::Sniper, 8, in_duel_zone(slot, dx, 700))],
         techs: Vec::new(),
     }
 }
@@ -705,8 +702,8 @@ fn section_13_3_a_later_round_is_built_from_the_earlier_rounds() {
     let report = rerun(&request);
     assert!(report.self_consistent);
     assert_eq!(window_of(&report), expected_window(&snapshots, 30));
-    // Round 1's units are in round 2's battle: 2 x (18 + 1) + 2 more.
-    assert_eq!(report.window[0].units.len(), 40);
+    // Round 1's units are in round 2's battle: 2 x (6 + 1) + 2 more.
+    assert_eq!(report.window[0].units.len(), 16);
 }
 
 /// Section 16.9: the re-run reads a free-for-all's file by its mode, as a

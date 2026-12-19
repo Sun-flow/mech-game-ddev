@@ -49,7 +49,8 @@ Any data, example or fixture must satisfy all of these.
 8. **Tech cost for a kind = 200 + 200 x (techs already owned for that kind).**
 9. **A unit's stats = its kind's base stats with its owner's techs for that kind applied,** in purchase order.
    Nothing else changes stats at spawn.
-10. **Melee means projectile speed 0.** A kind with a minimum range has minimum range < attack range.
+10. **Melee means projectile "none", with projectile speed 0.** An instant shot (the Sniper's) also has speed 0 and is ranged.
+    A kind with a minimum range has minimum range < attack range.
 11. **HP is between 0 and max HP.** A unit with 0 HP is not alive.
     A dead unit never acts.
 12. **Gold never goes negative.** Gold at the start of round n = unspent gold + the match's gold per round x n (200 x n to start; `SPECS.md` 4.4).

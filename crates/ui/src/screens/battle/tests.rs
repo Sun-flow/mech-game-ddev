@@ -535,7 +535,7 @@ fn section_10_6_a_hovered_unit_shows_its_card() {
     for label in [
         "Shield",
         "HP 870 of 1,300",
-        "Barrier 1,640 of 2,500",
+        "Barrier 1,640 of 3,500",
         "This round",
         "dealt 120 · soaked 2,930 · kills 0",
     ] {

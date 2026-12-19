@@ -1801,8 +1801,8 @@ fn un15_the_panel_of_an_own_pack() {
     for words in [
         "Striker",
         "3 units",
-        "240",
-        "base 200",
+        "200",
+        "base 160",
         "Statistics",
         "Last round",
         "Match",
@@ -1974,7 +1974,7 @@ fn outside_the_build_phase_the_screen_draws_nothing() {
 
 /// Section 10.5 (A128): the selected packs and the pack under the pointer
 /// show range circles, each with its units' attack range counting the
-/// techs the selected-pack panel counts: Kestrel's Strikers 200 + 40 for
+/// techs the selected-pack panel counts: Kestrel's Strikers 160 + 40 for
 /// the Range she owns; her Rangers 300 + 40 once she buys Range for them
 /// this round; Halcyon's Artillery 450 with its minimum range 150, under
 /// the pointer, whose Armour leaves both alone.
@@ -1988,7 +1988,7 @@ fn a128_selected_and_hovered_packs_show_their_range_with_techs() {
     assert_eq!(selection(&harness), vec![STRIKERS]);
     assert_eq!(
         ranges(&harness),
-        vec![(STRIKERS, Fx::from_int(240), Fx::ZERO)]
+        vec![(STRIKERS, Fx::from_int(200), Fx::ZERO)]
     );
 
     let mut harness = started(|driver| {
@@ -2210,12 +2210,12 @@ fn a123_the_panel_covers_the_arena_for_the_wheel() {
 /// Section 10.5, "The shop's stat block" (Q232): resting the pointer on a
 /// shop item shows the block beside the pointer, with the kind's summary
 /// and the stats counting the local player's techs: Kestrel owns Range for
-/// the Striker, so range reads 240 beside its base 200. Off the item it
+/// the Striker, so range reads 200 beside its base 160. Off the item it
 /// goes; locked in it is not shown.
 #[test]
 fn section_10_5_the_shop_stat_block() {
     let lines = panel::stat_lines(UnitKind::Striker, &[Tech::RangeBoost]);
-    assert!(lines.contains(&("Range", "240".to_string(), Some("base 200".to_string()))));
+    assert!(lines.contains(&("Range", "200".to_string(), Some("base 160".to_string()))));
     assert!(lines.contains(&("HP", "600".to_string(), None)));
     assert!(lines.iter().all(|(name, _, _)| *name != "Min range"));
 

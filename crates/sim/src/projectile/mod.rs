@@ -4,5 +4,7 @@
 mod flight;
 mod kill_effects;
 
+pub(crate) use flight::absorb;
 pub(crate) use flight::fly_projectiles;
+pub(crate) use flight::nearest_barrier_touched;
 pub(crate) use kill_effects::process_kill_effects;

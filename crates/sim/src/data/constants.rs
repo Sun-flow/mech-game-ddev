@@ -74,8 +74,20 @@ pub struct RuleConstants {
     pub overwhelm_damage: Fx,
     /// Overwhelm: the radius in which Chaff are counted: 50.
     pub overwhelm_radius: Fx,
-    /// Overwhelm: the most Chaff counted: 10.
+    /// Overwhelm: the most Chaff counted: 6 (A167).
     pub overwhelm_max_counted: u32,
+    /// Melee splash: the fraction of the blow's damage each unit other than
+    /// the target takes: 7/10 (R8.11, A145).
+    pub melee_splash: Ratio,
+    /// Pass-through: the units a Ranger's shot can pass through: 1 (R8.8,
+    /// A147).
+    pub ranger_pass_through: u8,
+    /// Pass-through: the units a Ranger's shot can pass through when its
+    /// owner has Pierce: 3.
+    pub ranger_pass_through_with_pierce: u8,
+    /// Pass-through: the fraction of its damage a shot keeps each time it
+    /// passes through a unit: 7/10.
+    pub pass_through_damage: Ratio,
     /// Charge: the least distance from the start position: 100 (R8.11).
     pub charge_distance: Fx,
     /// Charge: the damage multiplier: 2/1.
@@ -150,7 +162,11 @@ static RULE_CONSTANTS: RuleConstants = RuleConstants {
     taunt_radius: Fx::from_int(120),
     overwhelm_damage: Fx::from_int(3),
     overwhelm_radius: Fx::from_int(50),
-    overwhelm_max_counted: 10,
+    overwhelm_max_counted: 6,
+    melee_splash: ratio(7, 10),
+    ranger_pass_through: 1,
+    ranger_pass_through_with_pierce: 3,
+    pass_through_damage: ratio(7, 10),
     charge_distance: Fx::from_int(100),
     charge_damage: ratio(2, 1),
     lifesteal: ratio(3, 10),
@@ -242,7 +258,11 @@ mod tests {
         let constants = rule_constants();
         assert_eq!(constants.overwhelm_damage, Fx::from_int(3));
         assert_eq!(constants.overwhelm_radius, Fx::from_int(50));
-        assert_eq!(constants.overwhelm_max_counted, 10);
+        assert_eq!(constants.overwhelm_max_counted, 6);
+        assert_eq!(constants.melee_splash, ratio(7, 10));
+        assert_eq!(constants.ranger_pass_through, 1);
+        assert_eq!(constants.ranger_pass_through_with_pierce, 3);
+        assert_eq!(constants.pass_through_damage, ratio(7, 10));
         assert_eq!(constants.charge_distance, Fx::from_int(100));
         assert_eq!(constants.charge_damage, ratio(2, 1));
         assert_eq!(constants.lifesteal, ratio(3, 10));
