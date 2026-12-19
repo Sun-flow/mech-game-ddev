@@ -3,7 +3,7 @@
 use sim::data::pack;
 use sim::rules::{RoundOutcome, round_result};
 use sim::state::{BattleStatus, TickFrame, step};
-use sim::{BattleEvent, UnitKind};
+use sim::{BattleEvent, Fx, UnitKind};
 
 use super::army::{Side, build_battle};
 
@@ -133,7 +133,7 @@ pub struct BattleResult {
 }
 
 /// Raw `Fx` units per whole HP.
-const ONE: i64 = 1 << 16;
+const ONE: i64 = Fx::ONE.raw() as i64;
 
 /// Runs a battle between `a` and `b` to its end.
 pub fn run_battle(a: &Side, b: &Side, a_slot: u8, walls: u8, seed: u64) -> BattleResult {
