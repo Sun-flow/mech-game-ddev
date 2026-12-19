@@ -426,107 +426,89 @@ fn choice_group(
     picked
 }
 
+/// One question answered with one of a list: the choice group of `names`,
+/// one for each of `values` in the same order, with `answer` shown as the
+/// chosen one and the player's pick put into it. `unsure` adds a last
+/// choice that stands for no answer and is the chosen one while there is
+/// none ("Not sure"). The form's four lists are drawn with it.
+fn answer_group<T: Copy + PartialEq>(
+    ui: &mut Ui,
+    group: &mut Group,
+    (names, values): (&[TextEntry], &[T]),
+    answer: &mut Option<T>,
+    unsure: Option<&TextEntry>,
+    look: GroupLook<'_>,
+) {
+    let mut words: Vec<String> = names.iter().map(|name| text(name).to_string()).collect();
+    words.extend(unsure.map(|name| text(name).to_string()));
+    let held = answer.and_then(|answer| values.iter().position(|each| *each == answer));
+    let chosen = if unsure.is_some() {
+        Some(held.unwrap_or(values.len()))
+    } else {
+        held
+    };
+    if let Some(index) = choice_group(ui, group, &words, &words, chosen, look) {
+        *answer = values.get(index).copied();
+    }
+}
+
 /// About, How bad, Where, How often and the ratings.
 fn draw_choices(ui: &mut Ui, state: &mut State) {
     // About: the four problems, then the five kinds of feedback, one group.
     group_label(ui, &ABOUT);
-    let kinds: Vec<String> = KIND_NAMES
-        .iter()
-        .map(|name| text(name).to_string())
-        .collect();
-    let chosen = state
-        .answers
-        .kind
-        .and_then(|kind| FeedbackKind::ALL.iter().position(|each| *each == kind));
     let feel = FeedbackKind::ALL
         .iter()
         .position(|kind| *kind == FeedbackKind::Feel)
         .unwrap_or(0);
-    if let Some(index) = choice_group(
+    answer_group(
         ui,
         &mut state.about,
-        &kinds,
-        &kinds,
-        chosen,
+        (&KIND_NAMES, &FeedbackKind::ALL),
+        &mut state.answers.kind,
+        None,
         GroupLook {
             rows: &[(0, text(&PROBLEMS)), (PROBLEM_COUNT, text(&FEEDBACK))],
             hint: Some((feel, text(&FEEL_HINT))),
         },
-    ) {
-        state.answers.kind = FeedbackKind::ALL.get(index).copied();
-    }
+    );
     let problem = is_problem(state.answers.kind);
     ui.add_space(ITEM_SPACING_POINTS);
 
     // How bad and How often: only for the four problems.
     ui.add_enabled_ui(problem, |ui| {
         group_label(ui, &HOW_BAD);
-        let mut names: Vec<String> = SEVERITY_NAMES
-            .iter()
-            .map(|name| text(name).to_string())
-            .collect();
-        names.push(text(&NOT_SURE).to_string());
-        let chosen = Some(
-            state
-                .answers
-                .severity
-                .and_then(|severity| Severity::ALL.iter().position(|each| *each == severity))
-                .unwrap_or(NOT_SURE_INDEX),
-        );
-        if let Some(index) = choice_group(
+        answer_group(
             ui,
             &mut state.how_bad,
-            &names,
-            &names,
-            chosen,
+            (&SEVERITY_NAMES, &Severity::ALL),
+            &mut state.answers.severity,
+            Some(&NOT_SURE),
             GroupLook::default(),
-        ) {
-            state.answers.severity = Severity::ALL.get(index).copied();
-        }
+        );
     });
     ui.add_space(ITEM_SPACING_POINTS);
 
     group_label(ui, &WHERE);
-    let names: Vec<String> = SCREEN_NAMES
-        .iter()
-        .map(|name| text(name).to_string())
-        .collect();
-    let chosen = state
-        .answers
-        .screen
-        .and_then(|screen| FeedbackScreen::ALL.iter().position(|each| *each == screen));
-    if let Some(index) = choice_group(
+    answer_group(
         ui,
         &mut state.place,
-        &names,
-        &names,
-        chosen,
+        (&SCREEN_NAMES, &FeedbackScreen::ALL),
+        &mut state.answers.screen,
+        None,
         GroupLook::default(),
-    ) {
-        state.answers.screen = FeedbackScreen::ALL.get(index).copied();
-    }
+    );
     ui.add_space(ITEM_SPACING_POINTS);
 
     ui.add_enabled_ui(problem, |ui| {
         group_label(ui, &HOW_OFTEN);
-        let names: Vec<String> = REPEATS_NAMES
-            .iter()
-            .map(|name| text(name).to_string())
-            .collect();
-        let chosen = state
-            .answers
-            .repeats
-            .and_then(|repeats| Repeats::ALL.iter().position(|each| *each == repeats));
-        if let Some(index) = choice_group(
+        answer_group(
             ui,
             &mut state.how_often,
-            &names,
-            &names,
-            chosen,
+            (&REPEATS_NAMES, &Repeats::ALL),
+            &mut state.answers.repeats,
+            None,
             GroupLook::default(),
-        ) {
-            state.answers.repeats = Repeats::ALL.get(index).copied();
-        }
+        );
     });
     ui.add_space(ITEM_SPACING_POINTS);
 
