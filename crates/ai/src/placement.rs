@@ -33,14 +33,37 @@ struct Zone {
 }
 
 impl Zone {
+    /// The zone with the ends `xs` and `ys` along the world's x and y. A
+    /// zone as long one way as the other counts as longer along y, as R8.34
+    /// is written.
+    fn new(xs: (i64, i64), ys: (i64, i64)) -> Zone {
+        let long_is_x = xs.1 - xs.0 > ys.1 - ys.0;
+        let ((short0, short1), (long0, long1)) = by_sides(long_is_x, (xs, ys));
+        Zone {
+            short0,
+            short1,
+            long0,
+            long1,
+            long_is_x,
+        }
+    }
+
     /// The world point of the position `short` along the shorter side and
     /// `long` along the longer side.
-    fn world(&self, (short, long): (i64, i64)) -> (i64, i64) {
-        if self.long_is_x {
-            (long, short)
-        } else {
-            (short, long)
-        }
+    fn world(&self, position: (i64, i64)) -> (i64, i64) {
+        by_sides(self.long_is_x, position)
+    }
+}
+
+/// A pair given along the world's x and y, read along a zone's shorter and
+/// longer side (section 16.2), or one given along the sides read along x
+/// and y: as it is when the longer side lies along y, the other way round
+/// when it lies along x.
+fn by_sides<T>(long_is_x: bool, (first, second): (T, T)) -> (T, T) {
+    if long_is_x {
+        (second, first)
+    } else {
+        (first, second)
     }
 }
 
@@ -61,15 +84,8 @@ pub(crate) fn find_position(
     let zone = deploy_zone(state, slot)?;
     let row = pack(kind);
     // R8.34's hw and hh, read along the zone's sides like its x and y.
-    let (half_short, half_long) = {
-        let half_width = half_rounded_up(row.width);
-        let half_height = half_rounded_up(row.height);
-        if zone.long_is_x {
-            (half_height, half_width)
-        } else {
-            (half_width, half_height)
-        }
-    };
+    let half_box = (half_rounded_up(row.width), half_rounded_up(row.height));
+    let (half_short, half_long) = by_sides(zone.long_is_x, half_box);
     let is_valid = |position: (i64, i64)| {
         let (x, y) = zone.world(position);
         whole_point(x, y)
@@ -81,34 +97,17 @@ pub(crate) fn find_position(
 }
 
 /// The deploy zone of the seat of `slot`, its edges rounded down to whole
-/// numbers (every zone of section 12.5 is whole already). A zone as long one
-/// way as the other counts as longer along y, as R8.34 is written.
+/// numbers (every zone of section 12.5 is whole already).
 fn deploy_zone(state: &MatchState, slot: Slot) -> Option<Zone> {
     let seat = layout(state.layout)
         .seats
         .iter()
         .find(|seat| seat.slot == slot)?;
     let Rect { min, max } = seat.deploy_zone;
-    let (x0, x1) = (whole_part(min.x), whole_part(max.x));
-    let (y0, y1) = (whole_part(min.y), whole_part(max.y));
-    let long_is_x = x1 - x0 > y1 - y0;
-    Some(if long_is_x {
-        Zone {
-            short0: y0,
-            short1: y1,
-            long0: x0,
-            long1: x1,
-            long_is_x,
-        }
-    } else {
-        Zone {
-            short0: x0,
-            short1: x1,
-            long0: y0,
-            long1: y1,
-            long_is_x,
-        }
-    })
+    Some(Zone::new(
+        (whole_part(min.x), whole_part(max.x)),
+        (whole_part(min.y), whole_part(max.y)),
+    ))
 }
 
 /// The whole number at or below `value`.
@@ -185,24 +184,36 @@ mod tests {
         }
     }
 
-    /// A duel without walls in round 2 in which the AI placed `packs` of
-    /// `kind` at `centres` in round 1.
-    fn duel_with(kind: UnitKind, centres: &[Vec2]) -> MatchState {
-        let mut state = new_match(LayoutId::Duel, WallLayoutId::NONE);
+    /// A pack of `kind` that the player in `slot` placed at `centre` in
+    /// round 1, not rotated, whose first unit has `counter`.
+    fn placed(slot: Slot, kind: UnitKind, centre: Vec2, counter: u32) -> PlacedPack {
+        PlacedPack {
+            kind,
+            centre,
+            rotated: false,
+            first_unit_id: UnitId::from_parts(slot, counter),
+            round: 1,
+        }
+    }
+
+    /// A match on `layout` without walls in round 2 in which the player in
+    /// `slot` placed packs of `kind` at `centres` in round 1.
+    fn match_with(layout: LayoutId, slot: Slot, kind: UnitKind, centres: &[Vec2]) -> MatchState {
+        let mut state = new_match(layout, WallLayoutId::NONE);
         state.round = 2;
-        let player = state.player_mut(AI).expect("the AI has a seat");
+        let player = state.player_mut(slot).expect("the AI has a seat");
         player.packs = centres
             .iter()
             .zip(1u32..)
-            .map(|(&centre, index)| PlacedPack {
-                kind,
-                centre,
-                rotated: false,
-                first_unit_id: UnitId::from_parts(AI, 100 * index),
-                round: 1,
-            })
+            .map(|(&centre, index)| placed(slot, kind, centre, 100 * index))
             .collect();
         state
+    }
+
+    /// A duel without walls in round 2 in which the AI placed packs of
+    /// `kind` at `centres` in round 1.
+    fn duel_with(kind: UnitKind, centres: &[Vec2]) -> MatchState {
+        match_with(LayoutId::Duel, AI, kind, centres)
     }
 
     /// The Dragoon column of x 1,008.75 to 1,151.25, y 0 to 2,520: 84 packs
@@ -213,20 +224,32 @@ mod tests {
         duel_with(UnitKind::Dragoon, &centres)
     }
 
-    /// `sim`'s generator as R8.31 seeds the AI's for match 1, round 2,
-    /// slot 1, after `skipped` values.
-    fn reference_after(skipped: usize) -> Rng {
-        let mut rng = Rng::from_seed(ai_seed(&MATCH, 2, AI.0));
+    /// `sim`'s generator as R8.31 seeds the AI's for match 1, round 2 and
+    /// `slot`, after `skipped` values.
+    fn reference_of(slot: Slot, skipped: usize) -> Rng {
+        let mut rng = Rng::from_seed(ai_seed(&MATCH, 2, slot.0));
         for _ in 0..skipped {
             rng.next_u64();
         }
         rng
     }
 
-    /// Asserts that `draws` has drawn `count` values.
-    fn assert_drawn(draws: &mut Draws, count: usize) {
-        let expected = reference_after(count).next_u64() % u64::MAX;
+    /// The generator of the AI in slot 1 after `skipped` values.
+    fn reference_after(skipped: usize) -> Rng {
+        reference_of(AI, skipped)
+    }
+
+    /// Asserts that `draws`, those of the AI in `slot`, has drawn `count`
+    /// values.
+    fn assert_drawn_by(slot: Slot, draws: &mut Draws, count: usize) {
+        let expected = reference_of(slot, count).next_u64() % u64::MAX;
         assert_eq!(draws.below(u64::MAX), Some(expected), "{count} draws");
+    }
+
+    /// Asserts that `draws`, those of the AI in slot 1, has drawn `count`
+    /// values.
+    fn assert_drawn(draws: &mut Draws, count: usize) {
+        assert_drawn_by(AI, draws, count);
     }
 
     fn draws() -> Draws {
@@ -306,13 +329,9 @@ mod tests {
         // have given (730, 50) instead.
         let mut state = dragoon_column();
         let player = state.player_mut(AI).expect("the AI has a seat");
-        player.packs.push(PlacedPack {
-            kind: UnitKind::Sentinel,
-            centre: point(765, 20),
-            rotated: false,
-            first_unit_id: UnitId::from_parts(AI, 9_000),
-            round: 1,
-        });
+        player
+            .packs
+            .push(placed(AI, UnitKind::Sentinel, point(765, 20), 9_000));
         let found = find_position(&state, AI, &[], UnitKind::Sniper, &mut draws());
         assert_eq!(found, Some(point(820, 10)));
     }
@@ -336,21 +355,7 @@ mod tests {
     /// A free-for-all without walls in round 2 in which the player in
     /// `slot` placed packs of `kind` at `centres` in round 1.
     fn ffa_4_with(slot: Slot, kind: UnitKind, centres: &[Vec2]) -> MatchState {
-        let mut state = new_match(LayoutId::Ffa4, WallLayoutId::NONE);
-        state.round = 2;
-        let player = state.player_mut(slot).expect("the AI has a seat");
-        player.packs = centres
-            .iter()
-            .zip(1u32..)
-            .map(|(&centre, index)| PlacedPack {
-                kind,
-                centre,
-                rotated: false,
-                first_unit_id: UnitId::from_parts(slot, 100 * index),
-                round: 1,
-            })
-            .collect();
-        state
+        match_with(LayoutId::Ffa4, slot, kind, centres)
     }
 
     /// Section 16.2: "R8.34 places a pack along the zone's longer side and
@@ -365,7 +370,7 @@ mod tests {
         // side, y = (y0 + y1) / 2 + `value % 101` - 50; the second the place
         // along the longer side, x = 630 + 37 + `value % (1,620 - 74 + 1)`.
         for (slot, middle_y) in [(Slot(0), 2_565), (Slot(2), 315)] {
-            let mut reference = Rng::from_seed(ai_seed(&MATCH, 2, slot.0));
+            let mut reference = reference_of(slot, 0);
             let short_value = i32::try_from(reference.next_u64() % 101).unwrap();
             let long_value = i32::try_from(reference.next_u64() % 1_547).unwrap();
             let mut draws = Draws::for_round(&MATCH, 2, slot);
@@ -383,7 +388,7 @@ mod tests {
     fn section_16_2_a_zone_longer_along_y_keeps_r8_34_as_written() {
         // Chaff: hh = 18, so y = 630 + 18 + `value % (1,620 - 36 + 1)`.
         for (slot, middle_x) in [(Slot(1), 315), (Slot(3), 2_565)] {
-            let mut reference = Rng::from_seed(ai_seed(&MATCH, 2, slot.0));
+            let mut reference = reference_of(slot, 0);
             let x_value = i32::try_from(reference.next_u64() % 101).unwrap();
             let y_value = i32::try_from(reference.next_u64() % 1_585).unwrap();
             let state = ffa_4_with(slot, UnitKind::Chaff, &[]);
@@ -415,15 +420,7 @@ mod tests {
         // free. Scanning x for each y would have given (730, 2,260).
         assert_eq!(found, Some(point(640, 2_300)));
         // Twenty failed tries drew 40 values first.
-        let mut reference = Rng::from_seed(ai_seed(&MATCH, 2, 0));
-        for _ in 0..40 {
-            reference.next_u64();
-        }
-        assert_eq!(
-            draws.below(u64::MAX),
-            Some(reference.next_u64() % u64::MAX),
-            "40 draws"
-        );
+        assert_drawn_by(Slot(0), &mut draws, 40);
     }
 
     /// Section 16.2: "For the duel, whose zones are longer along y, this is
