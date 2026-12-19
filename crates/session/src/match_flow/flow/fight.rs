@@ -323,26 +323,26 @@ impl Match {
     /// order. `nonces` holds the nonce of every plan applied this round,
     /// with its player, in slot order.
     ///
-    /// In a round robin there is one board per pair of the round, each
-    /// from that pair's two players and its own seed (R16.6). In every
-    /// other mode there is the one battle of every player who is not out,
-    /// from the round seed of R7.9, as board 0 (section 16.5).
+    /// The round's boards are those of [`Match::boards_of_round`]. A
+    /// board of a pair is created from that pair's two players and its own
+    /// seed (R16.6). The one board of every other mode is the battle of
+    /// every player who is not out, from the round seed of R7.9.
     fn create_boards(&self, round: u32, attempt: u8, nonces: &[(Slot, Nonce)]) -> Vec<Board> {
-        if self.is_round_robin() {
-            return self
-                .robin
-                .pairs
-                .iter()
-                .map(|pair| {
-                    let (seed, battle) =
-                        create_board(&self.state, &self.match_id, attempt, pair, nonces);
-                    Board::new(pair.board, Some(*pair), seed, battle)
-                })
-                .collect();
-        }
-        let in_slot_order: Vec<Nonce> = nonces.iter().map(|(_, nonce)| *nonce).collect();
-        let seed = round_seed(&self.match_id, round, attempt, &in_slot_order);
-        vec![Board::new(0, None, seed, create_battle(&self.state, seed))]
+        self.boards_of_round()
+            .into_iter()
+            .map(|(number, pair)| {
+                let (seed, battle) = match &pair {
+                    Some(pair) => create_board(&self.state, &self.match_id, attempt, pair, nonces),
+                    None => {
+                        let in_slot_order: Vec<Nonce> =
+                            nonces.iter().map(|(_, nonce)| *nonce).collect();
+                        let seed = round_seed(&self.match_id, round, attempt, &in_slot_order);
+                        (seed, create_battle(&self.state, seed))
+                    }
+                };
+                Board::new(number, pair, seed, battle)
+            })
+            .collect()
     }
 
     /// R7.9, R8.14 and R16.6: creates the battles of `round` from the

@@ -78,6 +78,28 @@ impl Match {
         );
     }
 
+    /// The boards of the round the match is in, in board order, each with
+    /// its number and who fights on it. In a round robin there is one per
+    /// pair of the round, numbered as the pairs are and known from the
+    /// start of the build phase (R16.4); in every other mode there is the
+    /// one board 0, which every player fights on (section 16.5).
+    ///
+    /// The one place that says which boards a mode's round has: the
+    /// battles are created from it ([`Match::begin_battle`]), and the
+    /// network side expects digests for these boards
+    /// ([`Match::snap`]).
+    pub(super) fn boards_of_round(&self) -> Vec<(u8, Option<PairingBoard>)> {
+        if self.is_round_robin() {
+            self.robin
+                .pairs
+                .iter()
+                .map(|pair| (pair.board, Some(*pair)))
+                .collect()
+        } else {
+            vec![(0, None)]
+        }
+    }
+
     /// R16.4: "a battle is fought when its round's boards were created ...
     /// and a round that is replayed is one battle": the round's pairs are
     /// each other's recent opponents from now on. Called as the boards of

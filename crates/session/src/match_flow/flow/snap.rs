@@ -200,11 +200,11 @@ impl Match {
                     out: self.is_out(player.slot),
                 })
                 .collect(),
-            boards: if self.is_round_robin() {
-                self.robin.pairs.iter().map(|pair| pair.board).collect()
-            } else {
-                vec![0]
-            },
+            boards: self
+                .boards_of_round()
+                .into_iter()
+                .map(|(number, _)| number)
+                .collect(),
             longest_battle_ticks: self.state.rules.longest_battle_ticks,
         }
     }
