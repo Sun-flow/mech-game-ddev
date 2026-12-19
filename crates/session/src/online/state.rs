@@ -118,6 +118,13 @@ impl Host {
             .iter()
             .filter_map(|peer| Some((peer.slot?, peer)))
     }
+
+    /// The host's end of `connection`, if it holds it.
+    pub(super) fn peer_mut(&mut self, connection: ConnectionId) -> Option<&mut Peer> {
+        self.peers
+            .iter_mut()
+            .find(|peer| peer.connection == connection)
+    }
 }
 
 /// One connection of the host.

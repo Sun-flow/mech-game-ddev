@@ -78,14 +78,7 @@ impl Loss {
 
     /// The reason the match file and the `forfeit` event record.
     fn out_reason(self) -> OutReason {
-        match self {
-            Loss::Closed | Loss::TimedOut | Loss::Silent | Loss::TurnedAway => {
-                OutReason::ConnectionLost
-            }
-            Loss::Left => OutReason::Left,
-            Loss::Offence { .. } => OutReason::ProtocolError,
-            Loss::Overdue => OutReason::Overdue,
-        }
+        super::out_reason(self.gone_reason())
     }
 
     /// The code the host closes the connection with, unless the transport
@@ -256,11 +249,7 @@ pub(super) fn message(
     let Link::Host(host) = &mut online.link else {
         return;
     };
-    let Some(peer) = host
-        .peers
-        .iter_mut()
-        .find(|peer| peer.connection == connection)
-    else {
+    let Some(peer) = host.peer_mut(connection) else {
         return;
     };
     peer.line.heard_ms = now_ms;
@@ -317,13 +306,7 @@ pub(super) fn message(
             CloseCode::ProtocolError,
             "a host-only type from a client",
         ),
-        Message::Ping(ping) => {
-            let pong = Message::Pong(wire::Pong {
-                from: FROM_HOST,
-                n: ping.n,
-            });
-            post::send(session, connection, &pong);
-        }
+        Message::Ping(ping) => post::pong(session, connection, FROM_HOST, ping.n),
         Message::Pong(pong) => peer.line.answered(pong.n, now_ms),
         Message::Leave(_) => lose(online, session, connection, Loss::Left),
         Message::Chat(chat) => {
@@ -437,11 +420,7 @@ fn first_message(
     let Link::Host(host) = &mut online.link else {
         return;
     };
-    if let Some(peer) = host
-        .peers
-        .iter_mut()
-        .find(|peer| peer.connection == connection)
-    {
+    if let Some(peer) = host.peer_mut(connection) {
         peer.slot = Some(slot);
         // "From Welcome on, each side of a connection sends Ping every 2 s".
         peer.line = Line::open(peer.line.path, session.now_ms);
@@ -463,7 +442,7 @@ fn refuse(session: &mut Session, connection: ConnectionId, reason: RefuseReason)
 /// Section 7.3: answers a connection that arrives while this client hosts
 /// no lobby any more with `Refuse` 4, "the host closed the lobby", and
 /// closes it.
-pub(super) fn turn_away(session: &mut Session, connection: ConnectionId) {
+pub(in crate::online) fn turn_away(session: &mut Session, connection: ConnectionId) {
     refuse(session, connection, RefuseReason::LobbyClosed);
     post::close(session, connection, CloseCode::Normal);
 }

@@ -4,7 +4,8 @@
 use net::TransportEvent;
 use protocol::event::EventKind;
 use protocol::invite::encode_invite;
-use protocol::message::encode_message;
+use protocol::match_file::OutReason;
+use protocol::message::{GoneReason, encode_message};
 
 use super::state::{Host, Link, Online, Watch};
 use crate::match_flow::{self, MatchSnap, snapshot};
@@ -13,10 +14,24 @@ use crate::session::Session;
 
 pub(super) mod client;
 mod confirm;
-mod host;
+pub(super) mod host;
 mod judge;
 pub(super) mod post;
 mod timing;
+
+/// Section 7.6: the reason the match file and the `forfeit` event record
+/// for a player who is gone for the reason `Gone` gives. The host records
+/// it for a player it tells the others is gone ([`host::lose`]), and a
+/// client for a player the host tells it is gone ([`client`]), so every
+/// client's match file says the same.
+fn out_reason(gone: GoneReason) -> OutReason {
+    match gone {
+        GoneReason::Left => OutReason::Left,
+        GoneReason::ConnectionLost => OutReason::ConnectionLost,
+        GoneReason::Overdue => OutReason::Overdue,
+        GoneReason::ProtocolError => OutReason::ProtocolError,
+    }
+}
 
 /// Section 5.4, step 2, coming in: takes what arrived from the transport, in
 /// order. Bytes from the network are never trusted and never panic (R5.5): a
@@ -201,14 +216,10 @@ fn transport_event(online: &mut Online, session: &mut Session, event: TransportE
         }
         TransportEvent::PathChanged { connection, path } => {
             let player = match &mut online.link {
-                Link::Host(host) => host
-                    .peers
-                    .iter_mut()
-                    .find(|peer| peer.connection == connection)
-                    .map(|peer| {
-                        peer.line.path = path;
-                        peer.slot
-                    }),
+                Link::Host(host) => host.peer_mut(connection).map(|peer| {
+                    peer.line.path = path;
+                    peer.slot
+                }),
                 Link::Client(client) if client.connection == Some(connection) => {
                     client.line.path = path;
                     Some(Some(sim::Slot(0)))
