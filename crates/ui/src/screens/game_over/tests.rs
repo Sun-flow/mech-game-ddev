@@ -18,8 +18,8 @@ use sim::{
 use super::*;
 use crate::Screen;
 use crate::base::access::harness::{
-    Driven, at_top_centre, click, driven_harness, focused_label, shows, shows_part, stops,
-    with_debug_tools,
+    Driven, at_top_centre, click, commands, driven_harness, focused_label, requests, shows,
+    shows_part, stops, with_debug_tools,
 };
 use crate::base::access::harness::{
     Fixture, LargerMatch, SampleMatch, arrow_walk_across, arrow_walk_showing, ban_phase,
@@ -224,10 +224,6 @@ fn tab_to(harness: &mut egui_kittest::Harness<'_, Shown>, label: &str) {
         press(harness, Modifiers::NONE, Key::Tab);
     }
     panic!("Tab never reached `{label}`");
-}
-
-fn commands(harness: &egui_kittest::Harness<'_, Shown>) -> Vec<Command> {
-    harness.state().state.commands.clone()
 }
 
 // ---------------------------------------------------------------------------
@@ -900,10 +896,7 @@ fn section_10_8_save_settings_and_main_menu() {
     );
     let mut harness = driven_harness(&view, Fixture::default(), show);
     click(&mut harness, "Save match file");
-    assert_eq!(
-        harness.state().state.requests,
-        vec![AppRequest::KeepMatchFile]
-    );
+    assert_eq!(requests(&harness), vec![AppRequest::KeepMatchFile]);
     click(&mut harness, "Settings");
     assert_eq!(
         harness.state().state.screens,
@@ -1186,7 +1179,7 @@ fn nothing_outside_game_over() {
     harness.run_ok();
     assert!(!shows(&harness, "Match over"));
     assert!(commands(&harness).is_empty());
-    assert!(harness.state().state.requests.is_empty());
+    assert!(requests(&harness).is_empty());
 }
 
 // ---------------------------------------------------------------------------

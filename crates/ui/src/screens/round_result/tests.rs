@@ -15,7 +15,7 @@ use sim::{BattleState, Fx, LpLoss, PackId, RoundOutcome, RoundResult, Slot, Team
 
 use super::*;
 use crate::base::access::harness::{
-    Fixture, LargerMatch, SampleMatch, arrow_walk_showing, check_screen, click, press,
+    Fixture, LargerMatch, SampleMatch, arrow_walk_showing, check_screen, click, commands, press,
 };
 use crate::base::access::harness::{
     check_screen_with_debug_tools, driven_harness, focused_label, shows, shows_part, stops,
@@ -539,7 +539,7 @@ fn r7_22_checking() {
         "Continue is disabled"
     );
     click(&mut harness, "Continue");
-    assert!(harness.state().state.commands.is_empty());
+    assert!(commands(&harness).is_empty());
 }
 
 /// Sections 10.7, 10.1 and R7.22 (Q203), "Checking" without the debug
@@ -577,7 +577,7 @@ fn q203_checking_without_the_debug_tools() {
         "Continue is disabled"
     );
     click(&mut harness, "Continue");
-    assert!(harness.state().state.commands.is_empty());
+    assert!(commands(&harness).is_empty());
 }
 
 /// Section 10.7, "Not verified" (R7.12), with the debug tools on: the
@@ -818,7 +818,7 @@ fn r7_22_continue_is_sent_once() {
     press(&mut harness, Modifiers::NONE, Key::Space);
     press(&mut harness, Modifiers::NONE, Key::Enter);
     click(&mut harness, "Continue");
-    assert_eq!(harness.state().state.commands, [Command::Continue]);
+    assert_eq!(commands(&harness), [Command::Continue]);
 }
 
 /// Section 10.7, "Done" (R7.22): "Waiting for the host..." in place of the
@@ -892,7 +892,7 @@ fn ui10_the_chart_by_keyboard() {
         Some("Damage this round"),
         "the keys stay inside"
     );
-    assert!(harness.state().state.commands.is_empty());
+    assert!(commands(&harness).is_empty());
 }
 
 /// R11.8 (b) with section 10.1 and UI10: inside the chart Up and Down reach

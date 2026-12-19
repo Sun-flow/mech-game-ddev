@@ -17,8 +17,8 @@ use sim::{BattleEvent, BattleState, Fx, PlacedPack, Slot, UnitId, Vec2};
 use super::*;
 use crate::base::access::harness::{
     Driven, Fixture, LargerMatch, SampleMatch, arrow_walk_across, check_screen,
-    check_screen_with_debug_tools, chord, click, drive, driven_harness, focused_label, press,
-    shows, shows_part, stops, with_debug_tools,
+    check_screen_with_debug_tools, chord, click, commands, drive, driven_harness, focused_label,
+    press, shows, shows_part, stops, with_debug_tools,
 };
 use crate::base::context::ScreenContext;
 use crate::base::pieces::{ChatState, show_chat};
@@ -398,7 +398,7 @@ fn r7_18_the_speed_control() {
     harness.state_mut().state.actions = vec![Action::BattleSpeedDown];
     harness.run_ok();
     assert_eq!(
-        harness.state().state.commands,
+        commands(&harness),
         [
             Command::SetSpeed(BattleSpeed::X4),
             Command::SetSpeed(BattleSpeed::X4),
@@ -421,10 +421,7 @@ fn section_10_1_the_speed_buttons_by_keyboard() {
     press(&mut harness, Modifiers::NONE, Key::ArrowRight);
     assert_eq!(focused_label(&harness).as_deref(), Some("4x"));
     press(&mut harness, Modifiers::NONE, Key::Enter);
-    assert_eq!(
-        harness.state().state.commands,
-        [Command::SetSpeed(BattleSpeed::X4)]
-    );
+    assert_eq!(commands(&harness), [Command::SetSpeed(BattleSpeed::X4)]);
 }
 
 /// Section 10.6 (Q301): each speed button's tooltip names the keys of
@@ -509,7 +506,7 @@ fn section_10_6_no_speed_control_in_the_sandbox() {
     assert!(stops(&mut harness).is_empty());
     harness.state_mut().state.actions = vec![Action::BattleSpeedUp];
     harness.run_ok();
-    assert!(harness.state().state.commands.is_empty());
+    assert!(commands(&harness).is_empty());
 }
 
 /// Section 10.6: a hovered unit shows a card with its kind, HP of maximum,

@@ -11,8 +11,9 @@ use sim::data::{UnitKind, packs};
 
 use super::*;
 use crate::base::access::harness::{
-    Fixture, SampleMatch, arrow_walk_across, at_top_centre, check_screen, click, driven_harness,
-    focused_label, painted_texts, press, shows, shows_part, shows_warning, stops, warning_signs,
+    Fixture, SampleMatch, arrow_walk_across, at_top_centre, check_screen, click, commands,
+    driven_harness, focused_label, painted_texts, press, shows, shows_part, shows_warning, stops,
+    warning_signs,
 };
 
 // ---------------------------------------------------------------------------
@@ -257,7 +258,7 @@ fn section_10_4_space_or_enter_toggles_a_ban() {
     press(&mut harness, Modifiers::NONE, Key::ArrowRight);
     press(&mut harness, Modifiers::NONE, Key::Enter);
     assert_eq!(
-        harness.state().state.commands,
+        commands(&harness),
         [
             Command::ToggleBan(UnitKind::Chaff),
             Command::ToggleBan(UnitKind::Skirmisher)
@@ -277,13 +278,10 @@ fn section_10_4_a_third_pick_is_refused() {
     assert!(shows(&harness, "Sniper, BANNED"));
     assert!(shows(&harness, "Your bans: 2 / 2"));
     click(&mut harness, "Striker, Tier 2");
-    assert!(harness.state().state.commands.is_empty());
+    assert!(commands(&harness).is_empty());
     assert!(shows(&harness, "You can ban 2"));
     click(&mut harness, "Sniper, BANNED");
-    assert_eq!(
-        harness.state().state.commands,
-        [Command::ToggleBan(UnitKind::Sniper)]
-    );
+    assert_eq!(commands(&harness), [Command::ToggleBan(UnitKind::Sniper)]);
     assert!(
         !shows(&harness, "You can ban 2"),
         "an accepted toggle clears it"
@@ -302,7 +300,7 @@ fn section_10_4_confirm_bans() {
     press(&mut harness, Modifiers::NONE, Key::Tab);
     assert_eq!(focused_label(&harness).as_deref(), Some("Confirm bans"));
     press(&mut harness, Modifiers::NONE, Key::Enter);
-    assert_eq!(harness.state().state.commands, [Command::ConfirmBans]);
+    assert_eq!(commands(&harness), [Command::ConfirmBans]);
 }
 
 /// Section 10.4, Confirmed: the cards lock and Confirm bans with them; the
@@ -320,7 +318,7 @@ fn section_10_4_confirmed_locks_the_cards() {
     assert!(shows(&harness, "Waiting for the other player"));
     assert!(shows(&harness, "Berserker, BANNED"));
     click(&mut harness, "Chaff, Tier 1");
-    assert!(harness.state().state.commands.is_empty());
+    assert!(commands(&harness).is_empty());
 }
 
 /// Section 10.4 and 10.1 (Q194): Draft/ban has no match top bar, so no LP
