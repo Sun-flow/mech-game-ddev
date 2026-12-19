@@ -7,8 +7,8 @@ use egui_kittest::kittest::{NodeT, Queryable};
 
 use super::*;
 use crate::base::access::harness::{
-    Checks, Fixture, check_screen_with, driven_harness, focused_label, menu_view, press, requests,
-    shows, shows_part, stops,
+    Checks, Fixture, check_screen_with, click, driven_harness, focused_label, menu_view, press,
+    requests, shows, shows_part, stops,
 };
 use crate::base::context::ScreenRequest;
 
@@ -239,8 +239,7 @@ fn section_10_16_enter_on_a_row_and_watch_watch_it() {
         requests(&harness),
         [AppRequest::ListReplays, watch_first.clone()]
     );
-    harness.get_by_label("Watch").click();
-    harness.run_ok();
+    click(&mut harness, "Watch");
     assert_eq!(
         requests(&harness),
         [AppRequest::ListReplays, watch_first.clone(), watch_first]
@@ -252,8 +251,7 @@ fn section_10_16_enter_on_a_row_and_watch_watch_it() {
 fn section_10_16_a_click_chooses_and_a_double_click_watches() {
     let view = menu_view();
     let mut harness = driven_harness(&view, fixture_with(mockup_rows()), show);
-    harness.get_by_label(SECOND).click();
-    harness.run_ok();
+    click(&mut harness, SECOND);
     assert_eq!(
         harness.state().state.state.chosen(),
         Some(("match-20261212-204000-0a000002.mgm", true))
@@ -266,10 +264,8 @@ fn section_10_16_a_click_chooses_and_a_double_click_watches() {
     harness
         .ctx
         .options_mut(|options| options.input_options.max_double_click_delay = 60.0);
-    harness.get_by_label(FIRST_RECENT).click();
-    harness.run_ok();
-    harness.get_by_label(FIRST_RECENT).click();
-    harness.run_ok();
+    click(&mut harness, FIRST_RECENT);
+    click(&mut harness, FIRST_RECENT);
     assert_eq!(
         requests(&harness).last(),
         Some(&AppRequest::WatchReplay {
@@ -285,21 +281,17 @@ fn section_10_16_a_click_chooses_and_a_double_click_watches() {
 fn section_10_16_save_open_data_folder_and_back() {
     let view = menu_view();
     let mut harness = driven_harness(&view, fixture_with(mockup_rows()), show);
-    harness.get_by_label(FIRST_RECENT).click();
-    harness.run_ok();
-    harness.get_by_label("Save").click();
-    harness.run_ok();
+    click(&mut harness, FIRST_RECENT);
+    click(&mut harness, "Save");
     assert_eq!(
         requests(&harness).last(),
         Some(&AppRequest::SaveReplay {
             name: "match-20261213-143000-0a000004.mgm".to_string(),
         })
     );
-    harness.get_by_label("Open data folder").click();
-    harness.run_ok();
+    click(&mut harness, "Open data folder");
     assert_eq!(requests(&harness).last(), Some(&AppRequest::OpenDataFolder));
-    harness.get_by_label("Back").click();
-    harness.run_ok();
+    click(&mut harness, "Back");
     assert_eq!(harness.state().state.screens, [ScreenRequest::Close]);
 }
 

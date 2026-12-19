@@ -12,8 +12,8 @@ use settings::{Action, DisplayMode, KeyChord, Settings};
 use super::rows::{NumberSpec, Page, Row, modes, number_text, step_number, video_mode_text};
 use super::*;
 use crate::base::access::harness::{
-    Checks, Driven, Fixture, Shown, arrow_walk_down, check_screen, check_screen_with, chord, drive,
-    focused_label, has_text, menu_view, press, requests, screen_harness, tab_cycle,
+    Checks, Driven, Fixture, Shown, arrow_walk_down, check_screen, check_screen_with, chord, click,
+    drive, focused_label, has_text, menu_view, press, requests, screen_harness, tab_cycle,
 };
 use crate::base::access::text_table_problems;
 use crate::base::context::ScreenRequest;
@@ -78,11 +78,6 @@ fn press_on(harness: &mut Harness<'_, Shown<Rec>>, label: &str, key: Key) {
         .focus();
     harness.run_ok();
     press(harness, Modifiers::NONE, key);
-}
-
-fn click(harness: &mut Harness<'_, Shown<Rec>>, label: &str) {
-    harness.get_by_label(label).click();
-    harness.run_ok();
 }
 
 fn applied(harness: &Harness<'_, Shown<Rec>>) -> Vec<Settings> {
