@@ -31,8 +31,8 @@ use crate::base::controls::{
 };
 use crate::base::focus::{self, Group, GroupAxis};
 use crate::base::pieces::{
-    Answer, Looks, NUMBER, TEAM_NAMES, confirmation_dialog, display_name, fill, paint_swatch,
-    team_swatch, thousands,
+    Answer, Looks, NUMBER, TEAM_NAMES, confirmation_dialog, display_name, fill, paint_entry_swatch,
+    team_swatch, text_width, thousands,
 };
 use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{
@@ -884,16 +884,7 @@ fn team_entries(
     // The entries share one row; where a name would not fit its entry (a
     // narrow column at a large interface scale) they take two rows, so no
     // name runs into the next (section 10.13).
-    let width_of = |words: &str| {
-        ui.painter()
-            .layout_no_wrap(
-                words.to_string(),
-                egui::FontId::proportional(SMALL_POINTS),
-                egui::Color32::WHITE,
-            )
-            .size()
-            .x
-    };
+    let width_of = |words: &str| text_width(ui, words, egui::FontId::proportional(SMALL_POINTS));
     let marks = [&YOURS, &TAKEN]
         .iter()
         .map(|mark| SMALL_POINTS + 4.0 + width_of(text(mark)));
@@ -979,18 +970,7 @@ fn paint_entry(
         egui::pos2(rect.left() + 4.0, rect.top() + 4.0),
         egui::Vec2::splat(size),
     );
-    if let Some(team) = (looks.team)(entry) {
-        paint_swatch(
-            painter,
-            swatch,
-            team,
-            &(looks.pattern)(
-                team.pattern,
-                weight,
-                swatch.width() / 2.0 * ui.ctx().pixels_per_point(),
-            ),
-        );
-    }
+    paint_entry_swatch(painter, swatch, looks, entry, weight);
     if own {
         painter.rect_stroke(
             swatch.expand(3.0),

@@ -31,8 +31,8 @@ use crate::base::context::{ScreenContext, text};
 use crate::base::focus::{self, Group, GroupAxis};
 use crate::base::pieces::{
     Looks, NAME, NUMBER, SWATCH_POINTS, YOU, alert_words, copy_of, fill, is_larger, kind_name,
-    match_entry, match_name, pack_name, paint_kind_icon, paint_swatch, raw_sum, team_colour,
-    team_swatch, thousands, warning_sign,
+    match_entry, match_name, pack_name, paint_entry_swatch, paint_kind_icon, player_swatch,
+    raw_sum, team_colour, text_width, thousands, warning_sign,
 };
 use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{
@@ -1030,15 +1030,15 @@ impl Parts<'_, '_> {
         team_colour(&self.looks, self.in_match, slot)
     }
 
+    /// A player's swatch.
+    fn swatch(&self, ui: &mut Ui, slot: Slot) {
+        player_swatch(ui, &self.looks, self.in_match, slot, self.weight);
+    }
+
     /// A player's swatch and name.
     fn player(&self, ui: &mut Ui, slot: Slot, words: RichText) {
         ui.horizontal(|ui| {
-            team_swatch(
-                ui,
-                &self.looks,
-                match_entry(self.in_match, slot),
-                self.weight,
-            );
+            self.swatch(ui, slot);
             ui.label(words);
         });
     }
@@ -1235,7 +1235,7 @@ fn placings_table(ui: &mut Ui, parts: Parts<'_, '_>, over: &GameOverView<'_>) {
                     place.to_string()
                 }));
                 ui.horizontal(|ui| {
-                    team_swatch(ui, &parts.looks, match_entry(in_match, slot), parts.weight);
+                    parts.swatch(ui, slot);
                     ui.label(words(match_name(in_match, slot)));
                     if local {
                         ui.label(muted(text(&YOU)).small());
@@ -1280,12 +1280,7 @@ fn centred_line(
     ui.horizontal_wrapped(|ui| {
         ui.add_space(indent);
         if let Some(slot) = slot {
-            team_swatch(
-                ui,
-                &parts.looks,
-                match_entry(parts.in_match, slot),
-                parts.weight,
-            );
+            parts.swatch(ui, slot);
         } else if alert {
             warning_sign(ui);
         }
@@ -1497,16 +1492,7 @@ fn line_charts(ui: &mut Ui, parts: Parts<'_, '_>, over: &GameOverView<'_>, state
     let entry_width = in_match
         .players
         .iter()
-        .map(|player| {
-            ui.painter()
-                .layout_no_wrap(
-                    match_name(in_match, player.slot),
-                    body.clone(),
-                    Color32::WHITE,
-                )
-                .size()
-                .x
-        })
+        .map(|player| text_width(ui, &match_name(in_match, player.slot), body.clone()))
         .fold(0.0, f32::max)
         + 36.0
         + SWATCH_POINTS
@@ -1663,18 +1649,13 @@ fn chooser_item(
             ),
             Vec2::splat(SWATCH_POINTS),
         );
-        if let Some(team) = (parts.looks.team)(match_entry(parts.in_match, slot)) {
-            paint_swatch(
-                painter,
-                swatch,
-                team,
-                &(parts.looks.pattern)(
-                    team.pattern,
-                    parts.weight,
-                    swatch.width() / 2.0 * painter.ctx().pixels_per_point(),
-                ),
-            );
-        }
+        paint_entry_swatch(
+            painter,
+            swatch,
+            &parts.looks,
+            match_entry(parts.in_match, slot),
+            parts.weight,
+        );
         painter.galley(
             Pos2::new(
                 swatch.right() + ITEM_SPACING_POINTS,

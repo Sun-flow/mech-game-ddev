@@ -15,8 +15,8 @@
 use camera::{Camera, ScreenPoint, ViewRect, WorldPoint, screen_to_world, world_to_screen};
 use egui::accesskit::Role;
 use egui::{
-    Align, Align2, Color32, Id, Layout, Order, Pos2, Rect, Response, RichText, Sense, Stroke,
-    StrokeKind, TextStyle, Ui, UiBuilder, WidgetInfo,
+    Align, Align2, Id, Layout, Order, Pos2, Rect, Response, RichText, Sense, Stroke, StrokeKind,
+    TextStyle, Ui, UiBuilder, WidgetInfo,
 };
 use protocol::event::PairingBoard;
 use protocol::message::{BattleSpeed, SeatKind};
@@ -31,7 +31,7 @@ use crate::base::focus::{self, Group, GroupAxis};
 use crate::base::pieces::{
     BoardTabs, NAME, NUMBER, alert_words, board_tabs, clock, closed_chat_top, copy_of, fill, hp,
     hud_order, kind_name, match_entry, match_name, match_top_bar, raw_sum, standings, step_boards,
-    team_swatch, thousands, world_units,
+    team_swatch, text_width, thousands, world_units,
 };
 use crate::base::scale::{self, MATCH_BAR_HEIGHT_POINTS};
 use crate::base::text::{TextEntry, entry, texts};
@@ -325,12 +325,8 @@ pub fn top_bar(
         // Where the bar is narrow (the sandbox beside its controls, a large
         // interface scale) the caption gives way first, then "Round n", so
         // the clock itself always shows whole (vs-4).
-        let width_of = |ui: &egui::Ui, words: &str, style: &TextStyle| {
-            ui.painter()
-                .layout_no_wrap(words.to_string(), font(style), colour(COLOURS.text))
-                .size()
-                .x
-        };
+        let width_of =
+            |ui: &egui::Ui, words: &str, style: &TextStyle| text_width(ui, words, font(style));
         let gap = ui.spacing().item_spacing.x;
         let time_width = width_of(ui, &time, &TextStyle::Body);
         let round_width =
@@ -644,12 +640,7 @@ fn status_row(
             }
             let label = text(&SPEED);
             let body = font(&TextStyle::Body);
-            let width_of = |ui: &Ui, words: &str| {
-                ui.painter()
-                    .layout_no_wrap(words.to_string(), body.clone(), Color32::WHITE)
-                    .size()
-                    .x
-            };
+            let width_of = |ui: &Ui, words: &str| text_width(ui, words, body.clone());
             let spacing = ui.spacing().item_spacing.x;
             let block = width_of(ui, label)
                 + 3.0 * (SPEED_BUTTON.x + spacing)

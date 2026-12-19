@@ -27,7 +27,8 @@ use crate::base::context::{ScreenContext, text};
 use crate::base::focus::{Group, GroupAxis, scroll_into_view};
 use crate::base::pieces::{
     NUMBER, attack_rate, banner_is_alert, banner_text, faded_painter, fill, kind_name, match_entry,
-    match_name, paint_kind_icon, phase_timer, team_swatch, thousands, warning_sign, whole,
+    match_name, paint_kind_icon, phase_timer, team_swatch, text_width, thousands, warning_sign,
+    whole,
 };
 use crate::base::scale::MATCH_BAR_HEIGHT_POINTS;
 use crate::base::text::{TextEntry, entry, texts};
@@ -301,17 +302,13 @@ pub(crate) fn top_centre_lines(
         ui.allocate_exact_size(Vec2::new(ui.available_width(), height), Sense::hover());
     let mut top = strip.center().y - line_height * lines.len() as f32 / 2.0;
     for (words, tint, alert) in lines {
-        let text_width = ui
-            .painter()
-            .layout_no_wrap(words.clone(), font(&TextStyle::Body), tint)
-            .size()
-            .x;
+        let words_width = text_width(ui, &words, font(&TextStyle::Body));
         let sign = if alert {
             BODY_POINTS + ui.spacing().item_spacing.x
         } else {
             0.0
         };
-        let width = (text_width + sign).min(strip.width());
+        let width = (words_width + sign).min(strip.width());
         let left = (strip.center().x - width / 2.0).max(strip.left());
         let line = Rect::from_min_max(
             egui::pos2(left, top),

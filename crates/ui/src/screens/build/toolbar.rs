@@ -12,7 +12,7 @@ use crate::base::controls::paint_tick;
 use crate::base::focus;
 use crate::base::pieces::{
     NAME, NUMBER, fill, match_name, match_top_bar_with, phase_timer, small_muted, team_swatch,
-    thousands,
+    text_width, thousands,
 };
 use crate::base::text::TextEntry;
 use crate::base::theme::{
@@ -212,16 +212,8 @@ pub(super) fn show(
     );
 
     let lock_words = text(&texts::LOCK_IN);
-    let lock_width = ui
-        .painter()
-        .layout_no_wrap(
-            lock_words.to_string(),
-            font(&TextStyle::Button),
-            colour(COLOURS.text),
-        )
-        .size()
-        .x
-        + ui.spacing().button_padding.x * 4.0;
+    let lock_width =
+        text_width(ui, lock_words, font(&TextStyle::Button)) + ui.spacing().button_padding.x * 4.0;
     let hint_width = (ui.available_width() - lock_width - ITEM_SPACING_POINTS).max(0.0);
     let notice = state
         .notice

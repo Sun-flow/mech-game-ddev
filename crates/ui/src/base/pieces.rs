@@ -642,27 +642,62 @@ fn paint_empty_swatch(painter: &Painter, rect: Rect) {
     );
 }
 
+/// Paints the swatch of team entry `entry` into the square `rect`, its
+/// pattern with the weight of the Team patterns setting and sized to the
+/// swatch in pixels. Returns `false`, having painted nothing, when the
+/// entry is no team's. For a control that paints itself: a board tab, the
+/// lobby's colour entries, a row of the damage chart, an entry of the Game
+/// over screen's chooser; [`team_swatch`] adds one as a widget.
+pub(crate) fn paint_entry_swatch(
+    painter: &Painter,
+    rect: Rect,
+    looks: &Looks,
+    entry: u8,
+    weight: TeamPatterns,
+) -> bool {
+    let Some(team) = (looks.team)(entry) else {
+        return false;
+    };
+    let ink = (looks.pattern)(
+        team.pattern,
+        weight,
+        rect.width() / 2.0 * painter.ctx().pixels_per_point(),
+    );
+    paint_swatch(painter, rect, team, &ink);
+    true
+}
+
 /// Adds the swatch of team entry `entry` (1 to 8; any other number is an
 /// empty seat's outline), one body line high, with the weight of the Team
 /// patterns setting. It takes no input.
 pub(crate) fn team_swatch(ui: &mut Ui, looks: &Looks, entry: u8, weight: TeamPatterns) -> Response {
     let (rect, response) = ui.allocate_exact_size(Vec2::splat(SWATCH_POINTS), Sense::hover());
-    if ui.is_rect_visible(rect) {
-        match (looks.team)(entry) {
-            Some(team) => paint_swatch(
-                ui.painter(),
-                rect,
-                team,
-                &(looks.pattern)(
-                    team.pattern,
-                    weight,
-                    rect.width() / 2.0 * ui.ctx().pixels_per_point(),
-                ),
-            ),
-            None => paint_empty_swatch(ui.painter(), rect),
-        }
+    if ui.is_rect_visible(rect) && !paint_entry_swatch(ui.painter(), rect, looks, entry, weight) {
+        paint_empty_swatch(ui.painter(), rect);
     }
     response
+}
+
+/// Adds the swatch of the player in `slot` of a match, as [`team_swatch`]
+/// does: before a player's name or a line that names them, on the Result
+/// and Game over screens.
+pub(crate) fn player_swatch(
+    ui: &mut Ui,
+    looks: &Looks,
+    view: &MatchView<'_>,
+    slot: Slot,
+    weight: TeamPatterns,
+) -> Response {
+    team_swatch(ui, looks, match_entry(view, slot), weight)
+}
+
+/// The width of `words` on one line in `font`, in points: what a screen
+/// measures to choose a layout before it adds or paints the words.
+pub(crate) fn text_width(ui: &Ui, words: &str, font: egui::FontId) -> f32 {
+    ui.painter()
+        .layout_no_wrap(words.to_string(), font, Color32::WHITE)
+        .size()
+        .x
 }
 
 /// Paints a kind's shape into `rect`, filled with `fill`, turned to face up

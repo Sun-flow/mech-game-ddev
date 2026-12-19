@@ -28,7 +28,8 @@ use super::battle::{report_arena, shown_round_board, sync_words, top_bar, unit_c
 use crate::base::context::{ScreenContext, text};
 use crate::base::pieces::{
     BOARD, BoardTabs, Looks, NAME, NUMBER, TIME, alert_words, clock, fill, kind_name, match_entry,
-    match_name, paint_kind_icon, raw_sum, standings, team_swatch, thousands, warning_sign,
+    match_name, paint_entry_swatch, paint_kind_icon, player_swatch, raw_sum, standings, thousands,
+    warning_sign,
 };
 use crate::base::scale::{CHART_SEGMENT_GAP_POINTS, DAMAGE_CHART_ROWS_SHOWN};
 use crate::base::text::{TextEntry, entry, texts};
@@ -722,12 +723,7 @@ impl Parts<'_, '_> {
     /// Adds the swatch of the player in `slot`, before their name or a
     /// headline that names them.
     fn swatch(&self, ui: &mut Ui, slot: Slot) {
-        team_swatch(
-            ui,
-            &self.looks,
-            match_entry(self.in_match, slot),
-            self.weight,
-        );
+        player_swatch(ui, &self.looks, self.in_match, slot, self.weight);
     }
 }
 
@@ -1094,18 +1090,7 @@ fn damage_chart(
         );
         let entry = match_entry(parts.in_match, row.owner);
         let team = (parts.looks.team)(entry);
-        if let Some(team) = team {
-            crate::base::pieces::paint_swatch(
-                &painter,
-                swatch,
-                team,
-                &(parts.looks.pattern)(
-                    team.pattern,
-                    parts.weight,
-                    swatch.width() / 2.0 * ui.ctx().pixels_per_point(),
-                ),
-            );
-        }
+        paint_entry_swatch(&painter, swatch, &parts.looks, entry, parts.weight);
         let icon = swatch.translate(Vec2::new(crate::base::pieces::SWATCH_POINTS + 8.0, 0.0));
         paint_kind_icon(
             &painter,

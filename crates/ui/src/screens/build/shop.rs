@@ -17,7 +17,8 @@ use super::{Build, State, texts, unit_count};
 use crate::base::context::text;
 use crate::base::focus::GroupAxis;
 use crate::base::pieces::{
-    Looks, NUMBER, faded_painter, fill, pack_name, paint_kind_icon, team_colour, thousands,
+    Looks, NUMBER, faded_painter, fill, pack_name, paint_kind_icon, team_colour, text_width,
+    thousands,
 };
 use crate::base::scale::TIER_STRIPE_WIDTH_POINTS;
 use crate::base::theme::{
@@ -219,12 +220,7 @@ fn stat_block(
             y += summary_height + ITEM_SPACING_POINTS;
             let name_width = lines
                 .iter()
-                .map(|(name, _, _)| {
-                    painter
-                        .layout_no_wrap(name.to_string(), small.clone(), muted)
-                        .size()
-                        .x
-                })
+                .map(|(name, _, _)| text_width(ui, name, small.clone()))
                 .fold(0.0, f32::max);
             let value_left = left + name_width + 2.0 * ITEM_SPACING_POINTS;
             for (name, value, base) in lines {
