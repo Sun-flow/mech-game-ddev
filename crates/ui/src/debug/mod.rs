@@ -8,7 +8,7 @@
 pub mod overlay;
 pub mod panel;
 
-use sim::{TeamId, TechMask, UnitKind, WallLayoutId};
+use sim::{TeamId, TechLevels, UnitKind, WallLayoutId};
 
 /// A request of the debug tools to `game` (section 13.7).
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -22,8 +22,9 @@ pub enum DebugRequest {
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum SandboxRequest {
     /// Run: place the packs of the setup, apply the techs and create the
-    /// battle.
-    Run(SandboxSetup),
+    /// battle. Boxed: the setup holds a level for every tech of every kind
+    /// of both sides, far more than any other request.
+    Run(Box<SandboxSetup>),
     /// Pause.
     Pause,
     /// Step: run one tick.
@@ -55,7 +56,7 @@ pub struct SandboxSide {
     /// A count from 0 to 10 for each pack kind.
     pub packs: [u8; UnitKind::COUNT],
     /// The checked techs of each kind.
-    pub techs: [TechMask; UnitKind::COUNT],
+    pub techs: [TechLevels; UnitKind::COUNT],
 }
 
 /// The sandbox's speed choice; the value is the factor.

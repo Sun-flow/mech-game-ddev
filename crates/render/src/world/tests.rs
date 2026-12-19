@@ -18,7 +18,7 @@ mod planning;
 
 use camera::{Camera, Eased, ViewRect, WorldPoint};
 use settings::{HealthBars, InterfaceSettings, TeamPatterns};
-use sim::state::{effective_stats, tech_mask};
+use sim::state::{effective_stats, tech_levels};
 use sim::{
     BattleEvent, BattlePlayer, BattleState, Fx, LayoutId, PackId, Rng, Slot, TeamId, Unit, UnitId,
     UnitKind, Vec2, WallLayoutId,
@@ -214,7 +214,7 @@ fn player(slot: u8) -> BattlePlayer {
         slot: Slot(slot),
         team: TeamId(slot),
         stats: UnitKind::ALL.map(|kind| effective_stats(kind, &[])),
-        techs: UnitKind::ALL.map(|_| tech_mask(&[])),
+        techs: UnitKind::ALL.map(|_| tech_levels(&[])),
     }
 }
 
