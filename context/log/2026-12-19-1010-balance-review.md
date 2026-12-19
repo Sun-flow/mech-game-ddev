@@ -1,0 +1,10 @@
+# The balance review of section 17's numbers: Chaff 110 HP and seven more numbers
+
+- Date and who: 2026-12-19, a Claude session (Opus) in the project thread, with a review agent (Opus) for the harness runs
+- PR and branch: https://github.com/Sun-flow/mech-game-ddev/pull/145, `claude/project-thread-hl7f2r`
+- Input: treemom asked for a review of the balance with proposals such as breakpoint changes; she chose Chaff HP 110 in the thread and on a card (Q370), answered Q361 to Q369 on a page and the Shield's barrier on a card ([Chaff note](../decisions/2026-12-19-chaff-hp-110.md), [review note](../decisions/2026-12-19-balance-review.md))
+- Changed: `SPECS.md` 17.1 (Chaff 110, Striker 210, Ranger 185, Scout 340, Artillery 850, Dragoon 900, Shield barrier 3,500, Overwhelm at most 6; the breakpoint table rewritten for the splashed units, then the unit aimed at; the measurements), R17.3 and AC87 (pierce damage from 185), AC85 (110 and 132 HP), 17.11 (a flank placement for `berserker-v-artillery`); `SPECS-decisions.md` gains A160 to A167; `context/`: two decision notes, Q361 to Q370 answered
+- Player-facing: none
+- Compatibility: none; package 45 moves the numbers into section 12 and the data tables and carries `sim`
+- Verified: `python3 context/check.py`, all checks passed, 2026-12-19. `mech-harness balance` on `main` at `903f284` with section 17.1's numbers, melee splash at 70%, the Splash tech per kind and the Ranger's pierce coded in a scratch worktree (not committed): Chaff 150 to 110 moved Chaff's worth +3.4 to +0.8 and the spread 1.78 to 1.49 at 2,000 gold, counters 10 of 15. Each other number was measured alone on the same base. Not measured: all eight together, the Sniper's instant shot, the Echo, the Seeder, levels, tech levels, Poison and Burn. No test was run: no code changed.
+- Open: package 52 measures every first number of section 17 together, and adds the flank placement. Two High-Caliber splash cases need one hit more on a 110 HP Chaff (accepted by treemom). The Splash tech widens the radius and adds no damage; an earlier reply in the thread read it wrongly and was corrected.
