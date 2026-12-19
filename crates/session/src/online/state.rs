@@ -18,6 +18,7 @@ pub(super) use watch::BoardDigests;
 pub(super) use watch::Lateness;
 pub(super) use watch::Received;
 pub(super) use watch::Watch;
+pub(super) use watch::report_digest;
 
 /// Section 10.11: chat shows the last 50 messages.
 const CHAT_LINES_SHOWN: usize = 50;
