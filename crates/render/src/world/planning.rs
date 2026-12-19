@@ -1,17 +1,22 @@
 //! The Build screen's arena (section 10.5): every player's packs from
 //! earlier rounds, this round's own packs with the mark of a pack that can
-//! still be moved, the selection and dragged packs. Their labels are text,
-//! which `ui` draws.
+//! still be moved, the selection and dragged packs, each unit facing its
+//! first target (section 12.9) and the focus lines of the selected packs.
+//! Their labels are text, which `ui` draws.
 
 use settings::TeamPatterns;
+use sim::data::layout;
 use sim::rules::pack_box;
 use sim::state::pack_unit_positions;
-use sim::{PackId, Slot, UnitKind, Vec2};
+use sim::{
+    FirstTarget, MatchState, OwnedTech, PackId, PlacedPack, Slot, Tech, UnitId, UnitKind, Vec2,
+};
 
 use super::canvas::fx;
 
 use super::arena::ArenaPlan;
-use super::canvas::{Bounds, Canvas, Dash, Rgba, ScreenBox, add, direction, point};
+use super::canvas::{Bounds, Canvas, Dash, Rgba, ScreenBox, add, direction, point, sub};
+use super::memory::Memory;
 use super::unit_look::{UnitAt, UnitLooks, UnitPaint, paint_unit, team_paint};
 use crate::frame::{PlanningScene, World};
 use crate::look::{Rgb, world_colours};
@@ -48,6 +53,14 @@ pub(super) const MIN_RANGE_FILL: f32 = 0.25;
 /// pixels.
 const CROSS_SIZE: f32 = 26.0;
 const CROSS_WIDTH: f32 = 4.0;
+/// A focus line (section 10.5, UI17): its dashes, its width with no unit
+/// and the width the whole pack adds, and its arrowhead's length and
+/// width, in logical pixels.
+const FOCUS_DASH: Dash = Dash { on: 8.0, off: 5.0 };
+const FOCUS_WIDTH: f32 = 1.0;
+const FOCUS_WIDTH_PER_SHARE: f32 = 2.0;
+const ARROW_LENGTH: f32 = 10.0;
+const ARROW_WIDTH: f32 = 8.0;
 
 /// How a pack is drawn.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -87,6 +100,12 @@ impl PackDraw {
             .into_iter()
             .map(|p| add(point(p), self.offset))
     }
+
+    /// Its units' IDs, in the order of [`PackDraw::unit_centres`]: unit
+    /// number n of the pack has the ID `first_unit_id + n` (R8.22).
+    fn unit_ids(&self) -> impl Iterator<Item = UnitId> + '_ {
+        (0..).map(|n| UnitId(self.id.0.wrapping_add(n)))
+    }
 }
 
 /// Every pack of the scene, in the order they are drawn: the locked ones
@@ -125,16 +144,120 @@ fn packs_of(scene: &PlanningScene<'_>) -> Vec<PackDraw> {
     locked.chain(draft).collect()
 }
 
-/// Draws the scene's packs, their marks and the selection.
+/// R17.16: the match state the Build screen's packs give a battle: the
+/// scene's match state, with the draft plan's packs placed for its owner
+/// and the techs it buys owned, as they stand. An entry of the draft with no
+/// kind or tech is left out, as the plan check would refuse it.
+pub(super) fn with_draft(scene: &PlanningScene<'_>) -> MatchState {
+    let mut state = scene.match_state.clone();
+    let round = state.round;
+    let Some(owner) = state
+        .players
+        .iter_mut()
+        .find(|player| player.slot == scene.owner)
+    else {
+        return state;
+    };
+    owner
+        .packs
+        .extend(scene.draft.packs.iter().filter_map(|pack| {
+            Some(PlacedPack {
+                kind: UnitKind::from_number(pack.kind)?,
+                centre: pack.centre,
+                rotated: pack.rotated,
+                first_unit_id: pack.first_unit_id,
+                round,
+            })
+        }));
+    for planned in &scene.draft.techs {
+        let (Some(kind), Some(tech)) = (
+            UnitKind::from_number(planned.kind),
+            Tech::from_number(planned.tech),
+        ) else {
+            continue;
+        };
+        let owned = OwnedTech { kind, tech };
+        if !owner.techs.contains(&owned) {
+            owner.techs.push(owned);
+        }
+    }
+    state
+}
+
+/// The first target of `unit` in `targets` (ascending unit ID), if it has
+/// one.
+fn target_of(targets: &[FirstTarget], unit: UnitId) -> Option<&FirstTarget> {
+    let index = targets.binary_search_by_key(&unit, |each| each.unit).ok()?;
+    Some(&targets[index]).filter(|each| each.target != UnitId(0))
+}
+
+/// Where each unit of `packs` is drawn, sorted by unit ID.
+fn drawn_centres(packs: &[PackDraw]) -> Vec<(UnitId, [f32; 2])> {
+    let mut centres: Vec<(UnitId, [f32; 2])> = packs
+        .iter()
+        .flat_map(|pack| pack.unit_ids().zip(pack.unit_centres()))
+        .collect();
+    centres.sort_by_key(|(id, _)| *id);
+    centres
+}
+
+/// Section 12.9: the way a planned unit at `centre` faces: towards where its
+/// first target is drawn; with none, along its seat's starting camera
+/// direction, `up`, or the opposite way when it stands beyond the arena's
+/// centre along it, as an opponent's turned packs in a round robin do.
+pub(super) fn planned_facing(
+    centre: [f32; 2],
+    target: Option<[f32; 2]>,
+    up: [f32; 2],
+    arena_centre: [f32; 2],
+) -> [f32; 2] {
+    if let Some(facing) = target.and_then(|target| direction(centre, target)) {
+        return facing;
+    }
+    let from_centre = sub(centre, arena_centre);
+    if from_centre[0] * up[0] + from_centre[1] * up[1] > 0.0 {
+        [-up[0], -up[1]]
+    } else {
+        up
+    }
+}
+
+/// The starting camera direction of `slot`'s seat in the world's layout,
+/// of length 1; +y for a slot with no seat.
+fn seat_up(world: &World<'_>, slot: Slot) -> [f32; 2] {
+    layout(world.layout)
+        .seats
+        .iter()
+        .find(|seat| seat.slot == slot)
+        .and_then(|seat| {
+            direction(
+                [0.0, 0.0],
+                [f32::from(seat.camera_up.x), f32::from(seat.camera_up.y)],
+            )
+        })
+        .unwrap_or([0.0, 1.0])
+}
+
+/// Draws the scene's packs with each unit facing its first target, their
+/// marks, the focus lines and the selection.
 pub(super) fn paint(
     canvas: &mut Canvas,
     looks: &mut UnitLooks,
+    memory: &mut Memory,
     weight: TeamPatterns,
     world: &World<'_>,
     scene: &PlanningScene<'_>,
     arena: &ArenaPlan,
 ) {
     let packs = packs_of(scene);
+    let targets = memory.first_targets(with_draft(scene)).to_vec();
+    let centres = drawn_centres(&packs);
+    let centre_of = |unit: UnitId| {
+        centres
+            .binary_search_by_key(&unit, |(id, _)| *id)
+            .ok()
+            .map(|index| centres[index].1)
+    };
     for &(id, _, min_range) in scene.ranges {
         if let Some(pack) = packs.iter().find(|pack| pack.id == id) {
             let radius = fx(min_range) * canvas.pixels_per_unit();
@@ -149,8 +272,11 @@ pub(super) fn paint(
         let screen_box = canvas.screen_box(&pack.bounds());
         paint_mark(canvas, scene, pack.style, &screen_box);
         let paint = unit_paint(world, scene, pack);
-        for centre in pack.unit_centres() {
-            let facing = direction(centre, arena.centre()).unwrap_or([1.0, 0.0]);
+        let up = seat_up(world, pack.owner);
+        for (id, centre) in pack.unit_ids().zip(pack.unit_centres()) {
+            let target = target_of(&targets, id).and_then(|first| centre_of(first.target));
+            let facing = planned_facing(centre, target, up, arena.centre());
+            memory.face(id, facing);
             let unit = UnitAt {
                 kind: pack.kind,
                 centre,
@@ -176,9 +302,116 @@ pub(super) fn paint(
         .iter()
         .filter(|pack| scene.selection.contains(&pack.id))
     {
+        for (target, share) in focus_of(pack, &targets) {
+            if let Some(target) = packs.iter().find(|each| each.id == target) {
+                let from = canvas.screen_box(&pack.bounds());
+                let to = canvas.screen_box(&target.bounds());
+                paint_focus_line(canvas, &from, &to, share, scene.colours.selection);
+            }
+        }
+    }
+    for pack in packs
+        .iter()
+        .filter(|pack| scene.selection.contains(&pack.id))
+    {
         let screen_box = canvas.screen_box(&pack.bounds());
         paint_brackets(canvas, &screen_box, scene.colours.selection);
     }
+}
+
+/// Section 10.5 (UI17): the packs `pack`'s units target first, each with
+/// the share of its units that target it, in the order of their first
+/// targeting unit. A unit of the same pack is never one, as targets are
+/// enemies.
+fn focus_of(pack: &PackDraw, targets: &[FirstTarget]) -> Vec<(PackId, f32)> {
+    let ids: Vec<UnitId> = pack.unit_ids().take(pack.unit_centres().count()).collect();
+    let mut counts: Vec<(PackId, u32)> = Vec::new();
+    for &id in &ids {
+        let Some(first) = target_of(targets, id) else {
+            continue;
+        };
+        let Some(target) = target_of_any(targets, first.target) else {
+            continue;
+        };
+        if target == pack.id {
+            continue;
+        }
+        match counts.iter_mut().find(|(each, _)| *each == target) {
+            Some((_, count)) => *count += 1,
+            None => counts.push((target, 1)),
+        }
+    }
+    let units = ids.len().max(1) as f32;
+    counts
+        .into_iter()
+        .map(|(target, count)| (target, count as f32 / units))
+        .collect()
+}
+
+/// The pack of `unit`, a unit of the battle the first targets come from.
+fn target_of_any(targets: &[FirstTarget], unit: UnitId) -> Option<PackId> {
+    let index = targets.binary_search_by_key(&unit, |each| each.unit).ok()?;
+    Some(targets[index].pack)
+}
+
+/// Section 10.5 (UI17): a focus line from the centre of `from` to the edge
+/// of `to`, dashed 8 points on and 5 off, 1 point plus 2 points x `share`
+/// wide, ending in a filled arrowhead 10 points long and 8 wide whose tip
+/// touches that edge; nothing where the boxes' centres are one point or
+/// the line would end inside `from`'s centre.
+pub(super) fn paint_focus_line(
+    canvas: &mut Canvas,
+    from: &ScreenBox,
+    to: &ScreenBox,
+    share: f32,
+    colour: Rgb,
+) {
+    let Some(tip) = box_edge_towards(to, from.centre) else {
+        return;
+    };
+    let Some(along) = direction(from.centre, tip) else {
+        return;
+    };
+    let length = (tip[0] - from.centre[0]).hypot(tip[1] - from.centre[1]);
+    let arrow = canvas.exact_px(ARROW_LENGTH).min(length);
+    let base = [tip[0] - along[0] * arrow, tip[1] - along[1] * arrow];
+    let colour = Rgba::opaque(colour);
+    let width = canvas.px(FOCUS_WIDTH + FOCUS_WIDTH_PER_SHARE * share.clamp(0.0, 1.0));
+    let dash = Dash {
+        on: canvas.exact_px(FOCUS_DASH.on),
+        off: canvas.exact_px(FOCUS_DASH.off),
+    };
+    canvas.dashed_line(from.centre, base, width, dash, colour);
+    let half = canvas.exact_px(ARROW_WIDTH) / 2.0;
+    let normal = [-along[1] * half, along[0] * half];
+    let left = [base[0] + normal[0], base[1] + normal[1]];
+    let right = [base[0] - normal[0], base[1] - normal[1]];
+    canvas.triangle([tip, left, right], colour);
+}
+
+/// Where the segment from `to`'s centre towards `point` leaves `to`; `None`
+/// when `point` is inside the box or is its centre.
+pub(super) fn box_edge_towards(to: &ScreenBox, point: [f32; 2]) -> Option<[f32; 2]> {
+    let d = sub(point, to.centre);
+    let length = d[0].hypot(d[1]);
+    if length <= f32::EPSILON || !length.is_finite() {
+        return None;
+    }
+    let u = [d[0] / length, d[1] / length];
+    let along = (u[0] * to.along[0] + u[1] * to.along[1]).abs();
+    let across = (u[0] * to.across[0] + u[1] * to.across[1]).abs();
+    let reach = |half: f32, part: f32| {
+        if part <= f32::EPSILON {
+            f32::INFINITY
+        } else {
+            half / part
+        }
+    };
+    let out = reach(to.half[0], along).min(reach(to.half[1], across));
+    if out >= length {
+        return None;
+    }
+    Some([to.centre[0] + u[0] * out, to.centre[1] + u[1] * out])
 }
 
 /// What a pack's units are drawn in: the owner's team entry; the warning

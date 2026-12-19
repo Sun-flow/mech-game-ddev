@@ -1,11 +1,11 @@
 //! What the painter remembers from one frame to the next: each unit's
-//! facing (section 12.9: display only, not in the simulation state) and
-//! the marks that last a set time (sections 10.6 and 12.9), timed by the
-//! clock `game` hands in.
+//! facing (section 12.9: display only, not in the simulation state), the
+//! marks that last a set time (sections 10.6 and 12.9), timed by the clock
+//! `game` hands in, and the Build screen's first targets (R17.16).
 
 use std::collections::HashMap;
 
-use sim::{BattleEvent, UnitId};
+use sim::{BattleEvent, FirstTarget, MatchState, UnitId, first_targets};
 
 use super::canvas::{fx, point};
 use crate::frame::BattleScene;
@@ -33,9 +33,22 @@ pub(super) struct Mark {
     ends_ms: u64,
 }
 
-/// Facings and timed marks.
+/// The first targets of the packs the Build screen shows, and the match
+/// state they were worked out from.
+#[derive(Default)]
+struct FirstTargets {
+    /// The match state with the draft plan in it.
+    of: Option<MatchState>,
+    /// Its units' first targets, in ascending unit ID.
+    targets: Vec<FirstTarget>,
+}
+
+/// Facings, timed marks and first targets.
 #[derive(Default)]
 pub(super) struct Memory {
+    /// R17.16: kept while the Build screen's packs do not change, so they
+    /// are worked out again only after an edit, at most once a frame.
+    first_targets: FirstTargets,
     /// The tick count of the battle last drawn.
     tick: Option<u32>,
     /// The way each unit last faced, of length 1, in world units.
@@ -47,9 +60,29 @@ pub(super) struct Memory {
 }
 
 impl Memory {
-    /// Forgets everything: no battle is shown.
+    /// Forgets the battle's facings and marks: no battle is shown. The
+    /// first targets stay, for the next frame of the Build screen.
     pub(super) fn forget(&mut self) {
+        let kept = std::mem::take(&mut self.first_targets);
         *self = Memory::default();
+        self.first_targets = kept;
+    }
+
+    /// R17.16: the first targets of the units of `state`, in ascending unit
+    /// ID, worked out again only when `state` differs from the last one.
+    pub(super) fn first_targets(&mut self, state: MatchState) -> &[FirstTarget] {
+        let cache = &mut self.first_targets;
+        if cache.of.as_ref() != Some(&state) {
+            cache.targets = first_targets(&state);
+            cache.of = Some(state);
+        }
+        &cache.targets
+    }
+
+    /// Section 12.9: remembers the way `unit` faces on the Build screen,
+    /// which it keeps in the battle until it has a target or moves.
+    pub(super) fn face(&mut self, unit: UnitId, facing: [f32; 2]) {
+        self.facings.insert(unit, facing);
     }
 
     /// Takes in a frame of a battle at `now_ms`: a battle whose tick count

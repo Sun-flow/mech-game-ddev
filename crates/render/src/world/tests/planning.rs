@@ -1,7 +1,8 @@
 //! The Build screen's arena: packs, the mark of a pack that can still be
-//! moved, the selection and dragged packs (section 10.5 and R11.4).
+//! moved, the selection and dragged packs (section 10.5 and R11.4), the
+//! facing of planned units (section 12.9) and focus lines (UI17).
 
-use sim::data::pack;
+use sim::data::{layout, pack};
 use sim::rules::pack_box;
 use sim::state::pack_unit_positions;
 use sim::{MatchState, PlacedPack, PlannedPack, PlayerState, RoundPlan};
@@ -9,7 +10,8 @@ use sim::{MatchState, PlacedPack, PlannedPack, PlayerState, RoundPlan};
 use super::*;
 use crate::frame::{Drag, PlanningColours, PlanningScene};
 use crate::look::{Rgb, world_colours};
-use crate::world::canvas::{Bounds, point};
+use crate::world::canvas::{Bounds, ScreenBox, point};
+use crate::world::planning::{box_edge_towards, planned_facing, with_draft};
 
 const COLOURS: PlanningColours = PlanningColours {
     movable: Rgb::hex(0x7BD88F),
@@ -159,25 +161,228 @@ fn section_10_5_packs_are_drawn_as_their_units_in_their_owners_colours() {
     );
 }
 
-/// Section 12.9: before a battle a unit faces the centre of the arena, the
-/// duel's (480, 840); the middle Striker of the pack at (240, 300) points
-/// that way.
-#[test]
-fn section_12_9_a_planned_unit_faces_the_centre_of_the_arena() {
-    let build = Build::new();
-    let list = frame_of(build.scene(&[]));
-    let (dx, dy) = (480.0 - STRIKERS[0], 840.0 - STRIKERS[1]);
+/// Whether the unit of `kind` drawn at `centre` points along `facing`: its
+/// team colour 9 points ahead of its centre and not 9 points behind it.
+fn points_along(list: &DrawList, centre: [f32; 2], facing: [f32; 2], colour: Rgb) -> bool {
+    let ahead = [centre[0] + 9.0 * facing[0], centre[1] + 9.0 * facing[1]];
+    let behind = [centre[0] - 9.0 * facing[0], centre[1] - 9.0 * facing[1]];
+    top_rgb_at(list, ahead) == Some(colour) && top_rgb_at(list, behind) != Some(colour)
+}
+
+/// The way from `from` to `to`, of length 1.
+fn towards(from: [f32; 2], to: [f32; 2]) -> [f32; 2] {
+    let (dx, dy) = (to[0] - from[0], to[1] - from[1]);
     let length = f32::hypot(dx, dy);
-    let ahead = [
-        STRIKERS[0] + 9.0 * dx / length,
-        STRIKERS[1] + 9.0 * dy / length,
-    ];
-    let behind = [
-        STRIKERS[0] - 9.0 * dx / length,
-        STRIKERS[1] - 9.0 * dy / length,
-    ];
-    assert_eq!(top_rgb_at(&list, ahead), Some(entry_colour(1)));
-    assert_ne!(top_rgb_at(&list, behind), Some(entry_colour(1)));
+    [dx / length, dy / length]
+}
+
+/// The middle Striker of the pack at (240, 300), and the point its first
+/// target stands at (R17.16).
+fn middle_striker_and_target(build: &Build) -> (UnitId, [f32; 2]) {
+    let striker = units_of(UnitKind::Striker, STRIKERS)
+        .iter()
+        .position(|&p| p == STRIKERS)
+        .expect("a Striker stands at the pack's centre");
+    let unit = UnitId(id(0, 1).0 + striker as u32);
+    let targets = sim::first_targets(&with_draft(&build.scene(&[])));
+    let first = targets
+        .iter()
+        .find(|each| each.unit == unit)
+        .expect("the Striker is in the battle");
+    let sentinels = units_of(UnitKind::Sentinel, SENTINELS);
+    let n = (first.target.0 - sentinels_id().0) as usize;
+    (unit, sentinels[n])
+}
+
+/// Section 12.9 (R17.16): on the Build screen each unit faces its first
+/// target; the middle Striker targets one of the Sentinels, the only enemy
+/// pack.
+#[test]
+fn section_12_9_a_planned_unit_faces_its_first_target() {
+    let build = Build::new();
+    let (_, target) = middle_striker_and_target(&build);
+    let list = frame_of(build.scene(&[]));
+    let facing = towards(STRIKERS, target);
+    assert!(
+        facing[0] > 0.9,
+        "the Sentinels stand to the right: {facing:?}"
+    );
+    assert!(points_along(&list, STRIKERS, facing, entry_colour(1)));
+}
+
+/// Section 12.9: a planned unit with no first target, as in round 1, faces
+/// along its seat's starting camera direction, towards the enemy side; a
+/// unit beyond the arena's centre along that direction faces the opposite
+/// way, as an opponent's turned packs in a round robin do.
+#[test]
+fn section_12_9_with_no_enemy_a_unit_faces_along_its_seats_direction() {
+    let mut build = Build::new();
+    build.match_state.players[1].packs.clear();
+    let list = frame_of(build.scene(&[]));
+    let up = layout(LayoutId::Duel).seats[0].camera_up;
+    let up = [f32::from(up.x), f32::from(up.y)];
+    assert!(points_along(&list, STRIKERS, up, entry_colour(1)));
+
+    // A unit beyond the arena's centre along that direction faces back;
+    // a target, where it has one, wins.
+    let centre = [720.0, 1_260.0];
+    assert_eq!(
+        planned_facing([1_000.0, 300.0], None, up, centre),
+        [-up[0], -up[1]]
+    );
+    assert_eq!(planned_facing([240.0, 300.0], None, up, centre), up);
+    assert_eq!(
+        planned_facing([1_000.0, 300.0], Some([1_000.0, 400.0]), up, centre),
+        [0.0, 1.0]
+    );
+}
+
+/// Section 12.9: a unit keeps the way it faced on the Build screen in the
+/// battle until it has a target or moves, so it does not turn when the
+/// battle starts (Q205).
+#[test]
+fn section_12_9_a_unit_keeps_its_build_screen_facing_into_the_battle() {
+    let build = Build::new();
+    let (striker, target) = middle_striker_and_target(&build);
+    let (camera, settings) = (identity_camera(), settings());
+    let mut painter = Painter::new();
+    painter.paint(&input(
+        &camera,
+        &settings,
+        Some(duel_world(Scene::Planning(build.scene(&[])))),
+    ));
+    let mut state = battle(vec![unit(striker, UnitKind::Striker, STRIKERS)]);
+    state.tick = 0;
+    let list = painter.paint(&input(
+        &camera,
+        &settings,
+        Some(duel_world(battle_scene(&state, &[], 0.0, &[]))),
+    ));
+    assert!(points_along(
+        &list,
+        STRIKERS,
+        towards(STRIKERS, target),
+        entry_colour(1)
+    ));
+}
+
+/// Section 10.5 (UI17): a selected pack draws a dashed line in the focus
+/// ring colour from the centre of its box to the edge of the box of each
+/// enemy pack its units target, 1 + 2 x share points wide, ending in a
+/// filled arrowhead 10 points long and 8 wide.
+#[test]
+fn section_10_5_a_selected_pack_draws_arrowed_focus_lines() {
+    let build = Build::new();
+    let strikers = [PackId(id(0, 1).0)];
+    let list = frame_of(build.scene(&strikers));
+    let colour = COLOURS.selection;
+    let sentinels = box_of(UnitKind::Sentinel, SENTINELS);
+    let tip = [sentinels.min[0], SENTINELS[1]];
+    // Every Striker targets a Sentinel: the line is 3 points wide; its
+    // first dash starts at the box's centre.
+    assert!(painted_at(
+        &list,
+        [STRIKERS[0] + 4.0, STRIKERS[1] + 1.3],
+        colour
+    ));
+    assert!(!painted_at(
+        &list,
+        [STRIKERS[0] + 4.0, STRIKERS[1] + 1.8],
+        colour
+    ));
+    // Dashed: 8 on, 5 off.
+    assert!(!painted_at(
+        &list,
+        [STRIKERS[0] + 10.0, STRIKERS[1]],
+        colour
+    ));
+    assert!(painted_at(&list, [STRIKERS[0] + 15.0, STRIKERS[1]], colour));
+    // The arrowhead: its tip on the box's edge, 8 wide at its base.
+    assert!(painted_at(&list, [tip[0] - 1.0, tip[1]], colour));
+    assert!(painted_at(&list, [tip[0] - 9.0, tip[1] + 3.5], colour));
+    assert!(!painted_at(&list, [tip[0] - 2.0, tip[1] + 3.5], colour));
+    assert!(!painted_at(&list, [tip[0] + 2.0, tip[1]], colour));
+
+    // No line without a selection, nor from a pack with no enemy in front.
+    assert!(!painted(&frame_of(build.scene(&[])), colour));
+}
+
+/// Section 10.5 (UI17): any player's selected pack shows its focus lines,
+/// and they show while the plan is locked in.
+#[test]
+fn section_10_5_focus_lines_for_any_pack_and_while_locked_in() {
+    let build = Build::new();
+    let sentinels = [PackId(sentinels_id().0)];
+    let mut scene = build.scene(&sentinels);
+    scene.draft_movable = false;
+    let list = frame_of(scene);
+    let colour = COLOURS.selection;
+    // The Sentinels aim at the Strikers or the Bruisers, both to their left:
+    // a line leaves the Sentinels' box centre.
+    let dash = [SENTINELS[0] - 3.0, SENTINELS[1]];
+    let near = colours_at(&list, dash);
+    let rises = [SENTINELS[0] - 3.0, SENTINELS[1] + 3.0];
+    assert!(
+        near.contains(&Rgba::opaque(colour)) || painted_at(&list, rises, colour),
+        "{near:?}"
+    );
+}
+
+/// Section 10.5: where a focus line leaves the target's box, for a box seen
+/// turned.
+#[test]
+fn section_10_5_a_focus_line_ends_on_the_box_edge() {
+    let to = ScreenBox {
+        centre: [100.0, 100.0],
+        along: [0.0, 1.0],
+        across: [-1.0, 0.0],
+        half: [20.0, 10.0],
+    };
+    // From the left: across is the screen's x, half 10.
+    let edge = box_edge_towards(&to, [0.0, 100.0]).expect("outside");
+    assert!(
+        close(edge[0], 90.0, 1e-3) && close(edge[1], 100.0, 1e-3),
+        "{edge:?}"
+    );
+    // From below: along is the screen's y, half 20.
+    let edge = box_edge_towards(&to, [100.0, 300.0]).expect("outside");
+    assert!(
+        close(edge[0], 100.0, 1e-3) && close(edge[1], 120.0, 1e-3),
+        "{edge:?}"
+    );
+    assert_eq!(box_edge_towards(&to, [105.0, 105.0]), None, "inside");
+    assert_eq!(box_edge_towards(&to, [100.0, 100.0]), None, "the centre");
+}
+
+/// R17.16: the Build screen's battle holds the draft's packs and the techs
+/// it buys, and leaves out an entry with no kind.
+#[test]
+fn r17_16_the_draft_is_placed_in_the_match_state() {
+    let mut build = Build::new();
+    build.draft.techs.push(sim::PlannedTech {
+        kind: UnitKind::Bruiser as u8,
+        tech: sim::Tech::HardenedFrame as u8,
+    });
+    build.draft.packs.push(PlannedPack {
+        kind: 200,
+        centre: at(600.0, 600.0),
+        rotated: false,
+        first_unit_id: id(0, 20),
+    });
+    let state = with_draft(&build.scene(&[]));
+    let owner = &state.players[0];
+    assert_eq!(owner.packs.len(), 2);
+    assert_eq!(owner.packs[1].kind, UnitKind::Bruiser);
+    assert_eq!(owner.packs[1].first_unit_id, bruisers_id());
+    assert_eq!(owner.packs[1].round, 2);
+    assert_eq!(
+        owner.techs,
+        vec![sim::OwnedTech {
+            kind: UnitKind::Bruiser,
+            tech: sim::Tech::HardenedFrame,
+        }]
+    );
+    assert_eq!(state.players[1], build.match_state.players[1]);
 }
 
 /// Section 10.5 and R11.4: this round's own packs, while they can be moved,

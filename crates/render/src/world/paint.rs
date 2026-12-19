@@ -46,7 +46,7 @@ pub(super) fn paint(
             }
             arena::paint_lines(&mut canvas, &arena);
             arena::paint_walls(&mut canvas, &arena);
-            planning::paint(&mut canvas, looks, weight, world, scene, &arena);
+            planning::paint(&mut canvas, looks, memory, weight, world, scene, &arena);
         }
         Scene::Battle(scene) => {
             debug::paint_under(&mut canvas, scene.state, &input.debug);

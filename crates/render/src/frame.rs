@@ -93,7 +93,9 @@ pub struct PlanningScene<'a> {
     pub draft_movable: bool,
     /// The selected packs, each shown by corner brackets around its box in
     /// [`PlanningColours::selection`]: any pack on the field can be
-    /// selected.
+    /// selected. Each selected pack also draws its focus lines (section
+    /// 10.5, UI17): arrowed, dashed lines in the same colour to the enemy
+    /// packs its units target first (R17.16).
     pub selection: &'a [PackId],
     /// The packs whose units show their range, each with its units' attack
     /// range and minimum range, techs counted: every selected pack and the
