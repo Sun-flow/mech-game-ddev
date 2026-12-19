@@ -176,6 +176,19 @@ pub(super) fn first_phase(lobby: &LobbyState) -> (u32, u8, PhaseKind) {
     }
 }
 
+/// R8.30: takes note of every player of `players` who is out in `state` and
+/// was not before, as having gone out now, in the round the match is in, by
+/// `how`: what the placings (R16.11) and Game over's table go by.
+pub(super) fn note_who_went_out(state: &MatchState, players: &mut [Player], how: OutHow) {
+    let round = state.round;
+    for player in players {
+        let out = state.player(player.slot).is_some_and(|held| held.out);
+        if out && player.went_out.is_none() {
+            player.went_out = Some(WentOut { round, how });
+        }
+    }
+}
+
 /// A number of milliseconds as a timer counts it: more than a timer can hold
 /// ends any timer.
 pub(super) fn timer_ms(elapsed_ms: u64) -> u32 {
@@ -340,16 +353,7 @@ impl Match {
     /// after each thing that puts players out: a round's life points, a
     /// surrender, a forfeit.
     pub(super) fn note_who_went_out(&mut self, how: OutHow) {
-        let round = self.state.round;
-        for player in &mut self.players {
-            let out = self
-                .state
-                .player(player.slot)
-                .is_some_and(|state| state.out);
-            if out && player.went_out.is_none() {
-                player.went_out = Some(WentOut { round, how });
-            }
-        }
+        note_who_went_out(&self.state, &mut self.players, how);
     }
 
     /// What the placings go by (R16.11): one standing per player, in slot

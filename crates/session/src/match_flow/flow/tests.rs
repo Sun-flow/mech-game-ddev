@@ -2298,8 +2298,9 @@ fn r8_30_both_players_at_0_lp_in_the_same_round_make_the_match_a_draw() {
         let MatchPhase::Fight(fight) = &mut game.phase else {
             panic!("not in a battle");
         };
-        assert!(fight.battle.units.iter().all(|unit| unit.alive));
-        fight.battle.tick = time_limit - 1;
+        let battle = &mut fight.boards[0].battle;
+        assert!(battle.units.iter().all(|unit| unit.alive));
+        battle.tick = time_limit - 1;
     }
     let output = client.step(34);
     assert_eq!(output.ticks_run, 1);

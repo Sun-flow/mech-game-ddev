@@ -551,17 +551,14 @@ pub(crate) fn boards_created_from(session: &Session) -> (Vec<PairingBoard>, Vec<
     let Stage::Match(game) = &session.flow.stage else {
         return (Vec::new(), Vec::new());
     };
-    let boards = match &game.phase {
-        MatchPhase::Fight(fight) => fight.boards.as_ref(),
-        MatchPhase::Ban(_) | MatchPhase::Build(_) | MatchPhase::GameOver(_) => None,
-    };
-    boards.map_or_else(
-        || (Vec::new(), Vec::new()),
-        |boards| {
-            (
-                boards.boards.iter().map(|board| board.pair).collect(),
-                boards.out_at_start.clone(),
-            )
-        },
-    )
+    match &game.phase {
+        MatchPhase::Fight(fight) if game.is_round_robin() => (
+            fight.boards.iter().filter_map(|board| board.pair).collect(),
+            fight.out_at_start.clone(),
+        ),
+        MatchPhase::Fight(_)
+        | MatchPhase::Ban(_)
+        | MatchPhase::Build(_)
+        | MatchPhase::GameOver(_) => (Vec::new(), Vec::new()),
+    }
 }

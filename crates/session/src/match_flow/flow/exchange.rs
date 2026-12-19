@@ -468,7 +468,7 @@ impl Match {
                 .map(|(_, commitment)| *commitment);
             match self.check_and_apply(kind, round, commitment, reveal) {
                 Ok(Applied::Plan { plan, gold_after }) => {
-                    nonces.push(reveal.nonce);
+                    nonces.push((slot, reveal.nonce));
                     self.log(
                         ctx,
                         EventKind::PlanRevealed {

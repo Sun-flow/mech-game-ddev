@@ -11,8 +11,8 @@ use protocol::match_file::{
 };
 use protocol::message::{AiBuilder, LobbyState, MatchSettings};
 use protocol::{MatchFile, MatchId, StateDigest};
-use sim::WallLayoutId;
 use sim::rules::MatchState;
+use sim::{Slot, WallLayoutId};
 
 use crate::session::Session;
 use crate::view::MatchEnd;
@@ -78,15 +78,6 @@ impl MatchRecord {
         });
     }
 
-    /// The plans of the latest round as they were revealed, in slot order:
-    /// each player's nonce is the N of R7.9 and R16.6.
-    pub(super) fn latest_plans(&self) -> &[FilePlan] {
-        self.file
-            .rounds
-            .last()
-            .map_or(&[], |round| round.plans.as_slice())
-    }
-
     /// A battle of the latest round starts: its attempt is in the file from
     /// now on, not finished, at tick 0, with the players who are out as
     /// its battle or boards are created (section 16.9).
@@ -97,7 +88,7 @@ impl MatchRecord {
                 final_tick: 0,
                 digest: NO_DIGEST,
                 status: AttemptStatus::NotFinished,
-                out: out_slots(state),
+                out: out_numbers(state),
             });
         }
     }
@@ -141,7 +132,7 @@ impl MatchRecord {
         self.file.reason = end.reason;
         self.file.out_slot = end.out_slot.map_or(NOBODY, |slot| slot.0);
         self.file.out_reason = end.out_reason;
-        self.file.out_at_end = out_slots(state);
+        self.file.out_at_end = out_numbers(state);
     }
 
     /// The whole file as it stands.
@@ -155,17 +146,23 @@ impl MatchRecord {
     }
 }
 
-/// Section 16.9: the players of `state` who are out, as slots in ascending
-/// order.
-fn out_slots(state: &MatchState) -> Vec<u8> {
-    let mut out: Vec<u8> = state
+/// Section 16.9: the players of `state` who are out, in ascending slot
+/// order: who is out as a battle or a round's boards are created (R8.14,
+/// R16.6), and as the match ends.
+pub(super) fn out_slots(state: &MatchState) -> Vec<Slot> {
+    let mut out: Vec<Slot> = state
         .players
         .iter()
         .filter(|player| player.out)
-        .map(|player| player.slot.0)
+        .map(|player| player.slot)
         .collect();
     out.sort_unstable();
     out
+}
+
+/// [`out_slots`] as the match file lists them: slot numbers.
+fn out_numbers(state: &MatchState) -> Vec<u8> {
+    out_slots(state).into_iter().map(|slot| slot.0).collect()
 }
 
 /// The match file as it stands at this moment: every input of the match so
