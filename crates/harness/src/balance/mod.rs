@@ -17,7 +17,7 @@ mod table;
 
 use std::path::PathBuf;
 
-use crate::{print_all, usage};
+use crate::{fail, option_pairs, print_all, usage};
 use run::{BattleResult, run_battle};
 use suites::{Options, Suite};
 
@@ -38,8 +38,7 @@ pub fn balance_command(args: &[String]) -> u8 {
         Some(suite) => suite,
         None => {
             let Ok(text) = std::fs::read_to_string(&asked.suite) else {
-                eprintln!("The suite file could not be read.");
-                return 1;
+                return fail("The suite file could not be read.");
             };
             match suites::from_json(&text) {
                 Ok(mut suite) => {
@@ -48,10 +47,7 @@ pub fn balance_command(args: &[String]) -> u8 {
                     }
                     suite
                 }
-                Err(error) => {
-                    eprintln!("The suite file is not valid: {error}");
-                    return 1;
-                }
+                Err(error) => return fail(&format!("The suite file is not valid: {error}")),
             }
         }
     };
@@ -60,8 +56,7 @@ pub fn balance_command(args: &[String]) -> u8 {
     if let Some(path) = asked.csv
         && std::fs::write(path, report::csv(&suite, &results, per_matchup)).is_err()
     {
-        eprintln!("The CSV file could not be written.");
-        return 1;
+        return fail("The CSV file could not be written.");
     }
     let printed = print_all(&text);
     if printed != 0 || !all_pass {
@@ -79,10 +74,8 @@ fn parse(args: &[String]) -> Option<BalanceArgs> {
         walls: None,
     };
     let mut csv = None;
-    let mut rest = rest.iter();
-    while let Some(option) = rest.next() {
-        let value = rest.next()?;
-        match option.as_str() {
+    for (option, value) in option_pairs(rest)? {
+        match option {
             "--seeds" if options.seeds.is_none() => {
                 options.seeds = Some(value.parse().ok().filter(|&n: &u32| n >= 1)?);
             }

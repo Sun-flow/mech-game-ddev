@@ -4,33 +4,20 @@
 
 use std::path::Path;
 
-use gamelog::report_from_json;
-
-use crate::usage;
+use crate::compare::read_report;
+use crate::{fail, usage, write_match_file};
 
 /// What it prints for a report it cannot use.
 const CANNOT_READ: &str = "That mismatch report could not be read.";
-
-/// What it prints when FILE cannot be written.
-const CANNOT_WRITE: &str = "The match file could not be written.";
 
 /// `mech-harness report-match REPORT --out FILE`, the two in either order.
 pub fn report_match_command(args: &[String]) -> u8 {
     let Some((report, out)) = parse(args) else {
         return usage();
     };
-    let Some(match_file) = read_match_file(report) else {
-        eprintln!("{CANNOT_READ}");
-        return 1;
-    };
-    // Written as match files are (section 13.3): to `FILE.tmp` beside it,
-    // which then replaces it.
-    match gamelog::write_replacing(Path::new(out), &match_file) {
-        Ok(()) => 0,
-        Err(_) => {
-            eprintln!("{CANNOT_WRITE}");
-            1
-        }
+    match read_match_file(report) {
+        Some(match_file) => write_match_file(Path::new(out), &match_file),
+        None => fail(CANNOT_READ),
     }
 }
 
@@ -49,7 +36,6 @@ fn parse(args: &[String]) -> Option<(&str, &str)> {
 /// `None` when the report cannot be read or that field is empty. The match
 /// file itself is not checked here: `run` does that.
 fn read_match_file(path: &str) -> Option<Vec<u8>> {
-    let text = std::fs::read_to_string(path).ok()?;
-    let report = report_from_json(&text).ok()?;
+    let report = read_report(path)?;
     (!report.match_file.is_empty()).then_some(report.match_file)
 }

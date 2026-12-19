@@ -18,6 +18,7 @@ mod run;
 mod scenarios;
 
 use std::io::{self, Write};
+use std::path::Path;
 use std::process::ExitCode;
 
 pub(crate) use scenarios::outcome_and_winner;
@@ -77,6 +78,36 @@ fn main() -> ExitCode {
 fn usage() -> u8 {
     eprint!("{USAGE}");
     2
+}
+
+/// Prints `message` to the error stream and gives status 1: how every
+/// command ends when a check fails or a file cannot be read or written.
+fn fail(message: &str) -> u8 {
+    eprintln!("{message}");
+    1
+}
+
+/// The options of a command line as (option, value) pairs, in order, for
+/// the commands whose options each take one value (`play`, `balance`);
+/// `None` when the last option has no value.
+fn option_pairs(args: &[String]) -> Option<Vec<(&str, &str)>> {
+    args.chunks(2)
+        .map(|pair| match pair {
+            [option, value] => Some((option.as_str(), value.as_str())),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Writes the bytes of a match file to `path` as match files are written
+/// (section 13.3): to `NAME.tmp` beside it, which then replaces it. Status
+/// 0, or 1 with a line on the error stream when it cannot be written. The
+/// commands that write a match file end with it (`play`, `report-match`).
+fn write_match_file(path: &Path, bytes: &[u8]) -> u8 {
+    match gamelog::write_replacing(path, bytes) {
+        Ok(()) => 0,
+        Err(_) => fail("The match file could not be written."),
+    }
 }
 
 /// `mech-harness scenario NAME` and `mech-harness scenario --list`.
