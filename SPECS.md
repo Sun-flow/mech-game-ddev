@@ -3851,13 +3851,14 @@ The Artillery keeps Slow Shells and gains no ground tech.
 
 It stands in the middle of an army, not at its back (treemom: "i think this should be a mid-line unit, not a long long backliner. it should die before things like ranged carries."): its range of 220 lies between the Striker's 160 and the Echo's 280 and the Ranger's 300, so it must stand in front of them to reach.
 
-Its row of section 12.1 (first numbers: the rate and the ground's time are those of the option treemom chose for Q359; the rest is arithmetic):
+Its row of section 12.1 (first numbers: the ground's time is that of the option treemom chose for Q359):
 
 | Kind | HP | Damage | Range | Min range | Attacks/s | Projectile | Projectile speed | Move speed | Radius | Armour | Splash radius | Barrier radius | Barrier HP |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Seeder | 600 | 0 | 220 | 0 | 1/3 | canister | 250 | 70 | 12 | 0 | 40 | 0 | 0 |
+| Seeder | 800 | 0 | 220 | 0 | 0.25 | canister | 250 | 70 | 12 | 0 | 40 | 0 | 0 |
 
-Its attacks per second is the exact fraction 1/3 (R6.10), one launch every 90 ticks; its splash radius is the radius of the ground a canister lays.
+Its attacks per second of 0.25 is one launch every 120 ticks, 4 seconds; its splash radius is the radius of the ground a canister lays.
+Its HP and its rate are treemom's, after seeing it beside the other packs of 200 gold: "lets go with 800 for now, and lengthen the firing time by 1s"; a pack then has 1,600 HP, between the Echoes' 1,400 and the Strikers' 1,800, and a Sniper's shot of 800 still kills a Seeder in one hit unless it has Hardened Frame (960 HP).
 
 Its row of section 12.2:
 
