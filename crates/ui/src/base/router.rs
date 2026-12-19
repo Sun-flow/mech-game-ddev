@@ -366,17 +366,23 @@ impl Ui {
         }
     }
 
+    /// Closes the Escape menu with any confirmation in it, and gives what
+    /// opened it. Where the menu paused the match, closing it resumes (the
+    /// `SetPaused` command: "closing it resumes them").
+    fn close_escape_menu(&mut self, pauses: bool, out: &mut UiOutput) -> Option<Opened> {
+        let menu = self.escape_menu.take();
+        self.states.escape_menu = screens::escape_menu::State::default();
+        if pauses {
+            out.commands.push(Command::SetPaused(false));
+        }
+        menu
+    }
+
     /// Section 10.10: the Escape menu, and any confirmation in it, closes
     /// when the match leaves Ban, Build, Battle and Result; Settings stays.
-    /// Where the menu paused the match, closing it resumes (the
-    /// `SetPaused` command: "closing it resumes them").
     fn close_what_no_longer_applies(&mut self, base: Screen, pauses: bool, out: &mut UiOutput) {
         if self.escape_menu.is_some() && !Screen::ESCAPE_MENU_OVER.contains(&base) {
-            self.escape_menu = None;
-            self.states.escape_menu = screens::escape_menu::State::default();
-            if pauses {
-                out.commands.push(Command::SetPaused(false));
-            }
+            self.close_escape_menu(pauses, out);
         }
         // Section 10.15, "Closed by the screen": the guide closes with what
         // opened it. Focus goes where the screen now shown puts it.
@@ -507,12 +513,8 @@ impl Ui {
                     Some(settings)
                 } else if let Some(units) = self.units.take() {
                     Some(units.opened)
-                } else if let Some(menu) = self.escape_menu.take() {
-                    self.states.escape_menu = screens::escape_menu::State::default();
-                    if pauses {
-                        out.commands.push(Command::SetPaused(false));
-                    }
-                    Some(menu)
+                } else if self.escape_menu.is_some() {
+                    self.close_escape_menu(pauses, out)
                 } else if let Some(replays) = self.replays.take() {
                     Some(replays)
                 } else {
