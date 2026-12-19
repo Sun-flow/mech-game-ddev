@@ -479,4 +479,82 @@ mod tests {
             );
         }
     }
+
+    /// How many hits of `damage` remove `hp`: the smallest whole number n
+    /// with n x damage at least hp. Chaff has no armour, so every hit takes
+    /// its whole damage (R8.12).
+    fn hits_to_kill(damage: Fx, hp: Fx) -> i32 {
+        assert!(damage.raw() > 0);
+        (hp.raw() + damage.raw() - 1) / damage.raw()
+    }
+
+    /// AC85: the breakpoint tables of section 17.1, worked from the data
+    /// tables. Each attacker kills a Chaff of 110 HP and one with Hardened
+    /// Frame, 132 HP, in the stated number of hits, with splash at seven
+    /// tenths where the attack is melee (R8.11).
+    #[test]
+    fn ac85_the_breakpoints_of_section_17_1_follow_from_the_tables() {
+        use crate::data::{Tech, rule_constants};
+        use crate::state::stats_with_techs;
+
+        let chaff = unit_stats(UnitKind::Chaff);
+        assert_eq!(chaff.armour, whole(0));
+        let plain = chaff.hp;
+        let hardened = stats_with_techs(UnitKind::Chaff, &[Tech::HardenedFrame]).hp;
+        assert_eq!(plain, whole(110));
+        assert_eq!(hardened, whole(132));
+
+        // Hits to kill one Chaff standing in the splash: attacker, its techs,
+        // the splash damage as a fraction, hits at 110 HP, hits at 132 HP.
+        let splash: [(UnitKind, &[Tech], (i64, i64), i32, i32); 8] = [
+            (UnitKind::Sentinel, &[], (595, 10), 2, 3),
+            (UnitKind::Berserker, &[Tech::SplashBoost], (945, 10), 2, 2),
+            (
+                UnitKind::Berserker,
+                &[Tech::HighCaliber, Tech::SplashBoost],
+                (108_675, 1000),
+                2,
+                2,
+            ),
+            (UnitKind::Bruiser, &[], (112, 1), 1, 2),
+            (UnitKind::Bruiser, &[Tech::HighCaliber], (1288, 10), 1, 2),
+            (UnitKind::Echo, &[], (160, 1), 1, 1),
+            (UnitKind::Echo, &[Tech::HighCaliber], (184, 1), 1, 1),
+            (UnitKind::Artillery, &[], (450, 1), 1, 1),
+        ];
+        for (kind, techs, (n, d), at_110, at_132) in splash {
+            let stats = stats_with_techs(kind, techs);
+            assert!(stats.splash_radius > whole(0), "{kind:?} {techs:?}");
+            // A melee attack's splash deals seven tenths; a projectile's
+            // burst deals its full damage (R8.8, R8.11).
+            let damage = if stats.projectile.is_none() {
+                stats.damage.scaled(rule_constants().melee_splash)
+            } else {
+                stats.damage
+            };
+            // The table's decimal, to within one raw unit: two fractions
+            // applied one after the other each truncate (R6.10).
+            let off = (damage.raw() - Fx::from_decimal(n, d).raw()).abs();
+            assert!(off <= 1, "{kind:?} {techs:?}: {damage:?}");
+            assert_eq!(hits_to_kill(damage, plain), at_110, "{kind:?} {techs:?}");
+            assert_eq!(hits_to_kill(damage, hardened), at_132, "{kind:?} {techs:?}");
+        }
+
+        // Hits to kill the Chaff the attack is aimed at.
+        let aimed = [
+            (UnitKind::Scout, 80, 2, 2),
+            (UnitKind::Sentinel, 85, 2, 2),
+            (UnitKind::Berserker, 135, 1, 1),
+            (UnitKind::Bruiser, 160, 1, 1),
+            (UnitKind::Echo, 160, 1, 1),
+            (UnitKind::Dragoon, 180, 1, 1),
+            (UnitKind::Artillery, 450, 1, 1),
+        ];
+        for (kind, damage, at_110, at_132) in aimed {
+            let stats = unit_stats(kind);
+            assert_eq!(stats.damage, whole(damage), "{kind:?}");
+            assert_eq!(hits_to_kill(stats.damage, plain), at_110, "{kind:?}");
+            assert_eq!(hits_to_kill(stats.damage, hardened), at_132, "{kind:?}");
+        }
+    }
 }
