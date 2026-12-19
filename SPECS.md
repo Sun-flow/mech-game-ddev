@@ -949,6 +949,7 @@ Geometry follows section 6.2 exactly.
 - **R17.16 First targets (A153).** `sim` gives a function that takes what R8.14 takes and returns, for every unit, the target it holds after step 2 of the first tick (R8.3), without advancing the battle; it draws no random number.
   The Build screen calls it with the packs it shows: every player's packs of earlier rounds, with the techs and levels they had in the last battle, and the local player's draft plan with their techs and levels as they stand (section 10.5).
   It is worked out again after an edit of the draft plan, at most once a frame.
+  In a round robin the battle is the player's own board as R16.6 creates it: the pair's two players, or the player and the copy, with the army of board seat 1 turned unit by unit, so the targets are those of the board's first tick for either seat.
 
 ### 8.4 Movement, separation and walls
 
@@ -2302,8 +2303,9 @@ Changing a row, for example to point at a model later, changes nothing outside `
 | Shield | trapezoid, wide side at the base | 15 |
 | Interceptor | three arms, 120 degrees apart, one pointing the way the unit faces | 10 |
 
-A unit faces its target, or its direction of movement when it has none, and the centre of the arena before it has had either; facing is display only and is not in the simulation state.
-On the Build screen each unit faces its first target (R17.16, A153), the target it takes in the battle's first tick, so it does not turn when the battle starts (Q205); in the battle, a unit that has had neither a target nor a move yet faces the way it faced on the Build screen.
+A unit faces its target, or its direction of movement when it has none, and before it has had either the way it faced on the Build screen, or the centre of the arena where no Build screen showed it; facing is display only and is not in the simulation state.
+On the Build screen each unit faces its first target (R17.16, A153), the target it takes in the battle's first tick, so it does not turn when the battle starts (Q205).
+On a round robin's Build screen each unit of the opponent's packs is drawn where R16.6 places it, seen in the local player's planning frame.
 A planned unit with no first target, as in round 1 before any enemy pack is known, faces along its seat's starting camera direction (section 12.5), towards the enemy side; a unit standing beyond the arena's centre along that direction, as an opponent's packs turned onto the far half of a round robin's board do (section 16.8), faces the opposite way.
 Every shape turns with the facing, and its pattern with it.
 No two kinds are the same shape turned (A86).
