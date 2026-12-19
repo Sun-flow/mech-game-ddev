@@ -38,7 +38,6 @@ mod tests;
 
 pub use boards::BoardTabs;
 pub use boards::board_tabs;
-pub use boards::own_board;
 pub use boards::shown_board;
 pub use boards::shown_board_view;
 pub use boards::step_boards;
@@ -51,11 +50,8 @@ pub(crate) use chat::set_closed_chat_left;
 pub(crate) use chat::show_chat;
 pub(crate) use chat::show_docked_chat;
 pub use standings::copy_of;
-pub use standings::is_free_for_all;
 pub use standings::is_larger;
 pub use standings::is_round_robin;
-pub use standings::opponent;
-pub use standings::own_pair;
 pub use standings::standings;
 
 use egui::epaint::Mesh;
@@ -766,21 +762,14 @@ pub(crate) fn banner_is_alert(banner: &Banner) -> bool {
 
 /// The name of the player in `slot` of a match, as it is shown.
 pub(crate) fn match_name(view: &MatchView<'_>, slot: Slot) -> String {
-    let name = view
-        .players
-        .iter()
-        .find(|player| player.slot == slot)
-        .map_or("", |player| player.name);
+    let name = view.player(slot).map_or("", |player| player.name);
     display_name(name, slot)
 }
 
 /// The team entry (colour and pattern) of the player in `slot` of a
 /// match; 0, no entry, for a slot with no player.
 pub(crate) fn match_entry(view: &MatchView<'_>, slot: Slot) -> u8 {
-    view.players
-        .iter()
-        .find(|player| player.slot == slot)
-        .map_or(0, |player| player.colour)
+    view.player(slot).map_or(0, |player| player.colour)
 }
 
 /// The team colour of the player in `slot` of a match, which a kind's icon
@@ -814,7 +803,7 @@ pub fn lp_strip(
     if is_round_robin(view) {
         players.truncate(1);
     }
-    let points = is_free_for_all(view);
+    let points = view.scores_points();
     let of_points = fill(
         &OF_POINTS,
         &[(
@@ -837,16 +826,11 @@ pub fn lp_strip(
             ui.add_space(ITEM_SPACING_POINTS);
         }
         for player in order {
-            let lp = view
-                .state
-                .players
-                .iter()
-                .find(|state| state.slot == player.slot)
-                .map_or(0, |state| state.lp);
+            let standing = thousands(view.standing(player.slot));
             let lp_text = if points {
-                thousands(i64::from(player.points))
+                standing
             } else {
-                fill(&LIFE_POINTS, &[(NUMBER, &thousands(i64::from(lp)))])
+                fill(&LIFE_POINTS, &[(NUMBER, &standing)])
             };
             let name = display_name(player.name, player.slot);
             ui.scope(|ui| {

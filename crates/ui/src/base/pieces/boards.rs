@@ -17,7 +17,7 @@ use settings::{Action, TeamPatterns};
 
 use super::{
     BOARD_TAB, Looks, NAME, NUMBER, SWATCH_POINTS, copy_of, fill, match_entry, match_name,
-    own_pair, paint_swatch,
+    paint_swatch,
 };
 use crate::base::context::ScreenContext;
 use crate::base::focus::{Group, GroupAxis};
@@ -64,20 +64,6 @@ const TAB_PADDING_POINTS: f32 = 8.0;
 /// The width of the tick on the pressed tab, with its space, in points.
 const TICK_POINTS: f32 = 14.0;
 
-/// The local player's own board this round: the one they fight on as
-/// themselves (R16.4, R16.5); `None` for a player who is out or unpaired.
-pub fn own_board(view: &MatchView<'_>) -> Option<u8> {
-    let robin = view.round_robin.as_deref()?;
-    let out = view
-        .state
-        .player(view.local_slot)
-        .is_none_or(|player| player.out);
-    if out {
-        return None;
-    }
-    own_pair(robin.pairs, view.local_slot).map(|pair| pair.board)
-}
-
 /// Section 16.8: the tabs, one per board of the battle: "the local
 /// player's own board is shown first", the others in board order. Empty
 /// outside a round robin's battle and its Result screen.
@@ -85,7 +71,7 @@ pub fn tab_order(view: &MatchView<'_>) -> Vec<PairingBoard> {
     let Some(robin) = view.round_robin.as_deref() else {
         return Vec::new();
     };
-    let own = own_board(view);
+    let own = view.own_board();
     let pairs = robin.boards.iter().map(|board| board.pair);
     pairs
         .clone()
@@ -219,7 +205,7 @@ pub fn board_tabs(
     }
     let ctx = ui.ctx().clone();
     let shown = shown_board(&ctx, view, round, attempt);
-    let own = own_board(view);
+    let own = view.own_board();
     let words: Vec<String> = order.iter().map(|pair| board_words(view, pair)).collect();
     let body = font(&TextStyle::Body);
     let width_of = |ui: &Ui, words: &str| {

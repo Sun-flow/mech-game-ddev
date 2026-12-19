@@ -236,15 +236,10 @@ pub(crate) fn speed_sentence(in_match: &MatchView<'_>, in_use: BattleSpeed) -> S
     ];
     if own != in_use {
         for player in &in_match.players {
-            let out = in_match
-                .state
-                .players
-                .iter()
-                .any(|state| state.slot == player.slot && state.out);
             let counts = player.slot != in_match.local_slot
                 && player.kind == SeatKind::Person
                 && !player.gone
-                && !out;
+                && !in_match.is_out(player.slot);
             if counts && player.speed == in_use {
                 words.push(fill(
                     &CHOSE,
@@ -277,9 +272,7 @@ pub(crate) fn speed_tooltip(bindings: &Bindings) -> String {
 /// The local player's chosen speed.
 fn own_speed(in_match: &MatchView<'_>) -> BattleSpeed {
     in_match
-        .players
-        .iter()
-        .find(|player| player.slot == in_match.local_slot)
+        .local_player()
         .map_or(BattleSpeed::X1, |player| player.speed)
 }
 

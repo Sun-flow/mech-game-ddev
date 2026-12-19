@@ -28,8 +28,7 @@ use super::battle::{report_arena, shown_round_board, sync_words, top_bar, unit_c
 use crate::base::context::{ScreenContext, text};
 use crate::base::pieces::{
     BOARD, BoardTabs, Looks, NAME, NUMBER, TIME, alert_words, clock, fill, kind_name, match_entry,
-    match_name, own_board, paint_kind_icon, raw_sum, standings, team_swatch, thousands,
-    warning_sign,
+    match_name, paint_kind_icon, raw_sum, standings, team_swatch, thousands, warning_sign,
 };
 use crate::base::scale::{CHART_SEGMENT_GAP_POINTS, DAMAGE_CHART_ROWS_SHOWN};
 use crate::base::text::{TextEntry, entry, texts};
@@ -273,15 +272,6 @@ fn counted(confirmation: Confirmation) -> bool {
     )
 }
 
-/// The player of a team: in a duel, the one player in it.
-fn player_of_team(in_match: &MatchView<'_>, team: TeamId) -> Option<Slot> {
-    in_match
-        .players
-        .iter()
-        .find(|player| player.team == team)
-        .map(|player| player.slot)
-}
-
 /// Section 10.7: the headline's words, and the player whose swatch goes
 /// with them: "NAME wins the round", "Draw", "Time ran out: draw", or, for
 /// a round that was not verified, "Round not counted". A round that was not
@@ -298,11 +288,11 @@ pub(crate) fn headline(
             let winner = result
                 .result
                 .winner_team
-                .and_then(|team| player_of_team(in_match, team));
+                .and_then(|team| in_match.player_of_team(team));
             match winner {
-                Some(slot) => (
-                    fill(&WINS, &[(NAME, &match_name(in_match, slot))]),
-                    Some(slot),
+                Some(player) => (
+                    fill(&WINS, &[(NAME, &match_name(in_match, player.slot))]),
+                    Some(player.slot),
                 ),
                 None => (text(&DRAW).to_string(), None),
             }
@@ -960,7 +950,7 @@ fn round_robin_contents(
     status_lines(ui, parts, result);
     ui.add_space(ITEM_SPACING_POINTS);
     let in_match = parts.in_match;
-    let own = own_board(in_match);
+    let own = in_match.own_board();
     let boards: Vec<BoardView<'_>> = crate::base::pieces::tab_order(in_match)
         .iter()
         .filter_map(|pair| crate::base::pieces::shown_board_view(in_match, pair.board))

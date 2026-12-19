@@ -3,6 +3,7 @@
 
 use egui::{Button, Label, Layout, Response, RichText, TextStyle, Ui};
 use session::DraftEdit;
+use session::view::{opponent, own_pair};
 use settings::{Action, Bindings};
 
 use super::{Build, Press, State, hint_line, key_or_unbound, paint_warning, texts};
@@ -10,8 +11,8 @@ use crate::base::context::{ScreenContext, text};
 use crate::base::controls::paint_tick;
 use crate::base::focus;
 use crate::base::pieces::{
-    NAME, NUMBER, fill, match_name, match_top_bar_with, opponent, own_pair, phase_timer,
-    small_muted, team_swatch, thousands,
+    NAME, NUMBER, fill, match_name, match_top_bar_with, phase_timer, small_muted, team_swatch,
+    thousands,
 };
 use crate::base::text::TextEntry;
 use crate::base::theme::{
@@ -84,9 +85,8 @@ struct BoardLine {
 /// "Board b against a copy of NAME", for a round robin's player with a
 /// board this round; `None` otherwise.
 fn board_line(build: &Build<'_>) -> Option<BoardLine> {
-    let robin = build.view.round_robin.as_ref()?;
     let local = build.view.local_slot;
-    let pair = own_pair(robin.pairs, local)?;
+    let pair = own_pair(build.view.pairs(), local)?;
     let (other, copy) = opponent(pair, local);
     let number = pair.board.to_string();
     let name = match_name(build.view, other);

@@ -26,7 +26,7 @@ mod tests;
 use egui::{Rect, UiBuilder};
 use session::draft::{can_buy, check_edit, gold_left};
 use session::match_flow::half_turned;
-use session::view::{BuildStage, BuildView, MatchView, PhaseView, Place};
+use session::view::{BuildStage, BuildView, MatchView, PhaseView, Place, opponent, own_pair};
 use session::{Command, DraftEdit, EditRefusal};
 use settings::{Action, Bindings};
 use sim::data::{layout, pack};
@@ -36,9 +36,7 @@ use sim::{Direction, Fx, MatchState, PackId, RoundPlan, SeatRow, Slot, Tech, Uni
 
 use crate::base::context::{ScreenContext, text};
 use crate::base::focus;
-use crate::base::pieces::{
-    NUMBER, fill, is_round_robin, key_label, opponent, own_pair, pack_name, standings,
-};
+use crate::base::pieces::{NUMBER, fill, is_round_robin, key_label, pack_name, standings};
 use crate::base::scale::{self, MATCH_BAR_HEIGHT_POINTS};
 use crate::base::text::TextEntry;
 use crate::frame::{UiOutput, WorldOverlay};
@@ -422,11 +420,7 @@ pub fn planning_state(view: &MatchView<'_>) -> Option<MatchState> {
         return None;
     }
     let local = view.local_slot;
-    let facing = view
-        .round_robin
-        .as_ref()
-        .and_then(|robin| own_pair(robin.pairs, local))
-        .map(|pair| opponent(pair, local));
+    let facing = own_pair(view.pairs(), local).map(|pair| opponent(pair, local));
     let row = layout(view.state.layout);
     let mut state = view.state.clone();
     state.players.retain_mut(|player| {

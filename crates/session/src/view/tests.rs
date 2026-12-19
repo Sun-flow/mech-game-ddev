@@ -1,0 +1,185 @@
+//! What a match's view answers of itself, the same way in every mode
+//! (SPECS.md sections 5.4, 16.3 and 16.8).
+
+use protocol::MatchId;
+use protocol::event::PairingBoard;
+use protocol::message::{BattleSpeed, SeatKind};
+use sim::rules::new_match;
+use sim::{LayoutId, MatchState, Slot, TeamId, WallLayoutId};
+
+use super::{
+    BanStage, BanView, EscapeOptions, MatchView, PhaseView, PlayMode, PlayerView, RoundRobinView,
+    fights_as_self, opponent, own_pair,
+};
+
+/// A match on `layout` as it starts, with the first player's life points
+/// set apart and the last player out.
+fn state(layout: LayoutId) -> MatchState {
+    let mut state = new_match(layout, WallLayoutId::NONE);
+    if let Some(first) = state.players.first_mut() {
+        first.lp = 2_602;
+    }
+    if let Some(last) = state.players.last_mut() {
+        last.out = true;
+    }
+    state
+}
+
+/// The view of `state` in its ban phase, seen from `local`, each player
+/// with 100 points per slot number plus 40.
+fn view<'a>(
+    state: &'a MatchState,
+    local: u8,
+    round_robin: Option<RoundRobinView<'a>>,
+) -> MatchView<'a> {
+    MatchView {
+        mode: PlayMode::Online,
+        match_id: MatchId([3; 16]),
+        local_slot: Slot(local),
+        players: state
+            .players
+            .iter()
+            .map(|player| PlayerView {
+                slot: player.slot,
+                team: player.team,
+                kind: SeatKind::Person,
+                name: "",
+                colour: player.slot.0 + 1,
+                speed: BattleSpeed::X1,
+                wants_rematch: false,
+                gone: false,
+                points: u32::from(player.slot.0) * 100 + 40,
+                went_out: None,
+            })
+            .collect(),
+        state,
+        phase: PhaseView::Ban(BanView {
+            timer_left_ms: None,
+            picks: &[],
+            stage: BanStage::Choosing,
+        }),
+        escape: EscapeOptions {
+            surrender: Ok(()),
+            leaving_forfeits: true,
+        },
+        paused: false,
+        last_digest: None,
+        last_round: None,
+        match_check: None,
+        round_robin: round_robin.map(Box::new),
+    }
+}
+
+fn pair(board: u8, seat0: u8, seat1: u8, copy: bool) -> PairingBoard {
+    PairingBoard {
+        board,
+        seat0: Slot(seat0),
+        seat1: Slot(seat1),
+        copy,
+    }
+}
+
+/// The pairs of a round of seven players: three boards of two and a copy
+/// of slot 4 for slot 6 (R16.5).
+fn pairs() -> Vec<PairingBoard> {
+    vec![
+        pair(1, 4, 5, false),
+        pair(2, 0, 1, false),
+        pair(3, 2, 3, false),
+        pair(4, 6, 4, true),
+    ]
+}
+
+/// Section 5.4: a player and a team's player are found by slot and by
+/// team; a slot or a team with no player has none.
+#[test]
+fn section_5_4_a_player_is_found_by_slot_and_by_team() {
+    let state = state(LayoutId::Ffa4);
+    let shown = view(&state, 2, None);
+    assert_eq!(shown.player(Slot(3)).map(|player| player.colour), Some(4));
+    assert_eq!(shown.player(Slot(4)), None);
+    assert_eq!(
+        shown.local_player().map(|player| player.slot),
+        Some(Slot(2))
+    );
+    assert_eq!(
+        shown.player_of_team(TeamId(1)).map(|player| player.slot),
+        Some(Slot(1))
+    );
+    assert_eq!(shown.player_of_team(TeamId(7)), None);
+}
+
+/// R16.3 with section 16.8: a free-for-all is played for points and a
+/// player stands at their points; every other mode at their life points.
+/// R8.30: who is out is read from the match state.
+#[test]
+fn r16_3_a_player_stands_at_points_in_a_free_for_all_and_at_life_points_elsewhere() {
+    let free_for_all = state(LayoutId::Ffa4);
+    let shown = view(&free_for_all, 0, None);
+    assert!(shown.scores_points());
+    assert_eq!(shown.standing(Slot(0)), 40);
+    assert_eq!(shown.standing(Slot(3)), 340);
+    assert_eq!(shown.standing(Slot(6)), 0);
+    assert!(shown.is_out(Slot(3)));
+    assert!(!shown.is_out(Slot(0)));
+    assert!(!shown.is_out(Slot(6)));
+
+    for layout in [LayoutId::Duel, LayoutId::Rr8] {
+        let state = state(layout);
+        let shown = view(&state, 0, None);
+        assert!(!shown.scores_points(), "{layout:?}");
+        assert_eq!(shown.standing(Slot(0)), 2_602, "{layout:?}");
+        assert_eq!(
+            shown.standing(Slot(1)),
+            i64::from(state.rules.starting_life_points),
+            "{layout:?}"
+        );
+        assert_eq!(shown.standing(Slot(7 + 1)), 0, "{layout:?}");
+    }
+}
+
+/// R16.4 and R16.5: a player fights as themselves in board seat 0, or in
+/// board seat 1 when that is no copy; the player a copy is made of has
+/// their own board elsewhere.
+#[test]
+fn r16_5_a_player_fights_as_themselves_on_one_board() {
+    let pairs = pairs();
+    assert!(fights_as_self(&pairs[1], Slot(0)));
+    assert!(fights_as_self(&pairs[1], Slot(1)));
+    assert!(fights_as_self(&pairs[3], Slot(6)));
+    assert!(!fights_as_self(&pairs[3], Slot(4)));
+    assert_eq!(own_pair(&pairs, Slot(4)).map(|pair| pair.board), Some(1));
+    assert_eq!(own_pair(&pairs, Slot(6)).map(|pair| pair.board), Some(4));
+    assert_eq!(own_pair(&pairs, Slot(7)), None);
+    // The other side: the opponent, and whether it is a copy.
+    assert_eq!(opponent(&pairs[1], Slot(0)), (Slot(1), false));
+    assert_eq!(opponent(&pairs[1], Slot(1)), (Slot(0), false));
+    assert_eq!(opponent(&pairs[3], Slot(6)), (Slot(4), true));
+}
+
+/// Section 16.8: the local player's own board is the one they fight on as
+/// themselves; a player who is out, an unpaired player and a player of any
+/// other mode have none.
+#[test]
+fn section_16_8_the_own_board_of_the_local_player() {
+    let state = state(LayoutId::Rr8);
+    let pairs = pairs();
+    let robin = || {
+        Some(RoundRobinView {
+            pairs: &pairs,
+            board_in_view: None,
+            boards: Vec::new(),
+            rounds: &[],
+        })
+    };
+    assert_eq!(view(&state, 0, robin()).pairs(), &pairs[..]);
+    assert_eq!(view(&state, 0, robin()).own_board(), Some(2));
+    assert_eq!(view(&state, 4, robin()).own_board(), Some(1));
+    assert_eq!(view(&state, 6, robin()).own_board(), Some(4));
+    // Slot 7 is out, and has no pair either.
+    assert_eq!(view(&state, 7, robin()).own_board(), None);
+    // No round robin: no pairs and no board.
+    let duel = self::state(LayoutId::Duel);
+    assert!(view(&duel, 0, None).pairs().is_empty());
+    assert_eq!(view(&duel, 0, None).own_board(), None);
+}

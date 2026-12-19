@@ -19,19 +19,19 @@ use protocol::match_file::{AttemptStatus, FileEndReason, MatchOutcome, OutReason
 use session::Command;
 use session::view::{
     BoardOutcome, GameOverView, MatchView, OutHow, PhaseView, Place, PlayMode,
-    PlayerRoundStatistics, PlayerView, RoundBoards, RoundStatistics, RoundSummary,
+    PlayerRoundStatistics, RoundBoards, RoundStatistics, RoundSummary,
 };
 use settings::Action;
-use sim::{MatchState, PackId, RoundOutcome, Slot, TeamId, UnitId, UnitKind};
+use sim::{MatchState, PackId, RoundOutcome, Slot, UnitId, UnitKind};
 
 use super::draft_ban::top_centre_lines;
 use crate::Screen;
 use crate::base::context::{ScreenContext, text};
 use crate::base::focus::{self, Group, GroupAxis};
 use crate::base::pieces::{
-    Looks, NAME, NUMBER, SWATCH_POINTS, YOU, alert_words, copy_of, fill, is_free_for_all,
-    is_larger, kind_name, match_entry, match_name, pack_name, paint_kind_icon, paint_swatch,
-    raw_sum, team_colour, team_swatch, thousands, warning_sign,
+    Looks, NAME, NUMBER, SWATCH_POINTS, YOU, alert_words, copy_of, fill, is_larger, kind_name,
+    match_entry, match_name, pack_name, paint_kind_icon, paint_swatch, raw_sum, team_colour,
+    team_swatch, thousands, warning_sign,
 };
 use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{
@@ -304,11 +304,6 @@ const FILE: &str = "FILE";
 // What the screen says, worked out from the view.
 // ---------------------------------------------------------------------------
 
-/// The player of a team: in the first milestone a team has one player.
-fn team_player<'v>(in_match: &'v MatchView<'v>, team: TeamId) -> Option<&'v PlayerView<'v>> {
-    in_match.players.iter().find(|player| player.team == team)
-}
-
 /// Section 10.8: the headline's words, the player whose swatch goes with
 /// them, and whether it carries the warning icon: "You win", "NAME wins the
 /// match", "Draw", or "Match ended: it could not be completed" ("Match
@@ -330,15 +325,11 @@ pub(crate) fn headline(
             let Some(winner) = over
                 .end
                 .winner_team
-                .and_then(|team| team_player(in_match, team))
+                .and_then(|team| in_match.player_of_team(team))
             else {
                 return not_verified;
             };
-            let local_team = in_match
-                .players
-                .iter()
-                .find(|player| player.slot == in_match.local_slot)
-                .map(|player| player.team);
+            let local_team = in_match.local_player().map(|player| player.team);
             if in_match.mode != PlayMode::Replay && local_team == Some(winner.team) {
                 (text(&YOU_WIN).to_string(), None, false)
             } else {
@@ -372,10 +363,10 @@ pub(crate) fn reason(
         FileEndReason::None => None,
         // R16.3: a free-for-all decided on points has the reason `lp`, "the
         // round's score decided it": the winner reached 3,000 points.
-        FileEndReason::LifePoints if is_free_for_all(in_match) => {
+        FileEndReason::LifePoints if in_match.scores_points() => {
             let winner = end
                 .winner_team
-                .and_then(|team| team_player(in_match, team))?;
+                .and_then(|team| in_match.player_of_team(team))?;
             let points = thousands(i64::from(in_match.state.rules.points_to_win));
             Some((
                 fill(
@@ -456,7 +447,7 @@ pub(crate) fn round_winner(
         Some(RoundOutcome::Win) => {
             match summary
                 .winner_team
-                .and_then(|team| team_player(in_match, team))
+                .and_then(|team| in_match.player_of_team(team))
             {
                 Some(player) => (match_name(in_match, player.slot), Some(player.slot)),
                 None => (text(&ROUND_DRAW).to_string(), None),
@@ -485,7 +476,7 @@ pub(crate) fn round_status(summary: &RoundSummary, debug_tools: bool) -> Option<
 /// "0 LP in round n", "surrendered in round n", "forfeited in round n", or
 /// nothing for a player still in at the end who did not win.
 pub fn placing_how(in_match: &MatchView<'_>, over: &GameOverView<'_>, slot: Slot) -> String {
-    let player = in_match.players.iter().find(|player| player.slot == slot);
+    let player = in_match.player(slot);
     if let Some(out) = player.and_then(|player| player.went_out) {
         let entry = match out.how {
             OutHow::LifePoints => &HOW_LP,
@@ -511,9 +502,11 @@ pub fn board_winner(in_match: &MatchView<'_>, board: &BoardOutcome) -> (String, 
     match board.outcome {
         Some(RoundOutcome::Win) => {
             let winner = board.winner_team.and_then(|team| {
-                [pair.seat0, pair.seat1]
-                    .into_iter()
-                    .find(|slot| team_player(in_match, team).is_some_and(|p| p.slot == *slot))
+                [pair.seat0, pair.seat1].into_iter().find(|slot| {
+                    in_match
+                        .player_of_team(team)
+                        .is_some_and(|p| p.slot == *slot)
+                })
             });
             match winner {
                 Some(slot) if pair.copy && slot == pair.seat1 => {
@@ -776,9 +769,8 @@ pub(crate) fn damage_caption(
 /// Whether the local player asked for a rematch.
 fn local_wants(in_match: &MatchView<'_>) -> bool {
     in_match
-        .players
-        .iter()
-        .any(|player| player.slot == in_match.local_slot && player.wants_rematch)
+        .local_player()
+        .is_some_and(|player| player.wants_rematch)
 }
 
 /// Section 10.8: the banner "NAME wants a rematch", once for each other
@@ -1194,7 +1186,7 @@ fn larger_contents(
 /// and their LP at the end.
 fn placings_table(ui: &mut Ui, parts: Parts<'_, '_>, over: &GameOverView<'_>) {
     let in_match = parts.in_match;
-    let points = is_free_for_all(in_match);
+    let points = in_match.scores_points();
     heading(ui, &PLACINGS);
     let rows: Vec<(u8, Slot)> = if over.placings.is_empty() {
         // Before the placings are known (a match file that ended without
@@ -1245,20 +1237,15 @@ fn placings_table(ui: &mut Ui, parts: Parts<'_, '_>, over: &GameOverView<'_>) {
                         ui.label(muted(text(&YOU)).small());
                     }
                 });
-                let player = in_match.players.iter().find(|player| player.slot == slot);
-                if points {
-                    let value = player.map_or(0, |player| player.points);
-                    ui.label(words(thousands(i64::from(value))));
-                } else {
+                if !points {
                     let how = placing_how(in_match, over, slot);
                     if how == text(&HOW_WINNER) {
                         ui.label(RichText::new(how).color(colour(COLOURS.success)));
                     } else {
                         ui.label(words(how));
                     }
-                    let lp = in_match.state.player(slot).map_or(0, |player| player.lp);
-                    ui.label(words(thousands(i64::from(lp))));
                 }
+                ui.label(words(thousands(in_match.standing(slot))));
                 ui.end_row();
             }
         });
