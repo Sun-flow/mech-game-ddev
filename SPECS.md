@@ -3851,14 +3851,16 @@ The Artillery keeps Slow Shells and gains no ground tech.
 
 It stands in the middle of an army, not at its back (treemom: "i think this should be a mid-line unit, not a long long backliner. it should die before things like ranged carries."): its range of 220 lies between the Striker's 160 and the Echo's 280 and the Ranger's 300, so it must stand in front of them to reach.
 
-Its row of section 12.1 (first numbers: the ground's time is that of the option treemom chose for Q359):
+Its row of section 12.1 (the damage, speeds, radius and ground radius are first numbers):
 
 | Kind | HP | Damage | Range | Min range | Attacks/s | Projectile | Projectile speed | Move speed | Radius | Armour | Splash radius | Barrier radius | Barrier HP |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Seeder | 800 | 0 | 220 | 0 | 0.25 | canister | 250 | 70 | 12 | 0 | 40 | 0 | 0 |
+| Seeder | 900 | 0 | 220 | 0 | 0.25 | canister | 250 | 70 | 12 | 0 | 40 | 0 | 0 |
 
 Its attacks per second of 0.25 is one launch every 120 ticks, 4 seconds; its splash radius is the radius of the ground a canister lays.
-Its HP and its rate are treemom's, after seeing it beside the other packs of 200 gold: "lets go with 800 for now, and lengthen the firing time by 1s"; a pack then has 1,600 HP, between the Echoes' 1,400 and the Strikers' 1,800, and a Sniper's shot of 800 still kills a Seeder in one hit unless it has Hardened Frame (960 HP).
+Its HP, its rate and its ground's time are treemom's, after seeing it beside the other packs of 200 gold: "lets go with 800 for now, and lengthen the firing time by 1s", then "lets do 900. seeder base duration should be 2s, with a 4s cooldown".
+A pack then has 1,800 HP, as much as the Strikers', and a Seeder survives one Sniper shot of 800.
+A ground lies for 2 of the 4 seconds between launches, so one Seeder keeps ground down half the time, and all the time with the first level of Lingering Ground.
 
 Its row of section 12.2:
 
@@ -3872,12 +3874,12 @@ Range and Hardened Frame gain the Seeder in their "Applies to" column.
 | # | Identifier | Name | Type | Applies to | Effect |
 | --- | --- | --- | --- | --- | --- |
 | 35 | `incendiary_canisters` | Incendiary Canisters | behaviour | Seeder | Its ground burns: a unit standing on it loses 40 HP a second, ignoring armour. |
-| 36 | `cryo_canisters` | Cryo Canisters | behaviour | Seeder | Its ground freezes: a unit that has stood on it for 2 seconds is frozen for 1 second. |
+| 36 | `cryo_canisters` | Cryo Canisters | behaviour | Seeder | Its ground freezes: a unit that has stood on it for 1 second is frozen for 1 second. |
 | 37 | `twin_launch` | Twin Launch | behaviour | Seeder | Each launch fires a second canister at a second enemy in range. |
 | 38 | `wide_canisters` | Wide Canisters | stat | Seeder | Splash radius +10, so its ground is wider. |
 | 39 | `lingering_ground` | Lingering Ground | behaviour | Seeder | Its ground lasts 2 seconds longer. |
 
-Wide Canisters and Lingering Ground have three levels (R17.12): Wide Canisters adds 10 to the splash radius, then 5 and 5; Lingering Ground adds 60 ticks to a ground's time, then 30 and 30, so a ground lasts 4, 6, 7 or 8 seconds.
+Wide Canisters and Lingering Ground have three levels (R17.12): Wide Canisters adds 10 to the splash radius, then 5 and 5; Lingering Ground adds 60 ticks to a ground's time, then 30 and 30, so a ground lasts 2, 4, 5 or 6 seconds.
 Lingering Ground is a behaviour tech with levels, the one exception to R17.12's rule that only the techs that change a stat have them: the time a ground lasts is not a stat of section 12.1.
 
 - **R17.17 The launch.** A Seeder moves and holds a target as every unit does (R8.3, R8.4).
@@ -3888,7 +3890,7 @@ Lingering Ground is a behaviour tech with levels, the one exception to R17.12's 
   A Seeder's attack damages nothing, so sub-steps 2 to 4 of R8.11 do not apply to it.
   This is the second use of the generator after the Evasion roll (R6.22), and the status rolls of R17.14 are the third.
 - **R17.18 Canisters and grounds.** A canister is not a projectile of R8.8: nothing stops it and it hits nothing on its way.
-  It is created as a ground, an item of a list of the battle state after the delayed blasts, in the order created: `team` (`u8`), `attacker` (`u32`, the Seeder), `pos` (2 x `Fx`: the position of the unit picked, as it is when the canister is created), `radius` (`Fx`: the Seeder's splash radius), `delay` (`u16`: the distance from the Seeder to `pos` divided by its projectile speed per tick, rounded up, at least 1), `ticks_left` (`u16`: 120, plus 60 for the first level of Lingering Ground its owner has and 30 for each further level), `burns` and `freezes` (`u8` each: 1 when the Seeder's owner has Incendiary Canisters, or Cryo Canisters).
+  It is created as a ground, an item of a list of the battle state after the delayed blasts, in the order created: `team` (`u8`), `attacker` (`u32`, the Seeder), `pos` (2 x `Fx`: the position of the unit picked, as it is when the canister is created), `radius` (`Fx`: the Seeder's splash radius), `delay` (`u16`: the distance from the Seeder to `pos` divided by its projectile speed per tick, rounded up, at least 1), `ticks_left` (`u16`: 60, plus 60 for the first level of Lingering Ground its owner has and 30 for each further level), `burns` and `freezes` (`u8` each: 1 when the Seeder's owner has Incendiary Canisters, or Cryo Canisters).
   At the end of step 7 of the tick, after the delayed blasts, for each ground in list order: if `delay` is above 0 it decreases by 1, and the ground lies from the tick after it reaches 0; otherwise `ticks_left` decreases by 1 and at 0 the ground is removed.
   A ground that lies acts on every living unit whose centre is within `radius` of `pos`, whichever team it is on, its owner's units included (Q357; treemom: "anything standing on top of it").
   Every ground slows, with or without a tech, as the first effect of R17.19 says (Q360: treemom chose "Slowing ground from the start"); the two ground techs each add an effect to it.
@@ -3900,7 +3902,8 @@ Lingering Ground is a behaviour tech with levels, the one exception to R17.12's 
      Otherwise `fire_ticks` becomes 0.
      Standing in two burning grounds is the same as standing in one.
   3. **Frost.** If `frozen_ticks` is above 0 it decreases by 1.
-     Otherwise, if a ground of G has `freezes`: `frost_ticks` increases by 1, and when it reaches 60 it becomes 0 and `frozen_ticks` becomes 30.
+     Otherwise, if a ground of G has `freezes`: `frost_ticks` increases by 1, and when it reaches 30 it becomes 0 and `frozen_ticks` becomes 30.
+     The 30 ticks of standing are the author's number, halved with the ground's time so that a ground of 2 seconds can freeze a unit that stays on it.
      Otherwise `frost_ticks` becomes 0.
 - **R17.20 Frozen.** A unit whose `frozen_ticks` is above 0 does not move in step 3 (separation and walls still move it), is not in the list of attackers of R8.11, launches no canister and intercepts no rocket; its timers run, it can be targeted and damaged, and its barrier still absorbs.
 - **R17.21 Damage to one's own side.** When a unit takes ground damage from a unit of its own team, the amount removed counts for the victim's `damage_soaked` only: the Seeder's `damage_dealt` and `kills` do not change, it is not added to the victim's `damagers`, and a death by it gives no experience to anyone (R17.8, with w = 0) and is not an enemy's kill for Scavenge.
@@ -3994,7 +3997,7 @@ Their mark is "Third", the third milestone.
 | AC94 | Third | For a Build screen state with enemy packs known, the first targets of R17.16 equal the targets the battle's units hold after its first tick when the enemy adds no pack; each unit is drawn facing its target. | UI17 |
 | AC95 | Playtest | The info box in the lower right corner shows a pack's level, experience, stats with icons, damage and kills and its techs as tiles; a level and a tech level can be bought from it with the mouse and with the keyboard; an opponent's pack shows their techs; a selected pack draws arrowed lines to the packs it aims at. | UI16, UI17 |
 | AC96 | Third | `mech-harness balance` passes the counter checks of section 17.11, and its reports before and after the milestone's numbers are in package 52's pull request. | UN21, UN25 |
-| AC97 | Third | A Seeder's canister lands where its target stood when it was fired and lays ground for 120 ticks, 180 with Lingering Ground, within 40 of that point, 50 with Wide Canisters: a unit of either team standing in it moves at half speed; with Incendiary Canisters it loses 20 each 15 ticks it stands there, in one disc or in two; with Cryo Canisters it is frozen for 30 ticks after each 60 ticks it stands there, and neither moves nor attacks while frozen. The Seeder earns no experience and no kill from its own team's units. | UN26 |
+| AC97 | Third | A Seeder's canister lands where its target stood when it was fired and lays ground for 60 ticks, 120 with Lingering Ground, within 40 of that point, 50 with Wide Canisters: a unit of either team standing in it moves at half speed; with Incendiary Canisters it loses 20 each 15 ticks it stands there, in one disc or in two; with Cryo Canisters it is frozen for 30 ticks after each 30 ticks it stands there, and neither moves nor attacks while frozen. The Seeder earns no experience and no kill from its own team's units. | UN26 |
 | AC98 | Third | With seeds chosen by hand from R6.24, a Seeder with three enemies in range fires at the one the draw names, not the nearest; with Twin Launch it fires a second canister at another of them, and one canister when only one enemy is in range. | UN26 |
 
 ### 17.13 Build plan
