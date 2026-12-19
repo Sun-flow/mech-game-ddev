@@ -10,6 +10,8 @@
 //! so each is over after one tick (R8.15) and its outcome follows from
 //! R8.16 alone.
 
+use std::ops::{Deref, DerefMut};
+
 use protocol::event::{EventKind, LpChange, MatchEndReason, PhaseName, PlanInvalidReason};
 use protocol::hash::{plan_commitment, round_seed};
 use protocol::match_file::{
@@ -36,11 +38,11 @@ use crate::constants::FLOW_CONSTANTS;
 use crate::draft::DraftEdit;
 use crate::match_flow::{advance, match_file};
 use crate::output::Output;
-use crate::session::{Session, SessionConfig};
-use crate::support::{CountingSource, PLAIN, buy, empty_seat, in_duel_zone, nonce_at, person_seat};
+use crate::session::SessionConfig;
+use crate::support::{PLAIN, Solo, buy, empty_seat, in_duel_zone, nonce_at, person_seat};
 use crate::view::{
-    BuildStage, Confirmation, DamageRow, MatchEnd, MatchView, PackDamage, PhaseView, Place,
-    PlayMode, PlayerRoundStatistics, ResultClock, RoundStatistics,
+    BuildStage, Confirmation, DamageRow, MatchEnd, PackDamage, PhaseView, Place, PlayMode,
+    PlayerRoundStatistics, ResultClock, RoundStatistics,
 };
 
 /// The match ID the host's `Start` carries in these tests.
@@ -64,10 +66,22 @@ fn lobby_of_two() -> LobbyState {
     }
 }
 
-/// A session with its fake clock.
-struct Client {
-    session: Session,
-    now_ms: u64,
+/// A session with its fake clock: the rig the match flow's tests share,
+/// with the messages this file hands in and the views it reads.
+struct Client(Solo);
+
+impl Deref for Client {
+    type Target = Solo;
+
+    fn deref(&self) -> &Solo {
+        &self.0
+    }
+}
+
+impl DerefMut for Client {
+    fn deref_mut(&mut self) -> &mut Solo {
+        &mut self.0
+    }
 }
 
 impl Client {
@@ -77,10 +91,7 @@ impl Client {
             game_version: env!("CARGO_PKG_VERSION").to_string(),
             corrupt_tick: None,
         };
-        Client {
-            session: Session::new(config, Box::new(CountingSource(0))),
-            now_ms: 1_000,
-        }
+        Client(Solo::new(config, 1_000))
     }
 
     /// A joiner in slot 1 of the host's lobby.
@@ -146,12 +157,6 @@ impl Client {
         }));
     }
 
-    /// Lets `dt_ms` pass and updates once.
-    fn step(&mut self, dt_ms: u64) -> Output {
-        self.now_ms += dt_ms;
-        self.session.update(self.now_ms, Vec::new())
-    }
-
     /// Lets `dt_ms` pass and advances the flow as an update does, without
     /// the end of the update that empties the list of messages said.
     fn advance_only(&mut self, dt_ms: u64) {
@@ -160,23 +165,9 @@ impl Client {
         advance(&mut self.session);
     }
 
-    /// Gives a command that must be carried out.
-    fn ok(&mut self, command: Command) {
-        let shown = format!("{command:?}");
-        assert_eq!(self.session.command(command), Ok(()), "{shown}");
-    }
-
     /// What the local client said since the last update.
     fn said(&self) -> Vec<Message> {
         self.session.outgoing.clone()
-    }
-
-    /// What the match view shows, through `read`.
-    fn in_match<R>(&self, read: impl FnOnce(&MatchView<'_>) -> R) -> R {
-        match self.session.view().place {
-            Place::Match(view) => read(&view),
-            other => panic!("the session is not in a match: {other:?}"),
-        }
     }
 
     fn phase(&self) -> PhaseName {
