@@ -342,6 +342,7 @@ fn section_5_4_a_frame_is_handed_sim_values_the_camera_and_the_settings() {
         draft_movable: true,
         selection: &[PackId(1)],
         ranges: &[],
+        board: None,
         // Section 10.5, "Move": "drag a selected pack; all selected packs
         // move together"; over a spot that would make the plan invalid they
         // "are drawn in the warning colour with a cross" (A93).
