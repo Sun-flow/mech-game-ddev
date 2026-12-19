@@ -1,7 +1,7 @@
 # Package 47: tech levels
 
 - Date and who: 2026-12-19, a Claude session in the project thread, with a subagent (Fable, medium effort) that wrote the spec move, the code and the tests, and a second reader (Opus, high effort)
-- PR and branch: opened with this entry, `claude/project-thread-uwqf3y`
+- PR and branch: https://github.com/Sun-flow/mech-game-ddev/pull/149, `claude/project-thread-uwqf3y`
 - Input: treemom asked for every package of `SPECS.md` 17.13 to be built by subagents on Fable at medium effort (project thread, 2026-12-19); package 47 is R17.12
 - Changed: `SPECS.md`: 17.6 moved into 6.5, R8.1, R8.22, R8.32, 12.3 and budget 9 of 9.3 (a round plan under 400 bytes), 10.5 (a tech with levels shows Buy until every level is owned); `crates/sim`: `data/tech_levels.rs` (the steps of eleven techs), `TechLevels` in place of `TechMask` in the state, the canonical bytes and the digest, `stats`, plan checking; `crates/ai`: techs it can still buy a level of; `crates/render`: first targets keep every level of a draft; `crates/ui`, `crates/game`: the rename, the Sandbox's techs, the tech card's Buy; tests in `session` and `protocol`; `context/domain.md`, `context/definition-of-done.md` UN23
 - Player-facing: 3 rows in PATCH_NOTES.md, Unreleased (Techs, Screens, Match)
