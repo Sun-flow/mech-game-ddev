@@ -512,6 +512,12 @@ fn draw_choices(ui: &mut Ui, state: &mut State) {
     });
     ui.add_space(ITEM_SPACING_POINTS);
 
+    draw_ratings(ui, state);
+}
+
+/// The six ratings: a row each of 1 to 5 and Skip, between "poor" and
+/// "great".
+fn draw_ratings(ui: &mut Ui, state: &mut State) {
     group_label(ui, &RATINGS);
     let values = state.answers.ratings.values();
     for (row, name) in RATING_NAMES.iter().enumerate() {
