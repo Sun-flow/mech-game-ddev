@@ -56,9 +56,7 @@ use iroh::endpoint::{
     VarInt, presets,
 };
 use iroh::{Endpoint, EndpointAddr, PublicKey, RelayMode, RelayUrl, TransportAddr};
-use protocol::envelope::{
-    APPLICATION_PROTOCOL, HEADER_LEN, MAX_MESSAGE_LEN, MAX_PAYLOAD_LEN, decode_header,
-};
+use protocol::envelope::{APPLICATION_PROTOCOL, HEADER_LEN, MAX_PAYLOAD_LEN, decode_header};
 use protocol::invite::MAX_RELAY_BYTES;
 use protocol::{CloseCode, Invite, PathKind};
 use tokio::runtime::Runtime;
@@ -66,6 +64,7 @@ use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinSet;
 use tracing::{debug, warn};
 
+use crate::shared::{check_length, event_connection};
 use crate::transport::{
     CloseReason, ConnectError, ConnectionId, HostError, SendError, Transport, TransportEvent,
 };
@@ -404,9 +403,7 @@ impl Transport for NetworkTransport {
     }
 
     fn send(&mut self, connection: ConnectionId, message: &[u8]) -> Result<(), SendError> {
-        if message.len() > MAX_MESSAGE_LEN {
-            return Err(SendError::TooLong);
-        }
+        check_length(message)?;
         let Some(Link::Open(link)) = self.links.get(&connection) else {
             return Err(SendError::NotConnected);
         };
@@ -570,7 +567,7 @@ async fn serve_client(
         Either::Second(streams) => streams.ok(),
     };
     let Some((send, recv)) = streams else {
-        conn.close(VarInt::from_u32(CloseCode::Normal.number()), b"");
+        close_with(&conn, CloseCode::Normal.number());
         return;
     };
     let connection = next_connection_id(&next_connection);
@@ -618,9 +615,7 @@ async fn join_host(
     match first_of(reports.closed(), open_stream(&endpoint, host)).await {
         Either::First(()) => {}
         Either::Second(Err(reason)) => {
-            let (word, code) = reason_fields(reason);
-            warn!(connection = connection.0, reason = %word, code = %code, "could not connect");
-            let _ = reports.send(closed_report(connection, reason)).await;
+            report_closed(&reports, connection, reason, "could not connect").await;
         }
         Either::Second(Ok((conn, send, recv))) => {
             run_connection(conn, send, recv, connection, reports).await;
@@ -672,7 +667,7 @@ async fn run_connection(
         link,
     };
     if reports.send(connected).await.is_err() {
-        conn.close(VarInt::from_u32(CloseCode::Normal.number()), b"");
+        close_with(&conn, CloseCode::Normal.number());
         return;
     }
     let (finished, peer_finished) = mpsc::channel(1);
@@ -684,10 +679,28 @@ async fn run_connection(
     if let Some(reason) = ending {
         // The reader ends with the connection; its messages come first.
         let _ = reader.await;
-        let (word, code) = reason_fields(reason);
-        warn!(connection = connection.0, reason = %word, code = %code, "connection closed");
-        let _ = reports.send(closed_report(connection, reason)).await;
+        report_closed(&reports, connection, reason, "connection closed").await;
     }
+}
+
+/// Reports a connection closed, or one that could not be made, after the
+/// diagnostics line that says `what` happened and why, as codes (section
+/// 13.2, Q297).
+async fn report_closed(
+    reports: &mpsc::Sender<Report>,
+    connection: ConnectionId,
+    reason: CloseReason,
+    what: &'static str,
+) {
+    let (word, code) = reason_fields(reason);
+    warn!(connection = connection.0, reason = %word, code = %code, "{what}");
+    let _ = reports.send(closed_report(connection, reason)).await;
+}
+
+/// Closes a connection from this side with a close number (R7.3) and no
+/// reason text.
+fn close_with(conn: &Connection, number: u32) {
+    conn.close(VarInt::from_u32(number), b"");
 }
 
 /// Waits until the connection ends: the reason to report, or `None` when
@@ -715,8 +728,7 @@ async fn await_ending(
             let _ = writes.send(Outgoing::Finish);
             match first_of(close_request, conn.closed()).await {
                 Either::First(request) => {
-                    let number = request.unwrap_or(CloseCode::Normal.number());
-                    conn.close(VarInt::from_u32(number), b"");
+                    close_with(conn, request.unwrap_or(CloseCode::Normal.number()));
                     None
                 }
                 Either::Second(error) => close_reason(&error),
@@ -746,7 +758,7 @@ async fn close_when_read(
 ) {
     let _ = writes.send(Outgoing::Finish);
     let _ = tokio::time::timeout(grace, first_of(peer_finished.recv(), conn.closed())).await;
-    conn.close(VarInt::from_u32(number), b"");
+    close_with(conn, number);
 }
 
 /// How the reader stopped delivering messages.
@@ -946,15 +958,6 @@ fn reason_fields(reason: CloseReason) -> (&'static str, String) {
 
 fn closed_report(connection: ConnectionId, reason: CloseReason) -> Report {
     Report::Event(TransportEvent::Closed { connection, reason })
-}
-
-fn event_connection(event: &TransportEvent) -> ConnectionId {
-    match event {
-        TransportEvent::Connected { connection, .. }
-        | TransportEvent::Message { connection, .. }
-        | TransportEvent::Closed { connection, .. }
-        | TransportEvent::PathChanged { connection, .. } => *connection,
-    }
 }
 
 /// The output of whichever of two futures finished first.

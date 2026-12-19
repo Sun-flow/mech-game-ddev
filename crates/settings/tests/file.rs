@@ -581,6 +581,150 @@ fn settings_round_trip_through_the_file() {
     assert_eq!(parse(&to_toml(&parse(&text).unwrap())), Ok(settings));
 }
 
+/// Every key away from its default, changed bindings and all six lobby
+/// tables, one of them with keys missing: the whole file, byte for byte.
+#[test]
+fn the_whole_file_of_busy_settings_byte_for_byte() {
+    let mut settings = busy_settings();
+    settings.controls.arrows_move_packs = true;
+    let full = |walls: u32, builder: LobbyAiBuilder| LobbyTable {
+        walls: Some(walls),
+        draft_ban: Some(true),
+        ai_builder: Some(builder),
+        build_timer_s: Some(0),
+        last_player_timer: Some(true),
+        starting_lp: Some(10_000),
+        points_to_win: Some(5000),
+        bans_per_player: Some(3),
+        gold_per_round: Some(300),
+        packs_per_round: Some(5),
+        longest_battle_s: Some(180),
+    };
+    settings.lobby.online = [
+        Some(full(6, LobbyAiBuilder::Random)),
+        Some(LobbyTable::default()),
+        Some(full(8, LobbyAiBuilder::Counter)),
+    ];
+    settings.lobby.against_ai = [
+        Some(LobbyTable {
+            draft_ban: Some(false),
+            ai_builder: Some(LobbyAiBuilder::Counter),
+            starting_lp: Some(1),
+            ..LobbyTable::default()
+        }),
+        Some(full(7, LobbyAiBuilder::Random)),
+        Some(full(0, LobbyAiBuilder::Counter)),
+    ];
+    let text = to_toml(&settings);
+    assert_eq!(text, BUSY_FILE, "{text}");
+    assert_eq!(parse(&text), Ok(settings));
+}
+
+const BUSY_FILE: &str = r#"version = 1
+
+[display]
+mode = "borderless"          # "windowed", "borderless", "exclusive"
+window_width = 1600
+window_height = 900
+monitor = 'Monitor "A" é中'   # the monitor's name as the system reports it; "" is the primary one
+exclusive_width = 1920       # 0 in all three: the monitor's current mode
+exclusive_height = 1080
+exclusive_refresh_mhz = 59940
+vsync = false
+frame_cap = 240              # 0 is off; otherwise 30 to 360 (1 to 29 are read as 30)
+interface_scale = 135        # per cent, 75 to 150
+
+[controls]
+pan_speed = 40               # per cent, 25 to 300
+zoom_speed = 250             # per cent, 25 to 300
+rotation_speed = 45          # degrees per second, 30 to 180
+edge_scrolling = true
+camera_easing_ms = 0         # 0 to 300
+arrows_move_packs = true     # accessibility: the arrow keys move the selected packs on the Build screen
+
+[controls.bindings]          # one entry per action that differs from its default
+# "build.rotate" = ["KeyR", ""]
+"camera.pan_up" = ["", "ArrowUp"]
+"build.rotate" = ["KeyF", ""]
+"build.undo" = ["Ctrl+KeyZ", "Ctrl+Alt+KeyU"]
+"debug.panel" = ["", "F9"]
+
+[interface]
+reduced_motion = true
+team_patterns = "bold"       # "normal", "bold"
+health_bars = "always"       # "always", "damaged", "never"
+damage_numbers = true
+
+[network]
+display_name = "Player 1 é"  # the first start fills in "Player" and four digits
+relay = 'https://relay.example/a?b="c"' # "" is the library's public relays; otherwise a relay URL
+
+[logging]
+event_level = "detail"       # "normal", "detail"
+diag_level = "error"         # "error", "warn", "info", "debug"
+log_dir = 'C:\logs\mech'     # "" is the default folder
+network_diagnostics = true
+
+[lobby.online_duel]
+walls = 6                    # the walls setting of R16.1: 0 off, 6 random, or a wall layout the mode allows
+draft_ban = true
+ai_builder = "random"        # "random", "counter"
+build_timer_s = 0            # 30, 60, 90, 120, 180, or 0 for No limit
+last_player_timer = true
+starting_lp = 10000          # 1 to 10,000
+points_to_win = 5000         # 2000, 3000, 5000
+bans_per_player = 3          # 1 to 3
+gold_per_round = 300         # 150, 200, 300
+packs_per_round = 5          # 2 to 5
+longest_battle_s = 180       # 90, 120, 180
+
+[lobby.online_ffa]
+
+[lobby.online_rr]
+walls = 8                    # the walls setting of R16.1: 0 off, 6 random, or a wall layout the mode allows
+draft_ban = true
+ai_builder = "counter"       # "random", "counter"
+build_timer_s = 0            # 30, 60, 90, 120, 180, or 0 for No limit
+last_player_timer = true
+starting_lp = 10000          # 1 to 10,000
+points_to_win = 5000         # 2000, 3000, 5000
+bans_per_player = 3          # 1 to 3
+gold_per_round = 300         # 150, 200, 300
+packs_per_round = 5          # 2 to 5
+longest_battle_s = 180       # 90, 120, 180
+
+[lobby.ai_duel]
+draft_ban = false
+ai_builder = "counter"       # "random", "counter"
+starting_lp = 1              # 1 to 10,000
+
+[lobby.ai_ffa]
+walls = 7                    # the walls setting of R16.1: 0 off, 6 random, or a wall layout the mode allows
+draft_ban = true
+ai_builder = "random"        # "random", "counter"
+build_timer_s = 0            # 30, 60, 90, 120, 180, or 0 for No limit
+last_player_timer = true
+starting_lp = 10000          # 1 to 10,000
+points_to_win = 5000         # 2000, 3000, 5000
+bans_per_player = 3          # 1 to 3
+gold_per_round = 300         # 150, 200, 300
+packs_per_round = 5          # 2 to 5
+longest_battle_s = 180       # 90, 120, 180
+
+[lobby.ai_rr]
+walls = 0                    # the walls setting of R16.1: 0 off, 6 random, or a wall layout the mode allows
+draft_ban = true
+ai_builder = "counter"       # "random", "counter"
+build_timer_s = 0            # 30, 60, 90, 120, 180, or 0 for No limit
+last_player_timer = true
+starting_lp = 10000          # 1 to 10,000
+points_to_win = 5000         # 2000, 3000, 5000
+bans_per_player = 3          # 1 to 3
+gold_per_round = 300         # 150, 200, 300
+packs_per_round = 5          # 2 to 5
+longest_battle_s = 180       # 90, 120, 180
+"#;
+
 #[test]
 fn the_file_lists_changed_bindings_only_in_table_order() {
     let text = to_toml(&busy_settings());

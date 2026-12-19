@@ -12,7 +12,7 @@ use sim::{LayoutId, Slot};
 
 use crate::envelope::{
     DecodeError, FROM_NOBODY, MAX_PAYLOAD_LEN, MAX_VERSION_BYTES, PROTOCOL_VERSION,
-    decode_postcard, encode_with_header, split_header, take_payload,
+    decode_postcard, encode_with_header, split_header, split_own_header, take_payload,
 };
 use crate::hash::{Commitment, MatchId, Nonce, StateDigest};
 
@@ -643,12 +643,7 @@ pub struct ForeignRefuse {
 /// are values outside their fields' ranges (Q74): the message is refused,
 /// and no text is ever cut.
 pub fn decode_message(bytes: &[u8]) -> Result<Message, DecodeError> {
-    let (header, rest) = split_header(bytes)?;
-    if header.version != PROTOCOL_VERSION {
-        return Err(DecodeError::Version {
-            found: header.version,
-        });
-    }
+    let (header, rest) = split_own_header(bytes)?;
     let message_type =
         MessageType::from_number(header.message_type).ok_or(DecodeError::UnknownType {
             found: header.message_type,

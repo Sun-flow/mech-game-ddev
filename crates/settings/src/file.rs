@@ -25,47 +25,268 @@ const TEMPORARY_FILE_NAME: &str = "settings.toml.tmp";
 /// The column the comment of a line starts in, in the layout of section 12.11.
 const COMMENT_COLUMN: usize = 29;
 
-/// The names of an enum setting's values in the file.
-const DISPLAY_MODES: [(&str, DisplayMode); 3] = [
-    ("windowed", DisplayMode::Windowed),
-    ("borderless", DisplayMode::Borderless),
-    ("exclusive", DisplayMode::Exclusive),
-];
-const TEAM_PATTERNS: [(&str, TeamPatterns); 2] = [
-    ("normal", TeamPatterns::Normal),
-    ("bold", TeamPatterns::Bold),
-];
-const HEALTH_BARS: [(&str, HealthBars); 3] = [
-    ("always", HealthBars::Always),
-    ("damaged", HealthBars::Damaged),
-    ("never", HealthBars::Never),
-];
-const EVENT_LEVELS: [(&str, EventLevel); 2] = [
-    ("normal", EventLevel::Normal),
-    ("detail", EventLevel::Detail),
-];
-const AI_BUILDERS: [(&str, LobbyAiBuilder); 2] = [
-    ("random", LobbyAiBuilder::Random),
-    ("counter", LobbyAiBuilder::Counter),
+/// A type one key of the settings file holds: how a value of it is read from
+/// the file and handed on as plain data.
+trait Stored: Sized {
+    /// The value that a value of the file gives; `None` when that has
+    /// another type or names none of the setting's values, and the key then
+    /// keeps what it had.
+    fn read(value: &Value) -> Option<Self>;
+
+    /// The value as plain data; `None` for a key its table leaves out.
+    fn stored(&self) -> Option<FileValue>;
+}
+
+/// An integer read as a `u32`: below 0 is 0 and above `u32::MAX` is
+/// `u32::MAX`.
+impl Stored for u32 {
+    fn read(value: &Value) -> Option<u32> {
+        let number = value.as_integer()?.clamp(0, i64::from(u32::MAX));
+        u32::try_from(number).ok()
+    }
+
+    fn stored(&self) -> Option<FileValue> {
+        Some(FileValue::Integer(*self))
+    }
+}
+
+impl Stored for bool {
+    fn read(value: &Value) -> Option<bool> {
+        value.as_bool()
+    }
+
+    fn stored(&self) -> Option<FileValue> {
+        Some(FileValue::Bool(*self))
+    }
+}
+
+impl Stored for String {
+    fn read(value: &Value) -> Option<String> {
+        value.as_str().map(str::to_string)
+    }
+
+    fn stored(&self) -> Option<FileValue> {
+        Some(FileValue::Text(self.clone()))
+    }
+}
+
+/// A key of a `[lobby.*]` table, which the table may lack: a value of the
+/// wrong type reads as a missing key, and a missing key is not written.
+impl<T: Stored> Stored for Option<T> {
+    fn read(value: &Value) -> Option<Option<T>> {
+        T::read(value).map(Some)
+    }
+
+    fn stored(&self) -> Option<FileValue> {
+        self.as_ref().and_then(T::stored)
+    }
+}
+
+/// An enum setting, written as a string naming one of its values.
+trait Choice: Copy + PartialEq + 'static {
+    /// The names of the values in the file.
+    const NAMES: &'static [(&'static str, Self)];
+}
+
+/// A string naming one of the values; any other string is no value.
+impl<T: Choice> Stored for T {
+    fn read(value: &Value) -> Option<T> {
+        let text = value.as_str()?;
+        let named = T::NAMES.iter().find(|(name, _)| *name == text);
+        named.map(|&(_, choice)| choice)
+    }
+
+    fn stored(&self) -> Option<FileValue> {
+        let named = T::NAMES.iter().find(|(_, choice)| choice == self);
+        let name = named.map_or("", |&(name, _)| name);
+        Some(FileValue::Text(name.to_string()))
+    }
+}
+
+/// Gives each enum setting the names of its values in the file.
+macro_rules! choices {
+    ($($choice:ident: $($name:literal = $value:ident),+;)+) => {
+        $(impl Choice for $choice {
+            const NAMES: &'static [(&'static str, $choice)] = &[$(($name, $choice::$value)),+];
+        })+
+    };
+}
+
+choices! {
+    DisplayMode: "windowed" = Windowed, "borderless" = Borderless, "exclusive" = Exclusive;
+    TeamPatterns: "normal" = Normal, "bold" = Bold;
+    HealthBars: "always" = Always, "damaged" = Damaged, "never" = Never;
+    EventLevel: "normal" = Normal, "detail" = Detail;
+    DiagLevel: "error" = Error, "warn" = Warn, "info" = Info, "debug" = Debug;
+    LobbyAiBuilder: "random" = Random, "counter" = Counter;
+}
+
+/// `[controls.bindings]`: a table with one entry per action that differs
+/// from its default. Anything but a table leaves the defaults.
+impl Stored for Bindings {
+    fn read(value: &Value) -> Option<Bindings> {
+        let mut bindings = Bindings::defaults();
+        read_bindings(value.as_table()?, &mut bindings);
+        Some(bindings)
+    }
+
+    fn stored(&self) -> Option<FileValue> {
+        Some(FileValue::Table(changed_bindings(self)))
+    }
+}
+
+/// One key of a table of the settings file: its name, its comment in the
+/// layout of section 12.11 (empty for a key without one), and how its value
+/// is read into and taken from the `S` that holds it. Reading, writing and
+/// the plain-data form all go through the same row.
+struct Key<S> {
+    name: &'static str,
+    comment: &'static str,
+    /// Takes the file's value, if it is one the key allows.
+    read: fn(&mut S, &Value),
+    /// The value as plain data; `None` for a key the table leaves out.
+    stored: fn(&S) -> Option<FileValue>,
+}
+
+/// A table of [`Key`]s, one row each: `"name" => field;`, or
+/// `"name" => field, "# comment";` where the layout has a comment.
+macro_rules! keys {
+    ($($name:literal => $($field:ident).+ $(, $comment:literal)?;)+) => {
+        &[$(Key {
+            name: $name,
+            comment: concat!($($comment)?),
+            read: |holder, value| {
+                if let Some(read) = Stored::read(value) {
+                    holder.$($field).+ = read;
+                }
+            },
+            stored: |holder| holder.$($field).+.stored(),
+        }),+]
+    };
+}
+
+/// The keys of `[display]`, `[controls]`, `[interface]`, `[network]` and
+/// `[logging]`, each in the file's order with the comments of section 12.11.
+const DISPLAY: &[Key<Settings>] = keys! {
+    "mode" => display.mode, "# \"windowed\", \"borderless\", \"exclusive\"";
+    "window_width" => display.window_width;
+    "window_height" => display.window_height;
+    "monitor" => display.monitor, "# the monitor's name as the system reports it; \"\" is the primary one";
+    "exclusive_width" => display.exclusive_width, "# 0 in all three: the monitor's current mode";
+    "exclusive_height" => display.exclusive_height;
+    "exclusive_refresh_mhz" => display.exclusive_refresh_mhz;
+    "vsync" => display.vsync;
+    "frame_cap" => display.frame_cap, "# 0 is off; otherwise 30 to 360 (1 to 29 are read as 30)";
+    "interface_scale" => display.interface_scale, "# per cent, 75 to 150";
+};
+
+const CONTROLS: &[Key<Settings>] = keys! {
+    "pan_speed" => controls.pan_speed, "# per cent, 25 to 300";
+    "zoom_speed" => controls.zoom_speed, "# per cent, 25 to 300";
+    "rotation_speed" => controls.rotation_speed, "# degrees per second, 30 to 180";
+    "edge_scrolling" => controls.edge_scrolling;
+    "camera_easing_ms" => controls.camera_easing_ms, "# 0 to 300";
+    "arrows_move_packs" => controls.arrows_move_packs, "# accessibility: the arrow keys move the selected packs on the Build screen";
+    "bindings" => controls.bindings;
+};
+
+const INTERFACE: &[Key<Settings>] = keys! {
+    "reduced_motion" => interface.reduced_motion;
+    "team_patterns" => interface.team_patterns, "# \"normal\", \"bold\"";
+    "health_bars" => interface.health_bars, "# \"always\", \"damaged\", \"never\"";
+    "damage_numbers" => interface.damage_numbers;
+};
+
+const NETWORK: &[Key<Settings>] = keys! {
+    "display_name" => network.display_name, "# the first start fills in \"Player\" and four digits";
+    "relay" => network.relay, "# \"\" is the library's public relays; otherwise a relay URL";
+};
+
+const LOGGING: &[Key<Settings>] = keys! {
+    "event_level" => logging.event_level, "# \"normal\", \"detail\"";
+    "diag_level" => logging.diag_level, "# \"error\", \"warn\", \"info\", \"debug\"";
+    "log_dir" => logging.log_dir, "# \"\" is the default folder";
+    "network_diagnostics" => logging.network_diagnostics;
+};
+
+/// The groups of the settings file in its order (section 12.11), each with
+/// its keys in theirs. No two groups share a key.
+const GROUPS: [(&str, &[Key<Settings>]); 5] = [
+    ("display", DISPLAY),
+    ("controls", CONTROLS),
+    ("interface", INTERFACE),
+    ("network", NETWORK),
+    ("logging", LOGGING),
 ];
 
-/// The `[lobby.*]` tables (section 12.11, A142): each table's name under
-/// `[lobby]`, whether it is a lobby against the AI, and its mode.
-const LOBBY_TABLES: [(&str, bool, LobbyMode); 6] = [
-    ("online_duel", false, LobbyMode::Duel),
-    ("online_ffa", false, LobbyMode::Ffa),
-    ("online_rr", false, LobbyMode::Rr),
-    ("ai_duel", true, LobbyMode::Duel),
-    ("ai_ffa", true, LobbyMode::Ffa),
-    ("ai_rr", true, LobbyMode::Rr),
+/// The keys of a `[lobby.*]` table in the file's order (section 12.11,
+/// A142).
+const LOBBY_KEYS: &[Key<LobbyTable>] = keys! {
+    "walls" => walls, "# the walls setting of R16.1: 0 off, 6 random, or a wall layout the mode allows";
+    "draft_ban" => draft_ban;
+    "ai_builder" => ai_builder, "# \"random\", \"counter\"";
+    "build_timer_s" => build_timer_s, "# 30, 60, 90, 120, 180, or 0 for No limit";
+    "last_player_timer" => last_player_timer;
+    "starting_lp" => starting_lp, "# 1 to 10,000";
+    "points_to_win" => points_to_win, "# 2000, 3000, 5000";
+    "bans_per_player" => bans_per_player, "# 1 to 3";
+    "gold_per_round" => gold_per_round, "# 150, 200, 300";
+    "packs_per_round" => packs_per_round, "# 2 to 5";
+    "longest_battle_s" => longest_battle_s, "# 90, 120, 180";
+};
+
+/// One `[lobby.*]` table (section 12.11, A142): its name under `[lobby]`,
+/// its name as a group, whether it is a lobby against the AI, and its mode.
+struct LobbyKind {
+    name: &'static str,
+    group: &'static str,
+    against_ai: bool,
+    mode: LobbyMode,
+}
+
+/// A [`LobbyKind`], whose group name is `lobby.` and its name.
+macro_rules! lobby_kind {
+    ($name:literal, $against_ai:literal, $mode:ident) => {
+        LobbyKind {
+            name: $name,
+            group: concat!("lobby.", $name),
+            against_ai: $against_ai,
+            mode: LobbyMode::$mode,
+        }
+    };
+}
+
+/// The `[lobby.*]` tables in the file's order.
+const LOBBY_KINDS: [LobbyKind; 6] = [
+    lobby_kind!("online_duel", false, Duel),
+    lobby_kind!("online_ffa", false, Ffa),
+    lobby_kind!("online_rr", false, Rr),
+    lobby_kind!("ai_duel", true, Duel),
+    lobby_kind!("ai_ffa", true, Ffa),
+    lobby_kind!("ai_rr", true, Rr),
 ];
 
-const DIAG_LEVELS: [(&str, DiagLevel); 4] = [
-    ("error", DiagLevel::Error),
-    ("warn", DiagLevel::Warn),
-    ("info", DiagLevel::Info),
-    ("debug", DiagLevel::Debug),
-];
+impl LobbyKind {
+    /// Where the settings hold this table.
+    fn of<'a>(&self, tables: &'a LobbyTables) -> &'a Option<LobbyTable> {
+        let slots = if self.against_ai {
+            &tables.against_ai
+        } else {
+            &tables.online
+        };
+        &slots[self.mode as usize]
+    }
+
+    /// [`LobbyKind::of`], to write the table.
+    fn of_mut<'a>(&self, tables: &'a mut LobbyTables) -> &'a mut Option<LobbyTable> {
+        let slots = if self.against_ai {
+            &mut tables.against_ai
+        } else {
+            &mut tables.online
+        };
+        &mut slots[self.mode as usize]
+    }
+}
 
 /// The settings file's name.
 pub const FILE_NAME: &str = "settings.toml";
@@ -141,11 +362,12 @@ fn parse_noting(text: &str) -> Result<Parsed, FileError> {
         return Err(FileError::NewerVersion);
     }
     let mut settings = Settings::default();
-    read_display(&group(&root, "display"), &mut settings);
-    read_controls(&group(&root, "controls"), &mut settings);
-    read_interface(&group(&root, "interface"), &mut settings);
-    let display_name_replaced = read_network(&group(&root, "network"), &mut settings);
-    read_logging(&group(&root, "logging"), &mut settings);
+    for (name, keys) in &GROUPS {
+        read_keys(&group(&root, name), keys, &mut settings);
+    }
+    // A display name over the limit is not cut: `clamp` puts the default in
+    // its place (Q74).
+    let display_name_replaced = !is_display_name(&settings.network.display_name);
     read_lobby(&group(&root, "lobby"), &mut settings.lobby);
     settings.clamp();
     Ok(Parsed {
@@ -163,148 +385,27 @@ fn group(table: &Table, name: &str) -> Table {
         .unwrap_or_default()
 }
 
-/// An integer read as a `u32`: below 0 is 0 and above `u32::MAX` is
-/// `u32::MAX`. Any other type takes the default.
-fn read_u32(table: &Table, key: &str, default: u32) -> u32 {
-    match table.get(key) {
-        Some(Value::Integer(value)) => {
-            u32::try_from((*value).clamp(0, i64::from(u32::MAX))).unwrap_or(default)
+/// Reads the keys of one table of the file into what holds them: a value
+/// of the wrong type, or a missing key, leaves what the key had.
+fn read_keys<S>(table: &Table, keys: &[Key<S>], holder: &mut S) {
+    for key in keys {
+        if let Some(value) = table.get(key.name) {
+            (key.read)(holder, value);
         }
-        _ => default,
     }
-}
-
-fn read_bool(table: &Table, key: &str, default: bool) -> bool {
-    table.get(key).and_then(Value::as_bool).unwrap_or(default)
-}
-
-fn read_string(table: &Table, key: &str, default: &str) -> String {
-    table
-        .get(key)
-        .and_then(Value::as_str)
-        .unwrap_or(default)
-        .to_string()
-}
-
-/// A string naming one of the values of an enum setting; anything else takes
-/// the default.
-fn read_choice<T: Copy>(table: &Table, key: &str, names: &[(&str, T)], default: T) -> T {
-    let Some(text) = table.get(key).and_then(Value::as_str) else {
-        return default;
-    };
-    names
-        .iter()
-        .find(|(name, _)| *name == text)
-        .map_or(default, |&(_, value)| value)
-}
-
-fn read_display(table: &Table, settings: &mut Settings) {
-    let display = &mut settings.display;
-    display.mode = read_choice(table, "mode", &DISPLAY_MODES, display.mode);
-    display.window_width = read_u32(table, "window_width", display.window_width);
-    display.window_height = read_u32(table, "window_height", display.window_height);
-    display.monitor = read_string(table, "monitor", &display.monitor);
-    display.exclusive_width = read_u32(table, "exclusive_width", display.exclusive_width);
-    display.exclusive_height = read_u32(table, "exclusive_height", display.exclusive_height);
-    display.exclusive_refresh_mhz = read_u32(
-        table,
-        "exclusive_refresh_mhz",
-        display.exclusive_refresh_mhz,
-    );
-    display.vsync = read_bool(table, "vsync", display.vsync);
-    display.frame_cap = read_u32(table, "frame_cap", display.frame_cap);
-    display.interface_scale = read_u32(table, "interface_scale", display.interface_scale);
-}
-
-fn read_controls(table: &Table, settings: &mut Settings) {
-    let controls = &mut settings.controls;
-    controls.pan_speed = read_u32(table, "pan_speed", controls.pan_speed);
-    controls.zoom_speed = read_u32(table, "zoom_speed", controls.zoom_speed);
-    controls.rotation_speed = read_u32(table, "rotation_speed", controls.rotation_speed);
-    controls.edge_scrolling = read_bool(table, "edge_scrolling", controls.edge_scrolling);
-    controls.camera_easing_ms = read_u32(table, "camera_easing_ms", controls.camera_easing_ms);
-    controls.arrows_move_packs = read_bool(table, "arrows_move_packs", controls.arrows_move_packs);
-    read_bindings(&group(table, "bindings"), &mut controls.bindings);
-}
-
-fn read_interface(table: &Table, settings: &mut Settings) {
-    let interface = &mut settings.interface;
-    interface.reduced_motion = read_bool(table, "reduced_motion", interface.reduced_motion);
-    interface.team_patterns = read_choice(
-        table,
-        "team_patterns",
-        &TEAM_PATTERNS,
-        interface.team_patterns,
-    );
-    interface.health_bars = read_choice(table, "health_bars", &HEALTH_BARS, interface.health_bars);
-    interface.damage_numbers = read_bool(table, "damage_numbers", interface.damage_numbers);
-}
-
-/// Reads `[network]`. Returns whether the file's display name was over the
-/// limit of 24 characters: it is then not cut, and the default stays (Q74).
-fn read_network(table: &Table, settings: &mut Settings) -> bool {
-    let network = &mut settings.network;
-    let name = read_string(table, "display_name", &network.display_name);
-    let name_too_long = !is_display_name(&name);
-    if !name_too_long {
-        network.display_name = name;
-    }
-    network.relay = read_string(table, "relay", &network.relay);
-    name_too_long
-}
-
-fn read_logging(table: &Table, settings: &mut Settings) {
-    let logging = &mut settings.logging;
-    logging.event_level = read_choice(table, "event_level", &EVENT_LEVELS, logging.event_level);
-    logging.diag_level = read_choice(table, "diag_level", &DIAG_LEVELS, logging.diag_level);
-    logging.log_dir = read_string(table, "log_dir", &logging.log_dir);
-    logging.network_diagnostics =
-        read_bool(table, "network_diagnostics", logging.network_diagnostics);
 }
 
 /// The `[lobby.*]` tables: a table that is missing, or is not a table,
 /// stays `None`; within one, a key that is missing or of the wrong type is
 /// `None`.
 fn read_lobby(table: &Table, tables: &mut LobbyTables) {
-    for (name, against_ai, mode) in LOBBY_TABLES {
-        let Some(entries) = table.get(name).and_then(Value::as_table) else {
+    for kind in &LOBBY_KINDS {
+        let Some(entries) = table.get(kind.name).and_then(Value::as_table) else {
             continue;
         };
-        let number = |key: &str| {
-            entries
-                .get(key)
-                .and_then(Value::as_integer)
-                .map(|value| u32::try_from(value.clamp(0, i64::from(u32::MAX))).unwrap_or(u32::MAX))
-        };
-        let flag = |key: &str| entries.get(key).and_then(Value::as_bool);
-        let ai_builder = entries
-            .get("ai_builder")
-            .and_then(Value::as_str)
-            .and_then(|text| {
-                AI_BUILDERS
-                    .iter()
-                    .find(|(name, _)| *name == text)
-                    .map(|&(_, builder)| builder)
-            });
-        let read = LobbyTable {
-            walls: number("walls"),
-            draft_ban: flag("draft_ban"),
-            ai_builder,
-            build_timer_s: number("build_timer_s"),
-            last_player_timer: flag("last_player_timer"),
-            starting_lp: number("starting_lp"),
-            points_to_win: number("points_to_win"),
-            bans_per_player: number("bans_per_player"),
-            gold_per_round: number("gold_per_round"),
-            packs_per_round: number("packs_per_round"),
-            longest_battle_s: number("longest_battle_s"),
-        };
-        let slots = if against_ai {
-            &mut tables.against_ai
-        } else {
-            &mut tables.online
-        };
-        slots[mode as usize] = Some(read);
+        let mut read = LobbyTable::default();
+        read_keys(entries, LOBBY_KEYS, &mut read);
+        *kind.of_mut(tables) = Some(read);
     }
 }
 
@@ -368,15 +469,6 @@ fn quoted(text: &str) -> String {
     Value::String(text.to_string()).to_string()
 }
 
-/// An enum setting's value as the name the file writes for it.
-fn choice<T: Copy + PartialEq>(names: &[(&str, T)], value: T) -> FileValue {
-    let name = names
-        .iter()
-        .find(|(_, candidate)| *candidate == value)
-        .map_or("", |&(name, _)| name);
-    FileValue::Text(name.to_string())
-}
-
 /// One line of the file: `key = value`, and its comment, if it has one, from
 /// the comment column, or after one space when the value is too long for
 /// that.
@@ -390,58 +482,6 @@ fn setting_line(key: &str, value: &str, comment: &str) -> String {
         .max(1);
     format!("{assignment}{}{comment}\n", " ".repeat(padding))
 }
-
-/// The comment of each key that has one in the layout of section 12.11. No
-/// two groups share a key.
-const COMMENTS: &[(&str, &str)] = &[
-    ("mode", "# \"windowed\", \"borderless\", \"exclusive\""),
-    (
-        "monitor",
-        "# the monitor's name as the system reports it; \"\" is the primary one",
-    ),
-    (
-        "exclusive_width",
-        "# 0 in all three: the monitor's current mode",
-    ),
-    (
-        "frame_cap",
-        "# 0 is off; otherwise 30 to 360 (1 to 29 are read as 30)",
-    ),
-    ("interface_scale", "# per cent, 75 to 150"),
-    ("pan_speed", "# per cent, 25 to 300"),
-    ("zoom_speed", "# per cent, 25 to 300"),
-    ("rotation_speed", "# degrees per second, 30 to 180"),
-    ("camera_easing_ms", "# 0 to 300"),
-    (
-        "arrows_move_packs",
-        "# accessibility: the arrow keys move the selected packs on the Build screen",
-    ),
-    ("team_patterns", "# \"normal\", \"bold\""),
-    ("health_bars", "# \"always\", \"damaged\", \"never\""),
-    (
-        "display_name",
-        "# the first start fills in \"Player\" and four digits",
-    ),
-    (
-        "relay",
-        "# \"\" is the library's public relays; otherwise a relay URL",
-    ),
-    ("event_level", "# \"normal\", \"detail\""),
-    ("diag_level", "# \"error\", \"warn\", \"info\", \"debug\""),
-    ("log_dir", "# \"\" is the default folder"),
-    (
-        "walls",
-        "# the walls setting of R16.1: 0 off, 6 random, or a wall layout the mode allows",
-    ),
-    ("ai_builder", "# \"random\", \"counter\""),
-    ("build_timer_s", "# 30, 60, 90, 120, 180, or 0 for No limit"),
-    ("starting_lp", "# 1 to 10,000"),
-    ("points_to_win", "# 2000, 3000, 5000"),
-    ("bans_per_player", "# 1 to 3"),
-    ("gold_per_round", "# 150, 200, 300"),
-    ("packs_per_round", "# 2 to 5"),
-    ("longest_battle_s", "# 90, 120, 180"),
-];
 
 /// One value of the settings file, as plain data: what another crate needs
 /// to hand the settings on without the TOML library (the feedback file,
@@ -460,91 +500,76 @@ pub enum FileValue {
     Table(Vec<(String, FileValue)>),
 }
 
+/// One line of a table as it is written: the key, its value and its
+/// comment.
+type Line = (&'static str, FileValue, &'static str);
+
+/// The lines of a table: every key that `holder` has a value for.
+fn lines_of<S>(keys: &[Key<S>], holder: &S) -> Vec<Line> {
+    keys.iter()
+        .filter_map(|key| Some((key.name, (key.stored)(holder)?, key.comment)))
+        .collect()
+}
+
+/// The groups of the settings file with their lines, in the file's order.
+fn group_lines(settings: &Settings) -> Vec<(&'static str, Vec<Line>)> {
+    GROUPS
+        .iter()
+        .map(|(name, keys)| (*name, lines_of(keys, settings)))
+        .collect()
+}
+
+/// The `[lobby.*]` tables the settings hold with their lines, in the file's
+/// order.
+fn lobby_lines(settings: &Settings) -> Vec<(&'static str, Vec<Line>)> {
+    LOBBY_KINDS
+        .iter()
+        .filter_map(|kind| {
+            let table = kind.of(&settings.lobby).as_ref()?;
+            Some((kind.group, lines_of(LOBBY_KEYS, table)))
+        })
+        .collect()
+}
+
+/// Tables as plain data: their keys and values, without the comments.
+fn without_comments(
+    tables: Vec<(&'static str, Vec<Line>)>,
+) -> Vec<(&'static str, Vec<(String, FileValue)>)> {
+    let plain = |lines: Vec<Line>| {
+        lines
+            .into_iter()
+            .map(|(key, value, _)| (key.to_string(), value))
+            .collect()
+    };
+    tables
+        .into_iter()
+        .map(|(name, lines)| (name, plain(lines)))
+        .collect()
+}
+
+/// The entries of `[controls.bindings]`: one per action that differs from
+/// its default, in table order, each with its two slots.
+fn changed_bindings(bindings: &Bindings) -> Vec<(String, FileValue)> {
+    let defaults = Bindings::defaults();
+    Action::ALL
+        .into_iter()
+        .filter(|&action| bindings.of(action) != defaults.of(action))
+        .map(|action| {
+            let [first, second] = bindings
+                .of(action)
+                .clone()
+                .map(|slot| slot.as_ref().map(KeyChord::to_text).unwrap_or_default());
+            (action.name().to_string(), FileValue::Slots([first, second]))
+        })
+        .collect()
+}
+
 /// The groups of the settings file and their keys and values, in the order
 /// and with the names and values of [`to_toml`]; `[controls.bindings]` is a
 /// table under the key `bindings` of `controls`, with one entry per action
 /// that differs from its default. `version` is not a group and is left out.
 pub fn to_groups(settings: &Settings) -> Vec<(&'static str, Vec<(String, FileValue)>)> {
-    use FileValue::{Bool, Integer, Table, Text};
-    let entry = |key: &str, value: FileValue| (key.to_string(), value);
-    let display = &settings.display;
-    let controls = &settings.controls;
-    let interface = &settings.interface;
-    let network = &settings.network;
-    let logging = &settings.logging;
-    let defaults = Bindings::defaults();
-    let bindings = Action::ALL
-        .into_iter()
-        .filter(|&action| controls.bindings.of(action) != defaults.of(action))
-        .map(|action| {
-            let [first, second] = controls
-                .bindings
-                .of(action)
-                .clone()
-                .map(|slot| slot.as_ref().map(KeyChord::to_text).unwrap_or_default());
-            entry(action.name(), FileValue::Slots([first, second]))
-        })
-        .collect();
-    vec![
-        (
-            "display",
-            vec![
-                entry("mode", choice(&DISPLAY_MODES, display.mode)),
-                entry("window_width", Integer(display.window_width)),
-                entry("window_height", Integer(display.window_height)),
-                entry("monitor", Text(display.monitor.clone())),
-                entry("exclusive_width", Integer(display.exclusive_width)),
-                entry("exclusive_height", Integer(display.exclusive_height)),
-                entry(
-                    "exclusive_refresh_mhz",
-                    Integer(display.exclusive_refresh_mhz),
-                ),
-                entry("vsync", Bool(display.vsync)),
-                entry("frame_cap", Integer(display.frame_cap)),
-                entry("interface_scale", Integer(display.interface_scale)),
-            ],
-        ),
-        (
-            "controls",
-            vec![
-                entry("pan_speed", Integer(controls.pan_speed)),
-                entry("zoom_speed", Integer(controls.zoom_speed)),
-                entry("rotation_speed", Integer(controls.rotation_speed)),
-                entry("edge_scrolling", Bool(controls.edge_scrolling)),
-                entry("camera_easing_ms", Integer(controls.camera_easing_ms)),
-                entry("arrows_move_packs", Bool(controls.arrows_move_packs)),
-                entry("bindings", Table(bindings)),
-            ],
-        ),
-        (
-            "interface",
-            vec![
-                entry("reduced_motion", Bool(interface.reduced_motion)),
-                entry(
-                    "team_patterns",
-                    choice(&TEAM_PATTERNS, interface.team_patterns),
-                ),
-                entry("health_bars", choice(&HEALTH_BARS, interface.health_bars)),
-                entry("damage_numbers", Bool(interface.damage_numbers)),
-            ],
-        ),
-        (
-            "network",
-            vec![
-                entry("display_name", Text(network.display_name.clone())),
-                entry("relay", Text(network.relay.clone())),
-            ],
-        ),
-        (
-            "logging",
-            vec![
-                entry("event_level", choice(&EVENT_LEVELS, logging.event_level)),
-                entry("diag_level", choice(&DIAG_LEVELS, logging.diag_level)),
-                entry("log_dir", Text(logging.log_dir.clone())),
-                entry("network_diagnostics", Bool(logging.network_diagnostics)),
-            ],
-        ),
-    ]
+    without_comments(group_lines(settings))
 }
 
 /// The `[lobby.*]` tables the settings hold, as groups named
@@ -552,51 +577,7 @@ pub fn to_groups(settings: &Settings) -> Vec<(&'static str, Vec<(String, FileVal
 /// the keys it has. [`to_groups`] leaves them out: they are not settings of
 /// the settings screen.
 pub fn lobby_groups(settings: &Settings) -> Vec<(&'static str, Vec<(String, FileValue)>)> {
-    const NAMES: [&str; 6] = [
-        "lobby.online_duel",
-        "lobby.online_ffa",
-        "lobby.online_rr",
-        "lobby.ai_duel",
-        "lobby.ai_ffa",
-        "lobby.ai_rr",
-    ];
-    let tables = settings
-        .lobby
-        .online
-        .iter()
-        .chain(&settings.lobby.against_ai);
-    NAMES
-        .into_iter()
-        .zip(tables)
-        .filter_map(|(name, table)| {
-            let table = table.as_ref()?;
-            let number = |value: Option<u32>| value.map(FileValue::Integer);
-            let flag = |value: Option<bool>| value.map(FileValue::Bool);
-            let values = [
-                ("walls", number(table.walls)),
-                ("draft_ban", flag(table.draft_ban)),
-                (
-                    "ai_builder",
-                    table
-                        .ai_builder
-                        .map(|builder| choice(&AI_BUILDERS, builder)),
-                ),
-                ("build_timer_s", number(table.build_timer_s)),
-                ("last_player_timer", flag(table.last_player_timer)),
-                ("starting_lp", number(table.starting_lp)),
-                ("points_to_win", number(table.points_to_win)),
-                ("bans_per_player", number(table.bans_per_player)),
-                ("gold_per_round", number(table.gold_per_round)),
-                ("packs_per_round", number(table.packs_per_round)),
-                ("longest_battle_s", number(table.longest_battle_s)),
-            ];
-            let entries = values
-                .into_iter()
-                .filter_map(|(key, value)| Some((key.to_string(), value?)))
-                .collect();
-            Some((name, entries))
-        })
-        .collect()
+    without_comments(lobby_lines(settings))
 }
 
 /// A value as the file writes it; a table is written by [`to_toml`].
@@ -611,23 +592,19 @@ fn written(value: &FileValue) -> String {
 }
 
 /// The text of the settings file for these settings, in the layout of
-/// section 12.11: the groups, keys and values of [`to_groups`], each key
-/// with its comment. `[controls.bindings]` holds one entry per action that
-/// differs from its default.
+/// section 12.11: the groups, keys and values of [`to_groups`], then those
+/// of [`lobby_groups`], each key with its comment. `[controls.bindings]`
+/// holds one entry per action that differs from its default.
 pub fn to_toml(settings: &Settings) -> String {
-    let comment_of = |key: &str| {
-        let found = COMMENTS.iter().find(|(name, _)| *name == key);
-        found.map_or("", |&(_, comment)| comment)
-    };
     let mut text = format!("version = {FILE_VERSION}\n");
-    for (group, entries) in to_groups(settings)
+    for (group, lines) in group_lines(settings)
         .into_iter()
-        .chain(lobby_groups(settings))
+        .chain(lobby_lines(settings))
     {
         text.push_str(&format!("\n[{group}]\n"));
-        for (key, value) in &entries {
+        for (key, value, comment) in &lines {
             let FileValue::Table(bindings) = value else {
-                text.push_str(&setting_line(key, &written(value), comment_of(key)));
+                text.push_str(&setting_line(key, &written(value), comment));
                 continue;
             };
             text.push_str(&format!(
