@@ -17,8 +17,8 @@ use sim::{BattleEvent, BattleState, Fx, PlacedPack, Slot, UnitId, Vec2};
 use super::*;
 use crate::base::access::harness::{
     Driven, Fixture, LargerMatch, SampleMatch, arrow_walk_across, check_screen,
-    check_screen_with_debug_tools, chord, drive, driven_harness, focused_label, press, shows,
-    shows_part, stops, with_debug_tools,
+    check_screen_with_debug_tools, chord, click, drive, driven_harness, focused_label, press,
+    shows, shows_part, stops, with_debug_tools,
 };
 use crate::base::context::ScreenContext;
 use crate::base::pieces::{ChatState, show_chat};
@@ -391,10 +391,8 @@ fn r7_18_the_speed_control() {
     set_speeds(&mut view, BattleSpeed::X2, BattleSpeed::X1);
     let mut harness = driven_harness(&view, fixture(), show);
     assert!(shows_part(&harness, "Halcyon chose 1x."));
-    harness.get_by_label("4x").click();
-    harness.run_ok();
-    harness.get_by_label("2x").click();
-    harness.run_ok();
+    click(&mut harness, "4x");
+    click(&mut harness, "2x");
     harness.state_mut().state.actions = vec![Action::BattleSpeedUp];
     harness.run_ok();
     harness.state_mut().state.actions = vec![Action::BattleSpeedDown];
@@ -942,8 +940,7 @@ fn section_16_8_a_tab_or_page_down_shows_another_board() {
     let mut harness = driven_harness(&view, fixture(), show);
     // Bastion is named once, in the standings, while board 2 is shown.
     assert_eq!(harness.query_all_by_label("Bastion").count(), 1);
-    harness.get_by_label("1 Osprey v Bastion").click();
-    harness.run_ok();
+    click(&mut harness, "1 Osprey v Bastion");
     assert_eq!(harness.state().state.board_in_view, Some(1));
     assert_eq!(pressed_tab(&harness).as_deref(), Some("1 Osprey v Bastion"));
     assert_eq!(

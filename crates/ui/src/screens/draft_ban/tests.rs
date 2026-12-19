@@ -11,7 +11,7 @@ use sim::data::{UnitKind, packs};
 
 use super::*;
 use crate::base::access::harness::{
-    Fixture, SampleMatch, arrow_walk_across, at_top_centre, check_screen, driven_harness,
+    Fixture, SampleMatch, arrow_walk_across, at_top_centre, check_screen, click, driven_harness,
     focused_label, painted_texts, press, shows, shows_part, shows_warning, stops, warning_signs,
 };
 
@@ -276,12 +276,10 @@ fn section_10_4_a_third_pick_is_refused() {
     assert!(shows(&harness, "Berserker, BANNED"));
     assert!(shows(&harness, "Sniper, BANNED"));
     assert!(shows(&harness, "Your bans: 2 / 2"));
-    harness.get_by_label("Striker, Tier 2").click();
-    harness.run_ok();
+    click(&mut harness, "Striker, Tier 2");
     assert!(harness.state().state.commands.is_empty());
     assert!(shows(&harness, "You can ban 2"));
-    harness.get_by_label("Sniper, BANNED").click();
-    harness.run_ok();
+    click(&mut harness, "Sniper, BANNED");
     assert_eq!(
         harness.state().state.commands,
         [Command::ToggleBan(UnitKind::Sniper)]
@@ -321,8 +319,7 @@ fn section_10_4_confirmed_locks_the_cards() {
     assert!(stops(&mut harness).is_empty(), "nothing can be changed");
     assert!(shows(&harness, "Waiting for the other player"));
     assert!(shows(&harness, "Berserker, BANNED"));
-    harness.get_by_label("Chaff, Tier 1").click();
-    harness.run_ok();
+    click(&mut harness, "Chaff, Tier 1");
     assert!(harness.state().state.commands.is_empty());
 }
 

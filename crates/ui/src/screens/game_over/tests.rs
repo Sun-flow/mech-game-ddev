@@ -18,7 +18,7 @@ use sim::{
 use super::*;
 use crate::Screen;
 use crate::base::access::harness::{
-    Driven, at_top_centre, driven_harness, focused_label, shows, shows_part, stops,
+    Driven, at_top_centre, click, driven_harness, focused_label, shows, shows_part, stops,
     with_debug_tools,
 };
 use crate::base::access::harness::{
@@ -796,8 +796,7 @@ fn section_10_8_rematch() {
     );
     {
         let mut harness = driven_harness(&view, Fixture::default(), show);
-        harness.get_by_label("Rematch").click();
-        harness.run_ok();
+        click(&mut harness, "Rematch");
         assert_eq!(commands(&harness), vec![Command::SetRematch(true)]);
         harness.state_mut().state.actions = vec![Action::GameoverRematch];
         harness.run_ok();
@@ -812,8 +811,7 @@ fn section_10_8_rematch() {
     harness.state_mut().state.actions = vec![Action::GameoverRematch];
     harness.run_ok();
     assert!(commands(&harness).is_empty());
-    harness.get_by_label("Cancel rematch").click();
-    harness.run_ok();
+    click(&mut harness, "Cancel rematch");
     assert_eq!(commands(&harness), vec![Command::SetRematch(false)]);
 }
 
@@ -832,8 +830,7 @@ fn section_10_8_rematch_disabled_when_a_player_is_gone() {
     let mut harness = driven_harness(&view, Fixture::default(), show);
     assert_eq!(focused_label(&harness).as_deref(), Some("Army value"));
     assert!(!shows(&harness, "Halcyon wants a rematch"));
-    harness.get_by_label("Rematch").click();
-    harness.run_ok();
+    click(&mut harness, "Rematch");
     harness.state_mut().state.actions = vec![Action::GameoverRematch];
     harness.run_ok();
     assert!(commands(&harness).is_empty());
@@ -902,21 +899,18 @@ fn section_10_8_save_settings_and_main_menu() {
         OnlineView::default(),
     );
     let mut harness = driven_harness(&view, Fixture::default(), show);
-    harness.get_by_label("Save match file").click();
-    harness.run_ok();
+    click(&mut harness, "Save match file");
     assert_eq!(
         harness.state().state.requests,
         vec![AppRequest::KeepMatchFile]
     );
-    harness.get_by_label("Settings").click();
-    harness.run_ok();
+    click(&mut harness, "Settings");
     assert_eq!(
         harness.state().state.screens,
         vec![ScreenRequest::Open(Screen::Settings)]
     );
     // Section 10.8: Send feedback opens the Feedback screen (section 10.14).
-    harness.get_by_label("Send feedback").click();
-    harness.run_ok();
+    click(&mut harness, "Send feedback");
     assert_eq!(
         harness.state().state.screens,
         vec![
@@ -924,8 +918,7 @@ fn section_10_8_save_settings_and_main_menu() {
             ScreenRequest::Open(Screen::Feedback)
         ]
     );
-    harness.get_by_label("Main menu").click();
-    harness.run_ok();
+    click(&mut harness, "Main menu");
     assert_eq!(commands(&harness), vec![Command::Leave]);
 
     let mut harness = driven_harness(&view, Fixture::default(), show);
@@ -1002,8 +995,7 @@ fn section_13_3_a_replay_from_the_list_has_back_to_replays() {
         stops(&mut harness).last().map(String::as_str),
         Some("Back to replays")
     );
-    harness.get_by_label("Back to replays").click();
-    harness.run_ok();
+    click(&mut harness, "Back to replays");
     assert_eq!(commands(&harness), [Command::Leave]);
     let mut harness = driven_harness(&view, fixture, show);
     press(&mut harness, Modifiers::NONE, Key::Escape);
@@ -1168,16 +1160,14 @@ fn section_10_8_settings_returns_here() {
         Some("Army value"),
         "Q198"
     );
-    harness.get_by_label("Settings").click();
-    harness.run_ok();
+    click(&mut harness, "Settings");
     press(&mut harness, Modifiers::NONE, Key::Escape);
     harness.run_ok();
     assert!(shows(&harness, "Match over"));
     assert_eq!(focused_label(&harness).as_deref(), Some("Settings"));
     // The same back from the Feedback screen (section 10.14: Cancel "leads
     // back where it was opened").
-    harness.get_by_label("Send feedback").click();
-    harness.run_ok();
+    click(&mut harness, "Send feedback");
     assert!(shows(&harness, "Feedback"));
     press(&mut harness, Modifiers::NONE, Key::Escape);
     harness.run_ok();
