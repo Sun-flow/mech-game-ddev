@@ -114,22 +114,51 @@ word_enum! {
     }
 }
 
-/// The six ratings, each 1 to 5 or `None` for "Skip" (B0.5), in the order
-/// of section 13.10.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default, Serialize, Deserialize)]
-pub struct Ratings {
+/// Declares the ratings from one list, in the order of section 13.10: the
+/// struct's fields, which are their keys in the file, and the ways to go
+/// through them in that order.
+macro_rules! ratings {
+    ($($(#[$meta:meta])* $name:ident,)+) => {
+        /// The six ratings, each 1 to 5 or `None` for "Skip" (B0.5), in the
+        /// order of section 13.10.
+        #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default, Serialize, Deserialize)]
+        pub struct Ratings {
+            $($(#[$meta])* pub $name: Option<u8>,)+
+        }
+
+        impl Ratings {
+            /// The names of the six ratings, in the order of section 13.10.
+            pub const NAMES: [&'static str; 6] = [$(stringify!($name)),+];
+
+            /// The six ratings in the order of [`Ratings::NAMES`].
+            pub fn values(&self) -> [Option<u8>; 6] {
+                [$(self.$name),+]
+            }
+
+            /// The rating of row `index` of [`Ratings::NAMES`]; nothing for
+            /// another index.
+            pub fn set(&mut self, index: usize, value: Option<u8>) {
+                if let Some(slot) = [$(&mut self.$name),+].into_iter().nth(index) {
+                    *slot = value;
+                }
+            }
+        }
+    };
+}
+
+ratings! {
     /// "Balance".
-    pub balance: Option<u8>,
+    balance,
     /// "Feel".
-    pub feel: Option<u8>,
+    feel,
     /// "Interface".
-    pub interface: Option<u8>,
+    interface,
     /// "Look".
-    pub look: Option<u8>,
+    look,
     /// "Performance".
-    pub performance: Option<u8>,
+    performance,
     /// "Fun".
-    pub fun: Option<u8>,
+    fun,
 }
 
 word_enum! {
@@ -264,39 +293,6 @@ impl FeedbackKind {
             self,
             FeedbackKind::Bug | FeedbackKind::Crash | FeedbackKind::Net | FeedbackKind::Perf
         )
-    }
-}
-
-impl Ratings {
-    /// The names of the six ratings, in the order of section 13.10.
-    pub const NAMES: [&'static str; 6] =
-        ["balance", "feel", "interface", "look", "performance", "fun"];
-
-    /// The six ratings in the order of [`Ratings::NAMES`].
-    pub fn values(&self) -> [Option<u8>; 6] {
-        [
-            self.balance,
-            self.feel,
-            self.interface,
-            self.look,
-            self.performance,
-            self.fun,
-        ]
-    }
-
-    /// The rating of row `index` of [`Ratings::NAMES`]; nothing for another
-    /// index.
-    pub fn set(&mut self, index: usize, value: Option<u8>) {
-        let slot = match index {
-            0 => &mut self.balance,
-            1 => &mut self.feel,
-            2 => &mut self.interface,
-            3 => &mut self.look,
-            4 => &mut self.performance,
-            5 => &mut self.fun,
-            _ => return,
-        };
-        *slot = value;
     }
 }
 
