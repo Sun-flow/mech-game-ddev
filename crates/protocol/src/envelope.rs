@@ -208,6 +208,19 @@ pub(crate) fn split_header(bytes: &[u8]) -> Result<(Header, &[u8]), DecodeError>
     Ok((decode_header(header_bytes)?, rest))
 }
 
+/// [`split_header`] for bytes this client reads in full: a header of a
+/// different protocol version is [`DecodeError::Version`]. Both a message
+/// and a match file start this way.
+pub(crate) fn split_own_header(bytes: &[u8]) -> Result<(Header, &[u8]), DecodeError> {
+    let (header, rest) = split_header(bytes)?;
+    if header.version != PROTOCOL_VERSION {
+        return Err(DecodeError::Version {
+            found: header.version,
+        });
+    }
+    Ok((header, rest))
+}
+
 /// The payload that follows a header: exactly as long as the header says,
 /// and no longer than `max_len`.
 pub(crate) fn take_payload(

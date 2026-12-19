@@ -9,7 +9,7 @@
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::envelope::{
-    DecodeError, PROTOCOL_VERSION, decode_postcard, encode_with_header, split_header, take_payload,
+    DecodeError, decode_postcard, encode_with_header, split_header, split_own_header, take_payload,
 };
 use crate::event::PairingBoard;
 use crate::hash::{MatchId, Nonce, StateDigest};
@@ -281,12 +281,7 @@ pub fn encode_match_file(file: &MatchFile) -> Vec<u8> {
 /// Besides the checks of R7.3 it checks the ranges and the rules that section
 /// 13.3 states for each field.
 pub fn decode_match_file(bytes: &[u8]) -> Result<MatchFile, DecodeError> {
-    let (header, rest) = split_header(bytes)?;
-    if header.version != PROTOCOL_VERSION {
-        return Err(DecodeError::Version {
-            found: header.version,
-        });
-    }
+    let (header, rest) = split_own_header(bytes)?;
     if header.message_type != MATCH_FILE_TYPE {
         return Err(DecodeError::UnknownType {
             found: header.message_type,
@@ -355,11 +350,18 @@ fn check_pairs(layout: u8, pairs: &[FilePair]) -> Result<(), DecodeError> {
 /// Section 16.9: `out` and `out_at_end` are slots 0 to 7 in ascending
 /// order, each at most once.
 fn check_out(out: &[u8]) -> Result<(), DecodeError> {
-    require(out.iter().all(|slot| is_slot(*slot)))?;
-    require(out.windows(2).all(|pair| match pair {
-        [first, second] => first < second,
-        _ => true,
-    }))
+    require(are_slots_in_order(out.iter().copied()))
+}
+
+/// Whether the numbers are slots 0 to 7 in ascending order, each at most
+/// once: the rule of every list of the file that is kept in slot order.
+fn are_slots_in_order(mut slots: impl Iterator<Item = u8>) -> bool {
+    let mut after = 0;
+    slots.all(|slot| {
+        let in_order = is_slot(slot) && slot >= after;
+        after = slot.saturating_add(1);
+        in_order
+    })
 }
 
 /// Section 16.7: each placing names a slot 0 to 7 and a place from 1 to the
@@ -383,11 +385,7 @@ fn check_seat(seat: &FileSeat) -> Result<(), DecodeError> {
 
 /// Fields 7 and 8: plans are listed in slot order, at most one per slot.
 fn check_plans(plans: &[FilePlan]) -> Result<(), DecodeError> {
-    require(plans.iter().all(|plan| is_slot(plan.slot)))?;
-    require(plans.windows(2).all(|pair| match pair {
-        [first, second] => first.slot < second.slot,
-        _ => true,
-    }))
+    require(are_slots_in_order(plans.iter().map(|plan| plan.slot)))
 }
 
 /// Field 8: attempt 0 or 1; an attempt that is not finished has 16 zero
