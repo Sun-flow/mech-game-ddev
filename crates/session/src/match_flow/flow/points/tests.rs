@@ -10,10 +10,7 @@
 use protocol::event::{EventKind, MatchEndReason, PhaseName, Placing, PointsChange};
 use protocol::hash::plan_commitment;
 use protocol::match_file::{AttemptStatus, FileEndReason, MatchOutcome, OutReason};
-use protocol::message::{
-    AiBuilder, Commit, LobbyState, MatchSettings, Phase, PhaseKind, Reveal, Seat, SeatKind, Start,
-    Surrender, Welcome,
-};
+use protocol::message::{Commit, LobbyState, Phase, PhaseKind, Reveal, Start, Surrender, Welcome};
 use protocol::plan::encode_round_plan;
 use protocol::{GameEvent, MatchId, Message, Nonce};
 use sim::data::layout;
@@ -28,8 +25,8 @@ use super::super::{Stage, is_decided, receive, settle_round};
 use super::{PointsGain, points_decision, points_gained};
 use crate::command::Command;
 use crate::constants::FLOW_CONSTANTS;
-use crate::random::RandomSource;
 use crate::session::{Session, SessionConfig};
+use crate::support::{CountingSource, PLAIN, person_seat};
 use crate::view::{MatchEnd, MatchView, OutHow, PhaseView, Place, WentOut};
 
 // ---------------------------------------------------------------------------
@@ -250,36 +247,13 @@ fn nonce_of(slot: u8) -> Nonce {
     Nonce([slot + 0x10; 32])
 }
 
-/// A random source that counts up from 0 (R5.3).
-struct CountingSource(u8);
-
-impl RandomSource for CountingSource {
-    fn fill(&mut self, bytes: &mut [u8]) {
-        for byte in bytes {
-            *byte = self.0;
-            self.0 = self.0.wrapping_add(1);
-        }
-    }
-}
-
 /// A free-for-all lobby of four people, all ready.
 fn lobby_of_four() -> LobbyState {
     LobbyState {
         layout: LayoutId::Ffa4 as u8,
-        settings: MatchSettings {
-            walls: 0,
-            draft_ban: false,
-            ai_builder: AiBuilder::Random,
-            ..MatchSettings::online_start()
-        },
+        settings: PLAIN,
         seats: (0..4)
-            .map(|slot| Seat {
-                slot,
-                kind: SeatKind::Person,
-                name: format!("Player {}", slot + 1),
-                colour: slot + 1,
-                ready: true,
-            })
+            .map(|slot| person_seat(slot, &format!("Player {}", slot + 1), slot + 1, true))
             .collect(),
     }
 }

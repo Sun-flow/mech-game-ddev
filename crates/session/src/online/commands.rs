@@ -4,11 +4,12 @@
 use protocol::envelope::FROM_HOST;
 use protocol::event::{EventKind, JoinFailure};
 use protocol::invite::parse_invite;
-use protocol::message::{self as wire, GoneReason, RefuseReason};
+use protocol::message::{self as wire, GoneReason};
 use protocol::{CloseCode, Message};
 use sim::Slot;
 
 use super::state::{JoinFailed, Joining, Link, Online, clean_chat, within_chat_rate};
+use super::traffic::host::turn_away;
 use super::traffic::{client, flush, post};
 use crate::command::{Command, Refusal};
 use crate::constants::{FLOW_CONSTANTS, clean_name};
@@ -261,15 +262,13 @@ fn host_leaves(online: &mut Online, session: &mut Session) {
         slot: 0,
         reason: GoneReason::Left,
     });
-    let refuse = Message::Refuse(wire::Refuse {
-        from: FROM_HOST,
-        reason: RefuseReason::LobbyClosed,
-        host_version: session.config.game_version.clone(),
-    });
     for peer in &host.peers {
-        let farewell = if peer.slot.is_some() { &gone } else { &refuse };
-        post::send(session, peer.connection, farewell);
-        post::close(session, peer.connection, CloseCode::Normal);
+        if peer.slot.is_some() {
+            post::send(session, peer.connection, &gone);
+            post::close(session, peer.connection, CloseCode::Normal);
+        } else {
+            turn_away(session, peer.connection);
+        }
     }
     online.go_offline();
 }

@@ -18,6 +18,7 @@ pub(super) use watch::BoardDigests;
 pub(super) use watch::Lateness;
 pub(super) use watch::Received;
 pub(super) use watch::Watch;
+pub(super) use watch::report_digest;
 
 /// Section 10.11: chat shows the last 50 messages.
 const CHAT_LINES_SHOWN: usize = 50;
@@ -117,6 +118,13 @@ impl Host {
         self.peers
             .iter()
             .filter_map(|peer| Some((peer.slot?, peer)))
+    }
+
+    /// The host's end of `connection`, if it holds it.
+    pub(super) fn peer_mut(&mut self, connection: ConnectionId) -> Option<&mut Peer> {
+        self.peers
+            .iter_mut()
+            .find(|peer| peer.connection == connection)
     }
 }
 

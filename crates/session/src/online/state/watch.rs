@@ -27,6 +27,19 @@ fn set_flag(flags: &mut PerSlot, slot: Slot) {
     }
 }
 
+/// A `Digest` of the player in `player` as the battle's digests keep it,
+/// and as a mismatch report lists it (section 13.4): the local client's
+/// own, noted when it is said, and another player's, kept when it arrives
+/// (R7.19).
+pub(in crate::online) fn report_digest(player: Slot, digest: &wire::Digest) -> ReportDigest {
+    ReportDigest {
+        player,
+        tick: digest.tick,
+        last: digest.last,
+        digest: digest.digest,
+    }
+}
+
 /// One match, from `Start` until the session leaves it or returns to the
 /// lobby.
 #[derive(Debug)]
@@ -137,6 +150,31 @@ impl Exchange {
     /// R7.19: keeps a `Reveal` until every `Commit` is held.
     pub(in crate::online) fn keep(&mut self, reveal: wire::Reveal) {
         self.reveals.push(reveal);
+    }
+
+    /// Follows the phase of the exchange as `snap` reads it: whether the
+    /// plans were applied (`over`), the moment every commitment was in
+    /// (R7.14, case 3), and when the phase's timer ends or ended (case 2).
+    fn follow(&mut self, snap: &MatchSnap, over: bool, now_ms: u64) {
+        self.over = over;
+        if !over && self.all_in_ms.is_none() && self.all_committed(snap) {
+            self.all_in_ms = Some(now_ms);
+        }
+        let timer_left_ms = match snap.step {
+            Step::Ban { timer_left_ms, .. } => timer_left_ms,
+            Step::Build { timer_left_ms, .. } => timer_left_ms,
+            _ => None,
+        };
+        match timer_left_ms {
+            Some(0) if self.timer_ended_ms.is_none() => {
+                let ended_ms = self.timer_ends_ms.map_or(now_ms, |at_ms| at_ms.min(now_ms));
+                self.timer_ended_ms = Some(ended_ms);
+            }
+            Some(left_ms) if left_ms > 0 => {
+                self.timer_ends_ms = Some(now_ms.saturating_add(u64::from(left_ms)));
+            }
+            _ => {}
+        }
     }
 
     /// R7.9: whether a `Commit` is held "from every player still in the
@@ -361,32 +399,17 @@ impl Watch {
             return;
         };
         self.enter_exchange(round, kind);
-        let exchange = &mut self.exchange;
-        exchange.over = over;
-        if !over && exchange.all_in_ms.is_none() && exchange.all_committed(snap) {
-            exchange.all_in_ms = Some(now_ms);
-        }
-        let timer_left_ms = match snap.step {
-            Step::Ban { timer_left_ms, .. } => timer_left_ms,
-            Step::Build { timer_left_ms, .. } => timer_left_ms,
-            _ => None,
-        };
-        match timer_left_ms {
-            Some(0) if exchange.timer_ended_ms.is_none() => {
-                let ended_ms = exchange
-                    .timer_ends_ms
-                    .map_or(now_ms, |at_ms| at_ms.min(now_ms));
-                exchange.timer_ended_ms = Some(ended_ms);
-            }
-            Some(left_ms) if left_ms > 0 => {
-                exchange.timer_ends_ms = Some(now_ms.saturating_add(u64::from(left_ms)));
-            }
-            _ => {}
-        }
-        // R7.14, case 5: "the one after the bans (due 2 s after the
-        // observer applied them, R7.9) or the one after a Result screen
-        // (due when the observer's screen was done, R7.22)".
-        let owed_from_ms = match snap.step {
+        self.exchange.follow(snap, over, now_ms);
+        self.follow_phase_owed(snap.step, now_ms);
+    }
+
+    /// R7.14, case 5: notes the moment a `Phase` of the host became due, in
+    /// the state `step`: "the one after the bans (due 2 s after the
+    /// observer applied them, R7.9) or the one after a Result screen (due
+    /// when the observer's screen was done, R7.22)". None is owed in any
+    /// other state.
+    fn follow_phase_owed(&mut self, step: Step, now_ms: u64) {
+        let owed_from_ms = match step {
             Step::Ban { shown: true, .. } => {
                 Some(now_ms.saturating_add(u64::from(FLOW_CONSTANTS.show_bans_ms)))
             }
@@ -422,32 +445,32 @@ impl Watch {
             {
                 self.exchange.note_reveal(local);
             }
-            Message::Digest(digest) => {
-                self.enter_battle(digest.round, digest.attempt);
-                if (digest.round, digest.attempt) != (self.battle.round, self.battle.attempt) {
-                    return;
-                }
-                let board = self.battle.board_mut(digest.board);
-                board.local.push(ReportDigest {
-                    player: local,
-                    tick: digest.tick,
-                    last: digest.last,
-                    digest: digest.digest,
-                });
-                if digest.last {
-                    board.ended = Some(LocalEnd {
-                        tick: digest.tick,
-                        digest: digest.digest,
-                        at_ms: now_ms,
-                    });
-                }
-            }
+            Message::Digest(digest) => self.said_digest(digest, local, now_ms),
             Message::Continue(said)
                 if (said.round, said.attempt) == (self.battle.round, self.battle.attempt) =>
             {
                 self.battle.note_continue(local);
             }
             _ => {}
+        }
+    }
+
+    /// Section 7.5: takes note of a digest of the local battle as this
+    /// client sends it: it is what the others' digests for its board are
+    /// compared with, and its `last` one is the local end of that board.
+    fn said_digest(&mut self, digest: &wire::Digest, local: Slot, now_ms: u64) {
+        self.enter_battle(digest.round, digest.attempt);
+        if (digest.round, digest.attempt) != (self.battle.round, self.battle.attempt) {
+            return;
+        }
+        let board = self.battle.board_mut(digest.board);
+        board.local.push(report_digest(local, digest));
+        if digest.last {
+            board.ended = Some(LocalEnd {
+                tick: digest.tick,
+                digest: digest.digest,
+                at_ms: now_ms,
+            });
         }
     }
 

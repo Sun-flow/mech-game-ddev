@@ -8,11 +8,10 @@
 use protocol::Message;
 use protocol::hash::DIGEST_EVERY_TICKS;
 use protocol::message as wire;
-use protocol::report::ReportDigest;
 use sim::Slot;
 
 use crate::match_flow::{MatchSnap, Step};
-use crate::online::state::{Received, Watch};
+use crate::online::state::{Received, Watch, report_digest};
 
 /// What the receiver does with a message (the table of R7.19).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -211,12 +210,7 @@ fn judge_digest(
         .board_mut(digest.board)
         .received
         .push(Received {
-            digest: ReportDigest {
-                player: slot,
-                tick: digest.tick,
-                last: digest.last,
-                digest: digest.digest,
-            },
+            digest: report_digest(slot, digest),
             same: None,
         });
     Verdict::Kept

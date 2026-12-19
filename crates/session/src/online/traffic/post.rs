@@ -2,7 +2,7 @@
 //! and game events (SPECS.md sections 5.4 and 13.2).
 
 use net::ConnectionId;
-use protocol::message::encode_message;
+use protocol::message::{self as wire, encode_message};
 use protocol::{CloseCode, EventContext, EventKind, GameEvent, Message};
 
 use crate::match_flow;
@@ -24,6 +24,20 @@ pub(in crate::online) fn send_bytes(
         .pending
         .transport
         .push(TransportRequest::Send { connection, bytes });
+}
+
+/// Section 7.6: sends the keep-alive `Ping` numbered `n` on a connection,
+/// from the slot numbered `from`: "each side of a connection sends Ping
+/// every 2 s", the host's side and a client's alike.
+pub(in crate::online) fn ping(session: &mut Session, connection: ConnectionId, from: u8, n: u32) {
+    send(session, connection, &Message::Ping(wire::Ping { from, n }));
+}
+
+/// Section 7.6: answers the `Ping` numbered `n` that arrived on a
+/// connection with its `Pong`, from the slot numbered `from`, on the host's
+/// side and a client's alike.
+pub(in crate::online) fn pong(session: &mut Session, connection: ConnectionId, from: u8, n: u32) {
+    send(session, connection, &Message::Pong(wire::Pong { from, n }));
 }
 
 /// Asks the transport to close a connection with a close code (R7.3).

@@ -24,7 +24,8 @@ use protocol::{Commitment, GameEvent, MatchId, Message, Nonce, StateDigest};
 use sim::{LayoutId, PlannedPack, RoundPlan, Slot, TeamId, UnitId, UnitKind};
 
 use crate::support::{
-    FRAME_MS, Table, Wire, fixed_delay, in_zone, late_events, life_points, run_alive,
+    FRAME_MS, PLAIN, Table, Wire, empty_seat, fixed_delay, in_zone, late_events, life_points,
+    person_seat, run_alive,
 };
 use crate::view::{Banner, Confirmation, ResultClock};
 use crate::{Command, FLOW_CONSTANTS, Refusal, SessionConfig};
@@ -35,14 +36,6 @@ const RESULT_MS: u64 = FLOW_CONSTANTS.result_screen_ms as u64;
 /// The seats of `test-8`.
 const SEATS: u8 = 8;
 
-/// The settings a lobby opens with.
-const PLAIN: MatchSettings = MatchSettings {
-    walls: 0,
-    draft_ban: false,
-    ai_builder: AiBuilder::Random,
-    ..MatchSettings::online_start()
-};
-
 /// The lobby of `test-8` with "Player 1" to "Player n" in the first
 /// `people` seats, colours 1 to n, and the other seats empty.
 fn lobby_of(people: u8, ready: bool) -> LobbyState {
@@ -52,21 +45,9 @@ fn lobby_of(people: u8, ready: bool) -> LobbyState {
         seats: (0..SEATS)
             .map(|slot| {
                 if slot < people {
-                    Seat {
-                        slot,
-                        kind: SeatKind::Person,
-                        name: format!("Player {}", slot + 1),
-                        colour: slot + 1,
-                        ready,
-                    }
+                    person_seat(slot, &format!("Player {}", slot + 1), slot + 1, ready)
                 } else {
-                    Seat {
-                        slot,
-                        kind: SeatKind::Empty,
-                        name: String::new(),
-                        colour: 0,
-                        ready: false,
-                    }
+                    empty_seat(slot)
                 }
             })
             .collect(),
@@ -564,13 +545,7 @@ fn r7_6_welcome_goes_to_the_joiner_and_lobby_to_every_other_client() {
     a.say(Message::Leave(wire::Leave { from: 1 }));
     table.step(FRAME_MS);
     let mut without_1 = lobby_of(3, false);
-    without_1.seats[1] = Seat {
-        slot: 1,
-        kind: SeatKind::Empty,
-        name: String::new(),
-        colour: 0,
-        ready: false,
-    };
+    without_1.seats[1] = empty_seat(1);
     assert_eq!(b.take(), lobby(&without_1));
     assert_eq!(table.lobby(0), Some((Slot(0), without_1)));
 

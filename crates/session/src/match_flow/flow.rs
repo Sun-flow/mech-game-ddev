@@ -278,7 +278,8 @@ impl Flow {
             Stage::Menu => {
                 // Section 7.3: a joiner "on Welcome opens the lobby".
                 if let Message::Welcome(welcome) = message {
-                    self.stage = Stage::Lobby(Lobby::joined(welcome));
+                    let (slot, lobby) = (Slot(welcome.your_slot), welcome.lobby.clone());
+                    self.stage = Stage::Lobby(Lobby::joined(slot, lobby));
                 }
             }
             Stage::Lobby(_) => self.hear_in_lobby(ctx, message),
@@ -287,13 +288,10 @@ impl Flow {
                 // back to the lobby.
                 if let Message::Lobby(said) = message {
                     if said.from == FROM_HOST && !game.paces() && game.is_over() {
-                        self.stage = Stage::Lobby(Lobby {
-                            mode: game.mode,
-                            local_slot: game.local_slot,
-                            state: said.lobby.clone(),
-                            starting: None,
-                            remembered: [None; 3],
-                        });
+                        // A client that does not pace its match is a joiner
+                        // of an online one.
+                        self.stage =
+                            Stage::Lobby(Lobby::joined(game.local_slot, said.lobby.clone()));
                     }
                     return;
                 }
@@ -551,17 +549,14 @@ pub(crate) fn boards_created_from(session: &Session) -> (Vec<PairingBoard>, Vec<
     let Stage::Match(game) = &session.flow.stage else {
         return (Vec::new(), Vec::new());
     };
-    let boards = match &game.phase {
-        MatchPhase::Fight(fight) => fight.boards.as_ref(),
-        MatchPhase::Ban(_) | MatchPhase::Build(_) | MatchPhase::GameOver(_) => None,
-    };
-    boards.map_or_else(
-        || (Vec::new(), Vec::new()),
-        |boards| {
-            (
-                boards.boards.iter().map(|board| board.pair).collect(),
-                boards.out_at_start.clone(),
-            )
-        },
-    )
+    match &game.phase {
+        MatchPhase::Fight(fight) if game.is_round_robin() => (
+            fight.boards.iter().filter_map(|board| board.pair).collect(),
+            fight.out_at_start.clone(),
+        ),
+        MatchPhase::Fight(_)
+        | MatchPhase::Ban(_)
+        | MatchPhase::Build(_)
+        | MatchPhase::GameOver(_) => (Vec::new(), Vec::new()),
+    }
 }

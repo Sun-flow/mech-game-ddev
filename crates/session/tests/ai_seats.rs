@@ -14,12 +14,12 @@ mod support;
 use protocol::event::{EventKind, PhaseName};
 use protocol::hash::ai_nonce;
 use protocol::match_file::{AttemptStatus, MatchOutcome};
-use protocol::message::{Seat, SeatKind};
+use protocol::message::SeatKind;
 use session::view::{Confirmation, PlayMode};
 use session::{Command, Refusal};
 use sim::{Slot, TeamId, UnitKind};
 
-use support::{FRAME_MS, Table};
+use support::{FRAME_MS, Table, ai_seat};
 
 /// A table whose client 0 hosts a duel with an AI in the second seat.
 fn duel_with_an_ai(seed: u64) -> Table {
@@ -37,16 +37,7 @@ fn r16_9_the_host_of_a_duel_puts_an_ai_in_the_second_seat() {
     let table = duel_with_an_ai(1);
     let (slot, lobby) = table.lobby(0).expect("the host's lobby");
     assert_eq!(slot, Slot(0));
-    assert_eq!(
-        lobby.seats[1],
-        Seat {
-            slot: 1,
-            kind: SeatKind::Ai,
-            name: "Anvil".to_string(),
-            colour: 2,
-            ready: true,
-        }
-    );
+    assert_eq!(lobby.seats[1], ai_seat(1, "Anvil", 2));
     // The lobby is still an online one: the invite stays.
     assert!(table.online(0, |online| online.invite.is_some()));
 }

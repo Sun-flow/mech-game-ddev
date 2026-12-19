@@ -20,7 +20,7 @@ use protocol::match_file::{
     AttemptStatus, FileAttempt, FileEndReason, FilePlan, FileRound, FileSeat, MatchOutcome, NOBODY,
     OutReason, encode_match_file,
 };
-use protocol::message::{AiBuilder, MatchSettings, SeatKind};
+use protocol::message::{AiBuilder, SeatKind};
 use protocol::plan::encode_round_plan;
 use protocol::report::{EntityHash, ReportDigest};
 use protocol::{MatchFile, MatchId, Nonce, StateDigest};
@@ -35,7 +35,7 @@ use sim::state::{
 use sim::{
     BattleState, Fx, LayoutId, PlannedPack, RoundPlan, Slot, UnitId, UnitKind, Vec2, WallLayoutId,
 };
-use support::{Table, VERSION, config, digest_of, in_duel_zone, in_zone};
+use support::{PLAIN, Table, VERSION, config, digest_of, in_duel_zone, in_zone};
 
 /// The match ID of the hand-made files.
 const MATCH: MatchId = MatchId([0x4D; 16]);
@@ -129,12 +129,7 @@ fn duel_file(rounds: Vec<FileRound>) -> MatchFile {
         game_version: VERSION.to_string(),
         match_id: MATCH,
         layout: 0,
-        settings: MatchSettings {
-            walls: 0,
-            draft_ban: false,
-            ai_builder: AiBuilder::Random,
-            ..MatchSettings::online_start()
-        },
+        settings: PLAIN,
         walls_in_use: 0,
         seats: (0..2)
             .map(|slot| FileSeat {
