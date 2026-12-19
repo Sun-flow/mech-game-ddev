@@ -164,6 +164,31 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
             alert_line(ui, text(message_entry(message)));
         }
     });
+    draw_footer(
+        ui,
+        footer,
+        can_watch,
+        can_save,
+        back_takes_focus,
+        &mut pressed,
+    );
+    if focus_now {
+        state.focus_pending = false;
+    }
+
+    carry_out(context, state, chosen_row, pressed);
+}
+
+/// The footer's row: Watch, Save and "Open folder" from the left, Back at
+/// the right, which takes the focus when no match can be watched.
+fn draw_footer(
+    ui: &mut Ui,
+    footer: Rect,
+    can_watch: bool,
+    can_save: bool,
+    back_takes_focus: bool,
+    pressed: &mut Vec<Pressed>,
+) {
     ui.scope_builder(
         UiBuilder::new()
             .max_rect(footer)
@@ -201,10 +226,16 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
             }
         },
     );
-    if focus_now {
-        state.focus_pending = false;
-    }
+}
 
+/// Turns what was pressed into requests, on the chosen match where the
+/// button is about one.
+fn carry_out(
+    context: &mut ScreenContext<'_, '_>,
+    state: &mut State,
+    chosen_row: Option<&ReplayRow>,
+    pressed: Vec<Pressed>,
+) {
     for what in pressed {
         match what {
             Pressed::Watch => {
