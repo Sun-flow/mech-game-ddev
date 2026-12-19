@@ -11,9 +11,8 @@
 //! as a match (section 13.3).
 
 use protocol::event::PointsChange;
-use sim::data::pack;
-use sim::rules::MatchDecision;
-use sim::{BattleState, LayoutId, Slot, TeamId, Unit, UnitKind};
+use sim::rules::{MatchDecision, unit_value};
+use sim::{BattleState, LayoutId, Slot, TeamId};
 
 use super::game::Player;
 
@@ -44,7 +43,8 @@ pub struct PointsGain {
 /// that is over, in slot order, zero included: "the sum of the unit values
 /// (section 12.2) of their own units alive in the final state, units
 /// spawned by Scavenge counting as Chaff, whether one team, none or several
-/// were left".
+/// were left". A unit's value is the simulation's
+/// ([`sim::rules::unit_value`]), the one R8.16 counts with.
 pub fn points_gained(battle: &BattleState) -> Vec<PointsGain> {
     battle
         .players
@@ -59,17 +59,6 @@ pub fn points_gained(battle: &BattleState) -> Vec<PointsGain> {
                 .fold(0, u32::saturating_add),
         })
         .collect()
-}
-
-/// Section 12.2: the unit value of a unit; one spawned by Scavenge counts as
-/// Chaff (R16.3, as in R8.16).
-fn unit_value(unit: &Unit) -> u32 {
-    let counted_as = if unit.id.is_spawned() {
-        UnitKind::Chaff
-    } else {
-        unit.kind
-    };
-    pack(counted_as).unit_value
 }
 
 /// R16.3: where a free-for-all stands after a round that counted, from

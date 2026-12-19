@@ -132,8 +132,10 @@ fn living_units_value(units: &[Unit], team: TeamId) -> i32 {
     i32::try_from(value).unwrap_or(i32::MAX)
 }
 
-/// R8.16: the unit value of a unit; one spawned by Scavenge counts as Chaff.
-fn unit_value(unit: &Unit) -> u32 {
+/// R8.16: the unit value of a unit (section 12.2); one spawned by Scavenge
+/// counts as Chaff. The round result sums it for the winner's living units,
+/// and `session` for the points of a free-for-all (R16.3).
+pub fn unit_value(unit: &Unit) -> u32 {
     let counted_as = if unit.id.is_spawned() {
         UnitKind::Chaff
     } else {
