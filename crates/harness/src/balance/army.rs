@@ -3,11 +3,10 @@
 //! from a match state that holds both sides.
 
 use sim::data::{layout, pack, techs_for};
-use sim::rules::{
-    MatchState, OwnedTech, PlacedPack, PlannedPack, check_placement, new_match, tech_cost,
-};
+use sim::rules::{MatchState, OwnedTech, check_placement, new_match, tech_cost};
+use sim::scenario::place_pack;
 use sim::state::create_battle;
-use sim::{BattleState, Fx, LayoutId, Rng, Slot, Tech, UnitId, UnitKind, Vec2, WallLayoutId};
+use sim::{BattleState, Fx, LayoutId, Rng, Slot, Tech, UnitKind, Vec2, WallLayoutId};
 
 /// One side's army: packs of each kind, and the techs it owns.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -121,7 +120,7 @@ pub fn line_of(kind: UnitKind) -> usize {
 /// The battle's layout: the two sides of a duel.
 const LAYOUT: LayoutId = LayoutId::Duel;
 
-/// The round the packs carry.
+/// The match's round: the one `place_pack` gives every pack.
 const ROUND: u32 = 1;
 
 /// The x of the middle line of the duel arena, between the two zones.
@@ -167,26 +166,9 @@ pub fn build_battle(a: &Side, b: &Side, a_slot: u8, walls: u8, seed: u64) -> Bat
     let sides = if a_slot == 0 { [a, b] } else { [b, a] };
     for (index, side) in sides.into_iter().enumerate() {
         let slot = Slot(u8::try_from(index).unwrap_or(0));
-        let planned = place_side(&state, slot, side, &mut rng);
-        let techs = owned_techs(side);
+        place_side(&mut state, slot, side, &mut rng);
         if let Some(player) = state.player_mut(slot) {
-            let mut counter = player.next_unit_counter;
-            player.packs = planned
-                .iter()
-                .filter_map(|planned| {
-                    let kind = UnitKind::from_number(planned.kind)?;
-                    counter += pack(kind).size;
-                    Some(PlacedPack {
-                        kind,
-                        centre: planned.centre,
-                        rotated: planned.rotated,
-                        first_unit_id: planned.first_unit_id,
-                        round: ROUND,
-                    })
-                })
-                .collect();
-            player.next_unit_counter = counter;
-            player.techs = techs;
+            player.techs = owned_techs(side);
         }
     }
     create_battle(&state, seed)
@@ -201,10 +183,8 @@ fn owned_techs(side: &Side) -> Vec<OwnedTech> {
         .collect()
 }
 
-/// The packs of one side, placed line by line.
-fn place_side(state: &MatchState, slot: Slot, side: &Side, rng: &mut Rng) -> Vec<PlannedPack> {
-    let mut planned: Vec<PlannedPack> = Vec::new();
-    let mut counter = state.player(slot).map_or(1, |p| p.next_unit_counter);
+/// Places the packs of one side for the player in `slot`, line by line.
+fn place_side(state: &mut MatchState, slot: Slot, side: &Side, rng: &mut Rng) {
     // Depth of the front edge of the next row, from the middle line.
     let mut depth = 0;
     for (line, &least) in LINE_DEPTHS.iter().enumerate() {
@@ -225,23 +205,13 @@ fn place_side(state: &MatchState, slot: Slot, side: &Side, rng: &mut Rng) -> Vec
             for (kind, y) in row_positions(&row, MIDDLE_Y + jitter) {
                 // The pack's centre, `depth` + half its depth from the middle.
                 let behind = depth + along_x(kind) / 2;
-                let Some((centre, id)) =
-                    find_place(state, slot, &planned, kind, behind, y, counter)
-                else {
-                    continue;
-                };
-                planned.push(PlannedPack {
-                    kind: kind as u8,
-                    centre,
-                    rotated: true,
-                    first_unit_id: id,
-                });
-                counter += pack(kind).size;
+                if let Some(centre) = find_place(state, slot, kind, behind, y) {
+                    place_pack(state, slot, kind, centre, true);
+                }
             }
             depth += row_depth + GAP;
         }
     }
-    planned
 }
 
 /// The kinds of one line split into rows no longer than [`LONGEST_LINE`].
@@ -288,18 +258,10 @@ fn row_positions(row: &[UnitKind], centre_y: i32) -> Vec<(UnitKind, i32)> {
     out
 }
 
-/// A valid centre for a pack of `kind` `behind` from the middle line at
-/// `y`, moved back in steps of 10 until valid, ten tries at most; with the
-/// ID of its first unit.
-fn find_place(
-    state: &MatchState,
-    slot: Slot,
-    planned: &[PlannedPack],
-    kind: UnitKind,
-    behind: i32,
-    y: i32,
-    counter: u32,
-) -> Option<(Vec2, UnitId)> {
+/// A valid centre (R8.24) for one more pack of `kind` of the player in
+/// `slot`, `behind` from the middle line at `y`, moved back in steps of 10
+/// until valid, ten tries at most.
+fn find_place(state: &MatchState, slot: Slot, kind: UnitKind, behind: i32, y: i32) -> Option<Vec2> {
     for step in 0..10 {
         let back = behind + step * 10;
         let x = if slot.0 == 0 {
@@ -311,8 +273,8 @@ fn find_place(
             x: Fx::from_int(x),
             y: Fx::from_int(y),
         };
-        if check_placement(state, slot, planned, kind, centre, true).is_ok() {
-            return Some((centre, UnitId::from_parts(slot, counter)));
+        if check_placement(state, slot, &[], kind, centre, true).is_ok() {
+            return Some(centre);
         }
     }
     None

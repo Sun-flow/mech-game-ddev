@@ -23,6 +23,8 @@ mod armies;
 mod benchmark;
 mod golden;
 
+pub use armies::place_pack;
+
 use crate::state::BattleState;
 
 /// One fixed scenario: a battle state built exactly as section 9.3 or the

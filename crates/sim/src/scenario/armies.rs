@@ -32,14 +32,13 @@ pub(super) fn own_techs(state: &mut MatchState, slot: Slot, kind: UnitKind, tech
 
 /// Places a pack of `kind` for the player in `slot`, centred on `centre`,
 /// with the next free unit counter as its first unit's, as R8.22 numbers a
-/// bought pack. No placement rule is checked (section 9.3).
-pub(super) fn place_pack(
-    state: &mut MatchState,
-    slot: Slot,
-    kind: UnitKind,
-    centre: Vec2,
-    rotated: bool,
-) {
+/// bought pack, and round 1 as the round it was placed in. No gold is
+/// spent and no placement rule is checked (section 9.3): a caller that
+/// wants R8.24 asks `check_placement` first.
+///
+/// The fixed scenarios place every pack with it, and so do the battles of
+/// `mech-harness balance` (section 13.5).
+pub fn place_pack(state: &mut MatchState, slot: Slot, kind: UnitKind, centre: Vec2, rotated: bool) {
     if let Some(player) = state.player_mut(slot) {
         let first_unit_id = UnitId::from_parts(slot, player.next_unit_counter);
         player.packs.push(PlacedPack {
