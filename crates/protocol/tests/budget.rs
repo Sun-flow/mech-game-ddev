@@ -83,6 +83,7 @@ fn largest_plan() -> (sim::MatchState, Slot, RoundPlan) {
     let plan = RoundPlan {
         packs,
         techs: every_level_of_every_tech_of_every_kind(),
+        levels: Vec::new(),
     };
     (state, slot, plan)
 }

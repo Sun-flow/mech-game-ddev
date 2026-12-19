@@ -777,10 +777,18 @@ fn r7_11_a_plan_that_breaks_the_rules_forfeits_the_match() {
             first_unit_id: UnitId::from_parts(Slot(1), 1),
         }],
         techs: Vec::new(),
+        levels: Vec::new(),
+    });
+    // AC90, R8.22: a level for a pack that has not earned it, here one the
+    // player does not have at all, fails the step between 4 and 5.
+    let unearned_level = encode_round_plan(&RoundPlan {
+        packs: Vec::new(),
+        techs: Vec::new(),
+        levels: vec![UnitId::from_parts(Slot(0), 1)],
     });
     let mut left_over = empty_plan();
     left_over.push(0);
-    let cases: [InvalidCase; 4] = [
+    let cases: [InvalidCase; 5] = [
         (
             "does not match its commitment",
             empty_plan(),
@@ -809,6 +817,13 @@ fn r7_11_a_plan_that_breaks_the_rules_forfeits_the_match() {
             PlanInvalidReason::UnitId,
             Some(0),
         ),
+        (
+            "levels a pack that has not the experience",
+            unearned_level,
+            HOST_NONCE,
+            PlanInvalidReason::Level,
+            Some(0),
+        ),
     ];
     for (case, host_bytes, revealed_nonce, reason, index) in cases {
         let mut client = Client::in_build_1();
@@ -831,7 +846,8 @@ fn r7_11_a_plan_that_breaks_the_rules_forfeits_the_match() {
                 EventKind::PlanRevealed {
                     player: Slot(1),
                     plan: RoundPlan::default(),
-                    gold_after: 200,
+                    // R17.13: the starting 100 and round 1's 200.
+                    gold_after: 300,
                 },
                 EventKind::Forfeit {
                     player: Slot(0),
@@ -1123,8 +1139,8 @@ fn r7_22_the_result_screen_waits_for_the_confirmation_and_then_for_the_host() {
     assert_eq!(client.phase(), PhaseName::Build);
     client.in_match(|view| {
         assert_eq!(view.state.round, 2);
-        // R8.20: 100 kept + 200 x 2.
-        assert_eq!(view.state.players[1].gold, 500);
+        // R8.20: 200 kept (R17.13: the match started with 100) + 200 x 2.
+        assert_eq!(view.state.players[1].gold, 600);
     });
 }
 
@@ -1707,6 +1723,7 @@ fn r7_18_the_speed_in_use_is_the_lowest_chosen_by_the_players_not_gone() {
             first_unit_id: UnitId::from_parts(Slot(0), 1),
         }],
         techs: Vec::new(),
+        levels: Vec::new(),
     });
     let mut client = Client::in_build_1();
     client.ok(buy_sniper());
@@ -2282,6 +2299,7 @@ fn r8_30_both_players_at_0_lp_in_the_same_round_make_the_match_a_draw() {
             first_unit_id: UnitId::from_parts(Slot(0), 1),
         }],
         techs: Vec::new(),
+        levels: Vec::new(),
     });
     client.exchange(1, &host_plan);
     client.step(0);
@@ -2467,6 +2485,7 @@ fn one_pack_of_strikers() -> Vec<u8> {
             first_unit_id: UnitId::from_parts(Slot(0), 1),
         }],
         techs: Vec::new(),
+        levels: Vec::new(),
     })
 }
 

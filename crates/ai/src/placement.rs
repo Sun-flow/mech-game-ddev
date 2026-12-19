@@ -200,6 +200,8 @@ mod tests {
                 rotated: false,
                 first_unit_id: UnitId::from_parts(AI, 100 * index),
                 round: 1,
+                level: 1,
+                xp: 0,
             })
             .collect();
         state
@@ -312,6 +314,8 @@ mod tests {
             rotated: false,
             first_unit_id: UnitId::from_parts(AI, 9_000),
             round: 1,
+            level: 1,
+            xp: 0,
         });
         let found = find_position(&state, AI, &[], UnitKind::Sniper, &mut draws());
         assert_eq!(found, Some(point(820, 10)));
@@ -348,6 +352,8 @@ mod tests {
                 rotated: false,
                 first_unit_id: UnitId::from_parts(slot, 100 * index),
                 round: 1,
+                level: 1,
+                xp: 0,
             })
             .collect();
         state

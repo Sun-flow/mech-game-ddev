@@ -258,6 +258,7 @@ fn no_plan() -> RoundPlan {
     RoundPlan {
         packs: Vec::new(),
         techs: Vec::new(),
+        levels: Vec::new(),
     }
 }
 
@@ -2315,6 +2316,7 @@ fn r7_11_an_invalid_plan_forfeits_and_the_battle_is_not_run() {
             first_unit_id: UnitId::from_parts(Slot(1), 1),
         }],
         techs: Vec::new(),
+        levels: Vec::new(),
     };
     let (_, reveal) = commit_and_reveal(&match_id, 1, 1, &other);
     wire.say(commit);
@@ -4462,7 +4464,8 @@ fn r4_3_the_hosts_numbers_are_in_both_match_states() {
             assert_eq!(rules.longest_battle_ticks, 5_400);
             for player in &view.state.players {
                 assert_eq!(player.lp, 4_321);
-                assert_eq!(player.gold, 300);
+                // R17.13: the starting 100, and 300 x 1.
+                assert_eq!(player.gold, 400);
             }
         });
     }

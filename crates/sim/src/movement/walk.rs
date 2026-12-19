@@ -856,7 +856,7 @@ mod tests {
         state.units[1].target = UnitId(ENEMY_1);
         state.units[1].slow_ticks = 9;
         state.units[1].still_ticks = 50;
-        let dead_before = state.units[1];
+        let dead_before = state.units[1].clone();
         run(&mut state);
         assert_eq!(state.units[1], dead_before);
         assert_eq!(pos_of(&state, 1), point(100, 480));

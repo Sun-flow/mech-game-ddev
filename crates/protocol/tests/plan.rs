@@ -21,10 +21,39 @@ fn pack(kind: u8, x: i32, y: i32, rotated: bool, first_unit_id: u32) -> PlannedP
 }
 
 #[test]
-fn empty_plan_is_two_empty_lists() {
+fn empty_plan_is_three_empty_lists() {
+    // Protocol version 4: `packs`, `techs`, then `levels`.
     let plan = RoundPlan::default();
-    assert_eq!(encode_round_plan(&plan), vec![0, 0]);
-    assert_eq!(decode_round_plan(&[0, 0]), Ok(plan));
+    assert_eq!(encode_round_plan(&plan), vec![0, 0, 0]);
+    assert_eq!(decode_round_plan(&[0, 0, 0]), Ok(plan));
+    // A plan of version 3, without the third list, does not decode.
+    assert_eq!(decode_round_plan(&[0, 0]), Err(PlanDecodeError::Decode));
+}
+
+#[test]
+fn r17_10_the_levels_follow_the_techs_as_a_list_of_u32() {
+    let plan = RoundPlan {
+        packs: Vec::new(),
+        techs: vec![PlannedTech { kind: 4, tech: 7 }],
+        levels: vec![UnitId(0x0100_0001), UnitId(5), UnitId(0x0100_0001)],
+    };
+    // packs: count 0. techs: count 1; kind 4; tech 7. levels: count 3;
+    // 0x0100_0001 = 81 80 80 08; 5; and the first pack again.
+    let expected = vec![
+        0, 1, 4, 7, 3, 0x81, 0x80, 0x80, 0x08, 5, 0x81, 0x80, 0x80, 0x08,
+    ];
+    assert_eq!(encode_round_plan(&plan), expected);
+    assert_eq!(decode_round_plan(&expected), Ok(plan));
+    // A level over 32 bits does not decode.
+    assert_eq!(
+        decode_round_plan(&[0, 0, 1, 0xFF, 0xFF, 0xFF, 0xFF, 0x1F]),
+        Err(PlanDecodeError::Decode)
+    );
+    // Nor a list cut short.
+    assert_eq!(
+        decode_round_plan(&[0, 0, 2, 5]),
+        Err(PlanDecodeError::Decode)
+    );
 }
 
 #[test]
@@ -32,12 +61,14 @@ fn plan_bytes_follow_r8_21_field_by_field() {
     let plan = RoundPlan {
         packs: vec![pack(4, -65_536, 300, true, 0x0100_0001)],
         techs: vec![PlannedTech { kind: 4, tech: 7 }],
+        levels: Vec::new(),
     };
     // packs: count 1; kind 4; x raw -65,536 zigzags to 131,071 = FF FF 07;
     // y raw 300 zigzags to 600 = D8 04; rotated 1; first_unit_id
-    // 0x0100_0001 = 81 80 80 08. techs: count 1; kind 4; tech 7.
+    // 0x0100_0001 = 81 80 80 08. techs: count 1; kind 4; tech 7. levels:
+    // count 0.
     let expected = vec![
-        1, 4, 0xFF, 0xFF, 0x07, 0xD8, 0x04, 1, 0x81, 0x80, 0x80, 0x08, 1, 4, 7,
+        1, 4, 0xFF, 0xFF, 0x07, 0xD8, 0x04, 1, 0x81, 0x80, 0x80, 0x08, 1, 4, 7, 0,
     ];
     assert_eq!(encode_round_plan(&plan), expected);
     assert_eq!(decode_round_plan(&expected), Ok(plan));
@@ -59,6 +90,7 @@ fn plan_with_several_packs_and_techs_round_trips() {
                 tech: 255,
             },
         ],
+        levels: vec![UnitId(0), UnitId(u32::MAX), UnitId(0x0700_0010)],
     };
     assert_eq!(decode_round_plan(&encode_round_plan(&plan)), Ok(plan));
 }
@@ -68,13 +100,14 @@ fn plan_with_several_packs_and_techs_round_trips() {
 #[test]
 fn plan_decoding_does_not_judge_kinds() {
     // packs: count 1; kind 13; x 0; y 0; rotated 0; first_unit_id 1.
-    // techs: count 0.
-    let bytes = [1, 13, 0, 0, 0, 1, 0];
+    // techs: count 0. levels: count 0.
+    let bytes = [1, 13, 0, 0, 0, 1, 0, 0];
     assert_eq!(
         decode_round_plan(&bytes),
         Ok(RoundPlan {
             packs: vec![pack(13, 0, 0, false, 1)],
             techs: vec![],
+            levels: Vec::new(),
         })
     );
 }
@@ -82,12 +115,13 @@ fn plan_decoding_does_not_judge_kinds() {
 #[test]
 fn r7_11_plan_bytes_left_over_are_leftover() {
     assert_eq!(
-        decode_round_plan(&[0, 0, 0]),
+        decode_round_plan(&[0, 0, 0, 0]),
         Err(PlanDecodeError::Leftover)
     );
     let mut bytes = encode_round_plan(&RoundPlan {
         packs: vec![pack(1, 2, 3, false, 4)],
         techs: vec![],
+        levels: Vec::new(),
     });
     bytes.push(9);
     assert_eq!(decode_round_plan(&bytes), Err(PlanDecodeError::Leftover));
@@ -98,12 +132,13 @@ fn r7_11_plan_bytes_that_do_not_decode() {
     let cases: Vec<Vec<u8>> = vec![
         vec![],
         vec![0],
+        vec![0, 0],
         // One pack announced, none there.
         vec![1],
         // A pack cut short.
         vec![1, 4, 0, 0],
         // rotated is 2.
-        vec![1, 4, 0, 0, 2, 1, 0, 0],
+        vec![1, 4, 0, 0, 2, 1, 0, 0, 0],
         // A pack count that never ends.
         vec![
             0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
@@ -111,7 +146,7 @@ fn r7_11_plan_bytes_that_do_not_decode() {
         // A huge pack count.
         vec![0xFF, 0xFF, 0xFF, 0xFF, 0x0F],
         // x over 32 bits.
-        vec![1, 4, 0xFF, 0xFF, 0xFF, 0xFF, 0x1F, 0, 0, 1, 0, 0],
+        vec![1, 4, 0xFF, 0xFF, 0xFF, 0xFF, 0x1F, 0, 0, 1, 0, 0, 0],
     ];
     for bytes in cases {
         assert_eq!(
@@ -172,8 +207,10 @@ proptest! {
     fn any_plan_round_trips(
         packs in proptest::collection::vec(any_pack(), 0..6),
         techs in proptest::collection::vec(any_tech(), 0..6),
+        levels in proptest::collection::vec(any::<u32>(), 0..6),
     ) {
-        let plan = RoundPlan { packs, techs };
+        let levels = levels.into_iter().map(UnitId).collect();
+        let plan = RoundPlan { packs, techs, levels };
         prop_assert_eq!(decode_round_plan(&encode_round_plan(&plan)), Ok(plan));
     }
 

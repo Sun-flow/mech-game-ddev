@@ -1109,6 +1109,7 @@ fn section_10_3_the_fold_holds_the_rest_and_lists_what_differs() {
         "Last player timer",
         "Starting life points",
         "Gold per round",
+        "Starting gold",
         "Packs per round",
         "Longest battle",
     ] {
@@ -1150,6 +1151,52 @@ fn section_10_3_the_fold_holds_the_rest_and_lists_what_differs() {
         &harness,
         "More settings (Packs per round 4, Longest battle 3 min)"
     ));
+}
+
+/// R17.13: Starting gold stands under the fold after Gold per round, at
+/// 100 when a lobby opens, and goes round 0, 100 and 200.
+#[test]
+fn r17_13_starting_gold_stands_after_gold_per_round_and_goes_round_its_values() {
+    let view = host_online(Err(StartBlocked::NotAllReady));
+    let mut harness = harness(&view);
+    assert!(
+        harness
+            .query_by_role_and_label(Role::SpinButton, "Starting gold")
+            .is_none(),
+        "the fold is closed when the lobby opens"
+    );
+    open_more(&mut harness);
+    assert_eq!(value_of(&harness, "Starting gold").as_deref(), Some("100"));
+    let top_of = |label: &str| {
+        harness
+            .get_by_role_and_label(Role::SpinButton, label)
+            .rect()
+            .top()
+    };
+    assert!(top_of("Gold per round") < top_of("Starting gold"));
+    assert!(top_of("Starting gold") < top_of("Packs per round"));
+
+    press_on_setting(&mut harness, "Starting gold", Key::ArrowRight);
+    let sent = match_settings_sent(&harness);
+    assert_eq!(
+        sent.last().map(|settings| settings.starting_gold),
+        Some(200)
+    );
+    press_on_setting(&mut harness, "Starting gold", Key::ArrowLeft);
+    let sent = match_settings_sent(&harness);
+    assert_eq!(sent.last().map(|settings| settings.starting_gold), Some(0));
+
+    // From the last value it goes back to the first, and the fold's
+    // heading names a value that differs from where a lobby starts.
+    let mut changed = settings(WALLS_OFF, false, AiBuilder::Random);
+    changed.starting_gold = 200;
+    let shown = view_with_settings(&view, changed);
+    let mut harness = self::harness(&shown);
+    assert!(has_text(&harness, "More settings (Starting gold 200)"));
+    open_more(&mut harness);
+    press_on_setting(&mut harness, "Starting gold", Key::ArrowRight);
+    let sent = match_settings_sent(&harness);
+    assert_eq!(sent.last().map(|settings| settings.starting_gold), Some(0));
 }
 
 /// Starting life points: Custom shows a number field; a typed value is

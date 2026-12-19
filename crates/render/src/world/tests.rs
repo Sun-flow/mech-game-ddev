@@ -206,6 +206,9 @@ pub(super) fn unit(id: UnitId, kind: UnitKind, pos: [f32; 2]) -> Unit {
         damage_dealt: 0,
         damage_soaked: 0,
         kills: 0,
+        level: 1,
+        xp_earned: 0,
+        damagers: Vec::new(),
     }
 }
 
@@ -215,6 +218,7 @@ fn player(slot: u8) -> BattlePlayer {
         team: TeamId(slot),
         stats: UnitKind::ALL.map(|kind| effective_stats(kind, &[])),
         techs: UnitKind::ALL.map(|_| tech_levels(&[])),
+        levelled: Vec::new(),
     }
 }
 

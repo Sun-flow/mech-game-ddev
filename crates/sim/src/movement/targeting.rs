@@ -26,11 +26,11 @@ pub(crate) fn choose_targets(state: &mut BattleState, frame: &mut TickFrame) {
     // and step 2 changes targets only, so writing each target as it is chosen
     // cannot change another unit's choice.
     for index in 0..state.units.len() {
-        let unit = state.units[index];
+        let unit = &state.units[index];
         if !unit.alive {
             continue;
         }
-        let target = choose_target(state, &frame.grid, &taunting, &unit);
+        let target = choose_target(state, &frame.grid, &taunting, unit);
         state.units[index].target = target;
     }
 }

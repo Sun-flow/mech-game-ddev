@@ -1,6 +1,7 @@
 //! The round result and the end of the match (SPECS.md rules R8.16 and
 //! R8.30).
 
+use super::experience::record_experience;
 use super::{MatchState, StatTotals};
 use crate::data::{UnitKind, pack};
 use crate::num::{Slot, TeamId};
@@ -155,7 +156,8 @@ pub fn apply_round_result(state: &mut MatchState, result: &RoundResult) {
 
 /// R8.16, statistics (UN15), for a round that counts: each unit's damage
 /// dealt, damage soaked and kills are added to its pack's totals for the
-/// round and for the match.
+/// round and for the match. With them, each unit's experience goes into its
+/// pack (R17.9).
 pub fn record_statistics(state: &mut MatchState, battle: &BattleState) {
     for totals in &mut state.pack_totals {
         totals.last_round = StatTotals::default();
@@ -166,6 +168,7 @@ pub fn record_statistics(state: &mut MatchState, battle: &BattleState) {
             add_unit_statistics(&mut totals.whole_match, unit);
         }
     }
+    record_experience(state, battle);
 }
 
 /// Adds one unit's statistics of a battle to `totals`.
@@ -852,7 +855,12 @@ mod tests {
     #[test]
     fn example_19_a_match_ledger() {
         let gold = |state: &MatchState| [state.players[0].gold, state.players[1].gold];
-        let mut state = open_duel();
+        // The ledger is worked with the Starting gold setting at 0.
+        let rules = crate::rules::MatchRules {
+            starting_gold: 0,
+            ..crate::rules::MatchRules::standard()
+        };
+        let mut state = crate::rules::new_match_with(LayoutId::Duel, WallLayoutId::NONE, rules);
         assert_eq!(gold(&state), [0, 0]);
         assert_eq!(lp(&state), [3_000, 3_000]);
 

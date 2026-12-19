@@ -86,6 +86,9 @@ pub fn write_unit_bytes(unit: &Unit, out: &mut Vec<u8>) {
         damage_dealt,
         damage_soaked,
         kills,
+        level,
+        xp_earned,
+        damagers,
     } = unit;
     put_u32(out, id.0);
     out.push(owner.0);
@@ -108,6 +111,9 @@ pub fn write_unit_bytes(unit: &Unit, out: &mut Vec<u8>) {
     out.extend_from_slice(&damage_dealt.to_le_bytes());
     out.extend_from_slice(&damage_soaked.to_le_bytes());
     put_u32(out, *kills);
+    out.push(*level);
+    put_u32(out, *xp_earned);
+    put_list(out, damagers, |unit, out| put_u32(out, unit.0));
 }
 
 /// Appends the canonical bytes of one projectile to `out`, as
@@ -165,6 +171,9 @@ fn write_player_bytes(player: &BattlePlayer, out: &mut Vec<u8>) {
         team,
         stats,
         techs,
+        // Not a field of section 6.5: the header keeps the stats at level
+        // 1 (R17.7).
+        levelled: _,
     } = player;
     out.push(slot.0);
     out.push(team.0);
@@ -293,6 +302,9 @@ mod tests {
             damage_dealt: 0x0102_0304_0506_0708,
             damage_soaked: -3,
             kills: 0x2425_2627,
+            level: 0x28,
+            xp_earned: 0x292A_2B2C,
+            damagers: vec![UnitId(0x0100_0002), UnitId(0x0300_0001)],
         }
     }
 
@@ -322,6 +334,11 @@ mod tests {
         b.extend([0x08, 0x07, 0x06, 0x05, 0x04, 0x03, 0x02, 0x01]); // 19 damage_dealt, i64
         b.extend([0xFD, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF]); // 20 damage_soaked = -3
         b.extend([0x27, 0x26, 0x25, 0x24]); // 21 kills, u32
+        b.push(0x28); // 22 level, u8
+        b.extend([0x2C, 0x2B, 0x2A, 0x29]); // 23 xp_earned, u32
+        b.extend([2, 0, 0, 0]); // 24 damagers: the count as u32
+        b.extend([0x02, 0x00, 0x00, 0x01]); //    then each ID, u32
+        b.extend([0x01, 0x00, 0x00, 0x03]);
         b
     }
 
@@ -426,7 +443,8 @@ mod tests {
     #[test]
     fn r6_26_a_units_bytes_are_its_fields_in_table_order() {
         let bytes = unit_bytes(&sample_unit());
-        assert_eq!(bytes.len(), 80);
+        // 89 with no damagers, and 4 for each of the two.
+        assert_eq!(bytes.len(), 89 + 2 * 4);
         assert_eq!(bytes, sample_unit_bytes());
     }
 
@@ -636,16 +654,16 @@ mod tests {
         let cells = 96 * 168 * 6;
         assert_eq!(
             bytes.len(),
-            111 + 2 * 1_029 + 2 * 80 + 53 + 2 * (1 + 4 + cells)
+            111 + 2 * 1_029 + 2 * 89 + 53 + 2 * (1 + 4 + cells)
         );
         let units_at = 11 + 4 + 32 + 4 + 32 + 8 + 4 + 4 + 2 * 1_029 + 4;
-        assert_eq!(bytes[units_at..units_at + 80], unit_bytes(&state.units[0]));
+        assert_eq!(bytes[units_at..units_at + 89], unit_bytes(&state.units[0]));
         assert_eq!(
-            bytes[units_at + 80..units_at + 160],
+            bytes[units_at + 89..units_at + 178],
             unit_bytes(&state.units[1])
         );
         assert_eq!(
-            bytes[units_at + 164..units_at + 164 + 53],
+            bytes[units_at + 182..units_at + 182 + 53],
             projectile_bytes(&state.projectiles[0])
         );
     }
@@ -658,7 +676,7 @@ mod tests {
     fn hr9_changing_any_field_changes_the_bytes() {
         let unit = sample_unit();
         let base = unit_bytes(&unit);
-        let changes: [fn(&mut Unit); 23] = [
+        let changes: [fn(&mut Unit); 25] = [
             |u| u.id.0 += 1,
             |u| u.owner.0 += 1,
             |u| u.team.0 += 1,
@@ -682,19 +700,34 @@ mod tests {
             |u| u.charge_used = !u.charge_used,
             |u| u.damage_dealt += 1 << 40,
             |u| u.damage_soaked -= 1 << 40,
+            |u| u.level += 1,
+            |u| u.xp_earned += 1,
         ];
         let mut seen = vec![base.clone()];
         for change in changes {
-            let mut changed = unit;
+            let mut changed = unit.clone();
             change(&mut changed);
             let bytes = unit_bytes(&changed);
             assert_eq!(bytes.len(), base.len());
             assert!(!seen.contains(&bytes), "two changes gave the same bytes");
             seen.push(bytes);
         }
-        let mut more_kills = unit;
+        let mut more_kills = unit.clone();
         more_kills.kills += 1;
         assert!(!seen.contains(&unit_bytes(&more_kills)));
+        // The damagers are a counted list: each ID and the count are written.
+        let damager_changes: [fn(&mut Unit); 3] = [
+            |u| u.damagers[0].0 += 1,
+            |u| u.damagers[1].0 += 1,
+            |u| u.damagers.push(UnitId(0x0300_0002)),
+        ];
+        for change in damager_changes {
+            let mut changed = unit.clone();
+            change(&mut changed);
+            let bytes = unit_bytes(&changed);
+            assert!(!seen.contains(&bytes), "two changes gave the same bytes");
+            seen.push(bytes);
+        }
 
         let projectile = sample_projectile();
         let base = projectile_bytes(&projectile);

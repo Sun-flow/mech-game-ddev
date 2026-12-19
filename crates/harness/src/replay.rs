@@ -39,7 +39,8 @@ use protocol::{Nonce, StateDigest};
 use session::match_flow::{match_bans, points_decision, points_gained};
 use sim::rules::{
     MatchDecision, MatchState, RoundResult, apply_bans, apply_plan, apply_round_result,
-    begin_round, match_decision, new_match_with, put_out, round_result, validate_ban_list_up_to,
+    begin_round, match_decision, new_match_with, put_out, record_experience, round_result,
+    validate_ban_list_up_to,
 };
 use sim::state::{BattleStatus, TickFrame, create_battle, step};
 use sim::{BattleState, LayoutId, Slot, TeamId, WallLayoutId};
@@ -316,6 +317,9 @@ impl Replaying<'_> {
             } else {
                 apply_round_result(&mut self.state, &result);
             }
+            // R17.9: the experience of a round that counts goes into the
+            // packs, so that the next round's levels are checked as live.
+            record_experience(&mut self.state, &battle);
             self.remember_for_the_ai(&battle, &result);
         }
         if free_for_all {
