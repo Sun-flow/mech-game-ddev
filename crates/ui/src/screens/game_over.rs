@@ -456,7 +456,7 @@ pub(crate) fn battle_winner(
                 .map(|player| player.slot)
                 .filter(|slot| pair.is_none_or(|pair| [pair.seat0, pair.seat1].contains(slot)));
             match winner {
-                Some(slot) if pair.is_some_and(|pair| pair.copy && slot == pair.seat1) => {
+                Some(slot) if pair.is_some_and(|pair| pair.has_copy_of(slot)) => {
                     return (copy_of(in_match, slot), Some(slot));
                 }
                 Some(slot) => return (match_name(in_match, slot), Some(slot)),

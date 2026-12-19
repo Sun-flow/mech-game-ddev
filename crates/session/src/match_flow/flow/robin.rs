@@ -8,12 +8,12 @@
 
 use protocol::event::{EventKind, PairingBoard};
 use protocol::match_file::AttemptStatus;
-use sim::LayoutId;
 
 use super::Ctx;
 use super::fight::{Board, put_round};
 use super::game::{Match, MatchPhase};
-use super::round_robin::PairingHistory;
+use super::round_boards::{boards_of_round, starting_board};
+use super::round_robin::{PairingHistory, is_round_robin};
 use crate::view::{BoardOutcome, BoardView, RoundBoards, RoundRobinView};
 
 /// What a match keeps of a round robin. Its default is a match that is not
@@ -59,7 +59,7 @@ impl Match {
     /// Whether the match is a round robin: its layout is `rr-8` (section
     /// 16.1).
     pub(super) fn is_round_robin(&self) -> bool {
-        self.state.layout == LayoutId::Rr8
+        is_round_robin(self.state.layout)
     }
 
     /// R16.4: "At the start of each build phase n, every client works out
@@ -79,25 +79,14 @@ impl Match {
     }
 
     /// The boards of the round the match is in, in board order, each with
-    /// its number and who fights on it. In a round robin there is one per
-    /// pair of the round, numbered as the pairs are and known from the
-    /// start of the build phase (R16.4); in every other mode there is the
-    /// one board 0, which every player fights on (section 16.5).
+    /// who fights on it: those [`boards_of_round`] gives for the match's
+    /// layout and the round's pairs, which are known from the start of the
+    /// build phase (R16.4).
     ///
-    /// The one place that says which boards a mode's round has: the
-    /// battles are created from it ([`Match::begin_battle`]), and the
-    /// network side expects digests for these boards
-    /// ([`Match::snap`]).
-    pub(super) fn boards_of_round(&self) -> Vec<(u8, Option<PairingBoard>)> {
-        if self.is_round_robin() {
-            self.robin
-                .pairs
-                .iter()
-                .map(|pair| (pair.board, Some(*pair)))
-                .collect()
-        } else {
-            vec![(0, None)]
-        }
+    /// The battles are created from it ([`Match::begin_battle`]), and the
+    /// network side expects digests for these boards ([`Match::snap`]).
+    pub(super) fn boards_of_round(&self) -> Vec<Option<PairingBoard>> {
+        boards_of_round(self.state.layout, &self.robin.pairs)
     }
 
     /// R16.4: "a battle is fought when its round's boards were created ...
@@ -137,21 +126,10 @@ impl Match {
     }
 
     /// The board the view of the match shows in Battle and Result (section
-    /// 16.8): the board the local player fights on, as themselves and not
-    /// as a copy; "a player who is out starts on board 1". The index into
-    /// the round's pairs.
+    /// 16.8): the one [`starting_board`] gives the local player, as its
+    /// index into the round's boards.
     pub(super) fn board_in_view(&self) -> usize {
-        let local = self.local_slot;
-        // "A player who is out starts on board 1", whatever board the
-        // round's pairs still give them (R16.6).
-        if self.state.player(local).is_none_or(|player| player.out) {
-            return 0;
-        }
-        self.robin
-            .pairs
-            .iter()
-            .position(|pair| pair.seat0 == local || (pair.seat1 == local && !pair.copy))
-            .unwrap_or(0)
+        starting_board(&self.state, &self.boards_of_round(), self.local_slot)
     }
 
     /// What the screens of a round robin are shown besides the view of the

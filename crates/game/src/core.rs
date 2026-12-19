@@ -22,7 +22,7 @@ use session::{
     Command, FLOW_CONSTANTS, Output, PresentationEvent, RandomSource, Session, SessionConfig,
 };
 use settings::{Action, Bindings, DisplayMode, Settings};
-use sim::{BattleEvent, LayoutId};
+use sim::BattleEvent;
 use ui::debug::DebugViewChoices;
 use ui::frame::{
     AppRequest, AppStatus, DebugTimings, FeedbackAnswers, Monitor, ReplaysMessage, UiInput,
@@ -199,9 +199,10 @@ pub struct Core {
     /// frame, and whether the next camera step turns it to the board's
     /// starting direction.
     camera_board: CameraBoard,
-    /// Section 16.8 (Q323): in a free-for-all, whether the camera last
-    /// followed a battle (the Battle and Result screens) rather than a
-    /// build; `None` before the match's camera started.
+    /// Section 16.8 (Q323): where the layout has a side view, as a
+    /// free-for-all's has, whether the camera last followed a battle (the
+    /// Battle and Result screens) rather than a build; `None` before the
+    /// match's camera started.
     camera_fighting: Option<bool>,
     input: InputLayer,
     online: Online,
@@ -553,8 +554,7 @@ impl Core {
             camera: out.camera,
             board_in_view: out.board_in_view,
         };
-        self.follow_board();
-        self.follow_phase();
+        self.follow_screen();
         self.bench_mark(Phase::Interface);
         picture
     }
@@ -1332,7 +1332,7 @@ impl Core {
             .unwrap_or_else(|| {
                 // Section 16.8 (Q323): a free-for-all starts on the
                 // player's side of the field.
-                if in_match.state.layout == LayoutId::Ffa4 {
+                if scene::has_side_view(in_match.state.layout) {
                     Camera::start_on_side(&scene, arena)
                 } else {
                     Camera::start(&scene, arena)
@@ -1344,46 +1344,23 @@ impl Core {
         true
     }
 
+    /// The camera follows the screen the match shows, after the interface
+    /// has said which board that is: one step for every mode, from what
+    /// [`scene::camera_follows`] says of the frame.
+    ///
+    /// Section 16.8: the camera follows the board a round robin's Battle and
+    /// Result screens show. Between the Build screen and the player's own
+    /// board, when they are in board seat 1 and so turned (R16.6), the
+    /// camera turns a half turn about the arena's centre at once, and the
+    /// picture stays as it was. Another board's tab keeps the focus and zoom
+    /// and turns the camera to that board's starting direction in the next
+    /// camera step.
+    ///
     /// Section 16.8 (Q323): a free-for-all's camera follows the phases:
     /// each Battle screen starts by easing to the whole field, as
     /// `camera.recentre` does, and each Build screen after it eases back to
     /// the side view. Between those moments the camera is the player's.
-    fn follow_phase(&mut self) {
-        let view = current_view(&self.tools, &self.session);
-        let Place::Match(in_match) = &view.place else {
-            return;
-        };
-        if self.camera_of != Some(in_match.match_id) || in_match.state.layout != LayoutId::Ffa4 {
-            return;
-        }
-        let fighting = match in_match.phase {
-            PhaseView::Battle(_) | PhaseView::Result(_) => true,
-            PhaseView::Build(_) => false,
-            PhaseView::Ban(_) | PhaseView::GameOver(_) => return,
-        };
-        if self.camera_fighting == Some(fighting) {
-            return;
-        }
-        self.camera_fighting = Some(fighting);
-        let arena = self.shown.arena_view;
-        let Some(scene) = scene::camera_scene(in_match.state.layout, in_match.local_slot) else {
-            return;
-        };
-        if fighting {
-            self.camera.recentre(&scene, arena);
-        } else {
-            self.camera.show_side(&scene, arena);
-        }
-    }
-
-    /// Section 16.8: the camera follows the board a round robin's Battle and
-    /// Result screens show, after the interface has said which. Between the
-    /// Build screen and the player's own board, when they are in board seat
-    /// 1 and so turned (R16.6), the camera turns a half turn about the
-    /// arena's centre at once, and the picture stays as it was. Another
-    /// board's tab keeps the focus and zoom and turns the camera to that
-    /// board's starting direction in the next camera step.
-    fn follow_board(&mut self) {
+    fn follow_screen(&mut self) {
         let view = current_view(&self.tools, &self.session);
         let Place::Match(in_match) = &view.place else {
             return;
@@ -1391,20 +1368,38 @@ impl Core {
         if self.camera_of != Some(in_match.match_id) {
             return;
         }
-        let board = self.shown.board_in_view;
-        let turned = scene::turned_board(in_match, board);
+        let follows = scene::camera_follows(in_match, self.shown.board_in_view);
+        let planning = scene::camera_scene(in_match.state.layout, in_match.local_slot);
+
         let followed = &mut self.camera_board;
-        if turned != followed.turned {
-            let switched = board.is_some() && followed.board.is_some() && board != followed.board;
+        if follows.turned != followed.turned {
+            let switched = follows.board.is_some()
+                && followed.board.is_some()
+                && follows.board != followed.board;
             if switched {
                 followed.turn_to_start = true;
-            } else if let Some(scene) =
-                scene::camera_scene(in_match.state.layout, in_match.local_slot)
-            {
-                scene::half_turn_camera(&mut self.camera, &scene);
+            } else if let Some(scene) = &planning {
+                scene::half_turn_camera(&mut self.camera, scene);
             }
-            followed.turned = turned;
+            followed.turned = follows.turned;
         }
-        followed.board = board;
+        followed.board = follows.board;
+
+        let Some(fighting) = follows.fighting else {
+            return;
+        };
+        if self.camera_fighting == Some(fighting) {
+            return;
+        }
+        self.camera_fighting = Some(fighting);
+        let arena = self.shown.arena_view;
+        let Some(scene) = planning else {
+            return;
+        };
+        if fighting {
+            self.camera.recentre(&scene, arena);
+        } else {
+            self.camera.show_side(&scene, arena);
+        }
     }
 }

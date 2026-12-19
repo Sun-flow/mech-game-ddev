@@ -5,14 +5,14 @@ use protocol::event::PhaseName;
 use protocol::match_file::AttemptStatus;
 use protocol::message::{BattleSpeed, SeatKind};
 use protocol::{MatchId, StateDigest};
-use sim::{LayoutId, MatchState, Slot, TeamId};
+use sim::{MatchState, Slot, TeamId};
 
 use super::PlayMode;
 use super::phases::{BanView, BattleView, BuildStage, BuildView};
 use super::result::{GameOverView, ResultView};
 use super::round_robin::RoundRobinView;
 use crate::command::SurrenderBlocked;
-use crate::match_flow::WentOut;
+use crate::match_flow::{WentOut, is_round_robin, scores_points};
 
 /// Every state from Ban to Game over: what all match screens share, and the
 /// phase the match is in.
@@ -62,16 +62,6 @@ pub struct MatchView<'a> {
     pub round_robin: Option<Box<RoundRobinView<'a>>>,
 }
 
-/// R16.3: whether a match on `layout` is played for points, with no life
-/// points: the free-for-all. What a screen shows of a match or of a lobby's
-/// settings before it follows from this.
-pub fn scores_points(layout: LayoutId) -> bool {
-    match layout {
-        LayoutId::Ffa4 => true,
-        LayoutId::Duel | LayoutId::Test8 | LayoutId::Rr8 => false,
-    }
-}
-
 impl<'a> MatchView<'a> {
     /// The player in `slot`, when the match has one.
     pub fn player(&self, slot: Slot) -> Option<&PlayerView<'a>> {
@@ -93,6 +83,12 @@ impl<'a> MatchView<'a> {
     /// ([`scores_points`]).
     pub fn scores_points(&self) -> bool {
         scores_points(self.state.layout)
+    }
+
+    /// Section 16.1: whether the match is a round robin, whose rounds are
+    /// fought on one board per pair ([`is_round_robin`]).
+    pub fn is_round_robin(&self) -> bool {
+        is_round_robin(self.state.layout)
     }
 
     /// How the player in `slot` stands, as every list of the players shows

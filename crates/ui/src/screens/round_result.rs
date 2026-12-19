@@ -590,7 +590,7 @@ fn board_result<'v>(result: &ResultView<'v>, board: &RoundBoard<'v>) -> Option<R
 /// The name of the side of `pair` in `slot`: "Copy of NAME" for a copy
 /// (section 16.8).
 fn side_name(in_match: &MatchView<'_>, pair: &PairingBoard, slot: Slot) -> String {
-    if pair.copy && slot == pair.seat1 {
+    if pair.has_copy_of(slot) {
         fill(&COPY, &[(NAME, &match_name(in_match, slot))])
     } else {
         match_name(in_match, slot)
@@ -924,7 +924,7 @@ fn board_block(
                         });
                         let change = changes.iter().find(|change| change.player == slot);
                         match change {
-                            Some(change) if !(pair.copy && slot == pair.seat1) => {
+                            Some(change) if !pair.has_copy_of(slot) => {
                                 let (_, line) = player_line(&over, change, parts.debug_tools);
                                 ui.label(small_muted(line.before));
                                 ui.label(line.change);

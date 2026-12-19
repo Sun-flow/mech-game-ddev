@@ -35,7 +35,6 @@ pub use match_view::PhaseView;
 pub use match_view::PlayerView;
 pub use match_view::RoundCheck;
 pub use match_view::TickDigest;
-pub use match_view::scores_points;
 pub use online::Banner;
 pub use online::ChatLine;
 pub use online::ChatView;
@@ -66,12 +65,18 @@ pub use round_robin::BoardOutcome;
 pub use round_robin::BoardView;
 pub use round_robin::RoundBoards;
 pub use round_robin::RoundRobinView;
-pub use round_robin::fights_as_self;
-pub use round_robin::opponent;
 pub use round_robin::own_pair;
 
 pub use crate::match_flow::OutHow;
 pub use crate::match_flow::WentOut;
+/// Section 16.1: whether a match on a layout is a round robin, fought on
+/// one board per pair: what a screen of a match or of a replay shows
+/// follows from it.
+pub use crate::match_flow::is_round_robin;
+/// R16.3: whether a match on a layout is played for points, with no life
+/// points: what a screen shows of a match, or of a lobby's settings before
+/// it, follows from it.
+pub use crate::match_flow::scores_points;
 
 /// The whole view: where the session is, and what an online session adds.
 #[derive(Clone, PartialEq, Eq, Debug)]
