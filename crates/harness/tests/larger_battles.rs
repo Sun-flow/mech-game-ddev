@@ -9,12 +9,11 @@
 
 mod common;
 
-use common::{fight, harness, stdout_of, temp_path, write_match_file};
-use protocol::MatchFile;
-use protocol::hash::{round_seed, to_hex};
-use protocol::match_file::{
-    AttemptStatus, FileEndReason, FileSeat, MatchOutcome, NOBODY, decode_match_file,
+use common::{
+    fight, fresh_path, harness, lines_of, played_on, stdout_of, verify, write_match_file,
 };
+use protocol::hash::{round_seed, to_hex};
+use protocol::match_file::{AttemptStatus, FileEndReason, FileSeat, MatchOutcome, NOBODY};
 use protocol::message::{AiBuilder, SeatKind};
 use protocol::plan::decode_round_plan;
 use protocol::{Nonce, StateDigest};
@@ -22,41 +21,6 @@ use sim::data::pack;
 use sim::rules::{apply_plan, begin_round, new_match};
 use sim::state::create_battle;
 use sim::{LayoutId, Slot, UnitKind, WallLayoutId};
-
-/// Runs `play` with `--layout`, slot 0's builder `random` and slot 1's
-/// `counter`, and answers the path of its file and the file.
-fn played(name: &str, layout: &str, seed: u64, rounds: u32) -> (String, MatchFile) {
-    let path = temp_path(name);
-    let _ = std::fs::remove_file(&path);
-    let out = path.to_string_lossy().into_owned();
-    let output = harness(&[
-        "play",
-        "--layout",
-        layout,
-        "--seed",
-        &seed.to_string(),
-        "--rounds",
-        &rounds.to_string(),
-        "--builder",
-        "random",
-        "--builder",
-        "counter",
-        "--out",
-        &out,
-    ]);
-    assert_eq!(
-        output.status.code(),
-        Some(0),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    assert!(
-        output.stdout.is_empty(),
-        "play prints nothing when it works"
-    );
-    let bytes = std::fs::read(&path).expect("the match file was written");
-    (out, decode_match_file(&bytes).expect("a match file"))
-}
 
 /// The seats `play` gives a layout: "Every seat of the layout is an AI ...
 /// the seats with an even slot use A and those with an odd slot B".
@@ -74,24 +38,6 @@ fn ai_seats(count: u8) -> Vec<FileSeat> {
                 AiBuilder::CounterPicking
             },
         })
-        .collect()
-}
-
-/// `verify FILE`: its status, standard output and error stream.
-fn verify(path: &str) -> (Option<i32>, String, String) {
-    let output = harness(&["verify", path]);
-    (
-        output.status.code(),
-        String::from_utf8(output.stdout).expect("text"),
-        String::from_utf8(output.stderr).expect("text"),
-    )
-}
-
-/// The lines of `text` whose first word is `word`, each split into words.
-fn lines_of<'a>(text: &'a str, word: &str) -> Vec<Vec<&'a str>> {
-    text.lines()
-        .map(|line| line.split(' ').collect::<Vec<_>>())
-        .filter(|words| words.first() == Some(&word))
         .collect()
 }
 
@@ -116,9 +62,8 @@ fn section_16_9_play_takes_one_layout_and_the_duel_without_it() {
         args.iter().map(|arg| arg.to_string()).collect::<Vec<_>>()
     };
     let run = |extra: &[&str], name: &str| {
-        let path = temp_path(name);
-        let _ = std::fs::remove_file(&path);
-        let args = args(extra, &path.to_string_lossy());
+        let path = fresh_path(name);
+        let args = args(extra, &path);
         let args: Vec<&str> = args.iter().map(String::as_str).collect();
         (harness(&args).status.code(), std::fs::read(&path).ok())
     };
@@ -147,7 +92,7 @@ fn section_16_9_play_takes_one_layout_and_the_duel_without_it() {
 /// with `sim` alone.
 #[test]
 fn section_16_9_a_free_for_all_is_played_to_its_end_and_replays_the_same() {
-    let (path, file) = played("ffa-full", "ffa-4", 7, 60);
+    let (path, file) = played_on("ffa-full", "ffa-4", 7, 60);
     assert_eq!(file.layout, LayoutId::Ffa4 as u8);
     assert_eq!(file.seats, ai_seats(4));
     assert_eq!(file.reason, FileEndReason::LifePoints, "decided on points");
@@ -258,7 +203,7 @@ fn section_16_9_a_free_for_all_is_played_to_its_end_and_replays_the_same() {
 /// it (`mgd/round/1`).
 #[test]
 fn section_16_9_a_round_robin_is_played_to_its_end_and_replays_the_same() {
-    let (path, file) = played("rr-full", "rr-8", 7, 60);
+    let (path, file) = played_on("rr-full", "rr-8", 7, 60);
     assert_eq!(file.layout, LayoutId::Rr8 as u8);
     assert_eq!(file.seats, ai_seats(8));
     assert_eq!(file.outcome, MatchOutcome::Won);
@@ -379,11 +324,11 @@ fn section_16_9_a_round_robin_is_played_to_its_end_and_replays_the_same() {
 #[test]
 fn section_16_9_play_and_run_give_the_same_bytes_twice() {
     for (layout, name) in [("ffa-4", "ffa"), ("rr-8", "rr")] {
-        let (first_path, first) = played(&format!("{name}-twice-a"), layout, 11, 2);
-        let (second_path, second) = played(&format!("{name}-twice-b"), layout, 11, 2);
+        let (first_path, first) = played_on(&format!("{name}-twice-a"), layout, 11, 2);
+        let (second_path, second) = played_on(&format!("{name}-twice-b"), layout, 11, 2);
         assert_eq!(first, second, "{layout}");
         assert_eq!(first.rounds.len(), 2);
-        let (_, other_seed) = played(&format!("{name}-twice-c"), layout, 12, 1);
+        let (_, other_seed) = played_on(&format!("{name}-twice-c"), layout, 12, 1);
         assert_ne!(first.match_id, other_seed.match_id);
         let run = harness(&["run", &first_path]);
         let again = harness(&["run", &second_path]);
@@ -398,7 +343,7 @@ fn section_16_9_play_and_run_give_the_same_bytes_twice() {
 /// `digest` lines and no `result` or `round` line."
 #[test]
 fn section_16_9_an_unfinished_attempt_of_a_round_robin_stops_at_its_tick() {
-    let (_, mut file) = played("rr-unfinished-source", "rr-8", 11, 2);
+    let (_, mut file) = played_on("rr-unfinished-source", "rr-8", 11, 2);
     assert_eq!(file.outcome, MatchOutcome::NotFinished);
     let attempt = &mut file.rounds[1].attempts[0];
     attempt.status = AttemptStatus::NotFinished;

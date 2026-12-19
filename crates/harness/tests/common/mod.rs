@@ -1,16 +1,19 @@
-//! What the tests of `run`, `verify`, `compare` and `play` share: running
-//! the program, files in the test folder, match files made by hand, and the
-//! battles they hold worked out with `sim`'s own functions.
+//! What the tests of the commands share: running the program and reading
+//! what it printed, files in the test folder, match files made by hand or
+//! played by `play`, and the battles they hold worked out with `sim`'s own
+//! functions.
 
 #![allow(dead_code, reason = "each test file uses its own part")]
 
 use std::path::PathBuf;
 use std::process::{Command, Output};
 
+use gamelog::report_to_json;
+use protocol::MismatchReport;
 use protocol::hash::{round_seed, state_digest, to_hex};
 use protocol::match_file::{
     AttemptStatus, FileAttempt, FileEndReason, FilePlan, FileRound, FileSeat, MatchOutcome, NOBODY,
-    OutReason, encode_match_file,
+    OutReason, decode_match_file, encode_match_file,
 };
 use protocol::message::{AiBuilder, MatchSettings, SeatKind};
 use protocol::plan::encode_round_plan;
@@ -49,9 +52,51 @@ pub fn stdout_of(args: &[&str]) -> String {
     String::from_utf8(output.stdout).expect("the output is text")
 }
 
+/// The usage text of a run with arguments the program does not understand
+/// (section 13.1): the status must be 2, nothing printed to standard
+/// output, and the error stream must hold the usage text, which is returned
+/// for the caller to look its own command up in.
+pub fn usage_of(args: &[&str]) -> String {
+    let output = harness(args);
+    assert_eq!(output.status.code(), Some(2), "mech-harness {args:?}");
+    assert!(output.stdout.is_empty(), "mech-harness {args:?}");
+    let usage = String::from_utf8(output.stderr).expect("the usage is text");
+    assert!(
+        usage.starts_with("usage:"),
+        "mech-harness {args:?}: {usage}"
+    );
+    usage
+}
+
+/// `verify FILE`: its status, standard output and error stream.
+pub fn verify(path: &str) -> (Option<i32>, String, String) {
+    let output = harness(&["verify", path]);
+    (
+        output.status.code(),
+        String::from_utf8(output.stdout).expect("text"),
+        String::from_utf8(output.stderr).expect("text"),
+    )
+}
+
+/// The lines of `text` whose first word is `word`, each split into words.
+pub fn lines_of<'a>(text: &'a str, word: &str) -> Vec<Vec<&'a str>> {
+    text.lines()
+        .map(|line| line.split(' ').collect::<Vec<_>>())
+        .filter(|words| words.first() == Some(&word))
+        .collect()
+}
+
 /// A path in the test folder, unique to `name`.
 pub fn temp_path(name: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("harness-{name}"))
+}
+
+/// The path of `name` in the test folder, as text, with no file there: a
+/// file an earlier run left is removed.
+pub fn fresh_path(name: &str) -> String {
+    let path = temp_path(name);
+    let _ = std::fs::remove_file(&path);
+    path.to_string_lossy().into_owned()
 }
 
 /// Writes `bytes` to a file of the test folder and returns its path.
@@ -64,6 +109,46 @@ pub fn write_temp(name: &str, bytes: &[u8]) -> String {
 /// Writes the match file `file` to the test folder and returns its path.
 pub fn write_match_file(name: &str, file: &MatchFile) -> String {
     write_temp(name, &encode_match_file(file))
+}
+
+/// Writes `report` as its JSON file and returns the path.
+pub fn write_report(name: &str, report: &MismatchReport) -> String {
+    write_temp(name, report_to_json(report).to_string().as_bytes())
+}
+
+/// A match of AI seats on `layout`, slot 0's builder `random` and slot 1's
+/// `counter`, played by `mech-harness play` until it is decided or has
+/// `rounds` rounds: the path of its file, and the file. `play` must work
+/// and print nothing.
+pub fn played_on(name: &str, layout: &str, seed: u64, rounds: u32) -> (String, MatchFile) {
+    let out = fresh_path(name);
+    let output = harness(&[
+        "play",
+        "--layout",
+        layout,
+        "--seed",
+        &seed.to_string(),
+        "--rounds",
+        &rounds.to_string(),
+        "--builder",
+        "random",
+        "--builder",
+        "counter",
+        "--out",
+        &out,
+    ]);
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(
+        output.stdout.is_empty(),
+        "play prints nothing when it works"
+    );
+    let bytes = std::fs::read(&out).expect("the match file was written");
+    (out, decode_match_file(&bytes).expect("a match file"))
 }
 
 /// The point `dx` and `dy` in from the top-left corner of the deploy zone of

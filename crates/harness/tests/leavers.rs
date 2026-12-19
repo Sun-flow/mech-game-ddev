@@ -14,7 +14,7 @@ mod common;
 #[path = "../../session/tests/support/mod.rs"]
 mod support;
 
-use common::{harness, stdout_of, write_match_file};
+use common::{harness, lines_of, stdout_of, verify, write_match_file};
 use protocol::hash::to_hex;
 use protocol::match_file::{FileEndReason, NOBODY, OutReason};
 
@@ -29,24 +29,6 @@ fn live_end(name: &str) -> LiveEnd {
         other => panic!("no match {other}"),
     };
     support::leavers::live_end(&table)
-}
-
-/// `verify FILE`: its status, standard output and error stream.
-fn verify(path: &str) -> (Option<i32>, String, String) {
-    let output = harness(&["verify", path]);
-    (
-        output.status.code(),
-        String::from_utf8(output.stdout).expect("text"),
-        String::from_utf8(output.stderr).expect("text"),
-    )
-}
-
-/// The lines of `text` whose first word is `word`, each split into words.
-fn lines_of<'a>(text: &'a str, word: &str) -> Vec<Vec<&'a str>> {
-    text.lines()
-        .map(|line| line.split(' ').collect::<Vec<_>>())
-        .filter(|words| words.first() == Some(&word))
-        .collect()
 }
 
 /// Section 16.9: "Before a replay creates an attempt's battle ..., it puts

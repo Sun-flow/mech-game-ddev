@@ -5,7 +5,7 @@
 
 mod common;
 
-use common::{VERSION, harness, temp_path};
+use common::{VERSION, fresh_path, harness, temp_path, usage_of};
 use protocol::hash::random_wall_layout;
 use protocol::match_file::{
     AttemptStatus, FileEndReason, FileSeat, MatchOutcome, NOBODY, decode_match_file,
@@ -16,9 +16,7 @@ use sim::{LayoutId, Rng};
 
 /// Runs `play` and answers the status and the file it wrote, if any.
 fn play(name: &str, seed: &str, rounds: &str, a: &str, b: &str) -> (Option<i32>, Option<Vec<u8>>) {
-    let path = temp_path(name);
-    let _ = std::fs::remove_file(&path);
-    let out = path.to_string_lossy().into_owned();
+    let out = fresh_path(name);
     let output = harness(&[
         "play",
         "--seed",
@@ -37,7 +35,7 @@ fn play(name: &str, seed: &str, rounds: &str, a: &str, b: &str) -> (Option<i32>,
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    (output.status.code(), std::fs::read(&path).ok())
+    (output.status.code(), std::fs::read(&out).ok())
 }
 
 /// A match that must be played: its file, read back.
@@ -371,10 +369,7 @@ fn section_13_1_play_with_arguments_it_does_not_understand_gives_status_2() {
         ],
     ];
     for args in cases {
-        let output = harness(&args);
-        assert_eq!(output.status.code(), Some(2), "{args:?}");
-        assert!(output.stdout.is_empty(), "{args:?}");
-        let usage = String::from_utf8_lossy(&output.stderr);
+        let usage = usage_of(&args);
         assert!(
             usage.contains(
                 "mech-harness play --seed N --rounds R --builder A --builder B --out FILE"

@@ -11,7 +11,7 @@
 
 mod common;
 
-use common::{harness, write_temp};
+use common::{harness, usage_of, write_report, write_temp};
 use gamelog::report_to_json;
 use protocol::hash::to_hex;
 use protocol::report::{EntityHash, ReportTick};
@@ -57,11 +57,6 @@ fn report(player: u8, window: Vec<ReportTick>) -> MismatchReport {
         self_consistent: true,
         window,
     }
-}
-
-/// Writes `report` as its JSON file and returns the path.
-fn write_report(name: &str, report: &MismatchReport) -> String {
-    write_temp(name, report_to_json(report).to_string().as_bytes())
 }
 
 /// Runs `compare` on the two windows.
@@ -225,10 +220,7 @@ fn section_13_1_a_report_that_cannot_be_read_gives_status_1() {
 fn section_13_1_compare_with_other_arguments_gives_the_usage_and_status_2() {
     let cases: [&[&str]; 3] = [&["compare"], &["compare", "a"], &["compare", "a", "b", "c"]];
     for args in cases {
-        let output = harness(args);
-        assert_eq!(output.status.code(), Some(2), "{args:?}");
-        assert!(output.stdout.is_empty());
-        let usage = String::from_utf8_lossy(&output.stderr);
+        let usage = usage_of(args);
         assert!(
             usage.contains("mech-harness compare REPORT_A REPORT_B"),
             "{usage}"
