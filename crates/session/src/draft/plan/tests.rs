@@ -2,10 +2,10 @@
 //! 10.5. Pack sizes, boxes and costs are those of section 12.2; deploy zones
 //! and walls those of section 12.5.
 
-use sim::{Fx, PackId, PlacementFault, RoundPlan, Tech, TechFault, UnitKind, Vec2};
+use sim::{Fx, LevelFault, PackId, PlacementFault, RoundPlan, Tech, TechFault, UnitKind, Vec2};
 
 use super::test_support::{
-    CENTRE_BLOCK, PLAYER_0, PLAYER_1, accept, buy, buy_tech, centre_of, earlier_pack,
+    CENTRE_BLOCK, PLAYER_0, PLAYER_1, accept, buy, buy_level, buy_tech, centre_of, earlier_pack,
     open_round_one, pack_id, pack_of, place, place_rotated, planned, planned_tech, point, refuse,
     rotate, round_one, round_two_after, round_two_with_packs, sell, unit_id,
 };
@@ -43,6 +43,7 @@ fn earlier_strikers() -> RoundPlan {
     RoundPlan {
         packs: vec![planned(UnitKind::Striker, 1, point(400, 480), false)],
         techs: Vec::new(),
+        levels: Vec::new(),
     }
 }
 
@@ -162,6 +163,7 @@ fn r8_25_the_drop_spot_is_in_whole_world_units() {
     let earlier = RoundPlan {
         packs: vec![planned(UnitKind::Chaff, 1, point(360, 1_260), false)],
         techs: Vec::new(),
+        levels: Vec::new(),
     };
     let state = round_two_after(&earlier, 1_000);
     let mut draft = DraftPlan::new(PLAYER_0);
@@ -180,6 +182,7 @@ fn r8_24_a_bought_pack_keeps_the_margin_from_a_pack_of_an_earlier_round() {
     let earlier = RoundPlan {
         packs: vec![planned(UnitKind::Striker, 1, point(360, 1_260), false)],
         techs: Vec::new(),
+        levels: Vec::new(),
     };
     let state = round_two_after(&earlier, 1_000);
     let mut draft = DraftPlan::new(PLAYER_0);
@@ -731,6 +734,7 @@ fn q151_selling_the_last_pack_of_a_kind_keeps_its_techs() {
         &RoundPlan {
             packs: Vec::new(),
             techs: vec![planned_tech(UnitKind::Sniper, Tech::ArmourBoost)],
+            levels: Vec::new(),
         }
     );
     // The Sniper's 100 came back; the tech's 200 stay spent.
@@ -761,6 +765,7 @@ fn q151_selling_every_pack_of_a_kind_at_once_keeps_its_techs() {
         &RoundPlan {
             packs: Vec::new(),
             techs: vec![planned_tech(UnitKind::Sniper, Tech::ArmourBoost)],
+            levels: Vec::new(),
         }
     );
 }
@@ -781,6 +786,7 @@ fn q151_selling_a_pack_keeps_a_tech_of_a_kind_placed_in_an_earlier_round() {
         &RoundPlan {
             packs: Vec::new(),
             techs: vec![planned_tech(UnitKind::Striker, Tech::RapidFire)],
+            levels: Vec::new(),
         }
     );
 }
@@ -908,6 +914,7 @@ fn r8_22_a_tech_owned_from_an_earlier_round_raises_the_cost() {
     let earlier = RoundPlan {
         packs: vec![planned(UnitKind::Striker, 1, point(400, 480), false)],
         techs: vec![planned_tech(UnitKind::Striker, Tech::RapidFire)],
+        levels: Vec::new(),
     };
     let state = round_two_after(&earlier, 1_000);
     let mut draft = DraftPlan::new(PLAYER_0);
@@ -918,10 +925,29 @@ fn r8_22_a_tech_owned_from_an_earlier_round_raises_the_cost() {
         buy_tech(UnitKind::Striker, Tech::HighCaliber),
     );
     assert_eq!(gold_left(&state, PLAYER_0, draft.plan()), 600);
-    refuse(
+    // Rapid Fire has levels (R8.1): its second is the third Striker
+    // purchase, 600, which is all the gold left.
+    accept(
         &mut draft,
         &state,
         buy_tech(UnitKind::Striker, Tech::RapidFire),
+    );
+    assert_eq!(gold_left(&state, PLAYER_0, draft.plan()), 0);
+}
+
+#[test]
+fn r8_22_a_tech_with_one_level_owned_from_an_earlier_round_is_refused() {
+    let earlier = RoundPlan {
+        packs: vec![planned(UnitKind::Striker, 1, point(400, 480), false)],
+        techs: vec![planned_tech(UnitKind::Striker, Tech::ArmourPierce)],
+        levels: Vec::new(),
+    };
+    let state = round_two_after(&earlier, 1_000);
+    let mut draft = DraftPlan::new(PLAYER_0);
+    refuse(
+        &mut draft,
+        &state,
+        buy_tech(UnitKind::Striker, Tech::ArmourPierce),
         EditRefusal::Tech(TechFault::AlreadyOwned),
     );
 }
@@ -956,21 +982,51 @@ fn r8_22_a_tech_must_apply_to_the_kind() {
 }
 
 #[test]
-fn r8_22_a_tech_cannot_be_bought_twice() {
+fn r8_22_a_tech_with_one_level_cannot_be_bought_twice() {
     let state = open_round_one(1_000);
     let mut draft = DraftPlan::new(PLAYER_0);
     place(&mut draft, &state, UnitKind::Sniper, 100, 100);
     accept(
         &mut draft,
         &state,
-        buy_tech(UnitKind::Sniper, Tech::ArmourBoost),
+        buy_tech(UnitKind::Sniper, Tech::Stabilizer),
     );
     refuse(
         &mut draft,
         &state,
-        buy_tech(UnitKind::Sniper, Tech::ArmourBoost),
+        buy_tech(UnitKind::Sniper, Tech::Stabilizer),
         EditRefusal::Tech(TechFault::AlreadyOwned),
     );
+}
+
+#[test]
+fn r8_22_a_tech_with_levels_is_bought_three_times_and_undone_a_level_at_a_time() {
+    // Armour for the Sniper has three levels (R8.1): 200, 400 and 600.
+    let state = open_round_one(1_500);
+    let mut draft = DraftPlan::new(PLAYER_0);
+    place(&mut draft, &state, UnitKind::Sniper, 100, 100);
+    let armour = || buy_tech(UnitKind::Sniper, Tech::ArmourBoost);
+    let after_pack = gold_left(&state, PLAYER_0, draft.plan());
+    for (level, cost_so_far) in [(1, 200), (2, 600), (3, 1_200)] {
+        accept(&mut draft, &state, armour());
+        assert_eq!(draft.plan().techs.len(), level);
+        assert_eq!(
+            gold_left(&state, PLAYER_0, draft.plan()),
+            after_pack - cost_so_far
+        );
+    }
+    refuse(
+        &mut draft,
+        &state,
+        armour(),
+        EditRefusal::Tech(TechFault::AlreadyOwned),
+    );
+    // Undo takes back the third level only; it can then be bought again.
+    accept(&mut draft, &state, DraftEdit::Undo);
+    assert_eq!(draft.plan().techs.len(), 2);
+    assert_eq!(gold_left(&state, PLAYER_0, draft.plan()), after_pack - 600);
+    accept(&mut draft, &state, armour());
+    assert_eq!(draft.plan().techs.len(), 3);
 }
 
 #[test]
@@ -1034,6 +1090,7 @@ fn r8_25_undo_reverts_the_most_recent_step_first() {
         &RoundPlan {
             packs: vec![planned(UnitKind::Sniper, 1, point(380, 1_260), true)],
             techs: Vec::new(),
+            levels: Vec::new(),
         }
     );
     accept(&mut draft, &state, DraftEdit::Undo);
@@ -1131,6 +1188,7 @@ fn q143_undo_of_a_buy_is_not_refused_when_it_leaves_a_tech_without_a_pack() {
         &RoundPlan {
             packs: Vec::new(),
             techs: vec![planned_tech(UnitKind::Sniper, Tech::ArmourBoost)],
+            levels: Vec::new(),
         }
     );
     // The sale: the first Sniper is back at the centre, where it dropped.
@@ -1280,5 +1338,104 @@ fn the_first_unit_id_of_a_bought_pack_is_its_pack_id() {
     assert_eq!(
         pack_of(&draft, pack_id(PLAYER_1, 1)).map(|planned| planned.first_unit_id),
         Some(unit_id(PLAYER_1, 1))
+    );
+}
+
+// Levels (R17.10; R8.22, the step between 4 and 5).
+
+/// Round 2 with `gold`, in which player 0 has Strikers of round 1 (units 1
+/// to 3, tier 2, cost 200: section 12.2) holding `xp`.
+fn round_two_with_strikers_holding(xp: u32, gold: u32) -> sim::MatchState {
+    let mut state = round_two_with_packs(
+        sim::WallLayoutId::NONE,
+        gold,
+        &[(UnitKind::Striker, point(400, 480), false)],
+    );
+    state.players[0].packs[0].xp = xp;
+    state
+}
+
+#[test]
+fn r17_10_a_pack_with_the_experience_levels_for_its_packs_cost() {
+    // Section 12.4: a tier 2 pack at level 1 needs 720 x 2 = 1,440.
+    let state = round_two_with_strikers_holding(1_440, 500);
+    let mut draft = DraftPlan::new(PLAYER_0);
+    accept(&mut draft, &state, buy_level(1));
+    assert_eq!(draft.plan().levels, vec![unit_id(PLAYER_0, 1)]);
+    assert_eq!(gold_left(&state, PLAYER_0, draft.plan()), 300);
+    // Undo takes the level back, and the gold with it.
+    accept(&mut draft, &state, DraftEdit::Undo);
+    assert!(draft.plan().levels.is_empty());
+    assert_eq!(gold_left(&state, PLAYER_0, draft.plan()), 500);
+}
+
+#[test]
+fn r17_10_a_pack_short_of_its_threshold_cannot_level() {
+    let state = round_two_with_strikers_holding(1_439, 500);
+    let mut draft = DraftPlan::new(PLAYER_0);
+    refuse(
+        &mut draft,
+        &state,
+        buy_level(1),
+        EditRefusal::Level(LevelFault::NotEnoughXp),
+    );
+}
+
+#[test]
+fn r17_10_a_second_level_in_one_round_needs_the_next_threshold_too() {
+    // Level 1 takes 1,440, level 2 takes 1,440 x 2 x 2 = 5,760.
+    let state = round_two_with_strikers_holding(1_440 + 5_759, 1_000);
+    let mut draft = DraftPlan::new(PLAYER_0);
+    accept(&mut draft, &state, buy_level(1));
+    refuse(
+        &mut draft,
+        &state,
+        buy_level(1),
+        EditRefusal::Level(LevelFault::NotEnoughXp),
+    );
+    let state = round_two_with_strikers_holding(1_440 + 5_760, 1_000);
+    let mut draft = DraftPlan::new(PLAYER_0);
+    accept(&mut draft, &state, buy_level(1));
+    accept(&mut draft, &state, buy_level(1));
+    assert_eq!(gold_left(&state, PLAYER_0, draft.plan()), 600);
+}
+
+#[test]
+fn r17_10_a_level_needs_the_gold() {
+    let state = round_two_with_strikers_holding(1_440, 199);
+    let mut draft = DraftPlan::new(PLAYER_0);
+    refuse(&mut draft, &state, buy_level(1), EditRefusal::NotEnoughGold);
+    let state = round_two_with_strikers_holding(1_440, 200);
+    let mut draft = DraftPlan::new(PLAYER_0);
+    accept(&mut draft, &state, buy_level(1));
+    assert_eq!(gold_left(&state, PLAYER_0, draft.plan()), 0);
+}
+
+#[test]
+fn r8_22_only_a_pack_of_an_earlier_round_levels() {
+    let state = round_two_with_strikers_holding(1_440, 1_000);
+    let mut draft = DraftPlan::new(PLAYER_0);
+    // A pack bought this round: units 4 on.
+    accept(&mut draft, &state, buy(UnitKind::Sniper));
+    refuse(
+        &mut draft,
+        &state,
+        buy_level(4),
+        EditRefusal::Level(LevelFault::NoSuchPack),
+    );
+    // A pack nobody has.
+    refuse(
+        &mut draft,
+        &state,
+        buy_level(90),
+        EditRefusal::Level(LevelFault::NoSuchPack),
+    );
+    // Another player's pack is not this player's to level.
+    let mut other = DraftPlan::new(PLAYER_1);
+    refuse(
+        &mut other,
+        &state,
+        buy_level(1),
+        EditRefusal::Level(LevelFault::NoSuchPack),
     );
 }

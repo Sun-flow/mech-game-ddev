@@ -2,7 +2,9 @@
 //!
 //! The techs of each kind are listed in the order of section 12.3; for a
 //! Striker: Range, Armour, Hardened Frame, High-Caliber, Rapid Fire, Armour
-//! Pierce. A tech costs 200 + 200 x the techs the AI owns for that kind.
+//! Pierce. The first five can be owned three times, a level each (R8.1). A
+//! tech costs 200 + 200 x the techs and tech levels the AI owns for that
+//! kind.
 
 mod common;
 
@@ -118,23 +120,21 @@ fn r8_32_the_budget_is_a_third_of_the_gold_rounded_down() {
 }
 
 #[test]
-fn r8_32_at_most_five_attempts_and_each_picks_from_the_techs_not_owned() {
+fn r8_32_at_most_five_attempts_and_each_picks_from_the_techs_it_can_still_buy_a_level_of() {
     // Match 2, round 2: Strikers placed, gold 30,000, budget 10,000; five
-    // techs cost 200 + 400 + 600 + 800 + 1,000 = 3,000, within it.
+    // purchases cost 200 + 400 + 600 + 800 + 1,000 = 3,000, within it.
     // Attempt 1: d1 % 6 = 3 of [Range, Armour, Hardened, High-Caliber,
     //   Rapid Fire, Armour Pierce]: High-Caliber.
-    // Attempt 2: d3 % 5 = 3 of [Range, Armour, Hardened, Rapid Fire,
-    //   Armour Pierce]: Rapid Fire.
-    // Attempt 3: d5 % 4 = 0 of [Range, Armour, Hardened, Armour Pierce]:
-    //   Range.
-    // Attempt 4: d7 % 3 = 2 of [Armour, Hardened, Armour Pierce]: Armour
-    //   Pierce.
-    // Attempt 5: d9 % 2 = 1 of [Armour, Hardened]: Hardened Frame.
-    // There is no sixth attempt, so Armour is not bought.
+    // Attempts 2 to 4: d3, d5 and d7 % 6 = 2 of the same six, each of which
+    //   still has a level to buy: Hardened Frame, three times.
+    // Attempt 5: Hardened Frame has its three levels and leaves the list;
+    //   d9 % 5 = 3 of [Range, Armour, High-Caliber, Rapid Fire, Armour
+    //   Pierce]: Rapid Fire.
+    // There is no sixth attempt.
     let d = draws(2, 2, AI, 10);
     assert_eq!(
-        (d[1] % 6, d[3] % 5, d[5] % 4, d[7] % 3, d[9] % 2),
-        (3, 3, 0, 2, 1)
+        (d[1] % 6, d[3] % 6, d[5] % 6, d[7] % 6, d[9] % 5),
+        (3, 2, 2, 2, 3)
     );
     let mut state = duel(2, 30_000);
     give_packs(&mut state, &[strikers_out_of_the_way()]);
@@ -143,19 +143,70 @@ fn r8_32_at_most_five_attempts_and_each_picks_from_the_techs_not_owned() {
         plan.techs,
         vec![
             tech(UnitKind::Striker, Tech::HighCaliber),
-            tech(UnitKind::Striker, Tech::RapidFire),
-            tech(UnitKind::Striker, Tech::RangeBoost),
-            tech(UnitKind::Striker, Tech::ArmourPierce),
             tech(UnitKind::Striker, Tech::HardenedFrame),
+            tech(UnitKind::Striker, Tech::HardenedFrame),
+            tech(UnitKind::Striker, Tech::HardenedFrame),
+            tech(UnitKind::Striker, Tech::RapidFire),
         ]
     );
 }
 
 #[test]
-fn r8_32_a_kind_whose_techs_are_all_owned_continues_to_the_next_attempt() {
-    // Match 2, round 3: Strikers and Skirmishers placed; the AI owns all
-    // three Skirmisher techs. Kinds in section 12.1 order: [Striker,
-    // Skirmisher]. Gold 3,000, budget 1,000.
+fn r8_32_a_tech_with_one_level_leaves_the_list_once_owned() {
+    // Match 2, round 2 again, the AI owning Armour Pierce, which has one
+    // level, and Range at its three: the list is [Armour, Hardened,
+    // High-Caliber, Rapid Fire] and the first purchase costs 200 + 200 x 4.
+    // d1 % 4 = 3: Rapid Fire. d3 % 4 = 0, d5 % 4 = 0: Armour, twice.
+    // d7 % 4 = 0: Armour's third level. d9 % 3 = 1 of [Hardened,
+    // High-Caliber, Rapid Fire]: High-Caliber.
+    // 1,000 + 1,200 + 1,400 + 1,600 + 1,800 = 7,000, within 10,000.
+    let d = draws(2, 2, AI, 10);
+    assert_eq!(
+        (d[1] % 4, d[3] % 4, d[5] % 4, d[7] % 4, d[9] % 3),
+        (3, 0, 0, 0, 1)
+    );
+    let mut state = duel(2, 30_000);
+    give_packs(&mut state, &[strikers_out_of_the_way()]);
+    give_techs(
+        &mut state,
+        &[
+            (UnitKind::Striker, Tech::RangeBoost),
+            (UnitKind::Striker, Tech::ArmourPierce),
+            (UnitKind::Striker, Tech::RangeBoost),
+            (UnitKind::Striker, Tech::RangeBoost),
+        ],
+    );
+    let plan = random_plan(&state, 2);
+    assert_eq!(
+        plan.techs,
+        vec![
+            tech(UnitKind::Striker, Tech::RapidFire),
+            tech(UnitKind::Striker, Tech::ArmourBoost),
+            tech(UnitKind::Striker, Tech::ArmourBoost),
+            tech(UnitKind::Striker, Tech::ArmourBoost),
+            tech(UnitKind::Striker, Tech::HighCaliber),
+        ]
+    );
+}
+
+/// Match 2, round 3: Strikers and Skirmishers placed. Kinds in section 12.1
+/// order: [Striker, Skirmisher].
+fn strikers_and_skirmishers(gold: u32) -> sim::MatchState {
+    let mut state = duel(3, gold);
+    give_packs(
+        &mut state,
+        &[
+            strikers_out_of_the_way(),
+            placed(UnitKind::Skirmisher, 4, 900, 800),
+        ],
+    );
+    state
+}
+
+#[test]
+fn r8_32_a_kind_with_no_level_left_to_buy_continues_to_the_next_attempt() {
+    // The AI owns every level of all three Skirmisher techs: Range and
+    // Armour three times, Entrench once. Gold 3,000, budget 1,000.
     // Attempts 1 to 4: d0 to d3 % 2 = 1, Skirmisher: nothing left, continue.
     // Attempt 5: d4 % 2 = 0, Striker: cost 200; d5 % 6 = 0, Range.
     let d = draws(2, 3, AI, 6);
@@ -164,14 +215,41 @@ fn r8_32_a_kind_whose_techs_are_all_owned_continues_to_the_next_attempt() {
         [1, 1, 1, 1, 0]
     );
     assert_eq!(d[5] % 6, 0);
-    let mut state = duel(3, 3_000);
-    give_packs(
+    let mut state = strikers_and_skirmishers(3_000);
+    give_techs(
         &mut state,
         &[
-            strikers_out_of_the_way(),
-            placed(UnitKind::Skirmisher, 4, 900, 800),
+            (UnitKind::Skirmisher, Tech::RangeBoost),
+            (UnitKind::Skirmisher, Tech::ArmourBoost),
+            (UnitKind::Skirmisher, Tech::Entrench),
+            (UnitKind::Skirmisher, Tech::RangeBoost),
+            (UnitKind::Skirmisher, Tech::ArmourBoost),
+            (UnitKind::Skirmisher, Tech::ArmourBoost),
+            (UnitKind::Skirmisher, Tech::RangeBoost),
         ],
     );
+    let plan = random_plan(&state, 2);
+    assert_eq!(plan.techs, vec![tech(UnitKind::Striker, Tech::RangeBoost)]);
+}
+
+#[test]
+fn r8_32_a_tech_owned_once_is_listed_while_it_has_a_level_to_buy() {
+    // The AI owns each Skirmisher tech once: Range and Armour have levels
+    // left, Entrench has none. Gold 3,000, budget 1,000.
+    // Attempt 1: d0 % 2 = 1, Skirmisher: [Range, Armour], cost 200 + 200 x
+    //   3 = 800; d1 % 2 = 1: Armour. Spent 800.
+    // Attempts 2 and 3: d2 and d3 % 2 = 1, Skirmisher: 800 + 1,000 > 1,000,
+    //   continue; no tech is drawn.
+    // Attempt 4: d4 % 2 = 0, Striker: 800 + 200 is not more than 1,000;
+    //   d5 % 6 = 0: Range. Spent 1,000.
+    // Attempt 5: d6 % 2 = 1, Skirmisher: over the budget.
+    let d = draws(2, 3, AI, 7);
+    assert_eq!(
+        [d[0] % 2, d[1] % 2, d[2] % 2, d[3] % 2, d[4] % 2, d[6] % 2],
+        [1, 1, 1, 1, 0, 1]
+    );
+    assert_eq!(d[5] % 6, 0);
+    let mut state = strikers_and_skirmishers(3_000);
     give_techs(
         &mut state,
         &[
@@ -181,7 +259,13 @@ fn r8_32_a_kind_whose_techs_are_all_owned_continues_to_the_next_attempt() {
         ],
     );
     let plan = random_plan(&state, 2);
-    assert_eq!(plan.techs, vec![tech(UnitKind::Striker, Tech::RangeBoost)]);
+    assert_eq!(
+        plan.techs,
+        vec![
+            tech(UnitKind::Skirmisher, Tech::ArmourBoost),
+            tech(UnitKind::Striker, Tech::RangeBoost),
+        ]
+    );
 }
 
 #[test]

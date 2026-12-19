@@ -28,6 +28,7 @@ fn one_pack(slot: u8, kind: UnitKind) -> RoundPlan {
             first_unit_id: UnitId::from_parts(Slot(slot), 1),
         }],
         techs: Vec::new(),
+        levels: Vec::new(),
     }
 }
 

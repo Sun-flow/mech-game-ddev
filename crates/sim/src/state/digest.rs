@@ -8,7 +8,8 @@
 //! is written too (HR9).
 
 use super::{
-    BattlePlayer, BattleState, DistanceField, EffectiveStats, FieldCell, Projectile, TechMask, Unit,
+    BattlePlayer, BattleState, DistanceField, EffectiveStats, FieldCell, Projectile, TechLevels,
+    Unit,
 };
 use crate::data::Wall;
 use crate::num::{Fx, Rng, Vec2};
@@ -85,6 +86,9 @@ pub fn write_unit_bytes(unit: &Unit, out: &mut Vec<u8>) {
         damage_dealt,
         damage_soaked,
         kills,
+        level,
+        xp_earned,
+        damagers,
     } = unit;
     put_u32(out, id.0);
     out.push(owner.0);
@@ -107,6 +111,9 @@ pub fn write_unit_bytes(unit: &Unit, out: &mut Vec<u8>) {
     out.extend_from_slice(&damage_dealt.to_le_bytes());
     out.extend_from_slice(&damage_soaked.to_le_bytes());
     put_u32(out, *kills);
+    out.push(*level);
+    put_u32(out, *xp_earned);
+    put_list(out, damagers, |unit, out| put_u32(out, unit.0));
 }
 
 /// Appends the canonical bytes of one projectile to `out`, as
@@ -155,22 +162,26 @@ fn write_wall_bytes(wall: &Wall, out: &mut Vec<u8>) {
 }
 
 /// A player of the header: slot, team, the effective stats of each of the 13
-/// kinds, then the tech mask of each of the 13 kinds. Both groups have a
-/// size the rules fix, so neither has a count.
+/// kinds, then the tech levels of each of the 13 kinds: one byte per tech of
+/// section 12.3 in table order. Each group has a size the rules fix, so none
+/// has a count.
 fn write_player_bytes(player: &BattlePlayer, out: &mut Vec<u8>) {
     let BattlePlayer {
         slot,
         team,
         stats,
         techs,
+        // Not a field of section 6.5: the header keeps the stats at level
+        // 1 (R17.7).
+        levelled: _,
     } = player;
     out.push(slot.0);
     out.push(team.0);
     for kind_stats in stats {
         write_stats_bytes(kind_stats, out);
     }
-    for TechMask(mask) in techs {
-        put_u32(out, *mask);
+    for TechLevels(levels) in techs {
+        out.extend_from_slice(levels);
     }
 }
 
@@ -253,7 +264,7 @@ fn put_vec2(out: &mut Vec<u8>, value: Vec2) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::data::{ProjectileKind, UnitKind, Wall};
+    use crate::data::{ProjectileKind, Tech, UnitKind, Wall};
     use crate::num::{Fx, PackId, ProjectileId, Rng, Slot, TeamId, UnitId, Vec2};
     use crate::state::{DistanceField, FieldCell};
     use crate::testing::{battle_of, player, point, unit_on_team};
@@ -291,6 +302,9 @@ mod tests {
             damage_dealt: 0x0102_0304_0506_0708,
             damage_soaked: -3,
             kills: 0x2425_2627,
+            level: 0x28,
+            xp_earned: 0x292A_2B2C,
+            damagers: vec![UnitId(0x0100_0002), UnitId(0x0300_0001)],
         }
     }
 
@@ -320,6 +334,11 @@ mod tests {
         b.extend([0x08, 0x07, 0x06, 0x05, 0x04, 0x03, 0x02, 0x01]); // 19 damage_dealt, i64
         b.extend([0xFD, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF]); // 20 damage_soaked = -3
         b.extend([0x27, 0x26, 0x25, 0x24]); // 21 kills, u32
+        b.push(0x28); // 22 level, u8
+        b.extend([0x2C, 0x2B, 0x2A, 0x29]); // 23 xp_earned, u32
+        b.extend([2, 0, 0, 0]); // 24 damagers: the count as u32
+        b.extend([0x02, 0x00, 0x00, 0x01]); //    then each ID, u32
+        b.extend([0x01, 0x00, 0x00, 0x03]);
         b
     }
 
@@ -424,7 +443,8 @@ mod tests {
     #[test]
     fn r6_26_a_units_bytes_are_its_fields_in_table_order() {
         let bytes = unit_bytes(&sample_unit());
-        assert_eq!(bytes.len(), 80);
+        // 89 with no damagers, and 4 for each of the two.
+        assert_eq!(bytes.len(), 89 + 2 * 4);
         assert_eq!(bytes, sample_unit_bytes());
     }
 
@@ -506,11 +526,19 @@ mod tests {
         assert_eq!(bytes, expected);
     }
 
+    /// A value of its own for the level of tech number `tech` + 1 of kind
+    /// number `kind`: no two of a kind, nor the same tech of two kinds that
+    /// follow each other, share one.
+    fn level_of(kind: u8, tech: u8) -> u8 {
+        u8::try_from((u16::from(kind) * 31 + u16::from(tech)) % 251).unwrap()
+    }
+
     #[test]
-    fn r6_26_a_player_is_slot_team_156_stats_and_13_masks() {
+    fn r6_26_a_player_is_slot_team_156_stats_and_13_times_31_tech_levels() {
         let mut state = bare_state();
         let mut p = player(4, 5);
-        // Give every stat of every kind, and every mask, a value of its own.
+        // Give every stat and every tech level of every kind a value of its
+        // own.
         for (kind, stats) in (0i32..).zip(p.stats.iter_mut()) {
             let v = |n: i32| Fx::from_raw(kind * 100 + n);
             *stats = crate::state::EffectiveStats {
@@ -528,8 +556,10 @@ mod tests {
                 barrier_hp: v(12),
             };
         }
-        for (kind, mask) in (0u32..).zip(p.techs.iter_mut()) {
-            mask.0 = 0x4000_0000 | kind;
+        for (kind, levels) in (0u8..).zip(p.techs.iter_mut()) {
+            for (tech, level) in (0u8..).zip(levels.0.iter_mut()) {
+                *level = level_of(kind, tech);
+            }
         }
         state.players = vec![p];
 
@@ -539,10 +569,13 @@ mod tests {
                 players.extend((kind * 100 + n).to_le_bytes());
             }
         }
+        // One byte per tech, in table order, kind after kind; no count.
         for kind in 0u8..13 {
-            players.extend([kind, 0, 0, 0x40]);
+            for tech in 0u8..31 {
+                players.push(level_of(kind, tech));
+            }
         }
-        assert_eq!(players.len(), 4 + 2 + 13 * 12 * 4 + 13 * 4);
+        assert_eq!(players.len(), 4 + 2 + 13 * 12 * 4 + 13 * 31);
 
         let mut expected = bare_state_bytes();
         let at = 11 + 4 + 32 + 4 + 32 + 8 + 4;
@@ -621,16 +654,16 @@ mod tests {
         let cells = 96 * 168 * 6;
         assert_eq!(
             bytes.len(),
-            111 + 2 * 678 + 2 * 80 + 53 + 2 * (1 + 4 + cells)
+            111 + 2 * 1_029 + 2 * 89 + 53 + 2 * (1 + 4 + cells)
         );
-        let units_at = 11 + 4 + 32 + 4 + 32 + 8 + 4 + 4 + 2 * 678 + 4;
-        assert_eq!(bytes[units_at..units_at + 80], unit_bytes(&state.units[0]));
+        let units_at = 11 + 4 + 32 + 4 + 32 + 8 + 4 + 4 + 2 * 1_029 + 4;
+        assert_eq!(bytes[units_at..units_at + 89], unit_bytes(&state.units[0]));
         assert_eq!(
-            bytes[units_at + 80..units_at + 160],
+            bytes[units_at + 89..units_at + 178],
             unit_bytes(&state.units[1])
         );
         assert_eq!(
-            bytes[units_at + 164..units_at + 164 + 53],
+            bytes[units_at + 182..units_at + 182 + 53],
             projectile_bytes(&state.projectiles[0])
         );
     }
@@ -643,7 +676,7 @@ mod tests {
     fn hr9_changing_any_field_changes_the_bytes() {
         let unit = sample_unit();
         let base = unit_bytes(&unit);
-        let changes: [fn(&mut Unit); 23] = [
+        let changes: [fn(&mut Unit); 25] = [
             |u| u.id.0 += 1,
             |u| u.owner.0 += 1,
             |u| u.team.0 += 1,
@@ -667,19 +700,34 @@ mod tests {
             |u| u.charge_used = !u.charge_used,
             |u| u.damage_dealt += 1 << 40,
             |u| u.damage_soaked -= 1 << 40,
+            |u| u.level += 1,
+            |u| u.xp_earned += 1,
         ];
         let mut seen = vec![base.clone()];
         for change in changes {
-            let mut changed = unit;
+            let mut changed = unit.clone();
             change(&mut changed);
             let bytes = unit_bytes(&changed);
             assert_eq!(bytes.len(), base.len());
             assert!(!seen.contains(&bytes), "two changes gave the same bytes");
             seen.push(bytes);
         }
-        let mut more_kills = unit;
+        let mut more_kills = unit.clone();
         more_kills.kills += 1;
         assert!(!seen.contains(&unit_bytes(&more_kills)));
+        // The damagers are a counted list: each ID and the count are written.
+        let damager_changes: [fn(&mut Unit); 3] = [
+            |u| u.damagers[0].0 += 1,
+            |u| u.damagers[1].0 += 1,
+            |u| u.damagers.push(UnitId(0x0300_0002)),
+        ];
+        for change in damager_changes {
+            let mut changed = unit.clone();
+            change(&mut changed);
+            let bytes = unit_bytes(&changed);
+            assert!(!seen.contains(&bytes), "two changes gave the same bytes");
+            seen.push(bytes);
+        }
 
         let projectile = sample_projectile();
         let base = projectile_bytes(&projectile);
@@ -747,8 +795,8 @@ mod tests {
             |s| s.players[0].team.0 += 1,
             |s| s.players[0].stats[0].max_hp += Fx::from_raw(1),
             |s| s.players[0].stats[12].barrier_hp += Fx::from_raw(1),
-            |s| s.players[0].techs[0].0 += 1,
-            |s| s.players[0].techs[12].0 += 1,
+            |s| s.players[0].techs[0].0[0] += 1,
+            |s| s.players[0].techs[12].0[30] += 1,
             |s| s.units[0].kills += 1,
             |s| s.units.clear(),
             |s| s.projectiles[0].damage += Fx::from_raw(1),
@@ -795,6 +843,30 @@ mod tests {
             let bytes = bytes_of(&changed);
             let differing: Vec<usize> = (0..base.len()).filter(|&i| bytes[i] != base[i]).collect();
             assert_eq!(differing, [stats_at + (5 * 12 + n) * 4], "stat {n}");
+        }
+    }
+
+    #[test]
+    fn hr9_each_tech_level_of_each_kind_is_written_at_its_own_place() {
+        let mut state = bare_state();
+        state.players.push(player(0, 0));
+        let base = bytes_of(&state);
+        // The levels follow the 13 x 12 stats: one byte per tech of section
+        // 12.3 in table order, kind after kind, and the level is the byte.
+        let levels_at = 11 + 4 + 32 + 4 + 32 + 8 + 4 + 4 + 2 + 13 * 12 * 4;
+        for kind in UnitKind::ALL {
+            for tech in Tech::ALL {
+                for level in [1, 2, 3] {
+                    let mut changed = state.clone();
+                    changed.players[0].techs[kind as usize].set(tech, level);
+                    let bytes = bytes_of(&changed);
+                    let at = levels_at + kind as usize * 31 + (tech as usize - 1);
+                    let differing: Vec<usize> =
+                        (0..base.len()).filter(|&i| bytes[i] != base[i]).collect();
+                    assert_eq!(differing, [at], "{tech:?} of {kind:?}");
+                    assert_eq!(bytes[at], level);
+                }
+            }
         }
     }
 }

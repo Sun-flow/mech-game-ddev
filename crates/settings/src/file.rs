@@ -298,6 +298,7 @@ fn read_lobby(table: &Table, tables: &mut LobbyTables) {
             gold_per_round: number("gold_per_round"),
             packs_per_round: number("packs_per_round"),
             longest_battle_s: number("longest_battle_s"),
+            starting_gold: number("starting_gold"),
         };
         let slots = if against_ai {
             &mut tables.against_ai
@@ -441,6 +442,7 @@ const COMMENTS: &[(&str, &str)] = &[
     ("gold_per_round", "# 150, 200, 300"),
     ("packs_per_round", "# 2 to 5"),
     ("longest_battle_s", "# 90, 120, 180"),
+    ("starting_gold", "# 0, 100, 200"),
 ];
 
 /// One value of the settings file, as plain data: what another crate needs
@@ -589,6 +591,7 @@ pub fn lobby_groups(settings: &Settings) -> Vec<(&'static str, Vec<(String, File
                 ("gold_per_round", number(table.gold_per_round)),
                 ("packs_per_round", number(table.packs_per_round)),
                 ("longest_battle_s", number(table.longest_battle_s)),
+                ("starting_gold", number(table.starting_gold)),
             ];
             let entries = values
                 .into_iter()

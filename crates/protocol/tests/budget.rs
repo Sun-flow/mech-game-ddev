@@ -1,10 +1,12 @@
 //! Budget 9 of SPECS.md section 9.3: "Any single message: 64 KiB (R7.2) ...
-//! the decoder's limit; a round plan is under 200 bytes".
+//! the decoder's limit; a round plan is under 400 bytes".
 //!
 //! The largest round plan the rules allow is built here from the data
 //! tables, accepted by the plan validation of R8.22, and encoded as section
-//! 7.2 says. Nothing longer is legal: a plan holds at most 3 packs (R8.20)
-//! and each tech at most once per kind it applies to (R8.22 step 4).
+//! 7.2 says. Without a pack level nothing longer is legal: a plan holds at
+//! most 3 packs (R8.20) and each tech at most its levels per kind it applies
+//! to (R8.22 step 4). A plan's `levels` (R8.21) have no highest count, each
+//! adding at most 5 bytes, so the plan measured here buys none (Q371, open).
 
 use protocol::Nonce;
 use protocol::envelope::MAX_MESSAGE_LEN;
@@ -17,24 +19,27 @@ use sim::{
     UnitKind, Vec2, WallLayoutId,
 };
 
-/// Section 9.3, budget 9: "a round plan is under 200 bytes".
-const PLAN_LIMIT: usize = 200;
+/// Section 9.3, budget 9: "a round plan is under 400 bytes".
+const PLAN_LIMIT: usize = 400;
 
 /// R6.19: the highest counter a unit of a bought pack may have.
 const LAST_COUNTER: u32 = 0x7F_FFFF;
 
 /// Every pair of a kind and a tech that applies to it (section 12.3), as a
-/// plan names them.
-fn every_tech_of_every_kind() -> Vec<PlannedTech> {
+/// plan names them: once for each level the tech has (R8.1), all of a
+/// tech's levels together.
+fn every_level_of_every_tech_of_every_kind() -> Vec<PlannedTech> {
     let mut all = Vec::new();
     for kind in UnitKind::ALL {
         for number in 1..=u8::try_from(Tech::COUNT).unwrap() {
             let tech = Tech::from_number(number).expect("techs are numbered 1 to 31");
             if techs_for(kind).contains(&tech) {
-                all.push(PlannedTech {
-                    kind: kind as u8,
-                    tech: number,
-                });
+                for _ in 0..tech.levels() {
+                    all.push(PlannedTech {
+                        kind: kind as u8,
+                        tech: number,
+                    });
+                }
             }
         }
     }
@@ -44,7 +49,7 @@ fn every_tech_of_every_kind() -> Vec<PlannedTech> {
 /// The largest plan the rules allow, for the player of slot 1 of a duel, and
 /// the match state that accepts it: as many packs as a round allows, in the
 /// corner of the arena furthest from its origin, with the highest unit IDs
-/// there are; and every tech of every kind. The player has saved the gold
+/// there are; and every level of every tech of every kind. The player has saved the gold
 /// for it.
 fn largest_plan() -> (sim::MatchState, Slot, RoundPlan) {
     let slot = Slot(1);
@@ -79,13 +84,14 @@ fn largest_plan() -> (sim::MatchState, Slot, RoundPlan) {
     }
     let plan = RoundPlan {
         packs,
-        techs: every_tech_of_every_kind(),
+        techs: every_level_of_every_tech_of_every_kind(),
+        levels: Vec::new(),
     };
     (state, slot, plan)
 }
 
 #[test]
-fn budget_9_the_largest_round_plan_the_rules_allow_is_under_200_bytes() {
+fn budget_9_the_largest_round_plan_the_rules_allow_is_under_400_bytes() {
     let (state, slot, plan) = largest_plan();
     assert_eq!(plan.packs.len(), 3, "R8.20: at most 3 packs per round");
     assert!(
@@ -94,8 +100,12 @@ fn budget_9_the_largest_round_plan_the_rules_allow_is_under_200_bytes() {
         validate_plan(&state, slot, &plan)
     );
 
-    // Nothing can be added to it: a fourth pack and a tech bought twice are
-    // both refused, and the plan already holds every tech of every kind.
+    // 68 pairs of a kind and a tech, 46 of them with three levels.
+    assert_eq!(plan.techs.len(), 68 + 2 * 46);
+
+    // Nothing can be added to it: a fourth pack and one more level of a tech
+    // are both refused, and the plan already holds every level of every tech
+    // of every kind.
     let mut one_pack_more = plan.clone();
     let mut fourth = plan.packs[2];
     fourth.centre.y -= Fx::from_int(200);
@@ -127,10 +137,11 @@ fn budget_9_the_largest_round_plan_the_rules_allow_is_under_200_bytes() {
     );
 
     // Whatever the positions and IDs, no plan of that many entries is
-    // longer than this: a count of one byte per list; a pack of a kind byte,
-    // two coordinates and an ID of at most 5 bytes each, and a yes/no byte;
-    // a tech of two bytes.
-    let longest = 1 + plan.packs.len() * (1 + 5 + 5 + 1 + 5) + 1 + plan.techs.len() * 2;
+    // longer than this: a count of one byte for the packs and of two for
+    // the techs, which are 128 or more; a pack of a kind byte, two
+    // coordinates and an ID of at most 5 bytes each, and a yes/no byte; a
+    // tech of two bytes.
+    let longest = 1 + plan.packs.len() * (1 + 5 + 5 + 1 + 5) + 2 + plan.techs.len() * 2;
     assert!(bytes.len() <= longest);
     assert!(
         longest < PLAN_LIMIT,

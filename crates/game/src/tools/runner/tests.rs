@@ -2,7 +2,7 @@
 //! battle `game` shows itself.
 
 use sim::state::{TickFrame, step};
-use sim::{BattleState, Fx, TechMask, UnitKind, WallLayoutId};
+use sim::{BattleState, Fx, TechLevels, UnitKind, WallLayoutId};
 use ui::debug::{SandboxSetup, SandboxSide};
 
 use super::{Runner, digest_of};
@@ -12,7 +12,7 @@ use crate::tools::sandbox::build_battle;
 fn small_battle() -> BattleState {
     let mut sides = [SandboxSide {
         packs: [0; UnitKind::COUNT],
-        techs: [TechMask(0); UnitKind::COUNT],
+        techs: [TechLevels::NONE; UnitKind::COUNT],
     }; 2];
     sides[0].packs[UnitKind::Striker as usize] = 2;
     sides[1].packs[UnitKind::Sentinel as usize] = 2;

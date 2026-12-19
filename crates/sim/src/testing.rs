@@ -4,8 +4,8 @@
 use crate::data::{Tech, UnitKind, Wall, WallLayoutId, wall_layout};
 use crate::num::{Fx, PackId, Rng, Slot, TeamId, UnitId, Vec2};
 use crate::state::{
-    BattlePlayer, BattleState, EffectiveStats, TechMask, TickFrame, Unit, effective_stats,
-    tech_mask,
+    BattlePlayer, BattleState, EffectiveStats, TechLevels, TickFrame, Unit, effective_stats,
+    tech_levels,
 };
 
 /// Added to a counter, it gives a unit ID of slot 1: `SLOT_1 | 1` is the
@@ -107,6 +107,9 @@ pub(crate) fn unit_on_team(id: u32, team: u8, kind: UnitKind, pos: Vec2) -> Unit
         damage_dealt: 0,
         damage_soaked: 0,
         kills: 0,
+        level: 1,
+        xp_earned: 0,
+        damagers: Vec::new(),
     }
 }
 
@@ -121,7 +124,8 @@ pub(crate) fn player(slot: u8, team: u8) -> BattlePlayer {
         slot: Slot(slot),
         team: TeamId(team),
         stats: UnitKind::ALL.map(|kind| effective_stats(kind, &[])),
-        techs: UnitKind::ALL.map(|_| tech_mask(&[])),
+        techs: UnitKind::ALL.map(|_| tech_levels(&[])),
+        levelled: Vec::new(),
     }
 }
 
@@ -145,7 +149,8 @@ pub(crate) fn bare_player(slot: u8, team: u8) -> BattlePlayer {
         slot: Slot(slot),
         team: TeamId(team),
         stats: [no_stats; UnitKind::COUNT],
-        techs: [TechMask(0); UnitKind::COUNT],
+        techs: [TechLevels::NONE; UnitKind::COUNT],
+        levelled: Vec::new(),
     }
 }
 
@@ -195,12 +200,12 @@ pub(crate) fn bare_battle(teams: &[u8], walls: Vec<Wall>, units: Vec<Unit>) -> B
 }
 
 /// Gives the player in `slot` the techs `bought` for `kind`: the stats and
-/// the mask, as creating a battle would (R8.1). Units already in the state
+/// the tech levels, as creating a battle would (R8.1). Units already in the state
 /// keep their HP and barrier HP.
 pub(crate) fn give_techs(state: &mut BattleState, slot: u8, kind: UnitKind, bought: &[Tech]) {
     let player = &mut state.players[usize::from(slot)];
     player.stats[kind as usize] = effective_stats(kind, bought);
-    player.techs[kind as usize] = tech_mask(bought);
+    player.techs[kind as usize] = tech_levels(bought);
 }
 
 /// A frame whose grid holds the units of `state` where they stand now, as
@@ -213,7 +218,7 @@ pub(crate) fn frame_of(state: &BattleState) -> TickFrame {
 
 /// The unit with `id`.
 pub(crate) fn of(state: &BattleState, id: u32) -> Unit {
-    *state.unit(UnitId(id)).unwrap()
+    state.unit(UnitId(id)).unwrap().clone()
 }
 
 /// The place in `state.units` of the unit with ID `id`.

@@ -6,7 +6,7 @@ use std::f32::consts::TAU;
 use camera::{Scene, ViewRect, WorldPoint, WorldRect, arena_fit, start_rotation};
 use session::view::{PhaseView, Place, PlayMode};
 use sim::Scenario;
-use sim::{TechMask, UnitKind, WallLayoutId};
+use sim::{TechLevels, UnitKind, WallLayoutId};
 use ui::debug::{SandboxSetup, SandboxSide};
 
 use super::phases::{FrameSpans, PhaseSums};
@@ -234,7 +234,7 @@ fn section_13_1_the_adapter_cannot_break_the_line() {
 fn small_scenario(ticks: u32) -> Scenario {
     let mut sides = [SandboxSide {
         packs: [0; UnitKind::COUNT],
-        techs: [TechMask(0); UnitKind::COUNT],
+        techs: [TechLevels::NONE; UnitKind::COUNT],
     }; 2];
     sides[0].packs[UnitKind::Striker as usize] = 1;
     sides[1].packs[UnitKind::Sentinel as usize] = 1;

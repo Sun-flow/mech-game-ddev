@@ -6,7 +6,8 @@ use egui::{Key, Modifiers};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use session::view::{BattleView, OnlineView, PhaseView, Place, PlayMode, TickFraction, View};
-use sim::{TechMask, UnitKind, WallLayoutId};
+use sim::state::tech_levels;
+use sim::{Tech, TechLevels, UnitKind, WallLayoutId};
 
 use super::{State, parse_seed, setup, show};
 use crate::base::access::harness::{Driven, drive};
@@ -61,7 +62,7 @@ fn screens(harness: &Sandbox<'_>) -> Vec<ScreenRequest> {
 fn empty_side() -> SandboxSide {
     SandboxSide {
         packs: [0; UnitKind::COUNT],
-        techs: [TechMask(0); UnitKind::COUNT],
+        techs: [TechLevels::NONE; UnitKind::COUNT],
     }
 }
 
@@ -84,7 +85,8 @@ fn section_13_7_run_carries_the_setup() {
     let mut state = State::default();
     state.sides[0].packs[UnitKind::Striker as usize] = 3;
     state.sides[1].packs[UnitKind::Chaff as usize] = 25;
-    state.sides[1].techs[UnitKind::Chaff as usize] = TechMask(0b101);
+    state.sides[1].techs[UnitKind::Chaff as usize] =
+        tech_levels(&[Tech::RangeBoost, Tech::SplashBoost]);
     state.seed = "77".to_string();
     state.wall_layout = 4;
     let view = menu_view();
@@ -95,14 +97,14 @@ fn section_13_7_run_carries_the_setup() {
     side_0.packs[UnitKind::Striker as usize] = 3;
     let mut side_1 = empty_side();
     side_1.packs[UnitKind::Chaff as usize] = 10;
-    side_1.techs[UnitKind::Chaff as usize] = TechMask(0b101);
+    side_1.techs[UnitKind::Chaff as usize] = tech_levels(&[Tech::RangeBoost, Tech::SplashBoost]);
     assert_eq!(
         asked(&mut harness),
-        [SandboxRequest::Run(SandboxSetup {
+        [SandboxRequest::Run(Box::new(SandboxSetup {
             sides: [side_0, side_1],
             seed: 77,
             wall_layout: WallLayoutId(4),
-        })]
+        }))]
     );
     assert_eq!(
         setup(&State::default(), 1),

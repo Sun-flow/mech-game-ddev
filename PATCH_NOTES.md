@@ -39,7 +39,13 @@ How these notes are kept:
 | Changed | Units | Melee splash is weaker: the units around the one a Sentinel, Bruiser or Berserker hits take 70% of the blow, while the unit it aims at still takes all of it. Artillery shells still splash at full damage. |
 | New | Units | The Sniper's shot is instant: it lands the moment the Sniper fires, with nothing in flight, shown as a thin line in the Sniper's colour. A barrier in the way still stops it, an evading Scout can still dodge it, and it never hits the units between the Sniper and its target. |
 | New | Units | A Ranger's shot passes through the first unit it hits and goes on to the next one, which takes 70% of its damage. |
+| New | Techs | Eleven techs can be bought up to three times for a unit kind: Range, Armour, Splash, Hardened Frame, Overdrive, High-Caliber, Rapid Fire, Frenzy, Expand Barrier, Blast Radius and Fortify. The second and the third purchase each add half of what the first did: Range gives +40, then +20 and +20; Hardened Frame gives 20% more HP, then 10% and 10%. Each purchase costs 200 more than the one before for that kind, as any tech does. Every other tech is still bought once. |
+| Changed | Screens | The card of a tech that has levels keeps its cost and Buy until all three are bought, and only then shows "Owned". |
+| Changed | Techs | The AI opponent buys tech levels too. |
 | Changed | Techs | Pierce lets a Ranger's shot pass through two more units, four in all; it loses 30% of its damage each time it passes through one. |
+| New | Match | Every player starts with 100 extra gold, so round 1 has 300. The host can set Starting gold to 0, 100 or 200 under More settings in the lobby. |
+| New | Units | Packs earn experience from kills and assists. A pack with enough experience can be levelled for its cost: level 2 doubles its units' HP, damage and armour, level 3 triples them. The AI levels its packs; your own Level up button arrives with the new info box. |
+| Changed | Online | The online protocol changed: every player needs this version to play together. |
 
 ## 0.5.0 (2026-12-16)
 

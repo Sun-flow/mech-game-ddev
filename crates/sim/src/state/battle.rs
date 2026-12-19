@@ -52,8 +52,27 @@ pub struct BattlePlayer {
     pub team: TeamId,
     /// The effective stats of each kind, in table order (R8.1).
     pub stats: [EffectiveStats; UnitKind::COUNT],
-    /// The tech mask of each kind, in table order.
-    pub techs: [TechMask; UnitKind::COUNT],
+    /// The tech levels of each kind, in table order.
+    pub techs: [TechLevels; UnitKind::COUNT],
+    /// The stats of the player's units above level 1 (R17.7), one row per
+    /// kind and level the player fields, in ascending order of kind, then
+    /// level. Not one of the fields of section 6.5, whose header keeps the
+    /// stats at level 1: the rows follow from the match's inputs as `stats`
+    /// does, and are in no canonical bytes and no digest.
+    pub levelled: Vec<LevelledStats>,
+}
+
+/// R17.7: the effective stats of one kind at one level above 1, for one
+/// player.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct LevelledStats {
+    /// The kind.
+    pub kind: UnitKind,
+    /// The level, 2 or more.
+    pub level: u8,
+    /// The stats of R8.1 from the kind's row with HP, damage and armour
+    /// multiplied by the level, and the owner's techs then applied.
+    pub stats: EffectiveStats,
 }
 
 /// The effective stats of one kind for one player: its row of section 12.1
@@ -87,25 +106,50 @@ pub struct EffectiveStats {
     pub barrier_hp: Fx,
 }
 
-/// The techs a player owns for one kind: bit (tech number - 1) is set for
-/// each owned tech of section 12.3, stat techs and behaviour techs alike.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
-pub struct TechMask(pub u32);
+/// The techs a player owns for one kind (section 6.5): one level per tech
+/// of section 12.3 in table order, stat techs and behaviour techs alike, so
+/// entry (tech number - 1) is how many times the player owns that tech for
+/// the kind, and 0 is a tech not owned.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct TechLevels(pub [u8; Tech::COUNT]);
 
-/// The bit of `tech` in a tech mask: bit (tech number - 1) (section 6.5).
-pub(super) fn tech_bit(tech: Tech) -> u32 {
-    1 << (tech as u32 - 1)
+impl TechLevels {
+    /// No tech owned.
+    pub const NONE: TechLevels = TechLevels([0; Tech::COUNT]);
+
+    /// The level of `tech`: 0 when it is not owned.
+    pub fn level(&self, tech: Tech) -> u8 {
+        self.0[tech as usize - 1]
+    }
+
+    /// Whether `tech` is owned, at any level. A behaviour tech has one
+    /// level, so it applies when this is true.
+    pub fn has(&self, tech: Tech) -> bool {
+        self.level(tech) > 0
+    }
+
+    /// Sets the level of `tech`.
+    pub fn set(&mut self, tech: Tech, level: u8) {
+        self.0[tech as usize - 1] = level;
+    }
+
+    /// One more purchase of `tech`: raises its level by one and returns the
+    /// new level.
+    pub(super) fn raise(&mut self, tech: Tech) -> u8 {
+        let level = self.level(tech).saturating_add(1);
+        self.set(tech, level);
+        level
+    }
 }
 
-impl TechMask {
-    /// Whether the mask holds `tech`.
-    pub fn has(self, tech: Tech) -> bool {
-        self.0 & tech_bit(tech) != 0
+impl Default for TechLevels {
+    fn default() -> Self {
+        TechLevels::NONE
     }
 }
 
 /// One unit (section 6.5).
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Unit {
     /// The unit's ID (R6.19).
     pub id: UnitId,
@@ -151,6 +195,13 @@ pub struct Unit {
     pub damage_soaked: i64,
     /// Kills.
     pub kills: u32,
+    /// Its pack's level when the battle was created; 1 for a spawned unit
+    /// (R17.7).
+    pub level: u8,
+    /// The experience it has earned in this battle (R17.8).
+    pub xp_earned: u32,
+    /// The units that have damaged it, in ascending ID order (R17.8).
+    pub damagers: Vec<UnitId>,
 }
 
 impl Unit {
@@ -163,7 +214,7 @@ impl Unit {
 
     /// R8.14: a unit at full strength, as a battle creates it: alive, at
     /// `pos` with `start_pos` and `anchor` there too, with the full HP and
-    /// the barrier HP of `stats`, and zero in every other field.
+    /// the barrier HP of `stats`, at level 1, and zero in every other field.
     pub fn at_full_strength(
         id: UnitId,
         owner: Slot,
@@ -195,6 +246,9 @@ impl Unit {
             damage_dealt: 0,
             damage_soaked: 0,
             kills: 0,
+            level: 1,
+            xp_earned: 0,
+            damagers: Vec::new(),
         }
     }
 }
@@ -252,6 +306,23 @@ pub struct FieldCell {
     pub label: UnitId,
 }
 
+impl BattlePlayer {
+    /// R17.7: the player's effective stats of `kind` at `level`: the
+    /// header's at level 1, and the row of `levelled` above it. A level
+    /// without a row reads as level 1.
+    pub fn stats_at(&self, kind: UnitKind, level: u8) -> &EffectiveStats {
+        let at_level_1 = &self.stats[kind as usize];
+        if level <= 1 {
+            return at_level_1;
+        }
+        self.levelled
+            .binary_search_by_key(&(kind as u8, level), |row| (row.kind as u8, row.level))
+            .ok()
+            .and_then(|index| self.levelled.get(index))
+            .map_or(at_level_1, |row| &row.stats)
+    }
+}
+
 impl BattleState {
     /// The position in `units` of the unit with `id`, found by binary search
     /// (R6.3), or `None` when no such unit exists.
@@ -285,7 +356,9 @@ impl BattleState {
             .or_else(|| self.players.iter().find(|player| player.slot == slot))
     }
 
-    /// The effective stats of `unit`: those of its owner for its kind.
+    /// The effective stats of `unit`: those of its owner for its kind, at
+    /// the unit's level (R17.7). A level the owner has no row for reads as
+    /// level 1; a battle made by R8.14 has a row for every level it fields.
     pub fn stats_of(&self, unit: &Unit) -> &EffectiveStats {
         // Every unit's owner is a player of its battle: R8.14 creates units
         // only from the players' packs, and a spawned unit has the owner of
@@ -293,7 +366,7 @@ impl BattleState {
         let owner = self
             .player(unit.owner)
             .expect("the owner of a unit is a player of the battle");
-        &owner.stats[unit.kind as usize]
+        owner.stats_at(unit.kind, unit.level)
     }
 
     /// The largest radius any unit of the battle can have: that of the
@@ -317,19 +390,38 @@ impl BattleState {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::state::{effective_stats, tech_mask};
+    use crate::state::{effective_stats, tech_levels};
     use crate::testing::{SLOT_1, battle_of, point, unit_on_team};
 
     #[test]
-    fn section_6_5_a_tech_mask_has_bit_number_minus_one_for_each_tech() {
-        assert!(TechMask(1).has(Tech::RangeBoost));
-        assert!(!TechMask(1).has(Tech::ArmourBoost));
-        assert!(TechMask(1 << 30).has(Tech::FlakBurst));
-        assert!(TechMask(1 << 19).has(Tech::ArmourPierce));
+    fn section_6_5_the_tech_levels_hold_one_level_per_tech_in_table_order() {
+        let mut levels = TechLevels::NONE;
+        assert_eq!(levels, TechLevels::default());
         for tech in Tech::ALL {
-            assert!(!TechMask(0).has(tech));
-            assert!(TechMask(0x7FFF_FFFF).has(tech));
+            assert_eq!(levels.level(tech), 0);
+            assert!(!levels.has(tech));
         }
+        levels.set(Tech::RangeBoost, 1);
+        levels.set(Tech::ArmourPierce, 1);
+        levels.set(Tech::FlakBurst, 1);
+        assert!(levels.has(Tech::RangeBoost));
+        assert!(!levels.has(Tech::ArmourBoost));
+        // Entry (tech number - 1).
+        assert_eq!((levels.0[0], levels.0[1]), (1, 0));
+        assert_eq!((levels.0[19], levels.0[30]), (1, 1));
+        // A purchase raises the level by one; a tech with levels is owned
+        // at each of them.
+        assert_eq!(levels.raise(Tech::RangeBoost), 2);
+        assert_eq!(levels.raise(Tech::RangeBoost), 3);
+        assert_eq!(levels.raise(Tech::Overdrive), 1);
+        assert_eq!(levels.level(Tech::RangeBoost), 3);
+        assert!(levels.has(Tech::RangeBoost));
+        assert_eq!(levels.0[0], 3);
+        levels.set(Tech::RangeBoost, 0);
+        assert!(!levels.has(Tech::RangeBoost));
+        // The count never wraps.
+        levels.set(Tech::Overdrive, u8::MAX);
+        assert_eq!(levels.raise(Tech::Overdrive), u8::MAX);
     }
 
     #[test]
@@ -386,7 +478,7 @@ mod tests {
         );
         let bought = [Tech::HardenedFrame, Tech::ArmourPierce];
         state.players[1].stats[striker] = effective_stats(UnitKind::Striker, &bought);
-        state.players[1].techs[striker] = tech_mask(&bought);
+        state.players[1].techs[striker] = tech_levels(&bought);
 
         assert_eq!(state.stats_of(&state.units[0]).max_hp, Fx::from_int(600));
         assert_eq!(state.stats_of(&state.units[1]).max_hp, Fx::from_int(720));

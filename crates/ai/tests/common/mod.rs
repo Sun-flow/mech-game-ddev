@@ -85,6 +85,8 @@ pub fn placed(kind: UnitKind, counter: u32, x: i32, y: i32) -> PlacedPack {
         rotated: false,
         first_unit_id: UnitId::from_parts(AI, counter),
         round: 1,
+        level: 1,
+        xp: 0,
     }
 }
 

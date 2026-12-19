@@ -56,6 +56,8 @@ fn placed(kind: UnitKind, slot: u8, counter: u32, centre: Vec2, round: u32) -> P
         rotated: false,
         first_unit_id: UnitId::from_parts(Slot(slot), counter),
         round,
+        level: 1,
+        xp: 0,
     }
 }
 
@@ -1588,7 +1590,8 @@ fn section_10_5_locked_in_disables_every_control() {
     act(&mut harness, &[Action::BuildNextPack]);
     assert_eq!(selection(&harness), vec![STRIKERS]);
     assert!(harness.query_by_label("Techs for Striker").is_some());
-    assert_eq!(harness.query_all_by_label("Buy").count(), 5);
+    // Range, owned once, still has a level to buy (R8.1).
+    assert_eq!(harness.query_all_by_label("Buy").count(), 6);
     for buy in harness.get_all_by_label("Buy") {
         assert!(buy.accesskit_node().is_disabled());
     }
@@ -1790,7 +1793,9 @@ fn q222_with_nothing_to_move_the_arrow_keys_pan_through_their_bindings() {
 /// name and unit count, its effective stats with a changed stat beside its
 /// base value (Range 240, base 200, from Range +40), its statistics last
 /// round and whole match, and a card per tech of the kind (section 12.3):
-/// "Owned", or the cost (200 + 200 x 1 owned) with Buy. The Strikers are
+/// "Owned" once every level of it is (R8.1), or the cost (200 + 200 x 1
+/// owned) with Buy; Range, owned once, has its second level to buy. The
+/// Strikers are
 /// from round 1, so locked, and techs for their kind are still bought from
 /// their panel (R8.27; Q130).
 #[test]
@@ -1813,20 +1818,68 @@ fn un15_the_panel_of_an_own_pack() {
         "7",
         "12",
         "Techs for Striker",
-        "Owned",
         "Attack range +40.",
         "Armour Pierce",
     ] {
         assert!(harness.query_by_label(words).is_some(), "{words}");
     }
+    // Range is owned once and has two levels left (R8.1), so its card
+    // offers the next one and is not "Owned".
+    assert!(harness.query_by_label("Owned").is_none());
     // Damage shows in whole points, rounded down, as on the Result and
     // Game over screens: never the raw sum.
     assert!(harness.query_by_label_contains("129,761").is_none());
     assert!(harness.query_by_label_contains("245,104").is_none());
-    // Striker's six techs; Range is owned, five can be bought.
-    assert_eq!(harness.query_all_by_label("Buy").count(), 5);
-    assert_eq!(harness.query_all_by_label("400 gold").count(), 5);
+    // Striker's six techs: each can be bought, Range at its second level.
+    assert_eq!(harness.query_all_by_label("Buy").count(), 6);
+    assert_eq!(harness.query_all_by_label("400 gold").count(), 6);
     assert!(harness.query_by_label("Minimum range").is_none());
+    harness.get_all_by_label("Buy").next().expect("Buy").click();
+    harness.run_ok();
+    assert_eq!(
+        edits(&harness),
+        vec![DraftEdit::BuyTech {
+            kind: UnitKind::Striker,
+            tech: Tech::RangeBoost,
+        }]
+    );
+}
+
+/// The player's Strikers with Range owned `levels` times.
+fn range_levels(driver: &mut Driver, levels: usize) {
+    driver.match_state.players[0].techs = vec![
+        OwnedTech {
+            kind: UnitKind::Striker,
+            tech: Tech::RangeBoost,
+        };
+        levels
+    ];
+}
+
+/// R8.1 and R8.22 step 4 on the panel: a tech with levels is "Owned" once
+/// all three are; until then its card has the cost of the next purchase
+/// and Buy, and the stats count every level (160 + 40 + 20 + 20).
+#[test]
+fn r8_1_a_tech_card_is_owned_once_every_level_is() {
+    let mut harness = started(|driver| range_levels(driver, 2));
+    act(&mut harness, &[Action::BuildNextPack]);
+    harness.run_ok();
+    assert!(harness.query_by_label("Owned").is_none());
+    assert_eq!(harness.query_all_by_label("Buy").count(), 6);
+    assert_eq!(harness.query_all_by_label("600 gold").count(), 6);
+    assert!(harness.query_by_label("220").is_some());
+
+    let mut harness = started(|driver| {
+        driver.match_state.players[0].gold = 800;
+        range_levels(driver, 3);
+    });
+    act(&mut harness, &[Action::BuildNextPack]);
+    harness.run_ok();
+    assert!(harness.query_by_label("Owned").is_some());
+    assert_eq!(harness.query_all_by_label("Buy").count(), 5);
+    assert_eq!(harness.query_all_by_label("800 gold").count(), 5);
+    assert!(harness.query_by_label("240").is_some());
+    assert!(harness.query_by_label("base 160").is_some());
     harness.get_all_by_label("Buy").next().expect("Buy").click();
     harness.run_ok();
     assert_eq!(
@@ -1841,14 +1894,19 @@ fn un15_the_panel_of_an_own_pack() {
 /// Section 10.5, "Contents" and "Cannot buy" (Q129): a tech card the gold
 /// does not reach is faded, with its cost and Buy (disabled for assistive
 /// technology) and no reason; Buy on it buys nothing and says "Not enough
-/// gold" in place of the hint line. The owned card is not faded.
+/// gold" in place of the hint line. The owned card is not faded. Range is
+/// owned at all three of its levels here, so that its card is "Owned"
+/// (R8.1), and the next purchase costs 200 + 200 x 3.
 #[test]
 fn section_10_5_a_tech_card_that_cannot_be_bought() {
-    let mut harness = started(|driver| driver.match_state.players[0].gold = 300);
+    let mut harness = started(|driver| {
+        driver.match_state.players[0].gold = 300;
+        range_levels(driver, 3);
+    });
     act(&mut harness, &[Action::BuildNextPack]);
     harness.run_ok();
     assert!(harness.query_by_label_contains("Not enough gold").is_none());
-    assert_eq!(harness.query_all_by_label("400 gold").count(), 5);
+    assert_eq!(harness.query_all_by_label("800 gold").count(), 5);
     assert_eq!(harness.query_all_by_label("Buy").count(), 5);
     for buy in harness.get_all_by_label("Buy") {
         assert!(buy.accesskit_node().is_disabled());
@@ -2249,6 +2307,7 @@ fn empty_plan() -> &'static sim::RoundPlan {
     Box::leak(Box::new(sim::RoundPlan {
         packs: Vec::new(),
         techs: Vec::new(),
+        levels: Vec::new(),
     }))
 }
 

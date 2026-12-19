@@ -8,6 +8,7 @@
 
 mod bans;
 mod economy;
+mod experience;
 mod match_state;
 mod plan;
 mod result;
@@ -19,6 +20,11 @@ pub use bans::validate_ban_list_up_to;
 pub use economy::army_value;
 pub use economy::begin_round;
 pub use economy::tech_cost;
+pub use experience::can_level;
+pub use experience::kill_experience;
+pub use experience::level_threshold;
+pub use experience::pack_experience;
+pub use experience::record_experience;
 pub use match_state::MatchRules;
 pub use match_state::MatchState;
 pub use match_state::OwnedTech;
@@ -28,6 +34,7 @@ pub use match_state::PlayerState;
 pub use match_state::StatTotals;
 pub use match_state::new_match;
 pub use match_state::new_match_with;
+pub use plan::LevelFault;
 pub use plan::PlacementFault;
 pub(crate) use plan::PlanError;
 pub use plan::PlanFault;

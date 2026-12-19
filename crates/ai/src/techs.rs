@@ -17,13 +17,13 @@ pub(crate) struct TechPurchases {
     pub(crate) spent: u32,
 }
 
-/// R8.32: the techs the AI buys before any pack. The budget is a third of
-/// its gold, rounded down. Each of five attempts picks one of the kinds it
-/// has a placed pack of at random, and buys one of that kind's techs it
-/// does not own at random, when the cost of R8.22 step 4 fits both its
-/// remaining gold and the budget.
-pub(crate) fn buy_techs(player: &PlayerState, draws: &mut Draws) -> TechPurchases {
-    let gold = player.gold;
+/// R8.32: the techs the AI buys before any pack, with `gold`, the G of the
+/// rule: what it holds after the levels (R17.10). The budget is a third of
+/// that gold, rounded down. Each of five attempts picks one of the kinds it
+/// has a placed pack of at random, and buys one of that kind's techs it can
+/// still buy a level of at random, when the cost of R8.22 step 4 fits both
+/// its remaining gold and the budget.
+pub(crate) fn buy_techs(player: &PlayerState, gold: u32, draws: &mut Draws) -> TechPurchases {
     let budget = gold / 3;
     let kinds = kinds_with_a_placed_pack(player);
     let mut bought = TechPurchases {
@@ -38,12 +38,12 @@ pub(crate) fn buy_techs(player: &PlayerState, draws: &mut Draws) -> TechPurchase
             break;
         };
         let owned = owned_techs(player, &bought.techs, kind);
-        let not_owned: Vec<Tech> = techs_for(kind)
+        let buyable: Vec<Tech> = techs_for(kind)
             .iter()
             .copied()
-            .filter(|tech| !owned.contains(tech))
+            .filter(|&tech| levels_owned(&owned, tech) < usize::from(tech.levels()))
             .collect();
-        if not_owned.is_empty() {
+        if buyable.is_empty() {
             continue;
         }
         let cost = tech_cost(u32::try_from(owned.len()).unwrap_or(u32::MAX));
@@ -51,7 +51,7 @@ pub(crate) fn buy_techs(player: &PlayerState, draws: &mut Draws) -> TechPurchase
         if cost > remaining_gold || bought.spent.saturating_add(cost) > budget {
             continue;
         }
-        if let Some(tech) = draws.pick(&not_owned) {
+        if let Some(tech) = draws.pick(&buyable) {
             bought.techs.push(OwnedTech { kind, tech });
             bought.spent += cost;
         }
@@ -68,8 +68,13 @@ fn kinds_with_a_placed_pack(player: &PlayerState) -> Vec<UnitKind> {
         .collect()
 }
 
-/// The techs the player owns for `kind`: from earlier rounds and `bought`
-/// this round.
+/// How many levels of `tech` are among `owned`, the purchases for one kind.
+fn levels_owned(owned: &[Tech], tech: Tech) -> usize {
+    owned.iter().filter(|&&other| other == tech).count()
+}
+
+/// The techs the player owns for `kind`, one entry per purchase: from
+/// earlier rounds and `bought` this round.
 fn owned_techs(player: &PlayerState, bought: &[OwnedTech], kind: UnitKind) -> Vec<Tech> {
     player
         .techs

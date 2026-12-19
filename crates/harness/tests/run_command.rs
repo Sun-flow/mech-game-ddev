@@ -176,6 +176,8 @@ fn section_13_5_an_invalid_plan_prints_a_forfeit_and_no_battle() {
         pairs: Vec::new(),
         attempts: Vec::new(),
     }]);
+    // R17.13: with Starting gold at 0, round 1 has 200 gold.
+    file.settings.starting_gold = 0;
     file.outcome = MatchOutcome::Won;
     file.winner_team = 0;
     file.reason = FileEndReason::Forfeit;

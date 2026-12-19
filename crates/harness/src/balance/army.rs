@@ -178,6 +178,8 @@ pub fn build_battle(a: &Side, b: &Side, a_slot: u8, walls: u8, seed: u64) -> Bat
                         rotated: planned.rotated,
                         first_unit_id: planned.first_unit_id,
                         round: ROUND,
+                        level: 1,
+                        xp: 0,
                     })
                 })
                 .collect();

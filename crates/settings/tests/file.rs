@@ -912,6 +912,7 @@ bans_per_player = 2          # 1 to 3
 gold_per_round = 200         # 150, 200, 300
 packs_per_round = 3          # 2 to 5
 longest_battle_s = 90        # 90, 120, 180
+starting_gold = 100          # 0, 100, 200
 "#;
 
 #[test]
@@ -929,6 +930,7 @@ fn section_12_11_a_lobby_table_is_written_as_the_spec_shows_it() {
         gold_per_round: Some(200),
         packs_per_round: Some(3),
         longest_battle_s: Some(90),
+        starting_gold: Some(100),
     });
     let text = to_toml(&settings);
     assert!(text.ends_with(&format!("\n{LOBBY_BLOCK}")), "{text}");

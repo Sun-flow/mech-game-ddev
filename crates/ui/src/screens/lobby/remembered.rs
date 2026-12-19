@@ -5,7 +5,7 @@
 use protocol::message::{
     AiBuilder, BANS_PER_PLAYER_CHOICES, BUILD_TIMERS_S, GOLD_PER_ROUND_CHOICES,
     LONGEST_BATTLE_CHOICES_S, MAX_STARTING_LP, MatchSettings, PACKS_PER_ROUND_CHOICES,
-    POINTS_TO_WIN_CHOICES,
+    POINTS_TO_WIN_CHOICES, STARTING_GOLD_CHOICES,
 };
 use session::RememberedSettings;
 use settings::{LobbyAiBuilder, LobbyMode, LobbyTable, LobbyTables};
@@ -41,6 +41,7 @@ pub fn lobby_table(settings: &MatchSettings) -> LobbyTable {
         gold_per_round: Some(u32::from(settings.gold_per_round)),
         packs_per_round: Some(u32::from(settings.packs_per_round)),
         longest_battle_s: Some(u32::from(settings.longest_battle_s)),
+        starting_gold: Some(u32::from(settings.starting_gold)),
     }
 }
 
@@ -102,6 +103,11 @@ pub fn match_settings(table: &LobbyTable, start: MatchSettings) -> MatchSettings
             &LONGEST_BATTLE_CHOICES_S,
             start.longest_battle_s,
         ),
+        starting_gold: one_of(
+            table.starting_gold,
+            &STARTING_GOLD_CHOICES,
+            start.starting_gold,
+        ),
     }
 }
 
@@ -136,6 +142,7 @@ mod tests {
             gold_per_round: 300,
             packs_per_round: 5,
             longest_battle_s: 180,
+            starting_gold: 200,
         };
         assert_eq!(
             match_settings(&lobby_table(&settings), MatchSettings::online_start()),
@@ -154,11 +161,26 @@ mod tests {
             gold_per_round: Some(70_000),
             packs_per_round: Some(1),
             longest_battle_s: Some(100),
+            starting_gold: Some(50),
             ..LobbyTable::default()
         };
         assert_eq!(
             match_settings(&table, MatchSettings::against_ai_start()),
             MatchSettings::against_ai_start()
+        );
+        // R17.13: a table from before the setting has no starting gold, and
+        // takes the 100 a lobby starts at; 0 is a value of the setting.
+        assert_eq!(
+            match_settings(&LobbyTable::default(), MatchSettings::online_start()).starting_gold,
+            100
+        );
+        let none = LobbyTable {
+            starting_gold: Some(0),
+            ..LobbyTable::default()
+        };
+        assert_eq!(
+            match_settings(&none, MatchSettings::online_start()).starting_gold,
+            0
         );
         let custom = LobbyTable {
             starting_lp: Some(10_000),

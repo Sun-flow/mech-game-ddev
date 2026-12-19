@@ -19,6 +19,8 @@ fn pack(slot: u8, kind: UnitKind, counter: u32, x: i32, y: i32) -> PlacedPack {
         rotated: false,
         first_unit_id: UnitId::from_parts(Slot(slot), counter),
         round: 1,
+        level: 1,
+        xp: 0,
     }
 }
 
@@ -93,7 +95,7 @@ fn r8_33_units_that_died_count_and_units_spawned_in_the_battle_do_not() {
         .units
         .iter()
         .find(|unit| unit.kind == UnitKind::Chaff)
-        .copied()
+        .cloned()
         .expect("player 0 has Chaff");
     spawned.id = UnitId::spawned(Slot(0), 1);
     battle.units.push(spawned);
