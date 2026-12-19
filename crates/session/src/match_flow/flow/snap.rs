@@ -14,6 +14,7 @@ use sim::Slot;
 
 use super::Stage;
 use super::game::{Match, MatchPhase};
+use super::round_boards::board_number;
 use crate::session::Session;
 use crate::view::{BanStage, BuildStage, PhaseView, ResultClock};
 
@@ -203,7 +204,7 @@ impl Match {
             boards: self
                 .boards_of_round()
                 .into_iter()
-                .map(|(number, _)| number)
+                .map(|pair| board_number(pair.as_ref()))
                 .collect(),
             longest_battle_ticks: self.state.rules.longest_battle_ticks,
         }

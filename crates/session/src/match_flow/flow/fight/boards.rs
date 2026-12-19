@@ -15,21 +15,16 @@
 
 use protocol::StateDigest;
 use protocol::event::{LpChange, PairingBoard};
-use protocol::hash::round_digest;
-use sim::rules::round_result;
 use sim::state::{BattleStatus, TickFrame, step};
 use sim::{BattleEvent, BattleState, RoundResult, Slot, UnitId, Vec2};
 
-use super::super::round_robin::{board_result, counted_units};
+use super::super::round_boards::{self, Fought, board_number, result_on};
 use crate::match_flow::fault::corrupt_if_due;
 use crate::view::DamageRow;
 
 /// One board: one battle of a round (R8.14, R16.6).
 #[derive(Debug)]
 pub(in crate::match_flow::flow) struct Board {
-    /// The board's number: in a round robin 1, 2, ... in the order of the
-    /// round's pairs (R16.4); in every other mode 0 (section 16.5).
-    pub(in crate::match_flow::flow) number: u8,
     /// In a round robin, who fights on the board (R16.4, R16.5). `None` for
     /// the one battle of every other mode, which every player of the match
     /// fights in.
@@ -65,14 +60,8 @@ pub(in crate::match_flow::flow) struct BoardEnd {
 
 impl Board {
     /// A board whose battle was just created, before its first tick.
-    pub(super) fn new(
-        number: u8,
-        pair: Option<PairingBoard>,
-        seed: u64,
-        battle: BattleState,
-    ) -> Board {
+    pub(super) fn new(pair: Option<PairingBoard>, seed: u64, battle: BattleState) -> Board {
         Board {
-            number,
             pair,
             seed,
             battle,
@@ -80,6 +69,12 @@ impl Board {
             previous: Vec::new(),
             end: None,
         }
+    }
+
+    /// The board's number: in a round robin 1, 2, ... in the order of the
+    /// round's pairs (R16.4); in every other mode 0 (section 16.5).
+    pub(in crate::match_flow::flow) fn number(&self) -> u8 {
+        board_number(self.pair.as_ref())
     }
 
     /// Whether the player in `slot` fights on this board as themselves:
@@ -111,16 +106,14 @@ impl Board {
         &self.frame.events
     }
 
-    /// R8.16: the result of the board's battle, which is over. On a round
-    /// robin's board it is "that of R8.16 between its two players", a copy
-    /// losing nothing (R16.5, R16.8). `scores_points` says the match is
-    /// played for points: then "R8.16's LP losses ... do not apply"
-    /// (R16.3).
+    /// R8.16: the result of the board's battle, which is over: that of
+    /// [`result_on`], which the stepper counts a replayed board with too.
+    /// `scores_points` says the match is played for points: then "R8.16's
+    /// LP losses ... do not apply" (R16.3), and the live match lists none.
+    /// This is the one thing a live board's result differs in from a
+    /// replayed one's, which keeps what R8.16 lists.
     pub(super) fn result(&self, scores_points: bool) -> RoundResult {
-        let mut result = match &self.pair {
-            Some(pair) => board_result(pair, &self.battle),
-            None => round_result(&self.battle),
-        };
+        let mut result = result_on(self.pair.as_ref(), &self.battle);
         if scores_points {
             result.lp_losses.clear();
         }
@@ -160,14 +153,11 @@ pub(super) fn ticks(boards: &[Board]) -> u32 {
 /// or a free-for-all; in a round robin that of every board's final digest,
 /// in board order.
 pub(super) fn attempt_digest(boards: &[Board]) -> StateDigest {
-    let finals: Vec<StateDigest> = boards
+    let finals: Vec<(Option<PairingBoard>, StateDigest)> = boards
         .iter()
-        .filter_map(|board| board.end.as_ref().map(|end| end.digest))
+        .filter_map(|board| Some((board.pair, board.end.as_ref()?.digest)))
         .collect();
-    match (boards, finals.as_slice()) {
-        ([Board { pair: None, .. }], [digest]) => *digest,
-        _ => round_digest(&finals),
-    }
+    round_boards::attempt_digest(&finals)
 }
 
 /// The units whose statistics a round counts (section 8.8): those of the
@@ -175,16 +165,9 @@ pub(super) fn attempt_digest(boards: &[Board]) -> StateDigest {
 /// board's real players, as "each pack's statistics come from the board it
 /// fought on" and a copy's count for nobody (section 16.3, R16.5).
 pub(super) fn counted(boards: &[Board]) -> std::borrow::Cow<'_, BattleState> {
-    match boards {
-        [
-            Board {
-                pair: None, battle, ..
-            },
-        ] => std::borrow::Cow::Borrowed(battle),
-        _ => std::borrow::Cow::Owned(counted_units(
-            boards
-                .iter()
-                .filter_map(|board| Some((board.pair.as_ref()?, &board.battle))),
-        )),
-    }
+    let fought: Vec<Fought<'_>> = boards
+        .iter()
+        .map(|board| (board.pair, &board.battle))
+        .collect();
+    round_boards::counted(&fought)
 }

@@ -10,12 +10,11 @@
 
 use ai::LastRound;
 use protocol::event::{EventKind, LpChange, PhaseName, PlayerCount, PointsChange};
-use protocol::hash::{battle_digest, digest_due, round_seed};
+use protocol::hash::{battle_digest, digest_due};
 use protocol::match_file::{AttemptStatus, FileEndReason, MatchOutcome};
 use protocol::message::{self as wire, SeatKind};
 use protocol::{EventContext, GameEvent, Message, Nonce, StateDigest};
 use sim::rules::{MatchDecision, apply_round_result, match_decision, record_statistics};
-use sim::state::create_battle;
 use sim::{
     BattleEvent, BattleState, MatchState, RoundOutcome, RoundResult, Slot, Unit, UnitId, Vec2,
 };
@@ -27,7 +26,8 @@ use super::game::{Match, MatchPhase, Player, note_who_went_out};
 use super::outcome::match_end;
 use super::placings::OutHow;
 use super::points;
-use super::round_robin::{counted_units, create_board};
+use super::round_boards::create_round_battle;
+use super::round_robin::counted_units;
 use super::statistics;
 use crate::constants::FLOW_CONSTANTS;
 use crate::match_flow::fault::corrupt_if_due;
@@ -207,7 +207,7 @@ fn end_board(
         context,
         board.battle.tick,
         EventKind::BattleEnded {
-            board: board.number,
+            board: board.number(),
             survivors: count_per_player(&board.battle, |unit| unit.alive),
             digest,
         },
@@ -370,24 +370,22 @@ impl Match {
     /// order. `nonces` holds the nonce of every plan applied this round,
     /// with its player, in slot order.
     ///
-    /// The round's boards are those of [`Match::boards_of_round`]. A
-    /// board of a pair is created from that pair's two players and its own
-    /// seed (R16.6). The one board of every other mode is the battle of
-    /// every player who is not out, from the round seed of R7.9.
+    /// The round's boards are those of [`Match::boards_of_round`], and
+    /// each board's battle is created by [`create_round_battle`], as the
+    /// stepper creates a replayed one.
     fn create_boards(&self, round: u32, attempt: u8, nonces: &[(Slot, Nonce)]) -> Vec<Board> {
         self.boards_of_round()
             .into_iter()
-            .map(|(number, pair)| {
-                let (seed, battle) = match &pair {
-                    Some(pair) => create_board(&self.state, &self.match_id, attempt, pair, nonces),
-                    None => {
-                        let in_slot_order: Vec<Nonce> =
-                            nonces.iter().map(|(_, nonce)| *nonce).collect();
-                        let seed = round_seed(&self.match_id, round, attempt, &in_slot_order);
-                        (seed, create_battle(&self.state, seed))
-                    }
-                };
-                Board::new(number, pair, seed, battle)
+            .map(|pair| {
+                let (seed, battle) = create_round_battle(
+                    &self.state,
+                    &self.match_id,
+                    round,
+                    attempt,
+                    pair.as_ref(),
+                    nonces,
+                );
+                Board::new(pair, seed, battle)
             })
             .collect()
     }
@@ -461,7 +459,7 @@ impl Match {
             .iter()
             .map(|board| {
                 (
-                    board.number,
+                    board.number(),
                     board.seed,
                     battle_digest(&board.battle, &mut Vec::new()),
                     count_per_player(&board.battle, |_| true),
@@ -557,7 +555,7 @@ impl Match {
                     continue;
                 }
                 let digest = battle_digest(&board.battle, &mut Vec::new());
-                let said = say_digest(ctx, local, context, board.number, tick, over, digest);
+                let said = say_digest(ctx, local, context, board.number(), tick, over, digest);
                 if index == in_view {
                     self.last_digest = Some(said);
                 }
@@ -686,7 +684,7 @@ impl Match {
             ctx.pending.game_events.push(GameEvent {
                 context,
                 kind: EventKind::RoundResult {
-                    board: board.number,
+                    board: board.number(),
                     outcome: end.result.outcome,
                     winner_team: end.result.winner_team,
                     lp: board.lp_of(&ended.lp),

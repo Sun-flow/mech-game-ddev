@@ -20,6 +20,7 @@ use super::MatchView;
 use super::PhaseView;
 use super::ResultView;
 use super::RoundSummary;
+use crate::match_flow::board_number;
 
 /// One board of the battle being fought, or of its Result screen.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -47,7 +48,7 @@ impl RoundBoard<'_> {
     /// The board's number: that of its pair in a round robin, and 0 for the
     /// one battle of every other mode (section 16.5).
     pub fn number(&self) -> u8 {
-        self.pair.map_or(0, |pair| pair.board)
+        board_number(self.pair.as_ref())
     }
 }
 

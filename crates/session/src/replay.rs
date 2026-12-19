@@ -23,8 +23,9 @@
 //! (`match_flow/flow/fight/boards.rs`): a duel and a free-for-all have the
 //! one battle of every player, which is board 0 (section 16.5), and a round
 //! robin has one board per pair. What differs between the modes is which
-//! boards a round has ([`Stepper::boards_of`]) and whether the match is
-//! played for points; the battles are created and counted one way.
+//! boards a round has and whether the match is played for points; the
+//! battles are created and counted one way, by the rules the live match
+//! uses (`match_flow/flow/round_boards.rs`).
 //! [`Stepper::battle`] and [`Stepper::count`], and [`Stepper::boards`] and
 //! [`Stepper::count_boards`], are the same calls for a caller that knows it
 //! has one battle, or a round robin's boards.
@@ -33,23 +34,31 @@ mod battle;
 #[cfg(test)]
 mod tests;
 
-use std::borrow::Cow;
-
 use protocol::event::{LpChange, PairingBoard, PointsChange};
-use protocol::hash::{round_digest, round_seed};
 use protocol::match_file::{AttemptStatus, FileAttempt, FilePlan, FileRound};
 use protocol::plan::{decode_ban_list, decode_round_plan};
-use protocol::{MatchFile, MatchId, Nonce, StateDigest};
+use protocol::{MatchFile, MatchId, Nonce};
 use sim::rules::{
     MatchState, RoundResult, apply_bans, apply_plan, apply_round_result, begin_round,
-    new_match_with, put_out, record_statistics, round_result, validate_ban_list_up_to,
+    new_match_with, put_out, record_statistics, validate_ban_list_up_to,
 };
-use sim::state::create_battle;
 use sim::{BattleState, LayoutId, Slot, WallLayoutId};
 
 pub use self::battle::BattleRun;
+/// A board that was fought: who fought on it, as [`AttemptBoard::pair`]
+/// says it, and its battle.
+pub use crate::match_flow::Fought;
+/// The digest the match file holds for an attempt whose boards are over:
+/// a replay compares it with the attempt's `digest` in the file.
+pub use crate::match_flow::attempt_digest;
+/// The units whose statistics a round counts, from the boards it was
+/// fought on.
+pub use crate::match_flow::counted;
+/// R8.16: the result of a battle that is over, fought on the board of a
+/// pair or, with none, by every player.
+pub use crate::match_flow::result_on;
 use crate::match_flow::{
-    board_result, confirmation_of, counted_units, create_board, is_round_robin, match_bans,
+    boards_of_round, confirmation_of, create_round_battle, is_round_robin, match_bans,
     match_status, points_gained, scores_points,
 };
 use crate::view::Confirmation;
@@ -98,10 +107,6 @@ pub struct AttemptBoard {
     pub run: BattleRun,
 }
 
-/// A board that was fought: who fought on it, as [`AttemptBoard::pair`]
-/// says it, and its battle.
-pub type Fought<'a> = (Option<PairingBoard>, &'a BattleState);
-
 /// An attempt that finished, as the match counted it, in any mode.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct CountedAttempt {
@@ -117,54 +122,6 @@ pub struct CountedAttempt {
     pub points: Option<Vec<PointsChange>>,
     /// The Result screen's status line for the status the file recorded.
     pub confirmation: Confirmation,
-}
-
-/// R8.16: the result of a battle that is over, fought on the board of
-/// `pair`: on a round robin's board "that of R8.16 between its two
-/// players", a copy losing nothing (R16.5, R16.8); for the one battle of
-/// every other mode, that of all its players.
-///
-/// The stepper counts with it, and the game's replay shows a board's result
-/// with it as soon as that board is over (R16.7).
-pub fn result_on(pair: Option<&PairingBoard>, battle: &BattleState) -> RoundResult {
-    match pair {
-        Some(pair) => board_result(pair, battle),
-        None => round_result(battle),
-    }
-}
-
-/// The units whose statistics a round counts (section 8.8): those of the
-/// one battle of a duel or a free-for-all; in a round robin those of every
-/// board's real players, as "each pack's statistics come from the board it
-/// fought on" and a copy's count for nobody (section 16.3, R16.5).
-///
-/// The stepper records the statistics of a verified attempt from it, and
-/// the game's replay the round's damage in the match statistics (section
-/// 10.8).
-pub fn counted<'a>(boards: &[Fought<'a>]) -> Cow<'a, BattleState> {
-    match boards {
-        [(None, battle)] => Cow::Borrowed(*battle),
-        _ => Cow::Owned(counted_units(
-            boards
-                .iter()
-                .filter_map(|(pair, battle)| Some((pair.as_ref()?, *battle))),
-        )),
-    }
-}
-
-/// The digest the match file holds for an attempt whose boards are over
-/// (sections 13.3 and 16.9), from each board's final digest in board order:
-/// the final digest of the one battle of a duel or a free-for-all; in a
-/// round robin that of every board's final digest. A replay compares it
-/// with the attempt's `digest` in the file.
-pub fn attempt_digest(boards: &[(Option<PairingBoard>, StateDigest)]) -> StateDigest {
-    match boards {
-        [(None, digest)] => *digest,
-        _ => {
-            let finals: Vec<StateDigest> = boards.iter().map(|(_, digest)| *digest).collect();
-            round_digest(&finals)
-        }
-    }
 }
 
 /// One board of a round robin's attempt, as it was created (R16.6).
@@ -357,9 +314,11 @@ impl Stepper {
     }
 
     /// The battles of `attempt` of the round just begun, in board order,
-    /// each as it was created: the round's boards are those of
-    /// [`Stepper::boards_of`]. `None` when the round has no battle: a plan
-    /// of the round was not valid, or a round robin's round has no pairs.
+    /// each as it was created: the round's boards are those
+    /// [`boards_of_round`] gives for the pairs the file holds, "those of
+    /// the round's `pairs`" (section 16.9). `None` when the round has no
+    /// battle: a plan of the round was not valid, or a round robin's round
+    /// has no pairs.
     ///
     /// Section 16.9: "Before a replay creates an attempt's battle or
     /// boards, it puts out every player of that attempt's `out` who is not
@@ -372,34 +331,16 @@ impl Stepper {
     ) -> Option<Vec<AttemptBoard>> {
         let nonces = begun.nonces.as_ref()?;
         self.put_out_all(attempt.out.iter().map(|slot| Slot(*slot)));
-        let boards: Vec<AttemptBoard> = self
-            .boards_of(begun)
+        let boards: Vec<AttemptBoard> = boards_of_round(self.state.layout, &begun.pairs)
             .into_iter()
             .map(|pair| self.create(begun.round, attempt.attempt, pair, nonces))
             .collect();
         (!boards.is_empty()).then_some(boards)
     }
 
-    /// Which boards the round just begun is fought on, in board order: in
-    /// a round robin one per pair of the round, "those of the round's
-    /// `pairs`" in the file (section 16.9); in every other mode the one
-    /// battle of every player, board 0 (section 16.5). This is the one
-    /// place that says which boards a mode has, as `Match::boards_of_round`
-    /// is for a live match.
-    fn boards_of(&self, begun: &RoundBegun) -> Vec<Option<PairingBoard>> {
-        if self.is_round_robin() {
-            begun.pairs.iter().copied().map(Some).collect()
-        } else {
-            vec![None]
-        }
-    }
-
-    /// One battle of `attempt` of `round`, as it is created from the
-    /// applied plans, with the fault injection every battle the stepper
-    /// hands out goes through. A board of a pair is created from that
-    /// pair's two players and its own seed (R16.6); the one battle of every
-    /// other mode is that of every player who is not out, from the round
-    /// seed of R7.9 (R8.14).
+    /// One battle of `attempt` of `round`, as [`create_round_battle`]
+    /// creates it from the applied plans (R8.14, R16.6), with the fault
+    /// injection every battle the stepper hands out goes through.
     fn create(
         &self,
         round: u32,
@@ -407,14 +348,14 @@ impl Stepper {
         pair: Option<PairingBoard>,
         nonces: &[(Slot, Nonce)],
     ) -> AttemptBoard {
-        let (seed, battle) = match &pair {
-            Some(pair) => create_board(&self.state, &self.match_id, attempt, pair, nonces),
-            None => {
-                let in_slot_order: Vec<Nonce> = nonces.iter().map(|(_, nonce)| *nonce).collect();
-                let seed = round_seed(&self.match_id, round, attempt, &in_slot_order);
-                (seed, create_battle(&self.state, seed))
-            }
-        };
+        let (seed, battle) = create_round_battle(
+            &self.state,
+            &self.match_id,
+            round,
+            attempt,
+            pair.as_ref(),
+            nonces,
+        );
         AttemptBoard {
             pair,
             seed,
@@ -546,7 +487,7 @@ impl Stepper {
             result: results
                 .into_iter()
                 .next()
-                .unwrap_or_else(|| round_result(battle)),
+                .unwrap_or_else(|| result_on(None, battle)),
             lp,
             points,
             confirmation,
