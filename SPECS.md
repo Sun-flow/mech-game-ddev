@@ -3763,9 +3763,9 @@ Numbers for section 12.4, by the tier of a pack (first numbers; treemom: "come u
   Otherwise each unit of A gains s = (w / 2) / n, both divisions rounded down, and k gains w - n x s (treemom: "killer gets 50% exp total, then other 50% is divided evenly amongst units that participated in the kill").
   Dead units earn as living ones do, and a unit that assists earns whichever player owns it, so in a free-for-all two players can share one kill.
   A death by Death Throes, by Poison or by Burn (section 17.8) has the killer those rules name.
-- **R17.10 Experience into the pack.** After a battle, with the statistics of R8.16, each unit's `xp_earned` is added to its pack's `xp`; a spawned unit's goes to the pack it counts towards.
+- **R17.9 Experience into the pack.** After a battle, with the statistics of R8.16, each unit's `xp_earned` is added to its pack's `xp`; a spawned unit's goes to the pack it counts towards.
   A round that is not verified or not confirmed adds nothing, as its statistics are discarded.
-- **R17.11 Buying a level.** A pack can level while its `xp` is at least its threshold: (the base threshold of its tier) x `level` x `level`.
+- **R17.10 Buying a level.** A pack can level while its `xp` is at least its threshold: (the base threshold of its tier) x `level` x `level`.
   The `RoundPlan` (R8.21) gains `levels`: the packs levelled this round, in purchase order, each named by its `first_unit_id`; a pack may appear more than once.
   R8.22 checks them after the techs, as a step between 4 and 5: each entry must name a pack the player placed in an earlier round, and that pack must be able to level, counting the entries before it; applying an entry takes the threshold from the pack's `xp` and adds 1 to its `level`.
   A level costs the pack's cost (section 12.2), each time; step 5 adds the levels' cost to the packs' and the techs'.
@@ -3774,7 +3774,7 @@ Numbers for section 12.4, by the tier of a pack (first numbers; treemom: "come u
   Buying a level is an edit of R8.25: it fails only without the gold, and Undo reverts it like any other.
   There is no highest level.
   A plan that fails this step is rejected with the reason `level` and the entry's index.
-- **R17.12 What a level does not change (Q348).** A unit's value for the round result (R8.16) is its pack's unit value whatever its level.
+- **R17.11 What a level does not change (Q348).** A unit's value for the round result (R8.16) is its pack's unit value whatever its level.
   The army value (R8.26) counts placed packs only, as before.
 - **Worked example.** A level 1 pack of Strikers (tier 2, threshold 1,440) with 1,200 `xp` fights a battle in which one Striker lands the kill on a level 2 Sentinel (w = 720 x 2 / 2 = 720) that four units of other packs had damaged: each of the four earns (720 / 2) / 4 = 90 and the Striker 720 - 360 = 360.
   The pack then holds 1,560, can level, and after buying the level for 200 gold holds 120 at level 2; its next threshold is 1,440 x 2 x 2 = 5,760, and each of its Strikers now gives 720 x 2 / 3 = 480.
@@ -3783,7 +3783,7 @@ Numbers for section 12.4, by the tier of a pack (first numbers; treemom: "come u
 
 ### 17.6 Tech levels
 
-- **R17.13 (Q349, A150).** The eleven techs below can each be owned up to three times for a kind, a second and a third purchase being its levels 2 and 3; every other tech stays single.
+- **R17.12 (Q349, A150).** The thirteen techs below can each be owned up to three times for a kind, a second and a third purchase being its levels 2 and 3; every other tech stays single.
   In R8.22 step 4, "the player does not own it for that kind already" becomes "the player owns fewer than its levels for that kind": 3 for these techs, 1 for the rest.
   Each purchase counts as a tech owned for that kind, so the cost rule is unchanged: 200 + 200 x (techs and tech levels already owned for that kind).
   Each level is applied in purchase order as R8.1 applies a tech, with the change of its column:
@@ -3803,6 +3803,8 @@ Numbers for section 12.4, by the tier of a pack (first numbers; treemom: "come u
   | Expand Barrier | barrier radius + 30 | + 15 |
   | Blast Radius | splash radius + 25 | + 12.5 |
   | Fortify | maximum HP + 250, armour + 15 | maximum HP + 125, armour + 7.5 |
+  | Wide Canisters (section 17.9) | splash radius + 10 | + 5 |
+  | Lingering Ground (section 17.9) | a ground's time + 60 ticks | + 30 ticks |
 
 - **The state.** In the battle state's header (section 6.5) the tech mask of a kind is replaced by that kind's tech levels: one `u8` per tech of section 12.3 in table order, 0 for a tech not owned.
   A behaviour tech applies when its level is 1.
@@ -3826,7 +3828,7 @@ Their strengths and times are treemom's answer to Q356.
 | 33 | `toxin` | Toxin | behaviour | Ranger | Each unit its shot hits has a 50% chance to gain a stack of poison. |
 | 34 | `incendiary_rounds` | Incendiary Rounds | behaviour | Skirmisher | Each hit has a 30% chance to set the unit burning. |
 
-With Aftershock (tech 32) and the Seeder's three (section 17.9) section 12.3 has 37 techs; the Ranger has 7, the Skirmisher 4, the Echo 6, the Seeder 6.
+With Aftershock (tech 32) and the Seeder's five (section 17.9) section 12.3 has 39 techs; the Ranger has 7, the Skirmisher 4, the Echo 6, the Seeder 8.
 
 - **R17.14 Applying.** A projectile gains the fields `poisons` and `burns` (`u8` each), 1 when its attacker's owner has Toxin, or Incendiary Rounds, for the attacker's kind.
   In R8.8 step 3, after a hit's damage and only if the unit hit is still alive: if `poisons`, make a roll of 8,388,608 in 16,777,216 (R6.25), and on success the unit's `poison_stacks` becomes min(5, stacks + 1), its `poison_ticks` 120 and its `poison_by` the attacker's ID; then if `burns`, make a roll of 5,033,165 in 16,777,216, and on success its `burn_ticks` becomes 90 and its `burn_by` the attacker's ID.
@@ -3847,11 +3849,13 @@ treemom: "the goal was to create ground "domain" effects (Such as burning ground
 "Seeder" is a working name; treemom may change it in this section's pull request or later, and only the text table and this section change with it.
 The Artillery keeps Slow Shells and gains no ground tech.
 
-Its row of section 12.1 (first numbers: the range, the rate and the ground's time are those of the option treemom chose for Q359; the rest is arithmetic):
+It stands in the middle of an army, not at its back (treemom: "i think this should be a mid-line unit, not a long long backliner. it should die before things like ranged carries."): its range of 220 lies between the Striker's 160 and the Echo's 280 and the Ranger's 300, so it must stand in front of them to reach.
+
+Its row of section 12.1 (first numbers: the rate and the ground's time are those of the option treemom chose for Q359; the rest is arithmetic):
 
 | Kind | HP | Damage | Range | Min range | Attacks/s | Projectile | Projectile speed | Move speed | Radius | Armour | Splash radius | Barrier radius | Barrier HP |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Seeder | 600 | 0 | 350 | 0 | 1/3 | canister | 250 | 70 | 12 | 0 | 40 | 0 | 0 |
+| Seeder | 600 | 0 | 220 | 0 | 1/3 | canister | 250 | 70 | 12 | 0 | 40 | 0 | 0 |
 
 Its attacks per second is the exact fraction 1/3 (R6.10), one launch every 90 ticks; its splash radius is the radius of the ground a canister lays.
 
@@ -3861,7 +3865,7 @@ Its row of section 12.2:
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Seeders | Seeder | 1 | 2 | 2 | 200 | 2 | 100 | 30 | 54 | 24 |
 
-Its techs, six: Range, Armour, Hardened Frame, and three of its own.
+Its techs, eight: Range, Armour, Hardened Frame, and five of its own (treemom, asked whether it has techs for radius and duration: "yes, add those techs").
 Range and Hardened Frame gain the Seeder in their "Applies to" column.
 
 | # | Identifier | Name | Type | Applies to | Effect |
@@ -3869,6 +3873,11 @@ Range and Hardened Frame gain the Seeder in their "Applies to" column.
 | 35 | `incendiary_canisters` | Incendiary Canisters | behaviour | Seeder | Its ground burns: a unit standing on it loses 40 HP a second, ignoring armour. |
 | 36 | `cryo_canisters` | Cryo Canisters | behaviour | Seeder | Its ground freezes: a unit that has stood on it for 2 seconds is frozen for 1 second. |
 | 37 | `twin_launch` | Twin Launch | behaviour | Seeder | Each launch fires a second canister at a second enemy in range. |
+| 38 | `wide_canisters` | Wide Canisters | stat | Seeder | Splash radius +10, so its ground is wider. |
+| 39 | `lingering_ground` | Lingering Ground | behaviour | Seeder | Its ground lasts 2 seconds longer. |
+
+Wide Canisters and Lingering Ground have three levels (R17.12): Wide Canisters adds 10 to the splash radius, then 5 and 5; Lingering Ground adds 60 ticks to a ground's time, then 30 and 30, so a ground lasts 4, 6, 7 or 8 seconds.
+Lingering Ground is a behaviour tech with levels, the one exception to R17.12's rule that only the techs that change a stat have them: the time a ground lasts is not a stat of section 12.1.
 
 - **R17.17 The launch.** A Seeder moves and holds a target as every unit does (R8.3, R8.4).
   It is in the list of attackers of R8.11 when its `cooldown` is 0 or below and the list C is not empty: C is every living enemy at a distance from it of at least its minimum range and at most its attack range, to which it has line of sight (R8.13), in ID order; its own target need not be in C.
@@ -3878,7 +3887,7 @@ Range and Hardened Frame gain the Seeder in their "Applies to" column.
   A Seeder's attack damages nothing, so sub-steps 2 to 4 of R8.11 do not apply to it.
   This is the second use of the generator after the Evasion roll (R6.22), and the status rolls of R17.14 are the third.
 - **R17.18 Canisters and grounds.** A canister is not a projectile of R8.8: nothing stops it and it hits nothing on its way.
-  It is created as a ground, an item of a list of the battle state after the delayed blasts, in the order created: `team` (`u8`), `attacker` (`u32`, the Seeder), `pos` (2 x `Fx`: the position of the unit picked, as it is when the canister is created), `radius` (`Fx`: the Seeder's splash radius), `delay` (`u16`: the distance from the Seeder to `pos` divided by its projectile speed per tick, rounded up, at least 1), `ticks_left` (`u16`, 120), `burns` and `freezes` (`u8` each: 1 when the Seeder's owner has Incendiary Canisters, or Cryo Canisters).
+  It is created as a ground, an item of a list of the battle state after the delayed blasts, in the order created: `team` (`u8`), `attacker` (`u32`, the Seeder), `pos` (2 x `Fx`: the position of the unit picked, as it is when the canister is created), `radius` (`Fx`: the Seeder's splash radius), `delay` (`u16`: the distance from the Seeder to `pos` divided by its projectile speed per tick, rounded up, at least 1), `ticks_left` (`u16`: 120, plus 60 for the first level of Lingering Ground its owner has and 30 for each further level), `burns` and `freezes` (`u8` each: 1 when the Seeder's owner has Incendiary Canisters, or Cryo Canisters).
   At the end of step 7 of the tick, after the delayed blasts, for each ground in list order: if `delay` is above 0 it decreases by 1, and the ground lies from the tick after it reaches 0; otherwise `ticks_left` decreases by 1 and at 0 the ground is removed.
   A ground that lies acts on every living unit whose centre is within `radius` of `pos`, whichever team it is on, its owner's units included (Q357; treemom: "anything standing on top of it").
   Every ground slows, with or without a tech, as the first effect of R17.19 says (Q360: treemom chose "Slowing ground from the start"); the two ground techs each add an effect to it.
@@ -3899,7 +3908,7 @@ Range and Hardened Frame gain the Seeder in their "Applies to" column.
   A canister in flight is a square 4 across that travels from the Seeder to `pos` over its `delay`.
   A ground is a disc outlined in its team's colour: a plain outline when it only slows, crossed by diagonal lines when it burns, dotted when it freezes, both when both, so the kinds of ground do not rely on colour; with reduced motion its lines do not move.
   A frozen unit is drawn with a ring around it in the light marks colour, and the unit card of section 10.6 reads "Frozen".
-- **The Units guide (section 10.15):** summary "Lays ground that slows, burns or freezes; deals no damage itself."; how it is played: "Keep it behind a front line. Its ground acts on everyone standing in it, your own units too, so mind where your melee fights."
+- **The Units guide (section 10.15):** summary "Lays ground that slows, burns or freezes; deals no damage itself."; how it is played: "It fights from the middle of your army, ahead of your long-range units and behind your front line. Its ground acts on everyone standing in it, your own units too, so mind where your melee fights."
   The shop's stat block and the info box show its damage as a dash.
 - **The AI (R8.33).** The Seeder's category is support.
 - The harness's `techs` suite (section 13.5) needs a reference army in which ground matters: package 53 adds one, a slow melee army.
@@ -3914,7 +3923,7 @@ treemom approved the picture of 2026-12-16: "smaller info box looks great. Love 
 - **Place and size.** In the lower right corner of the arena view, 10 points from its right edge and from the toolbar, 300 points wide, as high as its contents.
 - **Contents, top to bottom.**
   1. The kind's shape and name, the unit count as "x3", the round it was bought as "· R2" in small muted text; at the right "Lv N".
-  2. A bar showing `xp` against the threshold (R17.11), full when the pack can level, and under it "XP a / b"; for the local player's own packs, at the right, the button "Level up · COST", faded while the pack cannot level or the player lacks the gold, with the reason shown on a try as section 10.5 does: "Not enough XP" or "Not enough gold".
+  2. A bar showing `xp` against the threshold (R17.10), full when the pack can level, and under it "XP a / b"; for the local player's own packs, at the right, the button "Level up · COST", faded while the pack cannot level or the player lacks the gold, with the reason shown on a try as section 10.5 does: "Not enough XP" or "Not enough gold".
   3. The stats in a grid of three columns, each an icon and the value: HP, damage, range, attacks per second, move speed, armour, and then minimum range, splash radius, barrier radius and barrier HP each only when not 0.
      A stat changed by techs or a level shows its base value beside it in small muted text.
      Each icon has the stat's name as its tooltip, on hover and on keyboard focus, and as its label for R11.8.
@@ -3950,7 +3959,7 @@ treemom approved the picture of 2026-12-16: "smaller info box looks great. Love 
 
 ### 17.11 Protocol, files and tools
 
-- **Protocol version 4 (R7.2).** `kind` fields allow 0 to 14 and `tech` fields 1 to 37; the `RoundPlan` encoding gains `levels`, a list of `u32`, after `techs`; the lobby settings gain `starting_gold` (`u16`).
+- **Protocol version 4 (R7.2).** `kind` fields allow 0 to 14 and `tech` fields 1 to 39; the `RoundPlan` encoding gains `levels`, a list of `u32`, after `techs`; the lobby settings gain `starting_gold` (`u16`).
   Clients of versions 3 and 4 refuse each other as section 7.3 says.
 - **The match file (section 13.3)** carries the new setting and the new plan field; a file of an earlier game version is listed as section 10.16 says.
 - **The mismatch report (section 13.4)** holds the battle state with its new fields.
@@ -3959,11 +3968,11 @@ treemom approved the picture of 2026-12-16: "smaller info box looks great. Love 
   The test of HR9 covers them.
 - **The game version** is raised before any build with a package of this section reaches players (`context/releases/README.md`).
 - **The harness (section 13.5).**
-  - `balance` places the Echo and the Seeder in the back line with the Ranger; a pack in a suite file may carry `"level": N`.
+  - `balance` places the Echo in the back line with the Ranger and the Seeder in the middle line with the Striker; a pack in a suite file may carry `"level": N`.
   - The counter suite gains: `echo-v-chaff` (2 Sentinel packs and 3 Echo packs against 2 Sentinel packs and 6 Chaff packs) and `echo-v-skirmisher` (the same with Skirmishers), each needing the Echo side to win at least 65%; `striker-v-echo`, `dragoon-v-echo` and `berserker-v-echo` (3 packs against 3 Echo packs), each needing the first side to win at least 65% while losing at least 15% of its value.
   - `mech-harness xp FILE` replays a match file and prints, for each round that counted and each placed pack, one line `xp ROUND SLOT PACK KIND LEVEL XP THRESHOLD` with the values after that round's battle, in slot and purchase order; PACK is the pack's first unit ID.
     Its output is the same on every run.
-- **Golden scenarios (section 13.8)** gain `third-1`: a duel of 4,000 gold a side that fields Echoes with Aftershock, Rangers with Toxin and Pierce, Skirmishers with Incendiary Rounds, a Sniper, Seeders with all three of their techs, and one level 2 pack on each side.
+- **Golden scenarios (section 13.8)** gain `third-1`: a duel of 4,000 gold a side that fields Echoes with Aftershock, Rangers with Toxin and Pierce, Skirmishers with Incendiary Rounds, a Sniper, Seeders with all five of their own techs, and one level 2 pack on each side.
 - **The benchmark (section 9.3)** keeps budgets 1 to 4 and 10 with the new fields.
 
 ### 17.12 Acceptance criteria
@@ -3978,13 +3987,13 @@ Their mark is "Third", the third milestone.
 | AC88 | Third | An Echo's pulse that hits one of a group damages every enemy within its splash radius and no other; with Aftershock the same units still within the radius 30 ticks later take the second blast; an Interceptor in range does not shoot the pulse down. | UN21 |
 | AC89 | Third | The worked example of section 17.5 holds in a test: the shares of the kill, the pack's `xp` after the battle, the level bought, the gold taken, the next threshold, and the level 2 units' HP, damage and armour. | UN22 |
 | AC90 | Third | A plan that levels a pack without the `xp`, or a pack of this round, is rejected with reason `level` on every client; a levelled pack's survivors take the same life points as at level 1. | UN22 |
-| AC91 | Third | Each tech of R17.13 can be bought three times and no more, at 200, 400 and 600 when bought alone for a kind, and the kind's stats after each level are those of its table worked by hand; a behaviour tech is refused a second time. | UN23 |
+| AC91 | Third | Each tech of R17.12 can be bought three times and no more, at 200, 400 and 600 when bought alone for a kind, and the kind's stats after each level are those of its table worked by hand; a behaviour tech is refused a second time. | UN23 |
 | AC92 | Third | With seeds chosen by hand from R6.24, a Ranger's hit with Toxin adds a stack on a successful roll and none on a failed one; a unit with three stacks loses 3% of its maximum HP each 15 ticks; a burning unit loses 10 each 15 ticks for 90 ticks; a kill by either credits the unit that applied it. | UN24 |
 | AC93 | Third | With Starting gold at 100, every client gives each player 300 gold in round 1, and the match file replays to the same digests. | UN25 |
 | AC94 | Third | For a Build screen state with enemy packs known, the first targets of R17.16 equal the targets the battle's units hold after its first tick when the enemy adds no pack; each unit is drawn facing its target. | UI17 |
 | AC95 | Playtest | The info box in the lower right corner shows a pack's level, experience, stats with icons, damage and kills and its techs as tiles; a level and a tech level can be bought from it with the mouse and with the keyboard; an opponent's pack shows their techs; a selected pack draws arrowed lines to the packs it aims at. | UI16, UI17 |
 | AC96 | Third | `mech-harness balance` passes the counter checks of section 17.11, and its reports before and after the milestone's numbers are in package 52's pull request. | UN21, UN25 |
-| AC97 | Third | A Seeder's canister lands where its target stood when it was fired and lays ground for 120 ticks: a unit of either team standing in it moves at half speed; with Incendiary Canisters it loses 20 each 15 ticks it stands there, in one disc or in two; with Cryo Canisters it is frozen for 30 ticks after each 60 ticks it stands there, and neither moves nor attacks while frozen. The Seeder earns no experience and no kill from its own team's units. | UN26 |
+| AC97 | Third | A Seeder's canister lands where its target stood when it was fired and lays ground for 120 ticks, 180 with Lingering Ground, within 40 of that point, 50 with Wide Canisters: a unit of either team standing in it moves at half speed; with Incendiary Canisters it loses 20 each 15 ticks it stands there, in one disc or in two; with Cryo Canisters it is frozen for 30 ticks after each 60 ticks it stands there, and neither moves nor attacks while frozen. The Seeder earns no experience and no kill from its own team's units. | UN26 |
 | AC98 | Third | With seeds chosen by hand from R6.24, a Seeder with three enemies in range fires at the one the draw names, not the nearest; with Twin Launch it fires a second canister at another of them, and one canister when only one enemy is in range. | UN26 |
 
 ### 17.13 Build plan
@@ -4002,7 +4011,7 @@ Every package but 50 and 51 changes the simulation, and says so in its work file
 | 50 | The info box, the icons, the shop's stat block, the battle card, an opponent's techs | `ui`, `game` | 10.5, 10.6, 11, 17.10 | 48 | Standard |
 | 51 | First targets, facing and focus lines | `sim`, `ui`, `render`, `game` | 8.3, 8.8, 12.9, 17.10 | none | Standard |
 | 52 | Harness: the Echo's and the Seeder's line, pack levels in suites, the new counter checks, `xp`, the golden scenario; the balance measurement of every first number, with a page for treemom where a number misses its target; the patch notes and the review | `harness`, `bench`, repository | 9.3, 13.5, 13.8, 17.11, 17.12 | 48, 49, 50, 51, 53 | Deep |
-| 53 | The Seeder and ground effects: the fifteenth kind, canisters, the grounds, its random target, its three techs, its look and guide text | `sim`, `ai`, `render`, `ui` | 6.4, 6.5, 8.3, 8.5, 12.1 to 12.3, 12.9, 17.9 | 48, 49 | Deep |
+| 53 | The Seeder and ground effects: the fifteenth kind, canisters, the grounds, its random target, its five techs, its look and guide text | `sim`, `ai`, `render`, `ui` | 6.4, 6.5, 8.3, 8.5, 12.1 to 12.3, 12.9, 17.9 | 48, 49 | Deep |
 
 Packages 45 and 51 run side by side; then 46 and 47; then 48 and 49; then 50 and 53; then 52.
 So that the pairs do not meet in one file:
