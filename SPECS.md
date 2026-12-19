@@ -3612,7 +3612,7 @@ Packages 37, 38 and 42 run side by side, then 39, then 40 and 41 side by side, t
 
 This section belongs to the **third milestone**, which treemom opened on 2026-12-16 with her list after the second playtest (brief B0.13).
 It is not built until it is merged.
-It is written from her answers to Q338 to Q360 (A145 to A155), each named where it applies; everything outside this section that it does not change holds as written.
+It is written from her answers to Q338 to Q360 (A145 to A154 and A159), each named where it applies; everything outside this section that it does not change holds as written.
 
 **How this section meets the rest of the spec.** Sections 4 to 13 describe the game as it is built today, and a test compares section 12 with the data tables.
 Each package of section 17.13 therefore moves the numbers and rules it builds from this section into the sections they belong to (12.1 to 12.4, 8, 10, 13), in its own pull request, in a commit before its code.
@@ -3842,7 +3842,7 @@ With Aftershock (tech 32) and the Seeder's three (section 17.9) section 12.3 has
 
 ### 17.9 The Seeder and ground effects
 
-A fifteenth kind (Q357 to Q359, A155), which deals no damage itself: it lobs canisters that leave an effect on the ground.
+A fifteenth kind (Q357 to Q359, A159), which deals no damage itself: it lobs canisters that leave an effect on the ground.
 treemom: "the goal was to create ground "domain" effects (Such as burning ground that does constant damage to anything standing on top of it, or freezing ground that slows and then periodically freezes units inside of it, etc)"; and on the kind: "give the AOE techs to this unit, instead of Artillery. this unit should shoot at a random enemy in range, rather than just specifically the closest one. give it a tech that allows it to fire a second canister at a second target during each launch."
 "Seeder" is a working name; treemom may change it in this section's pull request or later, and only the text table and this section change with it.
 The Artillery keeps Slow Shells and gains no ground tech.
