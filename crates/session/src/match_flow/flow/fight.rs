@@ -172,6 +172,53 @@ fn log_at_tick(ctx: &mut Ctx<'_>, context: EventContext, tick: u32, kind: EventK
     });
 }
 
+/// The events of the tick a board just ran: passed on unchanged to the
+/// screen when the player watches that board (R6.6), and written as detail
+/// events (section 13.2).
+fn pass_on_events(ctx: &mut Ctx<'_>, context: EventContext, board: &Board, watched: bool) {
+    let tick = board.battle.tick;
+    for event in board.events() {
+        if watched {
+            ctx.pending
+                .presentation
+                .push(PresentationEvent::Battle(*event));
+        }
+        // A detail event carries the tick value after the tick it happened
+        // in, as that tick's digest does.
+        if let Some(kind) = detail_event(&board.battle, event) {
+            log_at_tick(ctx, context, tick, kind);
+        }
+    }
+}
+
+/// R8.15: a board's battle is over on this client with the final `digest`:
+/// `battle_ended` is written, and the board keeps its result (R8.16), its
+/// damage rows and that digest.
+fn end_board(
+    ctx: &mut Ctx<'_>,
+    context: EventContext,
+    state: &MatchState,
+    board: &mut Board,
+    digest: StateDigest,
+    scores_points: bool,
+) {
+    log_at_tick(
+        ctx,
+        context,
+        board.battle.tick,
+        EventKind::BattleEnded {
+            board: board.number,
+            survivors: count_per_player(&board.battle, |unit| unit.alive),
+            digest,
+        },
+    );
+    board.end = Some(BoardEnd {
+        result: board.result(scores_points),
+        damage: statistics::damage_rows(state, &board.battle),
+        digest,
+    });
+}
+
 /// Section 7.5: one digest of R6.28 of the battle in `context` (its match,
 /// round and attempt): said as `Digest` and written as `digest_sent`.
 /// `board` is 0, or in a round robin the board's number (section 16.5).
@@ -503,18 +550,7 @@ impl Match {
                 }
                 let over = board.step(corrupt_tick);
                 let tick = board.battle.tick;
-                for event in board.events() {
-                    if shown && index == in_view {
-                        ctx.pending
-                            .presentation
-                            .push(PresentationEvent::Battle(*event));
-                    }
-                    // A detail event carries the tick value after the tick
-                    // it happened in, as that tick's digest does.
-                    if let Some(kind) = detail_event(&board.battle, event) {
-                        log_at_tick(ctx, context, tick, kind);
-                    }
-                }
+                pass_on_events(ctx, context, board, shown && index == in_view);
                 // "When the battle ends on a 30th tick, one Digest is sent
                 // for that tick, with last set."
                 if !digest_due(tick, over) {
@@ -526,21 +562,7 @@ impl Match {
                     self.last_digest = Some(said);
                 }
                 if over {
-                    log_at_tick(
-                        ctx,
-                        context,
-                        tick,
-                        EventKind::BattleEnded {
-                            board: board.number,
-                            survivors: count_per_player(&board.battle, |unit| unit.alive),
-                            digest,
-                        },
-                    );
-                    board.end = Some(BoardEnd {
-                        result: board.result(scores_points),
-                        damage: statistics::damage_rows(&self.state, &board.battle),
-                        digest,
-                    });
+                    end_board(ctx, context, &self.state, board, digest, scores_points);
                 }
             }
             ctx.pending.ticks_run = ctx.pending.ticks_run.saturating_add(1);
