@@ -66,8 +66,6 @@ pub use round_robin::BoardOutcome;
 pub use round_robin::BoardView;
 pub use round_robin::RoundBoards;
 pub use round_robin::RoundRobinView;
-pub use round_robin::fights_as_self;
-pub use round_robin::opponent;
 pub use round_robin::own_pair;
 
 pub use crate::match_flow::OutHow;

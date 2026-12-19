@@ -83,9 +83,7 @@ impl BoardsShown {
         // other mode is everybody's.
         let local = Slot(0);
         let local_is_in = state.player(local).is_some_and(|player| !player.out);
-        let own = |pair: &Option<PairingBoard>| {
-            pair.is_none_or(|pair| pair.seat0 == local || (pair.seat1 == local && !pair.copy))
-        };
+        let own = |pair: &Option<PairingBoard>| pair.is_none_or(|pair| pair.is_fought_by(local));
         let shown = if local_is_in {
             boards
                 .iter()

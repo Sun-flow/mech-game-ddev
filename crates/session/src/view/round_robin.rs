@@ -14,28 +14,11 @@ use sim::{BattleState, RoundOutcome, RoundResult, Slot, TeamId, UnitId, Vec2};
 use super::DamageRow;
 use super::MatchView;
 
-/// R16.4 and R16.5: whether the player in `slot` fights on the board of
-/// `pair` as themselves: in board seat 0, or in board seat 1 when that
-/// seat is no copy of them.
-pub fn fights_as_self(pair: &PairingBoard, slot: Slot) -> bool {
-    pair.seat0 == slot || (pair.seat1 == slot && !pair.copy)
-}
-
 /// R16.4 and R16.5: the pair of `pairs` in which the player in `slot`
-/// fights as themselves this round. `None` for a player with no board.
+/// fights as themselves this round ([`PairingBoard::is_fought_by`]).
+/// `None` for a player with no board.
 pub fn own_pair(pairs: &[PairingBoard], slot: Slot) -> Option<&PairingBoard> {
-    pairs.iter().find(|pair| fights_as_self(pair, slot))
-}
-
-/// The other side of `pair` as the player in `slot`, who fights on it,
-/// sees it: the opponent's slot, and whether it is a copy of that player
-/// (R16.5).
-pub fn opponent(pair: &PairingBoard, slot: Slot) -> (Slot, bool) {
-    if pair.seat0 == slot {
-        (pair.seat1, pair.copy)
-    } else {
-        (pair.seat0, false)
-    }
+    pairs.iter().find(|pair| pair.is_fought_by(slot))
 }
 
 impl<'a> MatchView<'a> {

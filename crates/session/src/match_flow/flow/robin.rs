@@ -150,7 +150,7 @@ impl Match {
         self.robin
             .pairs
             .iter()
-            .position(|pair| pair.seat0 == local || (pair.seat1 == local && !pair.copy))
+            .position(|pair| pair.is_fought_by(local))
             .unwrap_or(0)
     }
 

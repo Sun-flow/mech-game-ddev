@@ -16,7 +16,7 @@ use super::{
     BanStage, BanView, BattleOutcome, BattleView, BoardOutcome, BoardView, Confirmation, DamageRow,
     EscapeOptions, GameOverView, MatchEnd, MatchView, PhaseView, PlayMode, PlayerView, ResultClock,
     ResultView, RoundBoards, RoundOutcomes, RoundRobinView, RoundSummary, StandingChange,
-    TickFraction, fights_as_self, opponent, own_pair, scores_points,
+    TickFraction, own_pair, scores_points,
 };
 
 /// A match on `layout` as it starts, with the first player's life points
@@ -153,17 +153,17 @@ fn r16_3_a_player_stands_at_points_in_a_free_for_all_and_at_life_points_elsewher
 #[test]
 fn r16_5_a_player_fights_as_themselves_on_one_board() {
     let pairs = pairs();
-    assert!(fights_as_self(&pairs[1], Slot(0)));
-    assert!(fights_as_self(&pairs[1], Slot(1)));
-    assert!(fights_as_self(&pairs[3], Slot(6)));
-    assert!(!fights_as_self(&pairs[3], Slot(4)));
+    assert!(pairs[1].is_fought_by(Slot(0)));
+    assert!(pairs[1].is_fought_by(Slot(1)));
+    assert!(pairs[3].is_fought_by(Slot(6)));
+    assert!(!pairs[3].is_fought_by(Slot(4)));
     assert_eq!(own_pair(&pairs, Slot(4)).map(|pair| pair.board), Some(1));
     assert_eq!(own_pair(&pairs, Slot(6)).map(|pair| pair.board), Some(4));
     assert_eq!(own_pair(&pairs, Slot(7)), None);
     // The other side: the opponent, and whether it is a copy.
-    assert_eq!(opponent(&pairs[1], Slot(0)), (Slot(1), false));
-    assert_eq!(opponent(&pairs[1], Slot(1)), (Slot(0), false));
-    assert_eq!(opponent(&pairs[3], Slot(6)), (Slot(4), true));
+    assert_eq!(pairs[1].opponent_of(Slot(0)), (Slot(1), false));
+    assert_eq!(pairs[1].opponent_of(Slot(1)), (Slot(0), false));
+    assert_eq!(pairs[3].opponent_of(Slot(6)), (Slot(4), true));
 }
 
 /// Section 16.8: the local player's own board is the one they fight on as

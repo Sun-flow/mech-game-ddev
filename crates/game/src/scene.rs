@@ -10,6 +10,7 @@ use render::frame::{
 };
 use session::view::{
     BattleView, BuildStage, BuildView, MatchView, PhaseView, Place, PlayMode, ResultView, View,
+    own_pair,
 };
 use settings::{InputContext, InputState, Settings};
 use sim::data::layout;
@@ -99,7 +100,7 @@ pub fn turned_board(in_match: &MatchView<'_>, board: Option<u8>) -> bool {
         .pairs
         .iter()
         .find(|pair| Some(pair.board) == board)
-        .is_some_and(|pair| pair.seat1 == local && !pair.copy)
+        .is_some_and(|pair| pair.is_turned_for(local))
 }
 
 /// The camera's scene for what the match shows (section 10.12, 16.8): that
@@ -281,15 +282,12 @@ fn planning_board(in_match: &MatchView<'_>) -> Option<PlanningBoard> {
     let local = in_match.local_slot;
     let robin = in_match.round_robin.as_deref()?;
     // R16.4 and R16.5: the pair in which the local player fights as
-    // themselves: on board seat 0, or on board seat 1 when that is no copy.
-    let pair = robin
-        .pairs
-        .iter()
-        .find(|pair| pair.seat0 == local || (pair.seat1 == local && !pair.copy))?;
-    let local_seat_1 = pair.seat0 != local;
+    // themselves.
+    let pair = own_pair(robin.pairs, local)?;
+    let (opponent, _) = pair.opponent_of(local);
     Some(PlanningBoard {
-        opponent: if local_seat_1 { pair.seat0 } else { pair.seat1 },
-        local_seat_1,
+        opponent,
+        local_seat_1: pair.seat0 != local,
     })
 }
 

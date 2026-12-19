@@ -26,7 +26,7 @@ mod tests;
 use egui::{Rect, UiBuilder};
 use session::draft::{can_buy, check_edit, gold_left};
 use session::match_flow::half_turned;
-use session::view::{BuildStage, BuildView, MatchView, PhaseView, Place, opponent, own_pair};
+use session::view::{BuildStage, BuildView, MatchView, PhaseView, Place, own_pair};
 use session::{Command, DraftEdit, EditRefusal};
 use settings::{Action, Bindings};
 use sim::data::{layout, pack};
@@ -417,7 +417,7 @@ pub fn planning_state(view: &MatchView<'_>) -> Option<MatchState> {
         return None;
     }
     let local = view.local_slot;
-    let facing = own_pair(view.pairs(), local).map(|pair| opponent(pair, local));
+    let facing = own_pair(view.pairs(), local).map(|pair| pair.opponent_of(local));
     let row = layout(view.state.layout);
     let mut state = view.state.clone();
     state.players.retain_mut(|player| {

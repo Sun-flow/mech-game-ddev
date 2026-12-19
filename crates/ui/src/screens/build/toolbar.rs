@@ -3,7 +3,7 @@
 
 use egui::{Button, Label, Layout, Response, RichText, TextStyle, Ui};
 use session::DraftEdit;
-use session::view::{opponent, own_pair};
+use session::view::own_pair;
 use settings::{Action, Bindings};
 
 use super::{Build, Press, State, hint_line, key_or_unbound, paint_warning, texts};
@@ -87,7 +87,7 @@ struct BoardLine {
 fn board_line(build: &Build<'_>) -> Option<BoardLine> {
     let local = build.view.local_slot;
     let pair = own_pair(build.view.pairs(), local)?;
-    let (other, copy) = opponent(pair, local);
+    let (other, copy) = pair.opponent_of(local);
     let number = pair.board.to_string();
     let name = match_name(build.view, other);
     Some(if copy {

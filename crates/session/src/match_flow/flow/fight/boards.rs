@@ -86,8 +86,7 @@ impl Board {
     /// one of a pair's two real players, not the player a copy is made of
     /// (R16.5); on the one battle of every other mode, every player.
     pub(in crate::match_flow::flow) fn is_fought_by(&self, slot: Slot) -> bool {
-        self.pair
-            .is_none_or(|pair| pair.seat0 == slot || (pair.seat1 == slot && !pair.copy))
+        self.pair.is_none_or(|pair| pair.is_fought_by(slot))
     }
 
     /// Runs one tick of the board's battle; `true` when the battle is over

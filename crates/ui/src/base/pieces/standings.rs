@@ -103,10 +103,10 @@ fn rows(view: &MatchView<'_>, locked_in: &[bool; Slot::COUNT]) -> Vec<Row> {
                 String::new()
             } else {
                 match own_pair(view.pairs(), player.slot) {
-                    Some(pair) if pair.seat0 == player.slot && pair.copy => {
-                        copy_of(view, pair.seat1)
-                    }
-                    Some(pair) => fill(&BOARD, &[(NUMBER, &pair.board.to_string())]),
+                    Some(pair) => match pair.opponent_of(player.slot) {
+                        (copied, true) => copy_of(view, copied),
+                        (_, false) => fill(&BOARD, &[(NUMBER, &pair.board.to_string())]),
+                    },
                     None => String::new(),
                 }
             };

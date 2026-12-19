@@ -435,7 +435,7 @@ pub fn unit_counts(
                     },
                 ),
             ];
-            if pair.seat1 == in_match.local_slot && !pair.copy {
+            if pair.is_turned_for(in_match.local_slot) {
                 sides.reverse();
             }
             sides
@@ -1060,7 +1060,7 @@ fn unit_card(
         );
     let entry = match_entry(in_match, unit.owner);
     let owner = match world.pair {
-        Some(pair) if pair.copy && pair.seat1 == unit.owner => copy_of(in_match, unit.owner),
+        Some(pair) if pair.has_copy_of(unit.owner) => copy_of(in_match, unit.owner),
         _ => match_name(in_match, unit.owner),
     };
     let looks = context.looks;
