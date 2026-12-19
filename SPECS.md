@@ -3874,7 +3874,7 @@ Range and Hardened Frame gain the Seeder in their "Applies to" column.
 | # | Identifier | Name | Type | Applies to | Effect |
 | --- | --- | --- | --- | --- | --- |
 | 35 | `incendiary_canisters` | Incendiary Canisters | behaviour | Seeder | Its ground burns: a unit standing on it loses 40 HP a second, ignoring armour. |
-| 36 | `cryo_canisters` | Cryo Canisters | behaviour | Seeder | Its ground freezes: a unit that has stood on it for 1 second is frozen for 1 second. |
+| 36 | `cryo_canisters` | Cryo Canisters | behaviour | Seeder | Its ground freezes: a unit that has stood on it for 1.5 seconds is frozen for 0.75 seconds. |
 | 37 | `twin_launch` | Twin Launch | behaviour | Seeder | Each launch fires a second canister at a second enemy in range. |
 | 38 | `wide_canisters` | Wide Canisters | stat | Seeder | Splash radius +10, so its ground is wider. |
 | 39 | `lingering_ground` | Lingering Ground | behaviour | Seeder | Its ground lasts 2 seconds longer. |
@@ -3902,9 +3902,11 @@ Lingering Ground is a behaviour tech with levels, the one exception to R17.12's 
      Otherwise `fire_ticks` becomes 0.
      Standing in two burning grounds is the same as standing in one.
   3. **Frost.** If `frozen_ticks` is above 0 it decreases by 1.
-     Otherwise, if a ground of G has `freezes`: `frost_ticks` increases by 1, and when it reaches 30 it becomes 0 and `frozen_ticks` becomes 30.
-     The 30 ticks of standing are the author's number, halved with the ground's time so that a ground of 2 seconds can freeze a unit that stays on it.
+     Otherwise, if a ground of G has `freezes`: `frost_ticks` increases by 1, and when it reaches 45 it becomes 0 and `frozen_ticks` becomes 23 (treemom: "freeze can occur after 1.5 seconds, and lasts .75 seconds"; 0.75 seconds is 22.5 ticks, rounded up).
      Otherwise `frost_ticks` becomes 0.
+- **The last tick counts (treemom: "2s of ground time would cause the 1s freeze at the end, as the final tick should still reach the frozen status").** A ground with `ticks_left` = n is seen by step 4 in exactly n ticks, the last of them the tick at whose end it is removed, so a unit that stands on it for its whole time has its counters raised n times.
+  A count that needs as many ticks as the ground lasts is therefore reached on the ground's last tick: a burning ground of 60 ticks deals its fourth 20 on that tick, and a freeze that needed 60 ticks of standing would begin on it.
+  `frozen_ticks` and its count-down do not need the ground, so a freeze that begins on a ground's last tick runs its full time after the ground is gone.
 - **R17.20 Frozen.** A unit whose `frozen_ticks` is above 0 does not move in step 3 (separation and walls still move it), is not in the list of attackers of R8.11, launches no canister and intercepts no rocket; its timers run, it can be targeted and damaged, and its barrier still absorbs.
 - **R17.21 Damage to one's own side.** When a unit takes ground damage from a unit of its own team, the amount removed counts for the victim's `damage_soaked` only: the Seeder's `damage_dealt` and `kills` do not change, it is not added to the victim's `damagers`, and a death by it gives no experience to anyone (R17.8, with w = 0) and is not an enemy's kill for Scavenge.
   Ground damage to an enemy counts as any damage does.
@@ -3997,7 +3999,7 @@ Their mark is "Third", the third milestone.
 | AC94 | Third | For a Build screen state with enemy packs known, the first targets of R17.16 equal the targets the battle's units hold after its first tick when the enemy adds no pack; each unit is drawn facing its target. | UI17 |
 | AC95 | Playtest | The info box in the lower right corner shows a pack's level, experience, stats with icons, damage and kills and its techs as tiles; a level and a tech level can be bought from it with the mouse and with the keyboard; an opponent's pack shows their techs; a selected pack draws arrowed lines to the packs it aims at. | UI16, UI17 |
 | AC96 | Third | `mech-harness balance` passes the counter checks of section 17.11, and its reports before and after the milestone's numbers are in package 52's pull request. | UN21, UN25 |
-| AC97 | Third | A Seeder's canister lands where its target stood when it was fired and lays ground for 60 ticks, 120 with Lingering Ground, within 40 of that point, 50 with Wide Canisters: a unit of either team standing in it moves at half speed; with Incendiary Canisters it loses 20 each 15 ticks it stands there, in one disc or in two; with Cryo Canisters it is frozen for 30 ticks after each 30 ticks it stands there, and neither moves nor attacks while frozen. The Seeder earns no experience and no kill from its own team's units. | UN26 |
+| AC97 | Third | A Seeder's canister lands where its target stood when it was fired and lays ground for 60 ticks, 120 with Lingering Ground, within 40 of that point, 50 with Wide Canisters: a unit of either team standing in it moves at half speed; with Incendiary Canisters it loses 20 each 15 ticks it stands there, in one disc or in two; with Cryo Canisters it is frozen for 23 ticks after each 45 ticks it stands there, and neither moves nor attacks while frozen. The Seeder earns no experience and no kill from its own team's units. A unit that stands on a burning ground of 60 ticks for all of its time loses 80, the last 20 on the ground's last tick; a unit whose 45th tick of standing on freezing ground is that ground's last tick is frozen for the full 23 ticks after the ground is gone. | UN26 |
 | AC98 | Third | With seeds chosen by hand from R6.24, a Seeder with three enemies in range fires at the one the draw names, not the nearest; with Twin Launch it fires a second canister at another of them, and one canister when only one enemy is in range. | UN26 |
 
 ### 17.13 Build plan
