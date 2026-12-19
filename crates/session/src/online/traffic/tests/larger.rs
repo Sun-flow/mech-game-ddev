@@ -15,19 +15,7 @@ use sim::rules::is_banned;
 
 use super::*;
 use crate::match_flow::ban_vote;
-use crate::support::VERSION;
-
-/// An AI's seat as the host's `Lobby` shows it: its made-up name, a team
-/// entry, and READY whatever happens (section 10.3).
-fn ai(slot: u8, name: &str, colour: u8) -> Seat {
-    Seat {
-        slot,
-        kind: SeatKind::Ai,
-        name: name.to_string(),
-        colour,
-        ready: true,
-    }
-}
+use crate::support::{VERSION, ai_seat};
 
 /// The seat in `slot` of the lobby as `client` shows it.
 fn seat(table: &Table, client: usize, slot: u8) -> Seat {
@@ -90,12 +78,12 @@ fn r16_9_the_host_puts_an_ai_in_any_empty_seat_and_takes_it_out_again() {
     for client in 0..2 {
         assert_eq!(
             seat(&table, client, 5),
-            ai(5, "Anvil", 3),
+            ai_seat(5, "Anvil", 3),
             "client {client}"
         );
         assert_eq!(
             seat(&table, client, 2),
-            ai(2, "Bastion", 4),
+            ai_seat(2, "Bastion", 4),
             "client {client}"
         );
     }
@@ -120,9 +108,9 @@ fn r16_9_the_host_puts_an_ai_in_any_empty_seat_and_takes_it_out_again() {
     // "The first name ... that no seat of the lobby holds": Anvil is free
     // again, and so is colour 3.
     add_ai(&mut table, 7);
-    assert_eq!(seat(&table, 1, 7), ai(7, "Anvil", 3));
+    assert_eq!(seat(&table, 1, 7), ai_seat(7, "Anvil", 3));
     add_ai(&mut table, 3);
-    assert_eq!(seat(&table, 1, 3), ai(3, "Cinder", 5));
+    assert_eq!(seat(&table, 1, 3), ai_seat(3, "Cinder", 5));
 
     // The people's seats and ready flags are as they were.
     assert_eq!(seat(&table, 0, 0).kind, SeatKind::Person);
@@ -211,7 +199,7 @@ fn r16_9_a_joiner_takes_the_lowest_empty_seat_never_an_ais() {
     table.join(joiner, &invite, "Player 4");
     assert_eq!(table.lobby(joiner).map(|(slot, _)| slot), Some(Slot(3)));
     assert_eq!(seat(&table, 0, 3).kind, SeatKind::Person);
-    assert_eq!(seat(&table, 0, 1), ai(1, "Anvil", 2));
+    assert_eq!(seat(&table, 0, 1), ai_seat(1, "Anvil", 2));
 
     for slot in 5..SEATS {
         add_ai(&mut table, slot);

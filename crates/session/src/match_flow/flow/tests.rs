@@ -17,9 +17,8 @@ use protocol::match_file::{
     encode_match_file,
 };
 use protocol::message::{
-    AiBuilder, BattleSpeed, Commit, Continue, Digest, Lobby, LobbyState, MatchSettings, Phase,
-    PhaseKind, Rematch, Reveal, Seat, SeatKind, SetColour, SetReady, Speed, Start, Surrender,
-    Welcome,
+    BattleSpeed, Commit, Continue, Digest, Lobby, LobbyState, Phase, PhaseKind, Rematch, Reveal,
+    Seat, SeatKind, SetColour, SetReady, Speed, Start, Surrender, Welcome,
 };
 use protocol::plan::encode_round_plan;
 use protocol::{GameEvent, MatchFile, MatchId, Message, Nonce, StateDigest};
@@ -38,7 +37,7 @@ use crate::draft::DraftEdit;
 use crate::match_flow::{advance, match_file};
 use crate::output::Output;
 use crate::session::{Session, SessionConfig};
-use crate::support::{CountingSource, buy, in_duel_zone, nonce_at};
+use crate::support::{CountingSource, PLAIN, buy, empty_seat, in_duel_zone, nonce_at, person_seat};
 use crate::view::{
     BuildStage, Confirmation, DamageRow, MatchEnd, MatchView, PackDamage, PhaseView, Place,
     PlayMode, PlayerRoundStatistics, ResultClock, RoundStatistics,
@@ -57,27 +56,10 @@ const RESULT_MS: u64 = FLOW_CONSTANTS.result_screen_ms as u64;
 fn lobby_of_two() -> LobbyState {
     LobbyState {
         layout: 0,
-        settings: MatchSettings {
-            walls: 0,
-            draft_ban: false,
-            ai_builder: AiBuilder::Random,
-            ..MatchSettings::online_start()
-        },
+        settings: PLAIN,
         seats: vec![
-            Seat {
-                slot: 0,
-                kind: SeatKind::Person,
-                name: "Player 1".to_string(),
-                colour: 1,
-                ready: true,
-            },
-            Seat {
-                slot: 1,
-                kind: SeatKind::Person,
-                name: "Player 2".to_string(),
-                colour: 2,
-                ready: true,
-            },
+            person_seat(0, "Player 1", 1, true),
+            person_seat(1, "Player 2", 2, true),
         ],
     }
 }
@@ -1934,17 +1916,6 @@ fn lobby_shown(client: &Client) -> (LobbyState, Slot, PlayMode, Result<(), Start
     }
 }
 
-/// A seat nobody sits in (section 7.2): no name, colour 0.
-fn empty_seat(slot: u8) -> Seat {
-    Seat {
-        slot,
-        kind: SeatKind::Empty,
-        name: String::new(),
-        colour: 0,
-        ready: false,
-    }
-}
-
 /// Section 7.3, Hosting: "the client starts a session, opens the lobby with
 /// the host in seat 0". The duel layout has two seats, so the other is
 /// empty, and Start waits for it (section 10.3). Opening it says nothing on
@@ -1959,22 +1930,8 @@ fn section_7_3_hosting_opens_the_lobby_with_the_host_in_seat_0() {
         lobby,
         LobbyState {
             layout: LayoutId::Duel as u8,
-            settings: MatchSettings {
-                walls: 0,
-                draft_ban: false,
-                ai_builder: AiBuilder::Random,
-                ..MatchSettings::online_start()
-            },
-            seats: vec![
-                Seat {
-                    slot: 0,
-                    kind: SeatKind::Person,
-                    name: "Player 1".to_string(),
-                    colour: 1,
-                    ready: false,
-                },
-                empty_seat(1),
-            ],
+            settings: PLAIN,
+            seats: vec![person_seat(0, "Player 1", 1, false), empty_seat(1)],
         }
     );
     assert_eq!(lobby.seats.len(), layout(LayoutId::Duel).seats.len());

@@ -24,7 +24,7 @@ use protocol::match_file::{
     AttemptStatus, FileAttempt, FileEndReason, FilePlan, FileRound, FileSeat, MatchOutcome, NOBODY,
     OutReason, decode_match_file, encode_match_file,
 };
-use protocol::message::{AiBuilder, BattleSpeed, MatchSettings, PhaseKind, Seat, SeatKind};
+use protocol::message::{AiBuilder, BattleSpeed, MatchSettings, PhaseKind, SeatKind};
 use protocol::plan::{decode_round_plan, encode_ban_list, encode_round_plan};
 use protocol::{Commitment, EventContext, EventLevel, GameEvent, MatchFile, MatchId, StateDigest};
 use session::draft::{DraftEdit, EditRefusal};
@@ -47,7 +47,7 @@ use sim::{
     BattleState, Fx, LayoutId, MatchState, RoundPlan, Slot, TeamId, UnitId, UnitKind, Vec2,
     WallLayoutId,
 };
-use support::{CountingSource, VERSION, buy, digest_of, drawn, nonce_at};
+use support::{CountingSource, VERSION, ai_seat, buy, digest_of, drawn, nonce_at, person_seat};
 
 // ---------------------------------------------------------------------------
 // The fake clock, the fixed random source and a session that is driven by
@@ -382,22 +382,7 @@ fn section_4_3_play_against_the_ai_opens_the_lobby_with_the_ai_in_the_second_sea
     assert_eq!(lobby.lobby.settings, PLAIN);
     assert_eq!(
         lobby.lobby.seats,
-        vec![
-            Seat {
-                slot: 0,
-                kind: SeatKind::Person,
-                name: "Player 1".to_string(),
-                colour: 1,
-                ready: false,
-            },
-            Seat {
-                slot: 1,
-                kind: SeatKind::Ai,
-                name: "Anvil".to_string(),
-                colour: 2,
-                ready: true,
-            },
-        ]
+        vec![person_seat(0, "Player 1", 1, false), ai_seat(1, "Anvil", 2)]
     );
     // Section 10.3, "Not all ready".
     assert_eq!(lobby.start, Err(StartBlocked::NotAllReady));
@@ -2206,22 +2191,7 @@ fn r7_16_a_rematch_returns_to_the_lobby_with_the_same_seats_colours_and_settings
     assert_eq!(lobby.lobby.settings, settings);
     assert_eq!(
         lobby.lobby.seats,
-        vec![
-            Seat {
-                slot: 0,
-                kind: SeatKind::Person,
-                name: "Player 1".to_string(),
-                colour: 6,
-                ready: false,
-            },
-            Seat {
-                slot: 1,
-                kind: SeatKind::Ai,
-                name: "Anvil".to_string(),
-                colour: 2,
-                ready: true,
-            },
-        ]
+        vec![person_seat(0, "Player 1", 6, false), ai_seat(1, "Anvil", 2)]
     );
     assert_eq!(lobby.start, Err(StartBlocked::NotAllReady));
 

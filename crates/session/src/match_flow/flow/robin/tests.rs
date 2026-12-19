@@ -21,22 +21,10 @@ use super::super::{Stage, open_online_lobby_on, receive, round_robin, settle_rou
 use crate::command::Command;
 use crate::draft::DraftEdit;
 use crate::match_flow::{board_result, boards_created_from, create_board, match_file};
-use crate::random::RandomSource;
 use crate::report::{ReportRequest, rerun};
 use crate::session::{Session, SessionConfig};
+use crate::support::CountingSource;
 use crate::view::{PhaseView, Place, RoundBoards};
-
-/// A random source that counts up from `0` (R5.3).
-struct CountingSource(u8);
-
-impl RandomSource for CountingSource {
-    fn fill(&mut self, bytes: &mut [u8]) {
-        for byte in bytes {
-            *byte = self.0;
-            self.0 = self.0.wrapping_add(1);
-        }
-    }
-}
 
 /// The session with its fake clock and everything its updates returned.
 struct Rig {

@@ -28,7 +28,7 @@ use protocol::invite::{encode_invite, parse_invite};
 use protocol::match_file::{AttemptStatus, FileEndReason, MatchOutcome, OutReason};
 use protocol::message::{
     self as wire, AiBuilder, BattleSpeed, GoneReason, LobbyState, MatchSettings, PhaseKind,
-    RefuseReason, Seat, SeatKind, encode_message,
+    RefuseReason, Seat, encode_message,
 };
 use protocol::plan::encode_round_plan;
 use protocol::report::report_file_name;
@@ -45,8 +45,8 @@ use sim::data::rule_constants;
 use sim::{LayoutId, PlannedPack, RoundPlan, Slot, TeamId, UnitId, UnitKind};
 
 use support::{
-    FRAME_MS, LOSSY, SLOW, Seeded, Table, VERSION, Wire, config, first_phase, fixed_delay, in_zone,
-    late_events, life_points, run_alive, types,
+    FRAME_MS, LOSSY, PLAIN, SLOW, Seeded, Table, VERSION, Wire, config, empty_seat, first_phase,
+    fixed_delay, in_zone, late_events, life_points, person_seat, run_alive, types,
 };
 
 /// Another game version than [`VERSION`], whatever the build's version is,
@@ -64,15 +64,6 @@ const NONE: net::DelayModel = fixed_delay(0);
 /// The Result screen's 10 s (Q325), in milliseconds.
 const RESULT_MS: u64 = session::FLOW_CONSTANTS.result_screen_ms as u64;
 
-/// The settings a lobby opens with: no walls, no draft/ban, the random
-/// builder.
-const PLAIN: MatchSettings = MatchSettings {
-    walls: 0,
-    draft_ban: false,
-    ai_builder: AiBuilder::Random,
-    ..MatchSettings::online_start()
-};
-
 /// The plain settings with draft/ban on.
 const WITH_BANS: MatchSettings = MatchSettings {
     walls: 0,
@@ -80,28 +71,6 @@ const WITH_BANS: MatchSettings = MatchSettings {
     ai_builder: AiBuilder::Random,
     ..MatchSettings::online_start()
 };
-
-/// A seat a person sits in.
-fn person(slot: u8, name: &str, colour: u8, ready: bool) -> Seat {
-    Seat {
-        slot,
-        kind: SeatKind::Person,
-        name: name.to_string(),
-        colour,
-        ready,
-    }
-}
-
-/// An empty seat: no name and colour 0 (section 7.2).
-fn empty(slot: u8) -> Seat {
-    Seat {
-        slot,
-        kind: SeatKind::Empty,
-        name: String::new(),
-        colour: 0,
-        ready: false,
-    }
-}
 
 /// The lobby of a duel with `settings` and these two seats.
 fn duel_lobby(settings: MatchSettings, seats: [Seat; 2]) -> LobbyState {
@@ -117,8 +86,8 @@ fn joined_lobby(ready: bool) -> LobbyState {
     duel_lobby(
         PLAIN,
         [
-            person(0, "Player 1", 1, ready),
-            person(1, "Player 2", 2, ready),
+            person_seat(0, "Player 1", 1, ready),
+            person_seat(1, "Player 2", 2, ready),
         ],
     )
 }
@@ -399,7 +368,7 @@ fn section_7_3_hosting_opens_the_lobby_with_the_host_in_seat_0_and_shows_the_inv
             assert_eq!(view.local_slot, Slot(0));
             assert_eq!(
                 *view.lobby,
-                duel_lobby(PLAIN, [person(0, "Player 1", 1, false), empty(1)])
+                duel_lobby(PLAIN, [person_seat(0, "Player 1", 1, false), empty_seat(1)])
             );
             assert_eq!(view.start, Err(StartBlocked::SeatsNotFilled));
         }
@@ -575,8 +544,8 @@ fn r7_6_welcome_gives_the_lowest_empty_slot_and_the_lowest_free_colour() {
     let lobby = duel_lobby(
         PLAIN,
         [
-            person(0, "Player 1", 2, false),
-            person(1, "Player 2", 1, false),
+            person_seat(0, "Player 1", 2, false),
+            person_seat(1, "Player 2", 1, false),
         ],
     );
     assert_eq!(
@@ -611,7 +580,7 @@ fn r7_6_an_empty_name_becomes_player_and_the_slot_number_plus_1() {
     wire.hello(" \u{0} ");
     table.step(FRAME_MS);
     let (_, lobby) = table.lobby(host).expect("the lobby");
-    assert_eq!(lobby.seats[1], person(1, "Player 2", 2, false));
+    assert_eq!(lobby.seats[1], person_seat(1, "Player 2", 2, false));
 }
 
 /// R7.6: "Refuse 1 if game_version differs from its own ... After a Refuse
@@ -639,7 +608,7 @@ fn r7_6_refuse_1_when_the_game_version_differs() {
     );
     assert_eq!(wire.closed_with(), Some(0));
     let (_, lobby) = table.lobby(host).expect("the lobby");
-    assert_eq!(lobby.seats[1], empty(1));
+    assert_eq!(lobby.seats[1], empty_seat(1));
 }
 
 /// Section 7.3, failures: "Refuse 1 ...: 'The host is on version X and you
@@ -945,7 +914,7 @@ fn section_7_3_the_host_refuses_another_protocol_version_and_closes_with_code_2(
     );
     assert_eq!(wire.closed_with(), Some(2));
     let (_, lobby) = table.lobby(host).expect("the lobby");
-    assert_eq!(lobby.seats[1], empty(1));
+    assert_eq!(lobby.seats[1], empty_seat(1));
 }
 
 /// Section 7.3, "A different protocol version": "A joiner that receives a
@@ -1198,7 +1167,7 @@ fn section_7_3_the_host_empties_the_seat_of_a_joiner_that_left() {
         table.lobby(0),
         Some((
             Slot(0),
-            duel_lobby(PLAIN, [person(0, "Player 1", 1, false), empty(1)])
+            duel_lobby(PLAIN, [person_seat(0, "Player 1", 1, false), empty_seat(1)])
         ))
     );
     assert!(
@@ -1279,7 +1248,7 @@ fn section_7_6_a_closed_connection_in_the_lobby_empties_the_seat() {
         table.lobby(0),
         Some((
             Slot(0),
-            duel_lobby(PLAIN, [person(0, "Player 1", 1, false), empty(1)])
+            duel_lobby(PLAIN, [person_seat(0, "Player 1", 1, false), empty_seat(1)])
         ))
     );
     assert!(table.clients[0].wrote(&EventKind::ConnectionLost {
@@ -1301,7 +1270,7 @@ fn section_7_6_silence_of_30_s_in_the_lobby_closes_the_connection() {
     assert_eq!(table.lobby(0), Some((Slot(0), joined_lobby(false))));
     table.run(500, 3_000);
     let (_, lobby) = table.lobby(0).expect("the lobby");
-    assert_eq!(lobby.seats[1], empty(1));
+    assert_eq!(lobby.seats[1], empty_seat(1));
     assert!(table.clients[0].wrote(&EventKind::ConnectionLost {
         player: Some(Slot(1)),
         reason: ConnectionLostReason::Silent,
@@ -3456,7 +3425,7 @@ fn r7_19_a_first_message_that_is_not_hello_closes_the_connection_with_code_1() {
             .any(|event| matches!(event.kind, EventKind::ProtocolError { player: None, .. }))
     );
     let (_, lobby) = table.lobby(host).expect("the lobby");
-    assert_eq!(lobby.seats[1], empty(1));
+    assert_eq!(lobby.seats[1], empty_seat(1));
 }
 
 /// R7.3: bytes that are no message: a wrong start, a reserved byte, an
@@ -3500,7 +3469,7 @@ fn r7_3_bytes_that_are_no_message_close_the_connection_with_code_1() {
         table.step(FRAME_MS);
         assert_eq!(wire.closed_with(), Some(1), "{bytes:?}");
         let (_, lobby) = table.lobby(0).expect("the lobby");
-        assert_eq!(lobby.seats[1], empty(1));
+        assert_eq!(lobby.seats[1], empty_seat(1));
     }
 }
 
@@ -3566,7 +3535,7 @@ fn r7_19_protocol_errors_of_a_seated_client_in_the_lobby() {
             table.lobby(0),
             Some((
                 Slot(0),
-                duel_lobby(PLAIN, [person(0, "Player 1", 1, false), empty(1)])
+                duel_lobby(PLAIN, [person_seat(0, "Player 1", 1, false), empty_seat(1)])
             )),
             "{message:?}"
         );

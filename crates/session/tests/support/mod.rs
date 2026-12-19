@@ -23,7 +23,8 @@ use protocol::hash::state_digest;
 use protocol::invite::parse_invite;
 use protocol::match_file::AttemptStatus;
 use protocol::message::{
-    self as wire, LobbyState, MatchSettings, PhaseKind, decode_message, encode_message,
+    self as wire, AiBuilder, LobbyState, MatchSettings, PhaseKind, Seat, SeatKind, decode_message,
+    encode_message,
 };
 use protocol::{
     CloseCode, GameEvent, MatchFile, MatchId, Message, MessageType, Nonce, StateDigest,
@@ -123,6 +124,50 @@ pub fn digest_of(battle: &BattleState) -> StateDigest {
 /// at the free spot nearest the zone's centre (R8.25).
 pub fn buy(kind: UnitKind) -> Command {
     Command::Draft(DraftEdit::Buy { kind })
+}
+
+/// The match settings most tests play with: no walls, no draft/ban, the
+/// random builder, and every other setting as an online lobby starts
+/// (section 4.4).
+pub const PLAIN: MatchSettings = MatchSettings {
+    walls: 0,
+    draft_ban: false,
+    ai_builder: AiBuilder::Random,
+    ..MatchSettings::online_start()
+};
+
+/// Section 7.2: a seat a person sits in.
+pub fn person_seat(slot: u8, name: &str, colour: u8, ready: bool) -> Seat {
+    Seat {
+        slot,
+        kind: SeatKind::Person,
+        name: name.to_string(),
+        colour,
+        ready,
+    }
+}
+
+/// An AI's seat as a lobby shows it: its made-up name, a team entry, and
+/// READY whatever happens (section 10.3).
+pub fn ai_seat(slot: u8, name: &str, colour: u8) -> Seat {
+    Seat {
+        slot,
+        kind: SeatKind::Ai,
+        name: name.to_string(),
+        colour,
+        ready: true,
+    }
+}
+
+/// A seat nobody sits in (section 7.2): no name, colour 0.
+pub fn empty_seat(slot: u8) -> Seat {
+    Seat {
+        slot,
+        kind: SeatKind::Empty,
+        name: String::new(),
+        colour: 0,
+        ready: false,
+    }
 }
 
 /// The config of a test session on [`VERSION`].
