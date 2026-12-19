@@ -3060,6 +3060,8 @@ Nothing here is started until treemom opens the next milestone.
 - Other languages; screen-reader support.
 - Signed Windows builds; macOS, web and ARM builds.
 - Play on a local network without the internet; short typed room codes; spectators.
+- A unit with a beam that sweeps along a line on the ground and damages what it passes over, as an original design (treemom, Q345, 2026-12-18).
+- Tech trees, in which one branch closes another; a kind that only lays ground effects, if Q359 is answered so.
 - In a match of three or more players, a player who is out may keep watching, with a full view of every other player during the build phase, or leave to their own Game over screen, which shows the match so far and leads back to the main menu (Q77).
 - The game uploading feedback reports itself, to a server of ours, in place of the player attaching the file (treemom's note on Q226).
 - Old backlog ideas listed at the end of `context/legacy.md`.
@@ -3605,3 +3607,429 @@ The second milestone is built as packages 37 to 44, on the rules of section 15.6
 | 44 | Harness, benchmark and golden scenarios for both modes; the second-milestone review with four machines | `harness`, `bench`, repository | 9.3, 13.5, 13.8, 16.9, 16.10 | 43 | Deep |
 
 Packages 37, 38 and 42 run side by side, then 39, then 40 and 41 side by side, then 43 and 44. treemom chose to build both modes side by side (Q251).
+
+## 17. The third milestone: playtest 2
+
+This section belongs to the **third milestone**, which treemom opened on 2026-12-16 with her list after the second playtest (brief B0.13).
+It is not built until it is merged.
+It is written from her answers to Q338 to Q360 (A145 to A154 and A159), each named where it applies; everything outside this section that it does not change holds as written.
+
+**How this section meets the rest of the spec.** Sections 4 to 13 describe the game as it is built today, and a test compares section 12 with the data tables.
+Each package of section 17.13 therefore moves the numbers and rules it builds from this section into the sections they belong to (12.1 to 12.4, 8, 10, 13), in its own pull request, in a commit before its code.
+Until a package has done so, this section is the law for what it changes, and the older text is the law for the game as built.
+
+All of its numbers that are marked "measured" were run with `mech-harness balance` before they were proposed; the others are first numbers from arithmetic, measured by package 52 before the milestone is released (`context/balance/README.md`).
+
+### 17.1 Changed numbers of the existing kinds
+
+Rows of section 12.1 (A145, A147):
+
+| Kind | Stat | Old | New | Source |
+| --- | --- | --- | --- | --- |
+| Chaff | HP | 100 | 150 | Q338 |
+| Sentinel | Damage | 100 | 85 | Q338 |
+| Sentinel | Splash radius | 20 | 12 | Q341 |
+| Bruiser | Splash radius | 25 | 15 | Q341 |
+| Berserker | Damage | 200 | 135 | Q340 |
+| Berserker | Attacks/s | 1.0 | 1.5 | Q340 |
+| Berserker | Splash radius | 12 | 0 | Q340 |
+| Striker | Range | 200 | 160 | Q344 |
+| Striker | Move speed | 120 | 140 | Q344 |
+| Ranger | Damage | 200 | 170 | Q344 |
+| Sniper | Projectile | laser | instant | Q339 |
+| Sniper | Projectile speed | 1100 | 0 | Q339 |
+
+The Splash tech (section 12.3, tech 3; Q342) no longer adds 15 for every kind:
+
+| Kind | Splash tech, first level |
+| --- | --- |
+| Sentinel, Bruiser | splash radius + 10 |
+| Berserker | splash radius = 12 |
+| Artillery | splash radius + 15 |
+
+The Berserker's is a set value because two units never stand nearer than 10.5 (two Chaff, the separation distance of section 12.4), so a radius below that reaches nobody.
+
+**The breakpoints these numbers are chosen for (Q338).** Hits needed to kill one Chaff, at 150 HP and at 180 HP with Hardened Frame, for the unit the attack is aimed at:
+
+| Attacker | Damage | Chaff, 150 HP | Chaff with Hardened Frame, 180 HP |
+| --- | --- | --- | --- |
+| Sentinel | 85 | 2 | 3 |
+| Berserker | 135 | 2 | 2 |
+| Berserker with High-Caliber | 155.25 | 1 | 2 |
+| Bruiser | 160 | 1 | 2 |
+| Bruiser with High-Caliber | 184 | 1 | 1 |
+| Echo (section 17.4) | 160 | 1 | 2 |
+| Echo with High-Caliber | 184 | 1 | 1 |
+| Dragoon | 180 | 1 | 1 |
+| Artillery | 450 | 1 | 1 |
+
+A change to any number in this table, or to Chaff's HP or Hardened Frame, is checked against it, and the table changes with it.
+
+- **R17.1 Melee splash deals less to the units around the target (Q353).** In R8.11 sub-step 3, every unit other than t that a melee attack's splash reaches takes x x 7/10 (R6.10), not x; Cleave and armour apply to that amount as before.
+  The splash of a projectile and of a burst (R8.8) is unchanged: every unit it reaches takes the projectile's full damage.
+  So a Bruiser's swing of 160 kills the Chaff it is aimed at and takes 112 from each Chaff around it, which then need a second swing; the breakpoint table above holds for the unit aimed at.
+
+Measured on `main` at `f0c35a6`, with Chaff at 150 HP, the Berserker at 135 damage, 1.5 attacks per second and splash radius 12, the Sentinel's and Bruiser's radii above, and a Splash tech of + 8: the worth of Chaff per 100 gold went from -1.3 to +0.9, the Sentinel's from 2.3 to 1.0, the Bruiser's from 0.2 to -0.8, the Berserker's from 1.1 to 0.7; with the Striker's row as well, the Striker's from 2.8 to 1.8.
+The Sentinel's damage of 85, the Berserker's splash of 0, the Splash tech's values and R17.1 were not in that run.
+
+### 17.2 The Sniper's instant shot
+
+- **R17.2 (Q339, A146).** A kind whose projectile is "instant" is ranged (it is not "none"), and creates no projectile.
+  In R8.11 sub-step 4, for attacker u with such a kind and target t: if t died earlier in this step, nothing more happens (the cooldown is spent).
+  Otherwise let S be the segment from u's position to t's position.
+  1. **Barrier.** If S touches the barrier disc (R8.8) of any enemy unit of u that has a barrier, t's own included, the barrier whose unit is nearest to u (lower ID on a tie) absorbs x as R8.9 says, Reflective Barrier included, and nothing more happens.
+  2. **Evasion.** Otherwise, if t is a Scout whose owner has Evasion, make the 25% roll of R8.8; on success nothing more happens.
+  3. **Hit.** Otherwise t takes x from u (R8.12), ignoring armour if u's owner has Armour Pierce for u's kind.
+  Units between u and t are not touched, and no wall test is made: the attack already needed line of sight to t (R8.11).
+- The simulation emits a `Shot` event (attacker, the point where the shot ended: t's position, or the centre of the barrier unit that absorbed it) beside its `Hit` events, for `render` only.
+- **Look.** A line 2 pixels wide from the attacker to that point, in the attacker's team colour, drawn for 150 ms; with reduced motion on it is drawn for the same time without fading.
+- The Sniper's row in the Units guide and the shop reads "instant" where a projectile speed would stand.
+
+### 17.3 The Ranger's pass-through shot
+
+- **R17.3 (Q344, A147).** Every Ranger's projectile is created with `pierce_left` = 1, and with 3 when its owner has Pierce for the Ranger (the tech now adds two more units; section 12.3's text for Pierce becomes "Each shot can pass through two more units").
+  In R8.8 step 3, when a projectile hits a unit and continues because `pierce_left` was above 0, its `damage` becomes `damage` x 7/10 (R6.10) before it goes on.
+  So a Ranger's shot of 170 deals 170 to the first unit it hits, 119 to the second, and with Pierce 83.3 and 58.31 to the third and fourth (treemom: "pierce shots should deal 70% damage, stacking as it passes through multiple targets").
+  A dodge by Evasion is not a hit: it uses no `pierce_left` and does not lower the damage.
+
+### 17.4 The Echo
+
+A fourteenth kind (Q343, Q354, Q355, A148): a ranged kind whose slow shot bursts over an area.
+It is meant to beat Chaff and Skirmishers and to lose to Strikers, Dragoons and Berserkers at equal gold.
+Its number is 13, after the Interceptor, in every table and list ordered by kind: sections 6.5, 7.2, 8.12, 10.15, 12.1 to 12.3 and 12.9; the Seeder of section 17.9 is number 14.
+"The 13 kinds" reads "the 15 kinds" throughout, and the range a `kind` field allows becomes 0 to 14.
+
+Its row of section 12.1:
+
+| Kind | HP | Damage | Range | Min range | Attacks/s | Projectile | Projectile speed | Move speed | Radius | Armour | Splash radius | Barrier radius | Barrier HP |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Echo | 700 | 160 | 280 | 0 | 0.4 | pulse | 250 | 75 | 12 | 0 | 15 | 0 | 0 |
+
+The splash radius is treemom's answer to Q354: "15 radius".
+With a fresh pack of 18 Chaff standing 12.5 apart in 3 rows of 6, a burst on a front-row unit reaches 4 of them and one on a middle-row unit 5 (at radius 25 it would be 9 and 11, at 30, 13 and 15).
+
+Its row of section 12.2:
+
+| Pack | Kind | Rows | Columns | Size | Cost | Tier | Unit value | Spacing | Width | Height |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Echoes | Echo | 1 | 2 | 2 | 200 | 2 | 100 | 30 | 54 | 24 |
+
+Its techs, six: Range, Armour, Hardened Frame, High-Caliber, Slow Shells and Aftershock.
+Range, Hardened Frame, High-Caliber and Slow Shells each gain the Echo in their "Applies to" column.
+
+- **R17.4 The pulse.** The pulse is projectile kind 4.
+  It follows R8.8 as written: it hits the first enemy unit its path touches and its splash lands around the point of the hit; if its flight ends without a hit it bursts where it ends, as the Artillery's shell does (the remark in R8.8 that only the shell has splash no longer holds).
+  It is not a rocket, so Interceptors do not shoot it down (R8.7).
+- **R17.5 Aftershock (tech 32, behaviour, Echo; treemom: "a second blast, 1 second after impact of the shot, in the same AOE that the original shot exploded").** When a pulse whose attacker's owner has Aftershock lands its splash, by a hit or at the end of its flight, a delayed blast is created at the point the splash was centred on (c or b of R8.8), with `ticks_left` = 30, the pulse's `splash_radius`, `slows` and attacker, and `damage` = the pulse's `damage` x 1/2 (Q355).
+  A pulse removed by a wall or absorbed by a barrier creates none.
+  Delayed blasts are a list of the battle state after the projectiles, in the order they were created: `team` (`u8`), `attacker` (`u32`), `pos` (2 x `Fx`), `ticks_left` (`u16`), `damage` (`Fx`), `splash_radius` (`Fx`), `slows` (`u8`).
+  At the end of step 7 of the tick, for each delayed blast in list order: `ticks_left` decreases by 1; at 0, every living enemy of its team within `splash_radius` of `pos` takes `damage` from the attacker, in ID order, with armour and `slows` applying as for a burst, and the blast is removed.
+  A blast created in this tick's step 7 is counted down from the next tick.
+  The battle is not over (R8.15) while a delayed blast exists.
+- **Look (section 12.9).** The Echo is a filled circle of radius r / 2 inside a ring of outer radius r and width r / 6; it has no front, as the Scout's ring has none, and differs from it by its filled centre.
+  A pulse is a ring of radius 4, never smaller than 3 pixels.
+  A delayed blast shows a thin ring at its radius that closes to its centre over the second it waits (with reduced motion: a still ring), then the splash ring of section 12.9.
+- **The Units guide (section 10.15)** gains the Echo: summary "A slow shot that bursts over an area."; how it is played: "Clears swarms from behind a front line. Its shot is weak against anything sturdy, and it fires only once every two and a half seconds, so fast units that reach it win."
+  The summaries and texts of the Striker, Ranger, Berserker, Sniper and Chaff are revised with their rules by the packages that change them, and treemom reads them in those pull requests.
+- **The AI (R8.33).** The Echo's category is ranged.
+
+### 17.5 Levels and experience
+
+treemom (B0.13): "units should be able to "level up" after gaining experience from killing other units. each pack should have an XP threshold that, when it reaches it, allows an upgrade for it to be purchased (repeat the cost of deploying the unit). By leveling up a unit, hp and damage should double, while all other values remain the same. Units that have armor should gain their base armor value again, as well. [...] Xp to level = base xp threshold * (lvl^2). Xp given on kill = base xp given * lvl."
+Decision A149, from Q346 to Q348.
+
+Numbers for section 12.4, by the tier of a pack (first numbers; treemom: "come up with provisional numbers based on tier, and we can assess units in particular later"):
+
+| Tier | A pack's units give in all, at level 1 | Base threshold |
+| --- | --- | --- |
+| 1 | 360 | 720 |
+| 2 | 720 | 1,440 |
+| 3 | 1,080 | 2,160 |
+
+360 divides by every pack size (18, 12, 6, 4, 3, 2 and 1), so the experience one unit gives is a whole number: a Chaff 20, a Skirmisher 30, a Scout 60, a Sniper 360, a Dragoon 180, a unit of a pack of three of tier 2 240, a unit of a pack of two of tier 2 360 and of tier 3 540.
+
+- **R17.6 What a pack holds.** Each placed pack has a `level` (a whole number, 1 when it is bought) and `xp` (a whole number, 0 when it is bought), part of the match state (R8.17) and kept for the whole match.
+  They follow from the match's inputs like the rest of that state.
+- **R17.7 A levelled unit's stats.** A unit's level is its pack's level when the battle is created (R8.14); a unit spawned by Scavenge has level 1, whatever the level of the pack it counts towards.
+  A unit's stats are those of R8.1 computed from its kind's row with HP, damage and armour each multiplied by its level, and every other value of the row as it is; the owner's techs are then applied as R8.1 says.
+  So a level 2 Sentinel has 4,400 HP, 170 damage and armour 120 before techs, and with Armour 150; a level 3 one 6,600, 255 and 180 (Q347: "the base again per level").
+  Flat amounts in rules and techs (Overwhelm's + 3, Death Throes' 250, Fortify's + 250, barrier HP) do not change with level.
+  The battle state's header keeps each player's effective stats per kind at level 1; each unit gains the field `level` (`u8`), and its maximum HP, damage and armour are those of this rule.
+- **R17.8 Experience from a kill.** Each unit gains the fields `xp_earned` (`u32`, 0 at the start of a battle) and `damagers` (a list of unit IDs in ascending order, empty at the start).
+  Whenever unit v takes damage from unit k and `removed` is above 0 (R8.12; a barrier's absorbing is not damage to a unit), k's ID is added to v's `damagers` if it is not there.
+  When v dies, killed by k, let w = (the experience v's pack gives in all at level 1, by its tier) x v's level / the size of v's pack (section 12.2); for a spawned Chaff the pack is the Chaff pack and the level 1.
+  Let A be v's `damagers` without k, and n its length.
+  If n is 0, k's `xp_earned` increases by w.
+  Otherwise each unit of A gains s = (w / 2) / n, both divisions rounded down, and k gains w - n x s (treemom: "killer gets 50% exp total, then other 50% is divided evenly amongst units that participated in the kill").
+  Dead units earn as living ones do, and a unit that assists earns whichever player owns it, so in a free-for-all two players can share one kill.
+  A death by Death Throes, by Poison or by Burn (section 17.8) has the killer those rules name.
+- **R17.9 Experience into the pack.** After a battle, with the statistics of R8.16, each unit's `xp_earned` is added to its pack's `xp`; a spawned unit's goes to the pack it counts towards.
+  A round that is not verified or not confirmed adds nothing, as its statistics are discarded.
+- **R17.10 Buying a level.** A pack can level while its `xp` is at least its threshold: (the base threshold of its tier) x `level` x `level`.
+  The `RoundPlan` (R8.21) gains `levels`: the packs levelled this round, in purchase order, each named by its `first_unit_id`; a pack may appear more than once.
+  R8.22 checks them after the techs, as a step between 4 and 5: each entry must name a pack the player placed in an earlier round, and that pack must be able to level, counting the entries before it; applying an entry takes the threshold from the pack's `xp` and adds 1 to its `level`.
+  A level costs the pack's cost (section 12.2), each time; step 5 adds the levels' cost to the packs' and the techs'.
+  A level does not count towards the packs per round.
+  It takes effect in the battle of the round it was bought in.
+  Buying a level is an edit of R8.25: it fails only without the gold, and Undo reverts it like any other.
+  There is no highest level.
+  A plan that fails this step is rejected with the reason `level` and the entry's index.
+- **R17.11 What a level does not change (Q348).** A unit's value for the round result (R8.16) is its pack's unit value whatever its level.
+  The army value (R8.26) counts placed packs only, as before.
+- **Worked example.** A level 1 pack of Strikers (tier 2, threshold 1,440) with 1,200 `xp` fights a battle in which one Striker lands the kill on a level 2 Sentinel (w = 720 x 2 / 2 = 720) that four units of other packs had damaged: each of the four earns (720 / 2) / 4 = 90 and the Striker 720 - 360 = 360.
+  The pack then holds 1,560, can level, and after buying the level for 200 gold holds 120 at level 2; its next threshold is 1,440 x 2 x 2 = 5,760, and each of its Strikers now gives 720 x 2 / 3 = 480.
+- **The AI (section 8.12).** Before R8.32, for each of its placed packs in purchase order that can level and whose cost is not more than its gold: it picks one of two at random (R8.31), and on the first it buys the level.
+  The gold left is the G of R8.32.
+
+### 17.6 Tech levels
+
+- **R17.12 (Q349, A150).** The thirteen techs below can each be owned up to three times for a kind, a second and a third purchase being its levels 2 and 3; every other tech stays single.
+  In R8.22 step 4, "the player does not own it for that kind already" becomes "the player owns fewer than its levels for that kind": 3 for these techs, 1 for the rest.
+  Each purchase counts as a tech owned for that kind, so the cost rule is unchanged: 200 + 200 x (techs and tech levels already owned for that kind).
+  Each level is applied in purchase order as R8.1 applies a tech, with the change of its column:
+
+  | Tech | Level 1 | Levels 2 and 3, each |
+  | --- | --- | --- |
+  | Range | attack range + 40 | + 20 |
+  | Armour | armour + 30 | + 15 |
+  | Splash, Sentinel and Bruiser | splash radius + 10 | + 5 |
+  | Splash, Berserker | splash radius = 12 | + 5 |
+  | Splash, Artillery | splash radius + 15 | + 7.5 |
+  | Hardened Frame | maximum HP x 6/5 | x 11/10 |
+  | Overdrive | move speed x 6/5 | x 11/10 |
+  | High-Caliber | damage x 23/20 | x 43/40 |
+  | Rapid Fire | attacks per second + 0.4 | + 0.2 |
+  | Frenzy | attacks per second + 0.5 | + 0.25 |
+  | Expand Barrier | barrier radius + 30 | + 15 |
+  | Blast Radius | splash radius + 25 | + 12.5 |
+  | Fortify | maximum HP + 250, armour + 15 | maximum HP + 125, armour + 7.5 |
+  | Wide Canisters (section 17.9) | splash radius + 10 | + 5 |
+  | Lingering Ground (section 17.9) | a ground's time + 60 ticks | + 30 ticks |
+
+- **The state.** In the battle state's header (section 6.5) the tech mask of a kind is replaced by that kind's tech levels: one `u8` per tech of section 12.3 in table order, 0 for a tech not owned.
+  A behaviour tech applies when its level is 1.
+- **The AI (R8.32).** "The techs for that kind it does not own" becomes "the techs for that kind it can still buy a level of".
+- Trees, in which buying one branch closes another, are not part of this milestone; they belong to the tech redesign pass (section 15.2).
+
+### 17.7 Starting gold
+
+- **R17.13 (Q351, A151).** A match setting, Starting gold: 0, 100 or 200, starting at 100 online and against the AI, shown under "More settings" in the lobby (section 10.3) after Gold per round.
+  Each player starts the match with that much gold instead of 0 (R8.20), so at the values a lobby starts at round 1 has 300 gold, and later rounds grant 400, 600 and so on as before.
+  It is a row of section 4.4 that changes the simulation (plan checking), a field `starting_gold` (`u16`) of the lobby settings (section 7.2), recorded in the match file and remembered with the host's other settings (section 12.11).
+  The balance numbers and the AI builders were measured with 0.
+
+### 17.8 Status effects
+
+Two effects, each given by a tech (Q350, A152; treemom: "give rangers poison and skirmishers burn (as techs), with a chance on hit to apply the status. poison should deal %max hp damage, based on stacks. skirmisher chance should be low, like 30%, and ranger can be around 50%").
+Their strengths and times are treemom's answer to Q356.
+
+| # | Identifier | Name | Type | Applies to | Effect |
+| --- | --- | --- | --- | --- | --- |
+| 33 | `toxin` | Toxin | behaviour | Ranger | Each unit its shot hits has a 50% chance to gain a stack of poison. |
+| 34 | `incendiary_rounds` | Incendiary Rounds | behaviour | Skirmisher | Each hit has a 30% chance to set the unit burning. |
+
+With Aftershock (tech 32) and the Seeder's five (section 17.9) section 12.3 has 39 techs; the Ranger has 7, the Skirmisher 4, the Echo 6, the Seeder 8.
+
+- **R17.14 Applying.** A projectile gains the fields `poisons` and `burns` (`u8` each), 1 when its attacker's owner has Toxin, or Incendiary Rounds, for the attacker's kind.
+  In R8.8 step 3, after a hit's damage and only if the unit hit is still alive: if `poisons`, make a roll of 8,388,608 in 16,777,216 (R6.25), and on success the unit's `poison_stacks` becomes min(5, stacks + 1), its `poison_ticks` 120 and its `poison_by` the attacker's ID; then if `burns`, make a roll of 5,033,165 in 16,777,216, and on success its `burn_ticks` becomes 90 and its `burn_by` the attacker's ID.
+  The rolls are made in that order after any Evasion roll, and for each unit a passing shot hits (R17.3).
+  Splash does not apply either effect.
+- **R17.15 Damage over time.** Each unit gains `poison_stacks` (`u8`), `poison_ticks` (`u16`), `poison_by` (`u32`), `burn_ticks` (`u16`) and `burn_by` (`u32`), all 0 at the start of a battle.
+  In step 4 of the tick, for every living unit in ID order, after its other timers:
+  if `poison_ticks` is above 0 it decreases by 1; if it is then a multiple of 15, the unit takes (its maximum HP x `poison_stacks` / 100) from the unit `poison_by`, ignoring armour; when it reaches 0, `poison_stacks` becomes 0.
+  Then, if the unit is still alive and `burn_ticks` is above 0, it decreases by 1; if it is then a multiple of 15, the unit takes 10 from the unit `burn_by`, ignoring armour.
+  So a stack of poison removes 2% of maximum HP a second for 4 seconds from the newest stack (a Sentinel of 2,200 HP with five stacks loses 220 a second), and a burn 20 a second for 3 seconds; a new burn starts the time again and does not stack.
+  The damage counts for the statistics and the experience of the unit named, alive or not, and a death goes to this tick's death list with that unit as the killer.
+- **Look.** A poisoned unit shows a small downward triangle at the left end of its health bar and a burning one a small upward chevron at the right end, in the light marks colour, so neither relies on colour; the unit card of section 10.6 names them, as "Poison x3" and "Burning".
+
+### 17.9 The Seeder and ground effects
+
+A fifteenth kind (Q357 to Q359, A159), which deals no damage itself: it lobs canisters that leave an effect on the ground.
+treemom: "the goal was to create ground "domain" effects (Such as burning ground that does constant damage to anything standing on top of it, or freezing ground that slows and then periodically freezes units inside of it, etc)"; and on the kind: "give the AOE techs to this unit, instead of Artillery. this unit should shoot at a random enemy in range, rather than just specifically the closest one. give it a tech that allows it to fire a second canister at a second target during each launch."
+"Seeder" is a working name; treemom may change it in this section's pull request or later, and only the text table and this section change with it.
+The Artillery keeps Slow Shells and gains no ground tech.
+
+It stands in the middle of an army, not at its back (treemom: "i think this should be a mid-line unit, not a long long backliner. it should die before things like ranged carries."): its range of 220 lies between the Striker's 160 and the Echo's 280 and the Ranger's 300, so it must stand in front of them to reach.
+
+Its row of section 12.1 (the damage, speeds, radius and ground radius are first numbers):
+
+| Kind | HP | Damage | Range | Min range | Attacks/s | Projectile | Projectile speed | Move speed | Radius | Armour | Splash radius | Barrier radius | Barrier HP |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Seeder | 900 | 0 | 220 | 0 | 0.25 | canister | 250 | 70 | 12 | 0 | 40 | 0 | 0 |
+
+Its attacks per second of 0.25 is one launch every 120 ticks, 4 seconds; its splash radius is the radius of the ground a canister lays.
+Its HP, its rate and its ground's time are treemom's, after seeing it beside the other packs of 200 gold: "lets go with 800 for now, and lengthen the firing time by 1s", then "lets do 900. seeder base duration should be 2s, with a 4s cooldown".
+A pack then has 1,800 HP, as much as the Strikers', and a Seeder survives one Sniper shot of 800.
+A ground lies for 2 of the 4 seconds between launches, so one Seeder keeps ground down half the time, and all the time with the first level of Lingering Ground.
+
+Its row of section 12.2:
+
+| Pack | Kind | Rows | Columns | Size | Cost | Tier | Unit value | Spacing | Width | Height |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Seeders | Seeder | 1 | 2 | 2 | 200 | 2 | 100 | 30 | 54 | 24 |
+
+Its techs, eight: Range, Armour, Hardened Frame, and five of its own (treemom, asked whether it has techs for radius and duration: "yes, add those techs").
+Range and Hardened Frame gain the Seeder in their "Applies to" column.
+
+| # | Identifier | Name | Type | Applies to | Effect |
+| --- | --- | --- | --- | --- | --- |
+| 35 | `incendiary_canisters` | Incendiary Canisters | behaviour | Seeder | Its ground burns: a unit standing on it loses 40 HP a second, ignoring armour. |
+| 36 | `cryo_canisters` | Cryo Canisters | behaviour | Seeder | Its ground freezes: a unit that has stood on it for 1.5 seconds is frozen for 0.75 seconds. |
+| 37 | `twin_launch` | Twin Launch | behaviour | Seeder | Each launch fires a second canister at a second enemy in range. |
+| 38 | `wide_canisters` | Wide Canisters | stat | Seeder | Splash radius +10, so its ground is wider. |
+| 39 | `lingering_ground` | Lingering Ground | behaviour | Seeder | Its ground lasts 2 seconds longer. |
+
+Wide Canisters and Lingering Ground have three levels (R17.12): Wide Canisters adds 10 to the splash radius, then 5 and 5; Lingering Ground adds 60 ticks to a ground's time, then 30 and 30, so a ground lasts 2, 4, 5 or 6 seconds.
+Lingering Ground is a behaviour tech with levels, the one exception to R17.12's rule that only the techs that change a stat have them: the time a ground lasts is not a stat of section 12.1.
+
+- **R17.17 The launch.** A Seeder moves and holds a target as every unit does (R8.3, R8.4).
+  It is in the list of attackers of R8.11 when its `cooldown` is 0 or below and the list C is not empty: C is every living enemy at a distance from it of at least its minimum range and at most its attack range, to which it has line of sight (R8.13), in ID order; its own target need not be in C.
+  Its attack spends the cooldown as sub-step 1 says, then picks one unit of C at random: index (next value of the battle's generator, R6.24) % (the length of C) (treemom: "a random enemy in range, rather than just specifically the closest one").
+  A canister is created for that unit.
+  With Twin Launch, if C holds another unit, a second is picked the same way from C without the first, and a second canister is created for it.
+  A Seeder's attack damages nothing, so sub-steps 2 to 4 of R8.11 do not apply to it.
+  This is the second use of the generator after the Evasion roll (R6.22), and the status rolls of R17.14 are the third.
+- **R17.18 Canisters and grounds.** A canister is not a projectile of R8.8: nothing stops it and it hits nothing on its way.
+  It is created as a ground, an item of a list of the battle state after the delayed blasts, in the order created: `team` (`u8`), `attacker` (`u32`, the Seeder), `pos` (2 x `Fx`: the position of the unit picked, as it is when the canister is created), `radius` (`Fx`: the Seeder's splash radius), `delay` (`u16`: the distance from the Seeder to `pos` divided by its projectile speed per tick, rounded up, at least 1), `ticks_left` (`u16`: 60, plus 60 for the first level of Lingering Ground its owner has and 30 for each further level), `burns` and `freezes` (`u8` each: 1 when the Seeder's owner has Incendiary Canisters, or Cryo Canisters).
+  At the end of step 7 of the tick, after the delayed blasts, for each ground in list order: if `delay` is above 0 it decreases by 1, and the ground lies from the tick after it reaches 0; otherwise `ticks_left` decreases by 1 and at 0 the ground is removed.
+  A ground that lies acts on every living unit whose centre is within `radius` of `pos`, whichever team it is on, its owner's units included (Q357; treemom: "anything standing on top of it").
+  Every ground slows, with or without a tech, as the first effect of R17.19 says (Q360: treemom chose "Slowing ground from the start"); the two ground techs each add an effect to it.
+  Grounds do not keep a battle from ending (R8.15).
+- **R17.19 Standing on ground.** Each unit gains `fire_ticks`, `frost_ticks` and `frozen_ticks` (`u16` each), 0 at the start of a battle.
+  In step 4 of the tick, for every living unit u in ID order, after the damage over time of R17.15, with G the grounds that lie and hold u, in list order:
+  1. **Slow.** If G is not empty, u's `slow_ticks` becomes at least 2, so u moves at half speed while it stands there and for a tick after (R8.5; Unstoppable ignores it as any slow).
+  2. **Fire.** If a ground of G has `burns`: `fire_ticks` increases by 1, and when it reaches 15 it becomes 0 and u takes 20 from the `attacker` of the first such ground, ignoring armour.
+     Otherwise `fire_ticks` becomes 0.
+     Standing in two burning grounds is the same as standing in one.
+  3. **Frost.** If `frozen_ticks` is above 0 it decreases by 1.
+     Otherwise, if a ground of G has `freezes`: `frost_ticks` increases by 1, and when it reaches 45 it becomes 0 and `frozen_ticks` becomes 22 (treemom: "freeze can occur after 1.5 seconds, and lasts .75 seconds"; 0.75 seconds is 22.5 ticks, and treemom chose 22).
+     Otherwise `frost_ticks` becomes 0.
+- **The last tick counts (treemom: "2s of ground time would cause the 1s freeze at the end, as the final tick should still reach the frozen status").** A ground with `ticks_left` = n is seen by step 4 in exactly n ticks, the last of them the tick at whose end it is removed, so a unit that stands on it for its whole time has its counters raised n times.
+  A count that needs as many ticks as the ground lasts is therefore reached on the ground's last tick: a burning ground of 60 ticks deals its fourth 20 on that tick, and a freeze that needed 60 ticks of standing would begin on it.
+  `frozen_ticks` and its count-down do not need the ground, so a freeze that begins on a ground's last tick runs its full time after the ground is gone.
+- **R17.20 Frozen.** A unit whose `frozen_ticks` is above 0 does not move in step 3 (separation and walls still move it), is not in the list of attackers of R8.11, launches no canister and intercepts no rocket; its timers run, it can be targeted and damaged, and its barrier still absorbs.
+- **R17.21 Damage to one's own side.** When a unit takes ground damage from a unit of its own team, the amount removed counts for the victim's `damage_soaked` only: the Seeder's `damage_dealt` and `kills` do not change, it is not added to the victim's `damagers`, and a death by it gives no experience to anyone (R17.8, with w = 0) and is not an enemy's kill for Scavenge.
+  Ground damage to an enemy counts as any damage does.
+- **Look (section 12.9).** The Seeder is a semicircle, its flat side at the back.
+  A canister in flight is a square 4 across that travels from the Seeder to `pos` over its `delay`.
+  A ground is a disc outlined in its team's colour: a plain outline when it only slows, crossed by diagonal lines when it burns, dotted when it freezes, both when both, so the kinds of ground do not rely on colour; with reduced motion its lines do not move.
+  A frozen unit is drawn with a ring around it in the light marks colour, and the unit card of section 10.6 reads "Frozen".
+- **The Units guide (section 10.15):** summary "Lays ground that slows, burns or freezes; deals no damage itself."; how it is played: "It fights from the middle of your army, ahead of your long-range units and behind your front line. Its ground acts on everyone standing in it, your own units too, so mind where your melee fights."
+  The shop's stat block and the info box show its damage as a dash.
+- **The AI (R8.33).** The Seeder's category is support.
+- The harness's `techs` suite (section 13.5) needs a reference army in which ground matters: package 53 adds one, a slow melee army.
+
+### 17.10 Screens
+
+Decision A153, from Q352 and two items of B0.13 that needed no question.
+
+**The info box (UI16).** It replaces the selected-pack panel of section 10.5 and keeps every rule of it that is not changed here (it floats over the arena and never changes the arena view; which packs can be bought for; Q129's fading).
+treemom approved the picture of 2026-12-16: "smaller info box looks great. Love it."
+
+- **Place and size.** In the lower right corner of the arena view, 10 points from its right edge and from the toolbar, 300 points wide, as high as its contents.
+- **Contents, top to bottom.**
+  1. The kind's shape and name, the unit count as "x3", the round it was bought as "· R2" in small muted text; at the right "Lv N".
+  2. A bar showing `xp` against the threshold (R17.10), full when the pack can level, and under it "XP a / b"; for the local player's own packs, at the right, the button "Level up · COST", faded while the pack cannot level or the player lacks the gold, with the reason shown on a try as section 10.5 does: "Not enough XP" or "Not enough gold".
+  3. The stats in a grid of three columns, each an icon and the value: HP, damage, range, attacks per second, move speed, armour, and then minimum range, splash radius, barrier radius and barrier HP each only when not 0.
+     A stat changed by techs or a level shows its base value beside it in small muted text.
+     Each icon has the stat's name as its tooltip, on hover and on keyboard focus, and as its label for R11.8.
+  4. A table of two rows, Damage and Kills, and two columns: "Last round" and "Match" on the Build screen (UN15).
+     Damage soaked is not in the box; it stays in the statistics and the match file.
+  5. "Techs", then one tile per tech of the kind in table order, 34 points square, in a row that wraps after seven.
+     A tile shows the tech's icon and, in its lower right corner, the cost of its next level, or the level it is owned at as I, II or III once no further level can be bought.
+     A tile of a tech the player owns has its outline in the success colour, and shows the level reached beside the cost while another level can be bought.
+     Hovering or focusing a tile opens a card to the left of the box with the tech's name and next level, its effect text and its cost, or "Owned".
+     A click, or Enter, buys the next level; a tile the player cannot afford is faded, and a try shows "Not enough gold".
+- **Icons.** One per stat, drawn by `ui` in the text colour: HP a heart, damage a blade, range a dashed circle with a dot, attacks per second three bars of rising length, move speed an arrow, armour a shield, minimum range a dashed circle crossed out, splash radius a burst, barrier radius a ring, barrier HP a ring with a bar.
+  A stat tech's tile shows the icon of the stat it changes; a behaviour tech's tile shows two letters from the text table, as "Pi" for Pierce.
+- **Another player's pack.** The same box with that player's level, experience and statistics, the stats with their techs as they were in the last battle, and tiles only for the techs they own, with their levels; nothing can be bought.
+  Techs and levels that player bought this round are not known and not shown.
+- **Several packs.** As section 10.5: "N packs selected", "Total cost N gold" and one line per pack, in the same corner.
+- **Keys.** The box is one stop in the Tab order after the field: Tab enters it at Level up, the arrow keys move between the tiles, Enter buys.
+- **The shop's stat block** (section 10.5) shows its stats with the same icons and grid.
+- **In battle (section 10.6).** The unit card adds the pack's level and a line with the pack's damage and kills for this round and for the match, for any player's unit, so a player can see which of an opponent's packs do the most.
+
+**Targets before battle (UI17).** treemom: "Aiming lines look good too. Put an arrow at the end, to indicate the directionality of the information".
+
+- **R17.16 First targets.** `sim` gives a function that takes what R8.14 takes and returns, for every unit, the target it holds after step 2 of the first tick (R8.3), without advancing the battle; it draws no random number.
+  The Build screen calls it with the packs it shows: every player's packs of earlier rounds, with the techs and levels they had in the last battle, and the local player's draft plan with their techs and levels as they stand.
+  It is worked out again after an edit of the draft plan, at most once a frame.
+- **Facing.** On the Build screen each unit faces its first target.
+  A unit with none, as in round 1 before any enemy pack is known, faces along its seat's starting camera direction (section 12.5), towards the enemy side.
+  This replaces the rule of section 12.9 that planned units face the centre of the arena.
+- **Focus lines.** For each selected pack, any player's: one line from the centre of its box to the centre of the box of each enemy pack that at least one of its units targets.
+  A line is dashed, 8 points on and 5 off, in the focus ring colour; its width is 1 point plus 2 points x the share of the pack's units that target that pack; it ends at the edge of the target's box in a filled arrowhead 10 points long and 8 wide.
+  Lines are drawn over the units and under the labels, follow packs that are dragged, and show while locked in.
+  A target that is a unit of no placed pack does not occur on the Build screen.
+- The Battle screen draws no focus lines.
+
+### 17.11 Protocol, files and tools
+
+- **Protocol version 4 (R7.2).** `kind` fields allow 0 to 14 and `tech` fields 1 to 39; the `RoundPlan` encoding gains `levels`, a list of `u32`, after `techs`; the lobby settings gain `starting_gold` (`u16`).
+  Clients of versions 3 and 4 refuse each other as section 7.3 says.
+- **The match file (section 13.3)** carries the new setting and the new plan field; a file of an earlier game version is listed as section 10.16 says.
+- **The mismatch report (section 13.4)** holds the battle state with its new fields.
+- **Events (section 13.2).** `plan_invalid` gains the reason `level`.
+- **The battle state (section 6.5)** gains, in digest order: per unit, after `kills`: `level`, `xp_earned`, `damagers` (its length as `u32`, then the IDs), `poison_stacks`, `poison_ticks`, `poison_by`, `burn_ticks`, `burn_by`, `fire_ticks`, `frost_ticks`, `frozen_ticks`; per projectile, after `tested`: `poisons`, `burns`; the delayed blasts after the projectiles, then the grounds (R17.18); the tech levels in place of the tech masks.
+  The test of HR9 covers them.
+- **The game version** is raised before any build with a package of this section reaches players (`context/releases/README.md`).
+- **The harness (section 13.5).**
+  - `balance` places the Echo in the back line with the Ranger and the Seeder in the middle line with the Striker; a pack in a suite file may carry `"level": N`.
+  - The counter suite gains: `echo-v-chaff` (2 Sentinel packs and 3 Echo packs against 2 Sentinel packs and 6 Chaff packs) and `echo-v-skirmisher` (the same with Skirmishers), each needing the Echo side to win at least 65%; `striker-v-echo`, `dragoon-v-echo` and `berserker-v-echo` (3 packs against 3 Echo packs), each needing the first side to win at least 65% while losing at least 15% of its value.
+  - `mech-harness xp FILE` replays a match file and prints, for each round that counted and each placed pack, one line `xp ROUND SLOT PACK KIND LEVEL XP THRESHOLD` with the values after that round's battle, in slot and purchase order; PACK is the pack's first unit ID.
+    Its output is the same on every run.
+- **Golden scenarios (section 13.8)** gain `third-1`: a duel of 4,000 gold a side that fields Echoes with Aftershock, Rangers with Toxin and Pierce, Skirmishers with Incendiary Rounds, a Sniper, Seeders with all five of their own techs, and one level 2 pack on each side.
+- **The benchmark (section 9.3)** keeps budgets 1 to 4 and 10 with the new fields.
+
+### 17.12 Acceptance criteria
+
+Their mark is "Third", the third milestone.
+
+| # | Mark | Criterion | Covers |
+| --- | --- | --- | --- |
+| AC85 | Third | The data tables hold the rows of sections 17.1 and 17.4, and a test works the breakpoint table of 17.1 from them: each attacker kills a Chaff of 150 and of 180 HP in the stated number of hits. | UN21, UN25 |
+| AC86 | Third | A Sniper's attack removes its damage from its target in the tick it fires, with a unit of the target's team standing between them untouched; with a barrier on the line the barrier loses that much and the target nothing. | UN24 |
+| AC87 | Third | A Ranger's shot fired along a line of four enemy units deals 170 and 119 without Pierce and 170, 119, 83.3 and 58.31 with it. | UN24 |
+| AC88 | Third | An Echo's pulse that hits one of a group damages every enemy within its splash radius and no other; with Aftershock the same units still within the radius 30 ticks later take the second blast; an Interceptor in range does not shoot the pulse down. | UN21 |
+| AC89 | Third | The worked example of section 17.5 holds in a test: the shares of the kill, the pack's `xp` after the battle, the level bought, the gold taken, the next threshold, and the level 2 units' HP, damage and armour. | UN22 |
+| AC90 | Third | A plan that levels a pack without the `xp`, or a pack of this round, is rejected with reason `level` on every client; a levelled pack's survivors take the same life points as at level 1. | UN22 |
+| AC91 | Third | Each tech of R17.12 can be bought three times and no more, at 200, 400 and 600 when bought alone for a kind, and the kind's stats after each level are those of its table worked by hand; a behaviour tech is refused a second time. | UN23 |
+| AC92 | Third | With seeds chosen by hand from R6.24, a Ranger's hit with Toxin adds a stack on a successful roll and none on a failed one; a unit with three stacks loses 3% of its maximum HP each 15 ticks; a burning unit loses 10 each 15 ticks for 90 ticks; a kill by either credits the unit that applied it. | UN24 |
+| AC93 | Third | With Starting gold at 100, every client gives each player 300 gold in round 1, and the match file replays to the same digests. | UN25 |
+| AC94 | Third | For a Build screen state with enemy packs known, the first targets of R17.16 equal the targets the battle's units hold after its first tick when the enemy adds no pack; each unit is drawn facing its target. | UI17 |
+| AC95 | Playtest | The info box in the lower right corner shows a pack's level, experience, stats with icons, damage and kills and its techs as tiles; a level and a tech level can be bought from it with the mouse and with the keyboard; an opponent's pack shows their techs; a selected pack draws arrowed lines to the packs it aims at. | UI16, UI17 |
+| AC96 | Third | `mech-harness balance` passes the counter checks of section 17.11, and its reports before and after the milestone's numbers are in package 52's pull request. | UN21, UN25 |
+| AC97 | Third | A Seeder's canister lands where its target stood when it was fired and lays ground for 60 ticks, 120 with Lingering Ground, within 40 of that point, 50 with Wide Canisters: a unit of either team standing in it moves at half speed; with Incendiary Canisters it loses 20 each 15 ticks it stands there, in one disc or in two; with Cryo Canisters it is frozen for 22 ticks after each 45 ticks it stands there, and neither moves nor attacks while frozen. The Seeder earns no experience and no kill from its own team's units. A unit that stands on a burning ground of 60 ticks for all of its time loses 80, the last 20 on the ground's last tick; a unit whose 45th tick of standing on freezing ground is that ground's last tick is frozen for the full 22 ticks after the ground is gone. | UN26 |
+| AC98 | Third | With seeds chosen by hand from R6.24, a Seeder with three enemies in range fires at the one the draw names, not the nearest; with Twin Launch it fires a second canister at another of them, and one canister when only one enemy is in range. | UN26 |
+
+### 17.13 Build plan
+
+The third milestone is built as packages 45 to 53, on the rules of section 15.6 and of "Parallel branches" in `context/setup.md`.
+Every package but 50 and 51 changes the simulation, and says so in its work file.
+
+| # | Package | Crate | Sections to read | Needs | Tier |
+| --- | --- | --- | --- | --- | --- |
+| 45 | The changed numbers, melee splash, the Sniper's instant shot, the Ranger's pass-through shot | `sim`, `render` | 8.5, 8.6, 12.1, 12.3, 17.1 to 17.3 | none | Standard |
+| 46 | The Echo: the fourteenth kind in every table, its pack, the pulse, Aftershock, its look and its guide text | `sim`, `ai`, `render`, `ui`, `protocol` | 6.5, 8.6, 10.15, 12.1 to 12.3, 12.9, 17.4 | 45 | Deep |
+| 47 | Tech levels: the tech levels in the state, plan checking, the level table, the AI's tech rule | `sim`, `session`, `ai` | 6.5, 8.1, 8.9, 12.3, 17.6 | 45 | Standard |
+| 48 | Levels and experience, starting gold, protocol version 4, the match file | `sim`, `session`, `protocol`, `ai` | 4.4, 6.5, 7.2, 8.8, 8.9, 13.3, 17.5, 17.7, 17.11 | 46, 47 | Deep |
+| 49 | Poison and Burn | `sim`, `render` | 6.4, 8.6, 17.8 | 46, 47 | Standard |
+| 50 | The info box, the icons, the shop's stat block, the battle card, an opponent's techs | `ui`, `game` | 10.5, 10.6, 11, 17.10 | 48 | Standard |
+| 51 | First targets, facing and focus lines | `sim`, `ui`, `render`, `game` | 8.3, 8.8, 12.9, 17.10 | none | Standard |
+| 52 | Harness: the Echo's and the Seeder's line, pack levels in suites, the new counter checks, `xp`, the golden scenario; the balance measurement of every first number, with a page for treemom where a number misses its target; the patch notes and the review | `harness`, `bench`, repository | 9.3, 13.5, 13.8, 17.11, 17.12 | 48, 49, 50, 51, 53 | Deep |
+| 53 | The Seeder and ground effects: the fifteenth kind, canisters, the grounds, its random target, its five techs, its look and guide text | `sim`, `ai`, `render`, `ui` | 6.4, 6.5, 8.3, 8.5, 12.1 to 12.3, 12.9, 17.9 | 48, 49 | Deep |
+
+Packages 45 and 51 run side by side; then 46 and 47; then 48 and 49; then 50 and 53; then 52.
+So that the pairs do not meet in one file:
+
+| Package | Owns |
+| --- | --- |
+| 45 | the changed rows of `data/units.rs` and `data/techs.rs`, the attack and projectile rules |
+| 46 | new rows and the kind list in `data/`, the delayed blasts |
+| 47 | the tech levels in the state and in `stats`, plan checking of techs |
+| 48 | the unit fields `level`, `xp_earned` and `damagers`, the match state, the plan's `levels`, the lobby setting |
+| 49 | the status fields of units and projectiles, step 4's damage over time |
+| 51 | the first-targets function, in a file of its own, and the Build screen's drawing of facing and lines |
+| 53 | the Seeder's rows in `data/`, the grounds and the canister rule, in files of their own; in `ui` only the guide text and the unit card's status names |
+
+Packages 48 and 49 both add fields to the unit and to the digest, one field per line, each after the other's place as section 17.11 orders them; the second to merge merges `main` first.

@@ -9,7 +9,7 @@ When treemom answers: record the answer in `decisions/`, move the row to the tab
 ## Open
 
 Nothing is open.
-treemom answered Q326 to Q337, the host match settings, on 2026-12-15 ([decision note](decisions/2026-12-15-host-match-settings.md)).
+treemom answered Q338 to Q360, the second playtest's changes, on 2026-12-18 and 2026-12-19 ([decision note](decisions/2026-12-18-playtest-2.md)).
 
 ## Answered
 

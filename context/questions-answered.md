@@ -328,3 +328,26 @@ Every question treemom has answered, moved here from [open-questions.md](open-qu
 | Q335 | Longest battle | 90 s, 2 min or 3 min. | [2026-12-15-host-match-settings.md](decisions/2026-12-15-host-match-settings.md) |
 | Q336 | The lobby's settings | Mode, Build timer, Terrain walls and Draft/ban in the list; the rest under a "More settings" fold. | [2026-12-15-host-match-settings.md](decisions/2026-12-15-host-match-settings.md) |
 | Q337 | Remembered settings | Yes: the last match hosted in each mode, and the AI lobby on its own, in the settings file. | [2026-12-15-host-match-settings.md](decisions/2026-12-15-host-match-settings.md) |
+| Q338 | Chaff's HP and breakpoints | HP 150 (180 with Hardened Frame); Sentinel damage 85. | [2026-12-18-playtest-2.md](decisions/2026-12-18-playtest-2.md) |
+| Q339 | What stops the Sniper's instant shot | It reaches its target past units between; barriers and walls stop it. | [2026-12-18-playtest-2.md](decisions/2026-12-18-playtest-2.md) |
+| Q340 | The Berserker | Damage 135, 1.5 attacks per second, splash only with the Splash tech. | [2026-12-18-playtest-2.md](decisions/2026-12-18-playtest-2.md) |
+| Q341 | Melee splash | Smaller radii: Sentinel 12, Bruiser 15. | [2026-12-18-playtest-2.md](decisions/2026-12-18-playtest-2.md) |
+| Q342 | The Splash tech | +10 for melee kinds; Artillery keeps +15. | [2026-12-18-playtest-2.md](decisions/2026-12-18-playtest-2.md) |
+| Q343 | The Echo | Tier 2, a pack of 2, as proposed, with High-Caliber and a second-blast tech; splash radius 20 or 25. | [2026-12-18-playtest-2.md](decisions/2026-12-18-playtest-2.md) |
+| Q344 | Striker and Ranger | Striker range 160, speed 140; Ranger shots pass through at 70% damage per further unit, damage 170. | [2026-12-18-playtest-2.md](decisions/2026-12-18-playtest-2.md) |
+| Q345 | The sweeping laser | Later list. | [2026-12-18-playtest-2.md](decisions/2026-12-18-playtest-2.md) |
+| Q346 | Experience numbers | 360 x tier given per pack, threshold twice that; the killer earns half, assisting units share the rest. | [2026-12-18-playtest-2.md](decisions/2026-12-18-playtest-2.md) |
+| Q347 | Level 3 | The base again per level. | [2026-12-18-playtest-2.md](decisions/2026-12-18-playtest-2.md) |
+| Q348 | Life points and levels | A survivor's unit value does not grow with its level. | [2026-12-18-playtest-2.md](decisions/2026-12-18-playtest-2.md) |
+| Q349 | Tech levels | Three levels for techs that add a number, half effect after the first. | [2026-12-18-playtest-2.md](decisions/2026-12-18-playtest-2.md) |
+| Q350 | Status effects | Poison as a Ranger tech (50% a hit, % of maximum HP by stacks), Burn as a Skirmisher tech (30%); ground effects to be proposed. | [2026-12-18-playtest-2.md](decisions/2026-12-18-playtest-2.md) |
+| Q351 | 300 starting gold | A Starting gold setting of 0, 100 or 200, 100 to start. | [2026-12-18-playtest-2.md](decisions/2026-12-18-playtest-2.md) |
+| Q352 | The smaller info box and target lines | Approved; the lines end in an arrowhead. | [2026-12-18-playtest-2.md](decisions/2026-12-18-playtest-2.md) |
+| Q353 | Splash damage to the units around the target | 70% for melee attacks; blasts stay at full damage. | [2026-12-18-playtest-2.md](decisions/2026-12-18-playtest-2.md) |
+| Q354 | The Echo's splash radius | 15. | [2026-12-18-playtest-2.md](decisions/2026-12-18-playtest-2.md) |
+| Q355 | The Echo's second blast | Half the shot's damage. | [2026-12-18-playtest-2.md](decisions/2026-12-18-playtest-2.md) |
+| Q356 | Poison and Burn numbers | Poison 2% of maximum HP per second per stack, 5 stacks, 4 s; Burn 20 per second for 3 s. | [2026-12-18-playtest-2.md](decisions/2026-12-18-playtest-2.md) |
+| Q357 | Does burning ground burn the owner's units | Yes: everyone in it. | [2026-12-18-playtest-2.md](decisions/2026-12-18-playtest-2.md) |
+| Q358 | Freezing ground on the Artillery | Superseded by Q359: the ground techs go to the new kind; the Artillery keeps Slow Shells. | [2026-12-18-playtest-2.md](decisions/2026-12-18-playtest-2.md) |
+| Q359 | A kind that only lays ground effects | Now: it holds the ground techs, fires at a random enemy in range, and has a tech for a second canister. | [2026-12-18-playtest-2.md](decisions/2026-12-18-playtest-2.md) |
+| Q360 | What the ground-effect kind lays before any tech | Ground that slows; the fire tech adds burning and the frost tech the periodic freeze. | [2026-12-18-playtest-2.md](decisions/2026-12-18-playtest-2.md) |

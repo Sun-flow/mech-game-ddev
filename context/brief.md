@@ -92,6 +92,28 @@ B0.12 (2026-12-15 UTC, project thread):
 
 [Led to Q326 to Q337, recorded as A142: the host match settings of SPECS.md section 4.4.]
 
+B0.13 (2026-12-16 UTC, project thread, after the second playtest; a tester's name is left out):
+
+> * sniper hitscan (lazer-type projectile that hits its target instantly without travel time)
+> * unit info box smaller, use icons for stat names. Techs should be condensed, so that the info bar only takes up the lower corner of the screen.
+> * unit's indicate their intended target pre-battle via their orientation (towards intended target) and a focus line drawn from the selected pack towards any packs the selected pack's units intend to target.
+> * berkserker rework (higher atkspeed, less splash)
+> * chaff need break points with berserkers/bruisers/other aoe, such that units either intentionally one-shot or intentionally don't. Chaff is extremely weak overall right now, and could use a notable HP buff. The HP tech should allow it to overcome some breakpoints, (ie, 110dmg hits would kill a 100hp unit in one hit, but not a 120 hp unit)
+> * 300 starting gold default
+> * ranger/striker are overlapping niche, need to differentiate
+> * techs could have trees/tiers, allowing them to be purchased again for repeated (diminished?) effect
+> * show opponent's techs when selecting a unit on their board
+> * per-pack damage persistent damage/kills stats that grow throughout the lifetime of the unit. (dmg this/last round, total dmg lifetime, kills this/last round, total kills lifetime). These stats are for a single match, so that opponents can see how threatening different units are.
+> * [a sweeping laser like one in another game, a tester's idea]
+> * units with domain/utility effects (poison/fire/slow/freeze etc)
+> * units should be able to "level up" after gaining experience from killing other units. each pack should have an XP threshold that, when it reaches it, allows an upgrade for it to be purchased (repeat the cost of deploying the unit). By leveling up a unit, hp and damage should double, while all other values remain the same. Units that have armor should gain their base armor value again, as well. In order for this system to work, each pack needs an overall XP measure, and needs to give XP based on it's tier and the number of units in its pack. If I kill 1 skirmisher, i should get 1/12 of the worth of the skirmisher pack's XP value. For now, come up with provisional numbers based on tier, and we can assess units in particular later. As a unit levels up, the amount of XP needed to level and the XP given out should increase as well (level 2 units need 4x xp to level, but give 2x exp to opponents). Xp to level = base xp threshold * (lvl^2). Xp given on kill = base xp given * lvl.
+> * Melee units being the only reliable splash units in the game is problematic, and should be assessed.
+>   * Reduce the AOE on melees across the board
+>   * Design a new unit, echo, that shoots a single AOE projectile infrequently (slow atkspeed). The dmg for this shot should have a breakpoint with chaff such that it kills chaff in 1/2 shots, but struggles to kill beefier units quickly.
+>   * Bruiser AOE tech should be reduced
+
+[Led to Q338 to Q359, recorded as A145 to A154: the third milestone, SPECS.md section 17.]
+
 ## B1. The project
 
 You are starting **Mech Game Dev**.
