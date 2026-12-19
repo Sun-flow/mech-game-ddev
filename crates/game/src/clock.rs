@@ -23,8 +23,15 @@ impl Clock {
 
     /// Microseconds since the program started.
     pub fn now_us(&self) -> u64 {
-        u64::try_from(self.started.elapsed().as_micros()).unwrap_or(u64::MAX)
+        micros_since(self.started)
     }
+}
+
+/// The whole microseconds passed since `started`: the clock's time, and
+/// what the core measures a simulation step with for the debug overlay
+/// (section 13.7).
+pub fn micros_since(started: Instant) -> u64 {
+    u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX)
 }
 
 /// What a frame is told about time.
