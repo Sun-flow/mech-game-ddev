@@ -23,8 +23,7 @@ mod tests;
 
 use egui::accesskit::Role;
 use egui::{
-    Align, Align2, Layout, Rect, Response, RichText, Sense, Stroke, StrokeKind, TextStyle, Ui,
-    UiBuilder, WidgetInfo,
+    Align, Align2, Layout, Rect, Response, RichText, Sense, TextStyle, Ui, UiBuilder, WidgetInfo,
 };
 use settings::{Action, BindError, KeyChord, Settings};
 
@@ -32,11 +31,11 @@ use self::rows::{Kind, Page, Row};
 use crate::base::context::{ScreenContext, text};
 use crate::base::controls::{self, Step, dialog, primary_button, stepper};
 use crate::base::focus::{self, Group, GroupAxis};
-use crate::base::pieces::{CANCEL, NUMBER, fill, key_label};
+use crate::base::pieces::{CANCEL, NUMBER, fill, key_label, small_muted};
 use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{
-    COLOURS, CONTROL_HEIGHT_POINTS, CONTROL_OUTLINE, CORNER_RADIUS_POINTS, HEADING_POINTS,
-    ITEM_SPACING_POINTS, OUTLINE_POINTS, PANEL_MARGIN_POINTS, SMALL_POINTS, colour, font,
+    COLOURS, CONTROL_HEIGHT_POINTS, CONTROL_OUTLINE, HEADING_POINTS, ITEM_SPACING_POINTS,
+    PANEL_MARGIN_POINTS, SMALL_POINTS, colour, font, outline_stroke, paint_control_box,
     panel_frame,
 };
 use crate::frame::{AppRequest, AppStatus};
@@ -419,14 +418,14 @@ fn draw(context: &mut ScreenContext<'_, '_>, state: &mut State, intents: &mut Ve
 
     let ui = &mut *context.ui;
     in_rect(ui, heading, |ui| {
-        ui.label(RichText::new(text(&TITLE)).heading());
+        ui.heading(text(&TITLE));
     });
     in_rect(ui, list, |ui| page_list(ui, state, effective));
     let page = Page::at(state.pages.current());
     in_rect(ui, page_rect, |ui| {
         panel_frame().show(ui, |ui| {
             ui.set_min_size(ui.available_size());
-            ui.label(RichText::new(text(page_text(page))).heading());
+            ui.heading(text(page_text(page)));
             egui::ScrollArea::vertical()
                 .id_salt(("settings_page", page as u8))
                 .auto_shrink([false, false])
@@ -528,12 +527,11 @@ fn page_list(ui: &mut Ui, state: &mut State, effective: &Settings) {
 fn paint_page_item(ui: &Ui, rect: Rect, name: &str, shown: bool, changed: bool) {
     let painter = ui.painter();
     let ink = if shown {
-        painter.rect_filled(rect, CORNER_RADIUS_POINTS, colour(COLOURS.raised));
-        painter.rect_stroke(
+        paint_control_box(
+            painter,
             rect,
-            CORNER_RADIUS_POINTS,
-            Stroke::new(OUTLINE_POINTS, colour(CONTROL_OUTLINE)),
-            StrokeKind::Inside,
+            colour(COLOURS.raised),
+            outline_stroke(CONTROL_OUTLINE),
         );
         let bar = Rect::from_min_size(rect.min, egui::vec2(4.0, rect.height()));
         painter.rect_filled(bar, 0.0, colour(COLOURS.text));
@@ -635,11 +633,7 @@ impl PageDrawer<'_, '_> {
                         ui.set_width(label_width);
                         let label = ui.label(text(row_text(row)));
                         if let Some(note) = row_note(row) {
-                            ui.label(
-                                RichText::new(text(note))
-                                    .size(SMALL_POINTS)
-                                    .color(colour(COLOURS.muted_text)),
-                            );
+                            ui.label(small_muted(text(note)));
                         }
                         if changed {
                             changed_mark(ui);
@@ -691,9 +685,9 @@ impl PageDrawer<'_, '_> {
         let slots_on_one_line = width >= 2.0 * slot_width + ITEM_SPACING_POINTS;
         if one_line {
             ui.horizontal(|ui| {
-                small_muted(ui, text(&COLUMN_ACTION), label_width);
-                small_muted(ui, text(&COLUMN_FIRST), slot_width);
-                small_muted(ui, text(&COLUMN_SECOND), slot_width);
+                column_heading(ui, text(&COLUMN_ACTION), label_width);
+                column_heading(ui, text(&COLUMN_FIRST), slot_width);
+                column_heading(ui, text(&COLUMN_SECOND), slot_width);
             });
         }
         for action in Action::ALL {
@@ -764,12 +758,11 @@ fn key_box(ui: &mut Ui, chord: Option<&KeyChord>, width: f32) -> Response {
     response.widget_info(|| WidgetInfo::labeled(Role::Label, true, &words));
     if ui.is_rect_visible(rect) {
         let painter = ui.painter();
-        painter.rect_filled(rect, CORNER_RADIUS_POINTS, colour(COLOURS.background));
-        painter.rect_stroke(
+        paint_control_box(
+            painter,
             rect,
-            CORNER_RADIUS_POINTS,
-            Stroke::new(OUTLINE_POINTS, colour(CONTROL_OUTLINE)),
-            StrokeKind::Inside,
+            colour(COLOURS.background),
+            outline_stroke(CONTROL_OUTLINE),
         );
         let (style, ink) = if chord.is_some() {
             (TextStyle::Monospace, colour(COLOURS.text))
@@ -812,17 +805,13 @@ fn fixed_keys(ui: &mut Ui) {
 }
 
 /// A heading of a column: small muted text in a cell of `width`.
-fn small_muted(ui: &mut Ui, words: &str, width: f32) {
+fn column_heading(ui: &mut Ui, words: &str, width: f32) {
     ui.allocate_ui_with_layout(
         egui::vec2(width, SMALL_POINTS),
         Layout::left_to_right(Align::Center),
         |ui| {
             ui.set_width(width);
-            ui.label(
-                RichText::new(words)
-                    .size(SMALL_POINTS)
-                    .color(colour(COLOURS.muted_text)),
-            );
+            ui.label(small_muted(words));
         },
     );
 }

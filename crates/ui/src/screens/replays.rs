@@ -14,8 +14,8 @@ mod tests;
 
 use egui::accesskit::Role;
 use egui::{
-    Align, Align2, Layout, PointerButton, Rect, Response, RichText, ScrollArea, Sense, Stroke,
-    StrokeKind, TextStyle, Ui, UiBuilder, Vec2, WidgetInfo,
+    Align, Align2, Layout, PointerButton, Rect, Response, RichText, ScrollArea, Sense, TextStyle,
+    Ui, UiBuilder, Vec2, WidgetInfo,
 };
 use sim::Slot;
 
@@ -25,8 +25,8 @@ use crate::base::focus::{Group, GroupAxis};
 use crate::base::pieces::{NAME, NUMBER, display_name, fill, small_muted};
 use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{
-    COLOURS, CONTROL_HEIGHT_POINTS, CORNER_RADIUS_POINTS, ITEM_SPACING_POINTS, OUTLINE_POINTS,
-    PANEL_MARGIN_POINTS, colour, font, panel_frame,
+    COLOURS, CONTROL_HEIGHT_POINTS, ITEM_SPACING_POINTS, PANEL_MARGIN_POINTS, colour, font,
+    outline_stroke, paint_control_box, panel_frame,
 };
 use crate::frame::{
     AppRequest, LocalTime, ReplayMode, ReplayName, ReplayPlayers, ReplayResult, ReplayRow,
@@ -129,7 +129,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     );
     let footer = Rect::from_min_max(egui::pos2(whole.left(), body.bottom()), whole.max);
     ui.scope_builder(UiBuilder::new().max_rect(body), |ui| {
-        ui.label(RichText::new(text(&HEADING)).heading());
+        ui.heading(text(&HEADING));
         ui.label(small_muted(text(&KEPT_LINE)));
         ui.add_space(ITEM_SPACING_POINTS);
         let message_height = if status.message.is_some() {
@@ -279,7 +279,7 @@ fn list(
                 if !saved {
                     ui.add_space(ITEM_SPACING_POINTS * 2.0);
                 }
-                ui.label(RichText::new(text(heading)).heading());
+                ui.heading(text(heading));
                 column_headings(ui);
                 let in_group: Vec<Shown> = rows
                     .iter()
@@ -386,13 +386,11 @@ fn row_control(ui: &mut Ui, sense: Sense, row: &ReplayRow, chosen: bool) -> Resp
     response.widget_info(|| WidgetInfo::selected(Role::ListItem, true, chosen, &label));
     if ui.is_rect_visible(rect) {
         if chosen {
-            let painter = ui.painter();
-            painter.rect_filled(rect, CORNER_RADIUS_POINTS, colour(COLOURS.raised));
-            painter.rect_stroke(
+            paint_control_box(
+                ui.painter(),
                 rect,
-                CORNER_RADIUS_POINTS,
-                Stroke::new(OUTLINE_POINTS, colour(COLOURS.text)),
-                StrokeKind::Inside,
+                colour(COLOURS.raised),
+                outline_stroke(COLOURS.text),
             );
         }
         paint_cells(ui, rect, &words, TextStyle::Body, colour(COLOURS.text));

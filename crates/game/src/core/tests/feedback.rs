@@ -10,9 +10,8 @@ use egui_winit::egui;
 use gamelog::feedback::{FeedbackRequest, feedback_from_json};
 use protocol::feedback::{FeedbackKind, FeedbackScreen, GraphicsBackend};
 use protocol::{EventKind, FeedbackFile, GameEvent};
-use settings::Settings;
 
-use super::{Effect, Rig, recording_rig};
+use super::{Effect, Rig, player_one, recording_rig, test_config};
 use crate::core::CoreConfig;
 use crate::feedback::REPOSITORY;
 use crate::logsink::test_support::{Entry, Recording, temp_folder};
@@ -57,20 +56,7 @@ fn rig_on_disk(name: &str) -> (Rig, Arc<FileLog>, PathBuf) {
 
 /// A game on a recording log, made from a config that `change` adjusts.
 fn rig_with(log: Arc<Recording>, change: impl FnOnce(&mut CoreConfig)) -> Rig {
-    let mut settings = Settings::default();
-    settings.network.display_name = "Player 1".to_string();
-    let mut config = CoreConfig {
-        game_version: env!("CARGO_PKG_VERSION").to_string(),
-        debug_tools: false,
-        corrupt_tick: None,
-        settings,
-        file_bindings: None,
-        settings_path: None,
-        log_dir_custom: false,
-        transports: memory_transports(&net::MemoryNetwork::new(7)),
-        unclean_exit: None,
-        running_marker: false,
-    };
+    let mut config = test_config(player_one(), memory_transports(&net::MemoryNetwork::new(7)));
     change(&mut config);
     Rig::from_config(config, log)
 }

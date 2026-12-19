@@ -14,7 +14,7 @@ use sim::{Slot, TeamId};
 
 use super::*;
 use crate::base::access::harness::{
-    Fixture, SampleMatch, ban_phase, check_screen, chord, focused_label, menu_view, press,
+    Fixture, SampleMatch, ban_phase, check_screen, chord, click, focused_label, menu_view, press,
     test_looks,
 };
 use crate::base::scale::{self, SMALLEST_WINDOW};
@@ -614,8 +614,7 @@ fn section_10_14_from_the_escape_menu_and_back() {
     assert_eq!(commands(&harness), [Command::SetPaused(true)]);
 
     // A question of the escape menu is a dialog.
-    harness.get_by_label("Leave match").click();
-    harness.run_ok();
+    click(&mut harness, "Leave match");
     harness.run_ok();
     assert!(
         harness

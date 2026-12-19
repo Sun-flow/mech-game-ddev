@@ -317,6 +317,19 @@ fn section_13_10_how_the_browser_and_the_file_manager_are_started() {
     );
 }
 
+/// "Open data folder" (section 13.1): the same programs with the folder as
+/// their one argument.
+#[test]
+fn section_13_1_how_the_data_folder_is_opened() {
+    let folder = PathBuf::from("data");
+    for (windows, program) in [(true, "explorer"), (false, "xdg-open")] {
+        assert_eq!(
+            launch_command(&Launch::Folder(folder.clone()), windows),
+            (program, vec![folder.clone().into_os_string()])
+        );
+    }
+}
+
 /// `graphics_backend`: `vulkan`, `dx12`, `gl`, or `none`.
 #[test]
 fn section_13_10_the_graphics_backend_from_the_adapter() {

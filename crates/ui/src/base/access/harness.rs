@@ -537,6 +537,19 @@ pub(crate) fn focused_stop<S>(harness: &Harness<'_, S>) -> Option<Stop> {
         })
 }
 
+/// Clicks the one control named `label` and lets the interface settle.
+pub(crate) fn click<S>(harness: &mut Harness<'_, S>, label: &str) {
+    harness.get_by_label(label).click();
+    harness.run_ok();
+}
+
+/// Clicks the one button named `label`, where a label or another control
+/// shares the name, and lets the interface settle.
+pub(crate) fn click_button<S>(harness: &mut Harness<'_, S>, label: &str) {
+    harness.get_by_role_and_label(Role::Button, label).click();
+    harness.run_ok();
+}
+
 /// Presses a key with these modifiers and lets the interface settle. A
 /// press that leaves nothing focused gets one more frame, in which the
 /// interface library hands focus on after the last stop.

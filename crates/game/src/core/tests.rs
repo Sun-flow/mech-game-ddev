@@ -45,6 +45,31 @@ struct Control {
     disabled: bool,
 }
 
+/// The settings the tests start from: the defaults, with the name a first
+/// start would have drawn.
+fn player_one() -> Settings {
+    let mut settings = Settings::default();
+    settings.network.display_name = "Player 1".to_string();
+    settings
+}
+
+/// The config the tests start from: this version, no debug tools, no fault,
+/// no settings file and no marker. A test names what it changes.
+fn test_config(settings: Settings, transports: TransportFactory) -> CoreConfig {
+    CoreConfig {
+        game_version: env!("CARGO_PKG_VERSION").to_string(),
+        debug_tools: false,
+        corrupt_tick: None,
+        settings,
+        file_bindings: None,
+        settings_path: None,
+        log_dir_custom: false,
+        transports,
+        unclean_exit: None,
+        running_marker: false,
+    }
+}
+
 /// The game with a fake window: what the event loop does, without one.
 struct Rig {
     core: Core,
@@ -63,9 +88,7 @@ struct Rig {
 
 impl Rig {
     fn new(log: Arc<dyn LogSink>, settings_path: Option<PathBuf>) -> Rig {
-        let mut settings = Settings::default();
-        settings.network.display_name = "Player 1".to_string();
-        Rig::with(log, settings_path, settings, false)
+        Rig::with(log, settings_path, player_one(), false)
     }
 
     fn with(
@@ -87,16 +110,9 @@ impl Rig {
         transports: TransportFactory,
     ) -> Rig {
         let config = CoreConfig {
-            game_version: env!("CARGO_PKG_VERSION").to_string(),
             debug_tools,
-            corrupt_tick: None,
-            settings,
-            file_bindings: None,
             settings_path,
-            log_dir_custom: false,
-            transports,
-            unclean_exit: None,
-            running_marker: false,
+            ..test_config(settings, transports)
         };
         Rig::from_config(config, log)
     }
@@ -1712,8 +1728,7 @@ fn a_debug_key_emptied_at_start_is_not_written_until_the_player_applies_settings
         ctrl: false,
         alt: false,
     };
-    let mut on_file = Settings::default();
-    on_file.network.display_name = "Player 1".to_string();
+    let mut on_file = player_one();
     on_file
         .controls
         .bindings
@@ -1724,16 +1739,10 @@ fn a_debug_key_emptied_at_start_is_not_written_until_the_player_applies_settings
     let start = crate::startup::load_settings(Some(&path), true, &mut Seeded::new(7));
     assert_ne!(start.settings.controls.bindings, on_file.controls.bindings);
     let config = CoreConfig {
-        game_version: env!("CARGO_PKG_VERSION").to_string(),
         debug_tools: true,
-        corrupt_tick: None,
-        settings: start.settings,
         file_bindings: start.file_bindings,
         settings_path: Some(path.clone()),
-        log_dir_custom: false,
-        transports: no_transports(),
-        unclean_exit: None,
-        running_marker: false,
+        ..test_config(start.settings, no_transports())
     };
     let mut core = Core::new(config, Box::new(Seeded::new(7)), Arc::new(NoLog));
     let in_effect = core.settings().controls.bindings.clone();
@@ -1795,8 +1804,7 @@ fn recentre_target(rig: &Rig) -> (camera::WorldPoint, f32) {
 
 /// The settings of a rig with the setting "Arrow keys move packs" on.
 fn arrows_move_packs_on() -> Settings {
-    let mut settings = Settings::default();
-    settings.network.display_name = "Player 1".to_string();
+    let mut settings = player_one();
     settings.controls.arrows_move_packs = true;
     settings
 }
@@ -2009,8 +2017,7 @@ fn space_bound_to_another_action_fires_it_on_build_whatever_has_focus() {
     // Section 12.10 (Q216): "The rule belongs to the key Space, not to the
     // action: `camera.recentre` stays rebindable, and whatever action
     // Space is bound to fires on those screens."
-    let mut settings = Settings::default();
-    settings.network.display_name = "Player 1".to_string();
+    let mut settings = player_one();
     let bindings = &mut settings.controls.bindings;
     bindings
         .set(Action::CameraRecentre, 0, None, false)
@@ -2123,8 +2130,7 @@ fn the_arrow_keys_pan_from_the_field_only_through_their_bindings() {
         let step = pan_step(&mut rig);
         (step, rig.core.shown.world.grid)
     };
-    let mut settings = Settings::default();
-    settings.network.display_name = "Player 1".to_string();
+    let settings = player_one();
 
     // By default W and the Up arrow are both keys of `camera.pan_up`: one
     // speed, whichever is held.
@@ -2220,8 +2226,7 @@ fn arrow_keys_that_move_packs_do_not_pan_the_camera() {
     // move the selected packs by 10 instead, whatever they are bound to,
     // and pan the camera through their bindings while no selected pack can
     // be moved".
-    let mut settings = Settings::default();
-    settings.network.display_name = "Player 1".to_string();
+    let mut settings = player_one();
     settings.controls.arrows_move_packs = true;
     let mut rig = Rig::with(Arc::new(NoLog), None, settings, false);
     rig.start_match_against_the_ai();

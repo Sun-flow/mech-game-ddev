@@ -98,8 +98,9 @@ const HELD_CAMERA_ACTIONS: [Action; 8] = [
 
 /// The keys that a focused control of the interface may use although an
 /// action is bound to them (section 12.10, Q153, Q156 and Q216): the keys
-/// `UiOutput::keys_taken` can list, by their physical names.
-const INTERFACE_KEYS: [&str; 5] = ["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
+/// `UiOutput::keys_taken` can list, by their physical names. The interface
+/// owns the list.
+const INTERFACE_KEYS: [&str; 5] = ui::frame::TAKEABLE_KEYS;
 
 /// A press of one of the [`INTERFACE_KEYS`], alone, whose action waits for
 /// the interface's pass of the frame. Its action therefore begins one frame

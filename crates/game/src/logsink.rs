@@ -196,9 +196,39 @@ pub mod test_support {
 
     use gamelog::feedback::{FeedbackRequest, SavedFeedback, build_feedback, feedback_to_json};
     use gamelog::{DataFolders, GameLog, Levels, LogConfig};
-    use protocol::{EventLevel, GameEvent, MatchId, MismatchReport};
+    use protocol::match_file::{FileEndReason, MatchOutcome, OutReason};
+    use protocol::message::{AiBuilder, MatchSettings};
+    use protocol::{EventLevel, GameEvent, MatchFile, MatchId, MismatchReport};
 
     use super::{FileLog, LogSink};
+
+    /// A match file with nothing in it yet, for the tests of the log, the
+    /// worker and the Replays list: a duel of the first settings, not
+    /// finished, its identifier sixteen bytes of `id`.
+    pub fn match_file(id: u8) -> MatchFile {
+        MatchFile {
+            game_version: "0.2.0".to_string(),
+            match_id: MatchId([id; 16]),
+            layout: 0,
+            settings: MatchSettings {
+                walls: 0,
+                draft_ban: false,
+                ai_builder: AiBuilder::Random,
+                ..MatchSettings::online_start()
+            },
+            walls_in_use: 0,
+            seats: Vec::new(),
+            bans: Vec::new(),
+            rounds: Vec::new(),
+            placings: Vec::new(),
+            outcome: MatchOutcome::NotFinished,
+            winner_team: 255,
+            reason: FileEndReason::None,
+            out_slot: 255,
+            out_reason: OutReason::None,
+            out_at_end: Vec::new(),
+        }
+    }
 
     /// One thing a log was handed.
     #[derive(Clone, PartialEq, Eq, Debug)]

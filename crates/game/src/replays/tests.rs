@@ -8,17 +8,16 @@ use chrono::{FixedOffset, NaiveDate};
 use gamelog::DataFolders;
 use protocol::envelope::{Header, encode_header};
 use protocol::match_file::{
-    FileEndReason, FilePlacing, FileRound, FileSeat, MatchOutcome, NOBODY, OutReason,
-    encode_match_file,
+    FileEndReason, FilePlacing, FileRound, FileSeat, MatchOutcome, NOBODY, encode_match_file,
 };
-use protocol::message::{AiBuilder, MatchSettings, SeatKind};
+use protocol::message::{AiBuilder, SeatKind};
 use protocol::{EventKind, MatchFile, MatchId};
 use ui::frame::{
     LocalTime, ReplayMode, ReplayName, ReplayPlayers, ReplayResult, ReplaySummary, ReplaysMessage,
 };
 
 use super::{Job, Page, Read, keep, list, local_time, path_of, start_of, summary_of, work};
-use crate::logsink::test_support::{Recording, temp_folder};
+use crate::logsink::test_support::{Recording, match_file, temp_folder};
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -46,28 +45,16 @@ fn round(number: u32) -> FileRound {
 fn duel(rounds: u32) -> MatchFile {
     MatchFile {
         game_version: VERSION.to_string(),
-        match_id: MatchId([0x0a; 16]),
-        layout: 0,
-        settings: MatchSettings {
-            walls: 0,
-            draft_ban: false,
-            ai_builder: AiBuilder::Random,
-            ..MatchSettings::online_start()
-        },
-        walls_in_use: 0,
         seats: vec![
             seat(0, SeatKind::Person, "Kestrel"),
             seat(1, SeatKind::Person, "Halcyon"),
         ],
-        bans: Vec::new(),
         rounds: (1..=rounds).map(round).collect(),
         outcome: MatchOutcome::Won,
-        placings: Vec::new(),
-        out_at_end: Vec::new(),
         winner_team: 0,
         reason: FileEndReason::LifePoints,
         out_slot: NOBODY,
-        out_reason: OutReason::None,
+        ..match_file(0x0a)
     }
 }
 

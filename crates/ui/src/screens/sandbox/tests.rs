@@ -9,7 +9,7 @@ use session::view::{BattleView, OnlineView, PhaseView, Place, PlayMode, TickFrac
 use sim::{TechMask, UnitKind, WallLayoutId};
 
 use super::{State, parse_seed, setup, show};
-use crate::base::access::harness::{Driven, drive};
+use crate::base::access::harness::{Driven, click, click_button, drive};
 use crate::base::access::harness::{Fixture, SampleMatch, Shown, menu_view, press, screen_harness};
 use crate::base::context::ScreenRequest;
 use crate::debug::{DebugRequest, SandboxRequest, SandboxSetup, SandboxSide, SandboxSpeed};
@@ -35,11 +35,6 @@ fn harness_with<'a>(view: &'a View<'a>, state: State) -> Sandbox<'a> {
     );
     harness.run_ok();
     harness
-}
-
-fn click(harness: &mut Sandbox<'_>, label: &str) {
-    harness.get_by_role_and_label(Role::Button, label).click();
-    harness.run_ok();
 }
 
 /// The sandbox's requests since the last call, in order.
@@ -89,7 +84,7 @@ fn section_13_7_run_carries_the_setup() {
     state.wall_layout = 4;
     let view = menu_view();
     let mut harness = harness_with(&view, state);
-    click(&mut harness, "Run");
+    click_button(&mut harness, "Run");
 
     let mut side_0 = empty_side();
     side_0.packs[UnitKind::Striker as usize] = 3;
@@ -120,14 +115,14 @@ fn section_13_7_run_carries_the_setup() {
 fn section_13_7_pause_step_reset_and_back() {
     let view = menu_view();
     let mut harness = harness_with(&view, State::default());
-    click(&mut harness, "Pause");
+    click_button(&mut harness, "Pause");
     assert_eq!(asked(&mut harness), [SandboxRequest::Pause]);
-    click(&mut harness, "Step");
+    click_button(&mut harness, "Step");
     assert_eq!(asked(&mut harness), [SandboxRequest::Step]);
-    click(&mut harness, "Reset");
+    click_button(&mut harness, "Reset");
     assert_eq!(asked(&mut harness), [SandboxRequest::Reset]);
     assert!(screens(&harness).is_empty());
-    click(&mut harness, "Back");
+    click_button(&mut harness, "Back");
     assert_eq!(asked(&mut harness), [SandboxRequest::Back]);
     assert_eq!(screens(&harness), [ScreenRequest::Close]);
 
@@ -149,8 +144,7 @@ fn section_13_7_the_speed_choice() {
         ("4x", SandboxSpeed::X4),
         ("1x", SandboxSpeed::X1),
     ] {
-        harness.get_by_label(label).click();
-        harness.run_ok();
+        click(&mut harness, label);
         assert_eq!(asked(&mut harness), [SandboxRequest::SetSpeed(speed)]);
     }
 }

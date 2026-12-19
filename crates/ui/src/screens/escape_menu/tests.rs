@@ -2,7 +2,6 @@
 //! and R7.21).
 
 use egui::{Key, Modifiers};
-use egui_kittest::kittest::Queryable;
 use session::view::{
     BanStage, BanView, BattleView, BuildStage, BuildView, Confirmation, OnlineView, PhaseView,
     Place, PlayMode, ResultClock, ResultView, TickFraction, View,
@@ -12,7 +11,7 @@ use sim::{BattleState, RoundOutcome, RoundPlan, RoundResult};
 
 use super::*;
 use crate::Screen;
-use crate::base::access::harness::{Fixture, SampleMatch, ban_phase, check_screen, press};
+use crate::base::access::harness::{Fixture, SampleMatch, ban_phase, check_screen, click, press};
 use crate::base::access::harness::{
     driven_harness, focused_label, shows, shows_part, stops, with_debug_tools,
 };
@@ -310,8 +309,7 @@ fn section_10_10_resume_settings_and_send_feedback() {
         OnlineView::default(),
     ));
     let mut harness = driven_harness(&view, Fixture::default(), show);
-    harness.get_by_label("Send feedback").click();
-    harness.run_ok();
+    click(&mut harness, "Send feedback");
     assert_eq!(
         harness.state().state.screens,
         [ScreenRequest::Open(Screen::Feedback)]
@@ -327,8 +325,7 @@ fn section_10_10_surrender_after_confirming() {
     let view = sample.view(ban_phase(), OnlineView::default());
     let mut harness = driven_harness(&view, Fixture::default(), show);
     // By mouse: the question opens with focus on Cancel.
-    harness.get_by_label("Surrender").click();
-    harness.run_ok();
+    click(&mut harness, "Surrender");
     assert!(shows(&harness, "Surrender? You will lose this match."));
     assert_eq!(focused_label(&harness).as_deref(), Some("Cancel"));
     press(&mut harness, Modifiers::NONE, Key::Enter);
@@ -376,8 +373,7 @@ fn section_10_10_leave_after_confirming() {
             forfeits,
         );
         let mut harness = driven_harness(&view, Fixture::default(), show);
-        harness.get_by_label("Leave match").click();
-        harness.run_ok();
+        click(&mut harness, "Leave match");
         assert!(shows(&harness, question), "{question}");
         press(&mut harness, Modifiers::NONE, Key::Tab);
         press(&mut harness, Modifiers::NONE, Key::Enter);
@@ -439,8 +435,7 @@ fn r7_21_surrender_disabled_with_its_note() {
                 "Units"
             ]
         );
-        harness.get_by_label("Surrender").click();
-        harness.run_ok();
+        click(&mut harness, "Surrender");
         assert!(!shows(&harness, "Surrender? You will lose this match."));
     }
 }

@@ -11,6 +11,7 @@ use settings::{DiagLevel, DisplayMode, EventLevel, HealthBars, Settings, TeamPat
 use crate::base::context::text as words;
 use crate::base::controls::{Step, step_choice};
 use crate::base::pieces::{MAX_NAME_CHARS, NUMBER, fill};
+use crate::base::text::TextEntry;
 use crate::frame::{AppStatus, Monitor, VideoMode};
 
 /// A page of the settings (section 10.9), in the order of the page list.
@@ -123,6 +124,98 @@ pub(crate) struct NumberSpec {
     pub off_below: bool,
 }
 
+/// Where one value lives in the settings: how it is read and how it is
+/// reached to be changed. [`place!`] writes both from the value's path.
+struct Place<T: 'static> {
+    /// Reads the value.
+    get: fn(&Settings) -> &T,
+    /// Reaches the value to change it.
+    get_mut: fn(&mut Settings) -> &mut T,
+}
+
+impl<T: PartialEq + Clone> Place<T> {
+    /// Whether the value differs between `a` and `b`.
+    fn differs(&self, a: &Settings, b: &Settings) -> bool {
+        (self.get)(a) != (self.get)(b)
+    }
+
+    /// Copies the value from `from` into `to`.
+    fn copy(&self, from: &Settings, to: &mut Settings) {
+        (self.get_mut)(to).clone_from((self.get)(from));
+    }
+}
+
+/// The [`Place`] of `section.field` of the settings.
+macro_rules! place {
+    ($section:ident . $field:ident) => {
+        Place {
+            get: |settings| &settings.$section.$field,
+            get_mut: |settings| &mut settings.$section.$field,
+        }
+    };
+}
+
+/// A value that is one of a fixed list: the words of its choices in order,
+/// which of them the settings hold, and how one is put in. [`listed!`]
+/// writes it from the value's path and its list.
+struct Listed {
+    /// The words of the choices, in order.
+    names: &'static [&'static TextEntry],
+    /// Which choice the settings hold.
+    index: fn(&Settings) -> usize,
+    /// Puts the choice at an index into the settings; an index past the
+    /// list changes nothing.
+    set: fn(&mut Settings, usize),
+}
+
+/// The [`Listed`] of `section.field`, from its values in the order they are
+/// offered, each with its words in the screen's text table. Every value the
+/// setting can hold must be in the list, which the compiler checks.
+macro_rules! listed {
+    ($section:ident . $field:ident, $($value:path => $name:ident),+ $(,)?) => {
+        Listed {
+            names: &[$(&super::$name),+],
+            index: |settings| {
+                let held = settings.$section.$field;
+                match held {
+                    $($value)|+ => {}
+                }
+                [$($value),+]
+                    .iter()
+                    .position(|value| *value == held)
+                    .unwrap_or(0)
+            },
+            set: |settings, index| {
+                if let Some(value) = [$($value),+].get(index) {
+                    settings.$section.$field = *value;
+                }
+            },
+        }
+    };
+}
+
+/// A row's value: where it lives in the settings and how it is offered.
+enum Value {
+    /// The display mode, among those the display system offers.
+    Mode,
+    /// The monitor: the primary one, or one the system lists, by name.
+    Monitor,
+    /// The exclusive mode's resolution and refresh rate, three numbers
+    /// stepped as one choice.
+    Resolution,
+    /// The key bindings, changed by the binding list and not by a control
+    /// of the row.
+    Bindings,
+    /// Off or on.
+    Flag(Place<bool>),
+    /// A number with its range and step.
+    Number(Place<u32>, NumberSpec),
+    /// Text of at most this many characters.
+    Text(Place<String>, usize),
+    /// One of a fixed list of values.
+    Listed(Listed),
+}
+
 /// R7.5: a relay address in an invite is at most 255 bytes, so the field
 /// takes no more characters than that.
 pub(crate) const RELAY_LIMIT: usize = 255;
@@ -183,127 +276,131 @@ impl Row {
         Row::ALL.into_iter().filter(move |row| row.page() == page)
     }
 
-    /// How the row's value is changed.
-    pub(crate) fn kind(self) -> Kind {
-        let number = |min, max, step, off_below| {
-            Kind::Number(NumberSpec {
-                min,
-                max,
-                step,
-                off_below,
-            })
-        };
-        let ranged = |setting, step| {
+    /// Where the row's value lives in the settings and how it is offered:
+    /// the one table every question about a row's value is answered from.
+    fn value(self) -> Value {
+        let number = |place, setting, step, off_below| {
             let range = range(setting);
-            number(range.min, range.max, step, false)
+            Value::Number(
+                place,
+                NumberSpec {
+                    min: range.min,
+                    max: range.max,
+                    step,
+                    off_below,
+                },
+            )
         };
         match self {
-            Row::FrameCap => {
-                let range = range(NumberSetting::FrameCap);
-                number(range.min, range.max, 10, true)
-            }
-            Row::InterfaceScale => ranged(NumberSetting::InterfaceScale, 1),
-            Row::PanSpeed => ranged(NumberSetting::PanSpeed, 1),
-            Row::ZoomSpeed => ranged(NumberSetting::ZoomSpeed, 1),
-            Row::RotationSpeed => ranged(NumberSetting::RotationSpeed, 10),
-            Row::CameraEasing => ranged(NumberSetting::CameraEasingMs, 10),
-            Row::DisplayName => Kind::Text(MAX_NAME_CHARS),
-            Row::Relay => Kind::Text(RELAY_LIMIT),
-            Row::Bindings => Kind::Bindings,
-            Row::Mode
-            | Row::Monitor
-            | Row::Resolution
-            | Row::Vsync
-            | Row::EdgeScrolling
-            | Row::ArrowsMovePacks
-            | Row::ReducedMotion
-            | Row::TeamPatterns
-            | Row::HealthBars
-            | Row::DamageNumbers
-            | Row::EventLevel
-            | Row::DiagLevel
-            | Row::NetworkDiagnostics => Kind::Choice,
+            Row::Mode => Value::Mode,
+            Row::Monitor => Value::Monitor,
+            Row::Resolution => Value::Resolution,
+            Row::Vsync => Value::Flag(place!(display.vsync)),
+            Row::FrameCap => number(place!(display.frame_cap), NumberSetting::FrameCap, 10, true),
+            Row::InterfaceScale => number(
+                place!(display.interface_scale),
+                NumberSetting::InterfaceScale,
+                1,
+                false,
+            ),
+            Row::Bindings => Value::Bindings,
+            Row::PanSpeed => number(
+                place!(controls.pan_speed),
+                NumberSetting::PanSpeed,
+                1,
+                false,
+            ),
+            Row::ZoomSpeed => number(
+                place!(controls.zoom_speed),
+                NumberSetting::ZoomSpeed,
+                1,
+                false,
+            ),
+            Row::RotationSpeed => number(
+                place!(controls.rotation_speed),
+                NumberSetting::RotationSpeed,
+                10,
+                false,
+            ),
+            Row::EdgeScrolling => Value::Flag(place!(controls.edge_scrolling)),
+            Row::CameraEasing => number(
+                place!(controls.camera_easing_ms),
+                NumberSetting::CameraEasingMs,
+                10,
+                false,
+            ),
+            Row::ArrowsMovePacks => Value::Flag(place!(controls.arrows_move_packs)),
+            Row::ReducedMotion => Value::Flag(place!(interface.reduced_motion)),
+            Row::TeamPatterns => Value::Listed(listed!(
+                interface.team_patterns,
+                TeamPatterns::Normal => PATTERNS_NORMAL,
+                TeamPatterns::Bold => PATTERNS_BOLD,
+            )),
+            Row::HealthBars => Value::Listed(listed!(
+                interface.health_bars,
+                HealthBars::Always => HEALTH_ALWAYS,
+                HealthBars::Damaged => HEALTH_DAMAGED,
+                HealthBars::Never => HEALTH_NEVER,
+            )),
+            Row::DamageNumbers => Value::Flag(place!(interface.damage_numbers)),
+            Row::DisplayName => Value::Text(place!(network.display_name), MAX_NAME_CHARS),
+            Row::Relay => Value::Text(place!(network.relay), RELAY_LIMIT),
+            Row::EventLevel => Value::Listed(listed!(
+                logging.event_level,
+                EventLevel::Normal => EVENTS_NORMAL,
+                EventLevel::Detail => EVENTS_DETAIL,
+            )),
+            Row::DiagLevel => Value::Listed(listed!(
+                logging.diag_level,
+                DiagLevel::Error => DIAG_ERROR,
+                DiagLevel::Warn => DIAG_WARN,
+                DiagLevel::Info => DIAG_INFO,
+                DiagLevel::Debug => DIAG_DEBUG,
+            )),
+            Row::NetworkDiagnostics => Value::Flag(place!(logging.network_diagnostics)),
+        }
+    }
+
+    /// How the row's value is changed.
+    pub(crate) fn kind(self) -> Kind {
+        match self.value() {
+            Value::Number(_, spec) => Kind::Number(spec),
+            Value::Text(_, limit) => Kind::Text(limit),
+            Value::Bindings => Kind::Bindings,
+            Value::Mode
+            | Value::Monitor
+            | Value::Resolution
+            | Value::Flag(_)
+            | Value::Listed(_) => Kind::Choice,
         }
     }
 
     /// Whether the row's value differs between `a` and `b`.
     pub(crate) fn differs(self, a: &Settings, b: &Settings) -> bool {
-        let (da, db) = (&a.display, &b.display);
-        let (ca, cb) = (&a.controls, &b.controls);
-        let (ia, ib) = (&a.interface, &b.interface);
-        let (na, nb) = (&a.network, &b.network);
-        let (la, lb) = (&a.logging, &b.logging);
-        match self {
-            Row::Mode => da.mode != db.mode,
-            Row::Monitor => da.monitor != db.monitor,
-            Row::Resolution => {
-                (
-                    da.exclusive_width,
-                    da.exclusive_height,
-                    da.exclusive_refresh_mhz,
-                ) != (
-                    db.exclusive_width,
-                    db.exclusive_height,
-                    db.exclusive_refresh_mhz,
-                )
-            }
-            Row::Vsync => da.vsync != db.vsync,
-            Row::FrameCap => da.frame_cap != db.frame_cap,
-            Row::InterfaceScale => da.interface_scale != db.interface_scale,
-            Row::Bindings => ca.bindings != cb.bindings,
-            Row::PanSpeed => ca.pan_speed != cb.pan_speed,
-            Row::ZoomSpeed => ca.zoom_speed != cb.zoom_speed,
-            Row::RotationSpeed => ca.rotation_speed != cb.rotation_speed,
-            Row::EdgeScrolling => ca.edge_scrolling != cb.edge_scrolling,
-            Row::CameraEasing => ca.camera_easing_ms != cb.camera_easing_ms,
-            Row::ArrowsMovePacks => ca.arrows_move_packs != cb.arrows_move_packs,
-            Row::ReducedMotion => ia.reduced_motion != ib.reduced_motion,
-            Row::TeamPatterns => ia.team_patterns != ib.team_patterns,
-            Row::HealthBars => ia.health_bars != ib.health_bars,
-            Row::DamageNumbers => ia.damage_numbers != ib.damage_numbers,
-            Row::DisplayName => na.display_name != nb.display_name,
-            Row::Relay => na.relay != nb.relay,
-            Row::EventLevel => la.event_level != lb.event_level,
-            Row::DiagLevel => la.diag_level != lb.diag_level,
-            Row::NetworkDiagnostics => la.network_diagnostics != lb.network_diagnostics,
+        match self.value() {
+            Value::Mode => a.display.mode != b.display.mode,
+            Value::Monitor => a.display.monitor != b.display.monitor,
+            Value::Resolution => exclusive_mode(a) != exclusive_mode(b),
+            Value::Bindings => a.controls.bindings != b.controls.bindings,
+            Value::Flag(place) => place.differs(a, b),
+            Value::Number(place, _) => place.differs(a, b),
+            Value::Text(place, _) => place.differs(a, b),
+            Value::Listed(listed) => (listed.index)(a) != (listed.index)(b),
         }
     }
 
     /// Copies the row's value from `from` into `to`, leaving the rest of
     /// `to` as it is.
     pub(crate) fn copy(self, from: &Settings, to: &mut Settings) {
-        let (df, dt) = (&from.display, &mut to.display);
-        let (cf, ct) = (&from.controls, &mut to.controls);
-        let (if_, it) = (&from.interface, &mut to.interface);
-        let (nf, nt) = (&from.network, &mut to.network);
-        let (lf, lt) = (&from.logging, &mut to.logging);
-        match self {
-            Row::Mode => dt.mode = df.mode,
-            Row::Monitor => dt.monitor.clone_from(&df.monitor),
-            Row::Resolution => {
-                dt.exclusive_width = df.exclusive_width;
-                dt.exclusive_height = df.exclusive_height;
-                dt.exclusive_refresh_mhz = df.exclusive_refresh_mhz;
-            }
-            Row::Vsync => dt.vsync = df.vsync,
-            Row::FrameCap => dt.frame_cap = df.frame_cap,
-            Row::InterfaceScale => dt.interface_scale = df.interface_scale,
-            Row::Bindings => ct.bindings.clone_from(&cf.bindings),
-            Row::PanSpeed => ct.pan_speed = cf.pan_speed,
-            Row::ZoomSpeed => ct.zoom_speed = cf.zoom_speed,
-            Row::RotationSpeed => ct.rotation_speed = cf.rotation_speed,
-            Row::EdgeScrolling => ct.edge_scrolling = cf.edge_scrolling,
-            Row::CameraEasing => ct.camera_easing_ms = cf.camera_easing_ms,
-            Row::ArrowsMovePacks => ct.arrows_move_packs = cf.arrows_move_packs,
-            Row::ReducedMotion => it.reduced_motion = if_.reduced_motion,
-            Row::TeamPatterns => it.team_patterns = if_.team_patterns,
-            Row::HealthBars => it.health_bars = if_.health_bars,
-            Row::DamageNumbers => it.damage_numbers = if_.damage_numbers,
-            Row::DisplayName => nt.display_name.clone_from(&nf.display_name),
-            Row::Relay => nt.relay.clone_from(&nf.relay),
-            Row::EventLevel => lt.event_level = lf.event_level,
-            Row::DiagLevel => lt.diag_level = lf.diag_level,
-            Row::NetworkDiagnostics => lt.network_diagnostics = lf.network_diagnostics,
+        match self.value() {
+            Value::Mode => to.display.mode = from.display.mode,
+            Value::Monitor => to.display.monitor.clone_from(&from.display.monitor),
+            Value::Resolution => set_exclusive_mode(to, exclusive_mode(from)),
+            Value::Bindings => to.controls.bindings.clone_from(&from.controls.bindings),
+            Value::Flag(place) => place.copy(from, to),
+            Value::Number(place, _) => place.copy(from, to),
+            Value::Text(place, _) => place.copy(from, to),
+            Value::Listed(listed) => (listed.set)(to, (listed.index)(from)),
         }
     }
 
@@ -315,37 +412,23 @@ impl Row {
 
     /// The row's number in `settings`, for a number row.
     pub(crate) fn number(self, settings: &Settings) -> u32 {
-        let (d, c) = (&settings.display, &settings.controls);
-        match self {
-            Row::FrameCap => d.frame_cap,
-            Row::InterfaceScale => d.interface_scale,
-            Row::PanSpeed => c.pan_speed,
-            Row::ZoomSpeed => c.zoom_speed,
-            Row::RotationSpeed => c.rotation_speed,
-            Row::CameraEasing => c.camera_easing_ms,
+        match self.value() {
+            Value::Number(place, _) => *(place.get)(settings),
             _ => 0,
         }
     }
 
     /// Sets the row's number in `settings`, for a number row.
     fn set_number(self, settings: &mut Settings, value: u32) {
-        let (d, c) = (&mut settings.display, &mut settings.controls);
-        match self {
-            Row::FrameCap => d.frame_cap = value,
-            Row::InterfaceScale => d.interface_scale = value,
-            Row::PanSpeed => c.pan_speed = value,
-            Row::ZoomSpeed => c.zoom_speed = value,
-            Row::RotationSpeed => c.rotation_speed = value,
-            Row::CameraEasing => c.camera_easing_ms = value,
-            _ => {}
+        if let Value::Number(place, _) = self.value() {
+            *(place.get_mut)(settings) = value;
         }
     }
 
     /// The row's text in `settings`, for a text row.
     pub(crate) fn text_mut(self, settings: &mut Settings) -> Option<&mut String> {
-        match self {
-            Row::DisplayName => Some(&mut settings.network.display_name),
-            Row::Relay => Some(&mut settings.network.relay),
+        match self.value() {
+            Value::Text(place, _) => Some((place.get_mut)(settings)),
             _ => None,
         }
     }
@@ -383,132 +466,82 @@ impl Row {
 
     /// The words of every choice of a choice row, in order.
     pub(crate) fn choices(self, settings: &Settings, app: &AppStatus<'_>) -> Vec<String> {
-        let own = |entries: &[&crate::base::text::TextEntry]| {
+        let own = |entries: &[&TextEntry]| {
             entries
                 .iter()
                 .map(|entry| words(entry).to_string())
                 .collect()
         };
-        match self {
-            Row::Mode => modes(app)
+        match self.value() {
+            Value::Mode => modes(app)
                 .into_iter()
                 .map(|mode| words(mode_text(mode)).to_string())
                 .collect(),
-            Row::Monitor => {
+            Value::Monitor => {
                 let mut choices = vec![words(&super::PRIMARY_MONITOR).to_string()];
                 choices.extend(app.monitors.iter().map(|monitor| monitor.name.clone()));
                 choices
             }
-            Row::Resolution => {
+            Value::Resolution => {
                 let mut choices = vec![words(&super::CURRENT_MODE).to_string()];
                 choices.extend(monitor_modes(settings, app).iter().map(video_mode_text));
                 choices
             }
-            Row::Vsync
-            | Row::EdgeScrolling
-            | Row::ArrowsMovePacks
-            | Row::ReducedMotion
-            | Row::DamageNumbers
-            | Row::NetworkDiagnostics => own(&[&super::OFF, &super::ON]),
-            Row::TeamPatterns => own(&[&super::PATTERNS_NORMAL, &super::PATTERNS_BOLD]),
-            Row::HealthBars => own(&[
-                &super::HEALTH_ALWAYS,
-                &super::HEALTH_DAMAGED,
-                &super::HEALTH_NEVER,
-            ]),
-            Row::EventLevel => own(&[&super::EVENTS_NORMAL, &super::EVENTS_DETAIL]),
-            Row::DiagLevel => own(&[
-                &super::DIAG_ERROR,
-                &super::DIAG_WARN,
-                &super::DIAG_INFO,
-                &super::DIAG_DEBUG,
-            ]),
-            _ => Vec::new(),
+            Value::Flag(_) => own(&[&super::OFF, &super::ON]),
+            Value::Listed(listed) => own(listed.names),
+            Value::Number(..) | Value::Text(..) | Value::Bindings => Vec::new(),
         }
     }
 
     /// Which choice of a choice row `settings` holds.
     pub(crate) fn choice_index(self, settings: &Settings, app: &AppStatus<'_>) -> usize {
-        let (d, c, i, l) = (
-            &settings.display,
-            &settings.controls,
-            &settings.interface,
-            &settings.logging,
-        );
-        let flag = |on: bool| usize::from(on);
-        match self {
-            Row::Mode => {
+        match self.value() {
+            Value::Mode => {
                 let offered = modes(app);
                 // A saved exclusive mode where there is none falls back to
                 // borderless (section 10.9, "Display modes").
-                let shown = if offered.contains(&d.mode) {
-                    d.mode
+                let shown = if offered.contains(&settings.display.mode) {
+                    settings.display.mode
                 } else {
                     DisplayMode::Borderless
                 };
                 offered.iter().position(|&mode| mode == shown).unwrap_or(0)
             }
-            Row::Monitor => app
-                .monitors
-                .iter()
-                .position(|monitor| !d.monitor.is_empty() && monitor.name == d.monitor)
-                .map_or(0, |index| index + 1),
-            Row::Resolution => {
-                let current = (
-                    d.exclusive_width,
-                    d.exclusive_height,
-                    d.exclusive_refresh_mhz,
-                );
-                monitor_modes(settings, app)
+            Value::Monitor => {
+                let named = &settings.display.monitor;
+                app.monitors
                     .iter()
-                    .position(|mode| (mode.width, mode.height, mode.refresh_mhz) == current)
+                    .position(|monitor| !named.is_empty() && monitor.name == *named)
                     .map_or(0, |index| index + 1)
             }
-            Row::Vsync => flag(d.vsync),
-            Row::EdgeScrolling => flag(c.edge_scrolling),
-            Row::ArrowsMovePacks => flag(c.arrows_move_packs),
-            Row::ReducedMotion => flag(i.reduced_motion),
-            Row::DamageNumbers => flag(i.damage_numbers),
-            Row::NetworkDiagnostics => flag(l.network_diagnostics),
-            Row::TeamPatterns => match i.team_patterns {
-                TeamPatterns::Normal => 0,
-                TeamPatterns::Bold => 1,
-            },
-            Row::HealthBars => match i.health_bars {
-                HealthBars::Always => 0,
-                HealthBars::Damaged => 1,
-                HealthBars::Never => 2,
-            },
-            Row::EventLevel => match l.event_level {
-                EventLevel::Normal => 0,
-                EventLevel::Detail => 1,
-            },
-            Row::DiagLevel => match l.diag_level {
-                DiagLevel::Error => 0,
-                DiagLevel::Warn => 1,
-                DiagLevel::Info => 2,
-                DiagLevel::Debug => 3,
-            },
-            _ => 0,
+            Value::Resolution => {
+                let current = exclusive_mode(settings);
+                monitor_modes(settings, app)
+                    .iter()
+                    .position(|mode| *mode == current)
+                    .map_or(0, |index| index + 1)
+            }
+            Value::Flag(place) => usize::from(*(place.get)(settings)),
+            Value::Listed(listed) => (listed.index)(settings),
+            Value::Number(..) | Value::Text(..) | Value::Bindings => 0,
         }
     }
 
     /// Puts choice `index` of a choice row into `settings`.
     fn set_choice(self, settings: &mut Settings, app: &AppStatus<'_>, index: usize) {
-        let on = index == 1;
-        match self {
-            Row::Mode => {
+        match self.value() {
+            Value::Mode => {
                 if let Some(&mode) = modes(app).get(index) {
                     settings.display.mode = mode;
                 }
             }
-            Row::Monitor => {
+            Value::Monitor => {
                 settings.display.monitor = index
                     .checked_sub(1)
                     .and_then(|index| app.monitors.get(index))
                     .map_or_else(String::new, |monitor| monitor.name.clone());
             }
-            Row::Resolution => {
+            Value::Resolution => {
                 let mode = index
                     .checked_sub(1)
                     .and_then(|index| monitor_modes(settings, app).get(index).copied())
@@ -517,47 +550,11 @@ impl Row {
                         height: 0,
                         refresh_mhz: 0,
                     });
-                let d = &mut settings.display;
-                d.exclusive_width = mode.width;
-                d.exclusive_height = mode.height;
-                d.exclusive_refresh_mhz = mode.refresh_mhz;
+                set_exclusive_mode(settings, mode);
             }
-            Row::Vsync => settings.display.vsync = on,
-            Row::EdgeScrolling => settings.controls.edge_scrolling = on,
-            Row::ArrowsMovePacks => settings.controls.arrows_move_packs = on,
-            Row::ReducedMotion => settings.interface.reduced_motion = on,
-            Row::DamageNumbers => settings.interface.damage_numbers = on,
-            Row::NetworkDiagnostics => settings.logging.network_diagnostics = on,
-            Row::TeamPatterns => {
-                settings.interface.team_patterns = if on {
-                    TeamPatterns::Bold
-                } else {
-                    TeamPatterns::Normal
-                };
-            }
-            Row::HealthBars => {
-                settings.interface.health_bars = match index {
-                    0 => HealthBars::Always,
-                    2 => HealthBars::Never,
-                    _ => HealthBars::Damaged,
-                };
-            }
-            Row::EventLevel => {
-                settings.logging.event_level = if on {
-                    EventLevel::Detail
-                } else {
-                    EventLevel::Normal
-                };
-            }
-            Row::DiagLevel => {
-                settings.logging.diag_level = match index {
-                    0 => DiagLevel::Error,
-                    2 => DiagLevel::Info,
-                    3 => DiagLevel::Debug,
-                    _ => DiagLevel::Warn,
-                };
-            }
-            _ => {}
+            Value::Flag(place) => *(place.get_mut)(settings) = index == 1,
+            Value::Listed(listed) => (listed.set)(settings, index),
+            Value::Number(..) | Value::Text(..) | Value::Bindings => {}
         }
     }
 
@@ -566,6 +563,24 @@ impl Row {
     pub(crate) fn shown(self, settings: &Settings) -> bool {
         self != Row::Resolution || settings.display.mode == DisplayMode::Exclusive
     }
+}
+
+/// The exclusive mode `settings` hold: the Resolution row's value.
+fn exclusive_mode(settings: &Settings) -> VideoMode {
+    let display = &settings.display;
+    VideoMode {
+        width: display.exclusive_width,
+        height: display.exclusive_height,
+        refresh_mhz: display.exclusive_refresh_mhz,
+    }
+}
+
+/// Puts `mode` into `settings` as the exclusive mode.
+fn set_exclusive_mode(settings: &mut Settings, mode: VideoMode) {
+    let display = &mut settings.display;
+    display.exclusive_width = mode.width;
+    display.exclusive_height = mode.height;
+    display.exclusive_refresh_mhz = mode.refresh_mhz;
 }
 
 /// The display modes offered: exclusive only where the display system has
@@ -579,7 +594,7 @@ pub(crate) fn modes(app: &AppStatus<'_>) -> Vec<DisplayMode> {
 }
 
 /// The words of a display mode.
-fn mode_text(mode: DisplayMode) -> &'static crate::base::text::TextEntry {
+fn mode_text(mode: DisplayMode) -> &'static TextEntry {
     match mode {
         DisplayMode::Windowed => &super::MODE_WINDOWED,
         DisplayMode::Borderless => &super::MODE_BORDERLESS,

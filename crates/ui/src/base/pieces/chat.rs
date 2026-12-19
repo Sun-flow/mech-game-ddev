@@ -6,8 +6,7 @@
 //! the chat area.
 
 use egui::{
-    Align, Align2, Event, Frame, Id, Key, Layout, Modifiers, Order, RichText, Sense, TextStyle,
-    UiKind,
+    Align, Align2, Event, Frame, Id, Key, Layout, Modifiers, Order, Sense, TextStyle, UiKind,
 };
 use protocol::message::SeatKind;
 use session::Command;
@@ -17,14 +16,13 @@ use sim::Slot;
 
 use super::{
     CHAT_COUNT, CHAT_FIELD, CHAT_MESSAGES, CHAT_MUTE, CHAT_MUTED, CHAT_TITLE, CHAT_UNMUTE, Looks,
-    NAME, NUMBER, display_name, fill, mute_button, team_swatch,
+    NAME, NUMBER, display_name, fill, mute_button, small_muted, team_swatch,
 };
 use crate::base::context::{ScreenContext, text};
 use crate::base::focus;
 use crate::base::scale::MATCH_BAR_HEIGHT_POINTS;
 use crate::base::theme::{
-    COLOURS, CORNER_RADIUS_POINTS, ITEM_SPACING_POINTS, PANEL_MARGIN_POINTS, SMALL_POINTS, colour,
-    font,
+    COLOURS, CORNER_RADIUS_POINTS, ITEM_SPACING_POINTS, PANEL_MARGIN_POINTS, colour, font,
 };
 
 /// Section 10.11: in the closed state a new message stays for 8 s.
@@ -134,11 +132,7 @@ impl ChatState {
         self.open = true;
         self.opener = focus::focused(ctx);
         self.focus_field = true;
-        ctx.input_mut(|input| {
-            input
-                .events
-                .retain(|event| !matches!(event, Event::Text(_)))
-        });
+        drop_typed_text(ctx);
     }
 
     /// Puts focus in the field of the chat docked in the lobby (section
@@ -149,11 +143,7 @@ impl ChatState {
             self.opener = focus::focused(ctx);
         }
         self.focus_field = true;
-        ctx.input_mut(|input| {
-            input
-                .events
-                .retain(|event| !matches!(event, Event::Text(_)))
-        });
+        drop_typed_text(ctx);
     }
 
     /// Closes the panel and gives focus back to what had it (R11.6). The
@@ -297,7 +287,6 @@ fn show_closed(
         .interactable(true)
         .show(&ctx, |ui| {
             for (line, opacity) in recent {
-                let (name, entry) = sender_name(players, line.from);
                 ui.scope(|ui| {
                     ui.multiply_opacity(*opacity);
                     Frame::new()
@@ -305,15 +294,7 @@ fn show_closed(
                         .inner_margin(egui::Margin::symmetric(8, 4))
                         .corner_radius(CORNER_RADIUS_POINTS)
                         .show(ui, |ui| {
-                            ui.horizontal(|ui| {
-                                team_swatch(ui, &looks, entry, weight);
-                                ui.label(
-                                    RichText::new(name)
-                                        .small()
-                                        .color(colour(COLOURS.muted_text)),
-                                );
-                                ui.label(line.text.as_str());
-                            });
+                            ui.horizontal(|ui| message(ui, players, &looks, weight, line));
                         });
                 });
             }
@@ -381,16 +362,10 @@ fn show_panel(
         })
         .inner;
 
-    for (slot, muted) in mute_changes {
-        context.out.commands.push(Command::SetMuted { slot, muted });
-    }
+    hand_over(context, state, mute_changes, send);
     if send {
         // Section 10.11: "Enter sends the text and closes the panel (with an
-        // empty field it only closes)". The session trims and cleans it.
-        let message = std::mem::take(&mut state.draft);
-        if !message.trim().is_empty() {
-            context.out.commands.push(Command::SendChat(message));
-        }
+        // empty field it only closes)".
         state.close(&ctx);
     } else if escape {
         state.close(&ctx);
@@ -440,14 +415,8 @@ pub(crate) fn show_docked_chat(context: &mut ScreenContext<'_, '_>, state: &mut 
         .exact_size(width)
         .show(context.ui, |ui| panel_body(ui, state, &parts))
         .inner;
-    for (slot, muted) in mute_changes {
-        context.out.commands.push(Command::SetMuted { slot, muted });
-    }
+    hand_over(context, state, mute_changes, send);
     if send {
-        let message = std::mem::take(&mut state.draft);
-        if !message.trim().is_empty() {
-            context.out.commands.push(Command::SendChat(message));
-        }
         state.focus_field = true;
         ctx.request_repaint();
     } else if escape {
@@ -457,6 +426,38 @@ pub(crate) fn show_docked_chat(context: &mut ScreenContext<'_, '_>, state: &mut 
         focus::restore(&ctx, state.opener.take());
     }
     state.docked_field_had_focus = ctx.memory(|memory| memory.has_focus(field_id));
+}
+
+/// Drops the text typed this frame, so the key that puts focus in the
+/// chat field does not also type its letter there.
+fn drop_typed_text(ctx: &egui::Context) {
+    ctx.input_mut(|input| {
+        input
+            .events
+            .retain(|event| !matches!(event, Event::Text(_)))
+    });
+}
+
+/// Hands what the panel's body gathered to the session, for the open panel
+/// and the docked one: a mute command for each player whose Mute button
+/// was used, then, when Enter was pressed, the field's text as a chat
+/// message unless it is blank. The field is emptied; the session trims and
+/// cleans the text.
+fn hand_over(
+    context: &mut ScreenContext<'_, '_>,
+    state: &mut ChatState,
+    mute_changes: Vec<(Slot, bool)>,
+    send: bool,
+) {
+    for (slot, muted) in mute_changes {
+        context.out.commands.push(Command::SetMuted { slot, muted });
+    }
+    if send {
+        let message = std::mem::take(&mut state.draft);
+        if !message.trim().is_empty() {
+            context.out.commands.push(Command::SendChat(message));
+        }
+    }
 }
 
 /// What the panel's body is drawn from.
@@ -503,11 +504,7 @@ fn panel_body(
                 .copied()
                 .unwrap_or(false);
             if muted {
-                ui.label(
-                    RichText::new(text(&CHAT_MUTED))
-                        .size(SMALL_POINTS)
-                        .color(colour(COLOURS.muted_text)),
-                );
+                ui.label(small_muted(text(&CHAT_MUTED)));
             }
             if Some(player.slot) != local {
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -550,11 +547,10 @@ fn panel_body(
     }
     let count = state.draft.chars().count();
     if count >= COUNT_FROM {
-        ui.label(
-            RichText::new(fill(&CHAT_COUNT, &[(NUMBER, &count.to_string())]))
-                .size(SMALL_POINTS)
-                .color(colour(COLOURS.muted_text)),
-        );
+        ui.label(small_muted(fill(
+            &CHAT_COUNT,
+            &[(NUMBER, &count.to_string())],
+        )));
     }
     if field.lost_focus() && ui.input(|input| input.key_pressed(Key::Enter)) {
         send = true;
@@ -586,6 +582,21 @@ fn list_scroll(ctx: &egui::Context, list_id: Id) -> f32 {
     scroll
 }
 
+/// One message in a row, as the closed lines and the panel's list both
+/// write it: the sender's swatch, their name in small muted text, the text.
+fn message(
+    ui: &mut egui::Ui,
+    players: &[ChatPlayer],
+    looks: &super::Looks,
+    weight: settings::TeamPatterns,
+    line: &ChatLine,
+) {
+    let (name, entry) = sender_name(players, line.from);
+    team_swatch(ui, looks, entry, weight);
+    ui.label(small_muted(name));
+    ui.label(line.text.as_str());
+}
+
 /// The list of messages: a stop of its own, scrolled by the wheel and, while
 /// it has focus, by the arrow keys; the newest at the bottom.
 #[expect(
@@ -613,16 +624,7 @@ fn messages(
                 ui.scroll_with_delta(egui::vec2(0.0, scroll));
             }
             for line in chat.lines {
-                let (name, entry) = sender_name(players, line.from);
-                ui.horizontal_wrapped(|ui| {
-                    team_swatch(ui, looks, entry, weight);
-                    ui.label(
-                        RichText::new(name)
-                            .size(SMALL_POINTS)
-                            .color(colour(COLOURS.muted_text)),
-                    );
-                    ui.label(line.text.as_str());
-                });
+                ui.horizontal_wrapped(|ui| message(ui, players, looks, weight, line));
             }
         });
     let list = ui.interact(output.inner_rect, list_id, Sense::FOCUSABLE);

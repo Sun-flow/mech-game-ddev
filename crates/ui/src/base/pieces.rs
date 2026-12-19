@@ -74,7 +74,8 @@ use super::focus;
 use super::scale::MATCH_BAR_HEIGHT_POINTS;
 use super::text::{TextEntry, entry, texts};
 use super::theme::{
-    BODY_POINTS, COLOURS, DIVIDER, ITEM_SPACING_POINTS, OUTLINE_POINTS, colour, font,
+    BODY_POINTS, COLOURS, DIVIDER, ITEM_SPACING_POINTS, colour, font, outline_stroke,
+    paint_control_box,
 };
 
 // ---------------------------------------------------------------------------
@@ -628,12 +629,7 @@ pub(crate) fn paint_swatch(painter: &Painter, rect: Rect, team: &TeamRow, ink: &
     let painter = painter.with_clip_rect(painter.clip_rect().intersect(rect));
     painter.rect_filled(rect, 0, colour(team.colour));
     painter.add(mesh_in(ink, rect, colour(PATTERN_INK)));
-    painter.rect_stroke(
-        rect,
-        0,
-        Stroke::new(OUTLINE_POINTS, colour(COLOURS.text)),
-        StrokeKind::Inside,
-    );
+    painter.rect_stroke(rect, 0, outline_stroke(COLOURS.text), StrokeKind::Inside);
 }
 
 /// The ink colour of section 12.6, `#14171C`: the colour of a team
@@ -646,7 +642,7 @@ fn paint_empty_swatch(painter: &Painter, rect: Rect) {
     painter.rect_stroke(
         rect,
         0,
-        Stroke::new(OUTLINE_POINTS, colour(COLOURS.muted_text)),
+        outline_stroke(COLOURS.muted_text),
         StrokeKind::Inside,
     );
 }
@@ -833,11 +829,7 @@ pub fn lp_strip(
         players.into_iter().rev().collect()
     };
     let small_of_points = |ui: &mut Ui| {
-        ui.label(
-            RichText::new(of_points.as_str())
-                .small()
-                .color(colour(COLOURS.muted_text)),
-        );
+        ui.label(small_muted(of_points.as_str()));
     };
     ui.scope(|ui| {
         if points && ui.layout().prefer_right_to_left() {
@@ -1166,6 +1158,39 @@ pub(crate) fn hold_first_focus(ctx: &egui::Context, id: Id, opens: bool, first: 
     }
 }
 
+/// The shell of a question over the screen, which the two dialogs share
+/// ([`confirmation_dialog`] and the screens' own
+/// [`dialog`](super::controls::dialog)): the screen behind is dimmed and
+/// takes no input, and Tab stays inside (W6). It shows `message` and, under
+/// it, what `buttons` adds, which is told whether the dialog opens this
+/// frame and returns the answer a button gave; Escape answers `on_escape`.
+/// It sets the frame's `menu_open`, so no action reaches the game. Once
+/// there is an answer the dialog is forgotten and focus goes back to what
+/// opened it (R11.6).
+pub(crate) fn question_over_screen<T>(
+    context: &mut ScreenContext<'_, '_>,
+    id: Id,
+    message: &str,
+    on_escape: T,
+    buttons: impl FnOnce(&mut Ui, bool) -> Option<T>,
+) -> Option<T> {
+    let ctx = context.egui.clone();
+    let (opens, opener) = opening(&ctx, id);
+    context.out.menu_open = true;
+    let escape = focus::take_escape(&ctx);
+    let modal = egui::Modal::new(id).show(&ctx, |ui| {
+        ui.set_max_width(480.0);
+        ui.label(message);
+        ui.add_space(ITEM_SPACING_POINTS);
+        buttons(ui, opens)
+    });
+    let answer = modal.inner.or(escape.then_some(on_escape));
+    if answer.is_some() {
+        closed(&ctx, id, opener);
+    }
+    answer
+}
+
 /// A confirmation over the screen (section 10.10, "Confirming"): the
 /// question, the action's button and Cancel, with focus on Cancel when it
 /// opens. Tab stays inside it, the screen behind is dimmed and takes no
@@ -1179,35 +1204,23 @@ pub(crate) fn confirmation_dialog(
     question: &str,
     action: &str,
 ) -> Answer {
-    let ctx = context.egui.clone();
     let id = Id::unique(("confirmation_dialog", id_salt));
-    let (opens, opener) = opening(&ctx, id);
-    context.out.menu_open = true;
-    let escape = focus::take_escape(&ctx);
-    let modal = egui::Modal::new(id).show(&ctx, |ui| {
-        ui.set_max_width(480.0);
-        ui.label(question);
-        ui.add_space(ITEM_SPACING_POINTS);
+    let answer = question_over_screen(context, id, question, Answer::Cancelled, |ui, opens| {
         ui.horizontal(|ui| {
             let confirm = ui.button(action);
             let cancel = ui.button(text(&CANCEL));
             hold_first_focus(ui.ctx(), id, opens, &cancel);
-            (confirm.clicked(), cancel.clicked())
+            if confirm.clicked() {
+                Some(Answer::Confirmed)
+            } else if cancel.clicked() {
+                Some(Answer::Cancelled)
+            } else {
+                None
+            }
         })
         .inner
     });
-    let (confirmed, cancelled) = modal.inner;
-    let answer = if confirmed {
-        Answer::Confirmed
-    } else if cancelled || escape {
-        Answer::Cancelled
-    } else {
-        Answer::Waiting
-    };
-    if answer != Answer::Waiting {
-        closed(&ctx, id, opener);
-    }
-    answer
+    answer.unwrap_or(Answer::Waiting)
 }
 
 /// The size of an icon button, such as Mute, in points: square, as high as
@@ -1221,31 +1234,43 @@ pub(crate) const ICON_BUTTON_POINTS: f32 = super::theme::CONTROL_HEIGHT_POINTS;
 /// text colour. `tooltip` names it ("Mute NAME" or "Unmute NAME") on hover
 /// and on keyboard focus.
 pub(crate) fn mute_button(ui: &mut Ui, sense: Sense, muted: bool, tooltip: &str) -> Response {
+    icon_button(
+        ui,
+        sense,
+        tooltip,
+        muted.then_some(COLOURS.muted_text),
+        |painter, rect| paint_speaker(painter, rect, muted),
+    )
+}
+
+/// An icon button: a square one control high that is named by `name`, its
+/// tooltip on hover and on keyboard focus (R11.7) and its accessibility
+/// label. It is drawn raised with the controls' outline, or, with
+/// `pressed` holding an outline colour, pressed in: sunk to the background
+/// colour under that outline, and reported as selected. `paint` draws the
+/// icon over the box. [`mute_button`] and [`units_icon_button`] are the
+/// two.
+fn icon_button(
+    ui: &mut Ui,
+    sense: Sense,
+    name: &str,
+    pressed: Option<Rgb>,
+    paint: impl FnOnce(&Painter, Rect),
+) -> Response {
     let (rect, response) = ui.allocate_exact_size(Vec2::splat(ICON_BUTTON_POINTS), sense);
     response.widget_info(|| {
-        egui::WidgetInfo::selected(egui::accesskit::Role::Button, true, muted, tooltip)
+        egui::WidgetInfo::selected(egui::accesskit::Role::Button, true, pressed.is_some(), name)
     });
     if ui.is_rect_visible(rect) {
         let painter = ui.painter();
-        let (fill, outline) = if muted {
-            (colour(COLOURS.background), colour(COLOURS.muted_text))
-        } else {
-            (
-                colour(COLOURS.raised),
-                colour(super::theme::CONTROL_OUTLINE),
-            )
+        let (fill, outline) = match pressed {
+            Some(outline) => (COLOURS.background, outline),
+            None => (COLOURS.raised, super::theme::CONTROL_OUTLINE),
         };
-        let corners = super::theme::CORNER_RADIUS_POINTS;
-        painter.rect_filled(rect, corners, fill);
-        painter.rect_stroke(
-            rect,
-            corners,
-            Stroke::new(OUTLINE_POINTS, outline),
-            StrokeKind::Inside,
-        );
-        paint_speaker(painter, rect, muted);
+        paint_control_box(painter, rect, colour(fill), outline_stroke(outline));
+        paint(painter, rect);
     }
-    focus::tooltip(response, tooltip)
+    focus::tooltip(response, name)
 }
 
 /// The speaker of the Mute button: a box and a cone; with sound waves when
@@ -1295,31 +1320,13 @@ fn paint_speaker(painter: &Painter, rect: Rect, muted: bool) {
 /// the guide is open: the background colour with a full outline in the
 /// text colour, so it does not rely on colour (W4).
 pub(crate) fn units_icon_button(ui: &mut Ui, pressed: bool) -> Response {
-    let (rect, response) = ui.allocate_exact_size(Vec2::splat(ICON_BUTTON_POINTS), Sense::click());
-    let name = text(&UNITS_ICON);
-    response.widget_info(|| {
-        egui::WidgetInfo::selected(egui::accesskit::Role::Button, true, pressed, name)
-    });
-    if ui.is_rect_visible(rect) {
-        let painter = ui.painter();
-        let (fill_colour, outline) = if pressed {
-            (colour(COLOURS.background), colour(COLOURS.text))
-        } else {
-            (
-                colour(COLOURS.raised),
-                colour(super::theme::CONTROL_OUTLINE),
-            )
-        };
-        painter.rect_filled(rect, super::theme::CORNER_RADIUS_POINTS, fill_colour);
-        painter.rect_stroke(
-            rect,
-            super::theme::CORNER_RADIUS_POINTS,
-            Stroke::new(OUTLINE_POINTS, outline),
-            StrokeKind::Inside,
-        );
-        paint_book(painter, rect, colour(COLOURS.text));
-    }
-    focus::tooltip(response, name)
+    icon_button(
+        ui,
+        Sense::click(),
+        text(&UNITS_ICON),
+        pressed.then_some(COLOURS.text),
+        |painter, rect| paint_book(painter, rect, colour(COLOURS.text)),
+    )
 }
 
 /// An open book, two pages meeting at the spine, in `rect`.

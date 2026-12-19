@@ -308,6 +308,15 @@ pub struct Monitor {
     pub modes: Vec<VideoMode>,
 }
 
+/// The keys [`UiOutput::keys_taken`] can list, as the settings file names
+/// them: Space and the arrow keys (section 12.10, Q153, Q156 and Q216).
+/// `game` holds an action bound to one of them back until the interface's
+/// pass of the frame has said whether a focused control used the key.
+pub const TAKEABLE_KEYS: [&str; 5] = {
+    let keys = crate::base::focus::TAKEABLE;
+    [keys[0].1, keys[1].1, keys[2].1, keys[3].1, keys[4].1]
+};
+
 /// A resolution and refresh rate of a monitor.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct VideoMode {

@@ -11,7 +11,7 @@ use session::view::View;
 
 use super::*;
 use crate::base::access::harness::{
-    Checks, Driven, Fixture, Shown, check_screen, check_screen_with, drive, focused_label,
+    Checks, Driven, Fixture, Shown, check_screen, check_screen_with, click, drive, focused_label,
     focused_stop, menu_view, press, screen_harness, shows, shows_part, stops,
 };
 use crate::base::context::ScreenRequest;
@@ -91,11 +91,6 @@ fn form<'a>(view: &'a View<'a>, fixture: Fixture, opening: State) -> Form<'a> {
 
 fn opening() -> State {
     State::opening(FeedbackScreen::Build, false)
-}
-
-fn click(harness: &mut Form<'_>, label: &str) {
-    harness.get_by_label(label).click();
-    harness.run_ok();
 }
 
 /// Clicks the choice `label` of a group: "Balance" is also a rating row's

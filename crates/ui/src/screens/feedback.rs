@@ -19,11 +19,9 @@ use protocol::feedback::{
 use crate::base::context::{ScreenContext, text};
 use crate::base::controls::{alert_line, dialog, primary_button};
 use crate::base::focus::{self, Group, GroupAxis};
-use crate::base::pieces::{CANCEL, fill};
+use crate::base::pieces::{CANCEL, fill, small_muted};
 use crate::base::text::{TextEntry, entry, texts};
-use crate::base::theme::{
-    COLOURS, CONTROL_HEIGHT_POINTS, ITEM_SPACING_POINTS, PANEL_MARGIN_POINTS, colour,
-};
+use crate::base::theme::{CONTROL_HEIGHT_POINTS, ITEM_SPACING_POINTS, PANEL_MARGIN_POINTS};
 use crate::frame::{AppRequest, FeedbackAnswers, FeedbackSave, FeedbackStatus, OfferedFile};
 
 #[cfg(test)]
@@ -332,7 +330,7 @@ fn draw(
     context
         .ui
         .scope_builder(UiBuilder::new().max_rect(column), |ui| {
-            ui.label(RichText::new(text(&HEADING)).heading());
+            ui.heading(text(&HEADING));
             ui.label(text(&INTRO));
             ui.add_space(ITEM_SPACING_POINTS);
             ScrollArea::vertical()
@@ -403,11 +401,7 @@ fn choice_group(
         let end = rows.get(row + 1).map_or(count, |next| next.0);
         ui.horizontal_wrapped(|ui| {
             if !label.is_empty() {
-                ui.label(
-                    RichText::new(label)
-                        .small()
-                        .color(colour(COLOURS.muted_text)),
-                );
+                ui.label(small_muted(label));
             }
             for index in first..end {
                 let words = &names[index];
@@ -432,107 +426,89 @@ fn choice_group(
     picked
 }
 
+/// One question answered with one of a list: the choice group of `names`,
+/// one for each of `values` in the same order, with `answer` shown as the
+/// chosen one and the player's pick put into it. `unsure` adds a last
+/// choice that stands for no answer and is the chosen one while there is
+/// none ("Not sure"). The form's four lists are drawn with it.
+fn answer_group<T: Copy + PartialEq>(
+    ui: &mut Ui,
+    group: &mut Group,
+    (names, values): (&[TextEntry], &[T]),
+    answer: &mut Option<T>,
+    unsure: Option<&TextEntry>,
+    look: GroupLook<'_>,
+) {
+    let mut words: Vec<String> = names.iter().map(|name| text(name).to_string()).collect();
+    words.extend(unsure.map(|name| text(name).to_string()));
+    let held = answer.and_then(|answer| values.iter().position(|each| *each == answer));
+    let chosen = if unsure.is_some() {
+        Some(held.unwrap_or(values.len()))
+    } else {
+        held
+    };
+    if let Some(index) = choice_group(ui, group, &words, &words, chosen, look) {
+        *answer = values.get(index).copied();
+    }
+}
+
 /// About, How bad, Where, How often and the ratings.
 fn draw_choices(ui: &mut Ui, state: &mut State) {
     // About: the four problems, then the five kinds of feedback, one group.
     group_label(ui, &ABOUT);
-    let kinds: Vec<String> = KIND_NAMES
-        .iter()
-        .map(|name| text(name).to_string())
-        .collect();
-    let chosen = state
-        .answers
-        .kind
-        .and_then(|kind| FeedbackKind::ALL.iter().position(|each| *each == kind));
     let feel = FeedbackKind::ALL
         .iter()
         .position(|kind| *kind == FeedbackKind::Feel)
         .unwrap_or(0);
-    if let Some(index) = choice_group(
+    answer_group(
         ui,
         &mut state.about,
-        &kinds,
-        &kinds,
-        chosen,
+        (&KIND_NAMES, &FeedbackKind::ALL),
+        &mut state.answers.kind,
+        None,
         GroupLook {
             rows: &[(0, text(&PROBLEMS)), (PROBLEM_COUNT, text(&FEEDBACK))],
             hint: Some((feel, text(&FEEL_HINT))),
         },
-    ) {
-        state.answers.kind = FeedbackKind::ALL.get(index).copied();
-    }
+    );
     let problem = is_problem(state.answers.kind);
     ui.add_space(ITEM_SPACING_POINTS);
 
     // How bad and How often: only for the four problems.
     ui.add_enabled_ui(problem, |ui| {
         group_label(ui, &HOW_BAD);
-        let mut names: Vec<String> = SEVERITY_NAMES
-            .iter()
-            .map(|name| text(name).to_string())
-            .collect();
-        names.push(text(&NOT_SURE).to_string());
-        let chosen = Some(
-            state
-                .answers
-                .severity
-                .and_then(|severity| Severity::ALL.iter().position(|each| *each == severity))
-                .unwrap_or(NOT_SURE_INDEX),
-        );
-        if let Some(index) = choice_group(
+        answer_group(
             ui,
             &mut state.how_bad,
-            &names,
-            &names,
-            chosen,
+            (&SEVERITY_NAMES, &Severity::ALL),
+            &mut state.answers.severity,
+            Some(&NOT_SURE),
             GroupLook::default(),
-        ) {
-            state.answers.severity = Severity::ALL.get(index).copied();
-        }
+        );
     });
     ui.add_space(ITEM_SPACING_POINTS);
 
     group_label(ui, &WHERE);
-    let names: Vec<String> = SCREEN_NAMES
-        .iter()
-        .map(|name| text(name).to_string())
-        .collect();
-    let chosen = state
-        .answers
-        .screen
-        .and_then(|screen| FeedbackScreen::ALL.iter().position(|each| *each == screen));
-    if let Some(index) = choice_group(
+    answer_group(
         ui,
         &mut state.place,
-        &names,
-        &names,
-        chosen,
+        (&SCREEN_NAMES, &FeedbackScreen::ALL),
+        &mut state.answers.screen,
+        None,
         GroupLook::default(),
-    ) {
-        state.answers.screen = FeedbackScreen::ALL.get(index).copied();
-    }
+    );
     ui.add_space(ITEM_SPACING_POINTS);
 
     ui.add_enabled_ui(problem, |ui| {
         group_label(ui, &HOW_OFTEN);
-        let names: Vec<String> = REPEATS_NAMES
-            .iter()
-            .map(|name| text(name).to_string())
-            .collect();
-        let chosen = state
-            .answers
-            .repeats
-            .and_then(|repeats| Repeats::ALL.iter().position(|each| *each == repeats));
-        if let Some(index) = choice_group(
+        answer_group(
             ui,
             &mut state.how_often,
-            &names,
-            &names,
-            chosen,
+            (&REPEATS_NAMES, &Repeats::ALL),
+            &mut state.answers.repeats,
+            None,
             GroupLook::default(),
-        ) {
-            state.answers.repeats = Repeats::ALL.get(index).copied();
-        }
+        );
     });
     ui.add_space(ITEM_SPACING_POINTS);
 
@@ -561,11 +537,7 @@ fn draw_choices(ui: &mut Ui, state: &mut State) {
                 Sense::hover(),
             );
             ui.put(rect, egui::Label::new(row_name));
-            ui.label(
-                RichText::new(text(&POOR))
-                    .small()
-                    .color(colour(COLOURS.muted_text)),
-            );
+            ui.label(small_muted(text(&POOR)));
             picked = choice_group(
                 ui,
                 &mut state.ratings[row],
@@ -580,11 +552,11 @@ fn draw_choices(ui: &mut Ui, state: &mut State) {
             state.answers.ratings.set(row, value);
         }
     }
-    ui.label(
-        RichText::new(format!("1 {}, 5 {}", text(&POOR), text(&GREAT)))
-            .small()
-            .color(colour(COLOURS.muted_text)),
-    );
+    ui.label(small_muted(format!(
+        "1 {}, 5 {}",
+        text(&POOR),
+        text(&GREAT)
+    )));
 }
 
 /// The two texts, with their counts near their limits.
@@ -606,11 +578,7 @@ fn draw_texts(ui: &mut Ui, state: &mut State) {
         width,
         (DETAILS_LIMIT, DETAILS_COUNT_FROM, 5),
     );
-    ui.label(
-        RichText::new(text(&NO_PERSONAL_DETAILS))
-            .small()
-            .color(colour(COLOURS.muted_text)),
-    );
+    ui.label(small_muted(text(&NO_PERSONAL_DETAILS)));
     ui.add_space(ITEM_SPACING_POINTS);
     let label = group_label(ui, second);
     text_field(
@@ -646,14 +614,10 @@ fn text_field(
     focus::scroll_into_view(&field);
     let count = value.chars().count();
     if count >= count_from {
-        ui.label(
-            RichText::new(fill(
-                &COUNT,
-                &[("N", &count.to_string()), ("LIMIT", &limit.to_string())],
-            ))
-            .small()
-            .color(colour(COLOURS.muted_text)),
-        );
+        ui.label(small_muted(fill(
+            &COUNT,
+            &[("N", &count.to_string()), ("LIMIT", &limit.to_string())],
+        )));
     }
 }
 
@@ -761,21 +725,13 @@ fn draw_bottom(
             } else {
                 text(&TOO_LARGE).to_string()
             };
-            ui.label(
-                RichText::new(line)
-                    .small()
-                    .color(colour(COLOURS.muted_text)),
-            );
+            ui.label(small_muted(line));
             let myself = ui.button(text(&SEND_MYSELF));
             focus::scroll_into_view(&myself);
             if myself.clicked() {
                 intents.push(Intent::SendMyself);
             }
-            ui.label(
-                RichText::new(text(&MYSELF_LINE))
-                    .small()
-                    .color(colour(COLOURS.muted_text)),
-            );
+            ui.label(small_muted(text(&MYSELF_LINE)));
             ui.add_space(ITEM_SPACING_POINTS);
             let done = ui.button(text(&DONE));
             focus::scroll_into_view(&done);

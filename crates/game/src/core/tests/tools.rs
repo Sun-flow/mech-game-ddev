@@ -9,15 +9,16 @@ use protocol::message::AiBuilder;
 use protocol::{MatchFile, StateDigest};
 use session::view::{PhaseView, Place, PlayMode};
 use session::{Session, SessionConfig};
-use settings::{DisplayMode, Settings};
+use settings::DisplayMode;
 use sim::{TechMask, UnitKind, WallLayoutId};
 use ui::debug::{DebugRequest, SandboxRequest, SandboxSetup, SandboxSide};
 use ui::frame::AppRequest;
 
 use super::{
-    Effect, Rig, recording_rig, remove_folder_of, rig_with_settings_file, settings_on_file,
+    Effect, Rig, player_one, recording_rig, remove_folder_of, rig_with_settings_file,
+    settings_on_file, test_config,
 };
-use crate::core::{Core, CoreConfig};
+use crate::core::CoreConfig;
 use crate::logsink::test_support::Recording;
 use crate::random::test_support::Seeded;
 use crate::tools::current_view;
@@ -72,34 +73,12 @@ impl Rig {
 
 /// A rig like `Rig::with`, with the debug tools on and `--debug-corrupt`.
 fn rig_with_fault(log: Arc<Recording>, corrupt_tick: Option<u32>) -> Rig {
-    let mut settings = Settings::default();
-    settings.network.display_name = "Player 1".to_string();
     let config = CoreConfig {
-        game_version: env!("CARGO_PKG_VERSION").to_string(),
         debug_tools: true,
         corrupt_tick,
-        settings,
-        file_bindings: None,
-        settings_path: None,
-        log_dir_custom: false,
-        transports: no_transports(),
-        unclean_exit: None,
-        running_marker: false,
+        ..test_config(player_one(), no_transports())
     };
-    let ctx = egui::Context::default();
-    ctx.enable_accesskit();
-    let mut rig = Rig {
-        core: Core::new(config, Box::new(Seeded::new(7)), log),
-        ctx,
-        now_us: 5_000_000,
-        events: Vec::new(),
-        controls: Vec::new(),
-        focused: None,
-        texts: Vec::new(),
-        window: super::WINDOW,
-    };
-    rig.frames(2);
-    rig
+    Rig::from_config(config, log)
 }
 
 /// A one-round match between two AI players, as `mech-harness play` plays
