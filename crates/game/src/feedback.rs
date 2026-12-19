@@ -137,6 +137,9 @@ pub enum Launch {
     /// The file manager, showing this feedback file selected (on Linux: its
     /// folder).
     ShowFile(PathBuf),
+    /// The file manager, showing this folder: "Open data folder" (section
+    /// 13.1).
+    Folder(PathBuf),
 }
 
 /// Percent-encodes text as UTF-8: every byte but the unreserved characters
@@ -295,10 +298,10 @@ pub fn issue_address(file: &FeedbackFile, file_name: &str) -> String {
     at(low)
 }
 
-/// The program and its arguments that open `launch` (section 13.10): on
-/// Windows `explorer` with the address, or with `/select,PATH` as one
-/// argument; on Linux `xdg-open` with the address, or with the file's
-/// folder.
+/// The program and its arguments that open `launch` (sections 13.1 and
+/// 13.10): on Windows `explorer` with the address, with `/select,PATH` as
+/// one argument, or with the folder; on Linux `xdg-open` with the address,
+/// with the file's folder, or with the folder.
 pub fn launch_command(launch: &Launch, windows: bool) -> (&'static str, Vec<OsString>) {
     let program = if windows { "explorer" } else { "xdg-open" };
     let argument = match launch {
@@ -309,6 +312,7 @@ pub fn launch_command(launch: &Launch, windows: bool) -> (&'static str, Vec<OsSt
             select
         }
         Launch::ShowFile(path) => folder_of(path).as_os_str().to_owned(),
+        Launch::Folder(folder) => folder.as_os_str().to_owned(),
     };
     (program, vec![argument])
 }
