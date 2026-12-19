@@ -39,6 +39,7 @@ pub use self::placings::WentOut;
 pub use self::points::PointsGain;
 pub use self::points::points_decision;
 pub use self::points::points_gained;
+pub(crate) use self::points::scores_points;
 pub use self::round_robin::PairingHistory;
 pub use self::round_robin::board_result;
 pub use self::round_robin::counted_units;
