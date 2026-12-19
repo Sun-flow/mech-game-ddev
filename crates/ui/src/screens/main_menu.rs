@@ -278,68 +278,50 @@ fn draw_menu(context: &mut ScreenContext<'_, '_>, state: &mut State) -> Rect {
                         }
                     }
                     ui.add_space(ITEM_SPACING_POINTS);
-                    let full = |words: &str| {
-                        egui::Button::new(words.to_string())
-                            .min_size(egui::vec2(width, CONTROL_HEIGHT_POINTS))
+                    // A button of the column: as wide as the column, and
+                    // brought into view when it takes focus.
+                    let button = |ui: &mut Ui, enabled: bool, words: &str| {
+                        let button = egui::Button::new(words.to_string())
+                            .min_size(egui::vec2(width, CONTROL_HEIGHT_POINTS));
+                        let response = ui.add_enabled(enabled, button);
+                        focus::scroll_into_view(&response);
+                        response
                     };
-                    let hosting = online.hosting;
-                    let host = ui.add_enabled(hosting != HostingState::Starting, full(text(&HOST)));
-                    focus::scroll_into_view(&host);
-                    if host.clicked() {
+                    let host = |commands: &mut Vec<Command>| {
                         commands.push(remember(input.settings));
                         commands.push(Command::Host {
                             name: state.name.clone(),
                         });
+                    };
+                    let hosting = online.hosting;
+                    if button(ui, hosting != HostingState::Starting, text(&HOST)).clicked() {
+                        host(&mut commands);
                     }
                     if hosting == HostingState::Failed {
                         alert_line(ui, text(&HOST_FAILED));
                         let retry = ui.button(text(&RETRY));
                         focus::scroll_into_view(&retry);
                         if retry.clicked() {
-                            commands.push(remember(input.settings));
-                            commands.push(Command::Host {
-                                name: state.name.clone(),
-                            });
+                            host(&mut commands);
                         }
                     }
-                    let join = ui.add(full(text(&JOIN)));
-                    focus::scroll_into_view(&join);
+                    let join = button(ui, true, text(&JOIN));
                     if join.clicked() {
                         open_join = Some(join.id);
                     }
-                    let ai = ui.add(full(text(&PLAY_AI)));
-                    focus::scroll_into_view(&ai);
-                    if ai.clicked() {
+                    if button(ui, true, text(&PLAY_AI)).clicked() {
                         commands.push(remember(input.settings));
                         commands.push(Command::PlayAgainstAi {
                             name: state.name.clone(),
                         });
                     }
-                    let replays = ui.add(full(text(&REPLAYS)));
-                    focus::scroll_into_view(&replays);
-                    if replays.clicked() {
-                        open_replays = true;
-                    }
-                    let settings = ui.add(full(text(&SETTINGS)));
-                    focus::scroll_into_view(&settings);
-                    if settings.clicked() {
-                        open_settings = true;
-                    }
-                    let feedback = ui.add(full(text(&SEND_FEEDBACK)));
-                    focus::scroll_into_view(&feedback);
-                    if feedback.clicked() {
-                        open_feedback = true;
-                    }
+                    open_replays = button(ui, true, text(&REPLAYS)).clicked();
+                    open_settings = button(ui, true, text(&SETTINGS)).clicked();
+                    open_feedback = button(ui, true, text(&SEND_FEEDBACK)).clicked();
                     if input.app.debug_tools {
-                        let sandbox = ui.add(full(SANDBOX));
-                        focus::scroll_into_view(&sandbox);
-                        if sandbox.clicked() {
-                            open_sandbox = true;
-                        }
+                        open_sandbox = button(ui, true, SANDBOX).clicked();
                     }
-                    let quit = ui.add(full(text(&QUIT)));
-                    focus::scroll_into_view(&quit);
-                    if quit.clicked() {
+                    if button(ui, true, text(&QUIT)).clicked() {
                         requests.push(AppRequest::Quit);
                     }
                     ui.add_space(ITEM_SPACING_POINTS * 2.0);
@@ -393,7 +375,6 @@ fn draw_menu(context: &mut ScreenContext<'_, '_>, state: &mut State) -> Rect {
     column
 }
 
-/// The game version in the lower right corner, in small muted text.
 /// Section 12.11 (A142): hands the session the host's remembered match
 /// settings from the settings file, before a lobby opens.
 fn remember(settings: &settings::Settings) -> Command {
@@ -402,6 +383,7 @@ fn remember(settings: &settings::Settings) -> Command {
     )))
 }
 
+/// The game version in the lower right corner, in small muted text.
 fn draw_version(context: &mut ScreenContext<'_, '_>) {
     let words = fill(&VERSION, &[(NUMBER, context.input.app.game_version)]);
     let corner = context.ui.max_rect().shrink(PANEL_MARGIN_POINTS);
