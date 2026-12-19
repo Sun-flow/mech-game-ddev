@@ -287,7 +287,6 @@ fn show_closed(
         .interactable(true)
         .show(&ctx, |ui| {
             for (line, opacity) in recent {
-                let (name, entry) = sender_name(players, line.from);
                 ui.scope(|ui| {
                     ui.multiply_opacity(*opacity);
                     Frame::new()
@@ -295,11 +294,7 @@ fn show_closed(
                         .inner_margin(egui::Margin::symmetric(8, 4))
                         .corner_radius(CORNER_RADIUS_POINTS)
                         .show(ui, |ui| {
-                            ui.horizontal(|ui| {
-                                team_swatch(ui, &looks, entry, weight);
-                                ui.label(small_muted(name));
-                                ui.label(line.text.as_str());
-                            });
+                            ui.horizontal(|ui| message(ui, players, &looks, weight, line));
                         });
                 });
             }
@@ -587,6 +582,21 @@ fn list_scroll(ctx: &egui::Context, list_id: Id) -> f32 {
     scroll
 }
 
+/// One message in a row, as the closed lines and the panel's list both
+/// write it: the sender's swatch, their name in small muted text, the text.
+fn message(
+    ui: &mut egui::Ui,
+    players: &[ChatPlayer],
+    looks: &super::Looks,
+    weight: settings::TeamPatterns,
+    line: &ChatLine,
+) {
+    let (name, entry) = sender_name(players, line.from);
+    team_swatch(ui, looks, entry, weight);
+    ui.label(small_muted(name));
+    ui.label(line.text.as_str());
+}
+
 /// The list of messages: a stop of its own, scrolled by the wheel and, while
 /// it has focus, by the arrow keys; the newest at the bottom.
 #[expect(
@@ -614,12 +624,7 @@ fn messages(
                 ui.scroll_with_delta(egui::vec2(0.0, scroll));
             }
             for line in chat.lines {
-                let (name, entry) = sender_name(players, line.from);
-                ui.horizontal_wrapped(|ui| {
-                    team_swatch(ui, looks, entry, weight);
-                    ui.label(small_muted(name));
-                    ui.label(line.text.as_str());
-                });
+                ui.horizontal_wrapped(|ui| message(ui, players, looks, weight, line));
             }
         });
     let list = ui.interact(output.inner_rect, list_id, Sense::FOCUSABLE);
