@@ -43,6 +43,9 @@ How these notes are kept:
 | Changed | Screens | The card of a tech that has levels keeps its cost and Buy until all three are bought, and only then shows "Owned". |
 | Changed | Techs | The AI opponent buys tech levels too. |
 | Changed | Techs | Pierce lets a Ranger's shot pass through two more units, four in all; it loses 30% of its damage each time it passes through one. |
+| New | Match | Every player starts with 100 extra gold, so round 1 has 300. The host can set Starting gold to 0, 100 or 200 under More settings in the lobby. |
+| New | Units | Packs earn experience from kills and assists. A pack with enough experience can be levelled for its cost: level 2 doubles its units' HP, damage and armour, level 3 triples them. The AI levels its packs; your own Level up button arrives with the new info box. |
+| Changed | Online | The online protocol changed: every player needs this version to play together. |
 
 ## 0.5.0 (2026-12-16)
 

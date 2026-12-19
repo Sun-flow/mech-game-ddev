@@ -757,6 +757,66 @@ fn r7_9_a_client_reveals_only_when_every_commitment_is_in() {
 /// reason and index the log names.
 type InvalidCase = (&'static str, Vec<u8>, Nonce, PlanInvalidReason, Option<u32>);
 
+/// The host's Sniper pack, unit 1 of slot 0, inside its deploy zone.
+fn host_sniper() -> PlannedPack {
+    PlannedPack {
+        kind: UnitKind::Sniper as u8,
+        centre: Vec2 {
+            x: Fx::from_int(100),
+            y: Fx::from_int(100),
+        },
+        rotated: false,
+        first_unit_id: UnitId::from_parts(Slot(0), 1),
+    }
+}
+
+/// AC90: "A plan that levels a pack without the `xp` ... is rejected with
+/// reason `level` on every client." The host places a Sniper in round 1,
+/// which meets nobody and earns nothing, and levels it in round 2.
+#[test]
+fn ac90_a_plan_that_levels_a_pack_without_the_xp_is_rejected() {
+    let mut client = Client::in_build_1();
+    let placed = encode_round_plan(&RoundPlan {
+        packs: vec![host_sniper()],
+        techs: Vec::new(),
+        levels: Vec::new(),
+    });
+    client.exchange(1, &placed);
+    client.step(34);
+    assert_eq!(client.phase(), PhaseName::Result);
+    settle_round(&mut client.session, AttemptStatus::Verified);
+    client.step(0);
+    client.hear_phase(2, 0, PhaseKind::Build);
+    client.step(0);
+    assert_eq!(client.phase(), PhaseName::Build);
+    client.in_match(|view| {
+        let pack = &view.state.players[0].packs[0];
+        assert_eq!((pack.level, pack.xp), (1, 0));
+    });
+
+    let levelled = encode_round_plan(&RoundPlan {
+        packs: Vec::new(),
+        techs: Vec::new(),
+        levels: vec![UnitId::from_parts(Slot(0), 1)],
+    });
+    client.exchange(2, &levelled);
+    let output = client.step(0);
+    let events = kinds(&output.game_events);
+    assert!(
+        events.contains(&EventKind::PlanInvalid {
+            player: Slot(0),
+            reason: PlanInvalidReason::Level,
+            index: Some(0),
+        }),
+        "{events:?}"
+    );
+    assert!(events.contains(&EventKind::Forfeit {
+        player: Slot(0),
+        reason: OutReason::InvalidPlan,
+    }));
+    assert_eq!(output.ticks_run, 0, "the battle is not run");
+}
+
 /// R7.11: "A revealed plan is invalid if it does not match its commitment,
 /// does not decode, leaves bytes over, or fails validation ... every player
 /// whose plan is invalid forfeits, with the reason sent a plan that breaks
@@ -779,10 +839,10 @@ fn r7_11_a_plan_that_breaks_the_rules_forfeits_the_match() {
         techs: Vec::new(),
         levels: Vec::new(),
     });
-    // AC90, R8.22: a level for a pack that has not earned it, here one the
-    // player does not have at all, fails the step between 4 and 5.
-    let unearned_level = encode_round_plan(&RoundPlan {
-        packs: Vec::new(),
+    // AC90, R8.22: a plan that levels a pack of this round fails the step
+    // between 4 and 5.
+    let level_this_round = encode_round_plan(&RoundPlan {
+        packs: vec![host_sniper()],
         techs: Vec::new(),
         levels: vec![UnitId::from_parts(Slot(0), 1)],
     });
@@ -818,8 +878,8 @@ fn r7_11_a_plan_that_breaks_the_rules_forfeits_the_match() {
             Some(0),
         ),
         (
-            "levels a pack that has not the experience",
-            unearned_level,
+            "levels a pack of this round",
+            level_this_round,
             HOST_NONCE,
             PlanInvalidReason::Level,
             Some(0),

@@ -3,8 +3,10 @@
 //!
 //! The largest round plan the rules allow is built here from the data
 //! tables, accepted by the plan validation of R8.22, and encoded as section
-//! 7.2 says. Nothing longer is legal: a plan holds at most 3 packs (R8.20)
-//! and each tech at most once per kind it applies to (R8.22 step 4).
+//! 7.2 says. Without a pack level nothing longer is legal: a plan holds at
+//! most 3 packs (R8.20) and each tech at most its levels per kind it applies
+//! to (R8.22 step 4). A plan's `levels` (R8.21) have no highest count, each
+//! adding at most 5 bytes, so the plan measured here buys none (Q371, open).
 
 use protocol::Nonce;
 use protocol::envelope::MAX_MESSAGE_LEN;

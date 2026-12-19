@@ -204,7 +204,7 @@ Starting gold (R17.13) and the round plan's `levels` (R8.21) make it version 4; 
 | AI builder (with an AI seat) | Random, Counter-picking | Random | Random | no: the AI's plans are inputs like any player's |
 
 A host whose settings file remembers a match they hosted in a mode starts that mode's lobby from it instead (section 12.11).
-At the values a lobby starts at online, a battle is the same as before A142, and the golden digests do not change.
+At the values a lobby starts at online, but for Starting gold (R17.13), a battle is the same as before A142.
 The balance numbers and the AI builders were measured at those values only, but for Starting gold, with which they were measured at 0 (R17.13).
 
 - **R4.1 The build timer.** Each client runs the build timer of the setting from the moment the build phase's `Phase` arrives (R7.7); with No limit there is none, and the build phase ends only when every player still in the match has locked in.
@@ -1170,8 +1170,9 @@ Geometry follows section 6.2 exactly.
   - `techs`: the techs bought this round, in purchase order; each is `kind`, `tech`.
     A level of a tech (R8.1) is bought as one more entry with the same `kind` and `tech`.
   - `levels`: the packs levelled this round (R17.10), in purchase order, each named by its `first_unit_id`; a pack may appear more than once.
-    Selling a pack bought this round, moving it, rotating it and undoing are edits of the plan before it is locked in; they leave no trace in it.
-    Packs from earlier rounds cannot be moved, rotated or sold (R8.27); techs for their kinds can still be bought.
+
+  Selling a pack bought this round, moving it, rotating it and undoing are edits of the plan before it is locked in; they leave no trace in it.
+  Packs from earlier rounds cannot be moved, rotated or sold (R8.27); techs for their kinds can still be bought.
 - **R8.22 Validating and applying a plan.** Every client applies every player's plan with the same function, which checks, in this order, and rejects the plan at the first failure with the reason and the index of the failing entry:
   1. At most the match's packs per round (R8.20).
      Each `kind` is one of the 13 and is not banned in this match.
@@ -1253,7 +1254,7 @@ It never bans a kind, never chats, locks in as soon as every human player has lo
 - **R8.31 Its own generator.** For each round the AI uses a separate xoshiro256++ generator (R6.23, R6.24) seeded with the first 8 bytes, read as a little-endian `u64`, of BLAKE3(`mgd/ai/1`, the 16-byte match ID, the round as `u32` little-endian, the AI's slot as one byte).
   "Pick one of n at random" means index `next value % n` into the list in the stated order; a value is drawn also when n is 1.
   Its plans are therefore the same on every replay of the match file.
-- **Levels before techs (R17.10).** Before R8.32, for each of its placed packs in purchase order that can level and whose cost is not more than its gold: it picks one of two at random (R8.31), and on the first it buys the level.
+- **Levels before techs (R17.10).** Before R8.32, for each of its placed packs in purchase order that can level and whose cost is not more than the gold it has left: it picks one of two at random (R8.31), and on the first it buys the level.
   The gold left is the G of R8.32.
 - **R8.32 Techs first.** Let G be the AI's gold.
   Budget = G / 3 (whole-number division); spent = 0.
@@ -3876,7 +3877,7 @@ Where this section and those differ, they hold.
 **Moved by package 47.** The levels of the eleven techs of the first thirteen kinds now live in R8.1 (the level table) and section 12.3, plan checking and the cost in R8.22 step 4, the state in section 6.5 and R6.26, and the AI's rule in R8.32; where this section and those differ, they hold.
 The rows of Wide Canisters and Lingering Ground stay the law here until package 53 moves them.
 Readings made in moving it, for treemom to confirm: a later level of Splash adds to whatever the first level left, so the Berserker's radius goes 12, 17, 22; levels and other techs of a kind are applied in one purchase order, so the match state keeps one entry per purchase and a plan buys a level as one more `techs` entry (the `levels` list of section 17.11 is the pack levels of section 17.5); a tech with levels is in force from its first level, so "applies when its level is 1" is read as "1 or more" for the state's reader, which for a behaviour tech is the same thing; the digest's opening text stays `mgd/state/1`.
-A derived value moved with it: the largest legal round plan now names every level of every tech of every kind, 160 entries where it had 68, so budget 9 of section 9.3 reads "a round plan is under 400 bytes" (3 packs of at most 17 bytes, 160 techs of 2 bytes and the two counts: at most 374).
+A derived value moved with it: the largest legal round plan now names every level of every tech of every kind, 160 entries where it had 68, so budget 9 of section 9.3 reads "a round plan is under 400 bytes" (3 packs of at most 17 bytes, 160 techs of 2 bytes and the two counts: at most 374; package 48's `levels` adds a third count, 375 with no level, and 5 bytes at most for each level, Q371).
 
 - **R17.12 (Q349, A150).** The thirteen techs below can each be owned up to three times for a kind, a second and a third purchase being its levels 2 and 3; every other tech stays single.
   In R8.22 step 4, "the player does not own it for that kind already" becomes "the player owns fewer than its levels for that kind": 3 for these techs, 1 for the rest.

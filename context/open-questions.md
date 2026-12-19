@@ -8,8 +8,11 @@ When treemom answers: record the answer in `decisions/`, move the row to the tab
 
 ## Open
 
-Nothing is open.
 treemom answered Q361 to Q370, the balance review of section 17's numbers, on 2026-12-19 ([decision note](decisions/2026-12-19-balance-review.md)).
+
+| # | Question | Proposed default |
+| --- | --- | --- |
+| Q371 | Budget 9 (section 9.3) says a round plan is under 400 bytes. Pack levels (package 48) add up to 5 bytes for each level a plan buys, with no highest count, and the Seeder's techs (package 53) add entries too. What should the budget say? | A round plan that buys no pack level is under 500 bytes; each pack level adds at most 5 bytes; the decoder's limit stays 64 KiB. Package 53 sets the exact number with its techs. Until answered the text of 9.3 stands and its test measures a plan with no level. |
 
 ## Answered
 

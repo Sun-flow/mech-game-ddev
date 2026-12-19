@@ -51,4 +51,4 @@ The first unticked box of [todo.md](todo.md).
 
 ## Open questions
 
-No row of the Open table in [open-questions.md](open-questions.md) waits on treemom (2026-12-19).
+One row of the Open table in [open-questions.md](open-questions.md) waits on treemom: Q371, what budget 9 says about a round plan's size (2026-12-19).
