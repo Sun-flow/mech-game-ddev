@@ -10,7 +10,7 @@ use protocol::{MatchFile, StateDigest};
 use session::view::{PhaseView, Place, PlayMode};
 use session::{Session, SessionConfig};
 use settings::DisplayMode;
-use sim::{TechMask, UnitKind, WallLayoutId};
+use sim::{TechLevels, UnitKind, WallLayoutId};
 use ui::debug::{DebugRequest, SandboxRequest, SandboxSetup, SandboxSide};
 use ui::frame::AppRequest;
 
@@ -252,7 +252,7 @@ fn section_13_7_the_fault_injection_reaches_every_battle_on_this_client() {
     let sandbox_digest = |corrupt_tick| {
         let mut rig = rig_with_fault(Arc::new(Recording::default()), corrupt_tick);
         rig.core.request(AppRequest::Debug(DebugRequest::Sandbox(
-            SandboxRequest::Run(small_setup()),
+            SandboxRequest::Run(Box::new(small_setup())),
         )));
         let view = current_view(&rig.core.tools, &rig.core.session);
         match &view.place {
@@ -270,7 +270,7 @@ fn section_13_7_the_fault_injection_reaches_every_battle_on_this_client() {
 fn small_setup() -> SandboxSetup {
     let mut sides = [SandboxSide {
         packs: [0; UnitKind::COUNT],
-        techs: [TechMask(0); UnitKind::COUNT],
+        techs: [TechLevels::NONE; UnitKind::COUNT],
     }; 2];
     sides[0].packs[UnitKind::Striker as usize] = 2;
     sides[1].packs[UnitKind::Sentinel as usize] = 2;
@@ -289,7 +289,7 @@ fn section_13_7_the_sandbox_battle_runs_through_the_frame() {
     let mut rig = rig_with_fault(Arc::new(Recording::default()), None);
     let sandbox = |request| AppRequest::Debug(DebugRequest::Sandbox(request));
     rig.core
-        .request(sandbox(SandboxRequest::Run(small_setup())));
+        .request(sandbox(SandboxRequest::Run(Box::new(small_setup()))));
     rig.frame();
     assert_eq!(rig.shown(), ("battle", Some(PlayMode::Sandbox)));
     rig.frames(30);

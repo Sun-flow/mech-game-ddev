@@ -93,16 +93,17 @@ fn place_side(state: &mut MatchState, slot: Slot, side: &SandboxSide, rng: &mut 
 }
 
 /// Every checked tech of the side, kinds in the order of section 12.1 and
-/// each kind's techs in the order of section 12.3. A bit for a tech the kind
-/// cannot have is not a tech of that kind and is ignored.
+/// each kind's techs in the order of section 12.3, each once: the sandbox
+/// checks a tech or leaves it. A level for a tech the kind cannot have is
+/// not a tech of that kind and is ignored.
 fn checked_techs(side: &SandboxSide) -> Vec<OwnedTech> {
     let mut techs = Vec::new();
     for kind in UnitKind::ALL {
-        let Some(mask) = side.techs.get(kind as usize) else {
+        let Some(levels) = side.techs.get(kind as usize) else {
             continue;
         };
         for &tech in techs_for(kind) {
-            if mask.has(tech) {
+            if levels.has(tech) {
                 techs.push(OwnedTech { kind, tech });
             }
         }

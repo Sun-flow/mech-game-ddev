@@ -212,10 +212,9 @@ pub(super) fn with_draft(scene: &PlanningScene<'_>) -> MatchState {
         ) else {
             continue;
         };
-        let owned = OwnedTech { kind, tech };
-        if !owner.techs.contains(&owned) {
-            owner.techs.push(owned);
-        }
+        // One entry per purchase: a tech named again is its next level
+        // (R8.1), so a draft entry is never dropped as already owned.
+        owner.techs.push(OwnedTech { kind, tech });
     }
     state
 }

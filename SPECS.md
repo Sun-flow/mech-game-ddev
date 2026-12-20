@@ -366,7 +366,7 @@ Every position, distance, speed, HP value, damage value and cooldown is an `Fx`:
 - **R6.10 Multiply by a fraction.** `a.ratio(n, d)` = (raw a x n) / d in `i64`, with Rust's integer division (truncating towards zero); d is positive and n is zero or positive; each is a whole number or, where a rule says so, a raw value.
   The product is computed in 128 bits, which gives the same result wherever it fits in `i64`.
   The result is saturated to `i32`.
-  Every percentage in the rules is applied this way with the exact fraction given in the rule, never as a decimal: x1.2 is 6/5, x1.15 is 23/20, x0.5 is 1/2, 30% is 3/10, 15% is 3/20, 12% is 3/25, 10% more is 11/10.
+  Every percentage in the rules is applied this way with the exact fraction given in the rule, never as a decimal: x1.2 is 6/5, x1.15 is 23/20, x0.5 is 1/2, 30% is 3/10, 15% is 3/20, 12% is 3/25, 10% more is 11/10, 7.5% more is 43/40.
 - **R6.11 Divide.** `a / b` = (raw a shifted left by 16, in `i64`) / raw b, truncating towards zero and saturated to `i32`.
   Each rule that divides says why the divisor cannot be zero.
   Dividing an `Fx` by a whole number n is raw a / n, truncating.
@@ -437,10 +437,11 @@ Its fields, in digest order:
 | 4 | `spawn_count` | 8 x `u32` | Per slot, how many units were spawned in this battle |
 | 5 | `arena_width`, `arena_height` | 2 x `Fx` | From the layout (section 12.5) |
 | 6 | `walls` | list | Each wall: centre x, centre y, half width, half height (`Fx` each), in layout order |
-| 7 | `players` | list | Per player in the battle (every player who is not out, R8.14), in slot order: `slot` (`u8`), `team` (`u8`), then the effective stats of each of the 13 kinds in table order (rule R8.1), then the tech bit mask of each of the 13 kinds |
+| 7 | `players` | list | Per player in the battle (every player who is not out, R8.14), in slot order: `slot` (`u8`), `team` (`u8`), then the effective stats of each of the 13 kinds in table order (rule R8.1), then the tech levels of each of the 13 kinds |
 
 Effective stats of one kind, in this order, all `Fx`: maximum HP, damage, attack range, minimum range, attacks per second, projectile speed per tick, move speed per tick, radius, armour, splash radius, barrier radius, barrier HP.
-The tech mask of a kind is a `u32` with bit (tech number - 1) set for each tech of section 12.3 the player owns for that kind, stat techs and behaviour techs alike.
+The tech levels of a kind are 31 `u8`, one per tech of section 12.3 in table order, stat techs and behaviour techs alike: how many times the player owns that tech for that kind, which is its level (R8.1), and 0 for a tech not owned (A150).
+A tech without levels is at 0 or 1, and a behaviour tech applies when its level is 1.
 The battle also holds the match's longest battle in ticks (R8.15), which is not one of its fields above: it is in no canonical bytes and no digest, as every client takes it from the same lobby settings; a battle stopped at another limit ends on another tick, which its `last` digest shows (A142).
 
 **Units**, a list in ascending ID order.
@@ -524,7 +525,7 @@ The exception is step 6, where the list of attackers is fixed before the first a
 ### 6.7 The state digest
 
 - **R6.26 Canonical bytes.** The digest input is the ASCII text `mgd/state/1` followed by the state fields in the order of section 6.5.
-  Integers are written little-endian at their stated width; an `Fx` is its raw `i32`; a list is a `u32` count followed by its items, and every list in section 6.5 is written this way, the lists of cells included; a group whose size is fixed by the rules (the generator's four words, a value per kind, a value per slot) is written as its items with no count; nothing else (no padding, no type tags) is written.
+  Integers are written little-endian at their stated width; an `Fx` is its raw `i32`; a list is a `u32` count followed by its items, and every list in section 6.5 is written this way, the lists of cells included; a group whose size is fixed by the rules (the generator's four words, a value per kind, a value per tech, a value per slot) is written as its items with no count; nothing else (no padding, no type tags) is written.
 - **R6.27 Digest.** The digest is the first 16 bytes of the BLAKE3 hash (plain hashing mode) of those bytes.
   It is shown and logged as 32 lower-case hexadecimal digits.
   The "result code" of a round is the first 8 of those digits, written as two groups of four separated by a hyphen; it appears in the log and in the debug overlay (section 13.7), not on the result screens.
@@ -876,28 +877,32 @@ Geometry follows section 6.2 exactly.
 
 - **R8.1 Effective stats.** A unit's stats are its kind's row in section 12.1 with its owner's techs for that kind applied, in the order the player bought them (domain rule 9).
   Nothing else changes stats.
+  Eleven of the stat techs have **levels**: a player can own each up to three times for a kind, and the second and the third purchase are its levels 2 and 3 (Q349, A150).
+  Every other tech, stat or behaviour, has one level.
+  Each purchase is applied at its place in the purchase order: the first purchase of a tech for a kind makes the change of its "Level 1" column, each later one the change of its "Levels 2 and 3, each" column.
   The stat techs do exactly this:
 
-  | Tech | Change |
-  | --- | --- |
-  | Range | attack range + 40 |
-  | Armour | armour + 30 |
-  | Splash | Sentinel and Bruiser: splash radius + 10; Berserker: splash radius = 12; Artillery: splash radius + 15 (A145) |
-  | Hardened Frame | maximum HP x 6/5 |
-  | Overdrive | move speed x 6/5 |
-  | High-Caliber | damage x 23/20 |
-  | Rapid Fire | attacks per second + 0.4 |
-  | Frenzy | attacks per second + 0.5 |
-  | Stabilizer | minimum range = 75 |
-  | Barrier | barrier radius = 40, barrier HP = 1,500 |
-  | Expand Barrier | barrier radius + 30 |
-  | Blast Radius | splash radius + 25 |
-  | Fortify | maximum HP + 250, armour + 15 |
-  | Fortress Mode | barrier HP + 1,500, move speed = 0 |
+  | Tech | Level 1 | Levels 2 and 3, each |
+  | --- | --- | --- |
+  | Range | attack range + 40 | attack range + 20 |
+  | Armour | armour + 30 | armour + 15 |
+  | Splash | Sentinel and Bruiser: splash radius + 10; Berserker: splash radius = 12; Artillery: splash radius + 15 (A145) | Sentinel, Bruiser and Berserker: splash radius + 5; Artillery: splash radius + 7.5 |
+  | Hardened Frame | maximum HP x 6/5 | maximum HP x 11/10 |
+  | Overdrive | move speed x 6/5 | move speed x 11/10 |
+  | High-Caliber | damage x 23/20 | damage x 43/40 |
+  | Rapid Fire | attacks per second + 0.4 | attacks per second + 0.2 |
+  | Frenzy | attacks per second + 0.5 | attacks per second + 0.25 |
+  | Stabilizer | minimum range = 75 | none: one level |
+  | Barrier | barrier radius = 40, barrier HP = 1,500 | none: one level |
+  | Expand Barrier | barrier radius + 30 | barrier radius + 15 |
+  | Blast Radius | splash radius + 25 | splash radius + 12.5 |
+  | Fortify | maximum HP + 250, armour + 15 | maximum HP + 125, armour + 7.5 |
+  | Fortress Mode | barrier HP + 1,500, move speed = 0 | none: one level |
 
+  The decimals of this table are converted by R6.7 and the fractions applied by R6.10, each level on the result of the purchases before it: a Striker's Hardened Frame gives 600 x 6/5 = 720, then 720 x 11/10 = 792, then 792 x 11/10 = 871.2.
   After the techs: move speed per tick = move speed / 30 and projectile speed per tick = projectile speed / 30 (R6.11, dividing by the whole number 30).
   A unit starts a battle with HP = maximum HP and barrier HP = its barrier HP stat.
-  Techs are applied as owned, without checking again that each applies to the kind: R8.22 step 4 has refused any other plan.
+  Techs are applied as owned, without checking again that each applies to the kind or has that many levels: R8.22 step 4 has refused any other plan.
 - A kind is **melee** when its projectile is "none" (domain rule 10); otherwise it is **ranged**.
   A ranged kind whose projectile is "instant" (the Sniper) creates no projectile: its attack lands at once (R8.11 sub-step 4; A146).
 - A unit **has a barrier** while it is alive and its `barrier_hp` is above 0.
@@ -1124,7 +1129,7 @@ Geometry follows section 6.2 exactly.
 ### 8.9 Planning: economy, buying and placing
 
 - **R8.17 The match state.** What the rules of this section and of section 8.11 read and change, kept by `session` with types from `sim`.
-  Per player (by slot): `team`; `lp` (a whole number that may go below 0); `gold`; `out` (yes or no); the placed packs in purchase order, each with its kind, centre, rotation, first unit ID and the round it was bought in; the techs owned, per kind, in purchase order; the next free unit counter.
+  Per player (by slot): `team`; `lp` (a whole number that may go below 0); `gold`; `out` (yes or no); the placed packs in purchase order, each with its kind, centre, rotation, first unit ID and the round it was bought in; the techs owned, per kind, in purchase order, a tech owned at level 2 or 3 standing in it once for each level; the next free unit counter.
   For the match: the layout, the wall layout in use, the banned kinds, the round number, and each pack's statistics totals (R8.16).
   All of it follows from the match's inputs (the lobby settings, the ban lists and the plans), which is why a match file can reproduce it.
 - **R8.20 Match constants.** Each player starts with the match's starting life points (section 4.4), 3,000 to start, and 0 gold.
@@ -1134,6 +1139,7 @@ Geometry follows section 6.2 exactly.
 - **R8.21 The round plan.** What a player does in a build phase is recorded as one `RoundPlan`:
   - `packs`: the packs bought this round, in purchase order; each is `kind`, `centre` (x, y as `Fx`), `rotated` (yes or no), `first_unit_id`.
   - `techs`: the techs bought this round, in purchase order; each is `kind`, `tech`.
+    A level of a tech (R8.1) is bought as one more entry with the same `kind` and `tech`.
     Selling a pack bought this round, moving it, rotating it and undoing are edits of the plan before it is locked in; they leave no trace in it.
     Packs from earlier rounds cannot be moved, rotated or sold (R8.27); techs for their kinds can still be bought.
 - **R8.22 Validating and applying a plan.** Every client applies every player's plan with the same function, which checks, in this order, and rejects the plan at the first failure with the reason and the index of the failing entry:
@@ -1142,9 +1148,9 @@ Geometry follows section 6.2 exactly.
   2. For each pack in order: `first_unit_id` has the player's slot in its top 8 bits; its counter part is at least the player's next free counter (1 at the start of the match; after a pack, that pack's counter + its size) and counter + size - 1 is at most 8,388,607.
      The pack's units get the IDs `first_unit_id`, `first_unit_id + 1`, ... in the order of R8.23.
   3. Each pack's placement is valid (R8.24) against the walls, the deploy zone, the player's packs from earlier rounds and the earlier packs of this plan.
-  4. For each tech in order: the tech applies to that kind (section 12.3) and the player does not own it for that kind already.
+  4. For each tech in order: the tech applies to that kind (section 12.3) and the player owns fewer than its levels for that kind, earlier entries of this plan included: 3 for the techs with levels, 1 for the rest (R8.1; A150).
      A pack of that kind is not needed: a tech stays owned when the last pack of its kind is sold (R8.25; Q151).
-     Its cost is 200 + 200 x (techs the player already owns for that kind, including earlier ones in this plan) (domain rule 8).
+     Its cost is 200 + 200 x (techs and tech levels the player already owns for that kind, including earlier ones in this plan) (domain rule 8): each purchase, a first level or a later one, counts as one.
   5. The cost of all packs plus all techs is not more than the player's gold.
      The remainder is the player's gold after the round.
      An empty plan is valid.
@@ -1210,7 +1216,7 @@ It never bans a kind, never chats, locks in as soon as every human player has lo
   Budget = G / 3 (whole-number division); spent = 0.
   Five times: if the AI has no placed pack, stop.
   Pick at random one of the kinds it has a placed pack of (listed in the order of section 12.1).
-  List the techs for that kind it does not own (in the order of section 12.3); if the list is empty, continue.
+  List the techs for that kind it can still buy a level of (in the order of section 12.3; R8.22 step 4, counting the techs bought so far this round); if the list is empty, continue.
   Let the cost be that of R8.22 step 4; if the cost is more than its remaining gold (G less the techs bought so far this round), or spent + cost is more than the budget, continue.
   Otherwise pick one tech from the list at random and buy it.
 - **R8.33 Packs.** Let B be the AI's gold after the techs.
@@ -1249,6 +1255,8 @@ Tests are written from them (CQ3).
 6. **Stat techs.** A Striker with Hardened Frame has 720 HP; with Rapid Fire its rate is 81,920 + 26,214 = 108,134 raw and its interval 1,191,568 raw ticks (about 18.18).
    With High-Caliber a Striker deals 241.5 (raw 15,826,944) and a Ranger 212.75 (raw 13,942,784).
    A Sentinel with Overdrive moves 78 per second: 170,393 raw per tick (141,994 without).
+   Levels: a Striker with Hardened Frame bought three times has 720, then 792, then raw 57,094,963 HP (about 871.2); with High-Caliber three times it deals 241.5, then raw 17,013,964 (about 259.61), then raw 18,290,011 (about 279.08); with Rapid Fire three times its rate is 108,134, then 121,241, then 134,348 raw (each level adds 0.2, raw 13,107).
+   An Artillery with Splash three times has a splash radius of 60, 67.5 and 75; a Berserker 12, 17 and 22; a Dragoon with Fortify three times has 1,150, 1,275 and 1,400 HP and armour 50, 57.5 and 65.
 7. **Overwhelm.** A Chaff with four other living Chaff of its owner within 50 deals 30 + 12 = 42; with fourteen, 30 + 18 = 48, as only 6 are counted.
 8. **Lifesteal.** A Berserker at 400 of 1,000 HP hits another Berserker (armour 15) and removes 135 - 15 = 120 HP: it heals 120 x 3/10 x 600/1,000 = 21.6 (raw 1,415,577).
 9. **Projectile.** A Striker fires at a target 150 away.
@@ -1265,6 +1273,7 @@ Tests are written from them (CQ3).
 13. **Pack positions.** A Strikers pack (1 row, 3 columns, spacing 25) with centre (400, 480) and first ID `0x00000001`: units 1, 2, 3 stand at (375, 480), (400, 480), (425, 480).
     Rotated, they stand at (400, 455), (400, 480), (400, 505).
 14. **Tech prices.** A player's first tech for Strikers costs 200, the second 400, the third 600; their first tech for Rangers costs 200 whatever they own for Strikers.
+    A level counts as a tech: Range bought three times for Strikers costs 200, 400 and 600, and Armour for Strikers after them 800; a fourth Range is refused, and so is a second Armour Pierce.
 15. **Round damage.** The round's winner has 2 Strikers and 5 Chaff alive: 2 x 66 + 5 x 5 = 157.
     The loser goes from 3,000 to 2,843 LP.
 16. **Time limit.** At tick 2,700 player 0 has 4 living units and player 1 has 7: the round is a draw, player 0 loses 7 LP and player 1 loses 4.
@@ -1305,7 +1314,7 @@ A real duel reaches a few hundred units; the benchmark scenarios are built direc
 | 6 | Frame time while the camera pans, zooms and rotates continuously | as budget 5 | as budget 5, with scripted camera motion | the same command with `--bench-camera` | first |
 | 7 | Memory in use by the game | 500 MB | as budget 5, during the last 10 s of its 60 s | read by hand from the operating system's own tools (the memory column of the task manager on Windows, the resident size on Linux) and recorded in the review | first |
 | 8 | Network traffic during a battle, per client, sent | 1 KiB per second at 1x | a two-client match | byte counters in the two-client test | first |
-| 9 | Any single message | 64 KiB (R7.2) | all | the decoder's limit; a round plan is under 200 bytes | first |
+| 9 | Any single message | 64 KiB (R7.2) | all | the decoder's limit; a round plan is under 400 bytes | first |
 | 10 | One distance-field rebuild | 3 ms | team 0's field on the tick-0 state of `duel-2000` | `mech-bench field`: the median of 100 rebuilds | first |
 
 Scenarios.
@@ -1544,6 +1553,7 @@ The heading "Choose up to m kinds to ban", m being the bans per player (section 
 - The selected-pack panel (UI4), shown only while a pack is selected.
   It floats over the right edge of the arena, between the top bar and the toolbar, and never changes the arena view (section 10.12): nothing on the field moves when it opens or closes, also during a drag, and what lies under it is reached by panning the camera (Q146).
   It holds the kind's name and unit count; its effective stats (HP, damage, range, attacks per second, move speed, armour, and minimum range, splash radius, barrier radius and barrier HP, each only when it is not 0; Q138), with a changed stat shown beside its base value, attacks per second and its base value written with at least one decimal, as "1.0" (section 10.1; Q294), here and in the shop's stat block; the pack's damage dealt, damage soaked and kills, last round and whole match (UN15); and one card per tech of that kind: name, effect text, and either "Owned" with the tick of section 10.1 (Q294), or the cost with Buy.
+  A tech with levels (R8.1) shows its cost and Buy until every level is owned, and "Owned" after that; until package 50 builds the card of section 17.10, its effect text is the first level's.
   For any of the local player's own packs, of this round or an earlier one, the stats and the costs count the techs bought this round (Q139), and techs can be bought from its cards (Q130); a card whose tech the player cannot afford is faded and shows no reason until the player tries to buy it, as in the shop (Q129).
 - The chat panel.
 
@@ -2088,6 +2098,9 @@ Width and height are the pack's bounding box when not rotated: (columns - 1) x s
 A tech is bought for one unit kind and applies to every unit of that kind the player owns (domain rules 7 to 9).
 "Stat" techs change the kind's stats when units are created; "behaviour" techs change rules in battle.
 Multipliers are exact fractions (R6.10).
+Eleven stat techs have three levels, bought one at a time (R8.1; A150): Range, Armour, Splash, Hardened Frame, Overdrive, High-Caliber, Rapid Fire, Frenzy, Expand Barrier, Blast Radius and Fortify.
+The "Effect" column is a tech's first level; the table of R8.1 has what each later level adds.
+Every other tech has one level.
 
 | # | Identifier | Name | Type | Applies to | Effect |
 | --- | --- | --- | --- | --- | --- |
@@ -2150,7 +2163,7 @@ Every number below lives once and is read from there by rules and interface alik
 | Starting life points | 3,000, the value a lobby starts at; the host's setting (section 4.4) | R8.20 |
 | Gold granted at the start of round n | 200 x n, the value a lobby starts at; the host's setting | R8.20 |
 | Packs a player may buy per round | 3, the value a lobby starts at; the host's setting | R8.22 |
-| Tech cost | 200 + 200 x techs already owned for that kind | R8.22 |
+| Tech cost | 200 + 200 x techs and tech levels already owned for that kind | R8.22 |
 | Bans per player | 2, the value a lobby starts at; the host's setting | R8.29 |
 | Ticks per second | 30 | R6.4 |
 | Longest battle | 2,700 ticks, the value a lobby starts at; the host's setting | R8.15 |
@@ -2601,8 +2614,8 @@ The numbers were recomputed by hand for this check (S7).
 | 4. Pack size = rows x columns | 12.2: 18, 12, 6, 1, 3, 2, 2, 3, 4, 3, 3, 2, 2; R8.23 creates exactly that many units |
 | 5. Tier = cost / 100, in 1 to 3 | 12.2: costs 100, 200, 300 only |
 | 6. Unit value = cost / size, rounded down | 12.2: 100/18 = 5, 100/12 = 8, 100/6 = 16, 100/1 = 100, 200/3 = 66, 200/2 = 100, 200/4 = 50, 300/2 = 150 |
-| 7. A tech lists its kinds; owned at most once per kind | 12.3 "Applies to"; R8.22 step 4 |
-| 8. Tech cost = 200 + 200 x owned for that kind | R8.22 step 4; example 14 of 8.13 |
+| 7. A tech lists its kinds; owned at most once per kind, or up to three times for a tech with levels | 12.3 "Applies to" and its list of the techs with levels; R8.22 step 4 |
+| 8. Tech cost = 200 + 200 x owned for that kind, each level counted | R8.22 step 4; example 14 of 8.13 |
 | 9. Stats = base stats with the owner's techs in purchase order | R8.1 |
 | 10. Melee means projectile "none", with projectile speed 0; minimum range < range | 12.1: the five kinds with projectile "none" have speed 0, and the only other kind with speed 0 is the Sniper, whose projectile is "instant" (ranged, R8.11); Artillery 150 < 450, Sniper 150 < 500 (75 with Stabilizer) |
 | 11. HP between 0 and maximum; dead units never act | R8.12 (HP never below 0), R8.11 (Lifesteal capped), section 6.6 |
@@ -3845,6 +3858,11 @@ Numbers for section 12.4, by the tier of a pack (first numbers; treemom: "come u
 
 ### 17.6 Tech levels
 
+**Moved by package 47.** The levels of the eleven techs of the first thirteen kinds now live in R8.1 (the level table) and section 12.3, plan checking and the cost in R8.22 step 4, the state in section 6.5 and R6.26, and the AI's rule in R8.32; where this section and those differ, they hold.
+The rows of Wide Canisters and Lingering Ground stay the law here until package 53 moves them.
+Readings made in moving it, for treemom to confirm: a later level of Splash adds to whatever the first level left, so the Berserker's radius goes 12, 17, 22; levels and other techs of a kind are applied in one purchase order, so the match state keeps one entry per purchase and a plan buys a level as one more `techs` entry (the `levels` list of section 17.11 is the pack levels of section 17.5); a tech with levels is in force from its first level, so "applies when its level is 1" is read as "1 or more" for the state's reader, which for a behaviour tech is the same thing; the digest's opening text stays `mgd/state/1`.
+A derived value moved with it: the largest legal round plan now names every level of every tech of every kind, 160 entries where it had 68, so budget 9 of section 9.3 reads "a round plan is under 400 bytes" (3 packs of at most 17 bytes, 160 techs of 2 bytes and the two counts: at most 374).
+
 - **R17.12 (Q349, A150).** The thirteen techs below can each be owned up to three times for a kind, a second and a third purchase being its levels 2 and 3; every other tech stays single.
   In R8.22 step 4, "the player does not own it for that kind already" becomes "the player owns fewer than its levels for that kind": 3 for these techs, 1 for the rest.
   Each purchase counts as a tech owned for that kind, so the cost rule is unchanged: 200 + 200 x (techs and tech levels already owned for that kind).
@@ -4021,7 +4039,7 @@ Package 51 moved its rules into the sections they belong to: R17.16 First target
 - **The match file (section 13.3)** carries the new setting and the new plan field; a file of an earlier game version is listed as section 10.16 says.
 - **The mismatch report (section 13.4)** holds the battle state with its new fields.
 - **Events (section 13.2).** `plan_invalid` gains the reason `level`.
-- **The battle state (section 6.5)** gains, in digest order: per unit, after `kills`: `level`, `xp_earned`, `damagers` (its length as `u32`, then the IDs), `poison_stacks`, `poison_ticks`, `poison_by`, `burn_ticks`, `burn_by`, `fire_ticks`, `frost_ticks`, `frozen_ticks`; per projectile, after `tested`: `poisons`, `burns`; the delayed blasts after the projectiles, then the grounds (R17.18); the tech levels in place of the tech masks.
+- **The battle state (section 6.5)** gains, in digest order: per unit, after `kills`: `level`, `xp_earned`, `damagers` (its length as `u32`, then the IDs), `poison_stacks`, `poison_ticks`, `poison_by`, `burn_ticks`, `burn_by`, `fire_ticks`, `frost_ticks`, `frozen_ticks`; per projectile, after `tested`: `poisons`, `burns`; the delayed blasts after the projectiles, then the grounds (R17.18); the tech levels in place of the tech masks (done by package 47: section 6.5).
   The test of HR9 covers them.
 - **The game version** is raised before any build with a package of this section reaches players (`context/releases/README.md`).
 - **The harness (section 13.5).**
