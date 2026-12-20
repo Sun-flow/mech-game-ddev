@@ -808,6 +808,7 @@ Two things never change, so that clients of different versions can still tell ea
   The battle goes on with their units in it, their digests are no longer compared, and the round is verified or not by the digests of the players still in the match (R7.12); with no other person left in it, the round counts when the battle has ended, as against the AI.
   If a digest of theirs had differed before they were gone, the mismatch report and the `mismatch` event are still written for that board (Q180), and the round is judged without them all the same.
   If the forfeit leaves one team in the match, the match is over at once, as after a surrender.
+  An AI seat is gone only on a client that lost the host (section 7.6); it sends no digest, so in Battle it forfeits at once there, with the other players.
   A player who is gone after their `last` digest arrived changes nothing about the round: it is verified or not as usual, and the rule for a player gone in Result applies (section 7.6).
 - LP changes are applied in exactly one case: the round is verified (or, against the AI, the battle has ended).
   A round that is not verified or not confirmed never decides a match by life points.
@@ -3029,7 +3030,7 @@ Its fields, in order, with the encodings of section 7.2:
 8. `rounds`: a list of rounds, each: `round` (`u32`); `plans`: a list, in slot order, of `slot` (`u8`), `nonce` (32 bytes), `plan` (byte string, as it was revealed, valid or not; a build plan carries its `levels`, R8.21), with one item per player who revealed; `attempts`: a list of `attempt` (`u8`), `final_tick` (`u32`), `digest` (16 bytes, the local final digest), `status` (`u8`: 1 verified, 2 not verified, 3 not confirmed, 4 not finished).
    A round gets its entry when every `Reveal` of it is in; a round that ended earlier has none.
    A round whose reveal ended the match, a plan having been invalid (R7.11), has its plans and an empty `attempts` list; one that was fought without the player of an invalid plan has its attempts like any other.
-   An attempt whose status never became final on this client has `status` 4, the tick it had reached and 16 zero bytes as `digest`: the match ended first, through a surrender, or because this client was itself told it is gone. (When the other player of a duel is gone during a battle, the battle finishes here and the attempt is not confirmed, status 3; with three or more players no attempt has status 3, R7.13.)
+   An attempt whose status never became final on this client has `status` 4, the tick it had reached and 16 zero bytes as `digest`: the match ended first, through a surrender, through the forfeit of a player gone during the battle (R7.13, three or more players), or because this client was itself told it is gone. (When the other player of a duel is gone during a battle, the battle finishes here and the attempt is not confirmed, status 3; with three or more players no attempt has status 3, R7.13.)
    For such an attempt `battle_ended` is written if the battle had ended, and no `round_result`.
    Against the AI, and in a file written by `mech-harness play`, a finished battle has `status` 1.
 9. `outcome`: `u8` (0 not finished, 1 won, 2 draw, 3 could not be verified); `winner_team`: `u8` (255 for none); `reason`: `u8` (0 none, 1 life points, 2 surrender, 3 forfeit, 4 both out, 5 both plans invalid); `out_slot`: `u8`, the player who surrendered or forfeited (255 for none); `out_reason`: `u8`, why that player forfeited (0 none or a surrender, 1 left, 2 connection lost, 3 overdue, 4 protocol error, 5 invalid plan).
@@ -3063,12 +3064,13 @@ The re-run of a round robin's board gives the stepper the pair and the players o
 ### 13.4 The mismatch report
 
 When a round is not verified (R7.12), each client, once the round's status is final (every `last` digest is in, or the player is gone), runs that battle again from the recorded inputs and writes `reports/mismatch-XXXXXXXX-rN-aM.json` (the first 8 digits of the match ID, the round, the attempt).
+With three or more players a report is also written for a round that is verified, when a digest of a player who forfeited in that battle for being gone had differed (R7.13).
 The report type is defined in `protocol`.
 The re-run is a function of `session` that takes the round's recorded inputs and the digests seen (in a round robin also the round's pairs and the players who were out when the attempt's boards were created, which the match file records too, section 16.9) and returns the report, touching nothing else; `game` calls it on the worker thread of section 5.3 and hands the result to `gamelog`, and tests call it directly.
 It is one JSON object:
 
 - `match`, `round`, `attempt`, `player` (the local slot);
-- `match_file`: a whole match file (its 12 header bytes included) as it stands at this point, every seat's `name` emptied (section 13.3), as hexadecimal: the rounds up to and including this one, this attempt with the status it has (2, or 3 in the case of R7.13), and `outcome` 0;
+- `match_file`: a whole match file (its 12 header bytes included) as it stands at this point, every seat's `name` emptied (section 13.3), as hexadecimal: the rounds up to and including this one, this attempt with the status it has (2; in the cases of R7.13, 3 in a duel and 1 with three or more players), and `outcome` 0;
 - `first_bad_tick`: the lowest tick at which a received digest differed from the local one (it can be 0), a digest with no counterpart counting at the tick section 7.5 gives it; when no received digest differed (a round not confirmed, R7.13), the local final tick (Q181);
 - `digests`: a list of `player`, `tick`, `last`, `digest`, holding every digest sent (with the local slot) and received in the round;
 - `self_consistent`: whether the second run reproduced every digest this client sent during the battle, with the same tick, `last` flag and value (Q184);
@@ -3090,13 +3092,13 @@ A headless command-line program (DV1, DV4):
 - `mech-harness run FILE`: replays a match file and prints one line per digest (`digest ROUND ATTEMPT TICK HEX`, for the same ticks as R6.28), one per finished battle (`result ROUND ATTEMPT OUTCOME WINNER_TEAM LP...`, with every player's life points after the round in slot order, players who are out included, Q192), one for each plan that its own validation finds invalid (`forfeit ROUND SLOT invalid_plan`, with round 0 for a ban list, Q187), and a last line `end OUTCOME WINNER_TEAM REASON`.
   The words are those of the event log (section 13.2): OUTCOME is `win`, `draw` or `timeout` in a `result` line, and `win`, `draw`, `not_verified` or `unfinished` in the `end` line; REASON is a `match_ended` reason; a team is its number; anything that does not apply is `-`.
   An attempt with `status` 4 is run to the tick the file records and gets `digest` lines but no `result` line.
-  A round whose plans include an invalid one but which records attempts has those attempts ignored (Q189).
+  A round in which an invalid plan ended the match (R7.11: fewer than two teams were left) but which records attempts has those attempts ignored (Q189); with two or more teams left, the round's attempts are replayed without the players who forfeited (A176).
   Life points change only after an attempt with `status` 1, so the LP of a `result` line for status 2 or 3 are unchanged.
   The `end` line is read from the file's field 9, since a surrender or a forfeit exists only there: `end not_verified - not_verified` for `outcome` 3 and `end unfinished - -` for `outcome` 0.
   Console output of the tools, the usage texts included, is outside the interface's text table.
   Run twice, or on two machines, the output must be byte-for-byte identical.
 - `mech-harness verify FILE`: the same, comparing each attempt's final tick and final digest against those recorded in the file (attempts with `status` 4 are not compared), each AI seat's ban list against the empty list (the AI never bans) and each AI seat's plan against the one the builder makes again from the state at the start of that build phase (Q188), and, where the file says the match was decided on life points (reason `lp`; a draw in which both players reach 0 LP has the reason `both_out` and is not part of this check, Q193), that the replayed life points decide it the same way.
-  A round with an invalid plan but recorded attempts is a difference (Q189).
+  A round in which an invalid plan ended the match but which records attempts is a difference (Q189).
   It prints exactly what `run` prints; each difference goes to the error stream as a line `difference: ...`, and it exits with status 1 on any difference (Q190).
 - `mech-harness compare REPORT_A REPORT_B`: section 13.4.
 - `mech-harness report-match REPORT --out FILE`: writes the match file that a mismatch report holds in its `match_file` field (section 13.4) to FILE, as match files are written (to `FILE.tmp`, which then replaces FILE; section 13.3), so that `run` and `verify` replay it (Q303).
