@@ -5,7 +5,7 @@ use sim::rules::{RoundOutcome, round_result};
 use sim::state::{BattleStatus, TickFrame, step};
 use sim::{BattleEvent, BattleState, Fx, UnitKind};
 
-use super::army::{Side, build_battle};
+use super::army::{NoPlace, Side, build_battle};
 
 /// How a battle ended, from side A's point of view.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -84,8 +84,8 @@ pub struct SideTally {
 impl SideTally {
     fn new(side: &Side) -> SideTally {
         let mut kinds = [KindTally::default(); UnitKind::COUNT];
-        for &(kind, count) in &side.packs {
-            kinds[kind as usize].gold += pack(kind).cost * count;
+        for packs in &side.packs {
+            kinds[packs.kind as usize].gold += packs.cost();
         }
         SideTally {
             cost: side.cost(),
@@ -220,7 +220,9 @@ impl Tallies {
             if unit.alive {
                 tally.survivors += 1;
                 let max = state.stats_of(unit).max_hp.raw().max(1);
-                let value = u64::from(pack(unit.kind).unit_value);
+                // A level costs its pack's cost again (R17.10), so a unit
+                // is worth its value once per level.
+                let value = u64::from(pack(unit.kind).unit_value) * u64::from(unit.level.max(1));
                 let hp = u64::try_from(unit.hp.raw().max(0)).unwrap_or(0);
                 tally.value_left_milli += value * 1_000 * hp / u64::try_from(max).unwrap_or(1);
             }
@@ -256,9 +258,16 @@ fn outcome_of(state: &BattleState, a_slot: u8) -> Outcome {
     }
 }
 
-/// Runs a battle between `a` and `b` to its end.
-pub fn run_battle(a: &Side, b: &Side, a_slot: u8, walls: u8, seed: u64) -> BattleResult {
-    let mut state = build_battle(a, b, a_slot, walls, seed);
+/// Runs a battle between `a` and `b` to its end; the error of
+/// [`build_battle`] when a pack of a flank has no place.
+pub fn run_battle(
+    a: &Side,
+    b: &Side,
+    a_slot: u8,
+    walls: u8,
+    seed: u64,
+) -> Result<BattleResult, NoPlace> {
+    let mut state = build_battle(a, b, a_slot, walls, seed)?;
     let mut frame = TickFrame::default();
     let mut tallies = Tallies::new(a, b, a_slot);
     tallies.count_units_at_start(&state);
@@ -272,12 +281,42 @@ pub fn run_battle(a: &Side, b: &Side, a_slot: u8, walls: u8, seed: u64) -> Battl
     }
     let outcome = outcome_of(&state, a_slot);
     let [a, b] = tallies.finish(&state);
-    BattleResult {
+    Ok(BattleResult {
         seed,
         a_slot,
         outcome,
         ticks: state.tick,
         a,
         b,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::balance::army::Packs;
+
+    /// Section 13.5: a side's value lost is measured against its pack gold,
+    /// which counts a pack's levels, and a unit is worth its value once per
+    /// level: a level 2 army at full HP has all of its value left.
+    #[test]
+    fn section_13_5_a_levelled_pack_counts_its_levels_in_gold_and_value() {
+        let a = Side {
+            packs: vec![Packs {
+                level: 2,
+                ..Packs::plain(UnitKind::Sniper, 2)
+            }],
+            ..Side::default()
+        };
+        let b = Side::mono(UnitKind::Chaff, 1);
+        // Before the first tick every unit has full HP.
+        let state = build_battle(&a, &b, 0, 0, 1).expect("no flank");
+        let [tally, _] = Tallies::new(&a, &b, 0).finish(&state);
+        let gold = 2 * 2 * pack(UnitKind::Sniper).cost;
+        assert_eq!(tally.pack_gold, gold);
+        assert_eq!(tally.cost, gold);
+        assert_eq!(tally.kinds[UnitKind::Sniper as usize].gold, gold);
+        assert_eq!(tally.value_left(), u64::from(gold));
+        assert_eq!(tally.value_left_pct(), 100);
     }
 }

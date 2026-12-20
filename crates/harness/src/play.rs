@@ -1,5 +1,5 @@
-//! `mech-harness play --seed N --rounds R --builder A --builder B --out FILE`
-//! (SPECS.md section 13.5): an offline match between two AI players, played
+//! `mech-harness play --seed N --rounds R --builder A --builder B --out FILE
+//! [--layout L] [--starting-gold G]` (SPECS.md section 13.5): an offline match between two AI players, played
 //! by `session` and written as its match file. With `--layout ffa-4` or
 //! `--layout rr-8` every seat of that layout is an AI (section 16.9).
 
@@ -7,7 +7,7 @@ use std::path::PathBuf;
 
 use protocol::MatchFile;
 use protocol::match_file::{MatchOutcome, encode_match_file};
-use protocol::message::AiBuilder;
+use protocol::message::{AiBuilder, MatchSettings, STARTING_GOLD_CHOICES};
 use session::{RandomSource, Session, SessionConfig};
 use sim::{LayoutId, Rng};
 
@@ -30,6 +30,8 @@ struct PlayArgs {
     builders: [AiBuilder; 2],
     /// Section 16.9: "without it the layout is `duel`".
     layout: LayoutId,
+    /// Section 13.5: the Starting gold setting, 100 without the option.
+    starting_gold: u16,
     out: PathBuf,
 }
 
@@ -47,13 +49,15 @@ pub fn play_command(args: &[String]) -> u8 {
 /// Reads the options, in any order: `--seed` a decimal `u64`, `--rounds` a
 /// decimal number from 1, `--builder` twice (slot 0's first), each `random`
 /// or `counter`, `--out` once, and `--layout` at most once: `duel`, `ffa-4`
-/// or `rr-8` (section 16.9). Anything else is not understood.
+/// or `rr-8` (section 16.9), and `--starting-gold` at most once: 0, 100 or
+/// 200 (section 13.5). Anything else is not understood.
 fn parse(args: &[String]) -> Option<PlayArgs> {
     let mut seed = None;
     let mut rounds = None;
     let mut builders = Vec::new();
     let mut out = None;
     let mut layout = None;
+    let mut starting_gold = None;
     for (option, value) in option_pairs(args)? {
         match option {
             "--seed" if seed.is_none() => seed = Some(value.parse::<u64>().ok()?),
@@ -63,6 +67,11 @@ fn parse(args: &[String]) -> Option<PlayArgs> {
             "--builder" if builders.len() < 2 => builders.push(builder(value)?),
             "--out" if out.is_none() => out = Some(PathBuf::from(value)),
             "--layout" if layout.is_none() => layout = Some(layout_named(value)?),
+            "--starting-gold" if starting_gold.is_none() => {
+                let gold = value.parse::<u16>().ok()?;
+                starting_gold = Some(gold).filter(|gold| STARTING_GOLD_CHOICES.contains(gold));
+                starting_gold?;
+            }
             _ => return None,
         }
     }
@@ -74,6 +83,7 @@ fn parse(args: &[String]) -> Option<PlayArgs> {
         rounds: rounds?,
         builders: [*a, *b],
         layout: layout.unwrap_or(LayoutId::Duel),
+        starting_gold: starting_gold.unwrap_or(MatchSettings::against_ai_start().starting_gold),
         out: out?,
     })
 }
@@ -108,7 +118,7 @@ fn play(asked: &PlayArgs) -> Option<MatchFile> {
     };
     let mut session = Session::new(config, Box::new(SeededSource::new(asked.seed)));
     session
-        .start_ai_only_match_on(asked.layout, asked.builders)
+        .start_ai_only_match_with(asked.layout, asked.builders, asked.starting_gold)
         .ok()?;
     let mut now_ms = 0;
     let mut quiet_updates = 0;

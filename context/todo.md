@@ -68,7 +68,7 @@ Phases and gates are from brief B10.
 ## Phase 9: playtest 2
 
 - [x] `SPECS.md` section 17; treemom answers Q338 to Q360
-- [ ] Build packages 45 to 53 (`SPECS.md` 17.13)
+- [x] Build packages 45 to 53 (`SPECS.md` 17.13)
 
 ## Later
 

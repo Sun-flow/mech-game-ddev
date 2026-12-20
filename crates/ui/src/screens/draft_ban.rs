@@ -87,6 +87,11 @@ texts! {
     /// The detail line: the damage of one attack.
     pub(crate) const DETAIL_DAMAGE: TextEntry = entry("draft_ban.detail.damage", "Damage N");
 
+    /// The detail line: the damage of a kind whose damage is 0, the
+    /// Seeder: a dash, as in the info box (sections 10.4 and 10.5; A159).
+    pub(crate) const DETAIL_NO_DAMAGE: TextEntry =
+        entry("draft_ban.detail.no_damage", "Damage -");
+
     /// The detail line: the attack range.
     pub(crate) const DETAIL_RANGE: TextEntry = entry("draft_ban.detail.range", "Range N");
 
@@ -168,13 +173,20 @@ pub(crate) fn role(kind: UnitKind) -> String {
 
 /// Section 10.4: the detail line of a card after the kind's name: its role,
 /// HP, damage, range, attacks per second, pack size and cost, before techs.
+/// "A kind whose damage is 0, the Seeder, shows a dash, "-", where its
+/// damage would stand" (A159).
 pub(crate) fn detail(kind: UnitKind) -> String {
     let stats = unit_stats(kind);
     let row = pack(kind);
+    let damage = if stats.damage == Fx::ZERO {
+        text(&DETAIL_NO_DAMAGE).to_string()
+    } else {
+        fill(&DETAIL_DAMAGE, &[(NUMBER, &whole(stats.damage))])
+    };
     [
         role(kind),
         fill(&DETAIL_HP, &[(NUMBER, &whole(stats.hp))]),
-        fill(&DETAIL_DAMAGE, &[(NUMBER, &whole(stats.damage))]),
+        damage,
         fill(&DETAIL_RANGE, &[(NUMBER, &whole(stats.range))]),
         fill(
             &DETAIL_ATTACKS,

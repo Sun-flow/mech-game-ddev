@@ -6,16 +6,21 @@
 //! --list` names the new scenarios after those of the first milestone, in
 //! this order: `ffa4-1`, `ffa4-3000`, `rr8-4000`, `rr8-1`". `rr8-1` "is
 //! built by the harness and not by `sim`, because the pairs and the board
-//! seeds are `session`'s and `protocol`'s".
+//! seeds are `session`'s and `protocol`'s". Section 13.8 adds `third-1`
+//! after those, the third milestone's scenario, built here from `sim`'s
+//! public pieces.
 
 use protocol::hash::{battle_digest, digest_due, to_hex};
 use protocol::{MatchId, Nonce};
 use session::match_flow::{PairingHistory, create_board};
 use sim::data::{layout, packs, rule_constants};
-use sim::rules::{RoundResult, apply_plan, begin_round, new_match, round_result};
-use sim::scenario::{self, Scenario};
-use sim::state::{BattleStatus, TickFrame, step};
-use sim::{BattleState, Fx, LayoutId, PlannedPack, RoundPlan, Slot, UnitId, Vec2, WallLayoutId};
+use sim::rules::{OwnedTech, RoundResult, apply_plan, begin_round, new_match, round_result};
+use sim::scenario::{self, Scenario, place_pack};
+use sim::state::{BattleStatus, TickFrame, create_battle, step};
+use sim::{
+    BattleState, Fx, LayoutId, PlannedPack, RoundPlan, Slot, Tech, UnitId, UnitKind, Vec2,
+    WallLayoutId,
+};
 
 /// The free-for-all benchmark of section 16.9.
 const FFA4_3000: &str = "ffa4-3000";
@@ -37,11 +42,106 @@ const BENCHMARK_SCENARIOS: [&str; 4] = ["duel-2000", "ffa-5000", FFA4_3000, RR8_
 /// `mgd/golden/rr8-1`".
 const RR8_1_MATCH: MatchId = MatchId(*b"mgd/golden/rr8-1");
 
+/// The golden scenario of the third milestone (section 13.8).
+const THIRD_1: &str = "third-1";
+
+/// `third-1`'s round seed.
+const THIRD_1_SEED: u64 = 31;
+
+/// `third-1`: each side's three columns, front first: how far the column
+/// stands from the middle line of the arena, and its packs from the lowest
+/// y to the highest, 130 apart and centred on the middle of the arena.
+const THIRD_1_COLUMNS: [(i32, &[UnitKind]); 3] = [
+    (
+        100,
+        &[
+            UnitKind::Chaff,
+            UnitKind::Chaff,
+            UnitKind::Sentinel,
+            UnitKind::Sentinel,
+            UnitKind::Chaff,
+            UnitKind::Sentinel,
+            UnitKind::Sentinel,
+            UnitKind::Chaff,
+            UnitKind::Chaff,
+        ],
+    ),
+    (
+        200,
+        &[
+            UnitKind::Skirmisher,
+            UnitKind::Skirmisher,
+            UnitKind::Seeder,
+            UnitKind::Seeder,
+            UnitKind::Seeder,
+            UnitKind::Seeder,
+            UnitKind::Skirmisher,
+            UnitKind::Skirmisher,
+        ],
+    ),
+    (
+        320,
+        &[
+            UnitKind::Ranger,
+            UnitKind::Echo,
+            UnitKind::Ranger,
+            UnitKind::Sniper,
+            UnitKind::Echo,
+            UnitKind::Ranger,
+            UnitKind::Echo,
+        ],
+    ),
+];
+
+/// `third-1`: the techs both players own, in purchase order; a tech named
+/// more than once is owned at that level (R8.1). The Sentinels' Armour is
+/// at level 3 and the Rangers' Range at level 2; of the Seeder's five, Wide
+/// Canisters is at level 2 and Lingering Ground at level 3.
+const THIRD_1_TECHS: [(UnitKind, Tech); 17] = [
+    (UnitKind::Echo, Tech::Aftershock),
+    (UnitKind::Ranger, Tech::Toxin),
+    (UnitKind::Ranger, Tech::Pierce),
+    (UnitKind::Skirmisher, Tech::IncendiaryRounds),
+    (UnitKind::Seeder, Tech::IncendiaryCanisters),
+    (UnitKind::Seeder, Tech::CryoCanisters),
+    (UnitKind::Seeder, Tech::TwinLaunch),
+    (UnitKind::Seeder, Tech::WideCanisters),
+    (UnitKind::Seeder, Tech::LingeringGround),
+    (UnitKind::Sentinel, Tech::ArmourBoost),
+    (UnitKind::Ranger, Tech::RangeBoost),
+    (UnitKind::Sentinel, Tech::ArmourBoost),
+    (UnitKind::Ranger, Tech::RangeBoost),
+    (UnitKind::Sentinel, Tech::ArmourBoost),
+    (UnitKind::Seeder, Tech::WideCanisters),
+    (UnitKind::Seeder, Tech::LingeringGround),
+    (UnitKind::Seeder, Tech::LingeringGround),
+];
+
+/// `third-1`: the level of each tech both players own.
+#[cfg(test)]
+const THIRD_1_TECH_LEVELS: [(UnitKind, Tech, u8); 11] = [
+    (UnitKind::Echo, Tech::Aftershock, 1),
+    (UnitKind::Ranger, Tech::Toxin, 1),
+    (UnitKind::Ranger, Tech::Pierce, 1),
+    (UnitKind::Skirmisher, Tech::IncendiaryRounds, 1),
+    (UnitKind::Seeder, Tech::IncendiaryCanisters, 1),
+    (UnitKind::Seeder, Tech::CryoCanisters, 1),
+    (UnitKind::Seeder, Tech::TwinLaunch, 1),
+    (UnitKind::Seeder, Tech::WideCanisters, 2),
+    (UnitKind::Seeder, Tech::LingeringGround, 3),
+    (UnitKind::Sentinel, Tech::ArmourBoost, 3),
+    (UnitKind::Ranger, Tech::RangeBoost, 2),
+];
+
+/// `third-1`: the kind whose first pack is at level 2, for slot 0 and for
+/// slot 1.
+const THIRD_1_LEVELLED: [UnitKind; 2] = [UnitKind::Ranger, UnitKind::Echo];
+
 /// The names of every scenario, in the order `scenario --list` prints them
 /// and the golden file holds them.
 pub fn names() -> Vec<&'static str> {
     let mut names = scenario::names();
-    names.extend([FFA4_3000, RR8_4000, RR8_1]);
+    names.extend([FFA4_3000, RR8_4000, RR8_1, THIRD_1]);
     names
 }
 
@@ -55,6 +155,9 @@ pub fn names() -> Vec<&'static str> {
 pub fn lines(name: &str) -> Option<String> {
     if !names().contains(&name) {
         return None;
+    }
+    if name == THIRD_1 {
+        return Some(golden_lines(third_1(), None));
     }
     let boards = if name == RR8_1 {
         Some(rr8_1()?)
@@ -208,4 +311,191 @@ fn rr8_1() -> Option<Vec<Scenario>> {
             })
             .collect(),
     )
+}
+
+/// `third-1` (section 13.8): "a duel of 4,000 gold a side, its packs and
+/// one level, that fields Echoes with Aftershock, Rangers with Toxin,
+/// Pierce and Range at level 2, Skirmishers with Incendiary Rounds, a
+/// Sniper, Sentinels with Armour at level 3, Seeders with all five of
+/// their own techs, Wide Canisters at level 2 and Lingering Ground at
+/// level 3, and one level 2 pack on each side".
+///
+/// The rest is the build's choice. The `duel` layout without walls; each
+/// side has 4 packs of Sentinels, 5 of Chaff, 4 of Skirmishers, 4 of
+/// Seeders, 3 of Rangers, 3 of Echoes and one Sniper, 3,800 gold, and
+/// one level (200 gold): slot 0's first pack of Rangers and slot 1's first
+/// pack of Echoes are at level 2. The packs stand rotated in the columns
+/// of [`THIRD_1_COLUMNS`], slot 1 the mirror image of slot 0, and are
+/// placed as a scenario's are, without the checks of placement (section
+/// 9.3). Both players own the techs of [`THIRD_1_TECHS`], without gold.
+/// It runs to the battle's end.
+fn third_1() -> Scenario {
+    let mut state = new_match(LayoutId::Duel, WallLayoutId::NONE);
+    for (slot, levelled) in [Slot(0), Slot(1)].into_iter().zip(THIRD_1_LEVELLED) {
+        for (from_middle, kinds) in THIRD_1_COLUMNS {
+            let x = if slot.0 == 0 {
+                720 - from_middle
+            } else {
+                720 + from_middle
+            };
+            let count = i32::try_from(kinds.len()).unwrap_or(0);
+            for (&kind, index) in kinds.iter().zip(0i32..) {
+                let centre = Vec2 {
+                    x: Fx::from_int(x),
+                    y: Fx::from_int(1_260 + 130 * index - 65 * (count - 1)),
+                };
+                place_pack(&mut state, slot, kind, centre, true);
+            }
+        }
+        if let Some(player) = state.player_mut(slot) {
+            if let Some(placed) = player.packs.iter_mut().find(|p| p.kind == levelled) {
+                placed.level = 2;
+            }
+            player.techs = THIRD_1_TECHS
+                .iter()
+                .map(|&(kind, tech)| OwnedTech { kind, tech })
+                .collect();
+        }
+    }
+    Scenario {
+        name: THIRD_1,
+        ticks: rule_constants().longest_battle_ticks,
+        state: create_battle(&state, THIRD_1_SEED),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use sim::data::pack;
+
+    use super::*;
+
+    /// Section 13.8: `third-1` is "a duel of 4,000 gold a side, its packs
+    /// and one level, that fields Echoes with Aftershock, Rangers with
+    /// Toxin, Pierce and Range at level 2, Skirmishers with Incendiary
+    /// Rounds, a Sniper, Sentinels with Armour at level 3, Seeders with all
+    /// five of their own techs, Wide Canisters at level 2 and Lingering
+    /// Ground at level 3, and one level 2 pack on each side".
+    #[test]
+    fn section_13_8_third_1_fields_what_the_third_milestone_added() {
+        let battle = third_1().state;
+        assert_eq!(battle.players.len(), 2);
+        for player in &battle.players {
+            let own: Vec<_> = battle
+                .units
+                .iter()
+                .filter(|unit| unit.owner == player.slot)
+                .collect();
+            // 4,000 gold: each pack's cost, once per level (R17.10).
+            let mut packs: Vec<(u32, UnitKind, u8)> = own
+                .iter()
+                .map(|unit| (unit.pack_id.0, unit.kind, unit.level))
+                .collect();
+            packs.sort_unstable_by_key(|&(id, _, _)| id);
+            packs.dedup();
+            let gold: u32 = packs
+                .iter()
+                .map(|&(_, kind, level)| pack(kind).cost * u32::from(level))
+                .sum();
+            assert_eq!(gold, 4_000, "slot {}", player.slot.0);
+            let count = |kind: UnitKind| own.iter().filter(|unit| unit.kind == kind).count();
+            for kind in [UnitKind::Echo, UnitKind::Ranger, UnitKind::Skirmisher] {
+                assert!(count(kind) > 0, "{}", kind.name());
+            }
+            assert_eq!(
+                count(UnitKind::Sniper),
+                pack(UnitKind::Sniper).size as usize
+            );
+            assert!(count(UnitKind::Seeder) > 0);
+            for (kind, tech, level) in THIRD_1_TECH_LEVELS {
+                assert_eq!(player.techs[kind as usize].level(tech), level, "{tech:?}");
+                assert!(count(kind) > 0, "{}", kind.name());
+            }
+            // No tech but those, and the levels written out above are the
+            // list the scenario is built from.
+            let owned: u32 = player
+                .techs
+                .iter()
+                .flat_map(|levels| levels.0)
+                .map(u32::from)
+                .sum();
+            assert_eq!(owned, 17);
+            assert_eq!(THIRD_1_TECHS.len(), 17);
+            // R8.1: Armour 60 + 30 + 15 + 15, Range 300 + 40 + 20, and the
+            // Seeder's splash radius 40 + 10 + 5, at level 1 of the pack.
+            let stats = |kind: UnitKind| player.stats[kind as usize];
+            assert_eq!(stats(UnitKind::Sentinel).armour, Fx::from_int(120));
+            assert_eq!(stats(UnitKind::Ranger).attack_range, Fx::from_int(360));
+            assert_eq!(stats(UnitKind::Seeder).splash_radius, Fx::from_int(55));
+            let seeder_techs = [
+                Tech::IncendiaryCanisters,
+                Tech::CryoCanisters,
+                Tech::TwinLaunch,
+                Tech::WideCanisters,
+                Tech::LingeringGround,
+            ];
+            for tech in seeder_techs {
+                assert!(
+                    player.techs[UnitKind::Seeder as usize].has(tech),
+                    "{tech:?}"
+                );
+            }
+            // One pack at level 2, the others at level 1.
+            let mut levelled: Vec<u32> = own
+                .iter()
+                .filter(|unit| unit.level == 2)
+                .map(|unit| unit.pack_id.0)
+                .collect();
+            levelled.dedup();
+            assert_eq!(levelled.len(), 1, "slot {}", player.slot.0);
+            assert!(own.iter().all(|unit| unit.level == 1 || unit.level == 2));
+        }
+    }
+
+    /// Section 13.8, as for the techs of the small scenarios (Q99): what
+    /// `third-1` is there for is seen to happen in its run: a delayed blast
+    /// (Aftershock), poison (Toxin), a burn (Incendiary Rounds), a ground,
+    /// its fire, and a freeze (the Seeder's techs). The fire is seen to do
+    /// damage: a Seeder's own damage is 0, so what its units have dealt is
+    /// their grounds' fire on enemies (R17.19, R17.21). A ground with
+    /// Lingering Ground at level 3 lies 60 + 60 + 30 + 30 ticks (R17.18).
+    #[test]
+    fn section_13_8_third_1_sees_its_effects_fire() {
+        let scenario = third_1();
+        let mut state = scenario.state;
+        let mut frame = TickFrame::default();
+        // Blast, poison, burn, ground, fire, freeze.
+        let mut seen = [false; 6];
+        let mut longest_ground = 0;
+        while state.tick < scenario.ticks {
+            let over = step(&mut state, &mut frame) == BattleStatus::Over;
+            seen[0] |= !state.delayed_blasts.is_empty();
+            seen[3] |= !state.grounds.is_empty();
+            for ground in &state.grounds {
+                longest_ground = longest_ground.max(ground.ticks_left);
+                assert_eq!(ground.radius, Fx::from_int(55));
+            }
+            for unit in &state.units {
+                seen[1] |= unit.poison_stacks > 0;
+                seen[2] |= unit.burn_ticks > 0;
+                seen[4] |= unit.fire_ticks > 0;
+                seen[5] |= unit.frozen_ticks > 0;
+            }
+            if over {
+                break;
+            }
+        }
+        assert_eq!(seen, [true; 6], "blast, poison, burn, ground, fire, freeze");
+        assert_eq!(longest_ground, 180);
+        for slot in 0..2 {
+            let fire: i64 = state
+                .units
+                .iter()
+                .filter(|unit| unit.owner.0 == slot && unit.kind == UnitKind::Seeder)
+                .map(|unit| unit.damage_dealt)
+                .sum();
+            // One 20 of a burning ground at the least (R17.19).
+            assert!(fire >= 20 * i64::from(Fx::ONE.raw()), "slot {slot}: {fire}");
+        }
+    }
 }

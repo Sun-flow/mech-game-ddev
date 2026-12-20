@@ -17,6 +17,7 @@ mod support;
 use common::{harness, lines_of, stdout_of, verify, write_match_file};
 use protocol::hash::to_hex;
 use protocol::match_file::{FileEndReason, NOBODY, OutReason};
+use protocol::plan::decode_round_plan;
 
 use support::leavers::{LiveEnd, free_for_all_with_a_leaver, round_robin_with_leavers};
 
@@ -61,6 +62,46 @@ fn section_16_9_a_free_for_all_with_a_leaver_verifies_and_gives_the_live_points(
     assert_eq!(points_after(&results[1]), [100, 0, 0, 0]);
     assert_eq!(points_after(&results[2]), live.points);
     assert_eq!(printed.lines().last(), Some("end win 0 surrender"));
+}
+
+/// Section 13.5, `xp`: "Every player's packs are listed, also those of a
+/// player who is out." Slot 1 of the free-for-all above placed its packs in
+/// round 1 and surrendered during that round's first attempt: the lines of
+/// round 1, fought again without them, and of round 2 still hold each of
+/// their packs, at level 1 with the experience they had, none.
+#[test]
+fn section_13_5_xp_lists_the_packs_of_a_player_who_is_out() {
+    let live = live_end("leaver-ffa");
+    assert!(live.out.contains(&1), "slot 1 is out");
+    let path = write_match_file("leaver-ffa-xp.mgm", &live.file);
+    let text = stdout_of(&["xp", &path]);
+    let lines = lines_of(&text, "xp");
+    let placed: Vec<String> = live.file.rounds[0]
+        .plans
+        .iter()
+        .filter(|plan| plan.slot == 1)
+        .flat_map(|plan| decode_round_plan(&plan.plan).expect("a plan").packs)
+        .map(|pack| pack.first_unit_id.0.to_string())
+        .collect();
+    assert!(!placed.is_empty(), "slot 1 placed a pack before it left");
+    for round in ["1", "2"] {
+        let of_slot_1: Vec<&Vec<&str>> = lines
+            .iter()
+            .filter(|line| line[1] == round && line[2] == "1")
+            .collect();
+        let packs: Vec<&str> = of_slot_1.iter().map(|line| line[3]).collect();
+        assert_eq!(packs, placed, "round {round}");
+        for line in of_slot_1 {
+            // LEVEL and XP: out before a round counted, it earned nothing.
+            assert_eq!(line[5..7], ["1", "0"], "{line:?}");
+        }
+    }
+    // Round 1 is listed once, though it was fought twice: only its second
+    // attempt counted.
+    let rounds: Vec<&str> = lines.iter().map(|line| line[1]).collect();
+    let mut once = rounds.clone();
+    once.dedup();
+    assert_eq!(once, ["1", "2"]);
 }
 
 /// Section 16.9: "A round robin's pairs are those of the round's `pairs`; a

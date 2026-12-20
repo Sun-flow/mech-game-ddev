@@ -9,8 +9,10 @@ use common::{VERSION, fresh_path, harness, seat, temp_path, usage_of};
 use protocol::hash::random_wall_layout;
 use protocol::match_file::{AttemptStatus, FileEndReason, MatchOutcome, NOBODY, decode_match_file};
 use protocol::message::{AiBuilder, MatchSettings, SeatKind};
+use protocol::plan::decode_round_plan;
 use protocol::{MatchFile, MatchId, Nonce};
-use sim::{LayoutId, Rng};
+use sim::data::pack;
+use sim::{LayoutId, Rng, UnitKind};
 
 /// Runs `play` and answers the status and the file it wrote, if any.
 fn play(name: &str, seed: &str, rounds: &str, a: &str, b: &str) -> (Option<i32>, Option<Vec<u8>>) {
@@ -418,4 +420,134 @@ fn section_13_1_play_gives_status_1_when_the_file_cannot_be_written() {
     ]);
     assert_eq!(output.status.code(), Some(1));
     assert!(!output.stderr.is_empty());
+}
+
+/// `play` with `--starting-gold GOLD`, or without the option: its status
+/// and the file it wrote.
+fn play_with_starting_gold(name: &str, gold: Option<&str>) -> (Option<i32>, Option<MatchFile>) {
+    let out = fresh_path(name);
+    let mut args = vec![
+        "play",
+        "--seed",
+        "5",
+        "--rounds",
+        "1",
+        "--builder",
+        "random",
+        "--builder",
+        "counter",
+        "--out",
+        &out,
+    ];
+    if let Some(gold) = gold {
+        args.extend(["--starting-gold", gold]);
+    }
+    let output = harness(&args);
+    let file = std::fs::read(&out)
+        .ok()
+        .map(|bytes| decode_match_file(&bytes).expect("the match file can be read"));
+    (output.status.code(), file)
+}
+
+/// The gold the plans of round 1 spend, in slot order: each pack's cost
+/// (section 12.2) and each tech's price, 200 + 200 for each tech already in
+/// the plan for that kind (R8.22). A round 1 plan buys no level.
+fn round_1_spending(file: &MatchFile) -> Vec<u32> {
+    file.rounds[0]
+        .plans
+        .iter()
+        .map(|revealed| {
+            let plan = decode_round_plan(&revealed.plan).expect("a plan");
+            assert!(plan.levels.is_empty());
+            let packs: u32 = plan
+                .packs
+                .iter()
+                .map(|bought| {
+                    let kind = UnitKind::ALL[usize::from(bought.kind)];
+                    pack(kind).cost
+                })
+                .sum();
+            let techs: u32 = (0..plan.techs.len())
+                .map(|index| {
+                    let kind = plan.techs[index].kind;
+                    let owned = plan.techs[..index]
+                        .iter()
+                        .filter(|tech| tech.kind == kind)
+                        .count();
+                    200 + 200 * u32::try_from(owned).expect("few")
+                })
+                .sum();
+            packs + techs
+        })
+        .collect()
+}
+
+/// Section 13.5: "`--starting-gold G` sets the Starting gold setting
+/// (R17.13) to 0, 100 or 200; without it the setting is 100"; the match is
+/// played with it and its file verifies. AC93: "With Starting gold at 100,
+/// every client gives each player 300 gold in round 1": the plans of round
+/// 1 were accepted, a player spent all of the 300, and none more; at 0 it
+/// is 200 and at 200 it is 400 (R8.20).
+#[test]
+fn section_13_5_play_takes_the_starting_gold() {
+    for (gold, expected) in [
+        (None, 100),
+        (Some("0"), 0),
+        (Some("100"), 100),
+        (Some("200"), 200),
+    ] {
+        let name = format!("play-starting-gold-{expected}-{}", gold.is_some());
+        let (status, file) = play_with_starting_gold(&name, gold);
+        assert_eq!(status, Some(0), "{gold:?}");
+        let file = file.expect("the match file was written");
+        assert_eq!(file.settings.starting_gold, expected, "{gold:?}");
+        let spent = round_1_spending(&file);
+        assert_eq!(spent.len(), 2, "{gold:?}");
+        assert_eq!(
+            spent.iter().max(),
+            Some(&(u32::from(expected) + 200)),
+            "{gold:?}: {spent:?}"
+        );
+        let path = temp_path(&name).to_string_lossy().into_owned();
+        assert_eq!(
+            harness(&["verify", &path]).status.code(),
+            Some(0),
+            "{gold:?}"
+        );
+    }
+    // The gold changes what the builders can buy in round 1 (R8.20).
+    let (_, none) = play_with_starting_gold("play-starting-gold-a", Some("0"));
+    let (_, most) = play_with_starting_gold("play-starting-gold-b", Some("200"));
+    let plans = |file: Option<MatchFile>| file.expect("written").rounds[0].plans.clone();
+    assert_ne!(plans(none), plans(most));
+}
+
+/// Section 13.5: a Starting gold that is not 0, 100 or 200, or given
+/// twice, is an argument not understood.
+#[test]
+fn section_13_1_play_with_a_starting_gold_it_does_not_offer_gives_status_2() {
+    for gold in ["50", "300", "-100", "lots", ""] {
+        let (status, file) = play_with_starting_gold("play-starting-gold-refused", Some(gold));
+        assert_eq!(status, Some(2), "{gold}");
+        assert!(file.is_none(), "{gold}");
+    }
+    let out = fresh_path("play-starting-gold-twice");
+    let usage = usage_of(&[
+        "play",
+        "--seed",
+        "1",
+        "--rounds",
+        "1",
+        "--builder",
+        "random",
+        "--builder",
+        "random",
+        "--starting-gold",
+        "100",
+        "--starting-gold",
+        "100",
+        "--out",
+        &out,
+    ]);
+    assert!(usage.contains("--starting-gold G"), "{usage}");
 }
