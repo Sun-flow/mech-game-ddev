@@ -1,6 +1,6 @@
 # Answered questions
 
-Every question treemom has answered, moved here from [open-questions.md](open-questions.md), each with the answer in short and the decision note that holds her words. The decision note is the record; this table is the way to find it by question number. A row is added when a question is answered and is not edited afterwards; an answer that changes later is a new question.
+Every question treemom has answered, moved here from its file of [open-questions/](open-questions/README.md), each with the answer in short and the decision note that holds her words. The decision note is the record; this table is the way to find it by question number. A row is added when a question is answered and is not edited afterwards; an answer that changes later is a new question.
 
 | # | Question | Answer | Decision note |
 | --- | --- | --- | --- |

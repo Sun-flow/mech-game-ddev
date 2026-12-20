@@ -22,7 +22,9 @@ Added later:
   (14) the merge=union files hold no row number, row or heading twice
   (15) A, Q and package-question numbers claimed in work files or written on
        open branches are not claimed or written twice, and a claimed one is
-       not already used on the default branch; prints the next free numbers
+       not already used on the default branch; prints the next free numbers.
+       An open branch whose tip is an ancestor of HEAD is this branch's own
+       copy, or one it is built on, and is not another branch
   (16) files this branch shares with other open branches (warnings)
   (17) this branch and another open branch both change the simulation:
        `Sim: yes` in the work file, or a change under crates/sim/src/
@@ -31,9 +33,11 @@ Added later:
        rows; a branch adds no row to an Unreleased section of PATCH_NOTES.md
        (a release branch, `release-*`, is exempt)
   (19) context/open-questions.md holds no rows; each file of
-       context/open-questions/ is named P<package>.md or for its subject and
-       holds only its own package's rows or Q rows; no row is in two files,
-       or both open and answered
+       context/open-questions/ sits directly in it, is named P<package>.md
+       or for its subject and holds only its own package's rows or Q rows
+       (in a package's file, only the Q rows older than the rule); no number
+       has a leading zero; no row is in two files, or both open and
+       answered; the folder's README.md holds no table row
 Checks 15 to 18 read only what the last `git fetch` brought.
 """
 
@@ -61,7 +65,13 @@ NOT_A_DOD_ITEM = r"(?!\.\d|\.md\b)"
 QUESTIONS_FILE = "context/open-questions.md"
 QUESTIONS_DIR = "context/open-questions"
 ANSWERED_FILE = "context/questions-answered.md"
-PACKAGE_FILE = re.compile(r"^P(\d+)\.md$")
+PACKAGE_FILE = re.compile(r"^P(0|[1-9]\d*)\.md$")
+PADDED_PACKAGE_FILE = re.compile(r"^P0\d+\.md$")
+LOWER_PACKAGE_FILE = re.compile(r"^p\d+\.md$")
+# The last Q number written before questions were numbered by package
+# (2026-12-20). In a package's file a Q row up to this one is a row that was
+# there before the rule; a higher one should have been a package question.
+LAST_Q_BEFORE_PACKAGE_NUMBERS = 411
 SUBJECT_FILE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*\.md$")
 SIM_LINE = re.compile(r"^\s*-\s*Sim:\s*(\w+)", re.MULTILINE)
 SIM_CODE = "crates/sim/src/"
@@ -69,7 +79,8 @@ PATCH_NOTES_DIR = "patch-notes"
 CODE_BASENAMES = {"Cargo.toml", "Cargo.lock", "build.rs"}
 SPIKES_PREFIX = "spikes/"
 CONTEXT = "context"
-ID_SCAN_SKIP = {"context/brief.md", "context/check.py", "context/test_check.py"}
+ID_SCAN_SKIP = {"context/brief.md", "context/check.py", "context/test_check.py",
+                "context/test_spec_index.py"}
 LOG_NAME = re.compile(r"^\d{4}-\d{2}-\d{2}-\d{4}-[a-z0-9]+(?:-[a-z0-9]+)*\.md$")
 WORK_NAME = re.compile(r"^[A-Za-z0-9._-]+\.md$")
 MD_LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
@@ -189,6 +200,12 @@ def strip_code(text):
             continue
         kept.append(re.sub(r"`[^`]*`", "", line))
     return "\n".join(kept)
+
+
+def strip_fences_and_spans(text):
+    """Remove fenced code blocks and inline code spans, and keep lines
+    indented by four spaces: in a nested list they are prose, not code."""
+    return re.sub(r"`[^`\n]*`", "", strip_fences(text))
 
 
 def rows_missing_decision(text):
@@ -554,9 +571,9 @@ def is_package_question(item):
 
 def question_rows(text):
     """The question numbers with a table row in `text`: Q rows and package
-    questions."""
+    questions. A row inside a fenced block is an example, not a row."""
     rows = set()
-    for line in text.splitlines():
+    for line in strip_fences(text).splitlines():
         match = ROW_ID.match(line)
         if match and QUESTION_ID.fullmatch(match.group(1)):
             rows.add(match.group(1))
@@ -567,17 +584,59 @@ def missing_question_rows(text, home_rows):
     """Check 5, on plain data: the questions `text` mentions with no row.
 
     A Q number counts wherever it stands; a package question in a code span
-    or code block is an example, not a mention.
+    or a fenced block is an example, not a mention. One on a line indented
+    by four spaces is a mention, as an item of a nested list is.
     """
     mentioned = set(re.findall(r"\bQ\d+\b", text))
-    mentioned |= set(PACKAGE_MENTION.findall(strip_code(text)))
+    mentioned |= set(PACKAGE_MENTION.findall(strip_fences_and_spans(text)))
     return sorted(mentioned - home_rows, key=id_sort_key)
+
+
+def has_leading_zero(item):
+    """Whether a number of a question is zero-padded: Q0412, P052.1, P52.01."""
+    return re.search(r"(?<!\d)0\d", item) is not None
+
+
+def question_file_name_problem(name):
+    """Check 19: what is wrong with the name of a file of
+    context/open-questions/, given relative to the folder, or None."""
+    if "/" in name:
+        return "is in a sub-folder: a file of questions sits directly in %s/" % QUESTIONS_DIR
+    if PADDED_PACKAGE_FILE.match(name):
+        return ("writes its package number with a leading zero: it is named P%d.md"
+                % int(name[1:-3]))
+    if LOWER_PACKAGE_FILE.match(name):
+        return "is a package's file in lower case: it is named %s" % name.capitalize()
+    if not PACKAGE_FILE.match(name) and not SUBJECT_FILE.match(name):
+        return "is not named P<package>.md or <subject-in-lower-case>.md"
+    return None
+
+
+def question_row_problem(row, package):
+    """Check 19: what is wrong with row number `row` in a file whose package
+    number is `package` (None in a subject's file), or None."""
+    if re.fullmatch(r"Q\d+", row):
+        if has_leading_zero(row):
+            return "is written with a leading zero"
+        if package is not None and int(row[1:]) > LAST_Q_BEFORE_PACKAGE_NUMBERS:
+            return ("is a Q number in a package's file: only the rows up to Q%d, written "
+                    "before the rule, keep one there, and a new one is numbered P%s.<n>"
+                    % (LAST_Q_BEFORE_PACKAGE_NUMBERS, package))
+        return None
+    if not is_package_question(row):
+        return "is not a question number"
+    if has_leading_zero(row):
+        return "is written with a leading zero"
+    if row.split(".")[0] != "P%s" % package:
+        return "belongs in %s.md" % row.split(".")[0]
+    return None
 
 
 def open_question_findings(files, explainer_text, answered_rows):
     """Check 19, on plain data.
 
-    `files`: {file name: text} of context/open-questions/; `explainer_text`:
+    `files`: {file name, relative to the folder: text} of
+    context/open-questions/, its README.md included; `explainer_text`:
     context/open-questions.md; `answered_rows`: the rows of
     questions-answered.md. Returns problem strings.
     """
@@ -589,12 +648,20 @@ def open_question_findings(files, explainer_text, answered_rows):
             % (QUESTIONS_FILE, len(stray), ", ".join(stray[:5]), QUESTIONS_DIR))
     first_file = {}
     for name in sorted(files):
-        if name == "README.md":
-            continue
         path = "%s/%s" % (QUESTIONS_DIR, name)
-        package = PACKAGE_FILE.match(name)
-        if not package and not SUBJECT_FILE.match(name):
-            problems.append("%s is not named P<package>.md or <subject-in-lower-case>.md" % path)
+        if name == "README.md":
+            if any(line.startswith("|") for line in strip_fences(files[name]).splitlines()):
+                problems.append(
+                    "%s holds a table row outside its indented Format example: a question "
+                    "goes in its package's or its subject's file" % path)
+            continue
+        name_problem = question_file_name_problem(name)
+        if name_problem:
+            problems.append("%s %s" % (path, name_problem))
+        if "/" in name:
+            continue
+        match = PACKAGE_FILE.match(name)
+        package = match.group(1) if match else None
         rows = []
         for line in strip_fences(files[name]).splitlines():
             match = ROW_ID.match(line)
@@ -603,13 +670,9 @@ def open_question_findings(files, explainer_text, answered_rows):
         if not rows:
             problems.append("%s holds no row: a file is deleted when its last row goes" % path)
         for row in rows:
-            if row.startswith("Q") and row[1:].isdigit():
-                pass
-            elif not is_package_question(row):
-                problems.append("%s: row %s is not a question number" % (path, row))
-            elif not package or row.split(".")[0] != "P" + package.group(1):
-                problems.append("%s: row %s belongs in %s.md"
-                                % (path, row, row.split(".")[0]))
+            row_problem = question_row_problem(row, package)
+            if row_problem:
+                problems.append("%s: row %s %s" % (path, row, row_problem))
             if row in first_file:
                 where = "there twice" if first_file[row] == name else "also in %s" % first_file[row]
                 problems.append("%s: row %s is %s" % (path, row, where))
@@ -618,6 +681,19 @@ def open_question_findings(files, explainer_text, answered_rows):
                 problems.append("%s: row %s is also in %s; an answered question leaves its file"
                                 % (path, row, ANSWERED_FILE))
     return problems
+
+
+def other_open_branches(open_branches, here, merged_here):
+    """Check 15: the open branches whose numbers are another branch's.
+
+    `open_branches`: {branch: anything}; `here`: this branch's name;
+    `merged_here`: the branches whose tip is an ancestor of HEAD. This
+    branch's own remote copy is left out by name, and by ancestry where the
+    names differ (a detached HEAD, a local branch named otherwise); so is an
+    open branch this one is built on, whose rows are this branch's too.
+    """
+    return {branch: value for branch, value in open_branches.items()
+            if branch != here and branch not in merged_here}
 
 
 def branch_name(abbreviated, environment):
@@ -901,17 +977,20 @@ def check_ids(failures):
         failures.append("(4) %s is not covered by any deliverable checklist" % item)
 
 
-def open_question_files(ref=None):
+def open_question_files(ref=None, with_readme=False):
     """{file name: text} of context/open-questions/, in the working tree or
-    on `ref`. The folder's README.md is left out."""
+    on `ref`. A name is relative to the folder, so a file in a sub-folder
+    has a slash in its name (check 19 fails it). The folder's README.md is
+    left out unless `with_readme`."""
+    prefix = QUESTIONS_DIR + "/"
     if ref is None:
-        names = [os.path.basename(path) for path in tracked_and_new_files(QUESTIONS_DIR + "/")]
+        names = [path[len(prefix):] for path in tracked_and_new_files(prefix)]
     else:
-        listing = git("ls-tree", "--name-only", ref, QUESTIONS_DIR + "/", check=False)
-        names = [os.path.basename(path) for path in listing.splitlines()]
+        listing = git("ls-tree", "-r", "--name-only", ref, prefix, check=False)
+        names = [path[len(prefix):] for path in listing.splitlines()]
     files = {}
     for name in names:
-        if name == "README.md" or not name.endswith(".md"):
+        if (name == "README.md" and not with_readme) or not name.endswith(".md"):
             continue
         path = "%s/%s" % (QUESTIONS_DIR, name)
         files[name] = read(path) if ref is None else git("show", "%s:%s" % (ref, path), check=False)
@@ -933,7 +1012,8 @@ def check_open_questions(failures):
     """Check 19."""
     explainer = read(QUESTIONS_FILE) if os.path.exists(QUESTIONS_FILE) else ""
     answered = question_rows(read(ANSWERED_FILE)) if os.path.exists(ANSWERED_FILE) else set()
-    for problem in open_question_findings(open_question_files(), explainer, answered):
+    files = open_question_files(with_readme=True)
+    for problem in open_question_findings(files, explainer, answered):
         failures.append("(19) " + problem)
 
 
@@ -1156,6 +1236,13 @@ def current_branch():
     return branch_name(git("rev-parse", "--abbrev-ref", "HEAD", check=False).strip(), os.environ)
 
 
+def is_ancestor(ref):
+    """Whether the tip of `ref` is HEAD or one of its ancestors."""
+    result = subprocess.run(["git", "merge-base", "--is-ancestor", ref, "HEAD"],
+                            capture_output=True, text=True, check=False)
+    return result.returncode == 0
+
+
 def open_work(default_branch, default_remote, with_work_file=True):
     """{branch: (ref, work file text)} for unmerged remote branches.
 
@@ -1181,10 +1268,11 @@ def check_claims(default_branch, default_remote, failures, warnings):
     own_file = "context/work/%s.md" % sanitize_branch(here)
     own = parse_claims(read(own_file)) if os.path.exists(own_file) else set()
     on_main = numbered_rows_at(default_remote)
+    open_branches = open_work(default_branch, default_remote, False)
+    merged_here = {branch for branch, (ref, _text) in open_branches.items() if is_ancestor(ref)}
     others = {}
-    for branch, (ref, text) in open_work(default_branch, default_remote, False).items():
-        if branch != here:
-            others[branch] = parse_claims(text) | (numbered_rows_at(ref) - on_main)
+    for branch, (ref, text) in other_open_branches(open_branches, here, merged_here).items():
+        others[branch] = parse_claims(text) | (numbered_rows_at(ref) - on_main)
     added = numbered_rows_at(None) - on_main
     if here == default_branch:
         added = set()

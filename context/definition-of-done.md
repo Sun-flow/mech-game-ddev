@@ -27,7 +27,7 @@ The decision note maps every row to its item.
 | P2 | No file matching `src/**`, `**/*.rs`, `Cargo.toml`, `Cargo.lock`, `build.rs` is created, changed or deleted, outside `spikes/`, until `SPECS.md` has been committed alone and is on `main`. | B10.1 rule 3 | `python3 context/check.py` check 1 |
 | P3 | `SPECS.md` is committed alone, in its own pull request holding only that commit. | B10.6 | `git show --stat` of the commit lists one file |
 | P4 | Each branch has a work file from its first commit; each merged pull request closes it with a log entry. No work file is on `main`. | B10.4 | `check.py` check 6; `ls context/log` |
-| P5 | Every unclear point is recorded as an open question with a proposed default; none is guessed silently. | B10.1 rule 6 | [open-questions.md](open-questions.md); `check.py` check 5 |
+| P5 | Every unclear point is recorded as an open question with a proposed default; none is guessed silently. | B10.1 rule 6 | [open-questions/](open-questions/README.md); `check.py` checks 5 and 19 |
 | P6 | No design choice, and no fate of anything in the repository at the baseline, is settled without treemom's own choice, recorded in `decisions/`. | B10.1 rule 7, B10.5 | Every row of the design index and of `legacy.md` has a decision before `SPECS.md` exists; `check.py` check 8 |
 | P7 | Departures from the brief are approved by treemom and listed at the top of `brief.md`. | B10.1 rule 1 | Read the top of `brief.md` |
 | P8 | `python3 context/check.py` passes before every push. | B10.4 | Run it |

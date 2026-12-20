@@ -412,6 +412,26 @@ class ParallelBranchTest(unittest.TestCase):
             check.claim_findings(set(), {"b": {"P54.1"}}, {"P52.1"}, {"P53.1", "P53.2"}),
             ([], []))
 
+    def test_other_open_branches_leave_out_this_branch_by_name_and_by_ancestry(self):
+        branches = {"claude/mine": 1, "claude/base": 2, "claude/other": 3}
+        self.assertEqual(check.other_open_branches(branches, "claude/mine", set()),
+                         {"claude/base": 2, "claude/other": 3})
+        # A detached HEAD, or a local branch named otherwise: the name matches nothing.
+        self.assertEqual(check.other_open_branches(branches, "HEAD", {"claude/mine"}),
+                         {"claude/base": 2, "claude/other": 3})
+        self.assertEqual(
+            check.other_open_branches(branches, "local-name", {"claude/mine", "claude/base"}),
+            {"claude/other": 3})
+        self.assertEqual(check.other_open_branches({}, "HEAD", {"gone"}), {})
+
+    def test_a_detached_head_does_not_collide_with_its_own_branch(self):
+        written = {"P53.1", "Q412"}
+        branches = {"claude/mine": written, "claude/other": {"P54.1"}}
+        others = check.other_open_branches(branches, "HEAD", {"claude/mine"})
+        self.assertEqual(check.claim_findings({"Q412"}, others, set(), written), ([], []))
+        failures, _ = check.claim_findings({"Q412"}, branches, set(), written)
+        self.assertEqual(len(failures), 1)
+
     def test_next_free(self):
         self.assertEqual(check.next_free("A", {"A9", "A134", "Q400"}), "A135")
         self.assertEqual(check.next_free("Q", set()), "Q1")
@@ -454,6 +474,23 @@ class OpenQuestionsTest(unittest.TestCase):
         self.assertEqual(check.question_rows(text), {"Q399", "P52.1"})
         self.assertEqual(check.rows_with_letters(text, "AQ"), {"Q399", "A12"})
 
+    def test_question_rows_skips_fenced_blocks(self):
+        text = (self.HEAD + "| Q399 | a | b |\n\n```\n| P52.1 | an example | b |\n```\n\n"
+                "  ```text\n| Q500 | an example | b |\n  ```\n| P52.2 | a | b |\n")
+        self.assertEqual(check.question_rows(text), {"Q399", "P52.2"})
+
+    def test_missing_question_rows_reads_nested_list_items(self):
+        text = "- Changed:\n  - `x`:\n    - P53.4 added, and Q999 cited\n"
+        self.assertEqual(check.missing_question_rows(text, set()), ["P53.4", "Q999"])
+        self.assertEqual(check.missing_question_rows(text, {"P53.4", "Q999"}), [])
+
+    def test_missing_question_rows_skips_fences_and_spans_only(self):
+        text = ("    P60.1 on an indented line\n```\nP60.2 in a fence\n```\n"
+                "- item\n    ```\n    P60.3 in a nested fence\n    ```\n`P60.4` in a span\n")
+        self.assertEqual(check.missing_question_rows(text, set()), ["P60.1"])
+        self.assertEqual(check.strip_fences_and_spans("a `b` c\n    d `e`\n```\nf\n```\ng"),
+                         "a  c\n    d \ng")
+
     def test_missing_question_rows(self):
         text = "Q7 and Q8 are cited, with P52.1, P52.3 and P5.\n`P60.1` and `Q9` are in code.\n"
         self.assertEqual(check.missing_question_rows(text, {"Q7", "P52.1"}),
@@ -485,6 +522,70 @@ class OpenQuestionsTest(unittest.TestCase):
         self.assertIn("P52.md: row A7 is not a question number", problems[2])
         self.assertIn("camera.md: row P54.1 belongs in P54.md", problems[3])
         self.assertIn("empty.md holds no row", problems[4])
+
+    def test_has_leading_zero(self):
+        for padded in ("Q0412", "P052.1", "P52.01", "P052.md"):
+            self.assertTrue(check.has_leading_zero(padded), padded)
+        for plain in ("Q410", "P50.10", "P52.1", "Q100", "P0.1", "P52.md"):
+            self.assertFalse(check.has_leading_zero(plain), plain)
+
+    def test_question_file_name_problem(self):
+        for good in ("P52.md", "P7.md", "camera.md", "offending-player-rule.md", "p-values.md"):
+            self.assertIsNone(check.question_file_name_problem(good), good)
+        self.assertIn("leading zero: it is named P52.md",
+                      check.question_file_name_problem("P052.md"))
+        self.assertIn("lower case: it is named P52.md", check.question_file_name_problem("p52.md"))
+        self.assertIn("sub-folder", check.question_file_name_problem("old/P52.md"))
+        for bad in ("Notes_1.md", "P52a.md", "P52.1.md", "Camera.md"):
+            self.assertIn("is not named", check.question_file_name_problem(bad), bad)
+
+    def test_question_row_problem(self):
+        last = check.LAST_Q_BEFORE_PACKAGE_NUMBERS
+        self.assertEqual(last, 411)
+        self.assertIsNone(check.question_row_problem("Q%d" % last, "52"))
+        self.assertIsNone(check.question_row_problem("Q399", "52"))
+        self.assertIn("is a Q number in a package's file",
+                      check.question_row_problem("Q%d" % (last + 1), "52"))
+        self.assertIsNone(check.question_row_problem("Q%d" % (last + 1), None))
+        self.assertIsNone(check.question_row_problem("P52.10", "52"))
+        self.assertIn("belongs in P53.md", check.question_row_problem("P53.1", "52"))
+        self.assertIn("belongs in P54.md", check.question_row_problem("P54.1", None))
+        self.assertIn("leading zero", check.question_row_problem("P52.01", "52"))
+        self.assertIn("leading zero", check.question_row_problem("P052.1", "52"))
+        self.assertIn("leading zero", check.question_row_problem("Q0399", "52"))
+        self.assertIn("leading zero", check.question_row_problem("Q0500", None))
+        self.assertIn("not a question number", check.question_row_problem("A7", "52"))
+
+    def test_open_question_findings_new_q_row_and_padding_in_a_package_file(self):
+        files = {"P52.md": self.HEAD + "| Q411 | a | b |\n| Q412 | a | b |\n| P52.01 | a | b |\n",
+                 "P052.md": self.HEAD + "| P52.1 | a | b |\n",
+                 "p53.md": self.HEAD + "| P53.1 | a | b |\n"}
+        problems = check.open_question_findings(files, "", set())
+        self.assertEqual(len(problems), 6)
+        self.assertIn("P052.md writes its package number with a leading zero", problems[0])
+        self.assertIn("P052.md: row P52.1 belongs in P52.md", problems[1])
+        self.assertIn("P52.md: row Q412 is a Q number in a package's file", problems[2])
+        self.assertIn("P52.md: row P52.01 is written with a leading zero", problems[3])
+        self.assertIn("p53.md is a package's file in lower case", problems[4])
+        self.assertIn("p53.md: row P53.1 belongs in P53.md", problems[5])
+
+    def test_open_question_findings_sub_folder(self):
+        files = {"old/P52.md": self.HEAD + "| P52.1 | a | b |\n",
+                 "P52.md": self.HEAD + "| P52.1 | a | b |\n"}
+        problems = check.open_question_findings(files, "", set())
+        self.assertEqual(len(problems), 1)
+        self.assertIn("context/open-questions/old/P52.md is in a sub-folder", problems[0])
+
+    def test_open_question_findings_row_in_the_readme(self):
+        example = "## Format\n\n    | # | Question |\n    | --- | --- |\n    | <number> | q |\n"
+        fenced = "```\n| P52.1 | a | b |\n```\n"
+        files = {"P52.md": self.HEAD + "| P52.1 | a | b |\n", "README.md": example + fenced}
+        self.assertEqual(check.open_question_findings(files, "", set()), [])
+        files["README.md"] = example + "\n| P52.2 | a | b |\n"
+        problems = check.open_question_findings(files, "", set())
+        self.assertEqual(len(problems), 1)
+        self.assertIn("README.md holds a table row outside its indented Format example",
+                      problems[0])
 
     def test_open_question_findings_row_twice_or_answered(self):
         files = {"P52.md": self.HEAD + "| Q399 | a | b |\n| P52.1 | a | b |\n| P52.1 | c | d |\n",

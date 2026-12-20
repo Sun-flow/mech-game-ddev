@@ -8,22 +8,25 @@
   - `context/open-questions.md`: what a question is and how one is answered; no rows
   - `context/check.py` and its test:
     - check 4 does not read a package question (`P52.1`), a range of them or a package's file name as a definition-of-done item
-    - check 5 reads the folder and `questions-answered.md`, and asks a row of a package question written outside a code span
-    - check 15 fails on a number this branch writes that another open branch claims or writes, and takes a pull request's own branch from `GITHUB_HEAD_REF` where CI checks out a merge commit; it reads the folder at each branch, and the old table on a branch cut before today
-    - check 19 (new): no row in `open-questions.md`; file names; a package's file holds its own package's rows or `Q` rows; no file without a row; no row in two files, or both open and answered
+    - check 5 reads the folder and `questions-answered.md`, and asks a row of a package question written outside a code span or fenced block; one in a nested list item counts, and a fenced row is no home row
+    - check 15 fails on a number this branch writes that another open branch claims or writes; it reads the folder at each branch, and the old table on a branch cut before today.
+      An open branch whose tip is an ancestor of HEAD is not another branch: this branch's own remote copy under a detached HEAD or another local name, or a branch this one is built on
+    - `current_branch()` gives the pull request's branch from `GITHUB_HEAD_REF` where CI checks out a merge commit, to checks 15 to 18: check 18's release exemption applies there, and checks 16 and 17 no longer warn about the pull request's own branch
+    - check 19 (new): no row in `open-questions.md` or the folder's `README.md`; file names, none in a sub-folder; a package's file holds its own package's rows, or `Q` rows up to Q411; no leading zero; no file without a row; no row in two files, or both open and answered
     - the count of open questions is taken over the folder
-  - `context/spec_index.py`: a decision whose Source is a package question is listed under "Package questions"
+  - `context/spec_index.py`: a decision whose Source is a package question is listed under "Package questions"; a range across packages gives its two ends; `context/test_spec_index.py` (new)
+  - `SPECS.md` (how to read it): a question numbered by package is a question, not a definition-of-done item; pointers in `definition-of-done.md`, `deliverables/specs.md` and the header of `questions-answered.md`
   - `context/decisions/2026-12-20-open-questions-per-package.md` (new); `context/brief.md`: approved departure 5 from B10.4
   - `context/setup.md` ("Parallel branches", "Where things go"), `context/README.md` (reading list, index), `context/work/README.md`, `context/status.md`, `context/definition-of-done.md` (Prefixes), `context/balance/README.md`, `context/playtests/README.md`, `context/_templates/context-note.md`
   - `context/notes.md`: the hazard "Codes that look like IDs" gains the package question; the gotcha that CI runs on pull requests only is removed, as `ci.yml` also runs on each push to `main`
 - Player-facing: none
 - Compatibility: none
 - Verified (Linux, 2026-12-20):
-  - `python3 context/test_check.py`, 65 passed (52 before); `python3 context/test_release.py`, 13 passed; `python3 context/test_golden_digests.py`, 13 passed
+  - `python3 context/test_check.py`, 76 passed (52 before); `python3 context/test_spec_index.py`, 10 passed; `python3 context/test_release.py`, 13 passed; `python3 context/test_golden_digests.py`, 13 passed
   - `python3 context/check.py`: all checks passed, 13 questions open
   - `python3 context/spec_index.py`: the same output as before; a table with package questions in its Source column, by hand
   - In a scratch clone, merged as GitHub merges (`git merge-tree --write-tree`, no `merge=union`): a branch adding a question of package 53, one adding a question of package 54, one answering Q401 and one removing Q410 merged in turn with no conflict, and neither removed row came back
-  - There too, check 15 failed on a branch writing a number another branch wrote (a package question, then an unclaimed `Q` number), passed on a detached checkout with `GITHUB_HEAD_REF` naming the branch and failed without it; checks 5 and 19 failed on a row added to `open-questions.md`
+  - There too, check 15 failed on a branch writing a number another branch wrote (a package question, then an unclaimed `Q` number), and passed on a detached checkout of a pushed branch, with and without `GITHUB_HEAD_REF`; checks 5 and 19 failed on a row added to `open-questions.md`
   - Not run: `cargo`, as no Rust file changes; CI itself
 - Open:
   - The limit of the new index row `open-questions/` (800 words per entry; README 400 words) is a proposal: only treemom sets a limit. The row `open-questions.md` keeps its 1,500 words, far more than a file without rows needs

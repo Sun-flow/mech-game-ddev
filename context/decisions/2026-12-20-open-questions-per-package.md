@@ -15,7 +15,9 @@ status: stable
 `context/open-questions.md` kept conflicting between parallel pull requests.
 treemom proposed numbers that carry the package:
 
-    a deeper numbering system relating to packages for open questions ... something like P52.1, P52.2, P54.1...P54.16
+```text
+a deeper numbering system relating to packages for open questions ... something like P52.1, P52.2, P54.1...P54.16
+```
 
 Asked "Keep open questions in one file, or one small file per package?", she chose "Package numbers, a file per package".
 Open questions now live in `context/open-questions/`, one file per package or branch, and a package's questions are numbered by its package, so two pull requests never write the same line and no removed row can return.

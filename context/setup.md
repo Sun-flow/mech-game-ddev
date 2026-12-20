@@ -86,8 +86,8 @@ Several branches are open at once, and each merge must leave the others mergeabl
   GitHub's own merge does not use this setting, so merge `main` into the branch before asking for a merge.
 - **An index that can be worked out is printed, not kept.** The spec's index by source is `python3 context/spec_index.py`.
 - **Open questions have one file per package or branch** in [open-questions/](open-questions/README.md), and a package's are numbered by it, as in `P52.1` (check 19; [decision note](decisions/2026-12-20-open-questions-per-package.md)).
-- **Other numbers are claimed in the work file.** A branch that adds decision rows (`A`), or questions (`Q`) for work that is not a package, lists them in its `Numbers:` line before writing them, taking the next free numbers after every claim on other open branches (check.py lists them).
-  Check 15 fails on a number that two open branches claim or write, or a claimed one that `main` already uses; it reads only what `git fetch` brought, adding about 0.3 s.
+- **Other numbers are claimed in the work file.** A branch that adds decision rows (`A`), or questions (`Q`) for work that is not a package, lists them in its `Numbers:` line before writing them, taking the next free numbers after every claim on other open branches.
+  Check 15 fails on a number that two open branches claim or write, or a claimed one that `main` already uses, and prints the next free numbers; it reads only what `git fetch` brought.
 - **Spec text two open packages both change merges first, alone.** The spec change goes in a small pull request of its own, merged before either package's code; spec before code still holds.
 - **Sweeps run between waves.** A change across many crates (renames, visibility, formatting) starts only when no package branch is open, or merges first with every open branch merging `main` right after.
   A milestone's build plan says which package owns which files, as "Code conventions for parallel work" below did for the first; the next milestone's plan has one table like it.

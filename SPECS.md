@@ -8,6 +8,7 @@ If the build needs something this file does not say, or must differ from it, thi
 **Marks.** Everything here belongs to the **first milestone** unless a sentence, row or section is marked **[Later]**, except section 16, which belongs as a whole to the **second milestone** (larger battles).
 The acceptance criteria in section 14 carry their own mark.
 IDs such as HR1 or UN6 refer to the definition of done in `context/definition-of-done.md`; `Q`, `L` and `D` numbers refer to the open questions, the legacy audit and the design index in `context/`.
+A question numbered by its package, such as `P52.1`, is an open question too, not a definition-of-done item.
 Rules are numbered R, the section, and a number (R8.3); decisions are numbered A; acceptance criteria AC.
 
 ## 1. Product description
