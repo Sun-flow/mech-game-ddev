@@ -377,3 +377,4 @@ Every question treemom has answered, moved here from [open-questions.md](open-qu
 | Q395 | The sandbox's own copy of the AI's placement search | The sandbox uses the AI's search. | [2026-12-20-refactor-pass-findings.md](decisions/2026-12-20-refactor-pass-findings.md) |
 | Q396 | The unused step of a number setting | The field is removed; a slider for number settings is shown to her as a mockup first. | [2026-12-20-refactor-pass-findings.md](decisions/2026-12-20-refactor-pass-findings.md) |
 | Q397 | A second pass over the simulation's rule code | Yes, after the playtest 2 packages merge. | [2026-12-20-refactor-pass-findings.md](decisions/2026-12-20-refactor-pass-findings.md) |
+| Q398 | The form of the rule of Q385 | That player is out of the match, as R7.11 and R7.13 say, and the round is fought and counts for everyone else. | [2026-12-20-refactor-pass-findings.md](decisions/2026-12-20-refactor-pass-findings.md) |
