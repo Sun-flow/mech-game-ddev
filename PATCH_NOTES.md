@@ -5,7 +5,7 @@ What changed for players in each version of Mech Game Dev, newest first. How to 
 How these notes are kept:
 
 - One section per release, headed `## VERSION (YYYY-MM-DD)`. VERSION is the game's version, the one shown on the main menu, and the date is the day the release was built.
-- Changes go in the **Unreleased** section as they merge. When a release is built, that section gets its version and date, and a new empty **Unreleased** section goes above it.
+- Changes wait in [patch-notes/](patch-notes/README.md), one file per merged piece of work. When a release is built, `context/release.py prepare` gathers them into a new section with its version and date. The **Unreleased** rows below, written before 2026-12-19, join that section too; no new row goes there.
 - One row per change a player can see or feel, in players' words. Type is one of **New**, **Changed**, **Fixed** or **Removed**. Area is one of **Match**, **Units**, **Techs**, **Balance**, **Online**, **Controls**, **Camera**, **Screens**, **Settings**, **Performance**, **Install**, **Audio**.
 - **Balance** rows give the old and the new value, for example "Sniper damage 300 to 280".
 - **Known issues** lists what a player may run into in that version, with a way around it where there is one. An issue that is fixed later gets a **Fixed** row in that later version.

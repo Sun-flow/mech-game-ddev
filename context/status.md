@@ -2,7 +2,8 @@
 
 The state of the default branch, `main`.
 Each item ends with `(YYYY-MM-DD)`, the UTC date it was last seen true; re-date an item only after checking it.
-Edit this file when what works, the current release, a known problem or an open question changes.
+A branch edits an item only when what it says changes, never just to re-date it: the release re-dates what it checks ([setup.md](setup.md), "Parallel branches").
+Edit this file when what works, the current release or a known problem changes.
 Work in flight belongs in [work/](work/README.md), the plan in [todo.md](todo.md).
 
 ## Works
@@ -27,7 +28,7 @@ FR is the Results section of [final-review.md](deliverables/final-review.md).
 | --- | --- | --- | --- |
 | 0.5.0 | `6e2b4b7` ([record](releases/0.5.0.md)) | Windows, Linux zips on [GitHub Releases](https://github.com/Sun-flow/mech-game-ddev/releases/tag/v0.5.0) | yes (2026-12-16) |
 
-Each released build gets a record in [releases/](releases/README.md); player-facing changes go in `PATCH_NOTES.md` at the repository root.
+Each released build gets a record in [releases/](releases/README.md); player-facing changes wait in `patch-notes/` until the release writes them into `PATCH_NOTES.md`.
 
 ## Next
 
@@ -51,4 +52,4 @@ The first unticked box of [todo.md](todo.md).
 
 ## Open questions
 
-One row of the Open table in [open-questions.md](open-questions.md) waits on treemom: Q371, what budget 9 says about a round plan's size (2026-12-19).
+`python3 context/check.py` prints how many rows of the Open table in [open-questions.md](open-questions.md) wait on treemom.

@@ -17,7 +17,7 @@ The old agent setup in `.claude/` was retired on 2026-12-09 (brief B3.4); `.clau
 5. **While working,** record each fact in its home (table below) in the turn you learn it, keep the work file current, and push unfinished work.
 6. **Before stopping.** If unfinished: update the work file and push.
    If ready to merge: merge `origin/main` in, tick finished boxes in [todo.md](todo.md), and in one closing commit delete the work file and add a log entry ([log/README.md](log/README.md)).
-   The closing commit also updates `status.md` and `notes.md` where the work changed them, and a change players can see adds its row to the "Unreleased" section of `PATCH_NOTES.md`.
+   The closing commit also updates `status.md` and `notes.md` where the work changed what they say, and a change players can see adds its rows in a file of [patch-notes/](../patch-notes/README.md) named like the log entry.
    Run `check.py`, push, and open or update the pull request saying what it changes and what is left.
 
 ## Repository facts
@@ -78,6 +78,8 @@ The old agent setup in `.claude/` was retired on 2026-12-09 (brief B3.4); `.clau
 Several branches are open at once, and each merge must leave the others mergeable. treemom's choices of 2026-12-13 ([decision note](decisions/2026-12-13-merge-conflicts.md)):
 
 - **No shared cell that every branch rewrites.** `status.md` holds no count that changes on each branch, such as the test gate's; a branch records its own counts in its log entry, under Verified.
+- **Patch notes are written at release** from one file per branch in `patch-notes/` (check 18; [decision note](decisions/2026-12-19-patch-notes-at-release.md)).
+  No branch re-dates a `status.md` item it only saw true, or writes under "Open" in `open-questions.md` beyond its rows.
 - **Files that only gain rows merge themselves.** `.gitattributes` marks `PATCH_NOTES.md`, `SPECS-decisions.md`, `context/questions-answered.md` and `context/brief.md` `merge=union`: when a session merges `main` into its branch, git keeps both sides' new lines.
   Add lines at the end of their table or section, one row per line.
   An existing row edited next to another branch's new rows can come back twice, old and new: check 14 fails on a row number, row or heading that appears twice, and the session keeps the right one by hand.
@@ -134,7 +136,7 @@ Reference games and the old code are evidence for design notes, never rules.
 | What players reported in a playtest | an entry in [playtests/](playtests/README.md) |
 | A change to a game number, and why | an entry in [balance/](balance/README.md) |
 | What was shipped to players, when and from which commit | a record in [releases/](releases/README.md) |
-| What changed for players in a release | `PATCH_NOTES.md` at the repository root |
+| What changed for players in a release | `PATCH_NOTES.md` at the repository root, written at release from the files of `patch-notes/`, one per merged piece of work |
 | What the game is and exactly how it behaves | `SPECS.md` (from Phase 4); no other file sets product standards |
 
 ## Keeping this folder small
