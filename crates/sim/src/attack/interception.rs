@@ -118,13 +118,7 @@ fn flak_burst(
         if victim.team == interceptor.team {
             continue;
         }
-        let blow = Blow {
-            victim: victim.id,
-            attacker: interceptor.id,
-            amount: rocket.damage,
-            ignores_armour: false,
-            death_throes: false,
-        };
+        let blow = Blow::new(victim.id, interceptor.id, rocket.damage, false);
         deal_damage(state, frame, blow);
     }
 }

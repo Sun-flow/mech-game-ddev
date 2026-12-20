@@ -66,14 +66,7 @@ fn damage_over_time(state: &mut BattleState, frame: &mut TickFrame, index: usize
                 .stats_of(unit)
                 .max_hp
                 .ratio(i64::from(stacks) * per_stack.n, per_stack.d);
-            let blow = Blow {
-                victim,
-                attacker,
-                amount,
-                ignores_armour: true,
-                death_throes: false,
-            };
-            deal_damage(state, frame, blow);
+            deal_damage(state, frame, Blow::new(victim, attacker, amount, true));
         }
     }
 
@@ -81,13 +74,7 @@ fn damage_over_time(state: &mut BattleState, frame: &mut TickFrame, index: usize
     if unit.alive && unit.burn_ticks > 0 {
         unit.burn_ticks -= 1;
         if unit.burn_ticks.is_multiple_of(every) {
-            let blow = Blow {
-                victim,
-                attacker: unit.burn_by,
-                amount: constants.burn_damage,
-                ignores_armour: true,
-                death_throes: false,
-            };
+            let blow = Blow::new(victim, unit.burn_by, constants.burn_damage, true);
             deal_damage(state, frame, blow);
         }
     }

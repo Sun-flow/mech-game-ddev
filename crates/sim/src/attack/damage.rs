@@ -22,6 +22,20 @@ pub(crate) struct Blow {
     pub death_throes: bool,
 }
 
+impl Blow {
+    /// A blow that is not the damage of Death Throes: every other source of
+    /// damage makes its blows here.
+    pub(crate) fn new(victim: UnitId, attacker: UnitId, amount: Fx, ignores_armour: bool) -> Blow {
+        Blow {
+            victim,
+            attacker,
+            amount,
+            ignores_armour,
+            death_throes: false,
+        }
+    }
+}
+
 /// R8.12: applies one blow and returns `removed`, the HP taken. If the victim
 /// is not alive nothing happens and the result is zero. Otherwise the HP and
 /// both units' statistics change, a `Hit` event is added, and if the victim's

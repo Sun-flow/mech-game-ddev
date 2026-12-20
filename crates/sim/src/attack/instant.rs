@@ -52,13 +52,8 @@ pub(crate) fn shoot_instantly(
     }
 
     // 3. Hit.
-    let blow = Blow {
-        victim: target.id,
-        attacker: shooter.id,
-        amount: damage,
-        ignores_armour: state.unit_has_tech(shooter, Tech::ArmourPierce),
-        death_throes: false,
-    };
+    let ignores_armour = state.unit_has_tech(shooter, Tech::ArmourPierce);
+    let blow = Blow::new(target.id, shooter.id, damage, ignores_armour);
     deal_damage(state, frame, blow);
 }
 

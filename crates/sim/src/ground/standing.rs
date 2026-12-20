@@ -129,13 +129,7 @@ fn burn(
     let amount = rule_constants().ground_fire_damage;
     let unit = &mut state.units[index];
     if unit.team != team {
-        let blow = Blow {
-            victim: unit.id,
-            attacker,
-            amount,
-            ignores_armour: true,
-            death_throes: false,
-        };
+        let blow = Blow::new(unit.id, attacker, amount, true);
         deal_damage(state, frame, blow);
         return;
     }

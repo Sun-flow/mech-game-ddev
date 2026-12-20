@@ -4,7 +4,7 @@ use super::{Blow, create_projectile, deal_damage, pay_cooldown, shoot_instantly}
 use crate::data::{Tech, UnitKind, rule_constants};
 use crate::field::has_line_of_sight;
 use crate::ground::{launch_canisters, units_to_pick_from};
-use crate::num::{Fx, UnitId, closer_than, within};
+use crate::num::{Fx, closer_than, within};
 use crate::state::{BattleEvent, BattleState, TickFrame, Unit};
 
 /// One entry of the attacker list of step 6.
@@ -208,16 +208,9 @@ fn melee_attack(
 ) {
     let unit = state.units[index].clone();
     let stats = *state.stats_of(&unit);
-    let blow_on = |victim: UnitId, amount: Fx, ignores_armour: bool| Blow {
-        victim,
-        attacker: unit.id,
-        amount,
-        ignores_armour,
-        death_throes: false,
-    };
-
     // The blow on the target never ignores armour.
-    let mut removed = deal_damage(state, frame, blow_on(target.id, damage, false));
+    let blow = Blow::new(target.id, unit.id, damage, false);
+    let mut removed = deal_damage(state, frame, blow);
 
     if stats.splash_radius > Fx::ZERO {
         frame.events.push(BattleEvent::Splash {
@@ -236,7 +229,8 @@ fn melee_attack(
                 continue;
             }
             let victim = victim.id;
-            removed += deal_damage(state, frame, blow_on(victim, splash_damage, cleaves));
+            let blow = Blow::new(victim, unit.id, splash_damage, cleaves);
+            removed += deal_damage(state, frame, blow);
         }
     }
 

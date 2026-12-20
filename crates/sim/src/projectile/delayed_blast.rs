@@ -92,14 +92,11 @@ fn go_off(
             continue;
         }
         let victim = unit.id;
-        let blow = Blow {
-            victim,
-            attacker: blast.attacker,
-            amount: blast.damage,
-            ignores_armour: false,
-            death_throes: false,
-        };
-        deal_damage(state, frame, blow);
+        deal_damage(
+            state,
+            frame,
+            Blow::new(victim, blast.attacker, blast.damage, false),
+        );
         if !blast.slows {
             continue;
         }

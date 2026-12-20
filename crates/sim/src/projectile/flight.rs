@@ -309,14 +309,12 @@ pub(crate) fn absorb(
     }
     if reflects {
         // The attacker takes it only if alive, as R8.12 has it.
-        let blow = Blow {
-            victim: attacker,
-            attacker: barrier_unit,
-            amount: damage.scaled(rule_constants().reflective_barrier),
-            ignores_armour: true,
-            death_throes: false,
-        };
-        deal_damage(state, frame, blow);
+        let reflected = damage.scaled(rule_constants().reflective_barrier);
+        deal_damage(
+            state,
+            frame,
+            Blow::new(attacker, barrier_unit, reflected, true),
+        );
     }
 }
 
@@ -413,13 +411,12 @@ fn meet_unit(
 /// projectile slows: also when nothing was removed, but not if it died
 /// (R8.5).
 fn strike(state: &mut BattleState, frame: &mut TickFrame, projectile: &Projectile, victim: UnitId) {
-    let blow = Blow {
+    let blow = Blow::new(
         victim,
-        attacker: projectile.attacker,
-        amount: projectile.damage,
-        ignores_armour: projectile.armour_pierce,
-        death_throes: false,
-    };
+        projectile.attacker,
+        projectile.damage,
+        projectile.armour_pierce,
+    );
     deal_damage(state, frame, blow);
     if !projectile.slows {
         return;
