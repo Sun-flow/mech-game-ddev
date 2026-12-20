@@ -163,6 +163,15 @@ class GatherRowsTest(unittest.TestCase):
         self.assertEqual(moved, 2)
         self.assertTrue(text.endswith("| A2 | two |\r\n| %s | q |\r\n| A9 | r |\r\n" % package))
 
+    def test_relative_links_hold_from_the_table(self):
+        row = "| A3 | [note](../decisions/n.md), [site](https://example.com/a), [here](#top) |\n"
+        text, _ = release.gather_rows(self.TABLE, [("x.md", row)], "context/questions-answered.md",
+                                      "context/questions-answered")
+        self.assertIn("[note](decisions/n.md), [site](https://example.com/a), [here](#top)", text)
+        text, _ = release.gather_rows(self.TABLE, [("x.md", "| A3 | [w](../context/work/README.md) |\n")],
+                                      "SPECS-decisions.md", "SPECS-decisions")
+        self.assertIn("[w](context/work/README.md)", text)
+
     def test_a_table_that_is_not_last_is_an_error(self):
         with self.assertRaises(release.ReleaseError):
             release.gather_rows(self.TABLE + "\nA closing line.\n", [("x.md", "| A3 | three |\n")], "t.md")

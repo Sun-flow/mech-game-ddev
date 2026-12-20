@@ -33,6 +33,7 @@ import argparse
 import datetime
 import json
 import os
+import posixpath
 import re
 import shutil
 import subprocess
@@ -233,13 +234,30 @@ def roll_patch_notes(patch_notes, old, new, date, summary, fragments=()):
     return result.replace("\n", nl)
 
 
-def gather_rows(table, fragments, where):
+ROW_LINK = re.compile(r"(\]\()([^)\s]+)")
+
+
+def moved_links(row, folder, where):
+    """`row` with each relative link, written for a file of `folder`, made
+    relative to the file `where` instead; both are paths from the root."""
+    def moved(match):
+        target = match.group(2)
+        if re.match(r"[a-z][a-z0-9+.-]*:|#|/", target, re.I):
+            return match.group(0)
+        to = posixpath.normpath(posixpath.join(folder, target))
+        return match.group(1) + posixpath.relpath(to, posixpath.dirname(where) or ".")
+    return ROW_LINK.sub(moved, row)
+
+
+def gather_rows(table, fragments, where, folder=None):
     """Moves the numbered rows of `fragments` to the end of `table`, which
     ends with its table; returns (the new text, how many rows moved).
 
     `fragments` is a list of (file name, text), in name order; the rows keep
     that order, and their order in each file. A number the table or an
     earlier file already holds is an error: nothing may be written twice.
+    `where` is the table's path from the root and `folder` the fragments':
+    a row's relative links are rewritten to hold from the table's place.
     """
     nl = "\r\n" if "\r\n" in table else "\n"
     text = table.replace("\r\n", "\n")
@@ -254,7 +272,7 @@ def gather_rows(table, fragments, where):
                 raise ReleaseError("%s/%s: row %s is already in the table or in an earlier file"
                                    % (where, name, match.group(1)))
             held.add(match.group(1))
-            rows.append(line.rstrip())
+            rows.append(moved_links(line.rstrip(), folder, where) if folder else line.rstrip())
     if not rows:
         return table, 0
     if not text.rstrip().splitlines()[-1].startswith("|"):
@@ -424,7 +442,7 @@ def cmd_prepare(args):
     gathered = []
     for table_rel, folder in ROW_FOLDERS:
         waiting = fragment_files(folder)
-        text, moved = gather_rows(read(table_rel), [(name, read(rel)) for name, rel in waiting], table_rel)
+        text, moved = gather_rows(read(table_rel), [(name, read(rel)) for name, rel in waiting], table_rel, folder)
         write(table_rel, text)
         for _name, rel in waiting:
             git("rm", "-q", rel)
