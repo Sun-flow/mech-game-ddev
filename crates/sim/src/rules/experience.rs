@@ -62,9 +62,7 @@ pub(super) fn check_levels(
         // The player's placed packs are all of earlier rounds: this round's
         // are in the plan, not in the match state yet.
         let index = player
-            .packs
-            .iter()
-            .position(|placed| placed.first_unit_id == named)
+            .pack_index(named)
             .ok_or_else(|| fault(LevelFault::NoSuchPack))?;
         let placed = player
             .packs
@@ -101,9 +99,7 @@ pub(super) fn check_levels(
 pub(super) fn levels_cost(player: &PlayerState, levels: &[UnitId]) -> Option<u32> {
     levels.iter().try_fold(0u32, |cost, &named| {
         let level_cost = player
-            .packs
-            .iter()
-            .find(|placed| placed.first_unit_id == named)
+            .placed_pack(named)
             .map_or(0, |placed| pack(placed.kind).cost);
         cost.checked_add(level_cost)
     })
@@ -118,10 +114,8 @@ pub fn record_experience(state: &mut MatchState, battle: &BattleState) {
             continue;
         }
         let placed = state.player_mut(unit.owner).and_then(|player| {
-            player
-                .packs
-                .iter_mut()
-                .find(|placed| placed.first_unit_id.0 == unit.pack_id.0)
+            let index = player.pack_index(UnitId(unit.pack_id.0))?;
+            player.packs.get_mut(index)
         });
         if let Some(placed) = placed {
             placed.xp = placed.xp.saturating_add(unit.xp_earned);
