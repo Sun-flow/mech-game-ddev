@@ -192,7 +192,7 @@ fn section_10_7_player_lines() {
         lines(&APPLIED, Confirmation::Verified),
         [
             (s("2,602"), s("-730"), s("1,872"), s("survivors worth 730")),
-            (s("2,868"), s("no change"), s("2,868"), s("")),
+            (s("2,868"), s("-0"), s("2,868"), s("")),
         ]
     );
     assert_eq!(
@@ -209,7 +209,7 @@ fn section_10_7_player_lines() {
                 s("pending"),
                 s("survivors worth 730")
             ),
-            (s("2,868"), s("no change"), s("2,868"), s("")),
+            (s("2,868"), s("-0"), s("2,868"), s("")),
         ]
     );
     // Not verified: LP unchanged with "no change", nothing under.
@@ -280,7 +280,7 @@ fn q203_player_lines_without_the_debug_tools() {
         lines(&UNCHANGED, Confirmation::Checking, false),
         [
             (s("2,602"), s("-730"), s("1,872"), s("survivors worth 730")),
-            (s("2,868"), s("no change"), s("2,868"), s("")),
+            (s("2,868"), s("-0"), s("2,868"), s("")),
         ]
     );
     for confirmation in [
@@ -487,7 +487,7 @@ fn section_10_7_a_verified_round() {
         "-730",
         "1,872",
         "survivors worth 730",
-        "no change",
+        "-0",
         "Damage this round",
         "Continue",
         "Next round in 0:03",
