@@ -66,6 +66,7 @@ const LOOK: [(UnitKind, Shape, f32); UnitKind::COUNT] = [
     (UnitKind::Shield, Shape::Trapezoid, 15.0),
     (UnitKind::Interceptor, Shape::ThreeArms, 10.0),
     (UnitKind::Echo, Shape::RingedDot, 12.0),
+    (UnitKind::Seeder, Shape::Semicircle, 12.0),
 ];
 
 #[test]
@@ -143,6 +144,11 @@ fn section_12_9_the_proportions_and_times() {
         rocket_width: 4.0,
         pulse_radius: 4.0,
         pulse_min_px: 3.0,
+        // "a square 4 across, never smaller than 3 pixels".
+        canister_size: 4.0,
+        canister_min_px: 3.0,
+        // "a ring around it, at 5/4 of its radius".
+        frozen_ring: 1.25,
         // R8.11: "a line 2 pixels wide ... drawn for 150 ms".
         shot_line_px: 2.0,
         shot_line_ms: 150,

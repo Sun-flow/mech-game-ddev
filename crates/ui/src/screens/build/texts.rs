@@ -139,6 +139,10 @@ texts! {
     pub(crate) const HP: TextEntry = entry("build.stat.hp", "HP");
     /// A stat.
     pub(crate) const DAMAGE: TextEntry = entry("build.stat.damage", "Damage");
+
+    /// Section 10.5: what stands where the damage would, for a kind whose
+    /// damage is 0, the Seeder (A159).
+    pub(crate) const NO_DAMAGE: TextEntry = entry("build.stat.no_damage", "-");
     /// A stat.
     pub(crate) const RANGE: TextEntry = entry("build.stat.range", "Range");
     /// A stat, shown only where the kind has one.
@@ -215,6 +219,11 @@ texts! {
         entry("build.tech.aftershock", "Aftershock"),
         entry("build.tech.toxin", "Toxin"),
         entry("build.tech.incendiary_rounds", "Incendiary Rounds"),
+        entry("build.tech.incendiary_canisters", "Incendiary Canisters"),
+        entry("build.tech.cryo_canisters", "Cryo Canisters"),
+        entry("build.tech.twin_launch", "Twin Launch"),
+        entry("build.tech.wide_canisters", "Wide Canisters"),
+        entry("build.tech.lingering_ground", "Lingering Ground"),
     ];
 
     /// The effects of section 12.3, in the order of the table, without the
@@ -323,12 +332,32 @@ texts! {
             "build.effect.incendiary_rounds",
             "Each hit has a 30% chance to set the unit burning.",
         ),
+        entry(
+            "build.effect.incendiary_canisters",
+            "Its ground burns: a unit standing on it loses 40 HP a second, ignoring armour.",
+        ),
+        entry(
+            "build.effect.cryo_canisters",
+            "Its ground freezes: a unit that has stood on it for 1.5 seconds is frozen for 0.75 seconds.",
+        ),
+        entry(
+            "build.effect.twin_launch",
+            "Each launch fires a second canister at a second enemy in range.",
+        ),
+        entry(
+            "build.effect.wide_canisters",
+            "Splash radius +10, so its ground is wider.",
+        ),
+        entry(
+            "build.effect.lingering_ground",
+            "Its ground lasts 2 seconds longer.",
+        ),
     ];
 
     /// The effect of a level 2 or 3 of each tech that has levels: the
     /// column "Levels 2 and 3, each" of R8.1, in the words of
     /// [`TECH_EFFECTS`]. In the order of section 12.3.
-    pub(crate) const LATER_LEVEL_EFFECTS: [(&str, TextEntry); 11] = [
+    pub(crate) const LATER_LEVEL_EFFECTS: [(&str, TextEntry); 13] = [
         ("range_boost", entry("build.later.range_boost", "Attack range +20.")),
         ("armour_boost", entry("build.later.armour_boost", "Armour +15.")),
         (
@@ -346,11 +375,16 @@ texts! {
         ("expand_barrier", entry("build.later.expand_barrier", "Barrier radius +15.")),
         ("blast_radius", entry("build.later.blast_radius", "Splash radius +12.5.")),
         ("fortify", entry("build.later.fortify", "Maximum HP +125 and armour +7.5.")),
+        ("wide_canisters", entry("build.later.wide_canisters", "Splash radius +5.")),
+        (
+            "lingering_ground",
+            entry("build.later.lingering_ground", "Its ground lasts 1 second longer."),
+        ),
     ];
 
     /// The two letters a behaviour tech's tile shows in place of an icon
     /// (section 10.5, "Icons"), each with the tech's name in the data.
-    pub(crate) const TECH_LETTERS: [(&str, TextEntry); 20] = [
+    pub(crate) const TECH_LETTERS: [(&str, TextEntry); 24] = [
         ("pierce", entry("build.letters.pierce", "Pi")),
         ("evasion", entry("build.letters.evasion", "Ev")),
         ("cleave", entry("build.letters.cleave", "Cl")),
@@ -371,6 +405,10 @@ texts! {
         ("aftershock", entry("build.letters.aftershock", "Af")),
         ("toxin", entry("build.letters.toxin", "To")),
         ("incendiary_rounds", entry("build.letters.incendiary_rounds", "IR")),
+        ("incendiary_canisters", entry("build.letters.incendiary_canisters", "IC")),
+        ("cryo_canisters", entry("build.letters.cryo_canisters", "CC")),
+        ("twin_launch", entry("build.letters.twin_launch", "TL")),
+        ("lingering_ground", entry("build.letters.lingering_ground", "LG")),
     ];
 }
 

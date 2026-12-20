@@ -40,7 +40,7 @@ pub(super) fn tech_stat(tech: Tech) -> Option<Stat> {
     let stat = match tech {
         Tech::RangeBoost => Stat::Range,
         Tech::ArmourBoost => Stat::Armour,
-        Tech::SplashBoost | Tech::BlastRadius => Stat::Splash,
+        Tech::SplashBoost | Tech::BlastRadius | Tech::WideCanisters => Stat::Splash,
         Tech::HardenedFrame | Tech::Fortify => Stat::Hp,
         Tech::Overdrive => Stat::MoveSpeed,
         Tech::HighCaliber => Stat::Damage,

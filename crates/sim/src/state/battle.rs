@@ -37,6 +37,10 @@ pub struct BattleState {
     /// The delayed blasts, in the order they were created. A delayed blast
     /// is removed when it goes off (R8.8).
     pub delayed_blasts: Vec<DelayedBlast>,
+    /// The grounds, in the order they were created: a Seeder's canisters,
+    /// in flight or lying. A ground is removed when its time is over
+    /// (R17.18).
+    pub grounds: Vec<Ground>,
     /// One distance field per team that has a player, in ascending team
     /// order (R8.2).
     pub fields: Vec<DistanceField>,
@@ -217,6 +221,14 @@ pub struct Unit {
     /// The unit whose shot set it burning last, credited with the burn's
     /// damage, or [`UnitId::NONE`].
     pub burn_by: UnitId,
+    /// Ticks it has stood on burning ground since that ground last damaged
+    /// it, 0 to 14 (R17.19).
+    pub fire_ticks: u16,
+    /// Ticks it has stood on freezing ground towards the next freeze, 0 to
+    /// 44 (R17.19).
+    pub frost_ticks: u16,
+    /// Remaining ticks of being frozen (R17.20).
+    pub frozen_ticks: u16,
 }
 
 impl Unit {
@@ -225,6 +237,13 @@ impl Unit {
     /// that hits them both ask here.
     pub fn has_barrier(&self) -> bool {
         self.alive && self.barrier_hp > Fx::ZERO
+    }
+
+    /// R17.20: whether the unit is frozen: its `frozen_ticks` is above 0. A
+    /// frozen unit neither moves by itself, attacks, launches nor
+    /// intercepts.
+    pub fn is_frozen(&self) -> bool {
+        self.frozen_ticks > 0
     }
 
     /// R8.14: a unit at full strength, as a battle creates it: alive, at
@@ -269,6 +288,9 @@ impl Unit {
             poison_by: UnitId::NONE,
             burn_ticks: 0,
             burn_by: UnitId::NONE,
+            fire_ticks: 0,
+            frost_ticks: 0,
+            frozen_ticks: 0,
         }
     }
 }
@@ -327,6 +349,36 @@ pub struct DelayedBlast {
     pub splash_radius: Fx,
     /// Whether it slows the units it damages (R8.5).
     pub slows: bool,
+}
+
+/// One ground (section 6.5): a Seeder's canister from the moment it is
+/// fired. It flies while `delay` is above 0 and lies after that (R17.18).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Ground {
+    /// The team of the Seeder that fired the canister.
+    pub team: TeamId,
+    /// That Seeder, for statistics and kill credit, even if it has died.
+    pub attacker: UnitId,
+    /// Where the canister lands: the position of the unit picked, as it was
+    /// when the canister was created.
+    pub pos: Vec2,
+    /// The ground's radius: the Seeder's splash radius.
+    pub radius: Fx,
+    /// Ticks until the canister lands; the ground lies when this is 0.
+    pub delay: u16,
+    /// Ticks the ground lies, or has left to lie.
+    pub ticks_left: u16,
+    /// Whether it burns (Incendiary Canisters).
+    pub burns: bool,
+    /// Whether it freezes (Cryo Canisters).
+    pub freezes: bool,
+}
+
+impl Ground {
+    /// R17.18: whether the ground lies: its canister has landed.
+    pub fn lies(&self) -> bool {
+        self.delay == 0
+    }
 }
 
 /// The distance field of one team (R8.2).

@@ -97,6 +97,10 @@ pub struct TickFrame {
     /// positions at the start of the tick, and again after step 3, from the
     /// positions after the move.
     pub grid: UniformGrid,
+    /// R17.19: for each unit, by its place in the unit list, what the
+    /// grounds it stands on do to it in step 4 of this tick; empty when no
+    /// ground lies. Step 4 fills it before its first unit.
+    pub(crate) on_ground: Vec<crate::ground::OnGround>,
 }
 
 impl TickFrame {
@@ -106,6 +110,7 @@ impl TickFrame {
         self.events.clear();
         self.deaths.clear();
         self.intercepted.clear();
+        self.on_ground.clear();
     }
 }
 

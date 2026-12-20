@@ -5,6 +5,7 @@ use super::{
 };
 use crate::data::{Tech, UnitKind, rule_constants};
 use crate::field::has_line_of_sight;
+use crate::ground::{launch_canisters, units_to_pick_from};
 use crate::num::{Fx, UnitId, closer_than, within};
 use crate::state::{BattleEvent, BattleState, TickFrame, Unit};
 
@@ -16,24 +17,57 @@ struct Attacker {
     /// Whether sub-step 1 applies. It does not for a Dual Weapon Interceptor
     /// whose interception in step 5 already spent the cooldown.
     pays_cooldown: bool,
+    /// For a Seeder, its list C of R17.17: where it starts and ends in the
+    /// list of picks that is made with the attackers. Empty for every other
+    /// kind.
+    picks: (usize, usize),
 }
 
 /// Step 6, attacks: the list of attackers is fixed first, then each attacks:
 /// melee damage lands now, ranged attacks create projectiles (R8.11).
 pub(crate) fn make_attacks(state: &mut BattleState, frame: &mut TickFrame) {
-    let attackers = list_attackers(state, &frame.intercepted);
     let mut nearby = Vec::new();
+    let mut picks = Vec::new();
+    let attackers = list_attackers(state, frame, &mut nearby, &mut picks);
     for attacker in attackers {
-        attack(state, frame, attacker, &mut nearby);
+        if state.units[attacker.index].kind.launches_canisters() {
+            launch(state, frame, attacker, &picks);
+        } else {
+            attack(state, frame, attacker, &mut nearby);
+        }
     }
 }
 
 /// R8.11: the attackers of this tick, in ID order, fixed before the first
-/// attack. `intercepted` is step 5's note, in ascending ID order.
-fn list_attackers(state: &BattleState, intercepted: &[UnitId]) -> Vec<Attacker> {
+/// attack. `frame.intercepted` is step 5's note, in ascending ID order. A
+/// frozen unit is not in the list (R17.20). A Seeder is in it when its
+/// cooldown is 0 or below and its list C is not empty (R17.17); C is made
+/// here, with the list, and appended to `picks`.
+fn list_attackers(
+    state: &BattleState,
+    frame: &TickFrame,
+    nearby: &mut Vec<usize>,
+    picks: &mut Vec<usize>,
+) -> Vec<Attacker> {
+    let intercepted = &frame.intercepted;
     let mut attackers = Vec::new();
     for (index, unit) in state.units.iter().enumerate() {
-        if !unit.alive {
+        if !unit.alive || unit.is_frozen() {
+            continue;
+        }
+        if unit.kind.launches_canisters() {
+            if unit.cooldown > Fx::ZERO {
+                continue;
+            }
+            let from = picks.len();
+            units_to_pick_from(state, &frame.grid, unit, nearby, picks);
+            if picks.len() > from {
+                attackers.push(Attacker {
+                    index,
+                    pays_cooldown: true,
+                    picks: (from, picks.len()),
+                });
+            }
             continue;
         }
         let has_intercepted =
@@ -55,6 +89,7 @@ fn list_attackers(state: &BattleState, intercepted: &[UnitId]) -> Vec<Attacker> 
             attackers.push(Attacker {
                 index,
                 pays_cooldown,
+                picks: (0, 0),
             });
         }
     }
@@ -71,6 +106,16 @@ fn can_attack_its_target(state: &BattleState, unit: &Unit) -> bool {
     !closer_than(unit.pos, target.pos, stats.min_range)
         && within(unit.pos, target.pos, stats.attack_range)
         && has_line_of_sight(&state.walls, unit.pos, target.pos)
+}
+
+/// R17.17: the launch of a Seeder of the list, alive or not: sub-step 1 of
+/// R8.11, then its canisters. Sub-steps 2 to 4 do not apply to it.
+fn launch(state: &mut BattleState, frame: &mut TickFrame, attacker: Attacker, picks: &[usize]) {
+    let index = attacker.index;
+    let interval = attack_interval(attacks_per_second(state, &state.units[index]));
+    state.units[index].cooldown += interval;
+    let (from, to) = attacker.picks;
+    launch_canisters(state, frame, index, &picks[from..to]);
 }
 
 /// R8.11, sub-steps 1 to 4, for one attacker of the list, alive or not.

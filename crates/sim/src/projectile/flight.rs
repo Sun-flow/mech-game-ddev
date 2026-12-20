@@ -64,6 +64,8 @@ pub(crate) fn fly_projectiles(state: &mut BattleState, frame: &mut TickFrame) {
     let waiting = state.delayed_blasts.len();
     fly_every_projectile(state, frame);
     count_down_delayed_blasts(state, frame, waiting);
+    // Then the grounds, those of this tick's step 6 included (R17.18).
+    crate::ground::count_down_grounds(state);
 }
 
 /// Step 7 without the delayed blasts: the flight of every projectile.

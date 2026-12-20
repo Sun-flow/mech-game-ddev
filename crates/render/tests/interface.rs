@@ -43,6 +43,7 @@ fn battle_state() -> BattleState {
         units: Vec::new(),
         projectiles: Vec::new(),
         delayed_blasts: Vec::new(),
+        grounds: Vec::new(),
         fields: Vec::new(),
         longest_battle_ticks: 2_700,
     }
@@ -78,7 +79,7 @@ fn section_12_9_a_row_of_the_look_table_has_the_tables_columns() {
     assert_eq!(radius, 10.0);
 }
 
-/// Section 12.9 and UI8: fourteen shapes, one per kind, in the order of the
+/// Section 12.9 and UI8: fifteen shapes, one per kind, in the order of the
 /// table's rows, and no two the same. "No two kinds are the same shape
 /// turned": the Ranger is a narrow diamond, not the Sentinel's square on its
 /// corner, and the Interceptor has three arms, not the Sniper's plus sign
@@ -100,8 +101,9 @@ fn section_12_9_there_is_one_shape_per_kind_in_table_order() {
         (UnitKind::Shield, Shape::Trapezoid),
         (UnitKind::Interceptor, Shape::ThreeArms),
         (UnitKind::Echo, Shape::RingedDot),
+        (UnitKind::Seeder, Shape::Semicircle),
     ];
-    assert_eq!(Shape::COUNT, 14);
+    assert_eq!(Shape::COUNT, 15);
     assert_eq!(Shape::COUNT, UnitKind::COUNT);
     for (index, (kind, shape)) in table.into_iter().enumerate() {
         // The rows of 12.9 are in the order of the kinds' numbers.
@@ -153,6 +155,11 @@ fn section_12_9_the_proportions_and_times_are_part_of_the_table() {
         // "A pulse is a ring of radius 4, never smaller than 3 pixels."
         pulse_radius: 4.0,
         pulse_min_px: 3.0,
+        // "a square 4 across, never smaller than 3 pixels".
+        canister_size: 4.0,
+        canister_min_px: 3.0,
+        // "a ring around it, at 5/4 of its radius".
+        frozen_ring: 1.25,
         // R8.11: "a line 2 pixels wide ... drawn for 150 ms".
         shot_line_px: 2.0,
         shot_line_ms: 150,

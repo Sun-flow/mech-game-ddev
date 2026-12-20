@@ -32,7 +32,7 @@ fn every_level_of_every_tech_of_every_kind() -> Vec<PlannedTech> {
     let mut all = Vec::new();
     for kind in UnitKind::ALL {
         for number in 1..=u8::try_from(Tech::COUNT).unwrap() {
-            let tech = Tech::from_number(number).expect("techs are numbered 1 to 34");
+            let tech = Tech::from_number(number).expect("techs are numbered 1 to 39");
             if techs_for(kind).contains(&tech) {
                 for _ in 0..tech.levels() {
                     all.push(PlannedTech {
@@ -100,8 +100,8 @@ fn budget_9_the_largest_round_plan_the_rules_allow_is_under_500_bytes() {
         validate_plan(&state, slot, &plan)
     );
 
-    // 76 pairs of a kind and a tech, 50 of them with three levels.
-    assert_eq!(plan.techs.len(), 76 + 2 * 50);
+    // 84 pairs of a kind and a tech, 55 of them with three levels.
+    assert_eq!(plan.techs.len(), 84 + 2 * 55);
 
     // Nothing can be added to it: a fourth pack and one more level of a tech
     // are both refused, and the plan already holds every level of every tech

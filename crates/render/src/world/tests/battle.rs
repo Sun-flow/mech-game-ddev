@@ -1066,3 +1066,346 @@ fn section_12_9_an_echo_is_drawn_as_a_filled_circle_inside_a_ring() {
     assert!(colours_at(&list, [300.0, 308.0]).is_empty());
     assert!(colours_at(&list, [312.5, 300.0]).is_empty());
 }
+
+// ---------------------------------------------------------------------------
+// Section 12.9: the Seeder, its canisters, the grounds and a frozen unit
+// (A159).
+// ---------------------------------------------------------------------------
+
+/// Section 12.9: the Seeder is "the front half of the disc of radius r, its
+/// flat side a diameter across the unit's centre, at right angles to the way
+/// it faces". With no target and no move it faces the centre of the arena.
+#[test]
+fn section_12_9_a_seeder_is_drawn_as_the_front_half_of_its_disc() {
+    let centre = [300.0, 300.0];
+    let state = battle(vec![unit(id(1, 1), UnitKind::Seeder, centre)]);
+    let list = frame_of(&state, &[], 0.0, &settings());
+    let blue = entry_colour(2);
+    let to_middle: [f32; 2] = [720.0 - 300.0, 1_260.0 - 300.0];
+    let length = to_middle[0].hypot(to_middle[1]);
+    let front = [to_middle[0] / length, to_middle[1] / length];
+    let side = [-front[1], front[0]];
+    let place = |ahead: f32, across: f32| {
+        [
+            centre[0] + ahead * front[0] + across * side[0],
+            centre[1] + ahead * front[1] + across * side[1],
+        ]
+    };
+    // Radius 12: painted ahead of the flat side out to the circle, and not
+    // behind it.
+    for (ahead, across) in [
+        (11.0, 0.0),
+        (1.0, 0.0),
+        (1.0, 11.0),
+        (1.0, -11.0),
+        (8.0, 8.0),
+    ] {
+        assert!(
+            painted_at(&list, place(ahead, across), blue),
+            "{ahead} {across}"
+        );
+    }
+    for (ahead, across) in [
+        (-1.0, 0.0),
+        (-6.0, 0.0),
+        (-1.0, 11.0),
+        (-11.0, 0.0),
+        (12.5, 0.0),
+    ] {
+        assert!(
+            colours_at(&list, place(ahead, across)).is_empty(),
+            "{ahead} {across}"
+        );
+    }
+}
+
+/// A ground of slot 1's Seeder `id(1, 1)` about (400, 400), radius 40.
+fn ground(delay: u16, burns: bool, freezes: bool) -> sim::Ground {
+    sim::Ground {
+        team: TeamId(1),
+        attacker: id(1, 1),
+        pos: at(400.0, 400.0),
+        radius: Fx::from_int(40),
+        delay,
+        ticks_left: 60,
+        burns,
+        freezes,
+    }
+}
+
+/// A state with `ground` and the units `units`.
+fn with_ground(ground: sim::Ground, units: Vec<sim::Unit>) -> BattleState {
+    let mut state = battle(units);
+    state.grounds.push(ground);
+    state
+}
+
+/// A Seeder of slot 1 at `pos` that has died: it is in the state and is not
+/// drawn, so only its canister shows in its colour.
+fn dead_seeder(pos: [f32; 2]) -> sim::Unit {
+    let mut seeder = unit(id(1, 1), UnitKind::Seeder, pos);
+    seeder.alive = false;
+    seeder
+}
+
+/// The smallest rectangle round everything painted in `colour`: its least
+/// and greatest corner.
+fn box_of(list: &DrawList, colour: Rgb) -> ([f32; 2], [f32; 2]) {
+    let corners = corners_of(list, colour);
+    assert!(!corners.is_empty(), "nothing is painted in {colour:?}");
+    corners
+        .iter()
+        .fold(([f32::MAX; 2], [f32::MIN; 2]), |(min, max), p| {
+            (
+                [min[0].min(p[0]), min[1].min(p[1])],
+                [max[0].max(p[0]), max[1].max(p[1])],
+            )
+        })
+}
+
+/// One frame of `state` at `fraction` of a tick.
+fn frame_between(state: &BattleState, fraction: f32) -> DrawList {
+    frame_of(state, &[], fraction, &settings())
+}
+
+/// Section 12.9: "A canister in flight ... is a square 4 across ... drawn at
+/// the point `delay` x the Seeder's projectile speed per tick from `pos`
+/// towards the Seeder". The Seeder's speed is 250 a second, 25/3 a tick, so
+/// 6 ticks from landing the canister is 50 from where it lands.
+#[test]
+fn section_12_9_a_canister_is_a_square_4_across_on_its_way_to_its_ground() {
+    let state = with_ground(ground(6, true, true), vec![dead_seeder([200.0, 400.0])]);
+    let list = frame_between(&state, 1.0);
+    let (min, max) = box_of(&list, entry_colour(2));
+    for (got, want) in [
+        (min[0], 348.0),
+        (max[0], 352.0),
+        (min[1], 398.0),
+        (max[1], 402.0),
+    ] {
+        assert!(close(got, want, 0.01), "{min:?} to {max:?}");
+    }
+    assert_eq!(proportions().canister_size, 4.0);
+    // A canister in flight shows no ground yet: the square's two triangles
+    // are all that is painted in its colour.
+    assert_eq!(corners_of(&list, entry_colour(2)).len(), 6);
+}
+
+/// Section 6.8 for a canister, as for a projectile: between ticks it is a
+/// tick's flight behind, blended forward by the fraction of a tick.
+#[test]
+fn section_6_8_a_canister_is_drawn_between_its_two_tick_positions() {
+    let state = with_ground(ground(6, false, false), vec![dead_seeder([200.0, 400.0])]);
+    let step = 250.0 / 30.0;
+    for (fraction, away) in [(0.0, 7.0 * step), (0.5, 6.5 * step), (1.0, 6.0 * step)] {
+        let list = frame_between(&state, fraction);
+        let middle = middle_of(&list, entry_colour(2));
+        assert!(
+            distance(middle, [400.0 - away, 400.0]) < 0.01,
+            "{fraction}: {middle:?}"
+        );
+    }
+}
+
+/// Section 12.9: "and no nearer the Seeder than the Seeder itself": a
+/// canister 30 ticks from landing would be 250 from its ground; its Seeder
+/// is 100 away, and it is drawn there.
+#[test]
+fn section_12_9_a_canister_is_never_drawn_beyond_its_seeder() {
+    let state = with_ground(ground(30, false, false), vec![dead_seeder([400.0, 300.0])]);
+    let middle = middle_of(&frame_between(&state, 1.0), entry_colour(2));
+    assert!(distance(middle, [400.0, 300.0]) < 0.01, "{middle:?}");
+    // It follows a living Seeder, drawn where the Seeder is drawn; the
+    // square is then on the Seeder's own shape, so a state without the
+    // Seeder shows the other end: the canister is drawn where it lands.
+    let alone = with_ground(ground(30, false, false), Vec::new());
+    let middle = middle_of(&frame_between(&alone, 1.0), entry_colour(2));
+    assert!(distance(middle, [400.0, 400.0]) < 0.01, "{middle:?}");
+}
+
+/// Section 12.9: a canister is "never smaller than 3 pixels": at 0.2 pixels
+/// per unit it would be 0.8 pixels across.
+#[test]
+fn section_12_9_a_canister_is_never_smaller_than_3_pixels() {
+    let camera = camera([500.0, 500.0], 5_000.0, 0.0);
+    let settings = settings();
+    let mut canister = ground(3, false, false);
+    canister.pos = at(500.0, 500.0);
+    let state = with_ground(canister, Vec::new());
+    let list = paint_once(&input(
+        &camera,
+        &settings,
+        Some(duel_world(battle_scene(&state, &[], 0.0, &[]))),
+    ));
+    let (min, max) = box_of(&list, entry_colour(2));
+    assert!(close(max[0] - min[0], 3.0, 0.01), "{min:?} to {max:?}");
+    assert!(close(max[1] - min[1], 3.0, 0.01), "{min:?} to {max:?}");
+    assert_eq!(proportions().canister_min_px, 3.0);
+}
+
+/// What is painted in slot 1's colour for a lying ground about (400, 400)
+/// of radius 40: the triangles of its outline, whose corners are all within
+/// a pixel of the radius, and the marks inside it, each with how far apart
+/// its corners reach.
+struct GroundLook {
+    outline: usize,
+    marks: Vec<f32>,
+}
+
+impl GroundLook {
+    fn of(list: &DrawList) -> GroundLook {
+        let mut look = GroundLook {
+            outline: 0,
+            marks: Vec::new(),
+        };
+        let blue = entry_colour(2);
+        for (triangle, _) in triangles(list).filter(|(_, c)| c.rgb() == blue) {
+            let from_centre = triangle.map(|p| distance(p, [400.0, 400.0]));
+            assert!(
+                from_centre.iter().all(|d| *d <= 41.0),
+                "outside the ground: {triangle:?}"
+            );
+            if from_centre.iter().all(|d| *d >= 39.0) {
+                look.outline += 1;
+            } else {
+                let [a, b, c] = triangle;
+                let reach = distance(a, b).max(distance(b, c)).max(distance(c, a));
+                look.marks.push(reach);
+            }
+        }
+        look
+    }
+
+    /// The marks that are lines: longer than any dot.
+    fn lines(&self) -> usize {
+        self.marks.iter().filter(|reach| **reach >= 6.0).count()
+    }
+
+    /// The marks that are dots: no more than 3 pixels from corner to corner.
+    fn dots(&self) -> usize {
+        self.marks.iter().filter(|reach| **reach <= 3.0).count()
+    }
+}
+
+/// Section 12.9: "A ground that lies is a disc at its `radius` outlined in
+/// its team's colour: a plain outline when it only slows".
+#[test]
+fn section_12_9_a_ground_that_only_slows_is_a_plain_outline() {
+    let state = with_ground(ground(0, false, false), Vec::new());
+    let look = GroundLook::of(&frame_between(&state, 0.0));
+    assert!(look.outline > 50, "{}", look.outline);
+    assert!(look.marks.is_empty(), "{:?}", look.marks);
+}
+
+/// Section 12.9: "crossed by diagonal lines when it burns, dotted when it
+/// freezes, both when both, so the kinds of ground do not rely on colour".
+#[test]
+fn section_12_9_a_burning_ground_has_lines_and_a_freezing_one_dots() {
+    let look_of = |burns, freezes| {
+        let state = with_ground(ground(0, burns, freezes), Vec::new());
+        GroundLook::of(&frame_between(&state, 0.0))
+    };
+    let burning = look_of(true, false);
+    assert!(burning.outline > 50);
+    assert!(burning.lines() >= 8, "{}", burning.lines());
+    assert_eq!(burning.lines(), burning.marks.len(), "lines only");
+
+    let freezing = look_of(false, true);
+    assert!(freezing.outline > 50);
+    assert!(freezing.dots() >= 40, "{}", freezing.dots());
+    assert_eq!(freezing.dots(), freezing.marks.len(), "dots only");
+
+    let both = look_of(true, true);
+    assert_eq!(both.lines(), burning.lines());
+    assert_eq!(both.dots(), freezing.dots());
+    assert_eq!(both.marks.len(), both.lines() + both.dots());
+}
+
+/// Section 12.9: a burning ground's lines are diagonal: each runs at 45
+/// degrees on the screen.
+#[test]
+fn section_12_9_a_burning_grounds_lines_are_diagonal() {
+    let state = with_ground(ground(0, true, false), Vec::new());
+    let list = frame_between(&state, 0.0);
+    let blue = entry_colour(2);
+    let mut lines = 0;
+    for (triangle, _) in triangles(&list).filter(|(_, c)| c.rgb() == blue) {
+        if triangle
+            .iter()
+            .all(|p| distance(*p, [400.0, 400.0]) >= 39.0)
+        {
+            continue;
+        }
+        // The longest side of a line's triangle runs along the line.
+        let [a, b, c] = triangle;
+        let longest = [(a, b), (b, c), (c, a)]
+            .into_iter()
+            .max_by(|x, y| distance(x.0, x.1).total_cmp(&distance(y.0, y.1)))
+            .unwrap();
+        let (dx, dy) = (longest.1[0] - longest.0[0], longest.1[1] - longest.0[1]);
+        // Within the line's own width of 45 degrees.
+        assert!((dx.abs() - dy.abs()).abs() <= 2.2, "{triangle:?}");
+        lines += 1;
+    }
+    assert!(lines >= 8);
+}
+
+/// The marks of a ground with both effects at `now_ms`.
+fn marks_at(now_ms: u64, settings: &InterfaceSettings) -> Vec<[f32; 2]> {
+    let state = with_ground(ground(0, true, true), Vec::new());
+    let mut painter = Painter::new();
+    let list = frame_at(&mut painter, &state, &[], now_ms, settings);
+    corners_of(&list, entry_colour(2))
+        .into_iter()
+        .filter(|p| distance(*p, [400.0, 400.0]) < 39.0)
+        .collect()
+}
+
+/// Section 12.9: "its lines drift slowly across it, and with reduced motion
+/// they do not move."
+#[test]
+fn section_12_9_a_grounds_lines_drift_and_with_reduced_motion_stay_still() {
+    let moving = settings();
+    assert_ne!(marks_at(0, &moving), marks_at(500, &moving));
+    // Slowly: in a tenth of a second no mark moves a pixel.
+    let (first, later) = (marks_at(1_000, &moving), marks_at(1_100, &moving));
+    assert_ne!(first, later);
+    let mut calm = settings();
+    calm.reduced_motion = true;
+    assert_eq!(marks_at(0, &calm), marks_at(500, &calm));
+    assert_eq!(marks_at(0, &calm), marks_at(12_345, &calm));
+}
+
+/// Section 12.9: a ground lies under the units: a unit standing on it is
+/// painted after it.
+#[test]
+fn section_12_9_a_ground_is_drawn_under_the_units() {
+    let sentinel = unit(id(0, 1), UnitKind::Sentinel, [400.0, 400.0]);
+    let state = with_ground(ground(0, true, true), vec![sentinel]);
+    let list = frame_between(&state, 0.0);
+    assert_eq!(top_rgb_at(&list, [400.0, 400.0]), Some(entry_colour(1)));
+    assert_eq!(top_rgb_at(&list, [405.0, 395.0]), Some(entry_colour(1)));
+}
+
+/// Section 12.9: "A frozen unit (`frozen_ticks` above 0) is drawn with a
+/// ring around it, at 5/4 of its radius, in the light marks colour": 25 for
+/// a Sentinel of radius 20.
+#[test]
+fn section_12_9_a_frozen_unit_has_a_ring_at_five_quarters_of_its_radius() {
+    let light = world_colours().light;
+    let mut frozen = unit(id(0, 1), UnitKind::Sentinel, [300.0, 300.0]);
+    frozen.frozen_ticks = 1;
+    let list = frame_between(&battle(vec![frozen]), 0.0);
+    let ring = corners_of(&list, light);
+    assert!(ring.len() > 50);
+    for p in ring {
+        assert!(close(distance(p, [300.0, 300.0]), 25.0, 1.0), "{p:?}");
+    }
+    assert_eq!(proportions().frozen_ring, 1.25);
+
+    // Not frozen: no ring, also when frost is building up on it.
+    let mut chilled = unit(id(0, 1), UnitKind::Sentinel, [300.0, 300.0]);
+    chilled.frost_ticks = 44;
+    let list = frame_between(&battle(vec![chilled]), 0.0);
+    assert!(corners_of(&list, light).is_empty());
+}

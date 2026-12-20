@@ -571,6 +571,58 @@ fn section_10_6_a_hovered_unit_shows_its_card() {
     assert_eq!(carded(&harness), None);
 }
 
+/// Section 10.6 (A152, A159): the card has "a line naming its statuses when
+/// it has any, in this order and separated by " · ": "Poison xN" with N its
+/// `poison_stacks` when that is above 0, "Burning" when its `burn_ticks` is
+/// above 0, "Frozen" when its `frozen_ticks` is above 0".
+#[test]
+fn section_10_6_the_card_names_the_units_statuses() {
+    let sample = SampleMatch::new();
+    let battle = sample_battle(&sample);
+    let mut unit = battle.unit(UnitId(HALCYON_FIRST)).expect("a unit").clone();
+    assert_eq!(statuses(&unit), None, "no status, no line");
+    // What builds up to a status is not one: frost before it freezes, the
+    // fire of a burning ground, a slow.
+    unit.frost_ticks = 44;
+    unit.fire_ticks = 14;
+    unit.slow_ticks = 2;
+    assert_eq!(statuses(&unit), None);
+    unit.frozen_ticks = 22;
+    assert_eq!(statuses(&unit).as_deref(), Some("Frozen"));
+    unit.poison_stacks = 3;
+    assert_eq!(statuses(&unit).as_deref(), Some("Poison x3 · Frozen"));
+    unit.burn_ticks = 1;
+    assert_eq!(
+        statuses(&unit).as_deref(),
+        Some("Poison x3 · Burning · Frozen")
+    );
+    unit.poison_stacks = 0;
+    unit.frozen_ticks = 0;
+    assert_eq!(statuses(&unit).as_deref(), Some("Burning"));
+    for entry in [&CARD_POISON, &CARD_BURNING, &CARD_FROZEN] {
+        assert!(TEXT.contains(entry), "{}", entry.key);
+    }
+
+    // On screen: the hovered unit's card shows the line, and a unit with no
+    // status shows none.
+    let mut battle = sample_battle(&sample);
+    let hurt = battle.unit_mut(UnitId(HALCYON_FIRST)).expect("a Sentinel");
+    hurt.poison_stacks = 2;
+    hurt.frozen_ticks = 5;
+    let view = sample.view(battle_phase(&battle, BattleSpeed::X1), online(None));
+    let mut harness = driven_harness(&view, fixture(), show);
+    let arena = harness.state().state.arena_view;
+    harness.hover_at(on_screen(arena, unit_pos(&battle, HALCYON_FIRST)));
+    harness.run_ok();
+    assert!(shows(&harness, "Sentinel"));
+    assert!(shows(&harness, "Poison x2 · Frozen"));
+    harness.hover_at(on_screen(arena, unit_pos(&battle, 4)));
+    harness.run_ok();
+    assert!(shows(&harness, "Shield"));
+    assert!(!shows_part(&harness, "Poison"));
+    assert!(!shows_part(&harness, "Frozen"));
+}
+
 /// Section 10.6 (UI16): the card adds the pack's level and a line with the
 /// pack's damage dealt and kills for this round, summed over its units,
 /// dead or alive, and for the match, this round included; for any player's

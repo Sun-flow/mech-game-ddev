@@ -40,6 +40,7 @@ pub(super) const SHOP_ORDER: [UnitKind; UnitKind::COUNT] = [
     UnitKind::Berserker,
     UnitKind::Interceptor,
     UnitKind::Echo,
+    UnitKind::Seeder,
     UnitKind::Artillery,
     UnitKind::Shield,
 ];

@@ -735,6 +735,17 @@ type StatRow = (
     bool,
 );
 
+/// Section 10.5: "A kind whose damage is 0, the Seeder, shows a dash, "-",
+/// where its damage would stand" (A159), in the info box, the shop's stat
+/// block and the Units guide (section 10.15); any other damage is a number.
+fn damage(value: Fx) -> String {
+    if value == Fx::ZERO {
+        text(&texts::NO_DAMAGE).to_owned()
+    } else {
+        number(value)
+    }
+}
+
 /// One stat as the box, the shop's stat block and the Units guide show it.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub(crate) struct StatLine {
@@ -758,7 +769,7 @@ pub(crate) fn stat_lines(kind: UnitKind, techs: &[Tech], level: u32) -> Vec<Stat
     let now = stats_at_level(kind, techs, unit_level(level));
     let rows: [StatRow; 10] = [
         (Stat::Hp, &texts::HP, |s| s.hp, number, true),
-        (Stat::Damage, &texts::DAMAGE, |s| s.damage, number, true),
+        (Stat::Damage, &texts::DAMAGE, |s| s.damage, damage, true),
         (Stat::Range, &texts::RANGE, |s| s.range, number, true),
         (
             Stat::MinRange,

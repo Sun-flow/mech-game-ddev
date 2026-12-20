@@ -88,7 +88,7 @@ mod tests {
 
     #[test]
     fn r8_29_an_unknown_kind_is_an_invalid_plan_at_its_entry() {
-        assert_eq!(validate_ban_list(&[14]), Err(ban_list_error(Some(0))));
+        assert_eq!(validate_ban_list(&[15]), Err(ban_list_error(Some(0))));
         assert_eq!(validate_ban_list(&[0, 200]), Err(ban_list_error(Some(1))));
         assert_eq!(validate_ban_list(&[255, 255]), Err(ban_list_error(Some(0))));
     }

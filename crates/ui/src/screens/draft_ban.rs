@@ -111,12 +111,13 @@ texts! {
 
     /// The role: the projectiles' names, in the order bullet, laser,
     /// rocket, instant, pulse (section 12.1).
-    pub(crate) const PROJECTILE_NAMES: [TextEntry; 5] = [
+    pub(crate) const PROJECTILE_NAMES: [TextEntry; 6] = [
         entry("draft_ban.role.bullet", "bullet"),
         entry("draft_ban.role.laser", "laser"),
         entry("draft_ban.role.rocket", "rocket"),
         entry("draft_ban.role.instant", "instant"),
         entry("draft_ban.role.pulse", "pulse"),
+        entry("draft_ban.role.canister", "canister"),
     ];
 
     /// The role: a kind with a splash radius.
@@ -149,6 +150,7 @@ pub(crate) fn role(kind: UnitKind) -> String {
         Some(ProjectileKind::Rocket) => &PROJECTILE_NAMES[2],
         Some(ProjectileKind::InstantShot) => &PROJECTILE_NAMES[3],
         Some(ProjectileKind::Pulse) => &PROJECTILE_NAMES[4],
+        Some(ProjectileKind::Canister) => &PROJECTILE_NAMES[5],
     };
     let mut words = vec![text(category_name), text(attack)];
     if stats.splash_radius > Fx::ZERO {

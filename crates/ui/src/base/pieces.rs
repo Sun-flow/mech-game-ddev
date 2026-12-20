@@ -257,6 +257,7 @@ texts! {
         entry("base.kind.shield", "Shield"),
         entry("base.kind.interceptor", "Interceptor"),
         entry("base.kind.echo", "Echo"),
+        entry("base.kind.seeder", "Seeder"),
     ];
 
     /// The pack names of section 12.2, in the order of the kinds (`kind as
@@ -276,6 +277,7 @@ texts! {
         entry("base.pack.shield", "Shields"),
         entry("base.pack.interceptor", "Interceptors"),
         entry("base.pack.echo", "Echoes"),
+        entry("base.pack.seeder", "Seeders"),
     ];
 
     /// Section 13.1 (Q296): the message box when the window or the graphics

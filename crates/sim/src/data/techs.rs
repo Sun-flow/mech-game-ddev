@@ -3,7 +3,7 @@
 use super::{UnitKind, ratio, whole};
 use crate::num::{Fx, Ratio};
 
-/// A tech. Its number, 1 to 34, is the "#" column of section 12.3; that
+/// A tech. Its number, 1 to 39, is the "#" column of section 12.3; that
 /// number is what plans and files carry, and its place in the tech levels of
 /// the state. It is
 /// the enum's value: `tech as u8`.
@@ -78,11 +78,21 @@ pub enum Tech {
     Toxin = 33,
     /// Tech 34, `incendiary_rounds` (A152).
     IncendiaryRounds = 34,
+    /// Tech 35, `incendiary_canisters` (A159).
+    IncendiaryCanisters = 35,
+    /// Tech 36, `cryo_canisters` (A159).
+    CryoCanisters = 36,
+    /// Tech 37, `twin_launch` (A159).
+    TwinLaunch = 37,
+    /// Tech 38, `wide_canisters` (A159).
+    WideCanisters = 38,
+    /// Tech 39, `lingering_ground` (A159).
+    LingeringGround = 39,
 }
 
 impl Tech {
     /// The number of techs.
-    pub const COUNT: usize = 34;
+    pub const COUNT: usize = 39;
 
     /// Every tech in the order of section 12.3, so `ALL[n - 1]` has number
     /// `n`.
@@ -121,6 +131,11 @@ impl Tech {
         Tech::Aftershock,
         Tech::Toxin,
         Tech::IncendiaryRounds,
+        Tech::IncendiaryCanisters,
+        Tech::CryoCanisters,
+        Tech::TwinLaunch,
+        Tech::WideCanisters,
+        Tech::LingeringGround,
     ];
 
     /// Every tech's identifier from section 12.3, as logs write it (section
@@ -162,9 +177,14 @@ impl Tech {
         "aftershock",
         "toxin",
         "incendiary_rounds",
+        "incendiary_canisters",
+        "cryo_canisters",
+        "twin_launch",
+        "wide_canisters",
+        "lingering_ground",
     ];
 
-    /// The tech with number `n`, or `None` when `n` is not 1 to 34.
+    /// The tech with number `n`, or `None` when `n` is not 1 to 39.
     pub fn from_number(n: u8) -> Option<Tech> {
         let index = usize::from(n).checked_sub(1)?;
         Tech::ALL.get(index).copied()
@@ -273,6 +293,7 @@ static TECH_ROWS: [TechRow; Tech::COUNT] = [
             UnitKind::Dragoon,
             UnitKind::Interceptor,
             UnitKind::Echo,
+            UnitKind::Seeder,
         ],
         stat_changes: &[StatChange::Add(Stat::AttackRange, whole(40))],
         kind_changes: &[],
@@ -294,6 +315,7 @@ static TECH_ROWS: [TechRow; Tech::COUNT] = [
             UnitKind::Shield,
             UnitKind::Interceptor,
             UnitKind::Echo,
+            UnitKind::Seeder,
         ],
         stat_changes: &[StatChange::Add(Stat::Armour, whole(30))],
         kind_changes: &[],
@@ -339,6 +361,7 @@ static TECH_ROWS: [TechRow; Tech::COUNT] = [
             UnitKind::Sniper,
             UnitKind::Interceptor,
             UnitKind::Echo,
+            UnitKind::Seeder,
         ],
         stat_changes: &[StatChange::Scale(Stat::MaxHp, ratio(6, 5))],
         kind_changes: &[],
@@ -583,6 +606,41 @@ static TECH_ROWS: [TechRow; Tech::COUNT] = [
         stat_changes: &[],
         kind_changes: &[],
     },
+    TechRow {
+        tech: Tech::IncendiaryCanisters,
+        tech_type: TechType::Behaviour,
+        applies_to: &[UnitKind::Seeder],
+        stat_changes: &[],
+        kind_changes: &[],
+    },
+    TechRow {
+        tech: Tech::CryoCanisters,
+        tech_type: TechType::Behaviour,
+        applies_to: &[UnitKind::Seeder],
+        stat_changes: &[],
+        kind_changes: &[],
+    },
+    TechRow {
+        tech: Tech::TwinLaunch,
+        tech_type: TechType::Behaviour,
+        applies_to: &[UnitKind::Seeder],
+        stat_changes: &[],
+        kind_changes: &[],
+    },
+    TechRow {
+        tech: Tech::WideCanisters,
+        tech_type: TechType::Stat,
+        applies_to: &[UnitKind::Seeder],
+        stat_changes: &[StatChange::Add(Stat::SplashRadius, whole(10))],
+        kind_changes: &[],
+    },
+    TechRow {
+        tech: Tech::LingeringGround,
+        tech_type: TechType::Behaviour,
+        applies_to: &[UnitKind::Seeder],
+        stat_changes: &[],
+        kind_changes: &[],
+    },
 ];
 
 /// The techs available to `kind`, in the order of the table of section 12.3
@@ -693,6 +751,16 @@ pub fn techs_for(kind: UnitKind) -> &'static [Tech] {
             Tech::SlowShells,
             Tech::Aftershock,
         ],
+        UnitKind::Seeder => &[
+            Tech::RangeBoost,
+            Tech::ArmourBoost,
+            Tech::HardenedFrame,
+            Tech::IncendiaryCanisters,
+            Tech::CryoCanisters,
+            Tech::TwinLaunch,
+            Tech::WideCanisters,
+            Tech::LingeringGround,
+        ],
     }
 }
 
@@ -700,8 +768,8 @@ pub fn techs_for(kind: UnitKind) -> &'static [Tech] {
 mod tests {
     use super::*;
     use UnitKind::{
-        Artillery, Berserker, Bruiser, Chaff, Dragoon, Echo, Interceptor, Ranger, Scout, Sentinel,
-        Shield, Skirmisher, Sniper, Striker,
+        Artillery, Berserker, Bruiser, Chaff, Dragoon, Echo, Interceptor, Ranger, Scout, Seeder,
+        Sentinel, Shield, Skirmisher, Sniper, Striker,
     };
 
     fn add(stat: Stat, amount: i32) -> StatChange {
@@ -772,6 +840,7 @@ mod tests {
             Shield,
             Interceptor,
             Echo,
+            Seeder,
         ];
         vec![
             expected_row(
@@ -785,6 +854,7 @@ mod tests {
                     Dragoon,
                     Interceptor,
                     Echo,
+                    Seeder,
                 ],
                 vec![add(AttackRange, 40)],
             ),
@@ -820,6 +890,7 @@ mod tests {
                     Sniper,
                     Artillery,
                     Echo,
+                    Seeder,
                 ],
                 vec![scale(MaxHp, 6, 5)],
             ),
@@ -911,6 +982,16 @@ mod tests {
             expected_row(Tech::Aftershock, Behaviour, &[Echo], vec![]),
             expected_row(Tech::Toxin, Behaviour, &[Ranger], vec![]),
             expected_row(Tech::IncendiaryRounds, Behaviour, &[Skirmisher], vec![]),
+            expected_row(Tech::IncendiaryCanisters, Behaviour, &[Seeder], vec![]),
+            expected_row(Tech::CryoCanisters, Behaviour, &[Seeder], vec![]),
+            expected_row(Tech::TwinLaunch, Behaviour, &[Seeder], vec![]),
+            expected_row(
+                Tech::WideCanisters,
+                StatTech,
+                &[Seeder],
+                vec![add(SplashRadius, 10)],
+            ),
+            expected_row(Tech::LingeringGround, Behaviour, &[Seeder], vec![]),
         ]
     }
 
@@ -921,9 +1002,9 @@ mod tests {
     }
 
     #[test]
-    fn there_are_34_rows_numbered_one_to_thirty_four() {
+    fn there_are_39_rows_numbered_one_to_thirty_nine() {
         let rows = section_12_3();
-        assert_eq!(rows.len(), 34);
+        assert_eq!(rows.len(), 39);
         for (index, expected) in rows.iter().enumerate() {
             assert_eq!(usize::from(expected.tech as u8), index + 1);
             assert_eq!(tech_row(expected.tech).tech, expected.tech);
@@ -1010,15 +1091,15 @@ mod tests {
     }
 
     #[test]
-    fn armour_applies_to_thirteen_kinds_and_evasion_changes_no_stat() {
-        assert_eq!(tech_row(Tech::ArmourBoost).applies_to.len(), 13);
+    fn armour_applies_to_fourteen_kinds_and_evasion_changes_no_stat() {
+        assert_eq!(tech_row(Tech::ArmourBoost).applies_to.len(), 14);
         assert!(!Tech::ArmourBoost.applies_to(Chaff));
         assert!(tech_row(Tech::Evasion).stat_changes.is_empty());
     }
 
     #[test]
     fn techs_for_matches_the_second_table_of_section_12_3() {
-        let expected: [(UnitKind, Vec<Tech>); 14] = [
+        let expected: [(UnitKind, Vec<Tech>); 15] = [
             (
                 Striker,
                 vec![
@@ -1165,8 +1246,21 @@ mod tests {
                     Tech::Aftershock,
                 ],
             ),
+            (
+                Seeder,
+                vec![
+                    Tech::RangeBoost,
+                    Tech::ArmourBoost,
+                    Tech::HardenedFrame,
+                    Tech::IncendiaryCanisters,
+                    Tech::CryoCanisters,
+                    Tech::TwinLaunch,
+                    Tech::WideCanisters,
+                    Tech::LingeringGround,
+                ],
+            ),
         ];
-        let counts = [6, 5, 7, 4, 6, 6, 6, 4, 4, 5, 6, 5, 6, 6];
+        let counts = [6, 5, 7, 4, 6, 6, 6, 4, 4, 5, 6, 5, 6, 6, 8];
         for ((kind, techs), count) in expected.into_iter().zip(counts) {
             assert_eq!(techs.len(), count, "{kind:?} literal count");
             assert_eq!(techs_for(kind), techs.as_slice(), "{kind:?}");
@@ -1185,7 +1279,7 @@ mod tests {
     }
 
     #[test]
-    fn from_number_knows_one_to_thirty_four_only() {
+    fn from_number_knows_one_to_thirty_nine_only() {
         assert_eq!(Tech::from_number(0), None);
         assert_eq!(Tech::from_number(1), Some(Tech::RangeBoost));
         assert_eq!(Tech::from_number(14), Some(Tech::FortressMode));
@@ -1193,7 +1287,12 @@ mod tests {
         assert_eq!(Tech::from_number(32), Some(Tech::Aftershock));
         assert_eq!(Tech::from_number(33), Some(Tech::Toxin));
         assert_eq!(Tech::from_number(34), Some(Tech::IncendiaryRounds));
-        assert_eq!(Tech::from_number(35), None);
+        assert_eq!(Tech::from_number(35), Some(Tech::IncendiaryCanisters));
+        assert_eq!(Tech::from_number(36), Some(Tech::CryoCanisters));
+        assert_eq!(Tech::from_number(37), Some(Tech::TwinLaunch));
+        assert_eq!(Tech::from_number(38), Some(Tech::WideCanisters));
+        assert_eq!(Tech::from_number(39), Some(Tech::LingeringGround));
+        assert_eq!(Tech::from_number(40), None);
         assert_eq!(Tech::from_number(255), None);
     }
 }

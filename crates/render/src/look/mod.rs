@@ -81,11 +81,14 @@ pub enum Shape {
     ThreeArms,
     /// A ring with a filled centre: a filled circle inside a ring (Echo).
     RingedDot,
+    /// A semicircle, its flat side at the back: the front half of a disc
+    /// (Seeder).
+    Semicircle,
 }
 
 impl Shape {
     /// The number of shapes: one per unit kind.
-    pub const COUNT: usize = 14;
+    pub const COUNT: usize = 15;
 
     /// Every shape in the order of the rows of section 12.9.
     pub const ALL: [Shape; Shape::COUNT] = [
@@ -103,6 +106,7 @@ impl Shape {
         Shape::Trapezoid,
         Shape::ThreeArms,
         Shape::RingedDot,
+        Shape::Semicircle,
     ];
 }
 
@@ -185,6 +189,12 @@ pub struct Proportions {
     pub pulse_radius: f32,
     /// A pulse is never drawn smaller than this many pixels: 3.
     pub pulse_min_px: f32,
+    /// A canister in flight is a square this far across, in world units: 4.
+    pub canister_size: f32,
+    /// A canister is never drawn smaller than this many pixels: 3.
+    pub canister_min_px: f32,
+    /// The radius of the ring round a frozen unit, in r: 5/4.
+    pub frozen_ring: f32,
     /// An instant shot is a line this wide, in pixels: 2 (R8.11).
     pub shot_line_px: f32,
     /// How long an instant shot's line is drawn, in milliseconds: 150.
