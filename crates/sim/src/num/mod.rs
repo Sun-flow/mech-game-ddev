@@ -15,6 +15,7 @@ pub(crate) use geom::closer_than;
 pub(crate) use geom::cross_raw;
 pub(crate) use geom::dist_sq;
 pub(crate) use geom::len;
+pub(crate) use geom::raw_delta;
 pub(crate) use geom::step_towards;
 pub(crate) use geom::within;
 pub use ids::PackId;

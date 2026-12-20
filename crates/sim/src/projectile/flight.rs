@@ -6,7 +6,7 @@ use super::status::roll_statuses;
 use crate::attack::{Area, Blow, deal_damage, evades, hit_enemies_around, nearest_passing};
 use crate::data::{Tech, rule_constants};
 use crate::field::has_line_of_sight;
-use crate::num::{Fx, TeamId, UnitId, Vec2, dist_sq, len, step_towards, within};
+use crate::num::{Fx, TeamId, UnitId, Vec2, dist_sq, len, raw_delta, step_towards, within};
 use crate::state::{BattleEvent, BattleState, Projectile, TickFrame, UniformGrid, Unit};
 
 /// What became of a projectile in one tick.
@@ -208,9 +208,8 @@ fn approach(a: Vec2, b: Vec2, centre: Vec2) -> Approach {
     // coordinate the game reaches (R6.16). They are taken in `i128` here so
     // that no `Fx` values at all can overflow; wherever the `i64` value
     // exists, this is it.
-    let raw = |value: Fx| i128::from(value.raw());
-    let (dx, dy) = (raw(b.x) - raw(a.x), raw(b.y) - raw(a.y));
-    let (wx, wy) = (raw(centre.x) - raw(a.x), raw(centre.y) - raw(a.y));
+    let (dx, dy) = raw_delta(a, b);
+    let (wx, wy) = raw_delta(a, centre);
     let dd = dx * dx + dy * dy;
     let wd = wx * dx + wy * dy;
     if dd == 0 || wd <= 0 {
