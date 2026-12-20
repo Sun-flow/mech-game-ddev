@@ -660,11 +660,11 @@ impl View {
 }
 
 /// The screen the interface's picture is drawn on: the frame's own size
-/// (`Frame::size`), never the window's. Under a window manager the window
-/// has its new size before the event that resizes the surface arrives, so
-/// a frame drawn in between (Borderless applied, section 10.9) still has
-/// the old size, and a clip rectangle of the window's size would reach
-/// outside it.
+/// (`Frame::size`), never the window's. A frame's texture can be smaller
+/// than the window: under a window manager the window has its new size
+/// before the event that says so arrives (Borderless applied, section
+/// 10.9), and a clip rectangle of the window's size would then reach
+/// outside the texture.
 fn interface_screen(frame: [u32; 2], pixels_per_point: f32) -> egui_wgpu::ScreenDescriptor {
     egui_wgpu::ScreenDescriptor {
         size_in_pixels: frame,
@@ -802,10 +802,9 @@ fn launch(launch: &Launch) -> Option<Child> {
 mod tests {
     use super::*;
 
-    /// Borderless applied under a window manager: the window is 1920 by
-    /// 1080 already and the frame's texture still 1280 by 720. The
-    /// interface is drawn on the frame's size, so no clip rectangle
-    /// reaches outside the texture.
+    /// A frame whose texture is not the window's size (a window of 1920
+    /// by 1080, a texture still 1280 by 720): the interface is drawn on
+    /// the frame's size, so no clip rectangle reaches outside the texture.
     #[test]
     fn the_interface_is_drawn_at_the_frames_size_not_the_windows() {
         let screen = interface_screen([1280, 720], 1.5);

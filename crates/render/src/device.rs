@@ -179,9 +179,11 @@ pub struct Frame {
 impl Frame {
     /// The frame's (width, height) in physical pixels: the size of the
     /// texture it is drawn to. Everything in the frame is drawn at this
-    /// size and not at the window's, because the window can have a new
-    /// size before [`Renderer::resize`] is told of it, and a pass that
-    /// reaches outside its target is an error of the graphics library.
+    /// size and not at the window's: the two differ when the window is
+    /// larger than the device's largest texture, and when the window
+    /// changes size after [`Renderer::resize`] was last told of it. A
+    /// pass that reaches outside its target is an error of the graphics
+    /// library.
     pub fn size(&self) -> [u32; 2] {
         let texture = self.target.texture();
         [texture.width(), texture.height()]
@@ -271,7 +273,8 @@ impl Renderer {
     /// it changes.
     ///
     /// The surface is configured at the start of the next frame, so this may
-    /// be called while a frame is being drawn.
+    /// be called while a frame is being drawn. The same size again does
+    /// nothing, so it may be called in every frame.
     pub fn resize(&mut self, size: SurfaceSize) {
         if size != self.size {
             self.size = size;
