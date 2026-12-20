@@ -4,7 +4,8 @@ use super::{UnitKind, ratio, whole};
 use crate::num::{Fx, Ratio};
 
 /// A tech. Its number, 1 to 32, is the "#" column of section 12.3; that
-/// number is what plans, files and the tech masks of the state carry. It is
+/// number is what plans and files carry, and its place in the tech levels of
+/// the state. It is
 /// the enum's value: `tech as u8`.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 #[repr(u8)]

@@ -16,8 +16,7 @@
 use egui::{Button, CollapsingHeader, DragValue, RichText, ScrollArea};
 use session::view::{PhaseView, Place, PlayMode, View};
 use sim::data::{layout, techs_for};
-use sim::state::tech_mask;
-use sim::{LayoutId, Tech, TechMask, UnitKind, WallLayoutId};
+use sim::{LayoutId, Tech, TechLevels, UnitKind, WallLayoutId};
 
 use crate::base::context::ScreenContext;
 use crate::base::focus;
@@ -65,7 +64,7 @@ impl Default for State {
     fn default() -> State {
         let side = SandboxSide {
             packs: [0; UnitKind::COUNT],
-            techs: [TechMask(0); UnitKind::COUNT],
+            techs: [TechLevels::NONE; UnitKind::COUNT],
         };
         State {
             sides: [side; 2],
@@ -125,7 +124,7 @@ fn controls(ui: &mut egui::Ui, state: &mut State, asked: &mut Vec<SandboxRequest
         if ui.add_enabled(seed.is_some(), Button::new("Run")).clicked()
             && let Some(seed) = seed
         {
-            asked.push(SandboxRequest::Run(setup(state, seed)));
+            asked.push(SandboxRequest::Run(Box::new(setup(state, seed))));
         }
         if ui.button("Pause").clicked() {
             asked.push(SandboxRequest::Pause);
@@ -191,19 +190,18 @@ fn side_controls(ui: &mut egui::Ui, index: usize, side: &mut SandboxSide) {
                 focus::scroll_into_view(&field);
             }
         });
-        let Some(mask) = side.techs.get_mut(kind as usize) else {
+        let Some(levels) = side.techs.get_mut(kind as usize) else {
             continue;
         };
         let techs = CollapsingHeader::new(format!("{name} techs"))
             .id_salt(("sandbox_techs", index, kind as usize))
             .show(ui, |ui| {
                 for &tech in techs_for(kind) {
-                    let bit = tech_mask(&[tech]).0;
-                    let mut checked = mask.0 & bit != 0;
+                    let mut checked = levels.has(tech);
                     let check_box = ui.checkbox(&mut checked, tech_name(tech));
                     focus::scroll_into_view(&check_box);
                     if check_box.changed() {
-                        mask.0 = if checked { mask.0 | bit } else { mask.0 & !bit };
+                        levels.set(tech, u8::from(checked));
                     }
                 }
             });

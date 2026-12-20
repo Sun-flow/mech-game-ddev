@@ -8,7 +8,7 @@ use sim::data::{LayoutId, layout, techs_for, wall_layout};
 use sim::field::{cell_of, field_size, is_blocked};
 use sim::num::{Fx, PackId, Rng, Slot, TeamId, UnitId, Vec2};
 use sim::scenario::{self, Scenario};
-use sim::state::{effective_stats, tech_mask};
+use sim::state::{effective_stats, tech_levels};
 use sim::{BattleState, Tech, UnitKind, WallLayoutId};
 
 const DUEL_2000: &str = "duel-2000";
@@ -267,7 +267,7 @@ fn section_9_3_duel_2000() {
                 effective_stats(kind, techs),
                 "{kind:?}"
             );
-            assert_eq!(player.techs[kind as usize], tech_mask(techs), "{kind:?}");
+            assert_eq!(player.techs[kind as usize], tech_levels(techs), "{kind:?}");
         }
     }
 
@@ -320,7 +320,7 @@ fn section_9_3_ffa_5000() {
         assert_eq!(player.team, TeamId(slot));
         for kind in UnitKind::ALL {
             assert_eq!(player.stats[kind as usize], effective_stats(kind, &[]));
-            assert_eq!(player.techs[kind as usize], tech_mask(&[]));
+            assert_eq!(player.techs[kind as usize], tech_levels(&[]));
         }
     }
 

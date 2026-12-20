@@ -4,8 +4,8 @@
 use crate::data::{Tech, UnitKind, Wall, WallLayoutId, wall_layout};
 use crate::num::{Fx, PackId, Rng, Slot, TeamId, UnitId, Vec2};
 use crate::state::{
-    BattlePlayer, BattleState, EffectiveStats, TechMask, TickFrame, Unit, effective_stats,
-    tech_mask,
+    BattlePlayer, BattleState, EffectiveStats, TechLevels, TickFrame, Unit, effective_stats,
+    tech_levels,
 };
 
 /// Added to a counter, it gives a unit ID of slot 1: `SLOT_1 | 1` is the
@@ -121,7 +121,7 @@ pub(crate) fn player(slot: u8, team: u8) -> BattlePlayer {
         slot: Slot(slot),
         team: TeamId(team),
         stats: UnitKind::ALL.map(|kind| effective_stats(kind, &[])),
-        techs: UnitKind::ALL.map(|_| tech_mask(&[])),
+        techs: UnitKind::ALL.map(|_| tech_levels(&[])),
     }
 }
 
@@ -145,7 +145,7 @@ pub(crate) fn bare_player(slot: u8, team: u8) -> BattlePlayer {
         slot: Slot(slot),
         team: TeamId(team),
         stats: [no_stats; UnitKind::COUNT],
-        techs: [TechMask(0); UnitKind::COUNT],
+        techs: [TechLevels::NONE; UnitKind::COUNT],
     }
 }
 
@@ -196,12 +196,12 @@ pub(crate) fn bare_battle(teams: &[u8], walls: Vec<Wall>, units: Vec<Unit>) -> B
 }
 
 /// Gives the player in `slot` the techs `bought` for `kind`: the stats and
-/// the mask, as creating a battle would (R8.1). Units already in the state
+/// the tech levels, as creating a battle would (R8.1). Units already in the state
 /// keep their HP and barrier HP.
 pub(crate) fn give_techs(state: &mut BattleState, slot: u8, kind: UnitKind, bought: &[Tech]) {
     let player = &mut state.players[usize::from(slot)];
     player.stats[kind as usize] = effective_stats(kind, bought);
-    player.techs[kind as usize] = tech_mask(bought);
+    player.techs[kind as usize] = tech_levels(bought);
 }
 
 /// A frame whose grid holds the units of `state` where they stand now, as

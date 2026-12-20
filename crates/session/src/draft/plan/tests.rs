@@ -918,10 +918,28 @@ fn r8_22_a_tech_owned_from_an_earlier_round_raises_the_cost() {
         buy_tech(UnitKind::Striker, Tech::HighCaliber),
     );
     assert_eq!(gold_left(&state, PLAYER_0, draft.plan()), 600);
-    refuse(
+    // Rapid Fire has levels (R8.1): its second is the third Striker
+    // purchase, 600, which is all the gold left.
+    accept(
         &mut draft,
         &state,
         buy_tech(UnitKind::Striker, Tech::RapidFire),
+    );
+    assert_eq!(gold_left(&state, PLAYER_0, draft.plan()), 0);
+}
+
+#[test]
+fn r8_22_a_tech_with_one_level_owned_from_an_earlier_round_is_refused() {
+    let earlier = RoundPlan {
+        packs: vec![planned(UnitKind::Striker, 1, point(400, 480), false)],
+        techs: vec![planned_tech(UnitKind::Striker, Tech::ArmourPierce)],
+    };
+    let state = round_two_after(&earlier, 1_000);
+    let mut draft = DraftPlan::new(PLAYER_0);
+    refuse(
+        &mut draft,
+        &state,
+        buy_tech(UnitKind::Striker, Tech::ArmourPierce),
         EditRefusal::Tech(TechFault::AlreadyOwned),
     );
 }
@@ -956,21 +974,51 @@ fn r8_22_a_tech_must_apply_to_the_kind() {
 }
 
 #[test]
-fn r8_22_a_tech_cannot_be_bought_twice() {
+fn r8_22_a_tech_with_one_level_cannot_be_bought_twice() {
     let state = open_round_one(1_000);
     let mut draft = DraftPlan::new(PLAYER_0);
     place(&mut draft, &state, UnitKind::Sniper, 100, 100);
     accept(
         &mut draft,
         &state,
-        buy_tech(UnitKind::Sniper, Tech::ArmourBoost),
+        buy_tech(UnitKind::Sniper, Tech::Stabilizer),
     );
     refuse(
         &mut draft,
         &state,
-        buy_tech(UnitKind::Sniper, Tech::ArmourBoost),
+        buy_tech(UnitKind::Sniper, Tech::Stabilizer),
         EditRefusal::Tech(TechFault::AlreadyOwned),
     );
+}
+
+#[test]
+fn r8_22_a_tech_with_levels_is_bought_three_times_and_undone_a_level_at_a_time() {
+    // Armour for the Sniper has three levels (R8.1): 200, 400 and 600.
+    let state = open_round_one(1_500);
+    let mut draft = DraftPlan::new(PLAYER_0);
+    place(&mut draft, &state, UnitKind::Sniper, 100, 100);
+    let armour = || buy_tech(UnitKind::Sniper, Tech::ArmourBoost);
+    let after_pack = gold_left(&state, PLAYER_0, draft.plan());
+    for (level, cost_so_far) in [(1, 200), (2, 600), (3, 1_200)] {
+        accept(&mut draft, &state, armour());
+        assert_eq!(draft.plan().techs.len(), level);
+        assert_eq!(
+            gold_left(&state, PLAYER_0, draft.plan()),
+            after_pack - cost_so_far
+        );
+    }
+    refuse(
+        &mut draft,
+        &state,
+        armour(),
+        EditRefusal::Tech(TechFault::AlreadyOwned),
+    );
+    // Undo takes back the third level only; it can then be bought again.
+    accept(&mut draft, &state, DraftEdit::Undo);
+    assert_eq!(draft.plan().techs.len(), 2);
+    assert_eq!(gold_left(&state, PLAYER_0, draft.plan()), after_pack - 600);
+    accept(&mut draft, &state, armour());
+    assert_eq!(draft.plan().techs.len(), 3);
 }
 
 #[test]

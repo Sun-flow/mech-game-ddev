@@ -14,6 +14,7 @@ mod kinds;
 mod layouts;
 mod packs;
 mod scavenge;
+mod tech_levels;
 mod techs;
 mod units;
 
@@ -32,6 +33,7 @@ pub use layouts::wall_layout;
 pub use packs::pack;
 pub use packs::packs;
 pub(crate) use scavenge::scavenge_offsets;
+pub(crate) use tech_levels::changes_at_level;
 pub(crate) use techs::Stat;
 pub(crate) use techs::StatChange;
 pub use techs::Tech;

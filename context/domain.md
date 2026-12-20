@@ -45,8 +45,8 @@ Any data, example or fixture must satisfy all of these.
 5. **Tier = pack cost / 100** and is 1, 2 or 3.
    Pack cost is a multiple of 100.
 6. **Value of one unit = pack cost / pack size, rounded down** to a whole number of gold.
-7. **A tech lists the unit kinds it applies to;** a player can own a tech only for a kind on that list, and at most once per kind.
-8. **Tech cost for a kind = 200 + 200 x (techs already owned for that kind).**
+7. **A tech lists the unit kinds it applies to;** a player can own a tech only for a kind on that list, and at most once per kind, or up to three times for a tech with levels (`SPECS.md` R8.1).
+8. **Tech cost for a kind = 200 + 200 x (techs and tech levels already owned for that kind).**
 9. **A unit's stats = its kind's base stats with its owner's techs for that kind applied,** in purchase order.
    Nothing else changes stats at spawn.
 10. **Melee means projectile "none", with projectile speed 0.** An instant shot (the Sniper's) also has speed 0 and is ranged.

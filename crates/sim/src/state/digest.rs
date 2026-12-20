@@ -9,7 +9,7 @@
 
 use super::{
     BattlePlayer, BattleState, DelayedBlast, DistanceField, EffectiveStats, FieldCell, Projectile,
-    TechMask, Unit,
+    TechLevels, Unit,
 };
 use crate::data::Wall;
 use crate::num::{Fx, Rng, Vec2};
@@ -179,8 +179,9 @@ fn write_wall_bytes(wall: &Wall, out: &mut Vec<u8>) {
 }
 
 /// A player of the header: slot, team, the effective stats of each of the 14
-/// kinds, then the tech mask of each of the 14 kinds. Both groups have a
-/// size the rules fix, so neither has a count.
+/// kinds, then the tech levels of each of the 14 kinds: one byte per tech of
+/// section 12.3 in table order. Each group has a size the rules fix, so none
+/// has a count.
 fn write_player_bytes(player: &BattlePlayer, out: &mut Vec<u8>) {
     let BattlePlayer {
         slot,
@@ -193,8 +194,8 @@ fn write_player_bytes(player: &BattlePlayer, out: &mut Vec<u8>) {
     for kind_stats in stats {
         write_stats_bytes(kind_stats, out);
     }
-    for TechMask(mask) in techs {
-        put_u32(out, *mask);
+    for TechLevels(levels) in techs {
+        out.extend_from_slice(levels);
     }
 }
 
@@ -277,7 +278,7 @@ fn put_vec2(out: &mut Vec<u8>, value: Vec2) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::data::{ProjectileKind, UnitKind, Wall};
+    use crate::data::{ProjectileKind, Tech, UnitKind, Wall};
     use crate::num::{Fx, PackId, ProjectileId, Rng, Slot, TeamId, UnitId, Vec2};
     use crate::state::{DelayedBlast, DistanceField, FieldCell};
     use crate::testing::{battle_of, player, point, unit_on_team};
@@ -578,11 +579,19 @@ mod tests {
         assert_eq!(bytes, expected);
     }
 
+    /// A value of its own for the level of tech number `tech` + 1 of kind
+    /// number `kind`: no two of a kind, nor the same tech of two kinds that
+    /// follow each other, share one.
+    fn level_of(kind: u8, tech: u8) -> u8 {
+        u8::try_from((u16::from(kind) * 31 + u16::from(tech)) % 251).unwrap()
+    }
+
     #[test]
-    fn r6_26_a_player_is_slot_team_168_stats_and_14_masks() {
+    fn r6_26_a_player_is_slot_team_168_stats_and_14_times_32_tech_levels() {
         let mut state = bare_state();
         let mut p = player(4, 5);
-        // Give every stat of every kind, and every mask, a value of its own.
+        // Give every stat and every tech level of every kind a value of its
+        // own.
         for (kind, stats) in (0i32..).zip(p.stats.iter_mut()) {
             let v = |n: i32| Fx::from_raw(kind * 100 + n);
             *stats = crate::state::EffectiveStats {
@@ -600,8 +609,10 @@ mod tests {
                 barrier_hp: v(12),
             };
         }
-        for (kind, mask) in (0u32..).zip(p.techs.iter_mut()) {
-            mask.0 = 0x4000_0000 | kind;
+        for (kind, levels) in (0u8..).zip(p.techs.iter_mut()) {
+            for (tech, level) in (0u8..).zip(levels.0.iter_mut()) {
+                *level = level_of(kind, tech);
+            }
         }
         state.players = vec![p];
 
@@ -611,10 +622,13 @@ mod tests {
                 players.extend((kind * 100 + n).to_le_bytes());
             }
         }
+        // One byte per tech, in table order, kind after kind; no count.
         for kind in 0u8..14 {
-            players.extend([kind, 0, 0, 0x40]);
+            for tech in 0u8..32 {
+                players.push(level_of(kind, tech));
+            }
         }
-        assert_eq!(players.len(), 4 + 2 + 14 * 12 * 4 + 14 * 4);
+        assert_eq!(players.len(), 4 + 2 + 14 * 12 * 4 + 14 * 32);
 
         let mut expected = bare_state_bytes();
         let at = 11 + 4 + 32 + 4 + 32 + 8 + 4;
@@ -705,9 +719,9 @@ mod tests {
         let cells = 96 * 168 * 6;
         assert_eq!(
             bytes.len(),
-            115 + 2 * 730 + 2 * 80 + 53 + 24 + 2 * (1 + 4 + cells)
+            115 + 2 * 1_122 + 2 * 80 + 53 + 24 + 2 * (1 + 4 + cells)
         );
-        let units_at = 11 + 4 + 32 + 4 + 32 + 8 + 4 + 4 + 2 * 730 + 4;
+        let units_at = 11 + 4 + 32 + 4 + 32 + 8 + 4 + 4 + 2 * 1_122 + 4;
         assert_eq!(bytes[units_at..units_at + 80], unit_bytes(&state.units[0]));
         assert_eq!(
             bytes[units_at + 80..units_at + 160],
@@ -858,8 +872,8 @@ mod tests {
             |s| s.players[0].team.0 += 1,
             |s| s.players[0].stats[0].max_hp += Fx::from_raw(1),
             |s| s.players[0].stats[13].barrier_hp += Fx::from_raw(1),
-            |s| s.players[0].techs[0].0 += 1,
-            |s| s.players[0].techs[13].0 += 1,
+            |s| s.players[0].techs[0].0[0] += 1,
+            |s| s.players[0].techs[13].0[31] += 1,
             |s| s.units[0].kills += 1,
             |s| s.units.clear(),
             |s| s.projectiles[0].damage += Fx::from_raw(1),
@@ -908,6 +922,30 @@ mod tests {
             let bytes = bytes_of(&changed);
             let differing: Vec<usize> = (0..base.len()).filter(|&i| bytes[i] != base[i]).collect();
             assert_eq!(differing, [stats_at + (5 * 12 + n) * 4], "stat {n}");
+        }
+    }
+
+    #[test]
+    fn hr9_each_tech_level_of_each_kind_is_written_at_its_own_place() {
+        let mut state = bare_state();
+        state.players.push(player(0, 0));
+        let base = bytes_of(&state);
+        // The levels follow the 14 x 12 stats: one byte per tech of section
+        // 12.3 in table order, kind after kind, and the level is the byte.
+        let levels_at = 11 + 4 + 32 + 4 + 32 + 8 + 4 + 4 + 2 + 14 * 12 * 4;
+        for kind in UnitKind::ALL {
+            for tech in Tech::ALL {
+                for level in [1, 2, 3] {
+                    let mut changed = state.clone();
+                    changed.players[0].techs[kind as usize].set(tech, level);
+                    let bytes = bytes_of(&changed);
+                    let at = levels_at + kind as usize * Tech::COUNT + (tech as usize - 1);
+                    let differing: Vec<usize> =
+                        (0..base.len()).filter(|&i| bytes[i] != base[i]).collect();
+                    assert_eq!(differing, [at], "{tech:?} of {kind:?}");
+                    assert_eq!(bytes[at], level);
+                }
+            }
         }
     }
 }
