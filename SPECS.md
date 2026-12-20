@@ -3891,7 +3891,8 @@ The Sentinel's damage of 85, the Berserker's splash of 0, the Splash tech's valu
 ### 17.2 The Sniper's instant shot
 
 **Moved by package 45.** This rule now lives in R8.11 sub-step 4, R8.9 and R6.6, its look in section 12.9 and its texts in sections 10.4 and 10.15; where this section and those differ, they hold.
-One reading was made in the move, for treemom to confirm: the Units guide and the shop's stat block show no projectile speed for any kind, so the word "instant" stands in the Sniper's texts and in its Draft/ban role, not in a stat row (section 10.15).
+One reading was made in the move: the Units guide and the shop's stat block showed no projectile speed for any kind, so the word "instant" stood in the Sniper's texts and in its Draft/ban role, not in a stat row.
+treemom changed it (Q380, A172): every stat block has a projectile speed row, and the Sniper's reads "instant" (sections 10.5 and 10.15); the Draft/ban role keeps "Ranged, instant".
 
 - **R17.2 (Q339, A146).** A kind whose projectile is "instant" is ranged (it is not "none"), and creates no projectile.
   In R8.11 sub-step 4, for attacker u with such a kind and target t: if t died earlier in this step, nothing more happens (the cooldown is spent).
@@ -3969,7 +3970,8 @@ Where this section and those differ, they hold.
 
 **Moved by package 47.** The levels of the eleven techs of the first thirteen kinds now live in R8.1 (the level table) and section 12.3, plan checking and the cost in R8.22 step 4, the state in section 6.5 and R6.26, and the AI's rule in R8.32; where this section and those differ, they hold.
 The rows of Wide Canisters and Lingering Ground stay the law here until package 53 moves them.
-Readings made in moving it, for treemom to confirm: a later level of Splash adds to whatever the first level left, so the Berserker's radius goes 12, 17, 22; levels and other techs of a kind are applied in one purchase order, so the match state keeps one entry per purchase and a plan buys a level as one more `techs` entry (the `levels` list of section 17.11 is the pack levels of section 17.5); a tech with levels is in force from its first level, so "applies when its level is 1" is read as "1 or more" for the state's reader, which for a behaviour tech is the same thing; the digest's opening text stays `mgd/state/1`.
+A reading made in moving it, confirmed by treemom (Q372, A168): a later level of Splash adds to whatever the first level left, so the Berserker's radius goes 12, 17, 22.
+Readings made in moving it, for treemom to confirm: levels and other techs of a kind are applied in one purchase order, so the match state keeps one entry per purchase and a plan buys a level as one more `techs` entry (the `levels` list of section 17.11 is the pack levels of section 17.5); a tech with levels is in force from its first level, so "applies when its level is 1" is read as "1 or more" for the state's reader, which for a behaviour tech is the same thing; the digest's opening text stays `mgd/state/1`.
 A derived value moved with it: the largest legal round plan now names every level of every tech of every kind, 160 entries where it had 68, so budget 9 of section 9.3 reads "a round plan is under 400 bytes" (3 packs of at most 17 bytes, 160 techs of 2 bytes and the two counts: at most 374).
 With the Echo (package 46) it names 174: the Echo's six techs, four of them with levels; a pack is at most 16 bytes, as a unit ID's varint has at most 4 (R6.19), so the plan is at most 3 x 16 + 174 x 2 + 3 = 399 bytes.
 Package 48's `levels` adds a third count, 400 bytes with no level, and at most 5 bytes for each level a plan buys, with no highest count (Q371).
@@ -4010,7 +4012,8 @@ Package 48's `levels` adds a third count, 400 bytes with no level, and at most 5
 
 **Moved by package 49.** Toxin and Incendiary Rounds now live in section 12.3 and their numbers in section 12.4, the rolls in sections 6.4 and R8.8 (creation and step 3), the unit's and the projectile's fields in section 6.5, the damage over time in section 6.6 step 4 and R8.11, the marks in sections 10.6 and 12.9, and worked examples 21 to 23 in section 8.13; where this section and those differ, they hold.
 The unit card's names, "Poison x3" and "Burning", stay the law here until package 53 builds them, and the techs are 34 until it adds the Seeder's five.
-Readings made in moving it, for treemom to confirm: 30% is 5,033,165 in 16,777,216, as written below; the poison's last damage, when its time reaches 0, is dealt with the stacks it had, which are cleared after it; "maximum HP" is the unit's own effective maximum HP: that of its kind for its owner (R8.1) at the unit's level (R17.7), so a level 2 Sentinel with three stacks loses 132 each time; a unit the hit killed, and a unit that dodged, get no roll, and so use no value of the generator; the rolls come straight after the hit's damage and slow, before the hit's splash, which changes nothing while no kind has both; `poison_by` and `burn_by` keep their value when the time has run out; each mark is twice the bar's height in width and height, just outside the outline at its end of the bar, and is drawn only when the health bar is (a hit unit is damaged, so "when damaged" shows it).
+Readings made in moving it, for treemom to confirm: 30% is 5,033,165 in 16,777,216, as written below; the poison's last damage, when its time reaches 0, is dealt with the stacks it had, which are cleared after it; a unit the hit killed, and a unit that dodged, get no roll, and so use no value of the generator; the rolls come straight after the hit's damage and slow, before the hit's splash, which changes nothing while no kind has both; `poison_by` and `burn_by` keep their value when the time has run out; each mark is twice the bar's height in width and height, just outside the outline at its end of the bar.
+Readings made in moving it, confirmed by treemom: "maximum HP" is the unit's own effective maximum HP: that of its kind for its owner (R8.1) at the unit's level (R17.7), so a level 2 Sentinel with three stacks loses 132 each time (Q373, A168); a mark is drawn only when the health bar is (Q374), and she added that poison and burn reveal the bar as damage does, so the setting's middle choice is Impaired (A169; sections 10.6, 12.9 and 12.11).
 A derived value moved with it: the largest legal round plan names 176 purchases with the two techs, at most 3 x 16 + 176 x 2 + 3 = 403 bytes, and 404 with the count of package 48's `levels` when the plan buys no pack level, so budget 9 of section 9.3 reads "a round plan is under 500 bytes", which leaves room for the Seeder's techs; each pack level a plan buys adds at most 5 bytes (Q371).
 
 Two effects, each given by a tech (Q350, A152; treemom: "give rangers poison and skirmishers burn (as techs), with a chance on hit to apply the status. poison should deal %max hp damage, based on stacks. skirmisher chance should be low, like 30%, and ranger can be around 50%").
@@ -4119,21 +4122,23 @@ Decision A153, from Q352 and two items of B0.13 that needed no question.
 **Moved by package 50.** The info box (UI16) now lives in section 10.5: its place, contents, icons, keys, and what it shows for another player's pack and for several packs; the shop's stat block with the same icons and grid in section 10.5; the unit card's level and pack line in section 10.6; sections 10.1, 10.12, 10.13, 10.15 and 11 name the box where they named the selected-pack panel.
 Where this section and those differ, they hold.
 treemom approved the picture of 2026-12-16: "smaller info box looks great. Love it."
+Readings made in moving it, answered by treemom (decisions A168 and A171):
+- "Lv N" was written as words and a number only, without the picture's row of diamonds; she asked for the diamonds (Q378), and section 10.5 has them.
+- Confirmed (Q378): a changed stat's base value is the bare number in small muted text, as the picture draws it, without the word "base" the panel had.
+- Confirmed (Q378): a level's cost on the button is a bare number, as "Level up · 200", and a tile's cost too; the card writes "N gold".
+- Confirmed (Q381): a tech's card shows the effect text of the level it names: the next level to buy, or the level reached once nothing more can be bought, as for every tile of another player's pack.
+- Confirmed (Q379): the Units guide (section 10.15) keeps its stats as lines with names; the icons are for the info box and the shop's stat block.
+
 Readings made in moving it, for treemom to confirm:
-- "Lv N" is written as words and a number only; the picture's row of diamonds beside it is not built.
 - The name in the box is the kind's, as the panel had it ("Striker"), and the count is written "x3".
-- A changed stat's base value is the bare number in small muted text, as the picture draws it, without the word "base" the panel had.
 - A stat's icon shows its name as a tooltip on hover and carries it as its label; the icons are not stops for the keyboard, since Tab enters the box at Level up and the arrow keys move between the tiles.
 - Level up and the tiles are one group: Left and Right step through Level up, then the tiles in table order, also across the rows; the box starts at Level up each time the selection changes.
 - The level, the experience and the stats of an own pack count the levels bought this round, as they count this round's techs (Q139): after a Level up the box shows the next level and the experience left.
-- A level's cost on the button is a bare number, as "Level up · 200", and a tile's cost too; the card writes "N gold".
 - A tile's level reached stands in its lower left corner, the cost in its lower right.
-- A tech's card shows the effect text of the level it names: the next level to buy, or the level reached once nothing more can be bought, as for every tile of another player's pack.
 - A stat tech that changes two stats shows the icon of the first: Fortify the heart, Barrier the ring, Fortress Mode the ring with a bar.
 - Another player's pack with no techs has no "Techs" heading.
 - A pack that cannot level and whose owner also lacks the gold says "Not enough XP".
 - The unit card's pack line counts the match total as the match so far plus this round's battle so far, and the level it shows is the unit's own, so a Chaff spawned by Scavenge shows "Lv 1".
-- The Units guide (section 10.15) keeps its stats as lines with names; the icons are for the info box and the shop's stat block.
 
 **Targets before battle (UI17).** treemom: "Aiming lines look good too. Put an arrow at the end, to indicate the directionality of the information".
 Package 51 moved its rules into the sections they belong to: R17.16 First targets to section 8.3, the facing to section 12.9, and the focus lines to section 10.5.
