@@ -1,6 +1,6 @@
 # Decisions and assumptions
 
-Section 3 of [SPECS.md](SPECS.md), kept in a file of its own so that parallel branches that each add a decision merge without a conflict: git keeps both sides' new rows (`merge=union` in `.gitattributes`). Add a row at the end, one row per line, with a number your branch reserved in its work file ([context/work/](context/work/README.md)); `python3 context/check.py` fails on a number used twice.
+Section 3 of [SPECS.md](SPECS.md), kept in a file of its own. A branch does not add rows here: its new rows go in a file of its own in [SPECS-decisions/](SPECS-decisions/README.md), with numbers it reserved in its work file ([context/work/](context/work/README.md)), and each release moves them to the end of this table. So a number cited in the spec has its row here or there; `python3 context/check.py` fails on a number used twice and on a row added here by a branch.
 
 Every decision this spec is written from, with its source: an answered question (`Q`), a row of the legacy audit (`L`) or a row of the design index (`D`), all recorded in `context/decisions/`. Nothing here was decided by the author of this document. Where treemom chose in her own words, they are quoted. The last entry lists the few places where the spec had to read a decided rule more exactly than the decision states it; they are marked for her review.
 

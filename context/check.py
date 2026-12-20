@@ -38,7 +38,17 @@ Added later:
        (in a package's file, only the Q rows older than the rule); no number
        has a leading zero; no row is in two files, or both open and
        answered; the folder's README.md holds no table row
-Checks 15 to 18 read only what the last `git fetch` brought.
+  (20) new decision rows and answered-question rows are written in one file
+       per branch, in SPECS-decisions/ and context/questions-answered/, named
+       like log entries: each file holds only rows of its kind, no row is in
+       two files or also in the gathered file, and a branch adds no row to
+       SPECS-decisions.md or context/questions-answered.md itself (a release
+       branch, `release-*`, gathers them and is exempt)
+  (21) merging the default branch, or another open branch, into this one
+       would conflict in a file this branch changes, or the default branch
+       and this one both change a merge=union file, which GitHub's own merge
+       does not join (warnings); read from commits, not the working tree
+Checks 15 to 18, 20 and 21 read only what the last `git fetch` brought.
 """
 
 import datetime
@@ -76,6 +86,9 @@ SUBJECT_FILE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*\.md$")
 SIM_LINE = re.compile(r"^\s*-\s*Sim:\s*(\w+)", re.MULTILINE)
 SIM_CODE = "crates/sim/src/"
 PATCH_NOTES_DIR = "patch-notes"
+DECISIONS_DIR = "SPECS-decisions"
+ANSWERED_DIR = "context/questions-answered"
+DECISION_ID = re.compile(r"^A\d+$")
 CODE_BASENAMES = {"Cargo.toml", "Cargo.lock", "build.rs"}
 SPIKES_PREFIX = "spikes/"
 CONTEXT = "context"
@@ -683,6 +696,80 @@ def open_question_findings(files, explainer_text, answered_rows):
     return problems
 
 
+def row_ids(text):
+    """The number of each table row of `text` that starts with one, in order."""
+    return [match.group(1) for match in map(ROW_ID.match, text.splitlines()) if match]
+
+
+def pending_row_findings(gathered, folder, files, gathered_rows, added_to_gathered, is_row_id):
+    """Check 20 on one folder of rows waiting for a release, on plain data.
+
+    `gathered`: the file the release gathers them into; `files`: {name: text}
+    of the folder, README.md included; `gathered_rows`: the row numbers that
+    file holds; `added_to_gathered`: those this branch added to it;
+    `is_row_id`: whether a number is of the kind the folder holds. Returns
+    problem strings.
+    """
+    problems = []
+    seen = {}
+    for name, text in sorted(files.items()):
+        where = "%s/%s" % (folder, name)
+        if name == "README.md":
+            continue
+        if not LOG_NAME.match(name):
+            problems.append("%s is not named like a log entry, YYYY-MM-DD-HHMM-<slug>.md" % where)
+        found = row_ids(text)
+        if not found:
+            problems.append("%s holds no row" % where)
+        for item in found:
+            if not is_row_id(item):
+                problems.append("%s: row %s does not belong in %s/" % (where, item, folder))
+            if item in seen:
+                problems.append("%s: row %s is also in %s/%s" % (where, item, folder, seen[item]))
+            elif item in gathered_rows:
+                problems.append("%s: row %s is also in %s; to change a gathered row, edit it there"
+                                % (where, item, gathered))
+            seen.setdefault(item, name)
+    if added_to_gathered:
+        problems.append(
+            "%s: this branch adds row(s) %s; put them in a file of %s/ named like your log entry "
+            "instead (%s/README.md)"
+            % (gathered, ", ".join(sorted(added_to_gathered, key=id_sort_key)), folder, folder))
+    return problems
+
+
+def merge_conflicts(output):
+    """The paths `git merge-tree --write-tree --name-only` names as
+    conflicted: the lines after the tree's ID, up to the first empty line."""
+    paths = []
+    for line in output.splitlines()[1:]:
+        if not line.strip():
+            break
+        paths.append(line.strip())
+    return paths
+
+
+def merge_findings(conflicts, union_both):
+    """Check 21, on plain data. `conflicts`: {other: [paths]} that merging
+    `other` into this branch would conflict in; `union_both`: {other:
+    [paths]} of merge=union files both sides changed. `other` is the default
+    branch's remote name or an open branch. Returns warning strings."""
+    def shown(paths):
+        return ", ".join(paths[:5]) + (" and %d more" % (len(paths) - 5) if len(paths) > 5 else "")
+
+    warnings = []
+    for other, paths in sorted(conflicts.items()):
+        if paths:
+            warnings.append("merging %s into this branch conflicts in %s: whichever merges second "
+                            "merges the default branch and settles these by hand" % (other, shown(paths)))
+    for other, paths in sorted(union_both.items()):
+        if paths:
+            warnings.append("%s and this branch both change %s, which git joins and GitHub's merge "
+                            "does not: merge the default branch here before asking for a merge"
+                            % (other, shown(paths)))
+    return warnings
+
+
 def other_open_branches(open_branches, here, merged_here):
     """Check 15: the open branches whose numbers are another branch's.
 
@@ -946,6 +1033,7 @@ def check_index(failures):
 
 def scanned_files():
     files = tracked_and_new_files(CONTEXT + "/") + tracked_and_new_files("design/")
+    files += tracked_and_new_files(DECISIONS_DIR + "/")
     files += [name for name in ("AGENTS.md", "CLAUDE.md", SPEC_FILE, DECISIONS_FILE)
               if os.path.exists(name)]
     return [path for path in files if path not in ID_SCAN_SKIP and is_text(path)]
@@ -997,21 +1085,47 @@ def open_question_files(ref=None, with_readme=False):
     return files
 
 
+def folder_files(folder, ref=None):
+    """{file name: text} of the Markdown files of `folder`, in the working
+    tree or on `ref`; a name is relative to the folder."""
+    prefix = folder + "/"
+    if ref is None:
+        paths = [path for path in tracked_and_new_files(prefix) if os.path.exists(path)]
+        return {path[len(prefix):]: read(path) for path in paths if path.endswith(".md")}
+    listing = git("ls-tree", "-r", "--name-only", ref, prefix, check=False)
+    return {path[len(prefix):]: git("show", "%s:%s" % (ref, path), check=False)
+            for path in listing.splitlines() if path.endswith(".md")}
+
+
+def answered_rows(ref=None):
+    """The answered questions: the rows of questions-answered.md and of the
+    files of context/questions-answered/ that wait for a release."""
+    if ref is None:
+        text = read(ANSWERED_FILE) if os.path.exists(ANSWERED_FILE) else ""
+    else:
+        text = git("show", "%s:%s" % (ref, ANSWERED_FILE), check=False)
+    rows = question_rows(text)
+    for name, content in folder_files(ANSWERED_DIR, ref).items():
+        if name != "README.md":
+            rows |= question_rows(content)
+    return rows
+
+
 def check_question_rows(failures):
     """Check 5: every question mentioned has a row, open or answered."""
-    home_rows = question_rows(read(ANSWERED_FILE)) if os.path.exists(ANSWERED_FILE) else set()
+    home_rows = answered_rows()
     for text in open_question_files().values():
         home_rows |= question_rows(text)
     for path in scanned_files():
         for item in missing_question_rows(read(path), home_rows):
-            failures.append("(5) %s mentions %s, which has no row in %s/ or %s"
-                            % (path, item, QUESTIONS_DIR, ANSWERED_FILE))
+            failures.append("(5) %s mentions %s, which has no row in %s/, %s or %s/"
+                            % (path, item, QUESTIONS_DIR, ANSWERED_FILE, ANSWERED_DIR))
 
 
 def check_open_questions(failures):
     """Check 19."""
     explainer = read(QUESTIONS_FILE) if os.path.exists(QUESTIONS_FILE) else ""
-    answered = question_rows(read(ANSWERED_FILE)) if os.path.exists(ANSWERED_FILE) else set()
+    answered = answered_rows()
     files = open_question_files(with_readme=True)
     for problem in open_question_findings(files, explainer, answered):
         failures.append("(19) " + problem)
@@ -1225,8 +1339,10 @@ def numbered_rows_at(ref):
             return read(path) if os.path.exists(path) else ""
         return git("show", "%s:%s" % (ref, path), check=False)
     rows = rows_with_letters(text(DECISIONS_FILE) or text(SPEC_FILE), "A")
-    for path in (QUESTIONS_FILE, ANSWERED_FILE):
-        rows |= question_rows(text(path))
+    for name, content in folder_files(DECISIONS_DIR, ref).items():
+        if name != "README.md":
+            rows |= rows_with_letters(content, "A")
+    rows |= question_rows(text(QUESTIONS_FILE)) | answered_rows(ref)
     for content in open_question_files(ref).values():
         rows |= question_rows(content)
     return rows
@@ -1320,6 +1436,49 @@ def check_sim(default_branch, default_remote, warnings):
     warnings.extend("(17) " + item for item in sim_findings((own_text, own), others))
 
 
+def check_pending_rows(default_branch, default_remote, failures):
+    """Check 20."""
+    here = current_branch()
+    base = git("merge-base", default_remote, "HEAD", check=False).strip()
+    exempt = here == default_branch or here.startswith("release-") or not base
+    is_question = lambda item: bool(QUESTION_ID.fullmatch(item))  # noqa: E731
+    for gathered, folder, is_row_id in (
+            (DECISIONS_FILE, DECISIONS_DIR, lambda item: bool(DECISION_ID.match(item))),
+            (ANSWERED_FILE, ANSWERED_DIR, is_question)):
+        now = set(row_ids(read(gathered))) if os.path.exists(gathered) else set()
+        added = set()
+        if not exempt:
+            added = now - set(row_ids(git("show", "%s:%s" % (base, gathered), check=False)))
+        for problem in pending_row_findings(gathered, folder, folder_files(folder), now, added, is_row_id):
+            failures.append("(20) " + problem)
+
+
+def check_merges(default_branch, default_remote, warnings):
+    """Check 21."""
+    here = current_branch()
+    if here == default_branch:
+        return
+    others = {default_remote: default_remote}
+    for branch, (ref, _text) in open_work(default_branch, default_remote, False).items():
+        if branch != here and not is_ancestor(ref):
+            others[branch] = ref
+    mine = changed_files("HEAD", default_remote)
+    conflicts, union_both = {}, {}
+    for name, ref in others.items():
+        result = subprocess.run(["git", "merge-tree", "--write-tree", "--name-only", "HEAD", ref],
+                                capture_output=True, text=True, check=False)
+        if result.returncode == 1:
+            # Of another branch, only what this branch changed: the rest is
+            # between that branch and the default branch.
+            conflicts[name] = [path for path in merge_conflicts(result.stdout)
+                               if name == default_remote or path in mine]
+        if name == default_remote:
+            base = git("merge-base", ref, "HEAD", check=False).strip()
+            theirs = set(git("diff", "--name-only", base, ref, check=False).split()) if base else set()
+            union_both[name] = sorted(mine & theirs & set(UNION_FILES))
+    warnings.extend("(21) " + item for item in merge_findings(conflicts, union_both))
+
+
 def branches_in_flight(default_branch, default_remote):
     lines = []
     out = git("for-each-ref", "--format=%(refname:short)", "refs/remotes/origin",
@@ -1367,6 +1526,8 @@ def main():
     check_sim(default_branch, default_remote, warnings)
     check_patch_notes(default_branch, default_remote, failures)
     check_open_questions(failures)
+    check_pending_rows(default_branch, default_remote, failures)
+    check_merges(default_branch, default_remote, warnings)
 
     print("Unmerged remote branches (as of the last fetch):")
     in_flight = branches_in_flight(default_branch, default_remote)

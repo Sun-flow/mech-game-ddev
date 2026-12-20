@@ -78,12 +78,11 @@ The old agent setup in `.claude/` was retired on 2026-12-09 (brief B3.4); `.clau
 Several branches are open at once, and each merge must leave the others mergeable. treemom's choices of 2026-12-13 ([decision note](decisions/2026-12-13-merge-conflicts.md)):
 
 - **No shared cell that every branch rewrites.** `status.md` holds no count that changes on each branch, such as the test gate's; a branch records its own counts in its log entry, under Verified.
-- **Patch notes are written at release** from one file per branch in `patch-notes/` (check 18; [decision note](decisions/2026-12-19-patch-notes-at-release.md)).
-  No branch re-dates a `status.md` item it only saw true.
-- **Files that only gain rows merge themselves.** `.gitattributes` marks `PATCH_NOTES.md`, `SPECS-decisions.md`, `context/questions-answered.md` and `context/brief.md` `merge=union`: when a session merges `main` into its branch, git keeps both sides' new lines.
-  Add lines at the end of their table or section, one row per line.
-  An existing row edited next to another branch's new rows can come back twice, old and new: check 14 fails on a row number, row or heading that appears twice, and the session keeps the right one by hand.
-  GitHub's own merge does not use this setting, so merge `main` into the branch before asking for a merge.
+- **Rows are gathered at release** from one file per branch, named like its log entry: patch notes in `patch-notes/` (check 18; [decision note](decisions/2026-12-19-patch-notes-at-release.md)), decision rows in `SPECS-decisions/` and answered questions in `context/questions-answered/` (check 20; [decision note](decisions/2026-12-20-rows-gathered-at-release.md)).
+  No branch adds a row to the gathered file, and none re-dates a `status.md` item it only saw true.
+- **`merge=union`** (`.gitattributes`) still joins both sides' lines in `context/brief.md` and in a gathered file when `main` is merged into a branch; check 14 fails on a row or heading that came back twice.
+  GitHub's own merge ignores the setting.
+- **Check 21 warns of a merge that would conflict,** with `main` or with another open branch, naming the files; it merges nothing.
 - **An index that can be worked out is printed, not kept.** The spec's index by source is `python3 context/spec_index.py`.
 - **Open questions have one file per package or branch** in [open-questions/](open-questions/README.md), and a package's are numbered by it, as in `P52.1` (check 19; [decision note](decisions/2026-12-20-open-questions-per-package.md)).
 - **Other numbers are claimed in the work file.** A branch that adds decision rows (`A`), or questions (`Q`) for work that is not a package, lists them in its `Numbers:` line before writing them, taking the next free numbers after every claim on other open branches.
@@ -119,7 +118,7 @@ Reference games and the old code are evidence for design notes, never rules.
 | --- | --- |
 | What treemom asked for, in treemom's words | [brief.md](brief.md) |
 | A requirement and how it is checked | [definition-of-done.md](definition-of-done.md) |
-| Something unclear, with a default | a row in its package's or branch's file of [open-questions/](open-questions/README.md); once answered, the row moves to [questions-answered.md](questions-answered.md) |
+| Something unclear, with a default | a row in its package's or branch's file of [open-questions/](open-questions/README.md); once answered, the row moves to the branch's file of [questions-answered/](questions-answered/README.md) |
 | An answer or choice from treemom | a note in [decisions/](decisions/README.md) |
 | What the old repository contains, and old lessons | [legacy.md](legacy.md) |
 | Which tests cover each kept legacy row | [legacy-coverage.md](legacy-coverage.md) |

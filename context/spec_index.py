@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Print the index by source of the spec's decisions table.
 
-The decisions table (`SPECS-decisions.md`, section 3 of `SPECS.md`) names,
+The decisions table (`SPECS-decisions.md`, section 3 of `SPECS.md`, with
+the rows that wait for a release in the files of `SPECS-decisions/`) names,
 in its Source column, the questions (Q, or a package question written
 P<package>.<n>), legacy rows (L) and design rows (D) each decision comes
 from. This prints the other direction: each source with the decisions that
@@ -20,6 +21,7 @@ import subprocess
 import sys
 
 TABLE_FILE = "SPECS-decisions.md"
+PENDING_DIR = "SPECS-decisions"
 ROW = re.compile(r"^\|\s*(A\d+)\s*\|")
 SOURCE_ID = re.compile(r"\b([QLD])(\d+)\b")
 SOURCE_RANGE = re.compile(r"\b([QLD])(\d+)\s*(?:-|–|to)\s*([QLD])(\d+)\b")
@@ -87,11 +89,24 @@ def format_index(index, only=None):
     return "\n".join(lines)
 
 
+def table_text(top):
+    """The decisions table and the rows waiting in `SPECS-decisions/`."""
+    paths = [os.path.join(top, TABLE_FILE)]
+    folder = os.path.join(top, PENDING_DIR)
+    if os.path.isdir(folder):
+        paths += [os.path.join(folder, name) for name in sorted(os.listdir(folder))
+                  if name.endswith(".md") and name != "README.md"]
+    texts = []
+    for path in paths:
+        with open(path, encoding="utf-8") as handle:
+            texts.append(handle.read())
+    return "\n".join(texts)
+
+
 def main(argv):
     top = subprocess.run(["git", "rev-parse", "--show-toplevel"],
                          capture_output=True, text=True, check=True).stdout.strip()
-    with open(os.path.join(top, TABLE_FILE), encoding="utf-8") as handle:
-        index = build_index(handle.read())
+    index = build_index(table_text(top))
     only = None
     if argv:
         only = set()
