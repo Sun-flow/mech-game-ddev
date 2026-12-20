@@ -234,9 +234,22 @@ fn stat_block(
                     ),
                     egui::Vec2::splat(super::icons::ICON_POINTS),
                 );
-                super::icons::paint(&painter, icon, stat.stat, text_colour);
+                // DPS carries its letters where an icon would stand
+                // (A171).
+                let label = if stat.stat == super::icons::Stat::Dps {
+                    painter.text(
+                        egui::pos2(cell_left, cell_top + 2.0),
+                        Align2::LEFT_TOP,
+                        stat.name,
+                        small.clone(),
+                        muted,
+                    )
+                } else {
+                    super::icons::paint(&painter, icon, stat.stat, text_colour);
+                    icon
+                };
                 let shown = painter.text(
-                    egui::pos2(icon.right() + ITEM_SPACING_POINTS / 2.0, cell_top),
+                    egui::pos2(label.right() + ITEM_SPACING_POINTS / 2.0, cell_top),
                     Align2::LEFT_TOP,
                     stat.value,
                     body.clone(),

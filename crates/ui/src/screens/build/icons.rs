@@ -23,6 +23,10 @@ pub(crate) enum Stat {
     MoveSpeed,
     /// A shield.
     Armour,
+    /// Damage per second: the letters "DPS" in place of an icon (A171).
+    Dps,
+    /// A dot with two short lines trailing it (A172).
+    ProjectileSpeed,
     /// A dashed circle crossed out.
     MinRange,
     /// A burst.
@@ -104,6 +108,13 @@ pub(super) fn paint(painter: &Painter, rect: Rect, stat: Stat, ink: Color32) {
                 at(0.14, 0.22),
             ];
             painter.add(Shape::closed_line(outline, stroke));
+        }
+        // The letters are text, which the box and the stat block write.
+        Stat::Dps => {}
+        Stat::ProjectileSpeed => {
+            painter.circle_filled(at(0.74, 0.5), side * 0.2, ink);
+            painter.line_segment([at(0.06, 0.34), at(0.46, 0.34)], stroke);
+            painter.line_segment([at(0.06, 0.66), at(0.46, 0.66)], stroke);
         }
         Stat::MinRange => {
             dashed_circle(painter, centre, side * 0.42, stroke);

@@ -961,7 +961,7 @@ texts! {
     /// Health bars.
     pub(crate) const HEALTH_ALWAYS: TextEntry = entry("settings.health_bars.always", "Always");
     /// Health bars.
-    pub(crate) const HEALTH_DAMAGED: TextEntry = entry("settings.health_bars.damaged", "When damaged");
+    pub(crate) const HEALTH_IMPAIRED: TextEntry = entry("settings.health_bars.impaired", "Impaired");
     /// Health bars.
     pub(crate) const HEALTH_NEVER: TextEntry = entry("settings.health_bars.never", "Never");
 
