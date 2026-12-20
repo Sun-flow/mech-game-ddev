@@ -39,7 +39,7 @@ pub use stats::effective_stats_at_level;
 pub use stats::stats_at_level;
 pub use stats::stats_with_techs;
 pub use stats::tech_levels;
-pub(crate) use stats::techs_of_kind;
+pub use stats::techs_of_kind;
 pub use tick::BattleStatus;
 pub(crate) use tick::Death;
 pub use tick::TickFrame;

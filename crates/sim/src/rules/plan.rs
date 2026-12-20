@@ -2,7 +2,7 @@
 //! R8.24).
 
 use super::experience::{LevelledPack, check_levels, levels_cost};
-use super::{MatchState, OwnedTech, PlacedPack, PlayerState, is_banned, tech_cost};
+use super::{MatchState, OwnedTech, PlacedPack, PlayerState, is_banned, techs_cost};
 use crate::data::{Tech, UnitKind, WallLayoutId, layout, pack, wall_layout};
 use crate::field::blocked_rect;
 use crate::num::{Fx, PackId, Rect, Slot, UnitId, Vec2};
@@ -350,7 +350,7 @@ fn gold_after_buying(
     bought_levels: &[UnitId],
 ) -> Option<u32> {
     let cost = packs_cost(bought_kinds)?
-        .checked_add(techs_cost(player, bought_techs)?)?
+        .checked_add(techs_cost(&player.techs, bought_techs)?)?
         .checked_add(levels_cost(player, bought_levels)?)?;
     player.gold.checked_sub(cost)
 }
@@ -361,24 +361,6 @@ fn packs_cost(kinds: &[UnitKind]) -> Option<u32> {
     kinds
         .iter()
         .try_fold(0u32, |cost, &kind| cost.checked_add(pack(kind).cost))
-}
-
-/// R8.22 step 4: the summed cost of the plan's techs, each priced by how
-/// many techs and tech levels the player then owns for its kind: those of
-/// earlier rounds and those before it in the plan, each purchase counted. `None` when the sum does not fit.
-fn techs_cost(player: &PlayerState, bought: &[OwnedTech]) -> Option<u32> {
-    let mut cost = 0u32;
-    for (index, tech) in bought.iter().enumerate() {
-        let owned_for_kind = player
-            .techs
-            .iter()
-            .chain(bought.iter().take(index))
-            .filter(|owned| owned.kind == tech.kind)
-            .count();
-        let owned_for_kind = u32::try_from(owned_for_kind).unwrap_or(u32::MAX);
-        cost = cost.checked_add(tech_cost(owned_for_kind))?;
-    }
-    Some(cost)
 }
 
 /// R8.24: the box of a pack: the rectangle centred on `centre` with the width

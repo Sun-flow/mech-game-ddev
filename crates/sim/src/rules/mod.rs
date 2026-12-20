@@ -20,6 +20,7 @@ pub use bans::validate_ban_list_up_to;
 pub use economy::army_value;
 pub use economy::begin_round;
 pub use economy::tech_cost;
+pub use economy::techs_cost;
 pub use experience::can_level;
 pub use experience::kill_experience;
 pub use experience::level_threshold;
