@@ -8,7 +8,7 @@ mod common;
 
 use common::{
     CANNOT_READ, VERSION, battle_of, duel_file, fight, file_plan, file_plan_bytes, harness,
-    life_points, round_1_plan, round_2_plan, state_after_round_1_plans, stdout_of,
+    life_points, round_1_plan, round_2_plan, state_after_round_1_plans, stdout_of, usage_of,
     write_match_file, write_temp,
 };
 use protocol::StateDigest;
@@ -451,10 +451,7 @@ fn section_13_1_run_and_verify_with_other_arguments_give_the_usage_and_status_2(
         &["verify", "a", "b"],
     ];
     for args in cases {
-        let output = harness(args);
-        assert_eq!(output.status.code(), Some(2), "{args:?}");
-        assert!(output.stdout.is_empty());
-        let usage = String::from_utf8_lossy(&output.stderr);
+        let usage = usage_of(args);
         assert!(usage.contains("mech-harness run FILE"), "{usage}");
         assert!(usage.contains("mech-harness verify FILE"), "{usage}");
     }

@@ -65,27 +65,30 @@ enum Run {
     Steps,
 }
 
+impl Bench {
+    /// Every benchmark with the word that asks for it, in the order a run
+    /// without an argument takes them: section 16.9, "with no argument runs
+    /// them after the others".
+    const ALL: [(Bench, &'static str); 5] = [
+        (Bench::Duel2000, "duel-2000"),
+        (Bench::Ffa5000, "ffa-5000"),
+        (Bench::Field, "field"),
+        (Bench::Ffa4_3000, "ffa4-3000"),
+        (Bench::Rr8_4000, "rr8-4000"),
+    ];
+}
+
 /// What the arguments ask for, or `None` when they are not understood.
 fn parse(args: &[String]) -> Option<Run> {
-    let budgets = |benches: &[Bench]| Some(Run::Budgets(benches.to_vec()));
     match args {
-        // Section 16.9: "with no argument runs them after the others".
-        [] => budgets(&[
-            Bench::Duel2000,
-            Bench::Ffa5000,
-            Bench::Field,
-            Bench::Ffa4_3000,
-            Bench::Rr8_4000,
-        ]),
-        [one] => match one.as_str() {
-            "duel-2000" => budgets(&[Bench::Duel2000]),
-            "ffa-5000" => budgets(&[Bench::Ffa5000]),
-            "field" => budgets(&[Bench::Field]),
-            "ffa4-3000" => budgets(&[Bench::Ffa4_3000]),
-            "rr8-4000" => budgets(&[Bench::Rr8_4000]),
-            "steps" => Some(Run::Steps),
-            _ => None,
-        },
+        [] => Some(Run::Budgets(
+            Bench::ALL.iter().map(|(bench, _)| *bench).collect(),
+        )),
+        [one] if one == "steps" => Some(Run::Steps),
+        [one] => Bench::ALL
+            .iter()
+            .find(|(_, word)| word == one)
+            .map(|(bench, _)| Run::Budgets(vec![*bench])),
         _ => None,
     }
 }
@@ -117,6 +120,55 @@ enum Held {
     /// Budgets 11 to 13 are "second-milestone budgets" (section 16.9):
     /// going over one fails the run, as a first-milestone limit does (Q317).
     Second,
+}
+
+/// One row of the budget table of section 9.3 or 16.9.
+struct Budget {
+    /// Its number in the table.
+    number: u8,
+    /// Its limit, in milliseconds.
+    limit_ms: u64,
+    /// Which milestone holds it to its limit.
+    held: Held,
+}
+
+/// Budget 1: a tick of `duel-2000`, on average.
+const DUEL_TICK_AVERAGE: Budget = Budget::new(1, 8, Held::First);
+/// Budget 2: the slowest tick of `duel-2000`.
+const DUEL_TICK_SLOWEST: Budget = Budget::new(2, 16, Held::First);
+/// Budget 3: a tick of `ffa-5000`, on average.
+const FFA_TICK_AVERAGE: Budget = Budget::new(3, 20, Held::Later);
+/// Budget 4: the state digest of `duel-2000`.
+const DUEL_DIGEST: Budget = Budget::new(4, 2, Held::First);
+/// Budget 10: one team's field rebuild on `duel-2000`.
+const DUEL_FIELD: Budget = Budget::new(10, 3, Held::First);
+/// Budget 11: a tick of `ffa4-3000`, on average.
+const FFA4_TICK_AVERAGE: Budget = Budget::new(11, 12, Held::Second);
+/// Budget 12: the slowest tick of `ffa4-3000`.
+const FFA4_TICK_SLOWEST: Budget = Budget::new(12, 24, Held::Second);
+/// Budget 13: one step of every board of `rr8-4000`, on average.
+const RR8_TICK_AVERAGE: Budget = Budget::new(13, 12, Held::Second);
+
+impl Budget {
+    const fn new(number: u8, limit_ms: u64, held: Held) -> Budget {
+        Budget {
+            number,
+            limit_ms,
+            held,
+        }
+    }
+
+    /// This budget measured as `value`; `name` says what was measured, and
+    /// on what.
+    fn measured(&self, name: String, value: Duration) -> Measurement {
+        Measurement {
+            budget: self.number,
+            name,
+            value,
+            limit: Duration::from_millis(self.limit_ms),
+            held: self.held,
+        }
+    }
 }
 
 impl Measurement {
@@ -172,35 +224,119 @@ struct TickTimes {
     slowest: Duration,
 }
 
+impl TickTimes {
+    /// `budget` measured as the average tick of the scenario `on`.
+    fn average_for(&self, budget: &Budget, on: &str) -> Measurement {
+        let name = format!("{on}: tick, average of {}", self.count);
+        budget.measured(name, self.average)
+    }
+
+    /// `budget` measured as the slowest tick of the scenario `on`.
+    fn slowest_for(&self, budget: &Budget, on: &str) -> Measurement {
+        budget.measured(format!("{on}: tick, slowest"), self.slowest)
+    }
+}
+
+/// The ticks timed so far in a run.
+#[derive(Default)]
+struct Timed {
+    /// How many.
+    count: u32,
+    /// The time they took together.
+    total: Duration,
+    /// The slowest one.
+    slowest: Duration,
+}
+
+impl Timed {
+    /// Times `tick` as one more tick, and gives what it returned.
+    fn time<T>(&mut self, tick: impl FnOnce() -> T) -> T {
+        let start = Instant::now();
+        let out = tick();
+        let took = start.elapsed();
+        self.count += 1;
+        self.total += took;
+        self.slowest = self.slowest.max(took);
+        out
+    }
+
+    /// The count, the average and the slowest of the ticks timed.
+    fn times(&self) -> TickTimes {
+        TickTimes {
+            count: self.count,
+            average: self.total.checked_div(self.count).unwrap_or_default(),
+            slowest: self.slowest,
+        }
+    }
+}
+
+/// A battle being run, with the working memory of its ticks.
+struct Running {
+    state: sim::BattleState,
+    frame: TickFrame,
+    /// Whether its last tick ended it.
+    over: bool,
+}
+
+impl Running {
+    /// The battle of `scenario` at tick 0.
+    fn new(scenario: &Scenario) -> Running {
+        Running {
+            state: scenario.state.clone(),
+            frame: TickFrame::default(),
+            over: false,
+        }
+    }
+
+    /// Section 9.3: the battle of `scenario` after [`WARM_UP_TICKS`] ticks,
+    /// which are not timed and do not count towards the scenario's run.
+    fn warmed_up(scenario: &Scenario) -> Running {
+        let mut battle = Running::new(scenario);
+        warm_up(std::slice::from_mut(&mut battle));
+        battle
+    }
+
+    /// One tick.
+    fn step(&mut self) -> BattleStatus {
+        let status = step(&mut self.state, &mut self.frame);
+        self.over = status == BattleStatus::Over;
+        status
+    }
+
+    /// One tick, with `hook` called after each of its parts (section 6.6).
+    fn step_with(&mut self, hook: impl FnMut(TickPart)) -> BattleStatus {
+        let status = step_with(&mut self.state, &mut self.frame, hook);
+        self.over = status == BattleStatus::Over;
+        status
+    }
+}
+
+/// One step of every battle that is not over, in order.
+fn step_each(battles: &mut [Running]) {
+    for battle in battles.iter_mut().filter(|battle| !battle.over) {
+        battle.step();
+    }
+}
+
+/// Section 9.3: the [`WARM_UP_TICKS`] ticks run before timing starts, for
+/// every battle that is not over by then.
+fn warm_up(battles: &mut [Running]) {
+    for _ in 0..WARM_UP_TICKS {
+        step_each(battles);
+    }
+}
+
 /// Section 9.3: runs [`WARM_UP_TICKS`] untimed ticks of `scenario`, then
 /// times every tick of its run (`scenario.ticks`, or until the battle ends).
 fn time_ticks(scenario: &Scenario) -> TickTimes {
-    let mut state = scenario.state.clone();
-    let mut frame = TickFrame::default();
-    for _ in 0..WARM_UP_TICKS {
-        if step(&mut state, &mut frame) == BattleStatus::Over {
+    let mut battle = Running::warmed_up(scenario);
+    let mut timed = Timed::default();
+    while timed.count < scenario.ticks {
+        if timed.time(|| battle.step()) == BattleStatus::Over {
             break;
         }
     }
-    let mut count = 0u32;
-    let mut total = Duration::ZERO;
-    let mut slowest = Duration::ZERO;
-    while count < scenario.ticks {
-        let start = Instant::now();
-        let status = step(&mut state, &mut frame);
-        let took = start.elapsed();
-        count += 1;
-        total += took;
-        slowest = slowest.max(took);
-        if status == BattleStatus::Over {
-            break;
-        }
-    }
-    TickTimes {
-        count,
-        average: total.checked_div(count).unwrap_or_default(),
-        slowest,
-    }
+    timed.times()
 }
 
 /// Section 16.9, budget 13: "a tick is one step of every board that is not
@@ -208,41 +344,15 @@ fn time_ticks(scenario: &Scenario) -> TickTimes {
 /// not timed come first". The run lasts the boards' ticks, or until every
 /// board is over.
 fn time_board_ticks(boards: &[Scenario]) -> TickTimes {
-    let mut states: Vec<(BattleStateOf, bool)> = boards
-        .iter()
-        .map(|board| ((board.state.clone(), TickFrame::default()), false))
-        .collect();
     let limit = boards.iter().map(|board| board.ticks).max().unwrap_or(0);
-    let step_all = |states: &mut Vec<(BattleStateOf, bool)>| {
-        for ((state, frame), over) in states.iter_mut() {
-            if !*over {
-                *over = step(state, frame) == BattleStatus::Over;
-            }
-        }
-    };
-    for _ in 0..WARM_UP_TICKS {
-        step_all(&mut states);
+    let mut boards: Vec<Running> = boards.iter().map(Running::new).collect();
+    warm_up(&mut boards);
+    let mut timed = Timed::default();
+    while timed.count < limit && boards.iter().any(|board| !board.over) {
+        timed.time(|| step_each(&mut boards));
     }
-    let mut count = 0u32;
-    let mut total = Duration::ZERO;
-    let mut slowest = Duration::ZERO;
-    while count < limit && states.iter().any(|(_, over)| !over) {
-        let start = Instant::now();
-        step_all(&mut states);
-        let took = start.elapsed();
-        count += 1;
-        total += took;
-        slowest = slowest.max(took);
-    }
-    TickTimes {
-        count,
-        average: total.checked_div(count).unwrap_or_default(),
-        slowest,
-    }
+    timed.times()
 }
-
-/// A board's battle with the working memory of its ticks.
-type BattleStateOf = (sim::BattleState, TickFrame);
 
 /// The scenarios of `mech-bench steps`, in the order it runs them.
 const STEPS_SCENARIOS: [&str; 2] = ["duel-2000", "ffa-5000"];
@@ -287,18 +397,12 @@ struct StepTimes {
 /// Section 9.3: runs [`WARM_UP_TICKS`] untimed ticks of `scenario`, then
 /// times each part of every tick of its run through the tick's hook.
 fn time_steps(scenario: &Scenario) -> StepTimes {
-    let mut state = scenario.state.clone();
-    let mut frame = TickFrame::default();
-    for _ in 0..WARM_UP_TICKS {
-        if step(&mut state, &mut frame) == BattleStatus::Over {
-            break;
-        }
-    }
+    let mut battle = Running::warmed_up(scenario);
     let mut ticks = 0u32;
     let mut totals_ns = [0u64; TickPart::ALL.len()];
     while ticks < scenario.ticks {
         let mut last = Instant::now();
-        let status = step_with(&mut state, &mut frame, |part| {
+        let status = battle.step_with(|part| {
             let now = Instant::now();
             let took = u64::try_from(now.duration_since(last).as_nanos()).unwrap_or(u64::MAX);
             let total = &mut totals_ns[part_index(part)];
@@ -394,134 +498,90 @@ fn run_steps() -> bool {
     true
 }
 
-/// Budget 4: the median of [`REPEATS`] digests of the tick-0 state of
-/// `scenario`, each the canonical bytes (R6.26) and their hash (R6.27).
-fn time_digest(scenario: &Scenario) -> Duration {
-    let mut bytes = Vec::new();
+/// Section 9.3: the median time of [`REPEATS`] runs of `once`.
+fn median_of_repeats(mut once: impl FnMut()) -> Duration {
     let samples = (0..REPEATS)
         .map(|_| {
             let start = Instant::now();
-            black_box(battle_digest(&scenario.state, &mut bytes));
+            once();
             start.elapsed()
         })
         .collect();
     median(samples)
+}
+
+/// Budget 4: the median of [`REPEATS`] digests of the tick-0 state of
+/// `scenario`, each the canonical bytes (R6.26) and their hash (R6.27).
+fn time_digest(scenario: &Scenario) -> Duration {
+    let mut bytes = Vec::new();
+    median_of_repeats(|| {
+        black_box(battle_digest(&scenario.state, &mut bytes));
+    })
 }
 
 /// Budget 10: the median of [`REPEATS`] rebuilds of team 0's field on the
 /// tick-0 state of `scenario`.
 fn time_field(scenario: &Scenario) -> Duration {
     let mut state = scenario.state.clone();
-    let samples = (0..REPEATS)
-        .map(|_| {
-            let start = Instant::now();
-            rebuild_field(&mut state, TeamId(0));
-            black_box(&state.fields);
-            start.elapsed()
-        })
-        .collect();
-    median(samples)
+    median_of_repeats(|| {
+        rebuild_field(&mut state, TeamId(0));
+        black_box(&state.fields);
+    })
 }
 
-/// Builds a scenario that `sim` lists.
-fn scenario(name: &str) -> Option<Scenario> {
-    let built = scenario::build(name);
+/// What `sim` built for the scenario `name`; says so when it built nothing.
+fn built<T>(name: &str, built: Option<T>) -> Option<T> {
     if built.is_none() {
         eprintln!("mech-bench: sim has no scenario {name}");
     }
     built
 }
 
+/// Builds a scenario that `sim` lists.
+fn scenario(name: &str) -> Option<Scenario> {
+    built(name, scenario::build(name))
+}
+
 /// Runs one benchmark and returns its measurements, or `None` if its
 /// scenario cannot be built.
 fn run(bench: Bench) -> Option<Vec<Measurement>> {
-    let ms = Duration::from_millis;
     let measurements = match bench {
         Bench::Duel2000 => {
-            let duel = scenario("duel-2000")?;
+            let on = "duel-2000";
+            let duel = scenario(on)?;
             let digest = time_digest(&duel);
             let ticks = time_ticks(&duel);
+            let digest_name = format!("{on}: state digest at tick 0, median of {REPEATS}");
             vec![
-                Measurement {
-                    budget: 1,
-                    name: format!("duel-2000: tick, average of {}", ticks.count),
-                    value: ticks.average,
-                    limit: ms(8),
-                    held: Held::First,
-                },
-                Measurement {
-                    budget: 2,
-                    name: "duel-2000: tick, slowest".to_string(),
-                    value: ticks.slowest,
-                    limit: ms(16),
-                    held: Held::First,
-                },
-                Measurement {
-                    budget: 4,
-                    name: format!("duel-2000: state digest at tick 0, median of {REPEATS}"),
-                    value: digest,
-                    limit: ms(2),
-                    held: Held::First,
-                },
+                ticks.average_for(&DUEL_TICK_AVERAGE, on),
+                ticks.slowest_for(&DUEL_TICK_SLOWEST, on),
+                DUEL_DIGEST.measured(digest_name, digest),
             ]
         }
         Bench::Ffa5000 => {
-            let ffa = scenario("ffa-5000")?;
-            let ticks = time_ticks(&ffa);
-            vec![Measurement {
-                budget: 3,
-                name: format!("ffa-5000: tick, average of {}", ticks.count),
-                value: ticks.average,
-                limit: ms(20),
-                held: Held::Later,
-            }]
+            let on = "ffa-5000";
+            let ticks = time_ticks(&scenario(on)?);
+            vec![ticks.average_for(&FFA_TICK_AVERAGE, on)]
         }
         Bench::Field => {
-            let duel = scenario("duel-2000")?;
-            vec![Measurement {
-                budget: 10,
-                name: format!("duel-2000: team 0 field rebuild, median of {REPEATS}"),
-                value: time_field(&duel),
-                limit: ms(3),
-                held: Held::First,
-            }]
+            let on = "duel-2000";
+            let duel = scenario(on)?;
+            let name = format!("{on}: team 0 field rebuild, median of {REPEATS}");
+            vec![DUEL_FIELD.measured(name, time_field(&duel))]
         }
         Bench::Ffa4_3000 => {
-            let ffa = scenario("ffa4-3000")?;
-            let ticks = time_ticks(&ffa);
+            let on = "ffa4-3000";
+            let ticks = time_ticks(&scenario(on)?);
             vec![
-                Measurement {
-                    budget: 11,
-                    name: format!("ffa4-3000: tick, average of {}", ticks.count),
-                    value: ticks.average,
-                    limit: ms(12),
-                    held: Held::Second,
-                },
-                Measurement {
-                    budget: 12,
-                    name: "ffa4-3000: tick, slowest".to_string(),
-                    value: ticks.slowest,
-                    limit: ms(24),
-                    held: Held::Second,
-                },
+                ticks.average_for(&FFA4_TICK_AVERAGE, on),
+                ticks.slowest_for(&FFA4_TICK_SLOWEST, on),
             ]
         }
         Bench::Rr8_4000 => {
-            let Some(boards) = scenario::build_boards("rr8-4000") else {
-                eprintln!("mech-bench: sim has no scenario rr8-4000");
-                return None;
-            };
-            let ticks = time_board_ticks(&boards);
-            vec![Measurement {
-                budget: 13,
-                name: format!(
-                    "rr8-4000: one step of every board, average of {}",
-                    ticks.count
-                ),
-                value: ticks.average,
-                limit: ms(12),
-                held: Held::Second,
-            }]
+            let on = "rr8-4000";
+            let ticks = time_board_ticks(&built(on, scenario::build_boards(on))?);
+            let name = format!("{on}: one step of every board, average of {}", ticks.count);
+            vec![RR8_TICK_AVERAGE.measured(name, ticks.average)]
         }
     };
     Some(measurements)

@@ -11,7 +11,7 @@ mod common;
 use std::sync::Mutex;
 use std::thread;
 
-use common::harness;
+use common::{harness, usage_of};
 use protocol::hash::{state_digest, to_hex};
 use sim::scenario;
 use sim::state::{BattleStatus, TickFrame, step, write_state_bytes};
@@ -65,11 +65,7 @@ fn arguments_it_does_not_understand_print_the_usage_and_give_status_2() {
         &["scenario", "--lists"],
     ];
     for args in cases {
-        let output = harness(args);
-        assert_eq!(output.status.code(), Some(2), "mech-harness {args:?}");
-        assert!(output.stdout.is_empty(), "mech-harness {args:?}");
-        let usage = String::from_utf8_lossy(&output.stderr);
-        assert!(usage.contains("usage"), "mech-harness {args:?}: {usage}");
+        let usage = usage_of(args);
         assert!(usage.contains("mech-harness scenario NAME"));
     }
 }

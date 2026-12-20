@@ -14,8 +14,9 @@ use session::view::{HostingState, JoinState, OnlineView, Place, View};
 
 use super::*;
 use crate::base::access::harness::{
-    Driven, Fixture, Shown, check_screen, commands, driven_harness_from, focused_label, has_text,
-    menu_view, press, requests, screen_harness, small_targets, tab_cycle, unnamed_controls,
+    Driven, Fixture, Shown, check_screen, click_button, commands, driven_harness_from,
+    focused_label, has_text, menu_view, press, requests, screen_harness, small_targets, tab_cycle,
+    unnamed_controls,
 };
 use crate::base::access::text_table_problems;
 use crate::base::context::ScreenRequest;
@@ -58,11 +59,6 @@ fn named(name: &str) -> Fixture {
     let mut fixture = Fixture::default();
     fixture.settings.network.display_name = name.to_string();
     fixture
-}
-
-fn click(harness: &mut Harness<'_, Shown<Rec>>, label: &str) {
-    harness.get_by_role_and_label(Role::Button, label).click();
-    harness.run_ok();
 }
 
 /// The panel open, as after Join match with nothing on the clipboard.
@@ -176,9 +172,9 @@ fn section_10_2_the_menu() {
 fn section_10_2_host_play_and_quit() {
     let view = menu_view();
     let mut harness = harness(&view, named("Kestrel"), State::default());
-    click(&mut harness, "Host match");
-    click(&mut harness, "Play against the AI");
-    click(&mut harness, "Quit");
+    click_button(&mut harness, "Host match");
+    click_button(&mut harness, "Play against the AI");
+    click_button(&mut harness, "Quit");
     assert_eq!(
         commands(&harness),
         [
@@ -217,7 +213,7 @@ fn section_10_2_enter_activates() {
 fn section_10_2_settings_opens_over_the_menu() {
     let view = menu_view();
     let mut harness = harness(&view, Fixture::default(), State::default());
-    click(&mut harness, "Settings");
+    click_button(&mut harness, "Settings");
     assert_eq!(
         harness.state().requests,
         [ScreenRequest::Open(crate::Screen::Settings)]
@@ -230,7 +226,7 @@ fn section_10_2_settings_opens_over_the_menu() {
 fn section_10_2_replays_opens_the_replays_screen() {
     let view = menu_view();
     let mut harness = harness(&view, Fixture::default(), State::default());
-    click(&mut harness, "Replays");
+    click_button(&mut harness, "Replays");
     assert_eq!(
         harness.state().requests,
         [ScreenRequest::Open(crate::Screen::Replays)]
@@ -265,7 +261,7 @@ fn section_10_2_send_feedback_opens_the_form() {
             "Units",
         ]
     );
-    click(&mut harness, "Send feedback");
+    click_button(&mut harness, "Send feedback");
     assert_eq!(
         harness.state().requests,
         [ScreenRequest::Open(crate::Screen::Feedback)]
@@ -343,7 +339,7 @@ fn section_13_7_the_sandbox_button() {
     let mut fixture = Fixture::default();
     fixture.app.debug_tools = true;
     let mut harness = harness(&view, fixture, State::default());
-    click(&mut harness, "Sandbox");
+    click_button(&mut harness, "Sandbox");
     assert_eq!(
         harness.state().requests,
         [ScreenRequest::Open(crate::Screen::Sandbox)]
@@ -372,7 +368,7 @@ fn section_10_2_the_display_name_is_saved() {
         )]
     );
     // Hosting now uses the name in the field, which is being saved.
-    click(&mut harness, "Host match");
+    click_button(&mut harness, "Host match");
     assert_eq!(
         commands(&harness),
         [
@@ -429,7 +425,7 @@ fn section_10_2_the_message_line() {
     fixture.app.match_file_unreadable = true;
     let mut harness = harness(&view, fixture, State::default());
     assert!(has_text(&harness, "That match file could not be read."));
-    click(&mut harness, "Settings");
+    click_button(&mut harness, "Settings");
     assert!(requests(&harness).contains(&AppRequest::DismissNotice));
 }
 
@@ -446,7 +442,7 @@ fn section_10_2_hosting_failed_offers_retry() {
         &harness,
         "Could not start a session. Check your connection."
     ));
-    click(&mut harness, "Retry");
+    click_button(&mut harness, "Retry");
     assert_eq!(
         commands(&harness),
         [
@@ -466,7 +462,7 @@ fn section_7_3_host_match_is_one_action() {
         ..OnlineView::default()
     });
     let mut harness = harness(&view, Fixture::default(), State::default());
-    click(&mut harness, "Host match");
+    click_button(&mut harness, "Host match");
     assert!(commands(&harness).is_empty());
 }
 
@@ -484,7 +480,7 @@ fn section_10_2_a_copied_invite_fills_the_field() {
     let mut fixture = named("Halcyon");
     fixture.app.clipboard = Some(leaked(format!("  {code}\n")));
     let mut harness = harness(&view, fixture, State::default());
-    click(&mut harness, "Join match");
+    click_button(&mut harness, "Join match");
     assert_eq!(requests(&harness), [AppRequest::ReadClipboard]);
     for words in ["Invite code", "Paste", "Connect", "Cancel"] {
         assert!(has_text(&harness, words), "{words}");
@@ -514,7 +510,7 @@ fn section_10_2_otherwise_focus_is_in_the_field() {
     let mut fixture = named("Halcyon");
     fixture.app.clipboard = Some("a shopping list");
     let mut harness = harness(&view, fixture, State::default());
-    click(&mut harness, "Join match");
+    click_button(&mut harness, "Join match");
     assert_eq!(harness.state().state.state.invite, "");
     assert_eq!(focused_label(&harness).as_deref(), Some("Invite code"));
     harness
@@ -539,7 +535,7 @@ fn section_10_2_paste_fills_the_field() {
     let mut fixture = Fixture::default();
     fixture.app.clipboard = Some("not\u{7} a code");
     let mut harness = harness(&view, fixture, panel_open("", false));
-    click(&mut harness, "Paste");
+    click_button(&mut harness, "Paste");
     assert_eq!(requests(&harness), [AppRequest::ReadClipboard]);
     assert_eq!(harness.state().state.state.invite, "not a code");
 }
@@ -550,7 +546,7 @@ fn section_10_2_paste_fills_the_field() {
 fn section_10_2_cancel_closes_the_panel() {
     let view = menu_view();
     let mut harness = harness(&view, Fixture::default(), State::default());
-    click(&mut harness, "Join match");
+    click_button(&mut harness, "Join match");
     harness
         .get_by_role_and_label(Role::TextInput, "Invite code")
         .type_text("mg1kept");
@@ -559,9 +555,9 @@ fn section_10_2_cancel_closes_the_panel() {
     assert!(harness.state().state.state.join.is_none());
     assert_eq!(focused_label(&harness).as_deref(), Some("Join match"));
     assert!(commands(&harness).is_empty(), "nothing to cancel");
-    click(&mut harness, "Join match");
+    click_button(&mut harness, "Join match");
     assert_eq!(harness.state().state.state.invite, "mg1kept");
-    click(&mut harness, "Cancel");
+    click_button(&mut harness, "Cancel");
     assert!(harness.state().state.state.join.is_none());
 }
 
@@ -654,7 +650,7 @@ fn section_10_2_retry_until_the_field_is_edited() {
     harness.run_ok();
     assert!(has_text(&harness, "Connect"));
     assert!(!has_text(&harness, "Retry"));
-    click(&mut harness, "Connect");
+    click_button(&mut harness, "Connect");
     assert_eq!(
         commands(&harness),
         [Command::Join {

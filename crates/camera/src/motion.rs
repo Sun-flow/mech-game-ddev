@@ -4,7 +4,8 @@
 use std::f32::consts::TAU;
 
 use crate::projection::{
-    arena_fit, screen_to_world, side_fit, side_focus, start_rotation, view_centre, zone_fit,
+    arena_fit, centre_of, screen_to_world, side_fit, side_focus, start_rotation, view_centre,
+    zone_fit,
 };
 use crate::value::{
     Camera, CameraFrame, CameraInput, CameraSettings, Eased, Scene, ScreenPoint, ViewRect,
@@ -43,7 +44,7 @@ impl Camera {
     /// to their targets.
     pub fn start(scene: &Scene, view: ViewRect) -> Camera {
         Camera {
-            focus: settled(rect_centre(scene.zone)),
+            focus: settled(centre_of(scene.zone)),
             view_height: settled(zone_fit(scene, view)),
             rotation: settled(start_rotation(scene)),
             tilt: 0.0,
@@ -76,7 +77,7 @@ impl Camera {
     /// `camera.recentre`: shows the whole field: target focus on the centre
     /// of the arena, target view height at the arena fit, rotation unchanged.
     pub fn recentre(&mut self, scene: &Scene, view: ViewRect) {
-        self.focus.target = rect_centre(scene.arena);
+        self.focus.target = centre_of(scene.arena);
         self.view_height.target = arena_fit(scene, view);
     }
 
@@ -322,13 +323,6 @@ fn settled<T: Copy>(value: T) -> Eased<T> {
     Eased {
         current: value,
         target: value,
-    }
-}
-
-fn rect_centre(rectangle: WorldRect) -> WorldPoint {
-    WorldPoint {
-        x: (rectangle.min.x + rectangle.max.x) / 2.0,
-        y: (rectangle.min.y + rectangle.max.y) / 2.0,
     }
 }
 

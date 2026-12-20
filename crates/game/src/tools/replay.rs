@@ -28,10 +28,13 @@
 //! a round is shown, the pace, the screens and the charts. Nothing here
 //! panics on what the file holds (R5.5).
 //!
-//! The larger battles (section 16.9, "Replaying in the game"): a replay of
-//! a free-for-all shows the points the stepper works out (R16.3); a replay
-//! of a round robin runs every board of a round together, which
-//! `replay/boards.rs` holds, and shows them with the tabs from slot 0's
+//! Every round is shown as the boards it was fought on, whatever the mode,
+//! as the stepper hands them out: the one battle of a duel or a
+//! free-for-all, or a round robin's boards, which run together.
+//! `replay/boards.rs` holds a round's boards from their start to the Result
+//! screen. The larger battles (section 16.9, "Replaying in the game"): a
+//! replay of a free-for-all shows the points the stepper works out (R16.3);
+//! a replay of a round robin shows its boards with the tabs from slot 0's
 //! view (section 16.8). Game over shows the placings the file holds, and of
 //! how each player went out what a replay can know.
 
@@ -44,17 +47,17 @@ use protocol::match_file::{
 };
 use protocol::message::BattleSpeed;
 use session::Command;
-use session::match_flow::{BattlePacer, at_battle_start, damage_rows};
-use session::replay::{Counted, Stepper, stop_tick};
+use session::match_flow::at_battle_start;
+use session::replay::Stepper;
 use session::view::{
-    BattleView, Confirmation, DamageRow, GameOverView, MatchCheck, MatchEnd, MatchView, OnlineView,
-    OutHow, PhaseView, Place, PlayMode, PlayerView, ResultClock, ResultView, RoundBoards,
-    RoundCheck, RoundStatistics, RoundSummary, TickDigest, View, WentOut,
+    Confirmation, DamageRow, GameOverView, MatchCheck, MatchEnd, MatchView, OnlineView, OutHow,
+    PhaseView, Place, PlayMode, PlayerView, ResultClock, ResultView, RoundBoards, RoundCheck,
+    RoundStatistics, RoundSummary, TickDigest, View, WentOut,
 };
 use sim::rules::RoundResult;
-use sim::{BattleState, LayoutId, Slot, TeamId};
+use sim::{Slot, TeamId};
 
-use super::runner::{Advanced, Runner};
+use super::runner::Advanced;
 use super::views::{player_name, quiet_escape};
 
 mod boards;
@@ -127,10 +130,10 @@ pub struct Replay {
 /// Where the replay stands.
 #[derive(Debug)]
 enum Stage {
-    /// A battle on the Battle screen.
-    Battle(Box<Shown>),
-    /// The boards of a round-robin round on the Battle screen (R16.7).
-    Boards(Box<BoardsShown>),
+    /// The battles of a round on the Battle screen: the one battle of a
+    /// duel or a free-for-all, or the boards of a round robin's round
+    /// (R16.7).
+    Battle(Box<BoardsShown>),
     /// Its Result screen.
     Result(Box<Resulted>),
     /// Game over.
@@ -140,20 +143,16 @@ enum Stage {
     Broken,
 }
 
-/// A battle being shown.
-#[derive(Debug)]
-struct Shown {
-    round: u32,
-    attempt: FileAttempt,
-    runner: Runner,
-}
-
-/// The Result screen of a battle.
+/// The Result screen of a round.
 #[derive(Debug)]
 struct Resulted {
     round: u32,
     attempt: u8,
-    battle: BattleState,
+    /// Every board of the round in its final state, in board order, and
+    /// the index of the one in view, whose battle stays on the screen.
+    boards: Vec<BoardDone>,
+    shown: usize,
+    /// The result of the board in view.
     result: RoundResult,
     lp: Vec<LpChange>,
     /// The rows of "Damage this round" (UI10); `None` for a round that did
@@ -162,10 +161,6 @@ struct Resulted {
     /// In a free-for-all, every player's points before and after the round
     /// (R16.3); `None` in every other match.
     points: Option<Vec<PointsChange>>,
-    /// In a round robin, every board of the round in its final state, in
-    /// board order, and the index of the one in view; empty otherwise.
-    boards: Vec<BoardDone>,
-    shown: usize,
     confirmation: Confirmation,
     left_ms: u32,
 }
@@ -219,27 +214,13 @@ impl Replay {
         let speed = if self.paused { 0 } else { self.speed as u32 };
         match &mut self.stage {
             Stage::Battle(shown) => {
-                let stop_at = stop_tick(&shown.attempt);
-                let advanced = shown.runner.advance(
-                    elapsed_ms,
-                    speed,
-                    BattlePacer::MAX_TICKS_PER_FRAME,
-                    stop_at,
-                );
-                self.last_digest = Some(shown.runner.last_digest());
-                if shown.runner.is_done(stop_at) {
-                    self.end_battle();
-                }
-                advanced
-            }
-            Stage::Boards(shown) => {
                 let Some(stepper) = &self.stepper else {
                     return Advanced::default();
                 };
                 let advanced = shown.advance(stepper.state(), elapsed_ms, speed);
                 self.last_digest = shown.last_digest();
                 if shown.is_done() {
-                    self.end_boards();
+                    self.end_battle();
                 }
                 advanced
             }
@@ -281,19 +262,11 @@ impl Replay {
     pub fn view(&self) -> Option<View<'_>> {
         let stepper = self.stepper.as_ref()?;
         let phase = match &self.stage {
-            Stage::Battle(shown) => PhaseView::Battle(BattleView {
-                round: shown.round,
-                attempt: shown.attempt.attempt,
-                battle: shown.runner.battle(),
-                previous_positions: shown.runner.previous_positions(),
-                tick_fraction: shown.runner.tick_fraction(self.speed as u32),
-                speed_in_use: self.speed,
-            }),
-            Stage::Boards(shown) => PhaseView::Battle(shown.battle_view(self.speed)?),
+            Stage::Battle(shown) => PhaseView::Battle(shown.battle_view(self.speed)?),
             Stage::Result(resulted) => PhaseView::Result(ResultView {
                 round: resulted.round,
                 attempt: resulted.attempt,
-                battle: &resulted.battle,
+                battle: &resulted.boards.get(resulted.shown)?.battle,
                 result: &resulted.result,
                 lp: &resulted.lp,
                 points: resulted.points.as_deref(),
@@ -452,18 +425,7 @@ impl Replay {
             };
             // The stepper puts out the players of the attempt's `out`
             // before it creates the battle or the boards (section 16.9).
-            if stepper.state().layout == LayoutId::Rr8 {
-                let Some(boards) = stepper.boards(&begun, &attempt) else {
-                    continue;
-                };
-                self.statistics
-                    .push(at_battle_start(stepper.state(), begun.round));
-                let shown = BoardsShown::begin(begun.round, attempt, boards, stepper.state());
-                self.last_digest = shown.last_digest();
-                self.stage = Stage::Boards(Box::new(shown));
-                return;
-            }
-            let Some(run) = stepper.battle(&begun, &attempt) else {
+            let Some(boards) = stepper.attempt_boards(&begun, &attempt) else {
                 continue;
             };
             // Section 10.8: the round's entry in the match statistics, as it
@@ -471,111 +433,15 @@ impl Replay {
             // round counts.
             self.statistics
                 .push(at_battle_start(stepper.state(), begun.round));
-            let runner = Runner::of(run);
-            self.last_digest = Some(runner.last_digest());
-            self.stage = Stage::Battle(Box::new(Shown {
-                round: begun.round,
-                attempt,
-                runner,
-            }));
+            let shown = BoardsShown::begin(begun.round, attempt, boards, stepper.state());
+            self.last_digest = shown.last_digest();
+            self.stage = Stage::Battle(Box::new(shown));
             return;
         }
         // Section 16.9: "After the last round it puts out every player of
         // `out_at_end`."
         stepper.finish(&self.file);
         self.stage = Stage::GameOver;
-    }
-
-    /// The battle shown is over, or has reached the tick at which the file
-    /// says it stopped. Its result and status go to the Result screen; a
-    /// battle that never finished has no Result screen, and the replay goes
-    /// on to what follows it (Game over: such an attempt is the match's
-    /// last).
-    fn end_battle(&mut self) {
-        let Stage::Battle(shown) = std::mem::replace(&mut self.stage, Stage::GameOver) else {
-            return;
-        };
-        let Shown {
-            round,
-            attempt,
-            runner,
-        } = *shown;
-        let status = attempt.status;
-        if status == AttemptStatus::NotFinished {
-            self.summaries.push(RoundSummary {
-                round,
-                outcome: None,
-                winner_team: None,
-                status,
-            });
-            self.next_battle();
-            return;
-        }
-        let Some(stepper) = &mut self.stepper else {
-            return;
-        };
-        let digest = runner.digest_now();
-        let battle = runner.into_battle();
-        if battle.tick != attempt.final_tick || digest != attempt.digest {
-            tracing::warn!(
-                round,
-                attempt = attempt.attempt,
-                "the replayed battle does not end as the match file recorded"
-            );
-        }
-        // Sections 10.7 and 10.8: only a round that counts has a chart and
-        // its damage in the match statistics; any other shows no chart and
-        // "shows as a gap", because those statistics are discarded (Q223).
-        // The chart is of the packs as they stood for the battle.
-        let damage =
-            (status == AttemptStatus::Verified).then(|| damage_rows(stepper.state(), &battle));
-        if let Some(entry) = self.statistics.last_mut() {
-            entry.damage.clone_from(&damage);
-        }
-        // "Life points change only after an attempt with status 1", and so
-        // do the points of a free-for-all (R16.3), whose Result screen shows
-        // the points of every player of the match and no life points; the
-        // best packs of the match come from the rounds that counted, as in
-        // a live match (section 10.8, A117). The stepper counts all three.
-        let Counted {
-            result,
-            lp,
-            points,
-            confirmation,
-        } = stepper.count(status, &battle);
-        let match_status = stepper.match_status();
-        if status == AttemptStatus::Verified {
-            self.note_out_on_life_points(round);
-        }
-        self.summaries.push(RoundSummary {
-            round,
-            outcome: Some(result.outcome),
-            winner_team: result.winner_team,
-            status,
-        });
-        self.last_round = Some(RoundCheck {
-            round,
-            attempt: attempt.attempt,
-            status,
-            digest,
-        });
-        self.match_check = Some(MatchCheck {
-            status: match_status,
-            digest,
-        });
-        self.stage = Stage::Result(Box::new(Resulted {
-            round,
-            attempt: attempt.attempt,
-            battle,
-            result,
-            lp,
-            damage,
-            points,
-            boards: Vec::new(),
-            shown: 0,
-            confirmation,
-            left_ms: RESULT_MS,
-        }));
     }
 }
 

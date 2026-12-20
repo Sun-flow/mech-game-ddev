@@ -6,7 +6,7 @@ mod common;
 
 use std::path::PathBuf;
 
-use common::harness;
+use common::{harness, usage_of};
 
 fn scratch(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("mech-balance-test-{}", std::process::id()));
@@ -78,7 +78,8 @@ fn arguments_not_understood_give_status_2() {
         vec!["balance", "matrix", "--seeds"],
         vec!["balance", "matrix", "--colour", "red"],
     ] {
-        assert_eq!(harness(&args).status.code(), Some(2), "{args:?}");
+        let usage = usage_of(&args);
+        assert!(usage.contains("mech-harness balance SUITE"), "{usage}");
     }
 }
 

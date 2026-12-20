@@ -12,7 +12,7 @@ use super::phases::{BanView, BattleView, BuildStage, BuildView};
 use super::result::{GameOverView, ResultView};
 use super::round_robin::RoundRobinView;
 use crate::command::SurrenderBlocked;
-use crate::match_flow::WentOut;
+use crate::match_flow::{WentOut, is_round_robin, scores_points};
 
 /// Every state from Ban to Game over: what all match screens share, and the
 /// phase the match is in.
@@ -60,6 +60,57 @@ pub struct MatchView<'a> {
     /// in every other mode. Boxed, so that a match's view stays close in
     /// size to the lobby's.
     pub round_robin: Option<Box<RoundRobinView<'a>>>,
+}
+
+impl<'a> MatchView<'a> {
+    /// The player in `slot`, when the match has one.
+    pub fn player(&self, slot: Slot) -> Option<&PlayerView<'a>> {
+        self.players.iter().find(|player| player.slot == slot)
+    }
+
+    /// The local player.
+    pub fn local_player(&self) -> Option<&PlayerView<'a>> {
+        self.player(self.local_slot)
+    }
+
+    /// The player of `team`: in every mode so far a team has one player
+    /// (section 16.1); the first in slot order.
+    pub fn player_of_team(&self, team: TeamId) -> Option<&PlayerView<'a>> {
+        self.players.iter().find(|player| player.team == team)
+    }
+
+    /// R16.3: whether the match is played for points, with no life points
+    /// ([`scores_points`]).
+    pub fn scores_points(&self) -> bool {
+        scores_points(self.state.layout)
+    }
+
+    /// Section 16.1: whether the match is a round robin, whose rounds are
+    /// fought on one board per pair ([`is_round_robin`]).
+    pub fn is_round_robin(&self) -> bool {
+        is_round_robin(self.state.layout)
+    }
+
+    /// How the player in `slot` stands, as every list of the players shows
+    /// it: their points where the match is played for points
+    /// ([`MatchView::scores_points`]), their life points otherwise. 0 for
+    /// a slot with no player.
+    pub fn standing(&self, slot: Slot) -> i64 {
+        if self.scores_points() {
+            self.player(slot)
+                .map_or(0, |player| i64::from(player.points))
+        } else {
+            self.state
+                .player(slot)
+                .map_or(0, |player| i64::from(player.lp))
+        }
+    }
+
+    /// Whether the player in `slot` is out of the match (R8.30). `false`
+    /// for a slot the match state has no player in.
+    pub fn is_out(&self, slot: Slot) -> bool {
+        self.state.player(slot).is_some_and(|player| player.out)
+    }
 }
 
 /// How the last finished round was confirmed, for the debug overlay (section

@@ -108,24 +108,36 @@ fn warn_not_written() {
     tracing::warn!("the settings file could not be written");
 }
 
+/// A game event of the program itself, outside any match: `kind` with an
+/// empty context. The events of a start and the core's `display_changed`
+/// are made with it.
+pub fn app_event(kind: EventKind) -> GameEvent {
+    GameEvent {
+        context: EventContext::default(),
+        kind,
+    }
+}
+
+/// The system this build runs on, as `app_started` and the feedback file
+/// name it.
+pub fn this_os() -> Os {
+    if cfg!(windows) {
+        Os::Windows
+    } else {
+        Os::Linux
+    }
+}
+
 /// The game events of a start (section 13.2): `app_started`, then
 /// `settings_reset` when the settings file could not be used.
 pub fn start_events(game_version: &str, reset: Option<ResetReason>) -> Vec<GameEvent> {
-    let event = |kind| GameEvent {
-        context: EventContext::default(),
-        kind,
-    };
-    let started = event(EventKind::AppStarted {
+    let started = app_event(EventKind::AppStarted {
         version: game_version.to_string(),
         protocol: PROTOCOL_VERSION,
-        os: if cfg!(windows) {
-            Os::Windows
-        } else {
-            Os::Linux
-        },
+        os: this_os(),
     });
     let reset = reset.map(|reason| {
-        event(EventKind::SettingsReset {
+        app_event(EventKind::SettingsReset {
             reason: match reason {
                 ResetReason::Unreadable => SettingsResetReason::Unreadable,
                 ResetReason::NewerVersion => SettingsResetReason::NewerVersion,
@@ -149,10 +161,7 @@ pub fn mark_running(
     let leftover = log.mark_running();
     let events = leftover
         .clone()
-        .map(|started| GameEvent {
-            context: EventContext::default(),
-            kind: EventKind::UncleanExit { started },
-        })
+        .map(|started| app_event(EventKind::UncleanExit { started }))
         .into_iter()
         .collect();
     (leftover, events)

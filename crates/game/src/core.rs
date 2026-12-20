@@ -14,23 +14,22 @@ use std::time::{Instant, SystemTime};
 use camera::{Camera, CameraFrame, CameraInput, ScreenPoint, ViewRect};
 use egui_winit::egui;
 use gamelog::feedback::{FeedbackRequest, Offer, OfferScope};
-use protocol::event::Os;
 use protocol::event::{DisplayModeName, DisplayOutcome};
 use protocol::feedback::GraphicsBackend;
-use protocol::{EventContext, EventKind, GameEvent, MatchId};
-use session::view::{PhaseView, Place};
+use protocol::{EventKind, MatchId};
+use session::view::{PhaseView, Place, View};
 use session::{
     Command, FLOW_CONSTANTS, Output, PresentationEvent, RandomSource, Session, SessionConfig,
 };
 use settings::{Action, Bindings, DisplayMode, Settings};
-use sim::{BattleEvent, LayoutId};
+use sim::BattleEvent;
 use ui::debug::DebugViewChoices;
 use ui::frame::{
     AppRequest, AppStatus, DebugTimings, FeedbackAnswers, Monitor, ReplaysMessage, UiInput,
     UiOutput, WorldOverlay,
 };
 
-use crate::clock::{FrameTimes, TickTimes};
+use crate::clock::{FrameTimes, TickTimes, micros_since};
 use crate::display::{
     Confirmation, DisplayChoice, DisplayPlan, MonitorInfo, apply_staged, file_settings, resolve,
     toggled_mode, ui_monitors,
@@ -40,7 +39,7 @@ use crate::input::{Gate, InputLayer, KeyPress, KeyRoute};
 use crate::logsink::{LogSink, hand_to_log, levels_of};
 use crate::replays;
 use crate::scene;
-use crate::startup::save_settings;
+use crate::startup::{app_event, save_settings, this_os};
 use crate::tools::{Phase, PhaseWatch, ToolEvent, Tools, current_view};
 use crate::transport::{Online, TransportFactory, has_network_session};
 use crate::worker::Worker;
@@ -200,9 +199,10 @@ pub struct Core {
     /// frame, and whether the next camera step turns it to the board's
     /// starting direction.
     camera_board: CameraBoard,
-    /// Section 16.8 (Q323): in a free-for-all, whether the camera last
-    /// followed a battle (the Battle and Result screens) rather than a
-    /// build; `None` before the match's camera started.
+    /// Section 16.8 (Q323): where the layout has a side view, as a
+    /// free-for-all's has, whether the camera last followed a battle (the
+    /// Battle and Result screens) rather than a build; `None` before the
+    /// match's camera started.
     camera_fighting: Option<bool>,
     input: InputLayer,
     online: Online,
@@ -254,6 +254,32 @@ pub struct Core {
     /// The camera and the arena view of the interface's last pass.
     #[cfg(test)]
     interface_saw: Option<(Camera, ViewRect)>,
+}
+
+/// What the two interface passes of a match's first frame returned, as
+/// one: the second pass's output, with the first pass's commands and
+/// requests before its own and the keys either pass took. A press is in
+/// the first pass's events only, so a key the first pass lists stays
+/// listed. [`Core::frame`] calls it.
+fn merged_passes(first: UiOutput, second: UiOutput) -> UiOutput {
+    let UiOutput {
+        mut commands,
+        mut requests,
+        mut keys_taken,
+        ..
+    } = first;
+    let mut out = second;
+    commands.append(&mut out.commands);
+    requests.append(&mut out.requests);
+    out.commands = commands;
+    out.requests = requests;
+    for key in std::mem::take(&mut out.keys_taken) {
+        if !keys_taken.contains(&key) {
+            keys_taken.push(key);
+        }
+    }
+    out.keys_taken = keys_taken;
+    out
 }
 
 impl Core {
@@ -392,11 +418,7 @@ impl Core {
         self.monitors = monitors;
         self.exclusive_available = exclusive_available;
 
-        let resolved = resolve(
-            &self.settings.display,
-            &self.monitors,
-            self.exclusive_available,
-        );
+        let resolved = self.resolved_display();
         let now_on = name_of(&resolved, &self.monitors);
         // Before the first list was read the window was on no monitor, and
         // with no monitor listed there is none to move to.
@@ -410,14 +432,20 @@ impl Core {
         }
     }
 
-    /// The display mode the window starts in: the settings resolved against
-    /// the monitors that are there.
-    pub fn start_display(&mut self) -> DisplayPlan {
-        self.plan = resolve(
+    /// The display settings in effect resolved against the monitors that
+    /// are there and whether the display system has an exclusive mode.
+    fn resolved_display(&self) -> DisplayPlan {
+        resolve(
             &self.settings.display,
             &self.monitors,
             self.exclusive_available,
-        );
+        )
+    }
+
+    /// The display mode the window starts in: the settings resolved against
+    /// the monitors that are there.
+    pub fn start_display(&mut self) -> DisplayPlan {
+        self.plan = self.resolved_display();
         self.plan
     }
 
@@ -478,7 +506,7 @@ impl Core {
         let arrived = self.online.poll();
         let update_started = Instant::now();
         let output = self.session.update(time.now_ms, arrived);
-        let update_us = u64::try_from(update_started.elapsed().as_micros()).unwrap_or(u64::MAX);
+        let update_us = micros_since(update_started);
         self.ticks.record(output.ticks_run, update_us);
         self.route(output);
         let network_session = has_network_session(&self.session.view().online);
@@ -506,25 +534,7 @@ impl Core {
             // for a pass it discards: with the same input less its events.
             let (newer, again) = self.interface_frame(ctx, raw.take(), &[], false);
             picture.append(newer);
-            let UiOutput {
-                mut commands,
-                mut requests,
-                mut keys_taken,
-                ..
-            } = out;
-            out = again;
-            commands.append(&mut out.commands);
-            requests.append(&mut out.requests);
-            out.commands = commands;
-            out.requests = requests;
-            // A press is in the first pass's events only: the keys either
-            // pass lists were taken.
-            for key in std::mem::take(&mut out.keys_taken) {
-                if !keys_taken.contains(&key) {
-                    keys_taken.push(key);
-                }
-            }
-            out.keys_taken = keys_taken;
+            out = merged_passes(out, again);
         }
         // Step 1 of this frame's keys, finished: the interface has now said
         // which of Space and the arrow keys a focused control used
@@ -544,8 +554,7 @@ impl Core {
             camera: out.camera,
             board_in_view: out.board_in_view,
         };
-        self.follow_board();
-        self.follow_phase();
+        self.follow_screen();
         self.bench_mark(Phase::Interface);
         picture
     }
@@ -629,11 +638,13 @@ impl Core {
     /// What decides where a key press goes now: the state of the game, and
     /// whether a text field or a menu had the input in the last frame.
     pub fn gate(&self) -> Gate {
+        self.gate_in(&current_view(&self.tools, &self.session))
+    }
+
+    /// The gate while `view` is the one shown.
+    fn gate_in(&self, view: &View<'_>) -> Gate {
         Gate {
-            context: scene::input_context(
-                &current_view(&self.tools, &self.session),
-                self.debug_tools,
-            ),
+            context: scene::input_context(view, self.debug_tools),
             text_field: self.shown.text_field_focused,
             menu_open: self.shown.menu_open,
         }
@@ -737,7 +748,7 @@ impl Core {
     fn advance_tools(&mut self, now_ms: u64) {
         let started = Instant::now();
         let frame = self.tools.advance(now_ms);
-        let took_us = u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX);
+        let took_us = micros_since(started);
         self.ticks.record(frame.ticks, took_us);
         if self.tools.is_showing() {
             self.ui_events = frame
@@ -1037,11 +1048,7 @@ impl Core {
         }
         let request = FeedbackRequest {
             game_version: self.game_version.clone(),
-            os: if cfg!(windows) {
-                Os::Windows
-            } else {
-                Os::Linux
-            },
+            os: this_os(),
             graphics_backend: self.graphics_backend,
             instance: self.log.instance(),
             kind: answers.kind,
@@ -1164,11 +1171,7 @@ impl Core {
 
     /// Puts the display settings in effect into effect.
     fn set_display(&mut self, centre: bool, outcome: DisplayOutcome) {
-        self.plan = resolve(
-            &self.settings.display,
-            &self.monitors,
-            self.exclusive_available,
-        );
+        self.plan = self.resolved_display();
         self.effects.push(Effect::SetDisplay {
             plan: self.plan,
             centre,
@@ -1179,19 +1182,16 @@ impl Core {
     /// Writes `display_changed` for the display in effect.
     fn log_display(&self, outcome: DisplayOutcome) {
         let (width, height) = self.plan.size(&self.monitors);
-        self.log.event(GameEvent {
-            context: EventContext::default(),
-            kind: EventKind::DisplayChanged {
-                mode: match self.plan.mode {
-                    DisplayMode::Windowed => DisplayModeName::Windowed,
-                    DisplayMode::Borderless => DisplayModeName::Borderless,
-                    DisplayMode::Exclusive => DisplayModeName::Exclusive,
-                },
-                width,
-                height,
-                outcome,
+        self.log.event(app_event(EventKind::DisplayChanged {
+            mode: match self.plan.mode {
+                DisplayMode::Windowed => DisplayModeName::Windowed,
+                DisplayMode::Borderless => DisplayModeName::Borderless,
+                DisplayMode::Exclusive => DisplayModeName::Exclusive,
             },
-        });
+            width,
+            height,
+            outcome,
+        }));
     }
 
     /// The window's size in windowed mode is remembered by itself: it
@@ -1273,11 +1273,7 @@ impl Core {
     /// this match stays as it is: [`Core::start_camera`] places it.
     fn advance_camera(&mut self, began: &[Action], dt_s: f32) {
         let view = current_view(&self.tools, &self.session);
-        let gate = Gate {
-            context: scene::input_context(&view, self.debug_tools),
-            text_field: self.shown.text_field_focused,
-            menu_open: self.shown.menu_open,
-        };
+        let gate = self.gate_in(&view);
         let game_input = self.input.camera_input(gate, began);
         let from_interface = std::mem::take(&mut self.shown.camera);
         let Place::Match(in_match) = &view.place else {
@@ -1336,7 +1332,7 @@ impl Core {
             .unwrap_or_else(|| {
                 // Section 16.8 (Q323): a free-for-all starts on the
                 // player's side of the field.
-                if in_match.state.layout == LayoutId::Ffa4 {
+                if scene::has_side_view(in_match.state.layout) {
                     Camera::start_on_side(&scene, arena)
                 } else {
                     Camera::start(&scene, arena)
@@ -1348,46 +1344,23 @@ impl Core {
         true
     }
 
+    /// The camera follows the screen the match shows, after the interface
+    /// has said which board that is: one step for every mode, from what
+    /// [`scene::camera_follows`] says of the frame.
+    ///
+    /// Section 16.8: the camera follows the board a round robin's Battle and
+    /// Result screens show. Between the Build screen and the player's own
+    /// board, when they are in board seat 1 and so turned (R16.6), the
+    /// camera turns a half turn about the arena's centre at once, and the
+    /// picture stays as it was. Another board's tab keeps the focus and zoom
+    /// and turns the camera to that board's starting direction in the next
+    /// camera step.
+    ///
     /// Section 16.8 (Q323): a free-for-all's camera follows the phases:
     /// each Battle screen starts by easing to the whole field, as
     /// `camera.recentre` does, and each Build screen after it eases back to
     /// the side view. Between those moments the camera is the player's.
-    fn follow_phase(&mut self) {
-        let view = current_view(&self.tools, &self.session);
-        let Place::Match(in_match) = &view.place else {
-            return;
-        };
-        if self.camera_of != Some(in_match.match_id) || in_match.state.layout != LayoutId::Ffa4 {
-            return;
-        }
-        let fighting = match in_match.phase {
-            PhaseView::Battle(_) | PhaseView::Result(_) => true,
-            PhaseView::Build(_) => false,
-            PhaseView::Ban(_) | PhaseView::GameOver(_) => return,
-        };
-        if self.camera_fighting == Some(fighting) {
-            return;
-        }
-        self.camera_fighting = Some(fighting);
-        let arena = self.shown.arena_view;
-        let Some(scene) = scene::camera_scene(in_match.state.layout, in_match.local_slot) else {
-            return;
-        };
-        if fighting {
-            self.camera.recentre(&scene, arena);
-        } else {
-            self.camera.show_side(&scene, arena);
-        }
-    }
-
-    /// Section 16.8: the camera follows the board a round robin's Battle and
-    /// Result screens show, after the interface has said which. Between the
-    /// Build screen and the player's own board, when they are in board seat
-    /// 1 and so turned (R16.6), the camera turns a half turn about the
-    /// arena's centre at once, and the picture stays as it was. Another
-    /// board's tab keeps the focus and zoom and turns the camera to that
-    /// board's starting direction in the next camera step.
-    fn follow_board(&mut self) {
+    fn follow_screen(&mut self) {
         let view = current_view(&self.tools, &self.session);
         let Place::Match(in_match) = &view.place else {
             return;
@@ -1395,20 +1368,38 @@ impl Core {
         if self.camera_of != Some(in_match.match_id) {
             return;
         }
-        let board = self.shown.board_in_view;
-        let turned = scene::turned_board(in_match, board);
+        let follows = scene::camera_follows(in_match, self.shown.board_in_view);
+        let planning = scene::camera_scene(in_match.state.layout, in_match.local_slot);
+
         let followed = &mut self.camera_board;
-        if turned != followed.turned {
-            let switched = board.is_some() && followed.board.is_some() && board != followed.board;
+        if follows.turned != followed.turned {
+            let switched = follows.board.is_some()
+                && followed.board.is_some()
+                && follows.board != followed.board;
             if switched {
                 followed.turn_to_start = true;
-            } else if let Some(scene) =
-                scene::camera_scene(in_match.state.layout, in_match.local_slot)
-            {
-                scene::half_turn_camera(&mut self.camera, &scene);
+            } else if let Some(scene) = &planning {
+                scene::half_turn_camera(&mut self.camera, scene);
             }
-            followed.turned = turned;
+            followed.turned = follows.turned;
         }
-        followed.board = board;
+        followed.board = follows.board;
+
+        let Some(fighting) = follows.fighting else {
+            return;
+        };
+        if self.camera_fighting == Some(fighting) {
+            return;
+        }
+        self.camera_fighting = Some(fighting);
+        let arena = self.shown.arena_view;
+        let Some(scene) = planning else {
+            return;
+        };
+        if fighting {
+            self.camera.recentre(&scene, arena);
+        } else {
+            self.camera.show_side(&scene, arena);
+        }
     }
 }

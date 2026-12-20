@@ -39,11 +39,21 @@ pub use self::placings::WentOut;
 pub use self::points::PointsGain;
 pub use self::points::points_decision;
 pub use self::points::points_gained;
+pub use self::points::scores_points;
+pub use self::round_boards::Fought;
+pub use self::round_boards::attempt_digest;
+pub use self::round_boards::board_number;
+pub use self::round_boards::boards_of_round;
+pub use self::round_boards::counted;
+pub use self::round_boards::create_round_battle;
+pub use self::round_boards::result_on;
+pub use self::round_boards::starting_board;
 pub use self::round_robin::PairingHistory;
 pub use self::round_robin::board_result;
 pub use self::round_robin::counted_units;
 pub use self::round_robin::create_board;
 pub use self::round_robin::half_turned;
+pub use self::round_robin::is_round_robin;
 pub(crate) use self::snap::MatchSnap;
 #[cfg(test)]
 pub(crate) use self::snap::PlayerSnap;
@@ -72,6 +82,7 @@ mod outcome;
 mod placings;
 mod points;
 mod robin;
+mod round_boards;
 mod round_robin;
 mod snap;
 mod statistics;
@@ -278,7 +289,8 @@ impl Flow {
             Stage::Menu => {
                 // Section 7.3: a joiner "on Welcome opens the lobby".
                 if let Message::Welcome(welcome) = message {
-                    self.stage = Stage::Lobby(Lobby::joined(welcome));
+                    let (slot, lobby) = (Slot(welcome.your_slot), welcome.lobby.clone());
+                    self.stage = Stage::Lobby(Lobby::joined(slot, lobby));
                 }
             }
             Stage::Lobby(_) => self.hear_in_lobby(ctx, message),
@@ -287,13 +299,10 @@ impl Flow {
                 // back to the lobby.
                 if let Message::Lobby(said) = message {
                     if said.from == FROM_HOST && !game.paces() && game.is_over() {
-                        self.stage = Stage::Lobby(Lobby {
-                            mode: game.mode,
-                            local_slot: game.local_slot,
-                            state: said.lobby.clone(),
-                            starting: None,
-                            remembered: [None; 3],
-                        });
+                        // A client that does not pace its match is a joiner
+                        // of an online one.
+                        self.stage =
+                            Stage::Lobby(Lobby::joined(game.local_slot, said.lobby.clone()));
                     }
                     return;
                 }
@@ -551,17 +560,14 @@ pub(crate) fn boards_created_from(session: &Session) -> (Vec<PairingBoard>, Vec<
     let Stage::Match(game) = &session.flow.stage else {
         return (Vec::new(), Vec::new());
     };
-    let boards = match &game.phase {
-        MatchPhase::Fight(fight) => fight.boards.as_ref(),
-        MatchPhase::Ban(_) | MatchPhase::Build(_) | MatchPhase::GameOver(_) => None,
-    };
-    boards.map_or_else(
-        || (Vec::new(), Vec::new()),
-        |boards| {
-            (
-                boards.boards.iter().map(|board| board.pair).collect(),
-                boards.out_at_start.clone(),
-            )
-        },
-    )
+    match &game.phase {
+        MatchPhase::Fight(fight) if game.is_round_robin() => (
+            fight.boards.iter().filter_map(|board| board.pair).collect(),
+            fight.out_at_start.clone(),
+        ),
+        MatchPhase::Fight(_)
+        | MatchPhase::Ban(_)
+        | MatchPhase::Build(_)
+        | MatchPhase::GameOver(_) => (Vec::new(), Vec::new()),
+    }
 }

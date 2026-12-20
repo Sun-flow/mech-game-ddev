@@ -2,10 +2,11 @@
 //! R7.12 and R7.13): comparing digests, telling the match flow how a
 //! round's confirmation ended, and asking for a mismatch report.
 
-use protocol::event::EventKind;
+use protocol::event::{EventKind, PairingBoard};
 use protocol::match_file::AttemptStatus;
 use protocol::report::{ReportDigest, report_file_name};
 use protocol::{EventContext, MatchId};
+use sim::Slot;
 
 use super::post;
 use crate::match_flow;
@@ -43,6 +44,17 @@ fn compare(board: &BoardDigests, received: &ReportDigest) -> Option<(bool, u32)>
     (received.tick >= end.tick).then_some((false, end.tick))
 }
 
+/// Section 13.2: the context of an event inside the battle of `round` and
+/// `attempt` of the match, at `tick`.
+fn context_at(match_id: MatchId, round: u32, attempt: u8, tick: u32) -> EventContext {
+    EventContext {
+        match_id: Some(match_id),
+        round: Some(round),
+        attempt: Some(attempt),
+        tick: Some(tick),
+    }
+}
+
 /// Compares every received digest that can be compared now, board by board
 /// in the order they came, and writes `digest_received` for each (sections
 /// 13.2 and 16.9).
@@ -68,12 +80,7 @@ fn compare_received(battle: &mut Battle, match_id: MatchId, session: &mut Sessio
             }
             post::log_at(
                 session,
-                EventContext {
-                    match_id: Some(match_id),
-                    round: Some(round),
-                    attempt: Some(attempt),
-                    tick: Some(digest.tick),
-                },
+                context_at(match_id, round, attempt, digest.tick),
                 EventKind::DigestReceived {
                     board: board.board,
                     player: digest.player,
@@ -154,11 +161,30 @@ pub(super) fn step(online: &mut Online, session: &mut Session) -> bool {
     battle.settled = true;
     // Section 16.9: what a round robin's re-run is handed. Read before the
     // flow is told, which may begin the replay with other players out.
-    let (pairs, out) = match_flow::boards_created_from(session);
+    let created_from = match_flow::boards_created_from(session);
     match_flow::settle_round(session, status);
+    request_reports(battle, &snap, match_id, &created_from, session);
+    true
+}
 
-    // R7.12 and R7.13: "the mismatch report is still written" when a
-    // player whose digests had differed is gone.
+/// Section 13.4: asks for the mismatch report of each board of `battle` on
+/// which a digest of another player still in the match differed, in board
+/// order, and writes its `mismatch` event: in a round robin "one report is
+/// written for each board that differs" (section 16.9). R7.12 and R7.13:
+/// "the mismatch report is still written" when a player whose digests had
+/// differed is gone.
+///
+/// `created_from` is what a round robin's re-run is handed
+/// ([`match_flow::boards_created_from`]), read before the flow was told
+/// how the round ended.
+fn request_reports(
+    battle: &Battle,
+    snap: &MatchSnap,
+    match_id: MatchId,
+    created_from: &(Vec<PairingBoard>, Vec<Slot>),
+    session: &mut Session,
+) {
+    let (pairs, out) = created_from;
     let mut differing: Vec<&BoardDigests> = battle
         .boards
         .iter()
@@ -188,17 +214,11 @@ pub(super) fn step(online: &mut Online, session: &mut Session) -> bool {
         });
         post::log_at(
             session,
-            EventContext {
-                match_id: Some(match_id),
-                round: Some(battle.round),
-                attempt: Some(battle.attempt),
-                tick: Some(first_bad_tick),
-            },
+            context_at(match_id, battle.round, battle.attempt, first_bad_tick),
             EventKind::Mismatch {
                 board: board.board,
                 report: report_file_name(&match_id, battle.round, battle.attempt, board.board),
             },
         );
     }
-    true
 }

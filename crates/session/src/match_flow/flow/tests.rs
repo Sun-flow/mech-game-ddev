@@ -10,6 +10,8 @@
 //! so each is over after one tick (R8.15) and its outcome follows from
 //! R8.16 alone.
 
+use std::ops::{Deref, DerefMut};
+
 use protocol::event::{EventKind, LpChange, MatchEndReason, PhaseName, PlanInvalidReason};
 use protocol::hash::{plan_commitment, round_seed};
 use protocol::match_file::{
@@ -17,9 +19,8 @@ use protocol::match_file::{
     encode_match_file,
 };
 use protocol::message::{
-    AiBuilder, BattleSpeed, Commit, Continue, Digest, Lobby, LobbyState, MatchSettings, Phase,
-    PhaseKind, Rematch, Reveal, Seat, SeatKind, SetColour, SetReady, Speed, Start, Surrender,
-    Welcome,
+    BattleSpeed, Commit, Continue, Digest, Lobby, LobbyState, Phase, PhaseKind, Rematch, Reveal,
+    Seat, SeatKind, SetColour, SetReady, Speed, Start, Surrender, Welcome,
 };
 use protocol::plan::encode_round_plan;
 use protocol::{GameEvent, MatchFile, MatchId, Message, Nonce, StateDigest};
@@ -37,11 +38,11 @@ use crate::constants::FLOW_CONSTANTS;
 use crate::draft::DraftEdit;
 use crate::match_flow::{advance, match_file};
 use crate::output::Output;
-use crate::session::{Session, SessionConfig};
-use crate::support::{CountingSource, buy, in_duel_zone, nonce_at};
+use crate::session::SessionConfig;
+use crate::support::{PLAIN, Solo, buy, empty_seat, in_duel_zone, nonce_at, person_seat};
 use crate::view::{
-    BuildStage, Confirmation, DamageRow, MatchEnd, MatchView, PackDamage, PhaseView, Place,
-    PlayMode, PlayerRoundStatistics, ResultClock, RoundStatistics,
+    BuildStage, Confirmation, DamageRow, MatchEnd, PackDamage, PhaseView, Place, PlayMode,
+    PlayerRoundStatistics, ResultClock, RoundStatistics,
 };
 
 /// The match ID the host's `Start` carries in these tests.
@@ -57,35 +58,30 @@ const RESULT_MS: u64 = FLOW_CONSTANTS.result_screen_ms as u64;
 fn lobby_of_two() -> LobbyState {
     LobbyState {
         layout: 0,
-        settings: MatchSettings {
-            walls: 0,
-            draft_ban: false,
-            ai_builder: AiBuilder::Random,
-            ..MatchSettings::online_start()
-        },
+        settings: PLAIN,
         seats: vec![
-            Seat {
-                slot: 0,
-                kind: SeatKind::Person,
-                name: "Player 1".to_string(),
-                colour: 1,
-                ready: true,
-            },
-            Seat {
-                slot: 1,
-                kind: SeatKind::Person,
-                name: "Player 2".to_string(),
-                colour: 2,
-                ready: true,
-            },
+            person_seat(0, "Player 1", 1, true),
+            person_seat(1, "Player 2", 2, true),
         ],
     }
 }
 
-/// A session with its fake clock.
-struct Client {
-    session: Session,
-    now_ms: u64,
+/// A session with its fake clock: the rig the match flow's tests share,
+/// with the messages this file hands in and the views it reads.
+struct Client(Solo);
+
+impl Deref for Client {
+    type Target = Solo;
+
+    fn deref(&self) -> &Solo {
+        &self.0
+    }
+}
+
+impl DerefMut for Client {
+    fn deref_mut(&mut self) -> &mut Solo {
+        &mut self.0
+    }
 }
 
 impl Client {
@@ -95,10 +91,7 @@ impl Client {
             game_version: env!("CARGO_PKG_VERSION").to_string(),
             corrupt_tick: None,
         };
-        Client {
-            session: Session::new(config, Box::new(CountingSource(0))),
-            now_ms: 1_000,
-        }
+        Client(Solo::new(config, 1_000))
     }
 
     /// A joiner in slot 1 of the host's lobby.
@@ -164,12 +157,6 @@ impl Client {
         }));
     }
 
-    /// Lets `dt_ms` pass and updates once.
-    fn step(&mut self, dt_ms: u64) -> Output {
-        self.now_ms += dt_ms;
-        self.session.update(self.now_ms, Vec::new())
-    }
-
     /// Lets `dt_ms` pass and advances the flow as an update does, without
     /// the end of the update that empties the list of messages said.
     fn advance_only(&mut self, dt_ms: u64) {
@@ -178,23 +165,9 @@ impl Client {
         advance(&mut self.session);
     }
 
-    /// Gives a command that must be carried out.
-    fn ok(&mut self, command: Command) {
-        let shown = format!("{command:?}");
-        assert_eq!(self.session.command(command), Ok(()), "{shown}");
-    }
-
     /// What the local client said since the last update.
     fn said(&self) -> Vec<Message> {
         self.session.outgoing.clone()
-    }
-
-    /// What the match view shows, through `read`.
-    fn in_match<R>(&self, read: impl FnOnce(&MatchView<'_>) -> R) -> R {
-        match self.session.view().place {
-            Place::Match(view) => read(&view),
-            other => panic!("the session is not in a match: {other:?}"),
-        }
     }
 
     fn phase(&self) -> PhaseName {
@@ -2011,17 +1984,6 @@ fn lobby_shown(client: &Client) -> (LobbyState, Slot, PlayMode, Result<(), Start
     }
 }
 
-/// A seat nobody sits in (section 7.2): no name, colour 0.
-fn empty_seat(slot: u8) -> Seat {
-    Seat {
-        slot,
-        kind: SeatKind::Empty,
-        name: String::new(),
-        colour: 0,
-        ready: false,
-    }
-}
-
 /// Section 7.3, Hosting: "the client starts a session, opens the lobby with
 /// the host in seat 0". The duel layout has two seats, so the other is
 /// empty, and Start waits for it (section 10.3). Opening it says nothing on
@@ -2036,22 +1998,8 @@ fn section_7_3_hosting_opens_the_lobby_with_the_host_in_seat_0() {
         lobby,
         LobbyState {
             layout: LayoutId::Duel as u8,
-            settings: MatchSettings {
-                walls: 0,
-                draft_ban: false,
-                ai_builder: AiBuilder::Random,
-                ..MatchSettings::online_start()
-            },
-            seats: vec![
-                Seat {
-                    slot: 0,
-                    kind: SeatKind::Person,
-                    name: "Player 1".to_string(),
-                    colour: 1,
-                    ready: false,
-                },
-                empty_seat(1),
-            ],
+            settings: PLAIN,
+            seats: vec![person_seat(0, "Player 1", 1, false), empty_seat(1)],
         }
     );
     assert_eq!(lobby.seats.len(), layout(LayoutId::Duel).seats.len());
@@ -2376,8 +2324,9 @@ fn r8_30_both_players_at_0_lp_in_the_same_round_make_the_match_a_draw() {
         let MatchPhase::Fight(fight) = &mut game.phase else {
             panic!("not in a battle");
         };
-        assert!(fight.battle.units.iter().all(|unit| unit.alive));
-        fight.battle.tick = time_limit - 1;
+        let battle = &mut fight.boards[0].battle;
+        assert!(battle.units.iter().all(|unit| unit.alive));
+        battle.tick = time_limit - 1;
     }
     let output = client.step(34);
     assert_eq!(output.ticks_run, 1);

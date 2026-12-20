@@ -5,7 +5,7 @@ use egui::{Key, Modifiers, Sense, Shape};
 
 use super::*;
 use crate::base::access::harness::{
-    Fixture, focused_label, focused_stop, menu_view, press, screen_harness, tab_cycle,
+    Fixture, click, focused_label, focused_stop, menu_view, press, screen_harness, tab_cycle,
 };
 use crate::base::context::ScreenContext;
 use crate::base::scale::SMALLEST_WINDOW;
@@ -242,9 +242,7 @@ fn section_10_1_a_click_makes_an_item_current() {
         Row::default(),
         group_row,
     );
-    use egui_kittest::kittest::Queryable;
-    harness.get_by_label("C").click();
-    harness.run_ok();
+    click(&mut harness, "C");
     assert_eq!(harness.state().state.group.current(), 2);
     assert_eq!(focused_label(&harness).as_deref(), Some("C"));
 }

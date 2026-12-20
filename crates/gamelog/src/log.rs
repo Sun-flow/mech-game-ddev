@@ -350,7 +350,7 @@ const MAX_INSTANCE_NUMBER: u32 = 1_000;
 /// open.
 fn lock_instance(logs: &Path, wanted: &str) -> io::Result<(String, File)> {
     for number in 1..=MAX_INSTANCE_NUMBER {
-        let instance = names::numbered_instance(wanted, number);
+        let instance = names::numbered(wanted, number);
         let lock_file = OpenOptions::new()
             .read(true)
             .write(true)
@@ -425,8 +425,8 @@ impl Writer {
         levels: SharedLevels,
         now: SystemTime,
     ) -> io::Result<Writer> {
-        let mut events = files::DatedFile::new(&folders.logs, "events", instance, "jsonl");
-        let mut diag = files::DatedFile::new(&folders.logs, "diag", instance, "log");
+        let mut events = files::DatedFile::new(&folders.logs, names::EVENTS, instance);
+        let mut diag = files::DatedFile::new(&folders.logs, names::DIAG, instance);
         events.open_for(now)?;
         diag.open_for(now)?;
         Ok(Writer {
@@ -486,11 +486,17 @@ impl Writer {
         if let (EventKind::MatchStarted { .. }, Some(match_id)) =
             (&event.kind, event.context.match_id)
         {
-            self.matches.entry(match_id).or_insert_with(|| MatchRecord {
-                name: names::match_file_name(time, &match_id),
-                kept: false,
-            });
+            self.match_record(match_id, time);
         }
+    }
+
+    /// The record of a match's file; a match this log has not met yet gets
+    /// one whose name carries the start time `start`.
+    fn match_record(&mut self, match_id: MatchId, start: SystemTime) -> &mut MatchRecord {
+        self.matches.entry(match_id).or_insert_with(|| MatchRecord {
+            name: names::match_file_name(start, &match_id),
+            kept: false,
+        })
     }
 
     fn write_event(&mut self, time: SystemTime, event: &GameEvent) {
@@ -527,10 +533,7 @@ impl Writer {
     }
 
     fn save_match_file(&mut self, match_id: MatchId, bytes: &[u8]) {
-        let record = self.matches.entry(match_id).or_insert_with(|| MatchRecord {
-            name: names::match_file_name(SystemTime::now(), &match_id),
-            kept: false,
-        });
+        let record = self.match_record(match_id, SystemTime::now());
         let name = record.name.clone();
         let folder = if record.kept {
             &self.folders.kept
@@ -782,8 +785,10 @@ pub(crate) mod names {
         }
     }
 
-    /// `NAME` for the first number, then `NAME-2`, `NAME-3` and so on.
-    pub(crate) fn numbered_instance(name: &str, number: u32) -> String {
+    /// `NAME` for the first number, then `NAME-2`, `NAME-3` and so on: an
+    /// instance name whose lock another copy holds, and a feedback file
+    /// whose second is taken.
+    pub(crate) fn numbered(name: &str, number: u32) -> String {
         if number <= 1 {
             name.to_string()
         } else {
@@ -791,35 +796,67 @@ pub(crate) mod names {
         }
     }
 
-    /// `PREFIX-YYYYMMDD-INSTANCE.EXTENSION`.
-    pub(crate) fn dated_file_name(
-        prefix: &str,
-        days: i64,
-        instance: &str,
-        extension: &str,
-    ) -> String {
-        format!(
-            "{prefix}-{}-{instance}.{extension}",
-            clock::compact_date(days)
-        )
+    /// Whether a text is one or more digits and nothing else.
+    pub(crate) fn is_digits(text: &str) -> bool {
+        !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit())
+    }
+
+    /// Whether a text has the form of the first 8 hex digits of a match ID,
+    /// as the names of match files and mismatch reports carry them.
+    pub(crate) fn is_short_id(text: &str) -> bool {
+        text.len() == 8 && text.bytes().all(|byte| byte.is_ascii_hexdigit())
+    }
+
+    /// One of the two dated files of the log folder: the `PREFIX` and the
+    /// `EXTENSION` of its name, `PREFIX-YYYYMMDD-INSTANCE.EXTENSION`.
+    #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+    pub(crate) struct DatedName {
+        pub prefix: &'static str,
+        pub extension: &'static str,
+    }
+
+    /// The event log, `events-YYYYMMDD-INSTANCE.jsonl`.
+    pub(crate) const EVENTS: DatedName = DatedName {
+        prefix: "events",
+        extension: "jsonl",
+    };
+
+    /// The diagnostics log, `diag-YYYYMMDD-INSTANCE.log`.
+    pub(crate) const DIAG: DatedName = DatedName {
+        prefix: "diag",
+        extension: "log",
+    };
+
+    impl DatedName {
+        /// The file's name for a day and an instance.
+        pub(crate) fn file_name(self, days: i64, instance: &str) -> String {
+            let DatedName { prefix, extension } = self;
+            format!(
+                "{prefix}-{}-{instance}.{extension}",
+                clock::compact_date(days)
+            )
+        }
+
+        /// The day in a name of this file; `None` for any other name.
+        fn day_of(self, name: &str) -> Option<i64> {
+            let dated = name
+                .strip_prefix(self.prefix)?
+                .strip_prefix('-')?
+                .strip_suffix(self.extension)?
+                .strip_suffix('.')?;
+            let (date, instance) = dated.split_once('-')?;
+            if !is_instance_name(instance) {
+                return None;
+            }
+            clock::parse_compact_date(date)
+        }
     }
 
     /// The day in the name of one of our log files,
     /// `events-YYYYMMDD-INSTANCE.jsonl` or `diag-YYYYMMDD-INSTANCE.log`;
     /// `None` for any other name.
     pub(crate) fn log_file_day(name: &str) -> Option<i64> {
-        let dated = name
-            .strip_prefix("events-")
-            .and_then(|rest| rest.strip_suffix(".jsonl"))
-            .or_else(|| {
-                name.strip_prefix("diag-")
-                    .and_then(|rest| rest.strip_suffix(".log"))
-            })?;
-        let (date, instance) = dated.split_once('-')?;
-        if !is_instance_name(instance) {
-            return None;
-        }
-        clock::parse_compact_date(date)
+        EVENTS.day_of(name).or_else(|| DIAG.day_of(name))
     }
 
     /// `match-YYYYMMDD-HHMMSS-XXXXXXXX.mgm`: the UTC start time and the first
@@ -832,24 +869,25 @@ pub(crate) mod names {
         )
     }
 
+    /// The parts of a match file's name, `match-YYYYMMDD-HHMMSS-XXXXXXXX.mgm`:
+    /// the date, the time and the 8 digits of the match ID. `None` for a
+    /// name of any other form.
+    pub(crate) fn match_file_parts(name: &str) -> Option<(&str, &str, &str)> {
+        let stem = name.strip_prefix("match-")?.strip_suffix(".mgm")?;
+        let mut parts = stem.split('-');
+        let (date, time, id) = (parts.next()?, parts.next()?, parts.next()?);
+        let well_formed = parts.next().is_none()
+            && date.len() == 8
+            && time.len() == 6
+            && is_digits(date)
+            && is_digits(time)
+            && is_short_id(id);
+        well_formed.then_some((date, time, id))
+    }
+
     /// Whether a name has the form of a match file's name.
     pub(crate) fn is_match_file_name(name: &str) -> bool {
-        let Some(stem) = name
-            .strip_prefix("match-")
-            .and_then(|rest| rest.strip_suffix(".mgm"))
-        else {
-            return false;
-        };
-        let parts: Vec<&str> = stem.split('-').collect();
-        let all = |text: &str, test: fn(&u8) -> bool| text.as_bytes().iter().all(test);
-        matches!(
-            parts.as_slice(),
-            [date, time, id]
-                if date.len() == 8 && time.len() == 6 && id.len() == 8
-                    && all(date, u8::is_ascii_digit)
-                    && all(time, u8::is_ascii_digit)
-                    && all(id, u8::is_ascii_hexdigit)
-        )
+        match_file_parts(name).is_some()
     }
 }
 
@@ -871,24 +909,17 @@ pub(crate) mod files {
     /// midnight: `PREFIX-YYYYMMDD-INSTANCE.EXTENSION`, appended to.
     pub(crate) struct DatedFile {
         folder: PathBuf,
-        prefix: &'static str,
+        name: names::DatedName,
         instance: String,
-        extension: &'static str,
         open: Option<(i64, BufWriter<File>)>,
     }
 
     impl DatedFile {
-        pub(crate) fn new(
-            folder: &Path,
-            prefix: &'static str,
-            instance: &str,
-            extension: &'static str,
-        ) -> DatedFile {
+        pub(crate) fn new(folder: &Path, name: names::DatedName, instance: &str) -> DatedFile {
             DatedFile {
                 folder: folder.to_path_buf(),
-                prefix,
+                name,
                 instance: instance.to_string(),
-                extension,
                 open: None,
             }
         }
@@ -905,7 +936,7 @@ pub(crate) mod files {
                 self.open = None;
             }
             if self.open.is_none() {
-                let name = names::dated_file_name(self.prefix, day, &self.instance, self.extension);
+                let name = self.name.file_name(day, &self.instance);
                 let file = OpenOptions::new()
                     .create(true)
                     .append(true)
@@ -956,23 +987,39 @@ pub(crate) mod files {
         }
     }
 
+    /// Deletes all but the `kept` newest files of one kind in a folder, for
+    /// the match files and the feedback files. `order_of` gives a name's
+    /// place among the files of that kind, oldest first, with the name
+    /// itself deciding between equals, or `None` for any other file, which
+    /// is left alone. `written` is never deleted: it is the file just
+    /// written.
+    pub(crate) fn keep_newest<K: Ord>(
+        folder: &Path,
+        kept: usize,
+        written: Option<&str>,
+        order_of: impl Fn(&str) -> Option<K>,
+    ) {
+        let mut ours: Vec<(K, String)> = entry_names(folder)
+            .into_iter()
+            .filter_map(|name| Some((order_of(&name)?, name)))
+            .collect();
+        ours.sort();
+        let excess = ours.len().saturating_sub(kept);
+        for (_, name) in ours
+            .iter()
+            .filter(|(_, name)| Some(name.as_str()) != written)
+            .take(excess)
+        {
+            let _ = fs::remove_file(folder.join(name));
+        }
+    }
+
     /// Deletes all but the 20 newest match files in `matches/`, newest by the
     /// start time in their name. `written` is never deleted: it is the file
     /// just written. Other files, and `matches/kept/`, are left alone.
     pub(crate) fn keep_newest_match_files(matches: &Path, written: Option<&str>) {
-        let mut match_files: Vec<String> = entry_names(matches)
-            .into_iter()
-            .filter(|name| names::is_match_file_name(name))
-            .collect();
-        match_files.sort();
-        let excess = match_files.len().saturating_sub(MATCH_FILES_KEPT);
-        for name in match_files
-            .iter()
-            .filter(|name| Some(name.as_str()) != written)
-            .take(excess)
-        {
-            let _ = fs::remove_file(matches.join(name));
-        }
+        let by_name = |name: &str| names::is_match_file_name(name).then_some(());
+        keep_newest(matches, MATCH_FILES_KEPT, written, by_name);
     }
 
     /// Writes a whole file to a temporary file beside it, which then
@@ -1409,7 +1456,7 @@ mod tests {
     #[test]
     fn a_new_file_starts_at_utc_midnight() {
         let folder = temp_folder("midnight");
-        let mut file = files::DatedFile::new(&folder, "events", "main", "jsonl");
+        let mut file = files::DatedFile::new(&folder, names::EVENTS, "main");
         let midnight = DECEMBER_10_2026 * 1_000;
         file.write_line(at_millis(midnight - 1), "before").unwrap();
         file.write_line(at_millis(midnight), "after").unwrap();
@@ -1500,8 +1547,8 @@ mod tests {
         for name in ["", "a b", "a/b", "a\\b", "a.b", "é"] {
             assert!(!names::is_instance_name(name), "{name}");
         }
-        assert_eq!(names::numbered_instance("main", 1), "main");
-        assert_eq!(names::numbered_instance("main", 3), "main-3");
+        assert_eq!(names::numbered("main", 1), "main");
+        assert_eq!(names::numbered("main", 3), "main-3");
     }
 
     #[test]

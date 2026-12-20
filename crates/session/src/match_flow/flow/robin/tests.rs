@@ -6,6 +6,8 @@
 //! What a board must be is worked out from the match state and the match
 //! file with the rules of `round_robin.rs`, which have tests of their own.
 
+use std::ops::{Deref, DerefMut};
+
 use ai::LastRound;
 use protocol::event::{EventKind, LpChange, PairingBoard};
 use protocol::hash::round_digest;
@@ -21,29 +23,28 @@ use super::super::{Stage, open_online_lobby_on, receive, round_robin, settle_rou
 use crate::command::Command;
 use crate::draft::DraftEdit;
 use crate::match_flow::{board_result, boards_created_from, create_board, match_file};
-use crate::random::RandomSource;
 use crate::report::{ReportRequest, rerun};
-use crate::session::{Session, SessionConfig};
+use crate::session::SessionConfig;
+use crate::support::Solo;
 use crate::view::{PhaseView, Place, RoundBoards};
 
-/// A random source that counts up from `0` (R5.3).
-struct CountingSource(u8);
+/// The session with its fake clock and everything its updates returned:
+/// the rig the match flow's tests share, with what this file reads of a
+/// round robin.
+struct Rig(Solo);
 
-impl RandomSource for CountingSource {
-    fn fill(&mut self, bytes: &mut [u8]) {
-        for byte in bytes {
-            *byte = self.0;
-            self.0 = self.0.wrapping_add(1);
-        }
+impl Deref for Rig {
+    type Target = Solo;
+
+    fn deref(&self) -> &Solo {
+        &self.0
     }
 }
 
-/// The session with its fake clock and everything its updates returned.
-struct Rig {
-    session: Session,
-    now_ms: u64,
-    events: Vec<GameEvent>,
-    files: Vec<MatchFile>,
+impl DerefMut for Rig {
+    fn deref_mut(&mut self) -> &mut Solo {
+        &mut self.0
+    }
 }
 
 /// What a board of the battle shows, taken out of the view.
@@ -62,12 +63,7 @@ impl Rig {
             game_version: "0.3.0".to_string(),
             corrupt_tick: None,
         };
-        let mut rig = Rig {
-            session: Session::new(config, Box::new(CountingSource(0))),
-            now_ms: 1_000,
-            events: Vec::new(),
-            files: Vec::new(),
-        };
+        let mut rig = Rig(Solo::new(config, 1_000));
         open_online_lobby_on(&mut rig.session, "Player 1", LayoutId::Rr8);
         for slot in 1..8 {
             rig.ok(Command::AddAi { slot: Slot(slot) });
@@ -77,18 +73,6 @@ impl Rig {
         rig.step(0);
         assert!(matches!(rig.phase(), PhaseView::Build(_)));
         rig
-    }
-
-    fn ok(&mut self, command: Command) {
-        let shown = format!("{command:?}");
-        assert_eq!(self.session.command(command), Ok(()), "{shown}");
-    }
-
-    fn step(&mut self, dt_ms: u64) {
-        self.now_ms += dt_ms;
-        let output = self.session.update(self.now_ms, Vec::new());
-        self.events.extend(output.game_events);
-        self.files.extend(output.match_files);
     }
 
     fn phase(&self) -> PhaseView<'_> {

@@ -56,3 +56,4 @@ pub use result::match_decision;
 pub use result::put_out;
 pub use result::record_statistics;
 pub use result::round_result;
+pub use result::unit_value;

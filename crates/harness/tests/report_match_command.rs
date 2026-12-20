@@ -13,10 +13,9 @@
 mod common;
 
 use common::{
-    battle_of, duel_file, fight, file_plan, harness, round_1_plan, state_after_round_1_plans,
-    stdout_of, temp_path, write_temp,
+    battle_of, duel_file, fight, file_plan, fresh_path, harness, round_1_plan,
+    state_after_round_1_plans, stdout_of, temp_path, usage_of, write_report, write_temp,
 };
-use gamelog::report_to_json;
 use protocol::MismatchReport;
 use protocol::match_file::{AttemptStatus, FileRound, encode_match_file};
 use sim::Slot;
@@ -57,17 +56,6 @@ fn report(match_file: Vec<u8>) -> MismatchReport {
     }
 }
 
-/// Writes `report` as its JSON file and returns the path.
-fn write_report(name: &str, report: &MismatchReport) -> String {
-    write_temp(name, report_to_json(report).to_string().as_bytes())
-}
-
-fn out_path(name: &str) -> String {
-    let path = temp_path(name);
-    let _ = std::fs::remove_file(&path);
-    path.to_string_lossy().into_owned()
-}
-
 fn stderr(output: &std::process::Output) -> String {
     String::from_utf8_lossy(&output.stderr)
         .trim_end()
@@ -80,7 +68,7 @@ fn stderr(output: &std::process::Output) -> String {
 fn section_13_5_report_match_writes_the_match_file_that_run_replays() {
     let bytes = match_file_bytes();
     let report_path = write_report("report-match-report.json", &report(bytes.clone()));
-    let out = out_path("report-match-out.mgm");
+    let out = fresh_path("report-match-out.mgm");
     let output = harness(&["report-match", &report_path, "--out", &out]);
     assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
     assert!(output.stdout.is_empty());
@@ -101,7 +89,7 @@ fn section_13_5_report_match_writes_the_match_file_that_run_replays() {
 fn section_13_5_report_match_takes_its_arguments_in_either_order() {
     let bytes = match_file_bytes();
     let report_path = write_report("report-match-order.json", &report(bytes.clone()));
-    let out = out_path("report-match-order.mgm");
+    let out = fresh_path("report-match-order.mgm");
     std::fs::write(&out, b"an older file").expect("the test folder is writable");
     let output = harness(&["report-match", "--out", &out, &report_path]);
     assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
@@ -119,7 +107,7 @@ fn section_13_5_a_report_that_cannot_be_used_gives_its_line_and_status_1() {
         .to_string_lossy()
         .into_owned();
     for path in [&garbage, &not_a_report, &empty, &missing] {
-        let out = out_path("report-match-refused.mgm");
+        let out = fresh_path("report-match-refused.mgm");
         let output = harness(&["report-match", path, "--out", &out]);
         assert_eq!(output.status.code(), Some(1), "{path}");
         assert!(output.stdout.is_empty(), "{path}");
@@ -157,11 +145,7 @@ fn section_13_1_report_match_with_other_arguments_gives_the_usage_and_status_2()
         &["report-match", "a.json", "--out", "b.mgm", "c"],
     ];
     for args in cases {
-        let output = harness(args);
-        assert_eq!(output.status.code(), Some(2), "{args:?}");
-        assert!(output.stdout.is_empty(), "{args:?}");
-        let usage = String::from_utf8_lossy(&output.stderr);
-        assert!(usage.starts_with("usage:"), "{args:?}: {usage}");
+        let usage = usage_of(args);
         assert!(usage.contains("report-match REPORT --out FILE"), "{usage}");
     }
 }

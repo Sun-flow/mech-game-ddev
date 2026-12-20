@@ -16,11 +16,11 @@ use egui::{
     Align2, EventFilter, Id, Key, Modifiers, Order, Pos2, Rect, Response, RichText, Sense, Stroke,
     StrokeKind, TextStyle, Ui, Vec2, WidgetInfo,
 };
-use protocol::event::{LpChange, PairingBoard, PointsChange};
+use protocol::event::PairingBoard;
 use session::Command;
 use session::view::{
-    BoardView, Confirmation, DamageRow, MatchView, PhaseView, Place, PlayMode, ResultClock,
-    ResultView, SyncLine,
+    Confirmation, DamageRow, MatchView, PhaseView, Place, PlayMode, ResultClock, ResultView,
+    RoundBoard, StandingChange, SyncLine,
 };
 use sim::{RoundOutcome, Slot, TeamId};
 
@@ -28,14 +28,14 @@ use super::battle::{report_arena, shown_round_board, sync_words, top_bar, unit_c
 use crate::base::context::{ScreenContext, text};
 use crate::base::pieces::{
     BOARD, BoardTabs, Looks, NAME, NUMBER, TIME, alert_words, clock, fill, kind_name, match_entry,
-    match_name, own_board, paint_kind_icon, raw_sum, standings, team_swatch, thousands,
-    warning_sign,
+    match_name, paint_entry_swatch, paint_kind_icon, player_swatch, raw_sum, small_muted,
+    standings, thousands, warning_sign,
 };
 use crate::base::scale::{CHART_SEGMENT_GAP_POINTS, DAMAGE_CHART_ROWS_SHOWN};
 use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{
-    COLOURS, CONTROL_HEIGHT_POINTS, CONTROL_OUTLINE, ITEM_SPACING_POINTS, OUTLINE_POINTS,
-    PANEL_MARGIN_POINTS, colour, font, panel_frame,
+    COLOURS, CONTROL_HEIGHT_POINTS, CONTROL_OUTLINE, ITEM_SPACING_POINTS, PANEL_MARGIN_POINTS,
+    choice_outline, colour, font, outline_stroke, panel_frame,
 };
 
 #[cfg(test)]
@@ -273,46 +273,57 @@ fn counted(confirmation: Confirmation) -> bool {
     )
 }
 
-/// The player of a team: in a duel, the one player in it.
-fn player_of_team(in_match: &MatchView<'_>, team: TeamId) -> Option<Slot> {
-    in_match
-        .players
-        .iter()
-        .find(|player| player.team == team)
-        .map(|player| player.slot)
-}
-
-/// Section 10.7: the headline's words, and the player whose swatch goes
-/// with them: "NAME wins the round", "Draw", "Time ran out: draw", or, for
-/// a round that was not verified, "Round not counted". A round that was not
-/// confirmed shows the result this client computed.
+/// Section 10.7: the round's headline, and the player whose swatch goes
+/// with it: "NAME wins the round", "Draw", "Time ran out: draw", in a
+/// free-for-all "Time ran out" (Q318), or, for a round that was not
+/// verified, "Round not counted". A round that was not confirmed shows the
+/// result this client computed.
 pub(crate) fn headline(
     in_match: &MatchView<'_>,
+    result: &ResultView<'_>,
+) -> (String, Option<Slot>) {
+    headline_of(in_match, None, result)
+}
+
+/// The headline of a round's battle, and the winner whose swatch goes with
+/// it: the round's own (section 10.7) with no `pair`, and with one that of
+/// a round robin's board (section 16.8), whose winner is one of the pair's
+/// two sides and reads "NAME wins the board".
+fn headline_of(
+    in_match: &MatchView<'_>,
+    pair: Option<&PairingBoard>,
     result: &ResultView<'_>,
 ) -> (String, Option<Slot>) {
     if result.confirmation == Confirmation::NotVerified {
         return (text(&NOT_COUNTED).to_string(), None);
     }
-    match result.result.outcome {
+    let words = match result.result.outcome {
         RoundOutcome::Win => {
-            let winner = result
-                .result
-                .winner_team
-                .and_then(|team| player_of_team(in_match, team));
-            match winner {
-                Some(slot) => (
-                    fill(&WINS, &[(NAME, &match_name(in_match, slot))]),
-                    Some(slot),
-                ),
-                None => (text(&DRAW).to_string(), None),
+            let winner = result.result.winner_team.and_then(|team| match pair {
+                Some(pair) => [pair.seat0, pair.seat1]
+                    .into_iter()
+                    .find(|slot| result_team_is(result, *slot, team)),
+                None => in_match.player_of_team(team).map(|player| player.slot),
+            });
+            match (winner, pair) {
+                (Some(slot), Some(pair)) => {
+                    let name = side_name(in_match, pair, slot);
+                    return (fill(&BOARD_WINS, &[(NAME, &name)]), Some(slot));
+                }
+                (Some(slot), None) => {
+                    let name = match_name(in_match, slot);
+                    return (fill(&WINS, &[(NAME, &name)]), Some(slot));
+                }
+                (None, _) => &DRAW,
             }
         }
-        RoundOutcome::Draw => (text(&DRAW).to_string(), None),
+        RoundOutcome::Draw => &DRAW,
         // Section 16.8 (Q318): survivors score in a free-for-all, so its
         // timeout is no draw.
-        RoundOutcome::Timeout if result.points.is_some() => (text(&FFA_TIMEOUT).to_string(), None),
-        RoundOutcome::Timeout => (text(&TIMEOUT).to_string(), None),
-    }
+        RoundOutcome::Timeout if pair.is_none() && result.scores_points() => &FFA_TIMEOUT,
+        RoundOutcome::Timeout => &TIMEOUT,
+    };
+    (text(words).to_string(), None)
 }
 
 /// Section 16.8 (Q318): "Survivors give points to their owner" under a
@@ -323,96 +334,120 @@ pub fn survivors_line(result: &ResultView<'_>) -> Option<&'static str> {
     (timed_out && result.points.is_some()).then(|| text(&SURVIVORS_SCORE))
 }
 
-/// One player's line of the panel: life points before, the change, after,
-/// and the line under it.
+/// One player's line of the panel: where they stood before the round, the
+/// change, where they stand after, and the line under it; in life points
+/// or, in a free-for-all, in points.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub(crate) struct PlayerLine {
     /// The player.
     pub slot: Slot,
-    /// Life points before the round.
+    /// Life points or points before the round.
     pub before: String,
-    /// The change: "-730", "no change", or, with the debug tools on while
-    /// the round is checked, "-730 (pending)".
+    /// The change: "-730" or "no change" of life points, "+930" or "+0" of
+    /// points, "no change" for a round that does not count; with the debug
+    /// tools on while the round is checked, "-730 (pending)".
     pub change: String,
-    /// Life points after the round, or, with the debug tools on while the
-    /// round is checked, "pending".
+    /// Life points or points after the round, or, with the debug tools on
+    /// while the round is checked, "pending".
     pub after: String,
-    /// Under the line: "survivors worth X" for the loser, "N enemy units
-    /// alive: -N" on a timeout; empty otherwise.
+    /// Under a line of life points: "survivors worth X" for the loser, "N
+    /// enemy units alive: -N" on a timeout; empty otherwise.
     pub under: String,
 }
 
-/// Section 10.7: each player's line. While checking, the change is shown
-/// as pending with the debug tools on, and without them as this client
-/// computed it, with no mark (Q203); a round that is not verified or not
-/// confirmed changes nothing; a counted round shows the change applied.
+/// Sections 10.7 and 16.8: each player's line. While checking, the change
+/// is the one this client computed from its own final state (R8.16, R16.3),
+/// shown as pending with the debug tools on, and without them with no mark
+/// (Q203); a round that is not verified or not confirmed changes nothing; a
+/// counted round shows the change applied. Lines of life points are in
+/// slot order; a free-for-all's are "highest first" by the points after
+/// (the mockup), the lower slot on a tie.
 pub(crate) fn player_lines(result: &ResultView<'_>, debug_tools: bool) -> Vec<PlayerLine> {
-    result
-        .lp
+    let mut lines: Vec<(i64, PlayerLine)> = result
+        .standing_changes()
         .iter()
-        .map(|lp| player_line(result, lp, debug_tools))
-        .collect()
+        .map(|change| player_line(result, change, debug_tools))
+        .collect();
+    if result.scores_points() {
+        lines.sort_by_key(|(after, line)| (std::cmp::Reverse(*after), line.slot));
+    }
+    lines.into_iter().map(|(_, line)| line).collect()
 }
 
-fn player_line(result: &ResultView<'_>, lp: &LpChange, debug_tools: bool) -> PlayerLine {
-    let loss = result
-        .result
-        .lp_losses
-        .iter()
-        .find(|loss| loss.slot == lp.player)
-        .map_or(0, |loss| loss.loss);
-    let before = thousands(i64::from(lp.before));
-    let no_change = text(&NO_CHANGE).to_string();
-    let (change, after) = match result.confirmation {
+/// One player's line, and the number its "After" stands for, which a
+/// free-for-all's lines are ordered by.
+fn player_line(
+    result: &ResultView<'_>,
+    change: &StandingChange,
+    debug_tools: bool,
+) -> (i64, PlayerLine) {
+    let points = result.scores_points();
+    // A gain of points always reads as a number; life points that stay
+    // read "no change".
+    let words = |delta: i64| {
+        if points {
+            gained(delta)
+        } else if delta == 0 {
+            text(&NO_CHANGE).to_string()
+        } else {
+            signed(delta)
+        }
+    };
+    let (change_words, after_words, after) = match result.confirmation {
+        Confirmation::Checking if debug_tools && change.computed != 0 => (
+            fill(&PENDING_CHANGE, &[(NUMBER, &words(change.computed))]),
+            text(&PENDING).to_string(),
+            change.before,
+        ),
         Confirmation::Checking => {
-            let change = signed(-i64::from(loss));
-            if loss == 0 {
-                (no_change, before.clone())
-            } else if debug_tools {
-                (
-                    fill(&PENDING_CHANGE, &[(NUMBER, &change)]),
-                    text(&PENDING).to_string(),
-                )
+            // LP may fall below 0 (R8.17): the change is only added.
+            let after = change.before + change.computed;
+            (words(change.computed), thousands(after), after)
+        }
+        Confirmation::NotVerified | Confirmation::NotConfirmed => (
+            text(&NO_CHANGE).to_string(),
+            thousands(change.before),
+            change.before,
+        ),
+        Confirmation::Verified | Confirmation::ComputedLocally => (
+            words(change.after - change.before),
+            thousands(change.after),
+            change.after,
+        ),
+    };
+    let line = PlayerLine {
+        slot: change.player,
+        before: thousands(change.before),
+        change: change_words,
+        after: after_words,
+        under: under_line(result, change.player),
+    };
+    (after, line)
+}
+
+/// Section 10.7: the words under a player's line of life points: "survivors
+/// worth X" for the loser, "N enemy units alive: -N" on a timeout. Empty
+/// otherwise, for a round that was not verified, and under a line of
+/// points.
+fn under_line(result: &ResultView<'_>, slot: Slot) -> String {
+    if result.scores_points() || result.confirmation == Confirmation::NotVerified {
+        return String::new();
+    }
+    let loss = thousands(i64::from(result.lp_loss(slot)));
+    match result.result.outcome {
+        RoundOutcome::Win => {
+            let lost = result
+                .result
+                .winner_team
+                .is_some_and(|winner| !result_team_is(result, slot, winner));
+            if lost {
+                fill(&SURVIVORS_WORTH, &[(NUMBER, &loss)])
             } else {
-                // LP may fall below 0 (R8.17): the change is only subtracted.
-                let after = i64::from(lp.before) - i64::from(loss);
-                (change, thousands(after))
+                String::new()
             }
         }
-        Confirmation::NotVerified | Confirmation::NotConfirmed => (no_change, before.clone()),
-        Confirmation::Verified | Confirmation::ComputedLocally => {
-            let delta = i64::from(lp.after) - i64::from(lp.before);
-            let change = if delta == 0 { no_change } else { signed(delta) };
-            (change, thousands(i64::from(lp.after)))
-        }
-    };
-    let under = if result.confirmation == Confirmation::NotVerified {
-        String::new()
-    } else {
-        match result.result.outcome {
-            RoundOutcome::Win => {
-                let lost = result
-                    .result
-                    .winner_team
-                    .is_some_and(|winner| !result_team_is(result, lp.player, winner));
-                if lost {
-                    fill(&SURVIVORS_WORTH, &[(NUMBER, &thousands(i64::from(loss)))])
-                } else {
-                    String::new()
-                }
-            }
-            RoundOutcome::Timeout => {
-                fill(&ENEMY_UNITS_ALIVE, &[(NUMBER, &thousands(i64::from(loss)))])
-            }
-            RoundOutcome::Draw => String::new(),
-        }
-    };
-    PlayerLine {
-        slot: lp.player,
-        before,
-        change,
-        after,
-        under,
+        RoundOutcome::Timeout => fill(&ENEMY_UNITS_ALIVE, &[(NUMBER, &loss)]),
+        RoundOutcome::Draw => String::new(),
     }
 }
 
@@ -516,75 +551,6 @@ fn gained(points: i64) -> String {
     format!("+{}", thousands(points))
 }
 
-/// One player's line of a free-for-all's panel (section 16.8): points
-/// before, gained and after.
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub struct PointsLine {
-    /// The player.
-    pub slot: Slot,
-    /// Points before the round.
-    pub before: String,
-    /// "+930"; "no change" for a round that does not count; with the debug
-    /// tools on while the round is checked, "+930 (pending)".
-    pub gained: String,
-    /// Points after the round, or "pending".
-    pub after: String,
-    /// The points after, as a number, which the lines are ordered by.
-    after_points: i64,
-}
-
-/// Section 16.8: a free-for-all's lines, one per player, "highest first"
-/// by the points after (the mockup), the lower slot on a tie. While the
-/// round is checked, the points are those this client works out from its
-/// own final state (R16.3), pending with the debug tools on (Q203); a round
-/// that does not count gains nothing.
-pub fn points_lines(
-    result: &ResultView<'_>,
-    points: &[PointsChange],
-    debug_tools: bool,
-) -> Vec<PointsLine> {
-    let gains = session::match_flow::points_gained(result.battle);
-    let mut lines: Vec<PointsLine> = points
-        .iter()
-        .map(|change| {
-            let before = i64::from(change.before);
-            let (gain_words, after, after_points) = match result.confirmation {
-                Confirmation::Checking => {
-                    let gain = gains
-                        .iter()
-                        .find(|gain| gain.player == change.player)
-                        .map_or(0, |gain| i64::from(gain.points));
-                    if debug_tools && gain > 0 {
-                        (
-                            fill(&PENDING_CHANGE, &[(NUMBER, &gained(gain))]),
-                            text(&PENDING).to_string(),
-                            before,
-                        )
-                    } else {
-                        (gained(gain), thousands(before + gain), before + gain)
-                    }
-                }
-                Confirmation::NotVerified | Confirmation::NotConfirmed => {
-                    (text(&NO_CHANGE).to_string(), thousands(before), before)
-                }
-                Confirmation::Verified | Confirmation::ComputedLocally => {
-                    let after = i64::from(change.after);
-                    (gained(after - before), thousands(after), after)
-                }
-            };
-            PointsLine {
-                slot: change.player,
-                before: thousands(before),
-                gained: gain_words,
-                after,
-                after_points,
-            }
-        })
-        .collect();
-    lines.sort_by_key(|line| (std::cmp::Reverse(line.after_points), line.slot));
-    lines
-}
-
 /// Section 16.8: "NAME reached 3,000 points" when the round counted and
 /// decided the match: one player has the most points, and 3,000 or more
 /// (R16.3). `None` otherwise, a draw on points included.
@@ -609,11 +575,10 @@ pub fn reached_line(in_match: &MatchView<'_>, result: &ResultView<'_>) -> Option
     ))
 }
 
-/// The result of one board of a round robin, read as the Result view of
-/// that board: its battle, its result and its damage, with the round's
-/// status and life points (section 16.8). `None` while the board has no
-/// result.
-fn board_result<'v>(result: &ResultView<'v>, board: &BoardView<'v>) -> Option<ResultView<'v>> {
+/// The result of one board, read as the Result view of that board: its
+/// battle, its result and its damage, with the round's status and life
+/// points (section 16.8). `None` while the board has no result.
+fn board_result<'v>(result: &ResultView<'v>, board: &RoundBoard<'v>) -> Option<ResultView<'v>> {
     Some(ResultView {
         battle: board.battle,
         result: board.result?,
@@ -625,41 +590,10 @@ fn board_result<'v>(result: &ResultView<'v>, board: &BoardView<'v>) -> Option<Re
 /// The name of the side of `pair` in `slot`: "Copy of NAME" for a copy
 /// (section 16.8).
 fn side_name(in_match: &MatchView<'_>, pair: &PairingBoard, slot: Slot) -> String {
-    if pair.copy && slot == pair.seat1 {
+    if pair.has_copy_of(slot) {
         fill(&COPY, &[(NAME, &match_name(in_match, slot))])
     } else {
         match_name(in_match, slot)
-    }
-}
-
-/// Section 16.8: a board's headline, "NAME wins the board", "Draw" or
-/// "Time ran out: draw", and the winner whose swatch goes with it; "Round
-/// not counted" when the round was not verified.
-pub fn board_headline(
-    in_match: &MatchView<'_>,
-    pair: &PairingBoard,
-    result: &ResultView<'_>,
-) -> (String, Option<Slot>) {
-    if result.confirmation == Confirmation::NotVerified {
-        return (text(&NOT_COUNTED).to_string(), None);
-    }
-    match result.result.outcome {
-        RoundOutcome::Win => {
-            let winner = result.result.winner_team.and_then(|team| {
-                [pair.seat0, pair.seat1]
-                    .into_iter()
-                    .find(|slot| result_team_is(result, *slot, team))
-            });
-            match winner {
-                Some(slot) => (
-                    fill(&BOARD_WINS, &[(NAME, &side_name(in_match, pair, slot))]),
-                    Some(slot),
-                ),
-                None => (text(&DRAW).to_string(), None),
-            }
-        }
-        RoundOutcome::Draw => (text(&DRAW).to_string(), None),
-        RoundOutcome::Timeout => (text(&TIMEOUT).to_string(), None),
     }
 }
 
@@ -686,9 +620,14 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     );
     let arena = context.ui.available_rect_before_wrap();
     report_arena(context, arena);
-    let board = shown_round_board(context, in_match, result.round, result.attempt);
-    let shown_battle = board.map_or(result.battle, |board| board.battle);
-    unit_counts(context, shown_battle, arena, board.map(|board| board.pair));
+    let board = shown_round_board(
+        context,
+        in_match,
+        result.round,
+        result.attempt,
+        result.into(),
+    );
+    unit_counts(context, board.battle, arena, board.pair);
     let list = standings(context, arena, false);
 
     let key = (result.round, result.attempt);
@@ -701,7 +640,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
 
     // Section 16.8: the panel stands beside the standings list when there is
     // room, over the arena's centre otherwise.
-    let wanted = if board.is_some() {
+    let wanted = if board.pair.is_some() {
         ROUND_ROBIN_PANEL_POINTS
     } else {
         PANEL_WIDTH_POINTS
@@ -736,18 +675,18 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
         .constrain_to(arena)
         .show(&ctx, |ui| {
             panel_frame()
-                .stroke(Stroke::new(OUTLINE_POINTS, colour(CONTROL_OUTLINE)))
+                .stroke(outline_stroke(CONTROL_OUTLINE))
                 .show(ui, |ui| {
                     ui.set_width(width - 2.0 * PANEL_MARGIN_POINTS);
                     egui::ScrollArea::vertical()
                         .id_salt("round_result_contents")
                         .max_height(content_height)
-                        .show(ui, |ui| match board {
-                            Some(board) => round_robin_contents(
+                        .show(ui, |ui| match board.pair {
+                            Some(pair) => round_robin_contents(
                                 ui,
                                 parts,
                                 result,
-                                &board,
+                                (&pair, &board),
                                 content_height,
                                 &mut state.chart,
                             ),
@@ -780,6 +719,30 @@ struct Parts<'c, 'v> {
     sync: Option<SyncLine>,
 }
 
+impl Parts<'_, '_> {
+    /// Adds the swatch of the player in `slot`, before their name or a
+    /// headline that names them.
+    fn swatch(&self, ui: &mut Ui, slot: Slot) {
+        player_swatch(ui, &self.looks, self.in_match, slot, self.weight);
+    }
+}
+
+/// A headline's row: the winner's swatch, when a player won, and the
+/// words; the round's (section 10.7) and each board's (section 16.8).
+fn headline_row(
+    ui: &mut Ui,
+    parts: Parts<'_, '_>,
+    winner: Option<Slot>,
+    words: impl Into<egui::WidgetText>,
+) {
+    ui.horizontal(|ui| {
+        if let Some(slot) = winner {
+            parts.swatch(ui, slot);
+        }
+        ui.label(words);
+    });
+}
+
 /// The panel's contents above Continue: the title, the headline, each
 /// player's line, the status line and the damage chart.
 fn contents(
@@ -789,51 +752,36 @@ fn contents(
     room: f32,
     cursor: &mut ChartCursor,
 ) {
-    ui.label(RichText::new(fill(&TITLE, &[(NUMBER, &result.round.to_string())])).heading());
+    ui.heading(fill(&TITLE, &[(NUMBER, &result.round.to_string())]));
     let (words, winner) = headline(parts.in_match, result);
-    ui.horizontal(|ui| {
-        if let Some(slot) = winner {
-            team_swatch(
-                ui,
-                &parts.looks,
-                match_entry(parts.in_match, slot),
-                parts.weight,
-            );
-        }
-        ui.label(RichText::new(words).heading());
-    });
+    headline_row(ui, parts, winner, RichText::new(words).heading());
     if let Some(words) = survivors_line(result) {
         ui.label(words);
     }
     ui.add_space(ITEM_SPACING_POINTS);
-    match result.points {
-        Some(points) => {
-            points_grid(ui, parts, result, points);
-            if let Some(words) = reached_line(parts.in_match, result) {
-                ui.add_space(ITEM_SPACING_POINTS);
-                ui.label(RichText::new(words).strong());
-            }
-        }
-        None => lp_grid(ui, parts, result),
+    lines_grid(ui, parts, result);
+    if let Some(words) = reached_line(parts.in_match, result) {
+        ui.add_space(ITEM_SPACING_POINTS);
+        ui.label(RichText::new(words).strong());
     }
     status_lines(ui, parts, result);
-    let rows = match result.damage {
-        Some(rows) if counted_or_checking(result.confirmation) && !rows.is_empty() => rows,
-        _ => return,
+    let Some(rows) = chart_rows(result.confirmation, result.damage) else {
+        return;
     };
     ui.add_space(ITEM_SPACING_POINTS);
-    ui.label(RichText::new(text(&DAMAGE)).strong());
-    let fits = ((room - 3.0 * CHART_ROW_POINTS) / CHART_ROW_POINTS).floor();
-    let shown = rows
-        .len()
-        .min(DAMAGE_CHART_ROWS_SHOWN)
-        .min(fits.max(1.0) as usize);
-    damage_chart(ui, parts, rows, shown, cursor);
+    headed_chart(ui, parts, rows, room, 3.0, cursor);
 }
 
-/// Section 10.7: each player's line of life points, under the headings.
-fn lp_grid(ui: &mut Ui, parts: Parts<'_, '_>, result: &ResultView<'_>) {
-    egui::Grid::new("round_result_lines")
+/// Sections 10.7 and 16.8: each player's line under the headings "Before",
+/// "Change" and "After"; a free-for-all's lines are of points, and their
+/// middle heading is "Gained".
+fn lines_grid(ui: &mut Ui, parts: Parts<'_, '_>, result: &ResultView<'_>) {
+    let (id, change) = if result.scores_points() {
+        ("round_result_points", &GAINED)
+    } else {
+        ("round_result_lines", &CHANGE)
+    };
+    egui::Grid::new(id)
         .num_columns(4)
         .spacing(egui::vec2(
             ITEM_SPACING_POINTS * 3.0,
@@ -841,18 +789,13 @@ fn lp_grid(ui: &mut Ui, parts: Parts<'_, '_>, result: &ResultView<'_>) {
         ))
         .show(ui, |ui| {
             ui.label("");
-            for heading in [&BEFORE, &CHANGE, &AFTER] {
+            for heading in [&BEFORE, change, &AFTER] {
                 ui.label(RichText::new(text(heading)).color(colour(COLOURS.muted_text)));
             }
             ui.end_row();
             for line in player_lines(result, parts.debug_tools) {
                 ui.horizontal(|ui| {
-                    team_swatch(
-                        ui,
-                        &parts.looks,
-                        match_entry(parts.in_match, line.slot),
-                        parts.weight,
-                    );
+                    parts.swatch(ui, line.slot);
                     ui.label(match_name(parts.in_match, line.slot));
                 });
                 ui.label(line.before);
@@ -860,51 +803,9 @@ fn lp_grid(ui: &mut Ui, parts: Parts<'_, '_>, result: &ResultView<'_>) {
                 ui.label(line.after);
                 ui.end_row();
                 if !line.under.is_empty() {
-                    ui.label(
-                        RichText::new(line.under)
-                            .small()
-                            .color(colour(COLOURS.muted_text)),
-                    );
+                    ui.label(small_muted(line.under));
                     ui.end_row();
                 }
-            }
-        });
-}
-
-/// Section 16.8: a free-for-all's lines of points, under the headings
-/// "Before", "Gained" and "After".
-fn points_grid(
-    ui: &mut Ui,
-    parts: Parts<'_, '_>,
-    result: &ResultView<'_>,
-    points: &[PointsChange],
-) {
-    egui::Grid::new("round_result_points")
-        .num_columns(4)
-        .spacing(egui::vec2(
-            ITEM_SPACING_POINTS * 3.0,
-            ITEM_SPACING_POINTS / 2.0,
-        ))
-        .show(ui, |ui| {
-            ui.label("");
-            for heading in [&BEFORE, &GAINED, &AFTER] {
-                ui.label(RichText::new(text(heading)).color(colour(COLOURS.muted_text)));
-            }
-            ui.end_row();
-            for line in points_lines(result, points, parts.debug_tools) {
-                ui.horizontal(|ui| {
-                    team_swatch(
-                        ui,
-                        &parts.looks,
-                        match_entry(parts.in_match, line.slot),
-                        parts.weight,
-                    );
-                    ui.label(match_name(parts.in_match, line.slot));
-                });
-                ui.label(line.before);
-                ui.label(line.gained);
-                ui.label(line.after);
-                ui.end_row();
             }
         });
 }
@@ -952,22 +853,19 @@ fn round_robin_contents(
     ui: &mut Ui,
     parts: Parts<'_, '_>,
     result: &ResultView<'_>,
-    board: &BoardView<'_>,
+    board: (&PairingBoard, &RoundBoard<'_>),
     room: f32,
     cursor: &mut ChartCursor,
 ) {
-    ui.label(RichText::new(fill(&TITLE, &[(NUMBER, &result.round.to_string())])).heading());
+    ui.heading(fill(&TITLE, &[(NUMBER, &result.round.to_string())]));
     status_lines(ui, parts, result);
     ui.add_space(ITEM_SPACING_POINTS);
     let in_match = parts.in_match;
-    let own = own_board(in_match);
-    let boards: Vec<BoardView<'_>> = crate::base::pieces::tab_order(in_match)
-        .iter()
-        .filter_map(|pair| crate::base::pieces::shown_board_view(in_match, pair.board))
-        .collect();
+    let own = in_match.own_board();
+    let boards = crate::base::pieces::boards_in_tab_order(in_match);
     let column = |ui: &mut Ui| {
-        for each in &boards {
-            board_block(ui, parts, result, each, Some(each.pair.board) == own);
+        for (pair, each) in &boards {
+            board_block(ui, parts, result, (pair, each), Some(pair.board) == own);
             ui.add_space(ITEM_SPACING_POINTS);
         }
     };
@@ -993,17 +891,11 @@ fn board_block(
     ui: &mut Ui,
     parts: Parts<'_, '_>,
     result: &ResultView<'_>,
-    board: &BoardView<'_>,
+    (pair, board): (&PairingBoard, &RoundBoard<'_>),
     own: bool,
 ) {
-    let pair = board.pair;
-    let stroke = if own {
-        Stroke::new(2.0, colour(COLOURS.text))
-    } else {
-        Stroke::new(OUTLINE_POINTS, colour(CONTROL_OUTLINE))
-    };
     egui::Frame::new()
-        .stroke(stroke)
+        .stroke(choice_outline(own, false))
         .corner_radius(crate::base::theme::CORNER_RADIUS_POINTS)
         .inner_margin(egui::Margin::same(ITEM_SPACING_POINTS as i8 + 4))
         .show(ui, |ui| {
@@ -1014,60 +906,34 @@ fn board_block(
             } else {
                 fill(&BOARD, &[(NUMBER, &number)])
             };
-            ui.label(
-                RichText::new(label)
-                    .small()
-                    .color(colour(COLOURS.muted_text)),
-            );
+            ui.label(small_muted(label));
             let Some(over) = board_result(result, board) else {
                 return;
             };
-            let (words, winner) = board_headline(parts.in_match, &pair, &over);
-            ui.horizontal(|ui| {
-                if let Some(slot) = winner {
-                    team_swatch(
-                        ui,
-                        &parts.looks,
-                        match_entry(parts.in_match, slot),
-                        parts.weight,
-                    );
-                }
-                ui.label(words);
-            });
+            let (words, winner) = headline_of(parts.in_match, Some(pair), &over);
+            headline_row(ui, parts, winner, words);
+            let changes = over.standing_changes();
             egui::Grid::new(("round_result_board", pair.board))
                 .num_columns(4)
                 .spacing(egui::vec2(ITEM_SPACING_POINTS * 2.0, 2.0))
                 .show(ui, |ui| {
                     for slot in [pair.seat0, pair.seat1] {
                         ui.horizontal(|ui| {
-                            team_swatch(
-                                ui,
-                                &parts.looks,
-                                match_entry(parts.in_match, slot),
-                                parts.weight,
-                            );
-                            ui.label(side_name(parts.in_match, &pair, slot));
+                            parts.swatch(ui, slot);
+                            ui.label(side_name(parts.in_match, pair, slot));
                         });
-                        let lp = result.lp.iter().find(|lp| lp.player == slot);
-                        match lp {
-                            Some(lp) if !(pair.copy && slot == pair.seat1) => {
-                                let line = player_line(&over, lp, parts.debug_tools);
-                                ui.label(
-                                    RichText::new(line.before)
-                                        .small()
-                                        .color(colour(COLOURS.muted_text)),
-                                );
+                        let change = changes.iter().find(|change| change.player == slot);
+                        match change {
+                            Some(change) if !pair.has_copy_of(slot) => {
+                                let (_, line) = player_line(&over, change, parts.debug_tools);
+                                ui.label(small_muted(line.before));
                                 ui.label(line.change);
                                 ui.label(line.after);
                             }
                             _ => {
                                 ui.label("");
                                 ui.label("");
-                                ui.label(
-                                    RichText::new(text(&NO_LP))
-                                        .small()
-                                        .color(colour(COLOURS.muted_text)),
-                                );
+                                ui.label(small_muted(text(&NO_LP)));
                             }
                         }
                         ui.end_row();
@@ -1082,35 +948,51 @@ fn board_chart(
     ui: &mut Ui,
     parts: Parts<'_, '_>,
     result: &ResultView<'_>,
-    board: &BoardView<'_>,
+    (pair, board): (&PairingBoard, &RoundBoard<'_>),
     room: f32,
     cursor: &mut ChartCursor,
 ) {
-    let rows = match board.damage {
-        Some(rows) if counted_or_checking(result.confirmation) && !rows.is_empty() => rows,
-        _ => return,
+    let Some(rows) = chart_rows(result.confirmation, board.damage) else {
+        return;
     };
-    ui.label(RichText::new(text(&DAMAGE)).strong());
-    let fits = ((room - 4.0 * CHART_ROW_POINTS) / CHART_ROW_POINTS).floor();
-    let shown = rows
-        .len()
-        .min(DAMAGE_CHART_ROWS_SHOWN)
-        .min(fits.max(1.0) as usize);
-    damage_chart(ui, parts, rows, shown, cursor);
-    ui.label(
-        RichText::new(fill(
-            &CHART_BOARD,
-            &[(NUMBER, &board.pair.board.to_string())],
-        ))
-        .small()
-        .color(colour(COLOURS.muted_text)),
-    );
+    headed_chart(ui, parts, rows, room, 4.0, cursor);
+    ui.label(small_muted(fill(
+        &CHART_BOARD,
+        &[(NUMBER, &pair.board.to_string())],
+    )));
 }
 
 /// The chart is shown while checking and for a counted round; a round that
 /// was not verified or not confirmed has no statistics (UI10).
 fn counted_or_checking(confirmation: Confirmation) -> bool {
     counted(confirmation) || confirmation == Confirmation::Checking
+}
+
+/// The rows of a battle's damage that the chart shows: none for a round
+/// that has no statistics, and none when no kind was fielded (UI10).
+fn chart_rows(confirmation: Confirmation, damage: Option<&[DamageRow]>) -> Option<&[DamageRow]> {
+    damage.filter(|rows| counted_or_checking(confirmation) && !rows.is_empty())
+}
+
+/// "Damage this round" over the chart of `rows`: as many rows as fit in
+/// `room` points once `around` rows' height is left for what stands with
+/// the chart, at least one and at most the scale's count (UI10). The
+/// round's chart and a round robin's (section 16.8).
+fn headed_chart(
+    ui: &mut Ui,
+    parts: Parts<'_, '_>,
+    rows: &[DamageRow],
+    room: f32,
+    around: f32,
+    cursor: &mut ChartCursor,
+) {
+    ui.label(RichText::new(text(&DAMAGE)).strong());
+    let fits = ((room - around * CHART_ROW_POINTS) / CHART_ROW_POINTS).floor();
+    let shown = rows
+        .len()
+        .min(DAMAGE_CHART_ROWS_SHOWN)
+        .min(fits.max(1.0) as usize);
+    damage_chart(ui, parts, rows, shown, cursor);
 }
 
 /// Continue with the countdown, or "Waiting for the host...". Returns
@@ -1186,18 +1068,7 @@ fn damage_chart(
         );
         let entry = match_entry(parts.in_match, row.owner);
         let team = (parts.looks.team)(entry);
-        if let Some(team) = team {
-            crate::base::pieces::paint_swatch(
-                &painter,
-                swatch,
-                team,
-                &(parts.looks.pattern)(
-                    team.pattern,
-                    parts.weight,
-                    swatch.width() / 2.0 * ui.ctx().pixels_per_point(),
-                ),
-            );
-        }
+        paint_entry_swatch(&painter, swatch, &parts.looks, entry, parts.weight);
         let icon = swatch.translate(Vec2::new(crate::base::pieces::SWATCH_POINTS + 8.0, 0.0));
         paint_kind_icon(
             &painter,
@@ -1261,11 +1132,7 @@ fn damage_chart(
                 .then_some((cursor.row, cursor.segment))
         })
         .and_then(|(index, segment)| rows.get(index).and_then(|row| pack_words(row, segment)));
-    ui.label(
-        RichText::new(caption.unwrap_or_default())
-            .small()
-            .color(colour(COLOURS.muted_text)),
-    );
+    ui.label(small_muted(caption.unwrap_or_default()));
     response
 }
 
@@ -1290,12 +1157,7 @@ fn paint_bar(
         paint_kind_icon(&clipped, tile, ink, INK);
         left += side;
     }
-    painter.rect_stroke(
-        rect,
-        0,
-        Stroke::new(OUTLINE_POINTS, colour(COLOURS.text)),
-        StrokeKind::Inside,
-    );
+    painter.rect_stroke(rect, 0, outline_stroke(COLOURS.text), StrokeKind::Inside);
 }
 
 /// Up and Down between rows, Left and Right between a row's segments, while

@@ -12,7 +12,7 @@ use protocol::FeedbackFile;
 use protocol::feedback::Encoding;
 use protocol::hash::{from_hex, to_hex};
 
-use crate::{print_all, usage};
+use crate::{fail, print_all, usage};
 
 /// The names written beside the files.
 const DETAILS: &str = "details.txt";
@@ -31,26 +31,24 @@ pub fn feedback_command(args: &[String]) -> u8 {
         .ok()
         .and_then(|text| feedback_from_json(&text))
     else {
-        eprintln!("That feedback file could not be read.");
-        return 1;
+        return fail("That feedback file could not be read.");
     };
     let outputs = match outputs_of(&file) {
         Ok(outputs) => outputs,
         Err(name) => {
-            eprintln!("The feedback file names a file that is not a file of the game: {name:?}");
-            return 1;
+            return fail(&format!(
+                "The feedback file names a file that is not a file of the game: {name:?}"
+            ));
         }
     };
     // Every check before anything is written: a stop leaves DIR as it was.
     let dir = Path::new(dir);
     if let Some((name, _)) = outputs.iter().find(|(name, _)| dir.join(name).exists()) {
-        eprintln!("{name} already exists in that folder.");
-        return 1;
+        return fail(&format!("{name} already exists in that folder."));
     }
     let status = print_all(&feedback_lines(&file));
     if fs::create_dir_all(dir).is_err() {
-        eprintln!("That folder could not be made.");
-        return 1;
+        return fail("That folder could not be made.");
     }
     for (name, bytes) in &outputs {
         // `create_new`: a file that appeared since the check is not
@@ -61,8 +59,7 @@ pub fn feedback_command(args: &[String]) -> u8 {
             .open(dir.join(name))
             .and_then(|mut out| std::io::Write::write_all(&mut out, bytes));
         if written.is_err() {
-            eprintln!("{name} could not be written.");
-            return 1;
+            return fail(&format!("{name} could not be written."));
         }
     }
     status

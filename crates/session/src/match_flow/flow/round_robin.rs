@@ -18,7 +18,7 @@ use protocol::MatchId;
 use protocol::event::PairingBoard;
 use protocol::hash::pairs_seed;
 use sim::rules::MatchState;
-use sim::{Rng, Slot};
+use sim::{LayoutId, Rng, Slot};
 
 use super::vote::shuffle;
 
@@ -30,6 +30,21 @@ pub use board::board_result;
 pub use board::counted_units;
 pub use board::create_board;
 pub use board::half_turned;
+
+/// Section 16.1: whether a match on `layout` is a round robin: each round
+/// its players are paired off, and every pair fights on a board of its own
+/// (R16.4 to R16.6). `rr-8` is the one such layout.
+///
+/// The one place that says so. The match flow and the stepper of
+/// [`crate::replay`] ask it for which boards a round has, and the view
+/// hands it on as [`crate::view::is_round_robin`] for the screens and for
+/// the replay in the game.
+pub fn is_round_robin(layout: LayoutId) -> bool {
+    match layout {
+        LayoutId::Rr8 => true,
+        LayoutId::Duel | LayoutId::Test8 | LayoutId::Ffa4 => false,
+    }
+}
 
 /// R16.4: "Up to 100 times: shuffle a copy of L".
 const SHUFFLES_TRIED: usize = 100;

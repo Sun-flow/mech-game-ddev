@@ -2,6 +2,9 @@
 //! every failure of R7.3. Expected bytes are written out by hand from the
 //! field encodings of section 7.2.
 
+mod common;
+
+use common::{STARTING_SETTINGS_BYTES, header_bytes};
 use proptest::prelude::*;
 use protocol::envelope::{
     DecodeError, HEADER_LEN, Header, MAX_PAYLOAD_LEN, MAX_VERSION_BYTES, encode_header,
@@ -13,22 +16,6 @@ use protocol::message::{
     Refuse, RefuseReason, Rematch, Reveal, Seat, SeatKind, SetColour, SetReady, Speed, Start,
     Surrender, Welcome, decode_foreign_refuse, decode_message, encode_message,
 };
-
-/// The settings of section 4.4 an online lobby starts at, after `walls`,
-/// `draft_ban` and `ai_builder`, in postcard: build timer 60, last player
-/// timer off, 3,000 LP, 3,000 points (each `u16` 3,000 as B8 17), 2 bans, 200
-/// gold (C8 01), 3 packs, 90 s, and 100 starting gold (R17.13).
-const STARTING_SETTINGS_BYTES: [u8; 12] =
-    [60, 0, 0xB8, 0x17, 0xB8, 0x17, 2, 0xC8, 0x01, 3, 90, 100];
-
-fn header_bytes(version: u16, message_type: u8, payload_len: usize) -> Vec<u8> {
-    encode_header(Header {
-        version,
-        message_type,
-        payload_len: u32::try_from(payload_len).unwrap(),
-    })
-    .to_vec()
-}
 
 /// A whole message of protocol version 4 with a hand-written payload.
 fn raw_message(message_type: u8, payload: &[u8]) -> Vec<u8> {

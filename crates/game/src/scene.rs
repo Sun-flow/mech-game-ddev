@@ -9,7 +9,8 @@ use render::frame::{
     BattleScene, DebugViews, Drag, PlanningBoard, PlanningColours, PlanningScene, World,
 };
 use session::view::{
-    BattleView, BuildStage, BuildView, MatchView, PhaseView, Place, PlayMode, ResultView, View,
+    BuildStage, BuildView, MatchView, PhaseView, Place, PlayMode, RoundBoard, TickFraction, View,
+    own_pair,
 };
 use settings::{InputContext, InputState, Settings};
 use sim::data::layout;
@@ -53,7 +54,7 @@ fn match_state(phase: &PhaseView<'_>) -> InputState {
 /// (section 12.5). `None` for a slot the layout has no seat for.
 pub fn camera_scene(layout_id: LayoutId, local: Slot) -> Option<camera::Scene> {
     let row = layout(layout_id);
-    let seat = row.seats.iter().find(|seat| seat.slot == local)?;
+    let seat = row.seat(local)?;
     let point = |point: sim::Vec2| WorldPoint {
         x: world_units(point.x),
         y: world_units(point.y),
@@ -77,8 +78,9 @@ pub fn camera_scene(layout_id: LayoutId, local: Slot) -> Option<camera::Scene> {
     })
 }
 
-/// Section 16.8: whether a round robin's Battle or Result screen shows
-/// `board` turned a half turn from the local player's planning frame: on
+/// Section 16.8: whether the Battle or Result screen shows `board` turned
+/// a half turn from the local player's planning frame, which only a board
+/// of a pair can be, so only a round robin's: on
 /// "the player's own board it is turned so that their half is at the
 /// bottom", which for the player in board seat 1, whose army R16.6 turns,
 /// is the half turn of their planning frame; "another board" is shown "as
@@ -88,18 +90,62 @@ pub fn turned_board(in_match: &MatchView<'_>, board: Option<u8>) -> bool {
     if !matches!(in_match.phase, PhaseView::Battle(_) | PhaseView::Result(_)) {
         return false;
     }
-    let Some(robin) = in_match.round_robin.as_deref() else {
-        return false;
-    };
     let local = in_match.local_slot;
     if in_match.state.player(local).is_none_or(|player| player.out) {
         return false;
     }
-    robin
-        .pairs
+    in_match
+        .pairs()
         .iter()
         .find(|pair| Some(pair.board) == board)
-        .is_some_and(|pair| pair.seat1 == local && !pair.copy)
+        .is_some_and(|pair| pair.is_turned_for(local))
+}
+
+/// Section 16.8 (Q323): whether the camera of a match on `layout` has a
+/// side view: it starts on the player's side of the field, eases to the
+/// whole field for each battle and back to the side for each build. The
+/// free-for-all's field is the one too large to plan on as a whole.
+///
+/// The one place that says so: [`camera_follows`] and the camera's start
+/// in `core` ask it.
+pub fn has_side_view(layout: LayoutId) -> bool {
+    match layout {
+        LayoutId::Ffa4 => true,
+        LayoutId::Duel | LayoutId::Test8 | LayoutId::Rr8 => false,
+    }
+}
+
+/// What the camera follows of the screen a match shows, in every mode
+/// (sections 10.12 and 16.8).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct CameraFollows {
+    /// The number of the board the Battle or Result screen shows, from the
+    /// interface's output: only a round robin's boards have one.
+    pub board: Option<u8>,
+    /// Whether that board is shown turned a half turn from the local
+    /// player's planning frame ([`turned_board`]).
+    pub turned: bool,
+    /// Where the layout has a side view ([`has_side_view`]): whether the
+    /// match shows a battle (its Battle and Result screens) rather than a
+    /// build. `None` on every other layout, and on the screens the camera
+    /// follows nothing of (Ban, Game over).
+    pub fighting: Option<bool>,
+}
+
+/// What the camera follows of the match's screen this frame, `board` being
+/// the board the interface said it shows. `core` asks it once a frame,
+/// after the interface, and moves the camera when the answer changed.
+pub fn camera_follows(in_match: &MatchView<'_>, board: Option<u8>) -> CameraFollows {
+    let fighting = match in_match.phase {
+        PhaseView::Battle(_) | PhaseView::Result(_) => Some(true),
+        PhaseView::Build(_) => Some(false),
+        PhaseView::Ban(_) | PhaseView::GameOver(_) => None,
+    };
+    CameraFollows {
+        board,
+        turned: turned_board(in_match, board),
+        fighting: fighting.filter(|_| has_side_view(in_match.state.layout)),
+    }
 }
 
 /// The camera's scene for what the match shows (section 10.12, 16.8): that
@@ -194,12 +240,13 @@ pub fn merged_camera_input(interface: CameraInput, game: CameraInput) -> CameraI
 }
 
 /// What the interface chose that the world follows (section 16.8): the
-/// board a round robin's Battle or Result screen shows, and the match state
-/// of a round robin's planning frame
-/// ([`ui::screens::build::planning_state`]).
+/// number of the board the Battle or Result screen shows, which only a
+/// round robin's boards have, and the match state of a round robin's
+/// planning frame ([`ui::screens::build::planning_state`]).
 #[derive(Clone, Copy, Default, Debug)]
 pub struct Shown<'a> {
-    /// The board in view, from the interface's output.
+    /// The board in view, from the interface's output; `None` for the one
+    /// battle of a duel or a free-for-all.
     pub board: Option<u8>,
     /// The match state the Build screen's field shows, when it is not the
     /// match's own.
@@ -209,10 +256,15 @@ pub struct Shown<'a> {
 /// Section 5.4, step 5: the world the renderer draws for the session's
 /// view: the packs being planned on the Build screen, the battle on the
 /// Battle screen, the final state behind the Result screen, and no arena on
-/// any other screen. In a round robin, the Build screen's field is the
-/// player's own board in their planning frame, and the Battle and Result
-/// screens show the board in view, `shown.board`, with the battle events
-/// only on the session's own board, which they are of (section 16.8).
+/// any other screen.
+///
+/// In every mode the Battle and Result screens show the board the view
+/// gives for `shown.board` ([`MatchView::board_shown`]): the one battle of
+/// a duel or a free-for-all, or the board a round robin's tabs chose, with
+/// the battle events only on the board they are of
+/// ([`MatchView::events_are_of`], section 16.8). The Build screen's field
+/// is the match's own state, or in a round robin the player's own board in
+/// their planning frame, `shown.planning`.
 pub fn world<'a>(
     view: &View<'a>,
     overlay: &'a WorldOverlay,
@@ -222,11 +274,6 @@ pub fn world<'a>(
     let Place::Match(in_match) = &view.place else {
         return None;
     };
-    let board = shown.board.and_then(|board| {
-        let robin = in_match.round_robin.as_deref()?;
-        let view = robin.boards.iter().find(|each| each.pair.board == board)?;
-        Some((*view, robin.board_in_view == Some(board)))
-    });
     let (scene, outlined_zone) = match &in_match.phase {
         PhaseView::Build(build) => {
             let mut planning = planning_scene(in_match, build, overlay);
@@ -240,29 +287,22 @@ pub fn world<'a>(
             )
         }
         PhaseView::Battle(battle) => {
-            let scene = match board {
-                Some((board, own)) => battle_scene(
-                    &BattleView {
-                        battle: board.battle,
-                        previous_positions: board.previous_positions,
-                        ..*battle
-                    },
-                    if own { events } else { &[] },
-                    overlay,
-                ),
-                None => battle_scene(battle, events, overlay),
+            let board = in_match
+                .board_shown(shown.board)
+                .unwrap_or_else(|| battle.into());
+            let events = if in_match.events_are_of(board.pair.as_ref()) {
+                events
+            } else {
+                &[]
             };
+            let scene = battle_scene(&board, battle.tick_fraction, events, overlay);
             (render::frame::Scene::Battle(scene), None)
         }
         PhaseView::Result(result) => {
-            let result = match board {
-                Some((board, _)) => ResultView {
-                    battle: board.battle,
-                    ..*result
-                },
-                None => *result,
-            };
-            (render::frame::Scene::Battle(final_scene(&result)), None)
+            let board = in_match
+                .board_shown(shown.board)
+                .unwrap_or_else(|| result.into());
+            (render::frame::Scene::Battle(final_scene(&board)), None)
         }
         PhaseView::Ban(_) | PhaseView::GameOver(_) => return None,
     };
@@ -279,17 +319,13 @@ pub fn world<'a>(
 /// screen's field shows it; `None` for a player with no board this round.
 fn planning_board(in_match: &MatchView<'_>) -> Option<PlanningBoard> {
     let local = in_match.local_slot;
-    let robin = in_match.round_robin.as_deref()?;
     // R16.4 and R16.5: the pair in which the local player fights as
-    // themselves: on board seat 0, or on board seat 1 when that is no copy.
-    let pair = robin
-        .pairs
-        .iter()
-        .find(|pair| pair.seat0 == local || (pair.seat1 == local && !pair.copy))?;
-    let local_seat_1 = pair.seat0 != local;
+    // themselves.
+    let pair = own_pair(in_match.pairs(), local)?;
+    let (opponent, _) = pair.opponent_of(local);
     Some(PlanningBoard {
-        opponent: if local_seat_1 { pair.seat0 } else { pair.seat1 },
-        local_seat_1,
+        opponent,
+        local_seat_1: pair.seat0 != local,
     })
 }
 
@@ -335,33 +371,34 @@ fn planning_scene<'a>(
     }
 }
 
-/// The arena of the Battle screen, with each unit between its last two tick
-/// positions (section 6.8).
+/// The arena of the Battle screen: the battle of `board`, with each unit
+/// between its last two tick positions (section 6.8), `fraction` of the
+/// way from the one to the other.
 fn battle_scene<'a>(
-    battle: &BattleView<'a>,
+    board: &RoundBoard<'a>,
+    fraction: TickFraction,
     events: &'a [BattleEvent],
     overlay: &'a WorldOverlay,
 ) -> BattleScene<'a> {
-    let fraction = battle.tick_fraction;
     let tick_fraction = if fraction.denominator == 0 {
         0.0
     } else {
         (fraction.numerator as f32 / fraction.denominator as f32).clamp(0.0, 1.0)
     };
     BattleScene {
-        state: battle.battle,
-        previous_positions: battle.previous_positions,
+        state: board.battle,
+        previous_positions: board.previous_positions,
         tick_fraction,
         events,
         carded_units: &overlay.carded_units,
     }
 }
 
-/// The final state of the battle, which stays visible behind the Result
-/// screen: nothing moves any more.
-fn final_scene<'a>(result: &ResultView<'a>) -> BattleScene<'a> {
+/// The final state of the battle of `board`, which stays visible behind
+/// the Result screen: nothing moves any more.
+fn final_scene<'a>(board: &RoundBoard<'a>) -> BattleScene<'a> {
     BattleScene {
-        state: result.battle,
+        state: board.battle,
         previous_positions: &[],
         tick_fraction: 0.0,
         events: &[],

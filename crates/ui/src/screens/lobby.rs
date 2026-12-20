@@ -19,7 +19,7 @@ use protocol::message::{
 };
 use session::Command;
 use session::StartBlocked;
-use session::view::{LobbyView, Place, PlayMode};
+use session::view::{LobbyView, Place, PlayMode, scores_points};
 use settings::TeamPatterns;
 use sim::{LayoutId, Slot, WallLayoutId};
 
@@ -31,8 +31,8 @@ use crate::base::controls::{
 };
 use crate::base::focus::{self, Group, GroupAxis};
 use crate::base::pieces::{
-    Answer, Looks, NUMBER, TEAM_NAMES, confirmation_dialog, display_name, fill, paint_swatch,
-    team_swatch, thousands,
+    Answer, Looks, NUMBER, TEAM_NAMES, confirmation_dialog, display_name, fill, paint_entry_swatch,
+    small_muted_points, team_swatch, text_width, thousands,
 };
 use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{
@@ -157,7 +157,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
                         focus::scroll_into_view(&button);
                         leave |= button.clicked();
                         ui.add_space(ITEM_SPACING_POINTS * 2.0);
-                        ui.label(RichText::new(text(&TITLE)).heading());
+                        ui.heading(text(&TITLE));
                     });
                     if let Some(invite) = invite
                         && invite_block(ui, invite, state.copied.as_deref() == Some(invite))
@@ -190,7 +190,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
                         match_settings(ui, lobby, false, &mut state.more, &mut commands);
                     }
                     ui.add_space(ITEM_SPACING_POINTS);
-                    ui.label(RichText::new(text(&TEAM)).heading());
+                    ui.heading(text(&TEAM));
                     team_entries(ui, &looks, weight, lobby, &mut state.colours, &mut commands);
                     ui.add_space(ITEM_SPACING_POINTS);
                     bottom_row(ui, lobby, opened, &mut commands, &mut open_settings);
@@ -273,11 +273,7 @@ fn shown_invite<'v>(context: &ScreenContext<'_, 'v>, lobby: &LobbyView<'_>) -> O
 /// The invite code with Copy and "Share this code" (section 10.3). Returns
 /// whether Copy was pressed.
 fn invite_block(ui: &mut Ui, invite: &str, copied: bool) -> bool {
-    ui.label(
-        RichText::new(text(&INVITE_CODE))
-            .size(SMALL_POINTS)
-            .color(colour(COLOURS.muted_text)),
-    );
+    ui.label(small_muted_points(text(&INVITE_CODE)));
     let width = ui.available_width();
     let galley = ui.fonts_mut(|fonts| fonts.layout_job(invite_job(invite, width)));
     let (rect, response) = ui.allocate_exact_size(galley.size(), Sense::hover());
@@ -288,11 +284,7 @@ fn invite_block(ui: &mut Ui, invite: &str, copied: bool) -> bool {
         paint_underline(ui.painter(), rect);
     }
     ui.add_space(ITEM_SPACING_POINTS / 2.0);
-    ui.label(
-        RichText::new(text(&SHARE))
-            .size(SMALL_POINTS)
-            .color(colour(COLOURS.muted_text)),
-    );
+    ui.label(small_muted_points(text(&SHARE)));
     ui.horizontal(|ui| {
         let copy = ui.button(text(&COPY));
         focus::scroll_into_view(&copy);
@@ -313,7 +305,7 @@ fn seat_list(
     lobby: &LobbyView<'_>,
     pushed: &mut Vec<Pushed>,
 ) {
-    ui.label(RichText::new(text(&PLAYERS)).heading());
+    ui.heading(text(&PLAYERS));
     for seat in &lobby.lobby.seats {
         if let Some(command) = seat_row(ui, looks, weight, lobby, seat) {
             pushed.push(Pushed::Command(command));
@@ -381,11 +373,7 @@ fn seat_row(
                     SeatKind::Ai => {
                         team_swatch(ui, looks, seat.colour, weight);
                         ui.label(display_name(&seat.name, slot));
-                        ui.label(
-                            RichText::new(text(&AI_MARK))
-                                .size(SMALL_POINTS)
-                                .color(colour(COLOURS.muted_text)),
-                        );
+                        ui.label(small_muted_points(text(&AI_MARK)));
                     }
                     SeatKind::Person => {
                         team_swatch(ui, looks, seat.colour, weight);
@@ -393,11 +381,7 @@ fn seat_row(
                     }
                 }
                 if seat.slot == 0 && lobby.mode == PlayMode::Online {
-                    ui.label(
-                        RichText::new(text(&HOST))
-                            .size(SMALL_POINTS)
-                            .color(colour(COLOURS.muted_text)),
-                    );
+                    ui.label(small_muted_points(text(&HOST)));
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if seat.kind == SeatKind::Ai && hosts_online(lobby) {
@@ -474,7 +458,7 @@ fn match_settings(
     more: &mut More,
     pushed: &mut Vec<Pushed>,
 ) {
-    ui.label(RichText::new(text(&MATCH_SETTINGS)).heading());
+    ui.heading(text(&MATCH_SETTINGS));
     let host = is_host(lobby);
     let settings = lobby.lobby.settings;
     let mut changed = None;
@@ -511,7 +495,7 @@ fn match_settings(
         });
     }
     let shown = Shown {
-        points: layout == Some(LayoutId::Ffa4),
+        points: layout.is_some_and(scores_points),
         bans: settings.draft_ban,
         ai_builder: has_ai_seat(lobby.lobby),
     };
@@ -680,11 +664,7 @@ fn starting_lp(ui: &mut Ui, lp: u16, host: bool, stacked: bool, more: &mut More)
     }
     let field = ui
         .horizontal(|ui| {
-            let label = ui.label(
-                RichText::new(text(&CUSTOM_LP))
-                    .size(SMALL_POINTS)
-                    .color(colour(COLOURS.muted_text)),
-            );
+            let label = ui.label(small_muted_points(text(&CUSTOM_LP)));
             ui.add_enabled(
                 host,
                 egui::TextEdit::singleline(&mut more.custom_text)
@@ -818,11 +798,7 @@ fn setting_row(
     stacked: bool,
 ) -> Option<Step> {
     if stacked {
-        let name = ui.label(
-            RichText::new(text(label))
-                .size(SMALL_POINTS)
-                .color(colour(COLOURS.muted_text)),
-        );
+        let name = ui.label(small_muted_points(text(label)));
         let width = ui.available_width().min(SETTING_CONTROL_POINTS + 100.0);
         let step = stepper(ui, text(label), Some(name.id), value, enabled, width).1;
         ui.add_space(ITEM_SPACING_POINTS / 2.0);
@@ -894,16 +870,7 @@ fn team_entries(
     // The entries share one row; where a name would not fit its entry (a
     // narrow column at a large interface scale) they take two rows, so no
     // name runs into the next (section 10.13).
-    let width_of = |words: &str| {
-        ui.painter()
-            .layout_no_wrap(
-                words.to_string(),
-                egui::FontId::proportional(SMALL_POINTS),
-                egui::Color32::WHITE,
-            )
-            .size()
-            .x
-    };
+    let width_of = |words: &str| text_width(ui, words, egui::FontId::proportional(SMALL_POINTS));
     let marks = [&YOURS, &TAKEN]
         .iter()
         .map(|mark| SMALL_POINTS + 4.0 + width_of(text(mark)));
@@ -989,18 +956,7 @@ fn paint_entry(
         egui::pos2(rect.left() + 4.0, rect.top() + 4.0),
         egui::Vec2::splat(size),
     );
-    if let Some(team) = (looks.team)(entry) {
-        paint_swatch(
-            painter,
-            swatch,
-            team,
-            &(looks.pattern)(
-                team.pattern,
-                weight,
-                swatch.width() / 2.0 * ui.ctx().pixels_per_point(),
-            ),
-        );
-    }
+    paint_entry_swatch(painter, swatch, looks, entry, weight);
     if own {
         painter.rect_stroke(
             swatch.expand(3.0),
@@ -1112,11 +1068,7 @@ fn bottom_row(
                     StartBlocked::SeatsNotFilled => &START_SEATS,
                     StartBlocked::NotAllReady => &START_READY,
                 };
-                ui.label(
-                    RichText::new(text(reason))
-                        .size(SMALL_POINTS)
-                        .color(colour(COLOURS.muted_text)),
-                );
+                ui.label(small_muted_points(text(reason)));
             }
         }
         let settings = ui.button(text(&SETTINGS));

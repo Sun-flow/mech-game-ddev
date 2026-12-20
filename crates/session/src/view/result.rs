@@ -50,6 +50,73 @@ pub struct ResultView<'a> {
     pub clock: ResultClock,
 }
 
+/// How one player's standing changes in a round: life points, or points in
+/// a free-for-all (R16.3). One line of the Result screen's panel, in every
+/// mode (sections 10.7 and 16.8).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct StandingChange {
+    /// The player.
+    pub player: Slot,
+    /// Where the player stood before the round.
+    pub before: i64,
+    /// The change this client computed from its own final state: the life
+    /// points lost, zero or negative (R8.16), or the points gained, zero or
+    /// positive (R16.3). It is applied only once the round counts.
+    pub computed: i64,
+    /// Where the player stands now: `before` until the round counts.
+    pub after: i64,
+}
+
+impl ResultView<'_> {
+    /// Whether the round is scored in points (R16.3), not life points.
+    pub fn scores_points(&self) -> bool {
+        self.points.is_some()
+    }
+
+    /// Each player's change of standing, in slot order: of points in a
+    /// free-for-all, of life points in every other match. The Result
+    /// screen's lines are made from these.
+    pub fn standing_changes(&self) -> Vec<StandingChange> {
+        match self.points {
+            Some(points) => {
+                let gains = crate::match_flow::points_gained(self.battle);
+                points
+                    .iter()
+                    .map(|change| StandingChange {
+                        player: change.player,
+                        before: i64::from(change.before),
+                        computed: gains
+                            .iter()
+                            .find(|gain| gain.player == change.player)
+                            .map_or(0, |gain| i64::from(gain.points)),
+                        after: i64::from(change.after),
+                    })
+                    .collect()
+            }
+            None => self
+                .lp
+                .iter()
+                .map(|change| StandingChange {
+                    player: change.player,
+                    before: i64::from(change.before),
+                    computed: -i64::from(self.lp_loss(change.player)),
+                    after: i64::from(change.after),
+                })
+                .collect(),
+        }
+    }
+
+    /// The life points the round's result takes from the player in `slot`
+    /// (R8.16); 0 for a player the result does not name.
+    pub fn lp_loss(&self, slot: Slot) -> i32 {
+        self.result
+            .lp_losses
+            .iter()
+            .find(|loss| loss.slot == slot)
+            .map_or(0, |loss| loss.loss)
+    }
+}
+
 /// The states of the status line of the Result screen (section 10.7, HR3).
 /// A round that was verified shows nothing; not verified and not confirmed
 /// each carry a warning icon and a sentence (R11.4).
