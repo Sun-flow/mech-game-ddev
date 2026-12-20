@@ -15,30 +15,16 @@ mod common;
 mod support;
 
 use common::{
-    battle_of, duel_file, fight, file_plan, file_plan_bytes, harness, round_1_plan, round_2_plan,
-    state_after_round_1_plans, stdout_of, temp_path, write_match_file,
+    battle_of, duel_file, fight, file_plan, file_plan_bytes, outcome_and_winner, played_on,
+    round_1_plan, round_2_plan, state_after_round_1_plans, stdout_of, write_match_file,
 };
 use protocol::event::PairingBoard;
 use protocol::hash::{round_digest, to_hex};
-use protocol::match_file::{AttemptStatus, FileAttempt, FileRound, decode_match_file};
+use protocol::match_file::{AttemptStatus, FileAttempt, FileRound};
 use protocol::{MatchFile, StateDigest};
 use session::replay::{BattleRun, Stepper, stop_tick};
-use sim::rules::{RoundOutcome, RoundResult, apply_plan, apply_round_result, begin_round};
+use sim::rules::{apply_plan, apply_round_result, begin_round};
 use sim::{BattleState, LayoutId, Slot, UnitKind};
-
-/// The words of a result as `run` prints them: the outcome and the
-/// winning team (section 13.5).
-fn outcome_and_winner(result: &RoundResult) -> String {
-    let outcome = match result.outcome {
-        RoundOutcome::Win => "win",
-        RoundOutcome::Draw => "draw",
-        RoundOutcome::Timeout => "timeout",
-    };
-    let winner = result
-        .winner_team
-        .map_or_else(|| "-".to_string(), |team| team.0.to_string());
-    format!("{outcome} {winner}")
-}
 
 /// Runs `run` to its end, or to the tick an attempt that never finished
 /// had reached, and gives its `digest` lines: one at each tick of R6.28,
@@ -191,32 +177,6 @@ fn lines_of_the_harness(path: &str) -> String {
     lines.concat()
 }
 
-/// A match of AI seats on `layout`, played by `mech-harness play` until it
-/// is decided or has `rounds` rounds: the path of its file, and the file.
-fn played(name: &str, layout: &str, seed: u64, rounds: u32) -> (String, MatchFile) {
-    let path = temp_path(name);
-    let _ = std::fs::remove_file(&path);
-    let out = path.to_string_lossy().into_owned();
-    let played = harness(&[
-        "play",
-        "--layout",
-        layout,
-        "--seed",
-        &seed.to_string(),
-        "--rounds",
-        &rounds.to_string(),
-        "--builder",
-        "random",
-        "--builder",
-        "counter",
-        "--out",
-        &out,
-    ]);
-    assert_eq!(played.status.code(), Some(0));
-    let bytes = std::fs::read(&path).expect("the match file was written");
-    (out, decode_match_file(&bytes).expect("a match file"))
-}
-
 /// The match file of `name`, a match in which a person left mid-round and
 /// the match went on, as client 0 wrote it, played here on the in-memory
 /// transport with the table of `session`'s tests (A144), and its path.
@@ -238,7 +198,7 @@ fn fixture(name: &str) -> (String, MatchFile) {
 /// from the harness's replay and from the stepper.
 #[test]
 fn section_13_3_the_harness_and_the_stepper_rebuild_a_played_duel_alike() {
-    let (path, file) = played("stepper-duel", "duel", 11, 4);
+    let (path, file) = played_on("stepper-duel", "duel", 11, 4);
     assert!(file.rounds.len() > 1);
     let from_the_stepper = lines_of_the_stepper(&file);
     assert_eq!(lines_of_the_harness(&path), from_the_stepper);
@@ -250,7 +210,7 @@ fn section_13_3_the_harness_and_the_stepper_rebuild_a_played_duel_alike() {
 /// round (R16.3) are the same from both.
 #[test]
 fn section_16_9_the_harness_and_the_stepper_rebuild_a_played_free_for_all_alike() {
-    let (path, file) = played("stepper-ffa", "ffa-4", 7, 3);
+    let (path, file) = played_on("stepper-ffa", "ffa-4", 7, 3);
     assert_eq!(file.layout, LayoutId::Ffa4 as u8);
     assert_eq!(file.rounds.len(), 3);
     let from_the_stepper = lines_of_the_stepper(&file);
@@ -275,7 +235,7 @@ fn section_16_9_the_harness_and_the_stepper_rebuild_a_played_free_for_all_alike(
 /// round with a bye (R16.5).
 #[test]
 fn section_16_9_the_harness_and_the_stepper_rebuild_a_played_round_robin_alike() {
-    let (path, file) = played("stepper-rr", "rr-8", 7, 3);
+    let (path, file) = played_on("stepper-rr", "rr-8", 7, 3);
     assert_eq!(file.layout, LayoutId::Rr8 as u8);
     assert_eq!(file.rounds.len(), 3);
     let from_the_stepper = lines_of_the_stepper(&file);

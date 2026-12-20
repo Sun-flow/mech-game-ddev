@@ -268,8 +268,9 @@ fn leaves_space_id() -> Id {
 }
 
 /// The keys `keys_taken` can hold: Space and the arrow keys, with the
-/// names the settings file gives them.
-const TAKEABLE: [(Key, &str); 5] = [
+/// names the settings file gives them. `game` reads the names as
+/// [`crate::frame::TAKEABLE_KEYS`].
+pub(crate) const TAKEABLE: [(Key, &str); 5] = [
     (Key::Space, "Space"),
     (Key::ArrowUp, "ArrowUp"),
     (Key::ArrowDown, "ArrowDown"),

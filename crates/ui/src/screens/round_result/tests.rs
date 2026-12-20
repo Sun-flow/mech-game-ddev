@@ -15,7 +15,7 @@ use sim::{BattleState, Fx, LpLoss, PackId, RoundOutcome, RoundResult, Slot, Team
 
 use super::*;
 use crate::base::access::harness::{
-    Fixture, LargerMatch, SampleMatch, arrow_walk_showing, check_screen, press,
+    Fixture, LargerMatch, SampleMatch, arrow_walk_showing, check_screen, click, commands, press,
 };
 use crate::base::access::harness::{
     check_screen_with_debug_tools, driven_harness, focused_label, shows, shows_part, stops,
@@ -538,9 +538,8 @@ fn r7_22_checking() {
         ["Damage this round"],
         "Continue is disabled"
     );
-    harness.get_by_label("Continue").click();
-    harness.run_ok();
-    assert!(harness.state().state.commands.is_empty());
+    click(&mut harness, "Continue");
+    assert!(commands(&harness).is_empty());
 }
 
 /// Sections 10.7, 10.1 and R7.22 (Q203), "Checking" without the debug
@@ -577,9 +576,8 @@ fn q203_checking_without_the_debug_tools() {
         ["Damage this round"],
         "Continue is disabled"
     );
-    harness.get_by_label("Continue").click();
-    harness.run_ok();
-    assert!(harness.state().state.commands.is_empty());
+    click(&mut harness, "Continue");
+    assert!(commands(&harness).is_empty());
 }
 
 /// Section 10.7, "Not verified" (R7.12), with the debug tools on: the
@@ -819,9 +817,8 @@ fn r7_22_continue_is_sent_once() {
     assert_eq!(focused_label(&harness).as_deref(), Some("Continue"));
     press(&mut harness, Modifiers::NONE, Key::Space);
     press(&mut harness, Modifiers::NONE, Key::Enter);
-    harness.get_by_label("Continue").click();
-    harness.run_ok();
-    assert_eq!(harness.state().state.commands, [Command::Continue]);
+    click(&mut harness, "Continue");
+    assert_eq!(commands(&harness), [Command::Continue]);
 }
 
 /// Section 10.7, "Done" (R7.22): "Waiting for the host..." in place of the
@@ -895,7 +892,7 @@ fn ui10_the_chart_by_keyboard() {
         Some("Damage this round"),
         "the keys stay inside"
     );
-    assert!(harness.state().state.commands.is_empty());
+    assert!(commands(&harness).is_empty());
 }
 
 /// R11.8 (b) with section 10.1 and UI10: inside the chart Up and Down reach
@@ -1329,8 +1326,7 @@ fn section_16_8_round_robin_blocks() {
         "right of the standings"
     );
     // The tabs still show another board, and the chart follows it.
-    harness.get_by_label("1 Osprey v Bastion").click();
-    harness.run_ok();
+    click(&mut harness, "1 Osprey v Bastion");
     assert!(shows(&harness, "Board 1, the board in view"));
     assert_eq!(harness.state().state.board_in_view, Some(1));
     let stops = stops(&mut harness);

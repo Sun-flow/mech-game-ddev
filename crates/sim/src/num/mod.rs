@@ -21,3 +21,4 @@ pub use ids::Slot;
 pub use ids::TeamId;
 pub use ids::UnitId;
 pub use rng::Rng;
+pub use rng::split_mix_64;

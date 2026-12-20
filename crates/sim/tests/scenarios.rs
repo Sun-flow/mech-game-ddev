@@ -2,10 +2,14 @@
 //! `ffa-5000` exactly as section 9.3 writes them, and the golden set's
 //! coverage as section 13.8 asks for it.
 
+mod common;
+
 use std::collections::BTreeSet;
 
+use common::{
+    assert_no_unit_is_blocked_or_outside, assert_starts_as_a_battle, kind_of_unit, point,
+};
 use sim::data::{LayoutId, layout, techs_for, wall_layout};
-use sim::field::{cell_of, field_size, is_blocked};
 use sim::num::{Fx, PackId, Rng, Slot, TeamId, UnitId, Vec2};
 use sim::scenario::{self, Scenario};
 use sim::state::{effective_stats, tech_levels};
@@ -20,13 +24,6 @@ fn build(name: &str) -> Scenario {
 
 fn whole(n: i32) -> Fx {
     Fx::from_int(n)
-}
-
-fn point(x: i32, y: i32) -> Vec2 {
-    Vec2 {
-        x: whole(x),
-        y: whole(y),
-    }
 }
 
 /// The golden scenarios other than the two of section 9.3.
@@ -87,63 +84,7 @@ fn building_a_scenario_twice_gives_the_same_state() {
 #[test]
 fn every_scenario_starts_as_a_battle_is_created() {
     for name in scenario::names() {
-        let Scenario { state, .. } = build(name);
-        assert_eq!(state.tick, 0, "{name}");
-        assert_eq!(state.next_projectile_id, 1, "{name}");
-        assert_eq!(state.spawn_count, [0; Slot::COUNT], "{name}");
-        assert!(state.projectiles.is_empty(), "{name}");
-        assert!(!state.units.is_empty(), "{name} has no units");
-        assert!(
-            state.units.windows(2).all(|pair| pair[0].id < pair[1].id),
-            "{name}: the units are not in ascending ID order, each once"
-        );
-
-        // One field per team that has a player, in ascending team order.
-        let mut teams: Vec<TeamId> = state.players.iter().map(|p| p.team).collect();
-        teams.sort_unstable();
-        teams.dedup();
-        let field_teams: Vec<TeamId> = state.fields.iter().map(|f| f.team).collect();
-        assert_eq!(field_teams, teams, "{name}: the fields");
-        let size = field_size(state.arena_width, state.arena_height);
-        for field in &state.fields {
-            assert_eq!(
-                field.cells.len(),
-                (size.cols * size.rows) as usize,
-                "{name}: the cells of team {:?}",
-                field.team
-            );
-        }
-
-        assert!(
-            state.players.windows(2).all(|p| p[0].slot < p[1].slot),
-            "{name}: the players are not in slot order"
-        );
-        for unit in &state.units {
-            let owner = state
-                .player(unit.owner)
-                .unwrap_or_else(|| panic!("{name}: unit {:?} has no owner", unit.id));
-            let stats = owner.stats[unit.kind as usize];
-            assert_eq!(unit.id.owner(), unit.owner, "{name}");
-            assert!(!unit.id.is_spawned(), "{name}");
-            assert_eq!(unit.team, owner.team, "{name}");
-            assert!(unit.alive, "{name}");
-            assert_eq!(unit.hp, stats.max_hp, "{name}");
-            assert_eq!(unit.barrier_hp, stats.barrier_hp, "{name}");
-            assert_eq!(unit.start_pos, unit.pos, "{name}");
-            assert_eq!(unit.anchor, unit.pos, "{name}");
-            assert_eq!(unit.target, UnitId::NONE, "{name}");
-            assert_eq!(unit.cooldown, Fx::ZERO, "{name}");
-            assert_eq!(
-                (unit.slow_ticks, unit.still_ticks, unit.expendable_ticks),
-                (0, 0, 0)
-            );
-            assert_eq!(unit.expendable_stacks, 0, "{name}");
-            assert!(!unit.charge_used, "{name}");
-            assert_eq!(
-                (unit.damage_dealt, unit.damage_soaked, unit.kills),
-                (0, 0, 0)
-            );
-        }
+        assert_starts_as_a_battle(name, &build(name).state);
     }
 }
 
@@ -152,24 +93,7 @@ fn every_scenario_starts_as_a_battle_is_created() {
 #[test]
 fn no_scenario_puts_a_unit_in_a_blocked_cell_or_outside_the_arena() {
     for name in scenario::names() {
-        let Scenario { state, .. } = build(name);
-        let size = field_size(state.arena_width, state.arena_height);
-        for unit in &state.units {
-            assert!(
-                !is_blocked(&state.walls, cell_of(size, unit.pos)),
-                "{name}: unit {:?} stands in a blocked cell at {:?}",
-                unit.id,
-                unit.pos
-            );
-            assert!(
-                unit.pos.x > Fx::ZERO
-                    && unit.pos.y > Fx::ZERO
-                    && unit.pos.x < state.arena_width
-                    && unit.pos.y < state.arena_height,
-                "{name}: unit {:?} stands outside the arena",
-                unit.id
-            );
-        }
+        assert_no_unit_is_blocked_or_outside(name, &build(name).state);
     }
 }
 
@@ -206,18 +130,6 @@ const FFA_5000_ARMY: [(UnitKind, u32); 13] = [
     (UnitKind::Shield, 6),
     (UnitKind::Sniper, 6),
 ];
-
-/// The kind of unit p of an army given as (kind, count) in order.
-fn kind_of_unit(army: &[(UnitKind, u32)], p: u32) -> UnitKind {
-    let mut first = 0;
-    for &(kind, count) in army {
-        if p < first + count {
-            return kind;
-        }
-        first += count;
-    }
-    panic!("unit {p} is past the army");
-}
 
 #[test]
 fn section_9_3_the_armies_add_up() {

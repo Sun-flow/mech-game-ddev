@@ -19,11 +19,9 @@ use protocol::feedback::{
 use crate::base::context::{ScreenContext, text};
 use crate::base::controls::{alert_line, dialog, primary_button};
 use crate::base::focus::{self, Group, GroupAxis};
-use crate::base::pieces::{CANCEL, fill};
+use crate::base::pieces::{CANCEL, fill, small_muted};
 use crate::base::text::{TextEntry, entry, texts};
-use crate::base::theme::{
-    COLOURS, CONTROL_HEIGHT_POINTS, ITEM_SPACING_POINTS, PANEL_MARGIN_POINTS, colour,
-};
+use crate::base::theme::{CONTROL_HEIGHT_POINTS, ITEM_SPACING_POINTS, PANEL_MARGIN_POINTS};
 use crate::frame::{AppRequest, FeedbackAnswers, FeedbackSave, FeedbackStatus, OfferedFile};
 
 #[cfg(test)]
@@ -332,7 +330,7 @@ fn draw(
     context
         .ui
         .scope_builder(UiBuilder::new().max_rect(column), |ui| {
-            ui.label(RichText::new(text(&HEADING)).heading());
+            ui.heading(text(&HEADING));
             ui.label(text(&INTRO));
             ui.add_space(ITEM_SPACING_POINTS);
             ScrollArea::vertical()
@@ -403,11 +401,7 @@ fn choice_group(
         let end = rows.get(row + 1).map_or(count, |next| next.0);
         ui.horizontal_wrapped(|ui| {
             if !label.is_empty() {
-                ui.label(
-                    RichText::new(label)
-                        .small()
-                        .color(colour(COLOURS.muted_text)),
-                );
+                ui.label(small_muted(label));
             }
             for index in first..end {
                 let words = &names[index];
@@ -432,110 +426,98 @@ fn choice_group(
     picked
 }
 
+/// One question answered with one of a list: the choice group of `names`,
+/// one for each of `values` in the same order, with `answer` shown as the
+/// chosen one and the player's pick put into it. `unsure` adds a last
+/// choice that stands for no answer and is the chosen one while there is
+/// none ("Not sure"). The form's four lists are drawn with it.
+fn answer_group<T: Copy + PartialEq>(
+    ui: &mut Ui,
+    group: &mut Group,
+    (names, values): (&[TextEntry], &[T]),
+    answer: &mut Option<T>,
+    unsure: Option<&TextEntry>,
+    look: GroupLook<'_>,
+) {
+    let mut words: Vec<String> = names.iter().map(|name| text(name).to_string()).collect();
+    words.extend(unsure.map(|name| text(name).to_string()));
+    let held = answer.and_then(|answer| values.iter().position(|each| *each == answer));
+    let chosen = if unsure.is_some() {
+        Some(held.unwrap_or(values.len()))
+    } else {
+        held
+    };
+    if let Some(index) = choice_group(ui, group, &words, &words, chosen, look) {
+        *answer = values.get(index).copied();
+    }
+}
+
 /// About, How bad, Where, How often and the ratings.
 fn draw_choices(ui: &mut Ui, state: &mut State) {
     // About: the four problems, then the five kinds of feedback, one group.
     group_label(ui, &ABOUT);
-    let kinds: Vec<String> = KIND_NAMES
-        .iter()
-        .map(|name| text(name).to_string())
-        .collect();
-    let chosen = state
-        .answers
-        .kind
-        .and_then(|kind| FeedbackKind::ALL.iter().position(|each| *each == kind));
     let feel = FeedbackKind::ALL
         .iter()
         .position(|kind| *kind == FeedbackKind::Feel)
         .unwrap_or(0);
-    if let Some(index) = choice_group(
+    answer_group(
         ui,
         &mut state.about,
-        &kinds,
-        &kinds,
-        chosen,
+        (&KIND_NAMES, &FeedbackKind::ALL),
+        &mut state.answers.kind,
+        None,
         GroupLook {
             rows: &[(0, text(&PROBLEMS)), (PROBLEM_COUNT, text(&FEEDBACK))],
             hint: Some((feel, text(&FEEL_HINT))),
         },
-    ) {
-        state.answers.kind = FeedbackKind::ALL.get(index).copied();
-    }
+    );
     let problem = is_problem(state.answers.kind);
     ui.add_space(ITEM_SPACING_POINTS);
 
     // How bad and How often: only for the four problems.
     ui.add_enabled_ui(problem, |ui| {
         group_label(ui, &HOW_BAD);
-        let mut names: Vec<String> = SEVERITY_NAMES
-            .iter()
-            .map(|name| text(name).to_string())
-            .collect();
-        names.push(text(&NOT_SURE).to_string());
-        let chosen = Some(
-            state
-                .answers
-                .severity
-                .and_then(|severity| Severity::ALL.iter().position(|each| *each == severity))
-                .unwrap_or(NOT_SURE_INDEX),
-        );
-        if let Some(index) = choice_group(
+        answer_group(
             ui,
             &mut state.how_bad,
-            &names,
-            &names,
-            chosen,
+            (&SEVERITY_NAMES, &Severity::ALL),
+            &mut state.answers.severity,
+            Some(&NOT_SURE),
             GroupLook::default(),
-        ) {
-            state.answers.severity = Severity::ALL.get(index).copied();
-        }
+        );
     });
     ui.add_space(ITEM_SPACING_POINTS);
 
     group_label(ui, &WHERE);
-    let names: Vec<String> = SCREEN_NAMES
-        .iter()
-        .map(|name| text(name).to_string())
-        .collect();
-    let chosen = state
-        .answers
-        .screen
-        .and_then(|screen| FeedbackScreen::ALL.iter().position(|each| *each == screen));
-    if let Some(index) = choice_group(
+    answer_group(
         ui,
         &mut state.place,
-        &names,
-        &names,
-        chosen,
+        (&SCREEN_NAMES, &FeedbackScreen::ALL),
+        &mut state.answers.screen,
+        None,
         GroupLook::default(),
-    ) {
-        state.answers.screen = FeedbackScreen::ALL.get(index).copied();
-    }
+    );
     ui.add_space(ITEM_SPACING_POINTS);
 
     ui.add_enabled_ui(problem, |ui| {
         group_label(ui, &HOW_OFTEN);
-        let names: Vec<String> = REPEATS_NAMES
-            .iter()
-            .map(|name| text(name).to_string())
-            .collect();
-        let chosen = state
-            .answers
-            .repeats
-            .and_then(|repeats| Repeats::ALL.iter().position(|each| *each == repeats));
-        if let Some(index) = choice_group(
+        answer_group(
             ui,
             &mut state.how_often,
-            &names,
-            &names,
-            chosen,
+            (&REPEATS_NAMES, &Repeats::ALL),
+            &mut state.answers.repeats,
+            None,
             GroupLook::default(),
-        ) {
-            state.answers.repeats = Repeats::ALL.get(index).copied();
-        }
+        );
     });
     ui.add_space(ITEM_SPACING_POINTS);
 
+    draw_ratings(ui, state);
+}
+
+/// The six ratings: a row each of 1 to 5 and Skip, between "poor" and
+/// "great".
+fn draw_ratings(ui: &mut Ui, state: &mut State) {
     group_label(ui, &RATINGS);
     let values = state.answers.ratings.values();
     for (row, name) in RATING_NAMES.iter().enumerate() {
@@ -561,11 +543,7 @@ fn draw_choices(ui: &mut Ui, state: &mut State) {
                 Sense::hover(),
             );
             ui.put(rect, egui::Label::new(row_name));
-            ui.label(
-                RichText::new(text(&POOR))
-                    .small()
-                    .color(colour(COLOURS.muted_text)),
-            );
+            ui.label(small_muted(text(&POOR)));
             picked = choice_group(
                 ui,
                 &mut state.ratings[row],
@@ -580,11 +558,11 @@ fn draw_choices(ui: &mut Ui, state: &mut State) {
             state.answers.ratings.set(row, value);
         }
     }
-    ui.label(
-        RichText::new(format!("1 {}, 5 {}", text(&POOR), text(&GREAT)))
-            .small()
-            .color(colour(COLOURS.muted_text)),
-    );
+    ui.label(small_muted(format!(
+        "1 {}, 5 {}",
+        text(&POOR),
+        text(&GREAT)
+    )));
 }
 
 /// The two texts, with their counts near their limits.
@@ -606,11 +584,7 @@ fn draw_texts(ui: &mut Ui, state: &mut State) {
         width,
         (DETAILS_LIMIT, DETAILS_COUNT_FROM, 5),
     );
-    ui.label(
-        RichText::new(text(&NO_PERSONAL_DETAILS))
-            .small()
-            .color(colour(COLOURS.muted_text)),
-    );
+    ui.label(small_muted(text(&NO_PERSONAL_DETAILS)));
     ui.add_space(ITEM_SPACING_POINTS);
     let label = group_label(ui, second);
     text_field(
@@ -646,14 +620,10 @@ fn text_field(
     focus::scroll_into_view(&field);
     let count = value.chars().count();
     if count >= count_from {
-        ui.label(
-            RichText::new(fill(
-                &COUNT,
-                &[("N", &count.to_string()), ("LIMIT", &limit.to_string())],
-            ))
-            .small()
-            .color(colour(COLOURS.muted_text)),
-        );
+        ui.label(small_muted(fill(
+            &COUNT,
+            &[("N", &count.to_string()), ("LIMIT", &limit.to_string())],
+        )));
     }
 }
 
@@ -704,10 +674,20 @@ fn draw_bottom(
     intents: &mut Vec<Intent>,
 ) {
     let saved_name = match status.save {
-        FeedbackSave::Saved { file, .. } => Some(file),
-        _ => None,
+        FeedbackSave::Saved { file, .. } => file,
+        _ => "",
     };
-    // The message line.
+    draw_message_line(ui, status, stage, saved_name);
+    ui.add_space(ITEM_SPACING_POINTS);
+    match stage {
+        Stage::Answering | Stage::Saving => draw_save_buttons(ui, state, stage, intents),
+        Stage::Saved { bytes } => draw_send_buttons(ui, state, saved_name, bytes, intents),
+    }
+}
+
+/// The message line: saving, saved with the file's name and size, or why
+/// the browser or the save failed.
+fn draw_message_line(ui: &mut Ui, status: &FeedbackStatus<'_>, stage: Stage, saved_name: &str) {
     match (stage, status.save) {
         (Stage::Saving, _) => {
             ui.label(text(&SAVING));
@@ -716,80 +696,75 @@ fn draw_bottom(
         (Stage::Saved { bytes }, _) => {
             ui.label(fill(
                 &SAVED,
-                &[
-                    ("FILE", saved_name.unwrap_or_default()),
-                    ("N", &kilobytes(bytes)),
-                ],
+                &[("FILE", saved_name), ("N", &kilobytes(bytes))],
             ));
         }
         (Stage::Answering, FeedbackSave::NotSaved) => alert_line(ui, text(&NOT_SAVED)),
         _ => {}
     }
+}
+
+/// Save and Cancel, both off while the file is being saved.
+fn draw_save_buttons(ui: &mut Ui, state: &State, stage: Stage, intents: &mut Vec<Intent>) {
+    let answering = stage == Stage::Answering;
+    ui.horizontal(|ui| {
+        let ready = answering && state.answers.kind.is_some();
+        let save = ui.add_enabled(ready, primary_button(text(&SAVE)));
+        let save = if answering && !ready {
+            focus::tooltip(save, text(&CHOOSE_FIRST))
+        } else {
+            save
+        };
+        focus::scroll_into_view(&save);
+        if save.clicked() {
+            intents.push(Intent::Save);
+        }
+        let cancel = ui.add_enabled(answering, egui::Button::new(text(&CANCEL)));
+        focus::scroll_into_view(&cancel);
+        if cancel.clicked() {
+            intents.push(Intent::Cancel);
+        }
+    });
+}
+
+/// The two ways to send the saved file, each with its line, and Done.
+fn draw_send_buttons(
+    ui: &mut Ui,
+    state: &mut State,
+    saved_name: &str,
+    bytes: u64,
+    intents: &mut Vec<Intent>,
+) {
+    let fits = bytes <= GITHUB_FILE_LIMIT;
+    let github = ui.add_enabled(fits, primary_button(text(&SEND_ON_GITHUB)));
+    focus::scroll_into_view(&github);
+    if github.clicked() {
+        intents.push(Intent::SendOnGitHub);
+    }
+    let line = if fits {
+        fill(&GITHUB_LINE, &[("FILE", saved_name)])
+    } else {
+        text(&TOO_LARGE).to_string()
+    };
+    ui.label(small_muted(line));
+    let myself = ui.button(text(&SEND_MYSELF));
+    focus::scroll_into_view(&myself);
+    if myself.clicked() {
+        intents.push(Intent::SendMyself);
+    }
+    ui.label(small_muted(text(&MYSELF_LINE)));
     ui.add_space(ITEM_SPACING_POINTS);
-    match stage {
-        Stage::Answering | Stage::Saving => {
-            let answering = stage == Stage::Answering;
-            ui.horizontal(|ui| {
-                let ready = answering && state.answers.kind.is_some();
-                let save = ui.add_enabled(ready, primary_button(text(&SAVE)));
-                let save = if answering && !ready {
-                    focus::tooltip(save, text(&CHOOSE_FIRST))
-                } else {
-                    save
-                };
-                focus::scroll_into_view(&save);
-                if save.clicked() {
-                    intents.push(Intent::Save);
-                }
-                let cancel = ui.add_enabled(answering, egui::Button::new(text(&CANCEL)));
-                focus::scroll_into_view(&cancel);
-                if cancel.clicked() {
-                    intents.push(Intent::Cancel);
-                }
-            });
-        }
-        Stage::Saved { bytes } => {
-            let name = saved_name.unwrap_or_default();
-            let fits = bytes <= GITHUB_FILE_LIMIT;
-            let github = ui.add_enabled(fits, primary_button(text(&SEND_ON_GITHUB)));
-            focus::scroll_into_view(&github);
-            if github.clicked() {
-                intents.push(Intent::SendOnGitHub);
-            }
-            let line = if fits {
-                fill(&GITHUB_LINE, &[("FILE", name)])
-            } else {
-                text(&TOO_LARGE).to_string()
-            };
-            ui.label(
-                RichText::new(line)
-                    .small()
-                    .color(colour(COLOURS.muted_text)),
-            );
-            let myself = ui.button(text(&SEND_MYSELF));
-            focus::scroll_into_view(&myself);
-            if myself.clicked() {
-                intents.push(Intent::SendMyself);
-            }
-            ui.label(
-                RichText::new(text(&MYSELF_LINE))
-                    .small()
-                    .color(colour(COLOURS.muted_text)),
-            );
-            ui.add_space(ITEM_SPACING_POINTS);
-            let done = ui.button(text(&DONE));
-            focus::scroll_into_view(&done);
-            if done.clicked() {
-                intents.push(Intent::Done);
-            }
-            // Section 10.14: focus on "Send on GitHub" once saved (on "Send
-            // it myself" when the file is too large for an issue).
-            if !state.saved_focus_given {
-                let first = if fits { &github } else { &myself };
-                first.request_focus();
-                state.saved_focus_given = true;
-            }
-        }
+    let done = ui.button(text(&DONE));
+    focus::scroll_into_view(&done);
+    if done.clicked() {
+        intents.push(Intent::Done);
+    }
+    // Section 10.14: focus on "Send on GitHub" once saved (on "Send it
+    // myself" when the file is too large for an issue).
+    if !state.saved_focus_given {
+        let first = if fits { &github } else { &myself };
+        first.request_focus();
+        state.saved_focus_given = true;
     }
 }
 

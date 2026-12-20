@@ -12,9 +12,7 @@ use protocol::message::{BattleSpeed, SeatKind};
 use protocol::report::{EntityHash, ReportDigest, ReportTick};
 use protocol::{EventContext, EventKind, GameEvent, MatchId, MismatchReport, StateDigest};
 use serde_json::{Map, Value, json};
-use sim::{
-    Fx, PlannedPack, PlannedTech, RoundOutcome, RoundPlan, Slot, TeamId, Tech, UnitId, UnitKind,
-};
+use sim::{Fx, PlannedPack, PlannedTech, RoundPlan, Slot, TeamId, Tech, UnitId, UnitKind};
 
 /// Section 13.2: the event as one JSON object without `t` and `instance`:
 /// `ev`, then `match`, `round`, `attempt` and `tick` where the context has
@@ -107,7 +105,7 @@ fn event_fields(kind: &EventKind) -> Value {
             "gold_per_round": settings.gold_per_round,
             "packs_per_round": settings.packs_per_round,
             "longest_battle_s": settings.longest_battle_s,
-            "seats": seats.iter().map(seat_json).collect::<Vec<_>>(),
+            "seats": list(seats, seat_json),
         }),
         EventKind::PhaseStarted { phase } => json!({"phase": phase.name()}),
         EventKind::PlanCommitted { player, commitment } => {
@@ -128,10 +126,10 @@ fn event_fields(kind: &EventKind) -> Value {
             "index": index,
         }),
         EventKind::BansRevealed { banned } => json!({
-            "banned": banned.iter().map(|kind| kind_name(*kind)).collect::<Vec<_>>(),
+            "banned": list(banned, |kind| kind_name(*kind)),
         }),
         EventKind::Pairings { boards } => json!({
-            "boards": boards.iter().map(pairing_json).collect::<Vec<_>>(),
+            "boards": list(boards, pairing_json),
         }),
         EventKind::BattleStarted {
             board,
@@ -180,13 +178,11 @@ fn event_fields(kind: &EventKind) -> Value {
             points,
         } => json!({
             "board": board,
-            "outcome": round_outcome_name(*outcome),
+            "outcome": outcome.name(),
             "winner_team": optional_team(*winner_team),
-            "lp": lp.iter().map(lp_json).collect::<Vec<_>>(),
+            "lp": list(lp, lp_json),
             "status": attempt_status_name(*status),
-            "points": points
-                .as_ref()
-                .map(|points| points.iter().map(points_json).collect::<Vec<_>>()),
+            "points": points.as_ref().map(|points| list(points, points_json)),
         }),
         EventKind::Mismatch { board, report } => json!({"board": board, "report": report}),
         EventKind::SpeedChanged {
@@ -214,7 +210,7 @@ fn event_fields(kind: &EventKind) -> Value {
             "winner_team": optional_team(*winner_team),
             "reason": reason.name(),
             "rounds": rounds,
-            "placings": placings.iter().map(placing_json).collect::<Vec<_>>(),
+            "placings": list(placings, placing_json),
         }),
         EventKind::MatchFileSaved { file } => json!({"file": file}),
         EventKind::FeedbackSaved {
@@ -248,8 +244,8 @@ fn event_fields(kind: &EventKind) -> Value {
 fn plan_revealed_fields(player: Slot, plan: &RoundPlan, gold_after: u32) -> Value {
     json!({
         "player": player.0,
-        "packs": plan.packs.iter().map(pack_json).collect::<Vec<_>>(),
-        "techs": plan.techs.iter().map(tech_json).collect::<Vec<_>>(),
+        "packs": list(&plan.packs, pack_json),
+        "techs": list(&plan.techs, tech_json),
         "gold_after": gold_after,
     })
 }
@@ -279,11 +275,16 @@ fn seat_json(seat: &EventSeat) -> Value {
     })
 }
 
+/// A list as JSON: each item as `item_json` writes it, in order.
+fn list<T>(items: &[T], item_json: fn(&T) -> Value) -> Vec<Value> {
+    items.iter().map(item_json).collect()
+}
+
 fn player_counts(counts: &[PlayerCount]) -> Vec<Value> {
-    counts
-        .iter()
-        .map(|count| json!({"player": count.player.0, "count": count.count}))
-        .collect()
+    list(
+        counts,
+        |count| json!({"player": count.player.0, "count": count.count}),
+    )
 }
 
 fn lp_json(change: &LpChange) -> Value {
@@ -341,24 +342,19 @@ fn optional_unit(unit: UnitId) -> Value {
 }
 
 fn kind_name(kind: UnitKind) -> Value {
-    kind_number_name(kind as u8)
+    json!(kind.name())
 }
 
 /// The name of the kind with a number, or `null` for a number that is no
 /// kind.
 fn kind_number_name(number: u8) -> Value {
-    UnitKind::NAMES
-        .get(usize::from(number))
-        .map_or(Value::Null, |name| json!(name))
+    UnitKind::from_number(number).map_or(Value::Null, kind_name)
 }
 
 /// The identifier of the tech with a number (techs are numbered from 1), or
 /// `null` for a number that is no tech.
 fn tech_identifier(number: u8) -> Value {
-    usize::from(number)
-        .checked_sub(1)
-        .and_then(|index| Tech::IDENTIFIERS.get(index))
-        .map_or(Value::Null, |identifier| json!(identifier))
+    Tech::from_number(number).map_or(Value::Null, |tech| json!(tech.identifier()))
 }
 
 fn seat_kind_name(kind: SeatKind) -> &'static str {
@@ -366,14 +362,6 @@ fn seat_kind_name(kind: SeatKind) -> &'static str {
         SeatKind::Person => "person",
         SeatKind::Ai => "ai",
         SeatKind::Empty => "empty",
-    }
-}
-
-fn round_outcome_name(outcome: RoundOutcome) -> &'static str {
-    match outcome {
-        RoundOutcome::Win => "win",
-        RoundOutcome::Draw => "draw",
-        RoundOutcome::Timeout => "timeout",
     }
 }
 
@@ -427,9 +415,9 @@ pub fn report_to_json(report: &MismatchReport) -> Value {
         "player": report.player.0,
         "match_file": to_hex(&report.match_file),
         "first_bad_tick": report.first_bad_tick,
-        "digests": report.digests.iter().map(report_digest_json).collect::<Vec<_>>(),
+        "digests": list(&report.digests, report_digest_json),
         "self_consistent": report.self_consistent,
-        "window": report.window.iter().map(report_tick_json).collect::<Vec<_>>(),
+        "window": list(&report.window, report_tick_json),
     })
 }
 
@@ -446,8 +434,8 @@ fn report_tick_json(tick: &ReportTick) -> Value {
     json!({
         "tick": tick.tick,
         "digest": digest_hex(&tick.digest),
-        "units": tick.units.iter().map(entity_hash_json).collect::<Vec<_>>(),
-        "projectiles": tick.projectiles.iter().map(entity_hash_json).collect::<Vec<_>>(),
+        "units": list(&tick.units, entity_hash_json),
+        "projectiles": list(&tick.projectiles, entity_hash_json),
     })
 }
 
@@ -475,36 +463,36 @@ pub fn report_from_json(text: &str) -> Result<MismatchReport, ReportReadError> {
     read_report(&value)
 }
 
-/// The readers of the report's fields. Each takes the object holding the
-/// field and the field's name, and fails naming that field.
+/// The report's fields, each read with [`read`], which fails naming the
+/// field.
 fn read_report(value: &Value) -> Result<MismatchReport, ReportReadError> {
     Ok(MismatchReport {
-        match_id: MatchId(read_hex_array(value, "match")?),
-        round: read_u32(value, "round")?,
-        attempt: read_u8(value, "attempt")?,
-        board: read_board(value, "board")?,
-        player: read_slot(value, "player")?,
-        match_file: read_hex(value, "match_file")?,
-        first_bad_tick: read_u32(value, "first_bad_tick")?,
+        match_id: MatchId(read(value, "match", as_byte_array)?),
+        round: read(value, "round", as_u32)?,
+        attempt: read(value, "attempt", as_u8)?,
+        board: read(value, "board", as_board)?,
+        player: read(value, "player", as_slot)?,
+        match_file: read(value, "match_file", as_bytes)?,
+        first_bad_tick: read(value, "first_bad_tick", as_u32)?,
         digests: read_list(value, "digests", read_report_digest)?,
-        self_consistent: read_bool(value, "self_consistent")?,
+        self_consistent: read(value, "self_consistent", Value::as_bool)?,
         window: read_list(value, "window", read_report_tick)?,
     })
 }
 
 fn read_report_digest(value: &Value) -> Result<ReportDigest, ReportReadError> {
     Ok(ReportDigest {
-        player: read_slot(value, "player")?,
-        tick: read_u32(value, "tick")?,
-        last: read_bool(value, "last")?,
-        digest: StateDigest(read_hex_array(value, "digest")?),
+        player: read(value, "player", as_slot)?,
+        tick: read(value, "tick", as_u32)?,
+        last: read(value, "last", Value::as_bool)?,
+        digest: StateDigest(read(value, "digest", as_byte_array)?),
     })
 }
 
 fn read_report_tick(value: &Value) -> Result<ReportTick, ReportReadError> {
     Ok(ReportTick {
-        tick: read_u32(value, "tick")?,
-        digest: StateDigest(read_hex_array(value, "digest")?),
+        tick: read(value, "tick", as_u32)?,
+        digest: StateDigest(read(value, "digest", as_byte_array)?),
         units: read_list(value, "units", read_entity_hash)?,
         projectiles: read_list(value, "projectiles", read_entity_hash)?,
     })
@@ -512,73 +500,55 @@ fn read_report_tick(value: &Value) -> Result<ReportTick, ReportReadError> {
 
 fn read_entity_hash(value: &Value) -> Result<EntityHash, ReportReadError> {
     Ok(EntityHash {
-        id: read_u32(value, "id")?,
-        hash: read_hex_array(value, "hash")?,
+        id: read(value, "id", as_u32)?,
+        hash: read(value, "hash", as_byte_array)?,
     })
 }
 
-/// The value of a field; a value that is not an object has no fields.
-fn field<'a>(object: &'a Value, name: &'static str) -> Result<&'a Value, ReportReadError> {
+/// A field of an object, as `as_wanted` reads its value. Fails naming the
+/// field when the value is not an object, the field is missing, or
+/// `as_wanted` gives `None`: a wrong type or a value out of range. Every
+/// reader of the report goes through here.
+fn read<'a, T>(
+    object: &'a Value,
+    name: &'static str,
+    as_wanted: impl FnOnce(&'a Value) -> Option<T>,
+) -> Result<T, ReportReadError> {
     object
         .as_object()
         .and_then(|fields| fields.get(name))
+        .and_then(as_wanted)
         .ok_or(ReportReadError::Field { field: name })
 }
 
-fn read_u64(object: &Value, name: &'static str) -> Result<u64, ReportReadError> {
-    field(object, name)?
-        .as_u64()
-        .ok_or(ReportReadError::Field { field: name })
+fn as_u32(value: &Value) -> Option<u32> {
+    u32::try_from(value.as_u64()?).ok()
 }
 
-fn read_u32(object: &Value, name: &'static str) -> Result<u32, ReportReadError> {
-    u32::try_from(read_u64(object, name)?).map_err(|_| ReportReadError::Field { field: name })
-}
-
-fn read_u8(object: &Value, name: &'static str) -> Result<u8, ReportReadError> {
-    u8::try_from(read_u64(object, name)?).map_err(|_| ReportReadError::Field { field: name })
+fn as_u8(value: &Value) -> Option<u8> {
+    u8::try_from(value.as_u64()?).ok()
 }
 
 /// A slot: 0 to 7 (R6.17).
-fn read_slot(object: &Value, name: &'static str) -> Result<Slot, ReportReadError> {
-    let slot = read_u8(object, name)?;
-    if usize::from(slot) < Slot::COUNT {
-        Ok(Slot(slot))
-    } else {
-        Err(ReportReadError::Field { field: name })
-    }
+fn as_slot(value: &Value) -> Option<Slot> {
+    as_u8(value)
+        .filter(|slot| usize::from(*slot) < Slot::COUNT)
+        .map(Slot)
 }
 
 /// A board: 0 outside a round robin, 1 to 4 in one (section 16.9).
-fn read_board(object: &Value, name: &'static str) -> Result<u8, ReportReadError> {
-    let board = read_u8(object, name)?;
-    if board <= MAX_BOARD {
-        Ok(board)
-    } else {
-        Err(ReportReadError::Field { field: name })
-    }
-}
-
-fn read_bool(object: &Value, name: &'static str) -> Result<bool, ReportReadError> {
-    field(object, name)?
-        .as_bool()
-        .ok_or(ReportReadError::Field { field: name })
+fn as_board(value: &Value) -> Option<u8> {
+    as_u8(value).filter(|board| *board <= MAX_BOARD)
 }
 
 /// Bytes written as hexadecimal digits, of any even length.
-fn read_hex(object: &Value, name: &'static str) -> Result<Vec<u8>, ReportReadError> {
-    field(object, name)?
-        .as_str()
-        .and_then(from_hex)
-        .ok_or(ReportReadError::Field { field: name })
+fn as_bytes(value: &Value) -> Option<Vec<u8>> {
+    value.as_str().and_then(from_hex)
 }
 
 /// Exactly `N` bytes written as hexadecimal digits.
-fn read_hex_array<const N: usize>(
-    object: &Value,
-    name: &'static str,
-) -> Result<[u8; N], ReportReadError> {
-    <[u8; N]>::try_from(read_hex(object, name)?).map_err(|_| ReportReadError::Field { field: name })
+fn as_byte_array<const N: usize>(value: &Value) -> Option<[u8; N]> {
+    as_bytes(value)?.try_into().ok()
 }
 
 /// A list whose items each read with `read_item`. An item that is not an
@@ -588,10 +558,7 @@ fn read_list<T>(
     name: &'static str,
     read_item: fn(&Value) -> Result<T, ReportReadError>,
 ) -> Result<Vec<T>, ReportReadError> {
-    let items = field(object, name)?
-        .as_array()
-        .ok_or(ReportReadError::Field { field: name })?;
-    items
+    read(object, name, Value::as_array)?
         .iter()
         .map(|item| {
             if item.is_object() {

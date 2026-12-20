@@ -4,10 +4,9 @@
 //! themselves (section 7.3, R7.21).
 
 use net::ConnectionId;
+use protocol::CloseCode;
 use protocol::envelope::FROM_HOST;
 use protocol::event::{EventKind, JoinFailure};
-use protocol::message as wire;
-use protocol::{CloseCode, Message};
 use sim::Slot;
 use sim::data::rule_constants;
 
@@ -189,11 +188,7 @@ fn host_pass(online: &mut Online, session: &mut Session) {
             continue;
         };
         if let Some(n) = peer.line.ping_due(now_ms) {
-            post::send(
-                session,
-                peer.connection,
-                &Message::Ping(wire::Ping { from: FROM_HOST, n }),
-            );
+            post::ping(session, peer.connection, FROM_HOST, n);
         }
         let has_allowance = match (&snap, &mut online.watch) {
             // "From Start until Game over": the allowance, of a player who
@@ -253,8 +248,7 @@ fn client_pass(online: &mut Online, session: &mut Session) {
         return;
     };
     if let Some(n) = link.line.ping_due(now_ms) {
-        let from = link.slot.0;
-        post::send(session, connection, &Message::Ping(wire::Ping { from, n }));
+        post::ping(session, connection, link.slot.0, n);
     }
     let heard_ms = link.line.heard_ms;
     let host_slot = Slot(0);

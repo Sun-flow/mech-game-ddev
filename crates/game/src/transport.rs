@@ -32,8 +32,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 
 use net::{
-    CloseReason, ConnectError, ConnectionId, HostError, NetworkConfig, SendError, Transport,
-    TransportEvent,
+    ConnectError, ConnectionId, HostError, NetworkConfig, SendError, Transport, TransportEvent,
 };
 use protocol::{CloseCode, Invite};
 use session::view::{HostingState, JoinState, OnlineView};
@@ -416,7 +415,7 @@ impl Current {
                 let connection = self.outer_id(connection, next_id);
                 self.forget(connection);
                 // Section 13.2 (Q297): why, as codes, for every close.
-                let (word, code) = close_fields(reason);
+                let (word, code) = net::close_reason_fields(reason);
                 tracing::warn!(
                     connection = connection.0,
                     reason = %word,
@@ -446,17 +445,6 @@ impl Current {
             self.transport.close(connection, code);
             self.forget(outer);
         }
-    }
-}
-
-/// The `reason` and `code` of the diagnostics line about a closed
-/// connection (section 13.2, Q297): `peer` with the peer's close code, or
-/// `timed_out` or `failed` with `-`.
-fn close_fields(reason: CloseReason) -> (&'static str, String) {
-    match reason {
-        CloseReason::Peer { code } => ("peer", code.to_string()),
-        CloseReason::TimedOut => ("timed_out", "-".to_string()),
-        CloseReason::Failed => ("failed", "-".to_string()),
     }
 }
 

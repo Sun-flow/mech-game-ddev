@@ -14,8 +14,8 @@ mod tests;
 
 use egui::accesskit::Role;
 use egui::{
-    Align, Align2, Layout, PointerButton, Rect, Response, RichText, ScrollArea, Sense, Stroke,
-    StrokeKind, TextStyle, Ui, UiBuilder, Vec2, WidgetInfo,
+    Align, Align2, Layout, PointerButton, Rect, Response, RichText, ScrollArea, Sense, TextStyle,
+    Ui, UiBuilder, Vec2, WidgetInfo,
 };
 use sim::Slot;
 
@@ -25,8 +25,8 @@ use crate::base::focus::{Group, GroupAxis};
 use crate::base::pieces::{NAME, NUMBER, display_name, fill, small_muted};
 use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{
-    COLOURS, CONTROL_HEIGHT_POINTS, CORNER_RADIUS_POINTS, ITEM_SPACING_POINTS, OUTLINE_POINTS,
-    PANEL_MARGIN_POINTS, colour, font, panel_frame,
+    COLOURS, CONTROL_HEIGHT_POINTS, ITEM_SPACING_POINTS, PANEL_MARGIN_POINTS, colour, font,
+    outline_stroke, paint_control_box, panel_frame,
 };
 use crate::frame::{
     AppRequest, LocalTime, ReplayMode, ReplayName, ReplayPlayers, ReplayResult, ReplayRow,
@@ -129,7 +129,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     );
     let footer = Rect::from_min_max(egui::pos2(whole.left(), body.bottom()), whole.max);
     ui.scope_builder(UiBuilder::new().max_rect(body), |ui| {
-        ui.label(RichText::new(text(&HEADING)).heading());
+        ui.heading(text(&HEADING));
         ui.label(small_muted(text(&KEPT_LINE)));
         ui.add_space(ITEM_SPACING_POINTS);
         let message_height = if status.message.is_some() {
@@ -164,6 +164,31 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
             alert_line(ui, text(message_entry(message)));
         }
     });
+    draw_footer(
+        ui,
+        footer,
+        can_watch,
+        can_save,
+        back_takes_focus,
+        &mut pressed,
+    );
+    if focus_now {
+        state.focus_pending = false;
+    }
+
+    carry_out(context, state, chosen_row, pressed);
+}
+
+/// The footer's row: Watch, Save and "Open folder" from the left, Back at
+/// the right, which takes the focus when no match can be watched.
+fn draw_footer(
+    ui: &mut Ui,
+    footer: Rect,
+    can_watch: bool,
+    can_save: bool,
+    back_takes_focus: bool,
+    pressed: &mut Vec<Pressed>,
+) {
     ui.scope_builder(
         UiBuilder::new()
             .max_rect(footer)
@@ -201,10 +226,16 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
             }
         },
     );
-    if focus_now {
-        state.focus_pending = false;
-    }
+}
 
+/// Turns what was pressed into requests, on the chosen match where the
+/// button is about one.
+fn carry_out(
+    context: &mut ScreenContext<'_, '_>,
+    state: &mut State,
+    chosen_row: Option<&ReplayRow>,
+    pressed: Vec<Pressed>,
+) {
     for what in pressed {
         match what {
             Pressed::Watch => {
@@ -279,7 +310,7 @@ fn list(
                 if !saved {
                     ui.add_space(ITEM_SPACING_POINTS * 2.0);
                 }
-                ui.label(RichText::new(text(heading)).heading());
+                ui.heading(text(heading));
                 column_headings(ui);
                 let in_group: Vec<Shown> = rows
                     .iter()
@@ -386,13 +417,11 @@ fn row_control(ui: &mut Ui, sense: Sense, row: &ReplayRow, chosen: bool) -> Resp
     response.widget_info(|| WidgetInfo::selected(Role::ListItem, true, chosen, &label));
     if ui.is_rect_visible(rect) {
         if chosen {
-            let painter = ui.painter();
-            painter.rect_filled(rect, CORNER_RADIUS_POINTS, colour(COLOURS.raised));
-            painter.rect_stroke(
+            paint_control_box(
+                ui.painter(),
                 rect,
-                CORNER_RADIUS_POINTS,
-                Stroke::new(OUTLINE_POINTS, colour(COLOURS.text)),
-                StrokeKind::Inside,
+                colour(COLOURS.raised),
+                outline_stroke(COLOURS.text),
             );
         }
         paint_cells(ui, rect, &words, TextStyle::Body, colour(COLOURS.text));

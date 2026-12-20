@@ -214,12 +214,14 @@ fn section_13_7_a_pack_with_no_place_is_left_out_and_the_rest_are_tried() {
     let mut asked = empty_side();
     asked.packs[UnitKind::Chaff as usize] = 1;
     asked.packs[UnitKind::Sniper as usize] = 2;
-    let planned = super::place_side(&state, Slot(0), &asked, &mut Rng::from_seed(1));
-    assert_eq!(planned.len(), 1, "{planned:?}");
-    assert_eq!(planned[0].kind, UnitKind::Sniper as u8);
-    assert_eq!(planned[0].centre, hole);
+    let held = state.players[0].packs.len();
+    super::place_side(&mut state, Slot(0), &asked, &mut Rng::from_seed(1));
+    let placed = &state.players[0].packs[held..];
+    assert_eq!(placed.len(), 1, "{placed:?}");
+    assert_eq!(placed[0].kind, UnitKind::Sniper);
+    assert_eq!(placed[0].centre, hole);
     assert_eq!(
-        planned[0].first_unit_id,
+        placed[0].first_unit_id,
         UnitId::from_parts(Slot(0), counter)
     );
 }

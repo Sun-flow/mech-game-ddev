@@ -2,7 +2,7 @@
 //! runs (SPECS.md sections 6.6, 13.3 and 13.7).
 
 use protocol::StateDigest;
-use protocol::hash::{DIGEST_EVERY_TICKS, battle_digest};
+use protocol::hash::{battle_digest, digest_due};
 use sim::state::{BattleStatus, TickFrame, step};
 use sim::{BattleEvent, BattleState};
 
@@ -72,7 +72,7 @@ impl BattleRun {
     /// 0, after every tick whose new count is a multiple of 30, and of the
     /// final state.
     pub fn digest_due(&self) -> bool {
-        self.over || self.battle.tick.is_multiple_of(DIGEST_EVERY_TICKS)
+        digest_due(self.battle.tick, self.over)
     }
 
     /// R6.27: the digest of the state as it stands. `bytes` is working

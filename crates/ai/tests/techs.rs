@@ -12,8 +12,8 @@ use common::{AI, draws, duel, give_packs, give_techs, placed, planned, random_pl
 use sim::{Tech, UnitKind};
 
 /// Out of the way of every random position of R8.34: the AI's zone runs
-/// from x 480 to 960 (section 12.5), so x is 670 to 770, which widened by
-/// the widest half box (72) stays left of 865, where this box starts.
+/// from x 720 to 1,440 (section 12.5), so x is 1,030 to 1,130, which widened
+/// by the widest half box (72) stays right of 935, where this box ends.
 fn strikers_out_of_the_way() -> sim::PlacedPack {
     placed(UnitKind::Striker, 1, 900, 900)
 }

@@ -5,16 +5,20 @@
 //! checked tech in the order of section 12.3, without gold or the limits of
 //! R8.22; and it creates the battle with the seed as round seed. `game`
 //! shows it through a view it builds itself, with `PlayMode::Sandbox`.
+//!
+//! A pack that has a place is put into the match state by `sim`'s
+//! `place_pack`, which numbers it as R8.22 does and gives it round 1, as
+//! the fixed scenarios and the battles of `mech-harness balance` place
+//! theirs (section 9.3).
 
 use protocol::MatchId;
 use protocol::message::BattleSpeed;
 use session::view::{BattleView, MatchView, PhaseView, Place, PlayMode, View};
 use sim::data::{layout, pack, techs_for};
-use sim::rules::{MatchState, OwnedTech, PlacedPack, PlannedPack, check_placement, new_match};
+use sim::rules::{MatchState, OwnedTech, check_placement, new_match};
+use sim::scenario::place_pack;
 use sim::state::create_battle;
-use sim::{
-    BattleEvent, BattleState, Fx, LayoutId, Rect, Rng, Slot, UnitId, UnitKind, Vec2, WallLayoutId,
-};
+use sim::{BattleEvent, BattleState, Fx, LayoutId, Rect, Rng, Slot, UnitKind, Vec2, WallLayoutId};
 use ui::debug::{SandboxSetup, SandboxSide, SandboxSpeed};
 
 use super::runner::Runner;
@@ -41,7 +45,8 @@ const SCAN_STEP: usize = 10;
 /// The layout of the sandbox: the two sides of a duel.
 const SANDBOX_LAYOUT: LayoutId = LayoutId::Duel;
 
-/// The round the sandbox's packs carry: the battle of a first round.
+/// The round of the sandbox's match state: the battle of a first round,
+/// which is also the round `place_pack` gives a pack.
 const SANDBOX_ROUND: u32 = 1;
 
 /// Section 13.7, Run: the match state the setup gives and the battle created
@@ -57,24 +62,9 @@ pub fn build_battle(setup: &SandboxSetup) -> (MatchState, BattleState) {
     let mut rng = Rng::from_seed(setup.seed);
     for (index, side) in setup.sides.iter().enumerate() {
         let slot = Slot(u8::try_from(index).unwrap_or(u8::MAX));
-        let planned = place_side(&state, slot, side, &mut rng);
+        place_side(&mut state, slot, side, &mut rng);
         let techs = checked_techs(side);
         if let Some(player) = state.player_mut(slot) {
-            player.next_unit_counter = next_counter(&planned, player.next_unit_counter);
-            player.packs = planned
-                .iter()
-                .filter_map(|planned| {
-                    Some(PlacedPack {
-                        kind: UnitKind::from_number(planned.kind)?,
-                        centre: planned.centre,
-                        rotated: planned.rotated,
-                        first_unit_id: planned.first_unit_id,
-                        round: SANDBOX_ROUND,
-                        level: 1,
-                        xp: 0,
-                    })
-                })
-                .collect();
             player.techs = techs;
         }
     }
@@ -82,19 +72,11 @@ pub fn build_battle(setup: &SandboxSetup) -> (MatchState, BattleState) {
     (state, battle)
 }
 
-/// The packs of one side, in the order of section 12.1, each placed by
-/// R8.34 against the packs placed before it; a pack with no place is left
-/// out. Each takes the next free unit counter (R8.22).
-fn place_side(
-    state: &MatchState,
-    slot: Slot,
-    side: &SandboxSide,
-    rng: &mut Rng,
-) -> Vec<PlannedPack> {
-    let mut planned: Vec<PlannedPack> = Vec::new();
-    let mut counter = state
-        .player(slot)
-        .map_or(1, |player| player.next_unit_counter);
+/// Places the packs of one side, in the order of section 12.1, each by
+/// R8.34 against the packs the player already has, those placed before it
+/// among them; a pack with no place is left out. Each takes the next free
+/// unit counter (R8.22).
+fn place_side(state: &mut MatchState, slot: Slot, side: &SandboxSide, rng: &mut Rng) {
     for kind in UnitKind::ALL {
         let count = side
             .packs
@@ -103,29 +85,11 @@ fn place_side(
             .unwrap_or(0)
             .min(MOST_PACKS_OF_A_KIND);
         for _ in 0..count {
-            let Some(centre) = find_position(state, slot, &planned, kind, rng) else {
-                continue;
-            };
-            planned.push(PlannedPack {
-                kind: kind as u8,
-                centre,
-                rotated: false,
-                first_unit_id: UnitId::from_parts(slot, counter),
-            });
-            counter = counter.saturating_add(pack(kind).size);
+            if let Some(centre) = find_position(state, slot, kind, rng) {
+                place_pack(state, slot, kind, centre, false);
+            }
         }
     }
-    planned
-}
-
-/// The unit counter after the packs of `planned`.
-fn next_counter(planned: &[PlannedPack], first: u32) -> u32 {
-    planned
-        .iter()
-        .filter_map(|planned| UnitKind::from_number(planned.kind))
-        .fold(first, |counter, kind| {
-            counter.saturating_add(pack(kind).size)
-        })
 }
 
 /// Every checked tech of the side, kinds in the order of section 12.1 and
@@ -156,26 +120,20 @@ struct Zone {
 }
 
 /// R8.34: the centre of a pack of `kind`, not rotated, for `slot`, valid
-/// (R8.24) against the match state and the `earlier` packs; `None` when no
-/// position is found. Up to 20 random tries, each drawing x before y; then
+/// (R8.24) against the match state and the packs the player has in it;
+/// `None` when no position is found. Up to 20 random tries, each drawing x before y; then
 /// a scan of the zone, row by row from its lowest corner, in steps of 10.
 ///
 /// The AI's own copy of this rule is private to the `ai` crate, so the
 /// sandbox carries this one; both follow the words of R8.34.
-fn find_position(
-    state: &MatchState,
-    slot: Slot,
-    earlier: &[PlannedPack],
-    kind: UnitKind,
-    rng: &mut Rng,
-) -> Option<Vec2> {
+fn find_position(state: &MatchState, slot: Slot, kind: UnitKind, rng: &mut Rng) -> Option<Vec2> {
     let zone = deploy_zone(state, slot)?;
     let row = pack(kind);
     let half_width = half_rounded_up(row.width);
     let half_height = half_rounded_up(row.height);
     let is_valid = |x: i64, y: i64| {
         whole_point(x, y)
-            .filter(|&centre| check_placement(state, slot, earlier, kind, centre, false).is_ok())
+            .filter(|&centre| check_placement(state, slot, &[], kind, centre, false).is_ok())
     };
     let middle_x = (zone.x0 + zone.x1).div_euclid(2);
     let y_choices = u64::try_from(zone.y1 - zone.y0 - 2 * half_height + 1).unwrap_or(0);
@@ -200,10 +158,7 @@ fn find_position(
 /// The deploy zone of the seat of `slot`, its edges rounded down to whole
 /// numbers.
 fn deploy_zone(state: &MatchState, slot: Slot) -> Option<Zone> {
-    let seat = layout(state.layout)
-        .seats
-        .iter()
-        .find(|seat| seat.slot == slot)?;
+    let seat = layout(state.layout).seat(slot)?;
     let Rect { min, max } = seat.deploy_zone;
     Some(Zone {
         x0: whole_part(min.x),

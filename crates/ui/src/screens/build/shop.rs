@@ -6,8 +6,7 @@
 //! (Q129, Q147).
 
 use egui::{
-    Align2, Color32, Rect, Response, RichText, Role, ScrollArea, Sense, Stroke, StrokeKind,
-    TextStyle, Ui, WidgetInfo,
+    Align2, Color32, Rect, Response, RichText, Role, ScrollArea, Sense, TextStyle, Ui, WidgetInfo,
 };
 use sim::UnitKind;
 use sim::data::pack;
@@ -17,12 +16,13 @@ use super::{Build, State, texts, unit_count};
 use crate::base::context::text;
 use crate::base::focus::GroupAxis;
 use crate::base::pieces::{
-    Looks, NUMBER, faded_painter, fill, pack_name, paint_kind_icon, team_colour, thousands,
+    Looks, NUMBER, faded_painter, fill, pack_name, paint_kind_icon, small_muted, team_colour,
+    thousands,
 };
 use crate::base::scale::TIER_STRIPE_WIDTH_POINTS;
 use crate::base::theme::{
-    BODY_POINTS, COLOURS, CONTROL_OUTLINE, CORNER_RADIUS_POINTS, ITEM_SPACING_POINTS,
-    PANEL_MARGIN_POINTS, colour, font,
+    BODY_POINTS, COLOURS, CONTROL_OUTLINE, ITEM_SPACING_POINTS, PANEL_MARGIN_POINTS, colour, font,
+    outline_stroke, paint_control_box,
 };
 
 /// The packs in the order of the table of section 12.2: by tier, and in
@@ -192,12 +192,11 @@ fn stat_block(
                 + ITEM_SPACING_POINTS
                 + line * stat_rows as f32;
             let (rect, _) = ui.allocate_exact_size(egui::vec2(width, height), Sense::hover());
-            painter.rect_filled(rect, CORNER_RADIUS_POINTS, colour(COLOURS.panel));
-            painter.rect_stroke(
+            paint_control_box(
+                &painter,
                 rect,
-                CORNER_RADIUS_POINTS,
-                Stroke::new(1.0, colour(CONTROL_OUTLINE)),
-                StrokeKind::Inside,
+                colour(COLOURS.panel),
+                outline_stroke(CONTROL_OUTLINE),
             );
             let left = rect.left() + margin;
             let mut y = rect.top() + margin;
@@ -261,11 +260,10 @@ fn stat_block(
 /// so the heading carries none (section 10.5; Q152).
 fn tier_heading(ui: &mut Ui, tier: u32) {
     ui.add_space(ITEM_SPACING_POINTS / 2.0);
-    ui.label(
-        RichText::new(fill(&texts::TIER, &[(NUMBER, &tier.to_string())]))
-            .text_style(TextStyle::Small)
-            .color(colour(COLOURS.muted_text)),
-    );
+    ui.label(small_muted(fill(
+        &texts::TIER,
+        &[(NUMBER, &tier.to_string())],
+    )));
 }
 
 /// One shop item: the tier's stripe down its left edge, the kind's shape,
@@ -292,12 +290,11 @@ fn item(
     let painter = faded_painter(ui, rect.expand(1.0), !buyable);
     let text_colour = colour(COLOURS.text);
     let muted = colour(COLOURS.muted_text);
-    painter.rect_filled(rect, CORNER_RADIUS_POINTS, colour(COLOURS.raised));
-    painter.rect_stroke(
+    paint_control_box(
+        &painter,
         rect,
-        CORNER_RADIUS_POINTS,
-        Stroke::new(1.0, colour(CONTROL_OUTLINE)),
-        StrokeKind::Inside,
+        colour(COLOURS.raised),
+        outline_stroke(CONTROL_OUTLINE),
     );
     if let Some(stripe) = COLOURS.tier_stripe(row.tier) {
         let stripe_rect = Rect::from_min_size(

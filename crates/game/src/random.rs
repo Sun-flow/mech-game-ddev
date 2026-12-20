@@ -32,11 +32,7 @@ pub mod test_support {
         }
 
         fn next(&mut self) -> u64 {
-            self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
-            let mut z = self.0;
-            z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-            z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-            z ^ (z >> 31)
+            sim::num::split_mix_64(&mut self.0)
         }
     }
 
@@ -70,6 +66,26 @@ pub mod test_support {
                 self.next += 1;
             }
         }
+    }
+
+    /// CQ5: the seeded source is SplitMix64, one value a byte, each value's
+    /// highest byte. The bytes are worked from the published algorithm.
+    #[test]
+    fn the_seeded_source_gives_the_high_bytes_of_splitmix64() {
+        let mut bytes = [0u8; 12];
+        Seeded::new(1).fill(&mut bytes);
+        assert_eq!(
+            bytes,
+            [145, 190, 248, 113, 113, 195, 224, 133, 73, 203, 103, 154]
+        );
+        Seeded::new(7).fill(&mut bytes);
+        assert_eq!(bytes, [99, 4, 230, 149, 115, 63, 119, 83, 34, 105, 26, 245]);
+        // The state wraps at 64 bits.
+        Seeded::new(u64::MAX).fill(&mut bytes);
+        assert_eq!(
+            bytes,
+            [228, 233, 56, 109, 180, 211, 241, 64, 196, 3, 3, 206]
+        );
     }
 
     #[test]

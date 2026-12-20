@@ -106,6 +106,13 @@ impl UnitKind {
     pub(crate) fn launches_canisters(self) -> bool {
         unit_stats(self).projectile == Some(ProjectileKind::Canister)
     }
+
+    /// The kind's name from section 12.1 in lower case: its row of
+    /// [`UnitKind::NAMES`]. The event log, the balance tool and the sandbox
+    /// panel write a kind with it.
+    pub fn name(self) -> &'static str {
+        UnitKind::NAMES[self as usize]
+    }
 }
 
 /// The kind of a projectile, with the number the battle state and its digest

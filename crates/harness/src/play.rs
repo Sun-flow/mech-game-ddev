@@ -11,7 +11,7 @@ use protocol::message::AiBuilder;
 use session::{RandomSource, Session, SessionConfig};
 use sim::{LayoutId, Rng};
 
-use crate::{GAME_VERSION, usage};
+use crate::{GAME_VERSION, fail, option_pairs, usage, write_match_file};
 
 /// The fake clock's step between two updates, in milliseconds. A battle
 /// runs at 1x and an update runs at most 8 ticks (section 5.4), so a second
@@ -38,18 +38,9 @@ pub fn play_command(args: &[String]) -> u8 {
     let Some(asked) = parse(args) else {
         return usage();
     };
-    let Some(file) = play(&asked) else {
-        eprintln!("The match did not reach a match file.");
-        return 1;
-    };
-    // Written as match files are (section 13.3): to `NAME.tmp` beside it,
-    // which then replaces it.
-    match gamelog::write_replacing(&asked.out, &encode_match_file(&file)) {
-        Ok(()) => 0,
-        Err(_) => {
-            eprintln!("The match file could not be written.");
-            1
-        }
+    match play(&asked) {
+        Some(file) => write_match_file(&asked.out, &encode_match_file(&file)),
+        None => fail("The match did not reach a match file."),
     }
 }
 
@@ -63,10 +54,8 @@ fn parse(args: &[String]) -> Option<PlayArgs> {
     let mut builders = Vec::new();
     let mut out = None;
     let mut layout = None;
-    let mut rest = args.iter();
-    while let Some(option) = rest.next() {
-        let value = rest.next()?;
-        match option.as_str() {
+    for (option, value) in option_pairs(args)? {
+        match option {
             "--seed" if seed.is_none() => seed = Some(value.parse::<u64>().ok()?),
             "--rounds" if rounds.is_none() => {
                 rounds = Some(value.parse::<u32>().ok().filter(|r| *r >= 1)?);

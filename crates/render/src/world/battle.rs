@@ -225,19 +225,7 @@ fn paint_marks(canvas: &mut Canvas, memory: &Memory, kind: MarkKind) {
             MarkKind::Death => {
                 let width = (radius / 4.0).max(canvas.px(DEATH_MIN_WIDTH));
                 let colour = Rgba::opaque(world_colours().death_mark);
-                let [x, y] = centre;
-                canvas.line(
-                    [x - radius, y - radius],
-                    [x + radius, y + radius],
-                    width,
-                    colour,
-                );
-                canvas.line(
-                    [x - radius, y + radius],
-                    [x + radius, y - radius],
-                    width,
-                    colour,
-                );
+                canvas.cross(centre, radius, width, colour);
             }
         }
     }
@@ -438,10 +426,7 @@ fn paint_barrier_ring(
         return;
     }
     let colour = team_paint(&world.team_entries, drawn.unit.owner, 1.0).fill;
-    let dash = Dash {
-        on: canvas.exact_px(BARRIER_DASH.on),
-        off: canvas.exact_px(BARRIER_DASH.off),
-    };
+    let dash = canvas.dash(BARRIER_DASH);
     let width = canvas.px(BARRIER_WIDTH);
     canvas.dashed_ring(centre, radius, width, dash, colour);
 }

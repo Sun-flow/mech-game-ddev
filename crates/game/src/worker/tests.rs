@@ -3,39 +3,16 @@
 
 use std::sync::Arc;
 
-use protocol::match_file::{FileEndReason, MatchOutcome, OutReason};
-use protocol::message::{AiBuilder, MatchSettings};
-use protocol::{MatchFile, MatchId, MismatchReport};
+use protocol::MismatchReport;
 use session::ReportRequest;
 use sim::Slot;
 
 use super::Worker;
-use crate::logsink::test_support::{Entry, Recording};
+use crate::logsink::test_support::{Entry, Recording, match_file};
 
 fn request(round: u32) -> ReportRequest {
     ReportRequest {
-        match_file: MatchFile {
-            game_version: "0.2.0".to_string(),
-            match_id: MatchId([3; 16]),
-            layout: 0,
-            settings: MatchSettings {
-                walls: 0,
-                draft_ban: false,
-                ai_builder: AiBuilder::Random,
-                ..MatchSettings::online_start()
-            },
-            walls_in_use: 0,
-            seats: Vec::new(),
-            bans: Vec::new(),
-            rounds: Vec::new(),
-            placings: Vec::new(),
-            outcome: MatchOutcome::NotFinished,
-            winner_team: 255,
-            reason: FileEndReason::None,
-            out_slot: 255,
-            out_reason: OutReason::None,
-            out_at_end: Vec::new(),
-        },
+        match_file: match_file(3),
         round,
         attempt: 0,
         board: 0,

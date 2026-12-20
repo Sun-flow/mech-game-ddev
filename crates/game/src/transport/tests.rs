@@ -14,7 +14,7 @@ use session::view::{ChatView, HostingState, JoinState, OnlineView};
 use session::{TransportInput, TransportRequest};
 use sim::Slot;
 
-use super::{IDLE_DROP_MS, Online, TransportFactory, close_fields, has_network_session};
+use super::{IDLE_DROP_MS, Online, TransportFactory, has_network_session};
 
 const RELAY: &str = "https://relay.example/";
 
@@ -574,19 +574,19 @@ fn a_network_session_is_hosting_joining_or_a_session_with_chat() {
 #[test]
 fn section_13_2_a_close_is_written_as_a_reason_code_and_a_close_code() {
     assert_eq!(
-        close_fields(CloseReason::Peer { code: 2 }),
+        net::close_reason_fields(CloseReason::Peer { code: 2 }),
         ("peer", "2".to_string())
     );
     assert_eq!(
-        close_fields(CloseReason::Peer { code: u32::MAX }),
+        net::close_reason_fields(CloseReason::Peer { code: u32::MAX }),
         ("peer", "4294967295".to_string())
     );
     assert_eq!(
-        close_fields(CloseReason::TimedOut),
+        net::close_reason_fields(CloseReason::TimedOut),
         ("timed_out", "-".to_string())
     );
     assert_eq!(
-        close_fields(CloseReason::Failed),
+        net::close_reason_fields(CloseReason::Failed),
         ("failed", "-".to_string())
     );
 }

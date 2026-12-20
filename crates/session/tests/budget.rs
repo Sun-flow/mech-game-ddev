@@ -13,12 +13,12 @@ mod api {
 mod support;
 
 use protocol::event::PhaseName;
-use protocol::message::{AiBuilder, BattleSpeed, MatchSettings};
+use protocol::message::BattleSpeed;
 use session::Command;
 use session::view::PhaseView;
 use sim::UnitKind;
 
-use support::{FRAME_MS, LOSSY, Table};
+use support::{FRAME_MS, LOSSY, PLAIN, Table};
 
 /// Budget 8: 1 KiB per second.
 const LIMIT_BYTES_PER_SECOND: u64 = 1_024;
@@ -81,12 +81,7 @@ fn bytes_sent(table: &Table, client: usize) -> u64 {
 /// second; and so is what it sent in any single second of the battle.
 #[test]
 fn budget_8_a_client_sends_at_most_1_kib_per_second_during_a_battle_at_1x() {
-    let settings = MatchSettings {
-        walls: 0,
-        draft_ban: false,
-        ai_builder: AiBuilder::Random,
-        ..MatchSettings::online_start()
-    };
+    let settings = PLAIN;
     let mut table = Table::duel(33, LOSSY, settings);
     // Armies far apart, so the battle lasts: the two Snipers stand in
     // opposite corners and must walk into range first.

@@ -174,32 +174,15 @@ pub fn offer(folders: &DataFolders, instance: &str, scope: &OfferScope, now: Sys
     let mut offered = Offer::default();
     let first_day = match scope {
         OfferScope::Match { match_id, file } => {
+            let digits = match_id.short_hex();
+            let path = file.clone().or_else(|| find_match_file(folders, &digits));
+            let start = offer_match(&mut offered, folders, path, &digits);
             offered.match_id = Some(*match_id);
-            let path = file
-                .clone()
-                .or_else(|| find_match_file(folders, &match_id.short_hex()));
-            let start = path.as_deref().and_then(start_day_of);
-            if let Some(path) = path {
-                offered.last_round = last_round_of(&path).map(|(_, round)| round);
-                offered.files.extend(source(AttachmentType::Match, path));
-            }
-            offered
-                .files
-                .extend(reports_of(folders, &match_id.short_hex()));
             start.unwrap_or(today)
         }
         OfferScope::Recent => match newest_recent_match(folders, now) {
             Some((path, digits)) => {
-                let start = start_day_of(&path).unwrap_or(today);
-                if let Some((match_id, round)) = last_round_of(&path) {
-                    offered.match_id = Some(match_id);
-                    offered.last_round = Some(round);
-                } else {
-                    offered.match_id = decoded_id(&path);
-                }
-                offered.files.extend(source(AttachmentType::Match, path));
-                offered.files.extend(reports_of(folders, &digits));
-                start
+                offer_match(&mut offered, folders, Some(path), &digits).unwrap_or(today)
             }
             None => today - 1,
         },
@@ -208,16 +191,50 @@ pub fn offer(folders: &DataFolders, instance: &str, scope: &OfferScope, now: Sys
         }
     };
     let first_day = first_day.clamp(today - (MOST_LOG_DAYS - 1), today);
-    for day in first_day..=today {
-        for (prefix, extension, kind) in [
-            ("events", "jsonl", AttachmentType::Events),
-            ("diag", "log", AttachmentType::Diagnostics),
-        ] {
-            let name = names::dated_file_name(prefix, day, instance, extension);
-            offered.files.extend(source(kind, folders.logs.join(name)));
+    offer_logs(&mut offered, &folders.logs, instance, first_day..=today);
+    offered
+}
+
+/// Adds a match to the offer: its file, if it has one, with the match ID
+/// and the last round the file records, then its mismatch reports, found by
+/// the 8 digits of their names. Gives the UTC day the file's name says the
+/// match started on.
+fn offer_match(
+    offered: &mut Offer,
+    folders: &DataFolders,
+    path: Option<PathBuf>,
+    digits: &str,
+) -> Option<i64> {
+    let mut start = None;
+    if let Some(path) = path {
+        start = start_day_of(&path);
+        let recorded = read_match(&path);
+        offered.match_id = recorded.map(|(match_id, _)| match_id);
+        offered.last_round = recorded.and_then(|(_, round)| round);
+        offered.files.extend(source(AttachmentType::Match, path));
+    }
+    offered.files.extend(reports_of(folders, digits));
+    start
+}
+
+/// Adds an instance's event and diagnostics logs of each of the days to the
+/// offer.
+fn offer_logs(
+    offered: &mut Offer,
+    logs: &Path,
+    instance: &str,
+    days: std::ops::RangeInclusive<i64>,
+) {
+    let kinds = [
+        (names::EVENTS, AttachmentType::Events),
+        (names::DIAG, AttachmentType::Diagnostics),
+    ];
+    for day in days {
+        for (file, kind) in kinds {
+            let path = logs.join(file.file_name(day, instance));
+            offered.files.extend(source(kind, path));
         }
     }
-    offered
 }
 
 /// A file as the form offers it, if it is there.
@@ -260,21 +277,16 @@ fn match_files(folders: &DataFolders) -> Vec<(String, PathBuf)> {
 
 /// The newest file of a match, by name, in `matches/` or `matches/kept/`.
 fn find_match_file(folders: &DataFolders, digits: &str) -> Option<PathBuf> {
-    let ending = format!("-{digits}.mgm");
     match_files(folders)
         .into_iter()
-        .filter(|(name, _)| name.ends_with(&ending))
+        .filter(|(name, _)| names::match_file_parts(name).is_some_and(|(_, _, id)| id == digits))
         .max_by(|a, b| a.0.cmp(&b.0))
         .map(|(_, path)| path)
 }
 
 /// The start time in a match file's name, in milliseconds since 1970.
 fn start_millis_of(name: &str) -> Option<u64> {
-    if !names::is_match_file_name(name) {
-        return None;
-    }
-    let date = name.get(6..14)?;
-    let time = name.get(15..21)?;
+    let (date, time, _) = names::match_file_parts(name)?;
     let day = u64::try_from(clock::parse_compact_date(date)?).ok()?;
     let part = |range: std::ops::Range<usize>| time.get(range)?.parse::<u64>().ok();
     let seconds = part(0..2)? * 3_600 + part(2..4)? * 60 + part(4..6)?;
@@ -322,21 +334,16 @@ fn newest_recent_match(folders: &DataFolders, now: SystemTime) -> Option<(PathBu
         })
         .max_by(|a, b| a.0.cmp(&b.0))
         .and_then(|(name, path)| {
-            let digits = name.strip_suffix(".mgm")?.rsplit('-').next()?.to_string();
-            Some((path, digits))
+            let (_, _, digits) = names::match_file_parts(&name)?;
+            Some((path, digits.to_string()))
         })
 }
 
-/// The match ID and the last round a match file records, when it can be
-/// read and records a round.
-fn last_round_of(path: &Path) -> Option<(MatchId, u32)> {
+/// The match ID of a match file and the last round it records, if it
+/// records one; `None` when the file cannot be read.
+fn read_match(path: &Path) -> Option<(MatchId, Option<u32>)> {
     let file = decode_match_file(&fs::read(path).ok()?).ok()?;
-    Some((file.match_id, file.rounds.last()?.round))
-}
-
-/// The match ID of a match file, when it can be read.
-fn decoded_id(path: &Path) -> Option<MatchId> {
-    Some(decode_match_file(&fs::read(path).ok()?).ok()?.match_id)
+    Some((file.match_id, file.rounds.last().map(|round| round.round)))
 }
 
 /// The mismatch reports of a match, by round, then attempt, then board.
@@ -364,15 +371,15 @@ fn report_parts(name: &str) -> Option<(&str, u32, u32, u32)> {
     let mut parts = stem.split('-');
     let (id, round, attempt) = (parts.next()?, parts.next()?, parts.next()?);
     let board = parts.next();
-    if parts.next().is_some() || id.len() != 8 || !id.bytes().all(|b| b.is_ascii_hexdigit()) {
+    if parts.next().is_some() || !names::is_short_id(id) {
         return None;
     }
     let number = |text: &str, prefix: char| {
         let digits = text.strip_prefix(prefix)?;
-        if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
-            return None;
-        }
-        digits.parse::<u32>().ok()
+        names::is_digits(digits)
+            .then_some(digits)?
+            .parse::<u32>()
+            .ok()
     };
     let board = match board {
         Some(text) => number(text, 'b')?,
@@ -426,11 +433,8 @@ pub fn is_attachable_name(name: &str) -> bool {
 /// added before `.json` for a number above 1.
 pub fn feedback_file_name(time: SystemTime, number: u32) -> String {
     let stamp = clock::compact_date_time(time);
-    if number <= 1 {
-        format!("feedback-{stamp}.json")
-    } else {
-        format!("feedback-{stamp}-{number}.json")
-    }
+    let stem = names::numbered(&format!("feedback-{stamp}"), number);
+    format!("{stem}.json")
 }
 
 /// The time and number of a feedback file's name, which order it among the
@@ -438,15 +442,16 @@ pub fn feedback_file_name(time: SystemTime, number: u32) -> String {
 fn feedback_name_order(name: &str) -> Option<(String, u32)> {
     let stem = name.strip_prefix("feedback-")?.strip_suffix(".json")?;
     let stamp = stem.get(..15)?;
-    let digits = |text: &str| !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit());
     let (date, time) = stamp.split_once('-')?;
-    if date.len() != 8 || time.len() != 6 || !digits(date) || !digits(time) {
+    if date.len() != 8 || time.len() != 6 || !names::is_digits(date) || !names::is_digits(time) {
         return None;
     }
     let number = match stem.get(15..)? {
         "" => 1,
         rest => {
-            let number = rest.strip_prefix('-').filter(|text| digits(text))?;
+            let number = rest
+                .strip_prefix('-')
+                .filter(|text| names::is_digits(text))?;
             number.parse().ok()?
         }
     };
@@ -457,19 +462,12 @@ fn feedback_name_order(name: &str) -> Option<(String, u32)> {
 /// time and number in their name. `written`, the file just written, is
 /// never deleted. Other files are left alone.
 pub fn keep_newest_feedback_files(folder: &Path, written: &str) {
-    let mut feedback: Vec<((String, u32), String)> = files::entry_names(folder)
-        .into_iter()
-        .filter_map(|name| Some((feedback_name_order(&name)?, name)))
-        .collect();
-    feedback.sort();
-    let excess = feedback.len().saturating_sub(FEEDBACK_FILES_KEPT);
-    for (_, name) in feedback
-        .iter()
-        .filter(|(_, name)| name != written)
-        .take(excess)
-    {
-        let _ = fs::remove_file(folder.join(name));
-    }
+    files::keep_newest(
+        folder,
+        FEEDBACK_FILES_KEPT,
+        Some(written),
+        feedback_name_order,
+    );
 }
 
 /// A text of the form as the file holds it: control characters other than

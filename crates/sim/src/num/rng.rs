@@ -19,14 +19,10 @@ impl Rng {
 
     /// R6.23: seed the four words from a 64-bit seed with SplitMix64.
     pub fn from_seed(seed: u64) -> Rng {
-        let mut z = seed;
+        let mut state = seed;
         let mut s = [0_u64; 4];
         for word in &mut s {
-            z = z.wrapping_add(0x9E37_79B9_7F4A_7C15);
-            let mut x = z;
-            x = (x ^ (x >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-            x = (x ^ (x >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-            *word = x ^ (x >> 31);
+            *word = split_mix_64(&mut state);
         }
         Rng { s }
     }
@@ -52,6 +48,18 @@ impl Rng {
     }
 }
 
+/// One step of SplitMix64: advances `state` and gives the next value. All
+/// of its arithmetic wraps at 64 bits. R6.23 seeds the generator with four
+/// of these; the seeded random sources of the tests of `session` and `game`
+/// draw their bytes from it.
+pub fn split_mix_64(state: &mut u64) -> u64 {
+    *state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
+    let mut x = *state;
+    x = (x ^ (x >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    x = (x ^ (x >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    x ^ (x >> 31)
+}
+
 #[cfg(test)]
 mod tests {
     use super::Rng;
@@ -67,6 +75,40 @@ mod tests {
     #[test]
     fn r6_23_seed_1_gives_the_state_of_the_test_vectors() {
         assert_eq!(Rng::from_seed(1).s, SEED_1_STATE);
+    }
+
+    /// R6.23: the four words are the first four values of SplitMix64 from
+    /// the seed. Seed 0 gives the algorithm's published values; the fourth
+    /// seed checks that the state wraps at 64 bits.
+    #[test]
+    fn r6_23_the_words_are_the_first_four_values_of_splitmix64() {
+        assert_eq!(
+            Rng::from_seed(0).s,
+            [
+                0xE220_A839_7B1D_CDAF,
+                0x6E78_9E6A_A1B9_65F4,
+                0x06C4_5D18_8009_454F,
+                0xF88B_B8A8_724C_81EC,
+            ]
+        );
+        assert_eq!(
+            Rng::from_seed(1_234_567).s,
+            [
+                0x599E_D017_FB08_FC85,
+                0x2C73_F084_5854_0FA5,
+                0x883E_BCE5_A3F2_7C77,
+                0x3FBE_F740_E917_7B3F,
+            ]
+        );
+        assert_eq!(
+            Rng::from_seed(u64::MAX).s,
+            [
+                0xE4D9_7177_1B65_2C20,
+                0xE99F_F867_DBF6_82C9,
+                0x382F_F84C_B272_81E9,
+                0x6D1D_B36C_CBA9_82D2,
+            ]
+        );
     }
 
     #[test]

@@ -8,8 +8,6 @@
 //! shown, and that a round robin's board is that of the pair and the
 //! players out the request holds.
 
-use sim::LayoutId;
-
 use crate::replay::{BattleRun, Stepper};
 use crate::report::request::ReportRequest;
 
@@ -37,7 +35,7 @@ use crate::report::request::ReportRequest;
 pub(super) fn battle_of(request: &ReportRequest) -> Option<BattleRun> {
     let file = &request.match_file;
     let mut stepper = Stepper::start(file, request.corrupt_tick)?;
-    let round_robin = stepper.state().layout == LayoutId::Rr8;
+    let round_robin = stepper.is_round_robin();
     if !round_robin && request.board != 0 {
         return None;
     }

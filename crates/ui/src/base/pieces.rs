@@ -38,11 +38,9 @@ mod tests;
 
 pub use boards::BoardTabs;
 pub use boards::board_tabs;
-pub use boards::own_board;
+pub use boards::boards_in_tab_order;
 pub use boards::shown_board;
-pub use boards::shown_board_view;
 pub use boards::step_boards;
-pub use boards::tab_order;
 pub(crate) use chat::ChatState;
 #[cfg(test)]
 use chat::chat_players;
@@ -51,11 +49,7 @@ pub(crate) use chat::set_closed_chat_left;
 pub(crate) use chat::show_chat;
 pub(crate) use chat::show_docked_chat;
 pub use standings::copy_of;
-pub use standings::is_free_for_all;
 pub use standings::is_larger;
-pub use standings::is_round_robin;
-pub use standings::opponent;
-pub use standings::own_pair;
 pub use standings::standings;
 
 use egui::epaint::Mesh;
@@ -65,7 +59,7 @@ use egui::{
 };
 use render::look::{Rgb, Triangle};
 use render::team::{Pattern, TeamRow};
-use session::view::{Banner, MatchView, Place};
+use session::view::{Banner, MatchView, Place, View};
 use settings::{KeyChord, TeamPatterns};
 use sim::{Fx, Slot, UnitKind};
 
@@ -74,7 +68,8 @@ use super::focus;
 use super::scale::MATCH_BAR_HEIGHT_POINTS;
 use super::text::{TextEntry, entry, texts};
 use super::theme::{
-    BODY_POINTS, COLOURS, DIVIDER, ITEM_SPACING_POINTS, OUTLINE_POINTS, colour, font,
+    BODY_POINTS, COLOURS, DIVIDER, ITEM_SPACING_POINTS, SMALL_POINTS, colour, font, outline_stroke,
+    paint_control_box,
 };
 
 // ---------------------------------------------------------------------------
@@ -488,6 +483,17 @@ pub(crate) fn small_muted(words: impl Into<String>) -> RichText {
         .color(colour(COLOURS.muted_text))
 }
 
+/// Small muted text with its size written out. Once the theme is applied it
+/// reads exactly as [`small_muted`] does; in a pass drawn before that (the
+/// router's first), a text style still has the library's own size and this
+/// one already has the theme's, so the places that wrote the size out keep
+/// doing so.
+pub(crate) fn small_muted_points(words: impl Into<String>) -> RichText {
+    RichText::new(words)
+        .size(SMALL_POINTS)
+        .color(colour(COLOURS.muted_text))
+}
+
 /// A thin line between the parts of a panel, with half an item's spacing
 /// above and below.
 pub(crate) fn divider(ui: &mut Ui) {
@@ -632,12 +638,7 @@ pub(crate) fn paint_swatch(painter: &Painter, rect: Rect, team: &TeamRow, ink: &
     let painter = painter.with_clip_rect(painter.clip_rect().intersect(rect));
     painter.rect_filled(rect, 0, colour(team.colour));
     painter.add(mesh_in(ink, rect, colour(PATTERN_INK)));
-    painter.rect_stroke(
-        rect,
-        0,
-        Stroke::new(OUTLINE_POINTS, colour(COLOURS.text)),
-        StrokeKind::Inside,
-    );
+    painter.rect_stroke(rect, 0, outline_stroke(COLOURS.text), StrokeKind::Inside);
 }
 
 /// The ink colour of section 12.6, `#14171C`: the colour of a team
@@ -650,9 +651,34 @@ fn paint_empty_swatch(painter: &Painter, rect: Rect) {
     painter.rect_stroke(
         rect,
         0,
-        Stroke::new(OUTLINE_POINTS, colour(COLOURS.muted_text)),
+        outline_stroke(COLOURS.muted_text),
         StrokeKind::Inside,
     );
+}
+
+/// Paints the swatch of team entry `entry` into the square `rect`, its
+/// pattern with the weight of the Team patterns setting and sized to the
+/// swatch in pixels. Returns `false`, having painted nothing, when the
+/// entry is no team's. For a control that paints itself: a board tab, the
+/// lobby's colour entries, a row of the damage chart, an entry of the Game
+/// over screen's chooser; [`team_swatch`] adds one as a widget.
+pub(crate) fn paint_entry_swatch(
+    painter: &Painter,
+    rect: Rect,
+    looks: &Looks,
+    entry: u8,
+    weight: TeamPatterns,
+) -> bool {
+    let Some(team) = (looks.team)(entry) else {
+        return false;
+    };
+    let ink = (looks.pattern)(
+        team.pattern,
+        weight,
+        rect.width() / 2.0 * painter.ctx().pixels_per_point(),
+    );
+    paint_swatch(painter, rect, team, &ink);
+    true
 }
 
 /// Adds the swatch of team entry `entry` (1 to 8; any other number is an
@@ -660,22 +686,32 @@ fn paint_empty_swatch(painter: &Painter, rect: Rect) {
 /// patterns setting. It takes no input.
 pub(crate) fn team_swatch(ui: &mut Ui, looks: &Looks, entry: u8, weight: TeamPatterns) -> Response {
     let (rect, response) = ui.allocate_exact_size(Vec2::splat(SWATCH_POINTS), Sense::hover());
-    if ui.is_rect_visible(rect) {
-        match (looks.team)(entry) {
-            Some(team) => paint_swatch(
-                ui.painter(),
-                rect,
-                team,
-                &(looks.pattern)(
-                    team.pattern,
-                    weight,
-                    rect.width() / 2.0 * ui.ctx().pixels_per_point(),
-                ),
-            ),
-            None => paint_empty_swatch(ui.painter(), rect),
-        }
+    if ui.is_rect_visible(rect) && !paint_entry_swatch(ui.painter(), rect, looks, entry, weight) {
+        paint_empty_swatch(ui.painter(), rect);
     }
     response
+}
+
+/// Adds the swatch of the player in `slot` of a match, as [`team_swatch`]
+/// does: before a player's name or a line that names them, on the Result
+/// and Game over screens.
+pub(crate) fn player_swatch(
+    ui: &mut Ui,
+    looks: &Looks,
+    view: &MatchView<'_>,
+    slot: Slot,
+    weight: TeamPatterns,
+) -> Response {
+    team_swatch(ui, looks, match_entry(view, slot), weight)
+}
+
+/// The width of `words` on one line in `font`, in points: what a screen
+/// measures to choose a layout before it adds or paints the words.
+pub(crate) fn text_width(ui: &Ui, words: &str, font: egui::FontId) -> f32 {
+    ui.painter()
+        .layout_no_wrap(words.to_string(), font, Color32::WHITE)
+        .size()
+        .x
 }
 
 /// Paints a kind's shape into `rect`, filled with `fill`, turned to face up
@@ -774,21 +810,14 @@ pub(crate) fn banner_is_alert(banner: &Banner) -> bool {
 
 /// The name of the player in `slot` of a match, as it is shown.
 pub(crate) fn match_name(view: &MatchView<'_>, slot: Slot) -> String {
-    let name = view
-        .players
-        .iter()
-        .find(|player| player.slot == slot)
-        .map_or("", |player| player.name);
+    let name = view.player(slot).map_or("", |player| player.name);
     display_name(name, slot)
 }
 
 /// The team entry (colour and pattern) of the player in `slot` of a
 /// match; 0, no entry, for a slot with no player.
 pub(crate) fn match_entry(view: &MatchView<'_>, slot: Slot) -> u8 {
-    view.players
-        .iter()
-        .find(|player| player.slot == slot)
-        .map_or(0, |player| player.colour)
+    view.player(slot).map_or(0, |player| player.colour)
 }
 
 /// The team colour of the player in `slot` of a match, which a kind's icon
@@ -819,10 +848,10 @@ pub fn lp_strip(
     weight: TeamPatterns,
 ) -> Response {
     let mut players = hud_order(view);
-    if is_round_robin(view) {
+    if view.is_round_robin() {
         players.truncate(1);
     }
-    let points = is_free_for_all(view);
+    let points = view.scores_points();
     let of_points = fill(
         &OF_POINTS,
         &[(
@@ -837,11 +866,7 @@ pub fn lp_strip(
         players.into_iter().rev().collect()
     };
     let small_of_points = |ui: &mut Ui| {
-        ui.label(
-            RichText::new(of_points.as_str())
-                .small()
-                .color(colour(COLOURS.muted_text)),
-        );
+        ui.label(small_muted(of_points.as_str()));
     };
     ui.scope(|ui| {
         if points && ui.layout().prefer_right_to_left() {
@@ -849,16 +874,11 @@ pub fn lp_strip(
             ui.add_space(ITEM_SPACING_POINTS);
         }
         for player in order {
-            let lp = view
-                .state
-                .players
-                .iter()
-                .find(|state| state.slot == player.slot)
-                .map_or(0, |state| state.lp);
+            let standing = thousands(view.standing(player.slot));
             let lp_text = if points {
-                thousands(i64::from(player.points))
+                standing
             } else {
-                fill(&LIFE_POINTS, &[(NUMBER, &thousands(i64::from(lp)))])
+                fill(&LIFE_POINTS, &[(NUMBER, &standing)])
             };
             let name = display_name(player.name, player.slot);
             ui.scope(|ui| {
@@ -1011,31 +1031,10 @@ pub(crate) fn match_top_bar_with(
             // ellipsis where it does not, so it never covers either group.
             // Where the bar is too narrow for all of it, the banner keeps up
             // to BANNER_KEPT_POINTS and the left group is cut first.
-            let banner = match (&view.place, &view.online.banner) {
-                (Place::Match(in_match), Some(banner)) => Some((
-                    banner_text(
-                        banner,
-                        &view.online.waiting_for,
-                        in_match.players.len(),
-                        |slot| match_name(in_match, slot),
-                    ),
-                    banner_is_alert(banner),
-                )),
-                _ => None,
-            };
-            let banner_width = banner.as_ref().map(|(words, alert)| {
-                let galley = ui.painter().layout_no_wrap(
-                    words.clone(),
-                    font(&TextStyle::Body),
-                    colour(COLOURS.text),
-                );
-                let sign = if *alert {
-                    BODY_POINTS + ITEM_SPACING_POINTS
-                } else {
-                    0.0
-                };
-                galley.size().x + sign
-            });
+            let banner = top_bar_banner(view);
+            let banner_width = banner
+                .as_ref()
+                .map(|(words, alert)| banner_full_width(ui, words, *alert));
             let kept = banner_width.map_or(0.0, |width| {
                 width.min(BANNER_KEPT_POINTS) + ITEM_SPACING_POINTS
             });
@@ -1056,40 +1055,86 @@ pub(crate) fn match_top_bar_with(
                 .response
                 .rect;
             let free_left = left_used.right().min(left_rect.right()) + ITEM_SPACING_POINTS;
-            let gap = free_right - free_left;
             if let (Some((words, alert)), Some(full_width)) = (banner, banner_width)
-                && gap > 0.0
+                && let Some(banner_rect) = banner_place(bar, free_left, free_right, full_width)
             {
-                let width = full_width.min(gap);
-                let banner_left = (bar.center().x - width / 2.0)
-                    .min(free_right - width)
-                    .max(free_left);
-                let banner_rect = Rect::from_min_max(
-                    egui::pos2(banner_left, bar.top()),
-                    egui::pos2(banner_left + width, bar.bottom()),
-                );
-                ui.scope_builder(
-                    UiBuilder::new()
-                        .max_rect(banner_rect)
-                        .layout(Layout::left_to_right(Align::Center)),
-                    |ui| {
-                        ui.set_clip_rect(banner_rect);
-                        let colour_of_words = if alert {
-                            let _ = warning_sign(ui);
-                            colour(COLOURS.warning)
-                        } else {
-                            colour(COLOURS.text)
-                        };
-                        ui.add(
-                            egui::Label::new(RichText::new(words).color(colour_of_words))
-                                .truncate(),
-                        );
-                    },
-                );
+                show_banner(ui, banner_rect, words, alert);
             }
         })
         .response;
     (bar, icon_pressed)
+}
+
+/// The top bar's banner in a match (section 10.1, "Banner"): its words and
+/// whether it is an alert. `None` outside a match and with no banner.
+fn top_bar_banner(view: &View<'_>) -> Option<(String, bool)> {
+    match (&view.place, &view.online.banner) {
+        (Place::Match(in_match), Some(banner)) => Some((
+            banner_text(
+                banner,
+                &view.online.waiting_for,
+                in_match.players.len(),
+                |slot| match_name(in_match, slot),
+            ),
+            banner_is_alert(banner),
+        )),
+        _ => None,
+    }
+}
+
+/// The width the whole banner takes: its words on one line, and its
+/// warning sign when it is an alert.
+fn banner_full_width(ui: &Ui, words: &str, alert: bool) -> f32 {
+    let galley = ui.painter().layout_no_wrap(
+        words.to_string(),
+        font(&TextStyle::Body),
+        colour(COLOURS.text),
+    );
+    let sign = if alert {
+        BODY_POINTS + ITEM_SPACING_POINTS
+    } else {
+        0.0
+    };
+    galley.size().x + sign
+}
+
+/// Where the banner stands in `bar` (Q321): between the end of the left
+/// group, `free_left`, and the start of the right group, `free_right`;
+/// centred in the bar where it fits, and no wider than the gap, so it never
+/// covers either group. `None` when there is no gap.
+fn banner_place(bar: Rect, free_left: f32, free_right: f32, full_width: f32) -> Option<Rect> {
+    let gap = free_right - free_left;
+    if gap <= 0.0 {
+        return None;
+    }
+    let width = full_width.min(gap);
+    let banner_left = (bar.center().x - width / 2.0)
+        .min(free_right - width)
+        .max(free_left);
+    Some(Rect::from_min_max(
+        egui::pos2(banner_left, bar.top()),
+        egui::pos2(banner_left + width, bar.bottom()),
+    ))
+}
+
+/// Draws the banner in `rect`, cut with an ellipsis where it does not fit:
+/// an alert behind its warning sign and in the warning colour.
+fn show_banner(ui: &mut Ui, rect: Rect, words: String, alert: bool) {
+    ui.scope_builder(
+        UiBuilder::new()
+            .max_rect(rect)
+            .layout(Layout::left_to_right(Align::Center)),
+        |ui| {
+            ui.set_clip_rect(rect);
+            let colour_of_words = if alert {
+                let _ = warning_sign(ui);
+                colour(COLOURS.warning)
+            } else {
+                colour(COLOURS.text)
+            };
+            ui.add(egui::Label::new(RichText::new(words).color(colour_of_words)).truncate());
+        },
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -1170,6 +1215,39 @@ pub(crate) fn hold_first_focus(ctx: &egui::Context, id: Id, opens: bool, first: 
     }
 }
 
+/// The shell of a question over the screen, which the two dialogs share
+/// ([`confirmation_dialog`] and the screens' own
+/// [`dialog`](super::controls::dialog)): the screen behind is dimmed and
+/// takes no input, and Tab stays inside (W6). It shows `message` and, under
+/// it, what `buttons` adds, which is told whether the dialog opens this
+/// frame and returns the answer a button gave; Escape answers `on_escape`.
+/// It sets the frame's `menu_open`, so no action reaches the game. Once
+/// there is an answer the dialog is forgotten and focus goes back to what
+/// opened it (R11.6).
+pub(crate) fn question_over_screen<T>(
+    context: &mut ScreenContext<'_, '_>,
+    id: Id,
+    message: &str,
+    on_escape: T,
+    buttons: impl FnOnce(&mut Ui, bool) -> Option<T>,
+) -> Option<T> {
+    let ctx = context.egui.clone();
+    let (opens, opener) = opening(&ctx, id);
+    context.out.menu_open = true;
+    let escape = focus::take_escape(&ctx);
+    let modal = egui::Modal::new(id).show(&ctx, |ui| {
+        ui.set_max_width(480.0);
+        ui.label(message);
+        ui.add_space(ITEM_SPACING_POINTS);
+        buttons(ui, opens)
+    });
+    let answer = modal.inner.or(escape.then_some(on_escape));
+    if answer.is_some() {
+        closed(&ctx, id, opener);
+    }
+    answer
+}
+
 /// A confirmation over the screen (section 10.10, "Confirming"): the
 /// question, the action's button and Cancel, with focus on Cancel when it
 /// opens. Tab stays inside it, the screen behind is dimmed and takes no
@@ -1183,35 +1261,23 @@ pub(crate) fn confirmation_dialog(
     question: &str,
     action: &str,
 ) -> Answer {
-    let ctx = context.egui.clone();
     let id = Id::unique(("confirmation_dialog", id_salt));
-    let (opens, opener) = opening(&ctx, id);
-    context.out.menu_open = true;
-    let escape = focus::take_escape(&ctx);
-    let modal = egui::Modal::new(id).show(&ctx, |ui| {
-        ui.set_max_width(480.0);
-        ui.label(question);
-        ui.add_space(ITEM_SPACING_POINTS);
+    let answer = question_over_screen(context, id, question, Answer::Cancelled, |ui, opens| {
         ui.horizontal(|ui| {
             let confirm = ui.button(action);
             let cancel = ui.button(text(&CANCEL));
             hold_first_focus(ui.ctx(), id, opens, &cancel);
-            (confirm.clicked(), cancel.clicked())
+            if confirm.clicked() {
+                Some(Answer::Confirmed)
+            } else if cancel.clicked() {
+                Some(Answer::Cancelled)
+            } else {
+                None
+            }
         })
         .inner
     });
-    let (confirmed, cancelled) = modal.inner;
-    let answer = if confirmed {
-        Answer::Confirmed
-    } else if cancelled || escape {
-        Answer::Cancelled
-    } else {
-        Answer::Waiting
-    };
-    if answer != Answer::Waiting {
-        closed(&ctx, id, opener);
-    }
-    answer
+    answer.unwrap_or(Answer::Waiting)
 }
 
 /// The size of an icon button, such as Mute, in points: square, as high as
@@ -1225,31 +1291,43 @@ pub(crate) const ICON_BUTTON_POINTS: f32 = super::theme::CONTROL_HEIGHT_POINTS;
 /// text colour. `tooltip` names it ("Mute NAME" or "Unmute NAME") on hover
 /// and on keyboard focus.
 pub(crate) fn mute_button(ui: &mut Ui, sense: Sense, muted: bool, tooltip: &str) -> Response {
+    icon_button(
+        ui,
+        sense,
+        tooltip,
+        muted.then_some(COLOURS.muted_text),
+        |painter, rect| paint_speaker(painter, rect, muted),
+    )
+}
+
+/// An icon button: a square one control high that is named by `name`, its
+/// tooltip on hover and on keyboard focus (R11.7) and its accessibility
+/// label. It is drawn raised with the controls' outline, or, with
+/// `pressed` holding an outline colour, pressed in: sunk to the background
+/// colour under that outline, and reported as selected. `paint` draws the
+/// icon over the box. [`mute_button`] and [`units_icon_button`] are the
+/// two.
+fn icon_button(
+    ui: &mut Ui,
+    sense: Sense,
+    name: &str,
+    pressed: Option<Rgb>,
+    paint: impl FnOnce(&Painter, Rect),
+) -> Response {
     let (rect, response) = ui.allocate_exact_size(Vec2::splat(ICON_BUTTON_POINTS), sense);
     response.widget_info(|| {
-        egui::WidgetInfo::selected(egui::accesskit::Role::Button, true, muted, tooltip)
+        egui::WidgetInfo::selected(egui::accesskit::Role::Button, true, pressed.is_some(), name)
     });
     if ui.is_rect_visible(rect) {
         let painter = ui.painter();
-        let (fill, outline) = if muted {
-            (colour(COLOURS.background), colour(COLOURS.muted_text))
-        } else {
-            (
-                colour(COLOURS.raised),
-                colour(super::theme::CONTROL_OUTLINE),
-            )
+        let (fill, outline) = match pressed {
+            Some(outline) => (COLOURS.background, outline),
+            None => (COLOURS.raised, super::theme::CONTROL_OUTLINE),
         };
-        let corners = super::theme::CORNER_RADIUS_POINTS;
-        painter.rect_filled(rect, corners, fill);
-        painter.rect_stroke(
-            rect,
-            corners,
-            Stroke::new(OUTLINE_POINTS, outline),
-            StrokeKind::Inside,
-        );
-        paint_speaker(painter, rect, muted);
+        paint_control_box(painter, rect, colour(fill), outline_stroke(outline));
+        paint(painter, rect);
     }
-    focus::tooltip(response, tooltip)
+    focus::tooltip(response, name)
 }
 
 /// The speaker of the Mute button: a box and a cone; with sound waves when
@@ -1299,31 +1377,13 @@ fn paint_speaker(painter: &Painter, rect: Rect, muted: bool) {
 /// the guide is open: the background colour with a full outline in the
 /// text colour, so it does not rely on colour (W4).
 pub(crate) fn units_icon_button(ui: &mut Ui, pressed: bool) -> Response {
-    let (rect, response) = ui.allocate_exact_size(Vec2::splat(ICON_BUTTON_POINTS), Sense::click());
-    let name = text(&UNITS_ICON);
-    response.widget_info(|| {
-        egui::WidgetInfo::selected(egui::accesskit::Role::Button, true, pressed, name)
-    });
-    if ui.is_rect_visible(rect) {
-        let painter = ui.painter();
-        let (fill_colour, outline) = if pressed {
-            (colour(COLOURS.background), colour(COLOURS.text))
-        } else {
-            (
-                colour(COLOURS.raised),
-                colour(super::theme::CONTROL_OUTLINE),
-            )
-        };
-        painter.rect_filled(rect, super::theme::CORNER_RADIUS_POINTS, fill_colour);
-        painter.rect_stroke(
-            rect,
-            super::theme::CORNER_RADIUS_POINTS,
-            Stroke::new(OUTLINE_POINTS, outline),
-            StrokeKind::Inside,
-        );
-        paint_book(painter, rect, colour(COLOURS.text));
-    }
-    focus::tooltip(response, name)
+    icon_button(
+        ui,
+        Sense::click(),
+        text(&UNITS_ICON),
+        pressed.then_some(COLOURS.text),
+        |painter, rect| paint_book(painter, rect, colour(COLOURS.text)),
+    )
 }
 
 /// An open book, two pages meeting at the spine, in `rect`.

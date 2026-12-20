@@ -41,6 +41,7 @@ pub mod view;
 #[cfg(test)]
 mod api {
     pub(crate) use crate::Command;
+    pub(crate) use crate::Output;
     pub(crate) use crate::PresentationEvent;
     pub(crate) use crate::RandomSource;
     pub(crate) use crate::Refusal;

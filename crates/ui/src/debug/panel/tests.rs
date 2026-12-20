@@ -10,7 +10,7 @@ use sim::TeamId;
 
 use super::{State, show};
 use crate::base::access::harness::{
-    Fixture, SampleMatch, Shown, ban_phase, focused_stop, menu_view, press, screen_harness,
+    Fixture, SampleMatch, Shown, ban_phase, click, focused_stop, menu_view, press, screen_harness,
 };
 use crate::debug::DebugViewChoices;
 
@@ -25,11 +25,6 @@ fn harness<'a>(view: &'a View<'a>) -> Harness<'a, Shown<State>> {
     );
     harness.run_ok();
     harness
-}
-
-fn click(harness: &mut Harness<'_, Shown<State>>, label: &str) {
-    harness.get_by_label(label).click();
-    harness.run_ok();
 }
 
 #[test]

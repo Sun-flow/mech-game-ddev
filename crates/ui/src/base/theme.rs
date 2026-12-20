@@ -149,6 +149,49 @@ pub(crate) const fn colour(rgb: Rgb) -> Color32 {
     Color32::from_rgb(rgb.r, rgb.g, rgb.b)
 }
 
+/// A control's outline in `rgb`: a line [`OUTLINE_POINTS`] wide. The theme
+/// sets it on the library's controls, and every screen that paints a
+/// control's or a swatch's outline by hand takes it from here.
+pub(crate) fn outline_stroke(rgb: Rgb) -> Stroke {
+    Stroke::new(OUTLINE_POINTS, colour(rgb))
+}
+
+/// The outline of one of a set of controls painted by hand, where one of
+/// the set is the chosen one: twice as heavy and in the text colour when
+/// `chosen` (R11.4: not by colour alone), in the text colour under the
+/// pointer, and otherwise the controls' own. The battle's speed buttons, a
+/// round robin's board tabs and the block of the player's own board, and
+/// the Game over screen's player chooser take it.
+pub(crate) fn choice_outline(chosen: bool, hovered: bool) -> Stroke {
+    if chosen {
+        Stroke::new(2.0 * OUTLINE_POINTS, colour(COLOURS.text))
+    } else if hovered {
+        outline_stroke(COLOURS.text)
+    } else {
+        outline_stroke(CONTROL_OUTLINE)
+    }
+}
+
+/// Paints the box of a control painted by hand: `fill` under `outline`,
+/// which is drawn inside `rect`, at the controls' corner radius. The
+/// stepper, the icon buttons, the Settings screen's page list and key box,
+/// the Replays screen's chosen row, and the cards, tabs and buttons that
+/// the match screens paint call it.
+pub(crate) fn paint_control_box(
+    painter: &egui::Painter,
+    rect: egui::Rect,
+    fill: Color32,
+    outline: Stroke,
+) {
+    painter.rect_filled(rect, CORNER_RADIUS_POINTS, fill);
+    painter.rect_stroke(
+        rect,
+        CORNER_RADIUS_POINTS,
+        outline,
+        egui::StrokeKind::Inside,
+    );
+}
+
 /// The font of a text style of section 10.13: one of the interface
 /// library's built-in fonts at the size of that style.
 pub(crate) fn font(style: &TextStyle) -> FontId {
@@ -210,9 +253,9 @@ pub(crate) fn apply(ctx: &egui::Context) {
 /// the outline differs.
 pub(crate) fn quiet_focus(ctx: &egui::Context, quiet: bool) {
     let wanted = if quiet {
-        Stroke::new(OUTLINE_POINTS, colour(CONTROL_OUTLINE))
+        outline_stroke(CONTROL_OUTLINE)
     } else {
-        Stroke::new(OUTLINE_POINTS, colour(COLOURS.text))
+        outline_stroke(COLOURS.text)
     };
     if ctx.global_style().visuals.widgets.active.bg_stroke != wanted {
         ctx.all_styles_mut(|style| style.visuals.widgets.active.bg_stroke = wanted);
@@ -244,7 +287,7 @@ fn margin(points: f32) -> Margin {
 fn set_visuals(visuals: &mut egui::Visuals) {
     visuals.disabled_alpha = DISABLED_OPACITY;
     let text = colour(COLOURS.text);
-    let outline = Stroke::new(OUTLINE_POINTS, colour(CONTROL_OUTLINE));
+    let outline = outline_stroke(CONTROL_OUTLINE);
     let raised = colour(COLOURS.raised);
     let control_corners = CornerRadius::same(CORNER_RADIUS_POINTS);
 
@@ -266,14 +309,14 @@ fn set_visuals(visuals: &mut egui::Visuals) {
     visuals.extreme_bg_color = colour(COLOURS.background);
     visuals.text_edit_bg_color = Some(colour(COLOURS.background));
     visuals.selection.bg_fill = colour(COLOURS.accent);
-    visuals.selection.stroke = Stroke::new(OUTLINE_POINTS, colour(COLOURS.text_on_accent));
+    visuals.selection.stroke = outline_stroke(COLOURS.text_on_accent);
     visuals.text_cursor.stroke = Stroke::new(2.0, text);
 
     let widgets = &mut visuals.widgets;
     widgets.noninteractive.bg_fill = colour(COLOURS.panel);
     widgets.noninteractive.weak_bg_fill = colour(COLOURS.panel);
-    widgets.noninteractive.bg_stroke = Stroke::new(OUTLINE_POINTS, colour(DIVIDER));
-    widgets.noninteractive.fg_stroke = Stroke::new(OUTLINE_POINTS, text);
+    widgets.noninteractive.bg_stroke = outline_stroke(DIVIDER);
+    widgets.noninteractive.fg_stroke = outline_stroke(COLOURS.text);
     widgets.noninteractive.corner_radius = control_corners;
     for state in [
         &mut widgets.inactive,
@@ -284,14 +327,14 @@ fn set_visuals(visuals: &mut egui::Visuals) {
         state.bg_fill = raised;
         state.weak_bg_fill = raised;
         state.bg_stroke = outline;
-        state.fg_stroke = Stroke::new(OUTLINE_POINTS, text);
+        state.fg_stroke = outline_stroke(COLOURS.text);
         state.corner_radius = control_corners;
         state.expansion = 0.0;
     }
     // Hovered and pressed are told by a brighter outline; focus has its own
     // ring (section 11, R11.2), drawn by `focus`.
-    widgets.hovered.bg_stroke = Stroke::new(OUTLINE_POINTS, text);
-    widgets.active.bg_stroke = Stroke::new(OUTLINE_POINTS, text);
+    widgets.hovered.bg_stroke = outline_stroke(COLOURS.text);
+    widgets.active.bg_stroke = outline_stroke(COLOURS.text);
 }
 
 #[cfg(test)]
