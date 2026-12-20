@@ -275,11 +275,22 @@ impl TechRow {
     /// the changes: its changes for that kind if it has some, else its
     /// changes for every kind.
     pub(crate) fn changes_for(&self, kind: UnitKind) -> &'static [StatChange] {
-        self.kind_changes
-            .iter()
-            .find(|(of, _)| *of == kind)
-            .map_or(self.stat_changes, |(_, changes)| changes)
+        changes_for_kind(self.stat_changes, self.kind_changes, kind)
     }
+}
+
+/// The changes of one cell of the table of R8.1 for `kind`: those `by_kind`
+/// gives that kind if it names it, else `for_every_kind`. A tech's first
+/// level and its later levels are both read with it.
+pub(super) fn changes_for_kind(
+    for_every_kind: &'static [StatChange],
+    by_kind: &'static [(UnitKind, &'static [StatChange])],
+    kind: UnitKind,
+) -> &'static [StatChange] {
+    by_kind
+        .iter()
+        .find(|(of, _)| *of == kind)
+        .map_or(for_every_kind, |(_, changes)| changes)
 }
 
 /// The row of `tech` in the table of section 12.3.
