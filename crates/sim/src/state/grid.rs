@@ -196,10 +196,7 @@ fn cells_along(length: Fx) -> usize {
 /// columns (or rows): the cell it falls in, or the nearest one when it lies
 /// outside the grid.
 fn cell_along(raw: i64, count: usize) -> usize {
-    let cell = raw.div_euclid(i64::from(CELL_SIDE.raw())).max(0);
-    usize::try_from(cell)
-        .unwrap_or(usize::MAX)
-        .min(count.saturating_sub(1))
+    crate::num::cell_along(raw, i64::from(CELL_SIDE.raw()), count)
 }
 
 #[cfg(test)]

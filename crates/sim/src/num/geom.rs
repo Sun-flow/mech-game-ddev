@@ -99,6 +99,19 @@ pub(crate) fn cross_raw(a: Vec2, b: Vec2, p: Vec2) -> i128 {
     line_x * to_p_y - line_y * to_p_x
 }
 
+/// Along one axis of a grid of `count` cells whose side is the raw value
+/// `side`, the cell the raw coordinate `raw` falls in: `raw / side` rounded
+/// down, or the nearest cell when the coordinate lies outside the grid (cell
+/// 0 when the grid has none). The distance field (R8.2) and the uniform grid
+/// (R8.4) both place a point with it.
+#[inline]
+pub(crate) fn cell_along(raw: i64, side: i64, count: usize) -> usize {
+    let cell = raw.div_euclid(side).max(0);
+    usize::try_from(cell)
+        .unwrap_or(usize::MAX)
+        .min(count.saturating_sub(1))
+}
+
 /// R6.12: "within distance `r`": `dist_sq(p, q) <= (raw r) x (raw r)`.
 pub(crate) fn within(p: Vec2, q: Vec2, r: Fx) -> bool {
     dist_sq(p, q) <= square(i64::from(r.raw()))
