@@ -1,7 +1,7 @@
 # Package 52: the harness for playtest 2, the golden scenario and the balance measurement
 
 - Date and who: 2026-12-20, Claude (Fable 5.2 agents at medium effort wrote it; an Opus 5.5 agent at high effort read the diff), for treemom
-- PR and branch: not opened yet when this entry was written, `claude/project-thread-k76unc`
+- PR and branch: https://github.com/Sun-flow/mech-game-ddev/pull/161, `claude/project-thread-k76unc`
 - Input: `SPECS.md` 17.13, package 52 (17.11, 17.12, AC96); treemom's word of 2026-12-20 to carry on through the night and take small readings.
 - Changed: `SPECS.md` first, in its own commits: the harness rules of 17.11 moved into sections 9.3, 13.5 and 13.8; the Seeder's dash in 10.4. Then:
   - `harness`: a pack in a suite file may carry a level and a flank; the `melee` reference army; `mixes` over fifteen kinds; the Echo's five counter checks; the Berserkers of `berserker-v-artillery` on the flank (A167); `mech-harness xp`; `play --starting-gold`; the golden scenario `third-1`, with pack and tech levels, the Echo, the Seeder, poison, burn and freeze.
