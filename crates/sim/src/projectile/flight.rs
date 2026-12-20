@@ -3,10 +3,10 @@
 
 use super::delayed_blast::{count_down_delayed_blasts, leave_delayed_blast};
 use super::status::roll_statuses;
-use crate::attack::{Blow, deal_damage};
-use crate::data::{Tech, UnitKind, rule_constants};
+use crate::attack::{Area, Blow, deal_damage, evades, hit_enemies_around, nearest_passing};
+use crate::data::{Tech, rule_constants};
 use crate::field::has_line_of_sight;
-use crate::num::{Fx, TeamId, UnitId, Vec2, dist_sq, len, step_towards, within};
+use crate::num::{Fx, TeamId, UnitId, Vec2, dist_sq, len, raw_delta, step_towards, within};
 use crate::state::{BattleEvent, BattleState, Projectile, TickFrame, UniformGrid, Unit};
 
 /// What became of a projectile in one tick.
@@ -208,9 +208,8 @@ fn approach(a: Vec2, b: Vec2, centre: Vec2) -> Approach {
     // coordinate the game reaches (R6.16). They are taken in `i128` here so
     // that no `Fx` values at all can overflow; wherever the `i64` value
     // exists, this is it.
-    let raw = |value: Fx| i128::from(value.raw());
-    let (dx, dy) = (raw(b.x) - raw(a.x), raw(b.y) - raw(a.y));
-    let (wx, wy) = (raw(centre.x) - raw(a.x), raw(centre.y) - raw(a.y));
+    let (dx, dy) = raw_delta(a, b);
+    let (wx, wy) = raw_delta(a, centre);
     let dd = dx * dx + dy * dy;
     let wd = wx * dx + wy * dy;
     if dd == 0 || wd <= 0 {
@@ -258,24 +257,21 @@ pub(crate) fn nearest_barrier_touched(
     b: Vec2,
     near: impl IntoIterator<Item = usize>,
 ) -> Option<(usize, Vec2)> {
-    let mut nearest: Option<(i64, usize, Vec2)> = None;
     // `near` is in ascending ID order, so only a strictly nearer unit
     // replaces an earlier one.
-    for index in near {
-        let unit = &state.units[index];
-        if unit.team == team || !unit.has_barrier() {
-            continue;
-        }
-        let distance = dist_sq(unit.pos, a);
-        if nearest.is_some_and(|(best, ..)| distance >= best) {
-            continue;
-        }
-        let radius = state.stats_of(unit).barrier_radius;
-        if let Some(approach) = touch(a, b, unit.pos, radius) {
-            nearest = Some((distance, index, approach.nearest));
-        }
-    }
-    nearest.map(|(_, index, at)| (index, at))
+    let shielded = near
+        .into_iter()
+        .map(|index| (index, &state.units[index]))
+        .filter(|(_, unit)| unit.team != team && unit.has_barrier());
+    nearest_passing(
+        shielded,
+        |(_, unit)| dist_sq(unit.pos, a),
+        |(_, unit)| {
+            let radius = state.stats_of(unit).barrier_radius;
+            touch(a, b, unit.pos, radius).map(|approach| approach.nearest)
+        },
+    )
+    .map(|((index, _), at)| (index, at))
 }
 
 /// R8.9: the barrier of the unit at `index` absorbs, at `at`, a projectile
@@ -289,13 +285,13 @@ pub(crate) fn absorb(
     at: Vec2,
 ) {
     let unit = &mut state.units[index];
-    let (barrier_unit, owner, kind) = (unit.id, unit.owner, unit.kind);
+    let barrier_unit = unit.id;
     // Armour does not apply, and the barrier stops at 0.
     let absorbed = damage.min(unit.barrier_hp);
     unit.barrier_hp -= absorbed;
     unit.damage_soaked = unit.damage_soaked.saturating_add(i64::from(absorbed.raw()));
     let broken = unit.barrier_hp <= Fx::ZERO;
-    let reflects = state.has_tech(owner, kind, Tech::ReflectiveBarrier);
+    let reflects = state.unit_has_tech(&state.units[index], Tech::ReflectiveBarrier);
 
     frame.events.push(BattleEvent::BarrierHit {
         unit: barrier_unit,
@@ -309,14 +305,12 @@ pub(crate) fn absorb(
     }
     if reflects {
         // The attacker takes it only if alive, as R8.12 has it.
-        let blow = Blow {
-            victim: attacker,
-            attacker: barrier_unit,
-            amount: damage.scaled(rule_constants().reflective_barrier),
-            ignores_armour: true,
-            death_throes: false,
-        };
-        deal_damage(state, frame, blow);
+        let reflected = damage.scaled(rule_constants().reflective_barrier);
+        deal_damage(
+            state,
+            frame,
+            Blow::new(attacker, barrier_unit, reflected, true),
+        );
     }
 }
 
@@ -368,10 +362,7 @@ fn meet_unit(
     // splashes and uses the projectile or its pierce up.
     let unit = state.units[touched.index].clone();
 
-    let evades = unit.kind == UnitKind::Scout
-        && state.has_tech(unit.owner, unit.kind, Tech::Evasion)
-        && state.rng.chance(rule_constants().evasion_chance);
-    if evades {
+    if evades(state, &unit) {
         projectile.tested.push(unit.id);
         frame.events.push(BattleEvent::Dodged {
             unit: unit.id,
@@ -380,7 +371,7 @@ fn meet_unit(
         return Fate::FliesOn;
     }
 
-    strike(state, frame, projectile, unit.id);
+    strike(state, frame, blow_of(projectile, unit.id), projectile.slows);
     // Poison and Burn: the rolls of a hit, never of its splash (A152).
     roll_statuses(state, projectile, unit.id);
     if projectile.splash_radius > Fx::ZERO {
@@ -408,23 +399,26 @@ fn meet_unit(
     Fate::FliesOn
 }
 
-/// One unit takes the projectile's damage from its attacker (R8.12),
-/// ignoring armour if the projectile pierces it, and is slowed if the
-/// projectile slows: also when nothing was removed, but not if it died
-/// (R8.5).
-fn strike(state: &mut BattleState, frame: &mut TickFrame, projectile: &Projectile, victim: UnitId) {
-    let blow = Blow {
+/// The blow of a projectile on one unit: its damage from its attacker,
+/// ignoring armour if the projectile pierces it.
+fn blow_of(projectile: &Projectile, victim: UnitId) -> Blow {
+    Blow::new(
         victim,
-        attacker: projectile.attacker,
-        amount: projectile.damage,
-        ignores_armour: projectile.armour_pierce,
-        death_throes: false,
-    };
+        projectile.attacker,
+        projectile.damage,
+        projectile.armour_pierce,
+    )
+}
+
+/// One unit takes a blow (R8.12) and, if `slows`, is slowed: also when
+/// nothing was removed, but not if it died (R8.5). The hit and the splash of
+/// a projectile and a delayed blast call it.
+pub(super) fn strike(state: &mut BattleState, frame: &mut TickFrame, blow: Blow, slows: bool) {
     deal_damage(state, frame, blow);
-    if !projectile.slows {
+    if !slows {
         return;
     }
-    if let Some(unit) = state.unit_mut(victim).filter(|unit| unit.alive) {
+    if let Some(unit) = state.unit_mut(blow.victim).filter(|unit| unit.alive) {
         unit.slow_ticks = rule_constants().slow_ticks;
     }
 }
@@ -441,21 +435,21 @@ fn splash(
     spared: Option<UnitId>,
     in_splash: &mut Vec<usize>,
 ) {
-    frame.events.push(BattleEvent::Splash {
-        pos: centre,
+    let area = Area {
+        team: projectile.team,
+        centre,
         radius: projectile.splash_radius,
-    });
-    frame
-        .grid
-        .units_within(state, centre, projectile.splash_radius, in_splash);
-    for &index in in_splash.iter() {
-        let unit = &state.units[index];
-        if unit.team == projectile.team || Some(unit.id) == spared {
-            continue;
-        }
-        let victim = unit.id;
-        strike(state, frame, projectile, victim);
-    }
+    };
+    hit_enemies_around(
+        state,
+        frame,
+        area,
+        spared,
+        in_splash,
+        |state, frame, victim| {
+            strike(state, frame, blow_of(projectile, victim), projectile.slows);
+        },
+    );
     // Aftershock: a pulse that lands its splash leaves a delayed blast there.
     leave_delayed_blast(state, projectile, centre);
 }
@@ -466,7 +460,7 @@ fn splash(
 pub(super) mod testing {
     use crate::data::{ProjectileKind, UnitKind, Wall};
     use crate::num::{Fx, ProjectileId, TeamId, UnitId, Vec2};
-    use crate::state::{BattleState, Projectile, Unit, effective_stats};
+    use crate::state::{BattleEvent, BattleState, Projectile, Unit, effective_stats};
 
     /// [`crate::testing::unit`] with the barrier its kind starts with.
     pub(crate) fn unit(id: u32, kind: UnitKind, pos: Vec2) -> Unit {
@@ -520,11 +514,31 @@ pub(super) mod testing {
             burns: false,
         }
     }
+
+    /// The `Hit` event of `removed` whole HP taken from `victim` by
+    /// `attacker` at `pos`.
+    pub(crate) fn hit(victim: u32, attacker: u32, removed: i32, pos: Vec2) -> BattleEvent {
+        BattleEvent::Hit {
+            victim: UnitId(victim),
+            attacker: UnitId(attacker),
+            removed: Fx::from_int(removed),
+            pos,
+        }
+    }
+
+    /// The `Died` event of `victim`, killed by `killer` at `pos`.
+    pub(crate) fn died(victim: u32, killer: u32, pos: Vec2) -> BattleEvent {
+        BattleEvent::Died {
+            victim: UnitId(victim),
+            killer: UnitId(killer),
+            pos,
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::testing::{battle, dead, shot, unit};
+    use super::testing::{battle, dead, died, hit, shot, unit};
     use super::*;
     use crate::attack::create_projectile;
     use crate::data::{ProjectileKind, Tech, UnitKind};
@@ -575,23 +589,6 @@ mod tests {
 
     fn ids(state: &BattleState) -> Vec<u32> {
         state.projectiles.iter().map(|p| p.id.0).collect()
-    }
-
-    fn hit(victim: u32, attacker: u32, removed: i32, pos: Vec2) -> BattleEvent {
-        BattleEvent::Hit {
-            victim: UnitId(victim),
-            attacker: UnitId(attacker),
-            removed: whole(removed),
-            pos,
-        }
-    }
-
-    fn died(victim: u32, killer: u32, pos: Vec2) -> BattleEvent {
-        BattleEvent::Died {
-            victim: UnitId(victim),
-            killer: UnitId(killer),
-            pos,
-        }
     }
 
     // ---- Flight ----

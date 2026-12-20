@@ -22,7 +22,6 @@ pub(crate) fn create_projectile(
         .expect("the attacker of a projectile is a unit of the battle")
         .clone();
     let stats = *state.stats_of(&unit);
-    let has_tech = |tech: Tech| state.has_tech(unit.owner, unit.kind, tech);
 
     let speed = stats.projectile_speed_per_tick;
     let step = if target_pos == unit.pos {
@@ -52,12 +51,12 @@ pub(crate) fn create_projectile(
         travel_left: distance.scaled(rule_constants().projectile_travel_limit),
         damage,
         splash_radius: stats.splash_radius,
-        armour_pierce: has_tech(Tech::ArmourPierce),
-        slows: has_tech(Tech::SlowShells),
-        pierce_left: pass_through(unit.kind, has_tech(Tech::Pierce)),
+        armour_pierce: state.unit_has_tech(&unit, Tech::ArmourPierce),
+        slows: state.unit_has_tech(&unit, Tech::SlowShells),
+        pierce_left: pass_through(unit.kind, state.unit_has_tech(&unit, Tech::Pierce)),
         tested: Vec::new(),
-        poisons: has_tech(Tech::Toxin),
-        burns: has_tech(Tech::IncendiaryRounds),
+        poisons: state.unit_has_tech(&unit, Tech::Toxin),
+        burns: state.unit_has_tech(&unit, Tech::IncendiaryRounds),
     };
 
     state.next_projectile_id = state.next_projectile_id.saturating_add(1);

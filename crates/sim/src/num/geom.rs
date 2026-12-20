@@ -79,6 +79,39 @@ fn sum_of_squares(dx: i64, dy: i64) -> i64 {
     square(dx).saturating_add(square(dy))
 }
 
+/// The vector from `from` to `to` on raw values, in `i128`: wide enough that
+/// neither the difference nor a product of two such differences can overflow,
+/// whatever the `Fx` values. Wherever the rules' `i64` value exists, a
+/// product of these is it. The segment tests use it ([`cross_raw`], and the
+/// disc test of R8.8).
+pub(crate) fn raw_delta(from: Vec2, to: Vec2) -> (i128, i128) {
+    let raw = |value: Fx| i128::from(value.raw());
+    (raw(to.x) - raw(from.x), raw(to.y) - raw(from.y))
+}
+
+/// The cross product (b - a) x (p - a) on raw values. Its sign says on which
+/// side of the line through `a` and `b` the point `p` lies; 0 means on the
+/// line (or that `a` and `b` are the same point). Section 8.3's "segment
+/// against rectangle" reads it.
+pub(crate) fn cross_raw(a: Vec2, b: Vec2, p: Vec2) -> i128 {
+    let (line_x, line_y) = raw_delta(a, b);
+    let (to_p_x, to_p_y) = raw_delta(a, p);
+    line_x * to_p_y - line_y * to_p_x
+}
+
+/// Along one axis of a grid of `count` cells whose side is the raw value
+/// `side`, the cell the raw coordinate `raw` falls in: `raw / side` rounded
+/// down, or the nearest cell when the coordinate lies outside the grid (cell
+/// 0 when the grid has none). The distance field (R8.2) and the uniform grid
+/// (R8.4) both place a point with it.
+#[inline]
+pub(crate) fn cell_along(raw: i64, side: i64, count: usize) -> usize {
+    let cell = raw.div_euclid(side).max(0);
+    usize::try_from(cell)
+        .unwrap_or(usize::MAX)
+        .min(count.saturating_sub(1))
+}
+
 /// R6.12: "within distance `r`": `dist_sq(p, q) <= (raw r) x (raw r)`.
 pub(crate) fn within(p: Vec2, q: Vec2, r: Fx) -> bool {
     dist_sq(p, q) <= square(i64::from(r.raw()))

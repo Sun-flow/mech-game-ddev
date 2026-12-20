@@ -2,21 +2,28 @@
 //! projectile and the instant shot (SPECS.md section 8.5 and rule R8.8,
 //! "Creation").
 
+mod area;
 mod attacks;
 mod damage;
+mod evasion;
 mod experience;
 mod instant;
 mod interception;
 mod launch;
+mod nearest;
 mod rate;
 mod timers;
 
+pub(crate) use area::Area;
+pub(crate) use area::hit_enemies_around;
 pub(crate) use attacks::make_attacks;
 pub(crate) use damage::Blow;
 pub(crate) use damage::deal_damage;
+pub(crate) use damage::report_hit;
+pub(crate) use evasion::evades;
 pub(crate) use instant::shoot_instantly;
 pub(crate) use interception::intercept_rockets;
 pub(crate) use launch::create_projectile;
-pub(crate) use rate::attack_interval;
-pub(crate) use rate::attacks_per_second;
+pub(crate) use nearest::nearest_passing;
+pub(crate) use rate::pay_cooldown;
 pub(crate) use timers::count_down_timers;

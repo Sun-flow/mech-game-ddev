@@ -1,12 +1,12 @@
 //! Tick step 6: attacks (SPECS.md rule R8.11).
 
 use super::{
-    Blow, attack_interval, attacks_per_second, create_projectile, deal_damage, shoot_instantly,
+    Area, Blow, create_projectile, deal_damage, hit_enemies_around, pay_cooldown, shoot_instantly,
 };
 use crate::data::{Tech, UnitKind, rule_constants};
 use crate::field::has_line_of_sight;
 use crate::ground::{launch_canisters, units_to_pick_from};
-use crate::num::{Fx, UnitId, closer_than, within};
+use crate::num::{Fx, closer_than, within};
 use crate::state::{BattleEvent, BattleState, TickFrame, Unit};
 
 /// One entry of the attacker list of step 6.
@@ -75,7 +75,7 @@ fn list_attackers(
         let pays_cooldown = if has_intercepted {
             // Only Dual Weapon lets it attack in the same tick, and then
             // whatever its cooldown.
-            if !state.has_tech(unit.owner, unit.kind, Tech::DualWeapon) {
+            if !state.unit_has_tech(unit, Tech::DualWeapon) {
                 continue;
             }
             false
@@ -112,8 +112,7 @@ fn can_attack_its_target(state: &BattleState, unit: &Unit) -> bool {
 /// R8.11, then its canisters. Sub-steps 2 to 4 do not apply to it.
 fn launch(state: &mut BattleState, frame: &mut TickFrame, attacker: Attacker, picks: &[usize]) {
     let index = attacker.index;
-    let interval = attack_interval(attacks_per_second(state, &state.units[index]));
-    state.units[index].cooldown += interval;
+    pay_cooldown(state, index);
     let (from, to) = attacker.picks;
     launch_canisters(state, frame, index, &picks[from..to]);
 }
@@ -128,8 +127,7 @@ fn attack(
     let index = attacker.index;
     // 1. The cooldown, at the rate the unit has now.
     if attacker.pays_cooldown {
-        let interval = attack_interval(attacks_per_second(state, &state.units[index]));
-        state.units[index].cooldown += interval;
+        pay_cooldown(state, index);
     }
     // 2. The damage.
     let damage = attack_damage(state, frame, index, nearby);
@@ -173,9 +171,8 @@ fn attack_damage(
     let constants = rule_constants();
     let unit = state.units[index].clone();
     let mut damage = state.stats_of(&unit).damage;
-    let has_tech = |tech: Tech| state.has_tech(unit.owner, unit.kind, tech);
 
-    if unit.kind == UnitKind::Chaff && has_tech(Tech::Overwhelm) {
+    if unit.kind == UnitKind::Chaff && state.unit_has_tech(&unit, Tech::Overwhelm) {
         frame
             .grid
             .units_within(state, unit.pos, constants.overwhelm_radius, nearby);
@@ -191,7 +188,7 @@ fn attack_damage(
     }
 
     if unit.kind == UnitKind::Bruiser
-        && has_tech(Tech::Charge)
+        && state.unit_has_tech(&unit, Tech::Charge)
         && !unit.charge_used
         && !closer_than(unit.pos, unit.start_pos, constants.charge_distance)
     {
@@ -213,41 +210,35 @@ fn melee_attack(
 ) {
     let unit = state.units[index].clone();
     let stats = *state.stats_of(&unit);
-    let has_tech = |state: &BattleState, tech: Tech| state.has_tech(unit.owner, unit.kind, tech);
-    let blow_on = |victim: UnitId, amount: Fx, ignores_armour: bool| Blow {
-        victim,
-        attacker: unit.id,
-        amount,
-        ignores_armour,
-        death_throes: false,
-    };
-
     // The blow on the target never ignores armour.
-    let mut removed = deal_damage(state, frame, blow_on(target.id, damage, false));
+    let blow = Blow::new(target.id, unit.id, damage, false);
+    let mut removed = deal_damage(state, frame, blow);
 
     if stats.splash_radius > Fx::ZERO {
-        frame.events.push(BattleEvent::Splash {
-            pos: target.pos,
-            radius: stats.splash_radius,
-        });
-        let cleaves = unit.kind == UnitKind::Bruiser && has_tech(state, Tech::Cleave);
+        let cleaves = unit.kind == UnitKind::Bruiser && state.unit_has_tech(&unit, Tech::Cleave);
         // The units around the target take 7/10 of the blow (A145).
         let splash_damage = damage.scaled(rule_constants().melee_splash);
-        frame
-            .grid
-            .units_within(state, target.pos, stats.splash_radius, nearby);
-        for &other in nearby.iter() {
-            let victim = &state.units[other];
-            if victim.team == unit.team || victim.id == target.id {
-                continue;
-            }
-            let victim = victim.id;
-            removed += deal_damage(state, frame, blow_on(victim, splash_damage, cleaves));
-        }
+        let area = Area {
+            team: unit.team,
+            centre: target.pos,
+            radius: stats.splash_radius,
+        };
+        let spared = Some(target.id);
+        hit_enemies_around(
+            state,
+            frame,
+            area,
+            spared,
+            nearby,
+            |state, frame, victim| {
+                let blow = Blow::new(victim, unit.id, splash_damage, cleaves);
+                removed += deal_damage(state, frame, blow);
+            },
+        );
     }
 
     if unit.kind == UnitKind::Berserker
-        && has_tech(state, Tech::Lifesteal)
+        && state.unit_has_tech(&unit, Tech::Lifesteal)
         && stats.max_hp > Fx::ZERO
     {
         // Two R6.10 ratios in this order: x 3/10, then x the fraction of its
