@@ -74,7 +74,10 @@ fn by_sides<T>(long_is_x: bool, (first, second): (T, T)) -> (T, T) {
 /// Up to 20 random tries, each drawing the position along the shorter side
 /// before the one along the longer side; then a scan of the zone, row by row
 /// from its lowest corner, in steps of 10.
-pub(crate) fn find_position(
+///
+/// The sandbox places its packs with this search too (section 13.7, Q395),
+/// with no `earlier` packs and its own generator.
+pub fn find_position(
     state: &MatchState,
     slot: Slot,
     earlier: &[PlannedPack],

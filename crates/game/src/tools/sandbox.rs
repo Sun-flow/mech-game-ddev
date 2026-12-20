@@ -1,6 +1,6 @@
 //! The sandbox's battle (SPECS.md section 13.7): Run places the packs of the
-//! setup with the AI's placement rule (R8.34) from one generator seeded with
-//! the seed, side 0 first, then side 1, kinds in the order of section 12.1,
+//! setup with the AI's placement rule (R8.34), which is `ai`'s own search
+//! (`ai::find_position`, Q395), from one generator seeded with the seed, side 0 first, then side 1, kinds in the order of section 12.1,
 //! leaving out a pack for which the rule finds no place; it applies every
 //! checked tech in the order of section 12.3, without gold or the limits of
 //! R8.22; and it creates the battle with the seed as round seed. `game`
@@ -11,14 +11,15 @@
 //! the fixed scenarios and the battles of `mech-harness balance` place
 //! theirs (section 9.3).
 
+use ai::Draws;
 use protocol::MatchId;
 use protocol::message::BattleSpeed;
 use session::view::{BattleView, MatchView, PhaseView, Place, PlayMode, View};
-use sim::data::{layout, pack, techs_for};
-use sim::rules::{MatchState, OwnedTech, check_placement, new_match};
+use sim::data::{layout, techs_for};
+use sim::rules::{MatchState, OwnedTech, new_match};
 use sim::scenario::place_pack;
 use sim::state::create_battle;
-use sim::{BattleEvent, BattleState, Fx, LayoutId, Rect, Rng, Slot, UnitKind, Vec2, WallLayoutId};
+use sim::{BattleEvent, BattleState, LayoutId, Slot, UnitKind, WallLayoutId};
 use ui::debug::{SandboxSetup, SandboxSide, SandboxSpeed};
 
 use super::runner::Runner;
@@ -32,15 +33,6 @@ pub const MOST_TICKS_PER_FRAME: u32 = 32;
 
 /// Section 13.7: "a count from 0 to 10 for each pack kind".
 pub const MOST_PACKS_OF_A_KIND: u8 = 10;
-
-/// R8.34: the random positions tried before the scan.
-const RANDOM_TRIES: usize = 20;
-
-/// R8.34: a random x lies within 50 of the middle of the zone.
-const X_SPREAD: i64 = 50;
-
-/// R8.34: the step of the scan, in x and in y.
-const SCAN_STEP: usize = 10;
 
 /// The layout of the sandbox: the two sides of a duel.
 const SANDBOX_LAYOUT: LayoutId = LayoutId::Duel;
@@ -59,10 +51,10 @@ pub fn build_battle(setup: &SandboxSetup) -> (MatchState, BattleState) {
     };
     let mut state = new_match(SANDBOX_LAYOUT, walls);
     state.round = SANDBOX_ROUND;
-    let mut rng = Rng::from_seed(setup.seed);
+    let mut draws = Draws::from_seed(setup.seed);
     for (index, side) in setup.sides.iter().enumerate() {
         let slot = Slot(u8::try_from(index).unwrap_or(u8::MAX));
-        place_side(&mut state, slot, side, &mut rng);
+        place_side(&mut state, slot, side, &mut draws);
         let techs = checked_techs(side);
         if let Some(player) = state.player_mut(slot) {
             player.techs = techs;
@@ -73,10 +65,11 @@ pub fn build_battle(setup: &SandboxSetup) -> (MatchState, BattleState) {
 }
 
 /// Places the packs of one side, in the order of section 12.1, each by
-/// R8.34 against the packs the player already has, those placed before it
-/// among them; a pack with no place is left out. Each takes the next free
+/// R8.34 (the AI's search) against the packs the player already has, those
+/// placed before it among them, which are in the match state and not in a
+/// plan; a pack with no place is left out. Each takes the next free
 /// unit counter (R8.22).
-fn place_side(state: &mut MatchState, slot: Slot, side: &SandboxSide, rng: &mut Rng) {
+fn place_side(state: &mut MatchState, slot: Slot, side: &SandboxSide, draws: &mut Draws) {
     for kind in UnitKind::ALL {
         let count = side
             .packs
@@ -85,7 +78,7 @@ fn place_side(state: &mut MatchState, slot: Slot, side: &SandboxSide, rng: &mut 
             .unwrap_or(0)
             .min(MOST_PACKS_OF_A_KIND);
         for _ in 0..count {
-            if let Some(centre) = find_position(state, slot, kind, rng) {
+            if let Some(centre) = ai::find_position(state, slot, &[], kind, draws) {
                 place_pack(state, slot, kind, centre, false);
             }
         }
@@ -109,83 +102,6 @@ fn checked_techs(side: &SandboxSide) -> Vec<OwnedTech> {
         }
     }
     techs
-}
-
-/// A deploy zone in whole numbers: x0 to x1 and y0 to y1 of R8.34.
-struct Zone {
-    x0: i64,
-    x1: i64,
-    y0: i64,
-    y1: i64,
-}
-
-/// R8.34: the centre of a pack of `kind`, not rotated, for `slot`, valid
-/// (R8.24) against the match state and the packs the player has in it;
-/// `None` when no position is found. Up to 20 random tries, each drawing x before y; then
-/// a scan of the zone, row by row from its lowest corner, in steps of 10.
-///
-/// The AI's own copy of this rule is private to the `ai` crate, so the
-/// sandbox carries this one; both follow the words of R8.34.
-fn find_position(state: &MatchState, slot: Slot, kind: UnitKind, rng: &mut Rng) -> Option<Vec2> {
-    let zone = deploy_zone(state, slot)?;
-    let row = pack(kind);
-    let half_width = half_rounded_up(row.width);
-    let half_height = half_rounded_up(row.height);
-    let is_valid = |x: i64, y: i64| {
-        whole_point(x, y)
-            .filter(|&centre| check_placement(state, slot, &[], kind, centre, false).is_ok())
-    };
-    let middle_x = (zone.x0 + zone.x1).div_euclid(2);
-    let y_choices = u64::try_from(zone.y1 - zone.y0 - 2 * half_height + 1).unwrap_or(0);
-    if y_choices > 0 {
-        for _ in 0..RANDOM_TRIES {
-            let x_offset = rng.next_u64() % (2 * X_SPREAD.unsigned_abs() + 1);
-            let y_offset = rng.next_u64() % y_choices;
-            let x = middle_x + i64::try_from(x_offset).ok()? - X_SPREAD;
-            let y = zone.y0 + half_height + i64::try_from(y_offset).ok()?;
-            if let Some(centre) = is_valid(x, y) {
-                return Some(centre);
-            }
-        }
-    }
-    let xs = (zone.x0 + half_width..=zone.x1 - half_width).step_by(SCAN_STEP);
-    (zone.y0 + half_height..=zone.y1 - half_height)
-        .step_by(SCAN_STEP)
-        .flat_map(|y| xs.clone().map(move |x| (x, y)))
-        .find_map(|(x, y)| is_valid(x, y))
-}
-
-/// The deploy zone of the seat of `slot`, its edges rounded down to whole
-/// numbers.
-fn deploy_zone(state: &MatchState, slot: Slot) -> Option<Zone> {
-    let seat = layout(state.layout).seat(slot)?;
-    let Rect { min, max } = seat.deploy_zone;
-    Some(Zone {
-        x0: whole_part(min.x),
-        x1: whole_part(max.x),
-        y0: whole_part(min.y),
-        y1: whole_part(max.y),
-    })
-}
-
-/// The whole part of `value`, rounded down.
-fn whole_part(value: Fx) -> i64 {
-    i64::from(value.raw()).div_euclid(i64::from(Fx::ONE.raw()))
-}
-
-/// R8.34: half of `length`, rounded up to a whole number.
-fn half_rounded_up(length: Fx) -> i64 {
-    let two = 2 * i64::from(Fx::ONE.raw());
-    let raw = i64::from(length.raw());
-    raw.div_euclid(two) + i64::from(raw.rem_euclid(two) != 0)
-}
-
-/// The point (`x`, `y`), when both fit an `Fx`.
-fn whole_point(x: i64, y: i64) -> Option<Vec2> {
-    Some(Vec2 {
-        x: Fx::from_int(i32::try_from(x).ok()?),
-        y: Fx::from_int(i32::try_from(y).ok()?),
-    })
 }
 
 /// The sandbox between frames: its speed choice, whether it is paused, and

@@ -215,7 +215,7 @@ fn section_13_7_a_pack_with_no_place_is_left_out_and_the_rest_are_tried() {
     asked.packs[UnitKind::Chaff as usize] = 1;
     asked.packs[UnitKind::Sniper as usize] = 2;
     let held = state.players[0].packs.len();
-    super::place_side(&mut state, Slot(0), &asked, &mut Rng::from_seed(1));
+    super::place_side(&mut state, Slot(0), &asked, &mut ai::Draws::from_seed(1));
     let placed = &state.players[0].packs[held..];
     assert_eq!(placed.len(), 1, "{placed:?}");
     assert_eq!(placed[0].kind, UnitKind::Sniper);
@@ -285,9 +285,10 @@ fn pin_setups() -> Vec<SandboxSetup> {
     setups
 }
 
-/// Q395: these places were recorded from the sandbox's own copy of R8.34,
-/// on the duel layout, before the sandbox was made to place through the
-/// AI's search: the same packs must go to the same places.
+/// Q395: the sandbox places through the AI's search (`ai::find_position`).
+/// These places were recorded from the copy of R8.34 it had of its own, on
+/// the duel layout, before that copy was removed: the same packs go to the
+/// same places.
 #[test]
 fn section_13_7_the_places_are_those_the_sandbox_own_copy_of_r8_34_gave() {
     let mut sides = [empty_side(), empty_side()];
@@ -397,7 +398,7 @@ fn section_13_7_a_crowded_zone_is_filled_as_the_sandbox_own_copy_of_r8_34_did() 
     for seed in 0..4 {
         let mut state = chessboard_state();
         let held = state.players[0].packs.len();
-        super::place_side(&mut state, Slot(0), &asked, &mut Rng::from_seed(seed));
+        super::place_side(&mut state, Slot(0), &asked, &mut ai::Draws::from_seed(seed));
         state.players[0].packs.drain(..held);
         let placed = places(&state);
         placed_packs += placed.len();
