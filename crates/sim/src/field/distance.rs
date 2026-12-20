@@ -92,11 +92,11 @@ pub fn field_size(arena_width: Fx, arena_height: Fx) -> FieldSize {
 /// row `min(rows - 1, floor(y / 10))`.
 pub fn cell_of(size: FieldSize, p: Vec2) -> CellIndex {
     // A coordinate below 0, which no unit has (R6.16), counts as 0, so that
-    // the result is a cell of the grid whenever the grid has one.
+    // the result is a cell of the grid whenever the grid has one. The cell
+    // is below `count`, so it fits a `u32`.
+    let side = cell_side_raw();
     let cell_along = |coordinate: Fx, count: u32| {
-        let cell = i64::from(coordinate.raw()).div_euclid(cell_side_raw());
-        let last = i64::from(count.saturating_sub(1));
-        u32::try_from(cell.clamp(0, last)).unwrap_or(0)
+        crate::num::cell_along(i64::from(coordinate.raw()), side, count as usize) as u32
     };
     CellIndex {
         col: cell_along(p.x, size.cols),
