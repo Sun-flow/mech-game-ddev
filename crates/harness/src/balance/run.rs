@@ -5,7 +5,7 @@ use sim::rules::{RoundOutcome, round_result};
 use sim::state::{BattleStatus, TickFrame, step};
 use sim::{BattleEvent, BattleState, Fx, UnitKind};
 
-use super::army::{Side, build_battle};
+use super::army::{NoPlace, Side, build_battle};
 
 /// How a battle ended, from side A's point of view.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -258,9 +258,16 @@ fn outcome_of(state: &BattleState, a_slot: u8) -> Outcome {
     }
 }
 
-/// Runs a battle between `a` and `b` to its end.
-pub fn run_battle(a: &Side, b: &Side, a_slot: u8, walls: u8, seed: u64) -> BattleResult {
-    let mut state = build_battle(a, b, a_slot, walls, seed);
+/// Runs a battle between `a` and `b` to its end; the error of
+/// [`build_battle`] when a pack of a flank has no place.
+pub fn run_battle(
+    a: &Side,
+    b: &Side,
+    a_slot: u8,
+    walls: u8,
+    seed: u64,
+) -> Result<BattleResult, NoPlace> {
+    let mut state = build_battle(a, b, a_slot, walls, seed)?;
     let mut frame = TickFrame::default();
     let mut tallies = Tallies::new(a, b, a_slot);
     tallies.count_units_at_start(&state);
@@ -274,14 +281,14 @@ pub fn run_battle(a: &Side, b: &Side, a_slot: u8, walls: u8, seed: u64) -> Battl
     }
     let outcome = outcome_of(&state, a_slot);
     let [a, b] = tallies.finish(&state);
-    BattleResult {
+    Ok(BattleResult {
         seed,
         a_slot,
         outcome,
         ticks: state.tick,
         a,
         b,
-    }
+    })
 }
 
 #[cfg(test)]
@@ -303,7 +310,7 @@ mod tests {
         };
         let b = Side::mono(UnitKind::Chaff, 1);
         // Before the first tick every unit has full HP.
-        let state = build_battle(&a, &b, 0, 0, 1);
+        let state = build_battle(&a, &b, 0, 0, 1).expect("no flank");
         let [tally, _] = Tallies::new(&a, &b, 0).finish(&state);
         let gold = 2 * 2 * pack(UnitKind::Sniper).cost;
         assert_eq!(tally.pack_gold, gold);

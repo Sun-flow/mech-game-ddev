@@ -199,10 +199,17 @@ const LONGEST_LINE: i32 = 1_560;
 /// rotated, so that its long side runs along the front. Each line is filled
 /// from the middle outwards, alternating sides, its centre moved by up to
 /// 40 by the seed. A pack that cannot be placed (a wall) is moved back in
-/// steps of 10; one that still finds no place is left out. Each line's
-/// front edge is at least its depth of [`LINE_DEPTHS`] from the middle line,
-/// and behind the line before it.
-pub fn build_battle(a: &Side, b: &Side, a_slot: u8, walls: u8, seed: u64) -> BattleState {
+/// steps of 10; a pack of a line that still finds no place is left out,
+/// and a pack of the flank that finds none is the error [`NoPlace`]
+/// (section 13.5). Each line's front edge is at least its depth of
+/// [`LINE_DEPTHS`] from the middle line, and behind the line before it.
+pub fn build_battle(
+    a: &Side,
+    b: &Side,
+    a_slot: u8,
+    walls: u8,
+    seed: u64,
+) -> Result<BattleState, NoPlace> {
     let wall_layout = if layout(LAYOUT).allows_walls(WallLayoutId(walls)) {
         WallLayoutId(walls)
     } else {
@@ -214,12 +221,20 @@ pub fn build_battle(a: &Side, b: &Side, a_slot: u8, walls: u8, seed: u64) -> Bat
     let sides = if a_slot == 0 { [a, b] } else { [b, a] };
     for (index, side) in sides.into_iter().enumerate() {
         let slot = Slot(u8::try_from(index).unwrap_or(0));
-        place_side(&mut state, slot, side, &mut rng);
+        place_side(&mut state, slot, side, &mut rng)?;
         if let Some(player) = state.player_mut(slot) {
             player.techs = owned_techs(side);
         }
     }
-    create_battle(&state, seed)
+    Ok(create_battle(&state, seed))
+}
+
+/// A pack of the flank that has no valid place (R8.24): its row runs out
+/// of the deploy zone, or a wall stands there.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NoPlace {
+    /// The pack's kind.
+    pub kind: UnitKind,
 }
 
 /// The side's techs that its kinds can have, in the order given.
@@ -239,8 +254,13 @@ type Placing = (UnitKind, u32);
 /// on the side of larger y, the first [`FLANK_GAP`] beyond the furthest
 /// any line of the side reaches along y and each further one [`GAP`]
 /// beyond the one before. The seed moves the lines and, with them, where
-/// the flank starts.
-fn place_side(state: &mut MatchState, slot: Slot, side: &Side, rng: &mut Rng) {
+/// the flank starts. A pack of the flank that finds no place is an error.
+fn place_side(
+    state: &mut MatchState,
+    slot: Slot,
+    side: &Side,
+    rng: &mut Rng,
+) -> Result<(), NoPlace> {
     let placings = |wanted: &dyn Fn(&Packs) -> bool| -> Vec<Placing> {
         side.packs
             .iter()
@@ -250,8 +270,9 @@ fn place_side(state: &mut MatchState, slot: Slot, side: &Side, rng: &mut Rng) {
     };
     // Depth of the front edge of the next row, from the middle line.
     let mut depth = 0;
-    // How far from the middle of the arena, along y, any line reaches.
-    let mut reach = 0;
+    // The largest y any line reaches: where the flank's side of the lines
+    // ends. A side without lines has its flank beside the arena's middle.
+    let mut reach = MIDDLE_Y;
     for (line, &least) in LINE_DEPTHS.iter().enumerate() {
         let in_line = placings(&|packs| !packs.flank && side.line(packs.kind) == line);
         if in_line.is_empty() {
@@ -269,26 +290,36 @@ fn place_side(state: &mut MatchState, slot: Slot, side: &Side, rng: &mut Rng) {
             for ((kind, level), y) in row_positions(&row, MIDDLE_Y + jitter) {
                 // The pack's centre, `depth` + half its depth from the middle.
                 let behind = depth + along_x(kind) / 2;
-                place_at(state, slot, (kind, level), behind, y);
-                reach = reach.max((y - MIDDLE_Y).abs() + along_y(kind) / 2);
+                // A pack of a line that finds no place is left out.
+                let _ = place_at(state, slot, (kind, level), behind, y);
+                reach = reach.max(y + along_y(kind) / 2);
             }
             depth += row_depth + GAP;
         }
     }
-    let mut edge = MIDDLE_Y + reach + FLANK_GAP;
+    let mut edge = reach + FLANK_GAP;
     for (kind, level) in placings(&|packs| packs.flank) {
         let behind = LINE_DEPTHS[0] + along_x(kind) / 2;
-        place_at(state, slot, (kind, level), behind, edge + along_y(kind) / 2);
+        if !place_at(state, slot, (kind, level), behind, edge + along_y(kind) / 2) {
+            return Err(NoPlace { kind });
+        }
         edge += along_y(kind) + GAP;
     }
+    Ok(())
 }
 
 /// Places one rotated pack at its level, `behind` from the middle line at
 /// `y`, or further back where that is not a valid place ([`find_place`]);
-/// a pack that finds no place is left out.
-fn place_at(state: &mut MatchState, slot: Slot, (kind, level): Placing, behind: i32, y: i32) {
+/// a pack that finds no place is left out, and the answer is false.
+fn place_at(
+    state: &mut MatchState,
+    slot: Slot,
+    (kind, level): Placing,
+    behind: i32,
+    y: i32,
+) -> bool {
     let Some(centre) = find_place(state, slot, kind, behind, y) else {
-        return;
+        return false;
     };
     place_pack(state, slot, kind, centre, true);
     if let Some(placed) = state
@@ -297,6 +328,7 @@ fn place_at(state: &mut MatchState, slot: Slot, (kind, level): Placing, behind: 
     {
         placed.level = level.max(1);
     }
+    true
 }
 
 /// The packs of one line split into rows no longer than [`LONGEST_LINE`].
@@ -402,7 +434,7 @@ mod tests {
     fn every_pack_of_a_large_army_is_placed() {
         let a = Side::mono(UnitKind::Chaff, 12);
         let b = Side::mono(UnitKind::Dragoon, 6);
-        let battle = build_battle(&a, &b, 0, 0, 1);
+        let battle = build_battle(&a, &b, 0, 0, 1).expect("no flank");
         let count = |slot: u8| battle.units.iter().filter(|u| u.owner.0 == slot).count();
         assert_eq!(count(0), 12 * 18);
         assert_eq!(count(1), 6 * 4);
@@ -444,7 +476,7 @@ mod tests {
         };
         assert_eq!(a.cost(), 200 + 2 * 200 * 2);
         assert_eq!(a.label(), "1xstriker+2xecho.L2");
-        let battle = build_battle(&a, &Side::mono(UnitKind::Chaff, 1), 0, 0, 1);
+        let battle = build_battle(&a, &Side::mono(UnitKind::Chaff, 1), 0, 0, 1).expect("no flank");
         let levels = |kind: UnitKind| -> Vec<u8> {
             battle
                 .units
@@ -479,8 +511,8 @@ mod tests {
         });
         let enemy = Side::mono(UnitKind::Chaff, 1);
         for (slot, seed) in [(0u8, 1u64), (1, 7)] {
-            let without = build_battle(&plain, &enemy, slot, 0, seed);
-            let with = build_battle(&flanked, &enemy, slot, 0, seed);
+            let without = build_battle(&plain, &enemy, slot, 0, seed).expect("no flank");
+            let with = build_battle(&flanked, &enemy, slot, 0, seed).expect("a place");
             let of_side = |battle: &BattleState, flank: bool| -> Vec<Vec2> {
                 battle
                     .units
@@ -516,5 +548,111 @@ mod tests {
                 assert!(from_middle <= Fx::from_int(deepest), "slot {slot}");
             }
         }
+    }
+
+    /// The packs of slot 0 after `side` is placed with `seed`: each pack's
+    /// kind with the lowest and the highest y of its box.
+    fn placed_boxes(side: &Side, seed: u64) -> Result<Vec<(UnitKind, i32, i32)>, NoPlace> {
+        let mut state = new_match(LAYOUT, WallLayoutId::NONE);
+        state.round = ROUND;
+        place_side(&mut state, Slot(0), side, &mut Rng::from_seed(seed))?;
+        let packs = &state.player(Slot(0)).expect("slot 0").packs;
+        Ok(packs
+            .iter()
+            .map(|placed| {
+                let half = Fx::from_int(along_y(placed.kind)).ratio(1, 2);
+                let whole = |value: Fx| value.raw() / Fx::ONE.raw();
+                (
+                    placed.kind,
+                    whole(placed.centre.y - half),
+                    whole(placed.centre.y + half),
+                )
+            })
+            .collect())
+    }
+
+    /// Section 13.5: "the first pack's near edge 300 beyond the furthest
+    /// any line of their side reaches along the front" and "the seed moves
+    /// them only with the lines": the gap is 300 from the lines' edge on
+    /// the flank's own side, whichever way the seed moved each line, also
+    /// when it moved every line away from the flank. Each line here has an
+    /// odd number of packs, so it reaches as far on each side of its
+    /// centre, and a line moved away from the flank ends further from the
+    /// arena's middle on the other side than on the flank's.
+    #[test]
+    fn section_13_5_the_flank_starts_300_beyond_the_lines_whichever_way_the_seed_moves_them() {
+        let mut side = Side::of_packs(vec![(UnitKind::Sentinel, 3), (UnitKind::Artillery, 1)]);
+        side.packs.push(Packs {
+            flank: true,
+            ..Packs::plain(UnitKind::Berserker, 2)
+        });
+        // Seeds whose lines all moved towards smaller y, and the others.
+        let mut moved_away = 0;
+        let mut moved_towards = 0;
+        for seed in 1..=40 {
+            let boxes = placed_boxes(&side, seed).expect("a place");
+            let in_lines = || {
+                boxes
+                    .iter()
+                    .filter(|&&(kind, _, _)| kind != UnitKind::Berserker)
+            };
+            let flank: Vec<_> = boxes
+                .iter()
+                .filter(|&&(kind, _, _)| kind == UnitKind::Berserker)
+                .collect();
+            assert_eq!((in_lines().count(), flank.len()), (4, 2), "seed {seed}");
+            let reach = in_lines().map(|&(_, _, high)| high).max().expect("lines");
+            // A pack's box is cut to whole numbers here, and the formation
+            // halves an odd extent downwards: 1 at most between them.
+            assert!((flank[0].1 - reach - 300).abs() <= 1, "seed {seed}");
+            assert!((flank[1].1 - flank[0].2 - 10).abs() <= 1, "seed {seed}");
+            // The first pack of a line stands at the line's centre: the
+            // arena's middle, moved by the seed.
+            let centres: Vec<i32> = [UnitKind::Sentinel, UnitKind::Artillery]
+                .into_iter()
+                .filter_map(|kind| in_lines().find(|&&(k, _, _)| k == kind))
+                .map(|&(_, low, high)| (low + high) / 2)
+                .collect();
+            if centres.iter().all(|&y| y < MIDDLE_Y - 10) {
+                moved_away += 1;
+            }
+            if centres.iter().all(|&y| y > MIDDLE_Y + 10) {
+                moved_towards += 1;
+            }
+        }
+        assert!(
+            moved_away > 0,
+            "a seed moves every line away from the flank"
+        );
+        assert!(moved_towards > 0, "a seed moves every line towards it");
+    }
+
+    /// Section 13.5: "a pack on the flank that has no valid place there,
+    /// because its row runs out of the deploy zone or a wall stands in it,
+    /// is an error". A line of the longest length leaves room beside it
+    /// for one pack of Berserkers and not for six.
+    #[test]
+    fn section_13_5_a_flank_pack_with_no_place_is_an_error() {
+        let flank = |count: u32| {
+            let mut side = Side::mono(UnitKind::Sentinel, 12);
+            side.packs.push(Packs {
+                flank: true,
+                ..Packs::plain(UnitKind::Berserker, count)
+            });
+            side
+        };
+        let enemy = Side::mono(UnitKind::Chaff, 1);
+        for slot in 0..2 {
+            assert_eq!(
+                build_battle(&flank(6), &enemy, slot, 0, 1).err(),
+                Some(NoPlace {
+                    kind: UnitKind::Berserker
+                }),
+                "slot {slot}"
+            );
+        }
+        // The same line is placed without the flank, and a pack of a line
+        // that finds no place is still left out without an error.
+        assert!(build_battle(&flank(0), &enemy, 0, 0, 1).is_ok());
     }
 }

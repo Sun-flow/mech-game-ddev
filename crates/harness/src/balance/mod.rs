@@ -18,6 +18,7 @@ mod table;
 use std::path::PathBuf;
 
 use crate::{fail, option_pairs, print_all, usage};
+use army::NoPlace;
 use run::{BattleResult, run_battle};
 use suites::{Options, Suite};
 
@@ -29,7 +30,8 @@ struct BalanceArgs {
 }
 
 /// `mech-harness balance ...`: status 0, or 1 when a file cannot be read or
-/// written or a matchup of a JSON suite misses its expected band.
+/// written, a pack on a flank has no place in the arena, or a matchup of a
+/// JSON suite misses its expected band.
 pub fn balance_command(args: &[String]) -> u8 {
     let Some(asked) = parse(args) else {
         return usage();
@@ -51,7 +53,10 @@ pub fn balance_command(args: &[String]) -> u8 {
             }
         }
     };
-    let (results, per_matchup) = run_suite(&suite);
+    let (results, per_matchup) = match run_suite(&suite) {
+        Ok(run) => run,
+        Err(error) => return fail(&error),
+    };
     let (text, all_pass) = report::report(&suite, &results, per_matchup);
     if let Some(path) = asked.csv
         && std::fs::write(path, report::csv(&suite, &results, per_matchup)).is_err()
@@ -105,8 +110,10 @@ struct Job {
 
 /// Runs every battle of `suite`; the results are in job order (matchup,
 /// then wall layout, then seed, then A's slot), with the number of battles
-/// per matchup.
-fn run_suite(suite: &Suite) -> (Vec<BattleResult>, usize) {
+/// per matchup. When a pack on a flank has no place in a battle (section
+/// 13.5), no result is given: the error names the first such battle in job
+/// order, so it is the same on every run.
+fn run_suite(suite: &Suite) -> Result<(Vec<BattleResult>, usize), String> {
     let mut jobs = Vec::new();
     for matchup in 0..suite.matchups.len() {
         for &walls in &suite.walls {
@@ -125,7 +132,7 @@ fn run_suite(suite: &Suite) -> (Vec<BattleResult>, usize) {
     let per_matchup = suite.walls.len() * suite.seeds as usize * 2;
     let threads = std::thread::available_parallelism().map_or(1, usize::from);
     let next = std::sync::atomic::AtomicUsize::new(0);
-    let mut results: Vec<Option<BattleResult>> = vec![None; jobs.len()];
+    let mut results: Vec<Option<Result<BattleResult, NoPlace>>> = vec![None; jobs.len()];
     let done = std::sync::Mutex::new(&mut results);
     std::thread::scope(|scope| {
         for _ in 0..threads {
@@ -142,5 +149,21 @@ fn run_suite(suite: &Suite) -> (Vec<BattleResult>, usize) {
             });
         }
     });
-    (results.into_iter().flatten().collect(), per_matchup)
+    let mut done = Vec::with_capacity(jobs.len());
+    for (job, result) in jobs.iter().zip(results.into_iter().flatten()) {
+        match result {
+            Ok(result) => done.push(result),
+            Err(NoPlace { kind }) => {
+                return Err(format!(
+                    "The suite cannot be run: in matchup {}, a pack of {} on the flank has no \
+                     place in the arena (wall layout {}, seed {}).",
+                    suite.matchups[job.matchup].id,
+                    kind.name().to_lowercase(),
+                    job.walls,
+                    job.seed,
+                ));
+            }
+        }
+    }
+    Ok((done, per_matchup))
 }

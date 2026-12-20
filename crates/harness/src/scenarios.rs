@@ -93,8 +93,11 @@ const THIRD_1_COLUMNS: [(i32, &[UnitKind]); 3] = [
     ),
 ];
 
-/// `third-1`: the techs both players own, in this order.
-const THIRD_1_TECHS: [(UnitKind, Tech); 9] = [
+/// `third-1`: the techs both players own, in purchase order; a tech named
+/// more than once is owned at that level (R8.1). The Sentinels' Armour is
+/// at level 3 and the Rangers' Range at level 2; of the Seeder's five, Wide
+/// Canisters is at level 2 and Lingering Ground at level 3.
+const THIRD_1_TECHS: [(UnitKind, Tech); 17] = [
     (UnitKind::Echo, Tech::Aftershock),
     (UnitKind::Ranger, Tech::Toxin),
     (UnitKind::Ranger, Tech::Pierce),
@@ -104,6 +107,30 @@ const THIRD_1_TECHS: [(UnitKind, Tech); 9] = [
     (UnitKind::Seeder, Tech::TwinLaunch),
     (UnitKind::Seeder, Tech::WideCanisters),
     (UnitKind::Seeder, Tech::LingeringGround),
+    (UnitKind::Sentinel, Tech::ArmourBoost),
+    (UnitKind::Ranger, Tech::RangeBoost),
+    (UnitKind::Sentinel, Tech::ArmourBoost),
+    (UnitKind::Ranger, Tech::RangeBoost),
+    (UnitKind::Sentinel, Tech::ArmourBoost),
+    (UnitKind::Seeder, Tech::WideCanisters),
+    (UnitKind::Seeder, Tech::LingeringGround),
+    (UnitKind::Seeder, Tech::LingeringGround),
+];
+
+/// `third-1`: the level of each tech both players own.
+#[cfg(test)]
+const THIRD_1_TECH_LEVELS: [(UnitKind, Tech, u8); 11] = [
+    (UnitKind::Echo, Tech::Aftershock, 1),
+    (UnitKind::Ranger, Tech::Toxin, 1),
+    (UnitKind::Ranger, Tech::Pierce, 1),
+    (UnitKind::Skirmisher, Tech::IncendiaryRounds, 1),
+    (UnitKind::Seeder, Tech::IncendiaryCanisters, 1),
+    (UnitKind::Seeder, Tech::CryoCanisters, 1),
+    (UnitKind::Seeder, Tech::TwinLaunch, 1),
+    (UnitKind::Seeder, Tech::WideCanisters, 2),
+    (UnitKind::Seeder, Tech::LingeringGround, 3),
+    (UnitKind::Sentinel, Tech::ArmourBoost, 3),
+    (UnitKind::Ranger, Tech::RangeBoost, 2),
 ];
 
 /// `third-1`: the kind whose first pack is at level 2, for slot 0 and for
@@ -286,10 +313,12 @@ fn rr8_1() -> Option<Vec<Scenario>> {
     )
 }
 
-/// `third-1` (section 13.8): "a duel of 4,000 gold a side that fields
-/// Echoes with Aftershock, Rangers with Toxin and Pierce, Skirmishers with
-/// Incendiary Rounds, a Sniper, Seeders with all five of their own techs,
-/// and one level 2 pack on each side".
+/// `third-1` (section 13.8): "a duel of 4,000 gold a side, its packs and
+/// one level, that fields Echoes with Aftershock, Rangers with Toxin,
+/// Pierce and Range at level 2, Skirmishers with Incendiary Rounds, a
+/// Sniper, Sentinels with Armour at level 3, Seeders with all five of
+/// their own techs, Wide Canisters at level 2 and Lingering Ground at
+/// level 3, and one level 2 pack on each side".
 ///
 /// The rest is the build's choice. The `duel` layout without walls; each
 /// side has 4 packs of Sentinels, 5 of Chaff, 4 of Skirmishers, 4 of
@@ -341,10 +370,12 @@ mod tests {
 
     use super::*;
 
-    /// Section 13.8: `third-1` is "a duel of 4,000 gold a side that fields
-    /// Echoes with Aftershock, Rangers with Toxin and Pierce, Skirmishers
-    /// with Incendiary Rounds, a Sniper, Seeders with all five of their own
-    /// techs, and one level 2 pack on each side".
+    /// Section 13.8: `third-1` is "a duel of 4,000 gold a side, its packs
+    /// and one level, that fields Echoes with Aftershock, Rangers with
+    /// Toxin, Pierce and Range at level 2, Skirmishers with Incendiary
+    /// Rounds, a Sniper, Sentinels with Armour at level 3, Seeders with all
+    /// five of their own techs, Wide Canisters at level 2 and Lingering
+    /// Ground at level 3, and one level 2 pack on each side".
     #[test]
     fn section_13_8_third_1_fields_what_the_third_milestone_added() {
         let battle = third_1().state;
@@ -376,9 +407,26 @@ mod tests {
                 pack(UnitKind::Sniper).size as usize
             );
             assert!(count(UnitKind::Seeder) > 0);
-            for (kind, tech) in THIRD_1_TECHS {
-                assert!(player.techs[kind as usize].has(tech), "{tech:?}");
+            for (kind, tech, level) in THIRD_1_TECH_LEVELS {
+                assert_eq!(player.techs[kind as usize].level(tech), level, "{tech:?}");
+                assert!(count(kind) > 0, "{}", kind.name());
             }
+            // No tech but those, and the levels written out above are the
+            // list the scenario is built from.
+            let owned: u32 = player
+                .techs
+                .iter()
+                .flat_map(|levels| levels.0)
+                .map(u32::from)
+                .sum();
+            assert_eq!(owned, 17);
+            assert_eq!(THIRD_1_TECHS.len(), 17);
+            // R8.1: Armour 60 + 30 + 15 + 15, Range 300 + 40 + 20, and the
+            // Seeder's splash radius 40 + 10 + 5, at level 1 of the pack.
+            let stats = |kind: UnitKind| player.stats[kind as usize];
+            assert_eq!(stats(UnitKind::Sentinel).armour, Fx::from_int(120));
+            assert_eq!(stats(UnitKind::Ranger).attack_range, Fx::from_int(360));
+            assert_eq!(stats(UnitKind::Seeder).splash_radius, Fx::from_int(55));
             let seeder_techs = [
                 Tech::IncendiaryCanisters,
                 Tech::CryoCanisters,
@@ -407,7 +455,10 @@ mod tests {
     /// Section 13.8, as for the techs of the small scenarios (Q99): what
     /// `third-1` is there for is seen to happen in its run: a delayed blast
     /// (Aftershock), poison (Toxin), a burn (Incendiary Rounds), a ground,
-    /// its fire, and a freeze (the Seeder's techs).
+    /// its fire, and a freeze (the Seeder's techs). The fire is seen to do
+    /// damage: a Seeder's own damage is 0, so what its units have dealt is
+    /// their grounds' fire on enemies (R17.19, R17.21). A ground with
+    /// Lingering Ground at level 3 lies 60 + 60 + 30 + 30 ticks (R17.18).
     #[test]
     fn section_13_8_third_1_sees_its_effects_fire() {
         let scenario = third_1();
@@ -415,10 +466,15 @@ mod tests {
         let mut frame = TickFrame::default();
         // Blast, poison, burn, ground, fire, freeze.
         let mut seen = [false; 6];
+        let mut longest_ground = 0;
         while state.tick < scenario.ticks {
             let over = step(&mut state, &mut frame) == BattleStatus::Over;
             seen[0] |= !state.delayed_blasts.is_empty();
             seen[3] |= !state.grounds.is_empty();
+            for ground in &state.grounds {
+                longest_ground = longest_ground.max(ground.ticks_left);
+                assert_eq!(ground.radius, Fx::from_int(55));
+            }
             for unit in &state.units {
                 seen[1] |= unit.poison_stacks > 0;
                 seen[2] |= unit.burn_ticks > 0;
@@ -430,5 +486,16 @@ mod tests {
             }
         }
         assert_eq!(seen, [true; 6], "blast, poison, burn, ground, fire, freeze");
+        assert_eq!(longest_ground, 180);
+        for slot in 0..2 {
+            let fire: i64 = state
+                .units
+                .iter()
+                .filter(|unit| unit.owner.0 == slot && unit.kind == UnitKind::Seeder)
+                .map(|unit| unit.damage_dealt)
+                .sum();
+            // One 20 of a burning ground at the least (R17.19).
+            assert!(fire >= 20 * i64::from(Fx::ONE.raw()), "slot {slot}: {fire}");
+        }
     }
 }

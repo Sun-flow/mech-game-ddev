@@ -205,3 +205,32 @@ fn section_13_5_a_suite_with_a_level_and_a_flank_runs() {
         "{text}"
     );
 }
+
+/// Section 13.5: "a pack on the flank that has no valid place there is an
+/// error: the command prints nothing but a line on the error stream that
+/// names the matchup, and exits with status 1". A line of the longest
+/// length leaves no room beside it for six packs of Berserkers.
+#[test]
+fn section_13_5_a_flank_pack_with_no_place_gives_status_1_and_names_the_matchup() {
+    let path = scratch("flank-no-place.json");
+    let text = r#"{"name": "t", "seeds": 1, "walls": [0], "matchups": [
+        {"id": "fits",
+         "a": {"packs": [["Sentinel", 12], {"kind": "Berserker", "flank": true}]},
+         "b": {"packs": [["Chaff", 1]]}},
+        {"id": "no-room",
+         "a": {"packs": [["Sentinel", 12], {"kind": "Berserker", "count": 6, "flank": true}]},
+         "b": {"packs": [["Chaff", 1]]}}]}"#;
+    std::fs::write(&path, text).expect("the suite is written");
+    let output = harness(&["balance", path.to_str().expect("a path")]);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(
+        output.stdout.is_empty(),
+        "no table of an army that is not whole"
+    );
+    let error = String::from_utf8(output.stderr).expect("text");
+    assert_eq!(
+        error,
+        "The suite cannot be run: in matchup no-room, a pack of berserker on the flank has no \
+         place in the arena (wall layout 0, seed 1).\n"
+    );
+}

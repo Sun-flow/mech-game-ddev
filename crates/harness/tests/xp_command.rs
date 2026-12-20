@@ -7,14 +7,17 @@
 mod common;
 
 use common::{
-    CANNOT_READ, duel_file, fight, file_plan, fresh_path, harness, lines_of, round_1_plan,
-    state_after_round_1_plans, stdout_of, usage_of, write_match_file, write_temp,
+    CANNOT_READ, duel_file, fight, file_plan, fresh_path, harness, in_zone, lines_of, played_on,
+    round_1_plan, state_after_round_1_plans, stdout_of, usage_of, write_match_file, write_temp,
 };
 use protocol::match_file::{AttemptStatus, FileRound, decode_match_file};
 use protocol::plan::decode_round_plan;
 use sim::data::pack;
-use sim::rules::{level_threshold, record_experience};
-use sim::{Slot, UnitKind};
+use sim::rules::{
+    apply_plan, apply_round_result, begin_round, level_threshold, new_match, record_experience,
+};
+use sim::state::{BattleEvent, BattleStatus, TickFrame, step};
+use sim::{Fx, LayoutId, RoundPlan, Slot, UnitId, UnitKind, WallLayoutId};
 
 /// A match of two AI seats with Starting gold at 200, so that packs level
 /// within a few rounds: the path of its file.
@@ -167,6 +170,279 @@ fn section_13_5_xp_follows_the_levels_of_a_played_match() {
     }
     assert!(next.next().is_none(), "no line more");
     assert!(levelled, "a pack levels in this match");
+}
+
+/// A duel's match state after `rounds`, each a pair of plans, and the
+/// file's rounds: every round fought once and verified. The experience is
+/// carried from round to round with `sim`'s own function, so that the next
+/// round's battle is the match's; what the tests below expect of `xp` is
+/// written out by hand.
+fn verified_rounds(rounds: &[[RoundPlan; 2]]) -> Vec<FileRound> {
+    let mut state = new_match(LayoutId::Duel, WallLayoutId::NONE);
+    let mut file_rounds = Vec::new();
+    for (plans, round) in rounds.iter().zip(1u32..) {
+        begin_round(&mut state);
+        for (plan, slot) in plans.iter().zip(0u8..) {
+            apply_plan(&mut state, Slot(slot), plan).expect("the plan is valid");
+        }
+        let fought = fight(common::battle_of(&state, round, 0));
+        apply_round_result(&mut state, &fought.result);
+        record_experience(&mut state, &fought.battle);
+        file_rounds.push(FileRound {
+            round,
+            plans: vec![
+                file_plan(0, round, &plans[0]),
+                file_plan(1, round, &plans[1]),
+            ],
+            attempts: vec![fought.attempt(0, AttemptStatus::Verified)],
+            pairs: Vec::new(),
+        });
+    }
+    file_rounds
+}
+
+/// A plan that buys `packs`, each a kind, the counter of its first unit
+/// and where it stands in its player's zone, and the levels of `levels`.
+fn plan_of(slot: u8, packs: &[(UnitKind, u32, i32, i32)], levels: &[u32]) -> RoundPlan {
+    RoundPlan {
+        packs: packs
+            .iter()
+            .map(|&(kind, counter, dx, dy)| {
+                common::pack(slot, kind, counter, in_zone(slot, dx, dy))
+            })
+            .collect(),
+        techs: Vec::new(),
+        levels: levels
+            .iter()
+            .map(|&counter| UnitId::from_parts(Slot(slot), counter))
+            .collect(),
+    }
+}
+
+/// One Sniper each, 1,040 apart on one line, and nothing more bought.
+fn sniper_duel_round_1() -> [RoundPlan; 2] {
+    [
+        plan_of(0, &[(UnitKind::Sniper, 1, 400, 1_260)], &[]),
+        plan_of(1, &[(UnitKind::Sniper, 1, 320, 1_260)], &[]),
+    ]
+}
+
+/// The first unit of slot 1 (R6.19): the slot in the highest byte.
+const SLOT_1_FIRST: u32 = (1 << 24) | 1;
+
+/// R17.8 to R17.10, worked by hand. Two Snipers walk towards each other
+/// and fire in the same tick, at range 500: 800 damage against 650 HP, so
+/// each kills the other (R8.11: both land their blow), alone.
+///
+/// - Rounds 1 and 2: each kill gives w = 360 x tier 1 x level 1 / a pack
+///   of 1 = 360, all of it to the killer, as nobody else damaged the
+///   victim (n = 0). A pack has 360 after round 1 and 720 after round 2;
+///   its threshold is 720 x tier 1 x 1 x 1 = 720.
+/// - Round 3: each player buys the level (720 is at least 720), which
+///   takes the 720. A level 2 Sniper has 1,300 HP and 1,600 damage, so
+///   they kill each other again, and the death of a level 2 unit gives
+///   w = 360 x 1 x 2 / 1 = 720. The next threshold is 720 x 1 x 2 x 2 =
+///   2,880.
+#[test]
+fn r17_8_two_snipers_that_kill_each_other_earn_360_each_and_level_at_720() {
+    let nothing = || [plan_of(0, &[], &[]), plan_of(1, &[], &[])];
+    let levels = [plan_of(0, &[], &[1]), plan_of(1, &[], &[1])];
+    let rounds = verified_rounds(&[sniper_duel_round_1(), nothing(), levels]);
+    let path = write_match_file("xp-sniper-duel", &duel_file(rounds));
+    assert_eq!(
+        stdout_of(&["xp", &path]),
+        format!(
+            "xp 1 0 1 sniper 1 360 720\n\
+             xp 1 1 {SLOT_1_FIRST} sniper 1 360 720\n\
+             xp 2 0 1 sniper 1 720 720\n\
+             xp 2 1 {SLOT_1_FIRST} sniper 1 720 720\n\
+             xp 3 0 1 sniper 2 720 2880\n\
+             xp 3 1 {SLOT_1_FIRST} sniper 2 720 2880\n"
+        )
+    );
+}
+
+/// Strikers (units 1 to 3) and Skirmishers (units 4 to 15) against one
+/// Sniper, which stands within its range of them.
+fn strikers_and_skirmishers_against_a_sniper() -> [RoundPlan; 2] {
+    [
+        plan_of(
+            0,
+            &[
+                (UnitKind::Striker, 1, 500, 1_230),
+                (UnitKind::Skirmisher, 4, 500, 1_300),
+            ],
+            &[],
+        ),
+        plan_of(1, &[(UnitKind::Sniper, 1, 300, 1_260)], &[]),
+    ]
+}
+
+/// R17.8, worked by hand: "each unit of A gains s = (w / 2) / n, both
+/// divisions rounded down, and k gains w - n x s".
+///
+/// The course of the battle, which the test reads from its events: the
+/// Sniper kills one Striker with its first shot (800 against 600 HP) and
+/// is then shot down by everything else, before its second shot; the
+/// last hit is a Striker's, after the other living Striker and all twelve
+/// Skirmishers have damaged it.
+///
+/// - The Sniper's pack: w = 720 (tier 2) x 1 / 3 Strikers = 240, alone.
+///   Its threshold is 720 x tier 1 = 720.
+/// - The Sniper's death: w = 360 x 1 / 1 = 360; A has n = 13 units;
+///   s = (360 / 2) / 13 = 13, rounded down from 13.8; the killer gains
+///   360 - 13 x 13 = 191.
+/// - The Strikers' pack: 191 + 13 = 204, of a threshold of 720 x tier 2 =
+///   1,440. The Skirmishers' pack: 12 x 13 = 156, of 720.
+#[test]
+fn r17_8_the_killer_keeps_half_and_thirteen_assisting_units_share_the_rest() {
+    let plans = strikers_and_skirmishers_against_a_sniper();
+
+    // The course, from the battle's events: who was damaged by whom, and
+    // who killed whom.
+    let mut state = new_match(LayoutId::Duel, WallLayoutId::NONE);
+    begin_round(&mut state);
+    for (plan, slot) in plans.iter().zip(0u8..) {
+        apply_plan(&mut state, Slot(slot), plan).expect("the plan is valid");
+    }
+    let mut battle = common::battle_of(&state, 1, 0);
+    let mut frame = TickFrame::default();
+    let mut damaged_the_sniper: Vec<u32> = Vec::new();
+    let mut deaths: Vec<(u32, u32)> = Vec::new();
+    loop {
+        let over = step(&mut battle, &mut frame) == BattleStatus::Over;
+        for event in &frame.events {
+            match *event {
+                BattleEvent::Hit {
+                    victim,
+                    attacker,
+                    removed,
+                    ..
+                } if victim.0 == SLOT_1_FIRST && removed > Fx::ZERO => {
+                    damaged_the_sniper.push(attacker.0);
+                }
+                BattleEvent::Died { victim, killer, .. } => deaths.push((victim.0, killer.0)),
+                _ => {}
+            }
+        }
+        if over {
+            break;
+        }
+    }
+    damaged_the_sniper.sort_unstable();
+    damaged_the_sniper.dedup();
+    let striker_shot = deaths[0].0;
+    assert!((1..=3).contains(&striker_shot), "a Striker dies first");
+    let killer = deaths[1].1;
+    assert_eq!(
+        deaths,
+        [(striker_shot, SLOT_1_FIRST), (SLOT_1_FIRST, killer)]
+    );
+    assert!((1..=3).contains(&killer), "a Striker lands the last hit");
+    let all_but_the_dead: Vec<u32> = (1..=15).filter(|&unit| unit != striker_shot).collect();
+    assert_eq!(damaged_the_sniper, all_but_the_dead);
+
+    let path = write_match_file("xp-assists", &duel_file(verified_rounds(&[plans])));
+    assert_eq!(
+        stdout_of(&["xp", &path]),
+        format!(
+            "xp 1 0 1 striker 1 204 1440\n\
+             xp 1 0 4 skirmisher 1 156 720\n\
+             xp 1 1 {SLOT_1_FIRST} sniper 1 240 720\n"
+        )
+    );
+}
+
+/// Section 13.5: "a file that cannot be read or replayed to its end is
+/// answered as `run` answers it, with the `xp` lines of the part that
+/// could be replayed". Round 1 of the Snipers above, then a round 3 with
+/// no round 2: round 1's lines, the sentence of section 13.3 and status 1.
+#[test]
+fn section_13_5_xp_prints_the_lines_of_the_part_that_could_be_replayed() {
+    let mut rounds = verified_rounds(&[sniper_duel_round_1()]);
+    rounds.push(FileRound {
+        round: 3,
+        plans: vec![
+            file_plan(0, 3, &plan_of(0, &[], &[])),
+            file_plan(1, 3, &plan_of(1, &[], &[])),
+        ],
+        attempts: Vec::new(),
+        pairs: Vec::new(),
+    });
+    let path = write_match_file("xp-round-3-after-round-1", &duel_file(rounds));
+    let output = harness(&["xp", &path]);
+    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(
+        String::from_utf8(output.stdout).expect("text"),
+        format!(
+            "xp 1 0 1 sniper 1 360 720\n\
+             xp 1 1 {SLOT_1_FIRST} sniper 1 360 720\n"
+        )
+    );
+    assert_eq!(
+        String::from_utf8(output.stderr).expect("text"),
+        format!("{CANNOT_READ}\n")
+    );
+}
+
+/// Section 13.5: "a round robin's round prints its lines once, after its
+/// boards". A played round robin of eight: each round that counted has
+/// one line for each pack placed so far, in slot and purchase order, and
+/// no pack twice, though its player may fight on one board and stand as a
+/// copy on another (R16.5); round 1's lines hold the experience of every
+/// board, so players of all four boards have earned some.
+#[test]
+fn section_13_5_xp_prints_a_round_robins_round_once_after_its_boards() {
+    let (path, file) = played_on("xp-rr", "rr-8", 7, 3);
+    let text = stdout_of(&["xp", &path]);
+    let lines = lines_of(&text, "xp");
+    assert_eq!(lines.len(), text.lines().count(), "only xp lines");
+    let mut placed: Vec<(u8, u32)> = Vec::new();
+    let mut expected: Vec<(String, String, String)> = Vec::new();
+    for round in &file.rounds {
+        for plan in &round.plans {
+            let packs = decode_round_plan(&plan.plan).expect("a plan").packs;
+            placed.extend(packs.iter().map(|pack| (plan.slot, pack.first_unit_id.0)));
+        }
+        assert_eq!(round.attempts.len(), 1);
+        assert_eq!(round.attempts[0].status, AttemptStatus::Verified);
+        // Slot order, and within a slot the order bought: the sort keeps
+        // the order of equal slots.
+        placed.sort_by_key(|&(slot, _)| slot);
+        expected.extend(
+            placed
+                .iter()
+                .map(|&(slot, id)| (round.round.to_string(), slot.to_string(), id.to_string())),
+        );
+    }
+    let printed: Vec<(String, String, String)> = lines
+        .iter()
+        .map(|line| {
+            (
+                line[1].to_string(),
+                line[2].to_string(),
+                line[3].to_string(),
+            )
+        })
+        .collect();
+    assert_eq!(printed, expected);
+    assert_eq!(file.rounds.len(), 3);
+
+    // Round 1: four boards of two players (`pairs 1 BOARD SEAT0 SEAT1
+    // pair`), and on each board somebody's pack has experience.
+    let run = stdout_of(&["run", &path]);
+    let boards: Vec<[String; 2]> = lines_of(&run, "pairs")
+        .iter()
+        .filter(|pair| pair[1] == "1")
+        .map(|pair| [pair[3].to_string(), pair[4].to_string()])
+        .collect();
+    assert_eq!(boards.len(), 4);
+    for seats in &boards {
+        let earned = lines.iter().any(|line| {
+            line[1] == "1" && seats.iter().any(|seat| seat == line[2]) && line[6] != "0"
+        });
+        assert!(earned, "board of {seats:?}");
+    }
 }
 
 /// The slot a unit ID belongs to (R6.19): its highest byte.
