@@ -1,7 +1,7 @@
 # With three or more players, the round goes on without a player who is put out
 
 - Date and who: 2026-12-20, a Claude session in the project thread (Fable), with a second reading of the spec and code commits by a subagent (Opus, high effort)
-- PR and branch: not opened yet, `claude/project-thread-56qx1i`
+- PR and branch: https://github.com/Sun-flow/mech-game-ddev/pull/157, `claude/project-thread-56qx1i`
 - Input: treemom's answer to Q385 and Q398 ("remove offending player", the round still counting for everyone else; [decision note](../decisions/2026-12-20-refactor-pass-findings.md)), and her word of 2026-12-20 to go on with the follow-ups by ourselves overnight
 - Changed:
   - `SPECS.md`, in commits before the code: the phase table and Forfeit bullet of 4.1, R7.7, R7.11, R7.12, R7.13, R7.22 and the Outcome paragraph of 7.6, the match file's rounds and the report and harness lines of 13.3 to 13.5, R16.8 and the replay lines of 16.9; `SPECS-decisions.md` A176 and A177
