@@ -316,8 +316,15 @@ pub(super) mod test_support {
         centre: Vec2,
         round: u32,
     ) -> PlacedPack {
-        let first_unit_id = UnitId::from_parts(Slot(slot), counter);
-        PlacedPack::new(kind, centre, false, first_unit_id, round)
+        PlacedPack {
+            kind,
+            centre,
+            rotated: false,
+            first_unit_id: UnitId::from_parts(Slot(slot), counter),
+            round,
+            level: 1,
+            xp: 0,
+        }
     }
 
     /// A unit of the player in slot `owner`, whose ID has `counter`. The
