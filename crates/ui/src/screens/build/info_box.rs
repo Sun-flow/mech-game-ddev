@@ -48,6 +48,11 @@ pub(super) const TILE_POINTS: f32 = 34.0;
 pub(super) const TILES_PER_ROW: usize = 7;
 /// The stats stand in a grid of this many columns.
 const STAT_COLUMNS: usize = 3;
+/// Where each column of the stats starts, and where the last ends, as
+/// shares of the box's inner width: the third, which holds DPS with its
+/// letters and a level's gain, is the widest, and the second, which holds
+/// the short attacks per second and armour, the narrowest.
+const STAT_COLUMN_EDGES: [f32; STAT_COLUMNS + 1] = [0.0, 96.0 / 280.0, 172.0 / 280.0, 1.0];
 /// Between the box's edge and its contents.
 const MARGIN: f32 = 10.0;
 /// The first line: shape, name, count, round and level.
@@ -470,14 +475,15 @@ fn one_pack(
     y += GAP;
 
     // 3. The stats, each an icon and the value.
-    let column = inner.width() / STAT_COLUMNS as f32;
     for (index, stat) in one.stats.iter().enumerate() {
+        let column = index % STAT_COLUMNS;
+        let (from, to) = (STAT_COLUMN_EDGES[column], STAT_COLUMN_EDGES[column + 1]);
         let cell = Rect::from_min_size(
             egui::pos2(
-                inner.left() + column * (index % STAT_COLUMNS) as f32,
+                inner.left() + inner.width() * from,
                 y + STAT_ROW * (index / STAT_COLUMNS) as f32,
             ),
-            egui::vec2(column, STAT_ROW),
+            egui::vec2(inner.width() * (to - from), STAT_ROW),
         );
         let mut ui = part(
             ui,
