@@ -1,7 +1,7 @@
 # Open questions in one file per package, numbered by package
 
 - Date and who: 2026-12-20, written by a subagent (Fable) for a Claude session in the project thread
-- PR and branch: not opened when this was written, `claude/project-thread-tl717r`
+- PR and branch: [164](https://github.com/Sun-flow/mech-game-ddev/pull/164), `claude/project-thread-tl717r`
 - Input: treemom's proposal of numbers that carry the package, and her choice "Package numbers, a file per package" on a card (project thread, 2026-12-20; [decision note](../decisions/2026-12-20-open-questions-per-package.md))
 - Changed:
   - `context/open-questions/` (new): `README.md` with the rules; the 13 rows open on `main` moved unchanged, with their `Q` numbers, into the file of package 52 (Q399 to Q410) and `offending-player-rule.md` (Q411)
