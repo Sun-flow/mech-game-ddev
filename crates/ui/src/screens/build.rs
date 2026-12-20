@@ -73,6 +73,10 @@ pub struct State {
     /// The selection the info box was last shown for: it starts at Level
     /// up for each new one.
     box_of: Vec<PackId>,
+    /// A level was bought with the pointer or the focus on Level up, so
+    /// the box shows the new totals without a level's gains until it has
+    /// left Level up and come back (A171).
+    gains_hidden: bool,
     /// How many edits of the plan were sent this frame. Every edit asked
     /// for is sent, in order (section 10.5; Q133); only the first of a
     /// frame meets the plan this frame's view shows, so only it is held

@@ -412,9 +412,9 @@ impl Row {
             | Row::NetworkDiagnostics => own(&[&super::OFF, &super::ON]),
             Row::TeamPatterns => own(&[&super::PATTERNS_NORMAL, &super::PATTERNS_BOLD]),
             Row::HealthBars => own(&[
-                &super::HEALTH_ALWAYS,
-                &super::HEALTH_DAMAGED,
                 &super::HEALTH_NEVER,
+                &super::HEALTH_IMPAIRED,
+                &super::HEALTH_ALWAYS,
             ]),
             Row::EventLevel => own(&[&super::EVENTS_NORMAL, &super::EVENTS_DETAIL]),
             Row::DiagLevel => own(&[
@@ -475,9 +475,9 @@ impl Row {
                 TeamPatterns::Bold => 1,
             },
             Row::HealthBars => match i.health_bars {
-                HealthBars::Always => 0,
-                HealthBars::Damaged => 1,
-                HealthBars::Never => 2,
+                HealthBars::Never => 0,
+                HealthBars::Impaired => 1,
+                HealthBars::Always => 2,
             },
             Row::EventLevel => match l.event_level {
                 EventLevel::Normal => 0,
@@ -537,9 +537,9 @@ impl Row {
             }
             Row::HealthBars => {
                 settings.interface.health_bars = match index {
-                    0 => HealthBars::Always,
-                    2 => HealthBars::Never,
-                    _ => HealthBars::Damaged,
+                    0 => HealthBars::Never,
+                    2 => HealthBars::Always,
+                    _ => HealthBars::Impaired,
                 };
             }
             Row::EventLevel => {

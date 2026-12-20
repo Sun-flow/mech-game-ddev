@@ -37,7 +37,7 @@ const TEAM_PATTERNS: [(&str, TeamPatterns); 2] = [
 ];
 const HEALTH_BARS: [(&str, HealthBars); 3] = [
     ("always", HealthBars::Always),
-    ("damaged", HealthBars::Damaged),
+    ("damaged", HealthBars::Impaired),
     ("never", HealthBars::Never),
 ];
 const EVENT_LEVELS: [(&str, EventLevel); 2] = [

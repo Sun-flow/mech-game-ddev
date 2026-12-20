@@ -313,11 +313,14 @@ fn share_of(part: f32, whole: f32) -> f32 {
     }
 }
 
-/// Section 12.11, Health bars: "always, when damaged, never".
+/// Sections 12.9 and 12.11, Health bars: "never, impaired, always". An
+/// impaired unit has lost HP, or is poisoned or burning (A169).
 fn shows_health_bar(setting: HealthBars, unit: &Unit, stats: &EffectiveStats) -> bool {
     match setting {
         HealthBars::Always => true,
-        HealthBars::Damaged => unit.hp < stats.max_hp,
+        HealthBars::Impaired => {
+            unit.hp < stats.max_hp || unit.poison_stacks > 0 || unit.burn_ticks > 0
+        }
         HealthBars::Never => false,
     }
 }
