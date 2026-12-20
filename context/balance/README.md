@@ -8,7 +8,7 @@ The numbers themselves live in `SPECS.md` section 12; the reasoning behind the o
   A change that is undone is a new entry.
 - **Needs treemom's choice.** A number in `SPECS.md` section 12 is a product standard, and `SPECS.md` is the only file that sets them ([setup.md](../setup.md), "Where things go").
   Changing one is a design choice, so a proposal is not a decision ([setup.md](../setup.md) rule 4): treemom approves every balance change, and her words are recorded in a note in [../decisions/](../decisions/README.md) before the change merges.
-  An agent proposes a change as a question in [../open-questions.md](../open-questions.md).
+  An agent proposes a change as a question in [../open-questions/](../open-questions/README.md).
 
 ## How a game number is changed (verified 2026-12-11)
 

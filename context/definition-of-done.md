@@ -8,6 +8,7 @@ Requirements change here first, then in `SPECS.md`, then in checklists (see "Whi
 
 **Prefixes.** `P` process, `S` spec content, `TC` technical constraints, `HR` hard rules, `UN` units and combat, `CA` camera, `NE` hosting, joining and state sync, `ST` settings and display, `LG` logging, `DV` dev tools and test environment, `VZ` visual proposals, `CQ` code quality and testing, `W` accessibility, `UI` screens and interface.
 `SPECS.md` keeps `A` for its decisions and assumptions and `AC` for acceptance criteria; `B`, `L` and `Q` belong to the brief, the legacy audit and the open questions.
+A package's open question is written `P`, the package number, a dot and a number (`P52.1`); a `P` item here never has the dot, and `check.py` tells the two apart by it.
 None of those is used here.
 The brief itself mentions other projects' IDs (W1-W9, A1-A5, V10); they are not this file's.
 
