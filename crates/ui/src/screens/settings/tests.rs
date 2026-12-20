@@ -1,6 +1,6 @@
 //! Tests of the Settings screen against SPECS.md sections 10.9, 12.10 and
 //! 12.11: the pages, staging and Apply (ST4), the questions, the number
-//! steps, the display modes and rebinding.
+//! sliders (A183), the display modes and rebinding.
 
 use egui::accesskit::Role;
 use egui::{Key, Modifiers};
@@ -9,7 +9,7 @@ use egui_kittest::kittest::{NodeT, Queryable};
 use session::view::View;
 use settings::{Action, DisplayMode, KeyChord, Settings};
 
-use super::rows::{NumberSpec, Page, Row, modes, number_text, step_number, video_mode_text};
+use super::rows::{Page, Row, modes, number_text, video_mode_text};
 use super::*;
 use crate::base::access::harness::{
     Checks, Driven, Fixture, Shown, arrow_walk_down, check_screen, check_screen_with, chord, click,
@@ -17,7 +17,7 @@ use crate::base::access::harness::{
 };
 use crate::base::access::text_table_problems;
 use crate::base::context::ScreenRequest;
-use crate::base::controls::Step;
+use crate::base::controls::{SliderRange, Step, slider_track};
 use crate::base::scale::SMALLEST_WINDOW;
 use crate::base::text::{TextOwner, TextPart};
 use crate::frame::{Monitor, VideoMode};
@@ -71,13 +71,44 @@ fn screen_requests(harness: &Harness<'_, Shown<Rec>>) -> Vec<ScreenRequest> {
     harness.state().requests.clone()
 }
 
-/// Gives a value control focus and presses a key on it.
+/// Gives a value control focus and presses a key on it: a choice's box
+/// with two arrows, or a number's slider.
 fn press_on(harness: &mut Harness<'_, Shown<Rec>>, label: &str, key: Key) {
-    harness
-        .get_by_role_and_label(Role::SpinButton, label)
-        .focus();
+    let role = match harness.query_by_role_and_label(Role::Slider, label) {
+        Some(_) => Role::Slider,
+        None => Role::SpinButton,
+    };
+    harness.get_by_role_and_label(role, label).focus();
     harness.run_ok();
     press(harness, Modifiers::NONE, key);
+}
+
+/// The range of a number row.
+fn range_of(row: Row) -> SliderRange {
+    match row.kind() {
+        Kind::Number(range) => range,
+        other => panic!("{row:?} is {other:?}"),
+    }
+}
+
+/// Where the track of the slider named `label` runs on the screen, and the
+/// height of its middle, once focus has brought the slider into view.
+fn track_of(harness: &mut Harness<'_, Shown<Rec>>, label: &str) -> (egui::Rangef, f32) {
+    harness.get_by_role_and_label(Role::Slider, label).focus();
+    harness.run_ok();
+    let rect = harness.get_by_role_and_label(Role::Slider, label).rect();
+    (slider_track(rect), rect.center().y)
+}
+
+/// Presses the primary button at `x` on the slider named `label` and lets
+/// go there: real pointer events, as an accessibility click has no place.
+fn press_track(harness: &mut Harness<'_, Shown<Rec>>, label: &str, x: f32) {
+    let (_, y) = track_of(harness, label);
+    let at = egui::pos2(x, y);
+    harness.drag_at(at);
+    harness.run_ok();
+    harness.drop_at(at);
+    harness.run_ok();
 }
 
 fn applied(harness: &Harness<'_, Shown<Rec>>) -> Vec<Settings> {
@@ -452,49 +483,311 @@ fn section_10_9_reset_everything_keeps_the_display_name() {
 // Values and their steps.
 // ---------------------------------------------------------------------------
 
-/// Section 10.9: rotation speed in steps of 10, easing in steps of 10 ms,
-/// the frame-rate cap in steps of 10, with "Off" as the step below 30,
-/// inside the ranges of section 12.11. Percentages step by 1 (treemom's
-/// answer: "single percentage steps are ok"; 10.9 said 5).
+/// Sections 10.9 and 12.11 (A183): each number setting offers every whole
+/// number of its range and has no step of its own; the frame-rate cap alone
+/// has "Off" below its lowest number. Before A183 this test pinned Q119's
+/// steps of 10 for the rotation speed, the easing and the cap.
 #[test]
-fn section_10_9_the_number_steps() {
-    let spec = |row: Row| match row.kind() {
-        Kind::Number(spec) => spec,
-        other => panic!("{row:?} is {other:?}"),
+fn a183_the_number_rows_offer_every_number_of_their_range() {
+    let range = |min, max| SliderRange {
+        min,
+        max,
+        off_below: false,
     };
-    let step = |row, value, way| step_number(spec(row), value, way);
-    use Step::{Back, Forward};
-    assert_eq!(step(Row::InterfaceScale, 100, Forward), 101);
-    assert_eq!(step(Row::InterfaceScale, 100, Back), 99);
-    assert_eq!(step(Row::InterfaceScale, 150, Forward), 150);
-    assert_eq!(step(Row::InterfaceScale, 75, Back), 75);
-    assert_eq!(step(Row::PanSpeed, 100, Forward), 101);
-    assert_eq!(step(Row::ZoomSpeed, 25, Back), 25);
-    assert_eq!(step(Row::ZoomSpeed, 300, Forward), 300);
-    assert_eq!(step(Row::PanSpeed, 103, Forward), 104);
-    assert_eq!(step(Row::PanSpeed, 103, Back), 102);
-    assert_eq!(step(Row::RotationSpeed, 90, Forward), 100);
-    assert_eq!(step(Row::RotationSpeed, 30, Back), 30);
-    assert_eq!(step(Row::RotationSpeed, 180, Forward), 180);
-    assert_eq!(step(Row::CameraEasing, 100, Forward), 110);
-    assert_eq!(step(Row::CameraEasing, 0, Back), 0);
-    assert_eq!(step(Row::CameraEasing, 300, Forward), 300);
-    assert_eq!(step(Row::FrameCap, 0, Forward), 30);
-    assert_eq!(step(Row::FrameCap, 0, Back), 0);
-    assert_eq!(step(Row::FrameCap, 30, Forward), 40);
-    assert_eq!(step(Row::FrameCap, 30, Back), 0);
-    assert_eq!(step(Row::FrameCap, 144, Forward), 150);
-    assert_eq!(step(Row::FrameCap, 144, Back), 140);
-    assert_eq!(step(Row::FrameCap, 360, Forward), 360);
+    assert_eq!(range_of(Row::InterfaceScale), range(75, 150));
+    assert_eq!(range_of(Row::PanSpeed), range(25, 300));
+    assert_eq!(range_of(Row::ZoomSpeed), range(25, 300));
+    assert_eq!(range_of(Row::RotationSpeed), range(30, 180));
+    assert_eq!(range_of(Row::CameraEasing), range(0, 300));
     assert_eq!(
-        spec(Row::FrameCap),
-        NumberSpec {
+        range_of(Row::FrameCap),
+        SliderRange {
             min: 30,
             max: 360,
-            step: 10,
             off_below: true
         }
     );
+    let numbers = Row::ALL
+        .into_iter()
+        .filter(|row| matches!(row.kind(), Kind::Number(_)));
+    assert_eq!(numbers.count(), 6);
+
+    // A row takes any number of its range, and one outside it goes to the
+    // nearest the slider has a place for.
+    let mut settings = Settings::default();
+    let mut set = |row: Row, value| {
+        row.set_number(&mut settings, value);
+        row.number(&settings)
+    };
+    assert_eq!(set(Row::RotationSpeed, 91), 91);
+    assert_eq!(set(Row::CameraEasing, 7), 7);
+    assert_eq!(set(Row::FrameCap, 144), 144);
+    assert_eq!(set(Row::FrameCap, 0), 0);
+    assert_eq!(set(Row::FrameCap, 12), 0);
+    assert_eq!(set(Row::FrameCap, 999), 360);
+    assert_eq!(set(Row::InterfaceScale, 10), 75);
+    assert_eq!(set(Row::InterfaceScale, 151), 150);
+    assert_eq!(set(Row::PanSpeed, 301), 300);
+}
+
+/// "On a slider ... Left and Right change the number by 1 ... and stop at
+/// the ends" (A183): every number row on the screen, from its default, from
+/// a number that was between Q119's steps of 10, and at both ends.
+#[test]
+fn a183_left_and_right_change_a_slider_by_one() {
+    let view = menu_view();
+    let rows = [
+        (Row::InterfaceScale, "Interface scale", Page::Display),
+        (Row::PanSpeed, "Pan speed", Page::Controls),
+        (Row::ZoomSpeed, "Zoom speed", Page::Controls),
+        (Row::RotationSpeed, "Rotation speed", Page::Controls),
+        (Row::CameraEasing, "Camera easing", Page::Controls),
+    ];
+    for (row, label, page) in rows {
+        let range = range_of(row);
+        let start = Settings::default();
+        let default = row.number(&start);
+        let mut harness = harness(&view, Fixture::default(), on_page(page));
+        press_on(&mut harness, label, Key::ArrowRight);
+        assert_eq!(row.number(staged(&harness)), default + 1, "{label}");
+        assert!(has_text(&harness, "changed"), "{label}");
+        press(&mut harness, Modifiers::NONE, Key::ArrowRight);
+        press(&mut harness, Modifiers::NONE, Key::ArrowRight);
+        assert_eq!(row.number(staged(&harness)), default + 3, "{label}");
+        press(&mut harness, Modifiers::NONE, Key::ArrowLeft);
+        assert_eq!(row.number(staged(&harness)), default + 2, "{label}");
+        assert_eq!(
+            focused_label(&harness).as_deref(),
+            Some(label),
+            "the arrows stay with the slider"
+        );
+        assert!(requests(&harness).is_empty(), "staged until Apply");
+
+        // At the highest number Right stops, and Left comes back by 1.
+        // The pointer takes the slider to its ends: the harness sets the
+        // interface scale in effect itself.
+        let (track, _) = track_of(&mut harness, label);
+        press_track(&mut harness, label, track.max);
+        assert_eq!(row.number(staged(&harness)), range.max, "{label}");
+        press_on(&mut harness, label, Key::ArrowRight);
+        assert_eq!(row.number(staged(&harness)), range.max, "{label}");
+        press(&mut harness, Modifiers::NONE, Key::ArrowLeft);
+        assert_eq!(row.number(staged(&harness)), range.max - 1, "{label}");
+
+        // At the lowest number Left stops, and Right goes up by 1.
+        press_track(&mut harness, label, track.min);
+        assert_eq!(row.number(staged(&harness)), range.min, "{label}");
+        press_on(&mut harness, label, Key::ArrowLeft);
+        assert_eq!(row.number(staged(&harness)), range.min, "{label}");
+        press(&mut harness, Modifiers::NONE, Key::ArrowRight);
+        assert_eq!(row.number(staged(&harness)), range.min + 1, "{label}");
+    }
+}
+
+/// "The frame-rate cap's slider has "Off" as its left end, one place below
+/// 30" (A183): Right from Off gives 30, Left from 30 gives Off, Left stops
+/// at Off and Right at 360, and between them a step is 1.
+#[test]
+fn a183_the_frame_rate_cap_has_off_below_thirty() {
+    let view = menu_view();
+    let mut harness = harness(&view, Fixture::default(), on_page(Page::Display));
+    let cap = |harness: &Harness<'_, Shown<Rec>>| staged(harness).display.frame_cap;
+    let shown = |harness: &Harness<'_, Shown<Rec>>| {
+        harness
+            .get_by_role_and_label(Role::Slider, "Frame-rate cap")
+            .value()
+    };
+    assert_eq!(cap(&harness), 0);
+    assert_eq!(shown(&harness).as_deref(), Some("Off"));
+    press_on(&mut harness, "Frame-rate cap", Key::ArrowLeft);
+    assert_eq!(cap(&harness), 0, "Left stops at Off");
+    press(&mut harness, Modifiers::NONE, Key::ArrowRight);
+    assert_eq!(cap(&harness), 30);
+    assert_eq!(shown(&harness).as_deref(), Some("30 fps"));
+    press(&mut harness, Modifiers::NONE, Key::ArrowRight);
+    assert_eq!(cap(&harness), 31);
+    press(&mut harness, Modifiers::NONE, Key::ArrowLeft);
+    assert_eq!(cap(&harness), 30);
+    press(&mut harness, Modifiers::NONE, Key::ArrowLeft);
+    assert_eq!(cap(&harness), 0);
+    assert_eq!(shown(&harness).as_deref(), Some("Off"));
+
+    let mut fixture = Fixture::default();
+    fixture.settings.display.frame_cap = 144;
+    let mut harness = super::tests::harness(&view, fixture, on_page(Page::Display));
+    press_on(&mut harness, "Frame-rate cap", Key::ArrowRight);
+    assert_eq!(cap(&harness), 145, "before A183 the step went to 150");
+    press(&mut harness, Modifiers::NONE, Key::ArrowLeft);
+    press(&mut harness, Modifiers::NONE, Key::ArrowLeft);
+    assert_eq!(cap(&harness), 143);
+
+    let mut fixture = Fixture::default();
+    fixture.settings.display.frame_cap = 360;
+    let mut harness = super::tests::harness(&view, fixture, on_page(Page::Display));
+    press_on(&mut harness, "Frame-rate cap", Key::ArrowRight);
+    assert_eq!(cap(&harness), 360, "Right stops at 360");
+}
+
+/// "Space and Enter do nothing there" (A183): a slider keeps its number
+/// and its focus, and nothing is asked of the game.
+#[test]
+fn a183_space_and_enter_do_nothing_on_a_slider() {
+    let view = menu_view();
+    for (page, label, row) in [
+        (Page::Display, "Frame-rate cap", Row::FrameCap),
+        (Page::Display, "Interface scale", Row::InterfaceScale),
+        (Page::Controls, "Rotation speed", Row::RotationSpeed),
+    ] {
+        let mut harness = harness(&view, Fixture::default(), on_page(page));
+        let before = staged(&harness).clone();
+        press_on(&mut harness, label, Key::Space);
+        assert_eq!(*staged(&harness), before, "{label}, Space");
+        press(&mut harness, Modifiers::NONE, Key::Enter);
+        assert_eq!(*staged(&harness), before, "{label}, Enter");
+        assert_eq!(focused_label(&harness).as_deref(), Some(label));
+        assert!(!has_text(&harness, "changed"), "{label}");
+        assert!(requests(&harness).is_empty(), "{label}");
+        assert!(screen_requests(&harness).is_empty(), "{label}");
+        // The slider still answers its own keys afterwards.
+        press(&mut harness, Modifiers::NONE, Key::ArrowRight);
+        assert!(row.differs(staged(&harness), &before), "{label}");
+    }
+}
+
+/// "A press on the track ... sets the whole number whose place on the track
+/// is nearest to the pointer, the lowest number at the left end and the
+/// highest at the right" (A183), with real pointer presses; the change is
+/// staged, marked "changed", and waits for Apply.
+#[test]
+fn a183_a_press_on_the_track_sets_the_number_there() {
+    let view = menu_view();
+    let mut harness = harness(&view, Fixture::default(), on_page(Page::Display));
+    let scale = |harness: &Harness<'_, Shown<Rec>>| staged(harness).display.interface_scale;
+    let (track, _) = track_of(&mut harness, "Interface scale");
+    assert!(track.max - track.min >= 48.0, "{track:?}");
+    press_track(&mut harness, "Interface scale", track.max);
+    assert_eq!(scale(&harness), 150);
+    assert!(has_text(&harness, "changed"));
+    press_track(&mut harness, "Interface scale", track.min);
+    assert_eq!(scale(&harness), 75);
+    // The middle of 76 places is between 112 and 113, and goes up.
+    press_track(&mut harness, "Interface scale", track.center());
+    assert_eq!(scale(&harness), 113);
+    // A third of the way along: 75 + 25.
+    let third = track.min + (track.max - track.min) / 3.0;
+    press_track(&mut harness, "Interface scale", third);
+    assert_eq!(scale(&harness), 100);
+    assert!(
+        !has_text(&harness, "changed"),
+        "back at the value in effect"
+    );
+    assert!(requests(&harness).is_empty(), "staged until Apply");
+
+    // The frame-rate cap: Off at the left end, 360 at the right.
+    let cap = |harness: &Harness<'_, Shown<Rec>>| staged(harness).display.frame_cap;
+    let (track, _) = track_of(&mut harness, "Frame-rate cap");
+    press_track(&mut harness, "Frame-rate cap", track.max);
+    assert_eq!(cap(&harness), 360);
+    press_track(&mut harness, "Frame-rate cap", track.center());
+    assert_eq!(
+        cap(&harness),
+        range_of(Row::FrameCap).value_near(track.center(), track)
+    );
+    assert!((194..=196).contains(&cap(&harness)), "{}", cap(&harness));
+    press_track(&mut harness, "Frame-rate cap", track.min);
+    assert_eq!(cap(&harness), 0);
+
+    click(&mut harness, "Apply");
+    let mut expected = Settings::default();
+    expected.display.frame_cap = 0;
+    assert!(
+        applied(&harness).is_empty(),
+        "nothing differs: {expected:?}"
+    );
+}
+
+/// "A drag along it" (A183): while the button is held the number follows
+/// the pointer, also past the ends of the track, and stays where the
+/// button was let go.
+#[test]
+fn a183_a_drag_along_the_track_sets_the_number() {
+    let view = menu_view();
+    let mut harness = harness(&view, Fixture::default(), on_page(Page::Controls));
+    let pan = |harness: &Harness<'_, Shown<Rec>>| staged(harness).controls.pan_speed;
+    let (track, y) = track_of(&mut harness, "Pan speed");
+    let at = |x: f32| egui::pos2(x, y);
+    harness.drag_at(at(track.min));
+    harness.run_ok();
+    assert_eq!(pan(&harness), 25);
+    harness.hover_at(at(track.center()));
+    harness.run_ok();
+    assert_eq!(
+        pan(&harness),
+        range_of(Row::PanSpeed).value_near(track.center(), track)
+    );
+    harness.hover_at(at(track.max + 300.0));
+    harness.run_ok();
+    assert_eq!(pan(&harness), 300, "past the right end");
+    harness.hover_at(at(track.min - 300.0));
+    harness.run_ok();
+    assert_eq!(pan(&harness), 25, "past the left end");
+    harness.hover_at(at(track.max));
+    harness.run_ok();
+    harness.drop_at(at(track.max));
+    harness.run_ok();
+    assert_eq!(pan(&harness), 300);
+    // The other sliders of the page did not move.
+    let mut expected = Settings::default();
+    expected.controls.pan_speed = 300;
+    assert_eq!(*staged(&harness), expected);
+
+    click(&mut harness, "Apply");
+    assert_eq!(applied(&harness), [expected]);
+}
+
+/// "Every other setting keeps its box with the value between two arrows"
+/// (A183): the six numbers are sliders with their value in words, and the
+/// choices of the same pages are not.
+#[test]
+fn a183_numbers_are_sliders_and_choices_keep_their_box() {
+    let view = menu_view();
+    let display = harness(&view, Fixture::default(), on_page(Page::Display));
+    let controls = harness(&view, Fixture::default(), on_page(Page::Controls));
+    let value = |harness: &Harness<'_, Shown<Rec>>, role, label: &str| {
+        harness.get_by_role_and_label(role, label).value()
+    };
+    for (label, words) in [("Frame-rate cap", "Off"), ("Interface scale", "100%")] {
+        assert_eq!(value(&display, Role::Slider, label).as_deref(), Some(words));
+        assert!(
+            display
+                .query_by_role_and_label(Role::SpinButton, label)
+                .is_none()
+        );
+    }
+    for (label, words) in [
+        ("Pan speed", "100%"),
+        ("Zoom speed", "100%"),
+        ("Rotation speed", "90° per second"),
+        ("Camera easing", "100 ms"),
+    ] {
+        assert_eq!(
+            value(&controls, Role::Slider, label).as_deref(),
+            Some(words)
+        );
+    }
+    for label in ["Mode", "Monitor", "Vertical sync"] {
+        assert!(value(&display, Role::SpinButton, label).is_some());
+        assert!(
+            display
+                .query_by_role_and_label(Role::Slider, label)
+                .is_none()
+        );
+    }
+    for label in ["Edge scrolling", "Arrow keys move packs"] {
+        assert!(value(&controls, Role::SpinButton, label).is_some());
+    }
+    assert_eq!(display.query_all_by_role(Role::Slider).count(), 2);
+    assert_eq!(controls.query_all_by_role(Role::Slider).count(), 4);
 }
 
 /// How numbers are shown.
@@ -508,8 +801,8 @@ fn section_10_9_numbers_are_shown_with_their_units() {
     assert_eq!(number_text(Row::FrameCap, 60), "60 fps");
 }
 
-/// Left, Right and Space change a value on the screen; a choice goes round
-/// at either end.
+/// Left, Right and Space change a choice on the screen, in its box with
+/// two arrows; a choice goes round at either end.
 #[test]
 fn section_10_9_left_right_and_space_change_a_value() {
     let view = menu_view();
@@ -685,9 +978,10 @@ fn section_12_11_the_choices() {
     assert_eq!(shown(Row::InterfaceScale), "100%");
 }
 
-/// Every row with a stepped value: a step changes that row's value and no
-/// other row's, copying the row back undoes it, and a choice row walks its
-/// choices in order and comes round to where it began.
+/// Every row with a stepped or slid value: a step, or a number one place
+/// along, changes that row's value and no other row's, copying the row back
+/// undoes it, and a choice row walks its choices in order and comes round
+/// to where it began. A step does nothing to a number row (A183).
 #[test]
 fn section_10_9_a_step_changes_its_own_row_alone() {
     let app = crate::base::access::harness::app_status();
@@ -706,6 +1000,10 @@ fn section_10_9_a_step_changes_its_own_row_alone() {
         stepped_rows += 1;
         let mut stepped = start.clone();
         row.step(&mut stepped, &app, Step::Forward);
+        if let Kind::Number(range) = row.kind() {
+            assert_eq!(stepped, start, "{row:?}: a number has no step");
+            row.set_number(&mut stepped, range.nudged(row.number(&start), 1));
+        }
         for other in Row::ALL {
             assert_eq!(
                 other.differs(&stepped, &start),
