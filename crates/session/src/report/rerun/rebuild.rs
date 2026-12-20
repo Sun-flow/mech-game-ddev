@@ -17,8 +17,8 @@ use crate::report::request::ReportRequest;
 /// round's one battle, whose board is 0. `None` when the request does not
 /// give one: an unknown layout or wall layout, a round or attempt the file
 /// does not hold, rounds out of order, a plan of that round that is not
-/// valid, or a board that is not the mode's or is in none of the request's
-/// pairs.
+/// valid and ended the match (R7.11), or a board that is not the mode's or
+/// is in none of the request's pairs.
 ///
 /// Outside a round robin the players of the attempt's `out` in the file
 /// are put out before its battle is created, and where a result shapes the

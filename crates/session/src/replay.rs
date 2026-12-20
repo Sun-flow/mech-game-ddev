@@ -250,8 +250,9 @@ impl Stepper {
     /// The build phase of the file's next round, for a replay: its gold
     /// (R8.20), then each revealed plan, in slot order, decoded, validated
     /// and applied (R7.9); a player whose plan is not valid is out (R7.11),
-    /// and the round then has no battle. A plan of a player who is out or
-    /// not in the match is not looked at.
+    /// and the round then has no battle when that leaves fewer than two
+    /// teams in the match. A plan of a player who is out or not in the
+    /// match is not looked at.
     ///
     /// Section 16.9: "In a free-for-all and a round robin, a player who is
     /// in the match and has no plan in a round's list is out from the start

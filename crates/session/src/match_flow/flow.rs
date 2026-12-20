@@ -493,7 +493,7 @@ pub(crate) fn settle_round(session: &mut Session, status: AttemptStatus) {
 /// applies the forfeit rule of section 4.1 for the state it is in: at once
 /// in Ban, Build and Reveal; at the end of the Result screen, unless that
 /// round already settled the match. Who forfeits at once in Battle (R7.13,
-/// three or more players) is said by [`gone_players_forfeit`]. `reason` is what the match file and the
+/// three or more players) is said by [`absent_players_forfeit`]. `reason` is what the match file and the
 /// `forfeit` event record.
 pub(crate) fn player_gone(session: &mut Session, slot: Slot, reason: OutReason) {
     let (flow, mut ctx, now_ms) = parts(session);
@@ -505,13 +505,16 @@ pub(crate) fn player_gone(session: &mut Session, slot: Slot, reason: OutReason) 
 /// gone in Battle before their `last` digest arrived, forfeit now, in that
 /// order, each for the reason they are gone. [`crate::online`] holds the
 /// digests and so says who; a slot whose player is not gone is passed over.
-pub(crate) fn gone_players_forfeit(session: &mut Session, slots: &[Slot]) {
+/// `true` when a player went out with it.
+pub(crate) fn absent_players_forfeit(session: &mut Session, slots: &[Slot]) -> bool {
     let (flow, mut ctx, now_ms) = parts(session);
     flow.pass_time(&mut ctx, now_ms);
-    if let Stage::Match(game) = &mut flow.stage {
-        game.forfeit_gone(&mut ctx, slots);
-    }
+    let Stage::Match(game) = &mut flow.stage else {
+        return false;
+    };
+    let went_out = game.forfeit_gone(&mut ctx, slots);
     flow.follow_up(&mut ctx);
+    went_out
 }
 
 /// The draft plan and the match state it is edited against, while the local

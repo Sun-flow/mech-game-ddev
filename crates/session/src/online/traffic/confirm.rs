@@ -93,7 +93,7 @@ fn compare_received(battle: &mut Battle, match_id: MatchId, session: &mut Sessio
     }
 }
 
-/// R7.13 with three or more players: the other people still in the match
+/// R7.13 with three or more players: the other players still in the match
 /// who are gone before their `last` digest arrived, in a round robin
 /// before the one of every board, in slot order. Each "forfeits at once, as
 /// a player who surrenders in Battle is out at once", so that no round is
@@ -101,14 +101,18 @@ fn compare_received(battle: &mut Battle, match_id: MatchId, session: &mut Sessio
 /// confirmed, and that player forfeits when the Result screen ends.
 ///
 /// Whether a `last` digest arrived before its player was gone is the same
-/// on every client: the host relays both, in one order.
+/// on every client: the host relays both, in one order. An AI seat sends
+/// no digest and is gone only on a client that lost the host, where it
+/// forfeits with everybody else.
 fn absent(battle: &Battle, snap: &MatchSnap) -> Vec<Slot> {
     let in_battle = matches!(snap.step, Step::Battle { .. } | Step::Result { .. });
     if !in_battle || snap.players.len() <= 2 || battle.settled {
         return Vec::new();
     }
-    snap.others_in()
-        .filter(|player| player.gone && !battle.has_last(player.slot, &snap.boards))
+    snap.players
+        .iter()
+        .filter(|player| player.slot != snap.local && !player.out && player.gone)
+        .filter(|player| !(player.person && battle.has_last(player.slot, &snap.boards)))
         .map(|player| player.slot)
         .collect()
 }
@@ -175,11 +179,10 @@ pub(super) fn step(online: &mut Online, session: &mut Session) -> bool {
         return false;
     }
     let absent = absent(battle, &snap);
-    if !absent.is_empty() {
+    if !absent.is_empty() && match_flow::absent_players_forfeit(session, &absent) {
         // The match may be over with this, or go on with them out: either
         // way it is read again before anything is compared.
         battle.note_forfeited(&absent);
-        match_flow::gone_players_forfeit(session, &absent);
         return true;
     }
     compare_received(battle, match_id, session);

@@ -143,14 +143,19 @@ impl Match {
     /// Result screen all of them (section 7.6), and in Battle, with three
     /// or more players, those gone before their `last` digest arrived
     /// (R7.13). The battle goes on with their units in it, as after a
-    /// surrender (R7.21).
-    pub(super) fn forfeit_gone(&mut self, ctx: &mut Ctx<'_>, slots: &[Slot]) {
+    /// surrender (R7.21). `true` when a player went out with it.
+    pub(super) fn forfeit_gone(&mut self, ctx: &mut Ctx<'_>, slots: &[Slot]) -> bool {
+        let mut went_out = false;
         for slot in slots {
             let gone = self.player(*slot).and_then(|player| player.gone);
-            if let Some(reason) = gone {
+            if let Some(reason) = gone
+                && !self.is_out(*slot)
+            {
                 self.forfeit(ctx, &[*slot], reason);
+                went_out |= self.is_out(*slot);
             }
         }
+        went_out
     }
 
     /// Game over (section 4.1): the match ends as `end` says, on "the first

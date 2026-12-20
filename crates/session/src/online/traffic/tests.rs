@@ -568,6 +568,8 @@ fn r7_13_with_eight_players_a_player_gone_in_battle_forfeits_at_once_and_the_rou
             .map(|attempt| attempt.status)
             .collect();
         assert_eq!(statuses, vec![AttemptStatus::Verified], "client {client}");
+        // Every client holds the same round (HR3).
+        assert_eq!(Some(file), table.clients[0].files.last(), "client {client}");
     }
     assert_eq!(build_phases_said(&table), vec![1, 2]);
 }
@@ -1249,6 +1251,135 @@ fn a_round_of_nothing(
         Some(Confirmation::Verified),
         "round {round}"
     );
+}
+
+/// R7.13 with three or more players, player by player: "a player who is
+/// gone in Battle before their `last` digest arrived ... forfeits at once",
+/// and "a player who is gone after their `last` digest arrived changes
+/// nothing about the round". The round is "verified or not by the digests
+/// of the players still in the match": it waits for those who are neither.
+#[test]
+fn r7_13_with_eight_players_only_a_player_whose_last_digest_is_missing_forfeits_at_once() {
+    let others = [0u8, 2, 3, 4, 5, 6, 7];
+    let (mut table, mut host, match_id) = test_8_match_of_wire_host();
+    host.take();
+    let said: Vec<(Message, Message)> = others
+        .iter()
+        .map(|slot| commit_and_reveal_nothing(&match_id, 1, *slot))
+        .collect();
+    for (commit, _) in &said {
+        host.say(commit.clone());
+    }
+    table.ok(0, Command::LockIn);
+    for (_, reveal) in &said {
+        host.say(reveal.clone());
+    }
+    table.run(FRAME_MS, 4 * FRAME_MS);
+    assert_eq!(table.battle_of(0), Some((1, 0)));
+    let digests: Vec<wire::Digest> = host
+        .take()
+        .into_iter()
+        .filter_map(|message| match message {
+            Message::Digest(digest) => Some(digest),
+            _ => None,
+        })
+        .collect();
+    assert!(digests.iter().any(|digest| digest.last));
+    let mut say_digests_of = |host: &mut Wire, slots: &[u8]| {
+        for digest in &digests {
+            for slot in slots {
+                host.say(Message::Digest(wire::Digest {
+                    from: *slot,
+                    ..*digest
+                }));
+            }
+        }
+    };
+    let gone = |slot: u8| {
+        Message::Gone(wire::Gone {
+            from: 0,
+            slot,
+            reason: GoneReason::ConnectionLost,
+        })
+    };
+
+    // The digests of slots 0, 2 and 3 arrive, the `last` one too. Then
+    // slots 3 and 5 are gone: slot 5 before its `last` digest, slot 3
+    // after it.
+    say_digests_of(&mut host, &[0, 2, 3]);
+    host.say(gone(3));
+    host.say(gone(5));
+    table.step(FRAME_MS);
+    assert_eq!(out_on(&table, 0), vec![5]);
+    assert!(table.clients[0].wrote(&EventKind::Forfeit {
+        player: Slot(5),
+        reason: OutReason::ConnectionLost,
+    }));
+    table.in_match(0, |view| assert!(view.players[3].gone));
+    assert_eq!(table.end(0), None);
+    // Slots 4, 6 and 7 are still in the match, and awaited.
+    assert_eq!(
+        table.result(0).map(|(confirmation, _)| confirmation),
+        Some(Confirmation::Checking)
+    );
+
+    say_digests_of(&mut host, &[4, 6, 7]);
+    table.step(FRAME_MS);
+    assert_eq!(
+        table.result(0).map(|(confirmation, _)| confirmation),
+        Some(Confirmation::Verified)
+    );
+    assert_eq!(table.statuses(0), vec![AttemptStatus::Verified]);
+    assert_eq!(out_on(&table, 0), vec![5]);
+
+    // The rule for Result applies to slot 3: out when the screen ends.
+    run_alive(&mut table, &mut host, 0, 100, RESULT_MS + 100);
+    assert_eq!(out_on(&table, 0), vec![3, 5]);
+    assert_eq!(table.end(0), None);
+    assert_eq!(count_named(&table, 0, "protocol_error"), 0);
+}
+
+/// R7.13 with three or more players, on a client that loses the host in
+/// Battle: it "treats every other player as gone" (section 7.6), none of
+/// whose `last` digests arrived, so all forfeit at once, and "if the
+/// forfeit leaves one team in the match, the match is over at once, as
+/// after a surrender". Section 13.3: the attempt's status "never became
+/// final", so it is 4.
+#[test]
+fn r7_13_with_eight_players_a_client_that_loses_the_host_in_battle_is_left_as_the_winner() {
+    let others = [0u8, 2, 3, 4, 5, 6, 7];
+    let (mut table, mut host, match_id) = test_8_match_of_wire_host();
+    let said: Vec<(Message, Message)> = others
+        .iter()
+        .map(|slot| commit_and_reveal_nothing(&match_id, 1, *slot))
+        .collect();
+    for (commit, _) in &said {
+        host.say(commit.clone());
+    }
+    table.ok(0, Command::LockIn);
+    for (_, reveal) in &said {
+        host.say(reveal.clone());
+    }
+    table.run(FRAME_MS, 4 * FRAME_MS);
+    assert_eq!(table.battle_of(0), Some((1, 0)));
+    assert_eq!(table.end(0), None);
+
+    host.close(protocol::CloseCode::Normal);
+    table.run(FRAME_MS, 2 * FRAME_MS);
+    let end = table.end(0).expect("game over at once");
+    assert_eq!(end.outcome, MatchOutcome::Won);
+    assert_eq!(end.winner_team, Some(TeamId(1)));
+    assert_eq!(end.reason, FileEndReason::Forfeit);
+    assert_eq!(out_on(&table, 0), others.to_vec());
+    assert_eq!(count_named(&table, 0, "forfeit"), others.len());
+    assert_eq!(table.statuses(0), Vec::new());
+    let file = table.clients[0].files.last().expect("a match file");
+    let statuses: Vec<AttemptStatus> = file.rounds[0]
+        .attempts
+        .iter()
+        .map(|attempt| attempt.status)
+        .collect();
+    assert_eq!(statuses, vec![AttemptStatus::NotFinished]);
 }
 
 /// Section 7.6, Outcome, in Result: "otherwise they forfeit when the screen

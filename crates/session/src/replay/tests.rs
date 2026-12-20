@@ -627,6 +627,70 @@ fn r7_11_a_round_of_a_free_for_all_is_replayed_without_the_player_of_a_plan_that
     assert_eq!(owners, [Slot(0), Slot(1), Slot(3)]);
 }
 
+/// R7.11: with three or more players too, "if that leaves one team in the
+/// match ... that team wins ...; either way the battle is not run": an
+/// attempt such a round holds is not replayed (Q189). And a file written
+/// under the rule before A176, whose round with a plan that is not valid
+/// has no attempt though the match went on, is replayed as it stands: no
+/// battle in that round, and the next round follows.
+#[test]
+fn r7_11_a_round_whose_plans_ended_the_match_has_no_battle_and_one_without_attempts_is_passed() {
+    let invalid = |slots: &[usize], attempts: Vec<FileAttempt>| {
+        let mut round = FileRound {
+            plans: (0..4)
+                .map(|slot| revealed(slot, 1, &plan_of(LayoutId::Ffa4, slot, true)))
+                .collect(),
+            attempts,
+            ..sniper_round(LayoutId::Ffa4, 0..4)
+        };
+        for slot in slots {
+            round.plans[*slot].plan = vec![0xFF; 3];
+        }
+        round
+    };
+    // Three of four plans are not valid: one team is left.
+    let decided = invalid(&[1, 2, 3], vec![attempt(0, AttemptStatus::Verified)]);
+    let file = file_on(LayoutId::Ffa4, Vec::new(), vec![decided]);
+    let mut stepper = Stepper::start(&file, None).expect("a free-for-all");
+    let begun = stepper.begin_round(&file.rounds[0]).expect("round 1");
+    assert_eq!(begun.forfeits, [Slot(1), Slot(2), Slot(3)]);
+    assert_eq!(begun.nonces, None);
+    assert!(
+        stepper
+            .battle(&begun, &file.rounds[0].attempts[0])
+            .is_none()
+    );
+
+    // The rule before A176: slot 2 is out, the round has no attempt, and
+    // round 2 is fought by the three who are left.
+    let mut round_2 = FileRound {
+        round: 2,
+        plans: [0u8, 1, 3]
+            .iter()
+            .map(|slot| revealed(*slot, 2, &plan_of(LayoutId::Ffa4, *slot, false)))
+            .collect(),
+        ..sniper_round(LayoutId::Ffa4, 0..0)
+    };
+    round_2.attempts = vec![attempt(0, AttemptStatus::Verified)];
+    let file = file_on(
+        LayoutId::Ffa4,
+        Vec::new(),
+        vec![invalid(&[2], Vec::new()), round_2],
+    );
+    let mut stepper = Stepper::start(&file, None).expect("a free-for-all");
+    let begun = stepper.begin_round(&file.rounds[0]).expect("round 1");
+    assert_eq!(begun.forfeits, [Slot(2)]);
+    stepper.count_round(&begun, &file.rounds[0]);
+    let begun = stepper.begin_round(&file.rounds[1]).expect("round 2");
+    assert!(begun.forfeits.is_empty());
+    assert_eq!(slots_out(&stepper), [2]);
+    let run = stepper
+        .battle(&begun, &file.rounds[1].attempts[0])
+        .expect("the battle of round 2");
+    let owners: Vec<Slot> = run.battle().units.iter().map(|unit| unit.owner).collect();
+    assert_eq!(owners, [Slot(0), Slot(1), Slot(3)]);
+}
+
 /// Section 16.9: "In a free-for-all and a round robin, a player who is in
 /// the match and has no plan in a round's list is out from the start of
 /// that round"; nobody forfeited, and the round has its battle. "A duel's

@@ -793,9 +793,11 @@ fn ac90_a_plan_that_levels_a_pack_without_the_xp_is_rejected() {
 /// R7.11: "A revealed plan is invalid if it does not match its commitment,
 /// does not decode, leaves bytes over, or fails validation ... every player
 /// whose plan is invalid forfeits, with the reason sent a plan that breaks
-/// the rules, and the failing entry is logged. The battle is not run."
-/// Section 13.3: "A round whose plans were invalid has its plans and an
-/// empty attempts list."
+/// the rules, and the failing entry is logged. If that leaves one team in
+/// the match, as in a duel, that team wins ...; either way the battle is
+/// not run." Section 13.3: "A round whose reveal ended the match, a plan
+/// having been invalid (R7.11), has its plans and an empty `attempts`
+/// list".
 #[test]
 fn r7_11_a_plan_that_breaks_the_rules_forfeits_the_match() {
     // A pack of player 0 whose unit ID carries slot 1 (R8.22, step 2).
