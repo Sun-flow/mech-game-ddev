@@ -1,7 +1,7 @@
 # The readings of packages 45 to 50 that treemom changed, and Q371
 
 - Date and who: 2026-12-20, a Claude session in the project thread, with a subagent (Fable, medium effort) that wrote the records, the spec change, the code and the tests
-- PR and branch: opened with this entry, `claude/project-thread-uwqf3y`
+- PR and branch: https://github.com/Sun-flow/mech-game-ddev/pull/154, `claude/project-thread-uwqf3y`
 - Input: treemom's answers on the page "Playtest 2 build: readings and Q371" and on a card, 2026-12-20 ([decision note](../decisions/2026-12-20-playtest-2-readings.md))
 - Changed: records: the decision note, Q371 to Q381 answered, A168 to A173; `SPECS.md`: the confirmed readings of 17.2, 17.6, 17.8 and 17.10 say so, Health bars Never, Impaired, Always (10.9, 12.9, 12.11), the two effect texts (12.3), the info box's diamonds, DPS and level gains and the projectile speed row (10.5, 10.15), budget 9 (9.3); `context/definition-of-done.md` UI16, UI18, AC95; `crates/ui`: the stat list of the info box, the shop's stat block and the Units guide, the gains while Level up is hovered or focused, the diamonds, the Settings choices, the texts; `crates/render`: a bar shows under Impaired for lost HP, poison or burn; `crates/settings`: the choice's name (the stored value stays `damaged`)
 - Player-facing: 7 rows in `patch-notes/2026-12-20-1150-readings-treemom-changed.md` (Settings, Techs, Screens, Units)
