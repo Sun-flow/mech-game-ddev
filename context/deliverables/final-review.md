@@ -131,6 +131,16 @@ Detail and the defects found are in the [log entry](../log/2026-12-16-0400-virtu
 | E accessibility | partial: keyboard only on every screen; greyscale; 75%; 200% | defects at 200%, reduced motion |
 | F mockups | pass: every screen of section 10 compared; divergences in the log | |
 
+## H. Third milestone: playtest 2 (`SPECS.md` section 17)
+
+Results go in "Results, third milestone".
+
+- [ ] The gate, which holds the tests of AC85 to AC94, AC97 and AC98; the golden scenarios with `third-1`, on Windows and Linux
+- [ ] `mech-harness play --starting-gold` at 0, 100 and 200 to the end, then `verify`, and `run` and `xp` twice with the same bytes (AC93)
+- [ ] Budgets 1 to 4 and 10 with the state's new fields: `cargo run --release -p bench`
+- [ ] AC96: `cargo run --release -p harness -- balance crates/harness/suites/counters.json` exits 0
+- [ ] AC95, on screen: the info box with its diamonds, icons, DPS and gains; a level and a tech level bought with the mouse and with the keyboard; an opponent's techs; the arrowed focus lines
+
 ### Results, second milestone
 
 Package 44, 2026-12-13.
@@ -142,3 +152,17 @@ Linux is a cloud container (4 cores, Xeon, 2.3 GHz), not the reference machine.
 | `play --layout ffa-4` and `rr-8` to the end (seed 7), `verify` | exit 0; `run` twice byte-identical | not run | |
 | Budgets 11 to 13 | ok, not on reference hardware: 1.591 ms, 4.866 ms, 5.118 ms | not run | |
 | AC81 and AC76, every line above | | | not run |
+
+### Results, third milestone
+
+Package 52, 2026-12-20.
+Linux is a cloud container (4 cores), not the reference machine.
+
+| Item | Linux | Windows |
+| --- | --- | --- |
+| The gate | 3,075 passed, 0 failed, 2 ignored | not run |
+| Golden scenarios | the 1,091 lines of the older scenarios match `main`'s; `third-1` is new | not run |
+| `play --starting-gold` 0, 100, 200 (seed 7), `verify`, `run` and `xp` twice | exit 0; byte-identical | not run |
+| Budgets 1 to 4 and 10 | ok, not on reference hardware: 1.957 ms, 9.063 ms, 2.771 ms, 0.440 ms, 2.158 ms | not run |
+| AC96, the counter checks | exit 1: 14 of 20 bands met; of the Echo's five, `dragoon-v-echo` misses by one point (Dragoons lose 14%, 15% asked); `berserker-v-artillery` on the flank wins 20% | not run |
+| AC95, on screen | not run | not run |
