@@ -125,24 +125,15 @@ fn clamp_between(value: Fx, low: Fx, high: Fx) -> Fx {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::data::Wall;
     use crate::num::{len, within};
-    use crate::testing::{RAW_1, battle_of, point, whole};
+    use crate::testing::{RAW_1, battle_of, point, wall, whole};
 
     /// A wall whose rectangle is x 820 to 860, y 380 to 580. Grown by 15 it
     /// holds the cell centres x 805 to 875 and y 365 to 595, so its blocked
     /// rectangle is xl = 800, xr = 880 less raw 1, yt = 360, yb = 600 less
     /// raw 1.
     fn one_wall() -> BattleState {
-        battle_of(
-            &[0, 1],
-            vec![Wall {
-                centre: point(840, 480),
-                half_width: Fx::from_int(20),
-                half_height: Fx::from_int(100),
-            }],
-            Vec::new(),
-        )
+        battle_of(&[0, 1], vec![wall(point(840, 480), 20, 100)], Vec::new())
     }
 
     fn at(x: Fx, y: Fx) -> Vec2 {
@@ -218,11 +209,7 @@ mod tests {
         // 1,251: it holds the cell centres 435 to 525 by 1,105 to 1,245, so
         // its blocked rectangle is x 430 to 530 and y 1,100 to 1,250. (442,
         // 1,176) is 12 from its left side and (480, 1,103) is 3 from its top.
-        let pillar = |y: i32| Wall {
-            centre: point(480, y),
-            half_width: Fx::from_int(30),
-            half_height: Fx::from_int(60),
-        };
+        let pillar = |y: i32| wall(point(480, y), 30, 60);
         let state = battle_of(&[0, 1], vec![pillar(504), pillar(1_176)], Vec::new());
         assert_eq!(
             confine_position(&state, point(442, 1_176), whole(5)),
@@ -262,15 +249,7 @@ mod tests {
         // y - yt = yb - y, with both sides further: top before bottom. The
         // rectangle is 80 wide and 240 high, so its middle row is nearer to
         // the left and right; a wall wider than high shows it.
-        let wide = battle_of(
-            &[0, 1],
-            vec![Wall {
-                centre: point(840, 480),
-                half_width: Fx::from_int(100),
-                half_height: Fx::from_int(20),
-            }],
-            Vec::new(),
-        );
+        let wide = battle_of(&[0, 1], vec![wall(point(840, 480), 100, 20)], Vec::new());
         // Its blocked rectangle is y 440 to 520 less raw 1.
         assert_eq!(
             confine_position(&wide, at(whole(840), whole(480) - RAW_1), radius),
@@ -347,11 +326,7 @@ mod tests {
         // radius 30 is moved to 30 from the first wall's corner, which leaves
         // it about 23 from the second's, and then to 30 from the second's,
         // which leaves it about 33 from the first's.
-        let wall = |x: i32| Wall {
-            centre: point(x, 480),
-            half_width: Fx::from_int(5),
-            half_height: Fx::from_int(5),
-        };
+        let wall = |x: i32| wall(point(x, 480), 5, 5);
         let mut state = battle_of(&[0, 1], vec![wall(400), wall(440)], Vec::new());
         let start = point(420, 500);
         let (left_corner, right_corner) = (point(405, 485), point(435, 485));

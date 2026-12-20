@@ -196,6 +196,7 @@ mod tests {
     use crate::state::{BattleState, BattleStatus, TickFrame, confine_position, step};
     use crate::testing::{
         RAW_1, SLOT_1, at, battle, frame_of, give_techs, point, raw_point, test_arena_walls, unit,
+        wall,
     };
 
     const ENEMY_1: u32 = SLOT_1 | 1;
@@ -353,11 +354,7 @@ mod tests {
         // its target 60 away at (870, 480): no line of sight and no clear
         // walking line, but the target is closer than 120, so the Artillery
         // steps straight away from it and does not follow the field.
-        let wall = Wall {
-            centre: point(840, 480),
-            half_width: Fx::from_int(5),
-            half_height: Fx::from_int(80),
-        };
+        let wall = wall(point(840, 480), 5, 80);
         let mut state = battle(
             vec![wall],
             vec![
@@ -899,11 +896,7 @@ mod tests {
         // A wall from x = 803: its blocked rectangle starts at x = 790, 13
         // from the wall, less than a Sentinel's radius of 20. A Sentinel at x
         // = 789 is 14 from the wall and is moved to 20 from it: x = 783.
-        let wall = Wall {
-            centre: point(843, 480),
-            half_width: Fx::from_int(40),
-            half_height: Fx::from_int(80),
-        };
+        let wall = wall(point(843, 480), 40, 80);
         let mut state = battle(
             vec![wall],
             vec![unit(1, UnitKind::Sentinel, point(789, 480))],
