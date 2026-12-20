@@ -380,6 +380,10 @@ Every position, distance, speed, HP value, damage value and cooldown is an `Fx`:
   "Within distance r" means `dist_sq <= (raw r) x (raw r)` in `i64`; "closer than r" uses `<`.
   No rule compares distances any other way.
 - **R6.13 Length.** `len(dx, dy)` = the integer square root (rounded down) of dx x dx + dy x dy on raw values in `i64`; the result is a raw `Fx`.
+- **R6.30 Whole numbers.** `a.floor()` is the largest whole number at or below a: raw a shifted right by 16 bits (an arithmetic shift, which rounds towards negative infinity, so -2.5 gives -3).
+  `a.ceil()` is the smallest whole number at or above a: `a.floor()`, plus 1 when any of a's 16 fraction bits is set (so -2.5 gives -2).
+  Both give an `i32`, are exact for every `Fx`, leave a whole number as it is, and never round towards zero.
+  No step of the tick uses them: they serve the code around a battle (placing packs, laying out the fixed scenarios, writing a number on a screen), and they were added in place of the same arithmetic written out by hand, so no battle changes (A178, Q394).
 - **R6.14 Step along a direction.** To move a distance s from p towards q: let (dx, dy) = q - p (the saturating subtraction of R6.8) and l = `len(dx, dy)`.
   If l = 0 the step is (0, 0).
   Otherwise the step is (dx x s / l, dy x s / l), each computed in `i64` on raw values and truncated towards zero.
@@ -2890,6 +2894,7 @@ The log folder alone can be moved, with the `log_dir` key of the settings file o
 These folders contain the operating system's user name, so a full path is never written to a log, sent over the network or shown on a screen; the interface shows file names only and offers "Open data folder" (HR7).
 
 A settings file that cannot be used (section 12.11) is renamed `settings.toml.bad` (replacing an older one), defaults are used, and a `settings_reset` event is written.
+The settings file is written to `settings.toml.tmp` beside it, which then replaces it; when the write or the replacing fails, the temporary file is removed and the settings file stays as it was (Q391).
 
 **Did the last run close cleanly (Q230).** Once it holds its log lock (section 13.2), `game` writes `logs/INSTANCE.running`, holding the UTC start time in the format of section 13.2, and deletes it when the game closes through Quit or the window's close button.
 If that file is already there for the instance name it got, the previous run of that instance ended some other way (a crash, or a freeze the system ended): `game` writes an `unclean_exit` event, offers a report on the main menu (section 10.2), and then writes the file afresh.
@@ -2945,8 +2950,10 @@ A panic on any thread writes one diagnostics line at level error with the messag
 The hook then waits until the log has written the line, except on the log's own writing thread, and the default behaviour follows.
 Our code never puts a path or a name in a panic's message.
 
-**Connections (Q297).** A connection that fails or closes is written at level warn, as codes and never with an address: `net` writes `could not bind` when the sockets of a session cannot be bound, and `could not connect` and `connection closed` when a connection cannot be made or the network library closes one this side did not close; `game` writes `connection closed` for every closed event it hands to `session`.
+**Connections (Q297).** A connection that fails or closes is written at level warn, as codes and never with an address: `net` writes `could not bind` when the sockets of a session cannot be bound, and `could not connect` when a connection cannot be made; `game` writes `connection closed` for every closed event it hands to `session`.
+A close writes that one line: `net` writes no line of its own for a connection that closes, so a connection that cannot be made writes `could not connect` and then `connection closed`, and any other close `connection closed` alone (Q392).
 Each of these lines has the fields `connection` (the connection's number), `reason` (`peer`, `timed_out` or `failed`, the reasons of section 5.2) and `code` (the peer's close code, or `-`), except `could not bind`, which has `connection` alone for a connect and no field for hosting.
+The `connection` of a line of `net` is the transport's own number for the connection; in `connection closed` it is the number `session` knows the connection by, and the line has one more field, `transport_connection`, the transport's own number, so that the two lines of a failed connect can be matched (Q392).
 
 **What a log may never contain (HR7, Q12):** display names, chat text, network addresses (outside the diagnostics file with network diagnostics on), user or machine names, full paths.
 Players appear only as their slot.
@@ -3009,6 +3016,8 @@ A replay, the bench scene and the sandbox write `app_started` and display events
 ### 13.3 The match file
 
 Every match is recorded as it is played, in `matches/match-YYYYMMDD-HHMMSS-XXXXXXXX.mgm` (UTC start time and the first 8 hexadecimal digits of the match ID).
+A file is taken for a match file by its name alone, and one rule says which names are: the clean-up of `matches/`, the Replays screen (section 10.16), the files a feedback form offers (section 13.10) and "Save match file" all use it (Q390).
+The rule is that form and nothing else: `match-`, the 8 digits of a date, `-`, the 6 digits of a time of day, `-`, 8 hexadecimal digits in either letter case, and `.mgm`; the game writes those digits in lower case, and a name's digits and a match ID's are compared without regard to letter case.
 `session` produces the file's contents and `gamelog` writes them: the whole file is written again (to a temporary file that then replaces it) after every Result screen and at Game over; a Result screen that ends in Game over gives one write, holding the outcome (Q92).
 The 20 newest are kept, checked at start and after every write of a match file (Q85); "Save match file" on the Game over screen moves the file to `matches/kept/`, where it is never deleted automatically.
 "Newest" is by file name, which sorts by start time, and the file just written is never deleted.
