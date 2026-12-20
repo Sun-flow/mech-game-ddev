@@ -200,7 +200,6 @@ fn end_board(
     state: &MatchState,
     board: &mut Board,
     digest: StateDigest,
-    scores_points: bool,
 ) {
     log_at_tick(
         ctx,
@@ -213,7 +212,7 @@ fn end_board(
         },
     );
     board.end = Some(BoardEnd {
-        result: board.result(scores_points),
+        result: board.result(state.layout),
         damage: statistics::damage_rows(state, &board.battle),
         digest,
     });
@@ -529,7 +528,6 @@ impl Match {
         let corrupt_tick = ctx.config.corrupt_tick;
         let context = self.context();
         let local = self.local_slot;
-        let scores_points = points::scores_points(self.state.layout);
         let MatchPhase::Fight(fight) = &mut self.phase else {
             return;
         };
@@ -560,7 +558,7 @@ impl Match {
                     self.last_digest = Some(said);
                 }
                 if over {
-                    end_board(ctx, context, &self.state, board, digest, scores_points);
+                    end_board(ctx, context, &self.state, board, digest);
                 }
             }
             ctx.pending.ticks_run = ctx.pending.ticks_run.saturating_add(1);
