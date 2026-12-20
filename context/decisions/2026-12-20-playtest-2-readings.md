@@ -15,7 +15,7 @@ status: stable
 Packages 45 to 50 read the spec more exactly in places and built each reading; a page showed treemom the ten a player would notice, each built as its option A.
 Six stand as built (Q372, Q373, Q376, Q377, Q379, Q381) and four change (Q374, Q375, Q378, Q380): the Health bars setting becomes Never, Impaired, Always; Toxin and Incendiary Rounds say what their effects do; the info box gains the level's diamonds, DPS and the gains of a level; every stat block gains a projectile speed row.
 They are decisions A168 to A172 in `SPECS-decisions.md`.
-The page's first row, Q371 (budget 9, a round plan's size), is not answered: she asked "what is the purpose of this size limit?", so it stays open as it is.
+On the page's first row, Q371 (budget 9, a round plan's size), she asked "what is the purpose of this size limit?". Told that it is a test's tripwire for a plan that grows by accident and that players never see it, she chose "Keep it: under 500 bytes" on a card in the project thread the same day (A173): a plan that buys no pack level is under 500 bytes, and each pack level adds at most 5.
 
 ## Details
 
@@ -44,7 +44,7 @@ Readings made in building the four changes, for treemom to confirm, are listed i
 
 ## Open questions
 
-Q371.
+None.
 
 ## Related
 

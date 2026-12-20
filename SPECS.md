@@ -1412,7 +1412,7 @@ A real duel reaches a few hundred units; the benchmark scenarios are built direc
 | 6 | Frame time while the camera pans, zooms and rotates continuously | as budget 5 | as budget 5, with scripted camera motion | the same command with `--bench-camera` | first |
 | 7 | Memory in use by the game | 500 MB | as budget 5, during the last 10 s of its 60 s | read by hand from the operating system's own tools (the memory column of the task manager on Windows, the resident size on Linux) and recorded in the review | first |
 | 8 | Network traffic during a battle, per client, sent | 1 KiB per second at 1x | a two-client match | byte counters in the two-client test | first |
-| 9 | Any single message | 64 KiB (R7.2) | all | the decoder's limit; a round plan is under 500 bytes | first |
+| 9 | Any single message | 64 KiB (R7.2) | all | the decoder's limit; a round plan that buys no pack level is under 500 bytes, and each pack level it buys adds at most 5 (Q371, A173) | first |
 | 10 | One distance-field rebuild | 3 ms | team 0's field on the tick-0 state of `duel-2000` | `mech-bench field`: the median of 100 rebuilds | first |
 
 Scenarios.

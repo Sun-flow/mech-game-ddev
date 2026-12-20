@@ -361,6 +361,7 @@ Every question treemom has answered, moved here from [open-questions.md](open-qu
 | Q367 | Shield barrier HP | 3,500 (was 2,500); the Shield is still meant to lose every one-kind matchup. | [2026-12-19-balance-review.md](decisions/2026-12-19-balance-review.md) |
 | Q368 | Overwhelm | Counts at most 6 Chaff (was 10). | [2026-12-19-balance-review.md](decisions/2026-12-19-balance-review.md) |
 | Q369 | The berserker-v-artillery counter | Measured with the Berserkers on a flank, in package 52. | [2026-12-19-balance-review.md](decisions/2026-12-19-balance-review.md) |
+| Q371 | What budget 9 says about a round plan's size | A plan that buys no pack level is under 500 bytes; each pack level adds at most 5; the decoder's limit stays 64 KiB. | [2026-12-20-playtest-2-readings.md](decisions/2026-12-20-playtest-2-readings.md) |
 | Q372 | The Berserker's Splash tech across its levels | A radius of 12, then 17, then 22: each later level adds 5, as built. | [2026-12-20-playtest-2-readings.md](decisions/2026-12-20-playtest-2-readings.md) |
 | Q373 | What poison's percentage is taken from | The unit's own maximum HP at its level, as built. | [2026-12-20-playtest-2-readings.md](decisions/2026-12-20-playtest-2-readings.md) |
 | Q374 | Poison and burn marks when health bars are off | The marks follow the health bar, and a status reveals the bar as damage does: the setting's choices are Never, Impaired and Always. | [2026-12-20-playtest-2-readings.md](decisions/2026-12-20-playtest-2-readings.md) |
