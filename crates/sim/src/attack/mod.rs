@@ -19,6 +19,7 @@ pub(crate) use area::hit_enemies_around;
 pub(crate) use attacks::make_attacks;
 pub(crate) use damage::Blow;
 pub(crate) use damage::deal_damage;
+pub(crate) use damage::report_hit;
 pub(crate) use evasion::evades;
 pub(crate) use instant::shoot_instantly;
 pub(crate) use interception::intercept_rockets;

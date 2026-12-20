@@ -1,10 +1,10 @@
 //! Standing on ground: slow, fire and frost in step 4, and ground damage to
 //! one's own side (SPECS.md rules R17.19 to R17.21).
 
-use crate::attack::{Blow, deal_damage};
+use crate::attack::{Blow, deal_damage, report_hit};
 use crate::data::rule_constants;
 use crate::num::{Fx, TeamId, UnitId};
-use crate::state::{BattleEvent, BattleState, Death, TickFrame};
+use crate::state::{BattleState, TickFrame};
 
 /// What the grounds that lie and hold one unit do to it this tick: G of
 /// R17.19, read once for the whole of step 4.
@@ -128,8 +128,8 @@ fn burn(
 ) {
     let amount = rule_constants().ground_fire_damage;
     let unit = &mut state.units[index];
+    let blow = Blow::new(unit.id, attacker, amount, true);
     if unit.team != team {
-        let blow = Blow::new(unit.id, attacker, amount, true);
         deal_damage(state, frame, blow);
         return;
     }
@@ -141,27 +141,9 @@ fn burn(
     unit.damage_soaked = unit.damage_soaked.saturating_add(i64::from(removed.raw()));
     let died = unit.hp <= Fx::ZERO;
     unit.alive = !died;
-    let (victim, pos) = (unit.id, unit.pos);
-    frame.events.push(BattleEvent::Hit {
-        victim,
-        attacker,
-        removed,
-        pos,
-    });
-    if died {
-        frame.events.push(BattleEvent::Died {
-            victim,
-            killer: attacker,
-            pos,
-        });
-        // The death still joins the list, for the victim's own Death Throes
-        // and Expendable (R8.10); Scavenge needs an enemy's kill.
-        frame.deaths.push(Death {
-            victim,
-            killer: attacker,
-            by_death_throes: false,
-        });
-    }
+    // A death still joins the list, for the victim's own Death Throes and
+    // Expendable (R8.10); Scavenge needs an enemy's kill.
+    report_hit(frame, blow, removed, unit.pos, died);
 }
 
 #[cfg(test)]
@@ -173,7 +155,7 @@ mod tests {
     use crate::ground::count_down_grounds;
     use crate::movement::move_units;
     use crate::num::Vec2;
-    use crate::state::{BattleStatus, Ground, Unit, step};
+    use crate::state::{BattleEvent, BattleStatus, Death, Ground, Unit, step};
     use crate::testing::{SLOT_1, battle, frame_of, give_techs, of, point, raw_of, unit, whole};
 
     /// The Seeder of player 0, far from every scene.
