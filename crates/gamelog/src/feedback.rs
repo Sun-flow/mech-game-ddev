@@ -279,17 +279,19 @@ fn match_files(folders: &DataFolders) -> Vec<(String, PathBuf)> {
 fn find_match_file(folders: &DataFolders, digits: &str) -> Option<PathBuf> {
     match_files(folders)
         .into_iter()
-        .filter(|(name, _)| names::match_file_parts(name).is_some_and(|(_, _, id)| id == digits))
+        .filter(|(name, _)| {
+            names::MatchFileName::parse(name).is_some_and(|parsed| parsed.has_short_id(digits))
+        })
         .max_by(|a, b| a.0.cmp(&b.0))
         .map(|(_, path)| path)
 }
 
 /// The start time in a match file's name, in milliseconds since 1970.
 fn start_millis_of(name: &str) -> Option<u64> {
-    let (date, time, _) = names::match_file_parts(name)?;
-    let day = u64::try_from(clock::parse_compact_date(date)?).ok()?;
-    let part = |range: std::ops::Range<usize>| time.get(range)?.parse::<u64>().ok();
-    let seconds = part(0..2)? * 3_600 + part(2..4)? * 60 + part(4..6)?;
+    let parsed = names::MatchFileName::parse(name)?;
+    let day = u64::try_from(clock::parse_compact_date(parsed.date())?).ok()?;
+    let [_, _, _, hour, minute, second] = parsed.start().map(u64::from);
+    let seconds = hour * 3_600 + minute * 60 + second;
     Some((day * 86_400 + seconds) * 1_000)
 }
 
@@ -334,8 +336,8 @@ fn newest_recent_match(folders: &DataFolders, now: SystemTime) -> Option<(PathBu
         })
         .max_by(|a, b| a.0.cmp(&b.0))
         .and_then(|(name, path)| {
-            let (_, _, digits) = names::match_file_parts(&name)?;
-            Some((path, digits.to_string()))
+            let digits = names::MatchFileName::parse(&name)?.short_id().to_string();
+            Some((path, digits))
         })
 }
 
@@ -352,7 +354,8 @@ fn reports_of(folders: &DataFolders, digits: &str) -> Vec<OfferedSource> {
         .into_iter()
         .filter_map(|name| {
             let (id, round, attempt, board) = report_parts(&name)?;
-            (id == digits).then_some(((round, attempt, board), name))
+            id.eq_ignore_ascii_case(digits)
+                .then_some(((round, attempt, board), name))
         })
         .collect();
     reports.sort();

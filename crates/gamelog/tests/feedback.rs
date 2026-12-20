@@ -409,6 +409,39 @@ fn section_10_14_the_files_of_a_match() {
     remove_folders(&folders);
 }
 
+/// Sections 10.14 and 13.3 (Q390): a match file whose name has the 8 digits
+/// in capital letters, as a renamed file can, is that match's file to the
+/// feedback form as it is to the Replays screen and the clean-up; a name
+/// that only begins and ends like one is not.
+#[test]
+fn section_13_3_the_offer_reads_a_match_file_name_in_either_letter_case() {
+    let folders = temp_folders("offer-letter-case");
+    create(&folders);
+    let today = today_days();
+    let scope = OfferScope::Match {
+        match_id: match_id(),
+        file: None,
+    };
+    let loose = format!("match-{}-junk-0a010203.mgm", compact_date(today));
+    fs::write(folders.matches.join(&loose), match_file(match_id(), &[2])).unwrap();
+    let offered = offer(&folders, "main", &scope, SystemTime::now());
+    assert_eq!(names(&offered), Vec::<String>::new());
+
+    let capitals = format!("match-{}-000000-0A010203.mgm", compact_date(today));
+    fs::write(
+        folders.matches.join(&capitals),
+        match_file(match_id(), &[2]),
+    )
+    .unwrap();
+    let offered = offer(&folders, "main", &scope, SystemTime::now());
+    assert_eq!(names(&offered), vec![capitals.clone()]);
+    assert_eq!(offered.last_round, Some(2));
+    let recent = offer(&folders, "main", &OfferScope::Recent, SystemTime::now());
+    assert_eq!(names(&recent), vec![capitals]);
+    assert_eq!(recent.match_id, Some(match_id()));
+    remove_folders(&folders);
+}
+
 /// Section 10.14: a match's file may be in `matches/kept/`; a match with no
 /// file yet offers today's logs; a replayed file is offered from where it
 /// is.

@@ -869,25 +869,79 @@ pub(crate) mod names {
         )
     }
 
-    /// The parts of a match file's name, `match-YYYYMMDD-HHMMSS-XXXXXXXX.mgm`:
-    /// the date, the time and the 8 digits of the match ID. `None` for a
-    /// name of any other form.
-    pub(crate) fn match_file_parts(name: &str) -> Option<(&str, &str, &str)> {
-        let stem = name.strip_prefix("match-")?.strip_suffix(".mgm")?;
-        let mut parts = stem.split('-');
-        let (date, time, id) = (parts.next()?, parts.next()?, parts.next()?);
-        let well_formed = parts.next().is_none()
-            && date.len() == 8
-            && time.len() == 6
-            && is_digits(date)
-            && is_digits(time)
-            && is_short_id(id);
-        well_formed.then_some((date, time, id))
+    /// A match file's name taken apart (SPECS.md section 13.3, Q390). This
+    /// is the one rule for which names are a match file's: `match-`, the 8
+    /// digits of a date, `-`, the 6 digits of a time of day, `-`, 8
+    /// hexadecimal digits in either letter case, and `.mgm`. The clean-up
+    /// of `matches/`, the Replays screen, the feedback form's offer and
+    /// "Save match file" all read a name through it.
+    #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+    pub struct MatchFileName<'a> {
+        date: &'a str,
+        time: &'a str,
+        id: &'a str,
+    }
+
+    impl<'a> MatchFileName<'a> {
+        /// The parts of `name`; `None` for a name of any other form.
+        pub fn parse(name: &'a str) -> Option<MatchFileName<'a>> {
+            let stem = name.strip_prefix("match-")?.strip_suffix(".mgm")?;
+            let mut parts = stem.split('-');
+            let (date, time, id) = (parts.next()?, parts.next()?, parts.next()?);
+            let parsed = MatchFileName { date, time, id };
+            let well_formed = parts.next().is_none()
+                && clock::parse_compact_date(date).is_some()
+                && time.len() == 6
+                && is_digits(time)
+                && is_short_id(id);
+            let [_, _, _, hour, minute, second] = well_formed.then(|| parsed.start())?;
+            (hour < 24 && minute < 60 && second < 60).then_some(parsed)
+        }
+
+        /// The UTC start time the name gives: year, month, day, hour,
+        /// minute and second, a real date and time of day.
+        pub fn start(&self) -> [u32; 6] {
+            let number = |text: &str, from: usize, to: usize| {
+                text.get(from..to)
+                    .and_then(|digits| digits.parse().ok())
+                    .unwrap_or(0)
+            };
+            let (date, time) = (self.date, self.time);
+            [
+                number(date, 0, 4),
+                number(date, 4, 6),
+                number(date, 6, 8),
+                number(time, 0, 2),
+                number(time, 2, 4),
+                number(time, 4, 6),
+            ]
+        }
+
+        /// The `YYYYMMDD` of the name.
+        pub(crate) fn date(&self) -> &'a str {
+            self.date
+        }
+
+        /// The 8 digits of the match ID, as the name has them.
+        pub fn short_id(&self) -> &'a str {
+            self.id
+        }
+
+        /// Whether the name's 8 digits are `digits`, the first 8
+        /// hexadecimal digits of a match ID, in either letter case.
+        pub fn has_short_id(&self, digits: &str) -> bool {
+            self.id.eq_ignore_ascii_case(digits)
+        }
+
+        /// Whether the name is one of the match `match_id`.
+        pub fn is_of(&self, match_id: &MatchId) -> bool {
+            self.has_short_id(&match_id.short_hex())
+        }
     }
 
     /// Whether a name has the form of a match file's name.
     pub(crate) fn is_match_file_name(name: &str) -> bool {
-        match_file_parts(name).is_some()
+        MatchFileName::parse(name).is_some()
     }
 }
 
@@ -1394,10 +1448,47 @@ mod tests {
             "match-2026121-123456-abcd0123.mgm",
             "match-20261210-123456-abcd0123-x.mgm",
             "match-20261210-12345x-abcd0123.mgm",
+            "match-20261210-123456-abcd012g.mgm",
+            "match-20261310-123456-abcd0123.mgm",
+            "match-20260230-123456-abcd0123.mgm",
+            "match-20261210-243456-abcd0123.mgm",
+            "match-20261210-126056-abcd0123.mgm",
+            "match-20261210-123460-abcd0123.mgm",
+            "match--0261210-123456-abcd0123.mgm",
+            "match-20261210-+23456-abcd0123.mgm",
+            "Match-20261210-123456-abcd0123.mgm",
+            "match-20261210-123456-abcd0123.MGM",
+            "../match-20261210-123456-abcd0123.mgm",
             "notes.mgm",
         ] {
             assert!(!names::is_match_file_name(other), "{other}");
         }
+    }
+
+    /// Section 13.3 (Q390): one rule for a match file's name, with the 8
+    /// digits of the match ID in either letter case.
+    #[test]
+    fn section_13_3_a_match_file_name_is_read_in_either_letter_case() {
+        let mut id = [0x77; 16];
+        id[..4].copy_from_slice(&[0xab, 0xcd, 0x01, 0x23]);
+        let id = MatchId(id);
+        for name in [
+            "match-20261210-123456-abcd0123.mgm",
+            "match-20261210-123456-ABCD0123.mgm",
+            "match-20261210-123456-aBcD0123.mgm",
+        ] {
+            let parsed = names::MatchFileName::parse(name).expect(name);
+            assert_eq!(parsed.start(), [2026, 12, 10, 12, 34, 56], "{name}");
+            assert!(parsed.is_of(&id), "{name}");
+            assert!(parsed.has_short_id("ABCD0123"), "{name}");
+            assert!(!parsed.has_short_id("abcd0124"), "{name}");
+            assert!(!parsed.is_of(&MatchId([0x77; 16])), "{name}");
+        }
+        let last = names::MatchFileName::parse("match-20240229-235959-00000000.mgm");
+        assert_eq!(
+            last.map(|name| name.start()),
+            Some([2024, 2, 29, 23, 59, 59])
+        );
     }
 
     #[test]
