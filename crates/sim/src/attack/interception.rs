@@ -1,6 +1,6 @@
 //! Tick step 5: interception (SPECS.md rule R8.7).
 
-use super::{Blow, attack_interval, attacks_per_second, deal_damage};
+use super::{Blow, deal_damage, pay_cooldown};
 use crate::data::{ProjectileKind, Tech, UnitKind};
 use crate::field::has_line_of_sight;
 use crate::num::{Fx, ProjectileId, TeamId, Vec2, dist_sq, within};
@@ -59,8 +59,7 @@ pub(crate) fn intercept_rockets(state: &mut BattleState, frame: &mut TickFrame) 
         state
             .projectiles
             .retain(|projectile| projectile.id != rocket.id);
-        let interval = attack_interval(attacks_per_second(state, &interceptor));
-        state.units[index].cooldown += interval;
+        pay_cooldown(state, index);
         frame.intercepted.push(interceptor.id);
         frame.events.push(BattleEvent::RocketIntercepted {
             interceptor: interceptor.id,

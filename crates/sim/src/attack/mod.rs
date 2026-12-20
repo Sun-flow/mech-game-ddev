@@ -17,6 +17,5 @@ pub(crate) use damage::deal_damage;
 pub(crate) use instant::shoot_instantly;
 pub(crate) use interception::intercept_rockets;
 pub(crate) use launch::create_projectile;
-pub(crate) use rate::attack_interval;
-pub(crate) use rate::attacks_per_second;
+pub(crate) use rate::pay_cooldown;
 pub(crate) use timers::count_down_timers;

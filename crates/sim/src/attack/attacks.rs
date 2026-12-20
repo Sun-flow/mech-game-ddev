@@ -1,8 +1,6 @@
 //! Tick step 6: attacks (SPECS.md rule R8.11).
 
-use super::{
-    Blow, attack_interval, attacks_per_second, create_projectile, deal_damage, shoot_instantly,
-};
+use super::{Blow, create_projectile, deal_damage, pay_cooldown, shoot_instantly};
 use crate::data::{Tech, UnitKind, rule_constants};
 use crate::field::has_line_of_sight;
 use crate::ground::{launch_canisters, units_to_pick_from};
@@ -112,8 +110,7 @@ fn can_attack_its_target(state: &BattleState, unit: &Unit) -> bool {
 /// R8.11, then its canisters. Sub-steps 2 to 4 do not apply to it.
 fn launch(state: &mut BattleState, frame: &mut TickFrame, attacker: Attacker, picks: &[usize]) {
     let index = attacker.index;
-    let interval = attack_interval(attacks_per_second(state, &state.units[index]));
-    state.units[index].cooldown += interval;
+    pay_cooldown(state, index);
     let (from, to) = attacker.picks;
     launch_canisters(state, frame, index, &picks[from..to]);
 }
@@ -128,8 +125,7 @@ fn attack(
     let index = attacker.index;
     // 1. The cooldown, at the rate the unit has now.
     if attacker.pays_cooldown {
-        let interval = attack_interval(attacks_per_second(state, &state.units[index]));
-        state.units[index].cooldown += interval;
+        pay_cooldown(state, index);
     }
     // 2. The damage.
     let damage = attack_damage(state, frame, index, nearby);

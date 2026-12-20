@@ -14,7 +14,7 @@ pub(crate) fn entrench_stacks(unit: &Unit) -> u32 {
 /// Section 8.5, "attack rate": a unit's attacks per second at the moment it
 /// attacks: its stat, changed by Berserker rage, Entrench and Expendable, in
 /// that order.
-pub(crate) fn attacks_per_second(state: &BattleState, unit: &Unit) -> Fx {
+fn attacks_per_second(state: &BattleState, unit: &Unit) -> Fx {
     let constants = rule_constants();
     let stats = state.stats_of(unit);
     let mut rate = stats.attacks_per_second;
@@ -54,7 +54,7 @@ fn with_stacks(rate: Fx, per_stack: Ratio, stacks: u32) -> Fx {
 
 /// Section 8.5: the attack interval for a rate: `(30 << 32) / raw rate` in
 /// `i64`, truncated; a raw `Fx` number of ticks. The rate is above zero.
-pub(crate) fn attack_interval(attacks_per_second: Fx) -> Fx {
+fn attack_interval(attacks_per_second: Fx) -> Fx {
     let rate = i64::from(attacks_per_second.raw());
     if rate <= 0 {
         // No rule produces such a rate; a unit that had one would never
@@ -63,6 +63,14 @@ pub(crate) fn attack_interval(attacks_per_second: Fx) -> Fx {
     }
     let ticks = i64::from(rule_constants().ticks_per_second);
     Fx::saturating_from_raw((ticks << (2 * Fx::FRACTION_BITS)) / rate)
+}
+
+/// R8.11, sub-step 1, and R8.7: the unit at `index` pays for an attack, a
+/// launch or an interception: its cooldown rises by the attack interval at
+/// the rate the unit has now. Steps 5 and 6 call it.
+pub(crate) fn pay_cooldown(state: &mut BattleState, index: usize) {
+    let interval = attack_interval(attacks_per_second(state, &state.units[index]));
+    state.units[index].cooldown += interval;
 }
 
 #[cfg(test)]
