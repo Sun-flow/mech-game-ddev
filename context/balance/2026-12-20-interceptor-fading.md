@@ -11,7 +11,7 @@
   `interceptor-v-artillery` 100% with 32% lost (19% before).
   The Interceptor's worth 1.2 and 1.4 per 100 gold (2.0 and 2.0); the Artillery's -0.7 and 0.1 (-1.2 and -0.4).
   The counter suite meets 20 of 21 bands (19 before); `melee-v-shield` still misses (Q406).
-  The numbers are those of the scratch run she chose from; the check's new band is a reading she has not confirmed.
+  These equal the scratch run she chose from; the check's new band is a reading she has not confirmed.
 
 | Effect | Value |
 | --- | --- |
