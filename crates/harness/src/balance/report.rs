@@ -1,4 +1,4 @@
-//! Turning battle results into tables: per matchup, per kind, the 13 x 13
+//! Turning battle results into tables: per matchup, per kind, the kind by kind
 //! grids and the tech table. Every value is a whole number or a code.
 
 use std::fmt::Write as _;
@@ -202,14 +202,17 @@ fn matchup_table(out: &mut String, suite: &Suite, summaries: &[MatchupSummary]) 
     table.write_to(out);
 }
 
-/// The 13 x 13 grids of the `matrix` suite: the row kind's win percentage
+/// The kind by kind grids of the `matrix` suite: the row kind's win percentage
 /// against the column kind, and the verdict codes.
 fn grids(out: &mut String, suite: &Suite, summaries: &[MatchupSummary]) {
     let n = UnitKind::COUNT;
     let mut win = vec![vec![50u32; n]; n];
     let mut code = vec![vec!["E".to_string(); n]; n];
     for (m, s) in suite.matchups.iter().zip(summaries) {
-        let (Some(&(a, _)), Some(&(b, _))) = (m.a.packs.first(), m.b.packs.first()) else {
+        let (Some(a), Some(b)) = (
+            m.a.packs.first().map(|packs| packs.kind),
+            m.b.packs.first().map(|packs| packs.kind),
+        ) else {
             continue;
         };
         let (a, b) = (a as usize, b as usize);

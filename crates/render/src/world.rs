@@ -76,8 +76,7 @@ impl WorldPainter {
     /// debug views that are on. With no world in `input` it draws nothing.
     /// It reads the simulation's values and never changes them (CA4).
     pub fn draw(&mut self, renderer: &Renderer, frame: &mut Frame, input: &FrameInput<'_>) {
-        let texture = frame.target.texture();
-        let surface = [texture.width(), texture.height()];
+        let surface = frame.size();
         let list = paint(
             input,
             surface,

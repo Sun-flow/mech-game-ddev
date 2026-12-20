@@ -94,6 +94,24 @@ fn section_10_4_the_detail_line() {
     assert!(detail(UnitKind::Chaff).contains("Pack of 18   ·   100 gold"));
 }
 
+/// Section 10.4 (A159): "A kind whose damage is 0, the Seeder, shows a
+/// dash, "-", where its damage would stand, as in the info box"; every
+/// other kind's damage is its number.
+#[test]
+fn a159_the_seeders_damage_is_a_dash_in_the_detail_line() {
+    assert_eq!(
+        detail(UnitKind::Seeder),
+        "Support, canister, splash   ·   HP 900   ·   Damage -   ·   Range 220   ·   \
+         0.25 attacks per second   ·   Pack of 2   ·   200 gold"
+    );
+    assert!(TEXT.contains(&DETAIL_NO_DAMAGE));
+    for kind in UnitKind::ALL {
+        let dash = detail(kind).contains("Damage -");
+        assert_eq!(dash, kind == UnitKind::Seeder, "{}", kind.name());
+        assert!(!detail(kind).contains("Damage 0"), "{}", kind.name());
+    }
+}
+
 /// Every kind has a name of its own.
 #[test]
 fn every_kind_is_named() {

@@ -44,8 +44,8 @@ use session::match_flow::{
 };
 use sim::rules::{
     MatchDecision, MatchState, RoundResult, apply_bans, apply_plan, apply_round_result,
-    begin_round, match_decision, new_match_with, put_out, record_experience, round_result,
-    validate_ban_list_up_to,
+    begin_round, level_threshold, match_decision, new_match_with, put_out, record_experience,
+    round_result, validate_ban_list_up_to,
 };
 use sim::state::{BattleStatus, TickFrame, create_battle, step};
 use sim::{BattleState, LayoutId, Slot, TeamId, WallLayoutId};
@@ -58,6 +58,9 @@ pub struct Replay {
     pub lines: String,
     /// One sentence per difference, in the order found.
     pub differences: Vec<String>,
+    /// The output of `xp` (section 13.5): one line per placed pack after
+    /// each round that counted, each with its line ending.
+    pub xp: String,
 }
 
 /// The match file cannot be replayed to its end: its rounds do not follow
@@ -66,12 +69,15 @@ pub struct CannotReplay {
     /// The lines of `run` for the part that could be replayed: every line
     /// before the round that does not follow, and no `end` line.
     pub lines: String,
+    /// The `xp` lines of that part.
+    pub xp: String,
 }
 
 /// Replays `file` from `Start` to its last round.
 pub fn replay(file: &MatchFile) -> Result<Replay, CannotReplay> {
     let nothing_replayed = || CannotReplay {
         lines: String::new(),
+        xp: String::new(),
     };
     let layout = LayoutId::from_number(file.layout).ok_or_else(nothing_replayed)?;
     if file.walls_in_use > WallLayoutId::MAX {
@@ -93,6 +99,7 @@ pub fn replay(file: &MatchFile) -> Result<Replay, CannotReplay> {
         if !replaying.round(file_round) {
             return Err(CannotReplay {
                 lines: replaying.out.lines,
+                xp: replaying.out.xp,
             });
         }
     }
@@ -403,6 +410,7 @@ impl Replaying<'_> {
                     record_experience(&mut self.state, &counted);
                 }
             }
+            self.xp_lines(round);
             self.remember_for_the_ai(&ended);
         }
         // The attempt's own line: the result of the one battle, with the
@@ -421,6 +429,28 @@ impl Replaying<'_> {
                 }
             }
             _ => self.round_line(round, attempt.attempt, tick, &digest),
+        }
+    }
+
+    /// Section 13.5, `mech-harness xp`: for a round that counted, "each
+    /// placed pack, one line `xp ROUND SLOT PACK KIND LEVEL XP THRESHOLD`
+    /// with the values after that round's battle, in slot and purchase
+    /// order; PACK is the pack's first unit ID". KIND is the kind's name in
+    /// lower case, as the event log writes it (section 13.2); THRESHOLD is
+    /// the experience the pack needs for its next level (R17.10).
+    fn xp_lines(&mut self, round: u32) {
+        for player in &self.state.players {
+            for placed in &player.packs {
+                self.out.xp.push_str(&format!(
+                    "xp {round} {} {} {} {} {} {}\n",
+                    player.slot.0,
+                    placed.first_unit_id.0,
+                    placed.kind.name().to_lowercase(),
+                    placed.level,
+                    placed.xp,
+                    level_threshold(placed.kind, placed.level),
+                ));
+            }
         }
     }
 

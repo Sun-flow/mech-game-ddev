@@ -5,7 +5,7 @@ use serde_json::Value;
 use sim::data::{pack, techs_for};
 use sim::{Rng, Tech, UnitKind};
 
-use super::army::{Side, kind_named, tech_named, tech_price};
+use super::army::{Packs, Side, kind_named, tech_named, tech_price};
 
 /// What a matchup is expected to give, from side A's point of view; every
 /// bound is optional.
@@ -96,9 +96,11 @@ pub struct TechCase {
 }
 
 /// The reference armies of the `techs` suite, 1,000 gold each: a line of
-/// tanks and shooters, a swarm with melee, and a siege line with rockets
-/// (so that techs against rockets have something to answer).
-pub const REFERENCES: [(&str, &[(UnitKind, u32)]); 3] = [
+/// tanks and shooters, a swarm with melee, a siege line with rockets (so
+/// that techs against rockets have something to answer), and a slow melee
+/// army that must cross the ground to fight (so that the Seeder's techs
+/// have someone standing on it).
+pub const REFERENCES: [(&str, &[(UnitKind, u32)]); 4] = [
     (
         "line",
         &[
@@ -116,6 +118,7 @@ pub const REFERENCES: [(&str, &[(UnitKind, u32)]); 3] = [
         ],
     ),
     ("siege", &[(UnitKind::Dragoon, 2), (UnitKind::Artillery, 2)]),
+    ("melee", &[(UnitKind::Sentinel, 2), (UnitKind::Bruiser, 3)]),
 ];
 
 /// A suite: matchups, and how each is run.
@@ -130,7 +133,8 @@ pub struct Suite {
     pub walls: Vec<u8>,
     /// The matchups.
     pub matchups: Vec<Matchup>,
-    /// Whether the report shows the 13 x 13 grids (the `matrix` suite).
+    /// Whether the report shows the grids of kind against kind (the
+    /// `matrix` suite).
     pub grid: bool,
     /// Whether the report fits each kind's worth per 100 gold to the
     /// results (the `mixes` suite).
@@ -293,7 +297,7 @@ pub fn random_army(budget: u32, seed: u64) -> Side {
         tries += 1;
         if rng.next_u64().is_multiple_of(4) && !side.packs.is_empty() {
             let pick = usize::try_from(rng.next_u64() % side.packs.len() as u64).unwrap_or(0);
-            let kind = side.packs[pick].0;
+            let kind = side.packs[pick].kind;
             let owned: Vec<Tech> = side
                 .techs
                 .iter()
@@ -313,15 +317,16 @@ pub fn random_army(budget: u32, seed: u64) -> Side {
             }
             continue;
         }
-        let kind = UnitKind::ALL[usize::try_from(rng.next_u64() % 13).unwrap_or(0)];
+        let kinds = UnitKind::ALL.len() as u64;
+        let kind = UnitKind::ALL[usize::try_from(rng.next_u64() % kinds).unwrap_or(0)];
         let cost = pack(kind).cost;
         if cost > gold {
             continue;
         }
         gold -= cost;
-        match side.packs.iter_mut().find(|(k, _)| *k == kind) {
-            Some(entry) => entry.1 += 1,
-            None => side.packs.push((kind, 1)),
+        match side.packs.iter_mut().find(|packs| packs.kind == kind) {
+            Some(packs) => packs.count += 1,
+            None => side.packs.push(Packs::plain(kind, 1)),
         }
     }
     side
@@ -396,32 +401,36 @@ pub fn from_json(text: &str) -> Result<Suite, String> {
     Ok(Suite::plain(name, seeds, walls, matchups))
 }
 
-/// A side: `{"packs": [["Kind", count], ...], "techs": [["Kind", "tech_id"], ...],
+/// A side: `{"packs": [...], "techs": [["Kind", "tech_id"], ...],
 /// "lines": [["Kind", line], ...]}`; a line is 0 (front) to 2 (back).
+///
+/// An item of `packs` is `["Kind", count]`, or, for packs above level 1
+/// or on the flank, `{"kind": "Kind", "count": count, "level": N,
+/// "flank": true}`, where `count` (1 when left out), `level` (1) and
+/// `flank` (false) are optional (section 13.5).
 fn side_from_json(value: &Value) -> Result<Side, String> {
-    let pairs = |key: &str| -> Result<Vec<(String, Value)>, String> {
+    let items = |key: &str| -> Result<Vec<Value>, String> {
         match value.get(key) {
             None => Ok(Vec::new()),
             Some(list) => list
                 .as_array()
-                .ok_or_else(|| format!("\"{key}\" is not a list"))?
-                .iter()
-                .map(|pair| match pair.as_array().map(Vec::as_slice) {
-                    Some([Value::String(first), second]) => Ok((first.clone(), second.clone())),
-                    _ => Err(format!("an item of \"{key}\" is not a pair")),
-                })
-                .collect(),
+                .cloned()
+                .ok_or_else(|| format!("\"{key}\" is not a list")),
         }
+    };
+    let pairs = |key: &str| -> Result<Vec<(String, Value)>, String> {
+        items(key)?
+            .iter()
+            .map(|pair| match pair.as_array().map(Vec::as_slice) {
+                Some([Value::String(first), second]) => Ok((first.clone(), second.clone())),
+                _ => Err(format!("an item of \"{key}\" is not a pair")),
+            })
+            .collect()
     };
     let kind_of = |name: &str| kind_named(name).ok_or_else(|| format!("no kind \"{name}\""));
     let mut side = Side::default();
-    for (name, count) in pairs("packs")? {
-        let kind = kind_of(&name)?;
-        let count = count
-            .as_u64()
-            .and_then(|c| u32::try_from(c).ok())
-            .ok_or_else(|| format!("the count of {name} is not a number"))?;
-        side.packs.push((kind, count));
+    for item in items("packs")? {
+        side.packs.push(packs_from_json(&item)?);
     }
     for (name, line) in pairs("lines")? {
         let kind = kind_of(&name)?;
@@ -443,6 +452,62 @@ fn side_from_json(value: &Value) -> Result<Side, String> {
     Ok(side)
 }
 
+/// The highest level a pack of a suite file may have: far above what a
+/// match reaches, and low enough that no stat or cost overflows.
+const HIGHEST_LEVEL: u64 = 9;
+
+/// One item of a side's `packs` (see [`side_from_json`]).
+fn packs_from_json(item: &Value) -> Result<Packs, String> {
+    let kind_of = |name: &str| kind_named(name).ok_or_else(|| format!("no kind \"{name}\""));
+    let count_of = |name: &str, count: &Value| {
+        count
+            .as_u64()
+            .and_then(|c| u32::try_from(c).ok())
+            .ok_or_else(|| format!("the count of {name} is not a number"))
+    };
+    if let Some([Value::String(name), count]) = item.as_array().map(Vec::as_slice) {
+        return Ok(Packs::plain(kind_of(name)?, count_of(name, count)?));
+    }
+    let not_a_pack = || "an item of \"packs\" is not a pair or a pack".to_string();
+    let fields = item.as_object().ok_or_else(not_a_pack)?;
+    let name = fields
+        .get("kind")
+        .and_then(Value::as_str)
+        .ok_or_else(not_a_pack)?;
+    if let Some(unknown) = fields
+        .keys()
+        .find(|key| !["kind", "count", "level", "flank"].contains(&key.as_str()))
+    {
+        return Err(format!(
+            "a pack of {name} has an unknown field \"{unknown}\""
+        ));
+    }
+    let count = match fields.get("count") {
+        Some(count) => count_of(name, count)?,
+        None => 1,
+    };
+    let level = match fields.get("level") {
+        Some(level) => level
+            .as_u64()
+            .filter(|level| (1..=HIGHEST_LEVEL).contains(level))
+            .and_then(|level| u32::try_from(level).ok())
+            .ok_or_else(|| format!("the level of {name} is not 1 to {HIGHEST_LEVEL}"))?,
+        None => 1,
+    };
+    let flank = match fields.get("flank") {
+        Some(flank) => flank
+            .as_bool()
+            .ok_or_else(|| format!("the flank of {name} is not true or false"))?,
+        None => false,
+    };
+    Ok(Packs {
+        kind: kind_of(name)?,
+        count,
+        level,
+        flank,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -459,7 +524,7 @@ mod tests {
         assert_eq!(suite.walls, vec![0, 3]);
         let m = &suite.matchups[0];
         assert_eq!(m.a.techs, vec![(UnitKind::Artillery, Tech::BlastRadius)]);
-        assert_eq!(m.b.packs, vec![(UnitKind::Chaff, 6)]);
+        assert_eq!(m.b.packs, vec![Packs::plain(UnitKind::Chaff, 6)]);
         assert_eq!(m.expect.a_win_min, Some(80));
         assert_eq!(m.expect.code(), "W80-");
     }
@@ -482,5 +547,102 @@ mod tests {
             assert!(side.cost() <= 2_000, "{}", side.label());
             assert!(side.cost() >= 1_900, "{}", side.label());
         }
+    }
+
+    /// Section 13.5: "a pack in a suite file may carry `"level": N`" and
+    /// "may stand on a flank".
+    #[test]
+    fn section_13_5_a_pack_of_a_suite_file_may_carry_a_level_and_stand_on_a_flank() {
+        let suite = from_json(
+            r#"{"name": "t", "matchups": [{"id": "x",
+                "a": {"packs": [["Sentinel", 2],
+                                {"kind": "Berserker", "count": 3, "flank": true},
+                                {"kind": "echo", "level": 2}]},
+                "b": {"packs": [{"kind": "Chaff", "count": 6, "level": 3, "flank": false}]}}]}"#,
+        )
+        .expect("valid");
+        let m = &suite.matchups[0];
+        assert_eq!(
+            m.a.packs,
+            vec![
+                Packs::plain(UnitKind::Sentinel, 2),
+                Packs {
+                    flank: true,
+                    ..Packs::plain(UnitKind::Berserker, 3)
+                },
+                Packs {
+                    level: 2,
+                    ..Packs::plain(UnitKind::Echo, 1)
+                },
+            ]
+        );
+        assert_eq!(
+            m.b.packs,
+            vec![Packs {
+                level: 3,
+                ..Packs::plain(UnitKind::Chaff, 6)
+            }]
+        );
+        assert_eq!(m.a.cost(), 400 + 600 + 400);
+        assert_eq!(m.b.cost(), 1_800);
+    }
+
+    #[test]
+    fn a_pack_with_a_bad_level_flank_or_field_is_refused() {
+        for (pack, word) in [
+            (r#"{"kind": "Chaff", "level": 0}"#, "level"),
+            (r#"{"kind": "Chaff", "level": 10}"#, "level"),
+            (r#"{"kind": "Chaff", "level": "2"}"#, "level"),
+            (r#"{"kind": "Chaff", "flank": 1}"#, "flank"),
+            (r#"{"kind": "Chaff", "lvl": 2}"#, "unknown field"),
+            (r#"{"count": 2}"#, "not a pair or a pack"),
+            (r#"{"kind": "Nobody"}"#, "no kind"),
+            (r#"["Chaff"]"#, "not a pair or a pack"),
+        ] {
+            let text = format!(
+                r#"{{"name": "t", "matchups": [{{"id": "x",
+                    "a": {{"packs": [{pack}]}}, "b": {{"packs": [["Chaff", 1]]}}}}]}}"#
+            );
+            let error = from_json(&text).expect_err("refused");
+            assert!(error.contains(word), "{pack}: {error}");
+        }
+    }
+
+    /// Section 13.5: the `techs` suite runs every kind, the Echo and the
+    /// Seeder included, against four reference armies of 1,000 gold, the
+    /// fourth a slow melee army for the Seeder's ground.
+    #[test]
+    fn section_13_5_techs_has_a_slow_melee_reference_and_every_kind() {
+        assert_eq!(REFERENCES.len(), 4);
+        for (name, packs) in REFERENCES {
+            assert_eq!(Side::of_packs(packs.to_vec()).cost(), 1_000, "{name}");
+        }
+        let (name, melee) = REFERENCES[3];
+        assert_eq!(name, "melee");
+        assert_eq!(melee, [(UnitKind::Sentinel, 2), (UnitKind::Bruiser, 3)]);
+        let suite = techs(1, vec![0]);
+        for kind in UnitKind::ALL {
+            for tech in techs_for(kind) {
+                for (name, _) in REFERENCES {
+                    let id = format!("{}:{}-v-{name}", kind.name(), tech.identifier());
+                    assert!(suite.matchups.iter().any(|m| m.id == id), "{id}");
+                }
+            }
+        }
+    }
+
+    /// Section 13.5: `matrix` is each kind against each kind, and the
+    /// random armies of `mixes` draw from every kind.
+    #[test]
+    fn section_13_5_matrix_and_mixes_field_all_fifteen_kinds() {
+        let n = UnitKind::ALL.len();
+        assert_eq!(matrix(1_200, 1, vec![0]).matchups.len(), n * (n + 1) / 2);
+        let mut seen = [false; UnitKind::COUNT];
+        for seed in 0..200 {
+            for packs in &random_army(2_000, seed).packs {
+                seen[packs.kind as usize] = true;
+            }
+        }
+        assert_eq!(seen, [true; UnitKind::COUNT]);
     }
 }

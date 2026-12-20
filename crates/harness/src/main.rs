@@ -30,6 +30,7 @@ const USAGE: &str = "\
 usage:
   mech-harness run FILE                    replay a match file and print its digests and results
   mech-harness verify FILE                 replay a match file and check it against what it recorded
+  mech-harness xp FILE                     replay a match file and print each pack's level and experience
   mech-harness compare REPORT_A REPORT_B   name where two mismatch reports first differ
   mech-harness report-match REPORT --out FILE
                                            write out the match file a mismatch report holds
@@ -37,9 +38,9 @@ usage:
   mech-harness scenario NAME               run a golden scenario and print its digests
   mech-harness scenario --list             print the names of the golden scenarios
   mech-harness play --seed N --rounds R --builder A --builder B --out FILE [--layout L]
-                                           play a match of AI players (A and B: random or
-                                           counter; L: duel, ffa-4 or rr-8) and write its
-                                           match file
+      [--starting-gold G]                  play a match of AI players (A and B: random or
+                                           counter; L: duel, ffa-4 or rr-8; G: 0, 100 or
+                                           200) and write its match file
   mech-harness balance SUITE [--seeds N] [--budget G] [--walls W] [--csv FILE]
                                            run a balance suite (matrix, techs, mixes or a
                                            JSON file) of headless battles and print its tables
@@ -61,6 +62,7 @@ fn main() -> ExitCode {
         Some((command, rest)) => match command.as_str() {
             "run" => run::run_command(rest),
             "verify" => run::verify_command(rest),
+            "xp" => run::xp_command(rest),
             "compare" => compare::compare_command(rest),
             "report-match" => report_match::report_match_command(rest),
             "feedback" => feedback::feedback_command(rest),

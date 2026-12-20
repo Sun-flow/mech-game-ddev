@@ -129,11 +129,7 @@ fn create_pack_units(owner: &BattlePlayer, placed: &PlacedPack, units: &mut Vec<
 /// column c, n = r x columns + c), which gets the ID `first_unit_id + n`.
 pub fn pack_unit_positions(kind: UnitKind, centre: Vec2, rotated: bool) -> Vec<Vec2> {
     let row = pack(kind);
-    let (rows, columns) = if rotated {
-        (row.columns, row.rows)
-    } else {
-        (row.rows, row.columns)
-    };
+    let (rows, columns) = row.grid(rotated);
     // (i - (count - 1) / 2) x spacing, as the exact fraction
     // spacing x (2 i - (count - 1)) / 2. Every spacing is a multiple of 2.5,
     // so the halves are exact in `Fx`.

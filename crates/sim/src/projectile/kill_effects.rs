@@ -1,6 +1,6 @@
 //! Tick step 8: kill effects (SPECS.md rule R8.10).
 
-use crate::attack::{Blow, deal_damage};
+use crate::attack::{Area, Blow, deal_damage, hit_enemies_around};
 use crate::data::{Tech, UnitKind, pack, rule_constants, scavenge_offsets};
 use crate::num::{Fx, UnitId, Vec2};
 use crate::state::{BattleEvent, BattleState, Death, TickFrame, Unit, confine_position};
@@ -56,11 +56,11 @@ pub(crate) fn process_kill_effects(state: &mut BattleState, frame: &mut TickFram
         let Some(victim) = state.unit(death.victim).cloned() else {
             continue;
         };
-        let victims_owner_has = |tech: Tech| state.has_tech(victim.owner, victim.kind, tech);
         let explodes = victim.kind == UnitKind::Berserker
             && !death.by_death_throes
-            && victims_owner_has(Tech::DeathThroes);
-        let rallies = victim.kind == UnitKind::Chaff && victims_owner_has(Tech::Expendable);
+            && state.unit_has_tech(&victim, Tech::DeathThroes);
+        let rallies =
+            victim.kind == UnitKind::Chaff && state.unit_has_tech(&victim, Tech::Expendable);
 
         // 1. Death Throes.
         if explodes {
@@ -87,25 +87,24 @@ fn death_throes(
     lookup: &mut Lookup,
 ) {
     let constants = rule_constants();
-    frame.events.push(BattleEvent::Splash {
-        pos: victim.pos,
+    let area = Area {
+        team: victim.team,
+        centre: victim.pos,
         radius: constants.death_throes_radius,
-    });
-    lookup.units_within(state, frame, victim.pos, constants.death_throes_radius);
-    for &index in &lookup.found {
-        let other = &state.units[index];
-        if other.team == victim.team {
-            continue;
-        }
+    };
+    // The units spawned earlier in this step are in reach too.
+    lookup.refresh(state, frame);
+    let found = &mut lookup.found;
+    hit_enemies_around(state, frame, area, None, found, |state, frame, other| {
         let blow = Blow {
-            victim: other.id,
+            victim: other,
             attacker: victim.id,
             amount: constants.death_throes_damage,
             ignores_armour: false,
             death_throes: true,
         };
         deal_damage(state, frame, blow);
-    }
+    });
 }
 
 /// R8.10, Expendable: every living Chaff of the owner of `victim` within 40
@@ -146,7 +145,7 @@ fn scavenge(
     };
     if killer.kind != UnitKind::Chaff
         || killer.team == victim.team
-        || !state.has_tech(killer.owner, killer.kind, Tech::Scavenge)
+        || !state.unit_has_tech(&killer, Tech::Scavenge)
     {
         return;
     }
@@ -190,7 +189,7 @@ fn scavenge(
 
 #[cfg(test)]
 mod tests {
-    use super::super::flight::testing::{battle, dead, unit};
+    use super::super::flight::testing::{battle, dead, died, hit, unit};
     use super::*;
     use crate::num::{PackId, Slot, TeamId};
     use crate::state::{BattleStatus, step};
@@ -229,23 +228,6 @@ mod tests {
 
     fn unit_ids(state: &BattleState) -> Vec<u32> {
         state.units.iter().map(|unit| unit.id.0).collect()
-    }
-
-    fn hit(victim: u32, attacker: u32, removed: i32, pos: Vec2) -> BattleEvent {
-        BattleEvent::Hit {
-            victim: UnitId(victim),
-            attacker: UnitId(attacker),
-            removed: whole(removed),
-            pos,
-        }
-    }
-
-    fn died(victim: u32, killer: u32, pos: Vec2) -> BattleEvent {
-        BattleEvent::Died {
-            victim: UnitId(victim),
-            killer: UnitId(killer),
-            pos,
-        }
     }
 
     fn splash(pos: Vec2) -> BattleEvent {

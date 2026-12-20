@@ -1,9 +1,10 @@
 //! Aftershock's delayed blasts (SPECS.md rule R8.8, "Delayed blasts").
 
-use crate::attack::{Blow, deal_damage};
+use super::flight::strike;
+use crate::attack::{Area, Blow, hit_enemies_around};
 use crate::data::{ProjectileKind, Tech, UnitKind, rule_constants};
 use crate::num::Vec2;
-use crate::state::{BattleEvent, BattleState, DelayedBlast, Projectile, TickFrame};
+use crate::state::{BattleState, DelayedBlast, Projectile, TickFrame};
 
 /// R8.8: `projectile` has landed its splash around `centre`, by a hit or at
 /// the end of its flight. If it is a pulse and the owner of its attacker has
@@ -77,37 +78,24 @@ fn go_off(
     blast: &DelayedBlast,
     in_splash: &mut Vec<usize>,
 ) {
-    frame.events.push(BattleEvent::Splash {
-        pos: blast.pos,
+    let area = Area {
+        team: blast.team,
+        centre: blast.pos,
         radius: blast.splash_radius,
-    });
+    };
     // The grid holds the positions after this tick's move, which nothing
     // has changed since, and leaves out a unit that has died (R8.4).
-    frame
-        .grid
-        .units_within(state, blast.pos, blast.splash_radius, in_splash);
-    for &index in in_splash.iter() {
-        let unit = &state.units[index];
-        if unit.team == blast.team {
-            continue;
-        }
-        let victim = unit.id;
-        let blow = Blow {
-            victim,
-            attacker: blast.attacker,
-            amount: blast.damage,
-            ignores_armour: false,
-            death_throes: false,
-        };
-        deal_damage(state, frame, blow);
-        if !blast.slows {
-            continue;
-        }
-        // As for a hit: also when nothing was removed, but not if it died.
-        if let Some(unit) = state.unit_mut(victim).filter(|unit| unit.alive) {
-            unit.slow_ticks = rule_constants().slow_ticks;
-        }
-    }
+    hit_enemies_around(
+        state,
+        frame,
+        area,
+        None,
+        in_splash,
+        |state, frame, victim| {
+            let blow = Blow::new(victim, blast.attacker, blast.damage, false);
+            strike(state, frame, blow, blast.slows);
+        },
+    );
 }
 
 #[cfg(test)]
@@ -117,7 +105,7 @@ mod tests {
     use super::*;
     use crate::data::Tech;
     use crate::num::{Fx, TeamId, UnitId};
-    use crate::state::{BattleStatus, Death, Unit, step};
+    use crate::state::{BattleEvent, BattleStatus, Death, Unit, step};
     use crate::testing::{SLOT_1, frame_of, give_techs, of, point, raw_of, wall, whole};
 
     /// The Echo of player 0 that fires, far from every scene.

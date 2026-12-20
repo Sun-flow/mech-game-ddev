@@ -1,0 +1,29 @@
+# The consolidation pass over the simulation's rule code (Q397)
+
+- Date and who: 2026-12-20, a Claude session in the project thread (Fable) leading three subagents (Fable, medium effort), one per area of `crates/sim`; a second reading of the whole diff by a subagent (Opus, high effort)
+- PR and branch: https://github.com/Sun-flow/mech-game-ddev/pull/160, `claude/project-thread-6xmw86`
+- Input: treemom approved a second consolidation pass, over `crates/sim` only, once the playtest 2 packages were on `main` (Q397, [decision note](../decisions/2026-12-20-refactor-pass-findings.md)); behaviour-preserving, the golden digests must not move
+- Changed: `crates/sim` only, 40 files, 767 lines added and 652 removed; no data value, no re-export of `lib.rs`, no other crate
+  - `state/battle.rs`: `unit_has_tech`, the one question "this unit's owner has this tech", used by attacks, projectiles, grounds and movement; `living_teams`
+  - `attack/area.rs` (new): `hit_enemies_around`, the one loop for every area effect: melee and projectile splash, Flak Burst, the Echo's delayed blast, Death Throes
+  - `attack/`: `pay_cooldown` for an attack, a launch and an interception; `Blow::new`; `strike` and `report_hit`; `evasion.rs` (new) with the one Evasion roll; `nearest.rs` (new) with `nearest_passing` for rockets in sight and barriers touched
+  - `ground/`, `projectile/status.rs`, `attack/timers.rs`: fire and frost of a ground build up with one counter function; poison and burn count down with one
+  - `movement/targeting.rs`: both target searches of R8.3 walk the enemies in reach with one function, each keeping its tie rule
+  - `num/geom.rs`: `cell_along` for the field and the neighbour grid, `cross_raw` and `raw_delta` for `field/sight.rs` and a projectile's approach; `state/confine.rs` reads a wall's rectangle from `grown_wall` and clamps with one `nearest_point_in`
+  - `data/techs.rs`: `techs_for` is made from the rows' `applies_to` column, the second list of it is gone; `data/packs.rs`: `PackRow::extent` and `grid`
+  - `rules/`: `teams_left` answers "none, one or several teams" for the end of a battle (R8.15), the round result (R8.16) and the match decision (R8.30); `PlannedPack::kind`, `pack_box` and `placed`, `PlacedPack::new`, `own_pack_boxes`, `techs_cost`; `state/stats.rs`: `techs_of_kind` is public, a tech's changes for a kind are looked up one way at every level
+  - tests: 3 added (`nearest_passing`); none removed or loosened; test builders for walls and for Hit and Died events are shared
+- Player-facing: none
+- Compatibility: none
+- Verified (Linux, 2026-12-20):
+  - `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`: clean
+  - `cargo test --workspace`: 3,059 passed, 0 failed, 2 ignored; `sim`'s own are 815 in the library (812 before) and 45 in `tests/`
+  - `python3 context/golden_digests.py`: the 1,091 lines match the base's, at the head and after each of the agents' commits that touch rule code
+  - `cargo run --release -p bench`, the base's build and this branch's run in turn five times, the best of each in ms, base then branch: budget 1 1.085, 1.044; budget 2 4.206, 4.302; budget 3 2.059, 2.041; budget 4 0.211, 0.209; budget 10 1.219, 1.230; budget 11 3.265, 3.102; budget 12 9.328, 7.898; budget 13 8.371, 8.290. The runs of one build differ from each other by more than the two builds do
+  - The second reader compared every hunk with the old code and found no difference in behaviour: the same events in the same order, the same generator draws, the same lists from `techs_for` for all 15 kinds, the same integer arithmetic; it confirmed that five small changes of order (the grid refresh in Death Throes, kill experience before the `Hit` event, the interception's cooldown, the Reflective Barrier question, the burn test) cannot be observed
+  - `python3 context/check.py`
+  - Not run: Windows (CI will)
+- Open:
+  - Other crates can now use `rules::own_pack_boxes`, `rules::techs_cost`, `state::techs_of_kind`, `PlayerState::placed_pack` and `PlacedPack::new` in place of their own copies (`session`, `ai`, `ui`, `game`); not done here, as this pass was `crates/sim` only
+  - Ground fire on a unit's own side removes HP with its own code, beside `deal_damage`: the two clamp in a different order, which differs only for a living unit with HP below 0, and no rule makes one
+  - `run_until` was not added: nothing in `sim` outside tests steps a battle in a loop

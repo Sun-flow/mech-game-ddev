@@ -603,16 +603,16 @@ impl View {
             }
         }
         let freed = std::mem::take(&mut textures.free);
+        // The window's size as it is now: under a window manager it can
+        // be ahead of the last resize event, and the surface follows it
+        // here so that this frame is already drawn at the new size.
+        self.renderer.resize(surface_size(self.window.inner_size()));
         let drawn = match self.renderer.begin_frame()? {
             Some(mut frame) => {
                 core.with_world(|input| self.world.draw(&self.renderer, &mut frame, input));
                 mark(Phase::World);
 
-                let size = self.window.inner_size();
-                let screen = egui_wgpu::ScreenDescriptor {
-                    size_in_pixels: [size.width, size.height],
-                    pixels_per_point,
-                };
+                let screen = interface_screen(frame.size(), pixels_per_point);
                 let triangles = self.ctx.tessellate(shapes, pixels_per_point);
                 let extra = self.egui_painter.update_buffers(
                     self.renderer.device(),
@@ -656,6 +656,19 @@ impl View {
             self.egui_painter.free_texture(id);
         }
         Ok(drawn)
+    }
+}
+
+/// The screen the interface's picture is drawn on: the frame's own size
+/// (`Frame::size`), never the window's. A frame's texture can be smaller
+/// than the window: under a window manager the window has its new size
+/// before the event that says so arrives (Borderless applied, section
+/// 10.9), and a clip rectangle of the window's size would then reach
+/// outside the texture.
+fn interface_screen(frame: [u32; 2], pixels_per_point: f32) -> egui_wgpu::ScreenDescriptor {
+    egui_wgpu::ScreenDescriptor {
+        size_in_pixels: frame,
+        pixels_per_point,
     }
 }
 
@@ -782,5 +795,20 @@ fn launch(launch: &Launch) -> Option<Child> {
             tracing::warn!(kind = ?error.kind(), "{what} could not be started");
             None
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A frame whose texture is not the window's size (a window of 1920
+    /// by 1080, a texture still 1280 by 720): the interface is drawn on
+    /// the frame's size, so no clip rectangle reaches outside the texture.
+    #[test]
+    fn the_interface_is_drawn_at_the_frames_size_not_the_windows() {
+        let screen = interface_screen([1280, 720], 1.5);
+        assert_eq!(screen.size_in_pixels, [1280, 720]);
+        assert_eq!(screen.pixels_per_point, 1.5);
     }
 }

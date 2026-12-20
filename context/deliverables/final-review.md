@@ -142,3 +142,15 @@ Linux is a cloud container (4 cores, Xeon, 2.3 GHz), not the reference machine.
 | `play --layout ffa-4` and `rr-8` to the end (seed 7), `verify` | exit 0; `run` twice byte-identical | not run | |
 | Budgets 11 to 13 | ok, not on reference hardware: 1.591 ms, 4.866 ms, 5.118 ms | not run | |
 | AC81 and AC76, every line above | | | not run |
+
+### Results, third milestone
+
+Playtest 2 (`SPECS.md` section 17): package 52, 2026-12-20, Linux cloud container; Windows and AC95 on screen not run.
+
+| Item | Linux |
+| --- | --- |
+| The gate (AC85 to AC94, AC97, AC98) | 3,075 passed, 0 failed |
+| Golden scenarios | older lines match `main`'s; `third-1` new |
+| `play --starting-gold` 0, 100, 200, `verify`, `run` and `xp` twice (AC93) | exit 0; byte-identical |
+| Budgets 1 to 4 and 10 | ok, not on reference hardware |
+| AC96: `balance crates/harness/suites/counters.json` | exit 1: 14 of 20 bands met, the Echo's 4 of 5 |

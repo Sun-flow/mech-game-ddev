@@ -1,6 +1,7 @@
 //! The levels of the stat techs and of Lingering Ground (SPECS.md rule R8.1,
 //! the column "Levels 2 and 3, each"; A150, A159).
 
+use super::techs::changes_for_kind;
 use super::{Stat, StatChange, Tech, UnitKind, ratio, tech_row, whole};
 use crate::num::Fx;
 
@@ -142,10 +143,7 @@ pub(crate) fn changes_at_level(tech: Tech, kind: UnitKind, level: u8) -> &'stati
         1 => tech_row(tech).changes_for(kind),
         _ if level > tech.levels() => &[],
         _ => level_row(tech).map_or(&[], |row| {
-            row.kind_changes
-                .iter()
-                .find(|(of, _)| *of == kind)
-                .map_or(row.changes, |(_, changes)| changes)
+            changes_for_kind(row.changes, row.kind_changes, kind)
         }),
     }
 }

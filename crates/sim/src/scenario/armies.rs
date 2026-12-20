@@ -41,15 +41,9 @@ pub(super) fn own_techs(state: &mut MatchState, slot: Slot, kind: UnitKind, tech
 pub fn place_pack(state: &mut MatchState, slot: Slot, kind: UnitKind, centre: Vec2, rotated: bool) {
     if let Some(player) = state.player_mut(slot) {
         let first_unit_id = UnitId::from_parts(slot, player.next_unit_counter);
-        player.packs.push(PlacedPack {
-            kind,
-            centre,
-            rotated,
-            first_unit_id,
-            round: 1,
-            level: 1,
-            xp: 0,
-        });
+        player
+            .packs
+            .push(PlacedPack::new(kind, centre, rotated, first_unit_id, 1));
         player.next_unit_counter += pack(kind).size;
     }
 }

@@ -2,7 +2,7 @@
 //! (SPECS.md sections 5.1 and 5.4).
 
 use protocol::Message;
-use protocol::message::AiBuilder;
+use protocol::message::{AiBuilder, MatchSettings};
 use sim::LayoutId;
 
 use crate::command::{Command, CommandOwner, Refusal};
@@ -113,7 +113,20 @@ impl Session {
         layout: LayoutId,
         builders: [AiBuilder; 2],
     ) -> Result<(), Refusal> {
-        match_flow::start_ai_only_match(self, layout, builders)
+        let starting_gold = MatchSettings::against_ai_start().starting_gold;
+        self.start_ai_only_match_with(layout, builders, starting_gold)
+    }
+
+    /// Section 13.5, `mech-harness play --starting-gold`: the same with the
+    /// Starting gold setting (R17.13) at `starting_gold`, which the caller
+    /// has checked to be 0, 100 or 200.
+    pub fn start_ai_only_match_with(
+        &mut self,
+        layout: LayoutId,
+        builders: [AiBuilder; 2],
+        starting_gold: u16,
+    ) -> Result<(), Refusal> {
+        match_flow::start_ai_only_match(self, layout, builders, starting_gold)
     }
 
     /// Section 5.4, step 1: an edit of the local player's draft plan. It is
