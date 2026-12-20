@@ -44,19 +44,17 @@ pub(crate) fn count_down_timers(state: &mut BattleState, frame: &mut TickFrame) 
 /// alive or not; a death joins this tick's death list.
 fn damage_over_time(state: &mut BattleState, frame: &mut TickFrame, index: usize) {
     let constants = rule_constants();
-    let every = constants.status_damage_ticks;
 
     let unit = &mut state.units[index];
     let victim = unit.id;
     if unit.poison_ticks > 0 {
-        unit.poison_ticks -= 1;
-        let ticks_left = unit.poison_ticks;
+        let due = counts_down_to_damage(&mut unit.poison_ticks);
         // The damage of the last time is that of the stacks it had.
         let stacks = unit.poison_stacks;
-        if ticks_left == 0 {
+        if unit.poison_ticks == 0 {
             unit.poison_stacks = 0;
         }
-        if ticks_left.is_multiple_of(every) {
+        if due {
             let unit = &state.units[index];
             let attacker = unit.poison_by;
             let per_stack = constants.poison_damage_per_stack;
@@ -71,13 +69,18 @@ fn damage_over_time(state: &mut BattleState, frame: &mut TickFrame, index: usize
     }
 
     let unit = &mut state.units[index];
-    if unit.alive && unit.burn_ticks > 0 {
-        unit.burn_ticks -= 1;
-        if unit.burn_ticks.is_multiple_of(every) {
-            let blow = Blow::new(victim, unit.burn_by, constants.burn_damage, true);
-            deal_damage(state, frame, blow);
-        }
+    if unit.alive && unit.burn_ticks > 0 && counts_down_to_damage(&mut unit.burn_ticks) {
+        let blow = Blow::new(victim, unit.burn_by, constants.burn_damage, true);
+        deal_damage(state, frame, blow);
     }
+}
+
+/// R8.11: one tick of a poison or a burn with time left: `ticks` goes down
+/// by 1, and its damage is due each 15 ticks, counted from its end: when what
+/// is left is a multiple of 15, 0 included.
+fn counts_down_to_damage(ticks: &mut u16) -> bool {
+    *ticks -= 1;
+    ticks.is_multiple_of(rule_constants().status_damage_ticks)
 }
 
 #[cfg(test)]
