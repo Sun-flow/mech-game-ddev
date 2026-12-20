@@ -94,6 +94,33 @@ class HelperTest(unittest.TestCase):
         self.assertEqual(check.expand_ids("see UN1-UN3 and W9, B7.1", pattern),
                          {"UN1", "UN2", "UN3", "W9"})
 
+    def test_a_package_question_is_not_a_definition_of_done_id(self):
+        pattern = check.dod_id_pattern({"P", "UN", "UI", "S"})
+        text = "P5 holds; P52.1 and P52.12 are open in P52.md. See P18. UN3 and S12."
+        self.assertEqual(check.expand_ids(text, pattern), {"P5", "P18", "UN3", "S12"})
+        self.assertEqual(check.expand_ids("P52.1 to P52.12, P54.1-P54.3", pattern), set())
+        self.assertEqual(check.expand_ids("P1 to P3", pattern), {"P1", "P2", "P3"})
+        self.assertEqual(check.expand_ids("P1 to P3.2", pattern), {"P1"})
+        self.assertEqual(check.expand_ids("UI4 is one item, UN1-UN2 two", pattern),
+                         {"UI4", "UN1", "UN2"})
+
+    def test_is_package_question(self):
+        self.assertTrue(check.is_package_question("P52.1"))
+        for other in ("P52", "Q52", "Q52.1", "P52.", "P.1", "AP52.1"):
+            self.assertFalse(check.is_package_question(other))
+
+    def test_id_sort_key_orders_plain_and_dotted_numbers(self):
+        items = ["P52.10", "Q9", "P52.2", "A12", "P7.1", "Q10", "A2"]
+        self.assertEqual(sorted(items, key=check.id_sort_key),
+                         ["A2", "A12", "P7.1", "P52.2", "P52.10", "Q9", "Q10"])
+        self.assertEqual(check.id_sort_key("odd"), ("odd", 0, 0))
+
+    def test_branch_name(self):
+        self.assertEqual(check.branch_name("claude/x", {"GITHUB_HEAD_REF": "claude/y"}), "claude/x")
+        self.assertEqual(check.branch_name("HEAD", {"GITHUB_HEAD_REF": "claude/y"}), "claude/y")
+        self.assertEqual(check.branch_name("HEAD", {"GITHUB_HEAD_REF": ""}), "HEAD")
+        self.assertEqual(check.branch_name("HEAD", {}), "HEAD")
+
     def test_rows_missing_decision(self):
         table = "\n".join([
             "| ID | What | Decision |",
@@ -341,6 +368,12 @@ class ParallelBranchTest(unittest.TestCase):
         text = "## Unreleased\n\nnothing yet here at all\n\n## Unreleased\n"
         self.assertEqual(len(check.union_damage(text)), 1)
 
+    def test_union_damage_finds_a_package_question_twice(self):
+        text = "| # | Answer |\n| --- | --- |\n| P52.1 | one answer to it |\n| P52.1 | another answer |\n"
+        problems = check.union_damage(text)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("P52.1", problems[0])
+
     def test_parse_claims_reads_lists_and_ranges(self):
         work = "# Goal\n\n- Numbers: A135, Q316 to Q318\n- Next action: x\n"
         self.assertEqual(check.parse_claims(work), {"A135", "Q316", "Q317", "Q318"})
@@ -363,9 +396,26 @@ class ParallelBranchTest(unittest.TestCase):
     def test_claim_findings_clean(self):
         self.assertEqual(check.claim_findings({"A5"}, {"b": {"A6"}}, {"A4"}, {"A5"}), ([], []))
 
+    def test_claim_findings_count_a_written_number_like_a_claim(self):
+        failures, warnings = check.claim_findings(
+            own=set(), others={"claude/other": {"Q412", "P53.1"}, "claude/third": {"P54.1"}},
+            used_on_main={"Q411"}, added_here={"Q412", "P53.1", "P53.2"},
+        )
+        self.assertEqual(len(failures), 1)
+        self.assertIn("claude/other both claim or write P53.1, Q412", failures[0])
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("Q412", warnings[0])
+        self.assertNotIn("P53", warnings[0])
+
+    def test_claim_findings_package_questions_need_no_claim(self):
+        self.assertEqual(
+            check.claim_findings(set(), {"b": {"P54.1"}}, {"P52.1"}, {"P53.1", "P53.2"}),
+            ([], []))
+
     def test_next_free(self):
         self.assertEqual(check.next_free("A", {"A9", "A134", "Q400"}), "A135")
         self.assertEqual(check.next_free("Q", set()), "Q1")
+        self.assertEqual(check.next_free("Q", {"Q411", "P52.1", "P700.3"}), "Q412")
 
     def test_overlap_findings_leave_out_work_and_union_files(self):
         mine = {"SPECS.md", "context/work/me.md", "PATCH_NOTES.md", "crates/a.rs"}
@@ -394,6 +444,56 @@ class ParallelBranchTest(unittest.TestCase):
         warnings = check.sim_findings(("- Sim: no\n", {"crates/sim/src/a.rs"}), {})
         self.assertEqual(len(warnings), 1)
         self.assertIn("does not say `Sim: yes`", warnings[0])
+
+
+class OpenQuestionsTest(unittest.TestCase):
+    HEAD = "# Questions\n\n| # | Question | Proposed default |\n| --- | --- | --- |\n"
+
+    def test_question_rows_reads_q_and_package_rows_only(self):
+        text = self.HEAD + "| Q399 | a | b |\n| P52.1 | a | b |\n| A12 | a | b |\n| P5 | a | b |\n"
+        self.assertEqual(check.question_rows(text), {"Q399", "P52.1"})
+        self.assertEqual(check.rows_with_letters(text, "AQ"), {"Q399", "A12"})
+
+    def test_missing_question_rows(self):
+        text = "Q7 and Q8 are cited, with P52.1, P52.3 and P5.\n`P60.1` and `Q9` are in code.\n"
+        self.assertEqual(check.missing_question_rows(text, {"Q7", "P52.1"}),
+                         ["P52.3", "Q8", "Q9"])
+        self.assertEqual(check.missing_question_rows("P52.1 to P52.3", {"P52.1", "P52.3"}), [])
+
+    def test_open_question_findings_clean(self):
+        files = {"P52.md": self.HEAD + "| Q399 | a | b |\n| P52.1 | a | b |\n",
+                 "P53.md": self.HEAD + "| P53.1 | a | b |\n",
+                 "refactor-small-fixes.md": self.HEAD + "| Q412 | a | b |\n",
+                 "README.md": "rules, and no row\n"}
+        self.assertEqual(check.open_question_findings(files, "# Open questions\n", {"Q1"}), [])
+
+    def test_open_question_findings_row_in_the_old_file(self):
+        problems = check.open_question_findings({}, self.HEAD + "| Q413 | a | b |\n", set())
+        self.assertEqual(len(problems), 1)
+        self.assertIn("context/open-questions.md holds 1 row(s), Q413", problems[0])
+        self.assertIn("context/open-questions/", problems[0])
+
+    def test_open_question_findings_names_and_wrong_files(self):
+        files = {"P52.md": self.HEAD + "| P53.1 | a | b |\n| A7 | a | b |\n",
+                 "Notes_1.md": self.HEAD + "| Q5 | a | b |\n",
+                 "camera.md": self.HEAD + "| P54.1 | a | b |\n",
+                 "empty.md": self.HEAD}
+        problems = check.open_question_findings(files, "", set())
+        self.assertEqual(len(problems), 5)
+        self.assertIn("Notes_1.md is not named", problems[0])
+        self.assertIn("P52.md: row P53.1 belongs in P53.md", problems[1])
+        self.assertIn("P52.md: row A7 is not a question number", problems[2])
+        self.assertIn("camera.md: row P54.1 belongs in P54.md", problems[3])
+        self.assertIn("empty.md holds no row", problems[4])
+
+    def test_open_question_findings_row_twice_or_answered(self):
+        files = {"P52.md": self.HEAD + "| Q399 | a | b |\n| P52.1 | a | b |\n| P52.1 | c | d |\n",
+                 "camera.md": self.HEAD + "| Q399 | a | b |\n| Q400 | a | b |\n"}
+        problems = check.open_question_findings(files, "", {"Q400"})
+        self.assertEqual(len(problems), 3)
+        self.assertIn("P52.md: row P52.1 is there twice", problems[0])
+        self.assertIn("camera.md: row Q399 is also in P52.md", problems[1])
+        self.assertIn("camera.md: row Q400 is also in context/questions-answered.md", problems[2])
 
 
 class PatchNotesTest(unittest.TestCase):

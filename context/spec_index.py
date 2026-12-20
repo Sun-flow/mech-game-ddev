@@ -2,8 +2,8 @@
 """Print the index by source of the spec's decisions table.
 
 The decisions table (`SPECS-decisions.md`, section 3 of `SPECS.md`) names,
-in its Source column, the questions (Q), legacy rows (L) and design rows (D)
-each decision comes from. This prints the other direction: each source with
+in its Source column, the questions (Q, or a package question written
+P<package>.<n>), legacy rows (L) and design rows (D) each decision comes from. This prints the other direction: each source with
 the decisions that carry it. It is printed, never committed, so parallel
 branches that add decisions never conflict over it.
 
@@ -22,16 +22,31 @@ TABLE_FILE = "SPECS-decisions.md"
 ROW = re.compile(r"^\|\s*(A\d+)\s*\|")
 SOURCE_ID = re.compile(r"\b([QLD])(\d+)\b")
 SOURCE_RANGE = re.compile(r"\b([QLD])(\d+)\s*(?:-|–|to)\s*([QLD])(\d+)\b")
-GROUPS = (("Q", "Questions"), ("L", "Legacy rows"), ("D", "Design rows"))
+PACKAGE_ID = re.compile(r"\bP(\d+)\.(\d+)\b")
+PACKAGE_RANGE = re.compile(r"\bP(\d+)\.(\d+)\s*(?:-|–|to)\s*P(\d+)\.(\d+)\b")
+GROUPS = (("Q", "Questions"), ("P", "Package questions"), ("L", "Legacy rows"),
+          ("D", "Design rows"))
 
 
 def sources_of(cell):
-    """Every Q, L or D number in a Source cell, ranges expanded."""
+    """Every Q, L or D number and package question in a Source cell, ranges
+    expanded. A package question's number is the pair (package, number)."""
     found = {(letter, int(number)) for letter, number in SOURCE_ID.findall(cell)}
     for first, low, second, high in SOURCE_RANGE.findall(cell):
         if first == second:
             found |= {(first, n) for n in range(int(low), int(high) + 1)}
+    found |= {("P", (int(package), int(number))) for package, number in PACKAGE_ID.findall(cell)}
+    for package, low, second, high in PACKAGE_RANGE.findall(cell):
+        if package == second:
+            found |= {("P", (int(package), n)) for n in range(int(low), int(high) + 1)}
     return found
+
+
+def label(letter, number):
+    """Q260 from ("Q", 260); a package question from ("P", (52, 1))."""
+    if isinstance(number, tuple):
+        return "%s%d.%d" % ((letter,) + number)
+    return "%s%d" % (letter, number)
 
 
 def build_index(text):
@@ -60,7 +75,7 @@ def format_index(index, only=None):
         )
         if items:
             lines.append("- %s: %s." % (name, ", ".join(
-                "%s%d: %s" % (letter, number, " ".join("A%d" % d for d in decisions))
+"%s: %s" % (label(letter, number), " ".join("A%d" % d for d in decisions))
                 for number, decisions in items
             )))
     return "\n".join(lines)
