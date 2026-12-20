@@ -49,11 +49,12 @@ struct WireTech {
     tech: u8,
 }
 
-/// A round plan as it travels: `packs`, then `techs`.
+/// A round plan as it travels: `packs`, then `techs`, then `levels`.
 #[derive(Serialize, Deserialize)]
 struct WirePlan {
     packs: Vec<WirePack>,
     techs: Vec<WireTech>,
+    levels: Vec<u32>,
 }
 
 impl From<&PlannedPack> for WirePack {
@@ -94,7 +95,8 @@ impl std::error::Error for PlanDecodeError {}
 
 /// The bytes of a round plan (R8.21): `packs` as a list of `kind` `u8`, `x`
 /// `i32`, `y` `i32`, `rotated` yes/no, `first_unit_id` `u32`; then `techs` as
-/// a list of `kind` `u8`, `tech` `u8`. `x` and `y` are the raw `Fx` values of
+/// a list of `kind` `u8`, `tech` `u8`; then `levels` as a list of `u32`, each
+/// a pack's `first_unit_id` (R17.10). `x` and `y` are the raw `Fx` values of
 /// the pack's centre.
 pub fn encode_round_plan(plan: &RoundPlan) -> Vec<u8> {
     encode_postcard(&WirePlan {
@@ -107,6 +109,7 @@ pub fn encode_round_plan(plan: &RoundPlan) -> Vec<u8> {
                 tech: tech.tech,
             })
             .collect(),
+        levels: plan.levels.iter().map(|pack| pack.0).collect(),
     })
 }
 
@@ -123,6 +126,7 @@ pub fn decode_round_plan(bytes: &[u8]) -> Result<RoundPlan, PlanDecodeError> {
                 tech: tech.tech,
             })
             .collect(),
+        levels: wire.levels.into_iter().map(UnitId).collect(),
     })
 }
 

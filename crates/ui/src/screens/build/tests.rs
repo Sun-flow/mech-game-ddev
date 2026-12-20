@@ -24,7 +24,7 @@ use sim::{
 use super::*;
 use crate::Screen;
 use crate::base::access::harness::{
-    Fixture, arrow_walk_down, check_screen, chord, focused_label, painted_texts, press,
+    Fixture, arrow_walk_down, check_screen, chord, focused_label, painted_texts, press, shows,
     shows_warning, tab_cycle, warning_signs,
 };
 use crate::base::access::text_table_problems;
@@ -56,6 +56,8 @@ fn placed(kind: UnitKind, slot: u8, counter: u32, centre: Vec2, round: u32) -> P
         rotated: false,
         first_unit_id: UnitId::from_parts(Slot(slot), counter),
         round,
+        level: 1,
+        xp: 0,
     }
 }
 
@@ -571,8 +573,13 @@ fn section_10_5_the_screens_texts() {
     let english: Vec<&str> = TEXT.iter().map(|entry| entry.english).collect();
     for sentence in [
         "Not enough gold",
+        "Not enough XP",
         "Owned",
-        "Buy",
+        "Techs",
+        "Last round",
+        "Match",
+        "Damage",
+        "Kills",
         "Undo",
         "Grid",
         "Rotate",
@@ -595,6 +602,15 @@ fn section_10_5_the_screens_texts() {
         refusal_words(EditRefusal::NoRoom, 3).as_deref(),
         Some("No room in the deploy zone")
     );
+    assert_eq!(
+        refusal_words(EditRefusal::Level(sim::LevelFault::NotEnoughXp), 3).as_deref(),
+        Some("Not enough XP")
+    );
+    // The selected-pack panel's words that the info box does not show
+    // (section 10.5; UI16).
+    for gone in ["Buy", "Statistics", "Damage soaked", "base N"] {
+        assert!(!english.contains(&gone), "{gone}");
+    }
     // Q152: the tier headings carry no price.
     assert!(!english.contains(&"N gold each"));
     assert!(!TEXT.iter().any(|entry| entry.key == "build.tier_cost"));
@@ -611,16 +627,36 @@ fn section_10_5_the_screens_texts() {
         "Dragoons",
         "Berserkers",
         "Interceptors",
+        "Echoes",
         "Artillery",
         "Shields",
     ];
+    assert_eq!(packs.len(), shop::SHOP_ORDER.len());
     for (kind, name) in shop::SHOP_ORDER.into_iter().zip(packs) {
         assert_eq!(pack_name(kind), name);
     }
     assert_eq!(texts::tech_name(Tech::RangeBoost), "Range");
     assert_eq!(texts::tech_name(Tech::HighCaliber), "High-Caliber");
     assert_eq!(texts::tech_name(Tech::FlakBurst), "Flak Burst");
+    assert_eq!(texts::tech_name(Tech::Aftershock), "Aftershock");
+    assert_eq!(
+        texts::tech_effect(Tech::Aftershock),
+        "One second after its shot bursts, a second blast in the same area deals half the shot's damage."
+    );
     assert_eq!(texts::tech_effect(Tech::HighCaliber), "Damage x 23/20.");
+    assert_eq!(texts::tech_name(Tech::Toxin), "Toxin");
+    assert_eq!(
+        texts::tech_effect(Tech::Toxin),
+        "Each unit its shot hits has a 50% chance to gain a stack of poison."
+    );
+    assert_eq!(
+        texts::tech_name(Tech::IncendiaryRounds),
+        "Incendiary Rounds"
+    );
+    assert_eq!(
+        texts::tech_effect(Tech::IncendiaryRounds),
+        "Each hit has a 30% chance to set the unit burning."
+    );
     // Q126, Q151: the two sentences no edit can lead to any more are gone.
     for gone in [
         "You need a pack of this kind",
@@ -630,7 +666,9 @@ fn section_10_5_the_screens_texts() {
     }
     // The names of packs and kinds are the base's part of the table, which
     // every screen shares; the screen's own part holds the rest.
-    assert_eq!(TEXT.len(), 59 + 2 * 31);
+    // 62 texts that stand alone, three numerals, a name and an effect per
+    // tech, 11 effects of a later level and 20 pairs of letters.
+    assert_eq!(TEXT.len(), 62 + 3 + 2 * 34 + 11 + 20);
     for name in crate::base::pieces::PACK_NAMES
         .iter()
         .chain(&crate::base::pieces::KIND_NAMES)
@@ -739,11 +777,12 @@ fn section_10_5_the_top_bar() {
 /// Section 10.1, "Bars", 10.5 and 10.12, "The view" (Q145, Q146): the
 /// arena view is everything between the top bar and the toolbar, each 40
 /// points high, that the shop does not take, with a pack selected or not.
-/// The toolbar runs the window's full width. The panel floats over the
-/// arena's right edge while a pack is selected and never changes the arena
-/// view, and a click on it is the panel's, not the field's.
+/// The toolbar runs the window's full width. The info box (UI16) floats in
+/// the arena view's lower right corner while a pack is selected, 10 points
+/// from its right edge and from the toolbar, 300 points wide, and never
+/// changes the arena view; a click on it is the box's, not the field's.
 #[test]
-fn section_10_5_the_pack_panel_floats_over_the_field() {
+fn section_10_5_the_info_box_floats_in_the_lower_right_corner() {
     let mut harness = started(|_| {});
     let view = harness.state().out.arena_view;
     let full = harness.state().full;
@@ -752,31 +791,77 @@ fn section_10_5_the_pack_panel_floats_over_the_field() {
     assert_eq!(view.x + view.width, full.right());
     let undo = harness.get_by_label("Undo").rect();
     assert!(undo.left() < full.left() + SHOP_POINTS, "{undo:?}");
-    assert!(harness.query_by_label("Statistics").is_none());
+    assert!(harness.query_by_label("Last round").is_none());
+    assert!(harness.state().out.arena_covers.is_empty());
     act(&mut harness, &[Action::BuildNextPack]);
     assert_eq!(selection(&harness), vec![STRIKERS]);
     assert_eq!(harness.state().out.arena_view, view);
-    let heading = harness.get_by_label("Statistics").rect();
-    assert!(
-        heading.left() > full.right() - PANEL_POINTS - 1.0,
-        "{heading:?}"
-    );
-    // Empty ground at (30, 2,400) lies under the panel's empty lower part:
-    // the click is the panel's, so the selection stays.
-    let under_panel = on_screen(&harness, 30.0, 2400.0);
-    assert!(under_panel.x > full.right() - PANEL_POINTS + 10.0);
-    assert!(under_panel.y < full.bottom() - 50.0);
-    click_at(&mut harness, under_panel, PointerButton::Primary, false);
+    let covers = harness.state().out.arena_covers.clone();
+    assert_eq!(covers.len(), 1);
+    let placed = covers[0];
+    assert_eq!(placed.width, 300.0);
+    assert_eq!(placed.x + placed.width, view.x + view.width - 10.0);
+    assert_eq!(placed.y + placed.height, view.y + view.height - 10.0);
+    // As high as its contents: far less than the arena view.
+    assert!(placed.height < 320.0, "{placed:?}");
+    let heading = harness.get_by_label("Last round").rect();
+    assert!(heading.left() > placed.x && heading.right() < placed.x + placed.width);
+    assert!(heading.top() > placed.y && heading.bottom() < placed.y + placed.height);
+    // A click on the box's own ground is the box's: the selection stays.
+    let on_box = egui::pos2(placed.x + 150.0, placed.y + placed.height - 110.0);
+    click_at(&mut harness, on_box, PointerButton::Primary, false);
     assert_eq!(selection(&harness), vec![STRIKERS]);
     assert_eq!(harness.state().out.arena_view, view);
     key(&mut harness, Modifiers::NONE, Key::Escape);
     assert!(selection(&harness).is_empty());
     assert_eq!(harness.state().out.arena_view, view);
-    // With the panel gone the same click is the field's: it takes focus.
+    assert!(harness.state().out.arena_covers.is_empty());
+    // With the box gone the same click is the field's: it takes focus.
     assert_ne!(focused_label(&harness).as_deref(), Some("Field"));
-    click_at(&mut harness, under_panel, PointerButton::Primary, false);
-    assert!(selection(&harness).is_empty());
+    click_at(&mut harness, on_box, PointerButton::Primary, false);
     assert_eq!(focused_label(&harness).as_deref(), Some("Field"));
+}
+
+/// Section 10.5, "Place and size": the box is as high as its contents, so
+/// a kind with more stats and a second row of tiles has a higher box, and
+/// each stands on the same line 10 points above the toolbar.
+#[test]
+fn section_10_5_the_info_box_is_as_high_as_its_contents() {
+    let state = match_state();
+    let plan = sim::RoundPlan {
+        packs: Vec::new(),
+        techs: Vec::new(),
+        levels: Vec::new(),
+    };
+    let view = match_view(&state, &plan, BuildStage::Planning, false);
+    let Place::Match(in_match) = &view.place else {
+        panic!("a match");
+    };
+    let PhaseView::Build(phase) = &in_match.phase else {
+        panic!("the build phase");
+    };
+    let build = Build::new(in_match, phase);
+    let field = egui::Rect::from_min_max(egui::pos2(280.0, 40.0), egui::pos2(1900.0, 1000.0));
+    let placed = |selection: Vec<PackId>| {
+        let state = State {
+            selection,
+            ..State::default()
+        };
+        info_box::place(&state, &build, field)
+    };
+    assert_eq!(placed(Vec::new()), None);
+    let strikers = placed(vec![STRIKERS]).expect("a box");
+    assert_eq!(strikers.right(), 1890.0);
+    assert_eq!(strikers.bottom(), 990.0);
+    assert_eq!(strikers.width(), 300.0);
+    // The opponent's Artillery: two more stats (minimum range, splash), so
+    // one more row of them, and one tile where the Strikers have six.
+    let artillery = placed(vec![id(1, 1)]).expect("a box");
+    assert_eq!(artillery.height(), strikers.height() + 20.0);
+    assert_eq!(artillery.bottom(), 990.0);
+    // The opponent's Scouts own no tech: no "Techs", no tiles.
+    let scouts = placed(vec![id(1, 3)]).expect("a box");
+    assert!(scouts.height() < strikers.height() - 34.0);
 }
 
 /// R11.1 and section 10.5, "Focus and the field": the field is one stop
@@ -794,6 +879,57 @@ fn section_10_5_the_tab_order_is_shop_field_toolbar() {
     assert_eq!(focused_label(&harness).as_deref(), Some("Field"));
     key(&mut harness, Modifiers::SHIFT, Key::Tab);
     assert_eq!(focused_label(&harness).as_deref(), Some("Chaff"));
+}
+
+/// Section 10.5, "Focus and the field" (UI16): while a pack is selected the
+/// info box is one stop after the field and before the toolbar. Tab enters
+/// it at Level up, Right and Left move between Level up and the tiles in
+/// table order, stopping at the last (Q110), and Enter buys.
+#[test]
+fn section_10_5_the_info_box_is_one_stop_after_the_field() {
+    let mut harness = started(|driver| driver.screen.selection = vec![STRIKERS]);
+    assert_eq!(focused_label(&harness).as_deref(), Some("Field"));
+    let stops = tab_cycle(&mut harness).expect("a full cycle");
+    let labels: Vec<_> = stops.iter().map(|stop| stop.label.as_str()).collect();
+    // Level up is faded here (no experience), so the harness does not
+    // count it a stop; Tab still lands on it.
+    assert_eq!(labels[0], "Field");
+    assert_eq!(
+        &labels[labels.len() - 4..],
+        ["Grid", "Lock in", "Units", "Chaff"]
+    );
+    key(&mut harness, Modifiers::NONE, Key::Tab);
+    assert_eq!(focused_label(&harness).as_deref(), Some("Level up · 200"));
+    let mut walked = Vec::new();
+    for _ in 0..7 {
+        key(&mut harness, Modifiers::NONE, Key::ArrowRight);
+        walked.push(focused_label(&harness).expect("a tile"));
+    }
+    assert_eq!(
+        walked,
+        [
+            "Range II",
+            "Armour I",
+            "Hardened Frame I",
+            "High-Caliber I",
+            "Rapid Fire I",
+            "Armour Pierce",
+            "Armour Pierce",
+        ]
+    );
+    key(&mut harness, Modifiers::NONE, Key::ArrowLeft);
+    assert_eq!(focused_label(&harness).as_deref(), Some("Rapid Fire I"));
+    key(&mut harness, Modifiers::NONE, Key::Enter);
+    assert_eq!(
+        edits(&harness),
+        vec![DraftEdit::BuyTech {
+            kind: UnitKind::Striker,
+            tech: Tech::RapidFire,
+        }]
+    );
+    // Tab leaves the box for the toolbar.
+    key(&mut harness, Modifiers::NONE, Key::Tab);
+    assert_eq!(focused_label(&harness).as_deref(), Some("Undo"));
 }
 
 /// Section 10.1 (W2) and section 10.5 (Q216): "The screen opens with focus
@@ -1505,14 +1641,14 @@ fn section_10_5_rotate_sell_and_undo_by_key() {
 /// R8.27 and section 10.5, "Selection" (Q130, Q150): a pack from an
 /// earlier round can be selected and inspected, but not moved, rotated or
 /// sold: rotate, sell and a drag send nothing for it, and Rotate and Sell
-/// are disabled. Buying a tech from its panel is checked with the panel
+/// are disabled. Buying a tech from its info box is checked with the box
 /// below.
 #[test]
 fn r8_27_earlier_packs_are_locked() {
     let mut harness = started(|_| {});
     act(&mut harness, &[Action::BuildNextPack]);
     assert_eq!(selection(&harness), vec![STRIKERS]);
-    assert!(harness.query_by_label("Statistics").is_some());
+    assert!(harness.query_by_label("Last round").is_some());
     for name in ["Rotate", "Sell"] {
         assert!(
             harness.get_by_label(name).accesskit_node().is_disabled(),
@@ -1568,9 +1704,9 @@ fn q151_selling_the_last_pack_of_a_kind_keeps_its_tech() {
 
 /// R8.28 and section 10.5, "Locked in" (Q130): `build.lock_in` locks in;
 /// then every control that changes the plan is disabled (the toolbar, the
-/// shop's items and the tech cards' Buy) and no edit is sent, while
-/// selecting packs, by click and by `build.next_pack`, and reading the
-/// panel still work.
+/// shop's items, and the info box's tiles and Level up) and no edit is
+/// sent, while selecting packs, by click and by `build.next_pack`, and
+/// reading the info box still work.
 #[test]
 fn section_10_5_locked_in_disables_every_control() {
     let mut harness = started(|driver| driver.place(UnitKind::Chaff, 100, 300, false));
@@ -1587,11 +1723,14 @@ fn section_10_5_locked_in_disables_every_control() {
     click_at(&mut harness, item, PointerButton::Primary, false);
     act(&mut harness, &[Action::BuildNextPack]);
     assert_eq!(selection(&harness), vec![STRIKERS]);
-    assert!(harness.query_by_label("Techs for Striker").is_some());
-    // Range, owned once, still has a level to buy (R8.1).
-    assert_eq!(harness.query_all_by_label("Buy").count(), 6);
-    for buy in harness.get_all_by_label("Buy") {
-        assert!(buy.accesskit_node().is_disabled());
+    assert!(harness.query_by_label("Techs").is_some());
+    // Range, owned once, still has a level to buy (R8.1), and its tile is
+    // disabled as every tile is.
+    for tile in ["Range II", "Armour I", "Armour Pierce", "Level up · 200"] {
+        assert!(
+            harness.get_by_label(tile).accesskit_node().is_disabled(),
+            "{tile}"
+        );
     }
     let artillery = on_screen(&harness, 700.0, 500.0);
     click_at(&mut harness, artillery, PointerButton::Primary, false);
@@ -1784,55 +1923,115 @@ fn q222_with_nothing_to_move_the_arrow_keys_pan_through_their_bindings() {
 }
 
 // ---------------------------------------------------------------------------
-// The selected-pack panel.
+// The info box (section 10.5; UI16).
 // ---------------------------------------------------------------------------
 
-/// Section 10.5, "Contents", and UN15: an own pack's panel shows the kind's
-/// name and unit count, its effective stats with a changed stat beside its
-/// base value (Range 240, base 200, from Range +40), its statistics last
-/// round and whole match, and a card per tech of the kind (section 12.3):
-/// "Owned" once every level of it is (R8.1), or the cost (200 + 200 x 1
-/// owned) with Buy; Range, owned once, has its second level to buy. The
-/// Strikers are
-/// from round 1, so locked, and techs for their kind are still bought from
-/// their panel (R8.27; Q130).
+/// Whether the tile's card is showing.
+fn card_shown(harness: &Harness<'_, Driver>) -> bool {
+    let card = egui::Id::unique("build_info_box_tech_card");
+    harness.ctx.memory(|memory| {
+        memory
+            .areas()
+            .visible_last_frame(&egui::LayerId::new(egui::Order::Tooltip, card))
+    })
+}
+
+/// A tile of the box, or Level up, by its name: the control, not the
+/// heading of the card a tile opens, which reads the same.
+fn tile<'h>(harness: &'h Harness<'_, Driver>, name: &'h str) -> egui_kittest::Node<'h> {
+    harness.get_by_role_and_label(egui::accesskit::Role::Button, name)
+}
+
+/// The texts painted wholly inside `rect`.
+fn painted_in(harness: &Harness<'_, Driver>, rect: egui::Rect) -> Vec<String> {
+    painted_texts(harness)
+        .into_iter()
+        .filter(|text| rect.expand(1.0).contains_rect(text.rect))
+        .map(|text| text.words)
+        .collect()
+}
+
+/// Section 10.5, "Contents, top to bottom", and UN15: an own pack's box
+/// shows the kind's name, the unit count as "x3", the round as "· R1" and
+/// "Lv 1"; "XP a / b" against the threshold (a tier 2 pack at level 1:
+/// 1,440) with Level up at the pack's cost; its stats, each under an icon
+/// that carries the stat's name, with a changed stat's base value beside it
+/// (range 200, base 160, from Range); Damage and Kills last round and whole
+/// match, without damage soaked; and a tile per tech of the kind (section
+/// 12.3). The Strikers are from round 1, so locked, and techs for their
+/// kind are still bought from their box (R8.27; Q130).
 #[test]
-fn un15_the_panel_of_an_own_pack() {
+fn un15_the_info_box_of_an_own_pack() {
     let mut harness = started(|_| {});
     act(&mut harness, &[Action::BuildNextPack]);
     harness.run_ok();
     for words in [
         "Striker",
-        "3 units",
+        "x3",
+        "· R1",
+        "Lv 1",
+        "XP 0 / 1,440",
+        "Level up · 200",
         "200",
-        "base 160",
-        "Statistics",
+        "160",
+        "600",
+        "210",
+        "1.25",
+        "140",
+        "0",
         "Last round",
         "Match",
+        "Damage",
+        "Kills",
         "1,980",
         "3,740",
-        "1,210",
-        "1,800",
         "7",
         "12",
-        "Techs for Striker",
-        "Attack range +40.",
-        "Armour Pierce",
+        "Techs",
     ] {
-        assert!(harness.query_by_label(words).is_some(), "{words}");
+        assert!(shows(&harness, words), "{words}");
     }
-    // Range is owned once and has two levels left (R8.1), so its card
-    // offers the next one and is not "Owned".
-    assert!(harness.query_by_label("Owned").is_none());
+    // Each stat's icon has the stat's name as its label (R11.8).
+    for name in ["HP", "Range", "Attacks/s", "Move speed", "Armour"] {
+        assert!(shows(&harness, name), "{name}");
+    }
+    // The stat "Damage" and the row "Damage".
+    assert_eq!(harness.query_all_by_label("Damage").count(), 2);
+    for absent in ["Minimum range", "Splash radius", "Barrier HP"] {
+        assert!(!shows(&harness, absent), "{absent}");
+    }
+    // Damage soaked is not in the box.
+    assert!(!shows(&harness, "1,210"));
+    assert!(!shows(&harness, "1,800"));
+    assert!(harness.query_by_label_contains("soaked").is_none());
     // Damage shows in whole points, rounded down, as on the Result and
     // Game over screens: never the raw sum.
     assert!(harness.query_by_label_contains("129,761").is_none());
-    assert!(harness.query_by_label_contains("245,104").is_none());
-    // Striker's six techs: each can be bought, Range at its second level.
-    assert_eq!(harness.query_all_by_label("Buy").count(), 6);
-    assert_eq!(harness.query_all_by_label("400 gold").count(), 6);
-    assert!(harness.query_by_label("Minimum range").is_none());
-    harness.get_all_by_label("Buy").next().expect("Buy").click();
+    // Striker's six techs, in table order; Range is owned once and has two
+    // levels left (R8.1), so its tile names the second.
+    for tile in [
+        "Range II",
+        "Armour I",
+        "Hardened Frame I",
+        "High-Caliber I",
+        "Rapid Fire I",
+        "Armour Pierce",
+    ] {
+        let node = self::tile(&harness, tile);
+        assert_eq!(node.rect().size(), egui::vec2(34.0, 34.0), "{tile}");
+        assert!(!node.accesskit_node().is_disabled(), "{tile}");
+    }
+    assert!(!shows(&harness, "Owned"));
+    // A tile shows the cost of the next level in its corner, 200 + 200 x 1
+    // owned for each of them, and Range the level reached beside it.
+    let range = tile(&harness, "Range II").rect();
+    assert_eq!(painted_in(&harness, range), ["400", "I"]);
+    let armour = tile(&harness, "Armour I").rect();
+    assert_eq!(painted_in(&harness, armour), ["400"]);
+    // A behaviour tech's tile shows two letters from the text table.
+    let pierce = tile(&harness, "Armour Pierce").rect();
+    assert_eq!(painted_in(&harness, pierce), ["AP", "400"]);
+    tile(&harness, "Range II").click();
     harness.run_ok();
     assert_eq!(
         edits(&harness),
@@ -1841,6 +2040,33 @@ fn un15_the_panel_of_an_own_pack() {
             tech: Tech::RangeBoost,
         }]
     );
+    // The box counts this round's purchase (Q139): Range at its second
+    // level, 220, and every next level at 600.
+    assert!(shows(&harness, "Range III"));
+    assert!(shows(&harness, "220"));
+    let range = tile(&harness, "Range III").rect();
+    assert_eq!(painted_in(&harness, range), ["600", "II"]);
+}
+
+/// Section 10.5, "Contents" 5: seven tiles fill a row of the box, and the
+/// row wraps after seven. No kind has more than seven techs today, so the
+/// geometry is checked on the numbers.
+#[test]
+fn section_10_5_seven_tiles_fill_a_row() {
+    assert_eq!(info_box::TILES_PER_ROW, 7);
+    assert_eq!(info_box::TILE_POINTS, 34.0);
+    let mut harness = started(|_| {});
+    act(&mut harness, &[Action::BuildNextPack]);
+    let first = tile(&harness, "Range II").rect();
+    let second = tile(&harness, "Armour I").rect();
+    let step = second.left() - first.left();
+    let box_rect = harness.state().out.arena_covers[0];
+    // The seventh tile would end at the box's inner right edge.
+    let seventh_right = first.left() + 6.0 * step + 34.0;
+    assert_eq!(first.left(), box_rect.x + 10.0);
+    assert_eq!(step, 41.0);
+    assert_eq!(seventh_right, box_rect.x + box_rect.width - 10.0);
+    assert_eq!(first.top(), second.top());
 }
 
 /// The player's Strikers with Range owned `levels` times.
@@ -1854,18 +2080,18 @@ fn range_levels(driver: &mut Driver, levels: usize) {
     ];
 }
 
-/// R8.1 and R8.22 step 4 on the panel: a tech with levels is "Owned" once
-/// all three are; until then its card has the cost of the next purchase
-/// and Buy, and the stats count every level (160 + 40 + 20 + 20).
+/// R8.1 and R8.22 step 4 in the box: a tech with levels shows the cost of
+/// its next level until all three are owned, and then the level it is
+/// owned at, "III"; the stats count every level (160 + 40 + 20 + 20). A
+/// click on a tile with nothing left to buy buys nothing.
 #[test]
-fn r8_1_a_tech_card_is_owned_once_every_level_is() {
+fn r8_1_a_tile_shows_its_level_once_every_level_is_owned() {
     let mut harness = started(|driver| range_levels(driver, 2));
     act(&mut harness, &[Action::BuildNextPack]);
     harness.run_ok();
-    assert!(harness.query_by_label("Owned").is_none());
-    assert_eq!(harness.query_all_by_label("Buy").count(), 6);
-    assert_eq!(harness.query_all_by_label("600 gold").count(), 6);
-    assert!(harness.query_by_label("220").is_some());
+    let range = tile(&harness, "Range III").rect();
+    assert_eq!(painted_in(&harness, range), ["600", "II"]);
+    assert!(shows(&harness, "220"));
 
     let mut harness = started(|driver| {
         driver.match_state.players[0].gold = 800;
@@ -1873,12 +2099,17 @@ fn r8_1_a_tech_card_is_owned_once_every_level_is() {
     });
     act(&mut harness, &[Action::BuildNextPack]);
     harness.run_ok();
-    assert!(harness.query_by_label("Owned").is_some());
-    assert_eq!(harness.query_all_by_label("Buy").count(), 5);
-    assert_eq!(harness.query_all_by_label("800 gold").count(), 5);
-    assert!(harness.query_by_label("240").is_some());
-    assert!(harness.query_by_label("base 160").is_some());
-    harness.get_all_by_label("Buy").next().expect("Buy").click();
+    let range = tile(&harness, "Range III").rect();
+    assert_eq!(painted_in(&harness, range), ["III"]);
+    let armour = tile(&harness, "Armour I").rect();
+    assert_eq!(painted_in(&harness, armour), ["800"]);
+    assert!(shows(&harness, "240"));
+    assert!(shows(&harness, "160"));
+    tile(&harness, "Range III").click();
+    harness.run_ok();
+    assert!(edits(&harness).is_empty());
+    assert!(harness.query_by_label_contains("Not enough").is_none());
+    tile(&harness, "Armour I").click();
     harness.run_ok();
     assert_eq!(
         edits(&harness),
@@ -1889,14 +2120,71 @@ fn r8_1_a_tech_card_is_owned_once_every_level_is() {
     );
 }
 
-/// Section 10.5, "Contents" and "Cannot buy" (Q129): a tech card the gold
-/// does not reach is faded, with its cost and Buy (disabled for assistive
-/// technology) and no reason; Buy on it buys nothing and says "Not enough
-/// gold" in place of the hint line. The owned card is not faded. Range is
-/// owned at all three of its levels here, so that its card is "Owned"
-/// (R8.1), and the next purchase costs 200 + 200 x 3.
+/// Section 10.5, "Contents" 5: hovering or focusing a tile opens a card to
+/// the left of the box with the tech's name and next level, that level's
+/// effect text and its cost; once no further level can be bought, the
+/// level reached and "Owned". A tech with one level shows its name alone.
 #[test]
-fn section_10_5_a_tech_card_that_cannot_be_bought() {
+fn section_10_5_a_tile_opens_its_card_to_the_left_of_the_box() {
+    let mut harness = started(|driver| {
+        driver.match_state.players[0].techs.extend(
+            [OwnedTech {
+                kind: UnitKind::Striker,
+                tech: Tech::HighCaliber,
+            }; 3],
+        );
+    });
+    act(&mut harness, &[Action::BuildNextPack]);
+    assert!(!card_shown(&harness));
+    tile(&harness, "Range II").hover();
+    harness.run_ok();
+    assert!(card_shown(&harness));
+    // The tile and the card's heading.
+    assert_eq!(harness.query_all_by_label("Range II").count(), 2);
+    let effect = harness.get_by_label("Attack range +20.").rect();
+    let box_rect = harness.state().out.arena_covers[0];
+    assert!(effect.right() < box_rect.x, "{effect:?}");
+    assert!(effect.bottom() <= box_rect.y + box_rect.height);
+    // Four techs and levels owned for the kind: 200 + 200 x 4.
+    assert!(shows(&harness, "1,000 gold"));
+    assert!(!shows(&harness, "Owned"));
+
+    tile(&harness, "Armour I").hover();
+    harness.run_ok();
+    assert!(shows(&harness, "Armour +30."));
+    assert!(!shows(&harness, "Attack range +20."));
+
+    tile(&harness, "High-Caliber III").hover();
+    harness.run_ok();
+    assert!(shows(&harness, "Damage x 43/40."));
+    assert!(shows(&harness, "Owned"));
+    assert!(!shows(&harness, "1,000 gold"));
+
+    tile(&harness, "Armour Pierce").hover();
+    harness.run_ok();
+    assert!(shows(&harness, "Its shots ignore armour."));
+    assert!(shows(&harness, "1,000 gold"));
+
+    // Off the tiles the card goes; a tile with keyboard focus shows it.
+    let away = egui::pos2(box_rect.x - 400.0, box_rect.y - 200.0);
+    harness.input_mut().events.push(Event::PointerMoved(away));
+    harness.run_ok();
+    harness.step();
+    assert!(!card_shown(&harness));
+    key(&mut harness, Modifiers::NONE, Key::Tab);
+    key(&mut harness, Modifiers::NONE, Key::ArrowRight);
+    assert_eq!(focused_label(&harness).as_deref(), Some("Range II"));
+    harness.run_ok();
+    assert!(card_shown(&harness));
+    assert!(shows(&harness, "Attack range +20."));
+}
+
+/// Section 10.5, "Contents" and "Cannot buy" (Q129): a tile the gold does
+/// not reach is faded (disabled for assistive technology) and shows no
+/// reason; a click on it buys nothing and says "Not enough gold" in place
+/// of the hint line. A tile with every level owned is not faded.
+#[test]
+fn section_10_5_a_tile_that_cannot_be_bought() {
     let mut harness = started(|driver| {
         driver.match_state.players[0].gold = 300;
         range_levels(driver, 3);
@@ -1904,50 +2192,176 @@ fn section_10_5_a_tech_card_that_cannot_be_bought() {
     act(&mut harness, &[Action::BuildNextPack]);
     harness.run_ok();
     assert!(harness.query_by_label_contains("Not enough gold").is_none());
-    assert_eq!(harness.query_all_by_label("800 gold").count(), 5);
-    assert_eq!(harness.query_all_by_label("Buy").count(), 5);
-    for buy in harness.get_all_by_label("Buy") {
-        assert!(buy.accesskit_node().is_disabled());
+    for tile in ["Armour I", "High-Caliber I", "Armour Pierce"] {
+        assert!(self::tile(&harness, tile).accesskit_node().is_disabled());
     }
-    assert!(harness.query_by_label("Owned").is_some());
-    harness.get_all_by_label("Buy").next().expect("Buy").click();
+    tile(&harness, "Armour I").click();
     harness.run_ok();
     assert!(edits(&harness).is_empty());
     assert!(harness.query_by_label_contains("Not enough gold").is_some());
 }
 
-/// Section 10.5, "The panel for other selections": another player's pack
-/// shows its kind, its stats with that player's techs (Armour 30, base 0)
-/// and its statistics, with no tech cards.
+/// Kestrel's Strikers, a tier 2 pack at level 1, with `xp`.
+fn strikers_xp(driver: &mut Driver, xp: u32) {
+    driver.match_state.players[0].packs[0].xp = xp;
+}
+
+/// Section 10.5, "Contents" 2, and R17.10: with its `xp` at the threshold
+/// the bar is full and Level up buys the level for the pack's cost. The
+/// box then counts the level bought this round (Q139): "Lv 2", the
+/// experience left against the next threshold (1,440 x 2 x 2), and the
+/// stats of level 2 beside the kind's own (R17.7: HP and damage twice the
+/// base).
 #[test]
-fn section_10_5_the_panel_of_another_players_pack() {
-    let mut harness = started(|_| {});
+fn r17_10_level_up_buys_a_level_from_the_info_box() {
+    let mut harness = started(|driver| strikers_xp(driver, 1_560));
+    act(&mut harness, &[Action::BuildNextPack]);
+    assert!(shows(&harness, "XP 1,560 / 1,440"));
+    let button = tile(&harness, "Level up · 200");
+    assert!(!button.accesskit_node().is_disabled());
+    assert!(button.rect().height() >= 24.0);
+    button.click();
+    harness.run_ok();
+    assert_eq!(
+        edits(&harness),
+        vec![DraftEdit::BuyLevel { pack: STRIKERS }]
+    );
+    for words in ["Lv 2", "XP 120 / 5,760", "1,200", "600", "420", "210"] {
+        assert!(shows(&harness, words), "{words}");
+    }
+    // The gold is taken: 600 - 200.
+    assert!(shows(&harness, "400"));
+    // It cannot level again, and a try says so.
+    let button = tile(&harness, "Level up · 200");
+    assert!(button.accesskit_node().is_disabled());
+    button.click();
+    harness.run_ok();
+    assert_eq!(edits(&harness).len(), 1);
+    assert!(harness.query_by_label_contains("Not enough XP").is_some());
+}
+
+/// Section 10.5, "Cannot buy": Level up is faded while the pack cannot
+/// level or the player lacks the gold, and a try shows the reason in place
+/// of the hint line: "Not enough XP", whatever the gold, or "Not enough
+/// gold". A pack of this round cannot level.
+#[test]
+fn section_10_5_level_up_says_why_it_cannot_be_bought() {
+    let try_it = |setup: &dyn Fn(&mut Driver)| {
+        let mut harness = started(|driver| setup(driver));
+        if selection(&harness).is_empty() {
+            act(&mut harness, &[Action::BuildNextPack]);
+        }
+        let button = harness.get_by_label_contains("Level up");
+        assert!(button.accesskit_node().is_disabled());
+        button.click();
+        harness.run_ok();
+        assert!(edits(&harness).is_empty());
+        harness
+    };
+    let harness = try_it(&|driver| strikers_xp(driver, 1_439));
+    assert!(harness.query_by_label_contains("Not enough XP").is_some());
+    let harness = try_it(&|driver| {
+        strikers_xp(driver, 1_439);
+        driver.match_state.players[0].gold = 0;
+    });
+    assert!(harness.query_by_label_contains("Not enough XP").is_some());
+    let harness = try_it(&|driver| {
+        strikers_xp(driver, 1_440);
+        driver.match_state.players[0].gold = 199;
+    });
+    assert!(harness.query_by_label_contains("Not enough gold").is_some());
+    // A pack bought this round: level 1, no experience, a Chaff pack's
+    // threshold and cost.
+    let harness = try_it(&|driver| {
+        driver.edit(buy(UnitKind::Chaff));
+        driver.screen.selection = vec![FIRST_NEW];
+    });
+    assert!(shows(&harness, "XP 0 / 720"));
+    assert!(shows(&harness, "Level up · 100"));
+    assert!(shows(&harness, "· R3"));
+    assert!(harness.query_by_label_contains("Not enough XP").is_some());
+}
+
+/// Section 10.5, "The info box for other selections": another player's
+/// pack shows the same box with that player's level and experience, its
+/// stats with that player's techs and level (Armour 30 beside 0; at level
+/// 2, HP 1,700 beside 850), its statistics, no Level up, and tiles only for
+/// the techs they own, with their levels; nothing can be bought, and a
+/// tile's card reads "Owned".
+#[test]
+fn section_10_5_the_info_box_of_another_players_pack() {
+    let mut harness = started(|driver| {
+        let artillery = &mut driver.match_state.players[1].packs[0];
+        artillery.level = 2;
+        artillery.xp = 300;
+        driver.match_state.players[1].techs.push(OwnedTech {
+            kind: UnitKind::Artillery,
+            tech: Tech::ArmourBoost,
+        });
+    });
     for _ in 0..3 {
         act(&mut harness, &[Action::BuildNextPack]);
     }
     assert_eq!(selection(&harness), vec![id(1, 1)]);
     harness.run_ok();
     for words in [
-        "2 units",
-        "30",
-        "base 0",
-        "Minimum range",
+        "x2",
+        "· R2",
+        "Lv 2",
+        // Tier 3 at level 2: 2,160 x 2 x 2.
+        "XP 300 / 8,640",
+        "45",
+        "0",
+        "1,700",
+        "850",
         "150",
+        "Minimum range",
         "Splash radius",
-        "Statistics",
+        "Last round",
+        "Techs",
     ] {
-        assert!(harness.query_by_label(words).is_some(), "{words}");
+        assert!(shows(&harness, words), "{words}");
     }
-    // The shop's item and the panel's heading.
+    // The shop's item and the box's heading.
     assert_eq!(harness.query_all_by_label("Artillery").count(), 2);
-    assert!(harness.query_by_label_contains("Techs for").is_none());
-    assert_eq!(harness.query_all_by_label("Buy").count(), 0);
+    assert!(harness.query_by_label_contains("Level up").is_none());
+    // Only the tech they own, at its level; the kind's other techs have no
+    // tile.
+    let owned = tile(&harness, "Armour II");
+    assert!(owned.accesskit_node().is_disabled());
+    let at = owned.rect();
+    assert_eq!(painted_in(&harness, at), ["II"]);
+    assert!(harness.query_by_label_contains("Blast Radius").is_none());
+    for other in ["Range I", "Range", "Slow Shells"] {
+        assert!(
+            harness
+                .query_all_by_role_and_label(egui::accesskit::Role::Button, other)
+                .next()
+                .is_none(),
+            "{other}"
+        );
+    }
+    tile(&harness, "Armour II").hover();
+    harness.run_ok();
+    assert!(shows(&harness, "Armour +15."));
+    assert!(shows(&harness, "Owned"));
+    tile(&harness, "Armour II").click();
+    harness.run_ok();
+    assert!(edits(&harness).is_empty());
+    assert!(harness.query_by_label_contains("Not enough").is_none());
+
+    // The opponent's Scouts own no tech: no heading and no tile.
+    act(&mut harness, &[Action::BuildNextPack]);
+    assert_eq!(selection(&harness), vec![id(1, 3)]);
+    assert!(shows(&harness, "Lv 1"));
+    assert!(!shows(&harness, "Techs"));
 }
 
-/// Section 10.5, "The panel for other selections": several packs show
-/// their number, their summed cost and one line per pack.
+/// Section 10.5, "The info box for other selections": several packs show
+/// their number, their summed cost and one line per pack, in the same
+/// corner, with no tiles.
 #[test]
-fn section_10_5_the_panel_of_several_packs() {
+fn section_10_5_the_info_box_of_several_packs() {
     let mut harness = started(|_| {});
     act(&mut harness, &[Action::BuildNextPack]);
     harness.event(Event::ModifiersChanged(Modifiers::SHIFT));
@@ -1963,9 +2377,133 @@ fn section_10_5_the_panel_of_several_packs() {
         "Rangers · R2",
         "Artillery · R2",
     ] {
-        assert!(harness.query_by_label(words).is_some(), "{words}");
+        assert!(shows(&harness, words), "{words}");
     }
-    assert_eq!(harness.query_all_by_label("Buy").count(), 0);
+    assert!(!shows(&harness, "Techs"));
+    assert!(harness.query_by_label_contains("Level up").is_none());
+    let view = harness.state().out.arena_view;
+    let placed = harness.state().out.arena_covers[0];
+    assert_eq!(placed.x + placed.width, view.x + view.width - 10.0);
+    assert_eq!(placed.y + placed.height, view.y + view.height - 10.0);
+    let line = harness.get_by_label("Artillery · R2").rect();
+    assert!(line.bottom() <= placed.y + placed.height);
+}
+
+/// Section 10.5, "Locked in": the box can still be read, and nothing in it
+/// buys: Level up and the tiles are disabled, and no stop.
+#[test]
+fn section_10_5_locked_in_the_info_box_buys_nothing() {
+    let mut harness = started(|driver| {
+        strikers_xp(driver, 1_560);
+        driver.stage = BuildStage::LockedIn;
+        driver.screen.selection = vec![STRIKERS];
+    });
+    assert!(shows(&harness, "XP 1,560 / 1,440"));
+    assert!(
+        tile(&harness, "Level up · 200")
+            .accesskit_node()
+            .is_disabled()
+    );
+    assert!(tile(&harness, "Range II").accesskit_node().is_disabled());
+    tile(&harness, "Level up · 200").click();
+    tile(&harness, "Range II").click();
+    harness.run_ok();
+    assert!(edits(&harness).is_empty());
+    tile(&harness, "Range II").hover();
+    harness.run_ok();
+    assert!(card_shown(&harness));
+}
+
+/// Section 10.5, "Icons": every tech's tile has an icon or two letters,
+/// never both and never neither; a tech with levels has an effect text for
+/// its later levels that differs from its first, and a tech with one level
+/// has only that one.
+#[test]
+fn section_10_5_every_tech_has_a_tile_and_every_level_an_effect() {
+    let mut with_levels = 0;
+    let mut with_letters = 0;
+    for number in 1..=u8::try_from(Tech::COUNT).expect("few techs") {
+        let tech = Tech::from_number(number).expect("a tech");
+        let letters = texts::tech_letters(tech);
+        assert_ne!(
+            icons::tech_stat(tech).is_some(),
+            letters.is_some(),
+            "{tech:?}"
+        );
+        if let Some(letters) = letters {
+            with_letters += 1;
+            assert_eq!(letters.chars().count(), 2, "{tech:?}");
+        }
+        let first = texts::tech_level_effect(tech, 1);
+        assert_eq!(first, texts::tech_effect(tech));
+        if tech.levels() > 1 {
+            with_levels += 1;
+            assert_ne!(texts::tech_level_effect(tech, 2), first, "{tech:?}");
+            assert_eq!(
+                texts::tech_level_effect(tech, 2),
+                texts::tech_level_effect(tech, 3)
+            );
+        } else {
+            assert_eq!(texts::tech_level_effect(tech, 2), first, "{tech:?}");
+        }
+    }
+    assert_eq!(with_levels, texts::LATER_LEVEL_EFFECTS.len());
+    assert_eq!(with_letters, texts::TECH_LETTERS.len());
+    assert_eq!(texts::tech_letters(Tech::Pierce), Some("Pi"));
+    assert_eq!(icons::tech_stat(Tech::Fortify), Some(icons::Stat::Hp));
+    assert_eq!(
+        icons::tech_stat(Tech::Barrier),
+        Some(icons::Stat::BarrierRadius)
+    );
+    assert_eq!(
+        icons::tech_stat(Tech::FortressMode),
+        Some(icons::Stat::BarrierHp)
+    );
+    assert_eq!(
+        texts::tech_level_effect(Tech::HighCaliber, 2),
+        "Damage x 43/40."
+    );
+    assert_eq!(
+        texts::tech_level_effect(Tech::Fortify, 3),
+        "Maximum HP +125 and armour +7.5."
+    );
+    assert_eq!(texts::numeral(1), "I");
+    assert_eq!(texts::numeral(3), "III");
+}
+
+/// Section 10.5, "Contents" 3: the box's stats in its order: HP, damage,
+/// range, attacks per second, move speed, armour, then minimum range,
+/// splash radius, barrier radius and barrier HP each only when not 0. A
+/// stat changed by a tech or a level has its base value, the kind's own at
+/// level 1, beside it.
+#[test]
+fn section_10_5_the_stats_of_the_info_box_in_order() {
+    let names = |kind, techs: &[Tech], level| -> Vec<&'static str> {
+        info_box::box_stats(kind, techs, level)
+            .into_iter()
+            .map(|line| line.name)
+            .collect()
+    };
+    let six = ["HP", "Damage", "Range", "Attacks/s", "Move speed", "Armour"];
+    assert_eq!(names(UnitKind::Striker, &[], 1), six);
+    let mut artillery = six.to_vec();
+    artillery.extend(["Minimum range", "Splash radius"]);
+    assert_eq!(names(UnitKind::Artillery, &[], 1), artillery);
+    let mut shield = six.to_vec();
+    shield.extend(["Barrier radius", "Barrier HP"]);
+    assert_eq!(names(UnitKind::Shield, &[], 1), shield);
+    // A level 3 Sentinel: 6,600 HP, 255 damage and armour 180 (R17.7).
+    let sentinel = info_box::box_stats(UnitKind::Sentinel, &[], 3);
+    let line = |stat| {
+        sentinel
+            .iter()
+            .find(|line| line.stat == stat)
+            .map(|line| (line.value.as_str(), line.base.as_deref()))
+    };
+    assert_eq!(line(icons::Stat::Hp), Some(("6,600", Some("2,200"))));
+    assert_eq!(line(icons::Stat::Damage), Some(("255", Some("85"))));
+    assert_eq!(line(icons::Stat::Armour), Some(("180", Some("60"))));
+    assert_eq!(line(icons::Stat::Range).and_then(|(_, base)| base), None);
 }
 
 // ---------------------------------------------------------------------------
@@ -1973,7 +2511,7 @@ fn section_10_5_the_panel_of_several_packs() {
 // ---------------------------------------------------------------------------
 
 /// R11.8 (b, c) and section 10.13: the screen in its default state, with a
-/// pack selected and its tech cards open, and locked in passes the checks
+/// pack selected and its info box open, and locked in passes the checks
 /// at every scale in the smallest window.
 #[test]
 fn r11_8_the_screen_passes_the_checks() {
@@ -1995,6 +2533,27 @@ fn r11_8_the_screen_passes_the_checks() {
         &planning,
         || State {
             selection: vec![FIRST_NEW, id(1, 1)],
+            ..State::default()
+        },
+        show,
+    );
+    // Another player's pack, with its tile; and an own pack that can
+    // level, so that Level up is a stop.
+    check_screen(
+        &planning,
+        || State {
+            selection: vec![id(1, 1)],
+            ..State::default()
+        },
+        show,
+    );
+    let mut levelling = match_state();
+    levelling.players[0].packs[0].xp = 2_000;
+    let levelling_view = match_view(&levelling, &plan, BuildStage::Planning, true);
+    check_screen(
+        &levelling_view,
+        || State {
+            selection: vec![STRIKERS],
             ..State::default()
         },
         show,
@@ -2030,7 +2589,7 @@ fn outside_the_build_phase_the_screen_draws_nothing() {
 
 /// Section 10.5 (A128): the selected packs and the pack under the pointer
 /// show range circles, each with its units' attack range counting the
-/// techs the selected-pack panel counts: Kestrel's Strikers 160 + 40 for
+/// techs the info box counts: Kestrel's Strikers 160 + 40 for
 /// the Range she owns; her Rangers 300 + 40 once she buys Range for them
 /// this round; Halcyon's Artillery 450 with its minimum range 150, under
 /// the pointer, whose Armour leaves both alone.
@@ -2245,22 +2804,22 @@ fn a123_edits_while_grabbed() {
     assert!(grabbed(&harness).is_none());
 }
 
-/// Section 10.12, "Whose the mouse is" (A123): while the panel shows it is
-/// reported as covering the arena view, so the wheel scrolls it and does
-/// not zoom; with no selection nothing covers the arena.
+/// Section 10.12, "Whose the mouse is" (A123): while the info box shows it
+/// is reported as covering the arena view, so the camera neither zooms nor
+/// drags there; with no selection nothing covers the arena.
 #[test]
-fn a123_the_panel_covers_the_arena_for_the_wheel() {
+fn a123_the_info_box_covers_the_arena_for_the_wheel() {
     let mut harness = started(|_| {});
     assert!(harness.state().out.arena_covers.is_empty());
     act(&mut harness, &[Action::BuildNextPack]);
     let covers = harness.state().out.arena_covers.clone();
     let view = harness.state().out.arena_view;
-    let full = harness.state().full;
     assert_eq!(covers.len(), 1);
-    let panel = covers[0];
-    assert_eq!(panel.x + panel.width, view.x + view.width);
-    assert_eq!((panel.y, panel.height), (view.y, view.height));
-    assert!(panel.x > full.right() - PANEL_POINTS - 1.0);
+    let placed = covers[0];
+    assert_eq!(placed.x + placed.width, view.x + view.width - 10.0);
+    assert_eq!(placed.y + placed.height, view.y + view.height - 10.0);
+    assert_eq!(placed.width, 300.0);
+    assert!(placed.y > view.y);
 }
 
 /// Section 10.5, "The shop's stat block" (Q232): resting the pointer on a
@@ -2270,10 +2829,14 @@ fn a123_the_panel_covers_the_arena_for_the_wheel() {
 /// goes; locked in it is not shown.
 #[test]
 fn section_10_5_the_shop_stat_block() {
-    let lines = panel::stat_lines(UnitKind::Striker, &[Tech::RangeBoost]);
-    assert!(lines.contains(&("Range", "200".to_string(), Some("base 160".to_string()))));
-    assert!(lines.contains(&("HP", "600".to_string(), None)));
-    assert!(lines.iter().all(|(name, _, _)| *name != "Min range"));
+    let lines = info_box::box_stats(UnitKind::Striker, &[Tech::RangeBoost], 1);
+    let shown: Vec<_> = lines
+        .iter()
+        .map(|line| (line.name, line.value.as_str(), line.base.as_deref()))
+        .collect();
+    assert!(shown.contains(&("Range", "200", Some("160"))));
+    assert!(shown.contains(&("HP", "600", None)));
+    assert!(shown.iter().all(|(name, _, _)| *name != "Minimum range"));
 
     let block = egui::Id::unique("build_shop_stat_block");
     let shown = |harness: &Harness<'_, Driver>| {
@@ -2288,6 +2851,28 @@ fn section_10_5_the_shop_stat_block() {
     harness.get_by_label("Strikers").hover();
     harness.run_ok();
     assert!(shown(&harness));
+    // The stats are painted with the info box's icons, in its grid of
+    // three columns (UI16): values without their names, the first three in
+    // one row and the next three under them.
+    let painted = painted_texts(&harness);
+    let at = |words: &str| {
+        // The block is painted last, over everything.
+        painted
+            .iter()
+            .rfind(|text| text.words == words)
+            .unwrap_or_else(|| panic!("{words} in {painted:?}"))
+            .rect
+    };
+    assert!(painted.iter().all(|text| text.words != "Range"));
+    let (hp, damage, range, base) = (at("600"), at("210"), at("200"), at("160"));
+    assert_eq!(hp.top(), damage.top());
+    assert_eq!(hp.top(), range.top());
+    assert!(hp.left() < damage.left() && damage.left() < range.left());
+    assert!(base.left() > range.right() && base.top() < range.bottom());
+    let (rate, speed) = (at("1.25"), at("140"));
+    assert!(rate.top() > hp.bottom() - 1.0);
+    assert_eq!(rate.left(), hp.left());
+    assert_eq!(speed.left(), damage.left());
     let item = harness.get_by_label("Strikers").rect();
     let below = egui::pos2(item.right() + 600.0, item.center().y);
     harness.input_mut().events.push(Event::PointerMoved(below));
@@ -2305,6 +2890,7 @@ fn empty_plan() -> &'static sim::RoundPlan {
     Box::leak(Box::new(sim::RoundPlan {
         packs: Vec::new(),
         techs: Vec::new(),
+        levels: Vec::new(),
     }))
 }
 
@@ -2411,29 +2997,33 @@ fn r11_8_the_larger_build_screens_pass_the_checks() {
 }
 
 /// Section 10.1, "Numbers", with 10.5 (Q294): attacks per second has at
-/// least one decimal in the selected-pack panel and the shop's stat block,
+/// least one decimal in the info box and the shop's stat block,
 /// its base value beside a changed one included; other numbers keep their
 /// form.
 #[test]
 fn q294_attacks_per_second_reads_1_0_in_the_panel_and_the_stat_block() {
-    let attacks = |lines: &[(&str, String, Option<String>)]| {
+    let attacks = |lines: &[info_box::StatLine]| {
         lines
             .iter()
-            .find(|(name, _, _)| *name == "Attacks/s")
-            .map(|(_, value, base)| (value.clone(), base.clone()))
+            .find(|line| line.name == "Attacks/s")
+            .map(|line| (line.value.clone(), line.base.clone()))
     };
-    let bruiser = panel::stat_lines(UnitKind::Bruiser, &[]);
+    let bruiser = info_box::stat_lines(UnitKind::Bruiser, &[], 1);
     assert_eq!(attacks(&bruiser), Some(("1.0".to_string(), None)));
-    assert!(bruiser.contains(&("HP", "1,500".to_string(), None)));
-    let skirmisher = panel::stat_lines(UnitKind::Skirmisher, &[]);
+    assert!(
+        bruiser
+            .iter()
+            .any(|line| line.name == "HP" && line.value == "1,500" && line.base.is_none())
+    );
+    let skirmisher = info_box::stat_lines(UnitKind::Skirmisher, &[], 1);
     assert_eq!(attacks(&skirmisher), Some(("2.0".to_string(), None)));
-    let striker = panel::stat_lines(UnitKind::Striker, &[Tech::RapidFire]);
+    let striker = info_box::stat_lines(UnitKind::Striker, &[Tech::RapidFire], 1);
     assert_eq!(
         attacks(&striker),
-        Some(("1.65".to_string(), Some("base 1.25".to_string())))
+        Some(("1.65".to_string(), Some("1.25".to_string())))
     );
 
-    // On screen: the panel of a pack of Bruisers bought this round.
+    // On screen: the info box of a pack of Bruisers bought this round.
     let harness = started(|driver| {
         driver.edit(buy(UnitKind::Bruiser));
         driver.screen.selection = vec![FIRST_NEW];
@@ -2446,7 +3036,6 @@ fn q294_attacks_per_second_reads_1_0_in_the_panel_and_the_stat_block() {
     harness.get_by_label("Bruisers").hover();
     harness.run_ok();
     let painted = painted_texts(&harness);
-    assert!(painted.iter().any(|text| text.words == "Attacks/s"));
     assert!(
         painted.iter().any(|text| text.words == "1.0"),
         "{painted:?}"

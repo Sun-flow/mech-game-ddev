@@ -47,6 +47,8 @@ fn placed(kind: UnitKind, centre: [f32; 2], first_unit_id: UnitId) -> PlacedPack
         rotated: false,
         first_unit_id,
         round: 1,
+        level: 1,
+        xp: 0,
     }
 }
 
@@ -96,6 +98,7 @@ impl Build {
                     first_unit_id: bruisers_id(),
                 }],
                 techs: Vec::new(),
+                levels: Vec::new(),
             },
         }
     }

@@ -91,6 +91,8 @@ mod tests {
             rotated: false,
             first_unit_id: UnitId(first_unit_id),
             round: 1,
+            level: 1,
+            xp: 0,
         }
     }
 

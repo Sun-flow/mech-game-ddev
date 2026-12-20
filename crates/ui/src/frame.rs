@@ -352,12 +352,12 @@ pub struct UiOutput {
     /// The arena view: the space the docked panels leave, in logical pixels
     /// (section 10.13): on a match screen, everything between the top bar
     /// and the bottom row that a docked panel does not take (section 10.1).
-    /// The selected-pack panel of the Build screen floats over the field and
+    /// The info box of the Build screen floats over the field and
     /// never changes the arena view (section 10.5; A107).
     pub arena_view: ViewRect,
     /// The parts of the arena view that the interface covers although it
     /// draws them in the screen's own layer, in logical pixels: the Build
-    /// screen's selected-pack panel while it shows. There, as over anything
+    /// screen's info box while it shows. There, as over anything
     /// that floats over the arena, the wheel and the middle and right
     /// buttons are the interface's, not the camera's (section 10.12,
     /// "Whose the mouse is"; A123).
@@ -409,7 +409,7 @@ pub struct UiOutput {
 #[derive(Clone, PartialEq, Debug, Default)]
 pub struct WorldOverlay {
     /// The selected packs: any pack on the field can be selected (section
-    /// 10.5, "Select"). While it is empty the selected-pack panel is hidden.
+    /// 10.5, "Select"). While it is empty the info box is hidden.
     pub selection: Vec<PackId>,
     /// The packs being dragged with the mouse, if a drag is under way.
     pub drag: Option<DragPreview>,
@@ -418,7 +418,7 @@ pub struct WorldOverlay {
     /// The Build screen's range circles (section 10.5, A128): every
     /// selected pack and the pack under the pointer, each once, with its
     /// units' attack range and minimum range counting the techs the
-    /// selected-pack panel counts for it.
+    /// info box counts for it.
     pub ranges: Vec<(PackId, Fx, Fx)>,
     /// The Battle screen's range circles (section 10.6, A128): each unit
     /// whose card shows: the one selected with a click, then the one

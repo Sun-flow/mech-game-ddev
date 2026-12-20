@@ -2263,7 +2263,7 @@ mod tools;
 
 #[test]
 fn a123_the_wheel_over_the_pack_panel_does_not_zoom() {
-    // Section 10.12, "Whose the mouse is" (A123): the selected-pack panel
+    // Section 10.12, "Whose the mouse is" (A123): the info box
     // of the Build screen covers part of the arena view; there the wheel
     // scrolls the panel and the camera does not zoom, nor does the right
     // button drag it. Over open arena both still work.

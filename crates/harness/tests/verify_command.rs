@@ -182,6 +182,7 @@ fn section_13_5_an_ai_seat_with_another_plan_fails_with_status_1() {
                 common::in_zone(1, 100, 100),
             )],
             techs: Vec::new(),
+            levels: Vec::new(),
         })
     });
     let verified = verify("verify-ai-other-plan", &file);

@@ -170,7 +170,12 @@ fn rr8_1() -> Option<Vec<Scenario>> {
         let slot = seat.slot;
         let row = packs().get(usize::from(slot.0))?;
         let kind = row.kind;
-        let gold = state.player(slot)?.gold;
+        // Round 1's gold, without what the match started with (R17.13),
+        // so that the plans stay the eight they were.
+        let gold = state
+            .player(slot)?
+            .gold
+            .checked_sub(state.rules.starting_gold)?;
         let corner = seat.deploy_zone.min;
         let mut packs = Vec::new();
         let mut counter = 1u32;
@@ -190,6 +195,7 @@ fn rr8_1() -> Option<Vec<Scenario>> {
         let plan = RoundPlan {
             packs,
             techs: Vec::new(),
+            levels: Vec::new(),
         };
         apply_plan(&mut state, slot, &plan).ok()?;
         nonces.push((slot, Nonce([slot.0 + 1; 32])));

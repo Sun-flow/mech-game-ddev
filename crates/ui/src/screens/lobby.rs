@@ -14,8 +14,8 @@ use egui::{Align2, Rect, RichText, ScrollArea, Sense, Stroke, StrokeKind, Ui, Wi
 use protocol::message::{
     AiBuilder, BANS_PER_PLAYER_CHOICES, BUILD_TIMER_NO_LIMIT, BUILD_TIMERS_S,
     GOLD_PER_ROUND_CHOICES, LONGEST_BATTLE_CHOICES_S, LobbyState, MAX_STARTING_LP, MatchSettings,
-    PACKS_PER_ROUND_CHOICES, POINTS_TO_WIN_CHOICES, STARTING_LP_CHOICES, SeatKind, WALLS_OFF,
-    WALLS_RANDOM,
+    PACKS_PER_ROUND_CHOICES, POINTS_TO_WIN_CHOICES, STARTING_GOLD_CHOICES, STARTING_LP_CHOICES,
+    SeatKind, WALLS_OFF, WALLS_RANDOM,
 };
 use session::Command;
 use session::StartBlocked;
@@ -598,6 +598,13 @@ fn more_settings(
             ..settings
         });
     }
+    let starting_gold = settings.starting_gold.to_string();
+    if let Some(step) = setting_row(ui, &STARTING_GOLD, &starting_gold, host, stacked) {
+        changed = Some(MatchSettings {
+            starting_gold: cycle(&STARTING_GOLD_CHOICES, settings.starting_gold, step),
+            ..settings
+        });
+    }
     let packs = settings.packs_per_round.to_string();
     if let Some(step) = setting_row(ui, &PACKS_PER_ROUND, &packs, host, stacked) {
         changed = Some(MatchSettings {
@@ -728,6 +735,9 @@ fn more_heading(settings: &MatchSettings, shown: Shown) -> String {
     }
     if settings.gold_per_round != start.gold_per_round {
         differs.push((&GOLD_PER_ROUND, gold_text(settings.gold_per_round)));
+    }
+    if settings.starting_gold != start.starting_gold {
+        differs.push((&STARTING_GOLD, settings.starting_gold.to_string()));
     }
     if settings.packs_per_round != start.packs_per_round {
         differs.push((&PACKS_PER_ROUND, settings.packs_per_round.to_string()));
@@ -1255,6 +1265,8 @@ texts! {
     pub(crate) const GOLD_PER_ROUND: TextEntry = entry("lobby.gold_per_round", "Gold per round");
     /// Gold per round's value.
     pub(crate) const GOLD_TIMES_ROUND: TextEntry = entry("lobby.gold_per_round.value", "N x round");
+    /// A match setting (R17.13).
+    pub(crate) const STARTING_GOLD: TextEntry = entry("lobby.starting_gold", "Starting gold");
     /// A match setting.
     pub(crate) const PACKS_PER_ROUND: TextEntry = entry("lobby.packs_per_round", "Packs per round");
     /// A match setting.

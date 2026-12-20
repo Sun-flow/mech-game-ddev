@@ -616,7 +616,7 @@ fn section_7_3_start_draws_the_match_id_and_opens_build_1() {
 
     let state = build_one_state(WallLayoutId::NONE);
     assert_eq!(state.round, 1);
-    assert_eq!(state.players[0].gold, 200, "R8.20: 200 x 1");
+    assert_eq!(state.players[0].gold, 300, "R8.20, R17.13: 100 + 200 x 1");
     assert_eq!(state.players[1].lp, 3_000, "R8.20");
     let no_plan = RoundPlan::default();
     let view = run.session.view();
@@ -800,8 +800,8 @@ fn section_4_3_against_the_ai_the_build_phase_has_no_timer() {
         })
         .collect();
     assert_eq!(revealed.len(), 2);
-    // A Sniper pack costs 100 of the 200 gold (section 12.2).
-    assert_eq!(revealed[0], (Slot(0), plan, 100));
+    // A Sniper pack costs 100 of round 1's 300 gold (section 12.2, R17.13).
+    assert_eq!(revealed[0], (Slot(0), plan, 200));
     assert_eq!(run.phase(), Some(PhaseName::Battle));
 }
 
@@ -971,7 +971,8 @@ fn r7_8_r7_9_the_commitments_the_plans_and_the_round_seed_of_both_seats() {
     let mut after = before.clone();
     let own_gold = apply_plan(&mut after, Slot(0), &own_plan).expect("the draft plan is valid");
     let ai_gold = apply_plan(&mut after, Slot(1), &ai_plan).expect("the AI's plan is valid");
-    assert_eq!(own_gold, 100);
+    // R17.13: the starting 100 and round 1's 200, less the plan's 100.
+    assert_eq!(own_gold, 200);
     // R7.9: the seed, from the nonces of the applied plans in slot order.
     let seed = round_seed(&id, 1, 0, &[own_nonce, ai_nonce]);
     // R8.14.
@@ -1764,8 +1765,9 @@ fn section_4_2_the_result_screen_ends_after_4_s_or_on_continue() {
     assert!(!can_undo);
     let state = run.state();
     assert_eq!(state.round, 2);
-    // Nothing was bought in round 1: 200 kept + 200 x 2.
-    assert_eq!(state.players[0].gold, 600);
+    // Nothing was bought in round 1: 300 kept (R17.13: the starting 100 and
+    // round 1's 200) + 200 x 2.
+    assert_eq!(state.players[0].gold, 700);
 
     // By Continue.
     let mut run = Run::started();
@@ -3068,7 +3070,8 @@ fn r4_3_the_match_reads_its_numbers_from_the_settings() {
     });
     let state = run.state();
     assert!(state.players.iter().all(|player| player.lp == 1_500));
-    assert!(state.players.iter().all(|player| player.gold == 300));
+    // R17.13: the starting 100, and 300 x 1.
+    assert!(state.players.iter().all(|player| player.gold == 400));
     // Two Chaff packs cost 2 x 20; a third is over the 2 packs per round.
     run.ok(buy(UnitKind::Chaff));
     run.ok(buy(UnitKind::Chaff));

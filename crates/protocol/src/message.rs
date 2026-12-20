@@ -267,6 +267,9 @@ pub const BANS_PER_PLAYER_CHOICES: [u8; 3] = [1, 2, 3];
 /// Section 4.4: the gold per round, granted times the round number.
 pub const GOLD_PER_ROUND_CHOICES: [u16; 3] = [150, 200, 300];
 
+/// Section 4.4: the starting gold (R17.13).
+pub const STARTING_GOLD_CHOICES: [u16; 3] = [0, 100, 200];
+
 /// Section 4.4: the packs per round.
 pub const PACKS_PER_ROUND_CHOICES: [u8; 4] = [2, 3, 4, 5];
 
@@ -306,6 +309,9 @@ pub struct MatchSettings {
     /// The longest battle in seconds, one of [`LONGEST_BATTLE_CHOICES_S`]
     /// (R8.15).
     pub longest_battle_s: u16,
+    /// Gold each player starts the match with, one of
+    /// [`STARTING_GOLD_CHOICES`] (R17.13).
+    pub starting_gold: u16,
 }
 
 impl MatchSettings {
@@ -324,6 +330,7 @@ impl MatchSettings {
             gold_per_round: 200,
             packs_per_round: 3,
             longest_battle_s: 90,
+            starting_gold: 100,
         }
     }
 
@@ -345,6 +352,7 @@ impl MatchSettings {
             bans_per_player: u32::from(self.bans_per_player),
             longest_battle_ticks: u32::from(self.longest_battle_s).saturating_mul(ticks_per_second),
             points_to_win: u32::from(self.points_to_win),
+            starting_gold: u32::from(self.starting_gold),
         }
     }
 
@@ -364,6 +372,7 @@ impl MatchSettings {
             && GOLD_PER_ROUND_CHOICES.contains(&self.gold_per_round)
             && PACKS_PER_ROUND_CHOICES.contains(&self.packs_per_round)
             && LONGEST_BATTLE_CHOICES_S.contains(&self.longest_battle_s)
+            && STARTING_GOLD_CHOICES.contains(&self.starting_gold)
     }
 }
 

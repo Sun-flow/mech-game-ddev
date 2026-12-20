@@ -41,6 +41,8 @@ fn placed(kind: UnitKind, centre: Vec2, slot: u8, counter: u32) -> PlacedPack {
         rotated: false,
         first_unit_id: UnitId((u32::from(slot) << UnitId::COUNTER_BITS) | counter),
         round: 1,
+        level: 1,
+        xp: 0,
     }
 }
 
@@ -538,6 +540,10 @@ fn section_10_6_a_hovered_unit_shows_its_card() {
         "Barrier 1,640 of 3,500",
         "This round",
         "dealt 120 · soaked 2,930 · kills 0",
+        // UI16: the pack's level, and the pack's line: no earlier round
+        // in this match state, so the match is this round.
+        "Lv 1",
+        "Pack · round: dealt 120, kills 0 · match: dealt 120, kills 0",
     ] {
         assert!(shows(&harness, label), "no `{label}`");
     }
@@ -563,6 +569,62 @@ fn section_10_6_a_hovered_unit_shows_its_card() {
     harness.run_ok();
     assert!(!shows(&harness, "This round"));
     assert_eq!(carded(&harness), None);
+}
+
+/// Section 10.6 (UI16): the card adds the pack's level and a line with the
+/// pack's damage dealt and kills for this round, summed over its units,
+/// dead or alive, and for the match, this round included; for any player's
+/// unit, so an opponent's packs can be compared.
+#[test]
+fn ui16_the_card_shows_the_packs_level_and_its_damage_and_kills() {
+    let mut sample = SampleMatch::new();
+    let sentinels = sim::PackId(UnitId::from_parts(sim::Slot(1), 1).0);
+    sample.state.pack_totals = vec![sim::PackTotals {
+        pack: sentinels,
+        last_round: sim::StatTotals::default(),
+        whole_match: sim::StatTotals {
+            damage_dealt: i64::from(Fx::from_int(1_000).raw()),
+            damage_soaked: 0,
+            kills: 4,
+        },
+    }];
+    let mut battle = sample_battle(&sample);
+    let of_pack: Vec<UnitId> = battle
+        .units
+        .iter()
+        .filter(|unit| unit.pack_id == sentinels)
+        .map(|unit| unit.id)
+        .collect();
+    assert_eq!(of_pack.len(), 2, "a pack of two Sentinels");
+    assert_eq!(of_pack[0], UnitId(HALCYON_FIRST));
+    for (id, dealt, kills) in [(of_pack[0], 300, 1), (of_pack[1], 45, 2)] {
+        let unit = battle.unit_mut(id).expect("a Sentinel");
+        unit.level = 2;
+        // And a half, which the sum cuts off.
+        unit.damage_dealt = i64::from(Fx::from_int(dealt).raw()) + 0x4000;
+        unit.kills = kills;
+    }
+    // A dead unit's numbers still count for its pack.
+    let second = battle.unit_mut(of_pack[1]).expect("a Sentinel");
+    second.alive = false;
+    second.hp = Fx::ZERO;
+    assert_eq!(
+        pack_this_round(&battle, sentinels),
+        (i64::from(Fx::from_int(345).raw()) + 0x8000, 3)
+    );
+    let view = sample.view(battle_phase(&battle, BattleSpeed::X1), online(None));
+    let mut harness = driven_harness(&view, fixture(), show);
+    let arena = harness.state().state.arena_view;
+    harness.hover_at(on_screen(arena, unit_pos(&battle, HALCYON_FIRST)));
+    harness.run_ok();
+    for label in [
+        "Sentinel",
+        "Lv 2",
+        "dealt 300 · soaked 0 · kills 1",
+        "Pack · round: dealt 345, kills 3 · match: dealt 1,345, kills 7",
+    ] {
+        assert!(shows(&harness, label), "no `{label}`");
+    }
 }
 
 /// Section 10.6: `battle.inspect_next` first shows the living unit nearest
@@ -996,7 +1058,7 @@ fn section_16_8_no_damage_numbers_on_another_board() {
     let mut on = fixture();
     on.settings.interface.damage_numbers = true;
     let mut harness = driven_harness(&view, on, show);
-    let kestrel = sample.boards[1].battle.units[0];
+    let kestrel = sample.boards[1].battle.units[0].clone();
     let event = || {
         PresentationEvent::Battle(BattleEvent::Hit {
             victim: kestrel.id,

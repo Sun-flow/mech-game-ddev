@@ -39,6 +39,7 @@ pub(super) const SHOP_ORDER: [UnitKind; UnitKind::COUNT] = [
     UnitKind::Dragoon,
     UnitKind::Berserker,
     UnitKind::Interceptor,
+    UnitKind::Echo,
     UnitKind::Artillery,
     UnitKind::Shield,
 ];
@@ -137,12 +138,15 @@ pub(super) fn show(
     chosen
 }
 
+/// The stat block's stats stand in the info box's grid of three columns.
+const STAT_COLUMNS: usize = 3;
+
 /// The width of the shop's stat block, in points.
 const STAT_BLOCK_POINTS: f32 = 340.0;
 
 /// The shop's stat block (section 10.5; Q232): the kind's shape, the
 /// pack's name, unit count and cost, the kind's one-line summary, and the
-/// pack's effective stats as the selected-pack panel shows them, counting
+/// pack's effective stats with the info box's icons, in its grid, counting
 /// the local player's techs. It holds no control and takes no click, and it
 /// is painted rather than built of labels: it repeats the item it stands
 /// beside, which already names itself (R11.7). It is moved inside the
@@ -156,8 +160,9 @@ fn stat_block(
     at: egui::Pos2,
 ) {
     let row = pack(kind);
-    let techs = super::panel::player_techs(build, build.slot(), kind);
-    let lines = super::panel::stat_lines(kind, &techs);
+    let techs = super::info_box::player_techs(build, build.slot(), kind);
+    let lines = super::info_box::box_stats(kind, &techs, 1);
+    let stat_rows = lines.len().div_ceil(STAT_COLUMNS);
     let window = ctx.content_rect();
     let text_colour = colour(COLOURS.text);
     let muted = colour(COLOURS.muted_text);
@@ -184,7 +189,7 @@ fn stat_block(
                 + line
                 + summary.size().y
                 + ITEM_SPACING_POINTS
-                + line * lines.len() as f32;
+                + line * stat_rows as f32;
             let (rect, _) = ui.allocate_exact_size(egui::vec2(width, height), Sense::hover());
             painter.rect_filled(rect, CORNER_RADIUS_POINTS, colour(COLOURS.panel));
             painter.rect_stroke(
@@ -217,41 +222,36 @@ fn stat_block(
             let summary_height = summary.size().y;
             painter.galley(egui::pos2(left, y), summary, text_colour);
             y += summary_height + ITEM_SPACING_POINTS;
-            let name_width = lines
-                .iter()
-                .map(|(name, _, _)| {
-                    painter
-                        .layout_no_wrap(name.to_string(), small.clone(), muted)
-                        .size()
-                        .x
-                })
-                .fold(0.0, f32::max);
-            let value_left = left + name_width + 2.0 * ITEM_SPACING_POINTS;
-            for (name, value, base) in lines {
-                painter.text(
-                    egui::pos2(left, y + 2.0),
-                    Align2::LEFT_TOP,
-                    name,
-                    small.clone(),
-                    muted,
+            // The stats with the info box's icons, in its grid of three
+            // columns (section 10.5; UI16).
+            let column = inner / STAT_COLUMNS as f32;
+            for (index, stat) in lines.into_iter().enumerate() {
+                let cell_left = left + column * (index % STAT_COLUMNS) as f32;
+                let cell_top = y + line * (index / STAT_COLUMNS) as f32;
+                let icon = Rect::from_min_size(
+                    egui::pos2(
+                        cell_left,
+                        cell_top + (line - super::icons::ICON_POINTS) / 2.0,
+                    ),
+                    egui::Vec2::splat(super::icons::ICON_POINTS),
                 );
+                super::icons::paint(&painter, icon, stat.stat, text_colour);
                 let shown = painter.text(
-                    egui::pos2(value_left, y),
+                    egui::pos2(icon.right() + ITEM_SPACING_POINTS / 2.0, cell_top),
                     Align2::LEFT_TOP,
-                    value,
+                    stat.value,
                     body.clone(),
                     text_colour,
                 );
-                if let Some(base) = base {
+                if let Some(base) = stat.base {
                     painter.text(
-                        egui::pos2(shown.right() + ITEM_SPACING_POINTS, y + 2.0),
+                        egui::pos2(shown.right() + ITEM_SPACING_POINTS / 2.0, cell_top + 2.0),
                         Align2::LEFT_TOP,
                         base,
                         small.clone(),
                         muted,
                     );
                 }
-                y += line;
             }
         });
 }

@@ -3,14 +3,14 @@
 //! rings, death marks and hit flashes that the clock times.
 
 use settings::{HealthBars, InterfaceSettings};
-use sim::{EffectiveStats, Projectile, ProjectileKind, Unit, UnitId};
+use sim::{DelayedBlast, EffectiveStats, Projectile, ProjectileKind, Unit, UnitId};
 
 use super::canvas::{Canvas, Dash, Rgba, add, direction, fx, point, sub};
 use super::memory::{MarkKind, Memory};
 use super::planning::{paint_min_range, paint_range_circles};
 use super::unit_look::{UnitAt, UnitLooks, paint_unit, team_paint};
 use crate::frame::{BattleScene, World};
-use crate::look::{Rgb, look, proportions, world_colours};
+use crate::look::{Rgb, Triangle, look, proportions, world_colours};
 
 /// A barrier's ring, in logical pixels, as in the mockups: its width and
 /// its dashes.
@@ -22,6 +22,9 @@ const BARRIER_ARC_GAP: f32 = 5.0;
 const BARRIER_ARC_WIDTH: f32 = 3.0;
 /// A splash ring's width, in logical pixels.
 const SPLASH_WIDTH: f32 = 1.5;
+/// The width of a pulse's ring and of a delayed blast's thin ring, in
+/// logical pixels.
+const THIN_RING_WIDTH: f32 = 1.0;
 /// A death mark's lines are a quarter of the unit's radius wide, and never
 /// less than this, in logical pixels.
 const DEATH_MIN_WIDTH: f32 = 1.5;
@@ -130,6 +133,9 @@ pub(super) fn paint(
     for projectile in &scene.state.projectiles {
         paint_projectile(canvas, world, projectile, scene.tick_fraction);
     }
+    for blast in &scene.state.delayed_blasts {
+        paint_delayed_blast(canvas, world, blast, motion);
+    }
     paint_shots(canvas, world, memory, motion);
     if motion {
         paint_marks(canvas, memory, MarkKind::Splash);
@@ -154,13 +160,14 @@ pub(super) fn paint(
     }
 }
 
-/// The effective stats of `unit`, from its owner's; `None` if its owner is
-/// not a player of the battle, which R8.14 does not make.
+/// The effective stats of `unit`, from its owner's at the unit's level
+/// (R17.7); `None` if its owner is not a player of the battle, which R8.14
+/// does not make.
 pub(super) fn stats_of<'a>(scene: &BattleScene<'a>, unit: &Unit) -> Option<&'a EffectiveStats> {
     let state = scene.state;
     state
         .player(unit.owner)
-        .map(|player| &player.stats[unit.kind as usize])
+        .map(|player| player.stats_at(unit.kind, unit.level))
 }
 
 /// Section 10.6: "a unit's fill lightens": halfway to white.
@@ -225,6 +232,27 @@ fn paint_shots(canvas: &mut Canvas, world: &World<'_>, memory: &Memory, motion: 
         let (from, to) = (canvas.to_screen(shot.from), canvas.to_screen(shot.to));
         canvas.line(from, to, width, colour);
     }
+}
+
+/// Section 12.9: a delayed blast (R8.8) "shows a thin ring at its splash
+/// radius that closes to its centre over the second it waits, its radius
+/// being the splash radius x `ticks_left` / 30 (with reduced motion: a still
+/// ring at the splash radius)", in the colour of the team that made it.
+fn paint_delayed_blast(canvas: &mut Canvas, world: &World<'_>, blast: &DelayedBlast, motion: bool) {
+    let whole = f32::from(sim::data::rule_constants().aftershock_ticks);
+    let left = if motion && whole > 0.0 {
+        (f32::from(blast.ticks_left) / whole).clamp(0.0, 1.0)
+    } else {
+        1.0
+    };
+    let radius = fx(blast.splash_radius) * left * canvas.pixels_per_unit();
+    let centre = canvas.to_screen(point(blast.pos));
+    if radius <= 0.0 || !canvas.is_visible(centre, radius) {
+        return;
+    }
+    let colour = team_paint(&world.team_entries, blast.attacker.owner(), 1.0).fill;
+    let width = canvas.px(THIN_RING_WIDTH);
+    canvas.ring(centre, radius, width, colour);
 }
 
 /// Section 10.6: a barrier is "a ring at their radius", here dashed in the
@@ -297,7 +325,8 @@ fn shows_health_bar(setting: HealthBars, unit: &Unit, stats: &EffectiveStats) ->
 /// Sections 10.6 and 12.9: the health bar, 2 r wide and r / 4 high (never
 /// less than 3 pixels), r / 2 above the shape, upright on the screen. Its
 /// length shows HP: light on the ink of the pattern. Its outline, a pixel
-/// outside it, is whole at half HP and above, and notched below.
+/// outside it, is whole at half HP and above, and notched below. A poisoned
+/// unit's mark stands at its left end and a burning unit's at its right.
 fn paint_health_bar(canvas: &mut Canvas, drawn: &DrawnUnit<'_>, stats: &EffectiveStats) {
     let p = proportions();
     let radius = look(drawn.unit.kind).radius * canvas.pixels_per_unit();
@@ -341,6 +370,40 @@ fn paint_health_bar(canvas: &mut Canvas, drawn: &DrawnUnit<'_>, stats: &Effectiv
         canvas.screen_rect(from, top - line, to, top, light);
         canvas.screen_rect(from, bottom, to, bottom + line, light);
     }
+
+    // Section 12.9: the marks are twice the bar's height each way, just
+    // outside the outline at their end, their middle at the bar's
+    // mid-height. Two shapes on two sides: neither relies on colour.
+    let size = p.status_mark * height;
+    let middle = (top + bottom) / 2.0;
+    if drawn.unit.poison_stacks > 0 {
+        let mark = poison_mark([left - line - size / 2.0, middle], size);
+        canvas.triangle(mark, light);
+    }
+    if drawn.unit.burn_ticks > 0 {
+        let mark = burn_mark([right + line + size / 2.0, middle], size);
+        canvas.triangles(&mark, light);
+    }
+}
+
+/// Section 12.9: the poison mark, a filled triangle pointing down, `size`
+/// wide and high about `centre`, in physical pixels.
+fn poison_mark(centre: [f32; 2], size: f32) -> Triangle {
+    let [x, y] = centre;
+    let half = size / 2.0;
+    [[x - half, y - half], [x + half, y - half], [x, y + half]]
+}
+
+/// Section 12.9: the burn mark, a filled chevron pointing up: a triangle
+/// `size` wide and high about `centre` whose base is notched to its centre.
+fn burn_mark(centre: [f32; 2], size: f32) -> [Triangle; 2] {
+    let [x, y] = centre;
+    let half = size / 2.0;
+    let tip = [x, y - half];
+    [
+        [tip, [x - half, y + half], centre],
+        [tip, centre, [x + half, y + half]],
+    ]
 }
 
 /// The stretches from `from` to `to` that are left when `gaps`, in order
@@ -358,7 +421,8 @@ fn pieces_between(from: f32, to: f32, gaps: &[(f32, f32)]) -> Vec<(f32, f32)> {
 
 /// Section 12.9: a projectile in its team's colour (section 12.6), never
 /// smaller than 2 pixels: a bullet is a dot, a laser a line along its
-/// direction, a rocket a diamond along it. Like a unit it is drawn between
+/// direction, a rocket a diamond along it; and a pulse is a ring, never
+/// smaller than 3 pixels. Like a unit it is drawn between
 /// ticks (section 6.8): its step behind its position, blended forward by
 /// the fraction of a tick.
 fn paint_projectile(
@@ -381,8 +445,10 @@ fn paint_projectile(
     let reach = at_least(
         p.laser_length
             .max(p.rocket_length)
-            .max(2.0 * p.bullet_radius),
-    );
+            .max(2.0 * p.bullet_radius)
+            .max(2.0 * p.pulse_radius),
+    )
+    .max(p.pulse_min_px);
     if !canvas.is_visible(centre, reach) {
         return;
     }
@@ -399,6 +465,13 @@ fn paint_projectile(
         // No projectile of the state is instant (R8.11): its shot is a line
         // of `paint_shots`.
         ProjectileKind::InstantShot => {}
+        ProjectileKind::Pulse => {
+            // A ring whose outer edge is at its radius; like the others it
+            // has a least size, 3 pixels across.
+            let radius = (2.0 * p.pulse_radius * scale).max(p.pulse_min_px) / 2.0;
+            let width = canvas.px(THIN_RING_WIDTH).min(radius);
+            canvas.ring(centre, radius - width / 2.0, width, colour);
+        }
         ProjectileKind::Rocket => {
             let half_length = ahead(at_least(p.rocket_length) / 2.0);
             let half_width = at_least(p.rocket_width) / 2.0;

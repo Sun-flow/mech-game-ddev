@@ -403,6 +403,7 @@ fn plan_revealed_lists_packs_and_techs_with_names_and_world_positions() {
             PlannedTech { kind: 2, tech: 1 },
             PlannedTech { kind: 12, tech: 31 },
         ],
+        levels: Vec::new(),
     };
     let event = EventKind::PlanRevealed {
         player: Slot(1),
@@ -447,6 +448,7 @@ fn tech_identifiers_are_those_of_section_12_3() {
                 kind: 0,
                 tech: number,
             }],
+            levels: Vec::new(),
         };
         let json = json_of(
             round_context(),
@@ -471,6 +473,7 @@ fn plan_invalid_names_every_reason_and_index_or_null() {
         (PlanInvalidReason::UnitId, "unit_id"),
         (PlanInvalidReason::Placement, "placement"),
         (PlanInvalidReason::Tech, "tech"),
+        (PlanInvalidReason::Level, "level"),
         (PlanInvalidReason::Gold, "gold"),
         (PlanInvalidReason::BanList, "ban_list"),
     ] {
@@ -514,7 +517,7 @@ fn bans_revealed_lists_every_kind_by_its_lower_case_name() {
             "match": MATCH_HEX,
             "banned": [
                 "striker", "sentinel", "ranger", "scout", "bruiser", "artillery", "chaff",
-                "sniper", "skirmisher", "dragoon", "berserker", "shield", "interceptor",
+                "sniper", "skirmisher", "dragoon", "berserker", "shield", "interceptor", "echo",
             ],
         })
     );

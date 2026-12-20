@@ -107,6 +107,14 @@ pub(crate) fn unit_on_team(id: u32, team: u8, kind: UnitKind, pos: Vec2) -> Unit
         damage_dealt: 0,
         damage_soaked: 0,
         kills: 0,
+        level: 1,
+        xp_earned: 0,
+        damagers: Vec::new(),
+        poison_stacks: 0,
+        poison_ticks: 0,
+        poison_by: UnitId::NONE,
+        burn_ticks: 0,
+        burn_by: UnitId::NONE,
     }
 }
 
@@ -122,6 +130,7 @@ pub(crate) fn player(slot: u8, team: u8) -> BattlePlayer {
         team: TeamId(team),
         stats: UnitKind::ALL.map(|kind| effective_stats(kind, &[])),
         techs: UnitKind::ALL.map(|_| tech_levels(&[])),
+        levelled: Vec::new(),
     }
 }
 
@@ -146,6 +155,7 @@ pub(crate) fn bare_player(slot: u8, team: u8) -> BattlePlayer {
         team: TeamId(team),
         stats: [no_stats; UnitKind::COUNT],
         techs: [TechLevels::NONE; UnitKind::COUNT],
+        levelled: Vec::new(),
     }
 }
 
@@ -165,6 +175,7 @@ fn state(rng: Rng, players: Vec<BattlePlayer>, walls: Vec<Wall>, units: Vec<Unit
         players,
         units,
         projectiles: Vec::new(),
+        delayed_blasts: Vec::new(),
         fields: Vec::new(),
         longest_battle_ticks: crate::data::rule_constants().longest_battle_ticks,
     }
@@ -213,7 +224,7 @@ pub(crate) fn frame_of(state: &BattleState) -> TickFrame {
 
 /// The unit with `id`.
 pub(crate) fn of(state: &BattleState, id: u32) -> Unit {
-    *state.unit(UnitId(id)).unwrap()
+    state.unit(UnitId(id)).unwrap().clone()
 }
 
 /// The place in `state.units` of the unit with ID `id`.

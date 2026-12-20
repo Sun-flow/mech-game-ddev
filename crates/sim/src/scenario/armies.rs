@@ -48,6 +48,8 @@ pub(super) fn place_pack(
             rotated,
             first_unit_id,
             round: 1,
+            level: 1,
+            xp: 0,
         });
         player.next_unit_counter += pack(kind).size;
     }

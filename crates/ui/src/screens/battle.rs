@@ -184,6 +184,17 @@ texts! {
         "battle.card.statistics",
         "dealt DEALT · soaked SOAKED · kills KILLS",
     );
+
+    /// Section 10.6 (UI16): a unit's card, its pack's level beside its kind.
+    pub(crate) const CARD_LEVEL: TextEntry = entry("battle.card.level", "Lv N");
+
+    /// Section 10.6 (UI16): a unit's card, the line of its pack: the pack's
+    /// damage dealt and kills this round so far, and in the match with
+    /// this round.
+    pub(crate) const CARD_PACK: TextEntry = entry(
+        "battle.card.pack",
+        "Pack · round: dealt DEALT, kills KILLS · match: dealt TOTAL, kills ALL",
+    );
 }
 
 /// The placeholder of a speed in a text: "In use: SPEED.".
@@ -1063,10 +1074,27 @@ pub(crate) fn number_motion(age_ms: u64, reduced_motion: bool) -> (f32, f32) {
     (DAMAGE_NUMBER_RISE_POINTS * age, 1.0 - age)
 }
 
-/// Section 10.6: the card of a unit: its kind, HP of maximum, barrier HP if
-/// it has a barrier, the owner's swatch and name, and its damage dealt,
-/// soaked and kills this round. It stands beside the unit, inside the arena
-/// view.
+/// Section 10.6 (UI16): the damage dealt (a raw `Fx` sum) and the kills of
+/// the pack `pack` in `battle` so far, summed over its units, dead or
+/// alive, and those a Scavenge spawned for it.
+pub(crate) fn pack_this_round(battle: &sim::BattleState, pack: sim::PackId) -> (i64, u32) {
+    battle
+        .units
+        .iter()
+        .filter(|unit| unit.pack_id == pack)
+        .fold((0_i64, 0_u32), |(dealt, kills), unit| {
+            (
+                dealt.saturating_add(unit.damage_dealt),
+                kills.saturating_add(unit.kills),
+            )
+        })
+}
+
+/// Section 10.6: the card of a unit: its kind, its pack's level, HP of
+/// maximum, barrier HP if it has a barrier, the owner's swatch and name,
+/// its damage dealt, soaked and kills this round, and a line with its
+/// pack's damage and kills for this round and for the match (UI16). It
+/// stands beside the unit, inside the arena view.
 fn unit_card(
     context: &mut ScreenContext<'_, '_>,
     in_match: &MatchView<'_>,
@@ -1086,6 +1114,18 @@ fn unit_card(
         Some(pair) if pair.copy && pair.seat1 == unit.owner => copy_of(in_match, unit.owner),
         _ => match_name(in_match, unit.owner),
     };
+    // The pack's damage and kills: this round's battle so far, and the
+    // match's, which the match state holds up to the round before.
+    let (round_dealt, round_kills) = pack_this_round(world.battle.battle, unit.pack_id);
+    let before = in_match
+        .state
+        .pack_totals
+        .iter()
+        .find(|totals| totals.pack == unit.pack_id)
+        .map(|totals| totals.whole_match)
+        .unwrap_or_default();
+    let match_dealt = before.damage_dealt.saturating_add(round_dealt);
+    let match_kills = before.kills.saturating_add(round_kills);
     let looks = context.looks;
     let weight = context.input.settings.interface.team_patterns;
     let ctx = context.egui.clone();
@@ -1104,6 +1144,7 @@ fn unit_card(
                 .show(ui, |ui| {
                     ui.horizontal(|ui| {
                         ui.label(RichText::new(kind_name(unit.kind)).strong());
+                        ui.label(fill(&CARD_LEVEL, &[(NUMBER, &unit.level.to_string())]));
                         ui.add_space(ITEM_SPACING_POINTS);
                         team_swatch(ui, &looks, entry, weight);
                         ui.label(owner);
@@ -1134,6 +1175,19 @@ fn unit_card(
                             ("KILLS", &thousands(i64::from(unit.kills))),
                         ],
                     ));
+                    // One line: the card grows wider instead of wrapping it.
+                    ui.add(
+                        egui::Label::new(fill(
+                            &CARD_PACK,
+                            &[
+                                ("DEALT", &raw_sum(round_dealt)),
+                                ("KILLS", &thousands(i64::from(round_kills))),
+                                ("TOTAL", &raw_sum(match_dealt)),
+                                ("ALL", &thousands(i64::from(match_kills))),
+                            ],
+                        ))
+                        .wrap_mode(egui::TextWrapMode::Extend),
+                    );
                 });
         });
 }

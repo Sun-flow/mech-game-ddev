@@ -111,8 +111,29 @@ texts! {
     pub(crate) const HINT_PAN: TextEntry = entry("build.hint.pan", "pan");
 
     // ---------------------------------------------------------------------------
-    // The selected-pack panel.
+    // The info box (section 10.5; UI16).
     // ---------------------------------------------------------------------------
+
+    /// The unit count beside the kind's name, "x3"; N is the count.
+    pub(crate) const COUNT: TextEntry = entry("build.box.count", "xN");
+    /// The round the pack was bought, "· R2", in small muted text.
+    pub(crate) const BOUGHT_IN: TextEntry = entry("build.box.bought_in", "· RN");
+    /// The pack's level, at the right of the box's first line.
+    pub(crate) const LEVEL: TextEntry = entry("build.box.level", "Lv N");
+    /// Under the bar: the pack's experience, A, against its threshold, B.
+    pub(crate) const XP: TextEntry = entry("build.box.xp", "XP A / B");
+    /// The button that buys a level; N is the level's cost.
+    pub(crate) const LEVEL_UP: TextEntry = entry("build.box.level_up", "Level up · N");
+    /// Section 10.5, "Cannot buy": a level for a pack that cannot level.
+    pub(crate) const NOT_ENOUGH_XP: TextEntry = entry("build.not_enough_xp", "Not enough XP");
+    /// A tech's card: its name and a level, "High-Caliber II".
+    pub(crate) const TECH_LEVEL: TextEntry = entry("build.box.tech_level", "NAME LEVEL");
+    /// A tech's levels as a tile and a card write them.
+    pub(crate) const LEVEL_NUMERALS: [TextEntry; 3] = [
+        entry("build.box.numeral.1", "I"),
+        entry("build.box.numeral.2", "II"),
+        entry("build.box.numeral.3", "III"),
+    ];
 
     /// A stat.
     pub(crate) const HP: TextEntry = entry("build.stat.hp", "HP");
@@ -134,28 +155,19 @@ texts! {
     pub(crate) const BARRIER_RADIUS: TextEntry = entry("build.stat.barrier_radius", "Barrier radius");
     /// A stat, shown only where the kind has one.
     pub(crate) const BARRIER_HP: TextEntry = entry("build.stat.barrier_hp", "Barrier HP");
-    /// Beside a changed stat: its base value.
-    pub(crate) const BASE: TextEntry = entry("build.base", "base N");
-
-    /// The heading of the pack's statistics (UN15).
-    pub(crate) const STATISTICS: TextEntry = entry("build.statistics", "Statistics");
     /// A column of the statistics.
     pub(crate) const LAST_ROUND: TextEntry = entry("build.last_round", "Last round");
     /// A column of the statistics.
     pub(crate) const WHOLE_MATCH: TextEntry = entry("build.whole_match", "Match");
-    /// A row of the statistics.
-    pub(crate) const DAMAGE_DEALT: TextEntry = entry("build.damage_dealt", "Damage dealt");
-    /// A row of the statistics.
-    pub(crate) const DAMAGE_SOAKED: TextEntry = entry("build.damage_soaked", "Damage soaked");
+    /// A row of the statistics: the pack's damage dealt.
+    pub(crate) const DAMAGE_DEALT: TextEntry = entry("build.damage_dealt", "Damage");
     /// A row of the statistics.
     pub(crate) const KILLS: TextEntry = entry("build.kills", "Kills");
 
-    /// The heading of the tech cards; NAME is the kind's name.
-    pub(crate) const TECHS_FOR: TextEntry = entry("build.techs_for", "Techs for NAME");
-    /// A tech the player owns for that kind.
+    /// The heading of the tech tiles.
+    pub(crate) const TECHS: TextEntry = entry("build.techs", "Techs");
+    /// On a tech's card: no further level of it can be bought.
     pub(crate) const OWNED: TextEntry = entry("build.owned", "Owned");
-    /// A tech card's button.
-    pub(crate) const BUY: TextEntry = entry("build.buy", "Buy");
 
     /// The panel with several packs selected: their number.
     pub(crate) const SELECTED_COUNT: TextEntry = entry("build.selected_count", "N packs selected");
@@ -200,6 +212,9 @@ texts! {
         entry("build.tech.scavenge", "Scavenge"),
         entry("build.tech.reflective_barrier", "Reflective Barrier"),
         entry("build.tech.flak_burst", "Flak Burst"),
+        entry("build.tech.aftershock", "Aftershock"),
+        entry("build.tech.toxin", "Toxin"),
+        entry("build.tech.incendiary_rounds", "Incendiary Rounds"),
     ];
 
     /// The effects of section 12.3, in the order of the table, without the
@@ -296,6 +311,66 @@ texts! {
             "build.effect.flak_burst",
             "A rocket it shoots down explodes there: enemy units inside the rocket's splash radius take the rocket's damage, reduced by armour.",
         ),
+        entry(
+            "build.effect.aftershock",
+            "One second after its shot bursts, a second blast in the same area deals half the shot's damage.",
+        ),
+        entry(
+            "build.effect.toxin",
+            "Each unit its shot hits has a 50% chance to gain a stack of poison.",
+        ),
+        entry(
+            "build.effect.incendiary_rounds",
+            "Each hit has a 30% chance to set the unit burning.",
+        ),
+    ];
+
+    /// The effect of a level 2 or 3 of each tech that has levels: the
+    /// column "Levels 2 and 3, each" of R8.1, in the words of
+    /// [`TECH_EFFECTS`]. In the order of section 12.3.
+    pub(crate) const LATER_LEVEL_EFFECTS: [(&str, TextEntry); 11] = [
+        ("range_boost", entry("build.later.range_boost", "Attack range +20.")),
+        ("armour_boost", entry("build.later.armour_boost", "Armour +15.")),
+        (
+            "splash_boost",
+            entry(
+                "build.later.splash_boost",
+                "Splash radius +5 for the Sentinel, the Bruiser and the Berserker, +7.5 for the Artillery.",
+            ),
+        ),
+        ("hardened_frame", entry("build.later.hardened_frame", "Maximum HP x 11/10.")),
+        ("overdrive", entry("build.later.overdrive", "Move speed x 11/10.")),
+        ("high_caliber", entry("build.later.high_caliber", "Damage x 43/40.")),
+        ("rapid_fire", entry("build.later.rapid_fire", "Attacks per second +0.2.")),
+        ("frenzy", entry("build.later.frenzy", "Attacks per second +0.25.")),
+        ("expand_barrier", entry("build.later.expand_barrier", "Barrier radius +15.")),
+        ("blast_radius", entry("build.later.blast_radius", "Splash radius +12.5.")),
+        ("fortify", entry("build.later.fortify", "Maximum HP +125 and armour +7.5.")),
+    ];
+
+    /// The two letters a behaviour tech's tile shows in place of an icon
+    /// (section 10.5, "Icons"), each with the tech's name in the data.
+    pub(crate) const TECH_LETTERS: [(&str, TextEntry); 20] = [
+        ("pierce", entry("build.letters.pierce", "Pi")),
+        ("evasion", entry("build.letters.evasion", "Ev")),
+        ("cleave", entry("build.letters.cleave", "Cl")),
+        ("slow_shells", entry("build.letters.slow_shells", "SS")),
+        ("overwhelm", entry("build.letters.overwhelm", "Ow")),
+        ("armour_pierce", entry("build.letters.armour_pierce", "AP")),
+        ("lifesteal", entry("build.letters.lifesteal", "Li")),
+        ("dual_weapon", entry("build.letters.dual_weapon", "DW")),
+        ("entrench", entry("build.letters.entrench", "En")),
+        ("taunt_aura", entry("build.letters.taunt_aura", "TA")),
+        ("unstoppable", entry("build.letters.unstoppable", "Un")),
+        ("death_throes", entry("build.letters.death_throes", "DT")),
+        ("charge", entry("build.letters.charge", "Ch")),
+        ("expendable", entry("build.letters.expendable", "Ex")),
+        ("scavenge", entry("build.letters.scavenge", "Sc")),
+        ("reflective_barrier", entry("build.letters.reflective_barrier", "RB")),
+        ("flak_burst", entry("build.letters.flak_burst", "FB")),
+        ("aftershock", entry("build.letters.aftershock", "Af")),
+        ("toxin", entry("build.letters.toxin", "To")),
+        ("incendiary_rounds", entry("build.letters.incendiary_rounds", "IR")),
     ];
 }
 
@@ -312,4 +387,39 @@ pub(crate) fn tech_name(tech: Tech) -> &'static str {
 /// A tech's effect.
 pub(crate) fn tech_effect(tech: Tech) -> &'static str {
     text(&TECH_EFFECTS[tech as usize - 1])
+}
+
+/// The name of `tech` in the data, the last part of its keys in the text
+/// table: "range_boost".
+fn data_name(tech: Tech) -> &'static str {
+    let key = TECH_NAMES[tech as usize - 1].key;
+    key.rsplit('.').next().unwrap_or(key)
+}
+
+/// The effect of level `level` of `tech` (R8.1): the tech's text of section
+/// 12.3 for its first level, and for a later one the change of each further
+/// level. A tech with one level has only the first.
+pub(crate) fn tech_level_effect(tech: Tech, level: u8) -> &'static str {
+    let name = data_name(tech);
+    let later = LATER_LEVEL_EFFECTS
+        .iter()
+        .find(|(of, _)| *of == name)
+        .filter(|_| level > 1);
+    later.map_or_else(|| tech_effect(tech), |(_, entry)| text(entry))
+}
+
+/// The two letters of a behaviour tech's tile; `None` for a stat tech,
+/// whose tile shows a stat's icon.
+pub(crate) fn tech_letters(tech: Tech) -> Option<&'static str> {
+    let name = data_name(tech);
+    TECH_LETTERS
+        .iter()
+        .find(|(of, _)| *of == name)
+        .map(|(_, entry)| text(entry))
+}
+
+/// A level as a tile and a card write it: I, II or III.
+pub(crate) fn numeral(level: u8) -> &'static str {
+    let index = usize::from(level.clamp(1, 3)) - 1;
+    text(&LEVEL_NUMERALS[index])
 }

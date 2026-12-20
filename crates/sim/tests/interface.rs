@@ -20,8 +20,9 @@ fn unit_kinds_are_numbered_in_the_order_of_section_12_1() {
         (UnitKind::Berserker, 10),
         (UnitKind::Shield, 11),
         (UnitKind::Interceptor, 12),
+        (UnitKind::Echo, 13),
     ];
-    assert_eq!(UnitKind::COUNT, 13);
+    assert_eq!(UnitKind::COUNT, 14);
     assert_eq!(table.len(), UnitKind::COUNT);
     for (index, (kind, number)) in table.into_iter().enumerate() {
         assert_eq!(kind as u8, number, "{kind:?}");
@@ -63,8 +64,11 @@ fn techs_are_numbered_as_in_section_12_3() {
         (Tech::Scavenge, 29),
         (Tech::ReflectiveBarrier, 30),
         (Tech::FlakBurst, 31),
+        (Tech::Aftershock, 32),
+        (Tech::Toxin, 33),
+        (Tech::IncendiaryRounds, 34),
     ];
-    assert_eq!(Tech::COUNT, 31);
+    assert_eq!(Tech::COUNT, 34);
     assert_eq!(table.len(), Tech::COUNT);
     for (index, (tech, number)) in table.into_iter().enumerate() {
         assert_eq!(tech as u8, number, "{tech:?}");
@@ -89,6 +93,7 @@ fn unit_kinds_have_the_lower_case_names_of_section_12_1() {
         "berserker",
         "shield",
         "interceptor",
+        "echo",
     ];
     assert_eq!(UnitKind::NAMES, names);
     assert_eq!(UnitKind::NAMES[UnitKind::Chaff as usize], "chaff");
@@ -132,6 +137,9 @@ fn techs_have_the_identifiers_of_section_12_3() {
         "scavenge",
         "reflective_barrier",
         "flak_burst",
+        "aftershock",
+        "toxin",
+        "incendiary_rounds",
     ];
     assert_eq!(Tech::IDENTIFIERS, identifiers);
     assert_eq!(
@@ -172,6 +180,7 @@ fn projectile_kinds_are_numbered_as_in_section_6_5() {
     assert_eq!(ProjectileKind::Bullet as u8, 1);
     assert_eq!(ProjectileKind::Laser as u8, 2);
     assert_eq!(ProjectileKind::Rocket as u8, 3);
+    assert_eq!(ProjectileKind::Pulse as u8, 4);
 }
 
 #[test]
