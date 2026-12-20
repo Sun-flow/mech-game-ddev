@@ -1,7 +1,7 @@
 # Package 53: the Seeder, its canisters and the grounds
 
 - Date and who: 2026-12-20, Claude (a Fable 5.2 agent at medium effort wrote it; an Opus 5.5 agent at high effort read the diff), for treemom
-- PR and branch: not opened yet when this entry was written, `claude/project-thread-k76unc`
+- PR and branch: https://github.com/Sun-flow/mech-game-ddev/pull/156, `claude/project-thread-k76unc`
 - Input: `SPECS.md` 17.13, package 53 (17.9: R17.17 to R17.21, AC97, AC98; A159); treemom's word of 2026-12-19 to build every package with Fable at medium effort.
 - Changed: `SPECS.md` first, in its own commits: 17.9 moved into sections 6.4 to 6.6, 7.2, 8.1, 8.3 to 8.7, 8.10, 8.11, 8.14, 8.15, 8.33, 10.4 to 10.6, 10.15, 12.1 to 12.4, 12.9 and 12.13, and AC10 counts fifteen packs. Then:
   - `sim`: the kind Seeder (14), the projectile kind canister, techs 35 to 39 with the levels of Wide Canisters and Lingering Ground; `ground/` (the launch and its random pick, standing on a ground); the state's `grounds` and the unit fields `fire_ticks`, `frost_ticks` and `frozen_ticks`, all in the digest; a frozen unit in movement, interception and attacks.
