@@ -1,7 +1,7 @@
 # The Echo attacks 0.6 times a second, and three counter checks changed
 
 - Date and who: 2026-12-20, Claude (a Fable 5.2 agent), for treemom
-- PR and branch: not opened yet when this entry was written, `claude/project-thread-k76unc`
+- PR and branch: https://github.com/Sun-flow/mech-game-ddev/pull/162, `claude/project-thread-k76unc`
 - Input: treemom's answers of 2026-12-20 on the page of package 52's misses, Q399 to Q410 ([decision note](../decisions/2026-12-20-playtest-2-balance.md)).
 - Changed: `SPECS.md` first, in its own commit: the Echo's attacks per second 0.6 in sections 12.1 and 12.13 with its derived values, the guide's text in 10.15, the three checks in 13.5, notes in 17.4, 17.11 and AC96. Then:
   - `sim`: the Echo's row of `data/units.rs` and the two tests that pin it.
