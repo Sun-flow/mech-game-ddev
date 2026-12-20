@@ -1604,7 +1604,7 @@ One lobby, one escape menu and one end screen serve every way of playing; a larg
   Each time it opens, keyboard focus is on its safe button, the one Escape answers (Cancel, Revert, "Keep editing"), also when the dialog before it went away with no answer, as "Keep these settings?" does when its countdown runs out.
   Its buttons stand on one line and wrap onto the next where the dialog is not wide enough for them.
 - **Icon buttons (A181).** An icon button that stays pressed in (Mute while that player is muted, the Units icon while the guide is open) is drawn in the background colour with a full outline in the text colour, so the state does not rest on colour (W4).
-- **The first frame (A180).** The theme of section 12.12 is in force from the first frame the game draws: no frame shows the interface library's own text sizes, spacing or colours.
+- **The first frame (A180).** The theme of section 12.12 and the interface scale of the settings are in force from the first frame the game draws: no frame shows the interface library's own text sizes, spacing or colours, or the interface at another scale.
 - **Names.** Another player's display name is shown as received, with control characters removed; it is never longer than 24 characters (R7.3).
   Before a name is known the seat shows "Player" and the slot number plus 1.
 
