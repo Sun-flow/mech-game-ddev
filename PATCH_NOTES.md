@@ -43,21 +43,6 @@ How these notes are kept:
 | Changed | Screens | The card of a tech that has levels keeps its cost and Buy until all three are bought, and only then shows "Owned". |
 | Changed | Techs | The AI opponent buys tech levels too. |
 | Changed | Techs | Pierce lets a Ranger's shot pass through two more units, four in all; it loses 30% of its damage each time it passes through one. |
-| New | Techs | Toxin, a Ranger tech: each unit its shot hits has a 50% chance to gain a stack of poison. A stack takes 2% of the unit's maximum HP a second, whatever its armour; up to 5 stacks add up, and they last 4 seconds from the newest. A unit that dies of it counts as the Ranger's kill. |
-| New | Techs | Incendiary Rounds, a Skirmisher tech: each hit has a 30% chance to set the unit burning, which takes 20 HP a second for 3 seconds, whatever its armour. A new burn starts the 3 seconds again; burns do not add up. |
-| New | Screens | A poisoned unit shows a small triangle pointing down at the left end of its health bar, and a burning unit a small chevron pointing up at the right end. |
-| Changed | Techs | The AI opponent can buy Toxin and Incendiary Rounds. |
-| New | Match | Every player starts with 100 extra gold, so round 1 has 300. The host can set Starting gold to 0, 100 or 200 under More settings in the lobby. |
-| New | Units | Packs earn experience from kills and assists. A pack with enough experience can be levelled for its cost: level 2 doubles its units' HP, damage and armour, level 3 triples them. The AI levels its packs too. |
-| New | Screens | The info box: select a pack on the Build screen and a box in the lower right corner of the field shows its kind and unit count, the round it was bought, its level with an experience bar, its stats as small icons with numbers (hover an icon for its name), its damage and kills last round and in the match, and one tile for each of its kind's techs. It replaces the panel that sat at the bottom of the field. |
-| New | Screens | Level up is a button in the info box: it shows the price and is faded until the pack has enough experience and you have the gold. |
-| Changed | Screens | Techs are bought from the info box's tiles: hover or focus a tile for a card with what its next level does and its cost, and click it to buy. A tile shows I, II or III for the levels you own. |
-| New | Screens | Select an opponent's pack to see its level, its stats with its techs counted, its damage and kills, and the techs its owner has bought for that kind. |
-| Changed | Screens | The shop's stat block shows a kind's stats as the same icons, three to a row. |
-| New | Screens | In a battle, a unit's card shows its level and a line with its whole pack's damage and kills, this round and in the match, for your units and your opponents'. |
-| Changed | Online | The online protocol changed: every player needs this version to play together. |
-| New | Units | A new unit, the Echo: tier 2, a pack of 2 for 200 gold. Its slow pulse bursts over a small area when it hits, which clears Chaff and Skirmishers from behind a front line; it fires only once every two and a half seconds, so sturdy or fast units beat it. Interceptors do not shoot its pulse down. |
-| New | Techs | The Echo can buy Range, Armour, Hardened Frame, High-Caliber, Slow Shells and a new tech, Aftershock: one second after its shot bursts, a second blast in the same area deals half the shot's damage. |
 
 ## 0.5.0 (2026-12-16)
 

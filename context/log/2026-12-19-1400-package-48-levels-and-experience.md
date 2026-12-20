@@ -9,7 +9,7 @@
   - `session`: `DraftEdit::BuyLevel`; the match, the replay stepper and the boards record experience once per verified round.
   - `ai`: levels before techs (`levels.rs`).
   - Outside the four crates: `settings` and `ui` for the lobby's Starting gold row; `render` reads stats at the unit's level; `harness` replays experience; test values in `game`, `gamelog`, `harness`, `ui`, `render` for protocol 4 and the 100 gold.
-- Player-facing: three rows in Unreleased of `PATCH_NOTES.md`.
+- Player-facing: 3 rows in `patch-notes/2026-12-19-1400-package-48-levels-and-experience.md` (Match, Units, Online)
 - Compatibility: `sim`, `protocol`, `match-file`, `settings` (the lobby table gains a key), `events` (`plan_invalid` gains the reason `level`), `report` (the battle state's new fields).
 - Verified: the gate (`SPECS.md` 13.8), Linux: fmt and clippy pass; 2,870 passed, 0 failed, 2 ignored. `python3 context/check.py` passes. The second reader ran the bench against the base: budgets 1 to 4 and 10 to 13 within noise (budget 13: 9.93 ms against 9.87 ms). Not run: Windows; the lobby's Starting gold row on screen; `golden_digests.py` (the digests change, as declared).
 - Open: Q371 (budget 9 and the size of a round plan) waits on treemom. Left for other packages: the Level up button and "Not enough XP" (50); `mech-harness xp`, a starting-gold flag for `play`, suite levels, `third-1` (52); the kind and tech ranges of protocol version 4 (46, 53); Poison and Burn kills must pass through `deal_damage` to give experience (49).
