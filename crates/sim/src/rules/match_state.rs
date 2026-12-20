@@ -118,6 +118,46 @@ pub struct PlacedPack {
     pub xp: u32,
 }
 
+impl PlayerState {
+    /// The place in `packs` of the pack whose first unit has the ID
+    /// `first_unit_id`, which is the pack's ID (R6.20).
+    pub fn pack_index(&self, first_unit_id: UnitId) -> Option<usize> {
+        self.packs
+            .iter()
+            .position(|placed| placed.first_unit_id == first_unit_id)
+    }
+
+    /// The player's placed pack whose first unit has the ID
+    /// `first_unit_id`. A plan's levels name a pack so (R17.10).
+    pub fn placed_pack(&self, first_unit_id: UnitId) -> Option<&PlacedPack> {
+        self.pack_index(first_unit_id)
+            .and_then(|index| self.packs.get(index))
+    }
+}
+
+impl PlacedPack {
+    /// R17.6: a pack as it is when it is bought: at level 1, without
+    /// experience. Applying a plan and the fixed scenarios place packs with
+    /// it.
+    pub fn new(
+        kind: UnitKind,
+        centre: Vec2,
+        rotated: bool,
+        first_unit_id: UnitId,
+        round: u32,
+    ) -> PlacedPack {
+        PlacedPack {
+            kind,
+            centre,
+            rotated,
+            first_unit_id,
+            round,
+            level: 1,
+            xp: 0,
+        }
+    }
+}
+
 /// A tech a player owns for one kind (domain rule 7).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct OwnedTech {

@@ -275,11 +275,22 @@ impl TechRow {
     /// the changes: its changes for that kind if it has some, else its
     /// changes for every kind.
     pub(crate) fn changes_for(&self, kind: UnitKind) -> &'static [StatChange] {
-        self.kind_changes
-            .iter()
-            .find(|(of, _)| *of == kind)
-            .map_or(self.stat_changes, |(_, changes)| changes)
+        changes_for_kind(self.stat_changes, self.kind_changes, kind)
     }
+}
+
+/// The changes of one cell of the table of R8.1 for `kind`: those `by_kind`
+/// gives that kind if it names it, else `for_every_kind`. A tech's first
+/// level and its later levels are both read with it.
+pub(super) fn changes_for_kind(
+    for_every_kind: &'static [StatChange],
+    by_kind: &'static [(UnitKind, &'static [StatChange])],
+    kind: UnitKind,
+) -> &'static [StatChange] {
+    by_kind
+        .iter()
+        .find(|(of, _)| *of == kind)
+        .map_or(for_every_kind, |(_, changes)| changes)
 }
 
 /// The row of `tech` in the table of section 12.3.
@@ -651,125 +662,32 @@ static TECH_ROWS: [TechRow; Tech::COUNT] = [
 ];
 
 /// The techs available to `kind`, in the order of the table of section 12.3
-/// (the second table of that section).
+/// (the second table of that section): every tech whose row names the kind,
+/// in number order.
 pub fn techs_for(kind: UnitKind) -> &'static [Tech] {
-    match kind {
-        UnitKind::Striker => &[
-            Tech::RangeBoost,
-            Tech::ArmourBoost,
-            Tech::HardenedFrame,
-            Tech::HighCaliber,
-            Tech::RapidFire,
-            Tech::ArmourPierce,
-        ],
-        UnitKind::Sentinel => &[
-            Tech::ArmourBoost,
-            Tech::SplashBoost,
-            Tech::Overdrive,
-            Tech::Barrier,
-            Tech::TauntAura,
-        ],
-        UnitKind::Ranger => &[
-            Tech::RangeBoost,
-            Tech::ArmourBoost,
-            Tech::HardenedFrame,
-            Tech::HighCaliber,
-            Tech::Pierce,
-            Tech::Entrench,
-            Tech::Toxin,
-        ],
-        UnitKind::Scout => &[
-            Tech::RangeBoost,
-            Tech::ArmourBoost,
-            Tech::HardenedFrame,
-            Tech::Evasion,
-        ],
-        UnitKind::Bruiser => &[
-            Tech::ArmourBoost,
-            Tech::SplashBoost,
-            Tech::Overdrive,
-            Tech::HighCaliber,
-            Tech::Cleave,
-            Tech::Charge,
-        ],
-        UnitKind::Artillery => &[
-            Tech::ArmourBoost,
-            Tech::SplashBoost,
-            Tech::HardenedFrame,
-            Tech::Overdrive,
-            Tech::BlastRadius,
-            Tech::SlowShells,
-        ],
-        UnitKind::Chaff => &[
-            Tech::HardenedFrame,
-            Tech::Overdrive,
-            Tech::Frenzy,
-            Tech::Overwhelm,
-            Tech::Expendable,
-            Tech::Scavenge,
-        ],
-        UnitKind::Sniper => &[
-            Tech::ArmourBoost,
-            Tech::HardenedFrame,
-            Tech::Stabilizer,
-            Tech::ArmourPierce,
-        ],
-        UnitKind::Skirmisher => &[
-            Tech::RangeBoost,
-            Tech::ArmourBoost,
-            Tech::Entrench,
-            Tech::IncendiaryRounds,
-        ],
-        UnitKind::Dragoon => &[
-            Tech::RangeBoost,
-            Tech::ArmourBoost,
-            Tech::Overdrive,
-            Tech::HighCaliber,
-            Tech::Fortify,
-        ],
-        UnitKind::Berserker => &[
-            Tech::ArmourBoost,
-            Tech::SplashBoost,
-            Tech::HighCaliber,
-            Tech::Lifesteal,
-            Tech::Unstoppable,
-            Tech::DeathThroes,
-        ],
-        UnitKind::Shield => &[
-            Tech::ArmourBoost,
-            Tech::Overdrive,
-            Tech::ExpandBarrier,
-            Tech::FortressMode,
-            Tech::ReflectiveBarrier,
-        ],
-        UnitKind::Interceptor => &[
-            Tech::RangeBoost,
-            Tech::ArmourBoost,
-            Tech::HardenedFrame,
-            Tech::HighCaliber,
-            Tech::DualWeapon,
-            Tech::FlakBurst,
-        ],
-        UnitKind::Echo => &[
-            Tech::RangeBoost,
-            Tech::ArmourBoost,
-            Tech::HardenedFrame,
-            Tech::HighCaliber,
-            Tech::SlowShells,
-            Tech::Aftershock,
-        ],
-        UnitKind::Seeder => &[
-            Tech::RangeBoost,
-            Tech::ArmourBoost,
-            Tech::HardenedFrame,
-            Tech::IncendiaryCanisters,
-            Tech::CryoCanisters,
-            Tech::TwinLaunch,
-            Tech::WideCanisters,
-            Tech::LingeringGround,
-        ],
-    }
+    let (techs, count) = &TECHS_FOR[kind as usize];
+    &techs[..*count]
 }
+
+/// The second table of section 12.3, made from the first: for each kind, by
+/// its number, the techs that apply to it in number order, and how many
+/// they are. The items after those are filler.
+static TECHS_FOR: [([Tech; Tech::COUNT], usize); UnitKind::COUNT] = {
+    let mut table = [([Tech::RangeBoost; Tech::COUNT], 0); UnitKind::COUNT];
+    let mut row = 0;
+    while row < TECH_ROWS.len() {
+        let applies_to = TECH_ROWS[row].applies_to;
+        let mut item = 0;
+        while item < applies_to.len() {
+            let (techs, count) = &mut table[applies_to[item] as usize];
+            techs[*count] = TECH_ROWS[row].tech;
+            *count += 1;
+            item += 1;
+        }
+        row += 1;
+    }
+    table
+};
 
 #[cfg(test)]
 mod tests {

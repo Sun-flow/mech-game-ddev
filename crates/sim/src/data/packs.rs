@@ -31,6 +31,29 @@ pub struct PackRow {
     pub height: Fx,
 }
 
+impl PackRow {
+    /// R8.24: the width and height of the pack's box as it lies: swapped
+    /// when the pack is rotated. The box of a pack is made from it.
+    pub fn extent(&self, rotated: bool) -> (Fx, Fx) {
+        if rotated {
+            (self.height, self.width)
+        } else {
+            (self.width, self.height)
+        }
+    }
+
+    /// R8.23: the rows and columns of units as the pack lies: swapped when
+    /// the pack is rotated. The positions of a pack's units are made from
+    /// it.
+    pub fn grid(&self, rotated: bool) -> (u32, u32) {
+        if rotated {
+            (self.columns, self.rows)
+        } else {
+            (self.rows, self.columns)
+        }
+    }
+}
+
 /// The pack of `kind`.
 pub fn pack(kind: UnitKind) -> &'static PackRow {
     PACKS

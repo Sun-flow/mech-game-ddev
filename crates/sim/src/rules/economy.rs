@@ -1,6 +1,6 @@
 //! Gold, tech cost and army value (SPECS.md rules R8.20, R8.22 and R8.26).
 
-use super::{MatchState, PlayerState};
+use super::{MatchState, OwnedTech, PlayerState};
 use crate::data::{pack, rule_constants};
 
 /// R8.20: the gold each player receives at the start of the build phase of
@@ -30,6 +30,26 @@ pub fn tech_cost(owned_for_kind: u32) -> u32 {
         .tech_cost_step
         .saturating_mul(owned_for_kind)
         .saturating_add(constants.tech_cost_base)
+}
+
+/// R8.22 step 4: the summed cost of buying the techs `bought`, in that
+/// order, for a player who owns `owned`: each is priced by how many techs
+/// and tech levels the player then owns for its kind, those of `owned` and
+/// those before it in `bought`, each purchase counted. `None` when the sum
+/// does not fit. The plan's check reads it for a round's techs; with
+/// nothing owned it is what a list of techs cost when they were bought.
+pub fn techs_cost(owned: &[OwnedTech], bought: &[OwnedTech]) -> Option<u32> {
+    let mut cost = 0u32;
+    for (index, tech) in bought.iter().enumerate() {
+        let owned_for_kind = owned
+            .iter()
+            .chain(bought.iter().take(index))
+            .filter(|owned| owned.kind == tech.kind)
+            .count();
+        let owned_for_kind = u32::try_from(owned_for_kind).unwrap_or(u32::MAX);
+        cost = cost.checked_add(tech_cost(owned_for_kind))?;
+    }
+    Some(cost)
 }
 
 /// R8.26: a player's army value: the summed cost of all their placed packs.
