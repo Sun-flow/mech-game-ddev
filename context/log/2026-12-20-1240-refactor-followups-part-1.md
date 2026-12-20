@@ -1,7 +1,7 @@
 # The refactor pass's follow-ups, part 1: treemom's answers recorded; a round robin's longest battle; one board result
 
 - Date and who: 2026-12-20, a Claude session in the project thread (Fable), with a second reading of the spec and code commits by a subagent (Opus, high effort)
-- PR and branch: not opened yet, `claude/project-thread-56qx1i`
+- PR and branch: https://github.com/Sun-flow/mech-game-ddev/pull/155, `claude/project-thread-56qx1i`
 - Input: treemom answered the page "Refactor pass: what the agents found and did not change" (16 rows; project thread, 2026-12-20, "answers updated."), and settled the rule she asked for under Q385 on a card and in two messages ("remove offending player"); [decision note](../decisions/2026-12-20-refactor-pass-findings.md)
 - Changed:
   - `context/decisions/2026-12-20-refactor-pass-findings.md` (new), `context/questions-answered.md` (Q382 to Q398)
