@@ -43,8 +43,6 @@ How these notes are kept:
 | Changed | Screens | The card of a tech that has levels keeps its cost and Buy until all three are bought, and only then shows "Owned". |
 | Changed | Techs | The AI opponent buys tech levels too. |
 | Changed | Techs | Pierce lets a Ranger's shot pass through two more units, four in all; it loses 30% of its damage each time it passes through one. |
-| New | Units | A new unit, the Echo: tier 2, a pack of 2 for 200 gold. Its slow pulse bursts over a small area when it hits, which clears Chaff and Skirmishers from behind a front line; it fires only once every two and a half seconds, so sturdy or fast units beat it. Interceptors do not shoot its pulse down. |
-| New | Techs | The Echo can buy Range, Armour, Hardened Frame, High-Caliber, Slow Shells and a new tech, Aftershock: one second after its shot bursts, a second blast in the same area deals half the shot's damage. |
 
 ## 0.5.0 (2026-12-16)
 
