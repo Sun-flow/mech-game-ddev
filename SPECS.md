@@ -106,7 +106,7 @@ The interfaces of `wgpu` and `iroh` change between releases: read the source of 
 
 ## 3. Decisions and assumptions
 
-Every decision this spec is written from is a numbered row of [SPECS-decisions.md](SPECS-decisions.md), with its source: an answered question (`Q`), a row of the legacy audit (`L`) or a row of the design index (`D`), all recorded in `context/decisions/`.
+Every decision this spec is written from is a numbered row of [SPECS-decisions.md](SPECS-decisions.md), or of a file of [SPECS-decisions/](SPECS-decisions/README.md) until the next release moves it there, with its source: an answered question (`Q`), a row of the legacy audit (`L`) or a row of the design index (`D`), all recorded in `context/decisions/`.
 That table is part of this spec; it is a file of its own only so that parallel branches can each add a row without a merge conflict.
 
 Approved departures from the brief: (1) the three unpushed prototype commits were published after the kickoff began and count as baseline; (2) the repository uses the handle treemom in place of the reviewer's name.

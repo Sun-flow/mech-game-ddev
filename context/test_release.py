@@ -138,5 +138,44 @@ class RecordTest(unittest.TestCase):
         self.assertIn("| Windows | CI | mech-game-0.5.0-windows-x86_64.zip |", record)
 
 
+class GatherRowsTest(unittest.TestCase):
+    TABLE = "# Decisions\n\n| # | Decision |\n| --- | --- |\n| A1 | one |\n| A2 | two |\n"
+
+    def test_rows_move_to_the_end_in_file_order(self):
+        fragments = [("2026-12-20-1000-a.md", "# A\n\n| # | Decision |\n| --- | --- |\n| A4 | four |\n"),
+                     ("2026-12-20-1100-b.md", "# B\n\n| # | Decision |\n| --- | --- |\n| A3 | three |\n")]
+        text, moved = release.gather_rows(self.TABLE, fragments, "SPECS-decisions.md")
+        self.assertEqual(moved, 2)
+        self.assertEqual(text, self.TABLE + "| A4 | four |\n| A3 | three |\n")
+
+    def test_no_file_changes_nothing(self):
+        self.assertEqual(release.gather_rows(self.TABLE, [], "SPECS-decisions.md"), (self.TABLE, 0))
+
+    def test_a_number_written_twice_is_an_error(self):
+        for row in ("| A2 | again |", "| A3 | q |\n| A3 | q |"):
+            with self.assertRaises(release.ReleaseError):
+                release.gather_rows(self.TABLE, [("x.md", row + "\n")], "SPECS-decisions.md")
+
+    def test_package_questions_and_line_endings_are_kept(self):
+        table = self.TABLE.replace("\n", "\r\n")
+        package = "P%d.1" % 52  # a package question, built here so check 5 does not read it as one
+        text, moved = release.gather_rows(table, [("x.md", "| %s | q |\n| A9 | r |\n" % package)], "t.md")
+        self.assertEqual(moved, 2)
+        self.assertTrue(text.endswith("| A2 | two |\r\n| %s | q |\r\n| A9 | r |\r\n" % package))
+
+    def test_relative_links_hold_from_the_table(self):
+        row = "| A3 | [note](../decisions/n.md), [site](https://example.com/a), [here](#top) |\n"
+        text, _ = release.gather_rows(self.TABLE, [("x.md", row)], "context/questions-answered.md",
+                                      "context/questions-answered")
+        self.assertIn("[note](decisions/n.md), [site](https://example.com/a), [here](#top)", text)
+        text, _ = release.gather_rows(self.TABLE, [("x.md", "| A3 | [w](../context/work/README.md) |\n")],
+                                      "SPECS-decisions.md", "SPECS-decisions")
+        self.assertIn("[w](context/work/README.md)", text)
+
+    def test_a_table_that_is_not_last_is_an_error(self):
+        with self.assertRaises(release.ReleaseError):
+            release.gather_rows(self.TABLE + "\nA closing line.\n", [("x.md", "| A3 | three |\n")], "t.md")
+
+
 if __name__ == "__main__":
     unittest.main()

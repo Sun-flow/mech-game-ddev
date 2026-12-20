@@ -6,7 +6,8 @@
         Cargo.toml and Cargo.lock, the rows of patch-notes/ (and of an
         Unreleased section of PATCH_NOTES.md, if one is left) under
         "0.5.1 (date)" with their Known issues, the files of patch-notes/
-        removed, the version in README.md and
+        removed, the rows of SPECS-decisions/ and context/questions-answered/
+        moved to the end of their tables, the version in README.md and
         release/README.txt, context/status.md, the record
         context/releases/0.5.1.md and a log entry, as two commits (the claim,
         then the release) on the branch `release-0.5.1`; pushes it and opens
@@ -32,6 +33,7 @@ import argparse
 import datetime
 import json
 import os
+import posixpath
 import re
 import shutil
 import subprocess
@@ -47,6 +49,10 @@ TABLE_HEAD = "| Type | Area | Change |\n| --- | --- | --- |"
 AREAS = ["Match", "Units", "Techs", "Balance", "Online", "Controls", "Camera", "Screens", "Settings",
          "Performance", "Install", "Audio"]
 FRAGMENTS = "patch-notes"
+# (the table a release gathers rows into, the folder they wait in)
+ROW_FOLDERS = (("SPECS-decisions.md", "SPECS-decisions"),
+               ("context/questions-answered.md", "context/questions-answered"))
+NUMBERED_ROW = re.compile(r"^\|\s*((?:[A-Z]{1,2}\d+)(?:\.\d+)?)\s*\|")
 REPO_URL = "https://github.com/Sun-flow/mech-game-ddev"
 
 
@@ -228,6 +234,52 @@ def roll_patch_notes(patch_notes, old, new, date, summary, fragments=()):
     return result.replace("\n", nl)
 
 
+ROW_LINK = re.compile(r"(\]\()([^)\s]+)")
+
+
+def moved_links(row, folder, where):
+    """`row` with each relative link, written for a file of `folder`, made
+    relative to the file `where` instead; both are paths from the root."""
+    def moved(match):
+        target = match.group(2)
+        if re.match(r"[a-z][a-z0-9+.-]*:|#|/", target, re.I):
+            return match.group(0)
+        to = posixpath.normpath(posixpath.join(folder, target))
+        return match.group(1) + posixpath.relpath(to, posixpath.dirname(where) or ".")
+    return ROW_LINK.sub(moved, row)
+
+
+def gather_rows(table, fragments, where, folder=None):
+    """Moves the numbered rows of `fragments` to the end of `table`, which
+    ends with its table; returns (the new text, how many rows moved).
+
+    `fragments` is a list of (file name, text), in name order; the rows keep
+    that order, and their order in each file. A number the table or an
+    earlier file already holds is an error: nothing may be written twice.
+    `where` is the table's path from the root and `folder` the fragments':
+    a row's relative links are rewritten to hold from the table's place.
+    """
+    nl = "\r\n" if "\r\n" in table else "\n"
+    text = table.replace("\r\n", "\n")
+    held = {match.group(1) for match in map(NUMBERED_ROW.match, text.splitlines()) if match}
+    rows = []
+    for name, fragment in fragments:
+        for line in fragment.replace("\r\n", "\n").splitlines():
+            match = NUMBERED_ROW.match(line)
+            if not match:
+                continue
+            if match.group(1) in held:
+                raise ReleaseError("%s/%s: row %s is already in the table or in an earlier file"
+                                   % (where, name, match.group(1)))
+            held.add(match.group(1))
+            rows.append(moved_links(line.rstrip(), folder, where) if folder else line.rstrip())
+    if not rows:
+        return table, 0
+    if not text.rstrip().splitlines()[-1].startswith("|"):
+        raise ReleaseError("%s does not end with its table, so rows cannot be added at its end" % where)
+    return (text.rstrip("\n") + "\n" + "\n".join(rows) + "\n").replace("\n", nl), len(rows)
+
+
 def pending_table(patch_notes, fragments):
     """What the next release would list, for `release.py pending`."""
     bounds = section_bounds(patch_notes.replace("\r\n", "\n"), r"^## Unreleased\s*$")
@@ -387,6 +439,14 @@ def cmd_prepare(args):
                                              [(name, read(rel)) for name, rel in fragments]))
     for _name, rel in fragments:
         git("rm", "-q", rel)
+    gathered = []
+    for table_rel, folder in ROW_FOLDERS:
+        waiting = fragment_files(folder)
+        text, moved = gather_rows(read(table_rel), [(name, read(rel)) for name, rel in waiting], table_rel, folder)
+        write(table_rel, text)
+        for _name, rel in waiting:
+            git("rm", "-q", rel)
+        gathered.append("%d row(s) of `%s/` moved into `%s`" % (moved, folder, table_rel))
     readme = read("README.md")
     readme = replace_once(readme, "version %s." % old, "version %s." % new, "README.md")
     for system in ("windows", "linux"):
@@ -407,7 +467,7 @@ def cmd_prepare(args):
         "- Input: treemom chose to release {v}.\n"
         "- Changed: the `game` version and the {n} workspace crates {o} to {v} (`Cargo.toml`, `Cargo.lock`); "
         "the rows of `patch-notes/` (its files removed) under \"{v} ({d})\" of `PATCH_NOTES.md` with their "
-        "Known issues; the version in "
+        "Known issues; {g} (their files removed); the version in "
         "`README.md` and `release/README.txt`; `context/status.md`; the record `context/releases/{v}.md`.\n"
         "- Player-facing: the {v} section of `PATCH_NOTES.md`.\n"
         "- Compatibility: {v} does not play {o} (the version check, `SPECS.md` R7.6); replays of {o} are "
@@ -415,9 +475,10 @@ def cmd_prepare(args):
         "- Verified: CI on this pull request; the release workflow builds, starts and publishes the zips "
         "after the tag `v{v}` is pushed.\n"
         "- Open: after the merge, `python3 context/release.py tag {v}`.\n"
-    ).format(v=new, o=old, d=date, b=branch, n=crates))
+    ).format(v=new, o=old, d=date, b=branch, n=crates, g=" and ".join(gathered)))
     git("rm", "-q", work_rel)
     git("add", "-A", "Cargo.toml", "Cargo.lock", "PATCH_NOTES.md", "README.md", "release/README.txt",
+        *[table_rel for table_rel, _folder in ROW_FOLDERS],
         "context/status.md", "context/releases/%s.md" % new, log_rel)
     commit("Release %s: version, patch notes, status, record, log entry" % new)
     print("Made %s with the release commit of %s (%s to %s)." % (branch, new, old, new))
@@ -454,12 +515,13 @@ def open_pull_request(new, old, date, branch):
     print("Pull request: %s" % result.stdout.strip())
 
 
-def fragment_files():
-    """[(name, path relative to the root)] of the files in patch-notes/, by name."""
-    folder = path(FRAGMENTS)
+def fragment_files(rel=FRAGMENTS):
+    """[(name, path relative to the root)] of the files in a folder of rows
+    that wait for a release (patch-notes/ unless named), by name."""
+    folder = path(*rel.split("/"))
     if not os.path.isdir(folder):
         return []
-    return [(name, "%s/%s" % (FRAGMENTS, name)) for name in sorted(os.listdir(folder))
+    return [(name, "%s/%s" % (rel, name)) for name in sorted(os.listdir(folder))
             if name.endswith(".md") and name != "README.md"]
 
 

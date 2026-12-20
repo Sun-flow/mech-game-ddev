@@ -41,6 +41,7 @@ A limit is the most words a file, or each entry of a folder, may hold.
 | `open-questions.md` | What an open question is and how one is answered; it holds no rows | 1,500 words: none open today, room for about fifteen with their defaults |
 | `open-questions/` | The open questions, each with a proposed default: one file per package or branch; its README has the numbering | 800 words per entry; README 400 words: a file is one table, room for about twenty rows |
 | `questions-answered.md` | Every answered question with its answer in short and its decision note | no limit: a record that only gains rows |
+| `questions-answered/` | Answered rows waiting for a release, one file per branch; the release moves them into `questions-answered.md` | 400 words per entry; README 250 words: a file is one table of a branch's answers |
 | `decisions/` | One note per decision or batch of answers from treemom | 5,200 words per entry; README 200 words: the largest batch of answers so far is just under 5,000 |
 | `playtests/` | One entry per playtest session or batch of feedback: coded, anonymized findings | 600 words per entry; README 1,000 words: an entry is mostly table rows, about 20 findings |
 | `balance/` | One entry per change to a game number: old, new, reason, evidence, effects; the steps such a change follows | 300 words per entry; README 1,000 words: an entry is two tables, the reasoning is in its decision note |
@@ -56,7 +57,7 @@ A limit is the most words a file, or each entry of a folder, may hold.
 | `log/` | One entry per merged piece of work; rules in its README | 1,000 words per entry; README 500 words: the largest entry so far is 935 |
 | `_templates/` | `context-note.md`, the template for reference, design and decision notes | no limit: a template |
 | `check.py` | The rule-book check: read-only, exits 1 on any failure, prints warnings on size and old dates | no limit: a script |
-| `spec_index.py` | Prints the index by source of the spec's decisions table (`SPECS-decisions.md`): each question, legacy row and design row with its decisions | no limit: a script |
+| `spec_index.py` | Prints the index by source of the spec's decisions table (`SPECS-decisions.md` and `SPECS-decisions/`): each question, legacy row and design row with its decisions | no limit: a script |
 | `golden_digests.py` | Compares this branch's golden digests with its base's, as CI does; the digests are not committed (A144) | no limit: a script |
 | `release.py` | Makes the release pull request (`prepare`) and pushes its tag (`tag`); the Release workflow uses its `check`, `notes` and `smoke` (`DEVELOPING.md`, "Making a release") | no limit: a script |
 | `clean_builds.py` | Lists the build output (`target/debug`, `target/release` and the like) in the checkout and every worktree, or deletes it with `--delete` | no limit: a script |

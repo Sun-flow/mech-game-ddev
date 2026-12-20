@@ -616,5 +616,76 @@ class PatchNotesTest(unittest.TestCase):
             "2026-12-19-1200-a.md", self.HEAD + "| Fixed | Weather | x |\n")[0])
 
 
+class PendingRowsTest(unittest.TestCase):
+    """Check 20: rows that wait for a release, one file per branch."""
+
+    NAME = "2026-12-20-2200-some-work.md"
+    ROWS = "# Some work\n\n| # | Decision | Source | Specified in |\n| --- | --- | --- | --- |\n"
+
+    def find(self, files, gathered_rows=(), added=(), is_row_id=lambda item: item.startswith("A")):
+        return check.pending_row_findings("SPECS-decisions.md", "SPECS-decisions", files,
+                                          set(gathered_rows), set(added), is_row_id)
+
+    def test_a_named_file_of_new_rows_passes(self):
+        files = {"README.md": "| A1 | an example |", self.NAME: self.ROWS + "| A184 | x | Q1 | 8 |\n"}
+        self.assertEqual(self.find(files, gathered_rows={"A1", "A183"}), [])
+
+    def test_a_misnamed_or_empty_file_fails(self):
+        self.assertEqual(len(self.find({"some-work.md": self.ROWS + "| A184 | x | Q1 | 8 |\n"})), 1)
+        self.assertEqual(len(self.find({self.NAME: self.ROWS})), 1)
+
+    def test_a_row_of_another_kind_fails(self):
+        problems = self.find({self.NAME: self.ROWS + "| Q7 | x | y | z |\n"})
+        self.assertEqual(len(problems), 1)
+        self.assertIn("Q7", problems[0])
+
+    def test_a_row_written_twice_fails(self):
+        other = "2026-12-20-2300-other-work.md"
+        row = self.ROWS + "| A184 | x | Q1 | 8 |\n"
+        self.assertEqual(len(self.find({self.NAME: row, other: row})), 1)
+        self.assertEqual(len(self.find({self.NAME: row}, gathered_rows={"A184"})), 1)
+
+    def test_a_row_added_to_the_gathered_file_fails(self):
+        problems = self.find({}, gathered_rows={"A184"}, added={"A184"})
+        self.assertEqual(len(problems), 1)
+        self.assertIn("A184", problems[0])
+
+    def test_an_indented_example_row_is_not_a_row(self):
+        self.assertEqual(check.row_ids("    | A1 | example |\n| A2 | real |\n| P52.1 | q |"), ["A2", "P52.1"])
+
+
+class MergeTest(unittest.TestCase):
+    """Check 21: what a merge would conflict in."""
+
+    def test_conflicted_paths_are_read_up_to_the_empty_line(self):
+        output = "0123abcd\nSPECS.md\ncrates/sim/src/lib.rs\n\nAuto-merging SPECS.md\nCONFLICT (content)\n"
+        self.assertEqual(check.merge_conflicts(output), ["SPECS.md", "crates/sim/src/lib.rs"])
+        self.assertEqual(check.merge_conflicts("0123abcd\n"), [])
+
+    def test_a_clean_merge_warns_of_nothing(self):
+        self.assertEqual(check.merge_findings({"origin/main": []}, {"origin/main": []}), [])
+
+    def test_a_conflict_and_a_union_file_each_warn(self):
+        warnings = check.merge_findings({"origin/main": ["SPECS.md"], "claude/other": ["a.rs"]},
+                                        {"origin/main": ["context/brief.md"]})
+        self.assertEqual(len(warnings), 3)
+        self.assertIn("claude/other", warnings[0])
+        self.assertIn("SPECS.md", warnings[1])
+        self.assertIn("context/brief.md", warnings[2])
+
+
+class CommitLogTest(unittest.TestCase):
+    def test_commits_parents_and_changes_are_read(self):
+        out = ("\x01a1 base\n\nA\tSPECS.md\n"
+               "\x01b2 a1\n\nM\tcrates/sim/src/lib.rs\nD\told name.txt\n"
+               "\x01c3 b2 a1\n")
+        self.assertEqual(check.parse_commit_log(out), [
+            commit("a1", ["base"], [("A", "SPECS.md")]),
+            commit("b2", ["a1"], [("M", "crates/sim/src/lib.rs"), ("D", "old name.txt")]),
+            commit("c3", ["b2", "a1"], []),
+        ])
+        self.assertEqual(check.parse_commit_log(""), [])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,10 @@
+# Decision rows and answered questions gathered at release; check.py predicts merge conflicts
+
+- Date and who: 2026-12-20, a cloud session for treemom.
+- PR and branch: [pull request 165](https://github.com/Sun-flow/mech-game-ddev/pull/165), `claude/project-thread-68fsfg`.
+- Input: treemom, project thread, 2026-12-20: look for other areas that conflict as the patch notes and the status file did, and put git methods in place ([decision note](../decisions/2026-12-20-rows-gathered-at-release.md)).
+- Changed: `SPECS-decisions/` and `context/questions-answered/` are new, each with a README: a branch's new rows go in a file named like its log entry. `context/release.py prepare` moves them to the end of `SPECS-decisions.md` and `context/questions-answered.md`, rewrites their relative links and deletes the files. `context/check.py`: check 20 for the two folders; check 21 warns of a merge with `main` or another open branch that would conflict; checks 5, 15 and 19 read rows in both places; check 1 reads the history in one git call. `context/spec_index.py` reads both places. `context/setup.md` "Parallel branches", the two tables' headers, `SPECS.md` section 3's pointer, `context/README.md`'s index, `DEVELOPING.md`, `.gitattributes` (a comment).
+- Player-facing: none.
+- Compatibility: none.
+- Verified: `python3 context/check.py` passes, in about 10 s where it took about 65 s; the old and the new reading of the history are equal on all 1,513 commits. `test_check.py` 86 tests, `test_release.py` 19, `test_spec_index.py` 10: all pass. A rehearsal of `release.py prepare 0.6.0 --no-push` in a scratch clone with a sample file in each folder moved the rows and removed the files. No Rust code changed, so the test gate was not run.
+- Open: each open branch that added rows to either table merges `main` and moves them to its own file (check 20 names the rows). The rehearsal showed `context/status.md` at 763 of 750 words after a release's edit, which fails check 10 on the release branch; not caused here. treemom judges the index limit of `questions-answered/` and whether `brief.md` needs a departure for it.

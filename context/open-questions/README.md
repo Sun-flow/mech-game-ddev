@@ -11,9 +11,9 @@ Two branches never add rows to the same file, so adding questions never conflict
 - **Work that is not a package** keeps `Q` numbers, claimed in its work file's `Numbers:` line ([../setup.md](../setup.md), "Parallel branches").
   Its questions go in a file of its own, named for the branch's subject in lower-case words with hyphens, never in another branch's file.
 - **Rows written before this rule (up to Q411) keep their `Q` numbers,** in a package's file too; nothing that cites them changes.
-- **Answered:** the row leaves its file and joins [../questions-answered.md](../questions-answered.md) under the same number, in the pull request that records the answer.
+- **Answered:** the row leaves its file and joins the branch's file of [../questions-answered/](../questions-answered/README.md) under the same number, in the pull request that records the answer.
   A file is deleted with its last row.
-- **Citing:** a question's number written anywhere in `context/` or the spec needs its row here or in `questions-answered.md` (check 5).
+- **Citing:** a question's number written anywhere in `context/` or the spec needs its row here or among the answered ones (check 5).
   A package question inside a code span is an example and is not checked.
   The dot tells a package question from a definition-of-done item of the process group, which never has one.
 - `check.py` check 19 fails on a misnamed file or one in a sub-folder, a row in the wrong file, a new `Q` row in a package's file, a number with a leading zero, a row in two files or both open and answered, and a row in `open-questions.md` itself or in this file; check 15 fails on a number two open branches claim or write.

@@ -84,7 +84,7 @@ A release is built and published by GitHub Actions ([`.github/workflows/release.
    python3 context/release.py prepare 0.5.1 --summary "The fifth playtest build: what it brings."
    ```
 
-   It raises the version in `Cargo.toml` and `Cargo.lock`, gathers the rows of `patch-notes/` (and any left in an Unreleased section) under `## 0.5.1 (date)` (New, then Changed, Fixed, Removed) with the usual Known issues for a new version and deletes those files, and changes the version in `README.md`, `release/README.txt` and `context/status.md`. It writes the record `context/releases/0.5.1.md` and a log entry, runs `context/check.py`, pushes the branch `release-0.5.1` and opens the pull request with `gh` (or prints its link). `--no-push` stops before pushing; `--final-review "pass | sections B and E"` fills the record's final-review row.
+   It raises the version in `Cargo.toml` and `Cargo.lock`, gathers the rows of `patch-notes/` (and any left in an Unreleased section) under `## 0.5.1 (date)` (New, then Changed, Fixed, Removed), moves the rows of `SPECS-decisions/` and `context/questions-answered/` to the end of their tables, with the usual Known issues for a new version and deletes those files, and changes the version in `README.md`, `release/README.txt` and `context/status.md`. It writes the record `context/releases/0.5.1.md` and a log entry, runs `context/check.py`, pushes the branch `release-0.5.1` and opens the pull request with `gh` (or prints its link). `--no-push` stops before pushing; `--final-review "pass | sections B and E"` fills the record's final-review row.
 3. Read the pull request, change any wording in it, and merge it once CI passes.
 4. Push the tag:
 

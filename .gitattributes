@@ -3,6 +3,9 @@
 
 # Files that only gain lines: git keeps both sides' new lines when a branch
 # merges main (context/setup.md, "Parallel branches"; check.py check 14).
+# GitHub's own merge ignores this, so branches add their rows in files of
+# their own (patch-notes/, SPECS-decisions/, context/questions-answered/)
+# and a release gathers them.
 PATCH_NOTES.md merge=union
 SPECS-decisions.md merge=union
 context/questions-answered.md merge=union
