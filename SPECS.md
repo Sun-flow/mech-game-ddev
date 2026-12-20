@@ -1501,6 +1501,7 @@ A unit that starts closer to a wall than its radius, or outside the bounds of R8
 
 **`mech-bench`** first runs 30 ticks that are not timed and do not count towards the 900, then times every tick with the standard library's monotonic clock.
 It prints one line per budget (the name, the measured value, the limit, and "ok" or "over") and exits with status 1 if a first-milestone limit, or one of the second-milestone limits of section 16.9, is exceeded (DV3, Q97, Q317).
+The third milestone leaves the scenarios and the limits of budgets 1 to 4 and 10 as they are: the armies stay the 13 kinds listed, and the budgets are measured on the state with its new fields (section 6.5), the levels, the status counters, the delayed blasts and the grounds.
 
 **`mech-bench steps`** (Q293) reports where a tick's time goes and judges nothing.
 For `duel-2000` and then `ffa-5000` it runs the same 30 untimed ticks and then times the scenario's run, reading the clock after each part of the tick through the hook of section 6.6.
@@ -3095,6 +3096,12 @@ A headless command-line program (DV1, DV4):
 - `mech-harness verify FILE`: the same, comparing each attempt's final tick and final digest against those recorded in the file (attempts with `status` 4 are not compared), each AI seat's ban list against the empty list (the AI never bans) and each AI seat's plan against the one the builder makes again from the state at the start of that build phase (Q188), and, where the file says the match was decided on life points (reason `lp`; a draw in which both players reach 0 LP has the reason `both_out` and is not part of this check, Q193), that the replayed life points decide it the same way.
   A round with an invalid plan but recorded attempts is a difference (Q189).
   It prints exactly what `run` prints; each difference goes to the error stream as a line `difference: ...`, and it exits with status 1 on any difference (Q190).
+- `mech-harness xp FILE`: replays a match file as `run` does and prints, for each round that counted and each placed pack, one line `xp ROUND SLOT PACK KIND LEVEL XP THRESHOLD` with the values after that round's battle, in slot and purchase order (A149).
+  A round counted when one of its attempts has `status` 1; a round robin's round prints its lines once, after its boards.
+  PACK is the pack's first unit ID as a decimal number, KIND the kind's name as the event log writes it (section 13.2), LEVEL and XP the pack's level and `xp` (R17.6), and THRESHOLD the experience the pack needs to buy its next level (R17.10).
+  Every player's packs are listed, also those of a player who is out.
+  It prints nothing else; a file that cannot be read or replayed to its end is answered as `run` answers it, with the `xp` lines of the part that could be replayed.
+  Its output is the same on every run.
 - `mech-harness compare REPORT_A REPORT_B`: section 13.4.
 - `mech-harness report-match REPORT --out FILE`: writes the match file that a mismatch report holds in its `match_file` field (section 13.4) to FILE, as match files are written (to `FILE.tmp`, which then replaces FILE; section 13.3), so that `run` and `verify` replay it (Q303).
   REPORT and `--out FILE` come in either order.
@@ -3110,16 +3117,26 @@ A headless command-line program (DV1, DV4):
   A and B are `random` or `counter`, for slot 0 and slot 1 (this is the one case where two seats have different builders; the file's `ai_builder` setting then holds A).
   Everything follows from N: the random source handed to `session` is a generator of section 6.4 seeded with N, giving each of its values as 8 bytes, little-endian; `session` draws the match ID first (16 bytes), then in each round the nonces in slot order (32 bytes each).
   The options come in any order, each once, and `--builder` exactly twice, the first for slot 0; `--rounds 0` is an argument not understood.
+  `--starting-gold G` may be given once: it sets the Starting gold setting (R17.13) to G, which is 0, 100 or 200, and any other value is an argument not understood; without it the setting is 100, the value a lobby starts at.
   It stops at the first match file that is decided or holds the asked rounds, and writes it; it gives up with status 1 after 10,000 updates without a new match file; it writes no event log and prints nothing when it works (Q191).
 
 - `mech-harness balance SUITE [--seeds N] [--budget G] [--walls W] [--csv FILE]`: runs a balance suite of headless battles and prints its tables in Markdown (a developer tool for balance work, outside the match flow; `context/balance/README.md` gives the procedure it serves).
   SUITE is `matrix` (each kind against each kind, itself included, each side G gold of packs of its one kind, default 1,200), `techs` (each kind's army, two packs of Sentinels and 600 gold of the kind, against three reference armies of 1,000 gold, as it is, with each of its techs, and with 200 gold more of its packs, so that what a tech adds stands beside what its price in packs adds), `mixes` (N pairs of random armies of G gold each, default 200 pairs of 2,000, with a least-squares fit of each kind's worth per 100 gold to the results) or the path of a JSON suite file, which lists matchups, each with two sides (packs, techs, and optionally the line a kind stands in) and optional expected bands for side A's win percentage and its share of value lost.
+  The reference armies of `techs` are four: `line` (2 packs of Sentinels, 2 of Strikers, 1 of Rangers), `swarm` (4 of Chaff, 2 of Scouts, 2 of Bruisers), `siege` (2 of Dragoons, 2 of Artillery) and `melee` (2 of Sentinels, 3 of Bruisers), a slow melee army that must cross the ground a Seeder lays; `techs` measures the first level of each tech.
+  The random armies of `mixes` draw from all 15 kinds.
+  In a suite file an item of a side's `packs` is `["Kind", count]` or, for packs above level 1 or on the flank, `{"kind": "Kind", "count": count, "level": N, "flank": true}`: `count` is 1 when left out, `level` (1 to 9) is 1 and `flank` is false; any other field is an error.
+  Packs with a level are created at that level (R17.7), and cost their pack's cost once per level (R17.10).
   Each matchup is run for seeds 1 to N (default 4; for `mixes`, N is the number of pairs) and each wall layout (W, default none; a file lists its own), once with side A in slot 0 and once in slot 1, on the `duel` layout as round 1.
-  The packs are placed rotated in three lines (front: melee kinds, the Dragoon and the Scout; middle: the Striker, Skirmisher, Interceptor and Shield; back: the Ranger, Artillery and Sniper), each line centred along the front, its centre moved by up to 40 by the seed, the front lines starting 160 apart; techs apply without gold or the limits of R8.22, and the battle is created with the seed as round seed and run as R8.14 to R8.16 run it.
-  Tables give, per matchup, wins, draws and losses, timeouts, A's win percentage (a draw or timeout counts half), each side's value lost (unit value x the HP fraction of its survivors, against its pack gold), the margin between them, the average length and a verdict code (`S+` A wins 90% or more losing under 20% of its value, `H+` A wins 90% or more, `F+` 65% to 89%, `E` 36% to 64%, and `F-`, `H-`, `S-` the same for B), and, when the file sets bands, whether each matchup meets them (`true` or `false`); per kind, damage, soak and kills per gold, damage per second per living unit, value left, and its share of its side's damage and soak against its share of the gold.
+  The packs are placed rotated in three lines (front: melee kinds, the Dragoon and the Scout; middle: the Striker, Skirmisher, Interceptor, Shield and Seeder; back: the Ranger, Artillery, Sniper and Echo), each line centred along the front, its centre moved by up to 40 by the seed, the front lines starting 160 apart; techs apply without gold or the limits of R8.22, and the battle is created with the seed as round seed and run as R8.14 to R8.16 run it.
+  Packs on the flank stand beside the lines, as a player rushing a back line places them (Q369, A167): in a row of their own at the front line's depth, on the side of larger y, the first pack's near edge 300 beyond the furthest any line of their side reaches along the front, and each further pack 10 beyond the one before.
+  The seed moves them only with the lines.
+  Tables give, per matchup, wins, draws and losses, timeouts, A's win percentage (a draw or timeout counts half), each side's value lost (unit value x the HP fraction of its survivors, against its pack gold; a unit above level 1 is worth its value once per level, as its pack cost), the margin between them, the average length and a verdict code (`S+` A wins 90% or more losing under 20% of its value, `H+` A wins 90% or more, `F+` 65% to 89%, `E` 36% to 64%, and `F-`, `H-`, `S-` the same for B), and, when the file sets bands, whether each matchup meets them (`true` or `false`); per kind, damage, soak and kills per gold, damage per second per living unit, value left, and its share of its side's damage and soak against its share of the gold.
   `--csv` also writes one line per battle.
   The output is the same, byte for byte, on every run; the command exits with status 1 when a matchup misses its bands or a file cannot be read or written.
   It is not run by CI.
+  **The counter suite** is the suite file `crates/harness/suites/counters.json`: one matchup for each designed counter, with its band (`context/design/balance-testing.md`).
+  For the Echo (section 12.1) it holds `echo-v-chaff` (2 packs of Sentinels and 3 of Echoes against 2 of Sentinels and 6 of Chaff) and `echo-v-skirmisher` (the same with Skirmishers), each needing the Echo side to win at least 65%; and `striker-v-echo`, `dragoon-v-echo` and `berserker-v-echo` (3 packs against 3 packs of Echoes), each needing the first side to win at least 65% while losing at least 15% of its value.
+  Its `berserker-v-artillery` (2 packs of Sentinels and 3 of Berserkers against 2 of Sentinels and 2 of Artillery) places the Berserkers on the flank (Q369, A167).
 
 ### 13.6 The benchmark: `mech-bench`
 
@@ -3159,9 +3176,12 @@ The debug screens are in English only, are not in the text table, and are outsid
 - **Determinism tests:** the same battle run twice gives the same digest at every tick; a battle with 8 teams on `test-8` runs to the end (TC4); the digest function fails its test if a state field is not hashed.
 - **Golden digests:** a set of fixed scenarios in `sim` whose digests CI compares between `main` and each pull request: each kind against each of three others; every tech in use at least once, that is, owned by a player who fields units of its kind in one of the small scenarios (any but the two of section 9.3), and, for a tech whose effect is an event of its own (a dodge, an intercepted rocket, a spawn, a barrier hit), seen to fire (Q99); each wall layout; and `duel-2000` and `ffa-5000`, each for its first 300 ticks (Q95).
   Apart from those two (section 9.3), their exact contents (which opponents, positions and seeds) are chosen by the build and named in `mech-harness scenario --list`.
+  The third milestone adds `third-1`, listed last: a duel of 4,000 gold a side, its packs and one level, that fields Echoes with Aftershock, Rangers with Toxin and Pierce, Skirmishers with Incendiary Rounds, a Sniper, Seeders with all five of their own techs, and one level 2 pack on each side; the techs are owned without gold, as in every scenario, and it is built by the harness from `sim`'s public functions.
+  Each of those effects is seen in its run: a delayed blast, poison, a burn, a ground, its fire and a freeze.
   The digests of a build are one text: the output of `mech-harness scenario` for every scenario, one after another, in the order of `--list` (Q96).
   They are not committed (A144): `main`'s are the regression pins, worked out by CI on each system from `main` itself, and a pull request's digests are compared with them.
   They differ only when the pull request says it changes the simulation: its work file's `Sim: yes` or its log entry's `Compatibility` holding `sim` (`context/log/README.md`).
+  A scenario that `main` does not list is new: its lines are not compared, and the comparison names it.
   A last job of the same run compares the Windows digests with the Linux ones, and the pull request merges only when it passes (Q98).
   They are not expected values in the sense of CQ3.
   `python3 context/golden_digests.py` makes the same comparison on a developer's machine.
@@ -4148,7 +4168,7 @@ With Aftershock (tech 32) and the Seeder's five (section 17.9) section 12.3 has 
 
 **Moved by package 53.** The Seeder's rows now live in sections 12.1 to 12.3 and 12.13, the levels of Wide Canisters and Lingering Ground in R8.1, its numbers in section 12.4, its category in R8.33, the pick of its random target in section 6.4 and R17.17 in section 8.5, the grounds, the three unit fields and the kind and tech ranges in sections 6.5, 6.6 and 7.2, R17.18 to R17.21 in section 8.6, with their marks in R8.3 to R8.5, R8.7, R8.10, R8.11, R8.14 and R8.15, its look in section 12.9, the unit card's status names in section 10.6, the dash for its damage in sections 10.5 and 10.15, its role in section 10.4 and its guide text in section 10.15; where this section and those differ, they hold.
 The text below stays as the record.
-The harness's reference army for the `techs` suite, the last line of this section, is package 52's with the rest of the harness (section 17.13).
+The harness's reference army for the `techs` suite, the last line of this section, is package 52's with the rest of the harness (section 17.13); it is the `melee` army of section 13.5.
 Readings made in moving it, for treemom to confirm:
 - The grounds act on a unit in the same pass of step 4 as its poison and burn, straight after them, and only if it is still alive; the frost part runs only if the fire has not killed it.
 - The list C is made when the list of attackers is made, so a unit of C that died earlier in the step can still be picked, and its canister lands where it lies.
@@ -4286,7 +4306,19 @@ Package 51 moved its rules into the sections they belong to: R17.16 First target
   Package 48 moved `level`, `xp_earned` and `damagers` to section 6.5 as fields 22 to 24, before package 49's five (25 to 29).
   The test of HR9 covers them.
 - **The game version** is raised before any build with a package of this section reaches players (`context/releases/README.md`).
-- **The harness (section 13.5).**
+- **The harness (section 13.5), the golden scenario (section 13.8) and the benchmark (section 9.3).**
+  Moved by package 52: the Echo's and the Seeder's line, a pack's level and flank in a suite file, the counter suite's new checks and `mech-harness xp` are in section 13.5, `third-1` in section 13.8 and the benchmark's sentence in section 9.3; where this section and those differ, they hold.
+  The text below stays as the record.
+  Readings made in moving it, for treemom to confirm:
+  - A pack with a level or on the flank is written as an object, `{"kind": "Berserker", "count": 3, "flank": true}`, beside the pair `["Berserker", 3]`; a level is 1 to 9.
+  - A levelled pack costs its pack's cost once per level in a side's gold, and its units are worth their value once per level, so a level 2 army at full HP has lost nothing.
+  - The flank is a row at the front line's depth on the side of larger y, 300 beyond the end of the side's longest line; every flank pack of a side stands on the same side.
+  - The `techs` suite's fourth reference army, `melee`, is 2 packs of Sentinels and 3 of Bruisers; `techs` still measures only the first level of a tech.
+  - `mixes` draws its random armies from all 15 kinds, so its pairs are not those of the runs before this package.
+  - `xp` writes the kind as the event log does, lists the packs of a player who is out, and counts a round when one of its attempts is verified.
+  - `third-1`'s 4,000 gold is 3,800 of packs and one level of 200; its techs cost nothing; it is built by the harness, as `rr8-1` is, and listed after it.
+  - A golden scenario that `main` does not list is not compared, so that a branch can add one without saying it changes the simulation.
+  - `mech-harness play` gains `--starting-gold`, which this section did not ask for: without it no AI match could be played at another Starting gold than 100, and `xp` is easier to check on a match in which packs level early.
   - `balance` places the Echo in the back line with the Ranger and the Seeder in the middle line with the Striker; a pack in a suite file may carry `"level": N`.
   - The counter suite gains: `echo-v-chaff` (2 Sentinel packs and 3 Echo packs against 2 Sentinel packs and 6 Chaff packs) and `echo-v-skirmisher` (the same with Skirmishers), each needing the Echo side to win at least 65%; `striker-v-echo`, `dragoon-v-echo` and `berserker-v-echo` (3 packs against 3 Echo packs), each needing the first side to win at least 65% while losing at least 15% of its value.
   - A pack in a suite file may stand on a flank, beside the lines; the counter `berserker-v-artillery` places its Berserkers there (Q369, A167), as a player rushing Artillery does.
