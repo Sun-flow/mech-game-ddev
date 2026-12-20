@@ -94,6 +94,33 @@ fn is_living(state: &BattleState, id: UnitId) -> bool {
 /// which is why the searches below need no sorted list from the grid.
 type Nearness = (i64, UnitId);
 
+/// Whether a candidate with `key` is nearer than `best`, the nearest met so
+/// far (any candidate is, when none was met).
+fn is_nearer(key: Nearness, best: Option<Nearness>) -> bool {
+    best.is_none_or(|best| key < best)
+}
+
+/// Calls `visit` with every living enemy of `unit` that `grid` holds within
+/// `radius` of it, and how near it is, in no order of the rules. Both
+/// searches of R8.3 walk their candidates with it.
+fn for_each_enemy_within(
+    state: &BattleState,
+    grid: &UniformGrid,
+    unit: &Unit,
+    radius: Fx,
+    mut visit: impl FnMut(&Unit, Nearness),
+) {
+    grid.for_each_within(state, unit.pos, radius, |index| {
+        let Some(other) = state.units.get(index) else {
+            return;
+        };
+        if !other.alive || other.team == unit.team {
+            return;
+        }
+        visit(other, (dist_sq(unit.pos, other.pos), other.id));
+    });
+}
+
 /// R8.3 step 1: the nearest living enemy Sentinel whose owner has Taunt Aura
 /// within `radius` of `unit`. `taunting` is a grid that holds every such
 /// Sentinel; whatever else it holds is passed over.
@@ -104,15 +131,8 @@ fn nearest_taunting_sentinel(
     radius: Fx,
 ) -> Option<UnitId> {
     let mut nearest: Option<Nearness> = None;
-    taunting.for_each_within(state, unit.pos, radius, |index| {
-        let Some(other) = state.units.get(index) else {
-            return;
-        };
-        if !other.alive || other.team == unit.team || !taunts(state, other) {
-            return;
-        }
-        let key = (dist_sq(unit.pos, other.pos), other.id);
-        if nearest.is_none_or(|best| key < best) {
+    for_each_enemy_within(state, taunting, unit, radius, |other, key| {
+        if taunts(state, other) && is_nearer(key, nearest) {
             nearest = Some(key);
         }
     });
@@ -129,23 +149,15 @@ fn nearest_candidate(
 ) -> Option<UnitId> {
     let mut nearest: Option<Nearness> = None;
     let mut nearest_in_sight: Option<Nearness> = None;
-    grid.for_each_within(state, unit.pos, reach, |index| {
-        let Some(other) = state.units.get(index) else {
-            return;
-        };
-        if !other.alive || other.team == unit.team {
-            return;
-        }
-        let key = (dist_sq(unit.pos, other.pos), other.id);
-        if nearest.is_none_or(|best| key < best) {
+    for_each_enemy_within(state, grid, unit, reach, |other, key| {
+        if is_nearer(key, nearest) {
             nearest = Some(key);
         }
         // Line of sight is tested only for a unit that would become the
         // nearest one in sight: whether a unit is in sight does not depend
         // on the others, so skipping the test for one that is no nearer
         // changes nothing.
-        if nearest_in_sight.is_none_or(|best| key < best)
-            && has_line_of_sight(&state.walls, unit.pos, other.pos)
+        if is_nearer(key, nearest_in_sight) && has_line_of_sight(&state.walls, unit.pos, other.pos)
         {
             nearest_in_sight = Some(key);
         }
