@@ -3,7 +3,7 @@
 //! rings, death marks and hit flashes that the clock times.
 
 use settings::{HealthBars, InterfaceSettings};
-use sim::{DelayedBlast, EffectiveStats, Projectile, ProjectileKind, Unit, UnitId};
+use sim::{DelayedBlast, EffectiveStats, Ground, Projectile, ProjectileKind, Unit, UnitId};
 
 use super::canvas::{Canvas, Dash, Rgba, add, direction, fx, point, sub};
 use super::memory::{MarkKind, Memory};
@@ -25,6 +25,24 @@ const SPLASH_WIDTH: f32 = 1.5;
 /// The width of a pulse's ring and of a delayed blast's thin ring, in
 /// logical pixels.
 const THIN_RING_WIDTH: f32 = 1.0;
+/// The outline of a lying ground and the ring round a frozen unit, in
+/// logical pixels.
+const GROUND_OUTLINE: f32 = 1.5;
+const FROZEN_RING_WIDTH: f32 = 1.5;
+/// The marks inside a lying ground, in logical pixels: the diagonal lines of
+/// a burning one are this wide and this far apart, the dots of a freezing
+/// one this far across and this far apart; both stop this far inside the
+/// outline, and a line shorter than twice `GROUND_LINE_MIN` is left out.
+const GROUND_LINE_WIDTH: f32 = 1.5;
+const GROUND_LINE_SPACING: f32 = 12.0;
+const GROUND_LINE_MIN: f32 = 3.0;
+const GROUND_DOT: f32 = 2.0;
+const GROUND_DOT_SPACING: f32 = 10.0;
+const GROUND_MARK_INSET: f32 = 2.0;
+/// How see-through a ground's marks are, so what stands on it stays clear.
+const GROUND_MARK_OPACITY: f32 = 0.6;
+/// "Its lines drift slowly across it": logical pixels per second.
+const GROUND_DRIFT_PER_S: f32 = 6.0;
 /// A death mark's lines are a quarter of the unit's radius wide, and never
 /// less than this, in logical pixels.
 const DEATH_MIN_WIDTH: f32 = 1.5;
@@ -113,6 +131,9 @@ pub(super) fn paint(
     if motion {
         paint_marks(canvas, memory, MarkKind::Death);
     }
+    for ground in scene.state.grounds.iter().filter(|ground| ground.lies()) {
+        paint_lying_ground(canvas, world, ground, memory.now_ms(), motion);
+    }
     for drawn in units {
         if let Some(stats) = stats_of(scene, drawn.unit) {
             paint_barrier_ring(canvas, world, drawn, stats);
@@ -130,8 +151,14 @@ pub(super) fn paint(
         };
         paint_unit(canvas, looks, settings.team_patterns, &unit, &paint);
     }
+    for drawn in units.iter().filter(|drawn| drawn.unit.is_frozen()) {
+        paint_frozen_ring(canvas, drawn);
+    }
     for projectile in &scene.state.projectiles {
         paint_projectile(canvas, world, projectile, scene.tick_fraction);
+    }
+    for ground in scene.state.grounds.iter().filter(|ground| !ground.lies()) {
+        paint_canister(canvas, world, scene, units, ground);
     }
     for blast in &scene.state.delayed_blasts {
         paint_delayed_blast(canvas, world, blast, motion);
@@ -243,6 +270,145 @@ fn paint_delayed_blast(canvas: &mut Canvas, world: &World<'_>, blast: &DelayedBl
     canvas.ring(centre, radius, width, colour);
 }
 
+/// Section 12.9: "A canister in flight (a ground whose `delay` is above 0;
+/// R17.18) is a square 4 across, never smaller than 3 pixels, that travels
+/// from the Seeder to the ground's `pos` over its `delay`: it is drawn at
+/// the point `delay` x the Seeder's projectile speed per tick from `pos`
+/// towards the Seeder, and no nearer the Seeder than the Seeder itself", in
+/// its team's colour. Like a projectile it is drawn between ticks (section
+/// 6.8): a tick's flight behind that point, blended forward by the fraction
+/// of a tick. A Seeder that has died is where it died; without the Seeder
+/// in the state the canister is drawn at `pos`.
+fn paint_canister(
+    canvas: &mut Canvas,
+    world: &World<'_>,
+    scene: &BattleScene<'_>,
+    units: &[DrawnUnit<'_>],
+    ground: &Ground,
+) {
+    let p = proportions();
+    let state = scene.state;
+    let lands = point(ground.pos);
+    let seeder = state
+        .units
+        .binary_search_by_key(&ground.attacker, |unit| unit.id)
+        .ok()
+        .map(|index| &state.units[index]);
+    let centre = seeder
+        .and_then(|seeder| {
+            let stands = find(units, seeder.id).map_or(point(seeder.pos), |drawn| drawn.centre);
+            let towards = direction(lands, stands)?;
+            let speed = fx(stats_of(scene, seeder)?.projectile_speed_per_tick);
+            let ticks = f32::from(ground.delay) + 1.0 - scene.tick_fraction.clamp(0.0, 1.0);
+            let [dx, dy] = sub(stands, lands);
+            let away = (ticks * speed).min(dx.hypot(dy));
+            Some(add(lands, towards.map(|d| d * away)))
+        })
+        .unwrap_or(lands);
+    let [x, y] = canvas.to_screen(centre);
+    let across = (p.canister_size * canvas.pixels_per_unit()).max(p.canister_min_px);
+    if !canvas.is_visible([x, y], across) {
+        return;
+    }
+    let colour = team_paint(&world.team_entries, ground.attacker.owner(), 1.0).fill;
+    let half = across / 2.0;
+    canvas.screen_rect(x - half, y - half, x + half, y + half, colour);
+}
+
+/// Section 12.9: "A ground that lies is a disc at its `radius` outlined in
+/// its team's colour: a plain outline when it only slows, crossed by
+/// diagonal lines when it burns, dotted when it freezes, both when both, so
+/// the kinds of ground do not rely on colour; its lines drift slowly across
+/// it, and with reduced motion they do not move."
+fn paint_lying_ground(
+    canvas: &mut Canvas,
+    world: &World<'_>,
+    ground: &Ground,
+    now_ms: u64,
+    motion: bool,
+) {
+    let radius = fx(ground.radius) * canvas.pixels_per_unit();
+    let centre = canvas.to_screen(point(ground.pos));
+    if radius <= 0.0 || !canvas.is_visible(centre, radius) {
+        return;
+    }
+    let owner = ground.attacker.owner();
+    let outline = team_paint(&world.team_entries, owner, 1.0).fill;
+    canvas.ring(centre, radius, canvas.px(GROUND_OUTLINE), outline);
+    let marks = team_paint(&world.team_entries, owner, GROUND_MARK_OPACITY).fill;
+    let inside = radius - canvas.exact_px(GROUND_MARK_INSET);
+    // How far the marks have drifted, in logical pixels: the time is taken
+    // within a whole number of both spacings, so the float stays exact.
+    let drift = |spacing: f32| {
+        if !motion {
+            return 0.0;
+        }
+        let period_ms = (1_000.0 * spacing / GROUND_DRIFT_PER_S) as u64;
+        let within = (now_ms % period_ms.max(1)) as f32;
+        within * GROUND_DRIFT_PER_S / 1_000.0
+    };
+    let line_drift = canvas.exact_px(drift(GROUND_LINE_SPACING));
+    let dot_drift = canvas.exact_px(drift(GROUND_DOT_SPACING));
+    if ground.burns {
+        let spacing = canvas.exact_px(GROUND_LINE_SPACING);
+        let (width, least) = (
+            canvas.px(GROUND_LINE_WIDTH),
+            canvas.exact_px(GROUND_LINE_MIN),
+        );
+        let offset = line_drift;
+        // Lines at 45 degrees on the screen, each cut to the disc: line k is
+        // `across` from the centre, measured at right angles to it.
+        let diagonal = std::f32::consts::FRAC_1_SQRT_2;
+        let first = (-(inside + offset) / spacing).ceil() as i32;
+        let mut k = first;
+        loop {
+            let across = k as f32 * spacing + offset;
+            if across >= inside {
+                break;
+            }
+            let half = (inside * inside - across * across).max(0.0).sqrt();
+            if half >= least {
+                let middle = add(centre, [across * diagonal, across * diagonal]);
+                let along = [half * diagonal, -half * diagonal];
+                canvas.line(sub(middle, along), add(middle, along), width, marks);
+            }
+            k += 1;
+        }
+    }
+    if ground.freezes {
+        let spacing = canvas.exact_px(GROUND_DOT_SPACING);
+        let half = canvas.px(GROUND_DOT) / 2.0;
+        let offset = dot_drift;
+        let reach = inside - half * std::f32::consts::SQRT_2;
+        let rows = (reach / spacing).floor() as i32;
+        let first = (-(reach + offset) / spacing).ceil() as i32;
+        let last = ((reach - offset) / spacing).floor() as i32;
+        for row in -rows..=rows {
+            let dy = row as f32 * spacing;
+            for column in first..=last {
+                let dx = column as f32 * spacing + offset;
+                if dx.hypot(dy) <= reach {
+                    let [x, y] = add(centre, [dx, dy]);
+                    canvas.screen_rect(x - half, y - half, x + half, y + half, marks);
+                }
+            }
+        }
+    }
+}
+
+/// Section 12.9: "A frozen unit (`frozen_ticks` above 0) is drawn with a
+/// ring around it, at 5/4 of its radius, in the light marks colour."
+fn paint_frozen_ring(canvas: &mut Canvas, drawn: &DrawnUnit<'_>) {
+    let radius =
+        proportions().frozen_ring * look(drawn.unit.kind).radius * canvas.pixels_per_unit();
+    let centre = canvas.to_screen(drawn.centre);
+    if !canvas.is_visible(centre, radius) {
+        return;
+    }
+    let width = canvas.px(FROZEN_RING_WIDTH);
+    canvas.ring(centre, radius, width, Rgba::opaque(world_colours().light));
+}
+
 /// Section 10.6: a barrier is "a ring at their radius", here dashed in the
 /// team's colour as in the mockups.
 fn paint_barrier_ring(
@@ -299,12 +465,15 @@ fn share_of(part: f32, whole: f32) -> f32 {
 }
 
 /// Sections 12.9 and 12.11, Health bars: "never, impaired, always". An
-/// impaired unit has lost HP, or is poisoned or burning (A169).
+/// impaired unit has lost HP, or is poisoned, burning or frozen (A169).
 fn shows_health_bar(setting: HealthBars, unit: &Unit, stats: &EffectiveStats) -> bool {
     match setting {
         HealthBars::Always => true,
         HealthBars::Impaired => {
-            unit.hp < stats.max_hp || unit.poison_stacks > 0 || unit.burn_ticks > 0
+            unit.hp < stats.max_hp
+                || unit.poison_stacks > 0
+                || unit.burn_ticks > 0
+                || unit.frozen_ticks > 0
         }
         HealthBars::Never => false,
     }
@@ -453,6 +622,9 @@ fn paint_projectile(
         // No projectile of the state is instant (R8.11): its shot is a line
         // of `paint_shots`.
         ProjectileKind::InstantShot => {}
+        // Nor is any a canister (R17.18): it is a ground with a delay, drawn
+        // by `paint_canister`.
+        ProjectileKind::Canister => {}
         ProjectileKind::Pulse => {
             // A ring whose outer edge is at its radius; like the others it
             // has a least size, 3 pixels across.

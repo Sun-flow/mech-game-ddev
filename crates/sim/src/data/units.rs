@@ -257,6 +257,21 @@ static UNIT_STATS: [UnitStats; UnitKind::COUNT] = [
         barrier_radius: whole(0),
         barrier_hp: whole(0),
     }, // Echo
+    UnitStats {
+        hp: whole(900),
+        damage: whole(0),
+        range: whole(220),
+        min_range: whole(0),
+        attacks_per_second: Fx::from_decimal(1, 4),
+        projectile: Some(ProjectileKind::Canister),
+        projectile_speed: whole(250),
+        move_speed: whole(70),
+        radius: whole(12),
+        armour: whole(0),
+        splash_radius: whole(40),
+        barrier_radius: whole(0),
+        barrier_hp: whole(0),
+    }, // Seeder
 ];
 
 #[cfg(test)]
@@ -284,8 +299,8 @@ mod tests {
     }
 
     #[rustfmt::skip]
-    fn section_12_1() -> [Expected; 14] {
-        use ProjectileKind::{Bullet, InstantShot, Laser, Pulse, Rocket};
+    fn section_12_1() -> [Expected; 15] {
+        use ProjectileKind::{Bullet, Canister, InstantShot, Laser, Pulse, Rocket};
         let row = |kind, hp, damage, range, min_range, rate, projectile, projectile_speed, move_speed, radius, armour, splash_radius, barrier_radius, barrier_hp| Expected {
             kind, hp, damage, range, min_range, rate, projectile, projectile_speed, move_speed, radius, armour, splash_radius, barrier_radius, barrier_hp,
         };
@@ -304,6 +319,7 @@ mod tests {
             row(UnitKind::Shield, 1300, 60, 100, 0, (1, 2), None, 0, 55, 15, 40, 0, 80, 3500),
             row(UnitKind::Interceptor, 600, 120, 250, 0, (6, 5), Some(Bullet), 450, 100, 10, 0, 0, 0, 0),
             row(UnitKind::Echo, 700, 160, 280, 0, (2, 5), Some(Pulse), 250, 75, 12, 0, 15, 0, 0),
+            row(UnitKind::Seeder, 900, 0, 220, 0, (1, 4), Some(Canister), 250, 70, 12, 0, 40, 0, 0),
         ]
     }
 
@@ -395,7 +411,7 @@ mod tests {
     }
 
     #[rustfmt::skip]
-    fn section_12_13() -> [Derived; 14] {
+    fn section_12_13() -> [Derived; 15] {
         let row = |kind, rate_raw, interval_raw, move_per_tick_raw, projectile_per_tick_raw, damage_per_second_hundredths, rate_is_exact, unit_value, pack_hp| Derived {
             kind, rate_raw, interval_raw, move_per_tick_raw, projectile_per_tick_raw, damage_per_second_hundredths, rate_is_exact, unit_value, pack_hp,
         };
@@ -414,6 +430,7 @@ mod tests {
             row(UnitKind::Shield, 32_768, 3_932_160, 120_149, None, 3000, true, 150, 2600),
             row(UnitKind::Interceptor, 78_643, 1_638_404, 218_453, Some(983_040), 14400, false, 66, 1800),
             row(UnitKind::Echo, 26_214, 4_915_275, 163_840, Some(546_133), 6400, false, 100, 1400),
+            row(UnitKind::Seeder, 16_384, 7_864_320, 152_917, Some(546_133), 0, true, 100, 1800),
         ]
     }
 

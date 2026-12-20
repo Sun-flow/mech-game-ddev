@@ -270,6 +270,58 @@ fn section_12_9_the_echo_is_a_filled_circle_inside_a_ring() {
     assert!((area(&echo) - want).abs() < 0.01, "{}", area(&echo));
 }
 
+/// Section 12.9: "the Seeder is the front half of the disc of radius r, its
+/// flat side a diameter across the unit's centre, at right angles to the way
+/// it faces" (A159). The unit faces +x, so the front half is x > 0.
+#[test]
+fn section_12_9_the_seeder_is_the_front_half_of_its_disc() {
+    let seeder = shape_of(UnitKind::Seeder);
+    for k in 0..360 {
+        let degrees = k as f32 + 0.37;
+        let front = degrees < 89.0 || degrees > 271.0;
+        let back = degrees > 91.0 && degrees < 269.0;
+        for radius in [0.05, 0.5, 0.99] {
+            let p = polar(radius, degrees);
+            if front {
+                assert!(inked(&seeder, p), "front: {radius} at {degrees}");
+                assert_eq!(cover(&seeder, p), 1, "no triangle covers another");
+            }
+            if back {
+                assert!(!inked(&seeder, p), "back: {radius} at {degrees}");
+            }
+        }
+        assert!(!inked(&seeder, polar(1.01, degrees)), "inside the circle");
+    }
+    // The flat side is the diameter across the centre: its ends are on the
+    // circle, straight to the unit's left and right.
+    assert!(has_corner(&seeder, [0.0, 1.0]));
+    assert!(has_corner(&seeder, [0.0, -1.0]));
+    // Half the disc, less what the polygon cuts off.
+    let want = std::f32::consts::PI / 2.0;
+    assert!((area(&seeder) - want).abs() < 0.01, "{}", area(&seeder));
+}
+
+/// Section 12.6 on the Seeder: its rim runs along its round edge and along
+/// its flat side, and the pattern is drawn inside both.
+#[test]
+fn section_12_6_the_seeders_rim_follows_its_round_edge_and_its_flat_side() {
+    let (rim_mesh, inside) = (
+        rim(UnitKind::Seeder, LARGE),
+        inside_rim(UnitKind::Seeder, LARGE),
+    );
+    for y in [-0.8, -0.3, 0.0, 0.4, 0.8] {
+        assert!(inked(&rim_mesh, [0.05, y]), "the flat side at {y}");
+        assert!(!inked(&inside, [0.05, y]), "the flat side at {y}");
+    }
+    for degrees in [-80.0, -40.0, 0.0, 30.0, 80.0] {
+        assert!(inked(&rim_mesh, polar(0.95, degrees)), "round: {degrees}");
+    }
+    for p in [[0.3, 0.0], [0.5, 0.5], [0.5, -0.5], [0.8, 0.0]] {
+        assert!(inked(&inside, p), "inside: {p:?}");
+        assert!(!inked(&rim_mesh, p), "inside: {p:?}");
+    }
+}
+
 /// Section 12.6 on the Echo: its ring, r / 6 wide, has no room inside a rim
 /// of r / 10 on each edge, so it is all rim and stays whole; the team's
 /// pattern is drawn on its centre, inside that circle's own rim.

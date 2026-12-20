@@ -8,8 +8,8 @@
 //! is written too (HR9).
 
 use super::{
-    BattlePlayer, BattleState, DelayedBlast, DistanceField, EffectiveStats, FieldCell, Projectile,
-    TechLevels, Unit,
+    BattlePlayer, BattleState, DelayedBlast, DistanceField, EffectiveStats, FieldCell, Ground,
+    Projectile, TechLevels, Unit,
 };
 use crate::data::Wall;
 use crate::num::{Fx, Rng, Vec2};
@@ -35,6 +35,7 @@ pub fn write_state_bytes(state: &BattleState, out: &mut Vec<u8>) {
         units,
         projectiles,
         delayed_blasts,
+        grounds,
         fields,
         // Not a field of section 6.5: it comes from the lobby settings and
         // is in no digest (A142).
@@ -59,6 +60,7 @@ pub fn write_state_bytes(state: &BattleState, out: &mut Vec<u8>) {
     put_list(out, units, write_unit_bytes);
     put_list(out, projectiles, write_projectile_bytes);
     put_list(out, delayed_blasts, write_delayed_blast_bytes);
+    put_list(out, grounds, write_ground_bytes);
     put_list(out, fields, write_field_bytes);
 }
 
@@ -96,6 +98,9 @@ pub fn write_unit_bytes(unit: &Unit, out: &mut Vec<u8>) {
         poison_by,
         burn_ticks,
         burn_by,
+        fire_ticks,
+        frost_ticks,
+        frozen_ticks,
     } = unit;
     put_u32(out, id.0);
     out.push(owner.0);
@@ -126,6 +131,9 @@ pub fn write_unit_bytes(unit: &Unit, out: &mut Vec<u8>) {
     put_u32(out, poison_by.0);
     put_u16(out, *burn_ticks);
     put_u32(out, burn_by.0);
+    put_u16(out, *fire_ticks);
+    put_u16(out, *frost_ticks);
+    put_u16(out, *frozen_ticks);
 }
 
 /// Appends the canonical bytes of one projectile to `out`, as
@@ -186,6 +194,29 @@ pub fn write_delayed_blast_bytes(blast: &DelayedBlast, out: &mut Vec<u8>) {
     out.push(u8::from(*slows));
 }
 
+/// Appends the canonical bytes of one ground to `out`: its fields in the
+/// order of section 6.5, written as R6.26 says.
+pub fn write_ground_bytes(ground: &Ground, out: &mut Vec<u8>) {
+    let Ground {
+        team,
+        attacker,
+        pos,
+        radius,
+        delay,
+        ticks_left,
+        burns,
+        freezes,
+    } = ground;
+    out.push(team.0);
+    put_u32(out, attacker.0);
+    put_vec2(out, *pos);
+    put_fx(out, *radius);
+    put_u16(out, *delay);
+    put_u16(out, *ticks_left);
+    out.push(u8::from(*burns));
+    out.push(u8::from(*freezes));
+}
+
 /// A wall: centre x, centre y, half width, half height.
 fn write_wall_bytes(wall: &Wall, out: &mut Vec<u8>) {
     let Wall {
@@ -198,8 +229,8 @@ fn write_wall_bytes(wall: &Wall, out: &mut Vec<u8>) {
     put_fx(out, *half_height);
 }
 
-/// A player of the header: slot, team, the effective stats of each of the 14
-/// kinds, then the tech levels of each of the 14 kinds: one byte per tech of
+/// A player of the header: slot, team, the effective stats of each of the 15
+/// kinds, then the tech levels of each of the 15 kinds: one byte per tech of
 /// section 12.3 in table order. Each group has a size the rules fix, so none
 /// has a count.
 fn write_player_bytes(player: &BattlePlayer, out: &mut Vec<u8>) {
@@ -303,7 +334,7 @@ mod tests {
     use super::*;
     use crate::data::{ProjectileKind, Tech, UnitKind, Wall};
     use crate::num::{Fx, PackId, ProjectileId, Rng, Slot, TeamId, UnitId, Vec2};
-    use crate::state::{DelayedBlast, DistanceField, FieldCell};
+    use crate::state::{DelayedBlast, DistanceField, FieldCell, Ground};
     use crate::testing::{battle_of, player, point, unit_on_team};
 
     /// A unit in which every field has a value of its own.
@@ -347,6 +378,9 @@ mod tests {
             poison_by: UnitId(0x0100_000A),
             burn_ticks: 0x2B2C,
             burn_by: UnitId(0x0200_000B),
+            fire_ticks: 0x2D2E,
+            frost_ticks: 0x2F30,
+            frozen_ticks: 0x3132,
         }
     }
 
@@ -386,6 +420,9 @@ mod tests {
         b.extend([0x0A, 0x00, 0x00, 0x01]); // 27 poison_by, u32
         b.extend([0x2C, 0x2B]); // 28 burn_ticks, u16
         b.extend([0x0B, 0x00, 0x00, 0x02]); // 29 burn_by, u32
+        b.extend([0x2E, 0x2D]); // 30 fire_ticks, u16
+        b.extend([0x30, 0x2F]); // 31 frost_ticks, u16
+        b.extend([0x32, 0x31]); // 32 frozen_ticks, u16
         b
     }
 
@@ -470,6 +507,44 @@ mod tests {
         out
     }
 
+    /// A ground in which every field has a value of its own.
+    fn sample_ground() -> Ground {
+        Ground {
+            team: TeamId(5),
+            attacker: UnitId(0x0400_0007),
+            pos: Vec2 {
+                x: Fx::from_raw(-5),
+                y: Fx::from_raw(11),
+            },
+            radius: Fx::from_raw(12),
+            delay: 0x1C1D,
+            ticks_left: 0x1E1F,
+            burns: true,
+            freezes: false,
+        }
+    }
+
+    /// The bytes of [`sample_ground`], field by field in the order and at
+    /// the widths of the Grounds table of section 6.5.
+    fn sample_ground_bytes() -> Vec<u8> {
+        let mut b = Vec::new();
+        b.push(5); // 1 team, u8
+        b.extend([0x07, 0x00, 0x00, 0x04]); // 2 attacker, u32
+        b.extend([0xFB, 0xFF, 0xFF, 0xFF, 11, 0, 0, 0]); // 3 pos
+        b.extend([12, 0, 0, 0]); // 4 radius
+        b.extend([0x1D, 0x1C]); // 5 delay, u16
+        b.extend([0x1F, 0x1E]); // 6 ticks_left, u16
+        b.push(1); // 7 burns, u8
+        b.push(0); // 8 freezes, u8
+        b
+    }
+
+    fn ground_bytes(ground: &Ground) -> Vec<u8> {
+        let mut out = Vec::new();
+        write_ground_bytes(ground, &mut out);
+        out
+    }
+
     fn bytes_of(state: &BattleState) -> Vec<u8> {
         let mut out = Vec::new();
         write_state_bytes(state, &mut out);
@@ -522,6 +597,7 @@ mod tests {
         b.extend([0, 0, 0, 0]); // units: count 0
         b.extend([0, 0, 0, 0]); // projectiles: count 0
         b.extend([0, 0, 0, 0]); // delayed blasts: count 0
+        b.extend([0, 0, 0, 0]); // grounds: count 0
         b.extend([0, 0, 0, 0]); // distance fields: count 0
         b
     }
@@ -529,8 +605,8 @@ mod tests {
     #[test]
     fn r6_26_a_units_bytes_are_its_fields_in_table_order() {
         let bytes = unit_bytes(&sample_unit());
-        // 102 with no damagers, and 4 for each of the two.
-        assert_eq!(bytes.len(), 102 + 2 * 4);
+        // 108 with no damagers, and 4 for each of the two.
+        assert_eq!(bytes.len(), 108 + 2 * 4);
         assert_eq!(bytes, sample_unit_bytes());
     }
 
@@ -579,6 +655,21 @@ mod tests {
     }
 
     #[test]
+    fn r6_26_a_grounds_bytes_are_its_fields_in_table_order() {
+        let bytes = ground_bytes(&sample_ground());
+        assert_eq!(bytes.len(), 23);
+        assert_eq!(bytes, sample_ground_bytes());
+
+        let mut other = sample_ground();
+        other.burns = false;
+        other.freezes = true;
+        let mut expected = sample_ground_bytes();
+        expected[21] = 0;
+        expected[22] = 1;
+        assert_eq!(ground_bytes(&other), expected);
+    }
+
+    #[test]
     fn the_writers_append_and_keep_what_is_there() {
         let mut out = vec![0xAA, 0xBB];
         write_unit_bytes(&sample_unit(), &mut out);
@@ -594,7 +685,7 @@ mod tests {
     #[test]
     fn r6_26_the_header_follows_the_text_and_empty_lists_are_a_zero_count() {
         let bytes = bytes_of(&bare_state());
-        assert_eq!(bytes.len(), 115);
+        assert_eq!(bytes.len(), 119);
         assert_eq!(bytes, bare_state_bytes());
     }
 
@@ -635,7 +726,7 @@ mod tests {
     }
 
     #[test]
-    fn r6_26_a_player_is_slot_team_168_stats_and_14_times_34_tech_levels() {
+    fn r6_26_a_player_is_slot_team_180_stats_and_15_times_39_tech_levels() {
         let mut state = bare_state();
         let mut p = player(4, 5);
         // Give every stat and every tech level of every kind a value of its
@@ -665,18 +756,18 @@ mod tests {
         state.players = vec![p];
 
         let mut players = vec![1, 0, 0, 0, 4, 5];
-        for kind in 0i32..14 {
+        for kind in 0i32..15 {
             for n in 1..=12 {
                 players.extend((kind * 100 + n).to_le_bytes());
             }
         }
         // One byte per tech, in table order, kind after kind; no count.
-        for kind in 0u8..14 {
-            for tech in 0u8..34 {
+        for kind in 0u8..15 {
+            for tech in 0u8..39 {
                 players.push(level_of(kind, tech));
             }
         }
-        assert_eq!(players.len(), 4 + 2 + 14 * 12 * 4 + 14 * 34);
+        assert_eq!(players.len(), 4 + 2 + 15 * 12 * 4 + 15 * 39);
 
         let mut expected = bare_state_bytes();
         let at = 11 + 4 + 32 + 4 + 32 + 8 + 4;
@@ -685,7 +776,7 @@ mod tests {
     }
 
     #[test]
-    fn r6_26_units_projectiles_blasts_and_fields_are_counted_lists_in_that_order() {
+    fn r6_26_units_projectiles_blasts_grounds_and_fields_are_counted_lists_in_that_order() {
         let mut state = bare_state();
         let second = Unit {
             id: UnitId(0x0200_0008),
@@ -699,6 +790,12 @@ mod tests {
         };
         // In the order created, whatever their ticks: the list is not sorted.
         state.delayed_blasts = vec![later, sample_blast()];
+        let flying = Ground {
+            delay: 3,
+            ..sample_ground()
+        };
+        // The grounds too are in the order created, not sorted.
+        state.grounds = vec![sample_ground(), flying];
         state.fields = vec![
             DistanceField {
                 team: TeamId(0),
@@ -731,6 +828,11 @@ mod tests {
         later_bytes[13..15].copy_from_slice(&[30, 0]);
         tail.extend(later_bytes);
         tail.extend(sample_blast_bytes());
+        tail.extend([2, 0, 0, 0]); // two grounds, after the delayed blasts
+        tail.extend(sample_ground_bytes());
+        let mut flying_bytes = sample_ground_bytes();
+        flying_bytes[17..19].copy_from_slice(&[3, 0]);
+        tail.extend(flying_bytes);
         tail.extend([2, 0, 0, 0]); // two fields
         tail.push(0); // team 0
         tail.extend([2, 0, 0, 0]); // its cells are a counted list too
@@ -740,7 +842,7 @@ mod tests {
         tail.extend([0, 0, 0, 0]);
 
         let mut expected = bare_state_bytes();
-        let at = expected.len() - 16;
+        let at = expected.len() - 20;
         expected.splice(at.., tail);
         assert_eq!(bytes_of(&state), expected);
     }
@@ -758,30 +860,35 @@ mod tests {
             );
             state.projectiles.push(sample_projectile());
             state.delayed_blasts.push(sample_blast());
+            state.grounds.push(sample_ground());
             crate::field::build_fields(&mut state);
             state
         };
         let bytes = bytes_of(&state);
-        // 115 for the bare state, two players, two units, one projectile, one
-        // delayed blast and two fields of 96 x 168 cells.
+        // 119 for the bare state, two players, two units, one projectile, one
+        // delayed blast, one ground and two fields of 96 x 168 cells.
         let cells = 96 * 168 * 6;
         assert_eq!(
             bytes.len(),
-            115 + 2 * 1_150 + 2 * 102 + 55 + 24 + 2 * (1 + 4 + cells)
+            119 + 2 * 1_307 + 2 * 108 + 55 + 24 + 23 + 2 * (1 + 4 + cells)
         );
-        let units_at = 11 + 4 + 32 + 4 + 32 + 8 + 4 + 4 + 2 * 1_150 + 4;
-        assert_eq!(bytes[units_at..units_at + 102], unit_bytes(&state.units[0]));
+        let units_at = 11 + 4 + 32 + 4 + 32 + 8 + 4 + 4 + 2 * 1_307 + 4;
+        assert_eq!(bytes[units_at..units_at + 108], unit_bytes(&state.units[0]));
         assert_eq!(
-            bytes[units_at + 102..units_at + 204],
+            bytes[units_at + 108..units_at + 216],
             unit_bytes(&state.units[1])
         );
         assert_eq!(
-            bytes[units_at + 208..units_at + 208 + 55],
+            bytes[units_at + 220..units_at + 220 + 55],
             projectile_bytes(&state.projectiles[0])
         );
         assert_eq!(
-            bytes[units_at + 267..units_at + 267 + 24],
+            bytes[units_at + 279..units_at + 279 + 24],
             blast_bytes(&state.delayed_blasts[0])
+        );
+        assert_eq!(
+            bytes[units_at + 307..units_at + 307 + 23],
+            ground_bytes(&state.grounds[0])
         );
     }
 
@@ -793,7 +900,7 @@ mod tests {
     fn hr9_changing_any_field_changes_the_bytes() {
         let unit = sample_unit();
         let base = unit_bytes(&unit);
-        let changes: [fn(&mut Unit); 30] = [
+        let changes: [fn(&mut Unit); 33] = [
             |u| u.id.0 += 1,
             |u| u.owner.0 += 1,
             |u| u.team.0 += 1,
@@ -824,6 +931,9 @@ mod tests {
             |u| u.poison_by.0 += 1,
             |u| u.burn_ticks += 1,
             |u| u.burn_by.0 += 1,
+            |u| u.fire_ticks += 1,
+            |u| u.frost_ticks += 1,
+            |u| u.frozen_ticks += 1,
         ];
         let mut seen = vec![base.clone()];
         for change in changes {
@@ -904,6 +1014,29 @@ mod tests {
             seen.push(bytes);
         }
 
+        let ground = sample_ground();
+        let base = ground_bytes(&ground);
+        let changes: [fn(&mut Ground); 9] = [
+            |g| g.team.0 += 1,
+            |g| g.attacker.0 += 1,
+            |g| g.pos.x += Fx::from_raw(1),
+            |g| g.pos.y += Fx::from_raw(1),
+            |g| g.radius += Fx::from_raw(1),
+            |g| g.delay += 1,
+            |g| g.ticks_left += 1,
+            |g| g.burns = !g.burns,
+            |g| g.freezes = !g.freezes,
+        ];
+        let mut seen = vec![base.clone()];
+        for change in changes {
+            let mut changed = ground;
+            change(&mut changed);
+            let bytes = ground_bytes(&changed);
+            assert_eq!(bytes.len(), base.len());
+            assert!(!seen.contains(&bytes), "two changes gave the same bytes");
+            seen.push(bytes);
+        }
+
         let state = {
             let mut state = bare_state();
             state.walls.push(Wall {
@@ -915,6 +1048,7 @@ mod tests {
             state.units.push(sample_unit());
             state.projectiles.push(sample_projectile());
             state.delayed_blasts.push(sample_blast());
+            state.grounds.push(sample_ground());
             state.fields.push(DistanceField {
                 team: TeamId(0),
                 cells: vec![FieldCell {
@@ -924,7 +1058,7 @@ mod tests {
             });
             state
         };
-        let changes: [fn(&mut BattleState); 28] = [
+        let changes: [fn(&mut BattleState); 30] = [
             |s| s.tick += 1,
             |s| s.rng.s[0] += 1,
             |s| s.rng.s[3] -= 1,
@@ -941,14 +1075,16 @@ mod tests {
             |s| s.players[0].slot.0 += 1,
             |s| s.players[0].team.0 += 1,
             |s| s.players[0].stats[0].max_hp += Fx::from_raw(1),
-            |s| s.players[0].stats[13].barrier_hp += Fx::from_raw(1),
+            |s| s.players[0].stats[14].barrier_hp += Fx::from_raw(1),
             |s| s.players[0].techs[0].0[0] += 1,
-            |s| s.players[0].techs[13].0[33] += 1,
+            |s| s.players[0].techs[14].0[38] += 1,
             |s| s.units[0].kills += 1,
             |s| s.units.clear(),
             |s| s.projectiles[0].damage += Fx::from_raw(1),
             |s| s.delayed_blasts[0].ticks_left -= 1,
             |s| s.delayed_blasts.clear(),
+            |s| s.grounds[0].ticks_left -= 1,
+            |s| s.grounds.clear(),
             |s| s.fields[0].team.0 += 1,
             |s| s.fields[0].cells[0].dist += 1,
             |s| s.fields[0].cells[0].label.0 += 1,
@@ -1000,9 +1136,9 @@ mod tests {
         let mut state = bare_state();
         state.players.push(player(0, 0));
         let base = bytes_of(&state);
-        // The levels follow the 14 x 12 stats: one byte per tech of section
+        // The levels follow the 15 x 12 stats: one byte per tech of section
         // 12.3 in table order, kind after kind, and the level is the byte.
-        let levels_at = 11 + 4 + 32 + 4 + 32 + 8 + 4 + 4 + 2 + 14 * 12 * 4;
+        let levels_at = 11 + 4 + 32 + 4 + 32 + 8 + 4 + 4 + 2 + 15 * 12 * 4;
         for kind in UnitKind::ALL {
             for tech in Tech::ALL {
                 for level in [1, 2, 3] {

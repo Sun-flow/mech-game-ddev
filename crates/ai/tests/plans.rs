@@ -108,16 +108,16 @@ fn r8_22_every_plan_of_eight_ais_in_test_8_is_valid_and_repeatable() {
 
 #[test]
 fn r8_31_the_seed_covers_the_match_id_the_round_and_the_slot() {
-    // Round 1, 5,000 gold each: all 14 packs are affordable, so the first
-    // pack is kind d0 % 14 of each generator: 4 (Bruiser) for match 1 slot
-    // 0, 1 (Sentinel) for match 1 slot 1, 10 (Berserker) for match 3 slot 1.
+    // Round 1, 5,000 gold each: all 15 packs are affordable, so the first
+    // pack is kind d0 % 15 of each generator: 1 (Sentinel) for match 1 slot
+    // 0, 7 (Sniper) for match 1 slot 1, 11 (Shield) for match 3 slot 1.
     let first_kind = |id: u8, slot: u8| {
         let d = common::draws(id, 1, Slot(slot), 1);
-        d[0] % 14
+        d[0] % 15
     };
     assert_eq!(
         (first_kind(1, 0), first_kind(1, 1), first_kind(3, 1)),
-        (4, 1, 10)
+        (1, 7, 11)
     );
     let mut state = new_match(LayoutId::Duel, WallLayoutId::NONE);
     begin_round(&mut state);
@@ -134,9 +134,9 @@ fn r8_31_the_seed_covers_the_match_id_the_round_and_the_slot() {
         );
         plan.packs.first().map(|planned| planned.kind)
     };
-    assert_eq!(first_pack(1, 0), Some(UnitKind::Bruiser as u8));
-    assert_eq!(first_pack(1, 1), Some(UnitKind::Sentinel as u8));
-    assert_eq!(first_pack(3, 1), Some(UnitKind::Berserker as u8));
+    assert_eq!(first_pack(1, 0), Some(UnitKind::Sentinel as u8));
+    assert_eq!(first_pack(1, 1), Some(UnitKind::Sniper as u8));
+    assert_eq!(first_pack(3, 1), Some(UnitKind::Shield as u8));
 }
 
 #[test]

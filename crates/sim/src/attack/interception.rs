@@ -44,6 +44,8 @@ pub(crate) fn intercept_rockets(state: &mut BattleState, frame: &mut TickFrame) 
         if !interceptor.alive
             || interceptor.kind != UnitKind::Interceptor
             || interceptor.cooldown > Fx::ZERO
+            // R17.20: a frozen unit intercepts no rocket.
+            || interceptor.is_frozen()
         {
             continue;
         }

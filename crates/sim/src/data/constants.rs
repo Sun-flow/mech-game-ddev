@@ -136,6 +136,25 @@ pub struct RuleConstants {
     /// Poison and Burn do their damage when their time left is a multiple of
     /// this many ticks: 15.
     pub status_damage_ticks: u16,
+    /// Ground: how long a ground lies without Lingering Ground: 60 ticks
+    /// (R17.18, A159).
+    pub ground_ticks: u16,
+    /// Lingering Ground: the ticks its first level adds to a ground's time:
+    /// 60.
+    pub lingering_ground_first: u16,
+    /// Lingering Ground: the ticks each later level adds: 30.
+    pub lingering_ground_later: u16,
+    /// Ground: a unit standing on one has `slow_ticks` of at least this: 2
+    /// (R17.19).
+    pub ground_slow_ticks: u16,
+    /// Burning ground: the ticks of standing on it between two damages: 15.
+    pub ground_fire_ticks: u16,
+    /// Burning ground: the damage each time, ignoring armour: 20.
+    pub ground_fire_damage: Fx,
+    /// Freezing ground: the ticks of standing on it that freeze: 45.
+    pub ground_frost_ticks: u16,
+    /// Freezing ground: how long a unit stays frozen: 22 ticks (R17.20).
+    pub ground_frozen_ticks: u16,
     /// Death Throes: the damage: 250 (R8.10).
     pub death_throes_damage: Fx,
     /// Death Throes: the radius: 60.
@@ -223,6 +242,14 @@ static RULE_CONSTANTS: RuleConstants = RuleConstants {
     burn_ticks: 90,
     burn_damage: Fx::from_int(10),
     status_damage_ticks: 15,
+    ground_ticks: 60,
+    lingering_ground_first: 60,
+    lingering_ground_later: 30,
+    ground_slow_ticks: 2,
+    ground_fire_ticks: 15,
+    ground_fire_damage: Fx::from_int(20),
+    ground_frost_ticks: 45,
+    ground_frozen_ticks: 22,
     death_throes_damage: Fx::from_int(250),
     death_throes_radius: Fx::from_int(60),
     expendable_radius: Fx::from_int(40),
@@ -333,6 +360,14 @@ mod tests {
         assert_eq!(constants.burn_ticks, 90);
         assert_eq!(constants.burn_damage, Fx::from_int(10));
         assert_eq!(constants.status_damage_ticks, 15);
+        assert_eq!(constants.ground_ticks, 60);
+        assert_eq!(constants.lingering_ground_first, 60);
+        assert_eq!(constants.lingering_ground_later, 30);
+        assert_eq!(constants.ground_slow_ticks, 2);
+        assert_eq!(constants.ground_fire_ticks, 15);
+        assert_eq!(constants.ground_fire_damage, Fx::from_int(20));
+        assert_eq!(constants.ground_frost_ticks, 45);
+        assert_eq!(constants.ground_frozen_ticks, 22);
         assert_eq!(constants.death_throes_damage, Fx::from_int(250));
         assert_eq!(constants.death_throes_radius, Fx::from_int(60));
         assert_eq!(constants.expendable_radius, Fx::from_int(40));

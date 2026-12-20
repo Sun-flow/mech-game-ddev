@@ -185,6 +185,16 @@ texts! {
         "dealt DEALT · soaked SOAKED · kills KILLS",
     );
 
+    /// Section 10.6: a unit's card, a poisoned unit's status, N its stacks
+    /// (A152).
+    pub(crate) const CARD_POISON: TextEntry = entry("battle.card.poison", "Poison xN");
+
+    /// Section 10.6: a unit's card, a burning unit's status (A152).
+    pub(crate) const CARD_BURNING: TextEntry = entry("battle.card.burning", "Burning");
+
+    /// Section 10.6: a unit's card, a frozen unit's status (A159).
+    pub(crate) const CARD_FROZEN: TextEntry = entry("battle.card.frozen", "Frozen");
+
     /// Section 10.6 (UI16): a unit's card, its pack's level beside its kind.
     pub(crate) const CARD_LEVEL: TextEntry = entry("battle.card.level", "Lv N");
 
@@ -200,6 +210,9 @@ texts! {
 /// The placeholder of a speed in a text: "In use: SPEED.".
 const SPEED_PLACEHOLDER: &str = "SPEED";
 
+/// The placeholder of a poisoned unit's stacks: "Poison xN".
+const STACKS: &str = "xN";
+
 /// The placeholder of a maximum: "HP N of MAX".
 const MAX: &str = "MAX";
 
@@ -209,6 +222,27 @@ pub(crate) const SPEEDS: [BattleSpeed; 3] = [BattleSpeed::X1, BattleSpeed::X2, B
 // ---------------------------------------------------------------------------
 // Numbers.
 // ---------------------------------------------------------------------------
+
+/// Section 10.6: the line of a unit's card "naming its statuses when it has
+/// any, in this order and separated by " · ": "Poison xN" with N its
+/// `poison_stacks` when that is above 0, "Burning" when its `burn_ticks` is
+/// above 0, "Frozen" when its `frozen_ticks` is above 0" (A152, A159);
+/// `None` for a unit with none of them, whose card has no such line.
+pub(crate) fn statuses(unit: &Unit) -> Option<String> {
+    let mut names = Vec::new();
+    if unit.poison_stacks > 0 {
+        // The N of "xN" touches a letter, so the whole word is replaced.
+        let stacks = format!("x{}", unit.poison_stacks);
+        names.push(fill(&CARD_POISON, &[(STACKS, &stacks)]));
+    }
+    if unit.burn_ticks > 0 {
+        names.push(text(&CARD_BURNING).to_owned());
+    }
+    if unit.frozen_ticks > 0 {
+        names.push(text(&CARD_FROZEN).to_owned());
+    }
+    (!names.is_empty()).then(|| names.join(" · "))
+}
 
 /// Section 10.6: the battle clock counts down from the match's longest
 /// battle (1:30 to start; A142) in battle time: what is left of
@@ -1136,6 +1170,9 @@ fn unit_card(
                             ));
                         }
                     });
+                    if let Some(statuses) = statuses(unit) {
+                        ui.label(statuses);
+                    }
                     ui.label(small_muted(text(&CARD_THIS_ROUND)));
                     ui.label(fill(
                         &CARD_STATISTICS,

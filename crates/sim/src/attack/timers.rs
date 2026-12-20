@@ -1,15 +1,18 @@
-//! Tick step 4: timers, and the damage of poison and burn (SPECS.md rule
-//! R8.11).
+//! Tick step 4: timers, the damage of poison and burn, and the grounds a
+//! unit stands on (SPECS.md rules R8.11 and R17.19).
 
 use super::{Blow, deal_damage};
 use crate::data::rule_constants;
+use crate::ground::{mark_units_on_grounds, stand_on_grounds};
 use crate::num::Fx;
 use crate::state::{BattleState, TickFrame};
 
 /// Step 4, timers: every living unit's cooldown and Expendable timer count
 /// down, then its poison and its burn count down and do their damage, unit
-/// after unit in ID order (R8.11).
+/// after unit in ID order (R8.11); then, for the same unit if it is still
+/// alive, the grounds it stands on act on it (R17.19).
 pub(crate) fn count_down_timers(state: &mut BattleState, frame: &mut TickFrame) {
+    mark_units_on_grounds(state, frame);
     // No unit is added in step 4, so the places stay as they are.
     for index in 0..state.units.len() {
         let unit = &mut state.units[index];
@@ -30,6 +33,7 @@ pub(crate) fn count_down_timers(state: &mut BattleState, frame: &mut TickFrame) 
         if unit.poison_ticks > 0 || unit.burn_ticks > 0 {
             damage_over_time(state, frame, index);
         }
+        stand_on_grounds(state, frame, index);
     }
 }
 

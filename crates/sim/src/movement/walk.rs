@@ -42,6 +42,10 @@ pub(crate) fn move_units(state: &mut BattleState, frame: &mut TickFrame) {
 /// R8.4 step 1: the distance `unit` may walk this tick. The slow counter is
 /// read here and counted down in [`settle`].
 fn speed_of(state: &BattleState, unit: &Unit) -> Fx {
+    // R17.20: a frozen unit does not move by itself, also with Unstoppable.
+    if unit.is_frozen() {
+        return Fx::ZERO;
+    }
     let constants = rule_constants();
     let stats = state.stats_of(unit);
     let speed = stats.move_speed_per_tick;

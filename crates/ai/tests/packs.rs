@@ -37,39 +37,40 @@ fn r8_33_random_banned_kinds_are_not_in_the_list() {
 
 #[test]
 fn r8_33_random_at_most_3_packs_however_much_gold_is_left() {
-    // Match 2, round 1, gold 5,000; all 14 packs stay affordable.
-    // Pack 1: d0 % 14 = 1, Sentinels: x = 1,080 + 91 - 50 = 1,121,
-    //   y = 20 + d2 % 2,481 = 20 + 1,497 = 1,517 (box x 1,076 to 1,166, y
-    //   1,497 to 1,537). Units 1 and 2.
-    // Pack 2: d3 % 14 = 4, Bruisers (67.5 x 30, hh = 15): x = 1,080 + 24 -
-    //   50 = 1,054, y = 15 + d5 % 2,491 = 15 + 1,241 = 1,256 (y 1,241 to
-    //   1,271). Units 3 and 4.
-    // Pack 3: d6 % 14 = 2, Rangers: x = 1,080 + 36 - 50 = 1,066,
-    //   y = 10 + d8 % 2,501 = 10 + 601 = 611 (y 601 to 621). Units 5 to 7.
+    // Match 2, round 1, gold 5,000; all 15 packs stay affordable.
+    // Pack 1: d0 % 15 = 0, Strikers (70 x 20, hh = 10): x = 1,080 + 91 -
+    //   50 = 1,121, y = 10 + d2 % 2,501 = 10 + 2,495 = 2,505 (box x 1,086
+    //   to 1,156, y 2,495 to 2,515). Units 1 to 3.
+    // Pack 2: d3 % 15 = 1, Sentinels (90 x 40, hh = 20): x = 1,080 + 24 -
+    //   50 = 1,054, y = 20 + d5 % 2,481 = 20 + 875 = 895 (y 875 to 915).
+    //   Units 4 and 5.
+    // Pack 3: d6 % 15 = 10, Berserkers (105 x 30, hh = 15): x = 1,080 + 36
+    //   - 50 = 1,066, y = 15 + d8 % 2,491 = 15 + 1,346 = 1,361 (y 1,346 to
+    //   1,376). Units 6 to 8.
     // Then 4,400 gold is left, but 3 packs is the most.
     let d = draws(2, 1, AI, 9);
-    assert_eq!((d[0] % 14, d[1] % 101, d[2] % 2_481), (1, 91, 1_497));
-    assert_eq!((d[3] % 14, d[4] % 101, d[5] % 2_491), (4, 24, 1_241));
-    assert_eq!((d[6] % 14, d[7] % 101, d[8] % 2_501), (2, 36, 601));
+    assert_eq!((d[0] % 15, d[1] % 101, d[2] % 2_501), (0, 91, 2_495));
+    assert_eq!((d[3] % 15, d[4] % 101, d[5] % 2_481), (1, 24, 875));
+    assert_eq!((d[6] % 15, d[7] % 101, d[8] % 2_491), (10, 36, 1_346));
     let plan = random_plan(&duel(1, 5_000), 2);
     assert_eq!(
         plan.packs,
         vec![
-            planned(UnitKind::Sentinel, 1, 1_121, 1_517),
-            planned(UnitKind::Bruiser, 3, 1_054, 1_256),
-            planned(UnitKind::Ranger, 5, 1_066, 611),
+            planned(UnitKind::Striker, 1, 1_121, 2_505),
+            planned(UnitKind::Sentinel, 4, 1_054, 895),
+            planned(UnitKind::Berserker, 6, 1_066, 1_361),
         ]
     );
 }
 
 #[test]
 fn r8_33_random_only_packs_the_remaining_gold_affords_and_stop_when_none() {
-    // Match 2, round 1, gold 300: all 14 packs cost no more.
-    // Pack 1: d0 % 14 = 1, Sentinels at (1,121, 1,517) as above; 100 left.
+    // Match 2, round 1, gold 300: all 15 packs cost no more.
+    // Pack 1: d0 % 15 = 0, Strikers at (1,121, 2,505) as above; 100 left.
     // Pack 2: affordable [Scout, Chaff, Sniper, Skirmisher]; d3 % 4 = 0,
     //   Scouts (56 x 36, hh = 18): x = 1,080 + 24 - 50 = 1,054,
     //   y = 18 + d5 % 2,485 = 18 + 302 = 320 (y 302 to 338, clear of the
-    //   Sentinels' 1,497 to 1,537). 0 left: nothing is affordable, stop.
+    //   Strikers' 2,495 to 2,515). 0 left: nothing is affordable, stop.
     let d = draws(2, 1, AI, 6);
     assert_eq!(d[3] % 4, 0);
     assert_eq!((d[4] % 101, d[5] % 2_485), (24, 302));
@@ -77,8 +78,8 @@ fn r8_33_random_only_packs_the_remaining_gold_affords_and_stop_when_none() {
     assert_eq!(
         plan.packs,
         vec![
-            planned(UnitKind::Sentinel, 1, 1_121, 1_517),
-            planned(UnitKind::Scout, 3, 1_054, 320),
+            planned(UnitKind::Striker, 1, 1_121, 2_505),
+            planned(UnitKind::Scout, 4, 1_054, 320),
         ]
     );
 }
@@ -106,9 +107,9 @@ fn r8_33_unit_ids_continue_from_the_players_next_free_counter() {
     assert_eq!(
         plan.packs,
         vec![
-            planned(UnitKind::Sentinel, 40, 1_121, 1_517),
-            planned(UnitKind::Bruiser, 42, 1_054, 1_256),
-            planned(UnitKind::Ranger, 44, 1_066, 611),
+            planned(UnitKind::Striker, 40, 1_121, 2_505),
+            planned(UnitKind::Sentinel, 43, 1_054, 895),
+            planned(UnitKind::Berserker, 45, 1_066, 1_361),
         ]
     );
 }
@@ -146,21 +147,21 @@ fn r8_33_counter_picking_follows_the_target_shares() {
     //   Strikers: x = 1,080 + 71 - 50 = 1,101, y = 10 + d5 % 2,501 = 10 +
     //   2,482 = 2,492 (y 2,482 to 2,502). Units 5 to 7; 200 left.
     // Pack 3: frontline 1,000, ranged 1,000, support 9,000, swarm 9,000:
-    //   support wins the tie. Affordable support: [Interceptor] (Shields
-    //   cost 300); d6 picks it although there is one.
-    //   x = 1,080 + 56 - 50 = 1,086, y = 10 + d8 % 2,501 = 10 + 204 = 214
-    //   (y 204 to 224). Units 8 to 10.
+    //   support wins the tie. Affordable support: [Interceptor, Seeder]
+    //   (Shields cost 300); d6 % 2 = 1, Seeders (54 x 24, hh = 12):
+    //   x = 1,080 + 56 - 50 = 1,086, y = 12 + d8 % 2,497 = 12 + 1,655 =
+    //   1,667 (y 1,655 to 1,679). Units 8 and 9.
     let d = draws(3, 1, AI, 9);
     assert_eq!((d[0] % 3, d[1] % 101, d[2] % 2_491), (2, 15, 2_100));
     assert_eq!((d[3] % 5, d[4] % 101, d[5] % 2_501), (0, 71, 2_482));
-    assert_eq!((d[7] % 101, d[8] % 2_501), (56, 204));
+    assert_eq!((d[6] % 2, d[7] % 101, d[8] % 2_497), (1, 56, 1_655));
     let plan = counter_plan(&duel(1, 600), 3, &LastRound::default());
     assert_eq!(
         plan.packs,
         vec![
             planned(UnitKind::Dragoon, 1, 1_045, 2_115),
             planned(UnitKind::Striker, 5, 1_101, 2_492),
-            planned(UnitKind::Interceptor, 8, 1_086, 214),
+            planned(UnitKind::Seeder, 8, 1_086, 1_667),
         ]
     );
 }
@@ -175,8 +176,8 @@ fn r8_33_counter_picking_buys_echoes_as_a_ranged_kind() {
     //   hh = 12: x = 1,080 + 71 - 50 = 1,101, y = 12 + d5 % 2,497 = 12 +
     //   128 = 140 (box x 1,074 to 1,128, y 128 to 152). Units 5 and 6; 200
     //   left.
-    // Pack 3: support, the Interceptors at (1,086, 214) as above (y 204 to
-    //   224, clear of the Echoes). Units 7 to 9.
+    // Pack 3: support, the Seeders at (1,086, 1,667) as above (y 1,655 to
+    //   1,679, clear of the Echoes). Units 7 and 8.
     let d = draws(3, 1, AI, 9);
     assert_eq!((d[4] % 101, d[5] % 2_497), (71, 128));
     let mut state = duel(1, 600);
@@ -192,7 +193,7 @@ fn r8_33_counter_picking_buys_echoes_as_a_ranged_kind() {
         vec![
             planned(UnitKind::Dragoon, 1, 1_045, 2_115),
             planned(UnitKind::Echo, 5, 1_101, 140),
-            planned(UnitKind::Interceptor, 7, 1_086, 214),
+            planned(UnitKind::Seeder, 7, 1_086, 1_667),
         ]
     );
 }
@@ -215,27 +216,29 @@ fn r8_33_counter_picking_adjusts_the_shares_after_a_round_another_team_won() {
     // Ranged-heavy army: shares frontline 25, ranged 20, support 30,
     // swarm 25. Match 3, round 1, B = 600.
     // Pack 1: 15,000 / 12,000 / 18,000 / 15,000: support. [Shield,
-    //   Interceptor]; d0 % 2 = 0, Shields: x = 1,080 + 15 - 50 = 1,045,
-    //   y = 15 + d2 % 2,491 = 15 + 2,100 = 2,115. Units 1 and 2; 300 left.
-    // Pack 2: support 18,000 - 30,000 = -12,000; frontline 15,000 ties
+    //   Interceptor, Seeder]; d0 % 3 = 2, Seeders (54 x 24, hh = 12):
+    //   x = 1,080 + 15 - 50 = 1,045, y = 12 + d2 % 2,497 = 12 + 981 = 993.
+    //   Units 1 and 2; 400 left.
+    // Pack 2: support 18,000 - 20,000 = -2,000; frontline 15,000 ties
     //   swarm and wins. [Sentinel, Bruiser, Dragoon]; d3 % 3 = 0,
     //   Sentinels: x = 1,080 + 71 - 50 = 1,101, y = 20 + d5 % 2,481 = 20 +
-    //   938 = 958. Units 3 and 4; 100 left.
+    //   938 = 958 (box x 1,056 to 1,146, y 938 to 978; the Seeders' ends at
+    //   x 1,072). Units 3 and 4; 200 left.
     // Pack 3: frontline -5,000, ranged 12,000, swarm 15,000: swarm.
-    //   [Scout, Chaff, Skirmisher] (Berserkers cost 200); d6 % 3 = 2,
-    //   Skirmishers: x = 1,080 + 56 - 50 = 1,086, y = 18 + d8 % 2,485 = 18
-    //   + 1,556 = 1,574. Units 5 to 16.
+    //   [Scout, Chaff, Skirmisher, Berserker]; d6 % 4 = 1, Chaff (72.5 x
+    //   35, hh = 18): x = 1,080 + 56 - 50 = 1,086, y = 18 + d8 % 2,485 = 18
+    //   + 1,556 = 1,574. Units 5 to 22.
     let d = draws(3, 1, AI, 9);
-    assert_eq!((d[0] % 2, d[1] % 101, d[2] % 2_491), (0, 15, 2_100));
+    assert_eq!((d[0] % 3, d[1] % 101, d[2] % 2_497), (2, 15, 981));
     assert_eq!((d[3] % 3, d[4] % 101, d[5] % 2_481), (0, 71, 938));
-    assert_eq!((d[6] % 3, d[7] % 101, d[8] % 2_485), (2, 56, 1_556));
+    assert_eq!((d[6] % 4, d[7] % 101, d[8] % 2_485), (1, 56, 1_556));
     let plan = counter_plan(&duel(1, 600), 3, &lost_to(ranged_heavy()));
     assert_eq!(
         plan.packs,
         vec![
-            planned(UnitKind::Shield, 1, 1_045, 2_115),
+            planned(UnitKind::Seeder, 1, 1_045, 993),
             planned(UnitKind::Sentinel, 3, 1_101, 958),
-            planned(UnitKind::Skirmisher, 5, 1_086, 1_574),
+            planned(UnitKind::Chaff, 5, 1_086, 1_574),
         ]
     );
 }
@@ -274,15 +277,15 @@ fn r8_33_counter_picking_scores_with_the_gold_left_after_the_techs() {
     //   x = 1,080 + 26 - 50 = 1,056, y = 10 +
     //   d11 % 2,501 = 10 + 1,679 = 1,689. Units 6 to 8; 500 left.
     // Pack 3: frontline 11,500, ranged 11,500, support 15 x 900 = 13,500,
-    //   swarm 13,500: support. [Shield, Interceptor]; d12 % 2 = 1,
-    //   Interceptors: x = 1,080 + 82 - 50 = 1,112, y = 10 + d14 % 2,501 =
-    //   10 + 73 = 83.
+    //   swarm 13,500: support. [Shield, Interceptor, Seeder]; d12 % 3 = 2,
+    //   Seeders (54 x 24, hh = 12): x = 1,080 + 82 - 50 = 1,112,
+    //   y = 12 + d14 % 2,497 = 12 + 1,242 = 1,254.
     // (With B = 1,100, frontline's 18,500 would beat support's 16,500.)
     let d = draws(1, 2, AI, 15);
     assert_eq!(d[1] % 6, 3);
     assert_eq!((d[6] % 3, d[7] % 101, d[8] % 2_481), (0, 45, 437));
     assert_eq!((d[9] % 5, d[10] % 101, d[11] % 2_501), (0, 26, 1_679));
-    assert_eq!((d[12] % 2, d[13] % 101, d[14] % 2_501), (1, 82, 73));
+    assert_eq!((d[12] % 3, d[13] % 101, d[14] % 2_497), (2, 82, 1_242));
     let mut state = duel(2, 1_100);
     give_packs(&mut state, &[placed(UnitKind::Striker, 1, 900, 900)]);
     let plan = counter_plan(&state, 1, &LastRound::default());
@@ -292,7 +295,7 @@ fn r8_33_counter_picking_scores_with_the_gold_left_after_the_techs() {
         vec![
             planned(UnitKind::Sentinel, 4, 1_075, 457),
             planned(UnitKind::Striker, 6, 1_056, 1_689),
-            planned(UnitKind::Interceptor, 9, 1_112, 83),
+            planned(UnitKind::Seeder, 9, 1_112, 1_254),
         ]
     );
 }

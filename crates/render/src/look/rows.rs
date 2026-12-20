@@ -22,6 +22,7 @@ static LOOK_TABLE: [LookRow; UnitKind::COUNT] = [
     row(UnitKind::Shield, Shape::Trapezoid, 15.0),
     row(UnitKind::Interceptor, Shape::ThreeArms, 10.0),
     row(UnitKind::Echo, Shape::RingedDot, 12.0),
+    row(UnitKind::Seeder, Shape::Semicircle, 12.0),
 ];
 
 const fn row(kind: UnitKind, shape: Shape, radius: f32) -> LookRow {
@@ -61,6 +62,9 @@ static PROPORTIONS: Proportions = Proportions {
     rocket_width: 4.0,
     pulse_radius: 4.0,
     pulse_min_px: 3.0,
+    canister_size: 4.0,
+    canister_min_px: 3.0,
+    frozen_ring: 5.0 / 4.0,
     shot_line_px: 2.0,
     shot_line_ms: 150,
 };
@@ -166,6 +170,9 @@ fn rim_and_inside(kind: UnitKind, radius_px: f32) -> (Vec<Triangle>, Vec<Triangl
     let mut inside = Vec::new();
     // Each part has its own rim: where one is too thin to hold a pattern,
     // as the Echo's ring is, the others still show it.
+    if look(kind).shape == Shape::Semicircle {
+        return semicircle_rim(width);
+    }
     for part in shape_parts(look(kind).shape, &PROPORTIONS) {
         let (part_rim, part_inside) = part.rim(width);
         rim.extend(part_rim);
@@ -247,7 +254,84 @@ fn shape_outline(shape: Shape, p: &Proportions) -> Outline {
         Shape::ThreeArms => three_arms(p.arm_width / 2.0),
         // Its two parts are in `shape_parts`; this is the ring.
         Shape::RingedDot => ring(1.0 - p.ringed_dot_ring_width),
+        // The front half of the disc: its round edge from a quarter turn on
+        // one side of the facing to a quarter turn on the other, closed by
+        // the diameter across the centre (A159).
+        Shape::Semicircle => Outline::convex(semicircle_edge()),
     }
+}
+
+/// The corners of the semicircle's round edge: from a quarter turn on one
+/// side of the facing to a quarter turn on the other.
+fn semicircle_edge() -> Vec<[f32; 2]> {
+    (0..=ROUND / 2)
+        .map(|k| on(k as f32 / ROUND as f32 - 0.25))
+        .collect()
+}
+
+/// The rim of the semicircle, `width` wide, and what it encloses.
+///
+/// Moving every edge inward corner by corner, as [`Outline::rim`] does,
+/// has no answer here: the flat side moved inward cuts off the ends of the
+/// round edge, so the inside has fewer corners than the shape. The inside
+/// is instead worked out whole: the round edge moved inward, cut by the
+/// flat side moved inward. The rim is then, along the round edge, the band
+/// between each of its sides and the moved one; along the flat side, the
+/// band between it and the moved one; and at each end, where the two meet,
+/// the corner piece as a fan about the inside's own corner there. Where the
+/// width leaves no room, the whole shape is rim.
+fn semicircle_rim(width: f32) -> (Vec<Triangle>, Vec<Triangle>) {
+    let outer = semicircle_edge();
+    let whole = || (Outline::convex(semicircle_edge()).mesh(), Vec::new());
+    let last = outer.len() - 1;
+    // A side of the round edge is cos(half its angle) from the centre, so
+    // moved inward by `width` its corners are this far out.
+    let reach = 1.0 - width / (std::f32::consts::PI / ROUND as f32).cos();
+    let moved: Vec<[f32; 2]> = outer.iter().map(|p| [p[0] * reach, p[1] * reach]).collect();
+    // The first moved corner ahead of the moved flat side; the shape is the
+    // same on both sides of the facing, so the last is its mirror image.
+    let Some(first) = (1..=last / 2).find(|&k| moved[k][0] > width) else {
+        return whole();
+    };
+    if !(width > 0.0 && reach > 0.0) {
+        return whole();
+    }
+    let end = last - first;
+    // Where the moved flat side crosses the moved round edge.
+    let cut = |inside: [f32; 2], outside: [f32; 2]| {
+        let t = (width - outside[0]) / (inside[0] - outside[0]);
+        [width, outside[1] + t * (inside[1] - outside[1])]
+    };
+    let low = cut(moved[first], moved[first - 1]);
+    let high = cut(moved[end], moved[end + 1]);
+
+    let mut inner = vec![low];
+    inner.extend_from_slice(&moved[first..=end]);
+    inner.push(high);
+    let inside = Outline::convex(inner).mesh();
+
+    let mut rim = Vec::new();
+    for k in 0..first {
+        rim.push([low, outer[k], outer[k + 1]]);
+    }
+    rim.push([low, outer[first], moved[first]]);
+    for k in first..end {
+        rim.push([outer[k], outer[k + 1], moved[k + 1]]);
+        rim.push([outer[k], moved[k + 1], moved[k]]);
+    }
+    rim.push([high, moved[end], outer[end]]);
+    for k in end..last {
+        rim.push([high, outer[k], outer[k + 1]]);
+    }
+    rim.push([outer[last], outer[0], low]);
+    rim.push([outer[last], low, high]);
+    // A cut that falls on a corner leaves a piece with no area.
+    let real = |t: &Triangle| crate::mesh::doubled_area(t) > 1e-7;
+    if !inside.iter().all(real) {
+        return whole();
+    }
+    rim.retain(real);
+    (rim, inside)
 }
 
 /// The point on the circle of radius 1 at `turns` of a full turn from +x.

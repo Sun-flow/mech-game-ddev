@@ -41,6 +41,7 @@
 pub(crate) mod attack;
 pub mod data;
 pub mod field;
+pub(crate) mod ground;
 pub(crate) mod movement;
 pub mod num;
 pub(crate) mod projectile;
@@ -97,6 +98,7 @@ pub use state::DelayedBlast;
 pub use state::DistanceField;
 pub use state::EffectiveStats;
 pub use state::FieldCell;
+pub use state::Ground;
 pub use state::LevelledStats;
 pub use state::Projectile;
 pub use state::TechLevels;

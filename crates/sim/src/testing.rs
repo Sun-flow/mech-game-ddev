@@ -115,6 +115,9 @@ pub(crate) fn unit_on_team(id: u32, team: u8, kind: UnitKind, pos: Vec2) -> Unit
         poison_by: UnitId::NONE,
         burn_ticks: 0,
         burn_by: UnitId::NONE,
+        fire_ticks: 0,
+        frost_ticks: 0,
+        frozen_ticks: 0,
     }
 }
 
@@ -176,6 +179,7 @@ fn state(rng: Rng, players: Vec<BattlePlayer>, walls: Vec<Wall>, units: Vec<Unit
         units,
         projectiles: Vec::new(),
         delayed_blasts: Vec::new(),
+        grounds: Vec::new(),
         fields: Vec::new(),
         longest_battle_ticks: crate::data::rule_constants().longest_battle_ticks,
     }
