@@ -45,6 +45,9 @@ pub struct MatchRules {
     /// The longest battle in ticks (R8.15): 2,700, 3,600 or 5,400; 2,700
     /// to start.
     pub longest_battle_ticks: u32,
+    /// Gold each player starts the match with (R8.20, R17.13): 0, 100 or
+    /// 200; 100 to start.
+    pub starting_gold: u32,
     /// Points that win a free-for-all (R16.3): 2,000, 3,000 or 5,000;
     /// 3,000 to start.
     pub points_to_win: u32,
@@ -60,6 +63,7 @@ impl MatchRules {
             packs_per_round: constants.packs_per_round,
             bans_per_player: constants.bans_per_player,
             longest_battle_ticks: constants.longest_battle_ticks,
+            starting_gold: constants.starting_gold,
             points_to_win: constants.free_for_all_winning_points,
         }
     }
@@ -108,6 +112,10 @@ pub struct PlacedPack {
     pub first_unit_id: UnitId,
     /// The round it was bought in.
     pub round: u32,
+    /// Its level: 1 when it is bought (R17.6).
+    pub level: u32,
+    /// Its experience: 0 when it is bought (R17.6).
+    pub xp: u32,
 }
 
 /// A tech a player owns for one kind (domain rule 7).
@@ -149,8 +157,8 @@ pub fn new_match(layout: LayoutId, wall_layout: WallLayoutId) -> MatchState {
 }
 
 /// R8.20: the match state at `Start`: one player per seat of `layout`, each
-/// with the match's starting life points, no gold, no packs, no techs and
-/// unit counter 1; nothing banned; round 0.
+/// with the match's starting life points and starting gold, no packs, no
+/// techs and unit counter 1; nothing banned; round 0.
 pub fn new_match_with(
     layout: LayoutId,
     wall_layout: WallLayoutId,
@@ -177,7 +185,7 @@ fn starting_player(seat: &SeatRow, rules: &MatchRules) -> PlayerState {
         slot: seat.slot,
         team: seat.team,
         lp: rules.starting_life_points,
-        gold: 0,
+        gold: rules.starting_gold,
         out: false,
         packs: Vec::new(),
         techs: Vec::new(),
@@ -231,13 +239,14 @@ pub(super) mod test_support {
     use crate::state::{BattleState, Unit};
     use crate::testing::{bare_battle, unit_on_team};
 
-    /// A player as a match starts them (R8.20).
+    /// A player as a match starts them (R8.20), with the starting gold of
+    /// section 12.4.
     pub(crate) fn fresh_player(slot: u8, team: u8) -> PlayerState {
         PlayerState {
             slot: Slot(slot),
             team: TeamId(team),
             lp: 3_000,
-            gold: 0,
+            gold: 100,
             out: false,
             packs: Vec::new(),
             techs: Vec::new(),
@@ -272,6 +281,7 @@ pub(super) mod test_support {
         RoundPlan {
             packs: packs.to_vec(),
             techs: techs.to_vec(),
+            levels: Vec::new(),
         }
     }
 
@@ -289,6 +299,8 @@ pub(super) mod test_support {
             rotated: false,
             first_unit_id: UnitId::from_parts(Slot(slot), counter),
             round,
+            level: 1,
+            xp: 0,
         }
     }
 
@@ -339,7 +351,7 @@ mod tests {
     use crate::num::{Slot, TeamId};
 
     #[test]
-    fn r8_20_a_duel_starts_with_two_players_at_3000_lp_and_no_gold() {
+    fn r8_20_a_duel_starts_with_two_players_at_3000_lp_and_100_gold() {
         let state = new_match(LayoutId::Duel, WallLayoutId(3));
         assert_eq!(
             state,

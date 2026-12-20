@@ -331,6 +331,145 @@ fn section_12_11_health_bars_follow_the_setting() {
 }
 
 // ---------------------------------------------------------------------------
+// Sections 10.6 and 12.9: the poison mark and the burn mark (A152).
+// ---------------------------------------------------------------------------
+
+/// A Sentinel of slot 0 at (500, 500) with 75% of its HP, poisoned with
+/// `stacks` stacks and burning for `burn_ticks` more ticks. Its bar runs
+/// from x 480 to 520 and from y 465 to 470, with its outline a pixel
+/// outside; a mark is 10 wide and 10 high.
+fn sentinel_with_statuses(stacks: u8, burn_ticks: u16) -> BattleState {
+    let mut state = sentinel_with_hp(75);
+    state.units[0].poison_stacks = stacks;
+    state.units[0].poison_ticks = if stacks > 0 { 100 } else { 0 };
+    state.units[0].burn_ticks = burn_ticks;
+    state
+}
+
+/// Section 12.9: "A poisoned unit shows a small filled triangle pointing
+/// down at the left end of its health bar", twice the bar's height each
+/// way, just outside the outline. Here: from x 469 to 479 and y 462.5 to
+/// 472.5, its point at (474, 472.5).
+#[test]
+fn section_12_9_a_poisoned_unit_shows_a_triangle_pointing_down_at_the_left_end_of_its_bar() {
+    let light = crate::look::world_colours().light;
+    let list = frame_of(&sentinel_with_statuses(1, 0), &[], 0.0, &settings());
+    // Wide at the top, narrow at the bottom.
+    assert_eq!(top_rgb_at(&list, [470.5, 463.5]), Some(light));
+    assert_eq!(top_rgb_at(&list, [477.5, 463.5]), Some(light));
+    assert_eq!(top_rgb_at(&list, [474.0, 471.0]), Some(light));
+    assert_eq!(top_at(&list, [470.5, 471.5]), None);
+    assert_eq!(top_at(&list, [477.5, 471.5]), None);
+    // Nothing beyond it, and nothing at the right end.
+    assert_eq!(top_at(&list, [468.0, 463.5]), None);
+    assert_eq!(top_at(&list, [474.0, 461.5]), None);
+    assert_eq!(top_at(&list, [526.0, 465.0]), None);
+    // The bar is whole: its first pixels still show HP.
+    assert_eq!(top_rgb_at(&list, [480.5, 467.5]), Some(light));
+
+    // Any number of stacks shows the one mark; none shows none.
+    let five = frame_of(&sentinel_with_statuses(5, 0), &[], 0.0, &settings());
+    assert_eq!(top_rgb_at(&five, [474.0, 471.0]), Some(light));
+    let none = frame_of(&sentinel_with_statuses(0, 0), &[], 0.0, &settings());
+    assert_eq!(top_at(&none, [474.0, 464.0]), None);
+}
+
+/// Section 12.9: "a burning one a small filled chevron pointing up, a
+/// triangle whose base is notched to its centre, at the right end". Here:
+/// from x 521 to 531 and y 462.5 to 472.5, its point at (526, 462.5) and
+/// the notch reaching up to (526, 467.5).
+#[test]
+fn section_12_9_a_burning_unit_shows_a_chevron_pointing_up_at_the_right_end_of_its_bar() {
+    let light = crate::look::world_colours().light;
+    let list = frame_of(&sentinel_with_statuses(0, 1), &[], 0.0, &settings());
+    // The point, and the two arms beside the notch.
+    assert_eq!(top_rgb_at(&list, [526.0, 465.0]), Some(light));
+    assert_eq!(top_rgb_at(&list, [522.5, 470.0]), Some(light));
+    assert_eq!(top_rgb_at(&list, [529.5, 470.0]), Some(light));
+    // The notch, and the corners above the arms.
+    assert_eq!(top_at(&list, [526.0, 470.5]), None);
+    assert_eq!(top_at(&list, [522.0, 463.5]), None);
+    assert_eq!(top_at(&list, [530.0, 463.5]), None);
+    // Nothing beyond it, and nothing at the left end.
+    assert_eq!(top_at(&list, [532.0, 471.5]), None);
+    assert_eq!(top_at(&list, [474.0, 464.0]), None);
+}
+
+/// Section 12.9: "so neither relies on colour": both are in the light
+/// marks colour, and differ by their shape and their end of the bar. A
+/// unit that is both shows both.
+#[test]
+fn section_12_9_the_two_marks_differ_by_shape_and_side_not_by_colour() {
+    let light = crate::look::world_colours().light;
+    let list = frame_of(&sentinel_with_statuses(3, 40), &[], 0.0, &settings());
+    // The poison mark is filled at its top corners and the burn mark is
+    // not; the burn mark is filled at its bottom corners and the poison
+    // mark is not.
+    assert_eq!(top_rgb_at(&list, [470.5, 463.5]), Some(light));
+    assert_eq!(top_at(&list, [470.5, 471.5]), None);
+    assert_eq!(top_at(&list, [522.0, 463.5]), None);
+    assert_eq!(top_rgb_at(&list, [522.5, 471.0]), Some(light));
+}
+
+/// Section 12.9: "The marks are part of the health bar: they are drawn
+/// when the bar is, by the Health bars setting."
+#[test]
+fn section_12_9_the_marks_are_drawn_when_the_health_bar_is() {
+    let light = crate::look::world_colours().light;
+    let damaged = sentinel_with_statuses(2, 30);
+    let mut full = damaged.clone();
+    full.units[0].hp = Fx::from_int(2_200);
+    let marks = |state: &BattleState, setting| {
+        let list = frame_of(state, &[], 0.0, &bar_settings(setting));
+        (
+            top_rgb_at(&list, [474.0, 464.0]) == Some(light),
+            top_rgb_at(&list, [526.0, 465.0]) == Some(light),
+        )
+    };
+    assert_eq!(marks(&damaged, HealthBars::Always), (true, true));
+    assert_eq!(marks(&full, HealthBars::Always), (true, true));
+    assert_eq!(marks(&damaged, HealthBars::Damaged), (true, true));
+    assert_eq!(marks(&full, HealthBars::Damaged), (false, false));
+    assert_eq!(marks(&damaged, HealthBars::Never), (false, false));
+}
+
+/// Section 12.9: "twice as wide and twice as high as the bar is high, so
+/// never less than 6 pixels". Zoomed out to 0.2 pixels per unit the bar is
+/// 3 pixels high and the poison mark 6 by 6.
+#[test]
+fn section_12_9_a_mark_is_never_less_than_6_pixels() {
+    let camera = camera([500.0, 500.0], 5_000.0, 0.0);
+    let settings = settings();
+    let state = sentinel_with_statuses(1, 0);
+    let with_mark = paint_once(&input(
+        &camera,
+        &settings,
+        Some(duel_world(battle_scene(&state, &[], 0.0, &[]))),
+    ));
+    let plain = sentinel_with_statuses(0, 0);
+    let without = paint_once(&input(
+        &camera,
+        &settings,
+        Some(duel_world(battle_scene(&plain, &[], 0.0, &[]))),
+    ));
+    // The mark is the one triangle the poisoned frame has more.
+    let light = crate::look::world_colours().light;
+    let before: Vec<_> = triangles(&without).collect();
+    let extra: Vec<_> = triangles(&with_mark)
+        .filter(|triangle| !before.contains(triangle))
+        .collect();
+    assert_eq!(extra.len(), 1);
+    let (corners, colour) = extra[0];
+    assert_eq!(colour.rgb(), light);
+    let (min_x, max_x, min_y, max_y) = corners.iter().fold(
+        (f32::MAX, f32::MIN, f32::MAX, f32::MIN),
+        |(x0, x1, y0, y1), p| (x0.min(p[0]), x1.max(p[0]), y0.min(p[1]), y1.max(p[1])),
+    );
+    assert!(close(max_x - min_x, 6.0, 1e-3), "{min_x} {max_x}");
+    assert!(close(max_y - min_y, 6.0, 1e-3), "{min_y} {max_y}");
+}
+
+// ---------------------------------------------------------------------------
 // Section 10.6: barriers.
 // ---------------------------------------------------------------------------
 
@@ -342,7 +481,7 @@ fn section_12_11_health_bars_follow_the_setting() {
 fn section_10_6_a_barrier_is_a_ring_with_an_arc_for_its_hp() {
     let mut shield = unit(id(1, 1), UnitKind::Shield, [500.0, 500.0]);
     shield.barrier_hp = Fx::from_int(1_750);
-    let state = battle(vec![shield]);
+    let state = battle(vec![shield.clone()]);
     let list = frame_of(&state, &[], 0.0, &settings());
     let centre = [500.0, 500.0];
 
@@ -401,6 +540,8 @@ fn projectile(kind: ProjectileKind, pos: [f32; 2], step: [f32; 2]) -> Projectile
         slows: false,
         pierce_left: 0,
         tested: Vec::new(),
+        poisons: false,
+        burns: false,
     }
 }
 
@@ -804,4 +945,124 @@ fn section_10_6_the_carded_unit_shows_its_minimum_range() {
     for p in outline {
         assert!(close(distance(p, [600.0, 600.0]), 150.0, 2.0), "{p:?}");
     }
+}
+
+// ---------------------------------------------------------------------------
+// Section 12.9: the Echo's pulse and Aftershock's delayed blast (A148).
+// ---------------------------------------------------------------------------
+
+/// Section 12.9: "A pulse is a ring of radius 4": its outer edge is 4 from
+/// its centre and its middle is not filled, in its team's colour.
+#[test]
+fn section_12_9_a_pulse_is_a_ring_of_radius_4() {
+    let state = with_projectile(projectile(
+        ProjectileKind::Pulse,
+        [300.0, 300.0],
+        [0.0, 0.0],
+    ));
+    let list = frame_of(&state, &[], 0.0, &settings());
+    let blue = entry_colour(2);
+    for (dx, dy) in [(3.9, 0.0), (-3.9, 0.0), (0.0, 3.9), (0.0, -3.9)] {
+        let p = [300.0 + dx, 300.0 + dy];
+        assert_eq!(top_rgb_at(&list, p), Some(blue), "{p:?}");
+    }
+    assert_eq!(top_at(&list, [304.1, 300.0]), None);
+    assert_eq!(top_at(&list, [300.0, 300.0]), None, "a ring, not a dot");
+    assert_eq!(top_at(&list, [302.0, 300.0]), None, "a ring, not a dot");
+    assert_eq!(proportions().pulse_radius, 4.0);
+}
+
+/// Section 12.9: a pulse is "never smaller than 3 pixels": at 0.2 pixels per
+/// unit its radius would be 0.8 pixels; it is drawn 3 pixels across.
+#[test]
+fn section_12_9_a_pulse_is_never_smaller_than_3_pixels() {
+    let camera = camera([500.0, 500.0], 5_000.0, 0.0);
+    let settings = settings();
+    let state = with_projectile(projectile(
+        ProjectileKind::Pulse,
+        [500.0, 500.0],
+        [0.0, 0.0],
+    ));
+    let list = paint_once(&input(
+        &camera,
+        &settings,
+        Some(duel_world(battle_scene(&state, &[], 0.0, &[]))),
+    ));
+    let blue = entry_colour(2);
+    assert_eq!(top_rgb_at(&list, [501.45, 500.0]), Some(blue));
+    assert_eq!(top_at(&list, [501.55, 500.0]), None);
+    assert_eq!(proportions().pulse_min_px, 3.0);
+}
+
+/// A state with one delayed blast of slot 1 at (400, 400), radius 15, with
+/// `ticks_left` to wait.
+fn with_blast(ticks_left: u16) -> BattleState {
+    let mut state = battle(Vec::new());
+    state.delayed_blasts.push(sim::DelayedBlast {
+        team: TeamId(1),
+        attacker: id(1, 1),
+        pos: at(400.0, 400.0),
+        ticks_left,
+        damage: Fx::from_int(80),
+        splash_radius: Fx::from_int(15),
+        slows: false,
+    });
+    state
+}
+
+/// Whether `list` holds a ring in `colour` about (400, 400) at `radius`.
+fn blast_ring_at(list: &DrawList, colour: Rgb, radius: f32) -> bool {
+    let ring = corners_of(list, colour);
+    !ring.is_empty()
+        && ring
+            .iter()
+            .all(|p| close(distance(*p, [400.0, 400.0]), radius, 1.0))
+}
+
+/// Section 12.9: "A delayed blast (R8.8) shows a thin ring at its splash
+/// radius that closes to its centre over the second it waits, its radius
+/// being the splash radius x `ticks_left` / 30", in its team's colour.
+#[test]
+fn section_12_9_a_delayed_blast_is_a_ring_that_closes_over_its_second() {
+    let blue = entry_colour(2);
+    for (ticks_left, radius) in [(30, 15.0), (20, 10.0), (10, 5.0), (2, 1.0)] {
+        let list = frame_of(&with_blast(ticks_left), &[], 0.0, &settings());
+        assert!(blast_ring_at(&list, blue, radius), "{ticks_left} ticks");
+        // Thin: nothing is drawn at its centre.
+        if radius > 2.0 {
+            assert_eq!(top_at(&list, [400.0, 400.0]), None);
+        }
+    }
+    // Without a blast nothing is drawn there.
+    let list = frame_of(&battle(Vec::new()), &[], 0.0, &settings());
+    assert!(corners_of(&list, blue).is_empty());
+}
+
+/// Section 12.9: "with reduced motion: a still ring at the splash radius".
+#[test]
+fn section_12_9_with_reduced_motion_a_delayed_blast_is_a_still_ring() {
+    let mut calm = settings();
+    calm.reduced_motion = true;
+    let blue = entry_colour(2);
+    for ticks_left in [30, 20, 10, 1] {
+        let list = frame_of(&with_blast(ticks_left), &[], 0.0, &calm);
+        assert!(blast_ring_at(&list, blue, 15.0), "{ticks_left} ticks");
+    }
+}
+
+/// Section 12.9: the Echo is drawn as a filled circle inside a ring, in its
+/// team's colour: its centre and its ring are painted and the gap between
+/// them is not.
+#[test]
+fn section_12_9_an_echo_is_drawn_as_a_filled_circle_inside_a_ring() {
+    let state = battle(vec![unit(id(1, 1), UnitKind::Echo, [300.0, 300.0])]);
+    let list = frame_of(&state, &[], 0.0, &settings());
+    let blue = entry_colour(2);
+    // Radius 12: the ring from 10 to 12, the centre out to 6.
+    assert!(painted_at(&list, [311.0, 300.0], blue));
+    assert!(painted_at(&list, [300.0, 289.0], blue));
+    assert!(painted_at(&list, [305.5, 300.0], blue));
+    assert!(colours_at(&list, [308.0, 300.0]).is_empty());
+    assert!(colours_at(&list, [300.0, 308.0]).is_empty());
+    assert!(colours_at(&list, [312.5, 300.0]).is_empty());
 }

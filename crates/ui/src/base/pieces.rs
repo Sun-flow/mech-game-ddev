@@ -251,6 +251,7 @@ texts! {
         entry("base.kind.berserker", "Berserker"),
         entry("base.kind.shield", "Shield"),
         entry("base.kind.interceptor", "Interceptor"),
+        entry("base.kind.echo", "Echo"),
     ];
 
     /// The pack names of section 12.2, in the order of the kinds (`kind as
@@ -269,6 +270,7 @@ texts! {
         entry("base.pack.berserker", "Berserkers"),
         entry("base.pack.shield", "Shields"),
         entry("base.pack.interceptor", "Interceptors"),
+        entry("base.pack.echo", "Echoes"),
     ];
 
     /// Section 13.1 (Q296): the message box when the window or the graphics
@@ -368,7 +370,7 @@ pub(crate) fn whole(value: Fx) -> String {
 
 /// Attacks per second as every screen writes it (section 10.1, "Numbers";
 /// Q294): as [`number`] does, with one decimal at least, "1.0", "1.5",
-/// "0.75". The Draft/ban detail line, the selected-pack panel, the shop's
+/// "0.75". The Draft/ban detail line, the info box, the shop's
 /// stat block and the Units guide all write it with this.
 pub(crate) fn attack_rate(value: Fx) -> String {
     let words = number(value);

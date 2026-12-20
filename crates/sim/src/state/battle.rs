@@ -34,6 +34,9 @@ pub struct BattleState {
     /// The projectiles, in ascending ID order. A projectile is removed when
     /// it dies.
     pub projectiles: Vec<Projectile>,
+    /// The delayed blasts, in the order they were created. A delayed blast
+    /// is removed when it goes off (R8.8).
+    pub delayed_blasts: Vec<DelayedBlast>,
     /// One distance field per team that has a player, in ascending team
     /// order (R8.2).
     pub fields: Vec<DistanceField>,
@@ -54,6 +57,25 @@ pub struct BattlePlayer {
     pub stats: [EffectiveStats; UnitKind::COUNT],
     /// The tech levels of each kind, in table order.
     pub techs: [TechLevels; UnitKind::COUNT],
+    /// The stats of the player's units above level 1 (R17.7), one row per
+    /// kind and level the player fields, in ascending order of kind, then
+    /// level. Not one of the fields of section 6.5, whose header keeps the
+    /// stats at level 1: the rows follow from the match's inputs as `stats`
+    /// does, and are in no canonical bytes and no digest.
+    pub levelled: Vec<LevelledStats>,
+}
+
+/// R17.7: the effective stats of one kind at one level above 1, for one
+/// player.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct LevelledStats {
+    /// The kind.
+    pub kind: UnitKind,
+    /// The level, 2 or more.
+    pub level: u8,
+    /// The stats of R8.1 from the kind's row with HP, damage and armour
+    /// multiplied by the level, and the owner's techs then applied.
+    pub stats: EffectiveStats,
 }
 
 /// The effective stats of one kind for one player: its row of section 12.1
@@ -130,7 +152,7 @@ impl Default for TechLevels {
 }
 
 /// One unit (section 6.5).
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Unit {
     /// The unit's ID (R6.19).
     pub id: UnitId,
@@ -176,6 +198,25 @@ pub struct Unit {
     pub damage_soaked: i64,
     /// Kills.
     pub kills: u32,
+    /// Its pack's level when the battle was created; 1 for a spawned unit
+    /// (R17.7).
+    pub level: u8,
+    /// The experience it has earned in this battle (R17.8).
+    pub xp_earned: u32,
+    /// The units that have damaged it, in ascending ID order (R17.8).
+    pub damagers: Vec<UnitId>,
+    /// Stacks of poison, 0 to 5 (R8.11).
+    pub poison_stacks: u8,
+    /// Remaining ticks of those stacks.
+    pub poison_ticks: u16,
+    /// The unit whose shot gave the newest stack, credited with the poison's
+    /// damage, or [`UnitId::NONE`].
+    pub poison_by: UnitId,
+    /// Remaining ticks of its burn (R8.11).
+    pub burn_ticks: u16,
+    /// The unit whose shot set it burning last, credited with the burn's
+    /// damage, or [`UnitId::NONE`].
+    pub burn_by: UnitId,
 }
 
 impl Unit {
@@ -188,7 +229,7 @@ impl Unit {
 
     /// R8.14: a unit at full strength, as a battle creates it: alive, at
     /// `pos` with `start_pos` and `anchor` there too, with the full HP and
-    /// the barrier HP of `stats`, and zero in every other field.
+    /// the barrier HP of `stats`, at level 1, and zero in every other field.
     pub fn at_full_strength(
         id: UnitId,
         owner: Slot,
@@ -220,6 +261,14 @@ impl Unit {
             damage_dealt: 0,
             damage_soaked: 0,
             kills: 0,
+            level: 1,
+            xp_earned: 0,
+            damagers: Vec::new(),
+            poison_stacks: 0,
+            poison_ticks: 0,
+            poison_by: UnitId::NONE,
+            burn_ticks: 0,
+            burn_by: UnitId::NONE,
         }
     }
 }
@@ -234,7 +283,7 @@ pub struct Projectile {
     /// The unit that fired it, for statistics and kill credit, even if that
     /// unit has died. Its top 8 bits are the owner's slot.
     pub attacker: UnitId,
-    /// Bullet, laser or rocket.
+    /// Bullet, laser, rocket or pulse.
     pub kind: ProjectileKind,
     /// Its position. It may lie outside the arena (R8.8).
     pub pos: Vec2,
@@ -254,6 +303,30 @@ pub struct Projectile {
     pub pierce_left: u8,
     /// The units it has already been tested against, in the order tested.
     pub tested: Vec<UnitId>,
+    /// Whether a hit may add a stack of poison (Toxin, R8.8).
+    pub poisons: bool,
+    /// Whether a hit may set the unit burning (Incendiary Rounds, R8.8).
+    pub burns: bool,
+}
+
+/// One delayed blast (section 6.5): the second blast of a pulse whose owner
+/// has Aftershock, waiting to go off (R8.8).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct DelayedBlast {
+    /// The team of the unit whose pulse made it.
+    pub team: TeamId,
+    /// That unit, for statistics and kill credit, even if it has died.
+    pub attacker: UnitId,
+    /// The point the pulse's splash was centred on.
+    pub pos: Vec2,
+    /// Ticks until it goes off; 30 when created.
+    pub ticks_left: u16,
+    /// Its damage: half the pulse's.
+    pub damage: Fx,
+    /// Its splash radius: the pulse's.
+    pub splash_radius: Fx,
+    /// Whether it slows the units it damages (R8.5).
+    pub slows: bool,
 }
 
 /// The distance field of one team (R8.2).
@@ -275,6 +348,23 @@ pub struct FieldCell {
     /// The lowest ID among the enemies that give that cost; 0 where `dist`
     /// is 65,535.
     pub label: UnitId,
+}
+
+impl BattlePlayer {
+    /// R17.7: the player's effective stats of `kind` at `level`: the
+    /// header's at level 1, and the row of `levelled` above it. A level
+    /// without a row reads as level 1.
+    pub fn stats_at(&self, kind: UnitKind, level: u8) -> &EffectiveStats {
+        let at_level_1 = &self.stats[kind as usize];
+        if level <= 1 {
+            return at_level_1;
+        }
+        self.levelled
+            .binary_search_by_key(&(kind as u8, level), |row| (row.kind as u8, row.level))
+            .ok()
+            .and_then(|index| self.levelled.get(index))
+            .map_or(at_level_1, |row| &row.stats)
+    }
 }
 
 impl BattleState {
@@ -310,7 +400,9 @@ impl BattleState {
             .or_else(|| self.players.iter().find(|player| player.slot == slot))
     }
 
-    /// The effective stats of `unit`: those of its owner for its kind.
+    /// The effective stats of `unit`: those of its owner for its kind, at
+    /// the unit's level (R17.7). A level the owner has no row for reads as
+    /// level 1; a battle made by R8.14 has a row for every level it fields.
     pub fn stats_of(&self, unit: &Unit) -> &EffectiveStats {
         // Every unit's owner is a player of its battle: R8.14 creates units
         // only from the players' packs, and a spawned unit has the owner of
@@ -318,7 +410,7 @@ impl BattleState {
         let owner = self
             .player(unit.owner)
             .expect("the owner of a unit is a player of the battle");
-        &owner.stats[unit.kind as usize]
+        owner.stats_at(unit.kind, unit.level)
     }
 
     /// The largest radius any unit of the battle can have: that of the

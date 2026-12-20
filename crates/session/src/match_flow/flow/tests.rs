@@ -730,6 +730,66 @@ fn r7_9_a_client_reveals_only_when_every_commitment_is_in() {
 /// reason and index the log names.
 type InvalidCase = (&'static str, Vec<u8>, Nonce, PlanInvalidReason, Option<u32>);
 
+/// The host's Sniper pack, unit 1 of slot 0, inside its deploy zone.
+fn host_sniper() -> PlannedPack {
+    PlannedPack {
+        kind: UnitKind::Sniper as u8,
+        centre: Vec2 {
+            x: Fx::from_int(100),
+            y: Fx::from_int(100),
+        },
+        rotated: false,
+        first_unit_id: UnitId::from_parts(Slot(0), 1),
+    }
+}
+
+/// AC90: "A plan that levels a pack without the `xp` ... is rejected with
+/// reason `level` on every client." The host places a Sniper in round 1,
+/// which meets nobody and earns nothing, and levels it in round 2.
+#[test]
+fn ac90_a_plan_that_levels_a_pack_without_the_xp_is_rejected() {
+    let mut client = Client::in_build_1();
+    let placed = encode_round_plan(&RoundPlan {
+        packs: vec![host_sniper()],
+        techs: Vec::new(),
+        levels: Vec::new(),
+    });
+    client.exchange(1, &placed);
+    client.step(34);
+    assert_eq!(client.phase(), PhaseName::Result);
+    settle_round(&mut client.session, AttemptStatus::Verified);
+    client.step(0);
+    client.hear_phase(2, 0, PhaseKind::Build);
+    client.step(0);
+    assert_eq!(client.phase(), PhaseName::Build);
+    client.in_match(|view| {
+        let pack = &view.state.players[0].packs[0];
+        assert_eq!((pack.level, pack.xp), (1, 0));
+    });
+
+    let levelled = encode_round_plan(&RoundPlan {
+        packs: Vec::new(),
+        techs: Vec::new(),
+        levels: vec![UnitId::from_parts(Slot(0), 1)],
+    });
+    client.exchange(2, &levelled);
+    let output = client.step(0);
+    let events = kinds(&output.game_events);
+    assert!(
+        events.contains(&EventKind::PlanInvalid {
+            player: Slot(0),
+            reason: PlanInvalidReason::Level,
+            index: Some(0),
+        }),
+        "{events:?}"
+    );
+    assert!(events.contains(&EventKind::Forfeit {
+        player: Slot(0),
+        reason: OutReason::InvalidPlan,
+    }));
+    assert_eq!(output.ticks_run, 0, "the battle is not run");
+}
+
 /// R7.11: "A revealed plan is invalid if it does not match its commitment,
 /// does not decode, leaves bytes over, or fails validation ... every player
 /// whose plan is invalid forfeits, with the reason sent a plan that breaks
@@ -750,10 +810,18 @@ fn r7_11_a_plan_that_breaks_the_rules_forfeits_the_match() {
             first_unit_id: UnitId::from_parts(Slot(1), 1),
         }],
         techs: Vec::new(),
+        levels: Vec::new(),
+    });
+    // AC90, R8.22: a plan that levels a pack of this round fails the step
+    // between 4 and 5.
+    let level_this_round = encode_round_plan(&RoundPlan {
+        packs: vec![host_sniper()],
+        techs: Vec::new(),
+        levels: vec![UnitId::from_parts(Slot(0), 1)],
     });
     let mut left_over = empty_plan();
     left_over.push(0);
-    let cases: [InvalidCase; 4] = [
+    let cases: [InvalidCase; 5] = [
         (
             "does not match its commitment",
             empty_plan(),
@@ -782,6 +850,13 @@ fn r7_11_a_plan_that_breaks_the_rules_forfeits_the_match() {
             PlanInvalidReason::UnitId,
             Some(0),
         ),
+        (
+            "levels a pack of this round",
+            level_this_round,
+            HOST_NONCE,
+            PlanInvalidReason::Level,
+            Some(0),
+        ),
     ];
     for (case, host_bytes, revealed_nonce, reason, index) in cases {
         let mut client = Client::in_build_1();
@@ -804,7 +879,8 @@ fn r7_11_a_plan_that_breaks_the_rules_forfeits_the_match() {
                 EventKind::PlanRevealed {
                     player: Slot(1),
                     plan: RoundPlan::default(),
-                    gold_after: 200,
+                    // R17.13: the starting 100 and round 1's 200.
+                    gold_after: 300,
                 },
                 EventKind::Forfeit {
                     player: Slot(0),
@@ -1096,8 +1172,8 @@ fn r7_22_the_result_screen_waits_for_the_confirmation_and_then_for_the_host() {
     assert_eq!(client.phase(), PhaseName::Build);
     client.in_match(|view| {
         assert_eq!(view.state.round, 2);
-        // R8.20: 100 kept + 200 x 2.
-        assert_eq!(view.state.players[1].gold, 500);
+        // R8.20: 200 kept (R17.13: the match started with 100) + 200 x 2.
+        assert_eq!(view.state.players[1].gold, 600);
     });
 }
 
@@ -1680,6 +1756,7 @@ fn r7_18_the_speed_in_use_is_the_lowest_chosen_by_the_players_not_gone() {
             first_unit_id: UnitId::from_parts(Slot(0), 1),
         }],
         techs: Vec::new(),
+        levels: Vec::new(),
     });
     let mut client = Client::in_build_1();
     client.ok(buy_sniper());
@@ -2230,6 +2307,7 @@ fn r8_30_both_players_at_0_lp_in_the_same_round_make_the_match_a_draw() {
             first_unit_id: UnitId::from_parts(Slot(0), 1),
         }],
         techs: Vec::new(),
+        levels: Vec::new(),
     });
     client.exchange(1, &host_plan);
     client.step(0);
@@ -2416,6 +2494,7 @@ fn one_pack_of_strikers() -> Vec<u8> {
             first_unit_id: UnitId::from_parts(Slot(0), 1),
         }],
         techs: Vec::new(),
+        levels: Vec::new(),
     })
 }
 

@@ -10,7 +10,10 @@ use protocol::match_file::{AttemptStatus, MatchOutcome, OutReason};
 use protocol::message::BattleSpeed;
 use protocol::plan::PlanDecodeError;
 use protocol::report::report_file_name;
-use sim::{PlacementFault, PlanFault, RoundOutcome, RoundPlan, Slot, TechFault, UnitId, UnitKind};
+use sim::{
+    LevelFault, PlacementFault, PlanFault, RoundOutcome, RoundPlan, Slot, TechFault, UnitId,
+    UnitKind,
+};
 
 /// One event of every kind with the name section 13.2 gives it, in the
 /// order of its table, then the four detail events.
@@ -324,9 +327,19 @@ fn r7_11_plan_faults_name_the_failed_check() {
             PlanFault::Tech(TechFault::AlreadyOwned),
             PlanInvalidReason::Tech,
         ),
+        // Section 13.2: `plan_invalid` has the reason `level` (R17.10).
+        (
+            PlanFault::Level(LevelFault::NoSuchPack),
+            PlanInvalidReason::Level,
+        ),
+        (
+            PlanFault::Level(LevelFault::NotEnoughXp),
+            PlanInvalidReason::Level,
+        ),
         (PlanFault::Gold, PlanInvalidReason::Gold),
         (PlanFault::BanList, PlanInvalidReason::BanList),
     ];
+    assert_eq!(PlanInvalidReason::Level.name(), "level");
     for (fault, reason) in cases {
         assert_eq!(PlanInvalidReason::from(fault), reason, "{fault:?}");
     }

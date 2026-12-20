@@ -17,6 +17,8 @@ pub struct RuleConstants {
     pub starting_life_points: i32,
     /// Gold granted at the start of round n is this times n: 200 (R8.20).
     pub gold_per_round: u32,
+    /// Gold each player starts the match with: 100 (R8.20, R17.13).
+    pub starting_gold: u32,
     /// Packs a player may buy per round: 3 (R8.22).
     pub packs_per_round: u32,
     /// Cost of a kind's first tech: 200 (R8.22).
@@ -108,6 +110,32 @@ pub struct RuleConstants {
     /// Reflective Barrier: the fraction of the projectile's damage returned:
     /// 3/20 (R8.9).
     pub reflective_barrier: Ratio,
+    /// Aftershock: ticks from a pulse's splash to its delayed blast: 30
+    /// (R8.8, A148).
+    pub aftershock_ticks: u16,
+    /// Aftershock: the fraction of the pulse's damage the delayed blast
+    /// deals: 1/2.
+    pub aftershock_damage: Ratio,
+    /// Toxin: the chance out of 16,777,216 that a hit adds a stack of
+    /// poison: 8,388,608, which is 50% (R8.8, A152).
+    pub toxin_chance: u32,
+    /// Poison: the most stacks: 5 (R8.11).
+    pub poison_max_stacks: u8,
+    /// Poison: how long the stacks last from the newest: 120 ticks.
+    pub poison_ticks: u16,
+    /// Poison: the fraction of maximum HP each stack removes each time:
+    /// 1/100.
+    pub poison_damage_per_stack: Ratio,
+    /// Incendiary Rounds: the chance out of 16,777,216 that a hit sets the
+    /// unit burning: 5,033,165, which is 30% (R8.8, A152).
+    pub incendiary_chance: u32,
+    /// Burn: how long it lasts from the newest: 90 ticks (R8.11).
+    pub burn_ticks: u16,
+    /// Burn: the damage each time: 10.
+    pub burn_damage: Fx,
+    /// Poison and Burn do their damage when their time left is a multiple of
+    /// this many ticks: 15.
+    pub status_damage_ticks: u16,
     /// Death Throes: the damage: 250 (R8.10).
     pub death_throes_damage: Fx,
     /// Death Throes: the radius: 60.
@@ -122,6 +150,15 @@ pub struct RuleConstants {
     pub expendable_rate_per_stack: Ratio,
     /// The least damage of a hit after armour: 1 (R8.12, A127).
     pub least_damage: Fx,
+    /// The experience a pack's units give in all at level 1, for each tier
+    /// of the pack: 360 (R17.8, A149).
+    pub xp_given_per_tier: u32,
+    /// The base experience threshold of a pack, for each tier of the pack:
+    /// 720 (R17.10).
+    pub xp_threshold_per_tier: u32,
+    /// The share of a kill's experience divided among the units that
+    /// assisted: 1/2 (R17.8).
+    pub xp_assist_share: Ratio,
     /// Points that win a free-for-all: 3,000 (R16.3).
     pub free_for_all_winning_points: u32,
     /// Most kinds banned in a match: 4 (R16.10).
@@ -136,6 +173,7 @@ pub fn rule_constants() -> &'static RuleConstants {
 static RULE_CONSTANTS: RuleConstants = RuleConstants {
     starting_life_points: 3000,
     gold_per_round: 200,
+    starting_gold: 100,
     packs_per_round: 3,
     tech_cost_base: 200,
     tech_cost_step: 200,
@@ -175,6 +213,16 @@ static RULE_CONSTANTS: RuleConstants = RuleConstants {
     unstoppable_speed: ratio(6, 5),
     evasion_chance: 4_194_304,
     reflective_barrier: ratio(3, 20),
+    aftershock_ticks: 30,
+    aftershock_damage: ratio(1, 2),
+    toxin_chance: 8_388_608,
+    poison_max_stacks: 5,
+    poison_ticks: 120,
+    poison_damage_per_stack: ratio(1, 100),
+    incendiary_chance: 5_033_165,
+    burn_ticks: 90,
+    burn_damage: Fx::from_int(10),
+    status_damage_ticks: 15,
     death_throes_damage: Fx::from_int(250),
     death_throes_radius: Fx::from_int(60),
     expendable_radius: Fx::from_int(40),
@@ -182,6 +230,9 @@ static RULE_CONSTANTS: RuleConstants = RuleConstants {
     expendable_ticks: 90,
     expendable_rate_per_stack: ratio(3, 20),
     least_damage: Fx::ONE,
+    xp_given_per_tier: 360,
+    xp_threshold_per_tier: 720,
+    xp_assist_share: ratio(1, 2),
     free_for_all_winning_points: 3000,
     most_kinds_banned: 4,
 };
@@ -199,6 +250,7 @@ mod tests {
         let constants = rule_constants();
         assert_eq!(constants.starting_life_points, 3000);
         assert_eq!(constants.gold_per_round, 200);
+        assert_eq!(constants.starting_gold, 100);
         assert_eq!(constants.packs_per_round, 3);
         assert_eq!(constants.tech_cost_base, 200);
         assert_eq!(constants.tech_cost_step, 200);
@@ -271,6 +323,16 @@ mod tests {
         assert_eq!(constants.unstoppable_speed, ratio(6, 5));
         assert_eq!(constants.evasion_chance, 4_194_304);
         assert_eq!(constants.reflective_barrier, ratio(3, 20));
+        assert_eq!(constants.aftershock_ticks, 30);
+        assert_eq!(constants.aftershock_damage, ratio(1, 2));
+        assert_eq!(constants.toxin_chance, 8_388_608);
+        assert_eq!(constants.poison_max_stacks, 5);
+        assert_eq!(constants.poison_ticks, 120);
+        assert_eq!(constants.poison_damage_per_stack, ratio(1, 100));
+        assert_eq!(constants.incendiary_chance, 5_033_165);
+        assert_eq!(constants.burn_ticks, 90);
+        assert_eq!(constants.burn_damage, Fx::from_int(10));
+        assert_eq!(constants.status_damage_ticks, 15);
         assert_eq!(constants.death_throes_damage, Fx::from_int(250));
         assert_eq!(constants.death_throes_radius, Fx::from_int(60));
         assert_eq!(constants.expendable_radius, Fx::from_int(40));
@@ -280,8 +342,26 @@ mod tests {
         assert_eq!(constants.least_damage, Fx::from_int(1));
     }
 
+    /// Section 12.4, the experience numbers (A149).
+    #[test]
+    fn experience_constants_match_section_12_4() {
+        let constants = rule_constants();
+        assert_eq!(constants.xp_given_per_tier, 360);
+        assert_eq!(constants.xp_threshold_per_tier, 720);
+        assert_eq!(constants.xp_assist_share, ratio(1, 2));
+    }
+
     #[test]
     fn evasion_is_a_quarter_of_two_to_the_24th() {
         assert_eq!(rule_constants().evasion_chance * 4, 16_777_216);
+    }
+
+    #[test]
+    fn toxin_is_a_half_and_incendiary_rounds_three_tenths_of_two_to_the_24th() {
+        let constants = rule_constants();
+        assert_eq!(constants.toxin_chance * 2, 16_777_216);
+        // 16,777,216 x 3/10 = 5,033,164.8, to the nearest whole number.
+        assert_eq!((16_777_216_u64 * 3 + 5) / 10, 5_033_165);
+        assert_eq!(u64::from(constants.incendiary_chance), 5_033_165);
     }
 }

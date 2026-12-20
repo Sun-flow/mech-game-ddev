@@ -79,11 +79,13 @@ pub enum Shape {
     /// Three arms, 120 degrees apart, one pointing the way the unit faces
     /// (Interceptor).
     ThreeArms,
+    /// A ring with a filled centre: a filled circle inside a ring (Echo).
+    RingedDot,
 }
 
 impl Shape {
     /// The number of shapes: one per unit kind.
-    pub const COUNT: usize = 13;
+    pub const COUNT: usize = 14;
 
     /// Every shape in the order of the rows of section 12.9.
     pub const ALL: [Shape; Shape::COUNT] = [
@@ -100,6 +102,7 @@ impl Shape {
         Shape::Star,
         Shape::Trapezoid,
         Shape::ThreeArms,
+        Shape::RingedDot,
     ];
 }
 
@@ -130,6 +133,10 @@ pub struct Proportions {
     pub narrow_diamond_width: f32,
     /// The radius of the ring's hole, in r: 1/2.
     pub ring_hole: f32,
+    /// The radius of the filled circle at the Echo's centre, in r: 1/2.
+    pub ringed_dot_centre: f32,
+    /// The width of the ring round it, whose outer radius is r, in r: 1/6.
+    pub ringed_dot_ring_width: f32,
     /// The width of the arms of the plus sign and of the three-armed shape,
     /// in r: 1/3. Each arm reaches from the centre to the circle.
     pub arm_width: f32,
@@ -145,6 +152,9 @@ pub struct Proportions {
     pub health_bar_min_px: f32,
     /// How far the health bar sits above the shape, in r: 1/2.
     pub health_bar_gap: f32,
+    /// The width and the height of the poison mark and of the burn mark at
+    /// the ends of the health bar, in heights of the bar: 2.
+    pub status_mark: f32,
     /// How long a splash ring is drawn, in milliseconds: 300.
     pub splash_ring_ms: u32,
     /// How long a death mark is drawn, in milliseconds: 600.
@@ -171,6 +181,10 @@ pub struct Proportions {
     pub rocket_length: f32,
     /// A rocket's width, in world units: 4.
     pub rocket_width: f32,
+    /// A pulse is a ring of this radius, in world units: 4.
+    pub pulse_radius: f32,
+    /// A pulse is never drawn smaller than this many pixels: 3.
+    pub pulse_min_px: f32,
     /// An instant shot is a line this wide, in pixels: 2 (R8.11).
     pub shot_line_px: f32,
     /// How long an instant shot's line is drawn, in milliseconds: 150.

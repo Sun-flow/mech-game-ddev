@@ -15,7 +15,7 @@ Numbers live in the `SPECS.md` data tables once it exists; until then the baseli
 | Team | One or more players who win or lose together. In a 1v1 each player is their own team. | Match |
 | Round | One planning phase followed by one battle and a result. Numbered from 1. | Match |
 | Phase | A state of the match flow (lobby, draft/ban, build, waiting, battle, round result, game over). | Match |
-| Unit kind | One of the 13 kinds, with its base stats and shape. | Data table |
+| Unit kind | One of the 14 kinds, with its base stats and shape. | Data table |
 | Pack | The purchasable form of a unit kind: a grid of rows x columns units for a gold cost. One pack per kind. | Unit kind |
 | Placed pack | A pack a player has bought and positioned in their deploy zone, with its rotation, the round it was placed, and the IDs of its units. Locked once its round's battle starts. | Player, pack |
 | Unit | One simulated entity in a battle, with an ID, a kind, an owner, stats after techs, and state (position, HP, target, cooldowns, timers). | Placed pack (or spawned in battle), player |
@@ -38,7 +38,7 @@ Any data, example or fixture must satisfy all of these.
    A match has 2 to 8 distinct player IDs.
 2. **Unit IDs are unique within a match** and are assigned by the owning player's client.
    A unit's owner never changes.
-3. **Exactly 13 unit kinds exist**, named Striker, Sentinel, Ranger, Scout, Bruiser, Artillery, Chaff, Sniper, Skirmisher, Dragoon, Berserker, Shield, Interceptor (Q1).
+3. **Exactly 14 unit kinds exist**, named Striker, Sentinel, Ranger, Scout, Bruiser, Artillery, Chaff, Sniper, Skirmisher, Dragoon, Berserker, Shield, Interceptor, Echo (Q1; the Echo from `SPECS.md` 17.4).
    Each has exactly one pack.
 4. **Pack size = rows x columns**, at least 1.
    A placed pack lists exactly that many unit IDs.

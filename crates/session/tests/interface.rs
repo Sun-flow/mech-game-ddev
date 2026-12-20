@@ -30,9 +30,9 @@ use session::{
     Session, SessionConfig, StartBlocked, SurrenderBlocked, TransportInput, TransportRequest,
 };
 use sim::{
-    BattleEvent, BattleState, Fx, LayoutId, MatchState, PackId, PlacedPack, PlacementFault,
-    PlannedPack, Rng, RoundOutcome, RoundPlan, RoundResult, Slot, TeamId, Tech, TechFault, UnitId,
-    UnitKind, Vec2, WallLayoutId,
+    BattleEvent, BattleState, Fx, LayoutId, LevelFault, MatchState, PackId, PlacedPack,
+    PlacementFault, PlannedPack, Rng, RoundOutcome, RoundPlan, RoundResult, Slot, TeamId, Tech,
+    TechFault, UnitId, UnitKind, Vec2, WallLayoutId,
 };
 use support::CountingSource;
 
@@ -66,6 +66,7 @@ fn battle_state() -> BattleState {
         players: Vec::new(),
         units: Vec::new(),
         projectiles: Vec::new(),
+        delayed_blasts: Vec::new(),
         fields: Vec::new(),
         longest_battle_ticks: 2_700,
     }
@@ -398,6 +399,7 @@ fn r8_25_the_draft_edits() {
             kind: UnitKind::Striker,
             tech: Tech::RangeBoost,
         },
+        DraftEdit::BuyLevel { pack: PackId(1) },
         DraftEdit::Undo,
     ];
     for edit in &edits {
@@ -407,10 +409,11 @@ fn r8_25_the_draft_edits() {
             | DraftEdit::Rotate { .. }
             | DraftEdit::Sell { .. }
             | DraftEdit::BuyTech { .. }
+            | DraftEdit::BuyLevel { .. }
             | DraftEdit::Undo => {}
         }
     }
-    assert_eq!(edits.len(), 6);
+    assert_eq!(edits.len(), 7);
 }
 
 /// Section 10.5: each reason the Build screen shows for a refused edit has a
@@ -447,6 +450,13 @@ fn section_10_5_every_reason_for_a_refused_edit_has_a_value() {
             EditRefusal::Tech(TechFault::NotForKind),
             "not a tech of that kind",
         ),
+        // R17.10: the info box says "Not enough XP"; it offers no level for
+        // a pack that is not the player's own of an earlier round.
+        (EditRefusal::Level(LevelFault::NotEnoughXp), "Not enough XP"),
+        (
+            EditRefusal::Level(LevelFault::NoSuchPack),
+            "no pack of an earlier round",
+        ),
         (EditRefusal::KindBanned, "absent from the shop (R8.29)"),
         (EditRefusal::NothingToUndo, "Undo with no step left"),
         (EditRefusal::NoOwnPack, "no own pack of this round is named"),
@@ -463,11 +473,12 @@ fn section_10_5_every_reason_for_a_refused_edit_has_a_value() {
             | EditRefusal::NoRoom
             | EditRefusal::Placement(_)
             | EditRefusal::Tech(TechFault::NotForKind | TechFault::AlreadyOwned)
+            | EditRefusal::Level(LevelFault::NotEnoughXp | LevelFault::NoSuchPack)
             | EditRefusal::NothingToUndo
             | EditRefusal::NoOwnPack => {}
         }
     }
-    assert_eq!(reasons.len(), 11);
+    assert_eq!(reasons.len(), 13);
 }
 
 /// Sections 10.3, 10.4 and 10.10 and R7.21: the reasons outside the draft.
@@ -1036,6 +1047,8 @@ fn section_10_5_the_view_has_each_packs_kind_and_round() {
         rotated: true,
         first_unit_id: UnitId(1),
         round: 2,
+        level: 1,
+        xp: 0,
     };
     assert_eq!((earlier.kind, earlier.round), (UnitKind::Striker, 2));
 
@@ -1047,6 +1060,7 @@ fn section_10_5_the_view_has_each_packs_kind_and_round() {
             first_unit_id: UnitId(7),
         }],
         techs: Vec::new(),
+        levels: Vec::new(),
     };
     let build = BuildView {
         round: 3,

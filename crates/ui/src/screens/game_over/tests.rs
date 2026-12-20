@@ -49,6 +49,8 @@ fn placed(slot: u8, counter: u32, kind: UnitKind, round: u32) -> PlacedPack {
         rotated: false,
         first_unit_id: UnitId::from_parts(Slot(slot), counter),
         round,
+        level: 1,
+        xp: 0,
     }
 }
 

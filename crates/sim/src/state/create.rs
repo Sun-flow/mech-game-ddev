@@ -1,6 +1,9 @@
 //! Creating a battle (SPECS.md rules R8.14 and R8.23).
 
-use super::{BattlePlayer, BattleState, Unit, effective_stats, tech_levels, techs_of_kind};
+use super::{
+    BattlePlayer, BattleState, LevelledStats, Unit, effective_stats, effective_stats_at_level,
+    tech_levels, techs_of_kind,
+};
 use crate::data::{UnitKind, layout, pack, wall_layout};
 use crate::field::build_fields;
 use crate::num::{PackId, Rng, Slot, UnitId, Vec2};
@@ -51,6 +54,7 @@ pub fn create_battle(match_state: &MatchState, round_seed: u64) -> BattleState {
         players,
         units,
         projectiles: Vec::new(),
+        delayed_blasts: Vec::new(),
         fields: Vec::new(),
         longest_battle_ticks: match_state.rules.longest_battle_ticks,
     };
@@ -59,35 +63,63 @@ pub fn create_battle(match_state: &MatchState, round_seed: u64) -> BattleState {
 }
 
 /// The header's item for one player: the effective stats (R8.1) and the tech
-/// levels of each kind, from the techs the player owns for it.
+/// levels of each kind, from the techs the player owns for it; and, outside
+/// the header, the stats of each kind and level above 1 that the player's
+/// packs have (R17.7).
 fn battle_player(player: &PlayerState) -> BattlePlayer {
     let techs = UnitKind::ALL.map(|kind| techs_of_kind(&player.techs, kind));
+    let mut levels: Vec<(UnitKind, u8)> = player
+        .packs
+        .iter()
+        .map(|placed| (placed.kind, unit_level(placed)))
+        .filter(|&(_, level)| level > 1)
+        .collect();
+    levels.sort_by_key(|&(kind, level)| (kind as u8, level));
+    levels.dedup();
     BattlePlayer {
         slot: player.slot,
         team: player.team,
         stats: UnitKind::ALL.map(|kind| effective_stats(kind, &techs[kind as usize])),
         techs: UnitKind::ALL.map(|kind| tech_levels(&techs[kind as usize])),
+        levelled: levels
+            .into_iter()
+            .map(|(kind, level)| LevelledStats {
+                kind,
+                level,
+                stats: effective_stats_at_level(kind, &techs[kind as usize], level),
+            })
+            .collect(),
     }
+}
+
+/// R17.7: the level of the units of `placed`: the pack's level, which the
+/// unit's `u8` holds up to 255.
+fn unit_level(placed: &PlacedPack) -> u8 {
+    u8::try_from(placed.level).unwrap_or(u8::MAX).max(1)
 }
 
 /// R8.14: appends the units of one placed pack of `owner` to `units`, at full
 /// strength: full HP, their barrier HP, `start_pos` and `anchor` at their
-/// position, and zero in every other field.
+/// position, the pack's level (R17.7), and zero in every other field.
 fn create_pack_units(owner: &BattlePlayer, placed: &PlacedPack, units: &mut Vec<Unit>) {
-    let stats = &owner.stats[placed.kind as usize];
+    let level = unit_level(placed);
+    let stats = owner.stats_at(placed.kind, level);
     let positions = pack_unit_positions(placed.kind, placed.centre, placed.rotated);
     // Unit number n of the pack has the ID `first_unit_id + n` (R8.22), which
     // a valid plan keeps inside the owner's counter range.
     for (n, pos) in (0u32..).zip(positions) {
-        units.push(Unit::at_full_strength(
-            UnitId(placed.first_unit_id.0.wrapping_add(n)),
-            owner.slot,
-            owner.team,
-            placed.kind,
-            PackId(placed.first_unit_id.0),
-            pos,
-            stats,
-        ));
+        units.push(Unit {
+            level,
+            ..Unit::at_full_strength(
+                UnitId(placed.first_unit_id.0.wrapping_add(n)),
+                owner.slot,
+                owner.team,
+                placed.kind,
+                PackId(placed.first_unit_id.0),
+                pos,
+                stats,
+            )
+        });
     }
 }
 
@@ -139,6 +171,8 @@ mod tests {
             rotated,
             first_unit_id: UnitId(first_unit_id),
             round: 1,
+            level: 1,
+            xp: 0,
         }
     }
 
@@ -738,5 +772,92 @@ mod tests {
         }
         assert_eq!(battle, same);
         assert_eq!(battle.tick, 60);
+    }
+
+    #[test]
+    fn r17_7_a_units_level_is_its_packs_level_and_its_stats_are_that_levels() {
+        let sentinels = PlacedPack {
+            level: 2,
+            xp: 40,
+            ..placed(UnitKind::Sentinel, point(300, 200), false, 1)
+        };
+        let old_strikers = PlacedPack {
+            level: 3,
+            ..placed(UnitKind::Striker, point(300, 400), false, 3)
+        };
+        let new_strikers = placed(UnitKind::Striker, point(300, 600), false, 6);
+        let techs = vec![
+            OwnedTech {
+                kind: UnitKind::Sentinel,
+                tech: Tech::ArmourBoost,
+            },
+            OwnedTech {
+                kind: UnitKind::Striker,
+                tech: Tech::HardenedFrame,
+            },
+        ];
+        let state = duel_match(
+            0,
+            vec![
+                match_player(0, vec![sentinels, old_strikers, new_strikers], techs),
+                match_player(
+                    1,
+                    vec![placed(
+                        UnitKind::Sentinel,
+                        point(1_200, 200),
+                        false,
+                        SLOT_1 | 1,
+                    )],
+                    Vec::new(),
+                ),
+            ],
+        );
+        let battle = create_battle(&state, 1);
+        let fx = Fx::from_int;
+
+        // The header keeps the stats at level 1.
+        let header = &battle.players[0];
+        assert_eq!(
+            header.stats[UnitKind::Sentinel as usize],
+            effective_stats(UnitKind::Sentinel, &[Tech::ArmourBoost])
+        );
+        assert_eq!(header.stats[UnitKind::Sentinel as usize].max_hp, fx(2_200));
+        // One row per kind and level above 1, by kind, then level.
+        let rows: Vec<(UnitKind, u8)> = header
+            .levelled
+            .iter()
+            .map(|row| (row.kind, row.level))
+            .collect();
+        assert_eq!(rows, vec![(UnitKind::Striker, 3), (UnitKind::Sentinel, 2)]);
+        assert!(battle.players[1].levelled.is_empty());
+
+        for id in [1, 2] {
+            let sentinel = battle.unit(UnitId(id)).unwrap();
+            assert_eq!(sentinel.level, 2);
+            assert_eq!(sentinel.hp, fx(4_400));
+            let stats = battle.stats_of(sentinel);
+            assert_eq!(
+                (stats.max_hp, stats.damage, stats.armour),
+                (fx(4_400), fx(170), fx(150))
+            );
+            assert_eq!((sentinel.xp_earned, sentinel.damagers.len()), (0, 0));
+        }
+        for id in [3, 4, 5] {
+            let striker = battle.unit(UnitId(id)).unwrap();
+            assert_eq!(striker.level, 3);
+            // 600 x 3 x 6/5.
+            assert_eq!(striker.hp, fx(2_160));
+            assert_eq!(battle.stats_of(striker).damage, fx(630));
+        }
+        for id in [6, 7, 8] {
+            let striker = battle.unit(UnitId(id)).unwrap();
+            assert_eq!(striker.level, 1);
+            assert_eq!(striker.hp, fx(720));
+            assert_eq!(battle.stats_of(striker).damage, fx(210));
+        }
+        // The other player's Sentinels of the same kind stay at level 1.
+        let theirs = battle.unit(UnitId(SLOT_1 | 1)).unwrap();
+        assert_eq!((theirs.level, theirs.hp), (1, fx(2_200)));
+        assert_eq!(battle.stats_of(theirs).armour, fx(60));
     }
 }

@@ -3,7 +3,7 @@
 use super::{UnitKind, ratio, whole};
 use crate::num::{Fx, Ratio};
 
-/// A tech. Its number, 1 to 31, is the "#" column of section 12.3; that
+/// A tech. Its number, 1 to 34, is the "#" column of section 12.3; that
 /// number is what plans and files carry, and its place in the tech levels of
 /// the state. It is
 /// the enum's value: `tech as u8`.
@@ -72,11 +72,17 @@ pub enum Tech {
     ReflectiveBarrier = 30,
     /// Tech 31, `flak_burst`.
     FlakBurst = 31,
+    /// Tech 32, `aftershock` (A148).
+    Aftershock = 32,
+    /// Tech 33, `toxin` (A152).
+    Toxin = 33,
+    /// Tech 34, `incendiary_rounds` (A152).
+    IncendiaryRounds = 34,
 }
 
 impl Tech {
     /// The number of techs.
-    pub const COUNT: usize = 31;
+    pub const COUNT: usize = 34;
 
     /// Every tech in the order of section 12.3, so `ALL[n - 1]` has number
     /// `n`.
@@ -112,6 +118,9 @@ impl Tech {
         Tech::Scavenge,
         Tech::ReflectiveBarrier,
         Tech::FlakBurst,
+        Tech::Aftershock,
+        Tech::Toxin,
+        Tech::IncendiaryRounds,
     ];
 
     /// Every tech's identifier from section 12.3, as logs write it (section
@@ -150,9 +159,12 @@ impl Tech {
         "scavenge",
         "reflective_barrier",
         "flak_burst",
+        "aftershock",
+        "toxin",
+        "incendiary_rounds",
     ];
 
-    /// The tech with number `n`, or `None` when `n` is not 1 to 31.
+    /// The tech with number `n`, or `None` when `n` is not 1 to 34.
     pub fn from_number(n: u8) -> Option<Tech> {
         let index = usize::from(n).checked_sub(1)?;
         Tech::ALL.get(index).copied()
@@ -267,6 +279,7 @@ static TECH_ROWS: [TechRow; Tech::COUNT] = [
             UnitKind::Skirmisher,
             UnitKind::Dragoon,
             UnitKind::Interceptor,
+            UnitKind::Echo,
         ],
         stat_changes: &[StatChange::Add(Stat::AttackRange, whole(40))],
         kind_changes: &[],
@@ -287,6 +300,7 @@ static TECH_ROWS: [TechRow; Tech::COUNT] = [
             UnitKind::Berserker,
             UnitKind::Shield,
             UnitKind::Interceptor,
+            UnitKind::Echo,
         ],
         stat_changes: &[StatChange::Add(Stat::Armour, whole(30))],
         kind_changes: &[],
@@ -331,6 +345,7 @@ static TECH_ROWS: [TechRow; Tech::COUNT] = [
             UnitKind::Chaff,
             UnitKind::Sniper,
             UnitKind::Interceptor,
+            UnitKind::Echo,
         ],
         stat_changes: &[StatChange::Scale(Stat::MaxHp, ratio(6, 5))],
         kind_changes: &[],
@@ -359,6 +374,7 @@ static TECH_ROWS: [TechRow; Tech::COUNT] = [
             UnitKind::Dragoon,
             UnitKind::Berserker,
             UnitKind::Interceptor,
+            UnitKind::Echo,
         ],
         stat_changes: &[StatChange::Scale(Stat::Damage, ratio(23, 20))],
         kind_changes: &[],
@@ -458,7 +474,7 @@ static TECH_ROWS: [TechRow; Tech::COUNT] = [
     TechRow {
         tech: Tech::SlowShells,
         tech_type: TechType::Behaviour,
-        applies_to: &[UnitKind::Artillery],
+        applies_to: &[UnitKind::Artillery, UnitKind::Echo],
         stat_changes: &[],
         kind_changes: &[],
     },
@@ -553,6 +569,27 @@ static TECH_ROWS: [TechRow; Tech::COUNT] = [
         stat_changes: &[],
         kind_changes: &[],
     },
+    TechRow {
+        tech: Tech::Aftershock,
+        tech_type: TechType::Behaviour,
+        applies_to: &[UnitKind::Echo],
+        stat_changes: &[],
+        kind_changes: &[],
+    },
+    TechRow {
+        tech: Tech::Toxin,
+        tech_type: TechType::Behaviour,
+        applies_to: &[UnitKind::Ranger],
+        stat_changes: &[],
+        kind_changes: &[],
+    },
+    TechRow {
+        tech: Tech::IncendiaryRounds,
+        tech_type: TechType::Behaviour,
+        applies_to: &[UnitKind::Skirmisher],
+        stat_changes: &[],
+        kind_changes: &[],
+    },
 ];
 
 /// The techs available to `kind`, in the order of the table of section 12.3
@@ -581,6 +618,7 @@ pub fn techs_for(kind: UnitKind) -> &'static [Tech] {
             Tech::HighCaliber,
             Tech::Pierce,
             Tech::Entrench,
+            Tech::Toxin,
         ],
         UnitKind::Scout => &[
             Tech::RangeBoost,
@@ -618,7 +656,12 @@ pub fn techs_for(kind: UnitKind) -> &'static [Tech] {
             Tech::Stabilizer,
             Tech::ArmourPierce,
         ],
-        UnitKind::Skirmisher => &[Tech::RangeBoost, Tech::ArmourBoost, Tech::Entrench],
+        UnitKind::Skirmisher => &[
+            Tech::RangeBoost,
+            Tech::ArmourBoost,
+            Tech::Entrench,
+            Tech::IncendiaryRounds,
+        ],
         UnitKind::Dragoon => &[
             Tech::RangeBoost,
             Tech::ArmourBoost,
@@ -649,6 +692,14 @@ pub fn techs_for(kind: UnitKind) -> &'static [Tech] {
             Tech::DualWeapon,
             Tech::FlakBurst,
         ],
+        UnitKind::Echo => &[
+            Tech::RangeBoost,
+            Tech::ArmourBoost,
+            Tech::HardenedFrame,
+            Tech::HighCaliber,
+            Tech::SlowShells,
+            Tech::Aftershock,
+        ],
     }
 }
 
@@ -656,7 +707,7 @@ pub fn techs_for(kind: UnitKind) -> &'static [Tech] {
 mod tests {
     use super::*;
     use UnitKind::{
-        Artillery, Berserker, Bruiser, Chaff, Dragoon, Interceptor, Ranger, Scout, Sentinel,
+        Artillery, Berserker, Bruiser, Chaff, Dragoon, Echo, Interceptor, Ranger, Scout, Sentinel,
         Shield, Skirmisher, Sniper, Striker,
     };
 
@@ -727,12 +778,21 @@ mod tests {
             Berserker,
             Shield,
             Interceptor,
+            Echo,
         ];
         vec![
             expected_row(
                 Tech::RangeBoost,
                 StatTech,
-                &[Striker, Ranger, Scout, Skirmisher, Dragoon, Interceptor],
+                &[
+                    Striker,
+                    Ranger,
+                    Scout,
+                    Skirmisher,
+                    Dragoon,
+                    Interceptor,
+                    Echo,
+                ],
                 vec![add(AttackRange, 40)],
             ),
             expected_row(
@@ -766,6 +826,7 @@ mod tests {
                     Interceptor,
                     Sniper,
                     Artillery,
+                    Echo,
                 ],
                 vec![scale(MaxHp, 6, 5)],
             ),
@@ -778,7 +839,15 @@ mod tests {
             expected_row(
                 Tech::HighCaliber,
                 StatTech,
-                &[Striker, Ranger, Dragoon, Interceptor, Berserker, Bruiser],
+                &[
+                    Striker,
+                    Ranger,
+                    Dragoon,
+                    Interceptor,
+                    Berserker,
+                    Bruiser,
+                    Echo,
+                ],
                 vec![scale(Damage, 23, 20)],
             ),
             expected_row(
@@ -832,7 +901,7 @@ mod tests {
             expected_row(Tech::Pierce, Behaviour, &[Ranger], vec![]),
             expected_row(Tech::Evasion, Behaviour, &[Scout], vec![]),
             expected_row(Tech::Cleave, Behaviour, &[Bruiser], vec![]),
-            expected_row(Tech::SlowShells, Behaviour, &[Artillery], vec![]),
+            expected_row(Tech::SlowShells, Behaviour, &[Artillery, Echo], vec![]),
             expected_row(Tech::Overwhelm, Behaviour, &[Chaff], vec![]),
             expected_row(Tech::ArmourPierce, Behaviour, &[Sniper, Striker], vec![]),
             expected_row(Tech::Lifesteal, Behaviour, &[Berserker], vec![]),
@@ -846,6 +915,9 @@ mod tests {
             expected_row(Tech::Scavenge, Behaviour, &[Chaff], vec![]),
             expected_row(Tech::ReflectiveBarrier, Behaviour, &[Shield], vec![]),
             expected_row(Tech::FlakBurst, Behaviour, &[Interceptor], vec![]),
+            expected_row(Tech::Aftershock, Behaviour, &[Echo], vec![]),
+            expected_row(Tech::Toxin, Behaviour, &[Ranger], vec![]),
+            expected_row(Tech::IncendiaryRounds, Behaviour, &[Skirmisher], vec![]),
         ]
     }
 
@@ -856,9 +928,9 @@ mod tests {
     }
 
     #[test]
-    fn there_are_31_rows_numbered_one_to_thirty_one() {
+    fn there_are_34_rows_numbered_one_to_thirty_four() {
         let rows = section_12_3();
-        assert_eq!(rows.len(), 31);
+        assert_eq!(rows.len(), 34);
         for (index, expected) in rows.iter().enumerate() {
             assert_eq!(usize::from(expected.tech as u8), index + 1);
             assert_eq!(tech_row(expected.tech).tech, expected.tech);
@@ -945,15 +1017,15 @@ mod tests {
     }
 
     #[test]
-    fn armour_applies_to_twelve_kinds_and_evasion_changes_no_stat() {
-        assert_eq!(tech_row(Tech::ArmourBoost).applies_to.len(), 12);
+    fn armour_applies_to_thirteen_kinds_and_evasion_changes_no_stat() {
+        assert_eq!(tech_row(Tech::ArmourBoost).applies_to.len(), 13);
         assert!(!Tech::ArmourBoost.applies_to(Chaff));
         assert!(tech_row(Tech::Evasion).stat_changes.is_empty());
     }
 
     #[test]
     fn techs_for_matches_the_second_table_of_section_12_3() {
-        let expected: [(UnitKind, Vec<Tech>); 13] = [
+        let expected: [(UnitKind, Vec<Tech>); 14] = [
             (
                 Striker,
                 vec![
@@ -984,6 +1056,7 @@ mod tests {
                     Tech::HighCaliber,
                     Tech::Pierce,
                     Tech::Entrench,
+                    Tech::Toxin,
                 ],
             ),
             (
@@ -1039,7 +1112,12 @@ mod tests {
             ),
             (
                 Skirmisher,
-                vec![Tech::RangeBoost, Tech::ArmourBoost, Tech::Entrench],
+                vec![
+                    Tech::RangeBoost,
+                    Tech::ArmourBoost,
+                    Tech::Entrench,
+                    Tech::IncendiaryRounds,
+                ],
             ),
             (
                 Dragoon,
@@ -1083,8 +1161,19 @@ mod tests {
                     Tech::FlakBurst,
                 ],
             ),
+            (
+                Echo,
+                vec![
+                    Tech::RangeBoost,
+                    Tech::ArmourBoost,
+                    Tech::HardenedFrame,
+                    Tech::HighCaliber,
+                    Tech::SlowShells,
+                    Tech::Aftershock,
+                ],
+            ),
         ];
-        let counts = [6, 5, 6, 4, 6, 6, 6, 4, 3, 5, 6, 5, 6];
+        let counts = [6, 5, 7, 4, 6, 6, 6, 4, 4, 5, 6, 5, 6, 6];
         for ((kind, techs), count) in expected.into_iter().zip(counts) {
             assert_eq!(techs.len(), count, "{kind:?} literal count");
             assert_eq!(techs_for(kind), techs.as_slice(), "{kind:?}");
@@ -1103,12 +1192,15 @@ mod tests {
     }
 
     #[test]
-    fn from_number_knows_one_to_thirty_one_only() {
+    fn from_number_knows_one_to_thirty_four_only() {
         assert_eq!(Tech::from_number(0), None);
         assert_eq!(Tech::from_number(1), Some(Tech::RangeBoost));
         assert_eq!(Tech::from_number(14), Some(Tech::FortressMode));
         assert_eq!(Tech::from_number(31), Some(Tech::FlakBurst));
-        assert_eq!(Tech::from_number(32), None);
+        assert_eq!(Tech::from_number(32), Some(Tech::Aftershock));
+        assert_eq!(Tech::from_number(33), Some(Tech::Toxin));
+        assert_eq!(Tech::from_number(34), Some(Tech::IncendiaryRounds));
+        assert_eq!(Tech::from_number(35), None);
         assert_eq!(Tech::from_number(255), None);
     }
 }

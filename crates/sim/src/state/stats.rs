@@ -24,7 +24,20 @@ pub(crate) fn techs_of_kind(owned: &[OwnedTech], kind: UnitKind) -> Vec<Tech> {
 /// Behaviour techs change nothing here. This is what the interface shows
 /// beside the base value.
 pub fn stats_with_techs(kind: UnitKind, techs: &[Tech]) -> UnitStats {
+    stats_at_level(kind, techs, 1)
+}
+
+/// R17.7 and R8.1, before the division into per-tick speeds: the row of
+/// `kind` with HP, damage and armour each multiplied by `level` and every
+/// other value as it is, and `techs` then applied as [`stats_with_techs`]
+/// applies them. Level 0 reads as level 1. This is what the interface shows
+/// for a levelled pack.
+pub fn stats_at_level(kind: UnitKind, techs: &[Tech], level: u8) -> UnitStats {
     let mut stats = *unit_stats(kind);
+    let times = i64::from(level.max(1));
+    stats.hp = stats.hp.ratio(times, 1);
+    stats.damage = stats.damage.ratio(times, 1);
+    stats.armour = stats.armour.ratio(times, 1);
     let mut levels = TechLevels::NONE;
     for &tech in techs {
         let level = levels.raise(tech);
@@ -70,7 +83,14 @@ fn stat_of(stats: &mut UnitStats, stat: Stat) -> &mut Fx {
 /// in that order: [`stats_with_techs`], then move speed and projectile speed
 /// divided by the whole number 30 (R6.11).
 pub fn effective_stats(kind: UnitKind, techs: &[Tech]) -> EffectiveStats {
-    let stats = stats_with_techs(kind, techs);
+    effective_stats_at_level(kind, techs, 1)
+}
+
+/// R17.7: the effective stats of a unit of `kind` at `level` for a player
+/// who bought `techs` for the kind in that order: [`stats_at_level`], then
+/// the speeds divided as [`effective_stats`] divides them.
+pub fn effective_stats_at_level(kind: UnitKind, techs: &[Tech], level: u8) -> EffectiveStats {
+    let stats = stats_at_level(kind, techs, level);
     // 30 ticks per second: never zero, and far inside `i32`.
     let ticks_per_second = rule_constants().ticks_per_second.cast_signed();
     EffectiveStats {
@@ -243,6 +263,84 @@ mod tests {
             (fortress.barrier_hp, fortress.move_speed),
             (fx(5_000), fx(0))
         );
+    }
+
+    #[test]
+    fn r17_7_a_level_multiplies_hp_damage_and_armour_and_nothing_else() {
+        let fx = Fx::from_int;
+        // A level 2 Sentinel has 4,400 HP, 170 damage and armour 120
+        // before techs; a level 3 one 6,600, 255 and 180.
+        let base = *unit_stats(UnitKind::Sentinel);
+        assert_eq!(
+            (base.hp, base.damage, base.armour),
+            (fx(2_200), fx(85), fx(60))
+        );
+        let level_2 = stats_at_level(UnitKind::Sentinel, &[], 2);
+        assert_eq!(
+            level_2,
+            UnitStats {
+                hp: fx(4_400),
+                damage: fx(170),
+                armour: fx(120),
+                ..base
+            }
+        );
+        let level_3 = stats_at_level(UnitKind::Sentinel, &[], 3);
+        assert_eq!(
+            level_3,
+            UnitStats {
+                hp: fx(6_600),
+                damage: fx(255),
+                armour: fx(180),
+                ..base
+            }
+        );
+        // Level 1 is the row itself, for every kind.
+        for kind in UnitKind::ALL {
+            assert_eq!(stats_at_level(kind, &[], 1), *unit_stats(kind));
+            assert_eq!(
+                effective_stats_at_level(kind, &[], 1),
+                effective_stats(kind, &[])
+            );
+        }
+    }
+
+    #[test]
+    fn r17_7_the_owners_techs_are_applied_after_the_level() {
+        let fx = Fx::from_int;
+        // With Armour a level 2 Sentinel has 150: the tech's flat + 30 does
+        // not change with level.
+        let sentinel = stats_at_level(UnitKind::Sentinel, &[Tech::ArmourBoost], 2);
+        assert_eq!(sentinel.armour, fx(150));
+        // Fortify's + 250 is flat too: a level 2 Dragoon has 2 x 900 + 250
+        // HP and armour 2 x 35 + 15.
+        let dragoon = stats_at_level(UnitKind::Dragoon, &[Tech::Fortify], 2);
+        assert_eq!((dragoon.hp, dragoon.armour), (fx(2_050), fx(85)));
+        // A tech that multiplies works on the levelled value: a level 2
+        // Striker with Hardened Frame has 1,200 x 6/5, and in purchase
+        // order with the later levels of the tech.
+        let striker = stats_at_level(UnitKind::Striker, &[Tech::HardenedFrame], 2);
+        assert_eq!(striker.hp, fx(1_440));
+        // Barrier HP does not change with level: a level 3 Shield keeps
+        // 3,500, and a level 3 Sentinel with Barrier gets 1,500.
+        assert_eq!(
+            stats_at_level(UnitKind::Shield, &[], 3).barrier_hp,
+            fx(3_500)
+        );
+        assert_eq!(
+            stats_at_level(UnitKind::Sentinel, &[Tech::Barrier], 3).barrier_hp,
+            fx(1_500)
+        );
+        // The per-tick speeds are those of level 1.
+        let levelled = effective_stats_at_level(UnitKind::Striker, &[Tech::Overdrive], 4);
+        let plain = effective_stats(UnitKind::Striker, &[Tech::Overdrive]);
+        assert_eq!(levelled.move_speed_per_tick, plain.move_speed_per_tick);
+        assert_eq!(
+            levelled.projectile_speed_per_tick,
+            plain.projectile_speed_per_tick
+        );
+        assert_eq!(levelled.max_hp, fx(2_400));
+        assert_eq!(levelled.damage, fx(840));
     }
 
     #[test]

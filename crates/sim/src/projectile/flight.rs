@@ -1,6 +1,8 @@
 //! Tick step 7: projectiles in flight and barriers (SPECS.md rules R8.8 and
 //! R8.9).
 
+use super::delayed_blast::{count_down_delayed_blasts, leave_delayed_blast};
+use super::status::roll_statuses;
 use crate::attack::{Blow, deal_damage};
 use crate::data::{Tech, UnitKind, rule_constants};
 use crate::field::has_line_of_sight;
@@ -54,8 +56,18 @@ struct Scratch {
 }
 
 /// Step 7, projectiles: every projectile, including those created in step 6,
-/// moves and is tested against walls, barriers and units (R8.8, R8.9).
+/// moves and is tested against walls, barriers and units (R8.8, R8.9). Then
+/// every delayed blast that existed before the step counts down, and goes
+/// off at 0 (R8.8).
 pub(crate) fn fly_projectiles(state: &mut BattleState, frame: &mut TickFrame) {
+    // A blast created in this step is counted down from the next tick.
+    let waiting = state.delayed_blasts.len();
+    fly_every_projectile(state, frame);
+    count_down_delayed_blasts(state, frame, waiting);
+}
+
+/// Step 7 without the delayed blasts: the flight of every projectile.
+fn fly_every_projectile(state: &mut BattleState, frame: &mut TickFrame) {
     if state.projectiles.is_empty() {
         return;
     }
@@ -352,7 +364,7 @@ fn meet_unit(
     // One that an earlier hit of this same tick has killed is still handled
     // as written: it rolls, or it is "hit", which removes no HP (R8.12) but
     // splashes and uses the projectile or its pierce up.
-    let unit = state.units[touched.index];
+    let unit = state.units[touched.index].clone();
 
     let evades = unit.kind == UnitKind::Scout
         && state.has_tech(unit.owner, unit.kind, Tech::Evasion)
@@ -367,6 +379,8 @@ fn meet_unit(
     }
 
     strike(state, frame, projectile, unit.id);
+    // Poison and Burn: the rolls of a hit, never of its splash (A152).
+    roll_statuses(state, projectile, unit.id);
     if projectile.splash_radius > Fx::ZERO {
         // The unit that was hit is damaged once, not again by the splash.
         splash(
@@ -415,7 +429,8 @@ fn strike(state: &mut BattleState, frame: &mut TickFrame, projectile: &Projectil
 
 /// The splash of a hit or of a burst: every living enemy within the
 /// projectile's splash radius of `centre`, except `spared` (the unit the hit
-/// has already damaged), takes its damage, in ID order.
+/// has already damaged), takes its damage, in ID order. A pulse whose owner
+/// has Aftershock leaves a delayed blast at `centre` (R8.8).
 fn splash(
     state: &mut BattleState,
     frame: &mut TickFrame,
@@ -439,6 +454,8 @@ fn splash(
         let victim = unit.id;
         strike(state, frame, projectile, victim);
     }
+    // Aftershock: a pulse that lands its splash leaves a delayed blast there.
+    leave_delayed_blast(state, projectile, centre);
 }
 
 /// Builders only the tests of this folder need; the rest are in
@@ -497,6 +514,8 @@ pub(super) mod testing {
             slows: false,
             pierce_left: 0,
             tested: Vec::new(),
+            poisons: false,
+            burns: false,
         }
     }
 }

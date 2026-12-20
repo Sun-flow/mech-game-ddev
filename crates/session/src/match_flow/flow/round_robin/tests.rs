@@ -565,6 +565,7 @@ fn buy(state: &mut MatchState, slot: u8, kind: UnitKind, x: i32, y: i32) {
             first_unit_id: UnitId::from_parts(Slot(slot), counter),
         }],
         techs: Vec::new(),
+        levels: Vec::new(),
     };
     apply_plan(state, Slot(slot), &plan).expect("a valid plan");
 }

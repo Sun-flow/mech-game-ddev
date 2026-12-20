@@ -16,8 +16,8 @@ use crate::rules::{MatchState, new_match};
 use crate::state::create_battle;
 
 use UnitKind::{
-    Artillery, Berserker, Bruiser, Chaff, Dragoon, Interceptor, Ranger, Scout, Sentinel, Shield,
-    Skirmisher, Sniper, Striker,
+    Artillery, Berserker, Bruiser, Chaff, Dragoon, Echo, Interceptor, Ranger, Scout, Sentinel,
+    Shield, Skirmisher, Sniper, Striker,
 };
 
 /// One `kinds-A-vs-B` scenario: slot 0 has packs of `left` only, slot 1
@@ -32,10 +32,12 @@ const fn duel(name: &'static str, left: UnitKind, right: UnitKind) -> KindDuel {
     KindDuel { name, left, right }
 }
 
-/// Each kind against the three kinds that follow it in the order of section
-/// 12.1, wrapping round from Interceptor to Striker. So each kind meets six
-/// others: three on each side.
-const KIND_DUELS: [KindDuel; 39] = [
+/// Each of the first 13 kinds against the three kinds that follow it among
+/// them in the order of section 12.1, wrapping round from Interceptor to
+/// Striker, so each of those meets six others: three on each side. Then the
+/// Echo against the first three kinds; its duels are added at the end, so
+/// the earlier ones keep their names and round seeds.
+const KIND_DUELS: [KindDuel; 42] = [
     duel("kinds-striker-vs-sentinel", Striker, Sentinel),
     duel("kinds-striker-vs-ranger", Striker, Ranger),
     duel("kinds-striker-vs-scout", Striker, Scout),
@@ -75,6 +77,9 @@ const KIND_DUELS: [KindDuel; 39] = [
     duel("kinds-interceptor-vs-striker", Interceptor, Striker),
     duel("kinds-interceptor-vs-sentinel", Interceptor, Sentinel),
     duel("kinds-interceptor-vs-ranger", Interceptor, Ranger),
+    duel("kinds-echo-vs-striker", Echo, Striker),
+    duel("kinds-echo-vs-sentinel", Echo, Sentinel),
+    duel("kinds-echo-vs-ranger", Echo, Ranger),
 ];
 
 /// `techs-KIND` for each kind, in the order of section 12.1.
@@ -92,6 +97,7 @@ const TECH_TRIALS: [&str; UnitKind::COUNT] = [
     "techs-berserker",
     "techs-shield",
     "techs-interceptor",
+    "techs-echo",
 ];
 
 /// `walls-N` for the duel's wall layouts, 1 to 5.
@@ -214,7 +220,7 @@ fn wall_trial(name: &'static str, walls: WallLayoutId) -> Scenario {
 }
 
 /// `ffa-8`: the `test-8` layout without walls; the player in slot s has a
-/// pack of kind s and a pack of kind s + 8 (wrapping round at 13), placed
+/// pack of kind s and a pack of kind s + 8 (wrapping round at 14), placed
 /// on the middle line of its deploy zone, 120 apart; no techs; round seed 8.
 fn ffa_8() -> Scenario {
     let mut state = new_match(LayoutId::Test8, WallLayoutId::NONE);

@@ -1,0 +1,970 @@
+//! The info box, shown while a pack is selected (SPECS.md section 10.5,
+//! "The info box" and "The info box for other selections"; UI16, UN15). It
+//! floats over the lower right corner of the arena view and never changes
+//! the arena view (Q146). Until package 50 it was the selected-pack panel
+//! (UI4).
+//!
+//! The box is as high as its contents, and it stands on the toolbar, so its
+//! height is worked out from what it holds before anything is drawn: every
+//! part has a fixed height.
+
+use egui::{
+    Align, Align2, FontId, Grid, Id, Layout, Order, Rect, RichText, Role, Sense, Stroke,
+    StrokeKind, TextStyle, TextWrapMode, Ui, UiBuilder, WidgetInfo,
+};
+use session::DraftEdit;
+use session::EditRefusal;
+use sim::data::{pack, techs_for, unit_stats};
+use sim::rules::{level_threshold, tech_cost};
+use sim::state::stats_at_level;
+use sim::{Fx, PackId, Slot, StatTotals, Tech, TechFault, UnitKind, UnitStats};
+
+use super::icons::{self, ICON_POINTS, Stat};
+use super::{Build, FieldPack, State, pack_label, put, texts};
+use crate::base::context::text;
+use crate::base::controls::paint_tick;
+use crate::base::focus::{self, GroupAxis};
+use crate::base::pieces::{
+    Looks, NAME, NUMBER, attack_rate, faded_painter, fill, kind_icon, kind_name, number, raw_sum,
+    small_muted, team_colour, thousands,
+};
+use crate::base::text::TextEntry;
+use crate::base::theme::{
+    COLOURS, CONTROL_OUTLINE, CORNER_RADIUS_POINTS, DIVIDER, ITEM_SPACING_POINTS,
+    PANEL_CORNER_RADIUS_POINTS, SMALL_POINTS, colour, font,
+};
+
+// ---------------------------------------------------------------------------
+// Sizes, in points (section 10.5, "Place and size").
+// ---------------------------------------------------------------------------
+
+/// The box's width.
+pub(super) const BOX_POINTS: f32 = 300.0;
+/// Its distance from the arena view's right edge and from the toolbar.
+pub(super) const BOX_GAP_POINTS: f32 = 10.0;
+/// The side of a tech's tile.
+pub(super) const TILE_POINTS: f32 = 34.0;
+/// How many tiles a row holds before it wraps.
+pub(super) const TILES_PER_ROW: usize = 7;
+/// The stats stand in a grid of this many columns.
+const STAT_COLUMNS: usize = 3;
+/// Between the box's edge and its contents.
+const MARGIN: f32 = 10.0;
+/// The first line: shape, name, count, round and level.
+const HEADER: f32 = 24.0;
+/// The experience bar.
+const BAR: f32 = 6.0;
+/// The line under the bar: "XP a / b" and Level up. A control is at least
+/// 24 points high (R11.8 d).
+const XP_ROW: f32 = 24.0;
+/// One row of the stats.
+const STAT_ROW: f32 = 20.0;
+/// One row of the table of damage and kills, or one line of several packs.
+const TABLE_ROW: f32 = 18.0;
+/// A thin line with its space above and below.
+const DIVIDER_HEIGHT: f32 = 9.0;
+/// A small space between two parts.
+const GAP: f32 = 4.0;
+/// The width of a tech's card.
+const CARD_POINTS: f32 = 260.0;
+/// The size of the cost and the level in a tile's corners.
+const TILE_TEXT_POINTS: f32 = 10.0;
+
+/// What the player asked of the box this frame.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum Asked {
+    /// The next level of a tech for a kind: its tile was clicked, or Enter
+    /// pressed on it.
+    Tech(UnitKind, Tech),
+    /// A level for a pack: Level up.
+    Level(PackId),
+}
+
+// ---------------------------------------------------------------------------
+// What the box holds.
+// ---------------------------------------------------------------------------
+
+/// The techs the owner of `pack` has for its kind, in purchase order.
+fn techs_of(build: &Build<'_>, pack: &FieldPack) -> Vec<Tech> {
+    player_techs(build, pack.owner, pack.kind)
+}
+
+/// The techs the player in `owner` has for `kind`, in purchase order: what
+/// the match state holds, and for the local player the techs of the draft
+/// plan too (Q139). The shop's stat block counts them as the panel does.
+pub(super) fn player_techs(build: &Build<'_>, owner: Slot, kind: UnitKind) -> Vec<Tech> {
+    let mut techs: Vec<Tech> = build
+        .state()
+        .player(owner)
+        .map(|player| {
+            player
+                .techs
+                .iter()
+                .filter(|owned| owned.kind == kind)
+                .map(|owned| owned.tech)
+                .collect()
+        })
+        .unwrap_or_default();
+    if owner == build.slot() {
+        techs.extend(
+            build
+                .plan()
+                .techs
+                .iter()
+                .filter(|planned| planned.kind == kind as u8)
+                .filter_map(|planned| Tech::from_number(planned.tech)),
+        );
+    }
+    techs
+}
+
+/// One tile of the box: a tech of the pack's kind.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+struct Tile {
+    tech: Tech,
+    /// The level the pack's owner has it at; 0 when not owned.
+    owned: u8,
+    /// Whether a further level can be bought: by the local player, for an
+    /// own pack, while the tech has a level left.
+    more: bool,
+}
+
+impl Tile {
+    /// The level the tile's card names: the next level to buy, or the
+    /// level reached once nothing more can be bought.
+    fn card_level(&self) -> u8 {
+        if self.more {
+            self.owned.saturating_add(1)
+        } else {
+            self.owned.max(1)
+        }
+    }
+
+    /// The card's heading, and the tile's name: the tech's name, and the
+    /// level for a tech that has levels, as "High-Caliber II".
+    fn title(&self) -> String {
+        let name = texts::tech_name(self.tech);
+        if self.tech.levels() <= 1 {
+            return name.to_string();
+        }
+        fill(
+            &texts::TECH_LEVEL,
+            &[(NAME, name), ("LEVEL", texts::numeral(self.card_level()))],
+        )
+    }
+}
+
+/// One selected pack, as the box shows it.
+struct OnePack<'a> {
+    pack: &'a FieldPack,
+    /// Whether it is the local player's.
+    own: bool,
+    /// Its level and experience, counting the levels this round's plan
+    /// buys for an own pack (Q139).
+    level: u32,
+    xp: u64,
+    /// What the next level needs (R17.10).
+    threshold: u64,
+    /// Its owner's techs for its kind, in purchase order.
+    techs: Vec<Tech>,
+    stats: Vec<StatLine>,
+    tiles: Vec<Tile>,
+}
+
+impl<'a> OnePack<'a> {
+    fn new(build: &Build<'_>, pack: &'a FieldPack) -> OnePack<'a> {
+        let own = pack.owner == build.slot();
+        let (level, xp) = level_and_xp(build, pack);
+        let techs = techs_of(build, pack);
+        let owned = |tech: Tech| {
+            let count = techs.iter().filter(|&&has| has == tech).count();
+            u8::try_from(count).unwrap_or(u8::MAX)
+        };
+        let tiles = techs_for(pack.kind)
+            .iter()
+            .map(|&tech| Tile {
+                tech,
+                owned: owned(tech),
+                more: own && owned(tech) < tech.levels(),
+            })
+            // Another player's pack shows only the techs they own.
+            .filter(|tile| own || tile.owned > 0)
+            .collect();
+        OnePack {
+            pack,
+            own,
+            level,
+            xp,
+            threshold: level_threshold(pack.kind, level),
+            stats: box_stats(pack.kind, &techs, level),
+            techs,
+            tiles,
+        }
+    }
+
+    /// How many controls the box's group holds: Level up for an own pack,
+    /// then the tiles.
+    fn stops(&self) -> usize {
+        usize::from(self.own) + self.tiles.len()
+    }
+
+    fn height(&self) -> f32 {
+        let stat_rows = self.stats.len().div_ceil(STAT_COLUMNS);
+        let mut height = 2.0 * MARGIN
+            + HEADER
+            + GAP
+            + BAR
+            + GAP
+            + XP_ROW
+            + GAP
+            + STAT_ROW * stat_rows as f32
+            + DIVIDER_HEIGHT
+            + TABLE_ROW * 3.0;
+        if !self.tiles.is_empty() {
+            let tile_rows = self.tiles.len().div_ceil(TILES_PER_ROW);
+            height += DIVIDER_HEIGHT
+                + TABLE_ROW
+                + TILE_POINTS * tile_rows as f32
+                + tile_gap() * (tile_rows - 1) as f32;
+        }
+        height
+    }
+}
+
+/// The space between two tiles: seven fill the box's width.
+fn tile_gap() -> f32 {
+    let inner = BOX_POINTS - 2.0 * MARGIN;
+    (inner - TILE_POINTS * TILES_PER_ROW as f32) / (TILES_PER_ROW - 1) as f32
+}
+
+/// A pack's level and experience as the box shows them: the match state's,
+/// and for an own pack after the levels this round's plan buys for it, each
+/// taking its threshold (R8.22; Q139).
+fn level_and_xp(build: &Build<'_>, pack: &FieldPack) -> (u32, u64) {
+    let (mut level, mut xp) = (pack.level, u64::from(pack.xp));
+    if pack.owner == build.slot() {
+        for bought in &build.plan().levels {
+            if bought.0 == pack.id.0 {
+                xp = xp.saturating_sub(level_threshold(pack.kind, level));
+                level = level.saturating_add(1);
+            }
+        }
+    }
+    (level, xp)
+}
+
+/// The level of `pack` as a unit's `level`.
+fn unit_level(level: u32) -> u8 {
+    u8::try_from(level).unwrap_or(u8::MAX)
+}
+
+/// The selection, as the box shows it.
+enum Content<'a> {
+    One(Box<OnePack<'a>>),
+    Several(Vec<&'a FieldPack>),
+}
+
+impl Content<'_> {
+    fn height(&self) -> f32 {
+        match self {
+            Content::One(one) => one.height(),
+            Content::Several(packs) => {
+                2.0 * MARGIN + HEADER + TABLE_ROW + DIVIDER_HEIGHT + TABLE_ROW * packs.len() as f32
+            }
+        }
+    }
+}
+
+fn content<'a>(state: &State, build: &'a Build<'_>) -> Option<Content<'a>> {
+    let selected: Vec<&FieldPack> = state
+        .selection
+        .iter()
+        .filter_map(|&id| build.pack(id))
+        .collect();
+    match selected.as_slice() {
+        [] => None,
+        [one] => Some(Content::One(Box::new(OnePack::new(build, one)))),
+        _ => Some(Content::Several(selected)),
+    }
+}
+
+/// Where the box stands for the selection: in the lower right corner of
+/// the arena view `field`, 10 points from its right edge and from the
+/// toolbar under it, 300 points wide and as high as its contents; never
+/// higher or wider than the view. `None` with nothing selected.
+pub(super) fn place(state: &State, build: &Build<'_>, field: Rect) -> Option<Rect> {
+    let height = content(state, build)?.height();
+    let max = egui::pos2(
+        field.right() - BOX_GAP_POINTS,
+        field.bottom() - BOX_GAP_POINTS,
+    );
+    let min = egui::pos2(
+        (max.x - BOX_POINTS).max(field.left()),
+        (max.y - height).max(field.top()),
+    );
+    Some(Rect::from_min_max(min, max))
+}
+
+// ---------------------------------------------------------------------------
+// Drawing it.
+// ---------------------------------------------------------------------------
+
+/// Shows the box in `rect`, from [`place`], for the selection. Returns what
+/// the player asked of it, if anything, whether it can be bought or not:
+/// the screen buys it or says why.
+pub(super) fn show(
+    ui: &mut Ui,
+    rect: Rect,
+    state: &mut State,
+    build: &Build<'_>,
+    looks: &Looks,
+) -> Option<Asked> {
+    let content = content(state, build)?;
+    // The box starts at Level up for each new selection (section 10.5,
+    // "Focus and the field").
+    if state.box_of != state.selection {
+        state.box_of.clone_from(&state.selection);
+        state.info_box = focus::Group::default();
+    }
+    // The pointer over the box is the box's, not the field's under it: a
+    // backdrop under the box's own controls takes its clicks and drags
+    // (Q146). It is no Tab stop.
+    ui.interact(
+        rect,
+        ui.scope_id().with("info_box_backdrop"),
+        Sense::CLICK | Sense::DRAG,
+    );
+    let painter = ui.painter_at(rect.expand(1.0));
+    painter.rect_filled(rect, PANEL_CORNER_RADIUS_POINTS, colour(COLOURS.panel));
+    painter.rect_stroke(
+        rect,
+        PANEL_CORNER_RADIUS_POINTS,
+        Stroke::new(1.0, colour(CONTROL_OUTLINE)),
+        StrokeKind::Inside,
+    );
+    let inner = rect.shrink(MARGIN);
+    let mut inner_ui = ui.new_child(
+        UiBuilder::new()
+            .id_salt("info_box")
+            .max_rect(inner)
+            .layout(Layout::top_down(Align::Min)),
+    );
+    inner_ui.set_clip_rect(rect.intersect(ui.clip_rect()));
+    match content {
+        Content::One(one) => one_pack(&mut inner_ui, inner, state, build, looks, &one),
+        Content::Several(packs) => {
+            several_packs(&mut inner_ui, inner, &packs);
+            None
+        }
+    }
+}
+
+/// A part of the box: a child of `ui` in `rect`, laid out by `layout`,
+/// whose texts are never wrapped.
+fn part(ui: &mut Ui, salt: impl egui::AsIdSalt, rect: Rect, layout: Layout) -> Ui {
+    let mut child = ui.new_child(UiBuilder::new().id_salt(salt).max_rect(rect).layout(layout));
+    child.style_mut().wrap_mode = Some(TextWrapMode::Extend);
+    child.spacing_mut().item_spacing = egui::vec2(GAP, 0.0);
+    child
+}
+
+/// A row of the box `height` high whose top is at `*y`, which moves on.
+fn row(inner: Rect, y: &mut f32, height: f32) -> Rect {
+    let rect = Rect::from_min_size(
+        egui::pos2(inner.left(), *y),
+        egui::vec2(inner.width(), height),
+    );
+    *y += height;
+    rect
+}
+
+/// The thin line between two parts of the box.
+fn line(ui: &Ui, inner: Rect, y: &mut f32) {
+    let rect = row(inner, y, DIVIDER_HEIGHT);
+    let at = Rect::from_center_size(rect.center(), egui::vec2(rect.width(), 1.0));
+    ui.painter().rect_filled(at, 0, colour(DIVIDER));
+}
+
+/// One selected pack (section 10.5, "Contents, top to bottom").
+fn one_pack(
+    ui: &mut Ui,
+    inner: Rect,
+    state: &mut State,
+    build: &Build<'_>,
+    looks: &Looks,
+    one: &OnePack<'_>,
+) -> Option<Asked> {
+    let selected = one.pack;
+    let kind = selected.kind;
+    let mut asked = None;
+    let mut y = inner.top();
+
+    // 1. Shape, name, count, round; the level at the right.
+    let header = row(inner, &mut y, HEADER);
+    {
+        let mut ui = part(ui, "header", header, Layout::left_to_right(Align::Center));
+        kind_icon(
+            &mut ui,
+            looks,
+            kind,
+            team_colour(looks, build.view, selected.owner),
+        );
+        ui.label(RichText::new(kind_name(kind)).strong());
+        let count = pack(kind).size.to_string();
+        ui.label(put(text(&texts::COUNT), &[(NUMBER, &count)]));
+        let round = selected.round.to_string();
+        ui.label(small_muted(put(
+            text(&texts::BOUGHT_IN),
+            &[(NUMBER, &round)],
+        )));
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            let level = thousands(one.level.into());
+            ui.label(RichText::new(fill(&texts::LEVEL, &[(NUMBER, &level)])).strong());
+        });
+    }
+    y += GAP;
+
+    // 2. The experience bar, "XP a / b" and Level up.
+    let bar = row(inner, &mut y, BAR);
+    let can_level = one.xp >= one.threshold;
+    let share = if can_level || one.threshold == 0 {
+        1.0
+    } else {
+        one.xp as f32 / one.threshold as f32
+    };
+    ui.painter()
+        .rect_filled(bar, BAR / 2.0, colour(COLOURS.raised));
+    let filled = Rect::from_min_size(bar.min, egui::vec2(bar.width() * share, bar.height()));
+    ui.painter()
+        .rect_filled(filled, BAR / 2.0, colour(COLOURS.success));
+    y += GAP;
+    let xp_row = row(inner, &mut y, XP_ROW);
+    {
+        let mut ui = part(ui, "xp", xp_row, Layout::left_to_right(Align::Center));
+        let xp = thousands(i64::try_from(one.xp).unwrap_or(i64::MAX));
+        let threshold = thousands(i64::try_from(one.threshold).unwrap_or(i64::MAX));
+        ui.label(small_muted(fill(
+            &texts::XP,
+            &[("A", &xp), ("B", &threshold)],
+        )));
+    }
+    let stops = one.stops();
+    if one.own && level_up(ui, xp_row, state, build, one, stops) {
+        asked = Some(Asked::Level(selected.id));
+    }
+    y += GAP;
+
+    // 3. The stats, each an icon and the value.
+    let column = inner.width() / STAT_COLUMNS as f32;
+    for (index, stat) in one.stats.iter().enumerate() {
+        let cell = Rect::from_min_size(
+            egui::pos2(
+                inner.left() + column * (index % STAT_COLUMNS) as f32,
+                y + STAT_ROW * (index / STAT_COLUMNS) as f32,
+            ),
+            egui::vec2(column, STAT_ROW),
+        );
+        let mut ui = part(
+            ui,
+            ("stat", index),
+            cell,
+            Layout::left_to_right(Align::Center),
+        );
+        stat_icon(&mut ui, stat.stat, stat.name);
+        ui.label(&stat.value);
+        if let Some(base) = &stat.base {
+            ui.label(small_muted(base));
+        }
+    }
+    y += STAT_ROW * one.stats.len().div_ceil(STAT_COLUMNS) as f32;
+    line(ui, inner, &mut y);
+
+    // 4. Damage and kills, last round and whole match.
+    let table = Rect::from_min_size(
+        egui::pos2(inner.left(), y),
+        egui::vec2(inner.width(), TABLE_ROW * 3.0),
+    );
+    statistics(ui, table, build, selected.id);
+    y += TABLE_ROW * 3.0;
+
+    // 5. The techs, as tiles.
+    if one.tiles.is_empty() {
+        return asked;
+    }
+    line(ui, inner, &mut y);
+    let heading = row(inner, &mut y, TABLE_ROW);
+    part(ui, "techs", heading, Layout::left_to_right(Align::Center))
+        .label(small_muted(text(&texts::TECHS)));
+    let cost = tech_cost(u32::try_from(one.techs.len()).unwrap_or(u32::MAX));
+    let mut carded: Option<(Tile, bool)> = None;
+    let mut focused: Option<(Tile, bool)> = None;
+    // Locked in, every control that changes the plan is disabled (section
+    // 10.5, "Locked in"); the tiles still show their cards to the pointer.
+    let mut tiles_ui = ui.new_child(tiles_builder(inner, build.planning()));
+    for (index, &tile) in one.tiles.iter().enumerate() {
+        let at = Rect::from_min_size(
+            egui::pos2(
+                inner.left() + (TILE_POINTS + tile_gap()) * (index % TILES_PER_ROW) as f32,
+                y + (TILE_POINTS + tile_gap()) * (index / TILES_PER_ROW) as f32,
+            ),
+            egui::Vec2::splat(TILE_POINTS),
+        );
+        let check = build.check(&DraftEdit::BuyTech {
+            kind,
+            tech: tile.tech,
+        });
+        // A tile the player cannot afford is faded (Q129); one with
+        // nothing left to buy, and another player's, is drawn whole.
+        let faded = tile.more
+            && build.planning()
+            && check.is_err()
+            && !matches!(check, Err(EditRefusal::Tech(TechFault::AlreadyOwned)));
+        let buyable = tile.more && build.planning() && check.is_ok();
+        let shown = |ui: &mut Ui, sense: Sense| {
+            let response = ui.allocate_rect(at, sense);
+            let title = tile.title();
+            response.widget_info(|| WidgetInfo::labeled(Role::Button, buyable, &title));
+            paint_tile(ui, at, tile, cost, faded);
+            response
+        };
+        let response = if build.planning() {
+            let item = usize::from(one.own) + index;
+            state
+                .info_box
+                .item(&mut tiles_ui, item, stops, GroupAxis::Horizontal, shown)
+        } else {
+            shown(&mut tiles_ui, Sense::hover())
+        };
+        if response.clicked() && tile.more {
+            asked = Some(Asked::Tech(kind, tile.tech));
+        }
+        if response.contains_pointer() {
+            carded = Some((tile, faded));
+        } else if response.has_focus() {
+            focused = Some((tile, faded));
+        }
+    }
+    // Hovering or focusing a tile opens its card to the left of the box.
+    if let Some((tile, _)) = carded.or(focused) {
+        let box_rect = inner.expand(MARGIN);
+        tech_card(ui.ctx(), box_rect, tile, cost);
+    }
+    asked
+}
+
+/// The builder of the Ui the tiles and Level up stand in: disabled once
+/// the plan is locked in.
+fn tiles_builder(inner: Rect, planning: bool) -> UiBuilder {
+    let builder = UiBuilder::new().id_salt("controls").max_rect(inner);
+    if planning {
+        builder
+    } else {
+        builder.disabled()
+    }
+}
+
+/// Level up, at the right of the line under the bar: "Level up · COST". It
+/// is faded while the pack cannot level or the player lacks the gold, and
+/// still takes a click, so the screen can say why (Q129). Returns whether
+/// it was pressed.
+fn level_up(
+    ui: &mut Ui,
+    xp_row: Rect,
+    state: &mut State,
+    build: &Build<'_>,
+    one: &OnePack<'_>,
+    stops: usize,
+) -> bool {
+    let cost = thousands(pack(one.pack.kind).cost.into());
+    let words = fill(&texts::LEVEL_UP, &[(NUMBER, &cost)]);
+    let small = font(&TextStyle::Small);
+    let galley = ui
+        .painter()
+        .layout_no_wrap(words.clone(), small, colour(COLOURS.text));
+    let width = galley.size().x + 2.0 * ITEM_SPACING_POINTS;
+    let at = Rect::from_min_max(egui::pos2(xp_row.right() - width, xp_row.top()), xp_row.max);
+    let can = build
+        .check(&DraftEdit::BuyLevel { pack: one.pack.id })
+        .is_ok();
+    let faded = build.planning() && !can;
+    let shown = |ui: &mut Ui, sense: Sense| {
+        let response = ui.allocate_rect(at, sense);
+        let enabled = can && ui.is_enabled();
+        response.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, &words));
+        let painter = faded_painter(ui, at.expand(1.0), faded);
+        let fill_colour = if response.hovered() || response.has_focus() {
+            ui.visuals().widgets.hovered.weak_bg_fill
+        } else {
+            colour(COLOURS.raised)
+        };
+        painter.rect_filled(at, CORNER_RADIUS_POINTS, fill_colour);
+        painter.rect_stroke(
+            at,
+            CORNER_RADIUS_POINTS,
+            Stroke::new(1.0, colour(CONTROL_OUTLINE)),
+            StrokeKind::Inside,
+        );
+        painter.galley(
+            at.center() - galley.size() / 2.0,
+            galley,
+            colour(COLOURS.text),
+        );
+        response
+    };
+    let mut controls = ui.new_child(tiles_builder(xp_row, build.planning()).id_salt("level_up"));
+    let response = if build.planning() {
+        state
+            .info_box
+            .item(&mut controls, 0, stops, GroupAxis::Horizontal, shown)
+    } else {
+        shown(&mut controls, Sense::hover())
+    };
+    response.clicked()
+}
+
+/// A stat's icon, with the stat's name as its tooltip and its label
+/// (R11.8).
+fn stat_icon(ui: &mut Ui, stat: Stat, name: &'static str) {
+    let (rect, response) = ui.allocate_exact_size(egui::Vec2::splat(ICON_POINTS), Sense::hover());
+    response.widget_info(|| WidgetInfo::labeled(Role::Image, true, name));
+    if ui.is_rect_visible(rect) {
+        icons::paint(ui.painter(), rect, stat, colour(COLOURS.text));
+    }
+    response.on_hover_text(name);
+}
+
+/// Paints one tile: the tech's icon or its two letters; in its lower right
+/// corner the cost of its next level, or the level it is owned at once no
+/// further level can be bought; in its lower left corner the level reached
+/// while another can be bought; and its outline in the success colour once
+/// the tech is owned.
+fn paint_tile(ui: &Ui, at: Rect, tile: Tile, cost: u32, faded: bool) {
+    if !ui.is_rect_visible(at) {
+        return;
+    }
+    let painter = faded_painter(ui, at.expand(1.0), faded);
+    let text_colour = colour(COLOURS.text);
+    let muted = colour(COLOURS.muted_text);
+    painter.rect_filled(at, CORNER_RADIUS_POINTS, colour(COLOURS.raised));
+    let outline = if tile.owned > 0 {
+        Stroke::new(2.0, colour(COLOURS.success))
+    } else {
+        Stroke::new(1.0, colour(CONTROL_OUTLINE))
+    };
+    painter.rect_stroke(at, CORNER_RADIUS_POINTS, outline, StrokeKind::Inside);
+    let middle = egui::pos2(at.center().x, at.top() + 13.0);
+    match icons::tech_stat(tile.tech) {
+        Some(stat) => {
+            let icon = Rect::from_center_size(middle, egui::Vec2::splat(ICON_POINTS + 2.0));
+            icons::paint(&painter, icon, stat, text_colour);
+        }
+        None => {
+            let letters = texts::tech_letters(tile.tech).unwrap_or_default();
+            painter.text(
+                middle,
+                Align2::CENTER_CENTER,
+                letters,
+                font(&TextStyle::Small),
+                text_colour,
+            );
+        }
+    }
+    let tiny = FontId::proportional(TILE_TEXT_POINTS);
+    let right = egui::pos2(at.right() - 3.0, at.bottom() - 2.0);
+    let left = egui::pos2(at.left() + 3.0, at.bottom() - 2.0);
+    if tile.more {
+        let cost = thousands(cost.into());
+        painter.text(right, Align2::RIGHT_BOTTOM, cost, tiny.clone(), muted);
+        if tile.owned > 0 {
+            let level = texts::numeral(tile.owned);
+            painter.text(left, Align2::LEFT_BOTTOM, level, tiny, text_colour);
+        }
+    } else {
+        let level = texts::numeral(tile.owned);
+        painter.text(right, Align2::RIGHT_BOTTOM, level, tiny, text_colour);
+    }
+}
+
+/// A tile's card, to the left of the box: the tech's name and the level it
+/// names, that level's effect, and its cost, or "Owned" with the tick once
+/// no further level can be bought.
+fn tech_card(ctx: &egui::Context, box_rect: Rect, tile: Tile, cost: u32) {
+    let at = egui::pos2(box_rect.left() - ITEM_SPACING_POINTS, box_rect.bottom());
+    egui::Area::new(Id::unique("build_info_box_tech_card"))
+        .order(Order::Tooltip)
+        .pivot(Align2::RIGHT_BOTTOM)
+        .fixed_pos(at)
+        .constrain_to(ctx.content_rect())
+        .interactable(false)
+        .show(ctx, |ui| {
+            egui::Frame::new()
+                .fill(colour(COLOURS.panel))
+                .stroke(Stroke::new(1.0, colour(CONTROL_OUTLINE)))
+                .inner_margin(ITEM_SPACING_POINTS)
+                .corner_radius(CORNER_RADIUS_POINTS)
+                .show(ui, |ui| {
+                    ui.set_width(CARD_POINTS - 2.0 * ITEM_SPACING_POINTS);
+                    ui.label(RichText::new(tile.title()).strong());
+                    let effect = texts::tech_level_effect(tile.tech, tile.card_level());
+                    ui.add(egui::Label::new(small_muted(effect)).wrap());
+                    if tile.more {
+                        ui.label(fill(&texts::COST, &[(NUMBER, &thousands(cost.into()))]));
+                    } else {
+                        ui.horizontal(|ui| {
+                            let success = colour(COLOURS.success);
+                            let (mark, _) = ui.allocate_exact_size(
+                                egui::Vec2::splat(SMALL_POINTS),
+                                Sense::hover(),
+                            );
+                            paint_tick(ui.painter(), mark, success);
+                            ui.label(RichText::new(text(&texts::OWNED)).color(success));
+                        });
+                    }
+                });
+        });
+}
+
+/// A row of the stats: its icon, its name, how to read it from a kind's
+/// stats, how to write it, and whether it is shown when the kind has none
+/// of it.
+type StatRow = (
+    Stat,
+    &'static TextEntry,
+    fn(&UnitStats) -> Fx,
+    fn(Fx) -> String,
+    bool,
+);
+
+/// One stat as the box, the shop's stat block and the Units guide show it.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub(crate) struct StatLine {
+    /// Which stat, for its icon.
+    pub(crate) stat: Stat,
+    /// Its name: the icon's tooltip and label, and the guide's word.
+    pub(crate) name: &'static str,
+    /// The effective value.
+    pub(crate) value: String,
+    /// The base value, the kind's own at level 1, beside a changed one.
+    pub(crate) base: Option<String>,
+}
+
+/// The stats of a kind with `techs` at `level`, in the order of the Units
+/// guide (section 10.15): name, effective value, and the base value beside
+/// a changed one. Minimum range, splash and the barrier only where the kind
+/// has them. Attacks per second has one decimal at least, "1.0", and the
+/// other stats keep [`number`]'s form (section 10.1, "Numbers"; Q294).
+pub(crate) fn stat_lines(kind: UnitKind, techs: &[Tech], level: u32) -> Vec<StatLine> {
+    let base = unit_stats(kind);
+    let now = stats_at_level(kind, techs, unit_level(level));
+    let rows: [StatRow; 10] = [
+        (Stat::Hp, &texts::HP, |s| s.hp, number, true),
+        (Stat::Damage, &texts::DAMAGE, |s| s.damage, number, true),
+        (Stat::Range, &texts::RANGE, |s| s.range, number, true),
+        (
+            Stat::MinRange,
+            &texts::MIN_RANGE,
+            |s| s.min_range,
+            number,
+            false,
+        ),
+        (
+            Stat::Attacks,
+            &texts::ATTACKS,
+            |s| s.attacks_per_second,
+            attack_rate,
+            true,
+        ),
+        (
+            Stat::MoveSpeed,
+            &texts::MOVE_SPEED,
+            |s| s.move_speed,
+            number,
+            true,
+        ),
+        (Stat::Armour, &texts::ARMOUR, |s| s.armour, number, true),
+        (
+            Stat::Splash,
+            &texts::SPLASH,
+            |s| s.splash_radius,
+            number,
+            false,
+        ),
+        (
+            Stat::BarrierRadius,
+            &texts::BARRIER_RADIUS,
+            |s| s.barrier_radius,
+            number,
+            false,
+        ),
+        (
+            Stat::BarrierHp,
+            &texts::BARRIER_HP,
+            |s| s.barrier_hp,
+            number,
+            false,
+        ),
+    ];
+    rows.into_iter()
+        .filter_map(|(stat, name, value_of, write, always)| {
+            let (before, after) = (value_of(base), value_of(&now));
+            if !always && before == Fx::ZERO && after == Fx::ZERO {
+                return None;
+            }
+            Some(StatLine {
+                stat,
+                name: text(name),
+                value: write(after),
+                base: (before != after).then(|| write(before)),
+            })
+        })
+        .collect()
+}
+
+/// The stats in the order of the info box and the shop's stat block
+/// (section 10.5): HP, damage, range, attacks per second, move speed and
+/// armour, and then minimum range, splash radius, barrier radius and
+/// barrier HP, each only when not 0.
+pub(crate) fn box_stats(kind: UnitKind, techs: &[Tech], level: u32) -> Vec<StatLine> {
+    let optional = |line: &StatLine| {
+        matches!(
+            line.stat,
+            Stat::MinRange | Stat::Splash | Stat::BarrierRadius | Stat::BarrierHp
+        )
+    };
+    let (last, first): (Vec<StatLine>, Vec<StatLine>) = stat_lines(kind, techs, level)
+        .into_iter()
+        .partition(optional);
+    first.into_iter().chain(last).collect()
+}
+
+/// The stats as the Units guide shows them (section 10.15): a grid of
+/// name and value, one line per stat.
+pub(crate) fn stats(ui: &mut Ui, id_salt: &str, kind: UnitKind, techs: &[Tech]) {
+    Grid::new(id_salt)
+        .num_columns(3)
+        .spacing(egui::vec2(ITEM_SPACING_POINTS * 2.0, 2.0))
+        .show(ui, |ui| {
+            for line in stat_lines(kind, techs, 1) {
+                ui.label(small_muted(line.name));
+                ui.label(line.value);
+                match line.base {
+                    Some(base) => ui.label(small_muted(base)),
+                    None => ui.label(""),
+                };
+                ui.end_row();
+            }
+        });
+}
+
+/// The pack's damage dealt and kills, last round and whole match (UN15): a
+/// table of two rows under its two column headings. Damage soaked is not
+/// in the box.
+fn statistics(ui: &mut Ui, table: Rect, build: &Build<'_>, id: PackId) {
+    let totals = build
+        .state()
+        .pack_totals
+        .iter()
+        .find(|totals| totals.pack == id);
+    let last = totals.map_or_else(StatTotals::default, |totals| totals.last_round);
+    let whole = totals.map_or_else(StatTotals::default, |totals| totals.whole_match);
+    // Damage is a raw `Fx` sum (R6.16), shown in whole points rounded down
+    // as on the Result and Game over screens.
+    let rows: [(String, String, String); 3] = [
+        (
+            String::new(),
+            text(&texts::LAST_ROUND).to_string(),
+            text(&texts::WHOLE_MATCH).to_string(),
+        ),
+        (
+            text(&texts::DAMAGE_DEALT).to_string(),
+            raw_sum(last.damage_dealt),
+            raw_sum(whole.damage_dealt),
+        ),
+        (
+            text(&texts::KILLS).to_string(),
+            thousands(last.kills.into()),
+            thousands(whole.kills.into()),
+        ),
+    ];
+    // The two columns of numbers end at these distances from the right.
+    let column = 84.0;
+    for (index, (name, last, whole)) in rows.into_iter().enumerate() {
+        let line = Rect::from_min_size(
+            egui::pos2(table.left(), table.top() + TABLE_ROW * index as f32),
+            egui::vec2(table.width(), TABLE_ROW),
+        );
+        let heading = index == 0;
+        let mut names = part(
+            ui,
+            ("statistics", index),
+            line,
+            Layout::left_to_right(Align::Center),
+        );
+        if !name.is_empty() {
+            names.label(small_muted(name));
+        }
+        let mut numbers = part(
+            ui,
+            ("statistics_numbers", index),
+            line,
+            Layout::right_to_left(Align::Center),
+        );
+        for words in [whole, last] {
+            let (cell, _) =
+                numbers.allocate_exact_size(egui::vec2(column, TABLE_ROW), Sense::hover());
+            let mut cell_ui = part(
+                &mut numbers,
+                &words,
+                cell,
+                Layout::right_to_left(Align::Center),
+            );
+            if heading {
+                cell_ui.label(small_muted(words));
+            } else {
+                cell_ui.label(words);
+            }
+        }
+    }
+}
+
+/// Several packs selected: their number, their summed cost and one line per
+/// pack, with no tiles.
+fn several_packs(ui: &mut Ui, inner: Rect, packs: &[&FieldPack]) {
+    let mut y = inner.top();
+    let heading = row(inner, &mut y, HEADER);
+    part(ui, "count", heading, Layout::left_to_right(Align::Center)).label(
+        RichText::new(fill(
+            &texts::SELECTED_COUNT,
+            &[(NUMBER, &packs.len().to_string())],
+        ))
+        .strong(),
+    );
+    let total: u32 = packs
+        .iter()
+        .map(|selected| pack(selected.kind).cost)
+        .fold(0, u32::saturating_add);
+    let cost = row(inner, &mut y, TABLE_ROW);
+    part(ui, "cost", cost, Layout::left_to_right(Align::Center)).label(fill(
+        &texts::SELECTED_COST,
+        &[(NUMBER, &thousands(total.into()))],
+    ));
+    line(ui, inner, &mut y);
+    for (index, selected) in packs.iter().enumerate() {
+        let at = row(inner, &mut y, TABLE_ROW);
+        part(
+            ui,
+            ("pack", index),
+            at,
+            Layout::left_to_right(Align::Center),
+        )
+        .label(pack_label(selected.kind, selected.round));
+        let cost = thousands(pack(selected.kind).cost.into());
+        part(
+            ui,
+            ("pack_cost", index),
+            at,
+            Layout::right_to_left(Align::Center),
+        )
+        .label(small_muted(fill(&texts::COST, &[(NUMBER, &cost)])));
+    }
+}

@@ -47,6 +47,8 @@ pub fn place_pack(state: &mut MatchState, slot: Slot, kind: UnitKind, centre: Ve
             rotated,
             first_unit_id,
             round: 1,
+            level: 1,
+            xp: 0,
         });
         player.next_unit_counter += pack(kind).size;
     }

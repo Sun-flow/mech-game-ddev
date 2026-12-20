@@ -148,6 +148,7 @@ word_enum! {
         UnitId = "unit_id",
         Placement = "placement",
         Tech = "tech",
+        Level = "level",
         Gold = "gold",
         BanList = "ban_list",
     }
@@ -162,6 +163,7 @@ impl From<PlanFault> for PlanInvalidReason {
             PlanFault::UnitId => PlanInvalidReason::UnitId,
             PlanFault::Placement(_) => PlanInvalidReason::Placement,
             PlanFault::Tech(_) => PlanInvalidReason::Tech,
+            PlanFault::Level(_) => PlanInvalidReason::Level,
             PlanFault::Gold => PlanInvalidReason::Gold,
             PlanFault::BanList => PlanInvalidReason::BanList,
         }

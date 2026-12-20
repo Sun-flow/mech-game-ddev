@@ -194,7 +194,7 @@ fn a_start_writes_app_started() {
             context: EventContext::default(),
             kind: EventKind::AppStarted {
                 version: env!("CARGO_PKG_VERSION").to_string(),
-                protocol: 3,
+                protocol: 4,
                 os,
             },
         }]

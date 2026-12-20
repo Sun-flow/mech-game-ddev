@@ -1116,6 +1116,8 @@ impl LargerMatch {
             rotated: false,
             first_unit_id: sim::UnitId((u32::from(slot) << sim::UnitId::COUNTER_BITS) | round),
             round,
+            level: 1,
+            xp: 0,
         }
     }
 

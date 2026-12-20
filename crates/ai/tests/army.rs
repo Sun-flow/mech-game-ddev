@@ -74,6 +74,29 @@ fn r8_33_the_opposing_army_counts_every_unit_of_the_other_teams_by_category() {
 }
 
 #[test]
+fn r8_33_the_echo_counts_as_ranged() {
+    // R8.33: ranged is Striker, Ranger, Artillery, Sniper, Echo. Player 1
+    // adds a pack of Echoes: 2 more ranged units.
+    let mut state = new_match(LayoutId::Duel, WallLayoutId::NONE);
+    state.round = 1;
+    state.players[0].packs = vec![pack(0, UnitKind::Striker, 1, 100, 100)];
+    state.players[1].packs = vec![
+        pack(1, UnitKind::Sniper, 1, 860, 300),
+        pack(1, UnitKind::Echo, 2, 860, 500),
+    ];
+    let battle = create_battle(&state, 1);
+    assert_eq!(
+        opposing_army(&battle, TeamId(0)),
+        CategoryCounts {
+            frontline: 0,
+            ranged: 3,
+            support: 0,
+            swarm: 0,
+        }
+    );
+}
+
+#[test]
 fn r8_33_units_that_died_count_and_units_spawned_in_the_battle_do_not() {
     // The army at the start of the battle: a unit that died later still
     // fought it; a Chaff spawned by Scavenge (R8.10) was not there.
@@ -85,7 +108,7 @@ fn r8_33_units_that_died_count_and_units_spawned_in_the_battle_do_not() {
         .units
         .iter()
         .find(|unit| unit.kind == UnitKind::Chaff)
-        .copied()
+        .cloned()
         .expect("player 0 has Chaff");
     spawned.id = UnitId::spawned(Slot(0), 1);
     battle.units.push(spawned);

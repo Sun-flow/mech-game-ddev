@@ -17,13 +17,13 @@ pub(crate) struct TechPurchases {
     pub(crate) spent: u32,
 }
 
-/// R8.32: the techs the AI buys before any pack. The budget is a third of
-/// its gold, rounded down. Each of five attempts picks one of the kinds it
+/// R8.32: the techs the AI buys before any pack, with `gold`, the G of the
+/// rule: what it holds after the levels (R17.10). The budget is a third of
+/// that gold, rounded down. Each of five attempts picks one of the kinds it
 /// has a placed pack of at random, and buys one of that kind's techs it can
 /// still buy a level of at random, when the cost of R8.22 step 4 fits both
 /// its remaining gold and the budget.
-pub(crate) fn buy_techs(player: &PlayerState, draws: &mut Draws) -> TechPurchases {
-    let gold = player.gold;
+pub(crate) fn buy_techs(player: &PlayerState, gold: u32, draws: &mut Draws) -> TechPurchases {
     let budget = gold / 3;
     let kinds = kinds_with_a_placed_pack(player);
     let mut bought = TechPurchases {

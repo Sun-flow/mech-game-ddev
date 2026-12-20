@@ -203,6 +203,8 @@ pub(super) fn with_draft(scene: &PlanningScene<'_>) -> MatchState {
                 rotated: pack.rotated,
                 first_unit_id: pack.first_unit_id,
                 round,
+                level: 1,
+                xp: 0,
             })
         }));
     for planned in &scene.draft.techs {

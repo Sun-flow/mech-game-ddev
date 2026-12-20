@@ -344,6 +344,7 @@ fn r7_11_with_eight_players_an_invalid_plan_puts_one_out_and_the_others_build_on
     let (commit, _) = said(&RoundPlan {
         packs: Vec::new(),
         techs: Vec::new(),
+        levels: Vec::new(),
     });
     let (_, reveal) = said(&RoundPlan {
         packs: vec![PlannedPack {
@@ -353,6 +354,7 @@ fn r7_11_with_eight_players_an_invalid_plan_puts_one_out_and_the_others_build_on
             first_unit_id: UnitId::from_parts(Slot(7), 1),
         }],
         techs: Vec::new(),
+        levels: Vec::new(),
     });
     wire.say(commit);
     wire.say(reveal);
@@ -994,6 +996,7 @@ fn commit_and_reveal_nothing(match_id: &MatchId, round: u32, slot: u8) -> (Messa
     let bytes = encode_round_plan(&RoundPlan {
         packs: Vec::new(),
         techs: Vec::new(),
+        levels: Vec::new(),
     });
     let commitment = plan_commitment(match_id, round, 0, PhaseKind::Build, slot, &nonce, &bytes);
     (
@@ -1193,6 +1196,7 @@ fn say_an_invalid_plan(wire: &mut Wire, match_id: &MatchId) {
     let committed = encode_round_plan(&RoundPlan {
         packs: Vec::new(),
         techs: Vec::new(),
+        levels: Vec::new(),
     });
     let revealed = encode_round_plan(&RoundPlan {
         packs: vec![PlannedPack {
@@ -1202,6 +1206,7 @@ fn say_an_invalid_plan(wire: &mut Wire, match_id: &MatchId) {
             first_unit_id: UnitId::from_parts(Slot(7), 1),
         }],
         techs: Vec::new(),
+        levels: Vec::new(),
     });
     wire.say(Message::Commit(wire::Commit {
         from: 7,

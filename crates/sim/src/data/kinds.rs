@@ -2,7 +2,7 @@
 
 use super::unit_stats;
 
-/// A unit kind. Its number, 0 to 12, is its position in the table of section
+/// A unit kind. Its number, 0 to 13, is its position in the table of section
 /// 12.1; that number is what messages, files and the state digest carry. It
 /// is the enum's value: `kind as u8`.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
@@ -34,11 +34,13 @@ pub enum UnitKind {
     Shield = 11,
     /// Kind 12.
     Interceptor = 12,
+    /// Kind 13 (A148).
+    Echo = 13,
 }
 
 impl UnitKind {
     /// The number of kinds (domain rule 3).
-    pub const COUNT: usize = 13;
+    pub const COUNT: usize = 14;
 
     /// Every kind in the order of section 12.1, so `ALL[n]` has number `n`.
     pub const ALL: [UnitKind; UnitKind::COUNT] = [
@@ -55,6 +57,7 @@ impl UnitKind {
         UnitKind::Berserker,
         UnitKind::Shield,
         UnitKind::Interceptor,
+        UnitKind::Echo,
     ];
 
     /// Every kind's name from section 12.1 in lower case, as logs write it
@@ -74,9 +77,10 @@ impl UnitKind {
         "berserker",
         "shield",
         "interceptor",
+        "echo",
     ];
 
-    /// The kind with number `n`, or `None` when `n` is above 12.
+    /// The kind with number `n`, or `None` when `n` is above 13.
     pub fn from_number(n: u8) -> Option<UnitKind> {
         UnitKind::ALL.get(usize::from(n)).copied()
     }
@@ -112,6 +116,9 @@ pub enum ProjectileKind {
     Laser = 2,
     /// Number 3. Interceptors shoot rockets down (R8.7).
     Rocket = 3,
+    /// Number 4, the Echo's shot. It is not a rocket, so Interceptors leave
+    /// it alone (R8.7, A148).
+    Pulse = 4,
     /// The unit table's "instant" (section 12.1): the attack lands at once
     /// and no projectile is created (R8.11), so no projectile of the battle
     /// state has this kind; its 0 is outside the numbers the state carries.
@@ -122,7 +129,7 @@ pub enum ProjectileKind {
 mod tests {
     use super::*;
 
-    const IN_NUMBER_ORDER: [UnitKind; 13] = [
+    const IN_NUMBER_ORDER: [UnitKind; 14] = [
         UnitKind::Striker,
         UnitKind::Sentinel,
         UnitKind::Ranger,
@@ -136,10 +143,11 @@ mod tests {
         UnitKind::Berserker,
         UnitKind::Shield,
         UnitKind::Interceptor,
+        UnitKind::Echo,
     ];
 
     #[test]
-    fn from_number_covers_zero_to_twelve() {
+    fn from_number_covers_zero_to_thirteen() {
         for (number, kind) in IN_NUMBER_ORDER.into_iter().enumerate() {
             let number = u8::try_from(number).unwrap();
             assert_eq!(UnitKind::from_number(number), Some(kind));
@@ -148,8 +156,7 @@ mod tests {
     }
 
     #[test]
-    fn from_number_rejects_numbers_above_twelve() {
-        assert_eq!(UnitKind::from_number(13), None);
+    fn from_number_rejects_numbers_above_thirteen() {
         assert_eq!(UnitKind::from_number(14), None);
         assert_eq!(UnitKind::from_number(255), None);
     }
@@ -178,5 +185,17 @@ mod tests {
             );
         }
         assert!(!UnitKind::Sniper.is_melee());
+    }
+
+    #[test]
+    fn the_echo_is_kind_13_named_echo_and_fires_the_pulse() {
+        assert_eq!(UnitKind::Echo as u8, 13);
+        assert_eq!(UnitKind::COUNT, 14);
+        assert_eq!(UnitKind::NAMES[13], "echo");
+        assert_eq!(ProjectileKind::Pulse as u8, 4);
+        assert_eq!(
+            unit_stats(UnitKind::Echo).projectile,
+            Some(ProjectileKind::Pulse)
+        );
     }
 }

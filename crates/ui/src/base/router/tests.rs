@@ -1080,6 +1080,7 @@ fn section_12_10_wasd_pan_on_build_but_move_in_its_menus() {
     static NO_PLAN: sim::RoundPlan = sim::RoundPlan {
         packs: Vec::new(),
         techs: Vec::new(),
+        levels: Vec::new(),
     };
     let sample = SampleMatch::new();
     let build = PhaseView::Build(session::view::BuildView {
@@ -1113,6 +1114,7 @@ fn build_harness(sample: &SampleMatch) -> Harness<'_, Driver<'_>> {
     static NO_PLAN: sim::RoundPlan = sim::RoundPlan {
         packs: Vec::new(),
         techs: Vec::new(),
+        levels: Vec::new(),
     };
     let build = PhaseView::Build(session::view::BuildView {
         round: 3,

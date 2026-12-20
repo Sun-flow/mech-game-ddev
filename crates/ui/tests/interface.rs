@@ -461,7 +461,7 @@ fn section_10_5_an_invalid_drag_carries_no_reason() {
     assert_eq!((packs.len(), delta, valid), (1, Vec2::ZERO, false));
 }
 
-/// Section 10.5: the selected-pack panel is "shown only while a pack is
+/// Section 10.5: the info box is "shown only while a pack is
 /// selected; with nothing selected it is hidden and the arena view takes its
 /// space". The selection is the Build screen's own, handed out in the
 /// overlay: a frame in which nothing is selected has an empty one.

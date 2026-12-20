@@ -141,6 +141,7 @@ pub fn counted_units<'a>(
         players: Vec::new(),
         units: Vec::new(),
         projectiles: Vec::new(),
+        delayed_blasts: Vec::new(),
         fields: Vec::new(),
         longest_battle_ticks: 0,
     };

@@ -20,6 +20,7 @@ use crate::base::context::ScreenRequest;
 static NO_PLAN: RoundPlan = RoundPlan {
     packs: Vec::new(),
     techs: Vec::new(),
+    levels: Vec::new(),
 };
 
 fn build_phase(stage: BuildStage, timer_left_ms: Option<u32>) -> PhaseView<'static> {

@@ -190,6 +190,8 @@ mod tests {
             rotated: false,
             first_unit_id: UnitId::from_parts(slot, counter),
             round: 1,
+            level: 1,
+            xp: 0,
         }
     }
 

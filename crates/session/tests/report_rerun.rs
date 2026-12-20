@@ -64,6 +64,7 @@ fn plan_0_round_1() -> RoundPlan {
             pack(0, UnitKind::Sniper, 7, in_duel_zone(0, 300, 900)),
         ],
         techs: Vec::new(),
+        levels: Vec::new(),
     }
 }
 
@@ -75,6 +76,7 @@ fn plan_1_round_1() -> RoundPlan {
             pack(1, UnitKind::Sniper, 7, in_duel_zone(1, 180, 900)),
         ],
         techs: Vec::new(),
+        levels: Vec::new(),
     }
 }
 
@@ -84,6 +86,7 @@ fn plan_round_2(slot: u8) -> RoundPlan {
     RoundPlan {
         packs: vec![pack(slot, UnitKind::Sniper, 8, in_duel_zone(slot, dx, 700))],
         techs: Vec::new(),
+        levels: Vec::new(),
     }
 }
 
@@ -716,10 +719,12 @@ fn section_16_9_the_rerun_of_a_free_for_all_leaves_out_a_player_with_no_plan() {
             in_zone(LayoutId::Ffa4, Slot(slot), 100, 100),
         )],
         techs: Vec::new(),
+        levels: Vec::new(),
     };
     let nothing = RoundPlan {
         packs: Vec::new(),
         techs: Vec::new(),
+        levels: Vec::new(),
     };
     let mut state = new_match(LayoutId::Ffa4, WallLayoutId::NONE);
     begin_round(&mut state);

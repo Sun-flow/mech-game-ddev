@@ -4,6 +4,7 @@
 
 mod attacks;
 mod damage;
+mod experience;
 mod instant;
 mod interception;
 mod launch;

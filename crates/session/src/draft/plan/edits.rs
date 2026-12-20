@@ -45,6 +45,7 @@ pub(super) fn outcome(
         }),
         DraftEdit::Sell { packs } => sold(state, slot, plan, packs),
         DraftEdit::BuyTech { kind, tech } => tech_bought(state, slot, plan, *kind, *tech),
+        DraftEdit::BuyLevel { pack } => level_bought(state, slot, plan, *pack),
         DraftEdit::Undo => undone(history),
     }
 }
@@ -226,6 +227,23 @@ fn tech_bought(
     })
 }
 
+/// Buy a level (R17.10; R8.22, the step between 4 and 5): the pack is
+/// appended to the plan's levels.
+fn level_bought(
+    state: &MatchState,
+    slot: Slot,
+    plan: &RoundPlan,
+    pack: PackId,
+) -> Result<Outcome, EditRefusal> {
+    let mut candidate = plan.clone();
+    candidate.levels.push(UnitId(pack.0));
+    validated(state, slot, &candidate)?;
+    Ok(Outcome {
+        plan: candidate,
+        record: Record::Edit,
+    })
+}
+
 /// Undo (R8.25, Q143): the plan is again what it was before the most
 /// recent edit that has not been undone. That plan was valid in this build
 /// phase, so nothing is checked and an Undo with a step left is never
@@ -330,6 +348,7 @@ fn refusal_for(fault: PlanFault) -> EditRefusal {
         PlanFault::Kind | PlanFault::BanList => EditRefusal::KindBanned,
         PlanFault::Placement(fault) => EditRefusal::Placement(fault),
         PlanFault::Tech(fault) => EditRefusal::Tech(fault),
+        PlanFault::Level(fault) => EditRefusal::Level(fault),
         PlanFault::Gold => EditRefusal::NotEnoughGold,
     }
 }

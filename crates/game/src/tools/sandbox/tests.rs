@@ -200,6 +200,8 @@ fn section_13_7_a_pack_with_no_place_is_left_out_and_the_rest_are_tried() {
                     rotated: false,
                     first_unit_id: UnitId::from_parts(Slot(0), counter),
                     round: 1,
+                    level: 1,
+                    xp: 0,
                 });
                 counter += pack(UnitKind::Sniper).size;
             }
@@ -255,7 +257,8 @@ fn section_13_7_every_checked_tech_is_applied_in_the_order_of_12_3() {
         .map(|owned| (owned.kind, owned.tech))
         .collect();
     assert_eq!(owned, expected);
-    assert_eq!(state.players[0].gold, 0, "no gold is spent or needed");
+    // R17.13: what a match starts with, untouched.
+    assert_eq!(state.players[0].gold, 100, "no gold is spent or needed");
     for &tech in techs_for(UnitKind::Striker) {
         assert!(battle.players[0].techs[UnitKind::Striker as usize].has(tech));
     }
