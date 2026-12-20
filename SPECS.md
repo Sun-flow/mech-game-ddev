@@ -1668,6 +1668,7 @@ The heading "Choose up to m kinds to ban", m being the bans per player (section 
        - **Projectile speed.** The kind's projectile speed of section 12.1, which no tech or level changes; for a kind whose projectile is "instant" (the Sniper) the word "instant" stands where the number would; a melee kind, whose projectile is "none", has no such stat.
        - **The gains of a level (A171).** While the pointer is on Level up or Level up has the keyboard focus, each stat a level would raise shows that gain beside its value as "+N", in small text in the success colour: the stat at the next level with the same techs, less the stat now, written as the stat is, so HP, damage and armour (R17.7) and, with damage, DPS.
          The plus sign carries the meaning, so the colour is not its only sign (R11.4).
+         DPS's gain is the difference of the two totals as written, so the new total is the old one and the gain added.
          The gain stands where the base value stands, which is not shown meanwhile.
          The gains show whether or not the level can be bought now, so a player can see what a level will give; they show only while planning.
          When a level is bought, the box shows the new totals without gains, until the pointer has left Level up and come back, or the focus has.
