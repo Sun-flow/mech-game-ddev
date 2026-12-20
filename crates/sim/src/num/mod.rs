@@ -11,6 +11,7 @@ pub(crate) use fx::Ratio;
 pub use geom::Rect;
 pub use geom::Vec2;
 pub(crate) use geom::closer_than;
+pub(crate) use geom::cross_raw;
 pub(crate) use geom::dist_sq;
 pub(crate) use geom::len;
 pub(crate) use geom::step_towards;

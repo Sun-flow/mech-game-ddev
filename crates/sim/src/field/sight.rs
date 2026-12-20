@@ -1,7 +1,7 @@
 //! Segments against rectangles, and line of sight (SPECS.md section 8.3).
 
 use crate::data::{Wall, rule_constants};
-use crate::num::{Fx, Rect, Vec2};
+use crate::num::{Fx, Rect, Vec2, cross_raw};
 
 /// Whether the point `p` lies in `rect`, edges included.
 pub(crate) fn point_in_rect(p: Vec2, rect: &Rect) -> bool {
@@ -44,13 +44,10 @@ pub(crate) fn segment_touches_rect(a: Vec2, b: Vec2, rect: &Rect) -> bool {
 /// lies; 0 means on the line (or that `a` and `b` are the same point).
 ///
 /// The rule computes it in `i64`, which holds it for every coordinate the
-/// game reaches (R6.16). It is taken in `i128` here so that no pair of `Fx`
+/// game reaches (R6.16). It is taken in `i128` so that no pair of `Fx`
 /// values at all can overflow; wherever the `i64` value exists, this is it.
 fn side_of_line(a: Vec2, b: Vec2, p: Vec2) -> i128 {
-    let raw = |value: Fx| i128::from(value.raw());
-    let (line_x, line_y) = (raw(b.x) - raw(a.x), raw(b.y) - raw(a.y));
-    let (to_p_x, to_p_y) = (raw(p.x) - raw(a.x), raw(p.y) - raw(a.y));
-    (line_x * to_p_y - line_y * to_p_x).signum()
+    cross_raw(a, b, p).signum()
 }
 
 /// The wall's rectangle grown by `by` on every side.
