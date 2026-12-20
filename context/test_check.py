@@ -674,5 +674,18 @@ class MergeTest(unittest.TestCase):
         self.assertIn("context/brief.md", warnings[2])
 
 
+class CommitLogTest(unittest.TestCase):
+    def test_commits_parents_and_changes_are_read(self):
+        out = ("\x01a1 base\n\nA\tSPECS.md\n"
+               "\x01b2 a1\n\nM\tcrates/sim/src/lib.rs\nD\told name.txt\n"
+               "\x01c3 b2 a1\n")
+        self.assertEqual(check.parse_commit_log(out), [
+            commit("a1", ["base"], [("A", "SPECS.md")]),
+            commit("b2", ["a1"], [("M", "crates/sim/src/lib.rs"), ("D", "old name.txt")]),
+            commit("c3", ["b2", "a1"], []),
+        ])
+        self.assertEqual(check.parse_commit_log(""), [])
+
+
 if __name__ == "__main__":
     unittest.main()

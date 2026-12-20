@@ -929,26 +929,31 @@ def extra_baselines():
     return known
 
 
-def load_commits(baseline):
-    refs = ["HEAD", "--remotes=origin"]
-    excluded = ["^" + sha for sha in [baseline] + extra_baselines()]
-    lines = git(
-        "rev-list", "--topo-order", "--reverse", "--parents", *refs, *excluded
-    ).splitlines()
+def parse_commit_log(out):
+    """Commits from `git log --format=%x01%H %P --name-status`: a list of
+    dicts with `sha`, `parents` and `changes`, in the order given. A merge
+    commit has no changes, as git prints none for it."""
     commits = []
-    for line in lines:
-        sha, *parents = line.split()
+    for block in out.split("\x01")[1:]:
+        head, _, rest = block.partition("\n")
+        sha, *parents = head.split()
         changes = []
         if len(parents) <= 1:
-            out = git(
-                "diff-tree", "--no-commit-id", "--name-status", "-r", "--root",
-                "--no-renames", sha,
-            )
-            for row in out.splitlines():
-                status, path = row.split("\t", 1)
-                changes.append((status, path))
+            for row in rest.splitlines():
+                if "\t" in row:
+                    status, path = row.split("\t", 1)
+                    changes.append((status, path))
         commits.append({"sha": sha, "parents": parents, "changes": changes})
     return commits
+
+
+def load_commits(baseline):
+    """Every commit after the baseline, parents first, read in one call."""
+    refs = ["HEAD", "--remotes=origin"]
+    excluded = ["^" + sha for sha in [baseline] + extra_baselines()]
+    return parse_commit_log(git(
+        "log", "--topo-order", "--reverse", "--format=%x01%H %P", "--name-status",
+        "--no-renames", "--root", *refs, *excluded))
 
 
 def tracked_and_new_files(prefix=None):
