@@ -56,6 +56,8 @@ How these notes are kept:
 | Changed | Screens | The shop's stat block shows a kind's stats as the same icons, three to a row. |
 | New | Screens | In a battle, a unit's card shows its level and a line with its whole pack's damage and kills, this round and in the match, for your units and your opponents'. |
 | Changed | Online | The online protocol changed: every player needs this version to play together. |
+| New | Units | A new unit, the Echo: tier 2, a pack of 2 for 200 gold. Its slow pulse bursts over a small area when it hits, which clears Chaff and Skirmishers from behind a front line; it fires only once every two and a half seconds, so sturdy or fast units beat it. Interceptors do not shoot its pulse down. |
+| New | Techs | The Echo can buy Range, Armour, Hardened Frame, High-Caliber, Slow Shells and a new tech, Aftershock: one second after its shot bursts, a second blast in the same area deals half the shot's damage. |
 
 ## 0.5.0 (2026-12-16)
 
