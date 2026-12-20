@@ -1285,7 +1285,7 @@ fn r7_13_with_eight_players_only_a_player_whose_last_digest_is_missing_forfeits_
         })
         .collect();
     assert!(digests.iter().any(|digest| digest.last));
-    let mut say_digests_of = |host: &mut Wire, slots: &[u8]| {
+    let say_digests_of = |host: &mut Wire, slots: &[u8]| {
         for digest in &digests {
             for slot in slots {
                 host.say(Message::Digest(wire::Digest {
