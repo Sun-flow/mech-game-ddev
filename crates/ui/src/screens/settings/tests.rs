@@ -519,25 +519,26 @@ fn section_10_9_numbers_are_shown_with_their_units() {
 fn section_10_9_left_right_and_space_change_a_value() {
     let view = menu_view();
     let mut harness = harness(&view, Fixture::default(), on_page(Page::Interface));
+    // Never, Impaired, Always (A169), starting at Impaired.
     press_on(&mut harness, "Health bars", Key::ArrowRight);
     assert_eq!(
         staged(&harness).interface.health_bars,
-        settings::HealthBars::Never
+        settings::HealthBars::Always
     );
     press(&mut harness, Modifiers::NONE, Key::ArrowRight);
     assert_eq!(
         staged(&harness).interface.health_bars,
-        settings::HealthBars::Always
+        settings::HealthBars::Never
     );
     press(&mut harness, Modifiers::NONE, Key::ArrowLeft);
     assert_eq!(
         staged(&harness).interface.health_bars,
-        settings::HealthBars::Never
+        settings::HealthBars::Always
     );
     press(&mut harness, Modifiers::NONE, Key::Space);
     assert_eq!(
         staged(&harness).interface.health_bars,
-        settings::HealthBars::Always
+        settings::HealthBars::Never
     );
     assert_eq!(
         focused_label(&harness).as_deref(),
@@ -674,10 +675,7 @@ fn section_12_11_the_choices() {
     assert_eq!(choices(Row::Vsync), ["Off", "On"]);
     assert_eq!(choices(Row::ArrowsMovePacks), ["Off", "On"]);
     assert_eq!(choices(Row::TeamPatterns), ["Normal", "Bold"]);
-    assert_eq!(
-        choices(Row::HealthBars),
-        ["Always", "When damaged", "Never"]
-    );
+    assert_eq!(choices(Row::HealthBars), ["Never", "Impaired", "Always"]);
     assert_eq!(choices(Row::EventLevel), ["Normal", "Detail"]);
     assert_eq!(choices(Row::DiagLevel), ["Error", "Warn", "Info", "Debug"]);
     assert_eq!(choices(Row::Monitor), ["Primary monitor"]);
@@ -686,7 +684,7 @@ fn section_12_11_the_choices() {
     assert_eq!(shown(Row::Mode), "Windowed");
     assert_eq!(shown(Row::Vsync), "On");
     assert_eq!(shown(Row::ArrowsMovePacks), "Off");
-    assert_eq!(shown(Row::HealthBars), "When damaged");
+    assert_eq!(shown(Row::HealthBars), "Impaired");
     assert_eq!(shown(Row::DiagLevel), "Warn");
     assert_eq!(shown(Row::FrameCap), "Off");
     assert_eq!(shown(Row::InterfaceScale), "100%");

@@ -314,7 +314,9 @@ fn section_10_6_below_half_the_health_bars_outline_is_notched() {
     assert_eq!(top_rgb_at(&below_half, a_sixth), Some(light));
 }
 
-/// Section 12.11, Health bars: "always, when damaged, never".
+/// Section 12.11, Health bars: "never, impaired, always". Section 12.9: with
+/// Impaired the bar is drawn for a unit that has lost HP, or that is
+/// poisoned or burning at full HP (A169).
 #[test]
 fn section_12_11_health_bars_follow_the_setting() {
     let full = battle(vec![unit(id(0, 1), UnitKind::Sentinel, [500.0, 500.0])]);
@@ -324,10 +326,19 @@ fn section_12_11_health_bars_follow_the_setting() {
     };
     assert!(has_bar(&full, HealthBars::Always));
     assert!(has_bar(&damaged, HealthBars::Always));
-    assert!(!has_bar(&full, HealthBars::Damaged));
-    assert!(has_bar(&damaged, HealthBars::Damaged));
+    assert!(!has_bar(&full, HealthBars::Impaired));
+    assert!(has_bar(&damaged, HealthBars::Impaired));
     assert!(!has_bar(&full, HealthBars::Never));
     assert!(!has_bar(&damaged, HealthBars::Never));
+    let mut poisoned = full.clone();
+    poisoned.units[0].poison_stacks = 1;
+    let mut burning = full.clone();
+    burning.units[0].burn_ticks = 30;
+    for state in [&poisoned, &burning] {
+        assert!(has_bar(state, HealthBars::Always));
+        assert!(has_bar(state, HealthBars::Impaired));
+        assert!(!has_bar(state, HealthBars::Never));
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -428,8 +439,10 @@ fn section_12_9_the_marks_are_drawn_when_the_health_bar_is() {
     };
     assert_eq!(marks(&damaged, HealthBars::Always), (true, true));
     assert_eq!(marks(&full, HealthBars::Always), (true, true));
-    assert_eq!(marks(&damaged, HealthBars::Damaged), (true, true));
-    assert_eq!(marks(&full, HealthBars::Damaged), (false, false));
+    assert_eq!(marks(&damaged, HealthBars::Impaired), (true, true));
+    // A poisoned and burning unit at full HP is impaired (A169).
+    assert_eq!(marks(&full, HealthBars::Impaired), (true, true));
+    assert_eq!(marks(&full, HealthBars::Never), (false, false));
     assert_eq!(marks(&damaged, HealthBars::Never), (false, false));
 }
 

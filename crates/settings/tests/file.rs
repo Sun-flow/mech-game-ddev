@@ -219,7 +219,7 @@ fn an_unknown_enum_string_takes_the_default() {
         "[display]\nmode = \"fullscreen\"\n[interface]\nhealth_bars = \"Always\"\n[logging]\ndiag_level = \"trace\"\n",
     );
     assert_eq!(settings.display.mode, DisplayMode::Windowed);
-    assert_eq!(settings.interface.health_bars, HealthBars::Damaged);
+    assert_eq!(settings.interface.health_bars, HealthBars::Impaired);
     assert_eq!(settings.logging.diag_level, DiagLevel::Warn);
 }
 
@@ -966,4 +966,19 @@ fn section_12_11_lobby_tables_are_read_per_kind_and_mode_with_wrong_keys_left_ou
     let present = |tables: &[Option<LobbyTable>; 3]| tables.iter().filter(|t| t.is_some()).count();
     assert_eq!(present(&settings.lobby.online), 1);
     assert_eq!(present(&settings.lobby.against_ai), 1);
+}
+
+/// Section 12.11 (A169): the choice the Settings screen names Impaired is
+/// the value `damaged` in the file, as it was when the choice read "When
+/// damaged", so a file an older build wrote reads as before, the file is
+/// written as before and its version is still 1.
+#[test]
+fn a169_the_file_keeps_damaged_for_impaired() {
+    let old = parsed("version = 1\n[interface]\nhealth_bars = \"damaged\"\n");
+    assert_eq!(old.interface.health_bars, HealthBars::Impaired);
+    let mut settings = Settings::default();
+    settings.interface.health_bars = HealthBars::Impaired;
+    assert!(to_toml(&settings).contains("health_bars = \"damaged\""));
+    assert!(to_toml(&settings).starts_with("version = 1\n"));
+    assert_eq!(parse(&to_toml(&settings)), Ok(settings));
 }

@@ -63,7 +63,7 @@ fn the_defaults_are_those_of_the_spec() {
     let interface = &settings.interface;
     assert!(!interface.reduced_motion);
     assert_eq!(interface.team_patterns, TeamPatterns::Normal);
-    assert_eq!(interface.health_bars, HealthBars::Damaged);
+    assert_eq!(interface.health_bars, HealthBars::Impaired);
     assert!(!interface.damage_numbers);
     assert_eq!(settings.network.display_name, "");
     assert_eq!(settings.network.relay, "");
