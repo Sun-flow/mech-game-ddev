@@ -858,6 +858,9 @@ impl Core {
         // hand, because only it counts the interface library's frames, which
         // the screens wait on (the Join panel's clipboard read, focus).
         ctx.options_mut(|options| options.max_passes = NonZeroUsize::MIN);
+        // Section 10.1, "The first frame" (A180): the theme and the scale
+        // are on the context before the pass begins.
+        ui::Ui::prepare(ctx, &self.settings);
         let mut out = UiOutput::default();
         let picture = ctx.run_pass(raw, |ctx| out = self.ui.frame(ctx, &input));
         #[cfg(test)]

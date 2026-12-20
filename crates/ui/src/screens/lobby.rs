@@ -32,7 +32,7 @@ use crate::base::controls::{
 use crate::base::focus::{self, Group, GroupAxis};
 use crate::base::pieces::{
     Answer, Looks, NUMBER, TEAM_NAMES, confirmation_dialog, display_name, fill, paint_entry_swatch,
-    small_muted_points, team_swatch, text_width, thousands,
+    small_muted, team_swatch, text_width, thousands,
 };
 use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{
@@ -273,7 +273,7 @@ fn shown_invite<'v>(context: &ScreenContext<'_, 'v>, lobby: &LobbyView<'_>) -> O
 /// The invite code with Copy and "Share this code" (section 10.3). Returns
 /// whether Copy was pressed.
 fn invite_block(ui: &mut Ui, invite: &str, copied: bool) -> bool {
-    ui.label(small_muted_points(text(&INVITE_CODE)));
+    ui.label(small_muted(text(&INVITE_CODE)));
     let width = ui.available_width();
     let galley = ui.fonts_mut(|fonts| fonts.layout_job(invite_job(invite, width)));
     let (rect, response) = ui.allocate_exact_size(galley.size(), Sense::hover());
@@ -284,7 +284,7 @@ fn invite_block(ui: &mut Ui, invite: &str, copied: bool) -> bool {
         paint_underline(ui.painter(), rect);
     }
     ui.add_space(ITEM_SPACING_POINTS / 2.0);
-    ui.label(small_muted_points(text(&SHARE)));
+    ui.label(small_muted(text(&SHARE)));
     ui.horizontal(|ui| {
         let copy = ui.button(text(&COPY));
         focus::scroll_into_view(&copy);
@@ -373,7 +373,7 @@ fn seat_row(
                     SeatKind::Ai => {
                         team_swatch(ui, looks, seat.colour, weight);
                         ui.label(display_name(&seat.name, slot));
-                        ui.label(small_muted_points(text(&AI_MARK)));
+                        ui.label(small_muted(text(&AI_MARK)));
                     }
                     SeatKind::Person => {
                         team_swatch(ui, looks, seat.colour, weight);
@@ -381,7 +381,7 @@ fn seat_row(
                     }
                 }
                 if seat.slot == 0 && lobby.mode == PlayMode::Online {
-                    ui.label(small_muted_points(text(&HOST)));
+                    ui.label(small_muted(text(&HOST)));
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if seat.kind == SeatKind::Ai && hosts_online(lobby) {
@@ -664,7 +664,7 @@ fn starting_lp(ui: &mut Ui, lp: u16, host: bool, stacked: bool, more: &mut More)
     }
     let field = ui
         .horizontal(|ui| {
-            let label = ui.label(small_muted_points(text(&CUSTOM_LP)));
+            let label = ui.label(small_muted(text(&CUSTOM_LP)));
             ui.add_enabled(
                 host,
                 egui::TextEdit::singleline(&mut more.custom_text)
@@ -798,7 +798,7 @@ fn setting_row(
     stacked: bool,
 ) -> Option<Step> {
     if stacked {
-        let name = ui.label(small_muted_points(text(label)));
+        let name = ui.label(small_muted(text(label)));
         let width = ui.available_width().min(SETTING_CONTROL_POINTS + 100.0);
         let step = stepper(ui, text(label), Some(name.id), value, enabled, width).1;
         ui.add_space(ITEM_SPACING_POINTS / 2.0);
@@ -1068,7 +1068,7 @@ fn bottom_row(
                     StartBlocked::SeatsNotFilled => &START_SEATS,
                     StartBlocked::NotAllReady => &START_READY,
                 };
-                ui.label(small_muted_points(text(reason)));
+                ui.label(small_muted(text(reason)));
             }
         }
         let settings = ui.button(text(&SETTINGS));

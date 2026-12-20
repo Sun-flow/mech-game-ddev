@@ -1,7 +1,7 @@
 # The number settings of the Settings screen are sliders
 
 - Date and who: 2026-12-20, written by a subagent (Fable, medium effort) for a Claude session in the project thread, with a second reading by a subagent (Opus, high effort)
-- PR and branch: not opened yet, `claude/project-thread-56qx1i`
+- PR and branch: https://github.com/Sun-flow/mech-game-ddev/pull/163, `claude/project-thread-56qx1i`
 - Input: treemom's note on Q396 and her choice "Sliders as shown" on a card, after a mockup ([decision note](../decisions/2026-12-20-number-settings-sliders.md); Q412, A183)
 - Changed:
   - `SPECS.md` 10.9 (Contents and Controls) and the Interface scale row of 12.11, in a commit before the code; `SPECS-decisions.md` A183
