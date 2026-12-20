@@ -628,6 +628,7 @@ fn section_10_5_the_screens_texts() {
         "Berserkers",
         "Interceptors",
         "Echoes",
+        "Seeders",
         "Artillery",
         "Shields",
     ];
@@ -657,6 +658,54 @@ fn section_10_5_the_screens_texts() {
         texts::tech_effect(Tech::IncendiaryRounds),
         "Each hit has a 30% chance to set the unit burning: 20 damage a second for 3 s."
     );
+    // Section 12.3, techs 35 to 39: the Seeder's five (A159).
+    for (tech, name, effect) in [
+        (
+            Tech::IncendiaryCanisters,
+            "Incendiary Canisters",
+            "Its ground burns: a unit standing on it loses 40 HP a second, ignoring armour.",
+        ),
+        (
+            Tech::CryoCanisters,
+            "Cryo Canisters",
+            "Its ground freezes: a unit that has stood on it for 1.5 seconds is frozen for 0.75 seconds.",
+        ),
+        (
+            Tech::TwinLaunch,
+            "Twin Launch",
+            "Each launch fires a second canister at a second enemy in range.",
+        ),
+        (
+            Tech::WideCanisters,
+            "Wide Canisters",
+            "Splash radius +10, so its ground is wider.",
+        ),
+        (
+            Tech::LingeringGround,
+            "Lingering Ground",
+            "Its ground lasts 2 seconds longer.",
+        ),
+    ] {
+        assert_eq!(texts::tech_name(tech), name);
+        assert_eq!(texts::tech_effect(tech), effect);
+    }
+    // R8.1: each further level of Wide Canisters adds 5 and of Lingering
+    // Ground 30 ticks, a second.
+    assert_eq!(
+        texts::tech_level_effect(Tech::WideCanisters, 2),
+        "Splash radius +5."
+    );
+    assert_eq!(
+        texts::tech_level_effect(Tech::LingeringGround, 3),
+        "Its ground lasts 1 second longer."
+    );
+    // Section 10.5, "Icons": Wide Canisters changes the splash radius, and
+    // Lingering Ground, a behaviour tech with levels, shows two letters.
+    assert_eq!(
+        icons::tech_stat(Tech::WideCanisters),
+        Some(icons::Stat::Splash)
+    );
+    assert_eq!(texts::tech_letters(Tech::LingeringGround), Some("LG"));
     // Q126, Q151: the two sentences no edit can lead to any more are gone.
     for gone in [
         "You need a pack of this kind",
@@ -666,9 +715,9 @@ fn section_10_5_the_screens_texts() {
     }
     // The names of packs and kinds are the base's part of the table, which
     // every screen shares; the screen's own part holds the rest.
-    // 67 texts that stand alone, three numerals, a name and an effect per
-    // tech, 11 effects of a later level and 20 pairs of letters.
-    assert_eq!(TEXT.len(), 67 + 3 + 2 * 34 + 11 + 20);
+    // 68 texts that stand alone, three numerals, a name and an effect per
+    // tech, 13 effects of a later level and 24 pairs of letters.
+    assert_eq!(TEXT.len(), 68 + 3 + 2 * 39 + 13 + 24);
     for name in crate::base::pieces::PACK_NAMES
         .iter()
         .chain(&crate::base::pieces::KIND_NAMES)
@@ -3319,6 +3368,69 @@ fn q294_attacks_per_second_reads_1_0_in_the_panel_and_the_stat_block() {
         "{painted:?}"
     );
     assert!(!painted.iter().any(|text| text.words == "1"));
+}
+
+/// Section 10.5 (A159): "A kind whose damage is 0, the Seeder, shows a
+/// dash, "-", where its damage would stand and where its DPS would, here
+/// and in the shop's stat block"; every other kind's damage is its number.
+#[test]
+fn a159_the_seeders_damage_is_a_dash_in_the_info_box_and_the_stat_block() {
+    let damage = |lines: &[info_box::StatLine]| {
+        lines
+            .iter()
+            .find(|line| line.name == "Damage")
+            .map(|line| (line.value.clone(), line.base.clone()))
+    };
+    for level in [1, 2, 3] {
+        let seeder = info_box::box_stats(UnitKind::Seeder, &[Tech::WideCanisters], level);
+        assert_eq!(damage(&seeder), Some(("-".to_string(), None)), "{level}");
+    }
+    // Its DPS is a dash too, with no gain of a level; its other stats are
+    // numbers, the splash radius its ground's.
+    let seeder = info_box::box_stats(UnitKind::Seeder, &[], 1);
+    for line in seeder.iter().filter(|line| line.value == "-") {
+        assert_eq!((line.base.as_ref(), line.gain.as_ref()), (None, None));
+    }
+    for (name, value) in [
+        ("DPS", "-"),
+        ("HP", "900"),
+        ("Range", "220"),
+        ("Splash radius", "40"),
+        ("Projectile speed", "250"),
+    ] {
+        assert!(
+            seeder
+                .iter()
+                .any(|line| line.name == name && line.value == value),
+            "{name} {value}"
+        );
+    }
+    for kind in UnitKind::ALL {
+        if kind != UnitKind::Seeder {
+            let lines = info_box::stat_lines(kind, &[], 1);
+            assert_ne!(
+                damage(&lines).map(|(value, _)| value),
+                Some("-".to_string())
+            );
+        }
+    }
+    assert!(TEXT.contains(&texts::NO_DAMAGE));
+
+    // On screen: the info box of a pack of Seeders bought this round.
+    let harness = started(|driver| {
+        driver.edit(buy(UnitKind::Seeder));
+        driver.screen.selection = vec![FIRST_NEW];
+    });
+    assert!(harness.query_all_by_label("Damage").count() >= 1);
+    // Its damage and its DPS.
+    assert_eq!(harness.query_all_by_label("-").count(), 2);
+
+    // The shop's stat block, which is painted, not built of labels.
+    let mut harness = started(|_| {});
+    harness.get_by_label("Seeders").hover();
+    harness.run_ok();
+    let painted = painted_texts(&harness);
+    assert!(painted.iter().any(|text| text.words == "-"), "{painted:?}");
 }
 
 /// Section 10.5 with 10.1, "Times" (Q300): the build timer in the top bar

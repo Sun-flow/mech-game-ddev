@@ -214,6 +214,9 @@ pub(super) fn unit(id: UnitId, kind: UnitKind, pos: [f32; 2]) -> Unit {
         poison_by: UnitId::NONE,
         burn_ticks: 0,
         burn_by: UnitId::NONE,
+        fire_ticks: 0,
+        frost_ticks: 0,
+        frozen_ticks: 0,
     }
 }
 
@@ -243,6 +246,7 @@ pub(super) fn battle(mut units: Vec<Unit>) -> BattleState {
         units,
         projectiles: Vec::new(),
         delayed_blasts: Vec::new(),
+        grounds: Vec::new(),
         fields: Vec::new(),
         longest_battle_ticks: 2_700,
     }

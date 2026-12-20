@@ -26,7 +26,7 @@ pub struct RoundPlan {
 /// One pack of a round plan (R8.21).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct PlannedPack {
-    /// The kind's number, 0 to 13 when valid.
+    /// The kind's number, 0 to 14 when valid.
     pub kind: u8,
     /// The centre of the pack.
     pub centre: Vec2,
@@ -39,9 +39,9 @@ pub struct PlannedPack {
 /// One tech purchase of a round plan (R8.21).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct PlannedTech {
-    /// The number of the kind it is bought for, 0 to 13 when valid.
+    /// The number of the kind it is bought for, 0 to 14 when valid.
     pub kind: u8,
-    /// The tech's number from section 12.3, 1 to 34 when valid.
+    /// The tech's number from section 12.3, 1 to 39 when valid.
     pub tech: u8,
 }
 
@@ -63,7 +63,7 @@ pub struct PlanError {
 pub enum PlanFault {
     /// R8.22 step 1: more than 3 packs.
     PackCount,
-    /// R8.22 step 1: a kind that is not one of the 14, or is banned.
+    /// R8.22 step 1: a kind that is not one of the 15, or is banned.
     Kind,
     /// R8.22 step 2: a first unit ID with the wrong slot or a counter outside
     /// its range.
@@ -1082,7 +1082,7 @@ mod tests {
     fn r8_24_an_earlier_entry_with_an_unknown_kind_has_no_box() {
         let state = open_duel(0);
         let mut unknown = sniper(1, point(400, 480));
-        unknown.kind = 14;
+        unknown.kind = 15;
         assert_eq!(
             check_placement(
                 &state,
@@ -1148,15 +1148,15 @@ mod tests {
     }
 
     #[test]
-    fn r8_22_step_1_a_kind_must_be_one_of_the_14() {
-        // Kind 13, the Echoes (cost 200), is the last one.
-        let last_kind = planned_pack(UnitKind::Echo, 0, 1, point(100, 100));
-        assert_eq!(last_kind.kind, 13);
+    fn r8_22_step_1_a_kind_must_be_one_of_the_15() {
+        // Kind 14, the Seeders (cost 200), is the last one.
+        let last_kind = planned_pack(UnitKind::Seeder, 0, 1, point(100, 100));
+        assert_eq!(last_kind.kind, 14);
         assert_eq!(
             validate_plan(&open_duel(200), Slot(0), &plan(&[last_kind], &[])),
             Ok(0)
         );
-        for number in [14, 15, 200, 255] {
+        for number in [15, 16, 200, 255] {
             let mut unknown = sniper(2, point(100, 200));
             unknown.kind = number;
             assert_eq!(
@@ -1492,9 +1492,9 @@ mod tests {
     }
 
     #[test]
-    fn r8_22_step_4_a_tech_number_must_be_one_of_the_34() {
+    fn r8_22_step_4_a_tech_number_must_be_one_of_the_39() {
         let state = duel_with_strikers(1_000);
-        for number in [0, 35, 255] {
+        for number in [0, 40, 255] {
             let unknown = PlannedTech {
                 kind: UnitKind::Striker as u8,
                 tech: number,
@@ -1519,8 +1519,8 @@ mod tests {
             validate_plan(&state, Slot(0), &plan(&[], &[on_strikers])),
             rejected(PlanFault::Tech(TechFault::NotForKind), Some(0))
         );
-        // Tech 33, Toxin, is for Rangers and tech 34, Incendiary Rounds, the
-        // last one, for Skirmishers (A152); neither is for the other, and
+        // Tech 33, Toxin, is for Rangers and tech 34, Incendiary Rounds, for
+        // Skirmishers (A152); neither is for the other, and
         // each has one level.
         let rangers = planned_pack(UnitKind::Ranger, 0, 4, point(100, 100));
         let skirmishers = planned_pack(UnitKind::Skirmisher, 0, 4, point(100, 100));
@@ -1552,6 +1552,53 @@ mod tests {
     }
 
     #[test]
+    fn r8_22_step_4_the_seeders_five_techs_are_35_to_39_and_for_seeders_only() {
+        let own = [
+            Tech::IncendiaryCanisters,
+            Tech::CryoCanisters,
+            Tech::TwinLaunch,
+            Tech::WideCanisters,
+            Tech::LingeringGround,
+        ];
+        let numbers: Vec<u8> = own.iter().map(|tech| *tech as u8).collect();
+        assert_eq!(numbers, [35, 36, 37, 38, 39]);
+        let seeders = planned_pack(UnitKind::Seeder, 0, 4, point(100, 100));
+        let left = |techs: &[PlannedTech]| {
+            validate_plan(
+                &duel_with_strikers(10_000),
+                Slot(0),
+                &plan(&[seeders], techs),
+            )
+        };
+        for tech in own {
+            let buy = planned_tech(UnitKind::Seeder, tech);
+            assert_eq!(left(&[buy]), Ok(10_000 - 200 - 200), "{tech:?}");
+            // Wide Canisters and Lingering Ground have three levels, the
+            // second a behaviour tech (R8.1); the other three have one.
+            let has_levels = matches!(tech, Tech::WideCanisters | Tech::LingeringGround);
+            let twice = if has_levels {
+                Ok(10_000 - 200 - 200 - 400)
+            } else {
+                rejected(PlanFault::Tech(TechFault::AlreadyOwned), Some(1))
+            };
+            assert_eq!(left(&[buy, buy]), twice, "{tech:?}");
+            if has_levels {
+                assert_eq!(left(&[buy; 3]), Ok(10_000 - 200 - 200 - 400 - 600));
+                assert_eq!(
+                    left(&[buy; 4]),
+                    rejected(PlanFault::Tech(TechFault::AlreadyOwned), Some(3))
+                );
+            }
+            let on_strikers = planned_tech(UnitKind::Striker, tech);
+            assert_eq!(
+                left(&[on_strikers]),
+                rejected(PlanFault::Tech(TechFault::NotForKind), Some(0)),
+                "{tech:?}"
+            );
+        }
+    }
+
+    #[test]
     fn r8_22_step_4_a_tech_must_apply_to_the_kind() {
         // Overdrive is not a Striker tech (section 12.3); Rapid Fire is.
         let state = duel_with_strikers(1_000);
@@ -1570,7 +1617,7 @@ mod tests {
     #[test]
     fn r8_22_step_4_a_tech_for_an_unknown_kind_applies_to_nothing() {
         let state = duel_with_strikers(1_000);
-        for number in [14, 255] {
+        for number in [15, 255] {
             let tech = PlannedTech {
                 kind: number,
                 tech: Tech::ArmourBoost as u8,
@@ -1661,8 +1708,8 @@ mod tests {
                 );
             }
         }
-        // 50 pairs of a kind and a tech with levels (section 12.3).
-        assert_eq!(seen, 50);
+        // 55 pairs of a kind and a tech with levels (section 12.3).
+        assert_eq!(seen, 55);
     }
 
     #[test]
@@ -2208,7 +2255,7 @@ mod tests {
         let with_packs = |packs: &[PlannedPack]| plan(packs, &good.techs);
         let with_techs = |techs: &[PlannedTech]| plan(&good.packs, techs);
         let mut unknown_kind = good.packs[1];
-        unknown_kind.kind = 14;
+        unknown_kind.kind = 15;
         let mut wrong_owner = good.packs[1];
         wrong_owner.first_unit_id = UnitId(0x0100_001E);
         let mut on_the_strikers = good.packs[1];

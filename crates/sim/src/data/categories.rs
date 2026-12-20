@@ -10,7 +10,7 @@ pub enum Category {
     Frontline,
     /// Striker, Ranger, Artillery, Sniper, Echo.
     Ranged,
-    /// Shield, Interceptor.
+    /// Shield, Interceptor, Seeder.
     Support,
     /// Chaff, Skirmisher, Scout, Berserker.
     Swarm,
@@ -25,7 +25,7 @@ pub fn category(kind: UnitKind) -> Category {
         | UnitKind::Artillery
         | UnitKind::Sniper
         | UnitKind::Echo => Category::Ranged,
-        UnitKind::Shield | UnitKind::Interceptor => Category::Support,
+        UnitKind::Shield | UnitKind::Interceptor | UnitKind::Seeder => Category::Support,
         UnitKind::Chaff | UnitKind::Skirmisher | UnitKind::Scout | UnitKind::Berserker => {
             Category::Swarm
         }
@@ -53,6 +53,7 @@ mod tests {
             (UnitKind::Shield, Category::Support),
             (UnitKind::Interceptor, Category::Support),
             (UnitKind::Echo, Category::Ranged),
+            (UnitKind::Seeder, Category::Support),
         ];
         for (kind, category_expected) in expected {
             assert_eq!(category(kind), category_expected, "{kind:?}");
@@ -60,7 +61,7 @@ mod tests {
     }
 
     #[test]
-    fn category_sizes_are_three_five_two_four() {
+    fn category_sizes_are_three_five_three_four() {
         let count = |wanted: Category| {
             UnitKind::ALL
                 .iter()
@@ -69,7 +70,7 @@ mod tests {
         };
         assert_eq!(count(Category::Frontline), 3);
         assert_eq!(count(Category::Ranged), 5);
-        assert_eq!(count(Category::Support), 2);
+        assert_eq!(count(Category::Support), 3);
         assert_eq!(count(Category::Swarm), 4);
     }
 }

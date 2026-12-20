@@ -21,8 +21,9 @@ fn unit_kinds_are_numbered_in_the_order_of_section_12_1() {
         (UnitKind::Shield, 11),
         (UnitKind::Interceptor, 12),
         (UnitKind::Echo, 13),
+        (UnitKind::Seeder, 14),
     ];
-    assert_eq!(UnitKind::COUNT, 14);
+    assert_eq!(UnitKind::COUNT, 15);
     assert_eq!(table.len(), UnitKind::COUNT);
     for (index, (kind, number)) in table.into_iter().enumerate() {
         assert_eq!(kind as u8, number, "{kind:?}");
@@ -67,8 +68,13 @@ fn techs_are_numbered_as_in_section_12_3() {
         (Tech::Aftershock, 32),
         (Tech::Toxin, 33),
         (Tech::IncendiaryRounds, 34),
+        (Tech::IncendiaryCanisters, 35),
+        (Tech::CryoCanisters, 36),
+        (Tech::TwinLaunch, 37),
+        (Tech::WideCanisters, 38),
+        (Tech::LingeringGround, 39),
     ];
-    assert_eq!(Tech::COUNT, 34);
+    assert_eq!(Tech::COUNT, 39);
     assert_eq!(table.len(), Tech::COUNT);
     for (index, (tech, number)) in table.into_iter().enumerate() {
         assert_eq!(tech as u8, number, "{tech:?}");
@@ -94,6 +100,7 @@ fn unit_kinds_have_the_lower_case_names_of_section_12_1() {
         "shield",
         "interceptor",
         "echo",
+        "seeder",
     ];
     assert_eq!(UnitKind::NAMES, names);
     assert_eq!(UnitKind::NAMES[UnitKind::Chaff as usize], "chaff");
@@ -140,6 +147,11 @@ fn techs_have_the_identifiers_of_section_12_3() {
         "aftershock",
         "toxin",
         "incendiary_rounds",
+        "incendiary_canisters",
+        "cryo_canisters",
+        "twin_launch",
+        "wide_canisters",
+        "lingering_ground",
     ];
     assert_eq!(Tech::IDENTIFIERS, identifiers);
     assert_eq!(

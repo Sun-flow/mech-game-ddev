@@ -136,11 +136,11 @@ fn section_9_3_the_armies_add_up() {
     assert_eq!(DUEL_2000_ARMY.iter().map(|(_, n)| n).sum::<u32>(), 1_000);
     assert_eq!(FFA_5000_ARMY.iter().map(|(_, n)| n).sum::<u32>(), 625);
     // Section 9.3 lists the 13 kinds of the first milestone: every kind but
-    // the Echo, which the armies of the benchmark do not field (section
+    // the Echo and the Seeder, which the armies of the benchmark do not field (section
     // 17.11 keeps them as they are).
     let first_milestone: BTreeSet<UnitKind> = UnitKind::ALL
         .into_iter()
-        .filter(|kind| *kind != UnitKind::Echo)
+        .filter(|kind| *kind != UnitKind::Echo && *kind != UnitKind::Seeder)
         .collect();
     let kinds: BTreeSet<UnitKind> = DUEL_2000_ARMY.iter().map(|(k, _)| *k).collect();
     assert_eq!(kinds, first_milestone);

@@ -417,7 +417,8 @@ Every position, distance, speed, HP value, damage value and cooldown is an `Fx`:
 - **R6.22 One generator.** The battle state holds one generator: xoshiro256++, four `u64` words `s0..s3`.
   Every random number that affects the outcome comes from it (HR10).
   In the first milestone the only use is the Evasion roll (rule R8.8).
-  The third milestone adds the rolls of Toxin and Incendiary Rounds (R8.8; A152).
+  The third milestone adds the rolls of Toxin and Incendiary Rounds (R8.8; A152) and the Seeder's pick of the unit its canister is fired at (R17.17 in section 8.5; A159).
+  The Seeder's pick uses a next value whole, not a chance roll: index = (next value) % (the number of units to pick from).
   All arithmetic below wraps at 64 bits.
 - **R6.23 Seeding.** The generator is seeded from the 64-bit round seed (rule R7.9) with SplitMix64: set z to the seed; four times, do `z += 0x9E3779B97F4A7C15`, then `x = z`, `x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9`, `x = (x ^ (x >> 27)) * 0x94D049BB133111EB`, and output `x ^ (x >> 31)`.
   The four outputs are `s0`, `s1`, `s2`, `s3`.
@@ -446,10 +447,10 @@ Its fields, in digest order:
 | 4 | `spawn_count` | 8 x `u32` | Per slot, how many units were spawned in this battle |
 | 5 | `arena_width`, `arena_height` | 2 x `Fx` | From the layout (section 12.5) |
 | 6 | `walls` | list | Each wall: centre x, centre y, half width, half height (`Fx` each), in layout order |
-| 7 | `players` | list | Per player in the battle (every player who is not out, R8.14), in slot order: `slot` (`u8`), `team` (`u8`), then the effective stats of each of the 14 kinds in table order (rule R8.1), then the tech levels of each of the 14 kinds |
+| 7 | `players` | list | Per player in the battle (every player who is not out, R8.14), in slot order: `slot` (`u8`), `team` (`u8`), then the effective stats of each of the 15 kinds in table order (rule R8.1), then the tech levels of each of the 15 kinds |
 
 Effective stats of one kind, in this order, all `Fx`: maximum HP, damage, attack range, minimum range, attacks per second, projectile speed per tick, move speed per tick, radius, armour, splash radius, barrier radius, barrier HP.
-The tech levels of a kind are 34 `u8`, one per tech of section 12.3 in table order, stat techs and behaviour techs alike: how many times the player owns that tech for that kind, which is its level (R8.1), and 0 for a tech not owned (A150).
+The tech levels of a kind are 39 `u8`, one per tech of section 12.3 in table order, stat techs and behaviour techs alike: how many times the player owns that tech for that kind, which is its level (R8.1), and 0 for a tech not owned (A150).
 A tech without levels is at 0 or 1, and a behaviour tech applies when its level is 1.
 The header keeps each player's effective stats per kind at level 1; a unit's maximum HP, damage and armour are those of its `level` (R17.7).
 The battle also holds the match's longest battle in ticks (R8.15), which is not one of its fields above: it is in no canonical bytes and no digest, as every client takes it from the same lobby settings; a battle stopped at another limit ends on another tick, which its `last` digest shows (A142).
@@ -462,7 +463,7 @@ Dead units stay in the list until the battle ends.
 | 1 | `id` | `u32` | Rule R6.19 |
 | 2 | `owner` | `u8` | Slot |
 | 3 | `team` | `u8` | |
-| 4 | `kind` | `u8` | 0 to 13 in the order of section 12.1 |
+| 4 | `kind` | `u8` | 0 to 14 in the order of section 12.1 |
 | 5 | `pack_id` | `u32` | The placed pack it came from; for a spawned unit, the pack of the unit that spawned it |
 | 6 | `alive` | `u8` | 1 or 0 |
 | 7 | `pos` | 2 x `Fx` | x, y |
@@ -488,6 +489,9 @@ Dead units stay in the list until the battle ends.
 | 27 | `poison_by` | `u32` | ID of the unit whose shot gave the newest stack, or 0 |
 | 28 | `burn_ticks` | `u16` | Remaining time of its burn |
 | 29 | `burn_by` | `u32` | ID of the unit whose shot set it burning last, or 0 |
+| 30 | `fire_ticks` | `u16` | Ticks it has stood on burning ground since that ground last damaged it, 0 to 14 (R17.19; A159) |
+| 31 | `frost_ticks` | `u16` | Ticks it has stood on freezing ground towards the next freeze, 0 to 44 (R17.19) |
+| 32 | `frozen_ticks` | `u16` | Remaining ticks of being frozen (R17.20) |
 
 **Projectiles**, a list in ascending ID order.
 A projectile is removed from the list when it dies.
@@ -523,6 +527,20 @@ A delayed blast is removed from the list when it goes off.
 | 6 | `splash_radius` | `Fx` | |
 | 7 | `slows` | `u8` | 1 or 0 |
 
+**Grounds**, a list in the order they were created (R17.18; A159).
+A ground is a Seeder's canister from the moment it is fired: it flies while its `delay` is above 0 and lies after that, and it is removed from the list when its time is over.
+
+| # | Field | Type | Meaning |
+| --- | --- | --- | --- |
+| 1 | `team` | `u8` | The team of the Seeder that fired the canister |
+| 2 | `attacker` | `u32` | Unit ID of that Seeder |
+| 3 | `pos` | 2 x `Fx` | Where the canister lands: the position of the unit picked, as it was when the canister was created |
+| 4 | `radius` | `Fx` | The Seeder's splash radius |
+| 5 | `delay` | `u16` | Ticks until the canister lands; the ground lies when this is 0 |
+| 6 | `ticks_left` | `u16` | Ticks the ground lies, or has left to lie |
+| 7 | `burns` | `u8` | 1 or 0: Incendiary Canisters |
+| 8 | `freezes` | `u8` | 1 or 0: Cryo Canisters |
+
 **Distance fields**, a list with one item per team that has a player in the match, in ascending team order (rule R8.2).
 Each item is the team ID (`u8`) followed by the list of that field's cells in row order (row 0 first, each row from column 0; the count is rows x columns), each cell being `dist` (`u16`) then `label` (`u32`).
 
@@ -538,11 +556,12 @@ The steps run in this order; the rule for each is in section 8.
 2. **Targets.** Every living unit chooses its target (R8.3).
 3. **Movement.** Every living unit's new position is computed from one snapshot of all positions: its own move, the pushes of separation, then walls and bounds.
    Then the holding counter is updated (R8.4 to R8.6).
-4. **Timers.** Every living unit's cooldown and Expendable timer count down; then its poison and its burn count down and do their damage (R8.11).
+4. **Timers.** Every living unit's cooldown and Expendable timer count down; then its poison and its burn count down and do their damage (R8.11); then the grounds it stands on slow, burn and freeze it (R17.19).
 5. **Interception.** Interceptors shoot down rockets (R8.7).
-6. **Attacks.** Units attack: melee damage lands now, ranged attacks create projectiles (R8.11).
+6. **Attacks.** Units attack: melee damage lands now, ranged attacks create projectiles (R8.11), and a Seeder's launch creates grounds (R17.17).
 7. **Projectiles.** Every projectile, including those created in step 6, moves and is tested for hits (R8.8, R8.9).
    Then every delayed blast that existed before this step counts down, and goes off at 0 (R8.8).
+   Then every ground counts down: its `delay` while its canister flies, its `ticks_left` once it lies (R17.18).
 8. **Kill effects.** The deaths of this tick are processed in the order they happened (R8.10).
 9. **End.** `state.tick` becomes T + 1.
    The battle is over if rule R8.15 says so.
@@ -654,7 +673,7 @@ During a battle the network carries only digests, chat, speed choices and keep-a
 
 The `plan` of a `Reveal` is the postcard encoding of a `RoundPlan` (R8.21: `packs` as a list of `kind` `u8`, `x` `i32`, `y` `i32`, `rotated` yes/no, `first_unit_id` `u32`; then `techs` as a list of `kind` `u8`, `tech` `u8` with the tech's number from section 12.3; then `levels` as a list of `u32`, each a pack's `first_unit_id`) in a build phase, or of a ban list (a list of kind numbers as `u8`) in the ban phase.
 `x` and `y` are the raw `Fx` values of the pack's centre.
-Kind numbers are 0 to 13 in the order of section 12.1.
+Kind numbers are 0 to 14 in the order of section 12.1, and tech numbers 1 to 39 (section 12.3).
 Bytes left over after decoding a `plan` make it an invalid plan (R7.11).
 
 The ban phase uses `round` 0 and `attempt` 0 in `Phase`, `Commit` and `Reveal`.
@@ -911,7 +930,7 @@ Geometry follows section 6.2 exactly.
 
 - **R8.1 Effective stats.** A unit's stats are its kind's row in section 12.1 with its owner's techs for that kind applied, in the order the player bought them (domain rule 9).
   Nothing else changes stats.
-  Eleven of the stat techs have **levels**: a player can own each up to three times for a kind, and the second and the third purchase are its levels 2 and 3 (Q349, A150).
+  Twelve of the stat techs and one behaviour tech, Lingering Ground, have **levels**: a player can own each up to three times for a kind, and the second and the third purchase are its levels 2 and 3 (Q349, A150).
   Every other tech, stat or behaviour, has one level.
   Each purchase is applied at its place in the purchase order: the first purchase of a tech for a kind makes the change of its "Level 1" column, each later one the change of its "Levels 2 and 3, each" column.
   The stat techs do exactly this:
@@ -932,13 +951,17 @@ Geometry follows section 6.2 exactly.
   | Blast Radius | splash radius + 25 | splash radius + 12.5 |
   | Fortify | maximum HP + 250, armour + 15 | maximum HP + 125, armour + 7.5 |
   | Fortress Mode | barrier HP + 1,500, move speed = 0 | none: one level |
+  | Wide Canisters | splash radius + 10 | splash radius + 5 |
 
+  Lingering Ground is a behaviour tech with levels, the one exception to the rule that only the techs that change a stat have them: the time a ground lasts is not a stat of section 12.1 (A159).
+  Its first level adds 60 ticks to the time a ground of its owner's Seeders lies and each later level 30, read from its level when a canister is created (R17.18).
   The decimals of this table are converted by R6.7 and the fractions applied by R6.10, each level on the result of the purchases before it: a Striker's Hardened Frame gives 600 x 6/5 = 720, then 720 x 11/10 = 792, then 792 x 11/10 = 871.2.
   After the techs: move speed per tick = move speed / 30 and projectile speed per tick = projectile speed / 30 (R6.11, dividing by the whole number 30).
   A unit starts a battle with HP = maximum HP and barrier HP = its barrier HP stat.
   Techs are applied as owned, without checking again that each applies to the kind or has that many levels: R8.22 step 4 has refused any other plan.
 - A kind is **melee** when its projectile is "none" (domain rule 10); otherwise it is **ranged**.
   A ranged kind whose projectile is "instant" (the Sniper) creates no projectile: its attack lands at once (R8.11 sub-step 4; A146).
+  A ranged kind whose projectile is "canister" (the Seeder) creates no projectile either: its launch creates grounds (R17.17, R17.18; A159).
 - A unit **has a barrier** while it is alive and its `barrier_hp` is above 0.
   Shields have one from the start; Sentinels have one with the Barrier tech.
 
@@ -986,6 +1009,8 @@ Geometry follows section 6.2 exactly.
      If there are no candidates and u's old target is still alive, u keeps it.
   4. **Fall back to the field.** If u still has no living target, its target is the `label` of its cell in its team's field if that unit is alive, and otherwise 0.
 - The search in step 3 must use the uniform grid of R8.4, so its cost depends on the units nearby, not on all units (HR4).
+- A Seeder chooses and holds a target by R8.3 as every unit does, and walks by it (R8.4); the unit its canister is fired at is picked at random from the enemies in its range when it launches, and need not be its target (R17.17 in section 8.5; A159).
+  A frozen unit (R17.20) chooses its target as any other.
 - **R17.16 First targets (A153).** `sim` gives a function that takes what R8.14 takes and returns, for every unit, the target it holds after step 2 of the first tick (R8.3), without advancing the battle; it draws no random number.
   The Build screen calls it with the packs it shows: every player's packs of earlier rounds, with the techs and levels they had in the last battle, and the local player's draft plan with their techs and levels as they stand (section 10.5).
   It is worked out again after an edit of the draft plan, at most once a frame.
@@ -996,6 +1021,7 @@ Geometry follows section 6.2 exactly.
 - **R8.4 Movement.** Positions are read from a snapshot taken at the start of step 3 and written to a new set, so the order in which units move cannot matter.
   For each living unit u with snapshot position p:
   1. **Speed.** v = u's move speed per tick.
+     If u is frozen (`frozen_ticks` above 0, R17.20), v = 0 for this tick, also for a Berserker with Unstoppable; the rest of this sub-step still runs, so its `slow_ticks` count down.
      If u is a Berserker whose owner has Unstoppable and `hp x 2 < maximum HP`, then v = v x 6/5 and slow is ignored.
      Otherwise, if `slow_ticks > 0`, v = v x 1/2.
      Then, if `slow_ticks > 0`, it decreases by 1.
@@ -1021,12 +1047,13 @@ Geometry follows section 6.2 exactly.
      After step 4 the centre is never inside a wall, and this step matters only for a unit whose radius is larger than the blocked cells are wide.
   6. **Bounds.** Clamp x to [radius, arena width - radius] and y to [radius, arena height - radius].
      Where the limits would cross (a radius wider than half the arena, which no kind has), the upper limit wins.
-- A unit whose speed v after step 1 is 0 (Fortress Mode) has no wish but is still pushed by steps 3 to 6.
+- A unit whose speed v after step 1 is 0 (Fortress Mode, or a frozen unit) has no wish but is still pushed by steps 3 to 6.
 - **Uniform grid.** Neighbour lookups (separation, target search, splash, auras) use a uniform grid rebuilt each tick by a counting sort of the units in ID order.
   The cell size is an implementation value (50 to start with) and must not change any result: every rule above is defined by distances, not by cells, so when and how often it is rebuilt within a tick (step 2 reads positions from before the move, steps 5 to 8 from after it, and step 8 adds units) is the implementation's choice.
   No step of the tick may compare every unit with every other unit (HR4).
   The grid holds living units only, answers for the positions at its last rebuild and leaves out a unit that has died since; a lookup with a negative radius finds nothing, and a position outside the arena counts in the nearest edge cell.
 - **R8.5 Slow.** Slow Shells sets the `slow_ticks` of every unit the shell or the pulse hits, directly or by splash, and of every unit a delayed blast of such a pulse damages, to 60 (R8.8; it does not add up).
+  A ground slows too: each tick a unit stands on a ground that lies, its `slow_ticks` becomes at least 2 (R17.19; A159).
   A slowed unit moves at half speed (R8.4 step 1).
   Slow changes nothing else.
 - **R8.6 Holding position and Entrench.** Every unit has an `anchor`, the spot where it settled; at the start of a battle it is the unit's position.
@@ -1059,7 +1086,9 @@ Geometry follows section 6.2 exactly.
     So a stack of poison removes 2% of maximum HP a second for 4 seconds from the newest stack, in eight parts (a Sentinel of 2,200 HP with five stacks loses 110 each 15 ticks, 220 a second), and a burn 20 a second for 3 seconds, in six parts of 10; a new burn starts the time again and does not stack.
     The damage is R8.12's: it counts for the statistics of the unit named, alive or not, and a death goes to this tick's death list with that unit as the killer, for step 8.
     A unit that dies of poison keeps its `burn_ticks` as they were; `poison_by` and `burn_by` stay as they were when the time has run out.
+    **Grounds (A159).** Then, for the same unit if it is still alive, the grounds it stands on act on it (R17.19).
   - Step 6 of the tick: first make the list of attackers: every living unit u, in ID order, with `cooldown <= 0`, a living target t, distance d to t with minimum range <= d <= attack range (R6.12), and line of sight to t (R8.13), both taken from the positions after this tick's movement; an Interceptor that shot down a rocket in step 5 of this tick is not in the list.
+    A frozen unit (R17.20) is not in the list, and a Seeder is in it by the test of R17.17, not by this one.
     Dual Weapon is the exception: a living Interceptor whose owner has it and that shot down a rocket in step 5 is in the list if it has a living target at such a distance and in line of sight, whatever its cooldown, and sub-step 1 is skipped for it, because the interception already spent its cooldown.
     An attack needs both: a unit in range of a target it cannot see does not attack, melee included, and keeps its cooldown; the movement rule (R8.4) walks it round the wall instead.
     A wall can still stop a shot whose target moved behind it after it was fired (R8.8).
@@ -1083,8 +1112,17 @@ Geometry follows section 6.2 exactly.
        Units between u and t are not touched, and no wall test is made: the attack already needed line of sight to t.
        The `Shot` event (R6.6) ends at t's position, or at the centre of the barrier unit that absorbed it.
   - If t died earlier in this step, a melee attack does nothing further after sub-step 2 (the cooldown is still spent, and so is a Charge that sub-step 2 used).
+- **R17.17 The launch (A159, Q358).** A Seeder moves and holds a target as every unit does (R8.3, R8.4).
+  It is in the list of attackers of R8.11 when its `cooldown` is 0 or below and the list C is not empty: C is every living enemy at a distance from it of at least its minimum range and at most its attack range, to which it has line of sight (R8.13), in ID order; its own target need not be in C.
+  Its attack spends the cooldown as sub-step 1 says, then picks one unit of C at random: index (next value of the battle's generator, R6.24) % (the length of C) (treemom: "a random enemy in range, rather than just specifically the closest one").
+  A canister is created for that unit (R17.18).
+  With Twin Launch, if C holds another unit, a second is picked the same way from C without the first, and a second canister is created for it.
+  A Seeder's attack damages nothing, so sub-steps 2 to 4 of R8.11 do not apply to it.
+  This is the second use of the generator after the Evasion roll (R6.22), and the status rolls of R8.8 are the third.
+  C is made when the list of attackers is made, with the rest of that list, so a unit of C that has died earlier in the step can still be picked, and its canister lands where it lies, as a projectile is still created for a target that has died (sub-step 4).
+  An `Attacked` event (R6.6) is emitted for each canister, with the unit picked as its target.
 - **R8.7 Interception** (step 5).
-  For each living Interceptor i in ID order with `cooldown <= 0`: find the nearest rocket of another team whose position is within i's attack range of i and in i's line of sight, which means that the segment from i's centre to the rocket's position does not touch any wall rectangle grown by 3 (the test of R8.13); lower projectile ID on a tie.
+  For each living Interceptor i in ID order with `cooldown <= 0` that is not frozen (R17.20): find the nearest rocket of another team whose position is within i's attack range of i and in i's line of sight, which means that the segment from i's centre to the rocket's position does not touch any wall rectangle grown by 3 (the test of R8.13); lower projectile ID on a tie.
   If there is one: the rocket is removed at once, `i.cooldown = i.cooldown + interval`, and i is marked as having intercepted this tick (a note that lives only until the end of step 6 and is not part of the state).
   Flak Burst (i's owner has it): every living enemy of i within the rocket's splash radius of the rocket's position takes the rocket's damage from i, in ID order, with armour applying; the credit goes to i, and the rocket's Slow Shells and Armour Pierce do not apply.
   Only a projectile whose kind is the rocket is shot down: the Echo's pulse (projectile kind 4) is not a rocket, so Interceptors leave it alone (A148).
@@ -1139,6 +1177,31 @@ Geometry follows section 6.2 exactly.
   Barriers stop projectiles and instant shots (R8.11) only; they do not affect melee attacks, splash from melee, or movement.
   An instant shot is absorbed in the same way, with its x as the projectile's `damage` and its attacker as the projectile's attacker.
   A projectile fired from inside an enemy barrier's disc is absorbed on its first tick.
+- **R17.18 Canisters and grounds (A159, Q357, Q360).** A canister is not a projectile of R8.8: nothing stops it and it hits nothing on its way.
+  It is created as a ground, an item of a list of the battle state after the delayed blasts (section 6.5), in the order created: `team` (`u8`), `attacker` (`u32`, the Seeder), `pos` (2 x `Fx`: the position of the unit picked, as it is when the canister is created), `radius` (`Fx`: the Seeder's splash radius), `delay` (`u16`: the distance from the Seeder to `pos` divided by its projectile speed per tick, rounded up, at least 1), `ticks_left` (`u16`: 60, plus 60 for the first level of Lingering Ground its owner has and 30 for each further level), `burns` and `freezes` (`u8` each: 1 when the Seeder's owner has Incendiary Canisters, or Cryo Canisters).
+  At the end of step 7 of the tick, after the delayed blasts, for each ground in list order: if `delay` is above 0 it decreases by 1, and the ground lies from the tick after it reaches 0; otherwise `ticks_left` decreases by 1 and at 0 the ground is removed.
+  A ground created in step 6 of a tick is counted in step 7 of that tick, as a projectile created in step 6 moves in it.
+  A ground that lies acts on every living unit whose centre is within `radius` of `pos` (R6.12), whichever team it is on, its owner's units included (Q357; treemom: "anything standing on top of it").
+  Every ground slows, with or without a tech, as the first effect of R17.19 says (Q360: treemom chose "Slowing ground from the start"); the two ground techs each add an effect to it.
+  Grounds do not keep a battle from ending (R8.15).
+- **R17.19 Standing on ground.** Each unit has `fire_ticks`, `frost_ticks` and `frozen_ticks` (`u16` each), 0 at the start of a battle.
+  In step 4 of the tick, for every living unit u in ID order, after the damage over time of R8.11 and only if u is still alive, with G the grounds that lie and hold u, in list order:
+  1. **Slow.** If G is not empty, u's `slow_ticks` becomes at least 2, so u moves at half speed while it stands there and for a tick after (R8.5; Unstoppable ignores it as any slow).
+  2. **Fire.** If a ground of G has `burns`: `fire_ticks` increases by 1, and when it reaches 15 it becomes 0 and u takes 20 from the `attacker` of the first such ground, ignoring armour (R8.12, with R17.21).
+     Otherwise `fire_ticks` becomes 0.
+     Standing in two burning grounds is the same as standing in one.
+  3. **Frost.** If u is still alive: if `frozen_ticks` is above 0 it decreases by 1.
+     Otherwise, if a ground of G has `freezes`: `frost_ticks` increases by 1, and when it reaches 45 it becomes 0 and `frozen_ticks` becomes 22 (treemom: "freeze can occur after 1.5 seconds, and lasts .75 seconds"; 0.75 seconds is 22.5 ticks, and treemom chose 22).
+     Otherwise `frost_ticks` becomes 0.
+  The fire of a ground and the burn of Incendiary Rounds (R8.11) are two effects with a counter each: a burning unit that stands on burning ground takes both.
+  The 20 of a burning ground is a number of section 12.4, not the Seeder's damage stat, so it is the same at every level of the Seeder's pack (R17.7).
+- **The last tick counts (treemom: "2s of ground time would cause the 1s freeze at the end, as the final tick should still reach the frozen status").** A ground with `ticks_left` = n is seen by step 4 in exactly n ticks, the last of them the tick at whose end it is removed, so a unit that stands on it for its whole time has its counters raised n times.
+  A count that needs as many ticks as the ground lasts is therefore reached on the ground's last tick: a burning ground of 60 ticks deals its fourth 20 on that tick, and a freeze that needed 60 ticks of standing would begin on it.
+  `frozen_ticks` and its count-down do not need the ground, so a freeze that begins on a ground's last tick runs its full time after the ground is gone.
+- **R17.20 Frozen.** A unit whose `frozen_ticks` is above 0 does not move in step 3 (separation and walls still move it; R8.4), is not in the list of attackers of R8.11, launches no canister and intercepts no rocket (R8.7); its timers run, it can be targeted and damaged, and its barrier still absorbs.
+- **R17.21 Damage to one's own side.** When a unit takes ground damage from a unit of its own team, itself included, the amount removed counts for the victim's `damage_soaked` only: the Seeder's `damage_dealt` and `kills` do not change, it is not added to the victim's `damagers`, and a death by it gives no experience to anyone (R17.8, with w = 0) and is not an enemy's kill for Scavenge.
+  Such a death still joins the tick's death list with the Seeder as its killer, so the victim's own Death Throes and Expendable follow (R8.10).
+  Ground damage to an enemy counts as any damage does.
 
 ### 8.7 Kill effects
 
@@ -1149,7 +1212,7 @@ Geometry follows section 6.2 exactly.
   2. **Expendable** (v is a Chaff whose owner has it): every living Chaff of the same owner within 40 of v's position gets `expendable_stacks` = min(3, stacks + 1) and `expendable_ticks` = 90.
   3. **Scavenge** (k is a Chaff whose owner has Scavenge, whether or not k is still alive when the death is processed; v is an enemy of k, and v was not killed by Death Throes): n new Chaff appear for k's owner, n being the tier of v's kind (1, 2 or 3; section 12.2).
      The i-th appears at v's position plus the i-th offset for n in section 12.7, then moved as steps 4 to 6 of R8.4 move a new position: out of a blocked cell, clear of every wall by a Chaff's radius, and inside the bounds.
-     Each gets the next spawn ID of that owner (R6.19), k's `owner`, `team` and `pack_id`, the kind Chaff with the owner's effective Chaff stats, `alive` = 1, full HP, `start_pos` and `anchor` = its position, and zero in every other field (`barrier_hp`, `target`, `cooldown`, the timers, the stacks, `charge_used`, the statistics, and the poison and burn fields).
+     Each gets the next spawn ID of that owner (R6.19), k's `owner`, `team` and `pack_id`, the kind Chaff with the owner's effective Chaff stats, `alive` = 1, full HP, `start_pos` and `anchor` = its position, and zero in every other field (`barrier_hp`, `target`, `cooldown`, the timers, the stacks, `charge_used`, the statistics, and the poison, burn and ground fields).
      They are inserted so the unit list stays in ID order, and act from the next tick.
      From the moment they appear they are living units like any other: a later death in the same step 8 can damage them (Death Throes) or give them a stack (Expendable).
 
@@ -1157,8 +1220,8 @@ Geometry follows section 6.2 exactly.
 
 - **R8.14 Creating the battle.** Input: the layout, the wall layout in use (or none), the slot, team, placed packs (from every round so far) and techs of every player who is not out, and the round seed.
   A player who is out has no units in any later battle (Q77); in a duel this never arises, because the match ends when a player is out.
-  For every placed pack, its units are created at the positions of R8.23 with the IDs of R8.22, the pack's owner, team, kind and pack ID, `alive` = 1, full HP, their barrier HP, `start_pos` and `anchor` = their position, `level` = their pack's level (R17.7), and zero in every other field (`target`, `cooldown`, the timers, the stacks, `charge_used`, the statistics, `xp_earned`, and the poison and burn fields), with `damagers` empty.
-  `spawn_count` is zero for every slot and `next_projectile_id` is 1.
+  For every placed pack, its units are created at the positions of R8.23 with the IDs of R8.22, the pack's owner, team, kind and pack ID, `alive` = 1, full HP, their barrier HP, `start_pos` and `anchor` = their position, `level` = their pack's level (R17.7), and zero in every other field (`target`, `cooldown`, the timers, the stacks, `charge_used`, the statistics, `xp_earned`, and the poison, burn and ground fields), with `damagers` empty.
+  `spawn_count` is zero for every slot and `next_projectile_id` is 1; there are no projectiles, delayed blasts or grounds.
   The unit list is sorted by ID.
   The generator is seeded (R6.23).
   Every team's distance field is built.
@@ -1177,6 +1240,7 @@ Geometry follows section 6.2 exactly.
   Dead units earn as living ones do, and a unit that assists earns whichever player owns it, so in a free-for-all two players can share one kill.
   A death by Death Throes, by Poison or by Burn (section 17.8) has the killer those rules name.
 - **R8.15 End of the battle.** After a tick, the battle is over when at most one team has a living unit and neither a projectile nor a delayed blast (R8.8) exists, or when `tick` reaches the match's longest battle (section 4.4), 2,700 ticks (90 seconds) to start, tested as that many or more.
+  Grounds do not keep a battle from ending: one may still fly or lie when it is over (R17.18).
 - **R8.16 Round result.** Count the teams with a living unit in the final state.
   - **One:** that team wins the round.
     Every player on another team loses LP equal to the sum of the unit values (section 12.2; domain rules 6 and 14) of the winner's living units.
@@ -1308,7 +1372,7 @@ It never bans a kind, never chats, locks in as soon as every human player has lo
   Place it (R8.34); if no position is found, stop (techs already bought stay in the plan).
   The AI does not check the unit-counter limit of R8.22 step 2, which no match reaches.
   - **Random builder:** pick one of the affordable packs at random.
-  - **Counter-picking builder:** the kinds belong to four categories (a data table in `sim`, which the interface also reads): frontline (Sentinel, Bruiser, Dragoon), ranged (Striker, Ranger, Artillery, Sniper, Echo), support (Shield, Interceptor), swarm (Chaff, Skirmisher, Scout, Berserker).
+  - **Counter-picking builder:** the kinds belong to four categories (a data table in `sim`, which the interface also reads): frontline (Sentinel, Bruiser, Dragoon), ranged (Striker, Ranger, Artillery, Sniper, Echo), support (Shield, Interceptor, Seeder), swarm (Chaff, Skirmisher, Scout, Berserker).
     The target shares are frontline 35, ranged 35, support 15, swarm 15.
     If the last round that counted was won by another team (a draw or a timeout does not count as lost), adjust them from the opposing army that fought it (every unit the opponents fielded at the start of that battle, counted by category, N in total): if ranged units x 5 > N x 2, then support + 15, swarm + 10, ranged - 15, frontline - 10; if frontline units x 5 > N x 2, then ranged + 15, frontline - 15; if swarm units x 5 > N x 2, then frontline + 10, ranged + 5, swarm - 15 (each adjustment applies independently).
     Then pick the category with the largest value of (share x B - 100 x gold spent on packs of that category this round; techs do not count), preferring frontline, ranged, support, swarm in that order on a tie.
@@ -1613,7 +1677,7 @@ Escape does nothing on the main menu when no panel is open.
 ### 10.4 Draft/ban
 
 **Contents.** No match top bar (section 10.1; Q194).
-The heading "Choose up to m kinds to ban", m being the bans per player (section 4.4), "Choose 1 kind to ban" when it is 1; the timer, with the warning of section 10.1 for its last 10 seconds (Q300); 14 cards in the order of section 12.2, each with the kind's shape, name (the kind's, as "Bruiser", not the pack's; Q195) and tier; a detail line for the focused card (name, its role, HP, damage, range, attacks per second, written as "1.0 attacks per second" for one attack (section 10.1; Q294), pack size and cost; the role is put together from data: the kind's category of R8.33, "Frontline", "Ranged", "Support" or "Swarm", then "melee" or its projectile's name ("instant" for the Sniper), then "splash" if it has a splash radius, "barrier" if it has one, and "shoots down rockets" for the Interceptor); "Your bans: n / m", m being the bans per player (section 4.4); Confirm bans.
+The heading "Choose up to m kinds to ban", m being the bans per player (section 4.4), "Choose 1 kind to ban" when it is 1; the timer, with the warning of section 10.1 for its last 10 seconds (Q300); 15 cards in the order of section 12.2, each with the kind's shape, name (the kind's, as "Bruiser", not the pack's; Q195) and tier; a detail line for the focused card (name, its role, HP, damage, range, attacks per second, written as "1.0 attacks per second" for one attack (section 10.1; Q294), pack size and cost; the role is put together from data: the kind's category of R8.33, "Frontline", "Ranged", "Support" or "Swarm", then "melee" or its projectile's name ("instant" for the Sniper, "canister" for the Seeder), then "splash" if it has a splash radius, "barrier" if it has one, and "shoots down rockets" for the Interceptor); "Your bans: n / m", m being the bans per player (section 4.4); Confirm bans.
 
 **States.**
 - Choosing: a card toggles between normal and banned (a cross and the word BANNED); a third pick is refused with "You can ban 2".
@@ -1659,6 +1723,7 @@ The heading "Choose up to m kinds to ban", m being the bans per player (section 
     2. A bar showing `xp` against the threshold (R17.10), full when the pack can level, and under it "XP a / b"; for the local player's own packs, at the right, the button "Level up · COST", COST being the pack's cost, faded while the pack cannot level or the player lacks the gold, with the reason shown on a try as "Cannot buy" below says: "Not enough XP" or "Not enough gold".
        A pack of this round is at level 1 with no experience, and its Level up is faded.
     3. The stats in a grid of three columns, each an icon and the value: damage, attacks per second and DPS in the first row, so that DPS stands next to both (A171); then HP, armour, move speed and range; then projectile speed for a kind that is not melee (A172), and minimum range, splash radius, barrier radius and barrier HP each only when not 0 (Q138); attacks per second and its base value written with at least one decimal, as "1.0" (section 10.1; Q294), here and in the shop's stat block.
+       A kind whose damage is 0, the Seeder, shows a dash, "-", where its damage would stand and where its DPS would, here and in the shop's stat block (A159).
        A stat changed by techs or a level shows its base value, the kind's own at level 1, beside it in small muted text.
        Each icon has the stat's name as its tooltip and as its label for R11.8.
        - **DPS.** The damage x the attacks per second of the stats the box shows, written with one decimal, rounded half up, as "262.5" and "240.0".
@@ -1763,7 +1828,7 @@ With several packs selected the box, in the same corner, reads "N packs selected
 
 **Contents.** Top bar: "Round n", the battle clock, labelled "Battle clock", counting down from the match's longest battle (1:30 to start; section 4.4) in battle time, each player's swatch, name and LP (Q202).
 At the lower left of the arena view, above the chat lines: for each player the swatch, the name and the count of living units, as "8 units" (A99).
-The arena: walls; units as their shapes with team colour and pattern; a health bar above a unit (by the Health bars setting: with Impaired, only above a unit that has lost HP or is poisoned or burning; A169), which is a bar whose length shows HP and which also changes from a full outline to a notched one below half, so it does not rely on colour, with a mark at its left end while the unit is poisoned and one at its right end while it burns (section 12.9); barriers as a ring at their radius with a second arc showing remaining barrier HP; projectiles; a brief line for an instant shot (section 12.9); a brief ring where a splash landed; a brief mark where a unit died; a hit flash (a unit's fill lightens for 100 ms when it is hit: each channel of its team colour moves halfway to white, and its pattern stays, drawn in the ink colour, so the team still shows; Q206); and, with the Damage numbers setting on, the HP each hit removed as a number above the unit for 0.6 s, rounded up, drawn by `ui` from the simulation's `Hit` events; a hit that removed no HP shows none (Q202).
+The arena: walls; units as their shapes with team colour and pattern; a health bar above a unit (by the Health bars setting: with Impaired, only above a unit that has lost HP or is poisoned, burning or frozen; A169), which is a bar whose length shows HP and which also changes from a full outline to a notched one below half, so it does not rely on colour, with a mark at its left end while the unit is poisoned and one at its right end while it burns (section 12.9); barriers as a ring at their radius with a second arc showing remaining barrier HP; projectiles; a brief line for an instant shot (section 12.9); a brief ring where a splash landed; a brief mark where a unit died; a hit flash (a unit's fill lightens for 100 ms when it is hit: each channel of its team colour moves halfway to white, and its pattern stays, drawn in the ink colour, so the team still shows; Q206); and, with the Damage numbers setting on, the HP each hit removed as a number above the unit for 0.6 s, rounded up, drawn by `ui` from the simulation's `Hit` events; a hit that removed no HP shows none (Q202).
 A status row: the sync line (section 7.5; only with the debug tools on, section 10.1; not shown against the AI or in a replay); the speed control: three buttons 1x, 2x, 4x showing the player's choice, by a heavier frame and the tick of section 10.1 (Q294), the speed in use, and who has chosen slower (R7.18).
 Each speed button has a tooltip naming the keys of `battle.speed_up` and `battle.speed_down` as bound at that moment, shown on hover and on keyboard focus as the Build toolbar's tooltips are (section 10.5); as the keys step the speed up and down rather than choose one speed each, all three buttons carry the same tooltip, "Faster: KEY · Slower: KEY", which with the default keys reads "Faster: ] · Slower: [".
 The key follows a colon and is not in brackets, as the default keys are brackets themselves.
@@ -1771,7 +1836,7 @@ An action with no key shows "unbound" where its key would be (Q301).
 The chat panel (not against the AI).
 The debug overlay when on (section 13.7).
 
-**States.** Fighting; waiting for the other player's check and results differ (both shown only with the debug tools on, section 10.1); other player disconnected (banner; the battle continues); a unit hovered or focused, or selected with a click, shows a card with its kind, its pack's level as "Lv N" (the unit's own `level`, so 1 for a spawned unit; R17.7), HP of maximum, barrier HP if any, owner swatch and name, its damage dealt, soaked and kills this round, and a line with its pack's damage dealt and kills for this round so far and for the match, this round included, for any player's unit, so a player can see which of an opponent's packs do the most (UI16); such a unit also shows a range circle about it in the arena: a dashed circle at its attack range in its owner's effective stats (R8.1), in the light marks colour, and where its minimum range is above 0 a disc of that radius filled with the minimum range colour at a quarter of full opacity and outlined by a solid line in that colour (section 12.12; A128).
+**States.** Fighting; waiting for the other player's check and results differ (both shown only with the debug tools on, section 10.1); other player disconnected (banner; the battle continues); a unit hovered or focused, or selected with a click, shows a card with its kind, its pack's level as "Lv N" (the unit's own `level`, so 1 for a spawned unit; R17.7), HP of maximum, barrier HP if any, a line naming its statuses when it has any, in this order and separated by " · ": "Poison xN" with N its `poison_stacks` when that is above 0, "Burning" when its `burn_ticks` is above 0, "Frozen" when its `frozen_ticks` is above 0 (A152, A159), owner swatch and name, its damage dealt, soaked and kills this round, and a line with its pack's damage dealt and kills for this round so far and for the match, this round included, for any player's unit, so a player can see which of an opponent's packs do the most (UI16); such a unit also shows a range circle about it in the arena: a dashed circle at its attack range in its owner's effective stats (R8.1), in the light marks colour, and where its minimum range is above 0 a disc of that radius filled with the minimum range colour at a quarter of full opacity and outlined by a solid line in that colour (section 12.12; A128).
 HP is shown rounded up, so a living unit never shows 0, and summed statistics rounded down (Q202).
 
 **Controls.** Camera (section 10.12); hover a unit to see its card; click a unit to select it: its card stays beside it, also while the camera moves, until another unit is clicked, a click lands on the arena away from any unit, Escape is pressed or the unit dies, and hovering another unit meanwhile shows that unit's card too (A124); `battle.inspect_next` and `battle.inspect_previous`: the first press shows the card of the living unit nearest the centre of the view (lower ID on a tie), further presses step through the living units inside the view in the order of their IDs, going round from the last to the first, and Escape, any camera movement or the unit's death closes the card (Q202); the speed buttons or `battle.speed_up` and `battle.speed_down`, a focused button pressed with Enter; Space recentres the camera also while a button has focus, unless the setting "Arrow keys move packs" is on (section 12.10; Q216); Escape opens the escape menu.
@@ -2060,10 +2125,10 @@ It shows the same in every place: what it shows comes from the data tables of se
 **Contents.** A panel anchored to the window's top right corner, 16 points from each edge, as wide as 1,000 points or the window less 32 points, whichever is less, and as tall as the window less 32 points.
 Its header holds the heading "Units", the line "Every kind, before techs" in small muted text, and at its top right the Units icon drawn pressed in, so on the main menu and the Build screen it lies over the icon that opened it.
 Below, two columns:
-- The list, at the left: the 14 kinds in the order of section 12.2, under the headings "Tier 1", "Tier 2" and "Tier 3", each item the kind's shape in the local player's team colour (the first team entry outside a match) and the kind's name.
+- The list, at the left: the 15 kinds in the order of section 12.2, under the headings "Tier 1", "Tier 2" and "Tier 3", each item the kind's shape in the local player's team colour (the first team entry outside a match) and the kind's name.
   A kind banned in the match is listed as any other.
   The chosen kind is drawn as a selected item.
-- The chosen kind, at the right, scrolling where it does not fit: the kind's shape and name (as "Artillery"); the line "PACK pack · N units · N gold · tier N"; the kind's one-line summary in body text; its playstyle in small muted text; the heading "Stats" and the stats of the kind's row in section 12.1, one line per stat with its name and value, as the selected-pack panel laid them out before the info box (the guide keeps the names; the icons are the info box's and the shop's): HP, damage, attacks per second, DPS, range, minimum range, projectile speed, move speed, armour, splash radius, barrier radius and barrier HP, of which minimum range, splash radius, barrier radius and barrier HP show each only when not 0 (Q138) and projectile speed only for a kind that is not melee, attacks per second written with at least one decimal, as "1.0" (section 10.1; Q294); DPS and projectile speed are as the info box writes them (section 10.5; A171, A172), under the names "DPS" and "Projectile speed", so the Sniper's line reads "Projectile speed instant" (R8.11); the heading "Range" with the line "against every kind; the dashed part is too close to fire at", over a bar chart with one row per kind, sorted by range and then by the order of section 12.2, each row the kind's name, a bar as long as its range on one scale from 0 to the longest range, and the number; the chosen kind's bar and name are drawn in the accent colour and the others in the muted colour, and a kind with a minimum range has that part of its bar drawn as a dashed outline without fill, so the chart does not rely on colour (R11.4); then the heading "Techs" and each tech the kind can buy (section 12.3, in the order of its row there), its name followed by its effect text as the selected-pack panel words it.
+- The chosen kind, at the right, scrolling where it does not fit: the kind's shape and name (as "Artillery"); the line "PACK pack · N units · N gold · tier N"; the kind's one-line summary in body text; its playstyle in small muted text; the heading "Stats" and the stats of the kind's row in section 12.1, one line per stat with its name and value, as the selected-pack panel laid them out before the info box (the guide keeps the names; the icons are the info box's and the shop's): HP, damage, attacks per second, DPS, range, minimum range, projectile speed, move speed, armour, splash radius, barrier radius and barrier HP, of which minimum range, splash radius, barrier radius and barrier HP show each only when not 0 (Q138) and projectile speed only for a kind that is not melee, attacks per second written with at least one decimal, as "1.0" (section 10.1; Q294), and a damage of 0, the Seeder's, and its DPS each written as a dash (A159); DPS and projectile speed are as the info box writes them (section 10.5; A171, A172), under the names "DPS" and "Projectile speed", so the Sniper's line reads "Projectile speed instant" (R8.11); the heading "Range" with the line "against every kind; the dashed part is too close to fire at", over a bar chart with one row per kind, sorted by range and then by the order of section 12.2, each row the kind's name, a bar as long as its range on one scale from 0 to the longest range, and the number; the chosen kind's bar and name are drawn in the accent colour and the others in the muted colour, and a kind with a minimum range has that part of its bar drawn as a dashed outline without fill, so the chart does not rely on colour (R11.4); then the heading "Techs" and each tech the kind can buy (section 12.3, in the order of its row there), its name followed by its effect text as the selected-pack panel words it.
 
 | Kind | One-line summary (also in the shop's stat block) | Playstyle |
 | --- | --- | --- |
@@ -2079,6 +2144,7 @@ Below, two columns:
 | Berserker | Melee that attacks faster the more it is hurt. | Berserkers grow more dangerous as they lose HP and are fastest close to death. Send them into the enemy's line: Lifesteal keeps them going, Unstoppable catches units that run, and Death Throes punishes enemies that kill them up close. |
 | Interceptor | Shoots down rockets; otherwise a moderate ranged unit. | Interceptors are the answer to Artillery: they shoot its rockets out of the air. Against an army without rockets they are an ordinary ranged unit. Flak Burst turns a downed rocket against the units around where it fell. |
 | Echo | A slow shot that bursts over an area. | Clears swarms from behind a front line. Its shot is weak against anything sturdy, and it fires only once every two and a half seconds, so fast units that reach it win. |
+| Seeder | Lays ground that slows, burns or freezes; deals no damage itself. | It fights from the middle of your army, ahead of your long-range units and behind your front line. Its ground acts on everyone standing in it, your own units too, so mind where your melee fights. |
 | Artillery | Slow rockets with a large splash: crushes clumps, helpless up close. | Artillery wrecks swarms and packed armies from far away, but cannot fire at anything closer than 150. Keep it well back behind a frontline. Fast melee that closes the gap, and Interceptors, are its counters. |
 | Shield | Projects a barrier that stops shots aimed at the units inside it. | A Shield's barrier absorbs bullets, lasers, rockets and Sniper shots until its barrier HP runs out, which makes it the counter to ranged armies. Melee walks straight through the barrier, and steady fire drains it. Fortress Mode turns it into a huge anchor that never moves. |
 
@@ -2181,9 +2247,10 @@ They are the only source of the game's numbers: the `sim` data tables hold exact
 Distances are arena units; speeds are arena units per second; "attacks/s" is attacks per second.
 A kind whose projectile is "none" attacks in melee (domain rule 10).
 A kind whose projectile is "instant" is ranged and creates no projectile (R8.11); its projectile speed is 0.
-"Instant" is not a projectile kind of the battle state (section 6.5), as no projectile has it.
+A kind whose projectile is "canister" is ranged and creates no projectile either: its launch creates grounds (R17.17, R17.18), its projectile speed is the canister's, which sets the time it flies, its splash radius is the radius of the ground a canister lays, and its damage is 0.
+"Instant" and "canister" are not projectile kinds of the battle state (section 6.5), as no projectile has them.
 All values are before techs.
-The numbers changed for the third milestone (A145 to A147, A160 to A166) are recorded with their reasons in section 17.1, and the Echo's row (A148) in section 17.4.
+The numbers changed for the third milestone (A145 to A147, A160 to A166) are recorded with their reasons in section 17.1, the Echo's row (A148) in section 17.4, and the Seeder's (A159) in section 17.9.
 
 | Kind | HP | Damage | Range | Min range | Attacks/s | Projectile | Projectile speed | Move speed | Radius | Armour | Splash radius | Barrier radius | Barrier HP |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -2201,6 +2268,7 @@ The numbers changed for the third milestone (A145 to A147, A160 to A166) are rec
 | Shield | 1,300 | 60 | 100 | 0 | 0.5 | none | 0 | 55 | 15 | 40 | 0 | 80 | 3,500 |
 | Interceptor | 600 | 120 | 250 | 0 | 1.2 | bullet | 450 | 100 | 10 | 0 | 0 | 0 | 0 |
 | Echo | 700 | 160 | 280 | 0 | 0.4 | pulse | 250 | 75 | 12 | 0 | 15 | 0 | 0 |
+| Seeder | 900 | 0 | 220 | 0 | 0.25 | canister | 250 | 70 | 12 | 0 | 40 | 0 | 0 |
 
 ### 12.2 Packs
 
@@ -2225,25 +2293,27 @@ Width and height are the pack's bounding box when not rotated: (columns - 1) x s
 | Berserkers | Berserker | 1 | 3 | 3 | 200 | 2 | 66 | 37.5 | 105 | 30 |
 | Interceptors | Interceptor | 1 | 3 | 3 | 200 | 2 | 66 | 25 | 70 | 20 |
 | Echoes | Echo | 1 | 2 | 2 | 200 | 2 | 100 | 30 | 54 | 24 |
+| Seeders | Seeder | 1 | 2 | 2 | 200 | 2 | 100 | 30 | 54 | 24 |
 | Artillery | Artillery | 1 | 2 | 2 | 300 | 3 | 150 | 37.5 | 67.5 | 30 |
 | Shields | Shield | 1 | 2 | 2 | 300 | 3 | 150 | 37.5 | 67.5 | 30 |
 
 ### 12.3 Techs
 
-34 techs.
+39 techs.
 A tech is bought for one unit kind and applies to every unit of that kind the player owns (domain rules 7 to 9).
 "Stat" techs change the kind's stats when units are created; "behaviour" techs change rules in battle.
 Multipliers are exact fractions (R6.10).
-Eleven stat techs have three levels, bought one at a time (R8.1; A150): Range, Armour, Splash, Hardened Frame, Overdrive, High-Caliber, Rapid Fire, Frenzy, Expand Barrier, Blast Radius and Fortify.
+Twelve stat techs have three levels, bought one at a time (R8.1; A150): Range, Armour, Splash, Hardened Frame, Overdrive, High-Caliber, Rapid Fire, Frenzy, Expand Barrier, Blast Radius, Fortify and Wide Canisters.
+One behaviour tech has three levels too, Lingering Ground (R8.1; A159): its first level adds 60 ticks to a ground's time and each later level 30, so a ground lasts 2, 4, 5 or 6 seconds.
 The "Effect" column is a tech's first level; the table of R8.1 has what each later level adds.
 Every other tech has one level.
 
 | # | Identifier | Name | Type | Applies to | Effect |
 | --- | --- | --- | --- | --- | --- |
-| 1 | `range_boost` | Range | stat | Striker, Ranger, Scout, Skirmisher, Dragoon, Interceptor, Echo | Attack range +40. |
+| 1 | `range_boost` | Range | stat | Striker, Ranger, Scout, Skirmisher, Dragoon, Interceptor, Echo, Seeder | Attack range +40. |
 | 2 | `armour_boost` | Armour | stat | every kind except Chaff | Armour +30. |
 | 3 | `splash_boost` | Splash | stat | Sentinel, Bruiser, Artillery, Berserker | Splash radius +10 for the Sentinel and the Bruiser, +15 for the Artillery; the Berserker's becomes 12. |
-| 4 | `hardened_frame` | Hardened Frame | stat | Chaff, Scout, Striker, Ranger, Interceptor, Sniper, Artillery, Echo | Maximum HP x 6/5. |
+| 4 | `hardened_frame` | Hardened Frame | stat | Chaff, Scout, Striker, Ranger, Interceptor, Sniper, Artillery, Echo, Seeder | Maximum HP x 6/5. |
 | 5 | `overdrive` | Overdrive | stat | Chaff, Sentinel, Bruiser, Dragoon, Artillery, Shield | Move speed x 6/5. |
 | 6 | `high_caliber` | High-Caliber | stat | Striker, Ranger, Dragoon, Interceptor, Berserker, Bruiser, Echo | Damage x 23/20. |
 | 7 | `rapid_fire` | Rapid Fire | stat | Striker | Attacks per second +0.4. |
@@ -2274,6 +2344,11 @@ Every other tech has one level.
 | 32 | `aftershock` | Aftershock | behaviour | Echo | One second after its shot bursts, a second blast in the same area deals half the shot's damage (R8.8). |
 | 33 | `toxin` | Toxin | behaviour | Ranger | Each unit its shot hits has a 50% chance to gain a stack of poison: 2% of its maximum HP a second for 4 s, up to 5 stacks (R8.8, R8.11). |
 | 34 | `incendiary_rounds` | Incendiary Rounds | behaviour | Skirmisher | Each hit has a 30% chance to set the unit burning: 20 damage a second for 3 s (R8.8, R8.11). |
+| 35 | `incendiary_canisters` | Incendiary Canisters | behaviour | Seeder | Its ground burns: a unit standing on it loses 40 HP a second, ignoring armour (R17.19). |
+| 36 | `cryo_canisters` | Cryo Canisters | behaviour | Seeder | Its ground freezes: a unit that has stood on it for 1.5 seconds is frozen for 0.75 seconds (R17.19, R17.20). |
+| 37 | `twin_launch` | Twin Launch | behaviour | Seeder | Each launch fires a second canister at a second enemy in range (R17.17). |
+| 38 | `wide_canisters` | Wide Canisters | stat | Seeder | Splash radius +10, so its ground is wider. |
+| 39 | `lingering_ground` | Lingering Ground | behaviour | Seeder | Its ground lasts 2 seconds longer (R17.18). |
 
 Techs available to each kind, in table order:
 
@@ -2293,6 +2368,7 @@ Techs available to each kind, in table order:
 | Shield | 5 | Armour, Overdrive, Expand Barrier, Fortress Mode, Reflective Barrier |
 | Interceptor | 6 | Range, Armour, Hardened Frame, High-Caliber, Dual Weapon, Flak Burst |
 | Echo | 6 | Range, Armour, Hardened Frame, High-Caliber, Slow Shells, Aftershock |
+| Seeder | 8 | Range, Armour, Hardened Frame, Incendiary Canisters, Cryo Canisters, Twin Launch, Wide Canisters, Lingering Ground |
 
 ### 12.4 Match, economy and rule constants
 
@@ -2336,6 +2412,10 @@ Every number below lives once and is read from there by rules and interface alik
 | Poison | at most 5 stacks; 120 ticks from the newest stack; each 15 ticks, maximum HP x stacks / 100, ignoring armour | R8.11 (A152) |
 | Incendiary Rounds | 5,033,165 in 16,777,216 (30%) for each hit | R8.8 (A152) |
 | Burn | 90 ticks from the newest; each 15 ticks, 10, ignoring armour | R8.11 (A152) |
+| Ground | lies 60 ticks; a unit standing on it has `slow_ticks` of at least 2 | R17.18, R17.19 (A159) |
+| Lingering Ground | a ground lies 60 ticks longer at its first level and 30 more at each later level | R17.18 (A159) |
+| Burning ground | each 15 ticks of standing on it, 20, ignoring armour | R17.19 (A159) |
+| Freezing ground | after 45 ticks of standing on it, frozen for 22 ticks | R17.19, R17.20 (A159) |
 | Death Throes | 250 damage within 60 | R8.10 (A131) |
 | Expendable | within 40; at most 3 stacks; 90 ticks; + 3/20 rate per stack | R8.10 |
 | Scavenge | 1, 2 or 3 Chaff by the victim's tier | R8.10 |
@@ -2491,6 +2571,7 @@ Changing a row, for example to point at a model later, changes nothing outside `
 | Shield | trapezoid, wide side at the base | 15 |
 | Interceptor | three arms, 120 degrees apart, one pointing the way the unit faces | 10 |
 | Echo | ring with a filled centre (a filled circle inside a ring) | 12 |
+| Seeder | semicircle, its flat side at the back | 12 |
 
 A unit faces its target, or its direction of movement when it has none, and before it has had either the way it faced on the Build screen, or the centre of the arena where no Build screen showed it; facing is display only and is not in the simulation state.
 On the Build screen each unit faces its first target (R17.16, A153), the target it takes in the battle's first tick, so it does not turn when the battle starts (Q205).
@@ -2500,17 +2581,21 @@ Every shape turns with the facing, and its pattern with it.
 No two kinds are the same shape turned (A86).
 
 Proportions and times, starting values that the mockups (section 15) may change through this table.
-With r the kind's radius: each polygon is the regular one with its corners on the circle of radius r, the triangle, the pentagon and the hexagon with a corner at the front and the square and the octagon with a side at the front (Q101); the narrow diamond is 2 r long and 11/10 r wide; the ring's hole has radius r / 2; the Echo is a filled circle of radius r / 2 inside a ring of outer radius r and width r / 6, which has no front, as the Scout's ring has none, and differs from it by its filled centre (A148); the arms of the plus sign and of the three-armed shape are r / 3 wide and reach from the centre to the circle, each ending in a straight edge whose two corners lie on the circle (Q102); the star's inner corners are at r / 2, with an outer corner at the front (Q101); the chevron is a triangle whose back is notched to its centre; the trapezoid's base has its corners at 120 and 240 degrees from the front, and its top is half as wide, all four corners on the circle (Q102).
+With r the kind's radius: each polygon is the regular one with its corners on the circle of radius r, the triangle, the pentagon and the hexagon with a corner at the front and the square and the octagon with a side at the front (Q101); the narrow diamond is 2 r long and 11/10 r wide; the ring's hole has radius r / 2; the Echo is a filled circle of radius r / 2 inside a ring of outer radius r and width r / 6, which has no front, as the Scout's ring has none, and differs from it by its filled centre (A148); the Seeder is the front half of the disc of radius r, its flat side a diameter across the unit's centre, at right angles to the way it faces (A159); the arms of the plus sign and of the three-armed shape are r / 3 wide and reach from the centre to the circle, each ending in a straight edge whose two corners lie on the circle (Q102); the star's inner corners are at r / 2, with an outer corner at the front (Q101); the chevron is a triangle whose back is notched to its centre; the trapezoid's base has its corners at 120 and 240 degrees from the front, and its top is half as wide, all four corners on the circle (Q102).
 The health bar is 2 r wide and r / 4 high, never less than 3 pixels high, and sits r / 2 above the shape.
 A poisoned unit (`poison_stacks` above 0) shows a small filled triangle pointing down at the left end of its health bar, and a burning one (`burn_ticks` above 0) a small filled chevron pointing up, a triangle whose base is notched to its centre, at the right end, both in the light marks colour, so neither relies on colour (A152).
 Each mark is twice as wide and twice as high as the bar is high, so never less than 6 pixels; it stands just outside the bar's outline at its end, touching it, with its middle at the bar's mid-height, so it hides none of the bar's length.
 The marks are part of the health bar: they are drawn when the bar is, by the Health bars setting.
 With the setting at Impaired the bar is drawn for a unit whose HP is below its maximum, whose `poison_stacks` is above 0 or whose `burn_ticks` is above 0, so a poisoned or burning unit always shows its bar and its mark, also at full HP, as a Berserker that Lifesteal healed to full can be (A169).
+A frozen unit, whose `frozen_ticks` is above 0, shows its bar the same way: a reading of A169, "statuses should also reveal the health bar", made by package 53, for treemom to confirm.
 A splash ring is drawn at the splash radius for 300 ms; a death mark, an X of the unit's size in the colour `#A9B4C2`, for 600 ms.
 A damage number rises by 12 points during its 0.6 s and fades over the last 0.2 s.
 Projectiles, in world units and never smaller than 2 pixels: a bullet is a dot of radius 2, a laser a line 12 long and 1.5 wide along its direction, a rocket a diamond 8 long and 4 wide.
 A pulse is a ring of radius 4, never smaller than 3 pixels.
 A delayed blast (R8.8) shows a thin ring at its splash radius that closes to its centre over the second it waits, its radius being the splash radius x `ticks_left` / 30 (with reduced motion: a still ring at the splash radius); when it goes off, the splash ring above is drawn (A148).
+A canister in flight (a ground whose `delay` is above 0; R17.18) is a square 4 across, never smaller than 3 pixels, that travels from the Seeder to the ground's `pos` over its `delay`: it is drawn at the point `delay` x the Seeder's projectile speed per tick from `pos` towards the Seeder, and no nearer the Seeder than the Seeder itself (A159).
+A ground that lies is a disc at its `radius` outlined in its team's colour: a plain outline when it only slows, crossed by diagonal lines when it burns, dotted when it freezes, both when both, so the kinds of ground do not rely on colour; its lines drift slowly across it, and with reduced motion they do not move.
+A frozen unit (`frozen_ticks` above 0) is drawn with a ring around it, at 5/4 of its radius, in the light marks colour.
 An instant shot (R8.11) is a line 2 pixels wide from the attacker to the point where the shot ended, in the attacker's team colour, drawn for 150 ms and fading out over that time; with reduced motion on it is drawn for the same time without fading (A146).
 
 ### 12.10 Input actions and default keys
@@ -2680,7 +2765,7 @@ A binding is the key's physical name with `Ctrl+` and `Alt+` in front where they
 | Controls | Arrow keys move packs (accessibility) | on, off: on, the arrow keys in the Build screen's field move the selected packs instead of panning the camera (section 10.5; Q148), and Space activates the focused control on the Build, Battle and Result screens as it does elsewhere; off, Space there only fires its binding, by default recentring the camera (section 12.10; Q216) | off | yes |
 | Interface | Reduced motion | on, off | off | yes |
 | Interface | Team patterns | normal, bold (pattern lines twice as wide, section 12.6) | normal | yes |
-| Interface | Health bars | never, impaired (a unit that has lost HP, or is poisoned or burning; section 12.9), always (A169) | impaired | yes |
+| Interface | Health bars | never, impaired (a unit that has lost HP, or is poisoned, burning or frozen; section 12.9), always (A169) | impaired | yes |
 | Interface | Damage numbers (section 10.6) | on, off | off | yes |
 | Network | Display name | up to 24 characters; a longer one found in the settings file is replaced by the default (Q74) | "Player" and four digits, made at the first start | yes |
 | Network | Relay address (under Advanced) | empty, or a relay URL | empty | yes |
@@ -2764,6 +2849,7 @@ The nominal interval is 30 divided by the rate; the game uses the raw interval o
 | Shield | 32,768 | 60 | 3,932,160 | 120,149 | - | 30 | 150 | 2,600 |
 | Interceptor | 78,643 | 25 | 1,638,404 | 218,453 | 983,040 | 144 | 66 | 1,800 |
 | Echo | 26,214 | 75 | 4,915,275 | 163,840 | 546,133 | 64 | 100 | 1,400 |
+| Seeder | 16,384 | 120 | 7,864,320 | 152,917 | 546,133 (canister) | 0 | 100 | 1,800 |
 
 ### 12.14 The data against the domain rules
 
@@ -2774,14 +2860,14 @@ The numbers were recomputed by hand for this check (S7).
 | --- | --- |
 | 1. Player IDs are canonical | Slots 0 to 7 (R6.17); every message carries `from` (R7.4); the layouts key seats by slot (12.5) |
 | 2. Unit IDs unique, assigned by the owner | R6.19, R8.22: the slot is in the ID, no two packs hold the same counter at the same time (Q81), spawned units use a separate range |
-| 3. Exactly 14 kinds, one pack each | 12.1 has 14 rows; 12.2 has 14 rows, one per kind |
-| 4. Pack size = rows x columns | 12.2: 18, 12, 6, 1, 3, 2, 2, 3, 4, 3, 3, 2, 2, 2; R8.23 creates exactly that many units |
+| 3. Exactly 15 kinds, one pack each | 12.1 has 15 rows; 12.2 has 15 rows, one per kind |
+| 4. Pack size = rows x columns | 12.2: 18, 12, 6, 1, 3, 2, 2, 3, 4, 3, 3, 2, 2, 2, 2; R8.23 creates exactly that many units |
 | 5. Tier = cost / 100, in 1 to 3 | 12.2: costs 100, 200, 300 only |
 | 6. Unit value = cost / size, rounded down | 12.2: 100/18 = 5, 100/12 = 8, 100/6 = 16, 100/1 = 100, 200/3 = 66, 200/2 = 100, 200/4 = 50, 300/2 = 150 |
 | 7. A tech lists its kinds; owned at most once per kind, or up to three times for a tech with levels | 12.3 "Applies to" and its list of the techs with levels; R8.22 step 4 |
 | 8. Tech cost = 200 + 200 x owned for that kind, each level counted | R8.22 step 4; example 14 of 8.13 |
 | 9. Stats = base stats with the owner's techs in purchase order | R8.1 |
-| 10. Melee means projectile "none", with projectile speed 0; minimum range < range | 12.1: the five kinds with projectile "none" have speed 0, and the only other kind with speed 0 is the Sniper, whose projectile is "instant" (ranged, R8.11); Artillery 150 < 450, Sniper 150 < 500 (75 with Stabilizer) |
+| 10. Melee means projectile "none", with projectile speed 0; minimum range < range | 12.1: the five kinds with projectile "none" have speed 0, and the only other kind with speed 0 is the Sniper, whose projectile is "instant" (ranged, R8.11); the Seeder's "canister" is ranged too, with speed 250 (R17.17); Artillery 150 < 450, Sniper 150 < 500 (75 with Stabilizer) |
 | 11. HP between 0 and maximum; dead units never act | R8.12 (HP never below 0), R8.11 (Lifesteal capped), section 6.6 |
 | 12. Gold never negative; the match's gold per round x n, 200 x n to start, plus unspent | R8.20, R8.22 step 5; the ledger of 12.8 |
 | 13. LP starts at the match's starting life points, 3,000 to start, and only falls; out at 0 or below; all out in the same round is a draw | R8.20, R8.16 (LP is only ever subtracted), R8.30; example 17 of 8.13 |
@@ -3165,9 +3251,9 @@ Each criterion can be checked by a test, a command or a walkthrough, and names t
 | AC7 | First | No file from another game is in the repository; reference notes are in our own words. | HR8 |
 | AC8 | First | A test fails when a field is added to the battle state without being added to the digest; the golden digests match on Windows and Linux. | HR9 |
 | AC9 | First | A search of `sim` finds no random source other than the generator of section 6.4, and that generator's words are in the digest. | HR10 |
-| AC10 | First | Each of the 14 packs can be bought and fielded, and the data test shows every value of sections 12.1 and 12.2. | UN1, UN5 |
-| AC11 | First | For each of the 14 kinds a test written from section 8 shows it moving, choosing a target, attacking and dying, and its defining behaviour (rage, barrier, interception, retreat inside minimum range, splash). | UN2, UN9 |
-| AC12 | First | For each of the 34 techs a test written from sections 8 and 12.3 shows its effect; Chaff cannot buy Armour; a Sentinel with Barrier absorbs projectiles until 1,500 damage. | UN6 |
+| AC10 | First | Each of the 15 packs can be bought and fielded, and the data test shows every value of sections 12.1 and 12.2. | UN1, UN5 |
+| AC11 | First | For each of the 15 kinds a test written from section 8 shows it moving, choosing a target, attacking and dying, and its defining behaviour (rage, barrier, interception, retreat inside minimum range, splash). | UN2, UN9 |
+| AC12 | First | For each of the 39 techs a test written from sections 8 and 12.3 shows its effect; Chaff cannot buy Armour; a Sentinel with Barrier absorbs projectiles until 1,500 damage. | UN6 |
 | AC13 | First | Tests show the rulings of 2026-12-09: Death Throes damages the dead Berserker's enemies; Expendable triggers when a Chaff is shot dead; a shell damages the unit it hit once; a piercing shot hits two different units; an evading Scout rolls once per shot; an entrenched unit keeps its stacks when nudged by less than 10 and loses them when it walks further. | UN17 |
 | AC14 | First | Tests show the rulings of 2026-12-10: two units that kill each other in the same tick both die; a shell that ends its flight without a hit bursts there, and one stopped by a wall does not; an Interceptor does not shoot down a rocket behind a wall; no unit is ever in a blocked cell, whether by a push, by its own step, by placement or when it appears; Scavenge spawns Chaff when the Chaff that made the kill died in the same tick. | UN20 |
 | AC15 | First | Each worked example of section 8.13 passes as a test with the numbers printed there. | UN9, S7 |
@@ -3227,7 +3313,7 @@ Each criterion can be checked by a test, a command or a walkthrough, and names t
 | AC69 | Playtest | From the main menu, the escape menu of an online match and Game over, and with F8, the Feedback screen opens; saved with every box ticked, it writes one feedback file, the game opens no connection for it, `mech-harness feedback` prints its codes and writes back files identical to those in the data folder, "Send on GitHub" opens the browser on a new issue of the repository whose title and table hold the file's codes and ratings, and "Send it myself" shows the file in the file manager. A feedback file saved with About "Balance" and three ratings holds `severity` and `repeats` `null` and those ratings. | LG5 |
 | AC70 | Playtest | A feedback file saved with network diagnostics on and every box ticked holds no display name, chat text, relay address, log folder or full path; the diagnostics log was offered unticked and marked "Holds network addresses". | LG6, HR7 |
 | AC71 | Playtest | After the game is ended by the system rather than closed, the next start shows "The game closed unexpectedly last time." on the main menu, and its "Send feedback" button opens the form with About "Crash or freeze" and that run's logs offered. | LG5 |
-| AC72 | Playtest | On the main menu, in the escape menu of a match and on the Build screen, the Units icon opens the Units guide and pressing it again or Escape closes it, focus returning to the icon; choosing each of the 14 kinds shows its stats as section 12.1 lists them, its range in the chart and its techs; with the Range tech bought for Strikers, resting the pointer on the Strikers shop item shows range 200 beside its base 160. | UI12 |
+| AC72 | Playtest | On the main menu, in the escape menu of a match and on the Build screen, the Units icon opens the Units guide and pressing it again or Escape closes it, focus returning to the icon; choosing each of the 15 kinds shows its stats as section 12.1 lists them, its range in the chart and its techs; with the Range tech bought for Strikers, resting the pointer on the Strikers shop item shows range 200 beside its base 160. | UI12 |
 | AC83 | Playtest | Automated: a lobby's match settings of section 4.4 reach every client in `Lobby` and `Start` and the match file; with each non-starting value the match uses it (the build timer and No limit, the ban timer following it, the last player timer, starting life points including a custom value, points to win, bans per player, gold, packs and the longest battle), a replay of its match file gives the same digests, and at the starting values the golden digests are unchanged. | UI15 |
 | AC84 | Playtest | In the lobby the host changes each setting of section 4.4, the others see it disabled, "More settings" opens and closes, and a match started with changed settings is remembered: the next lobby of that mode, online or against the AI, opens with them. | UI15 |
 | AC82 | Playtest | From the main menu, Replays lists the saved and the recent match files with the players' names; Watch plays the chosen one in the game and returns to the list; Save moves a recent one to Saved; a file from another version is listed, disabled. | UI14 |
@@ -3658,7 +3744,7 @@ Clients of version 1 and 2 refuse each other as section 7.3 says.
 
 - **R16.10 The ban vote (Q248).** Each player still names up to the match's bans per player (R8.29).
   Count, for each kind, the players who named it.
-  Order the named kinds by that count, highest first; kinds with the same count are put in the order of a shuffle seeded from the match, the first 8 bytes of BLAKE3(`mgd/bans/1`, `match_id`) as a xoshiro256++ seed (R6.23), the 14 kinds of section 12.1 shuffled by Fisher-Yates from the last place down to place 1, drawing `next value % (i + 1)` for place i (no value is drawn for place 0).
+  Order the named kinds by that count, highest first; kinds with the same count are put in the order of a shuffle seeded from the match, the first 8 bytes of BLAKE3(`mgd/bans/1`, `match_id`) as a xoshiro256++ seed (R6.23), the 15 kinds of section 12.1 shuffled by Fisher-Yates from the last place down to place 1, drawing `next value % (i + 1)` for place i (no value is drawn for place 0).
   The first 4 kinds of that order, or all of them if fewer are named, are banned.
   In a duel the vote is not held: every named kind is banned, as before, up to 6 with 3 bans per player (A142).
   Section 12.4 gains "Most kinds banned in a match: 4".
@@ -3937,7 +4023,7 @@ treemom changed it (Q380, A172): every stat block has a projectile speed row, an
 ### 17.4 The Echo
 
 **Moved by package 46.** The Echo's rows now live in sections 12.1 to 12.3, its category in R8.33, the pulse in R8.7 and R8.8, Aftershock and the delayed blasts in sections 6.5 and 6.6, R8.8, R8.15 and section 12.4, its look in section 12.9 and its texts in sections 10.4 and 10.15; where this section and those differ, they hold.
-The kinds are 14 and the range of a `kind` field 0 to 13 until package 53 adds the Seeder of section 17.9; the text below stays as the record.
+Package 53 added the Seeder of section 17.9, so the kinds are 15 and the range of a `kind` field is 0 to 14; the text below stays as the record.
 
 A fourteenth kind (Q343, Q354, Q355, A148): a ranged kind whose slow shot bursts over an area.
 It is meant to beat Chaff and Skirmishers and to lose to Strikers, Dragoons and Berserkers at equal gold.
@@ -3989,7 +4075,7 @@ Where this section and those differ, they hold.
 ### 17.6 Tech levels
 
 **Moved by package 47.** The levels of the eleven techs of the first thirteen kinds now live in R8.1 (the level table) and section 12.3, plan checking and the cost in R8.22 step 4, the state in section 6.5 and R6.26, and the AI's rule in R8.32; where this section and those differ, they hold.
-The rows of Wide Canisters and Lingering Ground stay the law here until package 53 moves them.
+Package 53 moved the rows of Wide Canisters and Lingering Ground to R8.1 and section 12.3.
 A reading made in moving it, confirmed by treemom (Q372, A168): a later level of Splash adds to whatever the first level left, so the Berserker's radius goes 12, 17, 22.
 Readings made in moving it, for treemom to confirm: levels and other techs of a kind are applied in one purchase order, so the match state keeps one entry per purchase and a plan buys a level as one more `techs` entry (the `levels` list of section 17.11 is the pack levels of section 17.5); a tech with levels is in force from its first level, so "applies when its level is 1" is read as "1 or more" for the state's reader, which for a behaviour tech is the same thing; the digest's opening text stays `mgd/state/1`.
 A derived value moved with it: the largest legal round plan now names every level of every tech of every kind, 160 entries where it had 68, so budget 9 of section 9.3 reads "a round plan is under 400 bytes" (3 packs of at most 17 bytes, 160 techs of 2 bytes and the two counts: at most 374).
@@ -4031,7 +4117,7 @@ Package 48's `levels` adds a third count, 400 bytes with no level, and at most 5
 ### 17.8 Status effects
 
 **Moved by package 49.** Toxin and Incendiary Rounds now live in section 12.3 and their numbers in section 12.4, the rolls in sections 6.4 and R8.8 (creation and step 3), the unit's and the projectile's fields in section 6.5, the damage over time in section 6.6 step 4 and R8.11, the marks in sections 10.6 and 12.9, and worked examples 21 to 23 in section 8.13; where this section and those differ, they hold.
-The unit card's names, "Poison x3" and "Burning", stay the law here until package 53 builds them, and the techs are 34 until it adds the Seeder's five.
+Package 53 moved the unit card's names, "Poison x3" and "Burning", to section 10.6, and added the Seeder's five techs, so the techs are 39.
 Readings made in moving it, for treemom to confirm: 30% is 5,033,165 in 16,777,216, as written below; the poison's last damage, when its time reaches 0, is dealt with the stacks it had, which are cleared after it; a unit the hit killed, and a unit that dodged, get no roll, and so use no value of the generator; the rolls come straight after the hit's damage and slow, before the hit's splash, which changes nothing while no kind has both; `poison_by` and `burn_by` keep their value when the time has run out; each mark is twice the bar's height in width and height, just outside the outline at its end of the bar.
 Readings made in moving it, confirmed by treemom: "maximum HP" is the unit's own effective maximum HP: that of its kind for its owner (R8.1) at the unit's level (R17.7), so a level 2 Sentinel with three stacks loses 132 each time (Q373, A168); a mark is drawn only when the health bar is (Q374), and she added that poison and burn reveal the bar as damage does, so the setting's middle choice is Impaired (A169; sections 10.6, 12.9 and 12.11).
 A derived value moved with it: the largest legal round plan names 176 purchases with the two techs, at most 3 x 16 + 176 x 2 + 3 = 403 bytes, and 404 with the count of package 48's `levels` when the plan buys no pack level, so budget 9 of section 9.3 reads "a round plan is under 500 bytes", which leaves room for the Seeder's techs; each pack level a plan buys adds at most 5 bytes (Q371).
@@ -4059,6 +4145,23 @@ With Aftershock (tech 32) and the Seeder's five (section 17.9) section 12.3 has 
 - **Look.** A poisoned unit shows a small downward triangle at the left end of its health bar and a burning one a small upward chevron at the right end, in the light marks colour, so neither relies on colour; the unit card of section 10.6 names them, as "Poison x3" and "Burning".
 
 ### 17.9 The Seeder and ground effects
+
+**Moved by package 53.** The Seeder's rows now live in sections 12.1 to 12.3 and 12.13, the levels of Wide Canisters and Lingering Ground in R8.1, its numbers in section 12.4, its category in R8.33, the pick of its random target in section 6.4 and R17.17 in section 8.5, the grounds, the three unit fields and the kind and tech ranges in sections 6.5, 6.6 and 7.2, R17.18 to R17.21 in section 8.6, with their marks in R8.3 to R8.5, R8.7, R8.10, R8.11, R8.14 and R8.15, its look in section 12.9, the unit card's status names in section 10.6, the dash for its damage in sections 10.5 and 10.15, its role in section 10.4 and its guide text in section 10.15; where this section and those differ, they hold.
+The text below stays as the record.
+The harness's reference army for the `techs` suite, the last line of this section, is package 52's with the rest of the harness (section 17.13).
+Readings made in moving it, for treemom to confirm:
+- The grounds act on a unit in the same pass of step 4 as its poison and burn, straight after them, and only if it is still alive; the frost part runs only if the fire has not killed it.
+- The list C is made when the list of attackers is made, so a unit of C that died earlier in the step can still be picked, and its canister lands where it lies.
+- A ground created in step 6 is counted in step 7 of the same tick, so a canister with a `delay` of 1 lies from the next tick.
+- An `Attacked` event is emitted for each canister; a ground has no event of its own, as `render` draws grounds from the state's list.
+- A frozen unit's speed is 0 for the tick, also with Unstoppable; its `slow_ticks` and its holding counter (R8.6) run on, and it chooses targets.
+- Own-team ground damage includes a Seeder standing on its own ground; a death by it joins the death list with the Seeder as killer, so Death Throes and Expendable of the victim follow, and nothing else is credited.
+- A ground's fire and the burn of Incendiary Rounds are separate, and a unit under both takes both; the fire's 20 does not grow with the Seeder's level.
+- The unit card reads "Burning" for the burn of Incendiary Rounds only; standing on burning ground shows on the ground itself.
+- The card's status line is one line, "Poison x3 · Burning · Frozen", with only the statuses the unit has.
+- A canister in flight is drawn from the ground's `delay` and the Seeder's place now, as the state keeps no starting point; the frozen ring's radius (5/4 of the unit's) and the ground's drifting lines are `render`'s choices.
+- The Seeder's role on the Draft/ban screen reads "Support, canister, splash", from the same data as every kind's.
+- The largest legal round plan names 194 purchases with the Seeder's eighteen (three levels each of Range, Armour, Hardened Frame, Wide Canisters and Lingering Ground, and three single techs): at most 3 x 16 + 194 x 2 + 3 = 439 bytes, and 440 with the count of `levels` when the plan buys no pack level, so budget 9 of section 9.3 stays "under 500 bytes" (Q371's default).
 
 A fifteenth kind (Q357 to Q359, A159), which deals no damage itself: it lobs canisters that leave an effect on the ground.
 treemom: "the goal was to create ground "domain" effects (Such as burning ground that does constant damage to anything standing on top of it, or freezing ground that slows and then periodically freezes units inside of it, etc)"; and on the kind: "give the AOE techs to this unit, instead of Artillery. this unit should shoot at a random enemy in range, rather than just specifically the closest one. give it a tech that allows it to fire a second canister at a second target during each launch."
@@ -4179,7 +4282,7 @@ Package 51 moved its rules into the sections they belong to: R17.16 First target
 - **The match file (section 13.3)** carries the new setting and the new plan field (moved by package 48: section 13.3); a file of an earlier game version is listed as section 10.16 says.
 - **The mismatch report (section 13.4)** holds the battle state with its new fields.
 - **Events (section 13.2).** `plan_invalid` has the reason `level` (moved by package 48: section 13.2).
-- **The battle state (section 6.5)** gains, in digest order: per unit, after `kills`: `level`, `xp_earned`, `damagers` (its length as `u32`, then the IDs), `poison_stacks`, `poison_ticks`, `poison_by`, `burn_ticks`, `burn_by`, `fire_ticks`, `frost_ticks`, `frozen_ticks`; per projectile, after `tested`: `poisons`, `burns` (the poison and burn fields done by package 49: section 6.5); the delayed blasts after the projectiles, then the grounds (R17.18); the tech levels in place of the tech masks (done by package 47: section 6.5).
+- **The battle state (section 6.5)** (package 53 moved the three ground fields of a unit, as fields 30 to 32, and the grounds, to section 6.5) gains, in digest order: per unit, after `kills`: `level`, `xp_earned`, `damagers` (its length as `u32`, then the IDs), `poison_stacks`, `poison_ticks`, `poison_by`, `burn_ticks`, `burn_by`, `fire_ticks`, `frost_ticks`, `frozen_ticks`; per projectile, after `tested`: `poisons`, `burns` (the poison and burn fields done by package 49: section 6.5); the delayed blasts after the projectiles, then the grounds (R17.18); the tech levels in place of the tech masks (done by package 47: section 6.5).
   Package 48 moved `level`, `xp_earned` and `damagers` to section 6.5 as fields 22 to 24, before package 49's five (25 to 29).
   The test of HR9 covers them.
 - **The game version** is raised before any build with a package of this section reaches players (`context/releases/README.md`).

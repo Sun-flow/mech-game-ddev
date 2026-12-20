@@ -570,6 +570,10 @@ texts! {
         ),
         entry("units.summary.echo", "A slow shot that bursts over an area."),
         entry(
+            "units.summary.seeder",
+            "Lays ground that slows, burns or freezes; deals no damage itself.",
+        ),
+        entry(
             "units.summary.artillery",
             "Slow rockets with a large splash: crushes clumps, helpless up close.",
         ),
@@ -628,6 +632,10 @@ texts! {
         entry(
             "units.play.echo",
             "Clears swarms from behind a front line. Its shot is weak against anything sturdy, and it fires only once every two and a half seconds, so fast units that reach it win.",
+        ),
+        entry(
+            "units.play.seeder",
+            "It fights from the middle of your army, ahead of your long-range units and behind your front line. Its ground acts on everyone standing in it, your own units too, so mind where your melee fights.",
         ),
         entry(
             "units.play.artillery",

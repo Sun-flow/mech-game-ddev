@@ -25,7 +25,7 @@ pub(crate) fn shuffle<T>(rng: &mut Rng, items: &mut [T]) {
     }
 }
 
-/// R16.10: the order that settles a tie of the vote: "the 14 kinds of
+/// R16.10: the order that settles a tie of the vote: "the 15 kinds of
 /// section 12.1 shuffled", by a generator seeded from the match.
 fn tie_order(match_id: &MatchId) -> [UnitKind; UnitKind::COUNT] {
     let mut kinds = UnitKind::ALL;
@@ -88,13 +88,13 @@ mod tests {
 
     const MATCH: MatchId = MatchId([0x39; 16]);
 
-    /// The shuffle of R16.10, written out from the rule for 14 places: for
-    /// place 13 down to place 1, the value drawn `% (place + 1)` names the
+    /// The shuffle of R16.10, written out from the rule for 15 places: for
+    /// place 14 down to place 1, the value drawn `% (place + 1)` names the
     /// place it changes with.
     fn shuffled_by_the_rule(match_id: &MatchId) -> Vec<UnitKind> {
         let mut rng = Rng::from_seed(ban_order_seed(match_id));
         let mut kinds = UnitKind::ALL.to_vec();
-        let mut place = 13;
+        let mut place = 14;
         while place >= 1 {
             let drawn = (rng.next_u64() % (place as u64 + 1)) as usize;
             let (at_place, at_drawn) = (kinds[place], kinds[drawn]);
@@ -134,7 +134,7 @@ mod tests {
     }
 
     #[test]
-    fn r16_10_the_tie_order_is_the_14_kinds_shuffled_from_the_match() {
+    fn r16_10_the_tie_order_is_the_15_kinds_shuffled_from_the_match() {
         for id in [[0; 16], [0x39; 16], [0xFF; 16]] {
             let match_id = MatchId(id);
             let order = tie_order(&match_id);

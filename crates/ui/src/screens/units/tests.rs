@@ -48,7 +48,7 @@ fn section_10_15_opens_on_chaff_and_the_arrows_choose() {
 fn section_10_15_the_details_of_artillery() {
     let view = menu_view();
     let mut harness = driven_harness(&view, Fixture::default(), show);
-    for _ in 0..12 {
+    for _ in 0..13 {
         press(&mut harness, Modifiers::NONE, Key::ArrowDown);
     }
     assert_eq!(harness.state().state.state.chosen(), UnitKind::Artillery);
@@ -94,7 +94,7 @@ fn a172_the_guide_lists_dps_and_projectile_speed() {
     for words in ["DPS", "240.0", "Projectile speed", "instant"] {
         assert!(shows(&harness, words), "{words}");
     }
-    for _ in 0..9 {
+    for _ in 0..10 {
         press(&mut harness, Modifiers::NONE, Key::ArrowDown);
     }
     assert_eq!(harness.state().state.state.chosen(), UnitKind::Artillery);
@@ -155,6 +155,62 @@ fn section_10_15_the_details_of_the_echo() {
         &harness,
         "One second after its shot bursts, a second blast in the same area deals half the shot's damage."
     ));
+}
+
+/// Section 10.15 with A159: the Seeder is listed after the Echo, the last
+/// kind of tier 2, with its summary, its playstyle, its stats, a dash
+/// where its damage would stand, and its eight techs.
+#[test]
+fn section_10_15_the_details_of_the_seeder() {
+    let view = menu_view();
+    let mut harness = driven_harness(&view, Fixture::default(), show);
+    for _ in 0..11 {
+        press(&mut harness, Modifiers::NONE, Key::ArrowDown);
+    }
+    assert_eq!(harness.state().state.state.chosen(), UnitKind::Echo);
+    press(&mut harness, Modifiers::NONE, Key::ArrowDown);
+    assert_eq!(harness.state().state.state.chosen(), UnitKind::Seeder);
+    assert_eq!(focused_label(&harness).as_deref(), Some("Seeder"));
+    assert!(shows(
+        &harness,
+        "Seeders pack · 2 units · 200 gold · tier 2"
+    ));
+    assert!(shows(
+        &harness,
+        "Lays ground that slows, burns or freezes; deals no damage itself."
+    ));
+    assert!(shows(
+        &harness,
+        "It fights from the middle of your army, ahead of your long-range units and behind your front line. Its ground acts on everyone standing in it, your own units too, so mind where your melee fights."
+    ));
+    assert_eq!(
+        summary(UnitKind::Seeder),
+        "Lays ground that slows, burns or freezes; deals no damage itself."
+    );
+    for (name, value) in [
+        ("HP", "900"),
+        // "A kind whose damage is 0 shows a dash."
+        ("Damage", "-"),
+        ("Range", "220"),
+        ("Attacks/s", "0.25"),
+        // Its DPS is a dash as well, and its canister flies at 250.
+        ("DPS", "-"),
+        ("Projectile speed", "250"),
+        ("Move speed", "70"),
+        ("Armour", "0"),
+        ("Splash radius", "40"),
+    ] {
+        assert!(shows(&harness, name), "{name}");
+        assert!(shows(&harness, value), "{name} {value}");
+    }
+    assert!(!shows(&harness, "Minimum range"), "only where not 0");
+    assert!(!shows(&harness, "Barrier HP"), "only where not 0");
+    let techs = techs_for(UnitKind::Seeder);
+    assert_eq!(techs.len(), 8);
+    for tech in techs {
+        assert!(shows(&harness, tech_name(*tech)), "{tech:?}");
+    }
+    assert!(shows(&harness, "Its ground lasts 2 seconds longer."));
 }
 
 /// Section 10.15: the pressed icon closes the guide; Escape is the

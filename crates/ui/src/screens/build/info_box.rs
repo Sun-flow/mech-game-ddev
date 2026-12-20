@@ -1004,6 +1004,18 @@ pub(crate) fn stat_lines(kind: UnitKind, techs: &[Tech], level: u32) -> Vec<Stat
             if hidden {
                 return None;
             }
+            // Section 10.5: "A kind whose damage is 0, the Seeder, shows a
+            // dash, "-", where its damage would stand and where its DPS
+            // would" (A159); no level raises a damage of 0.
+            if matches!(stat, Stat::Damage | Stat::Dps) && after == 0 {
+                return Some(StatLine {
+                    stat,
+                    name: text(name),
+                    value: text(&texts::NO_DAMAGE).to_string(),
+                    base: None,
+                    gain: None,
+                });
+            }
             if stat == Stat::ProjectileSpeed && instant {
                 return Some(StatLine {
                     stat,

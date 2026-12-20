@@ -97,6 +97,29 @@ fn r8_33_the_echo_counts_as_ranged() {
 }
 
 #[test]
+fn r8_33_the_seeder_counts_as_support() {
+    // R8.33: support is Shield, Interceptor, Seeder. Player 1 adds a pack
+    // of Seeders to a pack of Shields: 2 + 2 support units.
+    let mut state = new_match(LayoutId::Duel, WallLayoutId::NONE);
+    state.round = 1;
+    state.players[0].packs = vec![pack(0, UnitKind::Striker, 1, 100, 100)];
+    state.players[1].packs = vec![
+        pack(1, UnitKind::Shield, 1, 860, 300),
+        pack(1, UnitKind::Seeder, 3, 860, 500),
+    ];
+    let battle = create_battle(&state, 1);
+    assert_eq!(
+        opposing_army(&battle, TeamId(0)),
+        CategoryCounts {
+            frontline: 0,
+            ranged: 0,
+            support: 4,
+            swarm: 0,
+        }
+    );
+}
+
+#[test]
 fn r8_33_units_that_died_count_and_units_spawned_in_the_battle_do_not() {
     // The army at the start of the battle: a unit that died later still
     // fought it; a Chaff spawned by Scavenge (R8.10) was not there.

@@ -1228,6 +1228,7 @@ fn section_12_1_and_12_2_kind_and_pack_names() {
             "Shield",
             "Interceptor",
             "Echo",
+            "Seeder",
         ]
     );
     let packs: Vec<&str> = sim::UnitKind::ALL.into_iter().map(pack_name).collect();
@@ -1248,6 +1249,7 @@ fn section_12_1_and_12_2_kind_and_pack_names() {
             "Shields",
             "Interceptors",
             "Echoes",
+            "Seeders",
         ]
     );
     for entry in KIND_NAMES.iter().chain(PACK_NAMES.iter()) {
