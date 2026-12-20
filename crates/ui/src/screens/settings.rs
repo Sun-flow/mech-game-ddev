@@ -29,9 +29,9 @@ use settings::{Action, BindError, KeyChord, Settings};
 
 use self::rows::{Kind, Page, Row};
 use crate::base::context::{ScreenContext, text};
-use crate::base::controls::{self, Step, dialog, primary_button, stepper};
+use crate::base::controls::{self, Step, dialog, primary_button, slider, stepper};
 use crate::base::focus::{self, Group, GroupAxis};
-use crate::base::pieces::{CANCEL, NUMBER, fill, key_label, small_muted_points};
+use crate::base::pieces::{CANCEL, NUMBER, fill, key_label, small_muted};
 use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{
     COLOURS, CONTROL_HEIGHT_POINTS, CONTROL_OUTLINE, HEADING_POINTS, ITEM_SPACING_POINTS,
@@ -100,6 +100,7 @@ struct Conflict {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Intent {
     Step(Row, Step),
+    Set(Row, u32),
     Change(Action, usize),
     Clear(Action, usize),
     OpenDataFolder,
@@ -244,6 +245,7 @@ fn carry_out(context: &mut ScreenContext<'_, '_>, state: &mut State, intent: Int
     let requests = &mut context.out.requests;
     match intent {
         Intent::Step(row, step) => row.step(&mut state.staged, app, step),
+        Intent::Set(row, value) => row.set_number(&mut state.staged, value),
         Intent::Change(action, slot) => {
             state.waiting = Some(Waiting {
                 action,
@@ -645,7 +647,7 @@ impl PageDrawer<'_, '_> {
                         ui.set_width(label_width);
                         let label = ui.label(text(row_text(row)));
                         if let Some(note) = row_note(row) {
-                            ui.label(small_muted_points(text(note)));
+                            ui.label(small_muted(text(note)));
                         }
                         if changed {
                             changed_mark(ui);
@@ -655,12 +657,30 @@ impl PageDrawer<'_, '_> {
                 )
                 .inner;
             match row.kind() {
-                Kind::Choice | Kind::Number(_) => {
+                Kind::Choice => {
                     let value = row.value_text(self.staged, self.app);
                     let name = text(row_text(row));
                     let (_, step) = stepper(ui, name, Some(label.id), &value, true, control_width);
                     if let Some(step) = step {
                         self.intents.push(Intent::Step(row, step));
+                    }
+                }
+                // Section 10.9 (A183): a number is set on a slider.
+                Kind::Number(range) => {
+                    let words = row.value_text(self.staged, self.app);
+                    let name = text(row_text(row));
+                    let value = row.number(self.staged);
+                    let (_, set) = slider(
+                        ui,
+                        name,
+                        Some(label.id),
+                        &words,
+                        range,
+                        value,
+                        control_width,
+                    );
+                    if let Some(value) = set {
+                        self.intents.push(Intent::Set(row, value));
                     }
                 }
                 Kind::Text(limit) => {
@@ -823,7 +843,7 @@ fn column_heading(ui: &mut Ui, words: &str, width: f32) {
         Layout::left_to_right(Align::Center),
         |ui| {
             ui.set_width(width);
-            ui.label(small_muted_points(words));
+            ui.label(small_muted(words));
         },
     );
 }

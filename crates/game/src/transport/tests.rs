@@ -591,6 +591,96 @@ fn section_13_2_a_close_is_written_as_a_reason_code_and_a_close_code() {
     );
 }
 
+/// One diagnostics line: its level and its fields as `name=value`, the
+/// message among them.
+type Line = (tracing::Level, Vec<String>);
+
+/// The diagnostics lines written on this thread while a test runs.
+#[derive(Clone, Default)]
+struct Lines(Arc<Mutex<Vec<Line>>>);
+
+/// Writes each field of a line as `name=value`.
+struct FieldWriter<'a>(&'a mut Vec<String>);
+
+impl tracing::field::Visit for FieldWriter<'_> {
+    fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn std::fmt::Debug) {
+        self.0.push(format!("{}={value:?}", field.name()));
+    }
+}
+
+impl tracing::Subscriber for Lines {
+    fn enabled(&self, _metadata: &tracing::Metadata<'_>) -> bool {
+        true
+    }
+
+    fn new_span(&self, _span: &tracing::span::Attributes<'_>) -> tracing::span::Id {
+        tracing::span::Id::from_u64(1)
+    }
+
+    fn record(&self, _span: &tracing::span::Id, _values: &tracing::span::Record<'_>) {}
+
+    fn record_follows_from(&self, _span: &tracing::span::Id, _follows: &tracing::span::Id) {}
+
+    fn event(&self, event: &tracing::Event<'_>) {
+        let mut fields = Vec::new();
+        event.record(&mut FieldWriter(&mut fields));
+        let line = (*event.metadata().level(), fields);
+        self.0.lock().expect("the lines").push(line);
+    }
+
+    fn enter(&self, _span: &tracing::span::Id) {}
+
+    fn exit(&self, _span: &tracing::span::Id) {}
+}
+
+/// Section 13.2 (Q392): a close writes one warn line, `connection closed`,
+/// with the number the session knows the connection by, the transport's own
+/// number, the reason and the code.
+#[test]
+fn section_13_2_a_close_writes_one_line_with_both_numbers_of_the_connection() {
+    let (shared, mut online) = hosting();
+    shared.push_event(0, connected(7));
+    let arrived = online.poll();
+    let TransportInput::Event(TransportEvent::Connected { connection, .. }) = arrived[0] else {
+        panic!("{arrived:?}");
+    };
+    assert_ne!(
+        connection,
+        ConnectionId(7),
+        "the session has its own number"
+    );
+    shared.push_event(
+        0,
+        TransportEvent::Closed {
+            connection: ConnectionId(7),
+            reason: CloseReason::Peer { code: 2 },
+        },
+    );
+    let lines = Lines::default();
+    let arrived = tracing::subscriber::with_default(lines.clone(), || online.poll());
+    assert_eq!(
+        arrived,
+        vec![TransportInput::Event(TransportEvent::Closed {
+            connection,
+            reason: CloseReason::Peer { code: 2 },
+        })]
+    );
+    let written = lines.0.lock().expect("the lines").clone();
+    assert_eq!(
+        written,
+        vec![(
+            tracing::Level::WARN,
+            vec![
+                "message=connection closed".to_string(),
+                format!("connection={}", connection.0),
+                "transport_connection=7".to_string(),
+                "reason=peer".to_string(),
+                "code=2".to_string(),
+            ]
+        )]
+    );
+}
+
 // ---------------------------------------------------------------------------
 // Hosting on a thread of its own (sections 5.2 and 5.3, Q298).
 // ---------------------------------------------------------------------------

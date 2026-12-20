@@ -170,7 +170,7 @@ fn section_13_5_the_counter_suite_holds_the_echo_checks() {
     }
 }
 
-/// Section 13.5 (Q405, A177): "Its `berserker-v-artillery` (2 packs of
+/// Section 13.5 (Q405, A185): "Its `berserker-v-artillery` (2 packs of
 /// Sentinels and 3 of Berserkers against 2 of Sentinels and 2 of Artillery)
 /// places the Berserkers in the middle line, behind their Sentinels", and
 /// "the Berserker side must win at least 65% while losing at least 15% of
@@ -193,7 +193,7 @@ fn section_13_5_berserker_v_artillery_places_its_berserkers_in_the_middle_line()
     );
 }
 
-/// Section 13.5 (Q408, A177): "`shield-v-ranged` is two matchups against one
+/// Section 13.5 (Q408, A185): "`shield-v-ranged` is two matchups against one
 /// ranged army, 2 packs of Sentinels and 5 of Rangers": 2 packs of Shields
 /// in the front line with 2 of Strikers and 2 of Rangers "must win at least
 /// 65% while losing at least 15% of their value", and "the same army with
@@ -219,7 +219,7 @@ fn section_13_5_shield_v_ranged_is_the_same_army_with_and_without_shields() {
     assert_eq!(without["expect"], json!({"a_win_max": 50}));
 }
 
-/// Section 13.5 (Q409, A177): "`mixed-even` sets 2 packs of Sentinels, 2 of
+/// Section 13.5 (Q409, A185): "`mixed-even` sets 2 packs of Sentinels, 2 of
 /// Strikers and 1 of Artillery against 2 packs of Dragoons, 1 of Strikers,
 /// 1 of Rangers and 1 of Artillery"; "the first side must win between 35%
 /// and 65%".

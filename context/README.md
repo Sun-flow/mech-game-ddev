@@ -15,7 +15,7 @@ Open the rest when the task touches it:
 | The task | Read |
 | --- | --- |
 | Anything that changes what the game does | `SPECS.md`, the sections involved; [definition-of-done.md](definition-of-done.md) for the items they cover |
-| A point that is unclear, or one treemom has ruled on | [open-questions.md](open-questions.md), [questions-answered.md](questions-answered.md) and [decisions/](decisions/README.md) |
+| A point that is unclear, or one treemom has ruled on | [open-questions/](open-questions/README.md), [questions-answered.md](questions-answered.md) and [decisions/](decisions/README.md) |
 | What treemom asked for in the first place | [brief.md](brief.md). The brief is law. |
 | Why a system is built the way it is | [design/README.md](design/README.md), the design index, then the system's note |
 | A game number | [balance/](balance/README.md), then [reference-balance.md](reference-balance.md) for the first reasoning |
@@ -38,7 +38,8 @@ A limit is the most words a file, or each entry of a folder, may hold.
 | `setup.md` | Session routine, repository facts, rules, which source wins, where things go, tools, how the folder is kept small | 2,600 words: the routine, 13 rules and the package table, room for a few rules |
 | `brief.md` | Transcription of every brief source, numbered B0 to B10 | no limit: a transcription that only gains dated messages |
 | `definition-of-done.md` | Numbered, checkable requirements with source and check | 8,500 words: about 300 items today, room for the next milestone's |
-| `open-questions.md` | Open questions, each with a proposed default | 1,500 words: none open today, room for about fifteen with their defaults |
+| `open-questions.md` | What an open question is and how one is answered; it holds no rows | 1,500 words: none open today, room for about fifteen with their defaults |
+| `open-questions/` | The open questions, each with a proposed default: one file per package or branch; its README has the numbering | 800 words per entry; README 400 words: a file is one table, room for about twenty rows |
 | `questions-answered.md` | Every answered question with its answer in short and its decision note | no limit: a record that only gains rows |
 | `decisions/` | One note per decision or batch of answers from treemom | 5,200 words per entry; README 200 words: the largest batch of answers so far is just under 5,000 |
 | `playtests/` | One entry per playtest session or batch of feedback: coded, anonymized findings | 600 words per entry; README 1,000 words: an entry is mostly table rows, about 20 findings |
@@ -61,4 +62,5 @@ A limit is the most words a file, or each entry of a folder, may hold.
 | `clean_builds.py` | Lists the build output (`target/debug`, `target/release` and the like) in the checkout and every worktree, or deletes it with `--delete` | no limit: a script |
 | `test_check.py` | Tests for the pure functions of `check.py` | no limit: a script |
 | `test_release.py` | Tests for the pure edits of `release.py` | no limit: a script |
+| `test_spec_index.py` | Tests for the pure functions of `spec_index.py` | no limit: a script |
 | `test_golden_digests.py` | Tests for the comparison of `golden_digests.py` | no limit: a script |

@@ -412,12 +412,17 @@ impl Current {
                 bytes,
             },
             TransportEvent::Closed { connection, reason } => {
+                let transport_connection = connection;
                 let connection = self.outer_id(connection, next_id);
                 self.forget(connection);
-                // Section 13.2 (Q297): why, as codes, for every close.
+                // Section 13.2 (Q297): why, as codes, for every close. It is
+                // the one line a close writes (Q392), so it has both
+                // numbers of the connection: the session's, and the
+                // transport's own, which `net`'s lines have.
                 let (word, code) = net::close_reason_fields(reason);
                 tracing::warn!(
                     connection = connection.0,
+                    transport_connection = transport_connection.0,
                     reason = %word,
                     code = %code,
                     "connection closed"

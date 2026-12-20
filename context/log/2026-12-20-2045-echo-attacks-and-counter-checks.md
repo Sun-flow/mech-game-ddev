@@ -7,9 +7,9 @@
   - `sim`: the Echo's row of `data/units.rs` and the two tests that pin it.
   - `ui`: the Units guide's text for the Echo and its test.
   - `harness`: `suites/counters.json`: `berserker-v-artillery` in the middle line; `shield-v-ranged` rewritten, with `shield-v-ranged-without` beside it; a new side B for `mixed-even`; a test for each.
-  - `context/`: the decision note, decisions A176 and A177, ten rows moved to `questions-answered.md`, Q407 reworded, the [balance entry](../balance/2026-12-20-echo-attacks.md).
+  - `context/`: the decision note, decisions A184 and A185, ten rows moved to `questions-answered.md`, Q407 reworded, the [balance entry](../balance/2026-12-20-echo-attacks.md).
   - `patch-notes/2026-12-19-1310-package-46-echo.md`: its unreleased row gave the Echo's rate in words, corrected.
-- Player-facing: 1 row in `patch-notes/2026-12-20-2045-echo-attacks-and-counter-checks.md` (Balance: Echo attacks per second 0.4 to 0.6)
+- Player-facing: no file of its own: the Echo is new in the coming version, so its unreleased row in `patch-notes/2026-12-19-1310-package-46-echo.md` is corrected to the new rate
 - Compatibility: sim
 - Verified: the gate (`SPECS.md` 13.8), Linux: fmt and clippy pass; 3,086 passed, 0 failed, 2 ignored. `python3 context/check.py` passes. `python3 context/golden_digests.py`: 2,038 lines of the comparison changed, which is 1,019 of the 1,091 older digest lines, as `Sim: yes` declared; `third-1` is new. `mech-harness balance`: the counter suite, `matrix`, `techs` and `mixes` at 2,000 and 4,000 gold, table below. Not run: Windows; `mech-bench`; the game on screen, so the guide's new text has not been seen.
 - Open: AC96 is still not met: the counter suite exits 1 with 19 of 21 bands. Q406 and Q407 wait on treemom. The Echo's worth is still outside its band. Three readings wait on her: the guide's wording "it fires only three shots every five seconds"; the armies of `shield-v-ranged` and the two bands, 65% or more with and 50% or less without, that stand for "does worse"; side B of `mixed-even`, chosen by measurement among armies the fit rates within 2.0 points of side A, as the side it replaces was rated even too and lost 95%.

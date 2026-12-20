@@ -13,9 +13,9 @@ status: stable
 ## Summary
 
 Package 52 measured the first numbers of playtest 2 and listed twelve misses as Q399 to Q410; a page showed them to treemom with the measurement.
-One game number changes: the Echo's attacks per second, 0.4 to 0.6 (A176).
-Three counter checks change (A177): `berserker-v-artillery` places its Berserkers in the middle line, `shield-v-ranged` is rewritten as the same army with and without Shields, and `mixed-even` gets a side B that the `mixes` fit rates even with side A.
-Six rows stand with no change, and two stay open: on Q406 she asked what it asks, and on Q407 she asked for a new rule in place of a new band.
+One game number changes: the Echo's attacks per second, 0.4 to 0.6 (A184).
+Three counter checks change (A185): `berserker-v-artillery` places its Berserkers in the middle line, `shield-v-ranged` is rewritten as the same army with and without Shields, and `mixed-even` gets a side B that the `mixes` fit rates even with side A.
+Six rows stand with no change, and two stay open: on Q406 she asked what it asks, and on Q407 she chose no option, and her note asks for a new rule.
 
 ## Details
 
@@ -44,7 +44,7 @@ Each row is the page's question, the option she chose, and her note word for wor
 - **Q406.** No option chosen. Her note: "what is this asking?"
   The question stays open; she has been given an explanation in the project thread.
 - **Q407.** No option chosen. Her note: "interceptor efficiency should decrease with continued interception, gaining a chance to fail interception and allow artillery through"
-  This is a new rule she wants in place of a new band; its numbers and when it is built are not decided.
+  She chose no option; her note asks for a new rule, and on a card the same day she chose to have it built before version 0.6.0, from measured variants; its numbers are not decided.
   The question stays open, reworded as the rule, and the band and the Interceptor stay as they are until she decides.
 - **Q408.** `shield-v-ranged` is rewritten: a mixed army with Shields must beat a ranged army, and the same gold without Shields must do worse.
 - **Q409.** `mixed-even` stays, with a new side B that the `mixes` fit rates even with side A; the proposal had been to drop it.

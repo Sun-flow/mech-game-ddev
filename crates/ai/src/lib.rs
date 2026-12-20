@@ -41,13 +41,14 @@ pub use army::CategoryCounts;
 pub use army::LastRound;
 pub use army::opposing_army;
 pub use army::won_by_another_team;
+pub use draws::Draws;
+pub use placement::find_position;
 
 use protocol::hash::MatchId;
 use protocol::message::AiBuilder;
 use sim::Slot;
 use sim::rules::{MatchState, PlannedTech, RoundPlan};
 
-use crate::draws::Draws;
 use crate::levels::buy_levels;
 use crate::packs::buy_packs;
 use crate::techs::buy_techs;

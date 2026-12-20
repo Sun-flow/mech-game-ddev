@@ -52,4 +52,4 @@ The first unticked box of [todo.md](todo.md).
 
 ## Open questions
 
-`python3 context/check.py` prints how many rows of the Open table in [open-questions.md](open-questions.md) wait on treemom.
+`python3 context/check.py` prints how many rows of [open-questions/](open-questions/README.md) wait on treemom.

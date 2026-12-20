@@ -455,8 +455,9 @@ impl Match {
     }
 
     /// R7.9: every plan is revealed. The players are gone through in slot
-    /// order: commitment, decoding, validation, applying. Then the battle is
-    /// created, or the bans are shown, or R7.11 applies.
+    /// order: commitment, decoding, validation, applying. Then R7.11
+    /// applies to the plans that are invalid, and the battle is created or
+    /// the bans are shown.
     fn resolve(&mut self, ctx: &mut Ctx<'_>) {
         let Some(exchange) = self.exchange() else {
             return;
@@ -485,8 +486,9 @@ impl Match {
             apply_bans(&mut self.state, &banned);
         }
 
-        // R7.11: "every player whose plan is invalid forfeits ... The battle
-        // is not run."
+        // R7.11: "every player whose plan is invalid forfeits". If that
+        // decides the match, as it always does in a duel, "the battle is
+        // not run".
         if !revealed.invalid.is_empty() {
             self.forfeit(ctx, &revealed.invalid, OutReason::InvalidPlan);
             if self.is_over() {
@@ -494,15 +496,11 @@ impl Match {
             }
         }
         match kind {
-            PhaseKind::Build if revealed.invalid.is_empty() => {
-                self.begin_battle(ctx, round, 0, revealed.nonces);
-            }
-            // With more than two players a match can go on after an invalid
-            // plan, and the spec does not say how (the first milestone has
-            // two). The battle is not run; read literally, the round is
-            // over, so every client goes on to the next build phase by
-            // itself: all hold the same bytes and reach the same verdict.
-            PhaseKind::Build => self.enter_build(ctx),
+            // With two or more teams left "the round goes on without the
+            // players who forfeited" (A176): they are out, so the battle
+            // has no units of theirs (R8.14), and its seeds are made from
+            // the nonces of the plans that passed.
+            PhaseKind::Build => self.begin_battle(ctx, round, 0, revealed.nonces),
             PhaseKind::Ban | PhaseKind::Replay => self.show_bans(ctx, revealed.bans),
         }
     }

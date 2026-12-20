@@ -399,18 +399,12 @@ fn find_place(state: &MatchState, slot: Slot, kind: UnitKind, behind: i32, y: i3
 
 /// A rotated pack's extent along x (towards the enemy), rounded up.
 fn along_x(kind: UnitKind) -> i32 {
-    whole_up(pack(kind).height)
+    pack(kind).height.ceil()
 }
 
 /// A rotated pack's extent along y (along the front), rounded up.
 fn along_y(kind: UnitKind) -> i32 {
-    whole_up(pack(kind).width)
-}
-
-/// `value` rounded up to a whole number.
-fn whole_up(value: Fx) -> i32 {
-    let one = Fx::ONE.raw();
-    value.raw().div_euclid(one) + i32::from(value.raw().rem_euclid(one) != 0)
+    pack(kind).width.ceil()
 }
 
 #[cfg(test)]

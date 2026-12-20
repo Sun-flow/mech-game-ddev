@@ -402,7 +402,8 @@ impl Replay {
     }
 
     /// Starts the battle of the next round that has one, or Game over after
-    /// the last round. A round whose plans were not all valid has no battle.
+    /// the last round. A round in which a plan that was not valid ended the
+    /// match has no battle (R7.11).
     /// A file whose layout is not known, or whose next round cannot be
     /// replayed (its number is not the next one, or in a round robin it has
     /// an attempt and no pairs, section 16.9), ends the replay there.

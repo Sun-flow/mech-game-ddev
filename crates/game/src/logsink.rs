@@ -95,15 +95,18 @@ pub fn log_dir_of(option: Option<&PathBuf>, logging: &LoggingSettings) -> Option
 
 /// The name of the kept file of a match in the `kept` folder:
 /// `match-YYYYMMDD-HHMMSS-XXXXXXXX.mgm` with the first 8 hexadecimal digits
-/// of the match ID (section 13.3); the newest, should there be several.
+/// of the match ID (section 13.3), in either letter case by `gamelog`'s
+/// one rule for a match file's name (Q390); the newest, should there be
+/// several.
 /// The folder's entries are outside input: a name that is not text is
 /// passed over.
 pub fn kept_file_name(kept: &Path, match_id: &MatchId) -> Option<String> {
-    let ending = format!("-{}.mgm", match_id.short_hex());
     std::fs::read_dir(kept)
         .ok()?
         .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
-        .filter(|name| name.starts_with("match-") && name.ends_with(&ending))
+        .filter(|name| {
+            gamelog::MatchFileName::parse(name).is_some_and(|parsed| parsed.is_of(match_id))
+        })
         .max()
 }
 

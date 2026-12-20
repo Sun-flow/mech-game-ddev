@@ -13,7 +13,7 @@ Entries are the evidence that balance changes, fixes and questions cite.
 - **Edited after merge only in the Status column,** in the pull request that fixes or answers the finding.
   Everything else is a record of what was seen.
 - A `BAL` finding leads to an entry in [../balance/](../balance/README.md), which cites it.
-  A finding that needs treemom's choice becomes a question in [../open-questions.md](../open-questions.md), and its Status says which.
+  A finding that needs treemom's choice becomes a question in [../open-questions/](../open-questions/README.md), and its Status says which.
 
 ## Quoting the game instead of describing it
 

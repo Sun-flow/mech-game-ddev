@@ -1,6 +1,6 @@
 # Answered questions
 
-Every question treemom has answered, moved here from [open-questions.md](open-questions.md), each with the answer in short and the decision note that holds her words. The decision note is the record; this table is the way to find it by question number. A row is added when a question is answered and is not edited afterwards; an answer that changes later is a new question.
+Every question treemom has answered, moved here from its file of [open-questions/](open-questions/README.md), each with the answer in short and the decision note that holds her words. The decision note is the record; this table is the way to find it by question number. A row is added when a question is answered and is not edited afterwards; an answer that changes later is a new question.
 
 | # | Question | Answer | Decision note |
 | --- | --- | --- | --- |
@@ -399,3 +399,4 @@ Every question treemom has answered, moved here from [open-questions.md](open-qu
 | Q408 | `shield-v-ranged` wins 0% | Rewritten: a mixed army with Shields must beat a ranged army where the same gold without Shields does worse. | [2026-12-20-playtest-2-balance.md](decisions/2026-12-20-playtest-2-balance.md) |
 | Q409 | `mixed-even` wins 95% against a band of 35% to 65% | Kept, with a side B that the `mixes` fit rates even with side A. | [2026-12-20-playtest-2-balance.md](decisions/2026-12-20-playtest-2-balance.md) |
 | Q410 | The spread of worth of the first 13 kinds is 1.09 at 2,000 gold | No change. | [2026-12-20-playtest-2-balance.md](decisions/2026-12-20-playtest-2-balance.md) |
+| Q412 | Should the number settings of the Settings screen be sliders, as in the mockup? | Yes, sliders as shown: any whole number by a drag, Left and Right by 1, no step per setting. | [2026-12-20-number-settings-sliders.md](decisions/2026-12-20-number-settings-sliders.md) |

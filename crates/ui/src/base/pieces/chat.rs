@@ -16,7 +16,7 @@ use sim::Slot;
 
 use super::{
     CHAT_COUNT, CHAT_FIELD, CHAT_MESSAGES, CHAT_MUTE, CHAT_MUTED, CHAT_TITLE, CHAT_UNMUTE, Looks,
-    NAME, NUMBER, display_name, fill, mute_button, small_muted, small_muted_points, team_swatch,
+    NAME, NUMBER, display_name, fill, mute_button, small_muted, team_swatch,
 };
 use crate::base::context::{ScreenContext, text};
 use crate::base::focus;
@@ -506,7 +506,7 @@ fn panel_body(
                 .copied()
                 .unwrap_or(false);
             if muted {
-                ui.label(small_muted_points(text(&CHAT_MUTED)));
+                ui.label(small_muted(text(&CHAT_MUTED)));
             }
             if Some(player.slot) != local {
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -549,7 +549,7 @@ fn panel_body(
     }
     let count = state.draft.chars().count();
     if count >= COUNT_FROM {
-        ui.label(small_muted_points(fill(
+        ui.label(small_muted(fill(
             &CHAT_COUNT,
             &[(NUMBER, &count.to_string())],
         )));
@@ -630,7 +630,7 @@ fn messages(
             }
             for line in chat.lines {
                 ui.horizontal_wrapped(|ui| {
-                    message(ui, players, looks, weight, line, small_muted_points);
+                    message(ui, players, looks, weight, line, small_muted);
                 });
             }
         });

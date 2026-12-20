@@ -9,14 +9,16 @@
 //! a client wrote, and what Game over showed.
 
 use net::DelayModel;
-use protocol::MatchFile;
 use protocol::event::{EventKind, PhaseName};
+use protocol::hash::plan_commitment;
 use protocol::match_file::AttemptStatus;
+use protocol::message::{self as wire, PhaseKind};
+use protocol::{MatchFile, Message, Nonce};
 use sim::{LayoutId, Slot, UnitKind};
 
 use super::super::api::view::Confirmation;
 use super::super::api::{Command, SessionConfig};
-use super::{FRAME_MS, Table, VERSION, config, fixed_delay};
+use super::{FRAME_MS, Table, VERSION, Wire, config, fixed_delay};
 
 /// The tick at which client 3 of [`free_for_all_with_a_leaver`] corrupts
 /// its battles (section 13.7): late enough that a battle of one army, over
@@ -253,6 +255,96 @@ pub fn round_robin_with_leavers() -> Table {
 
     let mut out = vec![2, 5];
     for leaver in [7u8, 6, 4, 3] {
+        out.push(leaver);
+        out.sort_unstable();
+        surrender(&mut table, usize::from(leaver), &out);
+    }
+    table.ok(1, Command::Surrender);
+    until_game_over(&mut table);
+    table
+}
+
+/// The bytes the offender of [`round_robin_with_an_offender`] reveals as its
+/// plan of round 1: no plan decodes from them (R7.11).
+pub const NO_PLAN: [u8; 3] = [0xFF; 3];
+
+/// A round robin of eight in which a player reveals a plan that breaks the
+/// rules, and the round is fought without them (R7.11, A176): seven
+/// sessions in slots 0 to 6, and in slot 7 a bare client, which says what
+/// a session never would.
+///
+/// Round 1: the even slots field a Sniper each, and slot 7 commits to
+/// [`NO_PLAN`] and reveals it. Slot 7 is out; the round's pairs stand
+/// (R16.6), so the board of slot 7 is fought with no unit of theirs, and
+/// the round is verified by the seven who are left. Round 2: slots 0, 1
+/// and 4 buy a second Sniper, and of seven players one fights a copy
+/// (R16.5). In Build 3 slots 6 to 1 surrender in turn, and slot 0 wins.
+///
+/// The plan matches its commitment, so that a replay of the file, which
+/// holds no commitment, reaches the verdict the match reached.
+pub fn round_robin_with_an_offender() -> Table {
+    let offender = 7u8;
+    let mut table = Table::new(0xA176);
+    table.network.set_delay(fixed_delay(0));
+    let host = table.add();
+    let invite = table.host(host, "Player 1");
+    table.ok(host, Command::SetLayout(LayoutId::Rr8));
+    for n in 2..=7 {
+        let client = table.add();
+        table.join(client, &invite, &format!("Player {n}"));
+    }
+    let mut bare = Wire::joiner(&table.network, &invite);
+    table.step(FRAME_MS);
+    bare.hello("Player 8");
+    table.step(FRAME_MS);
+    bare.say(Message::SetReady(wire::SetReady {
+        from: offender,
+        ready: true,
+    }));
+    table.start();
+    let match_id = table.match_id(0);
+
+    let nonce = Nonce([0xA7; 32]);
+    let plan = NO_PLAN.to_vec();
+    bare.say(Message::Commit(wire::Commit {
+        from: offender,
+        round: 1,
+        attempt: 0,
+        phase: PhaseKind::Build,
+        commitment: plan_commitment(&match_id, 1, 0, PhaseKind::Build, offender, &nonce, &plan),
+    }));
+    // The `Reveal` comes before every `Commit` is in, and is kept (R7.19).
+    bare.say(Message::Reveal(wire::Reveal {
+        from: offender,
+        round: 1,
+        attempt: 0,
+        phase: PhaseKind::Build,
+        nonce,
+        plan,
+    }));
+    for client in [0, 2, 4, 6] {
+        table.buy(client, UnitKind::Sniper, 380, 800);
+    }
+    fight(&mut table);
+    assert_eq!(confirmation(&table), Confirmation::Verified);
+    for client in 0..7 {
+        assert_eq!(table.battle_of(client), Some((1, 0)), "client {client}");
+        assert_eq!(out_on(&table, client), [offender], "client {client}");
+    }
+    table.continue_all();
+
+    for client in [0, 1, 4] {
+        table.buy(client, UnitKind::Sniper, 380, 880);
+    }
+    fight(&mut table);
+    assert_eq!(confirmation(&table), Confirmation::Verified);
+    table.continue_all();
+    for client in 0..7 {
+        assert_eq!(table.end(client), None, "client {client}");
+    }
+
+    let mut out = vec![offender];
+    for leaver in [6u8, 5, 4, 3, 2] {
         out.push(leaver);
         out.sort_unstable();
         surrender(&mut table, usize::from(leaver), &out);

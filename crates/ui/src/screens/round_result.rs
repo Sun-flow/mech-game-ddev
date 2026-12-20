@@ -255,10 +255,13 @@ const INK: egui::Color32 = colour(crate::base::pieces::PATTERN_INK);
 // Words.
 // ---------------------------------------------------------------------------
 
-/// A change of life points: "-730", "+5".
+/// A change of life points: "-730", "+5", and "-0" for none (A182): a
+/// round takes life points, so a change of zero reads as a loss of none.
 fn signed(change: i64) -> String {
     if change > 0 {
         format!("+{}", thousands(change))
+    } else if change == 0 {
+        "-0".to_string()
     } else {
         thousands(change)
     }
@@ -343,7 +346,7 @@ pub(crate) struct PlayerLine {
     pub slot: Slot,
     /// Life points or points before the round.
     pub before: String,
-    /// The change: "-730" or "no change" of life points, "+930" or "+0" of
+    /// The change: "-730" or "-0" of life points, "+930" or "+0" of
     /// points, "no change" for a round that does not count; with the debug
     /// tools on while the round is checked, "-730 (pending)".
     pub change: String,
@@ -382,16 +385,10 @@ fn player_line(
     debug_tools: bool,
 ) -> (i64, PlayerLine) {
     let points = result.scores_points();
-    // A gain of points always reads as a number; life points that stay
-    // read "no change".
+    // A change always reads as a number (A182): "+0" of points, "-0" of
+    // life points.
     let words = |delta: i64| {
-        if points {
-            gained(delta)
-        } else if delta == 0 {
-            text(&NO_CHANGE).to_string()
-        } else {
-            signed(delta)
-        }
+        if points { gained(delta) } else { signed(delta) }
     };
     let (change_words, after_words, after) = match result.confirmation {
         Confirmation::Checking if debug_tools && change.computed != 0 => (

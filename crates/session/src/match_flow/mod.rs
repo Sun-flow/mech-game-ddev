@@ -33,6 +33,7 @@ pub use flow::OutHow;
 pub use flow::PairingHistory;
 pub use flow::PointsGain;
 pub use flow::WentOut;
+pub(crate) use flow::absent_players_forfeit;
 pub(crate) use flow::advance;
 pub use flow::at_battle_start;
 pub use flow::attempt_digest;

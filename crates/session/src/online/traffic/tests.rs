@@ -27,7 +27,7 @@ use crate::support::{
     FRAME_MS, PLAIN, Table, Wire, empty_seat, fixed_delay, in_zone, late_events, life_points,
     person_seat, run_alive,
 };
-use crate::view::{Banner, Confirmation, ResultClock};
+use crate::view::{Banner, Confirmation, PhaseView, ResultClock};
 use crate::{Command, FLOW_CONSTANTS, Refusal, SessionConfig};
 
 /// The Result screen's 10 s (Q325), in the unit of the clock.
@@ -293,13 +293,14 @@ fn section_7_12_eight_clients_join_test_8_play_two_rounds_and_verify_every_round
 
 /// R7.11 with three or more players: "If it leaves two or more teams (only
 /// possible with three or more players), the plans that passed stay applied
-/// and the match goes on (Q86): after a build phase every client goes on to
-/// build phase n + 1 by itself, with no `Phase` from the host". R7.7: the
-/// host sends `Phase` to start "each build phase (except one that follows a
-/// plan that breaks the rules, R7.11)". Section 7.12: digests are collected
-/// from "every player still in the match".
+/// and the round goes on without the players who forfeited (Q86, A176) ...:
+/// after a build phase Battle n follows as after any reveal, with no units
+/// of a player who forfeited (R8.14) ..., and the round counts like any
+/// other". R7.7: the host sends `Phase` to start each build phase, the one
+/// after such a round too. Section 7.12: digests are collected from "every
+/// player still in the match".
 #[test]
-fn r7_11_with_eight_players_an_invalid_plan_puts_one_out_and_the_others_build_on_by_themselves() {
+fn r7_11_with_eight_players_an_invalid_plan_puts_one_out_and_the_round_is_fought_without_them() {
     // Seven sessions in slots 0 to 6, and a bare client in slot 7.
     let people = usize::from(SEATS - 1);
     let (mut table, invite) = test_8_lobby(0x11, SEATS - 2);
@@ -362,18 +363,20 @@ fn r7_11_with_eight_players_an_invalid_plan_puts_one_out_and_the_others_build_on
     for client in 0..people {
         table.ok(client, Command::LockIn);
     }
-    until_alive(&mut table, &mut wire, 7, 10_000, "build 2", |table| {
-        (0..people).all(|client| table.in_match(client, |view| view.state.round) == 2)
-    });
+    let results_final = |table: &Table| {
+        (0..people).all(|client| {
+            table
+                .result(client)
+                .is_some_and(|(confirmation, _)| confirmation != Confirmation::Checking)
+        })
+    };
+    until_alive(&mut table, &mut wire, 7, 400_000, "result 1", results_final);
 
     // Every client reached the same verdict: the player in slot 7 is out,
-    // no battle was run, and the plans that passed are applied.
+    // the plans that passed are applied, and the battle of round 1 was
+    // fought by the seven who are left and is verified among them.
     for client in 0..people {
-        assert_eq!(
-            table.phase(client),
-            Some(PhaseName::Build),
-            "client {client}"
-        );
+        assert_eq!(table.battle_of(client), Some((1, 0)), "client {client}");
         assert_eq!(out_on(&table, client), vec![7], "client {client}");
         assert_eq!(table.end(client), None);
         table.in_match(client, |view| {
@@ -381,6 +384,12 @@ fn r7_11_with_eight_players_an_invalid_plan_puts_one_out_and_the_others_build_on
                 let packs = usize::from(player.slot != Slot(7));
                 assert_eq!(player.packs.len(), packs, "{:?}", player.slot);
             }
+            // "With no units of a player who forfeited" (R8.14).
+            let PhaseView::Result(result) = &view.phase else {
+                panic!("client {client} is not on the Result screen");
+            };
+            assert!(!result.battle.units.is_empty());
+            assert!(result.battle.units.iter().all(|unit| unit.owner != Slot(7)));
         });
         let me = &table.clients[client];
         assert!(me.wrote(&EventKind::PlanInvalid {
@@ -392,19 +401,46 @@ fn r7_11_with_eight_players_an_invalid_plan_puts_one_out_and_the_others_build_on
             player: Slot(7),
             reason: OutReason::InvalidPlan,
         }));
-        assert_eq!(table.statuses(client), Vec::new());
-        assert!(!me.event_names().contains(&"battle_started"));
+        assert_eq!(
+            table.statuses(client),
+            vec![AttemptStatus::Verified],
+            "client {client}"
+        );
+        assert_eq!(count_named(&table, client, "battle_started"), 1);
         assert!(!me.event_names().contains(&"protocol_error"));
+        assert!(!me.event_names().contains(&"player_late"));
+        assert!(!me.event_names().contains(&"mismatch"));
     }
-    // "With no Phase from the host": the only one it said is the first.
+    // The next build phase is started by the host's `Phase`, as after any
+    // round that counted (R7.7).
     assert_eq!(build_phases_said(&table), vec![1]);
+    for client in 0..people {
+        table.ok(client, Command::Continue);
+    }
+    until_alive(&mut table, &mut wire, 7, 10_000, "build 2", |table| {
+        (0..people).all(|client| table.in_match(client, |view| view.state.round) == 2)
+    });
+    assert_eq!(build_phases_said(&table), vec![1, 2]);
+    // Section 13.3: the round has its plans, the invalid one too, and its
+    // attempt "like any other"; every client holds the same round (HR3).
+    for client in 0..people {
+        let file = table.clients[client].files.last().expect("a match file");
+        assert_eq!(file.rounds[0].plans.len(), 8);
+        let attempts: Vec<(u8, AttemptStatus)> = file.rounds[0]
+            .attempts
+            .iter()
+            .map(|attempt| (attempt.attempt, attempt.status))
+            .collect();
+        assert_eq!(attempts, vec![(0, AttemptStatus::Verified)]);
+        assert_eq!(Some(file), table.clients[0].files.last(), "client {client}");
+    }
     // Breaking the rules of the game is no protocol error (R7.20): the
     // player is out, and its connection stays.
     let heard = wire.take();
     assert!(
         heard
             .iter()
-            .all(|message| !matches!(message, Message::Phase(_) | Message::Gone(_))),
+            .all(|message| !matches!(message, Message::Gone(_))),
         "{heard:?}"
     );
     assert_eq!(wire.closed, None);
@@ -414,18 +450,12 @@ fn r7_11_with_eight_players_an_invalid_plan_puts_one_out_and_the_others_build_on
     for client in 0..people {
         table.ok(client, Command::LockIn);
     }
-    until_alive(&mut table, &mut wire, 7, 400_000, "result 2", |table| {
-        (0..people).all(|client| {
-            table
-                .result(client)
-                .is_some_and(|(confirmation, _)| confirmation != Confirmation::Checking)
-        })
-    });
+    until_alive(&mut table, &mut wire, 7, 400_000, "result 2", results_final);
     for client in 0..people {
         assert_eq!(table.battle_of(client), Some((2, 0)));
         assert_eq!(
             table.statuses(client),
-            vec![AttemptStatus::Verified],
+            vec![AttemptStatus::Verified, AttemptStatus::Verified],
             "client {client}"
         );
         let names = table.clients[client].event_names();
@@ -435,59 +465,87 @@ fn r7_11_with_eight_players_an_invalid_plan_puts_one_out_and_the_others_build_on
     assert_eq!(wire.closed, None);
 }
 
-/// R7.13 with three or more players: the round is not confirmed, "no LP
-/// changes are applied, ... and that player forfeits when the Result screen
-/// ends, which ends a duel with the remaining player as winner; with three
-/// or more players the match goes on while two or more teams are left
-/// (Q86)". R7.7: the `Phase` (n + 1, 0, build) follows from "the Result
-/// screen of a round n that was verified and did not decide the match, or,
-/// with three or more players, that was not confirmed while the match goes
-/// on".
-#[test]
-fn r7_13_with_eight_players_a_round_not_confirmed_is_followed_by_the_next_build_phase() {
-    let (mut table, _) = test_8_lobby(0x13, SEATS - 1);
+/// A match of eight sessions on `test-8` in the battle of round 1, in which
+/// the players in opposite corners of the arena (slots 0 and 7) and the
+/// player in slot 3 each have one Sniper in the far corner of their zone:
+/// a battle in which they must walk into range first. The game of the
+/// player in slot 3 is corrupted from tick 0 on when `corrupted` says so
+/// (section 13.7).
+fn eight_in_a_long_battle(seed: u64, corrupted: bool) -> Table {
+    let (mut table, invite) = test_8_host(seed);
+    for n in 1..SEATS {
+        let config = SessionConfig {
+            corrupt_tick: (corrupted && n == 3).then_some(0),
+            ..crate::support::config()
+        };
+        let client = table.add_with(config);
+        table.join(client, &invite, &format!("Player {}", n + 1));
+    }
     table.start();
-    let life_points = |table: &Table, client: usize| {
-        table.in_match(client, |view| {
-            view.state
-                .players
-                .iter()
-                .map(|player| player.lp)
-                .collect::<Vec<_>>()
-        })
-    };
-    let lp_at_start = life_points(&table, 0);
-
-    // The players in opposite corners of the arena each buy one Sniper in
-    // the far corner of their zone: a battle in which the two must walk
-    // into range first.
     table.buy(0, UnitKind::Sniper, 100, 100);
+    table.buy_far(3, UnitKind::Sniper, 100, 100);
     table.buy_far(7, UnitKind::Sniper, 100, 100);
     table.lock_in_all();
     for client in 0..usize::from(SEATS) {
         assert_eq!(table.phase(client), Some(PhaseName::Battle));
     }
+    table
+}
+
+/// R7.13 with three or more players: "no round is "not confirmed" (A177
+/// ...): a player who is gone in Battle before their `last` digest arrived
+/// ... forfeits at once, as a player who surrenders in Battle is out at
+/// once (R7.21). The battle goes on with their units in it, their digests
+/// are no longer compared, and the round is verified or not by the digests
+/// of the players still in the match". R7.7: the `Phase` (n + 1, 0, build)
+/// follows from "the Result screen of a round n that was verified and did
+/// not decide the match".
+#[test]
+fn r7_13_with_eight_players_a_player_gone_in_battle_forfeits_at_once_and_the_round_counts() {
+    let mut table = eight_in_a_long_battle(0x13, false);
 
     // The game of the player in slot 3 quits before its battle has ended.
     let gone = 3;
     table.unplug(gone);
     let left: Vec<usize> = (0..usize::from(SEATS)).filter(|c| *c != gone).collect();
+    table.until(FRAME_MS, 1_000, "the forfeit on every client", |table| {
+        left.iter().all(|client| out_on(table, *client) == vec![3])
+    });
+    for client in &left {
+        // At once: the battle still runs, with their unit in it.
+        assert_eq!(table.phase(*client), Some(PhaseName::Battle));
+        assert_eq!(table.end(*client), None);
+        table.in_match(*client, |view| {
+            let PhaseView::Battle(battle) = &view.phase else {
+                panic!("client {client} is not in the battle");
+            };
+            assert!(battle.battle.units.iter().any(|unit| unit.owner == Slot(3)));
+        });
+        let me = &table.clients[*client];
+        assert!(me.wrote(&EventKind::Forfeit {
+            player: Slot(3),
+            reason: OutReason::ConnectionLost,
+        }));
+    }
+
+    // The round is verified by the seven who are left, and counts.
     table.until_results_final(400_000);
     for client in &left {
         assert_eq!(
             table.result(*client).map(|(confirmation, _)| confirmation),
-            Some(Confirmation::NotConfirmed),
+            Some(Confirmation::Verified),
             "client {client}"
         );
-        assert_eq!(table.statuses(*client), vec![AttemptStatus::NotConfirmed]);
-        assert_eq!(life_points(&table, *client), lp_at_start);
-        // Forfeiting waits for the end of the Result screen.
-        assert_eq!(out_on(&table, *client), Vec::<u8>::new());
+        assert_eq!(table.statuses(*client), vec![AttemptStatus::Verified]);
+        assert_eq!(life_points(&table, *client), life_points(&table, 0));
+        assert_eq!(count_named(&table, *client, "forfeit"), 1);
+        assert_eq!(count_named(&table, *client, "mismatch"), 0);
+        assert_eq!(count_named(&table, *client, "player_late"), 0);
     }
     assert_eq!(build_phases_said(&table), vec![1]);
 
-    // The Result screen ends: the gone player forfeits, seven teams are
-    // left, and the host starts the next build phase.
+    // The Result screen ends, and the host starts the next build phase for
+    // the seven teams that are left.
     table.continue_all();
     for client in &left {
         assert_eq!(
@@ -498,15 +556,98 @@ fn r7_13_with_eight_players_a_round_not_confirmed_is_followed_by_the_next_build_
         assert_eq!(table.in_match(*client, |view| view.state.round), 2);
         assert_eq!(out_on(&table, *client), vec![3], "client {client}");
         assert_eq!(table.end(*client), None);
-        assert_eq!(life_points(&table, *client), lp_at_start);
         let me = &table.clients[*client];
-        assert!(me.wrote(&EventKind::Forfeit {
+        assert_eq!(count_named(&table, *client, "forfeit"), 1);
+        assert!(!me.event_names().contains(&"protocol_error"));
+        // Section 13.3: "with three or more players no attempt has status
+        // 3"; the attempt's status is the round's.
+        let file = me.files.last().expect("a match file");
+        let statuses: Vec<AttemptStatus> = file.rounds[0]
+            .attempts
+            .iter()
+            .map(|attempt| attempt.status)
+            .collect();
+        assert_eq!(statuses, vec![AttemptStatus::Verified], "client {client}");
+        // Every client holds the same round (HR3).
+        assert_eq!(Some(file), table.clients[0].files.last(), "client {client}");
+    }
+    assert_eq!(build_phases_said(&table), vec![1, 2]);
+}
+
+/// R7.13 with three or more players: "If a digest of theirs had differed
+/// before they were gone, the mismatch report and the `mismatch` event are
+/// still written for that board (Q180), and the round is judged without
+/// them all the same."
+///
+/// The game of the player in slot 3 is corrupted from tick 0 on, so its
+/// first digest differs from everybody's; then it quits during the battle.
+#[test]
+fn r7_13_with_eight_players_a_mismatch_with_a_player_gone_in_battle_is_still_reported() {
+    let mut table = eight_in_a_long_battle(0x31, true);
+    let gone = 3;
+    let left: Vec<usize> = (0..usize::from(SEATS)).filter(|c| *c != gone).collect();
+    // The corrupted game's tick-0 digest arrives everywhere, and differs.
+    let differed = |table: &Table, client: usize| {
+        table.clients[client].events.iter().any(|event| {
+            matches!(
+                event.kind,
+                EventKind::DigestReceived {
+                    player: Slot(3),
+                    same: false,
+                    ..
+                }
+            )
+        })
+    };
+    table.until(FRAME_MS, 1_000, "the digest that differs", |table| {
+        left.iter().all(|client| differed(table, *client))
+    });
+    for client in &left {
+        assert_eq!(table.phase(*client), Some(PhaseName::Battle));
+    }
+    table.unplug(gone);
+    table.until_results_final(400_000);
+    for client in &left {
+        assert_eq!(out_on(&table, *client), vec![3], "client {client}");
+        assert_eq!(
+            table.result(*client).map(|(confirmation, _)| confirmation),
+            Some(Confirmation::Verified),
+            "client {client}"
+        );
+        assert_eq!(table.statuses(*client), vec![AttemptStatus::Verified]);
+        assert_eq!(mismatches_on(&table, *client).len(), 1, "client {client}");
+        assert_eq!(reports_asked_on(&table, *client), vec![(1, 0)]);
+        assert_eq!(table.end(*client), None);
+    }
+}
+
+/// R7.13 with three or more players: "A player who is gone after their
+/// `last` digest arrived changes nothing about the round: it is verified or
+/// not as usual, and the rule for a player gone in Result applies (section
+/// 7.6)": they forfeit when the Result screen ends.
+#[test]
+fn r7_13_with_eight_players_a_player_gone_after_their_last_digest_forfeits_when_the_screen_ends() {
+    let mut table = eight_in_a_long_battle(0x32, false);
+    table.until_results_final(400_000);
+    let gone = 3;
+    table.unplug(gone);
+    let left: Vec<usize> = (0..usize::from(SEATS)).filter(|c| *c != gone).collect();
+    table.run(FRAME_MS, 10 * FRAME_MS);
+    for client in &left {
+        table.in_match(*client, |view| assert!(view.players[3].gone));
+        assert_eq!(out_on(&table, *client), Vec::<u8>::new(), "client {client}");
+        assert_eq!(table.statuses(*client), vec![AttemptStatus::Verified]);
+    }
+    table.continue_all();
+    for client in &left {
+        assert_eq!(table.phase(*client), Some(PhaseName::Build));
+        assert_eq!(out_on(&table, *client), vec![3], "client {client}");
+        assert!(table.clients[*client].wrote(&EventKind::Forfeit {
             player: Slot(3),
             reason: OutReason::ConnectionLost,
         }));
-        assert!(!me.event_names().contains(&"protocol_error"));
+        assert_eq!(table.end(*client), None);
     }
-    assert_eq!(build_phases_said(&table), vec![1, 2]);
 }
 
 /// R7.6: "Welcome with the lowest empty slot and the lowest free colour
@@ -1112,6 +1253,135 @@ fn a_round_of_nothing(
     );
 }
 
+/// R7.13 with three or more players, player by player: "a player who is
+/// gone in Battle before their `last` digest arrived ... forfeits at once",
+/// and "a player who is gone after their `last` digest arrived changes
+/// nothing about the round". The round is "verified or not by the digests
+/// of the players still in the match": it waits for those who are neither.
+#[test]
+fn r7_13_with_eight_players_only_a_player_whose_last_digest_is_missing_forfeits_at_once() {
+    let others = [0u8, 2, 3, 4, 5, 6, 7];
+    let (mut table, mut host, match_id) = test_8_match_of_wire_host();
+    host.take();
+    let said: Vec<(Message, Message)> = others
+        .iter()
+        .map(|slot| commit_and_reveal_nothing(&match_id, 1, *slot))
+        .collect();
+    for (commit, _) in &said {
+        host.say(commit.clone());
+    }
+    table.ok(0, Command::LockIn);
+    for (_, reveal) in &said {
+        host.say(reveal.clone());
+    }
+    table.run(FRAME_MS, 4 * FRAME_MS);
+    assert_eq!(table.battle_of(0), Some((1, 0)));
+    let digests: Vec<wire::Digest> = host
+        .take()
+        .into_iter()
+        .filter_map(|message| match message {
+            Message::Digest(digest) => Some(digest),
+            _ => None,
+        })
+        .collect();
+    assert!(digests.iter().any(|digest| digest.last));
+    let say_digests_of = |host: &mut Wire, slots: &[u8]| {
+        for digest in &digests {
+            for slot in slots {
+                host.say(Message::Digest(wire::Digest {
+                    from: *slot,
+                    ..*digest
+                }));
+            }
+        }
+    };
+    let gone = |slot: u8| {
+        Message::Gone(wire::Gone {
+            from: 0,
+            slot,
+            reason: GoneReason::ConnectionLost,
+        })
+    };
+
+    // The digests of slots 0, 2 and 3 arrive, the `last` one too. Then
+    // slots 3 and 5 are gone: slot 5 before its `last` digest, slot 3
+    // after it.
+    say_digests_of(&mut host, &[0, 2, 3]);
+    host.say(gone(3));
+    host.say(gone(5));
+    table.step(FRAME_MS);
+    assert_eq!(out_on(&table, 0), vec![5]);
+    assert!(table.clients[0].wrote(&EventKind::Forfeit {
+        player: Slot(5),
+        reason: OutReason::ConnectionLost,
+    }));
+    table.in_match(0, |view| assert!(view.players[3].gone));
+    assert_eq!(table.end(0), None);
+    // Slots 4, 6 and 7 are still in the match, and awaited.
+    assert_eq!(
+        table.result(0).map(|(confirmation, _)| confirmation),
+        Some(Confirmation::Checking)
+    );
+
+    say_digests_of(&mut host, &[4, 6, 7]);
+    table.step(FRAME_MS);
+    assert_eq!(
+        table.result(0).map(|(confirmation, _)| confirmation),
+        Some(Confirmation::Verified)
+    );
+    assert_eq!(table.statuses(0), vec![AttemptStatus::Verified]);
+    assert_eq!(out_on(&table, 0), vec![5]);
+
+    // The rule for Result applies to slot 3: out when the screen ends.
+    run_alive(&mut table, &mut host, 0, 100, RESULT_MS + 100);
+    assert_eq!(out_on(&table, 0), vec![3, 5]);
+    assert_eq!(table.end(0), None);
+    assert_eq!(count_named(&table, 0, "protocol_error"), 0);
+}
+
+/// R7.13 with three or more players, on a client that loses the host in
+/// Battle: it "treats every other player as gone" (section 7.6), none of
+/// whose `last` digests arrived, so all forfeit at once, and "if the
+/// forfeit leaves one team in the match, the match is over at once, as
+/// after a surrender". Section 13.3: the attempt's status "never became
+/// final", so it is 4.
+#[test]
+fn r7_13_with_eight_players_a_client_that_loses_the_host_in_battle_is_left_as_the_winner() {
+    let others = [0u8, 2, 3, 4, 5, 6, 7];
+    let (mut table, mut host, match_id) = test_8_match_of_wire_host();
+    let said: Vec<(Message, Message)> = others
+        .iter()
+        .map(|slot| commit_and_reveal_nothing(&match_id, 1, *slot))
+        .collect();
+    for (commit, _) in &said {
+        host.say(commit.clone());
+    }
+    table.ok(0, Command::LockIn);
+    for (_, reveal) in &said {
+        host.say(reveal.clone());
+    }
+    table.run(FRAME_MS, 4 * FRAME_MS);
+    assert_eq!(table.battle_of(0), Some((1, 0)));
+    assert_eq!(table.end(0), None);
+
+    host.close(protocol::CloseCode::Normal);
+    table.run(FRAME_MS, 2 * FRAME_MS);
+    let end = table.end(0).expect("game over at once");
+    assert_eq!(end.outcome, MatchOutcome::Won);
+    assert_eq!(end.winner_team, Some(TeamId(1)));
+    assert_eq!(end.reason, FileEndReason::Forfeit);
+    assert_eq!(out_on(&table, 0), others.to_vec());
+    assert_eq!(count_named(&table, 0, "forfeit"), others.len());
+    assert_eq!(table.statuses(0), Vec::new());
+    let file = table.clients[0].files.last().expect("a match file");
+    let statuses: Vec<AttemptStatus> = file.rounds[0]
+        .attempts
+        .iter()
+        .map(|attempt| attempt.status)
+        .collect();
+    assert_eq!(statuses, vec![AttemptStatus::NotFinished]);
+}
+
 /// Section 7.6, Outcome, in Result: "otherwise they forfeit when the screen
 /// ends." Section 4.1, Forfeit: "With three or more players a player who
 /// leaves or forfeits is out like a player at 0 LP, from wherever the match
@@ -1275,12 +1545,8 @@ fn r7_14_with_eight_players_a_player_who_is_out_and_silent_is_not_waited_for() {
     let (mut table, mut wire, match_id) = seven_sessions_and_a_bare_client(0x14);
     table.buy(0, UnitKind::Sniper, 160, 160);
     say_an_invalid_plan(&mut wire, &match_id);
-    for client in 0..people {
-        table.ok(client, Command::LockIn);
-    }
-    table.until(FRAME_MS, 10_000, "build 2", |table| {
-        (0..people).all(|client| table.in_match(client, |view| view.state.round) == 2)
-    });
+    // Round 1 is fought without the player whose plan is invalid (R7.11).
+    seven_play_a_round(&mut table, 1);
     for client in 0..people {
         assert_eq!(out_on(&table, client), vec![7], "client {client}");
     }
@@ -1326,10 +1592,7 @@ fn r7_14_with_eight_players_a_player_who_is_out_and_silent_is_not_waited_for() {
         assert_eq!(table.in_match(client, |view| view.state.round), 4);
         assert_eq!(out_on(&table, client), vec![7], "client {client}");
         assert_eq!(table.end(client), None);
-        assert_eq!(
-            table.statuses(client),
-            vec![AttemptStatus::Verified, AttemptStatus::Verified]
-        );
+        assert_eq!(table.statuses(client), vec![AttemptStatus::Verified; 3]);
         // The one forfeit is the invalid plan's.
         assert_eq!(count_named(&table, client, "forfeit"), 1);
         assert_eq!(count_named(&table, client, "connection_lost"), 1);
@@ -1377,8 +1640,8 @@ fn r7_14_with_eight_players_a_late_player_who_goes_out_stops_being_late() {
     for client in 0..people {
         table.ok(client, Command::LockIn);
     }
-    table.until(FRAME_MS, 10_000, "build 2", |table| {
-        (0..people).all(|client| table.in_match(client, |view| view.state.round) == 2)
+    table.until(FRAME_MS, 10_000, "the plans revealed", |table| {
+        (0..people).all(|client| out_on(table, client) == vec![7])
     });
     table.run(FRAME_MS, 2 * FRAME_MS);
     assert_eq!(out_on(&table, 0), vec![7]);
@@ -1905,13 +2168,12 @@ fn r7_7_with_eight_players_a_player_who_is_out_follows_the_host_into_a_replay() 
 
 /// R7.12, with R7.7 for a player who is out: "a round in which one player's
 /// digest differed and another player is gone before their `last` digest
-/// arrived is not verified ... and is replayed (Q175); the player who is
-/// gone still forfeits when the Result screen ends (section 7.6), before
-/// the replay." The client of a player who is out never shows that Result
-/// screen to its end when the host's `Phase` (n, 1, replay) finds its
-/// battle of attempt 0 still running: the player who is gone forfeits on it
-/// all the same, before its replay begins, so that it replays the battle
-/// the others replay.
+/// arrived is not verified on every client and is replayed (Q175); the
+/// player who is gone has forfeited by then (R7.13)": at once, when they
+/// were gone. So it is on the client of a player who is out, which the
+/// host's `Phase` (n, 1, replay) finds with its battle of attempt 0 still
+/// running: the player who is gone forfeits on it before its replay
+/// begins, so that it replays the battle the others replay.
 ///
 /// One player's game is corrupted at tick 0 of every battle (section 13.7).
 /// Another player's game quits during the battle of attempt 0, which the
@@ -1955,10 +2217,10 @@ fn r7_12_with_eight_players_a_gone_player_forfeits_before_the_replay_also_where_
             Some(Confirmation::NotVerified),
             "client {client}"
         );
-        assert_eq!(out_on(&table, *client), vec![5], "client {client}");
+        // Gone before its `last` digest: out at once (R7.13).
+        assert_eq!(out_on(&table, *client), vec![5, 6], "client {client}");
     }
-    // The Result screen ends: the player who is gone forfeits, and the
-    // host starts the replay.
+    // The Result screen ends, and the host starts the replay.
     table.until(FRAME_MS, 10_000, "the replay", |table| {
         playing
             .iter()
