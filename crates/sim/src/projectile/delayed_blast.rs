@@ -1,6 +1,7 @@
 //! Aftershock's delayed blasts (SPECS.md rule R8.8, "Delayed blasts").
 
-use crate::attack::{Area, Blow, deal_damage, hit_enemies_around};
+use super::flight::strike;
+use crate::attack::{Area, Blow, hit_enemies_around};
 use crate::data::{ProjectileKind, Tech, UnitKind, rule_constants};
 use crate::num::Vec2;
 use crate::state::{BattleState, DelayedBlast, Projectile, TickFrame};
@@ -92,14 +93,7 @@ fn go_off(
         in_splash,
         |state, frame, victim| {
             let blow = Blow::new(victim, blast.attacker, blast.damage, false);
-            deal_damage(state, frame, blow);
-            if !blast.slows {
-                return;
-            }
-            // As for a hit: also when nothing was removed, but not if it died.
-            if let Some(unit) = state.unit_mut(victim).filter(|unit| unit.alive) {
-                unit.slow_ticks = rule_constants().slow_ticks;
-            }
+            strike(state, frame, blow, blast.slows);
         },
     );
 }

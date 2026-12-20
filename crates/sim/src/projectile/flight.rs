@@ -378,7 +378,7 @@ fn meet_unit(
         return Fate::FliesOn;
     }
 
-    strike(state, frame, projectile, unit.id);
+    strike(state, frame, blow_of(projectile, unit.id), projectile.slows);
     // Poison and Burn: the rolls of a hit, never of its splash (A152).
     roll_statuses(state, projectile, unit.id);
     if projectile.splash_radius > Fx::ZERO {
@@ -406,22 +406,26 @@ fn meet_unit(
     Fate::FliesOn
 }
 
-/// One unit takes the projectile's damage from its attacker (R8.12),
-/// ignoring armour if the projectile pierces it, and is slowed if the
-/// projectile slows: also when nothing was removed, but not if it died
-/// (R8.5).
-fn strike(state: &mut BattleState, frame: &mut TickFrame, projectile: &Projectile, victim: UnitId) {
-    let blow = Blow::new(
+/// The blow of a projectile on one unit: its damage from its attacker,
+/// ignoring armour if the projectile pierces it.
+fn blow_of(projectile: &Projectile, victim: UnitId) -> Blow {
+    Blow::new(
         victim,
         projectile.attacker,
         projectile.damage,
         projectile.armour_pierce,
-    );
+    )
+}
+
+/// One unit takes a blow (R8.12) and, if `slows`, is slowed: also when
+/// nothing was removed, but not if it died (R8.5). The hit and the splash of
+/// a projectile and a delayed blast call it.
+pub(super) fn strike(state: &mut BattleState, frame: &mut TickFrame, blow: Blow, slows: bool) {
     deal_damage(state, frame, blow);
-    if !projectile.slows {
+    if !slows {
         return;
     }
-    if let Some(unit) = state.unit_mut(victim).filter(|unit| unit.alive) {
+    if let Some(unit) = state.unit_mut(blow.victim).filter(|unit| unit.alive) {
         unit.slow_ticks = rule_constants().slow_ticks;
     }
 }
@@ -450,7 +454,7 @@ fn splash(
         spared,
         in_splash,
         |state, frame, victim| {
-            strike(state, frame, projectile, victim);
+            strike(state, frame, blow_of(projectile, victim), projectile.slows);
         },
     );
     // Aftershock: a pulse that lands its splash leaves a delayed blast there.
