@@ -115,7 +115,7 @@ macro_rules! choices {
 choices! {
     DisplayMode: "windowed" = Windowed, "borderless" = Borderless, "exclusive" = Exclusive;
     TeamPatterns: "normal" = Normal, "bold" = Bold;
-    HealthBars: "always" = Always, "damaged" = Damaged, "never" = Never;
+    HealthBars: "always" = Always, "damaged" = Impaired, "never" = Never;
     EventLevel: "normal" = Normal, "detail" = Detail;
     DiagLevel: "error" = Error, "warn" = Warn, "info" = Info, "debug" = Debug;
     LobbyAiBuilder: "random" = Random, "counter" = Counter;

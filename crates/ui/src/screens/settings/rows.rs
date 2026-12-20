@@ -338,9 +338,9 @@ impl Row {
             )),
             Row::HealthBars => Value::Listed(listed!(
                 interface.health_bars,
-                HealthBars::Always => HEALTH_ALWAYS,
-                HealthBars::Damaged => HEALTH_DAMAGED,
                 HealthBars::Never => HEALTH_NEVER,
+                HealthBars::Impaired => HEALTH_IMPAIRED,
+                HealthBars::Always => HEALTH_ALWAYS,
             )),
             Row::DamageNumbers => Value::Flag(place!(interface.damage_numbers)),
             Row::DisplayName => Value::Text(place!(network.display_name), MAX_NAME_CHARS),

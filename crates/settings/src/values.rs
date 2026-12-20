@@ -153,7 +153,7 @@ pub struct InterfaceSettings {
     pub reduced_motion: bool,
     /// `team_patterns`; default normal.
     pub team_patterns: TeamPatterns,
-    /// `health_bars`; default when damaged.
+    /// `health_bars`; default impaired.
     pub health_bars: HealthBars,
     /// `damage_numbers`; default off.
     pub damage_numbers: bool,
@@ -173,8 +173,9 @@ pub enum TeamPatterns {
 pub enum HealthBars {
     /// "always".
     Always,
-    /// "damaged": when damaged.
-    Damaged,
+    /// "damaged" in the file, Impaired on the Settings screen (A169): a
+    /// unit that has lost HP, or is poisoned or burning.
+    Impaired,
     /// "never".
     Never,
 }
@@ -317,7 +318,7 @@ impl Default for Settings {
             interface: InterfaceSettings {
                 reduced_motion: false,
                 team_patterns: TeamPatterns::Normal,
-                health_bars: HealthBars::Damaged,
+                health_bars: HealthBars::Impaired,
                 damage_numbers: false,
             },
             network: NetworkSettings {
