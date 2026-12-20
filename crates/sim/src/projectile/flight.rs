@@ -461,7 +461,7 @@ fn splash(
 pub(super) mod testing {
     use crate::data::{ProjectileKind, UnitKind, Wall};
     use crate::num::{Fx, ProjectileId, TeamId, UnitId, Vec2};
-    use crate::state::{BattleState, Projectile, Unit, effective_stats};
+    use crate::state::{BattleEvent, BattleState, Projectile, Unit, effective_stats};
 
     /// [`crate::testing::unit`] with the barrier its kind starts with.
     pub(crate) fn unit(id: u32, kind: UnitKind, pos: Vec2) -> Unit {
@@ -515,11 +515,31 @@ pub(super) mod testing {
             burns: false,
         }
     }
+
+    /// The `Hit` event of `removed` whole HP taken from `victim` by
+    /// `attacker` at `pos`.
+    pub(crate) fn hit(victim: u32, attacker: u32, removed: i32, pos: Vec2) -> BattleEvent {
+        BattleEvent::Hit {
+            victim: UnitId(victim),
+            attacker: UnitId(attacker),
+            removed: Fx::from_int(removed),
+            pos,
+        }
+    }
+
+    /// The `Died` event of `victim`, killed by `killer` at `pos`.
+    pub(crate) fn died(victim: u32, killer: u32, pos: Vec2) -> BattleEvent {
+        BattleEvent::Died {
+            victim: UnitId(victim),
+            killer: UnitId(killer),
+            pos,
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::testing::{battle, dead, shot, unit};
+    use super::testing::{battle, dead, died, hit, shot, unit};
     use super::*;
     use crate::attack::create_projectile;
     use crate::data::{ProjectileKind, Tech, UnitKind};
@@ -570,23 +590,6 @@ mod tests {
 
     fn ids(state: &BattleState) -> Vec<u32> {
         state.projectiles.iter().map(|p| p.id.0).collect()
-    }
-
-    fn hit(victim: u32, attacker: u32, removed: i32, pos: Vec2) -> BattleEvent {
-        BattleEvent::Hit {
-            victim: UnitId(victim),
-            attacker: UnitId(attacker),
-            removed: whole(removed),
-            pos,
-        }
-    }
-
-    fn died(victim: u32, killer: u32, pos: Vec2) -> BattleEvent {
-        BattleEvent::Died {
-            victim: UnitId(victim),
-            killer: UnitId(killer),
-            pos,
-        }
     }
 
     // ---- Flight ----

@@ -189,7 +189,7 @@ fn scavenge(
 
 #[cfg(test)]
 mod tests {
-    use super::super::flight::testing::{battle, dead, unit};
+    use super::super::flight::testing::{battle, dead, died, hit, unit};
     use super::*;
     use crate::num::{PackId, Slot, TeamId};
     use crate::state::{BattleStatus, step};
@@ -228,23 +228,6 @@ mod tests {
 
     fn unit_ids(state: &BattleState) -> Vec<u32> {
         state.units.iter().map(|unit| unit.id.0).collect()
-    }
-
-    fn hit(victim: u32, attacker: u32, removed: i32, pos: Vec2) -> BattleEvent {
-        BattleEvent::Hit {
-            victim: UnitId(victim),
-            attacker: UnitId(attacker),
-            removed: whole(removed),
-            pos,
-        }
-    }
-
-    fn died(victim: u32, killer: u32, pos: Vec2) -> BattleEvent {
-        BattleEvent::Died {
-            victim: UnitId(victim),
-            killer: UnitId(killer),
-            pos,
-        }
     }
 
     fn splash(pos: Vec2) -> BattleEvent {
