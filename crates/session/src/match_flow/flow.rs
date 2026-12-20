@@ -393,18 +393,20 @@ pub(crate) fn command(session: &mut Session, command: Command) -> Result<(), Ref
 
 /// Sections 13.5 and 16.9: starts a match on `layout` in which every seat
 /// is an AI, with no person in it: the seats with an even slot use
-/// `builders[0]` and those with an odd slot `builders[1]`. Called by
-/// [`Session::start_ai_only_match_on`].
+/// `builders[0]` and those with an odd slot `builders[1]`, with the
+/// Starting gold setting at `starting_gold`. Called by
+/// [`Session::start_ai_only_match_with`].
 pub(crate) fn start_ai_only_match(
     session: &mut Session,
     layout: LayoutId,
     builders: [AiBuilder; 2],
+    starting_gold: u16,
 ) -> Result<(), Refusal> {
     let (flow, mut ctx, _) = parts(session);
     if !matches!(flow.stage, Stage::Menu) || layout == LayoutId::Test8 {
         return Err(Refusal::NotNow);
     }
-    flow.stage = Stage::Lobby(Lobby::of_ai_seats(layout, builders));
+    flow.stage = Stage::Lobby(Lobby::of_ai_seats(layout, builders, starting_gold));
     flow.start_match(&mut ctx, Some(builders));
     Ok(())
 }
@@ -492,12 +494,29 @@ pub(crate) fn settle_round(session: &mut Session, status: AttemptStatus) {
 /// closed, their waiting allowance ran out, or the host said so. The flow
 /// applies the forfeit rule of section 4.1 for the state it is in: at once
 /// in Ban, Build and Reveal; at the end of the Result screen, unless that
-/// round already settled the match. `reason` is what the match file and the
+/// round already settled the match. Who forfeits at once in Battle (R7.13,
+/// three or more players) is said by [`absent_players_forfeit`]. `reason` is what the match file and the
 /// `forfeit` event record.
 pub(crate) fn player_gone(session: &mut Session, slot: Slot, reason: OutReason) {
     let (flow, mut ctx, now_ms) = parts(session);
     flow.pass_time(&mut ctx, now_ms);
     flow.gone(&mut ctx, slot, reason);
+}
+
+/// R7.13 with three or more players: the players in `slots`, each of them
+/// gone in Battle before their `last` digest arrived, forfeit now, in that
+/// order, each for the reason they are gone. [`crate::online`] holds the
+/// digests and so says who; a slot whose player is not gone is passed over.
+/// `true` when a player went out with it.
+pub(crate) fn absent_players_forfeit(session: &mut Session, slots: &[Slot]) -> bool {
+    let (flow, mut ctx, now_ms) = parts(session);
+    flow.pass_time(&mut ctx, now_ms);
+    let Stage::Match(game) = &mut flow.stage else {
+        return false;
+    };
+    let went_out = game.forfeit_gone(&mut ctx, slots);
+    flow.follow_up(&mut ctx);
+    went_out
 }
 
 /// The draft plan and the match state it is edited against, while the local

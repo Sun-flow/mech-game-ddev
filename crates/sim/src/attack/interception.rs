@@ -1,6 +1,6 @@
 //! Tick step 5: interception (SPECS.md rule R8.7).
 
-use super::{Blow, attack_interval, attacks_per_second, deal_damage};
+use super::{Area, Blow, deal_damage, hit_enemies_around, nearest_passing, pay_cooldown};
 use crate::data::{ProjectileKind, Tech, UnitKind};
 use crate::field::has_line_of_sight;
 use crate::num::{Fx, ProjectileId, TeamId, Vec2, dist_sq, within};
@@ -59,8 +59,7 @@ pub(crate) fn intercept_rockets(state: &mut BattleState, frame: &mut TickFrame) 
         state
             .projectiles
             .retain(|projectile| projectile.id != rocket.id);
-        let interval = attack_interval(attacks_per_second(state, &interceptor));
-        state.units[index].cooldown += interval;
+        pay_cooldown(state, index);
         frame.intercepted.push(interceptor.id);
         frame.events.push(BattleEvent::RocketIntercepted {
             interceptor: interceptor.id,
@@ -68,7 +67,7 @@ pub(crate) fn intercept_rockets(state: &mut BattleState, frame: &mut TickFrame) 
             pos: rocket.pos,
         });
 
-        if state.has_tech(interceptor.owner, interceptor.kind, Tech::FlakBurst) {
+        if state.unit_has_tech(&interceptor, Tech::FlakBurst) {
             flak_burst(state, frame, &interceptor, &rocket, &mut in_burst);
         }
     }
@@ -79,21 +78,16 @@ pub(crate) fn intercept_rockets(state: &mut BattleState, frame: &mut TickFrame) 
 /// ID on a tie, which is the earlier one in the list.
 fn nearest_rocket(state: &BattleState, rockets: &[Rocket], interceptor: &Unit) -> Option<usize> {
     let range = state.stats_of(interceptor).attack_range;
-    let mut nearest: Option<(usize, i64)> = None;
-    for (place, rocket) in rockets.iter().enumerate() {
-        if rocket.team == interceptor.team || !within(interceptor.pos, rocket.pos, range) {
-            continue;
-        }
-        let distance = dist_sq(interceptor.pos, rocket.pos);
-        if nearest.is_some_and(|(_, best)| distance >= best) {
-            continue;
-        }
+    let in_range = rockets.iter().enumerate().filter(|(_, rocket)| {
+        rocket.team != interceptor.team && within(interceptor.pos, rocket.pos, range)
+    });
+    nearest_passing(
+        in_range,
+        |(_, rocket)| dist_sq(interceptor.pos, rocket.pos),
         // The wall test last: it is the costly one.
-        if has_line_of_sight(&state.walls, interceptor.pos, rocket.pos) {
-            nearest = Some((place, distance));
-        }
-    }
-    nearest.map(|(place, _)| place)
+        |(_, rocket)| has_line_of_sight(&state.walls, interceptor.pos, rocket.pos).then_some(()),
+    )
+    .map(|((place, _), ())| place)
 }
 
 /// R8.7, Flak Burst: every living enemy of the Interceptor within the
@@ -107,27 +101,22 @@ fn flak_burst(
     rocket: &Rocket,
     in_burst: &mut Vec<usize>,
 ) {
-    frame.events.push(BattleEvent::Splash {
-        pos: rocket.pos,
+    let area = Area {
+        team: interceptor.team,
+        centre: rocket.pos,
         radius: rocket.splash_radius,
-    });
-    frame
-        .grid
-        .units_within(state, rocket.pos, rocket.splash_radius, in_burst);
-    for &index in in_burst.iter() {
-        let victim = &state.units[index];
-        if victim.team == interceptor.team {
-            continue;
-        }
-        let blow = Blow {
-            victim: victim.id,
-            attacker: interceptor.id,
-            amount: rocket.damage,
-            ignores_armour: false,
-            death_throes: false,
-        };
-        deal_damage(state, frame, blow);
-    }
+    };
+    hit_enemies_around(
+        state,
+        frame,
+        area,
+        None,
+        in_burst,
+        |state, frame, victim| {
+            let blow = Blow::new(victim, interceptor.id, rocket.damage, false);
+            deal_damage(state, frame, blow);
+        },
+    );
 }
 
 #[cfg(test)]

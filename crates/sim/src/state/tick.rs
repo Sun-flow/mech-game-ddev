@@ -3,7 +3,7 @@
 //! [`step`] is the whole procedure: it calls one function per step, and each
 //! of those lives in the module of its part of the tick (section 15.6).
 
-use super::{BattleEvent, BattleState, UniformGrid};
+use super::{BattleEvent, BattleState, TeamsLeft, UniformGrid};
 use crate::data::rule_constants;
 use crate::field::rebuild_field;
 use crate::num::UnitId;
@@ -199,24 +199,11 @@ pub(crate) fn end_step(state: &mut BattleState) -> BattleStatus {
     state.tick = state.tick.saturating_add(1);
     let out_of_time = state.tick >= state.longest_battle_ticks;
     let nothing_pending = state.projectiles.is_empty() && state.delayed_blasts.is_empty();
-    let fought_out = nothing_pending && !two_teams_alive(state);
+    let fought_out = nothing_pending && state.living_teams() != TeamsLeft::Several;
     if out_of_time || fought_out {
         BattleStatus::Over
     } else {
         BattleStatus::Running
-    }
-}
-
-/// Whether more than one team has a living unit (R8.15).
-fn two_teams_alive(state: &BattleState) -> bool {
-    let mut living_teams = state
-        .units
-        .iter()
-        .filter(|unit| unit.alive)
-        .map(|unit| unit.team);
-    match living_teams.next() {
-        Some(first) => living_teams.any(|team| team != first),
-        None => false,
     }
 }
 

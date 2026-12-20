@@ -3,8 +3,8 @@
 
 use super::BattleState;
 use crate::data::Wall;
-use crate::field::{blocked_rect, blocking_wall};
-use crate::num::{Fx, Vec2, closer_than, step_towards};
+use crate::field::{blocked_rect, blocking_wall, grown_wall};
+use crate::num::{Fx, Rect, Vec2, closer_than, step_towards};
 
 /// R8.4 steps 4 to 6 for one position: where a unit of radius `radius` ends
 /// up when its new position would be `pos`.
@@ -29,10 +29,17 @@ pub(crate) fn confine_position(state: &BattleState, pos: Vec2, radius: Fx) -> Ve
         .fold(out_of_blocked_cells, |centre, wall| {
             keep_clear_of_wall(wall, centre, radius)
         });
-    Vec2 {
-        x: clamp_between(clear_of_walls.x, radius, state.arena_width - radius),
-        y: clamp_between(clear_of_walls.y, radius, state.arena_height - radius),
-    }
+    let inside_arena = Rect {
+        min: Vec2 {
+            x: radius,
+            y: radius,
+        },
+        max: Vec2 {
+            x: state.arena_width - radius,
+            y: state.arena_height - radius,
+        },
+    };
+    nearest_point_in(&inside_arena, clear_of_walls)
 }
 
 /// R8.4 step 4: a point in a blocked cell is moved straight out of that
@@ -92,22 +99,21 @@ fn leave_blocked_cells(walls: &[Wall], pos: Vec2) -> Vec2 {
 /// centre on the wall itself has no such line and stays; step 4 has already
 /// moved every centre out of the walls.
 fn keep_clear_of_wall(wall: &Wall, centre: Vec2, radius: Fx) -> Vec2 {
-    let nearest = Vec2 {
-        x: clamp_between(
-            centre.x,
-            wall.centre.x - wall.half_width,
-            wall.centre.x + wall.half_width,
-        ),
-        y: clamp_between(
-            centre.y,
-            wall.centre.y - wall.half_height,
-            wall.centre.y + wall.half_height,
-        ),
-    };
+    let nearest = nearest_point_in(&grown_wall(wall, Fx::ZERO), centre);
     if nearest == centre || !closer_than(centre, nearest, radius) {
         return centre;
     }
     nearest + step_towards(nearest, centre, radius)
+}
+
+/// The point of `rect` nearest to `p`: `p` itself when it lies in `rect`,
+/// otherwise each coordinate brought to the edge it lies beyond. Steps 5 and
+/// 6 of R8.4 both clamp with it.
+fn nearest_point_in(rect: &Rect, p: Vec2) -> Vec2 {
+    Vec2 {
+        x: clamp_between(p.x, rect.min.x, rect.max.x),
+        y: clamp_between(p.y, rect.min.y, rect.max.y),
+    }
 }
 
 /// `value` brought into [`low`, `high`]. Where the limits cross (a radius
@@ -119,24 +125,15 @@ fn clamp_between(value: Fx, low: Fx, high: Fx) -> Fx {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::data::Wall;
     use crate::num::{len, within};
-    use crate::testing::{RAW_1, battle_of, point, whole};
+    use crate::testing::{RAW_1, battle_of, point, wall, whole};
 
     /// A wall whose rectangle is x 820 to 860, y 380 to 580. Grown by 15 it
     /// holds the cell centres x 805 to 875 and y 365 to 595, so its blocked
     /// rectangle is xl = 800, xr = 880 less raw 1, yt = 360, yb = 600 less
     /// raw 1.
     fn one_wall() -> BattleState {
-        battle_of(
-            &[0, 1],
-            vec![Wall {
-                centre: point(840, 480),
-                half_width: Fx::from_int(20),
-                half_height: Fx::from_int(100),
-            }],
-            Vec::new(),
-        )
+        battle_of(&[0, 1], vec![wall(point(840, 480), 20, 100)], Vec::new())
     }
 
     fn at(x: Fx, y: Fx) -> Vec2 {
@@ -212,11 +209,7 @@ mod tests {
         // 1,251: it holds the cell centres 435 to 525 by 1,105 to 1,245, so
         // its blocked rectangle is x 430 to 530 and y 1,100 to 1,250. (442,
         // 1,176) is 12 from its left side and (480, 1,103) is 3 from its top.
-        let pillar = |y: i32| Wall {
-            centre: point(480, y),
-            half_width: Fx::from_int(30),
-            half_height: Fx::from_int(60),
-        };
+        let pillar = |y: i32| wall(point(480, y), 30, 60);
         let state = battle_of(&[0, 1], vec![pillar(504), pillar(1_176)], Vec::new());
         assert_eq!(
             confine_position(&state, point(442, 1_176), whole(5)),
@@ -256,15 +249,7 @@ mod tests {
         // y - yt = yb - y, with both sides further: top before bottom. The
         // rectangle is 80 wide and 240 high, so its middle row is nearer to
         // the left and right; a wall wider than high shows it.
-        let wide = battle_of(
-            &[0, 1],
-            vec![Wall {
-                centre: point(840, 480),
-                half_width: Fx::from_int(100),
-                half_height: Fx::from_int(20),
-            }],
-            Vec::new(),
-        );
+        let wide = battle_of(&[0, 1], vec![wall(point(840, 480), 100, 20)], Vec::new());
         // Its blocked rectangle is y 440 to 520 less raw 1.
         assert_eq!(
             confine_position(&wide, at(whole(840), whole(480) - RAW_1), radius),
@@ -341,11 +326,7 @@ mod tests {
         // radius 30 is moved to 30 from the first wall's corner, which leaves
         // it about 23 from the second's, and then to 30 from the second's,
         // which leaves it about 33 from the first's.
-        let wall = |x: i32| Wall {
-            centre: point(x, 480),
-            half_width: Fx::from_int(5),
-            half_height: Fx::from_int(5),
-        };
+        let wall = |x: i32| wall(point(x, 480), 5, 5);
         let mut state = battle_of(&[0, 1], vec![wall(400), wall(440)], Vec::new());
         let start = point(420, 500);
         let (left_corner, right_corner) = (point(405, 485), point(435, 485));

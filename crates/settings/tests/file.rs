@@ -958,6 +958,39 @@ fn saving_creates_the_folder_and_loading_reads_the_same_settings() {
     );
 }
 
+/// Section 13.1 (Q391): a save whose replacing fails removes its temporary
+/// file. Here the settings file's place is taken by a folder that is not
+/// empty, which no file can replace.
+#[test]
+fn section_13_1_a_save_that_cannot_replace_the_file_leaves_no_temporary_file() {
+    let folder = TempFolder::new("save-no-rename");
+    let path = folder.file();
+    fs::create_dir_all(path.join("in-the-way")).unwrap();
+    assert!(save(&busy_settings(), &path).is_err());
+    assert!(!path.with_file_name("settings.toml.tmp").exists());
+    assert!(path.join("in-the-way").is_dir());
+}
+
+/// Section 13.1 (Q391): a save whose write fails after the temporary file
+/// was made removes it, and the settings file stays as it was. The
+/// temporary name is made a link to the device that is always full, so the
+/// file opens and the write fails; the link itself is what must be gone.
+#[cfg(target_os = "linux")]
+#[test]
+fn section_13_1_a_save_whose_write_fails_leaves_no_temporary_file() {
+    let folder = TempFolder::new("save-no-write");
+    let path = folder.file();
+    save(&Settings::default(), &path).expect("a first save");
+    let temporary = path.with_file_name("settings.toml.tmp");
+    std::os::unix::fs::symlink("/dev/full", &temporary).unwrap();
+    assert!(save(&busy_settings(), &path).is_err());
+    assert!(fs::symlink_metadata(&temporary).is_err());
+    assert_eq!(
+        fs::read_to_string(&path).unwrap(),
+        to_toml(&Settings::default())
+    );
+}
+
 /// The settings as plain data, for the feedback file (section 13.10): the
 /// groups and keys of the file in its order, with its values; the bindings
 /// a table under `controls`, one entry per action that differs from its

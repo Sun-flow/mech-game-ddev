@@ -84,6 +84,21 @@ impl Fx {
         }
     }
 
+    /// R6.30: the largest whole number at or below this one: the raw value
+    /// shifted right by 16 bits, an arithmetic shift, so -2.5 gives -3.
+    /// Exact for every `Fx`; a whole number is left as it is.
+    pub const fn floor(self) -> i32 {
+        self.0 >> Fx::FRACTION_BITS
+    }
+
+    /// R6.30: the smallest whole number at or above this one: [`Fx::floor`],
+    /// plus 1 when any of the 16 fraction bits is set, so -2.5 gives -2.
+    /// Exact for every `Fx`: the largest result is 32,768.
+    pub const fn ceil(self) -> i32 {
+        let has_fraction = self.0 & (Fx::ONE.0 - 1) != 0;
+        self.floor() + has_fraction as i32
+    }
+
     /// R6.10: multiply by the fraction `n / d`: (raw x `n`) / `d` in `i64`,
     /// truncating towards zero, saturated to `i32`. `d` is positive and `n`
     /// is zero or positive; each is a whole number or, where a rule says so,
@@ -171,6 +186,80 @@ impl Div for Fx {
 #[cfg(test)]
 mod tests {
     use super::{Fx, Ratio};
+
+    #[test]
+    fn r6_30_floor_is_the_whole_number_at_or_below() {
+        let half = Fx::from_decimal(1, 2);
+        let smallest = Fx::from_raw(1);
+        assert_eq!(Fx::ZERO.floor(), 0);
+        assert_eq!(Fx::from_int(7).floor(), 7);
+        assert_eq!(Fx::from_int(-7).floor(), -7);
+        assert_eq!((Fx::from_int(2) + half).floor(), 2);
+        assert_eq!((Fx::from_int(-2) - half).floor(), -3);
+        assert_eq!(smallest.floor(), 0);
+        assert_eq!((-smallest).floor(), -1);
+        assert_eq!((Fx::from_int(3) - smallest).floor(), 2);
+        assert_eq!((Fx::from_int(-3) + smallest).floor(), -3);
+        assert_eq!((Fx::from_int(-3) - smallest).floor(), -4);
+        assert_eq!(Fx::MAX.floor(), 32_767);
+        assert_eq!(Fx::MIN.floor(), -32_768);
+    }
+
+    #[test]
+    fn r6_30_ceil_is_the_whole_number_at_or_above() {
+        let half = Fx::from_decimal(1, 2);
+        let smallest = Fx::from_raw(1);
+        assert_eq!(Fx::ZERO.ceil(), 0);
+        assert_eq!(Fx::from_int(7).ceil(), 7);
+        assert_eq!(Fx::from_int(-7).ceil(), -7);
+        assert_eq!((Fx::from_int(2) + half).ceil(), 3);
+        assert_eq!((Fx::from_int(-2) - half).ceil(), -2);
+        assert_eq!(smallest.ceil(), 1);
+        assert_eq!((-smallest).ceil(), 0);
+        assert_eq!((Fx::from_int(3) - smallest).ceil(), 3);
+        assert_eq!((Fx::from_int(3) + smallest).ceil(), 4);
+        assert_eq!((Fx::from_int(-3) + smallest).ceil(), -2);
+        assert_eq!(Fx::MAX.ceil(), 32_768);
+        assert_eq!(Fx::MIN.ceil(), -32_768);
+    }
+
+    /// R6.30, "neither rounds towards zero", and the forms the two replaced
+    /// (Q394): Euclidean division of the raw value by 65,536, and that
+    /// division with 65,535 added first. Across zero, around every whole
+    /// number near it, and at both ends of the type.
+    #[test]
+    fn r6_30_floor_and_ceil_are_what_was_written_out_by_hand() {
+        let one = i64::from(Fx::ONE.raw());
+        let near_zero = -3 * 65_536 - 5..=3 * 65_536 + 5;
+        let low_end = i32::MIN..=i32::MIN + 70_000;
+        let high_end = i32::MAX - 70_000..=i32::MAX;
+        for raw in near_zero.chain(low_end).chain(high_end) {
+            let value = Fx::from_raw(raw);
+            let wide = i64::from(raw);
+            assert_eq!(i64::from(value.floor()), wide.div_euclid(one), "{raw}");
+            assert_eq!(
+                i64::from(value.ceil()),
+                wide.div_euclid(one) + i64::from(wide.rem_euclid(one) != 0),
+                "{raw}"
+            );
+            assert_eq!(
+                i64::from(value.ceil()),
+                (wide + one - 1).div_euclid(one),
+                "{raw}"
+            );
+            assert!(Fx::from_int(value.floor()) <= value, "{raw}");
+            assert!(value.ceil() - value.floor() <= 1, "{raw}");
+            if raw % 65_536 == 0 {
+                assert_eq!(value.floor(), value.ceil(), "{raw}");
+                assert_eq!(Fx::from_int(value.floor()), value, "{raw}");
+            }
+            // Rounding towards zero differs from `floor` below zero.
+            if raw < 0 && raw % 65_536 != 0 {
+                assert_eq!(wide / one, i64::from(value.floor()) + 1, "{raw}");
+                assert_eq!(wide / one, i64::from(value.ceil()), "{raw}");
+            }
+        }
+    }
 
     #[test]
     fn r6_7_a_whole_number_becomes_raw_n_times_65536() {

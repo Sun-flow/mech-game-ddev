@@ -15,7 +15,10 @@ use protocol::match_file::{
 
 use protocol::message::MatchSettings;
 use support::Table;
-use support::leavers::{free_for_all_with_a_leaver, live_end, round_robin_with_leavers, statuses};
+use support::leavers::{
+    NO_PLAN, free_for_all_with_a_leaver, live_end, round_robin_with_an_offender,
+    round_robin_with_leavers, statuses,
+};
 
 /// The pairs of every `pairings` event the client wrote, in order, as the
 /// match file holds a round's pairs.
@@ -208,4 +211,63 @@ fn section_16_9_the_rerun_of_a_free_for_all_puts_out_the_attempts_out() {
     let mut nobody_out = file;
     nobody_out.rounds[0].attempts[1].out.clear();
     assert!(!rerun(&request(nobody_out)).self_consistent);
+}
+
+/// R7.11 with three or more players (A176): "the plans that passed stay
+/// applied and the round goes on without the players who forfeited ..., and
+/// the round counts like any other". Section 13.3: a round "that was fought
+/// without the player of an invalid plan has its attempts like any other",
+/// with the plan "as it was revealed, valid or not"; R16.6: "the pairs
+/// stand for the whole round".
+#[test]
+fn r7_11_a_round_robin_records_the_round_fought_without_the_player_of_an_invalid_plan() {
+    let table = round_robin_with_an_offender();
+    let live = live_end(&table);
+    let file = &live.file;
+    assert_eq!(statuses(file), vec![vec![AttemptStatus::Verified]; 2]);
+
+    // Round 1 holds all eight plans, the invalid one as it was revealed,
+    // and its four pairs, slot 7's among them, as itself.
+    let round_1 = &file.rounds[0];
+    assert_eq!(round_1.plans.len(), 8);
+    assert_eq!(round_1.plans[7].slot, 7);
+    assert_eq!(round_1.plans[7].plan, NO_PLAN);
+    assert_eq!(round_1.pairs.len(), 4);
+    assert!(round_1.pairs.iter().all(|pair| !pair.copy));
+    assert!(round_1.pairs.iter().any(|pair| pair.seat1 == 7));
+    // Slot 7 was out when the round's boards were created.
+    assert_eq!(round_1.attempts[0].out, [7]);
+    // Round 2 is paired among the seven who are left: one fights a copy.
+    let round_2 = &file.rounds[1];
+    assert_eq!(round_2.plans.len(), 7);
+    assert_eq!(round_2.pairs.len(), 4);
+    assert_eq!(round_2.pairs.iter().filter(|pair| pair.copy).count(), 1);
+    assert!(
+        round_2
+            .pairs
+            .iter()
+            .all(|pair| pair.seat0 != 7 && pair.seat1 != 7)
+    );
+
+    // One forfeit is written in the whole match: the invalid plan's.
+    let forfeits: Vec<&EventKind> = table.clients[0]
+        .events
+        .iter()
+        .map(|event| &event.kind)
+        .filter(|kind| kind.name() == "forfeit")
+        .collect();
+    assert_eq!(forfeits.len(), 1, "{forfeits:?}");
+    assert_eq!(file.outcome, MatchOutcome::Won);
+    assert_eq!(file.winner_team, 0);
+    assert_eq!(file.out_at_end, [1, 2, 3, 4, 5, 6, 7]);
+    assert_eq!(file.out_at_end, live.out);
+    for client in &table.clients {
+        let theirs = client.files.last().expect("a file at Game over");
+        assert_eq!(theirs.rounds, file.rounds);
+        assert_eq!(theirs.out_at_end, file.out_at_end);
+    }
+    assert_eq!(
+        decode_match_file(&encode_match_file(file)).as_ref(),
+        Ok(file)
+    );
 }

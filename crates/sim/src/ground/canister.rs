@@ -50,7 +50,7 @@ pub(crate) fn launch_canisters(
 
     let seeder = &state.units[index];
     if picks.len() > 1
-        && state.has_tech(seeder.owner, seeder.kind, Tech::TwinLaunch)
+        && state.unit_has_tech(seeder, Tech::TwinLaunch)
         && let Some(second) = pick(state, picks.len() - 1)
     {
         // C without the first: the places from the first on move up one.
@@ -83,8 +83,8 @@ fn create_canister(state: &mut BattleState, frame: &mut TickFrame, index: usize,
         radius: stats.splash_radius,
         delay: flight_ticks(seeder.pos, target.pos, stats.projectile_speed_per_tick),
         ticks_left: ground_ticks(level),
-        burns: state.has_tech(seeder.owner, seeder.kind, Tech::IncendiaryCanisters),
-        freezes: state.has_tech(seeder.owner, seeder.kind, Tech::CryoCanisters),
+        burns: state.unit_has_tech(seeder, Tech::IncendiaryCanisters),
+        freezes: state.unit_has_tech(seeder, Tech::CryoCanisters),
     };
     frame.events.push(BattleEvent::Attacked {
         attacker: seeder.id,

@@ -15,7 +15,8 @@
 The digests are not committed: the default branch's are worked out from its
 code. They may differ only when the branch says it changes the simulation:
 `Sim: yes` in its work file (context/work/) or `sim` in the Compatibility
-line of a log entry it adds (context/log/README.md). Exit status 1 on a
+line of a log entry it adds (context/log/README.md). A scenario the base does
+not list is new, and its lines are not compared. Exit status 1 on a
 difference that is not declared, 2 on arguments it does not understand.
 Needs Python 3, git and cargo only.
 """
@@ -96,7 +97,31 @@ def declares_sim(base, head="HEAD"):
     return False
 
 
+def scenario_of(line):
+    """The scenario a digest or result line belongs to: its second word."""
+    words = line.split(" ")
+    return words[1] if len(words) > 1 else ""
+
+
+def without_new_scenarios(old, new):
+    """The lines of `new` whose scenario `old` lists, and the names of the others.
+
+    A scenario the base does not list is new (SPECS.md 13.8): its lines are not compared.
+    """
+    known = {scenario_of(line) for line in old}
+    kept = [line for line in new if scenario_of(line) in known]
+    added = []
+    for line in new:
+        name = scenario_of(line)
+        if name not in known and name not in added:
+            added.append(name)
+    return kept, added
+
+
 def compare(old, new, base):
+    new, added = without_new_scenarios(old, new)
+    if added:
+        print("New scenarios, not compared: %s" % ", ".join(added))
     if old == new:
         print("OK: the %d lines of the golden digests match the base's" % len(new))
         return 0

@@ -61,3 +61,4 @@ A limit is the most words a file, or each entry of a folder, may hold.
 | `clean_builds.py` | Lists the build output (`target/debug`, `target/release` and the like) in the checkout and every worktree, or deletes it with `--delete` | no limit: a script |
 | `test_check.py` | Tests for the pure functions of `check.py` | no limit: a script |
 | `test_release.py` | Tests for the pure edits of `release.py` | no limit: a script |
+| `test_golden_digests.py` | Tests for the comparison of `golden_digests.py` | no limit: a script |

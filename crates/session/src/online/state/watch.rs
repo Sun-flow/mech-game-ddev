@@ -253,6 +253,11 @@ pub(in crate::online) struct Battle {
     pub(in crate::online) boards: Vec<BoardDigests>,
     /// Whether the match flow was told how the confirmation ended.
     pub(in crate::online) settled: bool,
+    /// R7.13 with three or more players: the players who forfeited in this
+    /// battle because they were gone before their `last` digest arrived.
+    /// Their digests no longer decide the round; a mismatch report is
+    /// still written where one had differed.
+    forfeited: Vec<Slot>,
     /// Whose `Continue` arrived, handled or kept (R7.22).
     continued: PerSlot,
     /// R7.19: `Continue` messages kept until the local Result screen.
@@ -267,6 +272,7 @@ impl Battle {
             attempt,
             boards: Vec::new(),
             settled: false,
+            forfeited: Vec::new(),
             continued: [false; Slot::COUNT],
             continues: Vec::new(),
         }
@@ -330,6 +336,18 @@ impl Battle {
     /// on any board.
     pub(in crate::online) fn differed(&self, slot: Slot) -> bool {
         self.boards.iter().any(|board| board.differed(slot))
+    }
+
+    /// R7.13: the players in `slots` forfeited in this battle, gone before
+    /// their `last` digest arrived.
+    pub(in crate::online) fn note_forfeited(&mut self, slots: &[Slot]) {
+        self.forfeited.extend_from_slice(slots);
+    }
+
+    /// The players who forfeited in this battle, gone before their `last`
+    /// digest arrived (R7.13), in the order they did.
+    pub(in crate::online) fn forfeited(&self) -> &[Slot] {
+        &self.forfeited
     }
 
     /// Whether a `Continue` of the player in `slot` arrived.

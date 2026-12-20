@@ -686,7 +686,8 @@ pub fn load(path: &Path) -> Loaded {
 
 /// Writes the settings file, creating its folder if needed. The text goes to
 /// a temporary file next to it, which then replaces it, so that a crash
-/// leaves no half a file.
+/// leaves no half a file. When the write or the replacing fails, the
+/// temporary file is removed and the settings file stays as it was (Q391).
 pub fn save(settings: &Settings, path: &Path) -> std::io::Result<()> {
     if let Some(folder) = path
         .parent()
@@ -695,10 +696,14 @@ pub fn save(settings: &Settings, path: &Path) -> std::io::Result<()> {
         fs::create_dir_all(folder)?;
     }
     let temporary_path = path.with_file_name(TEMPORARY_FILE_NAME);
-    fs::write(&temporary_path, to_toml(settings))?;
-    let renamed = fs::rename(&temporary_path, path);
-    if renamed.is_err() {
+    // Section 13.1 (Q391): a write or a rename that fails leaves no
+    // temporary file behind. `gamelog` writes its files the same way, but
+    // `settings` may depend on no crate of ours (section 5.1), so the rule
+    // is written here too.
+    let written = fs::write(&temporary_path, to_toml(settings))
+        .and_then(|()| fs::rename(&temporary_path, path));
+    if written.is_err() {
         let _ = fs::remove_file(&temporary_path);
     }
-    renamed
+    written
 }

@@ -22,9 +22,9 @@ Every change to a unit kind, a pack or a tech is measured with `mech-harness bal
 | Suite | Command | Battles | Time (4 cores) | The question | The number to read |
 | --- | --- | --- | --- | --- | --- |
 | `mixes` | `cargo run --release -p harness -- balance mixes --seeds 1000` and again with `--seeds 500 --budget 4000` | 2,000 and 1,000 | 70 s and 50 s | Which kinds are worth more or less than average for their gold, in armies a player might field | "Worth per 100 gold (fit)": points of win % that 100 gold of the kind gives over the average kind; its spread across kinds |
-| `matrix` | `... balance matrix --seeds 2` | 364 | 10 s | What each kind does alone against each other kind at equal gold | The win % grid, the verdict grid and the Mean column |
-| counters | `... balance crates/harness/suites/counters.json` | 360 | 15 s | Does each designed counter win without a shutdown | The Pass column; the command exits 1 on any `false` |
-| `techs` | `... balance techs` | about 2,300 | 65 s | What each tech adds to its kind's army, against what its price in packs adds | "Worth its price": `yes`, `part`, `none` |
+| `matrix` | `... balance matrix --seeds 2` | 480 | 15 s | What each kind does alone against each other kind at equal gold | The win % grid, the verdict grid and the Mean column |
+| counters | `... balance crates/harness/suites/counters.json` | 480 | 15 s | Does each designed counter win without a shutdown | The Pass column; the command exits 1 on any `false` |
+| `techs` | `... balance techs` | about 3,600 | 2 min | What each tech adds to its kind's army, against what its price in packs adds | "Worth its price": `yes`, `part`, `none` |
 
 Add `--csv FILE` to keep one line per battle. The output is the same, byte for byte, on every run, so a report can be compared with `diff` against the last one.
 
@@ -46,7 +46,7 @@ Tier 3 kinds and narrow kinds are allowed to be poor value outside their niche (
 
 - The packs stand in a fixed formation (SPECS.md 13.5): melee and armour in front, mid-range shooters and the Shield behind, long range at the back. A seed only moves each line along the front, so most matchups are won or lost the same way every time and the win % moves in jumps. Value lost and the margin are the steadier measures; read them before the win %.
 - `mixes` armies are random, and so are their techs; a player who buys techs for their main kind gets more from them. The fitted worth of tech gold is therefore a floor.
-- Placement skill is not measured: a Shield placed in front of the shooters it protects, a Sniper behind a screen, a flank. A JSON suite can move a kind to another line (`"lines"`) to test one placement.
+- Placement skill is not measured: a Shield placed in front of the shooters it protects, a Sniper behind a screen, a flank. A JSON suite can move a kind to another line (`"lines"`), put a pack on the flank (`"flank": true`) or give it a level (`"level": N`) to test one placement or one levelled army (`SPECS.md` 13.5).
 - One round with all gold spent at once; carried-over armies, buying order and the AI's choices are not measured. `mech-harness play` covers whole matches.
 - Damage includes overkill on the last hit and splash on every unit hit; soaked includes barrier HP.
 

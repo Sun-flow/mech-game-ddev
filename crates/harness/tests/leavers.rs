@@ -17,15 +17,20 @@ mod support;
 use common::{harness, lines_of, stdout_of, verify, write_match_file};
 use protocol::hash::to_hex;
 use protocol::match_file::{FileEndReason, NOBODY, OutReason};
+use protocol::plan::decode_round_plan;
 
-use support::leavers::{LiveEnd, free_for_all_with_a_leaver, round_robin_with_leavers};
+use support::leavers::{
+    LiveEnd, free_for_all_with_a_leaver, round_robin_with_an_offender, round_robin_with_leavers,
+};
 
 /// The live end of the match `name`: `leaver-ffa`, a free-for-all with a
-/// round fought again, or `leaver-rr`, a round robin with a bye.
+/// round fought again, `leaver-rr`, a round robin with a bye, or
+/// `offender-rr`, a round robin with a plan that is not valid.
 fn live_end(name: &str) -> LiveEnd {
     let table = match name {
         "leaver-ffa" => free_for_all_with_a_leaver(),
         "leaver-rr" => round_robin_with_leavers(),
+        "offender-rr" => round_robin_with_an_offender(),
         other => panic!("no match {other}"),
     };
     support::leavers::live_end(&table)
@@ -61,6 +66,46 @@ fn section_16_9_a_free_for_all_with_a_leaver_verifies_and_gives_the_live_points(
     assert_eq!(points_after(&results[1]), [100, 0, 0, 0]);
     assert_eq!(points_after(&results[2]), live.points);
     assert_eq!(printed.lines().last(), Some("end win 0 surrender"));
+}
+
+/// Section 13.5, `xp`: "Every player's packs are listed, also those of a
+/// player who is out." Slot 1 of the free-for-all above placed its packs in
+/// round 1 and surrendered during that round's first attempt: the lines of
+/// round 1, fought again without them, and of round 2 still hold each of
+/// their packs, at level 1 with the experience they had, none.
+#[test]
+fn section_13_5_xp_lists_the_packs_of_a_player_who_is_out() {
+    let live = live_end("leaver-ffa");
+    assert!(live.out.contains(&1), "slot 1 is out");
+    let path = write_match_file("leaver-ffa-xp.mgm", &live.file);
+    let text = stdout_of(&["xp", &path]);
+    let lines = lines_of(&text, "xp");
+    let placed: Vec<String> = live.file.rounds[0]
+        .plans
+        .iter()
+        .filter(|plan| plan.slot == 1)
+        .flat_map(|plan| decode_round_plan(&plan.plan).expect("a plan").packs)
+        .map(|pack| pack.first_unit_id.0.to_string())
+        .collect();
+    assert!(!placed.is_empty(), "slot 1 placed a pack before it left");
+    for round in ["1", "2"] {
+        let of_slot_1: Vec<&Vec<&str>> = lines
+            .iter()
+            .filter(|line| line[1] == round && line[2] == "1")
+            .collect();
+        let packs: Vec<&str> = of_slot_1.iter().map(|line| line[3]).collect();
+        assert_eq!(packs, placed, "round {round}");
+        for line in of_slot_1 {
+            // LEVEL and XP: out before a round counted, it earned nothing.
+            assert_eq!(line[5..7], ["1", "0"], "{line:?}");
+        }
+    }
+    // Round 1 is listed once, though it was fought twice: only its second
+    // attempt counted.
+    let rounds: Vec<&str> = lines.iter().map(|line| line[1]).collect();
+    let mut once = rounds.clone();
+    once.dedup();
+    assert_eq!(once, ["1", "2"]);
 }
 
 /// Section 16.9: "A round robin's pairs are those of the round's `pairs`; a
@@ -172,4 +217,56 @@ fn section_16_9_a_round_robin_round_without_pairs_cannot_be_replayed() {
         String::from_utf8(output.stderr).expect("text"),
         format!("{}\n", common::CANNOT_READ)
     );
+}
+
+/// Section 13.5 and 16.9 (A176): "A round with a plan that is not valid has
+/// its `forfeit` and `pairs` lines, and then the attempts the file holds
+/// for it, fought without that player (R7.11)." The player in slot 7
+/// revealed a plan that does not decode in round 1 of a round robin, and
+/// the round was fought by the seven who were left: `verify` finds no
+/// difference, and the life points `run` prints are those of the match.
+#[test]
+fn r7_11_a_round_robin_fought_without_the_player_of_an_invalid_plan_verifies() {
+    let live = live_end("offender-rr");
+    let file = &live.file;
+    let path = write_match_file("offender-rr.mgm", file);
+    let (status, printed, errors) = verify(&path);
+    assert_eq!(errors, "");
+    assert_eq!(status, Some(0));
+    assert_eq!(stdout_of(&["run", &path]), printed);
+
+    assert_eq!(
+        lines_of(&printed, "forfeit"),
+        [["forfeit", "1", "7", "invalid_plan"]]
+    );
+    // The forfeit comes before the round's pairs and its battles.
+    let order: Vec<&str> = printed
+        .lines()
+        .filter_map(|line| line.split(' ').next())
+        .filter(|word| ["forfeit", "pairs", "round"].contains(word))
+        .collect();
+    assert_eq!(
+        order[..6],
+        ["forfeit", "pairs", "pairs", "pairs", "pairs", "round"]
+    );
+    let rounds = lines_of(&printed, "round");
+    assert_eq!(rounds.len(), 2);
+    for (words, round) in rounds.iter().zip(&file.rounds) {
+        let attempt = &round.attempts[0];
+        assert_eq!(
+            words[1..5],
+            [
+                round.round.to_string(),
+                "0".to_string(),
+                attempt.final_tick.to_string(),
+                to_hex(&attempt.digest.0),
+            ]
+        );
+    }
+    let last: Vec<i32> = rounds.last().expect("a round")[5..]
+        .iter()
+        .map(|lp| lp.parse().expect("a number"))
+        .collect();
+    assert_eq!(last, live.life_points);
+    assert_eq!(printed.lines().last(), Some("end win 0 surrender"));
 }

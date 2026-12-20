@@ -37,3 +37,4 @@ pub use log::GameLog;
 pub use log::Levels;
 pub use log::LogConfig;
 pub use log::files::write_replacing;
+pub use log::names::MatchFileName;

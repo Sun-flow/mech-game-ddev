@@ -134,14 +134,28 @@ impl Match {
     /// Section 7.6: every player who is gone and still in the match
     /// forfeits, in slot order, each for the reason they are gone.
     pub(super) fn gone_players_forfeit(&mut self, ctx: &mut Ctx<'_>) {
-        let gone: Vec<(Slot, OutReason)> = self
-            .players
-            .iter()
-            .filter_map(|player| Some((player.slot, player.gone?)))
-            .collect();
-        for (slot, reason) in gone {
-            self.forfeit(ctx, &[slot], reason);
+        let gone: Vec<Slot> = self.players.iter().map(|player| player.slot).collect();
+        self.forfeit_gone(ctx, &gone);
+    }
+
+    /// The players of `slots` who are gone and still in the match forfeit,
+    /// in that order, each for the reason they are gone: at the end of a
+    /// Result screen all of them (section 7.6), and in Battle, with three
+    /// or more players, those gone before their `last` digest arrived
+    /// (R7.13). The battle goes on with their units in it, as after a
+    /// surrender (R7.21). `true` when a player went out with it.
+    pub(super) fn forfeit_gone(&mut self, ctx: &mut Ctx<'_>, slots: &[Slot]) -> bool {
+        let mut went_out = false;
+        for slot in slots {
+            let gone = self.player(*slot).and_then(|player| player.gone);
+            if let Some(reason) = gone
+                && !self.is_out(*slot)
+            {
+                self.forfeit(ctx, &[*slot], reason);
+                went_out |= self.is_out(*slot);
+            }
         }
+        went_out
     }
 
     /// Game over (section 4.1): the match ends as `end` says, on "the first
@@ -190,9 +204,12 @@ impl Match {
     }
 
     /// Section 7.6: a player is gone. In Ban, Build and Reveal they forfeit
-    /// at once; in Battle the battle finishes and R7.13 applies; in Result
-    /// they forfeit when the screen ends, unless the round already settled
-    /// the match; on Game over only the rematch is lost. A client told that
+    /// at once; in Battle R7.13 applies: the battle finishes, and with
+    /// three or more players the network side, which holds the digests,
+    /// has them forfeit at once unless their `last` digest arrived
+    /// ([`Match::forfeit_gone`]); in Result they forfeit when the screen
+    /// ends, unless the round already settled the match; on Game over only
+    /// the rematch is lost. A client told that
     /// it is gone itself forfeits at once, wherever it is.
     ///
     /// A Result screen that is done, and only waits for the host's `Phase`

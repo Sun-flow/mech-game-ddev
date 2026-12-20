@@ -94,9 +94,13 @@ fn section_13_3_the_start_time_is_read_from_the_file_name() {
         .and_hms_opt(14, 5, 0)
         .unwrap();
     assert_eq!(start_of(NEWER), Some(start));
+    // Q390: the 8 digits of the match ID count in either letter case, by
+    // the one rule the clean-up and the feedback form use too.
+    assert_eq!(start_of("match-20261213-140500-0A0A0A0A.mgm"), Some(start));
     for name in [
         "match-20261213-140500-0a0a0a0.mgm",
-        "match-20261213-140500-0A0A0A0A.mgm",
+        "match-20261213-140500-0a0a0a0g.mgm",
+        "match-20261213-140560-0a0a0a0a.mgm",
         "match-20261313-140500-0a0a0a0a.mgm",
         "match-20261213-250500-0a0a0a0a.mgm",
         "match-20261213_140500-0a0a0a0a.mgm",

@@ -367,7 +367,7 @@ pub(crate) fn thousands(value: i64) -> String {
 /// tables hold whole numbers where the interface shows them; a fraction is
 /// cut off.
 pub(crate) fn whole(value: Fx) -> String {
-    thousands(i64::from(value.raw() >> Fx::FRACTION_BITS))
+    thousands(i64::from(value.floor()))
 }
 
 /// Attacks per second as every screen writes it (section 10.1, "Numbers";
@@ -390,8 +390,7 @@ pub(crate) fn raw_sum(raw: i64) -> String {
 
 /// HP as the card shows it: rounded up, so a living unit never shows 0.
 pub(crate) fn hp(value: Fx) -> String {
-    let one = i64::from(Fx::ONE.raw());
-    thousands((i64::from(value.raw()) + one - 1).div_euclid(one))
+    thousands(i64::from(value.ceil()))
 }
 
 /// A number of the game as the panel shows it: whole numbers with commas

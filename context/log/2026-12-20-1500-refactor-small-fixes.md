@@ -1,0 +1,22 @@
+# The refactor pass's small fixes: one match-file name rule, a cleaner settings save, one close line, whole numbers of an Fx, one placement search, no unused step
+
+- Date and who: 2026-12-20, written by a subagent (Fable, medium effort) for a Claude session in the project thread, with a second reading of every commit by a subagent (Opus, high effort)
+- PR and branch: https://github.com/Sun-flow/mech-game-ddev/pull/157 (its second part, after the offending-player rule), `claude/project-thread-56qx1i`
+- Input: treemom's answers to Q390 to Q392 and Q394 to Q396 ([decision note](../decisions/2026-12-20-refactor-pass-findings.md)), and her word of 2026-12-20 to go on by ourselves overnight, with code written at Fable medium and checked by Opus
+- Changed:
+  - `SPECS.md`, in commits before the code: R6.30 in 6.2 (`floor` and `ceil` of the number type; `SPECS-decisions.md` A178), one sentence on the settings file's temporary file in 13.1, the Connections paragraph of 13.2, two sentences on a match file's name in 13.3
+  - Q390, `crates/gamelog/src/log.rs`: `MatchFileName` is the one rule for a match file's name (the form the game writes, its ID's digits in either letter case, a real date and time); the clean-up of `matches/`, the Replays screen (`crates/game/src/replays.rs`), the feedback form's files (`crates/gamelog/src/feedback.rs`) and "Save match file" (`crates/game/src/logsink.rs`) use it
+  - Q391, `crates/settings/src/file.rs`: `save` removes `settings.toml.tmp` when the write fails, as it did when the replacing failed; nothing is shared with `gamelog`, since `settings` may depend on no workspace crate
+  - Q392, `crates/net/src/network.rs` and `crates/game/src/transport.rs`: `net` writes no line for a connection that closes; `game`'s `connection closed` has the field `transport_connection`
+  - Q394, `crates/sim/src/num/fx.rs`: `Fx::floor` and `Fx::ceil`, called from `ai/src/placement.rs`, `harness/src/balance/army.rs`, `sim/src/scenario/benchmark.rs` and `ui/src/base/pieces.rs` in place of the arithmetic written out there
+  - Q395, `crates/game/src/tools/sandbox.rs`: the sandbox places with `ai::find_position` and `ai::Draws`, now public; its own copy of R8.34 is gone; `game` depends on `ai`
+  - Q396, `crates/settings/src/values.rs`: `ValueRange` has no `step`
+- Player-facing: 2 rows in `patch-notes/2026-12-20-1500-refactor-small-fixes.md` (Screens, Settings)
+- Compatibility: none. The golden digests match, and no file's layout, message or setting changes. A reader of the diagnostics file finds one `connection closed` line for a close where there were two, with one more field
+- Verified: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --workspace`: 3,076 passed, 0 failed, 2 ignored (Linux, 2026-12-20); `python3 context/golden_digests.py`: the 1,091 lines match the base's; `python3 context/check.py` (its warning 17 is expected: `crates/sim` gains two methods and no battle changes). The sandbox's places were pinned on its old code first (one setup place by place, 240 setups by sum, a crowded zone) and come out the same from the AI's search. The second reader checked each replaced copy of the whole-number arithmetic against `floor` and `ceil`, negatives included, and found nothing that must be fixed. Not run: Windows (CI will)
+- Open:
+  - The rule for a match file's name also asks for a real date and time, so a file renamed by hand to, say, month 13 is no longer counted by the clean-up or offered by the feedback form
+  - A close still waiting when the game drops its transport (leaving, starting another session, quitting) writes no line now; `net` wrote one. `SPECS.md` 13.2 says so
+  - `session/src/draft/plan/drop.rs` keeps its own rounding: it rounds sums of raw values wider than an `Fx`
+  - Tests: the failed-write path of the settings save is tested on Linux only (it needs a full device); nothing tests that `net` writes no line for a close
+  - treemom's note on Q396: she may want number settings as a slider; a mockup goes to her before anything is built

@@ -39,8 +39,9 @@ use protocol::match_file::{AttemptStatus, FileAttempt, FilePlan, FileRound};
 use protocol::plan::{decode_ban_list, decode_round_plan};
 use protocol::{MatchFile, MatchId, Nonce};
 use sim::rules::{
-    MatchState, RoundResult, apply_bans, apply_plan, apply_round_result, begin_round,
-    new_match_with, put_out, record_statistics, validate_ban_list_up_to,
+    MatchDecision, MatchState, RoundResult, apply_bans, apply_plan, apply_round_result,
+    begin_round, match_decision, new_match_with, put_out, record_statistics,
+    validate_ban_list_up_to,
 };
 use sim::{BattleState, LayoutId, Slot, WallLayoutId};
 
@@ -82,7 +83,10 @@ pub struct RoundBegun {
     pub round: u32,
     /// The nonce of every plan applied, each with its player, in slot
     /// order: what the round's seeds are made from (R7.9, R16.6). `None`
-    /// when a plan of the round was not valid: such a round has no battle.
+    /// when the round has no battle: a plan of it was not valid, and that
+    /// left fewer than two teams in the match (R7.11). With two or more
+    /// left the round was fought without the players of `forfeits` (A176),
+    /// and these are the nonces of the plans that passed.
     pub nonces: Option<Vec<(Slot, Nonce)>>,
     /// The players whose plan was not valid, who are out from this round
     /// on (R7.11), in the order of the file's plans.
@@ -246,8 +250,9 @@ impl Stepper {
     /// The build phase of the file's next round, for a replay: its gold
     /// (R8.20), then each revealed plan, in slot order, decoded, validated
     /// and applied (R7.9); a player whose plan is not valid is out (R7.11),
-    /// and the round then has no battle. A plan of a player who is out or
-    /// not in the match is not looked at.
+    /// and the round then has no battle when that leaves fewer than two
+    /// teams in the match. A plan of a player who is out or not in the
+    /// match is not looked at.
     ///
     /// Section 16.9: "In a free-for-all and a round robin, a player who is
     /// in the match and has no plan in a round's list is out from the start
@@ -307,18 +312,24 @@ impl Stepper {
         };
         Some(RoundBegun {
             round: file_round.round,
-            nonces: forfeits.is_empty().then_some(nonces),
+            nonces: (forfeits.is_empty() || self.goes_on()).then_some(nonces),
             forfeits,
             pairs,
         })
+    }
+
+    /// R7.11: whether two or more teams are left in the match, so that a
+    /// round goes on without the players whose plans were not valid.
+    fn goes_on(&self) -> bool {
+        matches!(match_decision(&self.state), MatchDecision::Undecided)
     }
 
     /// The battles of `attempt` of the round just begun, in board order,
     /// each as it was created: the round's boards are those
     /// [`boards_of_round`] gives for the pairs the file holds, "those of
     /// the round's `pairs`" (section 16.9). `None` when the round has no
-    /// battle: a plan of the round was not valid, or a round robin's round
-    /// has no pairs.
+    /// battle: a plan that was not valid ended the match (R7.11), or a
+    /// round robin's round has no pairs.
     ///
     /// Section 16.9: "Before a replay creates an attempt's battle or
     /// boards, it puts out every player of that attempt's `out` who is not

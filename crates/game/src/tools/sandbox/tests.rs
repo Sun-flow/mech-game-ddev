@@ -215,7 +215,7 @@ fn section_13_7_a_pack_with_no_place_is_left_out_and_the_rest_are_tried() {
     asked.packs[UnitKind::Chaff as usize] = 1;
     asked.packs[UnitKind::Sniper as usize] = 2;
     let held = state.players[0].packs.len();
-    super::place_side(&mut state, Slot(0), &asked, &mut Rng::from_seed(1));
+    super::place_side(&mut state, Slot(0), &asked, &mut ai::Draws::from_seed(1));
     let placed = &state.players[0].packs[held..];
     assert_eq!(placed.len(), 1, "{placed:?}");
     assert_eq!(placed[0].kind, UnitKind::Sniper);
@@ -224,6 +224,189 @@ fn section_13_7_a_pack_with_no_place_is_left_out_and_the_rest_are_tried() {
         placed[0].first_unit_id,
         UnitId::from_parts(Slot(0), counter)
     );
+}
+
+/// Every pack of both sides, in the order placed: (side, kind, x, y).
+fn places(state: &sim::MatchState) -> Vec<(u8, u8, i64, i64)> {
+    state
+        .players
+        .iter()
+        .flat_map(|player| {
+            player.packs.iter().map(move |placed| {
+                assert!(!placed.rotated);
+                (
+                    player.slot.0,
+                    placed.kind as u8,
+                    whole_of(placed.centre.x),
+                    whole_of(placed.centre.y),
+                )
+            })
+        })
+        .collect()
+}
+
+/// One number for a list of places, for the pins below: each field folded
+/// in, in order (FNV-1a over the fields as 64-bit words).
+const PLACES_SUM_START: u64 = 0xcbf2_9ce4_8422_2325;
+
+fn places_sum(sum: u64, places: &[(u8, u8, i64, i64)]) -> u64 {
+    places.iter().fold(sum, |sum, &(side, kind, x, y)| {
+        [u64::from(side), u64::from(kind), x as u64, y as u64]
+            .into_iter()
+            .fold(sum, |sum, word| {
+                (sum ^ word).wrapping_mul(0x0000_0100_0000_01b3)
+            })
+    })
+}
+
+/// The setups of the wide pin: for each seed, both sides with counts that
+/// change with the seed and the kind, crowded enough that random tries
+/// fail and the scan runs, on each wall layout the duel allows and none.
+fn pin_setups() -> Vec<SandboxSetup> {
+    let mut walls = vec![WallLayoutId::NONE];
+    walls.extend(layout(LayoutId::Duel).walls_allowed);
+    let mut setups = Vec::new();
+    for seed in 0..40_u64 {
+        for &wall_layout in &walls {
+            let mut sides = [empty_side(), empty_side()];
+            for (side, counts) in sides.iter_mut().enumerate() {
+                for kind in UnitKind::ALL {
+                    let mixed = seed * 7 + (kind as u64) * 3 + (side as u64) * 5;
+                    counts.packs[kind as usize] = u8::try_from(mixed % 11).expect("small");
+                }
+            }
+            setups.push(SandboxSetup {
+                sides,
+                seed: seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ u64::from(wall_layout.0),
+                wall_layout,
+            });
+        }
+    }
+    setups
+}
+
+/// Q395: the sandbox places through the AI's search (`ai::find_position`).
+/// These places were recorded from the copy of R8.34 it had of its own, on
+/// the duel layout, before that copy was removed: the same packs go to the
+/// same places.
+#[test]
+fn section_13_7_the_places_are_those_the_sandbox_own_copy_of_r8_34_gave() {
+    let mut sides = [empty_side(), empty_side()];
+    sides[0].packs[UnitKind::Striker as usize] = 3;
+    sides[0].packs[UnitKind::Artillery as usize] = 2;
+    sides[0].packs[UnitKind::Chaff as usize] = 4;
+    sides[0].packs[UnitKind::Shield as usize] = 1;
+    sides[1].packs[UnitKind::Sentinel as usize] = 2;
+    sides[1].packs[UnitKind::Sniper as usize] = 3;
+    sides[1].packs[UnitKind::Interceptor as usize] = 2;
+    let (state, _) = build_battle(&setup(sides, 2026));
+    assert_eq!(
+        places(&state),
+        vec![
+            (0, 0, 397, 1823),
+            (0, 0, 383, 1363),
+            (0, 0, 401, 334),
+            (0, 5, 400, 1314),
+            (0, 5, 376, 727),
+            (0, 6, 367, 2383),
+            (0, 6, 363, 1650),
+            (0, 6, 364, 1457),
+            (0, 6, 347, 1127),
+            (0, 11, 371, 390),
+            (1, 1, 1057, 679),
+            (1, 1, 1114, 1992),
+            (1, 7, 1089, 1958),
+            (1, 7, 1041, 1085),
+            (1, 7, 1090, 277),
+            (1, 12, 1060, 1277),
+            (1, 12, 1093, 2306),
+        ]
+    );
+}
+
+/// Q395, the wide pin: 40 seeds on every wall layout of the duel, both
+/// sides with up to 10 packs of every kind. The count and the sum of all
+/// places were recorded from the sandbox's own copy of R8.34 before it was
+/// removed.
+#[test]
+fn section_13_7_many_setups_place_as_the_sandbox_own_copy_of_r8_34_did() {
+    let mut sum = PLACES_SUM_START;
+    let mut placed_packs = 0;
+    for setup in pin_setups() {
+        let placed = places(&build_battle(&setup).0);
+        placed_packs += placed.len();
+        sum = places_sum(sum, &placed);
+    }
+    assert_eq!(placed_packs, 36_006);
+    assert_eq!(sum, 0x15d2_c4e2_feb3_8526);
+}
+
+/// Side 0's zone of the duel with every other box of a Sniper's size held
+/// by a Sniper pack of an earlier round, as a chessboard: what is free is
+/// boxes of that size, so most random tries fail and the scan of R8.34
+/// places most packs, and many packs find no place at all.
+fn chessboard_state() -> sim::MatchState {
+    let zone = layout(LayoutId::Duel).seats[0].deploy_zone;
+    let side = whole_of(pack(UnitKind::Sniper).width);
+    let mut state = sim::rules::new_match(LayoutId::Duel, WallLayoutId::NONE);
+    let player = state.player_mut(Slot(0)).expect("side 0");
+    let mut counter = 1;
+    let mut row = 0;
+    let mut y = whole_of(zone.min.y) + side / 2;
+    while y + side / 2 <= whole_of(zone.max.y) {
+        let mut column = 0;
+        let mut x = whole_of(zone.min.x) + side / 2;
+        while x + side / 2 <= whole_of(zone.max.x) {
+            if (row + column) % 2 == 0 {
+                player.packs.push(sim::PlacedPack {
+                    kind: UnitKind::Sniper,
+                    centre: Vec2 {
+                        x: whole(x),
+                        y: whole(y),
+                    },
+                    rotated: false,
+                    first_unit_id: UnitId::from_parts(Slot(0), counter),
+                    round: 1,
+                    level: 1,
+                    xp: 0,
+                });
+                counter += pack(UnitKind::Sniper).size;
+            }
+            x += side;
+            column += 1;
+        }
+        y += side;
+        row += 1;
+    }
+    player.next_unit_counter = counter;
+    state
+}
+
+/// Q395, the scan: on the chessboard, 10 Sniper packs and one of every
+/// other kind for each of 4 seeds. When the places were recorded, 39 of the
+/// 40 packs placed were placed by the scan and 1 by a random try; the 48
+/// others found no place after all their tries. The count and the sum of the
+/// places were recorded from the sandbox's own copy of R8.34 before it was
+/// removed.
+#[test]
+fn section_13_7_a_crowded_zone_is_filled_as_the_sandbox_own_copy_of_r8_34_did() {
+    let mut asked = empty_side();
+    asked.packs = [1; UnitKind::COUNT];
+    asked.packs[UnitKind::Sniper as usize] = 10;
+    let mut sum = PLACES_SUM_START;
+    let mut placed_packs = 0;
+    for seed in 0..4 {
+        let mut state = chessboard_state();
+        let held = state.players[0].packs.len();
+        super::place_side(&mut state, Slot(0), &asked, &mut ai::Draws::from_seed(seed));
+        state.players[0].packs.drain(..held);
+        let placed = places(&state);
+        placed_packs += placed.len();
+        sum = places_sum(sum, &placed);
+    }
+    // 22 packs asked for each seed; the 10 Snipers find a place.
+    assert_eq!(placed_packs, 40);
+    assert_eq!(sum, 0x1a47_47b7_75d9_e5fd);
 }
 
 /// The match state with no packs: what each pack was placed against, with

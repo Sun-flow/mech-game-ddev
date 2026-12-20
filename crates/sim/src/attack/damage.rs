@@ -2,7 +2,7 @@
 
 use super::experience::{note_damager, share_kill_experience};
 use crate::data::rule_constants;
-use crate::num::{Fx, UnitId};
+use crate::num::{Fx, UnitId, Vec2};
 use crate::state::{BattleEvent, BattleState, Death, TickFrame};
 
 /// One application of R8.12: "unit v takes x damage from unit k".
@@ -20,6 +20,20 @@ pub(crate) struct Blow {
     /// Whether this is the damage of Death Throes; a death it causes is
     /// marked so in the death list (R8.10).
     pub death_throes: bool,
+}
+
+impl Blow {
+    /// A blow that is not the damage of Death Throes: every other source of
+    /// damage makes its blows here.
+    pub(crate) fn new(victim: UnitId, attacker: UnitId, amount: Fx, ignores_armour: bool) -> Blow {
+        Blow {
+            victim,
+            attacker,
+            amount,
+            ignores_armour,
+            death_throes: false,
+        }
+    }
 }
 
 /// R8.12: applies one blow and returns `removed`, the HP taken. If the victim
@@ -68,18 +82,30 @@ pub(crate) fn deal_damage(state: &mut BattleState, frame: &mut TickFrame, blow: 
         }
     }
 
+    if died {
+        share_kill_experience(state, blow.victim, blow.attacker);
+    }
+    report_hit(frame, blow, removed, victim_pos, died);
+    removed
+}
+
+/// R6.6 and R8.12: what a tick reports of a blow that took `removed` from
+/// its living victim at `pos`: a `Hit` event, also when nothing was removed,
+/// and, if the victim `died`, a `Died` event and its entry at the end of
+/// `frame.deaths`. [`deal_damage`] and the fire of a ground on its own side
+/// (R17.21) report through it.
+pub(crate) fn report_hit(frame: &mut TickFrame, blow: Blow, removed: Fx, pos: Vec2, died: bool) {
     frame.events.push(BattleEvent::Hit {
         victim: blow.victim,
         attacker: blow.attacker,
         removed,
-        pos: victim_pos,
+        pos,
     });
     if died {
-        share_kill_experience(state, blow.victim, blow.attacker);
         frame.events.push(BattleEvent::Died {
             victim: blow.victim,
             killer: blow.attacker,
-            pos: victim_pos,
+            pos,
         });
         frame.deaths.push(Death {
             victim: blow.victim,
@@ -87,7 +113,6 @@ pub(crate) fn deal_damage(state: &mut BattleState, frame: &mut TickFrame, blow: 
             by_death_throes: blow.death_throes,
         });
     }
-    removed
 }
 
 /// Builders only the tests of this folder need; the rest are in
